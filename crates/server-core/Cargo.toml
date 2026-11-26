@@ -1,0 +1,40 @@
+[package]
+name = "rmm-server-core"
+description = "Socle des services serveur : configuration, base PostgreSQL cloisonnée par organisation, autorisations, audit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Serveur seulement (Linux) : ce crate n'est pas vérifié pour les cibles Windows.
+[dependencies]
+rmm-protocol = { path = "../protocol" }
+base64 = "0.22"
+getrandom = "0.3"
+ipnet = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+# Requêtes à l'exécution (`query`, `query_as`), vérifiées par les tests contre une vraie base : voir
+# docs/adr/0003-acces-base-de-donnees.md. `macros` sert à `migrate!` et à `derive(FromRow)`.
+sqlx = { version = "0.8", default-features = false, features = [
+  "runtime-tokio",
+  "tls-rustls-ring-webpki",
+  "postgres",
+  "uuid",
+  "time",
+  "json",
+  "migrate",
+  "macros",
+] }
+thiserror = "2"
+time = { version = "0.3", features = ["serde"] }
+tracing = "0.1"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+
+[lints]
+workspace = true

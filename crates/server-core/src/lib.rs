@@ -1,0 +1,34 @@
+//! Socle des services serveur : configuration, base PostgreSQL cloisonnée par organisation,
+//! autorisations, audit, IP source du plan opérateur.
+//!
+//! Chemin d'une requête (CDC annexe C.7) : la couche API établit l'IP du client
+//! ([`ip::client_ip`]), vérifie le jeton (crate `rmm-server-auth`), construit une [`OrgScope`]
+//! ([`OrgScope::from_verified_claims`]), contrôle la liste d'IP ([`Database::check_operator_ip`]) et
+//! le droit ([`OrgScope::require`], point de décision unique [`authz::decide`]), puis appelle la
+//! couche d'accès aux données, qui **exige** la portée et filtre par son organisation (C1, C2).
+//!
+//! Décisions : `docs/adr/0003-acces-base-de-donnees.md` (sqlx) et
+//! `docs/adr/0004-cloisonnement-multi-organisations.md` (base unique, filtrage applicatif).
+
+pub mod audit;
+pub mod authz;
+pub mod config;
+pub mod db;
+pub mod error;
+pub mod ids;
+pub mod ip;
+pub mod page;
+pub mod repo;
+pub mod scope;
+
+#[cfg(test)]
+mod db_tests;
+
+pub use audit::{AuditEntry, AuditEvent, Outcome};
+pub use authz::{Capability, Decision, decide};
+pub use config::{ConfigError, DatabaseConfig, ServerConfig};
+pub use db::Database;
+pub use error::{Error, Result};
+pub use ids::{EnrollmentTokenId, GroupId, IpEntryId, MachineId, ScriptId};
+pub use page::{Page, PageRequest};
+pub use scope::{Actor, GlobalRole, OrgId, OrgRole, OrgScope, UserId};

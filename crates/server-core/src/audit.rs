@@ -1,0 +1,217 @@
+//! Journal d'audit (S8, C5).
+//!
+//! Une écriture sensible enregistre son entrée **dans la même transaction** que l'action (voir
+//! `WriteTx::commit`) : pas d'action sans trace, pas de trace d'une action annulée. Les lectures
+//! sensibles (journal *Security*, ouverture d'une prise en main) et les refus s'enregistrent par
+//! [`Database::record_audit`]. Le journal est en ajout seul (déclencheur en base) ; seule la purge
+//! de rétention supprime.
+
+use std::net::IpAddr;
+use std::str::FromStr;
+
+use serde_json::Value;
+use sqlx::PgConnection;
+use time::OffsetDateTime;
+
+use crate::db::Database;
+use crate::error::{Result, unexpected};
+use crate::page::{Page, PageRequest};
+use crate::scope::{OrgId, OrgScope};
+
+/// Issue d'une action journalisée.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    Success,
+    Failure,
+    /// Refusée par l'autorisation ou par la liste d'IP.
+    Denied,
+}
+
+impl Outcome {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Success => "success",
+            Self::Failure => "failure",
+            Self::Denied => "denied",
+        }
+    }
+
+    fn parse(value: &str) -> Result<Self> {
+        match value {
+            "success" => Ok(Self::Success),
+            "failure" => Ok(Self::Failure),
+            "denied" => Ok(Self::Denied),
+            other => Err(unexpected("audit_log.outcome", other)),
+        }
+    }
+}
+
+/// Événement à journaliser. L'acteur, l'organisation et l'IP source viennent de la portée.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AuditEvent {
+    pub action: &'static str,
+    pub target_kind: Option<&'static str>,
+    pub target_id: Option<String>,
+    pub outcome: Outcome,
+    pub details: Value,
+}
+
+impl AuditEvent {
+    /// Action réussie, sans cible ni détail. `action` est un nom stable, ex. `"machine.disable"`.
+    pub fn new(action: &'static str) -> Self {
+        Self {
+            action,
+            target_kind: None,
+            target_id: None,
+            outcome: Outcome::Success,
+            details: Value::Object(serde_json::Map::new()),
+        }
+    }
+
+    pub fn target(mut self, kind: &'static str, id: impl ToString) -> Self {
+        self.target_kind = Some(kind);
+        self.target_id = Some(id.to_string());
+        self
+    }
+
+    pub fn outcome(mut self, outcome: Outcome) -> Self {
+        self.outcome = outcome;
+        self
+    }
+
+    pub fn details(mut self, details: Value) -> Self {
+        self.details = details;
+        self
+    }
+}
+
+/// Entrée lue dans le journal.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AuditEntry {
+    pub id: i64,
+    pub organization_id: OrgId,
+    pub occurred_at: OffsetDateTime,
+    /// `user`, `system` ou `agent`.
+    pub actor_kind: String,
+    pub actor_id: String,
+    pub action: String,
+    pub target_kind: Option<String>,
+    pub target_id: Option<String>,
+    pub outcome: Outcome,
+    pub source_ip: Option<IpAddr>,
+    pub details: Value,
+}
+
+#[derive(sqlx::FromRow)]
+struct AuditRow {
+    id: i64,
+    organization_id: String,
+    occurred_at: OffsetDateTime,
+    actor_kind: String,
+    actor_id: String,
+    action: String,
+    target_kind: Option<String>,
+    target_id: Option<String>,
+    outcome: String,
+    source_ip: Option<String>,
+    details: Value,
+}
+
+impl TryFrom<AuditRow> for AuditEntry {
+    type Error = crate::Error;
+
+    fn try_from(row: AuditRow) -> Result<Self> {
+        let source_ip = row
+            .source_ip
+            .map(|ip| IpAddr::from_str(&ip).map_err(|_| unexpected("audit_log.source_ip", &ip)))
+            .transpose()?;
+        Ok(Self {
+            id: row.id,
+            organization_id: OrgId::new(row.organization_id)?,
+            occurred_at: row.occurred_at,
+            actor_kind: row.actor_kind,
+            actor_id: row.actor_id,
+            action: row.action,
+            target_kind: row.target_kind,
+            target_id: row.target_id,
+            outcome: Outcome::parse(&row.outcome)?,
+            source_ip,
+            details: row.details,
+        })
+    }
+}
+
+pub(crate) async fn insert(
+    conn: &mut PgConnection,
+    scope: &OrgScope,
+    event: &AuditEvent,
+) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO rmm.audit_log \
+         (organization_id, actor_kind, actor_id, action, target_kind, target_id, outcome, \
+          source_ip, details) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::inet, $9)",
+    )
+    .bind(scope.org_id().as_str())
+    .bind(scope.actor().kind())
+    .bind(scope.actor().id())
+    .bind(event.action)
+    .bind(event.target_kind)
+    .bind(event.target_id.as_deref())
+    .bind(event.outcome.as_str())
+    .bind(scope.source_ip().map(|ip| ip.to_string()))
+    .bind(&event.details)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+impl Database {
+    /// Enregistre un événement qui n'accompagne pas une écriture : lecture sensible, refus.
+    pub async fn record_audit(&self, scope: &OrgScope, event: AuditEvent) -> Result<()> {
+        let mut conn = self.pool().acquire().await?;
+        insert(&mut conn, scope, &event).await
+    }
+
+    /// Journal de l'organisation de la portée, du plus récent au plus ancien.
+    pub async fn list_audit(
+        &self,
+        scope: &OrgScope,
+        page: PageRequest,
+    ) -> Result<Page<AuditEntry>> {
+        let rows: Vec<AuditRow> = sqlx::query_as(
+            "SELECT id, organization_id, occurred_at, actor_kind, actor_id, action, target_kind, \
+             target_id, outcome, host(source_ip) AS source_ip, details \
+             FROM rmm.audit_log WHERE organization_id = $1 \
+             ORDER BY occurred_at DESC, id DESC LIMIT $2 OFFSET $3",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(page.sql_limit())
+        .bind(page.sql_offset())
+        .fetch_all(self.pool())
+        .await?;
+        let entries = rows
+            .into_iter()
+            .map(AuditEntry::try_from)
+            .collect::<Result<Vec<_>>>()?;
+        Ok(page.into_page(entries))
+    }
+
+    /// Supprime, toutes organisations confondues, les entrées plus vieilles que la rétention
+    /// (`RMM_AUDIT_RETENTION_DAYS`). Maintenance système : elle ne rend aucune donnée. Rend le nombre
+    /// d'entrées supprimées.
+    pub async fn purge_audit_older_than(&self, retention_days: u32) -> Result<u64> {
+        let done = sqlx::query(
+            "DELETE FROM rmm.audit_log WHERE occurred_at < now() - make_interval(days => $1)",
+        )
+        .bind(i32::try_from(retention_days).unwrap_or(i32::MAX))
+        .execute(self.pool())
+        .await?;
+        tracing::info!(
+            retention_days,
+            deleted = done.rows_affected(),
+            "purge du journal d'audit"
+        );
+        Ok(done.rows_affected())
+    }
+}

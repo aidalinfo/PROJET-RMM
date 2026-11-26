@@ -36,6 +36,22 @@ jobs:
         outputs-files: ['target']
         run: cargo clippy --all-targets --locked --target aarch64-pc-windows-msvc -p rmm-protocol -p rmm-agent-windows -- -D warnings
 
+  # Tests contre PostgreSQL (crate rmm-server-core : C3, migrations, dépôts). Job séparé : dans un job
+  # à services, chaque unité dépend des précédentes, d'où ni fmt ni clippy ici (ils sont dans `rust`,
+  # qui compile aussi ces tests). Les tests base de données sont `#[ignore]` hors de ce job et
+  # échouent sans DATABASE_URL.
+  rust-db:
+    runs-on: [linux]
+    timeout-minutes: 60
+    services: [postgres]
+    steps:
+      - uses: seve/setup-rust@v1
+      - name: Variables de la base (noms seulement)
+        run: env | cut -d= -f1 | grep -E '^(DATABASE|PG)' | sort
+      - name: Tests base de données (server-core)
+        outputs-files: ['target']
+        run: cargo test -p rmm-server-core --locked -- --ignored
+
   node:
     runs-on: [linux]
     timeout-minutes: 30

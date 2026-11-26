@@ -1,0 +1,515 @@
+//! Exécutions de commandes, mode « tâche ponctuelle » (lot 2, §4.3 mécanisme 6, annexe C.6).
+//!
+//! Un ordre porte son auteur, son shell, son contexte d'exécution **explicite** et le script exécuté ;
+//! chaque machine visée a son résultat (statut, code de retour, durée, sortie bornée, troncature).
+//! Une machine hors ligne ou désactivée est marquée `Offline` à la création de l'ordre : elle n'est
+//! **pas** mise en file d'attente (lot 2 critère 5).
+
+use rmm_protocol::command::{CommandFinished, CommandStatus, ExecContext, OutputStream, Shell};
+use rmm_protocol::ids::JobId;
+use serde_json::json;
+use time::OffsetDateTime;
+use uuid::Uuid;
+
+use crate::audit::AuditEvent;
+use crate::db::Database;
+use crate::error::{Error, Result, unexpected};
+use crate::ids::{MachineId, ScriptId};
+use crate::page::{Page, PageRequest};
+use crate::repo::scripts::{body_digest, check_script_body};
+use crate::repo::{agent_key, context_str, parse_context, parse_shell, shell_str};
+use crate::scope::OrgScope;
+
+/// Plafond de sortie conservée par machine (stdout + stderr), quel que soit l'ordre.
+pub const MAX_STORED_OUTPUT_BYTES: u64 = 1024 * 1024;
+/// Nombre maximal de machines visées par un ordre.
+pub const MAX_MACHINES_PER_JOB: usize = 1_000;
+/// Délai maximal d'une exécution.
+pub const MAX_TIMEOUT_SECS: u32 = 24 * 3600;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResultStatus {
+    Pending,
+    Running,
+    Completed,
+    TimedOut,
+    Cancelled,
+    Failed,
+    /// Machine hors ligne ou désactivée à la création de l'ordre : rien n'a été envoyé.
+    Offline,
+}
+
+impl ResultStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Running => "running",
+            Self::Completed => "completed",
+            Self::TimedOut => "timed_out",
+            Self::Cancelled => "cancelled",
+            Self::Failed => "failed",
+            Self::Offline => "offline",
+        }
+    }
+
+    fn parse(value: &str) -> Result<Self> {
+        match value {
+            "pending" => Ok(Self::Pending),
+            "running" => Ok(Self::Running),
+            "completed" => Ok(Self::Completed),
+            "timed_out" => Ok(Self::TimedOut),
+            "cancelled" => Ok(Self::Cancelled),
+            "failed" => Ok(Self::Failed),
+            "offline" => Ok(Self::Offline),
+            other => Err(unexpected("command_results.status", other)),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct NewCommandJob {
+    pub shell: Shell,
+    pub context: ExecContext,
+    pub script: String,
+    /// Script de la bibliothèque d'où vient `script` (provenance).
+    pub script_id: Option<ScriptId>,
+    pub timeout_secs: u32,
+    /// Ramené à [`MAX_STORED_OUTPUT_BYTES`] au plus.
+    pub max_output_bytes: u64,
+    pub machines: Vec<MachineId>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandJob {
+    pub id: JobId,
+    pub author: String,
+    pub shell: Shell,
+    pub context: ExecContext,
+    pub script: String,
+    pub script_id: Option<ScriptId>,
+    pub timeout_secs: u32,
+    pub max_output_bytes: u64,
+    pub created_at: OffsetDateTime,
+}
+
+/// Ordre créé : les machines à qui l'envoyer, et celles signalées hors ligne.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CreatedJob {
+    pub job: CommandJob,
+    pub dispatch: Vec<MachineId>,
+    pub offline: Vec<MachineId>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandResult {
+    pub job_id: JobId,
+    pub machine_id: MachineId,
+    pub status: ResultStatus,
+    pub exit_code: Option<i32>,
+    pub failure_reason: Option<String>,
+    pub started_at: Option<OffsetDateTime>,
+    pub finished_at: Option<OffsetDateTime>,
+    pub duration_ms: Option<u64>,
+    pub stdout: String,
+    pub stderr: String,
+    pub output_truncated: bool,
+}
+
+#[derive(sqlx::FromRow)]
+struct JobRow {
+    id: Uuid,
+    author: String,
+    shell: String,
+    context: String,
+    script: String,
+    script_id: Option<Uuid>,
+    timeout_secs: i32,
+    max_output_bytes: i64,
+    created_at: OffsetDateTime,
+}
+
+impl TryFrom<JobRow> for CommandJob {
+    type Error = Error;
+
+    fn try_from(row: JobRow) -> Result<Self> {
+        Ok(Self {
+            id: JobId(row.id),
+            author: row.author,
+            shell: parse_shell(&row.shell)?,
+            context: parse_context(&row.context)?,
+            script: row.script,
+            script_id: row.script_id.map(ScriptId),
+            timeout_secs: u32::try_from(row.timeout_secs).unwrap_or(0),
+            max_output_bytes: u64::try_from(row.max_output_bytes).unwrap_or(0),
+            created_at: row.created_at,
+        })
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct ResultRow {
+    job_id: Uuid,
+    machine_id: Uuid,
+    status: String,
+    exit_code: Option<i32>,
+    failure_reason: Option<String>,
+    started_at: Option<OffsetDateTime>,
+    finished_at: Option<OffsetDateTime>,
+    duration_ms: Option<i64>,
+    stdout: String,
+    stderr: String,
+    output_truncated: bool,
+}
+
+impl TryFrom<ResultRow> for CommandResult {
+    type Error = Error;
+
+    fn try_from(row: ResultRow) -> Result<Self> {
+        Ok(Self {
+            job_id: JobId(row.job_id),
+            machine_id: MachineId(row.machine_id),
+            status: ResultStatus::parse(&row.status)?,
+            exit_code: row.exit_code,
+            failure_reason: row.failure_reason,
+            started_at: row.started_at,
+            finished_at: row.finished_at,
+            duration_ms: row.duration_ms.and_then(|d| u64::try_from(d).ok()),
+            stdout: row.stdout,
+            stderr: row.stderr,
+            output_truncated: row.output_truncated,
+        })
+    }
+}
+
+const JOB_COLUMNS: &str =
+    "id, author, shell, context, script, script_id, timeout_secs, max_output_bytes, created_at";
+const RESULT_COLUMNS: &str = "job_id, machine_id, status, exit_code, failure_reason, started_at, \
+     finished_at, duration_ms, stdout, stderr, output_truncated";
+
+/// Condition SQL : le paramètre `$n` (clé de l'agent, ou NULL) désigne la machine du résultat `r`.
+fn agent_guard(n: u8) -> String {
+    format!(
+        "(${n}::bytea IS NULL OR EXISTS (SELECT 1 FROM rmm.machines m \
+         WHERE m.id = r.machine_id AND m.agent_id = ${n}))"
+    )
+}
+
+/// Plus long préfixe de `text` d'au plus `max` octets, coupé sur une frontière de caractère.
+fn prefix_within(text: &str, max: usize) -> &str {
+    if text.len() <= max {
+        return text;
+    }
+    let mut end = max;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
+}
+
+impl Database {
+    /// Crée un ordre sur une sélection de machines. Toutes doivent appartenir à l'organisation
+    /// (sinon [`Error::NotFound`], rien n'est créé).
+    pub async fn create_command_job(
+        &self,
+        scope: &OrgScope,
+        request: NewCommandJob,
+    ) -> Result<CreatedJob> {
+        check_script_body(&request.script)?;
+        let mut machines: Vec<Uuid> = request.machines.iter().map(|m| m.0).collect();
+        machines.sort_unstable();
+        machines.dedup();
+        if machines.is_empty() || machines.len() > MAX_MACHINES_PER_JOB {
+            return Err(Error::Invalid(format!(
+                "de 1 à {MAX_MACHINES_PER_JOB} machines par ordre"
+            )));
+        }
+        if request.timeout_secs == 0 || request.timeout_secs > MAX_TIMEOUT_SECS {
+            return Err(Error::Invalid(format!(
+                "délai : de 1 à {MAX_TIMEOUT_SECS} secondes"
+            )));
+        }
+        let max_output = request.max_output_bytes.clamp(1, MAX_STORED_OUTPUT_BYTES);
+        let mut tx = self.begin_write(scope).await?;
+        if let Some(script) = request.script_id {
+            let known: Option<i32> = sqlx::query_scalar(
+                "SELECT 1 FROM rmm.scripts WHERE organization_id = $1 AND id = $2",
+            )
+            .bind(scope.org_id().as_str())
+            .bind(script.0)
+            .fetch_optional(tx.conn())
+            .await?;
+            if known.is_none() {
+                return Err(Error::NotFound);
+            }
+        }
+        let row: JobRow = sqlx::query_as(&format!(
+            "INSERT INTO rmm.command_jobs (id, organization_id, author, shell, context, script, \
+             script_id, timeout_secs, max_output_bytes) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING {JOB_COLUMNS}"
+        ))
+        .bind(JobId::new_random().0)
+        .bind(scope.org_id().as_str())
+        .bind(scope.actor().id())
+        .bind(shell_str(request.shell))
+        .bind(context_str(request.context))
+        .bind(&request.script)
+        .bind(request.script_id.map(|s| s.0))
+        .bind(i32::try_from(request.timeout_secs).unwrap_or(i32::MAX))
+        .bind(i64::try_from(max_output).unwrap_or(i64::MAX))
+        .fetch_one(tx.conn())
+        .await?;
+        let job = CommandJob::try_from(row)?;
+        let targets: Vec<(Uuid, String)> = sqlx::query_as(
+            "INSERT INTO rmm.command_results (job_id, machine_id, organization_id, status) \
+             SELECT $1, m.id, m.organization_id, \
+                    CASE WHEN m.status = 'online' AND m.disabled_at IS NULL \
+                         THEN 'pending' ELSE 'offline' END \
+             FROM rmm.machines m WHERE m.organization_id = $2 AND m.id = ANY($3) \
+             RETURNING machine_id, status",
+        )
+        .bind(job.id.0)
+        .bind(scope.org_id().as_str())
+        .bind(&machines)
+        .fetch_all(tx.conn())
+        .await?;
+        if targets.len() != machines.len() {
+            return Err(Error::NotFound);
+        }
+        let mut dispatch = Vec::new();
+        let mut offline = Vec::new();
+        for (machine, status) in targets {
+            if status == "pending" {
+                dispatch.push(MachineId(machine));
+            } else {
+                offline.push(MachineId(machine));
+            }
+        }
+        dispatch.sort();
+        offline.sort();
+        tx.commit(
+            AuditEvent::new("command.run")
+                .target("command_job", job.id)
+                .details(json!({
+                    "shell": shell_str(job.shell),
+                    "context": context_str(job.context),
+                    "script_sha256": body_digest(&job.script),
+                    "script_id": job.script_id,
+                    "machines": dispatch.len() + offline.len(),
+                    "offline": offline,
+                })),
+        )
+        .await?;
+        Ok(CreatedJob {
+            job,
+            dispatch,
+            offline,
+        })
+    }
+
+    pub async fn get_command_job(&self, scope: &OrgScope, id: JobId) -> Result<CommandJob> {
+        let row: JobRow = sqlx::query_as(&format!(
+            "SELECT {JOB_COLUMNS} FROM rmm.command_jobs WHERE organization_id = $1 AND id = $2"
+        ))
+        .bind(scope.org_id().as_str())
+        .bind(id.0)
+        .fetch_optional(self.pool())
+        .await?
+        .ok_or(Error::NotFound)?;
+        row.try_into()
+    }
+
+    pub async fn list_command_jobs(
+        &self,
+        scope: &OrgScope,
+        page: PageRequest,
+    ) -> Result<Page<CommandJob>> {
+        let rows: Vec<JobRow> = sqlx::query_as(&format!(
+            "SELECT {JOB_COLUMNS} FROM rmm.command_jobs WHERE organization_id = $1 \
+             ORDER BY created_at DESC, id LIMIT $2 OFFSET $3"
+        ))
+        .bind(scope.org_id().as_str())
+        .bind(page.sql_limit())
+        .bind(page.sql_offset())
+        .fetch_all(self.pool())
+        .await?;
+        let jobs = rows
+            .into_iter()
+            .map(CommandJob::try_from)
+            .collect::<Result<Vec<_>>>()?;
+        Ok(page.into_page(jobs))
+    }
+
+    pub async fn list_command_results(
+        &self,
+        scope: &OrgScope,
+        job: JobId,
+        page: PageRequest,
+    ) -> Result<Page<CommandResult>> {
+        let rows: Vec<ResultRow> = sqlx::query_as(&format!(
+            "SELECT {RESULT_COLUMNS} FROM rmm.command_results \
+             WHERE organization_id = $1 AND job_id = $2 \
+             ORDER BY machine_id LIMIT $3 OFFSET $4"
+        ))
+        .bind(scope.org_id().as_str())
+        .bind(job.0)
+        .bind(page.sql_limit())
+        .bind(page.sql_offset())
+        .fetch_all(self.pool())
+        .await?;
+        let results = rows
+            .into_iter()
+            .map(CommandResult::try_from)
+            .collect::<Result<Vec<_>>>()?;
+        Ok(page.into_page(results))
+    }
+
+    pub async fn get_command_result(
+        &self,
+        scope: &OrgScope,
+        job: JobId,
+        machine: MachineId,
+    ) -> Result<CommandResult> {
+        let row: ResultRow = sqlx::query_as(&format!(
+            "SELECT {RESULT_COLUMNS} FROM rmm.command_results \
+             WHERE organization_id = $1 AND job_id = $2 AND machine_id = $3"
+        ))
+        .bind(scope.org_id().as_str())
+        .bind(job.0)
+        .bind(machine.0)
+        .fetch_optional(self.pool())
+        .await?
+        .ok_or(Error::NotFound)?;
+        row.try_into()
+    }
+
+    /// L'agent a démarré l'exécution.
+    pub async fn mark_command_running(
+        &self,
+        scope: &OrgScope,
+        job: JobId,
+        machine: MachineId,
+        started_at: OffsetDateTime,
+    ) -> Result<()> {
+        let done = sqlx::query(&format!(
+            "UPDATE rmm.command_results r SET status = 'running', started_at = $4 \
+             WHERE r.organization_id = $1 AND r.job_id = $2 AND r.machine_id = $3 \
+             AND r.status = 'pending' AND {guard}",
+            guard = agent_guard(5)
+        ))
+        .bind(scope.org_id().as_str())
+        .bind(job.0)
+        .bind(machine.0)
+        .bind(started_at)
+        .bind(agent_key(scope))
+        .execute(self.pool())
+        .await?;
+        if done.rows_affected() == 0 {
+            return Err(Error::NotFound);
+        }
+        Ok(())
+    }
+
+    /// Ajoute un morceau de sortie, dans la limite du plafond de l'ordre. Rend `true` si le morceau
+    /// a été tronqué (ou jeté) : la sortie conservée est marquée tronquée.
+    pub async fn append_command_output(
+        &self,
+        scope: &OrgScope,
+        job: JobId,
+        machine: MachineId,
+        stream: OutputStream,
+        data: &str,
+    ) -> Result<bool> {
+        let mut tx = self.pool().begin().await?;
+        let current: Option<(i64, i64)> = sqlx::query_as(&format!(
+            "SELECT octet_length(r.stdout)::bigint + octet_length(r.stderr)::bigint, \
+                    j.max_output_bytes \
+             FROM rmm.command_results r \
+             JOIN rmm.command_jobs j ON j.organization_id = r.organization_id AND j.id = r.job_id \
+             WHERE r.organization_id = $1 AND r.job_id = $2 AND r.machine_id = $3 \
+             AND {guard} FOR UPDATE OF r",
+            guard = agent_guard(4)
+        ))
+        .bind(scope.org_id().as_str())
+        .bind(job.0)
+        .bind(machine.0)
+        .bind(agent_key(scope))
+        .fetch_optional(&mut *tx)
+        .await?;
+        let (stored, cap) = current.ok_or(Error::NotFound)?;
+        let remaining = usize::try_from(cap.saturating_sub(stored).max(0)).unwrap_or(0);
+        let kept = prefix_within(data, remaining);
+        let truncated = kept.len() < data.len();
+        let column = match stream {
+            OutputStream::Stdout => "stdout",
+            OutputStream::Stderr => "stderr",
+        };
+        sqlx::query(&format!(
+            "UPDATE rmm.command_results SET {column} = {column} || $4, \
+             output_truncated = output_truncated OR $5 \
+             WHERE organization_id = $1 AND job_id = $2 AND machine_id = $3"
+        ))
+        .bind(scope.org_id().as_str())
+        .bind(job.0)
+        .bind(machine.0)
+        .bind(kept)
+        .bind(truncated)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(truncated)
+    }
+
+    /// Fin d'exécution rapportée par l'agent.
+    pub async fn finish_command(
+        &self,
+        scope: &OrgScope,
+        machine: MachineId,
+        finished: &CommandFinished,
+    ) -> Result<()> {
+        let (status, exit_code, reason) = match &finished.status {
+            CommandStatus::Completed { exit_code } => {
+                (ResultStatus::Completed, Some(*exit_code), None)
+            }
+            CommandStatus::TimedOut => (ResultStatus::TimedOut, None, None),
+            CommandStatus::Cancelled => (ResultStatus::Cancelled, None, None),
+            CommandStatus::Failed { reason } => (ResultStatus::Failed, None, Some(reason.as_str())),
+        };
+        let done = sqlx::query(&format!(
+            "UPDATE rmm.command_results r SET status = $5, exit_code = $6, failure_reason = $7, \
+             started_at = $8, duration_ms = $9, finished_at = now(), \
+             output_truncated = output_truncated OR $10 \
+             WHERE r.organization_id = $1 AND r.job_id = $2 AND r.machine_id = $3 \
+             AND r.status IN ('pending', 'running') AND {guard}",
+            guard = agent_guard(4)
+        ))
+        .bind(scope.org_id().as_str())
+        .bind(finished.job_id.0)
+        .bind(machine.0)
+        .bind(agent_key(scope))
+        .bind(status.as_str())
+        .bind(exit_code)
+        .bind(reason)
+        .bind(finished.started_at)
+        .bind(i64::try_from(finished.duration_ms).unwrap_or(i64::MAX))
+        .bind(finished.output_truncated)
+        .execute(self.pool())
+        .await?;
+        if done.rows_affected() == 0 {
+            return Err(Error::NotFound);
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::prefix_within;
+
+    #[test]
+    fn la_troncature_respecte_les_caracteres() {
+        assert_eq!(prefix_within("abc", 10), "abc");
+        assert_eq!(prefix_within("abc", 2), "ab");
+        assert_eq!(prefix_within("éé", 3), "é");
+        assert_eq!(prefix_within("éé", 0), "");
+    }
+}
