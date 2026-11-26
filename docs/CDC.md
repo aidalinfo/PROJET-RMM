@@ -998,7 +998,7 @@ Les risques sont classés par gravité décroissante. Pour chacun : le risque, p
 
 ## R2 — Sous-estimation de P3 : trois produits au lieu d'un
 
-**Le risque.** Écrire l'agent, le serveur et la pile de bureau distant, c'est additionner les périmètres de RustDesk et de MeshCentral. L'ordre de grandeur total du §6.3 (**59 à 117 semaines-personne**) est probablement optimiste sur le lot 4.
+**Le risque.** Écrire l'agent, le serveur et la pile de bureau distant, c'est additionner les périmètres de RustDesk et de MeshCentral. L'ordre de grandeur total du §6.3 (**60 à 119 semaines-personne**) est probablement optimiste sur le lot 4.
 
 **Pourquoi il est réel.** La décision est prise et assumée ; le travail de ce document n'est pas de la contester mais de la chiffrer honnêtement. Or la capture d'écran, l'encodage, l'injection d'entrées et la traversée de NAT sont quatre sujets dont chacun peut occuper une personne pendant des mois.
 
@@ -1077,7 +1077,7 @@ Traité au §7.1. **Contre-mesure : le budgéter comme une charge récurrente d'
 
 **Contre-mesures :** déclenchement par chemin, caches séparés, **mesure du temps de compilation dès le jalon 0** (critère 8), et seuil d'alerte explicite : au-delà d'environ 20 minutes pour une CI complète, on optimise avant d'ajouter.
 
-### R11 — Verrouillage et dérive de la liste d'IP
+## R11 — Verrouillage et dérive de la liste d'IP
 
 **Le risque.** Deux formes, et la seconde est la plus probable. **Verrouillage** : une liste erronée ferme la console à tout le monde, y compris à ceux qui pourraient la corriger. **Dérive** : l'IP d'un technicien en télétravail change, l'incident se répète, et au troisième quelqu'un ajoute `0.0.0.0/0` « temporairement ». L'exigence S14 devient alors décorative tout en restant affichée comme active — c'est le pire des deux mondes, parce qu'on croit être protégé.
 
@@ -1130,7 +1130,7 @@ Les jalons livrent **par fonction**, pas par couche. Chaque jalon produit quelqu
 
 **Livrable :** le produit est déployé sur **le parc interne d'Aidalinfo** et utilisé quotidiennement. Trois des quatre fonctions socle sont couvertes.
 
-**Durée indicative : 18 à 36 semaines-personne.**
+**Durée indicative : 19 à 38 semaines-personne.**
 
 **Go/no-go :** le produit est utilisé réellement par les techniciens pendant **au moins 4 semaines** sans retour au produit précédent pour les fonctions couvertes. C'est le seul critère qui compte : un outil qu'on contourne n'est pas adopté.
 
@@ -1179,12 +1179,12 @@ Ces deux jalons ne sont plus optionnels : ils font partie de la v1 (§6.3). Ils 
 | Jalon | Contenu | Durée indicative | Cumul |
 |---|---|---|---|
 | **0** | Preuve de concept Windows, **sans bureau distant** | 4 – 8 | 4 – 8 |
-| **1** | Socle utilisable en interne (3 fonctions sur 4) | 18 – 36 | 22 – 44 |
-| **2** | Bureau distant Windows | 10 – 20 | 32 – 64 |
-| **3** | Paquets et correctifs — **v1.0** | 10 – 20 | 42 – 84 |
-| **4** | Observabilité et offre SaaS | 5 – 9 | 47 – 93 |
-| **5** | Agent Linux | 6 – 12 | 53 – 105 |
-| **6** | Agent macOS | 6 – 12 | 59 – 117 |
+| **1** | Socle utilisable en interne (3 fonctions sur 4) | 19 – 38 | 23 – 46 |
+| **2** | Bureau distant Windows | 10 – 20 | 33 – 66 |
+| **3** | Paquets et correctifs — **v1.0** | 10 – 20 | 43 – 86 |
+| **4** | Observabilité et offre SaaS | 5 – 9 | 48 – 95 |
+| **5** | Agent Linux | 6 – 12 | 54 – 107 |
+| **6** | Agent macOS | 6 – 12 | **60 – 119** |
 
 **Rappel, pour qu'il n'y ait aucune ambiguïté : ces chiffres sont des ordres de grandeur non engageants**, en semaines-personne, hors montée en compétence Rust (R5). Leur raison d'être est de situer l'échelle du projet et de permettre une décision éclairée — pas de planifier. **Le jalon 0 existe pour les resserrer.**
 
@@ -1199,7 +1199,7 @@ Tout ce qui, dans ce document, repose sur une hypothèse, une source non consult
 | # | Point | Section |
 |---|---|---|
 | 1 | **Le découpage (a) agent sur 3 OS / (b) serveur Linux conteneurisé / (c) pas d'application de bureau** est une hypothèse de travail, à confirmer. | §9.1 |
-| 2 | La **priorisation Windows → Linux → macOS** est une proposition, à arbitrer. | §9.4 |
+| 2 | La **séquence Windows → Linux → macOS** est une proposition, à arbitrer. | §9.4 |
 | 3 | Le **nom du produit** n'est pas arrêté ; aucune des 5 pistes n'a fait l'objet d'une recherche d'antériorité. | §5.3 |
 | 4 | **Quand ouvrir le dépôt public ?** (recommandation : jalon 1) | §14.6 |
 | 5 | **Emprunter du code à RustDesk ?** Licite sous AGPL, mais verrouille l'AGPL définitivement. | §4.4, §10.3 |
@@ -1211,38 +1211,38 @@ Tout ce qui, dans ce document, repose sur une hypothèse, une source non consult
 
 | # | Point | Pourquoi c'est bloquant | Comment trancher |
 |---|---|---|---|
-| 8 | **`EvtQuery` / `EvtNext` / `EvtRender` dans le crate `windows`.** La feature `Win32_System_EventLog` existe bien en 0.62.2 (vérifié sur docs.rs). **La présence des fonctions n'a pas pu être confirmée** : la page du module renvoie 404. | Conditionne la conception du lot 3. | Test de compilation d'une dizaine de lignes avec `features = ["Win32_System_EventLog"]`, ou consultation de `microsoft.github.io/windows-docs-rs`. Repli identifié : WMI (`Win32_NTLogEvent`). |
-| 9 | **Jeton Better Auth : JWT ou opaque ?** La documentation indique que les jetons ne sont des JWT que dans certaines conditions ; sinon ils sont opaques. **Les conditions exactes n'ont pas été vérifiées.** | Si le jeton est opaque, la vérification locale par les services Rust est impossible et toute l'architecture de la couture change. | Test réel avec `better-auth` 1.7.28 et le plugin `jwt` : obtenir un jeton sur `/api/auth/token`, vérifier sa forme, et le valider contre `/api/auth/jwks` depuis un programme Rust. |
-| 10 | **Maturité de `xcap` pour la capture vidéo continue.** La description annonce « video recording (WIP) ». | Conditionne le choix de la brique de capture sur les trois systèmes. | Maquette de capture continue à 30 images/s sur chaque plateforme cible. |
+| 9 | **`EvtQuery` / `EvtNext` / `EvtRender` dans le crate `windows`.** La feature `Win32_System_EventLog` existe bien en 0.62.2 (vérifié sur docs.rs). **La présence des fonctions n'a pas pu être confirmée** : la page du module renvoie 404. | Conditionne la conception du lot 3. | Test de compilation d'une dizaine de lignes avec `features = ["Win32_System_EventLog"]`, ou consultation de `microsoft.github.io/windows-docs-rs`. Repli identifié : WMI (`Win32_NTLogEvent`). |
+| 10 | **Jeton Better Auth : JWT ou opaque ?** La documentation indique que les jetons ne sont des JWT que dans certaines conditions ; sinon ils sont opaques. **Les conditions exactes n'ont pas été vérifiées.** | Si le jeton est opaque, la vérification locale par les services Rust est impossible et toute l'architecture de la couture change. | Test réel avec `better-auth` 1.7.28 et le plugin `jwt` : obtenir un jeton sur `/api/auth/token`, vérifier sa forme, et le valider contre `/api/auth/jwks` depuis un programme Rust. |
+| 11 | **Maturité de `xcap` pour la capture vidéo continue.** La description annonce « video recording (WIP) ». | Conditionne le choix de la brique de capture sur les trois systèmes. | Maquette de capture continue à 30 images/s sur chaque plateforme cible. |
 
 ## 15.3 Points techniques — à confirmer avant les lots concernés
 
 | # | Point | Section |
 |---|---|---|
-| 11 | **Nom exact du type de magasin `jsign`** pour Azure Artifact Signing. **Non vérifié. Ne pas l'inventer** : relever dans la documentation de `jsign`. | §8.4 |
-| 12 | **Éligibilité à Azure Artifact Signing** : UE/US/CA/UK avec historique vérifiable d'au moins 3 ans. **Les sources divergent sur la liste des pays.** À confirmer sur la documentation Microsoft. | §8.4 |
-| 13 | **Effet d'une révocation de certificat sur les binaires déjà signés et horodatés.** Invoqué comme contre-mesure au risque R7 : à vérifier avant de s'en prévaloir. | §13 (R7) |
-| 14 | **Coût réel de la séparation des identités de signature** (SaaS vs public) : la formule Essentiel n'offre qu'un profil de chaque type. Formule Premium ou second compte ? | §13 (R7) |
-| 15 | **TCC et PPPC sous macOS** : les mécanismes décrits reposent sur la connaissance générale de la plateforme, **non vérifiée dans la documentation Apple** au cours de cette étude. | §9.3 |
-| 16 | **Inclusion de la notarisation dans l'adhésion à 99 $.** Les pages Apple lues ne le disent **pas explicitement** ; elles la présentent comme une fonctionnalité de l'adhésion. La devise n'est pas précisée sur la page (symbole « $ » sans code). | §9.3 |
-| 17 | **Présence d'un MDM chez les clients ayant des postes macOS.** Préalable au lot 10, pas une tâche du lot. | §13 (R4) |
-| 18 | **Décalage de version de `@better-auth/cli`** (1.4.21 contre le train 1.7.x) et invocation par `npx auth@latest`. À confirmer avant d'en faire une dépendance d'installation. | §11.4 |
-| 19 | **Disponibilité des modules natifs côté agent** : les relevés de `agents/modules_meshcore/` décrivent l'implémentation de référence, pas nécessairement ce qui sera nécessaire côté Rust. Mention pour mémoire. | §4.3 |
-| 20 | **Compatibilité Apache-2.0 → AGPL-3.0** : la page FSF confirme Apache-2.0 / GPLv3, **mais ne dit rien sur l'AGPLv3**. Sans objet avec P3 ; redeviendrait bloquant en cas d'emprunt de code Apache-2.0. | §10.3 |
-| 21 | **Conformité RGPD** du traitement (sessions, journaux, captures) : à faire valider. | §10.5 |
-| 22 | **Correspondance entre les organisations du Hub 360 et celles de Better Auth** : travail à part entière, non chiffré. | §12.3 |
+| 12 | **Nom exact du type de magasin `jsign`** pour Azure Artifact Signing. **Non vérifié. Ne pas l'inventer** : relever dans la documentation de `jsign`. | §8.4 |
+| 13 | **Éligibilité à Azure Artifact Signing** : UE/US/CA/UK avec historique vérifiable d'au moins 3 ans. **Les sources divergent sur la liste des pays.** À confirmer sur la documentation Microsoft. | §8.4 |
+| 14 | **Effet d'une révocation de certificat sur les binaires déjà signés et horodatés.** Invoqué comme contre-mesure au risque R7 : à vérifier avant de s'en prévaloir. | §13 (R7) |
+| 15 | **Coût réel de la séparation des identités de signature** (SaaS vs public) : la formule Essentiel n'offre qu'un profil de chaque type. Formule Premium ou second compte ? | §13 (R7) |
+| 16 | **TCC et PPPC sous macOS** : les mécanismes décrits reposent sur la connaissance générale de la plateforme, **non vérifiée dans la documentation Apple** au cours de cette étude. | §9.3 |
+| 17 | **Inclusion de la notarisation dans l'adhésion à 99 $.** Les pages Apple lues ne le disent **pas explicitement** ; elles la présentent comme une fonctionnalité de l'adhésion. La devise n'est pas précisée sur la page (symbole « $ » sans code). | §9.3 |
+| 18 | **Présence d'un MDM chez les clients ayant des postes macOS.** Préalable à la v1 (R4), pas une tâche du lot 10. | §13 (R4) |
+| 19 | **Décalage de version de `@better-auth/cli`** (1.4.21 contre le train 1.7.x) et invocation par `npx auth@latest`. À confirmer avant d'en faire une dépendance d'installation. | §11.4 |
+| 20 | **Disponibilité des modules natifs côté agent** : les relevés de `agents/modules_meshcore/` décrivent l'implémentation de référence, pas nécessairement ce qui sera nécessaire côté Rust. Mention pour mémoire. | §4.3 |
+| 21 | **Compatibilité Apache-2.0 → AGPL-3.0** : la page FSF confirme Apache-2.0 / GPLv3, **mais ne dit rien sur l'AGPLv3**. Sans objet avec la décision « tout en Rust » ; redeviendrait bloquant en cas d'emprunt de code Apache-2.0. | §10.3 |
+| 22 | **Conformité RGPD** du traitement (sessions, journaux, captures) : à faire valider. | §10.5 |
+| 23 | **Correspondance entre les organisations du Hub 360 et celles de Better Auth** : travail à part entière, non chiffré. | §12.3 |
 
 ## 15.4 Chiffres repris d'études antérieures, non revérifiés ici
 
 | # | Chiffre | Origine |
 |---|---|---|
-| 23 | Licence Tactical RMM, tarifs sponsors (55 $/mois, 600 $/an), mécanisme de signature par jeton | Étude préparatoire du 26/11/2026, non revérifiée dans ce document |
-| 24 | Bascule open-core de NetLock RMM en 2026 et suspension des commits publics | idem |
-| 25 | Tarifs Azure Artifact Signing (8,97 €/mois, 89,76 €/mois, 0,0045 €/signature) | Relevé via l'API de tarification Azure le 26/11/2026 |
-| 26 | Exigence CA/Browser Forum de juin 2023 (clé privée en matériel certifié, OV et EV) | Étude préparatoire |
-| 27 | Popularité des projets (MeshCentral ~7 760 ★, RustDesk 131 639 ★, rustdesk-server 10 826 ★, MeshAgent ~414 ★) | Relevés du 26/11/2026 |
-| 28 | Absence de fichier LICENSE sur `Ylianst/MeshAgent`, en-têtes Apache-2.0 dans les sources | Relevé du 26/11/2026 |
-| 29 | Versions `better-auth` / `@better-auth/stripe` 1.7.28 (24/11/2026), `stripe@^23.0.0` | Registre npm, 26/11/2026 |
+| 24 | Licence Tactical RMM, tarifs sponsors (55 $/mois, 600 $/an), mécanisme de signature par jeton | Étude préparatoire du 26/11/2026, non revérifiée dans ce document |
+| 25 | Bascule open-core de NetLock RMM en 2026 et suspension des commits publics | idem |
+| 26 | Tarifs Azure Artifact Signing (8,97 €/mois, 89,76 €/mois, 0,0045 €/signature) | Relevé via l'API de tarification Azure le 26/11/2026 |
+| 27 | Exigence CA/Browser Forum de juin 2023 (clé privée en matériel certifié, OV et EV) | Étude préparatoire |
+| 28 | Popularité des projets (MeshCentral ~7 760 ★, RustDesk 131 639 ★, rustdesk-server 10 826 ★, MeshAgent ~414 ★) | Relevés du 26/11/2026 |
+| 29 | Absence de fichier LICENSE sur `Ylianst/MeshAgent`, en-têtes Apache-2.0 dans les sources | Relevé du 26/11/2026 |
+| 30 | Versions `better-auth` / `@better-auth/stripe` 1.7.28 (24/11/2026), `stripe@^23.0.0` | Registre npm, 26/11/2026 |
 
 \newpage
 
