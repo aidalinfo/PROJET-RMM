@@ -31,10 +31,10 @@ jobs:
       # (un build.rs qui compile du C échoue ici faute de compilateur pour la cible MSVC).
       - name: Check Windows x86_64
         outputs-files: ['target']
-        run: cargo clippy --all-targets --locked --target x86_64-pc-windows-msvc -p rmm-protocol -- -D warnings
+        run: cargo clippy --all-targets --locked --target x86_64-pc-windows-msvc -p rmm-protocol -p rmm-agent-windows -- -D warnings
       - name: Check Windows aarch64
         outputs-files: ['target']
-        run: cargo clippy --all-targets --locked --target aarch64-pc-windows-msvc -p rmm-protocol -- -D warnings
+        run: cargo clippy --all-targets --locked --target aarch64-pc-windows-msvc -p rmm-protocol -p rmm-agent-windows -- -D warnings
 
   node:
     runs-on: [linux]

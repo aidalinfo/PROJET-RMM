@@ -1,0 +1,263 @@
+//! Pagination côté agent (CDC lot 3, critère 3).
+//!
+//! Une requête ne lit jamais plus de `taille + 1` enregistrements : le dernier ne sert qu'à savoir
+//! s'il reste une page. La lecture se fait du plus récent au plus ancien ; le curseur de la page
+//! suivante est l'`EventRecordID` du dernier enregistrement rendu, et la page suivante demande
+//! `EventRecordID < curseur` (voir [`super::build_query`]).
+
+use super::{EventLogError, EventPage, EventRecord, PageLimits};
+
+/// Source d'enregistrements déjà filtrés et triés du plus récent au plus ancien.
+///
+/// Sous Windows : un résultat d'`EvtQuery` lu par `EvtNext`. Dans les tests : une source simulée.
+pub trait RecordSource {
+    /// Rend au plus `max` enregistrements suivants ; une liste vide signifie la fin.
+    fn next_batch(&mut self, max: usize) -> Result<Vec<EventRecord>, EventLogError>;
+}
+
+/// Taille de page effective : la taille demandée, ramenée au maximum configuré. Une taille (ou
+/// un maximum) nulle est refusée.
+pub fn effective_page_size(requested: u32, limits: &PageLimits) -> Result<u32, EventLogError> {
+    if limits.max_page_size == 0 {
+        return Err(EventLogError::InvalidPageSize(limits.max_page_size));
+    }
+    if requested == 0 {
+        return Err(EventLogError::InvalidPageSize(requested));
+    }
+    Ok(requested.min(limits.max_page_size))
+}
+
+/// Lit une page de `page_size` enregistrements dans `source`, sans jamais lui en demander plus de
+/// `page_size + 1` au total.
+pub fn read_page_from<S: RecordSource>(
+    source: &mut S,
+    page_size: u32,
+) -> Result<EventPage, EventLogError> {
+    if page_size == 0 {
+        return Err(EventLogError::InvalidPageSize(page_size));
+    }
+    let page_size =
+        usize::try_from(page_size).map_err(|_| EventLogError::InvalidPageSize(page_size))?;
+    let wanted = page_size.saturating_add(1);
+    let mut records: Vec<EventRecord> = Vec::with_capacity(wanted);
+    while records.len() < wanted {
+        let remaining = wanted - records.len();
+        let mut batch = source.next_batch(remaining)?;
+        if batch.is_empty() {
+            break;
+        }
+        // Une source qui rendrait plus que demandé ne doit pas faire déborder la page.
+        batch.truncate(remaining);
+        records.extend(batch);
+    }
+    let has_more = records.len() > page_size;
+    records.truncate(page_size);
+    let next_cursor = if has_more {
+        records.last().map(|record| record.record_id)
+    } else {
+        None
+    };
+    Ok(EventPage {
+        records,
+        next_cursor,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::{TimeZone, Utc};
+
+    use super::*;
+    use crate::eventlog::{EventFilter, Level, build_query};
+
+    fn record(record_id: u64) -> EventRecord {
+        EventRecord {
+            record_id,
+            channel: "System".into(),
+            provider: "Test".into(),
+            event_id: 1,
+            qualifiers: None,
+            level: Level::Information,
+            level_value: 4,
+            time_created: Utc
+                .with_ymd_and_hms(2026, 11, 26, 8, 0, 0)
+                .single()
+                .expect("date"),
+            computer: "PC".into(),
+            user_sid: None,
+            task: 0,
+            keywords: 0,
+            message: None,
+            raw_xml: String::new(),
+        }
+    }
+
+    /// Journal simulé : `EventRecordID` de `newest` à 1, lus du plus récent au plus ancien, par
+    /// lots de `chunk` au plus (comme `EvtNext`, qui peut rendre moins que demandé). Compte ce
+    /// qui a été lu.
+    struct FakeLog {
+        next: u64,
+        chunk: usize,
+        delivered: usize,
+        largest_request: usize,
+    }
+
+    impl FakeLog {
+        fn new(newest: u64, cursor: Option<u64>, chunk: usize) -> Self {
+            let next = match cursor {
+                Some(cursor) => cursor.saturating_sub(1).min(newest),
+                None => newest,
+            };
+            Self {
+                next,
+                chunk,
+                delivered: 0,
+                largest_request: 0,
+            }
+        }
+    }
+
+    impl RecordSource for FakeLog {
+        fn next_batch(&mut self, max: usize) -> Result<Vec<EventRecord>, EventLogError> {
+            self.largest_request = self.largest_request.max(max);
+            let mut batch = Vec::new();
+            while batch.len() < max.min(self.chunk) && self.next > 0 {
+                batch.push(record(self.next));
+                self.next -= 1;
+            }
+            self.delivered += batch.len();
+            Ok(batch)
+        }
+    }
+
+    fn ids(page: &EventPage) -> Vec<u64> {
+        page.records.iter().map(|r| r.record_id).collect()
+    }
+
+    #[test]
+    fn jamais_plus_de_taille_plus_un_enregistrements_lus() {
+        // Un journal Security de deux millions d'entrées : on ne lit que 51 enregistrements.
+        let mut log = FakeLog::new(2_000_000, None, 1000);
+        let page = read_page_from(&mut log, 50).expect("page");
+        assert_eq!(page.records.len(), 50);
+        assert_eq!(log.delivered, 51);
+        assert_eq!(log.largest_request, 51);
+        assert_eq!(page.records[0].record_id, 2_000_000);
+        assert_eq!(page.next_cursor, Some(1_999_951));
+    }
+
+    #[test]
+    fn lots_partiels_de_evtnext() {
+        let mut log = FakeLog::new(100, None, 7);
+        let page = read_page_from(&mut log, 20).expect("page");
+        assert_eq!(page.records.len(), 20);
+        assert_eq!(log.delivered, 21);
+        assert_eq!(page.next_cursor, Some(81));
+    }
+
+    #[test]
+    fn derniere_page_sans_curseur() {
+        let mut log = FakeLog::new(5, None, 100);
+        let page = read_page_from(&mut log, 5).expect("page");
+        assert_eq!(ids(&page), vec![5, 4, 3, 2, 1]);
+        assert_eq!(page.next_cursor, None);
+
+        let mut empty = FakeLog::new(0, None, 100);
+        let page = read_page_from(&mut empty, 5).expect("page");
+        assert!(page.records.is_empty());
+        assert_eq!(page.next_cursor, None);
+    }
+
+    #[test]
+    fn parcours_complet_par_curseur_sans_trou_ni_doublon() {
+        let mut seen = Vec::new();
+        let mut cursor = None;
+        let mut pages = 0;
+        loop {
+            // La requête de chaque page porte le curseur de la précédente.
+            let query = build_query(&EventFilter::default(), cursor).expect("requête");
+            match cursor {
+                Some(c) => assert_eq!(query, format!("*[System[EventRecordID<{c}]]")),
+                None => assert_eq!(query, "*"),
+            }
+            let mut log = FakeLog::new(23, cursor, 4);
+            let page = read_page_from(&mut log, 10).expect("page");
+            assert!(log.delivered <= 11);
+            seen.extend(ids(&page));
+            pages += 1;
+            match page.next_cursor {
+                Some(next) => cursor = Some(next),
+                None => break,
+            }
+        }
+        assert_eq!(pages, 3);
+        assert_eq!(seen, (1..=23).rev().collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn taille_de_page_bornee_par_le_maximum() {
+        let limits = PageLimits::default();
+        assert_eq!(effective_page_size(50, &limits), Ok(50));
+        assert_eq!(effective_page_size(200, &limits), Ok(200));
+        assert_eq!(effective_page_size(100_000, &limits), Ok(200));
+        assert_eq!(
+            effective_page_size(0, &limits),
+            Err(EventLogError::InvalidPageSize(0))
+        );
+        let custom = PageLimits { max_page_size: 25 };
+        assert_eq!(effective_page_size(100, &custom), Ok(25));
+        let zero = PageLimits { max_page_size: 0 };
+        assert!(effective_page_size(10, &zero).is_err());
+    }
+
+    #[test]
+    fn la_taille_maximale_effective_limite_la_lecture() {
+        let limits = PageLimits { max_page_size: 25 };
+        let size = effective_page_size(1_000_000, &limits).expect("taille");
+        let mut log = FakeLog::new(10_000, None, 10_000);
+        let page = read_page_from(&mut log, size).expect("page");
+        assert_eq!(page.records.len(), 25);
+        assert_eq!(log.delivered, 26);
+    }
+
+    #[test]
+    fn une_page_nulle_est_refusee() {
+        let mut log = FakeLog::new(10, None, 10);
+        assert_eq!(
+            read_page_from(&mut log, 0),
+            Err(EventLogError::InvalidPageSize(0))
+        );
+        assert_eq!(log.delivered, 0);
+    }
+
+    struct Greedy;
+
+    impl RecordSource for Greedy {
+        fn next_batch(&mut self, max: usize) -> Result<Vec<EventRecord>, EventLogError> {
+            Ok((0..(max as u64 + 10)).map(|i| record(1000 - i)).collect())
+        }
+    }
+
+    #[test]
+    fn une_source_trop_genereuse_ne_deborde_pas() {
+        let page = read_page_from(&mut Greedy, 3).expect("page");
+        assert_eq!(ids(&page), vec![1000, 999, 998]);
+        assert_eq!(page.next_cursor, Some(998));
+    }
+
+    struct Failing;
+
+    impl RecordSource for Failing {
+        fn next_batch(&mut self, _max: usize) -> Result<Vec<EventRecord>, EventLogError> {
+            Err(EventLogError::AccessDenied("Security".into()))
+        }
+    }
+
+    #[test]
+    fn une_erreur_de_la_source_remonte() {
+        assert_eq!(
+            read_page_from(&mut Failing, 3),
+            Err(EventLogError::AccessDenied("Security".into()))
+        );
+    }
+}
