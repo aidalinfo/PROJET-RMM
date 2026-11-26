@@ -1,0 +1,58 @@
+//! Erreurs de vérification. Aucune ne transporte le jeton ni un extrait du jeton : elles peuvent
+//! finir dans un journal.
+
+use thiserror::Error;
+
+/// Raison d'un refus de jeton, ou d'un échec de récupération du JWKS.
+#[derive(Debug, Error, Clone, PartialEq, Eq)]
+pub enum AuthError {
+    /// Le jeton n'est pas un JWS compact (trois segments base64url) : c'est le cas d'un jeton de
+    /// session opaque de Better Auth.
+    #[error("jeton mal formé : {0}")]
+    Malformed(&'static str),
+    /// Algorithme absent de la liste autorisée (dont `none`).
+    #[error("algorithme de signature refusé : {0}")]
+    UnsupportedAlgorithm(String),
+    /// En-tête sans `kid` : impossible de choisir la clé.
+    #[error("en-tête sans identifiant de clé (kid)")]
+    MissingKid,
+    /// En-tête portant un paramètre `crit` : aucune extension critique n'est prise en charge.
+    #[error("en-tête avec extension critique non prise en charge")]
+    UnsupportedCritical,
+    /// `kid` inconnu, même après un rafraîchissement du JWKS.
+    #[error("clé de signature inconnue : {0}")]
+    UnknownKid(String),
+    /// Signature invalide pour la clé désignée.
+    #[error("signature invalide")]
+    InvalidSignature,
+    /// `exp` dépassé (au-delà de la tolérance).
+    #[error("jeton expiré")]
+    Expired,
+    /// `nbf` dans le futur (au-delà de la tolérance).
+    #[error("jeton pas encore valide")]
+    NotYetValid,
+    /// `iss` différent de l'émetteur attendu.
+    #[error("émetteur inattendu")]
+    InvalidIssuer,
+    /// `aud` ne contient pas l'audience attendue.
+    #[error("audience inattendue")]
+    InvalidAudience,
+    /// Revendications absentes ou mal typées.
+    #[error("revendications invalides : {0}")]
+    InvalidClaims(String),
+    /// Le JWKS ne contient aucune clé Ed25519 utilisable.
+    #[error("JWKS sans clé utilisable")]
+    EmptyJwks,
+    /// Échec de récupération du JWKS (réseau, statut HTTP, taille).
+    #[error("récupération du JWKS impossible : {0}")]
+    JwksFetch(String),
+    /// JWKS illisible.
+    #[error("JWKS illisible : {0}")]
+    JwksParse(String),
+    /// Jeton valide, mais sans organisation active (C1) : la requête doit être refusée.
+    #[error("aucune organisation active dans le jeton")]
+    NoActiveOrganization,
+    /// Organisation active sans rôle associé : jeton incohérent, refusé.
+    #[error("organisation active sans rôle")]
+    MissingOrgRole,
+}

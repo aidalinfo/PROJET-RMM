@@ -1,0 +1,168 @@
+# ADR 0002 — Jeton Better Auth : JWT vérifiable localement (D2)
+
+- **Statut :** acceptée
+- **Date :** 27 novembre 2026
+- **Points du CDC :** §4.6.2, §11.1, §15.2 point 10, annexe C.4, §7.5 (C1)
+
+## Contexte
+
+Les services Rust doivent faire confiance aux sessions émises par Better Auth (console Nuxt, Nitro)
+**sans interroger la base ni rappeler Nitro à chaque requête** (§4.6.2). La route envisagée est le plugin
+`jwt` : `/api/auth/token` pour obtenir un jeton, `/api/auth/jwks` pour la clé publique, vérification
+locale côté Rust. La documentation de Better Auth indique que les jetons « ne sont des JWT que dans
+certaines conditions, sinon opaques ». Si le jeton présenté aux services Rust était opaque, l'étape 6 de
+l'annexe C.4 serait impossible. Le CDC exige de trancher par un test réel (§15.2, point 10).
+
+## Test réel exécuté
+
+**Banc d'essai :** `packages/better-auth-fixture/probe.mjs` monte une vraie instance `betterAuth()` avec les
+plugins `organization`, `admin` et `jwt`, sur l'adaptateur mémoire de Better Auth (aucun service externe,
+aucune dépendance native), et l'appelle par `auth.handler(new Request(…))` sans ouvrir de port. Le secret
+de l'instance et le mot de passe sont tirés au hasard à chaque exécution. Déroulé : inscription, connexion
+(`/sign-in/email`), `/token` **avant** toute organisation, création d'une organisation
+(`/organization/create`), `/organization/set-active`, `/get-session`, `/token`, `/jwks`.
+
+**Version :** `better-auth` **1.7.28** (dernière 1.7.x et `latest` sur npm au 27/11/2026), Node 24.22.3.
+
+**Commande :** `cd packages/better-auth-fixture && node probe.mjs`, lancée sur un runner Sève par
+`seve run` (job `j_mwy69k4qrnok`, tâche `t_mwy5s6fizjoi`), puis rejouée à chaque CI par le test
+d'intégration `crates/server-auth/tests/better_auth.rs` (job `rust` de `checks.yml` ; premier passage
+vert : run `r_q29iempfmctyxhmd`, job `j_mwy6od1bmru7hko77p`, 4 tests d'intégration réussis).
+
+**Configuration du plugin `jwt` utilisée :**
+
+```js
+jwt({
+  jwt: {
+    issuer: "https://console.rmm.test",
+    audience: "rmm-server",
+    expirationTime: "15m",
+    definePayload: async ({ user, session }) => ({
+      email: user.email,
+      role: user.role ?? null,                       // rôle global, plugin admin
+      org_id: session.activeOrganizationId ?? null,  // organisation active
+      org_role: /* rôle du membre dans org_id, lu par auth.$context.adapter */,
+    }),
+  },
+})
+```
+
+**Observé — jeton de `/api/auth/token`** : JWS compact en **trois segments**, signé.
+
+En-tête décodé :
+
+```json
+{ "alg": "EdDSA", "kid": "T8CzSHR4fxV5OOO4EveztsTplMNJ8Jld" }
+```
+
+Charge utile décodée (identifiants aléatoires de l'instance jetable) :
+
+```json
+{
+  "iat": 1795735023,
+  "email": "operateur@rmm.test",
+  "role": "user",
+  "org_id": "OvIaQElnk3gr79pSBsqYEmWrMeggTM1v",
+  "org_role": "owner",
+  "sub": "SybsvTUisQvVnpAICwsD99GUJs0olCVf",
+  "exp": 1795735923,
+  "iss": "https://console.rmm.test",
+  "aud": "rmm-server"
+}
+```
+
+JWKS de `/api/auth/jwks` (clé publique seulement) :
+
+```json
+{ "keys": [ { "alg": "EdDSA", "crv": "Ed25519", "kty": "OKP",
+              "x": "Z6P_cXvIKxCt8DbaoebKEfougUEruMPnqD-H6tShwEQ",
+              "kid": "T8CzSHR4fxV5OOO4EveztsTplMNJ8Jld" } ] }
+```
+
+Constats complémentaires :
+
+- Pas d'en-tête `typ`, pas de `nbf` ; `exp` = `iat` + 15 min ; `sub` = identifiant utilisateur.
+- `/token` appelé **avant** toute organisation : même forme, `org_id` et `org_role` à `null`.
+- `/get-session` renvoie le **même** JWT dans l'en-tête de réponse `set-auth-jwt` (crochet `after` du
+  plugin) : la console peut l'obtenir sans second appel.
+- Le cookie `better-auth.session_token` vaut `<jeton de session>.<signature HMAC>` : **deux** segments,
+  77 caractères ; le jeton de session nu (32 caractères) est une chaîne aléatoire. Rien de vérifiable hors
+  de la base.
+- Les identifiants Better Auth (utilisateur, organisation) sont des chaînes alphanumériques de
+  32 caractères, **pas des UUID** (réglable par `advanced.database.generateId`).
+
+**Vérification côté Rust :** le test d'intégration lance la sonde, vérifie le jeton `/token` et celui de
+`set-auth-jwt` avec le seul JWKS (crate `rmm-server-auth`), compare `sub`, `email`, `role`, `org_id`,
+`org_role` aux valeurs attendues, constate que le jeton émis sans organisation est refusé par
+`Claims::require_org()` (C1), que le jeton de session (cookie et nu) est refusé comme **mal formé** (pas
+comme « signature invalide »), et qu'une autre audience est refusée.
+
+## Conditions : quand le jeton est un JWT, quand il est opaque
+
+Établies par le test ci-dessus et par la lecture du code installé
+(`better-auth/dist/plugins/jwt/{index,sign,types}.mjs`, 1.7.28) :
+
+| Jeton | Forme | Condition |
+|---|---|---|
+| Réponse de `GET /api/auth/token` | **JWT signé** (JWS, `EdDSA`/Ed25519 par défaut) | Toujours, dès que le plugin `jwt` est actif et la session valide. Signé par la clé locale du plugin (table `jwks`, clé privée chiffrée par le secret), ou par `jwt.sign` si la signature est déléguée (exige alors `jwks.remoteUrl`). |
+| En-tête `set-auth-jwt` de `GET /api/auth/get-session` | **JWT signé**, identique | Plugin `jwt` actif et `disableSettingJwtHeader` différent de `true`. |
+| Cookie de session `better-auth.session_token` | **Opaque** | Toujours : identifiant aléatoire + signature HMAC du cookie, à résoudre en base. |
+| Cache de session en cookie (`session_data`) | Opaque par défaut ; JWT seulement avec `session.cookieCache.strategy = "jwt"` et `jwt({ sessionCookieCache: true })` | Non utilisé ici. |
+| Jetons d'accès du plugin `oauth-provider` / MCP | Hors périmètre, non testés | C'est là que la documentation parle de jetons opaques sauf demande d'une audience ; ce produit ne s'en sert pas pour la couture. |
+
+La phrase « JWT seulement dans certaines conditions, sinon opaque » ne concerne donc **pas** le jeton de
+`/api/auth/token` : celui-là est toujours un JWT. Ce qui est opaque, c'est le jeton de session (cookie),
+que les services Rust ne doivent jamais recevoir.
+
+## Options
+
+1. **Plugin `jwt` + JWKS, vérification locale** — la route visée par le CDC.
+2. Lire la table `session` de PostgreSQL depuis Rust — couplage au schéma interne de Better Auth, aller-
+   retour base par requête, contourne la révocation (§4.6.2).
+3. Rappeler Nitro (`/get-session`) à chaque requête — exactement ce que le CDC veut éviter.
+
+## Décision
+
+**D2 = JWT vérifiable localement.** Option 1 retenue.
+
+- La console obtient le JWT (`/api/auth/token`, ou l'en-tête `set-auth-jwt`) et le présente aux services
+  Rust en `Authorization: Bearer`. Jamais le cookie de session.
+- Contrat du payload, fixé par le `definePayload` de la console : `sub` (utilisateur), `email`, `role`
+  (rôle global du plugin `admin`, éventuellement plusieurs séparés par des virgules), `org_id`
+  (organisation active ou `null`), `org_role` (rôle dans `org_id` ou `null`), `iss` et `aud` explicites,
+  `exp` à 15 min.
+- Algorithme : **EdDSA / Ed25519 seulement** (défaut du plugin). `none`, les algorithmes symétriques et
+  tout autre algorithme sont refusés avant la recherche de clé ; un en-tête `crit` est refusé.
+- Crate `rmm-server-auth` : `JwksVerifier` (JWKS par URL avec cache, ou en mémoire ; clé choisie par
+  `kid` ; un rafraîchissement forcé sur `kid` inconnu, borné à un par `min_refresh_interval` pour qu'un
+  `kid` au hasard ne fasse pas interroger la console à chaque requête ; tolérance d'horloge configurable ;
+  contrôle de `iss` et `aud`), `Claims` typées, `Claims::require_org() -> Result<OrgContext, AuthError>`
+  pour C1.
+
+**Crypto : `ed25519-dalek` 2.2 (Rust pur) + lecture du JWS à la main, plutôt que `jsonwebtoken`.** Un seul
+algorithme à accepter, et le décodage d'un JWS compact tient en quelques lignes : la liste blanche est
+explicite dans notre code au lieu d'être la configuration d'une bibliothèque multi-algorithmes. Le backend
+Rust pur de `jsonwebtoken` 12.0.0 (feature `rust_crypto`, relevée sur crates.io le 27/11/2026) tire en
+plus `rsa`, `p256`, `p384` et `hmac`, inutiles ici. La vérification utilise `verify_strict` (refus des clés faibles et des signatures non canoniques).
+JWKS récupéré par `reqwest` 0.12 avec rustls (racines webpki), derrière le trait `JwksFetcher` pour tester
+sans réseau. `ring`, tiré par rustls, contient du C : sans incidence, ce crate est un service serveur
+Linux et n'entre pas dans la vérification Windows de la CI.
+
+## Conséquences pour `server-api`
+
+- Un extracteur d'authentification appelle `JwksVerifier::verify` puis `Claims::require_org()` ; un échec
+  donne 401 (jeton) ou 403 (pas d'organisation active). L'`OrgContext` obtenu est la seule source de
+  l'organisation pour la couche d'accès aux données (C1, C2).
+- Configuration : URL du JWKS (`https://<console>/api/auth/jwks`), `iss` et `aud` identiques à ceux du
+  plugin `jwt` de la console.
+- **Révocation :** un JWT reste valide jusqu'à `exp` (15 min) même si la session est révoquée ou si le
+  membre quitte l'organisation. Garder `exp` court ; les opérations sensibles (bureau distant, commandes)
+  pourront exiger un jeton récent (`iat`). À rediscuter si un besoin de révocation immédiate apparaît.
+- **Changement d'organisation active :** la console doit redemander un jeton après `set-active` ; l'ancien
+  porte l'ancienne organisation jusqu'à son expiration.
+- **Rotation de clés :** si `jwks.rotationInterval` est activé côté console, l'ancienne clé reste publiée
+  pendant `gracePeriod` (30 jours par défaut) ; le vérificateur suit la rotation par `kid`.
+- Les identifiants d'organisation sont des chaînes (pas des UUID) : `OrgId` est une chaîne opaque. Si le
+  protocole impose des UUID, configurer `advanced.database.generateId: "uuid"` côté console.
+- Le rôle dans l'organisation est lu dans la table `member` au moment de l'émission du jeton : la console
+  doit reproduire ce `definePayload` (la sonde en est l'implémentation de référence).

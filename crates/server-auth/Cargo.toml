@@ -1,0 +1,28 @@
+[package]
+name = "rmm-server-auth"
+description = "Vérification locale des jetons Better Auth (plugin jwt, JWKS) par les services Rust"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Vérification Ed25519 en Rust pur ; seul algorithme émis par Better Auth ici (ADR 0002).
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std", "fast"] }
+base64 = "0.22"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+tracing = "0.1"
+tokio = { version = "1", features = ["sync"] }
+# Récupération du JWKS : service serveur Linux uniquement, rustls avec racines webpki.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+
+[dev-dependencies]
+ed25519-dalek = { version = "2.2", features = ["rand_core"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+tokio = { version = "1", features = ["macros", "rt"] }
+
+[lints]
+workspace = true
