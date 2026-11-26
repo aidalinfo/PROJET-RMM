@@ -9,13 +9,14 @@ lang: fr
 | | |
 |---|---|
 | **Document** | Cahier des charges |
-| **Version** | **0.1 — brouillon pour relecture** |
+| **Version** | **0.2 — brouillon pour relecture** |
 | **Date** | 26 novembre 2026 |
 | **Auteur** | Killian Stein, Aidalinfo / Pulse myIT |
 | **Destinataires** | Direction Aidalinfo, équipe technique, relecteurs externes |
 | **Statut** | Non engageant. Aucune décision d'investissement n'est prise par ce document. |
+| **Modifications** | Voir le **journal des modifications** en fin de document. |
 
-> **Comment lire ce document.** Chaque affirmation technique porte sa source. Une référence de la forme `fichier.js:123` renvoie au dépôt **MeshCentral** cloné et analysé le 26/11/2026 (branche `master`, commit `bf9af13`, « improve Clipboard in modern ui », 26/11/2026 16:09 +0100) ; la méthode est en **annexe A**. Les chiffres de crates Rust viennent de l'API publique de crates.io et de docs.rs, lus le 26/11/2026. Tout ce qui n'a pas été vérifié de première main est écrit « à vérifier » ou « hypothèse », et repris en **section 15**. Les charges et délais sont des **ordres de grandeur non engageants**, donnés en fourchettes.
+> **Comment lire ce document.** Chaque affirmation technique porte sa source. Une référence de la forme `fichier.js:123` renvoie au dépôt **MeshCentral** cloné et analysé le 26/11/2026 (branche `master`, commit `bf9af13`, « improve Clipboard in modern ui », 26/11/2026 16:09 +0100) ; la méthode est en **annexe A**. Les chiffres de crates Rust viennent de l'API publique de crates.io et de docs.rs, lus le 26/11/2026. Tout ce qui n'a pas été vérifié de première main est écrit « à vérifier » ou « hypothèse », et repris en **section 15** (30 points). Les charges et délais sont des **ordres de grandeur non engageants**, donnés en fourchettes.
 
 \newpage
 
@@ -79,7 +80,7 @@ Cette section est la plus importante du document pour la maîtrise du projet. To
 | N7 | **Pas de dépendance obligatoire à Pulse myIT.** Le produit doit fonctionner seul. | Un produit libre dont l'installation suppose le SSO d'un éditeur n'est pas réellement auto-hébergeable (section 12). |
 | N8 | **Pas de support mobile (Android/iOS) côté agent.** | Hors du besoin MSP sur parc Windows. |
 | N9 | **Pas de moteur de script embarqué dans l'agent en v1.** | MeshCentral embarque un interpréteur JavaScript dans son agent (§4.3, mécanisme 9). C'est puissant et c'est une surface d'attaque majeure sur un processus `SYSTEM`. Nos fonctions sont compilées. À réexaminer après la v1, pas avant. |
-| N10 | **Pas de support simultané des trois systèmes d'exploitation.** Windows d'abord, Linux ensuite, macOS en dernier. | Priorisation argumentée en §9.4. |
+| N10 | **Pas de développement simultané des trois systèmes d'exploitation.** Windows d'abord, Linux ensuite, macOS en dernier. Les trois sont dans le périmètre v1 : c'est un **ordre de travail**, pas une exclusion. | Séquence argumentée en §9.4. |
 
 \newpage
 
@@ -353,7 +354,7 @@ Le nom pressenti est déjà pris. **openDesk** est la suite bureautique souverai
 
 ## 6.1 Méthode
 
-Priorisation **MoSCoW** : *Must* (sans quoi le produit n'existe pas), *Should* (attendu, mais reportable), *Could* (si la place le permet), *Won't* (explicitement hors v1).
+Priorisation **MoSCoW**. Par décision du commanditaire, **les treize lots sont en périmètre v1** : il n'y a plus de *Should* ni de *Could*. Seule subsiste la distinction *Must* / *Won't* (explicitement hors v1). Ce que cette décision coûte est dit au §6.3.
 
 Chaque lot porte des **critères d'acceptation vérifiables** : une phrase qu'un relecteur peut exécuter et dont il peut dire « oui » ou « non ». Un critère qui n'est pas exécutable n'est pas un critère.
 
@@ -383,7 +384,9 @@ Les charges sont des **ordres de grandeur non engageants**, en semaines-personne
 
 ### Lot 1 — Socle serveur et console · *Must*
 
-**Contenu :** authentification Better Auth (plugins `organization` et `admin`), organisations et appartenances, groupes de machines, modèle d'autorisation (§4.3 mécanisme 4), inventaire complet, console Nuxt (liste, détail, recherche, filtres), i18n FR/EN, journal d'audit structuré.
+**Contenu :** authentification Better Auth (plugins `organization` et `admin`), organisations et appartenances, groupes de machines, modèle d'autorisation (§4.3 mécanisme 4), inventaire complet, console Nuxt (liste, détail, recherche, filtres), i18n FR/EN, journal d'audit structuré, **gestion des listes d'IP par organisation** (interface et CLI, validation des CIDR, audit des modifications) et configuration du proxy de confiance (§7.6).
+
+**La maquette fait foi pour la conception de la console** : `maquette/Modernisation-MeshCentral.zip` dans le dépôt, export Claude Design du 26/11/2026 (`myIT Prototype.dc.html`). *Réserve : son adhérence aux exigences fonctionnelles des lots 2, 3, 4 et 5 n'a pas été vérifiée ; un écart se traite avant le jalon 1, pas pendant.*
 
 **Critères d'acceptation :**
 1. Deux organisations coexistent ; un utilisateur de l'une **ne voit aucune machine** de l'autre, y compris par appel direct à l'API avec un identifiant deviné. *(Test automatisé obligatoire.)*
@@ -391,8 +394,10 @@ Les charges sont des **ordres de grandeur non engageants**, en semaines-personne
 3. Toute action sensible produit une entrée d'audit horodatée, nommant l'acteur, la cible et le résultat.
 4. La console est utilisable en français et en anglais, sans chaîne non traduite.
 5. Un parc simulé de 100 machines s'affiche et se filtre en moins de 2 secondes.
+6. **Une requête vers la console venant d'une IP non listée est rejetée, même avec un `X-Forwarded-For` forgé** (S14).
+7. L'interface livrée est conforme à la maquette, ou tout écart est documenté et validé.
 
-**Charge indicative : 6 à 12 semaines-personne.**
+**Charge indicative : 7 à 14 semaines-personne** (dont 1 à 2 pour le filtrage par IP et les listes par organisation).
 
 ### Lot 2 — Exécution de commandes et terminal · *Must*
 
@@ -432,6 +437,7 @@ Les charges sont des **ordres de grandeur non engageants**, en semaines-personne
 5. Le poste multi-écrans est géré : sélection de l'écran, et affichage de tous.
 6. La session est journalisée dans l'audit : qui, quand, sur quelle machine, pendant combien de temps.
 7. Un **consentement utilisateur** configurable par groupe est disponible (demande à l'utilisateur, notification, ou aucun).
+8. **La jambe spectateur du relais est soumise au filtrage du plan opérateur** (§7.6) : une tentative d'ouverture de session depuis une IP non listée est rejetée.
 
 **Charge indicative : 10 à 20 semaines-personne.** Fourchette large assumée : c'est le lot dont l'incertitude est la plus forte.
 
@@ -451,7 +457,7 @@ Les charges sont des **ordres de grandeur non engageants**, en semaines-personne
 
 **Charge indicative : 8 à 16 semaines-personne.**
 
-### Lot 6 — Transfert de fichiers · *Should*
+### Lot 6 — Transfert de fichiers · *Must*
 
 Dépôt et récupération de fichiers sur une machine ou un groupe, avec contrôle d'intégrité et journalisation.
 
@@ -490,7 +496,7 @@ Enchaînement visé : installation auto-hébergée → **création du premier ad
 
 **Charge indicative : 3 à 6 semaines-personne.**
 
-### Lot 9 — Agent Linux · *Should*
+### Lot 9 — Agent Linux · *Must*
 
 Voir §9.4 pour la priorisation. **X11 et Wayland sont deux chantiers distincts** (§4.5, réserve 2).
 
@@ -498,13 +504,13 @@ Voir §9.4 pour la priorisation. **X11 et Wayland sont deux chantiers distincts*
 
 **Charge indicative : 6 à 12 semaines-personne** (hors bureau distant Wayland, non chiffrable à ce stade).
 
-### Lot 10 — Agent macOS · *Could*
+### Lot 10 — Agent macOS · *Must*
 
 Voir §9.3 : notarisation et TCC. **Ce lot a une dépendance externe forte** (MDM chez le client) qui doit être levée avant de l'engager.
 
 **Charge indicative : 6 à 12 semaines-personne**, dont une part significative non technique (adhésion, certificats, profils).
 
-### Lot 11 — Observabilité et exploitation · *Should*
+### Lot 11 — Observabilité et exploitation · *Must*
 
 Métriques Prometheus, journaux structurés, sauvegarde/restauration vérifiée, montée de version documentée.
 
@@ -512,7 +518,7 @@ Métriques Prometheus, journaux structurés, sauvegarde/restauration vérifiée,
 
 **Charge indicative : 3 à 5 semaines-personne.**
 
-### Lot 12 — Facturation SaaS · *Should*
+### Lot 12 — Facturation SaaS · *Must*
 
 Plugin Stripe de Better Auth, abonnement **par organisation**. Voir §11.3, et notamment la contrainte « un seul abonnement actif ou en essai par `referenceId` ».
 
@@ -527,20 +533,24 @@ Intel AMT / vPro ; fédération inter-serveurs ; système de plugins ; agents mo
 | Lot | Priorité | Charge indicative (sem.-pers., **non engageant**) |
 |---|---|---|
 | 0 — Preuve de concept | Must | 4 – 8 |
-| 1 — Socle serveur et console | Must | 6 – 12 |
+| 1 — Socle serveur et console | Must | 7 – 14 |
 | 2 — Commandes et terminal | Must | 4 – 8 |
 | 3 — Journaux d'événements | Must | 3 – 6 |
 | 4 — Bureau distant Windows | Must | **10 – 20** |
 | 5 — Paquets et correctifs | Must | 8 – 16 |
-| 6 — Transfert de fichiers | Should | 2 – 4 |
+| 6 — Transfert de fichiers | Must | 2 – 4 |
 | 7 — Amorçage CLI | Must | 2 – 4 |
 | 8 — Signature de code | Must | 3 – 6 |
-| 9 — Agent Linux | Should | 6 – 12 |
-| 10 — Agent macOS | Could | 6 – 12 |
-| 11 — Observabilité | Should | 3 – 5 |
-| 12 — Facturation SaaS | Should | 2 – 4 |
-| **Total *Must* (Windows seul)** | | **40 – 80** |
-| **Total tous lots** | | **59 – 117** |
+| 9 — Agent Linux | Must | 6 – 12 |
+| 10 — Agent macOS | Must | 6 – 12 |
+| 11 — Observabilité | Must | 3 – 5 |
+| 12 — Facturation SaaS | Must | 2 – 4 |
+| *Sous-total Windows (jalons 0 à 3), pour mémoire* | | *40 – 80* |
+| **Total engagé en v1** | | **60 – 119** |
+
+**Ce que le périmètre v1 complet engage.** Le total n'est plus un sous-ensemble Windows mais **l'intégralité : 60 à 119 semaines-personne**, hors montée en compétence Rust — soit, à une personne à plein temps, de l'ordre de **1,1 à 2,2 années-personne**. Le sous-total Windows reste affiché pour mémoire, mais il ne constitue plus un point d'arrêt possible.
+
+**Conséquence asymétrique, à assumer.** En périmètre réduit, si l'écosystème Wayland ne suivait pas (R3) ou si un client n'avait pas de MDM (R4), les lots 9 et 10 glissaient après la v1 sans empêcher de livrer. **Ce n'est plus le cas : ces deux risques conditionnent désormais la date de la v1 elle-même.** Ce sont les deux endroits où l'écosystème ou le client peuvent bloquer le projet sans qu'on y puisse rien.
 
 **Avertissement.** Ces chiffres sont des ordres de grandeur, donnés pour situer l'échelle du projet, **non pour planifier**. Leur fourchette est volontairement large (facteur 2) parce que l'incertitude est réelle, notamment sur le lot 4. Ils ne tiennent pas compte de la montée en compétence Rust, qu'il faut ajouter et qui n'est pas chiffrée ici. **Le jalon 0 existe précisément pour resserrer ces fourchettes** avant tout engagement.
 
@@ -567,6 +577,7 @@ L'agent tourne en `SYSTEM` sur chaque poste administré. C'est le composant le p
 | S11 | **Secrets.** Aucun secret dans le code, aucun mot de passe en argument de ligne de commande (`meshctrl.js:21-24`), chiffrement au repos des jetons en base. | Analyse de secrets en CI. |
 | S12 | **Dépendances.** `cargo audit` et `pnpm audit` à chaque CI complète. Verrous (`Cargo.lock`, `pnpm-lock.yaml`) engagés. **Aucune installation de dépendance au démarrage** (contre-exemple : `meshcentral.js:4591`). | CI. |
 | S13 | **Revue de sécurité avant mise en production**, selon la grille interne Aidalinfo. | Compte rendu écrit. |
+| S14 | **Le plan opérateur est restreint par IP source** (§7.6), sur une liste de CIDR **par organisation**. Filtrage appliqué **deux fois** : au proxy inverse et dans l'application. L'application ne lit l'IP du client qu'à travers un **saut de proxy déclaré de confiance**. | Test automatisé à chaque CI : une requête venant d'une IP non listée et portant un `X-Forwarded-For` forgé pointant une IP listée est **rejetée**. |
 
 **Faux positifs antivirus — à traiter, pas à espérer résoudre.** Un agent de prise en main à distance présente les comportements exacts d'un outil d'accès distant malveillant : exécution en `SYSTEM`, capture d'écran, injection d'entrées, connexion sortante persistante, exécution de commandes. **La signature de code ne règle pas ce problème** : les moteurs heuristiques signalent le comportement, pas l'absence de signature. C'est un problème connu de ce type d'outil. La réponse est opérationnelle : exclusions de politique documentées (Defender et principaux antivirus du parc), procédure de soumission aux éditeurs, et information du client **avant** le déploiement. À budgéter comme une charge récurrente d'exploitation, pas comme un incident.
 
@@ -604,6 +615,7 @@ L'implémentation de référence tient déjà cet ordre de grandeur sur une inst
 | E5 | **Sonde de vivacité et sonde de disponibilité** distinctes. |
 | E6 | **Montée de version sans interruption des agents** : un agent déconnecté pendant une montée se reconnecte seul. |
 | E7 | **Documentation d'exploitation** : installation, configuration, sauvegarde, restauration, montée de version, diagnostic. Testée par un relecteur externe. |
+| E8 | **Procédure de reprise écrite et répétée** en cas de verrouillage par une liste d'IP erronée (§7.6). La CLI du lot 7, exécutée sur le serveur, contourne la liste par construction : c'est le chemin de reprise. Jouée pour de vrai à chaque jalon. |
 
 ## 7.4 Sauvegarde et restauration
 
@@ -631,6 +643,40 @@ L'implémentation de référence cloisonne par `domains`, chargés depuis `confi
 | C5 | Le journal d'audit est cloisonné de la même façon. |
 
 **Décision à prendre (jalon 0) :** base unique avec filtrage applicatif, ou schéma PostgreSQL par organisation. La première est plus simple et suffit à l'échelle visée ; la seconde donne une garantie structurelle plus forte mais complique les migrations. **Penchant pour la première, avec C2 et C3 comme contreparties non négociables.**
+
+## 7.6 Exposition réseau : séparer le plan agent du plan opérateur
+
+Le produit expose deux surfaces dont les besoins d'exposition sont **opposés**, et les confondre revient à exposer la plus sensible des deux.
+
+### Le principe : on découpe par **qui se connecte**, pas par ce que fait le point d'entrée
+
+| Qui se connecte | Exposition | Quoi |
+|---|---|---|
+| **Un agent** | **Ouverte à toute IP** | Enrôlement, session agent, **jambe agent du relais**, téléchargement des binaires de mise à jour |
+| **Un humain opérateur** | **Restreinte par liste d'IP** (S14) | Console, API de la console, et **jambe spectateur du relais** |
+
+Un agent vit sur le réseau d'un client, derrière une IP qui n'est ni connue ni stable : sa surface doit rester ouverte. Un opérateur, lui, se connecte depuis un nombre restreint d'endroits.
+
+> **Le piège à ne pas créer.** Une session de bureau distant a **deux jambes** qui aboutissent toutes les deux au relais : celle de l'agent, et celle du navigateur du technicien. Raisonner en « l'interface est restreinte, le reste est ouvert » laisse la jambe spectateur ouverte — c'est-à-dire un canal authentifié mais non restreint vers le bureau d'un poste client, soit exactement le trou que la mesure visait à fermer. **La jambe spectateur appartient au plan opérateur.**
+
+### Deux écouteurs, pas un filtre de chemin
+
+**Exigence structurelle :** `agents.<domaine>` et `console.<domaine>` sont **deux écouteurs distincts**, et l'écouteur console n'expose **aucun** point d'entrée agent, même non filtré.
+
+Un filtrage par préfixe de chemin échoue **en s'ouvrant** : une seule route oubliée lors d'un ajout et le contournement est total, silencieux, et personne ne relit le filtre. Deux noms d'hôte, ce sont deux règles de proxy inverse qu'un humain peut auditer d'un coup d'œil.
+
+*Ce découpage n'est pas une invention : l'implémentation de référence distingue déjà les deux plans dans sa configuration, avec `agentAllowedIP`, `agentBlockedIP`, `userAllowedIP` et `userBlockedIP` (vérifié dans `meshcentral-config-schema.json`). Ce que nous ajoutons, c'est la gestion **par organisation** et la double application.*
+
+### Ce que ce filtrage apporte, et ce qu'il n'apporte pas
+
+La prise en main à distance est déjà protégée par ailleurs : l'agent initie toujours la connexion et n'ouvre aucun port entrant (S1), le transport est en TLS mutuel avec épinglage du certificat serveur (S3), et l'identité du poste dérive de sa propre clé (S4). Ce que le filtrage par IP ajoute, c'est **un facteur de localisation sur le chemin d'un attaquant vers la console**. Il répond au scénario « les identifiants d'un technicien fuitent » : voler un mot de passe ne suffit plus, il faut aussi être sur le bon réseau.
+
+**Ce n'est pas de l'authentification.** Une IP listée ne vaut pas une identité : le filtrage se superpose à l'authentification et aux droits, il ne les remplace jamais, et aucun point d'entrée sensible ne doit être protégé par la seule liste d'IP.
+
+**Mode d'échec principal, à traiter explicitement.** L'en-tête `X-Forwarded-For` est déclarable par l'appelant. Une application qui le lit naïvement transforme la liste en formalité : il suffit d'envoyer le bon en-tête. D'où l'obligation, dans S14, de ne lire l'IP qu'à travers un saut de proxy explicitement configuré comme de confiance — et d'en faire un test automatisé, parce que cette défaillance est silencieuse.
+
+Risque de verrouillage et de dérive de la liste : voir **R11**. Chemin de reprise : voir **E8**.
+
 
 \newpage
 
@@ -771,9 +817,9 @@ Pas de signature au sens Authenticode, mais trois coûts bien réels :
 2. **Nommer les distributions et versions réellement supportées.** « Linux » n'est pas une cible. Proposition de départ, à arbitrer : Debian 12 et 13, Ubuntu LTS 24.04 et 26.04, Rocky/AlmaLinux 9. Tout le reste est « non supporté », et c'est dit publiquement.
 3. **Wayland.** Voir §4.5, réserve 2 : l'écosystème Rust de capture d'écran sous Wayland est immature (les crates spécifiques comptent quelques milliers de téléchargements). **X11 et Wayland sont deux chantiers distincts**, et le support Wayland doit faire l'objet d'une décision explicite plutôt que d'une promesse implicite.
 
-## 9.4 Priorisation proposée — à arbitrer par le commanditaire
+## 9.4 Séquence de travail — à arbitrer par le commanditaire
 
-La cible est d'**environ 100 agents**, sur un parc **très majoritairement Windows**. Un support simultané des trois systèmes multiplierait par trois le coût des lots 4, 8 et 9 pour servir une poignée de postes.
+**Les trois systèmes sont dans le périmètre v1** (§6.3). Ce qui suit n'est donc pas un filtre permettant d'en abandonner un, mais l'**ordre dans lequel on les traite**. La cible est d'environ 100 agents sur un parc très majoritairement Windows : les mener de front multiplierait le coût des lots 4, 8 et 9 sans rien livrer plus tôt.
 
 **Proposition :**
 
@@ -783,7 +829,7 @@ La cible est d'**environ 100 agents**, sur un parc **très majoritairement Windo
 | 2 | **Linux** | Après la v1 Windows (lot 9) | Serveurs clients. Coût modéré **hors bureau distant** ; le bureau distant Wayland est à traiter à part. |
 | 3 | **macOS** | En dernier (lot 10) | Le plus cher : adhésion, notarisation, et surtout la **dépendance MDM** qui peut rendre le déploiement silencieux impossible chez certains clients. |
 
-**Le commanditaire tranche.** Si des postes macOS sont présents chez un client stratégique, l'arbitrage peut changer — mais il doit alors intégrer la question MDM **avant** de lancer le lot, pas pendant.
+**Le commanditaire tranche l'ordre.** Si des postes macOS sont présents chez un client stratégique, la séquence peut changer — mais elle doit alors intégrer la question MDM **avant** de lancer le lot, pas pendant. Ce qui ne change pas : macOS étant désormais en v1, la question MDM (R4) doit être levée **avant la v1**, et non reportée avec le lot.
 
 \newpage
 
@@ -906,11 +952,13 @@ Voir lot 7. En résumé, pour éviter toute illusion :
 
 ## 12.2 Les trois modes d'authentification
 
+*Ces trois modes sont des **configurations** du produit, pas des lots : la décision « tous les lots en v1 » (§6.1) ne leur applique pas la même échelle.*
+
 | Mode | Pour qui | Statut |
 |---|---|---|
-| **Comptes locaux Better Auth** | Tout auto-hébergeur. **Mode par défaut.** | **Must** — sans lui, O3 est faux |
-| **Fournisseur OIDC générique** | Clients disposant d'Entra ID, Keycloak, Authentik… | **Should** |
-| **SSO Hub 360 (OIDC)** | Déploiement interne Aidalinfo et offre SaaS | **Could** — cible, pas acquis |
+| **Comptes locaux Better Auth** | Tout auto-hébergeur. **Mode par défaut.** | **Indispensable** — sans lui, O3 est faux |
+| **Fournisseur OIDC générique** | Clients disposant d'Entra ID, Keycloak, Authentik… | **Attendu en v1** |
+| **SSO Hub 360 (OIDC)** | Déploiement interne Aidalinfo et offre SaaS | **Cible, pas acquis** — voir §12.3 |
 
 Les trois sont des configurations du même mécanisme : Better Auth gère un fournisseur OIDC, le Hub 360 en est un cas particulier.
 
@@ -920,7 +968,7 @@ Les trois sont des configurations du même mécanisme : Better Auth gère un fou
 
 - Le rattachement d'une application au Hub 360 suit une procédure interne établie (client OIDC par organisation, autorisation des organisations en CLI, configuration par le propriétaire de l'organisation, affichage éventuel en iframe). Cette procédure est documentée en interne, **mais elle n'a pas été confrontée à ce produit.**
 - Une question reste ouverte : **la correspondance entre les organisations du Hub 360 et les organisations Better Auth du produit.** Ce sont deux référentiels distincts. Les faire coïncider automatiquement est un travail à part entière, qui n'est pas chiffré ici.
-- Les notifications vers la cloche du Hub 360 (client M2M, `client_credentials`, scope dédié) sont un **Could**, pas un *Must*.
+- Les notifications vers la cloche du Hub 360 (client M2M, `client_credentials`, scope dédié) sont **hors périmètre v1**.
 
 ## 12.4 Ce qu'on ne fait pas
 
@@ -962,7 +1010,7 @@ Les risques sont classés par gravité décroissante. Pour chacun : le risque, p
 
 ## R3 — Wayland, ou le bureau distant Linux qui n'aboutit pas
 
-**Le risque.** Le bureau distant sous Wayland n'aboutit pas dans un délai raisonnable, et le produit se retrouve à promettre un support Linux qu'il n'assure qu'à moitié.
+**Le risque.** Le bureau distant sous Wayland n'aboutit pas dans un délai raisonnable, et le produit se retrouve à promettre un support Linux qu'il n'assure qu'à moitié. **Avec Linux en périmètre v1, ce risque conditionne la date de la v1** : il n'est plus reportable.
 
 **Pourquoi il est réel.** Vérifié au §4.5 : l'écosystème Rust de capture d'écran sous Wayland est immature. `xcap` annonce Wayland mais marque sa capture vidéo « WIP ». Les crates spécifiquement Wayland comptent **quelques milliers de téléchargements** (`lamco-portal` 4 978, `lamco-wayland` 1 952, `pinray` 2 212), là où les crates Windows et macOS en comptent des millions.
 
@@ -973,7 +1021,7 @@ Les risques sont classés par gravité décroissante. Pour chacun : le risque, p
 
 ## R4 — macOS bloqué par l'absence de MDM chez le client
 
-**Le risque.** L'agent macOS est développé, signé et notarisé, puis il s'avère indéployable silencieusement chez les clients qui n'ont pas de MDM. Le coût est engagé, la valeur ne vient pas.
+**Le risque.** L'agent macOS est développé, signé et notarisé, puis il s'avère indéployable silencieusement chez les clients qui n'ont pas de MDM. Le coût est engagé, la valeur ne vient pas. **Avec macOS en périmètre v1, ce risque conditionne la date de la v1** : la qualification MDM devient un préalable à la v1, pas au seul lot 10.
 
 **Contre-mesures :**
 1. **Qualifier la présence d'un MDM chez les clients concernés AVANT d'engager le lot 10.** C'est un préalable, pas une tâche du lot.
@@ -1028,6 +1076,16 @@ Traité au §7.1. **Contre-mesure : le budgéter comme une charge récurrente d'
 **Le risque.** Compiler du Rust pour six cibles plus le TypeScript produit une CI longue, que l'équipe contourne, et le projet perd son filet — c'est-à-dire exactement le défaut qu'on reproche à l'implémentation de référence (§4.3 mécanisme 14).
 
 **Contre-mesures :** déclenchement par chemin, caches séparés, **mesure du temps de compilation dès le jalon 0** (critère 8), et seuil d'alerte explicite : au-delà d'environ 20 minutes pour une CI complète, on optimise avant d'ajouter.
+
+### R11 — Verrouillage et dérive de la liste d'IP
+
+**Le risque.** Deux formes, et la seconde est la plus probable. **Verrouillage** : une liste erronée ferme la console à tout le monde, y compris à ceux qui pourraient la corriger. **Dérive** : l'IP d'un technicien en télétravail change, l'incident se répète, et au troisième quelqu'un ajoute `0.0.0.0/0` « temporairement ». L'exigence S14 devient alors décorative tout en restant affichée comme active — c'est le pire des deux mondes, parce qu'on croit être protégé.
+
+**Contre-mesures :**
+1. **Chemin de reprise par construction** (E8) : la CLI du lot 7 s'exécute sur le serveur et ne passe pas par la liste. Procédure écrite, et **jouée** à chaque jalon.
+2. **Lister une sortie stable plutôt que des IP personnelles** : l'IP de sortie d'un VPN ou d'un réseau maillé (WireGuard, Tailscale, le bastion existant). Une entrée stable au lieu d'une liste éditée chaque semaine. **À arbitrer** (§15.1).
+3. Si des IP individuelles sont malgré tout retenues : **durée de validité par entrée** et revue périodique, sans quoi la liste ne fait que grossir.
+4. **Toute modification de liste est auditée** (S8) : qui, quand, quelle entrée. Un `0.0.0.0/0` doit laisser une trace nominative.
 
 \newpage
 
@@ -1107,12 +1165,14 @@ Les jalons livrent **par fonction**, pas par couche. Chaque jalon produit quelqu
 
 **Recommandation : ouvrir au jalon 1**, quand le produit est utilisé en interne et qu'il fait quelque chose d'utile, avec un avertissement clair sur la maturité. C'est le compromis entre crédibilité et charge. **À arbitrer.**
 
-## 14.7 Jalons ultérieurs
+## 14.7 Jalons ultérieurs — **en périmètre v1**
+
+Ces deux jalons ne sont plus optionnels : ils font partie de la v1 (§6.3). Ils restent en fin de séquence parce que c'est l'ordre de travail le plus économique, pas parce qu'on pourrait s'en passer.
 
 | Jalon | Contenu | Durée indicative |
 |---|---|---|
-| 5 | Agent Linux (lot 9) — **avec décision Wayland explicite** | 6 à 12 sem.-pers. |
-| 6 | Agent macOS (lot 10) — **sous réserve de la levée de R4** | 6 à 12 sem.-pers. |
+| 5 | Agent Linux (lot 9) — **avec décision Wayland explicite** (R3, bloquant pour la v1) | 6 à 12 sem.-pers. |
+| 6 | Agent macOS (lot 10) — **la levée de R4 est un préalable à la v1** | 6 à 12 sem.-pers. |
 
 ## 14.8 Vue d'ensemble
 
@@ -1145,6 +1205,7 @@ Tout ce qui, dans ce document, repose sur une hypothèse, une source non consult
 | 5 | **Emprunter du code à RustDesk ?** Licite sous AGPL, mais verrouille l'AGPL définitivement. | §4.4, §10.3 |
 | 6 | **RPO 24 h / RTO 4 h** sont des hypothèses de départ. | §7.4 |
 | 7 | Distributions Linux **nommément supportées** : la liste proposée est à arbitrer. | §9.3 |
+| 8 | **Listes d'IP : sortie de VPN ou IP individuelles ?** Lister l'IP de sortie d'un VPN ou d'un réseau maillé est la version robuste ; des IP personnelles imposent une durée de validité par entrée et une revue périodique. | §7.6, R11 |
 
 ## 15.2 Points techniques — **bloquants pour le jalon 0**
 
@@ -1255,87 +1316,60 @@ grep -ci "externalsignjob" meshcentral-config-schema.json   # 0
 - **Aucun test d'exécution** n'a été réalisé : ni MeshCentral installé, ni agent déployé, ni mesure de latence. Tout ce qui est dit du comportement provient de la lecture du code.
 - **Les tarifs Azure** n'ont pas été revérifiés dans ce document ; ils proviennent de l'étude préparatoire du même jour.
 
----
-
-*Fin du document. Version 0.1 — brouillon pour relecture. Killian Stein, Aidalinfo / Pulse myIT, 26 novembre 2026.*
-
 \newpage
 
-# 16. Décisions postérieures à la version 0.1
+# Annexe B — Journal des modifications
 
-*Ajouté le 26/11/2026, après rédaction du corps du document. **Ces décisions prévalent sur les sections qu'elles contredisent** ; le corps sera remis en cohérence en version 0.2.*
+## v0.2 — 26 novembre 2026
 
-## 16.1 Tous les lots sont en v1
+Trois décisions du commanditaire, prises après la rédaction de la v0.1, ont été **repliées dans le corps du document** plutôt qu'ajoutées en annexe. Le document est de nouveau cohérent de bout en bout ; cette annexe dit ce qui a bougé, pour qui a lu la v0.1.
 
-**Décision du commanditaire : il n'y a plus de *Should* ni de *Could*. Les treize lots du §6.2 passent en périmètre v1.**
+### 1. Tous les lots passent en périmètre v1
 
-| Lot | Priorité en v0.1 | **Nouvelle priorité** |
+Il n'y a plus de *Should* ni de *Could*. Les lots 6, 9, 10, 11 et 12 deviennent *Must*.
+
+| Section | Ce qui a changé |
+|---|---|
+| §2.2, N10 | N'est plus une exclusion mais un **ordre de travail** : les trois systèmes sont en v1 |
+| §6.1 | La méthode ne conserve que *Must* / *Won't* |
+| §6.2 | Lots 6, 9, 10, 11, 12 : priorité passée à *Must* |
+| §6.3 | Le total engagé est l'intégralité ; le sous-total Windows reste affiché **pour mémoire**, il n'est plus un point d'arrêt |
+| §9.4 | « Priorisation » devient « séquence de travail » : on choisit l'ordre, plus le périmètre |
+| §13, R3 et R4 | Wayland et la dépendance MDM macOS **conditionnent désormais la date de la v1** |
+| §14.7 | Les jalons 5 et 6 ne sont plus optionnels |
+
+### 2. Filtrage par IP source du plan opérateur
+
+| Section | Ce qui a été ajouté |
+|---|---|
+| **§7.6** (nouvelle) | Exposition réseau : plan agent ouvert / plan opérateur restreint, découpage **par qui se connecte**, deux écouteurs plutôt qu'un filtre de chemin, et la jambe spectateur du relais du côté opérateur |
+| **S14** | Restriction par IP source, listes par organisation, double application, saut de proxy de confiance |
+| **E8** | Procédure de reprise en cas de verrouillage, par la CLI du lot 7 |
+| **R11** | Verrouillage et dérive de la liste — le `0.0.0.0/0` « temporaire » |
+| Lot 1, lot 4 | Gestion des listes et restriction de la jambe spectateur ; charge du lot 1 portée de 6-12 à 7-14 |
+| §15.1, point 8 | Sortie de VPN ou IP individuelles : à arbitrer |
+
+### 3. Maquette d'interface
+
+La maquette (`maquette/Modernisation-MeshCentral.zip`, export Claude Design du 26/11/2026) **fait foi pour la conception de la console** (lot 1), sous réserve de vérifier son adhérence aux lots 2 à 5.
+
+### Effet cumulé sur les ordres de grandeur
+
+| | v0.1 | **v0.2** |
 |---|---|---|
-| 6 — Transfert de fichiers | Should | **Must** |
-| 9 — Agent Linux | Should | **Must** |
-| 10 — Agent macOS | Could | **Must** |
-| 11 — Observabilité et exploitation | Should | **Must** |
-| 12 — Facturation SaaS | Should | **Must** |
+| Périmètre engagé | *Must* Windows : 40 – 80 | **Tous lots : 60 – 119** |
+| Lot 1 | 6 – 12 | 7 – 14 |
+| Exigences de sécurité | S1 – S13 | S1 – **S14** |
+| Exigences d'exploitabilité | E1 – E7 | E1 – **E8** |
+| Risques | R1 – R10 | R1 – **R11** |
+| Points à confirmer | 29 | 30 |
 
-**Ce que cette décision coûte, dit franchement.** Le total engagé n'est plus le sous-ensemble *Must* Windows (40 à 80 semaines-personne) mais **l'intégralité : 59 à 117 semaines-personne**, hors montée en compétence Rust. Soit, à une personne à plein temps, de l'ordre de **1,1 à 2,2 années-personne**.
+**Ce qui n'a pas changé, et c'est volontaire :** le jalon 0 reste sans bureau distant, et son go/no-go garde tout son sens. Un périmètre v1 plus large rend la preuve de concept plus nécessaire, pas moins.
 
-**Trois conséquences à assumer, et elles ne sont pas symétriques :**
+## v0.1 — 26 novembre 2026
 
-1. **Les risques R3 et R4 deviennent bloquants pour la v1**, au lieu d'être reportables. Le support Wayland et la dépendance MDM macOS conditionnent désormais la date de la v1 elle-même. Ce sont les deux points où l'écosystème ou le client peuvent bloquer le projet sans qu'on y puisse rien.
-2. **La priorisation Windows → Linux → macOS (§9.4) reste valable comme ordre de travail**, mais elle ne permet plus d'arrêter avant la fin. Elle devient une séquence, plus un filet.
-3. **Les jalons du §14 restent inchangés.** Livrer par fonction et conserver un go/no-go à chaque jalon est même **plus** important avec un périmètre élargi : les jalons 5 et 6 ne sont simplement plus optionnels.
+Version initiale.
 
-**Recommandation maintenue :** le **jalon 0 reste sans bureau distant**. Un périmètre v1 plus large rend la preuve de concept plus nécessaire, pas moins.
+---
 
-## 16.2 Maquette d'interface
-
-Une maquette d'interface (Claude Design, export `Modernisation MeshCentral.zip` du 26/11/2026, fichier `myIT Prototype.dc.html`) est intégrée au périmètre et fait foi pour la conception de la console (lot 1). Elle est archivée dans `maquette/`.
-
-*À confirmer : l'adhérence de la maquette aux exigences fonctionnelles des lots 2, 3, 4 et 5 n'a pas été vérifiée. Un écart entre la maquette et le périmètre est à traiter avant le jalon 1, pas pendant.*
-
-## 16.3 Dépôt
-
-Dépôt créé : **`aidalinfo/PROJET-RMM`**, **privé**. `PROJET-RMM` est un **nom de code provisoire** — le nom du produit n'est pas arrêté (§5.3) et le dépôt sera renommé.
-
-La visibilité privée est conforme à la recommandation du §14.6 (ouvrir au jalon 1). **L'ouverture publique reste une décision à prendre**, et elle est irréversible dans les faits.
-
-## 16.4 Filtrage par IP source : séparer le plan agent du plan opérateur
-
-**Demande du commanditaire :** pouvoir restreindre l'accès à la console à certaines adresses IP (celle d'un technicien donné, par exemple), tout en laissant le reste accessible depuis n'importe quelle IP cliente.
-
-**Ce que cela sécurise exactement.** La prise en main à distance est déjà protégée par ailleurs : l'agent initie toujours la connexion et n'ouvre aucun port entrant (S1), le transport est en TLS mutuel avec épinglage du certificat serveur (S3), et l'identité du poste dérive de sa propre clé (S4). Ce que le filtrage par IP ajoute, c'est **un facteur de localisation sur le chemin d'un attaquant vers la console**. Il répond précisément au scénario « les identifiants d'un technicien fuitent » : voler un mot de passe ne suffit plus, il faut aussi être sur le bon réseau. C'est de la défense en profondeur, pas un rempart à lui seul.
-
-### Le principe : on découpe par **qui se connecte**, pas par ce que fait le point d'entrée
-
-| Qui se connecte | Exposition | Quoi |
-|---|---|---|
-| **Un agent** | **Ouverte à toute IP** | Enrôlement, session agent, **la jambe agent du relais**, téléchargement des binaires de mise à jour |
-| **Un humain opérateur** | **Restreinte par liste d'IP** | Console, API de la console, et **la jambe spectateur du relais** |
-
-> **Le piège à ne pas créer.** Une session de bureau distant a **deux jambes** qui aboutissent toutes les deux au relais : celle de l'agent, et celle du navigateur du technicien. Si l'on raisonne en « l'interface est restreinte, le reste est ouvert », la jambe spectateur se retrouve ouverte — c'est-à-dire un canal authentifié mais non restreint vers le bureau d'un poste client. C'est exactement le trou que l'exigence vise à fermer. **La jambe spectateur appartient au plan opérateur.**
-
-### Deux écouteurs, pas un filtre de chemin
-
-**Exigence structurelle :** `agents.<domaine>` et `console.<domaine>` sont **deux écouteurs distincts**, et l'écouteur console n'expose **aucun** point d'entrée agent, même non filtré.
-
-Un filtrage par préfixe de chemin échoue **en s'ouvrant** : une seule route oubliée lors d'un ajout, et le contournement est total, silencieux, et personne ne relit le filtre. Deux noms d'hôte, ce sont deux règles de proxy inverse qu'un humain peut auditer d'un coup d'œil.
-
-*Ce découpage n'est pas une invention : l'implémentation de référence distingue déjà les deux plans dans sa configuration, avec `agentAllowedIP`, `agentBlockedIP`, `userAllowedIP` et `userBlockedIP` (vérifié dans `meshcentral-config-schema.json`). Ce que nous ajoutons, c'est la gestion **par organisation** et la double application.*
-
-### Nouvelles exigences
-
-| # | Exigence | Vérification |
-|---|---|---|
-| **S14** | **Le plan opérateur est restreint par IP source**, sur une liste de CIDR **par organisation**. Le filtrage est appliqué **deux fois** : au proxy inverse, et dans l'application. L'application ne lit l'IP du client qu'à travers un **saut de proxy déclaré comme de confiance**. | Test : une requête venant d'une IP non listée et portant un en-tête `X-Forwarded-For` forgé pointant une IP listée est **rejetée**. Test automatisé, à chaque CI. |
-| **E8** | **Procédure de reprise écrite et répétée** en cas de verrouillage par une liste erronée. La CLI du lot 7, exécutée sur le serveur, contourne la liste par construction : c'est le chemin de reprise. | La procédure est jouée pour de vrai à chaque jalon. |
-| **R11** | **Risque de verrouillage et de dérive de la liste.** L'IP d'un technicien en télétravail change ; au troisième incident, quelqu'un ajoute `0.0.0.0/0` « temporairement » et l'exigence devient décorative. | Contre-mesures ci-dessous. |
-
-### Les trois pièges
-
-1. **`X-Forwarded-For` est déclarable par l'appelant.** Une application qui lit cet en-tête naïvement transforme la liste d'IP en formalité. D'où l'obligation, dans S14, de ne lire l'IP qu'à travers un saut de proxy explicitement configuré comme de confiance. C'est le mode d'échec classique de ce type de filtrage, et il est silencieux.
-2. **Ce n'est pas de l'authentification.** Une IP listée ne vaut pas une identité. Le filtrage se superpose à l'authentification et aux droits, il ne les remplace jamais.
-3. **Les IP bougent, et c'est ce qui produit `0.0.0.0/0`.** La version robuste consiste à **lister l'IP de sortie d'un VPN ou d'un réseau maillé** (WireGuard, Tailscale, le bastion existant) plutôt que les IP personnelles des techniciens. **À arbitrer par le commanditaire.** Si le choix se porte sur des IP individuelles, prévoir une durée de validité par entrée et une revue périodique.
-
-### Impact sur le périmètre
-
-Le **lot 1** gagne la gestion des listes par organisation (interface et CLI, validation des CIDR, journal d'audit des modifications) et la configuration du proxy de confiance. Le **lot 4** gagne la restriction de la jambe spectateur du relais. **Charge supplémentaire indicative : 1 à 2 semaines-personne**, ordre de grandeur non engageant.
+*Fin du document. Version 0.2 — brouillon pour relecture. Killian Stein, Aidalinfo / Pulse myIT, 26 novembre 2026.*
