@@ -1258,3 +1258,84 @@ grep -ci "externalsignjob" meshcentral-config-schema.json   # 0
 ---
 
 *Fin du document. Version 0.1 — brouillon pour relecture. Killian Stein, Aidalinfo / Pulse myIT, 26 novembre 2026.*
+
+\newpage
+
+# 16. Décisions postérieures à la version 0.1
+
+*Ajouté le 26/11/2026, après rédaction du corps du document. **Ces décisions prévalent sur les sections qu'elles contredisent** ; le corps sera remis en cohérence en version 0.2.*
+
+## 16.1 Tous les lots sont en v1
+
+**Décision du commanditaire : il n'y a plus de *Should* ni de *Could*. Les treize lots du §6.2 passent en périmètre v1.**
+
+| Lot | Priorité en v0.1 | **Nouvelle priorité** |
+|---|---|---|
+| 6 — Transfert de fichiers | Should | **Must** |
+| 9 — Agent Linux | Should | **Must** |
+| 10 — Agent macOS | Could | **Must** |
+| 11 — Observabilité et exploitation | Should | **Must** |
+| 12 — Facturation SaaS | Should | **Must** |
+
+**Ce que cette décision coûte, dit franchement.** Le total engagé n'est plus le sous-ensemble *Must* Windows (40 à 80 semaines-personne) mais **l'intégralité : 59 à 117 semaines-personne**, hors montée en compétence Rust. Soit, à une personne à plein temps, de l'ordre de **1,1 à 2,2 années-personne**.
+
+**Trois conséquences à assumer, et elles ne sont pas symétriques :**
+
+1. **Les risques R3 et R4 deviennent bloquants pour la v1**, au lieu d'être reportables. Le support Wayland et la dépendance MDM macOS conditionnent désormais la date de la v1 elle-même. Ce sont les deux points où l'écosystème ou le client peuvent bloquer le projet sans qu'on y puisse rien.
+2. **La priorisation Windows → Linux → macOS (§9.4) reste valable comme ordre de travail**, mais elle ne permet plus d'arrêter avant la fin. Elle devient une séquence, plus un filet.
+3. **Les jalons du §14 restent inchangés.** Livrer par fonction et conserver un go/no-go à chaque jalon est même **plus** important avec un périmètre élargi : les jalons 5 et 6 ne sont simplement plus optionnels.
+
+**Recommandation maintenue :** le **jalon 0 reste sans bureau distant**. Un périmètre v1 plus large rend la preuve de concept plus nécessaire, pas moins.
+
+## 16.2 Maquette d'interface
+
+Une maquette d'interface (Claude Design, export `Modernisation MeshCentral.zip` du 26/11/2026, fichier `myIT Prototype.dc.html`) est intégrée au périmètre et fait foi pour la conception de la console (lot 1). Elle est archivée dans `maquette/`.
+
+*À confirmer : l'adhérence de la maquette aux exigences fonctionnelles des lots 2, 3, 4 et 5 n'a pas été vérifiée. Un écart entre la maquette et le périmètre est à traiter avant le jalon 1, pas pendant.*
+
+## 16.3 Dépôt
+
+Dépôt créé : **`aidalinfo/PROJET-RMM`**, **privé**. `PROJET-RMM` est un **nom de code provisoire** — le nom du produit n'est pas arrêté (§5.3) et le dépôt sera renommé.
+
+La visibilité privée est conforme à la recommandation du §14.6 (ouvrir au jalon 1). **L'ouverture publique reste une décision à prendre**, et elle est irréversible dans les faits.
+
+## 16.4 Filtrage par IP source : séparer le plan agent du plan opérateur
+
+**Demande du commanditaire :** pouvoir restreindre l'accès à la console à certaines adresses IP (celle d'un technicien donné, par exemple), tout en laissant le reste accessible depuis n'importe quelle IP cliente.
+
+**Ce que cela sécurise exactement.** La prise en main à distance est déjà protégée par ailleurs : l'agent initie toujours la connexion et n'ouvre aucun port entrant (S1), le transport est en TLS mutuel avec épinglage du certificat serveur (S3), et l'identité du poste dérive de sa propre clé (S4). Ce que le filtrage par IP ajoute, c'est **un facteur de localisation sur le chemin d'un attaquant vers la console**. Il répond précisément au scénario « les identifiants d'un technicien fuitent » : voler un mot de passe ne suffit plus, il faut aussi être sur le bon réseau. C'est de la défense en profondeur, pas un rempart à lui seul.
+
+### Le principe : on découpe par **qui se connecte**, pas par ce que fait le point d'entrée
+
+| Qui se connecte | Exposition | Quoi |
+|---|---|---|
+| **Un agent** | **Ouverte à toute IP** | Enrôlement, session agent, **la jambe agent du relais**, téléchargement des binaires de mise à jour |
+| **Un humain opérateur** | **Restreinte par liste d'IP** | Console, API de la console, et **la jambe spectateur du relais** |
+
+> **Le piège à ne pas créer.** Une session de bureau distant a **deux jambes** qui aboutissent toutes les deux au relais : celle de l'agent, et celle du navigateur du technicien. Si l'on raisonne en « l'interface est restreinte, le reste est ouvert », la jambe spectateur se retrouve ouverte — c'est-à-dire un canal authentifié mais non restreint vers le bureau d'un poste client. C'est exactement le trou que l'exigence vise à fermer. **La jambe spectateur appartient au plan opérateur.**
+
+### Deux écouteurs, pas un filtre de chemin
+
+**Exigence structurelle :** `agents.<domaine>` et `console.<domaine>` sont **deux écouteurs distincts**, et l'écouteur console n'expose **aucun** point d'entrée agent, même non filtré.
+
+Un filtrage par préfixe de chemin échoue **en s'ouvrant** : une seule route oubliée lors d'un ajout, et le contournement est total, silencieux, et personne ne relit le filtre. Deux noms d'hôte, ce sont deux règles de proxy inverse qu'un humain peut auditer d'un coup d'œil.
+
+*Ce découpage n'est pas une invention : l'implémentation de référence distingue déjà les deux plans dans sa configuration, avec `agentAllowedIP`, `agentBlockedIP`, `userAllowedIP` et `userBlockedIP` (vérifié dans `meshcentral-config-schema.json`). Ce que nous ajoutons, c'est la gestion **par organisation** et la double application.*
+
+### Nouvelles exigences
+
+| # | Exigence | Vérification |
+|---|---|---|
+| **S14** | **Le plan opérateur est restreint par IP source**, sur une liste de CIDR **par organisation**. Le filtrage est appliqué **deux fois** : au proxy inverse, et dans l'application. L'application ne lit l'IP du client qu'à travers un **saut de proxy déclaré comme de confiance**. | Test : une requête venant d'une IP non listée et portant un en-tête `X-Forwarded-For` forgé pointant une IP listée est **rejetée**. Test automatisé, à chaque CI. |
+| **E8** | **Procédure de reprise écrite et répétée** en cas de verrouillage par une liste erronée. La CLI du lot 7, exécutée sur le serveur, contourne la liste par construction : c'est le chemin de reprise. | La procédure est jouée pour de vrai à chaque jalon. |
+| **R11** | **Risque de verrouillage et de dérive de la liste.** L'IP d'un technicien en télétravail change ; au troisième incident, quelqu'un ajoute `0.0.0.0/0` « temporairement » et l'exigence devient décorative. | Contre-mesures ci-dessous. |
+
+### Les trois pièges
+
+1. **`X-Forwarded-For` est déclarable par l'appelant.** Une application qui lit cet en-tête naïvement transforme la liste d'IP en formalité. D'où l'obligation, dans S14, de ne lire l'IP qu'à travers un saut de proxy explicitement configuré comme de confiance. C'est le mode d'échec classique de ce type de filtrage, et il est silencieux.
+2. **Ce n'est pas de l'authentification.** Une IP listée ne vaut pas une identité. Le filtrage se superpose à l'authentification et aux droits, il ne les remplace jamais.
+3. **Les IP bougent, et c'est ce qui produit `0.0.0.0/0`.** La version robuste consiste à **lister l'IP de sortie d'un VPN ou d'un réseau maillé** (WireGuard, Tailscale, le bastion existant) plutôt que les IP personnelles des techniciens. **À arbitrer par le commanditaire.** Si le choix se porte sur des IP individuelles, prévoir une durée de validité par entrée et une revue périodique.
+
+### Impact sur le périmètre
+
+Le **lot 1** gagne la gestion des listes par organisation (interface et CLI, validation des CIDR, journal d'audit des modifications) et la configuration du proxy de confiance. Le **lot 4** gagne la restriction de la jambe spectateur du relais. **Charge supplémentaire indicative : 1 à 2 semaines-personne**, ordre de grandeur non engageant.
