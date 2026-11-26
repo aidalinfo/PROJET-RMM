@@ -13,7 +13,7 @@ le 26/11/2026.
 ## Statut
 
 **Elle fait foi pour la conception de la console** (lot 1 du CDC), sous une réserve inscrite
-au §16.2 : son adhérence aux exigences fonctionnelles des lots 2, 3, 4 et 5 n'a pas été
+au lot 1 du CDC (§6.2) : son adhérence aux exigences fonctionnelles des lots 2, 3, 4 et 5 n'a pas été
 vérifiée. Un écart entre la maquette et le périmètre se traite avant le jalon 1, pas pendant.
 
 ## Précaution

@@ -1,0 +1,13 @@
+# Configuration Sève du dépôt. Doc : docs/utilisation.md du dépôt aidalinfo/seve (§ 7 et § 9).
+# La gate d'un land lit la config de la BRANCHE CIBLE : une modification de ce fichier ne protège qu'à
+# partir de la tâche suivante.
+#
+# Les vérifications réelles sont dans .seve/workflows/ (snapshot → tache.yml, land et PR → ci.yml, jobs
+# partagés dans checks.yml). Les runners n'ont pas de chaîne Rust sur l'hôte : seul un workflow peut
+# l'obtenir (seve/setup-rust@v1). Les clés `test` et `gate` ci-dessous ne sont qu'un repli TypeScript.
+
+setup: pnpm install --frozen-lockfile
+ci:
+  setup: pnpm install --frozen-lockfile --ignore-scripts
+test: pnpm -r --if-present {filter} test
+gate: pnpm -r --if-present typecheck && pnpm -r --if-present test

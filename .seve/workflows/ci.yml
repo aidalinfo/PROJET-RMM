@@ -1,0 +1,13 @@
+# Gate du land, reprise telle quelle par la PR vers main au même commit (même fichier, aucun `if:`).
+name: ci
+on:
+  land:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ seve.event_name }}-${{ seve.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    uses: ./.seve/workflows/checks.yml

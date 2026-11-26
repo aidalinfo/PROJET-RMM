@@ -1,0 +1,23 @@
+PROJET-RMM (nom de code provisoire)
+Copyright (C) 2026 Aidalinfo / Pulse myIT
+
+Ce programme est un logiciel libre, distribué sous la licence GNU Affero General Public License
+version 3 (voir LICENSE).
+
+Implémentations de référence étudiées (CDC §3.3 et §4.2)
+--------------------------------------------------------
+
+Ce produit s'inspire des mécanismes de deux projets, étudiés comme implémentations de référence.
+Il n'en dérive pas : aucun fichier source de ce dépôt ne contient de code transposé depuis eux.
+Les notes d'étude sont dans docs/reference/ et citent leurs sources sous la forme fichier:ligne.
+
+- MeshCentral — https://github.com/Ylianst/MeshCentral — Apache License 2.0
+  Administration de parc : poignée de main d'agent, relais, modèle d'autorisation, mise à jour d'agent.
+- RustDesk — https://github.com/rustdesk/rustdesk — GNU AGPL-3.0
+  Bureau distant : capture, encodage, injection d'entrées, traversée de NAT, relais.
+
+Emprunts de code
+----------------
+
+Aucun à ce jour. Tout emprunt direct fait l'objet d'une décision tracée (docs/adr/), d'une attribution
+dans le fichier concerné et d'une entrée dans cette section.

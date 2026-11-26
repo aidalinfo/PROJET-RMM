@@ -1,0 +1,7 @@
+# Version de Rust figée (CDC R5). Les cibles Windows servent à `cargo check` en CI : l'édition des liens
+# des binaires Windows ne se fait pas sur les runners Linux (pas de linker MSVC ni mingw), voir CLAUDE.md.
+[toolchain]
+channel = "1.99.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
+targets = ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"]

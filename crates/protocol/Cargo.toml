@@ -1,0 +1,11 @@
+[package]
+name = "rmm-protocol"
+description = "Types et protocole partagés entre l'agent et le serveur"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

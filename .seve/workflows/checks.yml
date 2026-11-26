@@ -1,0 +1,42 @@
+# Jobs partagés par tache.yml (seve test) et ci.yml (gate du land, PR vers main).
+# AUCUN `if:` ni lecture du contexte `seve` dans ces jobs : la PR reprend alors en entier les jobs de la gate.
+name: checks
+on:
+  workflow_call:
+env:
+  # Édition des liens sous la limite mémoire par commande ; jamais CARGO_HOME ni CARGO_TARGET_DIR ici.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  rust:
+    runs-on: [linux]
+    timeout-minutes: 60
+    steps:
+      # Toolchain et cibles lues dans rust-toolchain.toml.
+      - uses: seve/setup-rust@v1
+      - name: Format Rust
+        run: cargo fmt --all --check
+      - name: Clippy Rust (Linux)
+        outputs-files: ['target']
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests Rust (Linux)
+        outputs-files: ['target']
+        run: cargo test --workspace --locked
+      # Vérifie que le code Windows compile (types, API du crate `windows`) sans édition des liens :
+      # les runners n'ont ni linker MSVC ni mingw. Les .exe sont produits ailleurs (voir CLAUDE.md).
+      - name: Check Windows x86_64
+        outputs-files: ['target']
+        run: cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
+
+  node:
+    runs-on: [linux]
+    timeout-minutes: 30
+    steps:
+      - name: Typecheck TypeScript
+        run: pnpm -r typecheck
+      - name: Tests TypeScript
+        inputs: { add: ['crates/protocol/src/lib.rs'] }
+        run: pnpm -r test

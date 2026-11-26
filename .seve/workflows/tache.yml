@@ -1,0 +1,10 @@
+# seve test : les jobs partagés, sur le snapshot de la tâche.
+name: tache
+on:
+  snapshot:
+concurrency:
+  group: tache-${{ seve.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    uses: ./.seve/workflows/checks.yml
