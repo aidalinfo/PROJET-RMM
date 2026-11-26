@@ -1,0 +1,250 @@
+//! Messages du canal de contrôle, une fois la poignée de main faite.
+//!
+//! Compatibilité : un type de message inconnu est décodé en `Unknown` au lieu d'échouer, pour qu'un
+//! agent plus ancien ignore un ordre qu'il ne connaît pas (et le dise par [`AgentMessage::Error`])
+//! au lieu de couper la connexion. Un champ inconnu est ignoré.
+
+use serde::{Deserialize, Serialize};
+
+use crate::command::{CommandFinished, CommandOutput, RunCommand};
+use crate::eventlog::{EventLogPage, EventLogQuery};
+use crate::files::{FileTransfer, FileTransferResult};
+use crate::ids::{DeploymentId, JobId, RequestId, SessionId};
+use crate::inventory::Inventory;
+use crate::package::{
+    InstallUpdates, InstallUpdatesResult, PackageInstall, PackageResult, WindowsUpdate,
+};
+use crate::relay::{ChannelParams, RelayOpen};
+use crate::update::{AgentUpdate, UpdateStatus};
+
+/// Du serveur vers l'agent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ServerMessage {
+    Ping {
+        seq: u64,
+    },
+    InventoryRequest {
+        request_id: RequestId,
+    },
+    RunCommand(RunCommand),
+    /// Interrompt une exécution : le processus **et ses enfants** sont terminés (lot 2, critère 3).
+    CancelCommand {
+        job_id: JobId,
+    },
+    EventLogQuery {
+        request_id: RequestId,
+        query: EventLogQuery,
+    },
+    ListWindowsUpdates {
+        request_id: RequestId,
+    },
+    InstallWindowsUpdates(InstallUpdates),
+    InstallPackage(PackageInstall),
+    StartFileTransfer(FileTransfer),
+    /// Ouvre la jambe agent d'une session du relais (terminal, bureau).
+    OpenChannel {
+        relay: RelayOpen,
+        params: ChannelParams,
+    },
+    /// Ferme une session du relais côté agent.
+    CloseChannel {
+        session_id: SessionId,
+    },
+    UpdateAgent(AgentUpdate),
+    #[serde(other)]
+    Unknown,
+}
+
+/// De l'agent vers le serveur.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum AgentMessage {
+    Pong {
+        seq: u64,
+    },
+    /// Réponse à une demande, ou envoi spontané (au démarrage, après un changement notable).
+    Inventory {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        request_id: Option<RequestId>,
+        inventory: Box<Inventory>,
+    },
+    CommandOutput(CommandOutput),
+    CommandFinished(CommandFinished),
+    EventLogPage {
+        request_id: RequestId,
+        page: EventLogPage,
+    },
+    WindowsUpdates {
+        request_id: RequestId,
+        updates: Vec<WindowsUpdate>,
+    },
+    WindowsUpdatesInstalled(InstallUpdatesResult),
+    /// Avancement d'un déploiement de paquet (téléchargement, vérification, installation).
+    PackageProgress {
+        deployment_id: DeploymentId,
+        stage: PackageStage,
+    },
+    PackageResult(PackageResult),
+    FileTransferResult(FileTransferResult),
+    /// La jambe agent n'a pas pu s'ouvrir (consentement refusé, capture indisponible…).
+    ChannelRefused {
+        session_id: SessionId,
+        reason: ChannelRefusal,
+    },
+    UpdateStatus(UpdateStatus),
+    /// Erreur sur une demande identifiée, ou ordre inconnu de cet agent.
+    Error {
+        correlation: Correlation,
+        error: AgentError,
+    },
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PackageStage {
+    Downloading,
+    Verifying,
+    Installing,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "reason", rename_all = "snake_case")]
+pub enum ChannelRefusal {
+    ConsentDenied,
+    ConsentTimeout,
+    NoInteractiveSession,
+    Unsupported,
+    Failed { detail: String },
+}
+
+/// Ce à quoi se rapporte une erreur.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "id", rename_all = "snake_case")]
+pub enum Correlation {
+    Request(RequestId),
+    Job(JobId),
+    Deployment(DeploymentId),
+    Session(SessionId),
+    /// Ordre que l'agent ne connaît pas ou ne sait pas traiter.
+    None,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentError {
+    pub code: AgentErrorCode,
+    /// Explication lisible, sans donnée sensible.
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentErrorCode {
+    /// Fonction absente sur ce système ou dans cette version de l'agent.
+    Unsupported,
+    InvalidRequest,
+    NotFound,
+    AccessDenied,
+    Busy,
+    Internal,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::command::{ExecContext, Shell};
+    use crate::eventlog::{EventLogFilter, EventLogName};
+
+    #[test]
+    fn un_ordre_inconnu_est_lu_sans_couper_la_connexion() {
+        let json = serde_json::json!({"type": "ordre_de_demain", "x": 1});
+        assert_eq!(
+            serde_json::from_value::<ServerMessage>(json).expect("lecture"),
+            ServerMessage::Unknown
+        );
+        let json = serde_json::json!({"type": "rapport_de_demain"});
+        assert_eq!(
+            serde_json::from_value::<AgentMessage>(json).expect("lecture"),
+            AgentMessage::Unknown
+        );
+    }
+
+    #[test]
+    fn les_ordres_portent_leur_type() {
+        let order = ServerMessage::RunCommand(RunCommand {
+            job_id: JobId::new_random(),
+            shell: Shell::PowerShell,
+            context: ExecContext::System,
+            script: "Get-Date".into(),
+            timeout_secs: 30,
+            max_output_bytes: 65_536,
+        });
+        let json = serde_json::to_value(&order).expect("json");
+        assert_eq!(json["type"], "run_command");
+        assert_eq!(json["context"], "system");
+        assert_eq!(
+            serde_json::from_value::<ServerMessage>(json).expect("lecture"),
+            order
+        );
+
+        let query = ServerMessage::EventLogQuery {
+            request_id: RequestId::new_random(),
+            query: EventLogQuery {
+                log: EventLogName::System,
+                filter: EventLogFilter::default(),
+                page_size: 50,
+                cursor: None,
+            },
+        };
+        let json = serde_json::to_value(&query).expect("json");
+        assert_eq!(json["type"], "event_log_query");
+        assert_eq!(
+            serde_json::from_value::<ServerMessage>(json).expect("lecture"),
+            query
+        );
+    }
+
+    #[test]
+    fn une_erreur_dit_a_quoi_elle_se_rapporte() {
+        let request = RequestId::new_random();
+        let message = AgentMessage::Error {
+            correlation: Correlation::Request(request),
+            error: AgentError {
+                code: AgentErrorCode::Unsupported,
+                message: "pas de journaux".into(),
+            },
+        };
+        let json = serde_json::to_value(&message).expect("json");
+        assert_eq!(
+            json["correlation"],
+            serde_json::json!({"kind": "request", "id": request})
+        );
+        assert_eq!(json["error"]["code"], "unsupported");
+        assert_eq!(
+            serde_json::from_value::<AgentMessage>(json).expect("lecture"),
+            message
+        );
+
+        let json = serde_json::to_value(Correlation::None).expect("json");
+        assert_eq!(json, serde_json::json!({"kind": "none"}));
+    }
+
+    #[test]
+    fn un_refus_de_canal_s_encode() {
+        let message = AgentMessage::ChannelRefused {
+            session_id: SessionId::new_random(),
+            reason: ChannelRefusal::ConsentDenied,
+        };
+        let json = serde_json::to_value(&message).expect("json");
+        assert_eq!(
+            json["reason"],
+            serde_json::json!({"reason": "consent_denied"})
+        );
+        assert_eq!(
+            serde_json::from_value::<AgentMessage>(json).expect("lecture"),
+            message
+        );
+    }
+}

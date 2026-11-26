@@ -27,9 +27,14 @@ jobs:
         run: cargo test --workspace --locked
       # Vérifie que le code Windows compile (types, API du crate `windows`) sans édition des liens :
       # les runners n'ont ni linker MSVC ni mingw. Les .exe sont produits ailleurs (voir CLAUDE.md).
+      # Seuls les crates qui tournent sur Windows sont listés : ils doivent rester en Rust pur
+      # (un build.rs qui compile du C échoue ici faute de compilateur pour la cible MSVC).
       - name: Check Windows x86_64
         outputs-files: ['target']
-        run: cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
+        run: cargo clippy --all-targets --locked --target x86_64-pc-windows-msvc -p rmm-protocol -- -D warnings
+      - name: Check Windows aarch64
+        outputs-files: ['target']
+        run: cargo clippy --all-targets --locked --target aarch64-pc-windows-msvc -p rmm-protocol -- -D warnings
 
   node:
     runs-on: [linux]
