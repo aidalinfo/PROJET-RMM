@@ -1,0 +1,401 @@
+//! Répartition des ordres du serveur vers la plateforme.
+//!
+//! Chaque ordre long part dans sa propre tâche : la boucle de session n'attend jamais une exécution.
+//! Les réponses passent par l'[`Outbox`], une file qui **survit aux reconnexions** : une commande
+//! qui se termine pendant une coupure rend son résultat sur la connexion suivante. La file n'est pas
+//! bornée en nombre de messages, mais chaque producteur l'est (sortie de commande plafonnée, une
+//! réponse par requête).
+
+use std::collections::HashMap;
+use std::fmt;
+use std::future::Future;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use rmm_protocol::command::RunCommand;
+use rmm_protocol::ids::{JobId, SessionId};
+use rmm_protocol::messages::{
+    AgentError, AgentErrorCode, AgentMessage, ChannelRefusal, Correlation, ServerMessage,
+};
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
+
+use crate::config::CommandLimits;
+use crate::exec::OutputSink;
+use crate::platform::{ChannelContext, CommandContext, Platform, PlatformError};
+use crate::tls::PinnedConnector;
+
+/// File d'envoi vers le serveur, partagée par toutes les tâches de l'agent.
+#[derive(Clone)]
+pub struct Outbox(mpsc::UnboundedSender<AgentMessage>);
+
+impl fmt::Debug for Outbox {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Outbox")
+    }
+}
+
+/// L'agent s'est arrêté : plus rien ne sera envoyé.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("l'agent est arrêté, message non transmis")]
+pub struct OutboxClosed;
+
+impl Outbox {
+    /// Nouvelle file et son extrémité de lecture.
+    pub fn channel() -> (Self, mpsc::UnboundedReceiver<AgentMessage>) {
+        let (tx, rx) = mpsc::unbounded_channel();
+        (Self(tx), rx)
+    }
+
+    pub fn send(&self, message: AgentMessage) -> Result<(), OutboxClosed> {
+        self.0.send(message).map_err(|_| OutboxClosed)
+    }
+}
+
+/// Plafonds appliqués par l'agent aux ordres.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Limits {
+    pub command: CommandLimits,
+    pub max_event_log_page_size: u32,
+}
+
+type Registry<K> = Arc<Mutex<HashMap<K, CancellationToken>>>;
+
+pub(crate) struct Dispatcher {
+    platform: Arc<dyn Platform>,
+    outbox: Outbox,
+    connector: PinnedConnector,
+    limits: Limits,
+    jobs: Registry<JobId>,
+    channels: Registry<SessionId>,
+    root: CancellationToken,
+    tasks: TaskTracker,
+}
+
+/// Délai laissé aux tâches pour finir proprement à l'arrêt de l'agent.
+const SHUTDOWN_GRACE: Duration = Duration::from_secs(10);
+
+impl Dispatcher {
+    pub fn new(
+        platform: Arc<dyn Platform>,
+        outbox: Outbox,
+        connector: PinnedConnector,
+        limits: Limits,
+    ) -> Self {
+        Self {
+            platform,
+            outbox,
+            connector,
+            limits,
+            jobs: Arc::default(),
+            channels: Arc::default(),
+            root: CancellationToken::new(),
+            tasks: TaskTracker::new(),
+        }
+    }
+
+    /// Traite un ordre. Rend la réponse immédiate éventuelle (à écrire tout de suite) ; les ordres
+    /// longs partent en tâche de fond et répondent par l'[`Outbox`].
+    pub fn handle(&self, message: ServerMessage) -> Option<AgentMessage> {
+        match message {
+            ServerMessage::Ping { seq } => Some(AgentMessage::Pong { seq }),
+            ServerMessage::InventoryRequest { request_id } => {
+                self.spawn_inventory(Some(request_id));
+                None
+            }
+            ServerMessage::RunCommand(order) => self.start_command(order),
+            ServerMessage::CancelCommand { job_id } => {
+                let token = lock(&self.jobs).get(&job_id).cloned();
+                match token {
+                    Some(token) => {
+                        tracing::info!(%job_id, "annulation demandée");
+                        token.cancel();
+                        None
+                    }
+                    None => Some(error(
+                        Correlation::Job(job_id),
+                        AgentErrorCode::NotFound,
+                        "aucune exécution en cours sous cet identifiant",
+                    )),
+                }
+            }
+            ServerMessage::EventLogQuery {
+                request_id,
+                mut query,
+            } => {
+                let platform = Arc::clone(&self.platform);
+                let max = self.limits.max_event_log_page_size;
+                query.page_size = query.effective_page_size(max);
+                self.spawn_reply(Correlation::Request(request_id), async move {
+                    platform
+                        .event_log_page(query, max)
+                        .await
+                        .map(|page| AgentMessage::EventLogPage { request_id, page })
+                });
+                None
+            }
+            ServerMessage::ListWindowsUpdates { request_id } => {
+                let platform = Arc::clone(&self.platform);
+                self.spawn_reply(Correlation::Request(request_id), async move {
+                    platform.list_windows_updates().await.map(|updates| {
+                        AgentMessage::WindowsUpdates {
+                            request_id,
+                            updates,
+                        }
+                    })
+                });
+                None
+            }
+            ServerMessage::InstallWindowsUpdates(order) => {
+                let platform = Arc::clone(&self.platform);
+                let outbox = self.outbox.clone();
+                let correlation = Correlation::Deployment(order.deployment_id);
+                self.spawn_reply(correlation, async move {
+                    platform
+                        .install_windows_updates(order, outbox)
+                        .await
+                        .map(AgentMessage::WindowsUpdatesInstalled)
+                });
+                None
+            }
+            ServerMessage::InstallPackage(order) => {
+                let platform = Arc::clone(&self.platform);
+                let outbox = self.outbox.clone();
+                let correlation = Correlation::Deployment(order.deployment_id);
+                self.spawn_reply(correlation, async move {
+                    platform
+                        .install_package(order, outbox)
+                        .await
+                        .map(AgentMessage::PackageResult)
+                });
+                None
+            }
+            ServerMessage::StartFileTransfer(order) => {
+                let platform = Arc::clone(&self.platform);
+                let connector = self.connector.clone();
+                // Le protocole n'a pas de corrélation « transfert » : la session du relais en tient
+                // lieu.
+                let correlation = Correlation::Session(order.relay.session_id);
+                self.spawn_reply(correlation, async move {
+                    platform
+                        .file_transfer(order, connector)
+                        .await
+                        .map(AgentMessage::FileTransferResult)
+                });
+                None
+            }
+            ServerMessage::OpenChannel { relay, params } => self.open_channel(relay, params),
+            ServerMessage::CloseChannel { session_id } => {
+                match lock(&self.channels).get(&session_id) {
+                    Some(token) => token.cancel(),
+                    None => tracing::debug!(%session_id, "fermeture d'une session déjà finie"),
+                }
+                None
+            }
+            ServerMessage::UpdateAgent(order) => {
+                let platform = Arc::clone(&self.platform);
+                let outbox = self.outbox.clone();
+                self.spawn_cancellable(async move {
+                    if let Err(failure) = platform.update_agent(order, outbox.clone()).await {
+                        // Pas d'identifiant de mise à jour dans le protocole : corrélation « aucune ».
+                        send(&outbox, error_from(Correlation::None, &failure));
+                    }
+                });
+                None
+            }
+            ServerMessage::Unknown => {
+                tracing::warn!("ordre inconnu de cet agent ignoré");
+                Some(error(
+                    Correlation::None,
+                    AgentErrorCode::Unsupported,
+                    "ordre inconnu de cet agent",
+                ))
+            }
+        }
+    }
+
+    /// Envoie l'inventaire (réponse à une demande, ou envoi spontané à la connexion).
+    pub fn spawn_inventory(&self, request_id: Option<rmm_protocol::ids::RequestId>) {
+        let platform = Arc::clone(&self.platform);
+        let outbox = self.outbox.clone();
+        self.spawn_cancellable(async move {
+            match platform.inventory().await {
+                Ok(inventory) => send(
+                    &outbox,
+                    AgentMessage::Inventory {
+                        request_id,
+                        inventory: Box::new(inventory),
+                    },
+                ),
+                Err(failure) => match request_id {
+                    Some(id) => send(&outbox, error_from(Correlation::Request(id), &failure)),
+                    None => tracing::warn!(error = %failure, "inventaire spontané impossible"),
+                },
+            }
+        });
+    }
+
+    fn start_command(&self, mut order: RunCommand) -> Option<AgentMessage> {
+        let job_id = order.job_id;
+        if order.timeout_secs == 0 {
+            return Some(error(
+                Correlation::Job(job_id),
+                AgentErrorCode::InvalidRequest,
+                "délai d'exécution nul",
+            ));
+        }
+        order.timeout_secs = order.timeout_secs.min(self.limits.command.max_timeout_secs);
+        order.max_output_bytes = order
+            .max_output_bytes
+            .min(self.limits.command.max_output_bytes);
+
+        let cancel = self.root.child_token();
+        {
+            let mut jobs = lock(&self.jobs);
+            if jobs.contains_key(&job_id) {
+                return Some(error(
+                    Correlation::Job(job_id),
+                    AgentErrorCode::Busy,
+                    "une exécution porte déjà cet identifiant",
+                ));
+            }
+            jobs.insert(job_id, cancel.clone());
+        }
+        tracing::info!(
+            %job_id,
+            shell = ?order.shell,
+            context = ?order.context,
+            timeout_secs = order.timeout_secs,
+            "exécution reçue"
+        );
+
+        let platform = Arc::clone(&self.platform);
+        let outbox = self.outbox.clone();
+        let jobs = Arc::clone(&self.jobs);
+        // Pas de `spawn_cancellable` : l'annulation passe par le jeton de l'exécution, pour que le
+        // moteur termine le processus et rende `Cancelled`.
+        self.tasks.spawn(async move {
+            let output = OutputSink::new(outbox.clone(), job_id, order.max_output_bytes);
+            let context = CommandContext { output, cancel };
+            let reply = match platform.run_command(order, context).await {
+                Ok(finished) => {
+                    tracing::info!(%job_id, status = ?finished.status, "exécution terminée");
+                    AgentMessage::CommandFinished(finished)
+                }
+                Err(failure) => error_from(Correlation::Job(job_id), &failure),
+            };
+            lock(&jobs).remove(&job_id);
+            send(&outbox, reply);
+        });
+        None
+    }
+
+    fn open_channel(
+        &self,
+        relay: rmm_protocol::relay::RelayOpen,
+        params: rmm_protocol::relay::ChannelParams,
+    ) -> Option<AgentMessage> {
+        let session_id = relay.session_id;
+        let cancel = self.root.child_token();
+        {
+            let mut channels = lock(&self.channels);
+            if channels.contains_key(&session_id) {
+                return Some(error(
+                    Correlation::Session(session_id),
+                    AgentErrorCode::Busy,
+                    "session déjà ouverte",
+                ));
+            }
+            channels.insert(session_id, cancel.clone());
+        }
+        let platform = Arc::clone(&self.platform);
+        let outbox = self.outbox.clone();
+        let channels = Arc::clone(&self.channels);
+        let context = ChannelContext {
+            connector: self.connector.clone(),
+            cancel,
+            outbox: outbox.clone(),
+        };
+        self.tasks.spawn(async move {
+            let result = platform.open_channel(relay, params, context).await;
+            lock(&channels).remove(&session_id);
+            if let Err(reason) = result {
+                send(&outbox, refused(session_id, reason));
+            }
+        });
+        None
+    }
+
+    /// Lance une tâche qui rend un message, ou une erreur corrélée.
+    fn spawn_reply<F>(&self, correlation: Correlation, future: F)
+    where
+        F: Future<Output = Result<AgentMessage, PlatformError>> + Send + 'static,
+    {
+        let outbox = self.outbox.clone();
+        self.spawn_cancellable(async move {
+            let reply = match future.await {
+                Ok(message) => message,
+                Err(failure) => error_from(correlation, &failure),
+            };
+            send(&outbox, reply);
+        });
+    }
+
+    /// Lance une tâche abandonnée à l'arrêt de l'agent.
+    fn spawn_cancellable<F>(&self, future: F)
+    where
+        F: Future<Output = ()> + Send + 'static,
+    {
+        let root = self.root.clone();
+        self.tasks.spawn(async move {
+            tokio::select! {
+                () = root.cancelled() => {}
+                () = future => {}
+            }
+        });
+    }
+
+    /// Arrête toutes les tâches : les exécutions en cours sont annulées (processus terminés).
+    pub async fn shutdown(&self) {
+        self.root.cancel();
+        self.tasks.close();
+        if tokio::time::timeout(SHUTDOWN_GRACE, self.tasks.wait())
+            .await
+            .is_err()
+        {
+            tracing::warn!("des tâches ne se sont pas terminées dans le délai d'arrêt");
+        }
+    }
+}
+
+fn lock<K>(registry: &Registry<K>) -> std::sync::MutexGuard<'_, HashMap<K, CancellationToken>> {
+    registry.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn send(outbox: &Outbox, message: AgentMessage) {
+    if let Err(error) = outbox.send(message) {
+        tracing::debug!(%error, "réponse abandonnée");
+    }
+}
+
+fn error(correlation: Correlation, code: AgentErrorCode, message: &str) -> AgentMessage {
+    AgentMessage::Error {
+        correlation,
+        error: AgentError {
+            code,
+            message: message.to_owned(),
+        },
+    }
+}
+
+fn error_from(correlation: Correlation, failure: &PlatformError) -> AgentMessage {
+    AgentMessage::Error {
+        correlation,
+        error: failure.to_agent_error(),
+    }
+}
+
+fn refused(session_id: SessionId, reason: ChannelRefusal) -> AgentMessage {
+    AgentMessage::ChannelRefused { session_id, reason }
+}

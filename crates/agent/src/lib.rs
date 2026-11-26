@@ -1,0 +1,39 @@
+//! Cœur portable de l'agent (CDC §4.3 mécanismes 1, 2, 3, 6, 7 et 9 ; §7.1 S1 à S6 et S11).
+//!
+//! L'agent ouvre **lui-même** une connexion WebSocket sur TLS 1.3 vers l'écouteur agents du serveur :
+//! il n'écoute sur aucun port (S1). Il n'accepte que le certificat dont l'empreinte SHA-256 a été
+//! épinglée par l'installeur (S3), joue la poignée de main applicative du protocole
+//! ([`rmm_protocol::handshake`]) avec une clé Ed25519 générée sur le poste (S4), puis répartit les
+//! ordres du serveur vers la [`Platform`] du système.
+//!
+//! Ce qui dépend du système passe par deux traits :
+//! - [`KeyStore`] : stockage de la clé de l'agent et de la clé publique du serveur (fichier 0600 ici,
+//!   DPAPI dans `agent-windows`) ;
+//! - [`Platform`] : inventaire, exécution, journaux, correctifs, paquets, transferts, relais, mise à
+//!   jour. Toute méthode non fournie répond « non pris en charge ».
+//!
+//! Le point d'entrée est [`Agent`] : [`Agent::run`] se connecte, se reconnecte avec un repli
+//! exponentiel plafonné et une gigue réelle, et s'arrête proprement quand on annule son jeton.
+
+pub mod agent;
+pub mod backoff;
+pub mod config;
+mod dispatch;
+pub mod exec;
+mod fsutil;
+pub mod handshake;
+pub mod keystore;
+#[cfg(target_os = "linux")]
+pub mod linux;
+pub mod platform;
+pub mod tls;
+
+pub use agent::{Agent, AgentError, AgentEvent, Connection, SessionEnd};
+pub use config::AgentConfig;
+pub use dispatch::{Outbox, OutboxClosed};
+pub use handshake::ConnectError;
+pub use keystore::{FileKeyStore, KeyStore, KeyStoreError};
+pub use platform::{ChannelContext, CommandContext, Platform, PlatformError, SystemDescription};
+
+/// Version de l'agent annoncée au serveur.
+pub const AGENT_VERSION: &str = env!("CARGO_PKG_VERSION");

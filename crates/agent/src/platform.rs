@@ -1,0 +1,190 @@
+//! Ce que l'agent sait faire sur un système donné.
+//!
+//! Chaque méthode a une implémentation par défaut qui rend « non pris en charge » : une plateforme
+//! n'écrit que ce qu'elle sait faire, et annonce ces fonctions dans [`Platform::capabilities`]
+//! (reprises dans `AgentInfo.capabilities`). Un ordre non pris en charge donne
+//! `AgentMessage::Error` (ou `ChannelRefused` pour le relais), jamais une coupure.
+//!
+//! **Point d'extension de l'exécution** : [`Platform::run_command`] reçoit l'ordre et un
+//! [`CommandContext`] (sortie, annulation). Le moteur portable Unix est [`crate::exec::unix`] ;
+//! `agent-windows` le remplace par un moteur à objets de travail en réutilisant
+//! [`crate::exec::OutputSink`] pour la numérotation et le plafond de sortie.
+
+use async_trait::async_trait;
+use rmm_protocol::command::{CommandFinished, RunCommand};
+use rmm_protocol::eventlog::{EventLogPage, EventLogQuery};
+use rmm_protocol::files::{FileTransfer, FileTransferResult};
+use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
+use rmm_protocol::inventory::Inventory;
+use rmm_protocol::messages::{AgentError, AgentErrorCode, ChannelRefusal};
+use rmm_protocol::package::{
+    InstallUpdates, InstallUpdatesResult, PackageInstall, PackageResult, WindowsUpdate,
+};
+use rmm_protocol::relay::{ChannelParams, RelayOpen};
+use rmm_protocol::update::AgentUpdate;
+use tokio_util::sync::CancellationToken;
+
+use crate::dispatch::Outbox;
+use crate::exec::OutputSink;
+use crate::tls::PinnedConnector;
+
+/// Description du poste annoncée à chaque connexion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SystemDescription {
+    pub os: OsFamily,
+    pub arch: Arch,
+    pub hostname: String,
+    pub os_version: String,
+}
+
+/// Erreur d'une plateforme, transmise au serveur dans `AgentMessage::Error`. Le message est lisible
+/// et ne doit contenir aucune donnée sensible.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{message}")]
+pub struct PlatformError {
+    pub code: AgentErrorCode,
+    pub message: String,
+}
+
+impl PlatformError {
+    pub fn new(code: AgentErrorCode, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+        }
+    }
+
+    /// Fonction absente sur ce système ou dans cette version de l'agent.
+    pub fn unsupported(what: &str) -> Self {
+        Self::new(
+            AgentErrorCode::Unsupported,
+            format!("{what} : non pris en charge par cet agent"),
+        )
+    }
+
+    pub fn internal(message: impl Into<String>) -> Self {
+        Self::new(AgentErrorCode::Internal, message)
+    }
+
+    pub fn to_agent_error(&self) -> AgentError {
+        AgentError {
+            code: self.code,
+            message: self.message.clone(),
+        }
+    }
+}
+
+/// Ce que reçoit une exécution de commande.
+pub struct CommandContext {
+    /// Sortie numérotée et plafonnée, déjà réglée sur l'ordre (après application des plafonds de
+    /// l'agent).
+    pub output: OutputSink,
+    /// Annulé par `CancelCommand` ou à l'arrêt de l'agent : le processus **et ses enfants** doivent
+    /// alors être terminés, et l'exécution finir en `Cancelled`.
+    pub cancel: CancellationToken,
+}
+
+/// Ce que reçoit l'ouverture d'un canal du relais.
+pub struct ChannelContext {
+    /// Connecteur WebSocket sortant avec le même certificat épinglé que le canal de contrôle.
+    pub connector: PinnedConnector,
+    /// Annulé par `CloseChannel` ou à l'arrêt de l'agent.
+    pub cancel: CancellationToken,
+    /// Pour signaler un événement de session au serveur.
+    pub outbox: Outbox,
+}
+
+/// Fonctions de l'agent propres à un système.
+#[async_trait]
+pub trait Platform: Send + Sync + 'static {
+    /// Nom, système et architecture du poste, relus à chaque connexion.
+    fn describe(&self) -> SystemDescription;
+
+    /// Fonctions réellement disponibles, annoncées au serveur.
+    fn capabilities(&self) -> Vec<AgentCapability> {
+        Vec::new()
+    }
+
+    async fn inventory(&self) -> Result<Inventory, PlatformError> {
+        Err(PlatformError::unsupported("inventaire"))
+    }
+
+    /// Exécute un script (mode A, tâche ponctuelle). Rend la fin de l'exécution, y compris quand le
+    /// processus n'a pas pu démarrer (`Failed`) ; une erreur signifie que l'ordre lui-même n'est pas
+    /// recevable ici (interpréteur inconnu de ce système…).
+    async fn run_command(
+        &self,
+        _order: RunCommand,
+        _context: CommandContext,
+    ) -> Result<CommandFinished, PlatformError> {
+        Err(PlatformError::unsupported("exécution de commande"))
+    }
+
+    /// Lit une page de journal ; `query.page_size` est déjà borné par `max_page_size`.
+    async fn event_log_page(
+        &self,
+        _query: EventLogQuery,
+        _max_page_size: u32,
+    ) -> Result<EventLogPage, PlatformError> {
+        Err(PlatformError::unsupported("journaux d'événements"))
+    }
+
+    async fn list_windows_updates(&self) -> Result<Vec<WindowsUpdate>, PlatformError> {
+        Err(PlatformError::unsupported("correctifs Windows"))
+    }
+
+    async fn install_windows_updates(
+        &self,
+        _order: InstallUpdates,
+        _outbox: Outbox,
+    ) -> Result<InstallUpdatesResult, PlatformError> {
+        Err(PlatformError::unsupported(
+            "installation de correctifs Windows",
+        ))
+    }
+
+    async fn install_package(
+        &self,
+        _order: PackageInstall,
+        _outbox: Outbox,
+    ) -> Result<PackageResult, PlatformError> {
+        Err(PlatformError::unsupported("installation de paquets"))
+    }
+
+    async fn file_transfer(
+        &self,
+        _order: FileTransfer,
+        _connector: PinnedConnector,
+    ) -> Result<FileTransferResult, PlatformError> {
+        Err(PlatformError::unsupported("transfert de fichiers"))
+    }
+
+    /// Ouvre la jambe agent d'une session du relais et la fait vivre jusqu'à sa fin ou à
+    /// l'annulation de `context.cancel`.
+    async fn open_channel(
+        &self,
+        _relay: RelayOpen,
+        _params: ChannelParams,
+        _context: ChannelContext,
+    ) -> Result<(), ChannelRefusal> {
+        Err(ChannelRefusal::Unsupported)
+    }
+
+    /// Applique une mise à jour de l'agent ; l'avancement passe par `UpdateStatus` dans `outbox`.
+    async fn update_agent(
+        &self,
+        _order: AgentUpdate,
+        _outbox: Outbox,
+    ) -> Result<(), PlatformError> {
+        Err(PlatformError::unsupported("mise à jour de l'agent"))
+    }
+}
+
+/// Architecture du binaire en cours, si le protocole la connaît.
+pub fn current_arch() -> Option<Arch> {
+    match std::env::consts::ARCH {
+        "x86_64" => Some(Arch::X86_64),
+        "aarch64" => Some(Arch::Aarch64),
+        _ => None,
+    }
+}

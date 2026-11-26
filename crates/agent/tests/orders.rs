@@ -1,0 +1,356 @@
+//! Répartition des ordres et exécution de commandes (lot 2, mode A ; CDC annexe C.6).
+
+#![cfg(target_os = "linux")]
+
+mod common;
+
+use std::time::Duration;
+
+use common::{AgentFiles, FakeServer, RunningAgent, ServerConn, is_connected};
+use rmm_agent::exec::unix::process_is_gone;
+use rmm_protocol::command::{
+    CommandFinished, CommandOutput, CommandStatus, ExecContext, OutputStream, RunCommand, Shell,
+};
+use rmm_protocol::eventlog::{EventLogFilter, EventLogName, EventLogQuery};
+use rmm_protocol::ids::{JobId, RequestId, SessionId};
+use rmm_protocol::messages::{
+    AgentErrorCode, AgentMessage, ChannelRefusal, Correlation, ServerMessage,
+};
+use rmm_protocol::relay::{ChannelKind, ChannelParams, RelayOpen};
+
+/// Agent connecté au faux serveur, prêt à recevoir des ordres.
+struct Bench {
+    _server: FakeServer,
+    _files: AgentFiles,
+    agent: RunningAgent,
+    conn: ServerConn,
+}
+
+impl Bench {
+    async fn start(extra_config: &str) -> Self {
+        let server = FakeServer::start().await;
+        let files = AgentFiles::new(
+            &server.url(),
+            server.tls().fingerprint(),
+            None,
+            extra_config,
+        );
+        let mut agent = RunningAgent::start(files.agent());
+        let (conn, _) = server.accept_session(30).await;
+        agent.wait_for(is_connected).await;
+        Self {
+            _server: server,
+            _files: files,
+            agent,
+            conn,
+        }
+    }
+
+    async fn stop(self) {
+        self.agent.stop().await;
+    }
+}
+
+fn order(shell: Shell, script: &str, timeout_secs: u32) -> RunCommand {
+    RunCommand {
+        job_id: JobId::new_random(),
+        shell,
+        context: ExecContext::System,
+        script: script.to_owned(),
+        timeout_secs,
+        max_output_bytes: 1 << 20,
+    }
+}
+
+/// Lit les sorties d'une exécution jusqu'à sa fin ; vérifie la numérotation sans trou.
+async fn collect(conn: &mut ServerConn, job_id: JobId) -> (Vec<CommandOutput>, CommandFinished) {
+    let mut outputs = Vec::new();
+    loop {
+        match conn.recv().await {
+            AgentMessage::CommandOutput(output) if output.job_id == job_id => {
+                assert_eq!(output.seq, outputs.len() as u64, "numérotation sans trou");
+                outputs.push(output);
+            }
+            AgentMessage::CommandFinished(finished) if finished.job_id == job_id => {
+                return (outputs, finished);
+            }
+            other => panic!("message inattendu : {other:?}"),
+        }
+    }
+}
+
+fn text(outputs: &[CommandOutput], stream: OutputStream) -> String {
+    outputs
+        .iter()
+        .filter(|output| output.stream == stream)
+        .map(|output| output.data.as_str())
+        .collect()
+}
+
+#[tokio::test]
+async fn un_ordre_inconnu_rend_une_erreur_sans_couper_la_connexion() {
+    let mut bench = Bench::start("").await;
+
+    bench
+        .conn
+        .send_text(r#"{"v":1,"msg":{"type":"ordre_de_demain","x":1}}"#.to_owned())
+        .await;
+    match bench.conn.recv().await {
+        AgentMessage::Error { correlation, error } => {
+            assert_eq!(correlation, Correlation::None);
+            assert_eq!(error.code, AgentErrorCode::Unsupported);
+        }
+        other => panic!("erreur attendue : {other:?}"),
+    }
+
+    // Un ordre connu mais mal formé : erreur, la connexion reste ouverte.
+    bench
+        .conn
+        .send_text(r#"{"v":1,"msg":{"type":"run_command","job_id":"pas-un-uuid"}}"#.to_owned())
+        .await;
+    match bench.conn.recv().await {
+        AgentMessage::Error { error, .. } => assert_eq!(error.code, AgentErrorCode::InvalidRequest),
+        other => panic!("erreur attendue : {other:?}"),
+    }
+
+    // Un ordre connu mais non pris en charge par la plateforme Linux : erreur corrélée.
+    let request_id = RequestId::new_random();
+    bench
+        .conn
+        .send(&ServerMessage::EventLogQuery {
+            request_id,
+            query: EventLogQuery {
+                log: EventLogName::System,
+                filter: EventLogFilter::default(),
+                page_size: 50,
+                cursor: None,
+            },
+        })
+        .await;
+    assert_eq!(
+        bench.conn.recv().await,
+        AgentMessage::Error {
+            correlation: Correlation::Request(request_id),
+            error: rmm_protocol::messages::AgentError {
+                code: AgentErrorCode::Unsupported,
+                message: "journaux d'événements : non pris en charge par cet agent".into(),
+            },
+        }
+    );
+
+    // Le relais non pris en charge est refusé par le message dédié.
+    let session_id = SessionId::new_random();
+    bench
+        .conn
+        .send(&ServerMessage::OpenChannel {
+            relay: RelayOpen {
+                session_id,
+                kind: ChannelKind::Files,
+                url: "wss://127.0.0.1:1/relay".into(),
+                token: "jeton-du-relais".into(),
+            },
+            params: ChannelParams::Files,
+        })
+        .await;
+    assert_eq!(
+        bench.conn.recv().await,
+        AgentMessage::ChannelRefused {
+            session_id,
+            reason: ChannelRefusal::Unsupported,
+        }
+    );
+
+    // La connexion est toujours vivante.
+    bench.conn.send(&ServerMessage::Ping { seq: 9 }).await;
+    assert_eq!(bench.conn.recv().await, AgentMessage::Pong { seq: 9 });
+    bench.stop().await;
+}
+
+#[tokio::test]
+async fn l_inventaire_repond_a_la_demande() {
+    let mut bench = Bench::start("").await;
+    let request_id = RequestId::new_random();
+    bench
+        .conn
+        .send(&ServerMessage::InventoryRequest { request_id })
+        .await;
+    match bench.conn.recv().await {
+        AgentMessage::Inventory {
+            request_id: Some(id),
+            inventory,
+        } => {
+            assert_eq!(id, request_id);
+            assert!(!inventory.hostname.is_empty());
+            assert!(!inventory.network.is_empty());
+        }
+        other => panic!("inventaire attendu : {other:?}"),
+    }
+    bench.stop().await;
+}
+
+#[tokio::test]
+async fn une_commande_sh_rend_sa_sortie_son_code_et_sa_duree() {
+    let mut bench = Bench::start("").await;
+    let run = order(
+        Shell::Sh,
+        "echo bonjour\necho erreur >&2\nprintf 'é\\n'\nexit 3\n",
+        30,
+    );
+    let job_id = run.job_id;
+    bench.conn.send(&ServerMessage::RunCommand(run)).await;
+    let (outputs, finished) = collect(&mut bench.conn, job_id).await;
+
+    assert_eq!(text(&outputs, OutputStream::Stdout), "bonjour\né\n");
+    assert_eq!(text(&outputs, OutputStream::Stderr), "erreur\n");
+    assert_eq!(finished.status, CommandStatus::Completed { exit_code: 3 });
+    assert_eq!(finished.context, ExecContext::System);
+    assert!(!finished.output_truncated);
+    assert!(finished.duration_ms < 30_000);
+    bench.stop().await;
+}
+
+#[tokio::test]
+async fn une_commande_bash_s_execute_aussi() {
+    let mut bench = Bench::start("").await;
+    let run = order(Shell::Bash, "echo \"${BASH_VERSION:+bash}\"", 30);
+    let job_id = run.job_id;
+    bench.conn.send(&ServerMessage::RunCommand(run)).await;
+    let (outputs, finished) = collect(&mut bench.conn, job_id).await;
+    assert_eq!(text(&outputs, OutputStream::Stdout), "bash\n");
+    assert_eq!(finished.status, CommandStatus::Completed { exit_code: 0 });
+    bench.stop().await;
+}
+
+#[tokio::test]
+async fn le_delai_depasse_termine_le_processus_et_ses_enfants() {
+    let mut bench = Bench::start("").await;
+    // Le script lance un enfant de longue durée, publie son PID et l'attend.
+    let run = order(Shell::Sh, "sleep 300 &\necho $!\nwait\n", 1);
+    let job_id = run.job_id;
+    bench.conn.send(&ServerMessage::RunCommand(run)).await;
+    let (outputs, finished) = collect(&mut bench.conn, job_id).await;
+
+    assert_eq!(finished.status, CommandStatus::TimedOut);
+    assert!(finished.duration_ms >= 1_000, "{}", finished.duration_ms);
+    let child: u32 = text(&outputs, OutputStream::Stdout)
+        .trim()
+        .parse()
+        .expect("PID de l'enfant");
+    wait_until_gone(child).await;
+    bench.stop().await;
+}
+
+#[tokio::test]
+async fn l_annulation_termine_l_execution() {
+    let mut bench = Bench::start("").await;
+    let run = order(Shell::Sh, "sleep 300 &\necho $!\nwait\n", 300);
+    let job_id = run.job_id;
+    bench.conn.send(&ServerMessage::RunCommand(run)).await;
+
+    // Attend que le script ait démarré (PID publié), puis annule.
+    let child: u32 = match bench.conn.recv().await {
+        AgentMessage::CommandOutput(output) => output.data.trim().parse().expect("PID"),
+        other => panic!("sortie attendue : {other:?}"),
+    };
+    assert!(
+        !process_is_gone(child),
+        "l'enfant doit tourner avant l'annulation"
+    );
+    bench
+        .conn
+        .send(&ServerMessage::CancelCommand { job_id })
+        .await;
+    let (_, finished) = collect(&mut bench.conn, job_id).await;
+    assert_eq!(finished.status, CommandStatus::Cancelled);
+    wait_until_gone(child).await;
+
+    // Annuler une exécution qui n'existe plus est une erreur corrélée, pas une coupure.
+    bench
+        .conn
+        .send(&ServerMessage::CancelCommand { job_id })
+        .await;
+    match bench.conn.recv().await {
+        AgentMessage::Error { correlation, error } => {
+            assert_eq!(correlation, Correlation::Job(job_id));
+            assert_eq!(error.code, AgentErrorCode::NotFound);
+        }
+        other => panic!("erreur attendue : {other:?}"),
+    }
+    bench.stop().await;
+}
+
+#[tokio::test]
+async fn la_sortie_est_plafonnee_par_l_agent() {
+    // Plafond de l'agent plus bas que celui demandé par le serveur.
+    let mut bench = Bench::start("[command]\nmax_output_bytes = 1000\n").await;
+    let run = order(Shell::Sh, "head -c 100000 /dev/zero | tr '\\0' a\n", 30);
+    let job_id = run.job_id;
+    bench.conn.send(&ServerMessage::RunCommand(run)).await;
+    let (outputs, finished) = collect(&mut bench.conn, job_id).await;
+    let total: usize = outputs.iter().map(|output| output.data.len()).sum();
+    assert_eq!(total, 1000);
+    assert!(finished.output_truncated);
+    assert_eq!(finished.status, CommandStatus::Completed { exit_code: 0 });
+    bench.stop().await;
+}
+
+#[tokio::test]
+async fn plusieurs_executions_ne_bloquent_pas_la_boucle() {
+    let mut bench = Bench::start("").await;
+    let long = order(Shell::Sh, "sleep 300", 300);
+    let long_id = long.job_id;
+    bench.conn.send(&ServerMessage::RunCommand(long)).await;
+    let short = order(Shell::Sh, "echo vite", 30);
+    let short_id = short.job_id;
+    bench.conn.send(&ServerMessage::RunCommand(short)).await;
+    let (outputs, finished) = collect(&mut bench.conn, short_id).await;
+    assert_eq!(text(&outputs, OutputStream::Stdout), "vite\n");
+    assert_eq!(finished.status, CommandStatus::Completed { exit_code: 0 });
+
+    // Le même identifiant ne peut pas être lancé deux fois.
+    let mut duplicate = order(Shell::Sh, "true", 30);
+    duplicate.job_id = long_id;
+    bench.conn.send(&ServerMessage::RunCommand(duplicate)).await;
+    match bench.conn.recv().await {
+        AgentMessage::Error { correlation, error } => {
+            assert_eq!(correlation, Correlation::Job(long_id));
+            assert_eq!(error.code, AgentErrorCode::Busy);
+        }
+        other => panic!("erreur attendue : {other:?}"),
+    }
+    bench
+        .conn
+        .send(&ServerMessage::CancelCommand { job_id: long_id })
+        .await;
+    let (_, finished) = collect(&mut bench.conn, long_id).await;
+    assert_eq!(finished.status, CommandStatus::Cancelled);
+    bench.stop().await;
+}
+
+#[tokio::test]
+async fn powershell_est_refuse_sous_linux_avec_la_bonne_correlation() {
+    let mut bench = Bench::start("").await;
+    let run = order(Shell::PowerShell, "Get-Date", 30);
+    let job_id = run.job_id;
+    bench.conn.send(&ServerMessage::RunCommand(run)).await;
+    match bench.conn.recv().await {
+        AgentMessage::Error { correlation, error } => {
+            assert_eq!(correlation, Correlation::Job(job_id));
+            assert_eq!(error.code, AgentErrorCode::Unsupported);
+        }
+        other => panic!("erreur attendue : {other:?}"),
+    }
+    bench.stop().await;
+}
+
+/// Sonde `/proc/<pid>` à intervalle court : après `SIGKILL`, l'enfant orphelin est récolté par
+/// `init` (ou reste zombie un instant).
+async fn wait_until_gone(pid: u32) {
+    for _ in 0..100 {
+        if process_is_gone(pid) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("le processus {pid} tourne encore");
+}
