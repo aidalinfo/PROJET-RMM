@@ -9,7 +9,7 @@ lang: fr
 | | |
 |---|---|
 | **Document** | Cahier des charges |
-| **Version** | **0.2 — brouillon pour relecture** |
+| **Version** | **0.3 — brouillon pour relecture** |
 | **Date** | 26 novembre 2026 |
 | **Auteur** | Killian Stein, Aidalinfo / Pulse myIT |
 | **Destinataires** | Direction Aidalinfo, équipe technique, relecteurs externes |
@@ -483,7 +483,15 @@ Enchaînement visé : installation auto-hébergée → **création du premier ad
 
 **Charge indicative : 2 à 4 semaines-personne.**
 
-### Lot 8 — Signature de code, deux chemins · *Must*
+### Lot 8 — Signature de code, deux chemins · **reporté à une livraison séparée**
+
+> **Décision du commanditaire (26/11/2026) : hors périmètre de cette livraison.** Les agents restent **non signés**. Pas d'autorité dédiée, pas d'Azure Artifact Signing, pas de distribution de racine sur les postes.
+>
+> **Ce qui est exigé malgré tout :** la chaîne de production des binaires porte une **étape de signature configurable, désactivée par défaut**, pour que la livraison suivante s'y branche sans refonte. Elle est documentée.
+>
+> **Conséquence assumée :** avertissement « éditeur inconnu » à l'installation, et faux positifs antivirus (§7.1). Les exclusions de politique à poser sur les machines de test sont documentées.
+>
+> Le contenu ci-dessous reste la spécification de la livraison à venir. La section 8 également.
 
 **Exigence produit, pas recommandation d'exploitation.** Voir section 8. La stratégie de signature est **configurable, documentée et testée dans les deux modes**.
 
@@ -494,7 +502,7 @@ Enchaînement visé : installation auto-hébergée → **création du premier ad
 4. Le chemin B (Azure Artifact Signing) est activable par configuration, et un agent ainsi signé s'installe sur un poste **hors du périmètre administré**, sans avertissement.
 5. Les deux modes sont couverts par la recette avant toute mise en production.
 
-**Charge indicative : 3 à 6 semaines-personne.**
+**Charge indicative : 3 à 6 semaines-personne** — *hors périmètre de cette livraison, non comptée dans les totaux.*
 
 ### Lot 9 — Agent Linux · *Must*
 
@@ -540,15 +548,15 @@ Intel AMT / vPro ; fédération inter-serveurs ; système de plugins ; agents mo
 | 5 — Paquets et correctifs | Must | 8 – 16 |
 | 6 — Transfert de fichiers | Must | 2 – 4 |
 | 7 — Amorçage CLI | Must | 2 – 4 |
-| 8 — Signature de code | Must | 3 – 6 |
+| 8 — Signature de code | *livraison séparée* | *3 – 6* |
 | 9 — Agent Linux | Must | 6 – 12 |
 | 10 — Agent macOS | Must | 6 – 12 |
 | 11 — Observabilité | Must | 3 – 5 |
 | 12 — Facturation SaaS | Must | 2 – 4 |
-| *Sous-total Windows (jalons 0 à 3), pour mémoire* | | *40 – 80* |
-| **Total engagé en v1** | | **60 – 119** |
+| *Sous-total Windows (jalons 0 à 3), pour mémoire* | | *37 – 74* |
+| **Total engagé dans cette livraison** | | **57 – 113** |
 
-**Ce que le périmètre v1 complet engage.** Le total n'est plus un sous-ensemble Windows mais **l'intégralité : 60 à 119 semaines-personne**, hors montée en compétence Rust — soit, à une personne à plein temps, de l'ordre de **1,1 à 2,2 années-personne**. Le sous-total Windows reste affiché pour mémoire, mais il ne constitue plus un point d'arrêt possible.
+**Ce que le périmètre v1 complet engage.** Le total n'est plus un sous-ensemble Windows mais **l'intégralité moins le lot 8 : 57 à 113 semaines-personne**, hors montée en compétence Rust — soit, à une personne à plein temps, de l'ordre de **1,1 à 2,2 années-personne**. Le sous-total Windows reste affiché pour mémoire, mais il ne constitue plus un point d'arrêt possible.
 
 **Conséquence asymétrique, à assumer.** En périmètre réduit, si l'écosystème Wayland ne suivait pas (R3) ou si un client n'avait pas de MDM (R4), les lots 9 et 10 glissaient après la v1 sans empêcher de livrer. **Ce n'est plus le cas : ces deux risques conditionnent désormais la date de la v1 elle-même.** Ce sont les deux endroits où l'écosystème ou le client peuvent bloquer le projet sans qu'on y puisse rien.
 
@@ -681,6 +689,8 @@ Risque de verrouillage et de dérive de la liste : voir **R11**. Chemin de repri
 \newpage
 
 # 8. Signature de code et chaîne de confiance
+
+> **Reportée à une livraison séparée** (lot 8). Cette section reste la spécification de cette livraison à venir ; dans la livraison en cours, les agents ne sont pas signés.
 
 ## 8.1 Deux chemins, au même rang
 
@@ -998,7 +1008,7 @@ Les risques sont classés par gravité décroissante. Pour chacun : le risque, p
 
 ## R2 — Sous-estimation de P3 : trois produits au lieu d'un
 
-**Le risque.** Écrire l'agent, le serveur et la pile de bureau distant, c'est additionner les périmètres de RustDesk et de MeshCentral. L'ordre de grandeur total du §6.3 (**60 à 119 semaines-personne**) est probablement optimiste sur le lot 4.
+**Le risque.** Écrire l'agent, le serveur et la pile de bureau distant, c'est additionner les périmètres de RustDesk et de MeshCentral. L'ordre de grandeur total du §6.3 (**57 à 113 semaines-personne**) est probablement optimiste sur le lot 4.
 
 **Pourquoi il est réel.** La décision est prise et assumée ; le travail de ce document n'est pas de la contester mais de la chiffrer honnêtement. Or la capture d'écran, l'encodage, l'injection d'entrées et la traversée de NAT sont quatre sujets dont chacun peut occuper une personne pendant des mois.
 
@@ -1126,11 +1136,11 @@ Les jalons livrent **par fonction**, pas par couche. Chaque jalon produit quelqu
 
 ## 14.3 Jalon 1 — Socle utilisable en production interne
 
-**Contenu :** lots 1, 2, 3, 7, 8. Socle serveur et console, commandes et terminal, journaux d'événements, amorçage CLI, signature de code.
+**Contenu :** lots 1, 2, 3 et 7. Socle serveur et console, commandes et terminal, journaux d'événements, amorçage CLI. *(Le lot 8, signature de code, est reporté à une livraison séparée.)*
 
 **Livrable :** le produit est déployé sur **le parc interne d'Aidalinfo** et utilisé quotidiennement. Trois des quatre fonctions socle sont couvertes.
 
-**Durée indicative : 19 à 38 semaines-personne.**
+**Durée indicative : 16 à 32 semaines-personne.**
 
 **Go/no-go :** le produit est utilisé réellement par les techniciens pendant **au moins 4 semaines** sans retour au produit précédent pour les fonctions couvertes. C'est le seul critère qui compte : un outil qu'on contourne n'est pas adopté.
 
@@ -1179,12 +1189,12 @@ Ces deux jalons ne sont plus optionnels : ils font partie de la v1 (§6.3). Ils 
 | Jalon | Contenu | Durée indicative | Cumul |
 |---|---|---|---|
 | **0** | Preuve de concept Windows, **sans bureau distant** | 4 – 8 | 4 – 8 |
-| **1** | Socle utilisable en interne (3 fonctions sur 4) | 19 – 38 | 23 – 46 |
-| **2** | Bureau distant Windows | 10 – 20 | 33 – 66 |
-| **3** | Paquets et correctifs — **v1.0** | 10 – 20 | 43 – 86 |
-| **4** | Observabilité et offre SaaS | 5 – 9 | 48 – 95 |
-| **5** | Agent Linux | 6 – 12 | 54 – 107 |
-| **6** | Agent macOS | 6 – 12 | **60 – 119** |
+| **1** | Socle utilisable en interne (3 fonctions sur 4) | 16 – 32 | 20 – 40 |
+| **2** | Bureau distant Windows | 10 – 20 | 30 – 60 |
+| **3** | Paquets et correctifs — **v1.0** | 10 – 20 | 40 – 80 |
+| **4** | Observabilité et offre SaaS | 5 – 9 | 45 – 89 |
+| **5** | Agent Linux | 6 – 12 | 51 – 101 |
+| **6** | Agent macOS | 6 – 12 | **57 – 113** |
 
 **Rappel, pour qu'il n'y ait aucune ambiguïté : ces chiffres sont des ordres de grandeur non engageants**, en semaines-personne, hors montée en compétence Rust (R5). Leur raison d'être est de situer l'échelle du projet et de permettre une décision éclairée — pas de planifier. **Le jalon 0 existe pour les resserrer.**
 
@@ -1320,6 +1330,18 @@ grep -ci "externalsignjob" meshcentral-config-schema.json   # 0
 
 # Annexe B — Journal des modifications
 
+## v0.3 — 26 novembre 2026
+
+**Annexe C — schémas de communication.** Sept schémas qui fixent ce que le produit doit faire : les deux plans et les deux écouteurs, l'enrôlement et la poignée de main, les deux jambes du relais, la couture Better Auth ↔ Rust, l'auto-mise à jour avec retour arrière, les deux modes d'exécution de commande, et le chemin d'une requête à travers le cloisonnement.
+
+**Lot 8 (signature de code) reporté à une livraison séparée**, par décision du commanditaire. Les agents restent non signés ; la chaîne de production porte une étape de signature configurable et désactivée. Les sections 8 et lot 8 restent en place comme spécification de la livraison à venir, et sortent des totaux.
+
+| | v0.2 | **v0.3** |
+|---|---|---|
+| Périmètre engagé | 60 – 119 | **57 – 113** |
+| Jalon 1 | 19 – 38 | 16 – 32 |
+| Lot 8 | *Must* | *livraison séparée* |
+
 ## v0.2 — 26 novembre 2026
 
 Trois décisions du commanditaire, prises après la rédaction de la v0.1, ont été **repliées dans le corps du document** plutôt qu'ajoutées en annexe. Le document est de nouveau cohérent de bout en bout ; cette annexe dit ce qui a bougé, pour qui a lu la v0.1.
@@ -1370,6 +1392,248 @@ La maquette (`maquette/Modernisation-MeshCentral.zip`, export Claude Design du 2
 
 Version initiale.
 
+\newpage
+
+# Annexe C — Schémas de communication
+
+Ces schémas ne décrivent pas une implémentation existante : ils fixent **ce que le produit doit faire**, et servent de référence commune aux lots 0 à 4. Chacun dit aussi ce qu'il ne montre pas, parce qu'un schéma qui laisse croire qu'il est complet est pire qu'une absence de schéma.
+
+## C.1 Vue d'ensemble : deux plans, deux écouteurs
+
+Le découpage se fait par **qui se connecte** (§7.6), pas par ce que fait le point d'entrée.
+
+```
+  RÉSEAU CLIENT                            SERVEUR
+
+  ┌──────────────────┐              ╔══════════════════════╗
+  │ Poste administré │              ║ agents.<domaine>     ║
+  │  ┌────────────┐  │  TLS 1.3     ║ OUVERT à toute IP    ║
+  │  │ agent      │──┼─────────────▶║  ┌────────────────┐  ║
+  │  │ (SYSTEM)   │  │  WebSocket   ║  │ server-gateway │  ║
+  │  │ 0 port     │  │  sortante    ║  └───────┬────────┘  ║
+  │  │ entrant    │  │              ║          │           ║
+  │  └────────────┘  │              ║  ┌───────▼────────┐  ║
+  └──────────────────┘              ║  │ server-relay   │  ║
+                                    ║  └───────┬────────┘  ║
+  ┌──────────────────┐              ╠══════════╪═══════════╣
+  │ Poste technicien │              ║ console.<domaine>    ║
+  │  ┌────────────┐  │  TLS 1.3     ║ RESTREINT  (S14)     ║
+  │  │ navigateur │──┼─────────────▶║  ┌───────▼────────┐  ║
+  │  └────────────┘  │              ║  │ console Nuxt   │  ║
+  │  IP listée       │              ║  │ + server-api   │  ║
+  └──────────────────┘              ║  └───────┬────────┘  ║
+                                    ║      PostgreSQL      ║
+                                    ╚══════════════════════╝
+```
+
+**Ce que le schéma montre.** Les deux flèches partent du réseau du client : aucune connexion n'entre jamais chez lui. Les deux écouteurs sont **distincts** — l'écouteur console n'expose aucun point d'entrée agent, même non filtré, parce qu'un filtrage par préfixe de chemin échoue en s'ouvrant.
+
+**Ce qu'il ne montre pas.** Le proxy inverse, qui applique le premier des deux filtrages de S14. Le poinçonnage pair-à-pair éventuel (§4.4) : le relais serveur reste le chemin garanti.
+
+## C.2 Enrôlement et poignée de main de l'agent
+
+Reprend les propriétés du mécanisme 1 du §4.3, sans en copier le protocole.
+
+```
+  agent                                            server-gateway
+    │                                                     │
+    │ 1. ouverture TLS 1.3                                │
+    │────────────────────────────────────────────────────▶│
+    │                                                     │
+    │ 2. empreinte du certificat serveur VU + nonce A     │
+    │────────────────────────────────────────────────────▶│
+    │                                                     │
+    │ 3. même empreinte + nonce S                         │
+    │◀────────────────────────────────────────────────────│
+    │      ├─ si l'empreinte diffère : l'agent COUPE      │
+    │      └─ (épinglage : un proxy TLS fait échouer)     │
+    │                                                     │
+    │ 4. certificat agent + signature(hash‖nonceA‖nonceS) │
+    │────────────────────────────────────────────────────▶│
+    │ 5. certificat serveur + signature                   │
+    │◀────────────────────────────────────────────────────│
+    │                                                     │
+    │ 6. jeton de groupe (1er démarrage seulement)        │
+    │────────────────────────────────────────────────────▶│
+    │                                  ├─ durée limitée   │
+    │                                  ├─ usages limités  │
+    │                                  └─ révocable       │
+    │                                                     │
+    │ 7. identité = empreinte de la clé publique agent    │
+    │◀───────────────── session établie ─────────────────▶│
+```
+
+**Le point à retenir.** La clé privée est générée sur le poste et ne le quitte jamais (S4). L'identité du poste **dérive** de sa clé publique : il n'y a aucun secret partagé à distribuer, donc rien à voler côté serveur qui permettrait d'usurper un agent.
+
+**Ce qu'il ne montre pas.** L'anti-rejeu, le détail des champs annoncés (version, plateforme, capacités), et la reprise après coupure — l'agent rejoue cette séquence à chaque reconnexion.
+
+## C.3 Session de bureau distant : les deux jambes du relais
+
+**C'est le schéma le plus important de cette annexe**, parce qu'il montre le trou que l'exigence S14 ferme.
+
+```
+                        ┌──────────────────┐
+                        │  server-relay    │
+                        │                  │
+   jambe AGENT          │  appaire les     │          jambe SPECTATEUR
+   ouverte à toute IP   │  deux extrémités │   restreinte par IP (S14)
+         │              │                  │                │
+         ▼              │  canal multiplexé│                ▼
+  ┌─────────────┐       │  protocole       │       ┌─────────────────┐
+  │ agent       │──────▶│  numéroté et     │◀──────│ navigateur du   │
+  │ (SYSTEM)    │       │  versionné       │       │ technicien      │
+  └─────────────┘       └──────────────────┘       └─────────────────┘
+   capture écran                                     affichage
+   injection entrées                                 clavier / souris
+
+   ⚠ Les DEUX jambes aboutissent au relais.
+     Raisonner « l'interface est restreinte, le reste est ouvert »
+     laisse la jambe spectateur ouverte — soit un canal authentifié
+     mais non restreint vers le bureau d'un poste client.
+     La jambe spectateur appartient au PLAN OPÉRATEUR.
+```
+
+**Multiplexage.** Plusieurs spectateurs sur une même session ne doivent pas multiplier la charge d'encodage côté agent (§4.3, mécanisme 5). À prévoir dès la conception du flux vidéo : le rattraper après coup impose de refaire la chaîne d'encodage.
+
+**Ce qu'il ne montre pas.** Le codec et l'adaptation au débit, le consentement utilisateur (S9), et le cas limite qui distingue un outil utilisable d'une démonstration : l'injection sur l'invite UAC et sur le bureau de connexion.
+
+## C.4 Couture Better Auth ↔ services Rust
+
+Les services Rust doivent faire confiance aux sessions émises par Nitro **sans interroger la base ni rappeler Nitro à chaque requête** (§4.6.2).
+
+```
+  navigateur        console Nuxt / Nitro         service Rust
+      │              (Better Auth)                    │
+      │                     │                         │
+      │ 1. connexion        │                         │
+      │────────────────────▶│                         │
+      │                     │                         │
+      │ 2. session          │                         │
+      │◀────────────────────│                         │
+      │                     │                         │
+      │ 3. GET /api/auth/token                        │
+      │────────────────────▶│                         │
+      │◀──── jeton ─────────│                         │
+      │                     │                         │
+      │ 4. requête + jeton                            │
+      │──────────────────────────────────────────────▶│
+      │                     │                         │
+      │                     │ 5. GET /api/auth/jwks   │
+      │                     │◀────────────────────────│
+      │                     │─── clé publique ───────▶│
+      │                     │    (mise en cache)      │
+      │                     │                         │
+      │                     │   6. vérification LOCALE
+      │                     │      de la signature
+      │                     │   7. autorisation fine :
+      │                     │      le service Rust décide
+      │                     │      seul des droits sur
+      │                     │      un groupe de machines
+      │◀──────────────────────────── réponse ─────────│
+```
+
+> **Point bloquant pour le jalon 0 (D2, §15.2).** La documentation de Better Auth indique que **les jetons ne sont des JWT que dans certaines conditions ; sinon ils sont opaques**. Si le jeton est opaque, l'étape 6 est impossible et il faut rappeler Nitro à chaque requête. **Ce schéma décrit la route souhaitée, pas une route vérifiée** : à trancher par un test réel avant d'écrire le code qui en dépend.
+
+## C.5 Auto-mise à jour d'un agent, avec retour arrière
+
+Un agent qui ne sait pas revenir en arrière est une panne de parc en puissance.
+
+```
+  serveur                                  agent
+     │                                       │
+     │ 1. nouvelle version disponible        │
+     │──────────────────────────────────────▶│
+     │                                       │
+     │ 2. binaire envoyé par blocs           │
+     │──────────────────────────────────────▶│
+     │                                       │
+     │ 3. empreinte attendue                 │
+     │──────────────────────────────────────▶│
+     │                                       │
+     │                    4. vérifie empreinte ET signature
+     │                       ├─ échec ──▶ REFUS, on garde l'ancien
+     │                       └─ succès ─▶ suite
+     │                                       │
+     │                    5. bascule ATOMIQUE
+     │                                       │
+     │                    6. redémarrage du service
+     │                                       │
+     │ 7. l'agent se reconnecte              │
+     │◀──────────────────────────────────────│
+     │                                       │
+     │    ⏱ pas de reconnexion dans le délai ?
+     │       └──▶ RETOUR ARRIÈRE automatique sur l'ancien binaire
+     │                                       │
+```
+
+**Dans cette livraison, les binaires ne sont pas signés** (lot 8 reporté) : l'étape 4 se limite à la vérification d'empreinte. Le point d'accroche de signature est prévu et désactivé, pour que la livraison suivante s'y branche sans refonte.
+
+## C.6 Exécution d'une commande : deux modes distincts
+
+La distinction vient de l'implémentation de référence (§4.3, mécanisme 6) et doit exister dès le départ.
+
+```
+  MODE A — tâche ponctuelle          MODE B — terminal interactif
+  (lot 2, exécution de masse)        (lot 2, dépannage)
+
+  console                            console
+     │                                  │
+     │ ordre + contexte                 │ ouverture de canal
+     │ (SYSTEM ou utilisateur)          │ (relais, protocole dédié)
+     ▼                                  ▼
+  ┌─────────┐                       ┌─────────┐
+  │ agent   │                       │ agent   │
+  │ exécute │                       │ PTY     │◀──── frappe ────┐
+  └────┬────┘                       └────┬────┘                 │
+       │                                 │                      │
+       │ sortie + code de retour         │ flux ─────────────▶──┘
+       │ + durée + horodatage            │
+       ▼                                 ▼
+  journal d'audit                   journal d'audit
+  (qui, quoi, où, quand)            (session, durée)
+```
+
+**Ce que les deux partagent.** Le contexte d'exécution — `SYSTEM` ou utilisateur connecté — est **explicite dans l'ordre, jamais implicite**, et il est affiché et journalisé. Une commande lancée sur une machine hors ligne est signalée comme telle, et non mise en file silencieusement.
+
+## C.7 Cloisonnement : le chemin d'une requête
+
+Une fuite inter-clients n'est pas un incident technique, c'est une rupture de contrat (§7.5).
+
+```
+  requête
+     │
+     ▼
+  ┌────────────────────────────────┐
+  │ proxy inverse                  │  filtrage IP, 1re application
+  │ + saut de proxy de confiance   │  (X-Forwarded-For NON fiable
+  └───────────────┬────────────────┘   s'il vient d'ailleurs)
+                  ▼
+  ┌────────────────────────────────┐
+  │ service Rust                   │  filtrage IP, 2e application
+  │                                │  lit l'IP SEULEMENT à travers
+  └───────────────┬────────────────┘  le saut déclaré de confiance
+                  ▼
+  ┌────────────────────────────────┐
+  │ authentification (jeton)       │  identité + organisation active
+  └───────────────┬────────────────┘
+                  ▼
+  ┌────────────────────────────────┐
+  │ autorisation                   │  un POINT DE DÉCISION UNIQUE
+  │                                │  par capacité et par protocole
+  └───────────────┬────────────────┘
+                  ▼
+  ┌────────────────────────────────┐
+  │ couche d'accès aux données     │  l'organisation est OBLIGATOIRE
+  │                                │  une requête sans organisation
+  └───────────────┬────────────────┘  ne compile pas, ou échoue
+                  ▼
+             PostgreSQL
+```
+
+**Pourquoi le filtrage est appliqué deux fois.** Au proxy, c'est la première barrière. Dans l'application, c'est la garantie qu'un changement de topologie réseau ne la désactive pas en silence — et c'est là que l'en-tête `X-Forwarded-For` doit n'être lu qu'à travers un saut explicitement déclaré de confiance, faute de quoi la liste d'IP devient une formalité qu'il suffit de déclarer soi-même.
+
+**Le test qui compte** : C3, exécuté à chaque CI — un utilisateur de l'organisation A tente d'accéder à chaque type de ressource de l'organisation B, par identifiant direct, et toutes les tentatives échouent. Une revue de code ne rattrape pas un gestionnaire oublié six mois plus tard.
+
 ---
 
-*Fin du document. Version 0.2 — brouillon pour relecture. Killian Stein, Aidalinfo / Pulse myIT, 26 novembre 2026.*
+*Fin du document. Version 0.3 — brouillon pour relecture. Killian Stein, Aidalinfo / Pulse myIT, 26 novembre 2026.*
