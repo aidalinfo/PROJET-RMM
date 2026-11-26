@@ -80,7 +80,9 @@ pub enum ServerAuth {
         /// Signature Ed25519 de la transcription, rôle « serveur ».
         #[serde(with = "base64_array")]
         signature: [u8; 64],
-        /// Intervalle de battement de cœur attendu, en secondes.
+        /// Intervalle de battement de cœur, en secondes. **Le serveur envoie un
+        /// [`crate::messages::ServerMessage::Ping`] à cet intervalle** ; l'agent tient la connexion
+        /// pour morte après plusieurs intervalles sans aucune trame, et se reconnecte.
         heartbeat_secs: u32,
     },
     Rejected {

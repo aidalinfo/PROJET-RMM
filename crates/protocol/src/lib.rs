@@ -37,6 +37,18 @@ pub const PROTOCOL_VERSION: u16 = 1;
 /// avant toute analyse.
 pub const MAX_CONTROL_FRAME_BYTES: usize = 4 * 1024 * 1024;
 
+/// Taille maximale d'une trame du relais (image encodée, morceau de fichier).
+pub const MAX_RELAY_FRAME_BYTES: usize = 8 * 1024 * 1024;
+
+/// Taille maximale d'un message que les deux côtés acceptent au niveau WebSocket, sur le canal de
+/// contrôle comme sur le relais. À passer à la configuration du WebSocket, pour qu'un message
+/// démesuré soit refusé pendant la réception et non après.
+pub const MAX_WEBSOCKET_MESSAGE_BYTES: usize = if MAX_RELAY_FRAME_BYTES > MAX_CONTROL_FRAME_BYTES {
+    MAX_RELAY_FRAME_BYTES
+} else {
+    MAX_CONTROL_FRAME_BYTES
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

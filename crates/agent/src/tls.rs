@@ -19,6 +19,7 @@ use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 
 use crate::handshake::ConnectError;
 
@@ -162,13 +163,22 @@ impl PinnedConnector {
             .map(|certificate| certificate_fingerprint(certificate.as_ref()))
             .ok_or(ConnectError::NoPeerCertificate)?;
 
-        let (ws, _response) =
-            tokio::time::timeout(self.timeout, tokio_tungstenite::client_async(request, tls))
-                .await
-                .map_err(|_| ConnectError::Timeout("ouverture WebSocket"))?
-                .map_err(|error| ConnectError::WebSocket(Box::new(error)))?;
+        let (ws, _response) = tokio::time::timeout(
+            self.timeout,
+            tokio_tungstenite::client_async_with_config(request, tls, Some(websocket_config())),
+        )
+        .await
+        .map_err(|_| ConnectError::Timeout("ouverture WebSocket"))?
+        .map_err(|error| ConnectError::WebSocket(Box::new(error)))?;
         Ok((ws, seen))
     }
+}
+
+/// Limites WebSocket alignées sur le protocole : un message démesuré est refusé à la réception.
+fn websocket_config() -> WebSocketConfig {
+    WebSocketConfig::default()
+        .max_message_size(Some(rmm_protocol::MAX_WEBSOCKET_MESSAGE_BYTES))
+        .max_frame_size(Some(rmm_protocol::MAX_WEBSOCKET_MESSAGE_BYTES))
 }
 
 #[cfg(test)]

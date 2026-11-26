@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::command::{CommandFinished, CommandOutput, RunCommand};
 use crate::eventlog::{EventLogPage, EventLogQuery};
 use crate::files::{FileTransfer, FileTransferResult};
-use crate::ids::{DeploymentId, JobId, RequestId, SessionId};
+use crate::ids::{DeploymentId, JobId, RequestId, SessionId, TransferId};
 use crate::inventory::Inventory;
 use crate::package::{
     InstallUpdates, InstallUpdatesResult, PackageInstall, PackageResult, WindowsUpdate,
@@ -128,6 +128,9 @@ pub enum Correlation {
     Job(JobId),
     Deployment(DeploymentId),
     Session(SessionId),
+    Transfer(TransferId),
+    /// Mise à jour de l'agent, désignée par la version proposée.
+    Update(String),
     /// Ordre que l'agent ne connaît pas ou ne sait pas traiter.
     None,
 }
@@ -229,6 +232,15 @@ mod tests {
 
         let json = serde_json::to_value(Correlation::None).expect("json");
         assert_eq!(json, serde_json::json!({"kind": "none"}));
+
+        let json = serde_json::to_value(Correlation::Update("0.2.0".into())).expect("json");
+        assert_eq!(json, serde_json::json!({"kind": "update", "id": "0.2.0"}));
+        let transfer = TransferId::new_random();
+        let json = serde_json::to_value(Correlation::Transfer(transfer)).expect("json");
+        assert_eq!(
+            json,
+            serde_json::json!({"kind": "transfer", "id": transfer})
+        );
     }
 
     #[test]

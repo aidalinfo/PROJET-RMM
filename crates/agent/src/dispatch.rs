@@ -174,9 +174,7 @@ impl Dispatcher {
             ServerMessage::StartFileTransfer(order) => {
                 let platform = Arc::clone(&self.platform);
                 let connector = self.connector.clone();
-                // Le protocole n'a pas de corrélation « transfert » : la session du relais en tient
-                // lieu.
-                let correlation = Correlation::Session(order.relay.session_id);
+                let correlation = Correlation::Transfer(order.transfer_id);
                 self.spawn_reply(correlation, async move {
                     platform
                         .file_transfer(order, connector)
@@ -196,10 +194,10 @@ impl Dispatcher {
             ServerMessage::UpdateAgent(order) => {
                 let platform = Arc::clone(&self.platform);
                 let outbox = self.outbox.clone();
+                let correlation = Correlation::Update(order.version.clone());
                 self.spawn_cancellable(async move {
                     if let Err(failure) = platform.update_agent(order, outbox.clone()).await {
-                        // Pas d'identifiant de mise à jour dans le protocole : corrélation « aucune ».
-                        send(&outbox, error_from(Correlation::None, &failure));
+                        send(&outbox, error_from(correlation, &failure));
                     }
                 });
                 None
