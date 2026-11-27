@@ -12,8 +12,17 @@
 //! qui transmet la contre-pression du disque au relais.
 //!
 //! Seul le contexte `System` est pris en charge : `LoggedOnUser` est refusé explicitement.
+//!
+//! **Reprise juste après une coupure** : une nouvelle demande sous le même `transfer_id` supplante
+//! l'exécution en cours de ce transfert (sa jambe peut sembler vivante longtemps après la coupure du
+//! navigateur) : l'ancienne est annulée, rend `interrupted` en gardant son fichier temporaire, et la
+//! nouvelle reprend ensuite ([`take_turn`]). Chaque résultat nomme sa session du relais.
 
 mod disk;
+
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use futures_util::{SinkExt, StreamExt};
@@ -23,6 +32,7 @@ use rmm_protocol::files::{
     FileTransfer, FileTransferResult, FilesControl, FilesError, FilesErrorCode, FilesRequest,
     FilesResponse, TransferDirection, TransferStatus,
 };
+use rmm_protocol::ids::TransferId;
 use rmm_protocol::relay::{LegRole, RelayFrame};
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::Message;
@@ -36,6 +46,109 @@ use disk::{CommitError, Download, Upload};
 
 /// Morceaux en attente entre la jambe du relais et la tâche disque.
 const CHUNK_QUEUE: usize = 8;
+/// Délai laissé à l'exécution supplantée d'un transfert pour s'arrêter (garder son temporaire,
+/// fermer sa jambe) avant que la reprise ne renonce (`busy`).
+const SUPERSEDE_WAIT: Duration = Duration::from_secs(10);
+/// Délai de fermeture de la jambe en fin de transfert : celle d'une exécution supplantée peut ne
+/// plus rien accepter (le relais attend un spectateur disparu).
+const CLOSE_WAIT: Duration = Duration::from_secs(2);
+
+/// Place d'un transfert : une seule exécution à la fois, la plus récente demandée l'emporte.
+struct Slot {
+    turn: Arc<tokio::sync::Mutex<()>>,
+    /// Annulation de la dernière exécution demandée.
+    holder: CancellationToken,
+    generation: u64,
+}
+
+#[derive(Default)]
+struct Turns {
+    slots: HashMap<TransferId, Slot>,
+    next: u64,
+}
+
+static TURNS: LazyLock<Mutex<Turns>> = LazyLock::new(Mutex::default);
+
+fn turns() -> std::sync::MutexGuard<'static, Turns> {
+    TURNS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Tour d'une exécution de transfert, rendu à la destruction.
+struct Turn {
+    transfer_id: TransferId,
+    generation: u64,
+    _guard: tokio::sync::OwnedMutexGuard<()>,
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        release(self.transfer_id, self.generation);
+    }
+}
+
+/// Retire la place si aucune exécution plus récente ne l'a reprise.
+fn release(transfer_id: TransferId, generation: u64) {
+    let mut turns = turns();
+    if turns
+        .slots
+        .get(&transfer_id)
+        .is_some_and(|slot| slot.generation == generation)
+    {
+        turns.slots.remove(&transfer_id);
+    }
+}
+
+/// Prend le tour du transfert `transfer_id` pour une exécution annulable par `holder`.
+///
+/// Une exécution du même transfert en cours est **supplantée** : c'est une reprise demandée par le
+/// technicien, et l'ancienne jambe n'a peut-être pas encore vu la coupure (TCP sans fermeture
+/// propre). Elle est annulée ; on attend qu'elle ait rendu la main (temporaire gardé, résultat
+/// `interrupted`), au plus [`SUPERSEDE_WAIT`] (sinon `busy`).
+async fn take_turn(
+    transfer_id: TransferId,
+    holder: CancellationToken,
+    wait: Duration,
+) -> Result<Turn, FilesError> {
+    let (turn, generation) = {
+        let mut turns = turns();
+        turns.next = turns.next.wrapping_add(1);
+        let generation = turns.next;
+        let turn = match turns.slots.get_mut(&transfer_id) {
+            Some(slot) => {
+                tracing::info!(%transfer_id, "reprise : l'exécution en cours cède la place");
+                slot.holder.cancel();
+                slot.holder = holder;
+                slot.generation = generation;
+                Arc::clone(&slot.turn)
+            }
+            None => {
+                let turn = Arc::new(tokio::sync::Mutex::new(()));
+                let slot = Slot {
+                    turn: Arc::clone(&turn),
+                    holder,
+                    generation,
+                };
+                turns.slots.insert(transfer_id, slot);
+                turn
+            }
+        };
+        (turn, generation)
+    };
+    match tokio::time::timeout(wait, turn.lock_owned()).await {
+        Ok(guard) => Ok(Turn {
+            transfer_id,
+            generation,
+            _guard: guard,
+        }),
+        Err(_) => {
+            release(transfer_id, generation);
+            Err(FilesError::new(
+                FilesErrorCode::Busy,
+                "ce transfert est déjà en cours : l'exécution précédente ne s'est pas arrêtée",
+            ))
+        }
+    }
+}
 
 fn unsupported_context() -> FilesError {
     FilesError::new(
@@ -155,12 +268,32 @@ fn failed(error: FilesError) -> TransferStatus {
 }
 
 /// Fait un transfert de bout en bout : préparation, jambe du relais, échange, résultat. Annulé par
-/// `context.cancel` (`CloseChannel`, arrêt de l'agent) : vers le poste, le fichier temporaire est
-/// gardé pour la reprise.
+/// `context.cancel` (`CloseChannel`, arrêt de l'agent) ou par une nouvelle demande du même
+/// transfert (reprise, [`take_turn`]) : vers le poste, le fichier temporaire est gardé pour la
+/// reprise.
 pub async fn run_transfer(order: FileTransfer, context: ChannelContext) -> FileTransferResult {
+    run_transfer_with(order, context, SUPERSEDE_WAIT).await
+}
+
+async fn run_transfer_with(
+    order: FileTransfer,
+    context: ChannelContext,
+    supersede_wait: Duration,
+) -> FileTransferResult {
     let transfer_id = order.transfer_id;
     let session_id = order.relay.session_id;
-    let prepared = prepare(PathFlavor::native(), &order).await;
+    let cancel = context.cancel.child_token();
+    let context = ChannelContext {
+        cancel: cancel.clone(),
+        ..context
+    };
+    // Gardé jusqu'au retour : la reprise suivante attend que cette exécution ait tout rendu.
+    let turn = take_turn(transfer_id, cancel.clone(), supersede_wait).await;
+    let prepared = match &turn {
+        Ok(_) => prepare(PathFlavor::native(), &order).await,
+        // Le refus passe quand même par la jambe : le spectateur reçoit `failed` et son motif.
+        Err(error) => Prepared::Refused(error.clone()),
+    };
     let mut ws = match connect_leg(order.relay, &context).await {
         Ok(Some(ws)) => ws,
         Ok(None) | Err(_) => {
@@ -174,16 +307,22 @@ pub async fn run_transfer(order: FileTransfer, context: ChannelContext) -> FileT
             tracing::warn!(%transfer_id, "jambe du transfert non ouverte");
             return FileTransferResult {
                 transfer_id,
+                session_id: Some(session_id),
                 status,
             };
         }
     };
     tracing::info!(%transfer_id, %session_id, direction = ?order.direction, "transfert ouvert");
-    let status = drive(prepared, &mut WsLeg(&mut ws), &context.cancel).await;
+    let status = drive(prepared, &mut WsLeg(&mut ws), &cancel).await;
     tracing::info!(%transfer_id, status = ?status, "transfert terminé");
-    close_leg(&mut ws, session_id, "transfert terminé").await;
+    let closing = close_leg(&mut ws, session_id, "transfert terminé");
+    if tokio::time::timeout(CLOSE_WAIT, closing).await.is_err() {
+        tracing::debug!(%transfer_id, %session_id, "jambe du transfert abandonnée sans fermeture");
+    }
+    drop(turn);
     FileTransferResult {
         transfer_id,
+        session_id: Some(session_id),
         status,
     }
 }
@@ -444,7 +583,13 @@ async fn send(download: Download, leg: &mut dyn Leg, cancel: &CancellationToken)
             chunk = queue.recv() => match chunk {
                 Some(bytes) => {
                     let len = bytes.len() as u64;
-                    if leg.send(RelayFrame::Data(bytes)).await.is_err() {
+                    // Annulable même bloqué : le relais peut ne plus lire (spectateur disparu).
+                    let delivered = tokio::select! {
+                        biased;
+                        () = cancel.cancelled() => false,
+                        result = leg.send(RelayFrame::Data(bytes)) => result.is_ok(),
+                    };
+                    if !delivered {
                         break Stop::Interrupted;
                     }
                     sent += len;

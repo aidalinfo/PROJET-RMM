@@ -842,3 +842,115 @@ async fn creer_et_supprimer_sans_recursion_ni_lien() {
         FilesErrorCode::InvalidPath
     );
 }
+
+/// Reprise juste après une coupure : la nouvelle demande du même transfert annule l'exécution en
+/// cours et prend la place dès qu'elle l'a rendue (jamais `busy` tant que l'ancienne s'arrête).
+#[tokio::test]
+async fn une_reprise_supplante_l_execution_en_cours_du_meme_transfert() {
+    let transfer_id = TransferId::new_random();
+    let first_cancel = CancellationToken::new();
+    let first = take_turn(transfer_id, first_cancel.clone(), Duration::from_secs(5))
+        .await
+        .expect("premier tour");
+    let second_cancel = CancellationToken::new();
+    let second = tokio::spawn(take_turn(
+        transfer_id,
+        second_cancel.clone(),
+        Duration::from_secs(5),
+    ));
+    tokio::time::timeout(Duration::from_secs(5), first_cancel.cancelled())
+        .await
+        .expect("l'exécution en cours est annulée");
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(
+        !second.is_finished(),
+        "la reprise attend que l'ancienne rende la main"
+    );
+    drop(first);
+    let second = tokio::time::timeout(Duration::from_secs(5), second)
+        .await
+        .expect("tour dans le délai")
+        .expect("tâche")
+        .expect("la reprise prend la place");
+    assert!(!second_cancel.is_cancelled());
+    drop(second);
+    // Place rendue : un transfert suivant passe aussitôt.
+    let again = take_turn(
+        transfer_id,
+        CancellationToken::new(),
+        Duration::from_millis(100),
+    )
+    .await;
+    assert!(again.is_ok());
+}
+
+/// Une exécution qui ne s'arrête pas : la reprise renonce dans le délai, avec `busy`.
+#[tokio::test]
+async fn une_execution_qui_ne_s_arrete_pas_rend_la_reprise_busy() {
+    let transfer_id = TransferId::new_random();
+    let stuck = take_turn(
+        transfer_id,
+        CancellationToken::new(),
+        Duration::from_secs(5),
+    )
+    .await
+    .expect("premier tour");
+    let error = take_turn(
+        transfer_id,
+        CancellationToken::new(),
+        Duration::from_millis(100),
+    )
+    .await
+    .err()
+    .expect("busy");
+    assert_eq!(error.code, FilesErrorCode::Busy);
+    drop(stuck);
+    let again = take_turn(
+        transfer_id,
+        CancellationToken::new(),
+        Duration::from_millis(100),
+    )
+    .await;
+    assert!(again.is_ok(), "la place est rendue");
+}
+
+/// Jambe dont le relais ne lit plus rien (spectateur disparu sans fermeture) : tout envoi reste en
+/// attente.
+struct StalledLeg;
+
+#[async_trait]
+impl Leg for StalledLeg {
+    async fn send(&mut self, frame: RelayFrame) -> Result<(), LegLost> {
+        if matches!(frame, RelayFrame::Data(_)) {
+            std::future::pending::<()>().await;
+        }
+        Ok(())
+    }
+
+    async fn recv(&mut self) -> Option<RelayFrame> {
+        std::future::pending().await
+    }
+}
+
+/// Récupération bloquée sur l'envoi d'un morceau : l'annulation (reprise, `CloseChannel`)
+/// l'interrompt quand même.
+#[tokio::test]
+async fn une_recuperation_bloquee_sur_le_relais_s_interrompt_a_l_annulation() {
+    let (_guard, dir) = workdir();
+    let source = dir.join("gros.bin");
+    fs::write(&source, content(3 * rmm_protocol::files::FILE_CHUNK_BYTES)).expect("source");
+    let prepared = prepare(FLAVOR, &order(TransferDirection::FromAgent, &source, None)).await;
+    let cancel = CancellationToken::new();
+    let task = {
+        let cancel = cancel.clone();
+        tokio::spawn(async move { drive(prepared, &mut StalledLeg, &cancel).await })
+    };
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(!task.is_finished(), "bloquée sur le relais");
+    cancel.cancel();
+    let status = tokio::time::timeout(Duration::from_secs(5), task)
+        .await
+        .expect("interrompue dans le délai")
+        .expect("tâche");
+    assert_eq!(status, TransferStatus::Interrupted { received: 0 });
+}

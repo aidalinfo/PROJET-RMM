@@ -208,6 +208,7 @@ async fn les_fichiers_passent_par_le_canal_de_controle() {
 
     // Transfert dont le relais est injoignable : le résultat le dit, rien n'est créé.
     let transfer_id = TransferId::new_random();
+    let session_id = SessionId::new_random();
     let target = format!("{dir_text}/b.txt");
     bench
         .conn
@@ -223,7 +224,7 @@ async fn les_fichiers_passent_par_le_canal_de_controle() {
             overwrite: false,
             context: ExecContext::System,
             relay: RelayOpen {
-                session_id: SessionId::new_random(),
+                session_id,
                 kind: ChannelKind::Files,
                 url: "wss://127.0.0.1:1/relay".into(),
                 token: "jeton-du-relais".into(),
@@ -234,6 +235,7 @@ async fn les_fichiers_passent_par_le_canal_de_controle() {
         bench.conn.recv().await,
         AgentMessage::FileTransferResult(FileTransferResult {
             transfer_id,
+            session_id: Some(session_id),
             status: TransferStatus::Interrupted { received: 0 },
         })
     );

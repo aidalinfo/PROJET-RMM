@@ -1320,6 +1320,7 @@ async fn un_telechargement_ne_perd_aucune_trame_et_attend_son_spectateur() {
     fx.emit(AgentMessage::FileTransferResult(
         rmm_protocol::files::FileTransferResult {
             transfer_id: spec.transfer_id,
+            session_id: Some(id),
             status: rmm_protocol::files::TransferStatus::Interrupted { received: 100 },
         },
     ));
@@ -1373,6 +1374,7 @@ async fn un_envoi_reussi_est_audite_avec_son_empreinte() {
     fx.emit(AgentMessage::FileTransferResult(
         rmm_protocol::files::FileTransferResult {
             transfer_id: spec.transfer_id,
+            session_id: Some(id),
             status: TransferStatus::Completed { digest },
         },
     ));
@@ -1387,4 +1389,233 @@ async fn un_envoi_reussi_est_audite_avec_son_empreinte() {
         fx.audit.find("files.close").is_empty(),
         "un seul événement de fin"
     );
+}
+
+/// Course de `files_e2e` : un petit téléchargement tient dans la file du spectateur ; l'agent y
+/// met tout (`ready`, données, `done`) et ferme sa jambe **avant** que le navigateur ait ouvert la
+/// sienne. La session doit rester joignable et remettre la file entière, puis la fin ; jamais un
+/// 404 ni des trames perdues.
+#[tokio::test]
+async fn un_telechargement_fini_avant_l_arrivee_du_spectateur_lui_est_remis() {
+    use rmm_protocol::files::{FileDigest, FilesControl, TransferDirection, TransferStatus};
+
+    let fx = fixture();
+    let spec = transfer_spec(TransferDirection::FromAgent);
+    let grant = fx
+        .relay
+        .open_transfer(&fx.scope, fx.machine, fx.agent, spec.clone())
+        .await
+        .expect("transfert ouvert");
+    let id = grant.session_id;
+    let order = fx.hub.transfer_order(id);
+    let mut agent = fx.agent_leg();
+    agent.hello(id, LegRole::Agent, &order.relay.token);
+    fx.wait(id, |s| s.agent_attached).await;
+    let digest = FileDigest {
+        size: 6,
+        sha256: [0x22; 32],
+    };
+    agent.send(files_control(&FilesControl::Ready { offset: 0, size: 6 }));
+    agent.send(RelayFrame::Data(b"abc".to_vec()));
+    agent.send(RelayFrame::Data(b"def".to_vec()));
+    agent.send(files_control(&FilesControl::Done {
+        path: "/tmp/rapport.pdf".into(),
+        digest,
+    }));
+    agent.send(RelayFrame::Close("transfert terminé".into()));
+    // La jambe agent se termine, et l'agent rend son résultat sur son canal de contrôle.
+    assert_eq!(agent.closed().await.0, close_code::NORMAL);
+    agent.ends().await;
+    fx.emit(AgentMessage::FileTransferResult(
+        rmm_protocol::files::FileTransferResult {
+            transfer_id: spec.transfer_id,
+            session_id: Some(id),
+            status: TransferStatus::Completed { digest },
+        },
+    ));
+    tokio::time::sleep(WATCH_PERIOD * 2).await;
+    assert!(
+        fx.relay.status(fx.scope.org_id(), id).is_some(),
+        "la session attend son spectateur (sinon : 404 à l'ouverture de sa jambe)"
+    );
+
+    let mut viewer = fx.viewer_leg(&fx.scope, id);
+    viewer.hello(id, LegRole::Viewer, grant.token.expose());
+    assert!(matches!(viewer.frame().await, RelayFrame::Control(_)));
+    assert_eq!(data(viewer.frame().await), b"abc");
+    assert_eq!(data(viewer.frame().await), b"def");
+    match viewer.frame().await {
+        RelayFrame::Control(json) => assert!(matches!(
+            FilesControl::parse_from(&json, LegRole::Agent),
+            Ok(FilesControl::Done { .. })
+        )),
+        other => panic!("done attendu, reçu {other:?}"),
+    }
+    assert!(matches!(viewer.frame().await, RelayFrame::Close(_)));
+    assert_eq!(viewer.closed().await.0, close_code::NORMAL);
+    viewer.ends().await;
+
+    let event = fx.audited("file.download").await;
+    assert_eq!(event.outcome, Outcome::Success);
+    assert_eq!(event.details["status"], "completed");
+    assert_eq!(event.details["viewers_total"], 1);
+    assert!(fx.hub.closed(id));
+}
+
+/// Même course pour un refus immédiat de l'agent (cible existante, chemin refusé…) : le
+/// spectateur reçoit le `failed` et son motif, pas un 404. Sans spectateur, la session expire.
+#[tokio::test]
+async fn un_refus_de_l_agent_avant_l_arrivee_du_spectateur_lui_est_remis() {
+    use rmm_protocol::files::{FilesControl, FilesError, FilesErrorCode, TransferDirection};
+
+    let fx = fixture();
+    let spec = transfer_spec(TransferDirection::ToAgent);
+    let grant = fx
+        .relay
+        .open_transfer(&fx.scope, fx.machine, fx.agent, spec.clone())
+        .await
+        .expect("transfert ouvert");
+    let id = grant.session_id;
+    let order = fx.hub.transfer_order(id);
+    let agent = fx.agent_leg();
+    agent.hello(id, LegRole::Agent, &order.relay.token);
+    fx.wait(id, |s| s.agent_attached).await;
+    let error = FilesError::new(FilesErrorCode::AlreadyExists, "la cible existe déjà");
+    agent.send(files_control(&FilesControl::Failed { error }));
+    // Connexion de l'agent coupée sans fermeture propre.
+    drop(agent.tx);
+    tokio::time::timeout(STEP, agent.task)
+        .await
+        .expect("fin de la jambe agent dans le délai")
+        .expect("tâche de la jambe");
+    tokio::time::sleep(WATCH_PERIOD * 2).await;
+
+    let mut viewer = fx.viewer_leg(&fx.scope, id);
+    viewer.hello(id, LegRole::Viewer, grant.token.expose());
+    match viewer.frame().await {
+        RelayFrame::Control(json) => match FilesControl::parse_from(&json, LegRole::Agent) {
+            Ok(FilesControl::Failed { error }) => {
+                assert_eq!(error.code, FilesErrorCode::AlreadyExists);
+            }
+            other => panic!("failed attendu, reçu {other:?}"),
+        },
+        other => panic!("contrôle attendu, reçu {other:?}"),
+    }
+    match viewer.frame().await {
+        RelayFrame::Close(reason) => assert_eq!(reason, "connexion de l'agent fermée"),
+        other => panic!("fin attendue, reçu {other:?}"),
+    }
+    viewer.ends().await;
+    fx.emit(AgentMessage::FileTransferResult(
+        rmm_protocol::files::FileTransferResult {
+            transfer_id: spec.transfer_id,
+            session_id: Some(id),
+            status: rmm_protocol::files::TransferStatus::Failed {
+                reason: "la cible existe déjà".into(),
+                code: Some(FilesErrorCode::AlreadyExists),
+            },
+        },
+    ));
+    let event = fx.audited("file.upload").await;
+    assert_eq!(event.outcome, Outcome::Failure);
+    assert_eq!(event.details["status"], "failed");
+}
+
+/// Sans spectateur, une session de transfert dont l'agent a fini n'attend pas indéfiniment.
+#[tokio::test]
+async fn un_transfert_fini_sans_spectateur_expire() {
+    use rmm_protocol::files::TransferDirection;
+
+    let fx = fixture();
+    let spec = transfer_spec(TransferDirection::FromAgent);
+    let grant = fx
+        .relay
+        .open_transfer(&fx.scope, fx.machine, fx.agent, spec.clone())
+        .await
+        .expect("transfert ouvert");
+    let id = grant.session_id;
+    let order = fx.hub.transfer_order(id);
+    let agent = fx.agent_leg();
+    agent.hello(id, LegRole::Agent, &order.relay.token);
+    fx.wait(id, |s| s.agent_attached).await;
+    agent.send(RelayFrame::Close("transfert terminé".into()));
+    agent.ends().await;
+    fx.emit(AgentMessage::FileTransferResult(
+        rmm_protocol::files::FileTransferResult {
+            transfer_id: spec.transfer_id,
+            session_id: Some(id),
+            status: rmm_protocol::files::TransferStatus::Interrupted { received: 0 },
+        },
+    ));
+    let event = fx.audited("file.download").await;
+    assert_eq!(event.details["reason"], "aucun spectateur");
+    assert_eq!(event.details["viewers_total"], 0);
+    assert!(fx.relay.status(fx.scope.org_id(), id).is_none());
+}
+
+/// Reprise juste après une coupure : la nouvelle session (même `transfer_id`) s'ouvre pendant que
+/// l'exécution supplantée rend encore son résultat. Ce résultat nomme son ancienne session : il ne
+/// ferme pas la reprise et n'en fausse pas l'audit, et l'audit de l'ancienne reste `interrupted`.
+#[tokio::test]
+async fn le_resultat_de_l_execution_supplantee_ne_ferme_pas_la_reprise() {
+    use rmm_protocol::files::{
+        FileTransferResult, FilesControl, FilesError, FilesErrorCode, TransferDirection,
+        TransferStatus,
+    };
+
+    let fx = fixture();
+    let spec = transfer_spec(TransferDirection::ToAgent);
+    let first = fx
+        .relay
+        .open_transfer(&fx.scope, fx.machine, fx.agent, spec.clone())
+        .await
+        .expect("transfert ouvert");
+    let old = first.session_id;
+    let old_order = fx.hub.transfer_order(old);
+    let old_agent = fx.agent_leg();
+    old_agent.hello(old, LegRole::Agent, &old_order.relay.token);
+    fx.wait(old, |s| s.agent_attached).await;
+
+    // Le technicien reprend aussitôt, l'ancienne session est encore ouverte.
+    let resume = fx
+        .relay
+        .open_transfer(&fx.scope, fx.machine, fx.agent, spec.clone())
+        .await
+        .expect("reprise ouverte");
+    let id = resume.session_id;
+    // L'agent annule l'ancienne exécution : elle rend `interrupted` pour sa session, et un refus
+    // de l'agent corrélé au seul transfert ne vise pas l'ancienne session déjà jointe.
+    fx.emit(AgentMessage::FileTransferResult(FileTransferResult {
+        transfer_id: spec.transfer_id,
+        session_id: Some(old),
+        status: TransferStatus::Interrupted { received: 3 },
+    }));
+    old_agent.send(RelayFrame::Close("transfert terminé".into()));
+    tokio::time::sleep(WATCH_PERIOD * 2).await;
+    assert!(
+        fx.relay.status(fx.scope.org_id(), id).is_some(),
+        "la reprise reste ouverte"
+    );
+
+    // La reprise se déroule ; son propre refus (exemple : `busy`) parvient à son spectateur.
+    let order = fx.hub.transfer_order(id);
+    let agent = fx.agent_leg();
+    agent.hello(id, LegRole::Agent, &order.relay.token);
+    fx.wait(id, |s| s.agent_attached).await;
+    let error = FilesError::new(FilesErrorCode::Busy, "ce transfert est déjà en cours");
+    agent.send(files_control(&FilesControl::Failed { error }));
+    let mut viewer = fx.viewer_leg(&fx.scope, id);
+    viewer.hello(id, LegRole::Viewer, resume.token.expose());
+    match viewer.frame().await {
+        RelayFrame::Control(json) => assert!(matches!(
+            FilesControl::parse_from(&json, LegRole::Agent),
+            Ok(FilesControl::Failed { error }) if error.code == FilesErrorCode::Busy
+        )),
+        other => panic!("failed attendu, reçu {other:?}"),
+    }
+    // L'ancienne session, sans spectateur, expire ; son audit garde son propre résultat.
+    let event = fx.audited("file.upload").await;
+    assert_eq!(event.details["session_id"], json!(old));
+    assert_eq!(event.details["status"], "interrupted");
+    assert_eq!(event.details["received"], 3);
 }

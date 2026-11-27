@@ -225,6 +225,10 @@ struct SessionState {
     viewers_total: u32,
     no_viewer_since: Option<Instant>,
     close_reason: Option<String>,
+    /// Transfert dont la jambe agent s'est terminée **avant l'arrivée du spectateur** : motif de
+    /// fin, appliqué quand le spectateur a reçu ce que l'agent lui a laissé (voir
+    /// [`Session::end_agent_leg`]).
+    agent_ended: Option<String>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -279,6 +283,30 @@ impl Session {
             }
         }
         self.closed.cancel();
+    }
+
+    /// Fin de la jambe agent (fermée par l'agent, perdue, ou `Close` reçu). Rend `true` si la
+    /// session se ferme.
+    ///
+    /// Transfert dont le spectateur n'est pas encore arrivé : ce que l'agent a envoyé (`ready`, les
+    /// données, `done` ou `failed`) l'attend dans la file sans perte ; fermer la session le rendrait
+    /// introuvable (404) et perdrait ces trames. Un petit téléchargement ou un refus immédiat de
+    /// l'agent finit ainsi souvent avant que le navigateur ait ouvert sa jambe. La session reste
+    /// donc ouverte : le spectateur qui arrive reçoit la file puis la fin ([`Relay::serve_viewer_leg`]),
+    /// et sans spectateur, l'expiration `viewer_grace` la ferme.
+    fn end_agent_leg(&self, reason: impl Into<String>) -> bool {
+        let reason = reason.into();
+        if self.transfer.is_some() {
+            let mut state = lock(&self.state);
+            if state.viewers_total == 0 {
+                if state.agent_ended.is_none() {
+                    state.agent_ended = Some(reason);
+                }
+                return false;
+            }
+        }
+        self.close(reason);
+        true
     }
 
     fn close_reason(&self) -> String {
@@ -526,6 +554,7 @@ impl Relay {
                 viewers_total: 0,
                 no_viewer_since: Some(now),
                 close_reason: None,
+                agent_ended: None,
             }),
             closed: CancellationToken::new(),
         });
@@ -832,7 +861,7 @@ impl Relay {
         org: &OrgId,
         session_id: SessionId,
         hello: &RelayHello,
-    ) -> Result<(Arc<Session>, Feed), Refusal> {
+    ) -> Result<(Arc<Session>, Feed, Option<String>), Refusal> {
         let denied = Refusal::policy("jeton de jambe refusé");
         if hello.session_id != session_id {
             return Err(denied);
@@ -863,8 +892,10 @@ impl Relay {
         metrics::RELAY_VIEWERS_ACTIVE.inc(&[kind_name(session.kind)]);
         state.viewers_total = state.viewers_total.saturating_add(1);
         state.no_viewer_since = None;
+        // Lu sous le même verrou que l'arrivée : une fin d'agent postérieure ferme la session.
+        let agent_ended = state.agent_ended.clone();
         drop(state);
-        Ok((session, feed))
+        Ok((session, feed, agent_ended))
     }
 
     /// Jambe agent, une fois le WebSocket établi.
@@ -934,7 +965,10 @@ impl Relay {
                                 }
                             }
                             Ok(Verdict::Close(reason)) => {
-                                session.close(format!("fin côté agent : {reason}"));
+                                if !session.end_agent_leg(format!("fin côté agent : {reason}")) {
+                                    leg::end(&mut socket, close_code::NORMAL, "transfert terminé").await;
+                                    break;
+                                }
                             }
                             Err(refusal) => {
                                 tracing::warn!(session_id = %session.id, reason = refusal.reason, "trame de l'agent refusée");
@@ -947,11 +981,15 @@ impl Relay {
                         session.close("trame texte inattendue de l'agent");
                     }
                     Some(Ok(Incoming::Close)) | None => {
-                        session.close("connexion de l'agent fermée");
+                        if !session.end_agent_leg("connexion de l'agent fermée") {
+                            break;
+                        }
                     }
                     Some(Err(error)) => {
                         tracing::debug!(session_id = %session.id, %error, "jambe agent en erreur");
-                        session.close("connexion de l'agent perdue");
+                        if !session.end_agent_leg("connexion de l'agent perdue") {
+                            break;
+                        }
                     }
                 },
             }
@@ -979,7 +1017,7 @@ impl Relay {
                 Ok(hello) => self.attach_viewer(scope.org_id(), session_id, &hello),
                 Err(refusal) => Err(refusal),
             };
-        let (session, mut stream) = match attached {
+        let (session, mut stream, agent_ended) = match attached {
             Ok(attached) => attached,
             Err(refusal) => {
                 // Le motif exact reste dans le journal du serveur ; l'audit garde le refus.
@@ -999,6 +1037,22 @@ impl Relay {
             .details(json!({ "session_id": session.id, "machine_id": session.machine }));
         self.audit_logged(&scope, join).await;
         tracing::info!(session_id = %session.id, "spectateur joint");
+
+        if let Some(reason) = agent_ended {
+            // Transfert que l'agent a fini avant cette arrivée : tout ce qu'il a envoyé est dans la
+            // file (sa jambe ne s'arrête qu'après l'y avoir mis) ; le spectateur le reçoit, puis la
+            // fin.
+            while let Some(frame) = stream.try_recv() {
+                if socket.send(Outgoing::Binary(frame)).await.is_err() {
+                    break;
+                }
+            }
+            leg::end(&mut socket, close_code::NORMAL, &reason).await;
+            session.detach_viewer();
+            session.close(reason);
+            tracing::info!(session_id = %session.id, "spectateur parti");
+            return;
+        }
 
         // Bureau : le flux de ce spectateur commence à une image clé, demandée à son arrivée.
         let desktop = session.kind == ChannelKind::Desktop;
@@ -1108,7 +1162,13 @@ fn request_keyframe(session: &Session) {
 /// Retient l'issue d'un transfert portée par `message` ; rend le motif de fin de session.
 fn record_outcome(session: &Session, message: &AgentMessage) -> Option<String> {
     let transfer = session.transfer.as_ref()?;
-    let outcome: TransferOutcome = files::outcome_of(message, transfer.spec.transfer_id)?;
+    let outcome: TransferOutcome =
+        files::outcome_of(message, transfer.spec.transfer_id, session.id)?;
+    // Un refus de l'ordre (`Error` corrélé au seul `transfer_id`) précède toute jambe : une fois
+    // l'agent joint, il vise une autre demande du même transfert (reprise), pas cette session.
+    if matches!(outcome, TransferOutcome::AgentError(_)) && lock(&session.state).agent_attached {
+        return None;
+    }
     Some(transfer.record(outcome))
 }
 

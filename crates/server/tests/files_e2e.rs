@@ -702,6 +702,13 @@ async fn envoi_et_recuperation_reprennent_apres_coupure_sans_fichier_partiel() {
     assert!(written.is_ok(), "le poste reçoit les premiers octets");
     assert!(!target.exists(), "rien de visible pendant le transfert");
     leg.hang_up().await;
+
+    // Reprise **aussitôt**, comme la console, sous le même identifiant : l'exécution coupée est
+    // supplantée (elle garde son temporaire, rend `interrupted`), puis l'agent annonce ce qu'il a
+    // gardé et la suite arrive. Jamais `busy`, jamais un 404.
+    let resume = upload(data.len() as u64);
+    let mut leg = TransferLeg::open(&server, &org, &technician, &machine, resume).await;
+    let (offset, size) = leg.ready().await;
     let interrupted = audited(&server.db, &org, "file.upload", |details| {
         details["status"] == "interrupted"
     })
@@ -709,11 +716,6 @@ async fn envoi_et_recuperation_reprennent_apres_coupure_sans_fichier_partiel() {
     assert_eq!(interrupted.details["path"], text(&target));
     assert!(!target.exists(), "jamais de fichier partiel à la cible");
     assert_eq!(parts(&dir), 1, "le temporaire est gardé pour la reprise");
-
-    // Reprise sous le même identifiant : l'agent annonce ce qu'il a gardé, la suite arrive.
-    let resume = upload(data.len() as u64);
-    let mut leg = TransferLeg::open(&server, &org, &technician, &machine, resume).await;
-    let (offset, size) = leg.ready().await;
     assert_eq!(size, data.len() as u64);
     assert!(offset > 0 && offset <= 1024 * 1024, "reprise à {offset}");
     leg.send(&data[usize::try_from(offset).expect("décalage")..])
@@ -783,8 +785,11 @@ async fn envoi_et_recuperation_reprennent_apres_coupure_sans_fichier_partiel() {
     assert!(end.is_none());
     assert_eq!(first, log[..first.len()]);
     leg.hang_up().await;
+    // Le fichier (2 Mio) tient dans la file sans perte du relais (64 trames de 256 Kio) : l'agent a
+    // pu tout y mettre avant la coupure et se dire `completed`. La reprise au décalage reçu par le
+    // navigateur vaut dans les deux cas (une coupure côté agent est éprouvée par l'envoi).
     audited(&server.db, &org, "file.download", |details| {
-        details["status"] == "interrupted"
+        details["status"] == "interrupted" || details["status"] == "completed"
     })
     .await;
 
@@ -802,6 +807,7 @@ async fn envoi_et_recuperation_reprennent_apres_coupure_sans_fichier_partiel() {
     .await;
     assert_eq!(leg.ready().await, (first.len() as u64, log.len() as u64));
     let (rest, end) = leg.receive(usize::MAX).await;
+    let resumed_at = first.len();
     let mut assembled = first;
     assembled.extend_from_slice(&rest);
     assert_eq!(assembled, log);
@@ -812,7 +818,9 @@ async fn envoi_et_recuperation_reprennent_apres_coupure_sans_fichier_partiel() {
         other => panic!("fin attendue, reçu {other:?}"),
     }
     audited(&server.db, &org, "file.download", |details| {
-        details["status"] == "completed" && details["sha256"] == hex::encode(digest_of(&log).sha256)
+        details["status"] == "completed"
+            && details["resume_from"] == resumed_at
+            && details["sha256"] == hex::encode(digest_of(&log).sha256)
     })
     .await;
 

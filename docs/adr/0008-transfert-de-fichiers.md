@@ -90,7 +90,24 @@ Règles sur disque (`rmm_agent::files`, module `disk`) :
 - **Abandon** (`Abort` du spectateur) : temporaire supprimé.
 - **Ménage** : à chaque transfert vers un répertoire, les `.rmm-*.part` de plus de 7 jours y sont
   supprimés (jamais à travers un lien).
-- Un même `transfer_id` ne tourne jamais deux fois à la fois (`busy`).
+- Un même `transfer_id` ne tourne jamais deux fois à la fois. **Une nouvelle demande du même
+  `transfer_id` supplante l'exécution en cours** (reprise juste après une coupure : la jambe coupée peut
+  sembler vivante jusqu'aux délais TCP, et la console relance aussitôt) : l'agent annule l'ancienne
+  exécution, qui garde son temporaire et rend `Interrupted` ; la nouvelle attend qu'elle ait rendu la
+  main (au plus 10 s, sinon `busy`), puis reprend à ce qui est gardé. Un envoi bloqué sur un relais qui
+  ne lit plus est annulable, et la fermeture d'une jambe est bornée (2 s). Décision prise après la
+  recette sur VM Windows (reprises 2 à 4 en `busy`, 2026-11).
+- **Chaque résultat nomme sa session du relais** (`FileTransferResult.session_id`, absent des agents
+  antérieurs : attribution au seul `transfer_id`). Le relais n'attribue un résultat qu'à sa session :
+  celui de l'exécution supplantée ne ferme pas la reprise et ne contamine pas son audit ; un refus de
+  l'ordre (`Error` corrélé au transfert) ne vise qu'une session dont l'agent n'a pas encore joint sa
+  jambe.
+- **Ce que l'agent envoie avant l'arrivée du spectateur lui est remis**, même si l'agent a déjà fini :
+  un petit téléchargement (il tient dans la file sans perte) ou un refus immédiat (`failed` : cible
+  existante, `busy`, chemin refusé) se termine souvent avant que le navigateur ait ouvert sa jambe. La
+  session reste alors joignable (jusqu'à `viewer_grace`) ; le spectateur qui arrive reçoit la file
+  (`ready`, données, `done` ou `failed`), puis la fin. Auparavant, la session se fermait : 404 à
+  l'ouverture de la jambe, ou fermeture sans motif.
 
 ## Plafonds
 
@@ -145,7 +162,9 @@ Tests portables sous Linux, à chaque `seve test` :
   pendant le transfert ; coupure au milieu puis reprise au décalage gardé ; reprise en deçà (troncature) ;
   empreinte fausse → temporaire supprimé, rien à la cible ; surplus d'octets ; abandon et annulation ;
   fichier vide ; écrasement seulement sur demande ; liens refusés (répertoire, cible, temporaire piégé) ;
-  récupération avec reprise et empreinte entière ; `busy` ; ménage des temporaires ; `LoggedOnUser`
+  récupération avec reprise et empreinte entière ; `busy` ; reprise qui supplante l'exécution en cours,
+  exécution qui ne s'arrête pas (`busy` dans le délai), récupération bloquée sur le relais interrompue
+  par l'annulation ; ménage des temporaires ; `LoggedOnUser`
   refusé ; liste (tri, types, tailles, parent, racines, troncature) ; création et suppression.
 - `crates/agent/tests/orders.rs` : liste par le vrai canal de contrôle de l'agent, transfert dont le
   relais est injoignable (`Interrupted`, aucun temporaire laissé).
@@ -154,14 +173,16 @@ Côté serveur (tâche serveur du lot 6) :
 
 - `crates/server-relay` : session `files` à spectateur unique et file sans perte, sens imposé, contrôles
   par rôle, audit `file.upload` / `file.download` (tests du relais, `src/tests.rs`, `src/leg.rs`) ;
+  téléchargement fini et refus de l'agent avant l'arrivée du spectateur remis à celui-ci, expiration
+  sans spectateur, résultat de l'exécution supplantée sans effet sur la reprise ;
 - `crates/server-api` : routes `GET /machines/{id}/files`, `POST …/files/directories`,
   `POST …/files/delete`, `POST …/file-transfers`, `GET /file-transfers/{id}/viewer`, capacité
   `transfer_files`, chemins vérifiés selon le système de la machine avant tout envoi, plafond
   `max_file_transfer_bytes` (2 Gio par défaut) ; matrice des rôles (`tests/roles.rs`), C3
   (`tests/c3_http.rs`), `tests/fichiers.rs` ;
 - `crates/server/tests/files_e2e.rs` : vrai serveur, vrai agent Linux, « navigateur » WebSocket — envoi
-  coupé puis repris, récupération coupée puis reprise, empreinte fausse refusée sans fichier partiel,
-  audit, C3.
+  coupé puis repris **aussitôt** (sans attendre la fin de la tentative coupée), récupération coupée
+  puis reprise, empreinte fausse refusée sans fichier partiel, audit, C3.
 
 ## Ce qui reste à prouver
 

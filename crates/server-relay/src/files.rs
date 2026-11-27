@@ -21,7 +21,7 @@ use std::time::Duration;
 use rmm_protocol::files::{
     FileDigest, FileTransfer, FileTransferResult, TransferDirection, TransferStatus,
 };
-use rmm_protocol::ids::TransferId;
+use rmm_protocol::ids::{SessionId, TransferId};
 use rmm_protocol::messages::{AgentMessage, Correlation};
 use rmm_protocol::relay::RelayOpen;
 use serde_json::{Value, json};
@@ -179,16 +179,26 @@ impl TransferState {
     }
 }
 
-/// Issue du transfert `transfer_id` si `message` la porte.
+/// Issue du transfert `transfer_id` porté par la session `session_id`, si `message` la porte.
+///
+/// Une reprise ouvre une nouvelle session sous le même `transfer_id` pendant que l'exécution
+/// supplantée rend encore son résultat (`interrupted`) : ce résultat-là, qui nomme son ancienne
+/// session, n'est pas celui de la reprise (il fermerait la nouvelle session avant l'arrivée de son
+/// agent et de son spectateur). Un résultat sans session (agent antérieur) est attribué au seul
+/// `transfer_id`.
 pub(crate) fn outcome_of(
     message: &AgentMessage,
     transfer_id: TransferId,
+    session_id: SessionId,
 ) -> Option<TransferOutcome> {
     match message {
         AgentMessage::FileTransferResult(FileTransferResult {
             transfer_id: id,
+            session_id: from,
             status,
-        }) if *id == transfer_id => Some(TransferOutcome::Status(status.clone())),
+        }) if *id == transfer_id && from.is_none_or(|from| from == session_id) => {
+            Some(TransferOutcome::Status(status.clone()))
+        }
         AgentMessage::Error {
             correlation: Correlation::Transfer(id),
             error,
@@ -221,13 +231,30 @@ mod tests {
         let state = TransferState::new(spec(TransferDirection::ToAgent));
         let id = state.spec.transfer_id;
         assert_eq!(state.audit_action(), "file.upload");
+        let session = SessionId::new_random();
         let other = AgentMessage::FileTransferResult(FileTransferResult {
             transfer_id: TransferId::new_random(),
+            session_id: Some(session),
             status: TransferStatus::IntegrityError,
         });
-        assert_eq!(outcome_of(&other, id), None);
+        assert_eq!(outcome_of(&other, id, session), None);
+        // Résultat de l'exécution supplantée par une reprise : il nomme son ancienne session.
+        let superseded = AgentMessage::FileTransferResult(FileTransferResult {
+            transfer_id: id,
+            session_id: Some(SessionId::new_random()),
+            status: TransferStatus::Interrupted { received: 1 },
+        });
+        assert_eq!(outcome_of(&superseded, id, session), None);
+        // Agent antérieur au champ : attribution au transfert.
+        let legacy = AgentMessage::FileTransferResult(FileTransferResult {
+            transfer_id: id,
+            session_id: None,
+            status: TransferStatus::IntegrityError,
+        });
+        assert!(outcome_of(&legacy, id, session).is_some());
         let done = AgentMessage::FileTransferResult(FileTransferResult {
             transfer_id: id,
+            session_id: Some(session),
             status: TransferStatus::Completed {
                 digest: FileDigest {
                     size: 3,
@@ -235,7 +262,7 @@ mod tests {
                 },
             },
         });
-        let outcome = outcome_of(&done, id).expect("issue");
+        let outcome = outcome_of(&done, id, session).expect("issue");
         assert_eq!(state.record(outcome), "transfert terminé");
         assert!(state.succeeded());
         let details = state.audit_details();
@@ -258,7 +285,7 @@ mod tests {
                 message: "transfert de fichiers : non pris en charge".into(),
             },
         };
-        let outcome = outcome_of(&refused, id).expect("issue");
+        let outcome = outcome_of(&refused, id, SessionId::new_random()).expect("issue");
         assert_eq!(state.record(outcome), "transfert en échec");
         assert!(!state.succeeded());
         assert_eq!(state.audit_details()["status"], "refused");

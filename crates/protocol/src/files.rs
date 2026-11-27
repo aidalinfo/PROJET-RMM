@@ -23,7 +23,7 @@ use time::OffsetDateTime;
 
 use crate::command::ExecContext;
 use crate::encoding::hex_sha256;
-use crate::ids::TransferId;
+use crate::ids::{SessionId, TransferId};
 use crate::relay::{LegRole, RelayOpen};
 
 /// Taille des morceaux envoyés par l'agent sur le relais (trames `Data`). Le serveur et la console
@@ -113,6 +113,12 @@ pub enum TransferStatus {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileTransferResult {
     pub transfer_id: TransferId,
+    /// Session du relais de l'exécution qui rend ce résultat. Une reprise ouvre une nouvelle session
+    /// sous le même `transfer_id` alors que l'exécution supplantée rend encore le sien : le serveur
+    /// attribue chaque résultat à sa session. Absente des agents antérieurs : attribution au seul
+    /// `transfer_id`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<SessionId>,
     pub status: TransferStatus,
 }
 
@@ -307,7 +313,6 @@ impl FilesControl {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ids::SessionId;
     use crate::relay::ChannelKind;
 
     fn relay() -> RelayOpen {
