@@ -34,6 +34,7 @@ export function useRmmMe() {
         status.value = error || !data ? 'error' : 'success'
         loadedFor.value = org
       } catch {
+        if (activeOrganizationId.value !== org) return
         // API injoignable (réseau, proxy) : aucune capacité, l'écran affiche son état d'erreur.
         me.value = null
         status.value = 'error'
@@ -46,7 +47,16 @@ export function useRmmMe() {
     return promise
   }
 
-  if (loadedFor.value !== activeOrganizationId.value || status.value === 'idle') void load()
+  // Chargé dès que l'organisation active est connue (au chargement direct d'une page, la session arrive
+  // après le premier rendu) et rechargé quand elle change. `inflight` évite la double requête quand
+  // plusieurs composants appellent ce composable en même temps.
+  watch(
+    activeOrganizationId,
+    (org) => {
+      if (loadedFor.value !== org || status.value === 'idle') void load()
+    },
+    { immediate: true },
+  )
 
   const can = (capability: Capability): boolean => me.value?.capabilities.includes(capability) ?? false
 

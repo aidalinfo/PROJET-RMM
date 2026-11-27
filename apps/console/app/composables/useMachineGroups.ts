@@ -45,12 +45,14 @@ export function useMachineGroups() {
         if (activeOrganizationId.value !== org) return
         groups.value = all.sort((a, b) => a.name.localeCompare(b.name))
         status.value = 'success'
+        loadedFor.value = org
       } catch {
         if (activeOrganizationId.value !== org) return
         groups.value = []
         status.value = 'error'
-      } finally {
         loadedFor.value = org
+      } finally {
+        // Réponse d'une organisation quittée entre-temps : ni les groupes ni `loadedFor` ne sont touchés.
         if (inflight?.org === org) inflight = null
       }
     })()
@@ -58,7 +60,16 @@ export function useMachineGroups() {
     return promise
   }
 
-  if (loadedFor.value !== activeOrganizationId.value || status.value === 'idle') void load()
+  // Chargés dès que l'organisation active est connue (au chargement direct d'une page, la session arrive
+  // après le premier rendu) et rechargés quand elle change. `inflight` évite la double requête quand
+  // plusieurs composants appellent ce composable en même temps.
+  watch(
+    activeOrganizationId,
+    (org) => {
+      if (loadedFor.value !== org || status.value === 'idle') void load()
+    },
+    { immediate: true },
+  )
 
   function groupName(id: string | null | undefined): string {
     return groups.value.find((g) => g.id === id)?.name ?? ''

@@ -3,12 +3,15 @@
 // « Événements » mène au journal d'audit (`/audit`, maquette §3.7) ; l'entrée « Serveur » (lot 11) reste
 // désactivée ; la recherche (⌘K) et les notifications ne sont pas livrées (écarts E14, E29, docs/console).
 import type { SidebarNavEntry } from '~/components/SidebarNav.vue'
+import { ACTIVE_ORGANIZATION } from '~/composables/useCapabilities'
 
 const { t, locale, locales, setLocale } = useI18n()
 const colorMode = useColorMode()
 const route = useRoute()
 const crumbs = useBreadcrumbs()
 const { user, role, refreshRole, activeOrganizationId, signOut } = useConsole()
+// Capacités des composants (`useCapabilities`) rechargées quand l'organisation active devient connue ou change.
+provide(ACTIVE_ORGANIZATION, activeOrganizationId)
 
 await refreshRole()
 watch(activeOrganizationId, () => refreshRole())
