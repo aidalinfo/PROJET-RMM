@@ -12,6 +12,10 @@
 //! | `RMM_AGENT_HANDSHAKE_TIMEOUT_SECS` | `15` | délai maximal d'une poignée de main |
 //! | `RMM_AGENT_MAX_CONCURRENT_HANDSHAKES` | `32` | poignées de main menées en parallèle |
 //! | `RMM_LOG` | `info` | niveau des journaux (syntaxe `EnvFilter`) |
+//! | `RMM_CONSOLE_JWKS_URL` | vide | JWKS de la console (`https://<console>/api/auth/jwks`) ; vide : API de la console non montée |
+//! | `RMM_JWT_ISSUER` | obligatoire avec le JWKS | `iss` attendu, égal au `jwt.issuer` de la console |
+//! | `RMM_JWT_AUDIENCE` | `rmm-server` | `aud` attendu, égal au `jwt.audience` de la console |
+//! | `RMM_AGENT_PUBLIC_URL` | vide | URL du plan agent donnée à l'installation (ex. `wss://agents.exemple.fr`) |
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -44,6 +48,41 @@ pub struct AppConfig {
     pub gateway: GatewayConfig,
     /// Filtre des journaux (syntaxe `EnvFilter`).
     pub log: String,
+    /// API de la console ; absente si aucun JWKS n'est configuré.
+    pub api: Option<ApiSettings>,
+}
+
+/// Réglages de l'API de la console (`rmm-server-api`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ApiSettings {
+    pub jwks_url: String,
+    pub issuer: String,
+    pub audience: String,
+    pub agent_public_url: Option<String>,
+}
+
+fn api_from_lookup(
+    lookup: &impl Fn(&str) -> Option<String>,
+) -> Result<Option<ApiSettings>, AppConfigError> {
+    let Some(jwks_url) = value(lookup, "RMM_CONSOLE_JWKS_URL") else {
+        return Ok(None);
+    };
+    if !(jwks_url.starts_with("https://") || jwks_url.starts_with("http://")) {
+        return Err(AppConfigError::Invalid {
+            name: "RMM_CONSOLE_JWKS_URL",
+            reason: "URL http(s) attendue".into(),
+        });
+    }
+    let issuer = value(lookup, "RMM_JWT_ISSUER").ok_or(AppConfigError::Invalid {
+        name: "RMM_JWT_ISSUER",
+        reason: "obligatoire avec RMM_CONSOLE_JWKS_URL".into(),
+    })?;
+    Ok(Some(ApiSettings {
+        jwks_url,
+        issuer,
+        audience: value(lookup, "RMM_JWT_AUDIENCE").unwrap_or_else(|| "rmm-server".to_owned()),
+        agent_public_url: value(lookup, "RMM_AGENT_PUBLIC_URL"),
+    }))
 }
 
 impl AppConfig {
@@ -72,6 +111,7 @@ impl AppConfig {
             identity: identity_from_lookup(&lookup)?,
             gateway,
             log: value(&lookup, "RMM_LOG").unwrap_or_else(|| "info".to_owned()),
+            api: api_from_lookup(&lookup)?,
         })
     }
 }
@@ -176,6 +216,42 @@ mod tests {
         assert!(cfg.identity.provided_tls.is_none());
         assert_eq!(cfg.gateway, GatewayConfig::default());
         assert_eq!(cfg.log, "info");
+        assert_eq!(cfg.api, None);
+    }
+
+    #[test]
+    fn l_api_de_la_console_se_configure() {
+        let cfg = config(&[
+            ("DATABASE_URL", URL),
+            (
+                "RMM_CONSOLE_JWKS_URL",
+                "https://console.example/api/auth/jwks",
+            ),
+            ("RMM_JWT_ISSUER", "https://console.example"),
+            ("RMM_AGENT_PUBLIC_URL", "wss://agents.example"),
+        ])
+        .expect("config");
+        let api = cfg.api.expect("API");
+        assert_eq!(api.audience, "rmm-server");
+        assert_eq!(api.issuer, "https://console.example");
+        assert_eq!(
+            api.agent_public_url.as_deref(),
+            Some("wss://agents.example")
+        );
+        let without_issuer = config(&[
+            ("DATABASE_URL", URL),
+            (
+                "RMM_CONSOLE_JWKS_URL",
+                "https://console.example/api/auth/jwks",
+            ),
+        ]);
+        assert!(without_issuer.is_err());
+        let bad_url = config(&[
+            ("DATABASE_URL", URL),
+            ("RMM_CONSOLE_JWKS_URL", "console.example"),
+            ("RMM_JWT_ISSUER", "https://console.example"),
+        ]);
+        assert!(bad_url.is_err());
     }
 
     #[test]

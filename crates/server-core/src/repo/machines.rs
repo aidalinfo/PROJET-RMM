@@ -123,22 +123,35 @@ pub struct MachineFilter {
     pub group_id: Option<GroupId>,
     pub status: Option<MachineStatus>,
     pub os_family: Option<OsFamily>,
+    /// Version exacte de l'agent.
+    pub agent_version: Option<String>,
     /// Inclure les machines désactivées (exclues par défaut).
     pub include_disabled: bool,
 }
 
+/// Conditions SQL de [`MachineFilter`], paramètres `$2` à `$7` (`$1` : l'organisation).
+const MACHINE_FILTER_SQL: &str = "($2::uuid IS NULL OR group_id = $2) \
+     AND ($3::text IS NULL OR status = $3) \
+     AND ($4::text IS NULL OR os_family = $4) \
+     AND ($5::text IS NULL OR lower(hostname) LIKE $5 ESCAPE '\\') \
+     AND ($6 OR disabled_at IS NULL) \
+     AND ($7::text IS NULL OR agent_version = $7)";
+
 /// Échappe `%`, `_` et `\` pour un motif `LIKE … ESCAPE '\'`.
-pub(crate) fn like_pattern(fragment: &str) -> String {
-    let mut pattern = String::with_capacity(fragment.len() + 2);
-    pattern.push('%');
-    for c in fragment.to_lowercase().chars() {
+pub(crate) fn like_escape(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for c in text.chars() {
         if matches!(c, '%' | '_' | '\\') {
-            pattern.push('\\');
+            escaped.push('\\');
         }
-        pattern.push(c);
+        escaped.push(c);
     }
-    pattern.push('%');
-    pattern
+    escaped
+}
+
+/// Motif « contient », sans distinction de casse, pour `lower(col) LIKE … ESCAPE '\'`.
+pub(crate) fn like_pattern(fragment: &str) -> String {
+    format!("%{}%", like_escape(&fragment.to_lowercase()))
 }
 
 impl Database {
@@ -163,12 +176,7 @@ impl Database {
     ) -> Result<Page<Machine>> {
         let rows: Vec<MachineRow> = sqlx::query_as(&format!(
             "SELECT {MACHINE_COLUMNS} FROM rmm.machines WHERE organization_id = $1 \
-             AND ($2::uuid IS NULL OR group_id = $2) \
-             AND ($3::text IS NULL OR status = $3) \
-             AND ($4::text IS NULL OR os_family = $4) \
-             AND ($5::text IS NULL OR lower(hostname) LIKE $5 ESCAPE '\\') \
-             AND ($6 OR disabled_at IS NULL) \
-             ORDER BY lower(hostname), id LIMIT $7 OFFSET $8"
+             AND {MACHINE_FILTER_SQL} ORDER BY lower(hostname), id LIMIT $8 OFFSET $9"
         ))
         .bind(scope.org_id().as_str())
         .bind(filter.group_id.map(|g| g.0))
@@ -176,6 +184,7 @@ impl Database {
         .bind(filter.os_family.map(os_family_str))
         .bind(filter.hostname_contains.as_deref().map(like_pattern))
         .bind(filter.include_disabled)
+        .bind(filter.agent_version.as_deref())
         .bind(page.sql_limit())
         .bind(page.sql_offset())
         .fetch_all(self.pool())
@@ -185,6 +194,23 @@ impl Database {
             .map(Machine::try_from)
             .collect::<Result<Vec<_>>>()?;
         Ok(page.into_page(machines))
+    }
+
+    /// Nombre de machines qui répondent au filtre (pagination de la console).
+    pub async fn count_machines(&self, scope: &OrgScope, filter: &MachineFilter) -> Result<u64> {
+        let count: i64 = sqlx::query_scalar(&format!(
+            "SELECT count(*) FROM rmm.machines WHERE organization_id = $1 AND {MACHINE_FILTER_SQL}"
+        ))
+        .bind(scope.org_id().as_str())
+        .bind(filter.group_id.map(|g| g.0))
+        .bind(filter.status.map(MachineStatus::as_str))
+        .bind(filter.os_family.map(os_family_str))
+        .bind(filter.hostname_contains.as_deref().map(like_pattern))
+        .bind(filter.include_disabled)
+        .bind(filter.agent_version.as_deref())
+        .fetch_one(self.pool())
+        .await?;
+        Ok(u64::try_from(count).unwrap_or(0))
     }
 
     /// État de connexion vu par la passerelle (fréquent, non audité). Un agent ne met à jour que sa

@@ -1,0 +1,3931 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "RMM — API de la console",
+    "description": "Plan opérateur : chaque requête porte un jeton Better Auth (organisation active), passe la liste d'IP de l'organisation et le contrôle des capacités.",
+    "license": {
+      "name": "AGPL-3.0-only",
+      "identifier": "AGPL-3.0-only"
+    },
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "paths": {
+    "/audit": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "Entrées du journal d'audit, du plus récent au plus ancien.",
+        "operationId": "list_audit",
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "description": "Action exacte (`machine.disable`) ou famille terminée par un point (`machine.`).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actor_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "target_kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "target_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OutcomeDto"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "description": "Début (RFC 3339, inclus).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "description": "Fin (RFC 3339, exclue).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPageDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/enrollment-tokens": {
+      "get": {
+        "tags": [
+          "enrôlement"
+        ],
+        "summary": "Jetons de l'organisation, du plus récent au plus ancien (sans leur secret).",
+        "operationId": "list_tokens",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 à 200, 50 par défaut.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentTokenPageDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "enrôlement"
+        ],
+        "summary": "Crée un jeton d'enrôlement pour un groupe (audité). Le secret n'est rendu **qu'ici**.",
+        "operationId": "create_token",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewEnrollmentTokenDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedEnrollmentTokenDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/enrollment-tokens/{id}": {
+      "get": {
+        "tags": [
+          "enrôlement"
+        ],
+        "summary": "Détail d'un jeton (sans son secret).",
+        "operationId": "get_token",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentTokenDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/enrollment-tokens/{id}/revoke": {
+      "post": {
+        "tags": [
+          "enrôlement"
+        ],
+        "summary": "Révoque un jeton : il est refusé dès maintenant (audité).",
+        "operationId": "revoke_token",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentTokenDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/enrollment/install-info": {
+      "get": {
+        "tags": [
+          "enrôlement"
+        ],
+        "summary": "Ce qu'il faut pour installer un agent : URL du plan agent et empreinte du certificat.",
+        "operationId": "get_install_info",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstallInfoDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/executions": {
+      "get": {
+        "tags": [
+          "exécutions"
+        ],
+        "summary": "Exécutions de l'organisation, de la plus récente à la plus ancienne.",
+        "operationId": "list_executions",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 à 200, 50 par défaut.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionPageDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "exécutions"
+        ],
+        "summary": "Lance un script sur une sélection de machines (audité : auteur, shell, contexte, empreinte du\nscript, machines hors ligne).",
+        "operationId": "create_execution",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewExecutionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedExecutionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/executions/{id}": {
+      "get": {
+        "tags": [
+          "exécutions"
+        ],
+        "summary": "Détail d'une exécution (auteur, shell, contexte, script).",
+        "operationId": "get_execution",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/executions/{id}/cancel": {
+      "post": {
+        "tags": [
+          "exécutions"
+        ],
+        "summary": "Interrompt l'exécution sur les machines où elle n'est pas terminée : l'agent termine le\nprocessus et ses enfants (audité).",
+        "operationId": "cancel_execution",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelledExecutionDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/executions/{id}/events": {
+      "get": {
+        "tags": [
+          "exécutions"
+        ],
+        "summary": "Suivi en direct d'une exécution (Server-Sent Events). Événements `snapshot`, `output`,\n`finished`, `lagged`, puis `end` quand toutes les machines ont terminé.",
+        "description": "Le flux ne porte que les messages des agents de l'organisation du jeton, pour cette exécution\net ses machines.",
+        "operationId": "execution_events",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionEventDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/executions/{id}/results": {
+      "get": {
+        "tags": [
+          "exécutions"
+        ],
+        "summary": "Résultat par machine : statut, code de retour, durée, sortie.",
+        "operationId": "list_execution_results",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 à 200, 50 par défaut.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionResultPageDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/groups": {
+      "get": {
+        "tags": [
+          "groupes"
+        ],
+        "summary": "Groupes de l'organisation, par nom.",
+        "operationId": "list_groups",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 à 200, 50 par défaut.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupPageDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "groupes"
+        ],
+        "summary": "Crée un groupe (audité).",
+        "operationId": "create_group",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewGroupDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/groups/{id}": {
+      "get": {
+        "tags": [
+          "groupes"
+        ],
+        "summary": "Détail d'un groupe.",
+        "operationId": "get_group",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "groupes"
+        ],
+        "summary": "Supprime un groupe vide (audité) ; un groupe qui contient des machines donne 409.",
+        "operationId": "delete_group",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "groupes"
+        ],
+        "summary": "Renomme un groupe ou change son mode de consentement (audité).",
+        "operationId": "update_group",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupPatchDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ip-allowlist": {
+      "get": {
+        "tags": [
+          "liste d'IP"
+        ],
+        "summary": "Entrées de la liste, et si elle restreint l'organisation.",
+        "operationId": "list_ip_entries",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 à 200, 50 par défaut.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IpAllowlistDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "liste d'IP"
+        ],
+        "summary": "Ajoute une entrée (CIDR validé strictement, audité ; `0.0.0.0/0` est signalé dans l'audit).",
+        "operationId": "create_ip_entry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewIpEntryDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IpEntryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ip-allowlist/{id}": {
+      "get": {
+        "tags": [
+          "liste d'IP"
+        ],
+        "summary": "Détail d'une entrée.",
+        "operationId": "get_ip_entry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IpEntryDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "liste d'IP"
+        ],
+        "summary": "Supprime une entrée (audité nominativement, R11).",
+        "operationId": "delete_ip_entry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "liste d'IP"
+        ],
+        "summary": "Modifie le libellé ou l'expiration d'une entrée (audité).",
+        "operationId": "update_ip_entry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IpEntryPatchDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IpEntryDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/machines": {
+      "get": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Machines de l'organisation, filtrées et paginées, triées par nom d'hôte.",
+        "operationId": "list_machines",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Fragment du nom d'hôte, sans distinction de casse.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/MachineStatusDto"
+            }
+          },
+          {
+            "name": "os",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OsFamilyDto"
+            }
+          },
+          {
+            "name": "group_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "agent_version",
+            "in": "query",
+            "description": "Version exacte de l'agent.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "include_disabled",
+            "in": "query",
+            "description": "Inclure les machines désactivées (exclues par défaut).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachinePageDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/machines/{id}": {
+      "get": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Détail d'une machine.",
+        "operationId": "get_machine",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Retire la machine du parc (audité).",
+        "operationId": "delete_machine",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/machines/{id}/disable": {
+      "post": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Désactive la machine : son agent est refusé à sa prochaine connexion (audité).",
+        "operationId": "disable_machine",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/machines/{id}/enable": {
+      "post": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Réactive la machine (audité).",
+        "operationId": "enable_machine",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/machines/{id}/event-logs": {
+      "get": {
+        "tags": [
+          "journaux d'événements"
+        ],
+        "summary": "Une page d'un journal d'événements de la machine, du plus récent au plus ancien.",
+        "operationId": "read_event_log",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "log",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EventLogNameDto"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "description": "Nom du canal quand `log=channel`, ex. `Microsoft-Windows-PowerShell/Operational`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "levels",
+            "in": "query",
+            "description": "Niveaux, ex. `critical,error`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "providers",
+            "in": "query",
+            "description": "Sources (fournisseurs), ex. `Service Control Manager,Disk`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "event_ids",
+            "in": "query",
+            "description": "Identifiants d'événement, ex. `7036,41`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "description": "Début de la plage (RFC 3339).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "description": "Fin de la plage (RFC 3339).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "Taille de page demandée ; l'agent la borne à son maximum.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Curseur rendu par la page précédente (`next_cursor`).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventLogPageDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/machines/{id}/event-logs/export": {
+      "get": {
+        "tags": [
+          "journaux d'événements"
+        ],
+        "summary": "Exporte un journal (CSV ou JSON, champs d'origine), page après page jusqu'à `max_records`.",
+        "operationId": "export_event_log",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExportFormatDto"
+            }
+          },
+          {
+            "name": "log",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EventLogNameDto"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "levels",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "providers",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "event_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_records",
+            "in": "query",
+            "description": "Nombre maximal d'événements exportés (borné par la configuration du serveur).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fichier CSV ou JSON (tableau d'événements)",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EventRecordDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/machines/{id}/group": {
+      "put": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Range la machine dans un autre groupe de l'organisation (audité).",
+        "operationId": "move_machine",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveMachineDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/machines/{id}/inventory": {
+      "get": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Dernier inventaire complet.",
+        "operationId": "get_inventory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/machines/{id}/software": {
+      "get": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Logiciels installés sur la machine.",
+        "operationId": "list_machine_software",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 à 200, 50 par défaut.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoftwarePageDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me": {
+      "get": {
+        "tags": [
+          "contexte"
+        ],
+        "summary": "Contexte courant. La console s'en sert pour masquer les actions que le rôle ne permet pas.",
+        "operationId": "get_me",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scripts": {
+      "get": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Scripts de la bibliothèque (lisibles par qui peut exécuter).",
+        "operationId": "list_scripts",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 à 200, 50 par défaut.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptPageDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Ajoute un script (audité, avec l'empreinte de son corps).",
+        "operationId": "create_script",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewScriptDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scripts/{id}": {
+      "get": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Détail d'un script.",
+        "operationId": "get_script",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Supprime un script (audité).",
+        "operationId": "delete_script",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Modifie un script (audité).",
+        "operationId": "update_script",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScriptPatchDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/software": {
+      "get": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Machines de l'organisation qui ont le logiciel `name` (en version `version` si donnée).",
+        "operationId": "search_software",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Nom exact du logiciel, sans distinction de casse.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "Version exacte (facultative).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoftwareMatchPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ArchDto": {
+        "type": "string",
+        "enum": [
+          "x86_64",
+          "aarch64"
+        ]
+      },
+      "AuditEntryDto": {
+        "type": "object",
+        "description": "Entrée du journal d'audit.",
+        "required": [
+          "id",
+          "occurred_at",
+          "actor_kind",
+          "actor_id",
+          "action",
+          "outcome",
+          "details"
+        ],
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor_id": {
+            "type": "string"
+          },
+          "actor_kind": {
+            "type": "string",
+            "description": "`user`, `system` ou `agent`."
+          },
+          "details": {
+            "type": "object"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/OutcomeDto"
+          },
+          "source_ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AuditPageDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEntryDto"
+            }
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Décalage de la page suivante, absent sur la dernière page.",
+            "minimum": 0
+          }
+        }
+      },
+      "CancelledExecutionDto": {
+        "type": "object",
+        "description": "Machines à qui l'annulation a été envoyée.",
+        "required": [
+          "notified"
+        ],
+        "properties": {
+          "notified": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "CapabilityDto": {
+        "type": "string",
+        "description": "Capacité (CDC §4.3 mécanisme 4). La console s'en sert pour masquer les actions refusées ; le\nserveur décide seul.",
+        "enum": [
+          "view_machines",
+          "manage_machines",
+          "run_commands",
+          "open_terminal",
+          "read_event_logs",
+          "read_security_log",
+          "remote_control",
+          "manage_packages",
+          "install_patches",
+          "transfer_files",
+          "manage_scripts",
+          "manage_enrollment",
+          "manage_ip_allowlist",
+          "view_audit",
+          "manage_members",
+          "manage_billing"
+        ]
+      },
+      "ConsentModeDto": {
+        "type": "string",
+        "description": "Consentement de l'utilisateur du poste avant une prise en main (S9).",
+        "enum": [
+          "prompt",
+          "notify",
+          "none"
+        ]
+      },
+      "CreatedEnrollmentTokenDto": {
+        "type": "object",
+        "description": "Jeton créé. `secret` n'est rendu **que dans cette réponse** : la base n'en garde que l'empreinte.",
+        "required": [
+          "token",
+          "secret",
+          "install"
+        ],
+        "properties": {
+          "install": {
+            "$ref": "#/components/schemas/InstallInfoDto"
+          },
+          "secret": {
+            "type": "string"
+          },
+          "token": {
+            "$ref": "#/components/schemas/EnrollmentTokenDto"
+          }
+        }
+      },
+      "CreatedExecutionDto": {
+        "type": "object",
+        "description": "Exécution créée : machines à qui l'ordre a été envoyé, et machines hors ligne (signalées, **pas**\nmises en file d'attente).",
+        "required": [
+          "execution",
+          "dispatched",
+          "offline"
+        ],
+        "properties": {
+          "dispatched": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "execution": {
+            "$ref": "#/components/schemas/ExecutionDto"
+          },
+          "offline": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "DiskDto": {
+        "type": "object",
+        "required": [
+          "mount_point",
+          "total_bytes",
+          "free_bytes"
+        ],
+        "properties": {
+          "file_system": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "free_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "mount_point": {
+            "type": "string"
+          },
+          "total_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "EnrollmentTokenDto": {
+        "type": "object",
+        "description": "Jeton d'enrôlement, sans son secret.",
+        "required": [
+          "id",
+          "group_id",
+          "label",
+          "created_by",
+          "created_at",
+          "expires_at",
+          "max_uses",
+          "use_count",
+          "state"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "group_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          },
+          "max_uses": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "revoked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TokenStateDto"
+          },
+          "use_count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "EnrollmentTokenPageDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnrollmentTokenDto"
+            }
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Décalage de la page suivante, absent sur la dernière page.",
+            "minimum": 0
+          }
+        }
+      },
+      "ErrorBody": {
+        "type": "object",
+        "description": "Corps d'une réponse d'erreur.",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Identifiant stable de l'erreur (`not_found`, `forbidden`, `ip_not_allowed`…)."
+          },
+          "message": {
+            "type": "string",
+            "description": "Explication lisible, sans donnée interne."
+          }
+        }
+      },
+      "EventLevelDto": {
+        "type": "string",
+        "enum": [
+          "critical",
+          "error",
+          "warning",
+          "information",
+          "verbose"
+        ]
+      },
+      "EventLogNameDto": {
+        "type": "string",
+        "description": "Journal à lire.",
+        "enum": [
+          "application",
+          "system",
+          "security",
+          "setup",
+          "channel"
+        ]
+      },
+      "EventLogPageDto": {
+        "type": "object",
+        "required": [
+          "records",
+          "page_size"
+        ],
+        "properties": {
+          "next_cursor": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Curseur de la page suivante (plus ancienne), absent à la fin du journal.",
+            "minimum": 0
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Taille de page réellement appliquée par l'agent.",
+            "minimum": 0
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventRecordDto"
+            }
+          }
+        }
+      },
+      "EventRecordDto": {
+        "type": "object",
+        "description": "Un événement, avec ses champs d'origine.",
+        "required": [
+          "record_id",
+          "log",
+          "provider",
+          "event_id",
+          "level",
+          "time_created",
+          "computer",
+          "raw_xml"
+        ],
+        "properties": {
+          "computer": {
+            "type": "string"
+          },
+          "event_id": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "keywords": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level": {
+            "$ref": "#/components/schemas/EventLevelDto"
+          },
+          "log": {
+            "type": "string"
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "raw_xml": {
+            "type": "string"
+          },
+          "record_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "task": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user_sid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ExecContextDto": {
+        "type": "string",
+        "description": "Contexte d'exécution, toujours explicite (lot 2 critère 4).",
+        "enum": [
+          "system",
+          "logged_on_user"
+        ]
+      },
+      "ExecutionDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "author",
+          "shell",
+          "context",
+          "script",
+          "timeout_secs",
+          "max_output_bytes",
+          "created_at"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "context": {
+            "$ref": "#/components/schemas/ExecContextDto"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "max_output_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "script": {
+            "type": "string"
+          },
+          "script_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "shell": {
+            "$ref": "#/components/schemas/ShellDto"
+          },
+          "timeout_secs": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ExecutionEventDto": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "État de chaque machine à l'ouverture du flux.",
+            "required": [
+              "results",
+              "type"
+            ],
+            "properties": {
+              "results": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ExecutionResultDto"
+                }
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "snapshot"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Morceau de sortie.",
+            "required": [
+              "machine_id",
+              "seq",
+              "stream",
+              "data",
+              "type"
+            ],
+            "properties": {
+              "data": {
+                "type": "string"
+              },
+              "machine_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "seq": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "stream": {
+                "$ref": "#/components/schemas/OutputStreamDto"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "output"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Fin d'exécution sur une machine.",
+            "required": [
+              "machine_id",
+              "status",
+              "duration_ms",
+              "output_truncated",
+              "type"
+            ],
+            "properties": {
+              "duration_ms": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "exit_code": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32"
+              },
+              "failure_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "machine_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "output_truncated": {
+                "type": "boolean"
+              },
+              "status": {
+                "$ref": "#/components/schemas/ResultStatusDto"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "finished"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Le flux a pris du retard et perdu des messages : relire les résultats.",
+            "required": [
+              "missed",
+              "type"
+            ],
+            "properties": {
+              "missed": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "lagged"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Toutes les machines ont terminé ; le flux se ferme.",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "end"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Événement du flux SSE d'une exécution. Le champ `type` est aussi le nom de l'événement SSE."
+      },
+      "ExecutionPageDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExecutionDto"
+            }
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Décalage de la page suivante, absent sur la dernière page.",
+            "minimum": 0
+          }
+        }
+      },
+      "ExecutionResultDto": {
+        "type": "object",
+        "description": "Résultat d'une exécution sur une machine.",
+        "required": [
+          "machine_id",
+          "status",
+          "stdout",
+          "stderr",
+          "output_truncated"
+        ],
+        "properties": {
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "exit_code": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "failure_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "machine_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "output_truncated": {
+            "type": "boolean"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ResultStatusDto"
+          },
+          "stderr": {
+            "type": "string"
+          },
+          "stdout": {
+            "type": "string"
+          }
+        }
+      },
+      "ExecutionResultPageDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExecutionResultDto"
+            }
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Décalage de la page suivante, absent sur la dernière page.",
+            "minimum": 0
+          }
+        }
+      },
+      "ExportFormatDto": {
+        "type": "string",
+        "enum": [
+          "csv",
+          "json"
+        ]
+      },
+      "GroupDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "consent_mode",
+          "created_at"
+        ],
+        "properties": {
+          "consent_mode": {
+            "$ref": "#/components/schemas/ConsentModeDto"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "GroupPageDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupDto"
+            }
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Décalage de la page suivante, absent sur la dernière page.",
+            "minimum": 0
+          }
+        }
+      },
+      "GroupPatchDto": {
+        "type": "object",
+        "description": "Modification d'un groupe : seuls les champs présents changent.",
+        "properties": {
+          "consent_mode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ConsentModeDto"
+              }
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "HardwareDto": {
+        "type": "object",
+        "required": [
+          "cpu_model",
+          "cpu_cores",
+          "cpu_threads",
+          "memory_bytes"
+        ],
+        "properties": {
+          "cpu_cores": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "cpu_model": {
+            "type": "string"
+          },
+          "cpu_threads": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "manufacturer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "memory_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "serial_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "InstallInfoDto": {
+        "type": "object",
+        "description": "Ce qu'il faut à l'installation d'un agent (valeurs configurées sur le serveur).",
+        "properties": {
+          "agent_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "URL du plan agent, ex. `wss://agents.exemple.fr`."
+          },
+          "server_cert_fingerprint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Empreinte SHA-256 du certificat du plan agent, épinglée par l'agent."
+          }
+        }
+      },
+      "InventoryDto": {
+        "type": "object",
+        "description": "Dernier inventaire complet d'une machine. Les logiciels sont servis à part, paginés\n(`/machines/{id}/software`).",
+        "required": [
+          "machine_id",
+          "received_at",
+          "collected_at",
+          "hostname",
+          "os",
+          "disks",
+          "network",
+          "logged_on_users",
+          "software_count"
+        ],
+        "properties": {
+          "boot_time": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "collected_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "disks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiskDto"
+            }
+          },
+          "domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hardware": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HardwareDto"
+              }
+            ]
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "logged_on_users": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "machine_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "network": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetworkInterfaceDto"
+            }
+          },
+          "os": {
+            "$ref": "#/components/schemas/OsInfoDto"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "software_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "IpAllowlistDto": {
+        "type": "object",
+        "description": "Liste d'IP de l'organisation, avec ce qu'elle décide pour l'appelant.",
+        "required": [
+          "items",
+          "restricted",
+          "client_ip"
+        ],
+        "properties": {
+          "client_ip": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IpEntryDto"
+            }
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "restricted": {
+            "type": "boolean",
+            "description": "Faux si l'organisation n'a aucune entrée : la console n'est alors pas restreinte (à afficher\nen clair, R11)."
+          }
+        }
+      },
+      "IpEntryDto": {
+        "type": "object",
+        "description": "Entrée de la liste d'IP de l'organisation.",
+        "required": [
+          "id",
+          "cidr",
+          "label",
+          "created_by",
+          "created_at",
+          "active"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean",
+            "description": "Faux si l'entrée a expiré."
+          },
+          "cidr": {
+            "type": "string",
+            "description": "CIDR normalisé, ex. `198.51.100.0/24` ou `203.0.113.7/32`."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "IpEntryPatchDto": {
+        "type": "object",
+        "description": "Modification d'une entrée : seuls les champs présents changent. `clear_expiration` retire\nl'expiration.",
+        "properties": {
+          "clear_expiration": {
+            "type": "boolean"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "MachineDto": {
+        "type": "object",
+        "description": "Machine du parc.",
+        "required": [
+          "id",
+          "agent_id",
+          "group_id",
+          "hostname",
+          "agent_version",
+          "status",
+          "enrolled_at"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "description": "Identité de l'agent : empreinte SHA-256 de sa clé publique, en hexadécimal."
+          },
+          "agent_version": {
+            "type": "string"
+          },
+          "arch": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ArchDto"
+              }
+            ]
+          },
+          "disabled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Présente si la machine est désactivée (l'agent est refusé à sa connexion)."
+          },
+          "domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enrolled_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "group_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inventory_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_seen_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "os_build": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "os_family": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OsFamilyDto"
+              }
+            ]
+          },
+          "os_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "os_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/MachineStatusDto"
+          }
+        }
+      },
+      "MachinePageDto": {
+        "type": "object",
+        "description": "Page de machines, avec le nombre total de machines qui répondent au filtre.",
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MachineDto"
+            }
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "MachineStatusDto": {
+        "type": "string",
+        "enum": [
+          "online",
+          "offline"
+        ]
+      },
+      "MeDto": {
+        "type": "object",
+        "description": "Contexte de la requête courante.",
+        "required": [
+          "user_id",
+          "email",
+          "organization_id",
+          "role",
+          "capabilities",
+          "client_ip"
+        ],
+        "properties": {
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CapabilityDto"
+            },
+            "description": "Capacités accordées par le rôle dans l'organisation active."
+          },
+          "client_ip": {
+            "type": "string",
+            "description": "IP du client telle que l'établit le serveur (proxys de confiance seulement)."
+          },
+          "email": {
+            "type": "string"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleDto"
+          },
+          "user_id": {
+            "type": "string"
+          }
+        }
+      },
+      "MoveMachineDto": {
+        "type": "object",
+        "description": "Nouveau groupe d'une machine.",
+        "required": [
+          "group_id"
+        ],
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "NetworkInterfaceDto": {
+        "type": "object",
+        "required": [
+          "name",
+          "addresses"
+        ],
+        "properties": {
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mac_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "NewEnrollmentTokenDto": {
+        "type": "object",
+        "required": [
+          "group_id",
+          "label",
+          "valid_for_secs",
+          "max_uses"
+        ],
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          },
+          "max_uses": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Nombre d'enrôlements permis (1 à 10 000).",
+            "minimum": 0
+          },
+          "valid_for_secs": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Durée de validité en secondes (au plus 30 jours).",
+            "minimum": 0
+          }
+        }
+      },
+      "NewExecutionDto": {
+        "type": "object",
+        "description": "Lancement d'un script sur une sélection de machines.\n\nLe script est soit donné en clair (`script` + `shell`), soit pris dans la bibliothèque\n(`script_id` ; `shell`, s'il est donné, doit être celui du script).",
+        "required": [
+          "machine_ids",
+          "context",
+          "timeout_secs"
+        ],
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/ExecContextDto",
+            "description": "Obligatoire : jamais de contexte implicite."
+          },
+          "machine_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "max_output_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Plafond de sortie conservée par machine (1 Mio au plus, par défaut).",
+            "minimum": 0
+          },
+          "script": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "script_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "shell": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ShellDto"
+              }
+            ]
+          },
+          "timeout_secs": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Délai en secondes (1 à 86 400).",
+            "minimum": 0
+          }
+        }
+      },
+      "NewGroupDto": {
+        "type": "object",
+        "required": [
+          "name",
+          "consent_mode"
+        ],
+        "properties": {
+          "consent_mode": {
+            "$ref": "#/components/schemas/ConsentModeDto"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "NewIpEntryDto": {
+        "type": "object",
+        "required": [
+          "cidr",
+          "label"
+        ],
+        "properties": {
+          "cidr": {
+            "type": "string",
+            "description": "CIDR (`10.0.0.0/24`, `2001:db8::/32`) ou adresse seule ; bits d'hôte non nuls refusés."
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "NewScriptDto": {
+        "type": "object",
+        "required": [
+          "name",
+          "shell",
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shell": {
+            "$ref": "#/components/schemas/ShellDto"
+          }
+        }
+      },
+      "OsFamilyDto": {
+        "type": "string",
+        "enum": [
+          "windows",
+          "linux",
+          "macos"
+        ]
+      },
+      "OsInfoDto": {
+        "type": "object",
+        "required": [
+          "family",
+          "name",
+          "version",
+          "build",
+          "arch"
+        ],
+        "properties": {
+          "arch": {
+            "$ref": "#/components/schemas/ArchDto"
+          },
+          "build": {
+            "type": "string"
+          },
+          "family": {
+            "$ref": "#/components/schemas/OsFamilyDto"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "OutcomeDto": {
+        "type": "string",
+        "enum": [
+          "success",
+          "failure",
+          "denied"
+        ]
+      },
+      "OutputStreamDto": {
+        "type": "string",
+        "enum": [
+          "stdout",
+          "stderr"
+        ]
+      },
+      "ResultStatusDto": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "running",
+          "completed",
+          "timed_out",
+          "cancelled",
+          "failed",
+          "offline"
+        ]
+      },
+      "RoleDto": {
+        "type": "string",
+        "description": "Rôle dans l'organisation active.",
+        "enum": [
+          "owner",
+          "admin",
+          "technician",
+          "viewer"
+        ]
+      },
+      "ScriptDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "shell",
+          "body",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shell": {
+            "$ref": "#/components/schemas/ShellDto"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ScriptPageDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScriptDto"
+            }
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Décalage de la page suivante, absent sur la dernière page.",
+            "minimum": 0
+          }
+        }
+      },
+      "ScriptPatchDto": {
+        "type": "object",
+        "description": "Modification d'un script : seuls les champs présents changent.",
+        "properties": {
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shell": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ShellDto"
+              }
+            ]
+          }
+        }
+      },
+      "ShellDto": {
+        "type": "string",
+        "enum": [
+          "powershell",
+          "cmd",
+          "sh",
+          "bash"
+        ]
+      },
+      "SoftwareDto": {
+        "type": "object",
+        "description": "Logiciel installé sur une machine.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "install_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "SoftwareMatchDto": {
+        "type": "object",
+        "description": "Machine qui a le logiciel cherché.",
+        "required": [
+          "machine_id",
+          "hostname",
+          "name"
+        ],
+        "properties": {
+          "hostname": {
+            "type": "string"
+          },
+          "machine_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "SoftwareMatchPageDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SoftwareMatchDto"
+            }
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Décalage de la page suivante, absent sur la dernière page.",
+            "minimum": 0
+          }
+        }
+      },
+      "SoftwarePageDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SoftwareDto"
+            }
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Décalage de la page suivante, absent sur la dernière page.",
+            "minimum": 0
+          }
+        }
+      },
+      "TokenStateDto": {
+        "type": "string",
+        "enum": [
+          "active",
+          "expired",
+          "exhausted",
+          "revoked"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ]
+}

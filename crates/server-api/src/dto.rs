@@ -1,0 +1,1263 @@
+//! Types du contrat de l'API (requêtes et réponses). Ils sont la seule source du schéma OpenAPI et
+//! donc du client TypeScript : les types internes (`rmm-server-core`, `rmm-protocol`) n'y
+//! apparaissent jamais directement.
+
+use std::net::IpAddr;
+
+use rmm_protocol::command::{ExecContext, OutputStream, Shell};
+use rmm_protocol::eventlog::{EventLevel, EventRecord};
+use rmm_protocol::handshake::{Arch, OsFamily};
+use rmm_protocol::inventory::{DiskInfo, HardwareInfo, NetworkInterface, OsInfo};
+use rmm_server_core::repo::commands::{CommandJob, CommandResult, ResultStatus};
+use rmm_server_core::repo::enrollment::EnrollmentToken;
+use rmm_server_core::repo::groups::{ConsentMode, MachineGroup};
+use rmm_server_core::repo::inventory::{InventorySnapshot, SoftwareEntry, SoftwareMatch};
+use rmm_server_core::repo::ip_allowlist::IpEntry;
+use rmm_server_core::repo::machines::{Machine, MachineStatus};
+use rmm_server_core::repo::scripts::Script;
+use rmm_server_core::{AuditEntry, Capability, OrgRole, Outcome};
+use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
+use utoipa::{IntoParams, ToSchema};
+use uuid::Uuid;
+
+use crate::error::ApiError;
+
+/// Page de résultats : `next_offset` est présent s'il reste des éléments.
+macro_rules! page_dto {
+    ($(#[$meta:meta])* $name:ident, $item:ty) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone, Serialize, ToSchema)]
+        pub struct $name {
+            pub items: Vec<$item>,
+            /// Décalage de la page suivante, absent sur la dernière page.
+            pub next_offset: Option<u64>,
+        }
+
+        impl $name {
+            pub(crate) fn from_page<T>(page: rmm_server_core::Page<T>) -> Self
+            where
+                $item: From<T>,
+            {
+                Self {
+                    items: page.items.into_iter().map(<$item>::from).collect(),
+                    next_offset: page.next_offset,
+                }
+            }
+        }
+    };
+}
+
+/// Pagination commune : `limit` (1 à 200, 50 par défaut) et `offset`.
+pub(crate) fn page_request(
+    limit: Option<u32>,
+    offset: Option<u64>,
+) -> rmm_server_core::PageRequest {
+    rmm_server_core::PageRequest::new(
+        limit.unwrap_or(rmm_server_core::page::DEFAULT_PAGE_SIZE),
+        offset.unwrap_or(0),
+    )
+}
+
+/// Lit une date RFC 3339 d'un paramètre de requête.
+pub(crate) fn parse_time(
+    name: &str,
+    value: Option<&str>,
+) -> Result<Option<OffsetDateTime>, ApiError> {
+    value
+        .map(|text| {
+            OffsetDateTime::parse(text, &time::format_description::well_known::Rfc3339)
+                .map_err(|_| ApiError::invalid(format!("{name} : date RFC 3339 attendue")))
+        })
+        .transpose()
+}
+
+// ---------------------------------------------------------------- contexte
+
+/// Rôle dans l'organisation active.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoleDto {
+    Owner,
+    Admin,
+    Technician,
+    Viewer,
+}
+
+impl From<OrgRole> for RoleDto {
+    fn from(role: OrgRole) -> Self {
+        match role {
+            OrgRole::Owner => Self::Owner,
+            OrgRole::Admin => Self::Admin,
+            OrgRole::Technician => Self::Technician,
+            OrgRole::Viewer => Self::Viewer,
+        }
+    }
+}
+
+/// Capacité (CDC §4.3 mécanisme 4). La console s'en sert pour masquer les actions refusées ; le
+/// serveur décide seul.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CapabilityDto {
+    ViewMachines,
+    ManageMachines,
+    RunCommands,
+    OpenTerminal,
+    ReadEventLogs,
+    ReadSecurityLog,
+    RemoteControl,
+    ManagePackages,
+    InstallPatches,
+    TransferFiles,
+    ManageScripts,
+    ManageEnrollment,
+    ManageIpAllowlist,
+    ViewAudit,
+    ManageMembers,
+    ManageBilling,
+}
+
+impl From<Capability> for CapabilityDto {
+    fn from(capability: Capability) -> Self {
+        match capability {
+            Capability::ViewMachines => Self::ViewMachines,
+            Capability::ManageMachines => Self::ManageMachines,
+            Capability::RunCommands => Self::RunCommands,
+            Capability::OpenTerminal => Self::OpenTerminal,
+            Capability::ReadEventLogs => Self::ReadEventLogs,
+            Capability::ReadSecurityLog => Self::ReadSecurityLog,
+            Capability::RemoteControl => Self::RemoteControl,
+            Capability::ManagePackages => Self::ManagePackages,
+            Capability::InstallPatches => Self::InstallPatches,
+            Capability::TransferFiles => Self::TransferFiles,
+            Capability::ManageScripts => Self::ManageScripts,
+            Capability::ManageEnrollment => Self::ManageEnrollment,
+            Capability::ManageIpAllowlist => Self::ManageIpAllowlist,
+            Capability::ViewAudit => Self::ViewAudit,
+            Capability::ManageMembers => Self::ManageMembers,
+            Capability::ManageBilling => Self::ManageBilling,
+        }
+    }
+}
+
+/// Contexte de la requête courante.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct MeDto {
+    pub user_id: String,
+    pub email: String,
+    pub organization_id: String,
+    pub role: RoleDto,
+    /// Capacités accordées par le rôle dans l'organisation active.
+    pub capabilities: Vec<CapabilityDto>,
+    /// IP du client telle que l'établit le serveur (proxys de confiance seulement).
+    pub client_ip: String,
+}
+
+// ---------------------------------------------------------------- machines
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OsFamilyDto {
+    Windows,
+    Linux,
+    Macos,
+}
+
+impl From<OsFamily> for OsFamilyDto {
+    fn from(os: OsFamily) -> Self {
+        match os {
+            OsFamily::Windows => Self::Windows,
+            OsFamily::Linux => Self::Linux,
+            OsFamily::Macos => Self::Macos,
+        }
+    }
+}
+
+impl From<OsFamilyDto> for OsFamily {
+    fn from(os: OsFamilyDto) -> Self {
+        match os {
+            OsFamilyDto::Windows => Self::Windows,
+            OsFamilyDto::Linux => Self::Linux,
+            OsFamilyDto::Macos => Self::Macos,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ArchDto {
+    X86_64,
+    Aarch64,
+}
+
+impl From<Arch> for ArchDto {
+    fn from(arch: Arch) -> Self {
+        match arch {
+            Arch::X86_64 => Self::X86_64,
+            Arch::Aarch64 => Self::Aarch64,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MachineStatusDto {
+    Online,
+    Offline,
+}
+
+impl From<MachineStatus> for MachineStatusDto {
+    fn from(status: MachineStatus) -> Self {
+        match status {
+            MachineStatus::Online => Self::Online,
+            MachineStatus::Offline => Self::Offline,
+        }
+    }
+}
+
+impl From<MachineStatusDto> for MachineStatus {
+    fn from(status: MachineStatusDto) -> Self {
+        match status {
+            MachineStatusDto::Online => Self::Online,
+            MachineStatusDto::Offline => Self::Offline,
+        }
+    }
+}
+
+/// Machine du parc.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct MachineDto {
+    pub id: Uuid,
+    /// Identité de l'agent : empreinte SHA-256 de sa clé publique, en hexadécimal.
+    pub agent_id: String,
+    pub group_id: Uuid,
+    pub hostname: String,
+    pub domain: Option<String>,
+    pub os_family: Option<OsFamilyDto>,
+    pub os_name: Option<String>,
+    pub os_version: Option<String>,
+    pub os_build: Option<String>,
+    pub arch: Option<ArchDto>,
+    pub agent_version: String,
+    pub status: MachineStatusDto,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub last_seen_at: Option<OffsetDateTime>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub enrolled_at: OffsetDateTime,
+    /// Présente si la machine est désactivée (l'agent est refusé à sa connexion).
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub disabled_at: Option<OffsetDateTime>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub inventory_at: Option<OffsetDateTime>,
+}
+
+impl From<Machine> for MachineDto {
+    fn from(m: Machine) -> Self {
+        Self {
+            id: m.id.0,
+            agent_id: m.agent_id.to_string(),
+            group_id: m.group_id.0,
+            hostname: m.hostname,
+            domain: m.domain,
+            os_family: m.os_family.map(Into::into),
+            os_name: m.os_name,
+            os_version: m.os_version,
+            os_build: m.os_build,
+            arch: m.arch.map(Into::into),
+            agent_version: m.agent_version,
+            status: m.status.into(),
+            last_seen_at: m.last_seen_at,
+            enrolled_at: m.enrolled_at,
+            disabled_at: m.disabled_at,
+            inventory_at: m.inventory_at,
+        }
+    }
+}
+
+/// Page de machines, avec le nombre total de machines qui répondent au filtre.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct MachinePageDto {
+    pub items: Vec<MachineDto>,
+    pub next_offset: Option<u64>,
+    pub total: u64,
+}
+
+/// Filtres de la liste des machines.
+#[derive(Debug, Clone, Default, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct MachineQuery {
+    /// Fragment du nom d'hôte, sans distinction de casse.
+    pub q: Option<String>,
+    pub status: Option<MachineStatusDto>,
+    pub os: Option<OsFamilyDto>,
+    pub group_id: Option<Uuid>,
+    /// Version exacte de l'agent.
+    pub agent_version: Option<String>,
+    /// Inclure les machines désactivées (exclues par défaut).
+    pub include_disabled: Option<bool>,
+    pub limit: Option<u32>,
+    pub offset: Option<u64>,
+}
+
+/// Pagination simple.
+#[derive(Debug, Clone, Default, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct PageQuery {
+    /// 1 à 200, 50 par défaut.
+    pub limit: Option<u32>,
+    pub offset: Option<u64>,
+}
+
+/// Nouveau groupe d'une machine.
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct MoveMachineDto {
+    pub group_id: Uuid,
+}
+
+// ---------------------------------------------------------------- inventaire
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct OsInfoDto {
+    pub family: OsFamilyDto,
+    pub name: String,
+    pub version: String,
+    pub build: String,
+    pub arch: ArchDto,
+}
+
+impl From<OsInfo> for OsInfoDto {
+    fn from(os: OsInfo) -> Self {
+        Self {
+            family: os.family.into(),
+            name: os.name,
+            version: os.version,
+            build: os.build,
+            arch: os.arch.into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct HardwareDto {
+    pub manufacturer: Option<String>,
+    pub model: Option<String>,
+    pub serial_number: Option<String>,
+    pub cpu_model: String,
+    pub cpu_cores: u32,
+    pub cpu_threads: u32,
+    pub memory_bytes: u64,
+}
+
+impl From<HardwareInfo> for HardwareDto {
+    fn from(h: HardwareInfo) -> Self {
+        Self {
+            manufacturer: h.manufacturer,
+            model: h.model,
+            serial_number: h.serial_number,
+            cpu_model: h.cpu_model,
+            cpu_cores: h.cpu_cores,
+            cpu_threads: h.cpu_threads,
+            memory_bytes: h.memory_bytes,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct DiskDto {
+    pub mount_point: String,
+    pub file_system: Option<String>,
+    pub total_bytes: u64,
+    pub free_bytes: u64,
+}
+
+impl From<DiskInfo> for DiskDto {
+    fn from(d: DiskInfo) -> Self {
+        Self {
+            mount_point: d.mount_point,
+            file_system: d.file_system,
+            total_bytes: d.total_bytes,
+            free_bytes: d.free_bytes,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct NetworkInterfaceDto {
+    pub name: String,
+    pub mac_address: Option<String>,
+    pub addresses: Vec<String>,
+}
+
+impl From<NetworkInterface> for NetworkInterfaceDto {
+    fn from(n: NetworkInterface) -> Self {
+        Self {
+            name: n.name,
+            mac_address: n.mac_address,
+            addresses: n.addresses.iter().map(IpAddr::to_string).collect(),
+        }
+    }
+}
+
+/// Dernier inventaire complet d'une machine. Les logiciels sont servis à part, paginés
+/// (`/machines/{id}/software`).
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct InventoryDto {
+    pub machine_id: Uuid,
+    #[serde(with = "time::serde::rfc3339")]
+    pub received_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    pub collected_at: OffsetDateTime,
+    pub hostname: String,
+    pub domain: Option<String>,
+    pub os: OsInfoDto,
+    pub hardware: Option<HardwareDto>,
+    pub disks: Vec<DiskDto>,
+    pub network: Vec<NetworkInterfaceDto>,
+    pub logged_on_users: Vec<String>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub boot_time: Option<OffsetDateTime>,
+    pub software_count: u64,
+}
+
+impl From<InventorySnapshot> for InventoryDto {
+    fn from(s: InventorySnapshot) -> Self {
+        let inv = s.inventory;
+        Self {
+            machine_id: s.machine_id.0,
+            received_at: s.received_at,
+            collected_at: inv.collected_at,
+            hostname: inv.hostname,
+            domain: inv.domain,
+            os: inv.os.into(),
+            hardware: inv.hardware.map(Into::into),
+            disks: inv.disks.into_iter().map(Into::into).collect(),
+            network: inv.network.into_iter().map(Into::into).collect(),
+            logged_on_users: inv.logged_on_users,
+            boot_time: inv.boot_time,
+            software_count: u64::try_from(inv.software.len()).unwrap_or(u64::MAX),
+        }
+    }
+}
+
+/// Logiciel installé sur une machine.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct SoftwareDto {
+    pub name: String,
+    pub version: Option<String>,
+    pub publisher: Option<String>,
+    pub install_date: Option<String>,
+}
+
+impl From<SoftwareEntry> for SoftwareDto {
+    fn from(s: SoftwareEntry) -> Self {
+        Self {
+            name: s.name,
+            version: s.version,
+            publisher: s.publisher,
+            install_date: s.install_date,
+        }
+    }
+}
+
+page_dto!(SoftwarePageDto, SoftwareDto);
+
+/// Machine qui a le logiciel cherché.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct SoftwareMatchDto {
+    pub machine_id: Uuid,
+    pub hostname: String,
+    pub name: String,
+    pub version: Option<String>,
+}
+
+impl From<SoftwareMatch> for SoftwareMatchDto {
+    fn from(s: SoftwareMatch) -> Self {
+        Self {
+            machine_id: s.machine_id.0,
+            hostname: s.hostname,
+            name: s.name,
+            version: s.version,
+        }
+    }
+}
+
+page_dto!(SoftwareMatchPageDto, SoftwareMatchDto);
+
+/// Recherche par logiciel installé.
+#[derive(Debug, Clone, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct SoftwareSearchQuery {
+    /// Nom exact du logiciel, sans distinction de casse.
+    pub name: String,
+    /// Version exacte (facultative).
+    pub version: Option<String>,
+    pub limit: Option<u32>,
+    pub offset: Option<u64>,
+}
+
+// ---------------------------------------------------------------- groupes
+
+/// Consentement de l'utilisateur du poste avant une prise en main (S9).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ConsentModeDto {
+    Prompt,
+    Notify,
+    None,
+}
+
+impl From<ConsentMode> for ConsentModeDto {
+    fn from(mode: ConsentMode) -> Self {
+        match mode {
+            ConsentMode::Prompt => Self::Prompt,
+            ConsentMode::Notify => Self::Notify,
+            ConsentMode::None => Self::None,
+        }
+    }
+}
+
+impl From<ConsentModeDto> for ConsentMode {
+    fn from(mode: ConsentModeDto) -> Self {
+        match mode {
+            ConsentModeDto::Prompt => Self::Prompt,
+            ConsentModeDto::Notify => Self::Notify,
+            ConsentModeDto::None => Self::None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct GroupDto {
+    pub id: Uuid,
+    pub name: String,
+    pub consent_mode: ConsentModeDto,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+}
+
+impl From<MachineGroup> for GroupDto {
+    fn from(g: MachineGroup) -> Self {
+        Self {
+            id: g.id.0,
+            name: g.name,
+            consent_mode: g.consent_mode.into(),
+            created_at: g.created_at,
+        }
+    }
+}
+
+page_dto!(GroupPageDto, GroupDto);
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct NewGroupDto {
+    pub name: String,
+    pub consent_mode: ConsentModeDto,
+}
+
+/// Modification d'un groupe : seuls les champs présents changent.
+#[derive(Debug, Clone, Default, Deserialize, ToSchema)]
+pub struct GroupPatchDto {
+    pub name: Option<String>,
+    pub consent_mode: Option<ConsentModeDto>,
+}
+
+// ---------------------------------------------------------------- enrôlement
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TokenStateDto {
+    Active,
+    Expired,
+    Exhausted,
+    Revoked,
+}
+
+/// Jeton d'enrôlement, sans son secret.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct EnrollmentTokenDto {
+    pub id: Uuid,
+    pub group_id: Uuid,
+    pub label: String,
+    pub created_by: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    pub expires_at: OffsetDateTime,
+    pub max_uses: u32,
+    pub use_count: u32,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub revoked_at: Option<OffsetDateTime>,
+    pub state: TokenStateDto,
+}
+
+impl From<EnrollmentToken> for EnrollmentTokenDto {
+    fn from(t: EnrollmentToken) -> Self {
+        let state = if t.revoked_at.is_some() {
+            TokenStateDto::Revoked
+        } else if t.expires_at <= OffsetDateTime::now_utc() {
+            TokenStateDto::Expired
+        } else if t.use_count >= t.max_uses {
+            TokenStateDto::Exhausted
+        } else {
+            TokenStateDto::Active
+        };
+        Self {
+            id: t.id.0,
+            group_id: t.group_id.0,
+            label: t.label,
+            created_by: t.created_by,
+            created_at: t.created_at,
+            expires_at: t.expires_at,
+            max_uses: t.max_uses,
+            use_count: t.use_count,
+            revoked_at: t.revoked_at,
+            state,
+        }
+    }
+}
+
+page_dto!(EnrollmentTokenPageDto, EnrollmentTokenDto);
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct NewEnrollmentTokenDto {
+    pub group_id: Uuid,
+    pub label: String,
+    /// Durée de validité en secondes (au plus 30 jours).
+    pub valid_for_secs: u32,
+    /// Nombre d'enrôlements permis (1 à 10 000).
+    pub max_uses: u32,
+}
+
+/// Ce qu'il faut à l'installation d'un agent (valeurs configurées sur le serveur).
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct InstallInfoDto {
+    /// URL du plan agent, ex. `wss://agents.exemple.fr`.
+    pub agent_url: Option<String>,
+    /// Empreinte SHA-256 du certificat du plan agent, épinglée par l'agent.
+    pub server_cert_fingerprint: Option<String>,
+}
+
+/// Jeton créé. `secret` n'est rendu **que dans cette réponse** : la base n'en garde que l'empreinte.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct CreatedEnrollmentTokenDto {
+    pub token: EnrollmentTokenDto,
+    pub secret: String,
+    pub install: InstallInfoDto,
+}
+
+// ---------------------------------------------------------------- scripts et exécutions
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ShellDto {
+    Powershell,
+    Cmd,
+    Sh,
+    Bash,
+}
+
+impl From<Shell> for ShellDto {
+    fn from(shell: Shell) -> Self {
+        match shell {
+            Shell::PowerShell => Self::Powershell,
+            Shell::Cmd => Self::Cmd,
+            Shell::Sh => Self::Sh,
+            Shell::Bash => Self::Bash,
+        }
+    }
+}
+
+impl From<ShellDto> for Shell {
+    fn from(shell: ShellDto) -> Self {
+        match shell {
+            ShellDto::Powershell => Self::PowerShell,
+            ShellDto::Cmd => Self::Cmd,
+            ShellDto::Sh => Self::Sh,
+            ShellDto::Bash => Self::Bash,
+        }
+    }
+}
+
+/// Contexte d'exécution, toujours explicite (lot 2 critère 4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ExecContextDto {
+    /// Compte du service de l'agent (`SYSTEM` sous Windows, `root` ailleurs).
+    System,
+    /// Utilisateur connecté à la session interactive.
+    LoggedOnUser,
+}
+
+impl From<ExecContext> for ExecContextDto {
+    fn from(context: ExecContext) -> Self {
+        match context {
+            ExecContext::System => Self::System,
+            ExecContext::LoggedOnUser => Self::LoggedOnUser,
+        }
+    }
+}
+
+impl From<ExecContextDto> for ExecContext {
+    fn from(context: ExecContextDto) -> Self {
+        match context {
+            ExecContextDto::System => Self::System,
+            ExecContextDto::LoggedOnUser => Self::LoggedOnUser,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct ScriptDto {
+    pub id: Uuid,
+    pub name: String,
+    pub description: String,
+    pub shell: ShellDto,
+    pub body: String,
+    pub created_by: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
+}
+
+impl From<Script> for ScriptDto {
+    fn from(s: Script) -> Self {
+        Self {
+            id: s.id.0,
+            name: s.name,
+            description: s.description,
+            shell: s.shell.into(),
+            body: s.body,
+            created_by: s.created_by,
+            created_at: s.created_at,
+            updated_at: s.updated_at,
+        }
+    }
+}
+
+page_dto!(ScriptPageDto, ScriptDto);
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct NewScriptDto {
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    pub shell: ShellDto,
+    pub body: String,
+}
+
+/// Modification d'un script : seuls les champs présents changent.
+#[derive(Debug, Clone, Default, Deserialize, ToSchema)]
+pub struct ScriptPatchDto {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub shell: Option<ShellDto>,
+    pub body: Option<String>,
+}
+
+/// Lancement d'un script sur une sélection de machines.
+///
+/// Le script est soit donné en clair (`script` + `shell`), soit pris dans la bibliothèque
+/// (`script_id` ; `shell`, s'il est donné, doit être celui du script).
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct NewExecutionDto {
+    pub machine_ids: Vec<Uuid>,
+    /// Obligatoire : jamais de contexte implicite.
+    pub context: ExecContextDto,
+    pub shell: Option<ShellDto>,
+    pub script: Option<String>,
+    pub script_id: Option<Uuid>,
+    /// Délai en secondes (1 à 86 400).
+    pub timeout_secs: u32,
+    /// Plafond de sortie conservée par machine (1 Mio au plus, par défaut).
+    pub max_output_bytes: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct ExecutionDto {
+    pub id: Uuid,
+    pub author: String,
+    pub shell: ShellDto,
+    pub context: ExecContextDto,
+    pub script: String,
+    pub script_id: Option<Uuid>,
+    pub timeout_secs: u32,
+    pub max_output_bytes: u64,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+}
+
+impl From<CommandJob> for ExecutionDto {
+    fn from(j: CommandJob) -> Self {
+        Self {
+            id: j.id.0,
+            author: j.author,
+            shell: j.shell.into(),
+            context: j.context.into(),
+            script: j.script,
+            script_id: j.script_id.map(|s| s.0),
+            timeout_secs: j.timeout_secs,
+            max_output_bytes: j.max_output_bytes,
+            created_at: j.created_at,
+        }
+    }
+}
+
+page_dto!(ExecutionPageDto, ExecutionDto);
+
+/// Exécution créée : machines à qui l'ordre a été envoyé, et machines hors ligne (signalées, **pas**
+/// mises en file d'attente).
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct CreatedExecutionDto {
+    pub execution: ExecutionDto,
+    pub dispatched: Vec<Uuid>,
+    pub offline: Vec<Uuid>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ResultStatusDto {
+    Pending,
+    Running,
+    Completed,
+    TimedOut,
+    Cancelled,
+    Failed,
+    /// Hors ligne à la création de l'ordre : rien n'a été envoyé ni mis en file.
+    Offline,
+}
+
+impl From<ResultStatus> for ResultStatusDto {
+    fn from(status: ResultStatus) -> Self {
+        match status {
+            ResultStatus::Pending => Self::Pending,
+            ResultStatus::Running => Self::Running,
+            ResultStatus::Completed => Self::Completed,
+            ResultStatus::TimedOut => Self::TimedOut,
+            ResultStatus::Cancelled => Self::Cancelled,
+            ResultStatus::Failed => Self::Failed,
+            ResultStatus::Offline => Self::Offline,
+        }
+    }
+}
+
+/// Résultat d'une exécution sur une machine.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct ExecutionResultDto {
+    pub machine_id: Uuid,
+    pub status: ResultStatusDto,
+    pub exit_code: Option<i32>,
+    pub failure_reason: Option<String>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub started_at: Option<OffsetDateTime>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub finished_at: Option<OffsetDateTime>,
+    pub duration_ms: Option<u64>,
+    pub stdout: String,
+    pub stderr: String,
+    pub output_truncated: bool,
+}
+
+impl From<CommandResult> for ExecutionResultDto {
+    fn from(r: CommandResult) -> Self {
+        Self {
+            machine_id: r.machine_id.0,
+            status: r.status.into(),
+            exit_code: r.exit_code,
+            failure_reason: r.failure_reason,
+            started_at: r.started_at,
+            finished_at: r.finished_at,
+            duration_ms: r.duration_ms,
+            stdout: r.stdout,
+            stderr: r.stderr,
+            output_truncated: r.output_truncated,
+        }
+    }
+}
+
+page_dto!(ExecutionResultPageDto, ExecutionResultDto);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OutputStreamDto {
+    Stdout,
+    Stderr,
+}
+
+impl From<OutputStream> for OutputStreamDto {
+    fn from(stream: OutputStream) -> Self {
+        match stream {
+            OutputStream::Stdout => Self::Stdout,
+            OutputStream::Stderr => Self::Stderr,
+        }
+    }
+}
+
+/// Événement du flux SSE d'une exécution. Le champ `type` est aussi le nom de l'événement SSE.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ExecutionEventDto {
+    /// État de chaque machine à l'ouverture du flux.
+    Snapshot { results: Vec<ExecutionResultDto> },
+    /// Morceau de sortie.
+    Output {
+        machine_id: Uuid,
+        seq: u64,
+        stream: OutputStreamDto,
+        data: String,
+    },
+    /// Fin d'exécution sur une machine.
+    Finished {
+        machine_id: Uuid,
+        status: ResultStatusDto,
+        exit_code: Option<i32>,
+        failure_reason: Option<String>,
+        duration_ms: u64,
+        output_truncated: bool,
+    },
+    /// Le flux a pris du retard et perdu des messages : relire les résultats.
+    Lagged { missed: u64 },
+    /// Toutes les machines ont terminé ; le flux se ferme.
+    End,
+}
+
+impl ExecutionEventDto {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Snapshot { .. } => "snapshot",
+            Self::Output { .. } => "output",
+            Self::Finished { .. } => "finished",
+            Self::Lagged { .. } => "lagged",
+            Self::End => "end",
+        }
+    }
+}
+
+/// Machines à qui l'annulation a été envoyée.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct CancelledExecutionDto {
+    pub notified: Vec<Uuid>,
+}
+
+// ---------------------------------------------------------------- journaux d'événements
+
+/// Journal à lire.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EventLogNameDto {
+    Application,
+    System,
+    /// Exige la capacité distincte `read_security_log` (lot 3 critère 5).
+    Security,
+    Setup,
+    /// Canal applicatif, nommé par le paramètre `channel`.
+    Channel,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EventLevelDto {
+    Critical,
+    Error,
+    Warning,
+    Information,
+    Verbose,
+}
+
+impl From<EventLevel> for EventLevelDto {
+    fn from(level: EventLevel) -> Self {
+        match level {
+            EventLevel::Critical => Self::Critical,
+            EventLevel::Error => Self::Error,
+            EventLevel::Warning => Self::Warning,
+            EventLevel::Information => Self::Information,
+            EventLevel::Verbose => Self::Verbose,
+        }
+    }
+}
+
+impl From<EventLevelDto> for EventLevel {
+    fn from(level: EventLevelDto) -> Self {
+        match level {
+            EventLevelDto::Critical => Self::Critical,
+            EventLevelDto::Error => Self::Error,
+            EventLevelDto::Warning => Self::Warning,
+            EventLevelDto::Information => Self::Information,
+            EventLevelDto::Verbose => Self::Verbose,
+        }
+    }
+}
+
+/// Requête d'une page de journal. Les listes sont séparées par des virgules.
+#[derive(Debug, Clone, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct EventLogParams {
+    pub log: EventLogNameDto,
+    /// Nom du canal quand `log=channel`, ex. `Microsoft-Windows-PowerShell/Operational`.
+    pub channel: Option<String>,
+    /// Niveaux, ex. `critical,error`.
+    pub levels: Option<String>,
+    /// Sources (fournisseurs), ex. `Service Control Manager,Disk`.
+    pub providers: Option<String>,
+    /// Identifiants d'événement, ex. `7036,41`.
+    pub event_ids: Option<String>,
+    /// Début de la plage (RFC 3339).
+    pub since: Option<String>,
+    /// Fin de la plage (RFC 3339).
+    pub until: Option<String>,
+    /// Taille de page demandée ; l'agent la borne à son maximum.
+    pub page_size: Option<u32>,
+    /// Curseur rendu par la page précédente (`next_cursor`).
+    pub cursor: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ExportFormatDto {
+    Csv,
+    Json,
+}
+
+/// Export d'un journal : mêmes filtres qu'une page, toutes les pages jusqu'à `max_records`.
+#[derive(Debug, Clone, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct EventLogExportParams {
+    pub format: ExportFormatDto,
+    pub log: EventLogNameDto,
+    pub channel: Option<String>,
+    pub levels: Option<String>,
+    pub providers: Option<String>,
+    pub event_ids: Option<String>,
+    pub since: Option<String>,
+    pub until: Option<String>,
+    /// Nombre maximal d'événements exportés (borné par la configuration du serveur).
+    pub max_records: Option<u32>,
+}
+
+/// Un événement, avec ses champs d'origine.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct EventRecordDto {
+    pub record_id: u64,
+    pub log: String,
+    pub provider: String,
+    pub event_id: u32,
+    pub level: EventLevelDto,
+    #[serde(with = "time::serde::rfc3339")]
+    pub time_created: OffsetDateTime,
+    pub computer: String,
+    pub user_sid: Option<String>,
+    pub task: Option<String>,
+    pub keywords: Option<String>,
+    pub message: Option<String>,
+    pub raw_xml: String,
+}
+
+impl From<EventRecord> for EventRecordDto {
+    fn from(r: EventRecord) -> Self {
+        Self {
+            record_id: r.record_id,
+            log: r.log,
+            provider: r.provider,
+            event_id: r.event_id,
+            level: r.level.into(),
+            time_created: r.time_created,
+            computer: r.computer,
+            user_sid: r.user_sid,
+            task: r.task,
+            keywords: r.keywords,
+            message: r.message,
+            raw_xml: r.raw_xml,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct EventLogPageDto {
+    pub records: Vec<EventRecordDto>,
+    /// Curseur de la page suivante (plus ancienne), absent à la fin du journal.
+    pub next_cursor: Option<u64>,
+    /// Taille de page réellement appliquée par l'agent.
+    pub page_size: u32,
+}
+
+// ---------------------------------------------------------------- audit
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OutcomeDto {
+    Success,
+    Failure,
+    Denied,
+}
+
+impl From<Outcome> for OutcomeDto {
+    fn from(outcome: Outcome) -> Self {
+        match outcome {
+            Outcome::Success => Self::Success,
+            Outcome::Failure => Self::Failure,
+            Outcome::Denied => Self::Denied,
+        }
+    }
+}
+
+impl From<OutcomeDto> for Outcome {
+    fn from(outcome: OutcomeDto) -> Self {
+        match outcome {
+            OutcomeDto::Success => Self::Success,
+            OutcomeDto::Failure => Self::Failure,
+            OutcomeDto::Denied => Self::Denied,
+        }
+    }
+}
+
+/// Entrée du journal d'audit.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct AuditEntryDto {
+    pub id: i64,
+    #[serde(with = "time::serde::rfc3339")]
+    pub occurred_at: OffsetDateTime,
+    /// `user`, `system` ou `agent`.
+    pub actor_kind: String,
+    pub actor_id: String,
+    pub action: String,
+    pub target_kind: Option<String>,
+    pub target_id: Option<String>,
+    pub outcome: OutcomeDto,
+    pub source_ip: Option<String>,
+    #[schema(value_type = Object)]
+    pub details: serde_json::Value,
+}
+
+impl From<AuditEntry> for AuditEntryDto {
+    fn from(e: AuditEntry) -> Self {
+        Self {
+            id: e.id,
+            occurred_at: e.occurred_at,
+            actor_kind: e.actor_kind,
+            actor_id: e.actor_id,
+            action: e.action,
+            target_kind: e.target_kind,
+            target_id: e.target_id,
+            outcome: e.outcome.into(),
+            source_ip: e.source_ip.map(|ip| ip.to_string()),
+            details: e.details,
+        }
+    }
+}
+
+page_dto!(AuditPageDto, AuditEntryDto);
+
+/// Filtres du journal d'audit.
+#[derive(Debug, Clone, Default, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct AuditQuery {
+    /// Action exacte (`machine.disable`) ou famille terminée par un point (`machine.`).
+    pub action: Option<String>,
+    pub actor_id: Option<String>,
+    pub target_kind: Option<String>,
+    pub target_id: Option<String>,
+    pub outcome: Option<OutcomeDto>,
+    /// Début (RFC 3339, inclus).
+    pub since: Option<String>,
+    /// Fin (RFC 3339, exclue).
+    pub until: Option<String>,
+    pub limit: Option<u32>,
+    pub offset: Option<u64>,
+}
+
+// ---------------------------------------------------------------- listes d'IP
+
+/// Entrée de la liste d'IP de l'organisation.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct IpEntryDto {
+    pub id: Uuid,
+    /// CIDR normalisé, ex. `198.51.100.0/24` ou `203.0.113.7/32`.
+    pub cidr: String,
+    pub label: String,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub expires_at: Option<OffsetDateTime>,
+    pub created_by: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    /// Faux si l'entrée a expiré.
+    pub active: bool,
+}
+
+impl From<IpEntry> for IpEntryDto {
+    fn from(e: IpEntry) -> Self {
+        let active = e.expires_at.is_none_or(|at| at > OffsetDateTime::now_utc());
+        Self {
+            id: e.id.0,
+            cidr: e.cidr.to_string(),
+            label: e.label,
+            expires_at: e.expires_at,
+            created_by: e.created_by,
+            created_at: e.created_at,
+            active,
+        }
+    }
+}
+
+/// Liste d'IP de l'organisation, avec ce qu'elle décide pour l'appelant.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct IpAllowlistDto {
+    pub items: Vec<IpEntryDto>,
+    pub next_offset: Option<u64>,
+    /// Faux si l'organisation n'a aucune entrée : la console n'est alors pas restreinte (à afficher
+    /// en clair, R11).
+    pub restricted: bool,
+    pub client_ip: String,
+}
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct NewIpEntryDto {
+    /// CIDR (`10.0.0.0/24`, `2001:db8::/32`) ou adresse seule ; bits d'hôte non nuls refusés.
+    pub cidr: String,
+    pub label: String,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub expires_at: Option<OffsetDateTime>,
+}
+
+/// Modification d'une entrée : seuls les champs présents changent. `clear_expiration` retire
+/// l'expiration.
+#[derive(Debug, Clone, Default, Deserialize, ToSchema)]
+pub struct IpEntryPatchDto {
+    pub label: Option<String>,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub expires_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub clear_expiration: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chaque_capacite_a_un_nom_stable() {
+        let names: Vec<String> = Capability::ALL
+            .into_iter()
+            .map(|c| {
+                serde_json::to_value(CapabilityDto::from(c))
+                    .expect("json")
+                    .as_str()
+                    .expect("chaîne")
+                    .to_owned()
+            })
+            .collect();
+        assert_eq!(names.len(), 16);
+        assert!(names.contains(&"read_security_log".to_owned()));
+        let mut unique = names.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(unique.len(), names.len());
+    }
+
+    #[test]
+    fn une_date_de_requete_se_lit_en_rfc3339() {
+        assert!(parse_time("since", Some("2026-11-26T10:00:00Z")).is_ok());
+        assert!(parse_time("since", Some("hier")).is_err());
+        assert_eq!(parse_time("since", None).ok(), Some(None));
+    }
+}

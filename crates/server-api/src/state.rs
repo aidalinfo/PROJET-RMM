@@ -1,0 +1,107 @@
+//! État partagé des gestionnaires : base, vérificateur de jetons, passerelle des agents,
+//! configuration.
+
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::time::Duration;
+
+use rmm_server_auth::{AuthError, Claims, JwksFetcher, JwksVerifier};
+use rmm_server_core::ip::TrustedProxies;
+use rmm_server_core::{AgentHub, Database};
+
+/// Vérification d'un jeton Better Auth, en objet (le vérificateur de `rmm-server-auth` est générique
+/// sur sa source de JWKS).
+pub trait TokenVerifier: Send + Sync + 'static {
+    fn verify<'a>(
+        &'a self,
+        token: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<Claims, AuthError>> + Send + 'a>>;
+}
+
+impl<F: JwksFetcher + 'static> TokenVerifier for JwksVerifier<F> {
+    fn verify<'a>(
+        &'a self,
+        token: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<Claims, AuthError>> + Send + 'a>> {
+        Box::pin(JwksVerifier::verify(self, token))
+    }
+}
+
+/// Configuration de l'API, fournie par le binaire.
+#[derive(Debug, Clone)]
+pub struct ApiConfig {
+    /// URL publique du plan agent (`wss://agents.<domaine>`), donnée à l'installation d'un agent.
+    pub agent_url: Option<String>,
+    /// Empreinte SHA-256 du certificat du plan agent, épinglée par l'agent (S3).
+    pub server_cert_fingerprint: Option<String>,
+    /// Délai de réponse d'un agent à une requête (page de journal d'événements).
+    pub agent_request_timeout: Duration,
+    /// Nombre maximal d'événements d'un export (lot 3 critère 4).
+    pub export_max_records: u32,
+}
+
+impl Default for ApiConfig {
+    fn default() -> Self {
+        Self {
+            agent_url: None,
+            server_cert_fingerprint: None,
+            agent_request_timeout: Duration::from_secs(30),
+            export_max_records: 10_000,
+        }
+    }
+}
+
+/// État de l'API. Clonable à faible coût.
+#[derive(Clone)]
+pub struct ApiState {
+    inner: Arc<Inner>,
+}
+
+struct Inner {
+    db: Database,
+    verifier: Arc<dyn TokenVerifier>,
+    hub: Arc<dyn AgentHub>,
+    trusted_proxies: TrustedProxies,
+    config: ApiConfig,
+}
+
+impl ApiState {
+    pub fn new(
+        db: Database,
+        verifier: Arc<dyn TokenVerifier>,
+        hub: Arc<dyn AgentHub>,
+        trusted_proxies: TrustedProxies,
+        config: ApiConfig,
+    ) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                db,
+                verifier,
+                hub,
+                trusted_proxies,
+                config,
+            }),
+        }
+    }
+
+    pub fn db(&self) -> &Database {
+        &self.inner.db
+    }
+
+    pub(crate) fn verifier(&self) -> &dyn TokenVerifier {
+        self.inner.verifier.as_ref()
+    }
+
+    pub fn hub(&self) -> &Arc<dyn AgentHub> {
+        &self.inner.hub
+    }
+
+    pub(crate) fn trusted_proxies(&self) -> &TrustedProxies {
+        &self.inner.trusted_proxies
+    }
+
+    pub fn config(&self) -> &ApiConfig {
+        &self.inner.config
+    }
+}

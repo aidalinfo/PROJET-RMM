@@ -18,6 +18,8 @@ path = "src/main.rs"
 
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+rmm-server-api = { path = "../server-api" }
+rmm-server-auth = { path = "../server-auth" }
 rmm-server-core = { path = "../server-core" }
 rmm-server-gateway = { path = "../server-gateway" }
 thiserror = "2"

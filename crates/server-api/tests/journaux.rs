@@ -1,0 +1,340 @@
+//! Journaux d'événements (lot 3) : filtres transmis à l'agent, pagination par curseur, droit
+//! distinct pour *Security* (critère 5) et lecture auditée (S8), export CSV et JSON avec les champs
+//! d'origine (critère 4), machine hors ligne.
+
+mod common;
+
+use axum::http::StatusCode;
+use common::*;
+use rmm_protocol::eventlog::{EventLevel, EventLogName, EventLogQuery};
+use rmm_protocol::messages::ServerMessage;
+use rmm_server_core::repo::machines::MachineStatus;
+use serde_json::Value;
+
+fn queries(app: &TestApp, fleet: &Fleet) -> Vec<EventLogQuery> {
+    app.hub
+        .sent_to(&fleet.agent())
+        .into_iter()
+        .filter_map(|m| match m {
+            ServerMessage::EventLogQuery { query, .. } => Some(query),
+            _ => None,
+        })
+        .collect()
+}
+
+fn seed(app: &TestApp, count: u64) {
+    let records = (1..=count)
+        .map(|id| {
+            let level = if id % 3 == 0 {
+                EventLevel::Error
+            } else {
+                EventLevel::Information
+            };
+            event_record(id, level, &format!("événement {id}, \"cité\""))
+        })
+        .collect();
+    app.hub.set_event_records(records);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_page_est_lue_chez_l_agent_avec_ses_filtres_et_son_curseur() {
+    let app = app().await;
+    let f = fleet(&app, "PC-01").await;
+    seed(&app, 120);
+    let token = app.token(&f.org, &random_user(), "viewer");
+    let id = f.machine.id;
+
+    let first = app
+        .get(
+            &format!(
+                "/machines/{id}/event-logs?log=system&levels=error,critical&providers=Disk,\
+                 Service%20Control%20Manager&event_ids=7036,41&since=2026-11-25T00:00:00Z&\
+                 until=2026-11-27T00:00:00Z&page_size=50"
+            ),
+            &token,
+        )
+        .await;
+    first.expect(StatusCode::OK);
+    let page = first.json();
+    assert_eq!(page["records"].as_array().expect("records").len(), 50);
+    assert_eq!(page["records"][0]["record_id"], 120);
+    assert_eq!(page["next_cursor"], 71);
+    assert_eq!(page["page_size"], 50);
+
+    let sent = queries(&app, &f);
+    assert_eq!(sent.len(), 1);
+    let query = &sent[0];
+    assert_eq!(query.log, EventLogName::System);
+    assert_eq!(query.page_size, 50);
+    assert_eq!(
+        query.filter.levels,
+        vec![EventLevel::Error, EventLevel::Critical]
+    );
+    assert_eq!(
+        query.filter.providers,
+        vec!["Disk", "Service Control Manager"]
+    );
+    assert_eq!(query.filter.event_ids, vec![7036, 41]);
+    assert!(query.filter.since.is_some() && query.filter.until.is_some());
+
+    let next = app
+        .get(
+            &format!("/machines/{id}/event-logs?log=system&page_size=50&cursor=71"),
+            &token,
+        )
+        .await;
+    next.expect(StatusCode::OK);
+    assert_eq!(next.json()["records"][0]["record_id"], 70);
+    assert_eq!(
+        queries(&app, &f)[1].cursor.map(|c| c.before_record_id),
+        Some(71)
+    );
+
+    // Une taille démesurée est bornée par l'agent (lot 3 critère 3).
+    let big = app
+        .get(
+            &format!("/machines/{id}/event-logs?log=application&page_size=50000"),
+            &token,
+        )
+        .await;
+    big.expect(StatusCode::OK);
+    assert!(big.json()["page_size"].as_u64().expect("taille") <= 1000);
+
+    // Canal applicatif.
+    let channel = app
+        .get(
+            &format!(
+                "/machines/{id}/event-logs?log=channel&channel=Microsoft-Windows-PowerShell/Operational"
+            ),
+            &token,
+        )
+        .await;
+    channel.expect(StatusCode::OK);
+    assert_eq!(
+        queries(&app, &f).last().expect("requête").log,
+        EventLogName::Channel("Microsoft-Windows-PowerShell/Operational".into())
+    );
+
+    // Filtres invalides : 400, rien n'est envoyé à l'agent.
+    let before = queries(&app, &f).len();
+    for bad in [
+        "log=system&levels=grave",
+        "log=system&event_ids=abc",
+        "log=system&since=hier",
+        "log=channel",
+        "log=system&channel=Autre",
+        "log=inconnu",
+    ] {
+        let resp = app
+            .get(&format!("/machines/{id}/event-logs?{bad}"), &token)
+            .await;
+        resp.expect(StatusCode::BAD_REQUEST);
+    }
+    assert_eq!(queries(&app, &f).len(), before);
+}
+
+/// Lot 3 critère 5 : *Security* exige un droit distinct, et chaque lecture est auditée.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn le_journal_security_exige_son_droit_et_sa_lecture_est_auditee() {
+    let app = app().await;
+    let f = fleet(&app, "PC-01").await;
+    seed(&app, 10);
+    let id = f.machine.id;
+    let uri = format!("/machines/{id}/event-logs?log=security");
+
+    for role in ["viewer", "technician"] {
+        let token = app.token(&f.org, &random_user(), role);
+        // Les autres journaux lui sont ouverts…
+        app.get(&format!("/machines/{id}/event-logs?log=system"), &token)
+            .await
+            .expect(StatusCode::OK);
+        // … pas Security, ni en lecture ni en export.
+        let resp = app.get(&uri, &token).await;
+        resp.expect(StatusCode::FORBIDDEN);
+        assert_eq!(resp.code(), "forbidden");
+        app.get(
+            &format!("/machines/{id}/event-logs/export?format=csv&log=security"),
+            &token,
+        )
+        .await
+        .expect(StatusCode::FORBIDDEN);
+    }
+    assert!(
+        queries(&app, &f)
+            .iter()
+            .all(|q| q.log != EventLogName::Security),
+        "aucune requête Security ne doit partir vers l'agent"
+    );
+
+    let admin = random_user();
+    let token = app.token(&f.org, &admin, "admin");
+    let resp = app.get(&uri, &token).await;
+    resp.expect(StatusCode::OK);
+    assert_eq!(
+        resp.json()["records"].as_array().expect("records").len(),
+        10
+    );
+
+    let audit = app
+        .db
+        .list_audit(&f.scope, rmm_server_core::PageRequest::first(200))
+        .await
+        .expect("audit")
+        .items;
+    let reads: Vec<_> = audit
+        .iter()
+        .filter(|e| e.action == "eventlog.security.read")
+        .collect();
+    let denied = reads
+        .iter()
+        .filter(|e| e.outcome == rmm_server_core::Outcome::Denied)
+        .count();
+    assert_eq!(denied, 4, "deux rôles × lecture et export refusés");
+    let success = reads
+        .iter()
+        .find(|e| e.outcome == rmm_server_core::Outcome::Success)
+        .expect("lecture réussie auditée");
+    assert_eq!(success.actor_id, admin);
+    assert_eq!(success.target_id.as_deref(), Some(id.to_string().as_str()));
+    assert_eq!(success.details["records"], 10);
+    assert_eq!(
+        success.source_ip.map(|ip| ip.to_string()).as_deref(),
+        Some(PEER)
+    );
+}
+
+/// Lot 3 critère 4 : export CSV et JSON avec les champs d'origine, audité.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn l_export_csv_et_json_garde_les_champs_d_origine() {
+    let app = app().await;
+    let f = fleet(&app, "PC-01").await;
+    seed(&app, 1_500);
+    let id = f.machine.id;
+    let token = app.token(&f.org, &random_user(), "technician");
+
+    let json = app
+        .get(
+            &format!("/machines/{id}/event-logs/export?format=json&log=system&max_records=1200"),
+            &token,
+        )
+        .await;
+    json.expect(StatusCode::OK);
+    assert!(
+        json.headers["content-type"]
+            .to_str()
+            .expect("type")
+            .starts_with("application/json")
+    );
+    assert!(
+        json.headers["content-disposition"]
+            .to_str()
+            .expect("disposition")
+            .contains("attachment; filename=\"PC-01-System.json\"")
+    );
+    let records: Vec<Value> = serde_json::from_slice(&json.body).expect("tableau JSON");
+    assert_eq!(records.len(), 1200, "deux pages de l'agent (1000 + 200)");
+    let first = &records[0];
+    for field in [
+        "record_id",
+        "log",
+        "provider",
+        "event_id",
+        "level",
+        "time_created",
+        "computer",
+        "message",
+        "raw_xml",
+    ] {
+        assert!(first.get(field).is_some(), "champ {field} absent");
+    }
+    assert_eq!(first["record_id"], 1500);
+    assert_eq!(
+        first["raw_xml"],
+        "<Event><System><EventRecordID>1500</EventRecordID></System></Event>"
+    );
+    let pages = queries(&app, &f);
+    assert_eq!(pages.len(), 2);
+    assert!(pages.iter().all(|q| q.page_size <= 1000));
+
+    let csv = app
+        .get(
+            &format!(
+                "/machines/{id}/event-logs/export?format=csv&log=system&levels=error&max_records=5"
+            ),
+            &token,
+        )
+        .await;
+    csv.expect(StatusCode::OK);
+    assert!(
+        csv.headers["content-type"]
+            .to_str()
+            .expect("type")
+            .starts_with("text/csv")
+    );
+    let text = csv.text();
+    let mut lines = text.split("\r\n");
+    assert_eq!(
+        lines.next(),
+        Some(
+            "record_id,log,provider,event_id,level,time_created,computer,user_sid,task,keywords,message,raw_xml"
+        )
+    );
+    let row = lines.next().expect("ligne");
+    assert!(
+        row.starts_with("1500,System,Service Control Manager,7036,"),
+        "{row}"
+    );
+    assert!(row.contains("\"événement 1500, \"\"cité\"\"\""), "{row}");
+    assert_eq!(text.matches("\r\n").count(), 6, "en-tête + 5 événements");
+
+    let audit = audit_actions(&app, &f.scope).await;
+    assert_eq!(
+        audit
+            .iter()
+            .filter(|(a, _, _)| a == "eventlog.export")
+            .count(),
+        2
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_machine_hors_ligne_est_signalee() {
+    let app = app().await;
+    let f = fleet(&app, "PC-01").await;
+    app.hub.set_online(f.agent(), false);
+    app.db
+        .set_machine_status(&f.scope, f.machine.id, MachineStatus::Offline, None)
+        .await
+        .expect("hors ligne");
+    let token = app.token(&f.org, &random_user(), "admin");
+    let resp = app
+        .get(
+            &format!("/machines/{}/event-logs?log=system", f.machine.id),
+            &token,
+        )
+        .await;
+    resp.expect(StatusCode::CONFLICT);
+    assert_eq!(resp.code(), "machine_offline");
+    // Lecture Security échouée : auditée comme échec.
+    let resp = app
+        .get(
+            &format!("/machines/{}/event-logs?log=security", f.machine.id),
+            &token,
+        )
+        .await;
+    resp.expect(StatusCode::CONFLICT);
+    let audit = app
+        .db
+        .list_audit(&f.scope, rmm_server_core::PageRequest::first(50))
+        .await
+        .expect("audit")
+        .items;
+    assert!(
+        audit.iter().any(|e| e.action == "eventlog.security.read"
+            && e.outcome == rmm_server_core::Outcome::Failure)
+    );
+}

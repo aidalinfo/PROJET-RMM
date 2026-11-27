@@ -1,0 +1,195 @@
+//! Machines : liste filtrée (P4), détail, inventaire, logiciels, désactivation, groupe.
+
+use axum::Json;
+use axum::http::StatusCode;
+use rmm_server_core::repo::machines::MachineFilter;
+use rmm_server_core::{GroupId, MachineId};
+use uuid::Uuid;
+
+use crate::auth::{ApiJson, ApiPath, ApiQuery, Need, need};
+use crate::dto::{
+    InventoryDto, MachineDto, MachinePageDto, MachineQuery, MoveMachineDto, PageQuery,
+    SoftwarePageDto, page_request,
+};
+use crate::error::{ApiError, ErrorBody};
+use crate::state::ApiState;
+
+type State = axum::extract::State<ApiState>;
+
+/// Machines de l'organisation, filtrées et paginées, triées par nom d'hôte.
+#[utoipa::path(
+    get,
+    path = "/machines",
+    tag = "machines",
+    params(MachineQuery),
+    responses((status = 200, body = MachinePageDto), (status = 403, body = ErrorBody))
+)]
+pub(crate) async fn list_machines(
+    Need(ctx, _): Need<need::ViewMachines>,
+    state: State,
+    ApiQuery(query): ApiQuery<MachineQuery>,
+) -> Result<Json<MachinePageDto>, ApiError> {
+    let filter = MachineFilter {
+        hostname_contains: query.q.filter(|q| !q.trim().is_empty()),
+        group_id: query.group_id.map(GroupId),
+        status: query.status.map(Into::into),
+        os_family: query.os.map(Into::into),
+        agent_version: query.agent_version,
+        include_disabled: query.include_disabled.unwrap_or(false),
+    };
+    let page = state
+        .db()
+        .list_machines(&ctx.scope, &filter, page_request(query.limit, query.offset))
+        .await?;
+    let total = state.db().count_machines(&ctx.scope, &filter).await?;
+    Ok(Json(MachinePageDto {
+        items: page.items.into_iter().map(MachineDto::from).collect(),
+        next_offset: page.next_offset,
+        total,
+    }))
+}
+
+/// Détail d'une machine.
+#[utoipa::path(
+    get,
+    path = "/machines/{id}",
+    tag = "machines",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, body = MachineDto), (status = 404, body = ErrorBody))
+)]
+pub(crate) async fn get_machine(
+    Need(ctx, _): Need<need::ViewMachines>,
+    state: State,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<MachineDto>, ApiError> {
+    let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
+    Ok(Json(machine.into()))
+}
+
+/// Retire la machine du parc (audité).
+#[utoipa::path(
+    delete,
+    path = "/machines/{id}",
+    tag = "machines",
+    params(("id" = Uuid, Path)),
+    responses((status = 204), (status = 404, body = ErrorBody))
+)]
+pub(crate) async fn delete_machine(
+    Need(ctx, _): Need<need::ManageMachines>,
+    state: State,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<StatusCode, ApiError> {
+    state.db().delete_machine(&ctx.scope, MachineId(id)).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Dernier inventaire complet.
+#[utoipa::path(
+    get,
+    path = "/machines/{id}/inventory",
+    tag = "machines",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, body = InventoryDto), (status = 404, body = ErrorBody))
+)]
+pub(crate) async fn get_inventory(
+    Need(ctx, _): Need<need::ViewMachines>,
+    state: State,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<InventoryDto>, ApiError> {
+    let inventory = state.db().get_inventory(&ctx.scope, MachineId(id)).await?;
+    Ok(Json(inventory.into()))
+}
+
+/// Logiciels installés sur la machine.
+#[utoipa::path(
+    get,
+    path = "/machines/{id}/software",
+    tag = "machines",
+    params(("id" = Uuid, Path), PageQuery),
+    responses((status = 200, body = SoftwarePageDto), (status = 404, body = ErrorBody))
+)]
+pub(crate) async fn list_machine_software(
+    Need(ctx, _): Need<need::ViewMachines>,
+    state: State,
+    ApiPath(id): ApiPath<Uuid>,
+    ApiQuery(query): ApiQuery<PageQuery>,
+) -> Result<Json<SoftwarePageDto>, ApiError> {
+    // Machine d'une autre organisation : 404, et non une liste vide.
+    let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
+    let page = state
+        .db()
+        .list_machine_software(
+            &ctx.scope,
+            machine.id,
+            page_request(query.limit, query.offset),
+        )
+        .await?;
+    Ok(Json(SoftwarePageDto::from_page(page)))
+}
+
+/// Désactive la machine : son agent est refusé à sa prochaine connexion (audité).
+#[utoipa::path(
+    post,
+    path = "/machines/{id}/disable",
+    tag = "machines",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, body = MachineDto), (status = 404, body = ErrorBody))
+)]
+pub(crate) async fn disable_machine(
+    Need(ctx, _): Need<need::ManageMachines>,
+    state: State,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<MachineDto>, ApiError> {
+    set_disabled(&ctx.scope, &state, MachineId(id), true).await
+}
+
+/// Réactive la machine (audité).
+#[utoipa::path(
+    post,
+    path = "/machines/{id}/enable",
+    tag = "machines",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, body = MachineDto), (status = 404, body = ErrorBody))
+)]
+pub(crate) async fn enable_machine(
+    Need(ctx, _): Need<need::ManageMachines>,
+    state: State,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<MachineDto>, ApiError> {
+    set_disabled(&ctx.scope, &state, MachineId(id), false).await
+}
+
+async fn set_disabled(
+    scope: &rmm_server_core::OrgScope,
+    state: &ApiState,
+    id: MachineId,
+    disabled: bool,
+) -> Result<Json<MachineDto>, ApiError> {
+    state.db().set_machine_disabled(scope, id, disabled).await?;
+    let machine = state.db().get_machine(scope, id).await?;
+    Ok(Json(machine.into()))
+}
+
+/// Range la machine dans un autre groupe de l'organisation (audité).
+#[utoipa::path(
+    put,
+    path = "/machines/{id}/group",
+    tag = "machines",
+    params(("id" = Uuid, Path)),
+    request_body = MoveMachineDto,
+    responses((status = 200, body = MachineDto), (status = 404, body = ErrorBody))
+)]
+pub(crate) async fn move_machine(
+    Need(ctx, _): Need<need::ManageMachines>,
+    state: State,
+    ApiPath(id): ApiPath<Uuid>,
+    ApiJson(body): ApiJson<MoveMachineDto>,
+) -> Result<Json<MachineDto>, ApiError> {
+    let id = MachineId(id);
+    state
+        .db()
+        .move_machine_to_group(&ctx.scope, id, GroupId(body.group_id))
+        .await?;
+    let machine = state.db().get_machine(&ctx.scope, id).await?;
+    Ok(Json(machine.into()))
+}

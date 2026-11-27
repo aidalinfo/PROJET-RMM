@@ -1,0 +1,13 @@
+//! Points d'entrée, par ressource. Chaque gestionnaire prend d'abord [`crate::auth::Need`] (chaîne
+//! de l'annexe C.7 et capacité exigée), puis ses paramètres et son corps.
+
+pub(crate) mod audit;
+pub(crate) mod enrollment;
+pub(crate) mod eventlogs;
+pub(crate) mod executions;
+pub(crate) mod groups;
+pub(crate) mod ip_allowlist;
+pub(crate) mod machines;
+pub(crate) mod me;
+pub(crate) mod scripts;
+pub(crate) mod software;

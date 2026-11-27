@@ -1,0 +1,411 @@
+//! Exécutions de scripts sur une sélection de machines (lot 2, annexe C.6, mode « tâche
+//! ponctuelle »).
+//!
+//! - Le contexte d'exécution est **obligatoire** dans la requête (lot 2 critère 4).
+//! - Une machine hors ligne est signalée et **pas** mise en file (lot 2 critère 5) : marquée hors
+//!   ligne à la création si la base la voit hors ligne, ou dès que la passerelle refuse l'envoi.
+//! - Le suivi en direct est un flux SSE alimenté par [`rmm_server_core::AgentHub::subscribe`],
+//!   **filtré par organisation**, par exécution et par machine visée.
+
+use std::collections::HashSet;
+use std::convert::Infallible;
+
+use axum::Json;
+use axum::http::StatusCode;
+use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::response::{IntoResponse, Response};
+use rmm_protocol::command::{CommandStatus, RunCommand, Shell};
+use rmm_protocol::ids::JobId;
+use rmm_protocol::messages::{AgentMessage, ServerMessage};
+use rmm_server_core::repo::commands::{
+    CommandResult, MAX_STORED_OUTPUT_BYTES, NewCommandJob, ResultStatus,
+};
+use rmm_server_core::{AgentEvent, AuditEvent, MachineId, OrgId, OrgScope, Outcome, ScriptId};
+use serde_json::json;
+use tokio::sync::{broadcast, mpsc};
+use tokio_stream::wrappers::ReceiverStream;
+use uuid::Uuid;
+
+use crate::auth::{ApiJson, ApiPath, ApiQuery, Need, need};
+use crate::dto::{
+    CancelledExecutionDto, CreatedExecutionDto, ExecutionDto, ExecutionEventDto, ExecutionPageDto,
+    ExecutionResultDto, ExecutionResultPageDto, NewExecutionDto, PageQuery, ResultStatusDto,
+    page_request,
+};
+use crate::error::{ApiError, ErrorBody};
+use crate::state::ApiState;
+
+type State = axum::extract::State<ApiState>;
+
+/// Exécutions de l'organisation, de la plus récente à la plus ancienne.
+#[utoipa::path(
+    get,
+    path = "/executions",
+    tag = "exécutions",
+    params(PageQuery),
+    responses((status = 200, body = ExecutionPageDto), (status = 403, body = ErrorBody))
+)]
+pub(crate) async fn list_executions(
+    Need(ctx, _): Need<need::ViewMachines>,
+    state: State,
+    ApiQuery(query): ApiQuery<PageQuery>,
+) -> Result<Json<ExecutionPageDto>, ApiError> {
+    let page = state
+        .db()
+        .list_command_jobs(&ctx.scope, page_request(query.limit, query.offset))
+        .await?;
+    Ok(Json(ExecutionPageDto::from_page(page)))
+}
+
+/// Lance un script sur une sélection de machines (audité : auteur, shell, contexte, empreinte du
+/// script, machines hors ligne).
+#[utoipa::path(
+    post,
+    path = "/executions",
+    tag = "exécutions",
+    request_body = NewExecutionDto,
+    responses(
+        (status = 201, body = CreatedExecutionDto),
+        (status = 400, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+        (status = 422, body = ErrorBody)
+    )
+)]
+pub(crate) async fn create_execution(
+    Need(ctx, _): Need<need::RunCommands>,
+    state: State,
+    ApiJson(body): ApiJson<NewExecutionDto>,
+) -> Result<(StatusCode, Json<CreatedExecutionDto>), ApiError> {
+    let (shell, script, script_id) = match (body.script_id, body.script) {
+        (Some(_), Some(_)) => {
+            return Err(ApiError::invalid("script et script_id sont exclusifs"));
+        }
+        (None, None) => return Err(ApiError::invalid("script ou script_id attendu")),
+        (None, Some(script)) => {
+            let shell = body
+                .shell
+                .ok_or_else(|| ApiError::invalid("shell attendu avec un script en clair"))?;
+            (shell.into(), script, None)
+        }
+        (Some(id), None) => {
+            let stored = state.db().get_script(&ctx.scope, ScriptId(id)).await?;
+            if body
+                .shell
+                .is_some_and(|shell| stored.shell != Shell::from(shell))
+            {
+                return Err(ApiError::invalid("shell différent de celui du script"));
+            }
+            (stored.shell, stored.body, Some(stored.id))
+        }
+    };
+    let request = NewCommandJob {
+        shell,
+        context: body.context.into(),
+        script,
+        script_id,
+        timeout_secs: body.timeout_secs,
+        max_output_bytes: body.max_output_bytes.unwrap_or(MAX_STORED_OUTPUT_BYTES),
+        machines: body.machine_ids.into_iter().map(MachineId).collect(),
+    };
+    let created = state.db().create_command_job(&ctx.scope, request).await?;
+    let job = created.job;
+    let mut dispatched = Vec::new();
+    let mut offline = created.offline;
+    let mut undeliverable = Vec::new();
+    for machine_id in created.dispatch {
+        let machine = state.db().get_machine(&ctx.scope, machine_id).await?;
+        let order = ServerMessage::RunCommand(RunCommand {
+            job_id: job.id,
+            shell: job.shell,
+            context: job.context,
+            script: job.script.clone(),
+            timeout_secs: job.timeout_secs,
+            max_output_bytes: job.max_output_bytes,
+        });
+        match state.hub().send(&machine.agent_id, order) {
+            Ok(()) => dispatched.push(machine_id),
+            Err(error) => {
+                // Déconnectée depuis : signalée hors ligne, rien en file.
+                tracing::info!(%machine_id, %error, "ordre non remis");
+                state
+                    .db()
+                    .mark_command_offline(&ctx.scope, job.id, machine_id)
+                    .await?;
+                undeliverable.push(machine_id);
+            }
+        }
+    }
+    if !undeliverable.is_empty() {
+        state
+            .db()
+            .record_audit(
+                &ctx.scope,
+                AuditEvent::new("command.undeliverable")
+                    .target("command_job", job.id)
+                    .outcome(Outcome::Failure)
+                    .details(json!({ "offline": undeliverable })),
+            )
+            .await?;
+        offline.extend(undeliverable);
+        offline.sort();
+    }
+    let created = CreatedExecutionDto {
+        execution: job.into(),
+        dispatched: dispatched.into_iter().map(|m| m.0).collect(),
+        offline: offline.into_iter().map(|m| m.0).collect(),
+    };
+    Ok((StatusCode::CREATED, Json(created)))
+}
+
+/// Détail d'une exécution (auteur, shell, contexte, script).
+#[utoipa::path(
+    get,
+    path = "/executions/{id}",
+    tag = "exécutions",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, body = ExecutionDto), (status = 404, body = ErrorBody))
+)]
+pub(crate) async fn get_execution(
+    Need(ctx, _): Need<need::ViewMachines>,
+    state: State,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<ExecutionDto>, ApiError> {
+    let job = state.db().get_command_job(&ctx.scope, JobId(id)).await?;
+    Ok(Json(job.into()))
+}
+
+/// Résultat par machine : statut, code de retour, durée, sortie.
+#[utoipa::path(
+    get,
+    path = "/executions/{id}/results",
+    tag = "exécutions",
+    params(("id" = Uuid, Path), PageQuery),
+    responses((status = 200, body = ExecutionResultPageDto), (status = 404, body = ErrorBody))
+)]
+pub(crate) async fn list_execution_results(
+    Need(ctx, _): Need<need::ViewMachines>,
+    state: State,
+    ApiPath(id): ApiPath<Uuid>,
+    ApiQuery(query): ApiQuery<PageQuery>,
+) -> Result<Json<ExecutionResultPageDto>, ApiError> {
+    let job = state.db().get_command_job(&ctx.scope, JobId(id)).await?;
+    let page = state
+        .db()
+        .list_command_results(&ctx.scope, job.id, page_request(query.limit, query.offset))
+        .await?;
+    Ok(Json(ExecutionResultPageDto::from_page(page)))
+}
+
+fn is_terminal(status: ResultStatus) -> bool {
+    !matches!(status, ResultStatus::Pending | ResultStatus::Running)
+}
+
+async fn all_results(
+    state: &ApiState,
+    scope: &OrgScope,
+    job: JobId,
+) -> Result<Vec<CommandResult>, ApiError> {
+    let mut results = Vec::new();
+    let mut request = rmm_server_core::PageRequest::first(rmm_server_core::page::MAX_PAGE_SIZE);
+    loop {
+        let page = state.db().list_command_results(scope, job, request).await?;
+        results.extend(page.items);
+        match page.next_offset {
+            Some(offset) => {
+                request = rmm_server_core::PageRequest::new(request.limit(), offset);
+            }
+            None => return Ok(results),
+        }
+    }
+}
+
+/// Suivi en direct d'une exécution (Server-Sent Events). Événements `snapshot`, `output`,
+/// `finished`, `lagged`, puis `end` quand toutes les machines ont terminé.
+///
+/// Le flux ne porte que les messages des agents de l'organisation du jeton, pour cette exécution
+/// et ses machines.
+#[utoipa::path(
+    get,
+    path = "/executions/{id}/events",
+    tag = "exécutions",
+    params(("id" = Uuid, Path)),
+    responses(
+        (status = 200, content_type = "text/event-stream", body = ExecutionEventDto),
+        (status = 404, body = ErrorBody)
+    )
+)]
+pub(crate) async fn execution_events(
+    Need(ctx, _): Need<need::ViewMachines>,
+    state: State,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Response, ApiError> {
+    let job = state.db().get_command_job(&ctx.scope, JobId(id)).await?;
+    // Abonné avant de lire l'état : rien ne se perd entre les deux (un doublon est possible, la
+    // console garde le dernier état par machine).
+    let events = state.hub().subscribe();
+    let results = all_results(&state, &ctx.scope, job.id).await?;
+    let filter = StreamFilter {
+        org: ctx.scope.org_id().clone(),
+        job: job.id,
+        targets: results.iter().map(|r| r.machine_id).collect(),
+        remaining: results
+            .iter()
+            .filter(|r| !is_terminal(r.status))
+            .map(|r| r.machine_id)
+            .collect(),
+    };
+    let snapshot = ExecutionEventDto::Snapshot {
+        results: results.into_iter().map(ExecutionResultDto::from).collect(),
+    };
+    let (tx, rx) = mpsc::channel(64);
+    tokio::spawn(relay(events, filter, snapshot, tx));
+    let stream = ReceiverStream::new(rx);
+    Ok(Sse::new(stream)
+        .keep_alive(KeepAlive::default())
+        .into_response())
+}
+
+/// Ce que le flux d'une exécution laisse passer.
+struct StreamFilter {
+    org: OrgId,
+    job: JobId,
+    targets: HashSet<MachineId>,
+    remaining: HashSet<MachineId>,
+}
+
+impl StreamFilter {
+    /// Traduit un message d'agent en événement du flux, s'il concerne cette exécution.
+    fn accept(&mut self, event: AgentEvent) -> Option<ExecutionEventDto> {
+        if event.org != self.org || !self.targets.contains(&event.machine) {
+            return None;
+        }
+        match event.message {
+            AgentMessage::CommandOutput(output) if output.job_id == self.job => {
+                Some(ExecutionEventDto::Output {
+                    machine_id: event.machine.0,
+                    seq: output.seq,
+                    stream: output.stream.into(),
+                    data: output.data,
+                })
+            }
+            AgentMessage::CommandFinished(finished) if finished.job_id == self.job => {
+                self.remaining.remove(&event.machine);
+                let (status, exit_code, failure_reason) = match finished.status {
+                    CommandStatus::Completed { exit_code } => {
+                        (ResultStatusDto::Completed, Some(exit_code), None)
+                    }
+                    CommandStatus::TimedOut => (ResultStatusDto::TimedOut, None, None),
+                    CommandStatus::Cancelled => (ResultStatusDto::Cancelled, None, None),
+                    CommandStatus::Failed { reason } => {
+                        (ResultStatusDto::Failed, None, Some(reason))
+                    }
+                };
+                Some(ExecutionEventDto::Finished {
+                    machine_id: event.machine.0,
+                    status,
+                    exit_code,
+                    failure_reason,
+                    duration_ms: finished.duration_ms,
+                    output_truncated: finished.output_truncated,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    fn done(&self) -> bool {
+        self.remaining.is_empty()
+    }
+}
+
+fn sse_event(event: &ExecutionEventDto) -> Event {
+    match Event::default().event(event.name()).json_data(event) {
+        Ok(sse) => sse,
+        Err(error) => {
+            tracing::error!(%error, "événement SSE non sérialisable");
+            Event::default().event("error")
+        }
+    }
+}
+
+/// Relaie les messages des agents vers le flux SSE jusqu'à la fin de l'exécution, la fermeture de
+/// la passerelle ou le départ du client.
+async fn relay(
+    mut events: broadcast::Receiver<AgentEvent>,
+    mut filter: StreamFilter,
+    snapshot: ExecutionEventDto,
+    tx: mpsc::Sender<Result<Event, Infallible>>,
+) {
+    if tx.send(Ok(sse_event(&snapshot))).await.is_err() {
+        return;
+    }
+    while !filter.done() {
+        let event = match events.recv().await {
+            Ok(event) => match filter.accept(event) {
+                Some(event) => event,
+                None => continue,
+            },
+            Err(broadcast::error::RecvError::Lagged(missed)) => {
+                ExecutionEventDto::Lagged { missed }
+            }
+            Err(broadcast::error::RecvError::Closed) => return,
+        };
+        if tx.send(Ok(sse_event(&event))).await.is_err() {
+            return;
+        }
+    }
+    if tx
+        .send(Ok(sse_event(&ExecutionEventDto::End)))
+        .await
+        .is_err()
+    {
+        tracing::debug!("client parti avant la fin du flux");
+    }
+}
+
+/// Interrompt l'exécution sur les machines où elle n'est pas terminée : l'agent termine le
+/// processus et ses enfants (audité).
+#[utoipa::path(
+    post,
+    path = "/executions/{id}/cancel",
+    tag = "exécutions",
+    params(("id" = Uuid, Path)),
+    responses((status = 202, body = CancelledExecutionDto), (status = 404, body = ErrorBody))
+)]
+pub(crate) async fn cancel_execution(
+    Need(ctx, _): Need<need::RunCommands>,
+    state: State,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<(StatusCode, Json<CancelledExecutionDto>), ApiError> {
+    let job = state.db().get_command_job(&ctx.scope, JobId(id)).await?;
+    let results = all_results(&state, &ctx.scope, job.id).await?;
+    let mut notified = Vec::new();
+    let mut unreachable = Vec::new();
+    for result in results.iter().filter(|r| !is_terminal(r.status)) {
+        let machine = state
+            .db()
+            .get_machine(&ctx.scope, result.machine_id)
+            .await?;
+        let order = ServerMessage::CancelCommand { job_id: job.id };
+        match state.hub().send(&machine.agent_id, order) {
+            Ok(()) => notified.push(result.machine_id),
+            Err(error) => {
+                tracing::info!(machine_id = %result.machine_id, %error, "annulation non remise");
+                unreachable.push(result.machine_id);
+            }
+        }
+    }
+    state
+        .db()
+        .record_audit(
+            &ctx.scope,
+            AuditEvent::new("command.cancel")
+                .target("command_job", job.id)
+                .details(json!({ "notified": notified, "unreachable": unreachable })),
+        )
+        .await?;
+    let body = CancelledExecutionDto {
+        notified: notified.into_iter().map(|m| m.0).collect(),
+    };
+    Ok((StatusCode::ACCEPTED, Json(body)))
+}

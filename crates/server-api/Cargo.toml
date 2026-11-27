@@ -1,0 +1,42 @@
+[package]
+name = "rmm-server-api"
+description = "API de la console : plan opérateur cloisonné par organisation, contrat OpenAPI généré"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Serveur seulement (Linux) : ce crate n'est pas vérifié pour les cibles Windows.
+[dependencies]
+rmm-protocol = { path = "../protocol" }
+rmm-server-auth = { path = "../server-auth" }
+rmm-server-core = { path = "../server-core" }
+axum = { version = "0.8", default-features = false, features = [
+  "http1",
+  "json",
+  "query",
+  "tokio",
+  "matched-path",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+time = { version = "0.3", features = ["serde", "serde-well-known", "formatting", "parsing", "macros"] }
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+tracing = "0.1"
+utoipa = { version = "5", features = ["axum_extras", "uuid", "time"] }
+utoipa-axum = "0.2"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[dev-dependencies]
+base64 = "0.22"
+ed25519-dalek = { version = "2.2", features = ["rand_core"] }
+http-body-util = "0.1"
+rand_core = { version = "0.6", features = ["getrandom"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tower = { version = "0.5", features = ["util"] }
+
+[lints]
+workspace = true

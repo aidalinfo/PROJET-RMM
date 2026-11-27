@@ -1,0 +1,557 @@
+//! Outils communs aux tests HTTP de l'API.
+//!
+//! Les tests qui touchent PostgreSQL sont `#[ignore = "…"]` : compilés et vérifiés par clippy dans le
+//! job `rust`, **exécutés** dans le job `rust-db` (`cargo test -p rmm-server-api -- --ignored`). Sans
+//! `DATABASE_URL`, ils échouent : jamais de réussite à vide. Chaque test crée ses propres
+//! organisations (identifiants aléatoires).
+//!
+//! - Jetons : signés par une clé Ed25519 de test, vérifiés par le vrai `JwksVerifier` contre un
+//!   `StaticJwks` (Better Auth lui-même est éprouvé ailleurs : ADR 0002).
+//! - Agents : [`FakeHub`], passerelle en mémoire (agents en ligne, ordres reçus, pages de journal,
+//!   messages diffusés).
+#![allow(dead_code)]
+
+use std::collections::HashSet;
+use std::net::{IpAddr, SocketAddr};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use axum::Router;
+use axum::body::{Body, Bytes};
+use axum::extract::ConnectInfo;
+use axum::http::{HeaderMap, Method, Request, StatusCode};
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use ed25519_dalek::{Signer, SigningKey};
+use http_body_util::BodyExt;
+use rand_core::OsRng;
+use rmm_protocol::eventlog::{EventCursor, EventLevel, EventLogPage, EventRecord, MAX_PAGE_SIZE};
+use rmm_protocol::handshake::{AgentInfo, Arch, OsFamily};
+use rmm_protocol::ids::AgentId;
+use rmm_protocol::inventory::Inventory;
+use rmm_protocol::messages::{AgentMessage, ServerMessage};
+use rmm_server_api::{ApiConfig, ApiState};
+use rmm_server_auth::{JwksVerifier, StaticJwks, VerifierConfig};
+use rmm_server_core::hub::ReplyFuture;
+use rmm_server_core::ip::TrustedProxies;
+use rmm_server_core::repo::enrollment::NewEnrollmentToken;
+use rmm_server_core::repo::groups::{ConsentMode, MachineGroup};
+use rmm_server_core::repo::machines::{Machine, MachineStatus};
+use rmm_server_core::{
+    AgentEvent, AgentHub, Database, DatabaseConfig, DispatchError, OrgId, OrgScope,
+};
+use serde_json::{Value, json};
+use time::OffsetDateTime;
+use tokio::sync::broadcast;
+use tower::ServiceExt as _;
+use uuid::Uuid;
+
+pub const DB: &str = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)";
+pub const ISS: &str = "https://console.rmm.test";
+pub const AUD: &str = "rmm-server";
+/// IP des requêtes de test (pair TCP direct).
+pub const PEER: &str = "203.0.113.10";
+/// Proxy inverse déclaré de confiance dans [`app_with_proxy`].
+pub const PROXY: &str = "10.0.0.10";
+
+pub async fn database() -> Database {
+    let url = std::env::var("DATABASE_URL").expect(
+        "DATABASE_URL absent : ces tests tournent dans le job rust-db (services: [postgres])",
+    );
+    let config = DatabaseConfig::new(url, 5).expect("DATABASE_URL valide");
+    Database::connect(&config)
+        .await
+        .expect("connexion et migrations")
+}
+
+pub fn ip(text: &str) -> IpAddr {
+    text.parse().expect("adresse de test")
+}
+
+pub fn random_org() -> OrgId {
+    OrgId::new(format!("org{}", Uuid::new_v4().simple())).expect("org")
+}
+
+pub fn random_user() -> String {
+    format!("usr{}", Uuid::new_v4().simple())
+}
+
+pub fn random_key() -> [u8; 32] {
+    let mut key = [0u8; 32];
+    key[..16].copy_from_slice(Uuid::new_v4().as_bytes());
+    key[16..].copy_from_slice(Uuid::new_v4().as_bytes());
+    key
+}
+
+// ---------------------------------------------------------------- passerelle simulée
+
+/// Passerelle des agents en mémoire.
+pub struct FakeHub {
+    online: Mutex<HashSet<AgentId>>,
+    sent: Mutex<Vec<(AgentId, ServerMessage)>>,
+    records: Mutex<Vec<EventRecord>>,
+    tx: broadcast::Sender<AgentEvent>,
+}
+
+impl FakeHub {
+    pub fn new() -> Arc<Self> {
+        let (tx, _) = broadcast::channel(256);
+        Arc::new(Self {
+            online: Mutex::new(HashSet::new()),
+            sent: Mutex::new(Vec::new()),
+            records: Mutex::new(Vec::new()),
+            tx,
+        })
+    }
+
+    pub fn set_online(&self, agent: AgentId, online: bool) {
+        let mut set = self.online.lock().expect("verrou");
+        if online {
+            set.insert(agent);
+        } else {
+            set.remove(&agent);
+        }
+    }
+
+    /// Ordres reçus par l'agent, dans l'ordre.
+    pub fn sent_to(&self, agent: &AgentId) -> Vec<ServerMessage> {
+        self.sent
+            .lock()
+            .expect("verrou")
+            .iter()
+            .filter(|(to, _)| to == agent)
+            .map(|(_, message)| message.clone())
+            .collect()
+    }
+
+    pub fn sent_count(&self) -> usize {
+        self.sent.lock().expect("verrou").len()
+    }
+
+    /// Journal servi par tous les agents, trié du plus récent au plus ancien.
+    pub fn set_event_records(&self, mut records: Vec<EventRecord>) {
+        records.sort_by_key(|r| std::cmp::Reverse(r.record_id));
+        *self.records.lock().expect("verrou") = records;
+    }
+
+    /// Diffuse un message d'agent à tous les abonnés.
+    pub fn emit(&self, event: AgentEvent) {
+        self.tx.send(event).expect("au moins un abonné au flux");
+    }
+
+    fn page(&self, page_size: u32, cursor: Option<EventCursor>) -> EventLogPage {
+        let size = page_size.clamp(1, MAX_PAGE_SIZE) as usize;
+        let records = self.records.lock().expect("verrou");
+        let after: Vec<&EventRecord> = records
+            .iter()
+            .filter(|r| cursor.is_none_or(|c| r.record_id < c.before_record_id))
+            .collect();
+        let page: Vec<EventRecord> = after.iter().take(size).map(|r| (*r).clone()).collect();
+        let next_cursor = (after.len() > size).then(|| EventCursor {
+            before_record_id: page.last().map_or(0, |r| r.record_id),
+        });
+        EventLogPage {
+            records: page,
+            next_cursor,
+            page_size: u32::try_from(size).unwrap_or(MAX_PAGE_SIZE),
+        }
+    }
+}
+
+impl AgentHub for FakeHub {
+    fn is_online(&self, agent: &AgentId) -> bool {
+        self.online.lock().expect("verrou").contains(agent)
+    }
+
+    fn send(&self, agent: &AgentId, message: ServerMessage) -> Result<(), DispatchError> {
+        if !self.is_online(agent) {
+            return Err(DispatchError::Offline);
+        }
+        self.sent.lock().expect("verrou").push((*agent, message));
+        Ok(())
+    }
+
+    fn request(
+        &self,
+        agent: &AgentId,
+        message: ServerMessage,
+        _timeout: Duration,
+    ) -> ReplyFuture<'_> {
+        let agent = *agent;
+        Box::pin(async move {
+            if !self.is_online(&agent) {
+                return Err(DispatchError::Offline);
+            }
+            self.sent
+                .lock()
+                .expect("verrou")
+                .push((agent, message.clone()));
+            match message {
+                ServerMessage::EventLogQuery { request_id, query } => {
+                    Ok(AgentMessage::EventLogPage {
+                        request_id,
+                        page: self.page(query.page_size, query.cursor),
+                    })
+                }
+                _ => Err(DispatchError::NotARequest),
+            }
+        })
+    }
+
+    fn subscribe(&self) -> broadcast::Receiver<AgentEvent> {
+        self.tx.subscribe()
+    }
+}
+
+pub fn event_record(record_id: u64, level: EventLevel, message: &str) -> EventRecord {
+    EventRecord {
+        record_id,
+        log: "System".into(),
+        provider: "Service Control Manager".into(),
+        event_id: 7036,
+        level,
+        time_created: OffsetDateTime::UNIX_EPOCH + time::Duration::seconds(record_id as i64),
+        computer: "PC-01".into(),
+        user_sid: None,
+        task: None,
+        keywords: None,
+        message: Some(message.into()),
+        raw_xml: format!(
+            "<Event><System><EventRecordID>{record_id}</EventRecordID></System></Event>"
+        ),
+    }
+}
+
+// ---------------------------------------------------------------- application
+
+pub struct TestApp {
+    pub router: Router,
+    pub db: Database,
+    pub hub: Arc<FakeHub>,
+    key: SigningKey,
+}
+
+pub struct Resp {
+    pub status: StatusCode,
+    pub headers: HeaderMap,
+    pub body: Bytes,
+}
+
+impl Resp {
+    pub fn json(&self) -> Value {
+        serde_json::from_slice(&self.body).unwrap_or_else(|_| {
+            panic!(
+                "corps JSON attendu ({}) : {}",
+                self.status,
+                String::from_utf8_lossy(&self.body)
+            )
+        })
+    }
+
+    pub fn text(&self) -> String {
+        String::from_utf8_lossy(&self.body).into_owned()
+    }
+
+    pub fn code(&self) -> String {
+        self.json()["code"].as_str().unwrap_or_default().to_owned()
+    }
+
+    #[track_caller]
+    pub fn expect(&self, status: StatusCode) -> &Self {
+        assert_eq!(self.status, status, "corps : {}", self.text());
+        self
+    }
+}
+
+pub async fn app() -> TestApp {
+    app_with(TrustedProxies::default()).await
+}
+
+pub async fn app_with_proxy() -> TestApp {
+    app_with(TrustedProxies::parse(PROXY).expect("proxy")).await
+}
+
+async fn app_with(trusted: TrustedProxies) -> TestApp {
+    let db = database().await;
+    let key = SigningKey::generate(&mut OsRng);
+    let jwks = json!({
+        "keys": [{
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "alg": "EdDSA",
+            "kid": "test",
+            "x": URL_SAFE_NO_PAD.encode(key.verifying_key().as_bytes()),
+        }]
+    })
+    .to_string();
+    let verifier = JwksVerifier::new(StaticJwks::new(jwks), VerifierConfig::new(ISS, AUD));
+    let hub = FakeHub::new();
+    let config = ApiConfig {
+        agent_url: Some("wss://agents.rmm.test".into()),
+        server_cert_fingerprint: Some("sha256:00ff".into()),
+        agent_request_timeout: Duration::from_secs(5),
+        export_max_records: 2_500,
+    };
+    let state = ApiState::new(db.clone(), Arc::new(verifier), hub.clone(), trusted, config);
+    TestApp {
+        router: rmm_server_api::router(state),
+        db,
+        hub,
+        key,
+    }
+}
+
+impl TestApp {
+    /// Jeton signé avec la charge utile donnée.
+    pub fn sign(&self, payload: &Value) -> String {
+        let header = json!({ "alg": "EdDSA", "kid": "test" });
+        let input = format!(
+            "{}.{}",
+            URL_SAFE_NO_PAD.encode(header.to_string()),
+            URL_SAFE_NO_PAD.encode(payload.to_string())
+        );
+        let signature = self.key.sign(input.as_bytes());
+        format!("{input}.{}", URL_SAFE_NO_PAD.encode(signature.to_bytes()))
+    }
+
+    pub fn payload(org: Option<&OrgId>, user: &str, role: Option<&str>) -> Value {
+        let now = OffsetDateTime::now_utc().unix_timestamp();
+        json!({
+            "sub": user,
+            "email": format!("{user}@rmm.test"),
+            "role": "user",
+            "org_id": org.map(OrgId::as_str),
+            "org_role": role,
+            "iss": ISS,
+            "aud": AUD,
+            "iat": now,
+            "exp": now + 900,
+        })
+    }
+
+    /// Jeton d'un utilisateur `user`, de rôle `role` dans `org`.
+    pub fn token(&self, org: &OrgId, user: &str, role: &str) -> String {
+        self.sign(&Self::payload(Some(org), user, Some(role)))
+    }
+
+    pub async fn call(&self, method: Method, uri: &str, token: &str, body: Option<Value>) -> Resp {
+        self.call_from(ip(PEER), &[], method, uri, Some(token), body)
+            .await
+    }
+
+    pub async fn get(&self, uri: &str, token: &str) -> Resp {
+        self.call(Method::GET, uri, token, None).await
+    }
+
+    pub async fn post(&self, uri: &str, token: &str, body: Value) -> Resp {
+        self.call(Method::POST, uri, token, Some(body)).await
+    }
+
+    /// Requête depuis le pair `peer`, avec des en-têtes `X-Forwarded-For` éventuels.
+    pub async fn call_from(
+        &self,
+        peer: IpAddr,
+        forwarded_for: &[&str],
+        method: Method,
+        uri: &str,
+        token: Option<&str>,
+        body: Option<Value>,
+    ) -> Resp {
+        let response = self
+            .send(peer, forwarded_for, method, uri, token, body)
+            .await;
+        let status = response.status();
+        let headers = response.headers().clone();
+        let body = tokio::time::timeout(Duration::from_secs(20), response.into_body().collect())
+            .await
+            .expect("corps de réponse dans le délai")
+            .expect("corps de réponse")
+            .to_bytes();
+        Resp {
+            status,
+            headers,
+            body,
+        }
+    }
+
+    /// Requête dont on garde la réponse en flux (SSE).
+    pub async fn send(
+        &self,
+        peer: IpAddr,
+        forwarded_for: &[&str],
+        method: Method,
+        uri: &str,
+        token: Option<&str>,
+        body: Option<Value>,
+    ) -> axum::response::Response {
+        let mut builder = Request::builder().method(method).uri(uri);
+        if let Some(token) = token {
+            builder = builder.header("authorization", format!("Bearer {token}"));
+        }
+        for value in forwarded_for {
+            builder = builder.header("x-forwarded-for", *value);
+        }
+        let body = match body {
+            Some(json) => {
+                builder = builder.header("content-type", "application/json");
+                Body::from(json.to_string())
+            }
+            None => Body::empty(),
+        };
+        let mut request = builder.body(body).expect("requête");
+        request
+            .extensions_mut()
+            .insert(ConnectInfo(SocketAddr::new(peer, 40_000)));
+        self.router
+            .clone()
+            .oneshot(request)
+            .await
+            .expect("le routeur répond toujours")
+    }
+}
+
+// ---------------------------------------------------------------- parc
+
+/// Organisation avec un groupe et une machine en ligne (en base et dans la passerelle).
+pub struct Fleet {
+    pub org: OrgId,
+    pub scope: OrgScope,
+    pub group: MachineGroup,
+    pub machine: Machine,
+}
+
+impl Fleet {
+    pub fn agent(&self) -> AgentId {
+        self.machine.agent_id
+    }
+}
+
+pub fn agent_info(hostname: &str) -> AgentInfo {
+    AgentInfo {
+        agent_version: "0.1.0".into(),
+        os: OsFamily::Windows,
+        arch: Arch::X86_64,
+        hostname: hostname.into(),
+        os_version: "24H2".into(),
+        capabilities: Vec::new(),
+    }
+}
+
+pub fn inventory(hostname: &str, software: &[(&str, &str)]) -> Inventory {
+    let software: Vec<Value> = software
+        .iter()
+        .map(|(name, version)| json!({ "name": name, "version": version }))
+        .collect();
+    serde_json::from_value(json!({
+        "collected_at": "2026-11-26T10:00:00Z",
+        "hostname": hostname,
+        "domain": "CLIENT",
+        "os": {
+            "family": "windows",
+            "name": "Windows 11 Pro",
+            "version": "24H2",
+            "build": "26100.2314",
+            "arch": "x86_64"
+        },
+        "hardware": {
+            "cpu_model": "Processeur de test",
+            "cpu_cores": 4,
+            "cpu_threads": 8,
+            "memory_bytes": 17179869184u64
+        },
+        "network": [{ "name": "Ethernet", "addresses": ["192.168.1.20"] }],
+        "software": software
+    }))
+    .expect("inventaire de test")
+}
+
+/// Enrôle `count` machines dans `group` (jeton à usages multiples), en ligne.
+pub async fn enroll(
+    app: &TestApp,
+    scope: &OrgScope,
+    group: &MachineGroup,
+    hostnames: &[String],
+) -> Vec<Machine> {
+    let (_, secret) = app
+        .db
+        .create_enrollment_token(
+            scope,
+            NewEnrollmentToken {
+                group_id: group.id,
+                label: format!("jeton {}", group.name),
+                valid_for: time::Duration::hours(1),
+                max_uses: u32::try_from(hostnames.len()).expect("nombre"),
+            },
+        )
+        .await
+        .expect("jeton");
+    let mut machines = Vec::new();
+    for hostname in hostnames {
+        let session = app
+            .db
+            .enroll_agent(secret.expose(), &random_key(), &agent_info(hostname))
+            .await
+            .expect("enrôlement");
+        app.db
+            .set_machine_status(scope, session.machine.id, MachineStatus::Online, None)
+            .await
+            .expect("en ligne");
+        app.hub.set_online(session.machine.agent_id, true);
+        let machine = app
+            .db
+            .get_machine(scope, session.machine.id)
+            .await
+            .expect("machine");
+        machines.push(machine);
+    }
+    machines
+}
+
+pub async fn fleet(app: &TestApp, hostname: &str) -> Fleet {
+    let org = random_org();
+    let scope = OrgScope::system_for(org.clone(), "test");
+    let group = app
+        .db
+        .create_group(&scope, &format!("Groupe {hostname}"), ConsentMode::Prompt)
+        .await
+        .expect("groupe");
+    let machine = enroll(app, &scope, &group, &[hostname.to_owned()])
+        .await
+        .pop()
+        .expect("machine");
+    Fleet {
+        org,
+        scope,
+        group,
+        machine,
+    }
+}
+
+/// Actions du journal d'audit de l'organisation (portée système, sans passer par l'API).
+pub async fn audit_actions(
+    app: &TestApp,
+    scope: &OrgScope,
+) -> Vec<(String, String, Option<String>)> {
+    app.db
+        .list_audit(scope, rmm_server_core::PageRequest::first(200))
+        .await
+        .expect("audit")
+        .items
+        .into_iter()
+        .map(|e| (e.action, e.actor_id, e.source_ip.map(|ip| ip.to_string())))
+        .collect()
+}
+
+/// Opérations `(MÉTHODE, chemin)` du contrat OpenAPI.
+pub fn openapi_operations() -> HashSet<(String, String)> {
+    let spec: Value = serde_json::from_str(&rmm_server_api::openapi_json()).expect("contrat JSON");
+    let mut ops = HashSet::new();
+    for (path, item) in spec["paths"].as_object().expect("paths") {
+        for method in ["get", "post", "put", "patch", "delete"] {
+            if item.get(method).is_some() {
+                ops.insert((method.to_uppercase(), path.clone()));
+            }
+        }
+    }
+    ops
+}

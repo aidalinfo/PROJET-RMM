@@ -1,0 +1,132 @@
+//! API consommée par la console (plan opérateur, CDC §7.6), montée par le binaire sous `/api/v1`
+//! sur l'écouteur opérateur.
+//!
+//! - Chaque requête suit la chaîne de l'annexe C.7 : voir [`auth`].
+//! - Le contrat OpenAPI est produit **depuis ce code** ([`openapi`]) ; le fichier engagé
+//!   `packages/api-client/openapi.json` est comparé à chaque CI (test `openapi`), et le client
+//!   TypeScript `@rmm/api-client` en est généré (CDC §4.7.1).
+//! - Toute route est déclarée par `routes!` (utoipa-axum) : elle entre ainsi à la fois dans le
+//!   routeur et dans le contrat, et le test d'étanchéité C3 compare la liste des routes du contrat à
+//!   celles qu'il a éprouvées.
+//!
+//! Le serveur doit être servi avec `into_make_service_with_connect_info::<SocketAddr>()` : sans
+//! l'adresse du pair, la liste d'IP ne peut pas s'appliquer et toute requête est refusée.
+
+pub mod auth;
+pub mod dto;
+pub mod error;
+mod routes;
+pub mod state;
+
+use axum::Router;
+use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
+use utoipa::{Modify, OpenApi};
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
+pub use error::{ApiError, ErrorBody};
+pub use state::{ApiConfig, ApiState, TokenVerifier};
+
+#[derive(OpenApi)]
+#[openapi(
+    info(
+        title = "RMM — API de la console",
+        description = "Plan opérateur : chaque requête porte un jeton Better Auth (organisation \
+                       active), passe la liste d'IP de l'organisation et le contrôle des capacités."
+    ),
+    servers((url = "/api/v1")),
+    // Schémas cités seulement par des paramètres de requête : utoipa ne les collecte pas seul.
+    components(schemas(dto::EventLogNameDto, dto::ExportFormatDto)),
+    modifiers(&BearerAuth),
+    security(("bearer" = []))
+)]
+struct ApiDoc;
+
+struct BearerAuth;
+
+impl Modify for BearerAuth {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
+        let components = openapi.components.get_or_insert_with(Default::default);
+        components.add_security_scheme(
+            "bearer",
+            SecurityScheme::Http(
+                HttpBuilder::new()
+                    .scheme(HttpAuthScheme::Bearer)
+                    .bearer_format("JWT")
+                    .build(),
+            ),
+        );
+    }
+}
+
+fn api_router() -> OpenApiRouter<ApiState> {
+    use routes::{audit, enrollment, eventlogs, executions, groups, ip_allowlist, machines, me};
+    use routes::{scripts, software};
+    OpenApiRouter::with_openapi(ApiDoc::openapi())
+        .routes(routes!(me::get_me))
+        .routes(routes!(machines::list_machines))
+        .routes(routes!(machines::get_machine, machines::delete_machine))
+        .routes(routes!(machines::get_inventory))
+        .routes(routes!(machines::list_machine_software))
+        .routes(routes!(machines::disable_machine))
+        .routes(routes!(machines::enable_machine))
+        .routes(routes!(machines::move_machine))
+        .routes(routes!(eventlogs::read_event_log))
+        .routes(routes!(eventlogs::export_event_log))
+        .routes(routes!(software::search_software))
+        .routes(routes!(groups::list_groups, groups::create_group))
+        .routes(routes!(
+            groups::get_group,
+            groups::update_group,
+            groups::delete_group
+        ))
+        .routes(routes!(enrollment::list_tokens, enrollment::create_token))
+        .routes(routes!(enrollment::get_token))
+        .routes(routes!(enrollment::revoke_token))
+        .routes(routes!(enrollment::get_install_info))
+        .routes(routes!(
+            executions::list_executions,
+            executions::create_execution
+        ))
+        .routes(routes!(executions::get_execution))
+        .routes(routes!(executions::list_execution_results))
+        .routes(routes!(executions::execution_events))
+        .routes(routes!(executions::cancel_execution))
+        .routes(routes!(scripts::list_scripts, scripts::create_script))
+        .routes(routes!(
+            scripts::get_script,
+            scripts::update_script,
+            scripts::delete_script
+        ))
+        .routes(routes!(audit::list_audit))
+        .routes(routes!(
+            ip_allowlist::list_ip_entries,
+            ip_allowlist::create_ip_entry
+        ))
+        .routes(routes!(
+            ip_allowlist::get_ip_entry,
+            ip_allowlist::update_ip_entry,
+            ip_allowlist::delete_ip_entry
+        ))
+}
+
+/// Routeur de l'API, à monter sous `/api/v1` sur l'écouteur opérateur.
+pub fn router(state: ApiState) -> Router {
+    let (router, _) = api_router().split_for_parts();
+    router.with_state(state)
+}
+
+/// Contrat OpenAPI de l'API.
+pub fn openapi() -> utoipa::openapi::OpenApi {
+    let (_, openapi) = api_router().split_for_parts();
+    openapi
+}
+
+/// Contrat OpenAPI sérialisé tel qu'il est engagé dans `packages/api-client/openapi.json`.
+pub fn openapi_json() -> String {
+    let mut json = openapi()
+        .to_pretty_json()
+        .unwrap_or_else(|error| format!("{{\"error\": \"{error}\"}}"));
+    json.push('\n');
+    json
+}

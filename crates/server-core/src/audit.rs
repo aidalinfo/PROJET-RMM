@@ -28,7 +28,7 @@ pub enum Outcome {
 }
 
 impl Outcome {
-    fn as_str(self) -> &'static str {
+    pub fn as_str(self) -> &'static str {
         match self {
             Self::Success => "success",
             Self::Failure => "failure",
@@ -83,6 +83,20 @@ impl AuditEvent {
         self.details = details;
         self
     }
+}
+
+/// Filtres de lecture du journal. Tous facultatifs, combinés par « et ».
+#[derive(Debug, Clone, Default)]
+pub struct AuditFilter {
+    /// Action exacte (`machine.disable`) ou famille (`machine.` : toutes les actions qui commencent
+    /// ainsi).
+    pub action: Option<String>,
+    pub actor_id: Option<String>,
+    pub target_kind: Option<String>,
+    pub target_id: Option<String>,
+    pub outcome: Option<Outcome>,
+    pub since: Option<OffsetDateTime>,
+    pub until: Option<OffsetDateTime>,
 }
 
 /// Entrée lue dans le journal.
@@ -179,13 +193,46 @@ impl Database {
         scope: &OrgScope,
         page: PageRequest,
     ) -> Result<Page<AuditEntry>> {
+        self.list_audit_filtered(scope, &AuditFilter::default(), page)
+            .await
+    }
+
+    /// Journal de l'organisation de la portée, filtré, du plus récent au plus ancien.
+    pub async fn list_audit_filtered(
+        &self,
+        scope: &OrgScope,
+        filter: &AuditFilter,
+        page: PageRequest,
+    ) -> Result<Page<AuditEntry>> {
+        let action_prefix = filter
+            .action
+            .as_deref()
+            .filter(|a| a.ends_with('.'))
+            .map(|a| format!("{}%", crate::repo::machines::like_escape(a)));
+        let action_exact = filter.action.as_deref().filter(|a| !a.ends_with('.'));
         let rows: Vec<AuditRow> = sqlx::query_as(
             "SELECT id, organization_id, occurred_at, actor_kind, actor_id, action, target_kind, \
              target_id, outcome, host(source_ip) AS source_ip, details \
              FROM rmm.audit_log WHERE organization_id = $1 \
-             ORDER BY occurred_at DESC, id DESC LIMIT $2 OFFSET $3",
+             AND ($2::text IS NULL OR action = $2) \
+             AND ($3::text IS NULL OR action LIKE $3 ESCAPE '\\') \
+             AND ($4::text IS NULL OR actor_id = $4) \
+             AND ($5::text IS NULL OR target_kind = $5) \
+             AND ($6::text IS NULL OR target_id = $6) \
+             AND ($7::text IS NULL OR outcome = $7) \
+             AND ($8::timestamptz IS NULL OR occurred_at >= $8) \
+             AND ($9::timestamptz IS NULL OR occurred_at < $9) \
+             ORDER BY occurred_at DESC, id DESC LIMIT $10 OFFSET $11",
         )
         .bind(scope.org_id().as_str())
+        .bind(action_exact)
+        .bind(action_prefix)
+        .bind(filter.actor_id.as_deref())
+        .bind(filter.target_kind.as_deref())
+        .bind(filter.target_id.as_deref())
+        .bind(filter.outcome.map(Outcome::as_str))
+        .bind(filter.since)
+        .bind(filter.until)
         .bind(page.sql_limit())
         .bind(page.sql_offset())
         .fetch_all(self.pool())

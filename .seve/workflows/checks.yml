@@ -57,6 +57,10 @@ jobs:
       - name: Tests base de données (server-gateway, server)
         outputs-files: ['target']
         run: cargo test -p rmm-server-gateway -p rmm-server --locked -- --ignored --nocapture
+      # API de la console : C3 au niveau HTTP, S14, matrice des droits, lots 2 et 3, audit, P4.
+      - name: Tests base de données (server-api)
+        outputs-files: ['target']
+        run: cargo test -p rmm-server-api --locked -- --ignored
 
   node:
     runs-on: [linux]

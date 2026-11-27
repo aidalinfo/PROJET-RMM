@@ -382,6 +382,29 @@ impl Database {
         row.try_into()
     }
 
+    /// L'ordre n'a pas pu être remis à l'agent (déconnecté entre la création de l'ordre et l'envoi) :
+    /// le résultat encore `pending` passe `offline`. Rien n'est mis en file (lot 2 critère 5).
+    pub async fn mark_command_offline(
+        &self,
+        scope: &OrgScope,
+        job: JobId,
+        machine: MachineId,
+    ) -> Result<()> {
+        let done = sqlx::query(
+            "UPDATE rmm.command_results SET status = 'offline' \
+             WHERE organization_id = $1 AND job_id = $2 AND machine_id = $3 AND status = 'pending'",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(job.0)
+        .bind(machine.0)
+        .execute(self.pool())
+        .await?;
+        if done.rows_affected() == 0 {
+            return Err(Error::NotFound);
+        }
+        Ok(())
+    }
+
     /// L'agent a démarré l'exécution.
     pub async fn mark_command_running(
         &self,
