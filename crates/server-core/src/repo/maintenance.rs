@@ -23,6 +23,9 @@ use crate::scope::OrgScope;
 /// Durée maximale d'une fenêtre.
 pub const MAX_DURATION_MINUTES: u32 = 24 * 60;
 
+/// Type de l'événement inscrit au journal d'un déploiement dont la fenêtre a été supprimée.
+pub const WINDOW_DELETED_EVENT: &str = "window_deleted";
+
 /// Jours de la semaine, du lundi (0) au dimanche (6).
 pub const DAY_NAMES: [&str; 7] = [
     "monday",
@@ -344,6 +347,9 @@ impl Database {
 
     /// Supprime une fenêtre. Refusé ([`Error::Conflict`]) tant qu'un déploiement **actif** s'y
     /// rattache ; les déploiements terminés la perdent (ils gardent le reste de leur historique).
+    /// Chacun reçoit dans son journal un événement [`WINDOW_DELETED_EVENT`] : sa relance est
+    /// ensuite refusée ([`Database::retry_deployment`]), elle partirait sinon hors de toute
+    /// fenêtre.
     pub async fn delete_maintenance_window(
         &self,
         scope: &OrgScope,
@@ -363,6 +369,18 @@ impl Database {
                 "un déploiement actif utilise cette fenêtre de maintenance",
             ));
         }
+        sqlx::query(
+            "INSERT INTO rmm.deployment_events \
+             (organization_id, deployment_id, occurred_at, kind, message) \
+             SELECT organization_id, id, now(), $3, $4 FROM rmm.deployments \
+             WHERE organization_id = $1 AND maintenance_window_id = $2",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(id.0)
+        .bind(WINDOW_DELETED_EVENT)
+        .bind("fenêtre de maintenance supprimée : le déploiement ne peut plus être relancé")
+        .execute(tx.conn())
+        .await?;
         sqlx::query(
             "UPDATE rmm.deployments SET maintenance_window_id = NULL \
              WHERE organization_id = $1 AND maintenance_window_id = $2",

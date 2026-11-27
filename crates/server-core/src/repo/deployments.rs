@@ -36,6 +36,7 @@ use crate::db::Database;
 use crate::error::{Error, Result, unexpected};
 use crate::ids::{GroupId, MachineId, MaintenanceWindowId, PackageVersionId};
 use crate::page::{Page, PageRequest};
+use crate::repo::maintenance::WINDOW_DELETED_EVENT;
 use crate::repo::packages::{PackageKind, sha256_from_db};
 use crate::repo::{agent_key, clean_name, parse_os_family};
 use crate::scope::{OrgId, OrgScope};
@@ -1105,7 +1106,8 @@ impl Database {
 
     /// Relance un déploiement (lot 5 critère 2) : seules les machines en échec ou hors ligne
     /// repartent ; celles qui ont réussi **ne sont pas réinstallées**. Rend le nombre de machines
-    /// relancées. Une échéance passée est repoussée (`expires_at`, ou 24 h).
+    /// relancées. Une échéance passée est repoussée (`expires_at`, ou 24 h). Refusé
+    /// ([`Error::Conflict`]) si sa fenêtre de maintenance a été supprimée depuis.
     pub async fn retry_deployment(
         &self,
         scope: &OrgScope,
@@ -1126,6 +1128,21 @@ impl Database {
         let (status, start_at, current_expiry) = row.ok_or(Error::NotFound)?;
         if DeploymentStatus::parse(&status)? == DeploymentStatus::Cancelled {
             return Err(Error::Conflict("déploiement annulé : créez-en un nouveau"));
+        }
+        // Sa fenêtre de maintenance a été supprimée : relancé, il partirait à toute heure.
+        let window_deleted: Option<i32> = sqlx::query_scalar(
+            "SELECT 1 FROM rmm.deployment_events \
+             WHERE organization_id = $1 AND deployment_id = $2 AND kind = $3 LIMIT 1",
+        )
+        .bind(org)
+        .bind(id.0)
+        .bind(WINDOW_DELETED_EVENT)
+        .fetch_optional(tx.conn())
+        .await?;
+        if window_deleted.is_some() {
+            return Err(Error::Conflict(
+                "fenêtre de maintenance supprimée : créez un nouveau déploiement",
+            ));
         }
         let new_expiry = match expires_at {
             Some(at) => at,
@@ -1244,12 +1261,21 @@ impl Database {
 
     // ------------------------------------------------------------------ planificateur
 
-    /// Système (planificateur) : déploiements actifs, toutes organisations, avec leur
-    /// organisation.
+    /// Système (planificateur) : déploiements à parcourir, toutes organisations, avec leur
+    /// organisation : les actifs, et les annulés qui ont encore des installations en cours. Une
+    /// annulation n'interrompt pas une installation déjà partie ; si son résultat ne revient
+    /// jamais, le passage la clôt à son échéance ([`Database::expire_overdue_targets`]) et rend sa
+    /// place du plafond global ([`Database::scheduler_running_targets`]), qu'elle garderait sinon
+    /// pour toujours. Les annulés viennent en premier : les places qu'ils rendent servent aux
+    /// actifs dès ce passage.
     pub async fn scheduler_active_deployments(&self) -> Result<Vec<(OrgId, DeploymentId)>> {
         let rows: Vec<(String, Uuid)> = sqlx::query_as(
-            "SELECT organization_id, id FROM rmm.deployments \
-             WHERE status IN ('scheduled', 'running') ORDER BY created_at, id",
+            "SELECT d.organization_id, d.id FROM rmm.deployments d \
+             WHERE d.status IN ('scheduled', 'running') \
+             OR (d.status = 'cancelled' AND EXISTS (SELECT 1 FROM rmm.deployment_targets t \
+               WHERE t.organization_id = d.organization_id AND t.deployment_id = d.id \
+               AND t.status = 'running')) \
+             ORDER BY d.status = 'cancelled' DESC, d.created_at, d.id",
         )
         .fetch_all(self.pool())
         .await?;

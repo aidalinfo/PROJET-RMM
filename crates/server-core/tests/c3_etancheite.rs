@@ -17,7 +17,7 @@ use rmm_protocol::package::WindowsUpdate;
 use rmm_server_core::ip::IpDecision;
 use rmm_server_core::repo::commands::NewCommandJob;
 use rmm_server_core::repo::deployments::{
-    DeploymentPayload, DeploymentTargets, NewDeployment, TargetClaim, TargetOutcome,
+    DeploymentPayload, DeploymentTargets, NewDeployment, TargetClaim, TargetOutcome, TargetStatus,
 };
 use rmm_server_core::repo::enrollment::NewEnrollmentToken;
 use rmm_server_core::repo::groups::{ConsentMode, GroupUpdate};
@@ -415,6 +415,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         &db,
         (&a, &agent_a.scope),
         (machine_a, machine_b),
+        agent_b.machine.agent_id,
         &lot5_b,
         &mut covered,
     )
@@ -628,6 +629,24 @@ async fn lot5_resources_of_b(db: &Database, b: &OrgScope, machine_b: MachineId) 
         )
         .await
         .expect("déploiement B");
+    // La cible de B est réservée (`running`) : sans cela, les fonctions qui exigent une
+    // installation en cours (relâche, étape, issue, échéance) échoueraient pour une autre raison
+    // que le filtre d'organisation, et leurs assertions passeraient à vide.
+    let claimed = db
+        .claim_targets(
+            b,
+            deployment.id,
+            &[TargetClaim {
+                machine_id: machine_b,
+                download_token_hash: None,
+            }],
+            10,
+            now,
+            now + Duration::hours(1),
+        )
+        .await
+        .expect("réservation B");
+    assert_eq!(claimed, vec![machine_b]);
     db.store_pending_updates(b, machine_b, &[windows_update("upd-b")], now)
         .await
         .expect("correctifs B");
@@ -639,11 +658,13 @@ async fn lot5_resources_of_b(db: &Database, b: &OrgScope, machine_b: MachineId) 
     }
 }
 
-/// `scopes` : propriétaire de A et agent de A ; `machines` : machine de A et machine de B.
+/// `scopes` : propriétaire de A et agent de A ; `machines` : machine de A et machine de B ;
+/// `agent_b` : la vraie clé de l'agent de B (seul le filtre d'organisation doit arrêter A).
 async fn lot5_a_reaches_nothing_of_b(
     db: &Database,
     (a, agent_a): (&OrgScope, &OrgScope),
     (machine_a, machine_b): (MachineId, MachineId),
+    agent_b: AgentId,
     b: &Lot5B,
     covered: &mut BTreeSet<&'static str>,
 ) {
@@ -854,14 +875,8 @@ async fn lot5_a_reaches_nothing_of_b(
             "release_target",
         );
         assert_not_found(
-            db.record_target_stage(
-                scope,
-                b.deployment,
-                machine_b,
-                AgentId::from_public_key(&[0; 32]),
-                "installing",
-            )
-            .await,
+            db.record_target_stage(scope, b.deployment, machine_b, agent_b, "installing")
+                .await,
             "record_target_stage",
         );
         assert_not_found(
@@ -927,7 +942,16 @@ async fn lot5_b_is_intact(db: &Database, b: &OrgScope, machine_b: MachineId, res
         .await
         .expect("déploiement B");
     assert!(deployment.status.is_active());
-    assert_eq!(deployment.counts.pending, 1);
+    assert_eq!(deployment.counts.running, 1);
+    // La cible réservée de B est intacte : ni relâchée, ni avancée, ni close, ni échue.
+    let target = db
+        .get_deployment_target(b, res.deployment, machine_b)
+        .await
+        .expect("cible B");
+    assert_eq!(target.status, TargetStatus::Running);
+    assert_eq!(target.attempts, 1);
+    assert!(target.stage.is_none());
+    assert!(target.failure_reason.is_none());
     let updates = db
         .pending_updates(b, machine_b)
         .await

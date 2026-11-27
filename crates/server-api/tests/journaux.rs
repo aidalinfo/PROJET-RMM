@@ -205,6 +205,83 @@ async fn le_journal_security_exige_son_droit_et_sa_lecture_est_auditee() {
     );
 }
 
+/// Lot 3 critère 5 : un canal libre qui nomme le journal *Security* (casse, blancs) est ce journal :
+/// même droit, même audit, et l'agent ne reçoit jamais de canal libre qu'il ramènerait à Security.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_canal_libre_nommant_security_exige_le_meme_droit() {
+    let app = app().await;
+    let f = fleet(&app, "PC-01").await;
+    seed(&app, 10);
+    let id = f.machine.id;
+    let variants = ["security", "SECURITY", "%20Security%20", "Security"];
+
+    for role in ["viewer", "technician"] {
+        let token = app.token(&f.org, &random_user(), role);
+        for channel in variants {
+            let resp = app
+                .get(
+                    &format!("/machines/{id}/event-logs?log=channel&channel={channel}"),
+                    &token,
+                )
+                .await;
+            resp.expect(StatusCode::FORBIDDEN);
+            assert_eq!(resp.code(), "forbidden", "{role} {channel}");
+            app.get(
+                &format!(
+                    "/machines/{id}/event-logs/export?format=csv&log=channel&channel={channel}"
+                ),
+                &token,
+            )
+            .await
+            .expect(StatusCode::FORBIDDEN);
+        }
+    }
+    assert!(
+        queries(&app, &f).is_empty(),
+        "aucune requête ne doit partir vers l'agent"
+    );
+    let denied = app
+        .db
+        .list_audit(&f.scope, rmm_server_core::PageRequest::first(200))
+        .await
+        .expect("audit")
+        .items
+        .into_iter()
+        .filter(|e| {
+            e.action == "eventlog.security.read" && e.outcome == rmm_server_core::Outcome::Denied
+        })
+        .count();
+    assert_eq!(
+        denied,
+        2 * variants.len() * 2,
+        "rôles × variantes × lecture et export"
+    );
+
+    // Avec le droit : l'agent reçoit le journal Security, et la lecture est auditée.
+    let token = app.token(&f.org, &random_user(), "admin");
+    app.get(
+        &format!("/machines/{id}/event-logs?log=channel&channel=%20security"),
+        &token,
+    )
+    .await
+    .expect(StatusCode::OK);
+    let sent = queries(&app, &f);
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].log, EventLogName::Security);
+    let audit = app
+        .db
+        .list_audit(&f.scope, rmm_server_core::PageRequest::first(200))
+        .await
+        .expect("audit")
+        .items;
+    assert!(
+        audit.iter().any(|e| e.action == "eventlog.security.read"
+            && e.outcome == rmm_server_core::Outcome::Success),
+        "lecture réussie auditée"
+    );
+}
+
 /// Lot 3 critère 4 : export CSV et JSON avec les champs d'origine, audité.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]

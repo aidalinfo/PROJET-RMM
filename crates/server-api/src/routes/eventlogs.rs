@@ -4,7 +4,9 @@
 //! - La pagination est faite par l'agent (lot 3 critère 3) : une page ne dépasse jamais sa taille
 //!   maximale.
 //! - Le journal *Security* exige la capacité distincte `ReadSecurityLog` (lot 3 critère 5) ; chaque
-//!   lecture, réussie, échouée ou refusée, est auditée (S8).
+//!   lecture, réussie, échouée ou refusée, est auditée (S8). Un canal libre (`log=channel`) qui
+//!   nomme un journal standard, casse ignorée et blancs retirés, est ce journal : `channel=security`
+//!   est soumis au même droit et au même audit.
 //! - L'export (CSV ou JSON) garde les champs d'origine (lot 3 critère 4).
 
 use axum::Json;
@@ -53,6 +55,27 @@ fn split_list(value: Option<&str>) -> impl Iterator<Item = &str> {
         .filter(|item| !item.is_empty())
 }
 
+/// Journal standard que désigne un nom de canal libre, casse ignorée et blancs retirés. L'agent
+/// ramène un tel canal au journal standard : sans cette normalisation,
+/// `log=channel&channel=security` lirait le journal *Security* sans le droit `ReadSecurityLog` et
+/// sans audit (lot 3 critère 5). La comparaison couvre aussi les pliages Unicode (`ſ` → `S`,
+/// `K` → `k`).
+fn standard_log(name: &str) -> Option<EventLogName> {
+    let compact: String = name.chars().filter(|c| !c.is_whitespace()).collect();
+    let (upper, lower) = (compact.to_uppercase(), compact.to_lowercase());
+    [
+        EventLogName::Application,
+        EventLogName::System,
+        EventLogName::Security,
+        EventLogName::Setup,
+    ]
+    .into_iter()
+    .find(|log| {
+        let channel = log.channel();
+        upper.eq_ignore_ascii_case(channel) || lower.eq_ignore_ascii_case(channel)
+    })
+}
+
 impl Selection<'_> {
     fn log_name(&self) -> Result<EventLogName, ApiError> {
         let channel = self.channel.map(str::trim).filter(|c| !c.is_empty());
@@ -61,7 +84,7 @@ impl Selection<'_> {
                 if name.len() > 255 || name.chars().any(char::is_control) {
                     return Err(ApiError::invalid("channel : nom de canal invalide"));
                 }
-                Ok(EventLogName::Channel(name.to_owned()))
+                Ok(standard_log(name).unwrap_or_else(|| EventLogName::Channel(name.to_owned())))
             }
             (EventLogNameDto::Channel, None) => {
                 Err(ApiError::invalid("channel attendu avec log=channel"))
@@ -533,6 +556,49 @@ mod tests {
         assert_eq!(
             channel.log_name().expect("canal").channel(),
             "Microsoft-Windows-PowerShell/Operational"
+        );
+    }
+
+    #[test]
+    fn un_canal_libre_qui_nomme_un_journal_standard_devient_ce_journal() {
+        let named = |name: &'static str| Selection {
+            log: EventLogNameDto::Channel,
+            channel: Some(name),
+            levels: None,
+            providers: None,
+            event_ids: None,
+            since: None,
+            until: None,
+        };
+        for name in [
+            "Security",
+            "security",
+            "SECURITY",
+            " Security ",
+            "Sec urity",
+            "\u{17f}ecurity",
+        ] {
+            assert_eq!(
+                named(name).log_name().expect("journal"),
+                EventLogName::Security,
+                "{name:?}"
+            );
+        }
+        assert_eq!(
+            named("application").log_name().expect("journal"),
+            EventLogName::Application
+        );
+        assert_eq!(
+            named("SYSTEM").log_name().expect("journal"),
+            EventLogName::System
+        );
+        assert_eq!(
+            named(" setup").log_name().expect("journal"),
+            EventLogName::Setup
+        );
+        assert_eq!(
+            named("Security/Operational").log_name().expect("canal"),
+            EventLogName::Channel("Security/Operational".into())
         );
     }
 }

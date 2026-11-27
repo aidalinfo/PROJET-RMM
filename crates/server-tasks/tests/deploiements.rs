@@ -619,6 +619,153 @@ async fn critere_5_le_plafond_global_borne_tous_les_deploiements_ensemble() {
     assert_eq!(scheduler.tick().await.expect("passage").dispatched, 0);
 }
 
+/// Un déploiement annulé pendant des installations dont le résultat ne revient jamais ne garde pas
+/// ses places du plafond global : elles sont libérées à l'échéance de résultat, et un déploiement
+/// d'une autre organisation démarre.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn critere_5_un_deploiement_annule_rend_ses_places_a_l_echeance() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    // Restes des tests précédents : échus à cette heure, ils sont clos avant la mesure.
+    scheduler(&db, &hub, &clock, config())
+        .tick()
+        .await
+        .expect("passage");
+    let already =
+        u32::try_from(db.scheduler_running_targets().await.expect("compte")).expect("compte");
+    let scheduler = scheduler(
+        &db,
+        &hub,
+        &clock,
+        SchedulerConfig {
+            max_running: already + 2,
+            ..config()
+        },
+    );
+    let cancelled = fleet(&db, &hub, 2).await;
+    let version = msi_package(&db, &cancelled.scope, &store, "Annulé", &content(64)).await;
+    let first = db
+        .create_deployment(
+            &cancelled.scope,
+            new_deployment(version.id, DeploymentTargets::Group(cancelled.group.id)),
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 2);
+    db.cancel_deployment(&cancelled.scope, first.id, clock.now_for_test())
+        .await
+        .expect("annulation");
+
+    let other = fleet(&db, &hub, 2).await;
+    let version = msi_package(&db, &other.scope, &store, "Suivant", &content(64)).await;
+    let second = db
+        .create_deployment(
+            &other.scope,
+            new_deployment(version.id, DeploymentTargets::Group(other.group.id)),
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    // Les installations annulées tournent encore : leurs places restent prises.
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 0);
+
+    // Aucun résultat ne revient ; l'échéance (600 s + 600 s de grâce) passe.
+    clock.set(AFTERNOON + time::Duration::minutes(30));
+    let report = scheduler.tick().await.expect("passage");
+    assert!(report.overdue >= 2, "{report:?}");
+    assert!(
+        statuses(&db, &cancelled, first.id)
+            .await
+            .values()
+            .all(|s| *s == TargetStatus::Failed),
+        "installations sans résultat closes en échec"
+    );
+    let current = db
+        .get_deployment(&cancelled.scope, first.id)
+        .await
+        .expect("lecture");
+    assert_eq!(current.status, DeploymentStatus::Cancelled);
+    assert_eq!(current.counts.running, 0);
+    assert_eq!(
+        (0..2)
+            .filter(|i| !installs(&hub, &other.agent(*i)).is_empty())
+            .count(),
+        2,
+        "le déploiement suivant a démarré"
+    );
+    let next = db
+        .get_deployment(&other.scope, second.id)
+        .await
+        .expect("lecture");
+    assert_eq!(next.counts.running, 2);
+}
+
+/// Une fenêtre de maintenance supprimée après la fin d'un déploiement : sa relance ne part jamais
+/// hors fenêtre, elle est refusée.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn la_relance_d_un_deploiement_dont_la_fenetre_est_supprimee_est_refusee() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(EVENING);
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let fleet = fleet(&db, &hub, 1).await;
+    let version = msi_package(&db, &fleet.scope, &store, "Fenêtre perdue", &content(64)).await;
+    let window = db
+        .create_maintenance_window(
+            &fleet.scope,
+            NewMaintenanceWindow {
+                name: "Nuit".into(),
+                rule: WindowRule {
+                    timezone: "Europe/Paris".into(),
+                    days_mask: 0x7f,
+                    start_minute: 22 * 60,
+                    duration_minutes: 60,
+                },
+            },
+        )
+        .await
+        .expect("fenêtre");
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            NewDeployment {
+                maintenance_window: Some(window.id),
+                max_attempts: Some(1),
+                ..new_deployment(version.id, DeploymentTargets::Group(fleet.group.id))
+            },
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
+    let event = package_result(&fleet, 0, deployment.id, failure(), Some(1603));
+    assert!(scheduler.handle_event(&event).await.expect("résultat"));
+    let done = db
+        .get_deployment(&fleet.scope, deployment.id)
+        .await
+        .expect("lecture");
+    assert_eq!(done.status, DeploymentStatus::Completed);
+
+    // Un déploiement terminé ne retient pas sa fenêtre…
+    db.delete_maintenance_window(&fleet.scope, window.id)
+        .await
+        .expect("suppression");
+    // … mais il ne peut plus être relancé : sans fenêtre, il partirait à toute heure (14 h).
+    clock.set(AFTERNOON + time::Duration::days(1));
+    let retry = db
+        .retry_deployment(&fleet.scope, deployment.id, None, clock.now_for_test())
+        .await;
+    assert!(matches!(retry, Err(Error::Conflict(_))), "{retry:?}");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 0);
+    assert_eq!(installs(&hub, &fleet.agent(0)).len(), 1);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
 async fn critere_5_le_debit_de_telechargement_est_plafonne_et_mesure() {
