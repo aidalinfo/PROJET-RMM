@@ -34,6 +34,13 @@ impl SystemError {
     }
 }
 
+/// Échec de la chaîne de capture portable (`rmm-desktop`), rapporté comme les autres.
+impl From<rmm_desktop::DesktopError> for SystemError {
+    fn from(error: rmm_desktop::DesktopError) -> Self {
+        Self::other(error.call, error.message)
+    }
+}
+
 #[cfg(windows)]
 impl SystemError {
     /// À partir d'une erreur du crate `windows`.

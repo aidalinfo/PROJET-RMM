@@ -2,7 +2,7 @@
 //! conversion en NV12 (YUV 4:2:0, BT.601 plage limitée, l'entrée des encodeurs H.264), zones
 //! modifiées entre deux images (repli JPEG). Portable, testé sous Linux.
 
-use super::geometry::Rect;
+use crate::geometry::Rect;
 
 /// Image BGRA, `width * 4` octets par ligne.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

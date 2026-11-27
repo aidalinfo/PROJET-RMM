@@ -1725,7 +1725,7 @@ name = "rmm-agent-windows"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "jpeg-encoder",
+ "rmm-desktop",
  "rmm-protocol",
  "roxmltree",
  "serde",
@@ -1757,6 +1757,17 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "zeroize",
+]
+
+[[package]]
+name = "rmm-desktop"
+version = "0.1.0"
+dependencies = [
+ "jpeg-encoder",
+ "rmm-protocol",
+ "serde_json",
+ "thiserror",
+ "tracing",
 ]
 
 [[package]]

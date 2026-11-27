@@ -76,14 +76,14 @@ fn mf(call: &'static str) -> impl Fn(windows::core::Error) -> SystemError {
 }
 
 /// Encodeurs H.264 disponibles : matériel d'abord, puis logiciel. Vide sans Media Foundation.
-pub(crate) fn h264_encoders() -> Vec<Box<dyn FrameEncoder>> {
+pub(crate) fn h264_encoders() -> Vec<Box<dyn FrameEncoder<SystemError>>> {
     // SAFETY : initialisation de Media Foundation pour le processus (jamais arrêtée : l'assistant
     // vit le temps d'une session).
     if let Err(error) = unsafe { MFStartup(MF_VERSION, MFSTARTUP_FULL) } {
         tracing::warn!(%error, "Media Foundation indisponible : repli JPEG");
         return Vec::new();
     }
-    let mut encoders: Vec<Box<dyn FrameEncoder>> = Vec::new();
+    let mut encoders: Vec<Box<dyn FrameEncoder<SystemError>>> = Vec::new();
     for (flags, hardware) in [
         (MFT_ENUM_FLAG_HARDWARE | MFT_ENUM_FLAG_SORTANDFILTER, true),
         (MFT_ENUM_FLAG_SYNCMFT | MFT_ENUM_FLAG_SORTANDFILTER, false),
@@ -570,7 +570,7 @@ impl Drop for MfH264 {
     }
 }
 
-impl FrameEncoder for MfH264 {
+impl FrameEncoder<SystemError> for MfH264 {
     fn info(&self) -> EncoderInfo {
         EncoderInfo {
             codec: VideoCodec::H264,

@@ -26,10 +26,10 @@ use rmm_protocol::desktop::{
 };
 use rmm_protocol::relay::RelayFrame;
 
-use super::geometry::{CaptureArea, Screen, capture_area};
-use super::pixels::Frame;
-use super::rate::{Pacer, RateControl};
-use crate::SystemError;
+use crate::DesktopError;
+use crate::geometry::{CaptureArea, Screen, capture_area};
+use crate::pixels::Frame;
+use crate::rate::{Pacer, RateControl};
 
 /// Période des mesures envoyées aux spectateurs.
 pub const STATS_PERIOD: Duration = Duration::from_secs(2);
@@ -53,8 +53,8 @@ pub struct Encoded {
     pub keyframe: bool,
 }
 
-/// Encodeur vidéo.
-pub trait FrameEncoder: Send {
+/// Encodeur vidéo. `E` : type d'erreur de la plateforme (qui sait reprendre un [`DesktopError`]).
+pub trait FrameEncoder<E = DesktopError>: Send {
     fn info(&self) -> EncoderInfo;
     /// Encode `frame` ; `keyframe` force une image clé. `Ok(None)` : rien à envoyer.
     fn encode(
@@ -63,7 +63,7 @@ pub trait FrameEncoder: Send {
         keyframe: bool,
         kbps: u32,
         fps: u8,
-    ) -> Result<Option<Encoded>, SystemError>;
+    ) -> Result<Option<Encoded>, E>;
 }
 
 /// Résultat d'une capture.
@@ -76,12 +76,12 @@ pub enum Captured {
 }
 
 /// Source des images.
-pub trait ScreenSource: Send {
-    /// Écrans du poste, numérotés ([`super::geometry::number_screens`]).
-    fn screens(&mut self) -> Result<Vec<Screen>, SystemError>;
+pub trait ScreenSource<E = DesktopError>: Send {
+    /// Écrans du poste, numérotés ([`crate::geometry::number_screens`]).
+    fn screens(&mut self) -> Result<Vec<Screen>, E>;
     /// Capture `area` dans `frame`, déjà dimensionnée à `width × height` pixels du poste (le coin
     /// haut gauche de la zone, dimensions paires).
-    fn capture(&mut self, area: &CaptureArea, frame: &mut Frame) -> Result<Captured, SystemError>;
+    fn capture(&mut self, area: &CaptureArea, frame: &mut Frame) -> Result<Captured, E>;
     /// Bureau Windows affiché ; la source bascule dessus s'il a changé.
     fn desktop(&mut self) -> DesktopKind;
 }
@@ -95,9 +95,9 @@ struct Window {
 }
 
 /// La chaîne de capture d'une session.
-pub struct Pipeline {
-    source: Box<dyn ScreenSource>,
-    encoders: Vec<Box<dyn FrameEncoder>>,
+pub struct Pipeline<E = DesktopError> {
+    source: Box<dyn ScreenSource<E>>,
+    encoders: Vec<Box<dyn FrameEncoder<E>>>,
     cpu: Box<dyn FnMut() -> u32 + Send>,
     input_seq: Arc<AtomicU32>,
     screens: Vec<Screen>,
@@ -116,18 +116,18 @@ pub struct Pipeline {
     capture_failures: u32,
 }
 
-impl Pipeline {
+impl<E: From<DesktopError> + std::fmt::Display> Pipeline<E> {
     /// `encoders` : par ordre de préférence (au moins un) ; `cpu` : charge CPU du processus en pour
     /// mille ; `input_seq` : dernière entrée injectée (fil des entrées).
     pub fn new(
-        mut source: Box<dyn ScreenSource>,
-        encoders: Vec<Box<dyn FrameEncoder>>,
+        mut source: Box<dyn ScreenSource<E>>,
+        encoders: Vec<Box<dyn FrameEncoder<E>>>,
         cpu: Box<dyn FnMut() -> u32 + Send>,
         input_seq: Arc<AtomicU32>,
         now: Instant,
-    ) -> Result<Self, SystemError> {
+    ) -> Result<Self, E> {
         if encoders.is_empty() {
-            return Err(SystemError::other("bureau distant", "aucun encodeur"));
+            return Err(DesktopError::other("bureau distant", "aucun encodeur").into());
         }
         let screens = source.screens()?;
         let selection = screens
@@ -227,7 +227,7 @@ impl Pipeline {
         &mut self,
         now: Instant,
         sink: &mut dyn FnMut(RelayFrame) -> bool,
-    ) -> Result<(), SystemError> {
+    ) -> Result<(), E> {
         if self
             .desktop_checked
             .is_none_or(|at| now.duration_since(at) >= DESKTOP_CHECK_PERIOD)
@@ -262,7 +262,7 @@ impl Pipeline {
         }
         let Some(area) = self.area else {
             self.refresh_screens();
-            return self.capture_failed(SystemError::other("capture", "aucun écran"));
+            return self.capture_failed(DesktopError::other("capture", "aucun écran").into());
         };
         let (width, height) = area.encoded_size();
         self.frame.resize(width * area.scale, height * area.scale);
@@ -284,7 +284,7 @@ impl Pipeline {
         };
         let encoded = loop {
             let Some(encoder) = self.encoders.first_mut() else {
-                return Err(SystemError::other("bureau distant", "aucun encodeur"));
+                return Err(DesktopError::other("bureau distant", "aucun encodeur").into());
             };
             match encoder.encode(
                 image,
@@ -338,7 +338,7 @@ impl Pipeline {
         Ok(())
     }
 
-    fn capture_failed(&mut self, error: SystemError) -> Result<(), SystemError> {
+    fn capture_failed(&mut self, error: E) -> Result<(), E> {
         self.capture_failures += 1;
         if self.capture_failures >= MAX_CAPTURE_FAILURES {
             return Err(error);
@@ -379,7 +379,7 @@ mod tests {
     use rmm_protocol::desktop::ALL_SCREENS;
 
     use super::*;
-    use crate::desktop::geometry::{Rect, number_screens};
+    use crate::geometry::{Rect, number_screens};
 
     /// Source programmable : chaque capture rend `next` (ou une erreur), sur le bureau `desktop`.
     struct FakeSource {
@@ -387,13 +387,13 @@ mod tests {
     }
 
     struct SourceState {
-        next: Result<Captured, SystemError>,
+        next: Result<Captured, DesktopError>,
         desktop: DesktopKind,
         captured: Vec<(Option<u8>, u32, u32)>,
     }
 
     impl ScreenSource for FakeSource {
-        fn screens(&mut self) -> Result<Vec<Screen>, SystemError> {
+        fn screens(&mut self) -> Result<Vec<Screen>, DesktopError> {
             Ok(number_screens(vec![
                 Screen {
                     index: 0,
@@ -414,7 +414,7 @@ mod tests {
             &mut self,
             area: &CaptureArea,
             frame: &mut Frame,
-        ) -> Result<Captured, SystemError> {
+        ) -> Result<Captured, DesktopError> {
             let mut state = self.state.lock().expect("état");
             state
                 .captured
@@ -449,9 +449,9 @@ mod tests {
             keyframe: bool,
             kbps: u32,
             _fps: u8,
-        ) -> Result<Option<Encoded>, SystemError> {
+        ) -> Result<Option<Encoded>, DesktopError> {
             if *self.fail.lock().expect("drapeau") {
-                return Err(SystemError::other("encodeur", "panne"));
+                return Err(DesktopError::other("encodeur", "panne"));
             }
             self.calls.lock().expect("appels").push((keyframe, kbps));
             Ok(Some(Encoded {
@@ -722,7 +722,7 @@ mod tests {
     #[test]
     fn une_capture_en_echec_est_retentee_sans_couper_la_session() {
         let mut h = harness();
-        h.source.lock().expect("état").next = Err(SystemError::other("capture", "accès perdu"));
+        h.source.lock().expect("état").next = Err(DesktopError::other("capture", "accès perdu"));
         assert!(videos(&step(&mut h, 0, true)).is_empty());
         h.source.lock().expect("état").next = Ok(Captured::New);
         assert!(videos(&step(&mut h, 40, true))[0].keyframe);

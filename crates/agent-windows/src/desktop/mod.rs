@@ -25,21 +25,21 @@
 //!    session de console ferment le bureau.
 //!
 //! Tout ce qui se calcule sans le système (tubes, touches, géométrie, pixels, débit, consentement,
-//! chaîne de capture, JPEG) est portable et testé sous Linux ; les appels au système sont dans
-//! `native` (Windows seulement), vérifié par les étapes « Check Windows » de la CI.
+//! chaîne de capture, JPEG) est portable et testé sous Linux ; la chaîne de capture elle-même
+//! (géométrie, pixels, débit, JPEG, `Pipeline`) est dans `rmm-desktop`, partagée avec l'agent
+//! Linux. Les appels au système sont dans `native` (Windows seulement), vérifié par les étapes
+//! « Check Windows » de la CI.
 
 pub mod consent;
-pub mod geometry;
 pub mod h264;
 pub mod input;
-pub mod jpeg;
 pub mod keymap;
 #[cfg(windows)]
 mod native;
 pub mod pipe;
-pub mod pipeline;
-pub mod pixels;
-pub mod rate;
+
+// Chaîne de capture portable, partagée avec l'agent Linux (`crates/desktop`).
+pub use rmm_desktop::{geometry, jpeg, pipeline, pixels, rate};
 
 #[cfg(windows)]
 pub use native::{DesktopHost, apply_consent, console_now, open_host, run_helper};

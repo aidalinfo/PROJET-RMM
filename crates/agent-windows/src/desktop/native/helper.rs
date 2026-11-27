@@ -242,7 +242,7 @@ pub fn run_helper(base: &str) -> Result<(), SystemError> {
     if let Err(error) = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.ok() {
         tracing::debug!(%error, "COM déjà initialisé");
     }
-    let mut encoders: Vec<Box<dyn FrameEncoder>> = encoder::h264_encoders();
+    let mut encoders: Vec<Box<dyn FrameEncoder<SystemError>>> = encoder::h264_encoders();
     encoders.push(Box::new(JpegTiles::new()));
     let mut cpu = CpuMeter::new();
     let mut pipeline = Pipeline::new(

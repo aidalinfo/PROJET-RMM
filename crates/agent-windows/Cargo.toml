@@ -13,9 +13,9 @@ publish.workspace = true
 
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["std", "serde"] }
-# Repli du bureau distant sans encodeur vidéo (tuiles JPEG) : encodeur en Rust pur.
-jpeg-encoder = "0.6"
 rmm-protocol = { path = "../protocol" }
+# Chaîne de capture portable du bureau distant (géométrie, pixels, débit, tuiles JPEG, pipeline).
+rmm-desktop = { path = "../desktop" }
 roxmltree = "0.21.2"
 serde = { version = "1.0.229", features = ["derive"] }
 # Empreinte des paquets téléchargés (Rust pur).

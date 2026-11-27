@@ -1,0 +1,25 @@
+[package]
+name = "rmm-desktop"
+description = "Chaîne de capture du bureau distant, portable : écrans, images, débit, tuiles JPEG, cadrage des tubes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Rust pur, sans aucune API système : partagé par l'agent Windows (`rmm-agent-windows`, vérifié pour
+# les cibles MSVC en CI sans compilateur C) et l'agent Linux (`rmm-agent-linux`, bureau X11). Les
+# captures, encodeurs et injections propres à un système restent dans le crate de ce système.
+
+[dependencies]
+# Repli sans encodeur vidéo (tuiles JPEG) : encodeur en Rust pur.
+jpeg-encoder = "0.6"
+rmm-protocol = { path = "../protocol" }
+thiserror = "2.0.21"
+tracing = "0.1.41"
+
+[dev-dependencies]
+serde_json = "1.0.154"
+
+[lints]
+workspace = true

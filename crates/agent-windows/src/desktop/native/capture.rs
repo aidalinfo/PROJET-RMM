@@ -478,7 +478,7 @@ impl DesktopSource {
     }
 }
 
-impl ScreenSource for DesktopSource {
+impl ScreenSource<SystemError> for DesktopSource {
     fn screens(&mut self) -> Result<Vec<Screen>, SystemError> {
         screens()
     }

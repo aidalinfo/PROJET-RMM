@@ -5,10 +5,10 @@
 use jpeg_encoder::{ColorType, Encoder};
 use rmm_protocol::desktop::{JpegTile, VideoCodec, encode_tiles};
 
-use super::geometry::Rect;
-use super::pipeline::{Encoded, EncoderInfo, FrameEncoder};
-use super::pixels::{Frame, changed_tiles};
-use crate::SystemError;
+use crate::DesktopError;
+use crate::geometry::Rect;
+use crate::pipeline::{Encoded, EncoderInfo, FrameEncoder};
+use crate::pixels::{Frame, changed_tiles};
 
 /// Côté des tuiles.
 pub const TILE: u32 = 64;
@@ -35,20 +35,20 @@ impl JpegTiles {
     }
 }
 
-fn encode_tile(frame: &Frame, rect: &Rect, quality: u8) -> Result<Vec<u8>, SystemError> {
+fn encode_tile(frame: &Frame, rect: &Rect, quality: u8) -> Result<Vec<u8>, DesktopError> {
     let pixels = frame.crop(rect);
     let width =
-        u16::try_from(rect.width).map_err(|_| SystemError::other("jpeg", "tuile trop large"))?;
+        u16::try_from(rect.width).map_err(|_| DesktopError::other("jpeg", "tuile trop large"))?;
     let height =
-        u16::try_from(rect.height).map_err(|_| SystemError::other("jpeg", "tuile trop haute"))?;
+        u16::try_from(rect.height).map_err(|_| DesktopError::other("jpeg", "tuile trop haute"))?;
     let mut out = Vec::new();
     Encoder::new(&mut out, quality)
         .encode(&pixels, width, height, ColorType::Bgra)
-        .map_err(|error| SystemError::other("jpeg", error.to_string()))?;
+        .map_err(|error| DesktopError::other("jpeg", error.to_string()))?;
     Ok(out)
 }
 
-impl FrameEncoder for JpegTiles {
+impl<E: From<DesktopError>> FrameEncoder<E> for JpegTiles {
     fn info(&self) -> EncoderInfo {
         EncoderInfo {
             codec: VideoCodec::JpegTiles,
@@ -63,7 +63,7 @@ impl FrameEncoder for JpegTiles {
         keyframe: bool,
         kbps: u32,
         _fps: u8,
-    ) -> Result<Option<Encoded>, SystemError> {
+    ) -> Result<Option<Encoded>, E> {
         let previous = if keyframe {
             None
         } else {
@@ -85,7 +85,7 @@ impl FrameEncoder for JpegTiles {
             });
         }
         let data =
-            encode_tiles(&tiles).map_err(|error| SystemError::other("jpeg", error.to_string()))?;
+            encode_tiles(&tiles).map_err(|error| DesktopError::other("jpeg", error.to_string()))?;
         let full = previous.is_none();
         self.previous = Some(frame.clone());
         Ok(Some(Encoded {
@@ -103,7 +103,7 @@ mod tests {
 
     #[test]
     fn une_image_cle_envoie_tout_puis_seulement_ce_qui_change() {
-        let mut encoder = JpegTiles::new();
+        let mut encoder: Box<dyn FrameEncoder> = Box::new(JpegTiles::new());
         let mut frame = Frame::new(130, 70);
         let first = encoder
             .encode(&frame, false, 4000, 30)
