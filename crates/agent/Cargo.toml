@@ -72,6 +72,10 @@ rmm-agent-macos = { path = "../agent-macos" }
 [dev-dependencies]
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }
 tempfile = "3"
+# Horloge figée des tests de l'auto-mise à jour (`start_paused`) : déclarée ici pour que les tests de
+# ce crate compilent seuls (`cargo test -p rmm-agent`, étape test-x11 de l'image de construction),
+# sans dépendre de l'unification des features du workspace.
+tokio = { version = "1", features = ["test-util"] }
 
 [lints]
 workspace = true
