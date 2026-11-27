@@ -42,14 +42,12 @@ export interface CliContext {
   secrets: SecretIo
   /** Compte rendu à l'opérateur (une ligne par étape). */
   report(outcome: Outcome | 'info' | 'warning', message: string): void
-  /** Audit d'une action de compte, hors de toute organisation (pas de place dans rmm.audit_log). */
-  accountAudit(entry: Record<string, unknown>): void
 }
 
 // ---------------------------------------------------------------------------------------------------
 // Schéma rmm et audit
 
-const RMM_TABLES = ['rmm.machine_groups', 'rmm.enrollment_tokens', 'rmm.ip_allowlist_entries', 'rmm.audit_log'] as const
+const RMM_TABLES = ['rmm.machine_groups', 'rmm.enrollment_tokens', 'rmm.ip_allowlist_entries', 'rmm.audit_log', 'rmm.instance_audit_log'] as const
 
 /** Le schéma `rmm` est créé par rmm-server à son démarrage : sans lui, rien n'est écrit. */
 export async function requireRmmSchema(pool: Pool): Promise<void> {
@@ -79,6 +77,18 @@ async function audit(db: Pool | PoolClient, reason: string, entry: AuditInput): 
     `insert into rmm.audit_log (organization_id, actor_kind, actor_id, action, target_kind, target_id, outcome, details)
      values ($1, 'system', $2, $3, $4, $5, 'success', $6::jsonb)`,
     [entry.organizationId, CLI_ACTOR_ID, entry.action, entry.targetKind, entry.targetId, JSON.stringify({ ...entry.details, reason })],
+  )
+}
+
+/**
+ * Audit d'une action de COMPTE (création d'un utilisateur…), hors de toute organisation : journal de
+ * l'instance `rmm.instance_audit_log` (ADR 0011), jamais `rmm.audit_log` d'une organisation.
+ */
+async function accountAudit(db: Pool | PoolClient, reason: string, entry: Omit<AuditInput, 'organizationId'>): Promise<void> {
+  await db.query(
+    `insert into rmm.instance_audit_log (actor_kind, actor_id, action, target_kind, target_id, outcome, details)
+     values ('system', $1, $2, $3, $4, 'success', $5::jsonb)`,
+    [CLI_ACTOR_ID, entry.action, entry.targetKind, entry.targetId, JSON.stringify({ ...entry.details, reason })],
   )
 }
 
@@ -144,13 +154,11 @@ export async function ensureUser(ctx: CliContext, spec: UserSpec, globalRole: 'a
     if (generatedFile) discardSecretFile(generatedFile)
     throw new CliError(`création du compte ${spec.email} impossible : ${describeError(error)}`)
   }
-  ctx.accountAudit({
-    occurredAt: new Date().toISOString(),
+  await accountAudit(ctx.pool, ctx.reason, {
     action: 'admin.create-user',
-    result: 'success',
-    actor: { kind: 'system', id: CLI_ACTOR_ID },
-    target: { type: 'user', id: created.user.id },
-    details: { email: spec.email, role: globalRole, reason: ctx.reason },
+    targetKind: 'user',
+    targetId: created.user.id,
+    details: { email: spec.email, role: globalRole },
   })
   ctx.report(
     'created',

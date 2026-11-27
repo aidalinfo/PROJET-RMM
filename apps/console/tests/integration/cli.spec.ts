@@ -160,7 +160,7 @@ describe('bootstrap', () => {
   it('produit une installation complète en une commande (critère 1)', async () => {
     const before = await counts()
     const run = await cli(['bootstrap', '--config', join(dir, 'amorcage.yml')], `${ADMIN_PASSWORD}\n`)
-    expect(run.err.filter((l) => !l.startsWith('{"audit"')), run.err.join('\n')).toEqual([])
+    expect(run.err, run.err.join('\n')).toEqual([])
     expect(run.code).toBe(0)
     expect(run.out.at(-1)).toMatch(/Amorçage terminé : 10 élément\(s\) créé\(s\), 0 déjà présent\(s\)/)
     // Aucun secret dans le compte rendu.
@@ -203,12 +203,23 @@ describe('bootstrap', () => {
     )
     expect(audit.rows.map((r) => r.action)).toEqual(['organization.create', 'group.create', 'group.create', 'enrollment_token.create'])
     for (const row of audit.rows) expect(row).toMatchObject({ actor_kind: 'system', actor_id: 'system:cli', reason: 'amorçage (bootstrap)' })
-    // Création de compte (hors organisation) : entrée d'audit structurée, sans secret.
-    const accountAudit = run.err.filter((l) => l.startsWith('{"audit"')).map((l) => JSON.parse(l).audit)
-    expect(accountAudit.map((a) => [a.action, a.details.email])).toEqual([
+    // Création de compte (hors organisation) : journal de l'instance (ADR 0011), sans secret, et dans
+    // le journal d'aucune organisation.
+    const accountAudit = await pool.query<{ action: string; email: string; actor_kind: string; actor_id: string; reason: string; details: string }>(
+      `select action, details->>'email' as email, actor_kind, actor_id, details->>'reason' as reason, details::text as details
+         from rmm.instance_audit_log where details->>'email' = any($1) order by id`,
+      [[ADMIN_EMAIL, TECH_EMAIL]],
+    )
+    expect(accountAudit.rows.map((r) => [r.action, r.email])).toEqual([
       ['admin.create-user', ADMIN_EMAIL],
       ['admin.create-user', TECH_EMAIL],
     ])
+    for (const row of accountAudit.rows) {
+      expect(row).toMatchObject({ actor_kind: 'system', actor_id: 'system:cli', reason: 'amorçage (bootstrap)' })
+      expect(row.details).not.toContain(ADMIN_PASSWORD)
+    }
+    const inOrgs = await pool.query<{ n: number }>(`select count(*)::int as n from rmm.audit_log where details->>'email' = any($1) and action = 'admin.create-user'`, [[ADMIN_EMAIL, TECH_EMAIL]])
+    expect(inOrgs.rows[0]!.n).toBe(0)
     expect(run.err.join('\n')).not.toContain(ADMIN_PASSWORD)
   })
 

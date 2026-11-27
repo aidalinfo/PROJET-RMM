@@ -80,6 +80,8 @@ de `.seve/config.yml` (valeur factice, publique).
   d'organisation dans `rmm.audit_log`, liste de l'organisation active lue dans
   `rmm.ip_allowlist_entries` (sur `/api/*`). Sinon, l'audit va en lignes JSON `{"audit": …}` dans le
   journal du serveur et aucune liste par organisation ne s'applique. Les actions de compte (connexion,
-  mot de passe, 2FA) n'ont pas d'organisation : elles restent dans le journal du serveur. Reste à décider
-  qui migre le schéma `rmm` dans la base de la console (même base que les services Rust, ou non).
+  mot de passe, 2FA, administration des utilisateurs) n'ont pas d'organisation : elles vont au journal de
+  l'instance `rmm.instance_audit_log` (migration `0009_audit_instance`, ADR 0011) dès qu'il existe, au
+  journal du serveur avant. Reste à décider qui migre le schéma `rmm` dans la base de la console (même
+  base que les services Rust, ou non).
 - Écrans du parc (Appareils, Événements, Serveur) : entrées de navigation désactivées.

@@ -1,5 +1,6 @@
-// Branchement sur le schéma `rmm` des services Rust (tâche `server-core`) : journal d'audit
-// (`rmm.audit_log`) et listes d'IP par organisation (`rmm.ip_allowlist_entries`).
+// Branchement sur le schéma `rmm` des services Rust (tâche `server-core`) : journaux d'audit
+// (`rmm.audit_log` par organisation, `rmm.instance_audit_log` pour l'instance, ADR 0011) et listes d'IP
+// par organisation (`rmm.ip_allowlist_entries`).
 //
 // Les tables appartiennent aux migrations Rust. Tant qu'elles n'existent pas dans la base, la console
 // garde ses repli (journal structuré pour l'audit, aucune restriction par organisation) ; dès qu'elles
@@ -52,21 +53,43 @@ export function presenceProbe(pool: Pool, qualified: string): () => Promise<bool
   }
 }
 
+/** Colonnes communes aux deux journaux (`rmm.audit_log` et `rmm.instance_audit_log`, ADR 0011). */
+function auditColumns(entry: AuditEntry): unknown[] {
+  return [
+    entry.occurredAt,
+    entry.actor.kind ?? 'user',
+    entry.actor.kind === 'system' ? (entry.actor.system ?? 'system') : (entry.actor.userId ?? entry.actor.email ?? 'unknown'),
+    entry.action,
+    entry.target.type,
+    entry.target.id,
+    entry.result === 'success' ? 'success' : entry.details.error === 'FORBIDDEN' || entry.details.error === 'UNAUTHORIZED' ? 'denied' : 'failure',
+    entry.ip || null,
+    JSON.stringify({ ...entry.details, actorEmail: entry.actor.email }),
+  ]
+}
+
 /**
- * Audit dans `rmm.audit_log` quand la table existe. Une entrée sans organisation (connexion, mot de
- * passe : actions de compte, hors de toute organisation) n'y a pas sa place (`organization_id`
- * obligatoire, cloisonnement C5) : elle va au puits de repli. Si la présence de la table ne peut être
- * établie (erreur de base, déjà journalisée par la sonde), l'entrée va aussi au repli plutôt que d'être
- * perdue.
+ * Audit dans le schéma `rmm` quand ses tables existent :
+ * - une action d'ORGANISATION va dans `rmm.audit_log` (cloisonné par organisation, C5) ;
+ * - une action de COMPTE (connexion, mot de passe, double authentification, administration des
+ *   utilisateurs : `organizationId` nul) va dans `rmm.instance_audit_log`, le journal de l'instance
+ *   (ADR 0011), lu par l'administrateur de l'instance (`GET /api/v1/instance/audit`). Jamais l'inverse :
+ *   une entrée d'organisation n'atterrit pas dans le journal de l'instance, ni l'inverse.
+ * Chaque table a sa propre sonde de présence. Tant que la table visée manque (rmm-server pas encore
+ * migré), ou si sa présence ne peut être établie (erreur de base, déjà journalisée par la sonde),
+ * l'entrée va au puits de repli plutôt que d'être perdue.
  */
 export function createRmmAuditSink(pool: Pool, fallback: AuditSink, schema = 'rmm'): AuditSink {
-  const table = `${checkSchema(schema)}.audit_log`
-  const available = presenceProbe(pool, table)
+  const orgTable = `${checkSchema(schema)}.audit_log`
+  const instanceTable = `${checkSchema(schema)}.instance_audit_log`
+  const orgAvailable = presenceProbe(pool, orgTable)
+  const instanceAvailable = presenceProbe(pool, instanceTable)
   return {
     async record(entry: AuditEntry) {
+      const toOrg = !!entry.organizationId
       let tablePresent = false
       try {
-        tablePresent = !!entry.organizationId && (await available())
+        tablePresent = await (toOrg ? orgAvailable() : instanceAvailable())
       } catch {
         // Erreur déjà journalisée par la sonde : l'entrée est gardée par le puits de repli.
         tablePresent = false
@@ -75,22 +98,19 @@ export function createRmmAuditSink(pool: Pool, fallback: AuditSink, schema = 'rm
         await fallback.record(entry)
         return
       }
-      await pool.query(
-        `insert into ${table} (organization_id, occurred_at, actor_kind, actor_id, action, target_kind, target_id, outcome, source_ip, details)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9::inet, $10::jsonb)`,
-        [
-          entry.organizationId,
-          entry.occurredAt,
-          entry.actor.kind ?? 'user',
-          entry.actor.kind === 'system' ? (entry.actor.system ?? 'system') : (entry.actor.userId ?? entry.actor.email ?? 'unknown'),
-          entry.action,
-          entry.target.type,
-          entry.target.id,
-          entry.result === 'success' ? 'success' : entry.details.error === 'FORBIDDEN' || entry.details.error === 'UNAUTHORIZED' ? 'denied' : 'failure',
-          entry.ip || null,
-          JSON.stringify({ ...entry.details, actorEmail: entry.actor.email }),
-        ],
-      )
+      if (toOrg) {
+        await pool.query(
+          `insert into ${orgTable} (organization_id, occurred_at, actor_kind, actor_id, action, target_kind, target_id, outcome, source_ip, details)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9::inet, $10::jsonb)`,
+          [entry.organizationId, ...auditColumns(entry)],
+        )
+      } else {
+        await pool.query(
+          `insert into ${instanceTable} (occurred_at, actor_kind, actor_id, action, target_kind, target_id, outcome, source_ip, details)
+           values ($1, $2, $3, $4, $5, $6, $7, $8::inet, $9::jsonb)`,
+          auditColumns(entry),
+        )
+      }
     },
   }
 }

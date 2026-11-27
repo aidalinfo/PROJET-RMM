@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { createMemoryAuditSink, type AuditEntry } from '../../server/lib/audit'
 import { createRmmAuditSink, createRmmOrgIpAllowlist } from '../../server/lib/rmm-schema'
+import { applyRmmMigrations } from './rmm-migrations'
 
 let pool: pg.Pool
 
@@ -83,9 +84,25 @@ describe('schéma rmm créé APRÈS le démarrage de la console (ordre réel en 
     expect(rows.rows).toEqual([{ action: 'member.role.update', organization_id: 'org-tardive' }])
     expect(await list.allowedCidrs('org-tardive')).toEqual(['203.0.113.0/24'])
 
-    // Une entrée de compte (sans organisation) reste au repli : organization_id est obligatoire (C5).
+    // Une entrée de compte (sans organisation) n'a pas sa place dans audit_log (C5) : tant que le
+    // journal de l'instance manque, elle reste au repli.
     await sink.record(entry(null))
     expect(fallback.entries).toHaveLength(2)
+
+    // 4. rmm-server applique la migration 0009 : la MÊME instance écrit l'entrée de compte au journal
+    //    de l'instance (sonde propre à cette table, absence non figée elle non plus).
+    await pool.query(`
+      create table ${schema}.instance_audit_log (
+        id bigint generated always as identity primary key,
+        occurred_at timestamptz not null default clock_timestamp(),
+        actor_kind text not null, actor_id text not null, action text not null, target_kind text, target_id text,
+        outcome text not null, source_ip inet, details jsonb not null default '{}'::jsonb);`)
+    await sink.record(entry(null))
+    expect(fallback.entries).toHaveLength(2)
+    const instance = await pool.query(`select action, actor_id from ${schema}.instance_audit_log`)
+    expect(instance.rows).toEqual([{ action: 'member.role.update', actor_id: 'u1' }])
+    const org = await pool.query(`select count(*)::int as n from ${schema}.audit_log`)
+    expect(org.rows[0].n).toBe(1)
   })
 })
 
@@ -107,18 +124,54 @@ describe('schéma rmm présent', () => {
         details jsonb not null default '{}'::jsonb);`)
   })
 
-  it("une action d'organisation est écrite dans rmm.audit_log ; une action de compte va au repli", async () => {
+  beforeAll(async () => {
+    // Journal de l'instance : la vraie migration 0009 (et celles qui manquent encore).
+    await applyRmmMigrations(pool)
+  })
+
+  it("une action d'organisation est écrite dans rmm.audit_log et pas dans le journal de l'instance", async () => {
     const fallback = createMemoryAuditSink()
     const sink = createRmmAuditSink(pool, fallback)
     await sink.record(entry('org-audit'))
     await sink.record({ ...entry('org-audit'), result: 'failure', details: { error: 'FORBIDDEN' } })
-    await sink.record(entry(null))
     const rows = await pool.query(`select actor_id, action, target_kind, target_id, outcome, host(source_ip) as ip, details from rmm.audit_log where organization_id = 'org-audit' order by id`)
     expect(rows.rows).toEqual([
       { actor_id: 'u1', action: 'member.role.update', target_kind: 'member', target_id: 'm1', outcome: 'success', ip: '192.0.2.10', details: { role: 'viewer', actorEmail: 'a@b.test' } },
       { actor_id: 'u1', action: 'member.role.update', target_kind: 'member', target_id: 'm1', outcome: 'denied', ip: '192.0.2.10', details: { error: 'FORBIDDEN', actorEmail: 'a@b.test' } },
     ])
-    expect(fallback.entries).toHaveLength(1)
+    expect(fallback.entries).toHaveLength(0)
+    const leaked = await pool.query(`select count(*)::int as n from rmm.instance_audit_log where details->>'actorEmail' = 'a@b.test' and target_id = 'm1'`)
+    expect(leaked.rows[0].n).toBe(0)
+  })
+
+  it("une action de compte sans organisation arrive dans rmm.instance_audit_log et dans aucune organisation", async () => {
+    const fallback = createMemoryAuditSink()
+    const sink = createRmmAuditSink(pool, fallback)
+    const userId = `u-compte-${Date.now().toString(36)}`
+    const signIn: AuditEntry = {
+      occurredAt: new Date().toISOString(),
+      action: 'auth.sign-in',
+      result: 'failure',
+      actor: { userId: null, email: 'inconnu@b.test' },
+      organizationId: null,
+      target: { type: 'user', id: userId },
+      ip: '198.51.100.20',
+      details: { error: 'INVALID_EMAIL_OR_PASSWORD' },
+    }
+    await sink.record(signIn)
+    await sink.record({ ...signIn, action: 'auth.two-factor.enable', result: 'success', actor: { userId, email: 'compte@b.test' }, details: {} })
+    expect(fallback.entries).toHaveLength(0)
+    const rows = await pool.query(
+      `select actor_kind, actor_id, action, target_kind, outcome, host(source_ip) as ip, details from rmm.instance_audit_log where target_id = $1 order by id`,
+      [userId],
+    )
+    expect(rows.rows).toEqual([
+      { actor_kind: 'user', actor_id: 'inconnu@b.test', action: 'auth.sign-in', target_kind: 'user', outcome: 'failure', ip: '198.51.100.20', details: { error: 'INVALID_EMAIL_OR_PASSWORD', actorEmail: 'inconnu@b.test' } },
+      { actor_kind: 'user', actor_id: userId, action: 'auth.two-factor.enable', target_kind: 'user', outcome: 'success', ip: '198.51.100.20', details: { actorEmail: 'compte@b.test' } },
+    ])
+    // Dans AUCUNE organisation : aucune ligne du journal cloisonné ne porte cette cible.
+    const org = await pool.query(`select count(*)::int as n from rmm.audit_log where target_id = $1`, [userId])
+    expect(org.rows[0].n).toBe(0)
   })
 
   it("liste d'IP de l'organisation : entrées valides seulement ; sans entrée, non restreinte ; toutes expirées, fermée", async () => {

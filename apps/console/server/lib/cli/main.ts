@@ -226,9 +226,6 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
         const tag = { created: 'créé      ', existing: 'existait  ', info: '          ', warning: 'attention ' }[outcome]
         io.stdout(`${tag}${message}`)
       },
-      accountAudit(entry) {
-        io.stderr(JSON.stringify({ audit: entry }))
-      },
     }
 
     await dispatch(ctx, command, action, values, io)

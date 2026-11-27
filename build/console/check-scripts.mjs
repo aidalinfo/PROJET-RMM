@@ -8,7 +8,8 @@
 //   4. en développement (mode local de test), seed.mjs amorce la base, deux fois sans erreur ;
 //   5. cli.mjs (CLI d'amorçage du lot 7, en NODE_ENV=production comme dans l'image) : refus d'un mot de
 //      passe en argument, amorçage complet depuis un fichier YAML et un mot de passe sur l'entrée
-//      standard, puis seconde exécution qui ne crée rien. Le schéma `rmm` est celui des vraies
+//      standard (création du compte inscrite au journal de l'instance), puis seconde exécution qui ne
+//      crée rien. Le schéma `rmm` est celui des vraies
 //      migrations de crates/server-core (appliquées ici si la base ne l'a pas).
 //
 // Usage : node build/console/check-scripts.mjs <répertoire des scripts empaquetés>
@@ -83,6 +84,7 @@ for (const [file, table] of [
   ['0001_parc.up.sql', 'rmm.machine_groups'],
   ['0002_enrolement.up.sql', 'rmm.enrollment_tokens'],
   ['0004_ip_audit.up.sql', 'rmm.ip_allowlist_entries'],
+  ['0009_audit_instance.up.sql', 'rmm.instance_audit_log'],
 ]) {
   const present = await rmm.query('select to_regclass($1) is not null as ok', [table])
   if (!present.rows[0].ok) await rmm.query(readFileSync(join(root, 'crates', 'server-core', 'migrations', file), 'utf8'))
@@ -117,6 +119,13 @@ const firstBoot = run('cli.mjs', cliEnv, bootstrapArgs, 'Verification-Amorcage-2
 if (firstBoot.status !== 0 || !firstBoot.output.includes('5 élément(s) créé(s), 0 déjà présent(s)')) fail('amorçage par cli.mjs en échec')
 if (firstBoot.output.includes('Verification-Amorcage-2026')) fail('le mot de passe apparaît dans la sortie')
 if ((statSync(join(work, 'jeton')).mode & 0o777) !== 0o600) fail('fichier du jeton pas en 0600')
+// Création du compte (hors organisation) : journal de l'instance (ADR 0011), jamais celui d'une organisation.
+const accountAudit = await rmm.query(
+  `select (select count(*) from rmm.instance_audit_log where action = 'admin.create-user' and details->>'email' = $1)::int as instance,
+          (select count(*) from rmm.audit_log where details->>'email' = $1)::int as org`,
+  [`admin-${suffix}@verification.test`],
+)
+if (accountAudit.rows[0].instance !== 1 || accountAudit.rows[0].org !== 0) fail('création de compte absente du journal de l\'instance')
 const secondBoot = run('cli.mjs', cliEnv, bootstrapArgs, 'Verification-Amorcage-2026\n')
 if (secondBoot.status !== 0 || !secondBoot.output.includes('0 élément(s) créé(s), 5 déjà présent(s)')) fail('seconde exécution de cli.mjs non idempotente')
 await rmm.end()
