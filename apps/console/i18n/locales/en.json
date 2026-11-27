@@ -678,7 +678,8 @@
       "desktop": "Desktop",
       "terminal": "Terminal",
       "files": "Files",
-      "events": "Events"
+      "events": "Windows logs",
+      "scripts": "Scripts"
     },
     "detail": {
       "title": "Device",
@@ -750,6 +751,13 @@
         "version": "Version",
         "installed": "Installed on"
       }
+    },
+    "scripts": {
+      "forbidden": "Your role does not allow running scripts."
+    },
+    "eventLogs": {
+      "forbidden": "Your role does not allow reading event logs.",
+      "windowsOnly": "Event logs only apply to Windows devices."
     }
   },
   "software": {
@@ -1037,6 +1045,81 @@
       "channel": {
         "refused": "Channel refused"
       }
+    }
+  },
+  "terminal": {
+    "forbidden": "Your role does not allow opening a terminal on this device.",
+    "title": "{shell} — {name}",
+    "sharedTitle": "Shared session — {name}",
+    "contextBadge": "Context: {context}",
+    "sharedBadge": "Another technician’s session",
+    "setup": {
+      "title": "Open a terminal",
+      "description": "Interactive command prompt on {name}, relayed by the server.",
+      "offline": "{name} is not online: the terminal can only open once the agent is connected.",
+      "shell": "Shell",
+      "context": "Execution context",
+      "contextRequired": "Choose the context: no context is applied by default.",
+      "open": "Open terminal",
+      "audited": "Opening, connected technicians and duration are recorded in the audit log."
+    },
+    "status": {
+      "opening": "Connecting…",
+      "live": "Connected",
+      "ended": "Session ended"
+    },
+    "actions": {
+      "clear": "Clear",
+      "copy": "Copy",
+      "copied": "Terminal content copied",
+      "copyFailed": "Copy failed: the browser refused it.",
+      "invite": "Invite a technician",
+      "terminate": "End session",
+      "rejoin": "Reconnect",
+      "newSession": "New session"
+    },
+    "invite": {
+      "title": "Invite a second technician",
+      "description": "Send this link to a technician of the organization allowed to open a terminal: they will join this session with their own account and see the same output. The link contains no token.",
+      "link": "Session link",
+      "copy": "Copy link",
+      "copied": "Session link copied"
+    },
+    "terminate": {
+      "title": "End the session?",
+      "description": "The process is stopped on the device and the session closes for every connected technician."
+    },
+    "end": {
+      "exited": "The process has exited.",
+      "exitedCode": "The process has exited (code {code}).",
+      "terminated": "You ended the session.",
+      "closedByViewer": "Another technician ended the session.",
+      "noInteractiveSession": "No user is signed in on the device: choose the SYSTEM context or try again once a user is signed in.",
+      "consentDenied": "The device user declined the session.",
+      "consentTimeout": "The device user did not answer the consent request.",
+      "unsupported": "This device’s agent does not support this terminal.",
+      "refused": "The agent refused to open the terminal.",
+      "agentError": "The agent could not start the terminal.",
+      "agentLost": "The connection with the agent was lost.",
+      "agentAbsent": "The agent did not join the session in time.",
+      "idle": "The session was closed because no technician was connected.",
+      "slowViewer": "Connection too slow: you were disconnected, the session goes on. Reconnect.",
+      "rejected": "The server refused the terminal connection (token expired or already used).",
+      "tooLarge": "Message too large: the connection was cut.",
+      "protocol": "Unreadable answer from the server: the connection was cut.",
+      "disconnected": "The terminal connection was cut.",
+      "connectFailed": "Could not connect to the terminal (access denied, IP address not allowed or session expired).",
+      "serverClosed": "The server closed the session."
+    },
+    "errors": {
+      "offline": "The device is offline: the terminal cannot open.",
+      "forbidden": "Your role does not allow opening a terminal.",
+      "ipNotAllowed": "Your IP address is not allowed for this organization.",
+      "notFound": "This device does not exist or does not belong to the active organization.",
+      "sessionGone": "This terminal session has ended or does not exist.",
+      "busy": "Too many sessions open on the server: try again in a moment.",
+      "invalid": "Request refused by the server (invalid terminal size or shell).",
+      "generic": "Could not open the terminal. Please try again."
     }
   }
 }

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Détail d'un appareil (maquette §3.6) : en-tête (identité, état, groupe, système, agent), actions
 // (changer de groupe, désactiver ou réactiver, supprimer) et onglets. Chaque onglet est une page
-// enfant (`pages/devices/[id]/<onglet>.vue`) : un onglet des autres lots (bureau, terminal, fichiers,
-// événements) s'active de lui-même dès que sa page existe ; sinon il est affiché désactivé.
+// enfant (`pages/devices/[id]/<onglet>.vue`) : un onglet des autres lots (bureau, fichiers) s'active de
+// lui-même dès que sa page existe ; sinon il est affiché désactivé. Terminal, Scripts et Événements
+// (journaux Windows) sont masqués sans leur capacité ; Événements, hors Windows.
 import { DEVICE_CONTEXT, type DeviceMachine as Machine } from '~/composables/useDeviceContext'
 import { useMachineGroups } from '~/composables/useMachineGroups'
 import { apiErrorCode, apiErrorKey } from '~/utils/api-errors'
@@ -55,18 +56,21 @@ const osText = computed(() => {
   return [m.os_name, m.os_version].filter(Boolean).join(' ') || (m.os_family ? t(`devices.os.${m.os_family}`) : t('devices.unknownOs'))
 })
 
-// Onglets : Général et Logiciels sont livrés ici ; les autres attendent leur page.
-const TABS = [
+// Onglets : une page enfant par onglet ; un onglet sans page est affiché désactivé. Un onglet que le rôle
+// ne permet pas (capacité absente) ou qui ne vaut pas pour le système de la machine est masqué.
+type Capability = Parameters<typeof can>[0]
+const TABS: readonly { key: string; icon: string; sub: string; capability?: Capability; windowsOnly?: boolean }[] = [
   { key: 'general', icon: 'info', sub: '' },
   { key: 'software', icon: 'apps', sub: 'software' },
   { key: 'desktop', icon: 'desktop-windows', sub: 'desktop' },
-  { key: 'terminal', icon: 'terminal', sub: 'terminal' },
+  { key: 'terminal', icon: 'terminal', sub: 'terminal', capability: 'open_terminal' },
   { key: 'files', icon: 'folder', sub: 'files' },
-  { key: 'events', icon: 'history', sub: 'events' },
-] as const
+  { key: 'scripts', icon: 'code', sub: 'scripts', capability: 'run_commands' },
+  { key: 'events', icon: 'receipt-long', sub: 'events', capability: 'read_event_logs', windowsOnly: true },
+]
 
 const tabs = computed(() =>
-  TABS.map((tab) => {
+  TABS.filter((tab) => (!tab.capability || can(tab.capability)) && (!tab.windowsOnly || machine.value?.os_family === 'windows')).map((tab) => {
     const to = tab.sub ? `/devices/${id.value}/${tab.sub}` : `/devices/${id.value}`
     const resolved = router.resolve(to)
     const leaf = resolved.matched[resolved.matched.length - 1]

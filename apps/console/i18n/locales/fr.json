@@ -678,7 +678,8 @@
       "desktop": "Bureau",
       "terminal": "Terminal",
       "files": "Fichiers",
-      "events": "Événements"
+      "events": "Journaux Windows",
+      "scripts": "Scripts"
     },
     "detail": {
       "title": "Appareil",
@@ -750,6 +751,13 @@
         "version": "Version",
         "installed": "Installé le"
       }
+    },
+    "scripts": {
+      "forbidden": "Votre rôle ne permet pas d’exécuter des scripts."
+    },
+    "eventLogs": {
+      "forbidden": "Votre rôle ne permet pas de lire les journaux d’événements.",
+      "windowsOnly": "Les journaux d’événements ne concernent que les appareils Windows."
     }
   },
   "software": {
@@ -1037,6 +1045,81 @@
       "channel": {
         "refused": "Canal refusé"
       }
+    }
+  },
+  "terminal": {
+    "forbidden": "Votre rôle ne permet pas d’ouvrir un terminal sur cet appareil.",
+    "title": "{shell} — {name}",
+    "sharedTitle": "Session partagée — {name}",
+    "contextBadge": "Contexte : {context}",
+    "sharedBadge": "Session d’un autre technicien",
+    "setup": {
+      "title": "Ouvrir un terminal",
+      "description": "Invite de commandes interactive sur {name}, relayée par le serveur.",
+      "offline": "{name} n’est pas en ligne : le terminal ne pourra s’ouvrir que lorsque l’agent sera connecté.",
+      "shell": "Interpréteur",
+      "context": "Contexte d’exécution",
+      "contextRequired": "Choisissez le contexte : aucun contexte n’est appliqué par défaut.",
+      "open": "Ouvrir le terminal",
+      "audited": "Ouverture, techniciens connectés et durée sont consignés dans le journal d’audit."
+    },
+    "status": {
+      "opening": "Connexion…",
+      "live": "Connecté",
+      "ended": "Session terminée"
+    },
+    "actions": {
+      "clear": "Effacer",
+      "copy": "Copier",
+      "copied": "Contenu du terminal copié",
+      "copyFailed": "Copie impossible : le navigateur l’a refusée.",
+      "invite": "Inviter un technicien",
+      "terminate": "Terminer la session",
+      "rejoin": "Se reconnecter",
+      "newSession": "Nouvelle session"
+    },
+    "invite": {
+      "title": "Inviter un second technicien",
+      "description": "Envoyez ce lien à un technicien de l’organisation autorisé à ouvrir un terminal : il rejoindra cette session avec son propre compte et verra la même sortie. Le lien ne contient aucun jeton.",
+      "link": "Lien de la session",
+      "copy": "Copier le lien",
+      "copied": "Lien de la session copié"
+    },
+    "terminate": {
+      "title": "Terminer la session ?",
+      "description": "Le processus est arrêté sur l’appareil et la session se ferme pour tous les techniciens connectés."
+    },
+    "end": {
+      "exited": "Le processus s’est terminé.",
+      "exitedCode": "Le processus s’est terminé (code {code}).",
+      "terminated": "Vous avez terminé la session.",
+      "closedByViewer": "Un autre technicien a terminé la session.",
+      "noInteractiveSession": "Aucun utilisateur n’a de session ouverte sur l’appareil : choisissez le contexte SYSTEM ou réessayez quand un utilisateur sera connecté.",
+      "consentDenied": "L’utilisateur de l’appareil a refusé la session.",
+      "consentTimeout": "L’utilisateur de l’appareil n’a pas répondu à la demande de consentement.",
+      "unsupported": "L’agent de cet appareil ne prend pas en charge ce terminal.",
+      "refused": "L’agent a refusé d’ouvrir le terminal.",
+      "agentError": "L’agent n’a pas pu démarrer le terminal.",
+      "agentLost": "La connexion avec l’agent a été perdue.",
+      "agentAbsent": "L’agent n’a pas rejoint la session à temps.",
+      "idle": "La session a été fermée faute de technicien connecté.",
+      "slowViewer": "Connexion trop lente : vous avez été déconnecté, la session continue. Reconnectez-vous.",
+      "rejected": "Le serveur a refusé la connexion au terminal (jeton expiré ou déjà utilisé).",
+      "tooLarge": "Message trop volumineux : la connexion a été coupée.",
+      "protocol": "Réponse illisible du serveur : la connexion a été coupée.",
+      "disconnected": "La connexion au terminal a été coupée.",
+      "connectFailed": "Impossible de se connecter au terminal (accès refusé, adresse IP non autorisée ou session expirée).",
+      "serverClosed": "Le serveur a fermé la session."
+    },
+    "errors": {
+      "offline": "L’appareil est hors ligne : le terminal ne peut pas s’ouvrir.",
+      "forbidden": "Votre rôle ne permet pas d’ouvrir un terminal.",
+      "ipNotAllowed": "Votre adresse IP n’est pas autorisée pour cette organisation.",
+      "notFound": "Cet appareil n’existe pas ou n’appartient pas à l’organisation active.",
+      "sessionGone": "Cette session de terminal est terminée ou n’existe pas.",
+      "busy": "Trop de sessions ouvertes sur le serveur : réessayez dans un instant.",
+      "invalid": "Demande refusée par le serveur (taille du terminal ou interpréteur invalide).",
+      "generic": "Impossible d’ouvrir le terminal. Réessayez."
     }
   }
 }

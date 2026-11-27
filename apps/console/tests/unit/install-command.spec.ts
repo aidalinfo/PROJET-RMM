@@ -15,6 +15,12 @@ describe('agentServerUrl', () => {
     expect(agentServerUrl('wss://rmm.exemple.fr:8443/agent')).toBe('wss://rmm.exemple.fr:8443/agent')
   })
 
+  it('ne double pas `/agent` quand le serveur le donne déjà (RMM_AGENT_PUBLIC_URL de la recette)', () => {
+    expect(agentServerUrl('wss://agents.rmm.localhost/agent')).toBe('wss://agents.rmm.localhost/agent')
+    expect(agentServerUrl(' wss://agents.rmm.localhost/agent ')).toBe('wss://agents.rmm.localhost/agent')
+    expect(buildInstallCommand({ agent_url: 'wss://agents.rmm.localhost/agent', server_cert_fingerprint: PIN }, 'x')).toContain("--server-url 'wss://agents.rmm.localhost/agent'")
+  })
+
   it('refuse ce qui n’est pas du wss', () => {
     expect(agentServerUrl('ws://agents.exemple.fr')).toBeNull()
     expect(agentServerUrl('https://agents.exemple.fr')).toBeNull()

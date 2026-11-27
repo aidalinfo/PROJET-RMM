@@ -1,5 +1,5 @@
-// Détail d'un appareil : en-tête, onglets des autres lots désactivés, inventaire (onglet Général),
-// logiciels avec recherche, appareil introuvable.
+// Détail d'un appareil : en-tête, onglets des autres lots désactivés, onglets masqués sans leur capacité,
+// inventaire (onglet Général), logiciels avec recherche, terminal, journaux, scripts, appareil introuvable.
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
@@ -7,7 +7,10 @@ import { ref } from 'vue'
 import { DEVICE_CONTEXT } from '~/composables/useDeviceContext'
 import DevicePage from '~/pages/devices/[id].vue'
 import GeneralTab from '~/pages/devices/[id]/index.vue'
+import EventsTab from '~/pages/devices/[id]/events.vue'
+import ScriptsTab from '~/pages/devices/[id]/scripts.vue'
 import SoftwareTab from '~/pages/devices/[id]/software.vue'
+import TerminalTab from '~/pages/devices/[id]/terminal.vue'
 
 import { createFakeClient, fail, GROUPS, machine, mount, ok, resetApp, waitFor } from './helpers'
 
@@ -20,6 +23,24 @@ mockNuxtImport('useRmmClient', () => () => h.client)
 mockNuxtImport('useRmmMe', () => () => ({ me: null, status: h.meStatus, can: (c: string) => h.capabilities.value.includes(c), reload: async () => {}, ready: async () => {} }))
 mockNuxtImport('useConsole', () => () => ({ activeOrganizationId: h.org, allowed: () => true }))
 vi.mock('~/utils/auth-client', () => ({ authClient: { getSession: async () => ({ data: { user: { id: 'u1' }, session: {} } }) } }))
+// xterm.js n'a pas de rendu dans happy-dom : doublure minimale (le terminal lui-même est couvert par
+// tests/unit/terminal-view.spec.ts).
+vi.mock('@xterm/xterm', () => ({
+  Terminal: class {
+    options: Record<string, unknown> = {}
+    cols = 80
+    rows = 24
+    loadAddon() {}
+    open() {}
+    onData() {}
+    onResize() {}
+    focus() {}
+    write() {}
+    reset() {}
+    dispose() {}
+  },
+}))
+vi.mock('@xterm/addon-fit', () => ({ FitAddon: class { fit() {} proposeDimensions() { return { cols: 120, rows: 30 } } } }))
 
 const M = machine(2, { disabled_at: null })
 
@@ -74,10 +95,74 @@ describe('Détail d’un appareil', () => {
     expect(w.text()).toContain('Siège — Lyon')
     expect(w.get('[data-test="tab-general"]').element.tagName).toBe('A')
     expect(w.get('[data-test="tab-software"]').element.tagName).toBe('A')
-    for (const tab of ['desktop', 'terminal', 'files', 'events']) {
+    for (const tab of ['desktop', 'files']) {
       expect(w.get(`[data-test="tab-${tab}"]`).attributes('aria-disabled')).toBe('true')
     }
     expect(w.get('[data-test="tab-desktop"]').text()).toBe('Bureau')
+    // Sans leur capacité, Terminal, Scripts et Événements sont masqués (pas seulement désactivés).
+    for (const tab of ['terminal', 'scripts', 'events']) {
+      expect(w.find(`[data-test="tab-${tab}"]`).exists()).toBe(false)
+    }
+  })
+
+  it('onglets Terminal, Scripts et Événements actifs avec leur capacité ; Événements réservé à Windows', async () => {
+    h.capabilities.value = ['view_machines', 'open_terminal', 'run_commands', 'read_event_logs']
+    h.client = api().client
+    const w = await mount(DevicePage, { route: `/devices/${M.id}` })
+    await waitFor(() => w.find('[data-test="hostname"]').exists())
+    for (const tab of ['terminal', 'scripts', 'events']) {
+      expect(w.get(`[data-test="tab-${tab}"]`).element.tagName).toBe('A')
+    }
+    expect(w.get('[data-test="tab-terminal"]').attributes('href')).toBe(`/devices/${M.id}/terminal`)
+    expect(w.get('[data-test="tab-events"]').attributes('href')).toBe(`/devices/${M.id}/events`)
+
+    const linux = { ...M, os_family: 'linux' }
+    const fake = api()
+    fake.routes['GET /machines/{id}'] = () => ok(linux)
+    h.client = fake.client
+    const w2 = await mount(DevicePage, { route: `/devices/${M.id}` })
+    await waitFor(() => w2.find('[data-test="hostname"]').exists())
+    expect(w2.find('[data-test="tab-terminal"]').exists()).toBe(true)
+    expect(w2.find('[data-test="tab-events"]').exists()).toBe(false)
+  })
+
+  it('onglet Terminal sans la capacité : refus affiché, aucune session ouverte', async () => {
+    const fake = api()
+    h.client = fake.client
+    const w = await mount(TerminalTab, { route: `/devices/${M.id}/terminal`, ...context() })
+    await waitFor(() => w.find('[data-test="terminal-forbidden"]').exists())
+    expect(fake.calls.filter((c) => c.method === 'POST')).toEqual([])
+  })
+
+  it('onglet Terminal avec la capacité : choix du contexte, puis ouverture de la session', async () => {
+    h.capabilities.value = ['view_machines', 'open_terminal']
+    const fake = api()
+    fake.routes['POST /machines/{id}/terminal-sessions'] = () => fail(409, 'machine_offline')
+    h.client = fake.client
+    const w = await mount(TerminalTab, { route: `/devices/${M.id}/terminal`, ...context() })
+    await waitFor(() => w.find('[data-test="open-terminal"]').exists())
+    expect(w.get('[data-test="open-terminal"]').attributes('disabled')).toBeDefined()
+    await w.get('[data-context="system"]').trigger('click')
+    await w.get('[data-test="open-terminal"]').trigger('click')
+    await waitFor(() => w.find('[role="alert"]').exists())
+    expect(w.get('[role="alert"]').text()).toBe('L’appareil est hors ligne : le terminal ne peut pas s’ouvrir.')
+    expect(fake.callsTo('POST', '/machines/{id}/terminal-sessions')[0]?.options.body).toMatchObject({ shell: 'powershell', context: 'system' })
+  })
+
+  it('onglet Événements hors Windows : message, pas de lecture', async () => {
+    h.capabilities.value = ['view_machines', 'read_event_logs']
+    const fake = api()
+    h.client = fake.client
+    const linux = { ...M, os_family: 'linux' }
+    const w = await mount(EventsTab, { route: `/devices/${M.id}/events`, global: { provide: { [DEVICE_CONTEXT as symbol]: { machine: ref(linux), reload: async () => {} } } } })
+    await waitFor(() => w.find('[data-test="events-windows-only"]').exists())
+    expect(fake.callsTo('GET', '/machines/{id}/event-logs')).toEqual([])
+  })
+
+  it('onglet Scripts sans la capacité : refus affiché', async () => {
+    h.client = api().client
+    const w = await mount(ScriptsTab, { route: `/devices/${M.id}/scripts`, ...context() })
+    await waitFor(() => w.find('[data-test="scripts-forbidden"]').exists())
   })
 
   it('appareil introuvable (ou d’une autre organisation)', async () => {
