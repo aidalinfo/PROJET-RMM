@@ -15,6 +15,15 @@
 //! L'installeur écrit `C:\ProgramData\rmm\agent.toml` (répertoire réservé à `SYSTEM` et aux
 //! administrateurs), copie le binaire dans `C:\Program Files\rmm\`, enregistre le service et le
 //! démarre. Ce module décrit tout ce qui se calcule sans le système ; `native` exécute.
+//!
+//! `uninstall` supprime le service, la configuration (`agent.toml`) et les binaires de
+//! `C:\Program Files\rmm` (mises à jour comprises), puis le répertoire. Un binaire en cours
+//! d'exécution (celui qui lance `uninstall`, ou un assistant de bureau pas encore sorti) ne peut
+//! pas être supprimé : il l'est au prochain redémarrage (`MOVEFILE_DELAY_UNTIL_REBOOT`), le
+//! répertoire aussi. L'identité de l'agent (clé chiffrée, clé publique du serveur `server.pub`) et
+//! ses journaux restent dans `C:\ProgramData\rmm` pour une réinstallation vers **le même**
+//! serveur ; `--purge` les supprime (obligatoire avant de réinstaller vers un autre serveur : la
+//! clé gardée y serait refusée).
 
 #[cfg(windows)]
 mod native;
@@ -294,9 +303,93 @@ pub fn render_agent_config(
     ))
 }
 
+/// Bilan d'une désinstallation.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Uninstalled {
+    /// Le service existait et a été supprimé.
+    pub service_removed: bool,
+    /// Fichiers et répertoire dont la suppression est programmée au prochain redémarrage.
+    pub at_reboot: Vec<PathBuf>,
+}
+
+impl Uninstalled {
+    /// Lignes affichées à l'administrateur après la désinstallation.
+    pub fn report(&self, purge: bool) -> Vec<String> {
+        let service = crate::service::SERVICE_NAME;
+        let mut lines = vec![if self.service_removed {
+            format!("service « {service} » supprimé")
+        } else {
+            format!("service « {service} » absent")
+        }];
+        if self.at_reboot.is_empty() {
+            lines.push(format!("binaires supprimés ({})", crate::INSTALL_DIR));
+        } else {
+            let paths: Vec<String> = self
+                .at_reboot
+                .iter()
+                .map(|path| path.display().to_string())
+                .collect();
+            lines.push(format!(
+                "en cours d'exécution, supprimés au prochain redémarrage : {}",
+                paths.join(", ")
+            ));
+        }
+        lines.push(if purge {
+            format!("identité et données supprimées ({})", crate::DATA_DIR)
+        } else {
+            format!(
+                "identité gardée ({}) pour une réinstallation vers le même serveur : \
+                 --purge pour la supprimer",
+                crate::DATA_DIR
+            )
+        });
+        lines
+    }
+}
+
+/// Échec de suppression à reporter au redémarrage : fichier en cours d'exécution ou ouvert par un
+/// autre processus (codes Win32 `ERROR_ACCESS_DENIED`, `ERROR_SHARING_VIOLATION`).
+pub fn removal_deferrable(error: &std::io::Error) -> bool {
+    matches!(error.raw_os_error(), Some(5 | 32))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn un_binaire_en_cours_d_execution_est_supprime_au_redemarrage() {
+        // Windows refuse de supprimer l'image d'un processus vivant (5) ou un fichier ouvert (32).
+        assert!(removal_deferrable(&std::io::Error::from_raw_os_error(5)));
+        assert!(removal_deferrable(&std::io::Error::from_raw_os_error(32)));
+        // Autres échecs : rapportés, pas reportés en silence.
+        assert!(!removal_deferrable(&std::io::Error::from_raw_os_error(2)));
+        assert!(!removal_deferrable(&std::io::Error::other("x")));
+        assert_eq!(Uninstalled::default().at_reboot, Vec::<PathBuf>::new());
+    }
+
+    #[test]
+    fn le_bilan_de_la_desinstallation_dit_ce_qui_reste() {
+        let deferred = Uninstalled {
+            service_removed: true,
+            at_reboot: vec![
+                PathBuf::from(r"C:\Program Files\rmm\rmm-agent.exe"),
+                PathBuf::from(r"C:\Program Files\rmm"),
+            ],
+        };
+        let lines = deferred.report(false);
+        assert_eq!(lines[0], "service « rmm-agent » supprimé");
+        assert!(lines[1].contains("prochain redémarrage"), "{lines:?}");
+        assert!(lines[1].contains(r"rmm-agent.exe"), "{lines:?}");
+        assert!(lines[2].contains("--purge"), "{lines:?}");
+        let purged = Uninstalled::default().report(true);
+        assert_eq!(purged[0], "service « rmm-agent » absent");
+        assert!(purged[1].starts_with("binaires supprimés"), "{purged:?}");
+        assert!(
+            purged[2].starts_with("identité et données supprimées"),
+            "{purged:?}"
+        );
+    }
 
     const PIN: &str = "AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01";
 

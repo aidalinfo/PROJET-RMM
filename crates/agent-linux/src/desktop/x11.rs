@@ -19,7 +19,9 @@ use rmm_desktop::geometry::{CaptureArea, Rect, Screen, number_screens};
 use rmm_desktop::pipeline::{Captured, ScreenSource};
 use rmm_desktop::pixels::Frame;
 use rmm_protocol::desktop::DesktopKind;
+use rmm_protocol::messages::DisplayFailure;
 use x11rb::connection::{Connection, RequestConnection};
+use x11rb::errors::ConnectError;
 use x11rb::protocol::randr::ConnectionExt as _;
 use x11rb::protocol::xproto::{self, ConnectionExt as _, ImageFormat, ImageOrder};
 use x11rb::protocol::xtest::ConnectionExt as _;
@@ -34,6 +36,61 @@ fn error(call: &'static str, error: impl std::fmt::Display) -> DesktopError {
     DesktopError::other(call, error.to_string())
 }
 
+/// Affichage impossible à ouvrir : cause typée (remontée au technicien dans le refus du canal) et
+/// détail lisible. Le détail cite l'affichage visé et l'erreur du serveur X, jamais le cookie.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("affichage X11 indisponible : {detail}")]
+pub struct DisplayUnavailable {
+    pub cause: DisplayFailure,
+    pub detail: String,
+}
+
+impl From<DisplayUnavailable> for DesktopError {
+    fn from(failure: DisplayUnavailable) -> Self {
+        DesktopError::other("connexion X11", failure.detail)
+    }
+}
+
+/// Cause d'un échec de connexion au serveur X.
+pub fn classify(error: &ConnectError) -> DisplayFailure {
+    match error {
+        ConnectError::DisplayParsingError(_) => DisplayFailure::DisplayInvalid,
+        ConnectError::IoError(_) => DisplayFailure::DisplayUnreachable,
+        // Réponse « Failed » ou « Authenticate » à l'établissement : le serveur refuse ce client
+        // (« No protocol specified », « Authorization required… ») ; cookie absent ou refusé.
+        ConnectError::SetupFailed(_) | ConnectError::SetupAuthenticate(_) => {
+            DisplayFailure::AuthorizationRefused
+        }
+        _ => DisplayFailure::Other,
+    }
+}
+
+/// Explication d'un échec de connexion : pour un refus, la raison donnée par le serveur X.
+fn describe(error: &ConnectError) -> String {
+    match error {
+        ConnectError::SetupFailed(refused) => format!(
+            "connexion refusée par le serveur X : {}",
+            String::from_utf8_lossy(&refused.reason).trim()
+        ),
+        ConnectError::SetupAuthenticate(refused) => format!(
+            "authentification exigée par le serveur X : {}",
+            String::from_utf8_lossy(&refused.reason).trim()
+        ),
+        other => other.to_string(),
+    }
+}
+
+/// Affichage visé, pour le détail d'un échec : `name`, sinon `DISPLAY`.
+fn display_label(name: Option<&str>) -> String {
+    match name
+        .map(str::to_owned)
+        .or_else(|| std::env::var("DISPLAY").ok())
+    {
+        Some(display) => format!("DISPLAY={display}"),
+        None => "DISPLAY absent".to_owned(),
+    }
+}
+
 /// Connexion au serveur X de `DISPLAY` et fenêtre racine de l'écran par défaut.
 pub struct Display {
     conn: RustConnection,
@@ -43,18 +100,23 @@ pub struct Display {
 
 impl Display {
     /// Se connecte au serveur X désigné par l'environnement (`DISPLAY`, `XAUTHORITY`).
-    pub fn connect() -> Result<Self, DesktopError> {
+    pub fn connect() -> Result<Self, DisplayUnavailable> {
         Self::connect_to(None)
     }
 
     /// Se connecte au serveur X `name` (`:0`…), ou à celui de `DISPLAY`.
-    pub fn connect_to(name: Option<&str>) -> Result<Self, DesktopError> {
-        let (conn, screen) = x11rb::connect(name).map_err(|e| error("connexion X11", e))?;
+    pub fn connect_to(name: Option<&str>) -> Result<Self, DisplayUnavailable> {
+        let unavailable = |cause, message: &dyn std::fmt::Display| DisplayUnavailable {
+            cause,
+            detail: format!("{} : {message}", display_label(name)),
+        };
+        let (conn, screen) =
+            x11rb::connect(name).map_err(|e| unavailable(classify(&e), &describe(&e)))?;
         let setup = conn.setup();
         let root_screen = setup
             .roots
             .get(screen)
-            .ok_or_else(|| DesktopError::other("connexion X11", "écran par défaut absent"))?;
+            .ok_or_else(|| unavailable(DisplayFailure::Other, &"écran par défaut absent"))?;
         let root = root_screen.root;
         let root_size = (root_screen.width_in_pixels, root_screen.height_in_pixels);
         let depth = root_screen.root_depth;
@@ -63,7 +125,8 @@ impl Display {
             .iter()
             .find(|format| format.depth == depth)
             .map(|format| format.bits_per_pixel);
-        check_format(setup.image_byte_order == ImageOrder::LSB_FIRST, depth, bits)?;
+        check_format(setup.image_byte_order == ImageOrder::LSB_FIRST, depth, bits)
+            .map_err(|e| unavailable(DisplayFailure::UnsupportedFormat, &e.message))?;
         Ok(Self {
             conn,
             root,
@@ -297,7 +360,100 @@ mod tests {
         let Err(failure) = Display::connect_to(Some(":4242")) else {
             panic!("connexion inattendue à :4242");
         };
-        assert!(failure.to_string().contains("connexion X11"), "{failure}");
+        assert_eq!(
+            failure.cause,
+            DisplayFailure::DisplayUnreachable,
+            "{failure}"
+        );
+        assert!(failure.detail.starts_with("DISPLAY=:4242 : "), "{failure}");
+        assert!(
+            DesktopError::from(failure)
+                .to_string()
+                .contains("connexion X11")
+        );
+    }
+
+    #[test]
+    fn un_display_illisible_est_nomme() {
+        let Err(failure) = Display::connect_to(Some("pas un affichage")) else {
+            panic!("connexion inattendue");
+        };
+        assert_eq!(failure.cause, DisplayFailure::DisplayInvalid, "{failure}");
+        assert!(
+            failure.detail.starts_with("DISPLAY=pas un affichage : "),
+            "{failure}"
+        );
+    }
+
+    /// Faux serveur X sur 127.0.0.1 (port 6000 + n) qui refuse l'établissement comme un vrai serveur
+    /// sans cookie valable : réponse « Failed » avec la raison `reason`. Rend le nom d'affichage.
+    fn refusing_x_server(reason: &'static [u8]) -> (String, std::thread::JoinHandle<()>) {
+        use std::io::{Read, Write};
+        let (listener, display) = (40..400)
+            .find_map(|n| {
+                std::net::TcpListener::bind(("127.0.0.1", 6000 + n))
+                    .ok()
+                    .map(|listener| (listener, n))
+            })
+            .expect("port libre pour le faux serveur X");
+        let server = std::thread::spawn(move || {
+            let (mut client, _) = listener.accept().expect("client X");
+            // Demande d'établissement : ordre des octets, version, longueurs du nom et du cookie.
+            let mut head = [0u8; 12];
+            client.read_exact(&mut head).expect("en-tête du client");
+            let little = head[0] == b'l';
+            let u16_at = |i: usize| {
+                let bytes = [head[i], head[i + 1]];
+                if little {
+                    u16::from_le_bytes(bytes)
+                } else {
+                    u16::from_be_bytes(bytes)
+                }
+            };
+            let pad = |n: usize| n.div_ceil(4) * 4;
+            let mut auth = vec![0u8; pad(usize::from(u16_at(6))) + pad(usize::from(u16_at(8)))];
+            client
+                .read_exact(&mut auth)
+                .expect("autorisation du client");
+            let put = |v: u16| {
+                if little {
+                    v.to_le_bytes()
+                } else {
+                    v.to_be_bytes()
+                }
+            };
+            let padded = pad(reason.len());
+            let mut reply = vec![0u8, u8::try_from(reason.len()).expect("raison courte")];
+            reply.extend_from_slice(&put(11));
+            reply.extend_from_slice(&put(0));
+            reply.extend_from_slice(&put(u16::try_from(padded / 4).expect("longueur")));
+            reply.extend_from_slice(reason);
+            reply.resize(8 + padded, 0);
+            client.write_all(&reply).expect("réponse");
+        });
+        (format!("127.0.0.1:{display}"), server)
+    }
+
+    #[test]
+    fn un_serveur_x_qui_refuse_le_client_donne_une_autorisation_refusee() {
+        let (display, server) = refusing_x_server(b"No protocol specified");
+        let Err(failure) = Display::connect_to(Some(&display)) else {
+            panic!("connexion acceptée par un serveur qui refuse");
+        };
+        server.join().expect("faux serveur X");
+        assert_eq!(
+            failure.cause,
+            DisplayFailure::AuthorizationRefused,
+            "{failure}"
+        );
+        assert!(
+            failure.detail.starts_with(&format!("DISPLAY={display} : ")),
+            "{failure}"
+        );
+        assert!(
+            failure.detail.contains("No protocol specified"),
+            "{failure}"
+        );
     }
 
     #[test]

@@ -7,7 +7,8 @@
 # Vérifie : installation du paquet, binaire qui démarre, droits des répertoires, inventaire réel
 # (distribution, paquets dpkg/rpm), « rmm-agent install » (configuration 0600, jeton jamais en
 # argument), démarrage de l'agent et création de sa clé (0600, root), installation d'un paquet par
-# le vrai apt-get ou dnf (et refus d'une empreinte fausse), désinstallation et nettoyage.
+# le vrai apt-get ou dnf (et refus d'une empreinte fausse), désinstallation et nettoyage (restes
+# d'une auto-mise à jour compris).
 set -eu
 kind=$1
 expected_id=$2
@@ -106,9 +107,16 @@ rmm-agent uninstall
 [ ! -e /etc/rmm-agent/agent.toml ] || fail "configuration restante"
 [ -f /var/lib/rmm-agent/agent.key ] || fail "identité supprimée sans --purge"
 
-step "suppression du paquet"
+step "suppression du paquet (avec les restes d'une auto-mise à jour interrompue, ADR 0007)"
+# Candidat et ancien binaire posés par l'auto-mise à jour à côté du binaire du paquet : le
+# gestionnaire de paquets ne les connaît pas, le script postremove doit les effacer.
+install -m 0755 /usr/bin/rmm-agent /usr/bin/rmm-agent.new
+install -m 0755 /usr/bin/rmm-agent /usr/bin/rmm-agent.previous
 pkg_remove
 [ ! -e /usr/bin/rmm-agent ] || fail "binaire restant"
+for leftover in /usr/bin/rmm-agent.new /usr/bin/rmm-agent.previous; do
+  [ ! -e "$leftover" ] || fail "$leftover restant après suppression du paquet"
+done
 [ ! -e /usr/lib/systemd/system/rmm-agent.service ] || fail "unité restante"
 case "$kind" in
   deb)

@@ -7,7 +7,10 @@
 //!    ([`rmm_agent_linux::desktop::consent`]).
 //! 3. Assistant `rmm-agent desktop-helper` lancé **sous le compte de l'utilisateur**, avec
 //!    l'environnement de sa session ([`RunAs`]) : il capture, encode et injecte. Le service relaie
-//!    ses tubes standard vers la jambe agent du relais ([`crate::desktop::run_desktop`]).
+//!    ses tubes standard vers la jambe agent du relais ([`crate::desktop::run_desktop`]). La jambe
+//!    ne s'ouvre qu'après son compte rendu de démarrage ([`HelperStartup`]) : un affichage
+//!    indisponible (`DISPLAY` injoignable, cookie X refusé…) est refusé avec sa cause
+//!    (`display_unavailable`), au lieu d'une capture qui s'arrête sans motif.
 //! 4. Tant que la session dure, la console est observée : si la session active change (fin de
 //!    session, changement d'utilisateur), le bureau se ferme (`no_interactive_session`).
 
@@ -21,10 +24,10 @@ use std::time::Duration;
 use rmm_agent_linux::desktop::{HELPER_COMMAND, consent};
 use rmm_agent_linux::session::{self, SessionPaths, SessionType, UserContext};
 use rmm_desktop::framing::{read_frame, write_frame};
-use rmm_protocol::desktop::DesktopControl;
-use rmm_protocol::messages::ChannelRefusal;
+use rmm_protocol::desktop::{DesktopControl, HelperStartup};
+use rmm_protocol::messages::{ChannelRefusal, DisplayFailure};
 use rmm_protocol::relay::{DesktopParams, RelayFrame, RelayOpen};
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -39,6 +42,8 @@ const CONSOLE_POLL: Duration = Duration::from_secs(1);
 const HELPER_EXIT_GRACE: Duration = Duration::from_secs(2);
 /// Attente d'un programme de notification (il rend la main aussitôt d'ordinaire).
 const NOTIFY_WAIT: Duration = Duration::from_secs(5);
+/// Délai laissé à l'assistant pour ouvrir l'affichage et rendre compte de son démarrage.
+const HELPER_STARTUP: Duration = Duration::from_secs(20);
 
 /// La session de la console permet-elle un bureau distant ?
 pub fn desktop_target(kind: &SessionType) -> Result<(), ChannelRefusal> {
@@ -68,6 +73,74 @@ fn blocking_file(fd: OwnedFd) -> std::io::Result<File> {
 fn failed(what: &str, error: impl std::fmt::Display) -> ChannelRefusal {
     ChannelRefusal::Failed {
         detail: format!("{what} : {error}"),
+    }
+}
+
+fn display_unavailable(cause: DisplayFailure, detail: impl Into<String>) -> ChannelRefusal {
+    ChannelRefusal::DisplayUnavailable {
+        cause,
+        detail: detail.into(),
+    }
+}
+
+/// Attend le compte rendu de démarrage de l'assistant (première trame de sa sortie) : rend la
+/// sortie, prête pour les trames du relais, ou le refus à rapporter.
+async fn await_startup(
+    mut images: File,
+    child: &mut Child,
+    limit: Duration,
+) -> Result<File, ChannelRefusal> {
+    let reading = tokio::task::spawn_blocking(move || {
+        let first = read_frame(&mut images);
+        (images, first)
+    });
+    let refusal = match tokio::time::timeout(limit, reading).await {
+        Ok(Ok((images, Ok(Some(frame))))) => match HelperStartup::parse(&frame) {
+            Some(HelperStartup::Ready) => return Ok(images),
+            Some(HelperStartup::Failed { cause, detail }) => display_unavailable(cause, detail),
+            None => display_unavailable(
+                DisplayFailure::HelperExited,
+                "compte rendu de démarrage de l'assistant illisible",
+            ),
+        },
+        Ok(Ok((_, Ok(None)))) => display_unavailable(
+            DisplayFailure::HelperExited,
+            format!(
+                "assistant de bureau arrêté sans compte rendu ({}) : voir le journal du service",
+                exit_status(child).await
+            ),
+        ),
+        Ok(Ok((_, Err(error)))) => display_unavailable(
+            DisplayFailure::HelperExited,
+            format!("sortie de l'assistant de bureau illisible : {error}"),
+        ),
+        Ok(Err(error)) => failed("compte rendu de l'assistant de bureau", error),
+        Err(_) => {
+            // Tué : son tube se ferme, la lecture en attente se termine.
+            if let Err(error) = child.kill().await {
+                tracing::debug!(%error, "assistant de bureau déjà terminé");
+            }
+            display_unavailable(
+                DisplayFailure::HelperExited,
+                format!(
+                    "pas de compte rendu de l'assistant de bureau en {} s",
+                    limit.as_secs()
+                ),
+            )
+        }
+    };
+    Err(refusal)
+}
+
+/// Code de sortie de l'assistant, pour le détail d'un refus.
+async fn exit_status(child: &mut Child) -> String {
+    match tokio::time::timeout(HELPER_EXIT_GRACE, child.wait()).await {
+        Ok(Ok(status)) => match status.code() {
+            Some(code) => format!("code de sortie {code}"),
+            None => format!("{status}"),
+        },
+        Ok(Err(error)) => format!("fin illisible : {error}"),
+        Err(_) => "toujours en cours".to_owned(),
     }
 }
 
@@ -204,13 +277,20 @@ pub async fn open_desktop(
         fd.and_then(blocking_file)
             .map_err(|error| failed("tubes de l'assistant de bureau", error))
     };
-    let mut images = match child.stdout.take() {
+    let images = match child.stdout.take() {
         Some(stdout) => to_file(stdout.into_owned_fd())?,
         None => return Err(failed("assistant de bureau", "sortie absente")),
     };
     let mut controls_pipe = match child.stdin.take() {
         Some(stdin) => to_file(stdin.into_owned_fd())?,
         None => return Err(failed("assistant de bureau", "entrée absente")),
+    };
+    let mut images = match await_startup(images, &mut child, HELPER_STARTUP).await {
+        Ok(images) => images,
+        Err(refusal) => {
+            tracing::warn!(%session_id, ?refusal, "bureau distant X11 : assistant en échec");
+            return Err(refusal);
+        }
     };
     tracing::info!(
         %session_id,
@@ -355,6 +435,110 @@ mod tests {
             desktop_target(&SessionType::Other("mir".into())),
             Err(ChannelRefusal::NoInteractiveSession)
         );
+    }
+
+    /// Lance `program`, puis attend son compte rendu de démarrage comme pour l'assistant.
+    async fn startup_of(
+        program: &str,
+        args: &[&str],
+        limit: Duration,
+    ) -> Result<File, ChannelRefusal> {
+        let mut child = Command::new(program)
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .expect("processus");
+        let stdout = child.stdout.take().expect("sortie");
+        let images = blocking_file(stdout.into_owned_fd().expect("descripteur")).expect("tube");
+        await_startup(images, &mut child, limit).await
+    }
+
+    /// Fichier de trames (lu par `cat` dans les tests).
+    fn frames_file(frames: &[Vec<u8>]) -> tempfile::NamedTempFile {
+        let mut file = tempfile::NamedTempFile::new().expect("fichier");
+        for frame in frames {
+            write_frame(&mut file, frame).expect("trame");
+        }
+        file
+    }
+
+    #[tokio::test]
+    async fn un_echec_rapporte_par_l_assistant_devient_un_refus_type() {
+        let detail = "DISPLAY=:0 : connexion refusée par le serveur X : No protocol specified";
+        let file =
+            frames_file(&[
+                HelperStartup::failed(DisplayFailure::AuthorizationRefused, detail).to_json(),
+            ]);
+        let path = file.path().to_str().expect("chemin");
+        let refusal = startup_of("/bin/cat", &[path], Duration::from_secs(10))
+            .await
+            .expect_err("refus attendu");
+        assert_eq!(
+            refusal,
+            ChannelRefusal::DisplayUnavailable {
+                cause: DisplayFailure::AuthorizationRefused,
+                detail: detail.into(),
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn apres_le_compte_rendu_pret_les_trames_suivent() {
+        let next = RelayFrame::Close("suite".into()).encode();
+        let file = frames_file(&[HelperStartup::Ready.to_json(), next.clone()]);
+        let path = file.path().to_str().expect("chemin");
+        let mut images = startup_of("/bin/cat", &[path], Duration::from_secs(10))
+            .await
+            .expect("assistant prêt");
+        assert_eq!(read_frame(&mut images).expect("lecture"), Some(next));
+    }
+
+    #[tokio::test]
+    async fn un_assistant_muet_qui_s_arrete_est_un_refus_type_avec_son_code() {
+        let refusal = startup_of("/bin/sh", &["-c", "exit 3"], Duration::from_secs(10))
+            .await
+            .expect_err("refus attendu");
+        let ChannelRefusal::DisplayUnavailable { cause, detail } = refusal else {
+            panic!("affichage indisponible attendu : {refusal:?}");
+        };
+        assert_eq!(cause, DisplayFailure::HelperExited);
+        assert!(detail.contains("code de sortie 3"), "{detail}");
+
+        // Trame qui n'est pas un compte rendu.
+        let file = frames_file(&[b"pas du json".to_vec()]);
+        let path = file.path().to_str().expect("chemin");
+        let refusal = startup_of("/bin/cat", &[path], Duration::from_secs(10))
+            .await
+            .expect_err("refus attendu");
+        assert!(
+            matches!(
+                refusal,
+                ChannelRefusal::DisplayUnavailable {
+                    cause: DisplayFailure::HelperExited,
+                    ..
+                }
+            ),
+            "{refusal:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn un_assistant_qui_ne_rend_pas_compte_est_arrete() {
+        let started = std::time::Instant::now();
+        let refusal = startup_of("/bin/sleep", &["30"], Duration::from_millis(300))
+            .await
+            .expect_err("refus attendu");
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "attente bornée"
+        );
+        let ChannelRefusal::DisplayUnavailable { cause, detail } = refusal else {
+            panic!("affichage indisponible attendu : {refusal:?}");
+        };
+        assert_eq!(cause, DisplayFailure::HelperExited);
+        assert!(detail.contains("pas de compte rendu"), "{detail}");
     }
 
     #[test]

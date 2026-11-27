@@ -695,6 +695,48 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn un_assistant_de_bureau_en_echec_donne_un_refus_type_avant_le_relais() {
+        use rmm_protocol::ids::SessionId;
+        use rmm_protocol::messages::DisplayFailure;
+        use rmm_protocol::relay::{ChannelKind, ConsentMode, DesktopParams, RelayOpen};
+        let (_dir, paths) = fake_logind(true);
+        let relay = RelayOpen {
+            session_id: SessionId::new_random(),
+            kind: ChannelKind::Desktop,
+            url: "wss://relais.invalid/agent".into(),
+            token: "jeton".into(),
+        };
+        let (outbox, _messages) = crate::Outbox::channel();
+        let context = crate::platform::ChannelContext {
+            connector: crate::tls::PinnedConnector::new([0; 32], std::time::Duration::from_secs(1))
+                .expect("connecteur"),
+            cancel: CancellationToken::new(),
+            outbox,
+        };
+        let params = DesktopParams {
+            consent: ConsentMode::None,
+            operator_name: "Alice".into(),
+        };
+        // « /bin/cat desktop-helper » : fichier absent, sortie en erreur sans compte rendu, comme
+        // un assistant qui meurt au démarrage. Le refus arrive sans contact avec le relais.
+        let result = crate::linux_desktop::open_desktop(
+            relay,
+            params,
+            context,
+            paths,
+            std::path::PathBuf::from("/bin/cat"),
+            super::run_as,
+            None,
+        )
+        .await;
+        let Err(ChannelRefusal::DisplayUnavailable { cause, detail }) = result else {
+            panic!("affichage indisponible attendu : {result:?}");
+        };
+        assert_eq!(cause, DisplayFailure::HelperExited);
+        assert!(detail.contains("code de sortie 1"), "{detail}");
+    }
+
+    #[tokio::test]
     async fn sans_utilisateur_ou_en_console_texte_pas_de_bureau() {
         let (_dir, paths) = fake_logind(false);
         let platform = LinuxPlatform::new()

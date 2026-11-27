@@ -107,15 +107,10 @@ pub fn main() -> ExitCode {
         Command::Uninstall { purge } => {
             init_console_logging();
             match install::uninstall(purge) {
-                Ok(true) => {
-                    println!("service « {} » supprimé", service::SERVICE_NAME);
-                    ExitCode::SUCCESS
-                }
-                Ok(false) => {
-                    println!(
-                        "service « {} » absent : rien à faire",
-                        service::SERVICE_NAME
-                    );
+                Ok(uninstalled) => {
+                    for line in uninstalled.report(purge) {
+                        println!("{line}");
+                    }
                     ExitCode::SUCCESS
                 }
                 Err(error) => {

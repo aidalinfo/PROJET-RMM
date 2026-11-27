@@ -7,6 +7,11 @@
 //! service. Sortie : les images (tuiles JPEG) et les contrôles de l'assistant (écrans, encodeur,
 //! mesures, `pong`). Le journal va sur la sortie d'erreur.
 //!
+//! **Première trame de la sortie : le compte rendu de démarrage** ([`HelperStartup`]) : `ready`
+//! une fois l'affichage ouvert, ou `failed` avec sa cause (`DISPLAY` injoignable, cookie X refusé…)
+//! juste avant de s'arrêter. Le service l'attend avant d'ouvrir la jambe du relais et en fait un
+//! refus typé pour le technicien.
+//!
 //! Trois fils : lecture des contrôles, injection (sa propre connexion X), écriture vers le service ;
 //! la capture et l'encodage tournent sur le fil principal ([`Pipeline`]).
 
@@ -21,7 +26,8 @@ use rmm_desktop::framing::{read_frame, write_frame};
 use rmm_desktop::geometry::CaptureArea;
 use rmm_desktop::jpeg::JpegTiles;
 use rmm_desktop::pipeline::{FrameEncoder, Pipeline};
-use rmm_protocol::desktop::DesktopControl;
+use rmm_protocol::desktop::{DesktopControl, HelperStartup};
+use rmm_protocol::messages::DisplayFailure;
 use rmm_protocol::relay::{LegRole, RelayFrame};
 
 use super::input::InputState;
@@ -112,14 +118,44 @@ fn thread_error(error: std::io::Error) -> DesktopError {
     DesktopError::other("fil de l'assistant", error.to_string())
 }
 
+/// Écrit le compte rendu de démarrage, première trame de la sortie.
+fn report(images: &mut impl Write, startup: &HelperStartup) -> Result<(), DesktopError> {
+    write_frame(images, &startup.to_json())
+        .map_err(|error| DesktopError::other("compte rendu de démarrage", error.to_string()))
+}
+
+/// Rend compte d'un échec de démarrage au service (au mieux : il est peut-être déjà parti).
+fn report_failure(images: &mut impl Write, cause: DisplayFailure, detail: &str) {
+    if let Err(failure) = report(images, &HelperStartup::failed(cause, detail)) {
+        tracing::info!(%failure, "compte rendu d'échec non remis au service");
+    }
+}
+
 /// Point d'entrée de l'assistant : `controls` (entrée standard), `images` (sortie standard). Rend
 /// la main à la fin de la session (entrée fermée par le service, ou sortie fermée).
 pub fn run_helper(
+    controls: impl Read + Send + 'static,
+    images: impl Write + Send + 'static,
+) -> Result<(), DesktopError> {
+    run_helper_on(None, controls, images)
+}
+
+/// [`run_helper`] sur l'affichage `display` (`None` : celui de `DISPLAY`).
+pub fn run_helper_on(
+    display: Option<&str>,
     mut controls: impl Read + Send + 'static,
     mut images: impl Write + Send + 'static,
 ) -> Result<(), DesktopError> {
-    let capture_display = Display::connect()?;
-    let input_display = Display::connect()?;
+    let displays = Display::connect_to(display)
+        .and_then(|capture| Ok((capture, Display::connect_to(display)?)));
+    let (capture_display, input_display) = match displays {
+        Ok(displays) => displays,
+        Err(failure) => {
+            tracing::error!(%failure, "affichage X11 indisponible");
+            report_failure(&mut images, failure.cause, &failure.detail);
+            return Err(failure.into());
+        }
+    };
     if !input_display.has_xtest() {
         tracing::warn!("extension XTEST absente : l'écran est visible, sans clavier ni souris");
     }
@@ -127,6 +163,26 @@ pub fn run_helper(
 
     let stop = Arc::new(AtomicBool::new(false));
     let input_seq = Arc::new(AtomicU32::new(0));
+
+    // Capture et encodage (tuiles JPEG : pas d'encodeur H.264 en Rust pur).
+    let encoders: Vec<Box<dyn FrameEncoder>> = vec![Box::new(JpegTiles::new())];
+    let mut cpu = CpuMeter::new();
+    let pipeline = Pipeline::new(
+        Box::new(X11Source::new(capture_display)),
+        encoders,
+        Box::new(move || cpu.permille()),
+        Arc::clone(&input_seq),
+        Instant::now(),
+    );
+    let mut pipeline = match pipeline {
+        Ok(pipeline) => pipeline,
+        Err(error) => {
+            report_failure(&mut images, DisplayFailure::Other, &error.to_string());
+            return Err(error);
+        }
+    };
+    report(&mut images, &HelperStartup::Ready)?;
+
     let area: Arc<Mutex<Option<CaptureArea>>> = Arc::new(Mutex::new(None));
     let (outgoing, outgoing_rx) = mpsc::sync_channel::<Vec<u8>>(OUTGOING_QUEUE);
     let (capture_tx, capture_rx) = mpsc::channel::<DesktopControl>();
@@ -211,16 +267,6 @@ pub fn run_helper(
             .map_err(thread_error)?;
     }
 
-    // Capture et encodage (tuiles JPEG : pas d'encodeur H.264 en Rust pur).
-    let encoders: Vec<Box<dyn FrameEncoder>> = vec![Box::new(JpegTiles::new())];
-    let mut cpu = CpuMeter::new();
-    let mut pipeline = Pipeline::new(
-        Box::new(X11Source::new(capture_display)),
-        encoders,
-        Box::new(move || cpu.permille()),
-        Arc::clone(&input_seq),
-        Instant::now(),
-    )?;
     let result = loop {
         if stop.load(Ordering::SeqCst) {
             break Ok(());
@@ -286,6 +332,30 @@ mod tests {
         assert_eq!(
             route(&DesktopControl::Clipboard { text: "x".into() }),
             Route::Ignored
+        );
+    }
+
+    #[test]
+    fn sans_serveur_x_l_assistant_rend_compte_de_l_echec_puis_s_arrete() {
+        // Aucun serveur sur l'affichage 4243 : la première (et seule) trame est l'échec typé.
+        let (mut reader, images) = std::io::pipe().expect("tube des images");
+        let result = run_helper_on(Some(":4243"), std::io::empty(), images);
+        let Err(error) = result else {
+            panic!("assistant démarré sans serveur X");
+        };
+        assert!(error.to_string().contains("DISPLAY=:4243"), "{error}");
+        let first = read_frame(&mut reader)
+            .expect("lecture")
+            .expect("compte rendu attendu");
+        let Some(HelperStartup::Failed { cause, detail }) = HelperStartup::parse(&first) else {
+            panic!("échec attendu : {}", String::from_utf8_lossy(&first));
+        };
+        assert_eq!(cause, DisplayFailure::DisplayUnreachable);
+        assert!(detail.starts_with("DISPLAY=:4243 : "), "{detail}");
+        assert_eq!(
+            read_frame(&mut reader).expect("fin"),
+            None,
+            "rien après l'échec"
         );
     }
 

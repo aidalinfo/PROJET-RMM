@@ -15,7 +15,7 @@ use rmm_desktop::framing::{read_frame, write_frame};
 use rmm_desktop::geometry::capture_area;
 use rmm_desktop::pipeline::ScreenSource;
 use rmm_desktop::pixels::Frame;
-use rmm_protocol::desktop::{DesktopControl, VideoCodec, VideoFrame};
+use rmm_protocol::desktop::{DesktopControl, HelperStartup, VideoCodec, VideoFrame};
 use rmm_protocol::relay::RelayFrame;
 
 fn display() -> Display {
@@ -85,6 +85,12 @@ fn l_assistant_envoie_ses_ecrans_puis_une_image_cle_en_tuiles_jpeg() {
     let (controls_read, mut controls_write) = std::io::pipe().expect("tube des contrôles");
     let (mut images_read, images_write) = std::io::pipe().expect("tube des images");
     let helper = std::thread::spawn(move || run_helper(controls_read, images_write));
+
+    // Première trame : le compte rendu de démarrage.
+    let startup = read_frame(&mut images_read)
+        .expect("lecture")
+        .expect("compte rendu de démarrage");
+    assert_eq!(HelperStartup::parse(&startup), Some(HelperStartup::Ready));
 
     let keyframe = RelayFrame::Control(DesktopControl::RequestKeyframe.to_json()).encode();
     write_frame(&mut controls_write, &keyframe).expect("demande d'image clé");

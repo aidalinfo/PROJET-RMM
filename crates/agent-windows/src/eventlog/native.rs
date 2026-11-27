@@ -8,7 +8,8 @@
 use std::collections::HashMap;
 
 use windows::Win32::Foundation::{
-    ERROR_ACCESS_DENIED, ERROR_EVT_CHANNEL_NOT_FOUND, ERROR_EVT_INVALID_QUERY,
+    ERROR_ACCESS_DENIED, ERROR_EVT_CHANNEL_NOT_FOUND, ERROR_EVT_INVALID_CHANNEL_PATH,
+    ERROR_EVT_INVALID_OPERATION_OVER_ENABLED_DIRECT_CHANNEL, ERROR_EVT_INVALID_QUERY,
     ERROR_EVT_MESSAGE_ID_NOT_FOUND, ERROR_EVT_MESSAGE_LOCALE_NOT_FOUND,
     ERROR_EVT_MESSAGE_NOT_FOUND, ERROR_EVT_PUBLISHER_METADATA_NOT_FOUND,
     ERROR_EVT_UNRESOLVED_VALUE_INSERT, ERROR_FILE_NOT_FOUND, ERROR_INSUFFICIENT_BUFFER,
@@ -16,14 +17,29 @@ use windows::Win32::Foundation::{
     WIN32_ERROR,
 };
 use windows::Win32::System::EventLog::{
-    EVT_HANDLE, EvtFormatMessage, EvtFormatMessageEvent, EvtNext, EvtOpenPublisherMetadata,
-    EvtQuery, EvtQueryChannelPath, EvtQueryReverseDirection, EvtRender, EvtRenderEventXml,
+    EVT_HANDLE, EVT_VARIANT, EvtChannelConfigEnabled, EvtFormatMessage, EvtFormatMessageEvent,
+    EvtGetChannelConfigProperty, EvtNext, EvtOpenChannelConfig, EvtOpenPublisherMetadata, EvtQuery,
+    EvtQueryChannelPath, EvtQueryReverseDirection, EvtRender, EvtRenderEventXml, EvtVarTypeBoolean,
 };
 use windows::core::{HSTRING, Owned, PCWSTR};
 
+use super::error::win32;
 use super::{
     EventLogError, EventPage, EventRecord, PageLimits, PageRequest, RecordSource, build_query,
-    effective_page_size, parse_event_xml, read_page_from,
+    effective_page_size, explain_disabled, parse_event_xml, read_page_from,
+};
+
+// Les codes de la traduction portable (`error::win32`) sont ceux du système.
+const _: () = {
+    assert!(ERROR_ACCESS_DENIED.0 == win32::ACCESS_DENIED);
+    assert!(ERROR_TIMEOUT.0 == win32::TIMEOUT);
+    assert!(ERROR_EVT_INVALID_CHANNEL_PATH.0 == win32::EVT_INVALID_CHANNEL_PATH);
+    assert!(ERROR_EVT_INVALID_QUERY.0 == win32::EVT_INVALID_QUERY);
+    assert!(ERROR_EVT_CHANNEL_NOT_FOUND.0 == win32::EVT_CHANNEL_NOT_FOUND);
+    assert!(
+        ERROR_EVT_INVALID_OPERATION_OVER_ENABLED_DIRECT_CHANNEL.0
+            == win32::EVT_INVALID_OPERATION_OVER_ENABLED_DIRECT_CHANNEL
+    );
 };
 
 /// Délai d'attente d'`EvtNext`, en millisecondes.
@@ -35,25 +51,59 @@ const MAX_BATCH: usize = 256;
 /// Lit une page d'un journal, du plus récent au plus ancien.
 ///
 /// La taille de page est ramenée à `limits.max_page_size` ; au plus `taille + 1` événements sont
-/// lus dans le journal (CDC lot 3, critère 3).
+/// lus dans le journal (CDC lot 3, critère 3). Un journal désactivé sur le poste est signalé
+/// ([`EventLogError::ChannelDisabled`]) au lieu d'une première page vide ou d'un échec opaque.
 pub fn read_page(request: &PageRequest, limits: &PageLimits) -> Result<EventPage, EventLogError> {
     request.channel.validate()?;
     let page_size = effective_page_size(request.page_size, limits)?;
     let query = build_query(&request.filter, request.cursor)?;
     let channel = request.channel.path();
+    let result = query_page(channel, &query, page_size);
+    explain_disabled(result, request.cursor.is_none(), channel, || {
+        channel_enabled(channel)
+    })
+}
 
+/// État « activé » du journal (`EvtChannelConfigEnabled`) ; `None` si sa configuration est
+/// illisible.
+fn channel_enabled(channel: &str) -> Option<bool> {
+    // SAFETY : chaîne HSTRING vivante pendant l'appel ; le handle rendu est aussitôt possédé.
+    let config = unsafe { EvtOpenChannelConfig(None, &HSTRING::from(channel), 0) }
+        .inspect_err(|error| tracing::debug!(channel, %error, "configuration du journal illisible"))
+        .ok()?;
+    // SAFETY : handle valide rendu par EvtOpenChannelConfig, possédé par nous seuls.
+    let config = unsafe { Owned::new(config) };
+    let mut value = EVT_VARIANT::default();
+    let mut used = 0u32;
+    let size = u32::try_from(std::mem::size_of::<EVT_VARIANT>()).unwrap_or(u32::MAX);
+    // SAFETY : `value` est un EVT_VARIANT de `size` octets, vivant pendant l'appel ; une propriété
+    // booléenne tient dans la variante elle-même (pas de tampon supplémentaire).
+    unsafe {
+        EvtGetChannelConfigProperty(
+            *config,
+            EvtChannelConfigEnabled,
+            0,
+            size,
+            Some(&mut value),
+            &mut used,
+        )
+    }
+    .inspect_err(|error| tracing::debug!(channel, %error, "état du journal illisible"))
+    .ok()?;
+    if value.Type != EvtVarTypeBoolean.0 as u32 {
+        return None;
+    }
+    // SAFETY : le type annoncé est booléen : c'est le champ `BooleanVal` qui est renseigné.
+    Some(unsafe { value.Anonymous.BooleanVal }.as_bool())
+}
+
+/// Requête `EvtQuery` sur `channel`, puis lecture d'une page.
+fn query_page(channel: &str, query: &str, page_size: u32) -> Result<EventPage, EventLogError> {
     let flags = EvtQueryChannelPath.0 | EvtQueryReverseDirection.0;
     // SAFETY : les deux chaînes sont des HSTRING terminées par un zéro, vivantes pendant l'appel ;
     // le handle rendu est aussitôt confié à `Owned`.
-    let handle = unsafe {
-        EvtQuery(
-            None,
-            &HSTRING::from(channel),
-            &HSTRING::from(query.as_str()),
-            flags,
-        )
-    }
-    .map_err(|e| map_error("EvtQuery", channel, &e))?;
+    let handle = unsafe { EvtQuery(None, &HSTRING::from(channel), &HSTRING::from(query), flags) }
+        .map_err(|e| map_error("EvtQuery", channel, &e))?;
     // SAFETY : handle valide rendu par EvtQuery, possédé par nous seuls.
     let query_handle = unsafe { Owned::new(handle) };
 
@@ -264,17 +314,13 @@ fn utf16_to_string(units: &[u16], call: &'static str) -> Result<String, EventLog
     String::from_utf16(&units[..end]).map_err(|_| EventLogError::InvalidUtf16(call))
 }
 
-/// Traduit une erreur Win32 en erreur typée et portable.
+/// Traduit une erreur Win32 en erreur typée et portable ([`EventLogError::from_win32`]).
 fn map_error(call: &'static str, subject: &str, error: &windows::core::Error) -> EventLogError {
-    match WIN32_ERROR::from_error(error) {
-        Some(ERROR_EVT_CHANNEL_NOT_FOUND) => EventLogError::ChannelNotFound(subject.to_owned()),
-        Some(ERROR_ACCESS_DENIED) => EventLogError::AccessDenied(subject.to_owned()),
-        Some(ERROR_EVT_INVALID_QUERY) => EventLogError::InvalidQuery(subject.to_owned()),
-        Some(ERROR_TIMEOUT) => EventLogError::Timeout,
-        _ => EventLogError::Win32 {
-            call,
-            code: error.code().0 as u32,
-            message: error.message(),
-        },
-    }
+    EventLogError::from_win32(
+        call,
+        subject,
+        WIN32_ERROR::from_error(error).map(|code| code.0),
+        error.code().0 as u32,
+        error.message(),
+    )
 }

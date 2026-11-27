@@ -39,9 +39,15 @@ impl Channel {
         Self::other(name)
     }
 
-    /// Construit un journal applicatif nommé, après validation du nom.
+    /// Construit un journal applicatif nommé, après validation du nom. Le journal des événements
+    /// transférés est ramené à son nom système (`ForwardedEvents`) quelle que soit la forme reçue
+    /// (« Forwarded Events » de l'Observateur d'événements, casse) : `EvtQuery` ne connaît que
+    /// celui-là.
     pub fn other(name: &str) -> Result<Self, EventLogError> {
         validate_channel_name(name)?;
+        if folded(name).eq_ignore_ascii_case(FORWARDED_EVENTS) {
+            return Ok(Self::Other(FORWARDED_EVENTS.to_owned()));
+        }
         Ok(Self::Other(name.to_owned()))
     }
 
@@ -70,14 +76,16 @@ impl Channel {
     }
 }
 
-/// Journaux standard de Windows, qu'un nom libre ne peut pas désigner.
-const STANDARD_CHANNELS: [&str; 5] = [
-    "Application",
-    "System",
-    "Security",
-    "Setup",
-    "ForwardedEvents",
-];
+/// Journaux standard de Windows, qu'un nom libre ne peut pas désigner : ceux qui ont une variante
+/// dédiée dans le protocole (`EventLogName`), que le serveur contrôle.
+///
+/// `ForwardedEvents` n'en fait pas partie : le protocole n'a pas de variante pour lui, il ne se
+/// demande que comme journal libre. Le refuser ici le rendait illisible par tous les chemins (relevé
+/// en recette VM).
+const STANDARD_CHANNELS: [&str; 4] = ["Application", "System", "Security", "Setup"];
+
+/// Nom système du journal des événements transférés (abonnements WEF).
+const FORWARDED_EVENTS: &str = "ForwardedEvents";
 
 /// Forme comparable d'un nom : blancs retirés, casse pliée caractère par caractère (majuscule puis
 /// minuscule). `ſ` (s long) donne `s`, le signe Kelvin `K` donne `k`, `ı` (i sans point) donne `i` :
@@ -281,8 +289,6 @@ mod tests {
             ("APPLICATION", "Application"),
             ("Security", "Security"),
             ("Setup", "Setup"),
-            ("ForwardedEvents", "ForwardedEvents"),
-            ("forwarded events", "ForwardedEvents"),
             ("Sec urity", "Security"),
             (" System", "System"),
             ("System ", "System"),
@@ -329,6 +335,28 @@ mod tests {
         );
         assert!(Channel::parse("Windows PowerShell").is_ok());
         assert!(Channel::parse("Microsoft-Windows-Sysmon/Operational").is_ok());
+    }
+
+    #[test]
+    fn le_journal_des_evenements_transferes_se_lit_sous_son_nom_systeme() {
+        // Sans variante dédiée dans le protocole, ForwardedEvents ne se demande que comme journal
+        // libre : il doit être accepté, et ramené au nom que connaît EvtQuery.
+        for name in [
+            "ForwardedEvents",
+            "forwardedevents",
+            "Forwarded Events",
+            "FORWARDED EVENTS",
+        ] {
+            let channel = Channel::parse(name).expect(name);
+            assert_eq!(channel, Channel::Other(FORWARDED_EVENTS.into()), "{name:?}");
+            assert_eq!(channel.path(), "ForwardedEvents");
+            assert!(channel.validate().is_ok());
+            assert!(!channel.is_security());
+        }
+        assert_eq!(standard_channel("ForwardedEvents"), None);
+        // Un nom douteux reste refusé, même proche.
+        assert!(Channel::parse(" ForwardedEvents").is_err());
+        assert!(Channel::parse("Forwarded'Events").is_err());
     }
 
     #[test]

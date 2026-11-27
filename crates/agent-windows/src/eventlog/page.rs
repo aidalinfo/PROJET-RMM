@@ -63,6 +63,27 @@ pub fn read_page_from<S: RecordSource>(
     })
 }
 
+/// Explique un journal désactivé au lieu d'une page vide ou d'un échec Win32 opaque : quand la
+/// lecture de `channel` échoue sans cause reconnue, ou que sa première page est vide, l'état du
+/// journal est consulté (`enabled`, appelé seulement dans ces cas) ; désactivé, la lecture rend
+/// [`EventLogError::ChannelDisabled`]. Une cause reconnue (journal introuvable, accès refusé…) ou
+/// un état illisible (`None`) laisse le résultat tel quel.
+pub fn explain_disabled(
+    result: Result<EventPage, EventLogError>,
+    first_page: bool,
+    channel: &str,
+    enabled: impl FnOnce() -> Option<bool>,
+) -> Result<EventPage, EventLogError> {
+    let unexplained = match &result {
+        Ok(page) => first_page && page.records.is_empty(),
+        Err(error) => matches!(error, EventLogError::Win32 { .. }),
+    };
+    if unexplained && enabled() == Some(false) {
+        return Err(EventLogError::ChannelDisabled(channel.to_owned()));
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use chrono::{TimeZone, Utc};
@@ -127,6 +148,76 @@ mod tests {
             }
             self.delivered += batch.len();
             Ok(batch)
+        }
+    }
+
+    fn empty() -> EventPage {
+        EventPage {
+            records: Vec::new(),
+            next_cursor: None,
+        }
+    }
+
+    #[test]
+    fn un_journal_desactive_et_vide_est_signale() {
+        assert_eq!(
+            explain_disabled(Ok(empty()), true, "ForwardedEvents", || Some(false)),
+            Err(EventLogError::ChannelDisabled("ForwardedEvents".into()))
+        );
+        let opaque = EventLogError::Win32 {
+            call: "EvtQuery",
+            code: 0x8007_0002,
+            message: "Le fichier spécifié est introuvable.".into(),
+        };
+        assert_eq!(
+            explain_disabled(Err(opaque.clone()), true, "ForwardedEvents", || Some(false)),
+            Err(EventLogError::ChannelDisabled("ForwardedEvents".into()))
+        );
+        // Activé, ou état illisible : l'échec d'origine reste.
+        assert_eq!(
+            explain_disabled(Err(opaque.clone()), true, "ForwardedEvents", || Some(true)),
+            Err(opaque.clone())
+        );
+        assert_eq!(
+            explain_disabled(Err(opaque.clone()), true, "ForwardedEvents", || None),
+            Err(opaque)
+        );
+    }
+
+    #[test]
+    fn un_journal_active_et_vide_rend_une_page_vide() {
+        // Cas normal de ForwardedEvents sans abonnement : activé, vide. Pas une erreur.
+        assert_eq!(
+            explain_disabled(Ok(empty()), true, "ForwardedEvents", || Some(true)),
+            Ok(empty())
+        );
+    }
+
+    #[test]
+    fn l_etat_du_journal_n_est_consulte_que_si_besoin() {
+        let never = || -> Option<bool> { panic!("état consulté sans raison") };
+        let page = EventPage {
+            records: vec![record(7)],
+            next_cursor: None,
+        };
+        assert_eq!(
+            explain_disabled(Ok(page.clone()), true, "System", never),
+            Ok(page)
+        );
+        // Page suivante vide : fin du journal, pas un journal désactivé.
+        assert_eq!(
+            explain_disabled(Ok(empty()), false, "System", never),
+            Ok(empty())
+        );
+        for known in [
+            EventLogError::ChannelNotFound("X".into()),
+            EventLogError::AccessDenied("Security".into()),
+            EventLogError::Timeout,
+        ] {
+            assert_eq!(
+                explain_disabled(Err(known.clone()), true, "X", never),
+                Err(known)
+            );
         }
     }
 

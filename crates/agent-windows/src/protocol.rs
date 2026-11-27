@@ -151,7 +151,10 @@ pub fn eventlog_error_code(error: &EventLogError) -> AgentErrorCode {
         | EventLogError::InvalidFilter { .. }
         | EventLogError::InvalidPageSize(_)
         | EventLogError::InvalidQuery(_) => AgentErrorCode::InvalidRequest,
-        EventLogError::ChannelNotFound(_) => AgentErrorCode::NotFound,
+        // Journal absent ou désactivé : rien à lire sur ce poste, le message dit lequel des deux.
+        EventLogError::ChannelNotFound(_)
+        | EventLogError::ChannelDisabled(_)
+        | EventLogError::DirectChannelEnabled(_) => AgentErrorCode::NotFound,
         EventLogError::AccessDenied(_) => AgentErrorCode::AccessDenied,
         EventLogError::Timeout => AgentErrorCode::Busy,
         EventLogError::InvalidXml(_)
@@ -224,12 +227,7 @@ mod tests {
     fn un_journal_standard_deguise_en_journal_libre_est_refuse_explicitement() {
         // E1 : sans ce refus, `Security` lu comme journal libre échapperait au droit distinct que le
         // serveur contrôle sur la variante dédiée.
-        for name in [
-            "security",
-            " Security",
-            "\u{17f}ecurity",
-            "Forwarded Events",
-        ] {
+        for name in ["security", " Security", "\u{17f}ecurity", "SYSTEM"] {
             let error = page_request(&query(EventLogName::Channel(name.into())))
                 .expect_err("journal standard refusé");
             assert_eq!(error.code(), AgentErrorCode::InvalidRequest, "{name:?}");
@@ -237,6 +235,17 @@ mod tests {
                 error.to_string().contains("journal standard"),
                 "message explicite : {error}"
             );
+        }
+    }
+
+    #[test]
+    fn le_journal_des_evenements_transferes_se_demande_comme_journal_libre() {
+        // Recette VM : ForwardedEvents n'a pas de variante dans le protocole ; le serveur l'envoie
+        // en journal libre. Il était refusé comme « journal standard » : illisible.
+        for name in ["ForwardedEvents", "Forwarded Events"] {
+            let request = page_request(&query(EventLogName::Channel(name.into())))
+                .expect("journal libre accepté");
+            assert_eq!(request.channel.path(), "ForwardedEvents", "{name:?}");
         }
     }
 
@@ -308,6 +317,14 @@ mod tests {
         assert_eq!(
             eventlog_error_code(&EventLogError::Timeout),
             AgentErrorCode::Busy
+        );
+        // Journal désactivé : code « introuvable », message explicite pour le technicien.
+        let disabled = EventLogError::ChannelDisabled("ForwardedEvents".into());
+        assert_eq!(eventlog_error_code(&disabled), AgentErrorCode::NotFound);
+        assert!(disabled.to_string().contains("désactivé"));
+        assert_eq!(
+            eventlog_error_code(&EventLogError::DirectChannelEnabled("X/Debug".into())),
+            AgentErrorCode::NotFound
         );
     }
 }

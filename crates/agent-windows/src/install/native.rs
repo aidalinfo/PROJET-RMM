@@ -6,8 +6,12 @@ use std::path::{Path, PathBuf};
 
 use zeroize::Zeroizing;
 
+use windows::Win32::Storage::FileSystem::{MOVEFILE_DELAY_UNTIL_REBOOT, MoveFileExW};
+use windows::core::{HSTRING, PCWSTR};
+
 use super::{
-    ConfigError, InstallOptions, ReadTokenError, TokenSource, read_token, render_agent_config,
+    ConfigError, InstallOptions, ReadTokenError, TokenSource, Uninstalled, read_token,
+    removal_deferrable, render_agent_config,
 };
 use crate::service::{self, ServiceError};
 use crate::{DATA_DIR, EXECUTABLE_NAME, INSTALL_DIR, SystemError, acl};
@@ -85,34 +89,55 @@ pub fn install(options: &InstallOptions) -> Result<PathBuf, InstallError> {
     Ok(installed)
 }
 
-/// Arrête et supprime le service ; avec `purge`, supprime aussi la configuration et l'identité de
-/// l'agent (`C:\ProgramData\rmm`) et les binaires installés (mises à jour comprises). Rend `false`
-/// si le service n'existait pas.
-pub fn uninstall(purge: bool) -> Result<bool, InstallError> {
-    let removed = service::uninstall()?;
+/// Arrête et supprime le service, la configuration et les binaires installés (mises à jour
+/// comprises), puis le répertoire d'installation ; avec `purge`, supprime aussi l'identité de
+/// l'agent et la clé du serveur (`C:\ProgramData\rmm` entier). Un binaire en cours d'exécution est
+/// supprimé au prochain redémarrage, son répertoire aussi ([`Uninstalled::at_reboot`]).
+pub fn uninstall(purge: bool) -> Result<Uninstalled, InstallError> {
+    let service_removed = service::uninstall()?;
+    let data_dir = Path::new(DATA_DIR);
     if purge {
-        let data_dir = Path::new(DATA_DIR);
         match std::fs::remove_dir_all(data_dir) {
             Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(io_error("suppression des données", data_dir)(error)),
         }
-        remove_binaries(Path::new(INSTALL_DIR))?;
-        if let Err(error) = std::fs::remove_dir(INSTALL_DIR)
-            && error.kind() != io::ErrorKind::NotFound
-        {
+    } else {
+        let config = data_dir.join(CONFIG_FILE);
+        match std::fs::remove_file(&config) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(io_error("suppression de la configuration", &config)(error)),
+        }
+    }
+    let install_dir = Path::new(INSTALL_DIR);
+    let mut at_reboot = remove_binaries(install_dir)?;
+    match std::fs::remove_dir(install_dir) {
+        Ok(()) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        // Il reste un binaire en cours d'exécution : le répertoire suit au redémarrage, après lui
+        // (les suppressions programmées s'appliquent dans l'ordre d'inscription).
+        Err(_) if !at_reboot.is_empty() => {
+            delete_at_reboot(install_dir)?;
+            at_reboot.push(install_dir.to_owned());
+        }
+        Err(error) => {
             tracing::warn!(%error, "répertoire d'installation non supprimé (non vide ?)");
         }
     }
-    Ok(removed)
+    Ok(Uninstalled {
+        service_removed,
+        at_reboot,
+    })
 }
 
 /// Supprime les binaires de l'agent du répertoire d'installation : `rmm-agent.exe` et ceux des
-/// mises à jour (`rmm-agent-<version>.exe`), sauf celui qui exécute cette commande.
-fn remove_binaries(install_dir: &Path) -> Result<(), InstallError> {
+/// mises à jour (`rmm-agent-<version>.exe`). Rend ceux qui, en cours d'exécution, ne seront
+/// supprimés qu'au prochain redémarrage.
+fn remove_binaries(install_dir: &Path) -> Result<Vec<PathBuf>, InstallError> {
     let entries = match std::fs::read_dir(install_dir) {
         Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => {
             return Err(io_error(
                 "lecture du répertoire d'installation",
@@ -120,7 +145,7 @@ fn remove_binaries(install_dir: &Path) -> Result<(), InstallError> {
             )(error));
         }
     };
-    let current = std::env::current_exe().ok();
+    let mut at_reboot = Vec::new();
     for entry in entries {
         let entry = entry.map_err(io_error(
             "lecture du répertoire d'installation",
@@ -134,23 +159,42 @@ fn remove_binaries(install_dir: &Path) -> Result<(), InstallError> {
         {
             continue;
         }
-        if current
-            .as_deref()
-            .is_some_and(|current| same_file(current, &path))
-        {
-            tracing::warn!(
-                path = %path.display(),
-                "binaire en cours d'exécution : à supprimer à la main après cette commande"
-            );
-            continue;
-        }
         match std::fs::remove_file(&path) {
             Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            // Le binaire qui exécute cette commande (ou un assistant encore actif) : Windows refuse
+            // de supprimer l'image d'un processus vivant.
+            Err(error) if removal_deferrable(&error) => {
+                delete_at_reboot(&path)?;
+                tracing::info!(
+                    path = %path.display(),
+                    "binaire en cours d'exécution : supprimé au prochain redémarrage"
+                );
+                at_reboot.push(path);
+            }
             Err(error) => return Err(io_error("suppression du binaire", &path)(error)),
         }
     }
-    Ok(())
+    Ok(at_reboot)
+}
+
+/// Programme la suppression de `path` (fichier, ou répertoire vide à ce moment-là) au prochain
+/// redémarrage : `MoveFileExW(path, NULL, MOVEFILE_DELAY_UNTIL_REBOOT)`, réservé aux
+/// administrateurs (valeur `PendingFileRenameOperations` du gestionnaire de session).
+fn delete_at_reboot(path: &Path) -> Result<(), InstallError> {
+    // SAFETY : chaîne HSTRING vivante pendant l'appel ; destination nulle = suppression.
+    unsafe {
+        MoveFileExW(
+            &HSTRING::from(path),
+            PCWSTR::null(),
+            MOVEFILE_DELAY_UNTIL_REBOOT,
+        )
+    }
+    .map_err(|error| InstallError::Io {
+        what: "suppression programmée au redémarrage",
+        path: path.to_owned(),
+        source: io::Error::from_raw_os_error(error.code().0 & 0xffff),
+    })
 }
 
 fn same_file(a: &Path, b: &Path) -> bool {

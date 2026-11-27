@@ -20,7 +20,7 @@ pub mod xml;
 pub use error::EventLogError;
 #[cfg(windows)]
 pub use native::read_page;
-pub use page::{RecordSource, effective_page_size, read_page_from};
+pub use page::{RecordSource, effective_page_size, explain_disabled, read_page_from};
 pub use query::build_query;
 pub use types::{
     Channel, DEFAULT_MAX_PAGE_SIZE, EventFilter, EventPage, EventRecord, Level, PageLimits,

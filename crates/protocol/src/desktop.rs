@@ -36,6 +36,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::messages::DisplayFailure;
 use crate::relay::LegRole;
 
 /// Version de l'en-tête des trames vidéo. Elle change à chaque modification incompatible.
@@ -545,10 +546,109 @@ impl DesktopControl {
     }
 }
 
+/// Compte rendu de démarrage de l'assistant de bureau (agent Linux) : **première trame** de sa
+/// sortie standard, sur le tube local entre l'assistant et le service (jamais sur le réseau). Le
+/// service l'attend avant d'ouvrir la jambe du relais : un échec devient un refus typé
+/// ([`crate::messages::ChannelRefusal::DisplayUnavailable`]) au lieu d'une capture qui s'arrête
+/// sans motif.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum HelperStartup {
+    /// Affichage ouvert : les trames suivantes sont des trames du relais.
+    Ready,
+    /// Affichage indisponible ; l'assistant s'arrête après cette trame.
+    Failed {
+        cause: DisplayFailure,
+        /// Explication lisible, sans secret.
+        detail: String,
+    },
+}
+
+impl HelperStartup {
+    /// Longueur maximale du détail transmis (le reste est coupé).
+    pub const MAX_DETAIL_CHARS: usize = 300;
+
+    /// Échec, avec un détail borné et débarrassé des caractères de contrôle.
+    pub fn failed(cause: DisplayFailure, detail: &str) -> Self {
+        Self::Failed {
+            cause,
+            detail: clean_detail(detail),
+        }
+    }
+
+    pub fn to_json(&self) -> Vec<u8> {
+        // Une énumération et une chaîne : l'encodage ne peut pas échouer.
+        serde_json::to_vec(self).unwrap_or_default()
+    }
+
+    /// Lit un compte rendu ; `None` si la trame n'en est pas un.
+    pub fn parse(json: &[u8]) -> Option<Self> {
+        let startup: Self = serde_json::from_slice(json).ok()?;
+        Some(match startup {
+            Self::Ready => Self::Ready,
+            // Revérifié côté service : l'assistant tourne sous le compte de l'utilisateur.
+            Self::Failed { cause, detail } => Self::failed(cause, &detail),
+        })
+    }
+}
+
+/// Détail d'un échec : caractères de contrôle remplacés par des espaces, longueur bornée.
+fn clean_detail(detail: &str) -> String {
+    detail
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(HelperStartup::MAX_DETAIL_CHARS)
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::relay::RelayFrame;
+
+    #[test]
+    fn le_compte_rendu_de_l_assistant_fait_l_aller_retour_borne() {
+        assert_eq!(
+            HelperStartup::Ready.to_json(),
+            br#"{"status":"ready"}"#.to_vec()
+        );
+        assert_eq!(
+            HelperStartup::parse(br#"{"status":"ready"}"#),
+            Some(HelperStartup::Ready)
+        );
+        let failed = HelperStartup::failed(
+            DisplayFailure::DisplayUnreachable,
+            "DISPLAY=:5 :\nconnexion refusée",
+        );
+        assert_eq!(
+            failed,
+            HelperStartup::Failed {
+                cause: DisplayFailure::DisplayUnreachable,
+                detail: "DISPLAY=:5 : connexion refusée".into(),
+            }
+        );
+        assert_eq!(HelperStartup::parse(&failed.to_json()), Some(failed));
+        // Détail démesuré ou parsemé de contrôles venu de l'assistant : nettoyé à la lecture.
+        let long = format!(
+            r#"{{"status":"failed","cause":"other","detail":"\u001b[31m{}"}}"#,
+            "x".repeat(1000)
+        );
+        let Some(HelperStartup::Failed { cause, detail }) = HelperStartup::parse(long.as_bytes())
+        else {
+            panic!("compte rendu attendu");
+        };
+        assert_eq!(cause, DisplayFailure::Other);
+        assert!(detail.chars().count() <= HelperStartup::MAX_DETAIL_CHARS);
+        assert!(!detail.chars().any(char::is_control), "{detail:?}");
+        // Une trame du relais n'est pas un compte rendu.
+        assert_eq!(
+            HelperStartup::parse(&RelayFrame::Close("x".into()).encode()),
+            None
+        );
+        assert_eq!(HelperStartup::parse(b"{}"), None);
+    }
 
     fn header(keyframe: bool) -> VideoFrameHeader {
         VideoFrameHeader {

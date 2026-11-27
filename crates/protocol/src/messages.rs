@@ -132,9 +132,36 @@ pub enum ChannelRefusal {
     /// (agent Linux, `docs/adr/0009-wayland-agent-linux.md`).
     WaylandSession,
     Unsupported,
+    /// L'assistant de bureau n'a pas pu ouvrir l'affichage de la session (agent Linux, X11) :
+    /// `DISPLAY` absent ou injoignable, autorisation X refusée, format d'image non pris en charge,
+    /// assistant sorti sans compte rendu. `detail` : explication lisible, sans secret (jamais le
+    /// cookie X).
+    DisplayUnavailable {
+        cause: DisplayFailure,
+        detail: String,
+    },
     Failed {
         detail: String,
     },
+}
+
+/// Cause d'un [`ChannelRefusal::DisplayUnavailable`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DisplayFailure {
+    /// `DISPLAY` absent ou illisible dans l'environnement de la session.
+    DisplayInvalid,
+    /// Serveur X injoignable (socket absente, connexion refusée).
+    DisplayUnreachable,
+    /// Le serveur X a refusé la connexion (cookie `XAUTHORITY` absent, périmé ou refusé).
+    AuthorizationRefused,
+    /// Format d'image du serveur X non pris en charge (profondeur, ordre des octets).
+    UnsupportedFormat,
+    /// L'assistant s'est arrêté (ou n'a pas répondu) sans rendre compte de son démarrage.
+    HelperExited,
+    /// Autre cause ; aussi toute cause inconnue de cette version.
+    #[serde(other)]
+    Other,
 }
 
 /// Ce à quoi se rapporte une erreur.
@@ -274,6 +301,42 @@ mod tests {
         assert_eq!(
             serde_json::from_value::<AgentMessage>(json).expect("lecture"),
             message
+        );
+    }
+
+    #[test]
+    fn l_affichage_indisponible_a_son_motif_et_sa_cause() {
+        // La console reconnaît le motif dans la trame de fin du relais (`display_unavailable`) ;
+        // la cause et le détail vont au journal d'audit (`channel.refused`).
+        let refusal = ChannelRefusal::DisplayUnavailable {
+            cause: DisplayFailure::AuthorizationRefused,
+            detail: "DISPLAY=:0 : No protocol specified".into(),
+        };
+        let json = serde_json::to_value(&refusal).expect("json");
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "reason": "display_unavailable",
+                "cause": "authorization_refused",
+                "detail": "DISPLAY=:0 : No protocol specified",
+            })
+        );
+        assert_eq!(
+            serde_json::from_value::<ChannelRefusal>(json).expect("lecture"),
+            refusal
+        );
+        // Une cause d'une version future reste lisible.
+        let future = serde_json::json!({
+            "reason": "display_unavailable",
+            "cause": "cause_de_demain",
+            "detail": "x",
+        });
+        assert_eq!(
+            serde_json::from_value::<ChannelRefusal>(future).expect("lecture"),
+            ChannelRefusal::DisplayUnavailable {
+                cause: DisplayFailure::Other,
+                detail: "x".into(),
+            }
         );
     }
 
