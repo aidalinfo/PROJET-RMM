@@ -26,11 +26,11 @@ use crate::fsutil;
 /// Chemin par défaut de la configuration sous Windows.
 pub const DEFAULT_CONFIG_PATH_WINDOWS: &str = r"C:\ProgramData\rmm\agent.toml";
 /// Chemin par défaut de la configuration ailleurs.
-pub const DEFAULT_CONFIG_PATH_UNIX: &str = "/etc/rmm/agent.toml";
+pub const DEFAULT_CONFIG_PATH_UNIX: &str = "/etc/rmm-agent/agent.toml";
 /// Répertoire d'état par défaut sous Windows (clés).
 pub const DEFAULT_STATE_DIR_WINDOWS: &str = r"C:\ProgramData\rmm";
 /// Répertoire d'état par défaut ailleurs (clés).
-pub const DEFAULT_STATE_DIR_UNIX: &str = "/var/lib/rmm";
+pub const DEFAULT_STATE_DIR_UNIX: &str = "/var/lib/rmm-agent";
 
 /// Plafond par défaut de la sortie capturée d'une commande (stdout + stderr).
 pub const DEFAULT_MAX_OUTPUT_BYTES: u64 = 1024 * 1024;
@@ -95,7 +95,7 @@ pub struct AgentConfig {
     /// Jeton d'enrôlement du premier démarrage. Effacé du fichier après enrôlement réussi.
     #[serde(default, deserialize_with = "deserialize_token")]
     pub enrollment_token: Option<EnrollmentToken>,
-    /// Répertoire des clés. Par défaut `C:\ProgramData\rmm` ou `/var/lib/rmm`.
+    /// Répertoire des clés. Par défaut `C:\ProgramData\rmm` ou `/var/lib/rmm-agent`.
     #[serde(default)]
     pub state_dir: Option<PathBuf>,
     /// Taille de page maximale d'une lecture de journal (bornée par le protocole).

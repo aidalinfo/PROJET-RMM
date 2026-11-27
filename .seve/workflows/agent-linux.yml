@@ -1,0 +1,81 @@
+# Agent Linux : binaires x86_64 et aarch64 (glibc 2.34), paquets .deb et .rpm et manifest.json
+# (image build/agent-linux/Dockerfile), essais d'installation réels dans les images épinglées des
+# distributions supportées (amd64), puis publication en artefact du run. Hors gate du land (trop
+# long) : sur chaque intégration dans main qui touche l'agent ou la chaîne, ou à la main.
+#
+#   seve ci dispatch agent-linux.yml [--ref <branche>]
+#   seve ci download <run> -n agent-linux -D dist
+#
+# Doc : docs/exploitation/agent-linux.md.
+name: agent-linux
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'build/agent-linux/**'
+      - 'build/agent-windows/extract-oci.mjs'
+      - '.seve/workflows/agent-linux.yml'
+  workflow_dispatch:
+concurrency:
+  group: agent-linux-${{ seve.ref }}
+  cancel-in-progress: true
+jobs:
+  packages:
+    runs-on: [linux, docker, amd64]
+    timeout-minutes: 90
+    steps:
+      - id: build
+        name: Construction (cargo-zigbuild, nfpm ; x86_64 et aarch64)
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+      - name: Unité systemd (systemd-analyze verify)
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: verify-unit
+      - name: Essai d'installation Debian 12
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-debian12
+      - name: Essai d'installation Debian 13
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-debian13
+      - name: Essai d'installation Ubuntu 24.04
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-ubuntu2404
+      - name: Essai d'installation Ubuntu 26.04
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-ubuntu2604
+      - name: Essai d'installation Rocky Linux 9
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-rocky9
+      - name: Essai d'installation AlmaLinux 9
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-alma9
+      - name: Extraction des binaires et paquets de l'image
+        run: node build/agent-windows/extract-oci.mjs "${{ steps.build.outputs.image }}" dist
+      - name: Manifeste
+        run: cat dist/manifest.json
+      - name: Publication en artefact
+        uses: seve/upload-artifact@v1
+        with:
+          name: agent-linux
+          path: dist

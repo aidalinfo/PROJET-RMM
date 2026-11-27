@@ -1,22 +1,36 @@
-//! Plateforme Linux minimale : inventaire de base, commandes `sh`/`bash` et terminal interactif
-//! (PTY).
+//! Plateforme Linux : colle entre le cœur portable et la couche système `rmm-agent-linux`.
 //!
-//! L'agent Linux complet (lot 9) viendra plus tard ; ce module couvre ce dont le cœur et ses tests ont
-//! besoin, avec de vraies données du système.
+//! - inventaire complet (lot 1) : `rmm_agent_linux::inventory` ;
+//! - commandes `sh`/`bash` (lot 2) : moteur portable [`crate::exec::unix`] ;
+//! - terminal interactif (PTY) : [`crate::pty`] et la jambe agent du relais ;
+//! - paquets `.deb` et `.rpm` (lot 5) : `rmm_agent_linux::package`.
+//!
+//! Les tests de bout en bout du cœur, de la passerelle et du serveur utilisent cette plateforme
+//! (`LinuxPlatform::new()`), avec de vraies données du système.
 
-use std::collections::BTreeMap;
-use std::net::IpAddr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
+use rmm_agent_linux::inventory;
+use rmm_agent_linux::os_release::OsRelease;
+use rmm_agent_linux::package::{
+    ArtifactError, ArtifactFile, CancelFlag, Installer, InstallerError, PackageKind,
+    VerifiedPackage, run_installer,
+};
 use rmm_protocol::command::{CommandFinished, CommandStatus, ExecContext, RunCommand, Shell};
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
-use rmm_protocol::inventory::{Inventory, NetworkInterface, OsInfo};
+use rmm_protocol::inventory::Inventory;
 use rmm_protocol::messages::{AgentErrorCode, ChannelRefusal};
+use rmm_protocol::package::{
+    Artifact, InstallStatus, PackageInstall, PackageResult, PackageSource,
+};
 use rmm_protocol::relay::{ChannelParams, RelayOpen};
 use time::OffsetDateTime;
 
+use crate::dispatch::Outbox;
+use crate::download::{DownloadError, Downloader};
 use crate::exec;
 use crate::platform::{
     ChannelContext, CommandContext, Platform, PlatformError, SystemDescription, current_arch,
@@ -28,6 +42,40 @@ use crate::relay::RelayStats;
 pub struct LinuxPlatform {
     arch: Arch,
     relay_stats: Option<Arc<RelayStats>>,
+    downloader: Option<Downloader>,
+    packages: PackageSettings,
+}
+
+/// Où télécharger les paquets et quel programme les installe (remplacés dans les tests, qui ne
+/// tournent pas en root).
+#[derive(Debug, Clone)]
+struct PackageSettings {
+    cache_dir: PathBuf,
+    deb_program: Option<PathBuf>,
+    rpm_program: Option<PathBuf>,
+}
+
+impl Default for PackageSettings {
+    fn default() -> Self {
+        Self {
+            cache_dir: PathBuf::from(rmm_agent_linux::PACKAGE_CACHE_DIR),
+            deb_program: None,
+            rpm_program: None,
+        }
+    }
+}
+
+impl PackageSettings {
+    fn installer(&self, kind: PackageKind) -> Result<Installer, InstallerError> {
+        let program = match kind {
+            PackageKind::Deb => &self.deb_program,
+            PackageKind::Rpm => &self.rpm_program,
+        };
+        match program {
+            Some(program) => Ok(Installer::with_program(kind, program)),
+            None => Installer::detect(kind),
+        }
+    }
 }
 
 impl LinuxPlatform {
@@ -39,7 +87,63 @@ impl LinuxPlatform {
         Ok(Self {
             arch,
             relay_stats: None,
+            downloader: None,
+            packages: PackageSettings::default(),
         })
+    }
+
+    /// Téléchargements épinglés vers le serveur : active l'installation de paquets `.deb`/`.rpm`.
+    pub fn with_downloader(mut self, downloader: Downloader) -> Self {
+        self.downloader = Some(downloader);
+        self
+    }
+
+    /// Répertoire des paquets téléchargés (défaut : `/var/cache/rmm-agent/packages`).
+    pub fn with_package_cache_dir(mut self, dir: impl Into<PathBuf>) -> Self {
+        self.packages.cache_dir = dir.into();
+        self
+    }
+
+    /// Programme d'installation d'un format (défaut : `apt-get` ou `dnf` du système).
+    pub fn with_installer_program(
+        mut self,
+        kind: PackageKind,
+        program: impl Into<PathBuf>,
+    ) -> Self {
+        match kind {
+            PackageKind::Deb => self.packages.deb_program = Some(program.into()),
+            PackageKind::Rpm => self.packages.rpm_program = Some(program.into()),
+        }
+        self
+    }
+
+    /// Exécute un ordre d'installation de paquet (corps de [`Platform::install_package`]).
+    pub async fn deploy(&self, order: PackageInstall) -> Result<PackageResult, PlatformError> {
+        let (kind, artifact) = match &order.source {
+            PackageSource::Deb { artifact } => (PackageKind::Deb, artifact.clone()),
+            PackageSource::Rpm { artifact } => (PackageKind::Rpm, artifact.clone()),
+            PackageSource::Msi { .. }
+            | PackageSource::Exe { .. }
+            | PackageSource::Winget { .. } => {
+                return Err(PlatformError::unsupported(
+                    "paquet Windows (MSI, EXE, winget) sur l'agent Linux",
+                ));
+            }
+        };
+        let downloader = self
+            .downloader
+            .clone()
+            .ok_or_else(|| PlatformError::unsupported("installation de paquets"))?;
+        let installer = self.packages.installer(kind);
+        Ok(install_package(
+            order,
+            kind,
+            artifact,
+            downloader,
+            installer,
+            &self.packages.cache_dir,
+        )
+        .await)
     }
 
     /// Compte les trames envoyées par les jambes du relais (tests de multiplexage).
@@ -56,24 +160,29 @@ impl Platform for LinuxPlatform {
         SystemDescription {
             os: OsFamily::Linux,
             arch: self.arch,
-            hostname: hostname(),
+            hostname: inventory::hostname(),
             os_version: release.pretty_name(),
         }
     }
 
     fn capabilities(&self) -> Vec<AgentCapability> {
-        vec![
+        let mut capabilities = vec![
             AgentCapability::Inventory,
             AgentCapability::Command,
             AgentCapability::Terminal,
-        ]
+        ];
+        if self.downloader.is_some() {
+            capabilities.push(AgentCapability::Packages);
+        }
+        capabilities
     }
 
     async fn inventory(&self) -> Result<Inventory, PlatformError> {
         let arch = self.arch;
-        tokio::task::spawn_blocking(move || collect_inventory(arch))
+        tokio::task::spawn_blocking(move || inventory::collect(arch))
             .await
             .map_err(|error| PlatformError::internal(format!("collecte interrompue : {error}")))?
+            .map_err(|error| PlatformError::internal(error.to_string()))
     }
 
     async fn run_command(
@@ -107,6 +216,14 @@ impl Platform for LinuxPlatform {
             ));
         }
         Ok(exec::unix::run_script(&order, interpreter, context).await)
+    }
+
+    async fn install_package(
+        &self,
+        order: PackageInstall,
+        _outbox: Outbox,
+    ) -> Result<PackageResult, PlatformError> {
+        self.deploy(order).await
     }
 
     async fn open_channel(
@@ -146,194 +263,172 @@ impl Platform for LinuxPlatform {
     }
 }
 
-fn hostname() -> String {
-    ["/proc/sys/kernel/hostname", "/etc/hostname"]
-        .iter()
-        .find_map(|path| {
-            std::fs::read_to_string(path)
-                .ok()
-                .map(|text| text.trim().to_owned())
-                .filter(|name| !name.is_empty())
-        })
-        .unwrap_or_else(|| "inconnu".to_owned())
-}
+/// Échecs consécutifs de téléchargement sans progrès tolérés.
+const DOWNLOAD_ATTEMPTS: u32 = 5;
+/// Attente avant une nouvelle demande, multipliée par le rang de l'échec.
+const DOWNLOAD_RETRY_DELAY: Duration = Duration::from_secs(2);
 
-fn kernel_release() -> String {
-    std::fs::read_to_string("/proc/sys/kernel/osrelease")
-        .map(|text| text.trim().to_owned())
-        .unwrap_or_default()
-}
+/// Télécharge, vérifie puis installe : le délai de l'ordre couvre les deux étapes.
+async fn install_package(
+    order: PackageInstall,
+    kind: PackageKind,
+    artifact: Artifact,
+    downloader: Downloader,
+    installer: Result<Installer, InstallerError>,
+    cache_dir: &Path,
+) -> PackageResult {
+    let started_at = OffsetDateTime::now_utc();
+    let start = Instant::now();
+    let timeout = Duration::from_secs(u64::from(order.timeout_secs.max(1)));
+    let result = |status: InstallStatus, exit_code: Option<i32>, log_tail: String| PackageResult {
+        deployment_id: order.deployment_id,
+        status,
+        exit_code,
+        started_at,
+        duration_ms: u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX),
+        log_tail,
+    };
 
-/// Contenu utile de `/etc/os-release`.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct OsRelease {
-    pub name: Option<String>,
-    pub version: Option<String>,
-    pub version_id: Option<String>,
-    pub pretty_name: Option<String>,
-}
-
-impl OsRelease {
-    pub fn read() -> Self {
-        ["/etc/os-release", "/usr/lib/os-release"]
-            .iter()
-            .find_map(|path| std::fs::read_to_string(path).ok())
-            .map(|text| Self::parse(&text))
-            .unwrap_or_default()
-    }
-
-    /// Analyse le format `CLÉ=valeur` (valeurs éventuellement entre guillemets).
-    pub fn parse(text: &str) -> Self {
-        let mut release = Self::default();
-        for line in text.lines() {
-            let line = line.trim();
-            if line.starts_with('#') {
-                continue;
-            }
-            let Some((key, value)) = line.split_once('=') else {
-                continue;
-            };
-            let value = unquote(value.trim());
-            if value.is_empty() {
-                continue;
-            }
-            match key.trim() {
-                "NAME" => release.name = Some(value),
-                "VERSION" => release.version = Some(value),
-                "VERSION_ID" => release.version_id = Some(value),
-                "PRETTY_NAME" => release.pretty_name = Some(value),
-                _ => {}
-            }
-        }
-        release
-    }
-
-    pub fn pretty_name(&self) -> String {
-        self.pretty_name
-            .clone()
-            .or_else(|| self.name.clone())
-            .unwrap_or_else(|| "Linux".to_owned())
-    }
-}
-
-fn unquote(value: &str) -> String {
-    let stripped = value
-        .strip_prefix('"')
-        .and_then(|v| v.strip_suffix('"'))
-        .or_else(|| value.strip_prefix('\'').and_then(|v| v.strip_suffix('\'')))
-        .unwrap_or(value);
-    stripped.replace("\\\"", "\"").replace("\\\\", "\\")
-}
-
-fn collect_inventory(arch: Arch) -> Result<Inventory, PlatformError> {
-    let release = OsRelease::read();
-    Ok(Inventory {
-        collected_at: OffsetDateTime::now_utc(),
-        hostname: hostname(),
-        domain: None,
-        os: OsInfo {
-            family: OsFamily::Linux,
-            name: release.name.clone().unwrap_or_else(|| "Linux".to_owned()),
-            version: release
-                .version
-                .clone()
-                .or_else(|| release.version_id.clone())
-                .unwrap_or_default(),
-            build: kernel_release(),
-            arch,
-        },
-        hardware: None,
-        disks: Vec::new(),
-        network: network_interfaces()?,
-        logged_on_users: Vec::new(),
-        boot_time: boot_time(),
-        software: Vec::new(),
-    })
-}
-
-fn network_interfaces() -> Result<Vec<NetworkInterface>, PlatformError> {
-    let addresses = nix::ifaddrs::getifaddrs().map_err(|error| {
-        PlatformError::internal(format!("interfaces réseau illisibles : {error}"))
-    })?;
-    let mut interfaces: BTreeMap<String, NetworkInterface> = BTreeMap::new();
-    for entry in addresses {
-        let interface = interfaces
-            .entry(entry.interface_name.clone())
-            .or_insert_with(|| NetworkInterface {
-                name: entry.interface_name.clone(),
-                mac_address: None,
-                addresses: Vec::new(),
-            });
-        let Some(address) = entry.address else {
-            continue;
-        };
-        if let Some(v4) = address.as_sockaddr_in() {
-            interface.addresses.push(IpAddr::V4(v4.ip()));
-        } else if let Some(v6) = address.as_sockaddr_in6() {
-            interface.addresses.push(IpAddr::V6(v6.ip()));
-        } else if let Some(link) = address.as_link_addr()
-            && let Some(mac) = link.addr()
-            && mac != [0u8; 6]
-        {
-            interface.mac_address = Some(
-                mac.iter()
-                    .map(|byte| format!("{byte:02x}"))
-                    .collect::<Vec<_>>()
-                    .join(":"),
+    let installer = match installer {
+        Ok(installer) => installer,
+        Err(error) => {
+            return result(
+                InstallStatus::Failed {
+                    reason: error.to_string(),
+                },
+                None,
+                String::new(),
             );
         }
+    };
+    let name = format!("{}.{}", order.deployment_id, kind.extension());
+    let package = match tokio::time::timeout(
+        timeout,
+        fetch(&downloader, &artifact, cache_dir, &name),
+    )
+    .await
+    {
+        Err(_) => return result(InstallStatus::TimedOut, None, String::new()),
+        Ok(Err(FetchError::Integrity(error))) => {
+            tracing::warn!(deployment_id = %order.deployment_id, %error, "paquet refusé");
+            return result(InstallStatus::IntegrityError, None, error.to_string());
+        }
+        Ok(Err(error)) => {
+            return result(
+                InstallStatus::Failed {
+                    reason: error.to_string(),
+                },
+                None,
+                String::new(),
+            );
+        }
+        Ok(Ok(package)) => package,
+    };
+
+    let remaining = timeout.saturating_sub(start.elapsed());
+    let args = order.args.clone();
+    let success = order.success_exit_codes.clone();
+    let outcome = tokio::task::spawn_blocking(move || {
+        let outcome = run_installer(
+            &installer,
+            package.path(),
+            &args,
+            &success,
+            remaining,
+            &CancelFlag::new(),
+        );
+        // Le fichier téléchargé est supprimé ici, après l'installation.
+        drop(package);
+        outcome
+    })
+    .await;
+    match outcome {
+        Ok(outcome) => result(outcome.status, outcome.exit_code, outcome.log_tail),
+        Err(error) => result(
+            InstallStatus::Failed {
+                reason: format!("installation interrompue : {error}"),
+            },
+            None,
+            String::new(),
+        ),
     }
-    Ok(interfaces.into_values().collect())
 }
 
-fn boot_time() -> Option<OffsetDateTime> {
-    let stat = std::fs::read_to_string("/proc/stat").ok()?;
-    let seconds = stat
-        .lines()
-        .find_map(|line| line.strip_prefix("btime "))?
-        .trim()
-        .parse::<i64>()
-        .ok()?;
-    OffsetDateTime::from_unix_timestamp(seconds).ok()
+#[derive(Debug, thiserror::Error)]
+enum FetchError {
+    /// Taille ou empreinte différente de l'annonce : rien n'est exécuté.
+    #[error(transparent)]
+    Integrity(ArtifactError),
+    #[error("paquet : {0}")]
+    File(ArtifactError),
+    #[error("téléchargement impossible : {0}")]
+    Download(DownloadError),
+}
+
+fn artifact_error(error: ArtifactError) -> FetchError {
+    if error.is_integrity() {
+        FetchError::Integrity(error)
+    } else {
+        FetchError::File(error)
+    }
+}
+
+/// Télécharge l'artefact dans le cache, avec reprise (`Range`) après une coupure, jusqu'à
+/// [`DOWNLOAD_ATTEMPTS`] échecs consécutifs sans progrès ; puis vérifie taille et empreinte.
+async fn fetch(
+    downloader: &Downloader,
+    artifact: &Artifact,
+    cache_dir: &Path,
+    name: &str,
+) -> Result<VerifiedPackage, FetchError> {
+    let mut file = ArtifactFile::create(cache_dir, name, artifact.size, artifact.sha256)
+        .map_err(artifact_error)?;
+    let mut failures = 0u32;
+    loop {
+        let before = file.written();
+        let attempt = async {
+            let mut download = downloader
+                .open(&artifact.url, file.written())
+                .await
+                .map_err(FetchError::Download)?;
+            if download.start() != file.written() {
+                file.restart().map_err(artifact_error)?;
+            }
+            while let Some(chunk) = download.chunk().await.map_err(FetchError::Download)? {
+                file.write(&chunk).map_err(artifact_error)?;
+            }
+            Ok::<(), FetchError>(())
+        }
+        .await;
+        match attempt {
+            Ok(()) => return file.finish().map_err(artifact_error),
+            Err(FetchError::Download(error)) => {
+                failures = if file.written() > before {
+                    1
+                } else {
+                    failures + 1
+                };
+                if failures >= DOWNLOAD_ATTEMPTS {
+                    return Err(FetchError::Download(error));
+                }
+                tracing::info!(%error, received = file.written(), "téléchargement coupé : reprise");
+                tokio::time::sleep(DOWNLOAD_RETRY_DELAY * failures).await;
+            }
+            Err(other) => return Err(other),
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::config;
 
     #[test]
-    fn os_release_est_lu_avec_ses_guillemets() {
-        let release = OsRelease::parse(
-            "# commentaire\nPRETTY_NAME=\"Debian GNU/Linux 12 (bookworm)\"\nNAME=\"Debian GNU/Linux\"\n\
-             VERSION_ID=\"12\"\nVERSION=\"12 (bookworm)\"\nID=debian\n",
+    fn les_emplacements_du_paquet_et_du_coeur_concordent() {
+        assert_eq!(
+            rmm_agent_linux::CONFIG_PATH,
+            config::DEFAULT_CONFIG_PATH_UNIX
         );
-        assert_eq!(release.name.as_deref(), Some("Debian GNU/Linux"));
-        assert_eq!(release.version.as_deref(), Some("12 (bookworm)"));
-        assert_eq!(release.version_id.as_deref(), Some("12"));
-        assert_eq!(release.pretty_name(), "Debian GNU/Linux 12 (bookworm)");
-    }
-
-    #[test]
-    fn os_release_sans_pretty_name_retombe_sur_name() {
-        let release = OsRelease::parse("NAME=Alpine\nVERSION_ID=3.20.0\n");
-        assert_eq!(release.pretty_name(), "Alpine");
-    }
-
-    #[test]
-    fn l_inventaire_reel_est_coherent() {
-        let arch = current_arch().expect("architecture connue");
-        let inventory = collect_inventory(arch).expect("inventaire");
-        assert!(!inventory.hostname.is_empty());
-        assert_eq!(inventory.os.family, OsFamily::Linux);
-        assert!(!inventory.os.build.is_empty(), "version du noyau attendue");
-        assert!(
-            inventory
-                .network
-                .iter()
-                .flat_map(|interface| &interface.addresses)
-                .any(IpAddr::is_loopback),
-            "l'interface de bouclage doit apparaître : {:?}",
-            inventory.network
-        );
+        assert_eq!(rmm_agent_linux::STATE_DIR, config::DEFAULT_STATE_DIR_UNIX);
     }
 }

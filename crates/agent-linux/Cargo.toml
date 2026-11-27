@@ -1,0 +1,34 @@
+[package]
+name = "rmm-agent-linux"
+description = "Couche système Linux de l'agent : inventaire, paquets deb et rpm, installation du service systemd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Rust pur, sans dépendance vers `rmm-agent` (qui tire `ring` et le protocole de connexion) : la colle
+# avec le cœur de l'agent est dans `crates/agent/src/linux.rs`, qui dépend de ce crate sous Linux.
+# Tout le code est réservé à Linux (`#![cfg(target_os = "linux")]` dans lib.rs) : sur un autre
+# système, ce crate compile à vide.
+
+[dependencies]
+hex = "0.4.3"
+rmm-protocol = { path = "../protocol" }
+sha2 = "0.10.9"
+thiserror = "2.0.21"
+time = { version = "0.3.55", features = ["std", "formatting", "macros"] }
+toml_edit = "0.22.27"
+tracing = "0.1.44"
+zeroize = "1.9.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2.191"
+# `getifaddrs` (interfaces), `statvfs` (disques), `killpg` (groupe de l'installeur), `geteuid`.
+nix = { version = "0.30.1", features = ["fs", "net", "process", "signal", "user"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[lints]
+workspace = true

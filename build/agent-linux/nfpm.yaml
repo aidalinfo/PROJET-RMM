@@ -1,0 +1,46 @@
+# Paquets .deb et .rpm de l'agent (nfpm). Modèle : package.sh remplace @ARCH@ (amd64, arm64),
+# @VERSION@ (version du workspace) et @BINARY@ (binaire compilé) avant d'appeler nfpm.
+name: rmm-agent
+arch: "@ARCH@"
+platform: linux
+version: "@VERSION@"
+release: 1
+section: admin
+priority: optional
+maintainer: Aidalinfo
+vendor: Aidalinfo
+homepage: https://github.com/aidalinfo/PROJET-RMM
+license: AGPL-3.0-only
+description: |
+  Agent RMM : administration et prise en main à distance du parc.
+  Connexion sortante TLS 1.3 épinglée vers le serveur, inventaire, exécution de scripts,
+  terminal interactif et installation de paquets. Service systemd rmm-agent.service,
+  configuré par « rmm-agent install ».
+# glibc de la plus ancienne distribution supportée (Rocky/AlmaLinux 9) ; vérifiée à la construction.
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.34)
+  rpm:
+    depends:
+      - glibc >= 2.34
+contents:
+  - src: "@BINARY@"
+    dst: /usr/bin/rmm-agent
+    file_info:
+      mode: 0755
+      owner: root
+      group: root
+  - src: build/agent-linux/rmm-agent.service
+    dst: /usr/lib/systemd/system/rmm-agent.service
+    file_info:
+      mode: 0644
+      owner: root
+      group: root
+scripts:
+  postinstall: build/agent-linux/scripts/postinstall.sh
+  preremove: build/agent-linux/scripts/preremove.sh
+  postremove: build/agent-linux/scripts/postremove.sh
+# Signature GPG des paquets et d'un dépôt : PAS dans cette livraison (lot 8 reporté, aucun dépôt
+# publié). L'emplacement est l'étape SIGN_COMMAND de finalize.sh (désactivée par défaut) ; nfpm sait
+# aussi signer lui-même (deb.signature.key_file, rpm.signature.key_file), non utilisé ici.

@@ -1,0 +1,15 @@
+# Paquet factice des essais d'installation (jamais publié) : un fichier, aucune dépendance. Sert à
+# vérifier « rmm-agent install-package » avec le vrai apt-get ou dnf de chaque distribution.
+name: rmm-test-paquet
+arch: amd64
+platform: linux
+version: "1.0.0"
+release: 1
+maintainer: Aidalinfo
+description: Paquet factice des essais de l'agent RMM.
+license: AGPL-3.0-only
+contents:
+  - src: build/agent-linux/test-package.yaml
+    dst: /usr/share/rmm-test-paquet/LISEZMOI
+    file_info:
+      mode: 0644

@@ -1,0 +1,139 @@
+# syntax=docker/dockerfile:1.7
+#
+# Agent Linux (rmm-agent) : binaires x86_64 et aarch64, paquets .deb et .rpm, manifeste.
+# Doc : docs/exploitation/agent-linux.md.
+#
+#   docker build -f build/agent-linux/Dockerfile --build-arg GIT_COMMIT=$(git rev-parse HEAD) \
+#                --output type=local,dest=dist .
+#   docker build -f build/agent-linux/Dockerfile --target test-rocky9 .     # essai d'installation
+#
+# Compilation CROISÉE des deux architectures depuis l'hôte, sans émulation, par cargo-zigbuild : zig
+# fournit l'éditeur de liens et des bibliothèques glibc de version choisie. Les binaires sont liés à
+# glibc 2.34 (Rocky/AlmaLinux 9, la plus ancienne distribution supportée) : ils tournent sur toutes
+# les distributions supportées, et finalize.sh refuse tout binaire qui exigerait une glibc plus
+# récente. Aucun secret n'est nécessaire. L'étape finale ne contient que bin/, packages/ et
+# manifest.json.
+
+# Rust de rust-toolchain.toml (même empreinte que build/server/Dockerfile), Debian trixie.
+FROM rust:1.99.1-slim-trixie@sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58dd858b09c39a47dd02d7 AS builder
+
+# Versions épinglées, chaque archive vérifiée par son SHA-256 publié.
+ARG ZIG_VERSION=0.15.2
+ARG ZIG_SHA256=02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239
+ARG CARGO_ZIGBUILD_VERSION=0.23.4
+ARG NFPM_VERSION=2.48.0
+ARG NFPM_SHA256=6d7f9a28b2f397934403950fcbba83f598b08d02edbe79a0815b3b4897341750
+
+# readelf (binutils) pour le contrôle de glibc ; dépôts Debian en HTTPS (seul le port 443 sort des
+# runners Sève).
+RUN set -eu; \
+    sed -i 's|http://|https://|g' /etc/apt/sources.list.d/debian.sources; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends binutils ca-certificates curl xz-utils; \
+    rm -rf /var/lib/apt/lists/*
+
+RUN set -eu; \
+    curl -fsSL -o /tmp/zig.tar.xz "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz"; \
+    echo "${ZIG_SHA256}  /tmp/zig.tar.xz" | sha256sum -c -; \
+    mkdir -p /opt/zig; \
+    tar -xJf /tmp/zig.tar.xz -C /opt/zig --strip-components=1; \
+    ln -s /opt/zig/zig /usr/local/bin/zig; \
+    rm /tmp/zig.tar.xz; \
+    zig version; \
+    curl -fsSL -o /tmp/nfpm.tar.gz "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"; \
+    echo "${NFPM_SHA256}  /tmp/nfpm.tar.gz" | sha256sum -c -; \
+    tar -xzf /tmp/nfpm.tar.gz -C /usr/local/bin nfpm; \
+    rm /tmp/nfpm.tar.gz; \
+    nfpm --version
+
+RUN cargo install --locked "cargo-zigbuild@${CARGO_ZIGBUILD_VERSION}"
+
+WORKDIR /src
+# rust-toolchain.toml n'est PAS placé dans /src : il y déclencherait l'installation des cibles
+# Windows. On vérifie seulement que le Rust de l'image est bien la version qu'il fige.
+COPY rust-toolchain.toml /tmp/rust-toolchain.toml
+RUN set -eu; \
+    channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' /tmp/rust-toolchain.toml); \
+    rustc --version | grep -q "^rustc ${channel} " \
+      || { echo "rust-toolchain.toml fige ${channel} : mettre à jour l'image rust du Dockerfile" >&2; exit 1; }; \
+    rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
+
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+RUN cargo fetch --locked
+
+# glibc visée : celle de Rocky/AlmaLinux 9.
+ARG GLIBC_MAX=2.34
+ARG TARGETS="x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu"
+RUN set -eu; \
+    for target in ${TARGETS}; do \
+      start=$(date +%s); \
+      cargo zigbuild --release --locked -p rmm-agent --bin rmm-agent --target "${target}.${GLIBC_MAX}"; \
+      echo "compilation ${target} : $(( $(date +%s) - start )) s"; \
+      mkdir -p "/out/bin/${target}"; \
+      cp "target/${target}/release/rmm-agent" "/out/bin/${target}/rmm-agent"; \
+    done
+
+COPY build/agent-linux ./build/agent-linux
+RUN sh build/agent-linux/package.sh Cargo.toml
+
+# Signature des paquets (lot 8, reportée ; pas de dépôt publié, donc pas de signature de dépôt) :
+# point d'accroche DÉSACTIVÉ par défaut. SIGN_COMMAND reçoit le chemin de chaque .deb et .rpm en
+# dernier argument (ex. « rpmsign --addsign », « dpkg-sig --sign builder »). Le manifeste est
+# calculé APRÈS.
+ARG SIGN_COMMAND=""
+ARG GIT_COMMIT=unknown
+RUN SIGN_COMMAND="${SIGN_COMMAND}" GIT_COMMIT="${GIT_COMMIT}" GLIBC_MAX="${GLIBC_MAX}" \
+    sh build/agent-linux/finalize.sh /out Cargo.toml
+
+# Syntaxe de l'unité systemd, vérifiée par systemd lui-même (sans le lancer).
+FROM builder AS verify-unit
+RUN set -eu; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends systemd; \
+    rm -rf /var/lib/apt/lists/*; \
+    install -m 0755 /out/bin/x86_64-unknown-linux-gnu/rmm-agent /usr/bin/rmm-agent; \
+    install -m 0644 build/agent-linux/rmm-agent.service /usr/lib/systemd/system/rmm-agent.service; \
+    systemd-analyze verify /usr/lib/systemd/system/rmm-agent.service; \
+    systemd-analyze security --offline=true rmm-agent.service --no-pager || true
+
+# Essais d'installation réels (amd64 seulement : pas d'émulation sur les runners). Images épinglées.
+FROM debian:12@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75 AS test-debian12
+COPY --from=builder /out/ /dist/
+COPY --from=builder /test-packages/ /test-packages/
+COPY build/agent-linux/test-install.sh /usr/local/bin/test-install.sh
+RUN sh /usr/local/bin/test-install.sh deb debian
+
+FROM debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2 AS test-debian13
+COPY --from=builder /out/ /dist/
+COPY --from=builder /test-packages/ /test-packages/
+COPY build/agent-linux/test-install.sh /usr/local/bin/test-install.sh
+RUN sh /usr/local/bin/test-install.sh deb debian
+
+FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS test-ubuntu2404
+COPY --from=builder /out/ /dist/
+COPY --from=builder /test-packages/ /test-packages/
+COPY build/agent-linux/test-install.sh /usr/local/bin/test-install.sh
+RUN sh /usr/local/bin/test-install.sh deb ubuntu
+
+FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS test-ubuntu2604
+COPY --from=builder /out/ /dist/
+COPY --from=builder /test-packages/ /test-packages/
+COPY build/agent-linux/test-install.sh /usr/local/bin/test-install.sh
+RUN sh /usr/local/bin/test-install.sh deb ubuntu
+
+FROM rockylinux/rockylinux:9@sha256:bb5755f96bec05ff26165e779ec843d7167544be9e50770508f307019a6d05c4 AS test-rocky9
+COPY --from=builder /out/ /dist/
+COPY --from=builder /test-packages/ /test-packages/
+COPY build/agent-linux/test-install.sh /usr/local/bin/test-install.sh
+RUN sh /usr/local/bin/test-install.sh rpm rocky
+
+FROM almalinux:9@sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047 AS test-alma9
+COPY --from=builder /out/ /dist/
+COPY --from=builder /test-packages/ /test-packages/
+COPY build/agent-linux/test-install.sh /usr/local/bin/test-install.sh
+RUN sh /usr/local/bin/test-install.sh rpm almalinux
+
+# Étape finale : binaires, paquets et manifeste, rien d'autre.
+FROM scratch
+COPY --from=builder /out/ /

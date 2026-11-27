@@ -1636,10 +1636,12 @@ dependencies = [
  "libc",
  "nix",
  "rcgen",
+ "rmm-agent-linux",
  "rmm-protocol",
  "rustls",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "thiserror",
  "time",
@@ -1650,6 +1652,23 @@ dependencies = [
  "toml_edit",
  "tracing",
  "tracing-subscriber",
+ "zeroize",
+]
+
+[[package]]
+name = "rmm-agent-linux"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "nix",
+ "rmm-protocol",
+ "sha2",
+ "tempfile",
+ "thiserror",
+ "time",
+ "toml_edit",
+ "tracing",
  "zeroize",
 ]
 

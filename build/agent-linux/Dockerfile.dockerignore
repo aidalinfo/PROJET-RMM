@@ -1,0 +1,8 @@
+# Contexte de construction de l'agent Linux : seulement ce qui sert à compiler et empaqueter.
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!crates/
+!build/agent-linux/
+crates/*/target

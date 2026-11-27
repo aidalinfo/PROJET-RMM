@@ -1,0 +1,102 @@
+#!/bin/sh
+# Dernière étape de la construction de l'agent Linux (Dockerfile) :
+#   1. contrôle de chaque binaire : en-tête ELF de sa cible (e_machine 0x3e x86_64, 0xb7 aarch64)
+#      et version de glibc requise au plus GLIBC_MAX (2.34, Rocky/AlmaLinux 9) ;
+#   2. signature des paquets, si SIGN_COMMAND est défini (désactivée par défaut : lot 8 reporté) ;
+#   3. manifeste manifest.json (nom, chemin, type, architecture, taille, SHA-256 ; version, commit),
+#      calculé APRÈS la signature.
+# Usage : SIGN_COMMAND=… GIT_COMMIT=… GLIBC_MAX=2.34 finalize.sh <sortie> <Cargo.toml du workspace>
+set -eu
+
+out=$1
+workspace_manifest=$2
+commit=${GIT_COMMIT:-unknown}
+sign_command=${SIGN_COMMAND:-}
+glibc_max=${GLIBC_MAX:-2.34}
+
+version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$workspace_manifest" | head -n 1)
+[ -n "$version" ] || { echo "version introuvable dans $workspace_manifest" >&2; exit 1; }
+
+# Plus haute version GLIBC_x.y demandée par un binaire (table .gnu.version_r).
+glibc_required() {
+  readelf -V --wide "$1" | sed -n 's/.*Name: GLIBC_\([0-9][0-9.]*\).*/\1/p' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1
+}
+
+# Vrai si la version $1 est au plus $2.
+version_le() {
+  [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$2" ]
+}
+
+entries=""
+add_entry() {
+  if [ -z "$entries" ]; then entries=$1; else entries="$entries,
+$1"; fi
+}
+
+for file in $(find "$out/bin" -name rmm-agent -type f | sort); do
+  target=$(basename "$(dirname "$file")")
+  case "$target" in
+    x86_64-*) expected=3e; arch=x86_64 ;;
+    aarch64-*) expected=b7; arch=aarch64 ;;
+    *) echo "cible inconnue : $target" >&2; exit 1 ;;
+  esac
+  [ "$(od -An -t x1 -N 4 "$file" | tr -d ' ')" = "7f454c46" ] || { echo "$file : pas un ELF" >&2; exit 1; }
+  machine=$(od -An -t x2 -j 18 -N 2 "$file" | tr -d ' ' | sed 's/^00//')
+  [ "$machine" = "$expected" ] || { echo "$file : e_machine 0x$machine, attendu 0x$expected" >&2; exit 1; }
+  glibc=$(glibc_required "$file")
+  [ -n "$glibc" ] || { echo "$file : aucune version de glibc lue (binaire statique ?)" >&2; exit 1; }
+  version_le "$glibc" "$glibc_max" \
+    || { echo "$file exige GLIBC_$glibc, au-delà de GLIBC_$glibc_max (Rocky/AlmaLinux 9) : refusé" >&2; exit 1; }
+  size=$(wc -c < "$file" | tr -d ' ')
+  sha=$(sha256sum "$file" | cut -d' ' -f1)
+  echo "bin/$target/rmm-agent : $size octets, sha256 $sha, e_machine 0x$machine, GLIBC_$glibc au plus"
+  add_entry "$(printf '    {"name": "rmm-agent", "path": "bin/%s/rmm-agent", "kind": "binary", "target": "%s", "arch": "%s", "size": %s, "sha256": "%s", "glibc_required": "%s", "signed": false}' \
+    "$target" "$target" "$arch" "$size" "$sha" "$glibc")"
+done
+
+packages=$(find "$out/packages" -type f \( -name '*.deb' -o -name '*.rpm' \) | sort)
+[ -n "$packages" ] || { echo "aucun paquet dans $out/packages" >&2; exit 1; }
+signed=false
+if [ -z "$sign_command" ]; then
+  echo "signature DÉSACTIVÉE (lot 8 reporté) : paquets NON signés, SIGN_COMMAND vide"
+else
+  signed=true
+  for file in $packages; do
+    before=$(sha256sum "$file" | cut -d' ' -f1)
+    echo "signature de $file"
+    sh -c "$sign_command \"\$1\"" sign "$file"
+    after=$(sha256sum "$file" | cut -d' ' -f1)
+    [ "$before" != "$after" ] || { echo "$file : SIGN_COMMAND n'a pas modifié le paquet" >&2; exit 1; }
+  done
+fi
+for file in $packages; do
+  name=$(basename "$file")
+  case "$name" in
+    *.deb) kind=deb ;;
+    *.rpm) kind=rpm ;;
+  esac
+  case "$name" in
+    *amd64*|*x86_64*) arch=x86_64 ;;
+    *arm64*|*aarch64*) arch=aarch64 ;;
+    *) echo "$name : architecture illisible" >&2; exit 1 ;;
+  esac
+  size=$(wc -c < "$file" | tr -d ' ')
+  sha=$(sha256sum "$file" | cut -d' ' -f1)
+  echo "packages/$name : $size octets, sha256 $sha"
+  add_entry "$(printf '    {"name": "%s", "path": "packages/%s", "kind": "%s", "arch": "%s", "size": %s, "sha256": "%s", "signed": %s}' \
+    "$name" "$name" "$kind" "$arch" "$size" "$sha" "$signed")"
+done
+
+cat > "$out/manifest.json" <<JSON
+{
+  "product": "rmm-agent-linux",
+  "version": "$version",
+  "commit": "$commit",
+  "glibc_max": "$glibc_max",
+  "signed": $signed,
+  "files": [
+$entries
+  ]
+}
+JSON
+cat "$out/manifest.json"

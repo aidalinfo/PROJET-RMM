@@ -1,0 +1,37 @@
+# Unité systemd de l'agent RMM (paquets .deb et .rpm). Doc : docs/exploitation/agent-linux.md, § 6.
+#
+# L'agent EST l'outil d'administration du poste : il installe des paquets (apt-get, dnf), lance les
+# scripts des opérateurs et ouvre des terminaux root. Tout durcissement systemd s'applique aussi à
+# ces processus enfants : les options qui restreignent le système de fichiers, les privilèges ou les
+# appels système empêcheraient l'administration. Chaque choix est justifié dans la documentation.
+[Unit]
+Description=Agent RMM (administration et prise en main à distance)
+Documentation=https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/agent-linux.md
+Wants=network-online.target
+After=network-online.target
+# Pas de configuration (« rmm-agent install » pas encore lancé) : l'unité ne démarre pas.
+ConditionPathExists=/etc/rmm-agent/agent.toml
+# Redémarrages illimités : l'agent est le seul accès distant au poste.
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/rmm-agent run --config /etc/rmm-agent/agent.toml
+Restart=always
+RestartSec=5s
+# Arrêt : SIGTERM à tout le groupe de contrôle (agent, scripts, terminaux, installeurs en cours),
+# SIGKILL après 30 s.
+KillMode=control-group
+TimeoutStopSec=30s
+Environment=RUST_LOG=info
+# Durcissements sans effet sur l'administration (voir la documentation) :
+LockPersonality=yes
+RestrictRealtime=yes
+# Volontairement ABSENTS, car ils interdiraient à l'opérateur d'administrer le poste :
+# ProtectSystem, ProtectHome, ReadOnlyPaths, PrivateTmp, PrivateDevices, NoNewPrivileges,
+# CapabilityBoundingSet, RestrictSUIDSGID, ProtectKernelModules, ProtectKernelTunables,
+# ProtectControlGroups, ProtectHostname, ProtectClock, RestrictNamespaces, RestrictAddressFamilies,
+# SystemCallFilter, MemoryDenyWriteExecute, UMask=0077.
+
+[Install]
+WantedBy=multi-user.target

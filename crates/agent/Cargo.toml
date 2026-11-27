@@ -10,6 +10,9 @@ publish.workspace = true
 # Ce crate dépend de `ring` (code C) : il ne figure pas dans les étapes « Check Windows » de la CI, qui
 # n'ont pas de compilateur C pour MSVC. Aucun code `cfg(windows)` ici : le code propre à Windows va
 # dans `crates/agent-windows`, derrière les traits `Platform` et `KeyStore`.
+#
+# Le binaire `rmm-agent` est l'agent **Linux** (lot 9) : il assemble ce cœur et `crates/agent-linux`,
+# et c'est lui que livrent les paquets .deb et .rpm (`build/agent-linux/`).
 
 [lib]
 name = "rmm_agent"
@@ -50,8 +53,14 @@ zeroize = "1"
 libc = "0.2"
 nix = { version = "0.30", features = ["net", "process", "signal", "term"] }
 
+# Couche système Linux (inventaire, paquets, installation) : la plateforme `linux` et le binaire
+# `rmm-agent` l'assemblent avec le cœur. Pas de cycle : `rmm-agent-linux` ne dépend pas de ce crate.
+[target.'cfg(target_os = "linux")'.dependencies]
+rmm-agent-linux = { path = "../agent-linux" }
+
 [dev-dependencies]
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }
+sha2 = "0.10.9"
 tempfile = "3"
 
 [lints]
