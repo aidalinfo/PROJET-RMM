@@ -43,12 +43,15 @@ mod linux_cli {
     use rmm_agent::download::Downloader;
     use rmm_agent::linux::LinuxPlatform;
     use rmm_agent::tls::PinnedConnector;
-    use rmm_agent::{Agent, AgentConfig, FileKeyStore, config, platform};
+    use rmm_agent::{Agent, AgentConfig, FileKeyStore, config, platform, update};
     use rmm_agent_linux::UNIT_NAME;
     use rmm_agent_linux::install::{self, Command, Layout, ServiceState, Systemd, USAGE};
     use rmm_agent_linux::os_release::OsRelease;
     use rmm_protocol::package::InstallStatus;
     use tokio_util::sync::CancellationToken;
+
+    /// Délai laissé aux fils de fond à l'arrêt du moteur asynchrone.
+    const RUNTIME_SHUTDOWN: std::time::Duration = std::time::Duration::from_secs(5);
 
     pub fn main() -> ExitCode {
         let command = match install::parse_args(std::env::args().skip(1)) {
@@ -121,7 +124,18 @@ mod linux_cli {
         Ok(())
     }
 
+    /// Fait tourner l'agent, puis redémarre sur le binaire de démarrage si une mise à jour l'a
+    /// demandé (bascule faite, ou retour arrière).
     fn run(config_path: PathBuf) -> Result<(), String> {
+        let boot = std::env::current_exe()
+            .map_err(|error| format!("chemin du binaire en cours illisible : {error}"))?;
+        if run_agent(config_path, &boot)? {
+            return Err(update::exec_boot(&boot).to_string());
+        }
+        Ok(())
+    }
+
+    fn run_agent(config_path: PathBuf, boot: &Path) -> Result<bool, String> {
         let release = OsRelease::read();
         if !release.is_supported() {
             tracing::warn!(
@@ -133,14 +147,14 @@ mod linux_cli {
             .enable_all()
             .build()
             .map_err(|error| format!("démarrage du moteur asynchrone impossible : {error}"))?;
-        runtime.block_on(async move {
+        let result = runtime.block_on(async move {
             let config = AgentConfig::load(&config_path).map_err(|error| error.to_string())?;
             // L'identité (S4) vit dans un répertoire 0700 au compte du service : un répertoire
             // préparé par un autre compte, ou un lien symbolique, est refusé.
             let state_dir = config.state_dir();
             rmm_agent_linux::fsutil::ensure_owned_dir(&state_dir, 0o700)
                 .map_err(|error| error.to_string())?;
-            let key_store = Arc::new(FileKeyStore::new(state_dir));
+            let key_store = Arc::new(FileKeyStore::new(state_dir.clone()));
             // Paquets du lot 5 : téléchargés avec le même certificat épinglé que le canal de
             // contrôle.
             let connector = PinnedConnector::new(
@@ -148,11 +162,18 @@ mod linux_cli {
                 config.connection.connect_timeout(),
             )
             .map_err(|error| format!("configuration TLS : {error}"))?;
+            let downloader = Downloader::new(connector, config.server_url.clone());
             let platform = LinuxPlatform::new()
                 .map_err(|error| error.to_string())?
-                .with_downloader(Downloader::new(connector, config.server_url.clone()));
+                .with_downloader(downloader.clone());
+            // Auto-mise à jour (mécanisme 7) : bascule à côté du binaire lancé par systemd.
+            let updater =
+                update::unix_updater(state_dir, &config_path, downloader, boot.to_owned());
             let agent = Agent::new(config_path, config, key_store, Arc::new(platform))
-                .map_err(|error| error.to_string())?;
+                .map_err(|error| error.to_string())?
+                .with_probation_marker(update::probation_marker_from_env())
+                .with_updater(updater);
+            let restart = agent.restart_flag();
 
             let shutdown = CancellationToken::new();
             let signal_token = shutdown.clone();
@@ -162,8 +183,11 @@ mod linux_cli {
                 signal_token.cancel();
             });
             agent.run(shutdown).await;
-            Ok(())
-        })
+            Ok(restart.is_requested())
+        });
+        // Fils de fond éventuels (lectures bloquantes) : ne pas retarder le redémarrage.
+        runtime.shutdown_timeout(RUNTIME_SHUTDOWN);
+        result
     }
 
     fn inventory() -> Result<(), String> {
@@ -225,13 +249,16 @@ mod macos_cli {
     use rmm_agent::download::Downloader;
     use rmm_agent::macos::MacosPlatform;
     use rmm_agent::tls::PinnedConnector;
-    use rmm_agent::{Agent, AgentConfig, FileKeyStore, platform};
+    use rmm_agent::{Agent, AgentConfig, FileKeyStore, platform, update};
     use rmm_agent_macos::install::{self, Command, Layout, ServiceState, USAGE};
     use rmm_agent_macos::launchd::Launchd;
     use rmm_agent_macos::logfile::RotatingLog;
     use rmm_agent_macos::{LAUNCHD_LABEL, LOG_DIR_ENV};
     use rmm_protocol::package::InstallStatus;
     use tokio_util::sync::CancellationToken;
+
+    /// Délai laissé aux fils de fond à l'arrêt du moteur asynchrone.
+    const RUNTIME_SHUTDOWN: std::time::Duration = std::time::Duration::from_secs(5);
 
     pub fn main() -> ExitCode {
         let command = match install::parse_args(std::env::args().skip(1)) {
@@ -337,19 +364,30 @@ mod macos_cli {
         Ok(())
     }
 
+    /// Fait tourner l'agent, puis redémarre sur le binaire de démarrage si une mise à jour l'a
+    /// demandé (bascule faite, ou retour arrière).
     fn run(config_path: PathBuf) -> Result<(), String> {
+        let boot = std::env::current_exe()
+            .map_err(|error| format!("chemin du binaire en cours illisible : {error}"))?;
+        if run_agent(config_path, &boot)? {
+            return Err(update::exec_boot(&boot).to_string());
+        }
+        Ok(())
+    }
+
+    fn run_agent(config_path: PathBuf, boot: &Path) -> Result<bool, String> {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
             .map_err(|error| format!("démarrage du moteur asynchrone impossible : {error}"))?;
-        runtime.block_on(async move {
+        let result = runtime.block_on(async move {
             let config = AgentConfig::load(&config_path).map_err(|error| error.to_string())?;
             // L'identité (S4) vit dans un répertoire 0700 au compte du service : un répertoire
             // préparé par un autre compte, ou un lien symbolique, est refusé.
             let state_dir = config.state_dir();
             rmm_agent_macos::fsutil::ensure_owned_dir(&state_dir, 0o700)
                 .map_err(|error| error.to_string())?;
-            let key_store = Arc::new(FileKeyStore::new(state_dir));
+            let key_store = Arc::new(FileKeyStore::new(state_dir.clone()));
             // Paquets du lot 5 : téléchargés avec le même certificat épinglé que le canal de
             // contrôle.
             let connector = PinnedConnector::new(
@@ -357,11 +395,18 @@ mod macos_cli {
                 config.connection.connect_timeout(),
             )
             .map_err(|error| format!("configuration TLS : {error}"))?;
+            let downloader = Downloader::new(connector, config.server_url.clone());
             let platform = MacosPlatform::new()
                 .map_err(|error| error.to_string())?
-                .with_downloader(Downloader::new(connector, config.server_url.clone()));
+                .with_downloader(downloader.clone());
+            // Auto-mise à jour (mécanisme 7) : bascule à côté du binaire lancé par launchd.
+            let updater =
+                update::unix_updater(state_dir, &config_path, downloader, boot.to_owned());
             let agent = Agent::new(config_path, config, key_store, Arc::new(platform))
-                .map_err(|error| error.to_string())?;
+                .map_err(|error| error.to_string())?
+                .with_probation_marker(update::probation_marker_from_env())
+                .with_updater(updater);
+            let restart = agent.restart_flag();
 
             let shutdown = CancellationToken::new();
             let signal_token = shutdown.clone();
@@ -371,8 +416,11 @@ mod macos_cli {
                 signal_token.cancel();
             });
             agent.run(shutdown).await;
-            Ok(())
-        })
+            Ok(restart.is_requested())
+        });
+        // Fils de fond éventuels (lectures bloquantes) : ne pas retarder le redémarrage.
+        runtime.shutdown_timeout(RUNTIME_SHUTDOWN);
+        result
     }
 
     fn inventory() -> Result<(), String> {

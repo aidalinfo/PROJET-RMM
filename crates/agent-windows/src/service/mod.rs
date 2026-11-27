@@ -15,7 +15,9 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 #[cfg(windows)]
-pub use native::{ServiceError, install, is_installed, run_dispatcher, start, uninstall};
+pub use native::{
+    ServiceError, install, is_installed, run_dispatcher, set_executable, start, uninstall,
+};
 
 /// Nom du service (clé du registre, `sc query rmm-agent`).
 pub const SERVICE_NAME: &str = "rmm-agent";

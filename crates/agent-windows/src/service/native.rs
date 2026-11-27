@@ -138,14 +138,10 @@ pub fn is_installed() -> Result<bool, ServiceError> {
     }
 }
 
-/// Enregistre le service : `LocalSystem`, démarrage automatique, relance sur échec. Ne le démarre
-/// pas (voir [`start`]).
-pub fn install(executable: &Path) -> Result<(), ServiceError> {
-    let manager = ServiceManager::local_computer(
-        None::<&str>,
-        ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE,
-    )?;
-    let info = ServiceInfo {
+/// Description du service : `LocalSystem`, démarrage automatique, binaire `executable` lancé avec
+/// l'argument du mode service.
+fn service_info(executable: &Path) -> ServiceInfo {
+    ServiceInfo {
         name: OsString::from(SERVICE_NAME),
         display_name: OsString::from(DISPLAY_NAME),
         service_type: ServiceType::OWN_PROCESS,
@@ -154,10 +150,30 @@ pub fn install(executable: &Path) -> Result<(), ServiceError> {
         executable_path: executable.to_owned(),
         launch_arguments: vec![OsString::from(SERVICE_ARGUMENT)],
         dependencies: Vec::new(),
-        // `None` : compte LocalSystem.
+        // `None` : compte LocalSystem à la création, compte inchangé à la modification.
         account_name: None,
         account_password: None,
-    };
+    }
+}
+
+/// Change le binaire lancé par le service (auto-mise à jour) : une seule écriture de la
+/// configuration par `ChangeServiceConfigW`, prise en compte au prochain démarrage. Les actions de
+/// récupération ne sont pas touchées.
+pub fn set_executable(executable: &Path) -> Result<(), ServiceError> {
+    let manager = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)?;
+    let service = manager.open_service(SERVICE_NAME, ServiceAccess::CHANGE_CONFIG)?;
+    service.change_config(&service_info(executable))?;
+    Ok(())
+}
+
+/// Enregistre le service : `LocalSystem`, démarrage automatique, relance sur échec. Ne le démarre
+/// pas (voir [`start`]).
+pub fn install(executable: &Path) -> Result<(), ServiceError> {
+    let manager = ServiceManager::local_computer(
+        None::<&str>,
+        ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE,
+    )?;
+    let info = service_info(executable);
     let access = ServiceAccess::CHANGE_CONFIG | ServiceAccess::START | ServiceAccess::QUERY_STATUS;
     let service = match manager.create_service(&info, access) {
         Ok(service) => service,

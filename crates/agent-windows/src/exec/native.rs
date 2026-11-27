@@ -336,8 +336,14 @@ impl Job {
     }
 
     pub(crate) fn assign(&self, process: &OwnedHandle) -> Result<(), SystemError> {
+        self.assign_raw(HANDLE(process.as_raw_handle()))
+    }
+
+    /// Comme [`Job::assign`], pour un handle détenu ailleurs (`std::process::Child`), valide
+    /// pendant l'appel.
+    pub(crate) fn assign_raw(&self, process: HANDLE) -> Result<(), SystemError> {
         // SAFETY : deux handles valides pendant l'appel.
-        unsafe { AssignProcessToJobObject(self.raw(), HANDLE(process.as_raw_handle())) }
+        unsafe { AssignProcessToJobObject(self.raw(), process) }
             .map_err(|error| SystemError::from_windows("AssignProcessToJobObject", &error))
     }
 }

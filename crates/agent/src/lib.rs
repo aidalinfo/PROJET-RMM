@@ -13,6 +13,8 @@
 //!   jour. Toute méthode non fournie répond « non pris en charge ».
 //!
 //! [`download`] télécharge un fichier du serveur avec le même certificat épinglé (paquets du lot 5).
+//! [`update`] met l'agent à jour avec période d'essai et retour arrière (mécanisme 7, S6) : la
+//! logique est ici, commune aux trois systèmes ; chaque hôte fournit la bascule et le lanceur.
 //!
 //! Le point d'entrée est [`Agent`] : [`Agent::run`] se connecte, se reconnecte avec un repli
 //! exponentiel plafonné et une gigue réelle, et s'arrête proprement quand on annule son jeton.
@@ -36,8 +38,9 @@ pub mod platform;
 pub mod pty;
 pub mod relay;
 pub mod tls;
+pub mod update;
 
-pub use agent::{Agent, AgentError, AgentEvent, Connection, SessionEnd};
+pub use agent::{Agent, AgentError, AgentEvent, Connection, RestartFlag, SessionEnd};
 pub use config::AgentConfig;
 pub use dispatch::{Outbox, OutboxClosed};
 pub use handshake::ConnectError;

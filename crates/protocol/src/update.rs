@@ -36,6 +36,10 @@ pub enum UpdateState {
     /// Le nouvel agent ne s'est pas reconnecté à temps : l'ancien binaire a été remis.
     RolledBack {
         failed_version: String,
+        /// Cause constatée par l'agent (« délai dépassé », « arrêt avant connexion »…), lisible et
+        /// sans donnée sensible. Absente des agents antérieurs : champ facultatif.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
     },
 }
 
@@ -56,6 +60,7 @@ mod tests {
             version: "0.2.0".into(),
             state: UpdateState::RolledBack {
                 failed_version: "0.2.0".into(),
+                reason: None,
             },
         };
         let json = serde_json::to_value(&status).expect("json");
@@ -66,6 +71,20 @@ mod tests {
         assert_eq!(
             serde_json::from_value::<UpdateStatus>(json).expect("lecture"),
             status
+        );
+
+        let with_reason = UpdateStatus {
+            version: "0.2.0".into(),
+            state: UpdateState::RolledBack {
+                failed_version: "0.2.0".into(),
+                reason: Some("délai dépassé".into()),
+            },
+        };
+        let json = serde_json::to_value(&with_reason).expect("json");
+        assert_eq!(json["reason"], "délai dépassé");
+        assert_eq!(
+            serde_json::from_value::<UpdateStatus>(json).expect("lecture"),
+            with_reason
         );
     }
 

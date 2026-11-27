@@ -25,6 +25,7 @@ use crate::config::CommandLimits;
 use crate::exec::OutputSink;
 use crate::platform::{ChannelContext, CommandContext, Platform, PlatformError};
 use crate::tls::PinnedConnector;
+use crate::update::{PrepareError, Prepared, Updater};
 
 /// File d'envoi vers le serveur, partagée par toutes les tâches de l'agent.
 #[derive(Clone)]
@@ -62,6 +63,15 @@ pub(crate) struct Limits {
 
 type Registry<K> = Arc<Mutex<HashMap<K, CancellationToken>>>;
 
+/// Auto-mise à jour branchée sur le répartiteur.
+pub(crate) struct UpdateHook {
+    pub updater: Arc<Updater>,
+    /// Mise à jour vérifiée, transmise à la boucle de l'agent pour la période d'essai.
+    pub ready: mpsc::UnboundedSender<Prepared>,
+    /// Cet agent est lui-même un candidat en période d'essai : il refuse toute mise à jour.
+    pub on_probation: bool,
+}
+
 pub(crate) struct Dispatcher {
     platform: Arc<dyn Platform>,
     outbox: Outbox,
@@ -69,6 +79,7 @@ pub(crate) struct Dispatcher {
     /// Adresse du canal de contrôle, contre laquelle se résout une URL de relais relative.
     server_url: String,
     limits: Limits,
+    update: Option<UpdateHook>,
     jobs: Registry<JobId>,
     channels: Registry<SessionId>,
     root: CancellationToken,
@@ -92,11 +103,29 @@ impl Dispatcher {
             connector,
             server_url,
             limits,
+            update: None,
             jobs: Arc::default(),
             channels: Arc::default(),
             root: CancellationToken::new(),
             tasks: TaskTracker::new(),
         }
+    }
+
+    /// Branche l'auto-mise à jour (remplace la méthode de la plateforme).
+    pub fn set_update(&mut self, hook: UpdateHook) {
+        self.update = Some(hook);
+    }
+
+    /// Marque l'agent comme candidat en période d'essai (mises à jour refusées).
+    pub fn set_on_probation(&mut self, on_probation: bool) {
+        if let Some(hook) = &mut self.update {
+            hook.on_probation = on_probation;
+        }
+    }
+
+    /// Met un message dans la file d'envoi (transmis à la prochaine connexion au besoin).
+    pub fn send(&self, message: AgentMessage) {
+        send(&self.outbox, message);
     }
 
     /// Traite un ordre. Rend la réponse immédiate éventuelle (à écrire tout de suite) ; les ordres
@@ -195,6 +224,7 @@ impl Dispatcher {
                 }
                 None
             }
+            ServerMessage::UpdateAgent(order) if self.update.is_some() => self.start_update(order),
             ServerMessage::UpdateAgent(order) => {
                 let platform = Arc::clone(&self.platform);
                 let outbox = self.outbox.clone();
@@ -215,6 +245,65 @@ impl Dispatcher {
                 ))
             }
         }
+    }
+
+    /// Prépare une mise à jour (téléchargement vérifié) ; la période d'essai suit dans la boucle de
+    /// l'agent.
+    fn start_update(&self, order: rmm_protocol::update::AgentUpdate) -> Option<AgentMessage> {
+        let hook = self.update.as_ref()?;
+        let correlation = Correlation::Update(order.version.clone());
+        if hook.on_probation {
+            return Some(error(
+                correlation,
+                AgentErrorCode::Busy,
+                "agent en période d'essai : mise à jour refusée",
+            ));
+        }
+        let updater = Arc::clone(&hook.updater);
+        let ready = hook.ready.clone();
+        let outbox = self.outbox.clone();
+        let version = order.version.clone();
+        self.spawn_cancellable(async move {
+            match updater.prepare(order, &outbox).await {
+                Ok(prepared) => {
+                    if ready.send(prepared).is_err() {
+                        tracing::warn!("boucle de l'agent arrêtée : mise à jour abandonnée");
+                    }
+                }
+                Err(PrepareError::Rejected(reason)) => {
+                    tracing::warn!(%version, %reason, "mise à jour refusée");
+                    send(
+                        &outbox,
+                        AgentMessage::UpdateStatus(rmm_protocol::update::UpdateStatus {
+                            version,
+                            state: rmm_protocol::update::UpdateState::Rejected { reason },
+                        }),
+                    );
+                }
+                Err(PrepareError::Busy) => send(
+                    &outbox,
+                    error(
+                        correlation,
+                        AgentErrorCode::Busy,
+                        "une mise à jour de l'agent est déjà en cours",
+                    ),
+                ),
+                Err(PrepareError::Failed(message)) => {
+                    tracing::warn!(%version, %message, "mise à jour impossible");
+                    send(
+                        &outbox,
+                        AgentMessage::Error {
+                            correlation,
+                            error: AgentError {
+                                code: AgentErrorCode::Internal,
+                                message,
+                            },
+                        },
+                    );
+                }
+            }
+        });
+        None
     }
 
     /// Envoie l'inventaire (réponse à une demande, ou envoi spontané à la connexion).

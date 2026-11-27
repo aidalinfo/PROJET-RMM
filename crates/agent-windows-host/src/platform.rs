@@ -1,8 +1,8 @@
 //! `rmm_agent::Platform` pour Windows : inventaire, exécution, journaux d'événements, terminal
 //! interactif (pseudo-console ConPTY sur la jambe agent du relais), bureau distant (processus
 //! assistant dans la session de la console, lot 4), paquets (MSI, EXE, winget) et correctifs
-//! Windows (lot 5). Le reste (transferts, mise à jour) répond « non pris en charge » pour
-//! l'instant.
+//! Windows (lot 5). Les transferts répondent « non pris en charge » pour l'instant ; la mise à jour
+//! de l'agent est branchée sur l'agent lui-même (`rmm_agent::update`, voir `update.rs`).
 
 use std::io::{Read, Write};
 use std::sync::Arc;

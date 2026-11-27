@@ -38,6 +38,8 @@ rmm-protocol = { path = "../protocol" }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Empreinte du binaire de mise à jour (Rust pur).
+sha2 = "0.10.9"
 thiserror = "2"
 time = { version = "0.3", features = ["std"] }
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
@@ -67,7 +69,6 @@ rmm-agent-macos = { path = "../agent-macos" }
 
 [dev-dependencies]
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }
-sha2 = "0.10.9"
 tempfile = "3"
 
 [lints]

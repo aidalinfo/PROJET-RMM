@@ -86,7 +86,8 @@ pub fn install(options: &InstallOptions) -> Result<PathBuf, InstallError> {
 }
 
 /// Arrête et supprime le service ; avec `purge`, supprime aussi la configuration et l'identité de
-/// l'agent (`C:\ProgramData\rmm`) et le binaire installé. Rend `false` si le service n'existait pas.
+/// l'agent (`C:\ProgramData\rmm`) et les binaires installés (mises à jour comprises). Rend `false`
+/// si le service n'existait pas.
 pub fn uninstall(purge: bool) -> Result<bool, InstallError> {
     let removed = service::uninstall()?;
     if purge {
@@ -96,29 +97,60 @@ pub fn uninstall(purge: bool) -> Result<bool, InstallError> {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(io_error("suppression des données", data_dir)(error)),
         }
-        let installed = Path::new(INSTALL_DIR).join(EXECUTABLE_NAME);
-        let running_installed = std::env::current_exe()
-            .map(|current| same_file(&current, &installed))
-            .unwrap_or(false);
-        if running_installed {
-            tracing::warn!(
-                path = %installed.display(),
-                "binaire en cours d'exécution : à supprimer à la main après cette commande"
-            );
-        } else {
-            match std::fs::remove_file(&installed) {
-                Ok(()) => {}
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-                Err(error) => return Err(io_error("suppression du binaire", &installed)(error)),
-            }
-            if let Err(error) = std::fs::remove_dir(INSTALL_DIR)
-                && error.kind() != io::ErrorKind::NotFound
-            {
-                tracing::warn!(%error, "répertoire d'installation non supprimé (non vide ?)");
-            }
+        remove_binaries(Path::new(INSTALL_DIR))?;
+        if let Err(error) = std::fs::remove_dir(INSTALL_DIR)
+            && error.kind() != io::ErrorKind::NotFound
+        {
+            tracing::warn!(%error, "répertoire d'installation non supprimé (non vide ?)");
         }
     }
     Ok(removed)
+}
+
+/// Supprime les binaires de l'agent du répertoire d'installation : `rmm-agent.exe` et ceux des
+/// mises à jour (`rmm-agent-<version>.exe`), sauf celui qui exécute cette commande.
+fn remove_binaries(install_dir: &Path) -> Result<(), InstallError> {
+    let entries = match std::fs::read_dir(install_dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => {
+            return Err(io_error(
+                "lecture du répertoire d'installation",
+                install_dir,
+            )(error));
+        }
+    };
+    let current = std::env::current_exe().ok();
+    for entry in entries {
+        let entry = entry.map_err(io_error(
+            "lecture du répertoire d'installation",
+            install_dir,
+        ))?;
+        let path = entry.path();
+        if !entry
+            .file_name()
+            .to_str()
+            .is_some_and(crate::update::is_agent_binary)
+        {
+            continue;
+        }
+        if current
+            .as_deref()
+            .is_some_and(|current| same_file(current, &path))
+        {
+            tracing::warn!(
+                path = %path.display(),
+                "binaire en cours d'exécution : à supprimer à la main après cette commande"
+            );
+            continue;
+        }
+        match std::fs::remove_file(&path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(io_error("suppression du binaire", &path)(error)),
+        }
+    }
+    Ok(())
 }
 
 fn same_file(a: &Path, b: &Path) -> bool {

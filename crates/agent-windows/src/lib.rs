@@ -14,6 +14,8 @@
 //! - [`install`] : ligne de commande de `rmm-agent.exe` et fichier `agent.toml` de l'installeur ;
 //! - [`package`] : installation de paquets (MSI, EXE silencieux, winget), téléchargement vérifié
 //!   (taille, SHA-256) avant toute exécution (lot 5) ;
+//! - [`update`] : auto-mise à jour (bascule par le chemin du binaire du service, candidat dans un
+//!   objet de travail) ;
 //! - [`windows_update`] : correctifs Windows en attente et leur installation par l'API COM de Windows
 //!   Update (lot 5) ;
 //! - [`protocol`] : traduction entre les types de ce crate et ceux de `rmm-protocol`.
@@ -36,6 +38,7 @@ pub mod package;
 pub mod protocol;
 pub mod sddl;
 pub mod service;
+pub mod update;
 pub mod windows_update;
 // Aides utilisées par le code Windows ; testées sous Linux.
 #[cfg_attr(not(windows), allow(dead_code))]

@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use ed25519_dalek::SigningKey;
@@ -20,11 +21,12 @@ use tokio_util::sync::CancellationToken;
 use crate::AGENT_VERSION;
 use crate::backoff::Backoff;
 use crate::config::{self, AgentConfig, ConfigError};
-use crate::dispatch::{Dispatcher, Limits, Outbox};
+use crate::dispatch::{Dispatcher, Limits, Outbox, UpdateHook};
 use crate::handshake::{self, ConnectError, HandshakeParams};
 use crate::keystore::{self, KeyStore, KeyStoreError};
 use crate::platform::Platform;
 use crate::tls::{PinnedConnector, WsStream};
+use crate::update::{CommitRecord, Prepared, ProbationEnd, Reconciled, Updater};
 
 /// Délai maximal d'écriture d'une trame : au-delà, la connexion est tenue pour morte.
 const SEND_TIMEOUT: Duration = Duration::from_secs(30);
@@ -56,6 +58,9 @@ pub enum AgentEvent {
     },
     Disconnected(SessionEnd),
     RetryIn(Duration),
+    /// Mise à jour : l'agent s'arrête pour que l'hôte redémarre le binaire de démarrage (nouveau
+    /// après une bascule, ancien après un retour arrière).
+    RestartRequested,
     Stopped,
 }
 
@@ -70,6 +75,28 @@ pub enum SessionEnd {
     ConnectionLost(String),
     /// Aucune trame du serveur depuis plusieurs intervalles de battement.
     HeartbeatTimeout,
+    /// Mise à jour vérifiée : la session est close pour la période d'essai du nouvel agent.
+    UpdateProbation,
+}
+
+/// Dit à l'hôte, après [`Agent::run`], s'il doit redémarrer le binaire de démarrage.
+#[derive(Debug, Clone, Default)]
+pub struct RestartFlag(Arc<AtomicBool>);
+
+impl RestartFlag {
+    pub fn is_requested(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+
+    fn request(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+/// Nouvel agent tout juste basculé : il doit réussir une poignée de main avant `deadline`.
+struct PendingConfirm {
+    record: CommitRecord,
+    deadline: Instant,
 }
 
 /// Connexion établie et authentifiée des deux côtés.
@@ -102,6 +129,13 @@ pub struct Agent {
     dispatcher: Dispatcher,
     outbox_rx: mpsc::UnboundedReceiver<AgentMessage>,
     events: Option<mpsc::UnboundedSender<AgentEvent>>,
+    updater: Option<Arc<Updater>>,
+    update_tx: mpsc::UnboundedSender<Prepared>,
+    update_rx: mpsc::UnboundedReceiver<Prepared>,
+    pending_update: Option<Prepared>,
+    /// Candidat en période d'essai : fichier témoin à écrire après la première poignée de main.
+    probation_marker: Option<PathBuf>,
+    restart: RestartFlag,
 }
 
 impl Agent {
@@ -121,6 +155,7 @@ impl Agent {
             config.connection.connect_timeout(),
         )?;
         let (outbox, outbox_rx) = Outbox::channel();
+        let (update_tx, update_rx) = mpsc::unbounded_channel();
         let dispatcher = Dispatcher::new(
             Arc::clone(&platform),
             outbox,
@@ -143,7 +178,41 @@ impl Agent {
             dispatcher,
             outbox_rx,
             events: None,
+            updater: None,
+            update_tx,
+            update_rx,
+            pending_update: None,
+            probation_marker: None,
+            restart: RestartFlag::default(),
         })
+    }
+
+    /// Branche l'auto-mise à jour : l'agent annonce `SelfUpdate`, traite `UpdateAgent` et relit le
+    /// journal de mise à jour au démarrage.
+    pub fn with_updater(mut self, updater: Updater) -> Self {
+        let updater = Arc::new(updater);
+        self.dispatcher.set_update(UpdateHook {
+            updater: Arc::clone(&updater),
+            ready: self.update_tx.clone(),
+            on_probation: self.probation_marker.is_some(),
+        });
+        self.updater = Some(updater);
+        self
+    }
+
+    /// Fait de cet agent un candidat en période d'essai (variable
+    /// [`crate::update::PROBATION_MARKER_ENV`] posée par l'ancien agent) : il écrit sa version
+    /// dans `marker` après sa première poignée de main, ne relit pas le journal et refuse toute
+    /// mise à jour.
+    pub fn with_probation_marker(mut self, marker: Option<PathBuf>) -> Self {
+        self.dispatcher.set_on_probation(marker.is_some());
+        self.probation_marker = marker;
+        self
+    }
+
+    /// Drapeau lu par l'hôte après [`Agent::run`] : redémarrer le binaire de démarrage.
+    pub fn restart_flag(&self) -> RestartFlag {
+        self.restart.clone()
     }
 
     pub fn agent_id(&self) -> AgentId {
@@ -173,6 +242,9 @@ impl Agent {
     fn agent_info(&self) -> AgentInfo {
         let description = self.platform.describe();
         let mut capabilities: Vec<AgentCapability> = self.platform.capabilities();
+        if self.updater.is_some() {
+            capabilities.push(AgentCapability::SelfUpdate);
+        }
         capabilities.dedup();
         AgentInfo {
             agent_version: AGENT_VERSION.to_owned(),
@@ -228,10 +300,22 @@ impl Agent {
         tracing::info!(agent_id = %self.agent_id, server = %self.config.server_url, "démarrage de l'agent");
         let connection = self.config.connection;
         let mut backoff = Backoff::new(connection.reconnect_initial(), connection.reconnect_max());
-        loop {
+        let mut confirm = match self.reconcile_update() {
+            Ok(confirm) => confirm,
+            Err(Restart) => {
+                self.request_restart();
+                None
+            }
+        };
+        while !self.restart.is_requested() {
             self.emit(AgentEvent::Connecting);
+            let deadline = confirm.as_ref().map(|pending| pending.deadline);
             let attempt = tokio::select! {
                 () = shutdown.cancelled() => break,
+                () = sleep_until_opt(deadline) => {
+                    self.confirm_expired(&mut confirm);
+                    continue;
+                }
                 attempt = self.connect_once() => attempt,
             };
             match attempt {
@@ -246,11 +330,20 @@ impl Agent {
                         agent_id: connection.agent_id,
                         heartbeat: connection.heartbeat,
                     });
+                    self.on_connected(&mut confirm);
                     let end = self.run_session(connection, &shutdown).await;
                     tracing::info!(?end, "session terminée");
                     self.emit(AgentEvent::Disconnected(end.clone()));
-                    if end == SessionEnd::Shutdown {
-                        break;
+                    match end {
+                        SessionEnd::Shutdown => break,
+                        SessionEnd::UpdateProbation => {
+                            if self.run_probation(&shutdown).await {
+                                break;
+                            }
+                            // Retour arrière : l'ancien agent se reconnecte sans attendre.
+                            continue;
+                        }
+                        _ => {}
                     }
                 }
                 Err(error) => {
@@ -264,14 +357,104 @@ impl Agent {
                 "nouvelle tentative programmée"
             );
             self.emit(AgentEvent::RetryIn(delay));
+            let deadline = confirm.as_ref().map(|pending| pending.deadline);
             tokio::select! {
                 () = shutdown.cancelled() => break,
+                () = sleep_until_opt(deadline) => self.confirm_expired(&mut confirm),
                 () = tokio::time::sleep(delay) => {}
             }
         }
         self.dispatcher.shutdown().await;
         tracing::info!("agent arrêté");
         self.emit(AgentEvent::Stopped);
+    }
+
+    /// Relit le journal de mise à jour au démarrage (sauf pour un candidat en période d'essai).
+    fn reconcile_update(&self) -> Result<Option<PendingConfirm>, Restart> {
+        let Some(updater) = &self.updater else {
+            return Ok(None);
+        };
+        if self.probation_marker.is_some() {
+            return Ok(None);
+        }
+        match updater.reconcile() {
+            Reconciled::Nothing => Ok(None),
+            Reconciled::Report(status) => {
+                // Rapporté à la première connexion (la file survit aux reconnexions).
+                self.dispatcher.send(AgentMessage::UpdateStatus(status));
+                Ok(None)
+            }
+            Reconciled::AwaitConfirm { record, within } => {
+                tracing::info!(
+                    within_secs = within.as_secs(),
+                    "nouvel agent : première connexion attendue pour confirmer la mise à jour"
+                );
+                Ok(Some(PendingConfirm {
+                    record,
+                    deadline: Instant::now() + within,
+                }))
+            }
+            Reconciled::RestartNow => Err(Restart),
+        }
+    }
+
+    /// Première poignée de main réussie : confirme une bascule, ou signale la réussite de l'essai.
+    fn on_connected(&self, confirm: &mut Option<PendingConfirm>) {
+        if let Some(marker) = &self.probation_marker
+            && let Err(error) =
+                crate::fsutil::write_atomic_private(marker, AGENT_VERSION.as_bytes())
+        {
+            tracing::error!(%error, path = %marker.display(), "témoin de période d'essai non écrit");
+        }
+        if let (Some(pending), Some(updater)) = (confirm.take(), &self.updater) {
+            updater.confirm(&pending.record);
+        }
+    }
+
+    /// Délai de confirmation dépassé : retour à l'ancien binaire.
+    fn confirm_expired(&self, confirm: &mut Option<PendingConfirm>) {
+        let (Some(pending), Some(updater)) = (confirm.take(), &self.updater) else {
+            return;
+        };
+        tracing::error!("aucune poignée de main dans le délai après la mise à jour");
+        if updater.restore_now(&pending.record) == Reconciled::RestartNow {
+            self.request_restart();
+        }
+    }
+
+    fn request_restart(&self) {
+        self.restart.request();
+        self.emit(AgentEvent::RestartRequested);
+    }
+
+    /// Période d'essai d'une mise à jour vérifiée. Rend `true` si l'agent doit s'arrêter (bascule
+    /// faite, ou arrêt demandé).
+    async fn run_probation(&mut self, shutdown: &CancellationToken) -> bool {
+        let (Some(prepared), Some(updater)) = (self.pending_update.take(), self.updater.clone())
+        else {
+            return false;
+        };
+        match updater.probation(prepared, shutdown).await {
+            ProbationEnd::Committed => {
+                self.request_restart();
+                true
+            }
+            ProbationEnd::Interrupted => true,
+            ProbationEnd::Failed(status) => {
+                self.dispatcher.send(AgentMessage::UpdateStatus(status));
+                false
+            }
+        }
+    }
+
+    /// Écrit ce qui attend dans la file (dont `Verified`) avant de fermer la session.
+    async fn flush_outbox(&mut self, ws: &mut WsStream) {
+        while let Ok(message) = self.outbox_rx.try_recv() {
+            if send(ws, &message).await.is_err() {
+                tracing::warn!("file d'envoi non vidée avant la période d'essai");
+                return;
+            }
+        }
     }
 
     /// Boucle d'une session : lecture des ordres, envoi des réponses, surveillance des battements.
@@ -334,6 +517,18 @@ impl Agent {
                         return end;
                     }
                 }
+                prepared = self.update_rx.recv() => {
+                    // L'agent garde un émetteur : la file ne se ferme pas.
+                    let Some(prepared) = prepared else { continue };
+                    self.pending_update = Some(prepared);
+                    self.flush_outbox(&mut ws).await;
+                    match tokio::time::timeout(CLOSE_TIMEOUT, ws.close(None)).await {
+                        Ok(Ok(())) => {}
+                        Ok(Err(error)) => tracing::debug!(%error, "fermeture WebSocket incomplète"),
+                        Err(_) => tracing::debug!("fermeture WebSocket sans réponse"),
+                    }
+                    return SessionEnd::UpdateProbation;
+                }
                 outgoing = self.outbox_rx.recv() => {
                     // L'agent garde un émetteur (dans le répartiteur) : la file ne se ferme pas.
                     let Some(outgoing) = outgoing else {
@@ -361,6 +556,17 @@ impl Agent {
                 })
             }
         }
+    }
+}
+
+/// Le binaire doit être redémarré tout de suite (retour arrière fait au démarrage).
+struct Restart;
+
+/// Attend `deadline`, ou indéfiniment sans échéance.
+async fn sleep_until_opt(deadline: Option<Instant>) {
+    match deadline {
+        Some(deadline) => tokio::time::sleep_until(deadline).await,
+        None => std::future::pending().await,
     }
 }
 

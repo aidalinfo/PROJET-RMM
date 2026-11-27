@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use rmm_agent::download::Downloader;
 use rmm_agent::tls::PinnedConnector;
-use rmm_agent::{Agent, AgentConfig, config};
+use rmm_agent::{Agent, AgentConfig, config, update};
 use rmm_agent_windows::install::{self, Command, USAGE};
 use rmm_agent_windows::keystore::ensure_private_dir;
 use rmm_agent_windows::service::{self, StopSignal};
@@ -21,6 +21,8 @@ const LOG_DIR: &str = "logs";
 const LOG_FILE: &str = "agent.log";
 /// Journal du processus assistant du bureau distant.
 const HELPER_LOG_FILE: &str = "desktop-helper.log";
+/// Journal d'un nouvel agent en période d'essai (lancé par l'ancien, sans console).
+const PROBATION_LOG_FILE: &str = "agent-probation.log";
 /// Au-delà, le journal est renommé en `agent.log.1` au démarrage du service.
 const LOG_ROTATE_BYTES: u64 = 10 * 1024 * 1024;
 
@@ -39,8 +41,15 @@ pub fn main() -> ExitCode {
         }
         Command::Service => {
             init_file_logging();
-            let body: service::ServiceBody =
-                Box::new(|stop| run_agent(config::default_config_path(), Stop::Service(stop)));
+            let body: service::ServiceBody = Box::new(|stop| {
+                let restart = run_agent(config::default_config_path(), Stop::Service(stop), true)?;
+                if restart {
+                    // Code non nul : le gestionnaire de services relance le service, sur le binaire
+                    // qu'il désigne désormais (nouveau après une bascule, ancien après un retour).
+                    return Err("redémarrage demandé par la mise à jour de l'agent".into());
+                }
+                Ok(())
+            });
             match service::run_dispatcher(body) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
@@ -53,10 +62,15 @@ pub fn main() -> ExitCode {
             }
         }
         Command::Run { config } => {
-            init_console_logging();
+            // Nouvel agent en période d'essai : pas de console, journal dans un fichier.
+            if update::probation_marker_from_env().is_some() {
+                init_file_logging_to(PROBATION_LOG_FILE);
+            } else {
+                init_console_logging();
+            }
             let path = config.unwrap_or_else(config::default_config_path);
-            match run_agent(path, Stop::CtrlC) {
-                Ok(()) => ExitCode::SUCCESS,
+            match run_agent(path, Stop::CtrlC, false) {
+                Ok(_) => ExitCode::SUCCESS,
                 Err(error) => {
                     tracing::error!(%error, "arrêt sur erreur");
                     ExitCode::FAILURE
@@ -120,8 +134,10 @@ enum Stop {
 }
 
 /// Lance l'agent jusqu'à la demande d'arrêt. `Err` : erreur fatale (configuration, clés…), que le
-/// SCM traite comme un échec (relance).
-fn run_agent(config_path: PathBuf, stop: Stop) -> Result<(), String> {
+/// SCM traite comme un échec (relance). `self_update` : auto-mise à jour active (mode service
+/// seulement : elle change le binaire du service). Rend `true` si une mise à jour demande un
+/// redémarrage.
+fn run_agent(config_path: PathBuf, stop: Stop, self_update: bool) -> Result<bool, String> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -143,10 +159,24 @@ fn run_agent(config_path: PathBuf, stop: Stop) -> Result<(), String> {
         )
         .map_err(|error| format!("configuration TLS : {error}"))?;
         let downloader = Downloader::new(connector, config.server_url.clone());
+        let updater = if self_update {
+            Some(crate::update::updater(
+                config.state_dir(),
+                &config_path,
+                downloader.clone(),
+            )?)
+        } else {
+            None
+        };
         let platform =
             Arc::new(WindowsPlatform::new(downloader).map_err(|error| error.to_string())?);
-        let agent = Agent::new(config_path, config, key_store, platform)
-            .map_err(|error| error.to_string())?;
+        let mut agent = Agent::new(config_path, config, key_store, platform)
+            .map_err(|error| error.to_string())?
+            .with_probation_marker(update::probation_marker_from_env());
+        if let Some(updater) = updater {
+            agent = agent.with_updater(updater);
+        }
+        let restart = agent.restart_flag();
         let shutdown = CancellationToken::new();
         let token = shutdown.clone();
         match stop {
@@ -169,7 +199,7 @@ fn run_agent(config_path: PathBuf, stop: Stop) -> Result<(), String> {
             }
         }
         agent.run(shutdown).await;
-        Ok(())
+        Ok(restart.is_requested())
     })
 }
 

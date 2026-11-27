@@ -16,6 +16,8 @@ mod app;
 mod keystore;
 #[cfg(windows)]
 mod platform;
+#[cfg(windows)]
+mod update;
 
 #[cfg(windows)]
 fn main() -> std::process::ExitCode {
