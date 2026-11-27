@@ -20,6 +20,7 @@
 pub mod agent;
 pub mod backoff;
 pub mod config;
+pub mod desktop;
 mod dispatch;
 pub mod download;
 pub mod exec;

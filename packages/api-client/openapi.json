@@ -520,6 +520,125 @@
         }
       }
     },
+    "/desktop-sessions/{id}/viewer": {
+      "get": {
+        "tags": [
+          "desktop"
+        ],
+        "summary": "Jambe spectateur d'une session de bureau : WebSocket (sous-protocole `rmm.relay.v1`, jeton\nBetter Auth en sous-protocole `rmm.bearer.<jeton>`), puis `RelayHello` de rôle `viewer`.",
+        "operationId": "desktop_viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Session",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "WebSocket ouvert : trames binaires du relais"
+          },
+          "400": {
+            "description": "pas une ouverture de WebSocket (`websocket_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/desktop-sessions/{id}/viewers": {
+      "post": {
+        "tags": [
+          "desktop"
+        ],
+        "summary": "Jeton pour un spectateur de plus sur une session de bureau ouverte.",
+        "operationId": "add_desktop_viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Session",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewerAccessDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/enrollment-tokens": {
       "get": {
         "tags": [
@@ -1676,6 +1795,79 @@
           },
           "404": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/machines/{id}/desktop-sessions": {
+      "post": {
+        "tags": [
+          "desktop"
+        ],
+        "summary": "Ouvre (ou rejoint) la session de bureau distant d'une machine.",
+        "operationId": "open_desktop_session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Machine",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopSessionDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "machine hors ligne (`machine_offline`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "relais saturé (`relay_busy`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4243,6 +4435,38 @@
             "format": "int64",
             "description": "Décalage de la page suivante, absent sur la dernière page.",
             "minimum": 0
+          }
+        }
+      },
+      "DesktopSessionDto": {
+        "type": "object",
+        "description": "Session de bureau distant ouverte, ou rejointe si elle l'était déjà sur cette machine.",
+        "required": [
+          "session_id",
+          "machine_id",
+          "consent_mode",
+          "joined",
+          "viewer"
+        ],
+        "properties": {
+          "consent_mode": {
+            "$ref": "#/components/schemas/ConsentModeDto",
+            "description": "Consentement demandé à l'utilisateur du poste (mode du groupe de la machine, S9)."
+          },
+          "joined": {
+            "type": "boolean",
+            "description": "Vrai si la session était déjà ouverte par un autre technicien : ce spectateur la rejoint."
+          },
+          "machine_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/ViewerAccessDto"
           }
         }
       },

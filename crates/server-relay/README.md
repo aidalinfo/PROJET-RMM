@@ -97,14 +97,43 @@ rejoué, expiré, d'une autre session ou d'un autre rôle est refusé (fermeture
    Le flux d'un spectateur commence à son arrivée : envoyer un `resize` à l'ouverture fait
    redessiner l'invite.
 
+## Bureau distant (lot 4)
+
+API : `POST /api/v1/machines/{id}/desktop-sessions` (capacité `RemoteControl`, sans corps) ouvre la
+session, ou **rejoint** celle déjà ouverte sur la machine (`joined: true`) : un seul encodage côté
+agent quel que soit le nombre de techniciens. Le consentement (S9) est celui du groupe de la machine
+(`prompt` → `ask` pour l'agent, `notify`, `none`) et part avec le nom du technicien.
+`POST /desktop-sessions/{id}/viewers` et `GET /desktop-sessions/{id}/viewer` : comme le terminal,
+même chaîne (jeton, organisation, liste d'IP, capacité). Les routes du terminal ignorent une session
+de bureau et inversement (404).
+
+Trames (`rmm_protocol::desktop`) :
+
+| Octet | Trame | Sens |
+|---|---|---|
+| `0` | image : en-tête vidéo de 24 octets (version, codec H.264 ou tuiles JPEG, drapeau image clé, écran, taille, horodatage, dernière entrée appliquée), puis le corps | agent → navigateurs **seulement** |
+| `1` | contrôle JSON `DesktopControl` : entrées, écran, qualité, `request_keyframe`, `ping` (navigateur) ; `screens`, `encoder`, `stats`, `desktop_changed`, `pong` (agent) ; `clipboard` (les deux) | chaque message n'est accepté que de sa jambe et dans ses bornes, sinon la jambe est coupée |
+| `2` | fin | les deux sens |
+
+À l'arrivée d'un spectateur, le relais envoie `request_keyframe` à l'agent et ne sert ce spectateur
+qu'à partir de la première image clé. Un spectateur de bureau en retard n'est pas déconnecté : il
+saute les images en retard, redemande une image clé et repart d'elle. Audit : `desktop.open`,
+`desktop.join`, `desktop.close` (durée).
+
 ## Tests
 
 - `src/tests.rs` : relais complet en mémoire (deux sens, multiplexage, jetons rejoués ou croisés,
   autre organisation, hors ligne, agent absent, refus de l'agent, spectateur lent).
 - `crates/server-api/tests/terminal.rs`, `c3_http.rs`, `roles.rs` : API (ordre, contexte, hors ligne,
   C3, matrice des droits).
+- `src/tests.rs` (bureau) : image clé à chaque arrivée, deux spectateurs sur un flux, spectateur en
+  retard, messages forgés par un spectateur ; `crates/server-api/tests/desktop.rs` : consentement du
+  groupe (trois modes), session rejointe, nature des sessions, S14 sur la jambe spectateur.
 - `crates/server/tests/terminal_e2e.rs` : bout en bout avec le vrai binaire, le vrai agent Linux
   (PTY) et un client WebSocket : saisie interactive, redimensionnement, deux spectateurs sur un seul
   flux compté côté agent, fin, audit, hors ligne, S14 avec `X-Forwarded-For` forgé, jetons rejoués
   ou croisés, autre organisation, fausse jambe agent ; la jambe agent passe par le port de
   l'écouteur agents, qui ne sert aucun chemin de la console ni des sondes (`404`).
+  Bureau : plateforme de bureau synthétique au-dessus du vrai agent (`rmm_agent::desktop`) — deux
+  techniciens sur une session, un seul encodage compté, image clé à chaque arrivée, consentement
+  du groupe transmis, presse-papiers, message forgé, S14, audit avec la durée.

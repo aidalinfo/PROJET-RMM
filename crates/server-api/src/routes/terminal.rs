@@ -9,7 +9,9 @@
 //!   par la même chaîne que le reste de l'API (jeton, organisation, liste d'IP, capacité) : **la
 //!   jambe spectateur appartient au plan opérateur** (§7.6, S14, lot 4 critère 8).
 //!
-//! Une session d'une autre organisation est introuvable (404), jamais interdite (C3).
+//! Une session d'une autre organisation est introuvable (404), jamais interdite (C3). Une session
+//! d'une autre nature (bureau distant) l'est aussi par ces routes : elle exige une autre capacité
+//! (`RemoteControl`, `routes::desktop`).
 
 use axum::Json;
 use axum::extract::ws::rejection::WebSocketUpgradeRejection;
@@ -18,7 +20,7 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use futures_util::{SinkExt, StreamExt, future};
 use rmm_protocol::ids::SessionId;
-use rmm_protocol::relay::{ChannelParams, RELAY_PROTOCOL_VERSION, TerminalParams};
+use rmm_protocol::relay::{ChannelKind, ChannelParams, RELAY_PROTOCOL_VERSION, TerminalParams};
 use rmm_server_core::MachineId;
 use rmm_server_relay::{Incoming, Outgoing, RelayError, VIEWER_SUBPROTOCOL, ViewerGrant};
 use uuid::Uuid;
@@ -33,22 +35,34 @@ type State = axum::extract::State<ApiState>;
 /// Taille maximale d'un terminal, en colonnes comme en lignes.
 const MAX_TERMINAL_DIMENSION: u16 = 1000;
 
-fn viewer_path(session_id: SessionId) -> String {
-    format!("/api/v1/terminal-sessions/{}/viewer", session_id.0)
-}
-
-fn viewer_access(grant: ViewerGrant) -> ViewerAccessDto {
+/// Accès d'un spectateur ; `resource` est le segment de la ressource dans le chemin
+/// (`terminal-sessions`, `desktop-sessions`).
+pub(crate) fn viewer_access(grant: ViewerGrant, resource: &str) -> ViewerAccessDto {
     ViewerAccessDto {
         session_id: grant.session_id.0,
         token: grant.token.expose().to_owned(),
         expires_in_secs: grant.expires_in.as_secs(),
-        path: viewer_path(grant.session_id),
+        path: format!("/api/v1/{resource}/{}/viewer", grant.session_id.0),
         subprotocol: VIEWER_SUBPROTOCOL.to_owned(),
         relay_protocol_version: RELAY_PROTOCOL_VERSION,
     }
 }
 
-fn relay_error(error: RelayError) -> ApiError {
+/// Vérifie que la session existe dans l'organisation **et** qu'elle est de nature `kind` ; sinon
+/// 404 (une capacité ne donne accès qu'aux sessions de sa nature).
+pub(crate) fn require_session(
+    state: &ApiState,
+    scope: &rmm_server_core::OrgScope,
+    session_id: SessionId,
+    kind: ChannelKind,
+) -> Result<(), ApiError> {
+    match state.relay().status(scope.org_id(), session_id) {
+        Some(status) if status.kind == kind => Ok(()),
+        _ => Err(ApiError::not_found()),
+    }
+}
+
+pub(crate) fn relay_error(error: RelayError) -> ApiError {
     match error {
         RelayError::NotFound => ApiError::not_found(),
         RelayError::Offline => ApiError::from(rmm_server_core::DispatchError::Offline),
@@ -112,7 +126,7 @@ pub(crate) async fn open_terminal_session(
         machine_id: machine.id.0,
         shell: body.shell,
         context: body.context,
-        viewer: viewer_access(grant),
+        viewer: viewer_access(grant, "terminal-sessions"),
     };
     Ok((StatusCode::CREATED, Json(session)))
 }
@@ -135,11 +149,13 @@ pub(crate) async fn add_terminal_viewer(
     state: State,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<(StatusCode, Json<ViewerAccessDto>), ApiError> {
+    require_session(&state, &ctx.scope, SessionId(id), ChannelKind::Terminal)?;
     let grant = state
         .relay()
         .grant_viewer(&ctx.scope, SessionId(id))
         .map_err(relay_error)?;
-    Ok((StatusCode::CREATED, Json(viewer_access(grant))))
+    let access = viewer_access(grant, "terminal-sessions");
+    Ok((StatusCode::CREATED, Json(access)))
 }
 
 /// Jambe spectateur du relais : WebSocket (sous-protocole `rmm.relay.v1`). Le navigateur offre aussi
@@ -165,10 +181,18 @@ pub(crate) async fn terminal_viewer(
     upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> Result<Response, ApiError> {
     let session_id = SessionId(id);
+    require_session(&state, &ctx.scope, session_id, ChannelKind::Terminal)?;
+    serve_viewer(&state, ctx.scope, session_id, upgrade)
+}
+
+/// Ouvre la jambe spectateur d'une session déjà vérifiée (organisation, nature, capacité).
+pub(crate) fn serve_viewer(
+    state: &ApiState,
+    scope: rmm_server_core::OrgScope,
+    session_id: SessionId,
+    upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
+) -> Result<Response, ApiError> {
     let relay = state.relay().clone();
-    if relay.status(ctx.scope.org_id(), session_id).is_none() {
-        return Err(ApiError::not_found());
-    }
     let upgrade = upgrade.map_err(|_| {
         ApiError::new(
             StatusCode::BAD_REQUEST,
@@ -176,7 +200,6 @@ pub(crate) async fn terminal_viewer(
             "ouverture de WebSocket attendue",
         )
     })?;
-    let scope = ctx.scope;
     Ok(upgrade
         .protocols([VIEWER_SUBPROTOCOL])
         .max_message_size(rmm_protocol::MAX_WEBSOCKET_MESSAGE_BYTES)

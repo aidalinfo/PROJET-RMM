@@ -19,6 +19,12 @@
 //! plutôt que de ralentir les autres. Limites : taille de trame (`MAX_RELAY_FRAME_BYTES`), débit
 //! entrant de chaque jambe ([`RelayConfig`]).
 //!
+//! Bureau distant (lot 4) : à l'arrivée d'un spectateur, le relais demande une image clé à l'agent
+//! (`request_keyframe`) et ne sert ce spectateur qu'à partir de la première image clé (un décodeur
+//! H.264 ne sait rien faire d'une image delta sans sa référence). Un spectateur de bureau en retard
+//! n'est pas déconnecté : il saute les images en retard et repart de l'image clé suivante, qu'il
+//! demande. L'agent n'encode toujours qu'une fois.
+//!
 //! Audit (S8) : ouverture (`terminal.open`), arrivée de chaque spectateur (`terminal.join`), refus,
 //! et fin (`terminal.close`, avec la durée).
 //!
@@ -40,9 +46,10 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use futures_util::{Sink, SinkExt, Stream, StreamExt};
+use rmm_protocol::desktop::{DesktopControl, peek_keyframe};
 use rmm_protocol::ids::{AgentId, SessionId};
 use rmm_protocol::messages::{AgentMessage, Correlation, ServerMessage};
-use rmm_protocol::relay::{ChannelKind, ChannelParams, LegRole, RelayHello, RelayOpen};
+use rmm_protocol::relay::{ChannelKind, ChannelParams, LegRole, RelayFrame, RelayHello, RelayOpen};
 use rmm_server_core::{
     AgentEvent, AgentHub, AuditEvent, Database, DispatchError, MachineId, OrgId, OrgScope, Outcome,
     metrics,
@@ -452,6 +459,25 @@ impl Relay {
             .map(|session| session.status())
     }
 
+    /// Session ouverte de nature `kind` sur la machine `machine`, dans l'organisation `org` : un
+    /// second technicien la rejoint au lieu d'en ouvrir une autre (un seul encodage côté agent).
+    pub fn find_open_session(
+        &self,
+        org: &OrgId,
+        machine: MachineId,
+        kind: ChannelKind,
+    ) -> Option<SessionId> {
+        lock(&self.inner.sessions)
+            .values()
+            .find(|session| {
+                session.org == *org
+                    && session.machine == machine
+                    && session.kind == kind
+                    && !session.closed.is_cancelled()
+            })
+            .map(|session| session.id)
+    }
+
     /// Nombre de sessions ouvertes.
     pub fn session_count(&self) -> usize {
         lock(&self.inner.sessions).len()
@@ -724,6 +750,12 @@ impl Relay {
         self.audit_logged(&scope, join).await;
         tracing::info!(session_id = %session.id, "spectateur joint");
 
+        // Bureau : le flux de ce spectateur commence à une image clé, demandée à son arrivée.
+        let desktop = session.kind == ChannelKind::Desktop;
+        let mut awaiting_keyframe = desktop;
+        if desktop {
+            request_keyframe(&session);
+        }
         let mut bytes_limit = TokenBucket::new(config.viewer_bytes_per_sec);
         let mut frames_limit = TokenBucket::new(config.viewer_frames_per_sec);
         let to_agent = session.to_agent.clone();
@@ -742,9 +774,20 @@ impl Relay {
                 }
                 frame = stream.recv() => match frame {
                     Ok(frame) => {
-                        if socket.send(Outgoing::Binary(frame)).await.is_err() {
+                        let keyframe = peek_keyframe(&frame);
+                        if awaiting_keyframe && keyframe == Some(true) {
+                            awaiting_keyframe = false;
+                        }
+                        let skipped = awaiting_keyframe && keyframe == Some(false);
+                        if !skipped && socket.send(Outgoing::Binary(frame)).await.is_err() {
                             break;
                         }
+                    }
+                    Err(broadcast::error::RecvError::Lagged(missed)) if desktop => {
+                        // Les images en retard sont sautées : on repart de la prochaine image clé.
+                        tracing::debug!(session_id = %session.id, missed, "spectateur de bureau en retard");
+                        awaiting_keyframe = true;
+                        request_keyframe(&session);
                     }
                     Err(broadcast::error::RecvError::Lagged(_)) => {
                         leg::end(&mut socket, close_code::POLICY, "spectateur trop lent : reconnectez-vous").await;
@@ -789,6 +832,16 @@ impl Relay {
         }
         session.detach_viewer();
         tracing::info!(session_id = %session.id, "spectateur parti");
+    }
+}
+
+/// Demande une image clé à l'agent d'une session de bureau (spectateur qui arrive ou en retard).
+/// La file vers l'agent pleine, la demande est abandonnée : l'agent est déjà submergé d'entrées,
+/// et le spectateur en redemandera une.
+fn request_keyframe(session: &Session) {
+    let frame = RelayFrame::Control(DesktopControl::RequestKeyframe.to_json()).encode();
+    if session.to_agent.try_send(Bytes::from(frame)).is_err() {
+        tracing::debug!(session_id = %session.id, "demande d'image clé non remise");
     }
 }
 

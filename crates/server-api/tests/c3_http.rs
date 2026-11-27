@@ -588,6 +588,55 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
         "la session de B est intacte"
     );
 
+    // --- Bureau distant (lot 4) : la session de B est introuvable pour A, par chaque route, et
+    // A ne la rejoint pas en ouvrant un bureau sur la machine de B.
+    let desktop_b = app
+        .relay
+        .open_session(
+            &b.scope,
+            mb,
+            b.machine.agent_id,
+            rmm_protocol::relay::ChannelParams::Desktop(rmm_protocol::relay::DesktopParams {
+                consent: rmm_protocol::relay::ConsentMode::None,
+                operator_name: "b@rmm.test".into(),
+            }),
+        )
+        .await
+        .expect("session de bureau B")
+        .session_id
+        .0;
+    probe.markers.push(desktop_b.to_string());
+    probe
+        .not_found(
+            Method::POST,
+            "/machines/{id}/desktop-sessions",
+            &format!("/machines/{mb}/desktop-sessions"),
+            None,
+        )
+        .await;
+    probe
+        .not_found(
+            Method::POST,
+            "/desktop-sessions/{id}/viewers",
+            &format!("/desktop-sessions/{desktop_b}/viewers"),
+            None,
+        )
+        .await;
+    probe
+        .not_found(
+            Method::GET,
+            "/desktop-sessions/{id}/viewer",
+            &format!("/desktop-sessions/{desktop_b}/viewer"),
+            None,
+        )
+        .await;
+    assert!(
+        app.relay
+            .status(&b.org, rmm_protocol::ids::SessionId(desktop_b))
+            .is_some_and(|s| s.viewers == 0),
+        "la session de bureau de B est intacte"
+    );
+
     // --- Lot 5 : paquets, versions, fenêtres, déploiements, correctifs Windows.
     let lot5 = Lot5OfB::create(&app, &b).await;
     probe.markers.extend(lot5.markers());

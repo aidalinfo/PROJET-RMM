@@ -203,6 +203,24 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
         "/terminal-sessions/{id}/viewer",
         Some(OpenTerminal),
     ),
+    (
+        "POST",
+        "/machines/{id}/desktop-sessions",
+        "/machines/{id}/desktop-sessions",
+        Some(RemoteControl),
+    ),
+    (
+        "POST",
+        "/desktop-sessions/{id}/viewers",
+        "/desktop-sessions/{id}/viewers",
+        Some(RemoteControl),
+    ),
+    (
+        "GET",
+        "/desktop-sessions/{id}/viewer",
+        "/desktop-sessions/{id}/viewer",
+        Some(RemoteControl),
+    ),
     ("GET", "/audit", "/audit", Some(ViewAudit)),
     (
         "GET",

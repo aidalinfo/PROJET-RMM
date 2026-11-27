@@ -94,6 +94,7 @@ pub mod need {
         ManageMachines => Some(Capability::ManageMachines);
         RunCommands => Some(Capability::RunCommands);
         OpenTerminal => Some(Capability::OpenTerminal);
+        RemoteControl => Some(Capability::RemoteControl);
         ManageScripts => Some(Capability::ManageScripts);
         ReadEventLogs => Some(Capability::ReadEventLogs);
         ManageEnrollment => Some(Capability::ManageEnrollment);

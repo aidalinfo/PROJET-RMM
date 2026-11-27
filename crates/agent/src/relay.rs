@@ -13,6 +13,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
+use rmm_protocol::ids::SessionId;
 use rmm_protocol::messages::ChannelRefusal;
 use rmm_protocol::relay::{
     LegRole, RELAY_PROTOCOL_VERSION, RelayFrame, RelayHello, RelayOpen, TerminalControl,
@@ -69,7 +70,7 @@ impl RelayStats {
         self.data_bytes.load(Ordering::SeqCst)
     }
 
-    fn record(&self, bytes: usize) {
+    pub(crate) fn record(&self, bytes: usize) {
         self.data_frames.fetch_add(1, Ordering::SeqCst);
         self.data_bytes
             .fetch_add(u64::try_from(bytes).unwrap_or(u64::MAX), Ordering::SeqCst);
@@ -111,15 +112,15 @@ pub async fn run_terminal(
     result
 }
 
-async fn pump(
+/// Ouvre la jambe agent de `relay` avec le connecteur épinglé et s'annonce par un `RelayHello`.
+/// `None` : annulé avant la connexion.
+pub(crate) async fn connect_leg(
     relay: RelayOpen,
-    context: ChannelContext,
-    mut process: TerminalProcess,
-    stats: Option<&RelayStats>,
-) -> Result<(), ChannelRefusal> {
+    context: &ChannelContext,
+) -> Result<Option<WsStream>, ChannelRefusal> {
     let session_id = relay.session_id;
     let (mut ws, _) = tokio::select! {
-        () = context.cancel.cancelled() => return Ok(()),
+        () = context.cancel.cancelled() => return Ok(None),
         connected = context.connector.connect(&relay.url) => connected.map_err(|error| {
             tracing::warn!(%session_id, %error, "jambe agent du relais injoignable");
             ChannelRefusal::Failed { detail: format!("relais injoignable : {error}") }
@@ -139,6 +140,30 @@ async fn pump(
         .map_err(|error| ChannelRefusal::Failed {
             detail: format!("relais : {error}"),
         })?;
+    Ok(Some(ws))
+}
+
+/// Envoie la fin du canal au relais, puis ferme le WebSocket.
+pub(crate) async fn close_leg(ws: &mut WsStream, session_id: SessionId, reason: &str) {
+    let close = RelayFrame::Close(reason.to_owned()).encode();
+    if let Err(error) = ws.send(Message::binary(close)).await {
+        tracing::debug!(%session_id, %error, "fin non remise au relais");
+    }
+    if let Err(error) = ws.close(None).await {
+        tracing::debug!(%session_id, %error, "fermeture du relais incomplète");
+    }
+}
+
+async fn pump(
+    relay: RelayOpen,
+    context: ChannelContext,
+    mut process: TerminalProcess,
+    stats: Option<&RelayStats>,
+) -> Result<(), ChannelRefusal> {
+    let session_id = relay.session_id;
+    let Some(mut ws) = connect_leg(relay, &context).await? else {
+        return Ok(());
+    };
     tracing::info!(%session_id, "terminal ouvert sur le relais");
 
     let reason = loop {
@@ -209,13 +234,7 @@ async fn pump(
     };
     tracing::info!(%session_id, reason, "terminal fermé");
     process.kill.cancel();
-    let close = RelayFrame::Close(reason.to_owned()).encode();
-    if let Err(error) = ws.send(Message::binary(close)).await {
-        tracing::debug!(%session_id, %error, "fin non remise au relais");
-    }
-    if let Err(error) = ws.close(None).await {
-        tracing::debug!(%session_id, %error, "fermeture du relais incomplète");
-    }
+    close_leg(&mut ws, session_id, reason).await;
     Ok(())
 }
 

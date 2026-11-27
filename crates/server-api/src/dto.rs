@@ -1275,6 +1275,20 @@ pub struct TerminalSessionDto {
     pub viewer: ViewerAccessDto,
 }
 
+// ---------------------------------------------------------------- bureau distant
+
+/// Session de bureau distant ouverte, ou rejointe si elle l'était déjà sur cette machine.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct DesktopSessionDto {
+    pub session_id: Uuid,
+    pub machine_id: Uuid,
+    /// Consentement demandé à l'utilisateur du poste (mode du groupe de la machine, S9).
+    pub consent_mode: ConsentModeDto,
+    /// Vrai si la session était déjà ouverte par un autre technicien : ce spectateur la rejoint.
+    pub joined: bool,
+    pub viewer: ViewerAccessDto,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

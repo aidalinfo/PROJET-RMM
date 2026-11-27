@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use futures_util::{Sink, SinkExt, Stream, StreamExt};
+use rmm_protocol::desktop::{DesktopControl, DesktopControlError, VideoFrameHeader};
 use rmm_protocol::relay::{
     ChannelKind, LegRole, RELAY_PROTOCOL_VERSION, RelayFrame, RelayHello, TerminalControl,
 };
@@ -156,8 +157,12 @@ const TAG_DATA: u8 = 0;
 
 /// Contrôle une trame venue de la jambe `from` d'une session de nature `kind`.
 ///
-/// Les données passent sans copie ni analyse ; un message de contrôle est vérifié : un spectateur
-/// ne peut envoyer qu'un redimensionnement de taille plausible, l'agent que la fin du processus.
+/// Terminal : les données passent sans copie ni analyse ; un spectateur ne peut envoyer qu'un
+/// redimensionnement de taille plausible, l'agent que la fin du processus.
+///
+/// Bureau : les données ne viennent que de l'agent et commencent par un en-tête vidéo lisible ;
+/// chaque message de contrôle doit être lisible, dans ses bornes et émis par la bonne jambe
+/// ([`DesktopControl::parse_from`]) : un spectateur ne peut pas se faire passer pour l'agent.
 pub(crate) fn check_frame(
     kind: ChannelKind,
     from: LegRole,
@@ -170,7 +175,10 @@ pub(crate) fn check_frame(
         });
     }
     if bytes.first() == Some(&TAG_DATA) {
-        return Ok(Verdict::Forward);
+        return match kind {
+            ChannelKind::Desktop => check_desktop_data(from, &bytes[1..]),
+            ChannelKind::Terminal | ChannelKind::Files => Ok(Verdict::Forward),
+        };
     }
     match RelayFrame::decode(bytes) {
         Err(_) => Err(Refusal::protocol("trame du relais illisible")),
@@ -178,9 +186,34 @@ pub(crate) fn check_frame(
         Ok(RelayFrame::Close(reason)) => Ok(Verdict::Close(truncate(&reason))),
         Ok(RelayFrame::Control(json)) => match kind {
             ChannelKind::Terminal => check_terminal_control(from, &json),
-            // Bureau et fichiers : leurs messages de contrôle seront contrôlés avec leurs lots.
-            ChannelKind::Desktop | ChannelKind::Files => Ok(Verdict::Forward),
+            ChannelKind::Desktop => check_desktop_control(from, &json),
+            // Fichiers : leurs messages de contrôle seront contrôlés avec leur lot.
+            ChannelKind::Files => Ok(Verdict::Forward),
         },
+    }
+}
+
+fn check_desktop_data(from: LegRole, payload: &[u8]) -> Result<Verdict, Refusal> {
+    match from {
+        LegRole::Viewer => Err(Refusal::policy("image refusée d'un spectateur")),
+        LegRole::Agent => VideoFrameHeader::decode(payload)
+            .map(|_| Verdict::Forward)
+            .map_err(|_| Refusal::protocol("trame vidéo illisible")),
+    }
+}
+
+fn check_desktop_control(from: LegRole, json: &[u8]) -> Result<Verdict, Refusal> {
+    match DesktopControl::parse_from(json, from) {
+        Ok(_) => Ok(Verdict::Forward),
+        Err(DesktopControlError::WrongLeg) => {
+            Err(Refusal::policy("contrôle non autorisé pour cette jambe"))
+        }
+        Err(DesktopControlError::OutOfBounds(_)) => {
+            Err(Refusal::protocol("contrôle de bureau hors bornes"))
+        }
+        Err(DesktopControlError::Unreadable) => {
+            Err(Refusal::protocol("contrôle de bureau illisible"))
+        }
     }
 }
 
@@ -257,6 +290,75 @@ mod tests {
         );
         assert!(check_frame(ChannelKind::Terminal, LegRole::Agent, &[]).is_err());
         assert!(check_frame(ChannelKind::Terminal, LegRole::Agent, &[7, 1]).is_err());
+    }
+
+    #[test]
+    fn sur_un_bureau_chaque_jambe_n_envoie_que_ce_qui_lui_revient() {
+        use rmm_protocol::desktop::{DesktopControl, VideoCodec, VideoFrame};
+
+        let video = RelayFrame::Data(
+            VideoFrame {
+                header: VideoFrameHeader {
+                    codec: VideoCodec::H264,
+                    keyframe: true,
+                    screen: 0,
+                    width: 1920,
+                    height: 1080,
+                    timestamp_us: 1,
+                    input_seq: 0,
+                },
+                body: vec![0, 0, 0, 1, 0x67],
+            }
+            .encode(),
+        )
+        .encode();
+        assert_eq!(
+            check_frame(ChannelKind::Desktop, LegRole::Agent, &video),
+            Ok(Verdict::Forward)
+        );
+        let refusal = check_frame(ChannelKind::Desktop, LegRole::Viewer, &video);
+        assert_eq!(refusal.map_err(|r| r.code), Err(close_code::POLICY));
+        let garbage = RelayFrame::Data(vec![1, 2, 3]).encode();
+        assert!(check_frame(ChannelKind::Desktop, LegRole::Agent, &garbage).is_err());
+
+        let desktop = |control: DesktopControl| RelayFrame::Control(control.to_json()).encode();
+        let click = desktop(DesktopControl::PointerButton {
+            button: rmm_protocol::desktop::MouseButton::Left,
+            down: true,
+            x: 10,
+            y: 10,
+            input_seq: 1,
+        });
+        assert_eq!(
+            check_frame(ChannelKind::Desktop, LegRole::Viewer, &click),
+            Ok(Verdict::Forward)
+        );
+        assert!(check_frame(ChannelKind::Desktop, LegRole::Agent, &click).is_err());
+        let stats = desktop(DesktopControl::Stats {
+            fps: 30,
+            kbps: 1000,
+            frames_encoded: 1,
+            cpu_permille: 10,
+        });
+        let forged = check_frame(ChannelKind::Desktop, LegRole::Viewer, &stats);
+        assert_eq!(forged.map_err(|r| r.code), Err(close_code::POLICY));
+        assert_eq!(
+            check_frame(ChannelKind::Desktop, LegRole::Agent, &stats),
+            Ok(Verdict::Forward)
+        );
+        let bad_key = desktop(DesktopControl::Key {
+            code: "Key A; rm".into(),
+            down: true,
+            input_seq: 2,
+        });
+        assert!(check_frame(ChannelKind::Desktop, LegRole::Viewer, &bad_key).is_err());
+        let bogus = control(serde_json::json!({"type": "resize", "cols": 80, "rows": 24}));
+        assert!(check_frame(ChannelKind::Desktop, LegRole::Viewer, &bogus).is_err());
+        // Le terminal garde ses règles : ses données passent sans analyse.
+        assert_eq!(
+            check_frame(ChannelKind::Terminal, LegRole::Viewer, &garbage),
+            Ok(Verdict::Forward)
+        );
     }
 
     #[test]

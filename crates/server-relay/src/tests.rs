@@ -735,3 +735,312 @@ impl Sink<Outgoing> for Gated {
         Pin::new(&mut self.inner).poll_close(cx)
     }
 }
+
+// ---------------------------------------------------------------- bureau distant (lot 4)
+
+fn desktop_params() -> ChannelParams {
+    ChannelParams::Desktop(rmm_protocol::relay::DesktopParams {
+        consent: rmm_protocol::relay::ConsentMode::Ask,
+        operator_name: "tech@exemple.fr".into(),
+    })
+}
+
+/// Trame vidéo synthétique ; `stamp` la distingue des autres.
+fn video(keyframe: bool, stamp: u64) -> RelayFrame {
+    use rmm_protocol::desktop::{VideoCodec, VideoFrame, VideoFrameHeader};
+    RelayFrame::Data(
+        VideoFrame {
+            header: VideoFrameHeader {
+                codec: VideoCodec::H264,
+                keyframe,
+                screen: 0,
+                width: 1920,
+                height: 1080,
+                timestamp_us: stamp,
+                input_seq: 0,
+            },
+            body: vec![0, 0, 0, 1, if keyframe { 0x65 } else { 0x41 }],
+        }
+        .encode(),
+    )
+}
+
+/// Horodatage d'une trame vidéo reçue.
+fn stamp(frame: RelayFrame) -> u64 {
+    let bytes = data(frame);
+    rmm_protocol::desktop::VideoFrameHeader::decode(&bytes)
+        .expect("en-tête vidéo")
+        .timestamp_us
+}
+
+fn desktop_control(frame: RelayFrame) -> DesktopControl {
+    match frame {
+        RelayFrame::Control(json) => serde_json::from_slice(&json).expect("contrôle de bureau"),
+        other => panic!("contrôle attendu, reçu {other:?}"),
+    }
+}
+
+impl Peer {
+    fn desktop(&self, control: &DesktopControl) {
+        self.send(RelayFrame::Control(control.to_json()));
+    }
+}
+
+impl Fixture {
+    async fn open_desktop(&self) -> ViewerGrant {
+        self.relay
+            .open_session(&self.scope, self.machine, self.agent, desktop_params())
+            .await
+            .expect("session de bureau ouverte")
+    }
+
+    /// Ouvre une session de bureau et raccorde l'agent, sans spectateur.
+    async fn desktop_with_agent(&self) -> (SessionId, ViewerGrant, Peer) {
+        let grant = self.open_desktop().await;
+        let id = grant.session_id;
+        let order = self.hub.open_order(id);
+        assert_eq!(order.kind, ChannelKind::Desktop);
+        let agent = self.agent_leg();
+        agent.hello(id, LegRole::Agent, &order.token);
+        self.wait(id, |s| s.agent_attached).await;
+        (id, grant, agent)
+    }
+
+    fn join(&self, id: SessionId, token: &str) -> Peer {
+        let viewer = self.viewer_leg(&self.scope, id);
+        viewer.hello(id, LegRole::Viewer, token);
+        viewer
+    }
+
+    async fn audited(&self, action: &str) -> AuditEvent {
+        let found = tokio::time::timeout(STEP, async {
+            loop {
+                if let Some((_, _, event)) = self.audit.find(action).into_iter().next() {
+                    return event;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        found.unwrap_or_else(|_| panic!("{action} journalisé"))
+    }
+}
+
+/// Lot 4 critère 4 et §4.3 mécanisme 5 : deux spectateurs reçoivent le même flux, envoyé une seule
+/// fois par l'agent ; chaque arrivée demande une image clé, et un spectateur n'est servi qu'à
+/// partir d'une image clé. Critère 6 : ouverture, arrivées et fin journalisées, avec la durée.
+#[tokio::test]
+async fn deux_spectateurs_de_bureau_partagent_un_seul_flux_a_partir_d_une_image_cle() {
+    let fx = fixture();
+    let (id, grant, mut agent) = fx.desktop_with_agent().await;
+
+    let mut first = fx.join(id, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 1).await;
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::RequestKeyframe,
+        "image clé demandée à l'arrivée du premier spectateur"
+    );
+    // Une image delta antérieure à l'image clé n'est pas servie ; un contrôle de l'agent, si.
+    agent.send(video(false, 1));
+    agent.desktop(&DesktopControl::Encoder {
+        codec: rmm_protocol::desktop::VideoCodec::H264,
+        hardware: false,
+        name: "logiciel".into(),
+    });
+    agent.send(video(true, 2));
+    agent.send(video(false, 3));
+    assert!(matches!(
+        desktop_control(first.frame().await),
+        DesktopControl::Encoder { .. }
+    ));
+    assert_eq!(stamp(first.frame().await), 2);
+    assert_eq!(stamp(first.frame().await), 3);
+
+    let second_grant = fx.relay.grant_viewer(&fx.scope, id).expect("jeton");
+    let mut second = fx.join(id, second_grant.token.expose());
+    fx.wait(id, |s| s.viewers == 2).await;
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::RequestKeyframe,
+        "image clé demandée à l'arrivée du second spectateur"
+    );
+    agent.send(video(false, 4));
+    agent.send(video(true, 5));
+    agent.send(video(false, 6));
+    assert_eq!(stamp(first.frame().await), 4);
+    assert_eq!(stamp(first.frame().await), 5);
+    assert_eq!(stamp(first.frame().await), 6);
+    assert_eq!(
+        stamp(second.frame().await),
+        5,
+        "le second commence à l'image clé"
+    );
+    assert_eq!(stamp(second.frame().await), 6);
+
+    // Les entrées des deux spectateurs arrivent à l'agent.
+    let click = DesktopControl::PointerMove {
+        x: 5,
+        y: 6,
+        input_seq: 1,
+    };
+    second.desktop(&click);
+    assert_eq!(desktop_control(agent.frame().await), click);
+
+    // Le premier ferme la session pour tous ; la fin est journalisée avec sa durée.
+    first.send(RelayFrame::Close("fin".into()));
+    assert!(matches!(second.frame().await, RelayFrame::Close(_)));
+    let closed = fx.audited("desktop.close").await;
+    assert!(closed.details["duration_ms"].is_u64());
+    assert_eq!(closed.details["viewers_total"], 2);
+    assert_eq!(closed.target_kind, Some("machine"));
+    let opened = fx.audited("desktop.open").await;
+    assert_eq!(opened.details["params"]["consent"], "ask");
+    assert_eq!(opened.details["params"]["operator_name"], "tech@exemple.fr");
+    assert_eq!(fx.audit.find("desktop.join").len(), 2);
+    assert!(
+        fx.relay
+            .find_open_session(fx.scope.org_id(), fx.machine, ChannelKind::Desktop)
+            .is_none()
+    );
+}
+
+/// Une jambe ne peut pas émettre les messages de l'autre : un spectateur qui forge un message de
+/// l'agent ou envoie une image est coupé, et rien n'arrive à l'agent.
+#[tokio::test]
+async fn un_spectateur_de_bureau_ne_peut_pas_se_faire_passer_pour_l_agent() {
+    let fx = fixture();
+    let (id, grant, mut agent) = fx.desktop_with_agent().await;
+    let mut viewer = fx.join(id, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 1).await;
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::RequestKeyframe
+    );
+
+    viewer.desktop(&DesktopControl::Stats {
+        fps: 1,
+        kbps: 1,
+        frames_encoded: 1,
+        cpu_permille: 1,
+    });
+    let (code, _) = viewer.closed().await;
+    assert_eq!(code, close_code::POLICY);
+    fx.wait(id, |s| s.viewers == 0).await;
+
+    let grant = fx.relay.grant_viewer(&fx.scope, id).expect("jeton");
+    let mut viewer = fx.join(id, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 1).await;
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::RequestKeyframe
+    );
+    viewer.send(video(true, 1));
+    let (code, _) = viewer.closed().await;
+    assert_eq!(code, close_code::POLICY);
+
+    // Rien d'autre n'a atteint l'agent.
+    assert!(
+        tokio::time::timeout(Duration::from_millis(200), agent.rx.recv())
+            .await
+            .is_err()
+    );
+}
+
+/// Un spectateur de bureau en retard n'est pas déconnecté : il saute les images en retard, demande
+/// une image clé et repart d'elle.
+#[tokio::test]
+async fn un_spectateur_de_bureau_en_retard_repart_de_l_image_cle_suivante() {
+    let fx = fixture_with(RelayConfig {
+        viewer_backlog: 4,
+        ..config()
+    });
+    let (id, grant, mut agent) = fx.desktop_with_agent().await;
+    let (socket, tx, mut slow_rx) = socket();
+    let relay = fx.relay.clone();
+    let scope = fx.scope.clone();
+    let gate = Arc::new(Gate::default());
+    let held = gate.clone();
+    let slow = tokio::spawn(async move {
+        let socket = Gated {
+            inner: socket,
+            gate: held,
+        };
+        relay.serve_viewer_leg(scope, id, socket).await;
+    });
+    let hello = RelayHello {
+        relay_protocol_version: RELAY_PROTOCOL_VERSION,
+        session_id: id,
+        role: LegRole::Viewer,
+        token: grant.token.expose().to_owned(),
+    };
+    tx.send(Incoming::Text(serde_json::to_string(&hello).expect("json")))
+        .expect("jambe");
+    fx.wait(id, |s| s.viewers == 1).await;
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::RequestKeyframe
+    );
+
+    agent.send(video(true, 1));
+    for i in 2..30 {
+        agent.send(video(false, i));
+    }
+    // Laisse le relais diffuser tout le flux avant de débloquer le navigateur.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    gate.open();
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::RequestKeyframe,
+        "image clé redemandée après le retard"
+    );
+    agent.send(video(false, 100));
+    agent.send(video(true, 101));
+    let mut stamps = Vec::new();
+    let read = tokio::time::timeout(STEP, async {
+        while let Some(message) = slow_rx.recv().await {
+            if let Outgoing::Binary(bytes) = message {
+                let value = stamp(RelayFrame::decode(&bytes).expect("trame"));
+                stamps.push(value);
+                if value == 101 {
+                    break;
+                }
+            }
+        }
+    })
+    .await;
+    assert!(read.is_ok(), "image clé reçue après le retard : {stamps:?}");
+    assert!(
+        !stamps.contains(&100),
+        "pas d'image delta avant la reprise : {stamps:?}"
+    );
+    assert_eq!(
+        fx.relay.status(fx.scope.org_id(), id).map(|s| s.viewers),
+        Some(1)
+    );
+    slow.abort();
+}
+
+/// Un second technicien retrouve la session ouverte sur la machine (un seul encodage) ; une autre
+/// organisation ne la voit pas.
+#[tokio::test]
+async fn la_session_de_bureau_ouverte_se_retrouve_dans_son_organisation_seulement() {
+    let fx = fixture();
+    let grant = fx.open_desktop().await;
+    let org = fx.scope.org_id().clone();
+    assert_eq!(
+        fx.relay
+            .find_open_session(&org, fx.machine, ChannelKind::Desktop),
+        Some(grant.session_id)
+    );
+    assert_eq!(
+        fx.relay
+            .find_open_session(&org, fx.machine, ChannelKind::Terminal),
+        None
+    );
+    assert_eq!(
+        fx.relay
+            .find_open_session(&self::org("org_b"), fx.machine, ChannelKind::Desktop),
+        None
+    );
+}

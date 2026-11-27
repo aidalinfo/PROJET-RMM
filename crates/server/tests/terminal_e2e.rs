@@ -333,9 +333,24 @@ struct RunningAgent {
 
 impl RunningAgent {
     async fn enroll(server: &Server, org: &Org) -> Self {
+        let stats = Arc::new(RelayStats::default());
+        let platform = LinuxPlatform::new()
+            .expect("plateforme")
+            .with_relay_stats(Arc::clone(&stats));
+        Self::enroll_with(server, org, ConsentMode::None, Arc::new(platform), stats).await
+    }
+
+    /// Enrôle un agent réel avec la plateforme `platform`, dans un groupe de consentement `consent`.
+    async fn enroll_with(
+        server: &Server,
+        org: &Org,
+        consent: ConsentMode,
+        platform: Arc<dyn rmm_agent::Platform>,
+        stats: Arc<RelayStats>,
+    ) -> Self {
         let group = server
             .db
-            .create_group(&org.scope, "Postes", ConsentMode::None)
+            .create_group(&org.scope, "Postes", consent)
             .await
             .expect("groupe");
         let (_, secret) = server
@@ -365,15 +380,11 @@ impl RunningAgent {
         );
         std::fs::write(&path, text).expect("configuration de l'agent");
         let config = AgentConfig::load(&path).expect("configuration");
-        let stats = Arc::new(RelayStats::default());
-        let platform = LinuxPlatform::new()
-            .expect("plateforme")
-            .with_relay_stats(Arc::clone(&stats));
         let mut agent = Agent::new(
             path.clone(),
             config,
             Arc::new(FileKeyStore::new(dir.path().join("etat"))),
-            Arc::new(platform),
+            platform,
         )
         .expect("agent");
         let mut events = agent.subscribe();
@@ -1031,5 +1042,417 @@ async fn le_depot_des_binaires_est_servi_par_l_ecouteur_agents() {
         let (status, _) = agents_https_get(&server, path).await;
         assert_eq!(status, 404, "{path}");
     }
+    server.stop().await;
+}
+
+// ---------------------------------------------------------------- bureau distant (lot 4)
+
+/// Bureau synthétique au-dessus de l'agent réel : un « encodeur » qui produit **une** image par
+/// entrée reçue (sa trame porte le numéro de l'entrée, comme le fera la mesure de latence) et une
+/// image clé à chaque `request_keyframe`, renvoie le presse-papiers reçu, et retient les paramètres
+/// d'ouverture (consentement). Les trames passent par la vraie jambe agent
+/// (`rmm_agent::desktop::run_desktop`), donc par le vrai relais et la vraie API.
+struct SyntheticDesktop {
+    stats: Arc<RelayStats>,
+    encoded: Arc<std::sync::atomic::AtomicU64>,
+    params: Arc<std::sync::Mutex<Vec<rmm_protocol::relay::DesktopParams>>>,
+}
+
+fn synthetic_frame(keyframe: bool, stamp: u64, input_seq: u32) -> RelayFrame {
+    use rmm_protocol::desktop::{VideoCodec, VideoFrame, VideoFrameHeader};
+    let header = VideoFrameHeader {
+        codec: VideoCodec::H264,
+        keyframe,
+        screen: 0,
+        width: 1920,
+        height: 1080,
+        timestamp_us: stamp,
+        input_seq,
+    };
+    let nal = if keyframe { 0x65 } else { 0x41 };
+    RelayFrame::Data(
+        VideoFrame {
+            header,
+            body: vec![0, 0, 0, 1, nal],
+        }
+        .encode(),
+    )
+}
+
+#[async_trait::async_trait]
+impl rmm_agent::Platform for SyntheticDesktop {
+    fn describe(&self) -> rmm_agent::SystemDescription {
+        rmm_agent::SystemDescription {
+            os: rmm_protocol::handshake::OsFamily::Windows,
+            arch: rmm_protocol::handshake::Arch::X86_64,
+            hostname: "PC-BUREAU".into(),
+            os_version: "bureau synthétique".into(),
+        }
+    }
+
+    fn capabilities(&self) -> Vec<rmm_protocol::handshake::AgentCapability> {
+        vec![rmm_protocol::handshake::AgentCapability::Desktop]
+    }
+
+    async fn open_channel(
+        &self,
+        relay: rmm_protocol::relay::RelayOpen,
+        params: rmm_protocol::relay::ChannelParams,
+        context: rmm_agent::ChannelContext,
+    ) -> Result<(), rmm_protocol::messages::ChannelRefusal> {
+        use rmm_agent::desktop::{CONTROL_QUEUE, DesktopStream, FRAME_QUEUE, run_desktop};
+        use rmm_protocol::desktop::DesktopControl;
+
+        let rmm_protocol::relay::ChannelParams::Desktop(desktop) = params else {
+            return Err(rmm_protocol::messages::ChannelRefusal::Unsupported);
+        };
+        self.params.lock().expect("paramètres").push(desktop);
+        let (frames_tx, frames) = tokio::sync::mpsc::channel(FRAME_QUEUE);
+        let (controls, mut controls_rx) = tokio::sync::mpsc::channel(CONTROL_QUEUE);
+        let stop = CancellationToken::new();
+        let encoded = Arc::clone(&self.encoded);
+        let token = stop.clone();
+        tokio::spawn(async move {
+            let mut stamp = 0u64;
+            let mut encode = |keyframe: bool, input_seq: u32| {
+                stamp += 1;
+                encoded.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                synthetic_frame(keyframe, stamp, input_seq)
+            };
+            loop {
+                let control = tokio::select! {
+                    () = token.cancelled() => break,
+                    control = controls_rx.recv() => control,
+                };
+                let frame = match control {
+                    None => break,
+                    Some(DesktopControl::RequestKeyframe) => encode(true, 0),
+                    Some(DesktopControl::PointerMove { input_seq, .. }) => encode(false, input_seq),
+                    Some(DesktopControl::Clipboard { text }) => {
+                        RelayFrame::Control(DesktopControl::Clipboard { text }.to_json())
+                    }
+                    Some(_) => continue,
+                };
+                if frames_tx.send(frame).await.is_err() {
+                    break;
+                }
+            }
+        });
+        let stream = DesktopStream {
+            frames,
+            controls,
+            stop,
+        };
+        run_desktop(relay, context, stream, Some(&self.stats)).await
+    }
+}
+
+/// Ce que voit un spectateur de bureau.
+#[derive(Debug)]
+enum DesktopSeen {
+    Video(rmm_protocol::desktop::VideoFrameHeader),
+    Control(rmm_protocol::desktop::DesktopControl),
+    Close(String),
+    Closed(u16),
+}
+
+struct DesktopViewer {
+    ws: Ws,
+    videos: u64,
+}
+
+impl DesktopViewer {
+    async fn join(ws: Ws, session_id: &str, token: &str) -> Self {
+        let mut viewer = Viewer {
+            ws,
+            text: String::new(),
+            data_frames: 0,
+        };
+        viewer.hello(session_id, token).await;
+        Self {
+            ws: viewer.ws,
+            videos: 0,
+        }
+    }
+
+    async fn send(&mut self, control: &rmm_protocol::desktop::DesktopControl) {
+        let frame = RelayFrame::Control(control.to_json()).encode();
+        self.ws
+            .send(Message::binary(frame))
+            .await
+            .expect("contrôle");
+    }
+
+    async fn next(&mut self, wait: Duration) -> Option<DesktopSeen> {
+        loop {
+            let message = tokio::time::timeout(wait, self.ws.next()).await.ok()?;
+            let seen = match message {
+                Some(Ok(Message::Binary(bytes))) => {
+                    match RelayFrame::decode(&bytes).expect("trame") {
+                        RelayFrame::Data(data) => {
+                            self.videos += 1;
+                            let header = rmm_protocol::desktop::VideoFrameHeader::decode(&data)
+                                .expect("en-tête vidéo");
+                            DesktopSeen::Video(header)
+                        }
+                        RelayFrame::Control(json) => {
+                            DesktopSeen::Control(serde_json::from_slice(&json).expect("contrôle"))
+                        }
+                        RelayFrame::Close(reason) => DesktopSeen::Close(reason),
+                    }
+                }
+                Some(Ok(Message::Close(frame))) => {
+                    DesktopSeen::Closed(frame.map_or(1005, |f| u16::from(f.code)))
+                }
+                Some(Ok(_)) => continue,
+                None | Some(Err(_)) => DesktopSeen::Closed(1006),
+            };
+            return Some(seen);
+        }
+    }
+
+    /// Prochaine image vidéo (les contrôles sont rendus à part).
+    async fn video(&mut self) -> rmm_protocol::desktop::VideoFrameHeader {
+        loop {
+            match self.next(STEP).await {
+                Some(DesktopSeen::Video(header)) => return header,
+                Some(DesktopSeen::Control(_)) => {}
+                other => panic!("image attendue, reçu {other:?}"),
+            }
+        }
+    }
+
+    /// Prochain contrôle (les images sont comptées et sautées).
+    async fn control(&mut self) -> rmm_protocol::desktop::DesktopControl {
+        loop {
+            match self.next(STEP).await {
+                Some(DesktopSeen::Control(control)) => return control,
+                Some(DesktopSeen::Video(_)) => {}
+                other => panic!("contrôle attendu, reçu {other:?}"),
+            }
+        }
+    }
+
+    /// Lit tout ce qui arrive jusqu'à un silence de [`QUIET`].
+    async fn drain(&mut self) {
+        while let Some(seen) = self.next(QUIET).await {
+            assert!(
+                matches!(seen, DesktopSeen::Video(_) | DesktopSeen::Control(_)),
+                "{seen:?}"
+            );
+        }
+    }
+}
+
+/// Lot 4 de bout en bout avec le vrai binaire, le vrai agent (plateforme de bureau synthétique) et
+/// deux « navigateurs » : consentement du groupe transmis (critère 7), second technicien qui
+/// rejoint la même session, image clé à chaque arrivée, **un seul encodage** pour deux spectateurs
+/// (critère 4), entrées et presse-papiers relayés, jambe spectateur filtrée par IP même avec un
+/// `X-Forwarded-For` forgé (critère 8, S14), fin journalisée avec la durée (critère 6).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn bureau_deux_spectateurs_un_seul_encodage_image_cle_filtrage_et_audit() {
+    use rmm_protocol::desktop::DesktopControl;
+
+    let server = Server::start().await;
+    let org = organisation(&server.db, Some("203.0.113.0/24")).await;
+    let stats = Arc::new(RelayStats::default());
+    let platform = SyntheticDesktop {
+        stats: Arc::clone(&stats),
+        encoded: Arc::default(),
+        params: Arc::default(),
+    };
+    let encoded = Arc::clone(&platform.encoded);
+    let params = Arc::clone(&platform.params);
+    let agent = RunningAgent::enroll_with(
+        &server,
+        &org,
+        ConsentMode::Prompt,
+        Arc::new(platform),
+        Arc::clone(&stats),
+    )
+    .await;
+    let machine = agent.machine(&server.db).await;
+    let first_user = random_id("usr");
+    let first_token = server.token(&org.id, &first_user, "technician");
+    let open = format!("/machines/{}/desktop-sessions", machine.id);
+
+    let (status, body) = server.api("POST", &open, &first_token, TECH_IP, None).await;
+    assert_eq!(status, 201, "ouverture du bureau : {body}");
+    assert_eq!(body["consent_mode"], "prompt");
+    assert_eq!(body["joined"], false);
+    let session_id = body["session_id"].as_str().expect("session").to_owned();
+    let path = body["viewer"]["path"].as_str().expect("chemin").to_owned();
+    assert_eq!(
+        path,
+        format!("/api/v1/desktop-sessions/{session_id}/viewer")
+    );
+    let ws = open_viewer(&server, &path, &first_token, TECH_IP)
+        .await
+        .expect("jambe spectateur");
+    let token = body["viewer"]["token"].as_str().expect("jeton");
+    let mut first = DesktopViewer::join(ws, &session_id, token).await;
+    // L'arrivée du spectateur demande une image clé : c'est sa première image.
+    assert!(first.video().await.keyframe, "première image : image clé");
+
+    // Le consentement du groupe (« demander ») et le nom du technicien sont arrivés à l'agent.
+    {
+        let params = params.lock().expect("paramètres");
+        assert_eq!(params.len(), 1);
+        assert_eq!(params[0].consent, rmm_protocol::relay::ConsentMode::Ask);
+        assert_eq!(params[0].operator_name, format!("{first_user}@rmm.test"));
+    }
+
+    // Un second technicien rejoint la même session (pas de nouvel ordre à l'agent).
+    let second_token = server.token(&org.id, &random_id("usr"), "technician");
+    let (status, joined) = server
+        .api("POST", &open, &second_token, TECH_IP, None)
+        .await;
+    assert_eq!(status, 201, "{joined}");
+    assert_eq!(joined["joined"], true);
+    assert_eq!(joined["session_id"], session_id.as_str());
+    let ws = open_viewer(&server, &path, &second_token, TECH_IP)
+        .await
+        .expect("seconde jambe spectateur");
+    let token = joined["viewer"]["token"].as_str().expect("jeton");
+    let mut second = DesktopViewer::join(ws, &session_id, token).await;
+    assert!(second.video().await.keyframe, "première image : image clé");
+    assert_eq!(
+        params.lock().expect("paramètres").len(),
+        1,
+        "une seule ouverture"
+    );
+
+    // Un seul encodage pour deux spectateurs : au calme, on compte ; des entrées ; au calme, on
+    // recompte. Chaque spectateur a reçu exactement les images que l'agent a encodées et envoyées.
+    first.drain().await;
+    second.drain().await;
+    let (encoded_before, sent_before) = (
+        encoded.load(std::sync::atomic::Ordering::SeqCst),
+        stats.data_frames(),
+    );
+    let (first_before, second_before) = (first.videos, second.videos);
+    for input_seq in 1..=5 {
+        first
+            .send(&DesktopControl::PointerMove {
+                x: 100,
+                y: 100,
+                input_seq,
+            })
+            .await;
+    }
+    // La dernière image porte le numéro de la dernière entrée appliquée (mesure de latence).
+    loop {
+        if first.video().await.input_seq == 5 {
+            break;
+        }
+    }
+    first.drain().await;
+    second.drain().await;
+    let encodings = encoded.load(std::sync::atomic::Ordering::SeqCst) - encoded_before;
+    assert_eq!(encodings, 5, "une image par entrée, encodée une fois");
+    assert_eq!(
+        stats.data_frames() - sent_before,
+        5,
+        "envoyée une fois par l'agent"
+    );
+    assert_eq!(first.videos - first_before, 5, "premier spectateur");
+    assert_eq!(second.videos - second_before, 5, "second spectateur");
+
+    // Presse-papiers : envoyé par un spectateur, rendu par le poste, vu par les deux.
+    let clipboard = DesktopControl::Clipboard {
+        text: "copié depuis la console ✓".into(),
+    };
+    second.send(&clipboard).await;
+    assert_eq!(first.control().await, clipboard);
+    assert_eq!(second.control().await, clipboard);
+
+    // Un spectateur ne peut pas se faire passer pour l'agent : il est coupé, l'autre continue.
+    let forged = DesktopControl::Stats {
+        fps: 1,
+        kbps: 1,
+        frames_encoded: 1,
+        cpu_permille: 1,
+    };
+    second.send(&forged).await;
+    loop {
+        match second.next(STEP).await {
+            Some(DesktopSeen::Closed(code)) => {
+                assert_eq!(code, 1008);
+                break;
+            }
+            Some(DesktopSeen::Close(reason)) => {
+                assert!(reason.contains("non autorisé"), "{reason}");
+            }
+            Some(_) => {}
+            None => panic!("coupure du spectateur attendue"),
+        }
+    }
+
+    // S14 (critère 8) : la jambe spectateur depuis une IP non listée, même déclarée listée par un
+    // `X-Forwarded-For` forgé à gauche de la vraie IP, est rejetée avant l'ouverture.
+    let (status, access) = server
+        .api(
+            "POST",
+            &format!("/desktop-sessions/{session_id}/viewers"),
+            &second_token,
+            TECH_IP,
+            None,
+        )
+        .await;
+    assert_eq!(status, 201, "{access}");
+    let forged_ip = format!("{TECH_IP}, 198.51.100.9");
+    let refused = open_viewer(&server, &path, &second_token, &forged_ip).await;
+    assert_eq!(refused_with(refused, "IP non listée"), 403);
+
+    // Fin : le premier spectateur termine la session pour tous.
+    first
+        .ws
+        .send(Message::binary(RelayFrame::Close("fin".into()).encode()))
+        .await
+        .expect("fin");
+    let deadline = tokio::time::Instant::now() + STEP;
+    let entries = loop {
+        let entries = audit(&server.db, &org, "desktop.").await;
+        if entries.iter().any(|e| e.action == "desktop.close") {
+            break entries;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "fin de session journalisée"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
+    let machine_id = machine.id.to_string();
+    let opened = entries
+        .iter()
+        .find(|e| e.action == "desktop.open")
+        .expect("ouverture journalisée");
+    assert_eq!(opened.actor_id, first_user);
+    assert_eq!(opened.target_id.as_deref(), Some(machine_id.as_str()));
+    assert_eq!(
+        opened.source_ip.map(|ip| ip.to_string()).as_deref(),
+        Some(TECH_IP)
+    );
+    assert_eq!(opened.details["params"]["consent"], "ask");
+    let joins = entries
+        .iter()
+        .filter(|e| e.action == "desktop.join")
+        .count();
+    assert_eq!(joins, 2);
+    let close = entries
+        .iter()
+        .find(|e| e.action == "desktop.close")
+        .expect("fin journalisée");
+    assert_eq!(close.details["session_id"], session_id.as_str());
+    assert!(
+        close.details["duration_ms"]
+            .as_u64()
+            .is_some_and(|ms| ms > 0)
+    );
+    assert_eq!(close.details["viewers_total"], 2);
+    assert!(close.details["opened_at"].is_i64() && close.details["closed_at"].is_i64());
+
+    agent.stop().await;
     server.stop().await;
 }

@@ -64,7 +64,7 @@ impl Modify for BearerAuth {
 fn api_router() -> OpenApiRouter<ApiState> {
     use routes::{audit, enrollment, eventlogs, executions, groups, ip_allowlist, machines, me};
     use routes::{
-        deployments, maintenance, packages, scripts, software, terminal, windows_updates,
+        deployments, desktop, maintenance, packages, scripts, software, terminal, windows_updates,
     };
     OpenApiRouter::with_openapi(ApiDoc::openapi())
         .routes(routes!(me::get_me))
@@ -105,6 +105,10 @@ fn api_router() -> OpenApiRouter<ApiState> {
         .routes(routes!(terminal::open_terminal_session))
         .routes(routes!(terminal::add_terminal_viewer))
         .routes(routes!(terminal::terminal_viewer))
+        // Lot 4 : bureau distant.
+        .routes(routes!(desktop::open_desktop_session))
+        .routes(routes!(desktop::add_desktop_viewer))
+        .routes(routes!(desktop::desktop_viewer))
         .routes(routes!(audit::list_audit))
         .routes(routes!(
             ip_allowlist::list_ip_entries,
