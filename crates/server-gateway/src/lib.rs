@@ -1,8 +1,12 @@
 //! Passerelle des agents (CDC §4.3 mécanismes 1, 2, 3 et 6 ; annexes C.1 et C.2).
 //!
-//! L'écouteur **agents** est ouvert à toute IP (§7.6) et ne sert que le chemin `/agent` : TLS 1.3
-//! (rustls, fournisseur `ring`), puis WebSocket, puis la poignée de main applicative du protocole
-//! ([`rmm_protocol::handshake`]). Aucun point d'entrée de la console n'est servi ici.
+//! L'écouteur **agents** est ouvert à toute IP (§7.6) et sert tout le plan agent, sur deux
+//! chemins : `/agent`, le canal de contrôle (TLS 1.3, rustls, fournisseur `ring`, puis WebSocket,
+//! puis la poignée de main applicative du protocole, [`rmm_protocol::handshake`]) ; `/relay`, la
+//! jambe agent du relais des sessions interactives, confiée à `rmm-server-relay`
+//! ([`Gateway::attach_relay`]) ; et, en HTTP simple, les téléchargements du plan agent sous un
+//! préfixe rattaché ([`Gateway::attach_http`], `/packages/`). Aucun point d'entrée de la console
+//! n'est servi ici (`404`).
 //!
 //! - [`ServerIdentity`] : certificat TLS (fourni ou généré et conservé au premier démarrage) et clé
 //!   d'identité Ed25519 du serveur, à sauvegarder (B1, B2).
@@ -20,10 +24,11 @@ mod gateway;
 mod handshake;
 mod hub;
 mod identity;
+mod rewind;
 mod session;
 
 pub use config::{ConfigError, GatewayConfig};
-pub use gateway::{AGENT_PATH, Gateway, GatewayError, bind_listener};
+pub use gateway::{AGENT_PATH, Gateway, GatewayError, RELAY_PATH, bind_listener};
 pub use hub::Hub;
 pub use identity::{
     IdentityError, IdentityFiles, SERVER_KEY_FILE, ServerIdentity, TLS_CERT_FILE, TLS_KEY_FILE,

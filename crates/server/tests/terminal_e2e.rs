@@ -1,5 +1,6 @@
 //! Terminal interactif de bout en bout (lot 2 critère 2 ; lot 4 critères 4 et 8 côté relais ; S8,
-//! S14, C3) : le **vrai binaire** (`rmm_server::run` : passerelle, relais, API, trois écouteurs),
+//! S14, C3) : le **vrai binaire** (`rmm_server::run` : passerelle, relais, API ; écouteur agents
+//! pour tout le plan agent, jambe agent du relais comprise, et écouteur opérateur),
 //! le **vrai agent** (`rmm_agent::Agent`, plateforme Linux, PTY) et un « navigateur » qui ouvre la
 //! jambe spectateur en WebSocket sur l'écouteur opérateur, comme le fera la console.
 //!
@@ -30,6 +31,7 @@ use rmm_server_core::repo::ip_allowlist::NewIpEntry;
 use rmm_server_core::repo::machines::{Machine, MachineStatus};
 use rmm_server_core::{AuditFilter, Database, DatabaseConfig, OrgId, OrgScope, PageRequest};
 use rmm_server_gateway::{IdentityFiles, ServerIdentity};
+use rustls::pki_types::ServerName;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -74,8 +76,11 @@ async fn free_port() -> u16 {
 struct Server {
     operator: SocketAddr,
     agent_url: String,
-    /// URL de l'écouteur de la jambe agent (celle que le serveur donne aux agents).
+    /// URL de la jambe agent du relais : l'écouteur agents, chemin `/relay` (le serveur donne aux
+    /// agents le chemin seul, qu'ils résolvent contre l'adresse de leur canal de contrôle).
     relay_url: String,
+    /// `wss://hôte:port` de l'écouteur agents.
+    agents_origin: String,
     pin: [u8; 32],
     key: SigningKey,
     db: Database,
@@ -128,12 +133,7 @@ impl Server {
             }
         });
 
-        let (agent_port, operator_port, relay_port, packages_port) = (
-            free_port().await,
-            free_port().await,
-            free_port().await,
-            free_port().await,
-        );
+        let (agent_port, operator_port) = (free_port().await, free_port().await);
         let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
         let vars: Vec<(&str, String)> = vec![
             ("DATABASE_URL", url),
@@ -141,12 +141,6 @@ impl Server {
             ("RMM_TRUSTED_PROXIES", "127.0.0.1".into()),
             ("RMM_AGENT_LISTEN", format!("127.0.0.1:{agent_port}")),
             ("RMM_OPERATOR_LISTEN", format!("127.0.0.1:{operator_port}")),
-            ("RMM_RELAY_LISTEN", format!("127.0.0.1:{relay_port}")),
-            ("RMM_PACKAGES_LISTEN", format!("127.0.0.1:{packages_port}")),
-            (
-                "RMM_RELAY_PUBLIC_URL",
-                format!("wss://127.0.0.1:{relay_port}/relay"),
-            ),
             ("RMM_DATA_DIR", data.path().display().to_string()),
             ("RMM_AGENT_TLS_HOSTNAMES", "127.0.0.1".into()),
             ("RMM_AGENT_HEARTBEAT_SECS", "1".into()),
@@ -177,7 +171,8 @@ impl Server {
         let server = Self {
             operator,
             agent_url: format!("wss://127.0.0.1:{agent_port}/agent"),
-            relay_url: format!("wss://127.0.0.1:{relay_port}/relay"),
+            relay_url: format!("wss://127.0.0.1:{agent_port}/relay"),
+            agents_origin: format!("wss://127.0.0.1:{agent_port}"),
             pin,
             key,
             db,
@@ -191,7 +186,7 @@ impl Server {
                 if http_raw(operator, "GET", "/readyz", None, &[], None)
                     .await
                     .is_ok_and(|(status, _)| status == 200)
-                    && TcpStream::connect(("127.0.0.1", relay_port)).await.is_ok()
+                    && TcpStream::connect(("127.0.0.1", agent_port)).await.is_ok()
                 {
                     return;
                 }
@@ -904,13 +899,13 @@ async fn la_jambe_spectateur_passe_la_chaine_du_plan_operateur_et_les_jetons_son
     );
 
     // Jambe agent : sans jeton d'agent valable, refusée. Le connecteur épinglé de l'agent joint
-    // bien l'écouteur du relais (même certificat que l'écouteur agents).
+    // bien la jambe agent sur l'écouteur agents (chemin `/relay`).
     let connector = rmm_agent::tls::PinnedConnector::new(server.pin, Duration::from_secs(5))
         .expect("connecteur");
     let (mut forged_agent, _) = connector
         .connect(&server.relay_url)
         .await
-        .expect("écouteur du relais");
+        .expect("jambe agent sur l'écouteur agents");
     let hello = RelayHello {
         relay_protocol_version: RELAY_PROTOCOL_VERSION,
         session_id: session_id.parse().expect("session"),
@@ -939,5 +934,102 @@ async fn la_jambe_spectateur_passe_la_chaine_du_plan_operateur_et_les_jetons_son
     legit.read_until("ok-deux").await;
 
     agent.stop().await;
+    server.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn l_ecouteur_agents_ne_sert_que_le_plan_agent() {
+    let server = Server::start().await;
+    let connector = rmm_agent::tls::PinnedConnector::new(server.pin, Duration::from_secs(5))
+        .expect("connecteur");
+    // Le plan agent : canal de contrôle et jambe agent du relais.
+    for path in ["/agent", "/relay"] {
+        let url = format!("{}{path}", server.agents_origin);
+        let (mut ws, _) = connector
+            .connect(&url)
+            .await
+            .unwrap_or_else(|error| panic!("{path} doit être servi : {error}"));
+        ws.close(None).await.expect("fermeture");
+    }
+    // Aucun chemin de la console ni des sondes, même avec le bon certificat.
+    let console_paths = [
+        "/",
+        "/api/v1/machines",
+        "/api/v1/terminal-sessions/00000000-0000-0000-0000-000000000000/viewer",
+        "/api/auth/token",
+        "/healthz",
+        "/readyz",
+        "/agent/",
+        "/relay/x",
+    ];
+    for path in console_paths {
+        let url = format!("{}{path}", server.agents_origin);
+        match connector.connect(&url).await {
+            Err(rmm_agent::handshake::ConnectError::WebSocket(error)) => match *error {
+                WsError::Http(response) => {
+                    assert_eq!(response.status().as_u16(), 404, "{path}");
+                }
+                other => panic!("{path} : refus inattendu {other}"),
+            },
+            Err(other) => panic!("{path} : refus inattendu {other}"),
+            Ok(_) => panic!("{path} ne doit pas être servi sur l'écouteur agents"),
+        }
+    }
+    server.stop().await;
+}
+
+/// Requête HTTPS simple sur l'écouteur agents, avec le certificat épinglé (comme le téléchargement
+/// d'un paquet par l'agent). Rend le code de statut et le corps.
+async fn agents_https_get(server: &Server, path: &str) -> (u16, String) {
+    let config = rmm_agent::tls::client_config(server.pin).expect("configuration TLS");
+    let connector = tokio_rustls::TlsConnector::from(config);
+    let addr = server
+        .agents_origin
+        .strip_prefix("wss://")
+        .expect("origine")
+        .to_owned();
+    let tcp = TcpStream::connect(&addr).await.expect("connexion");
+    let name = ServerName::try_from("127.0.0.1").expect("nom");
+    let mut tls = connector.connect(name, tcp).await.expect("TLS épinglé");
+    let request = format!("GET {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n");
+    tls.write_all(request.as_bytes()).await.expect("requête");
+    let mut response = Vec::new();
+    tokio::time::timeout(STEP, tls.read_to_end(&mut response))
+        .await
+        .expect("réponse dans les temps")
+        .expect("réponse");
+    let text = String::from_utf8_lossy(&response).into_owned();
+    let status = text
+        .split(' ')
+        .nth(1)
+        .and_then(|code| code.parse().ok())
+        .unwrap_or_else(|| panic!("réponse HTTP illisible : {text}"));
+    let body = text
+        .split_once("\r\n\r\n")
+        .map(|(_, body)| body.to_owned())
+        .unwrap_or_default();
+    (status, body)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn le_depot_des_binaires_est_servi_par_l_ecouteur_agents() {
+    let server = Server::start().await;
+    // Le dépôt répond lui-même (jeton inconnu : refus du dépôt, pas 404 de l'écouteur).
+    let deployment = uuid::Uuid::new_v4();
+    let machine = uuid::Uuid::new_v4();
+    let (status, body) = agents_https_get(
+        &server,
+        &format!("/packages/{deployment}/{machine}/jeton-inconnu"),
+    )
+    .await;
+    assert_eq!(status, 403, "{body}");
+    assert!(body.contains("téléchargement refusé"), "{body}");
+    // En HTTP simple non plus, rien de la console ni des sondes.
+    for path in ["/api/v1/machines", "/readyz", "/", "/packagesx"] {
+        let (status, _) = agents_https_get(&server, path).await;
+        assert_eq!(status, 404, "{path}");
+    }
     server.stop().await;
 }

@@ -59,7 +59,10 @@ services:
       RMM_CONSOLE_JWKS_URL: http://console:3000/api/auth/jwks
       RMM_JWT_ISSUER: ${RMM_CONSOLE_URL:-https://console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}
       RMM_JWT_AUDIENCE: rmm-server
-      # URL du plan agent donnée par l'API aux installeurs (avec l'empreinte du certificat).
+      # URL du plan agent donnée par l'API aux installeurs (avec l'empreinte du certificat). Le
+      # terminal interactif (/relay) et le dépôt des binaires (/packages/…) passent par le même
+      # écouteur et sont déduits de cette adresse : ni port, ni RMM_RELAY_PUBLIC_URL, ni
+      # RMM_PACKAGES_PUBLIC_URL à régler.
       RMM_AGENT_PUBLIC_URL: ${RMM_AGENT_PUBLIC_URL:-wss://agents.${RMM_DOMAIN:?RMM_DOMAIN manquant}/agent}
       RMM_AUDIT_RETENTION_DAYS: ${RMM_AUDIT_RETENTION_DAYS:-365}
       RMM_LOG: ${RMM_LOG:-info}

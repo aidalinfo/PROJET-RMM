@@ -35,7 +35,9 @@ use tokio::sync::broadcast;
 use uuid::Uuid;
 
 pub const DB: &str = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)";
-pub const BASE_URL: &str = "https://agents.rmm.test:8445";
+/// Base des URL de téléchargement : vide, comme le défaut du serveur (URL relative `/packages/…`,
+/// résolue par l'agent contre son canal de contrôle, servie par l'écouteur agents).
+pub const BASE_URL: &str = "";
 
 pub async fn database() -> Database {
     let url = std::env::var("DATABASE_URL").expect(

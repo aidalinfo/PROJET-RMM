@@ -7,16 +7,18 @@ distant (lot 4) et les transferts (lot 6) : CDC §4.3 mécanismes 3, 5 et 6, §7
 
 | Jambe | Qui l'ouvre | Écouteur | Authentification |
 |---|---|---|---|
-| **agent** | l'agent, après l'ordre `OpenChannel` reçu sur son canal de contrôle | **plan agent**, ouvert à toute IP : `RMM_RELAY_LISTEN` (défaut `0.0.0.0:8444`), TLS 1.3 avec **le même certificat** que l'écouteur agents (épinglé par l'agent), chemin `/relay` | jeton de jambe agent à usage unique (dans `RelayOpen`) |
+| **agent** | l'agent, après l'ordre `OpenChannel` reçu sur son canal de contrôle | **plan agent** : l'**écouteur agents** de `rmm-server-gateway` (`RMM_AGENT_LISTEN`, ouvert à toute IP, TLS 1.3, certificat épinglé par l'agent), chemin `/relay` à côté de `/agent` ; la passerelle établit TLS et WebSocket puis confie la jambe à `Relay::serve_agent_leg` | jeton de jambe agent à usage unique (dans `RelayOpen`) |
 | **spectateur** | le navigateur du technicien | **plan opérateur** (`RMM_OPERATOR_LISTEN`, derrière le proxy inverse), `GET /api/v1/terminal-sessions/{id}/viewer` | **même chaîne que l'API** : jeton Better Auth, organisation, liste d'IP de l'organisation (S14), capacité « ouvrir un terminal » ; puis jeton de jambe spectateur à usage unique |
 
 La jambe spectateur appartient au plan opérateur : elle n'est servie que par l'écouteur opérateur,
 derrière le filtrage par IP (deux fois : proxy inverse et application).
 
-L'URL donnée aux agents vient de `RMM_RELAY_PUBLIC_URL` (ex. `wss://agents.exemple.fr:8444/relay`),
-ou, à défaut, de l'hôte de `RMM_AGENT_PUBLIC_URL` avec le port de `RMM_RELAY_LISTEN`. Le proxy
-inverse doit faire passer ce port **en TCP sans terminer TLS** (comme l'écouteur agents) : l'agent
-épingle le certificat du serveur.
+L'URL donnée aux agents (`RelayOpen.url`) est par défaut le chemin seul, `/relay`, que l'agent
+résout contre l'adresse de son canal de contrôle : même nom, même port, même certificat, donc aucune
+règle de proxy inverse ni de pare-feu de plus (deux noms d'hôte, deux écouteurs : CDC §7.6, annexes
+C.1 et C.3). `RMM_RELAY_PUBLIC_URL` (`wss://…`) ne sert que si le plan agent est publié sous un autre
+nom. La passerelle borne les jambes agent simultanées (sessions maximales + 64) ; une jambe sans
+jeton valable est fermée au bout du délai de `RelayHello`.
 
 ## Jetons de jambe
 
@@ -104,4 +106,5 @@ rejoué, expiré, d'une autre session ou d'un autre rôle est refusé (fermeture
 - `crates/server/tests/terminal_e2e.rs` : bout en bout avec le vrai binaire, le vrai agent Linux
   (PTY) et un client WebSocket : saisie interactive, redimensionnement, deux spectateurs sur un seul
   flux compté côté agent, fin, audit, hors ligne, S14 avec `X-Forwarded-For` forgé, jetons rejoués
-  ou croisés, autre organisation, fausse jambe agent.
+  ou croisés, autre organisation, fausse jambe agent ; la jambe agent passe par le port de
+  l'écouteur agents, qui ne sert aucun chemin de la console ni des sondes (`404`).

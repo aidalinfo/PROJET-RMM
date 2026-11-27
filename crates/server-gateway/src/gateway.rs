@@ -1,11 +1,24 @@
-//! Écouteur agents : TCP, TLS 1.3, WebSocket sur `/agent`, poignée de main, puis session.
+//! Écouteur agents : TCP, TLS 1.3, puis lecture de l'en-tête de la requête HTTP et aiguillage sur
+//! son chemin, pour tout le plan agent (CDC §7.6, annexes C.1 et C.3) :
+//! - `/agent` : WebSocket du canal de contrôle (poignée de main, puis session) ;
+//! - `/relay` : WebSocket de la jambe agent du relais des sessions interactives, confiée à
+//!   `rmm-server-relay` si un relais est rattaché ([`Gateway::attach_relay`]) ;
+//! - un préfixe rattaché par [`Gateway::attach_http`] (`/packages/` : dépôt des binaires du lot 5) :
+//!   HTTP/1.1 simple, servi par le routeur donné.
+//!
+//! Tout autre chemin reçoit `404` : en particulier, aucune route de la console.
 
 use std::io;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+use axum::Router;
+use hyper_util::rt::{TokioIo, TokioTimer};
+use hyper_util::service::TowerToHyperService;
 use rmm_server_core::Database;
+use rmm_server_relay::{AGENT_LEG_PATH, Relay};
+use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
@@ -21,10 +34,22 @@ use crate::config::{ConfigError, GatewayConfig};
 use crate::handshake::{self, Admitted, HandshakeContext, HandshakeFailure};
 use crate::hub::Hub;
 use crate::identity::{IdentityError, ServerIdentity};
+use crate::rewind::{self, Rewind};
 use crate::session::{self, SessionContext};
 
-/// Seul chemin servi par l'écouteur agents.
+/// Chemin du canal de contrôle sur l'écouteur agents.
 pub const AGENT_PATH: &str = "/agent";
+/// Chemin de la jambe agent du relais sur l'écouteur agents.
+pub const RELAY_PATH: &str = AGENT_LEG_PATH;
+/// Jambes agent du relais en attente d'appariement ou ouvertes, en plus d'une par session.
+const SPARE_RELAY_LEGS: usize = 64;
+/// Connexions HTTP simples (téléchargements) ouvertes en même temps.
+const MAX_HTTP_CONNECTIONS: usize = 512;
+/// Délai de lecture de l'en-tête des requêtes suivantes d'une connexion HTTP simple.
+const HTTP_HEADER_READ_TIMEOUT: Duration = Duration::from_secs(30);
+/// Réponse à un chemin que l'écouteur agents ne sert pas.
+const NOT_FOUND_RESPONSE: &[u8] =
+    b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
 /// Délai accordé aux sessions pour se fermer proprement à l'arrêt.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(10);
 /// Délai accordé à la fermeture d'une connexion refusée.
@@ -32,7 +57,9 @@ const REJECT_CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
 /// Pause après une erreur d'acceptation (descripteurs épuisés…), pour ne pas boucler à vide.
 const ACCEPT_ERROR_PAUSE: Duration = Duration::from_millis(100);
 
-type AgentStream = WebSocketStream<TlsStream<TcpStream>>;
+/// Flux TLS d'une connexion, l'en-tête de la requête déjà lu remis en tête.
+type PlanStream = Rewind<TlsStream<TcpStream>>;
+type AgentStream = WebSocketStream<PlanStream>;
 
 /// Construction de la passerelle impossible.
 #[derive(Debug, thiserror::Error)]
@@ -41,6 +68,12 @@ pub enum GatewayError {
     Config(#[from] ConfigError),
     #[error(transparent)]
     Identity(#[from] IdentityError),
+    #[error("un relais est déjà rattaché à la passerelle")]
+    RelayAlreadyAttached,
+    #[error("des chemins HTTP sont déjà rattachés à la passerelle")]
+    HttpAlreadyAttached,
+    #[error("préfixe HTTP invalide : {0} (de la forme /nom/, distinct de /agent et /relay)")]
+    InvalidHttpPrefix(&'static str),
 }
 
 /// Ouvre l'écouteur TCP (avec `SO_REUSEADDR` : un redémarrage reprend le port tout de suite).
@@ -61,6 +94,42 @@ struct Shared {
     hub: Arc<Hub>,
     acceptor: TlsAcceptor,
     handshakes: Arc<Semaphore>,
+    relay: OnceLock<RelayRoute>,
+    http: OnceLock<HttpRoute>,
+}
+
+/// Chemins servis en HTTP simple sur l'écouteur agents (téléchargements du plan agent).
+struct HttpRoute {
+    /// Préfixe des chemins servis (`/packages/`).
+    prefix: &'static str,
+    router: Router,
+    connections: Arc<Semaphore>,
+}
+
+/// Relais rattaché : il reçoit les jambes agent arrivées sur [`RELAY_PATH`].
+struct RelayRoute {
+    relay: Relay,
+    /// Jambes agent simultanées (une jambe sans jeton valable est fermée au bout du délai de
+    /// `RelayHello`).
+    legs: Arc<Semaphore>,
+}
+
+/// Ce qu'une connexion devient une fois son en-tête lu.
+enum Established {
+    /// WebSocket ouvert (et, pour le canal de contrôle, agent admis).
+    WebSocket(Box<AgentStream>, Leg),
+    /// Requête HTTP simple sur un chemin rattaché ; l'en-tête sera relu par le serveur HTTP.
+    Http(Box<PlanStream>),
+    /// Chemin non servi : `404` déjà répondu.
+    NotFound,
+}
+
+/// Ce qu'un WebSocket établi va devenir.
+enum Leg {
+    /// Canal de contrôle d'un agent admis.
+    Control(Box<Admitted>),
+    /// Jambe agent du relais, pas encore appariée.
+    Relay,
 }
 
 /// La passerelle des agents.
@@ -93,8 +162,45 @@ impl Gateway {
                 hub: Arc::new(Hub::new(config.outgoing_queue)),
                 acceptor,
                 handshakes: Arc::new(Semaphore::new(config.max_concurrent_handshakes)),
+                relay: OnceLock::new(),
+                http: OnceLock::new(),
             }),
         })
+    }
+
+    /// Rattache le relais des sessions interactives : l'écouteur agents sert alors aussi sa jambe
+    /// agent, sur [`RELAY_PATH`]. Sans relais, ce chemin est refusé (`404`) comme tout autre.
+    pub fn attach_relay(&self, relay: Relay) -> Result<(), GatewayError> {
+        let legs = Arc::new(Semaphore::new(
+            relay.config().max_sessions + SPARE_RELAY_LEGS,
+        ));
+        self.shared
+            .relay
+            .set(RelayRoute { relay, legs })
+            .map_err(|_| GatewayError::RelayAlreadyAttached)
+    }
+
+    /// Fait servir par l'écouteur agents, en HTTP/1.1 simple, les chemins qui commencent par
+    /// `prefix` (de la forme `/nom/`), par `router` : les téléchargements du plan agent (dépôt des
+    /// binaires) passent ainsi par le même nom, le même port et le même certificat épinglé que le
+    /// canal de contrôle. Le routeur fait ses propres contrôles (jeton de téléchargement).
+    pub fn attach_http(&self, prefix: &'static str, router: Router) -> Result<(), GatewayError> {
+        let valid = prefix.len() > 2
+            && prefix.starts_with('/')
+            && prefix.ends_with('/')
+            && !AGENT_PATH.starts_with(prefix.trim_end_matches('/'))
+            && !RELAY_PATH.starts_with(prefix.trim_end_matches('/'));
+        if !valid {
+            return Err(GatewayError::InvalidHttpPrefix(prefix));
+        }
+        self.shared
+            .http
+            .set(HttpRoute {
+                prefix,
+                router,
+                connections: Arc::new(Semaphore::new(MAX_HTTP_CONNECTIONS)),
+            })
+            .map_err(|_| GatewayError::HttpAlreadyAttached)
     }
 
     /// Registre des agents connectés : l'[`rmm_server_core::AgentHub`] à donner aux autres services.
@@ -111,7 +217,12 @@ impl Gateway {
     /// les connexions.
     pub async fn serve(&self, listener: TcpListener, shutdown: CancellationToken) {
         match listener.local_addr() {
-            Ok(addr) => tracing::info!(%addr, path = AGENT_PATH, "écouteur agents ouvert"),
+            Ok(addr) => tracing::info!(
+                %addr,
+                path = AGENT_PATH,
+                relay = self.shared.relay.get().is_some(),
+                "écouteur agents ouvert"
+            ),
             Err(error) => tracing::warn!(%error, "adresse de l'écouteur agents inconnue"),
         }
         let mut tasks = JoinSet::new();
@@ -137,6 +248,9 @@ impl Gateway {
             }
         }
         drop(listener);
+        if let Some(route) = self.shared.relay.get() {
+            route.relay.close_all("arrêt du serveur");
+        }
         tracing::info!(
             sessions = self.shared.hub.online_count(),
             "arrêt de l'écouteur agents"
@@ -180,7 +294,19 @@ async fn connection(
     };
     drop(permit);
     let (ws, admitted) = match established {
-        Ok(Ok(established)) => established,
+        Ok(Ok(Established::WebSocket(ws, Leg::Control(admitted)))) => (*ws, *admitted),
+        Ok(Ok(Established::WebSocket(ws, Leg::Relay))) => {
+            relay_leg(&shared, *ws, peer, shutdown).await;
+            return;
+        }
+        Ok(Ok(Established::Http(stream))) => {
+            http_connection(&shared, *stream, peer, shutdown).await;
+            return;
+        }
+        Ok(Ok(Established::NotFound)) => {
+            tracing::debug!(%peer, "chemin non servi par l'écouteur agents");
+            return;
+        }
         Ok(Err(failure)) => {
             log_failure(peer, &failure);
             return;
@@ -200,20 +326,113 @@ async fn connection(
     session::run(ws, admitted, &ctx).await;
 }
 
-/// TLS, WebSocket sur `/agent`, poignée de main applicative.
+/// Fait vivre une jambe agent du relais jusqu'à sa fin ou à l'arrêt du serveur.
+async fn relay_leg(
+    shared: &Shared,
+    mut ws: AgentStream,
+    peer: IpAddr,
+    shutdown: CancellationToken,
+) {
+    // Le chemin n'est accepté que si un relais est rattaché.
+    let Some(route) = shared.relay.get() else {
+        return;
+    };
+    let Ok(slot) = Arc::clone(&route.legs).try_acquire_owned() else {
+        tracing::warn!(%peer, "trop de jambes agent du relais : connexion refusée");
+        match tokio::time::timeout(REJECT_CLOSE_TIMEOUT, ws.close(None)).await {
+            Ok(Ok(())) | Err(_) => {}
+            Ok(Err(error)) => tracing::debug!(%peer, %error, "fermeture incomplète"),
+        }
+        return;
+    };
+    tokio::select! {
+        () = shutdown.cancelled() => {}
+        () = route.relay.serve_agent_leg(ws, peer) => {}
+    }
+    drop(slot);
+}
+
+/// Sert une connexion HTTP simple d'un chemin rattaché jusqu'à sa fin ou à l'arrêt du serveur.
+async fn http_connection(
+    shared: &Shared,
+    stream: PlanStream,
+    peer: IpAddr,
+    shutdown: CancellationToken,
+) {
+    // Le chemin n'est aiguillé ici que si des chemins HTTP sont rattachés.
+    let Some(route) = shared.http.get() else {
+        return;
+    };
+    let Ok(slot) = Arc::clone(&route.connections).try_acquire_owned() else {
+        tracing::warn!(%peer, "trop de connexions HTTP sur l'écouteur agents : refusée");
+        return;
+    };
+    let mut builder = hyper::server::conn::http1::Builder::new();
+    builder
+        .timer(TokioTimer::new())
+        .header_read_timeout(HTTP_HEADER_READ_TIMEOUT);
+    let connection = builder.serve_connection(
+        TokioIo::new(stream),
+        TowerToHyperService::new(route.router.clone()),
+    );
+    tokio::select! {
+        result = connection => {
+            if let Err(error) = result {
+                tracing::debug!(%peer, %error, "connexion HTTP de l'écouteur agents interrompue");
+            }
+        }
+        () = shutdown.cancelled() => {}
+    }
+    drop(slot);
+}
+
+/// TLS, lecture de l'en-tête de la requête, puis : WebSocket sur `/agent` (et poignée de main
+/// applicative) ou sur `/relay` ; HTTP simple sur un chemin rattaché ; `404` sinon.
 async fn establish(
     shared: &Shared,
     tcp: TcpStream,
     peer: IpAddr,
-) -> Result<(AgentStream, Admitted), HandshakeFailure> {
-    let tls = shared.acceptor.accept(tcp).await.map_err(|error| {
+) -> Result<Established, HandshakeFailure> {
+    let mut tls = shared.acceptor.accept(tcp).await.map_err(|error| {
         tracing::debug!(%peer, %error, "poignée de main TLS refusée");
         HandshakeFailure::Closed
     })?;
+    let head = rewind::read_request_head(&mut tls).await.map_err(|error| {
+        tracing::debug!(%peer, %error, "en-tête de requête illisible");
+        HandshakeFailure::Closed
+    })?;
+    let relay_attached = shared.relay.get().is_some();
+    let path = rewind::request_path(&head).unwrap_or_default();
+    let websocket = path == AGENT_PATH || (path == RELAY_PATH && relay_attached);
+    let http = shared
+        .http
+        .get()
+        .is_some_and(|route| path.starts_with(route.prefix));
+    if http {
+        return Ok(Established::Http(Box::new(Rewind::new(head, tls))));
+    }
+    if !websocket {
+        match tokio::time::timeout(REJECT_CLOSE_TIMEOUT, async {
+            tls.write_all(NOT_FOUND_RESPONSE).await?;
+            tls.shutdown().await
+        })
+        .await
+        {
+            Ok(Ok(())) | Err(_) => {}
+            Ok(Err(error)) => tracing::debug!(%peer, %error, "réponse 404 incomplète"),
+        }
+        return Ok(Established::NotFound);
+    }
+    let tls = Rewind::new(head, tls);
+    let mut to_relay = false;
     // Signature imposée par tungstenite (`Callback`) : la réponse d'erreur HTTP est rendue telle quelle.
     #[allow(clippy::result_large_err)]
     let check_path = |request: &Request, response: Response| {
-        if request.uri().path() == AGENT_PATH {
+        let path = request.uri().path();
+        if path == AGENT_PATH {
+            Ok(response)
+        } else if path == RELAY_PATH && relay_attached {
+            to_relay = true;
             Ok(response)
         } else {
             let mut refusal = ErrorResponse::new(None);
@@ -225,6 +444,10 @@ async fn establish(
     let mut ws = tokio_tungstenite::accept_hdr_async_with_config(tls, check_path, config)
         .await
         .map_err(|error| HandshakeFailure::WebSocket(Box::new(error)))?;
+    if to_relay {
+        // Le relais authentifie la jambe lui-même (`RelayHello` et jeton à usage unique).
+        return Ok(Established::WebSocket(Box::new(ws), Leg::Relay));
+    }
     let ctx = HandshakeContext {
         identity: &shared.identity,
         db: &shared.db,
@@ -232,7 +455,10 @@ async fn establish(
         heartbeat_secs: shared.config.heartbeat_secs(),
     };
     match handshake::perform(&mut ws, &ctx).await {
-        Ok(admitted) => Ok((ws, admitted)),
+        Ok(admitted) => Ok(Established::WebSocket(
+            Box::new(ws),
+            Leg::Control(Box::new(admitted)),
+        )),
         Err(failure) => {
             match tokio::time::timeout(REJECT_CLOSE_TIMEOUT, ws.close(None)).await {
                 Ok(Ok(())) | Err(_) => {}

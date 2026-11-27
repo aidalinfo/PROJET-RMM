@@ -16,10 +16,8 @@
 //! | `RMM_JWT_ISSUER` | obligatoire avec le JWKS | `iss` attendu, égal au `jwt.issuer` de la console |
 //! | `RMM_JWT_AUDIENCE` | `rmm-server` | `aud` attendu, égal au `jwt.audience` de la console |
 //! | `RMM_AGENT_PUBLIC_URL` | vide | URL du plan agent donnée à l'installation (ex. `wss://agents.exemple.fr`) |
-//! | `RMM_RELAY_LISTEN` | `0.0.0.0:8444` | écouteur de la jambe agent du relais (plan agent : TLS 1.3, même certificat, ouvert à toute IP) |
-//! | `RMM_RELAY_PUBLIC_URL` | déduite | URL de cet écouteur vue des agents (ex. `wss://agents.exemple.fr:8444/relay`) ; à défaut, l'hôte de `RMM_AGENT_PUBLIC_URL` avec le port de `RMM_RELAY_LISTEN` |
-//! | `RMM_PACKAGES_LISTEN` | `0.0.0.0:8445` | écouteur du dépôt des binaires (plan agent : TLS 1.3, même certificat, ouvert à toute IP) |
-//! | `RMM_PACKAGES_PUBLIC_URL` | déduite | URL de cet écouteur vue des agents (ex. `https://agents.exemple.fr:8445`) ; à défaut, l'hôte de `RMM_AGENT_PUBLIC_URL` avec le port de `RMM_PACKAGES_LISTEN` |
+//! | `RMM_RELAY_PUBLIC_URL` | `/relay` | URL de la jambe agent du relais donnée aux agents. Par défaut le chemin `/relay`, que l'agent résout contre l'adresse de son canal de contrôle : la jambe agent passe par l'écouteur agents (`RMM_AGENT_LISTEN`), comme tout le plan agent. Une URL `wss://…` absolue ne sert que si le plan agent est publié sous un autre nom |
+//! | `RMM_PACKAGES_PUBLIC_URL` | vide | base des URL de téléchargement données aux agents. Vide : URL relative `/packages/…`, que l'agent résout contre l'adresse de son canal de contrôle (le dépôt est servi par l'écouteur agents). Une origine `https://…` ne sert que si le plan agent est publié sous un autre nom |
 //! | `RMM_PACKAGES_DIR` | `RMM_DATA_DIR/packages` | fichiers des paquets (hors base, adressés par SHA-256) |
 //! | `RMM_PACKAGES_MAX_BYTES` | `4294967296` | taille maximale d'un fichier de paquet |
 //! | `RMM_PACKAGES_QUOTA_BYTES` | `53687091200` | quota du dépôt par organisation |
@@ -56,19 +54,15 @@ pub struct AppConfig {
     pub core: ServerConfig,
     pub agent_listen: SocketAddr,
     pub operator_listen: SocketAddr,
-    /// Écouteur de la jambe agent du relais (plan agent).
-    pub relay_listen: SocketAddr,
-    /// URL de la jambe agent envoyée aux agents ; `None` si elle ne peut pas être établie
-    /// (terminal interactif indisponible).
-    pub relay_public_url: Option<String>,
+    /// URL de la jambe agent du relais envoyée aux agents : `/relay` (résolue par l'agent contre
+    /// l'adresse de son canal de contrôle) ou une URL `wss://` imposée.
+    pub relay_public_url: String,
     pub identity: IdentityFiles,
     pub gateway: GatewayConfig,
     /// Filtre des journaux (syntaxe `EnvFilter`).
     pub log: String,
     /// API de la console ; absente si aucun JWKS n'est configuré.
     pub api: Option<ApiSettings>,
-    /// Écouteur du dépôt des binaires (plan agent).
-    pub packages_listen: SocketAddr,
     pub packages: PackagesSettings,
     pub scheduler: SchedulerConfig,
 }
@@ -78,9 +72,10 @@ pub struct AppConfig {
 pub struct PackagesSettings {
     /// Répertoire des fichiers.
     pub dir: PathBuf,
-    /// URL du dépôt des binaires vue des agents (`https://…`), sans chemin ; `None` si elle ne
-    /// peut pas être établie (paquets MSI et EXE impossibles à servir).
-    pub public_url: Option<String>,
+    /// Base des URL de téléchargement données aux agents, sans chemin : vide par défaut (URL
+    /// relative `/packages/…`, que l'agent résout contre l'adresse de son canal de contrôle : le
+    /// dépôt est servi par l'écouteur agents), ou une origine `https://…` imposée.
+    pub public_url: String,
     pub max_file_bytes: u64,
     pub quota_bytes: u64,
     /// Octets par seconde, tous téléchargements confondus ; `0` : sans limite.
@@ -139,36 +134,29 @@ impl AppConfig {
             ..GatewayConfig::default()
         };
         gateway.validate()?;
-        let relay_listen = address(&lookup, "RMM_RELAY_LISTEN", "0.0.0.0:8444")?;
         let api = api_from_lookup(&lookup)?;
         let identity = identity_from_lookup(&lookup)?;
-        let packages_listen = address(&lookup, "RMM_PACKAGES_LISTEN", "0.0.0.0:8445")?;
-        let packages = packages_from_lookup(&lookup, &identity, api.as_ref(), packages_listen)?;
-        let scheduler = scheduler_from_lookup(&lookup, packages.public_url.clone())?;
+        let packages = packages_from_lookup(&lookup, &identity)?;
+        let scheduler = scheduler_from_lookup(&lookup, Some(packages.public_url.clone()))?;
         let relay_public_url = match value(&lookup, "RMM_RELAY_PUBLIC_URL") {
-            Some(url) if url.starts_with("wss://") => Some(url),
+            Some(url) if url.starts_with("wss://") || url.starts_with('/') => url,
             Some(_) => {
                 return Err(AppConfigError::Invalid {
                     name: "RMM_RELAY_PUBLIC_URL",
-                    reason: "URL wss:// attendue".into(),
+                    reason: "URL wss:// ou chemin absolu (/relay) attendu".into(),
                 });
             }
-            None => api
-                .as_ref()
-                .and_then(|api| api.agent_public_url.as_deref())
-                .and_then(|url| relay_url_from_agent_url(url, relay_listen.port())),
+            None => rmm_server_relay::AGENT_LEG_PATH.to_owned(),
         };
         Ok(Self {
             core,
             agent_listen: address(&lookup, "RMM_AGENT_LISTEN", "0.0.0.0:8443")?,
             operator_listen: address(&lookup, "RMM_OPERATOR_LISTEN", "0.0.0.0:8080")?,
-            relay_listen,
             relay_public_url,
             identity,
             gateway,
             log: value(&lookup, "RMM_LOG").unwrap_or_else(|| "info".to_owned()),
             api,
-            packages_listen,
             packages,
             scheduler,
         })
@@ -213,21 +201,17 @@ pub fn identity_from_lookup(
 fn packages_from_lookup(
     lookup: &impl Fn(&str) -> Option<String>,
     identity: &IdentityFiles,
-    api: Option<&ApiSettings>,
-    listen: SocketAddr,
 ) -> Result<PackagesSettings, AppConfigError> {
     let public_url = match value(lookup, "RMM_PACKAGES_PUBLIC_URL") {
-        Some(url) if url.starts_with("https://") => Some(url.trim_end_matches('/').to_owned()),
+        Some(url) if url.starts_with("https://") => url.trim_end_matches('/').to_owned(),
         Some(_) => {
             return Err(AppConfigError::Invalid {
                 name: "RMM_PACKAGES_PUBLIC_URL",
                 reason: "URL https:// attendue".into(),
             });
         }
-        None => api
-            .and_then(|api| api.agent_public_url.as_deref())
-            .and_then(agent_host)
-            .map(|host| format!("https://{host}:{}", listen.port())),
+        // URL relative : même nom, même port, même certificat que le canal de contrôle.
+        None => String::new(),
     };
     let max_file_bytes = number(lookup, "RMM_PACKAGES_MAX_BYTES", 4 << 30)?;
     let quota_bytes = number(lookup, "RMM_PACKAGES_QUOTA_BYTES", 50 << 30)?;
@@ -274,24 +258,6 @@ fn scheduler_from_lookup(
         result_grace: Duration::from_secs(grace),
         artifact_base_url,
     })
-}
-
-/// Hôte (avec crochets pour une adresse v6) d'une URL `wss://hôte[:port][/…]`.
-fn agent_host(agent_url: &str) -> Option<&str> {
-    let rest = agent_url.strip_prefix("wss://")?;
-    let authority = rest.split(['/', '?', '#']).next()?;
-    let host = match authority.rsplit_once(':') {
-        // `[v6]:port` ou `hôte:port` ; une adresse v6 nue entre crochets n'a pas de port.
-        Some((host, port)) if !port.contains(']') => host,
-        _ => authority,
-    };
-    (!host.is_empty()).then_some(host)
-}
-
-/// URL de la jambe agent déduite de l'URL publique du plan agent : même hôte, port de l'écouteur
-/// du relais, chemin `/relay`.
-fn relay_url_from_agent_url(agent_url: &str, port: u16) -> Option<String> {
-    agent_host(agent_url).map(|host| format!("wss://{host}:{port}/relay"))
 }
 
 /// Valeur non vide d'une variable.
@@ -360,14 +326,13 @@ mod tests {
         assert_eq!(cfg.gateway, GatewayConfig::default());
         assert_eq!(cfg.log, "info");
         assert_eq!(cfg.api, None);
-        assert_eq!(cfg.packages_listen.port(), 8445);
         assert_eq!(
             cfg.packages.dir,
             PathBuf::from(DEFAULT_DATA_DIR).join("packages")
         );
-        assert_eq!(cfg.packages.public_url, None);
+        assert_eq!(cfg.packages.public_url, "", "URL relative /packages/…");
         assert_eq!(cfg.scheduler.max_running, 50);
-        assert_eq!(cfg.scheduler.artifact_base_url, None);
+        assert_eq!(cfg.scheduler.artifact_base_url.as_deref(), Some(""));
     }
 
     #[test]
@@ -380,18 +345,13 @@ mod tests {
             ),
             ("RMM_JWT_ISSUER", "https://console.example"),
             ("RMM_AGENT_PUBLIC_URL", "wss://agents.example:8443/agent"),
-            ("RMM_PACKAGES_LISTEN", "0.0.0.0:9445"),
             ("RMM_DATA_DIR", "/srv/rmm"),
         ])
         .expect("config");
-        assert_eq!(
-            derived.packages.public_url.as_deref(),
-            Some("https://agents.example:9445")
-        );
-        assert_eq!(
-            derived.scheduler.artifact_base_url,
-            derived.packages.public_url
-        );
+        // Servi par l'écouteur agents : URL relative, résolue par l'agent contre son canal de
+        // contrôle, même quand l'URL publique du plan agent est connue.
+        assert_eq!(derived.packages.public_url, "");
+        assert_eq!(derived.scheduler.artifact_base_url.as_deref(), Some(""));
         assert_eq!(derived.packages.dir, PathBuf::from("/srv/rmm/packages"));
 
         let given = config(&[
@@ -410,7 +370,7 @@ mod tests {
             given.packages,
             PackagesSettings {
                 dir: PathBuf::from("/data/paquets"),
-                public_url: Some("https://depot.example".into()),
+                public_url: "https://depot.example".into(),
                 max_file_bytes: 1_048_576,
                 quota_bytes: 10_485_760,
                 download_rate: 0,
@@ -425,7 +385,6 @@ mod tests {
             ("RMM_PACKAGES_MAX_BYTES", "0"),
             ("RMM_SCHEDULER_TICK_SECS", "0"),
             ("RMM_DEPLOY_MAX_CONCURRENT", "0"),
-            ("RMM_PACKAGES_LISTEN", "8445"),
         ] {
             assert!(
                 config(&[("DATABASE_URL", URL), (name, value)]).is_err(),
@@ -435,44 +394,16 @@ mod tests {
     }
 
     #[test]
-    fn l_url_de_la_jambe_agent_se_deduit_ou_se_donne() {
+    fn l_url_de_la_jambe_agent_passe_par_l_ecouteur_agents_ou_se_donne() {
         let cfg = config(&[("DATABASE_URL", URL)]).expect("config");
-        assert_eq!(cfg.relay_listen.port(), 8444);
-        assert_eq!(cfg.relay_public_url, None, "rien pour la déduire");
-
-        let derived = config(&[
-            ("DATABASE_URL", URL),
-            (
-                "RMM_CONSOLE_JWKS_URL",
-                "https://console.example/api/auth/jwks",
-            ),
-            ("RMM_JWT_ISSUER", "https://console.example"),
-            ("RMM_AGENT_PUBLIC_URL", "wss://agents.example:8443/agent"),
-            ("RMM_RELAY_LISTEN", "0.0.0.0:9444"),
-        ])
-        .expect("config");
-        assert_eq!(
-            derived.relay_public_url.as_deref(),
-            Some("wss://agents.example:9444/relay")
-        );
-        assert_eq!(
-            relay_url_from_agent_url("wss://[2001:db8::1]:8443", 8444).as_deref(),
-            Some("wss://[2001:db8::1]:8444/relay")
-        );
-        assert_eq!(
-            relay_url_from_agent_url("wss://[2001:db8::1]", 8444).as_deref(),
-            Some("wss://[2001:db8::1]:8444/relay")
-        );
+        assert_eq!(cfg.relay_public_url, "/relay", "chemin résolu par l'agent");
 
         let given = config(&[
             ("DATABASE_URL", URL),
             ("RMM_RELAY_PUBLIC_URL", "wss://relais.example/relay"),
         ])
         .expect("config");
-        assert_eq!(
-            given.relay_public_url.as_deref(),
-            Some("wss://relais.example/relay")
-        );
+        assert_eq!(given.relay_public_url, "wss://relais.example/relay");
         assert!(
             config(&[
                 ("DATABASE_URL", URL),

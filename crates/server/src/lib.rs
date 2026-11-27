@@ -1,19 +1,16 @@
 //! Instance unique du serveur (N4) : un processus, deux écouteurs distincts (CDC §7.6, annexe C.1).
 //!
-//! - **Écouteur agents** (`RMM_AGENT_LISTEN`) : la passerelle `rmm-server-gateway`, TLS 1.3, ouvert
-//!   à toute IP, chemin `/agent` seulement. Aucune route de la console.
+//! - **Écouteur agents** (`RMM_AGENT_LISTEN`) : tout le plan agent, par la passerelle
+//!   `rmm-server-gateway`, TLS 1.3, ouvert à toute IP : canal de contrôle sur `/agent`, jambe agent
+//!   du relais (`rmm-server-relay`) sur `/relay`, dépôt des binaires (`rmm-server-tasks`) sur
+//!   `/packages/…`. Aucune route de la console.
 //! - **Écouteur opérateur** (`RMM_OPERATOR_LISTEN`) : sondes de vivacité et de disponibilité (E5),
 //!   et l'API de la console sous `/api/v1` ([`operator_router`]), **jambe spectateur du relais
 //!   comprise** (terminal interactif). Placé derrière le proxy inverse qui applique la liste d'IP
 //!   (S14) ; l'API l'applique une seconde fois. Il n'expose aucun point d'entrée agent.
-//! - **Écouteur de la jambe agent du relais** (`RMM_RELAY_LISTEN`) : plan agent, ouvert à toute IP,
-//!   TLS 1.3 avec le même certificat que l'écouteur agents (épinglé par les agents), chemin
-//!   `/relay` seulement (`rmm-server-relay`).
-//! - **Écouteur du dépôt des binaires** (`RMM_PACKAGES_LISTEN`) : plan agent, ouvert à toute IP,
-//!   TLS 1.3 avec le même certificat, chemin `/packages/…` seulement, jeton lié à une installation
-//!   (`rmm-server-tasks`, lot 5).
-//!
-//! Le **planificateur** des déploiements (`rmm-server-tasks`) tourne dans le même processus.
+//! - Le **planificateur** des déploiements (`rmm-server-tasks`) tourne dans le même processus ; le
+//!   dépôt des binaires qu'il fait télécharger aux agents est servi par l'écouteur agents
+//!   (`/packages/…`, jeton lié à une installation).
 //!
 //! Démarrage : configuration (E1), connexion à la base et migrations (E2), remise hors ligne des
 //! machines, matériel cryptographique, puis les deux écouteurs. Arrêt propre sur signal : la
@@ -32,15 +29,17 @@ use rmm_server_api::{ApiConfig, ApiState, PackageRepository};
 use rmm_server_auth::{HttpJwksFetcher, JwksVerifier, VerifierConfig};
 use rmm_server_core::Database;
 use rmm_server_core::store::PackageStore;
-use rmm_server_gateway::{
-    Gateway, IdentityFiles, ServerIdentity, TLS_CERT_FILE, TLS_KEY_FILE, bind_listener,
-};
+use rmm_server_gateway::{Gateway, ServerIdentity, bind_listener};
 use rmm_server_relay::{Relay, RelayConfig};
 use rmm_server_tasks::{ArtifactService, Scheduler, SystemClock, Throttle};
 use tokio_util::sync::CancellationToken;
 
 use crate::config::AppConfig;
 use crate::probes::Probes;
+
+/// Préfixe des chemins du dépôt des binaires (`/packages/{déploiement}/{machine}/{jeton}`), servis
+/// en HTTP simple par l'écouteur agents.
+pub const PACKAGES_PATH_PREFIX: &str = "/packages/";
 
 /// Démarrage impossible ou arrêt sur erreur.
 #[derive(Debug, thiserror::Error)]
@@ -66,34 +65,14 @@ pub enum RunError {
     Jwks(#[from] rmm_server_auth::AuthError),
     #[error("relais : {0}")]
     Relay(#[from] rmm_server_relay::ConfigError),
-    #[error("certificat de l'écouteur de la jambe agent : {0}")]
-    RelayTls(#[from] rmm_server_relay::TlsError),
-    #[error(
-        "l'écouteur de la jambe agent ne présenterait pas le certificat épinglé par les agents"
-    )]
-    RelayCertificate,
-    #[error("tâche de l'écouteur de la jambe agent interrompue")]
-    RelayTask,
     #[error("dépôt des paquets ({path}) : {source}")]
     PackageStore {
         path: std::path::PathBuf,
         #[source]
         source: std::io::Error,
     },
-    #[error("tâche du planificateur ou du dépôt des binaires interrompue")]
+    #[error("tâche du planificateur interrompue")]
     TasksTask,
-}
-
-/// Fichiers PEM du certificat de l'écouteur agents (fourni ou généré dans le répertoire de
-/// données), repris par l'écouteur de la jambe agent du relais.
-fn agent_tls_files(identity: &IdentityFiles) -> (std::path::PathBuf, std::path::PathBuf) {
-    match &identity.provided_tls {
-        Some((cert, key)) => (cert.clone(), key.clone()),
-        None => (
-            identity.data_dir.join(TLS_CERT_FILE),
-            identity.data_dir.join(TLS_KEY_FILE),
-        ),
-    }
 }
 
 /// Routes de l'écouteur opérateur : sondes, et l'API de la console sous `/api/v1` si elle est
@@ -129,44 +108,22 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
     );
     let gateway = Gateway::new(db.clone(), Arc::clone(&identity), config.gateway)?;
 
-    // Relais : la jambe agent sur son écouteur du plan agent, avec le certificat épinglé.
-    let relay_url = match &config.relay_public_url {
-        Some(url) => url.clone(),
-        None => {
-            tracing::warn!(
-                "RMM_RELAY_PUBLIC_URL et RMM_AGENT_PUBLIC_URL absents : les agents ne sauront pas \
-                 joindre le relais (terminal interactif indisponible)"
-            );
-            rmm_server_relay::AGENT_LEG_PATH.to_owned()
-        }
-    };
+    // Relais : sa jambe agent arrive sur l'écouteur agents (chemin `/relay`), avec le certificat
+    // que les agents épinglent déjà.
     let relay = Relay::new(
         Arc::new(db.clone()),
         gateway.hub(),
         RelayConfig {
-            agent_leg_url: relay_url,
+            agent_leg_url: config.relay_public_url.clone(),
             ..RelayConfig::default()
         },
     )?;
-    let (cert_path, key_path) = agent_tls_files(&config.identity);
-    if rmm_server_relay::leaf_fingerprint(&cert_path)? != identity.certificate_sha256() {
-        return Err(RunError::RelayCertificate);
-    }
-    let relay_tls = rmm_server_relay::tls_from_pem_files(&cert_path, &key_path)?;
-    // Même certificat pour le dépôt des binaires : l'agent l'épingle aussi.
-    let packages_tls = rmm_server_relay::tls_from_pem_files(&cert_path, &key_path)?;
+    gateway.attach_relay(relay.clone())?;
     let store =
         PackageStore::open(&config.packages.dir).map_err(|source| RunError::PackageStore {
             path: config.packages.dir.clone(),
             source,
         })?;
-    if config.packages.public_url.is_none() {
-        tracing::warn!(
-            "RMM_PACKAGES_PUBLIC_URL et RMM_AGENT_PUBLIC_URL absents : les agents ne sauront pas \
-             télécharger les paquets MSI et EXE (les déploiements winget et de correctifs restent \
-             possibles)"
-        );
-    }
 
     let api = match &config.api {
         Some(settings) => {
@@ -215,20 +172,6 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
             source,
         })?;
     tracing::info!(addr = %config.operator_listen, "écouteur opérateur ouvert");
-    let relay_listener = bind_listener(config.relay_listen).map_err(|source| RunError::Listen {
-        what: "jambe agent du relais",
-        addr: config.relay_listen,
-        source,
-    })?;
-    let relay_task = {
-        let relay = relay.clone();
-        let shutdown = shutdown.clone();
-        tokio::spawn(async move {
-            relay
-                .serve_agent_listener(relay_listener, relay_tls, shutdown)
-                .await;
-        })
-    };
 
     // Planificateur des déploiements et dépôt des binaires (lot 5).
     let clock = Arc::new(SystemClock);
@@ -239,24 +182,15 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
         config.scheduler.clone(),
     ));
     let scheduler_task = tokio::spawn(Arc::clone(&scheduler).run(shutdown.clone()));
-    let packages_listener =
-        bind_listener(config.packages_listen).map_err(|source| RunError::Listen {
-            what: "dépôt des binaires",
-            addr: config.packages_listen,
-            source,
-        })?;
+    // Dépôt des binaires : servi par l'écouteur agents, même nom, même port, même certificat
+    // épinglé que le canal de contrôle (préfixe des routes de `artifact_router`).
     let artifacts = rmm_server_tasks::artifact_router(Arc::new(ArtifactService::new(
         db.clone(),
         store,
         Arc::new(Throttle::new(config.packages.download_rate)),
         clock,
     )));
-    let packages_task = tokio::spawn(rmm_server_tasks::serve_tls(
-        packages_listener,
-        packages_tls,
-        artifacts,
-        shutdown.clone(),
-    ));
+    gateway.attach_http(PACKAGES_PATH_PREFIX, artifacts)?;
 
     let probes = Probes::new(db);
     let router = operator_router(&probes, api);
@@ -273,18 +207,15 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
     gateway.serve(agent_listener, shutdown.clone()).await;
     probes.set_agents_listening(false);
 
-    // L'écouteur agents ne s'arrête que sur `shutdown` ; l'écouteur opérateur et celui de la
-    // jambe agent suivent (les sessions du relais reçoivent une fin propre).
+    // L'écouteur agents ne s'arrête que sur `shutdown` (les sessions du relais ont reçu une fin
+    // propre) ; l'écouteur opérateur suit.
     shutdown.cancel();
     match operator.await {
         Ok(Ok(())) => {}
         Ok(Err(error)) => return Err(RunError::Operator(error)),
         Err(_) => return Err(RunError::OperatorTask),
     }
-    if relay_task.await.is_err() {
-        return Err(RunError::RelayTask);
-    }
-    if scheduler_task.await.is_err() || packages_task.await.is_err() {
+    if scheduler_task.await.is_err() {
         return Err(RunError::TasksTask);
     }
     tracing::info!("serveur arrêté");

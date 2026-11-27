@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-/// Chemin de la jambe agent sur l'écouteur agents.
+/// Chemin de la jambe agent sur l'écouteur agents (à côté de `/agent`).
 pub const AGENT_LEG_PATH: &str = "/relay";
 
 /// Sous-protocole WebSocket de la jambe spectateur (navigateur).
@@ -19,10 +19,10 @@ pub struct ConfigError {
 /// Réglages du relais.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RelayConfig {
-    /// URL de la jambe agent envoyée dans `RelayOpen` : `wss://<hôte>:<port>/relay`, l'écouteur
-    /// de la jambe agent. Un chemin seul (`/relay`, le défaut) est résolu par l'agent contre
-    /// l'adresse de son canal de contrôle (même hôte, même port) : il ne convient que si la jambe
-    /// agent est servie par l'écouteur agents lui-même.
+    /// URL de la jambe agent envoyée dans `RelayOpen`. Un chemin seul (`/relay`, le défaut) est
+    /// résolu par l'agent contre l'adresse de son canal de contrôle (même hôte, même port) : la
+    /// jambe agent est servie par l'écouteur agents lui-même. Une URL `wss://…` absolue sert
+    /// seulement si le plan agent est publié sous un autre nom que celui du canal de contrôle.
     pub agent_leg_url: String,
     /// Durée de validité d'un jeton de jambe.
     pub token_ttl: Duration,

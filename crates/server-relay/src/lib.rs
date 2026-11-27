@@ -3,8 +3,8 @@
 //! Une session a **deux jambes** qui aboutissent toutes deux ici :
 //! - la jambe **agent**, ouverte par l'agent (jamais de port entrant chez le client, S1) sur le
 //!   **plan agent**, chemin [`AGENT_LEG_PATH`], après un ordre `OpenChannel` reçu sur son canal de
-//!   contrôle ([`Relay::serve_agent_listener`] : écouteur dédié, ouvert à toute IP, TLS 1.3 avec le
-//!   certificat épinglé par les agents ; [`Relay::serve_agent_leg`] pour un WebSocket déjà établi) ;
+//!   contrôle. Elle arrive sur l'**écouteur agents** de `rmm-server-gateway` (même TLS 1.3, même
+//!   certificat épinglé), qui l'établit puis la confie à [`Relay::serve_agent_leg`] ;
 //! - la jambe **spectateur**, ouverte par le navigateur sur l'**écouteur opérateur**, derrière la
 //!   même chaîne que l'API : jeton Better Auth, organisation, liste d'IP de l'organisation (S14),
 //!   capacité ([`Relay::serve_viewer_leg`], appelée par `rmm-server-api`). **La jambe spectateur
@@ -27,7 +27,6 @@
 mod config;
 mod leg;
 mod limit;
-mod listener;
 pub mod token;
 mod transport;
 
@@ -55,7 +54,6 @@ use tokio_util::sync::CancellationToken;
 
 pub use config::{AGENT_LEG_PATH, ConfigError, RelayConfig, VIEWER_SUBPROTOCOL};
 pub use leg::{Incoming, Outgoing, close_code};
-pub use listener::{TlsError, leaf_fingerprint, tls_from_pem_files};
 pub use token::{LegSecret, RandomUnavailable};
 
 use crate::leg::{Refusal, Verdict};

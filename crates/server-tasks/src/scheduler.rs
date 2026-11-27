@@ -47,8 +47,10 @@ pub struct SchedulerConfig {
     /// Marge accordée au-delà du délai d'installation (téléchargement compris) avant de tenir une
     /// installation sans résultat pour échouée.
     pub result_grace: Duration,
-    /// URL du dépôt des binaires vue des agents (`https://agents.exemple.fr:8445`), sans chemin.
-    /// Absente : les paquets MSI et EXE ne peuvent pas être servis (échec explicite).
+    /// Base des URL de téléchargement, sans chemin : vide (URL relative `/packages/…`, résolue par
+    /// l'agent contre l'adresse de son canal de contrôle : le dépôt est servi par l'écouteur
+    /// agents) ou une origine `https://…`. Absente : les paquets MSI et EXE ne peuvent pas être
+    /// servis (échec explicite).
     pub artifact_base_url: Option<String>,
 }
 
