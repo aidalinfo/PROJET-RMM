@@ -1,4 +1,4 @@
-# Recette du lot 4 — bureau distant Windows (à jouer)
+# Recette du lot 4 — bureau distant Windows
 
 Procédure exacte des vérifications **réelles** du lot 4 (CDC §6.2, critères 1 à 8 ; P2, P3), à jouer
 sur la VM Windows 11 ARM64 puis sur une **machine x86_64 réelle** (cible n°1 ; les mesures de latence
@@ -67,5 +67,65 @@ Consigner : cible, résolution, encodeur, qualité, débit et cadence affichés,
 
 | Date | Cible | Encodeur | A (ms) | B médiane / max (ms) | CPU 1 → 2 spectateurs | 3a | 3b | 3c | 5 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| | VM Windows 11 ARM64 | | | | | | | | | | |
+| 2026-11-27 | VM Windows 11 ARM64 | H.264 logiciel (« H264 Encoder MFT ») | non mesuré | non mesuré | non mesuré | non testé | partiel (voir ci-dessous) | non testé | non testé | `notify` seul | non testé |
 | | x86_64 réelle | | | | | | | | | | |
+
+Détail de la ligne VM : section suivante.
+
+## Résultats sur VM ARM64 (2026-11-27)
+
+- **Poste** : VM Windows 11 Pro ARM64 build 26300, sous QEMU (HVF) sur Mac M5, écran 800×600, personne
+  connecté (écran de verrouillage).
+- **Agent** : `0b823ae` (`feat(agent-windows): capture, encodage et injection pour le bureau
+  distant`), binaire aarch64 non signé, sha `923a0fae…`.
+- **Serveur** : `bdb302c`, pile `deploy/compose` en mode local.
+- **Client** : [`tools/recette/desk.mjs`](../../tools/recette/README.md#deskmjs--bureau-distant) à la
+  place du navigateur (voir « Non vérifié »).
+
+> Réserve : une VM **ARM** ne valide pas la cible n°1 `x86_64-pc-windows-msvc`. Toute la recette est à
+> rejouer sur une machine x86_64 réelle, qui seule vaut pour la latence et la charge.
+
+### Vérifié
+
+| Vérification | Résultat |
+|---|---|
+| Ouverture de la session | **OK** — `201`, consentement `notify` du groupe (personne connecté) |
+| Jambe agent du relais | **OK** — jointe en 1 s |
+| Assistant de capture | **OK** — lancé dans la session console |
+| Bureau sécurisé (Winlogon) | **OK** — suivi et annoncé (`desktop_changed: secure`) |
+| Écrans | **OK** — 800×600 annoncés |
+| Encodeur | **OK** — H.264 **logiciel** « H264 Encoder MFT » (la VM n'a pas d'encodeur matériel), annoncé comme tel |
+| Image clé | **OK** — envoyée à l'arrivée de chaque spectateur, y compris quand un spectateur rejoint |
+| Image reçue | **OK** — flux décodé par ffmpeg : c'est l'écran de verrouillage réel de la VM |
+| **Injection sur le bureau sécurisé** (critère 3b, partiel) | **OK** — touche Espace injectée → l'écran de connexion du compte `rmmadmin` s'affiche. La suite (saisie du mot de passe, ouverture de session) n'a pas été jouée |
+| Second spectateur (critère 4, partiel) | **OK** — la session est **rejointe** (`joined: true`) ; charge CPU non mesurée |
+| Fermeture sans spectateur | **OK** — session fermée 60 s après le départ du dernier spectateur (`viewer_grace`) |
+
+### Défauts trouvés
+
+Numérotés dans cette recette ; sans rapport avec les décisions D1 et D2 du CDC (§14.2, ADR 0001 et 0002).
+
+| Défaut | Constat | Cause | Suite |
+|---|---|---|---|
+| **D1 (recette lot 4)** — `ping` sans réponse | aucun `pong` ne revient : la mesure « Aller-retour » de la visionneuse ne s'affiche jamais | dans l'agent, `pipeline.rs` (`handle`) ignore `Ping` (`_ => {}`) et `helper.rs` le transmet à `capture_tx` | à corriger ; le test e2e synthétique ne l'a pas vu |
+| **D2 (recette lot 4)** — latence attribuée à la mauvaise entrée | `input_seq` est numéroté **par spectateur** (compteur du navigateur), mais l'agent ne renvoie qu'**un** « dernier appliqué » par session : avec deux spectateurs, la latence affichée par l'un peut correspondre à une entrée de l'autre | numérotation non rattachée à la jambe spectateur | numéroter par spectateur, ou ne compter que des numéros croissants par jambe |
+
+Remarques (non bloquantes) :
+
+- le curseur n'est **pas incrusté** dans l'image : sur un écran statique, des déplacements de souris ne
+  produisent aucune nouvelle image ;
+- à la fermeture par le client, le WebSocket se termine en **1006** : le serveur ne fait pas de
+  fermeture propre.
+
+### Non vérifié, et pourquoi
+
+| Point | Raison |
+|---|---|
+| Consentement `prompt` / demande à l'utilisateur (critère 7) | personne n'était connecté sur la VM : il n'y avait personne à qui demander |
+| Invite UAC (critère 3a) | non joué sur la VM |
+| Ctrl+Alt+Suppr | non essayé ; `SoftwareSASGeneration` = 1 est posé sur la VM |
+| Multi-écrans (critère 5) | la VM n'a qu'un écran |
+| Presse-papiers vers le poste visible | non vérifié sur la VM |
+| Latence (critère 1, méthodes A et B), charge CPU (critère 4), P3 | **machine x86_64 réelle exigée** (procédure ci-dessus) : une VM ARM sous QEMU sur Mac, sans encodeur matériel, ne donne pas de mesure représentative. L'« Aller-retour » affiché est en outre absent tant que D1 n'est pas corrigé |
+| Visionneuse dans un **navigateur réel** (WebCodecs) | le certificat interne de Caddy n'est pas approuvé sur le Mac : la visionneuse n'a pas été éprouvée, d'où le client `desk.mjs` |
+| Critères 2 (NAT, aucun port entrant), 3c, 6 (audit), 8 (IP non listée) | non joués sur la VM |
