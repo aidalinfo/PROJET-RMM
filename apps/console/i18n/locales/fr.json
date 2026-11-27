@@ -1129,6 +1129,99 @@
       "generic": "Impossible d’ouvrir le terminal. Réessayez."
     }
   },
+  "desktop": {
+    "forbidden": "Votre rôle ne permet pas de prendre la main sur cet appareil.",
+    "windowsOnly": "Le bureau distant n’est disponible que pour les appareils Windows.",
+    "title": "Bureau — {name}",
+    "joined": "Session partagée avec un autre technicien",
+    "canvas": "Bureau de {name} : cliquez pour prendre le clavier et la souris",
+    "setup": {
+      "title": "Prendre la main",
+      "description": "Écran, clavier et souris de {name}, relayés par le serveur ; si un autre technicien est déjà connecté, vous rejoignez sa session.",
+      "offline": "{name} n’est pas en ligne : la session ne pourra s’ouvrir que lorsque l’agent sera connecté.",
+      "consent": "Selon le réglage du groupe de l’appareil, l’utilisateur doit accepter la session, en est seulement prévenu, ou n’est pas sollicité.",
+      "open": "Prendre la main",
+      "audited": "Ouverture, techniciens connectés et durée sont consignés dans le journal d’audit."
+    },
+    "status": {
+      "opening": "Connexion…",
+      "consent": "En attente de l’accord de l’utilisateur de l’appareil…",
+      "waitingImage": "Connecté, en attente de la première image…",
+      "live": "Connecté",
+      "ended": "Session terminée"
+    },
+    "encoder": {
+      "h264Hardware": "H.264 matériel ({name})",
+      "h264Software": "H.264 logiciel ({name})",
+      "jpeg": "Repli JPEG ({name})"
+    },
+    "stats": "{fps} img/s · {kbps} kbit/s · CPU de la capture {cpu} %",
+    "latency": "Latence {ms} ms",
+    "rtt": "Aller-retour {ms} ms",
+    "secureDesktop": "Bureau sécurisé de Windows affiché (invite UAC, verrouillage ou connexion).",
+    "unsupported": "Ce navigateur ne sait pas décoder la vidéo H.264 (WebCodecs absent) : utilisez un navigateur récent.",
+    "screens": {
+      "label": "Écran affiché",
+      "one": "Écran {n} ({width}×{height})",
+      "primary": "principal",
+      "all": "Tous les écrans"
+    },
+    "quality": {
+      "label": "Qualité",
+      "low": "Économe",
+      "balanced": "Équilibrée",
+      "high": "Haute"
+    },
+    "clipboard": {
+      "sent": "Presse-papiers envoyé à l’appareil.",
+      "readFailed": "Lecture du presse-papiers impossible : le navigateur l’a refusée.",
+      "tooLarge": "Presse-papiers trop volumineux (128 Kio au plus).",
+      "received": "Texte copié sur l’appareil ({chars} caractères).",
+      "copy": "Copier ici",
+      "copied": "Texte de l’appareil copié dans votre presse-papiers.",
+      "copyFailed": "Copie impossible : le navigateur l’a refusée."
+    },
+    "actions": {
+      "sendClipboard": "Envoyer le presse-papiers",
+      "ctrlAltDel": "Ctrl+Alt+Suppr",
+      "fullscreen": "Plein écran",
+      "fullscreenFailed": "Plein écran refusé par le navigateur.",
+      "leave": "Quitter",
+      "terminate": "Terminer la session",
+      "reopen": "Reprendre la main"
+    },
+    "end": {
+      "exited": "La capture s’est arrêtée sur l’appareil.",
+      "terminated": "Vous avez terminé la session.",
+      "closedByViewer": "Un autre technicien a terminé la session.",
+      "noInteractiveSession": "Aucun écran à capturer : aucune session console n’est active sur l’appareil.",
+      "consentDenied": "L’utilisateur de l’appareil a refusé la prise en main.",
+      "consentTimeout": "L’utilisateur de l’appareil n’a pas répondu à la demande de consentement.",
+      "unsupported": "L’agent de cet appareil ne prend pas en charge le bureau distant.",
+      "refused": "L’agent a refusé d’ouvrir le bureau distant.",
+      "agentError": "L’agent n’a pas pu démarrer la capture.",
+      "agentLost": "La connexion avec l’agent a été perdue.",
+      "agentAbsent": "L’agent n’a pas rejoint la session à temps.",
+      "idle": "La session a été fermée faute de technicien connecté.",
+      "slowViewer": "Connexion trop lente : vous avez été déconnecté, la session continue. Reprenez la main.",
+      "rejected": "Le serveur a refusé la connexion (jeton expiré ou déjà utilisé, ou message non autorisé).",
+      "tooLarge": "Message trop volumineux : la connexion a été coupée.",
+      "protocol": "Image ou réponse illisible : la connexion a été coupée.",
+      "disconnected": "La connexion au bureau distant a été coupée.",
+      "connectFailed": "Impossible de se connecter (accès refusé, adresse IP non autorisée ou session expirée).",
+      "serverClosed": "Le serveur a fermé la session."
+    },
+    "errors": {
+      "offline": "L’appareil est hors ligne : la session ne peut pas s’ouvrir.",
+      "forbidden": "Votre rôle ne permet pas de prendre la main.",
+      "ipNotAllowed": "Votre adresse IP n’est pas autorisée pour cette organisation.",
+      "notFound": "Cet appareil n’existe pas ou n’appartient pas à l’organisation active.",
+      "sessionGone": "Cette session est terminée ou n’existe pas.",
+      "busy": "Trop de sessions ouvertes sur le serveur : réessayez dans un instant.",
+      "invalid": "Demande refusée par le serveur.",
+      "generic": "Impossible d’ouvrir le bureau distant. Réessayez."
+    }
+  },
   "billing": {
     "title": "Facturation",
     "description": "Seul l'hébergement est facturé : toutes les fonctions sont incluses, quelle que soit l'offre.",

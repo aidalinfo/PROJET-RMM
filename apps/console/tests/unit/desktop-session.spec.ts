@@ -1,0 +1,281 @@
+// Bureau distant (lot 4) côté navigateur, avec un faux WebSocket et un faux `VideoDecoder` :
+// ouverture de la jambe spectateur (jeton en sous-protocole, `RelayHello`), entrées numérotées, contrôles
+// de l'agent, fin ; décodage H.264 qui attend l'image clé, configure le décodeur avec le codec du SPS,
+// redemande une image clé sur erreur ou retard ; repli JPEG par tuiles.
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { type AgentControl, encodeVideoFrame, type VideoFrameHeader } from '../../app/utils/desktop-frames'
+import {
+  type CanvasLike,
+  type DecoderInit,
+  type DecoderLike,
+  type DesktopEnd,
+  DesktopRenderer,
+  DesktopViewer,
+  type FrameLike,
+  MAX_DECODE_QUEUE,
+} from '../../app/utils/desktop-session'
+import { bytes, FakeSocket } from './support/fake-socket'
+
+const SESSION = '5b1e7c1a-3f0e-4c8e-9a51-6f1d2b7c9e01'
+const access = {
+  session_id: SESSION,
+  token: 'jeton-de-jambe',
+  expires_in_secs: 60,
+  path: `/api/v1/desktop-sessions/${SESSION}/viewer`,
+  subprotocol: 'rmm.relay.v1',
+  relay_protocol_version: 1,
+}
+
+const SPS_IDR = [0, 0, 0, 1, 0x67, 0x42, 0xe0, 0x28, 0xab, 0, 0, 0, 1, 0x68, 0xce, 0, 0, 0, 1, 0x65, 0x88]
+const header = (extra: Partial<VideoFrameHeader> = {}): VideoFrameHeader => ({ codec: 'h264', keyframe: false, screen: 0, width: 1920, height: 1080, timestampUs: 1, inputSeq: 0, ...extra })
+
+function connect() {
+  const videos: [VideoFrameHeader, number[]][] = []
+  const controls: AgentControl[] = []
+  const ends: DesktopEnd[] = []
+  let opened = 0
+  const viewer = new DesktopViewer({
+    apiBase: 'https://console.exemple.fr/api/v1',
+    viewer: access,
+    jwt: 'jwt-better-auth',
+    createSocket: FakeSocket.create,
+    handlers: {
+      onOpen: () => opened++,
+      onVideo: (h, body) => videos.push([h, [...body]]),
+      onControl: (c) => controls.push(c),
+      onEnd: (e) => ends.push(e),
+    },
+  })
+  return { viewer, socket: FakeSocket.last(), videos, controls, ends, opened: () => opened }
+}
+
+const sentControls = (socket: FakeSocket) => socket.frames().filter(([tag]) => tag === 1).map(([, json]) => JSON.parse(json) as Record<string, unknown>)
+
+beforeEach(() => FakeSocket.reset())
+
+describe('jambe spectateur du bureau', () => {
+  it('s’ouvre comme le terminal : jeton en sous-protocole, RelayHello, puis entrées numérotées', () => {
+    const { viewer, socket, opened } = connect()
+    expect(socket.url).toBe(`wss://console.exemple.fr/api/v1/desktop-sessions/${SESSION}/viewer`)
+    expect(socket.protocols).toEqual(['rmm.relay.v1', 'rmm.bearer.jwt-better-auth'])
+    expect(socket.url).not.toContain('jwt')
+    viewer.key('KeyA', true)
+    expect(socket.sent).toEqual([])
+    socket.open()
+    expect(opened()).toBe(1)
+    expect(JSON.parse(socket.texts()[0] as string)).toEqual({ relay_protocol_version: 1, session_id: SESSION, role: 'viewer', token: 'jeton-de-jambe' })
+
+    const seqs: number[] = []
+    viewer.onInputSent = (seq) => seqs.push(seq)
+    viewer.key('KeyA', true)
+    viewer.pointerMove(10, 20)
+    viewer.pointerButton('right', true, 10, 20)
+    viewer.wheel(0, 0)
+    viewer.wheel(0, -120)
+    viewer.send({ type: 'request_keyframe' })
+    expect(sentControls(socket)).toEqual([
+      { type: 'key', code: 'KeyA', down: true, input_seq: 1 },
+      { type: 'pointer_move', x: 10, y: 20, input_seq: 2 },
+      { type: 'pointer_button', button: 'right', down: true, x: 10, y: 20, input_seq: 3 },
+      { type: 'wheel', dx: 0, dy: -120, input_seq: 4 },
+      { type: 'request_keyframe' },
+    ])
+    expect(seqs).toEqual([1, 2, 3, 4])
+  })
+
+  it('rend les images avec leur en-tête et les contrôles de l’agent', () => {
+    const { socket, videos, controls } = connect()
+    socket.open()
+    socket.receive(encodeVideoFrame(header({ keyframe: true, inputSeq: 5 }), Uint8Array.from([1, 2, 3])))
+    socket.receive(bytes(1, JSON.stringify({ type: 'encoder', codec: 'jpeg_tiles', hardware: false, name: 'repli JPEG' })))
+    socket.receive(bytes(1, JSON.stringify({ type: 'inconnu' })))
+    expect(videos).toEqual([[header({ keyframe: true, inputSeq: 5 }), [1, 2, 3]]])
+    expect(controls).toEqual([{ type: 'encoder', codec: 'jpeg_tiles', hardware: false, name: 'repli JPEG' }])
+  })
+
+  it('finit sur la trame de fin du relais (consentement refusé) ou sur une image illisible', () => {
+    const first = connect()
+    first.socket.open()
+    first.socket.receive(bytes(2, 'refusée par l\'agent : consent_denied'))
+    expect(first.ends).toEqual([{ reason: 'consentDenied', exitCode: null, canRejoin: false }])
+
+    const second = connect()
+    second.socket.open()
+    second.socket.receive([0, 9, 9])
+    expect(second.ends.map((e) => e.reason)).toEqual(['protocol'])
+    expect(second.socket.closedWith).toBe(1002)
+
+    const third = connect()
+    third.socket.drop(1006)
+    expect(third.ends.map((e) => e.reason)).toEqual(['connectFailed'])
+  })
+
+  it('« Terminer » envoie la trame de fin pour tous ; « Quitter » ferme seulement la jambe', () => {
+    const a = connect()
+    a.socket.open()
+    a.viewer.terminate()
+    expect(a.socket.frames().at(-1)?.[0]).toBe(2)
+    expect(a.ends.map((e) => e.reason)).toEqual(['terminated'])
+    const b = connect()
+    b.socket.open()
+    b.viewer.leave()
+    expect(b.socket.frames()).toEqual([])
+    expect(b.socket.closedWith).toBe(1000)
+    expect(b.ends).toEqual([])
+  })
+})
+
+// ---------------------------------------------------------------- décodage
+
+class FakeDecoder implements DecoderLike {
+  static instances: FakeDecoder[] = []
+  state = 'unconfigured'
+  decodeQueueSize = 0
+  configs: { codec: string; optimizeForLatency?: boolean }[] = []
+  chunks: { type: string; timestamp: number; data: Uint8Array }[] = []
+  constructor(readonly init: DecoderInit) {
+    FakeDecoder.instances.push(this)
+  }
+  configure(config: { codec: string; optimizeForLatency?: boolean }) {
+    this.configs.push(config)
+    this.state = 'configured'
+  }
+  decode(chunk: unknown) {
+    this.chunks.push(chunk as { type: string; timestamp: number; data: Uint8Array })
+  }
+  close() {
+    this.state = 'closed'
+  }
+  /** Le décodeur rend l'image de l'horodatage donné. */
+  emit(timestamp: number) {
+    this.init.output({ timestamp, close: () => closedFrames.push(timestamp) })
+  }
+}
+
+let closedFrames: number[] = []
+const draws: unknown[][] = []
+const canvas: CanvasLike = {
+  width: 0,
+  height: 0,
+  getContext: () => ({ drawImage: (...args: unknown[]) => draws.push(args) }),
+}
+
+function renderer(extra: Partial<ConstructorParameters<typeof DesktopRenderer>[0]> = {}) {
+  const requested: number[] = []
+  const shown: VideoFrameHeader[] = []
+  const r = new DesktopRenderer({
+    canvas,
+    createDecoder: (init) => new FakeDecoder(init),
+    createChunk: (init) => init,
+    requestKeyframe: () => requested.push(1),
+    onShown: (h) => shown.push(h),
+    ...extra,
+  })
+  return { r, requested, shown }
+}
+
+describe('décodage H.264 par WebCodecs', () => {
+  beforeEach(() => {
+    FakeDecoder.instances = []
+    closedFrames = []
+    draws.length = 0
+    canvas.width = 0
+    canvas.height = 0
+  })
+
+  it('attend l’image clé, configure le décodeur avec le codec du SPS, puis affiche', () => {
+    const { r, shown } = renderer()
+    r.push(header({ timestampUs: 1 }), Uint8Array.from([0, 0, 0, 1, 0x41]))
+    expect(FakeDecoder.instances).toEqual([])
+    expect(r.dropped).toBe(1)
+
+    r.push(header({ keyframe: true, timestampUs: 2, inputSeq: 4 }), Uint8Array.from(SPS_IDR))
+    r.push(header({ timestampUs: 3, inputSeq: 5 }), Uint8Array.from([0, 0, 0, 1, 0x41]))
+    const decoder = FakeDecoder.instances[0] as FakeDecoder
+    expect(decoder.configs).toEqual([{ codec: 'avc1.42E028', optimizeForLatency: true }])
+    expect(decoder.chunks.map((c) => [c.type, c.timestamp])).toEqual([
+      ['key', 2],
+      ['delta', 3],
+    ])
+    expect([canvas.width, canvas.height]).toEqual([1920, 1080])
+
+    decoder.emit(2)
+    decoder.emit(3)
+    expect(draws.length).toBe(2)
+    expect(closedFrames).toEqual([2, 3])
+    expect(shown.map((h) => h.inputSeq)).toEqual([4, 5])
+  })
+
+  it('une erreur ou un retard du décodeur le réinitialise et redemande une image clé', () => {
+    const { r, requested } = renderer()
+    r.push(header({ keyframe: true, timestampUs: 1 }), Uint8Array.from(SPS_IDR))
+    const first = FakeDecoder.instances[0] as FakeDecoder
+    first.init.error(new Error('décodage'))
+    expect(requested).toEqual([1])
+    expect(first.state).toBe('closed')
+    // En attendant l'image clé, les images delta sont sautées.
+    r.push(header({ timestampUs: 2 }), Uint8Array.from([0, 0, 0, 1, 0x41]))
+    expect(FakeDecoder.instances.length).toBe(1)
+    r.push(header({ keyframe: true, timestampUs: 3 }), Uint8Array.from(SPS_IDR))
+    const second = FakeDecoder.instances[1] as FakeDecoder
+    expect(second.chunks.map((c) => c.type)).toEqual(['key'])
+
+    second.decodeQueueSize = MAX_DECODE_QUEUE + 1
+    r.push(header({ timestampUs: 4 }), Uint8Array.from([0, 0, 0, 1, 0x41]))
+    expect(requested).toEqual([1, 1])
+    expect(second.state).toBe('closed')
+  })
+
+  it('sans WebCodecs, signale que le navigateur ne sait pas décoder', () => {
+    let unsupported = 0
+    const { r } = renderer({ createDecoder: null, onUnsupported: () => unsupported++ })
+    r.push(header({ keyframe: true }), Uint8Array.from(SPS_IDR))
+    expect(unsupported).toBe(1)
+  })
+})
+
+describe('repli JPEG par tuiles', () => {
+  beforeEach(() => {
+    draws.length = 0
+    canvas.width = 0
+    canvas.height = 0
+  })
+
+  it('dessine chaque tuile à sa place, dans l’ordre des images', async () => {
+    const bitmaps: number[][] = []
+    const closed: number[] = []
+    let id = 0
+    const { r, shown } = renderer({
+      createBitmap: async (jpeg) => {
+        bitmaps.push([...jpeg])
+        const mine = ++id
+        return { close: () => closed.push(mine) } satisfies FrameLike
+      },
+    })
+    const tile = (x: number, y: number, jpeg: number[]) => {
+      const out = new Uint8Array(12 + jpeg.length)
+      const v = new DataView(out.buffer)
+      v.setUint16(0, x, true)
+      v.setUint16(2, y, true)
+      v.setUint16(4, 64, true)
+      v.setUint16(6, 64, true)
+      v.setUint32(8, jpeg.length, true)
+      out.set(jpeg, 12)
+      return [...out]
+    }
+    const jpegHeader = (keyframe: boolean, inputSeq: number) => header({ codec: 'jpeg_tiles', keyframe, width: 128, height: 64, inputSeq })
+    r.push(jpegHeader(true, 1), Uint8Array.from([2, 0, ...tile(0, 0, [1]), ...tile(64, 0, [2])]))
+    r.push(jpegHeader(false, 2), Uint8Array.from([1, 0, ...tile(64, 0, [3])]))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(bitmaps).toEqual([[1], [2], [3]])
+    expect(draws.map((d) => d.slice(1))).toEqual([
+      [0, 0, 64, 64],
+      [64, 0, 64, 64],
+      [64, 0, 64, 64],
+    ])
+    expect(closed).toEqual([1, 2, 3])
+    expect([canvas.width, canvas.height]).toEqual([128, 64])
+    expect(shown.map((h) => h.inputSeq)).toEqual([1, 2])
+  })
+})

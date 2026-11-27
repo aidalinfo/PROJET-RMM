@@ -62,7 +62,8 @@ type Capability = Parameters<typeof can>[0]
 const TABS: readonly { key: string; icon: string; sub: string; capability?: Capability; windowsOnly?: boolean }[] = [
   { key: 'general', icon: 'info', sub: '' },
   { key: 'software', icon: 'apps', sub: 'software' },
-  { key: 'desktop', icon: 'desktop-windows', sub: 'desktop' },
+  // Bureau distant (lot 4) : Windows seulement pour l'instant, capacité « prise en main ».
+  { key: 'desktop', icon: 'desktop-windows', sub: 'desktop', capability: 'remote_control', windowsOnly: true },
   { key: 'terminal', icon: 'terminal', sub: 'terminal', capability: 'open_terminal' },
   { key: 'files', icon: 'folder', sub: 'files' },
   { key: 'scripts', icon: 'code', sub: 'scripts', capability: 'run_commands' },

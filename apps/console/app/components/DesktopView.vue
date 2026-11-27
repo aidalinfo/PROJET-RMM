@@ -1,0 +1,482 @@
+<script setup lang="ts">
+// Bureau distant d'une machine Windows (lot 4 ; CDC §4.3 mécanisme 5, §7.1 S8 S9 S14, annexe C.3).
+// Logique et trames : utils/desktop-session.ts, utils/desktop-frames.ts ; relais :
+// crates/server-relay/README.md.
+// - Ouvrir rejoint la session déjà ouverte sur la machine par un autre technicien (un seul encodage
+//   côté agent) ; le consentement de l'utilisateur du poste suit le mode du groupe (S9).
+// - Image H.264 décodée par WebCodecs (`VideoDecoder`), ou tuiles JPEG si l'agent n'a pas d'encodeur
+//   vidéo ; l'encodeur qui tourne est affiché, avec la cadence, le débit, la charge CPU de la capture
+//   et la latence mesurée (entrée envoyée → image qui la contient affichée).
+// - Clavier (`KeyboardEvent.code`, position physique), souris, molette, Ctrl+Alt+Suppr, choix de
+//   l'écran ou de tous les écrans, presse-papiers texte dans les deux sens, qualité.
+// - Quitter la page ferme seulement cette jambe ; « Terminer la session » l'arrête pour tous.
+import type { Schemas } from '@rmm/api-client'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import FormError from '~/components/FormError.vue'
+import RmmIcon from '~/components/RmmIcon.vue'
+import {
+  type AgentControl,
+  LatencyTracker,
+  mapPointer,
+  MAX_CLIPBOARD_BYTES,
+  mouseButton,
+  QUALITY_PRESETS,
+  type QualityPreset,
+  type ScreenInfo,
+  validKeyCode,
+  type VideoFrameHeader,
+  wheelDelta,
+} from '~/utils/desktop-frames'
+import {
+  type BitmapFactory,
+  browserDecoder,
+  type ChunkFactory,
+  connectDesktop,
+  type DecoderFactory,
+  type DesktopEnd,
+  DesktopRenderer,
+  type DesktopViewer,
+} from '~/utils/desktop-session'
+import { errorCode, useRmmClient } from '~/utils/rmm-client'
+import { openErrorKey, type ViewerAccess, type WebSocketFactory } from '~/utils/terminal-session'
+
+type Machine = Schemas['MachineDto']
+type ConsentMode = Schemas['ConsentModeDto']
+
+const props = withDefaults(
+  defineProps<{
+    machine: Machine
+    /** Base de l'API (`…/api/v1`) : la jambe spectateur est servie sous la même origine. */
+    apiBase: string
+    /** Jeton Better Auth (`/api/auth/token`), passé en sous-protocole du WebSocket. */
+    getToken: () => Promise<string>
+    createSocket?: WebSocketFactory
+    /** Décodeur vidéo (WebCodecs par défaut ; `null` : navigateur sans WebCodecs). */
+    createDecoder?: DecoderFactory | null
+    createChunk?: ChunkFactory
+    createBitmap?: BitmapFactory
+  }>(),
+  { createSocket: undefined, createDecoder: undefined, createChunk: undefined, createBitmap: undefined },
+)
+
+const { t } = useI18n()
+const client = useRmmClient()
+
+type Phase = 'setup' | 'opening' | 'live' | 'ended'
+const phase = ref<Phase>('setup')
+const session = ref<{ id: string; consent: ConsentMode; joined: boolean } | null>(null)
+const setupError = ref<string | null>(null)
+const end = ref<DesktopEnd | null>(null)
+const notice = ref<string | null>(null)
+const firstImage = ref(false)
+const unsupported = ref(false)
+
+const screens = ref<ScreenInfo[]>([])
+const selectedScreen = ref<number | null>(null)
+const encoderInfo = ref<{ codec: 'h264' | 'jpeg_tiles'; hardware: boolean; name: string } | null>(null)
+const stats = ref<{ fps: number; kbps: number; cpu: number } | null>(null)
+const secureDesktop = ref(false)
+const remoteClipboard = ref<string | null>(null)
+const latency = ref<number | null>(null)
+const rtt = ref<number | null>(null)
+const quality = ref<QualityPreset>('balanced')
+
+const canvas = ref<HTMLCanvasElement | null>(null)
+let viewer: DesktopViewer | null = null
+let renderer: DesktopRenderer | null = null
+let frameSize = { width: 0, height: 0 }
+const tracker = new LatencyTracker()
+const pings = new Map<number, number>()
+let pingSeq = 0
+let pingTimer: ReturnType<typeof setInterval> | null = null
+let pendingMove: { x: number; y: number } | null = null
+let moveScheduled = false
+let unmounted = false
+
+const PING_PERIOD_MS = 2000
+
+const statusText = computed(() => {
+  if (phase.value === 'opening' && session.value?.consent === 'prompt') return t('desktop.status.consent')
+  if (phase.value === 'live' && !firstImage.value) return t('desktop.status.waitingImage')
+  return t(`desktop.status.${phase.value === 'setup' ? 'opening' : phase.value}`)
+})
+const encoderText = computed(() => {
+  const e = encoderInfo.value
+  if (!e) return null
+  const kind = e.codec === 'jpeg_tiles' ? 'jpeg' : e.hardware ? 'h264Hardware' : 'h264Software'
+  return t(`desktop.encoder.${kind}`, { name: e.name })
+})
+const endText = computed(() => (end.value ? t(`desktop.end.${end.value.reason}`) : ''))
+const endIsError = computed(() => !!end.value && !['terminated', 'closedByViewer', 'exited'].includes(end.value.reason))
+const screenOptions = computed(() => screens.value.map((s) => ({ value: s.index, label: t('desktop.screens.one', { n: s.index + 1, width: s.width, height: s.height }) + (s.primary ? ` · ${t('desktop.screens.primary')}` : '') })))
+
+function now(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now()
+}
+
+function resetLive() {
+  end.value = null
+  notice.value = null
+  firstImage.value = false
+  unsupported.value = false
+  screens.value = []
+  encoderInfo.value = null
+  stats.value = null
+  secureDesktop.value = false
+  remoteClipboard.value = null
+  latency.value = null
+  rtt.value = null
+}
+
+function onControl(control: AgentControl) {
+  switch (control.type) {
+    case 'screens':
+      screens.value = control.screens
+      selectedScreen.value = control.selected
+      break
+    case 'encoder':
+      encoderInfo.value = { codec: control.codec, hardware: control.hardware, name: control.name }
+      break
+    case 'desktop_changed':
+      secureDesktop.value = control.desktop === 'secure'
+      break
+    case 'stats':
+      stats.value = { fps: control.fps, kbps: control.kbps, cpu: control.cpu_permille / 10 }
+      break
+    case 'pong': {
+      const sent = pings.get(control.seq)
+      pings.delete(control.seq)
+      if (sent !== undefined) rtt.value = Math.round(now() - sent)
+      break
+    }
+    case 'clipboard':
+      remoteClipboard.value = control.text
+      break
+  }
+}
+
+function onVideo(header: VideoFrameHeader, body: Uint8Array) {
+  frameSize = { width: header.width, height: header.height }
+  renderer?.push(header, body)
+}
+
+function onShown(header: VideoFrameHeader) {
+  firstImage.value = true
+  const measured = tracker.shown(header.inputSeq, now())
+  if (measured !== null) latency.value = Math.round(tracker.median ?? measured)
+}
+
+function stopTimers() {
+  if (pingTimer) clearInterval(pingTimer)
+  pingTimer = null
+  pings.clear()
+}
+
+function closeLive() {
+  stopTimers()
+  renderer?.close()
+  renderer = null
+  viewer = null
+}
+
+async function connect(access: ViewerAccess) {
+  let jwt: string
+  try {
+    jwt = await props.getToken()
+  } catch {
+    phase.value = 'ended'
+    end.value = { reason: 'connectFailed', exitCode: null, canRejoin: true }
+    return
+  }
+  if (unmounted || !canvas.value) return
+  renderer = new DesktopRenderer({
+    canvas: canvas.value,
+    createDecoder: props.createDecoder === undefined ? browserDecoder() : props.createDecoder,
+    createChunk: props.createChunk,
+    createBitmap: props.createBitmap,
+    requestKeyframe: () => viewer?.send({ type: 'request_keyframe' }),
+    onShown,
+    onUnsupported: () => {
+      unsupported.value = true
+    },
+  })
+  viewer = connectDesktop({
+    apiBase: props.apiBase,
+    viewer: access,
+    jwt,
+    createSocket: props.createSocket,
+    handlers: {
+      onOpen: () => {
+        phase.value = 'live'
+        const preset = QUALITY_PRESETS[quality.value]
+        viewer?.send({ type: 'quality', ...preset })
+        pingTimer = setInterval(sendPing, PING_PERIOD_MS)
+        canvas.value?.focus()
+      },
+      onVideo,
+      onControl,
+      onEnd: (e) => {
+        end.value = e
+        phase.value = 'ended'
+        closeLive()
+      },
+    },
+  })
+  viewer.onInputSent = (seq) => tracker.sent(seq, now())
+}
+
+/** Ouvre la session de bureau de la machine, ou rejoint celle qui est déjà ouverte. */
+async function open() {
+  if (phase.value === 'opening' || phase.value === 'live') return
+  setupError.value = null
+  resetLive()
+  phase.value = 'opening'
+  try {
+    const { data, error, response } = await client.POST('/machines/{id}/desktop-sessions', { params: { path: { id: props.machine.id } } })
+    if (!data) {
+      setupError.value = t(`desktop.errors.${openErrorKey(response?.status, errorCode(error))}`)
+      phase.value = 'setup'
+      return
+    }
+    session.value = { id: data.session_id, consent: data.consent_mode, joined: data.joined }
+    await connect(data.viewer)
+  } catch {
+    setupError.value = t('desktop.errors.generic')
+    phase.value = 'setup'
+  }
+}
+
+function sendPing() {
+  pingSeq += 1
+  pings.set(pingSeq, now())
+  if (pings.size > 16) pings.delete(pings.keys().next().value as number)
+  viewer?.send({ type: 'ping', seq: pingSeq })
+}
+
+function terminate() {
+  viewer?.terminate()
+}
+
+function leave() {
+  viewer?.leave()
+  closeLive()
+  session.value = null
+  phase.value = 'setup'
+}
+
+// ---------------------------------------------------------------- entrées
+
+function position(event: { clientX: number; clientY: number }): { x: number; y: number } | null {
+  const el = canvas.value
+  if (!el || frameSize.width === 0) return null
+  return mapPointer(event.clientX, event.clientY, el.getBoundingClientRect(), frameSize.width, frameSize.height)
+}
+
+function flushMove() {
+  moveScheduled = false
+  const move = pendingMove
+  pendingMove = null
+  if (move) viewer?.pointerMove(move.x, move.y)
+}
+
+function onPointerMove(event: PointerEvent) {
+  const at = position(event)
+  if (!at) return
+  // Une position par image affichée au plus : les mouvements intermédiaires sont fusionnés.
+  pendingMove = at
+  if (moveScheduled) return
+  moveScheduled = true
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flushMove)
+  else setTimeout(flushMove, 16)
+}
+
+function onPointerButton(event: PointerEvent, down: boolean) {
+  const button = mouseButton(event.button)
+  const at = position(event)
+  if (!button || !at) return
+  event.preventDefault()
+  if (down) canvas.value?.focus()
+  flushMove()
+  viewer?.pointerButton(button, down, at.x, at.y)
+}
+
+function onWheel(event: WheelEvent) {
+  event.preventDefault()
+  const { dx, dy } = wheelDelta(event.deltaX, event.deltaY, event.deltaMode)
+  viewer?.wheel(dx, dy)
+}
+
+function onKey(event: KeyboardEvent, down: boolean) {
+  if (!viewer?.isOpen || !validKeyCode(event.code)) return
+  // Toutes les touches vont au poste, y compris Tab et les raccourcis du navigateur qui le permettent.
+  event.preventDefault()
+  viewer.key(event.code, down)
+}
+
+function onBlur() {
+  // Touches restées enfoncées sur le poste quand le navigateur perd le focus : relâchées.
+  viewer?.send({ type: 'release_all' })
+}
+
+function secureAttention() {
+  viewer?.send({ type: 'secure_attention' })
+  canvas.value?.focus()
+}
+
+function selectScreen(value: string) {
+  const screen = value === 'all' ? null : Number(value)
+  selectedScreen.value = screen
+  viewer?.send({ type: 'select_screen', screen })
+}
+
+function selectQuality(value: string) {
+  if (!(value in QUALITY_PRESETS)) return
+  quality.value = value as QualityPreset
+  viewer?.send({ type: 'quality', ...QUALITY_PRESETS[quality.value] })
+}
+
+async function sendClipboard() {
+  let text: string
+  try {
+    text = await navigator.clipboard.readText()
+  } catch {
+    notice.value = t('desktop.clipboard.readFailed')
+    return
+  }
+  if (new TextEncoder().encode(text).length > MAX_CLIPBOARD_BYTES) {
+    notice.value = t('desktop.clipboard.tooLarge')
+    return
+  }
+  viewer?.send({ type: 'clipboard', text })
+  notice.value = t('desktop.clipboard.sent')
+}
+
+async function copyRemoteClipboard() {
+  if (remoteClipboard.value === null) return
+  try {
+    await navigator.clipboard.writeText(remoteClipboard.value)
+    notice.value = t('desktop.clipboard.copied')
+    remoteClipboard.value = null
+  } catch {
+    notice.value = t('desktop.clipboard.copyFailed')
+  }
+}
+
+async function fullscreen() {
+  try {
+    await canvas.value?.requestFullscreen()
+  } catch {
+    notice.value = t('desktop.actions.fullscreenFailed')
+  }
+}
+
+onBeforeUnmount(() => {
+  unmounted = true
+  // Quitter la page ne coupe pas les autres techniciens : la jambe seule est fermée.
+  viewer?.leave()
+  closeLive()
+})
+
+defineExpose({ open, terminate, leave })
+</script>
+
+<template>
+  <div class="flex flex-col gap-4">
+    <div v-if="phase === 'setup'" class="rmm-card p-6 flex flex-col gap-5" data-test="desktop-setup">
+      <div class="flex flex-col gap-1">
+        <h2 class="rmm-h2">{{ t('desktop.setup.title') }}</h2>
+        <p class="m-0 text-(--text-2) text-[13px]">{{ t('desktop.setup.description', { name: machine.hostname }) }}</p>
+      </div>
+      <div v-if="machine.status !== 'online'" role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="offline-hint">
+        <RmmIcon name="cloud-off" :size="18" class="text-(--warn)" />
+        <span>{{ t('desktop.setup.offline', { name: machine.hostname }) }}</span>
+      </div>
+      <p class="m-0 text-(--text-2) text-[13px]">{{ t('desktop.setup.consent') }}</p>
+      <FormError :message="setupError" />
+      <div class="flex items-center gap-3 flex-wrap">
+        <button type="button" class="rmm-btn rmm-btn--primary" data-test="open-desktop" @click="open">
+          <RmmIcon name="desktop-windows" :size="18" />{{ t('desktop.setup.open') }}
+        </button>
+        <span class="text-xs text-(--text-3)">{{ t('desktop.setup.audited') }}</span>
+      </div>
+    </div>
+
+    <div v-show="phase !== 'setup'" class="flex flex-col gap-2.5">
+      <div class="rounded-(--radius) overflow-hidden bg-(--term-bg) border border-(--border)">
+        <div class="flex items-center gap-2.5 flex-wrap pl-4 pr-2.5 py-2 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-[13px]">
+          <RmmIcon name="desktop-windows" :size="18" />
+          <span data-test="desktop-title">{{ t('desktop.title', { name: machine.hostname }) }}</span>
+          <span v-if="session?.joined" class="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[oklch(1_0_0/.08)] text-xs" data-test="desktop-joined">
+            <RmmIcon name="group" :size="14" />{{ t('desktop.joined') }}
+          </span>
+          <span class="text-xs text-[oklch(0.62_0.01_260)]" data-test="desktop-status">{{ statusText }}</span>
+          <span v-if="encoderText" class="text-xs text-[oklch(0.62_0.01_260)]" data-test="desktop-encoder" :data-codec="encoderInfo?.codec" :data-hardware="encoderInfo?.hardware">{{ encoderText }}</span>
+          <span v-if="stats" class="text-xs text-[oklch(0.62_0.01_260)]" data-test="desktop-stats">{{ t('desktop.stats', { fps: stats.fps, kbps: stats.kbps, cpu: stats.cpu.toFixed(1) }) }}</span>
+          <span v-if="latency !== null" class="text-xs text-[oklch(0.62_0.01_260)]" data-test="desktop-latency">{{ t('desktop.latency', { ms: latency }) }}</span>
+          <span v-if="rtt !== null" class="text-xs text-[oklch(0.62_0.01_260)]" data-test="desktop-rtt">{{ t('desktop.rtt', { ms: rtt }) }}</span>
+          <div class="flex-1" />
+          <select
+            v-if="phase === 'live' && screens.length > 1"
+            class="h-[30px] rounded-(--radius-sm) bg-transparent text-xs text-[oklch(0.8_0.01_260)] border border-[oklch(1_0_0/.15)]"
+            :aria-label="t('desktop.screens.label')"
+            :value="selectedScreen === null ? 'all' : String(selectedScreen)"
+            data-test="screen-select"
+            @change="selectScreen(($event.target as HTMLSelectElement).value)"
+          >
+            <option v-for="o in screenOptions" :key="o.value" :value="String(o.value)">{{ o.label }}</option>
+            <option value="all">{{ t('desktop.screens.all') }}</option>
+          </select>
+          <select
+            v-if="phase === 'live'"
+            class="h-[30px] rounded-(--radius-sm) bg-transparent text-xs text-[oklch(0.8_0.01_260)] border border-[oklch(1_0_0/.15)]"
+            :aria-label="t('desktop.quality.label')"
+            :value="quality"
+            data-test="quality-select"
+            @change="selectQuality(($event.target as HTMLSelectElement).value)"
+          >
+            <option v-for="q in (['low', 'balanced', 'high'] as const)" :key="q" :value="q">{{ t(`desktop.quality.${q}`) }}</option>
+          </select>
+          <template v-if="phase === 'live'">
+            <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="send-clipboard" @click="sendClipboard">{{ t('desktop.actions.sendClipboard') }}</button>
+            <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="ctrl-alt-del" @click="secureAttention">{{ t('desktop.actions.ctrlAltDel') }}</button>
+            <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="fullscreen" @click="fullscreen">{{ t('desktop.actions.fullscreen') }}</button>
+            <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="leave" @click="leave">{{ t('desktop.actions.leave') }}</button>
+            <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.72_0.16_25)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="terminate" @click="terminate">{{ t('desktop.actions.terminate') }}</button>
+          </template>
+        </div>
+        <div v-if="secureDesktop" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="secure-desktop">{{ t('desktop.secureDesktop') }}</div>
+        <div v-if="unsupported" role="alert" class="px-4 py-2 text-xs bg-(--err-soft)" data-test="desktop-unsupported">{{ t('desktop.unsupported') }}</div>
+        <canvas
+          ref="canvas"
+          tabindex="0"
+          class="block w-full h-[70vh] object-contain outline-none cursor-default bg-black"
+          :aria-label="t('desktop.canvas', { name: machine.hostname })"
+          data-test="desktop-canvas"
+          @pointermove="onPointerMove"
+          @pointerdown="onPointerButton($event, true)"
+          @pointerup="onPointerButton($event, false)"
+          @wheel="onWheel"
+          @keydown="onKey($event, true)"
+          @keyup="onKey($event, false)"
+          @blur="onBlur"
+          @contextmenu.prevent
+        />
+      </div>
+
+      <div v-if="remoteClipboard !== null" role="status" class="flex items-center gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--surface-2) text-[13px]" data-test="remote-clipboard">
+        <RmmIcon name="content-paste" :size="18" class="text-(--text-2)" />
+        <span class="flex-1">{{ t('desktop.clipboard.received', { chars: remoteClipboard.length }) }}</span>
+        <button type="button" class="rmm-btn h-8!" data-test="copy-remote-clipboard" @click="copyRemoteClipboard">{{ t('desktop.clipboard.copy') }}</button>
+      </div>
+
+      <div v-if="phase === 'ended' && end" role="status" class="flex items-center gap-2.5 flex-wrap px-3.5 py-3 rounded-(--radius-sm) text-[13px]" :class="endIsError ? 'bg-(--err-soft)' : 'bg-(--surface-2)'" data-test="desktop-end">
+        <RmmIcon :name="endIsError ? 'error' : 'check-circle'" :size="18" :class="endIsError ? 'text-(--err)' : 'text-(--text-2)'" />
+        <span class="flex-1" :data-reason="end.reason">{{ endText }}</span>
+        <button type="button" class="rmm-btn h-8!" data-test="desktop-reopen" @click="open">{{ t('desktop.actions.reopen') }}</button>
+      </div>
+      <p v-if="notice" class="m-0 text-(--text-3) text-[13px]" role="status" data-test="desktop-notice">{{ notice }}</p>
+    </div>
+  </div>
+</template>

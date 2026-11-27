@@ -1129,6 +1129,99 @@
       "generic": "Could not open the terminal. Please try again."
     }
   },
+  "desktop": {
+    "forbidden": "Your role does not allow taking control of this device.",
+    "windowsOnly": "Remote desktop is only available for Windows devices.",
+    "title": "Desktop — {name}",
+    "joined": "Session shared with another technician",
+    "canvas": "Desktop of {name}: click to take the keyboard and mouse",
+    "setup": {
+      "title": "Take control",
+      "description": "Screen, keyboard and mouse of {name}, relayed by the server; if another technician is already connected, you join their session.",
+      "offline": "{name} is not online: the session can only open once the agent is connected.",
+      "consent": "Depending on the device group setting, the user must accept the session, is only notified, or is not asked.",
+      "open": "Take control",
+      "audited": "Opening, connected technicians and duration are recorded in the audit log."
+    },
+    "status": {
+      "opening": "Connecting…",
+      "consent": "Waiting for the device user to accept…",
+      "waitingImage": "Connected, waiting for the first image…",
+      "live": "Connected",
+      "ended": "Session ended"
+    },
+    "encoder": {
+      "h264Hardware": "Hardware H.264 ({name})",
+      "h264Software": "Software H.264 ({name})",
+      "jpeg": "JPEG fallback ({name})"
+    },
+    "stats": "{fps} fps · {kbps} kbit/s · capture CPU {cpu}%",
+    "latency": "Latency {ms} ms",
+    "rtt": "Round trip {ms} ms",
+    "secureDesktop": "Windows secure desktop shown (UAC prompt, lock or sign-in screen).",
+    "unsupported": "This browser cannot decode H.264 video (no WebCodecs): use a recent browser.",
+    "screens": {
+      "label": "Displayed screen",
+      "one": "Screen {n} ({width}×{height})",
+      "primary": "primary",
+      "all": "All screens"
+    },
+    "quality": {
+      "label": "Quality",
+      "low": "Low bandwidth",
+      "balanced": "Balanced",
+      "high": "High"
+    },
+    "clipboard": {
+      "sent": "Clipboard sent to the device.",
+      "readFailed": "Cannot read the clipboard: the browser refused.",
+      "tooLarge": "Clipboard too large (128 KiB at most).",
+      "received": "Text copied on the device ({chars} characters).",
+      "copy": "Copy here",
+      "copied": "Device text copied to your clipboard.",
+      "copyFailed": "Cannot copy: the browser refused."
+    },
+    "actions": {
+      "sendClipboard": "Send clipboard",
+      "ctrlAltDel": "Ctrl+Alt+Del",
+      "fullscreen": "Full screen",
+      "fullscreenFailed": "Full screen refused by the browser.",
+      "leave": "Leave",
+      "terminate": "End session",
+      "reopen": "Take control again"
+    },
+    "end": {
+      "exited": "Capture stopped on the device.",
+      "terminated": "You ended the session.",
+      "closedByViewer": "Another technician ended the session.",
+      "noInteractiveSession": "Nothing to capture: no console session is active on the device.",
+      "consentDenied": "The device user declined the remote control session.",
+      "consentTimeout": "The device user did not answer the consent request.",
+      "unsupported": "This device's agent does not support remote desktop.",
+      "refused": "The agent refused to open the remote desktop.",
+      "agentError": "The agent could not start the capture.",
+      "agentLost": "The connection with the agent was lost.",
+      "agentAbsent": "The agent did not join the session in time.",
+      "idle": "The session was closed because no technician was connected.",
+      "slowViewer": "Connection too slow: you were disconnected, the session goes on. Take control again.",
+      "rejected": "The server refused the connection (token expired or already used, or message not allowed).",
+      "tooLarge": "Message too large: the connection was cut.",
+      "protocol": "Unreadable image or response: the connection was cut.",
+      "disconnected": "The remote desktop connection was cut.",
+      "connectFailed": "Cannot connect (access denied, IP address not allowed or session expired).",
+      "serverClosed": "The server closed the session."
+    },
+    "errors": {
+      "offline": "The device is offline: the session cannot open.",
+      "forbidden": "Your role does not allow taking control.",
+      "ipNotAllowed": "Your IP address is not allowed for this organization.",
+      "notFound": "This device does not exist or does not belong to the active organization.",
+      "sessionGone": "This session has ended or does not exist.",
+      "busy": "Too many sessions open on the server: try again in a moment.",
+      "invalid": "Request refused by the server.",
+      "generic": "Cannot open the remote desktop. Try again."
+    }
+  },
   "billing": {
     "title": "Billing",
     "description": "Only hosting is billed: every feature is included, whatever the plan.",

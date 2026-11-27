@@ -1,0 +1,199 @@
+// @vitest-environment happy-dom
+// Visionneuse de bureau distant (lot 4) avec un faux WebSocket, un faux `VideoDecoder` et l'API simulée :
+// ouverture (ou session rejointe), attente du consentement, encodeur affiché, image décodée, écrans,
+// entrées clavier et souris, Ctrl+Alt+Suppr, bureau sécurisé, presse-papiers, fins et erreurs.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import DesktopView from '../../app/components/DesktopView.vue'
+import { encodeVideoFrame, type VideoFrameHeader } from '../../app/utils/desktop-frames'
+import type { DecoderInit, DecoderLike } from '../../app/utils/desktop-session'
+import { errorBody, fakeApi, type FakeApi, json, route } from './support/fake-api'
+import { bytes, FakeSocket } from './support/fake-socket'
+import { missingKeys, mountWith, settle } from './support/mount'
+
+const MACHINE_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+const SESSION = '5b1e7c1a-3f0e-4c8e-9a51-6f1d2b7c9e01'
+const SPS_IDR = [0, 0, 0, 1, 0x67, 0x42, 0xe0, 0x28, 0xab, 0, 0, 0, 1, 0x65, 0x88]
+
+const machine = {
+  id: MACHINE_ID,
+  agent_id: 'ab'.repeat(32),
+  group_id: 'g1',
+  hostname: 'PC-COMPTA-01',
+  agent_version: '0.1.0',
+  status: 'online',
+  enrolled_at: '2026-11-01T10:00:00Z',
+  os_family: 'windows',
+  disabled_at: null,
+}
+
+const viewerAccess = {
+  session_id: SESSION,
+  token: 'jeton-de-jambe',
+  expires_in_secs: 60,
+  path: `/api/v1/desktop-sessions/${SESSION}/viewer`,
+  subprotocol: 'rmm.relay.v1',
+  relay_protocol_version: 1,
+}
+
+class FakeDecoder implements DecoderLike {
+  static last: FakeDecoder | null = null
+  state = 'unconfigured'
+  decodeQueueSize = 0
+  codec: string | null = null
+  constructor(readonly init: DecoderInit) {
+    FakeDecoder.last = this
+  }
+  configure(config: { codec: string }) {
+    this.codec = config.codec
+    this.state = 'configured'
+  }
+  decode() {}
+  close() {
+    this.state = 'closed'
+  }
+}
+
+function openRoute(consent = 'prompt', joined = false) {
+  return route('POST', `/machines/${MACHINE_ID}/desktop-sessions`, () => json({ session_id: SESSION, machine_id: MACHINE_ID, consent_mode: consent, joined, viewer: viewerAccess }, 201))
+}
+
+function mountView(api: FakeApi, locale: 'fr' | 'en' = 'fr') {
+  return mountWith(DesktopView, api, {
+    machine,
+    apiBase: 'https://console.exemple.fr/api/v1',
+    getToken: async () => 'jwt-better-auth',
+    createSocket: FakeSocket.create,
+    createDecoder: (init: DecoderInit) => new FakeDecoder(init),
+    createChunk: (init: unknown) => init,
+  }, locale)
+}
+
+const header = (extra: Partial<VideoFrameHeader> = {}): VideoFrameHeader => ({ codec: 'h264', keyframe: true, screen: 0, width: 1920, height: 1080, timestampUs: 10, inputSeq: 0, ...extra })
+const control = (value: unknown) => bytes(1, JSON.stringify(value))
+const sentControls = (socket: FakeSocket) => socket.frames().filter(([tag]) => tag === 1).map(([, text]) => JSON.parse(text) as Record<string, unknown>)
+
+beforeEach(() => {
+  FakeSocket.reset()
+  FakeDecoder.last = null
+  missingKeys.length = 0
+})
+afterEach(() => {
+  document.body.innerHTML = ''
+  expect(missingKeys).toEqual([])
+})
+
+describe('DesktopView', () => {
+  it('ouvre la session, attend le consentement, puis affiche l’image, l’encodeur et les mesures', async () => {
+    const api = fakeApi([openRoute('prompt')])
+    const w = mountView(api)
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    expect(api.calls('POST', `/machines/${MACHINE_ID}/desktop-sessions`)).toHaveLength(1)
+    const socket = FakeSocket.last()
+    expect(socket.protocols).toEqual(['rmm.relay.v1', 'rmm.bearer.jwt-better-auth'])
+    expect(w.get('[data-test="desktop-status"]').text()).toContain('accord de l’utilisateur')
+
+    socket.open()
+    await settle()
+    expect(JSON.parse(socket.texts()[0] as string).role).toBe('viewer')
+    // La qualité choisie part à l'ouverture.
+    expect(sentControls(socket)[0]).toEqual({ type: 'quality', max_kbps: 4000, max_fps: 30 })
+    expect(w.get('[data-test="desktop-status"]').text()).toContain('première image')
+
+    socket.receive(control({ type: 'encoder', codec: 'h264', hardware: true, name: 'Intel Quick Sync' }))
+    socket.receive(control({ type: 'stats', fps: 30, kbps: 2400, frames_encoded: 90, cpu_permille: 42 }))
+    socket.receive(encodeVideoFrame(header(), Uint8Array.from(SPS_IDR)))
+    await settle()
+    const decoder = FakeDecoder.last as FakeDecoder
+    expect(decoder.codec).toBe('avc1.42E028')
+    decoder.init.output({ timestamp: 10, close: () => {} })
+    await settle()
+    expect(w.get('[data-test="desktop-status"]').text()).toBe('Connecté')
+    expect(w.get('[data-test="desktop-encoder"]').text()).toBe('H.264 matériel (Intel Quick Sync)')
+    expect(w.get('[data-test="desktop-encoder"]').attributes('data-hardware')).toBe('true')
+    expect(w.get('[data-test="desktop-stats"]').text()).toContain('4.2')
+  })
+
+  it('choix de l’écran, entrées clavier et souris, Ctrl+Alt+Suppr, bureau sécurisé, presse-papiers', async () => {
+    const api = fakeApi([openRoute('none', true)])
+    const w = mountView(api)
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    const socket = FakeSocket.last()
+    socket.open()
+    await settle()
+    expect(w.find('[data-test="desktop-joined"]').exists()).toBe(true)
+
+    socket.receive(control({
+      type: 'screens',
+      screens: [
+        { index: 0, name: 'DISPLAY1', x: 0, y: 0, width: 1920, height: 1080, primary: true },
+        { index: 1, name: 'DISPLAY2', x: 1920, y: 0, width: 1280, height: 1024, primary: false },
+      ],
+      selected: 0,
+    }))
+    socket.receive(encodeVideoFrame(header(), Uint8Array.from(SPS_IDR)))
+    await settle()
+    const select = w.get('[data-test="screen-select"]')
+    expect(select.findAll('option').map((o) => o.text())).toEqual(['Écran 1 (1920×1080) · principal', 'Écran 2 (1280×1024)', 'Tous les écrans'])
+    await select.setValue('all')
+
+    const canvas = w.get('[data-test="desktop-canvas"]')
+    ;(canvas.element as HTMLCanvasElement).getBoundingClientRect = () => ({ left: 0, top: 0, width: 960, height: 540, right: 960, bottom: 540, x: 0, y: 0, toJSON: () => ({}) })
+    await canvas.trigger('keydown', { code: 'KeyA' })
+    await canvas.trigger('keyup', { code: 'KeyA' })
+    await canvas.trigger('keydown', { code: 'Unidentified;' })
+    await canvas.trigger('pointerdown', { button: 2, clientX: 480, clientY: 270 })
+    await canvas.trigger('wheel', { deltaX: 0, deltaY: 100, deltaMode: 0 })
+    await canvas.trigger('blur')
+    await w.get('[data-test="ctrl-alt-del"]').trigger('click')
+
+    const sent = sentControls(socket).filter((c) => c.type !== 'quality' && c.type !== 'ping')
+    expect(sent).toEqual([
+      { type: 'select_screen', screen: null },
+      { type: 'key', code: 'KeyA', down: true, input_seq: 1 },
+      { type: 'key', code: 'KeyA', down: false, input_seq: 2 },
+      { type: 'pointer_button', button: 'right', down: true, x: 960, y: 540, input_seq: 3 },
+      { type: 'wheel', dx: 0, dy: -120, input_seq: 4 },
+      { type: 'release_all' },
+      { type: 'secure_attention' },
+    ])
+
+    socket.receive(control({ type: 'desktop_changed', desktop: 'secure' }))
+    socket.receive(control({ type: 'clipboard', text: 'copié sur le poste' }))
+    await settle()
+    expect(w.get('[data-test="secure-desktop"]').text()).toContain('UAC')
+    expect(w.get('[data-test="remote-clipboard"]').text()).toContain('18 caractères')
+    socket.receive(control({ type: 'desktop_changed', desktop: 'default' }))
+    await settle()
+    expect(w.find('[data-test="secure-desktop"]').exists()).toBe(false)
+  })
+
+  it('refus de consentement : la fin est expliquée et la session peut être rouverte', async () => {
+    const api = fakeApi([openRoute('prompt')])
+    const w = mountView(api)
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    const socket = FakeSocket.last()
+    socket.open()
+    socket.receive(bytes(2, 'refusée par l\'agent : consent_denied'))
+    await settle()
+    expect(w.get('[data-test="desktop-end"] [data-reason]').attributes('data-reason')).toBe('consentDenied')
+    expect(w.get('[data-test="desktop-end"]').text()).toContain('a refusé la prise en main')
+    expect(w.find('[data-test="desktop-reopen"]').exists()).toBe(true)
+  })
+
+  it('erreurs d’ouverture : hors ligne, IP non autorisée', async () => {
+    const offline = mountView(fakeApi([route('POST', `/machines/${MACHINE_ID}/desktop-sessions`, () => errorBody(409, 'machine_offline'))]))
+    await offline.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    expect(offline.text()).toContain('L’appareil est hors ligne')
+    expect(FakeSocket.instances).toEqual([])
+
+    const ip = mountView(fakeApi([route('POST', `/machines/${MACHINE_ID}/desktop-sessions`, () => errorBody(403, 'ip_not_allowed'))]), 'en')
+    await ip.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    expect(ip.text()).toContain('Your IP address is not allowed')
+  })
+})

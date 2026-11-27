@@ -95,12 +95,10 @@ describe('Détail d’un appareil', () => {
     expect(w.text()).toContain('Siège — Lyon')
     expect(w.get('[data-test="tab-general"]').element.tagName).toBe('A')
     expect(w.get('[data-test="tab-software"]').element.tagName).toBe('A')
-    for (const tab of ['desktop', 'files']) {
-      expect(w.get(`[data-test="tab-${tab}"]`).attributes('aria-disabled')).toBe('true')
-    }
-    expect(w.get('[data-test="tab-desktop"]').text()).toBe('Bureau')
-    // Sans leur capacité, Terminal, Scripts et Événements sont masqués (pas seulement désactivés).
-    for (const tab of ['terminal', 'scripts', 'events']) {
+    expect(w.get('[data-test="tab-files"]').attributes('aria-disabled')).toBe('true')
+    // Sans leur capacité, Bureau, Terminal, Scripts et Événements sont masqués (pas seulement
+    // désactivés).
+    for (const tab of ['desktop', 'terminal', 'scripts', 'events']) {
       expect(w.find(`[data-test="tab-${tab}"]`).exists()).toBe(false)
     }
   })
@@ -113,6 +111,7 @@ describe('Détail d’un appareil', () => {
     for (const tab of ['terminal', 'scripts', 'events']) {
       expect(w.get(`[data-test="tab-${tab}"]`).element.tagName).toBe('A')
     }
+    expect(w.find('[data-test="tab-desktop"]').exists()).toBe(false)
     expect(w.get('[data-test="tab-terminal"]').attributes('href')).toBe(`/devices/${M.id}/terminal`)
     expect(w.get('[data-test="tab-events"]').attributes('href')).toBe(`/devices/${M.id}/events`)
 
@@ -124,6 +123,23 @@ describe('Détail d’un appareil', () => {
     await waitFor(() => w2.find('[data-test="hostname"]').exists())
     expect(w2.find('[data-test="tab-terminal"]').exists()).toBe(true)
     expect(w2.find('[data-test="tab-events"]').exists()).toBe(false)
+  })
+
+  it('onglet Bureau actif avec la capacité « prise en main », sur Windows seulement', async () => {
+    h.capabilities.value = ['view_machines', 'remote_control']
+    h.client = api().client
+    const w = await mount(DevicePage, { route: `/devices/${M.id}` })
+    await waitFor(() => w.find('[data-test="hostname"]').exists())
+    expect(w.get('[data-test="tab-desktop"]').element.tagName).toBe('A')
+    expect(w.get('[data-test="tab-desktop"]').attributes('href')).toBe(`/devices/${M.id}/desktop`)
+    expect(w.get('[data-test="tab-desktop"]').text()).toBe('Bureau')
+
+    const fake = api()
+    fake.routes['GET /machines/{id}'] = () => ok({ ...M, os_family: 'linux' })
+    h.client = fake.client
+    const w2 = await mount(DevicePage, { route: `/devices/${M.id}` })
+    await waitFor(() => w2.find('[data-test="hostname"]').exists())
+    expect(w2.find('[data-test="tab-desktop"]').exists()).toBe(false)
   })
 
   it('onglet Terminal sans la capacité : refus affiché, aucune session ouverte', async () => {
