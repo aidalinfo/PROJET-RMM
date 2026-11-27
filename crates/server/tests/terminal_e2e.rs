@@ -128,8 +128,12 @@ impl Server {
             }
         });
 
-        let (agent_port, operator_port, relay_port) =
-            (free_port().await, free_port().await, free_port().await);
+        let (agent_port, operator_port, relay_port, packages_port) = (
+            free_port().await,
+            free_port().await,
+            free_port().await,
+            free_port().await,
+        );
         let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
         let vars: Vec<(&str, String)> = vec![
             ("DATABASE_URL", url),
@@ -138,6 +142,7 @@ impl Server {
             ("RMM_AGENT_LISTEN", format!("127.0.0.1:{agent_port}")),
             ("RMM_OPERATOR_LISTEN", format!("127.0.0.1:{operator_port}")),
             ("RMM_RELAY_LISTEN", format!("127.0.0.1:{relay_port}")),
+            ("RMM_PACKAGES_LISTEN", format!("127.0.0.1:{packages_port}")),
             (
                 "RMM_RELAY_PUBLIC_URL",
                 format!("wss://127.0.0.1:{relay_port}/relay"),

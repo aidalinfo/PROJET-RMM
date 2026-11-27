@@ -1,0 +1,1232 @@
+//! Lot 5 (CDC §6.2), critères 1 à 6, et P5 (§7.2) : le planificateur et le dépôt des binaires
+//! contre une vraie base, agents joués par [`common::FakeHub`], horloge injectée.
+//!
+//! Ces tests s'exécutent **l'un après l'autre** (`--test-threads=1` dans le job `rust-db`) : le
+//! planificateur parcourt les déploiements de toutes les organisations, et les mesures de
+//! simultanéité et de débit ne doivent pas être faussées par un test voisin.
+
+mod common;
+
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use common::*;
+use http_body_util::BodyExt;
+use rmm_protocol::ids::{AgentId, DeploymentId};
+use rmm_protocol::messages::{AgentMessage, ServerMessage};
+use rmm_protocol::package::{
+    InstallStatus, InstallUpdatesResult, PackageSource, UpdateInstallResult, WindowsUpdate,
+};
+use rmm_server_core::repo::deployments::{
+    DeploymentPayload, DeploymentStatus, DeploymentTargets, NewDeployment, TargetStatus,
+};
+use rmm_server_core::repo::maintenance::{NewMaintenanceWindow, WindowRule};
+use rmm_server_core::repo::packages::{NewPackage, NewPackageVersion, PackageKind};
+use rmm_server_core::{AgentEvent, Error, PageRequest};
+use rmm_server_tasks::{ArtifactService, ManualClock, SchedulerConfig, Throttle, artifact_router};
+use sha2::{Digest, Sha256};
+use time::OffsetDateTime;
+use time::macros::datetime;
+use tower::ServiceExt as _;
+
+/// 14 h à Paris (hiver, UTC+1).
+const AFTERNOON: OffsetDateTime = datetime!(2026-12-01 13:00 UTC);
+/// 22 h 30 à Paris.
+const EVENING: OffsetDateTime = datetime!(2026-12-01 21:30 UTC);
+
+fn page() -> PageRequest {
+    PageRequest::first(200)
+}
+
+fn clock_at(at: OffsetDateTime) -> Arc<ManualClock> {
+    Arc::new(ManualClock::new(at))
+}
+
+/// Ordres d'installation de paquet reçus par un agent.
+fn installs(hub: &FakeHub, agent: &AgentId) -> Vec<rmm_protocol::package::PackageInstall> {
+    hub.sent_to(agent)
+        .into_iter()
+        .filter_map(|m| match m {
+            ServerMessage::InstallPackage(order) => Some(order),
+            _ => None,
+        })
+        .collect()
+}
+
+async fn statuses(
+    db: &rmm_server_core::Database,
+    fleet: &Fleet,
+    id: DeploymentId,
+) -> HashMap<rmm_server_core::MachineId, TargetStatus> {
+    db.list_deployment_targets(&fleet.scope, id, page())
+        .await
+        .expect("cibles")
+        .items
+        .into_iter()
+        .map(|t| (t.machine_id, t.status))
+        .collect()
+}
+
+/// Chemin de l'URL d'un artefact, sans l'origine du dépôt.
+fn artifact_path(order: &rmm_protocol::package::PackageInstall) -> String {
+    match &order.source {
+        PackageSource::Msi { artifact } | PackageSource::Exe { artifact } => artifact
+            .url
+            .strip_prefix(BASE_URL)
+            .expect("URL sur le dépôt des binaires")
+            .to_owned(),
+        other => panic!("artefact attendu, obtenu {other:?}"),
+    }
+}
+
+async fn fetch(router: &axum::Router, path: &str, range: Option<&str>) -> (StatusCode, Vec<u8>) {
+    let mut request = Request::builder().uri(path);
+    if let Some(range) = range {
+        request = request.header("range", range);
+    }
+    let response = router
+        .clone()
+        .oneshot(request.body(Body::empty()).expect("requête"))
+        .await
+        .expect("réponse");
+    let status = response.status();
+    let body = response
+        .into_body()
+        .collect()
+        .await
+        .expect("corps")
+        .to_bytes()
+        .to_vec();
+    (status, body)
+}
+
+fn content(len: usize) -> Vec<u8> {
+    (0..len).map(|i| (i * 7 % 251) as u8).collect()
+}
+
+// ------------------------------------------------------------------ critères 1 et 2
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn critere_1_et_2_un_msi_deploye_sur_un_groupe_puis_relance_sans_reinstaller() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let fleet = fleet(&db, &hub, 3).await;
+    let bytes = content(4096);
+    let version = msi_package(&db, &fleet.scope, &store, "Agent 7-Zip", &bytes).await;
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            new_deployment(version.id, DeploymentTargets::Group(fleet.group.id)),
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    assert_eq!(deployment.counts.pending, 3);
+    assert_eq!(deployment.status, DeploymentStatus::Scheduled);
+
+    let report = scheduler.tick().await.expect("passage");
+    assert_eq!(report.dispatched, 3);
+    let sha: [u8; 32] = Sha256::digest(&bytes).into();
+    for (i, machine) in fleet.machines.iter().enumerate() {
+        let orders = installs(&hub, &fleet.agent(i));
+        assert_eq!(orders.len(), 1, "un ordre par machine");
+        let order = &orders[0];
+        assert_eq!(order.deployment_id, deployment.id);
+        assert_eq!(order.args, vec!["ALLUSERS=1".to_owned()]);
+        assert_eq!(order.success_exit_codes, vec![0, 3010]);
+        let PackageSource::Msi { artifact } = &order.source else {
+            panic!("MSI attendu : {:?}", order.source);
+        };
+        assert_eq!(artifact.size, 4096);
+        assert_eq!(artifact.sha256, sha);
+        assert!(
+            artifact.url.starts_with(&format!(
+                "{BASE_URL}/packages/{}/{}/",
+                deployment.id, machine.id
+            )),
+            "{}",
+            artifact.url
+        );
+    }
+
+    // Réussite, réussite avec redémarrage requis (3010), échec.
+    let outcomes = [
+        (success(), Some(0)),
+        (success(), Some(3010)),
+        (failure(), Some(1603)),
+    ];
+    for (i, (status, code)) in outcomes.into_iter().enumerate() {
+        let event = package_result(&fleet, i, deployment.id, status, code);
+        assert!(scheduler.handle_event(&event).await.expect("résultat"));
+    }
+    let targets = db
+        .list_deployment_targets(&fleet.scope, deployment.id, page())
+        .await
+        .expect("cibles")
+        .items;
+    let by_machine: HashMap<_, _> = targets.iter().map(|t| (t.machine_id, t)).collect();
+    let expected = [
+        (TargetStatus::Succeeded, Some(0)),
+        (TargetStatus::SucceededRebootRequired, Some(3010)),
+        (TargetStatus::Failed, Some(1603)),
+    ];
+    for (i, (status, code)) in expected.into_iter().enumerate() {
+        let target = by_machine[&fleet.machines[i].id];
+        assert_eq!(target.status, status, "machine {i}");
+        assert_eq!(target.exit_code, code, "machine {i}");
+        assert!(target.finished_at.is_some(), "date de fin, machine {i}");
+        assert!(target.log_tail.contains("journal"), "fin de journal");
+        assert_eq!(target.hostname, fleet.machines[i].hostname);
+    }
+    let done = db
+        .get_deployment(&fleet.scope, deployment.id)
+        .await
+        .expect("déploiement");
+    assert_eq!(done.status, DeploymentStatus::Completed);
+
+    // Critère 2 : la relance ne repart que sur la machine en échec.
+    let retried = db
+        .retry_deployment(&fleet.scope, deployment.id, None, clock.now_for_test())
+        .await
+        .expect("relance");
+    assert_eq!(retried, 1);
+    let report = scheduler.tick().await.expect("passage");
+    assert_eq!(report.dispatched, 1);
+    assert_eq!(installs(&hub, &fleet.agent(0)).len(), 1, "pas réinstallé");
+    assert_eq!(installs(&hub, &fleet.agent(1)).len(), 1, "pas réinstallé");
+    assert_eq!(installs(&hub, &fleet.agent(2)).len(), 2, "relancé");
+    let event = package_result(&fleet, 2, deployment.id, success(), Some(0));
+    assert!(scheduler.handle_event(&event).await.expect("résultat"));
+    let statuses = statuses(&db, &fleet, deployment.id).await;
+    assert!(statuses.values().all(|s| s.is_success()), "{statuses:?}");
+    // Un résultat en double est ignoré.
+    let duplicate = package_result(&fleet, 0, deployment.id, failure(), Some(1));
+    assert!(!scheduler.handle_event(&duplicate).await.expect("doublon"));
+    assert_eq!(
+        db.get_deployment(&fleet.scope, deployment.id)
+            .await
+            .expect("déploiement")
+            .status,
+        DeploymentStatus::Completed
+    );
+    // Rien à relancer : refus explicite.
+    assert!(matches!(
+        db.retry_deployment(&fleet.scope, deployment.id, None, clock.now_for_test())
+            .await,
+        Err(Error::Conflict(_))
+    ));
+    // Journal d'exécution : création, envois, résultats, relance, fin.
+    let events: Vec<String> = db
+        .list_deployment_events(&fleet.scope, deployment.id, page())
+        .await
+        .expect("journal")
+        .items
+        .into_iter()
+        .map(|e| e.kind)
+        .collect();
+    for kind in [
+        "created",
+        "dispatched",
+        "succeeded",
+        "failed",
+        "retried",
+        "completed",
+    ] {
+        assert!(
+            events.iter().any(|k| k == kind),
+            "{kind} absent de {events:?}"
+        );
+    }
+}
+
+// ------------------------------------------------------------------ critère 3
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn critere_3_programme_a_22_h_il_ne_demarre_pas_a_14_h() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let scheduler = scheduler(&db, &hub, &clock, config());
+
+    // Fenêtre de maintenance 22 h – 2 h, heure de Paris, tous les jours.
+    let windowed = fleet(&db, &hub, 2).await;
+    let version = msi_package(&db, &windowed.scope, &store, "Fenêtre", &content(64)).await;
+    let window = db
+        .create_maintenance_window(
+            &windowed.scope,
+            NewMaintenanceWindow {
+                name: "Nuit".into(),
+                rule: WindowRule {
+                    timezone: "Europe/Paris".into(),
+                    days_mask: 0x7f,
+                    start_minute: 22 * 60,
+                    duration_minutes: 4 * 60,
+                },
+            },
+        )
+        .await
+        .expect("fenêtre");
+    let by_window = db
+        .create_deployment(
+            &windowed.scope,
+            NewDeployment {
+                maintenance_window: Some(window.id),
+                ..new_deployment(version.id, DeploymentTargets::Group(windowed.group.id))
+            },
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement en fenêtre");
+
+    // Début programmé à 22 h (heure de Paris), sans fenêtre.
+    let scheduled = fleet(&db, &hub, 1).await;
+    let version_b = msi_package(&db, &scheduled.scope, &store, "Programmé", &content(64)).await;
+    let at_22h = db
+        .create_deployment(
+            &scheduled.scope,
+            NewDeployment {
+                start_at: Some(datetime!(2026-12-01 21:00 UTC)),
+                ..new_deployment(version_b.id, DeploymentTargets::Group(scheduled.group.id))
+            },
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement programmé");
+
+    // 14 h : rien ne part.
+    let report = scheduler.tick().await.expect("passage");
+    assert_eq!(report.dispatched, 0);
+    assert_eq!(hub.sent_count(), 0, "aucun ordre à 14 h");
+    for (fleet, id) in [(&windowed, by_window.id), (&scheduled, at_22h.id)] {
+        let deployment = db.get_deployment(&fleet.scope, id).await.expect("lecture");
+        assert_eq!(deployment.status, DeploymentStatus::Scheduled);
+        assert_eq!(deployment.counts.pending, deployment.counts.total());
+    }
+    // 21 h 59 : toujours rien.
+    clock.set(datetime!(2026-12-01 20:59 UTC));
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 0);
+
+    // 22 h 30 : les deux partent.
+    clock.set(EVENING);
+    let report = scheduler.tick().await.expect("passage");
+    assert_eq!(report.dispatched, 3);
+    assert_eq!(installs(&hub, &windowed.agent(0)).len(), 1);
+    assert_eq!(installs(&hub, &windowed.agent(1)).len(), 1);
+    assert_eq!(installs(&hub, &scheduled.agent(0)).len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_fenetre_fermee_ne_demarre_rien_de_plus_mais_laisse_finir_les_installations() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(EVENING);
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let fleet = fleet(&db, &hub, 2).await;
+    let version = msi_package(&db, &fleet.scope, &store, "Fenêtre courte", &content(64)).await;
+    let window = db
+        .create_maintenance_window(
+            &fleet.scope,
+            NewMaintenanceWindow {
+                name: "Courte".into(),
+                rule: WindowRule {
+                    timezone: "Europe/Paris".into(),
+                    days_mask: 0x7f,
+                    start_minute: 22 * 60,
+                    duration_minutes: 60,
+                },
+            },
+        )
+        .await
+        .expect("fenêtre");
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            NewDeployment {
+                maintenance_window: Some(window.id),
+                max_concurrency: Some(1),
+                ..new_deployment(version.id, DeploymentTargets::Group(fleet.group.id))
+            },
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
+    // 23 h 15 : la fenêtre est close ; le résultat de l'installation en cours est enregistré, mais
+    // la seconde machine attend la prochaine ouverture.
+    clock.set(datetime!(2026-12-01 22:15 UTC));
+    let first = fleet
+        .machines
+        .iter()
+        .position(|m| !installs(&hub, &m.agent_id).is_empty())
+        .expect("machine servie");
+    let event = package_result(&fleet, first, deployment.id, success(), Some(0));
+    assert!(scheduler.handle_event(&event).await.expect("résultat"));
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 0);
+    // Le lendemain à 22 h 10 : elle part.
+    clock.set(datetime!(2026-12-02 21:10 UTC));
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
+}
+
+// ------------------------------------------------------------------ critère 4
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn critere_4_les_correctifs_en_attente_sont_installes_sur_ordre() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let clock = clock_at(AFTERNOON);
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let fleet = fleet(&db, &hub, 2).await;
+    let update = |id: &str| WindowsUpdate {
+        update_id: id.into(),
+        revision: 200,
+        title: format!("Mise à jour cumulative {id}"),
+        kb_article_ids: vec!["5046617".into()],
+        classification: Some("Security Updates".into()),
+        severity: Some("Critical".into()),
+        size_bytes: Some(1 << 20),
+        is_downloaded: true,
+        reboot_required: true,
+    };
+    let m0 = fleet.machines[0].id;
+    db.store_pending_updates(
+        &fleet.scope,
+        m0,
+        &[update("upd-1"), update("upd-2")],
+        clock.now_for_test(),
+    )
+    .await
+    .expect("relevé");
+    // Relevé vide sur la seconde machine : « rien en attente », distinct de « jamais relevé ».
+    db.store_pending_updates(
+        &fleet.scope,
+        fleet.machines[1].id,
+        &[],
+        clock.now_for_test(),
+    )
+    .await
+    .expect("relevé vide");
+    let listed = db.pending_updates(&fleet.scope, m0).await.expect("liste");
+    assert_eq!(listed.updates.len(), 2);
+    assert!(listed.collected_at.is_some());
+    let empty = db
+        .pending_updates(&fleet.scope, fleet.machines[1].id)
+        .await
+        .expect("liste");
+    assert!(empty.updates.is_empty() && empty.collected_at.is_some());
+
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            NewDeployment {
+                name: "Correctifs de décembre".into(),
+                payload: DeploymentPayload::WindowsUpdates(Vec::new()),
+                targets: DeploymentTargets::Group(fleet.group.id),
+                start_at: None,
+                expires_at: None,
+                maintenance_window: None,
+                max_concurrency: None,
+                max_attempts: None,
+                timeout_secs: None,
+            },
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement de correctifs");
+    let report = scheduler.tick().await.expect("passage");
+    assert_eq!(
+        report.dispatched, 1,
+        "la machine sans correctif n'a rien à faire"
+    );
+    let orders: Vec<_> = hub
+        .sent_to(&fleet.agent(0))
+        .into_iter()
+        .filter_map(|m| match m {
+            ServerMessage::InstallWindowsUpdates(order) => Some(order),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(orders.len(), 1);
+    assert_eq!(orders[0].update_ids, vec!["upd-1", "upd-2"]);
+    assert_eq!(orders[0].deployment_id, deployment.id);
+
+    let event = AgentEvent {
+        org: fleet.org.clone(),
+        machine: m0,
+        agent: fleet.agent(0),
+        message: AgentMessage::WindowsUpdatesInstalled(InstallUpdatesResult {
+            deployment_id: deployment.id,
+            results: ["upd-1", "upd-2"]
+                .into_iter()
+                .map(|id| UpdateInstallResult {
+                    update_id: id.into(),
+                    status: InstallStatus::Succeeded {
+                        reboot_required: true,
+                    },
+                    hresult: Some(0),
+                })
+                .collect(),
+            reboot_required: true,
+            started_at: clock.now_for_test(),
+            duration_ms: 120_000,
+        }),
+    };
+    assert!(scheduler.handle_event(&event).await.expect("résultat"));
+    let statuses = statuses(&db, &fleet, deployment.id).await;
+    assert_eq!(statuses[&m0], TargetStatus::SucceededRebootRequired);
+    assert_eq!(statuses[&fleet.machines[1].id], TargetStatus::Succeeded);
+    let target = db
+        .get_deployment_target(&fleet.scope, deployment.id, m0)
+        .await
+        .expect("cible");
+    assert!(target.update_results.is_some());
+    assert!(
+        db.pending_updates(&fleet.scope, m0)
+            .await
+            .expect("liste")
+            .updates
+            .is_empty(),
+        "les correctifs installés ne sont plus en attente"
+    );
+    // L'installation est attribuée dans l'audit (S8).
+    let audit = db.list_audit(&fleet.scope, page()).await.expect("audit");
+    assert!(
+        audit
+            .items
+            .iter()
+            .any(|e| e.action == "windows_updates.install")
+    );
+}
+
+// ------------------------------------------------------------------ critère 5 / P5
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn critere_5_cent_machines_jamais_plus_de_n_installations_simultanees() {
+    const N: u32 = 10;
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let fleet = fleet(&db, &hub, 100).await;
+    let version = msi_package(&db, &fleet.scope, &store, "Cent postes", &content(1024)).await;
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            NewDeployment {
+                max_concurrency: Some(N),
+                ..new_deployment(version.id, DeploymentTargets::Group(fleet.group.id))
+            },
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    let index: HashMap<AgentId, usize> = (0..100).map(|i| (fleet.agent(i), i)).collect();
+    let mut answered = 0usize;
+    let mut max_in_flight = 0usize;
+    let mut rounds = 0;
+    let begin = Instant::now();
+    loop {
+        rounds += 1;
+        assert!(rounds <= 40, "le déploiement ne se termine pas");
+        scheduler.tick().await.expect("passage");
+        let sent = hub.sent();
+        let in_flight = sent.len() - answered;
+        let current = db
+            .get_deployment(&fleet.scope, deployment.id)
+            .await
+            .expect("lecture");
+        assert!(
+            in_flight <= N as usize && current.counts.running <= N,
+            "{in_flight} ordres sans réponse, {} en cours : plafond {N} dépassé",
+            current.counts.running
+        );
+        max_in_flight = max_in_flight.max(in_flight);
+        if current.status == DeploymentStatus::Completed {
+            break;
+        }
+        // Les agents répondent, avec des durées différentes : la moitié seulement à ce tour.
+        for (agent, _) in sent.iter().skip(answered).take(in_flight.div_ceil(2)) {
+            let event = package_result(&fleet, index[agent], deployment.id, success(), Some(0));
+            assert!(scheduler.handle_event(&event).await.expect("résultat"));
+            answered += 1;
+        }
+    }
+    let sent = hub.sent();
+    let distinct: HashSet<AgentId> = sent.iter().map(|(a, _)| *a).collect();
+    assert_eq!(sent.len(), 100, "une installation par machine, pas plus");
+    assert_eq!(distinct.len(), 100);
+    assert_eq!(
+        max_in_flight, N as usize,
+        "le plafond est atteint, jamais dépassé"
+    );
+    println!(
+        "P5 : 100 machines, simultanéité plafonnée à {N}, {rounds} passages, \
+         {:?} de planification",
+        begin.elapsed()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn critere_5_le_plafond_global_borne_tous_les_deploiements_ensemble() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let already =
+        u32::try_from(db.scheduler_running_targets().await.expect("compte")).expect("compte");
+    let scheduler = scheduler(
+        &db,
+        &hub,
+        &clock,
+        SchedulerConfig {
+            max_running: already + 4,
+            ..config()
+        },
+    );
+    let mut fleets = Vec::new();
+    for name in ["Global A", "Global B"] {
+        let fleet = fleet(&db, &hub, 6).await;
+        let version = msi_package(&db, &fleet.scope, &store, name, &content(64)).await;
+        db.create_deployment(
+            &fleet.scope,
+            new_deployment(version.id, DeploymentTargets::Group(fleet.group.id)),
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+        fleets.push(fleet);
+    }
+    let report = scheduler.tick().await.expect("passage");
+    assert_eq!(report.dispatched, 4);
+    assert_eq!(hub.sent_count(), 4);
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn critere_5_le_debit_de_telechargement_est_plafonne_et_mesure() {
+    const RATE: u64 = 1024 * 1024;
+    const SIZE: usize = 256 * 1024;
+    const MACHINES: usize = 8;
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let fleet = fleet(&db, &hub, MACHINES).await;
+    let bytes = content(SIZE);
+    let version = msi_package(&db, &fleet.scope, &store, "Débit", &bytes).await;
+    db.create_deployment(
+        &fleet.scope,
+        new_deployment(version.id, DeploymentTargets::Group(fleet.group.id)),
+        clock.now_for_test(),
+    )
+    .await
+    .expect("déploiement");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 8);
+    let router = artifact_router(Arc::new(ArtifactService::new(
+        db.clone(),
+        store.clone(),
+        Arc::new(Throttle::new(RATE)),
+        clock.clone(),
+    )));
+    let paths: Vec<String> = (0..MACHINES)
+        .map(|i| artifact_path(&installs(&hub, &fleet.agent(i))[0]))
+        .collect();
+    let begin = Instant::now();
+    let mut downloads = Vec::new();
+    for path in paths {
+        let router = router.clone();
+        downloads.push(tokio::spawn(
+            async move { fetch(&router, &path, None).await },
+        ));
+    }
+    let mut total = 0usize;
+    for download in downloads {
+        let (status, body) = download.await.expect("téléchargement");
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body, bytes);
+        total += body.len();
+    }
+    let elapsed = begin.elapsed();
+    let measured = total as f64 / elapsed.as_secs_f64();
+    println!(
+        "P5 : {MACHINES} téléchargements simultanés, {total} octets en {elapsed:?}, \
+         débit mesuré {measured:.0} o/s pour un plafond de {RATE} o/s"
+    );
+    // Le premier morceau part sans attendre : borne inférieure (total − 64 Kio) / débit.
+    let floor = Duration::from_secs_f64((total - 64 * 1024) as f64 / RATE as f64);
+    assert!(
+        elapsed >= floor,
+        "{elapsed:?} < {floor:?} : débit non plafonné"
+    );
+    assert!(
+        measured <= RATE as f64 * 1.1,
+        "débit {measured:.0} o/s au-dessus du plafond"
+    );
+    assert!(elapsed < Duration::from_secs(20), "{elapsed:?}");
+}
+
+// ------------------------------------------------------------------ critère 6
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn critere_6_retirer_un_paquet_ne_casse_pas_l_historique() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let fleet = fleet(&db, &hub, 1).await;
+    let bytes = content(512);
+    let version = msi_package(&db, &fleet.scope, &store, "Ancien logiciel", &bytes).await;
+    let sha: [u8; 32] = Sha256::digest(&bytes).into();
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            new_deployment(version.id, DeploymentTargets::Group(fleet.group.id)),
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    // Retrait refusé tant que le déploiement est actif.
+    assert!(matches!(
+        db.retire_package(&fleet.scope, version.package_id).await,
+        Err(Error::Conflict(_))
+    ));
+    scheduler.tick().await.expect("passage");
+    let event = package_result(&fleet, 0, deployment.id, success(), Some(0));
+    assert!(scheduler.handle_event(&event).await.expect("résultat"));
+
+    let files = db
+        .retire_package(&fleet.scope, version.package_id)
+        .await
+        .expect("retrait");
+    assert_eq!(files, vec![sha]);
+    assert!(!db.package_file_in_use(&sha).await.expect("usage"));
+    store.remove(&sha).await.expect("suppression du fichier");
+
+    // L'historique reste lisible : nom, version, empreinte, état par machine.
+    let history = db
+        .get_deployment(&fleet.scope, deployment.id)
+        .await
+        .expect("historique");
+    let package = history.package.expect("copie du paquet");
+    assert_eq!(package.name, "Ancien logiciel");
+    assert_eq!(package.version, "1.0.0");
+    assert_eq!(package.sha256, Some(sha));
+    assert_eq!(history.counts.succeeded, 1);
+    assert!(
+        db.list_deployments(&fleet.scope, page())
+            .await
+            .expect("liste")
+            .items
+            .iter()
+            .any(|d| d.id == deployment.id)
+    );
+    let retired = db
+        .get_package_version(&fleet.scope, version.id)
+        .await
+        .expect("version retirée");
+    assert!(retired.retired_at.is_some() && !retired.is_ready());
+    assert!(
+        db.list_packages(&fleet.scope, false, page())
+            .await
+            .expect("paquets")
+            .items
+            .is_empty()
+    );
+    assert_eq!(
+        db.list_packages(&fleet.scope, true, page())
+            .await
+            .expect("paquets")
+            .items
+            .len(),
+        1
+    );
+    // Le quota ne compte plus le fichier retiré, et on ne redéploie pas une version retirée.
+    assert_eq!(db.package_bytes_used(&fleet.scope).await.expect("quota"), 0);
+    assert!(matches!(
+        db.create_deployment(
+            &fleet.scope,
+            new_deployment(version.id, DeploymentTargets::Group(fleet.group.id)),
+            clock.now_for_test(),
+        )
+        .await,
+        Err(Error::Invalid(_))
+    ));
+    // Le nom est libre pour un nouveau paquet.
+    db.create_package(
+        &fleet.scope,
+        NewPackage {
+            name: "Ancien logiciel".into(),
+            description: String::new(),
+        },
+    )
+    .await
+    .expect("nom réutilisable");
+}
+
+// ------------------------------------------------------------------ hors ligne, relance, reprise
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_machine_hors_ligne_est_servie_a_son_retour_ou_marquee_hors_ligne_a_l_echeance() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let fleet = fleet(&db, &hub, 3).await;
+    hub.set_online(fleet.agent(1), false);
+    hub.set_online(fleet.agent(2), false);
+    let version = msi_package(&db, &fleet.scope, &store, "Hors ligne", &content(64)).await;
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            NewDeployment {
+                expires_at: Some(AFTERNOON + time::Duration::hours(2)),
+                ..new_deployment(version.id, DeploymentTargets::Group(fleet.group.id))
+            },
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 0);
+    // Une machine revient : elle est servie.
+    // (avant l'échéance de résultat de la première : délai 600 s + marge 600 s)
+    clock.advance(time::Duration::minutes(5));
+    hub.set_online(fleet.agent(1), true);
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
+    assert_eq!(installs(&hub, &fleet.agent(1)).len(), 1);
+    for i in [0, 1] {
+        let event = package_result(&fleet, i, deployment.id, success(), Some(0));
+        assert!(scheduler.handle_event(&event).await.expect("résultat"));
+    }
+    // L'autre ne revient pas avant l'échéance : état explicite `offline`.
+    clock.advance(time::Duration::hours(2));
+    let report = scheduler.tick().await.expect("passage");
+    assert!(report.expired >= 1);
+    let target = db
+        .get_deployment_target(&fleet.scope, deployment.id, fleet.machines[2].id)
+        .await
+        .expect("cible");
+    assert_eq!(target.status, TargetStatus::Offline);
+    assert!(target.failure_reason.is_some());
+    assert!(installs(&hub, &fleet.agent(2)).is_empty());
+    assert_eq!(
+        db.get_deployment(&fleet.scope, deployment.id)
+            .await
+            .expect("lecture")
+            .status,
+        DeploymentStatus::Completed
+    );
+    // Relance : la machine hors ligne repart, les autres non.
+    hub.set_online(fleet.agent(2), true);
+    assert_eq!(
+        db.retry_deployment(&fleet.scope, deployment.id, None, clock.now_for_test())
+            .await
+            .expect("relance"),
+        1
+    );
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
+    assert_eq!(installs(&hub, &fleet.agent(0)).len(), 1);
+    assert_eq!(installs(&hub, &fleet.agent(2)).len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_redemarrage_du_planificateur_ne_renvoie_rien_et_l_echeance_clot_les_silences() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let fleet = fleet(&db, &hub, 3).await;
+    let version = msi_package(&db, &fleet.scope, &store, "Reprise", &content(64)).await;
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            NewDeployment {
+                max_attempts: Some(2),
+                ..new_deployment(version.id, DeploymentTargets::Group(fleet.group.id))
+            },
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    {
+        let before = scheduler(&db, &hub, &clock, config());
+        assert_eq!(before.tick().await.expect("passage").dispatched, 3);
+    }
+    // « Redémarrage » : un nouveau planificateur sur la même base.
+    let after = scheduler(&db, &hub, &clock, config());
+    assert_eq!(after.tick().await.expect("passage").dispatched, 0);
+    assert_eq!(hub.sent_count(), 3, "aucun double envoi");
+    // Les résultats des installations lancées avant le redémarrage sont repris.
+    let event = package_result(&fleet, 0, deployment.id, success(), Some(0));
+    assert!(after.handle_event(&event).await.expect("résultat"));
+    // Échec avec une tentative restante : relancé automatiquement au passage suivant.
+    let event = package_result(&fleet, 1, deployment.id, failure(), Some(1603));
+    assert!(after.handle_event(&event).await.expect("résultat"));
+    assert_eq!(after.tick().await.expect("passage").dispatched, 1);
+    assert_eq!(installs(&hub, &fleet.agent(1)).len(), 2);
+    let event = package_result(&fleet, 1, deployment.id, success(), Some(0));
+    assert!(after.handle_event(&event).await.expect("résultat"));
+    let target = db
+        .get_deployment_target(&fleet.scope, deployment.id, fleet.machines[1].id)
+        .await
+        .expect("cible");
+    assert_eq!(target.status, TargetStatus::Succeeded);
+    assert_eq!(target.attempts, 2);
+
+    // La machine 2 ne répond jamais : à l'échéance (délai + marge), échec explicite et nouvelle
+    // tentative ; puis échec définitif.
+    clock.advance(time::Duration::seconds(600 + 600 + 1));
+    let report = after.tick().await.expect("passage");
+    assert!(report.overdue >= 1);
+    assert_eq!(
+        installs(&hub, &fleet.agent(2)).len(),
+        2,
+        "seconde tentative"
+    );
+    clock.advance(time::Duration::seconds(600 + 600 + 1));
+    after.tick().await.expect("passage");
+    let target = db
+        .get_deployment_target(&fleet.scope, deployment.id, fleet.machines[2].id)
+        .await
+        .expect("cible");
+    assert_eq!(target.status, TargetStatus::Failed);
+    assert_eq!(
+        target.failure_reason.as_deref(),
+        Some("aucun résultat de l'agent dans le délai")
+    );
+    assert_eq!(
+        installs(&hub, &fleet.agent(2)).len(),
+        2,
+        "pas de troisième envoi"
+    );
+    // Le résultat tardif d'une installation close est ignoré.
+    let late = package_result(&fleet, 2, deployment.id, success(), Some(0));
+    assert!(!after.handle_event(&late).await.expect("tardif"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_agent_ne_rapporte_que_pour_sa_machine_et_son_organisation() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let a = fleet(&db, &hub, 1).await;
+    let b = fleet(&db, &hub, 1).await;
+    let version = msi_package(&db, &a.scope, &store, "Cloisonné", &content(64)).await;
+    let deployment = db
+        .create_deployment(
+            &a.scope,
+            new_deployment(version.id, DeploymentTargets::Group(a.group.id)),
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
+    let genuine = package_result(&a, 0, deployment.id, success(), Some(0));
+    // Un agent de B, dans son organisation, qui cite le déploiement de A.
+    let from_b = AgentEvent {
+        org: b.org.clone(),
+        machine: b.machines[0].id,
+        agent: b.agent(0),
+        ..genuine.clone()
+    };
+    assert!(!scheduler.handle_event(&from_b).await.expect("ignoré"));
+    // L'agent de B qui prétend parler pour la machine de A.
+    let spoofed = AgentEvent {
+        agent: b.agent(0),
+        ..genuine.clone()
+    };
+    assert!(!scheduler.handle_event(&spoofed).await.expect("ignoré"));
+    let target = db
+        .get_deployment_target(&a.scope, deployment.id, a.machines[0].id)
+        .await
+        .expect("cible");
+    assert_eq!(target.status, TargetStatus::Running);
+    assert!(scheduler.handle_event(&genuine).await.expect("résultat"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_paquet_winget_part_par_identifiant_sans_fichier_ni_jeton() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let clock = clock_at(AFTERNOON);
+    // Pas d'URL du dépôt : winget n'en a pas besoin.
+    let scheduler = scheduler(
+        &db,
+        &hub,
+        &clock,
+        SchedulerConfig {
+            artifact_base_url: None,
+            ..config()
+        },
+    );
+    let fleet = fleet(&db, &hub, 1).await;
+    let package = db
+        .create_package(
+            &fleet.scope,
+            NewPackage {
+                name: "7-Zip".into(),
+                description: "par winget".into(),
+            },
+        )
+        .await
+        .expect("paquet");
+    let version = db
+        .create_package_version(
+            &fleet.scope,
+            package.id,
+            NewPackageVersion {
+                version: "24.08".into(),
+                kind: PackageKind::Winget,
+                install_args: Vec::new(),
+                success_exit_codes: Vec::new(),
+                timeout_secs: None,
+                winget_id: Some("7zip.7zip".into()),
+                winget_version: Some("24.08".into()),
+            },
+        )
+        .await
+        .expect("version winget");
+    assert!(version.is_ready());
+    db.create_deployment(
+        &fleet.scope,
+        new_deployment(
+            version.id,
+            DeploymentTargets::Machines(vec![fleet.machines[0].id]),
+        ),
+        clock.now_for_test(),
+    )
+    .await
+    .expect("déploiement");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
+    let order = &installs(&hub, &fleet.agent(0))[0];
+    assert_eq!(
+        order.source,
+        PackageSource::Winget {
+            id: "7zip.7zip".into(),
+            version: Some("24.08".into())
+        }
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn sans_url_du_depot_un_msi_echoue_explicitement() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let scheduler = scheduler(
+        &db,
+        &hub,
+        &clock,
+        SchedulerConfig {
+            artifact_base_url: None,
+            ..config()
+        },
+    );
+    let fleet = fleet(&db, &hub, 1).await;
+    let version = msi_package(&db, &fleet.scope, &store, "Sans dépôt", &content(64)).await;
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            new_deployment(version.id, DeploymentTargets::Group(fleet.group.id)),
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 0);
+    let target = db
+        .get_deployment_target(&fleet.scope, deployment.id, fleet.machines[0].id)
+        .await
+        .expect("cible");
+    assert_eq!(target.status, TargetStatus::Failed);
+    assert!(
+        target
+            .failure_reason
+            .as_deref()
+            .is_some_and(|r| r.contains("RMM_PACKAGES_PUBLIC_URL"))
+    );
+}
+
+// ------------------------------------------------------------------ téléchargement
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn le_jeton_de_telechargement_ne_sert_que_sa_machine_pendant_l_installation() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let fleet = fleet(&db, &hub, 2).await;
+    let bytes = content(200_000);
+    let version = msi_package(&db, &fleet.scope, &store, "Téléchargé", &bytes).await;
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            new_deployment(version.id, DeploymentTargets::Group(fleet.group.id)),
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 2);
+    let router = artifact_router(Arc::new(ArtifactService::new(
+        db.clone(),
+        store.clone(),
+        Arc::new(Throttle::new(0)),
+        clock.clone(),
+    )));
+    let path0 = artifact_path(&installs(&hub, &fleet.agent(0))[0]);
+    let path1 = artifact_path(&installs(&hub, &fleet.agent(1))[0]);
+    let token0 = path0.rsplit('/').next().expect("jeton").to_owned();
+
+    // Le fichier entier, puis une reprise.
+    let (status, body) = fetch(&router, &path0, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, bytes);
+    let (status, body) = fetch(&router, &path0, Some("bytes=100000-")).await;
+    assert_eq!(status, StatusCode::PARTIAL_CONTENT);
+    assert_eq!(body, bytes[100_000..]);
+    let (status, _) = fetch(&router, &path0, Some("bytes=999999-")).await;
+    assert_eq!(status, StatusCode::RANGE_NOT_SATISFIABLE);
+
+    // Le jeton de la machine 0 présenté pour la machine 1, ou pour un autre déploiement : refusé.
+    let other_machine = format!(
+        "/packages/{}/{}/{token0}",
+        deployment.id, fleet.machines[1].id
+    );
+    assert_eq!(
+        fetch(&router, &other_machine, None).await.0,
+        StatusCode::FORBIDDEN
+    );
+    let other_deployment = format!(
+        "/packages/{}/{}/{token0}",
+        DeploymentId::new_random(),
+        fleet.machines[0].id
+    );
+    assert_eq!(
+        fetch(&router, &other_deployment, None).await.0,
+        StatusCode::FORBIDDEN
+    );
+    // Jeton inconnu, mal formé, absent : refusé. Pas d'accès anonyme au dépôt.
+    let unknown = format!(
+        "/packages/{}/{}/{}",
+        deployment.id,
+        fleet.machines[0].id,
+        "A".repeat(43)
+    );
+    assert_eq!(
+        fetch(&router, &unknown, None).await.0,
+        StatusCode::FORBIDDEN
+    );
+    let malformed = format!("/packages/{}/{}/x%2Fy", deployment.id, fleet.machines[0].id);
+    assert_eq!(
+        fetch(&router, &malformed, None).await.0,
+        StatusCode::FORBIDDEN
+    );
+    let anonymous = format!("/packages/{}/{}", deployment.id, fleet.machines[0].id);
+    assert_ne!(fetch(&router, &anonymous, None).await.0, StatusCode::OK);
+
+    // Installation finie (machine 1) : son jeton ne sert plus.
+    let event = package_result(&fleet, 1, deployment.id, success(), Some(0));
+    assert!(scheduler.handle_event(&event).await.expect("résultat"));
+    assert_eq!(fetch(&router, &path1, None).await.0, StatusCode::FORBIDDEN);
+
+    // Jeton expiré (échéance passée, avant même le passage du planificateur) : refusé.
+    clock.advance(time::Duration::seconds(600 + 600 + 1));
+    assert_eq!(fetch(&router, &path0, None).await.0, StatusCode::FORBIDDEN);
+}
+
+// ------------------------------------------------------------------ boucle
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn la_boucle_envoie_et_consomme_les_resultats_du_flux_des_agents() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let scheduler = Arc::new(scheduler(
+        &db,
+        &hub,
+        &clock,
+        SchedulerConfig {
+            tick: Duration::from_millis(100),
+            ..config()
+        },
+    ));
+    let fleet = fleet(&db, &hub, 1).await;
+    let version = msi_package(&db, &fleet.scope, &store, "Boucle", &content(64)).await;
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            new_deployment(version.id, DeploymentTargets::Group(fleet.group.id)),
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    let shutdown = tokio_util::sync::CancellationToken::new();
+    let task = tokio::spawn(Arc::clone(&scheduler).run(shutdown.clone()));
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while installs(&hub, &fleet.agent(0)).is_empty() {
+        assert!(
+            Instant::now() < deadline,
+            "aucun ordre envoyé par la boucle"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    hub.emit(package_result(&fleet, 0, deployment.id, success(), Some(0)));
+    loop {
+        let status = db
+            .get_deployment(&fleet.scope, deployment.id)
+            .await
+            .expect("lecture")
+            .status;
+        if status == DeploymentStatus::Completed {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "résultat non consommé par la boucle"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    shutdown.cancel();
+    task.await.expect("arrêt de la boucle");
+}
+
+/// Lecture de l'horloge de test (évite d'importer le trait dans chaque test).
+trait NowForTest {
+    fn now_for_test(&self) -> OffsetDateTime;
+}
+
+impl NowForTest for Arc<ManualClock> {
+    fn now_for_test(&self) -> OffsetDateTime {
+        rmm_server_tasks::Clock::now(self.as_ref())
+    }
+}

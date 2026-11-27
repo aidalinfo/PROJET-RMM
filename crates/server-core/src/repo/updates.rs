@@ -1,0 +1,162 @@
+//! Correctifs Windows en attente, par machine (lot 5 critère 4) : dernier relevé rapporté par
+//! l'agent (`ListWindowsUpdates`), remplacé en entier à chaque relevé.
+
+use rmm_protocol::package::WindowsUpdate;
+use serde_json::json;
+use time::OffsetDateTime;
+
+use crate::audit::AuditEvent;
+use crate::db::Database;
+use crate::error::{Error, Result};
+use crate::ids::MachineId;
+use crate::scope::OrgScope;
+
+/// Nombre maximal de correctifs conservés par relevé.
+pub const MAX_UPDATES_PER_MACHINE: usize = 1_000;
+
+/// Relevé des correctifs en attente d'une machine.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingUpdates {
+    pub machine_id: MachineId,
+    /// Date du relevé ; `None` si la machine n'a jamais été interrogée.
+    pub collected_at: Option<OffsetDateTime>,
+    pub updates: Vec<WindowsUpdate>,
+}
+
+#[derive(sqlx::FromRow)]
+struct UpdateRow {
+    update_id: String,
+    revision: i32,
+    title: String,
+    kb_article_ids: Vec<String>,
+    classification: Option<String>,
+    severity: Option<String>,
+    size_bytes: Option<i64>,
+    is_downloaded: bool,
+    reboot_required: bool,
+}
+
+fn bounded(text: &str, max: usize) -> String {
+    text.chars().filter(|c| !c.is_control()).take(max).collect()
+}
+
+impl Database {
+    /// Remplace le relevé des correctifs en attente d'une machine de l'organisation.
+    pub async fn store_pending_updates(
+        &self,
+        scope: &OrgScope,
+        machine: MachineId,
+        updates: &[WindowsUpdate],
+        collected_at: OffsetDateTime,
+    ) -> Result<()> {
+        if updates.len() > MAX_UPDATES_PER_MACHINE {
+            return Err(Error::Invalid(format!(
+                "{MAX_UPDATES_PER_MACHINE} correctifs au plus par relevé"
+            )));
+        }
+        let mut tx = self.begin_write(scope).await?;
+        let known = sqlx::query(
+            "UPDATE rmm.machines SET updates_scanned_at = $3 WHERE organization_id = $1 AND id = $2",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(machine.0)
+        .bind(collected_at)
+        .execute(tx.conn())
+        .await?;
+        if known.rows_affected() == 0 {
+            return Err(Error::NotFound);
+        }
+        sqlx::query(
+            "DELETE FROM rmm.machine_pending_updates WHERE organization_id = $1 AND machine_id = $2",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(machine.0)
+        .execute(tx.conn())
+        .await?;
+        let mut seen = std::collections::HashSet::new();
+        for update in updates {
+            let update_id = bounded(&update.update_id, 200);
+            if update_id.is_empty() || !seen.insert(update_id.clone()) {
+                continue;
+            }
+            sqlx::query(
+                "INSERT INTO rmm.machine_pending_updates (machine_id, organization_id, update_id, \
+                 revision, title, kb_article_ids, classification, severity, size_bytes, \
+                 is_downloaded, reboot_required, collected_at) \
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+            )
+            .bind(machine.0)
+            .bind(scope.org_id().as_str())
+            .bind(&update_id)
+            .bind(i32::try_from(update.revision).unwrap_or(i32::MAX))
+            .bind(bounded(&update.title, 1000))
+            .bind(
+                update
+                    .kb_article_ids
+                    .iter()
+                    .take(32)
+                    .map(|kb| bounded(kb, 50))
+                    .collect::<Vec<_>>(),
+            )
+            .bind(update.classification.as_deref().map(|c| bounded(c, 200)))
+            .bind(update.severity.as_deref().map(|s| bounded(s, 100)))
+            .bind(update.size_bytes.and_then(|s| i64::try_from(s).ok()))
+            .bind(update.is_downloaded)
+            .bind(update.reboot_required)
+            .bind(collected_at)
+            .execute(tx.conn())
+            .await?;
+        }
+        tx.commit(
+            AuditEvent::new("windows_updates.scan")
+                .target("machine", machine)
+                .details(json!({ "pending": seen.len() })),
+        )
+        .await
+    }
+
+    /// Dernier relevé des correctifs en attente d'une machine de l'organisation.
+    pub async fn pending_updates(
+        &self,
+        scope: &OrgScope,
+        machine: MachineId,
+    ) -> Result<PendingUpdates> {
+        let scanned: Option<Option<OffsetDateTime>> = sqlx::query_scalar(
+            "SELECT updates_scanned_at FROM rmm.machines WHERE organization_id = $1 AND id = $2",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(machine.0)
+        .fetch_optional(self.pool())
+        .await?;
+        let collected_at = scanned.ok_or(Error::NotFound)?;
+        let rows: Vec<UpdateRow> = sqlx::query_as(
+            "SELECT update_id, revision, title, kb_article_ids, classification, severity, \
+             size_bytes, is_downloaded, reboot_required \
+             FROM rmm.machine_pending_updates WHERE organization_id = $1 AND machine_id = $2 \
+             ORDER BY title, update_id",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(machine.0)
+        .fetch_all(self.pool())
+        .await?;
+        let updates = rows
+            .into_iter()
+            .map(|row| WindowsUpdate {
+                update_id: row.update_id,
+                revision: u32::try_from(row.revision).unwrap_or(0),
+                title: row.title,
+                kb_article_ids: row.kb_article_ids,
+                classification: row.classification,
+                severity: row.severity,
+                size_bytes: row.size_bytes.and_then(|s| u64::try_from(s).ok()),
+                is_downloaded: row.is_downloaded,
+                reboot_required: row.reboot_required,
+            })
+            .collect();
+        Ok(PendingUpdates {
+            machine_id: machine,
+            collected_at,
+            updates,
+        })
+    }
+}

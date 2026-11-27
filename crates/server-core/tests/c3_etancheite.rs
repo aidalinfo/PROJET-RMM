@@ -12,28 +12,48 @@ use std::net::IpAddr;
 
 use common::*;
 use rmm_protocol::command::{CommandFinished, CommandStatus, ExecContext, OutputStream, Shell};
+use rmm_protocol::ids::{AgentId, DeploymentId};
+use rmm_protocol::package::WindowsUpdate;
 use rmm_server_core::ip::IpDecision;
 use rmm_server_core::repo::commands::NewCommandJob;
+use rmm_server_core::repo::deployments::{
+    DeploymentPayload, DeploymentTargets, NewDeployment, TargetClaim, TargetOutcome,
+};
 use rmm_server_core::repo::enrollment::NewEnrollmentToken;
 use rmm_server_core::repo::groups::{ConsentMode, GroupUpdate};
 use rmm_server_core::repo::ip_allowlist::{IpEntryUpdate, NewIpEntry};
 use rmm_server_core::repo::machines::{MachineFilter, MachineStatus};
+use rmm_server_core::repo::maintenance::{
+    MaintenanceWindowUpdate, NewMaintenanceWindow, WindowRule,
+};
+use rmm_server_core::repo::packages::{NewPackage, NewPackageVersion, PackageKind, PackageUpdate};
 use rmm_server_core::repo::scripts::{NewScript, ScriptUpdate};
-use rmm_server_core::{AuditEvent, OrgRole, PageRequest};
+use rmm_server_core::store::StoredFile;
+use rmm_server_core::{
+    AuditEvent, Database, MachineId, MaintenanceWindowId, OrgRole, OrgScope, PackageId,
+    PackageVersionId, PageRequest,
+};
 use time::{Duration, OffsetDateTime};
 
 /// Tables couvertes par le test C3. Le méta-test exige que ce soit exactement les tables du schéma
 /// `rmm` qui portent `organization_id`.
-const C3_TABLES: [&str; 10] = [
+const C3_TABLES: [&str; 17] = [
     "audit_log",
     "command_jobs",
     "command_results",
+    "deployment_events",
+    "deployment_targets",
+    "deployments",
     "enrollment_tokens",
     "ip_allowlist_entries",
     "machine_groups",
     "machine_inventories",
+    "machine_pending_updates",
     "machine_software",
     "machines",
+    "maintenance_windows",
+    "package_versions",
+    "packages",
     "scripts",
 ];
 
@@ -389,6 +409,17 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
     );
     covered.insert("ip_allowlist_entries");
 
+    // --- Lot 5 : paquets, versions, fenêtres, déploiements, cibles, journal, correctifs.
+    let lot5_b = lot5_resources_of_b(&db, &b, machine_b).await;
+    lot5_a_reaches_nothing_of_b(
+        &db,
+        (&a, &agent_a.scope),
+        (machine_a, machine_b),
+        &lot5_b,
+        &mut covered,
+    )
+    .await;
+
     // --- audit_log (C5) : A ne voit aucune entrée de B, même celles qui citent ses ressources.
     db.record_audit(&b, AuditEvent::new("test.b_only"))
         .await
@@ -404,6 +435,10 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         script_b.id.to_string(),
         job_b.id.to_string(),
         ip_b.id.to_string(),
+        lot5_b.package.to_string(),
+        lot5_b.version.to_string(),
+        lot5_b.window.to_string(),
+        lot5_b.deployment.to_string(),
     ];
     assert!(
         audit_a
@@ -453,6 +488,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
 
     // Un utilisateur de A, quel que soit son rôle, n'a pas plus d'accès : le cloisonnement ne dépend
     // pas des droits.
+    lot5_b_is_intact(&db, &b, machine_b, &lot5_b).await;
     let admin_a = user_scope(&org_a, OrgRole::Admin);
     assert_not_found(
         db.get_machine(&admin_a, machine_b).await,
@@ -486,5 +522,422 @@ async fn c3_meta_toute_table_avec_organization_id_est_couverte_par_le_test() {
     assert_eq!(
         all, scoped,
         "une table du schéma rmm n'a pas de colonne organization_id"
+    );
+}
+
+/// Ressources du lot 5 créées dans B.
+struct Lot5B {
+    package: PackageId,
+    version: PackageVersionId,
+    window: MaintenanceWindowId,
+    deployment: DeploymentId,
+}
+
+fn windows_update(id: &str) -> WindowsUpdate {
+    WindowsUpdate {
+        update_id: id.into(),
+        revision: 1,
+        title: format!("Correctif {id}"),
+        kb_article_ids: vec!["5040000".into()],
+        classification: Some("Security Updates".into()),
+        severity: Some("Critical".into()),
+        size_bytes: Some(1024),
+        is_downloaded: false,
+        reboot_required: true,
+    }
+}
+
+fn package_deployment(
+    version: PackageVersionId,
+    machines: Vec<MachineId>,
+    window: Option<MaintenanceWindowId>,
+) -> NewDeployment {
+    NewDeployment {
+        name: "Déploiement".into(),
+        payload: DeploymentPayload::Package(version),
+        targets: DeploymentTargets::Machines(machines),
+        start_at: None,
+        expires_at: None,
+        maintenance_window: window,
+        max_concurrency: None,
+        max_attempts: None,
+        timeout_secs: None,
+    }
+}
+
+async fn lot5_resources_of_b(db: &Database, b: &OrgScope, machine_b: MachineId) -> Lot5B {
+    let now = OffsetDateTime::now_utc();
+    let package = db
+        .create_package(
+            b,
+            NewPackage {
+                name: "Paquet Bravo".into(),
+                description: String::new(),
+            },
+        )
+        .await
+        .expect("paquet B");
+    let version = db
+        .create_package_version(
+            b,
+            package.id,
+            NewPackageVersion {
+                version: "1.0".into(),
+                kind: PackageKind::Msi,
+                install_args: Vec::new(),
+                success_exit_codes: Vec::new(),
+                timeout_secs: None,
+                winget_id: None,
+                winget_version: None,
+            },
+        )
+        .await
+        .expect("version B");
+    db.attach_package_file(
+        b,
+        version.id,
+        "bravo.msi",
+        StoredFile {
+            sha256: [0xb0; 32],
+            size: 10,
+        },
+        1 << 30,
+    )
+    .await
+    .expect("fichier B");
+    let window = db
+        .create_maintenance_window(
+            b,
+            NewMaintenanceWindow {
+                name: "Nuit Bravo".into(),
+                rule: WindowRule {
+                    timezone: "Europe/Paris".into(),
+                    days_mask: 0x7f,
+                    start_minute: 22 * 60,
+                    duration_minutes: 240,
+                },
+            },
+        )
+        .await
+        .expect("fenêtre B");
+    let deployment = db
+        .create_deployment(
+            b,
+            package_deployment(version.id, vec![machine_b], Some(window.id)),
+            now,
+        )
+        .await
+        .expect("déploiement B");
+    db.store_pending_updates(b, machine_b, &[windows_update("upd-b")], now)
+        .await
+        .expect("correctifs B");
+    Lot5B {
+        package: package.id,
+        version: version.id,
+        window: window.id,
+        deployment: deployment.id,
+    }
+}
+
+/// `scopes` : propriétaire de A et agent de A ; `machines` : machine de A et machine de B.
+async fn lot5_a_reaches_nothing_of_b(
+    db: &Database,
+    (a, agent_a): (&OrgScope, &OrgScope),
+    (machine_a, machine_b): (MachineId, MachineId),
+    b: &Lot5B,
+    covered: &mut BTreeSet<&'static str>,
+) {
+    let now = OffsetDateTime::now_utc();
+
+    // --- packages
+    assert_not_found(db.get_package(a, b.package).await, "get_package");
+    assert_not_found(
+        db.update_package(
+            a,
+            b.package,
+            PackageUpdate {
+                name: Some("piraté".into()),
+                description: None,
+            },
+        )
+        .await,
+        "update_package",
+    );
+    assert_not_found(db.retire_package(a, b.package).await, "retire_package");
+    assert!(
+        db.list_packages(a, true, page())
+            .await
+            .expect("paquets")
+            .items
+            .is_empty()
+    );
+    let winget = NewPackageVersion {
+        version: "24.08".into(),
+        kind: PackageKind::Winget,
+        install_args: Vec::new(),
+        success_exit_codes: Vec::new(),
+        timeout_secs: None,
+        winget_id: Some("7zip.7zip".into()),
+        winget_version: None,
+    };
+    assert_not_found(
+        db.create_package_version(a, b.package, winget.clone())
+            .await,
+        "create_package_version dans un paquet de B",
+    );
+    covered.insert("packages");
+
+    // --- package_versions
+    assert_not_found(
+        db.get_package_version(a, b.version).await,
+        "get_package_version",
+    );
+    assert!(
+        db.list_package_versions(a, b.package, page())
+            .await
+            .expect("versions")
+            .items
+            .is_empty()
+    );
+    assert_not_found(
+        db.attach_package_file(
+            a,
+            b.version,
+            "pirate.msi",
+            StoredFile {
+                sha256: [0xa0; 32],
+                size: 10,
+            },
+            1 << 30,
+        )
+        .await,
+        "attach_package_file",
+    );
+    assert_not_found(
+        db.retire_package_version(a, b.version).await,
+        "retire_package_version",
+    );
+    assert_eq!(db.package_bytes_used(a).await.expect("quota"), 0);
+    covered.insert("package_versions");
+
+    // --- maintenance_windows
+    assert_not_found(
+        db.get_maintenance_window(a, b.window).await,
+        "get_maintenance_window",
+    );
+    assert_not_found(
+        db.update_maintenance_window(
+            a,
+            b.window,
+            MaintenanceWindowUpdate {
+                name: Some("piratée".into()),
+                rule: None,
+            },
+        )
+        .await,
+        "update_maintenance_window",
+    );
+    assert_not_found(
+        db.delete_maintenance_window(a, b.window).await,
+        "delete_maintenance_window",
+    );
+    assert!(
+        db.list_maintenance_windows(a, page())
+            .await
+            .expect("fenêtres")
+            .items
+            .is_empty()
+    );
+    covered.insert("maintenance_windows");
+
+    // --- deployments : lecture, relance, annulation, et création à partir de ressources de B.
+    let own_package = db
+        .create_package(
+            a,
+            NewPackage {
+                name: "Paquet Alpha".into(),
+                description: String::new(),
+            },
+        )
+        .await
+        .expect("paquet A");
+    let own_version = db
+        .create_package_version(a, own_package.id, winget)
+        .await
+        .expect("version A");
+    assert_not_found(db.get_deployment(a, b.deployment).await, "get_deployment");
+    assert!(
+        db.list_deployments(a, page())
+            .await
+            .expect("déploiements")
+            .items
+            .is_empty()
+    );
+    assert_not_found(
+        db.retry_deployment(a, b.deployment, None, now).await,
+        "retry_deployment",
+    );
+    assert_not_found(
+        db.cancel_deployment(a, b.deployment, now).await,
+        "cancel_deployment",
+    );
+    assert_not_found(
+        db.create_deployment(a, package_deployment(b.version, vec![machine_a], None), now)
+            .await,
+        "create_deployment avec une version de B",
+    );
+    assert_not_found(
+        db.create_deployment(
+            a,
+            package_deployment(own_version.id, vec![machine_a], Some(b.window)),
+            now,
+        )
+        .await,
+        "create_deployment avec une fenêtre de B",
+    );
+    assert_not_found(
+        db.create_deployment(
+            a,
+            package_deployment(own_version.id, vec![machine_a, machine_b], None),
+            now,
+        )
+        .await,
+        "create_deployment sur une machine de B",
+    );
+    assert_not_found(
+        db.claim_targets(
+            a,
+            b.deployment,
+            &[TargetClaim {
+                machine_id: machine_b,
+                download_token_hash: None,
+            }],
+            10,
+            now,
+            now + Duration::hours(1),
+        )
+        .await,
+        "claim_targets",
+    );
+    assert!(
+        db.deployment_candidates(a, b.deployment)
+            .await
+            .expect("candidats")
+            .is_empty()
+    );
+    assert_eq!(
+        db.expire_overdue_targets(a, b.deployment, now + Duration::days(30))
+            .await
+            .expect("échéance"),
+        0
+    );
+    assert_not_found(
+        db.expire_pending_targets(a, b.deployment, &[machine_b], now + Duration::days(30))
+            .await,
+        "expire_pending_targets",
+    );
+    covered.insert("deployments");
+
+    // --- deployment_targets (opérateur, et agent de A qui rapporterait pour B)
+    assert_not_found(
+        db.list_deployment_targets(a, b.deployment, page()).await,
+        "list_deployment_targets",
+    );
+    assert_not_found(
+        db.get_deployment_target(a, b.deployment, machine_b).await,
+        "get_deployment_target",
+    );
+    for scope in [a, agent_a] {
+        assert_not_found(
+            db.release_target(scope, b.deployment, machine_b, "x", now)
+                .await,
+            "release_target",
+        );
+        assert_not_found(
+            db.record_target_stage(
+                scope,
+                b.deployment,
+                machine_b,
+                AgentId::from_public_key(&[0; 32]),
+                "installing",
+            )
+            .await,
+            "record_target_stage",
+        );
+        assert_not_found(
+            db.record_target_outcome(
+                scope,
+                b.deployment,
+                machine_b,
+                None,
+                TargetOutcome::failure("piraté"),
+                now,
+            )
+            .await,
+            "record_target_outcome",
+        );
+    }
+    covered.insert("deployment_targets");
+
+    // --- deployment_events
+    assert_not_found(
+        db.list_deployment_events(a, b.deployment, page()).await,
+        "list_deployment_events",
+    );
+    covered.insert("deployment_events");
+
+    // --- machine_pending_updates
+    assert_not_found(db.pending_updates(a, machine_b).await, "pending_updates");
+    assert_not_found(
+        db.store_pending_updates(a, machine_b, &[windows_update("pirate")], now)
+            .await,
+        "store_pending_updates",
+    );
+    assert!(
+        db.pending_update_ids(a, machine_b)
+            .await
+            .expect("ids")
+            .is_empty()
+    );
+    db.remove_pending_updates(a, machine_b, &["upd-b".to_owned()])
+        .await
+        .expect("suppression sans effet");
+    covered.insert("machine_pending_updates");
+}
+
+async fn lot5_b_is_intact(db: &Database, b: &OrgScope, machine_b: MachineId, res: &Lot5B) {
+    let package = db.get_package(b, res.package).await.expect("paquet B");
+    assert_eq!(package.name, "Paquet Bravo");
+    assert!(package.retired_at.is_none());
+    let version = db
+        .get_package_version(b, res.version)
+        .await
+        .expect("version B");
+    assert!(version.is_ready());
+    assert_eq!(version.file.expect("fichier").sha256, [0xb0; 32]);
+    assert_eq!(
+        db.get_maintenance_window(b, res.window)
+            .await
+            .expect("fenêtre B")
+            .name,
+        "Nuit Bravo"
+    );
+    let deployment = db
+        .get_deployment(b, res.deployment)
+        .await
+        .expect("déploiement B");
+    assert!(deployment.status.is_active());
+    assert_eq!(deployment.counts.pending, 1);
+    let updates = db
+        .pending_updates(b, machine_b)
+        .await
+        .expect("correctifs B");
+    assert_eq!(updates.updates.len(), 1);
+    assert!(
+        !db.list_deployment_events(b, res.deployment, page())
+            .await
+            .expect("journal B")
+            .items
+            .is_empty()
     );
 }

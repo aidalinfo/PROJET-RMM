@@ -6,12 +6,16 @@
 //! [`crate::OrgScope::require`] avant d'agir. Ici, on garantit le cloisonnement et l'audit.
 
 pub mod commands;
+pub mod deployments;
 pub mod enrollment;
 pub mod groups;
 pub mod inventory;
 pub mod ip_allowlist;
 pub mod machines;
+pub mod maintenance;
+pub mod packages;
 pub mod scripts;
+pub mod updates;
 
 use rmm_protocol::command::{ExecContext, Shell};
 use rmm_protocol::handshake::{Arch, OsFamily};

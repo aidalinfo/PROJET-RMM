@@ -1,0 +1,69 @@
+//! Tâches de fond du serveur (lot 5) : le **planificateur** des déploiements de paquets et de
+//! correctifs Windows, et le **dépôt des binaires** servi aux agents sur le plan agent.
+//!
+//! La référence n'a pas de planificateur (CDC §4.3 mécanisme 11 : `taskmanager.js` est un stub
+//! vide) : tout est écrit ici.
+//!
+//! - [`Scheduler`] : boucle qui démarre les déploiements dans leur fenêtre de maintenance (fuseau
+//!   explicite), respecte la simultanéité par déploiement et un plafond global, envoie les ordres
+//!   par l'[`rmm_server_core::AgentHub`], consomme les résultats et met l'état à jour. Tout l'état
+//!   est en base : un redémarrage reprend sans double envoi. Horloge injectable ([`Clock`]).
+//! - [`download`] : `GET /packages/{déploiement}/{machine}/{jeton}` sur un écouteur TLS du plan
+//!   agent, jeton à durée courte lié à la cible, reprise (`Range`), débit global limité
+//!   ([`throttle::Throttle`]).
+
+pub mod download;
+pub mod scheduler;
+pub mod throttle;
+
+use std::sync::{Mutex, PoisonError};
+
+use time::OffsetDateTime;
+
+pub use download::{ArtifactService, artifact_router, serve_tls};
+pub use scheduler::{Scheduler, SchedulerConfig, TickReport};
+pub use throttle::Throttle;
+
+/// Horloge du planificateur : injectable, pour que les tests fixent « 14 h » ou « 22 h 30 ».
+pub trait Clock: Send + Sync + 'static {
+    fn now(&self) -> OffsetDateTime;
+}
+
+/// Horloge du système.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now(&self) -> OffsetDateTime {
+        OffsetDateTime::now_utc()
+    }
+}
+
+/// Horloge réglée à la main (tests, simulations).
+#[derive(Debug)]
+pub struct ManualClock {
+    now: Mutex<OffsetDateTime>,
+}
+
+impl ManualClock {
+    pub fn new(now: OffsetDateTime) -> Self {
+        Self {
+            now: Mutex::new(now),
+        }
+    }
+
+    pub fn set(&self, now: OffsetDateTime) {
+        *self.now.lock().unwrap_or_else(PoisonError::into_inner) = now;
+    }
+
+    pub fn advance(&self, by: time::Duration) {
+        let mut now = self.now.lock().unwrap_or_else(PoisonError::into_inner);
+        *now += by;
+    }
+}
+
+impl Clock for ManualClock {
+    fn now(&self) -> OffsetDateTime {
+        *self.now.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}

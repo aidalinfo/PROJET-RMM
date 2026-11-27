@@ -9,6 +9,11 @@
 //! - **Écouteur de la jambe agent du relais** (`RMM_RELAY_LISTEN`) : plan agent, ouvert à toute IP,
 //!   TLS 1.3 avec le même certificat que l'écouteur agents (épinglé par les agents), chemin
 //!   `/relay` seulement (`rmm-server-relay`).
+//! - **Écouteur du dépôt des binaires** (`RMM_PACKAGES_LISTEN`) : plan agent, ouvert à toute IP,
+//!   TLS 1.3 avec le même certificat, chemin `/packages/…` seulement, jeton lié à une installation
+//!   (`rmm-server-tasks`, lot 5).
+//!
+//! Le **planificateur** des déploiements (`rmm-server-tasks`) tourne dans le même processus.
 //!
 //! Démarrage : configuration (E1), connexion à la base et migrations (E2), remise hors ligne des
 //! machines, matériel cryptographique, puis les deux écouteurs. Arrêt propre sur signal : la
@@ -26,10 +31,12 @@ use axum::Router;
 use rmm_server_api::{ApiConfig, ApiState};
 use rmm_server_auth::{HttpJwksFetcher, JwksVerifier, VerifierConfig};
 use rmm_server_core::Database;
+use rmm_server_core::store::PackageStore;
 use rmm_server_gateway::{
     Gateway, IdentityFiles, ServerIdentity, TLS_CERT_FILE, TLS_KEY_FILE, bind_listener,
 };
 use rmm_server_relay::{Relay, RelayConfig};
+use rmm_server_tasks::{ArtifactService, Scheduler, SystemClock, Throttle};
 use tokio_util::sync::CancellationToken;
 
 use crate::config::AppConfig;
@@ -67,6 +74,14 @@ pub enum RunError {
     RelayCertificate,
     #[error("tâche de l'écouteur de la jambe agent interrompue")]
     RelayTask,
+    #[error("dépôt des paquets ({path}) : {source}")]
+    PackageStore {
+        path: std::path::PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("tâche du planificateur ou du dépôt des binaires interrompue")]
+    TasksTask,
 }
 
 /// Fichiers PEM du certificat de l'écouteur agents (fourni ou généré dans le répertoire de
@@ -138,6 +153,20 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
         return Err(RunError::RelayCertificate);
     }
     let relay_tls = rmm_server_relay::tls_from_pem_files(&cert_path, &key_path)?;
+    // Même certificat pour le dépôt des binaires : l'agent l'épingle aussi.
+    let packages_tls = rmm_server_relay::tls_from_pem_files(&cert_path, &key_path)?;
+    let store =
+        PackageStore::open(&config.packages.dir).map_err(|source| RunError::PackageStore {
+            path: config.packages.dir.clone(),
+            source,
+        })?;
+    if config.packages.public_url.is_none() {
+        tracing::warn!(
+            "RMM_PACKAGES_PUBLIC_URL et RMM_AGENT_PUBLIC_URL absents : les agents ne sauront pas \
+             télécharger les paquets MSI et EXE (les déploiements winget et de correctifs restent \
+             possibles)"
+        );
+    }
 
     let api = match &config.api {
         Some(settings) => {
@@ -196,6 +225,34 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
         })
     };
 
+    // Planificateur des déploiements et dépôt des binaires (lot 5).
+    let clock = Arc::new(SystemClock);
+    let scheduler = Arc::new(Scheduler::new(
+        db.clone(),
+        gateway.hub(),
+        clock.clone(),
+        config.scheduler.clone(),
+    ));
+    let scheduler_task = tokio::spawn(Arc::clone(&scheduler).run(shutdown.clone()));
+    let packages_listener =
+        bind_listener(config.packages_listen).map_err(|source| RunError::Listen {
+            what: "dépôt des binaires",
+            addr: config.packages_listen,
+            source,
+        })?;
+    let artifacts = rmm_server_tasks::artifact_router(Arc::new(ArtifactService::new(
+        db.clone(),
+        store,
+        Arc::new(Throttle::new(config.packages.download_rate)),
+        clock,
+    )));
+    let packages_task = tokio::spawn(rmm_server_tasks::serve_tls(
+        packages_listener,
+        packages_tls,
+        artifacts,
+        shutdown.clone(),
+    ));
+
     let probes = Probes::new(db);
     let router = operator_router(&probes, api);
     let operator = tokio::spawn(
@@ -221,6 +278,9 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
     }
     if relay_task.await.is_err() {
         return Err(RunError::RelayTask);
+    }
+    if scheduler_task.await.is_err() || packages_task.await.is_err() {
+        return Err(RunError::TasksTask);
     }
     tracing::info!("serveur arrêté");
     Ok(())

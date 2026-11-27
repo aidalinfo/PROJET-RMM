@@ -18,6 +18,15 @@
 //! | `RMM_AGENT_PUBLIC_URL` | vide | URL du plan agent donnée à l'installation (ex. `wss://agents.exemple.fr`) |
 //! | `RMM_RELAY_LISTEN` | `0.0.0.0:8444` | écouteur de la jambe agent du relais (plan agent : TLS 1.3, même certificat, ouvert à toute IP) |
 //! | `RMM_RELAY_PUBLIC_URL` | déduite | URL de cet écouteur vue des agents (ex. `wss://agents.exemple.fr:8444/relay`) ; à défaut, l'hôte de `RMM_AGENT_PUBLIC_URL` avec le port de `RMM_RELAY_LISTEN` |
+//! | `RMM_PACKAGES_LISTEN` | `0.0.0.0:8445` | écouteur du dépôt des binaires (plan agent : TLS 1.3, même certificat, ouvert à toute IP) |
+//! | `RMM_PACKAGES_PUBLIC_URL` | déduite | URL de cet écouteur vue des agents (ex. `https://agents.exemple.fr:8445`) ; à défaut, l'hôte de `RMM_AGENT_PUBLIC_URL` avec le port de `RMM_PACKAGES_LISTEN` |
+//! | `RMM_PACKAGES_DIR` | `RMM_DATA_DIR/packages` | fichiers des paquets (hors base, adressés par SHA-256) |
+//! | `RMM_PACKAGES_MAX_BYTES` | `4294967296` | taille maximale d'un fichier de paquet |
+//! | `RMM_PACKAGES_QUOTA_BYTES` | `53687091200` | quota du dépôt par organisation |
+//! | `RMM_PACKAGES_DOWNLOAD_RATE` | `20971520` | débit global des téléchargements par les agents, en octets/s (`0` : sans limite) |
+//! | `RMM_SCHEDULER_TICK_SECS` | `10` | intervalle des passages du planificateur |
+//! | `RMM_DEPLOY_MAX_CONCURRENT` | `50` | installations en cours au plus, tous déploiements confondus |
+//! | `RMM_DEPLOY_RESULT_GRACE_SECS` | `3600` | marge au-delà du délai d'installation avant de tenir une installation muette pour échouée |
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -25,6 +34,7 @@ use std::time::Duration;
 
 use rmm_server_core::ServerConfig;
 use rmm_server_gateway::{GatewayConfig, IdentityFiles};
+use rmm_server_tasks::SchedulerConfig;
 
 /// Répertoire des données par défaut.
 pub const DEFAULT_DATA_DIR: &str = "/var/lib/rmm-server";
@@ -57,6 +67,24 @@ pub struct AppConfig {
     pub log: String,
     /// API de la console ; absente si aucun JWKS n'est configuré.
     pub api: Option<ApiSettings>,
+    /// Écouteur du dépôt des binaires (plan agent).
+    pub packages_listen: SocketAddr,
+    pub packages: PackagesSettings,
+    pub scheduler: SchedulerConfig,
+}
+
+/// Dépôt de paquets (lot 5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackagesSettings {
+    /// Répertoire des fichiers.
+    pub dir: PathBuf,
+    /// URL du dépôt des binaires vue des agents (`https://…`), sans chemin ; `None` si elle ne
+    /// peut pas être établie (paquets MSI et EXE impossibles à servir).
+    pub public_url: Option<String>,
+    pub max_file_bytes: u64,
+    pub quota_bytes: u64,
+    /// Octets par seconde, tous téléchargements confondus ; `0` : sans limite.
+    pub download_rate: u64,
 }
 
 /// Réglages de l'API de la console (`rmm-server-api`).
@@ -113,6 +141,10 @@ impl AppConfig {
         gateway.validate()?;
         let relay_listen = address(&lookup, "RMM_RELAY_LISTEN", "0.0.0.0:8444")?;
         let api = api_from_lookup(&lookup)?;
+        let identity = identity_from_lookup(&lookup)?;
+        let packages_listen = address(&lookup, "RMM_PACKAGES_LISTEN", "0.0.0.0:8445")?;
+        let packages = packages_from_lookup(&lookup, &identity, api.as_ref(), packages_listen)?;
+        let scheduler = scheduler_from_lookup(&lookup, packages.public_url.clone())?;
         let relay_public_url = match value(&lookup, "RMM_RELAY_PUBLIC_URL") {
             Some(url) if url.starts_with("wss://") => Some(url),
             Some(_) => {
@@ -132,10 +164,13 @@ impl AppConfig {
             operator_listen: address(&lookup, "RMM_OPERATOR_LISTEN", "0.0.0.0:8080")?,
             relay_listen,
             relay_public_url,
-            identity: identity_from_lookup(&lookup)?,
+            identity,
             gateway,
             log: value(&lookup, "RMM_LOG").unwrap_or_else(|| "info".to_owned()),
             api,
+            packages_listen,
+            packages,
+            scheduler,
         })
     }
 }
@@ -175,9 +210,74 @@ pub fn identity_from_lookup(
     })
 }
 
-/// URL de la jambe agent déduite de l'URL publique du plan agent : même hôte, port de l'écouteur
-/// du relais, chemin `/relay`.
-fn relay_url_from_agent_url(agent_url: &str, port: u16) -> Option<String> {
+fn packages_from_lookup(
+    lookup: &impl Fn(&str) -> Option<String>,
+    identity: &IdentityFiles,
+    api: Option<&ApiSettings>,
+    listen: SocketAddr,
+) -> Result<PackagesSettings, AppConfigError> {
+    let public_url = match value(lookup, "RMM_PACKAGES_PUBLIC_URL") {
+        Some(url) if url.starts_with("https://") => Some(url.trim_end_matches('/').to_owned()),
+        Some(_) => {
+            return Err(AppConfigError::Invalid {
+                name: "RMM_PACKAGES_PUBLIC_URL",
+                reason: "URL https:// attendue".into(),
+            });
+        }
+        None => api
+            .and_then(|api| api.agent_public_url.as_deref())
+            .and_then(agent_host)
+            .map(|host| format!("https://{host}:{}", listen.port())),
+    };
+    let max_file_bytes = number(lookup, "RMM_PACKAGES_MAX_BYTES", 4 << 30)?;
+    let quota_bytes = number(lookup, "RMM_PACKAGES_QUOTA_BYTES", 50 << 30)?;
+    if max_file_bytes == 0 || quota_bytes == 0 {
+        return Err(AppConfigError::Invalid {
+            name: "RMM_PACKAGES_MAX_BYTES",
+            reason: "taille maximale et quota strictement positifs".into(),
+        });
+    }
+    Ok(PackagesSettings {
+        dir: value(lookup, "RMM_PACKAGES_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| identity.data_dir.join("packages")),
+        public_url,
+        max_file_bytes,
+        quota_bytes,
+        download_rate: number(lookup, "RMM_PACKAGES_DOWNLOAD_RATE", 20 << 20)?,
+    })
+}
+
+fn scheduler_from_lookup(
+    lookup: &impl Fn(&str) -> Option<String>,
+    artifact_base_url: Option<String>,
+) -> Result<SchedulerConfig, AppConfigError> {
+    let tick = number(lookup, "RMM_SCHEDULER_TICK_SECS", 10)?;
+    let max_running = number(lookup, "RMM_DEPLOY_MAX_CONCURRENT", 50)?;
+    let grace = number(lookup, "RMM_DEPLOY_RESULT_GRACE_SECS", 3600)?;
+    if tick == 0 || tick > 3600 {
+        return Err(AppConfigError::Invalid {
+            name: "RMM_SCHEDULER_TICK_SECS",
+            reason: "de 1 à 3600 secondes".into(),
+        });
+    }
+    let max_running = u32::try_from(max_running)
+        .ok()
+        .filter(|n| (1..=10_000).contains(n))
+        .ok_or_else(|| AppConfigError::Invalid {
+            name: "RMM_DEPLOY_MAX_CONCURRENT",
+            reason: "de 1 à 10000 installations".into(),
+        })?;
+    Ok(SchedulerConfig {
+        tick: Duration::from_secs(tick),
+        max_running,
+        result_grace: Duration::from_secs(grace),
+        artifact_base_url,
+    })
+}
+
+/// Hôte (avec crochets pour une adresse v6) d'une URL `wss://hôte[:port][/…]`.
+fn agent_host(agent_url: &str) -> Option<&str> {
     let rest = agent_url.strip_prefix("wss://")?;
     let authority = rest.split(['/', '?', '#']).next()?;
     let host = match authority.rsplit_once(':') {
@@ -185,7 +285,13 @@ fn relay_url_from_agent_url(agent_url: &str, port: u16) -> Option<String> {
         Some((host, port)) if !port.contains(']') => host,
         _ => authority,
     };
-    (!host.is_empty()).then(|| format!("wss://{host}:{port}/relay"))
+    (!host.is_empty()).then_some(host)
+}
+
+/// URL de la jambe agent déduite de l'URL publique du plan agent : même hôte, port de l'écouteur
+/// du relais, chemin `/relay`.
+fn relay_url_from_agent_url(agent_url: &str, port: u16) -> Option<String> {
+    agent_host(agent_url).map(|host| format!("wss://{host}:{port}/relay"))
 }
 
 /// Valeur non vide d'une variable.
@@ -254,6 +360,78 @@ mod tests {
         assert_eq!(cfg.gateway, GatewayConfig::default());
         assert_eq!(cfg.log, "info");
         assert_eq!(cfg.api, None);
+        assert_eq!(cfg.packages_listen.port(), 8445);
+        assert_eq!(
+            cfg.packages.dir,
+            PathBuf::from(DEFAULT_DATA_DIR).join("packages")
+        );
+        assert_eq!(cfg.packages.public_url, None);
+        assert_eq!(cfg.scheduler.max_running, 50);
+        assert_eq!(cfg.scheduler.artifact_base_url, None);
+    }
+
+    #[test]
+    fn le_depot_de_paquets_et_le_planificateur_se_configurent() {
+        let derived = config(&[
+            ("DATABASE_URL", URL),
+            (
+                "RMM_CONSOLE_JWKS_URL",
+                "https://console.example/api/auth/jwks",
+            ),
+            ("RMM_JWT_ISSUER", "https://console.example"),
+            ("RMM_AGENT_PUBLIC_URL", "wss://agents.example:8443/agent"),
+            ("RMM_PACKAGES_LISTEN", "0.0.0.0:9445"),
+            ("RMM_DATA_DIR", "/srv/rmm"),
+        ])
+        .expect("config");
+        assert_eq!(
+            derived.packages.public_url.as_deref(),
+            Some("https://agents.example:9445")
+        );
+        assert_eq!(
+            derived.scheduler.artifact_base_url,
+            derived.packages.public_url
+        );
+        assert_eq!(derived.packages.dir, PathBuf::from("/srv/rmm/packages"));
+
+        let given = config(&[
+            ("DATABASE_URL", URL),
+            ("RMM_PACKAGES_PUBLIC_URL", "https://depot.example/"),
+            ("RMM_PACKAGES_DIR", "/data/paquets"),
+            ("RMM_PACKAGES_MAX_BYTES", "1048576"),
+            ("RMM_PACKAGES_QUOTA_BYTES", "10485760"),
+            ("RMM_PACKAGES_DOWNLOAD_RATE", "0"),
+            ("RMM_SCHEDULER_TICK_SECS", "5"),
+            ("RMM_DEPLOY_MAX_CONCURRENT", "20"),
+            ("RMM_DEPLOY_RESULT_GRACE_SECS", "900"),
+        ])
+        .expect("config");
+        assert_eq!(
+            given.packages,
+            PackagesSettings {
+                dir: PathBuf::from("/data/paquets"),
+                public_url: Some("https://depot.example".into()),
+                max_file_bytes: 1_048_576,
+                quota_bytes: 10_485_760,
+                download_rate: 0,
+            }
+        );
+        assert_eq!(given.scheduler.tick, Duration::from_secs(5));
+        assert_eq!(given.scheduler.max_running, 20);
+        assert_eq!(given.scheduler.result_grace, Duration::from_secs(900));
+
+        for (name, value) in [
+            ("RMM_PACKAGES_PUBLIC_URL", "http://depot.example"),
+            ("RMM_PACKAGES_MAX_BYTES", "0"),
+            ("RMM_SCHEDULER_TICK_SECS", "0"),
+            ("RMM_DEPLOY_MAX_CONCURRENT", "0"),
+            ("RMM_PACKAGES_LISTEN", "8445"),
+        ] {
+            assert!(
+                config(&[("DATABASE_URL", URL), (name, value)]).is_err(),
+                "{name}={value}"
+            );
+        }
     }
 
     #[test]

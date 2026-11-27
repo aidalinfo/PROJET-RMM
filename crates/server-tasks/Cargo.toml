@@ -1,0 +1,37 @@
+[package]
+name = "rmm-server-tasks"
+description = "Planificateur des déploiements de paquets et de correctifs (fenêtres de maintenance, simultanéité, relance) et dépôt des binaires servi aux agents"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Serveur seulement (Linux) : ce crate n'est pas vérifié pour les cibles Windows.
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+bytes = "1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio", "service"] }
+rmm-protocol = { path = "../protocol" }
+rmm-server-core = { path = "../server-core" }
+serde_json = "1"
+time = "0.3"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt", "sync", "time"] }
+# TLS de l'écouteur des binaires (plan agent) : même certificat que l'écouteur agents, fournisseur
+# `ring` seul.
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "logging"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+tracing = "0.1"
+
+[dev-dependencies]
+http-body-util = "0.1"
+sha2 = "0.10"
+time = { version = "0.3", features = ["macros"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }
+tower = { version = "0.5", features = ["util"] }
+uuid = { version = "1", features = ["v4"] }
+
+[lints]
+workspace = true

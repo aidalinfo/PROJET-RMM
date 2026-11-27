@@ -21,6 +21,7 @@ pub mod ip;
 pub mod page;
 pub mod repo;
 pub mod scope;
+pub mod store;
 
 #[cfg(test)]
 mod db_tests;
@@ -31,6 +32,9 @@ pub use config::{ConfigError, DatabaseConfig, ServerConfig};
 pub use db::Database;
 pub use error::{Error, Result};
 pub use hub::{AgentEvent, AgentHub, DispatchError};
-pub use ids::{EnrollmentTokenId, GroupId, IpEntryId, MachineId, ScriptId};
+pub use ids::{
+    EnrollmentTokenId, GroupId, IpEntryId, MachineId, MaintenanceWindowId, PackageId,
+    PackageVersionId, ScriptId,
+};
 pub use page::{Page, PageRequest};
 pub use scope::{Actor, GlobalRole, OrgId, OrgRole, OrgScope, UserId};

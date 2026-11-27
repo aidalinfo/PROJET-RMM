@@ -6,16 +6,23 @@ mod common;
 use common::database;
 use rmm_server_core::Database;
 
-const TABLES: [&str; 10] = [
+const TABLES: [&str; 17] = [
     "audit_log",
     "command_jobs",
     "command_results",
+    "deployment_events",
+    "deployment_targets",
+    "deployments",
     "enrollment_tokens",
     "ip_allowlist_entries",
     "machine_groups",
     "machine_inventories",
+    "machine_pending_updates",
     "machine_software",
     "machines",
+    "maintenance_windows",
+    "package_versions",
+    "packages",
     "scripts",
 ];
 
@@ -23,7 +30,7 @@ const TABLES: [&str; 10] = [
 #[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
 async fn les_migrations_s_annulent_et_se_rejouent() {
     let db = database().await;
-    assert_eq!(Database::embedded_migration_versions(), vec![1, 2, 3, 4]);
+    assert_eq!(Database::embedded_migration_versions(), vec![1, 2, 3, 4, 5]);
     assert_eq!(db.schema_tables().await.expect("tables"), TABLES);
 
     // Idempotent : rejouer au démarrage ne change rien.

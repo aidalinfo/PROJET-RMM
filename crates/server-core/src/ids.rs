@@ -55,3 +55,15 @@ resource_id!(
     /// Entrée d'une liste d'IP.
     IpEntryId
 );
+resource_id!(
+    /// Paquet du dépôt (lot 5).
+    PackageId
+);
+resource_id!(
+    /// Version installable d'un paquet.
+    PackageVersionId
+);
+resource_id!(
+    /// Fenêtre de maintenance.
+    MaintenanceWindowId
+);
