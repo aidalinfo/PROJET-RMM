@@ -12,9 +12,9 @@ export type DeploymentStatus = Schemas['DeploymentStatusDto']
 export type DeploymentKind = Schemas['DeploymentKindDto']
 export type TargetCounts = Schemas['TargetCountsDto']
 
-export const PACKAGE_KINDS: readonly PackageKind[] = ['msi', 'exe', 'winget']
+export const PACKAGE_KINDS: readonly PackageKind[] = ['msi', 'exe', 'winget', 'deb', 'rpm']
 export const WEEKDAYS: readonly Weekday[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
-export const TARGET_STATUSES: readonly TargetStatus[] = ['pending', 'running', 'succeeded', 'succeeded_reboot_required', 'failed', 'offline', 'cancelled']
+export const TARGET_STATUSES: readonly TargetStatus[] = ['pending', 'running', 'succeeded', 'succeeded_reboot_required', 'failed', 'offline', 'cancelled', 'not_applicable']
 export const DEPLOYMENT_STATUSES: readonly DeploymentStatus[] = ['scheduled', 'running', 'completed', 'cancelled']
 export const DEPLOYMENT_KINDS: readonly DeploymentKind[] = ['package', 'windows_updates']
 /** Entrées du journal d'exécution (`DeploymentEventDto.kind`). */
@@ -33,10 +33,51 @@ export const LIMITS = {
 /** Le type de paquet demande-t-il un fichier déposé sur le serveur ? */
 export const needsFile = (kind: PackageKind): boolean => kind !== 'winget'
 
+/** Extension du fichier attendu pour un type de paquet à fichier. */
+export const fileExtension = (kind: PackageKind): string => (kind === 'winget' ? '' : `.${kind}`)
+
+// ------------------------------------------------------------------ cohérence du système (lot 9)
+// Même règle que le serveur (`crates/server-core/src/repo/deployments.rs`, `incompatibility`) : le
+// serveur refuse une machine désignée incompatible et marque « non applicable » celle d'un groupe ; la
+// console ne propose que les machines compatibles.
+
+export type OsFamily = Schemas['OsFamilyDto']
+/** Contenu d'un déploiement : un type de paquet, ou `null` pour des correctifs Windows. */
+export type DeployedContent = PackageKind | null
+/** Système exigé par un contenu : famille, et famille de paquets de la distribution pour Linux. */
+export type Requirement = 'windows' | 'deb' | 'rpm'
+
+export function requirementOf(content: DeployedContent): Requirement {
+  return content === 'deb' || content === 'rpm' ? content : 'windows'
+}
+
+/** Système des machines qui savent installer ce contenu. */
+export const requiredOs = (content: DeployedContent): OsFamily => (requirementOf(content) === 'windows' ? 'windows' : 'linux')
+
+/** Famille de paquets d'une distribution Linux, d'après son nom (`NAME` de `os-release`) ; `null` si
+ *  elle n'est pas l'une des distributions supportées par l'agent Linux. */
+export function linuxPackageFamily(osName: string | null | undefined): 'deb' | 'rpm' | null {
+  const name = (osName ?? '').toLowerCase()
+  if (name.includes('debian') || name.includes('ubuntu')) return 'deb'
+  if (name.includes('rocky') || name.includes('almalinux')) return 'rpm'
+  return null
+}
+
+/** La machine peut-elle recevoir ce contenu ? Un système inconnu (inventaire pas encore reçu) n'est pas
+ *  écarté : le serveur ne le refuse pas non plus. */
+export function isCompatible(content: DeployedContent, machine: { os_family?: OsFamily | null; os_name?: string | null }): boolean {
+  if (!machine.os_family) return true
+  if (machine.os_family !== requiredOs(content)) return false
+  if (content !== 'deb' && content !== 'rpm') return true
+  const family = linuxPackageFamily(machine.os_name)
+  return family === null || family === content
+}
+
 /** Un déploiement encore actif (annulable). */
 export const isActiveDeployment = (status: DeploymentStatus): boolean => status === 'scheduled' || status === 'running'
 
-/** Machines qu'une relance ferait repartir (lot 5 critère 2) : en échec ou hors ligne, rien d'autre. */
+/** Machines qu'une relance ferait repartir (lot 5 critère 2) : en échec ou hors ligne, rien d'autre (ni les
+ *  machines « non applicables », dont le système ne convient pas). */
 export const retryableCount = (counts: TargetCounts): number => counts.failed + counts.offline
 
 /** Machines traitées (succès, avec ou sans redémarrage requis) : jamais réinstallées par une relance. */
@@ -162,7 +203,8 @@ export function emptyVersionDraft(kind: PackageKind = 'msi'): VersionDraft {
 export type VersionProblem = 'version' | 'args' | 'wingetId' | 'exitCodes' | 'timeout'
 
 /** Champs à corriger avant l'envoi. Un EXE doit recevoir ses arguments silencieux : l'agent tourne en
- *  SYSTEM, sans personne pour répondre à un assistant d'installation. */
+ *  SYSTEM, sans personne pour répondre à un assistant d'installation. Un `.deb` ou un `.rpm` s'installe
+ *  en mode non interactif (`apt-get install -y`, `dnf install -y`) : options facultatives. */
 export function versionProblems(draft: VersionDraft): VersionProblem[] {
   const problems: VersionProblem[] = []
   if (!draft.version.trim()) problems.push('version')

@@ -1,7 +1,8 @@
 // Déploiements et correctifs Windows (lot 5) : création depuis une sélection de la liste des appareils,
 // suivi par machine (critère 1 : état, code de retour, date, journal), relance (critère 2 : le texte dit
 // que seules les machines en échec ou hors ligne repartent, et l'appel part), annulation, correctifs en
-// attente (rafraîchissement long, installation déclenchée, critère 4), masquage par capacité.
+// attente (rafraîchissement long, installation déclenchée, critère 4), masquage par capacité ; lot 9 :
+// seules les machines du bon système sont proposées, « non applicable » affiché.
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
@@ -205,7 +206,100 @@ describe('Nouveau déploiement', () => {
   })
 })
 
+describe('Nouveau déploiement : cohérence du système (lot 9)', () => {
+  const DEBIAN = machine(8, { hostname: 'SRV-DEBIAN', os_family: 'linux', os_name: 'Debian GNU/Linux', os_version: '12 (bookworm)' })
+  const ROCKY = machine(10, { hostname: 'SRV-ROCKY', os_family: 'linux', os_name: 'Rocky Linux', os_version: '9.6' })
+  const DEB = '5a5a5a5a-0000-4000-8000-0000000000d1'
+  const all = [M1, DEBIAN, ROCKY]
+
+  function linuxApi(post: () => ReturnType<typeof ok> = () => ok(deployment({ package: { kind: 'deb', name: 'Agent', version: '2.1-1', sha256: SHA } }), 201)) {
+    return createFakeClient({
+      'GET /groups': () => ok({ items: GROUPS, next_offset: null }),
+      'GET /machines': (opts) => {
+        const os = (opts.params as { query?: { os?: string } } | undefined)?.query?.os
+        const items = all.filter((m) => !os || m.os_family === os)
+        return ok({ items, total: items.length, next_offset: null })
+      },
+      'GET /machines/{id}': (opts) => {
+        const m = all.find((x) => x.id === (opts.params as { path: { id: string } }).path.id)
+        return m ? ok(m) : fail(404, 'not_found')
+      },
+      'GET /packages': () => ok({ items: [{ id: PKG, name: 'Agent', description: '', created_at: '2026-11-20T10:00:00Z', created_by: 'u1', retired_at: null }], next_offset: null }),
+      'GET /packages/{id}': () => ok({ package: { id: PKG, name: 'Agent' }, versions: [{ id: DEB, package_id: PKG, kind: 'deb', version: '2.1-1', ready: true, sha256: SHA, created_at: '2026-11-20T10:00:00Z', retired_at: null, install_args: [], success_exit_codes: [0], timeout_secs: 3600 }] }),
+      'GET /package-versions/{id}': () => ok({ id: DEB, package_id: PKG, kind: 'deb', version: '2.1-1', ready: true }),
+      'GET /maintenance-windows': () => ok({ items: [], next_offset: null }),
+      'POST /deployments': post,
+    })
+  }
+  const provide = (client: unknown) => ({ global: { provide: { [RMM_CLIENT_KEY as symbol]: client } } })
+
+  it('un .deb : seules les machines Linux sont proposées, la Rocky Linux est grisée, la Debian part', async () => {
+    const fake = linuxApi()
+    h.client = fake.client
+    const w = await mount(NewDeploymentPage, { route: `/deployments/new?version=${DEB}`, ...provide(fake.client) })
+    await waitFor(() => (w.get('[data-test="version"]').element as HTMLSelectElement).value === DEB)
+    await waitFor(() => fake.callsTo('GET', '/machines').some((c) => c.options.params?.query?.os === 'linux'))
+    await waitFor(() => w.find(`[data-machine-row="${ROCKY.id}"]`).exists() && !w.find(`[data-machine-row="${M1.id}"]`).exists())
+    expect(w.get('[data-test="requirement"]').text()).toContain('famille Debian')
+    const rocky = w.get(`[data-machine-row="${ROCKY.id}"]`)
+    expect(rocky.attributes('data-incompatible')).toBe('true')
+    expect(rocky.text()).toContain('Incompatible')
+    expect((rocky.get('input').element as HTMLInputElement).disabled).toBe(true)
+    await w.get(`[data-machine-row="${DEBIAN.id}"] input`).setValue(true)
+    await waitFor(() => w.findAll('[data-test="selected-machines"] [data-machine]').length === 1)
+    await w.get('form').trigger('submit')
+    await waitFor(() => fake.callsTo('POST', '/deployments').length === 1)
+    expect(fake.callsTo('POST', '/deployments')[0]?.options.body).toMatchObject({ machine_ids: [DEBIAN.id], package_version_id: DEB })
+  })
+
+  it('une sélection venue des appareils avec une machine Windows : envoi bloqué jusqu’à son retrait', async () => {
+    const fake = linuxApi()
+    h.client = fake.client
+    const w = await mount(NewDeploymentPage, { route: `/deployments/new?machines=${M1.id},${DEBIAN.id}&version=${DEB}`, ...provide(fake.client) })
+    await waitFor(() => w.find('[data-test="incompatible"]').exists())
+    expect(w.get('[data-test="incompatible"]').text()).toContain(M1.hostname)
+    expect(w.get('[data-test="incompatible"]').text()).not.toContain(DEBIAN.hostname)
+    await w.get('form').trigger('submit')
+    await new Promise((r) => setTimeout(r, 50))
+    expect(fake.callsTo('POST', '/deployments')).toHaveLength(0)
+    await w.get('[data-test="remove-incompatible"]').trigger('click')
+    await waitFor(() => !w.find('[data-test="incompatible"]').exists())
+    await w.get('form').trigger('submit')
+    await waitFor(() => fake.callsTo('POST', '/deployments').length === 1)
+    expect(fake.callsTo('POST', '/deployments')[0]?.options.body).toMatchObject({ machine_ids: [DEBIAN.id] })
+  })
+
+  it('un groupe : les machines incompatibles seront « non applicables » ; refus du serveur traduit', async () => {
+    const fake = linuxApi(() => fail(400, 'incompatible_targets'))
+    h.client = fake.client
+    const w = await mount(NewDeploymentPage, { route: `/deployments/new?version=${DEB}`, ...provide(fake.client) })
+    await waitFor(() => (w.get('[data-test="version"]').element as HTMLSelectElement).value === DEB)
+    const group = w.findAll('button').find((b) => b.text() === 'Groupe')
+    if (!group) throw new Error('segment « Groupe » introuvable')
+    await group.trigger('click')
+    await waitFor(() => w.find('[data-test="group-note"]').exists())
+    expect(w.get('[data-test="group-note"]').text()).toContain('Non applicable')
+    await w.get('[data-test="group"]').setValue(GROUPS[1]?.id)
+    await w.get('form').trigger('submit')
+    await waitFor(() => w.text().includes('Le serveur a refusé des machines dont le système ne convient pas'))
+  })
+})
+
 describe('Suivi d’un déploiement', () => {
+  it('une machine « non applicable » est affichée comme telle, ni en échec ni relançable', async () => {
+    const dep = deployment({ status: 'completed', counts: counts({ succeeded: 1, succeeded_reboot_required: 0, failed: 0, offline: 0, not_applicable: 1, total: 2 }) })
+    h.client = createFakeClient({
+      'GET /deployments/{id}': () => ok(dep),
+      'GET /deployments/{id}/targets': () => ok({ items: [target(M1, 'succeeded', { exit_code: 0 }), target(M2, 'not_applicable', { dispatched_at: null, started_at: null, failure_reason: 'paquet Windows : la machine n’est pas sous Windows' })], next_offset: null }),
+      'GET /deployments/{id}/events': () => ok({ items: [], next_offset: null }),
+    }).client
+    const w = await mount(DeploymentPage, { route: `/deployments/${DEP}` })
+    await waitFor(() => w.findAll('[data-target]').length === 2)
+    expect(w.get(`[data-target="${M2.id}"]`).text()).toContain('Non applicable')
+    expect(w.get('[data-count="not_applicable"]').text()).toBe('1')
+    expect(w.find('[data-test="retry"]').exists()).toBe(false)
+  })
+
   it('par machine : état, code de retour, date, et fin du journal de l’installeur', async () => {
     h.client = detailApi().client
     const w = await mount(DeploymentPage, { route: `/deployments/${DEP}` })

@@ -3,13 +3,17 @@
 // sélection venue de la liste des appareils arrive par `?machines=<id>,<id>`) ou un groupe, avec
 // fenêtre de maintenance, simultanéité plafonnée (critère 5), tentatives et date de départ.
 // `?kind=updates` ouvre directement les correctifs, `?version=<id>` présélectionne une version.
+// Cohérence du système (lot 9) : seules les machines qui savent installer le contenu sont proposées
+// (Windows pour MSI, EXE, winget et correctifs ; Linux de la bonne famille pour `.deb` et `.rpm`) ; une
+// machine incompatible déjà sélectionnée bloque l'envoi (le serveur la refuserait), celle d'un groupe
+// sera marquée « non applicable » par le serveur.
 import type { Schemas } from '@rmm/api-client'
 
 import { type Machine, useMachines } from '~/composables/useMachines'
 import { useMachineGroups } from '~/composables/useMachineGroups'
 import { apiErrorKey } from '~/utils/api-errors'
 import { parseIdList } from '~/utils/execution-route'
-import { browserTimeZone, inRange, LIMITS, localInputToIso, type DeploymentKind } from '~/utils/packages'
+import { browserTimeZone, type DeployedContent, type DeploymentKind, inRange, isCompatible, LIMITS, localInputToIso, requiredOs, requirementOf } from '~/utils/packages'
 
 const { t } = useI18n()
 const api = useRmmClient()
@@ -72,7 +76,20 @@ const targetOptions = computed(() => [
   { value: 'machines', label: t('deployments.form.targetMachines'), icon: 'devices' },
   { value: 'group', label: t('deployments.form.targetGroup'), icon: 'folder' },
 ])
-const nonWindows = computed(() => (targetMode.value === 'machines' ? selected.value.filter((m) => m.os_family && m.os_family !== 'windows').length : 0))
+// Contenu déployé : type de la version choisie, `null` pour les correctifs ; `undefined` tant qu'aucune
+// version n'est choisie (rien n'est encore filtré).
+const content = computed<DeployedContent | undefined>(() => {
+  if (kind.value === 'windows_updates') return null
+  return selectedVersion.value?.kind
+})
+const requiredSystem = computed(() => (content.value === undefined ? undefined : requiredOs(content.value)))
+const requirementText = computed(() => (content.value === undefined ? '' : t(`deployments.form.requirements.${requirementOf(content.value)}`)))
+const acceptMachine = (m: Machine) => content.value === undefined || isCompatible(content.value, m)
+const incompatible = computed(() => (targetMode.value === 'machines' ? selected.value.filter((m) => !acceptMachine(m)) : []))
+function removeIncompatible() {
+  const ids = new Set(incompatible.value.map((m) => m.id))
+  selected.value = selected.value.filter((m) => !ids.has(m.id))
+}
 
 // Planification.
 const windows = ref<Schemas['MaintenanceWindowDto'][]>([])
@@ -137,6 +154,7 @@ const problems = computed(() => {
   if (!name.value.trim()) list.push('name')
   if (kind.value === 'package' && !selectedVersion.value?.ready) list.push('version')
   if (targetMode.value === 'machines' ? selected.value.length === 0 : !groupId.value) list.push('target')
+  if (incompatible.value.length) list.push('compatibility')
   if (startMode.value === 'later' && !localInputToIso(startLocal.value)) list.push('start')
   if (!inRange(concurrency.value, LIMITS.concurrency.min, LIMITS.concurrency.max)) list.push('concurrency')
   if (!inRange(attempts.value, LIMITS.attempts.min, LIMITS.attempts.max)) list.push('attempts')
@@ -165,7 +183,8 @@ async function submit() {
       ? await api.POST('/deployments', { body: { ...common, package_version_id: versionId.value } })
       : await api.POST('/windows-update-deployments', { body: { ...common, update_ids: [] } })
     if (res.error || !res.data) {
-      errorText.value = t(apiErrorKey(res.error))
+      const code = (res.error as { code?: unknown } | undefined)?.code
+      errorText.value = t(code === 'incompatible_targets' ? 'deployments.form.errors.incompatible' : apiErrorKey(res.error))
       return
     }
     toast.add({ title: t('deployments.form.created', { name: res.data.name }), icon: 'i-material-symbols-check-circle-outline-rounded' })
@@ -227,12 +246,17 @@ async function submit() {
       <div class="flex flex-col gap-2">
         <span class="rmm-label">{{ $t('deployments.form.target') }}</span>
         <SegmentedControl v-model="targetMode" :options="targetOptions" class="self-start" />
-        <MachinePicker v-if="targetMode === 'machines'" v-model="selected" />
+        <span v-if="requirementText" class="text-xs text-(--text-2)" data-test="requirement">{{ $t('deployments.form.onlyCompatible', { system: requirementText }) }}</span>
+        <MachinePicker v-if="targetMode === 'machines'" v-model="selected" :os="requiredSystem" :accept="acceptMachine" />
         <select v-else v-model="groupId" class="rmm-input cursor-pointer" data-test="group">
           <option value="" disabled>{{ $t('deployments.form.chooseGroup') }}</option>
           <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
         </select>
-        <span v-if="kind === 'windows_updates' && nonWindows" class="text-xs text-(--warn)" data-test="non-windows">{{ $t('deployments.form.nonWindows', { n: nonWindows }) }}</span>
+        <span v-if="targetMode === 'group' && requirementText" class="text-xs text-(--text-2)" data-test="group-note">{{ $t('deployments.form.groupNotApplicable') }}</span>
+        <div v-if="incompatible.length" class="flex flex-wrap items-center gap-2 text-xs text-(--warn)" data-test="incompatible">
+          <span>{{ $t('deployments.form.incompatible', { n: incompatible.length, system: requirementText, names: incompatible.map((m) => m.hostname).join(', ') }) }}</span>
+          <button type="button" class="rmm-btn h-7! text-xs" data-test="remove-incompatible" @click="removeIncompatible">{{ $t('deployments.form.removeIncompatible') }}</button>
+        </div>
         <span v-if="showProblems && problems.includes('target')" class="text-xs text-(--err)">{{ $t('deployments.form.problems.target') }}</span>
       </div>
 

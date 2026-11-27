@@ -44,7 +44,8 @@ macro_rules! page_dto {
 
 // ---------------------------------------------------------------- paquets
 
-/// Type d'installation (ADR 0005 : winget, pas de Chocolatey).
+/// Type d'installation (ADR 0005 : winget, pas de Chocolatey). MSI, EXE et winget vont aux machines
+/// Windows, `.deb` et `.rpm` aux machines Linux.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PackageKindDto {
@@ -54,6 +55,10 @@ pub enum PackageKindDto {
     Exe,
     /// Gestionnaire winget, par identifiant exact.
     Winget,
+    /// Paquet Debian (`apt-get install`) : Debian, Ubuntu.
+    Deb,
+    /// Paquet RPM (`dnf install`) : Rocky Linux, AlmaLinux.
+    Rpm,
 }
 
 impl From<PackageKind> for PackageKindDto {
@@ -62,6 +67,8 @@ impl From<PackageKind> for PackageKindDto {
             PackageKind::Msi => Self::Msi,
             PackageKind::Exe => Self::Exe,
             PackageKind::Winget => Self::Winget,
+            PackageKind::Deb => Self::Deb,
+            PackageKind::Rpm => Self::Rpm,
         }
     }
 }
@@ -72,6 +79,8 @@ impl From<PackageKindDto> for PackageKind {
             PackageKindDto::Msi => Self::Msi,
             PackageKindDto::Exe => Self::Exe,
             PackageKindDto::Winget => Self::Winget,
+            PackageKindDto::Deb => Self::Deb,
+            PackageKindDto::Rpm => Self::Rpm,
         }
     }
 }
@@ -188,7 +197,8 @@ pub struct PackagePatchDto {
     pub description: Option<String>,
 }
 
-/// Nouvelle version. MSI et EXE : le fichier se dépose ensuite (`PUT /package-versions/{id}/file`).
+/// Nouvelle version. MSI, EXE, `.deb` et `.rpm` : le fichier se dépose ensuite
+/// (`PUT /package-versions/{id}/file`).
 /// winget : `winget_id` exact (ex. `7zip.7zip`), `winget_version` facultative.
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct NewPackageVersionDto {
@@ -444,6 +454,9 @@ pub enum TargetStatusDto {
     /// Machine non jointe avant l'échéance du déploiement.
     Offline,
     Cancelled,
+    /// Machine d'un groupe dont le système ne convient pas au contenu (paquet Windows sur Linux,
+    /// `.rpm` sur Debian…) : rien ne lui est envoyé.
+    NotApplicable,
 }
 
 impl From<TargetStatus> for TargetStatusDto {
@@ -456,6 +469,7 @@ impl From<TargetStatus> for TargetStatusDto {
             TargetStatus::Failed => Self::Failed,
             TargetStatus::Offline => Self::Offline,
             TargetStatus::Cancelled => Self::Cancelled,
+            TargetStatus::NotApplicable => Self::NotApplicable,
         }
     }
 }
@@ -470,6 +484,7 @@ pub struct TargetCountsDto {
     pub failed: u32,
     pub offline: u32,
     pub cancelled: u32,
+    pub not_applicable: u32,
     pub total: u32,
 }
 
@@ -483,6 +498,7 @@ impl From<TargetCounts> for TargetCountsDto {
             failed: c.failed,
             offline: c.offline,
             cancelled: c.cancelled,
+            not_applicable: c.not_applicable,
             total: c.total(),
         }
     }

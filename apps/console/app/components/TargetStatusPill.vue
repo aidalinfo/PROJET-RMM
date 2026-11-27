@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // État d'une machine dans un déploiement (lot 5 critère 1). « Hors ligne » est un état à part : la
-// relance le reprend, comme « Échec » ; « Réussi, redémarrage requis » compte comme traité.
+// relance le reprend, comme « Échec » ; « Réussi, redémarrage requis » compte comme traité ; « Non
+// applicable » (système qui ne convient pas, machine d'un groupe) n'est ni un échec ni relancé.
 import type { TargetStatus } from '~/utils/packages'
 
 const props = defineProps<{ status: TargetStatus }>()
@@ -19,6 +20,8 @@ const tone = computed(() => {
       return { cls: 'bg-(--warn-soft) text-(--warn)', icon: 'cloud-off' }
     case 'cancelled':
       return { cls: 'bg-(--surface-2) text-(--text-2)', icon: 'block' }
+    case 'not_applicable':
+      return { cls: 'bg-(--surface-2) text-(--text-2)', icon: 'info' }
     default:
       return { cls: 'bg-(--err-soft) text-(--err)', icon: 'error' }
   }

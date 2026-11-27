@@ -1251,12 +1251,16 @@
     "kinds": {
       "msi": "MSI",
       "exe": "EXE silencieux",
-      "winget": "winget"
+      "winget": "winget",
+      "deb": "Paquet .deb",
+      "rpm": "Paquet .rpm"
     },
     "kindHelp": {
       "msi": "Fichier .msi déposé sur le serveur, installé sans interface.",
       "exe": "Fichier .exe déposé sur le serveur, lancé avec ses arguments silencieux.",
-      "winget": "Téléchargé par le poste depuis la source winget, par identifiant exact."
+      "winget": "Téléchargé par le poste depuis la source winget, par identifiant exact.",
+      "deb": "Linux, famille Debian (Debian, Ubuntu) : fichier .deb déposé sur le serveur, installé par apt-get sans interaction.",
+      "rpm": "Linux, famille RPM (Rocky Linux, AlmaLinux) : fichier .rpm déposé sur le serveur, installé par dnf sans interaction."
     },
     "version": {
       "kind": "Type d’installation",
@@ -1273,6 +1277,9 @@
       "argsExe": "Arguments silencieux",
       "argsExePlaceholder": "Ex. : /S",
       "argsExeHelp": "Un par ligne. L’agent tourne en SYSTEM, sans personne pour répondre à un assistant : l’installation doit être silencieuse.",
+      "argsLinux": "Options d’apt-get ou de dnf (facultatives)",
+      "argsLinuxPlaceholder": "Ex. : --no-install-recommends",
+      "argsLinuxHelp": "Une par ligne, ajoutées avant le fichier : apt-get install -y … (Debian, Ubuntu) ou dnf install -y … (Rocky Linux, AlmaLinux).",
       "exitCodes": "Codes de retour de succès",
       "exitCodesPlaceholder": "0, 3010",
       "exitCodesHelp": "Vide : 0 et 3010 (succès, redémarrage requis).",
@@ -1369,7 +1376,8 @@
       "succeeded_reboot_required": "Réussi, redémarrage requis",
       "failed": "Échec",
       "offline": "Hors ligne",
-      "cancelled": "Annulé"
+      "cancelled": "Annulé",
+      "not_applicable": "Non applicable"
     },
     "stages": {
       "downloading": "Téléchargement",
@@ -1409,7 +1417,16 @@
       "targetMachines": "Machines",
       "targetGroup": "Groupe",
       "chooseGroup": "Choisir un groupe",
-      "nonWindows": "{n} machine(s) sélectionnée(s) ne sont pas sous Windows : elles termineront en échec.",
+      "requirements": {
+        "windows": "sous Windows",
+        "deb": "sous Linux de la famille Debian (Debian, Ubuntu)",
+        "rpm": "sous Linux de la famille RPM (Rocky Linux, AlmaLinux)"
+      },
+      "onlyCompatible": "Seules les machines {system} peuvent recevoir ce contenu : les autres ne sont pas proposées.",
+      "groupNotApplicable": "Dans un groupe, les machines dont le système ne convient pas sont marquées « Non applicable » : rien ne leur est envoyé.",
+      "incompatible": "{n} machine(s) sélectionnée(s) ne sont pas {system} ({names}) : retirez-les pour lancer le déploiement.",
+      "removeIncompatible": "Retirer ces machines",
+      "incompatibleRow": "Incompatible",
       "window": "Fenêtre de maintenance",
       "noWindow": "Aucune : dès la date de départ",
       "noWindowHelp": "Sans fenêtre, les installations commencent dès la date de départ.",
@@ -1433,6 +1450,9 @@
         "start": "Indiquez une date et une heure de départ.",
         "concurrency": "Entre 1 et 1000.",
         "attempts": "Entre 1 et 10."
+      },
+      "errors": {
+        "incompatible": "Le serveur a refusé des machines dont le système ne convient pas à ce contenu : retirez-les de la sélection."
       }
     },
     "detail": {

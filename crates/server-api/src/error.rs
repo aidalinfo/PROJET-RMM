@@ -96,6 +96,9 @@ impl From<rmm_server_core::Error> for ApiError {
             Error::NotFound => Self::not_found(),
             Error::Conflict(message) => Self::new(StatusCode::CONFLICT, "conflict", message),
             Error::Invalid(message) => Self::invalid(message),
+            Error::IncompatibleTargets(message) => {
+                Self::new(StatusCode::BAD_REQUEST, "incompatible_targets", message)
+            }
             Error::Forbidden(_) => Self::forbidden(),
             // Enrôlement, agent refusé, base, migrations : rien de cela ne concerne l'appelant.
             other => {
@@ -153,6 +156,11 @@ mod tests {
                 Error::Invalid("x".into()),
                 StatusCode::BAD_REQUEST,
                 "invalid",
+            ),
+            (
+                Error::IncompatibleTargets("x".into()),
+                StatusCode::BAD_REQUEST,
+                "incompatible_targets",
             ),
             (
                 Error::Forbidden(Capability::ViewAudit),

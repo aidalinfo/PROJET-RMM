@@ -1,10 +1,11 @@
 //! Dépôt de paquets (lot 5) : paquets, versions, fichiers et quota par organisation.
 //!
-//! Le fichier d'une version MSI ou EXE vit sur disque ([`crate::store::PackageStore`]) ; la base
+//! Le fichier d'une version MSI, EXE, `.deb` ou `.rpm` vit sur disque ([`crate::store::PackageStore`]) ; la base
 //! n'en garde que l'empreinte SHA-256, la taille et le nom d'origine. Une version winget n'a pas de
 //! fichier (ADR 0005). Le **retrait** d'un paquet ou d'une version est logique : les déploiements
 //! passés gardent leur référence et leur copie du nom, de la version et de l'empreinte (critère 6).
 
+use rmm_protocol::handshake::OsFamily;
 use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -33,6 +34,10 @@ pub enum PackageKind {
     Exe,
     /// Gestionnaire winget, par identifiant exact (ADR 0005).
     Winget,
+    /// Paquet Debian (`apt-get install`, agent Linux : Debian, Ubuntu).
+    Deb,
+    /// Paquet RPM (`dnf install`, agent Linux : Rocky Linux, AlmaLinux).
+    Rpm,
 }
 
 impl PackageKind {
@@ -41,6 +46,8 @@ impl PackageKind {
             Self::Msi => "msi",
             Self::Exe => "exe",
             Self::Winget => "winget",
+            Self::Deb => "deb",
+            Self::Rpm => "rpm",
         }
     }
 
@@ -49,6 +56,8 @@ impl PackageKind {
             "msi" => Ok(Self::Msi),
             "exe" => Ok(Self::Exe),
             "winget" => Ok(Self::Winget),
+            "deb" => Ok(Self::Deb),
+            "rpm" => Ok(Self::Rpm),
             other => Err(unexpected("package_versions.kind", other)),
         }
     }
@@ -56,6 +65,14 @@ impl PackageKind {
     /// Ce type d'installation demande-t-il un fichier du dépôt ?
     pub fn needs_file(self) -> bool {
         !matches!(self, Self::Winget)
+    }
+
+    /// Système des machines qui savent installer ce type de paquet.
+    pub fn os_family(self) -> OsFamily {
+        match self {
+            Self::Msi | Self::Exe | Self::Winget => OsFamily::Windows,
+            Self::Deb | Self::Rpm => OsFamily::Linux,
+        }
     }
 }
 
@@ -295,7 +312,7 @@ fn check_version_request(request: &NewPackageVersion) -> Result<NewPackageVersio
                 .transpose()?;
             (Some(id), version)
         }
-        PackageKind::Msi | PackageKind::Exe => {
+        PackageKind::Msi | PackageKind::Exe | PackageKind::Deb | PackageKind::Rpm => {
             if request.winget_id.is_some() || request.winget_version.is_some() {
                 return Err(Error::Invalid(
                     "identifiant winget réservé aux paquets winget".into(),
@@ -478,7 +495,7 @@ impl Database {
         Ok(files)
     }
 
-    /// Ajoute une version à un paquet encore au dépôt. Une version MSI ou EXE n'est installable
+    /// Ajoute une version à un paquet encore au dépôt. Une version à fichier n'est installable
     /// qu'une fois son fichier déposé ([`Database::attach_package_file`]).
     pub async fn create_package_version(
         &self,
@@ -587,7 +604,7 @@ impl Database {
         Ok(u64::try_from(used).unwrap_or(0))
     }
 
-    /// Enregistre le fichier déposé d'une version MSI ou EXE. Le quota de l'organisation
+    /// Enregistre le fichier déposé d'une version à fichier (MSI, EXE, `.deb`, `.rpm`). Le quota de l'organisation
     /// (`quota_bytes`) est vérifié dans la transaction. Une version n'a qu'un fichier : le
     /// remplacer, c'est créer une nouvelle version.
     pub async fn attach_package_file(
@@ -770,6 +787,24 @@ mod tests {
             ..request(PackageKind::Msi)
         };
         assert!(check_version_request(&msi_with_id).is_err());
+    }
+
+    #[test]
+    fn deb_et_rpm_sont_des_fichiers_pour_linux() {
+        for kind in [PackageKind::Deb, PackageKind::Rpm] {
+            assert!(kind.needs_file());
+            assert_eq!(kind.os_family(), OsFamily::Linux);
+            assert_eq!(PackageKind::parse(kind.as_str()).ok(), Some(kind));
+            assert!(check_version_request(&request(kind)).is_ok());
+            let with_winget = NewPackageVersion {
+                winget_id: Some("7zip.7zip".into()),
+                ..request(kind)
+            };
+            assert!(check_version_request(&with_winget).is_err());
+        }
+        for kind in [PackageKind::Msi, PackageKind::Exe, PackageKind::Winget] {
+            assert_eq!(kind.os_family(), OsFamily::Windows);
+        }
     }
 
     #[test]

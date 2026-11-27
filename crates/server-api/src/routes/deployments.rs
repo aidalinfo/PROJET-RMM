@@ -90,7 +90,9 @@ pub(crate) async fn list_deployments(
 }
 
 /// Déploie une version de paquet sur des machines ou un groupe (audité). Le planificateur le
-/// démarre à `start_at`, dans la fenêtre de maintenance s'il en a une.
+/// démarre à `start_at`, dans la fenêtre de maintenance s'il en a une. Système incompatible (paquet
+/// Windows sur Linux, `.deb`/`.rpm` sur Windows, `.rpm` sur Debian ou Ubuntu, `.deb` sur Rocky ou
+/// AlmaLinux) : machine désignée, `400 incompatible_targets` ; machine d'un groupe, `not_applicable`.
 #[utoipa::path(
     post,
     path = "/deployments",
@@ -126,7 +128,8 @@ pub(crate) async fn create_deployment(
 }
 
 /// Déclenche l'installation de correctifs Windows (lot 5 critère 4), sur des machines ou un
-/// groupe, tout de suite ou dans une fenêtre (audité : `windows_updates.install`).
+/// groupe, tout de suite ou dans une fenêtre (audité : `windows_updates.install`). Machine non
+/// Windows : désignée, `400 incompatible_targets` ; dans un groupe, `not_applicable`.
 #[utoipa::path(
     post,
     path = "/windows-update-deployments",

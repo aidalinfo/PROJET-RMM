@@ -1,4 +1,13 @@
-//! Déploiements de paquets et de correctifs Windows (lot 5), état par machine, journal d'exécution.
+//! Déploiements de paquets et de correctifs Windows (lot 5), paquets Linux (lot 9), état par
+//! machine, journal d'exécution.
+//!
+//! **Cohérence du système** ([`incompatibility`]) : un paquet Windows (MSI, EXE, winget) ou des
+//! correctifs Windows ne vont qu'à Windows, un `.deb` ou un `.rpm` qu'à Linux, et un `.rpm` ne va
+//! pas sur une distribution connue de la famille Debian (ni l'inverse). À la création, une machine
+//! **désignée une à une** qui ne convient pas fait refuser le déploiement
+//! ([`Error::IncompatibleTargets`], rien n'est créé) : l'opérateur l'a choisie, il doit corriger sa
+//! sélection. Dans un **groupe**, souvent mixte, elle est figée « non applicable »
+//! ([`TargetStatus::NotApplicable`]) : jamais envoyée, jamais relancée, pas comptée en échec.
 //!
 //! Tout l'état du planificateur (`rmm-server-tasks`) est ici, en base : un redémarrage du serveur
 //! reprend là où il en était. Une cible passe `pending` → `running` par une **réservation** en base
@@ -117,10 +126,13 @@ pub enum TargetStatus {
     /// La machine n'a pas été jointe avant l'échéance du déploiement.
     Offline,
     Cancelled,
+    /// Machine d'un groupe dont le système ne convient pas au contenu déployé : rien ne lui est
+    /// envoyé (motif dans `failure_reason`).
+    NotApplicable,
 }
 
 impl TargetStatus {
-    pub const ALL: [TargetStatus; 7] = [
+    pub const ALL: [TargetStatus; 8] = [
         Self::Pending,
         Self::Running,
         Self::Succeeded,
@@ -128,6 +140,7 @@ impl TargetStatus {
         Self::Failed,
         Self::Offline,
         Self::Cancelled,
+        Self::NotApplicable,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -139,6 +152,7 @@ impl TargetStatus {
             Self::Failed => "failed",
             Self::Offline => "offline",
             Self::Cancelled => "cancelled",
+            Self::NotApplicable => "not_applicable",
         }
     }
 
@@ -205,6 +219,7 @@ pub struct TargetCounts {
     pub failed: u32,
     pub offline: u32,
     pub cancelled: u32,
+    pub not_applicable: u32,
 }
 
 impl TargetCounts {
@@ -216,6 +231,7 @@ impl TargetCounts {
             + self.failed
             + self.offline
             + self.cancelled
+            + self.not_applicable
     }
 }
 
@@ -356,6 +372,7 @@ struct DeploymentRow {
     n_failed: i64,
     n_offline: i64,
     n_cancelled: i64,
+    n_not_applicable: i64,
 }
 
 /// Version lue pour un déploiement : version, type, empreinte, délai, retrait, nom du paquet.
@@ -419,6 +436,7 @@ impl TryFrom<DeploymentRow> for Deployment {
                 failed: count(row.n_failed),
                 offline: count(row.n_offline),
                 cancelled: count(row.n_cancelled),
+                not_applicable: count(row.n_not_applicable),
             },
         })
     }
@@ -436,7 +454,8 @@ const DEPLOYMENT_SELECT: &str = "SELECT d.id, d.name, d.kind, d.package_version_
        AS n_succeeded_reboot, \
      COUNT(t.machine_id) FILTER (WHERE t.status = 'failed') AS n_failed, \
      COUNT(t.machine_id) FILTER (WHERE t.status = 'offline') AS n_offline, \
-     COUNT(t.machine_id) FILTER (WHERE t.status = 'cancelled') AS n_cancelled \
+     COUNT(t.machine_id) FILTER (WHERE t.status = 'cancelled') AS n_cancelled, \
+     COUNT(t.machine_id) FILTER (WHERE t.status = 'not_applicable') AS n_not_applicable \
      FROM rmm.deployments d \
      LEFT JOIN rmm.deployment_targets t ON t.deployment_id = d.id";
 
@@ -534,7 +553,8 @@ async fn refresh_status(
         "SELECT d.status, \
          COUNT(t.machine_id) FILTER (WHERE t.status = 'pending'), \
          COUNT(t.machine_id) FILTER (WHERE t.status = 'running'), \
-         COUNT(t.machine_id) FILTER (WHERE t.attempts > 0 OR t.status NOT IN ('pending')) \
+         COUNT(t.machine_id) FILTER (WHERE t.attempts > 0 \
+           OR t.status NOT IN ('pending', 'not_applicable')) \
          FROM rmm.deployments d LEFT JOIN rmm.deployment_targets t ON t.deployment_id = d.id \
          WHERE d.organization_id = $1 AND d.id = $2 GROUP BY d.id",
     )
@@ -599,15 +619,64 @@ pub fn download_token_hash(token: &str) -> [u8; 32] {
     Sha256::digest(token.as_bytes()).into()
 }
 
-/// Système de la machine incompatible avec le déploiement (paquets et correctifs : Windows).
-fn unsupported_os(os: Option<&str>) -> bool {
-    matches!(os, Some(os) if os != "windows")
+/// Famille de paquets d'une distribution Linux, d'après le nom remonté par l'inventaire (`NAME` de
+/// `os-release`). Seules les distributions supportées par l'agent Linux sont reconnues (Debian,
+/// Ubuntu ; Rocky Linux, AlmaLinux) ; toute autre est inconnue et n'est refusée sur ce critère.
+pub fn linux_package_family(os_name: &str) -> Option<PackageKind> {
+    let name = os_name.to_lowercase();
+    if name.contains("debian") || name.contains("ubuntu") {
+        Some(PackageKind::Deb)
+    } else if name.contains("rocky") || name.contains("almalinux") {
+        Some(PackageKind::Rpm)
+    } else {
+        None
+    }
 }
+
+/// Pourquoi une machine ne peut pas recevoir ce contenu (`package` : `None` pour des correctifs
+/// Windows) ; `None` : applicable. Un système inconnu (inventaire pas encore reçu) n'est pas
+/// refusé : l'agent refusera lui-même un ordre qu'il ne sait pas exécuter.
+pub fn incompatibility(
+    package: Option<PackageKind>,
+    os_family: Option<&str>,
+    os_name: Option<&str>,
+) -> Option<&'static str> {
+    let os_family = os_family?;
+    let Some(kind) = package else {
+        return (os_family != "windows")
+            .then_some("correctifs Windows : la machine n'est pas sous Windows");
+    };
+    match kind.os_family() {
+        OsFamily::Windows if os_family != "windows" => {
+            Some("paquet Windows : la machine n'est pas sous Windows")
+        }
+        OsFamily::Linux if os_family != "linux" => {
+            Some("paquet Linux : la machine n'est pas sous Linux")
+        }
+        OsFamily::Linux => match (kind, os_name.and_then(linux_package_family)) {
+            (PackageKind::Deb, Some(PackageKind::Rpm)) => {
+                Some("paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux)")
+            }
+            (PackageKind::Rpm, Some(PackageKind::Deb)) => {
+                Some("paquet .rpm : distribution de la famille Debian (Debian, Ubuntu)")
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Machine visée lue à la création : identifiant, nom, système, nom de la distribution.
+type TargetMachineRow = (Uuid, String, Option<String>, Option<String>);
+
+/// Machines désignées citées dans le refus : au plus ce nombre, puis « et N autre(s) ».
+const MAX_NAMED_INCOMPATIBLE: usize = 10;
 
 impl Database {
     /// Crée un déploiement et fige ses machines. Toutes doivent appartenir à l'organisation
-    /// (sinon [`Error::NotFound`], rien n'est créé). Une machine dont le système ne convient pas
-    /// est marquée en échec explicite dès la création.
+    /// (sinon [`Error::NotFound`], rien n'est créé). Système qui ne convient pas
+    /// ([`incompatibility`]) : machine désignée, refus ([`Error::IncompatibleTargets`]) ; machine
+    /// d'un groupe, figée `not_applicable` (refus si aucune machine du groupe ne convient).
     pub async fn create_deployment(
         &self,
         scope: &OrgScope,
@@ -717,66 +786,101 @@ impl Database {
         }
 
         // Machines visées, lues dans l'organisation de la portée (C2).
-        let (group_id, machines): (Option<GroupId>, Vec<(Uuid, Option<String>)>) =
-            match &request.targets {
-                DeploymentTargets::Machines(ids) => {
-                    let mut ids: Vec<Uuid> = ids.iter().map(|m| m.0).collect();
-                    ids.sort_unstable();
-                    ids.dedup();
-                    if ids.is_empty() || ids.len() > MAX_MACHINES_PER_DEPLOYMENT {
-                        return Err(Error::Invalid(format!(
-                            "de 1 à {MAX_MACHINES_PER_DEPLOYMENT} machines par déploiement"
-                        )));
-                    }
-                    let found: Vec<(Uuid, Option<String>)> = sqlx::query_as(
-                        "SELECT id, os_family FROM rmm.machines \
+        let (group_id, machines): (Option<GroupId>, Vec<TargetMachineRow>) = match &request.targets
+        {
+            DeploymentTargets::Machines(ids) => {
+                let mut ids: Vec<Uuid> = ids.iter().map(|m| m.0).collect();
+                ids.sort_unstable();
+                ids.dedup();
+                if ids.is_empty() || ids.len() > MAX_MACHINES_PER_DEPLOYMENT {
+                    return Err(Error::Invalid(format!(
+                        "de 1 à {MAX_MACHINES_PER_DEPLOYMENT} machines par déploiement"
+                    )));
+                }
+                let found: Vec<TargetMachineRow> = sqlx::query_as(
+                    "SELECT id, hostname, os_family, os_name FROM rmm.machines \
                          WHERE organization_id = $1 AND id = ANY($2) ORDER BY id",
-                    )
-                    .bind(org)
-                    .bind(&ids)
-                    .fetch_all(tx.conn())
-                    .await?;
-                    if found.len() != ids.len() {
-                        return Err(Error::NotFound);
-                    }
-                    (None, found)
+                )
+                .bind(org)
+                .bind(&ids)
+                .fetch_all(tx.conn())
+                .await?;
+                if found.len() != ids.len() {
+                    return Err(Error::NotFound);
                 }
-                DeploymentTargets::Group(group) => {
-                    let known: Option<i32> = sqlx::query_scalar(
-                        "SELECT 1 FROM rmm.machine_groups WHERE organization_id = $1 AND id = $2",
-                    )
-                    .bind(org)
-                    .bind(group.0)
-                    .fetch_optional(tx.conn())
-                    .await?;
-                    if known.is_none() {
-                        return Err(Error::NotFound);
-                    }
-                    let found: Vec<(Uuid, Option<String>)> = sqlx::query_as(
-                        "SELECT id, os_family FROM rmm.machines WHERE organization_id = $1 \
+                (None, found)
+            }
+            DeploymentTargets::Group(group) => {
+                let known: Option<i32> = sqlx::query_scalar(
+                    "SELECT 1 FROM rmm.machine_groups WHERE organization_id = $1 AND id = $2",
+                )
+                .bind(org)
+                .bind(group.0)
+                .fetch_optional(tx.conn())
+                .await?;
+                if known.is_none() {
+                    return Err(Error::NotFound);
+                }
+                let found: Vec<TargetMachineRow> = sqlx::query_as(
+                    "SELECT id, hostname, os_family, os_name FROM rmm.machines \
+                         WHERE organization_id = $1 \
                          AND group_id = $2 AND disabled_at IS NULL ORDER BY id LIMIT $3",
-                    )
-                    .bind(org)
-                    .bind(group.0)
-                    .bind(i64::try_from(MAX_MACHINES_PER_DEPLOYMENT + 1).unwrap_or(i64::MAX))
-                    .fetch_all(tx.conn())
-                    .await?;
-                    if found.is_empty() {
-                        return Err(Error::Invalid(
-                            "le groupe ne contient aucune machine active".into(),
-                        ));
-                    }
-                    if found.len() > MAX_MACHINES_PER_DEPLOYMENT {
-                        return Err(Error::Invalid(format!(
-                            "{MAX_MACHINES_PER_DEPLOYMENT} machines au plus par déploiement"
-                        )));
-                    }
-                    (Some(*group), found)
+                )
+                .bind(org)
+                .bind(group.0)
+                .bind(i64::try_from(MAX_MACHINES_PER_DEPLOYMENT + 1).unwrap_or(i64::MAX))
+                .fetch_all(tx.conn())
+                .await?;
+                if found.is_empty() {
+                    return Err(Error::Invalid(
+                        "le groupe ne contient aucune machine active".into(),
+                    ));
                 }
-            };
+                if found.len() > MAX_MACHINES_PER_DEPLOYMENT {
+                    return Err(Error::Invalid(format!(
+                        "{MAX_MACHINES_PER_DEPLOYMENT} machines au plus par déploiement"
+                    )));
+                }
+                (Some(*group), found)
+            }
+        };
+
+        let snapshot = version.as_ref().map(|(_, s)| s);
+        let package_kind = snapshot.map(|s| s.kind);
+        let verdicts: Vec<Option<&'static str>> = machines
+            .iter()
+            .map(|(_, _, os, name)| incompatibility(package_kind, os.as_deref(), name.as_deref()))
+            .collect();
+        let incompatible = verdicts.iter().filter(|v| v.is_some()).count();
+        if group_id.is_none() && incompatible > 0 {
+            let mut named: Vec<String> = machines
+                .iter()
+                .zip(&verdicts)
+                .filter_map(|((_, hostname, _, _), verdict)| {
+                    verdict.map(|reason| format!("{hostname} ({reason})"))
+                })
+                .take(MAX_NAMED_INCOMPATIBLE)
+                .collect();
+            if incompatible > MAX_NAMED_INCOMPATIBLE {
+                named.push(format!(
+                    "et {} autre(s)",
+                    incompatible - MAX_NAMED_INCOMPATIBLE
+                ));
+            }
+            return Err(Error::IncompatibleTargets(format!(
+                "{incompatible} machine(s) ne peuvent pas recevoir ce contenu : {}",
+                named.join(", ")
+            )));
+        }
+        if incompatible == machines.len() {
+            return Err(Error::IncompatibleTargets(
+                "aucune machine active du groupe ne peut recevoir ce contenu (système ou \
+                 distribution incompatible)"
+                    .into(),
+            ));
+        }
 
         let id = DeploymentId::new_random();
-        let snapshot = version.as_ref().map(|(_, s)| s);
         sqlx::query(
             "INSERT INTO rmm.deployments (id, organization_id, name, kind, package_version_id, \
              package_name, package_version, package_kind, package_sha256, update_ids, \
@@ -807,9 +911,13 @@ impl Database {
         .execute(tx.conn())
         .await?;
 
-        let mut unsupported = Vec::new();
-        for (machine, os) in &machines {
-            let refused = unsupported_os(os.as_deref());
+        let mut not_applicable = Vec::new();
+        for ((machine, _, _, _), verdict) in machines.iter().zip(&verdicts) {
+            let status = if verdict.is_some() {
+                TargetStatus::NotApplicable
+            } else {
+                TargetStatus::Pending
+            };
             sqlx::query(
                 "INSERT INTO rmm.deployment_targets (deployment_id, machine_id, organization_id, \
                  status, failure_reason, finished_at) VALUES ($1, $2, $3, $4, $5, $6)",
@@ -817,13 +925,13 @@ impl Database {
             .bind(id.0)
             .bind(machine)
             .bind(org)
-            .bind(if refused { "failed" } else { "pending" })
-            .bind(refused.then_some("système de la machine non pris en charge (Windows requis)"))
-            .bind(refused.then_some(now))
+            .bind(status.as_str())
+            .bind(*verdict)
+            .bind(verdict.is_some().then_some(now))
             .execute(tx.conn())
             .await?;
-            if refused {
-                unsupported.push(MachineId(*machine));
+            if verdict.is_some() {
+                not_applicable.push(MachineId(*machine));
             }
         }
         log_event(
@@ -833,7 +941,15 @@ impl Database {
             None,
             now,
             "created",
-            &format!("{} machine(s) visée(s)", machines.len()),
+            &if not_applicable.is_empty() {
+                format!("{} machine(s) visée(s)", machines.len())
+            } else {
+                format!(
+                    "{} machine(s) visée(s), dont {} non applicable(s) (système incompatible)",
+                    machines.len(),
+                    not_applicable.len()
+                )
+            },
         )
         .await?;
         refresh_status(tx.conn(), scope.org_id(), id, now).await?;
@@ -856,7 +972,7 @@ impl Database {
                     "update_ids": update_ids,
                     "group_id": group_id,
                     "machines": machines.len(),
-                    "unsupported": unsupported,
+                    "not_applicable": not_applicable,
                     "start_at": start_at.unix_timestamp(),
                     "maintenance_window_id": request.maintenance_window,
                     "max_concurrency": max_concurrency,
@@ -1656,9 +1772,46 @@ mod tests {
     }
 
     #[test]
-    fn seul_windows_recoit_paquets_et_correctifs() {
-        assert!(!unsupported_os(None));
-        assert!(!unsupported_os(Some("windows")));
-        assert!(unsupported_os(Some("linux")));
+    fn chaque_contenu_va_au_systeme_qui_sait_l_installer() {
+        use PackageKind::*;
+        let windows = Some("windows");
+        let linux = Some("linux");
+        // Système inconnu : rien n'est refusé.
+        for kind in [Some(Msi), Some(Deb), Some(Rpm), None] {
+            assert_eq!(incompatibility(kind, None, None), None);
+        }
+        // Correctifs et paquets Windows : Windows seulement.
+        for kind in [None, Some(Msi), Some(Exe), Some(Winget)] {
+            assert_eq!(incompatibility(kind, windows, Some("Windows 11 Pro")), None);
+            assert!(incompatibility(kind, linux, Some("Debian GNU/Linux")).is_some());
+            assert!(incompatibility(kind, Some("macos"), None).is_some());
+        }
+        // Paquets Linux : Linux seulement, et la famille de la distribution si elle est connue.
+        for kind in [Deb, Rpm] {
+            assert!(incompatibility(Some(kind), windows, Some("Windows 11 Pro")).is_some());
+            assert_eq!(incompatibility(Some(kind), linux, None), None);
+            assert_eq!(incompatibility(Some(kind), linux, Some("Arch Linux")), None);
+        }
+        for name in ["Debian GNU/Linux", "Ubuntu"] {
+            assert_eq!(incompatibility(Some(Deb), linux, Some(name)), None);
+            assert!(incompatibility(Some(Rpm), linux, Some(name)).is_some());
+        }
+        for name in ["Rocky Linux", "AlmaLinux"] {
+            assert_eq!(incompatibility(Some(Rpm), linux, Some(name)), None);
+            assert!(incompatibility(Some(Deb), linux, Some(name)).is_some());
+        }
+    }
+
+    #[test]
+    fn la_famille_d_une_distribution_se_lit_dans_son_nom() {
+        assert_eq!(
+            linux_package_family("Debian GNU/Linux"),
+            Some(PackageKind::Deb)
+        );
+        assert_eq!(linux_package_family("Ubuntu"), Some(PackageKind::Deb));
+        assert_eq!(linux_package_family("Rocky Linux"), Some(PackageKind::Rpm));
+        assert_eq!(linux_package_family("AlmaLinux"), Some(PackageKind::Rpm));
+        assert_eq!(linux_package_family("Linux"), None);
+        assert_eq!(linux_package_family("Fedora Linux"), None);
     }
 }

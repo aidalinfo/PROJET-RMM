@@ -1,5 +1,6 @@
-//! Tâches de fond du serveur (lot 5) : le **planificateur** des déploiements de paquets et de
-//! correctifs Windows, et le **dépôt des binaires** servi aux agents sur le plan agent.
+//! Tâches de fond du serveur (lots 5 et 9) : le **planificateur** des déploiements de paquets
+//! (Windows et Linux) et de correctifs Windows, et le **dépôt des binaires** servi aux agents sur
+//! le plan agent.
 //!
 //! La référence n'a pas de planificateur (CDC §4.3 mécanisme 11 : `taskmanager.js` est un stub
 //! vide) : tout est écrit ici.
@@ -8,9 +9,9 @@
 //!   explicite), respecte la simultanéité par déploiement et un plafond global, envoie les ordres
 //!   par l'[`rmm_server_core::AgentHub`], consomme les résultats et met l'état à jour. Tout l'état
 //!   est en base : un redémarrage reprend sans double envoi. Horloge injectable ([`Clock`]).
-//! - [`download`] : `GET /packages/{déploiement}/{machine}/{jeton}` sur un écouteur TLS du plan
-//!   agent, jeton à durée courte lié à la cible, reprise (`Range`), débit global limité
-//!   ([`throttle::Throttle`]).
+//! - [`download`] : `GET /packages/{déploiement}/{machine}/{jeton}`, routeur servi par l'écouteur
+//!   agents (plan agent) ; jeton à durée courte lié à la cible, reprise (`Range`), débit global
+//!   limité ([`throttle::Throttle`]).
 
 pub mod download;
 pub mod scheduler;
@@ -20,7 +21,7 @@ use std::sync::{Mutex, PoisonError};
 
 use time::OffsetDateTime;
 
-pub use download::{ArtifactService, artifact_router, serve_tls};
+pub use download::{ArtifactService, artifact_router};
 pub use scheduler::{Scheduler, SchedulerConfig, TickReport};
 pub use throttle::Throttle;
 

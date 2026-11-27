@@ -14,6 +14,10 @@ pub enum Error {
     Conflict(&'static str),
     #[error("donnée invalide : {0}")]
     Invalid(String),
+    /// Machines désignées une à une dont le système ne convient pas au contenu déployé (paquet
+    /// Windows sur Linux, `.rpm` sur Debian…) : le message les nomme.
+    #[error("machines incompatibles : {0}")]
+    IncompatibleTargets(String),
     /// Le rôle de l'acteur ne donne pas la capacité demandée (point de décision unique : [`crate::authz::decide`]).
     #[error("action refusée : capacité {0:?} non accordée")]
     Forbidden(Capability),

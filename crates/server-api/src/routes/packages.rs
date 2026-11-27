@@ -1,7 +1,8 @@
 //! Dépôt de paquets (lot 5) : paquets, versions, dépôt du fichier en flux, retrait logique.
 //!
-//! Le fichier d'une version MSI ou EXE est reçu **en flux** (`application/octet-stream`), haché au
-//! fil de l'eau : l'empreinte SHA-256 est celle que calcule le serveur, jamais une valeur fournie.
+//! Le fichier d'une version MSI, EXE, `.deb` ou `.rpm` est reçu **en flux**
+//! (`application/octet-stream`), haché au fil de l'eau : l'empreinte SHA-256 est celle que calcule
+//! le serveur, jamais une valeur fournie.
 //! La taille est bornée par fichier et par le quota de l'organisation.
 
 use axum::Json;
@@ -182,7 +183,8 @@ pub(crate) async fn retire_package(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Ajoute une version à un paquet (audité). MSI et EXE : déposer ensuite le fichier.
+/// Ajoute une version à un paquet (audité). MSI, EXE, `.deb`, `.rpm` : déposer ensuite le
+/// fichier.
 #[utoipa::path(
     post,
     path = "/packages/{id}/versions",
@@ -284,8 +286,9 @@ fn quota_exceeded() -> ApiError {
     )
 }
 
-/// Dépose le fichier d'une version MSI ou EXE, **en flux** (`application/octet-stream`). Le
-/// serveur calcule taille et SHA-256 ; la version devient installable. Refusé : `413` au-delà de la
+/// Dépose le fichier d'une version MSI, EXE, `.deb` ou `.rpm`, **en flux**
+/// (`application/octet-stream`). Le serveur calcule taille et SHA-256 ; la version devient
+/// installable. Refusé : `413` au-delà de la
 /// taille maximale, `409` si le quota est dépassé ou si la version a déjà son fichier.
 #[utoipa::path(
     put,

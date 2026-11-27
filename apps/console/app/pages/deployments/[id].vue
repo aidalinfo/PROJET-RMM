@@ -100,7 +100,7 @@ const what = computed(() => {
   return d.package ? `${d.package.name} ${d.package.version}` : '—'
 })
 
-const COUNT_KEYS = ['succeeded', 'succeeded_reboot_required', 'running', 'pending', 'failed', 'offline', 'cancelled'] as const
+const COUNT_KEYS = ['succeeded', 'succeeded_reboot_required', 'running', 'pending', 'failed', 'offline', 'cancelled', 'not_applicable'] as const
 
 // Journal de l'installeur, déplié par machine.
 const expanded = ref<Set<string>>(new Set())
@@ -253,7 +253,7 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_200px_90px_minmax(150px,1fr)_80px_m
                 <RmmIcon :name="expanded.has(tg.machine_id) ? 'expand-less' : 'expand-more'" :size="18" class="text-(--text-3)" />
               </button>
               <div v-if="expanded.has(tg.machine_id)" class="px-5 py-3 border-b border-(--border) bg-(--surface-2) flex flex-col gap-2" data-test="target-log">
-                <span v-if="tg.failure_reason" class="text-[13px] text-(--err)">{{ tg.failure_reason }}</span>
+                <span v-if="tg.failure_reason" class="text-[13px]" :class="tg.status === 'not_applicable' ? 'text-(--text-2)' : 'text-(--err)'">{{ tg.failure_reason }}</span>
                 <span class="text-xs text-(--text-2)">{{ $t('deployments.targets.logTail') }}</span>
                 <pre class="m-0 p-3 rounded-(--radius-sm) bg-(--term-bg) text-[oklch(0.92_0_0)] font-mono text-xs whitespace-pre-wrap break-all max-h-[280px] overflow-y-auto">{{ tg.log_tail || $t('deployments.targets.noLog') }}</pre>
               </div>

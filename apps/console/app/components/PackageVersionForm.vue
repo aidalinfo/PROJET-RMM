@@ -1,13 +1,16 @@
 <script setup lang="ts">
 // Champs d'une version de paquet (ADR 0005) : MSI ou EXE silencieux déposés sur le serveur, ou winget
-// par identifiant exact. Les problèmes de saisie sont signalés sous le champ concerné.
+// par identifiant exact, pour Windows ; `.deb` ou `.rpm` déposés sur le serveur, pour Linux (lot 9). Les
+// problèmes de saisie sont signalés sous le champ concerné.
 import { PACKAGE_KINDS, versionProblems, type VersionDraft } from '~/utils/packages'
 
 const draft = defineModel<VersionDraft>({ required: true })
 defineProps<{ showProblems?: boolean }>()
 
 const problems = computed(() => versionProblems(draft.value))
-const kindIcon = { msi: 'deployed-code', exe: 'terminal', winget: 'download' } as const
+const kindIcon = { msi: 'deployed-code', exe: 'terminal', winget: 'download', deb: 'inventory-2', rpm: 'inventory-2' } as const
+/** Arguments : propriétés MSI, arguments silencieux EXE, options d'apt-get ou de dnf. */
+const argsKey = computed(() => (draft.value.kind === 'exe' ? 'Exe' : draft.value.kind === 'deb' || draft.value.kind === 'rpm' ? 'Linux' : 'Msi'))
 
 function set<K extends keyof VersionDraft>(key: K, value: VersionDraft[K]) {
   draft.value = { ...draft.value, [key]: value }
@@ -58,9 +61,9 @@ function set<K extends keyof VersionDraft>(key: K, value: VersionDraft[K]) {
       </label>
     </template>
     <label v-else class="flex flex-col gap-1.5">
-      <span class="rmm-label">{{ draft.kind === 'exe' ? $t('packages.version.argsExe') : $t('packages.version.argsMsi') }}</span>
-      <textarea :value="draft.args" rows="3" class="rmm-input h-auto! py-2 font-mono text-[13px]" spellcheck="false" :placeholder="draft.kind === 'exe' ? $t('packages.version.argsExePlaceholder') : $t('packages.version.argsMsiPlaceholder')" data-test="args" @input="set('args', ($event.target as HTMLTextAreaElement).value)" />
-      <span class="text-xs text-(--text-2)">{{ draft.kind === 'exe' ? $t('packages.version.argsExeHelp') : $t('packages.version.argsMsiHelp') }}</span>
+      <span class="rmm-label">{{ $t(`packages.version.args${argsKey}`) }}</span>
+      <textarea :value="draft.args" rows="3" class="rmm-input h-auto! py-2 font-mono text-[13px]" spellcheck="false" :placeholder="$t(`packages.version.args${argsKey}Placeholder`)" data-test="args" @input="set('args', ($event.target as HTMLTextAreaElement).value)" />
+      <span class="text-xs text-(--text-2)" data-test="args-help">{{ $t(`packages.version.args${argsKey}Help`) }}</span>
       <span v-if="showProblems && problems.includes('args')" class="text-xs text-(--err)">{{ $t('packages.version.problems.args') }}</span>
     </label>
 

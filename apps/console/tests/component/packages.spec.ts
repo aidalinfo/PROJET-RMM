@@ -1,4 +1,4 @@
-// Dépôt de paquets (lot 5) : création de chaque type (MSI, EXE silencieux, winget), dépôt du fichier
+// Dépôt de paquets (lots 5 et 9) : création de chaque type (MSI, EXE silencieux, winget, .deb, .rpm), dépôt du fichier
 // avec progression puis taille et SHA-256 rendues par le serveur, refus 413 et 409 traduits, retrait
 // (critère 6 : l'historique est gardé ; 409 si un déploiement actif s'en sert), fenêtres de
 // maintenance avec fuseau horaire explicite, actions masquées sans `manage_packages`.
@@ -173,6 +173,36 @@ describe('Création d’un paquet', () => {
     const router = useRouter()
     await waitFor(() => router.currentRoute.value.path === `/packages/${PKG}`)
     expect(w.find('[data-test="upload-step"]').exists()).toBe(false)
+  })
+
+  it.each([
+    ['deb', '.deb', 'apt-get install -y', 'agent_2.1-1_amd64.deb'],
+    ['rpm', '.rpm', 'dnf install -y', 'agent-2.1-1.x86_64.rpm'],
+  ])('%s (lot 9) : options facultatives, fichier %s déposé, empreinte du serveur affichée', async (kind, ext, help, fileName) => {
+    const fake = creationApi()
+    h.client = fake.client
+    const calls: string[] = []
+    h.uploader = async (_id: string, file: File) => {
+      calls.push(file.name)
+      return { ok: true, version: version(V_MSI, kind, { ready: true, sha256: SHA, size_bytes: 2000, file_name: file.name }) as never }
+    }
+    const w = await mount(NewPackagePage, { route: '/packages/new' })
+    await w.get(`[data-kind="${kind}"]`).trigger('click')
+    expect(w.get(`[data-kind="${kind}"]`).attributes('aria-checked')).toBe('true')
+    expect(w.get('[data-test="args-help"]').text()).toContain(help)
+    await w.get('[data-test="name"]').setValue('Agent de sauvegarde')
+    await w.get('[data-test="version"]').setValue('2.1-1')
+    await w.get('form').trigger('submit')
+    await waitFor(() => w.find('[data-test="file-input"]').exists())
+    const body = fake.callsTo('POST', '/packages/{id}/versions')[0]?.options.body as Record<string, unknown>
+    expect(body).toMatchObject({ kind, version: '2.1-1', install_args: [] })
+    expect(body.winget_id).toBeUndefined()
+    expect(w.get('[data-test="file-input"]').attributes('accept')).toBe(ext)
+    await pickFile(w, new File([new Uint8Array(2000)], fileName))
+    await w.get('[data-test="upload"]').trigger('click')
+    await waitFor(() => w.find('[data-test="upload-done"]').exists())
+    expect(calls).toEqual([fileName])
+    expect(w.get('[data-test="upload-sha"]').text()).toBe(SHA)
   })
 
   it('sans manage_packages : formulaire refusé, bouton « Nouveau paquet » masqué', async () => {

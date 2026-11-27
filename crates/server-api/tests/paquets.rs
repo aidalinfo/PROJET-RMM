@@ -1,12 +1,15 @@
 //! Lot 5 par l'API : dépôt du fichier en flux (empreinte calculée par le serveur, taille maximale,
 //! quota), retrait sans casser l'historique, fenêtres de maintenance, déploiements (création,
-//! suivi, annulation, relance), correctifs Windows (relevé par l'agent, installation déclenchée).
+//! suivi, annulation, relance), correctifs Windows (relevé par l'agent, installation déclenchée),
+//! paquets Linux (`.deb`, `.rpm`) et cohérence du système des machines visées (lot 9).
 
 mod common;
 
 use axum::http::{Method, StatusCode};
 use common::*;
+use rmm_protocol::inventory::Inventory;
 use rmm_protocol::package::WindowsUpdate;
+use rmm_server_core::repo::machines::Machine;
 use serde_json::json;
 
 fn unhex(text: &str) -> [u8; 32] {
@@ -419,4 +422,191 @@ async fn critere_4_les_correctifs_se_relevent_puis_s_installent_depuis_la_consol
             "{action} absent de l'audit"
         );
     }
+}
+
+/// Fait d'une machine enrôlée une machine Linux de la distribution `os_name` (inventaire remonté).
+async fn make_linux(app: &TestApp, fleet: &Fleet, machine: &Machine, os_name: &str) {
+    let inventory: Inventory = serde_json::from_value(json!({
+        "collected_at": "2026-11-26T10:00:00Z",
+        "hostname": machine.hostname,
+        "os": {
+            "family": "linux",
+            "name": os_name,
+            "version": "12 (bookworm)",
+            "build": "6.1.0-27-amd64",
+            "arch": "x86_64"
+        }
+    }))
+    .expect("inventaire Linux");
+    app.db
+        .store_inventory(&fleet.scope, machine.id, &inventory)
+        .await
+        .expect("inventaire");
+}
+
+/// Paquet d'une version de type `kind`, fichier `file_name` déposé : rend l'identifiant de version.
+async fn file_version(
+    app: &TestApp,
+    token: &str,
+    name: &str,
+    kind: &str,
+    file_name: &str,
+) -> String {
+    let package = app.post("/packages", token, json!({ "name": name })).await;
+    package.expect(StatusCode::CREATED);
+    let package_id = package.json()["id"].as_str().expect("id").to_owned();
+    let version = app
+        .post(
+            &format!("/packages/{package_id}/versions"),
+            token,
+            json!({ "version": "2.1-1", "kind": kind }),
+        )
+        .await;
+    version.expect(StatusCode::CREATED);
+    assert_eq!(version.json()["kind"], kind);
+    assert_eq!(version.json()["ready"], false, "pas encore de fichier");
+    let version_id = version.json()["id"].as_str().expect("id").to_owned();
+    let uploaded = app
+        .call_raw(
+            Method::PUT,
+            &format!("/package-versions/{version_id}/file?file_name={file_name}"),
+            token,
+            vec![0x21; 2_000],
+        )
+        .await;
+    uploaded.expect(StatusCode::OK);
+    assert_eq!(uploaded.json()["ready"], true);
+    assert_eq!(uploaded.json()["size_bytes"], 2_000);
+    assert_eq!(
+        uploaded.json()["sha256"].as_str().map(str::len),
+        Some(64),
+        "empreinte calculée au dépôt"
+    );
+    version_id
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn lot_9_deb_et_rpm_vont_aux_machines_linux_compatibles_seulement() {
+    let app = app().await;
+    let fleet = fleet(&app, "PC-WINDOWS").await;
+    let linux = enroll(
+        &app,
+        &fleet.scope,
+        &fleet.group,
+        &["SRV-DEBIAN".to_owned(), "SRV-ROCKY".to_owned()],
+    )
+    .await;
+    let (debian, rocky) = (&linux[0], &linux[1]);
+    make_linux(&app, &fleet, debian, "Debian GNU/Linux").await;
+    make_linux(&app, &fleet, rocky, "Rocky Linux").await;
+    let token = app.token(&fleet.org, &random_user(), "technician");
+
+    let deb = file_version(
+        &app,
+        &token,
+        "Agent de sauvegarde",
+        "deb",
+        "agent_2.1-1_amd64.deb",
+    )
+    .await;
+    let rpm = file_version(
+        &app,
+        &token,
+        "Agent de sauvegarde RPM",
+        "rpm",
+        "agent-2.1-1.x86_64.rpm",
+    )
+    .await;
+    let (_, msi) = msi_version(&app, &token, "Lecteur PDF Windows").await;
+    app.call_raw(
+        Method::PUT,
+        &format!("/package-versions/{msi}/file?file_name=lecteur.msi"),
+        &token,
+        vec![3; 1_000],
+    )
+    .await
+    .expect(StatusCode::OK);
+
+    // Un .deb sur la Debian : accepté.
+    let created = app
+        .post(
+            "/deployments",
+            &token,
+            json!({ "name": "deb", "package_version_id": deb, "machine_ids": [debian.id] }),
+        )
+        .await;
+    created.expect(StatusCode::CREATED);
+    assert_eq!(created.json()["package"]["kind"], "deb");
+    assert_eq!(created.json()["counts"]["pending"], 1);
+    assert_eq!(created.json()["counts"]["not_applicable"], 0);
+
+    // Machines désignées incompatibles : refus nommant chacune, rien n'est créé.
+    let before = app.get("/deployments", &token).await.json()["total"].clone();
+    for (version, machine) in [
+        (&msi, debian),
+        (&deb, &fleet.machine),
+        (&rpm, debian),
+        (&deb, rocky),
+    ] {
+        let refused = app
+            .post(
+                "/deployments",
+                &token,
+                json!({ "name": "x", "package_version_id": version, "machine_ids": [machine.id] }),
+            )
+            .await;
+        refused.expect(StatusCode::BAD_REQUEST);
+        assert_eq!(refused.code(), "incompatible_targets");
+        assert!(
+            refused.json()["message"]
+                .as_str()
+                .is_some_and(|m| m.contains(&machine.hostname)),
+            "{}",
+            refused.text()
+        );
+    }
+    let refused = app
+        .post(
+            "/windows-update-deployments",
+            &token,
+            json!({ "name": "x", "machine_ids": [fleet.machine.id, rocky.id] }),
+        )
+        .await;
+    refused.expect(StatusCode::BAD_REQUEST);
+    assert_eq!(refused.code(), "incompatible_targets");
+    assert_eq!(
+        app.get("/deployments", &token).await.json()["total"],
+        before
+    );
+
+    // Groupe mixte : la machine incompatible est « non applicable », pas en échec.
+    let group = app
+        .post(
+            "/deployments",
+            &token,
+            json!({ "name": "rpm", "package_version_id": rpm, "group_id": fleet.group.id }),
+        )
+        .await;
+    group.expect(StatusCode::CREATED);
+    let counts = &group.json()["counts"];
+    assert_eq!(counts["pending"], 1, "{counts}");
+    assert_eq!(counts["not_applicable"], 2, "{counts}");
+    assert_eq!(counts["failed"], 0, "{counts}");
+    assert_eq!(counts["total"], 3, "{counts}");
+    assert_eq!(group.json()["status"], "scheduled");
+    let id = group.json()["id"].as_str().expect("id").to_owned();
+    let targets = app.get(&format!("/deployments/{id}/targets"), &token).await;
+    for target in targets.json()["items"].as_array().expect("items") {
+        if target["machine_id"] == rocky.id.to_string() {
+            assert_eq!(target["status"], "pending");
+        } else {
+            assert_eq!(target["status"], "not_applicable");
+            assert!(target["failure_reason"].is_string(), "motif : {target}");
+        }
+    }
+    // Rien de non applicable n'est relancé.
+    app.post(&format!("/deployments/{id}/retry"), &token, json!({}))
+        .await
+        .expect(StatusCode::CONFLICT);
 }

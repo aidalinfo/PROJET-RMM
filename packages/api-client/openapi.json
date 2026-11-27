@@ -184,7 +184,7 @@
         "tags": [
           "deployments"
         ],
-        "summary": "Déploie une version de paquet sur des machines ou un groupe (audité). Le planificateur le\ndémarre à `start_at`, dans la fenêtre de maintenance s'il en a une.",
+        "summary": "Déploie une version de paquet sur des machines ou un groupe (audité). Le planificateur le\ndémarre à `start_at`, dans la fenêtre de maintenance s'il en a une. Système incompatible (paquet\nWindows sur Linux, `.deb`/`.rpm` sur Windows, `.rpm` sur Debian ou Ubuntu, `.deb` sur Rocky ou\nAlmaLinux) : machine désignée, `400 incompatible_targets` ; machine d'un groupe, `not_applicable`.",
         "operationId": "create_deployment",
         "requestBody": {
           "content": {
@@ -2825,7 +2825,7 @@
         "tags": [
           "packages"
         ],
-        "summary": "Dépose le fichier d'une version MSI ou EXE, **en flux** (`application/octet-stream`). Le\nserveur calcule taille et SHA-256 ; la version devient installable. Refusé : `413` au-delà de la\ntaille maximale, `409` si le quota est dépassé ou si la version a déjà son fichier.",
+        "summary": "Dépose le fichier d'une version MSI, EXE, `.deb` ou `.rpm`, **en flux**\n(`application/octet-stream`). Le serveur calcule taille et SHA-256 ; la version devient\ninstallable. Refusé : `413` au-delà de la\ntaille maximale, `409` si le quota est dépassé ou si la version a déjà son fichier.",
         "operationId": "upload_package_file",
         "parameters": [
           {
@@ -3182,7 +3182,7 @@
         "tags": [
           "packages"
         ],
-        "summary": "Ajoute une version à un paquet (audité). MSI et EXE : déposer ensuite le fichier.",
+        "summary": "Ajoute une version à un paquet (audité). MSI, EXE, `.deb`, `.rpm` : déposer ensuite le\nfichier.",
         "operationId": "create_package_version",
         "parameters": [
           {
@@ -3672,7 +3672,7 @@
         "tags": [
           "deployments"
         ],
-        "summary": "Déclenche l'installation de correctifs Windows (lot 5 critère 4), sur des machines ou un\ngroupe, tout de suite ou dans une fenêtre (audité : `windows_updates.install`).",
+        "summary": "Déclenche l'installation de correctifs Windows (lot 5 critère 4), sur des machines ou un\ngroupe, tout de suite ou dans une fenêtre (audité : `windows_updates.install`). Machine non\nWindows : désignée, `400 incompatible_targets` ; dans un groupe, `not_applicable`.",
         "operationId": "create_updates_deployment",
         "requestBody": {
           "content": {
@@ -5730,7 +5730,7 @@
       },
       "NewPackageVersionDto": {
         "type": "object",
-        "description": "Nouvelle version. MSI et EXE : le fichier se dépose ensuite (`PUT /package-versions/{id}/file`).\nwinget : `winget_id` exact (ex. `7zip.7zip`), `winget_version` facultative.",
+        "description": "Nouvelle version. MSI, EXE, `.deb` et `.rpm` : le fichier se dépose ensuite\n(`PUT /package-versions/{id}/file`).\nwinget : `winget_id` exact (ex. `7zip.7zip`), `winget_version` facultative.",
         "required": [
           "version",
           "kind"
@@ -6027,11 +6027,13 @@
       },
       "PackageKindDto": {
         "type": "string",
-        "description": "Type d'installation (ADR 0005 : winget, pas de Chocolatey).",
+        "description": "Type d'installation (ADR 0005 : winget, pas de Chocolatey). MSI, EXE et winget vont aux machines\nWindows, `.deb` et `.rpm` aux machines Linux.",
         "enum": [
           "msi",
           "exe",
-          "winget"
+          "winget",
+          "deb",
+          "rpm"
         ]
       },
       "PackagePageDto": {
@@ -6475,6 +6477,7 @@
           "failed",
           "offline",
           "cancelled",
+          "not_applicable",
           "total"
         ],
         "properties": {
@@ -6484,6 +6487,11 @@
             "minimum": 0
           },
           "failed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "not_applicable": {
             "type": "integer",
             "format": "int32",
             "minimum": 0
@@ -6530,7 +6538,8 @@
           "succeeded_reboot_required",
           "failed",
           "offline",
-          "cancelled"
+          "cancelled",
+          "not_applicable"
         ]
       },
       "TerminalSessionDto": {

@@ -49,8 +49,8 @@ pub struct SchedulerConfig {
     pub result_grace: Duration,
     /// Base des URL de téléchargement, sans chemin : vide (URL relative `/packages/…`, résolue par
     /// l'agent contre l'adresse de son canal de contrôle : le dépôt est servi par l'écouteur
-    /// agents) ou une origine `https://…`. Absente : les paquets MSI et EXE ne peuvent pas être
-    /// servis (échec explicite).
+    /// agents) ou une origine `https://…`. Absente : les paquets à fichier (MSI, EXE, `.deb`,
+    /// `.rpm`) ne peuvent pas être servis (échec explicite).
     pub artifact_base_url: Option<String>,
 }
 
@@ -445,7 +445,7 @@ impl Scheduler {
                         id: version.winget_id.clone().unwrap_or_default(),
                         version: version.winget_version.clone(),
                     },
-                    PackageKind::Msi | PackageKind::Exe => {
+                    PackageKind::Msi | PackageKind::Exe | PackageKind::Deb | PackageKind::Rpm => {
                         let (Some(file), Some(base), Some(token)) = (
                             version.file.as_ref(),
                             self.config.artifact_base_url.as_deref(),
@@ -466,10 +466,11 @@ impl Scheduler {
                             size: file.size,
                             sha256: file.sha256,
                         };
-                        if version.kind == PackageKind::Msi {
-                            PackageSource::Msi { artifact }
-                        } else {
-                            PackageSource::Exe { artifact }
+                        match version.kind {
+                            PackageKind::Msi => PackageSource::Msi { artifact },
+                            PackageKind::Deb => PackageSource::Deb { artifact },
+                            PackageKind::Rpm => PackageSource::Rpm { artifact },
+                            _ => PackageSource::Exe { artifact },
                         }
                     }
                 };

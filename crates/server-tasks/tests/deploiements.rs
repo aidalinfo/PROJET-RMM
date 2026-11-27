@@ -73,7 +73,10 @@ async fn statuses(
 /// Chemin de l'URL d'un artefact, sans l'origine du dépôt.
 fn artifact_path(order: &rmm_protocol::package::PackageInstall) -> String {
     match &order.source {
-        PackageSource::Msi { artifact } | PackageSource::Exe { artifact } => artifact
+        PackageSource::Msi { artifact }
+        | PackageSource::Exe { artifact }
+        | PackageSource::Deb { artifact }
+        | PackageSource::Rpm { artifact } => artifact
             .url
             .strip_prefix(BASE_URL)
             .expect("URL sur le dépôt des binaires")
@@ -1218,6 +1221,199 @@ async fn la_boucle_envoie_et_consomme_les_resultats_du_flux_des_agents() {
     }
     shutdown.cancel();
     task.await.expect("arrêt de la boucle");
+}
+
+// ------------------------------------------------------------------ lot 9 : paquets Linux
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn lot_9_un_deb_deploye_sur_une_machine_linux_aboutit() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let fleet = fleet(&db, &hub, 1).await;
+    make_linux(&db, &fleet, 0, "Debian GNU/Linux").await;
+    let bytes = content(3000);
+    let version = file_package(
+        &db,
+        &fleet.scope,
+        &store,
+        "Agent de sauvegarde",
+        PackageKind::Deb,
+        "agent_1.0.0-1_amd64.deb",
+        &bytes,
+    )
+    .await;
+    assert!(version.is_ready());
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            new_deployment(
+                version.id,
+                DeploymentTargets::Machines(vec![fleet.machines[0].id]),
+            ),
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    assert_eq!(deployment.counts.pending, 1);
+    assert_eq!(
+        deployment.package.as_ref().map(|p| p.kind),
+        Some(PackageKind::Deb)
+    );
+
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
+    let orders = installs(&hub, &fleet.agent(0));
+    assert_eq!(orders.len(), 1);
+    let PackageSource::Deb { artifact } = &orders[0].source else {
+        panic!(".deb attendu : {:?}", orders[0].source);
+    };
+    let sha: [u8; 32] = Sha256::digest(&bytes).into();
+    assert_eq!(artifact.sha256, sha);
+    assert_eq!(artifact.size, 3000);
+    // Le fichier est servi à l'agent par le dépôt des binaires, intact.
+    let router = artifact_router(Arc::new(ArtifactService::new(
+        db.clone(),
+        store.clone(),
+        Arc::new(Throttle::new(1 << 30)),
+        clock.clone(),
+    )));
+    let (status, body) = fetch(&router, &artifact_path(&orders[0]), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, bytes);
+
+    let event = package_result(&fleet, 0, deployment.id, success(), Some(0));
+    assert!(scheduler.handle_event(&event).await.expect("résultat"));
+    let done = db
+        .get_deployment(&fleet.scope, deployment.id)
+        .await
+        .expect("déploiement");
+    assert_eq!(done.status, DeploymentStatus::Completed);
+    assert_eq!(done.counts.succeeded, 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn lot_9_un_paquet_ne_va_jamais_a_un_systeme_qui_ne_sait_pas_l_installer() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    // Machines 0 et 1 : Debian et Rocky Linux ; machine 2 : Windows.
+    let fleet = fleet(&db, &hub, 3).await;
+    make_linux(&db, &fleet, 0, "Debian GNU/Linux").await;
+    make_linux(&db, &fleet, 1, "Rocky Linux").await;
+    let (debian, rocky, windows) = (
+        fleet.machines[0].id,
+        fleet.machines[1].id,
+        fleet.machines[2].id,
+    );
+    let msi = msi_package(&db, &fleet.scope, &store, "Lecteur PDF", &content(500)).await;
+    let rpm = file_package(
+        &db,
+        &fleet.scope,
+        &store,
+        "Agent RPM",
+        PackageKind::Rpm,
+        "agent-1.0.0-1.x86_64.rpm",
+        &content(600),
+    )
+    .await;
+    let scheduler = scheduler(&db, &hub, &clock, config());
+
+    // Machines désignées : un MSI vers Linux, un .rpm vers Debian, des correctifs Windows vers
+    // Linux sont refusés à la création ; rien n'est créé, rien n'est envoyé.
+    let refusals = [
+        (DeploymentPayload::Package(msi.id), debian),
+        (DeploymentPayload::Package(rpm.id), debian),
+        (DeploymentPayload::Package(rpm.id), windows),
+        (DeploymentPayload::WindowsUpdates(Vec::new()), rocky),
+    ];
+    for (payload, machine) in refusals {
+        let request = NewDeployment {
+            payload,
+            ..new_deployment(msi.id, DeploymentTargets::Machines(vec![machine]))
+        };
+        let refused = db
+            .create_deployment(&fleet.scope, request, clock.now_for_test())
+            .await;
+        let Err(Error::IncompatibleTargets(message)) = refused else {
+            panic!("refus attendu pour {machine} : {refused:?}");
+        };
+        let hostname = &fleet
+            .machines
+            .iter()
+            .find(|m| m.id == machine)
+            .expect("machine")
+            .hostname;
+        assert!(message.contains(hostname.as_str()), "{message}");
+    }
+    assert!(
+        db.list_deployments(&fleet.scope, page())
+            .await
+            .expect("liste")
+            .items
+            .is_empty()
+    );
+
+    // Groupe mixte : les machines Linux sont « non applicables », seule la Windows est servie.
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            new_deployment(msi.id, DeploymentTargets::Group(fleet.group.id)),
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    assert_eq!(deployment.counts.pending, 1);
+    assert_eq!(deployment.counts.not_applicable, 2);
+    assert_eq!(deployment.counts.failed, 0);
+    assert_eq!(deployment.status, DeploymentStatus::Scheduled);
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
+    assert_eq!(installs(&hub, &fleet.agent(2)).len(), 1);
+    assert!(
+        hub.sent_to(&fleet.agent(0)).is_empty(),
+        "rien vers la Debian"
+    );
+    assert!(
+        hub.sent_to(&fleet.agent(1)).is_empty(),
+        "rien vers la Rocky"
+    );
+    let event = package_result(&fleet, 2, deployment.id, success(), Some(0));
+    assert!(scheduler.handle_event(&event).await.expect("résultat"));
+    let statuses = statuses(&db, &fleet, deployment.id).await;
+    assert_eq!(statuses[&windows], TargetStatus::Succeeded);
+    assert_eq!(statuses[&debian], TargetStatus::NotApplicable);
+    assert_eq!(statuses[&rocky], TargetStatus::NotApplicable);
+    assert_eq!(
+        db.get_deployment(&fleet.scope, deployment.id)
+            .await
+            .expect("déploiement")
+            .status,
+        DeploymentStatus::Completed
+    );
+    // Les machines non applicables ne se relancent pas.
+    assert!(matches!(
+        db.retry_deployment(&fleet.scope, deployment.id, None, clock.now_for_test())
+            .await,
+        Err(Error::Conflict(_))
+    ));
+
+    // Un .rpm sur Rocky Linux (famille RPM) : accepté.
+    let only_linux = db
+        .create_deployment(
+            &fleet.scope,
+            NewDeployment {
+                payload: DeploymentPayload::Package(rpm.id),
+                ..new_deployment(rpm.id, DeploymentTargets::Machines(vec![rocky]))
+            },
+            clock.now_for_test(),
+        )
+        .await
+        .expect(".rpm sur Rocky Linux");
+    assert_eq!(only_linux.counts.pending, 1);
 }
 
 /// Lecture de l'horloge de test (évite d'importer le trait dans chaque test).

@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use rmm_protocol::handshake::{AgentInfo, Arch, OsFamily};
 use rmm_protocol::ids::{AgentId, DeploymentId};
+use rmm_protocol::inventory::Inventory;
 use rmm_protocol::messages::{AgentMessage, ServerMessage};
 use rmm_protocol::package::{InstallStatus, PackageResult};
 use rmm_server_core::hub::ReplyFuture;
@@ -226,6 +227,29 @@ pub async fn msi_package(
     name: &str,
     content: &[u8],
 ) -> PackageVersion {
+    file_package(
+        db,
+        scope,
+        store,
+        name,
+        PackageKind::Msi,
+        "setup.msi",
+        content,
+    )
+    .await
+}
+
+/// Paquet à fichier de type `kind` (MSI, EXE, `.deb`, `.rpm`) dont le fichier `content` est déposé
+/// dans `store` sous le nom `file_name`.
+pub async fn file_package(
+    db: &Database,
+    scope: &OrgScope,
+    store: &PackageStore,
+    name: &str,
+    kind: PackageKind,
+    file_name: &str,
+    content: &[u8],
+) -> PackageVersion {
     let package = db
         .create_package(
             scope,
@@ -242,7 +266,7 @@ pub async fn msi_package(
             package.id,
             NewPackageVersion {
                 version: "1.0.0".into(),
-                kind: PackageKind::Msi,
+                kind,
                 install_args: vec!["ALLUSERS=1".into()],
                 success_exit_codes: Vec::new(),
                 timeout_secs: Some(600),
@@ -258,9 +282,30 @@ pub async fn msi_package(
         .expect("dépôt");
     upload.write(content).await.expect("écriture");
     let stored = upload.finish().await.expect("fin");
-    db.attach_package_file(scope, version.id, "setup.msi", stored, 1 << 30)
+    db.attach_package_file(scope, version.id, file_name, stored, 1 << 30)
         .await
         .expect("fichier")
+}
+
+/// Fait de la machine `index` une machine Linux de la distribution `os_name` (`NAME` de
+/// `os-release`), comme le ferait l'inventaire remonté par l'agent Linux.
+pub async fn make_linux(db: &Database, fleet: &Fleet, index: usize, os_name: &str) {
+    let machine = &fleet.machines[index];
+    let inventory: Inventory = serde_json::from_value(serde_json::json!({
+        "collected_at": "2026-11-26T10:00:00Z",
+        "hostname": machine.hostname,
+        "os": {
+            "family": "linux",
+            "name": os_name,
+            "version": "12 (bookworm)",
+            "build": "6.1.0-27-amd64",
+            "arch": "x86_64"
+        }
+    }))
+    .expect("inventaire Linux");
+    db.store_inventory(&fleet.scope, machine.id, &inventory)
+        .await
+        .expect("inventaire");
 }
 
 pub fn new_deployment(version: PackageVersionId, targets: DeploymentTargets) -> NewDeployment {

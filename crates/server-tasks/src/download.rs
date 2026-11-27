@@ -9,13 +9,11 @@
 //! Reprise : en-tête `Range` (un intervalle ; `206 Partial Content`). Débit : un limiteur global
 //! partagé par tous les téléchargements ([`Throttle`], P5).
 //!
-//! L'écouteur est TLS 1.3 avec **le certificat de l'écouteur agents** (épinglé par les agents) :
-//! [`serve_tls`]. Il ne sert que ce chemin.
+//! Le routeur ([`artifact_router`]) est servi par l'écouteur agents (même certificat TLS, épinglé
+//! par les agents) : il n'ouvre pas d'écouteur à lui.
 
 use std::io;
-use std::net::SocketAddr;
 use std::sync::Arc;
-use std::time::Duration;
 
 use axum::Router;
 use axum::body::Body;
@@ -27,18 +25,11 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use bytes::Bytes;
-use hyper_util::rt::{TokioIo, TokioTimer};
-use hyper_util::service::TowerToHyperService;
 use rmm_protocol::ids::DeploymentId;
 use rmm_server_core::repo::deployments::download_token_hash;
 use rmm_server_core::store::{PackageStore, sha256_hex};
 use rmm_server_core::{Database, MachineId};
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
-use tokio::net::TcpListener;
-use tokio::sync::Semaphore;
-use tokio::task::JoinSet;
-use tokio_rustls::TlsAcceptor;
-use tokio_util::sync::CancellationToken;
 
 use crate::Clock;
 use crate::throttle::Throttle;
@@ -47,12 +38,6 @@ use crate::throttle::Throttle;
 pub const ARTIFACT_PATH_PREFIX: &str = "/packages";
 /// Taille des morceaux lus et envoyés.
 const CHUNK: usize = 64 * 1024;
-/// Délai accordé à la poignée de main TLS.
-const TLS_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
-/// Délai de lecture des en-têtes d'une requête.
-const HEADER_READ_TIMEOUT: Duration = Duration::from_secs(30);
-/// Connexions servies à la fois.
-const MAX_CONNECTIONS: usize = 512;
 
 /// Ce dont le point d'entrée a besoin.
 pub struct ArtifactService {
@@ -293,87 +278,6 @@ fn file_stream(
             }
         },
     )
-}
-
-/// Sert `router` en HTTP/1.1 sur TLS (`acceptor` : le certificat de l'écouteur agents) jusqu'à
-/// l'annulation de `shutdown`. Les téléchargements en cours sont alors coupés : l'agent reprend
-/// par `Range`.
-pub async fn serve_tls(
-    listener: TcpListener,
-    acceptor: TlsAcceptor,
-    router: Router,
-    shutdown: CancellationToken,
-) {
-    match listener.local_addr() {
-        Ok(addr) => {
-            tracing::info!(%addr, path = ARTIFACT_PATH_PREFIX, "écouteur du dépôt des binaires ouvert");
-        }
-        Err(error) => {
-            tracing::warn!(%error, "adresse de l'écouteur du dépôt des binaires inconnue")
-        }
-    }
-    let limit = Arc::new(Semaphore::new(MAX_CONNECTIONS));
-    let mut tasks = JoinSet::new();
-    loop {
-        tokio::select! {
-            () = shutdown.cancelled() => break,
-            Some(_) = tasks.join_next(), if !tasks.is_empty() => {}
-            accepted = listener.accept() => match accepted {
-                Ok((stream, peer)) => {
-                    let Ok(permit) = Arc::clone(&limit).try_acquire_owned() else {
-                        tracing::warn!(%peer, "trop de connexions au dépôt des binaires : refusée");
-                        continue;
-                    };
-                    let acceptor = acceptor.clone();
-                    let router = router.clone();
-                    let shutdown = shutdown.clone();
-                    tasks.spawn(async move {
-                        serve_connection(stream, peer, acceptor, router, shutdown).await;
-                        drop(permit);
-                    });
-                }
-                Err(error) => {
-                    tracing::warn!(%error, "acceptation impossible sur l'écouteur du dépôt des binaires");
-                    tokio::time::sleep(Duration::from_millis(100)).await;
-                }
-            },
-        }
-    }
-    tasks.shutdown().await;
-    tracing::info!("écouteur du dépôt des binaires fermé");
-}
-
-async fn serve_connection(
-    stream: tokio::net::TcpStream,
-    peer: SocketAddr,
-    acceptor: TlsAcceptor,
-    router: Router,
-    shutdown: CancellationToken,
-) {
-    let tls = match tokio::time::timeout(TLS_HANDSHAKE_TIMEOUT, acceptor.accept(stream)).await {
-        Ok(Ok(tls)) => tls,
-        Ok(Err(error)) => {
-            tracing::debug!(%peer, %error, "poignée de main TLS refusée (dépôt des binaires)");
-            return;
-        }
-        Err(_) => {
-            tracing::debug!(%peer, "poignée de main TLS trop lente (dépôt des binaires)");
-            return;
-        }
-    };
-    let mut builder = hyper::server::conn::http1::Builder::new();
-    builder
-        .timer(TokioTimer::new())
-        .header_read_timeout(HEADER_READ_TIMEOUT);
-    let connection = builder.serve_connection(TokioIo::new(tls), TowerToHyperService::new(router));
-    tokio::select! {
-        result = connection => {
-            if let Err(error) = result {
-                tracing::debug!(%peer, %error, "connexion au dépôt des binaires interrompue");
-            }
-        }
-        () = shutdown.cancelled() => {}
-    }
 }
 
 #[cfg(test)]

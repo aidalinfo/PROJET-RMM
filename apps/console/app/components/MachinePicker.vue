@@ -1,6 +1,9 @@
 <script setup lang="ts">
 // Choix des machines d'une exécution : puces des machines retenues (point d'état, retrait) et liste
 // cherchable des machines de l'organisation (`GET /machines?q=`), cases à cocher de la maquette.
+// Facultatif (déploiements, lot 9) : `os` ne propose que les machines de ce système (`GET /machines?os=`),
+// `accept` grise celles qui ne peuvent pas recevoir le contenu (distribution d'une autre famille).
+import type { Schemas } from '@rmm/api-client'
 import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -9,7 +12,7 @@ import type { Machine } from '~/composables/useMachines'
 import { useRmmClient } from '~/utils/rmm-client'
 
 const selected = defineModel<Machine[]>({ required: true })
-const props = withDefaults(defineProps<{ pageSize?: number; debounceMs?: number }>(), { pageSize: 50, debounceMs: 250 })
+const props = withDefaults(defineProps<{ pageSize?: number; debounceMs?: number; os?: Schemas['OsFamilyDto']; accept?: (m: Machine) => boolean }>(), { pageSize: 50, debounceMs: 250, os: undefined, accept: undefined })
 
 const { t } = useI18n()
 const client = useRmmClient()
@@ -22,7 +25,7 @@ const failed = ref(false)
 async function search() {
   loading.value = true
   try {
-    const { data, error } = await client.GET('/machines', { params: { query: { q: query.value.trim() || undefined, limit: props.pageSize } } })
+    const { data, error } = await client.GET('/machines', { params: { query: { q: query.value.trim() || undefined, os: props.os, limit: props.pageSize } } })
     failed.value = !!error
     results.value = data?.items ?? []
     total.value = data?.total ?? 0
@@ -41,6 +44,9 @@ watch(query, () => {
   timer = setTimeout(search, props.debounceMs)
 })
 onMounted(search)
+watch(() => props.os, search)
+
+const accepted = (m: Machine) => !props.accept || props.accept(m)
 
 const isSelected = (m: Machine) => selected.value.some((s) => s.id === m.id)
 function toggle(m: Machine) {
@@ -51,7 +57,7 @@ function remove(m: Machine) {
 }
 function selectAllVisible() {
   const next = [...selected.value]
-  for (const m of results.value) if (!next.some((s) => s.id === m.id)) next.push(m)
+  for (const m of results.value) if (accepted(m) && !next.some((s) => s.id === m.id)) next.push(m)
   selected.value = next
 }
 
@@ -83,16 +89,18 @@ const dot = (m: Machine) => (m.status === 'online' ? 'bg-(--ok)' : 'bg-(--text-3
       <label
         v-for="(m, i) in results"
         :key="m.id"
-        class="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-(--surface-2)"
-        :class="i ? 'border-t border-(--border)' : ''"
+        class="flex items-center gap-3 px-3 py-2.5"
+        :class="[i ? 'border-t border-(--border)' : '', accepted(m) || isSelected(m) ? 'cursor-pointer hover:bg-(--surface-2)' : 'opacity-60 cursor-not-allowed']"
         :data-machine-row="m.id"
+        :data-incompatible="accepted(m) ? undefined : 'true'"
       >
-        <input type="checkbox" class="size-[18px] accent-(--accent)" :checked="isSelected(m)" @change="toggle(m)">
+        <input type="checkbox" class="size-[18px] accent-(--accent)" :checked="isSelected(m)" :disabled="!accepted(m) && !isSelected(m)" @change="toggle(m)">
         <span class="size-2 rounded-full flex-none" :class="dot(m)" />
         <span class="flex-1 min-w-0 flex flex-col">
           <span class="text-[13px] font-medium truncate">{{ m.hostname }}</span>
           <span class="text-xs text-(--text-2) truncate">{{ m.os_name ?? m.os_family ?? '' }}</span>
         </span>
+        <span v-if="!accepted(m)" class="text-xs text-(--warn)">{{ t('deployments.form.incompatibleRow') }}</span>
         <span class="text-xs" :class="m.status === 'online' ? 'text-(--ok)' : 'text-(--text-3)'">{{ t(`executions.machineStatus.${m.status}`) }}</span>
       </label>
     </div>

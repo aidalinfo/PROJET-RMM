@@ -1,13 +1,13 @@
 <script setup lang="ts">
-// Dépôt du fichier d'une version MSI ou EXE : envoi en flux brut avec barre de progression, puis taille
+// Dépôt du fichier d'une version MSI, EXE, `.deb` ou `.rpm` : envoi en flux brut avec barre de progression, puis taille
 // et empreinte SHA-256 **calculées par le serveur** (l'agent les vérifie avant d'exécuter, CDC §4.3
 // mécanisme 8). Refus traduits : 413 (trop volumineux), 409 (quota ou fichier déjà déposé).
 import type { Schemas } from '@rmm/api-client'
 
 import { formatBytes, formatPercent } from '~/utils/parc-format'
-import { uploadErrorKey } from '~/utils/packages'
+import { fileExtension, type PackageKind, uploadErrorKey } from '~/utils/packages'
 
-const props = defineProps<{ versionId: string; kind: 'msi' | 'exe' | 'winget' }>()
+const props = defineProps<{ versionId: string; kind: PackageKind }>()
 const emit = defineEmits<{ uploaded: [version: Schemas['PackageVersionDto']] }>()
 
 const { t, locale } = useI18n()
@@ -20,7 +20,7 @@ const state = ref<'idle' | 'uploading' | 'done' | 'error'>('idle')
 const errorText = ref<string | null>(null)
 const result = ref<Schemas['PackageVersionDto'] | null>(null)
 
-const accept = computed(() => (props.kind === 'msi' ? '.msi' : '.exe'))
+const accept = computed(() => fileExtension(props.kind))
 const ratio = computed(() => (total.value > 0 ? Math.min(1, loaded.value / total.value) : 0))
 
 function pick(event: Event) {

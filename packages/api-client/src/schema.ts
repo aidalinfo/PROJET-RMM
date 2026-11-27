@@ -31,7 +31,9 @@ export interface paths {
         put?: never;
         /**
          * Déploie une version de paquet sur des machines ou un groupe (audité). Le planificateur le
-         *     démarre à `start_at`, dans la fenêtre de maintenance s'il en a une.
+         *     démarre à `start_at`, dans la fenêtre de maintenance s'il en a une. Système incompatible (paquet
+         *     Windows sur Linux, `.deb`/`.rpm` sur Windows, `.rpm` sur Debian ou Ubuntu, `.deb` sur Rocky ou
+         *     AlmaLinux) : machine désignée, `400 incompatible_targets` ; machine d'un groupe, `not_applicable`.
          */
         post: operations["create_deployment"];
         delete?: never;
@@ -663,8 +665,9 @@ export interface paths {
         };
         get?: never;
         /**
-         * Dépose le fichier d'une version MSI ou EXE, **en flux** (`application/octet-stream`). Le
-         *     serveur calcule taille et SHA-256 ; la version devient installable. Refusé : `413` au-delà de la
+         * Dépose le fichier d'une version MSI, EXE, `.deb` ou `.rpm`, **en flux**
+         *     (`application/octet-stream`). Le serveur calcule taille et SHA-256 ; la version devient
+         *     installable. Refusé : `413` au-delà de la
          *     taille maximale, `409` si le quota est dépassé ou si la version a déjà son fichier.
          */
         put: operations["upload_package_file"];
@@ -725,7 +728,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ajoute une version à un paquet (audité). MSI et EXE : déposer ensuite le fichier. */
+        /**
+         * Ajoute une version à un paquet (audité). MSI, EXE, `.deb`, `.rpm` : déposer ensuite le
+         *     fichier.
+         */
         post: operations["create_package_version"];
         delete?: never;
         options?: never;
@@ -839,7 +845,8 @@ export interface paths {
         put?: never;
         /**
          * Déclenche l'installation de correctifs Windows (lot 5 critère 4), sur des machines ou un
-         *     groupe, tout de suite ou dans une fenêtre (audité : `windows_updates.install`).
+         *     groupe, tout de suite ou dans une fenêtre (audité : `windows_updates.install`). Machine non
+         *     Windows : désignée, `400 incompatible_targets` ; dans un groupe, `not_applicable`.
          */
         post: operations["create_updates_deployment"];
         delete?: never;
@@ -1494,7 +1501,8 @@ export interface components {
             name: string;
         };
         /**
-         * @description Nouvelle version. MSI et EXE : le fichier se dépose ensuite (`PUT /package-versions/{id}/file`).
+         * @description Nouvelle version. MSI, EXE, `.deb` et `.rpm` : le fichier se dépose ensuite
+         *     (`PUT /package-versions/{id}/file`).
          *     winget : `winget_id` exact (ex. `7zip.7zip`), `winget_version` facultative.
          */
         NewPackageVersionDto: {
@@ -1596,10 +1604,11 @@ export interface components {
          */
         PackageFileBody: string;
         /**
-         * @description Type d'installation (ADR 0005 : winget, pas de Chocolatey).
+         * @description Type d'installation (ADR 0005 : winget, pas de Chocolatey). MSI, EXE et winget vont aux machines
+         *     Windows, `.deb` et `.rpm` aux machines Linux.
          * @enum {string}
          */
-        PackageKindDto: "msi" | "exe" | "winget";
+        PackageKindDto: "msi" | "exe" | "winget" | "deb" | "rpm";
         PackagePageDto: {
             items: components["schemas"]["PackageDto"][];
             /**
@@ -1738,6 +1747,8 @@ export interface components {
             /** Format: int32 */
             failed: number;
             /** Format: int32 */
+            not_applicable: number;
+            /** Format: int32 */
             offline: number;
             /** Format: int32 */
             pending: number;
@@ -1754,7 +1765,7 @@ export interface components {
          * @description État d'installation sur une machine.
          * @enum {string}
          */
-        TargetStatusDto: "pending" | "running" | "succeeded" | "succeeded_reboot_required" | "failed" | "offline" | "cancelled";
+        TargetStatusDto: "pending" | "running" | "succeeded" | "succeeded_reboot_required" | "failed" | "offline" | "cancelled" | "not_applicable";
         /** @description Session de terminal ouverte : l'ordre d'ouverture est parti vers l'agent. */
         TerminalSessionDto: {
             context: components["schemas"]["ExecContextDto"];
