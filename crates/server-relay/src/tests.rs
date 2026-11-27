@@ -1751,7 +1751,7 @@ async fn l_acceptation_d_un_consentement_redemande_est_journalisee() {
 }
 
 /// Format stable du motif d'un refus dans la trame de fin, lu par la console : l'étiquette, et pour
-/// `display_unavailable` sa cause (`display_unavailable:<cause>`), jamais le détail libre.
+/// `display_unavailable` sa cause (`display_unavailable (<cause>)`), jamais le détail libre.
 #[test]
 fn le_motif_d_un_refus_porte_la_cause_d_un_affichage_indisponible_sans_son_detail() {
     use rmm_protocol::messages::DisplayFailure;
@@ -1792,7 +1792,7 @@ fn le_motif_d_un_refus_porte_la_cause_d_un_affichage_indisponible_sans_son_detai
         });
         assert_eq!(
             reason,
-            format!("refusée par l'agent : display_unavailable:{label}")
+            format!("refusée par l'agent : display_unavailable ({label})")
         );
         assert!(!reason.contains("XAUTHORITY"), "détail jamais transmis");
     }

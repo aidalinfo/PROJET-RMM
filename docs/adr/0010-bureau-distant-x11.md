@@ -95,7 +95,7 @@ pur dans la mesure du possible ?
 
 Le relais ferme la session refusée par une trame de fin au format stable
 `refusée par l'agent : <motif>` (`consent_denied`, `wayland_session`, `no_interactive_session`…).
-Un affichage indisponible y ajoute sa cause : `refusée par l'agent : display_unavailable:<cause>`,
+Un affichage indisponible y ajoute sa cause : `refusée par l'agent : display_unavailable (<cause>)`,
 `<cause>` parmi `display_invalid`, `display_unreachable`, `authorization_refused`,
 `unsupported_format`, `helper_exited`, `other`. Le détail libre de l'agent n'est pas transmis au
 navigateur (il peut nommer des chemins de la session) : il reste dans l'audit `channel.refused`.

@@ -1235,7 +1235,7 @@ fn refusal_label(reason: &ChannelRefusal) -> String {
     match reason {
         ChannelRefusal::DisplayUnavailable { .. } => {
             let cause = field("cause").unwrap_or_else(|| "other".to_owned());
-            format!("{label}:{cause}")
+            format!("{label} ({cause})")
         }
         _ => label,
     }
@@ -1258,8 +1258,8 @@ fn record_outcome(session: &Session, message: &AgentMessage) -> Option<String> {
 ///
 /// Format stable du motif d'un refus, lu par la console dans la trame de fin du relais :
 /// `refusée par l'agent : <motif>`, où `<motif>` est l'étiquette du refus (`consent_denied`,
-/// `wayland_session`…) ; pour `display_unavailable`, suivie de `:<cause>`
-/// (`display_unavailable:authorization_refused`…, causes de `DisplayFailure`). Le détail libre de
+/// `wayland_session`…) ; pour `display_unavailable`, suivie de ` (<cause>)`
+/// (`display_unavailable (authorization_refused)`…, causes de `DisplayFailure`). Le détail libre de
 /// l'agent n'y figure pas : il reste dans l'audit `channel.refused`.
 fn refusal_reason(message: &AgentMessage, session_id: SessionId) -> Option<String> {
     match message {
