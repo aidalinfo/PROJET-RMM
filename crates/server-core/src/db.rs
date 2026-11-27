@@ -117,6 +117,12 @@ impl Database {
         Ok(tables)
     }
 
+    /// Vérifie que la base répond (sonde de disponibilité, E5).
+    pub async fn ping(&self) -> Result<()> {
+        sqlx::query("SELECT 1").execute(&self.pool).await?;
+        Ok(())
+    }
+
     pub(crate) fn pool(&self) -> &PgPool {
         &self.pool
     }

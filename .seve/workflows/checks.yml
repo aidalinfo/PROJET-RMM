@@ -36,7 +36,8 @@ jobs:
         outputs-files: ['target']
         run: cargo clippy --all-targets --locked --target aarch64-pc-windows-msvc -p rmm-protocol -p rmm-agent-windows -- -D warnings
 
-  # Tests contre PostgreSQL (crate rmm-server-core : C3, migrations, dépôts). Job séparé : dans un job
+  # Tests contre PostgreSQL (rmm-server-core : C3, migrations, dépôts ; rmm-server-gateway et
+  # rmm-server : passerelle des agents, charge, sondes). Job séparé : dans un job
   # à services, chaque unité dépend des précédentes, d'où ni fmt ni clippy ici (ils sont dans `rust`,
   # qui compile aussi ces tests). Les tests base de données sont `#[ignore]` hors de ce job et
   # échouent sans DATABASE_URL.
@@ -51,6 +52,11 @@ jobs:
       - name: Tests base de données (server-core)
         outputs-files: ['target']
         run: cargo test -p rmm-server-core --locked -- --ignored
+      # Passerelle des agents avec le vrai agent Linux, agents simulés en charge (P1, P6), sondes du
+      # binaire serveur. `--nocapture` : les durées mesurées de la charge restent dans le journal.
+      - name: Tests base de données (server-gateway, server)
+        outputs-files: ['target']
+        run: cargo test -p rmm-server-gateway -p rmm-server --locked -- --ignored --nocapture
 
   node:
     runs-on: [linux]

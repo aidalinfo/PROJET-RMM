@@ -1,0 +1,414 @@
+//! Poignée de main, enrôlement, refus, remplacement de session et détection de connexion morte,
+//! contre une vraie base (job `rust-db`).
+
+mod common;
+
+use std::net::{IpAddr, Ipv4Addr};
+use std::time::Duration;
+
+use common::*;
+use futures_util::{SinkExt, StreamExt};
+use rmm_agent::ConnectError;
+use rmm_agent::tls::PinnedConnector;
+use rmm_protocol::PROTOCOL_VERSION;
+use rmm_protocol::codec;
+use rmm_protocol::handshake::{
+    AgentAuth, AgentHello, RejectReason, ServerAuth, ServerChallenge, Transcript,
+};
+use rmm_protocol::ids::JobId;
+use rmm_protocol::messages::ServerMessage;
+use rmm_server_core::repo::machines::{MachineFilter, MachineStatus};
+use rmm_server_core::{AgentHub, AuditEntry, Database, OrgScope, Outcome, PageRequest};
+use tokio_tungstenite::tungstenite::Message;
+
+const LOCALHOST: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
+
+fn refused(result: Result<impl Sized, ConnectError>) -> RejectReason {
+    match result {
+        Err(ConnectError::Rejected(reason)) => reason,
+        Err(other) => panic!("refus attendu, obtenu l'erreur : {other}"),
+        Ok(_) => panic!("refus attendu, connexion acceptée"),
+    }
+}
+
+async fn audit(db: &Database, scope: &OrgScope) -> Vec<AuditEntry> {
+    db.list_audit(scope, PageRequest::first(200))
+        .await
+        .expect("journal d'audit")
+        .items
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn enrolement_puis_reconnexion_sans_jeton_et_audit_avec_ip_source() {
+    let db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(&db, dir.path(), None).await;
+    let org = random_org();
+    let scope = system(&org);
+    let group = group(&db, &scope).await;
+    let secret = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+
+    let agent = SimAgent::new("PC-ENROLE");
+    let (ws, accepted) = agent
+        .connect(&gateway.url(), gateway.fingerprint, Some(&secret))
+        .await
+        .expect("enrôlement");
+    assert_eq!(accepted.agent_id, agent.agent_id());
+    assert_eq!(accepted.heartbeat, Duration::from_secs(1));
+    assert!(gateway.hub.is_online(&agent.agent_id()));
+    let machine = machine_of(&db, agent.agent_id()).await;
+    assert_eq!(machine.hostname, "PC-ENROLE");
+    assert_eq!(machine.group_id, group.id);
+    assert_eq!(
+        gateway.hub.session_of(&agent.agent_id()),
+        Some((org.clone(), machine.id))
+    );
+    let (db_ref, scope_ref, machine_id) = (&db, &scope, machine.id);
+    eventually("machine en ligne en base", move || async move {
+        let machine = db_ref.get_machine(scope_ref, machine_id).await;
+        machine.expect("machine").status == MachineStatus::Online
+    })
+    .await;
+    drop(ws);
+
+    // Le jeton est épuisé, mais un agent connu n'en a plus besoin : même machine.
+    let (_ws, _) = agent
+        .connect(&gateway.url(), gateway.fingerprint, None)
+        .await
+        .expect("reconnexion");
+    assert_eq!(machine_of(&db, agent.agent_id()).await.id, machine.id);
+
+    let entries = audit(&db, &scope).await;
+    let enrolled = entries
+        .iter()
+        .find(|e| e.action == "machine.enroll" && e.outcome == Outcome::Success)
+        .expect("enrôlement audité");
+    assert_eq!(enrolled.source_ip, Some(LOCALHOST));
+    assert_eq!(enrolled.actor_kind, "agent");
+    gateway.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn s5_jeton_expire_revoque_epuise_ou_inconnu_refuse() {
+    let db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(&db, dir.path(), None).await;
+    let org = random_org();
+    let scope = system(&org);
+    let group = group(&db, &scope).await;
+    let url = gateway.url();
+    let pin = gateway.fingerprint;
+
+    // Expiré.
+    let expired = token(&db, &scope, &group, 5, time::Duration::seconds(1)).await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let result = SimAgent::new("PC-EXP")
+        .connect(&url, pin, Some(&expired))
+        .await;
+    assert_eq!(refused(result), RejectReason::EnrollmentRefused);
+
+    // Révoqué.
+    let (revoked_id, revoked) =
+        token_and_id(&db, &scope, &group, 5, time::Duration::hours(1)).await;
+    db.revoke_enrollment_token(&scope, revoked_id)
+        .await
+        .expect("révocation");
+    let result = SimAgent::new("PC-REV")
+        .connect(&url, pin, Some(&revoked))
+        .await;
+    assert_eq!(refused(result), RejectReason::EnrollmentRefused);
+
+    // Épuisé.
+    let single = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+    let (_first, _) = SimAgent::new("PC-1")
+        .connect(&url, pin, Some(&single))
+        .await
+        .expect("premier usage");
+    let result = SimAgent::new("PC-2")
+        .connect(&url, pin, Some(&single))
+        .await;
+    assert_eq!(refused(result), RejectReason::EnrollmentRefused);
+
+    // Inconnu, et agent inconnu sans jeton.
+    let result = SimAgent::new("PC-X")
+        .connect(&url, pin, Some("rmm_enr_jeton-qui-n-existe-pas"))
+        .await;
+    assert_eq!(refused(result), RejectReason::EnrollmentRefused);
+    let result = SimAgent::new("PC-Y").connect(&url, pin, None).await;
+    assert_eq!(refused(result), RejectReason::EnrollmentRefused);
+
+    // Les refus sur un jeton connu sont audités dans son organisation, avec l'IP et la cause.
+    let entries = audit(&db, &scope).await;
+    let mut reasons: Vec<String> = entries
+        .iter()
+        .filter(|e| e.action == "machine.enroll" && e.outcome == Outcome::Denied)
+        .map(|e| {
+            assert_eq!(e.source_ip, Some(LOCALHOST));
+            assert!(!e.details.to_string().contains("rmm_enr_"), "aucun secret");
+            e.details["reason"].as_str().expect("cause").to_owned()
+        })
+        .collect();
+    reasons.sort();
+    assert_eq!(reasons, ["exhausted", "expired", "revoked"]);
+    let machines = db
+        .list_machines(&scope, &MachineFilter::default(), PageRequest::first(50))
+        .await
+        .expect("machines");
+    assert_eq!(machines.items.len(), 1, "seul PC-1 est enrôlé");
+    gateway.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_agent_desactive_est_refuse_et_le_refus_est_audite() {
+    let db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(&db, dir.path(), None).await;
+    let org = random_org();
+    let scope = system(&org);
+    let group = group(&db, &scope).await;
+    let secret = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+    let agent = SimAgent::new("PC-DESACTIVE");
+    let (ws, _) = agent
+        .connect(&gateway.url(), gateway.fingerprint, Some(&secret))
+        .await
+        .expect("enrôlement");
+    drop(ws);
+    let machine = machine_of(&db, agent.agent_id()).await;
+    db.set_machine_disabled(&scope, machine.id, true)
+        .await
+        .expect("désactivation");
+
+    let result = agent
+        .connect(&gateway.url(), gateway.fingerprint, None)
+        .await;
+    assert_eq!(refused(result), RejectReason::AgentDisabled);
+    assert!(!gateway.hub.is_online(&agent.agent_id()));
+    let entries = audit(&db, &scope).await;
+    let denied = entries
+        .iter()
+        .find(|e| e.action == "agent.connect" && e.outcome == Outcome::Denied)
+        .expect("refus audité");
+    assert_eq!(denied.source_ip, Some(LOCALHOST));
+    assert_eq!(
+        denied.target_id.as_deref(),
+        Some(machine.id.to_string().as_str())
+    );
+    gateway.stop().await;
+}
+
+/// Client fait main : signature corrompue, ou empreinte de certificat d'un intermédiaire.
+async fn tampered_handshake(gateway: &TestGateway, wrong_certificate: bool) -> ServerAuth {
+    let connector =
+        PinnedConnector::new(gateway.fingerprint, Duration::from_secs(10)).expect("connecteur");
+    let (mut ws, seen) = connector.connect(&gateway.url()).await.expect("connexion");
+    let announced = if wrong_certificate { [0xee; 32] } else { seen };
+    let key = random_signing_key();
+    let agent_nonce = [7u8; 32];
+    let hello = AgentHello {
+        protocol_version: PROTOCOL_VERSION,
+        server_certificate_sha256: announced,
+        agent_nonce,
+    };
+    ws.send(Message::text(codec::encode(&hello).expect("encodage")))
+        .await
+        .expect("envoi");
+    let challenge: ServerChallenge = loop {
+        match ws.next().await.expect("réponse").expect("trame") {
+            Message::Text(text) => break codec::decode(text.as_str()).expect("défi"),
+            _ => continue,
+        }
+    };
+    assert_eq!(challenge.server_certificate_sha256, seen);
+    let public = key.verifying_key().to_bytes();
+    let transcript = Transcript::new(
+        PROTOCOL_VERSION,
+        &announced,
+        &agent_nonce,
+        &challenge.server_nonce,
+        &public,
+    );
+    let mut signature = transcript.sign_as_agent(&key);
+    if !wrong_certificate {
+        signature[0] ^= 0x01;
+    }
+    let auth = AgentAuth {
+        agent_public_key: public,
+        signature,
+        info: agent_info("PC-FAUX"),
+        enrollment_token: None,
+    };
+    ws.send(Message::text(codec::encode(&auth).expect("encodage")))
+        .await
+        .expect("envoi");
+    loop {
+        match ws.next().await.expect("réponse").expect("trame") {
+            Message::Text(text) => return codec::decode(text.as_str()).expect("réponse"),
+            _ => continue,
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn signature_invalide_interception_et_chemin_inconnu_refuses() {
+    let db = database(3).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(&db, dir.path(), None).await;
+
+    assert_eq!(
+        tampered_handshake(&gateway, false).await,
+        ServerAuth::Rejected {
+            reason: RejectReason::InvalidSignature
+        }
+    );
+    assert_eq!(
+        tampered_handshake(&gateway, true).await,
+        ServerAuth::Rejected {
+            reason: RejectReason::CertificateMismatch
+        }
+    );
+
+    // L'écouteur agents ne sert que /agent (§7.6).
+    let connector =
+        PinnedConnector::new(gateway.fingerprint, Duration::from_secs(10)).expect("connecteur");
+    let url = format!("wss://{}/api/console", gateway.addr);
+    assert!(matches!(
+        connector.connect(&url).await,
+        Err(ConnectError::WebSocket(_))
+    ));
+
+    // Un autre certificat épinglé (proxy TLS, réinstallation) fait échouer la connexion.
+    let wrong = PinnedConnector::new([1u8; 32], Duration::from_secs(10)).expect("connecteur");
+    assert!(matches!(
+        wrong.connect(&gateway.url()).await,
+        Err(ConnectError::Tls(_))
+    ));
+    gateway.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_nouvelle_connexion_remplace_l_ancienne_session() {
+    let db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(&db, dir.path(), None).await;
+    let org = random_org();
+    let scope = system(&org);
+    let group = group(&db, &scope).await;
+    let secret = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+    let agent = SimAgent::new("PC-DOUBLE");
+    let (first, _) = agent
+        .connect(&gateway.url(), gateway.fingerprint, Some(&secret))
+        .await
+        .expect("première connexion");
+    let first = tokio::spawn(keep_alive(first));
+    let (mut second, _) = agent
+        .connect(&gateway.url(), gateway.fingerprint, None)
+        .await
+        .expect("seconde connexion");
+
+    let end = tokio::time::timeout(STEP, first)
+        .await
+        .expect("l'ancienne session doit être fermée")
+        .expect("tâche");
+    assert_eq!(end, "fermée par le serveur");
+    assert!(gateway.hub.is_online(&agent.agent_id()));
+
+    // Les ordres vont à la nouvelle session.
+    let job_id = JobId::new_random();
+    gateway
+        .hub
+        .send(&agent.agent_id(), ServerMessage::CancelCommand { job_id })
+        .expect("envoi");
+    assert_eq!(
+        next_order(&mut second).await,
+        ServerMessage::CancelCommand { job_id }
+    );
+
+    // Une seule machine, toujours en ligne en base après la fin de l'ancienne session.
+    let machines = db
+        .list_machines(&scope, &MachineFilter::default(), PageRequest::first(50))
+        .await
+        .expect("machines");
+    assert_eq!(machines.items.len(), 1);
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let machine = machine_of(&db, agent.agent_id()).await;
+    assert_eq!(machine.status, MachineStatus::Online);
+    gateway.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_connexion_muette_est_detectee_morte_et_la_machine_passe_hors_ligne() {
+    let db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(&db, dir.path(), None).await;
+    let org = random_org();
+    let scope = system(&org);
+    let group = group(&db, &scope).await;
+    let secret = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+    let agent = SimAgent::new("PC-MUET");
+    // L'agent ne lit plus rien et ne répond à aucun Ping.
+    let (_silent, _) = agent
+        .connect(&gateway.url(), gateway.fingerprint, Some(&secret))
+        .await
+        .expect("connexion");
+    assert!(gateway.hub.is_online(&agent.agent_id()));
+    let machine = machine_of(&db, agent.agent_id()).await;
+
+    // Battement d'une seconde, trois battements manqués : coupée en quelques secondes.
+    let hub = gateway.hub.clone();
+    let id = agent.agent_id();
+    eventually("session muette fermée", || {
+        let hub = hub.clone();
+        async move { !hub.is_online(&id) }
+    })
+    .await;
+    let (db_ref, scope_ref, machine_id) = (&db, &scope, machine.id);
+    eventually("machine hors ligne en base", move || async move {
+        let machine = db_ref.get_machine(scope_ref, machine_id).await;
+        machine.expect("machine").status == MachineStatus::Offline
+    })
+    .await;
+    assert_eq!(
+        gateway.hub.send(&id, ServerMessage::Ping { seq: 1 }),
+        Err(rmm_server_core::DispatchError::Offline)
+    );
+    gateway.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn l_arret_propre_ferme_les_sessions_et_marque_les_machines_hors_ligne() {
+    let db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(&db, dir.path(), None).await;
+    let org = random_org();
+    let scope = system(&org);
+    let group = group(&db, &scope).await;
+    let secret = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+    let agent = SimAgent::new("PC-ARRET");
+    let (ws, _) = agent
+        .connect(&gateway.url(), gateway.fingerprint, Some(&secret))
+        .await
+        .expect("connexion");
+    let alive = tokio::spawn(keep_alive(ws));
+    let machine = machine_of(&db, agent.agent_id()).await;
+
+    gateway.stop().await;
+    let end = tokio::time::timeout(STEP, alive)
+        .await
+        .expect("session fermée")
+        .expect("tâche");
+    assert_eq!(end, "fermée par le serveur");
+    assert_eq!(
+        db.get_machine(&scope, machine.id)
+            .await
+            .expect("machine")
+            .status,
+        MachineStatus::Offline
+    );
+}

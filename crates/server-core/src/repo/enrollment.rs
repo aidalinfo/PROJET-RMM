@@ -4,6 +4,8 @@
 //! création ; la base n'en garde que l'empreinte SHA-256. Un secret de 256 bits n'a pas besoin de sel
 //! ni de dérivation lente : on ne peut pas l'énumérer.
 
+use std::net::IpAddr;
+
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rmm_protocol::handshake::AgentInfo;
@@ -13,7 +15,7 @@ use sha2::{Digest, Sha256};
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
-use crate::audit::AuditEvent;
+use crate::audit::{AuditEvent, Outcome};
 use crate::db::Database;
 use crate::error::{Error, Result};
 use crate::ids::{EnrollmentTokenId, GroupId, MachineId};
@@ -115,6 +117,19 @@ fn generate_secret() -> Result<String> {
 pub struct AgentSession {
     pub scope: OrgScope,
     pub machine: Machine,
+}
+
+/// Ce que la base sait d'une identité d'agent, pour la passerelle : elle doit distinguer un agent
+/// inconnu (refus d'enrôlement) d'une machine désactivée (refus d'agent désactivé, audité dans son
+/// organisation).
+#[derive(Debug, Clone)]
+pub enum AgentLookup {
+    /// Machine enrôlée et active.
+    Active(AgentSession),
+    /// Machine enrôlée mais désactivée : la portée sert à auditer le refus, jamais à servir l'agent.
+    Disabled(AgentSession),
+    /// Aucune machine n'a cette identité.
+    Unknown,
 }
 
 impl Database {
@@ -258,6 +273,20 @@ impl Database {
         public_key: &[u8; 32],
         info: &AgentInfo,
     ) -> Result<AgentSession> {
+        self.enroll_agent_from(token, public_key, info, None).await
+    }
+
+    /// Comme [`Database::enroll_agent`], avec l'IP source de l'agent : elle est écrite dans l'entrée
+    /// d'audit de l'enrôlement et portée par la portée rendue. Un refus pour un jeton **connu**
+    /// (expiré, révoqué, épuisé) est audité, refusé, dans l'organisation du jeton ; un jeton inconnu
+    /// ne désigne aucune organisation : la passerelle le journalise seulement.
+    pub async fn enroll_agent_from(
+        &self,
+        token: &str,
+        public_key: &[u8; 32],
+        info: &AgentInfo,
+        source_ip: Option<IpAddr>,
+    ) -> Result<AgentSession> {
         let agent_id = AgentId::from_public_key(public_key);
         let mut tx = self.pool().begin().await?;
         let consumed: Option<(Uuid, String, Uuid)> = sqlx::query_as(
@@ -270,9 +299,15 @@ impl Database {
         .fetch_optional(&mut *tx)
         .await?;
         let Some((token_id, org, group)) = consumed else {
+            tx.rollback().await?;
+            self.audit_refused_enrollment(token, agent_id, info, source_ip)
+                .await;
             return Err(Error::EnrollmentRefused);
         };
-        let scope = OrgScope::for_agent(OrgId::new(org)?, agent_id);
+        let mut scope = OrgScope::for_agent(OrgId::new(org)?, agent_id);
+        if let Some(ip) = source_ip {
+            scope = scope.with_source_ip(ip);
+        }
         let row: MachineRow = sqlx::query_as(&format!(
             "INSERT INTO rmm.machines \
              (id, organization_id, group_id, agent_id, public_key, hostname, os_family, os_version, \
@@ -312,10 +347,69 @@ impl Database {
         Ok(AgentSession { scope, machine })
     }
 
+    /// Audite un enrôlement refusé quand le jeton existe (expiré, révoqué ou épuisé), dans
+    /// l'organisation du jeton. Best effort : un échec d'audit est journalisé, le refus reste.
+    async fn audit_refused_enrollment(
+        &self,
+        token: &str,
+        agent_id: AgentId,
+        info: &AgentInfo,
+        source_ip: Option<IpAddr>,
+    ) {
+        let found: Result<Option<(Uuid, String, String)>> = sqlx::query_as(
+            "SELECT id, organization_id, CASE \
+               WHEN revoked_at IS NOT NULL THEN 'revoked' \
+               WHEN expires_at <= now() THEN 'expired' \
+               WHEN use_count >= max_uses THEN 'exhausted' \
+               ELSE 'refused' END \
+             FROM rmm.enrollment_tokens WHERE token_hash = $1",
+        )
+        .bind(token_hash(token))
+        .fetch_optional(self.pool())
+        .await
+        .map_err(Error::from);
+        let (token_id, org, reason) = match found {
+            Ok(Some(found)) => found,
+            Ok(None) => return,
+            Err(error) => {
+                tracing::warn!(%error, "audit d'un enrôlement refusé impossible");
+                return;
+            }
+        };
+        let scope = match OrgId::new(org) {
+            Ok(org) => OrgScope::for_agent(org, agent_id),
+            Err(error) => {
+                tracing::warn!(%error, "audit d'un enrôlement refusé impossible");
+                return;
+            }
+        };
+        let scope = match source_ip {
+            Some(ip) => scope.with_source_ip(ip),
+            None => scope,
+        };
+        let event = AuditEvent::new("machine.enroll")
+            .target("enrollment_token", EnrollmentTokenId(token_id))
+            .outcome(Outcome::Denied)
+            .details(json!({ "reason": reason, "hostname": info.hostname }));
+        if let Err(error) = self.record_audit(&scope, event).await {
+            tracing::warn!(%error, "audit d'un enrôlement refusé impossible");
+        }
+    }
+
     /// Identifie un agent déjà enrôlé par l'empreinte de sa clé (vérifiée par la poignée de main).
     /// Point d'entrée sans portée : l'identité cryptographique désigne l'organisation. Une machine
     /// désactivée est refusée.
     pub async fn authenticate_agent(&self, agent_id: AgentId) -> Result<AgentSession> {
+        match self.lookup_agent(agent_id).await? {
+            AgentLookup::Active(session) => Ok(session),
+            AgentLookup::Disabled(_) | AgentLookup::Unknown => Err(Error::AgentRefused),
+        }
+    }
+
+    /// Cherche la machine d'une identité d'agent (vérifiée par la poignée de main), en distinguant
+    /// machine active, machine désactivée et agent inconnu. Point d'entrée sans portée, comme
+    /// [`Database::authenticate_agent`].
+    pub async fn lookup_agent(&self, agent_id: AgentId) -> Result<AgentLookup> {
         let found: Option<(String, MachineRow)> = sqlx::query_as::<_, MachineRowWithOrg>(&format!(
             "SELECT organization_id, {MACHINE_COLUMNS} FROM rmm.machines WHERE agent_id = $1"
         ))
@@ -324,16 +418,18 @@ impl Database {
         .await?
         .map(|r| (r.organization_id, r.machine));
         let Some((org, row)) = found else {
-            return Err(Error::AgentRefused);
+            return Ok(AgentLookup::Unknown);
         };
         let machine = Machine::try_from(row)?;
-        if machine.disabled_at.is_some() {
-            return Err(Error::AgentRefused);
-        }
-        Ok(AgentSession {
+        let session = AgentSession {
             scope: OrgScope::for_agent(OrgId::new(org)?, agent_id),
             machine,
-        })
+        };
+        if session.machine.disabled_at.is_some() {
+            Ok(AgentLookup::Disabled(session))
+        } else {
+            Ok(AgentLookup::Active(session))
+        }
     }
 }
 

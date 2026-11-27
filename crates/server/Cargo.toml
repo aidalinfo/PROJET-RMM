@@ -1,0 +1,33 @@
+[package]
+name = "rmm-server"
+description = "Binaire de l'instance unique : écouteur agents (passerelle) et écouteur opérateur (sondes, console)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Serveur seulement (Linux) : ce crate n'est pas vérifié pour les cibles Windows.
+[lib]
+name = "rmm_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rmm-server"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+rmm-server-core = { path = "../server-core" }
+rmm-server-gateway = { path = "../server-gateway" }
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["io-util"] }
+
+[lints]
+workspace = true

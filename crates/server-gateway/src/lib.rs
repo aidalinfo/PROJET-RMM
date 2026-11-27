@@ -1,0 +1,30 @@
+//! Passerelle des agents (CDC §4.3 mécanismes 1, 2, 3 et 6 ; annexes C.1 et C.2).
+//!
+//! L'écouteur **agents** est ouvert à toute IP (§7.6) et ne sert que le chemin `/agent` : TLS 1.3
+//! (rustls, fournisseur `ring`), puis WebSocket, puis la poignée de main applicative du protocole
+//! ([`rmm_protocol::handshake`]). Aucun point d'entrée de la console n'est servi ici.
+//!
+//! - [`ServerIdentity`] : certificat TLS (fourni ou généré et conservé au premier démarrage) et clé
+//!   d'identité Ed25519 du serveur, à sauvegarder (B1, B2).
+//! - [`Gateway`] : accepte les connexions, borne les poignées de main en parallèle, authentifie ou
+//!   enrôle l'agent par `rmm-server-core`, puis fait vivre sa session.
+//! - [`Hub`] : registre des sessions établies, implémentation de [`rmm_server_core::AgentHub`] que
+//!   les autres services utilisent pour donner des ordres.
+//!
+//! Les messages qui doivent survivre (inventaire, sortie et fin de commandes, refus de canal, état
+//! de mise à jour) sont enregistrés en base par la session elle-même, hors de tout verrou global,
+//! avant d'être diffusés aux abonnés du [`Hub`].
+
+mod config;
+mod gateway;
+mod handshake;
+mod hub;
+mod identity;
+mod session;
+
+pub use config::{ConfigError, GatewayConfig};
+pub use gateway::{AGENT_PATH, Gateway, GatewayError, bind_listener};
+pub use hub::Hub;
+pub use identity::{
+    IdentityError, IdentityFiles, SERVER_KEY_FILE, ServerIdentity, TLS_CERT_FILE, TLS_KEY_FILE,
+};

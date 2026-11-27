@@ -1,0 +1,237 @@
+//! Configuration de l'instance par variables d'environnement (E1), validée au démarrage.
+//!
+//! | Variable | Défaut | Rôle |
+//! |---|---|---|
+//! | `DATABASE_URL`, `RMM_DB_MAX_CONNECTIONS`, `RMM_TRUSTED_PROXIES`, `RMM_AUDIT_RETENTION_DAYS` | — | socle (`rmm-server-core`) |
+//! | `RMM_AGENT_LISTEN` | `0.0.0.0:8443` | écouteur agents (TLS 1.3, ouvert à toute IP) |
+//! | `RMM_OPERATOR_LISTEN` | `0.0.0.0:8080` | écouteur opérateur (sondes, console ; derrière le proxy inverse) |
+//! | `RMM_DATA_DIR` | `/var/lib/rmm-server` | matériel cryptographique du serveur |
+//! | `RMM_AGENT_TLS_CERT`, `RMM_AGENT_TLS_KEY` | vides | certificat fourni (PEM) ; sinon généré |
+//! | `RMM_AGENT_TLS_HOSTNAMES` | `localhost` | noms du certificat généré, séparés par des virgules |
+//! | `RMM_AGENT_HEARTBEAT_SECS` | `30` | intervalle des `Ping` aux agents |
+//! | `RMM_AGENT_HANDSHAKE_TIMEOUT_SECS` | `15` | délai maximal d'une poignée de main |
+//! | `RMM_AGENT_MAX_CONCURRENT_HANDSHAKES` | `32` | poignées de main menées en parallèle |
+//! | `RMM_LOG` | `info` | niveau des journaux (syntaxe `EnvFilter`) |
+
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use rmm_server_core::ServerConfig;
+use rmm_server_gateway::{GatewayConfig, IdentityFiles};
+
+/// Répertoire des données par défaut.
+pub const DEFAULT_DATA_DIR: &str = "/var/lib/rmm-server";
+
+/// Configuration invalide. Le message nomme la variable ; jamais la valeur d'un secret.
+#[derive(Debug, thiserror::Error)]
+pub enum AppConfigError {
+    #[error(transparent)]
+    Core(#[from] rmm_server_core::ConfigError),
+    #[error("variable {name} invalide : {reason}")]
+    Invalid { name: &'static str, reason: String },
+    #[error("réglage de la passerelle : {0}")]
+    Gateway(#[from] rmm_server_gateway::ConfigError),
+}
+
+/// Configuration complète de l'instance.
+#[derive(Debug, Clone)]
+pub struct AppConfig {
+    pub core: ServerConfig,
+    pub agent_listen: SocketAddr,
+    pub operator_listen: SocketAddr,
+    pub identity: IdentityFiles,
+    pub gateway: GatewayConfig,
+    /// Filtre des journaux (syntaxe `EnvFilter`).
+    pub log: String,
+}
+
+impl AppConfig {
+    /// Lit l'environnement du processus.
+    pub fn from_env() -> Result<Self, AppConfigError> {
+        Self::from_lookup(|name| std::env::var(name).ok())
+    }
+
+    /// Lit la configuration à travers `lookup` (l'environnement, ou une table en test).
+    pub fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, AppConfigError> {
+        let core = ServerConfig::from_lookup(&lookup)?;
+        let heartbeat = number(&lookup, "RMM_AGENT_HEARTBEAT_SECS", 30)?;
+        let handshake_timeout = number(&lookup, "RMM_AGENT_HANDSHAKE_TIMEOUT_SECS", 15)?;
+        let handshakes = number(&lookup, "RMM_AGENT_MAX_CONCURRENT_HANDSHAKES", 32)?;
+        let gateway = GatewayConfig {
+            heartbeat: Duration::from_secs(heartbeat),
+            handshake_timeout: Duration::from_secs(handshake_timeout),
+            max_concurrent_handshakes: usize::try_from(handshakes).unwrap_or(usize::MAX),
+            ..GatewayConfig::default()
+        };
+        gateway.validate()?;
+        Ok(Self {
+            core,
+            agent_listen: address(&lookup, "RMM_AGENT_LISTEN", "0.0.0.0:8443")?,
+            operator_listen: address(&lookup, "RMM_OPERATOR_LISTEN", "0.0.0.0:8080")?,
+            identity: identity_from_lookup(&lookup)?,
+            gateway,
+            log: value(&lookup, "RMM_LOG").unwrap_or_else(|| "info".to_owned()),
+        })
+    }
+}
+
+/// Emplacement du matériel cryptographique seulement (sous-commande `cert-fingerprint`, qui n'a
+/// pas besoin de la base).
+pub fn identity_from_lookup(
+    lookup: &impl Fn(&str) -> Option<String>,
+) -> Result<IdentityFiles, AppConfigError> {
+    let data_dir = value(lookup, "RMM_DATA_DIR").unwrap_or_else(|| DEFAULT_DATA_DIR.to_owned());
+    let cert = value(lookup, "RMM_AGENT_TLS_CERT");
+    let key = value(lookup, "RMM_AGENT_TLS_KEY");
+    let provided_tls = match (cert, key) {
+        (Some(cert), Some(key)) => Some((PathBuf::from(cert), PathBuf::from(key))),
+        (None, None) => None,
+        _ => {
+            return Err(AppConfigError::Invalid {
+                name: "RMM_AGENT_TLS_CERT",
+                reason: "RMM_AGENT_TLS_CERT et RMM_AGENT_TLS_KEY vont ensemble".into(),
+            });
+        }
+    };
+    let hostnames = value(lookup, "RMM_AGENT_TLS_HOSTNAMES")
+        .map(|names| {
+            names
+                .split(',')
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(IdentityFiles {
+        data_dir: PathBuf::from(data_dir),
+        provided_tls,
+        hostnames,
+    })
+}
+
+/// Valeur non vide d'une variable.
+fn value(lookup: &impl Fn(&str) -> Option<String>, name: &str) -> Option<String> {
+    lookup(name)
+        .map(|v| v.trim().to_owned())
+        .filter(|v| !v.is_empty())
+}
+
+fn number(
+    lookup: &impl Fn(&str) -> Option<String>,
+    name: &'static str,
+    default: u64,
+) -> Result<u64, AppConfigError> {
+    match value(lookup, name) {
+        None => Ok(default),
+        Some(text) => text.parse().map_err(|_| AppConfigError::Invalid {
+            name,
+            reason: "nombre entier positif attendu".into(),
+        }),
+    }
+}
+
+fn address(
+    lookup: &impl Fn(&str) -> Option<String>,
+    name: &'static str,
+    default: &str,
+) -> Result<SocketAddr, AppConfigError> {
+    let text = value(lookup, name).unwrap_or_else(|| default.to_owned());
+    text.parse().map_err(|_| AppConfigError::Invalid {
+        name,
+        reason: "adresse:port attendu (ex. 0.0.0.0:8443)".into(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use super::*;
+
+    const URL: &str = "postgres://rmm:secret-de-test@db:5432/rmm";
+
+    fn config(vars: &[(&str, &str)]) -> Result<AppConfig, AppConfigError> {
+        let map: HashMap<String, String> = vars
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        AppConfig::from_lookup(|name| map.get(name).cloned())
+    }
+
+    #[test]
+    fn les_valeurs_par_defaut_s_appliquent() {
+        let cfg = config(&[("DATABASE_URL", URL)]).expect("config");
+        assert_eq!(
+            cfg.agent_listen,
+            "0.0.0.0:8443".parse::<SocketAddr>().expect("adresse")
+        );
+        assert_eq!(
+            cfg.operator_listen,
+            "0.0.0.0:8080".parse::<SocketAddr>().expect("adresse")
+        );
+        assert_ne!(cfg.agent_listen.port(), cfg.operator_listen.port());
+        assert_eq!(cfg.identity.data_dir, PathBuf::from(DEFAULT_DATA_DIR));
+        assert!(cfg.identity.provided_tls.is_none());
+        assert_eq!(cfg.gateway, GatewayConfig::default());
+        assert_eq!(cfg.log, "info");
+    }
+
+    #[test]
+    fn les_variables_sont_lues() {
+        let cfg = config(&[
+            ("DATABASE_URL", URL),
+            ("RMM_AGENT_LISTEN", "127.0.0.1:9443"),
+            ("RMM_OPERATOR_LISTEN", "[::1]:9080"),
+            ("RMM_DATA_DIR", "/srv/rmm"),
+            ("RMM_AGENT_TLS_CERT", "/etc/rmm/agents.crt"),
+            ("RMM_AGENT_TLS_KEY", "/etc/rmm/agents.key"),
+            ("RMM_AGENT_TLS_HOSTNAMES", "agents.example, 203.0.113.7,"),
+            ("RMM_AGENT_HEARTBEAT_SECS", "20"),
+            ("RMM_AGENT_HANDSHAKE_TIMEOUT_SECS", "5"),
+            ("RMM_AGENT_MAX_CONCURRENT_HANDSHAKES", "8"),
+            ("RMM_LOG", "debug,sqlx=warn"),
+        ])
+        .expect("config");
+        assert_eq!(cfg.agent_listen.port(), 9443);
+        assert!(cfg.operator_listen.is_ipv6());
+        assert_eq!(cfg.identity.data_dir, PathBuf::from("/srv/rmm"));
+        assert_eq!(
+            cfg.identity.provided_tls,
+            Some((
+                PathBuf::from("/etc/rmm/agents.crt"),
+                PathBuf::from("/etc/rmm/agents.key")
+            ))
+        );
+        assert_eq!(cfg.identity.hostnames, ["agents.example", "203.0.113.7"]);
+        assert_eq!(cfg.gateway.heartbeat, Duration::from_secs(20));
+        assert_eq!(cfg.gateway.handshake_timeout, Duration::from_secs(5));
+        assert_eq!(cfg.gateway.max_concurrent_handshakes, 8);
+        assert_eq!(cfg.log, "debug,sqlx=warn");
+    }
+
+    #[test]
+    fn les_valeurs_invalides_sont_refusees_au_demarrage() {
+        assert!(matches!(config(&[]), Err(AppConfigError::Core(_))));
+        let invalid = [
+            ("RMM_AGENT_LISTEN", "8443"),
+            ("RMM_AGENT_HEARTBEAT_SECS", "0"),
+            ("RMM_AGENT_HEARTBEAT_SECS", "trente"),
+            ("RMM_AGENT_MAX_CONCURRENT_HANDSHAKES", "0"),
+            ("RMM_AGENT_TLS_CERT", "/etc/rmm/agents.crt"),
+        ];
+        for (name, value) in invalid {
+            assert!(
+                config(&[("DATABASE_URL", URL), (name, value)]).is_err(),
+                "{name}={value}"
+            );
+        }
+    }
+
+    #[test]
+    fn l_erreur_ne_montre_pas_le_mot_de_passe_de_la_base() {
+        let err = config(&[("DATABASE_URL", "mysql://u:secret-de-test@h/db")]).expect_err("refus");
+        assert!(!err.to_string().contains("secret-de-test"));
+    }
+}

@@ -214,6 +214,18 @@ impl Database {
         Ok(())
     }
 
+    /// Marque hors ligne, toutes organisations confondues, les machines encore marquées en ligne.
+    /// Maintenance système de la passerelle **à son démarrage** : après un arrêt brutal, la base
+    /// garde l'état d'avant ; les agents repassent en ligne en se reconnectant. Ne rend aucune
+    /// donnée. Rend le nombre de machines corrigées.
+    pub async fn mark_all_machines_offline(&self) -> Result<u64> {
+        let done =
+            sqlx::query("UPDATE rmm.machines SET status = 'offline' WHERE status = 'online'")
+                .execute(self.pool())
+                .await?;
+        Ok(done.rows_affected())
+    }
+
     /// Range la machine dans un autre groupe de la même organisation.
     pub async fn move_machine_to_group(
         &self,
