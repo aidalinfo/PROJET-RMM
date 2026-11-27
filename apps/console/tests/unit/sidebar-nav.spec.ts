@@ -1,0 +1,80 @@
+// @vitest-environment happy-dom
+// Navigation de la barre latérale : une entrée livrée est un seul lien, sans mention « Bientôt » ; une
+// entrée non livrée est un seul élément désactivé « Bientôt » ; les sous-entrées n'apparaissent que
+// sous l'entrée active. (Recette : chaque lien était suivi d'une copie grisée « Bientôt ».)
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import SidebarNav, { type SidebarNavEntry } from '../../app/components/SidebarNav.vue'
+import { fakeApi } from './support/fake-api'
+import { missingKeys, mountWith } from './support/mount'
+
+function entries(packagesActive: boolean): SidebarNavEntry[] {
+  return [
+    { key: 'devices', icon: 'devices', to: '/devices', active: !packagesActive },
+    {
+      key: 'packages',
+      icon: 'deployed-code',
+      to: '/packages',
+      active: packagesActive,
+      children: [
+        { key: 'deployments', to: '/deployments', active: false },
+        { key: 'maintenance', to: '/maintenance-windows', active: false },
+      ],
+    },
+    { key: 'server', icon: 'dns', active: false },
+  ]
+}
+
+beforeEach(() => {
+  missingKeys.length = 0
+  document.body.innerHTML = ''
+})
+afterEach(() => {
+  expect(missingKeys).toEqual([])
+})
+
+describe('SidebarNav', () => {
+  it('une entrée avec destination : un seul lien, sans « Bientôt »', () => {
+    const w = mountWith(SidebarNav, fakeApi([]), { items: entries(false) })
+    const devices = w.findAll('[data-test="nav-devices"]')
+    expect(devices).toHaveLength(1)
+    expect(devices[0]?.element.tagName).toBe('A')
+    expect(devices[0]?.attributes('href')).toBe('/devices')
+    expect(devices[0]?.attributes('aria-disabled')).toBeUndefined()
+    expect(devices[0]?.attributes('aria-current')).toBe('page')
+    expect(w.findAll('[data-test="nav-packages"]')).toHaveLength(1)
+    // Un seul élément par entrée, dans l'ordre : aucune copie grisée.
+    expect(w.findAll('nav > *').map((n) => n.attributes('data-test'))).toEqual(['nav-devices', 'nav-packages', 'nav-server'])
+    // « Bientôt » n'apparaît qu'une fois : pour l'entrée sans destination.
+    expect(w.findAll('[data-test="nav-soon"]')).toHaveLength(1)
+    expect(w.findAll('a').every((a) => !a.text().includes('Bientôt'))).toBe(true)
+  })
+
+  it('une entrée sans destination : un seul élément désactivé « Bientôt »', () => {
+    const w = mountWith(SidebarNav, fakeApi([]), { items: entries(false) })
+    const server = w.findAll('[data-test="nav-server"]')
+    expect(server).toHaveLength(1)
+    expect(server[0]?.element.tagName).toBe('SPAN')
+    expect(server[0]?.attributes('aria-disabled')).toBe('true')
+    expect(server[0]?.attributes('title')).toBe('Disponible avec un prochain lot')
+    expect(server[0]?.text()).toContain('Serveur')
+    expect(server[0]?.get('[data-test="nav-soon"]').text()).toBe('Bientôt')
+  })
+
+  it('sous-entrées affichées seulement sous l’entrée active', () => {
+    const closed = mountWith(SidebarNav, fakeApi([]), { items: entries(false) })
+    expect(closed.find('[data-test="nav-deployments"]').exists()).toBe(false)
+    expect(closed.find('[data-test="nav-maintenance"]').exists()).toBe(false)
+
+    const open = mountWith(SidebarNav, fakeApi([]), { items: entries(true) })
+    expect(open.get('[data-test="nav-deployments"]').attributes('href')).toBe('/deployments')
+    expect(open.get('[data-test="nav-maintenance"]').attributes('href')).toBe('/maintenance-windows')
+    expect(open.findAll('nav > *').map((n) => n.attributes('data-test'))).toEqual(['nav-devices', 'nav-packages', 'nav-deployments', 'nav-maintenance', 'nav-server'])
+    expect(open.findAll('[data-test="nav-soon"]')).toHaveLength(1)
+  })
+
+  it('en anglais', () => {
+    const w = mountWith(SidebarNav, fakeApi([]), { items: entries(false) }, 'en')
+    expect(w.get('[data-test="nav-soon"]').text()).toBe('Soon')
+  })
+})

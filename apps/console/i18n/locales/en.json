@@ -568,6 +568,7 @@
     "errors": {
       "forbidden": "Read denied: your role does not allow reading this log.",
       "offline": "The device is offline: its log cannot be read right now.",
+      "disabled": "The device is disabled: its log cannot be read. Re-enable it to access it.",
       "timeout": "The agent did not answer in time. Try again or narrow the filters.",
       "disconnected": "The agent disconnected during the read.",
       "agent": "The agent could not read this log (missing or inaccessible channel).",
@@ -592,6 +593,7 @@
       "internal": "Internal server error.",
       "ip_not_allowed": "Your IP address is not allowed for this organization.",
       "machine_offline": "The device is offline: nothing was queued.",
+      "machine_disabled": "The device is disabled: no order is sent to it. Re-enable it first.",
       "agent_timeout": "The agent did not answer in time.",
       "agent_disconnected": "The agent disconnected before answering."
     }
@@ -1121,6 +1123,7 @@
     },
     "errors": {
       "offline": "The device is offline: the terminal cannot open.",
+      "disabled": "The device is disabled: the terminal cannot open. Re-enable it first.",
       "forbidden": "Your role does not allow opening a terminal.",
       "ipNotAllowed": "Your IP address is not allowed for this organization.",
       "notFound": "This device does not exist or does not belong to the active organization.",
@@ -1214,6 +1217,7 @@
     },
     "errors": {
       "offline": "The device is offline: the session cannot open.",
+      "disabled": "The device is disabled: the session cannot open. Re-enable it first.",
       "forbidden": "Your role does not allow taking control.",
       "ipNotAllowed": "Your IP address is not allowed for this organization.",
       "notFound": "This device does not exist or does not belong to the active organization.",

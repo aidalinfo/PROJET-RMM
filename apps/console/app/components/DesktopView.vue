@@ -405,46 +405,57 @@ defineExpose({ open, terminate, leave })
 
     <div v-show="phase !== 'setup'" class="flex flex-col gap-2.5">
       <div class="rounded-(--radius) overflow-hidden bg-(--term-bg) border border-(--border)">
-        <div class="flex items-center gap-2.5 flex-wrap pl-4 pr-2.5 py-2 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-[13px]">
+        <!-- Barre d'outils sur une ligne à partir de 1280 px : le titre se tronque plutôt que de faire
+             passer les actions à la ligne ; la télémétrie (encodeur, débit, latence) a sa propre bande. -->
+        <div class="flex items-center gap-2.5 flex-wrap xl:flex-nowrap pl-4 pr-2.5 py-2 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-[13px]" data-test="desktop-toolbar">
           <RmmIcon name="desktop-windows" :size="18" />
-          <span data-test="desktop-title">{{ t('desktop.title', { name: machine.hostname }) }}</span>
-          <span v-if="session?.joined" class="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[oklch(1_0_0/.08)] text-xs" data-test="desktop-joined">
+          <span class="min-w-0 truncate" data-test="desktop-title">{{ t('desktop.title', { name: machine.hostname }) }}</span>
+          <span v-if="session?.joined" class="flex-none inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[oklch(1_0_0/.08)] text-xs whitespace-nowrap" data-test="desktop-joined">
             <RmmIcon name="group" :size="14" />{{ t('desktop.joined') }}
           </span>
-          <span class="text-xs text-[oklch(0.62_0.01_260)]" data-test="desktop-status">{{ statusText }}</span>
-          <span v-if="encoderText" class="text-xs text-[oklch(0.62_0.01_260)]" data-test="desktop-encoder" :data-codec="encoderInfo?.codec" :data-hardware="encoderInfo?.hardware">{{ encoderText }}</span>
-          <span v-if="stats" class="text-xs text-[oklch(0.62_0.01_260)]" data-test="desktop-stats">{{ t('desktop.stats', { fps: stats.fps, kbps: stats.kbps, cpu: stats.cpu.toFixed(1) }) }}</span>
-          <span v-if="latency !== null" class="text-xs text-[oklch(0.62_0.01_260)]" data-test="desktop-latency">{{ t('desktop.latency', { ms: latency }) }}</span>
-          <span v-if="rtt !== null" class="text-xs text-[oklch(0.62_0.01_260)]" data-test="desktop-rtt">{{ t('desktop.rtt', { ms: rtt }) }}</span>
+          <span class="flex-none text-xs text-[oklch(0.62_0.01_260)] whitespace-nowrap" data-test="desktop-status">{{ statusText }}</span>
           <div class="flex-1" />
-          <select
-            v-if="phase === 'live' && screens.length > 1"
-            class="h-[30px] rounded-(--radius-sm) bg-transparent text-xs text-[oklch(0.8_0.01_260)] border border-[oklch(1_0_0/.15)]"
-            :aria-label="t('desktop.screens.label')"
-            :value="selectedScreen === null ? 'all' : String(selectedScreen)"
-            data-test="screen-select"
-            @change="selectScreen(($event.target as HTMLSelectElement).value)"
-          >
-            <option v-for="o in screenOptions" :key="o.value" :value="String(o.value)">{{ o.label }}</option>
-            <option value="all">{{ t('desktop.screens.all') }}</option>
-          </select>
-          <select
-            v-if="phase === 'live'"
-            class="h-[30px] rounded-(--radius-sm) bg-transparent text-xs text-[oklch(0.8_0.01_260)] border border-[oklch(1_0_0/.15)]"
-            :aria-label="t('desktop.quality.label')"
-            :value="quality"
-            data-test="quality-select"
-            @change="selectQuality(($event.target as HTMLSelectElement).value)"
-          >
-            <option v-for="q in (['low', 'balanced', 'high'] as const)" :key="q" :value="q">{{ t(`desktop.quality.${q}`) }}</option>
-          </select>
-          <template v-if="phase === 'live'">
-            <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="send-clipboard" @click="sendClipboard">{{ t('desktop.actions.sendClipboard') }}</button>
-            <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="ctrl-alt-del" @click="secureAttention">{{ t('desktop.actions.ctrlAltDel') }}</button>
-            <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="fullscreen" @click="fullscreen">{{ t('desktop.actions.fullscreen') }}</button>
-            <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="leave" @click="leave">{{ t('desktop.actions.leave') }}</button>
-            <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.72_0.16_25)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="terminate" @click="terminate">{{ t('desktop.actions.terminate') }}</button>
-          </template>
+          <div class="flex-none flex items-center gap-1.5">
+            <select
+              v-if="phase === 'live' && screens.length > 1"
+              class="h-[30px] rounded-(--radius-sm) bg-transparent text-xs text-[oklch(0.8_0.01_260)] border border-[oklch(1_0_0/.15)]"
+              :aria-label="t('desktop.screens.label')"
+              :value="selectedScreen === null ? 'all' : String(selectedScreen)"
+              data-test="screen-select"
+              @change="selectScreen(($event.target as HTMLSelectElement).value)"
+            >
+              <option v-for="o in screenOptions" :key="o.value" :value="String(o.value)">{{ o.label }}</option>
+              <option value="all">{{ t('desktop.screens.all') }}</option>
+            </select>
+            <select
+              v-if="phase === 'live'"
+              class="h-[30px] rounded-(--radius-sm) bg-transparent text-xs text-[oklch(0.8_0.01_260)] border border-[oklch(1_0_0/.15)]"
+              :aria-label="t('desktop.quality.label')"
+              :value="quality"
+              data-test="quality-select"
+              @change="selectQuality(($event.target as HTMLSelectElement).value)"
+            >
+              <option v-for="q in (['low', 'balanced', 'high'] as const)" :key="q" :value="q">{{ t(`desktop.quality.${q}`) }}</option>
+            </select>
+            <template v-if="phase === 'live'">
+              <!-- Actions secondaires en icônes (maquette) : le libellé reste le nom accessible et l'infobulle. -->
+              <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.sendClipboard')" :aria-label="t('desktop.actions.sendClipboard')" data-test="send-clipboard" @click="sendClipboard"><RmmIcon name="content-paste" :size="18" /></button>
+              <button type="button" class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.ctrlAltDel')" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
+              <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.fullscreen')" :aria-label="t('desktop.actions.fullscreen')" data-test="fullscreen" @click="fullscreen"><RmmIcon name="fullscreen" :size="18" /></button>
+              <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.leave')" :aria-label="t('desktop.actions.leave')" data-test="leave" @click="leave"><RmmIcon name="logout" :size="18" /></button>
+              <button type="button" class="h-[30px] px-2.5 ml-1 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-[oklch(0.72_0.16_25/.15)] text-[oklch(0.72_0.16_25)] text-xs font-medium cursor-pointer hover:bg-[oklch(0.72_0.16_25/.25)]" data-test="terminate" @click="terminate"><RmmIcon name="close" :size="16" />{{ t('desktop.actions.terminate') }}</button>
+            </template>
+          </div>
+        </div>
+        <div
+          v-if="encoderText || stats || latency !== null || rtt !== null"
+          class="flex items-center gap-x-4 gap-y-1 flex-wrap px-4 py-1.5 border-b border-[oklch(1_0_0/.08)] text-xs text-[oklch(0.62_0.01_260)]"
+          data-test="desktop-telemetry"
+        >
+          <span v-if="encoderText" data-test="desktop-encoder" :data-codec="encoderInfo?.codec" :data-hardware="encoderInfo?.hardware">{{ encoderText }}</span>
+          <span v-if="stats" data-test="desktop-stats">{{ t('desktop.stats', { fps: stats.fps, kbps: stats.kbps, cpu: stats.cpu.toFixed(1) }) }}</span>
+          <span v-if="latency !== null" data-test="desktop-latency">{{ t('desktop.latency', { ms: latency }) }}</span>
+          <span v-if="rtt !== null" data-test="desktop-rtt">{{ t('desktop.rtt', { ms: rtt }) }}</span>
         </div>
         <div v-if="secureDesktop" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="secure-desktop">{{ t('desktop.secureDesktop') }}</div>
         <div v-if="unsupported" role="alert" class="px-4 py-2 text-xs bg-(--err-soft)" data-test="desktop-unsupported">{{ t('desktop.unsupported') }}</div>

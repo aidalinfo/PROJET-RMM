@@ -101,6 +101,12 @@ describe('Détail d’un appareil', () => {
     for (const tab of ['desktop', 'terminal', 'scripts', 'events']) {
       expect(w.find(`[data-test="tab-${tab}"]`).exists()).toBe(false)
     }
+    // « Prendre la main » suit l'onglet Bureau : sans la capacité, désactivé avec la raison.
+    const remote = w.get('[data-test="remote-control"]')
+    expect(remote.element.tagName).toBe('SPAN')
+    expect(remote.attributes('aria-disabled')).toBe('true')
+    expect(remote.attributes('title')).toBe('Votre rôle ne permet pas de prendre la main sur cet appareil.')
+    expect(remote.text()).toBe('Prendre la main')
   })
 
   it('onglets Terminal, Scripts et Événements actifs avec leur capacité ; Événements réservé à Windows', async () => {
@@ -133,6 +139,12 @@ describe('Détail d’un appareil', () => {
     expect(w.get('[data-test="tab-desktop"]').element.tagName).toBe('A')
     expect(w.get('[data-test="tab-desktop"]').attributes('href')).toBe(`/devices/${M.id}/desktop`)
     expect(w.get('[data-test="tab-desktop"]').text()).toBe('Bureau')
+    // « Prendre la main » de l'en-tête : lien vers l'onglet Bureau.
+    const remote = w.get('[data-test="remote-control"]')
+    expect(remote.element.tagName).toBe('A')
+    expect(remote.attributes('href')).toBe(`/devices/${M.id}/desktop`)
+    expect(remote.attributes('aria-disabled')).toBeUndefined()
+    expect(remote.text()).toBe('Prendre la main')
 
     const fake = api()
     fake.routes['GET /machines/{id}'] = () => ok({ ...M, os_family: 'linux' })
@@ -140,6 +152,26 @@ describe('Détail d’un appareil', () => {
     const w2 = await mount(DevicePage, { route: `/devices/${M.id}` })
     await waitFor(() => w2.find('[data-test="hostname"]').exists())
     expect(w2.find('[data-test="tab-desktop"]').exists()).toBe(false)
+    const remote2 = w2.get('[data-test="remote-control"]')
+    expect(remote2.element.tagName).toBe('SPAN')
+    expect(remote2.attributes('aria-disabled')).toBe('true')
+    expect(remote2.attributes('title')).toBe('Le bureau distant n’est disponible que pour les appareils Windows.')
+  })
+
+  it('« Prendre la main » désactivé quand l’appareil est hors ligne, avec la raison', async () => {
+    h.capabilities.value = ['view_machines', 'remote_control']
+    const fake = api()
+    fake.routes['GET /machines/{id}'] = () => ok({ ...M, status: 'offline' })
+    h.client = fake.client
+    const w = await mount(DevicePage, { route: `/devices/${M.id}` })
+    await waitFor(() => w.find('[data-test="hostname"]').exists())
+    // L'onglet Bureau reste accessible (il le dit lui-même) ; le raccourci de l'en-tête, non.
+    expect(w.get('[data-test="tab-desktop"]').element.tagName).toBe('A')
+    const remote = w.get('[data-test="remote-control"]')
+    expect(remote.element.tagName).toBe('SPAN')
+    expect(remote.attributes('aria-disabled')).toBe('true')
+    expect(remote.attributes('title')).toBe('L’appareil est hors ligne : la session ne peut pas s’ouvrir.')
+    expect(w.find('a[href$="/desktop"][data-test="remote-control"]').exists()).toBe(false)
   })
 
   it('onglet Terminal sans la capacité : refus affiché, aucune session ouverte', async () => {

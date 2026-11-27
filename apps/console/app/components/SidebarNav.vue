@@ -1,0 +1,66 @@
+<script lang="ts">
+export interface SidebarNavEntry {
+  key: string
+  icon: string
+  to?: string
+  active: boolean
+  /** Sous-entrées, affichées seulement quand l'entrée est active. */
+  children?: { key: string; to: string; active: boolean }[]
+}
+</script>
+
+<script setup lang="ts">
+// Navigation principale de la barre latérale (maquette §2). Une entrée avec une destination est un lien
+// (suivi de ses sous-entrées quand sa rubrique est ouverte) ; une entrée sans destination (lot non livré)
+// est affichée seule, désactivée, avec la mention « Bientôt ». L'état actif est calculé par la coque
+// (`layouts/default.vue`) : ce composant ne lit pas la route, ce qui le rend testable hors de Nuxt.
+import { useI18n } from 'vue-i18n'
+
+import RmmIcon from '~/components/RmmIcon.vue'
+
+defineProps<{ items: SidebarNavEntry[] }>()
+
+const { t } = useI18n()
+</script>
+
+<template>
+  <nav class="flex flex-col gap-0.5" :aria-label="t('nav.label')">
+    <template v-for="item in items" :key="item.key">
+      <template v-if="item.to">
+        <NuxtLink
+          :to="item.to"
+          class="flex items-center gap-3 h-10 px-3 rounded-(--radius-sm) no-underline hover:no-underline hover:text-(--side-text)"
+          :class="item.active ? 'bg-(--side-active) text-(--side-active-text) font-semibold' : 'text-(--side-text-2) font-medium'"
+          :aria-current="item.active ? 'page' : undefined"
+          :data-test="`nav-${item.key}`"
+        >
+          <RmmIcon :name="item.icon" />
+          <span class="flex-1">{{ t(`nav.${item.key}`) }}</span>
+        </NuxtLink>
+        <template v-if="item.children && item.active">
+          <NuxtLink
+            v-for="child in item.children"
+            :key="child.key"
+            :to="child.to"
+            class="flex items-center h-8 pl-11 pr-3 rounded-(--radius-sm) text-[13px] no-underline hover:no-underline hover:text-(--side-text)"
+            :class="child.active ? 'text-(--side-active-text) font-semibold' : 'text-(--side-text-2) font-medium'"
+            :data-test="`nav-${child.key}`"
+          >
+            {{ t(`nav.${child.key}`) }}
+          </NuxtLink>
+        </template>
+      </template>
+      <span
+        v-else
+        class="flex items-center gap-3 h-10 px-3 rounded-(--radius-sm) text-(--side-text-2) font-medium opacity-45 cursor-not-allowed"
+        :title="t('nav.comingSoon')"
+        aria-disabled="true"
+        :data-test="`nav-${item.key}`"
+      >
+        <RmmIcon :name="item.icon" />
+        <span class="flex-1">{{ t(`nav.${item.key}`) }}</span>
+        <span class="text-[10px] uppercase tracking-[0.06em]" data-test="nav-soon">{{ t('nav.soon') }}</span>
+      </span>
+    </template>
+  </nav>
+</template>

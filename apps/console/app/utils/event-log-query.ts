@@ -133,6 +133,8 @@ export function eventLogErrorKey(code: string | undefined, status: number | unde
       return 'events.errors.forbidden'
     case 'machine_offline':
       return 'events.errors.offline'
+    case 'machine_disabled':
+      return 'events.errors.disabled'
     case 'agent_timeout':
       return 'events.errors.timeout'
     case 'agent_disconnected':
@@ -154,6 +156,7 @@ export function eventLogErrorKey(code: string | undefined, status: number | unde
 export const EVENT_LOG_ERROR_KEYS = [
   'events.errors.forbidden',
   'events.errors.offline',
+  'events.errors.disabled',
   'events.errors.timeout',
   'events.errors.disconnected',
   'events.errors.agent',

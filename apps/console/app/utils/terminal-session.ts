@@ -265,10 +265,12 @@ export function connectViewer(options: ConnectOptions): TerminalViewer {
 }
 
 /** Erreur d'ouverture d'une session ou d'ajout d'un spectateur → clé `terminal.errors.<clé>`. */
-export const OPEN_ERROR_KEYS = ['offline', 'forbidden', 'ipNotAllowed', 'notFound', 'sessionGone', 'busy', 'invalid', 'generic'] as const
+export const OPEN_ERROR_KEYS = ['offline', 'disabled', 'forbidden', 'ipNotAllowed', 'notFound', 'sessionGone', 'busy', 'invalid', 'generic'] as const
 export type OpenErrorKey = (typeof OPEN_ERROR_KEYS)[number]
 
 export function openErrorKey(status: number | undefined, code: string | undefined, joining = false): OpenErrorKey {
+  // Machine désactivée (409 `machine_disabled`) : à distinguer de « hors ligne », même statut HTTP.
+  if (code === 'machine_disabled') return 'disabled'
   if (code === 'machine_offline' || status === 409) return 'offline'
   if (code === 'ip_not_allowed') return 'ipNotAllowed'
   if (status === 403 || code === 'forbidden') return 'forbidden'

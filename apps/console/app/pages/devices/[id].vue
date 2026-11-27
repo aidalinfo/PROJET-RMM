@@ -84,6 +84,18 @@ const tabs = computed(() =>
   }),
 )
 
+// « Prendre la main » (en-tête) : mène à l'onglet Bureau, avec la règle de cet onglet (capacité
+// `remote_control`, Windows seulement, lue dans `TABS`) et la machine en ligne. Sinon, bouton désactivé
+// dont l'infobulle donne la raison (clé i18n).
+const DESKTOP_TAB = TABS.find((tab) => tab.key === 'desktop')
+const remoteBlocker = computed<string | null>(() => {
+  const m = machine.value
+  if (!DESKTOP_TAB || (DESKTOP_TAB.capability && !can(DESKTOP_TAB.capability))) return 'desktop.forbidden'
+  if (DESKTOP_TAB.windowsOnly && m?.os_family !== 'windows') return 'desktop.windowsOnly'
+  if (m?.status !== 'online') return 'desktop.errors.offline'
+  return null
+})
+
 // Actions.
 const menuItems = computed(() => {
   const m = machine.value
@@ -216,7 +228,25 @@ async function remove() {
           </div>
         </div>
         <div class="flex gap-2.5 flex-wrap">
-          <button type="button" class="rmm-btn rmm-btn--primary" disabled :title="$t('nav.comingSoon')"><RmmIcon name="screen-share" :size="18" />{{ $t('devices.detail.remote') }}</button>
+          <NuxtLink
+            v-if="remoteBlocker === null"
+            :to="`/devices/${id}/desktop`"
+            class="rmm-btn rmm-btn--primary no-underline hover:no-underline"
+            data-test="remote-control"
+          >
+            <RmmIcon name="screen-share" :size="18" />{{ $t('devices.detail.remote') }}
+          </NuxtLink>
+          <span
+            v-else
+            class="rmm-btn rmm-btn--primary opacity-45 cursor-not-allowed hover:filter-none"
+            :title="$t(remoteBlocker)"
+            :aria-label="`${$t('devices.detail.remote')} — ${$t(remoteBlocker)}`"
+            aria-disabled="true"
+            :data-reason="remoteBlocker"
+            data-test="remote-control"
+          >
+            <RmmIcon name="screen-share" :size="18" />{{ $t('devices.detail.remote') }}
+          </span>
           <UDropdownMenu :items="menuItems" :content="{ align: 'end' }">
             <button type="button" class="size-[38px] grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer hover:bg-(--surface-2)" :title="$t('devices.detail.more')" data-test="more-actions">
               <RmmIcon name="more-horiz" />

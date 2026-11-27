@@ -209,6 +209,9 @@ describe('motifs et erreurs', () => {
 
   it('erreurs d’ouverture : hors ligne (409), droits (403), IP, introuvable, saturé', () => {
     expect(openErrorKey(409, 'machine_offline')).toBe('offline')
+    // Même statut 409, mais machine désactivée : message distinct.
+    expect(openErrorKey(409, 'machine_disabled')).toBe('disabled')
+    expect(openErrorKey(409, 'machine_disabled', true)).toBe('disabled')
     expect(openErrorKey(403, 'forbidden')).toBe('forbidden')
     expect(openErrorKey(403, 'ip_not_allowed')).toBe('ipNotAllowed')
     expect(openErrorKey(404, 'not_found')).toBe('notFound')

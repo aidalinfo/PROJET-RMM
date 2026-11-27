@@ -2,6 +2,8 @@
 // Coque de l'application (maquette §2) : barre latérale sombre de 248 px, en-tête collant de 64 px.
 // « Événements » mène au journal d'audit (`/audit`, maquette §3.7) ; l'entrée « Serveur » (lot 11) reste
 // désactivée ; la recherche (⌘K) et les notifications ne sont pas livrées (écarts E14, E29, docs/console).
+import type { SidebarNavEntry } from '~/components/SidebarNav.vue'
+
 const { t, locale, locales, setLocale } = useI18n()
 const colorMode = useColorMode()
 const route = useRoute()
@@ -45,6 +47,20 @@ function isActive(item: NavItem): boolean {
   })
 }
 
+// Entrées passées à `SidebarNav` avec leur état actif (le composant ne lit pas la route).
+const navEntries = computed<SidebarNavEntry[]>(() =>
+  nav.map((item) => {
+    const active = isActive(item)
+    return {
+      key: item.key,
+      icon: item.icon,
+      to: item.to,
+      active,
+      children: item.children?.map((child) => ({ ...child, active: route.path.startsWith(child.to) })),
+    }
+  }),
+)
+
 const isDark = computed(() => colorMode.value === 'dark')
 function toggleTheme() {
   colorMode.preference = isDark.value ? 'light' : 'dark'
@@ -66,41 +82,7 @@ useHead({ titleTemplate: (title) => (title ? `${title} · ${t('app.name')}` : t(
     <aside class="w-[248px] flex-none sticky top-0 h-screen flex flex-col gap-6 px-3.5 py-5 bg-(--side-bg) text-(--side-text) border-r border-(--side-border) overflow-y-auto">
       <div class="px-2 py-0.5"><AppLogo size="sm" inverted /></div>
       <OrgSwitcher />
-      <nav class="flex flex-col gap-0.5" :aria-label="$t('nav.label')">
-        <template v-for="item in nav" :key="item.key">
-          <NuxtLink
-            v-if="item.to"
-            :to="item.to"
-            class="flex items-center gap-3 h-10 px-3 rounded-(--radius-sm) no-underline hover:no-underline hover:text-(--side-text)"
-            :class="isActive(item) ? 'bg-(--side-active) text-(--side-active-text) font-semibold' : 'text-(--side-text-2) font-medium'"
-          >
-            <RmmIcon :name="item.icon" />
-            <span class="flex-1">{{ $t(`nav.${item.key}`) }}</span>
-          </NuxtLink>
-          <template v-if="item.to && item.children && isActive(item)">
-            <NuxtLink
-              v-for="child in item.children"
-              :key="child.key"
-              :to="child.to"
-              class="flex items-center h-8 pl-11 pr-3 rounded-(--radius-sm) text-[13px] no-underline hover:no-underline hover:text-(--side-text)"
-              :class="route.path.startsWith(child.to) ? 'text-(--side-active-text) font-semibold' : 'text-(--side-text-2) font-medium'"
-              :data-test="`nav-${child.key}`"
-            >
-              {{ $t(`nav.${child.key}`) }}
-            </NuxtLink>
-          </template>
-          <span
-            v-else
-            class="flex items-center gap-3 h-10 px-3 rounded-(--radius-sm) text-(--side-text-2) font-medium opacity-45 cursor-not-allowed"
-            :title="$t('nav.comingSoon')"
-            aria-disabled="true"
-          >
-            <RmmIcon :name="item.icon" />
-            <span class="flex-1">{{ $t(`nav.${item.key}`) }}</span>
-            <span class="text-[10px] uppercase tracking-[0.06em]">{{ $t('nav.soon') }}</span>
-          </span>
-        </template>
-      </nav>
+      <SidebarNav :items="navEntries" />
       <SidebarGroups />
       <div class="mt-auto flex items-center gap-2.5 pt-3 pb-1 px-2 border-t border-(--side-border)">
         <div class="size-[34px] flex-none rounded-full bg-(--accent-soft) text-(--accent) grid place-items-center font-semibold text-[13px]">{{ initials(user?.name) }}</div>

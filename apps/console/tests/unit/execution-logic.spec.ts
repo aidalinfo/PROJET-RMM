@@ -86,6 +86,7 @@ describe('filtres des journaux', () => {
   it('choisit le message d’une lecture refusée d’après le code stable du serveur', () => {
     expect(eventLogErrorKey('forbidden', 403)).toBe('events.errors.forbidden')
     expect(eventLogErrorKey('machine_offline', 409)).toBe('events.errors.offline')
+    expect(eventLogErrorKey('machine_disabled', 409)).toBe('events.errors.disabled')
     expect(eventLogErrorKey('agent_timeout', 504)).toBe('events.errors.timeout')
     expect(eventLogErrorKey(undefined, 403)).toBe('events.errors.forbidden')
     expect(eventLogErrorKey(undefined, 500)).toBe('events.errors.generic')

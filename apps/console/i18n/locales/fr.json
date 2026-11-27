@@ -568,6 +568,7 @@
     "errors": {
       "forbidden": "Lecture refusée : votre rôle ne permet pas de lire ce journal.",
       "offline": "L'appareil est hors ligne : son journal ne peut pas être lu maintenant.",
+      "disabled": "L'appareil est désactivé : son journal ne peut pas être lu. Réactivez-le pour y accéder.",
       "timeout": "L'agent n'a pas répondu à temps. Réessayez ou restreignez les filtres.",
       "disconnected": "L'agent s'est déconnecté pendant la lecture.",
       "agent": "L'agent n'a pas pu lire ce journal (canal inexistant ou inaccessible).",
@@ -592,6 +593,7 @@
       "internal": "Erreur interne du serveur.",
       "ip_not_allowed": "Votre adresse IP n’est pas autorisée pour cette organisation.",
       "machine_offline": "La machine est hors ligne : rien n’a été mis en file d’attente.",
+      "machine_disabled": "L’appareil est désactivé : aucun ordre ne lui est envoyé. Réactivez-le d’abord.",
       "agent_timeout": "L’agent n’a pas répondu dans le délai.",
       "agent_disconnected": "L’agent s’est déconnecté avant de répondre."
     }
@@ -1121,6 +1123,7 @@
     },
     "errors": {
       "offline": "L’appareil est hors ligne : le terminal ne peut pas s’ouvrir.",
+      "disabled": "L’appareil est désactivé : le terminal ne peut pas s’ouvrir. Réactivez-le d’abord.",
       "forbidden": "Votre rôle ne permet pas d’ouvrir un terminal.",
       "ipNotAllowed": "Votre adresse IP n’est pas autorisée pour cette organisation.",
       "notFound": "Cet appareil n’existe pas ou n’appartient pas à l’organisation active.",
@@ -1214,6 +1217,7 @@
     },
     "errors": {
       "offline": "L’appareil est hors ligne : la session ne peut pas s’ouvrir.",
+      "disabled": "L’appareil est désactivé : la session ne peut pas s’ouvrir. Réactivez-le d’abord.",
       "forbidden": "Votre rôle ne permet pas de prendre la main.",
       "ipNotAllowed": "Votre adresse IP n’est pas autorisée pour cette organisation.",
       "notFound": "Cet appareil n’existe pas ou n’appartient pas à l’organisation active.",

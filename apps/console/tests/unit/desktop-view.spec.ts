@@ -170,6 +170,46 @@ describe('DesktopView', () => {
     expect(w.find('[data-test="secure-desktop"]').exists()).toBe(false)
   })
 
+  it('barre d’outils compacte : toutes les actions présentes, libellées, sur une ligne à partir de 1280 px', async () => {
+    const api = fakeApi([openRoute('none', true)])
+    const w = mountView(api)
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    const socket = FakeSocket.last()
+    socket.open()
+    socket.receive(control({ type: 'encoder', codec: 'h264', hardware: false, name: 'OpenH264' }))
+    socket.receive(control({ type: 'stats', fps: 30, kbps: 2400, frames_encoded: 90, cpu_permille: 42 }))
+    socket.receive(encodeVideoFrame(header(), Uint8Array.from(SPS_IDR)))
+    await settle()
+
+    const toolbar = w.get('[data-test="desktop-toolbar"]')
+    // Une seule ligne à ≥ 1280 px (xl) ; le titre se tronque au lieu de pousser les actions à la ligne.
+    expect(toolbar.classes()).toContain('xl:flex-nowrap')
+    expect(w.get('[data-test="desktop-title"]').classes()).toEqual(expect.arrayContaining(['min-w-0', 'truncate']))
+    // La télémétrie a quitté la barre d'actions pour sa propre bande.
+    const telemetry = w.get('[data-test="desktop-telemetry"]')
+    expect(telemetry.find('[data-test="desktop-encoder"]').exists()).toBe(true)
+    expect(telemetry.find('[data-test="desktop-stats"]').exists()).toBe(true)
+    expect(toolbar.find('[data-test="desktop-encoder"]').exists()).toBe(false)
+
+    // Aucune action perdue : chacune garde son libellé traduit (texte visible ou nom accessible).
+    const label = (sel: string) => {
+      const el = toolbar.get(`[data-test="${sel}"]`)
+      return el.attributes('aria-label') ?? el.text()
+    }
+    expect(label('send-clipboard')).toBe('Envoyer le presse-papiers')
+    expect(label('ctrl-alt-del')).toBe('Ctrl+Alt+Suppr')
+    expect(label('fullscreen')).toBe('Plein écran')
+    expect(label('leave')).toBe('Quitter')
+    expect(label('terminate')).toBe('Terminer la session')
+    expect(toolbar.get('[data-test="send-clipboard"]').attributes('title')).toBe('Envoyer le presse-papiers')
+    expect(toolbar.find('[data-test="quality-select"]').exists()).toBe(true)
+
+    await toolbar.get('[data-test="leave"]').trigger('click')
+    await settle()
+    expect(w.find('[data-test="desktop-toolbar"] [data-test="leave"]').exists()).toBe(false)
+  })
+
   it('refus de consentement : la fin est expliquée et la session peut être rouverte', async () => {
     const api = fakeApi([openRoute('prompt')])
     const w = mountView(api)
@@ -189,6 +229,13 @@ describe('DesktopView', () => {
     await offline.get('[data-test="open-desktop"]').trigger('click')
     await settle()
     expect(offline.text()).toContain('L’appareil est hors ligne')
+    expect(FakeSocket.instances).toEqual([])
+
+    const disabled = mountView(fakeApi([route('POST', `/machines/${MACHINE_ID}/desktop-sessions`, () => errorBody(409, 'machine_disabled'))]))
+    await disabled.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    expect(disabled.text()).toContain('L’appareil est désactivé : la session ne peut pas s’ouvrir.')
+    expect(disabled.text()).not.toContain('hors ligne')
     expect(FakeSocket.instances).toEqual([])
 
     const ip = mountView(fakeApi([route('POST', `/machines/${MACHINE_ID}/desktop-sessions`, () => errorBody(403, 'ip_not_allowed'))]), 'en')
