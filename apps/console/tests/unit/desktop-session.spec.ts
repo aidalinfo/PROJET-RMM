@@ -40,6 +40,7 @@ function connect() {
     viewer: access,
     jwt: 'jwt-better-auth',
     createSocket: FakeSocket.create,
+    initialSeq: 0,
     handlers: {
       onOpen: () => opened++,
       onVideo: (h, body) => videos.push([h, [...body]]),
@@ -82,6 +83,39 @@ describe('jambe spectateur du bureau', () => {
       { type: 'request_keyframe' },
     ])
     expect(seqs).toEqual([1, 2, 3, 4])
+  })
+
+  it('numérote ses entrées à partir d’un départ aléatoire propre à chaque spectateur, sur 32 bits', () => {
+    const create = (initialSeq?: number) => {
+      const viewer = new DesktopViewer({
+        apiBase: 'https://console.exemple.fr/api/v1',
+        viewer: access,
+        jwt: 'jwt-better-auth',
+        createSocket: FakeSocket.create,
+        initialSeq,
+        handlers: { onVideo: () => {}, onEnd: () => {} },
+      })
+      const socket = FakeSocket.last()
+      socket.open()
+      const seqs: number[] = []
+      viewer.onInputSent = (seq) => seqs.push(seq)
+      return { viewer, seqs }
+    }
+    // Deux spectateurs de la même session : leurs numéros ne se recouvrent pas (départs tirés au hasard).
+    const first = create()
+    const second = create()
+    for (const { viewer } of [first, second]) {
+      viewer.pointerMove(1, 1)
+      viewer.pointerMove(2, 2)
+    }
+    expect(first.seqs).toHaveLength(2)
+    expect(first.seqs.every((s) => Number.isInteger(s) && s >= 0 && s <= 0xffffffff)).toBe(true)
+    expect(first.seqs.some((s) => second.seqs.includes(s))).toBe(false)
+    // Passage de 2³² − 1 à 0.
+    const wrapping = create(0xfffffffe)
+    wrapping.viewer.key('KeyA', true)
+    wrapping.viewer.key('KeyA', false)
+    expect(wrapping.seqs).toEqual([0xffffffff, 0])
   })
 
   it('rend les images avec leur en-tête et les contrôles de l’agent', () => {

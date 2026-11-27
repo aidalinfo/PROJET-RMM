@@ -171,6 +171,7 @@ pub fn install(
         started_at,
         duration_ms: u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX),
         log_tail: outcome.log_tail,
+        attempt: order.attempt,
     })
 }
 

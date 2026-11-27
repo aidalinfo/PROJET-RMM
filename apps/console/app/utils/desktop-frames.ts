@@ -302,10 +302,34 @@ export const QUALITY_PRESETS = {
 export type QualityPreset = keyof typeof QUALITY_PRESETS
 
 /**
+ * Point de départ aléatoire (32 bits) d'une numérotation : entrées (`input_seq`) et `ping`.
+ *
+ * Plusieurs spectateurs partagent le même flux : l'agent renvoie un seul « dernier `input_seq`
+ * appliqué » par session (dans l'en-tête vidéo) et le relais diffuse chaque `pong` à tous. Si chaque
+ * console comptait à partir de 1, l'écho de l'entrée (ou du `ping`) d'un autre spectateur serait pris
+ * pour le sien et la latence affichée serait fausse. Chaque console tire donc son propre départ et
+ * n'accepte qu'un écho **égal** à un numéro qu'elle a envoyé : une collision avec les numéros d'un
+ * autre spectateur est d'une chance sur 2³² par numéro en attente.
+ */
+export function randomSeq(): number {
+  const value = new Uint32Array(1)
+  globalThis.crypto.getRandomValues(value)
+  return value[0] ?? 0
+}
+
+/** Numéro suivant, sur 32 bits non signés (après 2³² − 1 vient 0). */
+export function nextSeq(seq: number): number {
+  return (seq + 1) >>> 0
+}
+
+/**
  * Latence perçue de bout en bout, mesurée avec la seule horloge du navigateur : instant d'envoi de
  * chaque entrée numérotée, puis instant d'affichage de la première image dont l'en-tête dit que cette
  * entrée avait été appliquée avant la capture (réseau aller et retour, injection, capture, encodage,
  * relais, décodage, affichage). Aucune synchronisation d'horloge entre le poste et le navigateur.
+ *
+ * Seul un écho **égal** à un numéro envoyé par cette console compte (voir `randomSeq`) : pas de
+ * comparaison d'ordre, fausse au passage de 2³² − 1 à 0 et sensible aux numéros d'un autre spectateur.
  */
 export class LatencyTracker {
   private readonly pending = new Map<number, number>()
@@ -323,16 +347,19 @@ export class LatencyTracker {
     }
   }
 
-  /** Image affichée : rend la latence de la plus récente entrée qu'elle confirme, s'il y en a une. */
+  /**
+   * Image affichée : rend la latence de l'entrée qu'elle confirme, si c'est une entrée de cette console
+   * encore en attente. Les entrées envoyées avant elle (confirmées avec elle) sont oubliées.
+   */
   shown(inputSeq: number, now: number): number | null {
-    let newest: { seq: number; at: number } | null = null
-    for (const [seq, at] of this.pending) {
-      if (seq > inputSeq) continue
-      if (!newest || seq > newest.seq) newest = { seq, at }
+    const at = this.pending.get(inputSeq)
+    if (at === undefined) return null
+    // Ordre d'insertion d'une `Map` : tout ce qui précède a été envoyé avant cette entrée.
+    for (const seq of this.pending.keys()) {
       this.pending.delete(seq)
+      if (seq === inputSeq) break
     }
-    if (!newest) return null
-    this.last = now - newest.at
+    this.last = now - at
     this.samples.push(this.last)
     if (this.samples.length > this.window) this.samples.shift()
     return this.last

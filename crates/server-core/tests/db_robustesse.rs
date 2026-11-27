@@ -112,7 +112,10 @@ async fn claim(db: &Database, scope: &OrgScope, id: DeploymentId, machine: Machi
         )
         .await
         .expect("réservation");
-    assert_eq!(claimed, vec![machine]);
+    assert_eq!(
+        claimed.iter().map(|c| c.machine_id).collect::<Vec<_>>(),
+        vec![machine]
+    );
 }
 
 fn package_result(id: DeploymentId, status: InstallStatus) -> AgentMessage {
@@ -123,6 +126,7 @@ fn package_result(id: DeploymentId, status: InstallStatus) -> AgentMessage {
         started_at: OffsetDateTime::now_utc(),
         duration_ms: 10,
         log_tail: "journal".into(),
+        attempt: None,
     })
 }
 

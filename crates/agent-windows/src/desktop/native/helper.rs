@@ -3,7 +3,8 @@
 //!
 //! - **capture** (fil principal) : suit le bureau d'entrée, capture, encode ([`Pipeline`]) ;
 //! - **écriture** : envoie les trames au service par le tube des images ;
-//! - **lecture** : lit les contrôles du service, revérifiés, et les répartit ;
+//! - **lecture** : lit les contrôles du service, revérifiés, et les répartit (`ping` va au fil de
+//!   capture, qui répond `pong` aussitôt, sans attendre d'image) ;
 //! - **entrées** : se rattache au bureau d'entrée et injecte (`SendInput`) ;
 //! - **presse-papiers** : relaie les copies faites sur le poste, applique celles du technicien.
 //!
@@ -261,7 +262,13 @@ pub fn run_helper(base: &str) -> Result<(), SystemError> {
         let now = Instant::now();
         match capture_rx.recv_timeout(pipeline.wait(now).min(Duration::from_millis(50))) {
             Ok(control) => {
-                pipeline.handle(&control);
+                // Réponse immédiate (`pong`), sans attendre la prochaine image.
+                let replied = pipeline
+                    .handle(&control)
+                    .is_none_or(|reply| offer(&outgoing, &reply));
+                if !replied {
+                    tracing::debug!("réponse au spectateur non relayée (file pleine)");
+                }
                 continue;
             }
             Err(RecvTimeoutError::Timeout) => {}

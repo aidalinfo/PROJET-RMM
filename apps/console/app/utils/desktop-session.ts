@@ -15,7 +15,9 @@ import {
   decodeVideoHeader,
   encodeDesktopControl,
   type MouseButton,
+  nextSeq,
   parseAgentControl,
+  randomSeq,
   type VideoFrameHeader,
   type ViewerControl,
   VIDEO_HEADER_LEN,
@@ -54,17 +56,21 @@ export interface DesktopConnectOptions {
   jwt: string
   createSocket?: WebSocketFactory
   handlers: DesktopHandlers
+  /** Numéro de départ des entrées (la première porte le suivant) ; aléatoire par défaut (`randomSeq`). */
+  initialSeq?: number
 }
 
 /** Jambe spectateur d'une session de bureau. */
 export class DesktopViewer {
   private readonly socket: WebSocketLike
   private state: 'connecting' | 'open' | 'ended' = 'connecting'
-  private seq = 0
+  /** Départ aléatoire propre à ce spectateur : voir `randomSeq`. */
+  private seq: number
   /** Entrées envoyées : numéro → instant (mesure de latence par l'appelant). */
   onInputSent: ((seq: number) => void) | null = null
 
   constructor(private readonly options: DesktopConnectOptions) {
+    this.seq = (options.initialSeq ?? randomSeq()) >>> 0
     const create = options.createSocket ?? browserWebSocket
     this.socket = create(viewerSocketUrl(options.apiBase, options.viewer.path), viewerSubprotocols(options.viewer, options.jwt))
     this.socket.binaryType = 'arraybuffer'
@@ -87,7 +93,7 @@ export class DesktopViewer {
   }
 
   private nextSeq(): number {
-    this.seq = (this.seq + 1) >>> 0
+    this.seq = nextSeq(this.seq)
     this.onInputSent?.(this.seq)
     return this.seq
   }

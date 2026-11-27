@@ -310,6 +310,14 @@ pub struct TargetClaim {
     pub download_token_hash: Option<[u8; 32]>,
 }
 
+/// Machine réservée pour un envoi, avec le rang de la tentative ainsi ouverte : le planificateur
+/// le met dans l'ordre, l'agent le recopie dans son résultat ([`TargetOutcome::attempt`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClaimedTarget {
+    pub machine_id: MachineId,
+    pub attempt: u32,
+}
+
 /// Issue d'une installation, rapportée par l'agent ou constatée par le planificateur.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TargetOutcome {
@@ -372,7 +380,7 @@ pub fn package_outcome(result: &PackageResult) -> TargetOutcome {
         log_tail: result.log_tail.clone(),
         started_at: Some(result.started_at),
         update_results: None,
-        attempt: None,
+        attempt: result.attempt,
     }
 }
 
@@ -436,7 +444,7 @@ pub fn updates_outcome(result: &InstallUpdatesResult) -> TargetOutcome {
         log_tail,
         started_at: Some(result.started_at),
         update_results: serde_json::to_value(&result.results).ok(),
-        attempt: None,
+        attempt: result.attempt,
     }
 }
 
@@ -1588,8 +1596,8 @@ impl Database {
 
     /// Réserve des machines en attente pour un envoi, dans l'ordre donné, sans dépasser la
     /// simultanéité du déploiement ni `room` (place restante du plafond global). Rend les machines
-    /// réservées : `running`, tentative comptée, échéance `deadline`, jeton de téléchargement
-    /// (haché) valable jusqu'à l'échéance. Le déploiement est verrouillé le temps de la
+    /// réservées avec le rang de leur tentative : `running`, tentative comptée, échéance
+    /// `deadline`, jeton de téléchargement (haché) valable jusqu'à l'échéance. Le déploiement est verrouillé le temps de la
     /// réservation : deux planificateurs ne réservent jamais la même machine.
     pub async fn claim_targets(
         &self,
@@ -1599,7 +1607,7 @@ impl Database {
         room: u32,
         now: OffsetDateTime,
         deadline: OffsetDateTime,
-    ) -> Result<Vec<MachineId>> {
+    ) -> Result<Vec<ClaimedTarget>> {
         let mut tx = self.pool().begin().await?;
         let org = scope.org_id().as_str();
         let row: Option<(String, i32)> = sqlx::query_as(
@@ -1657,7 +1665,10 @@ impl Database {
                     &format!("ordre envoyé (tentative {attempt})"),
                 )
                 .await?;
-                claimed.push(claim.machine_id);
+                claimed.push(ClaimedTarget {
+                    machine_id: claim.machine_id,
+                    attempt: u32::try_from(attempt).unwrap_or(0),
+                });
             }
         }
         if !claimed.is_empty() {

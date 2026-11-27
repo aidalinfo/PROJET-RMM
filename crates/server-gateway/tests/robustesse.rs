@@ -99,7 +99,10 @@ async fn running_deployment(db: &Database, scope: &OrgScope, machine: MachineId)
         )
         .await
         .expect("réservation");
-    assert_eq!(claimed, vec![machine]);
+    assert_eq!(
+        claimed.iter().map(|c| c.machine_id).collect::<Vec<_>>(),
+        vec![machine]
+    );
     deployment.id
 }
 
@@ -177,6 +180,7 @@ async fn un_resultat_est_enregistre_sans_abonne_et_la_fin_de_session_clot_les_ex
         started_at: OffsetDateTime::now_utc(),
         duration_ms: 1_200,
         log_tail: "dpkg : paquet installé".into(),
+        attempt: None,
     });
     ws.send(Message::text(codec::encode(&result).expect("encodage")))
         .await

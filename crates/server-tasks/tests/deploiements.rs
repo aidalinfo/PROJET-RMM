@@ -486,6 +486,7 @@ async fn critere_4_les_correctifs_en_attente_sont_installes_sur_ordre() {
             reboot_required: true,
             started_at: clock.now_for_test(),
             duration_ms: 120_000,
+            attempt: None,
         }),
     };
     assert!(scheduler.handle_event(&event).await.expect("résultat"));
@@ -1076,6 +1077,69 @@ async fn un_redemarrage_du_planificateur_ne_renvoie_rien_et_l_echeance_clot_les_
     // Le résultat tardif d'une installation close est ignoré.
     let late = package_result(&fleet, 2, deployment.id, success(), Some(0));
     assert!(!after.handle_event(&late).await.expect("tardif"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn m2_le_resultat_tardif_de_la_tentative_1_ne_clot_pas_la_tentative_2() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let fleet = fleet(&db, &hub, 1).await;
+    let version = msi_package(&db, &fleet.scope, &store, "Tentatives", &content(64)).await;
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            NewDeployment {
+                max_attempts: Some(2),
+                ..new_deployment(version.id, DeploymentTargets::Group(fleet.group.id))
+            },
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let machine = fleet.machines[0].id;
+
+    // Tentative 1 : l'ordre porte son rang ; l'agent ne répond pas dans le délai.
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
+    clock.advance(time::Duration::seconds(600 + 600 + 1));
+    let report = scheduler.tick().await.expect("passage");
+    assert!(report.overdue >= 1);
+    let orders = installs(&hub, &fleet.agent(0));
+    assert_eq!(
+        orders.iter().map(|o| o.attempt).collect::<Vec<_>>(),
+        vec![Some(1), Some(2)],
+        "chaque ordre porte sa tentative"
+    );
+
+    // Le résultat tardif de la tentative 1 (recopiée par l'agent) arrive pendant la tentative 2 :
+    // ignoré, la tentative 2 reste en cours.
+    let with_attempt = |status, attempt| {
+        let mut event = package_result(&fleet, 0, deployment.id, status, Some(1603));
+        if let AgentMessage::PackageResult(result) = &mut event.message {
+            result.attempt = Some(attempt);
+        }
+        event
+    };
+    let late = with_attempt(failure(), 1);
+    assert!(!scheduler.handle_event(&late).await.expect("tardif"));
+    let target = db
+        .get_deployment_target(&fleet.scope, deployment.id, machine)
+        .await
+        .expect("cible");
+    assert_eq!((target.status, target.attempts), (TargetStatus::Running, 2));
+    assert!(target.failure_reason.is_none());
+
+    // Le résultat de la tentative 2 clôt l'installation.
+    let current = with_attempt(success(), 2);
+    assert!(scheduler.handle_event(&current).await.expect("résultat"));
+    let target = db
+        .get_deployment_target(&fleet.scope, deployment.id, machine)
+        .await
+        .expect("cible");
+    assert_eq!(target.status, TargetStatus::Succeeded);
 }
 
 #[tokio::test(flavor = "multi_thread")]

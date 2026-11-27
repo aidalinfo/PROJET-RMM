@@ -150,12 +150,15 @@ describe('DesktopView', () => {
     await w.get('[data-test="ctrl-alt-del"]').trigger('click')
 
     const sent = sentControls(socket).filter((c) => c.type !== 'quality' && c.type !== 'ping')
+    // Numérotation à partir d'un départ aléatoire propre à ce spectateur (voir `randomSeq`), sur 32 bits.
+    const first = sent[1]?.input_seq as number
+    const seq = (n: number) => (first + n) >>> 0
     expect(sent).toEqual([
       { type: 'select_screen', screen: null },
-      { type: 'key', code: 'KeyA', down: true, input_seq: 1 },
-      { type: 'key', code: 'KeyA', down: false, input_seq: 2 },
-      { type: 'pointer_button', button: 'right', down: true, x: 960, y: 540, input_seq: 3 },
-      { type: 'wheel', dx: 0, dy: -120, input_seq: 4 },
+      { type: 'key', code: 'KeyA', down: true, input_seq: seq(0) },
+      { type: 'key', code: 'KeyA', down: false, input_seq: seq(1) },
+      { type: 'pointer_button', button: 'right', down: true, x: 960, y: 540, input_seq: seq(2) },
+      { type: 'wheel', dx: 0, dy: -120, input_seq: seq(3) },
       { type: 'release_all' },
       { type: 'secure_attention' },
     ])

@@ -1131,6 +1131,10 @@ impl rmm_agent::Platform for SyntheticDesktop {
                     Some(DesktopControl::Clipboard { text }) => {
                         RelayFrame::Control(DesktopControl::Clipboard { text }.to_json())
                     }
+                    // Comme l'assistant Windows : réponse immédiate, sans image.
+                    Some(DesktopControl::Ping { seq }) => {
+                        RelayFrame::Control(DesktopControl::Pong { seq }.to_json())
+                    }
                     Some(_) => continue,
                 };
                 if frames_tx.send(frame).await.is_err() {
@@ -1358,6 +1362,21 @@ async fn bureau_deux_spectateurs_un_seul_encodage_image_cle_filtrage_et_audit() 
     );
     assert_eq!(first.videos - first_before, 5, "premier spectateur");
     assert_eq!(second.videos - second_before, 5, "second spectateur");
+
+    // Mesure du temps d'aller-retour : le `ping` d'un spectateur traverse la vraie jambe agent et
+    // revient en `pong` du même numéro, sans image ; le relais le diffuse aux deux spectateurs
+    // (d'où le numéro de départ aléatoire de chaque console).
+    let encoded_before_ping = encoded.load(std::sync::atomic::Ordering::SeqCst);
+    let ping = DesktopControl::Ping { seq: 0x8000_0001 };
+    first.send(&ping).await;
+    let pong = DesktopControl::Pong { seq: 0x8000_0001 };
+    assert_eq!(first.control().await, pong);
+    assert_eq!(second.control().await, pong);
+    assert_eq!(
+        encoded.load(std::sync::atomic::Ordering::SeqCst),
+        encoded_before_ping,
+        "aucune image pour répondre"
+    );
 
     // Presse-papiers : envoyé par un spectateur, rendu par le poste, vu par les deux.
     let clipboard = DesktopControl::Clipboard {

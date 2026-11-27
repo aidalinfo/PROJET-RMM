@@ -10,6 +10,16 @@ pub enum EventLogError {
     #[error("nom de journal invalide : {0:?}")]
     InvalidChannel(String),
 
+    /// Nom libre qui désigne un journal standard (casse, blancs ou pliages Unicode près) : ce
+    /// journal se demande par sa variante dédiée, que le serveur contrôle.
+    #[error("journal standard {standard} demandé comme journal libre ({name:?})")]
+    StandardChannel {
+        /// Nom reçu.
+        name: String,
+        /// Journal standard désigné.
+        standard: &'static str,
+    },
+
     /// Valeur de filtre refusée avant d'atteindre le système (jamais injectée dans l'XPath).
     #[error("filtre invalide ({field}) : {reason}")]
     InvalidFilter {

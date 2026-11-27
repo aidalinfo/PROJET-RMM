@@ -345,12 +345,20 @@ impl Scheduler {
             .db
             .claim_targets(scope, id, &claims, room, now, deadline)
             .await?;
-        for machine in claimed {
+        for claimed in claimed {
+            let machine = claimed.machine_id;
             let Some(candidate) = reachable.iter().find(|c| c.machine_id == machine) else {
                 continue;
             };
             let prepared = self
-                .prepare(scope, &deployment, &plan, machine, tokens.get(&machine))
+                .prepare(
+                    scope,
+                    &deployment,
+                    &plan,
+                    machine,
+                    claimed.attempt,
+                    tokens.get(&machine),
+                )
                 .await?;
             match prepared {
                 Prepared::Send(message) => match self.hub.send(&candidate.agent_id, message) {
@@ -421,6 +429,7 @@ impl Scheduler {
         deployment: &Deployment,
         plan: &Plan,
         machine: MachineId,
+        attempt: u32,
         token: Option<&String>,
     ) -> Result<Prepared, Error> {
         match plan {
@@ -448,6 +457,7 @@ impl Scheduler {
                         deployment_id: deployment.id,
                         update_ids,
                         timeout_secs: deployment.timeout_secs,
+                        attempt: Some(attempt),
                     },
                 )))
             }
@@ -493,6 +503,7 @@ impl Scheduler {
                         args: version.install_args.clone(),
                         success_exit_codes: version.success_exit_codes.clone(),
                         timeout_secs: deployment.timeout_secs,
+                        attempt: Some(attempt),
                     },
                 )))
             }
@@ -595,7 +606,25 @@ mod tests {
             started_at: OffsetDateTime::UNIX_EPOCH,
             duration_ms: 10,
             log_tail: "fin du journal".into(),
+            attempt: None,
         }
+    }
+
+    #[test]
+    fn la_tentative_du_resultat_passe_dans_l_issue() {
+        let mut late = result(InstallStatus::TimedOut, None);
+        assert_eq!(package_outcome(&late).attempt, None);
+        late.attempt = Some(1);
+        assert_eq!(package_outcome(&late).attempt, Some(1));
+        let updates = InstallUpdatesResult {
+            deployment_id: DeploymentId::new_random(),
+            results: Vec::new(),
+            reboot_required: false,
+            started_at: OffsetDateTime::UNIX_EPOCH,
+            duration_ms: 1,
+            attempt: Some(4),
+        };
+        assert_eq!(updates_outcome(&updates).attempt, Some(4));
     }
 
     #[test]
@@ -644,6 +673,7 @@ mod tests {
             reboot_required: false,
             started_at: OffsetDateTime::UNIX_EPOCH,
             duration_ms: 1,
+            attempt: None,
         };
         let outcome = updates_outcome(&all_ok);
         assert!(outcome.success && outcome.reboot_required);

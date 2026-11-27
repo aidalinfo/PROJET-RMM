@@ -22,8 +22,10 @@ import {
   mapPointer,
   MAX_CLIPBOARD_BYTES,
   mouseButton,
+  nextSeq,
   QUALITY_PRESETS,
   type QualityPreset,
+  randomSeq,
   type ScreenInfo,
   validKeyCode,
   type VideoFrameHeader,
@@ -89,7 +91,8 @@ let renderer: DesktopRenderer | null = null
 let frameSize = { width: 0, height: 0 }
 const tracker = new LatencyTracker()
 const pings = new Map<number, number>()
-let pingSeq = 0
+// Départ aléatoire : le relais diffuse chaque `pong` à tous les spectateurs (voir `randomSeq`).
+let pingSeq = randomSeq()
 let pingTimer: ReturnType<typeof setInterval> | null = null
 let pendingMove: { x: number; y: number } | null = null
 let moveScheduled = false
@@ -249,7 +252,7 @@ async function open() {
 }
 
 function sendPing() {
-  pingSeq += 1
+  pingSeq = nextSeq(pingSeq)
   pings.set(pingSeq, now())
   if (pings.size > 16) pings.delete(pings.keys().next().value as number)
   viewer?.send({ type: 'ping', seq: pingSeq })

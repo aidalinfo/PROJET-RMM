@@ -271,6 +271,7 @@ impl Platform for WindowsPlatform {
             reboot_required,
             started_at,
             duration_ms: u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX),
+            attempt: order.attempt,
         })
     }
 

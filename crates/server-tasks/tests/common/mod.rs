@@ -364,6 +364,7 @@ pub fn package_result(
             started_at: OffsetDateTime::now_utc(),
             duration_ms: 1_000,
             log_tail: format!("journal de l'installeur, code {exit_code:?}"),
+            attempt: None,
         }),
     }
 }

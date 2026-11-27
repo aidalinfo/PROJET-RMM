@@ -81,6 +81,7 @@ fn order(source: PackageSource) -> PackageInstall {
         args: Vec::new(),
         success_exit_codes: vec![0, 3010],
         timeout_secs: 600,
+        attempt: Some(3),
     }
 }
 
@@ -137,6 +138,7 @@ fn un_msi_est_telecharge_verifie_installe_puis_nettoye() {
         }
     );
     assert_eq!(result.exit_code, Some(3010));
+    assert_eq!(result.attempt, Some(3), "tentative recopiée de l'ordre");
     assert_eq!(
         result.log_tail,
         "Product: Démo -- Installation completed successfully."

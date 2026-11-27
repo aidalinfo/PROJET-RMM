@@ -182,8 +182,13 @@ impl Pipeline {
     }
 
     /// Contrôle d'un spectateur qui concerne la capture (les entrées vont au fil des entrées).
-    pub fn handle(&mut self, control: &DesktopControl) {
+    /// Rend la trame à renvoyer tout de suite, sans attendre d'image : `pong` à un `ping` (mesure
+    /// du temps d'aller-retour par le navigateur).
+    pub fn handle(&mut self, control: &DesktopControl) -> Option<RelayFrame> {
         match control {
+            DesktopControl::Ping { seq } => {
+                return Some(self::control(&DesktopControl::Pong { seq: *seq }));
+            }
             DesktopControl::RequestKeyframe => {
                 self.force_keyframe = true;
                 self.announce = true;
@@ -201,6 +206,7 @@ impl Pipeline {
             }
             _ => {}
         }
+        None
     }
 
     fn refresh_screens(&mut self) {
@@ -566,6 +572,35 @@ mod tests {
         assert!(step(&mut h, 40, true).is_empty());
         assert!(step(&mut h, 50, true).is_empty());
         assert_eq!(h.source.lock().expect("état").captured.len(), 2);
+    }
+
+    #[test]
+    fn un_ping_recoit_son_pong_aussitot_sans_attendre_d_image() {
+        let mut h = harness();
+        step(&mut h, 0, true);
+        let captured = h.source.lock().expect("état").captured.len();
+        let json = match h
+            .pipeline
+            .handle(&DesktopControl::Ping { seq: 0xDEAD_BEEF })
+        {
+            Some(RelayFrame::Control(json)) => json,
+            other => panic!("pong attendu, reçu {other:?}"),
+        };
+        assert_eq!(
+            DesktopControl::parse_from(&json, rmm_protocol::relay::LegRole::Agent),
+            Ok(DesktopControl::Pong { seq: 0xDEAD_BEEF })
+        );
+        assert_eq!(
+            h.source.lock().expect("état").captured.len(),
+            captured,
+            "aucune capture pour répondre"
+        );
+        // Les autres contrôles ne renvoient rien d'eux-mêmes.
+        assert!(
+            h.pipeline
+                .handle(&DesktopControl::RequestKeyframe)
+                .is_none()
+        );
     }
 
     #[test]

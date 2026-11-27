@@ -147,6 +147,7 @@ pub fn event_record(record: EventRecord) -> Result<ProtocolRecord, TranslationEr
 pub fn eventlog_error_code(error: &EventLogError) -> AgentErrorCode {
     match error {
         EventLogError::InvalidChannel(_)
+        | EventLogError::StandardChannel { .. }
         | EventLogError::InvalidFilter { .. }
         | EventLogError::InvalidPageSize(_)
         | EventLogError::InvalidQuery(_) => AgentErrorCode::InvalidRequest,
@@ -217,6 +218,26 @@ mod tests {
         );
         let error = page_request(&query(EventLogName::Channel("a]b".into()))).expect_err("refus");
         assert_eq!(error.code(), AgentErrorCode::InvalidRequest);
+    }
+
+    #[test]
+    fn un_journal_standard_deguise_en_journal_libre_est_refuse_explicitement() {
+        // E1 : sans ce refus, `Security` lu comme journal libre échapperait au droit distinct que le
+        // serveur contrôle sur la variante dédiée.
+        for name in [
+            "security",
+            " Security",
+            "\u{17f}ecurity",
+            "Forwarded Events",
+        ] {
+            let error = page_request(&query(EventLogName::Channel(name.into())))
+                .expect_err("journal standard refusé");
+            assert_eq!(error.code(), AgentErrorCode::InvalidRequest, "{name:?}");
+            assert!(
+                error.to_string().contains("journal standard"),
+                "message explicite : {error}"
+            );
+        }
     }
 
     #[test]

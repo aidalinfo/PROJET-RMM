@@ -105,7 +105,10 @@ pub struct VideoFrameHeader {
     pub height: u16,
     /// Instant de la capture, en microsecondes sur l'horloge monotone de l'agent.
     pub timestamp_us: u64,
-    /// Numéro de la dernière entrée (`input_seq` des messages d'entrée) appliquée avant la capture.
+    /// Numéro de la dernière entrée (`input_seq` des messages d'entrée) appliquée avant la capture,
+    /// tous spectateurs confondus (un seul flux par session). Chaque navigateur numérote ses entrées
+    /// sur 32 bits à partir d'un départ **aléatoire** et ne compte que l'écho d'un numéro qu'il a
+    /// envoyé : l'entrée d'un autre spectateur n'est pas prise pour la sienne.
     pub input_seq: u32,
 }
 
@@ -388,7 +391,9 @@ pub enum DesktopControl {
     /// Image clé demandée (spectateur qui arrive, décodeur en erreur). Le relais l'envoie aussi de
     /// lui-même à l'arrivée d'un spectateur. L'agent renvoie alors `screens` et `encoder`.
     RequestKeyframe,
-    /// Mesure du temps d'aller-retour : l'agent répond `pong` avec le même numéro.
+    /// Mesure du temps d'aller-retour : l'agent répond `pong` avec le même numéro, aussitôt (sans
+    /// attendre d'image). Le relais diffuse le `pong` à tous les spectateurs : chaque navigateur part
+    /// d'un numéro aléatoire et ignore les numéros qu'il n'a pas envoyés.
     Ping {
         seq: u32,
     },

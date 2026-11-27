@@ -708,7 +708,10 @@ async fn lot5_resources_of_b(db: &Database, b: &OrgScope, machine_b: MachineId) 
         )
         .await
         .expect("réservation B");
-    assert_eq!(claimed, vec![machine_b]);
+    assert_eq!(
+        claimed.iter().map(|c| c.machine_id).collect::<Vec<_>>(),
+        vec![machine_b]
+    );
     db.store_pending_updates(b, machine_b, &[windows_update("upd-b")], now)
         .await
         .expect("correctifs B");
@@ -969,6 +972,7 @@ async fn lot5_a_reaches_nothing_of_b(
             started_at: now,
             duration_ms: 1,
             log_tail: "piraté".into(),
+            attempt: None,
         });
         assert_eq!(
             db.record_agent_deployment_message(scope, machine_b, agent_b, &result, now)

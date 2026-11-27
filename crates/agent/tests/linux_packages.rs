@@ -75,6 +75,7 @@ fn order(sha256: [u8; 32]) -> PackageInstall {
         args: vec!["--allow-downgrades".into()],
         success_exit_codes: vec![0],
         timeout_secs: 60,
+        attempt: Some(2),
     }
 }
 
@@ -124,6 +125,7 @@ async fn un_paquet_coupe_puis_repris_est_verifie_puis_installe() {
         result.log_tail
     );
     assert_eq!(result.exit_code, Some(0));
+    assert_eq!(result.attempt, Some(2), "tentative recopiée de l'ordre");
     assert!(
         result.log_tail.contains("Setting up rmm-test"),
         "{}",

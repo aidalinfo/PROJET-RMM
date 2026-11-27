@@ -12,7 +12,9 @@ import {
   LatencyTracker,
   mapPointer,
   mouseButton,
+  nextSeq,
   parseAgentControl,
+  randomSeq,
   validKeyCode,
   VideoFrameError,
   wheelDelta,
@@ -136,5 +138,28 @@ describe('mesure de latence', () => {
     expect(tracker.shown(2, 1200)).toBeNull()
     expect(tracker.shown(3, 1140)).toBe(120)
     expect(tracker.median).toBe(120)
+  })
+
+  it('n’accepte que l’écho d’un numéro envoyé par cette console (autre spectateur, passage à 0)', () => {
+    const tracker = new LatencyTracker()
+    tracker.sent(0xfffffffe, 1000)
+    tracker.sent(0xffffffff, 1010)
+    tracker.sent(0, 1020)
+    // Image qui porte l'entrée d'un autre spectateur (numéro voisin, plus grand ou plus petit) : ignorée,
+    // rien n'est oublié.
+    expect(tracker.shown(12345, 1030)).toBeNull()
+    expect(tracker.shown(1, 1030)).toBeNull()
+    expect(tracker.last).toBeNull()
+    // Après 2³² − 1 vient 0 : l'image qui confirme 0 confirme aussi les deux précédentes.
+    expect(tracker.shown(0, 1100)).toBe(80)
+    expect(tracker.shown(0xffffffff, 1200)).toBeNull()
+  })
+
+  it('tire des départs aléatoires sur 32 bits et compte modulo 2³²', () => {
+    const starts = new Set(Array.from({ length: 8 }, () => randomSeq()))
+    expect(starts.size).toBeGreaterThan(1)
+    for (const s of starts) expect(Number.isInteger(s) && s >= 0 && s <= 0xffffffff).toBe(true)
+    expect(nextSeq(0xffffffff)).toBe(0)
+    expect(nextSeq(41)).toBe(42)
   })
 })

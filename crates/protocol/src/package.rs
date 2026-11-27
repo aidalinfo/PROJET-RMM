@@ -52,6 +52,11 @@ pub struct PackageInstall {
     #[serde(default = "default_success_codes")]
     pub success_exit_codes: Vec<i32>,
     pub timeout_secs: u32,
+    /// Tentative de cette machine dans le déploiement (1, 2, …). L'agent la recopie telle quelle
+    /// dans son résultat : le serveur ignore un résultat tardif d'une tentative déjà close.
+    /// Ajout compatible : absente d'un ordre d'un serveur ancien, l'agent n'en renvoie pas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attempt: Option<u32>,
 }
 
 fn default_success_codes() -> Vec<i32> {
@@ -87,6 +92,9 @@ pub struct PackageResult {
     /// Fin du journal de l'installeur, bornée par l'agent.
     #[serde(default)]
     pub log_tail: String,
+    /// Tentative de l'ordre, recopiée par l'agent (absente si l'ordre n'en portait pas).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attempt: Option<u32>,
 }
 
 /// Correctif Windows Update disponible ou installé.
@@ -114,6 +122,11 @@ pub struct InstallUpdates {
     pub deployment_id: DeploymentId,
     pub update_ids: Vec<String>,
     pub timeout_secs: u32,
+    /// Tentative de cette machine dans le déploiement (1, 2, …). L'agent la recopie telle quelle
+    /// dans son résultat : le serveur ignore un résultat tardif d'une tentative déjà close.
+    /// Ajout compatible : absente d'un ordre d'un serveur ancien, l'agent n'en renvoie pas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attempt: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -133,6 +146,9 @@ pub struct InstallUpdatesResult {
     #[serde(with = "time::serde::rfc3339")]
     pub started_at: OffsetDateTime,
     pub duration_ms: u64,
+    /// Tentative de l'ordre, recopiée par l'agent (absente si l'ordre n'en portait pas).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attempt: Option<u32>,
 }
 
 #[cfg(test)]
@@ -156,6 +172,46 @@ mod tests {
                 version: None
             }
         );
+    }
+
+    #[test]
+    fn la_tentative_est_facultative_et_omise_quand_absente() {
+        let id = DeploymentId::new_random();
+        // Ordre d'un serveur qui ne connaît pas la tentative : lu sans erreur.
+        let json = serde_json::json!({
+            "deployment_id": id,
+            "update_ids": ["u1"],
+            "timeout_secs": 60
+        });
+        let order: InstallUpdates = serde_json::from_value(json).expect("lecture");
+        assert_eq!(order.attempt, None);
+        let json = serde_json::to_value(&order).expect("json");
+        assert!(json.get("attempt").is_none(), "pas de champ nul émis");
+
+        let result = PackageResult {
+            deployment_id: id,
+            status: InstallStatus::TimedOut,
+            exit_code: None,
+            started_at: OffsetDateTime::UNIX_EPOCH,
+            duration_ms: 1,
+            log_tail: String::new(),
+            attempt: Some(2),
+        };
+        let json = serde_json::to_value(&result).expect("json");
+        assert_eq!(json["attempt"], 2);
+        assert_eq!(
+            serde_json::from_value::<PackageResult>(json).expect("lecture"),
+            result
+        );
+        let json = serde_json::json!({
+            "deployment_id": id,
+            "results": [],
+            "reboot_required": false,
+            "started_at": "2026-01-01T00:00:00Z",
+            "duration_ms": 3
+        });
+        let result: InstallUpdatesResult = serde_json::from_value(json).expect("lecture");
+        assert_eq!(result.attempt, None);
     }
 
     #[test]

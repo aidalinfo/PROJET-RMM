@@ -31,17 +31,12 @@ pub enum Channel {
 }
 
 impl Channel {
-    /// Construit un journal à partir de son nom ; les quatre noms standard (sans tenir compte de
-    /// la casse) donnent la variante dédiée.
+    /// Construit le journal d'un nom libre (`EventLogName::Channel` du protocole). Un nom qui
+    /// désigne un journal standard ([`standard_channel`]) est **refusé** : ces journaux se demandent
+    /// par leur variante dédiée, que le serveur contrôle (droit distinct pour `Security`). Le
+    /// serveur normalise déjà ces noms ; ce refus est une défense en profondeur.
     pub fn parse(name: &str) -> Result<Self, EventLogError> {
-        let standard = [Self::Application, Self::System, Self::Security, Self::Setup];
-        match standard
-            .into_iter()
-            .find(|channel| channel.path().eq_ignore_ascii_case(name))
-        {
-            Some(channel) => Ok(channel),
-            None => Self::other(name),
-        }
+        Self::other(name)
     }
 
     /// Construit un journal applicatif nommé, après validation du nom.
@@ -75,8 +70,44 @@ impl Channel {
     }
 }
 
-/// Un nom de journal : lettres, chiffres, espace, `-`, `_`, `.`, `/` ; ni vide, ni bordé d'espaces.
+/// Journaux standard de Windows, qu'un nom libre ne peut pas désigner.
+const STANDARD_CHANNELS: [&str; 5] = [
+    "Application",
+    "System",
+    "Security",
+    "Setup",
+    "ForwardedEvents",
+];
+
+/// Forme comparable d'un nom : blancs retirés, casse pliée caractère par caractère (majuscule puis
+/// minuscule). `ſ` (s long) donne `s`, le signe Kelvin `K` donne `k`, `ı` (i sans point) donne `i` :
+/// la règle couvre celle de `standard_log` côté serveur (`crates/server-api/src/routes/eventlogs.rs`,
+/// comparaison des formes majuscule et minuscule sans tenir compte de la casse ASCII).
+fn folded(name: &str) -> String {
+    name.chars()
+        .filter(|c| !c.is_whitespace())
+        .flat_map(char::to_uppercase)
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// Journal standard que désigne `name` une fois plié ([`folded`]), s'il y en a un.
+pub fn standard_channel(name: &str) -> Option<&'static str> {
+    let folded = folded(name);
+    STANDARD_CHANNELS
+        .into_iter()
+        .find(|standard| folded.eq_ignore_ascii_case(standard))
+}
+
+/// Un nom de journal : lettres, chiffres, espace, `-`, `_`, `.`, `/` ; ni vide, ni bordé d'espaces,
+/// ni le nom (déguisé ou non) d'un journal standard.
 fn validate_channel_name(name: &str) -> Result<(), EventLogError> {
+    if let Some(standard) = standard_channel(name) {
+        return Err(EventLogError::StandardChannel {
+            name: name.to_owned(),
+            standard,
+        });
+    }
     let allowed = |c: char| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.' | '/');
     let valid = !name.is_empty()
         && name.chars().count() <= MAX_CHANNEL_LEN
@@ -244,12 +275,47 @@ mod tests {
     }
 
     #[test]
-    fn les_journaux_standard_sont_reconnus_sans_tenir_compte_de_la_casse() {
-        assert_eq!(Channel::parse("system"), Ok(Channel::System));
-        assert_eq!(Channel::parse("APPLICATION"), Ok(Channel::Application));
-        assert_eq!(Channel::parse("Security"), Ok(Channel::Security));
-        assert_eq!(Channel::parse("Setup"), Ok(Channel::Setup));
+    fn un_journal_standard_demande_comme_journal_libre_est_refuse() {
+        for (name, standard) in [
+            ("system", "System"),
+            ("APPLICATION", "Application"),
+            ("Security", "Security"),
+            ("Setup", "Setup"),
+            ("ForwardedEvents", "ForwardedEvents"),
+            ("forwarded events", "ForwardedEvents"),
+            ("Sec urity", "Security"),
+            (" System", "System"),
+            ("System ", "System"),
+            ("Sys\ntem", "System"),
+            ("Se\u{a0}curity", "Security"),
+            // Pliages Unicode : s long, i sans point.
+            ("\u{17f}ecurity", "Security"),
+            ("SY\u{17f}TEM", "System"),
+            ("Appl\u{131}cat\u{131}on", "Application"),
+        ] {
+            assert_eq!(
+                Channel::parse(name),
+                Err(EventLogError::StandardChannel {
+                    name: name.to_owned(),
+                    standard,
+                }),
+                "{name:?}"
+            );
+        }
         assert_eq!(Channel::System.path(), "System");
+    }
+
+    #[test]
+    fn le_pliage_suit_la_regle_du_serveur() {
+        assert_eq!(folded("\u{212a}\u{17f} Ab\u{131}"), "ksabi");
+        assert_eq!(
+            standard_channel("Microsoft-Windows-Security-Auditing/Operational"),
+            None
+        );
+        assert_eq!(standard_channel("Systems"), None);
+        // Un journal standard désérialisé comme journal libre est refusé à la revalidation.
+        assert!(Channel::Other("security".into()).validate().is_err());
+        assert!(Channel::Other("\u{17f}etup".into()).validate().is_err());
     }
 
     #[test]
@@ -270,15 +336,15 @@ mod tests {
         let long = "a".repeat(256);
         for name in [
             "",
-            " System",
-            "System ",
+            " MyLog",
+            "MyLog ",
             "/System",
             "Sys'tem",
             "Sys\"tem",
             "Sys[tem]",
             "Sys*",
             "C:\\Windows\\System32\\winevt\\Logs\\System.evtx",
-            "Sys\ntem",
+            "My\nLog",
             long.as_str(),
         ] {
             assert_eq!(
