@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use sqlx::migrate::Migrator;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
-use sqlx::{PgConnection, PgPool, Postgres, Transaction};
+use sqlx::{Executor, PgConnection, PgPool, Postgres, Row, Transaction};
 
 use crate::audit::{self, AuditEvent};
 use crate::config::DatabaseConfig;
@@ -45,17 +45,21 @@ impl fmt::Debug for Database {
 impl Database {
     /// Ouvre le pool, crée le schéma `rmm` s'il manque et applique les migrations en attente.
     pub async fn connect(config: &DatabaseConfig) -> Result<Self> {
-        let options = PgConnectOptions::from_str(config.url().expose())
-            .map_err(|_| Error::Invalid("DATABASE_URL illisible".into()))?
-            .options([("search_path", SCHEMA)]);
         let pool = PgPoolOptions::new()
             .max_connections(config.max_connections())
             .acquire_timeout(Duration::from_secs(10))
-            .connect_with(options)
+            .after_release(|conn, _meta| Box::pin(rollback_leaked_transaction(conn)))
+            .connect_with(connect_options(config)?)
             .await?;
         let db = Self { pool };
         db.migrate().await?;
         Ok(db)
+    }
+
+    /// Enveloppe un pool construit par un test (sans le garde de [`Database::connect`]).
+    #[cfg(test)]
+    pub(crate) fn from_pool(pool: PgPool) -> Self {
+        Self { pool }
     }
 
     /// Applique les migrations en attente (idempotent, sûr entre instances concurrentes).
@@ -134,6 +138,40 @@ impl Database {
             scope,
         })
     }
+}
+
+/// Options de connexion : URL de `DATABASE_URL`, `search_path` sur le schéma du parc.
+pub(crate) fn connect_options(config: &DatabaseConfig) -> Result<PgConnectOptions> {
+    Ok(PgConnectOptions::from_str(config.url().expose())
+        .map_err(|_| Error::Invalid("DATABASE_URL illisible".into()))?
+        .options([("search_path", SCHEMA)]))
+}
+
+/// Garde du pool, appelé à chaque connexion rendue : annule une transaction restée ouverte.
+///
+/// Avec sqlx 0.8, un `begin()` abandonné (future annulée, par exemple un gestionnaire HTTP dont le
+/// client s'est déconnecté) après l'envoi de `BEGIN` mais avant sa réponse ne met aucun `ROLLBACK`
+/// en file : sqlx ne compte la transaction qu'à la réception de la réponse. La connexion revenait au
+/// pool « idle in transaction », gardait ses verrous, et l'écriture suivante qui la reprenait
+/// n'était jamais validée. sqlx ne publie pas l'état de transaction du protocole
+/// (`ReadyForQuery`) et son `is_in_transaction()` lit ce compteur : on interroge donc le serveur.
+/// `now()` (début de la transaction) et `statement_timestamp()` (début de la commande) sont égaux
+/// pour la première commande d'une transaction, donc toujours hors d'un bloc `BEGIN` ; ils
+/// diffèrent dans un bloc ouvert par une commande antérieure. Un `ROLLBACK` systématique serait
+/// sans effet hors transaction, mais le serveur répondrait par un avertissement à chaque retour.
+///
+/// Coût : un aller-retour par connexion rendue. En cas d'erreur (transaction en échec, connexion
+/// rompue), sqlx ferme la connexion au lieu de la rendre, ce qui termine la transaction.
+async fn rollback_leaked_transaction(conn: &mut PgConnection) -> sqlx::Result<bool> {
+    // Protocole simple (un seul message, pas de requête préparée) : un aller-retour.
+    let row = conn
+        .fetch_one("SELECT now() <> statement_timestamp()")
+        .await?;
+    if row.try_get::<bool, _>(0)? {
+        tracing::warn!("connexion rendue au pool en pleine transaction : transaction annulée");
+        conn.execute("ROLLBACK").await?;
+    }
+    Ok(true)
 }
 
 async fn lock(conn: &mut PgConnection) -> Result<()> {

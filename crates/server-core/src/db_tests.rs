@@ -1,6 +1,13 @@
 //! Tests base de données qui ont besoin du pool (interne au crate). Exécutés dans le job `rust-db`
 //! (`cargo test -p rmm-server-core -- --ignored`) ; voir `tests/common/mod.rs`.
 
+use std::future::Future;
+use std::pin::pin;
+use std::task::{Context, Poll, Waker};
+use std::time::Instant;
+
+use sqlx::postgres::PgPoolOptions;
+use sqlx::{Connection, PgConnection, PgPool};
 use time::Duration;
 use uuid::Uuid;
 
@@ -8,14 +15,35 @@ use crate::repo::enrollment::NewEnrollmentToken;
 use crate::repo::groups::ConsentMode;
 use crate::{AuditEvent, Database, DatabaseConfig, OrgId, OrgRole, OrgScope, PageRequest, UserId};
 
-async fn database() -> Database {
-    let url = std::env::var("DATABASE_URL").expect(
+fn database_url() -> String {
+    std::env::var("DATABASE_URL").expect(
         "DATABASE_URL absent : ces tests tournent dans le job rust-db (services: [postgres])",
-    );
-    let config = DatabaseConfig::new(url, 3).expect("DATABASE_URL valide");
+    )
+}
+
+async fn database() -> Database {
+    database_with(3).await
+}
+
+async fn database_with(max_connections: u32) -> Database {
+    let config = DatabaseConfig::new(database_url(), max_connections).expect("DATABASE_URL valide");
     Database::connect(&config)
         .await
         .expect("connexion et migrations")
+}
+
+/// Pool d'une seule connexion, sans le garde de [`Database::connect`] : le pool par défaut de sqlx.
+async fn unguarded_database() -> Database {
+    // Schéma et migrations, par le chemin normal.
+    database_with(1).await;
+    let config = DatabaseConfig::new(database_url(), 1).expect("DATABASE_URL valide");
+    let options = crate::db::connect_options(&config).expect("options");
+    let pool = PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with(options)
+        .await
+        .expect("pool sans garde");
+    Database::from_pool(pool)
 }
 
 fn owner() -> OrgScope {
@@ -120,4 +148,113 @@ async fn s11_le_jeton_est_stocke_hache() {
             .await
             .expect("audit");
     assert!(audit_text.iter().all(|d| !d.contains(secret.expose())));
+}
+
+/// Abandonne un `begin()` à point nommé : `BEGIN` est parti vers le serveur, sa réponse n'est pas
+/// encore lue (une seule scrutation, puis la future est lâchée, comme un gestionnaire HTTP annulé).
+/// La connexion est ensuite rendue au pool. Rend l'identifiant du processus serveur de la connexion.
+async fn abandon_begin_after_send(pool: &PgPool) -> i32 {
+    for _ in 0..20 {
+        let mut conn = pool.acquire().await.expect("connexion");
+        let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(&mut *conn)
+            .await
+            .expect("pid");
+        let pending = {
+            let mut begin = pin!(conn.begin());
+            let mut cx = Context::from_waker(Waker::noop());
+            matches!(begin.as_mut().poll(&mut cx), Poll::Pending)
+        };
+        if pending {
+            return pid;
+        }
+        // Réponse déjà là : la transaction a été comptée puis annulée normalement ; on recommence.
+    }
+    panic!("BEGIN a toujours reçu sa réponse dès la première scrutation : scénario non reproduit");
+}
+
+/// Après un `begin()` abandonné : état de la connexion vu par le serveur (`pg_stat_activity`), et
+/// visibilité, depuis une autre connexion, d'une écriture faite ensuite par le pool.
+async fn after_abandoned_begin(db: &Database) -> (String, bool) {
+    let pid = abandon_begin_after_send(db.pool()).await;
+    // Pool d'une connexion : l'acquisition attend que la connexion soit rendue (garde compris).
+    let held = db.pool().acquire().await.expect("connexion reprise");
+    let mut observer = PgConnection::connect(&database_url())
+        .await
+        .expect("connexion d'observation");
+    let state: String = sqlx::query_scalar("SELECT state FROM pg_stat_activity WHERE pid = $1")
+        .bind(pid)
+        .fetch_one(&mut observer)
+        .await
+        .expect("état");
+    drop(held);
+    let scope = owner();
+    db.record_audit(&scope, AuditEvent::new("test.apres_begin_abandonne"))
+        .await
+        .expect("audit");
+    let visible: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM rmm.audit_log WHERE organization_id = $1")
+            .bind(scope.org_id().as_str())
+            .fetch_one(&mut observer)
+            .await
+            .expect("lecture");
+    (state, visible == 1)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn sans_garde_un_begin_abandonne_laisse_la_connexion_en_transaction() {
+    // Reproduit le défaut de sqlx 0.8 que corrige le garde du pool : ce test échoue le jour où
+    // sqlx annule lui-même un `begin()` abandonné (le garde devient alors superflu).
+    let db = unguarded_database().await;
+    let (state, visible) = after_abandoned_begin(&db).await;
+    assert_eq!(state, "idle in transaction");
+    assert!(
+        !visible,
+        "l'écriture faite sur la connexion restée en transaction n'est pas validée"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn le_pool_annule_la_transaction_d_un_begin_abandonne() {
+    let db = database_with(1).await;
+    let (state, visible) = after_abandoned_begin(&db).await;
+    assert_eq!(state, "idle");
+    assert!(visible, "l'écriture suivante doit être validée");
+}
+
+/// Durée moyenne d'un cycle acquisition, requête, retour au pool (une seule connexion).
+async fn mean_cycle(pool: &PgPool, cycles: u32) -> std::time::Duration {
+    let started = Instant::now();
+    for _ in 0..cycles {
+        sqlx::query("SELECT 1")
+            .execute(pool)
+            .await
+            .expect("requête");
+    }
+    // Attend le retour au pool du dernier cycle.
+    drop(pool.acquire().await.expect("connexion"));
+    started.elapsed() / cycles
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn le_garde_du_pool_coute_un_aller_retour() {
+    // Mesuré en CI (build de test, PostgreSQL local au job) : +150 à +270 µs par cycle, soit un
+    // aller-retour (cycle de 210 à 620 µs sans garde selon la charge du runner).
+    const CYCLES: u32 = 500;
+    let guarded = database_with(1).await;
+    let unguarded = unguarded_database().await;
+    // Chauffe : connexions ouvertes, requêtes préparées en cache.
+    mean_cycle(guarded.pool(), 20).await;
+    mean_cycle(unguarded.pool(), 20).await;
+    let with_guard = mean_cycle(guarded.pool(), CYCLES).await;
+    let without_guard = mean_cycle(unguarded.pool(), CYCLES).await;
+    println!("cycle moyen : {with_guard:?} avec garde, {without_guard:?} sans garde");
+    // Borne large : le garde ajoute une requête par retour, pas un multiple du cycle.
+    assert!(
+        with_guard < without_guard * 3 + std::time::Duration::from_millis(1),
+        "garde trop coûteux : {with_guard:?} avec, {without_guard:?} sans"
+    );
 }
