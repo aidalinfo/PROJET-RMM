@@ -1,0 +1,35 @@
+// Filtrage par IP source de toute requête vers la console (CDC S14, §7.6) : pages, API et fichiers.
+// Configuration : RMM_TRUSTED_PROXIES (proxys de confiance, CIDR) et RMM_CONSOLE_ALLOWED_CIDRS (liste
+// de l'instance, vide = non restreint). Une plage invalide empêche le démarrage (échec fermé).
+import { getRequestHeaders } from 'h3'
+
+import { createIpFilterHandler } from '../lib/ip-filter-handler'
+import { loadIpFilterConfig, type OrgIpAllowlist } from '../lib/ip-filter'
+import { serverAuth, serverOrgIpAllowlist } from '../utils/auth'
+
+// Routes laissées hors de la liste de l'organisation active : elles ne lisent aucune donnée de
+// l'organisation et permettent de changer d'organisation ou de se déconnecter depuis une IP refusée.
+const ORG_CHECK_EXEMPT = new Set(['/api/auth/get-session', '/api/auth/sign-out', '/api/auth/organization/list', '/api/auth/organization/set-active'])
+
+// La base n'est ouverte qu'au premier usage (pas au chargement du module).
+function lazyOrgAllowlist(): OrgIpAllowlist {
+  return { enabled: true, allowedCidrs: (organizationId) => serverOrgIpAllowlist().allowedCidrs(organizationId) }
+}
+
+export default createIpFilterHandler({
+  config: loadIpFilterConfig(),
+  // Listes par organisation : table `rmm.ip_allowlist_entries` des services Rust, lue dès qu'elle existe.
+  orgAllowlist: lazyOrgAllowlist(),
+  activeOrganization: async (event) => {
+    // Liste de l'organisation : sur l'API seulement (les fichiers de l'interface ne portent aucune donnée),
+    // et seulement pour une requête munie d'un cookie de session.
+    const path = event.path.split('?')[0] ?? ''
+    if (!path.startsWith('/api/') || ORG_CHECK_EXEMPT.has(path)) return null
+    if (!getRequestHeaders(event).cookie?.includes('session_token')) return null
+    const session = await serverAuth().api.getSession({ headers: new Headers(getRequestHeaders(event) as Record<string, string>) })
+    return (session?.session as { activeOrganizationId?: string | null } | undefined)?.activeOrganizationId ?? null
+  },
+  onReject: ({ clientIp, path, reason }) => {
+    console.warn(JSON.stringify({ ipFilter: { rejected: true, clientIp, path, reason } }))
+  },
+})

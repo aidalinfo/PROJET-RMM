@@ -1,0 +1,241 @@
+/* Thème de la console : jetons de la maquette, direction « graphite » (docs/console/maquette.md §1). */
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+@theme {
+  --font-sans: 'Geist', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+}
+
+/* Jetons de la maquette, thème clair. */
+:root {
+  --bg: oklch(0.975 0.003 260);
+  --surface: #fff;
+  --surface-2: oklch(0.958 0.004 260);
+  --border: oklch(0.915 0.005 260);
+  --text: oklch(0.22 0.012 260);
+  --text-2: oklch(0.47 0.012 260);
+  --text-3: oklch(0.6 0.01 260);
+  --accent: oklch(0.55 0.19 258);
+  --accent-ink: #fff;
+  --accent-soft: oklch(0.95 0.03 258);
+  --side-bg: oklch(0.2 0.012 260);
+  --side-text: oklch(0.96 0.004 260);
+  --side-text-2: oklch(0.7 0.012 260);
+  --side-active: oklch(0.28 0.014 260);
+  --side-active-text: #fff;
+  --side-border: oklch(0.2 0.012 260);
+  --ok: oklch(0.52 0.13 150);
+  --ok-soft: oklch(0.95 0.04 150);
+  --warn: oklch(0.52 0.12 65);
+  --warn-soft: oklch(0.95 0.05 80);
+  --err: oklch(0.53 0.19 25);
+  --err-soft: oklch(0.95 0.03 25);
+  --term-bg: oklch(0.18 0.01 260);
+  --shadow: 0 1px 2px oklch(0 0 0 / .04), 0 4px 16px oklch(0 0 0 / .04);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --h1: 28px;
+  --h2: 16px;
+}
+
+/* Thème sombre (classe posée par @nuxtjs/color-mode). */
+.dark {
+  --bg: oklch(0.165 0.008 260);
+  --surface: oklch(0.2 0.009 260);
+  --surface-2: oklch(0.24 0.01 260);
+  --border: oklch(0.285 0.01 260);
+  --text: oklch(0.95 0.005 260);
+  --text-2: oklch(0.73 0.01 260);
+  --text-3: oklch(0.58 0.01 260);
+  --accent: oklch(0.7 0.15 258);
+  --accent-ink: oklch(0.16 0.02 258);
+  --accent-soft: oklch(0.3 0.06 258);
+  --side-bg: oklch(0.14 0.008 260);
+  --side-active: oklch(0.22 0.01 260);
+  --side-border: oklch(0.24 0.01 260);
+  --ok: oklch(0.76 0.15 150);
+  --ok-soft: oklch(0.3 0.06 150);
+  --warn: oklch(0.82 0.14 80);
+  --warn-soft: oklch(0.32 0.06 80);
+  --err: oklch(0.72 0.17 25);
+  --err-soft: oklch(0.32 0.07 25);
+  --term-bg: oklch(0.12 0.006 260);
+  --shadow: none;
+}
+
+/* Correspondance avec les variables de Nuxt UI (sélecteurs doublés : priorité sur le style injecté). */
+:root:root,
+.dark.dark {
+  --ui-bg: var(--bg);
+  --ui-bg-muted: var(--surface-2);
+  --ui-bg-elevated: var(--surface);
+  --ui-bg-accented: var(--surface-2);
+  --ui-bg-inverted: var(--text);
+  --ui-text: var(--text);
+  --ui-text-highlighted: var(--text);
+  --ui-text-toned: var(--text-2);
+  --ui-text-muted: var(--text-2);
+  --ui-text-dimmed: var(--text-3);
+  --ui-text-inverted: var(--bg);
+  --ui-border: var(--border);
+  --ui-border-muted: var(--border);
+  --ui-border-accented: var(--text-3);
+  --ui-border-inverted: var(--text);
+  --ui-primary: var(--accent);
+  --ui-success: var(--ok);
+  --ui-warning: var(--warn);
+  --ui-error: var(--err);
+  --ui-radius: 0.25rem;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer base {
+  a {
+    color: var(--accent);
+  }
+}
+
+/* Titres de la maquette. */
+.rmm-h1 {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  font-size: var(--h1);
+  line-height: 1.1;
+}
+
+.rmm-h2 {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  font-size: var(--h2);
+}
+
+/* Carte de la maquette. */
+.rmm-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+/* Champ de formulaire de la maquette (44 px sur la connexion, 40 px dans l'application). */
+.rmm-input {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  outline: none;
+  width: 100%;
+}
+
+.rmm-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.rmm-input--lg {
+  height: 44px;
+  padding: 0 14px;
+}
+
+.rmm-input::placeholder {
+  color: var(--text-3);
+}
+
+/* Boutons de la maquette. */
+.rmm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.rmm-btn:hover {
+  background: var(--surface-2);
+}
+
+.rmm-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.rmm-btn--primary {
+  border: none;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.rmm-btn--primary:hover {
+  background: var(--accent);
+  filter: brightness(1.07);
+}
+
+.rmm-btn--danger {
+  border: none;
+  background: var(--err);
+  color: #fff;
+}
+
+.rmm-btn--danger:hover {
+  background: var(--err);
+  filter: brightness(1.07);
+}
+
+.rmm-btn--ghost {
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+}
+
+.rmm-btn--lg {
+  height: 44px;
+  font-weight: 600;
+}
+
+/* Pastille d'état ou de rôle. */
+.rmm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rmm-label {
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.rmm-section-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}

@@ -1,0 +1,92 @@
+// Configuration, courriels et description des entrées d'audit (S8).
+import { describe, expect, it, vi } from 'vitest'
+
+import { createMemoryAuditSink, describeAuthAction } from '../../server/lib/audit'
+import { ConfigError, loadConfig } from '../../server/lib/config'
+import { invitationMail, localeFromHeaders, resetPasswordMail } from '../../server/lib/mail-templates'
+import { createMailer } from '../../server/lib/mailer'
+
+const base = { DATABASE_URL: 'postgres://x', BETTER_AUTH_URL: 'https://console.example.test/', BETTER_AUTH_SECRET: 'x'.repeat(32) }
+
+describe('loadConfig', () => {
+  it('valeurs par défaut', () => {
+    const c = loadConfig(base)
+    expect(c.baseUrl).toBe('https://console.example.test')
+    expect(c.jwtIssuer).toBe('https://console.example.test')
+    expect(c.jwtAudience).toBe('rmm-server')
+    expect(c.smtp).toBeNull()
+  })
+  it('SMTP seulement si hôte ET port', () => {
+    expect(loadConfig({ ...base, SMTP_HOST: '127.0.0.1' }).smtp).toBeNull()
+    expect(loadConfig({ ...base, SMTP_HOST: '127.0.0.1', SMTP_PORT: '1025' }).smtp).toMatchObject({ host: '127.0.0.1', port: 1025, secure: false })
+  })
+  it('refuse un secret court ou une variable manquante', () => {
+    expect(() => loadConfig({ ...base, BETTER_AUTH_SECRET: 'court' })).toThrow(ConfigError)
+    expect(() => loadConfig({ BETTER_AUTH_URL: base.BETTER_AUTH_URL })).toThrow(ConfigError)
+  })
+})
+
+describe('mailer', () => {
+  const message = resetPasswordMail('fr', 'a@b.test', 'Alice', 'https://console.example.test/reset?token=secret')
+
+  it('SMTP défini : passe par le transport', async () => {
+    const sendMail = vi.fn(async () => ({}))
+    const mailer = createMailer({ from: 'RMM <no-reply@x>', smtp: { host: 'h', port: 1025, secure: false }, production: true, createTransport: () => ({ sendMail }) })
+    await mailer.send(message)
+    expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: 'a@b.test', from: 'RMM <no-reply@x>' }))
+  })
+
+  it('développement sans SMTP : journal explicite avec le lien', async () => {
+    const info = vi.fn()
+    await createMailer({ from: 'f', smtp: null, production: false, logger: { info, error: vi.fn() } }).send(message)
+    expect(info.mock.calls[0]?.[0]).toMatch(/^\[mail:dev\].*token=secret/s)
+  })
+
+  it('production sans SMTP : erreur journalisée, jamais le lien', async () => {
+    const error = vi.fn()
+    const info = vi.fn()
+    await createMailer({ from: 'f', smtp: null, production: true, logger: { info, error } }).send(message)
+    expect(info).not.toHaveBeenCalled()
+    expect(String(error.mock.calls[0]?.[0])).not.toContain('token=secret')
+  })
+})
+
+describe('gabarits de courriel', () => {
+  it('langue : cookie, puis Accept-Language, puis français', () => {
+    expect(localeFromHeaders(new Headers({ cookie: 'a=1; rmm_locale=en' }))).toBe('en')
+    expect(localeFromHeaders(new Headers({ 'accept-language': 'en-GB,en;q=0.9' }))).toBe('en')
+    expect(localeFromHeaders(null)).toBe('fr')
+  })
+  it("l'invitation nomme l'organisation et le rôle traduit, HTML échappé", () => {
+    const m = invitationMail('fr', 'b@c.test', 'Julien <script>', 'Cabinet Morel', 'technician', 'https://x/invitation/abc')
+    expect(m.subject).toContain('Cabinet Morel')
+    expect(m.text).toContain('Technicien')
+    expect(m.html).not.toContain('<script>')
+  })
+})
+
+describe("description des actions d'audit (S8)", () => {
+  it('changement de rôle', () => {
+    expect(describeAuthAction('/organization/update-member-role', { memberId: 'm1', role: 'viewer', organizationId: 'o1' }, undefined)).toMatchObject({
+      action: 'member.role.update',
+      targetType: 'member',
+      targetId: 'm1',
+      organizationId: 'o1',
+      details: { role: 'viewer' },
+    })
+  })
+  it('invitation, retrait, création', () => {
+    expect(describeAuthAction('/organization/invite-member', { email: 'x@y.test', role: 'technician' }, { id: 'i1', organizationId: 'o1' })?.action).toBe('member.invite')
+    expect(describeAuthAction('/organization/remove-member', { memberIdOrEmail: 'm2' }, undefined)?.action).toBe('member.remove')
+    expect(describeAuthAction('/organization/create', { name: 'A', slug: 'a' }, { id: 'o9' })).toMatchObject({ action: 'organization.create', organizationId: 'o9' })
+  })
+  it('chemins non sensibles ignorés', () => {
+    expect(describeAuthAction('/get-session', undefined, {})).toBeNull()
+    expect(describeAuthAction('/organization/list', undefined, [])).toBeNull()
+  })
+  it('puits mémoire', async () => {
+    const sink = createMemoryAuditSink()
+    await sink.record({ occurredAt: 't', action: 'a', result: 'success', actor: { userId: 'u', email: null }, organizationId: null, target: { type: 'x', id: null }, ip: null, details: {} })
+    expect(sink.entries).toHaveLength(1)
+  })
+})

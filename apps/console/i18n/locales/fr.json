@@ -1,0 +1,313 @@
+{
+  "app": {
+    "name": "RMM",
+    "tagline": "Administration du parc"
+  },
+  "common": {
+    "back": "Retour",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "continue": "Continuer",
+    "delete": "Supprimer",
+    "loading": "Chargement…",
+    "remove": "Retirer",
+    "retry": "Réessayer",
+    "save": "Enregistrer"
+  },
+  "languages": {
+    "fr": "Français",
+    "en": "English"
+  },
+  "roles": {
+    "owner": "Propriétaire",
+    "admin": "Administrateur",
+    "technician": "Technicien",
+    "viewer": "Lecture seule"
+  },
+  "roleDescriptions": {
+    "owner": "Tous les droits, y compris la suppression de l'organisation et la nomination des propriétaires.",
+    "admin": "Gère les membres, les invitations et les rôles (sauf les propriétaires).",
+    "technician": "Intervient sur le parc. Ne modifie ni les membres ni les droits.",
+    "viewer": "Consulte l'organisation sans rien modifier."
+  },
+  "nav": {
+    "label": "Navigation principale",
+    "devices": "Appareils",
+    "events": "Événements",
+    "users": "Utilisateurs",
+    "server": "Serveur",
+    "settings": "Paramètres",
+    "soon": "Bientôt",
+    "comingSoon": "Disponible avec un prochain lot",
+    "profile": "Mon profil",
+    "signOut": "Se déconnecter"
+  },
+  "header": {
+    "language": "Changer de langue",
+    "theme": "Changer de thème"
+  },
+  "org": {
+    "switch": "Changer d'organisation",
+    "switched": "Organisation active : {name}",
+    "none": "Aucune organisation",
+    "noRole": "Aucun rôle",
+    "fields": {
+      "name": "Nom de l'organisation",
+      "namePlaceholder": "Ex. Cabinet Morel",
+      "slug": "Identifiant",
+      "slugHint": "Lettres minuscules, chiffres et tirets. Utilisé dans les adresses et la ligne de commande."
+    },
+    "create": {
+      "action": "Nouvelle organisation",
+      "title": "Nouvelle organisation",
+      "description": "Une organisation par client : ses membres, ses appareils et son journal restent cloisonnés.",
+      "submit": "Créer l'organisation",
+      "done": "Organisation « {name} » créée"
+    }
+  },
+  "auth": {
+    "version": "Version {version}",
+    "hero": {
+      "title": "Tous vos postes et serveurs, à distance.",
+      "subtitle": "Bureau à distance, terminal, transfert de fichiers et inventaire depuis votre navigateur.",
+      "online": "En ligne",
+      "alert": "Alerte",
+      "offline": "Hors ligne"
+    },
+    "fields": {
+      "email": "Adresse e-mail",
+      "emailPlaceholder": "prenom.nom{'@'}entreprise.fr",
+      "password": "Mot de passe",
+      "passwordPlaceholder": "••••••••••",
+      "newPassword": "Nouveau mot de passe",
+      "confirmPassword": "Confirmer le mot de passe",
+      "passwordHint": "Au moins 12 caractères, avec majuscules, chiffres et symboles.",
+      "name": "Nom complet",
+      "namePlaceholder": "Prénom Nom"
+    },
+    "login": {
+      "title": "Connexion",
+      "subtitle": "Accédez à votre parc d'appareils.",
+      "forgot": "Mot de passe oublié ?",
+      "submit": "Continuer"
+    },
+    "twoFactor": {
+      "title": "Vérification en deux étapes",
+      "subtitle": "Saisissez le code à 6 chiffres affiché dans votre application d'authentification.",
+      "backupSubtitle": "Saisissez l'un de vos codes de secours. Chaque code n'est utilisable qu'une fois.",
+      "codeLabel": "Code à 6 chiffres",
+      "codePlaceholder": "000000",
+      "backupLabel": "Code de secours",
+      "backupPlaceholder": "XXXXX-XXXXX",
+      "trust": "Faire confiance à ce navigateur pendant 30 jours",
+      "submit": "Vérifier",
+      "useBackup": "Utiliser un code de secours",
+      "useApp": "Utiliser l'application d'authentification"
+    },
+    "forgot": {
+      "title": "Mot de passe oublié",
+      "subtitle": "Saisissez votre adresse e-mail. Vous recevrez un lien pour choisir un nouveau mot de passe.",
+      "submit": "Envoyer le lien"
+    },
+    "sent": {
+      "title": "Vérifiez votre boîte mail",
+      "subtitle": "Si un compte existe pour cette adresse, un lien de réinitialisation valable 30 minutes vient d'être envoyé.",
+      "back": "Retour à la connexion"
+    },
+    "reset": {
+      "title": "Nouveau mot de passe",
+      "subtitle": "Choisissez le nouveau mot de passe de votre compte.",
+      "submit": "Enregistrer le mot de passe",
+      "tooShort": "Le mot de passe doit compter au moins 12 caractères.",
+      "mismatch": "Les mots de passe ne correspondent pas.",
+      "doneTitle": "Mot de passe modifié",
+      "doneSubtitle": "Vous pouvez vous connecter avec votre nouveau mot de passe. Vos autres sessions ont été fermées.",
+      "invalidTitle": "Lien expiré ou invalide",
+      "invalidSubtitle": "Ce lien de réinitialisation n'est plus valable. Demandez-en un nouveau.",
+      "again": "Demander un nouveau lien"
+    }
+  },
+  "invitation": {
+    "title": "Rejoindre l'organisation",
+    "subtitle": "{inviter} vous invite à rejoindre {organization} avec le rôle {role}.",
+    "join": "Rejoindre l'organisation",
+    "createAndJoin": "Créer mon compte et rejoindre",
+    "existingAccount": "Un compte existe déjà pour {email}. Connectez-vous pour accepter l'invitation.",
+    "signIn": "Se connecter",
+    "otherAccount": "Vous êtes connecté avec {email}, qui n'est pas l'adresse invitée. Déconnectez-vous pour accepter cette invitation.",
+    "invalidTitle": "Invitation introuvable",
+    "invalidSubtitle": "Cette invitation a expiré, a été annulée ou a déjà été acceptée. Demandez-en une nouvelle à l'administrateur de l'organisation."
+  },
+  "users": {
+    "title": "Utilisateurs",
+    "subtitle": "{organization} · {members} membres · {invitations} invitations en attente",
+    "you": "(vous)",
+    "never": "Jamais",
+    "empty": "Aucun membre dans cette organisation.",
+    "noOrganization": "Vous n'êtes membre d'aucune organisation.",
+    "loadError": "Impossible de charger les membres.",
+    "columns": {
+      "user": "Utilisateur",
+      "role": "Rôle",
+      "twoFactor": "Double authentification",
+      "lastSignIn": "Dernière connexion"
+    },
+    "twoFactor": {
+      "on": "Activée",
+      "off": "Non activée",
+      "pending": "En attente"
+    },
+    "invite": {
+      "action": "Inviter des utilisateurs",
+      "title": "Inviter des utilisateurs",
+      "description": "Chaque personne recevra un e-mail pour rejoindre {organization}.",
+      "emails": "Adresses e-mail",
+      "placeholder": "prenom.nom{'@'}entreprise.fr",
+      "addAnother": "Ajouter une adresse",
+      "hint": "Séparez les adresses par une virgule ou appuyez sur Entrée.",
+      "invalid": "Une ou plusieurs adresses sont invalides.",
+      "submitOne": "Envoyer l'invitation",
+      "submitMany": "Envoyer {n} invitations",
+      "sentOne": "Invitation envoyée à {email}",
+      "sentMany": "{n} invitations envoyées",
+      "sent": "Invitation envoyée",
+      "expires": "Expire le {date}",
+      "cancel": "Annuler l'invitation",
+      "cancelled": "Invitation de {email} annulée"
+    },
+    "member": {
+      "open": "Ouvrir la fiche",
+      "active": "Actif",
+      "access": "Rôle et accès",
+      "security": "Sécurité",
+      "since": "Membre depuis",
+      "locked": "Votre rôle ne permet pas de modifier ce membre.",
+      "selfLocked": "Vous ne pouvez pas modifier votre propre rôle.",
+      "updated": "Rôle de {name} mis à jour",
+      "remove": "Retirer de l'organisation",
+      "removeTitle": "Retirer {name} ?",
+      "removeDescription": "Cette personne perd immédiatement l'accès à {organization}. Son compte n'est pas supprimé.",
+      "removed": "{name} a été retiré de l'organisation"
+    }
+  },
+  "settings": {
+    "title": "Paramètres",
+    "subtitle": "Votre compte et la configuration de l'organisation",
+    "saved": "Modifications enregistrées",
+    "saveChanges": "Enregistrer les modifications",
+    "groups": {
+      "account": "Mon compte",
+      "organization": "Organisation"
+    },
+    "nav": {
+      "profile": "Profil",
+      "security": "Sécurité",
+      "organization": "Général",
+      "policies": "Politiques de sécurité",
+      "roles": "Rôles et permissions"
+    },
+    "profile": {
+      "title": "Profil",
+      "description": "Visible par les membres de l'organisation et dans les journaux d'audit."
+    },
+    "preferences": {
+      "title": "Préférences",
+      "description": "Langue et apparence de l'interface.",
+      "language": "Langue",
+      "languageHint": "Langue de l'interface et des e-mails.",
+      "theme": "Thème",
+      "themeHint": "Également accessible depuis l'en-tête.",
+      "light": "Clair",
+      "dark": "Sombre"
+    },
+    "security": {
+      "password": {
+        "title": "Mot de passe",
+        "description": "Au moins 12 caractères.",
+        "change": "Modifier",
+        "modalTitle": "Modifier le mot de passe",
+        "current": "Mot de passe actuel",
+        "revokeOthers": "Déconnecter mes autres sessions",
+        "submit": "Modifier",
+        "changed": "Mot de passe modifié",
+        "strength": "Robustesse : {level}",
+        "levels": {
+          "0": "très faible",
+          "1": "faible",
+          "2": "moyenne",
+          "3": "bonne",
+          "4": "excellente"
+        }
+      },
+      "twoFactor": {
+        "title": "Double authentification",
+        "description": "Protège votre compte même si votre mot de passe est compromis.",
+        "app": "Application d'authentification",
+        "appOn": "Un code à 6 chiffres est demandé à chaque connexion.",
+        "appOff": "Configurez une application compatible TOTP (Microsoft Authenticator, FreeOTP…).",
+        "enable": "Activer",
+        "disable": "Désactiver",
+        "enableTitle": "Configurer l'application d'authentification",
+        "disableTitle": "Désactiver la double authentification",
+        "passwordPrompt": "Confirmez votre mot de passe",
+        "scan": "Scannez ce code avec votre application, ou saisissez la clé manuellement :",
+        "activate": "Activer",
+        "enabled": "Double authentification activée",
+        "disabled": "Double authentification désactivée"
+      },
+      "codes": {
+        "title": "Codes de secours",
+        "description": "À utiliser si vous n'avez plus accès à votre application.",
+        "regenerate": "Régénérer",
+        "modalDescription": "Chaque code n'est utilisable qu'une fois. Les anciens codes sont désactivés.",
+        "keep": "Conservez-les dans un gestionnaire de mots de passe.",
+        "download": "Télécharger (.txt)",
+        "saved": "J'ai enregistré mes codes"
+      }
+    },
+    "organization": {
+      "identity": "Identité de l'organisation",
+      "identityDescription": "Affichée dans la console et dans les e-mails d'invitation.",
+      "dataTitle": "Données et propriété",
+      "delete": "Supprimer l'organisation",
+      "deleteDescription": "Action irréversible : membres, invitations et réglages de l'organisation sont supprimés.",
+      "deleteIrreversible": "Cette action est définitive.",
+      "deleteWarning": "Les membres perdent immédiatement l'accès. Les comptes des utilisateurs ne sont pas supprimés.",
+      "deleteConfirm": "Saisissez « {name} » pour confirmer",
+      "deleteSubmit": "Supprimer définitivement",
+      "deleted": "Organisation « {name} » supprimée"
+    }
+  },
+  "errors": {
+    "generic": "Une erreur est survenue. Réessayez.",
+    "FORBIDDEN": "Vous n'avez pas le droit d'effectuer cette action.",
+    "TOO_MANY_REQUESTS": "Trop de tentatives. Patientez quelques instants.",
+    "INVALID_EMAIL_OR_PASSWORD": "Adresse e-mail ou mot de passe incorrect.",
+    "EMAIL_NOT_VERIFIED": "Votre adresse e-mail n'est pas vérifiée. Un lien de confirmation vient de vous être envoyé.",
+    "INVALID_PASSWORD": "Mot de passe incorrect.",
+    "PASSWORD_TOO_SHORT": "Le mot de passe doit compter au moins 12 caractères.",
+    "PASSWORD_TOO_LONG": "Le mot de passe est trop long.",
+    "INVALID_TOKEN": "Ce lien n'est plus valable.",
+    "USER_ALREADY_EXISTS": "Un compte existe déjà pour cette adresse.",
+    "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL": "Un compte existe déjà pour cette adresse.",
+    "INVALID_CODE": "Code incorrect.",
+    "INVALID_BACKUP_CODE": "Code de secours incorrect.",
+    "INVALID_TWO_FACTOR_COOKIE": "La vérification a expiré. Reconnectez-vous.",
+    "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE": "Trop de tentatives. Reconnectez-vous.",
+    "SIGN_UP_REQUIRES_INVITATION": "La création de compte se fait uniquement sur invitation.",
+    "ONLY_OWNER_MANAGES_OWNERS": "Seul un propriétaire peut nommer, modifier ou retirer un propriétaire.",
+    "ORGANIZATION_ALREADY_EXISTS": "Une organisation utilise déjà cet identifiant.",
+    "ORGANIZATION_SLUG_ALREADY_TAKEN": "Une organisation utilise déjà cet identifiant.",
+    "YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION": "Seul un administrateur de l'instance peut créer une organisation.",
+    "YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION": "Votre rôle ne permet pas d'inviter des utilisateurs.",
+    "USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION": "Cette personne est déjà membre de l'organisation.",
+    "USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION": "Cette personne a déjà une invitation en attente.",
+    "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER": "Votre rôle ne permet pas de modifier ce membre.",
+    "YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER": "Votre rôle ne permet pas de retirer ce membre.",
+    "YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER": "L'organisation doit garder au moins un propriétaire.",
+    "YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER": "L'organisation doit garder au moins un propriétaire.",
+    "INVITATION_NOT_FOUND": "Invitation introuvable ou expirée.",
+    "YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION": "Cette invitation est destinée à une autre adresse.",
+    "MEMBER_NOT_FOUND": "Membre introuvable."
+  }
+}

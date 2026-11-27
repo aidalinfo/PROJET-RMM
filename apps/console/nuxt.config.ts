@@ -1,0 +1,64 @@
+import { readFileSync } from 'node:fs'
+
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
+
+// Console de la plateforme (CDC §4.6) : Nuxt 4, Nuxt UI 4, Better Auth dans Nitro.
+// Application derrière authentification : pas de rendu serveur (§4.6.1, « le SSR n'est pas l'argument »).
+
+export default defineNuxtConfig({
+  compatibilityDate: '2026-11-01',
+  ssr: false,
+  devtools: { enabled: false },
+  telemetry: false,
+  modules: ['@nuxt/ui', '@nuxtjs/i18n'],
+  css: ['~/assets/css/main.css'],
+  app: {
+    head: {
+      htmlAttrs: { lang: 'fr' },
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+    },
+  },
+  runtimeConfig: {
+    public: {
+      // Base de l'API Rust (CDC C.4). Vide = même origine : le proxy inverse route
+      // console.<domaine>/api/v1 vers le service Rust. Surchargée par NUXT_PUBLIC_RMM_API_BASE.
+      rmmApiBase: '',
+      appVersion: pkg.version,
+    },
+  },
+  colorMode: {
+    preference: 'system',
+    fallback: 'light',
+    storageKey: 'rmm-color-mode',
+  },
+  icon: {
+    // Icônes servies depuis @iconify-json/material-symbols (aucun appel à un service tiers).
+    serverBundle: { collections: ['material-symbols'] },
+    provider: 'server',
+    fallbackToApi: false,
+  },
+  fonts: {
+    // Geist et Geist Mono (maquette, direction « graphite »), servies par la console.
+    families: [
+      { name: 'Geist', provider: 'google', weights: [400, 500, 600, 700] },
+      { name: 'Geist Mono', provider: 'google', weights: [400, 500] },
+    ],
+  },
+  i18n: {
+    defaultLocale: 'fr',
+    strategy: 'no_prefix',
+    locales: [
+      { code: 'fr', language: 'fr-FR', name: 'Français', file: 'fr.json' },
+      { code: 'en', language: 'en-US', name: 'English', file: 'en.json' },
+    ],
+    detectBrowserLanguage: {
+      useCookie: true,
+      cookieKey: 'rmm_locale',
+      fallbackLocale: 'fr',
+      redirectOn: 'root',
+    },
+  },
+  typescript: {
+    strict: true,
+  },
+})

@@ -8,6 +8,22 @@
 
 setup: pnpm install --frozen-lockfile
 ci:
-  setup: pnpm install --frozen-lockfile --ignore-scripts
+  # Dépendances à script d'installation : la liste `allowBuilds` de pnpm-workspace.yaml.
+  setup: pnpm install --frozen-lockfile --ignore-scripts && pnpm rebuild esbuild vue-demi
 test: pnpm -r --if-present {filter} test
 gate: pnpm -r --if-present typecheck && pnpm -r --if-present test
+
+# Schéma de Better Auth (tables du schéma `public`) : base de chaque job et de l'aperçu. Rôle non
+# superutilisateur suffisant (aucune extension). Programmatique : apps/console/server/scripts/migrate.ts.
+migrate: pnpm --filter @rmm/console db:migrate
+
+# Aperçu (`seve run --preview`) : console Nuxt en développement, base migrée puis amorcée avec les
+# comptes de développement (apps/console/README.md). Valeurs factices, JAMAIS utilisables en production.
+preview:
+  command: pnpm --filter @rmm/console db:seed && pnpm --filter @rmm/console dev
+  port: 3000
+  env:
+    BETTER_AUTH_URL: http://localhost:3000
+    BETTER_AUTH_SECRET: apercu-seve-secret-factice-jamais-en-production-0000
+    RMM_SEED_PASSWORD: Apercu-RMM-2026!
+    NUXT_PUBLIC_RMM_API_BASE: ''

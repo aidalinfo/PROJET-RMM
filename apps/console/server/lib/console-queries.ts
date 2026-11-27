@@ -1,0 +1,87 @@
+// Lectures propres à la console, en complément des endpoints de Better Auth.
+//
+// Cloisonnement (CDC §7.5, C1/C2) : l'organisation n'est JAMAIS un paramètre de la requête HTTP ; elle
+// vient de la session (organisation active), et l'appartenance de l'appelant est revérifiée dans la
+// requête SQL elle-même.
+
+import type { Pool } from 'pg'
+
+export interface MemberRow {
+  memberId: string
+  userId: string
+  name: string
+  email: string
+  image: string | null
+  role: string
+  twoFactorEnabled: boolean
+  joinedAt: string
+  lastSignInAt: string | null
+}
+
+export class NotAMemberError extends Error {
+  override name = 'NotAMemberError'
+}
+
+/** Membres de `organizationId`, si `viewerUserId` en est membre ; sinon `NotAMemberError`. */
+export async function listOrganizationMembers(pool: Pool, viewerUserId: string, organizationId: string): Promise<MemberRow[]> {
+  const res = await pool.query<{
+    memberId: string
+    userId: string
+    name: string
+    email: string
+    image: string | null
+    role: string
+    twoFactorEnabled: boolean | null
+    joinedAt: Date
+    lastSignInAt: Date | null
+  }>(
+    `select m."id" as "memberId", u."id" as "userId", u."name", u."email", u."image", m."role",
+            u."twoFactorEnabled", m."createdAt" as "joinedAt",
+            (select max(s."createdAt") from "session" s where s."userId" = u."id") as "lastSignInAt"
+       from "member" m
+       join "user" u on u."id" = m."userId"
+      where m."organizationId" = $1
+        and exists (select 1 from "member" v where v."organizationId" = $1 and v."userId" = $2)
+      order by u."name" asc`,
+    [organizationId, viewerUserId],
+  )
+  if (res.rows.length === 0) throw new NotAMemberError('not a member of the active organisation')
+  return res.rows.map((r) => ({
+    memberId: r.memberId,
+    userId: r.userId,
+    name: r.name,
+    email: r.email,
+    image: r.image,
+    role: r.role,
+    twoFactorEnabled: r.twoFactorEnabled === true,
+    joinedAt: r.joinedAt.toISOString(),
+    lastSignInAt: r.lastSignInAt ? r.lastSignInAt.toISOString() : null,
+  }))
+}
+
+export interface InvitationInfo {
+  email: string
+  organizationName: string
+  inviterName: string
+  role: string
+  accountExists: boolean
+}
+
+/**
+ * Ce que la page d'acceptation affiche à un destinataire pas encore connecté. L'identifiant de
+ * l'invitation (32 caractères aléatoires) n'est connu que du destinataire du courriel. `null` si
+ * l'invitation n'existe pas, n'est plus en attente ou a expiré : on ne distingue pas ces cas.
+ */
+export async function findPendingInvitation(pool: Pool, invitationId: string): Promise<InvitationInfo | null> {
+  const res = await pool.query<{ email: string; organizationName: string; inviterName: string; role: string; accountExists: boolean }>(
+    `select i."email", o."name" as "organizationName", u."name" as "inviterName", i."role",
+            exists (select 1 from "user" x where lower(x."email") = lower(i."email")) as "accountExists"
+       from "invitation" i
+       join "organization" o on o."id" = i."organizationId"
+       join "user" u on u."id" = i."inviterId"
+      where i."id" = $1 and i."status" = 'pending' and i."expiresAt" > now()
+      limit 1`,
+    [invitationId],
+  )
+  return res.rows[0] ?? null
+}

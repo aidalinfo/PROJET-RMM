@@ -1,0 +1,313 @@
+{
+  "app": {
+    "name": "RMM",
+    "tagline": "Fleet administration"
+  },
+  "common": {
+    "back": "Back",
+    "cancel": "Cancel",
+    "close": "Close",
+    "continue": "Continue",
+    "delete": "Delete",
+    "loading": "Loading…",
+    "remove": "Remove",
+    "retry": "Retry",
+    "save": "Save"
+  },
+  "languages": {
+    "fr": "Français",
+    "en": "English"
+  },
+  "roles": {
+    "owner": "Owner",
+    "admin": "Administrator",
+    "technician": "Technician",
+    "viewer": "Read-only"
+  },
+  "roleDescriptions": {
+    "owner": "Every right, including deleting the organisation and appointing owners.",
+    "admin": "Manages members, invitations and roles (except owners).",
+    "technician": "Works on the fleet. Cannot change members or rights.",
+    "viewer": "Can view the organisation without changing anything."
+  },
+  "nav": {
+    "label": "Main navigation",
+    "devices": "Devices",
+    "events": "Events",
+    "users": "Users",
+    "server": "Server",
+    "settings": "Settings",
+    "soon": "Soon",
+    "comingSoon": "Available with an upcoming release",
+    "profile": "My profile",
+    "signOut": "Sign out"
+  },
+  "header": {
+    "language": "Change language",
+    "theme": "Change theme"
+  },
+  "org": {
+    "switch": "Switch organisation",
+    "switched": "Active organisation: {name}",
+    "none": "No organisation",
+    "noRole": "No role",
+    "fields": {
+      "name": "Organisation name",
+      "namePlaceholder": "e.g. Morel & Partners",
+      "slug": "Identifier",
+      "slugHint": "Lowercase letters, digits and hyphens. Used in addresses and on the command line."
+    },
+    "create": {
+      "action": "New organisation",
+      "title": "New organisation",
+      "description": "One organisation per customer: its members, devices and log stay isolated.",
+      "submit": "Create organisation",
+      "done": "Organisation “{name}” created"
+    }
+  },
+  "auth": {
+    "version": "Version {version}",
+    "hero": {
+      "title": "All your workstations and servers, remotely.",
+      "subtitle": "Remote desktop, terminal, file transfer and inventory from your browser.",
+      "online": "Online",
+      "alert": "Alert",
+      "offline": "Offline"
+    },
+    "fields": {
+      "email": "Email address",
+      "emailPlaceholder": "first.last{'@'}company.com",
+      "password": "Password",
+      "passwordPlaceholder": "••••••••••",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm password",
+      "passwordHint": "At least 12 characters, with upper case letters, digits and symbols.",
+      "name": "Full name",
+      "namePlaceholder": "First Last"
+    },
+    "login": {
+      "title": "Sign in",
+      "subtitle": "Access your device fleet.",
+      "forgot": "Forgot password?",
+      "submit": "Continue"
+    },
+    "twoFactor": {
+      "title": "Two-step verification",
+      "subtitle": "Enter the 6-digit code shown in your authenticator app.",
+      "backupSubtitle": "Enter one of your backup codes. Each code can only be used once.",
+      "codeLabel": "6-digit code",
+      "codePlaceholder": "000000",
+      "backupLabel": "Backup code",
+      "backupPlaceholder": "XXXXX-XXXXX",
+      "trust": "Trust this browser for 30 days",
+      "submit": "Verify",
+      "useBackup": "Use a backup code",
+      "useApp": "Use the authenticator app"
+    },
+    "forgot": {
+      "title": "Forgot password",
+      "subtitle": "Enter your email address. You will receive a link to choose a new password.",
+      "submit": "Send the link"
+    },
+    "sent": {
+      "title": "Check your inbox",
+      "subtitle": "If an account exists for this address, a reset link valid for 30 minutes has just been sent.",
+      "back": "Back to sign in"
+    },
+    "reset": {
+      "title": "New password",
+      "subtitle": "Choose the new password for your account.",
+      "submit": "Save password",
+      "tooShort": "The password must be at least 12 characters long.",
+      "mismatch": "Passwords do not match.",
+      "doneTitle": "Password changed",
+      "doneSubtitle": "You can sign in with your new password. Your other sessions have been closed.",
+      "invalidTitle": "Expired or invalid link",
+      "invalidSubtitle": "This reset link is no longer valid. Request a new one.",
+      "again": "Request a new link"
+    }
+  },
+  "invitation": {
+    "title": "Join the organisation",
+    "subtitle": "{inviter} invites you to join {organization} as {role}.",
+    "join": "Join the organisation",
+    "createAndJoin": "Create my account and join",
+    "existingAccount": "An account already exists for {email}. Sign in to accept the invitation.",
+    "signIn": "Sign in",
+    "otherAccount": "You are signed in as {email}, which is not the invited address. Sign out to accept this invitation.",
+    "invalidTitle": "Invitation not found",
+    "invalidSubtitle": "This invitation has expired, was cancelled or was already accepted. Ask the organisation administrator for a new one."
+  },
+  "users": {
+    "title": "Users",
+    "subtitle": "{organization} · {members} members · {invitations} pending invitations",
+    "you": "(you)",
+    "never": "Never",
+    "empty": "No member in this organisation.",
+    "noOrganization": "You are not a member of any organisation.",
+    "loadError": "Members could not be loaded.",
+    "columns": {
+      "user": "User",
+      "role": "Role",
+      "twoFactor": "Two-factor authentication",
+      "lastSignIn": "Last sign-in"
+    },
+    "twoFactor": {
+      "on": "Enabled",
+      "off": "Not enabled",
+      "pending": "Pending"
+    },
+    "invite": {
+      "action": "Invite users",
+      "title": "Invite users",
+      "description": "Each person will receive an email to join {organization}.",
+      "emails": "Email addresses",
+      "placeholder": "first.last{'@'}company.com",
+      "addAnother": "Add an address",
+      "hint": "Separate addresses with a comma or press Enter.",
+      "invalid": "One or more addresses are invalid.",
+      "submitOne": "Send the invitation",
+      "submitMany": "Send {n} invitations",
+      "sentOne": "Invitation sent to {email}",
+      "sentMany": "{n} invitations sent",
+      "sent": "Invitation sent",
+      "expires": "Expires on {date}",
+      "cancel": "Cancel the invitation",
+      "cancelled": "Invitation for {email} cancelled"
+    },
+    "member": {
+      "open": "Open details",
+      "active": "Active",
+      "access": "Role and access",
+      "security": "Security",
+      "since": "Member since",
+      "locked": "Your role does not allow changing this member.",
+      "selfLocked": "You cannot change your own role.",
+      "updated": "Role of {name} updated",
+      "remove": "Remove from organisation",
+      "removeTitle": "Remove {name}?",
+      "removeDescription": "This person immediately loses access to {organization}. Their account is not deleted.",
+      "removed": "{name} was removed from the organisation"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Your account and the organisation configuration",
+    "saved": "Changes saved",
+    "saveChanges": "Save changes",
+    "groups": {
+      "account": "My account",
+      "organization": "Organisation"
+    },
+    "nav": {
+      "profile": "Profile",
+      "security": "Security",
+      "organization": "General",
+      "policies": "Security policies",
+      "roles": "Roles and permissions"
+    },
+    "profile": {
+      "title": "Profile",
+      "description": "Visible to organisation members and in audit logs."
+    },
+    "preferences": {
+      "title": "Preferences",
+      "description": "Interface language and appearance.",
+      "language": "Language",
+      "languageHint": "Language of the interface and emails.",
+      "theme": "Theme",
+      "themeHint": "Also available from the header.",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "security": {
+      "password": {
+        "title": "Password",
+        "description": "At least 12 characters.",
+        "change": "Change",
+        "modalTitle": "Change password",
+        "current": "Current password",
+        "revokeOthers": "Sign out my other sessions",
+        "submit": "Change",
+        "changed": "Password changed",
+        "strength": "Strength: {level}",
+        "levels": {
+          "0": "very weak",
+          "1": "weak",
+          "2": "fair",
+          "3": "good",
+          "4": "excellent"
+        }
+      },
+      "twoFactor": {
+        "title": "Two-factor authentication",
+        "description": "Protects your account even if your password is compromised.",
+        "app": "Authenticator app",
+        "appOn": "A 6-digit code is required at every sign-in.",
+        "appOff": "Set up a TOTP-compatible app (Microsoft Authenticator, FreeOTP…).",
+        "enable": "Enable",
+        "disable": "Disable",
+        "enableTitle": "Set up the authenticator app",
+        "disableTitle": "Disable two-factor authentication",
+        "passwordPrompt": "Confirm your password",
+        "scan": "Scan this code with your app, or enter the key manually:",
+        "activate": "Activate",
+        "enabled": "Two-factor authentication enabled",
+        "disabled": "Two-factor authentication disabled"
+      },
+      "codes": {
+        "title": "Backup codes",
+        "description": "Use them if you lose access to your app.",
+        "regenerate": "Regenerate",
+        "modalDescription": "Each code can only be used once. Previous codes are disabled.",
+        "keep": "Keep them in a password manager.",
+        "download": "Download (.txt)",
+        "saved": "I have saved my codes"
+      }
+    },
+    "organization": {
+      "identity": "Organisation identity",
+      "identityDescription": "Shown in the console and in invitation emails.",
+      "dataTitle": "Data and ownership",
+      "delete": "Delete the organisation",
+      "deleteDescription": "Irreversible: members, invitations and settings of the organisation are deleted.",
+      "deleteIrreversible": "This action is permanent.",
+      "deleteWarning": "Members immediately lose access. User accounts are not deleted.",
+      "deleteConfirm": "Type “{name}” to confirm",
+      "deleteSubmit": "Delete permanently",
+      "deleted": "Organisation “{name}” deleted"
+    }
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "FORBIDDEN": "You are not allowed to perform this action.",
+    "TOO_MANY_REQUESTS": "Too many attempts. Please wait a moment.",
+    "INVALID_EMAIL_OR_PASSWORD": "Incorrect email address or password.",
+    "EMAIL_NOT_VERIFIED": "Your email address is not verified. A confirmation link has just been sent to you.",
+    "INVALID_PASSWORD": "Incorrect password.",
+    "PASSWORD_TOO_SHORT": "The password must be at least 12 characters long.",
+    "PASSWORD_TOO_LONG": "The password is too long.",
+    "INVALID_TOKEN": "This link is no longer valid.",
+    "USER_ALREADY_EXISTS": "An account already exists for this address.",
+    "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL": "An account already exists for this address.",
+    "INVALID_CODE": "Incorrect code.",
+    "INVALID_BACKUP_CODE": "Incorrect backup code.",
+    "INVALID_TWO_FACTOR_COOKIE": "The verification expired. Please sign in again.",
+    "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE": "Too many attempts. Please sign in again.",
+    "SIGN_UP_REQUIRES_INVITATION": "Accounts can only be created by invitation.",
+    "ONLY_OWNER_MANAGES_OWNERS": "Only an owner can appoint, change or remove an owner.",
+    "ORGANIZATION_ALREADY_EXISTS": "An organisation already uses this identifier.",
+    "ORGANIZATION_SLUG_ALREADY_TAKEN": "An organisation already uses this identifier.",
+    "YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION": "Only an instance administrator can create an organisation.",
+    "YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION": "Your role does not allow inviting users.",
+    "USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION": "This person is already a member of the organisation.",
+    "USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION": "This person already has a pending invitation.",
+    "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER": "Your role does not allow changing this member.",
+    "YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER": "Your role does not allow removing this member.",
+    "YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER": "The organisation must keep at least one owner.",
+    "YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER": "The organisation must keep at least one owner.",
+    "INVITATION_NOT_FOUND": "Invitation not found or expired.",
+    "YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION": "This invitation is meant for another address.",
+    "MEMBER_NOT_FOUND": "Member not found."
+  }
+}

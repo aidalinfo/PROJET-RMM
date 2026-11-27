@@ -1,0 +1,76 @@
+<script setup lang="ts">
+import { authClient } from '~/utils/auth-client'
+import { authErrorKey } from '~/utils/auth-errors'
+
+definePageMeta({ layout: 'auth' })
+
+const { t } = useI18n()
+const route = useRoute()
+const code = ref('')
+const trustDevice = ref(false)
+const useBackup = ref(false)
+const pending = ref(false)
+const error = ref<string | null>(null)
+
+useHead({ title: () => t('auth.twoFactor.title') })
+
+async function submit() {
+  error.value = null
+  pending.value = true
+  try {
+    const value = code.value.trim()
+    const { error: err } = useBackup.value
+      ? await authClient.twoFactor.verifyBackupCode({ code: value, trustDevice: trustDevice.value })
+      : await authClient.twoFactor.verifyTotp({ code: value.replace(/\D/g, ''), trustDevice: trustDevice.value })
+    if (err) {
+      error.value = t(authErrorKey(err))
+      return
+    }
+    const r = route.query.redirect
+    await navigateTo(typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') ? r : '/')
+  } finally {
+    pending.value = false
+  }
+}
+
+function toggleBackup() {
+  useBackup.value = !useBackup.value
+  code.value = ''
+  error.value = null
+}
+</script>
+
+<template>
+  <BackButton to="/login" />
+  <AuthHeading :title="$t('auth.twoFactor.title')" :subtitle="useBackup ? $t('auth.twoFactor.backupSubtitle') : $t('auth.twoFactor.subtitle')" />
+  <form class="flex flex-col gap-7" @submit.prevent="submit">
+    <input
+      v-if="!useBackup"
+      v-model="code"
+      inputmode="numeric"
+      autocomplete="one-time-code"
+      maxlength="6"
+      required
+      :placeholder="$t('auth.twoFactor.codePlaceholder')"
+      :aria-label="$t('auth.twoFactor.codeLabel')"
+      class="rmm-input h-[60px]! text-center font-mono text-[28px] tracking-[0.5em]"
+    >
+    <input
+      v-else
+      v-model="code"
+      autocomplete="one-time-code"
+      required
+      :placeholder="$t('auth.twoFactor.backupPlaceholder')"
+      :aria-label="$t('auth.twoFactor.backupLabel')"
+      class="rmm-input rmm-input--lg font-mono text-center"
+    >
+    <label class="flex items-center gap-2.5 text-(--text-2) text-[13px] cursor-pointer">
+      <input v-model="trustDevice" type="checkbox" class="size-4 m-0 accent-(--accent)">{{ $t('auth.twoFactor.trust') }}
+    </label>
+    <FormError :message="error" />
+    <div class="flex flex-col gap-3.5">
+      <button type="submit" class="rmm-btn rmm-btn--primary rmm-btn--lg" :disabled="pending">{{ $t('auth.twoFactor.submit') }}</button>
+      <a href="#" class="self-center text-[13px]" @click.prevent="toggleBackup">{{ useBackup ? $t('auth.twoFactor.useApp') : $t('auth.twoFactor.useBackup') }}</a>
+    </div>
+  </form>
+</template>

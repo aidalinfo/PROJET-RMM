@@ -1,0 +1,376 @@
+<script setup lang="ts">
+// « Utilisateurs » (maquette §3.8), onglet Utilisateurs : membres de l'organisation active et invitations
+// en attente. Invitation, changement de rôle et retrait sont réservés aux rôles qui en ont le droit
+// (shared/access.ts) ; le serveur le revérifie (S10).
+import { assignableRoles } from '#shared/access'
+
+import { authClient } from '~/utils/auth-client'
+import { authErrorKey } from '~/utils/auth-errors'
+
+interface MemberRow {
+  memberId: string
+  userId: string
+  name: string
+  email: string
+  role: string
+  twoFactorEnabled: boolean
+  joinedAt: string
+  lastSignInAt: string | null
+}
+
+interface InvitationRow {
+  id: string
+  email: string
+  role: string
+  status: string
+  expiresAt: string | Date
+}
+
+const { t, locale } = useI18n()
+const toast = useToast()
+const { user, role, activeOrganizationId, activeOrganization, allowed } = useConsole()
+
+useBreadcrumbs(['nav.users'])
+useHead({ title: () => t('users.title') })
+
+const { data: members, status, error, refresh } = await useFetch<MemberRow[]>('/api/console/members', {
+  key: 'console-members',
+  watch: [activeOrganizationId],
+  immediate: !!activeOrganizationId.value,
+})
+
+const invitations = ref<InvitationRow[]>([])
+async function loadInvitations() {
+  invitations.value = []
+  if (!activeOrganizationId.value || !allowed('invitation', 'create')) return
+  const { data } = await authClient.organization.listInvitations({ query: { organizationId: activeOrganizationId.value } })
+  invitations.value = ((data ?? []) as InvitationRow[]).filter((i) => i.status === 'pending')
+}
+watch([activeOrganizationId, role], loadInvitations, { immediate: true })
+
+async function reloadAll() {
+  await Promise.all([refresh(), loadInvitations()])
+}
+
+const canInvite = computed(() => allowed('invitation', 'create'))
+const canManage = computed(() => allowed('member', 'update'))
+const canRemove = computed(() => allowed('member', 'delete'))
+const canCancel = computed(() => allowed('invitation', 'cancel'))
+const roleChoices = computed(() => assignableRoles(role.value))
+
+const dateFmt = computed(() => new Intl.DateTimeFormat(locale.value === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeStyle: 'short' }))
+function fmt(value: string | Date | null): string {
+  return value ? dateFmt.value.format(new Date(value)) : t('users.never')
+}
+
+function rolePillClass(r: string): string {
+  if (r.includes('owner') || r.includes('admin')) return 'bg-(--accent-soft) text-(--accent)'
+  if (r.includes('viewer')) return 'bg-(--surface-2) text-(--text-2)'
+  return 'bg-(--surface-2) text-(--text)'
+}
+
+const subtitle = computed(() =>
+  t('users.subtitle', { members: members.value?.length ?? 0, invitations: invitations.value.length, organization: activeOrganization.value.data?.name ?? '' }),
+)
+
+// Invitation (maquette « Inviter des utilisateurs »).
+const inviteOpen = ref(false)
+const inviteEmails = ref<string[]>([])
+const inviteDraft = ref('')
+const inviteRole = ref<string>('technician')
+const invitePending = ref(false)
+const inviteError = ref<string | null>(null)
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function openInvite() {
+  inviteEmails.value = []
+  inviteDraft.value = ''
+  inviteRole.value = 'technician'
+  inviteError.value = null
+  inviteOpen.value = true
+}
+
+function addDraft() {
+  const parts = inviteDraft.value.split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean)
+  for (const p of parts) if (!inviteEmails.value.includes(p)) inviteEmails.value.push(p)
+  inviteDraft.value = ''
+}
+
+function onDraftKey(e: KeyboardEvent) {
+  if (['Enter', ',', ';', 'Tab'].includes(e.key) && inviteDraft.value.trim()) {
+    e.preventDefault()
+    addDraft()
+  } else if (e.key === 'Backspace' && !inviteDraft.value && inviteEmails.value.length) {
+    inviteEmails.value.pop()
+  }
+}
+
+const allInviteEmails = computed(() => (inviteDraft.value.trim() ? [...inviteEmails.value, inviteDraft.value.trim()] : inviteEmails.value))
+const inviteInvalid = computed(() => allInviteEmails.value.some((e) => !EMAIL_RE.test(e)))
+const inviteCount = computed(() => allInviteEmails.value.filter((e) => EMAIL_RE.test(e)).length)
+
+async function sendInvites() {
+  addDraft()
+  if (inviteInvalid.value || inviteCount.value === 0) return
+  inviteError.value = null
+  invitePending.value = true
+  try {
+    const sent: string[] = []
+    for (const email of inviteEmails.value) {
+      const { error: err } = await authClient.organization.inviteMember({ email, role: inviteRole.value as 'technician', organizationId: activeOrganizationId.value ?? undefined })
+      if (err) {
+        inviteError.value = `${email} : ${t(authErrorKey(err))}`
+        break
+      }
+      sent.push(email)
+    }
+    inviteEmails.value = inviteEmails.value.filter((e) => !sent.includes(e))
+    if (sent.length) toast.add({ title: sent.length > 1 ? t('users.invite.sentMany', { n: sent.length }) : t('users.invite.sentOne', { email: sent[0] }), icon: 'i-material-symbols-check-circle-outline-rounded' })
+    if (!inviteError.value) inviteOpen.value = false
+    await loadInvitations()
+  } finally {
+    invitePending.value = false
+  }
+}
+
+async function cancelInvitation(inv: InvitationRow) {
+  const { error: err } = await authClient.organization.cancelInvitation({ invitationId: inv.id })
+  if (err) {
+    toast.add({ title: t(authErrorKey(err)), color: 'error' })
+    return
+  }
+  toast.add({ title: t('users.invite.cancelled', { email: inv.email }), icon: 'i-material-symbols-check-circle-outline-rounded' })
+  await loadInvitations()
+}
+
+// Fiche membre (maquette « Fiche utilisateur »).
+const selected = ref<MemberRow | null>(null)
+const selectedRole = ref('')
+const drawerPending = ref(false)
+const drawerError = ref<string | null>(null)
+const drawerOpen = computed({
+  get: () => selected.value !== null,
+  set: (v) => {
+    if (!v) selected.value = null
+  },
+})
+
+function openMember(m: MemberRow) {
+  selected.value = m
+  selectedRole.value = m.role
+  drawerError.value = null
+}
+
+const isSelf = computed(() => selected.value?.userId === user.value?.id)
+const selectedIsOwner = computed(() => selected.value?.role.split(',').includes('owner') ?? false)
+const canEditSelected = computed(() => canManage.value && !isSelf.value && (!selectedIsOwner.value || roleChoices.value.includes('owner')))
+const canRemoveSelected = computed(() => canRemove.value && !isSelf.value && (!selectedIsOwner.value || roleChoices.value.includes('owner')))
+
+async function saveMember() {
+  if (!selected.value || selectedRole.value === selected.value.role) {
+    selected.value = null
+    return
+  }
+  drawerPending.value = true
+  drawerError.value = null
+  try {
+    const { error: err } = await authClient.organization.updateMemberRole({ memberId: selected.value.memberId, role: selectedRole.value as 'technician', organizationId: activeOrganizationId.value ?? undefined })
+    if (err) {
+      drawerError.value = t(authErrorKey(err))
+      return
+    }
+    toast.add({ title: t('users.member.updated', { name: selected.value.name }), icon: 'i-material-symbols-check-circle-outline-rounded' })
+    selected.value = null
+    await refresh()
+  } finally {
+    drawerPending.value = false
+  }
+}
+
+const confirmRemove = ref(false)
+async function removeMember() {
+  if (!selected.value) return
+  drawerPending.value = true
+  try {
+    const { error: err } = await authClient.organization.removeMember({ memberIdOrEmail: selected.value.memberId, organizationId: activeOrganizationId.value ?? undefined })
+    confirmRemove.value = false
+    if (err) {
+      drawerError.value = t(authErrorKey(err))
+      return
+    }
+    toast.add({ title: t('users.member.removed', { name: selected.value.name }), icon: 'i-material-symbols-check-circle-outline-rounded' })
+    selected.value = null
+    await refresh()
+  } finally {
+    drawerPending.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="flex flex-col gap-6">
+    <div class="flex items-end justify-between gap-6 flex-wrap">
+      <div class="flex flex-col gap-1.5">
+        <h1 class="rmm-h1">{{ $t('users.title') }}</h1>
+        <p class="m-0 text-(--text-2)">{{ subtitle }}</p>
+      </div>
+      <button v-if="canInvite" type="button" class="rmm-btn rmm-btn--primary" @click="openInvite">
+        <RmmIcon name="person-add" :size="18" />{{ $t('users.invite.action') }}
+      </button>
+    </div>
+
+    <div v-if="!activeOrganizationId" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ $t('users.noOrganization') }}</div>
+    <div v-else-if="error" class="rmm-card px-5 py-16 text-center text-(--text-2)">
+      {{ $t('users.loadError') }}
+      <button type="button" class="rmm-btn ml-3" @click="reloadAll">{{ $t('common.retry') }}</button>
+    </div>
+    <div v-else class="rmm-card overflow-x-auto">
+      <div class="min-w-[880px]">
+        <div class="grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)">
+          <span>{{ $t('users.columns.user') }}</span><span>{{ $t('users.columns.role') }}</span><span>{{ $t('users.columns.twoFactor') }}</span><span>{{ $t('users.columns.lastSignIn') }}</span><span />
+        </div>
+        <template v-if="status === 'pending' && !members">
+          <div v-for="i in 4" :key="i" class="grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 items-center px-5 py-3.5 border-b border-(--border)">
+            <div class="flex items-center gap-3"><div class="size-[38px] rounded-full bg-(--surface-2)" /><div class="h-3 w-40 rounded bg-(--surface-2)" /></div>
+            <div class="h-3 w-20 rounded bg-(--surface-2)" /><div class="h-3 w-24 rounded bg-(--surface-2)" /><div class="h-3 w-28 rounded bg-(--surface-2)" /><span />
+          </div>
+        </template>
+        <div
+          v-for="m in members ?? []"
+          :key="m.memberId"
+          class="grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 items-center px-5 py-3.5 border-b border-(--border) cursor-pointer hover:bg-(--surface-2)"
+          @click="openMember(m)"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="size-[38px] flex-none rounded-full grid place-items-center font-semibold text-[13px]" :style="avatarStyle(m.email)">{{ initials(m.name) }}</div>
+            <div class="min-w-0">
+              <div class="font-semibold">{{ m.name }}<span v-if="m.userId === user?.id" class="ml-2 text-xs font-normal text-(--text-3)">{{ $t('users.you') }}</span></div>
+              <div class="text-[13px] text-(--text-2) truncate">{{ m.email }}</div>
+            </div>
+          </div>
+          <span><span class="rmm-pill" :class="rolePillClass(m.role)">{{ $t(`roles.${m.role.split(',')[0]}`) }}</span></span>
+          <span class="flex items-center gap-1.5 text-[13px]" :class="m.twoFactorEnabled ? 'text-(--ok)' : 'text-(--warn)'">
+            <RmmIcon :name="m.twoFactorEnabled ? 'verified-user' : 'gpp-maybe'" :size="18" />{{ m.twoFactorEnabled ? $t('users.twoFactor.on') : $t('users.twoFactor.off') }}
+          </span>
+          <span class="text-[13px] text-(--text-2)">{{ fmt(m.lastSignInAt) }}</span>
+          <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface)" :title="$t('users.member.open')" @click.stop="openMember(m)">
+            <RmmIcon name="more-horiz" />
+          </button>
+        </div>
+        <div v-for="inv in invitations" :key="inv.id" class="grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 items-center px-5 py-3.5 border-b border-(--border)">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="size-[38px] flex-none rounded-full grid place-items-center border border-dashed border-(--text-3) text-(--text-2)"><RmmIcon name="mail" :size="18" /></div>
+            <div class="min-w-0">
+              <div class="font-semibold truncate">{{ inv.email }}</div>
+              <div class="text-[13px] text-(--text-2)">{{ $t('users.invite.expires', { date: fmt(inv.expiresAt) }) }}</div>
+            </div>
+          </div>
+          <span><span class="rmm-pill" :class="rolePillClass(inv.role)">{{ $t(`roles.${inv.role}`) }}</span></span>
+          <span class="flex items-center gap-1.5 text-[13px] text-(--text-2)"><RmmIcon name="schedule" :size="18" />{{ $t('users.twoFactor.pending') }}</span>
+          <span class="text-[13px] text-(--text-2)">{{ $t('users.invite.sent') }}</span>
+          <button v-if="canCancel" type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :title="$t('users.invite.cancel')" @click="cancelInvitation(inv)">
+            <RmmIcon name="close" />
+          </button>
+          <span v-else />
+        </div>
+        <div v-if="status === 'success' && (members?.length ?? 0) === 0 && invitations.length === 0" class="px-5 py-16 text-center text-(--text-2)">{{ $t('users.empty') }}</div>
+      </div>
+    </div>
+
+    <RmmModal
+      v-model:open="inviteOpen"
+      icon="person-add"
+      width="580px"
+      :title="$t('users.invite.title')"
+      :description="$t('users.invite.description', { organization: activeOrganization.data?.name ?? '' })"
+      :primary-label="inviteCount > 1 ? $t('users.invite.submitMany', { n: inviteCount }) : $t('users.invite.submitOne')"
+      :primary-disabled="inviteCount === 0 || inviteInvalid || invitePending"
+      @primary="sendInvites"
+    >
+      <div class="flex flex-col gap-1.5">
+        <span class="rmm-label">{{ $t('users.invite.emails') }}</span>
+        <div class="flex flex-wrap items-center gap-1.5 min-h-11 px-2 py-1.5 rounded-(--radius-sm) border border-(--border) bg-(--surface)">
+          <span v-for="(e, i) in inviteEmails" :key="e" class="inline-flex items-center gap-0.5 h-7 pl-2.5 pr-1 rounded-full text-[13px]" :class="EMAIL_RE.test(e) ? 'bg-(--surface-2) text-(--text)' : 'bg-(--err-soft) text-(--err)'">
+            {{ e }}
+            <button type="button" class="size-[22px] grid place-items-center rounded-full bg-transparent text-inherit cursor-pointer" :title="$t('common.remove')" @click="inviteEmails.splice(i, 1)"><RmmIcon name="close" :size="14" /></button>
+          </span>
+          <input
+            v-model="inviteDraft"
+            type="email"
+            class="flex-1 min-w-[200px] h-[30px] px-1 border-none outline-none bg-transparent text-[13px]"
+            :placeholder="inviteEmails.length ? $t('users.invite.addAnother') : $t('users.invite.placeholder')"
+            @keydown="onDraftKey"
+            @blur="addDraft"
+          >
+        </div>
+        <span class="text-xs" :class="inviteInvalid ? 'text-(--err)' : 'text-(--text-3)'">{{ inviteInvalid ? $t('users.invite.invalid') : $t('users.invite.hint') }}</span>
+      </div>
+      <label class="flex flex-col gap-1.5">
+        <span class="rmm-label">{{ $t('users.columns.role') }}</span>
+        <select v-model="inviteRole" class="rmm-input cursor-pointer">
+          <option v-for="r in roleChoices" :key="r" :value="r">{{ $t(`roles.${r}`) }}</option>
+        </select>
+        <span class="text-xs text-(--text-3)">{{ $t(`roleDescriptions.${inviteRole}`) }}</span>
+      </label>
+      <FormError :message="inviteError" />
+    </RmmModal>
+
+    <USlideover v-model:open="drawerOpen" side="right" :ui="{ content: 'max-w-[480px] bg-(--surface) border-l border-(--border) ring-0' }">
+      <template #content>
+        <div v-if="selected" class="flex flex-col h-full">
+          <div class="flex items-start gap-4 p-6 border-b border-(--border)">
+            <div class="size-14 flex-none rounded-full grid place-items-center font-semibold text-lg" :style="avatarStyle(selected.email)">{{ initials(selected.name) }}</div>
+            <div class="flex-1 min-w-0 flex flex-col gap-1">
+              <h2 class="rmm-h2 text-xl!">{{ selected.name }}</h2>
+              <span class="text-[13px] text-(--text-2)">{{ selected.email }}</span>
+              <span class="self-start mt-1 rmm-pill bg-(--ok-soft) text-(--ok)"><span class="size-1.5 rounded-full bg-current" />{{ $t('users.member.active') }}</span>
+            </div>
+            <button type="button" class="size-[34px] grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('common.close')" @click="selected = null">
+              <RmmIcon name="close" />
+            </button>
+          </div>
+          <div class="flex-1 overflow-y-auto p-6 flex flex-col gap-7">
+            <div class="flex flex-col gap-3.5">
+              <span class="rmm-section-title">{{ $t('users.member.access') }}</span>
+              <label class="flex flex-col gap-1.5">
+                <span class="rmm-label">{{ $t('users.columns.role') }}</span>
+                <select v-model="selectedRole" class="rmm-input cursor-pointer" :disabled="!canEditSelected">
+                  <option v-if="!roleChoices.includes(selected.role as never)" :value="selected.role">{{ $t(`roles.${selected.role.split(',')[0]}`) }}</option>
+                  <option v-for="r in roleChoices" :key="r" :value="r">{{ $t(`roles.${r}`) }}</option>
+                </select>
+                <span class="text-xs text-(--text-3)">{{ canEditSelected ? $t(`roleDescriptions.${selectedRole.split(',')[0]}`) : isSelf ? $t('users.member.selfLocked') : $t('users.member.locked') }}</span>
+              </label>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <span class="rmm-section-title mb-1.5">{{ $t('users.member.security') }}</span>
+              <div class="flex justify-between gap-4 py-2.5"><span class="text-(--text-2)">{{ $t('users.columns.twoFactor') }}</span><span>{{ selected.twoFactorEnabled ? $t('users.twoFactor.on') : $t('users.twoFactor.off') }}</span></div>
+              <div class="flex justify-between gap-4 py-2.5 border-t border-(--border)"><span class="text-(--text-2)">{{ $t('users.columns.lastSignIn') }}</span><span>{{ fmt(selected.lastSignInAt) }}</span></div>
+              <div class="flex justify-between gap-4 py-2.5 border-t border-(--border)"><span class="text-(--text-2)">{{ $t('users.member.since') }}</span><span>{{ fmt(selected.joinedAt) }}</span></div>
+            </div>
+            <FormError :message="drawerError" />
+          </div>
+          <div class="flex justify-between items-center gap-3 px-6 py-4 border-t border-(--border)">
+            <button v-if="canRemoveSelected" type="button" class="rmm-btn rmm-btn--ghost text-(--err)! hover:bg-(--err-soft)!" @click="confirmRemove = true">{{ $t('users.member.remove') }}</button>
+            <span v-else />
+            <div class="flex gap-2">
+              <button type="button" class="rmm-btn" @click="selected = null">{{ $t('common.cancel') }}</button>
+              <button v-if="canEditSelected" type="button" class="rmm-btn rmm-btn--primary" :disabled="drawerPending || selectedRole === selected.role" @click="saveMember">{{ $t('common.save') }}</button>
+            </div>
+          </div>
+        </div>
+      </template>
+    </USlideover>
+
+    <RmmModal
+      v-model:open="confirmRemove"
+      icon="delete-forever"
+      danger
+      width="460px"
+      :title="$t('users.member.removeTitle', { name: selected?.name ?? '' })"
+      :description="$t('users.member.removeDescription', { organization: activeOrganization.data?.name ?? '' })"
+      :primary-label="$t('users.member.remove')"
+      :primary-disabled="drawerPending"
+      @primary="removeMember"
+    />
+  </div>
+</template>

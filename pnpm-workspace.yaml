@@ -1,3 +1,9 @@
 packages:
   - apps/*
   - packages/*
+
+# Dépendances dont les scripts d'installation doivent tourner (pnpm 11 les bloque par défaut).
+# Le `ci.setup` de .seve/config.yml installe avec --ignore-scripts puis reconstruit cette même liste.
+allowBuilds:
+  esbuild: true
+  vue-demi: true

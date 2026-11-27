@@ -57,7 +57,22 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Typecheck TypeScript
+        # `nuxt typecheck` (console) écrit son dossier généré `.nuxt/`.
+        outputs-files: ['apps/console/.nuxt']
         run: pnpm -r typecheck
       - name: Tests TypeScript
         inputs: { add: ['crates/protocol/src/lib.rs'] }
+        outputs-files: ['apps/console/.nuxt']
         run: pnpm -r test
+
+  # Console : Better Auth réel sur PostgreSQL (connexion, organisations, droits, jeton, audit).
+  # Job à part : avec `services`, ses unités dépendent les unes des autres ; lint, typecheck et tests
+  # unitaires restent dans le job `node`, sans services.
+  console-integration:
+    runs-on: [linux]
+    timeout-minutes: 30
+    services: [postgres]
+    steps:
+      - name: Tests d'intégration console (Better Auth sur PostgreSQL)
+        outputs-files: ['apps/console/.nuxt']
+        run: pnpm --filter @rmm/console test:integration

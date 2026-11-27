@@ -1,0 +1,39 @@
+{
+  "name": "@rmm/console",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "typecheck": "nuxt typecheck",
+    "test": "nuxt prepare && vitest run --config vitest.config.ts",
+    "test:integration": "nuxt prepare && vitest run --config vitest.integration.config.ts",
+    "db:migrate": "tsx server/scripts/migrate.ts",
+    "db:seed": "tsx server/scripts/seed.ts"
+  },
+  "dependencies": {
+    "@iconify-json/material-symbols": "^1.2.40",
+    "@nuxt/ui": "^4.13.1",
+    "@nuxtjs/i18n": "^10.7.0",
+    "better-auth": "1.7.28",
+    "h3": "^1.15.11",
+    "ipaddr.js": "^2.5.0",
+    "nodemailer": "^10.6.1",
+    "nuxt": "^4.7.0",
+    "pg": "^8.23.1",
+    "tailwindcss": "^4.3.5",
+    "uqr": "^0.1.3",
+    "vue": "^3.5.46",
+    "vue-router": "^5.5.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
+    "@vue/compiler-sfc": "^3.5.46",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.0",
+    "vue-tsc": "^3.3.14"
+  }
+}
