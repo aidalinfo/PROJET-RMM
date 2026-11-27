@@ -40,6 +40,11 @@ pub enum Command {
     Uninstall {
         purge: bool,
     },
+    /// Processus assistant du bureau distant, lancé par le service dans la session de la console
+    /// (jamais à la main) ; `pipe` : base du nom de ses tubes.
+    DesktopHelper {
+        pipe: String,
+    },
     Help,
 }
 
@@ -64,6 +69,7 @@ pub const USAGE: &str = "usage :
   rmm-agent uninstall [--purge]
   rmm-agent run [--config <chemin>]
   rmm-agent service        (réservé au gestionnaire de services)
+  rmm-agent desktop-helper --pipe <tube>   (réservé au service : bureau distant)
 
 Le jeton d'enrôlement se lit dans un fichier ou sur l'entrée standard (-), jamais en argument.";
 
@@ -114,6 +120,7 @@ pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Command, Usa
             "--enrollment-token-file" => options.token_file = Some(value()?),
             "--config" => options.config = Some(PathBuf::from(value()?)),
             "--purge" if inline.is_none() => options.purge = true,
+            "--pipe" => options.pipe = Some(value()?),
             "-h" | "--help" => return Ok(Command::Help),
             other => return Err(usage(format!("argument inconnu : {other}"))),
         }
@@ -128,6 +135,7 @@ struct Options {
     token_file: Option<String>,
     config: Option<PathBuf>,
     purge: bool,
+    pipe: Option<String>,
 }
 
 impl Options {
@@ -135,6 +143,22 @@ impl Options {
         let unexpected = |what: &str| usage(format!("{what} : sans objet pour « {command} »"));
         match command {
             "help" | "-h" | "--help" => Ok(Command::Help),
+            "desktop-helper" => {
+                let only_pipe = self.server_url.is_none()
+                    && self.pin.is_none()
+                    && self.token_file.is_none()
+                    && self.config.is_none()
+                    && !self.purge;
+                match self.pipe {
+                    Some(pipe) if only_pipe && crate::desktop::pipe::valid_pipe_name(&pipe) => {
+                        Ok(Command::DesktopHelper { pipe })
+                    }
+                    Some(_) if only_pipe => Err(usage("nom de tube refusé")),
+                    None if only_pipe => Err(usage("--pipe est obligatoire")),
+                    _ => Err(unexpected("option")),
+                }
+            }
+            _ if self.pipe.is_some() => Err(unexpected("--pipe")),
             "service" | "run" | "uninstall" => {
                 if self.server_url.is_some() || self.pin.is_some() || self.token_file.is_some() {
                     return Err(unexpected("options d'installation"));
@@ -316,6 +340,19 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn l_assistant_du_bureau_distant_n_accepte_que_son_tube() {
+        let pipe = r"\\.\pipe\rmm-desktop-0123456789abcdef0123456789abcdef";
+        assert_eq!(
+            parse_args(args(&["desktop-helper", "--pipe", pipe])).expect("commande"),
+            Command::DesktopHelper { pipe: pipe.into() }
+        );
+        assert!(parse_args(args(&["desktop-helper"])).is_err());
+        assert!(parse_args(args(&["desktop-helper", "--pipe", r"\\.\pipe\autre"])).is_err());
+        assert!(parse_args(args(&["desktop-helper", "--pipe", pipe, "--purge"])).is_err());
+        assert!(parse_args(args(&["run", "--pipe", pipe])).is_err());
     }
 
     #[test]

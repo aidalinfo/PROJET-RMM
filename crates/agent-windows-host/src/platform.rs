@@ -1,13 +1,15 @@
 //! `rmm_agent::Platform` pour Windows : inventaire, exécution, journaux d'événements, terminal
-//! interactif (pseudo-console ConPTY sur la jambe agent du relais), paquets (MSI, EXE, winget) et
-//! correctifs Windows (lot 5). Le reste (transferts, bureau, mise à jour) répond « non pris en
-//! charge » pour l'instant.
+//! interactif (pseudo-console ConPTY sur la jambe agent du relais), bureau distant (processus
+//! assistant dans la session de la console, lot 4), paquets (MSI, EXE, winget) et correctifs
+//! Windows (lot 5). Le reste (transferts, mise à jour) répond « non pris en charge » pour
+//! l'instant.
 
 use std::io::{Read, Write};
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use rmm_agent::desktop::{CONTROL_QUEUE, DesktopStream, FRAME_QUEUE};
 use rmm_agent::download::Downloader;
 use rmm_agent::exec::OutputSink;
 use rmm_agent::relay::{TerminalInput, TerminalProcess};
@@ -20,6 +22,7 @@ use rmm_agent_windows::exec::{self, CancelFlag, ExecRequest, Interpreter};
 use rmm_agent_windows::package::{self, WindowsSystem};
 use rmm_agent_windows::{inventory, protocol, windows_update};
 use rmm_protocol::command::{CommandFinished, RunCommand};
+use rmm_protocol::desktop::DesktopControl;
 use rmm_protocol::eventlog::{EventLogPage, EventLogQuery};
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
 use rmm_protocol::inventory::Inventory;
@@ -27,7 +30,7 @@ use rmm_protocol::messages::{AgentErrorCode, AgentMessage, ChannelRefusal};
 use rmm_protocol::package::{
     InstallUpdates, InstallUpdatesResult, PackageInstall, PackageResult, WindowsUpdate,
 };
-use rmm_protocol::relay::{ChannelParams, RelayOpen};
+use rmm_protocol::relay::{ChannelParams, DesktopParams, RelayFrame, RelayOpen};
 use time::OffsetDateTime;
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
@@ -98,6 +101,7 @@ impl Platform for WindowsPlatform {
             AgentCapability::Command,
             AgentCapability::EventLog,
             AgentCapability::Terminal,
+            AgentCapability::Desktop,
             AgentCapability::Packages,
             AgentCapability::WindowsUpdate,
         ]
@@ -276,8 +280,10 @@ impl Platform for WindowsPlatform {
         params: ChannelParams,
         context: ChannelContext,
     ) -> Result<(), ChannelRefusal> {
-        let ChannelParams::Terminal(terminal) = params else {
-            return Err(ChannelRefusal::Unsupported);
+        let terminal = match params {
+            ChannelParams::Terminal(terminal) => terminal,
+            ChannelParams::Desktop(desktop) => return open_desktop(relay, desktop, context).await,
+            ChannelParams::Files => return Err(ChannelRefusal::Unsupported),
         };
         if conpty::command(terminal.shell, r"C:\Windows\System32").is_err() {
             return Err(ChannelRefusal::Unsupported);
@@ -307,6 +313,105 @@ impl Platform for WindowsPlatform {
         let process = terminal_process(pty).map_err(|detail| ChannelRefusal::Failed { detail })?;
         rmm_agent::relay::run_terminal(relay, context, process, None).await
     }
+}
+
+/// Bureau distant : consentement et lancement de l'assistant (bloquants, sur un fil), puis relais des
+/// trames entre ses tubes et la jambe agent. Ctrl+Alt+Suppr est envoyé par le service lui-même.
+async fn open_desktop(
+    relay: RelayOpen,
+    params: DesktopParams,
+    context: ChannelContext,
+) -> Result<(), ChannelRefusal> {
+    let session_id = relay.session_id;
+    let host = blocking(move || rmm_agent_windows::desktop::open_host(session_id, &params))
+        .await
+        .map_err(|error| ChannelRefusal::Failed {
+            detail: error.to_string(),
+        })??;
+    let host = Arc::new(host);
+    let (frames_tx, frames) = mpsc::channel::<RelayFrame>(FRAME_QUEUE);
+    let (controls, mut controls_rx) = mpsc::channel::<DesktopControl>(CONTROL_QUEUE);
+    let stop = CancellationToken::new();
+
+    let mut images = host
+        .images
+        .try_clone()
+        .map_err(|error| ChannelRefusal::Failed {
+            detail: format!("tube des images : {error}"),
+        })?;
+    std::thread::Builder::new()
+        .name("bureau-images".into())
+        .spawn(move || {
+            loop {
+                match rmm_agent_windows::desktop::pipe::read_frame(&mut images) {
+                    Ok(Some(bytes)) => match RelayFrame::decode(&bytes) {
+                        Ok(frame) => {
+                            if frames_tx.blocking_send(frame).is_err() {
+                                break;
+                            }
+                        }
+                        Err(error) => tracing::debug!(%error, "trame de l'assistant illisible"),
+                    },
+                    Ok(None) => break,
+                    Err(error) => {
+                        tracing::info!(%error, "tube des images fermé");
+                        break;
+                    }
+                }
+            }
+        })
+        .map_err(|error| ChannelRefusal::Failed {
+            detail: format!("fil des images : {error}"),
+        })?;
+
+    let mut pipe = host
+        .controls
+        .try_clone()
+        .map_err(|error| ChannelRefusal::Failed {
+            detail: format!("tube des contrôles : {error}"),
+        })?;
+    let sas = Arc::clone(&host);
+    std::thread::Builder::new()
+        .name("bureau-controles".into())
+        .spawn(move || {
+            while let Some(control) = controls_rx.blocking_recv() {
+                if control == DesktopControl::SecureAttention {
+                    sas.secure_attention();
+                    continue;
+                }
+                let frame = RelayFrame::Control(control.to_json()).encode();
+                if let Err(error) = rmm_agent_windows::desktop::pipe::write_frame(&mut pipe, &frame)
+                {
+                    tracing::info!(%error, "tube des contrôles fermé");
+                    break;
+                }
+            }
+        })
+        .map_err(|error| ChannelRefusal::Failed {
+            detail: format!("fil des contrôles : {error}"),
+        })?;
+
+    // Fin de session, quelle qu'en soit la cause : l'assistant est arrêté, ses tubes se ferment.
+    let watcher = {
+        let stop = stop.clone();
+        let host = Arc::clone(&host);
+        tokio::spawn(async move {
+            stop.cancelled().await;
+            host.stop();
+        })
+    };
+    tracing::info!(%session_id, "bureau distant ouvert");
+    let stream = DesktopStream {
+        frames,
+        controls,
+        stop: stop.clone(),
+    };
+    let result = rmm_agent::desktop::run_desktop(relay, context, stream, None).await;
+    stop.cancel();
+    if let Err(error) = watcher.await {
+        tracing::debug!(%error, "surveillance de la fin du bureau");
+    }
+    result
 }
 
 /// Branche la pseudo-console sur les canaux attendus par la jambe du relais : un fil lit la sortie,

@@ -4,6 +4,8 @@
 //! - [`eventlog`] : journaux d'événements par `EvtQuery` (décision D1) ;
 //! - [`inventory`] : inventaire du poste (registre, SMBIOS, API Win32), logiciels installés compris ;
 //! - [`conpty`] : terminal interactif (pseudo-console ConPTY, PowerShell ou `cmd`) ;
+//! - [`desktop`] : bureau distant (processus assistant dans la session de la console, capture,
+//!   encodage H.264 ou JPEG, injection, consentement) ;
 //! - [`exec`] : exécution PowerShell et `cmd` dans un objet de travail, en `SYSTEM` ou dans la
 //!   session de l'utilisateur connecté ;
 //! - [`keystore`] : clé de l'agent protégée par DPAPI dans `C:\ProgramData\rmm` ;
@@ -23,6 +25,7 @@
 #[cfg(windows)]
 mod acl;
 pub mod conpty;
+pub mod desktop;
 mod error;
 pub mod eventlog;
 pub mod exec;

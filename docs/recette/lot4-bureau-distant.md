@@ -1,0 +1,71 @@
+# Recette du lot 4 — bureau distant Windows (à jouer)
+
+Procédure exacte des vérifications **réelles** du lot 4 (CDC §6.2, critères 1 à 8 ; P2, P3), à jouer
+sur la VM Windows 11 ARM64 puis sur une **machine x86_64 réelle** (cible n°1 ; les mesures de latence
+et de charge ne valent que là). Les tests automatisés couvrent le reste (ADR 0006, « Vérification »).
+
+## Préparation
+
+- Serveur : pile `deploy/compose` à jour (relais, API, console du lot 4).
+- Agent : `rmm-agent.exe` du run `agent-windows.yml` de `main` (x86_64 et aarch64), installé comme au
+  lot 0. Journal de l'assistant : `C:\ProgramData\rmm\logs\desktop-helper.log` ; du service :
+  `agent.log`.
+- Poste x86_64 : **1920×1080**, si possible deux écrans (critère 5), carte graphique avec encodeur
+  matériel (Intel, NVIDIA ou AMD) ; réseau local filaire avec le serveur et le navigateur.
+- Navigateur du technicien : Chrome ou Edge récent (WebCodecs), sur une IP **listée** pour
+  l'organisation ; une seconde machine (ou un second profil) pour le second technicien.
+- Ctrl+Alt+Suppr : stratégie `SoftwareSASGeneration` = 1 (`HKLM\SOFTWARE\Microsoft\Windows\
+  CurrentVersion\Policies\System`, ou GPO « Désactiver ou activer la séquence d'attention sécurisée
+  logicielle » = Services).
+- Noter pour chaque essai : date, commit, cible, encodeur affiché dans la barre de la visionneuse.
+
+## Critères
+
+| # | Vérification | Attendu |
+|---|---|---|
+| 1 | Ouvrir l'onglet **Bureau** de la machine (groupe en `none`), « Prendre la main ». Mesurer la latence (méthodes A **et** B ci-dessous) en 1920×1080, qualité « Équilibrée ». | Image en moins de 3 s ; **latence perçue < 200 ms** (médiane B), consignée avec la valeur A. |
+| 2 | Poste derrière un NAT (box ou NAT symétrique de VM), **aucun port entrant** : `netstat -ano` sur le poste pendant la session. | Session fonctionnelle ; seules des connexions **sortantes** de `rmm-agent.exe` (443/8443). |
+| 3a | Pendant la session : lancer `regedit` (invite **UAC**), cliquer « Oui » au clavier et à la souris depuis la visionneuse. | La barre affiche « Bureau sécurisé » ; l'invite est visible et pilotable ; retour au bureau normal ensuite. |
+| 3b | Verrouiller le poste (Win+L depuis la visionneuse), se reconnecter en tapant le mot de passe depuis la visionneuse (Ctrl+Alt+Suppr par le bouton si demandé). | Écran de verrouillage visible, mot de passe saisi, session rouverte, sans couper la prise en main. |
+| 3c | Fermer la session Windows (déconnexion) ; ouvrir une session de bureau sur l'**écran de connexion** ; se connecter depuis la visionneuse. | Écran de connexion capturé et pilotable (groupe en `prompt` : aucune question, personne n'est connecté). |
+| 4 | Un technicien ouvre la session ; noter « CPU de la capture » (barre) pendant 60 s avec une vidéo plein écran sur le poste. Un **second** technicien ouvre le bureau de la même machine (il **rejoint** : badge « Session partagée ») ; noter de nouveau 60 s. Contrôle croisé : gestionnaire des tâches du poste, processus `rmm-agent.exe` de l'assistant. | Les deux voient la même image ; charge CPU avec 2 spectateurs ≈ charge avec 1 (écart < 10 %) ; un seul processus `desktop-helper`. |
+| 5 | Poste à deux écrans : liste « Écran affiché » ; choisir l'écran 2, puis « Tous les écrans » ; cliquer sur chaque écran. | Écran 2 affiché seul, puis les deux assemblés ; les clics tombent au bon endroit sur chaque écran. |
+| 6 | Console → Audit : filtrer `desktop.`. | `desktop.open` (technicien, machine, IP, consentement), `desktop.join` par spectateur, `desktop.close` avec `duration_ms`, `opened_at`, `closed_at`. |
+| 7 | Groupe en `prompt` : ouvrir → boîte « Assistance à distance » sur le poste ; répondre **Non** ; puis ne pas répondre 20 s ; puis **Oui**. Groupe en `notify` : message affiché, session ouverte. Groupe en `none` : rien d'affiché. | Non → fin « a refusé la prise en main » ; silence → « n'a pas répondu » ; Oui → session ; `notify` et `none` conformes. |
+| 8 | Depuis une IP **non listée** (et avec un `X-Forwarded-For` forgé pointant une IP listée) : ouvrir la jambe spectateur (`GET /api/v1/desktop-sessions/{id}/viewer`). | Refus `403 ip_not_allowed` avant toute ouverture de WebSocket ; refus audité (`operator_ip.denied`). |
+| P3 | Cinq sessions de bureau simultanées (cinq machines) depuis la même console. | Pas de dégradation perceptible ; noter la charge du serveur. |
+| — | Presse-papiers : copier un texte sur le poste ; « Copier ici » dans la console. Copier un texte dans le navigateur ; « Envoyer le presse-papiers » ; coller sur le poste. | Texte identique dans les deux sens (accents compris). |
+| — | Encodeurs : noter l'encodeur affiché (« H.264 matériel (…) », « H.264 logiciel », « Repli JPEG »). Sur une VM d'édition N sans Media Feature Pack, vérifier le repli JPEG. | L'encodeur affiché correspond à la machine ; le repli JPEG fonctionne. |
+
+## Mesurer la latence
+
+**A — mesure intégrée (aller et retour complet, horloge du navigateur seule).** La barre de la
+visionneuse affiche « Latence N ms » : pour chaque entrée envoyée (mouvement de souris, touche), la
+console note l'instant d'envoi ; l'agent inscrit dans l'en-tête de chaque image le numéro de la
+dernière entrée **appliquée avant la capture** ; la console mesure jusqu'à l'**affichage** de la
+première image qui la contient (médiane des 20 dernières). Cela couvre : réseau aller, injection,
+capture, encodage, relais, réseau retour, décodage, affichage. Protocole : bouger la souris en continu
+5 s au-dessus d'une zone qui change à son passage (bureau avec info-bulles, ou Paint en dessinant),
+relever la valeur stable. Limite : une application qui redessine lentement n'est pas comptée (B la
+couvre).
+
+**B — mesure « verre à verre » (référence du critère 1).** Placer l'écran physique du poste et
+l'écran du technicien côte à côte, filmer les deux au ralenti (240 images/s au moins). Sur le poste,
+lancer un chronomètre au centième (page `https://` d'horloge ou `Horloge` de Windows) **plein
+écran** : chaque image filmée montre l'heure du poste et l'heure affichée par la visionneuse ; la
+différence est la latence d'affichage (capture → affichage). Pour la latence perçue d'une action,
+filmer la main sur la souris du technicien et l'écran de la visionneuse, et compter les images entre
+le début du geste et le premier mouvement à l'écran. Relever au moins 10 mesures, donner médiane et
+maximum.
+
+Consigner : cible, résolution, encodeur, qualité, débit et cadence affichés, A (médiane), B
+(médiane, max), RTT affiché (« Aller-retour »).
+
+## Résultats
+
+À remplir par l'orchestrateur (une ligne par cible).
+
+| Date | Cible | Encodeur | A (ms) | B médiane / max (ms) | CPU 1 → 2 spectateurs | 3a | 3b | 3c | 5 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| | VM Windows 11 ARM64 | | | | | | | | | | |
+| | x86_64 réelle | | | | | | | | | | |

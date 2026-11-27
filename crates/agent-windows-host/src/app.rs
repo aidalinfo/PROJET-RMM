@@ -19,6 +19,8 @@ use crate::platform::WindowsPlatform;
 /// Journal du service : `C:\ProgramData\rmm\logs\agent.log` (le service n'a pas de console).
 const LOG_DIR: &str = "logs";
 const LOG_FILE: &str = "agent.log";
+/// Journal du processus assistant du bureau distant.
+const HELPER_LOG_FILE: &str = "desktop-helper.log";
 /// Au-delà, le journal est renommé en `agent.log.1` au démarrage du service.
 const LOG_ROTATE_BYTES: u64 = 10 * 1024 * 1024;
 
@@ -74,6 +76,16 @@ pub fn main() -> ExitCode {
                 }
                 Err(error) => {
                     eprintln!("installation impossible : {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Command::DesktopHelper { pipe } => {
+            init_file_logging_to(HELPER_LOG_FILE);
+            match rmm_agent_windows::desktop::run_helper(&pipe) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    tracing::error!(%error, "assistant de bureau en échec");
                     ExitCode::FAILURE
                 }
             }
@@ -179,12 +191,17 @@ fn init_console_logging() {
 /// ensuite de démarrer si c'est `C:\ProgramData\rmm` lui-même qui est en cause, voir
 /// [`run_agent`]).
 fn init_file_logging() {
+    init_file_logging_to(LOG_FILE);
+}
+
+/// Journal dans `logs\<name>` du répertoire de l'agent.
+fn init_file_logging_to(name: &str) {
     let dir = Path::new(rmm_agent_windows::DATA_DIR).join(LOG_DIR);
-    let path = dir.join(LOG_FILE);
+    let path = dir.join(name);
     let checked = ensure_private_dir(&dir).map_err(std::io::Error::other);
     let opened = checked.and_then(|()| {
         if std::fs::metadata(&path).is_ok_and(|meta| meta.len() > LOG_ROTATE_BYTES) {
-            std::fs::rename(&path, dir.join(format!("{LOG_FILE}.1")))?;
+            std::fs::rename(&path, dir.join(format!("{name}.1")))?;
         }
         OpenOptions::new().create(true).append(true).open(&path)
     });

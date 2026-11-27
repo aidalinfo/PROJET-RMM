@@ -1,6 +1,6 @@
 [package]
 name = "rmm-agent-windows"
-description = "Couche système Windows de l'agent : service, inventaire, exécution, clés DPAPI, journaux d'événements, paquets et correctifs"
+description = "Couche système Windows de l'agent : service, inventaire, exécution, clés DPAPI, journaux d'événements, paquets et correctifs, bureau distant"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,6 +13,8 @@ publish.workspace = true
 
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["std", "serde"] }
+# Repli du bureau distant sans encodeur vidéo (tuiles JPEG) : encodeur en Rust pur.
+jpeg-encoder = "0.6"
 rmm-protocol = { path = "../protocol" }
 roxmltree = "0.21.2"
 serde = { version = "1.0.229", features = ["derive"] }
@@ -30,29 +32,51 @@ zeroize = "1.9.2"
 # `Win32_System_Console` porte la pseudo-console (ConPTY) du terminal interactif ;
 # `Win32_System_UpdateAgent` (API COM de Windows Update) n'expose ses interfaces qu'avec
 # `Win32_System_Com` (CoCreateInstance, IDispatch).
+# Bureau distant (lot 4) : capture DXGI (`Win32_Graphics_Dxgi*`, `Win32_Graphics_Direct3D*`) ou GDI
+# (`Win32_Graphics_Gdi`), H.264 par Media Foundation (`Win32_Media_MediaFoundation`, `ICodecAPI`
+# avec `Win32_System_Variant`), bureau d'entrée (`Win32_System_StationsAndDesktops`), injection
+# (`Win32_UI_Input_KeyboardAndMouse`), presse-papiers (`Win32_System_DataExchange`,
+# `Win32_System_Memory`, `Win32_System_Ole`), écrans et DPI (`Win32_UI_WindowsAndMessaging`,
+# `Win32_UI_HiDpi`), Ctrl+Alt+Suppr (`SendSAS`, `Win32_Security_Authentication_Identity`).
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62.2", features = [
   "Win32_Foundation",
+  "Win32_Graphics_Direct3D",
+  "Win32_Graphics_Direct3D11",
+  "Win32_Graphics_Dxgi",
+  "Win32_Graphics_Dxgi_Common",
+  "Win32_Graphics_Gdi",
+  "Win32_Media_MediaFoundation",
   "Win32_NetworkManagement_IpHelper",
   "Win32_NetworkManagement_Ndis",
   "Win32_NetworkManagement_NetManagement",
   "Win32_Networking_WinSock",
   "Win32_Security",
+  "Win32_Security_Authentication_Identity",
   "Win32_Security_Authorization",
   "Win32_Security_Cryptography",
   "Win32_Storage_FileSystem",
   "Win32_System_Com",
   "Win32_System_Console",
+  "Win32_System_DataExchange",
   "Win32_System_Diagnostics_ToolHelp",
   "Win32_System_Environment",
   "Win32_System_EventLog",
+  "Win32_System_IO",
   "Win32_System_JobObjects",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
   "Win32_System_Pipes",
   "Win32_System_Registry",
   "Win32_System_RemoteDesktop",
+  "Win32_System_StationsAndDesktops",
   "Win32_System_SystemInformation",
   "Win32_System_Threading",
   "Win32_System_UpdateAgent",
+  "Win32_System_Variant",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
 ] }
 # Gestionnaire de services (SCM) : Rust pur, au-dessus de `windows-sys`.
 windows-service = "0.8.1"
