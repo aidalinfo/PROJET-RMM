@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use rmm_protocol::command::RunCommand;
+use rmm_protocol::files::FileTransfer;
 use rmm_protocol::ids::{JobId, SessionId};
 use rmm_protocol::messages::{
     AgentError, AgentErrorCode, AgentMessage, ChannelRefusal, Correlation, ServerMessage,
@@ -211,15 +212,21 @@ impl Dispatcher {
                 });
                 None
             }
-            ServerMessage::StartFileTransfer(order) => {
+            ServerMessage::StartFileTransfer(order) => self.start_transfer(order),
+            ServerMessage::FilesRequest {
+                request_id,
+                context,
+                request,
+            } => {
                 let platform = Arc::clone(&self.platform);
-                let connector = self.connector.clone();
-                let correlation = Correlation::Transfer(order.transfer_id);
-                self.spawn_reply(correlation, async move {
+                self.spawn_reply(Correlation::Request(request_id), async move {
                     platform
-                        .file_transfer(order, connector)
+                        .files_request(context, request)
                         .await
-                        .map(AgentMessage::FileTransferResult)
+                        .map(|response| AgentMessage::FilesResponse {
+                            request_id,
+                            response,
+                        })
                 });
                 None
             }
@@ -421,6 +428,46 @@ impl Dispatcher {
             if let Err(reason) = result {
                 send(&outbox, refused(session_id, reason));
             }
+        });
+        None
+    }
+
+    /// Transfert de fichier : il occupe une place de canal (sa jambe du relais) et s'interrompt par
+    /// `CloseChannel` sur sa session, comme un terminal ou un bureau.
+    fn start_transfer(&self, mut order: FileTransfer) -> Option<AgentMessage> {
+        let transfer_id = order.transfer_id;
+        let correlation = Correlation::Transfer(transfer_id);
+        match crate::relay::resolve_url(&order.relay.url, &self.server_url) {
+            Ok(url) => order.relay.url = url,
+            Err(_) => {
+                return Some(error(
+                    correlation,
+                    AgentErrorCode::InvalidRequest,
+                    "URL de la jambe agent invalide",
+                ));
+            }
+        }
+        let session_id = order.relay.session_id;
+        let cancel = self.root.child_token();
+        if let Err(reason) = admit_channel(&mut lock(&self.channels), session_id, &cancel) {
+            return Some(error(correlation, AgentErrorCode::Busy, reason));
+        }
+        tracing::info!(%transfer_id, direction = ?order.direction, "transfert reçu");
+        let platform = Arc::clone(&self.platform);
+        let outbox = self.outbox.clone();
+        let channels = Arc::clone(&self.channels);
+        let context = ChannelContext {
+            connector: self.connector.clone(),
+            cancel,
+            outbox: outbox.clone(),
+        };
+        self.tasks.spawn(async move {
+            let reply = match platform.file_transfer(order, context).await {
+                Ok(result) => AgentMessage::FileTransferResult(result),
+                Err(failure) => error_from(correlation, &failure),
+            };
+            lock(&channels).remove(&session_id);
+            send(&outbox, reply);
         });
         None
     }

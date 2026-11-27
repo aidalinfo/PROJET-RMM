@@ -1,0 +1,844 @@
+//! Tests portables (Linux) du transfert de fichiers : toute la logique, jambe du relais simulée.
+
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use rmm_protocol::files::{DirectoryListing, EntryKind, FileDigest};
+use rmm_protocol::ids::{SessionId, TransferId};
+use rmm_protocol::relay::{ChannelKind, RelayOpen};
+use sha2::{Digest, Sha256};
+
+use super::*;
+
+const FLAVOR: PathFlavor = PathFlavor::Unix;
+
+/// Jambe simulée : ce que le spectateur envoie arrive par `incoming`, ce que l'agent envoie part
+/// dans `outgoing`.
+struct TestLeg {
+    incoming: mpsc::Receiver<RelayFrame>,
+    outgoing: mpsc::UnboundedSender<RelayFrame>,
+}
+
+#[async_trait]
+impl Leg for TestLeg {
+    async fn send(&mut self, frame: RelayFrame) -> Result<(), LegLost> {
+        self.outgoing.send(frame).map_err(|_| LegLost)
+    }
+
+    async fn recv(&mut self) -> Option<RelayFrame> {
+        self.incoming.recv().await
+    }
+}
+
+/// Le spectateur.
+struct Viewer {
+    to_agent: Option<mpsc::Sender<RelayFrame>>,
+    from_agent: mpsc::UnboundedReceiver<RelayFrame>,
+}
+
+impl Viewer {
+    async fn send(&self, frame: RelayFrame) {
+        self.to_agent
+            .as_ref()
+            .expect("jambe ouverte")
+            .send(frame)
+            .await
+            .expect("envoi vers l'agent");
+    }
+
+    /// Coupure du spectateur.
+    fn hang_up(&mut self) {
+        self.to_agent = None;
+    }
+
+    async fn control(&mut self) -> FilesControl {
+        match self.from_agent.recv().await.expect("trame de l'agent") {
+            RelayFrame::Control(json) => {
+                FilesControl::parse_from(&json, LegRole::Agent).expect("contrôle lisible")
+            }
+            other => panic!("contrôle attendu : {other:?}"),
+        }
+    }
+
+    async fn data_until_control(&mut self) -> (Vec<u8>, FilesControl) {
+        let mut data = Vec::new();
+        loop {
+            match self.from_agent.recv().await.expect("trame de l'agent") {
+                RelayFrame::Data(bytes) => {
+                    assert!(bytes.len() <= rmm_protocol::files::FILE_CHUNK_BYTES);
+                    data.extend_from_slice(&bytes);
+                }
+                RelayFrame::Control(json) => {
+                    let control =
+                        FilesControl::parse_from(&json, LegRole::Agent).expect("contrôle lisible");
+                    return (data, control);
+                }
+                RelayFrame::Close(reason) => panic!("fermeture inattendue : {reason}"),
+            }
+        }
+    }
+}
+
+/// Lance l'échange d'un transfert préparé ; rend le spectateur et l'issue à venir.
+fn start(
+    prepared: Prepared,
+    cancel: CancellationToken,
+) -> (Viewer, tokio::task::JoinHandle<TransferStatus>) {
+    let (to_agent, incoming) = mpsc::channel(64);
+    let (outgoing, from_agent) = mpsc::unbounded_channel();
+    let mut leg = TestLeg { incoming, outgoing };
+    let task = tokio::spawn(async move { drive(prepared, &mut leg, &cancel).await });
+    (
+        Viewer {
+            to_agent: Some(to_agent),
+            from_agent,
+        },
+        task,
+    )
+}
+
+fn content(len: usize) -> Vec<u8> {
+    (0..len).map(|i| (i.wrapping_mul(31) % 251) as u8).collect()
+}
+
+fn digest_of(bytes: &[u8]) -> FileDigest {
+    FileDigest {
+        size: bytes.len() as u64,
+        sha256: Sha256::digest(bytes).into(),
+    }
+}
+
+/// Répertoire de test sous sa forme canonique.
+fn workdir() -> (tempfile::TempDir, PathBuf) {
+    let dir = tempfile::tempdir().expect("répertoire temporaire");
+    let path = fs::canonicalize(dir.path()).expect("canonique");
+    (dir, path)
+}
+
+fn text(path: &Path) -> String {
+    path.to_str().expect("chemin UTF-8").to_owned()
+}
+
+fn order(direction: TransferDirection, path: &Path, expected: Option<FileDigest>) -> FileTransfer {
+    FileTransfer {
+        transfer_id: TransferId::new_random(),
+        direction,
+        remote_path: text(path),
+        expected,
+        resume_from: 0,
+        overwrite: false,
+        context: ExecContext::System,
+        relay: RelayOpen {
+            session_id: SessionId::new_random(),
+            kind: ChannelKind::Files,
+            url: "/relay".into(),
+            token: "jeton".into(),
+        },
+    }
+}
+
+/// Fichiers temporaires de transfert restant dans `dir`.
+fn parts(dir: &Path) -> Vec<PathBuf> {
+    fs::read_dir(dir)
+        .expect("liste")
+        .map(|entry| entry.expect("entrée").path())
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with(".rmm-") && name.ends_with(".part"))
+        })
+        .collect()
+}
+
+async fn send_all(viewer: &Viewer, bytes: &[u8], chunk: usize) {
+    for piece in bytes.chunks(chunk) {
+        viewer.send(RelayFrame::Data(piece.to_vec())).await;
+    }
+}
+
+fn refused(prepared: Prepared) -> FilesError {
+    match prepared {
+        Prepared::Refused(error) => error,
+        Prepared::Upload(_) | Prepared::Download(_) => panic!("refus attendu"),
+    }
+}
+
+#[tokio::test]
+async fn un_envoi_complet_arrive_verifie_sans_temporaire() {
+    let (_guard, dir) = workdir();
+    let data = content(3 * 1024 * 1024 + 17);
+    let target = dir.join("setup.msi");
+    let order = order(TransferDirection::ToAgent, &target, Some(digest_of(&data)));
+
+    let (mut viewer, task) = start(prepare(FLAVOR, &order).await, CancellationToken::new());
+    assert_eq!(
+        viewer.control().await,
+        FilesControl::Ready {
+            offset: 0,
+            size: data.len() as u64
+        }
+    );
+    // Pendant le transfert, rien n'est visible à l'emplacement cible.
+    send_all(&viewer, &data[..1024 * 1024], 64 * 1024).await;
+    assert!(!target.exists());
+    send_all(&viewer, &data[1024 * 1024..], 64 * 1024).await;
+    assert_eq!(
+        viewer.control().await,
+        FilesControl::Done {
+            path: text(&target),
+            digest: digest_of(&data)
+        }
+    );
+    assert_eq!(
+        task.await.expect("tâche"),
+        TransferStatus::Completed {
+            digest: digest_of(&data)
+        }
+    );
+    assert_eq!(fs::read(&target).expect("cible"), data);
+    assert!(parts(&dir).is_empty(), "aucun temporaire ne doit rester");
+    use std::os::unix::fs::PermissionsExt;
+    let mode = fs::metadata(&target).expect("cible").permissions().mode();
+    assert_eq!(mode & 0o777, 0o644);
+}
+
+#[tokio::test]
+async fn un_envoi_coupe_au_milieu_reprend_au_decalage_garde() {
+    let (_guard, dir) = workdir();
+    let data = content(2 * 1024 * 1024 + 5);
+    let half = 1024 * 1024 + 3;
+    let target = dir.join("pilote.zip");
+    let mut first = order(TransferDirection::ToAgent, &target, Some(digest_of(&data)));
+
+    // Première tentative : coupure après la moitié.
+    let (mut viewer, task) = start(prepare(FLAVOR, &first).await, CancellationToken::new());
+    viewer.control().await;
+    send_all(&viewer, &data[..half], 100_000).await;
+    viewer.hang_up();
+    assert_eq!(
+        task.await.expect("tâche"),
+        TransferStatus::Interrupted {
+            received: half as u64
+        }
+    );
+    assert!(!target.exists(), "jamais de fichier partiel à la cible");
+    let kept = parts(&dir);
+    assert_eq!(kept.len(), 1);
+    assert_eq!(
+        fs::metadata(&kept[0]).expect("temporaire").len(),
+        half as u64
+    );
+
+    // Reprise : le spectateur demande plus que ce qui est gardé, l'agent annonce ce qu'il a.
+    first.resume_from = data.len() as u64;
+    let (mut viewer, task) = start(prepare(FLAVOR, &first).await, CancellationToken::new());
+    assert_eq!(
+        viewer.control().await,
+        FilesControl::Ready {
+            offset: half as u64,
+            size: data.len() as u64
+        }
+    );
+    send_all(&viewer, &data[half..], 100_000).await;
+    assert!(matches!(viewer.control().await, FilesControl::Done { .. }));
+    assert_eq!(
+        task.await.expect("tâche"),
+        TransferStatus::Completed {
+            digest: digest_of(&data)
+        }
+    );
+    assert_eq!(fs::read(&target).expect("cible"), data);
+    assert!(parts(&dir).is_empty());
+}
+
+#[tokio::test]
+async fn une_reprise_en_deca_du_garde_tronque_le_temporaire() {
+    let (_guard, dir) = workdir();
+    let data = content(500_000);
+    let target = dir.join("a.bin");
+    let mut order = order(TransferDirection::ToAgent, &target, Some(digest_of(&data)));
+
+    let (mut viewer, task) = start(prepare(FLAVOR, &order).await, CancellationToken::new());
+    viewer.control().await;
+    send_all(&viewer, &data[..300_000], 50_000).await;
+    viewer.hang_up();
+    task.await.expect("tâche");
+
+    // La destination n'a confirmé que 120 000 octets : l'agent reprend là, pas au-delà.
+    order.resume_from = 120_000;
+    let (mut viewer, task) = start(prepare(FLAVOR, &order).await, CancellationToken::new());
+    assert_eq!(
+        viewer.control().await,
+        FilesControl::Ready {
+            offset: 120_000,
+            size: 500_000
+        }
+    );
+    send_all(&viewer, &data[120_000..], 50_000).await;
+    viewer.control().await;
+    assert!(matches!(
+        task.await.expect("tâche"),
+        TransferStatus::Completed { .. }
+    ));
+    assert_eq!(fs::read(&target).expect("cible"), data);
+}
+
+#[tokio::test]
+async fn une_empreinte_fausse_supprime_le_temporaire_et_ne_laisse_rien() {
+    let (_guard, dir) = workdir();
+    let data = content(700_000);
+    let target = dir.join("faux.bin");
+    let mut expected = digest_of(&data);
+    expected.sha256[0] ^= 0xff;
+    let order = order(TransferDirection::ToAgent, &target, Some(expected));
+
+    let (mut viewer, task) = start(prepare(FLAVOR, &order).await, CancellationToken::new());
+    viewer.control().await;
+    send_all(&viewer, &data, 65_536).await;
+    match viewer.control().await {
+        FilesControl::Failed { error } => assert_eq!(error.code, FilesErrorCode::Integrity),
+        other => panic!("échec attendu : {other:?}"),
+    }
+    assert_eq!(task.await.expect("tâche"), TransferStatus::IntegrityError);
+    assert!(!target.exists());
+    assert!(parts(&dir).is_empty());
+}
+
+#[tokio::test]
+async fn un_surplus_de_donnees_est_une_faute_de_protocole() {
+    let (_guard, dir) = workdir();
+    let data = content(1000);
+    let target = dir.join("court.bin");
+    let order = order(TransferDirection::ToAgent, &target, Some(digest_of(&data)));
+
+    let (mut viewer, task) = start(prepare(FLAVOR, &order).await, CancellationToken::new());
+    viewer.control().await;
+    viewer.send(RelayFrame::Data(content(1001))).await;
+    match viewer.control().await {
+        FilesControl::Failed { error } => assert_eq!(error.code, FilesErrorCode::Protocol),
+        other => panic!("échec attendu : {other:?}"),
+    }
+    assert!(matches!(
+        task.await.expect("tâche"),
+        TransferStatus::Failed {
+            code: Some(FilesErrorCode::Protocol),
+            ..
+        }
+    ));
+    assert!(!target.exists());
+    assert!(parts(&dir).is_empty());
+}
+
+#[tokio::test]
+async fn un_abandon_supprime_le_temporaire_une_annulation_le_garde() {
+    let (_guard, dir) = workdir();
+    let data = content(400_000);
+    let target = dir.join("abandon.bin");
+
+    let aborted = order(TransferDirection::ToAgent, &target, Some(digest_of(&data)));
+    let (mut viewer, task) = start(prepare(FLAVOR, &aborted).await, CancellationToken::new());
+    viewer.control().await;
+    send_all(&viewer, &data[..100_000], 50_000).await;
+    // Un contrôle inconnu ou usurpé est ignoré ; l'abandon, lui, arrête tout.
+    viewer
+        .send(RelayFrame::Control(
+            br#"{"type":"ready","offset":0,"size":1}"#.to_vec(),
+        ))
+        .await;
+    viewer.send(RelayFrame::Control(b"{".to_vec())).await;
+    viewer
+        .send(RelayFrame::Control(br#"{"type":"abort"}"#.to_vec()))
+        .await;
+    assert!(matches!(
+        viewer.control().await,
+        FilesControl::Failed { .. }
+    ));
+    assert!(matches!(
+        task.await.expect("tâche"),
+        TransferStatus::Failed {
+            code: Some(FilesErrorCode::Cancelled),
+            ..
+        }
+    ));
+    assert!(parts(&dir).is_empty());
+
+    let cancelled = order(TransferDirection::ToAgent, &target, Some(digest_of(&data)));
+    let cancel = CancellationToken::new();
+    let (mut viewer, task) = start(prepare(FLAVOR, &cancelled).await, cancel.clone());
+    viewer.control().await;
+    send_all(&viewer, &data[..100_000], 50_000).await;
+    cancel.cancel();
+    // Ce qui est annoncé gardé est exactement ce qui est sur le disque.
+    let TransferStatus::Interrupted { received } = task.await.expect("tâche") else {
+        panic!("interruption attendue");
+    };
+    assert!(received <= 100_000);
+    let kept = parts(&dir);
+    match kept.as_slice() {
+        [] => assert_eq!(received, 0, "un temporaire vide est supprimé"),
+        [part] => assert_eq!(fs::metadata(part).expect("temporaire").len(), received),
+        _ => panic!("un seul temporaire attendu : {kept:?}"),
+    }
+    assert!(!target.exists());
+}
+
+#[tokio::test]
+async fn un_fichier_vide_est_mis_en_place_aussitot() {
+    let (_guard, dir) = workdir();
+    let target = dir.join("vide.txt");
+    let order = order(TransferDirection::ToAgent, &target, Some(digest_of(b"")));
+    let (mut viewer, task) = start(prepare(FLAVOR, &order).await, CancellationToken::new());
+    assert_eq!(
+        viewer.control().await,
+        FilesControl::Ready { offset: 0, size: 0 }
+    );
+    assert!(matches!(viewer.control().await, FilesControl::Done { .. }));
+    assert!(matches!(
+        task.await.expect("tâche"),
+        TransferStatus::Completed { .. }
+    ));
+    assert_eq!(fs::read(&target).expect("cible"), b"");
+}
+
+#[tokio::test]
+async fn un_fichier_existant_n_est_remplace_que_sur_demande() {
+    let (_guard, dir) = workdir();
+    let target = dir.join("existant.txt");
+    fs::write(&target, b"ancien").expect("cible");
+    let data = b"nouveau contenu".to_vec();
+
+    let mut order = order(TransferDirection::ToAgent, &target, Some(digest_of(&data)));
+    let prepared = prepare(FLAVOR, &order).await;
+    let (mut viewer, task) = start(prepared, CancellationToken::new());
+    match viewer.control().await {
+        FilesControl::Failed { error } => assert_eq!(error.code, FilesErrorCode::AlreadyExists),
+        other => panic!("refus attendu : {other:?}"),
+    }
+    assert!(matches!(
+        task.await.expect("tâche"),
+        TransferStatus::Failed {
+            code: Some(FilesErrorCode::AlreadyExists),
+            ..
+        }
+    ));
+    assert_eq!(fs::read(&target).expect("cible"), b"ancien");
+
+    order.overwrite = true;
+    let (mut viewer, task) = start(prepare(FLAVOR, &order).await, CancellationToken::new());
+    viewer.control().await;
+    send_all(&viewer, &data, 4).await;
+    viewer.control().await;
+    assert!(matches!(
+        task.await.expect("tâche"),
+        TransferStatus::Completed { .. }
+    ));
+    assert_eq!(fs::read(&target).expect("cible"), data);
+}
+
+#[tokio::test]
+async fn les_liens_ne_sont_ni_ecrits_ni_lus_a_travers() {
+    let (_guard, dir) = workdir();
+    let real = dir.join("reel");
+    fs::create_dir(&real).expect("répertoire");
+    let alias = dir.join("alias");
+    symlink(&real, &alias).expect("lien de répertoire");
+    let secret = real.join("secret.txt");
+    fs::write(&secret, b"secret").expect("fichier");
+    let file_link = dir.join("lien.txt");
+    symlink(&secret, &file_link).expect("lien de fichier");
+    let data = b"x".to_vec();
+
+    // Écriture à travers un répertoire lien : refusée, avec le chemin canonique.
+    let upload = order(
+        TransferDirection::ToAgent,
+        &alias.join("a.txt"),
+        Some(digest_of(&data)),
+    );
+    let error = refused(prepare(FLAVOR, &upload).await);
+    assert_eq!(error.code, FilesErrorCode::Redirected);
+    assert_eq!(error.canonical, Some(text(&real)));
+    assert!(!real.join("a.txt").exists());
+
+    // Écriture sur un lien final, même avec écrasement : refusée, la cible du lien est intacte.
+    let mut upload = order(
+        TransferDirection::ToAgent,
+        &file_link,
+        Some(digest_of(&data)),
+    );
+    upload.overwrite = true;
+    assert_eq!(
+        refused(prepare(FLAVOR, &upload).await).code,
+        FilesErrorCode::IsLink
+    );
+    assert_eq!(fs::read(&secret).expect("fichier"), b"secret");
+
+    // Lecture d'un lien final ou à travers un répertoire lien : refusée.
+    let download = order(TransferDirection::FromAgent, &file_link, None);
+    assert_eq!(
+        refused(prepare(FLAVOR, &download).await).code,
+        FilesErrorCode::IsLink
+    );
+    let download = order(
+        TransferDirection::FromAgent,
+        &alias.join("secret.txt"),
+        None,
+    );
+    assert_eq!(
+        refused(prepare(FLAVOR, &download).await).code,
+        FilesErrorCode::Redirected
+    );
+
+    // Un lien posé d'avance à la place du fichier temporaire n'est pas suivi.
+    let target = dir.join("cible.txt");
+    let planted = order(TransferDirection::ToAgent, &target, Some(digest_of(&data)));
+    let part = dir.join(format!(".rmm-{}.part", planted.transfer_id));
+    symlink(&secret, &part).expect("lien piégé");
+    let (mut viewer, task) = start(prepare(FLAVOR, &planted).await, CancellationToken::new());
+    viewer.control().await;
+    send_all(&viewer, &data, 1).await;
+    viewer.control().await;
+    assert!(matches!(
+        task.await.expect("tâche"),
+        TransferStatus::Completed { .. }
+    ));
+    assert_eq!(fs::read(&secret).expect("fichier"), b"secret");
+    assert_eq!(fs::read(&target).expect("cible"), data);
+
+    // Chemins hors des règles : refusés avant tout accès.
+    let relative = FileTransfer {
+        remote_path: "tmp/a.txt".into(),
+        ..order(TransferDirection::ToAgent, &target, Some(digest_of(&data)))
+    };
+    assert_eq!(
+        refused(prepare(FLAVOR, &relative).await).code,
+        FilesErrorCode::InvalidPath
+    );
+    let dotted = FileTransfer {
+        remote_path: format!("{}/../a.txt", text(&real)),
+        ..order(TransferDirection::ToAgent, &target, Some(digest_of(&data)))
+    };
+    assert_eq!(
+        refused(prepare(FLAVOR, &dotted).await).code,
+        FilesErrorCode::InvalidPath
+    );
+}
+
+#[tokio::test]
+async fn une_recuperation_reprend_au_decalage_et_donne_l_empreinte_entiere() {
+    let (_guard, dir) = workdir();
+    let data = content(1024 * 1024 + 99);
+    let source = dir.join("journal.log");
+    fs::write(&source, &data).expect("source");
+
+    // Coupure après le premier morceau.
+    let mut order = order(TransferDirection::FromAgent, &source, None);
+    let (mut viewer, task) = start(prepare(FLAVOR, &order).await, CancellationToken::new());
+    assert_eq!(
+        viewer.control().await,
+        FilesControl::Ready {
+            offset: 0,
+            size: data.len() as u64
+        }
+    );
+    viewer.hang_up();
+    assert!(matches!(
+        task.await.expect("tâche"),
+        TransferStatus::Interrupted { .. }
+    ));
+
+    // Reprise à un décalage : la suite, puis l'empreinte du fichier entier.
+    let offset = 300_001;
+    order.resume_from = offset as u64;
+    let (mut viewer, task) = start(prepare(FLAVOR, &order).await, CancellationToken::new());
+    assert_eq!(
+        viewer.control().await,
+        FilesControl::Ready {
+            offset: offset as u64,
+            size: data.len() as u64
+        }
+    );
+    let (received, done) = viewer.data_until_control().await;
+    assert_eq!(received, data[offset..]);
+    assert_eq!(
+        done,
+        FilesControl::Done {
+            path: text(&source),
+            digest: digest_of(&data)
+        }
+    );
+    assert_eq!(
+        task.await.expect("tâche"),
+        TransferStatus::Completed {
+            digest: digest_of(&data)
+        }
+    );
+
+    // Décalage au-delà de la fin : refusé.
+    order.resume_from = data.len() as u64 + 1;
+    assert_eq!(
+        refused(prepare(FLAVOR, &order).await).code,
+        FilesErrorCode::Changed
+    );
+    // Un répertoire n'est pas un fichier.
+    let directory = FileTransfer {
+        remote_path: text(&dir),
+        resume_from: 0,
+        ..order.clone()
+    };
+    assert_eq!(
+        refused(prepare(FLAVOR, &directory).await).code,
+        FilesErrorCode::NotAFile
+    );
+}
+
+#[tokio::test]
+async fn un_meme_transfert_ne_tourne_pas_deux_fois() {
+    let (_guard, dir) = workdir();
+    let data = content(10);
+    let order = order(
+        TransferDirection::ToAgent,
+        &dir.join("a.bin"),
+        Some(digest_of(&data)),
+    );
+    let first = prepare(FLAVOR, &order).await;
+    assert!(matches!(first, Prepared::Upload(_)));
+    assert_eq!(
+        refused(prepare(FLAVOR, &order).await).code,
+        FilesErrorCode::Busy
+    );
+    drop(first);
+    assert!(matches!(prepare(FLAVOR, &order).await, Prepared::Upload(_)));
+}
+
+#[tokio::test]
+async fn les_temporaires_abandonnes_depuis_longtemps_sont_supprimes() {
+    let (_guard, dir) = workdir();
+    let old = dir.join(format!(".rmm-{}.part", TransferId::new_random()));
+    let recent = dir.join(format!(".rmm-{}.part", TransferId::new_random()));
+    let foreign = dir.join(".autre.part");
+    for path in [&old, &recent, &foreign] {
+        fs::write(path, b"x").expect("fichier");
+    }
+    let eight_days = SystemTime::now() - Duration::from_secs(8 * 24 * 3600);
+    for path in [&old, &foreign] {
+        fs::File::options()
+            .write(true)
+            .open(path)
+            .expect("ouverture")
+            .set_modified(eight_days)
+            .expect("date");
+    }
+    let data = content(10);
+    let order = order(
+        TransferDirection::ToAgent,
+        &dir.join("a.bin"),
+        Some(digest_of(&data)),
+    );
+    let prepared = prepare(FLAVOR, &order).await;
+    assert!(matches!(prepared, Prepared::Upload(_)));
+    assert!(!old.exists());
+    assert!(recent.exists());
+    assert!(foreign.exists(), "seuls nos temporaires sont concernés");
+}
+
+#[tokio::test]
+async fn le_contexte_utilisateur_connecte_est_refuse_explicitement() {
+    let (_guard, dir) = workdir();
+    let mut order = order(TransferDirection::FromAgent, &dir.join("a"), None);
+    order.context = ExecContext::LoggedOnUser;
+    assert_eq!(
+        refused(prepare(FLAVOR, &order).await).code,
+        FilesErrorCode::Unsupported
+    );
+    let response = handle_request_as(
+        FLAVOR,
+        ExecContext::LoggedOnUser,
+        FilesRequest::List { path: None },
+    )
+    .await;
+    assert!(matches!(
+        response,
+        FilesResponse::Failed(FilesError {
+            code: FilesErrorCode::Unsupported,
+            ..
+        })
+    ));
+}
+
+async fn request(request: FilesRequest) -> FilesResponse {
+    handle_request_as(FLAVOR, ExecContext::System, request).await
+}
+
+async fn listing(path: Option<&Path>) -> DirectoryListing {
+    match request(FilesRequest::List {
+        path: path.map(text),
+    })
+    .await
+    {
+        FilesResponse::Listing(listing) => listing,
+        other => panic!("liste attendue : {other:?}"),
+    }
+}
+
+fn failure(response: FilesResponse) -> FilesErrorCode {
+    match response {
+        FilesResponse::Failed(error) => error.code,
+        other => panic!("échec attendu : {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn la_liste_d_un_repertoire_classe_et_decrit_ses_entrees() {
+    let (_guard, dir) = workdir();
+    fs::write(dir.join("b.txt"), b"12345").expect("fichier");
+    fs::write(dir.join("A.txt"), b"1").expect("fichier");
+    fs::create_dir(dir.join("zeta")).expect("répertoire");
+    fs::create_dir(dir.join("Alpha")).expect("répertoire");
+    symlink(dir.join("zeta"), dir.join("lien")).expect("lien");
+
+    let list = listing(Some(&dir)).await;
+    assert_eq!(list.path, Some(text(&dir)));
+    assert_eq!(list.parent, dir.parent().map(text), "parent canonique");
+    assert!(!list.truncated);
+    let summary: Vec<_> = list
+        .entries
+        .iter()
+        .map(|entry| (entry.name.as_str(), entry.kind, entry.size))
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            ("Alpha", EntryKind::Directory, None),
+            ("zeta", EntryKind::Directory, None),
+            ("A.txt", EntryKind::File, Some(1)),
+            ("b.txt", EntryKind::File, Some(5)),
+            ("lien", EntryKind::Link, None),
+        ]
+    );
+    assert_eq!(list.entries[3].path, text(&dir.join("b.txt")));
+    assert!(list.entries[3].modified.is_some());
+
+    // Un répertoire lien se liste sous son chemin canonique.
+    let through = listing(Some(&dir.join("lien"))).await;
+    assert_eq!(through.path, Some(text(&dir.join("zeta"))));
+
+    // Les racines, puis la racine elle-même, sans parent.
+    let roots = listing(None).await;
+    assert_eq!(roots.path, None);
+    assert_eq!(roots.entries.len(), 1);
+    assert_eq!(roots.entries[0].path, "/");
+    let root = listing(Some(Path::new("/"))).await;
+    assert_eq!(root.parent, None);
+
+    // Un fichier ou un absent ne se listent pas.
+    assert_eq!(
+        failure(
+            request(FilesRequest::List {
+                path: Some(text(&dir.join("b.txt")))
+            })
+            .await
+        ),
+        FilesErrorCode::NotADirectory
+    );
+    assert_eq!(
+        failure(
+            request(FilesRequest::List {
+                path: Some(text(&dir.join("absent")))
+            })
+            .await
+        ),
+        FilesErrorCode::NotFound
+    );
+}
+
+#[tokio::test]
+async fn une_liste_demesuree_est_tronquee_et_le_dit() {
+    let (_guard, dir) = workdir();
+    let count = rmm_protocol::files::MAX_LISTING_ENTRIES + 3;
+    for index in 0..count {
+        fs::write(dir.join(format!("f{index:05}")), b"").expect("fichier");
+    }
+    let list = listing(Some(&dir)).await;
+    assert!(list.truncated);
+    assert_eq!(list.entries.len(), rmm_protocol::files::MAX_LISTING_ENTRIES);
+    assert_eq!(list.entries[0].name, "f00000");
+}
+
+#[tokio::test]
+async fn creer_et_supprimer_sans_recursion_ni_lien() {
+    let (_guard, dir) = workdir();
+    let created = dir.join("nouveau");
+    assert_eq!(
+        request(FilesRequest::CreateDirectory {
+            path: text(&created)
+        })
+        .await,
+        FilesResponse::Created {
+            path: text(&created)
+        }
+    );
+    assert!(created.is_dir());
+    assert_eq!(
+        failure(
+            request(FilesRequest::CreateDirectory {
+                path: text(&created)
+            })
+            .await
+        ),
+        FilesErrorCode::AlreadyExists
+    );
+    // Pas de création en cascade.
+    assert_eq!(
+        failure(
+            request(FilesRequest::CreateDirectory {
+                path: text(&dir.join("x/y"))
+            })
+            .await
+        ),
+        FilesErrorCode::NotFound
+    );
+
+    fs::write(created.join("f.txt"), b"x").expect("fichier");
+    assert_eq!(
+        failure(
+            request(FilesRequest::Delete {
+                path: text(&created)
+            })
+            .await
+        ),
+        FilesErrorCode::NotEmpty
+    );
+    assert!(created.join("f.txt").exists());
+
+    let link = dir.join("lien");
+    symlink(&created, &link).expect("lien");
+    assert_eq!(
+        failure(request(FilesRequest::Delete { path: text(&link) }).await),
+        FilesErrorCode::IsLink
+    );
+    assert!(link.exists());
+
+    assert_eq!(
+        request(FilesRequest::Delete {
+            path: text(&created.join("f.txt"))
+        })
+        .await,
+        FilesResponse::Deleted {
+            path: text(&created.join("f.txt"))
+        }
+    );
+    assert!(matches!(
+        request(FilesRequest::Delete {
+            path: text(&created)
+        })
+        .await,
+        FilesResponse::Deleted { .. }
+    ));
+    assert!(!created.exists());
+    assert_eq!(
+        failure(request(FilesRequest::Delete { path: "/".into() }).await),
+        FilesErrorCode::InvalidPath
+    );
+}

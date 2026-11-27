@@ -1,8 +1,9 @@
 //! `rmm_agent::Platform` pour Windows : inventaire, exécution, journaux d'événements, terminal
 //! interactif (pseudo-console ConPTY sur la jambe agent du relais), bureau distant (processus
 //! assistant dans la session de la console, lot 4), paquets (MSI, EXE, winget) et correctifs
-//! Windows (lot 5). Les transferts répondent « non pris en charge » pour l'instant ; la mise à jour
-//! de l'agent est branchée sur l'agent lui-même (`rmm_agent::update`, voir `update.rs`).
+//! Windows (lot 5), fichiers (lot 6 : moteur portable `rmm_agent::files`, règles de chemins Windows
+//! de `rmm_protocol::files::path`) ; la mise à jour de l'agent est branchée sur l'agent lui-même
+//! (`rmm_agent::update`, voir `update.rs`).
 
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -24,9 +25,10 @@ use rmm_agent_windows::eventlog::{self, PageLimits};
 use rmm_agent_windows::exec::{self, CancelFlag, ExecRequest, Interpreter};
 use rmm_agent_windows::package::{self, WindowsSystem};
 use rmm_agent_windows::{inventory, protocol, windows_update};
-use rmm_protocol::command::{CommandFinished, RunCommand};
+use rmm_protocol::command::{CommandFinished, ExecContext, RunCommand};
 use rmm_protocol::desktop::{ConsentState, DesktopControl};
 use rmm_protocol::eventlog::{EventLogPage, EventLogQuery};
+use rmm_protocol::files::{FileTransfer, FileTransferResult, FilesRequest, FilesResponse};
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
 use rmm_protocol::ids::SessionId;
 use rmm_protocol::inventory::Inventory;
@@ -108,6 +110,7 @@ impl Platform for WindowsPlatform {
             AgentCapability::Desktop,
             AgentCapability::Packages,
             AgentCapability::WindowsUpdate,
+            AgentCapability::Files,
         ]
     }
 
@@ -277,6 +280,22 @@ impl Platform for WindowsPlatform {
             duration_ms: u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX),
             attempt: order.attempt,
         })
+    }
+
+    async fn file_transfer(
+        &self,
+        order: FileTransfer,
+        context: ChannelContext,
+    ) -> Result<FileTransferResult, PlatformError> {
+        Ok(rmm_agent::files::run_transfer(order, context).await)
+    }
+
+    async fn files_request(
+        &self,
+        context: ExecContext,
+        request: FilesRequest,
+    ) -> Result<FilesResponse, PlatformError> {
+        Ok(rmm_agent::files::handle_request(context, request).await)
     }
 
     async fn open_channel(

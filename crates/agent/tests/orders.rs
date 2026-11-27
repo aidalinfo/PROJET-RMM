@@ -12,11 +12,15 @@ use rmm_protocol::command::{
     CommandFinished, CommandOutput, CommandStatus, ExecContext, OutputStream, RunCommand, Shell,
 };
 use rmm_protocol::eventlog::{EventLogFilter, EventLogName, EventLogQuery};
-use rmm_protocol::ids::{JobId, RequestId, SessionId};
+use rmm_protocol::files::{
+    FileDigest, FileTransfer, FileTransferResult, FilesRequest, FilesResponse, TransferDirection,
+    TransferStatus,
+};
+use rmm_protocol::ids::{JobId, RequestId, SessionId, TransferId};
 use rmm_protocol::messages::{
     AgentErrorCode, AgentMessage, ChannelRefusal, Correlation, ServerMessage,
 };
-use rmm_protocol::relay::{ChannelKind, ChannelParams, RelayOpen};
+use rmm_protocol::relay::{ChannelKind, ChannelParams, ConsentMode, DesktopParams, RelayOpen};
 
 /// Agent connecté au faux serveur, prêt à recevoir des ordres.
 struct Bench {
@@ -145,11 +149,14 @@ async fn un_ordre_inconnu_rend_une_erreur_sans_couper_la_connexion() {
         .send(&ServerMessage::OpenChannel {
             relay: RelayOpen {
                 session_id,
-                kind: ChannelKind::Files,
+                kind: ChannelKind::Desktop,
                 url: "wss://127.0.0.1:1/relay".into(),
                 token: "jeton-du-relais".into(),
             },
-            params: ChannelParams::Files,
+            params: ChannelParams::Desktop(DesktopParams {
+                consent: ConsentMode::None,
+                operator_name: "Technicien".into(),
+            }),
         })
         .await;
     assert_eq!(
@@ -163,6 +170,83 @@ async fn un_ordre_inconnu_rend_une_erreur_sans_couper_la_connexion() {
     // La connexion est toujours vivante.
     bench.conn.send(&ServerMessage::Ping { seq: 9 }).await;
     assert_eq!(bench.conn.recv().await, AgentMessage::Pong { seq: 9 });
+    bench.stop().await;
+}
+
+#[tokio::test]
+async fn les_fichiers_passent_par_le_canal_de_controle() {
+    let mut bench = Bench::start("").await;
+    let guard = tempfile::tempdir().expect("répertoire temporaire");
+    let dir = std::fs::canonicalize(guard.path()).expect("canonique");
+    std::fs::write(dir.join("a.txt"), b"abc").expect("fichier");
+    let dir_text = dir.to_str().expect("UTF-8").to_owned();
+
+    let request_id = RequestId::new_random();
+    bench
+        .conn
+        .send(&ServerMessage::FilesRequest {
+            request_id,
+            context: ExecContext::System,
+            request: FilesRequest::List {
+                path: Some(dir_text.clone()),
+            },
+        })
+        .await;
+    match bench.conn.recv().await {
+        AgentMessage::FilesResponse {
+            request_id: id,
+            response: FilesResponse::Listing(listing),
+        } => {
+            assert_eq!(id, request_id);
+            assert_eq!(listing.path.as_deref(), Some(dir_text.as_str()));
+            assert_eq!(listing.entries.len(), 1);
+            assert_eq!(listing.entries[0].name, "a.txt");
+            assert_eq!(listing.entries[0].size, Some(3));
+        }
+        other => panic!("liste attendue : {other:?}"),
+    }
+
+    // Transfert dont le relais est injoignable : le résultat le dit, rien n'est créé.
+    let transfer_id = TransferId::new_random();
+    let target = format!("{dir_text}/b.txt");
+    bench
+        .conn
+        .send(&ServerMessage::StartFileTransfer(FileTransfer {
+            transfer_id,
+            direction: TransferDirection::ToAgent,
+            remote_path: target.clone(),
+            expected: Some(FileDigest {
+                size: 3,
+                sha256: [0; 32],
+            }),
+            resume_from: 0,
+            overwrite: false,
+            context: ExecContext::System,
+            relay: RelayOpen {
+                session_id: SessionId::new_random(),
+                kind: ChannelKind::Files,
+                url: "wss://127.0.0.1:1/relay".into(),
+                token: "jeton-du-relais".into(),
+            },
+        }))
+        .await;
+    assert_eq!(
+        bench.conn.recv().await,
+        AgentMessage::FileTransferResult(FileTransferResult {
+            transfer_id,
+            status: TransferStatus::Interrupted { received: 0 },
+        })
+    );
+    assert!(!std::path::Path::new(&target).exists());
+    let leftovers: Vec<_> = std::fs::read_dir(&dir)
+        .expect("liste")
+        .map(|entry| entry.expect("entrée").file_name())
+        .collect();
+    assert_eq!(
+        leftovers.len(),
+        1,
+        "aucun temporaire vide ne reste : {leftovers:?}"
+    );
     bench.stop().await;
 }
 

@@ -20,6 +20,7 @@ use rmm_agent_linux::package::{
     VerifiedPackage, run_installer,
 };
 use rmm_protocol::command::{CommandFinished, CommandStatus, ExecContext, RunCommand, Shell};
+use rmm_protocol::files::{FileTransfer, FileTransferResult, FilesRequest, FilesResponse};
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
 use rmm_protocol::inventory::Inventory;
 use rmm_protocol::messages::{AgentErrorCode, ChannelRefusal};
@@ -175,6 +176,7 @@ impl Platform for LinuxPlatform {
             AgentCapability::Inventory,
             AgentCapability::Command,
             AgentCapability::Terminal,
+            AgentCapability::Files,
         ];
         if self.downloader.is_some() {
             capabilities.push(AgentCapability::Packages);
@@ -229,6 +231,22 @@ impl Platform for LinuxPlatform {
         _outbox: Outbox,
     ) -> Result<PackageResult, PlatformError> {
         self.deploy(order).await
+    }
+
+    async fn file_transfer(
+        &self,
+        order: FileTransfer,
+        context: ChannelContext,
+    ) -> Result<FileTransferResult, PlatformError> {
+        Ok(crate::files::run_transfer(order, context).await)
+    }
+
+    async fn files_request(
+        &self,
+        context: ExecContext,
+        request: FilesRequest,
+    ) -> Result<FilesResponse, PlatformError> {
+        Ok(crate::files::handle_request(context, request).await)
     }
 
     async fn open_channel(

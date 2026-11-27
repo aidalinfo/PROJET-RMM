@@ -12,6 +12,8 @@
 //! - [`Platform`] : inventaire, exécution, journaux, correctifs, paquets, transferts, relais, mise à
 //!   jour. Toute méthode non fournie répond « non pris en charge ».
 //!
+//! [`files`] liste, crée, supprime et transfère des fichiers par le relais (lot 6), pour les trois
+//! systèmes.
 //! [`download`] télécharge un fichier du serveur avec le même certificat épinglé (paquets du lot 5).
 //! [`update`] met l'agent à jour avec période d'essai et retour arrière (mécanisme 7, S6) : la
 //! logique est ici, commune aux trois systèmes ; chaque hôte fournit la bascule et le lanceur.
@@ -26,6 +28,7 @@ pub mod desktop;
 mod dispatch;
 pub mod download;
 pub mod exec;
+pub mod files;
 mod fsutil;
 pub mod handshake;
 pub mod keystore;

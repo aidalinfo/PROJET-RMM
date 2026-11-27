@@ -11,9 +11,9 @@
 //! [`crate::exec::OutputSink`] pour la numérotation et le plafond de sortie.
 
 use async_trait::async_trait;
-use rmm_protocol::command::{CommandFinished, RunCommand};
+use rmm_protocol::command::{CommandFinished, ExecContext, RunCommand};
 use rmm_protocol::eventlog::{EventLogPage, EventLogQuery};
-use rmm_protocol::files::{FileTransfer, FileTransferResult};
+use rmm_protocol::files::{FileTransfer, FileTransferResult, FilesRequest, FilesResponse};
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
 use rmm_protocol::inventory::Inventory;
 use rmm_protocol::messages::{AgentError, AgentErrorCode, ChannelRefusal};
@@ -151,12 +151,25 @@ pub trait Platform: Send + Sync + 'static {
         Err(PlatformError::unsupported("installation de paquets"))
     }
 
+    /// Fait un transfert de fichier par sa jambe du relais (lot 6) ; le moteur portable est
+    /// [`crate::files::run_transfer`]. `context.cancel` interrompt le transfert (`CloseChannel`,
+    /// arrêt de l'agent).
     async fn file_transfer(
         &self,
         _order: FileTransfer,
-        _connector: PinnedConnector,
+        _context: ChannelContext,
     ) -> Result<FileTransferResult, PlatformError> {
         Err(PlatformError::unsupported("transfert de fichiers"))
+    }
+
+    /// Opération courte sur les fichiers du poste (liste, création de répertoire, suppression) ;
+    /// le moteur portable est [`crate::files::handle_request`].
+    async fn files_request(
+        &self,
+        _context: ExecContext,
+        _request: FilesRequest,
+    ) -> Result<FilesResponse, PlatformError> {
+        Err(PlatformError::unsupported("accès aux fichiers"))
     }
 
     /// Ouvre la jambe agent d'une session du relais et la fait vivre jusqu'à sa fin ou à

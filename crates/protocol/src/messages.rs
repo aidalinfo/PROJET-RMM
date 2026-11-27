@@ -6,9 +6,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::command::{CommandFinished, CommandOutput, RunCommand};
+use crate::command::{CommandFinished, CommandOutput, ExecContext, RunCommand};
 use crate::eventlog::{EventLogPage, EventLogQuery};
-use crate::files::{FileTransfer, FileTransferResult};
+use crate::files::{FileTransfer, FileTransferResult, FilesRequest, FilesResponse};
 use crate::ids::{DeploymentId, JobId, RequestId, SessionId, TransferId};
 use crate::inventory::Inventory;
 use crate::package::{
@@ -41,7 +41,15 @@ pub enum ServerMessage {
     },
     InstallWindowsUpdates(InstallUpdates),
     InstallPackage(PackageInstall),
+    /// Transfert d'un fichier par le relais (lot 6).
     StartFileTransfer(FileTransfer),
+    /// Opération courte sur les fichiers du poste : liste, création de répertoire, suppression.
+    FilesRequest {
+        request_id: RequestId,
+        /// Toujours explicite (CDC annexe C.6) ; seul `System` est pris en charge (ADR 0008).
+        context: ExecContext,
+        request: FilesRequest,
+    },
     /// Ouvre la jambe agent d'une session du relais (terminal, bureau).
     OpenChannel {
         relay: RelayOpen,
@@ -87,6 +95,10 @@ pub enum AgentMessage {
     },
     PackageResult(PackageResult),
     FileTransferResult(FileTransferResult),
+    FilesResponse {
+        request_id: RequestId,
+        response: FilesResponse,
+    },
     /// La jambe agent n'a pas pu s'ouvrir (consentement refusé, capture indisponible…).
     ChannelRefused {
         session_id: SessionId,
@@ -257,6 +269,43 @@ mod tests {
         assert_eq!(
             serde_json::from_value::<AgentMessage>(json).expect("lecture"),
             message
+        );
+    }
+
+    #[test]
+    fn les_operations_sur_les_fichiers_font_l_aller_retour() {
+        use crate::files::{FilesError, FilesErrorCode};
+
+        let request_id = RequestId::new_random();
+        let order = ServerMessage::FilesRequest {
+            request_id,
+            context: ExecContext::System,
+            request: FilesRequest::List {
+                path: Some(r"C:\Users".into()),
+            },
+        };
+        let json = serde_json::to_value(&order).expect("json");
+        assert_eq!(json["type"], "files_request");
+        assert_eq!(json["request"]["op"], "list");
+        assert_eq!(
+            serde_json::from_value::<ServerMessage>(json).expect("lecture"),
+            order
+        );
+
+        let reply = AgentMessage::FilesResponse {
+            request_id,
+            response: FilesResponse::Failed(FilesError::new(
+                FilesErrorCode::NotFound,
+                "introuvable",
+            )),
+        };
+        let json = serde_json::to_value(&reply).expect("json");
+        assert_eq!(json["type"], "files_response");
+        assert_eq!(json["response"]["result"], "failed");
+        assert_eq!(json["response"]["code"], "not_found");
+        assert_eq!(
+            serde_json::from_value::<AgentMessage>(json).expect("lecture"),
+            reply
         );
     }
 }
