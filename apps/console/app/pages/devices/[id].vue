@@ -7,7 +7,7 @@
 import { DEVICE_CONTEXT, type DeviceMachine as Machine } from '~/composables/useDeviceContext'
 import { useMachineGroups } from '~/composables/useMachineGroups'
 import { apiErrorCode, apiErrorKey } from '~/utils/api-errors'
-import { DESKTOP_OS_FAMILIES } from '~/utils/desktop-session'
+import { agentLacksDesktop, DESKTOP_OS_FAMILIES } from '~/utils/desktop-session'
 
 const { t } = useI18n()
 const api = useRmmClient()
@@ -94,6 +94,8 @@ const remoteBlocker = computed<string | null>(() => {
   const m = machine.value
   if (!DESKTOP_TAB || (DESKTOP_TAB.capability && !can(DESKTOP_TAB.capability))) return 'desktop.forbidden'
   if (DESKTOP_TAB.osFamilies && !DESKTOP_TAB.osFamilies.includes(m?.os_family ?? '')) return 'desktop.unsupportedOs'
+  // Fonctions annoncées par l'agent : sans `desktop`, il refuserait (agent trop ancien).
+  if (agentLacksDesktop(m)) return 'desktop.agentLacksDesktop'
   if (m?.status !== 'online') return 'desktop.errors.offline'
   return null
 })

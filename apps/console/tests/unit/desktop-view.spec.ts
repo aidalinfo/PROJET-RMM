@@ -378,6 +378,30 @@ describe('DesktopView', () => {
     expect(win.get('[data-test="desktop-end"]').text()).toContain('L’agent de cet appareil ne prend pas en charge le bureau distant.')
   })
 
+  it('affichage X11 inaccessible : message utile, cause précisée si transmise, repli sinon', async () => {
+    const linux = { ...machine, os_family: 'linux' }
+    const frames: [string, string, string | null][] = [
+      ['refusée par l\'agent : display_unavailable (authorization_refused)', 'fr', 'XAUTHORITY'],
+      ['refusée par l\'agent : display_unavailable (cause_de_demain)', 'en', 'Cause not detailed'],
+      ['refusée par l\'agent : display_unavailable', 'fr', null],
+    ]
+    for (const [frame, locale, cause] of frames) {
+      FakeSocket.reset()
+      const w = mountView(fakeApi([openRoute('none')]), locale as 'fr' | 'en', linux)
+      await w.get('[data-test="open-desktop"]').trigger('click')
+      await settle()
+      FakeSocket.last().open()
+      FakeSocket.last().receive(bytes(2, frame))
+      await settle()
+      const end = w.get('[data-test="desktop-end"]')
+      expect(end.get('[data-reason]').attributes('data-reason')).toBe('displayUnavailable')
+      expect(end.text()).toContain(locale === 'fr' ? 'Session graphique inaccessible' : 'Graphical session unreachable')
+      if (cause) expect(end.text()).toContain(cause)
+      else expect(end.text()).not.toContain('Cause')
+      w.unmount()
+    }
+  })
+
   it('erreurs d’ouverture : hors ligne, IP non autorisée', async () => {
     const offline = mountView(fakeApi([route('POST', `/machines/${MACHINE_ID}/desktop-sessions`, () => errorBody(409, 'machine_offline'))]))
     await offline.get('[data-test="open-desktop"]').trigger('click')

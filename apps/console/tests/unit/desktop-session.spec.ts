@@ -194,6 +194,16 @@ describe('jambe spectateur du bureau', () => {
     first.socket.receive(bytes(2, 'refusée par l\'agent : consent_denied'))
     expect(first.ends).toEqual([{ reason: 'consentDenied', exitCode: null, canRejoin: false }])
 
+    // Affichage X11 inaccessible (agent Linux) : cause transmise si la trame la cite, sinon absente.
+    const display = connect()
+    display.socket.open()
+    display.socket.receive(bytes(2, 'refusée par l\'agent : display_unavailable (authorization_refused)'))
+    expect(display.ends).toEqual([{ reason: 'displayUnavailable', exitCode: null, canRejoin: false, cause: 'authorization_refused' }])
+    const bare = connect()
+    bare.socket.open()
+    bare.socket.receive(bytes(2, 'refusée par l\'agent : display_unavailable'))
+    expect(bare.ends).toEqual([{ reason: 'displayUnavailable', exitCode: null, canRejoin: false }])
+
     const second = connect()
     second.socket.open()
     second.socket.receive([0, 9, 9])

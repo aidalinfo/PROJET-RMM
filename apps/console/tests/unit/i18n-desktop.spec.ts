@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { QUALITY_PRESETS } from '../../app/utils/desktop-frames'
-import { END_REASONS, OPEN_ERROR_KEYS } from '../../app/utils/terminal-session'
+import { DISPLAY_CAUSES, END_REASONS, OPEN_ERROR_KEYS } from '../../app/utils/terminal-session'
 
 type Tree = { [key: string]: string | Tree }
 const load = (code: string): Tree => JSON.parse(readFileSync(new URL(`../../i18n/locales/${code}.json`, import.meta.url), 'utf8')) as Tree
@@ -20,6 +20,7 @@ function has(tree: Tree, key: string): boolean {
 
 const keys = [
   ...END_REASONS.map((r) => `desktop.end.${r}`),
+  ...[...DISPLAY_CAUSES, 'other'].map((c) => `desktop.displayCauses.${c}`),
   ...OPEN_ERROR_KEYS.map((k) => `desktop.errors.${k}`),
   ...['opening', 'consent', 'waitingImage', 'live', 'ended'].map((s) => `desktop.status.${s}`),
   ...['h264Hardware', 'h264Software', 'jpeg'].map((k) => `desktop.encoder.${k}`),

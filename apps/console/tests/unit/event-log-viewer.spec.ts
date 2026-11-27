@@ -115,6 +115,33 @@ describe('EventLogViewer', () => {
     expect(w.find('[data-test=load-error]').text()).toContain('hors ligne')
   })
 
+  it('journal désactivé sur le poste (log_unavailable) : le message de l’agent est affiché, sinon une phrase générale', async () => {
+    let body: Record<string, unknown> = { code: 'log_unavailable', message: 'Le journal Microsoft-Windows-TaskScheduler/Operational est désactivé.' }
+    const fake = fakeApi([me(['read_event_logs']), route('GET', LOGS, () => json(body, 422))])
+    const w = mountWith(EventLogViewer, fake, { machineId: M, initialLog: 'system' })
+    await settle()
+    expect(w.get('[data-test=load-error]').text()).toContain('Ce journal est désactivé ou indisponible sur l’appareil : Le journal Microsoft-Windows-TaskScheduler/Operational est désactivé.')
+
+    // Code cité par une erreur de l'agent (« log_unavailable : … ») : même message, code retiré.
+    body = { code: 'agent_error', message: 'log_unavailable : canal absent' }
+    await w.get('[data-test=load-error] button').trigger('click')
+    await settle()
+    expect(w.get('[data-test=load-error]').text()).toContain('Ce journal est désactivé ou indisponible sur l’appareil : canal absent')
+    expect(w.get('[data-test=load-error]').text()).not.toContain('log_unavailable')
+
+    // Sans message : phrase générale, jamais de clé.
+    body = { code: 'log_unavailable' }
+    await w.get('[data-test=load-error] button').trigger('click')
+    await settle()
+    expect(w.get('[data-test=load-error]').text()).toContain('Ce journal est désactivé ou indisponible sur l’appareil.')
+
+    // Une autre erreur de l'agent garde son message général.
+    body = { code: 'agent_error', message: 'accès refusé' }
+    await w.get('[data-test=load-error] button').trigger('click')
+    await settle()
+    expect(w.get('[data-test=load-error]').text()).not.toContain('désactivé')
+  })
+
   it('exporte en CSV avec les filtres appliqués', async () => {
     const createObjectURL = vi.fn(() => 'blob:export')
     URL.createObjectURL = createObjectURL

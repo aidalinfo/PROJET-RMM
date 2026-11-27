@@ -151,6 +151,8 @@ const endText = computed(() => {
   // Agent Linux antérieur au bureau distant X11 : il refuse le canal (`unsupported`). En attendant que
   // l'API expose les capacités de l'agent, la console le dit clairement et indique quoi faire.
   if (end.value.reason === 'unsupported' && linux.value) return t('desktop.end.unsupportedLinux', { version: props.machine.agent_version })
+  // Affichage X11 inaccessible : la cause, si le relais l'a transmise, précise quoi vérifier.
+  if (end.value.reason === 'displayUnavailable' && end.value.cause) return `${t('desktop.end.displayUnavailable')} ${t(`desktop.displayCauses.${end.value.cause}`)}`
   return t(`desktop.end.${end.value.reason}`)
 })
 const endIsError = computed(() => !!end.value && !['terminated', 'closedByViewer', 'exited'].includes(end.value.reason))

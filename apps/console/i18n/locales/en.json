@@ -568,6 +568,8 @@
       }
     },
     "errors": {
+      "logUnavailable": "This log is disabled or unavailable on the device.",
+      "logUnavailableMessage": "This log is disabled or unavailable on the device: {message}",
       "forbidden": "Read denied: your role does not allow reading this log.",
       "offline": "The device is offline: its log cannot be read right now.",
       "disabled": "The device is disabled: its log cannot be read. Re-enable it to access it.",
@@ -1140,6 +1142,7 @@
   "desktop": {
     "forbidden": "Your role does not allow taking control of this device.",
     "unsupportedOs": "Remote desktop is available for Windows and Linux (X11 session) devices, not yet for macOS.",
+    "agentLacksDesktop": "This device’s agent does not announce remote desktop: update it to a version that supports it.",
     "title": "Desktop — {name}",
     "joined": "Session shared with another technician",
     "canvas": "Desktop of {name}: click to take the keyboard and mouse",
@@ -1207,13 +1210,21 @@
       "ctrlAltDel": "Ctrl+Alt+Del has no effect on a Linux device (X11 session): the key combination is not sent.",
       "clipboard": "Clipboard unavailable on a Linux device: it is not yet relayed for X11 sessions."
     },
+    "displayCauses": {
+      "display_invalid": "Cause: DISPLAY variable missing or unreadable in the user’s session.",
+      "display_unreachable": "Cause: X server unreachable (session closed or display held by another server).",
+      "authorization_refused": "Cause: the X server refused authorization (XAUTHORITY file missing or stale).",
+      "unsupported_format": "Cause: X server image format not supported.",
+      "helper_exited": "Cause: the capture helper stopped without answering.",
+      "other": "Cause not detailed by this console version."
+    },
     "end": {
       "exited": "Capture stopped on the device.",
       "terminated": "You ended the session.",
       "closedByViewer": "Another technician ended the session.",
       "noInteractiveSession": "Nothing to capture: no console session is active on the device.",
       "waylandSession": "Wayland session not supported: the Linux agent’s remote desktop requires an X11 session (for example “GNOME on Xorg” at the login screen).",
-      "displayUnavailable": "The X11 session display could not be opened on the device (display unreachable or X authorization refused). Details are recorded in the audit log.",
+      "displayUnavailable": "Graphical session unreachable: the X11 session display could not be opened on the device. Details are recorded in the audit log.",
       "consentDenied": "The device user declined the remote control session.",
       "consentTimeout": "The device user did not answer the consent request.",
       "unsupported": "This device's agent does not support remote desktop.",

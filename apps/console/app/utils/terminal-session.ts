@@ -79,10 +79,29 @@ export type EndReason = (typeof END_REASONS)[number]
 
 export interface TerminalEnd {
   reason: EndReason
+  /** Cause d'un `displayUnavailable`, si le relais l'a transmise. */
+  cause?: DisplayCause | null
   /** Code de sortie du processus, s'il a été annoncé (`exited`). */
   exitCode: number | null
   /** La session continue peut-être côté relais : se reconnecter a un sens. */
   canRejoin: boolean
+}
+
+/** Causes d'un refus `display_unavailable` (`DisplayFailure`, crates/protocol/src/messages.rs). */
+export const DISPLAY_CAUSES = ['display_invalid', 'display_unreachable', 'authorization_refused', 'unsupported_format', 'helper_exited'] as const
+export type DisplayCause = (typeof DISPLAY_CAUSES)[number] | 'other'
+
+/**
+ * Cause d'un refus `display_unavailable`, si la trame de fin la cite (le relais peut ne citer que le
+ * motif) : `null` sans cause reconnaissable, `other` pour une cause d'une version future.
+ */
+export function displayCauseFromCloseFrame(reason: string): DisplayCause | null {
+  const r = reason.toLowerCase()
+  if (!r.includes('display_unavailable')) return null
+  const found = DISPLAY_CAUSES.find((c) => r.includes(c))
+  if (found) return found
+  // Un identifiant de plus après le motif (`cause_de_demain`) : cause inconnue de cette console.
+  return /display_unavailable\W+[a-z][a-z0-9_]*/.test(r) ? 'other' : null
 }
 
 /** Motif d'une trame de fin du relais → raison (correspondance sur les fragments stables du motif). */

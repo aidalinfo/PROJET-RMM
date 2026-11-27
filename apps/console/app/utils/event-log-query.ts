@@ -153,6 +153,29 @@ export function eventLogErrorKey(code: string | undefined, status: number | unde
   }
 }
 
+/** Texte d'un journal en clair (mêmes paramètres que `t` de vue-i18n). */
+type Translate = (key: string, params?: Record<string, unknown>) => string
+
+const MAX_AGENT_MESSAGE = 500
+
+/**
+ * Texte d'une erreur de lecture ou d'export. Journal désactivé ou indisponible sur le poste (code
+ * `log_unavailable`, rendu par le serveur directement ou cité dans une `agent_error`) : le message de
+ * l'agent est affiché, borné ; sans message, une phrase générale. Tout autre code : `eventLogErrorKey`.
+ */
+export function eventLogErrorText(error: unknown, status: number | undefined, t: Translate): string {
+  const body = (error ?? {}) as { code?: unknown; message?: unknown }
+  const code = typeof body.code === 'string' ? body.code : undefined
+  const raw = typeof body.message === 'string' ? body.message : ''
+  const cited = code === 'agent_error' && /\blog_unavailable\b/i.test(raw)
+  if (code === 'log_unavailable' || cited) {
+    // Code cité en tête du message (« log_unavailable : … ») : retiré, il est déjà dit par la phrase.
+    const message = raw.replace(/^\s*log_unavailable\s*[:—-]?\s*/i, '').trim().slice(0, MAX_AGENT_MESSAGE)
+    return message ? t('events.errors.logUnavailableMessage', { message }) : t('events.errors.logUnavailable')
+  }
+  return t(eventLogErrorKey(code, status))
+}
+
 export const EVENT_LOG_ERROR_KEYS = [
   'events.errors.forbidden',
   'events.errors.offline',
@@ -163,4 +186,6 @@ export const EVENT_LOG_ERROR_KEYS = [
   'events.errors.notFound',
   'events.errors.invalid',
   'events.errors.generic',
+  'events.errors.logUnavailable',
+  'events.errors.logUnavailableMessage',
 ] as const

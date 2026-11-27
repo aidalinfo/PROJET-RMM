@@ -6,6 +6,7 @@ import { ref } from 'vue'
 
 import { DEVICE_CONTEXT } from '~/composables/useDeviceContext'
 import DevicePage from '~/pages/devices/[id].vue'
+import DesktopTab from '~/pages/devices/[id]/desktop.vue'
 import GeneralTab from '~/pages/devices/[id]/index.vue'
 import EventsTab from '~/pages/devices/[id]/events.vue'
 import FilesTab from '~/pages/devices/[id]/files.vue'
@@ -166,6 +167,33 @@ describe('Détail d’un appareil', () => {
     expect(remote2.element.tagName).toBe('SPAN')
     expect(remote2.attributes('aria-disabled')).toBe('true')
     expect(remote2.attributes('title')).toBe('Le bureau distant est disponible pour les appareils Windows et Linux (session X11), pas encore pour macOS.')
+  })
+
+  it('agent qui n’annonce pas le bureau distant : « Prendre la main » désactivé, l’onglet l’explique sans ouvrir', async () => {
+    h.capabilities.value = ['view_machines', 'remote_control']
+    const reason = 'L’agent de cet appareil n’annonce pas le bureau distant : mettez-le à jour vers une version qui le prend en charge.'
+    const old = { ...M, os_family: 'linux', agent_version: '0.2.0', capabilities: ['inventory', 'command', 'terminal'] }
+    const fake = api()
+    fake.routes['GET /machines/{id}'] = () => ok(old)
+    h.client = fake.client
+    const w = await mount(DevicePage, { route: `/devices/${M.id}` })
+    await waitFor(() => w.find('[data-test="hostname"]').exists())
+    const remote = w.get('[data-test="remote-control"]')
+    expect(remote.element.tagName).toBe('SPAN')
+    expect(remote.attributes('title')).toBe(reason)
+
+    const tab = await mount(DesktopTab, { route: `/devices/${M.id}/desktop`, global: { provide: { [DEVICE_CONTEXT as symbol]: { machine: ref(old), reload: async () => {} } } } })
+    await waitFor(() => tab.find('[data-test="desktop-agent-lacks"]').exists())
+    expect(tab.get('[data-test="desktop-agent-lacks"]').text()).toBe(reason)
+    expect(tab.find('[data-test="open-desktop"]').exists()).toBe(false)
+
+    // Bureau annoncé, ou fonctions inconnues (`null`) : proposé.
+    for (const capabilities of [['inventory', 'desktop'], null]) {
+      fake.routes['GET /machines/{id}'] = () => ok({ ...old, capabilities })
+      const w2 = await mount(DevicePage, { route: `/devices/${M.id}` })
+      await waitFor(() => w2.find('[data-test="hostname"]').exists())
+      expect(w2.get('[data-test="remote-control"]').element.tagName).toBe('A')
+    }
   })
 
   it('« Prendre la main » désactivé quand l’appareil est hors ligne, avec la raison', async () => {

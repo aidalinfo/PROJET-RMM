@@ -6,6 +6,7 @@ import {
   connectViewer,
   inviteLink,
   openErrorKey,
+  displayCauseFromCloseFrame,
   reasonFromCloseFrame,
   sessionIdFromQuery,
   type TerminalEnd,
@@ -212,6 +213,17 @@ describe('motifs et erreurs', () => {
     expect(reasonFromCloseFrame('aucun spectateur')).toBe('idle')
     expect(reasonFromCloseFrame('erreur de l\'agent : échec')).toBe('agentError')
     expect(reasonFromCloseFrame('arrêt du serveur')).toBe('serverClosed')
+  })
+
+  it('cause d’un refus display_unavailable : reconnue sous plusieurs formes, repli si inconnue, absente sinon', () => {
+    expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable')).toBeNull()
+    expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable (display_unreachable)')).toBe('display_unreachable')
+    expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable : helper_exited : DISPLAY=:0')).toBe('helper_exited')
+    expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable/unsupported_format')).toBe('unsupported_format')
+    expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable (cause_de_demain)')).toBe('other')
+    expect(displayCauseFromCloseFrame('refusée par l\'agent : consent_denied')).toBeNull()
+    // La cause `unsupported_format` ne fait pas passer le refus pour un agent sans bureau distant.
+    expect(reasonFromCloseFrame('refusée par l\'agent : display_unavailable (unsupported_format)')).toBe('displayUnavailable')
   })
 
   it('erreurs d’ouverture : hors ligne (409), droits (403), IP, introuvable, saturé', () => {

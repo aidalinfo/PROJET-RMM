@@ -23,7 +23,7 @@ import {
   type EventLevel,
   type EventLogFilters,
   type EventLogName,
-  eventLogErrorKey,
+  eventLogErrorText,
   type EventRecord,
   type ExportFormat,
   exportFileName,
@@ -33,7 +33,7 @@ import {
   saveBlob,
   validateFilters,
 } from '~/utils/event-log-query'
-import { errorCode, useRmmClient } from '~/utils/rmm-client'
+import { useRmmClient } from '~/utils/rmm-client'
 
 const props = withDefaults(defineProps<{ machineId: string; machineName?: string | null; initialLog?: EventLogName; pageSize?: number }>(), {
   machineName: null,
@@ -73,7 +73,7 @@ async function load() {
     if (!data) {
       records.value = []
       nextCursor.value = null
-      loadError.value = t(eventLogErrorKey(errorCode(error), response.status))
+      loadError.value = eventLogErrorText(error, response.status, t)
       return
     }
     records.value = data.records
@@ -139,7 +139,7 @@ async function exportLog(format: ExportFormat) {
       parseAs: 'blob',
     })
     if (!data) {
-      exportError.value = t(eventLogErrorKey(errorCode(error), response.status))
+      exportError.value = eventLogErrorText(error, response.status, t)
       return
     }
     const logName = applied.value.log === 'channel' ? applied.value.channel : applied.value.log

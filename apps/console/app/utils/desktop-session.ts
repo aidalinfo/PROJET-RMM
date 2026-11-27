@@ -29,6 +29,8 @@ import {
   browserWebSocket,
   CLOSE_POLICY,
   CLOSE_TOO_BIG,
+  type DisplayCause,
+  displayCauseFromCloseFrame,
   type EndReason,
   reasonFromCloseFrame,
   type TerminalEnd,
@@ -193,7 +195,7 @@ export class DesktopViewer {
         break
       }
       case 'close':
-        this.finish(reasonFromCloseFrame(frame.reason))
+        this.finish(reasonFromCloseFrame(frame.reason), displayCauseFromCloseFrame(frame.reason))
         this.socket.close(1000)
         break
     }
@@ -212,10 +214,10 @@ export class DesktopViewer {
     this.finish('disconnected')
   }
 
-  private finish(reason: EndReason): void {
+  private finish(reason: EndReason, cause: DisplayCause | null = null): void {
     if (this.state === 'ended') return
     this.state = 'ended'
-    this.options.handlers.onEnd({ reason, exitCode: null, canRejoin: REJOINABLE.has(reason) })
+    this.options.handlers.onEnd({ reason, exitCode: null, canRejoin: REJOINABLE.has(reason), ...(cause ? { cause } : {}) })
   }
 }
 
@@ -274,6 +276,17 @@ export const FALLBACK_CODEC = 'avc1.42E028'
  * une session Wayland est refusée par l'agent, motif `wayland_session`, ADR 0009). Pas macOS.
  */
 export const DESKTOP_OS_FAMILIES: readonly string[] = ['windows', 'linux']
+
+/**
+ * L'agent a annoncé ses fonctions (`MachineDto.capabilities`) et le bureau distant n'en fait pas partie
+ * (agent antérieur au bureau distant de son système). Fonctions inconnues (`null`, agent pas reconnecté
+ * depuis que le serveur les retient) : rien n'est retiré, l'agent refusera lui-même avec un motif
+ * `unsupported` que la visionneuse explique.
+ */
+export function agentLacksDesktop(machine: { capabilities?: readonly string[] | null } | null | undefined): boolean {
+  const announced = machine?.capabilities
+  return Array.isArray(announced) && !announced.includes('desktop')
+}
 /** Au-delà, le décodeur a pris du retard : on le vide et on repart d'une image clé. */
 export const MAX_DECODE_QUEUE = 12
 
