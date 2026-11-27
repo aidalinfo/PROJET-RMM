@@ -17,8 +17,21 @@
 //   identifiant avant traitement et marqué TRAITÉ seulement après (`processedAt`). Un événement déjà
 //   traité est neutralisé (aucun effet, aucun audit) ; un événement dont le traitement a échoué (ou dont
 //   le processus est tombé) est retraité à sa relivraison, une fois la réservation échue.
+// - Les gestionnaires du plugin (`checkout.session.completed`, `customer.subscription.*`) AVALENT leurs
+//   erreurs (journal `error`, puis réponse 200) : `onEvent`, appelé après eux, ne prouve donc pas le
+//   succès. L'événement est marqué traité dans les callbacks de succès (`onSubscription*`, appelés
+//   seulement après l'écriture en base) ; à défaut, `onEvent` tranche avec ce que le plugin a
+//   journalisé pendant CETTE livraison (`runInWebhookScope`, `noteAuthLog`) :
+//     · une erreur → échec : réponse 400, événement non marqué, Stripe relivre ;
+//       sauf le second abonnement actif refusé par l'index unique (§11.3) : refus voulu, audité, marqué ;
+//     · aucune erreur → événement sans effet (offre inconnue, client inconnu, abonnement déjà connu…) :
+//       audité (`billing.webhook.ignored`, avec le motif journalisé par le plugin) et marqué traité.
+//       Décision : le relivrer ne changerait rien (même charge utile, même configuration) ; la trace
+//       d'audit suffit à corriger la configuration puis à resynchroniser depuis le tableau de bord Stripe.
 // - Chaque événement de facturation est audité (S8) : actions des membres (crochet `after` de
 //   auth.ts, `describeAuthAction`) et événements reçus de Stripe (callbacks ci-dessous).
+
+import { AsyncLocalStorage } from 'node:async_hooks'
 
 import { stripe as stripePlugin, type StripePlan, type Subscription } from '@better-auth/stripe'
 import type { BetterAuthPlugin } from 'better-auth'
@@ -136,11 +149,53 @@ export class StripeEventInFlightError extends Error {
   override name = 'StripeEventInFlightError'
 }
 
+/** Traitement d'un événement en échec (erreur avalée par le plugin) : 400, Stripe relivrera. */
+export class StripeEventFailedError extends Error {
+  override name = 'StripeEventFailedError'
+}
+
+/** Types d'événements traités par un gestionnaire du plugin (qui avale ses erreurs). */
+const PLUGIN_HANDLED_EVENTS = new Set(['checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'])
+
+/** Ce qui s'est passé pendant UNE requête traitée par Better Auth (portée asynchrone). */
+interface RequestScope {
+  /** Événements Stripe dont un callback de succès a marqué le traitement. */
+  completed: Set<string>
+  /** Messages `error` journalisés par Better Auth pendant la requête. */
+  errors: string[]
+  /** Messages `warn` et `info` : motif d'un événement sans effet. */
+  notes: string[]
+}
+
+const requestScope = new AsyncLocalStorage<RequestScope>()
+
+/**
+ * Exécute une requête Better Auth dans sa propre portée : `onEvent` y lit ce que le plugin Stripe a
+ * journalisé pendant CETTE livraison (sans confusion avec une livraison concurrente).
+ */
+export function runInWebhookScope<T>(fn: () => T): T {
+  return requestScope.run({ completed: new Set(), errors: [], notes: [] }, fn)
+}
+
+/** Journal de Better Auth (option `logger.log`) : note l'entrée dans la portée de la requête. */
+export function noteAuthLog(level: string, message: string): void {
+  const scope = requestScope.getStore()
+  if (!scope) return
+  if (level === 'error') scope.errors.push(message)
+  else if (level === 'warn' || level === 'info') scope.notes.push(message)
+}
+
+/** Motif court et sans secret (identifiants Stripe seulement) pour l'audit. */
+function reasonOf(messages: string[]): string | null {
+  const last = messages.at(-1)
+  return last ? last.slice(0, 300) : null
+}
+
 /**
  * Client Stripe dont la vérification des webhooks déduplique les événements : la signature est vérifiée
  * par le SDK Stripe (inchangé), puis l'événement est réservé. Déjà traité : rendu inoffensif (type
  * inconnu du plugin, réponse 200 pour que Stripe cesse de le livrer). En cours ailleurs : refusé (400,
- * Stripe relivrera). Le marquage « traité » se fait dans `onEvent`, après les gestionnaires du plugin.
+ * Stripe relivrera). Le marquage « traité » se fait après le traitement réussi (voir `billingPlugins`).
  */
 export function withEventDeduplication(client: Stripe, pool: Pool): Stripe {
   const webhooks = client.webhooks
@@ -240,13 +295,82 @@ export function billingPlugins(deps: BillingPluginDeps) {
     }
   }
 
+  /** Événement reçu sans effet ou refusé : tracé dans le journal de l'instance (ou de l'organisation). */
+  async function auditWebhookOutcome(action: string, result: 'success' | 'failure', event: Stripe.Event, organizationId: string | null, reason: string | null) {
+    try {
+      await audit.record({
+        occurredAt: new Date().toISOString(),
+        action,
+        result,
+        actor: { userId: null, email: null, kind: 'system', system: 'stripe' },
+        organizationId,
+        target: { type: 'stripe-event', id: event.id },
+        ip: null,
+        details: { stripeEvent: event.id, stripeEventType: event.type, reason },
+      })
+    } catch (error) {
+      console.error('[audit] écriture impossible', action, error)
+    }
+  }
+
+  /** Callback de succès du plugin (appelé après l'écriture en base) : audit, puis événement traité. */
+  async function completed(action: string, event: Stripe.Event, subscription: Subscription | null | undefined) {
+    await auditStripeEvent(action, event, subscription)
+    // Un échec ici lève dans le gestionnaire du plugin, qui le journalise : `onEvent` répond 400.
+    await markStripeEventProcessed(pool, event.id)
+    requestScope.getStore()?.completed.add(event.id)
+  }
+
+  /**
+   * Création refusée par l'index « un seul abonnement actif ou en essai par organisation » (§11.3) :
+   * un second abonnement actif créé hors de la console (tableau de bord Stripe). Rend l'organisation.
+   */
+  async function refusedSecondSubscription(event: Stripe.Event): Promise<string | null> {
+    if (event.type !== 'customer.subscription.created') return null
+    const sub = event.data.object as Stripe.Subscription
+    if (sub.status !== 'active' && sub.status !== 'trialing') return null
+    const customer = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id
+    if (!customer) return null
+    const res = await pool.query<{ referenceId: string }>(
+      `select s."referenceId" from "subscription" s join "organization" o on o."id" = s."referenceId"
+        where o."stripeCustomerId" = $1 and s."status" in ('active', 'trialing')
+          and s."stripeSubscriptionId" is distinct from $2
+        limit 1`,
+      [customer, sub.id],
+    )
+    return res.rows[0]?.referenceId ?? null
+  }
+
   const stripe = stripePlugin({
     stripeClient: withEventDeduplication(billing.stripeClient, pool),
     stripeWebhookSecret: billing.webhookSecret,
-    // Appelé après le gestionnaire de l'événement (le plugin n'y arrive pas si le traitement lève) :
-    // l'événement n'est marqué traité qu'ici. Un échec du marquage fait répondre 400 : Stripe relivre.
+    // Appelé après le gestionnaire de l'événement, QUE CELUI-CI AIT RÉUSSI OU NON (il avale ses
+    // erreurs). Toute exception levée ici fait répondre 400 : l'événement reste non traité, Stripe
+    // relivre. Voir l'en-tête du fichier pour la décision sur les événements sans effet.
     onEvent: async (event) => {
-      if ((event.type as string) === DUPLICATE_EVENT_TYPE) return
+      const type = event.type as string
+      if (type === DUPLICATE_EVENT_TYPE) return
+      // Types sans gestionnaire dans le plugin : rien n'a pu échouer avant nous.
+      if (!PLUGIN_HANDLED_EVENTS.has(type)) {
+        await markStripeEventProcessed(pool, event.id)
+        return
+      }
+      const scope = requestScope.getStore()
+      // Sans portée, impossible de distinguer un échec d'un événement sans effet : on refuse (400)
+      // plutôt que de marquer traité un événement peut-être perdu.
+      if (!scope) throw new StripeEventFailedError(`événement Stripe ${event.id} reçu hors de runInWebhookScope`)
+      if (scope.completed.has(event.id)) return
+      if (scope.errors.length > 0) {
+        const organizationId = await refusedSecondSubscription(event)
+        if (organizationId) {
+          await auditWebhookOutcome('billing.webhook.refused', 'failure', event, organizationId, 'second active subscription refused (one active subscription per organization)')
+          await markStripeEventProcessed(pool, event.id)
+          return
+        }
+        console.error(JSON.stringify({ billing: { webhookFailed: true, stripeEvent: event.id, stripeEventType: type, reason: reasonOf(scope.errors) } }))
+        throw new StripeEventFailedError(`événement Stripe ${event.id} : traitement en échec, relivraison attendue`)
+      }
+      await auditWebhookOutcome('billing.webhook.ignored', 'success', event, null, reasonOf(scope.notes) ?? 'no effect')
       await markStripeEventProcessed(pool, event.id)
     },
     // Pas de client Stripe par utilisateur : seules les organisations sont facturées.
@@ -259,11 +383,13 @@ export function billingPlugins(deps: BillingPluginDeps) {
       enabled: true,
       plans: billing.plans.map(toPluginPlan),
       authorizeReference: async ({ user, referenceId, action }) => authorizeBillingReference(pool, user.id, referenceId, action),
-      onSubscriptionComplete: async ({ event, subscription }) => auditStripeEvent('billing.subscription.complete', event, subscription),
-      onSubscriptionCreated: async ({ event, subscription }) => auditStripeEvent('billing.subscription.created', event, subscription),
-      onSubscriptionUpdate: async ({ event, subscription }) => auditStripeEvent('billing.subscription.updated', event, subscription),
-      onSubscriptionCancel: async ({ event, subscription }) => auditStripeEvent('billing.subscription.cancel-scheduled', event, subscription),
-      onSubscriptionDeleted: async ({ event, subscription }) => auditStripeEvent('billing.subscription.deleted', event, subscription),
+      // Appelés par le plugin seulement après l'écriture réussie en base : c'est là que l'événement
+      // devient « traité ».
+      onSubscriptionComplete: async ({ event, subscription }) => completed('billing.subscription.complete', event, subscription),
+      onSubscriptionCreated: async ({ event, subscription }) => completed('billing.subscription.created', event, subscription),
+      onSubscriptionUpdate: async ({ event, subscription }) => completed('billing.subscription.updated', event, subscription),
+      onSubscriptionCancel: async ({ event, subscription }) => completed('billing.subscription.cancel-scheduled', event, subscription),
+      onSubscriptionDeleted: async ({ event, subscription }) => completed('billing.subscription.deleted', event, subscription),
     },
   })
 

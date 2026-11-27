@@ -77,7 +77,9 @@ jobs:
         outputs-files: ['apps/console/.nuxt']
         run: pnpm -r typecheck
       - name: Tests TypeScript
-        inputs: { add: ['crates/protocol/src/lib.rs'] }
+        # Fichiers hors des paquets lus par des tests : protocole (types partagés) et Caddyfile
+        # (filtre du journal d'accès, tests/unit/caddyfile-log.spec.ts de la console).
+        inputs: { add: ['crates/protocol/src/lib.rs', 'deploy/compose/caddy/Caddyfile'] }
         outputs-files: ['apps/console/.nuxt']
         run: pnpm -r test
 

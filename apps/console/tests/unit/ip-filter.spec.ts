@@ -22,6 +22,7 @@ import {
   parseCidrList,
   parseHop,
   parseIp,
+  pathForLog,
   resolveClientIp,
   type OrgIpAllowlist,
 } from '../../server/lib/ip-filter'
@@ -94,6 +95,21 @@ describe('resolveClientIp', () => {
 
   it('si tous les sauts sont de confiance, on prend le plus à gauche', () => {
     expect(resolveClientIp('10.0.0.10', '10.0.0.5, 10.0.0.11', cidrs('10.0.0.0/24'))?.toString()).toBe('10.0.0.5')
+  })
+})
+
+describe('chemin journalisé (pathForLog)', () => {
+  it('retire la requête et le fragment, masque le segment qui suit reset-password et invitation', () => {
+    expect(pathForLog('/api/auth/reset-password/abc123?callbackURL=/x')).toBe('/api/auth/reset-password/REDACTED')
+    expect(pathForLog('/api/auth/verify-email?token=abc&callbackURL=/')).toBe('/api/auth/verify-email')
+    expect(pathForLog('/invitation/abc#frag')).toBe('/invitation/REDACTED')
+    expect(pathForLog('/invitation/abc/accept')).toBe('/invitation/REDACTED/accept')
+    expect(pathForLog('/reset-password')).toBe('/reset-password')
+    expect(pathForLog('/reset-password/')).toBe('/reset-password/')
+    expect(pathForLog('/api/v1/machines')).toBe('/api/v1/machines')
+    expect(pathForLog('/api/auth/reset%2Dpassword/abc')).toBe('/api/auth/reset%2Dpassword/REDACTED')
+    expect(pathForLog('/api/auth/Invitation/abc')).toBe('/api/auth/Invitation/REDACTED')
+    expect(pathForLog('/api/auth/%E0%A4%A/invitation/x')).toBe('/api/auth/%E0%A4%A/invitation/REDACTED')
   })
 })
 
@@ -204,7 +220,10 @@ describe('middleware HTTP (h3)', () => {
     }
   })
 
+  const rejected: { clientIp: string | null; path: string; reason: string }[] = []
+
   async function start(env: Record<string, string>, orgAllowlist?: OrgIpAllowlist, exemptPaths?: ReadonlySet<string>) {
+    rejected.length = 0
     const app = createApp()
     app.use(
       createIpFilterHandler({
@@ -212,6 +231,7 @@ describe('middleware HTTP (h3)', () => {
         orgAllowlist: orgAllowlist ?? { enabled: false, allowedCidrs: async () => null },
         activeOrganization: async () => 'org-a',
         exemptPaths,
+        onReject: (info) => rejected.push(info),
       }),
     )
     app.use(defineEventHandler((event) => ({ ok: true, clientIp: event.node.req.headers[CLIENT_IP_HEADER] })))
@@ -285,6 +305,31 @@ describe('middleware HTTP (h3)', () => {
       },
     )
     expect((await get(port, {})).status).toBe(503)
+  })
+
+  it('journal des refus : ni chaîne de requête, ni jeton de réinitialisation, ni identifiant d’invitation', async () => {
+    const port = await start({ RMM_CONSOLE_ALLOWED_CIDRS: '10.0.0.0/8' })
+    const secret = 'jeton-temoin-5f3a9c'
+    for (const path of [
+      `/api/auth/reset-password/${secret}?callbackURL=%2Freset-password`,
+      `/reset-password?token=${secret}`,
+      `/api/auth/verify-email?token=${secret}&callbackURL=%2F`,
+      `/invitation/${secret}`,
+      `/api/auth/RESET-PASSWORD/${secret}`,
+      `/api/auth/reset%2Dpassword/${secret}`,
+    ]) {
+      expect((await get(port, {}, path)).status).toBe(403)
+    }
+    expect(rejected.map((r) => r.path)).toEqual([
+      '/api/auth/reset-password/REDACTED',
+      '/reset-password',
+      '/api/auth/verify-email',
+      '/invitation/REDACTED',
+      '/api/auth/RESET-PASSWORD/REDACTED',
+      // h3 rend le chemin décodé (`%2D` → `-`) : masqué de toute façon (encodé : test de pathForLog).
+      '/api/auth/reset-password/REDACTED',
+    ])
+    expect(JSON.stringify(rejected)).not.toContain(secret)
   })
 
   it('X-Forwarded-For illisible venant du proxy de confiance : 400', async () => {

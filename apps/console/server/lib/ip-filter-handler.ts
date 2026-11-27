@@ -12,7 +12,7 @@
 
 import { createError, defineEventHandler, type H3Event } from 'h3'
 
-import { decide, decideOrganization, MalformedForwardedForError, resolveClientIp, type IpFilterConfig, type OrgIpAllowlist } from './ip-filter'
+import { decide, decideOrganization, MalformedForwardedForError, pathForLog, resolveClientIp, type IpFilterConfig, type OrgIpAllowlist } from './ip-filter'
 
 export const CLIENT_IP_HEADER = 'x-rmm-client-ip'
 
@@ -21,6 +21,7 @@ export interface IpFilterHandlerOptions {
   orgAllowlist: OrgIpAllowlist
   /** Organisation active de la requête (session), seulement si `orgAllowlist.enabled`. */
   activeOrganization?: (event: H3Event) => Promise<string | null>
+  /** `path` est déjà nettoyé pour le journal (`pathForLog` : ni requête, ni jeton dans le chemin). */
   onReject?: (info: { clientIp: string | null; path: string; reason: string }) => void
   /**
    * Chemins exacts hors liste d'IP, protégés autrement : le webhook Stripe (lot 12), appelé depuis les
@@ -44,7 +45,7 @@ export function createIpFilterHandler(options: IpFilterHandlerOptions) {
     } catch (error) {
       if (!(error instanceof MalformedForwardedForError)) throw error
       req.headers[CLIENT_IP_HEADER] = ''
-      options.onReject?.({ clientIp: null, path: event.path, reason: 'malformed-forwarded-for' })
+      options.onReject?.({ clientIp: null, path: pathForLog(event.path), reason: 'malformed-forwarded-for' })
       throw createError({ statusCode: 400, statusMessage: 'Bad Request', data: { code: 'MALFORMED_FORWARDED_FOR' } })
     }
 
@@ -54,7 +55,7 @@ export function createIpFilterHandler(options: IpFilterHandlerOptions) {
 
     const global = decide(clientIp, options.config.allowed)
     if (!global.allowed) {
-      options.onReject?.({ clientIp: global.clientIp, path: event.path, reason: `instance:${global.reason}` })
+      options.onReject?.({ clientIp: global.clientIp, path: pathForLog(event.path), reason: `instance:${global.reason}` })
       throw forbidden()
     }
 
@@ -67,12 +68,12 @@ export function createIpFilterHandler(options: IpFilterHandlerOptions) {
         } catch (error) {
           // Liste illisible : on ne sait pas si l'organisation est restreinte, donc on refuse.
           console.error('[ip-filter] liste de l\'organisation illisible', organizationId, error)
-          options.onReject?.({ clientIp: clientIp ? clientIp.toString() : null, path: event.path, reason: 'organization:unavailable' })
+          options.onReject?.({ clientIp: clientIp ? clientIp.toString() : null, path: pathForLog(event.path), reason: 'organization:unavailable' })
           throw createError({ statusCode: 503, statusMessage: 'Service Unavailable', data: { code: 'IP_ALLOWLIST_UNAVAILABLE' } })
         }
         const perOrg = decideOrganization(clientIp, cidrs)
         if (!perOrg.allowed) {
-          options.onReject?.({ clientIp: perOrg.clientIp, path: event.path, reason: `organization:${perOrg.reason}` })
+          options.onReject?.({ clientIp: perOrg.clientIp, path: pathForLog(event.path), reason: `organization:${perOrg.reason}` })
           throw forbidden()
         }
       }

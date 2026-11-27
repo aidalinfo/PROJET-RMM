@@ -4,9 +4,10 @@
 # Fonctions communes de sauvegarder.sh, verifier.sh et restaurer.sh (CDC §7.4, B1 à B4).
 # Sourcé, jamais exécuté. POSIX sh : fonctionne avec dash (Debian) et le sh de macOS.
 #
-# Outils de l'hôte : openssl (empreintes, partout), age (chiffrement), tar, docker (sauvegarde et
-# restauration seulement). Aucun contenu de clé ni de .env n'est jamais affiché : seules des empreintes
-# SHA-256 sortent, et une clé privée ne passe que par des tubes, jamais par un fichier en clair de l'hôte.
+# Outils de l'hôte : openssl (empreintes, partout), age (chiffrement), ssh-keygen (signature du
+# manifeste, OpenSSH 8.1 ou plus récent), tar, docker (sauvegarde et restauration seulement). Aucun
+# contenu de clé ni de .env n'est jamais affiché : seules des empreintes SHA-256 sortent, et une clé
+# privée age ne passe que par des tubes, jamais par un fichier en clair de l'hôte.
 
 # Codes de sortie, communs aux trois scripts (documentés dans docs/exploitation/sauvegarde.md).
 EXIT_OK=0
@@ -18,6 +19,11 @@ EXIT_REFUSED=5      # refus de sécurité : pile non vierge, clé privée sur le
 
 BACKUP_FORMAT="rmm-sauvegarde/1"
 MANIFEST="manifeste.txt"
+SIGNATURE_FILE="manifeste.txt.sig"
+# Espace de noms et identité de la signature SSH (ssh-keygen -Y) : une signature faite pour un autre
+# usage de la même clé n'est pas acceptée ici.
+SIGNATURE_NAMESPACE="rmm-sauvegarde"
+SIGNER_IDENTITY="rmm-sauvegarde"
 DUMP_FILE="base.dump.age"
 KEYS_FILE="materiel-crypto.tar.age"
 ENV_FILE="configuration.env.age"
@@ -146,9 +152,72 @@ verify_manifest() {
     [ -e "$_f" ] || continue
     _n=${_f##*/}
     [ "$_n" = "$MANIFEST" ] && continue
+    [ "$_n" = "$SIGNATURE_FILE" ] && continue
     manifest_files "$_m" | grep -q " $_n\$" || warn "fichier non listé dans le manifeste, ignoré : $_n"
   done
   return 0
+}
+
+# --- Signature du manifeste (authenticité) ------------------------------------------------------------
+# age chiffre vers des clés PUBLIQUES présentes sur le serveur : n'importe qui peut produire un fichier
+# chiffré valide, et le manifeste en clair se recalcule. Seule la signature du manifeste, vérifiée avec
+# une clé publique de confiance fournie par l'opérateur (JAMAIS lue dans la sauvegarde), prouve que la
+# sauvegarde vient du serveur. La clé PRIVÉE de signature est sur le serveur (elle signe chaque nuit) :
+# elle protège contre un dépôt hors site compromis, pas contre un serveur compromis.
+
+# Clé privée OpenSSH de signature, sans phrase de passe (sauvegarde planifiée).
+check_signing_key() {
+  [ -f "$1" ] || die "$EXIT_PREREQ" "clé de signature introuvable : $1"
+  [ -r "$1" ] || die "$EXIT_PREREQ" "clé de signature illisible : $1"
+  grep -q 'BEGIN OPENSSH PRIVATE KEY' "$1" \
+    || die "$EXIT_PREREQ" "$1 n'est pas une clé privée OpenSSH (ssh-keygen -t ed25519 -N '' -f …)"
+}
+
+# Signe le manifeste d'un répertoire de sauvegarde ($1) avec la clé privée $2 : $1/$SIGNATURE_FILE.
+sign_manifest() {
+  _err=$(ssh-keygen -Y sign -f "$2" -n "$SIGNATURE_NAMESPACE" "$1/$MANIFEST" 2>&1 < /dev/null) \
+    || die "$EXIT_ERROR" "signature du manifeste en échec : $_err"
+  [ -s "$1/$SIGNATURE_FILE" ] || die "$EXIT_ERROR" "signature du manifeste absente après ssh-keygen"
+}
+
+# Fichier allowed_signers (ssh-keygen -Y verify) construit depuis un fichier de clés PUBLIQUES SSH (une
+# par ligne : plusieurs clés acceptées le temps d'un renouvellement). Écrit sur la sortie standard.
+allowed_signers_from() {
+  awk -v id="$SIGNER_IDENTITY" '$1 ~ /^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com)$/ && NF >= 2 { print id, $1, $2 }' "$1"
+}
+
+# Vérifie la signature du manifeste de $1 avec la clé publique de confiance $2. Code EXIT_INTEGRITY si
+# la signature est absente ou invalide.
+verify_signature() {
+  _dir=$1
+  _pub=$2
+  [ -f "$_pub" ] || die "$EXIT_PREREQ" "clé publique de signature introuvable : $_pub"
+  if grep -q 'PRIVATE KEY' "$_pub"; then
+    die "$EXIT_REFUSED" "$_pub contient une clé PRIVÉE : seule la clé publique (.pub) sert à vérifier"
+  fi
+  _pub_abs=$(cd "$(dirname "$_pub")" && pwd)
+  _dir_abs=$(cd "$_dir" && pwd)
+  case $_pub_abs/ in
+    "$_dir_abs"/*) die "$EXIT_REFUSED" "la clé publique de signature est DANS la sauvegarde : elle doit \
+venir d'ailleurs (copie de confiance gardée par l'opérateur)" ;;
+  esac
+  [ -f "$_dir/$SIGNATURE_FILE" ] || die "$EXIT_INTEGRITY" "$SIGNATURE_FILE absent : manifeste non \
+signé, provenance invérifiable (voir --sans-signature dans docs/exploitation/sauvegarde.md)"
+  _allowed=$(mktemp "${TMPDIR:-/tmp}/rmm-signataires.XXXXXX") || die "$EXIT_ERROR" "mktemp"
+  allowed_signers_from "$_pub" > "$_allowed"
+  if [ ! -s "$_allowed" ]; then
+    rm -f "$_allowed"
+    die "$EXIT_PREREQ" "$_pub : aucune clé publique SSH (ligne « ssh-ed25519 AAAA… »)"
+  fi
+  if ssh-keygen -Y verify -f "$_allowed" -I "$SIGNER_IDENTITY" -n "$SIGNATURE_NAMESPACE" \
+    -s "$_dir/$SIGNATURE_FILE" < "$_dir/$MANIFEST" > /dev/null 2>&1; then
+    rm -f "$_allowed"
+    log "  signature du manifeste : valide (clé de confiance $_pub)"
+    return 0
+  fi
+  rm -f "$_allowed"
+  die "$EXIT_INTEGRITY" "signature du manifeste INVALIDE : manifeste modifié, ou signé par une autre \
+clé que celle de confiance. Ne pas restaurer cette sauvegarde."
 }
 
 # --- Chiffrement (age) --------------------------------------------------------------------------------
@@ -174,7 +243,9 @@ age_decrypt() {
   age --decrypt -i "$1" "$2"
 }
 
-# Déchiffrement complet d'essai : age authentifie chaque bloc, un succès prouve l'intégrité.
+# Déchiffrement complet d'essai : age authentifie chaque bloc, un succès prouve que le fichier n'a pas été
+# altéré DEPUIS son chiffrement, pas qu'il vient du serveur (n'importe qui peut chiffrer vers une clé
+# publique) : la provenance repose sur la signature du manifeste (verify_signature).
 check_decrypts() {
   age_decrypt "$1" "$2" > /dev/null 2>&1 \
     || die "$EXIT_INTEGRITY" "déchiffrement impossible : ${2##*/} (mauvaise clé, ou fichier altéré)"
@@ -185,6 +256,12 @@ check_dump() {
   check_decrypts "$1" "$2"
   _magic=$(age_decrypt "$1" "$2" 2>/dev/null | dd bs=1 count=5 2>/dev/null)
   [ "$_magic" = "PGDMP" ] || die "$EXIT_INTEGRITY" "${2##*/} n'est pas un vidage pg_dump --format=custom"
+}
+
+# Références d'image de la configuration ($1, en clair) : non secrètes, affichées avant tout démarrage
+# pour que l'opérateur voie quelles images la pile restaurée va lancer.
+env_images() {
+  grep -E '^[A-Z0-9_]*IMAGE[A-Z0-9_]*=' "$1" || true
 }
 
 # Contrôle de la configuration chiffrée, sans en afficher une valeur.

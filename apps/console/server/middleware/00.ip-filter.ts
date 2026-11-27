@@ -35,6 +35,8 @@ export default createIpFilterHandler({
     const session = await serverAuth().api.getSession({ headers: new Headers(getRequestHeaders(event) as Record<string, string>) })
     return (session?.session as { activeOrganizationId?: string | null } | undefined)?.activeOrganizationId ?? null
   },
+  // `path` arrive sans chaîne de requête ni jeton (`pathForLog`) : `/reset-password/<jeton>`,
+  // `?token=…` et `/invitation/<id>` n'entrent jamais dans le journal.
   onReject: ({ clientIp, path, reason }) => {
     console.warn(JSON.stringify({ ipFilter: { rejected: true, clientIp, path, reason } }))
   },

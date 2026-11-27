@@ -37,8 +37,15 @@ export function createFakeStripe() {
   const customers = new Map<string, Obj>()
   const subscriptions = new Map<string, Obj>()
   const checkoutSessions = new Map<string, Obj>()
+  // Pannes simulées de l'API Stripe (`failNext`) : l'appel suivant à la méthode lève.
+  const failures = new Map<string, number>()
   const record = (method: string, ...args: unknown[]) => {
     calls.push({ method, args })
+    const pending = failures.get(method) ?? 0
+    if (pending > 0) {
+      failures.set(method, pending - 1)
+      throw Object.assign(new Error(`panne simulée de l'API Stripe (${method})`), { type: 'StripeConnectionError' })
+    }
   }
 
   const price = (id: string): Obj => ({ id, object: 'price', lookup_key: null, recurring: { interval: 'month', usage_type: 'licensed' } })
@@ -191,6 +198,10 @@ export function createFakeStripe() {
     subscriptions,
     createSubscription,
     callsTo: (method: string) => calls.filter((c) => c.method === method),
+    /** Le prochain appel à `method` (ex. `subscriptions.retrieve`) échoue comme une panne réseau. */
+    failNext: (method: string) => {
+      failures.set(method, (failures.get(method) ?? 0) + 1)
+    },
   }
 }
 

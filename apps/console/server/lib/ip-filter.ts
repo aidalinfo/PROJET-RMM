@@ -153,6 +153,31 @@ export function normalizeRequestPath(rawPath: string): string | null {
   return `/${segments.join('/')}`
 }
 
+/** Segments suivis d'un secret dans le chemin : jeton de réinitialisation, identifiant d'invitation. */
+const SECRET_FOLLOWS = new Set(['reset-password', 'invitation'])
+
+function safeDecode(segment: string): string {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return segment
+  }
+}
+
+/**
+ * Chemin à journaliser : sans chaîne de requête ni fragment (`?token=…` de la réinitialisation et de
+ * la vérification d'adresse), et le segment qui suit `/reset-password/` ou `/invitation/` remplacé par
+ * `REDACTED` (même encodé ou en majuscules). Même règle que le filtre du journal d'accès de Caddy.
+ */
+export function pathForLog(rawPath: string): string {
+  const path = rawPath.split(/[?#]/, 1)[0] ?? ''
+  const segments = path.split('/')
+  for (let i = 1; i < segments.length; i++) {
+    if (segments[i] !== '' && SECRET_FOLLOWS.has(safeDecode(segments[i - 1] ?? '').toLowerCase())) segments[i] = 'REDACTED'
+  }
+  return segments.join('/')
+}
+
 /**
  * La liste d'IP de l'organisation s'applique-t-elle à ce chemin ? Oui pour toute l'API (`/api/…`,
  * reconnue après normalisation et sans tenir compte de la casse) sauf les chemins exacts de `exempt`.

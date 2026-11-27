@@ -12,7 +12,8 @@
 #      et reste admise sur agents.<domaine> ;
 #   5. seul le webhook Stripe (chemin exact) échappe à la liste de la console ;
 #   6. le journal d'accès ne contient ni le jeton (`Sec-WebSocket-Protocol: rmm.bearer.<jwt>`,
-#      `Authorization`) ni le cookie de session, mais journalise bien la requête.
+#      `Authorization`), ni le cookie de session, ni les jetons portés par l'URI (réinitialisation,
+#      vérification d'adresse, invitation) ou par `Referer`, mais journalise bien la requête.
 set -eu
 
 work=$(mktemp -d)
@@ -97,13 +98,29 @@ for path in /api/v1/relay/journal-sans-secret /journal-sans-secret; do
     -H "Sec-WebSocket-Protocol: rmm.bearer.$secret" -H "Authorization: Bearer $secret" \
     -H "Cookie: better-auth.session_token=$secret" "https://console.rmm.localhost$path"
 done
+# Jetons dans l'URI (réinitialisation, vérification d'adresse, invitation) et dans Referer.
+for path in "/api/auth/reset-password/$secret?callbackURL=%2Freset-password" \
+  "/reset-password?token=$secret" "/api/auth/verify-email?token=$secret&callbackURL=%2F" \
+  "/invitation/$secret" "/api/auth/RESET%2Dpassword/$secret"; do
+  curl -sk --resolve console.rmm.localhost:443:127.0.0.1 -o /dev/null \
+    -H "Referer: https://console.rmm.localhost/reset-password?token=$secret" \
+    "https://console.rmm.localhost$path"
+done
 sleep 1
 grep -q 'journal-sans-secret' "$work/proxy.log" || { cat "$work/proxy.log" >&2; fail "journal d'accès : requête témoin absente"; }
+# Début de chaque URI journalisée (sans `&`, que l'encodeur JSON pourrait échapper).
+for masked in '"uri":"/api/auth/reset-password/REDACTED?callbackURL=%2Freset-password"' \
+  '"uri":"/reset-password?token=REDACTED"' '"uri":"/api/auth/verify-email?token=REDACTED' \
+  '"uri":"/invitation/REDACTED"' '"uri":"/api/auth/RESET%2Dpassword/REDACTED"'; do
+  grep -qF "$masked" "$work/proxy.log" \
+    || { cat "$work/proxy.log" >&2; fail "journal d'accès : URI masquée attendue $masked"; }
+done
 if grep -q "$secret" "$work/proxy.log"; then
   grep "$secret" "$work/proxy.log" >&2
   fail "journal d'accès : le jeton ou le cookie apparaît en clair"
 fi
-echo "6. journal d'accès : requêtes journalisées sans Sec-WebSocket-Protocol, Authorization ni Cookie"
+echo "6. journal d'accès : requêtes journalisées sans Sec-WebSocket-Protocol, Authorization, Cookie,"
+echo "   Referer ni jeton dans l'URI (réinitialisation, vérification d'adresse, invitation)"
 stop_proxy
 
 # --- Liste qui exclut le client (127.0.0.1) -------------------------------------------------------

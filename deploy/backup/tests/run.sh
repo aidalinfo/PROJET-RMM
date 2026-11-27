@@ -1,18 +1,20 @@
 #!/bin/sh
 # Tests des scripts de sauvegarde, sans démon docker (faux-docker.sh) mais avec le VRAI age et le vrai
-# openssl : sauvegarde, vérification, altérations, rotation, refus, et ordre de la restauration
-# (matériel cryptographique en place avant tout démarrage de rmm-server).
+# openssl et le vrai ssh-keygen : sauvegarde, signature du manifeste (provenance), vérification,
+# altérations, dépôt hors site compromis (configuration remplacée, manifeste recalculé), rotation,
+# refus, et ordre de la restauration (matériel cryptographique en place avant tout démarrage de
+# rmm-server).
 #
 #   sh deploy/backup/tests/run.sh
 #
-# Échoue (jamais ne se saute) si age, age-keygen ou openssl manquent.
+# Échoue (jamais ne se saute) si age, age-keygen, openssl ou ssh-keygen manquent.
 # Noms de fichiers maîtrisés par le test : ls suffit.
 # shellcheck disable=SC2012
 set -eu
 
 tests=$(cd "$(dirname "$0")" && pwd)
 backup_dir=$(cd "$tests/.." && pwd)
-for tool in age age-keygen openssl tar sha256sum; do
+for tool in age age-keygen openssl ssh-keygen tar sha256sum; do
   command -v "$tool" >/dev/null 2>&1 || { echo "ÉCHEC : $tool introuvable" >&2; exit 1; }
 done
 
@@ -50,6 +52,10 @@ age-keygen -o "$work/materiel.key" 2>/dev/null
 age-keygen -o "$work/autre.key" 2>/dev/null
 age-keygen -y "$work/donnees.key" > "$work/donnees.pub"
 age-keygen -y "$work/materiel.key" > "$work/materiel.pub"
+# Signature du manifeste : clé privée sur le serveur, clé publique gardée par l'opérateur (ici, hors
+# du répertoire des sauvegardes) ; une autre paire joue l'attaquant.
+ssh-keygen -q -t ed25519 -N '' -C rmm-sauvegarde -f "$work/signature"
+ssh-keygen -q -t ed25519 -N '' -C attaquant -f "$work/attaquant"
 
 # Pile « en production » simulée : compose, .env, volume du serveur déjà initialisé, services en marche.
 new_compose() {
@@ -60,6 +66,7 @@ new_compose() {
 new_compose "$work/prod"
 cat > "$work/prod/.env" <<'EOF'
 RMM_DOMAIN=example.test
+RMM_SERVER_IMAGE=registre.example/rmm-server:1.4.2
 POSTGRES_SUPERUSER_PASSWORD=secret-superutilisateur-de-test-0001
 RMM_DB_PASSWORD=secret-base-de-test-0002
 BETTER_AUTH_SECRET=secret-better-auth-de-test-0003
@@ -74,7 +81,8 @@ prod_key=$(key_hash "$prod_volume/server-identity.key")
 
 save() {
   sh "$backup_dir/sauvegarder.sh" --compose-dir "$work/prod" --destination "$work/sauvegardes" \
-    --destinataires "$work/donnees.pub" --destinataires-materiel "$work/materiel.pub" "$@"
+    --destinataires "$work/donnees.pub" --destinataires-materiel "$work/materiel.pub" \
+    --cle-signature "$work/signature" "$@"
 }
 
 # --- Sauvegarde -----------------------------------------------------------------------------------------
@@ -88,6 +96,9 @@ grep -q '^certificat_agents_source=volume$' "$manifest" || fail "manifeste : sou
 grep -q '^image=db faux/db:1 sha256:fauxdb$' "$manifest" || fail "manifeste : versions des images"
 [ "$(grep -c '^fichier=' "$manifest")" = 3 ] || fail "manifeste : trois fichiers"
 ok "manifeste : empreintes du certificat et de la clé, images, fichiers"
+[ -s "$backup/manifeste.txt.sig" ] || fail "manifeste non signé"
+grep -q 'BEGIN SSH SIGNATURE' "$backup/manifeste.txt.sig" || fail "signature SSH attendue"
+ok "manifeste signé (manifeste.txt.sig)"
 for secret in secret-superutilisateur secret-base secret-better-auth PGDMP; do
   ! grep -rq "$secret" "$backup" || fail "« $secret » en clair dans la sauvegarde"
   ! grep -q "$secret" "$work/sortie" || fail "« $secret » affiché par sauvegarder.sh"
@@ -101,6 +112,17 @@ ok "aucun répertoire partiel laissé"
 expect_code 0 "vérification sans clé" sh "$backup_dir/verifier.sh" "$backup"
 expect_code 0 "vérification avec les deux clés" sh "$backup_dir/verifier.sh" \
   --identite "$work/donnees.key" --identite-materiel "$work/materiel.key" "$backup"
+expect_code 0 "signature valide acceptée" sh "$backup_dir/verifier.sh" \
+  --cle-publique-signature "$work/signature.pub" "$backup"
+grep -q 'signature du manifeste : valide' "$work/sortie" || fail "signature non annoncée valide"
+expect_code 4 "signature d'une autre clé que celle de confiance : refusée" \
+  sh "$backup_dir/verifier.sh" --cle-publique-signature "$work/attaquant.pub" "$backup"
+expect_code 5 "clé PRIVÉE donnée pour vérifier : refusée" sh "$backup_dir/verifier.sh" \
+  --cle-publique-signature "$work/signature" "$backup"
+cp "$work/signature.pub" "$backup/confiance.pub"
+expect_code 5 "clé publique lue DANS la sauvegarde : refusée" sh "$backup_dir/verifier.sh" \
+  --cle-publique-signature "$backup/confiance.pub" "$backup"
+rm "$backup/confiance.pub"
 expect_code 4 "matériel chiffré pour une autre clé : refusé" sh "$backup_dir/verifier.sh" \
   --identite "$work/donnees.key" "$backup"
 expect_code 4 "mauvaise clé : refusé" sh "$backup_dir/verifier.sh" --identite "$work/autre.key" \
@@ -127,10 +149,39 @@ sed -i 's/^fichier=\([0-9a-f]*\) base.dump.age/fichier=\1 ..\/base.dump.age/' \
   "$work/altere/manifeste.txt"
 expect_code 4 "nom de fichier hors du répertoire : refusé" sh "$backup_dir/verifier.sh" "$work/altere"
 
+# --- Provenance : dépôt hors site compromis ------------------------------------------------------------
+# L'attaquant remplace configuration.env.age (image hostile), chiffrée vers la clé PUBLIQUE age (présente
+# sur le serveur), et recalcule le manifeste : l'intégrité seule ne voit rien, la signature si.
+forge() {
+  rm -rf "$work/forgee"
+  cp -R "$backup" "$work/forgee"
+  rm "$work/forgee/configuration.env.age"
+  sed 's#^RMM_SERVER_IMAGE=.*#RMM_SERVER_IMAGE=attaquant.example/rmm-server:piege#' "$work/prod/.env" \
+    | age --encrypt -R "$work/donnees.pub" -o "$work/forgee/configuration.env.age"
+  h=$(openssl dgst -sha256 -r < "$work/forgee/configuration.env.age" | sed 's/ .*//')
+  sed -i "s/^fichier=[0-9a-f]* configuration.env.age$/fichier=$h configuration.env.age/" \
+    "$work/forgee/manifeste.txt"
+}
+forge
+expect_code 0 "manifeste recalculé : l'intégrité seule ne détecte rien (raison de la signature)" \
+  sh "$backup_dir/verifier.sh" --identite "$work/donnees.key" --identite-materiel "$work/materiel.key" \
+  "$work/forgee"
+expect_code 4 "manifeste altéré : signature refusée" sh "$backup_dir/verifier.sh" \
+  --cle-publique-signature "$work/signature.pub" "$work/forgee"
+rm "$work/forgee/manifeste.txt.sig"
+ssh-keygen -Y sign -f "$work/attaquant" -n rmm-sauvegarde "$work/forgee/manifeste.txt" 2>/dev/null
+expect_code 4 "manifeste re-signé par l'attaquant : refusé" sh "$backup_dir/verifier.sh" \
+  --cle-publique-signature "$work/signature.pub" "$work/forgee"
+
 # --- Refus et échecs de la sauvegarde -------------------------------------------------------------------
+expect_code 2 "sauvegarde sans clé de signature : usage" sh "$backup_dir/sauvegarder.sh" \
+  --compose-dir "$work/prod" --destination "$work/sauvegardes" --destinataires "$work/donnees.pub"
+expect_code 3 "clé PUBLIQUE donnée comme clé de signature : refusée" save \
+  --cle-signature "$work/signature.pub"
 cat "$work/donnees.key" > "$work/prive.pub"
 expect_code 5 "clé PRIVÉE donnée comme destinataire : refusée" sh "$backup_dir/sauvegarder.sh" \
-  --compose-dir "$work/prod" --destination "$work/sauvegardes" --destinataires "$work/prive.pub"
+  --compose-dir "$work/prod" --destination "$work/sauvegardes" --destinataires "$work/prive.pub" \
+  --cle-signature "$work/signature"
 avant=$(ls "$work/sauvegardes" | wc -l)
 export FAUX_PG_DUMP_ECHEC=1
 expect_code 1 "pg_dump en échec : sauvegarde en échec" save
@@ -152,7 +203,8 @@ backup=$(ls -d "$work/sauvegardes"/rmm-*Z | tail -n 1)
 # --- Restauration complète sur une pile vierge ----------------------------------------------------------
 restore() {
   sh "$backup_dir/restaurer.sh" --compose-dir "$1" --identite "$work/donnees.key" \
-    --identite-materiel "$work/materiel.key" "$backup"
+    --identite-materiel "$work/materiel.key" --cle-publique-signature "$work/signature.pub" \
+    "${2:-$backup}"
 }
 new_compose "$work/vierge"
 export FAUX_ETAT="$work/etat-vierge"
@@ -165,7 +217,10 @@ v="$FAUX_ETAT/volumes/rmm_server-data"
 [ "$(key_hash "$v/server-identity.key")" = "$prod_key" ] || fail "clé restaurée différente"
 [ -f "$FAUX_ETAT/base-restauree" ] || fail "base non restaurée"
 grep -q "$prod_fp" "$work/sortie" || fail "empreinte contrôlée non affichée"
-ok ".env (0600), clé d'identité, certificat et base restaurés à l'identique"
+grep -q 'signature du manifeste : valide' "$work/sortie" || fail "signature non vérifiée"
+grep -q '^    RMM_SERVER_IMAGE=registre.example/rmm-server:1.4.2$' "$work/sortie" \
+  || fail "images de la configuration restaurée non affichées"
+ok ".env (0600), clé d'identité, certificat et base restaurés à l'identique ; images affichées"
 journal="$FAUX_ETAT/journal"
 line_of() { grep -n -- "$1" "$journal" | head -n 1 | cut -d: -f1; }
 extract=$(line_of 'tar -C /data -xf')
@@ -212,10 +267,41 @@ grep -q 'laissé tel quel' "$work/sortie" || fail "le matériel identique aurait
 ! grep -q 'tar -C /data -xf' "$FAUX_ETAT/journal" || fail "matériel identique réécrit"
 ok "matériel identique laissé tel quel"
 
+# Provenance à la restauration : rien n'est touché tant que la signature n'est pas valide.
+fresh() {
+  new_compose "$work/$1"
+  export FAUX_ETAT="$work/etat-$1"
+  mkdir -p "$FAUX_ETAT"
+}
+fresh forgee-pile
+forge
+expect_code 4 "restauration d'une sauvegarde forgée : refusée" restore "$work/forgee-pile" "$work/forgee"
+[ ! -e "$work/forgee-pile/.env" ] || fail "sauvegarde forgée : .env écrit"
+[ ! -e "$FAUX_ETAT/journal" ] || fail "sauvegarde forgée : docker appelé"
+ok "sauvegarde forgée : ni .env, ni docker"
+rm "$work/forgee/manifeste.txt.sig"
+expect_code 4 "signature absente : restauration refusée" restore "$work/forgee-pile" "$work/forgee"
+rm -rf "$work/non-signee"
+cp -R "$backup" "$work/non-signee"
+rm "$work/non-signee/manifeste.txt.sig"
+expect_code 4 "sauvegarde authentique mais non signée : refusée par défaut" \
+  restore "$work/forgee-pile" "$work/non-signee"
+expect_code 2 "restauration sans clé publique de signature ni --sans-signature : usage" \
+  sh "$backup_dir/restaurer.sh" --compose-dir "$work/forgee-pile" --identite "$work/donnees.key" \
+  --identite-materiel "$work/materiel.key" "$backup"
+expect_code 0 "--sans-signature : sauvegarde non signée restaurée, avec avertissement" \
+  sh "$backup_dir/restaurer.sh" --compose-dir "$work/forgee-pile" --identite "$work/donnees.key" \
+  --identite-materiel "$work/materiel.key" --sans-signature "$work/non-signee"
+grep -q 'provenance de la sauvegarde NON vérifiée' "$work/sortie" || fail "--sans-signature muet"
+grep -q '^    RMM_SERVER_IMAGE=registre.example/rmm-server:1.4.2$' "$work/sortie" \
+  || fail "--sans-signature : images non affichées"
+ok "--sans-signature : avertissement et images affichées"
+
 # --- Matériel seul (B2) ---------------------------------------------------------------------------------
 new_compose "$work/essai"
 export FAUX_ETAT="$work/etat-essai"
 mkdir -p "$FAUX_ETAT"
+export RMM_BACKUP_SIGNING_PUBKEY="$work/signature.pub"
 expect_code 0 "essai isolé du matériel par le binaire du serveur" sh "$backup_dir/restaurer.sh" \
   --compose-dir "$work/essai" --materiel-seul --essai --identite "$work/materiel.key" "$backup"
 grep -q 'cert-fingerprint' "$FAUX_ETAT/journal" || fail "cert-fingerprint non lancé"

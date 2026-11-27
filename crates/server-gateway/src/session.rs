@@ -114,6 +114,57 @@ impl Drop for RegistrationGuard {
     }
 }
 
+/// Version du serveur : celle des agents construits avec lui (même espace de travail Cargo).
+const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Étiquette `version` d'un agent dont la version n'est pas reconnue.
+const UNKNOWN_VERSION: &str = "unknown";
+
+/// Version au format court `X.Y.Z`, chaque nombre de 1 à 3 chiffres.
+fn is_short_semver(version: &str) -> bool {
+    let mut parts = version.split('.');
+    let numbers = (0..3).all(|_| {
+        parts.next().is_some_and(|part| {
+            (1..=3).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_digit())
+        })
+    });
+    numbers && parts.next().is_none()
+}
+
+/// Étiquette `version` de `rmm_agents_connected`. La version vient de l'agent (donnée non sûre) :
+/// 64 versions inventées épuiseraient le plafond de séries de la famille ([`metrics::MAX_SERIES`])
+/// et masqueraient la répartition réelle du parc. N'est donc retenue telle quelle qu'une version au
+/// format court `X.Y.Z` ET connue de l'instance : celle du serveur, ou une version publiée dans
+/// `rmm.agent_releases` (catalogue tenu par l'administrateur de l'instance, retirées comprises).
+/// Toute autre vaut `unknown` : la cardinalité est bornée par le catalogue, pas par les agents.
+fn version_label(reported: &str, published: impl FnOnce() -> bool) -> &str {
+    if !is_short_semver(reported) {
+        return UNKNOWN_VERSION;
+    }
+    if reported == SERVER_VERSION || published() {
+        reported
+    } else {
+        UNKNOWN_VERSION
+    }
+}
+
+/// [`version_label`] avec le catalogue des versions publiées, lu seulement si la version annoncée
+/// est au bon format et n'est pas celle du serveur. Base indisponible : `unknown`.
+async fn agent_version_label(db: &Database, reported: &str) -> String {
+    let releases = if is_short_semver(reported) && reported != SERVER_VERSION {
+        match db.list_agent_releases(true).await {
+            Ok(releases) => releases,
+            Err(error) => {
+                tracing::debug!(%error, "catalogue des versions d'agent illisible");
+                Vec::new()
+            }
+        }
+    } else {
+        Vec::new()
+    };
+    version_label(reported, || releases.iter().any(|r| r.version == reported)).to_owned()
+}
+
 /// Compte l'agent dans `rmm_agents_connected` le temps de la session, même interrompue.
 struct ConnectedGauge {
     os: &'static str,
@@ -187,7 +238,8 @@ where
         registration,
         released: false,
     };
-    let connected = ConnectedGauge::new(info.os, &info.agent_version);
+    let version = agent_version_label(&ctx.db, &info.agent_version).await;
+    let connected = ConnectedGauge::new(info.os, &version);
     tracing::info!(
         agent_id = %agent_id,
         machine = %session.machine,
@@ -551,5 +603,65 @@ where
         Ok(Ok(())) => Ok(()),
         Ok(Err(error)) => Err(SessionEnd::ConnectionLost(error.to_string())),
         Err(_) => Err(SessionEnd::ConnectionLost("écriture bloquée".into())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    #[test]
+    fn format_court_strict() {
+        for valid in ["0.1.0", "1.2.3", "999.999.999", "10.0.42"] {
+            assert!(is_short_semver(valid), "{valid}");
+        }
+        let invalid = [
+            "",
+            "1.2",
+            "1.2.3.4",
+            "1.2.3-beta",
+            "v1.2.3",
+            "1.2.x",
+            "1000.0.0",
+            "1..3",
+            " 1.2.3",
+            "1.2.3 ",
+            "\u{661}.\u{662}.\u{663}",
+        ];
+        for version in invalid {
+            assert!(!is_short_semver(version), "{version:?}");
+        }
+    }
+
+    #[test]
+    fn version_du_serveur_ou_publiee_seulement() {
+        assert_eq!(version_label(SERVER_VERSION, || false), SERVER_VERSION);
+        assert_eq!(version_label("7.8.9", || true), "7.8.9");
+        assert_eq!(version_label("7.8.9", || false), UNKNOWN_VERSION);
+        // Format refusé : le catalogue n'est même pas consulté.
+        let label = version_label("7.8.9-hostile", || panic!("catalogue consulté"));
+        assert_eq!(label, UNKNOWN_VERSION);
+    }
+
+    #[test]
+    fn mille_versions_inventees_ne_creent_pas_de_series() {
+        // Avant : chaque version annoncée devenait une série ; 64 suffisaient à saturer la famille.
+        let published = ["1.4.2".to_owned(), "1.5.0".to_owned()];
+        let known = [SERVER_VERSION, UNKNOWN_VERSION, "1.4.2", "1.5.0"];
+        let invented = (0..1000).map(|i| format!("{}.{}.{i}", i % 7, i / 7));
+        let mut reported: Vec<String> = invented.collect();
+        reported.extend((0..1000).map(|i| format!("hostile-{i}")));
+        reported.extend(published.iter().cloned());
+        reported.push(SERVER_VERSION.to_owned());
+        let mut labels = HashSet::new();
+        for version in &reported {
+            let label = version_label(version, || published.contains(version));
+            assert!(known.contains(&label), "étiquette inattendue : {label}");
+            labels.insert(label.to_owned());
+        }
+        assert_eq!(labels.len(), 4, "{labels:?}");
+        assert!(labels.len() < metrics::MAX_SERIES);
     }
 }

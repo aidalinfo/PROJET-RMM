@@ -2,18 +2,24 @@
 # Sauvegarde complète de l'instance (CDC §7.4, B1, B2) : base PostgreSQL, matériel cryptographique du
 # serveur (chiffré À PART, destinataire distinct possible), configuration (.env), manifeste.
 #
-#   ./sauvegarder.sh --destination /srv/sauvegardes-rmm --destinataires /etc/rmm/sauvegarde.age.pub
+#   ./sauvegarder.sh --destination /srv/sauvegardes-rmm --destinataires /etc/rmm/sauvegarde.age.pub \
+#     --cle-signature /etc/rmm/sauvegarde-signature
 #
 # Options (ou variables d'environnement) :
 #   --destination DIR              RMM_BACKUP_DIR            répertoire des sauvegardes (obligatoire)
 #   --destinataires FICHIER        RMM_BACKUP_RECIPIENTS     clés PUBLIQUES age (age1…) : base et .env
 #   --destinataires-materiel F     RMM_BACKUP_KEYS_RECIPIENTS  clés publiques pour le matériel
 #                                                            cryptographique (défaut : les mêmes)
+#   --cle-signature FICHIER        RMM_BACKUP_SIGNING_KEY    clé PRIVÉE OpenSSH (ed25519, sans phrase
+#                                                            de passe, 0600) qui signe le manifeste
+#                                                            (obligatoire ; sa clé publique est gardée
+#                                                            HORS du serveur pour la restauration)
 #   --conserver N                  RMM_BACKUP_KEEP           sauvegardes gardées (défaut 14)
 #   --compose-dir DIR              RMM_COMPOSE_DIR           défaut : ../compose à côté de ce script
 #
 # Produit DIR/rmm-AAAAMMJJTHHMMSSZ/ : base.dump.age, materiel-crypto.tar.age, configuration.env.age,
-# manifeste.txt. Aucune clé privée age n'est lue ni acceptée sur le serveur ; aucun secret n'est affiché.
+# manifeste.txt, manifeste.txt.sig (signature). Aucune clé privée age n'est lue ni acceptée sur le
+# serveur ; aucun secret n'est affiché.
 # Codes de sortie : 0 succès, 1 échec d'une étape, 2 usage, 3 prérequis, 4 intégrité, 5 refus.
 # Doc : docs/exploitation/sauvegarde.md.
 set -eu
@@ -23,13 +29,14 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/lib.sh"
 
 usage() {
-  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
   exit "$EXIT_USAGE"
 }
 
 dest=${RMM_BACKUP_DIR:-}
 recipients=${RMM_BACKUP_RECIPIENTS:-}
 keys_recipients=${RMM_BACKUP_KEYS_RECIPIENTS:-}
+signing_key=${RMM_BACKUP_SIGNING_KEY:-}
 keep=${RMM_BACKUP_KEEP:-14}
 compose_dir=${RMM_COMPOSE_DIR:-$here/../compose}
 
@@ -38,6 +45,7 @@ while [ $# -gt 0 ]; do
     --destination) [ $# -ge 2 ] || usage; dest=$2; shift 2 ;;
     --destinataires) [ $# -ge 2 ] || usage; recipients=$2; shift 2 ;;
     --destinataires-materiel) [ $# -ge 2 ] || usage; keys_recipients=$2; shift 2 ;;
+    --cle-signature) [ $# -ge 2 ] || usage; signing_key=$2; shift 2 ;;
     --conserver) [ $# -ge 2 ] || usage; keep=$2; shift 2 ;;
     --compose-dir) [ $# -ge 2 ] || usage; compose_dir=$2; shift 2 ;;
     -h | --help) usage ;;
@@ -47,6 +55,7 @@ done
 
 [ -n "$dest" ] || { printf 'erreur : --destination manquant\n' >&2; usage; }
 [ -n "$recipients" ] || { printf 'erreur : --destinataires manquant\n' >&2; usage; }
+[ -n "$signing_key" ] || { printf 'erreur : --cle-signature manquant\n' >&2; usage; }
 [ -n "$keys_recipients" ] || keys_recipients=$recipients
 case $keep in
   '' | *[!0-9]*) die "$EXIT_USAGE" "--conserver attend un entier positif" ;;
@@ -55,11 +64,14 @@ esac
 
 require_tool openssl
 require_tool age "https://age-encryption.org, paquet « age » de Debian"
+require_tool ssh-keygen "paquet openssh-client"
 require_tool "$DOCKER"
 check_recipients_file "$recipients"
 check_recipients_file "$keys_recipients"
 recipients=$(cd "$(dirname "$recipients")" && pwd)/${recipients##*/}
 keys_recipients=$(cd "$(dirname "$keys_recipients")" && pwd)/${keys_recipients##*/}
+check_signing_key "$signing_key"
+signing_key=$(cd "$(dirname "$signing_key")" && pwd)/${signing_key##*/}
 
 umask 077
 mkdir -p "$dest"
@@ -160,6 +172,14 @@ log "4/4 manifeste"
 for name in "$DUMP_FILE" "$KEYS_FILE" "$ENV_FILE"; do
   manifest_add_file "$work" "$name" || die "$EXIT_ERROR" "empreinte de $name"
 done
+# Signature (authenticité) : le manifeste couvre les empreintes des fichiers chiffrés. Relue aussitôt
+# avec la clé publique dérivée de la clé de signature.
+sign_manifest "$work" "$signing_key"
+self_pub=$(mktemp "${TMPDIR:-/tmp}/rmm-signature.XXXXXX")
+ssh-keygen -y -f "$signing_key" > "$self_pub" 2>/dev/null < /dev/null \
+  || { rm -f "$self_pub"; die "$EXIT_PREREQ" "clé publique de $signing_key illisible (phrase de passe ?)"; }
+(verify_signature "$work" "$self_pub" > /dev/null) || { rm -f "$self_pub"; exit "$EXIT_INTEGRITY"; }
+rm -f "$self_pub"
 chmod 600 "$work"/*
 
 # Relecture avant de publier la sauvegarde et avant toute rotation.

@@ -2,11 +2,20 @@
 # Restauration de l'instance sur une pile VIERGE (CDC §7.4, B2, B3 ; lot 11 : « une sauvegarde non
 # restaurée n'est pas une sauvegarde »).
 #
-#   ./restaurer.sh --identite /media/cle/rmm-sauvegarde.age.key /chemin/rmm-20261127T023000Z
-#   ./restaurer.sh --materiel-seul --identite … /chemin/rmm-…           matériel seul, dans la pile
-#   ./restaurer.sh --materiel-seul --essai --identite … /chemin/rmm-…   essai isolé du matériel (B2)
+#   ./restaurer.sh --identite /media/cle/rmm-sauvegarde.age.key \
+#     --cle-publique-signature /media/cle/rmm-sauvegarde-signature.pub /chemin/rmm-20261127T023000Z
+#   ./restaurer.sh --materiel-seul --identite … --cle-publique-signature … /chemin/rmm-…
+#                                                                      matériel seul, dans la pile
+#   ./restaurer.sh --materiel-seul --essai --identite … --cle-publique-signature … /chemin/rmm-…
+#                                                                      essai isolé du matériel (B2)
 #
 #   --identite FICHIER             clé PRIVÉE age (apportée le temps de la restauration, puis retirée)
+#   --cle-publique-signature F     clé PUBLIQUE SSH de confiance (RMM_BACKUP_SIGNING_PUBKEY), copie
+#                                  gardée par l'opérateur HORS de la sauvegarde : la signature du
+#                                  manifeste est vérifiée avant tout (refus sinon)
+#   --sans-signature               accepte un manifeste non signé ou invérifiable (sauvegarde antérieure
+#                                  à la signature, clé publique perdue) : DANGEREUX, la provenance des
+#                                  fichiers n'est plus prouvée ; vérifier les images affichées
 #   --identite-materiel FICHIER    clé privée du matériel cryptographique, si elle est distincte
 #   --materiel-seul                ne restaure que le matériel cryptographique
 #   --essai                        avec --materiel-seul : volume jetable, contrôle par le vrai binaire
@@ -15,11 +24,12 @@
 #                                  celle du .env, ou rmm-server:local)
 #   --compose-dir DIR              défaut : ../compose à côté de ce script
 #
-# Restauration complète, dans l'ordre : contrôle de la sauvegarde (manifeste, empreintes, déchiffrement
-# d'essai) ; .env ; `docker compose create` (volumes et conteneurs, rien ne démarre) ; matériel
-# cryptographique dans le volume du serveur AVANT tout démarrage de rmm-server (sinon il en créerait un
-# nouveau et le parc ne se reconnecterait plus) ; base ; démarrage ; contrôle de l'empreinte du
-# certificat agents servie par rmm-server contre le manifeste.
+# Restauration complète, dans l'ordre : contrôle de la sauvegarde (signature du manifeste, manifeste,
+# empreintes, déchiffrement d'essai) ; .env (images qu'il désigne affichées) ; `docker compose create`
+# (volumes et conteneurs, rien ne démarre) ; matériel cryptographique dans le volume du serveur AVANT
+# tout démarrage de rmm-server (sinon il en créerait un nouveau et le parc ne se reconnecterait plus) ;
+# base ; démarrage ; contrôle de l'empreinte du certificat agents servie par rmm-server contre le
+# manifeste.
 # Codes de sortie : 0 succès, 1 échec d'une étape, 2 usage, 3 prérequis, 4 intégrité, 5 refus.
 set -eu
 
@@ -28,12 +38,14 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/lib.sh"
 
 usage() {
-  sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'
   exit "$EXIT_USAGE"
 }
 
 identity=""
 keys_identity=""
+signing_pub=${RMM_BACKUP_SIGNING_PUBKEY:-}
+unsigned_ok=0
 material_only=0
 trial=0
 server_image=${RMM_SERVER_IMAGE:-}
@@ -43,6 +55,8 @@ while [ $# -gt 0 ]; do
   case $1 in
     --identite) [ $# -ge 2 ] || usage; identity=$2; shift 2 ;;
     --identite-materiel) [ $# -ge 2 ] || usage; keys_identity=$2; shift 2 ;;
+    --cle-publique-signature) [ $# -ge 2 ] || usage; signing_pub=$2; shift 2 ;;
+    --sans-signature) unsigned_ok=1; shift ;;
     --materiel-seul) material_only=1; shift ;;
     --essai) trial=1; shift ;;
     --image-serveur) [ $# -ge 2 ] || usage; server_image=$2; shift 2 ;;
@@ -57,10 +71,13 @@ done
 [ -n "$keys_identity" ] || keys_identity=$identity
 [ -n "$keys_identity" ] || die "$EXIT_USAGE" "--identite manquant"
 [ "$material_only" -eq 1 ] || [ -n "$identity" ] || die "$EXIT_USAGE" "--identite manquant"
+[ -n "$signing_pub" ] || [ "$unsigned_ok" -eq 1 ] || die "$EXIT_USAGE" "--cle-publique-signature \
+manquant (clé publique de confiance de la signature des sauvegardes ; --sans-signature pour s'en passer)"
 
 require_tool openssl
 require_tool age "https://age-encryption.org"
 require_tool tar
+[ -z "$signing_pub" ] || require_tool ssh-keygen "paquet openssh-client"
 require_tool "$DOCKER"
 
 to_abs() { (cd "$(dirname "$1")" && printf '%s/%s\n' "$(pwd)" "${1##*/}"); }
@@ -83,6 +100,12 @@ umask 077
 
 # --- 1. Contrôle complet de la sauvegarde avant de toucher à quoi que ce soit ------------------------
 log "1. contrôle de la sauvegarde $backup"
+if [ -n "$signing_pub" ]; then
+  verify_signature "$backup" "$signing_pub"
+else
+  warn "--sans-signature : provenance de la sauvegarde NON vérifiée (un dépôt compromis peut avoir \
+remplacé la configuration ou la base). Vérifier les images affichées avant de laisser la pile démarrer."
+fi
 verify_manifest "$backup"
 expected_fp=$(manifest_get "$manifest" certificat_agents_sha256)
 expected_key=$(manifest_get "$manifest" cle_identite_sha256)
@@ -198,7 +221,13 @@ age_decrypt "$identity" "$backup/$ENV_FILE" > .env.restauration \
 chmod 600 .env.restauration
 mv .env.restauration .env
 env_written=1
-log "  $compose_dir/.env restauré (0600)"
+log "  $compose_dir/.env restauré (0600). Images qu'il désigne (le reste vient de docker-compose.yml) :"
+images=$(env_images .env)
+if [ -n "$images" ]; then
+  printf '%s\n' "$images" | sed 's/^/    /'
+else
+  log "    (aucune variable *IMAGE* : images par défaut de docker-compose.yml)"
+fi
 
 # 3. Aucun conteneur du projet ne doit exister : rmm-server n'a jamais démarré sur cette pile.
 log "3. pile vierge ? (projet $project)"

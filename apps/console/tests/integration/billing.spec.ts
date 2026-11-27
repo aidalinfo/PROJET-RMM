@@ -6,7 +6,9 @@
 // organisation (second refusé, changement d'offre = modification de l'existant, garde en base) ;
 // sièges synchronisés avec les membres ; C3 (un membre d'une autre organisation ne voit ni ne modifie
 // rien) ; réservé au propriétaire ; organisation interne jamais facturée ; webhook à signature invalide
-// refusé, rejoué sans double effet ; audit ; sans configuration Stripe, aucune route.
+// refusé, rejoué sans double effet ; gestionnaire du plugin en échec (API Stripe, base) : 400 et
+// événement non marqué, puis traité à la relivraison ; offre inconnue tracée ; audit ; sans
+// configuration Stripe, aucune route.
 import { randomBytes } from 'node:crypto'
 
 import pg from 'pg'
@@ -73,6 +75,16 @@ async function postWebhook(target: Auth, event: unknown, secret = WEBHOOK_SECRET
 
 function auditFor(eventId: string) {
   return audit.entries.filter((e) => e.details.stripeEvent === eventId)
+}
+
+async function processed(eventId: string): Promise<boolean> {
+  const res = await pool.query<{ processed: boolean }>(`select "processedAt" is not null as "processed" from "billingEvent" where "id" = $1`, [eventId])
+  return res.rows[0]?.processed ?? false
+}
+
+/** Réservation échue : la relivraison suivante de Stripe reprend l'événement. */
+async function expireLease(eventId: string): Promise<void> {
+  await pool.query(`update "billingEvent" set "receivedAt" = now() - interval '10 minutes' where "id" = $1`, [eventId])
 }
 
 async function waitFor(check: () => Promise<boolean>, timeoutMs = 3000): Promise<void> {
@@ -204,8 +216,12 @@ describe('abonnement par organisation', () => {
   it('un second abonnement actif créé hors console (tableau de bord Stripe) ne s’ajoute pas en base', async () => {
     const customer = [...fake.customers.values()][0]?.id as string
     const rogue = fake.createSubscription(customer, [{ price: 'test_price_standard', quantity: 1 }])
-    expect((await postWebhook(auth, stripeEvent('customer.subscription.created', rogue))).status).toBe(200)
+    const created = stripeEvent('customer.subscription.created', rogue)
+    expect((await postWebhook(auth, created)).status).toBe(200)
     expect(await activeRows(orgs.a as string)).toHaveLength(1)
+    // Refus voulu (§11.3), pas une panne : audité dans le journal de l'organisation, marqué traité.
+    expect(auditFor(created.id).map((e) => [e.action, e.result, e.organizationId])).toEqual([['billing.webhook.refused', 'failure', orgs.a]])
+    expect(await processed(created.id)).toBe(true)
     fake.subscriptions.delete(rogue.id)
   })
 
@@ -377,6 +393,78 @@ describe('webhook Stripe : traité seulement après succès', () => {
     const audited = auditFor(event.id).length
     expect((await postWebhook(auth, event)).status).toBe(200)
     expect(auditFor(event.id)).toHaveLength(audited)
+  })
+})
+
+describe('webhook Stripe : un gestionnaire du plugin qui échoue', () => {
+  // Les gestionnaires de @better-auth/stripe avalent leurs erreurs (journal `error`, réponse 200) :
+  // l'événement ne doit alors ni être marqué traité, ni recevoir 2xx (Stripe ne relivrerait pas).
+  it("API Stripe en panne pendant checkout.session.completed : 400, NON marqué, traité à la relivraison", async () => {
+    const [sub] = await rows(orgs.a as string)
+    const event = stripeEvent('checkout.session.completed', {
+      id: `cs_panne_${RUN}`,
+      object: 'checkout.session',
+      mode: 'subscription',
+      subscription: sub?.stripeSubscriptionId,
+      client_reference_id: orgs.a,
+      metadata: { referenceId: orgs.a, subscriptionId: sub?.id },
+    })
+    fake.failNext('subscriptions.retrieve')
+    const failed = await postWebhook(auth, event)
+    expect(failed.status).toBe(400)
+    expect(await processed(event.id)).toBe(false)
+    expect(auditFor(event.id)).toHaveLength(0)
+
+    await expireLease(event.id)
+    const redelivered = await postWebhook(auth, event)
+    expect(redelivered.status).toBe(200)
+    expect(await processed(event.id)).toBe(true)
+    expect(auditFor(event.id).map((e) => e.action)).toEqual(['billing.subscription.complete'])
+  })
+
+  it("écriture en base refusée pendant customer.subscription.updated : 400, NON marqué, état rattrapé à la relivraison", async () => {
+    const [sub] = await rows(orgs.a as string)
+    const stripeSub = structuredClone(fake.subscriptions.get(sub?.stripeSubscriptionId as string)) as Record<string, unknown>
+    stripeSub.status = 'past_due'
+    const event = stripeEvent('customer.subscription.updated', stripeSub)
+    // Vraie panne de la base, limitée aux abonnements de l'organisation A.
+    const fn = `rmm_test_panne_${RUN}`
+    await pool.query(`create function "${fn}"() returns trigger language plpgsql as $$ begin raise exception 'panne simulée'; end $$`)
+    await pool.query(`create trigger "${fn}" before update on "subscription" for each row when (new."referenceId" = '${orgs.a}') execute function "${fn}"()`)
+    const failed = await (async () => {
+      try {
+        return await postWebhook(auth, event)
+      } finally {
+        await pool.query(`drop trigger if exists "${fn}" on "subscription"`)
+        await pool.query(`drop function if exists "${fn}"()`)
+      }
+    })()
+    expect(failed.status).toBe(400)
+    expect(await processed(event.id)).toBe(false)
+    expect((await rows(orgs.a as string))[0]?.status).toBe('active')
+
+    await expireLease(event.id)
+    expect((await postWebhook(auth, event)).status).toBe(200)
+    expect(await processed(event.id)).toBe(true)
+    expect((await rows(orgs.a as string))[0]?.status).toBe('past_due')
+
+    // Retour à l'état de Stripe pour la suite.
+    const restore = stripeEvent('customer.subscription.updated', fake.subscriptions.get(sub?.stripeSubscriptionId as string) as Record<string, unknown>)
+    expect((await postWebhook(auth, restore)).status).toBe(200)
+    expect((await rows(orgs.a as string))[0]?.status).toBe('active')
+  })
+
+  it('offre inconnue (aucun effet, aucun callback) : tracée dans l’audit et marquée, sans relivraison sans fin', async () => {
+    const customer = [...fake.customers.values()][0]?.id as string
+    const unknown = fake.createSubscription(customer, [{ price: 'test_price_inconnu', quantity: 1 }])
+    fake.subscriptions.delete(unknown.id)
+    const event = stripeEvent('customer.subscription.created', unknown)
+    expect((await postWebhook(auth, event)).status).toBe(200)
+    expect(await processed(event.id)).toBe(true)
+    const [entry] = auditFor(event.id)
+    expect([entry?.action, entry?.organizationId, entry?.target]).toEqual(['billing.webhook.ignored', null, { type: 'stripe-event', id: event.id }])
+    expect(entry?.details.reason).toMatch(/test_price_inconnu/)
+    expect((await rows(orgs.a as string)).some((r) => r.stripeSubscriptionId === unknown.id)).toBe(false)
   })
 })
 

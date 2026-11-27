@@ -21,7 +21,7 @@ import type { Pool } from 'pg'
 
 import { ac, assignableRoles, CREATOR_ROLE, roles } from '../../shared/access'
 import { describeAuthAction, type AuditSink } from './audit'
-import { billingPlugins, billingSchemaPlugin, type BillingRuntime } from './billing'
+import { billingPlugins, billingSchemaPlugin, noteAuthLog, runInWebhookScope, type BillingRuntime } from './billing'
 import type { ConsoleConfig } from './config'
 import { CLIENT_IP_HEADER } from './ip-filter-handler'
 import { invitationMail, localeFromHeaders, resetPasswordMail, verifyEmailMail } from './mail-templates'
@@ -277,6 +277,17 @@ export function buildAuthOptions(deps: AuthDeps) {
     database: pool,
     trustedOrigins: [config.baseUrl],
     telemetry: { enabled: false },
+    // Journal de Better Auth : affiché comme le journal par défaut (avertissements et erreurs), et
+    // noté dans la portée de la requête — le webhook Stripe y lit les erreurs que le plugin avale
+    // (billing.ts, `onEvent`). `info` est noté (motif d'un événement sans effet) mais pas affiché.
+    logger: {
+      level: 'info',
+      log: (level, message, ...args) => {
+        noteAuthLog(level, message)
+        if (level === 'error') console.error(`[Better Auth] ${message}`, ...args)
+        else if (level === 'warn') console.warn(`[Better Auth] ${message}`, ...args)
+      },
+    },
     advanced: {
       // L'adresse du client est résolue par le filtre IP (proxys de confiance seulement) : Better Auth
       // ne lit jamais X-Forwarded-For lui-même.
@@ -385,7 +396,12 @@ export function buildAuthOptions(deps: AuthDeps) {
 }
 
 export function createAuth(deps: AuthDeps) {
-  return betterAuth(buildAuthOptions(deps))
+  const auth = betterAuth(buildAuthOptions(deps))
+  // Chaque requête HTTP dans sa portée : ce que Better Auth journalise pendant un webhook Stripe est
+  // rattaché à CETTE livraison (billing.ts, `runInWebhookScope`).
+  const handler = auth.handler
+  auth.handler = (request: Request) => runInWebhookScope(() => handler(request))
+  return auth
 }
 
 export type Auth = ReturnType<typeof createAuth>
