@@ -1,0 +1,67 @@
+# Proxy inverse de l'instance (CDC §7.6, annexe C.1 et C.7). Deux noms d'hôte, deux règles :
+#
+#   agents.<domaine>   OUVERT à toute IP. Le TLS des agents passe en TCP DIRECT jusqu'à l'écouteur
+#                      agents de rmm-server, SANS terminaison : l'agent épingle le certificat du serveur
+#                      Rust (S3). Aiguillage sur le nom demandé dans la poignée de main TLS (SNI), par le
+#                      module layer4 (caddy-l4) placé AVANT le déchiffrement HTTP.
+#   console.<domaine>  RESTREINT par la liste d'IP de l'instance (S14, première application). TLS terminé
+#                      ici (ACME, ou autorité interne de Caddy pour *.localhost). /api/v1 va à l'écouteur
+#                      opérateur de rmm-server, tout le reste à la console Nuxt.
+#
+# Ce ne sont pas deux préfixes de chemin d'un même site : l'hôte console n'a AUCUNE route vers
+# l'écouteur agents, et l'hôte agents n'atteint jamais le serveur HTTP de Caddy.
+#
+# Variables (posées par docker-compose.yml, lues une fois au démarrage) :
+#   RMM_CONSOLE_HOST       ex. console.example.com
+#   RMM_AGENTS_HOST        ex. agents.example.com
+#   RMM_PROXY_ALLOWED_IPS  plages autorisées sur la console, SÉPARÉES PAR DES ESPACES
+#                          (`0.0.0.0/0 ::/0` quand la liste de l'instance est vide = non restreint)
+#   RMM_SERVER_UPSTREAM    nom du service rmm-server (défaut rmm-server)
+#   RMM_CONSOLE_UPSTREAM   nom:port de la console (défaut console:3000)
+{
+	# Pas de HTTP/3 : seul TCP/443 est publié, et l'aiguillage layer4 ne voit que TCP.
+	servers :443 {
+		protocols h1 h2
+		listener_wrappers {
+			layer4 {
+				@agents tls sni {$RMM_AGENTS_HOST}
+				route @agents {
+					# Passage TCP : les octets TLS de l'agent arrivent tels quels à rmm-server.
+					proxy tcp/{$RMM_SERVER_UPSTREAM:rmm-server}:8443
+				}
+			}
+			# Tout le reste (dont console.<domaine>) est déchiffré par le serveur HTTP de Caddy.
+			tls
+		}
+	}
+}
+
+{$RMM_CONSOLE_HOST} {
+	# S14, première application : liste d'IP de l'instance, sur l'adresse de la socket (Caddy est le
+	# premier saut : il ne fait confiance à aucun X-Forwarded-For entrant).
+	@denied not remote_ip {$RMM_PROXY_ALLOWED_IPS}
+	handle @denied {
+		respond "Forbidden" 403
+	}
+
+	# API de la console : écouteur OPÉRATEUR de rmm-server (jamais l'écouteur agents).
+	@api path /api/v1 /api/v1/*
+	handle @api {
+		reverse_proxy {$RMM_SERVER_UPSTREAM:rmm-server}:8080 {
+			# Le proxy POSE l'adresse du client (il écrase toute valeur envoyée par l'appelant) ;
+			# l'application ne lit cet en-tête que venant de ce proxy (RMM_TRUSTED_PROXIES).
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	handle {
+		reverse_proxy {$RMM_CONSOLE_UPSTREAM:console:3000} {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

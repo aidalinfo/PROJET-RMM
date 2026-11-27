@@ -1,0 +1,13 @@
+# Contexte de l'image de la console : le workspace pnpm (manifestes), la console et ses scripts.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/console/
+!packages/
+!build/console/
+**/node_modules
+**/.nuxt
+**/.output
+**/dist
+**/.env

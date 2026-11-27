@@ -1,0 +1,105 @@
+#!/bin/sh
+# Essai de comportement du Caddyfile (cible `check` du Dockerfile de Caddy), sans Docker ni réseau
+# extérieur : le Caddy de l'image tourne sur 127.0.0.1 avec le VRAI Caddyfile, devant des services
+# simulés (un serveur TLS « rmm-server » sur 8443, un second Caddy qui joue la console sur 3000 et
+# l'écouteur opérateur sur 8080). Noms en *.localhost : certificat de l'autorité interne, pas d'ACME.
+#
+# Vérifie (CDC §7.6, S3, S14) :
+#   1. agents.<domaine> : passage TCP SANS terminaison, le client voit le certificat du serveur simulé ;
+#   2. console.<domaine> : / va à la console, /api/v1 à l'écouteur opérateur ;
+#   3. X-Forwarded-For est POSÉ par le proxy (la valeur envoyée par le client est écrasée) ;
+#   4. liste d'IP de l'instance : une adresse hors liste reçoit 403 sur la console, /api/v1 compris,
+#      et reste admise sur agents.<domaine>.
+set -eu
+
+work=$(mktemp -d)
+pids=""
+cleanup() { for pid in $pids; do kill "$pid" 2>/dev/null || true; done; }
+trap cleanup EXIT
+fail() { echo "ÉCHEC : $*" >&2; exit 1; }
+
+# Serveur TLS simulé de l'écouteur agents (certificat auto-signé reconnaissable).
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
+  -subj "/CN=rmm-server-simule" -keyout "$work/agent.key" -out "$work/agent.crt" 2>/dev/null
+expected=$(openssl x509 -in "$work/agent.crt" -noout -fingerprint -sha256)
+openssl s_server -quiet -accept 127.0.0.1:8443 -cert "$work/agent.crt" -key "$work/agent.key" \
+  -www >/dev/null 2>&1 &
+pids="$pids $!"
+
+# Console et écouteur opérateur simulés : ils renvoient ce qu'ils reçoivent.
+cat > "$work/backends" <<'EOF'
+{
+	admin off
+	auto_https off
+}
+:3000 {
+	respond "console xff={http.request.header.X-Forwarded-For} path={http.request.uri.path}"
+}
+:8080 {
+	respond "operateur xff={http.request.header.X-Forwarded-For} path={http.request.uri.path}"
+}
+EOF
+caddy run --config "$work/backends" --adapter caddyfile >"$work/backends.log" 2>&1 &
+pids="$pids $!"
+
+start_proxy() {
+  # $1 : liste d'IP de l'instance (séparées par des espaces)
+  RMM_CONSOLE_HOST=console.rmm.localhost RMM_AGENTS_HOST=agents.rmm.localhost \
+  RMM_SERVER_UPSTREAM=127.0.0.1 RMM_CONSOLE_UPSTREAM=127.0.0.1:3000 RMM_PROXY_ALLOWED_IPS="$1" \
+    caddy run --config /etc/caddy/Caddyfile --adapter caddyfile >"$work/proxy.log" 2>&1 &
+  proxy=$!
+  pids="$pids $proxy"
+  for _ in $(seq 1 60); do
+    if curl -sk --resolve console.rmm.localhost:443:127.0.0.1 -o /dev/null https://console.rmm.localhost/ 2>/dev/null; then
+      return 0
+    fi
+    sleep 0.5
+  done
+  cat "$work/proxy.log" >&2
+  fail "le proxy ne répond pas"
+}
+stop_proxy() { kill "$proxy"; wait "$proxy" 2>/dev/null || true; }
+
+get() {
+  # $1 : chemin ; écrit « code corps »
+  curl -sk --resolve console.rmm.localhost:443:127.0.0.1 -H 'X-Forwarded-For: 198.51.100.66' \
+    -w ' %{http_code}' "https://console.rmm.localhost$1"
+}
+
+# --- Liste ouverte ---------------------------------------------------------------------------------
+start_proxy "0.0.0.0/0 ::/0"
+
+seen=$(openssl s_client -connect 127.0.0.1:443 -servername agents.rmm.localhost </dev/null 2>/dev/null \
+  | openssl x509 -noout -fingerprint -sha256)
+[ "$seen" = "$expected" ] || fail "agents : certificat vu ($seen) au lieu de celui du serveur ($expected)"
+echo "1. agents.rmm.localhost : passage TCP, certificat du serveur ($expected)"
+
+console_cert=$(openssl s_client -connect 127.0.0.1:443 -servername console.rmm.localhost </dev/null 2>/dev/null \
+  | openssl x509 -noout -fingerprint -sha256)
+[ "$console_cert" != "$expected" ] || fail "console : le certificat du serveur agents est servi"
+
+body=$(get /)
+case "$body" in "console xff=127.0.0.1 path=/ 200") ;; *) fail "console / : « $body »" ;; esac
+body=$(get /api/v1/machines)
+case "$body" in "operateur xff=127.0.0.1 path=/api/v1/machines 200") ;; *) fail "console /api/v1 : « $body »" ;; esac
+body=$(get /api/v1)
+case "$body" in "operateur xff=127.0.0.1 path=/api/v1 200") ;; *) fail "console /api/v1 (exact) : « $body »" ;; esac
+body=$(get /api/v10)
+case "$body" in "console "*) ;; *) fail "/api/v10 ne doit pas aller à l'écouteur opérateur : « $body »" ;; esac
+echo "2-3. console : routes console et /api/v1, X-Forwarded-For posé par le proxy (valeur du client écrasée)"
+stop_proxy
+
+# --- Liste qui exclut le client (127.0.0.1) -------------------------------------------------------
+start_proxy "203.0.113.0/24 2001:db8::/32"
+for path in / /api/v1/machines; do
+  code=$(curl -sk --resolve console.rmm.localhost:443:127.0.0.1 -H 'X-Forwarded-For: 203.0.113.5' \
+    -o /dev/null -w '%{http_code}' "https://console.rmm.localhost$path")
+  [ "$code" = 403 ] || fail "hors liste, $path : code $code au lieu de 403 (X-Forwarded-For forgé accepté ?)"
+done
+seen=$(openssl s_client -connect 127.0.0.1:443 -servername agents.rmm.localhost </dev/null 2>/dev/null \
+  | openssl x509 -noout -fingerprint -sha256)
+[ "$seen" = "$expected" ] || fail "agents doit rester ouvert hors liste"
+echo "4. hors liste : 403 sur la console (/ et /api/v1, en-tête forgé ignoré), agents toujours ouvert"
+stop_proxy
+
+echo "Caddyfile : comportement OK"

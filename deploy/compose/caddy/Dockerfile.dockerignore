@@ -1,0 +1,9 @@
+# Contexte deploy/compose : JAMAIS le .env réel (secrets) ni des sauvegardes.
+.env
+*.env
+!.env.example
+backups/
+*.dump
+*.tgz
+*.age
+*.gpg

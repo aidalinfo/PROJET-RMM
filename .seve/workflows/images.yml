@@ -1,0 +1,187 @@
+# Images conteneur de l'instance auto-hébergée (deploy/compose) : rmm-server, rmm-console et rmm-caddy
+# (Caddy + layer4), chacune pour linux/amd64 et linux/arm64 (compilation croisée, sans émulation).
+# Pas de registre pour l'instance : AUCUN secret. Chaque image est publiée en ARTEFACT du run, en archive
+# OCI nommée pour `docker load`. Scan Trivy non bloquant. Hors gate du land (trop long) : sur chaque
+# intégration dans main qui touche ce qu'elles contiennent, ou à la main.
+#
+#   seve ci dispatch images.yml [--ref <branche>]
+#   seve ci download <run> -n rmm-server-amd64 -D dist      # idem rmm-console-*, rmm-caddy-*
+#   docker load -i dist/dist/rmm-server-linux-amd64.tar      # l'artefact garde son dossier dist/
+#
+# Doc : docs/exploitation/installation.md (« Images »).
+name: images
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'apps/console/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'build/server/**'
+      - 'build/console/**'
+      - 'deploy/**'
+      - '.seve/workflows/images.yml'
+  workflow_dispatch:
+concurrency:
+  group: images-${{ seve.ref }}
+  cancel-in-progress: true
+jobs:
+  server:
+    runs-on: [linux, docker, amd64]
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - id: build
+        name: Construction de rmm-server
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/server/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+      # Essai de fumée DANS l'image finale, pour la plateforme du runner seulement (sans émulation).
+      - name: Essai de fumée (amd64)
+        if: ${{ matrix.arch == 'amd64' }}
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/server/Dockerfile
+          target: smoke
+          platforms: linux/amd64
+      - name: Trivy (non bloquant)
+        uses: seve/trivy@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          exit-code: '0'
+      - name: Archive pour docker load
+        outputs-files: ['dist']
+        run: |
+          echo "digest : ${{ steps.build.outputs.digest }}"
+          node deploy/images/package-oci.mjs "${{ steps.build.outputs.image }}" \
+            "dist/rmm-server-linux-${{ matrix.arch }}.tar" "rmm-server:$(echo '${{ seve.sha }}' | cut -c1-12)"
+      - name: Publication en artefact
+        uses: seve/upload-artifact@v1
+        with:
+          name: rmm-server-${{ matrix.arch }}
+          path: dist
+
+  console:
+    runs-on: [linux, docker, amd64]
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - id: build
+        name: Construction de rmm-console
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/console/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+      # Essai de fumée DANS l'image finale, pour la plateforme du runner seulement (sans émulation).
+      - name: Essai de fumée (amd64)
+        if: ${{ matrix.arch == 'amd64' }}
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/console/Dockerfile
+          target: smoke
+          platforms: linux/amd64
+      - name: Trivy (non bloquant)
+        uses: seve/trivy@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          exit-code: '0'
+      - name: Archive pour docker load
+        outputs-files: ['dist']
+        run: |
+          echo "digest : ${{ steps.build.outputs.digest }}"
+          node deploy/images/package-oci.mjs "${{ steps.build.outputs.image }}" \
+            "dist/rmm-console-linux-${{ matrix.arch }}.tar" "rmm-console:$(echo '${{ seve.sha }}' | cut -c1-12)"
+      - name: Publication en artefact
+        uses: seve/upload-artifact@v1
+        with:
+          name: rmm-console-${{ matrix.arch }}
+          path: dist
+
+  caddy:
+    runs-on: [linux, docker, amd64]
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - id: build
+        name: Construction de rmm-caddy
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: deploy/compose/caddy/Dockerfile
+          context: deploy/compose
+          platforms: linux/${{ matrix.arch }}
+      - name: Trivy (non bloquant)
+        uses: seve/trivy@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          exit-code: '0'
+      - name: Archive pour docker load
+        outputs-files: ['dist']
+        run: |
+          echo "digest : ${{ steps.build.outputs.digest }}"
+          node deploy/images/package-oci.mjs "${{ steps.build.outputs.image }}" \
+            "dist/rmm-caddy-linux-${{ matrix.arch }}.tar" "rmm-caddy:$(echo '${{ seve.sha }}' | cut -c1-12)"
+      - name: Publication en artefact
+        uses: seve/upload-artifact@v1
+        with:
+          name: rmm-caddy-${{ matrix.arch }}
+          path: dist
+
+  # Caddyfile (`caddy validate` avec layer4) et docker-compose.yml + surcharge locale (`docker compose
+  # config`), dans la cible `check` du Dockerfile de Caddy, pour la plateforme du runner.
+  deploy-check:
+    runs-on: [linux, docker, amd64]
+    timeout-minutes: 30
+    steps:
+      - name: Vérification du Caddyfile et de docker-compose.yml
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: deploy/compose/caddy/Dockerfile
+          context: deploy/compose
+          target: check
+          platforms: linux/amd64
+      - name: generate-secrets.sh
+        run: |
+          set -eu
+          work=$(mktemp -d)
+          cp deploy/compose/.env.example "$work/.env"
+          sh deploy/compose/generate-secrets.sh "$work/.env"
+          for name in POSTGRES_SUPERUSER_PASSWORD RMM_DB_PASSWORD BETTER_AUTH_SECRET; do
+            grep -Eq "^${name}=[0-9a-f]{64}$" "$work/.env" || { echo "$name non généré" >&2; exit 1; }
+          done
+          before=$(sha256sum "$work/.env")
+          sh deploy/compose/generate-secrets.sh "$work/.env"
+          [ "$before" = "$(sha256sum "$work/.env")" ] || { echo "valeur existante remplacée" >&2; exit 1; }
+          [ "$(stat -c %a "$work/.env")" = 600 ] || { echo ".env doit être en 0600" >&2; exit 1; }
+          echo "generate-secrets.sh : OK"
+
+  # Scripts empaquetés de l'image de la console (db:migrate, db:seed) contre un vrai PostgreSQL.
+  console-scripts:
+    runs-on: [linux]
+    timeout-minutes: 20
+    services: [postgres]
+    steps:
+      - name: Empaquetage des scripts de la console
+        outputs-files: ['dist/console-scripts']
+        run: node build/console/bundle-scripts.mjs dist/console-scripts
+      - name: Scripts empaquetés contre PostgreSQL
+        run: node build/console/check-scripts.mjs dist/console-scripts

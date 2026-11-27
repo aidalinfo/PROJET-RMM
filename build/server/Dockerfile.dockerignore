@@ -1,0 +1,7 @@
+# Contexte de l'image du serveur : seulement ce qui sert à compiler rmm-server.
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!crates/
+crates/*/target

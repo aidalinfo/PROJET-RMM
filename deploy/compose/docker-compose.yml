@@ -1,0 +1,156 @@
+# Auto-hébergement complet de la plateforme, sans aucun compte tiers (CDC O3, O6, §10.1, §12.2) :
+# PostgreSQL, rmm-server (écouteur agents + écouteur opérateur), console Nuxt (comptes locaux Better
+# Auth), proxy inverse Caddy avec deux noms d'hôte (§7.6, annexe C.1).
+#
+#   cp .env.example .env && ./generate-secrets.sh    # puis renseigner RMM_DOMAIN, la liste d'IP…
+#   docker compose up -d
+#
+# Doc pas à pas : docs/exploitation/installation.md. Mode local de test (Mac, *.localhost) :
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
+#
+# Seul Caddy publie des ports. Réseau interne à adresses fixes : l'adresse de Caddy est le SEUL proxy
+# déclaré de confiance par la console et par rmm-server (RMM_TRUSTED_PROXIES, S14 seconde application).
+
+name: rmm
+
+x-database-url: &database-url "postgres://rmm:${RMM_DB_PASSWORD:?RMM_DB_PASSWORD manquant (generate-secrets.sh)}@db:5432/rmm"
+
+services:
+  db:
+    image: postgres:17.12-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?POSTGRES_SUPERUSER_PASSWORD manquant (generate-secrets.sh)}
+      POSTGRES_DB: rmm
+      # Lu par postgres/10-rmm-role.sh au premier démarrage (rôle applicatif non superutilisateur).
+      RMM_DB_PASSWORD: ${RMM_DB_PASSWORD:?RMM_DB_PASSWORD manquant}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./postgres/10-rmm-role.sh:/docker-entrypoint-initdb.d/10-rmm-role.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username=postgres", "--dbname=rmm"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      rmm:
+        ipv4_address: ${RMM_NETWORK_PREFIX:-172.30.0}.20
+
+  rmm-server:
+    image: ${RMM_SERVER_IMAGE:-rmm-server:local}
+    build:
+      context: ../..
+      dockerfile: build/server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: *database-url
+      # Seul Caddy est un proxy de confiance : X-Forwarded-For n'est lu que venant de lui.
+      RMM_TRUSTED_PROXIES: ${RMM_NETWORK_PREFIX:-172.30.0}.10/32
+      # Noms inscrits dans le certificat GÉNÉRÉ de l'écouteur agents (informatifs : l'agent ne vérifie que
+      # l'empreinte du certificat, S3).
+      RMM_AGENT_TLS_HOSTNAMES: ${RMM_AGENT_TLS_HOSTNAMES:-agents.${RMM_DOMAIN:?RMM_DOMAIN manquant}}
+      # API de la console sous /api/v1 (rmm-server-api) : jeton Better Auth vérifié par le JWKS de la
+      # console, lu en interne (pas par Caddy). `iss` = URL publique de la console (son défaut).
+      RMM_CONSOLE_JWKS_URL: http://console:3000/api/auth/jwks
+      RMM_JWT_ISSUER: ${RMM_CONSOLE_URL:-https://console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}
+      RMM_JWT_AUDIENCE: rmm-server
+      # URL du plan agent donnée par l'API aux installeurs (avec l'empreinte du certificat).
+      RMM_AGENT_PUBLIC_URL: ${RMM_AGENT_PUBLIC_URL:-wss://agents.${RMM_DOMAIN:?RMM_DOMAIN manquant}/agent}
+      RMM_AUDIT_RETENTION_DAYS: ${RMM_AUDIT_RETENTION_DAYS:-365}
+      RMM_LOG: ${RMM_LOG:-info}
+    volumes:
+      # Matériel cryptographique (clé d'identité, certificat épinglé par les agents) : à sauvegarder
+      # SÉPARÉMENT de la base, chiffré (B1, B2).
+      - server-data:/var/lib/rmm-server
+    networks:
+      rmm:
+        ipv4_address: ${RMM_NETWORK_PREFIX:-172.30.0}.30
+
+  # Migration Better Auth (tables du schéma `public`) : commande explicite de l'image, lancée une fois
+  # avant la console à chaque `docker compose up` (idempotente), jamais cachée dans son démarrage.
+  console-migrate:
+    image: ${RMM_CONSOLE_IMAGE:-rmm-console:local}
+    build: &console-build
+      context: ../..
+      dockerfile: build/console/Dockerfile
+    command: ["db:migrate"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: *database-url
+    networks:
+      - rmm
+
+  console:
+    image: ${RMM_CONSOLE_IMAGE:-rmm-console:local}
+    build: *console-build
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      console-migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: *database-url
+      BETTER_AUTH_URL: ${RMM_CONSOLE_URL:-https://console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET manquant (generate-secrets.sh)}
+      # S14, seconde application : même liste que le proxy, adresse lue à travers Caddy seulement.
+      # Quand la liste est restreinte, l'adresse INTERNE de rmm-server y est ajoutée : il lit le JWKS de
+      # la console en direct (son X-Forwarded-For n'est pas lu : il n'est pas un proxy de confiance).
+      RMM_TRUSTED_PROXIES: ${RMM_NETWORK_PREFIX:-172.30.0}.10/32
+      RMM_CONSOLE_ALLOWED_CIDRS: ${RMM_CONSOLE_ALLOWED_CIDRS:+${RMM_CONSOLE_ALLOWED_CIDRS} ${RMM_NETWORK_PREFIX:-172.30.0}.30/32}
+      # API Rust à la même origine : Caddy route console.<domaine>/api/v1 vers l'écouteur opérateur.
+      NUXT_PUBLIC_RMM_API_BASE: ""
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    networks:
+      rmm:
+        ipv4_address: ${RMM_NETWORK_PREFIX:-172.30.0}.40
+
+  caddy:
+    image: ${RMM_CADDY_IMAGE:-rmm-caddy:local}
+    build:
+      context: .
+      dockerfile: caddy/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - rmm-server
+      - console
+    ports:
+      - "${RMM_HTTP_PORT:-80}:80/tcp"
+      - "${RMM_HTTPS_PORT:-443}:443/tcp"
+    environment:
+      RMM_CONSOLE_HOST: console.${RMM_DOMAIN:?RMM_DOMAIN manquant}
+      RMM_AGENTS_HOST: agents.${RMM_DOMAIN:?RMM_DOMAIN manquant}
+      # S14, première application. Liste vide = non restreint (comme la console).
+      RMM_PROXY_ALLOWED_IPS: ${RMM_CONSOLE_ALLOWED_CIDRS:-0.0.0.0/0 ::/0}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificats ACME (ou autorité interne) et état de Caddy.
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      rmm:
+        ipv4_address: ${RMM_NETWORK_PREFIX:-172.30.0}.10
+
+networks:
+  rmm:
+    ipam:
+      config:
+        - subnet: ${RMM_NETWORK_PREFIX:-172.30.0}.0/24
+
+volumes:
+  db-data:
+  server-data:
+  caddy-data:
+  caddy-config:

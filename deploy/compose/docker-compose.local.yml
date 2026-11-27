@@ -1,0 +1,47 @@
+# Surcharge du MODE LOCAL DE TEST (poste de développement, Mac avec Docker Desktop) — JAMAIS en production.
+#
+#   cp .env.local.example .env && ./generate-secrets.sh
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml --profile seed run --rm console-seed
+#
+# - Noms en *.localhost (RMM_DOMAIN=rmm.localhost) : console.rmm.localhost se résout sur le poste sans
+#   DNS, et Caddy lui délivre un certificat de son AUTORITÉ INTERNE (aucun ACME, aucun tiers).
+# - Une VM (QEMU/UTM, réseau « user ») joint l'hôte par 10.0.2.2. Deux façons pour l'agent :
+#     1. par le proxy, en passage TCP aiguillé sur le SNI (le chemin de production) : dans la VM, ligne
+#        `10.0.2.2 agents.rmm.localhost` dans C:\Windows\System32\drivers\etc\hosts, puis
+#        --server-url wss://agents.rmm.localhost/agent ;
+#     2. en direct sur l'écouteur agents publié ci-dessous : --server-url wss://10.0.2.2:8443/agent
+#        (sans SNI : une adresse IP n'en porte pas, le proxy ne pourrait pas l'aiguiller).
+#   Dans les deux cas l'empreinte à épingler est celle de
+#     docker compose … exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
+# - `console-seed` (profil `seed`) : comptes et organisations de DÉVELOPPEMENT (apps/console/README.md),
+#   mot de passe commun RMM_SEED_PASSWORD. Le script refuse NODE_ENV=production : on le lance ici en
+#   `development`, ce qui n'a de sens que sur une base jetable.
+
+services:
+  rmm-server:
+    environment:
+      RMM_AGENT_TLS_HOSTNAMES: agents.${RMM_DOMAIN:-rmm.localhost},10.0.2.2,localhost
+      RMM_LOG: ${RMM_LOG:-info,rmm_server_gateway=debug}
+    ports:
+      # Écouteur agents en direct (accès 2 ci-dessus). Jamais l'écouteur opérateur.
+      - "${RMM_AGENT_DIRECT_PORT:-8443}:8443/tcp"
+
+  console-seed:
+    image: ${RMM_CONSOLE_IMAGE:-rmm-console:local}
+    profiles: ["seed"]
+    command: ["db:seed"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+      console-migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: "postgres://rmm:${RMM_DB_PASSWORD:?RMM_DB_PASSWORD manquant}@db:5432/rmm"
+      BETTER_AUTH_URL: https://console.${RMM_DOMAIN:-rmm.localhost}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET manquant}
+      RMM_SEED_PASSWORD: ${RMM_SEED_PASSWORD:?RMM_SEED_PASSWORD manquant (mode local)}
+    networks:
+      - rmm

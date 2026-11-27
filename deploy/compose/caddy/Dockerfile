@@ -1,0 +1,101 @@
+# syntax=docker/dockerfile:1.7
+#
+# Caddy avec le module layer4 (github.com/mholt/caddy-l4) : il aiguille agents.<domaine> en passage TCP
+# (sans terminaison TLS) vers rmm-server, ce que le Caddy standard ne sait pas faire. Le binaire est
+# compilé en croisé par Go sur la plateforme de l'hôte : linux/amd64 et linux/arm64 sans émulation.
+#
+# Contexte de construction : deploy/compose (docker-compose.yml le construit lui-même).
+#
+#   docker buildx build -f deploy/compose/caddy/Dockerfile deploy/compose                  # image (runtime)
+#   docker buildx build -f deploy/compose/caddy/Dockerfile --target check deploy/compose    # vérifications
+#
+# La cible `check` valide le Caddyfile (`caddy validate`, réglages de production puis locaux), essaie
+# son comportement sur 127.0.0.1 (test-proxy.sh), et vérifie docker-compose.yml et sa surcharge locale
+# (`docker compose config`, sans démon Docker).
+
+ARG CADDY_VERSION=2.11.9
+ARG CADDY_L4_VERSION=v0.1.3
+
+FROM --platform=$BUILDPLATFORM caddy:2.11.9-builder@sha256:cda07fe9d82728c7ac44d844306d435e98131423dc7b114f05a8a8ecfff94707 AS builder
+ARG CADDY_VERSION
+ARG CADDY_L4_VERSION
+ARG TARGETOS
+ARG TARGETARCH
+# GOTOOLCHAIN=auto : caddy-l4 peut demander un Go plus récent que celui de l'image (téléchargé en 443).
+RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} CGO_ENABLED=0 GOTOOLCHAIN=auto \
+    xcaddy build "v${CADDY_VERSION}" \
+      --with "github.com/mholt/caddy-l4@${CADDY_L4_VERSION}" \
+      --output /out/caddy \
+ && ls -l /out/caddy
+
+FROM caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b AS runtime
+COPY --from=builder /out/caddy /usr/bin/caddy
+COPY caddy/Caddyfile /etc/caddy/Caddyfile
+
+# --- Vérifications (cible `check`, construite par .seve/workflows/images.yml) -----------------------
+
+# Le Caddyfile se charge et ses modules se provisionnent (layer4 compris), avec les réglages de
+# production puis ceux du mode local. L'image elle-même sert : construire `check` pour la plateforme de
+# l'hôte (linux/amd64 sur les runners), sans quoi ce RUN demanderait une émulation.
+FROM runtime AS check-caddy
+RUN caddy version && caddy list-modules | grep -E '^layer4\.handlers\.proxy$'
+RUN set -eu; \
+    RMM_CONSOLE_HOST=console.example.com RMM_AGENTS_HOST=agents.example.com \
+    RMM_PROXY_ALLOWED_IPS="203.0.113.0/24 2001:db8::/32" \
+      caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; \
+    RMM_CONSOLE_HOST=console.rmm.localhost RMM_AGENTS_HOST=agents.rmm.localhost \
+    RMM_PROXY_ALLOWED_IPS="0.0.0.0/0 ::/0" \
+      caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; \
+    RMM_CONSOLE_HOST=console.example.com RMM_AGENTS_HOST=agents.example.com \
+    RMM_PROXY_ALLOWED_IPS="0.0.0.0/0 ::/0" \
+      caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile --pretty > /tmp/caddy.json; \
+    grep -q '"layer4"' /tmp/caddy.json; \
+    grep -q 'tcp/rmm-server:8443' /tmp/caddy.json; \
+    echo ok > /caddy-ok
+# Comportement réel du Caddyfile sur 127.0.0.1 (passage TCP des agents, routes, X-Forwarded-For, liste
+# d'IP) : voir test-proxy.sh. openssl et curl ne servent qu'à cet essai (pas dans l'image publiée).
+RUN apk add --no-cache openssl curl
+COPY caddy/test-proxy.sh /usr/local/bin/test-proxy.sh
+RUN sh /usr/local/bin/test-proxy.sh
+
+# docker-compose.yml (et la surcharge locale) avec .env.example : syntaxe, interpolation, références.
+FROM --platform=$BUILDPLATFORM docker:29.10.1-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25 AS check-compose
+WORKDIR /repo/deploy/compose
+COPY . ./
+# Contextes de construction référencés par docker-compose.yml (vides ici : seule la syntaxe compte).
+RUN mkdir -p /repo/build/server /repo/build/console \
+ && touch /repo/build/server/Dockerfile /repo/build/console/Dockerfile
+# Secrets vides des modèles remplacés par des valeurs factices (les `${…:?}` refusent une valeur vide).
+RUN set -eu; \
+    docker compose version; \
+    fill() { sed -E 's/^(POSTGRES_SUPERUSER_PASSWORD|RMM_DB_PASSWORD|BETTER_AUTH_SECRET|RMM_SEED_PASSWORD)=$/\1=valeur-factice-de-verification-0000000000000000/' "$1" > .env; }; \
+    fill .env.example; \
+    docker compose -f docker-compose.yml config --quiet; \
+    docker compose -f docker-compose.yml config --services | sort | tee /tmp/services; \
+    for service in caddy console console-migrate db rmm-server; do \
+      grep -qx "$service" /tmp/services || { echo "service manquant : $service" >&2; exit 1; }; \
+    done; \
+    docker compose -f docker-compose.yml config | grep -q 'RMM_TRUSTED_PROXIES: 172.30.0.10/32'; \
+    if docker compose -f docker-compose.yml config | grep -q 'published: "8443"'; then \
+      echo "la production ne doit publier que 80 et 443" >&2; exit 1; \
+    fi; \
+    docker compose -f docker-compose.yml config | grep -q 'RMM_CONSOLE_JWKS_URL: http://console:3000/api/auth/jwks'; \
+    docker compose -f docker-compose.yml config | grep -q 'RMM_JWT_ISSUER: https://console.example.com$'; \
+    docker compose -f docker-compose.yml config | grep -q 'RMM_AGENT_PUBLIC_URL: wss://agents.example.com/agent'; \
+    docker compose -f docker-compose.yml config | grep -q 'RMM_CONSOLE_ALLOWED_CIDRS: ""'; \
+    RMM_CONSOLE_ALLOWED_CIDRS="203.0.113.0/24 2001:db8::/32" docker compose -f docker-compose.yml config \
+      | grep -q 'RMM_CONSOLE_ALLOWED_CIDRS: 203.0.113.0/24 2001:db8::/32 172.30.0.30/32'; \
+    RMM_CONSOLE_ALLOWED_CIDRS="203.0.113.0/24 2001:db8::/32" docker compose -f docker-compose.yml config \
+      | grep -q 'RMM_PROXY_ALLOWED_IPS: 203.0.113.0/24 2001:db8::/32$'; \
+    fill .env.local.example; \
+    docker compose -f docker-compose.yml -f docker-compose.local.yml --profile seed config --quiet; \
+    docker compose -f docker-compose.yml -f docker-compose.local.yml --profile seed config --services | grep -qx console-seed; \
+    rm .env; \
+    echo ok > /compose-ok
+
+FROM scratch AS check
+COPY --from=check-caddy /caddy-ok /
+COPY --from=check-compose /compose-ok /
+
+# Image par défaut (dernière étape) : Caddy avec layer4.
+FROM runtime
