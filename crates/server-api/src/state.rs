@@ -1,5 +1,5 @@
 //! État partagé des gestionnaires : base, vérificateur de jetons, passerelle des agents, relais,
-//! configuration.
+//! dépôt de paquets, configuration.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use rmm_server_auth::{AuthError, Claims, JwksFetcher, JwksVerifier};
 use rmm_server_core::ip::TrustedProxies;
+use rmm_server_core::store::PackageStore;
 use rmm_server_core::{AgentHub, Database};
 use rmm_server_relay::Relay;
 
@@ -53,12 +54,23 @@ impl Default for ApiConfig {
     }
 }
 
+/// Dépôt de paquets (lot 5) : où écrire les fichiers reçus, et leurs limites.
+#[derive(Debug, Clone)]
+pub struct PackageRepository {
+    pub store: PackageStore,
+    /// Taille maximale d'un fichier.
+    pub max_file_bytes: u64,
+    /// Quota par organisation (versions non retirées).
+    pub quota_bytes: u64,
+}
+
 /// État de l'API. Clonable à faible coût.
 #[derive(Clone)]
 pub struct ApiState {
     inner: Arc<Inner>,
 }
 
+#[derive(Clone)]
 struct Inner {
     db: Database,
     verifier: Arc<dyn TokenVerifier>,
@@ -66,6 +78,7 @@ struct Inner {
     trusted_proxies: TrustedProxies,
     config: ApiConfig,
     relay: Relay,
+    packages: Option<PackageRepository>,
 }
 
 impl ApiState {
@@ -87,23 +100,32 @@ impl ApiState {
                 trusted_proxies,
                 config,
                 relay,
+                packages: None,
             }),
         }
     }
 
     /// Remplace le relais des sessions interactives (terminal).
     pub fn with_relay(self, relay: Relay) -> Self {
-        let inner = &self.inner;
+        let mut inner = (*self.inner).clone();
+        inner.relay = relay;
         Self {
-            inner: Arc::new(Inner {
-                db: inner.db.clone(),
-                verifier: Arc::clone(&inner.verifier),
-                hub: Arc::clone(&inner.hub),
-                trusted_proxies: inner.trusted_proxies.clone(),
-                config: inner.config.clone(),
-                relay,
-            }),
+            inner: Arc::new(inner),
         }
+    }
+
+    /// Branche le dépôt de paquets (lot 5). Sans lui, le dépôt de fichiers répond `503`.
+    pub fn with_packages(self, packages: PackageRepository) -> Self {
+        let mut inner = (*self.inner).clone();
+        inner.packages = Some(packages);
+        Self {
+            inner: Arc::new(inner),
+        }
+    }
+
+    /// Dépôt de paquets, s'il est branché.
+    pub fn packages(&self) -> Option<&PackageRepository> {
+        self.inner.packages.as_ref()
     }
 
     /// Relais des sessions interactives.

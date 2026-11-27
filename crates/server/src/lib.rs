@@ -28,7 +28,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
-use rmm_server_api::{ApiConfig, ApiState};
+use rmm_server_api::{ApiConfig, ApiState, PackageRepository};
 use rmm_server_auth::{HttpJwksFetcher, JwksVerifier, VerifierConfig};
 use rmm_server_core::Database;
 use rmm_server_core::store::PackageStore;
@@ -189,7 +189,12 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
                     config.core.trusted_proxies.clone(),
                     api_config,
                 )
-                .with_relay(relay.clone()),
+                .with_relay(relay.clone())
+                .with_packages(PackageRepository {
+                    store: store.clone(),
+                    max_file_bytes: config.packages.max_file_bytes,
+                    quota_bytes: config.packages.quota_bytes,
+                }),
             )
         }
         None => {

@@ -19,6 +19,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/deployments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Déploiements de l'organisation, du plus récent au plus ancien. */
+        get: operations["list_deployments"];
+        put?: never;
+        /**
+         * Déploie une version de paquet sur des machines ou un groupe (audité). Le planificateur le
+         *     démarre à `start_at`, dans la fenêtre de maintenance s'il en a une.
+         */
+        post: operations["create_deployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deployments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'un déploiement, avec le décompte des machines par état. */
+        get: operations["get_deployment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deployments/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Annule un déploiement actif : les machines en attente ne recevront rien ; une installation en
+         *     cours sur un poste n'est pas interrompue (audité).
+         */
+        post: operations["cancel_deployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deployments/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Journal d'exécution du déploiement, dans l'ordre. */
+        get: operations["list_deployment_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deployments/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Relance (lot 5 critère 2) : seules les machines en échec ou hors ligne repartent ; celles qui
+         *     ont réussi ne sont pas réinstallées (audité).
+         */
+        post: operations["retry_deployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deployments/{id}/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** État par machine (lot 5 critère 1) : état, code de retour, dates, fin du journal. */
+        get: operations["list_deployment_targets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/enrollment-tokens": {
         parameters: {
             query?: never;
@@ -433,6 +545,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/machines/{id}/windows-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Correctifs en attente d'une machine, au dernier relevé (sans interroger l'agent). */
+        get: operations["get_windows_updates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/machines/{id}/windows-updates/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Interroge l'agent (recherche Windows Update, jusqu'à 5 minutes) et remplace le relevé des
+         *     correctifs en attente (audité). `409 machine_offline` si la machine n'est pas connectée.
+         */
+        post: operations["refresh_windows_updates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/maintenance-windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fenêtres de maintenance de l'organisation. */
+        get: operations["list_maintenance_windows"];
+        put?: never;
+        /** Crée une fenêtre de maintenance (audité). */
+        post: operations["create_maintenance_window"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/maintenance-windows/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'une fenêtre, avec sa prochaine ouverture. */
+        get: operations["get_maintenance_window"];
+        put?: never;
+        post?: never;
+        /** Supprime une fenêtre (audité ; `409` tant qu'un déploiement actif s'y rattache). */
+        delete: operations["delete_maintenance_window"];
+        options?: never;
+        head?: never;
+        /** Modifie une fenêtre (audité). Les déploiements qui s'y rattachent suivent la nouvelle règle. */
+        patch: operations["update_maintenance_window"];
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -444,6 +630,103 @@ export interface paths {
         get: operations["get_me"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/package-versions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'une version. */
+        get: operations["get_package_version"];
+        put?: never;
+        post?: never;
+        /** Retire une version (suppression logique ; `409` si un déploiement actif l'utilise). */
+        delete: operations["retire_package_version"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/package-versions/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Dépose le fichier d'une version MSI ou EXE, **en flux** (`application/octet-stream`). Le
+         *     serveur calcule taille et SHA-256 ; la version devient installable. Refusé : `413` au-delà de la
+         *     taille maximale, `409` si le quota est dépassé ou si la version a déjà son fichier.
+         */
+        put: operations["upload_package_file"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Paquets du dépôt (les retirés sur demande). */
+        get: operations["list_packages"];
+        put?: never;
+        /** Ajoute un paquet au dépôt (audité). */
+        post: operations["create_package"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/packages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Paquet et ses versions. */
+        get: operations["get_package"];
+        put?: never;
+        post?: never;
+        /**
+         * Retire un paquet et ses versions du dépôt (suppression **logique**, lot 5 critère 6) :
+         *     l'historique des déploiements garde nom, version et empreinte. Refusé (`409`) tant qu'un
+         *     déploiement actif l'utilise.
+         */
+        delete: operations["retire_package"];
+        options?: never;
+        head?: never;
+        /** Renomme ou redécrit un paquet encore au dépôt (audité). */
+        patch: operations["update_package"];
+        trace?: never;
+    };
+    "/packages/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ajoute une version à un paquet (audité). MSI et EXE : déposer ensuite le fichier. */
+        post: operations["create_package_version"];
         delete?: never;
         options?: never;
         head?: never;
@@ -545,6 +828,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/windows-update-deployments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Déclenche l'installation de correctifs Windows (lot 5 critère 4), sur des machines ou un
+         *     groupe, tout de suite ou dans une fenêtre (audité : `windows_updates.install`).
+         */
+        post: operations["create_updates_deployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -604,6 +907,114 @@ export interface components {
             dispatched: string[];
             execution: components["schemas"]["ExecutionDto"];
             offline: string[];
+        };
+        /** @description Paquet déployé, tel qu'il était à la création (gardé même s'il est retiré du dépôt). */
+        DeployedPackageDto: {
+            kind: components["schemas"]["PackageKindDto"];
+            name: string;
+            sha256?: string | null;
+            version: string;
+        };
+        DeploymentDto: {
+            /** Format: date-time */
+            cancelled_at?: string | null;
+            counts: components["schemas"]["TargetCountsDto"];
+            /** Format: date-time */
+            created_at: string;
+            created_by: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["DeploymentKindDto"];
+            /** Format: uuid */
+            maintenance_window_id?: string | null;
+            /** Format: int32 */
+            max_attempts: number;
+            /** Format: int32 */
+            max_concurrency: number;
+            name: string;
+            package?: null | components["schemas"]["DeployedPackageDto"];
+            /** Format: uuid */
+            package_version_id?: string | null;
+            /** Format: date-time */
+            start_at: string;
+            status: components["schemas"]["DeploymentStatusDto"];
+            /** Format: uuid */
+            target_group_id?: string | null;
+            /** Format: int32 */
+            timeout_secs: number;
+            /** @description Correctifs nommés ; vide : tous ceux en attente sur chaque machine. */
+            update_ids: string[];
+        };
+        /** @description Entrée du journal d'exécution. */
+        DeploymentEventDto: {
+            /** Format: int64 */
+            id: number;
+            /**
+             * @description `created`, `dispatched`, `send_failed`, `succeeded`, `failed`, `failed_retry`, `expired`,
+             *     `retried`, `cancelled`, `completed`.
+             */
+            kind: string;
+            /** Format: uuid */
+            machine_id?: string | null;
+            message: string;
+            /** Format: date-time */
+            occurred_at: string;
+        };
+        DeploymentEventPageDto: {
+            items: components["schemas"]["DeploymentEventDto"][];
+            /**
+             * Format: int64
+             * @description Décalage de la page suivante, absent sur la dernière page.
+             */
+            next_offset?: number | null;
+        };
+        /** @enum {string} */
+        DeploymentKindDto: "package" | "windows_updates";
+        DeploymentPageDto: {
+            items: components["schemas"]["DeploymentDto"][];
+            /**
+             * Format: int64
+             * @description Décalage de la page suivante, absent sur la dernière page.
+             */
+            next_offset?: number | null;
+        };
+        /** @enum {string} */
+        DeploymentStatusDto: "scheduled" | "running" | "completed" | "cancelled";
+        /** @description État d'une machine dans un déploiement (lot 5 critère 1 : état, code de retour, date). */
+        DeploymentTargetDto: {
+            /** Format: int32 */
+            attempts: number;
+            /** Format: date-time */
+            dispatched_at?: string | null;
+            /** Format: int32 */
+            exit_code?: number | null;
+            failure_reason?: string | null;
+            /** Format: date-time */
+            finished_at?: string | null;
+            hostname: string;
+            /** @description Fin du journal de l'installeur. */
+            log_tail: string;
+            /** Format: uuid */
+            machine_id: string;
+            /** @description Étape rapportée par l'agent : `downloading`, `verifying`, `installing`. */
+            stage?: string | null;
+            /** Format: date-time */
+            started_at?: string | null;
+            status: components["schemas"]["TargetStatusDto"];
+            /** @description Résultat par correctif (correctifs Windows), tel que rapporté par l'agent. */
+            update_results?: Record<string, never> | null;
+        };
+        DeploymentTargetPageDto: {
+            items: components["schemas"]["DeploymentTargetDto"][];
+            /**
+             * Format: int64
+             * @description Décalage de la page suivante, absent sur la dernière page.
+             */
+            next_offset?: number | null;
         };
         DiskDto: {
             file_system?: string | null;
@@ -917,6 +1328,43 @@ export interface components {
         };
         /** @enum {string} */
         MachineStatusDto: "online" | "offline";
+        MaintenanceWindowDto: {
+            /** Format: date-time */
+            created_at: string;
+            created_by: string;
+            days: components["schemas"]["WeekdayDto"][];
+            /** Format: int32 */
+            duration_minutes: number;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * Format: date-time
+             * @description Prochaine ouverture (en cours ou à venir), si elle se calcule.
+             */
+            next_opening_at?: string | null;
+            /** @description Heure locale d'ouverture, `HH:MM`. */
+            start_time: string;
+            /** @description Fuseau horaire IANA (`Europe/Paris`) dans lequel s'entendent les heures. */
+            timezone: string;
+        };
+        MaintenanceWindowPageDto: {
+            items: components["schemas"]["MaintenanceWindowDto"][];
+            /**
+             * Format: int64
+             * @description Décalage de la page suivante, absent sur la dernière page.
+             */
+            next_offset?: number | null;
+        };
+        /** @description Modification d'une fenêtre : seuls les champs présents changent. */
+        MaintenanceWindowPatchDto: {
+            days?: components["schemas"]["WeekdayDto"][] | null;
+            /** Format: int32 */
+            duration_minutes?: number | null;
+            name?: string | null;
+            start_time?: string | null;
+            timezone?: string | null;
+        };
         /** @description Contexte de la requête courante. */
         MeDto: {
             /** @description Capacités accordées par le rôle dans l'organisation active. */
@@ -937,6 +1385,45 @@ export interface components {
             addresses: string[];
             mac_address?: string | null;
             name: string;
+        };
+        /**
+         * @description Déploiement d'un paquet. Cible : `machine_ids` **ou** `group_id` (machines actives du groupe à
+         *     la création).
+         */
+        NewDeploymentDto: {
+            /**
+             * Format: date-time
+             * @description Échéance ; absente : début + 7 jours.
+             */
+            expires_at?: string | null;
+            /** Format: uuid */
+            group_id?: string | null;
+            machine_ids?: string[] | null;
+            /** Format: uuid */
+            maintenance_window_id?: string | null;
+            /**
+             * Format: int32
+             * @description Tentatives automatiques par machine (1 à 10, 1 par défaut).
+             */
+            max_attempts?: number | null;
+            /**
+             * Format: int32
+             * @description Installations simultanées au plus (1 à 1000, 10 par défaut).
+             */
+            max_concurrency?: number | null;
+            name: string;
+            /** Format: uuid */
+            package_version_id: string;
+            /**
+             * Format: date-time
+             * @description Début programmé (RFC 3339) ; absent : tout de suite.
+             */
+            start_at?: string | null;
+            /**
+             * Format: int32
+             * @description Délai d'installation ; absent : celui de la version.
+             */
+            timeout_secs?: number | null;
         };
         NewEnrollmentTokenDto: {
             /** Format: uuid */
@@ -989,6 +1476,42 @@ export interface components {
             expires_at?: string | null;
             label: string;
         };
+        NewMaintenanceWindowDto: {
+            days: components["schemas"]["WeekdayDto"][];
+            /**
+             * Format: int32
+             * @description Durée en minutes (1 à 1440) ; la fenêtre peut passer minuit.
+             */
+            duration_minutes: number;
+            name: string;
+            /** @description Heure locale d'ouverture, `HH:MM`. */
+            start_time: string;
+            /** @description Fuseau horaire IANA, obligatoire : « 22 h » n'a de sens que dans un fuseau. */
+            timezone: string;
+        };
+        NewPackageDto: {
+            description?: string;
+            name: string;
+        };
+        /**
+         * @description Nouvelle version. MSI et EXE : le fichier se dépose ensuite (`PUT /package-versions/{id}/file`).
+         *     winget : `winget_id` exact (ex. `7zip.7zip`), `winget_version` facultative.
+         */
+        NewPackageVersionDto: {
+            /** @description Arguments de l'installeur (EXE silencieux : par exemple `/S`). */
+            install_args?: string[];
+            kind: components["schemas"]["PackageKindDto"];
+            /** @description Vide : 0 et 3010. */
+            success_exit_codes?: number[];
+            /**
+             * Format: int32
+             * @description Délai d'installation en secondes (3600 par défaut).
+             */
+            timeout_secs?: number | null;
+            version: string;
+            winget_id?: string | null;
+            winget_version?: string | null;
+        };
         NewScriptDto: {
             body: string;
             description?: string;
@@ -1012,6 +1535,29 @@ export interface components {
             /** @description Interpréteur : `powershell` ou `cmd` sous Windows, `sh` ou `bash` sous Linux. */
             shell: components["schemas"]["ShellDto"];
         };
+        /**
+         * @description Installation de correctifs Windows (lot 5 critère 4). `update_ids` vide : tous les correctifs
+         *     en attente relevés sur chaque machine au moment de l'envoi.
+         */
+        NewUpdatesDeploymentDto: {
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** Format: uuid */
+            group_id?: string | null;
+            machine_ids?: string[] | null;
+            /** Format: uuid */
+            maintenance_window_id?: string | null;
+            /** Format: int32 */
+            max_attempts?: number | null;
+            /** Format: int32 */
+            max_concurrency?: number | null;
+            name: string;
+            /** Format: date-time */
+            start_at?: string | null;
+            /** Format: int32 */
+            timeout_secs?: number | null;
+            update_ids?: string[];
+        };
         /** @enum {string} */
         OsFamilyDto: "windows" | "linux" | "macos";
         OsInfoDto: {
@@ -1025,8 +1571,100 @@ export interface components {
         OutcomeDto: "success" | "failure" | "denied";
         /** @enum {string} */
         OutputStreamDto: "stdout" | "stderr";
+        /** @description Paquet et ses versions (200 plus récentes). */
+        PackageDetailDto: {
+            package: components["schemas"]["PackageDto"];
+            versions: components["schemas"]["PackageVersionDto"][];
+        };
+        PackageDto: {
+            /** Format: date-time */
+            created_at: string;
+            created_by: string;
+            description: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * Format: date-time
+             * @description Présente si le paquet est retiré du dépôt (l'historique des déploiements le cite encore).
+             */
+            retired_at?: string | null;
+        };
+        /**
+         * Format: binary
+         * @description Contenu brut du fichier (`application/octet-stream`), envoyé en flux.
+         */
+        PackageFileBody: string;
+        /**
+         * @description Type d'installation (ADR 0005 : winget, pas de Chocolatey).
+         * @enum {string}
+         */
+        PackageKindDto: "msi" | "exe" | "winget";
+        PackagePageDto: {
+            items: components["schemas"]["PackageDto"][];
+            /**
+             * Format: int64
+             * @description Décalage de la page suivante, absent sur la dernière page.
+             */
+            next_offset?: number | null;
+        };
+        /** @description Modification d'un paquet : seuls les champs présents changent. */
+        PackagePatchDto: {
+            description?: string | null;
+            name?: string | null;
+        };
+        PackageVersionDto: {
+            /** Format: date-time */
+            created_at: string;
+            created_by: string;
+            /** @description Nom d'origine du fichier déposé (MSI, EXE). */
+            file_name?: string | null;
+            /** Format: uuid */
+            id: string;
+            install_args: string[];
+            kind: components["schemas"]["PackageKindDto"];
+            /** Format: uuid */
+            package_id: string;
+            /** @description Installable : non retirée, et fichier déposé si son type en demande un. */
+            ready: boolean;
+            /** Format: date-time */
+            retired_at?: string | null;
+            /** @description SHA-256 du fichier, calculé par le serveur (hexadécimal). */
+            sha256?: string | null;
+            /** Format: int64 */
+            size_bytes?: number | null;
+            /** @description Codes de retour tenus pour un succès (3010 : succès, redémarrage requis). */
+            success_exit_codes: number[];
+            /** Format: int32 */
+            timeout_secs: number;
+            /** Format: date-time */
+            uploaded_at?: string | null;
+            version: string;
+            winget_id?: string | null;
+            winget_version?: string | null;
+        };
+        /** @description Correctifs en attente d'une machine, au dernier relevé. */
+        PendingUpdatesDto: {
+            /**
+             * Format: date-time
+             * @description Date du relevé ; absente si la machine n'a jamais été interrogée.
+             */
+            collected_at?: string | null;
+            /** Format: uuid */
+            machine_id: string;
+            updates: components["schemas"]["WindowsUpdateDto"][];
+        };
         /** @enum {string} */
         ResultStatusDto: "pending" | "running" | "completed" | "timed_out" | "cancelled" | "failed" | "offline";
+        /** @description Résultat d'une relance. */
+        RetriedDeploymentDto: {
+            deployment: components["schemas"]["DeploymentDto"];
+            /**
+             * Format: int32
+             * @description Machines relancées (en échec ou hors ligne) ; celles qui ont réussi ne sont pas touchées.
+             */
+            retried: number;
+        };
         /**
          * @description Rôle dans l'organisation active.
          * @enum {string}
@@ -1093,6 +1731,30 @@ export interface components {
              */
             next_offset?: number | null;
         };
+        /** @description Machines par état. */
+        TargetCountsDto: {
+            /** Format: int32 */
+            cancelled: number;
+            /** Format: int32 */
+            failed: number;
+            /** Format: int32 */
+            offline: number;
+            /** Format: int32 */
+            pending: number;
+            /** Format: int32 */
+            running: number;
+            /** Format: int32 */
+            succeeded: number;
+            /** Format: int32 */
+            succeeded_reboot_required: number;
+            /** Format: int32 */
+            total: number;
+        };
+        /**
+         * @description État d'installation sur une machine.
+         * @enum {string}
+         */
+        TargetStatusDto: "pending" | "running" | "succeeded" | "succeeded_reboot_required" | "failed" | "offline" | "cancelled";
         /** @description Session de terminal ouverte : l'ordre d'ouverture est parti vers l'agent. */
         TerminalSessionDto: {
             context: components["schemas"]["ExecContextDto"];
@@ -1129,6 +1791,24 @@ export interface components {
             subprotocol: string;
             /** @description Jeton à usage unique de la jambe spectateur, lié à cette session. */
             token: string;
+        };
+        /**
+         * @description Jour de la semaine.
+         * @enum {string}
+         */
+        WeekdayDto: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+        WindowsUpdateDto: {
+            classification?: string | null;
+            is_downloaded: boolean;
+            kb_article_ids: string[];
+            reboot_required: boolean;
+            /** Format: int32 */
+            revision: number;
+            severity?: string | null;
+            /** Format: int64 */
+            size_bytes?: number | null;
+            title: string;
+            update_id: string;
         };
     };
     responses: never;
@@ -1170,6 +1850,255 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_deployments: {
+        parameters: {
+            query?: {
+                /** @description 1 à 200, 50 par défaut. */
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentPageDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_deployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDeploymentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_deployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    cancel_deployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_deployment_events: {
+        parameters: {
+            query?: {
+                /** @description 1 à 200, 50 par défaut. */
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentEventPageDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    retry_deployment: {
+        parameters: {
+            query?: {
+                expires_at?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetriedDeploymentDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_deployment_targets: {
+        parameters: {
+            query?: {
+                /** @description 1 à 200, 50 par défaut. */
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentTargetPageDto"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2311,6 +3240,263 @@ export interface operations {
             };
         };
     };
+    get_windows_updates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingUpdatesDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    refresh_windows_updates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingUpdatesDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_maintenance_windows: {
+        parameters: {
+            query?: {
+                /** @description 1 à 200, 50 par défaut. */
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceWindowPageDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_maintenance_window: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewMaintenanceWindowDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceWindowDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_maintenance_window: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceWindowDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_maintenance_window: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_maintenance_window: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceWindowPatchDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceWindowDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_me: {
         parameters: {
             query?: never;
@@ -2337,6 +3523,363 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_package_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageVersionDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    retire_package_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    upload_package_file: {
+        parameters: {
+            query: {
+                /** @description Nom d'origine du fichier (sans chemin), ex. `setup.msi`. */
+                file_name: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": components["schemas"]["PackageFileBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageVersionDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_packages: {
+        parameters: {
+            query?: {
+                /** @description Inclure les paquets retirés (exclus par défaut). */
+                include_retired?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackagePageDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_package: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPackageDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_package: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageDetailDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    retire_package: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_package: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackagePatchDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_package_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPackageVersionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageVersionDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2614,6 +4157,45 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_updates_deployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewUpdatesDeploymentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentDto"];
+                };
+            };
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

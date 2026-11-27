@@ -99,6 +99,8 @@ pub mod need {
         ManageEnrollment => Some(Capability::ManageEnrollment);
         ManageIpAllowlist => Some(Capability::ManageIpAllowlist);
         ViewAudit => Some(Capability::ViewAudit);
+        ManagePackages => Some(Capability::ManagePackages);
+        InstallPatches => Some(Capability::InstallPatches);
     }
 }
 

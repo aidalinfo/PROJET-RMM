@@ -14,6 +14,7 @@
 
 pub mod auth;
 pub mod dto;
+pub mod dto_lot5;
 pub mod error;
 mod routes;
 pub mod state;
@@ -26,7 +27,7 @@ use utoipa_axum::routes;
 
 pub use error::{ApiError, ErrorBody};
 pub use rmm_server_relay as relay;
-pub use state::{ApiConfig, ApiState, TokenVerifier};
+pub use state::{ApiConfig, ApiState, PackageRepository, TokenVerifier};
 
 #[derive(OpenApi)]
 #[openapi(
@@ -62,7 +63,9 @@ impl Modify for BearerAuth {
 
 fn api_router() -> OpenApiRouter<ApiState> {
     use routes::{audit, enrollment, eventlogs, executions, groups, ip_allowlist, machines, me};
-    use routes::{scripts, software, terminal};
+    use routes::{
+        deployments, maintenance, packages, scripts, software, terminal, windows_updates,
+    };
     OpenApiRouter::with_openapi(ApiDoc::openapi())
         .routes(routes!(me::get_me))
         .routes(routes!(machines::list_machines))
@@ -112,6 +115,40 @@ fn api_router() -> OpenApiRouter<ApiState> {
             ip_allowlist::update_ip_entry,
             ip_allowlist::delete_ip_entry
         ))
+        // Lot 5 : dépôt de paquets, fenêtres, déploiements, correctifs Windows.
+        .routes(routes!(packages::list_packages, packages::create_package))
+        .routes(routes!(
+            packages::get_package,
+            packages::update_package,
+            packages::retire_package
+        ))
+        .routes(routes!(packages::create_package_version))
+        .routes(routes!(
+            packages::get_package_version,
+            packages::retire_package_version
+        ))
+        .routes(routes!(packages::upload_package_file))
+        .routes(routes!(
+            maintenance::list_maintenance_windows,
+            maintenance::create_maintenance_window
+        ))
+        .routes(routes!(
+            maintenance::get_maintenance_window,
+            maintenance::update_maintenance_window,
+            maintenance::delete_maintenance_window
+        ))
+        .routes(routes!(
+            deployments::list_deployments,
+            deployments::create_deployment
+        ))
+        .routes(routes!(deployments::create_updates_deployment))
+        .routes(routes!(deployments::get_deployment))
+        .routes(routes!(deployments::list_deployment_targets))
+        .routes(routes!(deployments::list_deployment_events))
+        .routes(routes!(deployments::retry_deployment))
+        .routes(routes!(deployments::cancel_deployment))
+        .routes(routes!(windows_updates::get_windows_updates))
+        .routes(routes!(windows_updates::refresh_windows_updates))
 }
 
 /// Routeur de l'API, à monter sous `/api/v1` sur l'écouteur opérateur.

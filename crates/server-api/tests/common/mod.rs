@@ -30,13 +30,15 @@ use rmm_protocol::handshake::{AgentInfo, Arch, OsFamily};
 use rmm_protocol::ids::AgentId;
 use rmm_protocol::inventory::Inventory;
 use rmm_protocol::messages::{AgentMessage, ServerMessage};
-use rmm_server_api::{ApiConfig, ApiState};
+use rmm_protocol::package::WindowsUpdate;
+use rmm_server_api::{ApiConfig, ApiState, PackageRepository};
 use rmm_server_auth::{JwksVerifier, StaticJwks, VerifierConfig};
 use rmm_server_core::hub::ReplyFuture;
 use rmm_server_core::ip::TrustedProxies;
 use rmm_server_core::repo::enrollment::NewEnrollmentToken;
 use rmm_server_core::repo::groups::{ConsentMode, MachineGroup};
 use rmm_server_core::repo::machines::{Machine, MachineStatus};
+use rmm_server_core::store::PackageStore;
 use rmm_server_core::{
     AgentEvent, AgentHub, Database, DatabaseConfig, DispatchError, OrgId, OrgScope,
 };
@@ -53,6 +55,10 @@ pub const AUD: &str = "rmm-server";
 pub const PEER: &str = "203.0.113.10";
 /// Proxy inverse déclaré de confiance dans [`app_with_proxy`].
 pub const PROXY: &str = "10.0.0.10";
+/// Taille maximale d'un fichier de paquet dans les tests.
+pub const MAX_PACKAGE_FILE: u64 = 64 * 1024;
+/// Quota du dépôt de paquets par organisation dans les tests.
+pub const PACKAGE_QUOTA: u64 = 100 * 1024;
 
 pub async fn database() -> Database {
     let url = std::env::var("DATABASE_URL").expect(
@@ -90,6 +96,7 @@ pub struct FakeHub {
     online: Mutex<HashSet<AgentId>>,
     sent: Mutex<Vec<(AgentId, ServerMessage)>>,
     records: Mutex<Vec<EventRecord>>,
+    updates: Mutex<Vec<WindowsUpdate>>,
     tx: broadcast::Sender<AgentEvent>,
 }
 
@@ -100,8 +107,14 @@ impl FakeHub {
             online: Mutex::new(HashSet::new()),
             sent: Mutex::new(Vec::new()),
             records: Mutex::new(Vec::new()),
+            updates: Mutex::new(Vec::new()),
             tx,
         })
+    }
+
+    /// Correctifs en attente rapportés par tous les agents (`ListWindowsUpdates`).
+    pub fn set_windows_updates(&self, updates: Vec<WindowsUpdate>) {
+        *self.updates.lock().expect("verrou") = updates;
     }
 
     pub fn set_online(&self, agent: AgentId, online: bool) {
@@ -193,6 +206,12 @@ impl AgentHub for FakeHub {
                         page: self.page(query.page_size, query.cursor),
                     })
                 }
+                ServerMessage::ListWindowsUpdates { request_id } => {
+                    Ok(AgentMessage::WindowsUpdates {
+                        request_id,
+                        updates: self.updates.lock().expect("verrou").clone(),
+                    })
+                }
                 _ => Err(DispatchError::NotARequest),
             }
         })
@@ -230,6 +249,8 @@ pub struct TestApp {
     pub hub: Arc<FakeHub>,
     /// Relais de l'API (sessions de terminal ouvertes directement par les tests).
     pub relay: rmm_server_api::relay::Relay,
+    /// Dépôt des fichiers de paquets (répertoire temporaire propre à l'application de test).
+    pub store: PackageStore,
     key: SigningKey,
 }
 
@@ -294,13 +315,23 @@ async fn app_with(trusted: TrustedProxies) -> TestApp {
         agent_request_timeout: Duration::from_secs(5),
         export_max_records: 2_500,
     };
-    let state = ApiState::new(db.clone(), Arc::new(verifier), hub.clone(), trusted, config);
+    let store = PackageStore::open(
+        std::env::temp_dir().join(format!("rmm-api-paquets-{}", Uuid::new_v4().simple())),
+    )
+    .expect("dépôt de paquets");
+    let state = ApiState::new(db.clone(), Arc::new(verifier), hub.clone(), trusted, config)
+        .with_packages(PackageRepository {
+            store: store.clone(),
+            max_file_bytes: MAX_PACKAGE_FILE,
+            quota_bytes: PACKAGE_QUOTA,
+        });
     let relay = state.relay().clone();
     TestApp {
         router: rmm_server_api::router(state),
         db,
         hub,
         relay,
+        store,
         key,
     }
 }
@@ -364,6 +395,38 @@ impl TestApp {
         let response = self
             .send(peer, forwarded_for, method, uri, token, body)
             .await;
+        let status = response.status();
+        let headers = response.headers().clone();
+        let body = tokio::time::timeout(Duration::from_secs(20), response.into_body().collect())
+            .await
+            .expect("corps de réponse dans le délai")
+            .expect("corps de réponse")
+            .to_bytes();
+        Resp {
+            status,
+            headers,
+            body,
+        }
+    }
+
+    /// Requête au corps brut (dépôt d'un fichier, `application/octet-stream`).
+    pub async fn call_raw(&self, method: Method, uri: &str, token: &str, body: Vec<u8>) -> Resp {
+        let mut request = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("authorization", format!("Bearer {token}"))
+            .header("content-type", "application/octet-stream")
+            .body(Body::from(body))
+            .expect("requête");
+        request
+            .extensions_mut()
+            .insert(ConnectInfo(SocketAddr::new(ip(PEER), 40_000)));
+        let response = self
+            .router
+            .clone()
+            .oneshot(request)
+            .await
+            .expect("le routeur répond toujours");
         let status = response.status();
         let headers = response.headers().clone();
         let body = tokio::time::timeout(Duration::from_secs(20), response.into_body().collect())

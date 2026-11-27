@@ -234,6 +234,132 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
         "/ip-allowlist/{id}",
         Some(ManageIpAllowlist),
     ),
+    // Lot 5 : dépôt de paquets, fenêtres, déploiements, correctifs Windows. Relance et annulation
+    // exigent le droit du type du déploiement (ManagePackages et InstallPatches ont la même table).
+    ("GET", "/packages", "/packages", Some(ViewMachines)),
+    ("POST", "/packages", "/packages", Some(ManagePackages)),
+    (
+        "GET",
+        "/packages/{id}",
+        "/packages/{id}",
+        Some(ViewMachines),
+    ),
+    (
+        "PATCH",
+        "/packages/{id}",
+        "/packages/{id}",
+        Some(ManagePackages),
+    ),
+    (
+        "DELETE",
+        "/packages/{id}",
+        "/packages/{id}",
+        Some(ManagePackages),
+    ),
+    (
+        "POST",
+        "/packages/{id}/versions",
+        "/packages/{id}/versions",
+        Some(ManagePackages),
+    ),
+    (
+        "GET",
+        "/package-versions/{id}",
+        "/package-versions/{id}",
+        Some(ViewMachines),
+    ),
+    (
+        "DELETE",
+        "/package-versions/{id}",
+        "/package-versions/{id}",
+        Some(ManagePackages),
+    ),
+    (
+        "PUT",
+        "/package-versions/{id}/file",
+        "/package-versions/{id}/file?file_name=setup.msi",
+        Some(ManagePackages),
+    ),
+    (
+        "GET",
+        "/maintenance-windows",
+        "/maintenance-windows",
+        Some(ViewMachines),
+    ),
+    (
+        "POST",
+        "/maintenance-windows",
+        "/maintenance-windows",
+        Some(ManagePackages),
+    ),
+    (
+        "GET",
+        "/maintenance-windows/{id}",
+        "/maintenance-windows/{id}",
+        Some(ViewMachines),
+    ),
+    (
+        "PATCH",
+        "/maintenance-windows/{id}",
+        "/maintenance-windows/{id}",
+        Some(ManagePackages),
+    ),
+    (
+        "DELETE",
+        "/maintenance-windows/{id}",
+        "/maintenance-windows/{id}",
+        Some(ManagePackages),
+    ),
+    ("GET", "/deployments", "/deployments", Some(ViewMachines)),
+    ("POST", "/deployments", "/deployments", Some(ManagePackages)),
+    (
+        "POST",
+        "/windows-update-deployments",
+        "/windows-update-deployments",
+        Some(InstallPatches),
+    ),
+    (
+        "GET",
+        "/deployments/{id}",
+        "/deployments/{id}",
+        Some(ViewMachines),
+    ),
+    (
+        "GET",
+        "/deployments/{id}/targets",
+        "/deployments/{id}/targets",
+        Some(ViewMachines),
+    ),
+    (
+        "GET",
+        "/deployments/{id}/events",
+        "/deployments/{id}/events",
+        Some(ViewMachines),
+    ),
+    (
+        "POST",
+        "/deployments/{id}/retry",
+        "/deployments/{id}/retry",
+        Some(ManagePackages),
+    ),
+    (
+        "POST",
+        "/deployments/{id}/cancel",
+        "/deployments/{id}/cancel",
+        Some(ManagePackages),
+    ),
+    (
+        "GET",
+        "/machines/{id}/windows-updates",
+        "/machines/{id}/windows-updates",
+        Some(ViewMachines),
+    ),
+    (
+        "POST",
+        "/machines/{id}/windows-updates/refresh",
+        "/machines/{id}/windows-updates/refresh",
+        Some(InstallPatches),
+    ),
 ];
 
 /// Corps valide pour la route : un rôle accordé ne doit pas échouer sur le corps.
@@ -267,6 +393,30 @@ fn body_for(method: &str, template: &str) -> Option<Value> {
         // Couvre l'IP de test : l'organisation reste joignable après l'ajout.
         ("POST", "/ip-allowlist") => Some(json!({ "cidr": "203.0.113.0/24", "label": "test" })),
         ("PATCH", "/ip-allowlist/{id}") => Some(json!({ "label": "maj" })),
+        ("POST", "/packages") => Some(json!({ "name": unique })),
+        ("PATCH", "/packages/{id}") => Some(json!({ "description": "maj" })),
+        ("POST", "/packages/{id}/versions") => Some(json!({
+            "version": "1.0",
+            "kind": "winget",
+            "winget_id": "7zip.7zip"
+        })),
+        ("POST", "/maintenance-windows") => Some(json!({
+            "name": unique,
+            "timezone": "Europe/Paris",
+            "days": ["monday", "friday"],
+            "start_time": "22:00",
+            "duration_minutes": 120
+        })),
+        ("PATCH", "/maintenance-windows/{id}") => Some(json!({ "name": "maj" })),
+        ("POST", "/deployments") => Some(json!({
+            "name": "déploiement",
+            "package_version_id": Uuid::new_v4(),
+            "machine_ids": [Uuid::new_v4()]
+        })),
+        ("POST", "/windows-update-deployments") => Some(json!({
+            "name": "correctifs",
+            "machine_ids": [Uuid::new_v4()]
+        })),
         _ => None,
     }
 }

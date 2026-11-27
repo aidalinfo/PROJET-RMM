@@ -24,9 +24,13 @@ use rmm_protocol::ids::JobId;
 use rmm_protocol::messages::AgentMessage;
 use rmm_server_core::AgentEvent;
 use rmm_server_core::repo::commands::NewCommandJob;
+use rmm_server_core::repo::deployments::{DeploymentPayload, DeploymentTargets, NewDeployment};
 use rmm_server_core::repo::enrollment::NewEnrollmentToken;
 use rmm_server_core::repo::ip_allowlist::NewIpEntry;
+use rmm_server_core::repo::maintenance::{NewMaintenanceWindow, WindowRule};
+use rmm_server_core::repo::packages::{NewPackage, NewPackageVersion, PackageKind};
 use rmm_server_core::repo::scripts::NewScript;
+use rmm_server_core::store::StoredFile;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
@@ -584,6 +588,11 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
         "la session de B est intacte"
     );
 
+    // --- Lot 5 : paquets, versions, fenêtres, déploiements, correctifs Windows.
+    let lot5 = Lot5OfB::create(&app, &b).await;
+    probe.markers.extend(lot5.markers());
+    lot5_routes(&mut probe, &a, &b, &lot5).await;
+
     // --- Audit (C5) : celui de A, sans rien de B (les marqueurs le vérifient).
     let audit = probe
         .hit(Method::GET, "/audit", "/audit?limit=200", None)
@@ -612,6 +621,7 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
     assert!(token.revoked_at.is_none());
     app.db.get_ip_entry(&b.scope, ib).await.expect("IP B");
     app.db.get_group(&b.scope, gb).await.expect("groupe B");
+    lot5.is_intact(&app, &b).await;
 
     // --- Méta-test : chaque route du contrat a été éprouvée.
     let expected = openapi_operations();
@@ -706,4 +716,384 @@ async fn c3_http_le_flux_sse_de_a_ne_recoit_rien_de_b() {
     assert!(text.contains("event: end"), "{text}");
     assert!(!text.contains("FUITE"), "message de B relayé à A : {text}");
     assert!(!text.contains(&b.machine.id.to_string()), "{text}");
+}
+
+/// Ressources du lot 5 dans B.
+struct Lot5OfB {
+    package: uuid::Uuid,
+    version: uuid::Uuid,
+    window: uuid::Uuid,
+    deployment: uuid::Uuid,
+}
+
+impl Lot5OfB {
+    async fn create(app: &TestApp, b: &Fleet) -> Self {
+        let package = app
+            .db
+            .create_package(
+                &b.scope,
+                NewPackage {
+                    name: "Paquet Bravo".into(),
+                    description: "Description Bravo".into(),
+                },
+            )
+            .await
+            .expect("paquet B");
+        let version = app
+            .db
+            .create_package_version(
+                &b.scope,
+                package.id,
+                NewPackageVersion {
+                    version: "9.9.9-bravo".into(),
+                    kind: PackageKind::Msi,
+                    install_args: vec!["BRAVO=1".into()],
+                    success_exit_codes: Vec::new(),
+                    timeout_secs: None,
+                    winget_id: None,
+                    winget_version: None,
+                },
+            )
+            .await
+            .expect("version B");
+        app.db
+            .attach_package_file(
+                &b.scope,
+                version.id,
+                "bravo-setup.msi",
+                StoredFile {
+                    sha256: [0xb7; 32],
+                    size: 1234,
+                },
+                1 << 30,
+            )
+            .await
+            .expect("fichier B");
+        let window = app
+            .db
+            .create_maintenance_window(
+                &b.scope,
+                NewMaintenanceWindow {
+                    name: "Fenêtre Bravo".into(),
+                    rule: WindowRule {
+                        timezone: "Europe/Paris".into(),
+                        days_mask: 0x7f,
+                        start_minute: 22 * 60,
+                        duration_minutes: 120,
+                    },
+                },
+            )
+            .await
+            .expect("fenêtre B");
+        let deployment = app
+            .db
+            .create_deployment(
+                &b.scope,
+                NewDeployment {
+                    name: "Déploiement Bravo".into(),
+                    payload: DeploymentPayload::Package(version.id),
+                    targets: DeploymentTargets::Machines(vec![b.machine.id]),
+                    start_at: None,
+                    expires_at: None,
+                    maintenance_window: Some(window.id),
+                    max_concurrency: None,
+                    max_attempts: None,
+                    timeout_secs: None,
+                },
+                OffsetDateTime::now_utc(),
+            )
+            .await
+            .expect("déploiement B");
+        app.db
+            .store_pending_updates(
+                &b.scope,
+                b.machine.id,
+                &[rmm_protocol::package::WindowsUpdate {
+                    update_id: "upd-bravo".into(),
+                    revision: 1,
+                    title: "Correctif Bravo".into(),
+                    kb_article_ids: vec!["5049999".into()],
+                    classification: None,
+                    severity: None,
+                    size_bytes: None,
+                    is_downloaded: false,
+                    reboot_required: false,
+                }],
+                OffsetDateTime::now_utc(),
+            )
+            .await
+            .expect("correctifs B");
+        Self {
+            package: package.id.0,
+            version: version.id.0,
+            window: window.id.0,
+            deployment: deployment.id.0,
+        }
+    }
+
+    fn markers(&self) -> Vec<String> {
+        vec![
+            self.package.to_string(),
+            self.version.to_string(),
+            self.window.to_string(),
+            self.deployment.to_string(),
+            "Paquet Bravo".into(),
+            "9.9.9-bravo".into(),
+            "bravo-setup.msi".into(),
+            "b7".repeat(32),
+            "Fenêtre Bravo".into(),
+            "Déploiement Bravo".into(),
+            "upd-bravo".into(),
+            "Correctif Bravo".into(),
+        ]
+    }
+
+    async fn is_intact(&self, app: &TestApp, b: &Fleet) {
+        let package = app
+            .db
+            .get_package(&b.scope, rmm_server_core::PackageId(self.package))
+            .await
+            .expect("paquet B");
+        assert!(package.retired_at.is_none());
+        assert_eq!(package.name, "Paquet Bravo");
+        let version = app
+            .db
+            .get_package_version(&b.scope, rmm_server_core::PackageVersionId(self.version))
+            .await
+            .expect("version B");
+        assert!(version.is_ready());
+        app.db
+            .get_maintenance_window(&b.scope, rmm_server_core::MaintenanceWindowId(self.window))
+            .await
+            .expect("fenêtre B");
+        let deployment = app
+            .db
+            .get_deployment(&b.scope, rmm_protocol::ids::DeploymentId(self.deployment))
+            .await
+            .expect("déploiement B");
+        assert!(deployment.status.is_active() && deployment.cancelled_at.is_none());
+        let updates = app
+            .db
+            .pending_updates(&b.scope, b.machine.id)
+            .await
+            .expect("correctifs B");
+        assert_eq!(updates.updates.len(), 1);
+    }
+}
+
+async fn lot5_routes(probe: &mut Probe<'_>, a: &Fleet, b: &Fleet, lot5: &Lot5OfB) {
+    let (pb, vb, wb, db) = (lot5.package, lot5.version, lot5.window, lot5.deployment);
+    let (ma, mb, gb) = (a.machine.id, b.machine.id, b.group.id);
+
+    // Paquets et versions.
+    probe
+        .list("/packages", "/packages?include_retired=true", &[])
+        .await;
+    probe
+        .not_found(
+            Method::GET,
+            "/packages/{id}",
+            &format!("/packages/{pb}"),
+            None,
+        )
+        .await;
+    probe
+        .not_found(
+            Method::PATCH,
+            "/packages/{id}",
+            &format!("/packages/{pb}"),
+            Some(json!({ "name": "Volé" })),
+        )
+        .await;
+    probe
+        .not_found(
+            Method::DELETE,
+            "/packages/{id}",
+            &format!("/packages/{pb}"),
+            None,
+        )
+        .await;
+    probe
+        .not_found(
+            Method::POST,
+            "/packages/{id}/versions",
+            &format!("/packages/{pb}/versions"),
+            Some(json!({ "version": "6.6.6", "kind": "winget", "winget_id": "Pirate.Pirate" })),
+        )
+        .await;
+    probe
+        .not_found(
+            Method::GET,
+            "/package-versions/{id}",
+            &format!("/package-versions/{vb}"),
+            None,
+        )
+        .await;
+    probe
+        .not_found(
+            Method::DELETE,
+            "/package-versions/{id}",
+            &format!("/package-versions/{vb}"),
+            None,
+        )
+        .await;
+    probe
+        .not_found(
+            Method::PUT,
+            "/package-versions/{id}/file",
+            &format!("/package-versions/{vb}/file?file_name=pirate.msi"),
+            None,
+        )
+        .await;
+    let package_a = probe
+        .hit(
+            Method::POST,
+            "/packages",
+            "/packages",
+            Some(json!({ "name": "Paquet Alpha" })),
+        )
+        .await;
+    package_a.expect(StatusCode::CREATED);
+    let pa = package_a.json()["id"].as_str().expect("id").to_owned();
+    let version_a = probe
+        .hit(
+            Method::POST,
+            "/packages/{id}/versions",
+            &format!("/packages/{pa}/versions"),
+            Some(json!({ "version": "24.08", "kind": "winget", "winget_id": "7zip.7zip" })),
+        )
+        .await;
+    version_a.expect(StatusCode::CREATED);
+    let va = version_a.json()["id"].as_str().expect("id").to_owned();
+
+    // Fenêtres de maintenance.
+    probe
+        .list("/maintenance-windows", "/maintenance-windows", &[])
+        .await;
+    probe
+        .not_found(
+            Method::GET,
+            "/maintenance-windows/{id}",
+            &format!("/maintenance-windows/{wb}"),
+            None,
+        )
+        .await;
+    probe
+        .not_found(
+            Method::PATCH,
+            "/maintenance-windows/{id}",
+            &format!("/maintenance-windows/{wb}"),
+            Some(json!({ "start_time": "03:00" })),
+        )
+        .await;
+    probe
+        .not_found(
+            Method::DELETE,
+            "/maintenance-windows/{id}",
+            &format!("/maintenance-windows/{wb}"),
+            None,
+        )
+        .await;
+    probe
+        .hit(
+            Method::POST,
+            "/maintenance-windows",
+            "/maintenance-windows",
+            Some(json!({
+                "name": "Fenêtre Alpha",
+                "timezone": "Europe/Paris",
+                "days": ["saturday"],
+                "start_time": "08:00",
+                "duration_minutes": 60
+            })),
+        )
+        .await
+        .expect(StatusCode::CREATED);
+
+    // Déploiements : lecture, suivi, relance, annulation, et création à partir de ressources de B.
+    probe.list("/deployments", "/deployments", &[]).await;
+    for (method, template, suffix) in [
+        (Method::GET, "/deployments/{id}", ""),
+        (Method::GET, "/deployments/{id}/targets", "/targets"),
+        (Method::GET, "/deployments/{id}/events", "/events"),
+        (Method::POST, "/deployments/{id}/retry", "/retry"),
+        (Method::POST, "/deployments/{id}/cancel", "/cancel"),
+    ] {
+        probe
+            .not_found(
+                method,
+                template,
+                &format!("/deployments/{db}{suffix}"),
+                None,
+            )
+            .await;
+    }
+    let attempts = [
+        json!({ "name": "x", "package_version_id": vb, "machine_ids": [ma] }),
+        json!({ "name": "x", "package_version_id": va, "machine_ids": [mb] }),
+        json!({ "name": "x", "package_version_id": va, "machine_ids": [ma, mb] }),
+        json!({ "name": "x", "package_version_id": va, "group_id": gb }),
+        json!({
+            "name": "x",
+            "package_version_id": va,
+            "machine_ids": [ma],
+            "maintenance_window_id": wb
+        }),
+    ];
+    for body in attempts {
+        probe
+            .not_found(Method::POST, "/deployments", "/deployments", Some(body))
+            .await;
+    }
+    for body in [
+        json!({ "name": "x", "machine_ids": [mb] }),
+        json!({ "name": "x", "group_id": gb }),
+        json!({ "name": "x", "machine_ids": [ma], "maintenance_window_id": wb }),
+    ] {
+        probe
+            .not_found(
+                Method::POST,
+                "/windows-update-deployments",
+                "/windows-update-deployments",
+                Some(body),
+            )
+            .await;
+    }
+    probe
+        .hit(
+            Method::POST,
+            "/deployments",
+            "/deployments",
+            Some(json!({ "name": "Alpha", "package_version_id": va, "machine_ids": [ma] })),
+        )
+        .await
+        .expect(StatusCode::CREATED);
+
+    // Correctifs Windows de la machine de B.
+    probe
+        .not_found(
+            Method::GET,
+            "/machines/{id}/windows-updates",
+            &format!("/machines/{mb}/windows-updates"),
+            None,
+        )
+        .await;
+    probe
+        .not_found(
+            Method::POST,
+            "/machines/{id}/windows-updates/refresh",
+            &format!("/machines/{mb}/windows-updates/refresh"),
+            None,
+        )
+        .await;
+    // (La session de terminal ouverte plus haut par le test lui-même a envoyé un `OpenChannel`.)
+    assert!(
+        probe.app.hub.sent_to(&b.agent()).iter().all(|m| !matches!(
+            m,
+            rmm_protocol::messages::ServerMessage::ListWindowsUpdates { .. }
+                | rmm_protocol::messages::ServerMessage::InstallPackage(_)
+                | rmm_protocol::messages::ServerMessage::InstallWindowsUpdates(_)
+        )),
+        "aucun ordre du lot 5 ne doit atteindre l'agent de B"
+    );
 }
