@@ -1,0 +1,804 @@
+//! Canal de bureau distant (lot 4 ; CDC §4.3 mécanisme 5, annexe C.3).
+//!
+//! Le canal `Desktop` du relais transporte deux sortes de trames ([`crate::relay::RelayFrame`]) :
+//!
+//! - **contrôle** (`RelayFrame::Control`, JSON) : un [`DesktopControl`]. Le navigateur envoie les
+//!   entrées (clavier, souris), le choix de l'écran, le presse-papiers, la qualité et les demandes
+//!   d'image clé ; l'agent décrit les écrans, l'encodeur qui tourne, le presse-papiers et ses mesures.
+//!   Chaque message n'est recevable que d'une jambe ([`DesktopControl::allowed_from`]) : le relais
+//!   refuse un message d'agent venu d'un spectateur, et inversement ;
+//! - **données** (`RelayFrame::Data`) : une image encodée, précédée d'un en-tête binaire versionné
+//!   de taille fixe ([`VideoFrameHeader`], [`VIDEO_HEADER_LEN`] octets). Le drapeau « image clé » est
+//!   à une position fixe : le relais le lit sans décoder l'image ([`peek_keyframe`]), pour ne servir
+//!   un spectateur qui arrive qu'à partir d'une image clé.
+//!
+//! **Multiplexage** : l'agent n'encode qu'une fois, quel que soit le nombre de spectateurs ; le
+//! relais diffuse le même flux à chacun, et demande une image clé à l'agent (`request_keyframe`)
+//! quand un spectateur arrive.
+//!
+//! Disposition de l'en-tête vidéo (petit-boutiste) :
+//!
+//! | Octets | Champ | |
+//! |---|---|---|
+//! | 0 | version | [`VIDEO_FRAME_VERSION`] |
+//! | 1 | codec | 1 = H.264 (Annex B), 2 = tuiles JPEG |
+//! | 2 | drapeaux | bit 0 : image clé |
+//! | 3 | écran | index de l'écran, [`ALL_SCREENS`] pour tous les écrans assemblés |
+//! | 4..6 | largeur | pixels de l'image |
+//! | 6..8 | hauteur | |
+//! | 8..16 | horodatage | microsecondes, horloge monotone de l'agent, à la capture |
+//! | 16..20 | dernière entrée | numéro de la dernière entrée appliquée avant la capture (latence) |
+//! | 20..24 | réservé | zéro |
+//!
+//! Corps : H.264 en flux Annex B (codes de début), décodable tel quel par WebCodecs ; ou, pour le
+//! repli sans encodeur vidéo, une liste de tuiles JPEG ([`JpegTile`], [`encode_tiles`]).
+
+use serde::{Deserialize, Serialize};
+
+use crate::relay::LegRole;
+
+/// Version de l'en-tête des trames vidéo. Elle change à chaque modification incompatible.
+pub const VIDEO_FRAME_VERSION: u8 = 1;
+
+/// Taille de l'en-tête des trames vidéo.
+pub const VIDEO_HEADER_LEN: usize = 24;
+
+/// Valeur du champ « écran » quand tous les écrans sont assemblés dans une seule image.
+pub const ALL_SCREENS: u8 = 255;
+
+/// Bit « image clé » du champ des drapeaux.
+const FLAG_KEYFRAME: u8 = 0x01;
+
+/// Longueur maximale d'un code de touche (`KeyboardEvent.code` du navigateur).
+pub const MAX_KEY_CODE_LEN: usize = 32;
+
+/// Taille maximale du texte du presse-papiers, en octets UTF-8.
+pub const MAX_CLIPBOARD_BYTES: usize = 128 * 1024;
+
+/// Bornes du débit demandé, en kbit/s.
+pub const MIN_BITRATE_KBPS: u32 = 100;
+pub const MAX_BITRATE_KBPS: u32 = 50_000;
+
+/// Bornes de la cadence demandée, en images par seconde.
+pub const MIN_FPS: u8 = 1;
+pub const MAX_FPS: u8 = 60;
+
+/// Nombre maximal d'écrans décrits.
+pub const MAX_SCREENS: usize = 16;
+
+/// Codec d'une trame vidéo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VideoCodec {
+    /// H.264 en flux Annex B (Media Foundation côté agent, WebCodecs côté navigateur).
+    H264,
+    /// Repli sans encodeur vidéo : tuiles JPEG des zones modifiées.
+    JpegTiles,
+}
+
+impl VideoCodec {
+    pub fn code(self) -> u8 {
+        match self {
+            Self::H264 => 1,
+            Self::JpegTiles => 2,
+        }
+    }
+
+    pub fn from_code(code: u8) -> Option<Self> {
+        match code {
+            1 => Some(Self::H264),
+            2 => Some(Self::JpegTiles),
+            _ => None,
+        }
+    }
+}
+
+/// En-tête d'une trame vidéo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VideoFrameHeader {
+    pub codec: VideoCodec,
+    /// Image décodable seule (H.264 : IDR précédée de SPS et PPS ; JPEG : tout l'écran).
+    pub keyframe: bool,
+    /// Index de l'écran, ou [`ALL_SCREENS`].
+    pub screen: u8,
+    pub width: u16,
+    pub height: u16,
+    /// Instant de la capture, en microsecondes sur l'horloge monotone de l'agent.
+    pub timestamp_us: u64,
+    /// Numéro de la dernière entrée (`input_seq` des messages d'entrée) appliquée avant la capture.
+    pub input_seq: u32,
+}
+
+/// Trame vidéo illisible.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum VideoFrameError {
+    #[error("trame vidéo tronquée")]
+    Truncated,
+    #[error("version de trame vidéo non prise en charge : {0}")]
+    UnsupportedVersion(u8),
+    #[error("codec inconnu : {0}")]
+    UnknownCodec(u8),
+    #[error("dimensions nulles")]
+    EmptyImage,
+    #[error("tuile hors de l'image")]
+    TileOutOfBounds,
+    #[error("trop de tuiles")]
+    TooManyTiles,
+}
+
+impl VideoFrameHeader {
+    /// En-tête encodé, prêt à précéder le corps de l'image.
+    pub fn encode(&self) -> [u8; VIDEO_HEADER_LEN] {
+        let mut out = [0u8; VIDEO_HEADER_LEN];
+        out[0] = VIDEO_FRAME_VERSION;
+        out[1] = self.codec.code();
+        out[2] = if self.keyframe { FLAG_KEYFRAME } else { 0 };
+        out[3] = self.screen;
+        out[4..6].copy_from_slice(&self.width.to_le_bytes());
+        out[6..8].copy_from_slice(&self.height.to_le_bytes());
+        out[8..16].copy_from_slice(&self.timestamp_us.to_le_bytes());
+        out[16..20].copy_from_slice(&self.input_seq.to_le_bytes());
+        out
+    }
+
+    /// Lit l'en-tête au début de `bytes` (charge utile d'une trame de données).
+    pub fn decode(bytes: &[u8]) -> Result<Self, VideoFrameError> {
+        let header = bytes
+            .get(..VIDEO_HEADER_LEN)
+            .ok_or(VideoFrameError::Truncated)?;
+        if header[0] != VIDEO_FRAME_VERSION {
+            return Err(VideoFrameError::UnsupportedVersion(header[0]));
+        }
+        let codec =
+            VideoCodec::from_code(header[1]).ok_or(VideoFrameError::UnknownCodec(header[1]))?;
+        let width = u16::from_le_bytes([header[4], header[5]]);
+        let height = u16::from_le_bytes([header[6], header[7]]);
+        if width == 0 || height == 0 {
+            return Err(VideoFrameError::EmptyImage);
+        }
+        let mut timestamp = [0u8; 8];
+        timestamp.copy_from_slice(&header[8..16]);
+        let mut input_seq = [0u8; 4];
+        input_seq.copy_from_slice(&header[16..20]);
+        Ok(Self {
+            codec,
+            keyframe: header[2] & FLAG_KEYFRAME != 0,
+            screen: header[3],
+            width,
+            height,
+            timestamp_us: u64::from_le_bytes(timestamp),
+            input_seq: u32::from_le_bytes(input_seq),
+        })
+    }
+}
+
+/// Trame vidéo complète : en-tête et corps.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VideoFrame {
+    pub header: VideoFrameHeader,
+    pub body: Vec<u8>,
+}
+
+impl VideoFrame {
+    /// Charge utile d'une trame de données du relais (`RelayFrame::Data`).
+    pub fn encode(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(VIDEO_HEADER_LEN + self.body.len());
+        out.extend_from_slice(&self.header.encode());
+        out.extend_from_slice(&self.body);
+        out
+    }
+
+    pub fn decode(bytes: &[u8]) -> Result<Self, VideoFrameError> {
+        let header = VideoFrameHeader::decode(bytes)?;
+        Ok(Self {
+            header,
+            body: bytes[VIDEO_HEADER_LEN..].to_vec(),
+        })
+    }
+}
+
+/// Lit le drapeau « image clé » d'une trame **complète** du relais (octet de type compris), sans
+/// décoder l'image. `None` : ce n'est pas une trame vidéo lisible (autre type de trame, version
+/// inconnue, trame tronquée).
+pub fn peek_keyframe(relay_frame: &[u8]) -> Option<bool> {
+    let (&tag, payload) = relay_frame.split_first()?;
+    if tag != 0 || payload.len() < VIDEO_HEADER_LEN || payload[0] != VIDEO_FRAME_VERSION {
+        return None;
+    }
+    Some(payload[2] & FLAG_KEYFRAME != 0)
+}
+
+/// Une tuile JPEG du repli : rectangle de l'image et son contenu encodé.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JpegTile {
+    pub x: u16,
+    pub y: u16,
+    pub width: u16,
+    pub height: u16,
+    pub jpeg: Vec<u8>,
+}
+
+/// Nombre maximal de tuiles dans une trame.
+pub const MAX_TILES: usize = 4096;
+
+/// Corps d'une trame `JpegTiles` : nombre de tuiles (u16), puis pour chacune `x`, `y`, largeur,
+/// hauteur (u16) et longueur du JPEG (u32), suivis du JPEG.
+pub fn encode_tiles(tiles: &[JpegTile]) -> Result<Vec<u8>, VideoFrameError> {
+    if tiles.len() > MAX_TILES {
+        return Err(VideoFrameError::TooManyTiles);
+    }
+    let size: usize = tiles.iter().map(|tile| 12 + tile.jpeg.len()).sum();
+    let mut out = Vec::with_capacity(2 + size);
+    let count = u16::try_from(tiles.len()).map_err(|_| VideoFrameError::TooManyTiles)?;
+    out.extend_from_slice(&count.to_le_bytes());
+    for tile in tiles {
+        let len = u32::try_from(tile.jpeg.len()).map_err(|_| VideoFrameError::TooManyTiles)?;
+        for value in [tile.x, tile.y, tile.width, tile.height] {
+            out.extend_from_slice(&value.to_le_bytes());
+        }
+        out.extend_from_slice(&len.to_le_bytes());
+        out.extend_from_slice(&tile.jpeg);
+    }
+    Ok(out)
+}
+
+/// Lit le corps d'une trame `JpegTiles` et vérifie que chaque tuile tient dans l'image.
+pub fn decode_tiles(
+    body: &[u8],
+    width: u16,
+    height: u16,
+) -> Result<Vec<JpegTile>, VideoFrameError> {
+    let mut cursor = Cursor { bytes: body };
+    let count = usize::from(cursor.u16()?);
+    if count > MAX_TILES {
+        return Err(VideoFrameError::TooManyTiles);
+    }
+    let mut tiles = Vec::with_capacity(count);
+    for _ in 0..count {
+        let (x, y, w, h) = (cursor.u16()?, cursor.u16()?, cursor.u16()?, cursor.u16()?);
+        let len = usize::try_from(cursor.u32()?).map_err(|_| VideoFrameError::Truncated)?;
+        let fits = w > 0
+            && h > 0
+            && u32::from(x) + u32::from(w) <= u32::from(width)
+            && u32::from(y) + u32::from(h) <= u32::from(height);
+        if !fits {
+            return Err(VideoFrameError::TileOutOfBounds);
+        }
+        tiles.push(JpegTile {
+            x,
+            y,
+            width: w,
+            height: h,
+            jpeg: cursor.take(len)?.to_vec(),
+        });
+    }
+    if !cursor.bytes.is_empty() {
+        return Err(VideoFrameError::Truncated);
+    }
+    Ok(tiles)
+}
+
+struct Cursor<'a> {
+    bytes: &'a [u8],
+}
+
+impl<'a> Cursor<'a> {
+    fn take(&mut self, len: usize) -> Result<&'a [u8], VideoFrameError> {
+        if self.bytes.len() < len {
+            return Err(VideoFrameError::Truncated);
+        }
+        let (head, tail) = self.bytes.split_at(len);
+        self.bytes = tail;
+        Ok(head)
+    }
+
+    fn u16(&mut self) -> Result<u16, VideoFrameError> {
+        let bytes = self.take(2)?;
+        Ok(u16::from_le_bytes([bytes[0], bytes[1]]))
+    }
+
+    fn u32(&mut self) -> Result<u32, VideoFrameError> {
+        let bytes = self.take(4)?;
+        Ok(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+    }
+}
+
+/// Bouton de souris.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MouseButton {
+    Left,
+    Middle,
+    Right,
+    Back,
+    Forward,
+}
+
+/// Un écran du poste, en pixels physiques, dans le repère du bureau virtuel de Windows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScreenInfo {
+    pub index: u8,
+    pub name: String,
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub primary: bool,
+}
+
+/// Bureau Windows affiché sur le poste : le bureau sécurisé (`Winlogon` : invite UAC, écran de
+/// verrouillage, connexion) est signalé au technicien.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DesktopKind {
+    /// Bureau de l'utilisateur (`Default`).
+    Default,
+    /// Bureau sécurisé (`Winlogon`).
+    Secure,
+    /// Économiseur d'écran ou autre bureau.
+    Other,
+}
+
+/// Messages de contrôle du canal de bureau, sérialisés en JSON avec `type` en snake_case.
+///
+/// Coordonnées des entrées : pixels de l'image reçue (largeur et hauteur de l'en-tête vidéo) ;
+/// l'agent les rapporte à l'écran affiché.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum DesktopControl {
+    // ---------------------------------------------------------------- navigateur → agent
+    /// Écran à afficher : un index de [`ScreenInfo`], ou `null` pour tous les écrans assemblés.
+    SelectScreen {
+        screen: Option<u8>,
+    },
+    /// Touche enfoncée ou relâchée ; `code` est le `KeyboardEvent.code` du navigateur (position
+    /// physique, indépendante de la disposition du clavier).
+    Key {
+        code: String,
+        down: bool,
+        input_seq: u32,
+    },
+    PointerMove {
+        x: u16,
+        y: u16,
+        input_seq: u32,
+    },
+    PointerButton {
+        button: MouseButton,
+        down: bool,
+        x: u16,
+        y: u16,
+        input_seq: u32,
+    },
+    /// Molette, en unités Windows (120 par cran).
+    Wheel {
+        dx: i16,
+        dy: i16,
+        input_seq: u32,
+    },
+    /// Relâche toutes les touches et boutons enfoncés (le navigateur a perdu le focus).
+    ReleaseAll,
+    /// Ctrl+Alt+Suppr (séquence sécurisée, envoyée par le service).
+    SecureAttention,
+    /// Débit et cadence maximaux souhaités ; l'agent s'adapte en dessous selon le réseau.
+    Quality {
+        max_kbps: u32,
+        max_fps: u8,
+    },
+    /// Image clé demandée (spectateur qui arrive, décodeur en erreur). Le relais l'envoie aussi de
+    /// lui-même à l'arrivée d'un spectateur. L'agent renvoie alors `screens` et `encoder`.
+    RequestKeyframe,
+    /// Mesure du temps d'aller-retour : l'agent répond `pong` avec le même numéro.
+    Ping {
+        seq: u32,
+    },
+
+    // ---------------------------------------------------------------- les deux sens
+    /// Texte du presse-papiers (navigateur → poste, ou copie faite sur le poste).
+    Clipboard {
+        text: String,
+    },
+
+    // ---------------------------------------------------------------- agent → navigateur
+    /// Écrans du poste et écran affiché (`null` : tous).
+    Screens {
+        screens: Vec<ScreenInfo>,
+        selected: Option<u8>,
+    },
+    /// Encodeur en service : H.264 matériel, H.264 logiciel, ou repli JPEG.
+    Encoder {
+        codec: VideoCodec,
+        hardware: bool,
+        name: String,
+    },
+    /// Changement de bureau Windows (bureau sécurisé…).
+    DesktopChanged {
+        desktop: DesktopKind,
+    },
+    /// Mesures de l'agent, envoyées périodiquement : cadence, débit, images encodées, charge CPU
+    /// du processus de capture en pour mille (lot 4 critère 4).
+    Stats {
+        fps: u16,
+        kbps: u32,
+        frames_encoded: u64,
+        cpu_permille: u32,
+    },
+    Pong {
+        seq: u32,
+    },
+}
+
+/// Message de contrôle refusé.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum DesktopControlError {
+    #[error("contrôle de bureau illisible")]
+    Unreadable,
+    #[error("contrôle de bureau non autorisé pour cette jambe")]
+    WrongLeg,
+    #[error("contrôle de bureau hors bornes : {0}")]
+    OutOfBounds(&'static str),
+}
+
+impl DesktopControl {
+    /// La jambe qui a le droit d'émettre ce message.
+    pub fn allowed_from(&self, role: LegRole) -> bool {
+        match self {
+            Self::SelectScreen { .. }
+            | Self::Key { .. }
+            | Self::PointerMove { .. }
+            | Self::PointerButton { .. }
+            | Self::Wheel { .. }
+            | Self::ReleaseAll
+            | Self::SecureAttention
+            | Self::Quality { .. }
+            | Self::RequestKeyframe
+            | Self::Ping { .. } => role == LegRole::Viewer,
+            Self::Clipboard { .. } => true,
+            Self::Screens { .. }
+            | Self::Encoder { .. }
+            | Self::DesktopChanged { .. }
+            | Self::Stats { .. }
+            | Self::Pong { .. } => role == LegRole::Agent,
+        }
+    }
+
+    /// Vérifie les bornes (longueurs, débits, cadences).
+    pub fn validate(&self) -> Result<(), DesktopControlError> {
+        match self {
+            Self::Key { code, .. } => {
+                let plausible = !code.is_empty()
+                    && code.len() <= MAX_KEY_CODE_LEN
+                    && code.bytes().all(|b| b.is_ascii_alphanumeric());
+                if !plausible {
+                    return Err(DesktopControlError::OutOfBounds("code de touche"));
+                }
+            }
+            Self::Clipboard { text } if text.len() > MAX_CLIPBOARD_BYTES => {
+                return Err(DesktopControlError::OutOfBounds("presse-papiers"));
+            }
+            Self::Quality { max_kbps, max_fps } => {
+                if !(MIN_BITRATE_KBPS..=MAX_BITRATE_KBPS).contains(max_kbps) {
+                    return Err(DesktopControlError::OutOfBounds("débit"));
+                }
+                if !(MIN_FPS..=MAX_FPS).contains(max_fps) {
+                    return Err(DesktopControlError::OutOfBounds("cadence"));
+                }
+            }
+            Self::SelectScreen { screen }
+                if screen.is_some_and(|index| usize::from(index) >= MAX_SCREENS) =>
+            {
+                return Err(DesktopControlError::OutOfBounds("écran"));
+            }
+            Self::Screens { screens, selected }
+                if screens.len() > MAX_SCREENS
+                    || selected.is_some_and(|index| usize::from(index) >= MAX_SCREENS) =>
+            {
+                return Err(DesktopControlError::OutOfBounds("écrans"));
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Lit et vérifie un message reçu de la jambe `from` : lisible, autorisé pour cette jambe, dans
+    /// les bornes.
+    pub fn parse_from(json: &[u8], from: LegRole) -> Result<Self, DesktopControlError> {
+        let control: Self =
+            serde_json::from_slice(json).map_err(|_| DesktopControlError::Unreadable)?;
+        if !control.allowed_from(from) {
+            return Err(DesktopControlError::WrongLeg);
+        }
+        control.validate()?;
+        Ok(control)
+    }
+
+    pub fn to_json(&self) -> Vec<u8> {
+        // Ce type ne contient que des chaînes, des nombres et des énumérations : l'encodage ne peut
+        // pas échouer.
+        serde_json::to_vec(self).unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::relay::RelayFrame;
+
+    fn header(keyframe: bool) -> VideoFrameHeader {
+        VideoFrameHeader {
+            codec: VideoCodec::H264,
+            keyframe,
+            screen: 1,
+            width: 1920,
+            height: 1080,
+            timestamp_us: 0x0102_0304_0506_0708,
+            input_seq: 42,
+        }
+    }
+
+    #[test]
+    fn l_en_tete_video_fait_l_aller_retour_avec_sa_disposition_fixe() {
+        let header = header(true);
+        let bytes = header.encode();
+        assert_eq!(bytes.len(), VIDEO_HEADER_LEN);
+        assert_eq!(bytes[0], VIDEO_FRAME_VERSION);
+        assert_eq!(bytes[1], 1);
+        assert_eq!(bytes[2], 1);
+        assert_eq!(bytes[3], 1);
+        assert_eq!(&bytes[4..8], &[0x80, 0x07, 0x38, 0x04]);
+        assert_eq!(&bytes[8..16], &[8, 7, 6, 5, 4, 3, 2, 1]);
+        assert_eq!(&bytes[16..20], &[42, 0, 0, 0]);
+        assert_eq!(&bytes[20..24], &[0, 0, 0, 0]);
+        assert_eq!(VideoFrameHeader::decode(&bytes), Ok(header));
+
+        let frame = VideoFrame {
+            header: VideoFrameHeader {
+                codec: VideoCodec::JpegTiles,
+                keyframe: false,
+                screen: ALL_SCREENS,
+                ..header
+            },
+            body: vec![0, 0, 0, 1, 0x65],
+        };
+        assert_eq!(VideoFrame::decode(&frame.encode()), Ok(frame));
+    }
+
+    #[test]
+    fn une_trame_video_invalide_est_refusee() {
+        let good = header(false).encode();
+        assert_eq!(
+            VideoFrameHeader::decode(&good[..VIDEO_HEADER_LEN - 1]),
+            Err(VideoFrameError::Truncated)
+        );
+        let mut version = good;
+        version[0] = 9;
+        assert_eq!(
+            VideoFrameHeader::decode(&version),
+            Err(VideoFrameError::UnsupportedVersion(9))
+        );
+        let mut codec = good;
+        codec[1] = 7;
+        assert_eq!(
+            VideoFrameHeader::decode(&codec),
+            Err(VideoFrameError::UnknownCodec(7))
+        );
+        let mut empty = good;
+        empty[4] = 0;
+        empty[5] = 0;
+        assert_eq!(
+            VideoFrameHeader::decode(&empty),
+            Err(VideoFrameError::EmptyImage)
+        );
+    }
+
+    #[test]
+    fn le_drapeau_image_cle_se_lit_sur_la_trame_complete_du_relais() {
+        let key = RelayFrame::Data(
+            VideoFrame {
+                header: header(true),
+                body: vec![1, 2, 3],
+            }
+            .encode(),
+        )
+        .encode();
+        let delta = RelayFrame::Data(
+            VideoFrame {
+                header: header(false),
+                body: vec![],
+            }
+            .encode(),
+        )
+        .encode();
+        assert_eq!(peek_keyframe(&key), Some(true));
+        assert_eq!(peek_keyframe(&delta), Some(false));
+        assert_eq!(
+            peek_keyframe(&RelayFrame::Control(b"{}".to_vec()).encode()),
+            None
+        );
+        assert_eq!(peek_keyframe(&RelayFrame::Data(vec![1, 2]).encode()), None);
+        assert_eq!(peek_keyframe(&[]), None);
+    }
+
+    #[test]
+    fn les_tuiles_jpeg_font_l_aller_retour_et_restent_dans_l_image() {
+        let tiles = vec![
+            JpegTile {
+                x: 0,
+                y: 0,
+                width: 64,
+                height: 64,
+                jpeg: vec![0xff, 0xd8, 0xff, 0xd9],
+            },
+            JpegTile {
+                x: 1856,
+                y: 1016,
+                width: 64,
+                height: 64,
+                jpeg: vec![0xff; 10],
+            },
+        ];
+        let body = encode_tiles(&tiles).expect("tuiles");
+        assert_eq!(decode_tiles(&body, 1920, 1080), Ok(tiles.clone()));
+        assert_eq!(
+            decode_tiles(&body, 1900, 1080),
+            Err(VideoFrameError::TileOutOfBounds)
+        );
+        assert_eq!(
+            decode_tiles(&body[..body.len() - 1], 1920, 1080),
+            Err(VideoFrameError::Truncated)
+        );
+        let mut trailing = body;
+        trailing.push(0);
+        assert_eq!(
+            decode_tiles(&trailing, 1920, 1080),
+            Err(VideoFrameError::Truncated)
+        );
+        assert_eq!(
+            decode_tiles(&encode_tiles(&[]).expect("vide"), 8, 8),
+            Ok(vec![])
+        );
+    }
+
+    #[test]
+    fn les_controles_ont_la_forme_json_attendue_par_la_console() {
+        let cases = [
+            (
+                DesktopControl::Key {
+                    code: "KeyA".into(),
+                    down: true,
+                    input_seq: 3,
+                },
+                serde_json::json!({"type": "key", "code": "KeyA", "down": true, "input_seq": 3}),
+            ),
+            (
+                DesktopControl::SelectScreen { screen: None },
+                serde_json::json!({"type": "select_screen", "screen": null}),
+            ),
+            (
+                DesktopControl::PointerButton {
+                    button: MouseButton::Right,
+                    down: false,
+                    x: 10,
+                    y: 20,
+                    input_seq: 4,
+                },
+                serde_json::json!({"type": "pointer_button", "button": "right", "down": false, "x": 10, "y": 20, "input_seq": 4}),
+            ),
+            (
+                DesktopControl::RequestKeyframe,
+                serde_json::json!({"type": "request_keyframe"}),
+            ),
+            (
+                DesktopControl::Encoder {
+                    codec: VideoCodec::H264,
+                    hardware: true,
+                    name: "Intel Quick Sync".into(),
+                },
+                serde_json::json!({"type": "encoder", "codec": "h264", "hardware": true, "name": "Intel Quick Sync"}),
+            ),
+            (
+                DesktopControl::DesktopChanged {
+                    desktop: DesktopKind::Secure,
+                },
+                serde_json::json!({"type": "desktop_changed", "desktop": "secure"}),
+            ),
+        ];
+        for (control, json) in cases {
+            assert_eq!(serde_json::to_value(&control).expect("json"), json);
+            assert_eq!(
+                serde_json::from_value::<DesktopControl>(json).expect("lecture"),
+                control
+            );
+        }
+    }
+
+    #[test]
+    fn chaque_controle_n_est_recevable_que_de_sa_jambe() {
+        let viewer_only = DesktopControl::PointerMove {
+            x: 1,
+            y: 1,
+            input_seq: 1,
+        };
+        let agent_only = DesktopControl::Stats {
+            fps: 30,
+            kbps: 2000,
+            frames_encoded: 10,
+            cpu_permille: 85,
+        };
+        let both = DesktopControl::Clipboard { text: "é".into() };
+        assert!(viewer_only.allowed_from(LegRole::Viewer));
+        assert!(!viewer_only.allowed_from(LegRole::Agent));
+        assert!(agent_only.allowed_from(LegRole::Agent));
+        assert!(!agent_only.allowed_from(LegRole::Viewer));
+        assert!(both.allowed_from(LegRole::Agent) && both.allowed_from(LegRole::Viewer));
+
+        assert_eq!(
+            DesktopControl::parse_from(&agent_only.to_json(), LegRole::Viewer),
+            Err(DesktopControlError::WrongLeg)
+        );
+        assert_eq!(
+            DesktopControl::parse_from(&viewer_only.to_json(), LegRole::Viewer),
+            Ok(viewer_only)
+        );
+        assert_eq!(
+            DesktopControl::parse_from(br#"{"type":"sudo"}"#, LegRole::Viewer),
+            Err(DesktopControlError::Unreadable)
+        );
+    }
+
+    #[test]
+    fn les_bornes_des_controles_sont_verifiees() {
+        let refused = [
+            DesktopControl::Key {
+                code: String::new(),
+                down: true,
+                input_seq: 0,
+            },
+            DesktopControl::Key {
+                code: "K".repeat(MAX_KEY_CODE_LEN + 1),
+                down: true,
+                input_seq: 0,
+            },
+            DesktopControl::Key {
+                code: "Key A".into(),
+                down: true,
+                input_seq: 0,
+            },
+            DesktopControl::Clipboard {
+                text: "x".repeat(MAX_CLIPBOARD_BYTES + 1),
+            },
+            DesktopControl::Quality {
+                max_kbps: MIN_BITRATE_KBPS - 1,
+                max_fps: 30,
+            },
+            DesktopControl::Quality {
+                max_kbps: 4000,
+                max_fps: MAX_FPS + 1,
+            },
+            DesktopControl::SelectScreen {
+                screen: Some(MAX_SCREENS as u8),
+            },
+        ];
+        for control in refused {
+            assert!(control.validate().is_err(), "{control:?}");
+        }
+        let accepted = [
+            DesktopControl::Key {
+                code: "ArrowLeft".into(),
+                down: false,
+                input_seq: 1,
+            },
+            DesktopControl::Quality {
+                max_kbps: 4000,
+                max_fps: 30,
+            },
+            DesktopControl::SelectScreen { screen: Some(0) },
+            DesktopControl::Clipboard {
+                text: "x".repeat(MAX_CLIPBOARD_BYTES),
+            },
+        ];
+        for control in accepted {
+            assert_eq!(control.validate(), Ok(()), "{control:?}");
+        }
+    }
+}

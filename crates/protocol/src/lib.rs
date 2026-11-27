@@ -15,6 +15,7 @@
 
 pub mod codec;
 pub mod command;
+pub mod desktop;
 mod encoding;
 pub mod eventlog;
 pub mod files;
