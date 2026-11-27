@@ -75,6 +75,7 @@ RUN set -eu; \
     for service in caddy console console-migrate db rmm-server; do \
       grep -qx "$service" /tmp/services || { echo "service manquant : $service" >&2; exit 1; }; \
     done; \
+    docker compose -f docker-compose.yml --profile admin config --services | grep -qx console-admin; \
     docker compose -f docker-compose.yml config | grep -q 'RMM_TRUSTED_PROXIES: 172.30.0.10/32'; \
     if docker compose -f docker-compose.yml config | grep -q 'published: "8443"'; then \
       echo "la production ne doit publier que 80 et 443" >&2; exit 1; \

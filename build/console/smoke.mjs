@@ -19,6 +19,12 @@ if (migrate.status !== 1 || !migrate.stderr.includes('DATABASE_URL manquante')) 
 const seed = spawnSync(node, [entry, 'db:seed'], { encoding: 'utf8', env: { PATH: process.env.PATH, NODE_ENV: 'production' } })
 if (seed.status !== 1 || !seed.stderr.includes('refusé en production')) fail(`db:seed en production : ${seed.stderr}`)
 
+// CLI d'amorçage (lot 7) : aide, et refus d'un mot de passe en argument avant toute connexion (S11).
+const help = spawnSync(node, [entry, 'admin', '--help'], { encoding: 'utf8', env: { PATH: process.env.PATH } })
+if (help.status !== 0 || !help.stdout.includes('bootstrap --config')) fail(`admin --help : ${help.stderr}`)
+const secret = spawnSync(node, [entry, 'admin', 'admin', 'create', '--email', 'a@example.com', '--password', 'x'], { encoding: 'utf8', env: { PATH: process.env.PATH } })
+if (secret.status !== 2 || !secret.stderr.includes('refusé')) fail(`admin create --password accepté : ${secret.stderr}`)
+
 const server = spawn(node, [entry], {
   env: {
     ...process.env,

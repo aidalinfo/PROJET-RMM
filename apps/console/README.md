@@ -43,6 +43,7 @@ Créer une organisation est réservé aux **administrateurs de l'instance** (rô
 ```bash
 pnpm db:migrate        # schéma Better Auth (idempotent, rôle non superutilisateur suffisant)
 pnpm db:seed           # amorçage de DÉVELOPPEMENT (refusé si NODE_ENV=production)
+pnpm cli <commande>    # CLI d'amorçage et d'administration (lot 7) : bootstrap, admin, org, enrollment, ip-allowlist
 pnpm dev               # serveur de développement (port $PORT, 3000 par défaut)
 pnpm typecheck         # nuxt typecheck
 pnpm test              # tests unitaires (sans base)

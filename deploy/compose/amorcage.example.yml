@@ -1,0 +1,71 @@
+# Fichier d'amorçage de l'instance (CLI du lot 7, commande `bootstrap`). Modèle à copier puis adapter :
+#
+#   mkdir -m 700 amorcage && cp amorcage.example.yml amorcage/amorcage.yml && $EDITOR amorcage/amorcage.yml
+#   printf '%s' "$MOT_DE_PASSE_ADMIN" | docker compose run --rm -T --user "$(id -u):$(id -g)" \
+#     console-admin bootstrap --config /amorcage/amorcage.yml
+#
+# Doc pas à pas : docs/exploitation/installation.md, § 7.
+#
+# - Idempotent : relancé, il ne crée que ce qui manque et dit, ligne par ligne, ce qu'il a créé
+#   (« créé ») et ce qui existait déjà (« existait »). Il ne modifie ni ne supprime rien d'existant.
+# - AUCUN secret dans ce fichier. Un mot de passe est désigné par sa source :
+#     from: stdin                 lu sur l'entrée standard (un seul par exécution) ;
+#     from: file,     path: …     fichier existant en 0600 (refusé s'il est lisible par d'autres) ;
+#     from: generate, path: …     généré et écrit dans ce NOUVEAU fichier en 0600 (jamais écrasé).
+#   La source n'est lue que si le compte n'existe pas encore.
+# - Les chemins sont ceux vus DANS le conteneur : le dossier ./amorcage de deploy/compose y est
+#   monté sous /amorcage.
+# - JSON accepté aussi (même structure, extension .json).
+
+# Premier administrateur de l'instance (rôle global « admin » : il crée les organisations). Il devient
+# propriétaire (owner) de chaque organisation ci-dessous.
+admin:
+  email: alice.martin@example.com
+  name: Alice Martin
+  password:
+    from: stdin
+
+organizations:
+  # Organisation interne (gratuite, une seule par instance) : l'équipe qui exploite la plateforme.
+  - slug: interne               # identifiant court : minuscules, chiffres, tirets
+    name: Exemple Informatique (interne)
+    internal: true
+    members:
+      # Compte créé s'il n'existe pas (rôle global « user »), puis ajouté à l'organisation.
+      # Rôles : owner, admin, technician, viewer.
+      - email: thomas.durand@example.com
+        name: Thomas Durand
+        role: technician
+        password:
+          from: generate
+          path: /amorcage/mdp-thomas.durand
+    groups:
+      # consentMode (prise en main) : prompt (l'utilisateur accepte, défaut), notify (prévenu),
+      # none (postes sans utilisateur, serveurs).
+      - name: Postes internes
+    enrollmentTokens:
+      # Jeton écrit dans un NOUVEAU fichier 0600 ; la base n'en garde que l'empreinte SHA-256.
+      # validDays : 1 à 30 (défaut 7) ; maxUses : 1 à 10000 (défaut 50).
+      - group: Postes internes
+        label: Déploiement initial
+        validDays: 7
+        maxUses: 20
+        output: /amorcage/jeton-interne-postes
+
+  # Organisation cliente : un client = une organisation, cloisonnée des autres.
+  - slug: cabinet-dupont
+    name: Cabinet Dupont
+    groups:
+      - name: Postes
+      - name: Serveurs
+        consentMode: none
+    enrollmentTokens:
+      - group: Postes
+        label: Déploiement initial
+        validDays: 14
+        maxUses: 50
+        output: /amorcage/jeton-cabinet-dupont-postes
+      - group: Serveurs
+        label: Déploiement initial
+        maxUses: 5
+        output: /amorcage/jeton-cabinet-dupont-serveurs

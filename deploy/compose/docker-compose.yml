@@ -4,6 +4,7 @@
 #
 #   cp .env.example .env && ./generate-secrets.sh    # puis renseigner RMM_DOMAIN, la liste d'IP…
 #   docker compose up -d
+#   docker compose run --rm --user "$(id -u):$(id -g)" console-admin bootstrap --config /amorcage/amorcage.yml
 #
 # Doc pas à pas : docs/exploitation/installation.md. Mode local de test (Mac, *.localhost) :
 #   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
@@ -84,6 +85,34 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: *database-url
+    networks:
+      - rmm
+
+  # CLI d'amorçage et d'administration (lot 7) : premier administrateur, organisations, groupes,
+  # jetons d'enrôlement, et reprise d'une liste d'IP qui verrouille une organisation (E8). Jamais
+  # démarrée par `up` (profil `admin`) ; on la lance à la demande :
+  #   docker compose run --rm --user "$(id -u):$(id -g)" console-admin bootstrap --config /amorcage/amorcage.yml
+  # Service distinct de `console`, qui a une adresse fixe qu'un conteneur lancé par `run` ne peut pas
+  # reprendre pendant qu'elle tourne. Elle parle directement à PostgreSQL : ni Caddy ni aucune liste
+  # d'IP sur son chemin. ./amorcage : fichier d'amorçage et secrets (0600), à créer en 0700 avant.
+  console-admin:
+    image: ${RMM_CONSOLE_IMAGE:-rmm-console:local}
+    build: *console-build
+    profiles: ["admin"]
+    entrypoint: ["/nodejs/bin/node", "/app/rmm-console.mjs", "admin"]
+    command: ["--help"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+      console-migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: *database-url
+      BETTER_AUTH_URL: ${RMM_CONSOLE_URL:-https://console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET manquant (generate-secrets.sh)}
+    volumes:
+      - ./amorcage:/amorcage
     networks:
       - rmm
 

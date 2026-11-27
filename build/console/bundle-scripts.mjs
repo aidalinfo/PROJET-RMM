@@ -1,13 +1,13 @@
-// Empaquette les scripts de la console (migration Better Auth, amorçage de développement) en un fichier
-// ESM autonome chacun, pour l'image : l'image ne contient ni tsx, ni les sources TypeScript, ni les
-// dépendances de développement. esbuild est celui que tsx installe déjà (aucune dépendance ajoutée).
+// Empaquette les scripts de la console (migration Better Auth, amorçage de développement, CLI d'amorçage
+// du lot 7) en un fichier ESM autonome chacun, pour l'image : l'image ne contient ni tsx, ni les sources
+// TypeScript, ni les dépendances de développement. esbuild est celui que tsx installe déjà (aucune dépendance ajoutée).
 //
 // Usage : node build/console/bundle-scripts.mjs <répertoire de sortie>
 //   (depuis la racine du dépôt, dépendances installées)
 //
-// Les fichiers produits se lancent par `node <sortie>/migrate.mjs` et `node <sortie>/seed.mjs` : la
-// garde « script principal » de chaque source compare import.meta.url à process.argv[1], ce qui reste
-// vrai pour le fichier empaqueté.
+// Les fichiers produits se lancent par `node <sortie>/migrate.mjs`, `node <sortie>/seed.mjs` et
+// `node <sortie>/cli.mjs <commande>` : la garde « script principal » de chaque source compare
+// import.meta.url à process.argv[1], ce qui reste vrai pour le fichier empaqueté.
 import { mkdirSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
@@ -26,7 +26,7 @@ const fromConsole = createRequire(join(consoleDir, 'package.json'))
 const fromTsx = createRequire(fromConsole.resolve('tsx/package.json'))
 const esbuild = fromTsx('esbuild')
 
-const scripts = ['migrate', 'seed']
+const scripts = ['migrate', 'seed', 'cli']
 mkdirSync(outDir, { recursive: true })
 for (const name of scripts) {
   const outfile = join(outDir, `${name}.mjs`)
