@@ -24,7 +24,8 @@ zeroize = "1.9.2"
 
 # API Windows : D1 tranché en faveur d'EvtQuery (docs/adr/0001-journaux-evenements-evtquery.md).
 # Une feature par module du crate `windows` réellement utilisé ; `Win32_Security` conditionne aussi
-# `EvtFormatMessage`, `CreateProcessW`, `CreatePipe`, `CreateFileW` et `CreateJobObjectW`.
+# `EvtFormatMessage`, `CreateProcessW`, `CreatePipe`, `CreateFileW` et `CreateJobObjectW` ;
+# `Win32_System_Console` porte la pseudo-console (ConPTY) du terminal interactif.
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62.2", features = [
   "Win32_Foundation",
@@ -36,6 +37,7 @@ windows = { version = "0.62.2", features = [
   "Win32_Security_Authorization",
   "Win32_Security_Cryptography",
   "Win32_Storage_FileSystem",
+  "Win32_System_Console",
   "Win32_System_Diagnostics_ToolHelp",
   "Win32_System_Environment",
   "Win32_System_EventLog",

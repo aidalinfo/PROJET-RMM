@@ -29,6 +29,8 @@ use time::OffsetDateTime;
 pub use native::run;
 #[cfg(windows)]
 pub(crate) use native::sessions;
+#[cfg(windows)]
+pub(crate) use native::{Job, USER_DESKTOP, UserSession, kill_tree, system_directory};
 
 /// Taille de lecture des tubes, donc taille maximale d'un morceau de sortie.
 pub const READ_CHUNK: usize = 8 * 1024;

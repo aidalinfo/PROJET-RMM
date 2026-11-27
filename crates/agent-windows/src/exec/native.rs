@@ -56,7 +56,7 @@ const DRAIN_GRACE: Duration = Duration::from_secs(1);
 /// Code de sortie imposé aux processus terminés par l'agent.
 const KILLED_EXIT_CODE: u32 = 1;
 /// Bureau interactif de la session de l'utilisateur.
-const USER_DESKTOP: &str = r"winsta0\default";
+pub(crate) const USER_DESKTOP: &str = r"winsta0\default";
 
 /// Création des tubes héritables et du processus sous un même verrou : un autre lancement
 /// concurrent n'hérite pas des extrémités de celui-ci (sinon ses tubes ne se fermeraient qu'à la fin
@@ -238,7 +238,7 @@ fn kill(job: &Job, contained: bool, pid: u32, process: &OwnedHandle) {
 
 /// Termine `root` et ses descendants (les plus profonds d'abord), d'après un instantané des
 /// processus.
-fn kill_tree(root: u32) {
+pub(crate) fn kill_tree(root: u32) {
     let mut targets = descendants(root, &process_list());
     targets.push(root);
     for pid in targets {
@@ -290,10 +290,10 @@ fn exit_status(process: &OwnedHandle) -> Result<u32, SystemError> {
 }
 
 /// Objet de travail : ses processus meurent avec lui.
-struct Job(OwnedHandle);
+pub(crate) struct Job(OwnedHandle);
 
 impl Job {
-    fn create() -> Result<Self, SystemError> {
+    pub(crate) fn create() -> Result<Self, SystemError> {
         // SAFETY : objet anonyme, attributs par défaut ; le handle rendu est aussitôt confié à
         // `OwnedHandle`.
         let handle = unsafe { CreateJobObjectW(None, PCWSTR::null()) }
@@ -316,11 +316,11 @@ impl Job {
         Ok(job)
     }
 
-    fn raw(&self) -> HANDLE {
+    pub(crate) fn raw(&self) -> HANDLE {
         HANDLE(self.0.as_raw_handle())
     }
 
-    fn assign(&self, process: &OwnedHandle) -> Result<(), SystemError> {
+    pub(crate) fn assign(&self, process: &OwnedHandle) -> Result<(), SystemError> {
         // SAFETY : deux handles valides pendant l'appel.
         unsafe { AssignProcessToJobObject(self.raw(), HANDLE(process.as_raw_handle())) }
             .map_err(|error| SystemError::from_windows("AssignProcessToJobObject", &error))
@@ -464,8 +464,8 @@ fn spawn(
 }
 
 /// Session de l'utilisateur connecté : jeton, SID et environnement.
-struct UserSession {
-    token: OwnedHandle,
+pub(crate) struct UserSession {
+    pub(crate) token: OwnedHandle,
     sid: String,
     environment: EnvironmentBlock,
 }
@@ -473,7 +473,7 @@ struct UserSession {
 impl UserSession {
     /// Session de la console si un utilisateur y est connecté, sinon la première session active
     /// (bureau à distance). Échec explicite si personne n'est connecté.
-    fn open() -> Result<Self, String> {
+    pub(crate) fn open() -> Result<Self, String> {
         let token = user_token().ok_or_else(|| {
             "aucun utilisateur connecté à une session interactive : exécution en tant \
              qu'utilisateur connecté impossible"
@@ -589,6 +589,13 @@ fn token_sid(token: &OwnedHandle) -> Result<String, SystemError> {
 
 /// Bloc d'environnement de l'utilisateur, libéré par `DestroyEnvironmentBlock`.
 struct EnvironmentBlock(*mut core::ffi::c_void);
+
+impl UserSession {
+    /// Bloc d'environnement de l'utilisateur, pour `CreateProcessAsUserW`.
+    pub(crate) fn environment(&self) -> *const core::ffi::c_void {
+        self.environment.as_ptr()
+    }
+}
 
 impl EnvironmentBlock {
     fn for_token(token: &OwnedHandle) -> Result<Self, SystemError> {
