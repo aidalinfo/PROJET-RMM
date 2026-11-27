@@ -128,6 +128,66 @@ describe('jambe spectateur du bureau', () => {
     expect(controls).toEqual([{ type: 'encoder', codec: 'jpeg_tiles', hardware: false, name: 'repli JPEG' }])
   })
 
+  it('consentement redemandé : l’état est exposé et aucune entrée ne part pendant la consultation', () => {
+    const { viewer, socket, controls } = connect()
+    socket.open()
+    expect(viewer.consent).toBeNull()
+    expect(viewer.inputSuspended).toBe(false)
+    const seqs: number[] = []
+    viewer.onInputSent = (seq) => seqs.push(seq)
+
+    socket.receive(bytes(1, JSON.stringify({ type: 'consent', state: 'asking' })))
+    expect(controls).toEqual([{ type: 'consent', state: 'asking' }])
+    expect(viewer.consent).toBe('asking')
+    expect(viewer.inputSuspended).toBe(true)
+    const before = socket.sent.length
+    viewer.key('KeyA', true)
+    viewer.pointerMove(10, 20)
+    viewer.pointerButton('left', true, 10, 20)
+    viewer.wheel(0, 120)
+    viewer.send({ type: 'clipboard', text: 'secret' })
+    viewer.send({ type: 'secure_attention' })
+    expect(socket.sent.length).toBe(before)
+    // Aucun numéro d'entrée consommé : la mesure de latence ne compte pas d'entrée fantôme.
+    expect(seqs).toEqual([])
+    // Les contrôles qui n'agissent pas sur le poste passent toujours.
+    viewer.send({ type: 'release_all' })
+    viewer.send({ type: 'request_keyframe' })
+    viewer.send({ type: 'ping', seq: 7 })
+    expect(sentControls(socket).slice(-3)).toEqual([{ type: 'release_all' }, { type: 'request_keyframe' }, { type: 'ping', seq: 7 }])
+
+    socket.receive(bytes(1, JSON.stringify({ type: 'consent', state: 'granted' })))
+    expect(viewer.consent).toBe('granted')
+    expect(viewer.inputSuspended).toBe(false)
+    viewer.key('KeyB', true)
+    expect(sentControls(socket).at(-1)).toEqual({ type: 'key', code: 'KeyB', down: true, input_seq: 1 })
+
+    // Mode « prévenir » : l'utilisateur est informé, les entrées ne sont pas suspendues.
+    socket.receive(bytes(1, JSON.stringify({ type: 'consent', state: 'notified' })))
+    expect(viewer.consent).toBe('notified')
+    expect(viewer.inputSuspended).toBe(false)
+    viewer.pointerMove(1, 2)
+    expect(sentControls(socket).at(-1)).toEqual({ type: 'pointer_move', x: 1, y: 2, input_seq: 2 })
+
+    // État inconnu : ignoré, l'état précédent reste.
+    socket.receive(bytes(1, JSON.stringify({ type: 'consent', state: 'denied' })))
+    expect(viewer.consent).toBe('notified')
+  })
+
+  it('consentement refusé ou sans réponse pendant la session : fin expliquée, non rejoignable', () => {
+    const denied = connect()
+    denied.socket.open()
+    denied.socket.receive(bytes(1, JSON.stringify({ type: 'consent', state: 'asking' })))
+    denied.socket.receive(bytes(2, 'refusée par l\'agent : consent_denied'))
+    expect(denied.ends).toEqual([{ reason: 'consentDenied', exitCode: null, canRejoin: false }])
+
+    const silent = connect()
+    silent.socket.open()
+    silent.socket.receive(bytes(1, JSON.stringify({ type: 'consent', state: 'asking' })))
+    silent.socket.receive(bytes(2, 'fermée par l\'agent : consent_timeout'))
+    expect(silent.ends).toEqual([{ reason: 'consentTimeout', exitCode: null, canRejoin: false }])
+  })
+
   it('finit sur la trame de fin du relais (consentement refusé) ou sur une image illisible', () => {
     const first = connect()
     first.socket.open()

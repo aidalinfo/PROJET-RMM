@@ -10,6 +10,9 @@
 // - Clavier (`KeyboardEvent.code`, position physique), souris, molette, Ctrl+Alt+Suppr, choix de
 //   l'écran ou de tous les écrans, presse-papiers texte dans les deux sens, qualité.
 // - Quitter la page ferme seulement cette jambe ; « Terminer la session » l'arrête pour tous.
+// - Consentement redemandé en cours de session (un utilisateur ouvre sa session sur le poste) :
+//   bandeau « consulté » pendant lequel clavier, souris, presse-papiers et Ctrl+Alt+Suppr ne partent
+//   pas, puis bandeau bref « accepté », ou bandeau « prévenu » en mode « prévenir ».
 import type { Schemas } from '@rmm/api-client'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -18,6 +21,7 @@ import FormError from '~/components/FormError.vue'
 import RmmIcon from '~/components/RmmIcon.vue'
 import {
   type AgentControl,
+  type ConsentState,
   LatencyTracker,
   mapPointer,
   MAX_CLIPBOARD_BYTES,
@@ -80,6 +84,9 @@ const selectedScreen = ref<number | null>(null)
 const encoderInfo = ref<{ codec: 'h264' | 'jpeg_tiles'; hardware: boolean; name: string } | null>(null)
 const stats = ref<{ fps: number; kbps: number; cpu: number } | null>(null)
 const secureDesktop = ref(false)
+/** Consentement redemandé en cours de session ; `granted` ne s'affiche que `CONSENT_GRANTED_MS`. */
+const consent = ref<ConsentState | null>(null)
+const inputSuspended = computed(() => consent.value === 'asking')
 const remoteClipboard = ref<string | null>(null)
 const latency = ref<number | null>(null)
 const rtt = ref<number | null>(null)
@@ -99,9 +106,29 @@ let moveScheduled = false
 let unmounted = false
 
 const PING_PERIOD_MS = 2000
+/** Durée d'affichage du bandeau « l'utilisateur a accepté ». */
+const CONSENT_GRANTED_MS = 5000
+let consentTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearConsentTimer() {
+  if (consentTimer) clearTimeout(consentTimer)
+  consentTimer = null
+}
+
+function onConsent(state: ConsentState) {
+  clearConsentTimer()
+  consent.value = state
+  if (state === 'granted') {
+    consentTimer = setTimeout(() => {
+      consentTimer = null
+      if (consent.value === 'granted') consent.value = null
+    }, CONSENT_GRANTED_MS)
+  }
+}
 
 const statusText = computed(() => {
   if (phase.value === 'opening' && session.value?.consent === 'prompt') return t('desktop.status.consent')
+  if (phase.value === 'live' && inputSuspended.value) return t('desktop.status.consent')
   if (phase.value === 'live' && !firstImage.value) return t('desktop.status.waitingImage')
   return t(`desktop.status.${phase.value === 'setup' ? 'opening' : phase.value}`)
 })
@@ -128,6 +155,8 @@ function resetLive() {
   encoderInfo.value = null
   stats.value = null
   secureDesktop.value = false
+  clearConsentTimer()
+  consent.value = null
   remoteClipboard.value = null
   latency.value = null
   rtt.value = null
@@ -157,6 +186,9 @@ function onControl(control: AgentControl) {
     case 'clipboard':
       remoteClipboard.value = control.text
       break
+    case 'consent':
+      onConsent(control.state)
+      break
   }
 }
 
@@ -179,6 +211,9 @@ function stopTimers() {
 
 function closeLive() {
   stopTimers()
+  clearConsentTimer()
+  // Session finie : les bandeaux du consentement n'ont plus d'objet (la fin s'explique seule).
+  consent.value = null
   renderer?.close()
   renderer = null
   viewer = null
@@ -286,7 +321,7 @@ function flushMove() {
 
 function onPointerMove(event: PointerEvent) {
   const at = position(event)
-  if (!at) return
+  if (!at || inputSuspended.value) return
   // Une position par image affichée au plus : les mouvements intermédiaires sont fusionnés.
   pendingMove = at
   if (moveScheduled) return
@@ -298,7 +333,7 @@ function onPointerMove(event: PointerEvent) {
 function onPointerButton(event: PointerEvent, down: boolean) {
   const button = mouseButton(event.button)
   const at = position(event)
-  if (!button || !at) return
+  if (!button || !at || inputSuspended.value) return
   event.preventDefault()
   if (down) canvas.value?.focus()
   flushMove()
@@ -307,12 +342,14 @@ function onPointerButton(event: PointerEvent, down: boolean) {
 
 function onWheel(event: WheelEvent) {
   event.preventDefault()
+  if (inputSuspended.value) return
   const { dx, dy } = wheelDelta(event.deltaX, event.deltaY, event.deltaMode)
   viewer?.wheel(dx, dy)
 }
 
 function onKey(event: KeyboardEvent, down: boolean) {
-  if (!viewer?.isOpen || !validKeyCode(event.code)) return
+  // Utilisateur du poste consulté : la touche reste au navigateur, rien ne part.
+  if (!viewer?.isOpen || viewer.inputSuspended || !validKeyCode(event.code)) return
   // Toutes les touches vont au poste, y compris Tab et les raccourcis du navigateur qui le permettent.
   event.preventDefault()
   viewer.key(event.code, down)
@@ -324,6 +361,7 @@ function onBlur() {
 }
 
 function secureAttention() {
+  if (inputSuspended.value) return
   viewer?.send({ type: 'secure_attention' })
   canvas.value?.focus()
 }
@@ -341,6 +379,7 @@ function selectQuality(value: string) {
 }
 
 async function sendClipboard() {
+  if (inputSuspended.value) return
   let text: string
   try {
     text = await navigator.clipboard.readText()
@@ -377,6 +416,7 @@ async function fullscreen() {
 
 onBeforeUnmount(() => {
   unmounted = true
+  clearConsentTimer()
   // Quitter la page ne coupe pas les autres techniciens : la jambe seule est fermée.
   viewer?.leave()
   closeLive()
@@ -442,8 +482,8 @@ defineExpose({ open, terminate, leave })
             </select>
             <template v-if="phase === 'live'">
               <!-- Actions secondaires en icônes (maquette) : le libellé reste le nom accessible et l'infobulle. -->
-              <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.sendClipboard')" :aria-label="t('desktop.actions.sendClipboard')" data-test="send-clipboard" @click="sendClipboard"><RmmIcon name="content-paste" :size="18" /></button>
-              <button type="button" class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.ctrlAltDel')" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
+              <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default" :title="t('desktop.actions.sendClipboard')" :aria-label="t('desktop.actions.sendClipboard')" :disabled="inputSuspended" data-test="send-clipboard" @click="sendClipboard"><RmmIcon name="content-paste" :size="18" /></button>
+              <button type="button" class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default" :title="t('desktop.actions.ctrlAltDel')" :disabled="inputSuspended" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
               <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.fullscreen')" :aria-label="t('desktop.actions.fullscreen')" data-test="fullscreen" @click="fullscreen"><RmmIcon name="fullscreen" :size="18" /></button>
               <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.leave')" :aria-label="t('desktop.actions.leave')" data-test="leave" @click="leave"><RmmIcon name="logout" :size="18" /></button>
               <button type="button" class="h-[30px] px-2.5 ml-1 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-[oklch(0.72_0.16_25/.15)] text-[oklch(0.72_0.16_25)] text-xs font-medium cursor-pointer hover:bg-[oklch(0.72_0.16_25/.25)]" data-test="terminate" @click="terminate"><RmmIcon name="close" :size="16" />{{ t('desktop.actions.terminate') }}</button>
@@ -461,6 +501,9 @@ defineExpose({ open, terminate, leave })
           <span v-if="rtt !== null" data-test="desktop-rtt">{{ t('desktop.rtt', { ms: rtt }) }}</span>
         </div>
         <div v-if="secureDesktop" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="secure-desktop">{{ t('desktop.secureDesktop') }}</div>
+        <div v-if="consent === 'asking'" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-asking">{{ t('desktop.consent.asking') }}</div>
+        <div v-else-if="consent === 'granted'" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-granted">{{ t('desktop.consent.granted') }}</div>
+        <div v-else-if="consent === 'notified'" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-notified">{{ t('desktop.consent.notified') }}</div>
         <div v-if="unsupported" role="alert" class="px-4 py-2 text-xs bg-(--err-soft)" data-test="desktop-unsupported">{{ t('desktop.unsupported') }}</div>
         <canvas
           ref="canvas"

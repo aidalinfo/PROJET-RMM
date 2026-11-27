@@ -2,7 +2,9 @@
 // testable avec un faux WebSocket et un faux `VideoDecoder`.
 //
 // - `DesktopViewer` : jambe spectateur du relais (même ouverture que le terminal : jeton Better Auth en
-//   sous-protocole, `RelayHello`), entrées numérotées, contrôles de l'agent, fin.
+//   sous-protocole, `RelayHello`), entrées numérotées, contrôles de l'agent, fin. Pendant que
+//   l'utilisateur du poste est consulté (consentement redemandé, `consent: asking`), aucune entrée ne
+//   part : l'agent les ignore de toute façon, la console ne les envoie pas.
 // - `DesktopRenderer` : décodage et affichage. H.264 par **WebCodecs** (`VideoDecoder`, flux Annex B,
 //   chaîne de codec lue dans le SPS) ; repli « tuiles JPEG » par `createImageBitmap`. Rien n'est décodé
 //   avant la première image clé ; une erreur du décodeur, ou un retard, le réinitialise et redemande une
@@ -11,6 +13,7 @@ import { decodeFrame, encodeClose, type RelayFrame } from '~/utils/relay-frames'
 import {
   type AgentControl,
   codecStringFromAnnexB,
+  type ConsentState,
   decodeTiles,
   decodeVideoHeader,
   encodeDesktopControl,
@@ -42,6 +45,8 @@ export type DesktopEnd = TerminalEnd
 const OPEN = 1
 const TERMINATE_REASON = 'fermée par le technicien'
 const REJOINABLE: ReadonlySet<EndReason> = new Set<EndReason>(['slowViewer', 'disconnected', 'tooLarge', 'protocol'])
+/** Contrôles qui agissent sur le poste : retenus tant que l'utilisateur est consulté. */
+const SUSPENDED_WHILE_ASKING: ReadonlySet<ViewerControl['type']> = new Set<ViewerControl['type']>(['key', 'pointer_move', 'pointer_button', 'wheel', 'clipboard', 'secure_attention'])
 
 export interface DesktopHandlers {
   onOpen?: () => void
@@ -66,6 +71,8 @@ export class DesktopViewer {
   private state: 'connecting' | 'open' | 'ended' = 'connecting'
   /** Départ aléatoire propre à ce spectateur : voir `randomSeq`. */
   private seq: number
+  /** Dernier état du consentement redemandé en cours de session (`null` : jamais redemandé). */
+  private consentState: ConsentState | null = null
   /** Entrées envoyées : numéro → instant (mesure de latence par l'appelant). */
   onInputSent: ((seq: number) => void) | null = null
 
@@ -86,9 +93,25 @@ export class DesktopViewer {
     return this.state === 'open'
   }
 
-  /** Envoie un contrôle (ignoré hors connexion). */
+  /** Dernier état du consentement redemandé par l'agent (`null` : jamais redemandé). */
+  get consent(): ConsentState | null {
+    return this.consentState
+  }
+
+  /** L'utilisateur du poste est consulté : clavier, souris, presse-papiers et Ctrl+Alt+Suppr retenus. */
+  get inputSuspended(): boolean {
+    return this.consentState === 'asking'
+  }
+
+  /** Une entrée peut partir : session ouverte, utilisateur du poste pas en train d'être consulté. */
+  private get acceptsInput(): boolean {
+    return this.isOpen && !this.inputSuspended
+  }
+
+  /** Envoie un contrôle (ignoré hors connexion, et pour les entrées pendant la consultation). */
   send(control: ViewerControl): void {
     if (this.state !== 'open' || this.socket.readyState !== OPEN) return
+    if (this.inputSuspended && SUSPENDED_WHILE_ASKING.has(control.type)) return
     this.socket.send(encodeDesktopControl(control))
   }
 
@@ -99,22 +122,22 @@ export class DesktopViewer {
   }
 
   key(code: string, down: boolean): void {
-    if (!this.isOpen) return
+    if (!this.acceptsInput) return
     this.send({ type: 'key', code, down, input_seq: this.nextSeq() })
   }
 
   pointerMove(x: number, y: number): void {
-    if (!this.isOpen) return
+    if (!this.acceptsInput) return
     this.send({ type: 'pointer_move', x, y, input_seq: this.nextSeq() })
   }
 
   pointerButton(button: MouseButton, down: boolean, x: number, y: number): void {
-    if (!this.isOpen) return
+    if (!this.acceptsInput) return
     this.send({ type: 'pointer_button', button, down, x, y, input_seq: this.nextSeq() })
   }
 
   wheel(dx: number, dy: number): void {
-    if (!this.isOpen || (dx === 0 && dy === 0)) return
+    if (!this.acceptsInput || (dx === 0 && dy === 0)) return
     this.send({ type: 'wheel', dx, dy, input_seq: this.nextSeq() })
   }
 
@@ -164,7 +187,9 @@ export class DesktopViewer {
       case 'control': {
         // `decodeFrame` lit les contrôles du terminal : le JSON brut est relu ici.
         const control = parseAgentControl(raw.subarray(1))
-        if (control) this.options.handlers.onControl?.(control)
+        if (!control) break
+        if (control.type === 'consent') this.consentState = control.state
+        this.options.handlers.onControl?.(control)
         break
       }
       case 'close':

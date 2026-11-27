@@ -1165,6 +1165,11 @@
     "latency": "Latency {ms} ms",
     "rtt": "Round trip {ms} ms",
     "secureDesktop": "Windows secure desktop shown (UAC prompt, lock or sign-in screen).",
+    "consent": {
+      "asking": "The user who just signed in on the device is being asked: image and control are paused until they answer.",
+      "granted": "The device user accepted: remote control resumes.",
+      "notified": "The user who signed in on the device has been notified of the remote control session."
+    },
     "unsupported": "This browser cannot decode H.264 video (no WebCodecs): use a recent browser.",
     "screens": {
       "label": "Displayed screen",

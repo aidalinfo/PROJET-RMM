@@ -1165,6 +1165,11 @@
     "latency": "Latence {ms} ms",
     "rtt": "Aller-retour {ms} ms",
     "secureDesktop": "Bureau sécurisé de Windows affiché (invite UAC, verrouillage ou connexion).",
+    "consent": {
+      "asking": "L’utilisateur qui vient d’ouvrir sa session sur l’appareil est consulté : l’image et le contrôle sont suspendus jusqu’à sa réponse.",
+      "granted": "L’utilisateur de l’appareil a accepté : la prise en main reprend.",
+      "notified": "L’utilisateur qui a ouvert sa session sur l’appareil a été prévenu de la prise en main."
+    },
     "unsupported": "Ce navigateur ne sait pas décoder la vidéo H.264 (WebCodecs absent) : utilisez un navigateur récent.",
     "screens": {
       "label": "Écran affiché",

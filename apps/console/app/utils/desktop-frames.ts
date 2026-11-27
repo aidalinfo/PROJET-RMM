@@ -139,6 +139,14 @@ export function codecStringFromAnnexB(data: Uint8Array): string | null {
 
 export type MouseButton = 'left' | 'middle' | 'right' | 'back' | 'forward'
 export type DesktopKind = 'default' | 'secure' | 'other'
+/**
+ * Consentement redemandé en cours de session (S9, `ConsentState` côté Rust) : un utilisateur a ouvert
+ * sa session alors que la prise en main avait commencé sans personne (écran de connexion).
+ * `asking` : image et entrées suspendues pendant la question ; `granted` : accepté, la session
+ * reprend ; `notified` : mode « prévenir », l'utilisateur a été informé. Un refus ou un silence ferme
+ * la session (`consent_denied`, `consent_timeout`).
+ */
+export type ConsentState = 'asking' | 'granted' | 'notified'
 
 export interface ScreenInfo {
   index: number
@@ -172,6 +180,7 @@ export type AgentControl =
   | { type: 'stats'; fps: number; kbps: number; frames_encoded: number; cpu_permille: number }
   | { type: 'pong'; seq: number }
   | { type: 'clipboard'; text: string }
+  | { type: 'consent'; state: ConsentState }
 
 /** Taille maximale du presse-papiers relayé (octets UTF-8), comme côté Rust. */
 export const MAX_CLIPBOARD_BYTES = 128 * 1024
@@ -217,6 +226,8 @@ export function parseAgentControl(payload: Uint8Array): AgentControl | null {
       return isNum(v.seq) ? { type: 'pong', seq: v.seq } : null
     case 'clipboard':
       return typeof v.text === 'string' ? { type: 'clipboard', text: v.text } : null
+    case 'consent':
+      return v.state === 'asking' || v.state === 'granted' || v.state === 'notified' ? { type: 'consent', state: v.state } : null
     default:
       return null
   }

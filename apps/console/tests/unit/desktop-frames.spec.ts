@@ -101,6 +101,18 @@ describe('contrôles', () => {
     expect(parseAgentControl(enc({ type: 'encoder', codec: 'vp9', name: 'x' }))).toBeNull()
     expect(parseAgentControl(new TextEncoder().encode('{'))).toBeNull()
   })
+
+  it('consentement redemandé en cours de session : les trois états lus, le reste ignoré', () => {
+    for (const state of ['asking', 'granted', 'notified'] as const) {
+      expect(parseAgentControl(enc({ type: 'consent', state }))).toEqual({ type: 'consent', state })
+    }
+    // Champ inconnu à côté d'un état valide : ignoré, comme pour les autres contrôles.
+    expect(parseAgentControl(enc({ type: 'consent', state: 'granted', extra: 1 }))).toEqual({ type: 'consent', state: 'granted' })
+    expect(parseAgentControl(enc({ type: 'consent', state: 'denied' }))).toBeNull()
+    expect(parseAgentControl(enc({ type: 'consent', state: 'ASKING' }))).toBeNull()
+    expect(parseAgentControl(enc({ type: 'consent' }))).toBeNull()
+    expect(parseAgentControl(enc({ type: 'consent', state: 1 }))).toBeNull()
+  })
 })
 
 describe('entrées du navigateur', () => {

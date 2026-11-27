@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 // Visionneuse de bureau distant (lot 4) avec un faux WebSocket, un faux `VideoDecoder` et l'API simulée :
 // ouverture (ou session rejointe), attente du consentement, encodeur affiché, image décodée, écrans,
-// entrées clavier et souris, Ctrl+Alt+Suppr, bureau sécurisé, presse-papiers, fins et erreurs.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+// entrées clavier et souris, Ctrl+Alt+Suppr, bureau sécurisé, consentement redemandé en cours de
+// session, presse-papiers, fins et erreurs.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import DesktopView from '../../app/components/DesktopView.vue'
 import { encodeVideoFrame, type VideoFrameHeader } from '../../app/utils/desktop-frames'
@@ -211,6 +213,84 @@ describe('DesktopView', () => {
     await toolbar.get('[data-test="leave"]').trigger('click')
     await settle()
     expect(w.find('[data-test="desktop-toolbar"] [data-test="leave"]').exists()).toBe(false)
+  })
+
+  it('consentement redemandé en cours de session : bandeau, entrées retenues, puis « accepté » bref', async () => {
+    const api = fakeApi([openRoute('prompt')])
+    const w = mountView(api)
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    const socket = FakeSocket.last()
+    socket.open()
+    socket.receive(encodeVideoFrame(header(), Uint8Array.from(SPS_IDR)))
+    await settle()
+    const canvas = w.get('[data-test="desktop-canvas"]')
+    ;(canvas.element as HTMLCanvasElement).getBoundingClientRect = () => ({ left: 0, top: 0, width: 960, height: 540, right: 960, bottom: 540, x: 0, y: 0, toJSON: () => ({}) })
+
+    socket.receive(control({ type: 'consent', state: 'asking' }))
+    await settle()
+    expect(w.get('[data-test="consent-asking"]').text()).toContain('est consulté')
+    expect(w.get('[data-test="consent-asking"]').text()).toContain('suspendus')
+    expect(w.get('[data-test="desktop-status"]').text()).toContain('accord de l’utilisateur')
+    expect(w.get('[data-test="ctrl-alt-del"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-test="send-clipboard"]').attributes('disabled')).toBeDefined()
+
+    const before = sentControls(socket).filter((c) => c.type !== 'ping').length
+    await canvas.trigger('keydown', { code: 'KeyA' })
+    await canvas.trigger('keyup', { code: 'KeyA' })
+    await canvas.trigger('pointerdown', { button: 0, clientX: 100, clientY: 100 })
+    await canvas.trigger('pointermove', { clientX: 200, clientY: 200 })
+    await canvas.trigger('wheel', { deltaX: 0, deltaY: 100, deltaMode: 0 })
+    // Le bouton désactivé ne déclenche rien ; l'appel direct non plus (défense en profondeur).
+    await w.get('[data-test="ctrl-alt-del"]').trigger('click')
+    await settle()
+    const during = sentControls(socket).filter((c) => c.type !== 'ping')
+    expect(during.length).toBe(before)
+    expect(during.some((c) => ['key', 'pointer_move', 'pointer_button', 'wheel', 'secure_attention', 'clipboard'].includes(c.type as string))).toBe(false)
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      socket.receive(control({ type: 'consent', state: 'granted' }))
+      await nextTick()
+      expect(w.find('[data-test="consent-asking"]').exists()).toBe(false)
+      expect(w.get('[data-test="consent-granted"]').text()).toContain('a accepté')
+      expect(w.get('[data-test="ctrl-alt-del"]').attributes('disabled')).toBeUndefined()
+      await canvas.trigger('keydown', { code: 'KeyB' })
+      expect(sentControls(socket).filter((c) => c.type === 'key')).toEqual([{ type: 'key', code: 'KeyB', down: true, input_seq: expect.any(Number) }])
+      vi.advanceTimersByTime(4999)
+      await nextTick()
+      expect(w.find('[data-test="consent-granted"]').exists()).toBe(true)
+      vi.advanceTimersByTime(1)
+      await nextTick()
+      expect(w.find('[data-test="consent-granted"]').exists()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('consentement en mode « prévenir » : bandeau affiché, entrées non retenues ; en anglais', async () => {
+    const api = fakeApi([openRoute('notify')])
+    const w = mountView(api, 'en')
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    const socket = FakeSocket.last()
+    socket.open()
+    socket.receive(encodeVideoFrame(header(), Uint8Array.from(SPS_IDR)))
+    socket.receive(control({ type: 'consent', state: 'notified' }))
+    await settle()
+    expect(w.get('[data-test="consent-notified"]').text()).toContain('has been notified')
+    await w.get('[data-test="desktop-canvas"]').trigger('keydown', { code: 'KeyA' })
+    expect(sentControls(socket).filter((c) => c.type === 'key')).toHaveLength(1)
+
+    // Consultation puis silence : la session se ferme, le bandeau disparaît, la fin s'explique.
+    socket.receive(control({ type: 'consent', state: 'asking' }))
+    await settle()
+    expect(w.get('[data-test="consent-asking"]').text()).toContain('being asked')
+    socket.receive(bytes(2, 'fermée par l\'agent : consent_timeout'))
+    await settle()
+    expect(w.find('[data-test="consent-asking"]').exists()).toBe(false)
+    expect(w.get('[data-test="desktop-end"] [data-reason]').attributes('data-reason')).toBe('consentTimeout')
+    expect(w.get('[data-test="desktop-end"]').text()).toContain('did not answer')
   })
 
   it('refus de consentement : la fin est expliquée et la session peut être rouverte', async () => {
