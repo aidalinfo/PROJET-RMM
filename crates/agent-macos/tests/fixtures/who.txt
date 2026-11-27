@@ -1,0 +1,4 @@
+alice            console      Nov 23 18:41 
+alice            ttys002      Nov 26 21:19 
+alice            ttys000      Nov 26 21:06 
+admin            ttys001      Nov 26 21:10 (192.168.1.20)

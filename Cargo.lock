@@ -1305,6 +1305,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
+name = "plist"
+version = "1.10.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d86a77b7d9cdebd9643c180c158748db7d894b24a3935ed4b5843e698ae086eb"
+dependencies = [
+ "base64 0.23.1",
+ "indexmap",
+ "quick-xml",
+ "time",
+]
+
+[[package]]
 name = "portable-atomic"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1350,6 +1362,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "quick-xml"
+version = "0.42.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]
@@ -1643,6 +1664,7 @@ dependencies = [
  "nix",
  "rcgen",
  "rmm-agent-linux",
+ "rmm-agent-macos",
  "rmm-protocol",
  "rustls",
  "serde",
@@ -1669,6 +1691,26 @@ dependencies = [
  "libc",
  "nix",
  "rmm-protocol",
+ "sha2",
+ "tempfile",
+ "thiserror",
+ "time",
+ "toml_edit",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
+name = "rmm-agent-macos"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "nix",
+ "plist",
+ "rmm-protocol",
+ "serde",
+ "serde_json",
  "sha2",
  "tempfile",
  "thiserror",

@@ -1,0 +1,48 @@
+# Agent macOS : binaires x86_64 et arm64, binaire universel, archive .tar.gz avec install.sh et
+# manifest.json (image build/agent-macos/Dockerfile : compilation croisée par cargo-zigbuild, sans
+# SDK Apple), puis publication en artefact du run. NON signé, NON notarisé (lot 8 reporté). Pas
+# d'essai d'installation : aucun runner macOS (la vérification sur un Mac réel est manuelle, voir la
+# doc). Hors gate du land (trop long) : sur chaque intégration dans main qui touche l'agent ou la
+# chaîne, ou à la main.
+#
+#   seve ci dispatch agent-macos.yml [--ref <branche>]
+#   seve ci download <run> -n agent-macos -D dist
+#
+# Doc : docs/exploitation/agent-macos.md.
+name: agent-macos
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'build/agent-macos/**'
+      - 'build/agent-windows/extract-oci.mjs'
+      - '.seve/workflows/agent-macos.yml'
+  workflow_dispatch:
+concurrency:
+  group: agent-macos-${{ seve.ref }}
+  cancel-in-progress: true
+jobs:
+  binaries:
+    runs-on: [linux, docker, amd64]
+    timeout-minutes: 90
+    steps:
+      - id: build
+        name: Construction (cargo-zigbuild ; x86_64, arm64, universel ; clippy macOS)
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-macos/Dockerfile
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+      - name: Extraction des binaires et de l'archive de l'image
+        run: node build/agent-windows/extract-oci.mjs "${{ steps.build.outputs.image }}" dist
+      - name: Manifeste
+        run: cat dist/manifest.json
+      - name: Publication en artefact
+        uses: seve/upload-artifact@v1
+        with:
+          name: agent-macos
+          path: dist

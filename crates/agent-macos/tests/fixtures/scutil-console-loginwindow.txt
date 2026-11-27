@@ -1,0 +1,5 @@
+<dictionary> {
+  GID : 0
+  Name : loginwindow
+  UID : 0
+}

@@ -1,0 +1,44 @@
+[package]
+name = "rmm-agent-macos"
+description = "Couche système macOS de l'agent : inventaire, paquets .pkg, commandes dans la session de la console, démon launchd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Rust pur, sans dépendance vers `rmm-agent` (qui tire `ring` et le protocole de connexion) : la colle
+# avec le cœur de l'agent est dans `crates/agent/src/macos.rs`, qui dépend de ce crate sous macOS.
+#
+# Contrairement à `rmm-agent-linux`, ce crate n'est PAS réservé à sa cible : tout son code est Unix
+# portable (`#![cfg(unix)]`), pour que l'analyse des sorties de `sw_vers`, `sysctl`,
+# `system_profiler -json`, `pkgutil`, `scutil`, `mount` et `who`, le rendu du plist launchd,
+# l'installation et l'installeur de paquets soient testés sous Linux dans `seve test`. Seuls les
+# appels aux programmes de macOS ne servent que sur un Mac. Aucun framework Apple n'est lié : rien
+# d'autre que `libSystem` (contrôlé par la chaîne de construction, `build/agent-macos/`).
+
+[dependencies]
+hex = "0.4.3"
+# Info.plist des applications (XML ou binaire), rendu du plist launchd.
+plist = { version = "1.7", default-features = false }
+rmm-protocol = { path = "../protocol" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.10.9"
+thiserror = "2.0.21"
+time = { version = "0.3.55", features = ["std", "formatting", "macros"] }
+toml_edit = "0.22.27"
+tracing = "0.1.44"
+zeroize = "1.9.2"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.191"
+# `getifaddrs` (interfaces), `statvfs` (disques), `killpg` (groupe de l'installeur), `geteuid`,
+# `gethostname`.
+nix = { version = "0.30.1", features = ["fs", "hostname", "net", "process", "signal", "user"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[lints]
+workspace = true

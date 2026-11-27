@@ -1,0 +1,9 @@
+com.apple.pkg.CLTools_Executables
+com.apple.files.data-template
+com.apple.pkg.CLTools_SDK_macOS_LMOS
+com.apple.pkg.GatekeeperCompatibilityData.16U1906
+com.apple.pkg.MobileAssets
+com.apple.pkg.CLTools_SDK_macOS_NMOS
+com.apple.pkg.MRTConfigData_10_15.16U4211
+com.apple.pkg.MobileDevice
+com.microsoft.OneDrive

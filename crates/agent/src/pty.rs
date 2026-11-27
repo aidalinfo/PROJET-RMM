@@ -1,11 +1,12 @@
-//! Pseudo-terminal Linux pour le terminal interactif.
+//! Pseudo-terminal Unix (Linux et macOS) pour le terminal interactif.
 //!
 //! Le shell est lancé dans une **session** à lui (`setsid`), avec l'esclave du PTY pour terminal de
 //! contrôle (`TIOCSCTTY`) : il se comporte comme dans un vrai terminal (invite, saisie, contrôle
 //! des tâches, `SIGWINCH` au redimensionnement). Le contrôle des tâches place chaque tâche de fond
 //! dans son propre groupe : l'arrêt tue donc **toute la session** du shell (processus dont
-//! l'identifiant de session est celui du shell, lus dans `/proc`), enfants compris. Le maître est lu
-//! et écrit par deux fils dédiés : ses lectures sont bloquantes.
+//! l'identifiant de session est celui du shell, lus dans `/proc` sous Linux, par `proc_listallpids`
+//! et `getsid` sous macOS), enfants compris. Le maître est lu et écrit par deux fils dédiés : ses
+//! lectures sont bloquantes.
 
 use std::fs::File;
 use std::io::{self, Read, Write};
@@ -37,6 +38,12 @@ fn winsize(cols: u16, rows: u16) -> Winsize {
         ws_xpixel: 0,
         ws_ypixel: 0,
     }
+}
+
+/// Numéro de requête `ioctl` au type attendu par `libc::ioctl` : `TIOCSCTTY` est un `u32` sous
+/// macOS, alors que `ioctl` y prend un `c_ulong` ; sous Linux, les deux sont des `c_ulong`.
+fn ioctl_request<T: Into<libc::c_ulong>>(request: T) -> libc::c_ulong {
+    request.into()
 }
 
 /// Marque un descripteur « fermé à l'exécution » : le shell n'hérite pas du maître.
@@ -76,7 +83,7 @@ pub fn spawn(shell: &Path, cols: u16, rows: u16) -> io::Result<TerminalProcess> 
         }
         // SAFETY : le descripteur 0 est l'esclave du PTY (posé par `stdin`) ; l'argument 0 ne
         // vole pas un terminal déjà attribué.
-        if unsafe { libc::ioctl(0, libc::TIOCSCTTY, 0) } == -1 {
+        if unsafe { libc::ioctl(0, ioctl_request(libc::TIOCSCTTY), 0) } == -1 {
             return Err(io::Error::last_os_error());
         }
         Ok(())
@@ -154,6 +161,7 @@ fn kill_session(sid: Option<i32>) {
 }
 
 /// Processus vivants (non zombies) dont l'identifiant de session est `sid`.
+#[cfg(target_os = "linux")]
 fn session_members(sid: i32) -> Vec<i32> {
     let Ok(entries) = std::fs::read_dir("/proc") else {
         return Vec::new();
@@ -170,8 +178,42 @@ fn session_members(sid: i32) -> Vec<i32> {
         .collect()
 }
 
+/// Processus dont l'identifiant de session est `sid` (macOS : pas de `/proc`). La liste des
+/// processus vient de `proc_listallpids` (libproc, dans libSystem), la session de `getsid`. Un
+/// zombie peut y figurer : le tuer ne fait rien, et les passes de [`kill_session`] sont bornées.
+#[cfg(target_os = "macos")]
+fn session_members(sid: i32) -> Vec<i32> {
+    // SAFETY : tampon nul et taille 0 : la fonction ne fait que compter les processus.
+    let count = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };
+    let Ok(count) = usize::try_from(count) else {
+        return Vec::new();
+    };
+    // Marge : des processus peuvent naître entre les deux appels.
+    let capacity = count + 64;
+    let mut pids: Vec<libc::pid_t> = vec![0; capacity];
+    let bytes = capacity.saturating_mul(std::mem::size_of::<libc::pid_t>());
+    let Ok(bytes) = libc::c_int::try_from(bytes) else {
+        return Vec::new();
+    };
+    // SAFETY : `pids` est un tampon de `bytes` octets, valable pendant l'appel ; la fonction y
+    // écrit au plus `bytes` octets et rend le nombre de pid écrits.
+    let filled = unsafe { libc::proc_listallpids(pids.as_mut_ptr().cast(), bytes) };
+    let Ok(filled) = usize::try_from(filled) else {
+        return Vec::new();
+    };
+    pids.truncate(filled.min(capacity));
+    pids.into_iter()
+        .filter(|pid| *pid > 0)
+        .filter(|pid| {
+            nix::unistd::getsid(Some(Pid::from_raw(*pid)))
+                .is_ok_and(|session| session.as_raw() == sid)
+        })
+        .collect()
+}
+
 /// État et session d'une ligne `/proc/<pid>/stat` : `pid (nom) état ppid pgrp session …`. Le nom
 /// peut contenir des espaces et des parenthèses : on lit après la dernière `)`.
+#[cfg(target_os = "linux")]
 fn parse_stat(stat: &str) -> Option<(char, i32)> {
     let rest = &stat[stat.rfind(')')? + 1..];
     let mut fields = rest.split_whitespace();
@@ -208,8 +250,9 @@ fn write_loop(mut writer: File, mut input: mpsc::Receiver<TerminalInput>) {
             }
             TerminalInput::Resize { cols, rows } => {
                 let size = winsize(cols, rows);
+                let request = ioctl_request(libc::TIOCSWINSZ);
                 // SAFETY : `writer` est le maître ouvert ; `size` vit pendant l'appel.
-                if unsafe { libc::ioctl(writer.as_raw_fd(), libc::TIOCSWINSZ, &size) } == -1 {
+                if unsafe { libc::ioctl(writer.as_raw_fd(), request, &size) } == -1 {
                     tracing::debug!(
                         error = %io::Error::last_os_error(),
                         "redimensionnement du terminal impossible"
@@ -254,6 +297,7 @@ mod tests {
     }
 
     /// `marqueur=<nombre>=` dans la sortie (l'écho de la commande montre `$!`, pas un nombre).
+    #[cfg(target_os = "linux")]
     fn number_after(seen: &str, marker: &str) -> Option<i32> {
         seen.split(marker).skip(1).find_map(|rest| {
             let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
@@ -273,6 +317,7 @@ mod tests {
             .expect("entrée du terminal");
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn la_ligne_stat_se_lit_meme_avec_un_nom_bizarre() {
         assert_eq!(
@@ -310,6 +355,9 @@ mod tests {
         assert_eq!(code, Some(7));
     }
 
+    // Vérification par `/proc` : Linux seulement (sous macOS, à jouer sur un Mac, voir
+    // docs/exploitation/agent-macos.md).
+    #[cfg(target_os = "linux")]
     #[tokio::test]
     async fn l_arret_tue_le_shell_et_ses_enfants() {
         let mut process = spawn(Path::new("/bin/sh"), 80, 24).expect("terminal");

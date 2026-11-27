@@ -35,6 +35,9 @@ pub enum PackageSource {
     Deb { artifact: Artifact },
     /// Paquet RPM (agent Linux).
     Rpm { artifact: Artifact },
+    /// Paquet d'installation macOS (`.pkg`), lancé par `installer -pkg … -target /` (agent macOS).
+    /// Ajout compatible : une variante de plus, que le serveur n'émet que vers un agent macOS.
+    Pkg { artifact: Artifact },
 }
 
 /// Ordre d'installation d'un paquet sur une machine.
@@ -152,6 +155,24 @@ mod tests {
                 id: "7zip.7zip".into(),
                 version: None
             }
+        );
+    }
+
+    #[test]
+    fn un_pkg_macos_s_etiquette_pkg() {
+        let source = PackageSource::Pkg {
+            artifact: Artifact {
+                url: "https://agents.example/p/2".into(),
+                size: 7,
+                sha256: [0x01; 32],
+            },
+        };
+        let json = serde_json::to_value(&source).expect("json");
+        assert_eq!(json["kind"], "pkg");
+        assert_eq!(json["artifact"]["size"], 7);
+        assert_eq!(
+            serde_json::from_value::<PackageSource>(json).expect("lecture"),
+            source
         );
     }
 

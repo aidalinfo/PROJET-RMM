@@ -125,6 +125,7 @@ pub fn validate(order: &PackageInstall) -> Result<(), PackageError> {
         }
         PackageSource::Deb { .. } => Err(PackageError::UnsupportedSource("deb")),
         PackageSource::Rpm { .. } => Err(PackageError::UnsupportedSource("rpm")),
+        PackageSource::Pkg { .. } => Err(PackageError::UnsupportedSource("pkg")),
     }
 }
 
@@ -159,8 +160,8 @@ pub fn install(
         PackageSource::Winget { id, version } => {
             installation.install_winget(id, version.as_deref(), progress)
         }
-        PackageSource::Deb { .. } | PackageSource::Rpm { .. } => {
-            return Err(PackageError::UnsupportedSource("deb/rpm"));
+        PackageSource::Deb { .. } | PackageSource::Rpm { .. } | PackageSource::Pkg { .. } => {
+            return Err(PackageError::UnsupportedSource("deb/rpm/pkg"));
         }
     };
     Ok(PackageResult {

@@ -5,6 +5,7 @@
 //! standard reste fermée. L'interpréteur est chef d'un **groupe de processus** à lui : au délai
 //! dépassé ou à l'annulation, tout le groupe reçoit `SIGKILL`, enfants compris (lot 2, critère 3).
 
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
@@ -28,10 +29,42 @@ const READ_CHUNK: usize = 8 * 1024;
 /// les garder ouverts : on ne l'attend pas au-delà).
 const DRAIN_GRACE: Duration = Duration::from_secs(1);
 
+/// Programme qui lance le script : l'interpréteur lui-même, ou une enveloppe qui change de session
+/// et de compte avant de l'exécuter (macOS, contexte `LoggedOnUser` : `launchctl asuser <uid> sudo
+/// -n -H -u <nom> -- <interpréteur>`). Le chemin du script est ajouté après `args`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Launcher {
+    pub program: PathBuf,
+    pub args: Vec<OsString>,
+    /// Compte (uid, gid) qui reçoit le fichier du script (0600) : celui qui doit le lire, quand
+    /// l'enveloppe change de compte.
+    pub script_owner: Option<(u32, u32)>,
+}
+
+impl Launcher {
+    /// L'interpréteur seul, dans le compte du service.
+    pub fn interpreter(interpreter: &Path) -> Self {
+        Self {
+            program: interpreter.to_owned(),
+            args: Vec::new(),
+            script_owner: None,
+        }
+    }
+}
+
 /// Exécute `order.script` avec `interpreter` (ex. `/bin/sh`), dans le contexte du service.
 pub async fn run_script(
     order: &RunCommand,
     interpreter: &Path,
+    context: CommandContext,
+) -> CommandFinished {
+    run_script_with(order, &Launcher::interpreter(interpreter), context).await
+}
+
+/// Exécute `order.script` par `launcher` : `<programme> <args…> <fichier du script>`.
+pub async fn run_script_with(
+    order: &RunCommand,
+    launcher: &Launcher,
     context: CommandContext,
 ) -> CommandFinished {
     let CommandContext { mut output, cancel } = context;
@@ -41,7 +74,7 @@ pub async fn run_script(
         output.finish(status, order.context, started_at, start.elapsed())
     };
 
-    let script = match ScriptFile::create(order) {
+    let script = match ScriptFile::create(order, launcher.script_owner) {
         Ok(script) => script,
         Err(error) => {
             let reason = format!("écriture du script impossible : {error}");
@@ -49,8 +82,9 @@ pub async fn run_script(
         }
     };
 
-    let mut command = Command::new(interpreter);
+    let mut command = Command::new(&launcher.program);
     command
+        .args(&launcher.args)
         .arg(script.path())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -62,7 +96,7 @@ pub async fn run_script(
         Err(error) => {
             let reason = format!(
                 "lancement de {} impossible : {error}",
-                interpreter.display()
+                launcher.program.display()
             );
             return finish(output, CommandStatus::Failed { reason });
         }
@@ -203,7 +237,7 @@ struct ScriptFile {
 }
 
 impl ScriptFile {
-    fn create(order: &RunCommand) -> io::Result<Self> {
+    fn create(order: &RunCommand, owner: Option<(u32, u32)>) -> io::Result<Self> {
         use std::io::Write;
         let mut suffix = [0u8; 8];
         getrandom::fill(&mut suffix).map_err(|error| io::Error::other(error.to_string()))?;
@@ -214,6 +248,9 @@ impl ScriptFile {
         ));
         let mut file = fsutil::create_private(&path)?;
         let script = Self { path };
+        if let Some((uid, gid)) = owner {
+            std::os::unix::fs::fchown(&file, Some(uid), Some(gid))?;
+        }
         file.write_all(order.script.as_bytes())?;
         file.sync_all()?;
         Ok(script)
@@ -249,6 +286,48 @@ pub fn process_is_gone(pid: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn une_enveloppe_lance_l_interpreteur_avec_le_script_en_dernier() {
+        use rmm_protocol::command::{ExecContext, Shell};
+        use rmm_protocol::ids::JobId;
+        use rmm_protocol::messages::AgentMessage;
+
+        let order = RunCommand {
+            job_id: JobId::new_random(),
+            shell: Shell::Sh,
+            context: ExecContext::LoggedOnUser,
+            script: "echo \"$ENVELOPPE : script lu par $(id -u)\"".into(),
+            timeout_secs: 30,
+            max_output_bytes: 4096,
+        };
+        // Compte courant, lu sur un fichier qu'on vient de créer (le fichier du script lui est
+        // donné : sans droits de root, seul ce compte-là est permis).
+        use std::os::unix::fs::MetadataExt;
+        let probe = tempfile::NamedTempFile::new().expect("fichier");
+        let metadata = probe.as_file().metadata().expect("métadonnées");
+        let (uid, gid) = (metadata.uid(), metadata.gid());
+        // `env A=B sh <script>` : une enveloppe, ses arguments, puis le script.
+        let launcher = Launcher {
+            program: PathBuf::from("/usr/bin/env"),
+            args: vec!["ENVELOPPE=oui".into(), "/bin/sh".into()],
+            script_owner: Some((uid, gid)),
+        };
+        let (outbox, mut messages) = crate::Outbox::channel();
+        let context = CommandContext {
+            output: crate::exec::OutputSink::new(outbox, order.job_id, order.max_output_bytes),
+            cancel: tokio_util::sync::CancellationToken::new(),
+        };
+        let finished = run_script_with(&order, &launcher, context).await;
+        assert_eq!(finished.status, CommandStatus::Completed { exit_code: 0 });
+        let mut text = String::new();
+        while let Ok(message) = messages.try_recv() {
+            if let AgentMessage::CommandOutput(chunk) = message {
+                text.push_str(&chunk.data);
+            }
+        }
+        assert_eq!(text, format!("oui : script lu par {uid}\n"));
+    }
 
     #[test]
     fn un_signal_donne_128_plus_son_numero() {

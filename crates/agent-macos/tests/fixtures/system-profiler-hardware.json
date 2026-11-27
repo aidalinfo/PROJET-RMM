@@ -1,0 +1,19 @@
+{
+  "SPHardwareDataType" : [
+    {
+      "_name" : "hardware_overview",
+      "activation_lock_status" : "activation_lock_enabled",
+      "boot_rom_version" : "20457.41.3",
+      "chip_type" : "Apple M5",
+      "machine_model" : "Mac17,4",
+      "machine_name" : "MacBook Air",
+      "model_number" : "MDV94FN/A",
+      "number_processors" : "proc 10:4:0:6",
+      "os_loader_version" : "20457.41.3",
+      "physical_memory" : "16 GB",
+      "platform_UUID" : "00000000-1111-2222-3333-444444444444",
+      "provisioning_UDID" : "00000000-0000000000000000",
+      "serial_number" : "C02TEST0XYZ"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+<dictionary> {
+  GID : 20
+  Name : bob
+  SessionInfo : <array> {
+    0 : <dictionary> {
+      kCGSSessionGroupIDKey : 20
+      kCGSSessionIDKey : 257
+      kCGSSessionOnConsoleKey : FALSE
+      kCGSSessionUserIDKey : 501
+      kCGSSessionUserNameKey : alice
+      kCGSessionLoginDoneKey : TRUE
+    }
+    1 : <dictionary> {
+      kCGSSessionGroupIDKey : 20
+      kCGSSessionIDKey : 258
+      kCGSSessionOnConsoleKey : TRUE
+      kCGSSessionUserIDKey : 502
+      kCGSSessionUserNameKey : bob
+      kCGSessionLoginDoneKey : TRUE
+    }
+  }
+  UID : 502
+}

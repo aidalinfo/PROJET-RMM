@@ -1,0 +1,5 @@
+package-id: com.microsoft.OneDrive
+version: 26.213.1101
+volume: /
+location: Applications
+install-time: 1795264854

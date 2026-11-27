@@ -1,0 +1,7 @@
+hw.model: MacBookPro16,2
+machdep.cpu.brand_string: Intel(R) Core(TM) i5-1038NG7 CPU @ 2.00GHz
+hw.physicalcpu: 4
+hw.logicalcpu: 8
+hw.memsize: 17179869184
+kern.boottime: { sec = 1795455593, usec = 326768 } Mon Nov 23 18:39:53 2026
+kern.osproductversion: 26.1

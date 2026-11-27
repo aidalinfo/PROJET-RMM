@@ -1,0 +1,21 @@
+<dictionary> {
+  GID : 20
+  Name : alice
+  SessionInfo : <array> {
+    0 : <dictionary> {
+      CGSSessionUniqueSessionUUID : 00000000-1111-2222-3333-444444444444
+      kCGSSessionAuditIDKey : 100015
+      kCGSSessionGroupIDKey : 20
+      kCGSSessionIDKey : 257
+      kCGSSessionLoginwindowSafeLogin : FALSE
+      kCGSSessionOnConsoleKey : TRUE
+      kCGSSessionSystemSafeBoot : FALSE
+      kCGSSessionUserIDKey : 501
+      kCGSSessionUserNameKey : alice
+      kCGSessionLoginDoneKey : TRUE
+      kCGSessionLongUserNameKey : Alice Martin
+      kSCSecuritySessionID : 100015
+    }
+  }
+  UID : 501
+}

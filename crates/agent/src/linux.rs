@@ -129,6 +129,11 @@ impl LinuxPlatform {
                     "paquet Windows (MSI, EXE, winget) sur l'agent Linux",
                 ));
             }
+            PackageSource::Pkg { .. } => {
+                return Err(PlatformError::unsupported(
+                    "paquet macOS (.pkg) sur l'agent Linux",
+                ));
+            }
         };
         let downloader = self
             .downloader

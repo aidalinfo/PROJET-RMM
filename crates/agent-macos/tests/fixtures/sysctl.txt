@@ -1,0 +1,7 @@
+hw.model: Mac17,4
+machdep.cpu.brand_string: Apple M5
+hw.physicalcpu: 10
+hw.logicalcpu: 10
+hw.memsize: 17179869184
+kern.boottime: { sec = 1795455593, usec = 326768 } Mon Nov 23 18:39:53 2026
+kern.osproductversion: 27.2.1
