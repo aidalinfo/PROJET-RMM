@@ -6,6 +6,7 @@ import { assignableRoles } from '#shared/access'
 
 import { authClient } from '~/utils/auth-client'
 import { authErrorKey } from '~/utils/auth-errors'
+import { twoFactorKey, twoFactorState } from '~/utils/members'
 
 interface MemberRow {
   memberId: string
@@ -13,7 +14,8 @@ interface MemberRow {
   name: string
   email: string
   role: string
-  twoFactorEnabled: boolean
+  /** `null` quand le rôle connecté ne voit pas ce champ (lecteur, technicien). */
+  twoFactorEnabled: boolean | null
   joinedAt: string
   lastSignInAt: string | null
 }
@@ -249,8 +251,8 @@ async function removeMember() {
             </div>
           </div>
           <span><span class="rmm-pill" :class="rolePillClass(m.role)">{{ $t(`roles.${m.role.split(',')[0]}`) }}</span></span>
-          <span class="flex items-center gap-1.5 text-[13px]" :class="m.twoFactorEnabled ? 'text-(--ok)' : 'text-(--warn)'">
-            <RmmIcon :name="m.twoFactorEnabled ? 'verified-user' : 'gpp-maybe'" :size="18" />{{ m.twoFactorEnabled ? $t('users.twoFactor.on') : $t('users.twoFactor.off') }}
+          <span class="flex items-center gap-1.5 text-[13px]" :class="{ on: 'text-(--ok)', off: 'text-(--warn)', unknown: 'text-(--text-3)' }[twoFactorState(m.twoFactorEnabled)]" data-test="member-two-factor">
+            <RmmIcon v-if="twoFactorState(m.twoFactorEnabled) !== 'unknown'" :name="m.twoFactorEnabled ? 'verified-user' : 'gpp-maybe'" :size="18" />{{ $t(twoFactorKey(m.twoFactorEnabled)) }}
           </span>
           <span class="text-[13px] text-(--text-2)">{{ fmt(m.lastSignInAt) }}</span>
           <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface)" :title="$t('users.member.open')" @click.stop="openMember(m)">
@@ -343,7 +345,7 @@ async function removeMember() {
             </div>
             <div class="flex flex-col gap-1.5">
               <span class="rmm-section-title mb-1.5">{{ $t('users.member.security') }}</span>
-              <div class="flex justify-between gap-4 py-2.5"><span class="text-(--text-2)">{{ $t('users.columns.twoFactor') }}</span><span>{{ selected.twoFactorEnabled ? $t('users.twoFactor.on') : $t('users.twoFactor.off') }}</span></div>
+              <div class="flex justify-between gap-4 py-2.5"><span class="text-(--text-2)">{{ $t('users.columns.twoFactor') }}</span><span>{{ $t(twoFactorKey(selected.twoFactorEnabled)) }}</span></div>
               <div class="flex justify-between gap-4 py-2.5 border-t border-(--border)"><span class="text-(--text-2)">{{ $t('users.columns.lastSignIn') }}</span><span>{{ fmt(selected.lastSignInAt) }}</span></div>
               <div class="flex justify-between gap-4 py-2.5 border-t border-(--border)"><span class="text-(--text-2)">{{ $t('users.member.since') }}</span><span>{{ fmt(selected.joinedAt) }}</span></div>
             </div>

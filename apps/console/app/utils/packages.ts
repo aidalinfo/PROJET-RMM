@@ -3,7 +3,7 @@
 // propres au dépôt de paquets. Aucune chaîne affichée ici : seulement des clés de traduction.
 import type { Schemas } from '@rmm/api-client'
 
-import { apiErrorKey } from '~/utils/api-errors'
+import { apiErrorCode, apiErrorKey } from '~/utils/api-errors'
 
 export type PackageKind = Schemas['PackageKindDto']
 export type Weekday = Schemas['WeekdayDto']
@@ -18,7 +18,11 @@ export const TARGET_STATUSES: readonly TargetStatus[] = ['pending', 'running', '
 export const DEPLOYMENT_STATUSES: readonly DeploymentStatus[] = ['scheduled', 'running', 'completed', 'cancelled']
 export const DEPLOYMENT_KINDS: readonly DeploymentKind[] = ['package', 'windows_updates']
 /** Entrées du journal d'exécution (`DeploymentEventDto.kind`). */
-export const DEPLOYMENT_EVENT_KINDS = ['created', 'dispatched', 'send_failed', 'succeeded', 'failed', 'failed_retry', 'expired', 'retried', 'cancelled', 'completed'] as const
+export const DEPLOYMENT_EVENT_KINDS = ['created', 'dispatched', 'send_failed', 'succeeded', 'failed', 'failed_retry', 'expired', 'retried', 'cancelled', 'completed', 'window_deleted'] as const
+/** Entrée inscrite quand la fenêtre de maintenance du déploiement est supprimée
+ *  (`WINDOW_DELETED_EVENT`, crates/server-core/src/repo/maintenance.rs) : le serveur refuse ensuite
+ *  sa relance (409). */
+export const WINDOW_DELETED_EVENT = 'window_deleted' satisfies (typeof DEPLOYMENT_EVENT_KINDS)[number]
 /** Étapes rapportées par l'agent (`DeploymentTargetDto.stage`). */
 export const TARGET_STAGES = ['downloading', 'verifying', 'installing'] as const
 
@@ -82,6 +86,20 @@ export const retryableCount = (counts: TargetCounts): number => counts.failed + 
 
 /** Machines traitées (succès, avec ou sans redémarrage requis) : jamais réinstallées par une relance. */
 export const succeededCount = (counts: TargetCounts): number => counts.succeeded + counts.succeeded_reboot_required
+
+/** La fenêtre de maintenance du déploiement a-t-elle été supprimée (d'après son journal) ? */
+export const windowDeleted = (events: readonly { kind: string }[]): boolean => events.some((e) => e.kind === WINDOW_DELETED_EVENT)
+
+/** Message d'un refus de relance. Le serveur (`retry_deployment`, crates/server-core/src/repo/deployments.rs)
+ *  répond 409 pour un déploiement annulé ou dont la fenêtre a été supprimée : chacun a son message ;
+ *  toute autre erreur suit la traduction commune des erreurs de l'API. */
+export function retryErrorKey(error: unknown, deployment: { status: DeploymentStatus; windowDeleted: boolean }): string {
+  if (apiErrorCode(error) === 'conflict') {
+    if (deployment.windowDeleted) return 'deployments.retry.windowDeleted'
+    if (deployment.status === 'cancelled') return 'deployments.retry.conflict'
+  }
+  return apiErrorKey(error)
+}
 
 /** Capacité qui pilote (relance, annulation) un déploiement de ce type. */
 export const deploymentCapability = (kind: DeploymentKind): Schemas['CapabilityDto'] => (kind === 'package' ? 'manage_packages' : 'install_patches')

@@ -42,6 +42,8 @@ const keys = [
   'packages.retire.inUseVersion',
   'maintenance.inUse',
   'updates.errors.agent',
+  'deployments.retry.windowDeleted',
+  'deployments.detail.windowDeleted',
 ]
 
 describe('clés construites des écrans paquets, déploiements, fenêtres et correctifs', () => {

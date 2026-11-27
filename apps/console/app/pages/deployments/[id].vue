@@ -6,9 +6,9 @@
 // toutes les quelques secondes tant que le déploiement est actif.
 import type { Schemas } from '@rmm/api-client'
 
-import { apiErrorKey } from '~/utils/api-errors'
+import { apiErrorCode, apiErrorKey } from '~/utils/api-errors'
 import { formatDateTime } from '~/utils/parc-format'
-import { DEPLOYMENT_EVENT_KINDS, deploymentCapability, formatInZone, isActiveDeployment, retryableCount, succeededCount, TARGET_STAGES } from '~/utils/packages'
+import { DEPLOYMENT_EVENT_KINDS, deploymentCapability, formatInZone, isActiveDeployment, retryableCount, retryErrorKey, succeededCount, TARGET_STAGES, windowDeleted } from '~/utils/packages'
 
 const POLL_MS = 5000
 const TARGET_PAGE = 200
@@ -90,7 +90,9 @@ const hostnames = computed(() => new Map(targets.value.map((tg) => [tg.machine_i
 const canPilot = computed(() => !!deployment.value && can(deploymentCapability(deployment.value.kind)))
 const retryable = computed(() => (deployment.value ? retryableCount(deployment.value.counts) : 0))
 const done = computed(() => (deployment.value ? succeededCount(deployment.value.counts) : 0))
-const canRetry = computed(() => canPilot.value && deployment.value?.status !== 'cancelled' && retryable.value > 0)
+// Fenêtre de maintenance supprimée : le serveur refuse la relance (409), la console ne la propose pas.
+const isWindowDeleted = computed(() => windowDeleted(events.value))
+const canRetry = computed(() => canPilot.value && deployment.value?.status !== 'cancelled' && !isWindowDeleted.value && retryable.value > 0)
 const canCancel = computed(() => canPilot.value && !!deployment.value && isActiveDeployment(deployment.value.status))
 
 const what = computed(() => {
@@ -129,7 +131,9 @@ async function retry() {
   try {
     const { data, error } = await api.POST('/deployments/{id}/retry', { params: { path: { id: d.id } } })
     if (error || !data) {
-      actionError.value = (error as { code?: string } | undefined)?.code === 'conflict' ? t('deployments.retry.conflict') : t(apiErrorKey(error))
+      // La fenêtre a pu être supprimée depuis le dernier chargement : le journal le dira.
+      if (apiErrorCode(error) === 'conflict') await loadEvents()
+      actionError.value = t(retryErrorKey(error, { status: d.status, windowDeleted: isWindowDeleted.value }))
       return
     }
     retryOpen.value = false
@@ -211,7 +215,7 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_200px_90px_minmax(150px,1fr)_80px_m
         </div>
         <div class="rmm-card p-4 flex flex-col gap-1">
           <span class="text-xs text-(--text-2)">{{ $t('deployments.detail.window') }}</span>
-          <span class="text-[13px] font-medium" data-test="deployment-window">{{ windowInfo ? `${windowInfo.name} · ${windowInfo.timezone}` : $t('deployments.form.noWindow') }}</span>
+          <span class="text-[13px] font-medium" data-test="deployment-window">{{ windowInfo ? `${windowInfo.name} · ${windowInfo.timezone}` : isWindowDeleted ? $t('deployments.detail.windowDeleted') : $t('deployments.form.noWindow') }}</span>
           <span v-if="windowInfo?.next_opening_at && deployment.status === 'scheduled'" class="text-xs text-(--text-3)">{{ $t('deployments.detail.nextOpening', { date: formatInZone(windowInfo.next_opening_at, windowInfo.timezone, locale) }) }}</span>
         </div>
         <div class="rmm-card p-4 flex flex-col gap-1">

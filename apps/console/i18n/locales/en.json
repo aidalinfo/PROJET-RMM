@@ -160,7 +160,8 @@
     "twoFactor": {
       "on": "Enabled",
       "off": "Not enabled",
-      "pending": "Pending"
+      "pending": "Pending",
+      "unknown": "—"
     },
     "invite": {
       "action": "Invite users",
@@ -1487,7 +1488,8 @@
       "expired": "Deadline passed",
       "retried": "Retried",
       "cancelled": "Cancelled",
-      "completed": "Completed"
+      "completed": "Completed",
+      "window_deleted": "Maintenance window deleted"
     },
     "columns": {
       "name": "Deployment",
@@ -1557,7 +1559,8 @@
       "total": "{n} device(s)",
       "machines": "Devices",
       "journal": "Execution log",
-      "journalEmpty": "No entry yet."
+      "journalEmpty": "No entry yet.",
+      "windowDeleted": "Deleted: this deployment can no longer be retried"
     },
     "targets": {
       "machine": "Device",
@@ -1575,7 +1578,8 @@
       "action": "Retry {n} device(s)",
       "explain": "Only the {n} failed or offline device(s) run again. The {done} device(s) already done are not reinstalled.",
       "done": "{n} device(s) retried.",
-      "conflict": "This deployment is cancelled: create a new one."
+      "conflict": "This deployment is cancelled: create a new one.",
+      "windowDeleted": "This deployment's maintenance window was deleted: it can no longer be retried. Create a new one."
     },
     "cancel": {
       "action": "Cancel deployment",

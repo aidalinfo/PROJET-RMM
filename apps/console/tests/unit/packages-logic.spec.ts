@@ -12,12 +12,14 @@ import {
   parseArgs,
   parseExitCodes,
   retryableCount,
+  retryErrorKey,
   succeededCount,
   timeZones,
   uploadErrorKey,
   versionBody,
   versionProblems,
   windowEnd,
+  windowDeleted,
 } from '../../app/utils/packages'
 
 describe('saisie d’une version', () => {
@@ -104,5 +106,28 @@ describe('fenêtres de maintenance', () => {
     const zones = timeZones()
     expect(zones).toContain('UTC')
     expect(zones).toContain('Europe/Paris')
+  })
+})
+
+describe('relance d’un déploiement dont la fenêtre a été supprimée', () => {
+  const journal = [{ kind: 'created' }, { kind: 'failed' }, { kind: 'window_deleted' }]
+
+  it('le journal signale la fenêtre supprimée', () => {
+    expect(windowDeleted(journal)).toBe(true)
+    expect(windowDeleted([{ kind: 'created' }, { kind: 'completed' }])).toBe(false)
+    expect(windowDeleted([])).toBe(false)
+  })
+
+  it('le refus 409 du serveur reçoit un message traduit propre à sa cause', () => {
+    const conflict = { code: 'conflict', message: 'fenêtre de maintenance supprimée : créez un nouveau déploiement' }
+    expect(retryErrorKey(conflict, { status: 'completed', windowDeleted: true })).toBe('deployments.retry.windowDeleted')
+    expect(retryErrorKey(conflict, { status: 'cancelled', windowDeleted: false })).toBe('deployments.retry.conflict')
+    // Cause inconnue : message commun des conflits, jamais le texte brut du serveur.
+    expect(retryErrorKey(conflict, { status: 'completed', windowDeleted: false })).toBe('parc.errors.conflict')
+  })
+
+  it('les autres erreurs suivent la traduction commune', () => {
+    expect(retryErrorKey({ code: 'forbidden', message: 'x' }, { status: 'completed', windowDeleted: true })).toBe('parc.errors.forbidden')
+    expect(retryErrorKey(new TypeError('fetch failed'), { status: 'completed', windowDeleted: true })).toBe('parc.errors.generic')
   })
 })

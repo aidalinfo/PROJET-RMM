@@ -160,7 +160,8 @@
     "twoFactor": {
       "on": "Activée",
       "off": "Non activée",
-      "pending": "En attente"
+      "pending": "En attente",
+      "unknown": "—"
     },
     "invite": {
       "action": "Inviter des utilisateurs",
@@ -1487,7 +1488,8 @@
       "expired": "Échéance dépassée",
       "retried": "Relancé",
       "cancelled": "Annulé",
-      "completed": "Terminé"
+      "completed": "Terminé",
+      "window_deleted": "Fenêtre de maintenance supprimée"
     },
     "columns": {
       "name": "Déploiement",
@@ -1557,7 +1559,8 @@
       "total": "{n} machine(s)",
       "machines": "Machines",
       "journal": "Journal d’exécution",
-      "journalEmpty": "Aucune entrée pour l’instant."
+      "journalEmpty": "Aucune entrée pour l’instant.",
+      "windowDeleted": "Supprimée : ce déploiement ne peut plus être relancé"
     },
     "targets": {
       "machine": "Machine",
@@ -1575,7 +1578,8 @@
       "action": "Relancer {n} machine(s)",
       "explain": "Seules les {n} machine(s) en échec ou hors ligne repartent. Les {done} machine(s) déjà traitée(s) ne sont pas réinstallées.",
       "done": "{n} machine(s) relancée(s).",
-      "conflict": "Ce déploiement est annulé : créez-en un nouveau."
+      "conflict": "Ce déploiement est annulé : créez-en un nouveau.",
+      "windowDeleted": "La fenêtre de maintenance de ce déploiement a été supprimée : il ne peut plus être relancé. Créez-en un nouveau."
     },
     "cancel": {
       "action": "Annuler le déploiement",
