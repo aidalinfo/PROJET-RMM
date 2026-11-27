@@ -57,6 +57,7 @@ export const END_REASONS = [
   'closedByViewer',
   'noInteractiveSession',
   'waylandSession',
+  'displayUnavailable',
   'consentDenied',
   'consentTimeout',
   'unsupported',
@@ -89,9 +90,13 @@ export function reasonFromCloseFrame(reason: string): EndReason {
   const r = reason.toLowerCase()
   if (r.includes('no_interactive_session')) return 'noInteractiveSession'
   if (r.includes('wayland_session')) return 'waylandSession'
+  // Agent Linux : l'assistant n'a pas pu ouvrir l'affichage X11 (`ChannelRefusal::DisplayUnavailable`).
+  if (r.includes('display_unavailable')) return 'displayUnavailable'
   if (r.includes('consent_denied')) return 'consentDenied'
   if (r.includes('consent_timeout')) return 'consentTimeout'
-  if (r.includes('unsupported')) return 'unsupported'
+  // Refus `unsupported` (agent ancien, ou fonction absente de ce système), ou erreur `Unsupported` de
+  // l'agent dont le message se termine par « non pris en charge par cet agent » (PlatformError).
+  if (r.includes('unsupported') || r.includes('non pris en charge')) return 'unsupported'
   if (r.includes('refusée par l')) return 'refused'
   if (r.includes('erreur de l')) return 'agentError'
   if (r.includes('reconnectez-vous')) return 'slowViewer'

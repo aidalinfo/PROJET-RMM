@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
+import { AGENT_ERROR_CODES, EVENT_TEXT_KEYS, REASON_KEYS } from '../../app/utils/deployment-events'
 import { DEPLOYMENT_EVENT_KINDS, DEPLOYMENT_KINDS, DEPLOYMENT_STATUSES, PACKAGE_KINDS, TARGET_STAGES, TARGET_STATUSES, WEEKDAYS } from '../../app/utils/packages'
 
 type Tree = { [key: string]: string | Tree }
@@ -31,6 +32,12 @@ const keys = [
   ...DEPLOYMENT_STATUSES.map((s) => `deployments.status.${s}`),
   ...TARGET_STATUSES.map((s) => `deployments.targetStatus.${s}`),
   ...DEPLOYMENT_EVENT_KINDS.map((k) => `deployments.events.${k}`),
+  'deployments.events.unknown',
+  ...EVENT_TEXT_KEYS.map((k) => `deployments.eventText.${k}`),
+  'deployments.eventText.exitCode',
+  ...REASON_KEYS.map((k) => `deployments.reasons.${k}`),
+  'deployments.reasons.agentRefused',
+  ...[...AGENT_ERROR_CODES, 'other'].map((c) => `deployments.agentErrors.${c}`),
   ...TARGET_STAGES.map((s) => `deployments.stages.${s}`),
   ...WEEKDAYS.flatMap((d) => [`maintenance.days.${d}`, `maintenance.daysShort.${d}`]),
   'maintenance.summary',

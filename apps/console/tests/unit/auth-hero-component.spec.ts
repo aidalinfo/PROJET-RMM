@@ -1,6 +1,14 @@
 // @vitest-environment happy-dom
 // Composant AuthHero (fond de la page de connexion) : repli statique sans WebGL ou si la scène échoue,
 // scène montée avec WebGL, recoloration au changement de thème, libération au démontage.
+//
+// Le composant charge `three` et la scène par import dynamique : le chargement prend un temps réel
+// (transformation du module à la première demande) que quelques tours de boucle ne couvrent pas
+// toujours. Les tests attendent donc l'événement lui-même (la scène créée, ou les modules chargés),
+// jamais un nombre fixe de tours ; `three` est remplacé par une doublure (la scène l'est déjà) ; tout
+// composant monté est démonté après chaque test, pour qu'un chargement en retard ne déborde pas sur
+// le test suivant.
+import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AuthHero from '../../app/components/AuthHero.client.vue'
@@ -17,6 +25,20 @@ vi.mock('../../app/utils/auth-hero', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../app/utils/auth-hero')>()
   return { ...actual, createHeroScene: scene.create }
 })
+vi.mock('three', () => ({ WebGLRenderer: class {} }))
+
+const mounted: VueWrapper[] = []
+function mountHero(): VueWrapper {
+  const wrapper = mountWith(AuthHero, fakeApi([])) as VueWrapper
+  mounted.push(wrapper)
+  return wrapper
+}
+
+/** Attend que les modules chargés à la demande par le composant le soient, puis que la suite passe. */
+async function modulesLoaded() {
+  await Promise.all([import('three'), import('../../app/utils/auth-hero')])
+  await settle()
+}
 
 function stubWebgl(available: boolean) {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((kind: string) =>
@@ -33,6 +55,7 @@ describe('AuthHero', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
   afterEach(() => {
+    for (const wrapper of mounted.splice(0)) if (!wrapper.vm.$.isUnmounted) wrapper.unmount()
     vi.restoreAllMocks()
     document.body.innerHTML = ''
     document.documentElement.className = ''
@@ -40,7 +63,7 @@ describe('AuthHero', () => {
 
   it('sans WebGL : affiche le dessin statique et ne démarre pas la scène', async () => {
     stubWebgl(false)
-    const wrapper = mountWith(AuthHero, fakeApi([]))
+    const wrapper = mountHero()
     await settle()
     expect(wrapper.find('[data-test="auth-hero-fallback"]').exists()).toBe(true)
     expect(wrapper.findAll('[data-test="auth-hero-fallback"] circle').length).toBeGreaterThan(40)
@@ -55,19 +78,17 @@ describe('AuthHero', () => {
     scene.create.mockImplementation(() => {
       throw new Error('contexte WebGL perdu')
     })
-    const wrapper = mountWith(AuthHero, fakeApi([]))
-    await settle()
+    const wrapper = mountHero()
+    await vi.waitFor(() => expect(wrapper.find('[data-test="auth-hero-fallback"]').exists()).toBe(true))
     expect(scene.create).toHaveBeenCalledTimes(1)
-    expect(wrapper.find('[data-test="auth-hero-fallback"]').exists()).toBe(true)
     expect(console.warn).toHaveBeenCalled()
     wrapper.unmount()
   })
 
   it('avec WebGL : monte la scène dans le panneau, recolore au changement de thème, libère au démontage', async () => {
     stubWebgl(true)
-    const wrapper = mountWith(AuthHero, fakeApi([]))
-    await settle()
-    expect(scene.create).toHaveBeenCalledTimes(1)
+    const wrapper = mountHero()
+    await vi.waitFor(() => expect(scene.create).toHaveBeenCalledTimes(1))
     const [three, el, deps] = scene.create.mock.calls[0] as [{ WebGLRenderer: unknown }, HTMLElement, { reducedMotion: boolean; requestFrame: unknown }]
     expect(typeof three.WebGLRenderer).toBe('function')
     expect(el).toBe(wrapper.find('[data-test="auth-hero"]').element)
@@ -89,9 +110,9 @@ describe('AuthHero', () => {
 
   it('démonté avant la fin du chargement : la scène n’est jamais créée', async () => {
     stubWebgl(true)
-    const wrapper = mountWith(AuthHero, fakeApi([]))
+    const wrapper = mountHero()
     wrapper.unmount()
-    await settle()
+    await modulesLoaded()
     expect(scene.create).not.toHaveBeenCalled()
   })
 })

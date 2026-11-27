@@ -60,9 +60,9 @@ function openRoute(consent = 'prompt', joined = false) {
   return route('POST', `/machines/${MACHINE_ID}/desktop-sessions`, () => json({ session_id: SESSION, machine_id: MACHINE_ID, consent_mode: consent, joined, viewer: viewerAccess }, 201))
 }
 
-function mountView(api: FakeApi, locale: 'fr' | 'en' = 'fr') {
+function mountView(api: FakeApi, locale: 'fr' | 'en' = 'fr', target: Record<string, unknown> = machine) {
   return mountWith(DesktopView, api, {
-    machine,
+    machine: target,
     apiBase: 'https://console.exemple.fr/api/v1',
     getToken: async () => 'jwt-better-auth',
     createSocket: FakeSocket.create,
@@ -305,6 +305,77 @@ describe('DesktopView', () => {
     expect(w.get('[data-test="desktop-end"] [data-reason]').attributes('data-reason')).toBe('consentDenied')
     expect(w.get('[data-test="desktop-end"]').text()).toContain('a refusé la prise en main')
     expect(w.find('[data-test="desktop-reopen"]').exists()).toBe(true)
+  })
+
+  it('poste Linux (X11) : Ctrl+Alt+Suppr et presse-papiers inactifs, avec la raison en infobulle', async () => {
+    const linux = { ...machine, os_family: 'linux', os_name: 'Ubuntu', agent_version: '0.3.0' }
+    const api = fakeApi([openRoute('none')])
+    const w = mountView(api, 'fr', linux)
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    const socket = FakeSocket.last()
+    socket.open()
+    socket.receive(encodeVideoFrame(header(), Uint8Array.from(SPS_IDR)))
+    await settle()
+
+    const cad = w.get('[data-test="ctrl-alt-del"]')
+    const clip = w.get('[data-test="send-clipboard"]')
+    expect(cad.attributes('aria-disabled')).toBe('true')
+    expect(clip.attributes('aria-disabled')).toBe('true')
+    expect(cad.attributes('title')).toBe('Ctrl+Alt+Suppr est sans effet sur un poste Linux (session X11) : la combinaison n’est pas transmise.')
+    expect(clip.attributes('title')).toBe('Presse-papiers non disponible sur un poste Linux : il n’est pas encore relayé pour les sessions X11.')
+    // Nom accessible inchangé : le bouton reste reconnaissable, l'infobulle explique.
+    expect(cad.text()).toBe('Ctrl+Alt+Suppr')
+    expect(clip.attributes('aria-label')).toBe('Envoyer le presse-papiers')
+
+    const readText = vi.fn(async () => 'texte')
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText } })
+    await cad.trigger('click')
+    await clip.trigger('click')
+    await settle()
+    expect(sentControls(socket).some((c) => c.type === 'secure_attention' || c.type === 'clipboard')).toBe(false)
+    expect(readText).not.toHaveBeenCalled()
+    expect(w.find('[data-test="desktop-notice"]').exists()).toBe(false)
+  })
+
+  it('poste Windows : Ctrl+Alt+Suppr et presse-papiers actifs, infobulle = libellé', async () => {
+    const api = fakeApi([openRoute('none')])
+    const w = mountView(api, 'en')
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    FakeSocket.last().open()
+    await settle()
+    expect(w.get('[data-test="ctrl-alt-del"]').attributes('aria-disabled')).toBeUndefined()
+    expect(w.get('[data-test="ctrl-alt-del"]').attributes('title')).toBe('Ctrl+Alt+Del')
+    expect(w.get('[data-test="send-clipboard"]').attributes('aria-disabled')).toBeUndefined()
+    expect(w.get('[data-test="send-clipboard"]').attributes('title')).toBe('Send clipboard')
+  })
+
+  it('agent Linux trop ancien pour le bureau distant : refus « non pris en charge » expliqué, en français et en anglais', async () => {
+    const linux = { ...machine, os_family: 'linux', agent_version: '0.2.0' }
+    for (const [locale, expected] of [['fr', 'L’agent Linux de cet appareil (version 0.2.0) ne prend pas en charge le bureau distant'], ['en', 'This device’s Linux agent (version 0.2.0) does not support remote desktop']] as const) {
+      FakeSocket.reset()
+      const w = mountView(fakeApi([openRoute('none')]), locale, linux)
+      await w.get('[data-test="open-desktop"]').trigger('click')
+      await settle()
+      const socket = FakeSocket.last()
+      socket.open()
+      socket.receive(bytes(2, 'refusée par l\'agent : unsupported'))
+      await settle()
+      expect(w.get('[data-test="desktop-end"] [data-reason]').attributes('data-reason')).toBe('unsupported')
+      expect(w.get('[data-test="desktop-end"]').text()).toContain(expected)
+      w.unmount()
+    }
+
+    // Même refus sur un poste Windows : message général.
+    FakeSocket.reset()
+    const win = mountView(fakeApi([openRoute('none')]))
+    await win.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    FakeSocket.last().open()
+    FakeSocket.last().receive(bytes(2, 'erreur de l\'agent : bureau distant : non pris en charge par cet agent'))
+    await settle()
+    expect(win.get('[data-test="desktop-end"]').text()).toContain('L’agent de cet appareil ne prend pas en charge le bureau distant.')
   })
 
   it('erreurs d’ouverture : hors ligne, IP non autorisée', async () => {

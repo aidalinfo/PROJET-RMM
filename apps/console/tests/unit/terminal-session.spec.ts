@@ -200,7 +200,12 @@ describe('motifs et erreurs', () => {
     expect(reasonFromCloseFrame('refusée par l\'agent : consent_denied')).toBe('consentDenied')
     // Agent Linux : session Wayland refusée (ADR 0009), motif `wayland_session`.
     expect(reasonFromCloseFrame('refusée par l\'agent : wayland_session')).toBe('waylandSession')
+    // Agent Linux : affichage X11 inaccessible à l'assistant (`display_unavailable`).
+    expect(reasonFromCloseFrame('refusée par l\'agent : display_unavailable')).toBe('displayUnavailable')
     expect(reasonFromCloseFrame('refusée par l\'agent : inconnu')).toBe('refused')
+    // Agent qui ne connaît pas ce canal : refus `unsupported`, ou erreur `Unsupported` (texte de l'agent).
+    expect(reasonFromCloseFrame('refusée par l\'agent : unsupported')).toBe('unsupported')
+    expect(reasonFromCloseFrame('erreur de l\'agent : bureau distant : non pris en charge par cet agent')).toBe('unsupported')
     expect(reasonFromCloseFrame('fermée par un spectateur')).toBe('closedByViewer')
     expect(reasonFromCloseFrame("connexion de l'agent perdue")).toBe('agentLost')
     expect(reasonFromCloseFrame("l'agent n'a pas rejoint la session dans le délai")).toBe('agentAbsent')

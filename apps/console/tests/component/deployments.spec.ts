@@ -106,11 +106,19 @@ const TARGETS = [
   target(M4, 'offline', { dispatched_at: null, started_at: null }),
 ]
 
+// Entrées telles que le serveur les écrit (crates/server-core/src/repo/deployments.rs), plus un code
+// que cette console ne connaît pas encore.
+const EVENTS = [
+  { id: 1, kind: 'created', machine_id: null, message: '4 machine(s) visée(s)', occurred_at: '2026-11-27T08:00:00Z' },
+  { id: 2, kind: 'failed', machine_id: M3.id, message: 'échec (code 1603) : aucun résultat de l\'agent dans le délai', occurred_at: '2026-11-27T08:05:00Z' },
+  { id: 3, kind: 'paused', machine_id: null, message: 'suspendu par un administrateur', occurred_at: '2026-11-27T08:06:00Z' },
+]
+
 function detailApi(dep = deployment()) {
   return createFakeClient({
     'GET /deployments/{id}': () => ok(dep),
     'GET /deployments/{id}/targets': () => ok({ items: TARGETS, next_offset: null }),
-    'GET /deployments/{id}/events': () => ok({ items: [{ id: 1, kind: 'created', machine_id: null, message: 'déploiement créé', occurred_at: '2026-11-27T08:00:00Z' }, { id: 2, kind: 'failed', machine_id: M3.id, message: 'code 1603', occurred_at: '2026-11-27T08:05:00Z' }], next_offset: null }),
+    'GET /deployments/{id}/events': () => ok({ items: EVENTS, next_offset: null }),
     'POST /deployments/{id}/retry': () => ok({ retried: 2, deployment: deployment({ status: 'running', counts: counts({ failed: 0, offline: 0, pending: 2 }) }) }),
     'POST /deployments/{id}/cancel': () => ok(deployment({ status: 'cancelled' })),
   })
@@ -316,6 +324,13 @@ describe('Suivi d’un déploiement', () => {
     expect(w.get('[data-test="target-log"]').text()).toContain('Erreur 1603')
     expect(w.get('[data-test="journal"]').text()).toContain(M3.hostname)
     expect(w.text()).toContain(SHA)
+
+    // Journal traduit par code ; code inconnu lisible, texte du serveur gardé.
+    const entry = (kind: string) => [w.get(`[data-event="${kind}"] [data-test="event-label"]`).text(), w.get(`[data-event="${kind}"] [data-test="event-text"]`).text()]
+    expect(entry('created')).toEqual(['Créé', '4 machine(s) visée(s)'])
+    expect(entry('failed')).toEqual(['Échec', 'Installation en échec (code 1603) : aucun résultat de l’agent dans le délai'])
+    expect(entry('paused')).toEqual(['Événement « paused »', 'suspendu par un administrateur'])
+    expect(w.get('[data-test="journal"]').text()).not.toContain('deployments.')
   })
 
   it('relance : le texte dit que seules les machines en échec ou hors ligne repartent, puis l’appel part', async () => {

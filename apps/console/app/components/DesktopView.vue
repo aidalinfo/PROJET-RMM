@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Bureau distant d'une machine Windows (lot 4 ; CDC §4.3 mécanisme 5, §7.1 S8 S9 S14, annexe C.3).
+// Bureau distant d'une machine Windows (lot 4 ; CDC §4.3 mécanisme 5, §7.1 S8 S9 S14, annexe C.3) ou
+// Linux sous X11 (lot 9, docs/adr/0010-bureau-distant-x11.md).
 // Logique et trames : utils/desktop-session.ts, utils/desktop-frames.ts ; relais :
 // crates/server-relay/README.md.
 // - Ouvrir rejoint la session déjà ouverte sur la machine par un autre technicien (un seul encodage
@@ -13,6 +14,9 @@
 // - Consentement redemandé en cours de session (un utilisateur ouvre sa session sur le poste) :
 //   bandeau « consulté » pendant lequel clavier, souris, presse-papiers et Ctrl+Alt+Suppr ne partent
 //   pas, puis bandeau bref « accepté », ou bandeau « prévenu » en mode « prévenir ».
+// - Poste Linux (ADR 0010) : Ctrl+Alt+Suppr est ignoré sous X11 et le presse-papiers n'est pas relayé ;
+//   les deux boutons restent à leur place mais inactifs (`aria-disabled`, pour que l'infobulle reste
+//   lisible au survol et au focus), avec une infobulle qui dit pourquoi.
 import type { Schemas } from '@rmm/api-client'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -87,6 +91,10 @@ const secureDesktop = ref(false)
 /** Consentement redemandé en cours de session ; `granted` ne s'affiche que `CONSENT_GRANTED_MS`. */
 const consent = ref<ConsentState | null>(null)
 const inputSuspended = computed(() => consent.value === 'asking')
+/** Poste Linux (X11) : ni Ctrl+Alt+Suppr ni presse-papiers (ADR 0010). Système inconnu : rien n'est retiré. */
+const linux = computed(() => props.machine.os_family === 'linux')
+const clipboardTitle = computed(() => (linux.value ? t('desktop.linux.clipboard') : t('desktop.actions.sendClipboard')))
+const ctrlAltDelTitle = computed(() => (linux.value ? t('desktop.linux.ctrlAltDel') : t('desktop.actions.ctrlAltDel')))
 const remoteClipboard = ref<string | null>(null)
 const latency = ref<number | null>(null)
 const rtt = ref<number | null>(null)
@@ -138,7 +146,13 @@ const encoderText = computed(() => {
   const kind = e.codec === 'jpeg_tiles' ? 'jpeg' : e.hardware ? 'h264Hardware' : 'h264Software'
   return t(`desktop.encoder.${kind}`, { name: e.name })
 })
-const endText = computed(() => (end.value ? t(`desktop.end.${end.value.reason}`) : ''))
+const endText = computed(() => {
+  if (!end.value) return ''
+  // Agent Linux antérieur au bureau distant X11 : il refuse le canal (`unsupported`). En attendant que
+  // l'API expose les capacités de l'agent, la console le dit clairement et indique quoi faire.
+  if (end.value.reason === 'unsupported' && linux.value) return t('desktop.end.unsupportedLinux', { version: props.machine.agent_version })
+  return t(`desktop.end.${end.value.reason}`)
+})
 const endIsError = computed(() => !!end.value && !['terminated', 'closedByViewer', 'exited'].includes(end.value.reason))
 const screenOptions = computed(() => screens.value.map((s) => ({ value: s.index, label: t('desktop.screens.one', { n: s.index + 1, width: s.width, height: s.height }) + (s.primary ? ` · ${t('desktop.screens.primary')}` : '') })))
 
@@ -361,7 +375,7 @@ function onBlur() {
 }
 
 function secureAttention() {
-  if (inputSuspended.value) return
+  if (inputSuspended.value || linux.value) return
   viewer?.send({ type: 'secure_attention' })
   canvas.value?.focus()
 }
@@ -379,7 +393,7 @@ function selectQuality(value: string) {
 }
 
 async function sendClipboard() {
-  if (inputSuspended.value) return
+  if (inputSuspended.value || linux.value) return
   let text: string
   try {
     text = await navigator.clipboard.readText()
@@ -482,8 +496,8 @@ defineExpose({ open, terminate, leave })
             </select>
             <template v-if="phase === 'live'">
               <!-- Actions secondaires en icônes (maquette) : le libellé reste le nom accessible et l'infobulle. -->
-              <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default" :title="t('desktop.actions.sendClipboard')" :aria-label="t('desktop.actions.sendClipboard')" :disabled="inputSuspended" data-test="send-clipboard" @click="sendClipboard"><RmmIcon name="content-paste" :size="18" /></button>
-              <button type="button" class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default" :title="t('desktop.actions.ctrlAltDel')" :disabled="inputSuspended" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
+              <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="clipboardTitle" :aria-label="t('desktop.actions.sendClipboard')" :aria-disabled="linux || undefined" :disabled="inputSuspended" data-test="send-clipboard" @click="sendClipboard"><RmmIcon name="content-paste" :size="18" /></button>
+              <button type="button" class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="ctrlAltDelTitle" :aria-disabled="linux || undefined" :disabled="inputSuspended" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
               <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.fullscreen')" :aria-label="t('desktop.actions.fullscreen')" data-test="fullscreen" @click="fullscreen"><RmmIcon name="fullscreen" :size="18" /></button>
               <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.leave')" :aria-label="t('desktop.actions.leave')" data-test="leave" @click="leave"><RmmIcon name="logout" :size="18" /></button>
               <button type="button" class="h-[30px] px-2.5 ml-1 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-[oklch(0.72_0.16_25/.15)] text-[oklch(0.72_0.16_25)] text-xs font-medium cursor-pointer hover:bg-[oklch(0.72_0.16_25/.25)]" data-test="terminate" @click="terminate"><RmmIcon name="close" :size="16" />{{ t('desktop.actions.terminate') }}</button>

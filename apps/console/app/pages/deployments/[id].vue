@@ -7,8 +7,9 @@
 import type { Schemas } from '@rmm/api-client'
 
 import { apiErrorCode, apiErrorKey } from '~/utils/api-errors'
+import { describeDeploymentEvent, translateReason } from '~/utils/deployment-events'
 import { formatDateTime } from '~/utils/parc-format'
-import { DEPLOYMENT_EVENT_KINDS, deploymentCapability, formatInZone, isActiveDeployment, retryableCount, retryErrorKey, succeededCount, TARGET_STAGES, windowDeleted } from '~/utils/packages'
+import { deploymentCapability, formatInZone, isActiveDeployment, retryableCount, retryErrorKey, succeededCount, TARGET_STAGES, windowDeleted } from '~/utils/packages'
 
 const POLL_MS = 5000
 const TARGET_PAGE = 200
@@ -113,7 +114,8 @@ function toggle(machineId: string) {
   expanded.value = next
 }
 
-const eventKind = (kind: string) => ((DEPLOYMENT_EVENT_KINDS as readonly string[]).includes(kind) ? t(`deployments.events.${kind}`) : kind)
+// Journal traduit par code (utils/deployment-events.ts) : jamais de code ni de clé brute à l'écran.
+const journal = computed(() => events.value.map((e) => ({ ...e, ...describeDeploymentEvent(e, t) })))
 const stageText = (stage: string | null | undefined) => (stage && (TARGET_STAGES as readonly string[]).includes(stage) ? t(`deployments.stages.${stage}`) : (stage ?? ''))
 const targetDate = (tg: Schemas['DeploymentTargetDto']) => tg.finished_at ?? tg.started_at ?? tg.dispatched_at ?? null
 
@@ -257,7 +259,7 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_200px_90px_minmax(150px,1fr)_80px_m
                 <RmmIcon :name="expanded.has(tg.machine_id) ? 'expand-less' : 'expand-more'" :size="18" class="text-(--text-3)" />
               </button>
               <div v-if="expanded.has(tg.machine_id)" class="px-5 py-3 border-b border-(--border) bg-(--surface-2) flex flex-col gap-2" data-test="target-log">
-                <span v-if="tg.failure_reason" class="text-[13px]" :class="tg.status === 'not_applicable' ? 'text-(--text-2)' : 'text-(--err)'">{{ tg.failure_reason }}</span>
+                <span v-if="tg.failure_reason" class="text-[13px]" :class="tg.status === 'not_applicable' ? 'text-(--text-2)' : 'text-(--err)'">{{ translateReason(tg.failure_reason, t) }}</span>
                 <span class="text-xs text-(--text-2)">{{ $t('deployments.targets.logTail') }}</span>
                 <pre class="m-0 p-3 rounded-(--radius-sm) bg-(--term-bg) text-[oklch(0.92_0_0)] font-mono text-xs whitespace-pre-wrap break-all max-h-[280px] overflow-y-auto">{{ tg.log_tail || $t('deployments.targets.noLog') }}</pre>
               </div>
@@ -270,11 +272,11 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_200px_90px_minmax(150px,1fr)_80px_m
         <h2 class="rmm-h2">{{ $t('deployments.detail.journal') }}</h2>
         <div class="rmm-card flex flex-col" data-test="journal">
           <div v-if="!events.length" class="px-5 py-8 text-center text-(--text-2)">{{ $t('deployments.detail.journalEmpty') }}</div>
-          <div v-for="(e, i) in events" :key="e.id" class="flex items-start gap-3 px-5 py-2.5 text-[13px]" :class="i ? 'border-t border-(--border)' : ''">
+          <div v-for="(e, i) in journal" :key="e.id" class="flex items-start gap-3 px-5 py-2.5 text-[13px]" :class="i ? 'border-t border-(--border)' : ''" :data-event="e.kind">
             <span class="w-[150px] shrink-0 text-(--text-2)">{{ formatDateTime(e.occurred_at, locale) }}</span>
-            <span class="w-[170px] shrink-0 font-medium">{{ eventKind(e.kind) }}</span>
+            <span class="w-[170px] shrink-0 font-medium" data-test="event-label">{{ e.label }}</span>
             <span v-if="e.machine_id" class="w-[140px] shrink-0 font-mono truncate">{{ hostnames.get(e.machine_id) ?? e.machine_id.slice(0, 8) }}</span>
-            <span class="flex-1 min-w-0 text-(--text-2) break-words">{{ e.message }}</span>
+            <span class="flex-1 min-w-0 text-(--text-2) break-words" data-test="event-text">{{ e.text }}</span>
           </div>
         </div>
       </section>
