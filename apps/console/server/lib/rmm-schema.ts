@@ -63,11 +63,12 @@ export function createRmmAuditSink(pool: Pool, fallback: AuditSink, schema = 'rm
       }
       await pool.query(
         `insert into ${table} (organization_id, occurred_at, actor_kind, actor_id, action, target_kind, target_id, outcome, source_ip, details)
-         values ($1, $2, 'user', $3, $4, $5, $6, $7, $8::inet, $9::jsonb)`,
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9::inet, $10::jsonb)`,
         [
           entry.organizationId,
           entry.occurredAt,
-          entry.actor.userId ?? entry.actor.email ?? 'unknown',
+          entry.actor.kind ?? 'user',
+          entry.actor.kind === 'system' ? (entry.actor.system ?? 'system') : (entry.actor.userId ?? entry.actor.email ?? 'unknown'),
           entry.action,
           entry.target.type,
           entry.target.id,

@@ -206,7 +206,8 @@
       "security": "Sécurité",
       "organization": "Général",
       "policies": "Politiques de sécurité",
-      "roles": "Rôles et permissions"
+      "roles": "Rôles et permissions",
+      "billing": "Facturation"
     },
     "profile": {
       "title": "Profil",
@@ -1120,6 +1121,94 @@
       "busy": "Trop de sessions ouvertes sur le serveur : réessayez dans un instant.",
       "invalid": "Demande refusée par le serveur (taille du terminal ou interpréteur invalide).",
       "generic": "Impossible d’ouvrir le terminal. Réessayez."
+    }
+  },
+  "billing": {
+    "title": "Facturation",
+    "description": "Seul l'hébergement est facturé : toutes les fonctions sont incluses, quelle que soit l'offre.",
+    "loadError": "Impossible de charger la facturation.",
+    "changed": "Offre « {plan} » appliquée à l'abonnement",
+    "restored": "Résiliation annulée : l'abonnement continue",
+    "checkoutDone": "Paiement enregistré. L'abonnement apparaît dès sa confirmation par Stripe.",
+    "internal": {
+      "title": "Organisation interne",
+      "description": "Cette organisation n'est jamais facturée."
+    },
+    "subscription": {
+      "title": "Abonnement",
+      "plan": "Offre en cours",
+      "seats": "Sièges : {n}",
+      "seatsSynced": "Suit le nombre de membres de l'organisation ({members} actuellement).",
+      "seatsFlat": "Offre au forfait, indépendante du nombre de membres.",
+      "none": "Aucun abonnement en cours",
+      "noneDescription": "Choisissez une offre ci-dessous : le paiement se fait chez Stripe."
+    },
+    "milestone": {
+      "trialEnds": "Fin de l'essai le {date}",
+      "cancels": "Résiliation effective le {date}",
+      "renews": "Prochaine échéance le {date}"
+    },
+    "interval": {
+      "month": "Facturation mensuelle",
+      "year": "Facturation annuelle"
+    },
+    "portal": {
+      "title": "Moyens de paiement et factures",
+      "description": "Gérés dans le portail client Stripe.",
+      "open": "Ouvrir le portail"
+    },
+    "restore": {
+      "title": "Résiliation programmée",
+      "description": "L'abonnement reste actif jusqu'à l'échéance.",
+      "action": "Annuler la résiliation"
+    },
+    "cancel": {
+      "title": "Résilier l'abonnement",
+      "description": "Effective à la fin de la période en cours.",
+      "action": "Résilier",
+      "confirmDescription": "Vous allez être redirigé vers Stripe pour confirmer. L'hébergement reste actif jusqu'à la fin de la période payée.",
+      "confirm": "Continuer vers Stripe"
+    },
+    "plans": {
+      "title": "Offres",
+      "description": "Une organisation n'a qu'un abonnement : changer d'offre modifie l'abonnement en cours.",
+      "annual": "Facturation annuelle",
+      "perSeat": "Prix par membre de l'organisation",
+      "flat": "Prix forfaitaire",
+      "trial": "{n} jours d'essai",
+      "current": "Offre actuelle",
+      "switch": "Passer à cette offre",
+      "subscribe": "Souscrire",
+      "allFeatures": "Aucune fonction n'est réservée à une offre : le produit est le même partout."
+    },
+    "change": {
+      "title": "Passer à l'offre « {plan} »",
+      "description": "L'abonnement en cours est modifié, au prorata de la période. Aucun second abonnement n'est créé.",
+      "confirm": "Changer d'offre"
+    },
+    "status": {
+      "active": "Actif",
+      "trialing": "Essai",
+      "past_due": "Paiement en retard",
+      "unpaid": "Impayé",
+      "paused": "Suspendu",
+      "incomplete": "Paiement à finaliser",
+      "incomplete_expired": "Paiement expiré",
+      "canceled": "Résilié",
+      "unknown": "État inconnu"
+    },
+    "errors": {
+      "ALREADY_SUBSCRIBED_PLAN": "L'organisation est déjà abonnée à cette offre.",
+      "INTERNAL_ORGANIZATION_NOT_BILLABLE": "L'organisation interne n'est jamais facturée.",
+      "BILLING_FORBIDDEN": "Seul le propriétaire de l'organisation gère sa facturation.",
+      "UNAUTHORIZED": "Seul le propriétaire de l'organisation gère sa facturation.",
+      "SUBSCRIPTION_NOT_FOUND": "Abonnement introuvable.",
+      "SUBSCRIPTION_NOT_ACTIVE": "L'abonnement n'est pas actif.",
+      "SUBSCRIPTION_NOT_PENDING_CHANGE": "Aucune résiliation n'est programmée.",
+      "CUSTOMER_NOT_FOUND": "Aucun compte de facturation pour cette organisation.",
+      "UNABLE_TO_CREATE_CUSTOMER": "Stripe n'a pas pu créer le compte de facturation. Réessayez.",
+      "UNABLE_TO_CREATE_BILLING_PORTAL": "Le portail client Stripe est indisponible. Réessayez.",
+      "SUBSCRIPTION_PLAN_NOT_FOUND": "Cette offre n'existe plus."
     }
   }
 }

@@ -9,7 +9,8 @@
 #   2. console.<domaine> : / va à la console, /api/v1 à l'écouteur opérateur ;
 #   3. X-Forwarded-For est POSÉ par le proxy (la valeur envoyée par le client est écrasée) ;
 #   4. liste d'IP de l'instance : une adresse hors liste reçoit 403 sur la console, /api/v1 compris,
-#      et reste admise sur agents.<domaine>.
+#      et reste admise sur agents.<domaine> ;
+#   5. seul le webhook Stripe (chemin exact) échappe à la liste de la console.
 set -eu
 
 work=$(mktemp -d)
@@ -100,6 +101,13 @@ seen=$(openssl s_client -connect 127.0.0.1:443 -servername agents.rmm.localhost 
   | openssl x509 -noout -fingerprint -sha256)
 [ "$seen" = "$expected" ] || fail "agents doit rester ouvert hors liste"
 echo "4. hors liste : 403 sur la console (/ et /api/v1, en-tête forgé ignoré), agents toujours ouvert"
+body=$(get /api/auth/stripe/webhook)
+case "$body" in "console xff=127.0.0.1 path=/api/auth/stripe/webhook 200") ;; *) fail "webhook Stripe hors liste : « $body »" ;; esac
+for path in /api/auth/stripe/webhook/x /api/auth/stripe /api/auth/get-session; do
+  code=$(curl -sk --resolve console.rmm.localhost:443:127.0.0.1 -o /dev/null -w '%{http_code}' "https://console.rmm.localhost$path")
+  [ "$code" = 403 ] || fail "hors liste, $path : code $code au lieu de 403 (exemption du webhook trop large)"
+done
+echo "5. hors liste : seul /api/auth/stripe/webhook (chemin exact) atteint la console"
 stop_proxy
 
 echo "Caddyfile : comportement OK"

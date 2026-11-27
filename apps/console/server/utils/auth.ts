@@ -4,6 +4,7 @@ import pg from 'pg'
 
 import { createLogAuditSink } from '../lib/audit'
 import { createAuth, type Auth } from '../lib/auth'
+import { createBillingRuntime } from '../lib/billing'
 import { loadConfig } from '../lib/config'
 import { createMailer } from '../lib/mailer'
 import { createRmmAuditSink, createRmmOrgIpAllowlist } from '../lib/rmm-schema'
@@ -21,6 +22,8 @@ export function serverAuth(): Auth {
     const config = loadConfig()
     auth = createAuth({
       config,
+      // Facturation SaaS (lot 12) : seulement si la configuration Stripe est présente.
+      billing: createBillingRuntime(config.billing),
       pool: serverPool(),
       mailer: createMailer({ from: config.mailFrom, smtp: config.smtp, production: config.production }),
       // rmm.audit_log (schéma des services Rust) dès que la table existe ; journal structuré sinon.

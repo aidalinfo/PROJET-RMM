@@ -39,7 +39,12 @@
 {$RMM_CONSOLE_HOST} {
 	# S14, première application : liste d'IP de l'instance, sur l'adresse de la socket (Caddy est le
 	# premier saut : il ne fait confiance à aucun X-Forwarded-For entrant).
-	@denied not remote_ip {$RMM_PROXY_ALLOWED_IPS}
+	# Seule exception : le webhook Stripe de la facturation SaaS (lot 12), envoyé depuis les adresses de
+	# Stripe et authentifié par la signature de chaque événement (chemin exact ; 404 sans facturation).
+	@denied {
+		not remote_ip {$RMM_PROXY_ALLOWED_IPS}
+		not path /api/auth/stripe/webhook
+	}
 	handle @denied {
 		respond "Forbidden" 403
 	}

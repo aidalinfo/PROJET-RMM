@@ -1,0 +1,362 @@
+// Facturation SaaS par organisation (lot 12, CDC §11.3) : plugin `@better-auth/stripe` réel sur
+// PostgreSQL, client Stripe SIMULÉ (tests/integration/fake-stripe.ts) — aucun appel réseau, aucune clé.
+// Les webhooks sont signés avec un secret généré ici et vérifiés par le vrai code du SDK Stripe.
+//
+// Couvre : abonnement créé pour une organisation ; un seul abonnement actif ou en essai par
+// organisation (second refusé, changement d'offre = modification de l'existant, garde en base) ;
+// sièges synchronisés avec les membres ; C3 (un membre d'une autre organisation ne voit ni ne modifie
+// rien) ; réservé au propriétaire ; organisation interne jamais facturée ; webhook à signature invalide
+// refusé, rejoué sans double effet ; audit ; sans configuration Stripe, aucune route.
+import { randomBytes } from 'node:crypto'
+
+import pg from 'pg'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { createMemoryAuditSink } from '../../server/lib/audit'
+import { createAuth, type Auth } from '../../server/lib/auth'
+import { authorizeBillingReference } from '../../server/lib/billing'
+import type { BillingPlan } from '../../server/lib/config'
+import { createMemoryMailer } from '../../server/lib/mailer'
+import { migrate } from '../../server/scripts/migrate'
+import { createFakeStripe, signStripePayload, stripeEvent } from './fake-stripe'
+import { BASE_URL, Client } from './helpers'
+
+const RUN = randomBytes(4).toString('hex')
+const STARTED_AT = new Date()
+const PASSWORD = `Factu-${randomBytes(9).toString('base64url')}!7`
+const WEBHOOK_SECRET = randomBytes(24).toString('hex')
+const PLANS: BillingPlan[] = [
+  { name: 'standard', label: 'Standard', priceId: 'test_price_standard', seatPriceId: 'test_price_seat_standard' },
+  { name: 'premium', label: 'Premium', priceId: 'test_price_premium', seatPriceId: 'test_price_seat_premium' },
+]
+const RETURN = '/settings/billing'
+
+let pool: pg.Pool
+let auth: Auth
+let plainAuth: Auth
+const fake = createFakeStripe()
+const audit = createMemoryAuditSink()
+const users: Record<string, string> = {}
+const orgs: Record<string, string> = {}
+
+async function ensureUser(target: Auth, email: string, name: string): Promise<string> {
+  const ctx = await target.$context
+  const created = await ctx.internalAdapter.createUser({ email, name, emailVerified: true, role: 'user' }, { method: 'admin' })
+  await ctx.internalAdapter.linkAccount({ userId: created.id, providerId: 'credential', accountId: created.id, password: await ctx.password.hash(PASSWORD) })
+  return created.id
+}
+
+async function signedIn(key: string): Promise<Client> {
+  const client = new Client(auth)
+  await client.signIn(`${key}-${RUN}@facturation.example`, PASSWORD)
+  return client
+}
+
+async function rows(organizationId: string) {
+  const res = await pool.query<{ id: string; plan: string; status: string; seats: number | null; stripeSubscriptionId: string | null; cancelAtPeriodEnd: boolean | null }>(
+    `select "id", "plan", "status", "seats", "stripeSubscriptionId", "cancelAtPeriodEnd" from "subscription" where "referenceId" = $1`,
+    [organizationId],
+  )
+  return res.rows
+}
+
+async function activeRows(organizationId: string) {
+  return (await rows(organizationId)).filter((r) => r.status === 'active' || r.status === 'trialing')
+}
+
+async function postWebhook(target: Auth, event: unknown, secret = WEBHOOK_SECRET, raw?: string) {
+  const payload = raw ?? JSON.stringify(event)
+  const headers = new Headers({ 'content-type': 'application/json', 'stripe-signature': signStripePayload(payload, secret) })
+  const res = await target.handler(new Request(`${BASE_URL}/api/auth/stripe/webhook`, { method: 'POST', headers, body: payload }))
+  return { status: res.status, json: (await res.json().catch(() => null)) as unknown }
+}
+
+function auditFor(eventId: string) {
+  return audit.entries.filter((e) => e.details.stripeEvent === eventId)
+}
+
+async function waitFor(check: () => Promise<boolean>, timeoutMs = 3000): Promise<void> {
+  const start = Date.now()
+  while (!(await check())) {
+    if (Date.now() - start > timeoutMs) throw new Error('condition non atteinte')
+    await new Promise((r) => setTimeout(r, 25))
+  }
+}
+
+beforeAll(async () => {
+  const url = process.env.DATABASE_URL as string
+  await migrate(url)
+  pool = new pg.Pool({ connectionString: url, max: 4 })
+  const config = { baseUrl: BASE_URL, secret: randomBytes(32).toString('base64url'), jwtIssuer: BASE_URL, jwtAudience: 'rmm-server', production: false }
+  auth = createAuth({ config, pool, mailer: createMemoryMailer(), audit, billing: { stripeClient: fake.client, webhookSecret: WEBHOOK_SECRET, plans: PLANS } })
+  plainAuth = createAuth({ config, pool, mailer: createMemoryMailer(), audit: createMemoryAuditSink() })
+
+  for (const key of ['owner-a', 'admin-a', 'owner-b', 'owner-i', 'new-a']) users[key] = await ensureUser(auth, `${key}-${RUN}@facturation.example`, key)
+  const create = async (slug: string, owner: string, metadata: Record<string, unknown>) => {
+    const org = await auth.api.createOrganization({ body: { name: slug, slug, userId: users[owner], metadata } })
+    if (!org) throw new Error(`organisation ${slug} non créée`)
+    return org.id
+  }
+  orgs.a = await create(`client-a-${RUN}`, 'owner-a', { rmm: { kind: 'client' } })
+  orgs.b = await create(`client-b-${RUN}`, 'owner-b', { rmm: { kind: 'client' } })
+  orgs.i = await create(`interne-f-${RUN}`, 'owner-i', { rmm: { kind: 'internal', billing: 'free' } })
+  await auth.api.addMember({ body: { userId: users['admin-a'] as string, role: 'admin', organizationId: orgs.a as string } })
+})
+
+afterAll(async () => {
+  // Base partagée avec les autres suites (comptes de lignes, clé JWKS chiffrée avec LEUR secret, une seule
+  // organisation interne par instance) : ce test retire tout ce qu'il a créé.
+  if (pool) {
+    const orgIds = Object.values(orgs)
+    const userIds = Object.values(users)
+    await pool.query(`delete from "subscription" where "referenceId" = any($1)`, [orgIds])
+    await pool.query(`delete from "invitation" where "organizationId" = any($1)`, [orgIds])
+    await pool.query(`delete from "member" where "organizationId" = any($1) or "userId" = any($2)`, [orgIds, userIds])
+    await pool.query(`delete from "organization" where "id" = any($1)`, [orgIds])
+    await pool.query(`delete from "session" where "userId" = any($1)`, [userIds])
+    await pool.query(`delete from "account" where "userId" = any($1)`, [userIds])
+    await pool.query(`delete from "user" where "id" = any($1)`, [userIds])
+    await pool.query(`delete from "jwks" where "createdAt" >= $1`, [STARTED_AT])
+    await pool.end()
+  }
+})
+
+describe('abonnement par organisation', () => {
+  it('le schéma garantit un seul abonnement actif ou en essai par organisation', async () => {
+    const res = await pool.query(`select indexdef from pg_indexes where indexname = 'subscription_one_active_per_reference'`)
+    expect(res.rows[0]?.indexdef).toMatch(/UNIQUE INDEX .* \("referenceId"\) WHERE/)
+  })
+
+  it("refuse tout abonnement qui ne vise pas une organisation (pas d'abonnement « utilisateur »)", async () => {
+    const owner = await signedIn('owner-a')
+    const upgrade = await owner.post('/subscription/upgrade', { plan: 'standard', successUrl: RETURN, cancelUrl: RETURN, disableRedirect: true })
+    expect(upgrade.status).toBe(400)
+    expect(upgrade.json.code).toBe('BILLING_REQUIRES_ORGANIZATION')
+    expect((await owner.get('/subscription/list')).json.code).toBe('BILLING_REQUIRES_ORGANIZATION')
+    expect(fake.callsTo('customers.create')).toHaveLength(0)
+  })
+
+  it('le propriétaire souscrit pour SON organisation : client Stripe de l’organisation, sièges = membres', async () => {
+    const owner = await signedIn('owner-a')
+    const res = await owner.post('/subscription/upgrade', { plan: 'standard', customerType: 'organization', referenceId: orgs.a, successUrl: RETURN, cancelUrl: RETURN, disableRedirect: true })
+    expect(res.status).toBe(200)
+    expect(res.json.url).toMatch(/^https:\/\/checkout\.stripe\.invalid\//)
+
+    const [customer] = fake.callsTo('customers.create')
+    expect((customer?.args[0] as { metadata: Record<string, string> }).metadata).toMatchObject({ organizationId: orgs.a, customerType: 'organization' })
+    const [checkout] = fake.callsTo('checkout.sessions.create')
+    const params = checkout?.args[0] as { client_reference_id: string; line_items: { price: string; quantity: number }[]; metadata: Record<string, string> }
+    expect(params.client_reference_id).toBe(orgs.a)
+    expect(params.line_items).toEqual([
+      { price: 'test_price_standard', quantity: 1 },
+      { price: 'test_price_seat_standard', quantity: 2 },
+    ])
+
+    // Paiement accepté : Stripe crée l'abonnement et envoie ses événements.
+    const customerId = [...fake.customers.values()][0]?.id as string
+    expect(customerId).toBeTruthy()
+    const sub = fake.createSubscription(customerId, [
+      { price: 'test_price_standard', quantity: 1 },
+      { price: 'test_price_seat_standard', quantity: 2 },
+    ], params.metadata)
+    const completed = stripeEvent('checkout.session.completed', { id: res.json.id, object: 'checkout.session', mode: 'subscription', subscription: sub.id, client_reference_id: orgs.a, metadata: params.metadata })
+    expect((await postWebhook(auth, completed)).status).toBe(200)
+    expect((await postWebhook(auth, stripeEvent('customer.subscription.created', sub))).status).toBe(200)
+
+    const subs = await rows(orgs.a as string)
+    expect(subs).toHaveLength(1)
+    expect(subs[0]).toMatchObject({ plan: 'standard', status: 'active', seats: 2, stripeSubscriptionId: sub.id })
+    expect(auditFor(completed.id).map((e) => [e.action, e.organizationId, e.actor.kind])).toEqual([['billing.subscription.complete', orgs.a, 'system']])
+    expect(audit.entries.some((e) => e.action === 'billing.subscription.upgrade' && e.result === 'success' && e.organizationId === orgs.a)).toBe(true)
+
+    const list = await owner.get(`/subscription/list?customerType=organization&referenceId=${orgs.a}`)
+    expect(list.status).toBe(200)
+    expect(list.json).toHaveLength(1)
+  })
+
+  it('un second abonnement est refusé ; le changement d’offre MODIFIE l’abonnement existant', async () => {
+    const owner = await signedIn('owner-a')
+    const before = fake.callsTo('checkout.sessions.create').length
+    const [existing] = await rows(orgs.a as string)
+
+    const again = await owner.post('/subscription/upgrade', { plan: 'standard', customerType: 'organization', referenceId: orgs.a, successUrl: RETURN, cancelUrl: RETURN, disableRedirect: true })
+    expect(again.status).toBe(400)
+    expect(again.json.code).toBe('ALREADY_SUBSCRIBED_PLAN')
+
+    const change = await owner.post('/subscription/upgrade', { plan: 'premium', customerType: 'organization', referenceId: orgs.a, successUrl: RETURN, cancelUrl: RETURN, returnUrl: RETURN, disableRedirect: true })
+    expect(change.status).toBe(200)
+    expect(fake.callsTo('checkout.sessions.create')).toHaveLength(before)
+    const update = fake.callsTo('subscriptions.update').at(-1)
+    expect(update?.args[0]).toBe(existing?.stripeSubscriptionId)
+    const stripeSub = fake.subscriptions.get(existing?.stripeSubscriptionId as string)
+    expect(stripeSub?.items.data.map((i: { price: { id: string }; quantity: number }) => [i.price.id, i.quantity])).toEqual([
+      ['test_price_premium', 1],
+      ['test_price_seat_premium', 2],
+    ])
+
+    const updated = stripeEvent('customer.subscription.updated', stripeSub as Record<string, unknown>)
+    expect((await postWebhook(auth, updated)).status).toBe(200)
+    const subs = await rows(orgs.a as string)
+    expect(subs).toHaveLength(1)
+    expect(subs[0]).toMatchObject({ id: existing?.id, plan: 'premium', status: 'active', stripeSubscriptionId: existing?.stripeSubscriptionId })
+  })
+
+  it('un second abonnement actif créé hors console (tableau de bord Stripe) ne s’ajoute pas en base', async () => {
+    const customer = [...fake.customers.values()][0]?.id as string
+    const rogue = fake.createSubscription(customer, [{ price: 'test_price_standard', quantity: 1 }])
+    expect((await postWebhook(auth, stripeEvent('customer.subscription.created', rogue))).status).toBe(200)
+    expect(await activeRows(orgs.a as string)).toHaveLength(1)
+    fake.subscriptions.delete(rogue.id)
+  })
+
+  it('les sièges suivent le nombre de membres', async () => {
+    const [sub] = await rows(orgs.a as string)
+    await auth.api.addMember({ body: { userId: users['new-a'] as string, role: 'viewer', organizationId: orgs.a as string } })
+    await waitFor(async () => (await rows(orgs.a as string))[0]?.seats === 3)
+    const seatItem = fake.subscriptions.get(sub?.stripeSubscriptionId as string)?.items.data.find((i: { price: { id: string } }) => i.price.id === 'test_price_seat_premium')
+    expect(seatItem?.quantity).toBe(3)
+  })
+})
+
+describe('droits et cloisonnement (C3)', () => {
+  it("le propriétaire d'une AUTRE organisation ne voit ni ne modifie l'abonnement", async () => {
+    const other = await signedIn('owner-b')
+    const updates = fake.callsTo('subscriptions.update').length
+    const portals = fake.callsTo('billingPortal.sessions.create').length
+    const ref = { customerType: 'organization', referenceId: orgs.a }
+
+    expect((await other.get(`/subscription/list?customerType=organization&referenceId=${orgs.a}`)).status).toBe(401)
+    expect((await other.get(`/billing/overview?organizationId=${orgs.a}`)).status).toBe(403)
+    expect((await other.post('/subscription/upgrade', { ...ref, plan: 'standard', successUrl: RETURN, cancelUrl: RETURN, disableRedirect: true })).status).toBe(401)
+    expect((await other.post('/subscription/cancel', { ...ref, returnUrl: RETURN, disableRedirect: true })).status).toBe(401)
+    expect((await other.post('/subscription/restore', ref)).status).toBe(401)
+    expect((await other.post('/subscription/billing-portal', { ...ref, returnUrl: RETURN, disableRedirect: true })).status).toBe(401)
+
+    // Désigner l'abonnement de A depuis sa propre organisation ne le rend pas accessible.
+    const [subA] = await rows(orgs.a as string)
+    const hijack = await other.post('/subscription/upgrade', { customerType: 'organization', referenceId: orgs.b, subscriptionId: subA?.stripeSubscriptionId, plan: 'standard', successUrl: RETURN, cancelUrl: RETURN, disableRedirect: true })
+    expect(hijack.status).toBe(400)
+    expect(hijack.json.code).toBe('SUBSCRIPTION_NOT_FOUND')
+
+    expect(fake.callsTo('subscriptions.update')).toHaveLength(updates)
+    expect(fake.callsTo('billingPortal.sessions.create')).toHaveLength(portals)
+    expect((await rows(orgs.a as string))[0]).toMatchObject({ plan: 'premium', status: 'active', cancelAtPeriodEnd: false })
+    expect(audit.entries.some((e) => e.action === 'billing.subscription.upgrade' && e.result === 'failure' && e.organizationId === orgs.a && e.actor.userId === users['owner-b'])).toBe(true)
+  })
+
+  it('un administrateur (sans manage_billing) de la même organisation est refusé', async () => {
+    const admin = await signedIn('admin-a')
+    expect((await admin.get(`/subscription/list?customerType=organization&referenceId=${orgs.a}`)).status).toBe(401)
+    expect((await admin.get(`/billing/overview?organizationId=${orgs.a}`)).status).toBe(403)
+    expect((await admin.post('/subscription/billing-portal', { customerType: 'organization', referenceId: orgs.a, returnUrl: RETURN, disableRedirect: true })).status).toBe(401)
+  })
+
+  it('le propriétaire voit sa facturation et ouvre le portail client de SON organisation', async () => {
+    const owner = await signedIn('owner-a')
+    const overview = await owner.get(`/billing/overview?organizationId=${orgs.a}`)
+    expect(overview.status).toBe(200)
+    expect(overview.json).toMatchObject({ organizationId: orgs.a, internal: false, memberCount: 3, subscription: { plan: 'premium', label: 'Premium', status: 'active', seats: 3, perSeat: true } })
+    expect(overview.json.plans.map((p: { name: string }) => p.name)).toEqual(['standard', 'premium'])
+
+    const portal = await owner.post('/subscription/billing-portal', { customerType: 'organization', referenceId: orgs.a, returnUrl: RETURN, disableRedirect: true })
+    expect(portal.status).toBe(200)
+    const customerId = [...fake.customers.values()][0]?.id
+    expect((fake.callsTo('billingPortal.sessions.create').at(-1)?.args[0] as { customer: string }).customer).toBe(customerId)
+  })
+})
+
+describe('organisation interne', () => {
+  it("n'est jamais facturée", async () => {
+    const owner = await signedIn('owner-i')
+    const customersBefore = fake.callsTo('customers.create').length
+    const res = await owner.post('/subscription/upgrade', { plan: 'standard', customerType: 'organization', referenceId: orgs.i, successUrl: RETURN, cancelUrl: RETURN, disableRedirect: true })
+    expect(res.status).toBe(403)
+    expect(res.json.code).toBe('INTERNAL_ORGANIZATION_NOT_BILLABLE')
+    expect(fake.callsTo('customers.create')).toHaveLength(customersBefore)
+    expect(await rows(orgs.i as string)).toHaveLength(0)
+    expect(await authorizeBillingReference(pool, users['owner-i'] as string, orgs.i as string, 'upgrade-subscription')).toBe(false)
+
+    const overview = await owner.get(`/billing/overview?organizationId=${orgs.i}`)
+    expect(overview.json).toMatchObject({ internal: true, plans: [], subscription: null })
+
+    // Un non-membre n'apprend pas que l'organisation est interne : refus ordinaire.
+    const other = await signedIn('owner-b')
+    expect((await other.post('/subscription/upgrade', { plan: 'standard', customerType: 'organization', referenceId: orgs.i, successUrl: RETURN, cancelUrl: RETURN, disableRedirect: true })).status).toBe(401)
+  })
+})
+
+describe('webhook Stripe', () => {
+  it('signature invalide ou absente : refusé, sans effet, audité', async () => {
+    const [sub] = await rows(orgs.a as string)
+    const stripeSub = structuredClone(fake.subscriptions.get(sub?.stripeSubscriptionId as string)) as Record<string, unknown>
+    stripeSub.status = 'canceled'
+    const forged = stripeEvent('customer.subscription.deleted', stripeSub)
+    const wrong = await postWebhook(auth, forged, randomBytes(24).toString('hex'))
+    expect(wrong.status).toBe(400)
+
+    const payload = JSON.stringify(forged)
+    const unsigned = await auth.handler(new Request(`${BASE_URL}/api/auth/stripe/webhook`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: payload }))
+    expect(unsigned.status).toBe(400)
+
+    const tampered = await auth.handler(
+      new Request(`${BASE_URL}/api/auth/stripe/webhook`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'stripe-signature': signStripePayload(JSON.stringify({ ...forged, id: 'evt_autre' }), WEBHOOK_SECRET) },
+        body: payload,
+      }),
+    )
+    expect(tampered.status).toBe(400)
+
+    expect((await rows(orgs.a as string))[0]).toMatchObject({ status: 'active' })
+    expect(audit.entries.filter((e) => e.action === 'billing.webhook.rejected' && e.result === 'failure').length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('rejoué : aucun double effet (état non régressé, audit unique)', async () => {
+    const [sub] = await rows(orgs.a as string)
+    const stripeSub = fake.subscriptions.get(sub?.stripeSubscriptionId as string) as Record<string, unknown>
+    const active = stripeEvent('customer.subscription.updated', stripeSub)
+    expect((await postWebhook(auth, active)).status).toBe(200)
+
+    // Résiliation programmée en fin de période (portail client).
+    stripeSub.cancel_at_period_end = true
+    const cancel = stripeEvent('customer.subscription.updated', stripeSub)
+    expect((await postWebhook(auth, cancel)).status).toBe(200)
+    expect((await rows(orgs.a as string))[0]?.cancelAtPeriodEnd).toBe(true)
+    const audited = { active: auditFor(active.id).length, cancel: auditFor(cancel.id).length }
+    expect(audited.cancel).toBeGreaterThan(0)
+
+    // Stripe (ou un tiers qui l'a intercepté) relivre l'événement plus ancien, puis le plus récent.
+    const replayOld = await postWebhook(auth, active)
+    const replayNew = await postWebhook(auth, cancel)
+    expect([replayOld.status, replayNew.status]).toEqual([200, 200])
+    expect((await rows(orgs.a as string))[0]?.cancelAtPeriodEnd).toBe(true)
+    expect({ active: auditFor(active.id).length, cancel: auditFor(cancel.id).length }).toEqual(audited)
+    const stored = await pool.query(`select count(*)::int as n from "billingEvent" where "id" = any($1)`, [[active.id, cancel.id]])
+    expect(stored.rows[0].n).toBe(2)
+  })
+})
+
+describe('sans configuration Stripe', () => {
+  it('aucune route de facturation, le reste fonctionne', async () => {
+    const client = new Client(plainAuth)
+    await client.signIn(`owner-a-${RUN}@facturation.example`, PASSWORD)
+    for (const [method, path] of [
+      ['GET', `/billing/overview?organizationId=${orgs.a}`],
+      ['GET', `/subscription/list?customerType=organization&referenceId=${orgs.a}`],
+      ['POST', '/subscription/upgrade'],
+      ['POST', '/subscription/cancel'],
+      ['POST', '/subscription/billing-portal'],
+    ] as const) {
+      const res = method === 'GET' ? await client.get(path) : await client.post(path, { plan: 'standard', customerType: 'organization', referenceId: orgs.a, returnUrl: RETURN })
+      expect([path, res.status]).toEqual([path, 404])
+    }
+    const webhook = await postWebhook(plainAuth, stripeEvent('customer.subscription.updated', {}))
+    expect(webhook.status).toBe(404)
+
+    const organizations = await client.get('/organization/list')
+    expect(organizations.status).toBe(200)
+    expect(organizations.json.map((o: { id: string }) => o.id)).toContain(orgs.a)
+    const full = await client.get(`/organization/get-full-organization?organizationId=${orgs.a}`)
+    expect([full.status, full.json?.id]).toEqual([200, orgs.a])
+  })
+})

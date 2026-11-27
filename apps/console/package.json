@@ -14,6 +14,7 @@
     "cli": "tsx server/scripts/cli.ts"
   },
   "dependencies": {
+    "@better-auth/stripe": "1.7.28",
     "@iconify-json/material-symbols": "^1.2.40",
     "@nuxt/ui": "^4.13.1",
     "@nuxtjs/i18n": "^10.7.0",
@@ -26,6 +27,7 @@
     "nodemailer": "^10.6.1",
     "nuxt": "^4.7.0",
     "pg": "^8.23.1",
+    "stripe": "^23.2.0",
     "tailwindcss": "^4.3.5",
     "uqr": "^0.1.3",
     "vue": "^3.5.46",

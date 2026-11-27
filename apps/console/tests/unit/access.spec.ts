@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { assignableRoles, can, ORG_ROLES, statements, type OrgRole, type Resource } from '../../shared/access'
 
 const EXPECTED: Record<OrgRole, string[]> = {
-  owner: ['organization:update', 'organization:delete', 'member:create', 'member:update', 'member:delete', 'invitation:create', 'invitation:cancel'],
+  owner: ['organization:update', 'organization:delete', 'member:create', 'member:update', 'member:delete', 'invitation:create', 'invitation:cancel', 'billing:manage'],
   admin: ['organization:update', 'member:create', 'member:update', 'member:delete', 'invitation:create', 'invitation:cancel'],
   technician: [],
   viewer: [],
@@ -16,7 +16,7 @@ const couples = (Object.keys(statements) as Resource[]).flatMap((resource) => st
 
 describe("matrice des droits d'organisation", () => {
   it('couvre toutes les ressources déclarées', () => {
-    expect(couples.length).toBe(14)
+    expect(couples.length).toBe(15)
   })
 
   for (const role of ORG_ROLES) {
@@ -34,6 +34,10 @@ describe("matrice des droits d'organisation", () => {
     expect(can('technician', 'member', 'delete')).toBe(false)
     expect(can('technician', 'invitation', 'create')).toBe(false)
     expect(assignableRoles('technician')).toEqual([])
+  })
+
+  it('facturation : le seul propriétaire (capacité manage_billing de crates/server-core/src/authz.rs)', () => {
+    expect(ORG_ROLES.filter((r) => can(r, 'billing', 'manage'))).toEqual(['owner'])
   })
 
   it('rôle inconnu ou absent : aucun droit', () => {

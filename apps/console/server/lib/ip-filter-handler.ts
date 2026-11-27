@@ -18,6 +18,11 @@ export interface IpFilterHandlerOptions {
   /** Organisation active de la requête (session), seulement si `orgAllowlist.enabled`. */
   activeOrganization?: (event: H3Event) => Promise<string | null>
   onReject?: (info: { clientIp: string | null; path: string; reason: string }) => void
+  /**
+   * Chemins exacts hors liste d'IP, protégés autrement : le webhook Stripe (lot 12), appelé depuis les
+   * adresses de Stripe et authentifié par la signature de chaque événement.
+   */
+  exemptPaths?: ReadonlySet<string>
 }
 
 function forbidden() {
@@ -32,6 +37,8 @@ export function createIpFilterHandler(options: IpFilterHandlerOptions) {
     const clientIp = resolveClientIp(req.socket?.remoteAddress, forwardedFor, options.config.trustedProxies)
 
     req.headers[CLIENT_IP_HEADER] = clientIp ? clientIp.toString() : ''
+
+    if (options.exemptPaths?.has(event.path.split('?')[0] ?? '')) return
 
     const global = decide(clientIp, options.config.allowed)
     if (!global.allowed) {

@@ -111,6 +111,10 @@ services:
       DATABASE_URL: *database-url
       BETTER_AUTH_URL: ${RMM_CONSOLE_URL:-https://console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET manquant (generate-secrets.sh)}
+      # Facturation configurée : les membres ajoutés par la CLI mettent aussi les sièges à jour.
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      RMM_BILLING_PLANS: ${RMM_BILLING_PLANS:-}
     volumes:
       - ./amorcage:/amorcage
     networks:
@@ -142,6 +146,10 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_SECURE: ${SMTP_SECURE:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      # Facturation SaaS (lot 12), facultative : les trois ensemble ou aucune (docs/exploitation/facturation.md).
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      RMM_BILLING_PLANS: ${RMM_BILLING_PLANS:-}
     networks:
       rmm:
         ipv4_address: ${RMM_NETWORK_PREFIX:-172.30.0}.40

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // Paramètres (maquette §3.10) : sous-navigation « Mon compte » / « Organisation ». « Politiques de
 // sécurité » porte la liste d'IP de l'organisation (E19) ; le panneau non livré (rôles) est désactivé ; notifications et intégrations ne le sont pas
-// (hors périmètre, écarts E14 et E15).
+// (hors périmètre, écarts E14 et E15). « Facturation » (lot 12, absente de la maquette : écart E21)
+// n'apparaît que si le serveur la propose : Stripe configuré ET droit `billing:manage`.
 const route = useRoute()
+const { state: billingState } = useBilling()
 
-const groups = [
+const groups = computed(() => [
   {
     label: 'settings.groups.account',
     items: [
@@ -17,10 +19,11 @@ const groups = [
     items: [
       { key: 'organization', icon: 'corporate-fare', to: '/settings/organization' },
       { key: 'policies', icon: 'shield-lock', to: '/settings/policies' },
+      ...(billingState.value === 'available' ? [{ key: 'billing', icon: 'payments', to: '/settings/billing' }] : []),
       { key: 'roles', icon: 'group', to: null },
     ],
   },
-]
+])
 </script>
 
 <template>

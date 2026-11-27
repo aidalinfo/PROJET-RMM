@@ -16,8 +16,14 @@ function lazyOrgAllowlist(): OrgIpAllowlist {
   return { enabled: true, allowedCidrs: (organizationId) => serverOrgIpAllowlist().allowedCidrs(organizationId) }
 }
 
+// Webhook Stripe (facturation, lot 12) : envoyé depuis les adresses de Stripe, il ne peut pas être
+// soumis à la liste d'IP de l'instance ; chaque événement est authentifié par sa signature (sans
+// facturation configurée, la route n'existe pas : 404). Même exemption dans le Caddyfile.
+const EXEMPT_PATHS = new Set(['/api/auth/stripe/webhook'])
+
 export default createIpFilterHandler({
   config: loadIpFilterConfig(),
+  exemptPaths: EXEMPT_PATHS,
   // Listes par organisation : table `rmm.ip_allowlist_entries` des services Rust, lue dès qu'elle existe.
   orgAllowlist: lazyOrgAllowlist(),
   activeOrganization: async (event) => {

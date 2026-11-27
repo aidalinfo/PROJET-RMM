@@ -13,6 +13,32 @@ export interface SmtpConfig {
   password?: string
 }
 
+/**
+ * Offre de l'hébergement SaaS (CDC §10.1, §11.3), déclarée par configuration : jamais en dur. Toutes
+ * les fonctions du produit sont incluses dans toutes les offres (N6) : une offre ne porte qu'un prix.
+ */
+export interface BillingPlan {
+  /** Identifiant stable de l'offre (minuscules, chiffres, tirets), enregistré avec l'abonnement. */
+  name: string
+  /** Libellé affiché ; à défaut, l'identifiant. */
+  label?: string
+  /** Prix Stripe récurrent de l'offre (`price_…`). */
+  priceId: string
+  /** Prix Stripe par siège : la quantité suit le nombre de membres de l'organisation. */
+  seatPriceId?: string
+  /** Prix Stripe annuel (facultatif, incompatible avec un prix par siège mensuel). */
+  annualPriceId?: string
+  /** Jours d'essai gratuit à la première souscription de l'organisation. */
+  trialDays?: number
+}
+
+/** Facturation SaaS : présente seulement si Stripe est configuré (O3, O6 : rien par défaut). */
+export interface BillingConfig {
+  stripeSecretKey: string
+  stripeWebhookSecret: string
+  plans: BillingPlan[]
+}
+
 export interface ConsoleConfig {
   databaseUrl: string
   /** URL publique de la console (`BETTER_AUTH_URL`), origine des liens envoyés par courriel. */
@@ -22,6 +48,7 @@ export interface ConsoleConfig {
   jwtAudience: string
   mailFrom: string
   smtp: SmtpConfig | null
+  billing: BillingConfig | null
   production: boolean
 }
 
@@ -67,6 +94,82 @@ export function loadConfig(env: Env = process.env): ConsoleConfig {
     jwtAudience: env.RMM_JWT_AUDIENCE?.trim() || 'rmm-server',
     mailFrom: env.SMTP_FROM?.trim() || `RMM <no-reply@${new URL(baseUrl).hostname}>`,
     smtp,
+    billing: loadBillingConfig(env),
     production: env.NODE_ENV === 'production',
+  }
+}
+
+/** Variables de la facturation : toutes présentes, ou aucune. */
+export const BILLING_ENV = ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'RMM_BILLING_PLANS'] as const
+
+const PLAN_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/
+const PLAN_KEYS = new Set(['name', 'label', 'priceId', 'seatPriceId', 'annualPriceId', 'trialDays'])
+
+function optionalString(plan: Record<string, unknown>, key: string, where: string): string | undefined {
+  const value = plan[key]
+  if (value === undefined) return undefined
+  if (typeof value !== 'string' || !value.trim()) throw new ConfigError(`RMM_BILLING_PLANS : ${where}.${key} doit être une chaîne non vide`)
+  return value.trim()
+}
+
+/** Offres déclarées dans `RMM_BILLING_PLANS` (tableau JSON). Lève `ConfigError` si une offre est invalide. */
+export function parseBillingPlans(raw: string): BillingPlan[] {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    throw new ConfigError('RMM_BILLING_PLANS doit être un tableau JSON')
+  }
+  if (!Array.isArray(parsed) || parsed.length === 0) throw new ConfigError('RMM_BILLING_PLANS doit déclarer au moins une offre')
+  const names = new Set<string>()
+  return parsed.map((item, index) => {
+    const where = `offre ${index + 1}`
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new ConfigError(`RMM_BILLING_PLANS : ${where} doit être un objet`)
+    const plan = item as Record<string, unknown>
+    const unknown = Object.keys(plan).filter((k) => !PLAN_KEYS.has(k))
+    if (unknown.length) throw new ConfigError(`RMM_BILLING_PLANS : ${where}, champ(s) inconnu(s) ${unknown.join(', ')}`)
+    const name = plan.name
+    if (typeof name !== 'string' || !PLAN_NAME.test(name)) throw new ConfigError(`RMM_BILLING_PLANS : ${where}.name doit suivre ${PLAN_NAME.source}`)
+    if (names.has(name)) throw new ConfigError(`RMM_BILLING_PLANS : offre « ${name} » déclarée deux fois`)
+    names.add(name)
+    const priceId = optionalString(plan, 'priceId', where)
+    if (!priceId) throw new ConfigError(`RMM_BILLING_PLANS : ${where}.priceId manquant`)
+    const seatPriceId = optionalString(plan, 'seatPriceId', where)
+    const annualPriceId = optionalString(plan, 'annualPriceId', where)
+    // Stripe Checkout exige le même intervalle pour toutes les lignes d'un abonnement.
+    if (seatPriceId && annualPriceId) throw new ConfigError(`RMM_BILLING_PLANS : offre « ${name} », annualPriceId et seatPriceId ne se combinent pas`)
+    let trialDays: number | undefined
+    if (plan.trialDays !== undefined) {
+      if (typeof plan.trialDays !== 'number' || !Number.isInteger(plan.trialDays) || plan.trialDays < 1 || plan.trialDays > 365) {
+        throw new ConfigError(`RMM_BILLING_PLANS : offre « ${name} », trialDays doit être un entier de 1 à 365`)
+      }
+      trialDays = plan.trialDays
+    }
+    const label = optionalString(plan, 'label', where)
+    return {
+      name,
+      priceId,
+      ...(label ? { label } : {}),
+      ...(seatPriceId ? { seatPriceId } : {}),
+      ...(annualPriceId ? { annualPriceId } : {}),
+      ...(trialDays ? { trialDays } : {}),
+    }
+  })
+}
+
+/**
+ * Facturation SaaS (lot 12) : `null` sans aucune variable Stripe — l'auto-hébergement fonctionne alors
+ * complètement, sans route ni écran de facturation. Une configuration partielle est une erreur : une
+ * clé sans secret de webhook ne doit pas désactiver la facturation en silence.
+ */
+export function loadBillingConfig(env: Env = process.env): BillingConfig | null {
+  const present = BILLING_ENV.filter((name) => env[name]?.trim())
+  if (present.length === 0) return null
+  const missing = BILLING_ENV.filter((name) => !env[name]?.trim())
+  if (missing.length) throw new ConfigError(`facturation partiellement configurée : ${missing.join(', ')} manquante(s)`)
+  return {
+    stripeSecretKey: (env.STRIPE_SECRET_KEY as string).trim(),
+    stripeWebhookSecret: (env.STRIPE_WEBHOOK_SECRET as string).trim(),
+    plans: parseBillingPlans(env.RMM_BILLING_PLANS as string),
   }
 }

@@ -4,6 +4,9 @@
 //
 // Rôles du CDC (§11, S10) : `owner`, `admin`, `technician`, `viewer`. Le technicien ne modifie
 // jamais les droits : ni invitation, ni changement de rôle, ni retrait de membre.
+//
+// `billing:manage` est la capacité `manage_billing` des services Rust (`crates/server-core/src/authz.rs`) :
+// le seul propriétaire gère l'abonnement de son organisation (CDC §11.3, lot 12).
 
 import { createAccessControl } from 'better-auth/plugins/access'
 
@@ -14,6 +17,7 @@ export const statements = {
   invitation: ['create', 'cancel'],
   team: ['create', 'update', 'delete'],
   ac: ['create', 'read', 'update', 'delete'],
+  billing: ['manage'],
 } as const
 
 export const ac = createAccessControl(statements)
@@ -24,6 +28,7 @@ export const owner = ac.newRole({
   invitation: ['create', 'cancel'],
   team: [],
   ac: [],
+  billing: ['manage'],
 })
 
 export const admin = ac.newRole({
@@ -32,6 +37,7 @@ export const admin = ac.newRole({
   invitation: ['create', 'cancel'],
   team: [],
   ac: [],
+  billing: [],
 })
 
 export const technician = ac.newRole({
@@ -40,6 +46,7 @@ export const technician = ac.newRole({
   invitation: [],
   team: [],
   ac: [],
+  billing: [],
 })
 
 export const viewer = ac.newRole({
@@ -48,6 +55,7 @@ export const viewer = ac.newRole({
   invitation: [],
   team: [],
   ac: [],
+  billing: [],
 })
 
 export const roles = { owner, admin, technician, viewer }

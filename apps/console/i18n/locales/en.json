@@ -206,7 +206,8 @@
       "security": "Security",
       "organization": "General",
       "policies": "Security policies",
-      "roles": "Roles and permissions"
+      "roles": "Roles and permissions",
+      "billing": "Billing"
     },
     "profile": {
       "title": "Profile",
@@ -1120,6 +1121,94 @@
       "busy": "Too many sessions open on the server: try again in a moment.",
       "invalid": "Request refused by the server (invalid terminal size or shell).",
       "generic": "Could not open the terminal. Please try again."
+    }
+  },
+  "billing": {
+    "title": "Billing",
+    "description": "Only hosting is billed: every feature is included, whatever the plan.",
+    "loadError": "Billing could not be loaded.",
+    "changed": "Plan “{plan}” applied to the subscription",
+    "restored": "Cancellation withdrawn: the subscription continues",
+    "checkoutDone": "Payment recorded. The subscription appears once Stripe confirms it.",
+    "internal": {
+      "title": "Internal organization",
+      "description": "This organization is never billed."
+    },
+    "subscription": {
+      "title": "Subscription",
+      "plan": "Current plan",
+      "seats": "Seats: {n}",
+      "seatsSynced": "Follows the number of organization members ({members} now).",
+      "seatsFlat": "Flat-rate plan, independent of the number of members.",
+      "none": "No active subscription",
+      "noneDescription": "Pick a plan below: payment happens on Stripe."
+    },
+    "milestone": {
+      "trialEnds": "Trial ends on {date}",
+      "cancels": "Cancellation takes effect on {date}",
+      "renews": "Next renewal on {date}"
+    },
+    "interval": {
+      "month": "Billed monthly",
+      "year": "Billed yearly"
+    },
+    "portal": {
+      "title": "Payment methods and invoices",
+      "description": "Managed in the Stripe customer portal.",
+      "open": "Open the portal"
+    },
+    "restore": {
+      "title": "Cancellation scheduled",
+      "description": "The subscription stays active until the end of the period.",
+      "action": "Withdraw cancellation"
+    },
+    "cancel": {
+      "title": "Cancel the subscription",
+      "description": "Takes effect at the end of the current period.",
+      "action": "Cancel",
+      "confirmDescription": "You will be redirected to Stripe to confirm. Hosting stays active until the end of the paid period.",
+      "confirm": "Continue to Stripe"
+    },
+    "plans": {
+      "title": "Plans",
+      "description": "An organization has a single subscription: changing plan modifies the current subscription.",
+      "annual": "Yearly billing",
+      "perSeat": "Price per organization member",
+      "flat": "Flat price",
+      "trial": "{n}-day trial",
+      "current": "Current plan",
+      "switch": "Switch to this plan",
+      "subscribe": "Subscribe",
+      "allFeatures": "No feature is reserved to a plan: the product is the same everywhere."
+    },
+    "change": {
+      "title": "Switch to the “{plan}” plan",
+      "description": "The current subscription is modified, prorated over the period. No second subscription is created.",
+      "confirm": "Change plan"
+    },
+    "status": {
+      "active": "Active",
+      "trialing": "Trial",
+      "past_due": "Payment overdue",
+      "unpaid": "Unpaid",
+      "paused": "Paused",
+      "incomplete": "Payment to complete",
+      "incomplete_expired": "Payment expired",
+      "canceled": "Canceled",
+      "unknown": "Unknown status"
+    },
+    "errors": {
+      "ALREADY_SUBSCRIBED_PLAN": "The organization is already subscribed to this plan.",
+      "INTERNAL_ORGANIZATION_NOT_BILLABLE": "The internal organization is never billed.",
+      "BILLING_FORBIDDEN": "Only the organization owner manages its billing.",
+      "UNAUTHORIZED": "Only the organization owner manages its billing.",
+      "SUBSCRIPTION_NOT_FOUND": "Subscription not found.",
+      "SUBSCRIPTION_NOT_ACTIVE": "The subscription is not active.",
+      "SUBSCRIPTION_NOT_PENDING_CHANGE": "No cancellation is scheduled.",
+      "CUSTOMER_NOT_FOUND": "No billing account for this organization.",
+      "UNABLE_TO_CREATE_CUSTOMER": "Stripe could not create the billing account. Try again.",
+      "UNABLE_TO_CREATE_BILLING_PORTAL": "The Stripe customer portal is unavailable. Try again.",
+      "SUBSCRIPTION_PLAN_NOT_FOUND": "This plan no longer exists."
     }
   }
 }

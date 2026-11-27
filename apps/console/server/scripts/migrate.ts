@@ -11,6 +11,7 @@ import pg from 'pg'
 
 import { createMemoryAuditSink } from '../lib/audit'
 import { buildAuthOptions } from '../lib/auth'
+import { ensureBillingConstraints } from '../lib/billing'
 import { createMemoryMailer } from '../lib/mailer'
 
 export async function migrate(databaseUrl: string): Promise<{ created: string[]; altered: string[] }> {
@@ -25,6 +26,7 @@ export async function migrate(databaseUrl: string): Promise<{ created: string[];
     })
     const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(options)
     await runMigrations()
+    await ensureBillingConstraints(pool)
     return { created: toBeCreated.map((t) => t.table), altered: toBeAdded.map((t) => t.table) }
   } finally {
     await pool.end()

@@ -14,6 +14,7 @@ import pg from 'pg'
 import { isOrgRole } from '../../../shared/access'
 import { createMemoryAuditSink } from '../audit'
 import { createAuth, type Auth } from '../auth'
+import { createBillingRuntime } from '../billing'
 import { ConfigError, loadConfig } from '../config'
 import { createMemoryMailer } from '../mailer'
 import { CONSENT_MODES, ConfigFileError, loadBootstrapSpec, parseEmail, parseSlug, type ConsentMode, type UserSpec } from './bootstrap-config'
@@ -211,7 +212,8 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
           const config = loadConfig(io.env)
           // Les crochets d'audit de Better Auth ne voient pas d'acteur sans session : la CLI écrit ses
           // propres entrées (acteur system:cli). Aucun courriel n'est envoyé par la CLI.
-          auth = createAuth({ config, pool: activePool, mailer: createMemoryMailer(), audit: createMemoryAuditSink() })
+          // Facturation configurée : les sièges suivent aussi les membres ajoutés par la CLI.
+          auth = createAuth({ config, pool: activePool, mailer: createMemoryMailer(), audit: createMemoryAuditSink(), billing: createBillingRuntime(config.billing) })
         }
         return auth
       },

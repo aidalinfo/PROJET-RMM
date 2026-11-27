@@ -11,7 +11,8 @@ export interface AuditEntry {
   occurredAt: string
   action: string
   result: AuditResult
-  actor: { userId: string | null; email: string | null }
+  /** Acteur : un utilisateur, ou le système (`kind: 'system'`, ex. `system: 'stripe'` pour un webhook). */
+  actor: { userId: string | null; email: string | null; kind?: 'user' | 'system'; system?: string }
   organizationId: string | null
   target: { type: string; id: string | null }
   ip: string | null
@@ -84,6 +85,20 @@ export function describeAuthAction(path: string, body: Body, returned: unknown):
       return { action: 'member.remove', targetType: 'member', targetId: str(field(body, 'memberIdOrEmail')), organizationId: orgFromBody ?? str(field(field(returned, 'member'), 'organizationId')), details: {} }
     case '/organization/leave':
       return { action: 'member.leave', targetType: 'organization', targetId: orgFromBody, organizationId: orgFromBody, details: {} }
+    case '/subscription/upgrade':
+    case '/subscription/cancel':
+    case '/subscription/restore':
+    case '/subscription/billing-portal': {
+      // Facturation (lot 12) : l'organisation est le `referenceId` (sinon l'organisation active).
+      const reference = str(field(body, 'referenceId'))
+      const actions: Record<string, string> = { '/subscription/upgrade': 'billing.subscription.upgrade', '/subscription/cancel': 'billing.subscription.cancel', '/subscription/restore': 'billing.subscription.restore', '/subscription/billing-portal': 'billing.portal.open' }
+      const action = actions[path] ?? 'billing.unknown'
+      return { action, targetType: 'organization', targetId: reference, organizationId: reference, details: path === '/subscription/upgrade' ? { plan: str(field(body, 'plan')), annual: field(body, 'annual') === true ? 'true' : null } : {} }
+    }
+    case '/stripe/webhook':
+      // Webhook Stripe : seul un REFUS est audité ici (signature invalide…). Les événements acceptés le
+      // sont par billing.ts, une seule fois par événement.
+      return returned === undefined ? { action: 'billing.webhook.rejected', targetType: 'webhook', targetId: null, organizationId: null, details: {} } : null
     case '/sign-in/email':
       return { action: 'auth.sign-in', targetType: 'user', targetId: str(field(field(returned, 'user'), 'id')), organizationId: null, details: { email: str(field(body, 'email')) } }
     case '/sign-up/email':

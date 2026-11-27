@@ -6,7 +6,8 @@
 // - Comptes locaux par défaut (§12.2), vérification d'adresse exigée.
 // - Plugins `organization` (rôles owner/admin/technician/viewer, `shared/access.ts`), `admin`,
 //   `twoFactor` (TOTP et codes de secours, écran de la maquette) et `jwt` (couture vers les services
-//   Rust, contrat de l'ADR 0002).
+//   Rust, contrat de l'ADR 0002). `@better-auth/stripe` (facturation par organisation, lot 12)
+//   seulement si Stripe est configuré : voir `billing.ts`.
 // - Pas d'inscription libre : un compte se crée par invitation à une organisation (ou par l'amorçage).
 // - Toute action sensible produit une entrée d'audit (S8), réussite comme échec.
 
@@ -17,6 +18,7 @@ import type { Pool } from 'pg'
 
 import { ac, assignableRoles, CREATOR_ROLE, roles } from '../../shared/access'
 import { describeAuthAction, type AuditSink } from './audit'
+import { billingPlugins, billingSchemaPlugin, type BillingRuntime } from './billing'
 import type { ConsoleConfig } from './config'
 import { CLIENT_IP_HEADER } from './ip-filter-handler'
 import { invitationMail, localeFromHeaders, resetPasswordMail, verifyEmailMail } from './mail-templates'
@@ -33,6 +35,8 @@ export interface AuthDeps {
   pool: Pool
   mailer: Mailer
   audit: AuditSink
+  /** Facturation SaaS : absente (auto-hébergement) = aucune route ni écran de facturation. */
+  billing?: BillingRuntime | null
 }
 
 /** Invitation en attente et non expirée pour cette adresse ? */
@@ -76,6 +80,8 @@ function requestedRoles(role: unknown): string[] {
 
 export function buildAuthOptions(deps: AuthDeps) {
   const { config, pool, mailer, audit } = deps
+  // Le schéma de la facturation existe toujours (migration stable) ; ses routes, seulement si configurée.
+  const billing = deps.billing ? billingPlugins({ billing: deps.billing, pool, audit }) : [billingSchemaPlugin()]
 
   return {
     appName: APP_NAME,
@@ -246,6 +252,7 @@ export function buildAuthOptions(deps: AuthDeps) {
           },
         },
       }),
+      ...billing,
     ],
   } satisfies BetterAuthOptions
 }

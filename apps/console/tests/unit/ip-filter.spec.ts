@@ -83,13 +83,14 @@ describe('middleware HTTP (h3)', () => {
     }
   })
 
-  async function start(env: Record<string, string>, orgAllowlist?: OrgIpAllowlist) {
+  async function start(env: Record<string, string>, orgAllowlist?: OrgIpAllowlist, exemptPaths?: ReadonlySet<string>) {
     const app = createApp()
     app.use(
       createIpFilterHandler({
         config: loadIpFilterConfig(env),
         orgAllowlist: orgAllowlist ?? { enabled: false, allowedCidrs: async () => null },
         activeOrganization: async () => 'org-a',
+        exemptPaths,
       }),
     )
     app.use(defineEventHandler((event) => ({ ok: true, clientIp: event.node.req.headers[CLIENT_IP_HEADER] })))
@@ -99,9 +100,9 @@ describe('middleware HTTP (h3)', () => {
     return (server.address() as AddressInfo).port
   }
 
-  function get(port: number, headers: Record<string, string>): Promise<{ status: number; body: string }> {
+  function get(port: number, headers: Record<string, string>, path = '/api/console/members'): Promise<{ status: number; body: string }> {
     return new Promise((resolve, reject) => {
-      const req = request({ host: '127.0.0.1', port, path: '/api/console/members', headers }, (res) => {
+      const req = request({ host: '127.0.0.1', port, path, headers }, (res) => {
         let body = ''
         res.on('data', (c: Buffer) => {
           body += c.toString()
@@ -131,6 +132,15 @@ describe('middleware HTTP (h3)', () => {
     const res = await get(port, { 'x-forwarded-for': '10.1.2.3' })
     expect(res.status).toBe(200)
     expect(JSON.parse(res.body).clientIp).toBe('10.1.2.3')
+  })
+
+  it('webhook Stripe exempté (chemin exact seulement), le reste reste filtré', async () => {
+    const port = await start({ RMM_CONSOLE_ALLOWED_CIDRS: '10.0.0.0/8' }, undefined, new Set(['/api/auth/stripe/webhook']))
+    expect((await get(port, {}, '/api/auth/stripe/webhook')).status).toBe(200)
+    expect((await get(port, {}, '/api/auth/stripe/webhook?x=1')).status).toBe(200)
+    expect((await get(port, {}, '/api/auth/stripe/webhook/x')).status).toBe(403)
+    expect((await get(port, {}, '/api/auth/stripe')).status).toBe(403)
+    expect((await get(port, {})).status).toBe(403)
   })
 
   it("liste de l'organisation active appliquée en plus de celle de l'instance", async () => {
