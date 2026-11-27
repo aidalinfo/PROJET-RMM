@@ -198,6 +198,8 @@ describe('fin de session', () => {
 describe('motifs et erreurs', () => {
   it('motifs de fin du relais', () => {
     expect(reasonFromCloseFrame('refusée par l\'agent : consent_denied')).toBe('consentDenied')
+    // Agent Linux : session Wayland refusée (ADR 0009), motif `wayland_session`.
+    expect(reasonFromCloseFrame('refusée par l\'agent : wayland_session')).toBe('waylandSession')
     expect(reasonFromCloseFrame('refusée par l\'agent : inconnu')).toBe('refused')
     expect(reasonFromCloseFrame('fermée par un spectateur')).toBe('closedByViewer')
     expect(reasonFromCloseFrame("connexion de l'agent perdue")).toBe('agentLost')

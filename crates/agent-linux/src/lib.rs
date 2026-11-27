@@ -9,6 +9,7 @@
 //!   SHA-256 vérifiées **avant** toute exécution, délai, journal borné ;
 //! - [`install`] : ligne de commande du binaire (`install`, `uninstall`, `run`…), configuration
 //!   écrite par l'installeur, service systemd ;
+//! - [`desktop`] : bureau distant des sessions X11 (capture, injection, consentement, assistant) ;
 //! - [`session`] : utilisateur connecté à la console (session active de `seat0` selon
 //!   `systemd-logind`), son compte, ses groupes et l'environnement de sa session (contexte
 //!   `LoggedOnUser` des commandes et du terminal) ;
@@ -19,6 +20,7 @@
 
 #![cfg(target_os = "linux")]
 
+pub mod desktop;
 pub mod fsutil;
 pub mod install;
 pub mod inventory;

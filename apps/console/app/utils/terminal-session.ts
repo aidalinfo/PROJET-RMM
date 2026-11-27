@@ -56,6 +56,7 @@ export const END_REASONS = [
   'terminated',
   'closedByViewer',
   'noInteractiveSession',
+  'waylandSession',
   'consentDenied',
   'consentTimeout',
   'unsupported',
@@ -87,6 +88,7 @@ export interface TerminalEnd {
 export function reasonFromCloseFrame(reason: string): EndReason {
   const r = reason.toLowerCase()
   if (r.includes('no_interactive_session')) return 'noInteractiveSession'
+  if (r.includes('wayland_session')) return 'waylandSession'
   if (r.includes('consent_denied')) return 'consentDenied'
   if (r.includes('consent_timeout')) return 'consentTimeout'
   if (r.includes('unsupported')) return 'unsupported'

@@ -60,6 +60,8 @@ nix = { version = "0.30", features = ["net", "process", "signal", "term"] }
 # `rmm-agent` l'assemblent avec le cœur. Pas de cycle : `rmm-agent-linux` ne dépend pas de ce crate.
 [target.'cfg(target_os = "linux")'.dependencies]
 rmm-agent-linux = { path = "../agent-linux" }
+# Cadrage des tubes entre le service et l'assistant de bureau X11.
+rmm-desktop = { path = "../desktop" }
 
 # Couche système macOS (lot 10) : la plateforme `macos` et le binaire `rmm-agent` de macOS
 # l'assemblent avec le cœur. Ce crate compile aussi sous Linux (ses tests y tournent), mais le cœur

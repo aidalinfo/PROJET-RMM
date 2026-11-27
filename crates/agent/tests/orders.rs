@@ -20,7 +20,7 @@ use rmm_protocol::ids::{JobId, RequestId, SessionId, TransferId};
 use rmm_protocol::messages::{
     AgentErrorCode, AgentMessage, ChannelRefusal, Correlation, ServerMessage,
 };
-use rmm_protocol::relay::{ChannelKind, ChannelParams, ConsentMode, DesktopParams, RelayOpen};
+use rmm_protocol::relay::{ChannelKind, ChannelParams, RelayOpen};
 
 /// Agent connecté au faux serveur, prêt à recevoir des ordres.
 struct Bench {
@@ -142,21 +142,20 @@ async fn un_ordre_inconnu_rend_une_erreur_sans_couper_la_connexion() {
         }
     );
 
-    // Le relais non pris en charge est refusé par le message dédié.
+    // Un canal que la plateforme n'ouvre pas par `OpenChannel` (les fichiers passent par
+    // `FileTransfer`) est refusé par le message dédié. (Le bureau distant est pris en charge sous
+    // Linux : ses refus sont testés dans `crates/agent/src/linux.rs`.)
     let session_id = SessionId::new_random();
     bench
         .conn
         .send(&ServerMessage::OpenChannel {
             relay: RelayOpen {
                 session_id,
-                kind: ChannelKind::Desktop,
+                kind: ChannelKind::Files,
                 url: "wss://127.0.0.1:1/relay".into(),
                 token: "jeton-du-relais".into(),
             },
-            params: ChannelParams::Desktop(DesktopParams {
-                consent: ConsentMode::None,
-                operator_name: "Technicien".into(),
-            }),
+            params: ChannelParams::Files,
         })
         .await;
     assert_eq!(

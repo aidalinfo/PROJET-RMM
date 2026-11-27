@@ -53,6 +53,9 @@ pub enum Command {
         file: PathBuf,
         sha256: String,
     },
+    /// Assistant de bureau distant X11, lancé par le service sous le compte de l'utilisateur
+    /// connecté (usage interne : tubes standard).
+    DesktopHelper,
     Help,
 }
 
@@ -193,6 +196,17 @@ impl Options {
                     .sha256
                     .ok_or_else(|| usage("--sha256 est obligatoire"))?;
                 Ok(Command::InstallPackage { file, sha256 })
+            }
+            "desktop-helper" => {
+                if install_options
+                    || package_options
+                    || self.config.is_some()
+                    || self.purge
+                    || self.no_start
+                {
+                    return Err(unexpected("option"));
+                }
+                Ok(Command::DesktopHelper)
             }
             "run" | "uninstall" | "inventory" => {
                 if install_options || package_options || self.no_start {

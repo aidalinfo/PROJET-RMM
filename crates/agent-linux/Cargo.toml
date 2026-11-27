@@ -24,10 +24,17 @@ zeroize = "1.9.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2.191"
+# Chaîne de capture du bureau distant, partagée avec l'agent Windows (tuiles JPEG, pipeline).
+rmm-desktop = { path = "../desktop" }
+# Protocole X11 en Rust pur (sans Xlib ni bibliothèque C) : capture (`GetImage`, RandR) et
+# injection (XTEST) du bureau distant X11.
+x11rb = { version = "0.13.1", features = ["randr", "xtest"] }
 # `getifaddrs` (interfaces), `statvfs` (disques), `killpg` (groupe de l'installeur), `geteuid`.
 nix = { version = "0.30.1", features = ["fs", "net", "process", "signal", "user"] }
 
 [dev-dependencies]
+# Lecture des contrôles de l'assistant dans les tests réels X11 (`tests/x11.rs`).
+serde_json = "1.0.154"
 tempfile = "3.27.0"
 
 [lints]

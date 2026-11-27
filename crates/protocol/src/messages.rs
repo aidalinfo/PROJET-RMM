@@ -128,8 +128,13 @@ pub enum ChannelRefusal {
     ConsentDenied,
     ConsentTimeout,
     NoInteractiveSession,
+    /// Bureau distant demandé sur une session Wayland : non pris en charge, session X11 requise
+    /// (agent Linux, `docs/adr/0009-wayland-agent-linux.md`).
+    WaylandSession,
     Unsupported,
-    Failed { detail: String },
+    Failed {
+        detail: String,
+    },
 }
 
 /// Ce à quoi se rapporte une erreur.
@@ -270,6 +275,13 @@ mod tests {
             serde_json::from_value::<AgentMessage>(json).expect("lecture"),
             message
         );
+    }
+
+    #[test]
+    fn le_refus_wayland_a_son_motif_stable() {
+        // La console reconnaît ce motif dans la trame de fin du relais (`wayland_session`).
+        let json = serde_json::to_value(ChannelRefusal::WaylandSession).expect("json");
+        assert_eq!(json, serde_json::json!({"reason": "wayland_session"}));
     }
 
     #[test]

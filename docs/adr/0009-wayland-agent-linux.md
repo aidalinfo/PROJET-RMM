@@ -123,8 +123,9 @@ terminal fonctionne en Wayland comme en X11 (l'environnement de la session — `
   bus de session. La décision repose sur la documentation citée et sur les contraintes ci-dessus,
   pas sur un essai.
 - **Détection testée en CI** : la lecture de `TYPE=wayland` / `TYPE=x11` / `TYPE=tty` dans l'état de
-  logind (fichiers factices, `crates/agent-linux/src/session.rs`). Le refus de la jambe de bureau
-  arrive avec la phase X11 du bureau distant (tant que l'agent Linux n'annonce pas la capacité
-  `desktop`, la console ne propose pas la prise en main d'un poste Linux).
+  logind (fichiers factices, `crates/agent-linux/src/session.rs`), et le refus `wayland_session` de
+  la plateforme Linux sur une session `TYPE=wayland` (`crates/agent/src/linux.rs`, test
+  `le_bureau_d_une_session_wayland_est_refuse_explicitement`) ; traduction du motif par la console
+  (`apps/console/tests/unit/terminal-session.spec.ts`). Bureau X11 : ADR 0010.
 - **À recetter sur une vraie machine** : Ubuntu 24.04 en session GNOME Wayland (refus et message) et
   en session « GNOME sur Xorg » (prise en main).

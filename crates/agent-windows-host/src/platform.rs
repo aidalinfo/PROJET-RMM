@@ -560,7 +560,9 @@ impl ConsoleWatch {
             ChannelRefusal::ConsentDenied => "consentement refusé par l'utilisateur du poste",
             ChannelRefusal::ConsentTimeout => "pas de réponse de l'utilisateur du poste",
             ChannelRefusal::NoInteractiveSession => "la console du poste a changé de session",
-            ChannelRefusal::Unsupported | ChannelRefusal::Failed { .. } => {
+            ChannelRefusal::WaylandSession
+            | ChannelRefusal::Unsupported
+            | ChannelRefusal::Failed { .. } => {
                 "consentement de l'utilisateur du poste impossible à obtenir"
             }
         };

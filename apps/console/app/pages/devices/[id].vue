@@ -7,6 +7,7 @@
 import { DEVICE_CONTEXT, type DeviceMachine as Machine } from '~/composables/useDeviceContext'
 import { useMachineGroups } from '~/composables/useMachineGroups'
 import { apiErrorCode, apiErrorKey } from '~/utils/api-errors'
+import { DESKTOP_OS_FAMILIES } from '~/utils/desktop-session'
 
 const { t } = useI18n()
 const api = useRmmClient()
@@ -59,22 +60,23 @@ const osText = computed(() => {
 // Onglets : une page enfant par onglet ; un onglet sans page est affiché désactivé. Un onglet que le rôle
 // ne permet pas (capacité absente) ou qui ne vaut pas pour le système de la machine est masqué.
 type Capability = Parameters<typeof can>[0]
-const TABS: readonly { key: string; icon: string; sub: string; capability?: Capability; windowsOnly?: boolean }[] = [
+const TABS: readonly { key: string; icon: string; sub: string; capability?: Capability; osFamilies?: readonly string[] }[] = [
   { key: 'general', icon: 'info', sub: '' },
   { key: 'software', icon: 'apps', sub: 'software' },
-  // Bureau distant (lot 4) : Windows seulement pour l'instant, capacité « prise en main ».
-  { key: 'desktop', icon: 'desktop-windows', sub: 'desktop', capability: 'remote_control', windowsOnly: true },
+  // Bureau distant (lots 4 et 9) : Windows, et Linux en session X11 (une session Wayland est refusée par
+  // l'agent avec un motif dédié) ; capacité « prise en main ».
+  { key: 'desktop', icon: 'desktop-windows', sub: 'desktop', capability: 'remote_control', osFamilies: DESKTOP_OS_FAMILIES },
   { key: 'terminal', icon: 'terminal', sub: 'terminal', capability: 'open_terminal' },
   { key: 'files', icon: 'folder', sub: 'files', capability: 'transfer_files' },
   { key: 'scripts', icon: 'code', sub: 'scripts', capability: 'run_commands' },
-  { key: 'events', icon: 'receipt-long', sub: 'events', capability: 'read_event_logs', windowsOnly: true },
+  { key: 'events', icon: 'receipt-long', sub: 'events', capability: 'read_event_logs', osFamilies: ['windows'] },
   // Correctifs Windows (lot 5) : la liste ne demande que la consultation du parc ; rafraîchir et
   // installer exigent `install_patches` (masqués dans l'onglet).
-  { key: 'updates', icon: 'update', sub: 'updates', windowsOnly: true },
+  { key: 'updates', icon: 'update', sub: 'updates', osFamilies: ['windows'] },
 ]
 
 const tabs = computed(() =>
-  TABS.filter((tab) => (!tab.capability || can(tab.capability)) && (!tab.windowsOnly || machine.value?.os_family === 'windows')).map((tab) => {
+  TABS.filter((tab) => (!tab.capability || can(tab.capability)) && (!tab.osFamilies || tab.osFamilies.includes(machine.value?.os_family ?? ''))).map((tab) => {
     const to = tab.sub ? `/devices/${id.value}/${tab.sub}` : `/devices/${id.value}`
     const resolved = router.resolve(to)
     const leaf = resolved.matched[resolved.matched.length - 1]
@@ -85,13 +87,13 @@ const tabs = computed(() =>
 )
 
 // « Prendre la main » (en-tête) : mène à l'onglet Bureau, avec la règle de cet onglet (capacité
-// `remote_control`, Windows seulement, lue dans `TABS`) et la machine en ligne. Sinon, bouton désactivé
+// `remote_control`, Windows et Linux, lue dans `TABS`) et la machine en ligne. Sinon, bouton désactivé
 // dont l'infobulle donne la raison (clé i18n).
 const DESKTOP_TAB = TABS.find((tab) => tab.key === 'desktop')
 const remoteBlocker = computed<string | null>(() => {
   const m = machine.value
   if (!DESKTOP_TAB || (DESKTOP_TAB.capability && !can(DESKTOP_TAB.capability))) return 'desktop.forbidden'
-  if (DESKTOP_TAB.windowsOnly && m?.os_family !== 'windows') return 'desktop.windowsOnly'
+  if (DESKTOP_TAB.osFamilies && !DESKTOP_TAB.osFamilies.includes(m?.os_family ?? '')) return 'desktop.unsupportedOs'
   if (m?.status !== 'online') return 'desktop.errors.offline'
   return null
 })

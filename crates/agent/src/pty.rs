@@ -397,7 +397,14 @@ mod tests {
     #[tokio::test]
     async fn un_terminal_sous_un_compte_n_herite_que_son_environnement() {
         // SAFETY : `getuid` et `getgid` n'ont pas de précondition.
-        let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
+        let (current, current_gid) = unsafe { (libc::getuid(), libc::getgid()) };
+        // En root (étape test-x11 de l'image de construction), le terminal prend vraiment le
+        // compte `nobody` ; ailleurs, le compte courant (pas de changement possible sans root).
+        let (uid, gid) = if current == 0 {
+            (65_534, 65_534)
+        } else {
+            (current, current_gid)
+        };
         let run_as = RunAs {
             uid,
             gid,

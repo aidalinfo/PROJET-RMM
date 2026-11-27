@@ -97,6 +97,25 @@ RUN set -eu; \
     systemd-analyze verify /usr/lib/systemd/system/rmm-agent.service; \
     systemd-analyze security --offline=true rmm-agent.service --no-pager || true
 
+# Essais réels du lot 9 qui demandent root ou un serveur X, impossibles sur les runners de
+# `seve test` (compte non root, ni Xvfb ni Xorg) :
+# - bureau distant X11 contre Xvfb : capture GetImage, écrans RandR, injection XTEST, assistant
+#   complet jusqu'à l'image clé en tuiles JPEG (crates/agent-linux/tests/x11.rs) ;
+# - changement d'identité réel en root (contexte « utilisateur connecté ») : setgroups, setgid,
+#   setuid vers `nobody` pour une commande et un terminal (crates/agent/src/exec/unix.rs, pty.rs).
+FROM builder AS test-x11
+RUN set -eu; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends xvfb; \
+    rm -rf /var/lib/apt/lists/*
+RUN set -eu; \
+    Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/tmp/xvfb.log 2>&1 & \
+    for i in $(seq 100); do [ -S /tmp/.X11-unix/X99 ] && break; sleep 0.1; done; \
+    [ -S /tmp/.X11-unix/X99 ] || { cat /tmp/xvfb.log; echo "Xvfb n'a pas démarré" >&2; exit 1; }; \
+    DISPLAY=:99 cargo test --locked -p rmm-agent-linux --test x11 -- --ignored --nocapture; \
+    [ "$(id -u)" = 0 ]; \
+    cargo test --locked -p rmm-agent --lib -- exec::unix pty --nocapture
+
 # Essais d'installation réels (amd64 seulement : pas d'émulation sur les runners). Images épinglées.
 FROM debian:12@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75 AS test-debian12
 COPY --from=builder /out/ /dist/

@@ -82,6 +82,11 @@ mod linux_cli {
             Command::Uninstall { purge } => uninstall_agent(purge),
             Command::Inventory => inventory(),
             Command::InstallPackage { file, sha256 } => install_package(&file, &sha256),
+            // Assistant de bureau X11 : sortie standard réservée aux trames pour le service.
+            Command::DesktopHelper => {
+                rmm_agent_linux::desktop::helper::run_helper(std::io::stdin(), std::io::stdout())
+                    .map_err(|error| error.to_string())
+            }
         };
         match result {
             Ok(()) => ExitCode::SUCCESS,

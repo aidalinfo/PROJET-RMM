@@ -268,6 +268,12 @@ export const browserBitmap: BitmapFactory = (jpeg) => createImageBitmap(new Blob
 
 /** Codec par défaut si une image clé n'a pas de SPS lisible (profil de base contraint, niveau 4). */
 export const FALLBACK_CODEC = 'avc1.42E028'
+
+/**
+ * Systèmes dont l'agent fait du bureau distant : Windows (lot 4) et Linux en session X11 (lot 9 ;
+ * une session Wayland est refusée par l'agent, motif `wayland_session`, ADR 0009). Pas macOS.
+ */
+export const DESKTOP_OS_FAMILIES: readonly string[] = ['windows', 'linux']
 /** Au-delà, le décodeur a pris du retard : on le vide et on repart d'une image clé. */
 export const MAX_DECODE_QUEUE = 12
 

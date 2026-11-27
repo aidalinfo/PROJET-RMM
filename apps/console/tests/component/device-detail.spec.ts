@@ -132,7 +132,7 @@ describe('Détail d’un appareil', () => {
     expect(w2.find('[data-test="tab-events"]').exists()).toBe(false)
   })
 
-  it('onglet Bureau actif avec la capacité « prise en main », sur Windows seulement', async () => {
+  it('onglet Bureau actif avec la capacité « prise en main », sur Windows et Linux', async () => {
     h.capabilities.value = ['view_machines', 'remote_control']
     h.client = api().client
     const w = await mount(DevicePage, { route: `/devices/${M.id}` })
@@ -147,8 +147,17 @@ describe('Détail d’un appareil', () => {
     expect(remote.attributes('aria-disabled')).toBeUndefined()
     expect(remote.text()).toBe('Prendre la main')
 
+    // Linux (session X11 ; une session Wayland est refusée par l'agent) : onglet et raccourci.
+    const linux = api()
+    linux.routes['GET /machines/{id}'] = () => ok({ ...M, os_family: 'linux' })
+    h.client = linux.client
+    const wl = await mount(DevicePage, { route: `/devices/${M.id}` })
+    await waitFor(() => wl.find('[data-test="hostname"]').exists())
+    expect(wl.get('[data-test="tab-desktop"]').attributes('href')).toBe(`/devices/${M.id}/desktop`)
+    expect(wl.get('[data-test="remote-control"]').element.tagName).toBe('A')
+
     const fake = api()
-    fake.routes['GET /machines/{id}'] = () => ok({ ...M, os_family: 'linux' })
+    fake.routes['GET /machines/{id}'] = () => ok({ ...M, os_family: 'macos' })
     h.client = fake.client
     const w2 = await mount(DevicePage, { route: `/devices/${M.id}` })
     await waitFor(() => w2.find('[data-test="hostname"]').exists())
@@ -156,7 +165,7 @@ describe('Détail d’un appareil', () => {
     const remote2 = w2.get('[data-test="remote-control"]')
     expect(remote2.element.tagName).toBe('SPAN')
     expect(remote2.attributes('aria-disabled')).toBe('true')
-    expect(remote2.attributes('title')).toBe('Le bureau distant n’est disponible que pour les appareils Windows.')
+    expect(remote2.attributes('title')).toBe('Le bureau distant est disponible pour les appareils Windows et Linux (session X11), pas encore pour macOS.')
   })
 
   it('« Prendre la main » désactivé quand l’appareil est hors ligne, avec la raison', async () => {

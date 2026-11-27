@@ -6,6 +6,7 @@
 //!   (`LoggedOnUser` : `rmm_agent_linux::session`, changement d'identité par [`RunAs`]) ;
 //! - terminal interactif (PTY) : [`crate::pty`] et la jambe agent du relais, dans les deux
 //!   contextes ;
+//! - bureau distant des sessions X11 (Wayland refusé) : [`crate::linux_desktop`] ;
 //! - paquets `.deb` et `.rpm` (lot 5) : `rmm_agent_linux::package`.
 //!
 //! Les tests de bout en bout du cœur, de la passerelle et du serveur utilisent cette plateforme
@@ -191,7 +192,7 @@ pub const NO_CONSOLE_USER: &str = "aucun utilisateur connecté à la console du 
      locale active de systemd-logind) : choisir le contexte SYSTEM";
 
 /// Identité et environnement de lancement pour l'utilisateur de `user`.
-fn run_as(user: &UserContext) -> RunAs {
+pub(crate) fn run_as(user: &UserContext) -> RunAs {
     RunAs {
         uid: user.account.uid,
         gid: user.account.gid,
@@ -223,6 +224,8 @@ impl Platform for LinuxPlatform {
             AgentCapability::Command,
             AgentCapability::Terminal,
             AgentCapability::Files,
+            // Sessions X11 ; une session Wayland est refusée à l'ouverture (`wayland_session`).
+            AgentCapability::Desktop,
         ];
         if self.downloader.is_some() {
             capabilities.push(AgentCapability::Packages);
@@ -309,8 +312,21 @@ impl Platform for LinuxPlatform {
         params: ChannelParams,
         context: ChannelContext,
     ) -> Result<(), ChannelRefusal> {
-        let ChannelParams::Terminal(terminal) = params else {
-            return Err(ChannelRefusal::Unsupported);
+        let terminal = match params {
+            ChannelParams::Terminal(terminal) => terminal,
+            ChannelParams::Desktop(desktop) => {
+                return crate::linux_desktop::open_desktop(
+                    relay,
+                    desktop,
+                    context,
+                    self.sessions.clone(),
+                    crate::linux_desktop::current_binary(),
+                    run_as,
+                    self.relay_stats.as_deref(),
+                )
+                .await;
+            }
+            ChannelParams::Files => return Err(ChannelRefusal::Unsupported),
         };
         let shell = match terminal.shell {
             Shell::Sh => Path::new("/bin/sh"),
@@ -504,8 +520,9 @@ async fn fetch(
 mod tests {
     use rmm_agent_linux::session::SessionPaths;
     use rmm_protocol::command::{CommandStatus, ExecContext, RunCommand, Shell};
+    use rmm_protocol::handshake::AgentCapability;
     use rmm_protocol::ids::JobId;
-    use rmm_protocol::messages::AgentMessage;
+    use rmm_protocol::messages::{AgentMessage, ChannelRefusal};
     use tokio_util::sync::CancellationToken;
 
     use super::{LinuxPlatform, NO_CONSOLE_USER};
@@ -633,6 +650,72 @@ mod tests {
         );
         assert_eq!(context, ExecContext::LoggedOnUser);
         assert!(text.is_empty(), "rien n'a tourné : {text}");
+    }
+
+    /// Ouvre un bureau sur la plateforme ; le refus arrive avant tout contact avec le relais.
+    async fn open_desktop(platform: &LinuxPlatform) -> Result<(), ChannelRefusal> {
+        use rmm_protocol::ids::SessionId;
+        use rmm_protocol::relay::{
+            ChannelKind, ChannelParams, ConsentMode, DesktopParams, RelayOpen,
+        };
+        let relay = RelayOpen {
+            session_id: SessionId::new_random(),
+            kind: ChannelKind::Desktop,
+            url: "wss://relais.invalid/agent".into(),
+            token: "jeton".into(),
+        };
+        let (outbox, _messages) = crate::Outbox::channel();
+        let context = crate::platform::ChannelContext {
+            connector: crate::tls::PinnedConnector::new([0; 32], std::time::Duration::from_secs(1))
+                .expect("connecteur"),
+            cancel: CancellationToken::new(),
+            outbox,
+        };
+        let params = ChannelParams::Desktop(DesktopParams {
+            consent: ConsentMode::None,
+            operator_name: "Alice".into(),
+        });
+        platform.open_channel(relay, params, context).await
+    }
+
+    #[tokio::test]
+    async fn le_bureau_d_une_session_wayland_est_refuse_explicitement() {
+        let (dir, paths) = fake_logind(true);
+        let session = dir.path().join("systemd/sessions/2");
+        let text = std::fs::read_to_string(&session).expect("session");
+        std::fs::write(&session, text.replace("TYPE=x11", "TYPE=wayland")).expect("session");
+        let platform = LinuxPlatform::new()
+            .expect("plateforme")
+            .with_session_paths(paths);
+        assert!(platform.capabilities().contains(&AgentCapability::Desktop));
+        assert_eq!(
+            open_desktop(&platform).await,
+            Err(ChannelRefusal::WaylandSession)
+        );
+    }
+
+    #[tokio::test]
+    async fn sans_utilisateur_ou_en_console_texte_pas_de_bureau() {
+        let (_dir, paths) = fake_logind(false);
+        let platform = LinuxPlatform::new()
+            .expect("plateforme")
+            .with_session_paths(paths);
+        assert_eq!(
+            open_desktop(&platform).await,
+            Err(ChannelRefusal::NoInteractiveSession)
+        );
+
+        let (dir, paths) = fake_logind(true);
+        let session = dir.path().join("systemd/sessions/2");
+        let text = std::fs::read_to_string(&session).expect("session");
+        std::fs::write(&session, text.replace("TYPE=x11", "TYPE=tty")).expect("session");
+        let platform = LinuxPlatform::new()
+            .expect("plateforme")
+            .with_session_paths(paths);
+        assert_eq!(
+            open_desktop(&platform).await,
+            Err(ChannelRefusal::NoInteractiveSession)
+        );
     }
 
     #[tokio::test]

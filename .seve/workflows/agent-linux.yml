@@ -1,6 +1,7 @@
 # Agent Linux : binaires x86_64 et aarch64 (glibc 2.34), paquets .deb et .rpm et manifest.json
-# (image build/agent-linux/Dockerfile), essais d'installation réels dans les images épinglées des
-# distributions supportées (amd64), puis publication en artefact du run. Hors gate du land (trop
+# (image build/agent-linux/Dockerfile), bureau X11 sous Xvfb et changement de compte en root
+# (étape test-x11), essais d'installation réels dans les images épinglées des distributions
+# supportées (amd64), puis publication en artefact du run. Hors gate du land (trop
 # long) : sur chaque intégration dans main qui touche l'agent ou la chaîne, ou à la main.
 #
 #   seve ci dispatch agent-linux.yml [--ref <branche>]
@@ -40,6 +41,11 @@ jobs:
         with:
           dockerfile: build/agent-linux/Dockerfile
           target: verify-unit
+      - name: Bureau X11 sous Xvfb et changement de compte en root (lot 9)
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-x11
       - name: Essai d'installation Debian 12
         uses: seve/docker-build@v1
         with:
