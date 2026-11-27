@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Nouvelle campagne de mise à jour de l'agent (mécanisme 7) : une version publiée, sur des machines ou
 // un groupe, envoyée par lots ; arrêt automatique si la part de refus et de retours arrière dépasse le
-// seuil ; délai accordé au nouvel agent pour se connecter avant le retour arrière. Le serveur retient
+// seuil ; délai accordé au nouvel agent pour se connecter avant le retour arrière ; échéance au-delà de
+// laquelle les machines non terminées (hors ligne, par exemple) sont closes. Le serveur retient
 // pour chaque machine le binaire de son système et de son architecture (sinon : « non pris en charge »)
 // et saute celles déjà à la version cible.
 import type { Schemas } from '@rmm/api-client'
@@ -43,6 +44,7 @@ const targetOptions = computed(() => [
 const batchSize = ref<number>(CAMPAIGN_LIMITS.batchSize.default)
 const threshold = ref<number>(CAMPAIGN_LIMITS.threshold.default)
 const rollbackAfter = ref<number>(CAMPAIGN_LIMITS.rollbackAfter.default)
+const deadlineHours = ref<number>(CAMPAIGN_LIMITS.deadlineHours.default)
 
 const name = ref('')
 const nameEdited = ref(false)
@@ -78,6 +80,7 @@ const problems = computed(() => {
   if (!inRange(batchSize.value, CAMPAIGN_LIMITS.batchSize.min, CAMPAIGN_LIMITS.batchSize.max)) list.push('batch')
   if (!inRange(threshold.value, CAMPAIGN_LIMITS.threshold.min, CAMPAIGN_LIMITS.threshold.max)) list.push('threshold')
   if (!inRange(rollbackAfter.value, CAMPAIGN_LIMITS.rollbackAfter.min, CAMPAIGN_LIMITS.rollbackAfter.max)) list.push('rollback')
+  if (!inRange(deadlineHours.value, CAMPAIGN_LIMITS.deadlineHours.min, CAMPAIGN_LIMITS.deadlineHours.max)) list.push('deadline')
   return list
 })
 const showProblems = ref(false)
@@ -99,6 +102,7 @@ async function submit() {
         batch_size: batchSize.value,
         failure_threshold_percent: threshold.value,
         rollback_after_secs: rollbackAfter.value,
+        deadline_hours: deadlineHours.value,
       },
     })
     if (error || !data) {
@@ -151,7 +155,7 @@ async function submit() {
         <span v-if="showProblems && problems.includes('target')" class="text-xs text-(--err)">{{ $t('deployments.form.problems.target') }}</span>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <label class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('agentUpdates.form.batchSize') }}</span>
           <input v-model.number="batchSize" type="number" min="1" max="1000" class="rmm-input font-mono" data-test="batch-size">
@@ -169,6 +173,12 @@ async function submit() {
           <input v-model.number="rollbackAfter" type="number" min="30" max="3600" class="rmm-input font-mono" data-test="rollback-after">
           <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.form.rollbackAfterHelp') }}</span>
           <span v-if="showProblems && problems.includes('rollback')" class="text-xs text-(--err)">{{ $t('agentUpdates.form.problems.rollback') }}</span>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="rmm-label">{{ $t('agentUpdates.form.deadline') }}</span>
+          <input v-model.number="deadlineHours" type="number" min="1" max="2160" class="rmm-input font-mono" data-test="deadline-hours">
+          <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.form.deadlineHelp') }}</span>
+          <span v-if="showProblems && problems.includes('deadline')" class="text-xs text-(--err)">{{ $t('agentUpdates.form.problems.deadline') }}</span>
         </label>
       </div>
 

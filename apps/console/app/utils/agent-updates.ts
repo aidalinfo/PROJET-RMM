@@ -13,7 +13,7 @@ export type AgentRelease = Schemas['AgentReleaseDto']
 export type ReleaseOs = Schemas['OsFamilyDto']
 export type ReleaseArch = Schemas['ArchDto']
 
-export const CAMPAIGN_STATUSES: readonly CampaignStatus[] = ['running', 'stopped', 'completed', 'cancelled']
+export const CAMPAIGN_STATUSES: readonly CampaignStatus[] = ['running', 'stopped', 'completed', 'cancelled', 'expired']
 export const UPDATE_TARGET_STATUSES: readonly UpdateTargetStatus[] = [
   'pending', 'sent', 'downloading', 'verified', 'succeeded', 'rejected', 'rolled_back', 'unsupported', 'failed', 'skipped', 'cancelled',
 ]
@@ -25,6 +25,8 @@ export const CAMPAIGN_LIMITS = {
   batchSize: { min: 1, max: 1000, default: 10 },
   threshold: { min: 0, max: 100, default: 20 },
   rollbackAfter: { min: 30, max: 3600, default: 300 },
+  /** Échéance de la campagne, en heures (1 heure à 90 jours ; 7 jours par défaut). */
+  deadlineHours: { min: 1, max: 2160, default: 168 },
 } as const
 
 /** Version acceptée par l'agent : lettres, chiffres, « . - + _ », 64 caractères, sans point initial. */

@@ -185,7 +185,7 @@
         "tags": [
           "agent-updates"
         ],
-        "summary": "Retire une version (administrateur de l'instance, audité : `agent_release.retire`). `409` tant\nqu'une campagne en cours l'envoie encore.",
+        "summary": "Retire une version (administrateur de l'instance, audité : `agent_release.retire`). **Toujours\npossible** (retrait d'urgence) : les machines qui attendent ou reçoivent ce binaire sont closes\n`cancelled` dans **toutes** les organisations (le catalogue est celui de l'instance), et son\ntéléchargement est refusé dès le retrait. Une machine déjà en période d'essai peut encore\nbasculer : sa version annoncée fait foi.",
         "operationId": "retire_agent_release",
         "parameters": [
           {
@@ -213,16 +213,6 @@
             }
           },
           "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "409": {
             "description": "",
             "content": {
               "application/json": {
@@ -292,7 +282,7 @@
         "tags": [
           "agent-updates"
         ],
-        "summary": "Lance une campagne de mise à jour sur des machines ou un groupe (audité :\n`agent_update.campaign.create`). Le planificateur l'envoie par lots ; il l'arrête si la part de\nrefus et de retours arrière dépasse le seuil.",
+        "summary": "Lance une campagne de mise à jour sur des machines ou un groupe (audité :\n`agent_update.campaign.create`). Le planificateur l'envoie par lots ; il l'arrête si la part de\nrefus et de retours arrière dépasse le seuil, et la fait expirer à son échéance (`deadline_hours`,\n7 jours par défaut) : les machines non terminées sont alors closes.",
         "operationId": "create_campaign",
         "requestBody": {
           "content": {
@@ -4622,6 +4612,7 @@
           "status",
           "created_by",
           "created_at",
+          "deadline_at",
           "counts"
         ],
         "properties": {
@@ -4640,6 +4631,11 @@
           },
           "created_by": {
             "type": "string"
+          },
+          "deadline_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Échéance : au-delà, les machines non terminées sont closes et la campagne expire."
           },
           "failure_threshold_percent": {
             "type": "integer",
@@ -4674,7 +4670,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Cause d'un arrêt (seuil d'échecs) ou d'une expiration (échéance atteinte)."
           },
           "target_group_id": {
             "type": [
@@ -4718,7 +4715,8 @@
           "running",
           "stopped",
           "completed",
-          "cancelled"
+          "cancelled",
+          "expired"
         ]
       },
       "CampaignTargetDto": {
@@ -6520,6 +6518,15 @@
             ],
             "format": "int32",
             "description": "Machines mises à jour en même temps (1 à 1000, 10 par défaut).",
+            "minimum": 0
+          },
+          "deadline_hours": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Échéance en heures après la création (1 à 2160, soit 90 jours ; 168, soit 7 jours, par\ndéfaut). À l'échéance, les machines non terminées (hors ligne, par exemple) sont closes et la\ncampagne expire.",
             "minimum": 0
           },
           "failure_threshold_percent": {

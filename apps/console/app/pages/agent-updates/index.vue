@@ -140,12 +140,13 @@ async function retire() {
   try {
     const { error, response } = await api.DELETE('/agent-releases/{id}', { params: { path: { id: target.id } } })
     if (error || !response.ok) {
-      retireError.value = t(response.status === 409 ? 'agentUpdates.retire.inUse' : apiErrorKey(error))
+      retireError.value = t(apiErrorKey(error))
       return
     }
     retireOpen.value = false
     toast.add({ title: t('agentUpdates.retire.done', { version: target.version }), icon: 'i-material-symbols-check-circle-outline-rounded' })
-    await loadReleases()
+    // Le retrait clôt les machines qui attendaient cette version : les campagnes ont pu changer.
+    await Promise.all([loadReleases(), load(0)])
   } catch (e) {
     retireError.value = t(apiErrorKey(e))
   } finally {

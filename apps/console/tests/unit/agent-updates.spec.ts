@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   type AgentRelease,
+  CAMPAIGN_LIMITS,
   CAMPAIGN_STATUSES,
   createReleasePublisher,
   isValidVersion,
@@ -120,6 +121,11 @@ describe('règles d’affichage', () => {
     for (const s of ['pending', 'unsupported', 'skipped', 'cancelled'] as const) expect(targetTone(s)).toBe('neutral')
   })
 
+  it('une campagne expire à son échéance : 7 jours par défaut, de 1 heure à 90 jours (bornes du serveur)', () => {
+    expect(CAMPAIGN_LIMITS.deadlineHours).toEqual({ min: 1, max: 2160, default: 168 })
+    expect(CAMPAIGN_STATUSES).toContain('expired')
+  })
+
   it('versions publiées distinctes, la plus récente d’abord, retirées exclues', () => {
     const r = (version: string, published_at: string, retired_at: string | null = null) => ({ version, published_at, retired_at }) as AgentRelease
     expect(publishedVersions([
@@ -151,6 +157,11 @@ const keys = [
   ...RELEASE_OS.map((o) => `agentUpdates.os.${o}`),
   ...RELEASE_ARCH.map((a) => `agentUpdates.arch.${a}`),
   ...[0, 400, 403, 409, 413, 503, 500].map((status) => publishErrorKey({ status })),
+  'agentUpdates.form.deadline',
+  'agentUpdates.form.deadlineHelp',
+  'agentUpdates.form.problems.deadline',
+  'agentUpdates.detail.deadline',
+  'agentUpdates.detail.expired',
 ]
 
 describe('clés construites des mises à jour de l’agent', () => {

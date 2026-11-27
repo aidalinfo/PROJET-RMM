@@ -145,8 +145,11 @@ pub(crate) async fn publish_agent_release(
     Ok((StatusCode::CREATED, Json(release.into())))
 }
 
-/// Retire une version (administrateur de l'instance, audité : `agent_release.retire`). `409` tant
-/// qu'une campagne en cours l'envoie encore.
+/// Retire une version (administrateur de l'instance, audité : `agent_release.retire`). **Toujours
+/// possible** (retrait d'urgence) : les machines qui attendent ou reçoivent ce binaire sont closes
+/// `cancelled` dans **toutes** les organisations (le catalogue est celui de l'instance), et son
+/// téléchargement est refusé dès le retrait. Une machine déjà en période d'essai peut encore
+/// basculer : sa version annoncée fait foi.
 #[utoipa::path(
     delete,
     path = "/agent-releases/{id}",
@@ -155,8 +158,7 @@ pub(crate) async fn publish_agent_release(
     responses(
         (status = 204),
         (status = 403, body = ErrorBody),
-        (status = 404, body = ErrorBody),
-        (status = 409, body = ErrorBody)
+        (status = 404, body = ErrorBody)
     )
 )]
 pub(crate) async fn retire_agent_release(
@@ -205,7 +207,8 @@ pub(crate) async fn list_campaigns(
 
 /// Lance une campagne de mise à jour sur des machines ou un groupe (audité :
 /// `agent_update.campaign.create`). Le planificateur l'envoie par lots ; il l'arrête si la part de
-/// refus et de retours arrière dépasse le seuil.
+/// refus et de retours arrière dépasse le seuil, et la fait expirer à son échéance (`deadline_hours`,
+/// 7 jours par défaut) : les machines non terminées sont alors closes.
 #[utoipa::path(
     post,
     path = "/agent-update-campaigns",
@@ -245,6 +248,7 @@ pub(crate) async fn create_campaign(
                 batch_size: body.batch_size,
                 failure_threshold_percent: body.failure_threshold_percent,
                 rollback_after_secs: body.rollback_after_secs,
+                deadline_hours: body.deadline_hours,
             },
         )
         .await?;

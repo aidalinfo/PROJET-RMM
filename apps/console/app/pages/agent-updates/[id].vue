@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Suivi d'une campagne de mise à jour de l'agent (mécanisme 7) : état (arrêtée : la cause), réglages,
-// décompte par état, puis **par machine** l'état, la version de départ et la version annoncée, et la
+// Suivi d'une campagne de mise à jour de l'agent (mécanisme 7) : état (arrêtée ou expirée : la cause),
+// réglages et échéance, décompte par état, puis **par machine** l'état, la version de départ et la version annoncée, et la
 // cause d'un refus, d'un retour arrière ou d'un échec, telle que rapportée par l'agent. Annulation
 // (les machines en attente sont closes ; celles en cours vont à leur terme). Pas de flux en direct : la
 // page se rafraîchit toutes les quelques secondes tant que la campagne est en cours.
@@ -126,8 +126,12 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_110px_minmax(110px,0.8fr)_minmax(11
         <RmmIcon name="warning" :size="20" class="text-(--err)" />
         <span class="flex-1 min-w-[240px] text-[13px]">{{ $t('agentUpdates.detail.stopped', { reason: campaign.stop_reason ?? '' }) }}</span>
       </div>
+      <div v-else-if="campaign.status === 'expired'" class="flex items-center gap-3 px-4 py-3.5 rounded-(--radius) bg-(--warn-soft) flex-wrap" data-test="expired-reason">
+        <RmmIcon name="timer-off" :size="20" class="text-(--warn)" />
+        <span class="flex-1 min-w-[240px] text-[13px]">{{ $t('agentUpdates.detail.expired', { reason: campaign.stop_reason ?? '' }) }}</span>
+      </div>
 
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
         <div class="rmm-card p-4 flex flex-col gap-1">
           <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.detail.created') }}</span>
           <span class="text-[13px] font-medium">{{ formatDateTime(campaign.created_at, locale) }}</span>
@@ -143,6 +147,10 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_110px_minmax(110px,0.8fr)_minmax(11
         <div class="rmm-card p-4 flex flex-col gap-1">
           <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.form.rollbackAfter') }}</span>
           <span class="text-[13px] font-medium font-mono">{{ $t('agentUpdates.detail.seconds', { n: campaign.rollback_after_secs }) }}</span>
+        </div>
+        <div class="rmm-card p-4 flex flex-col gap-1">
+          <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.detail.deadline') }}</span>
+          <span class="text-[13px] font-medium" data-test="deadline">{{ formatDateTime(campaign.deadline_at, locale) }}</span>
         </div>
       </div>
 

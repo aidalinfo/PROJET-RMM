@@ -91,6 +91,8 @@ pub enum CampaignStatusDto {
     Stopped,
     Completed,
     Cancelled,
+    /// Échéance atteinte : les machines non terminées ont été closes (`stop_reason`).
+    Expired,
 }
 
 impl From<CampaignStatus> for CampaignStatusDto {
@@ -100,6 +102,7 @@ impl From<CampaignStatus> for CampaignStatusDto {
             CampaignStatus::Stopped => Self::Stopped,
             CampaignStatus::Completed => Self::Completed,
             CampaignStatus::Cancelled => Self::Cancelled,
+            CampaignStatus::Expired => Self::Expired,
         }
     }
 }
@@ -190,10 +193,14 @@ pub struct CampaignDto {
     /// Délai accordé au nouvel agent pour se connecter avant le retour arrière.
     pub rollback_after_secs: u32,
     pub status: CampaignStatusDto,
+    /// Cause d'un arrêt (seuil d'échecs) ou d'une expiration (échéance atteinte).
     pub stop_reason: Option<String>,
     pub created_by: String,
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
+    /// Échéance : au-delà, les machines non terminées sont closes et la campagne expire.
+    #[serde(with = "time::serde::rfc3339")]
+    pub deadline_at: OffsetDateTime,
     #[serde(with = "time::serde::rfc3339::option")]
     pub finished_at: Option<OffsetDateTime>,
     pub counts: CampaignCountsDto,
@@ -213,6 +220,7 @@ impl From<Campaign> for CampaignDto {
             stop_reason: c.stop_reason,
             created_by: c.created_by,
             created_at: c.created_at,
+            deadline_at: c.deadline_at,
             finished_at: c.finished_at,
             counts: c.counts.into(),
         }
@@ -289,4 +297,8 @@ pub struct NewCampaignDto {
     pub failure_threshold_percent: Option<u32>,
     /// Délai de retour arrière en secondes (30 à 3600, 300 par défaut).
     pub rollback_after_secs: Option<u32>,
+    /// Échéance en heures après la création (1 à 2160, soit 90 jours ; 168, soit 7 jours, par
+    /// défaut). À l'échéance, les machines non terminées (hors ligne, par exemple) sont closes et la
+    /// campagne expire.
+    pub deadline_hours: Option<u32>,
 }

@@ -104,6 +104,9 @@ pub enum RelayError {
     Offline,
     #[error("trop de sessions ouvertes sur le relais")]
     Busy,
+    /// Plafond de l'organisation atteint ([`RelayConfig::max_sessions_per_org`]).
+    #[error("trop de sessions ouvertes pour cette organisation")]
+    OrgBusy,
     #[error("ordre non remis à l'agent : {0}")]
     Dispatch(DispatchError),
     #[error(transparent)]
@@ -120,6 +123,15 @@ pub struct ViewerGrant {
     pub token: LegSecret,
     /// Le jeton doit être présenté avant ce délai.
     pub expires_in: Duration,
+}
+
+/// Issue de [`Relay::open_or_join_session`].
+#[derive(Debug)]
+pub enum Opened {
+    /// Aucune session n'était ouverte : celle-ci l'est, l'ordre d'ouverture est parti vers l'agent.
+    New(ViewerGrant),
+    /// Une session était déjà ouverte sur la machine : jeton d'un spectateur de plus.
+    Joined(ViewerGrant),
 }
 
 /// État observable d'une session (pour l'API et les tests).
@@ -324,7 +336,8 @@ impl Relay {
     /// portée** `scope` par l'appelant : la session appartient à l'organisation de la portée.
     ///
     /// Envoie `OpenChannel` à l'agent et rend le premier jeton spectateur. Machine hors ligne :
-    /// [`RelayError::Offline`], rien n'est mis en file.
+    /// [`RelayError::Offline`], rien n'est mis en file. Plafonds : [`RelayError::Busy`] (relais),
+    /// [`RelayError::OrgBusy`] (organisation).
     pub async fn open_session(
         &self,
         scope: &OrgScope,
@@ -332,6 +345,34 @@ impl Relay {
         agent: AgentId,
         params: ChannelParams,
     ) -> Result<ViewerGrant, RelayError> {
+        match self.open(scope, machine, agent, params, false).await? {
+            Opened::New(grant) | Opened::Joined(grant) => Ok(grant),
+        }
+    }
+
+    /// **Une session par machine** pour cette nature (bureau : un seul encodage côté agent,
+    /// mécanisme 5) : rejoint la session ouverte de même nature sur la machine dans l'organisation
+    /// de `scope`, ou en ouvre une comme [`Relay::open_session`]. Atomique : la recherche et la
+    /// réservation de la nouvelle session se font sous le même verrou, avant tout envoi à l'agent ;
+    /// deux techniciens simultanés obtiennent la même session (un seul dialogue, un seul encodage).
+    pub async fn open_or_join_session(
+        &self,
+        scope: &OrgScope,
+        machine: MachineId,
+        agent: AgentId,
+        params: ChannelParams,
+    ) -> Result<Opened, RelayError> {
+        self.open(scope, machine, agent, params, true).await
+    }
+
+    async fn open(
+        &self,
+        scope: &OrgScope,
+        machine: MachineId,
+        agent: AgentId,
+        params: ChannelParams,
+        join_open: bool,
+    ) -> Result<Opened, RelayError> {
         let kind = params.kind();
         let actions = audit_actions(kind);
         let details = json!({ "machine_id": machine, "params": params });
@@ -377,10 +418,35 @@ impl Relay {
             closed: CancellationToken::new(),
         });
         let session_id = session.id;
+        // Jeton d'un spectateur de plus, si une session ouverte est rejointe.
+        let (join_grant, join_secret) = Grant::issue(now + config.token_ttl)?;
         {
+            // Trouver ou réserver, sous un seul verrou : aucun second appel ne peut s'intercaler.
             let mut sessions = lock(&self.inner.sessions);
+            if join_open
+                && let Some(open) = sessions.values().find(|open| {
+                    open.org == *scope.org_id()
+                        && open.machine == machine
+                        && open.kind == kind
+                        && !open.closed.is_cancelled()
+                })
+            {
+                lock(&open.state).viewer_grants.push(join_grant);
+                return Ok(Opened::Joined(ViewerGrant {
+                    session_id: open.id,
+                    token: join_secret,
+                    expires_in: config.token_ttl,
+                }));
+            }
             if sessions.len() >= config.max_sessions {
                 return Err(RelayError::Busy);
+            }
+            let of_org = sessions
+                .values()
+                .filter(|open| open.org == *scope.org_id())
+                .count();
+            if of_org >= config.max_sessions_per_org {
+                return Err(RelayError::OrgBusy);
             }
             sessions.insert(session_id, Arc::clone(&session));
         }
@@ -428,11 +494,11 @@ impl Relay {
         tracing::info!(%session_id, %machine, kind = kind_name(kind), "session du relais ouverte");
         metrics::RELAY_SESSIONS_OPENED.inc(&[kind_name(kind)]);
         self.spawn_watch(session, events);
-        Ok(ViewerGrant {
+        Ok(Opened::New(ViewerGrant {
             session_id,
             token: viewer_secret,
             expires_in: config.token_ttl,
-        })
+        }))
     }
 
     /// Émet un jeton pour un spectateur de plus sur une session de l'organisation de `scope`.

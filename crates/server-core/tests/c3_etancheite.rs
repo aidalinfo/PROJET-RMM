@@ -588,6 +588,146 @@ async fn c3_meta_toute_table_avec_organization_id_est_couverte_par_le_test() {
     );
 }
 
+/// Retrait d'urgence d'une version d'agent : opération de l'**instance**, à portée explicite. Le
+/// catalogue est commun, donc le retrait clôt les machines qui attendent ou reçoivent ce binaire
+/// dans **chaque** organisation (attendu), coupe leurs téléchargements, et l'écrit dans le journal
+/// de chacune. Aucune route d'organisation ne peut le déclencher : `DELETE /agent-releases/{id}`
+/// est réservée à l'administrateur de l'instance (403 pour tout rôle d'organisation, propriétaire
+/// compris : `crates/server-api/tests/roles.rs` et `c3_http.rs`).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn c3_le_retrait_d_une_version_par_l_instance_clot_ses_cibles_dans_chaque_organisation() {
+    let db = database().await;
+    let (org_a, org_b) = (random_org(), random_org());
+    let (a, b) = (owner(&org_a), owner(&org_b));
+    let version = format!(
+        "9.1.0-retrait.{}",
+        &uuid::Uuid::new_v4().simple().to_string()[..8]
+    );
+    let release = db
+        .publish_agent_release(
+            &a,
+            NewAgentRelease {
+                version: version.clone(),
+                os_family: OsFamily::Windows,
+                arch: Arch::X86_64,
+                file_name: "rmm-agent.exe".into(),
+                notes: String::new(),
+            },
+            StoredFile {
+                sha256: [0xd5; 32],
+                size: 10,
+            },
+        )
+        .await
+        .expect("version publiée");
+
+    // Dans chaque organisation : une machine dont l'ordre est parti (jeton valable), une en attente.
+    let now = OffsetDateTime::now_utc();
+    let mut campaigns = Vec::new();
+    for (scope, token) in [(&a, [0xa1; 32]), (&b, [0xb1; 32])] {
+        let group = group(&db, scope, "Postes").await;
+        let sent = enrolled_machine(&db, scope, &group, "PC-ENVOI")
+            .await
+            .machine
+            .id;
+        let waiting = enrolled_machine(&db, scope, &group, "PC-ATTENTE")
+            .await
+            .machine
+            .id;
+        let campaign = db
+            .create_agent_update_campaign(
+                scope,
+                NewCampaign {
+                    name: "Retrait".into(),
+                    version: version.clone(),
+                    targets: CampaignTargets::Machines(vec![sent, waiting]),
+                    batch_size: Some(1),
+                    failure_threshold_percent: None,
+                    rollback_after_secs: None,
+                    deadline_hours: None,
+                },
+            )
+            .await
+            .expect("campagne");
+        let system = OrgScope::system_for(scope.org_id().clone(), "c3");
+        let claimed = db
+            .claim_update_targets(
+                &system,
+                campaign.id,
+                &[(sent, token)],
+                now,
+                now + Duration::hours(1),
+            )
+            .await
+            .expect("réservation");
+        assert_eq!(claimed.len(), 1);
+        assert!(
+            db.release_grant(campaign.id, sent, &token, now)
+                .await
+                .is_ok()
+        );
+        campaigns.push((scope.clone(), campaign.id, sent, token));
+    }
+
+    // L'administrateur de l'instance agit depuis l'organisation A.
+    db.retire_agent_release(&a, release.id)
+        .await
+        .expect("retrait toujours possible");
+    for (scope, id, sent, token) in &campaigns {
+        let targets = db
+            .list_agent_update_targets(scope, *id)
+            .await
+            .expect("cibles");
+        assert_eq!(targets.len(), 2);
+        for target in &targets {
+            assert_eq!(target.status, UpdateTargetStatus::Cancelled, "{target:?}");
+            assert!(
+                target
+                    .reason
+                    .as_deref()
+                    .is_some_and(|r| r.contains("retirée")),
+                "{target:?}"
+            );
+        }
+        assert_not_found(
+            db.release_grant(*id, *sent, token, now).await,
+            "release_grant après le retrait",
+        );
+        let campaign = db
+            .get_agent_update_campaign(scope, *id)
+            .await
+            .expect("campagne");
+        assert_eq!(campaign.status, CampaignStatus::Completed);
+        assert_eq!(campaign.counts.cancelled, 2);
+    }
+
+    // Journal : le total chez l'acteur (A) ; dans B, une entrée système avec ses seules machines.
+    let audit_a = db.list_audit(&a, page()).await.expect("audit A");
+    let by_admin = audit_a
+        .items
+        .iter()
+        .find(|e| e.action == "agent_release.retire")
+        .expect("retrait journalisé dans A");
+    assert_eq!(by_admin.actor_kind, "user");
+    assert_eq!(by_admin.details["cancelled_targets"], 4);
+    assert_eq!(by_admin.details["organizations"], 2);
+    let audit_b = db.list_audit(&b, page()).await.expect("audit B");
+    let in_b = audit_b
+        .items
+        .iter()
+        .find(|e| e.action == "agent_release.retire")
+        .expect("retrait journalisé dans B");
+    assert_eq!(in_b.actor_kind, "system");
+    assert_eq!(in_b.details["cancelled_targets"], 2);
+    assert!(audit_b.items.iter().all(|e| e.organization_id == org_b));
+
+    assert_not_found(
+        db.retire_agent_release(&a, release.id).await,
+        "second retrait",
+    );
+}
+
 /// Ressources du lot 5 créées dans B.
 struct Lot5B {
     package: PackageId,
@@ -1093,6 +1233,7 @@ async fn agent_update_campaign_of_b(
                 batch_size: None,
                 failure_threshold_percent: None,
                 rollback_after_secs: None,
+                deadline_hours: None,
             },
         )
         .await
@@ -1141,6 +1282,7 @@ async fn agent_updates_a_reach_nothing_of_b(
                 batch_size: None,
                 failure_threshold_percent: None,
                 rollback_after_secs: None,
+                deadline_hours: None,
             },
         )
         .await,

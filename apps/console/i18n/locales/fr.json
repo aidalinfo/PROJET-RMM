@@ -1712,7 +1712,8 @@
       "running": "En cours",
       "stopped": "Arrêtée",
       "completed": "Terminée",
-      "cancelled": "Annulée"
+      "cancelled": "Annulée",
+      "expired": "Expirée"
     },
     "targetStatus": {
       "pending": "En attente",
@@ -1775,9 +1776,8 @@
     "retire": {
       "action": "Retirer",
       "title": "Retirer la version {version} ?",
-      "description": "La version ne pourra plus être proposée par une nouvelle campagne. Les campagnes passées gardent leur historique.",
-      "done": "Version {version} retirée",
-      "inUse": "Une campagne en cours envoie encore cette version."
+      "description": "Retrait immédiat, pour toutes les organisations : les machines qui attendent ou reçoivent cette version sont annulées et son téléchargement est refusé. Une machine déjà en essai peut encore basculer. Les campagnes passées gardent leur historique.",
+      "done": "Version {version} retirée"
     },
     "form": {
       "subtitle": "Une version publiée, envoyée par lots ; la campagne s’arrête seule si les refus et retours arrière dépassent le seuil.",
@@ -1793,6 +1793,8 @@
       "thresholdHelp": "Au-delà, la campagne s’arrête (0 à 100).",
       "rollbackAfter": "Délai de retour arrière (s)",
       "rollbackAfterHelp": "Temps laissé au nouvel agent pour se connecter (30 à 3600).",
+      "deadline": "Échéance (heures)",
+      "deadlineHelp": "Au-delà, les machines non mises à jour (hors ligne…) sont abandonnées (1 à 2160 ; 168 = 7 jours).",
       "name": "Nom de la campagne",
       "suggestedName": "Agent {version}",
       "submit": "Lancer la campagne",
@@ -1802,7 +1804,8 @@
         "version": "Choisissez une version publiée.",
         "batch": "Taille de lot : de 1 à 1000.",
         "threshold": "Seuil : de 0 à 100 %.",
-        "rollback": "Délai : de 30 à 3600 secondes."
+        "rollback": "Délai : de 30 à 3600 secondes.",
+        "deadline": "Échéance : de 1 à 2160 heures."
       }
     },
     "detail": {
@@ -1810,6 +1813,8 @@
       "notFound": "Campagne introuvable.",
       "target": "Version cible",
       "stopped": "Campagne arrêtée : {reason}",
+      "expired": "Campagne expirée : {reason}",
+      "deadline": "Échéance",
       "created": "Créée le",
       "percent": "{n} %",
       "seconds": "{n} s",

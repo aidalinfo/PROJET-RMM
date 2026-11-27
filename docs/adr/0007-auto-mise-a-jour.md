@@ -119,7 +119,14 @@ couvertes par C3), déploiement progressif par le planificateur (`crates/server-
 au plus `batch_size` machines en vol, arrêt automatique quand `échecs × 100 > seuil × max(terminées,
 min(lot, tentées))`), binaire servi par l'écouteur agents (`/packages/agent/{campagne}/{machine}/{jeton}`,
 jeton lié à la cible). L'état rapporté par l'agent est enregistré par la passerelle **avant** sa
-diffusion ; le succès est la reconnexion en version cible. Test de bout en bout :
+diffusion, sur la **seule tentative la plus récente** de la machine vers cette version (l'historique
+d'une campagne passée n'est jamais réécrit) ; le succès est la reconnexion en version cible.
+
+Bornes (revue de sécurité, migration `0008`) : chaque campagne a une **échéance** (`deadline_at`,
+7 jours par défaut, de 1 heure à 90 jours) au-delà de laquelle ses machines non terminées sont closes et
+elle passe `expired` ; le **retrait** d'une version est toujours possible (retrait d'urgence, portée de
+l'instance) : il clôt les machines qui attendent ou reçoivent ce binaire dans toutes les organisations,
+et le dépôt refuse dès lors de le servir. Test de bout en bout :
 `crates/server/tests/agent_update_e2e.rs` (succès, binaire altéré refusé, retour arrière rapporté et
 campagne arrêtée).
 

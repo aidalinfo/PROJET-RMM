@@ -35,7 +35,7 @@ async fn les_migrations_s_annulent_et_se_rejouent() {
     let db = database().await;
     assert_eq!(
         Database::embedded_migration_versions(),
-        vec![1, 2, 3, 4, 5, 6, 7]
+        vec![1, 2, 3, 4, 5, 6, 7, 8]
     );
     assert_eq!(db.schema_tables().await.expect("tables"), TABLES);
 

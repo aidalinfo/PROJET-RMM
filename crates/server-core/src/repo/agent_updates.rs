@@ -11,9 +11,17 @@
 //! - **Déploiement progressif** : le planificateur envoie l'ordre à au plus `batch_size` machines à
 //!   la fois ; il **arrête** la campagne ([`Database::evaluate_campaign`]) quand la part d'échecs
 //!   (refus, retours arrière, absences de résultat) dépasse le seuil.
+//! - **Échéance** : une campagne a une date limite (`deadline_at`, 7 jours après sa création par
+//!   défaut). À l'échéance, ses machines non terminées sont closes `cancelled` et la campagne passe
+//!   `expired` : une machine restée hors ligne ne la garde pas ouverte indéfiniment.
+//! - **Retrait d'urgence** ([`Database::retire_agent_release`]) : toujours possible ; les machines
+//!   qui attendent ou reçoivent le binaire retiré sont closes dans toutes les organisations, et son
+//!   téléchargement est refusé ([`Database::release_grant`]).
 //!
 //! Succès d'une machine : elle se reconnecte en annonçant la version cible (poignée de main), ce que
 //! constate [`Database::close_campaign_targets`]. Un `RolledBack` rapporté ensuite l'emporte.
+
+use std::collections::BTreeMap;
 
 use rmm_protocol::handshake::{Arch, OsFamily};
 use rmm_protocol::ids::AgentId;
@@ -44,6 +52,11 @@ pub const DEFAULT_ROLLBACK_AFTER_SECS: u32 = 300;
 /// Bornes du délai de retour arrière (celles de l'agent : `rmm_agent::update`).
 pub const MIN_ROLLBACK_AFTER_SECS: u32 = 30;
 pub const MAX_ROLLBACK_AFTER_SECS: u32 = 3600;
+/// Échéance par défaut d'une campagne, en heures après sa création (7 jours).
+pub const DEFAULT_DEADLINE_HOURS: u32 = 7 * 24;
+/// Bornes de l'échéance d'une campagne, en heures (1 heure à 90 jours).
+pub const MIN_DEADLINE_HOURS: u32 = 1;
+pub const MAX_DEADLINE_HOURS: u32 = 90 * 24;
 /// Longueur maximale d'une version (celle de l'agent).
 const MAX_VERSION_LEN: usize = 64;
 /// Longueur maximale d'une cause enregistrée.
@@ -112,6 +125,8 @@ pub struct NewCampaign {
     pub batch_size: Option<u32>,
     pub failure_threshold_percent: Option<u32>,
     pub rollback_after_secs: Option<u32>,
+    /// Échéance en heures après la création ([`DEFAULT_DEADLINE_HOURS`] par défaut).
+    pub deadline_hours: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -121,6 +136,8 @@ pub enum CampaignStatus {
     Stopped,
     Completed,
     Cancelled,
+    /// Échéance atteinte : les machines non terminées ont été closes.
+    Expired,
 }
 
 impl CampaignStatus {
@@ -130,6 +147,7 @@ impl CampaignStatus {
             Self::Stopped => "stopped",
             Self::Completed => "completed",
             Self::Cancelled => "cancelled",
+            Self::Expired => "expired",
         }
     }
 
@@ -139,6 +157,7 @@ impl CampaignStatus {
             "stopped" => Ok(Self::Stopped),
             "completed" => Ok(Self::Completed),
             "cancelled" => Ok(Self::Cancelled),
+            "expired" => Ok(Self::Expired),
             other => Err(unexpected("agent_update_campaigns.status", other)),
         }
     }
@@ -271,6 +290,8 @@ pub struct Campaign {
     pub stop_reason: Option<String>,
     pub created_by: String,
     pub created_at: OffsetDateTime,
+    /// Échéance : au-delà, les machines non terminées sont closes et la campagne expire.
+    pub deadline_at: OffsetDateTime,
     pub finished_at: Option<OffsetDateTime>,
     pub counts: CampaignCounts,
 }
@@ -368,7 +389,7 @@ impl TryFrom<ReleaseRow> for AgentRelease {
 /// Colonnes d'une campagne et de son décompte (sous-requête sur ses cibles).
 const CAMPAIGN_SELECT: &str = "SELECT c.id, c.name, c.version, c.target_group_id, c.batch_size, \
      c.failure_threshold_percent, c.rollback_after_secs, c.status, c.stop_reason, c.created_by, \
-     c.created_at, c.finished_at, \
+     c.created_at, c.deadline_at, c.finished_at, \
      COUNT(t.machine_id) FILTER (WHERE t.status = 'pending') AS pending, \
      COUNT(t.machine_id) FILTER (WHERE t.status IN ('sent', 'downloading', 'verified')) \
        AS in_flight, \
@@ -398,6 +419,7 @@ struct CampaignRow {
     stop_reason: Option<String>,
     created_by: String,
     created_at: OffsetDateTime,
+    deadline_at: OffsetDateTime,
     finished_at: Option<OffsetDateTime>,
     pending: i64,
     in_flight: i64,
@@ -434,6 +456,7 @@ impl TryFrom<CampaignRow> for Campaign {
             stop_reason: row.stop_reason,
             created_by: row.created_by,
             created_at: row.created_at,
+            deadline_at: row.deadline_at,
             finished_at: row.finished_at,
             counts: CampaignCounts {
                 pending: count(row.pending),
@@ -624,29 +647,27 @@ impl Database {
         rows.into_iter().map(AgentRelease::try_from).collect()
     }
 
-    /// Retire une version (suppression logique). Refusé tant qu'une campagne active l'envoie
-    /// encore. Rend l'empreinte du fichier, à supprimer du dépôt si plus rien ne la cite.
+    /// Retire une version (suppression logique). **Toujours possible** : c'est le retrait
+    /// d'urgence d'un binaire défectueux. Réservé à l'administrateur de l'instance (vérifié par la
+    /// couche API).
+    ///
+    /// **Portée de l'instance, explicite** : le catalogue est commun à toutes les organisations,
+    /// donc les machines qui attendent ou reçoivent ce binaire (`pending`, `sent`, `downloading`,
+    /// `verified`) sont closes `cancelled` dans **toutes** les organisations, jeton de
+    /// téléchargement effacé (requêtes sans filtre d'organisation, comme les fonctions système du
+    /// planificateur) ; les campagnes en cours qui n'ont plus rien à faire sont closes. Une machine
+    /// déjà en période d'essai (binaire téléchargé) peut encore basculer : sa version annoncée fait
+    /// foi. Le téléchargement d'une version retirée est refusé ([`Database::release_grant`]).
+    ///
+    /// Audit : `agent_release.retire` dans l'organisation de l'acteur (nombre total de machines
+    /// closes), et une entrée système dans chaque autre organisation touchée (ses machines closes).
+    /// Rend l'empreinte du fichier, à supprimer du dépôt si plus rien ne la cite.
     pub async fn retire_agent_release(
         &self,
         scope: &OrgScope,
         id: AgentReleaseId,
     ) -> Result<[u8; 32]> {
         let mut tx = self.begin_write(scope).await?;
-        let busy: Option<i32> = sqlx::query_scalar(
-            "SELECT 1 FROM rmm.agent_update_targets t \
-             JOIN rmm.agent_update_campaigns c \
-               ON c.organization_id = t.organization_id AND c.id = t.campaign_id \
-             WHERE t.release_id = $1 AND c.status = 'running' \
-             AND t.status IN ('pending', 'sent', 'downloading', 'verified') LIMIT 1",
-        )
-        .bind(id.0)
-        .fetch_optional(tx.conn())
-        .await?;
-        if busy.is_some() {
-            return Err(Error::Conflict(
-                "une campagne en cours envoie encore cette version",
-            ));
-        }
         let row: Option<(String, Vec<u8>)> = sqlx::query_as(
             "UPDATE rmm.agent_releases SET retired_at = now() \
              WHERE id = $1 AND retired_at IS NULL RETURNING version, sha256",
@@ -656,10 +677,61 @@ impl Database {
         .await?;
         let (version, sha256) = row.ok_or(Error::NotFound)?;
         let sha256 = sha256_from_db("agent_releases.sha256", &sha256)?;
+        // Toutes organisations : portée de l'instance (le binaire est le même pour toutes).
+        let cancelled: Vec<(String,)> = sqlx::query_as(
+            "UPDATE rmm.agent_update_targets SET status = 'cancelled', \
+             reason = 'version retirée par l''administrateur de l''instance', \
+             finished_at = now(), updated_at = now(), download_token_hash = NULL, \
+             download_token_expires_at = NULL \
+             WHERE release_id = $1 AND status IN ('pending', 'sent', 'downloading', 'verified') \
+             RETURNING organization_id",
+        )
+        .bind(id.0)
+        .fetch_all(tx.conn())
+        .await?;
+        sqlx::query(
+            "UPDATE rmm.agent_update_campaigns c SET status = 'completed', finished_at = now() \
+             WHERE c.status = 'running' \
+             AND EXISTS (SELECT 1 FROM rmm.agent_update_targets t \
+               WHERE t.organization_id = c.organization_id AND t.campaign_id = c.id \
+               AND t.release_id = $1) \
+             AND NOT EXISTS (SELECT 1 FROM rmm.agent_update_targets t \
+               WHERE t.organization_id = c.organization_id AND t.campaign_id = c.id \
+               AND t.status IN ('pending', 'sent', 'downloading', 'verified'))",
+        )
+        .bind(id.0)
+        .execute(tx.conn())
+        .await?;
+        let mut per_org: BTreeMap<String, u64> = BTreeMap::new();
+        for (org,) in &cancelled {
+            *per_org.entry(org.clone()).or_default() += 1;
+        }
+        for (org, count) in &per_org {
+            if org == scope.org_id().as_str() {
+                continue;
+            }
+            let affected = OrgScope::system_for(OrgId::new(org.clone())?, "agent-release-retire");
+            tx.audit_also(
+                &affected,
+                &AuditEvent::new("agent_release.retire")
+                    .target("agent_release", id)
+                    .details(json!({
+                        "version": version,
+                        "sha256": sha256_hex(&sha256),
+                        "cancelled_targets": count,
+                    })),
+            )
+            .await?;
+        }
         tx.commit(
             AuditEvent::new("agent_release.retire")
                 .target("agent_release", id)
-                .details(json!({ "version": version, "sha256": sha256_hex(&sha256) })),
+                .details(json!({
+                    "version": version,
+                    "sha256": sha256_hex(&sha256),
+                    "cancelled_targets": cancelled.len(),
+                    "organizations": per_org.len(),
+                })),
         )
         .await?;
         Ok(sha256)
@@ -697,6 +769,12 @@ impl Database {
                 .unwrap_or(DEFAULT_ROLLBACK_AFTER_SECS),
             MIN_ROLLBACK_AFTER_SECS,
             MAX_ROLLBACK_AFTER_SECS,
+        )?;
+        let deadline_hours = check_range(
+            "échéance (heures)",
+            request.deadline_hours.unwrap_or(DEFAULT_DEADLINE_HOURS),
+            MIN_DEADLINE_HOURS,
+            MAX_DEADLINE_HOURS,
         )?;
         let org = scope.org_id().as_str();
         let mut tx = self.begin_write(scope).await?;
@@ -772,7 +850,8 @@ impl Database {
         sqlx::query(
             "INSERT INTO rmm.agent_update_campaigns (id, organization_id, name, version, \
              target_group_id, batch_size, failure_threshold_percent, rollback_after_secs, \
-             created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+             created_by, deadline_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + make_interval(hours => $10::int))",
         )
         .bind(id.0)
         .bind(org)
@@ -783,6 +862,7 @@ impl Database {
         .bind(i32::try_from(threshold).unwrap_or(i32::MAX))
         .bind(i32::try_from(rollback_after).unwrap_or(i32::MAX))
         .bind(scope.actor().id())
+        .bind(i32::try_from(deadline_hours).unwrap_or(i32::MAX))
         .execute(tx.conn())
         .await?;
         for machine in &machines {
@@ -838,6 +918,7 @@ impl Database {
                     "batch_size": batch_size,
                     "failure_threshold_percent": threshold,
                     "rollback_after_secs": rollback_after,
+                    "deadline_hours": deadline_hours,
                 })),
         )
         .await?;
@@ -1028,8 +1109,10 @@ impl Database {
         Ok(succeeded + lost)
     }
 
-    /// Arrête la campagne si le seuil d'échecs est dépassé ([`exceeds_threshold`]), ou la clôt si
-    /// tout est terminé. Rend la campagne à jour.
+    /// Fait **expirer** la campagne si son échéance est passée (`now >= deadline_at`) : ses
+    /// machines non terminées, en attente ou en vol, sont closes `cancelled` (jeton effacé) et la
+    /// campagne passe `expired`. Sinon, l'arrête si le seuil d'échecs est dépassé
+    /// ([`exceeds_threshold`]), ou la clôt si tout est terminé. Rend la campagne à jour.
     pub async fn evaluate_campaign(
         &self,
         scope: &OrgScope,
@@ -1050,7 +1133,44 @@ impl Database {
             tx.commit().await?;
             return Ok(campaign);
         }
-        if exceeds_threshold(
+        if now >= campaign.deadline_at {
+            let closed = sqlx::query(
+                "UPDATE rmm.agent_update_targets SET status = 'cancelled', \
+                 reason = 'échéance de la campagne atteinte', finished_at = $3, updated_at = $3, \
+                 download_token_hash = NULL, download_token_expires_at = NULL \
+                 WHERE organization_id = $1 AND campaign_id = $2 \
+                 AND status IN ('pending', 'sent', 'downloading', 'verified')",
+            )
+            .bind(scope.org_id().as_str())
+            .bind(id.0)
+            .bind(now)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+            let reason = format!("échéance atteinte : {closed} machine(s) non terminée(s) closes");
+            sqlx::query(
+                "UPDATE rmm.agent_update_campaigns SET status = 'expired', stop_reason = $3, \
+                 finished_at = $4 WHERE organization_id = $1 AND id = $2",
+            )
+            .bind(scope.org_id().as_str())
+            .bind(id.0)
+            .bind(&reason)
+            .bind(now)
+            .execute(&mut *tx)
+            .await?;
+            crate::audit::insert(
+                &mut tx,
+                scope,
+                &AuditEvent::new("agent_update.campaign.expire")
+                    .target("agent_update_campaign", id)
+                    .details(json!({
+                        "version": campaign.version,
+                        "deadline_at": campaign.deadline_at.unix_timestamp(),
+                        "cancelled_targets": closed,
+                    })),
+            )
+            .await?;
+        } else if exceeds_threshold(
             &campaign.counts,
             campaign.batch_size,
             campaign.failure_threshold_percent,
@@ -1228,9 +1348,11 @@ impl Database {
     // ------------------------------------------------------------------------------------------
     // Passerelle (portée de l'agent)
 
-    /// Enregistre l'avancement rapporté par l'agent d'une machine, sur sa cible en vol pour cette
-    /// version. Un `RolledBack` l'emporte aussi sur un succès déjà constaté (bascule défaite après
-    /// coup) ou sur une absence de résultat. Rend `true` si une cible a changé.
+    /// Enregistre l'avancement rapporté par l'agent d'une machine, sur **sa dernière tentative**
+    /// pour cette version : la cible dont l'ordre est parti le plus récemment (voir
+    /// [`Self::update_target_from_agent`]). Un `RolledBack` l'emporte aussi sur un succès déjà
+    /// constaté de cette tentative (bascule défaite après coup) ou sur une absence de résultat.
+    /// Rend `true` si une cible a changé.
     pub async fn record_agent_update_status(
         &self,
         scope: &OrgScope,
@@ -1315,6 +1437,10 @@ impl Database {
         from: &str,
         now: OffsetDateTime,
     ) -> Result<bool> {
+        // Seule la cible de la tentative la plus récente vers cette version (ordre envoyé le plus
+        // récemment) peut changer : l'historique d'une campagne passée vers la même version
+        // (succès avant une rétrogradation, par exemple) n'est jamais réécrit. Une tentative close
+        // entre-temps (annulée, expirée) ne cède pas la place à une plus ancienne.
         // `from` est une liste fixe de ce module, jamais une donnée reçue.
         let changed = sqlx::query(&format!(
             "UPDATE rmm.agent_update_targets t SET status = $4, \
@@ -1323,10 +1449,13 @@ impl Database {
              download_token_hash = CASE WHEN $7 THEN NULL ELSE t.download_token_hash END, \
              download_token_expires_at = \
                CASE WHEN $7 THEN NULL ELSE t.download_token_expires_at END \
-             FROM rmm.agent_update_campaigns c \
-             WHERE t.organization_id = $1 AND t.machine_id = $2 \
-             AND c.organization_id = t.organization_id AND c.id = t.campaign_id \
-             AND c.version = $3 AND t.status IN {from}"
+             WHERE t.organization_id = $1 AND t.machine_id = $2 AND t.status IN {from} \
+             AND t.campaign_id = (SELECT l.campaign_id FROM rmm.agent_update_targets l \
+               JOIN rmm.agent_update_campaigns c \
+                 ON c.organization_id = l.organization_id AND c.id = l.campaign_id \
+               WHERE l.organization_id = $1 AND l.machine_id = $2 AND c.version = $3 \
+               AND l.dispatched_at IS NOT NULL \
+               ORDER BY l.dispatched_at DESC, l.campaign_id DESC LIMIT 1)"
         ))
         .bind(scope.org_id().as_str())
         .bind(machine.0)
@@ -1345,7 +1474,8 @@ impl Database {
     // Dépôt des binaires (écouteur agents)
 
     /// Fichier à servir pour `(campagne, machine, jeton)` : le jeton (haché) doit être celui de la
-    /// cible, encore valable, et la mise à jour en vol.
+    /// cible, encore valable, la mise à jour en vol et la version **non retirée** (un retrait
+    /// d'urgence coupe aussi les téléchargements déjà autorisés).
     pub async fn release_grant(
         &self,
         campaign: UpdateCampaignId,
@@ -1359,7 +1489,7 @@ impl Database {
              JOIN rmm.agent_releases r ON r.id = t.release_id \
              WHERE t.download_token_hash = $3 AND t.campaign_id = $1 AND t.machine_id = $2 \
              AND t.status IN ('sent', 'downloading', 'verified') \
-             AND t.download_token_expires_at > $4",
+             AND t.download_token_expires_at > $4 AND r.retired_at IS NULL",
         )
         .bind(campaign.0)
         .bind(machine.0)
@@ -1442,7 +1572,7 @@ mod tests {
         assert!(UpdateTargetStatus::parse("inconnu").is_err());
         assert!(UpdateTargetStatus::Verified.is_in_flight());
         assert!(!UpdateTargetStatus::Succeeded.is_in_flight());
-        for status in ["running", "stopped", "completed", "cancelled"] {
+        for status in ["running", "stopped", "completed", "cancelled", "expired"] {
             assert_eq!(
                 CampaignStatus::parse(status)
                     .map(CampaignStatus::as_str)

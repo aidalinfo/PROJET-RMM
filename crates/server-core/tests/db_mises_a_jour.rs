@@ -1,0 +1,378 @@
+//! Campagnes de mise à jour d'agent (mécanisme 7) contre une vraie base : historique jamais réécrit
+//! par une tentative plus récente, échéance des campagnes, téléchargement refusé d'une version
+//! retirée. Le retrait entre organisations est dans le test C3 (`c3_etancheite.rs`).
+
+mod common;
+
+use common::*;
+use rmm_protocol::handshake::{Arch, OsFamily};
+use rmm_protocol::update::{UpdateState, UpdateStatus};
+use rmm_server_core::repo::agent_updates::{
+    AgentRelease, Campaign, CampaignStatus, CampaignTargets, DEFAULT_DEADLINE_HOURS,
+    NewAgentRelease, NewCampaign, UpdateTargetStatus,
+};
+use rmm_server_core::repo::machines::MachineStatus;
+use rmm_server_core::store::StoredFile;
+use rmm_server_core::{Database, Error, MachineId, OrgScope, PageRequest, UpdateCampaignId};
+use time::{Duration, OffsetDateTime};
+
+fn unique_version(prefix: &str) -> String {
+    format!(
+        "{prefix}.{}",
+        &uuid::Uuid::new_v4().simple().to_string()[..8]
+    )
+}
+
+async fn publish(db: &Database, scope: &OrgScope, version: &str, sha256: [u8; 32]) -> AgentRelease {
+    db.publish_agent_release(
+        scope,
+        NewAgentRelease {
+            version: version.to_owned(),
+            os_family: OsFamily::Windows,
+            arch: Arch::X86_64,
+            file_name: "rmm-agent.exe".into(),
+            notes: String::new(),
+        },
+        StoredFile { sha256, size: 10 },
+    )
+    .await
+    .expect("version publiée")
+}
+
+fn campaign_for(version: &str, machine: MachineId, deadline_hours: Option<u32>) -> NewCampaign {
+    NewCampaign {
+        name: format!("Agent {version}"),
+        version: version.to_owned(),
+        targets: CampaignTargets::Machines(vec![machine]),
+        batch_size: None,
+        failure_threshold_percent: None,
+        rollback_after_secs: None,
+        deadline_hours,
+    }
+}
+
+async fn target_status(
+    db: &Database,
+    scope: &OrgScope,
+    id: UpdateCampaignId,
+) -> UpdateTargetStatus {
+    let targets = db
+        .list_agent_update_targets(scope, id)
+        .await
+        .expect("cibles");
+    assert_eq!(targets.len(), 1);
+    targets[0].status
+}
+
+async fn claim(
+    db: &Database,
+    system: &OrgScope,
+    campaign: &Campaign,
+    machine: MachineId,
+    token: [u8; 32],
+    now: OffsetDateTime,
+) {
+    let claimed = db
+        .claim_update_targets(
+            system,
+            campaign.id,
+            &[(machine, token)],
+            now,
+            now + Duration::hours(1),
+        )
+        .await
+        .expect("réservation");
+    assert_eq!(claimed.len(), 1, "ordre parti");
+}
+
+/// Campagne 1 vers V réussie, rétrogradation, campagne 2 vers V qui revient en arrière : seule la
+/// cible de la campagne 2 (tentative la plus récente) change ; celle de la campagne 1 reste
+/// `succeeded`.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_retour_arriere_ne_reecrit_pas_le_succes_d_une_campagne_passee() {
+    let db = database().await;
+    let org = random_org();
+    let scope = owner(&org);
+    let system = OrgScope::system_for(org.clone(), "test");
+    let group = group(&db, &scope, "Postes").await;
+    let agent = enrolled_machine(&db, &scope, &group, "PC-1").await;
+    let machine = agent.machine.id;
+    let version = unique_version("9.2.0-histoire");
+    publish(&db, &scope, &version, [0xe1; 32]).await;
+    let start = OffsetDateTime::now_utc();
+
+    // Campagne 1 : ordre parti, la machine se reconnecte en V → réussie, campagne close.
+    let first = db
+        .create_agent_update_campaign(&scope, campaign_for(&version, machine, None))
+        .await
+        .expect("campagne 1");
+    claim(&db, &system, &first, machine, [0x01; 32], start).await;
+    db.set_machine_status(&system, machine, MachineStatus::Online, Some(&version))
+        .await
+        .expect("reconnexion en V");
+    let closed = db
+        .close_campaign_targets(&system, first.id, start, start - Duration::hours(1))
+        .await
+        .expect("clôture");
+    assert_eq!(closed, 1);
+    let first = db
+        .evaluate_campaign(&system, first.id, start)
+        .await
+        .expect("évaluation");
+    assert_eq!(first.status, CampaignStatus::Completed);
+    assert_eq!(
+        target_status(&db, &scope, first.id).await,
+        UpdateTargetStatus::Succeeded
+    );
+
+    // Rétrogradation, puis campagne 2 vers la même version, qui revient en arrière.
+    db.set_machine_status(&system, machine, MachineStatus::Online, Some("0.1.0"))
+        .await
+        .expect("rétrogradation");
+    let second = db
+        .create_agent_update_campaign(&scope, campaign_for(&version, machine, None))
+        .await
+        .expect("campagne 2");
+    claim(
+        &db,
+        &system,
+        &second,
+        machine,
+        [0x02; 32],
+        start + Duration::seconds(10),
+    )
+    .await;
+    let rolled_back = UpdateStatus {
+        version: version.clone(),
+        state: UpdateState::RolledBack {
+            failed_version: version.clone(),
+            reason: Some("délai dépassé".into()),
+        },
+    };
+    assert!(
+        db.record_agent_update_status(
+            &agent.scope,
+            machine,
+            &rolled_back,
+            start + Duration::seconds(20)
+        )
+        .await
+        .expect("retour arrière")
+    );
+    assert_eq!(
+        target_status(&db, &scope, second.id).await,
+        UpdateTargetStatus::RolledBack
+    );
+    assert_eq!(
+        target_status(&db, &scope, first.id).await,
+        UpdateTargetStatus::Succeeded,
+        "l'historique de la campagne 1 n'est pas réécrit"
+    );
+
+    // Un retour arrière tardif de la dernière tentative l'emporte encore sur son propre succès.
+    let third_version = unique_version("9.2.1-tardif");
+    publish(&db, &scope, &third_version, [0xe2; 32]).await;
+    let third = db
+        .create_agent_update_campaign(&scope, campaign_for(&third_version, machine, None))
+        .await
+        .expect("campagne 3");
+    let later = start + Duration::seconds(30);
+    claim(&db, &system, &third, machine, [0x03; 32], later).await;
+    db.set_machine_status(
+        &system,
+        machine,
+        MachineStatus::Online,
+        Some(&third_version),
+    )
+    .await
+    .expect("reconnexion");
+    db.close_campaign_targets(&system, third.id, later, later - Duration::hours(1))
+        .await
+        .expect("clôture");
+    assert_eq!(
+        target_status(&db, &scope, third.id).await,
+        UpdateTargetStatus::Succeeded
+    );
+    let late = UpdateStatus {
+        version: third_version.clone(),
+        state: UpdateState::RolledBack {
+            failed_version: third_version.clone(),
+            reason: None,
+        },
+    };
+    assert!(
+        db.record_agent_update_status(&agent.scope, machine, &late, later)
+            .await
+            .expect("retour arrière tardif")
+    );
+    assert_eq!(
+        target_status(&db, &scope, third.id).await,
+        UpdateTargetStatus::RolledBack
+    );
+}
+
+/// Une machine hors ligne ne garde pas sa campagne ouverte : à l'échéance, la machine en attente
+/// et celle en vol sont closes `cancelled` (jeton effacé : plus de téléchargement) et la campagne
+/// passe `expired`, journalisée. Avant l'échéance, rien ne change.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_campagne_expire_a_son_echeance_et_clot_ses_machines_non_terminees() {
+    let db = database().await;
+    let org = random_org();
+    let scope = owner(&org);
+    let system = OrgScope::system_for(org.clone(), "test");
+    let group = group(&db, &scope, "Postes").await;
+    let offline = enrolled_machine(&db, &scope, &group, "PC-ABSENT")
+        .await
+        .machine
+        .id;
+    let sent = enrolled_machine(&db, &scope, &group, "PC-ENVOI")
+        .await
+        .machine
+        .id;
+    let version = unique_version("9.3.0-echeance");
+    publish(&db, &scope, &version, [0xe3; 32]).await;
+
+    // Échéance par défaut : 7 jours après la création.
+    let default = db
+        .create_agent_update_campaign(&scope, campaign_for(&version, offline, None))
+        .await
+        .expect("campagne par défaut");
+    assert_eq!(
+        default.deadline_at - default.created_at,
+        Duration::hours(i64::from(DEFAULT_DEADLINE_HOURS))
+    );
+    // Bornes : 1 heure à 90 jours.
+    for hours in [0, 2161] {
+        assert!(
+            matches!(
+                db.create_agent_update_campaign(
+                    &scope,
+                    campaign_for(&version, offline, Some(hours))
+                )
+                .await,
+                Err(Error::Invalid(_))
+            ),
+            "{hours} h"
+        );
+    }
+
+    let campaign = db
+        .create_agent_update_campaign(
+            &scope,
+            NewCampaign {
+                targets: CampaignTargets::Machines(vec![offline, sent]),
+                ..campaign_for(&version, offline, Some(2))
+            },
+        )
+        .await
+        .expect("campagne de deux heures");
+    assert_eq!(
+        campaign.deadline_at - campaign.created_at,
+        Duration::hours(2)
+    );
+    let now = campaign.created_at;
+    claim(&db, &system, &campaign, sent, [0x04; 32], now).await;
+
+    let before = db
+        .evaluate_campaign(&system, campaign.id, now + Duration::minutes(119))
+        .await
+        .expect("avant l'échéance");
+    assert_eq!(before.status, CampaignStatus::Running);
+    assert_eq!(before.counts.pending, 1);
+    assert_eq!(before.counts.in_flight, 1);
+
+    let after = db
+        .evaluate_campaign(&system, campaign.id, campaign.deadline_at)
+        .await
+        .expect("à l'échéance");
+    assert_eq!(after.status, CampaignStatus::Expired);
+    assert_eq!(after.finished_at, Some(campaign.deadline_at));
+    assert_eq!(after.counts.cancelled, 2);
+    assert!(
+        after
+            .stop_reason
+            .as_deref()
+            .is_some_and(|r| r.contains("échéance")),
+        "{after:?}"
+    );
+    let targets = db
+        .list_agent_update_targets(&scope, campaign.id)
+        .await
+        .expect("cibles");
+    assert!(
+        targets
+            .iter()
+            .all(|t| t.status == UpdateTargetStatus::Cancelled),
+        "{targets:?}"
+    );
+    assert_not_found(
+        db.release_grant(campaign.id, sent, &[0x04; 32], now).await,
+        "téléchargement après l'échéance",
+    );
+    // Plus rien à réserver ni à évaluer.
+    assert!(
+        db.claim_update_targets(&system, campaign.id, &[(offline, [0x05; 32])], now, now)
+            .await
+            .expect("réservation")
+            .is_empty()
+    );
+    let audit = db
+        .list_audit(&scope, PageRequest::first(50))
+        .await
+        .expect("audit");
+    let expired = audit
+        .items
+        .iter()
+        .find(|e| e.action == "agent_update.campaign.expire")
+        .expect("expiration journalisée");
+    assert_eq!(expired.details["cancelled_targets"], 2);
+}
+
+/// Défense en profondeur : même si une cible garde un jeton valable, une version retirée n'est
+/// plus servie.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_version_retiree_n_est_plus_servie_meme_avec_un_jeton_valable() {
+    let db = database().await;
+    let org = random_org();
+    let scope = owner(&org);
+    let system = OrgScope::system_for(org.clone(), "test");
+    let group = group(&db, &scope, "Postes").await;
+    let machine = enrolled_machine(&db, &scope, &group, "PC-1")
+        .await
+        .machine
+        .id;
+    let version = unique_version("9.4.0-garde");
+    let release = publish(&db, &scope, &version, [0xe4; 32]).await;
+    let campaign = db
+        .create_agent_update_campaign(&scope, campaign_for(&version, machine, None))
+        .await
+        .expect("campagne");
+    let now = OffsetDateTime::now_utc();
+    claim(&db, &system, &campaign, machine, [0x06; 32], now).await;
+    assert!(
+        db.release_grant(campaign.id, machine, &[0x06; 32], now)
+            .await
+            .is_ok()
+    );
+
+    // Retrait posé directement en base, cible laissée en vol avec son jeton.
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let pool = sqlx::PgPool::connect(&url).await.expect("connexion");
+    sqlx::query("UPDATE rmm.agent_releases SET retired_at = now() WHERE id = $1")
+        .bind(release.id.0)
+        .execute(&pool)
+        .await
+        .expect("retrait direct");
+    assert_eq!(
+        target_status(&db, &scope, campaign.id).await,
+        UpdateTargetStatus::Sent
+    );
+    assert_not_found(
+        db.release_grant(campaign.id, machine, &[0x06; 32], now)
+            .await,
+        "version retirée",
+    );
+}

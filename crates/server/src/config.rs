@@ -18,6 +18,7 @@
 //! | `RMM_JWT_AUDIENCE` | `rmm-server` | `aud` attendu, égal au `jwt.audience` de la console |
 //! | `RMM_AGENT_PUBLIC_URL` | vide | URL du plan agent donnée à l'installation (ex. `wss://agents.exemple.fr`) |
 //! | `RMM_RELAY_PUBLIC_URL` | `/relay` | URL de la jambe agent du relais donnée aux agents. Par défaut le chemin `/relay`, que l'agent résout contre l'adresse de son canal de contrôle : la jambe agent passe par l'écouteur agents (`RMM_AGENT_LISTEN`), comme tout le plan agent. Une URL `wss://…` absolue ne sert que si le plan agent est publié sous un autre nom |
+//! | `RMM_RELAY_MAX_SESSIONS_PER_ORG` | `32` | sessions du relais (terminal, bureau, fichiers) ouvertes en même temps par une organisation, au plus (1 à 256, plafond global du relais) : au-delà, `503 relay_busy` |
 //! | `RMM_PACKAGES_PUBLIC_URL` | vide | base des URL de téléchargement données aux agents. Vide : URL relative `/packages/…`, que l'agent résout contre l'adresse de son canal de contrôle (le dépôt est servi par l'écouteur agents). Une origine `https://…` ne sert que si le plan agent est publié sous un autre nom |
 //! | `RMM_PACKAGES_DIR` | `RMM_DATA_DIR/packages` | fichiers des paquets (hors base, adressés par SHA-256) |
 //! | `RMM_PACKAGES_MAX_BYTES` | `4294967296` | taille maximale d'un fichier de paquet |
@@ -60,6 +61,8 @@ pub struct AppConfig {
     /// URL de la jambe agent du relais envoyée aux agents : `/relay` (résolue par l'agent contre
     /// l'adresse de son canal de contrôle) ou une URL `wss://` imposée.
     pub relay_public_url: String,
+    /// Sessions du relais ouvertes en même temps par une organisation, au plus.
+    pub relay_max_sessions_per_org: usize,
     pub identity: IdentityFiles,
     pub gateway: GatewayConfig,
     /// Filtre des journaux (syntaxe `EnvFilter`).
@@ -151,6 +154,18 @@ impl AppConfig {
             }
             None => rmm_server_relay::AGENT_LEG_PATH.to_owned(),
         };
+        let relay_defaults = rmm_server_relay::RelayConfig::default();
+        let relay_max_sessions_per_org = usize::try_from(number(
+            &lookup,
+            "RMM_RELAY_MAX_SESSIONS_PER_ORG",
+            u64::try_from(relay_defaults.max_sessions_per_org).unwrap_or(u64::MAX),
+        )?)
+        .ok()
+        .filter(|n| (1..=relay_defaults.max_sessions).contains(n))
+        .ok_or_else(|| AppConfigError::Invalid {
+            name: "RMM_RELAY_MAX_SESSIONS_PER_ORG",
+            reason: format!("de 1 à {} sessions", relay_defaults.max_sessions),
+        })?;
         let agent_listen = address(&lookup, "RMM_AGENT_LISTEN", "0.0.0.0:8443")?;
         let operator_listen = address(&lookup, "RMM_OPERATOR_LISTEN", "0.0.0.0:8080")?;
         let metrics_listen = match value(&lookup, "RMM_METRICS_LISTEN") {
@@ -172,6 +187,7 @@ impl AppConfig {
             operator_listen,
             metrics_listen,
             relay_public_url,
+            relay_max_sessions_per_org,
             identity,
             gateway,
             log: value(&lookup, "RMM_LOG").unwrap_or_else(|| "info".to_owned()),
@@ -424,6 +440,23 @@ mod tests {
         ])
         .expect("config");
         assert_eq!(given.relay_public_url, "wss://relais.example/relay");
+        assert_eq!(cfg.relay_max_sessions_per_org, 32, "défaut documenté");
+        let capped = config(&[
+            ("DATABASE_URL", URL),
+            ("RMM_RELAY_MAX_SESSIONS_PER_ORG", "8"),
+        ])
+        .expect("config");
+        assert_eq!(capped.relay_max_sessions_per_org, 8);
+        for bad in ["0", "257", "beaucoup"] {
+            assert!(
+                config(&[
+                    ("DATABASE_URL", URL),
+                    ("RMM_RELAY_MAX_SESSIONS_PER_ORG", bad)
+                ])
+                .is_err(),
+                "{bad}"
+            );
+        }
         assert!(
             config(&[
                 ("DATABASE_URL", URL),

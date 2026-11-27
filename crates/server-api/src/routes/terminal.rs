@@ -73,6 +73,12 @@ pub(crate) fn relay_error(error: RelayError) -> ApiError {
             "relay_busy",
             "trop de sessions ouvertes : réessayez plus tard",
         ),
+        RelayError::OrgBusy => ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "relay_busy",
+            "trop de sessions ouvertes pour cette organisation : fermez-en une ou réessayez plus \
+             tard",
+        ),
         RelayError::Random(_) | RelayError::Audit(_) => {
             tracing::error!(%error, "ouverture de session impossible");
             ApiError::internal()

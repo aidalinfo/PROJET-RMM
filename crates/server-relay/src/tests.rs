@@ -1044,3 +1044,177 @@ async fn la_session_de_bureau_ouverte_se_retrouve_dans_son_organisation_seulemen
         None
     );
 }
+
+// ---------------------------------------------------------------- une session par machine, plafonds
+
+/// Passerelle dont les `count` premiers `is_online` attendent tous ensemble : les appels
+/// concurrents sont tous au-delà de la vérification « en ligne » (donc de toute recherche faite
+/// avant elle) quand l'un d'eux réserve sa session. C'est l'entrelacement qui faisait ouvrir deux
+/// sessions de bureau à deux techniciens simultanés.
+struct GatedHub {
+    inner: Arc<FakeHub>,
+    gate: std::sync::Barrier,
+    count: usize,
+    calls: std::sync::atomic::AtomicUsize,
+}
+
+impl AgentHub for GatedHub {
+    fn is_online(&self, agent: &AgentId) -> bool {
+        let call = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if call < self.count {
+            self.gate.wait();
+        }
+        self.inner.is_online(agent)
+    }
+
+    fn send(&self, agent: &AgentId, message: ServerMessage) -> Result<(), DispatchError> {
+        self.inner.send(agent, message)
+    }
+
+    fn request(
+        &self,
+        agent: &AgentId,
+        message: ServerMessage,
+        timeout: Duration,
+    ) -> ReplyFuture<'_> {
+        self.inner.request(agent, message, timeout)
+    }
+
+    fn subscribe(&self) -> broadcast::Receiver<AgentEvent> {
+        self.inner.subscribe()
+    }
+}
+
+/// Deux techniciens ouvrent le bureau de la même machine au même instant : une seule session est
+/// ouverte (un seul `OpenChannel`, donc un seul dialogue de consentement et un seul encodage),
+/// l'autre la rejoint. Déterministe : les deux appels sont retenus ensemble juste avant la
+/// réservation.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn deux_techniciens_simultanes_obtiennent_une_seule_session_de_bureau() {
+    const TECHNICIANS: usize = 2;
+    let fake = FakeHub::new();
+    let agent = AgentId::from_public_key(&[7; 32]);
+    lock(&fake.online).insert(agent);
+    let hub = Arc::new(GatedHub {
+        inner: Arc::clone(&fake),
+        gate: std::sync::Barrier::new(TECHNICIANS),
+        count: TECHNICIANS,
+        calls: std::sync::atomic::AtomicUsize::new(0),
+    });
+    let audit = Arc::new(MemoryAudit::default());
+    let relay = Relay::new(audit, hub, config()).expect("relais");
+    let machine: MachineId = "6f9619ff-8b86-d011-b42d-00c04fc964ff"
+        .parse()
+        .expect("machine");
+    let org = org("org_a");
+    let mut tasks = Vec::new();
+    for i in 0..TECHNICIANS {
+        let relay = relay.clone();
+        let scope = technician(&org, &format!("usr_{i}"));
+        // `is_online` bloque son fil jusqu'à l'arrivée de l'autre : chaque appel a le sien.
+        tasks.push(tokio::task::spawn_blocking(move || {
+            tokio::runtime::Handle::current().block_on(relay.open_or_join_session(
+                &scope,
+                machine,
+                agent,
+                desktop_params(),
+            ))
+        }));
+    }
+    let mut new = Vec::new();
+    let mut joined = Vec::new();
+    for task in tasks {
+        match tokio::time::timeout(STEP, task)
+            .await
+            .expect("ouverture dans le délai")
+            .expect("tâche")
+            .expect("session ouverte ou rejointe")
+        {
+            Opened::New(grant) => new.push(grant.session_id),
+            Opened::Joined(grant) => joined.push(grant.session_id),
+        }
+    }
+    assert_eq!(new.len(), 1, "une seule session ouverte");
+    assert_eq!(joined, vec![new[0]], "l'autre technicien la rejoint");
+    assert_eq!(relay.session_count(), 1);
+    let orders = fake
+        .sent()
+        .into_iter()
+        .filter(|m| matches!(m, ServerMessage::OpenChannel { .. }))
+        .count();
+    assert_eq!(orders, 1, "un seul ordre d'ouverture vers l'agent");
+}
+
+/// La session rejointe donne un jeton spectateur valable pour la même session ; une session d'une
+/// autre nature (terminal) ou d'une autre organisation n'est jamais rejointe.
+#[tokio::test]
+async fn ouvrir_ou_rejoindre_ne_rejoint_que_la_meme_nature_dans_la_meme_organisation() {
+    let fx = fixture();
+    let terminal = fx.open().await;
+    let first = match fx
+        .relay
+        .open_or_join_session(&fx.scope, fx.machine, fx.agent, desktop_params())
+        .await
+        .expect("bureau")
+    {
+        Opened::New(grant) => grant,
+        Opened::Joined(_) => panic!("le terminal ne doit pas être rejoint"),
+    };
+    assert_ne!(first.session_id, terminal.session_id);
+    let second = fx.scope.clone();
+    match fx
+        .relay
+        .open_or_join_session(&second, fx.machine, fx.agent, desktop_params())
+        .await
+        .expect("bureau rejoint")
+    {
+        Opened::Joined(grant) => {
+            assert_eq!(grant.session_id, first.session_id);
+            let viewer = fx.join(grant.session_id, grant.token.expose());
+            fx.wait(grant.session_id, |s| s.viewers == 1).await;
+            drop(viewer);
+        }
+        Opened::New(_) => panic!("la session de bureau ouverte doit être rejointe"),
+    }
+    let other = technician(&org("org_b"), "usr_b");
+    assert!(matches!(
+        fx.relay
+            .open_or_join_session(&other, fx.machine, fx.agent, desktop_params())
+            .await,
+        Ok(Opened::New(_))
+    ));
+    assert_eq!(fx.relay.session_count(), 3);
+}
+
+/// Plafond par organisation : au-delà, `OrgBusy` (rendu 503 `relay_busy` par l'API), sans rien
+/// envoyer à l'agent ; les autres organisations ouvrent encore leurs sessions.
+#[tokio::test]
+async fn une_organisation_ne_peut_pas_epuiser_le_relais_des_autres() {
+    let fx = fixture_with(RelayConfig {
+        max_sessions_per_org: 3,
+        ..config()
+    });
+    for _ in 0..3 {
+        fx.open().await;
+    }
+    let sent = fx.hub.sent().len();
+    let refused = fx
+        .relay
+        .open_session(&fx.scope, fx.machine, fx.agent, terminal())
+        .await;
+    assert!(matches!(refused, Err(RelayError::OrgBusy)), "{refused:?}");
+    let refused = fx
+        .relay
+        .open_or_join_session(&fx.scope, fx.machine, fx.agent, desktop_params())
+        .await;
+    assert!(matches!(refused, Err(RelayError::OrgBusy)), "{refused:?}");
+    assert_eq!(fx.hub.sent().len(), sent, "rien n'est envoyé à l'agent");
+    assert_eq!(fx.relay.session_count(), 3);
+
+    let other = technician(&org("org_b"), "usr_b");
+    fx.relay
+        .open_session(&other, fx.machine, fx.agent, terminal())
+        .await
+        .expect("l'organisation B ouvre encore");
+    assert_eq!(fx.relay.session_count(), 4);
+}

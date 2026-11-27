@@ -94,6 +94,8 @@ pub struct TickReport {
     pub updates_dispatched: u32,
     /// Campagnes de mise à jour arrêtées par leur seuil d'échecs.
     pub campaigns_stopped: u32,
+    /// Campagnes de mise à jour arrivées à échéance (machines non terminées closes).
+    pub campaigns_expired: u32,
 }
 
 /// Le planificateur.
@@ -214,6 +216,7 @@ impl Scheduler {
             Ok(campaigns) => {
                 report.updates_dispatched = campaigns.dispatched;
                 report.campaigns_stopped = campaigns.stopped;
+                report.campaigns_expired = campaigns.expired;
                 report.send_failed += campaigns.send_failed;
                 report.errors += campaigns.errors;
             }
@@ -225,6 +228,7 @@ impl Scheduler {
         if report.dispatched > 0
             || report.updates_dispatched > 0
             || report.campaigns_stopped > 0
+            || report.campaigns_expired > 0
             || report.overdue > 0
             || report.expired > 0
             || report.commands_expired > 0

@@ -648,9 +648,9 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
     lot5_routes(&mut probe, &a, &b, &lot5).await;
 
     // --- Mécanisme 7 : versions d'agent (catalogue de l'instance) et campagnes de B.
-    let (campaign_b, version_b) = agent_update_campaign_of_b(&app, &b).await;
+    let (campaign_b, version_b, release_b) = agent_update_campaign_of_b(&app, &b).await;
     probe.markers.push(campaign_b.to_string());
-    agent_update_routes(&mut probe, &b, campaign_b, &version_b).await;
+    agent_update_routes(&mut probe, &b, campaign_b, &version_b, release_b).await;
 
     // --- Audit (C5) : celui de A, sans rien de B (les marqueurs le vérifient).
     let audit = probe
@@ -687,6 +687,15 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
         .await
         .expect("campagne B");
     assert_eq!(campaign.status, CampaignStatus::Running);
+    let releases = app
+        .db
+        .list_agent_releases(false)
+        .await
+        .expect("versions publiées");
+    assert!(
+        releases.iter().any(|r| r.id.0 == release_b),
+        "la version envoyée par la campagne de B n'est pas retirée"
+    );
 
     // --- Méta-test : chaque route du contrat a été éprouvée.
     let expected = openapi_operations();
@@ -1165,12 +1174,16 @@ async fn lot5_routes(probe: &mut Probe<'_>, a: &Fleet, b: &Fleet, lot5: &Lot5OfB
 
 /// Version publiée (portée système : aucun identifiant d'utilisateur de B dans le catalogue) et
 /// campagne de B sur sa machine.
-async fn agent_update_campaign_of_b(app: &TestApp, b: &Fleet) -> (UpdateCampaignId, String) {
+async fn agent_update_campaign_of_b(
+    app: &TestApp,
+    b: &Fleet,
+) -> (UpdateCampaignId, String, uuid::Uuid) {
     let version = format!(
         "9.0.0-c3h.{}",
         &uuid::Uuid::new_v4().simple().to_string()[..8]
     );
-    app.db
+    let release = app
+        .db
         .publish_agent_release(
             &OrgScope::system_for(b.org.clone(), "c3"),
             NewAgentRelease {
@@ -1198,11 +1211,12 @@ async fn agent_update_campaign_of_b(app: &TestApp, b: &Fleet) -> (UpdateCampaign
                 batch_size: None,
                 failure_threshold_percent: None,
                 rollback_after_secs: None,
+                deadline_hours: None,
             },
         )
         .await
         .expect("campagne B");
-    (campaign.id, version)
+    (campaign.id, version, release.id.0)
 }
 
 async fn agent_update_routes(
@@ -1210,9 +1224,11 @@ async fn agent_update_routes(
     b: &Fleet,
     campaign_b: UpdateCampaignId,
     version_b: &str,
+    release_b: uuid::Uuid,
 ) {
     // Catalogue de l'instance : lisible, sans rien de B (les marqueurs le vérifient). Publier et
-    // retirer sont réservés à l'administrateur de l'instance : 403 pour le propriétaire de A.
+    // retirer sont réservés à l'administrateur de l'instance : 403 pour le propriétaire de A, même
+    // sur la version qu'envoie la campagne de B (le retrait, de portée instance, la clorait).
     probe
         .hit(
             Method::GET,
@@ -1235,7 +1251,7 @@ async fn agent_update_routes(
         .hit(
             Method::DELETE,
             "/agent-releases/{id}",
-            &format!("/agent-releases/{}", uuid::Uuid::new_v4()),
+            &format!("/agent-releases/{release_b}"),
             None,
         )
         .await

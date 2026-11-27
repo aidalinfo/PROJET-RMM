@@ -34,6 +34,9 @@ pub struct RelayConfig {
     pub viewer_grace: Duration,
     /// Sessions ouvertes en même temps, toutes organisations confondues.
     pub max_sessions: usize,
+    /// Sessions ouvertes en même temps par une même organisation (toutes natures confondues) : une
+    /// organisation ne peut pas épuiser à elle seule le relais des autres.
+    pub max_sessions_per_org: usize,
     /// Spectateurs simultanés d'une même session.
     pub max_viewers: usize,
     /// Débit entrant d'une jambe spectateur (frappes, redimensionnements), en octets par seconde.
@@ -56,6 +59,7 @@ impl Default for RelayConfig {
             agent_attach_timeout: Duration::from_secs(30),
             viewer_grace: Duration::from_secs(60),
             max_sessions: 256,
+            max_sessions_per_org: 32,
             max_viewers: 8,
             viewer_bytes_per_sec: 256 * 1024,
             viewer_frames_per_sec: 500,
@@ -91,6 +95,7 @@ impl RelayConfig {
         }
         let counts = [
             ("max_sessions", self.max_sessions),
+            ("max_sessions_per_org", self.max_sessions_per_org),
             ("max_viewers", self.max_viewers),
             ("viewer_backlog", self.viewer_backlog),
         ];
@@ -101,6 +106,12 @@ impl RelayConfig {
                     reason: "de 1 à 65536",
                 });
             }
+        }
+        if self.max_sessions_per_org > self.max_sessions {
+            return Err(ConfigError {
+                name: "max_sessions_per_org",
+                reason: "au plus max_sessions",
+            });
         }
         let rates = [
             ("viewer_bytes_per_sec", self.viewer_bytes_per_sec),
@@ -146,6 +157,15 @@ mod tests {
             },
             RelayConfig {
                 viewer_frames_per_sec: 0,
+                ..base.clone()
+            },
+            RelayConfig {
+                max_sessions_per_org: 0,
+                ..base.clone()
+            },
+            RelayConfig {
+                max_sessions: 16,
+                max_sessions_per_org: 17,
                 ..base.clone()
             },
         ];

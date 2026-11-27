@@ -127,6 +127,7 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
         gateway.hub(),
         RelayConfig {
             agent_leg_url: config.relay_public_url.clone(),
+            max_sessions_per_org: config.relay_max_sessions_per_org,
             ..RelayConfig::default()
         },
     )?;

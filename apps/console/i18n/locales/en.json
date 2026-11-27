@@ -1712,7 +1712,8 @@
       "running": "Running",
       "stopped": "Stopped",
       "completed": "Completed",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "expired": "Expired"
     },
     "targetStatus": {
       "pending": "Pending",
@@ -1775,9 +1776,8 @@
     "retire": {
       "action": "Retire",
       "title": "Retire version {version}?",
-      "description": "The version can no longer be offered by a new campaign. Past campaigns keep their history.",
-      "done": "Version {version} retired",
-      "inUse": "A running campaign still sends this version."
+      "description": "Immediate, for every organisation: machines waiting for or receiving this version are cancelled and its download is refused. A machine already on probation may still switch. Past campaigns keep their history.",
+      "done": "Version {version} retired"
     },
     "form": {
       "subtitle": "A published version, sent in batches; the campaign stops on its own if rejections and rollbacks exceed the threshold.",
@@ -1793,6 +1793,8 @@
       "thresholdHelp": "Above it, the campaign stops (0 to 100).",
       "rollbackAfter": "Rollback delay (s)",
       "rollbackAfterHelp": "Time given to the new agent to connect (30 to 3600).",
+      "deadline": "Deadline (hours)",
+      "deadlineHelp": "Past it, machines not yet updated (offline…) are given up (1 to 2160; 168 = 7 days).",
       "name": "Campaign name",
       "suggestedName": "Agent {version}",
       "submit": "Launch campaign",
@@ -1802,7 +1804,8 @@
         "version": "Choose a published version.",
         "batch": "Batch size: 1 to 1000.",
         "threshold": "Threshold: 0 to 100 %.",
-        "rollback": "Delay: 30 to 3600 seconds."
+        "rollback": "Delay: 30 to 3600 seconds.",
+        "deadline": "Deadline: 1 to 2160 hours."
       }
     },
     "detail": {
@@ -1810,6 +1813,8 @@
       "notFound": "Campaign not found.",
       "target": "Target version",
       "stopped": "Campaign stopped: {reason}",
+      "expired": "Campaign expired: {reason}",
+      "deadline": "Deadline",
       "created": "Created",
       "percent": "{n} %",
       "seconds": "{n} s",

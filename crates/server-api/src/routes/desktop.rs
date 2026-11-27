@@ -2,9 +2,12 @@
 //!
 //! - `POST /machines/{id}/desktop-sessions` : ouvre une session de bureau, ou **rejoint** celle
 //!   déjà ouverte sur la machine (un seul encodage côté agent, quel que soit le nombre de
-//!   techniciens : mécanisme 5). Le mode de consentement (S9) est celui du **groupe** de la machine
-//!   et part avec l'ordre d'ouverture, avec le nom du technicien affiché à l'utilisateur. Machine
-//!   hors ligne : 409 `machine_offline`, rien en file d'attente.
+//!   techniciens : mécanisme 5). Le choix « rejoindre ou ouvrir » est **atomique** dans le relais
+//!   ([`rmm_server_relay::Relay::open_or_join_session`]) : deux techniciens simultanés obtiennent
+//!   la même session (un seul dialogue de consentement, un seul encodage). Le mode de consentement
+//!   (S9) est celui du **groupe** de la machine et part avec l'ordre d'ouverture, avec le nom du
+//!   technicien affiché à l'utilisateur. Machine hors ligne : 409 `machine_offline`, rien en file
+//!   d'attente. Relais saturé, ou plafond de sessions de l'organisation atteint : 503 `relay_busy`.
 //! - `POST /desktop-sessions/{id}/viewers` : un jeton pour un spectateur de plus.
 //! - `GET /desktop-sessions/{id}/viewer` : **jambe spectateur** du relais (WebSocket), derrière la
 //!   même chaîne que le reste de l'API : jeton, organisation, liste d'IP de l'organisation (S14),
@@ -24,6 +27,7 @@ use rmm_protocol::ids::SessionId;
 use rmm_protocol::relay::{ChannelKind, ChannelParams, ConsentMode, DesktopParams};
 use rmm_server_core::MachineId;
 use rmm_server_core::repo::groups::ConsentMode as GroupConsent;
+use rmm_server_relay::Opened;
 use uuid::Uuid;
 
 use super::terminal::{relay_error, require_session, serve_viewer, viewer_access};
@@ -68,21 +72,18 @@ pub(crate) async fn open_desktop_session(
     let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
     require_enabled(&machine)?;
     let group = state.db().get_group(&ctx.scope, machine.group_id).await?;
-    let relay = state.relay();
-    let open = relay.find_open_session(ctx.scope.org_id(), machine.id, ChannelKind::Desktop);
-    let (grant, joined) = match open {
-        Some(session_id) => match relay.grant_viewer(&ctx.scope, session_id) {
-            Ok(grant) => (grant, true),
-            // Fermée entre-temps : on en ouvre une nouvelle.
-            Err(_) => (
-                open_new(&state, &ctx, &machine, group.consent_mode).await?,
-                false,
-            ),
-        },
-        None => (
-            open_new(&state, &ctx, &machine, group.consent_mode).await?,
-            false,
-        ),
+    let params = ChannelParams::Desktop(DesktopParams {
+        consent: consent_for_agent(group.consent_mode),
+        operator_name: ctx.email.clone(),
+    });
+    let opened = state
+        .relay()
+        .open_or_join_session(&ctx.scope, machine.id, machine.agent_id, params)
+        .await
+        .map_err(relay_error)?;
+    let (grant, joined) = match opened {
+        Opened::New(grant) => (grant, false),
+        Opened::Joined(grant) => (grant, true),
     };
     let session = DesktopSessionDto {
         session_id: grant.session_id.0,
@@ -92,23 +93,6 @@ pub(crate) async fn open_desktop_session(
         viewer: viewer_access(grant, RESOURCE),
     };
     Ok((StatusCode::CREATED, Json(session)))
-}
-
-async fn open_new(
-    state: &ApiState,
-    ctx: &crate::auth::Ctx,
-    machine: &rmm_server_core::repo::machines::Machine,
-    consent: GroupConsent,
-) -> Result<rmm_server_relay::ViewerGrant, ApiError> {
-    let params = ChannelParams::Desktop(DesktopParams {
-        consent: consent_for_agent(consent),
-        operator_name: ctx.email.clone(),
-    });
-    state
-        .relay()
-        .open_session(&ctx.scope, machine.id, machine.agent_id, params)
-        .await
-        .map_err(relay_error)
 }
 
 /// Jeton pour un spectateur de plus sur une session de bureau ouverte.

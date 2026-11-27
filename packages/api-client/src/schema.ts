@@ -36,8 +36,11 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Retire une version (administrateur de l'instance, audité : `agent_release.retire`). `409` tant
-         *     qu'une campagne en cours l'envoie encore.
+         * Retire une version (administrateur de l'instance, audité : `agent_release.retire`). **Toujours
+         *     possible** (retrait d'urgence) : les machines qui attendent ou reçoivent ce binaire sont closes
+         *     `cancelled` dans **toutes** les organisations (le catalogue est celui de l'instance), et son
+         *     téléchargement est refusé dès le retrait. Une machine déjà en période d'essai peut encore
+         *     basculer : sa version annoncée fait foi.
          */
         delete: operations["retire_agent_release"];
         options?: never;
@@ -58,7 +61,8 @@ export interface paths {
         /**
          * Lance une campagne de mise à jour sur des machines ou un groupe (audité :
          *     `agent_update.campaign.create`). Le planificateur l'envoie par lots ; il l'arrête si la part de
-         *     refus et de retours arrière dépasse le seuil.
+         *     refus et de retours arrière dépasse le seuil, et la fait expirer à son échéance (`deadline_hours`,
+         *     7 jours par défaut) : les machines non terminées sont alors closes.
          */
         post: operations["create_campaign"];
         delete?: never;
@@ -1112,6 +1116,11 @@ export interface components {
             created_at: string;
             created_by: string;
             /**
+             * Format: date-time
+             * @description Échéance : au-delà, les machines non terminées sont closes et la campagne expire.
+             */
+            deadline_at: string;
+            /**
              * Format: int32
              * @description Seuil d'échecs (%) au-delà duquel la campagne s'arrête.
              */
@@ -1127,6 +1136,7 @@ export interface components {
              */
             rollback_after_secs: number;
             status: components["schemas"]["CampaignStatusDto"];
+            /** @description Cause d'un arrêt (seuil d'échecs) ou d'une expiration (échéance atteinte). */
             stop_reason?: string | null;
             /** Format: uuid */
             target_group_id?: string | null;
@@ -1142,7 +1152,7 @@ export interface components {
             next_offset?: number | null;
         };
         /** @enum {string} */
-        CampaignStatusDto: "running" | "stopped" | "completed" | "cancelled";
+        CampaignStatusDto: "running" | "stopped" | "completed" | "cancelled" | "expired";
         /** @description Machine d'une campagne. */
         CampaignTargetDto: {
             arch?: null | components["schemas"]["ArchDto"];
@@ -1698,6 +1708,13 @@ export interface components {
              * @description Machines mises à jour en même temps (1 à 1000, 10 par défaut).
              */
             batch_size?: number | null;
+            /**
+             * Format: int32
+             * @description Échéance en heures après la création (1 à 2160, soit 90 jours ; 168, soit 7 jours, par
+             *     défaut). À l'échéance, les machines non terminées (hors ligne, par exemple) sont closes et la
+             *     campagne expire.
+             */
+            deadline_hours?: number | null;
             /**
              * Format: int32
              * @description Seuil d'échecs en % (0 à 100, 20 par défaut).
@@ -2281,14 +2298,6 @@ export interface operations {
                 };
             };
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

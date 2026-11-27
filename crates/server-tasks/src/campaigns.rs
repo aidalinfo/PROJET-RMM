@@ -5,7 +5,9 @@
 //! 1. clôt les machines dont l'issue est connue (reconnectée avec la version cible : `succeeded`)
 //!    ou perdue (envoyée depuis plus de deux délais de retour arrière et la marge de résultat, sans
 //!    nouvelle : `failed`) ;
-//! 2. **arrête** la campagne si la part d'échecs (refus, retours arrière, absences de résultat)
+//! 2. fait **expirer** la campagne arrivée à son échéance (`deadline_at`) : ses machines non
+//!    terminées, hors ligne comprises, sont closes et elle passe `expired` ; sinon, **arrête** la
+//!    campagne si la part d'échecs (refus, retours arrière, absences de résultat)
 //!    dépasse son seuil sur au moins un lot ([`exceeds_threshold`]) : les machines en attente sont
 //!    closes, celles en vol vont à leur terme ; ou la clôt si tout est terminé ;
 //! 3. sinon, réserve en base des machines **en ligne**, au plus la taille de lot moins celles déjà
@@ -39,6 +41,8 @@ pub struct CampaignReport {
     pub send_failed: u32,
     /// Campagnes arrêtées par le seuil d'échecs pendant ce passage.
     pub stopped: u32,
+    /// Campagnes arrivées à échéance pendant ce passage.
+    pub expired: u32,
     /// Campagnes dont le passage a échoué (journalisé).
     pub errors: u32,
 }
@@ -108,6 +112,15 @@ async fn tick_campaign(
                 "campagne de mise à jour arrêtée"
             );
             report.stopped += 1;
+            return Ok(());
+        }
+        CampaignStatus::Expired => {
+            tracing::info!(
+                campaign_id = %campaign.id,
+                reason = state.stop_reason.as_deref().unwrap_or_default(),
+                "campagne de mise à jour arrivée à échéance"
+            );
+            report.expired += 1;
             return Ok(());
         }
         CampaignStatus::Completed | CampaignStatus::Cancelled => return Ok(()),
