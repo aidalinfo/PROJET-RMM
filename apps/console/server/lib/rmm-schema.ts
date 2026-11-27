@@ -3,11 +3,17 @@
 //
 // Les tables appartiennent aux migrations Rust. Tant qu'elles n'existent pas dans la base, la console
 // garde ses repli (journal structuré pour l'audit, aucune restriction par organisation) ; dès qu'elles
-// existent, elle les utilise. Détection au premier usage, puis mise en cache.
+// existent, elle les utilise.
+//
+// Détection NON FIGÉE : seule la PRÉSENCE est mémorisée. En compose, la console démarre souvent avant
+// que rmm-server ait appliqué ses migrations ; une absence constatée à ce moment ne doit pas envoyer
+// l'audit au repli pour toute la vie du processus. Tant que la table manque, chaque usage la recherche
+// de nouveau (une requête `to_regclass`, sans accès disque) ; dès qu'elle est là, plus de recherche.
 
 import type { Pool } from 'pg'
 
-// `schema` n'est paramétrable que pour les tests (schéma absent) ; la console utilise toujours `rmm`.
+// `schema` n'est paramétrable que pour les tests (schéma absent, puis créé en cours de vie) ; la console
+// utilise toujours `rmm`. Identifiant interne, jamais une entrée utilisateur : vérifié quand même.
 
 import type { AuditEntry, AuditSink } from './audit'
 import type { OrgIpAllowlist } from './ip-filter'
@@ -17,22 +23,46 @@ async function tableExists(pool: Pool, qualified: string): Promise<boolean> {
   return res.rows[0]?.exists === true
 }
 
+function checkSchema(schema: string): string {
+  if (!/^[a-z_][a-z0-9_]*$/.test(schema)) throw new Error(`nom de schéma invalide : ${schema}`)
+  return schema
+}
+
+/**
+ * Sonde de présence d'une table : mémorise la présence, jamais l'absence (redemandée à chaque appel).
+ * Les appels simultanés partagent la même requête. Une erreur de requête vaut absence (repli).
+ */
+export function presenceProbe(pool: Pool, qualified: string): () => Promise<boolean> {
+  let present = false
+  let pending: Promise<boolean> | null = null
+  return async () => {
+    if (present) return true
+    pending ??= tableExists(pool, qualified)
+      .catch(() => false)
+      .finally(() => {
+        pending = null
+      })
+    present = await pending
+    return present
+  }
+}
+
 /**
  * Audit dans `rmm.audit_log` quand la table existe. Une entrée sans organisation (connexion,
  * mot de passe : actions de compte, hors de toute organisation) n'y a pas sa place (`organization_id`
  * obligatoire, cloisonnement C5) : elle va au puits de repli.
  */
 export function createRmmAuditSink(pool: Pool, fallback: AuditSink, schema = 'rmm'): AuditSink {
-  let available: Promise<boolean> | null = null
+  const table = `${checkSchema(schema)}.audit_log`
+  const available = presenceProbe(pool, table)
   return {
     async record(entry: AuditEntry) {
-      available ??= tableExists(pool, `${schema}.audit_log`).catch(() => false)
-      if (!entry.organizationId || !(await available)) {
+      if (!entry.organizationId || !(await available())) {
         await fallback.record(entry)
         return
       }
       await pool.query(
-        `insert into rmm.audit_log (organization_id, occurred_at, actor_kind, actor_id, action, target_kind, target_id, outcome, source_ip, details)
+        `insert into ${table} (organization_id, occurred_at, actor_kind, actor_id, action, target_kind, target_id, outcome, source_ip, details)
          values ($1, $2, 'user', $3, $4, $5, $6, $7, $8::inet, $9::jsonb)`,
         [
           entry.organizationId,
@@ -52,15 +82,15 @@ export function createRmmAuditSink(pool: Pool, fallback: AuditSink, schema = 'rm
 
 /** Listes d'IP par organisation lues dans `rmm.ip_allowlist_entries` (entrées expirées ignorées). */
 export function createRmmOrgIpAllowlist(pool: Pool, schema = 'rmm'): OrgIpAllowlist & { detect(): Promise<boolean> } {
-  let available: Promise<boolean> | null = null
-  const detect = () => (available ??= tableExists(pool, `${schema}.ip_allowlist_entries`).catch(() => false))
+  const table = `${checkSchema(schema)}.ip_allowlist_entries`
+  const detect = presenceProbe(pool, table)
   return {
     enabled: true,
     detect,
     async allowedCidrs(organizationId) {
       if (!(await detect())) return null
       const res = await pool.query<{ cidr: string }>(
-        `select cidr::text as cidr from rmm.ip_allowlist_entries
+        `select cidr::text as cidr from ${table}
           where organization_id = $1 and (expires_at is null or expires_at > now())`,
         [organizationId],
       )

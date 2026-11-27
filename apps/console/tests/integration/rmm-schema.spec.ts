@@ -43,6 +43,52 @@ describe('schéma rmm absent', () => {
   })
 })
 
+describe('schéma rmm créé APRÈS le démarrage de la console (ordre réel en compose)', () => {
+  const schema = `rmm_tardif_${Date.now().toString(36)}`
+
+  afterAll(async () => {
+    await pool.query(`drop schema if exists ${schema} cascade`)
+  })
+
+  it("l'absence n'est pas figée : dès que les tables existent, audit et liste d'IP les utilisent", async () => {
+    // Instances créées une fois, comme au démarrage du serveur Nitro (server/utils/auth.ts).
+    const fallback = createMemoryAuditSink()
+    const sink = createRmmAuditSink(pool, fallback, schema)
+    const list = createRmmOrgIpAllowlist(pool, schema)
+
+    // 1. Schéma pas encore migré : repli.
+    await sink.record(entry('org-tardive'))
+    expect(fallback.entries).toHaveLength(1)
+    expect(await list.allowedCidrs('org-tardive')).toBeNull()
+    expect(await list.detect()).toBe(false)
+
+    // 2. rmm-server migre (mêmes définitions que la migration 0004, dans un schéma propre au test).
+    await pool.query(`
+      create schema ${schema};
+      create table ${schema}.ip_allowlist_entries (
+        id uuid primary key, organization_id text not null, cidr cidr not null, label text not null,
+        expires_at timestamptz, created_by text not null, created_at timestamptz not null default now());
+      create table ${schema}.audit_log (
+        id bigint generated always as identity primary key, organization_id text not null check (organization_id <> ''),
+        occurred_at timestamptz not null default clock_timestamp(),
+        actor_kind text not null, actor_id text not null, action text not null, target_kind text, target_id text,
+        outcome text not null, source_ip inet, details jsonb not null default '{}'::jsonb);
+      insert into ${schema}.ip_allowlist_entries (id, organization_id, cidr, label, created_by)
+        values (gen_random_uuid(), 'org-tardive', '203.0.113.0/24', 'bureau', 'u1');`)
+
+    // 3. Les MÊMES instances voient maintenant les tables : l'audit va en base, la liste s'applique.
+    await sink.record(entry('org-tardive'))
+    expect(fallback.entries).toHaveLength(1)
+    const rows = await pool.query(`select action, organization_id from ${schema}.audit_log`)
+    expect(rows.rows).toEqual([{ action: 'member.role.update', organization_id: 'org-tardive' }])
+    expect(await list.allowedCidrs('org-tardive')).toEqual(['203.0.113.0/24'])
+
+    // Une entrée de compte (sans organisation) reste au repli : organization_id est obligatoire (C5).
+    await sink.record(entry(null))
+    expect(fallback.entries).toHaveLength(2)
+  })
+})
+
 describe('schéma rmm présent', () => {
   beforeAll(async () => {
     if (await rmmTablesExist()) return
