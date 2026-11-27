@@ -21,7 +21,9 @@ use axum::http::StatusCode;
 use axum::http::header::{AUTHORIZATION, SEC_WEBSOCKET_PROTOCOL, UPGRADE};
 use axum::http::request::Parts;
 use rmm_server_core::ip::client_ip;
-use rmm_server_core::{AuditEvent, Capability, OrgId, OrgRole, OrgScope, Outcome, UserId};
+use rmm_server_core::{
+    AuditEvent, Capability, GlobalRole, OrgId, OrgRole, OrgScope, Outcome, UserId,
+};
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
@@ -33,6 +35,9 @@ use crate::state::ApiState;
 pub struct Ctx {
     pub scope: OrgScope,
     pub role: OrgRole,
+    /// Rôle global (plugin `admin` de Better Auth) : ne donne aucun droit dans l'organisation,
+    /// seulement sur les ressources de l'instance (versions d'agent publiées).
+    pub global_role: GlobalRole,
     pub email: String,
     pub client_ip: IpAddr,
 }
@@ -49,6 +54,23 @@ impl Ctx {
             AuditEvent::new("authz.denied")
                 .outcome(Outcome::Denied)
                 .details(json!({ "capability": crate::dto::CapabilityDto::from(capability) })),
+        )
+        .await;
+        Err(ApiError::forbidden())
+    }
+
+    /// Exige l'administration de l'instance (ressources hors organisation : versions d'agent
+    /// publiées) ; un refus est audité dans l'organisation active.
+    pub async fn require_instance_admin(&self, state: &ApiState) -> Result<(), ApiError> {
+        if self.global_role == GlobalRole::Admin {
+            return Ok(());
+        }
+        audit_denial(
+            state,
+            &self.scope,
+            AuditEvent::new("authz.denied")
+                .outcome(Outcome::Denied)
+                .details(json!({ "capability": "instance_admin" })),
         )
         .await;
         Err(ApiError::forbidden())
@@ -190,6 +212,7 @@ async fn authenticate(parts: &Parts, state: &ApiState) -> Result<Ctx, ApiError> 
     Ok(Ctx {
         scope,
         role,
+        global_role: GlobalRole::from_better_auth(claims.user_role.as_deref()),
         email: claims.email,
         client_ip: ip,
     })

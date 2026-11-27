@@ -451,9 +451,21 @@ impl Session<'_> {
                     .target("machine", self.machine)
                     .outcome(outcome)
                     .details(serde_json::to_value(status).unwrap_or_default());
+                if let Err(error) = db.record_audit(&self.scope, event).await {
+                    tracing::warn!(agent_id = %self.agent, %error, "état de mise à jour non audité");
+                }
+                // Campagne de mise à jour (mécanisme 7) : avant la diffusion, comme les
+                // résultats de déploiement.
                 (
                     "état de mise à jour",
-                    db.record_audit(&self.scope, event).await,
+                    db.record_agent_update_status(
+                        &self.scope,
+                        self.machine,
+                        status,
+                        OffsetDateTime::now_utc(),
+                    )
+                    .await
+                    .map(|_| ()),
                 )
             }
             // Résultats de déploiement : enregistrés ici, avant la diffusion, pour qu'un abonné en
@@ -472,13 +484,25 @@ impl Session<'_> {
                     message = %error.message,
                     "erreur rapportée par l'agent"
                 );
-                if !matches!(correlation, Correlation::Deployment(_)) {
-                    return;
+                match correlation {
+                    Correlation::Deployment(_) => (
+                        "refus de déploiement",
+                        self.record_deployment(message).await,
+                    ),
+                    Correlation::Update(version) => (
+                        "refus de mise à jour",
+                        db.record_agent_update_error(
+                            &self.scope,
+                            self.machine,
+                            version,
+                            error,
+                            OffsetDateTime::now_utc(),
+                        )
+                        .await
+                        .map(|_| ()),
+                    ),
+                    _ => return,
                 }
-                (
-                    "refus de déploiement",
-                    self.record_deployment(message).await,
-                )
             }
             AgentMessage::Unknown => {
                 tracing::debug!(agent_id = %self.agent, "message d'agent inconnu ignoré");

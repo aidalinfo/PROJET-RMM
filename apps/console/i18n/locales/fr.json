@@ -45,7 +45,8 @@
     "eventLogs": "Journaux Windows",
     "packages": "Paquets",
     "deployments": "Déploiements",
-    "maintenance": "Fenêtres de maintenance"
+    "maintenance": "Fenêtres de maintenance",
+    "agentUpdates": "Mises à jour de l’agent"
   },
   "header": {
     "language": "Changer de langue",
@@ -1333,7 +1334,8 @@
       "label": "Rubriques des paquets",
       "packages": "Paquets",
       "deployments": "Déploiements",
-      "windows": "Fenêtres de maintenance"
+      "windows": "Fenêtres de maintenance",
+      "agentUpdates": "Mises à jour de l’agent"
     },
     "columns": {
       "name": "Nom",
@@ -1689,6 +1691,146 @@
     },
     "errors": {
       "agent": "L’agent n’a pas pu interroger Windows Update sur ce poste."
+    }
+  },
+  "agentUpdates": {
+    "title": "Mises à jour de l’agent",
+    "subtitle": "Campagnes de mise à jour des agents par lots, avec vérification du binaire et retour arrière automatique.",
+    "new": "Nouvelle campagne",
+    "campaigns": "Campagnes",
+    "empty": "Aucune campagne de mise à jour pour l’instant.",
+    "loadError": "Chargement impossible.",
+    "progressText": "{done} réussie(s), {failed} en échec sur {total}",
+    "columns": {
+      "name": "Nom",
+      "version": "Version",
+      "status": "État",
+      "progress": "Avancement",
+      "created": "Créée le"
+    },
+    "status": {
+      "running": "En cours",
+      "stopped": "Arrêtée",
+      "completed": "Terminée",
+      "cancelled": "Annulée"
+    },
+    "targetStatus": {
+      "pending": "En attente",
+      "sent": "Ordre envoyé",
+      "downloading": "Téléchargement",
+      "verified": "En essai",
+      "succeeded": "Réussie",
+      "rejected": "Refusée",
+      "rolled_back": "Retour arrière",
+      "unsupported": "Non prise en charge",
+      "failed": "Échec",
+      "skipped": "Déjà à jour",
+      "cancelled": "Annulée"
+    },
+    "os": {
+      "windows": "Windows",
+      "linux": "Linux",
+      "macos": "macOS"
+    },
+    "arch": {
+      "x86_64": "x86_64",
+      "aarch64": "aarch64 (ARM64)"
+    },
+    "releases": {
+      "title": "Versions d’agent publiées",
+      "subtitle": "Catalogue de l’instance : les mêmes binaires pour toutes les organisations. Taille et empreinte SHA-256 vérifiées par l’agent avant toute bascule.",
+      "version": "Version",
+      "os": "Système",
+      "arch": "Architecture",
+      "size": "Taille",
+      "sha256": "SHA-256",
+      "published": "Publiée le",
+      "empty": "Aucune version publiée.",
+      "loadError": "Versions publiées indisponibles."
+    },
+    "publish": {
+      "action": "Publier une version",
+      "title": "Publier une version d’agent",
+      "description": "Réservé à l’administrateur de l’instance. Le serveur calcule la taille et l’empreinte du binaire.",
+      "version": "Version",
+      "versionHelp": "Lettres, chiffres, « . », « - », « + », « _ » ; 64 caractères au plus.",
+      "notes": "Notes de version",
+      "choose": "Choisir le binaire",
+      "change": "Changer de fichier",
+      "submit": "Publier",
+      "progress": "Envoi : {percent} %",
+      "done": "Version {version} publiée",
+      "errors": {
+        "version": "Version invalide.",
+        "file": "Choisissez le binaire à publier.",
+        "network": "Envoi interrompu : vérifiez la connexion.",
+        "forbidden": "Réservé à l’administrateur de l’instance.",
+        "exists": "Cette version est déjà publiée pour ce système et cette architecture.",
+        "tooLarge": "Fichier trop volumineux.",
+        "unavailable": "Dépôt des binaires non configuré sur ce serveur.",
+        "invalid": "Publication refusée : paramètres ou fichier invalides.",
+        "generic": "Publication impossible."
+      }
+    },
+    "retire": {
+      "action": "Retirer",
+      "title": "Retirer la version {version} ?",
+      "description": "La version ne pourra plus être proposée par une nouvelle campagne. Les campagnes passées gardent leur historique.",
+      "done": "Version {version} retirée",
+      "inUse": "Une campagne en cours envoie encore cette version."
+    },
+    "form": {
+      "subtitle": "Une version publiée, envoyée par lots ; la campagne s’arrête seule si les refus et retours arrière dépassent le seuil.",
+      "forbidden": "Votre rôle ne permet pas de lancer une campagne de mise à jour.",
+      "version": "Version cible",
+      "chooseVersion": "Choisir une version",
+      "noRelease": "Aucune version publiée : l’administrateur de l’instance doit d’abord en publier une.",
+      "coverage": "Binaires publiés pour : {systems}",
+      "targetHelp": "Chaque machine reçoit le binaire de son système et de son architecture ; celles déjà à jour sont sautées.",
+      "batchSize": "Taille de lot",
+      "batchSizeHelp": "Machines mises à jour en même temps (1 à 1000).",
+      "threshold": "Seuil d’échecs (%)",
+      "thresholdHelp": "Au-delà, la campagne s’arrête (0 à 100).",
+      "rollbackAfter": "Délai de retour arrière (s)",
+      "rollbackAfterHelp": "Temps laissé au nouvel agent pour se connecter (30 à 3600).",
+      "name": "Nom de la campagne",
+      "suggestedName": "Agent {version}",
+      "submit": "Lancer la campagne",
+      "created": "Campagne « {name} » lancée",
+      "problems": {
+        "name": "Donnez un nom à la campagne.",
+        "version": "Choisissez une version publiée.",
+        "batch": "Taille de lot : de 1 à 1000.",
+        "threshold": "Seuil : de 0 à 100 %.",
+        "rollback": "Délai : de 30 à 3600 secondes."
+      }
+    },
+    "detail": {
+      "title": "Campagne de mise à jour",
+      "notFound": "Campagne introuvable.",
+      "target": "Version cible",
+      "stopped": "Campagne arrêtée : {reason}",
+      "created": "Créée le",
+      "percent": "{n} %",
+      "seconds": "{n} s",
+      "total": "{n} machine(s)",
+      "machines": "Machines",
+      "inFlight": "En cours"
+    },
+    "targets": {
+      "machine": "Machine",
+      "os": "Système",
+      "from": "Version de départ",
+      "current": "Version actuelle",
+      "status": "État",
+      "date": "Dernier changement",
+      "empty": "Aucune machine."
+    },
+    "cancel": {
+      "action": "Annuler la campagne",
+      "title": "Annuler la campagne ?",
+      "description": "Les machines en attente ne seront pas mises à jour ; celles en cours iront à leur terme.",
+      "done": "Campagne annulée"
     }
   }
 }

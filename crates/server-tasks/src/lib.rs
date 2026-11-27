@@ -9,10 +9,13 @@
 //!   explicite), respecte la simultanéité par déploiement et un plafond global, envoie les ordres
 //!   par l'[`rmm_server_core::AgentHub`], consomme les résultats et met l'état à jour. Tout l'état
 //!   est en base : un redémarrage reprend sans double envoi. Horloge injectable ([`Clock`]).
+//! - [`campaigns`] : déploiement progressif des mises à jour d'agent (mécanisme 7), dans le même
+//!   passage que les déploiements : lots, arrêt automatique sur taux d'échecs.
 //! - [`download`] : `GET /packages/{déploiement}/{machine}/{jeton}`, routeur servi par l'écouteur
 //!   agents (plan agent) ; jeton à durée courte lié à la cible, reprise (`Range`), débit global
 //!   limité ([`throttle::Throttle`]).
 
+pub mod campaigns;
 pub mod download;
 pub mod scheduler;
 pub mod throttle;

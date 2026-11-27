@@ -33,7 +33,10 @@ pub fn package_file_lock_key(sha256: &[u8; 32]) -> (i32, i32) {
 
 /// Prend, dans la transaction, le verrou du fichier de contenu `sha256` : il sérialise le dépôt
 /// d'une version qui cite ce contenu et la suppression du fichier devenu orphelin.
-async fn lock_package_file(conn: &mut sqlx::PgConnection, sha256: &[u8; 32]) -> Result<()> {
+pub(crate) async fn lock_package_file(
+    conn: &mut sqlx::PgConnection,
+    sha256: &[u8; 32],
+) -> Result<()> {
     let (space, key) = package_file_lock_key(sha256);
     sqlx::query("SELECT pg_advisory_xact_lock($1, $2)")
         .bind(space)
@@ -795,14 +798,16 @@ impl Database {
     }
 }
 
-/// Le contenu `sha256` est-il cité par une version au dépôt ou un déploiement actif, toutes
-/// organisations confondues ?
+/// Le contenu `sha256` est-il cité par une version au dépôt, un déploiement actif ou une version
+/// d'agent publiée (mécanisme 7), toutes organisations confondues ?
 async fn file_in_use(conn: &mut sqlx::PgConnection, sha256: &[u8; 32]) -> Result<bool> {
     let used: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM rmm.package_versions \
                         WHERE sha256 = $1 AND retired_at IS NULL) \
              OR EXISTS (SELECT 1 FROM rmm.deployments \
-                        WHERE package_sha256 = $1 AND status IN ('scheduled', 'running'))",
+                        WHERE package_sha256 = $1 AND status IN ('scheduled', 'running')) \
+             OR EXISTS (SELECT 1 FROM rmm.agent_releases \
+                        WHERE sha256 = $1 AND retired_at IS NULL)",
     )
     .bind(sha256.as_slice())
     .fetch_one(conn)

@@ -12,10 +12,15 @@ use std::net::IpAddr;
 
 use common::*;
 use rmm_protocol::command::{CommandFinished, CommandStatus, ExecContext, OutputStream, Shell};
+use rmm_protocol::handshake::{Arch, OsFamily};
 use rmm_protocol::ids::{AgentId, DeploymentId};
 use rmm_protocol::messages::AgentMessage;
 use rmm_protocol::package::{InstallStatus, PackageResult, WindowsUpdate};
+use rmm_protocol::update::{UpdateState, UpdateStatus};
 use rmm_server_core::ip::IpDecision;
+use rmm_server_core::repo::agent_updates::{
+    CampaignStatus, CampaignTargets, NewAgentRelease, NewCampaign, UpdateTargetStatus,
+};
 use rmm_server_core::repo::commands::{NewCommandJob, ResultStatus};
 use rmm_server_core::repo::deployments::{
     DeploymentPayload, DeploymentTargets, NewDeployment, TargetClaim, TargetOutcome, TargetStatus,
@@ -32,13 +37,15 @@ use rmm_server_core::repo::scripts::{NewScript, ScriptUpdate};
 use rmm_server_core::store::StoredFile;
 use rmm_server_core::{
     AuditEvent, Database, MachineId, MaintenanceWindowId, OrgRole, OrgScope, PackageId,
-    PackageVersionId, PageRequest,
+    PackageVersionId, PageRequest, UpdateCampaignId,
 };
 use time::{Duration, OffsetDateTime};
 
 /// Tables couvertes par le test C3. Le méta-test exige que ce soit exactement les tables du schéma
 /// `rmm` qui portent `organization_id`.
-const C3_TABLES: [&str; 17] = [
+const C3_TABLES: [&str; 19] = [
+    "agent_update_campaigns",
+    "agent_update_targets",
     "audit_log",
     "command_jobs",
     "command_results",
@@ -57,6 +64,11 @@ const C3_TABLES: [&str; 17] = [
     "packages",
     "scripts",
 ];
+
+/// Tables du schéma `rmm` sans `organization_id`, par construction : catalogue de l'instance.
+/// - `agent_releases` : versions d'agent publiées (mécanisme 7), les mêmes binaires pour toutes les
+///   organisations ; publication et retrait réservés à l'administrateur de l'instance.
+const INSTANCE_TABLES: [&str; 1] = ["agent_releases"];
 
 fn page() -> PageRequest {
     PageRequest::first(200)
@@ -438,6 +450,17 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
     )
     .await;
 
+    // --- Mécanisme 7 : campagnes de mise à jour des agents et leurs cibles.
+    let (campaign_b, version_b) = agent_update_campaign_of_b(&db, &b, machine_b).await;
+    agent_updates_a_reach_nothing_of_b(
+        &db,
+        (&a, &agent_a.scope),
+        (machine_a, machine_b),
+        (campaign_b, &version_b),
+        &mut covered,
+    )
+    .await;
+
     // --- audit_log (C5) : A ne voit aucune entrée de B, même celles qui citent ses ressources.
     db.record_audit(&b, AuditEvent::new("test.b_only"))
         .await
@@ -457,6 +480,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         lot5_b.version.to_string(),
         lot5_b.window.to_string(),
         lot5_b.deployment.to_string(),
+        campaign_b.to_string(),
     ];
     assert!(
         audit_a
@@ -509,6 +533,17 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
     // Un utilisateur de A, quel que soit son rôle, n'a pas plus d'accès : le cloisonnement ne dépend
     // pas des droits.
     lot5_b_is_intact(&db, &b, machine_b, &lot5_b).await;
+    let campaign = db
+        .get_agent_update_campaign(&b, campaign_b)
+        .await
+        .expect("campagne B");
+    assert_eq!(campaign.status, CampaignStatus::Running);
+    let targets = db
+        .list_agent_update_targets(&b, campaign_b)
+        .await
+        .expect("cibles B");
+    assert_eq!(targets.len(), 1);
+    assert_eq!(targets[0].status, UpdateTargetStatus::Pending);
     let admin_a = user_scope(&org_a, OrgRole::Admin);
     assert_not_found(
         db.get_machine(&admin_a, machine_b).await,
@@ -537,8 +572,16 @@ async fn c3_meta_toute_table_avec_organization_id_est_couverte_par_le_test() {
         "une table du schéma rmm porte organization_id sans être couverte par C3 (ou l'inverse) : \
          ajoutez-la au test c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b"
     );
-    // Et aucune table du schéma n'échappe au cloisonnement.
-    let all = db.schema_tables().await.expect("pg_tables");
+    // Et aucune table du schéma n'échappe au cloisonnement, hors les tables de l'INSTANCE
+    // déclarées ici une à une (aucune donnée d'organisation, écriture réservée à l'administrateur
+    // de l'instance, couverte par les tests de droits de l'API).
+    let all: Vec<String> = db
+        .schema_tables()
+        .await
+        .expect("pg_tables")
+        .into_iter()
+        .filter(|table| !INSTANCE_TABLES.contains(&table.as_str()))
+        .collect();
     assert_eq!(
         all, scoped,
         "une table du schéma rmm n'a pas de colonne organization_id"
@@ -1007,4 +1050,138 @@ async fn lot5_b_is_intact(db: &Database, b: &OrgScope, machine_b: MachineId, res
             .items
             .is_empty()
     );
+}
+
+/// Campagne de mise à jour dans B, sur sa machine (Windows x86_64, agent 0.1.0), vers une version
+/// publiée pour l'occasion (nom unique : le catalogue est partagé par les tests).
+async fn agent_update_campaign_of_b(
+    db: &Database,
+    b: &OrgScope,
+    machine_b: MachineId,
+) -> (UpdateCampaignId, String) {
+    let version = format!(
+        "9.0.0-c3.{}",
+        &uuid::Uuid::new_v4().simple().to_string()[..8]
+    );
+    db.publish_agent_release(
+        b,
+        NewAgentRelease {
+            version: version.clone(),
+            os_family: OsFamily::Windows,
+            arch: Arch::X86_64,
+            file_name: "rmm-agent.exe".into(),
+            notes: String::new(),
+        },
+        StoredFile {
+            sha256: [0xc3; 32],
+            size: 10,
+        },
+    )
+    .await
+    .expect("version publiée");
+    let campaign = db
+        .create_agent_update_campaign(
+            b,
+            NewCampaign {
+                name: "Campagne Bravo".into(),
+                version: version.clone(),
+                targets: CampaignTargets::Machines(vec![machine_b]),
+                batch_size: None,
+                failure_threshold_percent: None,
+                rollback_after_secs: None,
+            },
+        )
+        .await
+        .expect("campagne B");
+    (campaign.id, version)
+}
+
+/// Avec la portée de A (propriétaire, agent, système du planificateur), aucune lecture, liste,
+/// écriture ni réservation n'atteint la campagne de B ou ses cibles.
+async fn agent_updates_a_reach_nothing_of_b(
+    db: &Database,
+    (a, agent_a): (&OrgScope, &OrgScope),
+    (machine_a, machine_b): (MachineId, MachineId),
+    (campaign_b, version_b): (UpdateCampaignId, &str),
+    covered: &mut BTreeSet<&'static str>,
+) {
+    let now = OffsetDateTime::now_utc();
+    let system_a = OrgScope::system_for(a.org_id().clone(), "c3");
+
+    // --- agent_update_campaigns
+    assert_not_found(
+        db.get_agent_update_campaign(a, campaign_b).await,
+        "get_agent_update_campaign",
+    );
+    assert_not_found(
+        db.cancel_agent_update_campaign(a, campaign_b).await,
+        "cancel_agent_update_campaign",
+    );
+    assert_not_found(
+        db.evaluate_campaign(&system_a, campaign_b, now).await,
+        "evaluate_campaign",
+    );
+    let listed = db
+        .list_agent_update_campaigns(a, page())
+        .await
+        .expect("campagnes A");
+    assert!(listed.items.iter().all(|c| c.id != campaign_b));
+    // Une campagne de A ne peut pas viser la machine de B (la version, elle, est de l'instance).
+    assert_not_found(
+        db.create_agent_update_campaign(
+            a,
+            NewCampaign {
+                name: "pirate".into(),
+                version: version_b.to_owned(),
+                targets: CampaignTargets::Machines(vec![machine_a, machine_b]),
+                batch_size: None,
+                failure_threshold_percent: None,
+                rollback_after_secs: None,
+            },
+        )
+        .await,
+        "create_agent_update_campaign (machine de B)",
+    );
+    covered.insert("agent_update_campaigns");
+
+    // --- agent_update_targets
+    assert_not_found(
+        db.list_agent_update_targets(a, campaign_b).await,
+        "list_agent_update_targets",
+    );
+    assert!(
+        db.campaign_candidates(&system_a, campaign_b)
+            .await
+            .expect("candidats")
+            .is_empty()
+    );
+    assert_not_found(
+        db.claim_update_targets(&system_a, campaign_b, &[(machine_b, [7; 32])], now, now)
+            .await,
+        "claim_update_targets",
+    );
+    db.release_update_target(&system_a, campaign_b, machine_b)
+        .await
+        .expect("remise en attente sans effet");
+    assert_eq!(
+        db.close_campaign_targets(&system_a, campaign_b, now, now + Duration::days(1))
+            .await
+            .expect("clôture sans effet"),
+        0
+    );
+    // L'agent de A qui rapporterait pour la machine de B ne change rien.
+    let downloading = UpdateStatus {
+        version: version_b.to_owned(),
+        state: UpdateState::Downloading,
+    };
+    assert!(
+        !db.record_agent_update_status(agent_a, machine_b, &downloading, now)
+            .await
+            .expect("état")
+    );
+    assert_not_found(
+        db.release_grant(campaign_b, machine_b, &[7; 32], now).await,
+        "release_grant (jeton inconnu)",
+    );
+    covered.insert("agent_update_targets");
 }

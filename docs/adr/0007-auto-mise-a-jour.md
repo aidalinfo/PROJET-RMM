@@ -111,9 +111,20 @@ est lancé de la même façon en essai et en service (`run`), ce résidu n'exist
   `agent-windows-host`). La recette sur VM (procédure dans `docs/exploitation/binaires-agent.md`) reste
   à jouer : publication d'une version N+1, mise à jour, provocation d'un retour arrière.
 
+## Côté serveur
+
+Publication des versions (catalogue de l'instance, `rmm.agent_releases`, réservé à l'administrateur de
+l'instance), campagnes par organisation (`rmm.agent_update_campaigns`, `rmm.agent_update_targets`,
+couvertes par C3), déploiement progressif par le planificateur (`crates/server-tasks/src/campaigns.rs` :
+au plus `batch_size` machines en vol, arrêt automatique quand `échecs × 100 > seuil × max(terminées,
+min(lot, tentées))`), binaire servi par l'écouteur agents (`/packages/agent/{campagne}/{machine}/{jeton}`,
+jeton lié à la cible). L'état rapporté par l'agent est enregistré par la passerelle **avant** sa
+diffusion ; le succès est la reconnexion en version cible. Test de bout en bout :
+`crates/server/tests/agent_update_e2e.rs` (succès, binaire altéré refusé, retour arrière rapporté et
+campagne arrêtée).
+
 ## Ce qui reste à prouver
 
 - Sur Windows réel : que la relance du SCM par les actions de récupération prend bien en compte le
   nouveau chemin du binaire, et que l'objet de travail emporte l'assistant de bureau d'un candidat.
-- Côté serveur (tâche suivante) : publication des versions, envoi de `UpdateAgent`, déploiement
-  progressif et arrêt d'une campagne sur taux de `RolledBack` / `Rejected`.
+  Procédure : `docs/exploitation/binaires-agent.md` §6.

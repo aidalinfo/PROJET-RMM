@@ -2,6 +2,108 @@
 // Régénérer : pnpm --filter @rmm/api-client generate
 
 export interface paths {
+    "/agent-releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Versions d'agent publiées, les plus récentes d'abord. */
+        get: operations["list_agent_releases"];
+        /**
+         * Publie une version d'agent pour un système et une architecture (administrateur de l'instance,
+         *     audité : `agent_release.publish`). Le binaire est le corps, **en flux**
+         *     (`application/octet-stream`). `409` si cette version est déjà publiée pour ce système et cette
+         *     architecture ; `413` au-delà de la taille maximale d'un fichier du dépôt.
+         */
+        put: operations["publish_agent_release"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent-releases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Retire une version (administrateur de l'instance, audité : `agent_release.retire`). `409` tant
+         *     qu'une campagne en cours l'envoie encore.
+         */
+        delete: operations["retire_agent_release"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent-update-campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Campagnes de mise à jour de l'organisation, de la plus récente à la plus ancienne. */
+        get: operations["list_campaigns"];
+        put?: never;
+        /**
+         * Lance une campagne de mise à jour sur des machines ou un groupe (audité :
+         *     `agent_update.campaign.create`). Le planificateur l'envoie par lots ; il l'arrête si la part de
+         *     refus et de retours arrière dépasse le seuil.
+         */
+        post: operations["create_campaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent-update-campaigns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Une campagne et l'état de chacune de ses machines. */
+        get: operations["get_campaign"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent-update-campaigns/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Annule une campagne en cours (audité : `agent_update.campaign.cancel`). Les machines en
+         *     attente sont closes ; celles dont la mise à jour est en cours vont à leur terme.
+         */
+        post: operations["cancel_campaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit": {
         parameters: {
             query?: never;
@@ -913,6 +1015,35 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Version d'agent publiée pour un système et une architecture. */
+        AgentReleaseDto: {
+            arch: components["schemas"]["ArchDto"];
+            file_name: string;
+            /** Format: uuid */
+            id: string;
+            notes: string;
+            os_family: components["schemas"]["OsFamilyDto"];
+            /** Format: date-time */
+            published_at: string;
+            /** Format: date-time */
+            retired_at?: string | null;
+            /**
+             * @description SHA-256 du binaire, calculé par le serveur (hexadécimal) : l'agent le vérifie avant toute
+             *     bascule.
+             */
+            sha256: string;
+            /** Format: int64 */
+            size_bytes: number;
+            version: string;
+        };
+        /**
+         * Format: binary
+         * @description Corps de la publication : le binaire, en flux (`application/octet-stream`).
+         */
+        AgentReleaseFileBody: string;
+        AgentReleaseListDto: {
+            items: components["schemas"]["AgentReleaseDto"][];
+        };
         /** @enum {string} */
         ArchDto: "x86_64" | "aarch64";
         /** @description Entrée du journal d'audit. */
@@ -938,6 +1069,102 @@ export interface components {
              * @description Décalage de la page suivante, absent sur la dernière page.
              */
             next_offset?: number | null;
+        };
+        /** @description Décompte des machines d'une campagne. */
+        CampaignCountsDto: {
+            /** Format: int32 */
+            cancelled: number;
+            /** Format: int32 */
+            failed: number;
+            /**
+             * Format: int32
+             * @description Ordre envoyé, téléchargement ou période d'essai en cours.
+             */
+            in_flight: number;
+            /** Format: int32 */
+            pending: number;
+            /** Format: int32 */
+            rejected: number;
+            /** Format: int32 */
+            rolled_back: number;
+            /** Format: int32 */
+            skipped: number;
+            /** Format: int32 */
+            succeeded: number;
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            unsupported: number;
+        };
+        /** @description Campagne et ses machines. */
+        CampaignDetailDto: {
+            campaign: components["schemas"]["CampaignDto"];
+            targets: components["schemas"]["CampaignTargetDto"][];
+        };
+        CampaignDto: {
+            /**
+             * Format: int32
+             * @description Machines mises à jour en même temps, au plus.
+             */
+            batch_size: number;
+            counts: components["schemas"]["CampaignCountsDto"];
+            /** Format: date-time */
+            created_at: string;
+            created_by: string;
+            /**
+             * Format: int32
+             * @description Seuil d'échecs (%) au-delà duquel la campagne s'arrête.
+             */
+            failure_threshold_percent: number;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * Format: int32
+             * @description Délai accordé au nouvel agent pour se connecter avant le retour arrière.
+             */
+            rollback_after_secs: number;
+            status: components["schemas"]["CampaignStatusDto"];
+            stop_reason?: string | null;
+            /** Format: uuid */
+            target_group_id?: string | null;
+            /** @description Version cible. */
+            version: string;
+        };
+        CampaignPageDto: {
+            items: components["schemas"]["CampaignDto"][];
+            /**
+             * Format: int64
+             * @description Décalage de la page suivante, absent sur la dernière page.
+             */
+            next_offset?: number | null;
+        };
+        /** @enum {string} */
+        CampaignStatusDto: "running" | "stopped" | "completed" | "cancelled";
+        /** @description Machine d'une campagne. */
+        CampaignTargetDto: {
+            arch?: null | components["schemas"]["ArchDto"];
+            /** @description Version annoncée par l'agent à sa dernière connexion. */
+            current_version: string;
+            /** Format: date-time */
+            dispatched_at?: string | null;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** @description Version de l'agent à la création de la campagne. */
+            from_version?: string | null;
+            hostname: string;
+            /** Format: uuid */
+            machine_id: string;
+            os_family?: null | components["schemas"]["OsFamilyDto"];
+            /** @description Cause d'un refus, d'un retour arrière ou d'un échec, telle que rapportée. */
+            reason?: string | null;
+            /** Format: uuid */
+            release_id?: string | null;
+            status: components["schemas"]["UpdateTargetStatusDto"];
+            /** Format: date-time */
+            updated_at?: string | null;
         };
         /** @description Machines à qui l'annulation a été envoyée. */
         CancelledExecutionDto: {
@@ -1445,6 +1672,11 @@ export interface components {
             /** @description IP du client telle que l'établit le serveur (proxys de confiance seulement). */
             client_ip: string;
             email: string;
+            /**
+             * @description Administrateur de l'instance (publication des versions d'agent) ; ne donne aucun droit
+             *     dans l'organisation.
+             */
+            instance_admin: boolean;
             organization_id: string;
             role: components["schemas"]["RoleDto"];
             user_id: string;
@@ -1458,6 +1690,30 @@ export interface components {
             addresses: string[];
             mac_address?: string | null;
             name: string;
+        };
+        /** @description Nouvelle campagne : une version publiée, sur des machines ou un groupe. */
+        NewCampaignDto: {
+            /**
+             * Format: int32
+             * @description Machines mises à jour en même temps (1 à 1000, 10 par défaut).
+             */
+            batch_size?: number | null;
+            /**
+             * Format: int32
+             * @description Seuil d'échecs en % (0 à 100, 20 par défaut).
+             */
+            failure_threshold_percent?: number | null;
+            /** Format: uuid */
+            group_id?: string | null;
+            machine_ids?: string[] | null;
+            name: string;
+            /**
+             * Format: int32
+             * @description Délai de retour arrière en secondes (30 à 3600, 300 par défaut).
+             */
+            rollback_after_secs?: number | null;
+            /** @description Version cible (au moins un binaire publié). */
+            version: string;
         };
         /**
          * @description Déploiement d'un paquet. Cible : `machine_ids` **ou** `group_id` (machines actives du groupe à
@@ -1844,6 +2100,8 @@ export interface components {
         };
         /** @enum {string} */
         TokenStateDto: "active" | "expired" | "exhausted" | "revoked";
+        /** @enum {string} */
+        UpdateTargetStatusDto: "pending" | "sent" | "downloading" | "verified" | "succeeded" | "rejected" | "rolled_back" | "unsupported" | "failed" | "skipped" | "cancelled";
         /**
          * @description Accès d'un spectateur à une session : de quoi ouvrir la jambe spectateur du relais.
          *
@@ -1896,6 +2154,310 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_agent_releases: {
+        parameters: {
+            query?: {
+                /** @description Inclure les versions retirées. */
+                include_retired?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentReleaseListDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    publish_agent_release: {
+        parameters: {
+            query: {
+                version: string;
+                os_family: components["schemas"]["OsFamilyDto"];
+                arch: components["schemas"]["ArchDto"];
+                /** @description Nom d'origine du fichier (`rmm-agent.exe`, `rmm-agent`). */
+                file_name: string;
+                /** @description Notes de version (2000 caractères au plus). */
+                notes?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": components["schemas"]["AgentReleaseFileBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentReleaseDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    retire_agent_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_campaigns: {
+        parameters: {
+            query?: {
+                /** @description 1 à 200, 50 par défaut. */
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignPageDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCampaignDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignDetailDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    cancel_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_audit: {
         parameters: {
             query?: {

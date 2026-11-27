@@ -20,9 +20,13 @@ use http_body_util::BodyExt;
 use rmm_protocol::command::{
     CommandFinished, CommandOutput, CommandStatus, ExecContext, OutputStream, Shell,
 };
+use rmm_protocol::handshake::{Arch, OsFamily};
 use rmm_protocol::ids::JobId;
 use rmm_protocol::messages::AgentMessage;
 use rmm_server_core::AgentEvent;
+use rmm_server_core::repo::agent_updates::{
+    CampaignStatus, CampaignTargets, NewAgentRelease, NewCampaign,
+};
 use rmm_server_core::repo::commands::NewCommandJob;
 use rmm_server_core::repo::deployments::{DeploymentPayload, DeploymentTargets, NewDeployment};
 use rmm_server_core::repo::enrollment::NewEnrollmentToken;
@@ -31,6 +35,7 @@ use rmm_server_core::repo::maintenance::{NewMaintenanceWindow, WindowRule};
 use rmm_server_core::repo::packages::{NewPackage, NewPackageVersion, PackageKind};
 use rmm_server_core::repo::scripts::NewScript;
 use rmm_server_core::store::StoredFile;
+use rmm_server_core::{OrgScope, UpdateCampaignId};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
@@ -642,6 +647,11 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
     probe.markers.extend(lot5.markers());
     lot5_routes(&mut probe, &a, &b, &lot5).await;
 
+    // --- Mécanisme 7 : versions d'agent (catalogue de l'instance) et campagnes de B.
+    let (campaign_b, version_b) = agent_update_campaign_of_b(&app, &b).await;
+    probe.markers.push(campaign_b.to_string());
+    agent_update_routes(&mut probe, &b, campaign_b, &version_b).await;
+
     // --- Audit (C5) : celui de A, sans rien de B (les marqueurs le vérifient).
     let audit = probe
         .hit(Method::GET, "/audit", "/audit?limit=200", None)
@@ -671,6 +681,12 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
     app.db.get_ip_entry(&b.scope, ib).await.expect("IP B");
     app.db.get_group(&b.scope, gb).await.expect("groupe B");
     lot5.is_intact(&app, &b).await;
+    let campaign = app
+        .db
+        .get_agent_update_campaign(&b.scope, campaign_b)
+        .await
+        .expect("campagne B");
+    assert_eq!(campaign.status, CampaignStatus::Running);
 
     // --- Méta-test : chaque route du contrat a été éprouvée.
     let expected = openapi_operations();
@@ -1144,5 +1160,127 @@ async fn lot5_routes(probe: &mut Probe<'_>, a: &Fleet, b: &Fleet, lot5: &Lot5OfB
                 | rmm_protocol::messages::ServerMessage::InstallWindowsUpdates(_)
         )),
         "aucun ordre du lot 5 ne doit atteindre l'agent de B"
+    );
+}
+
+/// Version publiée (portée système : aucun identifiant d'utilisateur de B dans le catalogue) et
+/// campagne de B sur sa machine.
+async fn agent_update_campaign_of_b(app: &TestApp, b: &Fleet) -> (UpdateCampaignId, String) {
+    let version = format!(
+        "9.0.0-c3h.{}",
+        &uuid::Uuid::new_v4().simple().to_string()[..8]
+    );
+    app.db
+        .publish_agent_release(
+            &OrgScope::system_for(b.org.clone(), "c3"),
+            NewAgentRelease {
+                version: version.clone(),
+                os_family: OsFamily::Windows,
+                arch: Arch::X86_64,
+                file_name: "rmm-agent.exe".into(),
+                notes: String::new(),
+            },
+            StoredFile {
+                sha256: [0xc4; 32],
+                size: 10,
+            },
+        )
+        .await
+        .expect("version publiée");
+    let campaign = app
+        .db
+        .create_agent_update_campaign(
+            &b.scope,
+            NewCampaign {
+                name: "Campagne Bravo".into(),
+                version: version.clone(),
+                targets: CampaignTargets::Machines(vec![b.machine.id]),
+                batch_size: None,
+                failure_threshold_percent: None,
+                rollback_after_secs: None,
+            },
+        )
+        .await
+        .expect("campagne B");
+    (campaign.id, version)
+}
+
+async fn agent_update_routes(
+    probe: &mut Probe<'_>,
+    b: &Fleet,
+    campaign_b: UpdateCampaignId,
+    version_b: &str,
+) {
+    // Catalogue de l'instance : lisible, sans rien de B (les marqueurs le vérifient). Publier et
+    // retirer sont réservés à l'administrateur de l'instance : 403 pour le propriétaire de A.
+    probe
+        .hit(
+            Method::GET,
+            "/agent-releases",
+            "/agent-releases?include_retired=true",
+            None,
+        )
+        .await
+        .expect(StatusCode::OK);
+    probe
+        .hit(
+            Method::PUT,
+            "/agent-releases",
+            "/agent-releases?version=9.9.9&os_family=windows&arch=x86_64&file_name=a.exe",
+            None,
+        )
+        .await
+        .expect(StatusCode::FORBIDDEN);
+    probe
+        .hit(
+            Method::DELETE,
+            "/agent-releases/{id}",
+            &format!("/agent-releases/{}", uuid::Uuid::new_v4()),
+            None,
+        )
+        .await
+        .expect(StatusCode::FORBIDDEN);
+
+    // Campagnes : celles de A seulement ; celle de B introuvable.
+    probe
+        .list("/agent-update-campaigns", "/agent-update-campaigns", &[])
+        .await;
+    for (method, template, suffix) in [
+        (Method::GET, "/agent-update-campaigns/{id}", ""),
+        (
+            Method::POST,
+            "/agent-update-campaigns/{id}/cancel",
+            "/cancel",
+        ),
+    ] {
+        probe
+            .not_found(
+                method,
+                template,
+                &format!("/agent-update-campaigns/{campaign_b}{suffix}"),
+                None,
+            )
+            .await;
+    }
+    probe
+        .not_found(
+            Method::POST,
+            "/agent-update-campaigns",
+            "/agent-update-campaigns",
+            Some(json!({
+                "name": "pirate",
+                "version": version_b,
+                "machine_ids": [b.machine.id],
+            })),
+        )
+        .await;
+    assert!(
+        probe
+            .app
+            .hub
+            .sent_to(&b.agent())
+            .iter()
+            .all(|m| !matches!(m, rmm_protocol::messages::ServerMessage::UpdateAgent(_))),
+        "aucune mise à jour ne doit atteindre l'agent de B"
     );
 }

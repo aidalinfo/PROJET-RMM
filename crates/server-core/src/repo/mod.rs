@@ -5,6 +5,7 @@
 //! Les droits (« ce rôle peut-il ? ») ne sont pas vérifiés ici : la couche API appelle
 //! [`crate::OrgScope::require`] avant d'agir. Ici, on garantit le cloisonnement et l'audit.
 
+pub mod agent_updates;
 pub mod commands;
 pub mod deployments;
 pub mod enrollment;

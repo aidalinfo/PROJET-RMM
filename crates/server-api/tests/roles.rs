@@ -378,6 +378,48 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
         "/machines/{id}/windows-updates/refresh",
         Some(InstallPatches),
     ),
+    // Mécanisme 7 : campagnes de mise à jour des agents.
+    (
+        "GET",
+        "/agent-releases",
+        "/agent-releases",
+        Some(ViewMachines),
+    ),
+    (
+        "GET",
+        "/agent-update-campaigns",
+        "/agent-update-campaigns",
+        Some(ViewMachines),
+    ),
+    (
+        "POST",
+        "/agent-update-campaigns",
+        "/agent-update-campaigns",
+        Some(ManageMachines),
+    ),
+    (
+        "GET",
+        "/agent-update-campaigns/{id}",
+        "/agent-update-campaigns/{id}",
+        Some(ViewMachines),
+    ),
+    (
+        "POST",
+        "/agent-update-campaigns/{id}/cancel",
+        "/agent-update-campaigns/{id}/cancel",
+        Some(ManageMachines),
+    ),
+];
+
+/// Routes de l'**instance** (versions d'agent publiées) : réservées à l'administrateur de
+/// l'instance (rôle global), refusées à tout rôle d'organisation, propriétaire compris.
+const INSTANCE_ADMIN_ROUTES: &[(&str, &str, &str)] = &[
+    (
+        "PUT",
+        "/agent-releases",
+        "/agent-releases?version=0.0.0-roles&os_family=linux&arch=x86_64&file_name=rmm-agent",
+    ),
+    ("DELETE", "/agent-releases/{id}", "/agent-releases/{id}"),
 ];
 
 /// Corps valide pour la route : un rôle accordé ne doit pas échouer sur le corps.
@@ -433,6 +475,11 @@ fn body_for(method: &str, template: &str) -> Option<Value> {
         })),
         ("POST", "/windows-update-deployments") => Some(json!({
             "name": "correctifs",
+            "machine_ids": [Uuid::new_v4()]
+        })),
+        ("POST", "/agent-update-campaigns") => Some(json!({
+            "name": "campagne",
+            "version": "0.0.0-roles",
             "machine_ids": [Uuid::new_v4()]
         })),
         _ => None,
@@ -518,11 +565,53 @@ async fn chaque_route_respecte_la_matrice_role_capacite() {
     );
 }
 
+/// Les routes de l'instance : 403 pour chaque rôle d'organisation (refus audité), accordées à
+/// l'administrateur de l'instance quel que soit son rôle dans l'organisation.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn les_routes_de_l_instance_sont_reservees_a_son_administrateur() {
+    let app = app().await;
+    let org = random_org();
+    for (role_name, _) in ROLES {
+        let member = app.token(&org, &random_user(), role_name);
+        let admin = app.instance_admin_token(&org, &random_user(), role_name);
+        for &(method, _, uri) in INSTANCE_ADMIN_ROUTES {
+            let uri = uri.replace("{id}", &Uuid::new_v4().to_string());
+            let method: Method = method.parse().expect("méthode");
+            let refused = app.call(method.clone(), &uri, &member, None).await;
+            assert_eq!(
+                refused.status,
+                StatusCode::FORBIDDEN,
+                "{role_name} {method} {uri} : refus attendu, obtenu {}",
+                refused.text()
+            );
+            assert_eq!(refused.code(), "forbidden");
+            let granted = app.call(method.clone(), &uri, &admin, None).await;
+            assert!(
+                granted.status != StatusCode::FORBIDDEN
+                    && granted.status != StatusCode::UNAUTHORIZED
+                    && !granted.status.is_server_error(),
+                "administrateur de l'instance ({role_name}) {method} {uri} : obtenu {} {}",
+                granted.status,
+                granted.text()
+            );
+        }
+    }
+    let scope = rmm_server_core::OrgScope::system_for(org.clone(), "test");
+    let audit = audit_actions(&app, &scope).await;
+    assert!(audit.iter().any(|(action, _, _)| action == "authz.denied"));
+}
+
 #[test]
 fn la_table_des_droits_couvre_exactement_le_contrat() {
     let table: HashSet<(String, String)> = ROUTES
         .iter()
         .map(|(method, template, _, _)| ((*method).to_owned(), (*template).to_owned()))
+        .chain(
+            INSTANCE_ADMIN_ROUTES
+                .iter()
+                .map(|(method, template, _)| ((*method).to_owned(), (*template).to_owned())),
+        )
         .collect();
     let contract = openapi_operations();
     let missing: Vec<_> = contract.difference(&table).collect();

@@ -28,9 +28,10 @@ const nav: NavItem[] = [
   { key: 'events', icon: 'history', to: '/audit' },
   { key: 'executions', icon: 'code', to: '/executions', also: ['/scripts'] },
   { key: 'eventLogs', icon: 'receipt-long', to: '/event-logs' },
-  { key: 'packages', icon: 'deployed-code', to: '/packages', also: ['/deployments', '/maintenance-windows'], children: [
+  { key: 'packages', icon: 'deployed-code', to: '/packages', also: ['/deployments', '/maintenance-windows', '/agent-updates'], children: [
     { key: 'deployments', to: '/deployments' },
     { key: 'maintenance', to: '/maintenance-windows' },
+    { key: 'agentUpdates', to: '/agent-updates' },
   ] },
   { key: 'users', icon: 'group', to: '/users' },
   { key: 'server', icon: 'dns' },

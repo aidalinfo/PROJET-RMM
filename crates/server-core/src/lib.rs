@@ -34,8 +34,8 @@ pub use db::Database;
 pub use error::{Error, Result};
 pub use hub::{AgentEvent, AgentHub, DispatchError};
 pub use ids::{
-    EnrollmentTokenId, GroupId, IpEntryId, MachineId, MaintenanceWindowId, PackageId,
-    PackageVersionId, ScriptId,
+    AgentReleaseId, EnrollmentTokenId, GroupId, IpEntryId, MachineId, MaintenanceWindowId,
+    PackageId, PackageVersionId, ScriptId, UpdateCampaignId,
 };
 pub use page::{Page, PageRequest};
 pub use scope::{Actor, GlobalRole, OrgId, OrgRole, OrgScope, UserId};

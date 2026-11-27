@@ -15,6 +15,453 @@
     }
   ],
   "paths": {
+    "/agent-releases": {
+      "get": {
+        "tags": [
+          "agent-updates"
+        ],
+        "summary": "Versions d'agent publiées, les plus récentes d'abord.",
+        "operationId": "list_agent_releases",
+        "parameters": [
+          {
+            "name": "include_retired",
+            "in": "query",
+            "description": "Inclure les versions retirées.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentReleaseListDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "agent-updates"
+        ],
+        "summary": "Publie une version d'agent pour un système et une architecture (administrateur de l'instance,\naudité : `agent_release.publish`). Le binaire est le corps, **en flux**\n(`application/octet-stream`). `409` si cette version est déjà publiée pour ce système et cette\narchitecture ; `413` au-delà de la taille maximale d'un fichier du dépôt.",
+        "operationId": "publish_agent_release",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "os_family",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OsFamilyDto"
+            }
+          },
+          {
+            "name": "arch",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArchDto"
+            }
+          },
+          {
+            "name": "file_name",
+            "in": "query",
+            "description": "Nom d'origine du fichier (`rmm-agent.exe`, `rmm-agent`).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "notes",
+            "in": "query",
+            "description": "Notes de version (2000 caractères au plus).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentReleaseFileBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentReleaseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent-releases/{id}": {
+      "delete": {
+        "tags": [
+          "agent-updates"
+        ],
+        "summary": "Retire une version (administrateur de l'instance, audité : `agent_release.retire`). `409` tant\nqu'une campagne en cours l'envoie encore.",
+        "operationId": "retire_agent_release",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent-update-campaigns": {
+      "get": {
+        "tags": [
+          "agent-updates"
+        ],
+        "summary": "Campagnes de mise à jour de l'organisation, de la plus récente à la plus ancienne.",
+        "operationId": "list_campaigns",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 à 200, 50 par défaut.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPageDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "agent-updates"
+        ],
+        "summary": "Lance une campagne de mise à jour sur des machines ou un groupe (audité :\n`agent_update.campaign.create`). Le planificateur l'envoie par lots ; il l'arrête si la part de\nrefus et de retours arrière dépasse le seuil.",
+        "operationId": "create_campaign",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCampaignDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent-update-campaigns/{id}": {
+      "get": {
+        "tags": [
+          "agent-updates"
+        ],
+        "summary": "Une campagne et l'état de chacune de ses machines.",
+        "operationId": "get_campaign",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetailDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent-update-campaigns/{id}/cancel": {
+      "post": {
+        "tags": [
+          "agent-updates"
+        ],
+        "summary": "Annule une campagne en cours (audité : `agent_update.campaign.cancel`). Les machines en\nattente sont closes ; celles dont la mise à jour est en cours vont à leur terme.",
+        "operationId": "cancel_campaign",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/audit": {
       "get": {
         "tags": [
@@ -3913,6 +4360,81 @@
   },
   "components": {
     "schemas": {
+      "AgentReleaseDto": {
+        "type": "object",
+        "description": "Version d'agent publiée pour un système et une architecture.",
+        "required": [
+          "id",
+          "version",
+          "os_family",
+          "arch",
+          "file_name",
+          "sha256",
+          "size_bytes",
+          "notes",
+          "published_at"
+        ],
+        "properties": {
+          "arch": {
+            "$ref": "#/components/schemas/ArchDto"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "os_family": {
+            "$ref": "#/components/schemas/OsFamilyDto"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "retired_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "sha256": {
+            "type": "string",
+            "description": "SHA-256 du binaire, calculé par le serveur (hexadécimal) : l'agent le vérifie avant toute\nbascule."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentReleaseFileBody": {
+        "type": "string",
+        "format": "binary",
+        "description": "Corps de la publication : le binaire, en flux (`application/octet-stream`)."
+      },
+      "AgentReleaseListDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentReleaseDto"
+            }
+          }
+        }
+      },
       "ArchDto": {
         "type": "string",
         "enum": [
@@ -3997,6 +4519,293 @@
             "format": "int64",
             "description": "Décalage de la page suivante, absent sur la dernière page.",
             "minimum": 0
+          }
+        }
+      },
+      "CampaignCountsDto": {
+        "type": "object",
+        "description": "Décompte des machines d'une campagne.",
+        "required": [
+          "pending",
+          "in_flight",
+          "succeeded",
+          "rejected",
+          "rolled_back",
+          "unsupported",
+          "failed",
+          "skipped",
+          "cancelled",
+          "total"
+        ],
+        "properties": {
+          "cancelled": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "in_flight": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Ordre envoyé, téléchargement ou période d'essai en cours.",
+            "minimum": 0
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "rejected": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "rolled_back": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "succeeded": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "unsupported": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "CampaignDetailDto": {
+        "type": "object",
+        "description": "Campagne et ses machines.",
+        "required": [
+          "campaign",
+          "targets"
+        ],
+        "properties": {
+          "campaign": {
+            "$ref": "#/components/schemas/CampaignDto"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampaignTargetDto"
+            }
+          }
+        }
+      },
+      "CampaignDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "batch_size",
+          "failure_threshold_percent",
+          "rollback_after_secs",
+          "status",
+          "created_by",
+          "created_at",
+          "counts"
+        ],
+        "properties": {
+          "batch_size": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Machines mises à jour en même temps, au plus.",
+            "minimum": 0
+          },
+          "counts": {
+            "$ref": "#/components/schemas/CampaignCountsDto"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "failure_threshold_percent": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Seuil d'échecs (%) au-delà duquel la campagne s'arrête.",
+            "minimum": 0
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rollback_after_secs": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Délai accordé au nouvel agent pour se connecter avant le retour arrière.",
+            "minimum": 0
+          },
+          "status": {
+            "$ref": "#/components/schemas/CampaignStatusDto"
+          },
+          "stop_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "version": {
+            "type": "string",
+            "description": "Version cible."
+          }
+        }
+      },
+      "CampaignPageDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampaignDto"
+            }
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Décalage de la page suivante, absent sur la dernière page.",
+            "minimum": 0
+          }
+        }
+      },
+      "CampaignStatusDto": {
+        "type": "string",
+        "enum": [
+          "running",
+          "stopped",
+          "completed",
+          "cancelled"
+        ]
+      },
+      "CampaignTargetDto": {
+        "type": "object",
+        "description": "Machine d'une campagne.",
+        "required": [
+          "machine_id",
+          "hostname",
+          "current_version",
+          "status"
+        ],
+        "properties": {
+          "arch": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ArchDto"
+              }
+            ]
+          },
+          "current_version": {
+            "type": "string",
+            "description": "Version annoncée par l'agent à sa dernière connexion."
+          },
+          "dispatched_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "from_version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Version de l'agent à la création de la campagne."
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "machine_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "os_family": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OsFamilyDto"
+              }
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cause d'un refus, d'un retour arrière ou d'un échec, telle que rapportée."
+          },
+          "release_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UpdateTargetStatusDto"
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -5626,7 +6435,8 @@
           "organization_id",
           "role",
           "capabilities",
-          "client_ip"
+          "client_ip",
+          "instance_admin"
         ],
         "properties": {
           "capabilities": {
@@ -5642,6 +6452,10 @@
           },
           "email": {
             "type": "string"
+          },
+          "instance_admin": {
+            "type": "boolean",
+            "description": "Administrateur de l'instance (publication des versions d'agent) ; ne donne aucun droit\ndans l'organisation."
           },
           "organization_id": {
             "type": "string"
@@ -5688,6 +6502,67 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "NewCampaignDto": {
+        "type": "object",
+        "description": "Nouvelle campagne : une version publiée, sur des machines ou un groupe.",
+        "required": [
+          "name",
+          "version"
+        ],
+        "properties": {
+          "batch_size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Machines mises à jour en même temps (1 à 1000, 10 par défaut).",
+            "minimum": 0
+          },
+          "failure_threshold_percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Seuil d'échecs en % (0 à 100, 20 par défaut).",
+            "minimum": 0
+          },
+          "group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "machine_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "rollback_after_secs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Délai de retour arrière en secondes (30 à 3600, 300 par défaut).",
+            "minimum": 0
+          },
+          "version": {
+            "type": "string",
+            "description": "Version cible (au moins un binaire publié)."
           }
         }
       },
@@ -6803,6 +7678,22 @@
           "expired",
           "exhausted",
           "revoked"
+        ]
+      },
+      "UpdateTargetStatusDto": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "sent",
+          "downloading",
+          "verified",
+          "succeeded",
+          "rejected",
+          "rolled_back",
+          "unsupported",
+          "failed",
+          "skipped",
+          "cancelled"
         ]
       },
       "ViewerAccessDto": {

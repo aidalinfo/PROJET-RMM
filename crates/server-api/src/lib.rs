@@ -14,6 +14,7 @@
 
 pub mod auth;
 pub mod dto;
+pub mod dto_agent_updates;
 pub mod dto_lot5;
 pub mod error;
 mod routes;
@@ -62,10 +63,11 @@ impl Modify for BearerAuth {
 }
 
 fn api_router() -> OpenApiRouter<ApiState> {
-    use routes::{audit, enrollment, eventlogs, executions, groups, ip_allowlist, machines, me};
     use routes::{
-        deployments, desktop, maintenance, packages, scripts, software, terminal, windows_updates,
+        agent_updates, deployments, desktop, maintenance, packages, scripts, software, terminal,
+        windows_updates,
     };
+    use routes::{audit, enrollment, eventlogs, executions, groups, ip_allowlist, machines, me};
     OpenApiRouter::with_openapi(ApiDoc::openapi())
         .routes(routes!(me::get_me))
         .routes(routes!(machines::list_machines))
@@ -153,6 +155,18 @@ fn api_router() -> OpenApiRouter<ApiState> {
         .routes(routes!(deployments::cancel_deployment))
         .routes(routes!(windows_updates::get_windows_updates))
         .routes(routes!(windows_updates::refresh_windows_updates))
+        // Mécanisme 7 : versions d'agent publiées et campagnes de mise à jour.
+        .routes(routes!(
+            agent_updates::list_agent_releases,
+            agent_updates::publish_agent_release
+        ))
+        .routes(routes!(agent_updates::retire_agent_release))
+        .routes(routes!(
+            agent_updates::list_campaigns,
+            agent_updates::create_campaign
+        ))
+        .routes(routes!(agent_updates::get_campaign))
+        .routes(routes!(agent_updates::cancel_campaign))
 }
 
 /// Routeur de l'API, à monter sous `/api/v1` sur l'écouteur opérateur.

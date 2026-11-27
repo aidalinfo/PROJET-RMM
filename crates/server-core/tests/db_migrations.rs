@@ -6,7 +6,10 @@ mod common;
 use common::database;
 use rmm_server_core::Database;
 
-const TABLES: [&str; 17] = [
+const TABLES: [&str; 20] = [
+    "agent_releases",
+    "agent_update_campaigns",
+    "agent_update_targets",
     "audit_log",
     "command_jobs",
     "command_results",
@@ -32,7 +35,7 @@ async fn les_migrations_s_annulent_et_se_rejouent() {
     let db = database().await;
     assert_eq!(
         Database::embedded_migration_versions(),
-        vec![1, 2, 3, 4, 5, 6]
+        vec![1, 2, 3, 4, 5, 6, 7]
     );
     assert_eq!(db.schema_tables().await.expect("tables"), TABLES);
 

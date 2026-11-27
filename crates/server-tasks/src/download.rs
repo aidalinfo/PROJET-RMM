@@ -1,5 +1,8 @@
 //! Dépôt des binaires servi aux agents (plan agent, CDC §7.6 : « téléchargement des binaires »).
 //!
+//! `GET /packages/agent/{campagne}/{machine}/{jeton}` sert de même le binaire d'une mise à jour
+//! d'agent (mécanisme 7), lié à une cible de campagne.
+//!
 //! `GET /packages/{déploiement}/{machine}/{jeton}` : le jeton est celui que le planificateur a mis
 //! dans l'`Artifact.url` de l'ordre `InstallPackage`. Il est aléatoire (256 bits), stocké haché, lié
 //! à **une** cible (ce déploiement × cette machine), valable tant que l'installation est en cours et
@@ -28,7 +31,7 @@ use bytes::Bytes;
 use rmm_protocol::ids::DeploymentId;
 use rmm_server_core::repo::deployments::download_token_hash;
 use rmm_server_core::store::{PackageStore, sha256_hex};
-use rmm_server_core::{Database, MachineId, metrics};
+use rmm_server_core::{Database, MachineId, UpdateCampaignId, metrics};
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
 use crate::Clock;
@@ -76,6 +79,10 @@ impl ArtifactService {
 pub fn artifact_router(service: Arc<ArtifactService>) -> Router {
     Router::new()
         .route("/packages/{deployment}/{machine}/{token}", get(download))
+        .route(
+            "/packages/agent/{campaign}/{machine}/{token}",
+            get(download_release),
+        )
         .with_state(service)
 }
 
@@ -126,24 +133,84 @@ async fn download(
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     };
-    let path = service.store.path_of(&grant.sha256);
+    tracing::info!(
+        deployment_id = %grant.deployment_id,
+        machine_id = %grant.machine_id,
+        "téléchargement d'un paquet"
+    );
+    serve(&service, &grant.sha256, grant.size, &headers).await
+}
+
+/// Binaire d'une mise à jour d'agent (mécanisme 7) : même discipline de jeton que les paquets,
+/// lié à une cible de campagne (cette campagne × cette machine) tant que la mise à jour est en vol.
+async fn download_release(
+    State(service): State<Arc<ArtifactService>>,
+    Path((campaign, machine, token)): Path<(String, String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let (Ok(campaign), Ok(machine)) = (
+        campaign.parse::<UpdateCampaignId>(),
+        machine.parse::<MachineId>(),
+    ) else {
+        metrics::PACKAGE_DOWNLOADS.inc(&["refused"]);
+        return refused();
+    };
+    if !plausible_token(&token) {
+        metrics::PACKAGE_DOWNLOADS.inc(&["refused"]);
+        return refused();
+    }
+    let hash = download_token_hash(&token);
+    let grant = match service
+        .db
+        .release_grant(campaign, machine, &hash, service.clock.now())
+        .await
+    {
+        Ok(grant) => grant,
+        Err(rmm_server_core::Error::NotFound) => {
+            tracing::warn!(%campaign, %machine, "jeton de téléchargement d'agent refusé");
+            metrics::PACKAGE_DOWNLOADS.inc(&["refused"]);
+            return refused();
+        }
+        Err(error) => {
+            tracing::error!(%error, "dépôt des binaires : base indisponible");
+            metrics::PACKAGE_DOWNLOADS.inc(&["error"]);
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        }
+    };
+    tracing::info!(
+        campaign_id = %campaign,
+        machine_id = %machine,
+        org = %grant.org,
+        file = %grant.file_name,
+        "téléchargement d'un binaire d'agent"
+    );
+    serve(&service, &grant.sha256, grant.size, &headers).await
+}
+
+/// Sert le fichier `sha256` (taille `size`) du dépôt, avec reprise (`Range`) et débit limité.
+async fn serve(
+    service: &ArtifactService,
+    sha256: &[u8; 32],
+    size: u64,
+    headers: &HeaderMap,
+) -> Response {
+    let path = service.store.path_of(sha256);
     let mut file = match tokio::fs::File::open(&path).await {
         Ok(file) => file,
         Err(error) => {
-            tracing::error!(%error, sha256 = %sha256_hex(&grant.sha256), "fichier de paquet absent du dépôt");
+            tracing::error!(%error, sha256 = %sha256_hex(sha256), "fichier de paquet absent du dépôt");
             metrics::PACKAGE_DOWNLOADS.inc(&["error"]);
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
     match file.metadata().await {
-        Ok(meta) if meta.len() == grant.size => {}
+        Ok(meta) if meta.len() == size => {}
         Ok(_) | Err(_) => {
-            tracing::error!(sha256 = %sha256_hex(&grant.sha256), "fichier de paquet altéré (taille)");
+            tracing::error!(sha256 = %sha256_hex(sha256), "fichier de paquet altéré (taille)");
             metrics::PACKAGE_DOWNLOADS.inc(&["error"]);
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     }
-    let size = grant.size;
     let range = match parse_range(headers.get(RANGE), size) {
         Ok(range) => range,
         Err(Unsatisfiable) => {
@@ -162,13 +229,7 @@ async fn download(
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
     let length = end - start + 1;
-    tracing::info!(
-        deployment_id = %grant.deployment_id,
-        machine_id = %grant.machine_id,
-        start,
-        length,
-        "téléchargement d'un paquet"
-    );
+    tracing::info!(start, length, "téléchargement servi");
     metrics::PACKAGE_DOWNLOADS.inc(&["served"]);
     let body = Body::from_stream(file_stream(file, length, Arc::clone(&service.throttle)));
     let mut response = Response::new(body);
@@ -185,7 +246,7 @@ async fn download(
     headers.insert(ACCEPT_RANGES, HeaderValue::from_static("bytes"));
     headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
     headers.insert(CONTENT_LENGTH, HeaderValue::from(length));
-    if let Ok(value) = HeaderValue::from_str(&format!("\"{}\"", sha256_hex(&grant.sha256))) {
+    if let Ok(value) = HeaderValue::from_str(&format!("\"{}\"", sha256_hex(sha256))) {
         headers.insert(ETAG, value);
     }
     if range.is_some()

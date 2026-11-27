@@ -152,6 +152,9 @@ pub struct MeDto {
     pub capabilities: Vec<CapabilityDto>,
     /// IP du client telle que l'établit le serveur (proxys de confiance seulement).
     pub client_ip: String,
+    /// Administrateur de l'instance (publication des versions d'agent) ; ne donne aucun droit
+    /// dans l'organisation.
+    pub instance_admin: bool,
 }
 
 // ---------------------------------------------------------------- machines
@@ -196,6 +199,15 @@ impl From<Arch> for ArchDto {
         match arch {
             Arch::X86_64 => Self::X86_64,
             Arch::Aarch64 => Self::Aarch64,
+        }
+    }
+}
+
+impl From<ArchDto> for Arch {
+    fn from(arch: ArchDto) -> Self {
+        match arch {
+            ArchDto::X86_64 => Self::X86_64,
+            ArchDto::Aarch64 => Self::Aarch64,
         }
     }
 }

@@ -45,7 +45,8 @@
     "eventLogs": "Windows logs",
     "packages": "Packages",
     "deployments": "Deployments",
-    "maintenance": "Maintenance windows"
+    "maintenance": "Maintenance windows",
+    "agentUpdates": "Agent updates"
   },
   "header": {
     "language": "Change language",
@@ -1333,7 +1334,8 @@
       "label": "Package sections",
       "packages": "Packages",
       "deployments": "Deployments",
-      "windows": "Maintenance windows"
+      "windows": "Maintenance windows",
+      "agentUpdates": "Agent updates"
     },
     "columns": {
       "name": "Name",
@@ -1689,6 +1691,146 @@
     },
     "errors": {
       "agent": "The agent could not query Windows Update on this device."
+    }
+  },
+  "agentUpdates": {
+    "title": "Agent updates",
+    "subtitle": "Batched agent update campaigns, with binary verification and automatic rollback.",
+    "new": "New campaign",
+    "campaigns": "Campaigns",
+    "empty": "No update campaign yet.",
+    "loadError": "Loading failed.",
+    "progressText": "{done} succeeded, {failed} failed out of {total}",
+    "columns": {
+      "name": "Name",
+      "version": "Version",
+      "status": "Status",
+      "progress": "Progress",
+      "created": "Created"
+    },
+    "status": {
+      "running": "Running",
+      "stopped": "Stopped",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "targetStatus": {
+      "pending": "Pending",
+      "sent": "Order sent",
+      "downloading": "Downloading",
+      "verified": "On probation",
+      "succeeded": "Succeeded",
+      "rejected": "Rejected",
+      "rolled_back": "Rolled back",
+      "unsupported": "Unsupported",
+      "failed": "Failed",
+      "skipped": "Already up to date",
+      "cancelled": "Cancelled"
+    },
+    "os": {
+      "windows": "Windows",
+      "linux": "Linux",
+      "macos": "macOS"
+    },
+    "arch": {
+      "x86_64": "x86_64",
+      "aarch64": "aarch64 (ARM64)"
+    },
+    "releases": {
+      "title": "Published agent versions",
+      "subtitle": "Instance catalogue: the same binaries for every organisation. Size and SHA-256 are checked by the agent before any switch.",
+      "version": "Version",
+      "os": "System",
+      "arch": "Architecture",
+      "size": "Size",
+      "sha256": "SHA-256",
+      "published": "Published",
+      "empty": "No published version.",
+      "loadError": "Published versions unavailable."
+    },
+    "publish": {
+      "action": "Publish a version",
+      "title": "Publish an agent version",
+      "description": "Instance administrators only. The server computes the binary size and hash.",
+      "version": "Version",
+      "versionHelp": "Letters, digits, “.”, “-”, “+”, “_”; 64 characters at most.",
+      "notes": "Release notes",
+      "choose": "Choose the binary",
+      "change": "Change file",
+      "submit": "Publish",
+      "progress": "Uploading: {percent} %",
+      "done": "Version {version} published",
+      "errors": {
+        "version": "Invalid version.",
+        "file": "Choose the binary to publish.",
+        "network": "Upload interrupted: check the connection.",
+        "forbidden": "Instance administrators only.",
+        "exists": "This version is already published for this system and architecture.",
+        "tooLarge": "File too large.",
+        "unavailable": "Binary repository not configured on this server.",
+        "invalid": "Publication refused: invalid parameters or file.",
+        "generic": "Publication failed."
+      }
+    },
+    "retire": {
+      "action": "Retire",
+      "title": "Retire version {version}?",
+      "description": "The version can no longer be offered by a new campaign. Past campaigns keep their history.",
+      "done": "Version {version} retired",
+      "inUse": "A running campaign still sends this version."
+    },
+    "form": {
+      "subtitle": "A published version, sent in batches; the campaign stops on its own if rejections and rollbacks exceed the threshold.",
+      "forbidden": "Your role does not allow launching an update campaign.",
+      "version": "Target version",
+      "chooseVersion": "Choose a version",
+      "noRelease": "No published version: the instance administrator must publish one first.",
+      "coverage": "Binaries published for: {systems}",
+      "targetHelp": "Each machine gets the binary for its system and architecture; machines already up to date are skipped.",
+      "batchSize": "Batch size",
+      "batchSizeHelp": "Machines updated at the same time (1 to 1000).",
+      "threshold": "Failure threshold (%)",
+      "thresholdHelp": "Above it, the campaign stops (0 to 100).",
+      "rollbackAfter": "Rollback delay (s)",
+      "rollbackAfterHelp": "Time given to the new agent to connect (30 to 3600).",
+      "name": "Campaign name",
+      "suggestedName": "Agent {version}",
+      "submit": "Launch campaign",
+      "created": "Campaign “{name}” launched",
+      "problems": {
+        "name": "Give the campaign a name.",
+        "version": "Choose a published version.",
+        "batch": "Batch size: 1 to 1000.",
+        "threshold": "Threshold: 0 to 100 %.",
+        "rollback": "Delay: 30 to 3600 seconds."
+      }
+    },
+    "detail": {
+      "title": "Update campaign",
+      "notFound": "Campaign not found.",
+      "target": "Target version",
+      "stopped": "Campaign stopped: {reason}",
+      "created": "Created",
+      "percent": "{n} %",
+      "seconds": "{n} s",
+      "total": "{n} machine(s)",
+      "machines": "Machines",
+      "inFlight": "In progress"
+    },
+    "targets": {
+      "machine": "Machine",
+      "os": "System",
+      "from": "Starting version",
+      "current": "Current version",
+      "status": "Status",
+      "date": "Last change",
+      "empty": "No machine."
+    },
+    "cancel": {
+      "action": "Cancel campaign",
+      "title": "Cancel the campaign?",
+      "description": "Pending machines will not be updated; those in progress will finish.",
+      "done": "Campaign cancelled"
     }
   }
 }

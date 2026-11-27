@@ -67,3 +67,11 @@ resource_id!(
     /// Fenêtre de maintenance.
     MaintenanceWindowId
 );
+resource_id!(
+    /// Version d'agent publiée (catalogue de l'instance, mécanisme 7).
+    AgentReleaseId
+);
+resource_id!(
+    /// Campagne de mise à jour des agents d'une organisation.
+    UpdateCampaignId
+);

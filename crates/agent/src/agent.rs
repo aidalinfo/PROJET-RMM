@@ -246,8 +246,15 @@ impl Agent {
             capabilities.push(AgentCapability::SelfUpdate);
         }
         capabilities.dedup();
+        // Version annoncée : celle de l'auto-mise à jour quand elle est branchée (identique à
+        // `AGENT_VERSION` en production ; remplacée dans les tests de bout en bout, qui jouent un
+        // « nouvel agent » sans recompiler).
+        let agent_version = self.updater.as_ref().map_or_else(
+            || AGENT_VERSION.to_owned(),
+            |u| u.current_version().to_owned(),
+        );
         AgentInfo {
-            agent_version: AGENT_VERSION.to_owned(),
+            agent_version,
             os: description.os,
             arch: description.arch,
             hostname: description.hostname,

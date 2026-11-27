@@ -1,7 +1,7 @@
 //! Contexte de la requête : utilisateur, organisation, rôle et capacités.
 
 use axum::Json;
-use rmm_server_core::{Actor, Capability};
+use rmm_server_core::{Actor, Capability, GlobalRole};
 
 use crate::auth::{Need, need};
 use crate::dto::{CapabilityDto, MeDto};
@@ -36,5 +36,6 @@ pub(crate) async fn get_me(
             .map(CapabilityDto::from)
             .collect(),
         client_ip: ctx.client_ip.to_string(),
+        instance_admin: ctx.global_role == GlobalRole::Admin,
     }))
 }

@@ -1,10 +1,12 @@
 <script setup lang="ts">
-// Onglets de la rubrique « Paquets » (lot 5) : dépôt de paquets, déploiements, fenêtres de maintenance.
-defineProps<{ active: 'packages' | 'deployments' | 'windows' }>()
+// Onglets de la rubrique « Paquets » (lot 5) : dépôt de paquets, déploiements, fenêtres de maintenance ;
+// et mises à jour de l'agent (mécanisme 7).
+defineProps<{ active: 'packages' | 'deployments' | 'windows' | 'agentUpdates' }>()
 const tabs = [
   { key: 'packages', to: '/packages', icon: 'deployed-code' },
   { key: 'deployments', to: '/deployments', icon: 'play-arrow' },
   { key: 'windows', to: '/maintenance-windows', icon: 'schedule' },
+  { key: 'agentUpdates', to: '/agent-updates', icon: 'update' },
 ] as const
 </script>
 

@@ -27,7 +27,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use rmm_protocol::ids::DeploymentId;
-use rmm_protocol::messages::ServerMessage;
+use rmm_protocol::messages::{AgentMessage, Correlation, ServerMessage};
 use rmm_protocol::package::{Artifact, InstallUpdates, PackageInstall, PackageSource};
 use rmm_server_core::repo::deployments::{
     Deployment, DeploymentKind, TargetCandidate, TargetClaim, TargetOutcome, TargetStatus,
@@ -90,6 +90,10 @@ pub struct TickReport {
     pub errors: u32,
     /// Exécutions de commandes closes en échec, faute de fin rapportée dans le délai et la marge.
     pub commands_expired: u32,
+    /// Mises à jour d'agent envoyées (campagnes, mécanisme 7).
+    pub updates_dispatched: u32,
+    /// Campagnes de mise à jour arrêtées par leur seuil d'échecs.
+    pub campaigns_stopped: u32,
 }
 
 /// Le planificateur.
@@ -121,6 +125,19 @@ enum Plan {
     Updates,
     /// Le déploiement ne peut servir personne : l'échec est le même pour toutes les machines.
     Unservable(String),
+}
+
+/// Avancement d'une mise à jour d'agent (enregistré par la passerelle) : une place du lot a pu se
+/// libérer, ou le seuil d'échecs être atteint.
+fn is_update_report(message: &AgentMessage) -> bool {
+    matches!(
+        message,
+        AgentMessage::UpdateStatus(_)
+            | AgentMessage::Error {
+                correlation: Correlation::Update(_),
+                ..
+            }
+    )
 }
 
 /// Étiquette `result` de `rmm_deploy_installs_finished_total`.
@@ -184,7 +201,30 @@ impl Scheduler {
             }
         }
         self.expire_commands(now, &mut report).await;
+        // Campagnes de mise à jour des agents (mécanisme 7) : même passage, même horloge.
+        match crate::campaigns::tick(
+            &self.db,
+            self.hub.as_ref(),
+            self.config.artifact_base_url.as_deref(),
+            self.config.result_grace,
+            now,
+        )
+        .await
+        {
+            Ok(campaigns) => {
+                report.updates_dispatched = campaigns.dispatched;
+                report.campaigns_stopped = campaigns.stopped;
+                report.send_failed += campaigns.send_failed;
+                report.errors += campaigns.errors;
+            }
+            Err(error) => {
+                tracing::warn!(%error, "passage des campagnes de mise à jour impossible");
+                report.errors += 1;
+            }
+        }
         if report.dispatched > 0
+            || report.updates_dispatched > 0
+            || report.campaigns_stopped > 0
             || report.overdue > 0
             || report.expired > 0
             || report.commands_expired > 0
@@ -511,7 +551,10 @@ impl Scheduler {
                     Ok(event) => match self.handle_event(&event).await {
                         // Résultat déjà enregistré par la passerelle : une place s'est libérée.
                         Ok(changed) => {
-                            if changed || is_deployment_result(&event.message) {
+                            if changed
+                                || is_deployment_result(&event.message)
+                                || is_update_report(&event.message)
+                            {
                                 self.tick_logged().await;
                             }
                         }

@@ -381,6 +381,13 @@ impl TestApp {
         self.sign(&Self::payload(Some(org), user, Some(role)))
     }
 
+    /// Jeton d'un administrateur de l'instance (rôle global `admin`), de rôle `role` dans `org`.
+    pub fn instance_admin_token(&self, org: &OrgId, user: &str, role: &str) -> String {
+        let mut payload = Self::payload(Some(org), user, Some(role));
+        payload["role"] = json!("admin");
+        self.sign(&payload)
+    }
+
     pub async fn call(&self, method: Method, uri: &str, token: &str, body: Option<Value>) -> Resp {
         self.call_from(ip(PEER), &[], method, uri, Some(token), body)
             .await
