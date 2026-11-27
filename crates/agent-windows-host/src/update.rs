@@ -36,6 +36,12 @@ impl BinarySwitch for WindowsSwitch {
         }
     }
 
+    /// Le nouvel agent tourne depuis le candidat : `plan` ne redonne pas la bascule écrite par
+    /// l'ancien, la règle de `ImageSwitch::accepts` la vérifie.
+    fn accepts(&self, staged: &Path, record: &CommitRecord) -> bool {
+        self.0.accepts(staged, &swap(record))
+    }
+
     fn commit(&self, record: &CommitRecord, _staged: &Path) -> io::Result<()> {
         self.0.commit(&swap(record))
     }

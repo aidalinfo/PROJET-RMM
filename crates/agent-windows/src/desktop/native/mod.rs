@@ -13,4 +13,4 @@ mod input_desktop;
 mod service;
 
 pub use helper::run_helper;
-pub use service::{DesktopHost, open_host};
+pub use service::{DesktopHost, apply_consent, console_now, open_host};

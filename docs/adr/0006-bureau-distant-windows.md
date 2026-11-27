@@ -49,8 +49,12 @@ donc pas de note dans `docs/reference/`.
    (`WTSGetActiveConsoleSessionId` ; aucune → `no_interactive_session`).
 2. **Consentement** (S9, critère 7) selon le mode du groupe, par `WTSSendMessageW` dans cette session :
    `ask` → Oui/Non, 20 s (sous les 30 s de raccordement de l'agent au relais), refus → `consent_denied`, silence → `consent_timeout` ; `notify` → message
-   sans attente ; `none` → rien. Sans utilisateur connecté (écran de connexion), personne à qui
-   demander : la session s'ouvre (le serveur a journalisé le mode et le technicien).
+   sans attente ; `none` → rien. Le texte dit ce que le technicien obtient : l'écran, le clavier et la
+   souris, et le texte copié (presse-papiers, voir les décisions du commanditaire ci-dessous). Sans
+   utilisateur connecté (écran de connexion), personne à qui demander : la session s'ouvre (le serveur
+   a journalisé le mode et le technicien). Présence **inconnue** (`WTSQuerySessionInformationW` en
+   échec ou tampon nul) : traitée comme un utilisateur connecté, on demande ; un dialogue qui ne peut
+   pas s'afficher vaut refus.
 3. Deux tubes nommés à sens unique (`\\.\pipe\rmm-desktop-<session>-c` et `-i`), DACL `D:P(A;;GA;;;SY)`,
    `PIPE_REJECT_REMOTE_CLIENTS`, `FILE_FLAG_FIRST_PIPE_INSTANCE`, un seul exemplaire chacun. Deux tubes
    parce qu'un tube duplex en E/S synchrones sérialise lecture et écriture sur le même objet fichier.
@@ -66,6 +70,49 @@ donc pas de note dans `docs/reference/`.
 6. Ctrl+Alt+Suppr : `SendSAS` **depuis le service** (session 0), seul autorisé à l'émettre ; il exige
    la stratégie `SoftwareSASGeneration` à « Services » (1) ou « Services et applications d'accès
    facile » (3).
+7. **Consentement redemandé en cours de session** (correctif de la revue de sécurité du
+   2026-11-27) : une session ouverte à l'écran de connexion (personne à qui demander) ne doit pas
+   laisser le technicien piloter, sans demande ni annonce, le bureau d'un utilisateur qui ouvre
+   ensuite sa session. Le service observe la console toutes les 250 ms (`WTSGetActiveConsoleSessionId`,
+   `WTSQuerySessionInformationW`) ; la décision est une fonction pure testée sous Linux
+   (`consent::watch`) :
+   - personne → utilisateur connecté (ou présence inconnue), en mode `ask` ou `notify` : images et
+     entrées **suspendues** (rien ne part vers le relais, aucune entrée n'est injectée, tout est
+     relâché), consentement appliqué pour ce nouvel utilisateur, annoncé au technicien par le
+     contrôle `consent` (`asking`, puis `granted` ou `notified`) ; refus ou silence : la session se
+     ferme (trame `Close` avec la raison pour le technicien, puis `ChannelRefused`
+     `consent_denied`/`consent_timeout`, audité `channel.refused` par le serveur) ;
+   - la console passe à une **autre session Windows** : l'assistant, rattaché à l'ancienne par son
+     jeton, ne peut pas la suivre ; plutôt que de redemander un consentement pour une session qu'il ne
+     pourrait pas servir, le bureau se ferme (`no_interactive_session`), quel que soit le mode. Le
+     technicien le rouvre, avec le consentement de l'utilisateur de la nouvelle session ;
+   - console absente un instant (`WTSGetActiveConsoleSessionId` = `0xFFFFFFFF`, bascule en cours) :
+     rien ne change ; déconnexion : la référence redevient « personne », la connexion suivante est
+     de nouveau consultée.
+
+   Interrogation plutôt que notification : `SERVICE_CONTROL_SESSIONCHANGE` arrive au gestionnaire
+   de contrôle du service, loin des sessions de bureau (il faudrait la leur diffuser), et la
+   session 0 n'a pas de fenêtre pour `WTSRegisterSessionNotification` ; deux appels WTS par pas et
+   par bureau ouvert ne coûtent rien. Au plus un pas (250 ms) s'écoule entre l'ouverture de session
+   et la suspension.
+
+   Limites : l'acceptation d'un consentement redemandé n'a pas d'événement d'audit dédié (l'agent
+   n'a pas de canal d'audit générique ; seul le refus l'est, par `channel.refused`) ; la console
+   n'affiche pas encore le contrôle `consent` (elle l'ignore sans erreur) : le technicien voit
+   l'image figée, puis la fermeture avec sa raison.
+
+### Décisions du commanditaire du 2026-11-27
+
+- **Presse-papiers « automatique, annoncé ».** Le presse-papiers texte reste relayé automatiquement
+  dans les deux sens pendant une prise en main ; le dialogue (`ask`) et la notification (`notify`)
+  le disent explicitement (« … pourra voir votre écran, utiliser votre clavier et votre souris, et
+  le texte que vous copiez sera partagé avec lui »). En mode `none`, aucune interface n'est affichée
+  sur le poste : le relais du presse-papiers n'y est pas annoncé, c'est le choix de l'administrateur
+  du groupe, journalisé à l'ouverture.
+- **Consentement « pour la session ».** Le consentement vaut pour la session de bureau : un second
+  technicien qui rejoint une session ouverte n'est **pas** redemandé à l'utilisateur (comportement
+  conservé) ; chaque arrivée de spectateur est auditée par le serveur. Le consentement n'est
+  redemandé que lorsqu'un utilisateur arrive sur la console (point 7).
 
 ### Droits, et pourquoi le cloisonnement tient
 
@@ -108,7 +155,8 @@ donc pas de note dans `docs/reference/`.
 ## Conséquences et limites connues
 
 - Changement rapide d'utilisateur (la console passe à une autre session) : la session de bureau en
-  cours se termine ; le technicien la rouvre (nouvel assistant dans la nouvelle session).
+  cours se termine (`no_interactive_session`, point 7) ; le technicien la rouvre (nouvel assistant
+  dans la nouvelle session, consentement de son utilisateur).
 - Le curseur n'est pas incrusté dans l'image : la console affiche celui du technicien.
 - Écran pivoté : la duplication DXGI rend l'image non pivotée (repli GDI à prévoir si constaté).
 - Encodeur matériel exigeant des surfaces Direct3D (gestionnaire DXGI) : il échoue à la

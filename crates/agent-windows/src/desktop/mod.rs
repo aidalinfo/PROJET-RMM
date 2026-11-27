@@ -19,6 +19,10 @@
 //! 4. le service relaie les trames entre les tubes et la jambe agent du relais
 //!    (`rmm_agent::desktop::run_desktop`, dans `agent-windows-host`), et envoie lui-même
 //!    Ctrl+Alt+Suppr (`SendSAS`).
+//! 5. tant que la session dure, le service **observe la console** : un utilisateur qui ouvre sa
+//!    session pendant une prise en main commencée à l'écran de connexion suspend images et entrées
+//!    le temps de son consentement ([`consent::watch`]) ; un refus, un silence ou un changement de
+//!    session de console ferment le bureau.
 //!
 //! Tout ce qui se calcule sans le système (tubes, touches, géométrie, pixels, débit, consentement,
 //! chaîne de capture, JPEG) est portable et testé sous Linux ; les appels au système sont dans
@@ -38,7 +42,7 @@ pub mod pixels;
 pub mod rate;
 
 #[cfg(windows)]
-pub use native::{DesktopHost, open_host, run_helper};
+pub use native::{DesktopHost, apply_consent, console_now, open_host, run_helper};
 
 /// Sous-commande du binaire qui lance le processus assistant.
 pub const HELPER_COMMAND: &str = "desktop-helper";

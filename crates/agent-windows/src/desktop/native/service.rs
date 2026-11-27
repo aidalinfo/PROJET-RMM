@@ -1,5 +1,6 @@
 //! Côté service (`SYSTEM`, session 0) : consentement, tubes, lancement du processus assistant dans
-//! la session de la console, Ctrl+Alt+Suppr.
+//! la session de la console, Ctrl+Alt+Suppr, observation de la console pour le consentement
+//! redemandé en cours de session ([`console_now`], [`apply_consent`]).
 //!
 //! **Pourquoi le cloisonnement tient.** L'assistant reçoit le jeton `SYSTEM` du service lui-même,
 //! dont seule la session est changée (`SetTokenInformation(TokenSessionId)`, privilège
@@ -50,7 +51,7 @@ use windows::core::{PCWSTR, PWSTR};
 use crate::SystemError;
 use crate::acl::SecurityDescriptor;
 use crate::desktop::HELPER_COMMAND;
-use crate::desktop::consent::{self, ConsentStep};
+use crate::desktop::consent::{self, ConsentStep, Console, Presence};
 use crate::desktop::pipe::{control_pipe, image_pipe, pipe_name};
 use crate::exec::{Job, USER_DESKTOP};
 use crate::wide::{from_wide, to_wide};
@@ -74,6 +75,9 @@ pub struct DesktopHost {
     pub images: File,
     /// Contrôles vers l'assistant.
     pub controls: File,
+    /// Console pour laquelle le consentement a été appliqué à l'ouverture : référence de la
+    /// surveillance en cours de session ([`consent::watch`]).
+    pub consented: Console,
     job: Job,
     _process: OwnedHandle,
 }
@@ -97,8 +101,10 @@ impl DesktopHost {
     }
 }
 
-/// Un utilisateur a-t-il ouvert une session sur la console `session` ?
-fn user_logged_on(session: u32) -> bool {
+/// Présence d'un utilisateur sur la session `session`. Une question qui échoue (ou un tampon nul)
+/// rend [`Presence::Unknown`], traité comme un utilisateur connecté : on demande, on ne passe pas
+/// outre.
+fn console_presence(session: u32) -> Presence {
     let mut buffer = PWSTR::null();
     let mut bytes = 0u32;
     // SAFETY : sorties locales ; le tampon rendu est libéré par `WTSFreeMemory`.
@@ -111,8 +117,12 @@ fn user_logged_on(session: u32) -> bool {
             &mut bytes,
         )
     };
-    if queried.is_err() || buffer.is_null() {
-        return false;
+    if let Err(error) = queried {
+        tracing::warn!(%error, session, "utilisateur de la console inconnu : consentement demandé");
+        return Presence::Unknown;
+    }
+    if buffer.is_null() {
+        return Presence::Unknown;
     }
     // SAFETY : chaîne de `bytes` octets rendue par le système.
     let name = unsafe {
@@ -121,7 +131,28 @@ fn user_logged_on(session: u32) -> bool {
         WTSFreeMemory(buffer.0.cast());
         name
     };
-    !name.trim().is_empty()
+    Presence::from_user_name(Some(&name))
+}
+
+/// Session active de la console (`None` : aucune, un instant pendant une bascule de session).
+fn active_console() -> Option<u32> {
+    // SAFETY : fonction sans paramètre.
+    let console = unsafe { WTSGetActiveConsoleSessionId() };
+    (console != u32::MAX).then_some(console)
+}
+
+/// Console observée maintenant : session active et présence d'un utilisateur.
+pub fn console_now() -> Console {
+    match active_console() {
+        Some(session) => Console {
+            session: Some(session),
+            presence: console_presence(session),
+        },
+        None => Console {
+            session: None,
+            presence: Presence::Unknown,
+        },
+    }
 }
 
 /// Message dans la session de la console ; rend la réponse (`IDYES`, `IDNO`, `IDTIMEOUT`…).
@@ -155,22 +186,20 @@ fn message_box(session: u32, text: &str, ask: bool) -> Result<i32, SystemError> 
     Ok(response.0)
 }
 
-/// Consentement de l'utilisateur de la console selon le mode du groupe.
-fn obtain_consent(session: u32, params: &DesktopParams) -> Result<(), ChannelRefusal> {
-    match consent::plan(
-        params.consent,
-        &params.operator_name,
-        user_logged_on(session),
-    ) {
+/// Applique une étape de consentement dans la session `session` de la console : `Notify` prévient
+/// (un échec d'affichage n'empêche pas la session) ; `Ask` attend la réponse, et un dialogue qui ne
+/// peut pas s'afficher vaut refus. Bloquant (jusqu'à [`consent::ASK_TIMEOUT_SECS`]).
+pub fn apply_consent(session: u32, step: &ConsentStep) -> Result<(), ChannelRefusal> {
+    match step {
         ConsentStep::Proceed => Ok(()),
         ConsentStep::Notify { message } => {
-            if let Err(error) = message_box(session, &message, false) {
+            if let Err(error) = message_box(session, message, false) {
                 tracing::warn!(%error, "notification de prise en main non affichée");
             }
             Ok(())
         }
         ConsentStep::Ask { message } => {
-            let response = message_box(session, &message, true).map_err(|error| refused(&error))?;
+            let response = message_box(session, message, true).map_err(|error| refused(&error))?;
             let outcome = consent::outcome(response);
             tracing::info!(
                 response,
@@ -352,12 +381,18 @@ pub fn open_host(
     session_id: SessionId,
     params: &DesktopParams,
 ) -> Result<DesktopHost, ChannelRefusal> {
-    // SAFETY : fonction sans paramètre.
-    let console = unsafe { WTSGetActiveConsoleSessionId() };
-    if console == u32::MAX {
+    let Some(console) = active_console() else {
         return Err(ChannelRefusal::NoInteractiveSession);
-    }
-    obtain_consent(console, params)?;
+    };
+    let presence = console_presence(console);
+    apply_consent(
+        console,
+        &consent::plan(params.consent, &params.operator_name, presence),
+    )?;
+    let consented = Console {
+        session: Some(console),
+        presence,
+    };
 
     let base = pipe_name(session_id);
     let (images_name, controls_name) = (image_pipe(&base), control_pipe(&base));
@@ -414,6 +449,7 @@ pub fn open_host(
     Ok(DesktopHost {
         images: File::from(images),
         controls: File::from(controls),
+        consented,
         job,
         _process: process,
     })

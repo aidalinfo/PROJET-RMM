@@ -5,7 +5,8 @@
 //! de l'agent est branchée sur l'agent lui-même (`rmm_agent::update`, voir `update.rs`).
 
 use std::io::{Read, Write};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -17,14 +18,17 @@ use rmm_agent::{
     ChannelContext, CommandContext, Outbox, Platform, PlatformError, SystemDescription,
 };
 use rmm_agent_windows::conpty::{self, PseudoTerminal};
+use rmm_agent_windows::desktop::DesktopHost;
+use rmm_agent_windows::desktop::consent::{self, ConsentStep, Transition};
 use rmm_agent_windows::eventlog::{self, PageLimits};
 use rmm_agent_windows::exec::{self, CancelFlag, ExecRequest, Interpreter};
 use rmm_agent_windows::package::{self, WindowsSystem};
 use rmm_agent_windows::{inventory, protocol, windows_update};
 use rmm_protocol::command::{CommandFinished, RunCommand};
-use rmm_protocol::desktop::DesktopControl;
+use rmm_protocol::desktop::{ConsentState, DesktopControl};
 use rmm_protocol::eventlog::{EventLogPage, EventLogQuery};
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
+use rmm_protocol::ids::SessionId;
 use rmm_protocol::inventory::Inventory;
 use rmm_protocol::messages::{AgentErrorCode, AgentMessage, ChannelRefusal};
 use rmm_protocol::package::{
@@ -316,14 +320,24 @@ impl Platform for WindowsPlatform {
     }
 }
 
+/// Pas de l'observation de la console pendant une session de bureau. Une interrogation courte
+/// plutôt que la notification `SERVICE_CONTROL_SESSIONCHANGE` : le gestionnaire de contrôle du
+/// service est loin des sessions de bureau (il faudrait la leur diffuser), la session 0 n'a pas de
+/// fenêtre pour `WTSRegisterSessionNotification`, et deux appels WTS par pas et par session de
+/// bureau ouverte ne coûtent rien. Au plus ce délai s'écoule entre l'ouverture de session d'un
+/// utilisateur et la suspension des images et des entrées.
+const CONSOLE_POLL: Duration = Duration::from_millis(250);
+
 /// Bureau distant : consentement et lancement de l'assistant (bloquants, sur un fil), puis relais des
-/// trames entre ses tubes et la jambe agent. Ctrl+Alt+Suppr est envoyé par le service lui-même.
+/// trames entre ses tubes et la jambe agent. Ctrl+Alt+Suppr est envoyé par le service lui-même. Un
+/// fil surveille la console tant que la session dure (consentement redemandé, [`watch_console`]).
 async fn open_desktop(
     relay: RelayOpen,
     params: DesktopParams,
     context: ChannelContext,
 ) -> Result<(), ChannelRefusal> {
     let session_id = relay.session_id;
+    let watched = params.clone();
     let host = blocking(move || rmm_agent_windows::desktop::open_host(session_id, &params))
         .await
         .map_err(|error| ChannelRefusal::Failed {
@@ -333,6 +347,10 @@ async fn open_desktop(
     let (frames_tx, frames) = mpsc::channel::<RelayFrame>(FRAME_QUEUE);
     let (controls, mut controls_rx) = mpsc::channel::<DesktopControl>(CONTROL_QUEUE);
     let stop = CancellationToken::new();
+    // Images et entrées suspendues pendant un consentement redemandé.
+    let paused = Arc::new(AtomicBool::new(false));
+    // Fin de session décidée par la surveillance de la console (refus de l'utilisateur…).
+    let refusal: Arc<Mutex<Option<ChannelRefusal>>> = Arc::default();
 
     let mut images = host
         .images
@@ -340,57 +358,95 @@ async fn open_desktop(
         .map_err(|error| ChannelRefusal::Failed {
             detail: format!("tube des images : {error}"),
         })?;
-    std::thread::Builder::new()
-        .name("bureau-images".into())
-        .spawn(move || {
-            loop {
-                match rmm_agent_windows::desktop::pipe::read_frame(&mut images) {
-                    Ok(Some(bytes)) => match RelayFrame::decode(&bytes) {
-                        Ok(frame) => {
-                            if frames_tx.blocking_send(frame).is_err() {
-                                break;
+    // La surveillance ne garde qu'une référence faible : la fin de l'assistant (tube des images
+    // fermé) ferme toujours la file des trames, donc la session.
+    let announcer = frames_tx.downgrade();
+    {
+        let paused = Arc::clone(&paused);
+        std::thread::Builder::new()
+            .name("bureau-images".into())
+            .spawn(move || {
+                loop {
+                    match rmm_agent_windows::desktop::pipe::read_frame(&mut images) {
+                        // Suspendu : ni image, ni presse-papiers du poste ne partent.
+                        Ok(Some(_)) if paused.load(Ordering::SeqCst) => {}
+                        Ok(Some(bytes)) => match RelayFrame::decode(&bytes) {
+                            Ok(frame) => {
+                                if frames_tx.blocking_send(frame).is_err() {
+                                    break;
+                                }
                             }
+                            Err(error) => {
+                                tracing::debug!(%error, "trame de l'assistant illisible");
+                            }
+                        },
+                        Ok(None) => break,
+                        Err(error) => {
+                            tracing::info!(%error, "tube des images fermé");
+                            break;
                         }
-                        Err(error) => tracing::debug!(%error, "trame de l'assistant illisible"),
-                    },
-                    Ok(None) => break,
-                    Err(error) => {
-                        tracing::info!(%error, "tube des images fermé");
-                        break;
                     }
                 }
-            }
-        })
-        .map_err(|error| ChannelRefusal::Failed {
-            detail: format!("fil des images : {error}"),
-        })?;
+            })
+            .map_err(|error| ChannelRefusal::Failed {
+                detail: format!("fil des images : {error}"),
+            })?;
+    }
 
-    let mut pipe = host
+    let pipe = host
         .controls
         .try_clone()
         .map_err(|error| ChannelRefusal::Failed {
             detail: format!("tube des contrôles : {error}"),
         })?;
-    let sas = Arc::clone(&host);
-    std::thread::Builder::new()
-        .name("bureau-controles".into())
-        .spawn(move || {
-            while let Some(control) = controls_rx.blocking_recv() {
-                if control == DesktopControl::SecureAttention {
-                    sas.secure_attention();
-                    continue;
+    let pipe = Arc::new(Mutex::new(pipe));
+    {
+        let sas = Arc::clone(&host);
+        let pipe = Arc::clone(&pipe);
+        let paused = Arc::clone(&paused);
+        std::thread::Builder::new()
+            .name("bureau-controles".into())
+            .spawn(move || {
+                while let Some(control) = controls_rx.blocking_recv() {
+                    let mut pipe = pipe.lock().unwrap_or_else(PoisonError::into_inner);
+                    // Lu sous le verrou : la suspension prend ce verrou pour tout relâcher, aucune
+                    // entrée acceptée avant elle ne peut passer après.
+                    if paused.load(Ordering::SeqCst) {
+                        continue;
+                    }
+                    if control == DesktopControl::SecureAttention {
+                        sas.secure_attention();
+                        continue;
+                    }
+                    if let Err(error) = write_control(&mut pipe, &control) {
+                        tracing::info!(%error, "tube des contrôles fermé");
+                        break;
+                    }
                 }
-                let frame = RelayFrame::Control(control.to_json()).encode();
-                if let Err(error) = rmm_agent_windows::desktop::pipe::write_frame(&mut pipe, &frame)
-                {
-                    tracing::info!(%error, "tube des contrôles fermé");
-                    break;
-                }
-            }
-        })
-        .map_err(|error| ChannelRefusal::Failed {
-            detail: format!("fil des contrôles : {error}"),
-        })?;
+            })
+            .map_err(|error| ChannelRefusal::Failed {
+                detail: format!("fil des contrôles : {error}"),
+            })?;
+    }
+
+    {
+        let watch = ConsoleWatch {
+            session_id,
+            params: watched,
+            host: Arc::clone(&host),
+            frames: announcer,
+            pipe,
+            paused,
+            refusal: Arc::clone(&refusal),
+            stop: stop.clone(),
+        };
+        std::thread::Builder::new()
+            .name("bureau-console".into())
+            .spawn(move || watch_console(&watch))
+            .map_err(|error| ChannelRefusal::Failed {
+                detail: format!("fil de surveillance de la console : {error}"),
+            })?;
+    }
 
     // Fin de session, quelle qu'en soit la cause : l'assistant est arrêté, ses tubes se ferment.
     let watcher = {
@@ -412,7 +468,137 @@ async fn open_desktop(
     if let Err(error) = watcher.await {
         tracing::debug!(%error, "surveillance de la fin du bureau");
     }
-    result
+    // Refus de l'utilisateur arrivé en cours de session : rapporté comme un refus de canal
+    // (`ChannelRefused`, audité `channel.refused` par le serveur).
+    let refused = refusal
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take();
+    match refused {
+        Some(reason) => Err(reason),
+        None => result,
+    }
+}
+
+/// Écrit un contrôle vers l'assistant.
+fn write_control(pipe: &mut std::fs::File, control: &DesktopControl) -> std::io::Result<()> {
+    let frame = RelayFrame::Control(control.to_json()).encode();
+    rmm_agent_windows::desktop::pipe::write_frame(pipe, &frame)
+}
+
+/// Ce que la surveillance de la console partage avec la session de bureau.
+struct ConsoleWatch {
+    session_id: SessionId,
+    params: DesktopParams,
+    host: Arc<DesktopHost>,
+    /// Trames vers le relais (annonces au technicien), en référence faible.
+    frames: mpsc::WeakSender<RelayFrame>,
+    /// Tube des contrôles vers l'assistant, partagé avec le fil des contrôles.
+    pipe: Arc<Mutex<std::fs::File>>,
+    paused: Arc<AtomicBool>,
+    refusal: Arc<Mutex<Option<ChannelRefusal>>>,
+    stop: CancellationToken,
+}
+
+impl ConsoleWatch {
+    /// Envoie une trame au relais (sans effet si la session est finie).
+    fn announce(&self, frame: RelayFrame) {
+        let Some(frames) = self.frames.upgrade() else {
+            return;
+        };
+        if frames.blocking_send(frame).is_err() {
+            tracing::debug!(session_id = %self.session_id, "annonce au technicien non remise");
+        }
+    }
+
+    fn announce_consent(&self, state: ConsentState) {
+        let control = DesktopControl::Consent { state };
+        self.announce(RelayFrame::Control(control.to_json()));
+    }
+
+    /// Sous le verrou du tube : change la suspension, puis envoie `control` à l'assistant.
+    fn set_paused(&self, paused: bool, control: &DesktopControl) {
+        let mut pipe = self.pipe.lock().unwrap_or_else(PoisonError::into_inner);
+        self.paused.store(paused, Ordering::SeqCst);
+        if let Err(error) = write_control(&mut pipe, control) {
+            tracing::debug!(%error, "contrôle de suspension non remis à l'assistant");
+        }
+    }
+
+    /// Suspend images et entrées ; rien ne reste enfoncé sur le poste.
+    fn suspend(&self) {
+        self.set_paused(true, &DesktopControl::ReleaseAll);
+    }
+
+    /// Reprend, avec une image clé pour les spectateurs.
+    fn resume(&self) {
+        self.set_paused(false, &DesktopControl::RequestKeyframe);
+    }
+
+    /// Ferme la session : raison au technicien, refus rapporté au serveur, assistant arrêté.
+    fn close(&self, reason: ChannelRefusal) {
+        let text = match &reason {
+            ChannelRefusal::ConsentDenied => "consentement refusé par l'utilisateur du poste",
+            ChannelRefusal::ConsentTimeout => "pas de réponse de l'utilisateur du poste",
+            ChannelRefusal::NoInteractiveSession => "la console du poste a changé de session",
+            ChannelRefusal::Unsupported | ChannelRefusal::Failed { .. } => {
+                "consentement de l'utilisateur du poste impossible à obtenir"
+            }
+        };
+        tracing::warn!(session_id = %self.session_id, ?reason, "bureau distant fermé : {text}");
+        *self.refusal.lock().unwrap_or_else(PoisonError::into_inner) = Some(reason);
+        self.paused.store(true, Ordering::SeqCst);
+        self.announce(RelayFrame::Close(text.to_owned()));
+        self.host.stop();
+    }
+}
+
+/// Surveille la console tant que la session dure (consentement redemandé, S9) : un utilisateur qui
+/// ouvre sa session pendant une prise en main commencée sans personne est consulté selon le mode du
+/// groupe ([`consent::watch`]) ; refus, silence ou changement de session ferment le bureau.
+fn watch_console(watch: &ConsoleWatch) {
+    let (mode, operator) = (watch.params.consent, watch.params.operator_name.as_str());
+    let mut baseline = watch.host.consented;
+    loop {
+        std::thread::sleep(CONSOLE_POLL);
+        if watch.stop.is_cancelled() {
+            return;
+        }
+        let now = rmm_agent_windows::desktop::console_now();
+        match consent::watch(mode, operator, baseline, now) {
+            Transition::Keep => {}
+            Transition::Rebase => baseline = now,
+            Transition::Close(reason) => return watch.close(reason),
+            Transition::Reconsent(step) => {
+                let Some(console) = now.session else {
+                    continue;
+                };
+                tracing::info!(
+                    session_id = %watch.session_id,
+                    console,
+                    "utilisateur connecté pendant la prise en main : consentement redemandé"
+                );
+                watch.suspend();
+                let asking = matches!(step, ConsentStep::Ask { .. });
+                if asking {
+                    watch.announce_consent(ConsentState::Asking);
+                }
+                if let Err(reason) = rmm_agent_windows::desktop::apply_consent(console, &step) {
+                    return watch.close(reason);
+                }
+                if watch.stop.is_cancelled() {
+                    return;
+                }
+                baseline = now;
+                watch.resume();
+                watch.announce_consent(if asking {
+                    ConsentState::Granted
+                } else {
+                    ConsentState::Notified
+                });
+            }
+        }
+    }
 }
 
 /// Branche la pseudo-console sur les canaux attendus par la jambe du relais : un fil lit la sortie,

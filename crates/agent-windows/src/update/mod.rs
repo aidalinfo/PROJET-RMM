@@ -98,6 +98,31 @@ impl<S: ImageStore> ImageSwitch<S> {
         }
     }
 
+    /// Bascule relue au journal (fichier du répertoire d'état, qui ne doit désigner aucun autre
+    /// fichier que ceux de la mise à jour) : `current` est le candidat `staged` de cette version,
+    /// `previous` un **autre** binaire de l'agent dans le répertoire d'installation. Vrai pour
+    /// l'ancien agent, qui l'a écrite (`previous` est lui-même), comme pour le nouveau, démarré
+    /// après la bascule (`current` est lui-même) : d'où une règle plutôt qu'une égalité avec
+    /// [`plan`](Self::plan), qui dépend du binaire en cours.
+    pub fn accepts(&self, staged: &Path, swap: &Swap) -> bool {
+        let previous_is_agent = swap
+            .previous
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(is_agent_binary);
+        let previous_here = swap
+            .previous
+            .parent()
+            .is_some_and(|parent| same_path(parent, self.dir()));
+        same_path(&swap.current, staged)
+            && staged
+                .parent()
+                .is_some_and(|parent| same_path(parent, self.dir()))
+            && previous_is_agent
+            && previous_here
+            && !same_path(&swap.previous, &swap.current)
+    }
+
     pub fn commit(&self, swap: &Swap) -> io::Result<()> {
         self.store.set_image(&swap.current)
     }
@@ -300,6 +325,64 @@ mod tests {
             None,
             "le service n'est pas touché"
         );
+    }
+
+    #[test]
+    fn la_bascule_relue_au_journal_est_acceptee_par_l_ancien_et_le_nouvel_agent() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let scm = FakeScm::default();
+        let old = ImageSwitch::new(dir.path().join("rmm-agent.exe"), &scm);
+        let staged = old.staging_path("0.3.0");
+        let swap = old.plan(&staged);
+        assert!(old.accepts(&staged, &swap));
+        // Le nouvel agent tourne depuis le candidat : son `plan` diffère, la bascule reste valable.
+        let new = ImageSwitch::new(&staged, &scm);
+        assert_ne!(new.plan(&staged), swap);
+        assert!(new.accepts(&new.staging_path("0.3.0"), &swap));
+    }
+
+    #[test]
+    fn une_bascule_alteree_au_journal_est_refusee() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let scm = FakeScm::default();
+        let switch = ImageSwitch::new(dir.path().join("rmm-agent.exe"), &scm);
+        let staged = switch.staging_path("0.3.0");
+        let good = switch.plan(&staged);
+        let elsewhere = tempfile::tempdir().expect("répertoire");
+        let altered = [
+            // Ancien binaire hors du répertoire d'installation, ou qui n'est pas l'agent.
+            Swap {
+                previous: PathBuf::from(r"C:\Windows\System32\cmd.exe"),
+                ..good.clone()
+            },
+            Swap {
+                previous: elsewhere.path().join("rmm-agent.exe"),
+                ..good.clone()
+            },
+            Swap {
+                previous: dir.path().join("autre.exe"),
+                ..good.clone()
+            },
+            // Candidat d'une autre version, ou ancien binaire confondu avec le candidat.
+            Swap {
+                current: switch.staging_path("0.4.0"),
+                ..good.clone()
+            },
+            Swap {
+                previous: staged.clone(),
+                ..good.clone()
+            },
+        ];
+        for swap in altered {
+            assert!(!switch.accepts(&staged, &swap), "{swap:?}");
+        }
+        // Candidat attendu hors du répertoire d'installation.
+        let foreign = elsewhere.path().join("rmm-agent-0.3.0.exe");
+        let swap = Swap {
+            current: foreign.clone(),
+            ..good
+        };
+        assert!(!switch.accepts(&foreign, &swap));
     }
 
     #[test]

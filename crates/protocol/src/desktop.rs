@@ -4,7 +4,8 @@
 //!
 //! - **contrôle** (`RelayFrame::Control`, JSON) : un [`DesktopControl`]. Le navigateur envoie les
 //!   entrées (clavier, souris), le choix de l'écran, le presse-papiers, la qualité et les demandes
-//!   d'image clé ; l'agent décrit les écrans, l'encodeur qui tourne, le presse-papiers et ses mesures.
+//!   d'image clé ; l'agent décrit les écrans, l'encodeur qui tourne, le presse-papiers, ses mesures
+//!   et le consentement redemandé en cours de session ([`ConsentState`]).
 //!   Chaque message n'est recevable que d'une jambe ([`DesktopControl::allowed_from`]) : le relais
 //!   refuse un message d'agent venu d'un spectateur, et inversement ;
 //! - **données** (`RelayFrame::Data`) : une image encodée, précédée d'un en-tête binaire versionné
@@ -342,6 +343,21 @@ pub enum DesktopKind {
     Other,
 }
 
+/// Consentement de l'utilisateur du poste **pendant** une session (S9) : un utilisateur a ouvert sa
+/// session sur la console alors que la prise en main avait commencé sans personne (écran de
+/// connexion). Un refus ou un silence ferme la session (fin de canal `consent_denied` ou
+/// `consent_timeout`, auditée par le serveur).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConsentState {
+    /// Mode `ask` : la question est posée ; images et entrées sont suspendues jusqu'à la réponse.
+    Asking,
+    /// L'utilisateur a accepté : images et entrées reprennent.
+    Granted,
+    /// Mode `notify` : l'utilisateur a été prévenu, la session continue.
+    Notified,
+}
+
 /// Messages de contrôle du canal de bureau, sérialisés en JSON avec `type` en snake_case.
 ///
 /// Coordonnées des entrées : pixels de l'image reçue (largeur et hauteur de l'en-tête vidéo) ;
@@ -431,6 +447,10 @@ pub enum DesktopControl {
     Pong {
         seq: u32,
     },
+    /// Consentement redemandé en cours de session (un utilisateur a ouvert sa session).
+    Consent {
+        state: ConsentState,
+    },
 }
 
 /// Message de contrôle refusé.
@@ -463,7 +483,8 @@ impl DesktopControl {
             | Self::Encoder { .. }
             | Self::DesktopChanged { .. }
             | Self::Stats { .. }
-            | Self::Pong { .. } => role == LegRole::Agent,
+            | Self::Pong { .. }
+            | Self::Consent { .. } => role == LegRole::Agent,
         }
     }
 
@@ -707,6 +728,12 @@ mod tests {
                 },
                 serde_json::json!({"type": "desktop_changed", "desktop": "secure"}),
             ),
+            (
+                DesktopControl::Consent {
+                    state: ConsentState::Asking,
+                },
+                serde_json::json!({"type": "consent", "state": "asking"}),
+            ),
         ];
         for (control, json) in cases {
             assert_eq!(serde_json::to_value(&control).expect("json"), json);
@@ -744,6 +771,18 @@ mod tests {
         assert_eq!(
             DesktopControl::parse_from(&viewer_only.to_json(), LegRole::Viewer),
             Ok(viewer_only)
+        );
+        // Le consentement ne vient que de l'agent : un spectateur ne peut pas le simuler.
+        let consent = DesktopControl::Consent {
+            state: ConsentState::Granted,
+        };
+        assert_eq!(
+            DesktopControl::parse_from(&consent.to_json(), LegRole::Viewer),
+            Err(DesktopControlError::WrongLeg)
+        );
+        assert_eq!(
+            DesktopControl::parse_from(&consent.to_json(), LegRole::Agent),
+            Ok(consent)
         );
         assert_eq!(
             DesktopControl::parse_from(br#"{"type":"sudo"}"#, LegRole::Viewer),

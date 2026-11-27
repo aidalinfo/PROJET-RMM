@@ -33,6 +33,14 @@ pub trait BinarySwitch: Send + Sync {
     fn staging_path(&self, version: &str) -> PathBuf;
     /// Ce que la bascule de `staged` fera, sans rien toucher (pour l'écrire au journal).
     fn plan(&self, staged: &Path) -> CommitRecord;
+    /// La bascule `record`, relue au journal, est-elle bien celle de `staged` sur ce système ? Le
+    /// journal est un fichier : altéré, il ne doit désigner aucun autre fichier à supprimer, à
+    /// renommer ou à faire démarrer. Par défaut, `record` doit être exactement ce que
+    /// [`plan`](Self::plan) écrirait (vrai sous Unix, où la bascule ne dépend pas du binaire en
+    /// cours) ; Windows le redéfinit.
+    fn accepts(&self, staged: &Path, record: &CommitRecord) -> bool {
+        *record == self.plan(staged)
+    }
     /// Fait du candidat le binaire de démarrage.
     fn commit(&self, record: &CommitRecord, staged: &Path) -> io::Result<()>;
     /// Remet l'ancien binaire comme binaire de démarrage.

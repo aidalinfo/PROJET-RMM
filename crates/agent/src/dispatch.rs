@@ -86,6 +86,13 @@ pub(crate) struct Dispatcher {
     tasks: TaskTracker,
 }
 
+/// Canaux de relais (terminaux, bureaux) ouverts en même temps, au plus. Chacun tient une connexion
+/// TLS vers le relais et, pour un bureau, un processus de capture et d'encodage : quelques sessions
+/// suffisent à l'assistance d'un poste, et un serveur compromis ou défaillant ne peut pas épuiser
+/// le poste en ouvrant des canaux sans fin. Au-delà, l'ouverture est refusée (erreur corrélée à la
+/// session, `busy`).
+pub(crate) const MAX_CHANNELS: usize = 16;
+
 /// Délai laissé aux tâches pour finir proprement à l'arrêt de l'agent.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(10);
 
@@ -393,16 +400,12 @@ impl Dispatcher {
             Err(reason) => return Some(refused(session_id, reason)),
         }
         let cancel = self.root.child_token();
-        {
-            let mut channels = lock(&self.channels);
-            if channels.contains_key(&session_id) {
-                return Some(error(
-                    Correlation::Session(session_id),
-                    AgentErrorCode::Busy,
-                    "session déjà ouverte",
-                ));
-            }
-            channels.insert(session_id, cancel.clone());
+        if let Err(reason) = admit_channel(&mut lock(&self.channels), session_id, &cancel) {
+            return Some(error(
+                Correlation::Session(session_id),
+                AgentErrorCode::Busy,
+                reason,
+            ));
         }
         let platform = Arc::clone(&self.platform);
         let outbox = self.outbox.clone();
@@ -468,6 +471,22 @@ fn lock<K>(registry: &Registry<K>) -> std::sync::MutexGuard<'_, HashMap<K, Cance
     registry.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Inscrit un canal, sauf s'il est déjà ouvert ou si le plafond [`MAX_CHANNELS`] est atteint.
+fn admit_channel(
+    channels: &mut HashMap<SessionId, CancellationToken>,
+    session_id: SessionId,
+    cancel: &CancellationToken,
+) -> Result<(), &'static str> {
+    if channels.contains_key(&session_id) {
+        return Err("session déjà ouverte");
+    }
+    if channels.len() >= MAX_CHANNELS {
+        return Err("trop de canaux ouverts sur cet agent");
+    }
+    channels.insert(session_id, cancel.clone());
+    Ok(())
+}
+
 fn send(outbox: &Outbox, message: AgentMessage) {
     if let Err(error) = outbox.send(message) {
         tracing::debug!(%error, "réponse abandonnée");
@@ -493,4 +512,34 @@ fn error_from(correlation: Correlation, failure: &PlatformError) -> AgentMessage
 
 fn refused(session_id: SessionId, reason: ChannelRefusal) -> AgentMessage {
     AgentMessage::ChannelRefused { session_id, reason }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn les_canaux_simultanes_sont_plafonnes() {
+        let mut channels = HashMap::new();
+        let cancel = CancellationToken::new();
+        let first = SessionId::new_random();
+        assert_eq!(admit_channel(&mut channels, first, &cancel), Ok(()));
+        assert_eq!(
+            admit_channel(&mut channels, first, &cancel),
+            Err("session déjà ouverte")
+        );
+        for _ in 1..MAX_CHANNELS {
+            let session = SessionId::new_random();
+            assert_eq!(admit_channel(&mut channels, session, &cancel), Ok(()));
+        }
+        assert_eq!(channels.len(), MAX_CHANNELS);
+        let refused = admit_channel(&mut channels, SessionId::new_random(), &cancel);
+        assert_eq!(refused, Err("trop de canaux ouverts sur cet agent"));
+        assert_eq!(channels.len(), MAX_CHANNELS);
+
+        // Un canal fermé libère sa place.
+        channels.remove(&first);
+        let session = SessionId::new_random();
+        assert_eq!(admit_channel(&mut channels, session, &cancel), Ok(()));
+    }
 }

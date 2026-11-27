@@ -358,3 +358,70 @@ async fn une_coupure_de_courant_a_chaque_etape_reste_recuperable() {
         "au moins une coupure doit avoir eu lieu en cours de route"
     );
 }
+
+/// Un journal altéré (c'est un fichier du répertoire d'état) ne doit désigner aucun autre fichier :
+/// il est traité comme illisible. La préparation échoue au lieu de se croire occupée, et le
+/// démarrage l'efface sans rien supprimer, renommer ni démarrer d'après lui.
+#[tokio::test]
+async fn un_journal_aux_chemins_alteres_est_traite_comme_illisible() {
+    let machine = Machine::new();
+    let boot = machine.boot();
+    let victim = machine.dir.path().join("precieux");
+    let committed = |record: CommitRecord| Journal::Committed {
+        version: NEW.into(),
+        from_version: OLD.into(),
+        record,
+        rollback_after_secs: 60,
+        boots: 0,
+    };
+    let tampered = [
+        Journal::Staged {
+            version: NEW.into(),
+            from_version: OLD.into(),
+            staged: victim.clone(),
+        },
+        Journal::Staged {
+            version: "../x".into(),
+            from_version: OLD.into(),
+            staged: boot.with_file_name("rmm-agent.new"),
+        },
+        committed(CommitRecord {
+            current: boot.clone(),
+            previous: victim.clone(),
+        }),
+        committed(CommitRecord {
+            current: victim.clone(),
+            previous: boot.with_file_name("rmm-agent.previous"),
+        }),
+    ];
+    for journal in tampered {
+        // Lu par l'ancien agent comme par le nouveau.
+        for version in [OLD, NEW] {
+            std::fs::write(&victim, b"precieux").expect("victime");
+            let updater = machine.updater(version, Script::default(), Arc::new(RealFs));
+            updater.journal().save(&journal).expect("journal");
+            assert!(
+                matches!(
+                    updater
+                        .journal()
+                        .load_checked(updater.config.switch.as_ref()),
+                    Err(JournalError::Inconsistent { .. })
+                ),
+                "{journal:?}"
+            );
+            if version == OLD {
+                let (outbox, _rx) = Outbox::channel();
+                let prepared = updater.prepare(order(NEW, 10), &outbox).await;
+                assert!(
+                    matches!(prepared, Err(PrepareError::Failed(_))),
+                    "{journal:?} : {prepared:?}"
+                );
+            }
+            assert_eq!(updater.reconcile(), Reconciled::Nothing, "{journal:?}");
+            assert_eq!(updater.journal().load().expect("journal"), None);
+            assert_eq!(std::fs::read(&victim).expect("victime"), b"precieux");
+            assert_eq!(version_at(&boot), OLD);
+            assert_eq!(machine.bin_files(), ["rmm-agent"]);
+        }
+    }
+}

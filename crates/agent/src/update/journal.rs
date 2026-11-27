@@ -9,6 +9,11 @@
 //!   main, l'ancien constate que la bascule n'a pas abouti (ou a été défaite) et le rapporte.
 //!
 //! Absence de journal : aucune mise à jour en cours.
+//!
+//! Le journal est relu par [`JournalStore::load_checked`] : ses chemins doivent être exactement ceux
+//! que la bascule de ce système calcule pour sa version (candidat, ancien binaire). Un journal qui
+//! désigne un autre fichier est traité comme illisible ([`JournalError::Inconsistent`]) : rien n'est
+//! supprimé, renommé ni enregistré comme binaire du service d'après lui.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -16,7 +21,8 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use super::ops::FsOps;
-use super::switch::CommitRecord;
+use super::switch::{BinarySwitch, CommitRecord};
+use super::validate_version;
 
 /// Nom du journal dans le répertoire d'état.
 pub const JOURNAL_FILE: &str = "update.json";
@@ -63,6 +69,28 @@ pub enum JournalError {
         path: PathBuf,
         source: serde_json::Error,
     },
+    #[error("journal de mise à jour incohérent ({path}) : {detail}")]
+    Inconsistent { path: PathBuf, detail: String },
+}
+
+/// Vérifie que les chemins du journal sont ceux que `switch` calcule pour sa version.
+pub fn check(journal: &Journal, switch: &dyn BinarySwitch) -> Result<(), String> {
+    let version = journal.version();
+    validate_version(version)?;
+    let expected = switch.staging_path(version);
+    match journal {
+        Journal::Staged { staged, .. } if *staged != expected => Err(format!(
+            "candidat {} au lieu de {}",
+            staged.display(),
+            expected.display()
+        )),
+        Journal::Committed { record, .. } if !switch.accepts(&expected, record) => Err(format!(
+            "bascule inattendue (binaire {}, ancien {})",
+            record.current.display(),
+            record.previous.display()
+        )),
+        Journal::Staged { .. } | Journal::Committed { .. } => Ok(()),
+    }
 }
 
 /// Lecture et écriture du journal.
@@ -109,6 +137,19 @@ impl JournalStore {
                 path: self.path.clone(),
                 source,
             })
+    }
+
+    /// Lit le journal et vérifie ses chemins ([`check`]) : un journal incohérent est une erreur,
+    /// traitée comme un journal illisible.
+    pub fn load_checked(&self, switch: &dyn BinarySwitch) -> Result<Option<Journal>, JournalError> {
+        let Some(journal) = self.load()? else {
+            return Ok(None);
+        };
+        check(&journal, switch).map_err(|detail| JournalError::Inconsistent {
+            path: self.path.clone(),
+            detail,
+        })?;
+        Ok(Some(journal))
     }
 
     pub fn save(&self, journal: &Journal) -> Result<(), JournalError> {

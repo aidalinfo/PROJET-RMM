@@ -285,7 +285,7 @@ impl Updater {
                 "taille annoncée {size} octets hors des bornes (1 à {MAX_BINARY_SIZE})"
             )));
         }
-        match self.journal.load() {
+        match self.journal.load_checked(self.config.switch.as_ref()) {
             Ok(None) => {}
             Ok(Some(_)) => return Err(PrepareError::Busy),
             Err(error) => return Err(PrepareError::Failed(error.to_string())),
@@ -422,7 +422,7 @@ impl Updater {
     /// Lecture du journal au démarrage : décide de ce que ce binaire doit faire.
     pub fn reconcile(&self) -> Reconciled {
         let me = self.config.current_version.as_str();
-        let journal = match self.journal.load() {
+        let journal = match self.journal.load_checked(self.config.switch.as_ref()) {
             Ok(journal) => journal,
             Err(error) => {
                 tracing::error!(%error, "journal de mise à jour illisible : effacé");
