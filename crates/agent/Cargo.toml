@@ -21,10 +21,15 @@ path = "src/main.rs"
 
 [dependencies]
 async-trait = "0.1"
+bytes = "1"
 ed25519-dalek = "2"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 getrandom = "0.3"
 hex = "0.4"
+http-body-util = "0.1"
+# Client HTTP/1.1 des téléchargements épinglés (au-dessus de `PinnedConnector`).
+hyper = { version = "1", default-features = false, features = ["client", "http1"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
 rmm-protocol = { path = "../protocol" }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging"] }
 serde = { version = "1", features = ["derive"] }

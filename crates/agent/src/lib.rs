@@ -12,6 +12,8 @@
 //! - [`Platform`] : inventaire, exécution, journaux, correctifs, paquets, transferts, relais, mise à
 //!   jour. Toute méthode non fournie répond « non pris en charge ».
 //!
+//! [`download`] télécharge un fichier du serveur avec le même certificat épinglé (paquets du lot 5).
+//!
 //! Le point d'entrée est [`Agent`] : [`Agent::run`] se connecte, se reconnecte avec un repli
 //! exponentiel plafonné et une gigue réelle, et s'arrête proprement quand on annule son jeton.
 
@@ -19,6 +21,7 @@ pub mod agent;
 pub mod backoff;
 pub mod config;
 mod dispatch;
+pub mod download;
 pub mod exec;
 mod fsutil;
 pub mod handshake;

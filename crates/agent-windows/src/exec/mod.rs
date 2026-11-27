@@ -30,7 +30,7 @@ pub use native::run;
 #[cfg(windows)]
 pub(crate) use native::sessions;
 #[cfg(windows)]
-pub(crate) use native::{Job, USER_DESKTOP, UserSession, kill_tree, system_directory};
+pub(crate) use native::{Job, USER_DESKTOP, UserSession, kill_tree, run_process, system_directory};
 
 /// Taille de lecture des tubes, donc taille maximale d'un morceau de sortie.
 pub const READ_CHUNK: usize = 8 * 1024;
@@ -88,6 +88,17 @@ pub struct UnsupportedShell(pub Shell);
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("chemin inutilisable dans une ligne de commande : {0:?}")]
 pub struct UnsafePath(pub String);
+
+/// Fin d'un processus lancé et suivi par l'agent (moteur Windows).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProcessEnd {
+    /// Code de sortie brut (`DWORD`).
+    Exited(u32),
+    TimedOut,
+    Cancelled,
+    /// Le processus n'a pas pu être lancé ou suivi.
+    Failed(String),
+}
 
 /// Ligne de commande d'un processus : programme (chemin complet) et ligne complète (programme
 /// compris, entre guillemets).

@@ -138,11 +138,31 @@ impl PinnedConnector {
         let host = uri
             .host()
             .ok_or_else(|| ConnectError::InvalidUrl("hôte absent".into()))?
+            .to_owned();
+        let port = uri.port_u16().unwrap_or(443);
+        let (tls, seen) = self.connect_tls(&host, port).await?;
+
+        let (ws, _response) = tokio::time::timeout(
+            self.timeout,
+            tokio_tungstenite::client_async_with_config(request, tls, Some(websocket_config())),
+        )
+        .await
+        .map_err(|_| ConnectError::Timeout("ouverture WebSocket"))?
+        .map_err(|error| ConnectError::WebSocket(Box::new(error)))?;
+        Ok((ws, seen))
+    }
+
+    /// Ouvre une connexion TLS 1.3 épinglée vers `host:port` (crochets d'une IPv6 tolérés). Rend
+    /// le flux et l'empreinte du certificat vu. Sert au WebSocket et aux téléchargements HTTPS.
+    pub async fn connect_tls(
+        &self,
+        host: &str,
+        port: u16,
+    ) -> Result<(TlsStream<TcpStream>, [u8; 32]), ConnectError> {
+        let host = host
             .trim_start_matches('[')
             .trim_end_matches(']')
             .to_owned();
-        let port = uri.port_u16().unwrap_or(443);
-
         let tcp = tokio::time::timeout(self.timeout, TcpStream::connect((host.as_str(), port)))
             .await
             .map_err(|_| ConnectError::Timeout("connexion TCP"))?
@@ -162,15 +182,12 @@ impl PinnedConnector {
             .and_then(|chain| chain.first())
             .map(|certificate| certificate_fingerprint(certificate.as_ref()))
             .ok_or(ConnectError::NoPeerCertificate)?;
+        Ok((tls, seen))
+    }
 
-        let (ws, _response) = tokio::time::timeout(
-            self.timeout,
-            tokio_tungstenite::client_async_with_config(request, tls, Some(websocket_config())),
-        )
-        .await
-        .map_err(|_| ConnectError::Timeout("ouverture WebSocket"))?
-        .map_err(|error| ConnectError::WebSocket(Box::new(error)))?;
-        Ok((ws, seen))
+    /// Délai d'établissement (TCP, TLS, WebSocket) de ce connecteur.
+    pub fn timeout(&self) -> Duration {
+        self.timeout
     }
 }
 

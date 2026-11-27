@@ -1625,10 +1625,14 @@ name = "rmm-agent"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "bytes",
  "ed25519-dalek",
  "futures-util",
  "getrandom 0.3.4",
  "hex",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
  "libc",
  "nix",
  "rcgen",
@@ -1658,6 +1662,8 @@ dependencies = [
  "roxmltree",
  "serde",
  "serde_json",
+ "sha2",
+ "tempfile",
  "thiserror",
  "time",
  "toml_edit",
@@ -1672,10 +1678,12 @@ name = "rmm-agent-windows-host"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "bytes",
  "ed25519-dalek",
  "rmm-agent",
  "rmm-agent-windows",
  "rmm-protocol",
+ "time",
  "tokio",
  "tokio-util",
  "tracing",

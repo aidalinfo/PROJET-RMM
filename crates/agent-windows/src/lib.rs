@@ -10,6 +10,10 @@
 //! - [`service`] : service Windows `LocalSystem` (démarrage automatique, redémarrage sur échec),
 //!   installation et désinstallation ;
 //! - [`install`] : ligne de commande de `rmm-agent.exe` et fichier `agent.toml` de l'installeur ;
+//! - [`package`] : installation de paquets (MSI, EXE silencieux, winget), téléchargement vérifié
+//!   (taille, SHA-256) avant toute exécution (lot 5) ;
+//! - [`windows_update`] : correctifs Windows en attente et leur installation par l'API COM de Windows
+//!   Update (lot 5) ;
 //! - [`protocol`] : traduction entre les types de ce crate et ceux de `rmm-protocol`.
 //!
 //! Tout ce qui se calcule sans appel au système (analyse, lignes de commande, traductions) compile et
@@ -25,9 +29,11 @@ pub mod exec;
 pub mod install;
 pub mod inventory;
 pub mod keystore;
+pub mod package;
 pub mod protocol;
 pub mod sddl;
 pub mod service;
+pub mod windows_update;
 // Aides utilisées par le code Windows ; testées sous Linux.
 #[cfg_attr(not(windows), allow(dead_code))]
 mod wide;

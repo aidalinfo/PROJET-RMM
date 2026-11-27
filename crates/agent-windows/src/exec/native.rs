@@ -41,8 +41,8 @@ use windows::Win32::System::Threading::{
 use windows::core::{BOOL, Owned, PCWSTR, PWSTR};
 
 use super::{
-    CancelFlag, CommandStatus, ExecContext, ExecOutcome, ExecRequest, Interpreter, OutputStream,
-    READ_CHUNK, descendants, exit_code, script_file_name,
+    CancelFlag, CommandLine, CommandStatus, ExecContext, ExecOutcome, ExecRequest, Interpreter,
+    OutputStream, ProcessEnd, READ_CHUNK, descendants, exit_code, script_file_name,
 };
 use crate::wide::{from_wide, to_wide};
 use crate::{SystemError, acl, sddl};
@@ -105,8 +105,42 @@ fn execute(
         .command_line(&system_dir, &script.path.to_string_lossy())
         .map_err(|error| error.to_string())?;
 
+    let end = run_process(
+        &line,
+        user.as_ref(),
+        None,
+        start + request.timeout,
+        cancel,
+        on_output,
+    )?;
+    drop(script);
+
+    Ok(match end {
+        ProcessEnd::Exited(code) => CommandStatus::Completed {
+            exit_code: exit_code(code),
+        },
+        ProcessEnd::TimedOut => CommandStatus::TimedOut,
+        ProcessEnd::Cancelled => CommandStatus::Cancelled,
+        ProcessEnd::Failed(reason) => CommandStatus::Failed {
+            reason: format!("attente du processus impossible : {reason}"),
+        },
+    })
+}
+
+/// Lance `line` dans un objet de travail et le suit jusqu'à sa fin, au plus tard jusqu'à `deadline`
+/// ou à l'annulation : dans ces deux cas, le processus **et ses descendants** sont terminés. La
+/// sortie est passée à `on_output` au fil de l'eau. `environment` : bloc d'environnement UTF-16
+/// (`CREATE_UNICODE_ENVIRONMENT`) d'un processus `SYSTEM`, à la place de celui du service.
+pub(crate) fn run_process(
+    line: &CommandLine,
+    user: Option<&UserSession>,
+    environment: Option<&[u16]>,
+    deadline: Instant,
+    cancel: &CancelFlag,
+    on_output: &mut dyn FnMut(OutputStream, &[u8]),
+) -> Result<ProcessEnd, String> {
     let job = Job::create().map_err(|error| error.to_string())?;
-    let child = spawn(&line.application, &line.command_line, user.as_ref())
+    let child = spawn(&line.application, &line.command_line, user, environment)
         .map_err(|error| format!("lancement de {} impossible : {error}", line.application))?;
     // Placé dans l'objet de travail AVANT de démarrer : aucun descendant n'y échappe.
     let contained = match job.assign(&child.process) {
@@ -129,14 +163,13 @@ fn execute(
     spawn_reader(child.stdout, OutputStream::Stdout, chunks_tx.clone());
     spawn_reader(child.stderr, OutputStream::Stderr, chunks_tx);
 
-    let deadline = start + request.timeout;
     let end = loop {
         drain(&chunks, on_output);
         if cancel.is_cancelled() {
-            break End::Cancelled;
+            break ProcessEnd::Cancelled;
         }
         if Instant::now() >= deadline {
-            break End::TimedOut;
+            break ProcessEnd::TimedOut;
         }
         // SAFETY : handle de processus valide pendant l'appel.
         let wait = unsafe {
@@ -147,12 +180,12 @@ fn execute(
         };
         if wait == WAIT_OBJECT_0 {
             break match exit_status(&child.process) {
-                Ok(code) => End::Exited(code),
-                Err(error) => End::Failed(error.to_string()),
+                Ok(code) => ProcessEnd::Exited(code),
+                Err(error) => ProcessEnd::Failed(error.to_string()),
             };
         }
     };
-    if !matches!(end, End::Exited(_)) {
+    if !matches!(end, ProcessEnd::Exited(_)) {
         kill(&job, contained, child.pid, &child.process);
     }
     // Ferme l'objet de travail : `KILL_ON_JOB_CLOSE` termine les descendants encore vivants, et
@@ -167,25 +200,7 @@ fn execute(
             Err(_) => break,
         }
     }
-    drop(script);
-
-    Ok(match end {
-        End::Exited(code) => CommandStatus::Completed {
-            exit_code: exit_code(code),
-        },
-        End::TimedOut => CommandStatus::TimedOut,
-        End::Cancelled => CommandStatus::Cancelled,
-        End::Failed(reason) => CommandStatus::Failed {
-            reason: format!("attente du processus impossible : {reason}"),
-        },
-    })
-}
-
-enum End {
-    Exited(u32),
-    TimedOut,
-    Cancelled,
-    Failed(String),
+    Ok(end)
 }
 
 fn drain(
@@ -379,6 +394,7 @@ fn spawn(
     application: &str,
     command_line: &str,
     user: Option<&UserSession>,
+    environment: Option<&[u16]>,
 ) -> Result<Child, SystemError> {
     let application = to_wide(application);
     let mut command_line = to_wide(command_line);
@@ -411,7 +427,7 @@ fn spawn(
                 None,
                 true,
                 flags,
-                None,
+                environment.map(|block| block.as_ptr().cast::<core::ffi::c_void>()),
                 PCWSTR::null(),
                 &startup,
                 &mut info,

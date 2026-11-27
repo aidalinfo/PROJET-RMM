@@ -1,6 +1,6 @@
 [package]
 name = "rmm-agent-windows"
-description = "Couche système Windows de l'agent : service, inventaire, exécution, clés DPAPI, journaux d'événements"
+description = "Couche système Windows de l'agent : service, inventaire, exécution, clés DPAPI, journaux d'événements, paquets et correctifs"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -16,6 +16,8 @@ chrono = { version = "0.4.45", default-features = false, features = ["std", "ser
 rmm-protocol = { path = "../protocol" }
 roxmltree = "0.21.2"
 serde = { version = "1.0.229", features = ["derive"] }
+# Empreinte des paquets téléchargés (Rust pur).
+sha2 = "0.10.9"
 thiserror = "2.0.21"
 time = { version = "0.3.55", features = ["std", "macros"] }
 toml_edit = "0.22.27"
@@ -25,7 +27,9 @@ zeroize = "1.9.2"
 # API Windows : D1 tranché en faveur d'EvtQuery (docs/adr/0001-journaux-evenements-evtquery.md).
 # Une feature par module du crate `windows` réellement utilisé ; `Win32_Security` conditionne aussi
 # `EvtFormatMessage`, `CreateProcessW`, `CreatePipe`, `CreateFileW` et `CreateJobObjectW` ;
-# `Win32_System_Console` porte la pseudo-console (ConPTY) du terminal interactif.
+# `Win32_System_Console` porte la pseudo-console (ConPTY) du terminal interactif ;
+# `Win32_System_UpdateAgent` (API COM de Windows Update) n'expose ses interfaces qu'avec
+# `Win32_System_Com` (CoCreateInstance, IDispatch).
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62.2", features = [
   "Win32_Foundation",
@@ -37,6 +41,7 @@ windows = { version = "0.62.2", features = [
   "Win32_Security_Authorization",
   "Win32_Security_Cryptography",
   "Win32_Storage_FileSystem",
+  "Win32_System_Com",
   "Win32_System_Console",
   "Win32_System_Diagnostics_ToolHelp",
   "Win32_System_Environment",
@@ -47,12 +52,14 @@ windows = { version = "0.62.2", features = [
   "Win32_System_RemoteDesktop",
   "Win32_System_SystemInformation",
   "Win32_System_Threading",
+  "Win32_System_UpdateAgent",
 ] }
 # Gestionnaire de services (SCM) : Rust pur, au-dessus de `windows-sys`.
 windows-service = "0.8.1"
 
 [dev-dependencies]
 serde_json = "1.0.154"
+tempfile = "3"
 
 [lints]
 workspace = true

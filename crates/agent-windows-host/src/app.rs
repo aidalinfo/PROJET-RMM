@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
+use rmm_agent::download::Downloader;
+use rmm_agent::tls::PinnedConnector;
 use rmm_agent::{Agent, AgentConfig, config};
 use rmm_agent_windows::install::{self, Command, USAGE};
 use rmm_agent_windows::service::{self, StopSignal};
@@ -114,7 +116,15 @@ fn run_agent(config_path: PathBuf, stop: Stop) -> Result<(), String> {
     runtime.block_on(async move {
         let config = AgentConfig::load(&config_path).map_err(|error| error.to_string())?;
         let key_store = Arc::new(DpapiKeyStore::new(config.state_dir()));
-        let platform = Arc::new(WindowsPlatform::new().map_err(|error| error.to_string())?);
+        // Téléchargements des paquets : même certificat épinglé que le canal de contrôle (S3).
+        let connector = PinnedConnector::new(
+            config.server_certificate_sha256,
+            config.connection.connect_timeout(),
+        )
+        .map_err(|error| format!("configuration TLS : {error}"))?;
+        let downloader = Downloader::new(connector, config.server_url.clone());
+        let platform =
+            Arc::new(WindowsPlatform::new(downloader).map_err(|error| error.to_string())?);
         let agent = Agent::new(config_path, config, key_store, platform)
             .map_err(|error| error.to_string())?;
         let shutdown = CancellationToken::new();
