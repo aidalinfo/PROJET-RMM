@@ -9,8 +9,11 @@
 //! donc seul un processus `SYSTEM` du même poste peut déchiffrer la clé ; un administrateur qui lance
 //! `rmm-agent run` depuis sa propre session ne la lit pas (il faut passer par le service).
 
+use std::hash::BuildHasher;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use zeroize::Zeroizing;
 
@@ -69,6 +72,7 @@ impl<P: Protector> ProtectedKeyStore<P> {
 
     /// Graine Ed25519 de l'agent, si elle existe.
     pub fn load_agent_key(&self) -> Result<Option<Zeroizing<[u8; 32]>>, KeyStoreError> {
+        ensure_private_dir(&self.dir)?;
         let path = self.agent_key_path();
         let Some(blob) = read_optional(&path)? else {
             return Ok(None);
@@ -98,6 +102,7 @@ impl<P: Protector> ProtectedKeyStore<P> {
     }
 
     pub fn load_server_key(&self) -> Result<Option<[u8; 32]>, KeyStoreError> {
+        ensure_private_dir(&self.dir)?;
         let path = self.server_key_path();
         let Some(bytes) = read_optional(&path)? else {
             return Ok(None);
@@ -133,13 +138,18 @@ fn read_optional(path: &Path) -> Result<Option<Zeroizing<Vec<u8>>>, KeyStoreErro
 
 /// Fichier temporaire voisin, synchronisé, puis renommé par-dessus la cible : une coupure laisse
 /// l'ancien contenu ou le nouveau, jamais un fichier tronqué. Le fichier hérite de l'ACL du
-/// répertoire.
+/// répertoire, qui doit être un répertoire privé déjà validé ([`ensure_private_dir`]).
+///
+/// Le temporaire porte un nom aléatoire ([`temporary_path`]) et est créé en **exclusivité**
+/// (`CREATE_NEW`) : un fichier ou un lien déposé à l'avance n'est jamais réutilisé ni suivi, et le
+/// renommage remplace la cible elle-même, pas ce vers quoi elle pointerait.
 pub(crate) fn write_atomic(path: &Path, contents: &[u8]) -> io::Result<()> {
-    let mut temporary = path.as_os_str().to_owned();
-    temporary.push(".tmp");
-    let temporary = PathBuf::from(temporary);
+    let temporary = temporary_path(path);
     let result = (|| {
-        let mut file = std::fs::File::create(&temporary)?;
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
         file.write_all(contents)?;
         file.sync_all()?;
         drop(file);
@@ -163,14 +173,40 @@ pub(crate) fn write_atomic(path: &Path, contents: &[u8]) -> io::Result<()> {
     result
 }
 
+/// Nom du fichier temporaire de `path`, dans le même répertoire : `.<nom>.<16 chiffres
+/// hexadécimaux aléatoires>.tmp`. Imprévisible et unique dans le processus (compteur dans
+/// l'entrée du hachage à clé aléatoire) ; l'exclusivité reste garantie par `CREATE_NEW`.
+pub(crate) fn temporary_path(path: &Path) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_nanos())
+        .unwrap_or_default();
+    let random = std::collections::hash_map::RandomState::new().hash_one((
+        nanos,
+        NEXT.fetch_add(1, Ordering::Relaxed),
+        std::process::id(),
+    ));
+    path.with_file_name(format!(".{name}.{random:016x}.tmp"))
+}
+
+/// Crée ou valide le répertoire privé `dir` : sous Windows, chaque niveau sous
+/// `C:\ProgramData\rmm` doit être un vrai répertoire (pas une jonction ni un lien) appartenant à
+/// `SYSTEM` ou aux administrateurs, sinon l'opération échoue ; la liste de contrôle protégée est
+/// reposée. À appeler avant toute lecture ou écriture dans `dir`.
 #[cfg(windows)]
-fn ensure_private_dir(dir: &Path) -> Result<(), KeyStoreError> {
-    crate::acl::ensure_dir(dir, crate::sddl::PRIVATE_DIR)
+pub fn ensure_private_dir(dir: &Path) -> Result<(), KeyStoreError> {
+    crate::acl::ensure_private_dir(dir)
         .map_err(|error| KeyStoreError::Protection(error.to_string()))
 }
 
+/// Hors Windows (tests) : simple création.
 #[cfg(not(windows))]
-fn ensure_private_dir(dir: &Path) -> Result<(), KeyStoreError> {
+pub fn ensure_private_dir(dir: &Path) -> Result<(), KeyStoreError> {
     std::fs::create_dir_all(dir).map_err(|source| KeyStoreError::Io {
         path: dir.to_owned(),
         source,
@@ -353,6 +389,47 @@ mod tests {
             store.load_agent_key(),
             Err(KeyStoreError::Corrupt(_))
         ));
+        std::fs::remove_dir_all(dir).expect("nettoyage");
+    }
+
+    #[test]
+    fn le_nom_temporaire_est_voisin_cache_et_jamais_le_meme() {
+        let target = Path::new("/etat/agent.toml");
+        let first = temporary_path(target);
+        let second = temporary_path(target);
+        assert_ne!(first, second);
+        for temporary in [&first, &second] {
+            assert_eq!(temporary.parent(), target.parent());
+            let name = temporary
+                .file_name()
+                .expect("nom")
+                .to_string_lossy()
+                .into_owned();
+            let random = name
+                .strip_prefix(".agent.toml.")
+                .and_then(|rest| rest.strip_suffix(".tmp"))
+                .expect("forme .<nom>.<aléa>.tmp");
+            assert_eq!(random.len(), 16, "{name}");
+            assert!(random.bytes().all(|b| b.is_ascii_hexdigit()), "{name}");
+        }
+        assert_ne!(first, PathBuf::from("/etat/agent.toml.tmp"));
+    }
+
+    #[test]
+    fn un_temporaire_depose_a_l_avance_n_est_ni_reutilise_ni_touche() {
+        let dir = temp_dir("depose");
+        let target = dir.join("agent.toml");
+        let planted = dir.join("agent.toml.tmp");
+        std::fs::write(&planted, b"piege").expect("dépôt");
+        write_atomic(&target, b"vrai").expect("écriture");
+        assert_eq!(std::fs::read(&target).expect("cible"), b"vrai");
+        assert_eq!(std::fs::read(&planted).expect("dépôt"), b"piege");
+        let names: Vec<String> = std::fs::read_dir(&dir)
+            .expect("liste")
+            .filter_map(Result::ok)
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names.len(), 2, "{names:?}");
         std::fs::remove_dir_all(dir).expect("nettoyage");
     }
 

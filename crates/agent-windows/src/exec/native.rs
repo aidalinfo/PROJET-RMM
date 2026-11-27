@@ -667,7 +667,7 @@ impl ScriptFile {
     ) -> Result<Self, SystemError> {
         use std::io::Write;
         let dir = Path::new(crate::DATA_DIR).join("jobs");
-        acl::ensure_dir(&dir, sddl::PRIVATE_DIR)?;
+        acl::ensure_private_dir(&dir)?;
         let unique = (OffsetDateTime::now_utc().unix_timestamp_nanos() as u64)
             ^ NEXT_SCRIPT.fetch_add(1, Ordering::Relaxed).rotate_left(48);
         let path = dir.join(script_file_name(request.label, unique, interpreter));

@@ -10,7 +10,7 @@ use super::{
     ConfigError, InstallOptions, ReadTokenError, TokenSource, read_token, render_agent_config,
 };
 use crate::service::{self, ServiceError};
-use crate::{DATA_DIR, EXECUTABLE_NAME, INSTALL_DIR, SystemError, acl, sddl};
+use crate::{DATA_DIR, EXECUTABLE_NAME, INSTALL_DIR, SystemError, acl};
 
 /// Nom du fichier de configuration dans `C:\ProgramData\rmm`.
 pub const CONFIG_FILE: &str = "agent.toml";
@@ -57,8 +57,13 @@ pub fn install(options: &InstallOptions) -> Result<PathBuf, InstallError> {
         return Err(ServiceError::AlreadyInstalled.into());
     }
 
+    // Un `C:\ProgramData\rmm` préexistant n'est accepté que s'il appartient à SYSTEM ou aux
+    // administrateurs, n'est pas un point d'analyse, et que tout son contenu suit la même règle
+    // (réinstallation après `uninstall` sans `--purge`) ; sinon l'installation est refusée avec la
+    // marche à suivre, sans rien écrire dedans.
     let data_dir = Path::new(DATA_DIR);
-    acl::ensure_dir(data_dir, sddl::PRIVATE_DIR)?;
+    acl::ensure_private_dir(data_dir)?;
+    acl::check_private_tree(data_dir)?;
     let config_path = data_dir.join(CONFIG_FILE);
     crate::keystore::write_atomic(&config_path, config.as_bytes())
         .map_err(io_error("écriture de la configuration", &config_path))?;

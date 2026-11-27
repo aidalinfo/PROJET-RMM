@@ -8,8 +8,8 @@ use rmm_protocol::handshake::Arch;
 
 use super::winget::{self, PackageArch, WingetError, WingetInstall};
 use super::{System, WORK_DIR};
+use crate::acl;
 use crate::exec::{CancelFlag, CommandLine, ProcessEnd, run_process, system_directory};
-use crate::{acl, sddl};
 
 /// Implémentation Windows de [`System`].
 #[derive(Debug, Clone, Copy)]
@@ -36,10 +36,10 @@ fn windows_apps() -> PathBuf {
 
 impl System for WindowsSystem {
     fn work_dir(&self, name: &str) -> Result<PathBuf, String> {
-        let packages = Path::new(crate::DATA_DIR).join(WORK_DIR);
-        acl::ensure_dir(&packages, sddl::PRIVATE_DIR).map_err(|error| error.to_string())?;
-        let dir = packages.join(name);
-        acl::ensure_dir(&dir, sddl::PRIVATE_DIR).map_err(|error| error.to_string())?;
+        // Chaque niveau (`rmm`, `packages`, `<déploiement>`) est vérifié ou créé : jamais un
+        // répertoire d'un autre propriétaire ni une jonction.
+        let dir = Path::new(crate::DATA_DIR).join(WORK_DIR).join(name);
+        acl::ensure_private_dir(&dir).map_err(|error| error.to_string())?;
         Ok(dir)
     }
 

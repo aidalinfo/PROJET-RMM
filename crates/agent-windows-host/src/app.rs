@@ -9,6 +9,7 @@ use rmm_agent::download::Downloader;
 use rmm_agent::tls::PinnedConnector;
 use rmm_agent::{Agent, AgentConfig, config};
 use rmm_agent_windows::install::{self, Command, USAGE};
+use rmm_agent_windows::keystore::ensure_private_dir;
 use rmm_agent_windows::service::{self, StopSignal};
 use tokio_util::sync::CancellationToken;
 
@@ -114,6 +115,13 @@ fn run_agent(config_path: PathBuf, stop: Stop) -> Result<(), String> {
         .build()
         .map_err(|error| format!("démarrage du moteur asynchrone impossible : {error}"))?;
     runtime.block_on(async move {
+        // Configuration par défaut (`C:\ProgramData\rmm\agent.toml`) : le répertoire est vérifié
+        // (propriétaire SYSTEM ou administrateurs, pas de jonction) avant de lire quoi que ce soit.
+        if config_path == config::default_config_path()
+            && let Some(dir) = config_path.parent()
+        {
+            ensure_private_dir(dir).map_err(|error| error.to_string())?;
+        }
         let config = AgentConfig::load(&config_path).map_err(|error| error.to_string())?;
         let key_store = Arc::new(DpapiKeyStore::new(config.state_dir()));
         // Téléchargements des paquets : même certificat épinglé que le canal de contrôle (S3).
@@ -165,11 +173,16 @@ fn init_console_logging() {
 }
 
 /// Journal dans un fichier du répertoire de l'agent (ACL héritée : `SYSTEM` et administrateurs).
-/// Si le fichier ne peut pas être ouvert, le service tourne sans journal plutôt que de s'arrêter.
+/// Le répertoire `logs` passe par la même vérification que les autres ([`ensure_private_dir`] :
+/// jamais une jonction ni un répertoire d'un autre propriétaire). Si elle échoue ou si le fichier
+/// ne peut pas être ouvert, le service tourne sans journal plutôt que de s'arrêter (et refuse
+/// ensuite de démarrer si c'est `C:\ProgramData\rmm` lui-même qui est en cause, voir
+/// [`run_agent`]).
 fn init_file_logging() {
     let dir = Path::new(rmm_agent_windows::DATA_DIR).join(LOG_DIR);
     let path = dir.join(LOG_FILE);
-    let opened = std::fs::create_dir_all(&dir).and_then(|()| {
+    let checked = ensure_private_dir(&dir).map_err(std::io::Error::other);
+    let opened = checked.and_then(|()| {
         if std::fs::metadata(&path).is_ok_and(|meta| meta.len() > LOG_ROTATE_BYTES) {
             std::fs::rename(&path, dir.join(format!("{LOG_FILE}.1")))?;
         }
