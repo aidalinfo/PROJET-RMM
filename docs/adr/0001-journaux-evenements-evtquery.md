@@ -126,6 +126,15 @@ Justification :
   handles sont possédés par `windows::core::Owned<EVT_HANDLE>` dès leur réception (`EvtClose` au
   `Drop`). Erreurs typées et portables (`EventLogError` : `AccessDenied`, `ChannelNotFound`,
   `InvalidQuery`, `Timeout`, `Win32 { call, code, message }`…).
+  Côté API, un journal absent ou désactivé sur le poste (l'agent répond `not_found`) est rendu
+  `409` avec le code **`log_unavailable`** et le message de l'agent (borné à 500 caractères), qui
+  dit pourquoi ; les autres erreurs de l'agent restent `502 agent_error`.
+  **`ForwardedEvents`** (événements transférés depuis d'autres postes, *Security* compris), demandé
+  par `log=channel&channel=…`, suit la règle de *Security* (décision du commanditaire du
+  2026-11-27) : le serveur reconnaît le nom comme l'agent (blancs retirés, casse ignorée :
+  « Forwarded Events », « forwardedevents »), exige le droit `read_security_log` **avant** tout envoi
+  à l'agent (refus audité), transmet le nom canonique `ForwardedEvents` et audite chaque lecture ou
+  export par `eventlog.security.read`.
 
 ## 6. Ce qui reste à valider sur une vraie machine Windows
 

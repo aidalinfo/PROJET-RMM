@@ -18,10 +18,10 @@ use rmm_protocol::eventlog::{
     MAX_PAGE_SIZE,
 };
 use rmm_protocol::ids::{AgentId, RequestId};
-use rmm_protocol::messages::{AgentMessage, ServerMessage};
+use rmm_protocol::messages::{AgentErrorCode, AgentMessage, ServerMessage};
 use rmm_server_core::hub::into_reply;
 use rmm_server_core::repo::machines::Machine;
-use rmm_server_core::{AuditEvent, Capability, MachineId, Outcome};
+use rmm_server_core::{AuditEvent, Capability, DispatchError, MachineId, Outcome};
 use serde_json::json;
 use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
@@ -62,8 +62,6 @@ fn split_list(value: Option<&str>) -> impl Iterator<Item = &str> {
 /// sans audit (lot 3 critère 5). La comparaison couvre aussi les pliages Unicode (`ſ` → `S`,
 /// `K` → `k`).
 fn standard_log(name: &str) -> Option<EventLogName> {
-    let compact: String = name.chars().filter(|c| !c.is_whitespace()).collect();
-    let (upper, lower) = (compact.to_uppercase(), compact.to_lowercase());
     [
         EventLogName::Application,
         EventLogName::System,
@@ -71,10 +69,29 @@ fn standard_log(name: &str) -> Option<EventLogName> {
         EventLogName::Setup,
     ]
     .into_iter()
-    .find(|log| {
-        let channel = log.channel();
-        upper.eq_ignore_ascii_case(channel) || lower.eq_ignore_ascii_case(channel)
-    })
+    .find(|log| same_channel(name, log.channel()))
+}
+
+/// Canal des événements transférés (collecte d'événements Windows) : il regroupe des événements
+/// d'autres postes, *Security* compris. Décision du commanditaire du 2026-11-27 : même droit
+/// (`ReadSecurityLog`) et même audit (`eventlog.security.read`) que *Security*.
+const FORWARDED_EVENTS: &str = "ForwardedEvents";
+
+/// `name` désigne-t-il le canal `channel` ? Blancs retirés, casse ignorée (pliages Unicode
+/// compris), comme le fait l'agent (« Forwarded Events » = `ForwardedEvents`).
+fn same_channel(name: &str, channel: &str) -> bool {
+    let compact: String = name.chars().filter(|c| !c.is_whitespace()).collect();
+    let (upper, lower) = (compact.to_uppercase(), compact.to_lowercase());
+    upper.eq_ignore_ascii_case(channel) || lower.eq_ignore_ascii_case(channel)
+}
+
+/// Journal soumis au droit et à l'audit de *Security* : *Security* et `ForwardedEvents`.
+fn security_sensitive(log: &EventLogName) -> bool {
+    match log {
+        EventLogName::Security => true,
+        EventLogName::Channel(name) => same_channel(name, FORWARDED_EVENTS),
+        _ => false,
+    }
 }
 
 impl Selection<'_> {
@@ -85,7 +102,14 @@ impl Selection<'_> {
                 if name.len() > 255 || name.chars().any(char::is_control) {
                     return Err(ApiError::invalid("channel : nom de canal invalide"));
                 }
-                Ok(standard_log(name).unwrap_or_else(|| EventLogName::Channel(name.to_owned())))
+                Ok(standard_log(name).unwrap_or_else(|| {
+                    // Nom canonique transmis à l'agent pour le canal des événements transférés.
+                    if same_channel(name, FORWARDED_EVENTS) {
+                        EventLogName::Channel(FORWARDED_EVENTS.to_owned())
+                    } else {
+                        EventLogName::Channel(name.to_owned())
+                    }
+                }))
             }
             (EventLogNameDto::Channel, None) => {
                 Err(ApiError::invalid("channel attendu avec log=channel"))
@@ -128,14 +152,14 @@ impl Selection<'_> {
     }
 }
 
-/// Vérifie le droit propre au journal *Security* ; un refus est audité.
+/// Vérifie le droit propre au journal *Security* (et à `ForwardedEvents`) ; un refus est audité.
 async fn authorize_log(
     ctx: &Ctx,
     state: &ApiState,
     log: &EventLogName,
     machine: Uuid,
 ) -> Result<(), ApiError> {
-    if *log != EventLogName::Security || ctx.scope.can(Capability::ReadSecurityLog) {
+    if !security_sensitive(log) || ctx.scope.can(Capability::ReadSecurityLog) {
         return Ok(());
     }
     audit_denial(
@@ -159,7 +183,12 @@ async fn fetch_page(
         query,
     };
     let timeout = state.config().agent_request_timeout;
-    let reply = into_reply(state.hub().request(agent, order, timeout).await?)?;
+    let reply = state
+        .hub()
+        .request(agent, order, timeout)
+        .await
+        .and_then(into_reply)
+        .map_err(log_error)?;
     match reply {
         AgentMessage::EventLogPage { page, .. } => Ok(page),
         _ => Err(ApiError::new(
@@ -167,6 +196,27 @@ async fn fetch_page(
             "agent_unexpected_reply",
             "réponse inattendue de l'agent",
         )),
+    }
+}
+
+/// Longueur maximale, en caractères, du message de l'agent repris dans `log_unavailable`.
+const MAX_AGENT_MESSAGE_CHARS: usize = 500;
+
+/// Erreur d'une lecture de journal. Un journal absent ou désactivé sur le poste (l'agent répond
+/// `not_found`) n'est pas une panne de l'agent : `409 log_unavailable`, avec le message de l'agent
+/// (borné) qui dit pourquoi. Le reste suit la règle commune (`agent_error`, `machine_offline`…).
+fn log_error(error: DispatchError) -> ApiError {
+    match error {
+        DispatchError::Agent(agent) if agent.code == AgentErrorCode::NotFound => ApiError::new(
+            StatusCode::CONFLICT,
+            "log_unavailable",
+            agent
+                .message
+                .chars()
+                .take(MAX_AGENT_MESSAGE_CHARS)
+                .collect::<String>(),
+        ),
+        other => other.into(),
     }
 }
 
@@ -250,7 +300,7 @@ pub(crate) async fn read_event_log(
             .map(|before_record_id| EventCursor { before_record_id }),
     };
     let result = fetch_page(&state, &machine.agent_id, query).await;
-    if log == EventLogName::Security {
+    if security_sensitive(&log) {
         let outcome = if result.is_ok() {
             Outcome::Success
         } else {
@@ -350,7 +400,7 @@ pub(crate) async fn export_event_log(
     } else {
         Outcome::Success
     };
-    if log == EventLogName::Security {
+    if security_sensitive(&log) {
         audit_security_read(&ctx, &state, &machine, outcome, details.clone()).await?;
     }
     state
@@ -603,5 +653,41 @@ mod tests {
             named("Security/Operational").log_name().expect("canal"),
             EventLogName::Channel("Security/Operational".into())
         );
+    }
+
+    #[test]
+    fn forwarded_events_est_reconnu_comme_l_agent_et_suit_la_regle_de_security() {
+        for name in [
+            "ForwardedEvents",
+            "forwardedevents",
+            "Forwarded Events",
+            " FORWARDED EVENTS ",
+        ] {
+            let log = Selection {
+                log: EventLogNameDto::Channel,
+                channel: Some(name),
+                levels: None,
+                providers: None,
+                event_ids: None,
+                since: None,
+                until: None,
+            }
+            .log_name()
+            .expect("canal");
+            assert_eq!(
+                log,
+                EventLogName::Channel("ForwardedEvents".into()),
+                "{name:?}"
+            );
+            assert!(security_sensitive(&log), "{name:?}");
+        }
+        assert!(security_sensitive(&EventLogName::Security));
+        assert!(!security_sensitive(&EventLogName::System));
+        assert!(!security_sensitive(&EventLogName::Channel(
+            "Microsoft-Windows-PowerShell/Operational".into()
+        )));
+        assert!(!security_sensitive(&EventLogName::Channel(
+            "ForwardedEvents/Debug".into()
+        )));
     }
 }

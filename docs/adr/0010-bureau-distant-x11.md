@@ -91,6 +91,15 @@ pur dans la mesure du possible ?
 - Le service ne lit aucun fichier d'autorisation X ; l'environnement de la session est filtré par une
   liste blanche (pas de `LD_PRELOAD`).
 
+### Motif rendu à la console
+
+Le relais ferme la session refusée par une trame de fin au format stable
+`refusée par l'agent : <motif>` (`consent_denied`, `wayland_session`, `no_interactive_session`…).
+Un affichage indisponible y ajoute sa cause : `refusée par l'agent : display_unavailable:<cause>`,
+`<cause>` parmi `display_invalid`, `display_unreachable`, `authorization_refused`,
+`unsupported_format`, `helper_exited`, `other`. Le détail libre de l'agent n'est pas transmis au
+navigateur (il peut nommer des chemins de la session) : il reste dans l'audit `channel.refused`.
+
 ## Vérification
 
 - **En CI (`seve test`), sans serveur X** (les runners n'ont ni Xvfb ni Xorg, vérifié le 2026-11-27) :

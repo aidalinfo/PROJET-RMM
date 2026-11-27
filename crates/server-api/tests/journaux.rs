@@ -415,3 +415,162 @@ async fn une_machine_hors_ligne_est_signalee() {
             && e.outcome == rmm_server_core::Outcome::Failure)
     );
 }
+
+/// Journal absent ou désactivé sur le poste : l'agent répond `not_found` ; l'API rend
+/// `409 log_unavailable` avec le message de l'agent, et non une panne `agent_error`. Les autres
+/// erreurs de l'agent restent `502 agent_error`.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_journal_desactive_chez_l_agent_est_signale_log_unavailable() {
+    use rmm_protocol::messages::{AgentError, AgentErrorCode};
+
+    let app = app().await;
+    let f = fleet(&app, "PC-01").await;
+    let token = app.token(&f.org, &random_user(), "admin");
+    let message = "journal Microsoft-Windows-PowerShell/Operational désactivé sur ce poste";
+    app.hub.set_event_log_error(Some(AgentError {
+        code: AgentErrorCode::NotFound,
+        message: message.into(),
+    }));
+    for uri in [
+        format!(
+            "/machines/{}/event-logs?log=channel&channel=Microsoft-Windows-PowerShell/Operational",
+            f.machine.id
+        ),
+        format!(
+            "/machines/{}/event-logs/export?format=csv&log=system",
+            f.machine.id
+        ),
+    ] {
+        let resp = app.get(&uri, &token).await;
+        resp.expect(StatusCode::CONFLICT);
+        assert_eq!(resp.code(), "log_unavailable", "{uri}");
+        assert_eq!(resp.json()["message"], message, "{uri}");
+    }
+
+    app.hub.set_event_log_error(Some(AgentError {
+        code: AgentErrorCode::Internal,
+        message: "EvtQuery a échoué".into(),
+    }));
+    let resp = app
+        .get(
+            &format!("/machines/{}/event-logs?log=system", f.machine.id),
+            &token,
+        )
+        .await;
+    resp.expect(StatusCode::BAD_GATEWAY);
+    assert_eq!(resp.code(), "agent_error");
+}
+
+/// Décision du commanditaire (2026-11-27) : `ForwardedEvents` (événements transférés d'autres
+/// postes, *Security* compris) exige le droit de *Security* et sa lecture est auditée de même,
+/// quelle que soit l'écriture du nom (blancs, casse). Rien ne part vers l'agent sans le droit.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn forwarded_events_exige_le_droit_de_security_et_sa_lecture_est_auditee() {
+    let app = app().await;
+    let f = fleet(&app, "PC-01").await;
+    seed(&app, 5);
+    let id = f.machine.id;
+    let variants = [
+        "ForwardedEvents",
+        "forwardedevents",
+        "Forwarded%20Events",
+        "%20FORWARDED%20EVENTS%20",
+    ];
+
+    for role in ["viewer", "technician"] {
+        let token = app.token(&f.org, &random_user(), role);
+        for channel in variants {
+            let resp = app
+                .get(
+                    &format!("/machines/{id}/event-logs?log=channel&channel={channel}"),
+                    &token,
+                )
+                .await;
+            resp.expect(StatusCode::FORBIDDEN);
+            assert_eq!(resp.code(), "forbidden", "{role} {channel}");
+            app.get(
+                &format!(
+                    "/machines/{id}/event-logs/export?format=csv&log=channel&channel={channel}"
+                ),
+                &token,
+            )
+            .await
+            .expect(StatusCode::FORBIDDEN);
+        }
+    }
+    assert!(
+        queries(&app, &f).is_empty(),
+        "aucune requête ne doit partir vers l'agent"
+    );
+    let denied = app
+        .db
+        .list_audit(&f.scope, rmm_server_core::PageRequest::first(200))
+        .await
+        .expect("audit")
+        .items
+        .into_iter()
+        .filter(|e| {
+            e.action == "eventlog.security.read" && e.outcome == rmm_server_core::Outcome::Denied
+        })
+        .count();
+    assert_eq!(
+        denied,
+        2 * variants.len() * 2,
+        "rôles × variantes × lecture et export"
+    );
+
+    // Avec le droit : lecture et export acceptés, nom canonique transmis, lectures auditées.
+    let token = app.token(&f.org, &random_user(), "admin");
+    app.get(
+        &format!("/machines/{id}/event-logs?log=channel&channel=Forwarded%20Events"),
+        &token,
+    )
+    .await
+    .expect(StatusCode::OK);
+    app.get(
+        &format!(
+            "/machines/{id}/event-logs/export?format=json&log=channel&channel=forwardedevents"
+        ),
+        &token,
+    )
+    .await
+    .expect(StatusCode::OK);
+    let sent = queries(&app, &f);
+    assert!(!sent.is_empty());
+    assert!(
+        sent.iter()
+            .all(|q| q.log == EventLogName::Channel("ForwardedEvents".into())),
+        "{sent:?}"
+    );
+    let granted: Vec<_> = app
+        .db
+        .list_audit(&f.scope, rmm_server_core::PageRequest::first(200))
+        .await
+        .expect("audit")
+        .items
+        .into_iter()
+        .filter(|e| {
+            e.action == "eventlog.security.read" && e.outcome == rmm_server_core::Outcome::Success
+        })
+        .collect();
+    assert_eq!(granted.len(), 2, "lecture et export audités");
+    assert!(
+        granted
+            .iter()
+            .all(|e| e.details["log"] == "ForwardedEvents"),
+        "{granted:?}"
+    );
+
+    // Un autre canal libre n'exige pas ce droit.
+    let viewer = app.token(&f.org, &random_user(), "viewer");
+    app.get(
+        &format!(
+            "/machines/{id}/event-logs?log=channel&channel=Microsoft-Windows-PowerShell/Operational"
+        ),
+        &viewer,
+    )
+    .await
+    .expect(StatusCode::OK);
+}

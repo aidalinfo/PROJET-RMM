@@ -1749,3 +1749,66 @@ async fn l_acceptation_d_un_consentement_redemande_est_journalisee() {
     assert_eq!(org.as_str(), "org_a");
     assert!(actor.starts_with("Agent("), "au nom de l'agent : {actor}");
 }
+
+/// Format stable du motif d'un refus dans la trame de fin, lu par la console : l'étiquette, et pour
+/// `display_unavailable` sa cause (`display_unavailable:<cause>`), jamais le détail libre.
+#[test]
+fn le_motif_d_un_refus_porte_la_cause_d_un_affichage_indisponible_sans_son_detail() {
+    use rmm_protocol::messages::DisplayFailure;
+
+    let session = SessionId::new_random();
+    let refused = |reason: ChannelRefusal| {
+        refusal_reason(
+            &AgentMessage::ChannelRefused {
+                session_id: session,
+                reason,
+            },
+            session,
+        )
+        .expect("motif")
+    };
+    assert_eq!(
+        refused(ChannelRefusal::ConsentDenied),
+        "refusée par l'agent : consent_denied"
+    );
+    assert_eq!(
+        refused(ChannelRefusal::WaylandSession),
+        "refusée par l'agent : wayland_session"
+    );
+    for (cause, label) in [
+        (DisplayFailure::DisplayInvalid, "display_invalid"),
+        (DisplayFailure::DisplayUnreachable, "display_unreachable"),
+        (
+            DisplayFailure::AuthorizationRefused,
+            "authorization_refused",
+        ),
+        (DisplayFailure::UnsupportedFormat, "unsupported_format"),
+        (DisplayFailure::HelperExited, "helper_exited"),
+        (DisplayFailure::Other, "other"),
+    ] {
+        let reason = refused(ChannelRefusal::DisplayUnavailable {
+            cause,
+            detail: "XAUTHORITY=/run/user/1000/secret".into(),
+        });
+        assert_eq!(
+            reason,
+            format!("refusée par l'agent : display_unavailable:{label}")
+        );
+        assert!(!reason.contains("XAUTHORITY"), "détail jamais transmis");
+    }
+    assert_eq!(
+        refused(ChannelRefusal::Failed { detail: "x".into() }),
+        "refusée par l'agent : failed"
+    );
+    assert_eq!(
+        refusal_reason(
+            &AgentMessage::ChannelRefused {
+                session_id: SessionId::new_random(),
+                reason: ChannelRefusal::ConsentDenied,
+            },
+            session,
+        ),
+        None,
+        "refus d'une autre session"
+    );
+}

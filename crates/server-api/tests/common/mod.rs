@@ -29,7 +29,7 @@ use rmm_protocol::eventlog::{EventCursor, EventLevel, EventLogPage, EventRecord,
 use rmm_protocol::handshake::{AgentInfo, Arch, OsFamily};
 use rmm_protocol::ids::AgentId;
 use rmm_protocol::inventory::Inventory;
-use rmm_protocol::messages::{AgentMessage, ServerMessage};
+use rmm_protocol::messages::{AgentError, AgentMessage, ServerMessage};
 use rmm_protocol::package::WindowsUpdate;
 use rmm_server_api::{ApiConfig, ApiState, PackageRepository};
 use rmm_server_auth::{JwksVerifier, StaticJwks, VerifierConfig};
@@ -98,6 +98,8 @@ pub struct FakeHub {
     records: Mutex<Vec<EventRecord>>,
     updates: Mutex<Vec<WindowsUpdate>>,
     disconnected: Mutex<Vec<AgentId>>,
+    /// Erreur rendue par les agents à une lecture de journal, à la place d'une page.
+    event_log_error: Mutex<Option<AgentError>>,
     tx: broadcast::Sender<AgentEvent>,
 }
 
@@ -110,6 +112,7 @@ impl FakeHub {
             records: Mutex::new(Vec::new()),
             updates: Mutex::new(Vec::new()),
             disconnected: Mutex::new(Vec::new()),
+            event_log_error: Mutex::new(None),
             tx,
         })
     }
@@ -146,6 +149,11 @@ impl FakeHub {
     /// Agents dont la session a été coupée ([`AgentHub::disconnect`]), dans l'ordre.
     pub fn disconnected(&self) -> Vec<AgentId> {
         self.disconnected.lock().expect("verrou").clone()
+    }
+
+    /// Les agents répondent `error` à toute lecture de journal (journal désactivé…).
+    pub fn set_event_log_error(&self, error: Option<AgentError>) {
+        *self.event_log_error.lock().expect("verrou") = error;
     }
 
     /// Journal servi par tous les agents, trié du plus récent au plus ancien.
@@ -208,6 +216,9 @@ impl AgentHub for FakeHub {
                 .push((agent, message.clone()));
             match message {
                 ServerMessage::EventLogQuery { request_id, query } => {
+                    if let Some(error) = self.event_log_error.lock().expect("verrou").clone() {
+                        return Err(DispatchError::Agent(error));
+                    }
                     Ok(AgentMessage::EventLogPage {
                         request_id,
                         page: self.page(query.page_size, query.cursor),

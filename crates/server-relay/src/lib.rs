@@ -49,7 +49,7 @@ use bytes::Bytes;
 use futures_util::{Sink, SinkExt, Stream, StreamExt};
 use rmm_protocol::desktop::{ConsentState, DesktopControl, peek_keyframe};
 use rmm_protocol::ids::{AgentId, SessionId};
-use rmm_protocol::messages::{AgentMessage, Correlation, ServerMessage};
+use rmm_protocol::messages::{AgentMessage, ChannelRefusal, Correlation, ServerMessage};
 use rmm_protocol::relay::{ChannelKind, ChannelParams, LegRole, RelayFrame, RelayHello, RelayOpen};
 use rmm_server_core::{
     AgentEvent, AgentHub, AuditEvent, Database, DispatchError, MachineId, OrgId, OrgScope, Outcome,
@@ -1221,6 +1221,26 @@ fn consent_given(kind: ChannelKind, bytes: &[u8]) -> Option<ConsentState> {
     }
 }
 
+/// Étiquette d'un refus de canal (voir [`refusal_reason`]).
+fn refusal_label(reason: &ChannelRefusal) -> String {
+    let value = serde_json::to_value(reason).ok();
+    let field = |name: &str| {
+        value
+            .as_ref()
+            .and_then(|value| value.get(name))
+            .and_then(|field| field.as_str())
+            .map(str::to_owned)
+    };
+    let label = field("reason").unwrap_or_else(|| "inconnu".to_owned());
+    match reason {
+        ChannelRefusal::DisplayUnavailable { .. } => {
+            let cause = field("cause").unwrap_or_else(|| "other".to_owned());
+            format!("{label}:{cause}")
+        }
+        _ => label,
+    }
+}
+
 /// Retient l'issue d'un transfert portée par `message` ; rend le motif de fin de session.
 fn record_outcome(session: &Session, message: &AgentMessage) -> Option<String> {
     let transfer = session.transfer.as_ref()?;
@@ -1235,21 +1255,20 @@ fn record_outcome(session: &Session, message: &AgentMessage) -> Option<String> {
 }
 
 /// Fin de session signalée par l'agent sur son canal de contrôle.
+///
+/// Format stable du motif d'un refus, lu par la console dans la trame de fin du relais :
+/// `refusée par l'agent : <motif>`, où `<motif>` est l'étiquette du refus (`consent_denied`,
+/// `wayland_session`…) ; pour `display_unavailable`, suivie de `:<cause>`
+/// (`display_unavailable:authorization_refused`…, causes de `DisplayFailure`). Le détail libre de
+/// l'agent n'y figure pas : il reste dans l'audit `channel.refused`.
 fn refusal_reason(message: &AgentMessage, session_id: SessionId) -> Option<String> {
     match message {
         AgentMessage::ChannelRefused {
             session_id: refused,
             reason,
-        } if *refused == session_id => Some(format!(
-            "refusée par l'agent : {}",
-            serde_json::to_value(reason)
-                .ok()
-                .and_then(|value| value
-                    .get("reason")
-                    .and_then(|r| r.as_str())
-                    .map(str::to_owned))
-                .unwrap_or_else(|| "inconnu".to_owned())
-        )),
+        } if *refused == session_id => {
+            Some(format!("refusée par l'agent : {}", refusal_label(reason)))
+        }
         AgentMessage::Error {
             correlation: Correlation::Session(failed),
             error,
