@@ -262,7 +262,13 @@ compose_project() {
     printf '%s\n' "$COMPOSE_PROJECT_NAME"
     return 0
   fi
-  dc config 2>/dev/null | sed -n 's/^name: *//p' | head -n 1
+  _name=$(dc config 2>/dev/null | sed -n 's/^name: *//p' | head -n 1)
+  if [ -z "$_name" ]; then
+    # Sur une pile vierge (restauration), .env n'existe pas encore et `docker compose config` échoue
+    # sur les variables obligatoires : on lit alors la clé `name:` de premier niveau du fichier.
+    _name=$(sed -n 's/^name: *\([A-Za-z0-9_-]*\).*/\1/p' "${compose_dir:-.}/docker-compose.yml" 2>/dev/null | head -n 1)
+  fi
+  printf '%s\n' "$_name"
 }
 
 # Volume nommé d'un service, retrouvé par les étiquettes que compose lui pose.
