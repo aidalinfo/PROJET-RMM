@@ -28,6 +28,7 @@ hex = "0.4"
 rmm-protocol = { path = "../protocol" }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging"] }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 thiserror = "2"
 time = { version = "0.3", features = ["std"] }
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
@@ -40,11 +41,12 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 zeroize = "1"
 
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.30", features = ["net", "process", "signal"] }
+# `setsid` et `ioctl` (TIOCSCTTY, TIOCSWINSZ) du pseudo-terminal.
+libc = "0.2"
+nix = { version = "0.30", features = ["net", "process", "signal", "term"] }
 
 [dev-dependencies]
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }
-serde_json = "1"
 tempfile = "3"
 
 [lints]

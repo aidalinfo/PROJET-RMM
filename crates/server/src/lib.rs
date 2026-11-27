@@ -3,9 +3,12 @@
 //! - **Écouteur agents** (`RMM_AGENT_LISTEN`) : la passerelle `rmm-server-gateway`, TLS 1.3, ouvert
 //!   à toute IP, chemin `/agent` seulement. Aucune route de la console.
 //! - **Écouteur opérateur** (`RMM_OPERATOR_LISTEN`) : sondes de vivacité et de disponibilité (E5),
-//!   et l'API de la console sous `/api/v1` ([`operator_router`]). Placé derrière le proxy inverse
-//!   qui applique la liste d'IP (S14) ; l'API l'applique une seconde fois. Il n'expose aucun point
-//!   d'entrée agent.
+//!   et l'API de la console sous `/api/v1` ([`operator_router`]), **jambe spectateur du relais
+//!   comprise** (terminal interactif). Placé derrière le proxy inverse qui applique la liste d'IP
+//!   (S14) ; l'API l'applique une seconde fois. Il n'expose aucun point d'entrée agent.
+//! - **Écouteur de la jambe agent du relais** (`RMM_RELAY_LISTEN`) : plan agent, ouvert à toute IP,
+//!   TLS 1.3 avec le même certificat que l'écouteur agents (épinglé par les agents), chemin
+//!   `/relay` seulement (`rmm-server-relay`).
 //!
 //! Démarrage : configuration (E1), connexion à la base et migrations (E2), remise hors ligne des
 //! machines, matériel cryptographique, puis les deux écouteurs. Arrêt propre sur signal : la
@@ -23,7 +26,10 @@ use axum::Router;
 use rmm_server_api::{ApiConfig, ApiState};
 use rmm_server_auth::{HttpJwksFetcher, JwksVerifier, VerifierConfig};
 use rmm_server_core::Database;
-use rmm_server_gateway::{Gateway, ServerIdentity, bind_listener};
+use rmm_server_gateway::{
+    Gateway, IdentityFiles, ServerIdentity, TLS_CERT_FILE, TLS_KEY_FILE, bind_listener,
+};
+use rmm_server_relay::{Relay, RelayConfig};
 use tokio_util::sync::CancellationToken;
 
 use crate::config::AppConfig;
@@ -51,6 +57,28 @@ pub enum RunError {
     OperatorTask,
     #[error("JWKS de la console : {0}")]
     Jwks(#[from] rmm_server_auth::AuthError),
+    #[error("relais : {0}")]
+    Relay(#[from] rmm_server_relay::ConfigError),
+    #[error("certificat de l'écouteur de la jambe agent : {0}")]
+    RelayTls(#[from] rmm_server_relay::TlsError),
+    #[error(
+        "l'écouteur de la jambe agent ne présenterait pas le certificat épinglé par les agents"
+    )]
+    RelayCertificate,
+    #[error("tâche de l'écouteur de la jambe agent interrompue")]
+    RelayTask,
+}
+
+/// Fichiers PEM du certificat de l'écouteur agents (fourni ou généré dans le répertoire de
+/// données), repris par l'écouteur de la jambe agent du relais.
+fn agent_tls_files(identity: &IdentityFiles) -> (std::path::PathBuf, std::path::PathBuf) {
+    match &identity.provided_tls {
+        Some((cert, key)) => (cert.clone(), key.clone()),
+        None => (
+            identity.data_dir.join(TLS_CERT_FILE),
+            identity.data_dir.join(TLS_KEY_FILE),
+        ),
+    }
 }
 
 /// Routes de l'écouteur opérateur : sondes, et l'API de la console sous `/api/v1` si elle est
@@ -84,7 +112,32 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
         certificate_sha256 = %fingerprint,
         "empreinte du certificat de l'écouteur agents (à donner aux installeurs)"
     );
-    let gateway = Gateway::new(db.clone(), identity, config.gateway)?;
+    let gateway = Gateway::new(db.clone(), Arc::clone(&identity), config.gateway)?;
+
+    // Relais : la jambe agent sur son écouteur du plan agent, avec le certificat épinglé.
+    let relay_url = match &config.relay_public_url {
+        Some(url) => url.clone(),
+        None => {
+            tracing::warn!(
+                "RMM_RELAY_PUBLIC_URL et RMM_AGENT_PUBLIC_URL absents : les agents ne sauront pas \
+                 joindre le relais (terminal interactif indisponible)"
+            );
+            rmm_server_relay::AGENT_LEG_PATH.to_owned()
+        }
+    };
+    let relay = Relay::new(
+        Arc::new(db.clone()),
+        gateway.hub(),
+        RelayConfig {
+            agent_leg_url: relay_url,
+            ..RelayConfig::default()
+        },
+    )?;
+    let (cert_path, key_path) = agent_tls_files(&config.identity);
+    if rmm_server_relay::leaf_fingerprint(&cert_path)? != identity.certificate_sha256() {
+        return Err(RunError::RelayCertificate);
+    }
+    let relay_tls = rmm_server_relay::tls_from_pem_files(&cert_path, &key_path)?;
 
     let api = match &config.api {
         Some(settings) => {
@@ -99,13 +152,16 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
                 ..ApiConfig::default()
             };
             tracing::info!("API de la console montée sous /api/v1");
-            Some(ApiState::new(
-                db.clone(),
-                Arc::new(verifier),
-                gateway.hub(),
-                config.core.trusted_proxies.clone(),
-                api_config,
-            ))
+            Some(
+                ApiState::new(
+                    db.clone(),
+                    Arc::new(verifier),
+                    gateway.hub(),
+                    config.core.trusted_proxies.clone(),
+                    api_config,
+                )
+                .with_relay(relay.clone()),
+            )
         }
         None => {
             tracing::warn!("RMM_CONSOLE_JWKS_URL absent : API de la console non montée");
@@ -125,6 +181,20 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
             source,
         })?;
     tracing::info!(addr = %config.operator_listen, "écouteur opérateur ouvert");
+    let relay_listener = bind_listener(config.relay_listen).map_err(|source| RunError::Listen {
+        what: "jambe agent du relais",
+        addr: config.relay_listen,
+        source,
+    })?;
+    let relay_task = {
+        let relay = relay.clone();
+        let shutdown = shutdown.clone();
+        tokio::spawn(async move {
+            relay
+                .serve_agent_listener(relay_listener, relay_tls, shutdown)
+                .await;
+        })
+    };
 
     let probes = Probes::new(db);
     let router = operator_router(&probes, api);
@@ -141,12 +211,16 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
     gateway.serve(agent_listener, shutdown.clone()).await;
     probes.set_agents_listening(false);
 
-    // L'écouteur agents ne s'arrête que sur `shutdown` ; l'écouteur opérateur suit.
+    // L'écouteur agents ne s'arrête que sur `shutdown` ; l'écouteur opérateur et celui de la
+    // jambe agent suivent (les sessions du relais reçoivent une fin propre).
     shutdown.cancel();
     match operator.await {
         Ok(Ok(())) => {}
         Ok(Err(error)) => return Err(RunError::Operator(error)),
         Err(_) => return Err(RunError::OperatorTask),
+    }
+    if relay_task.await.is_err() {
+        return Err(RunError::RelayTask);
     }
     tracing::info!("serveur arrêté");
     Ok(())

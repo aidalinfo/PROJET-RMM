@@ -26,6 +26,9 @@ pub mod keystore;
 #[cfg(target_os = "linux")]
 pub mod linux;
 pub mod platform;
+#[cfg(target_os = "linux")]
+pub mod pty;
+pub mod relay;
 pub mod tls;
 
 pub use agent::{Agent, AgentError, AgentEvent, Connection, SessionEnd};

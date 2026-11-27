@@ -185,6 +185,24 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
         "/scripts/{id}",
         Some(ManageScripts),
     ),
+    (
+        "POST",
+        "/machines/{id}/terminal-sessions",
+        "/machines/{id}/terminal-sessions",
+        Some(OpenTerminal),
+    ),
+    (
+        "POST",
+        "/terminal-sessions/{id}/viewers",
+        "/terminal-sessions/{id}/viewers",
+        Some(OpenTerminal),
+    ),
+    (
+        "GET",
+        "/terminal-sessions/{id}/viewer",
+        "/terminal-sessions/{id}/viewer",
+        Some(OpenTerminal),
+    ),
     ("GET", "/audit", "/audit", Some(ViewAudit)),
     (
         "GET",
@@ -240,6 +258,12 @@ fn body_for(method: &str, template: &str) -> Option<Value> {
         })),
         ("POST", "/scripts") => Some(json!({ "name": unique, "shell": "bash", "body": "date" })),
         ("PATCH", "/scripts/{id}") => Some(json!({ "description": "maj" })),
+        ("POST", "/machines/{id}/terminal-sessions") => Some(json!({
+            "shell": "powershell",
+            "context": "system",
+            "cols": 80,
+            "rows": 24
+        })),
         // Couvre l'IP de test : l'organisation reste joignable après l'ajout.
         ("POST", "/ip-allowlist") => Some(json!({ "cidr": "203.0.113.0/24", "label": "test" })),
         ("PATCH", "/ip-allowlist/{id}") => Some(json!({ "label": "maj" })),

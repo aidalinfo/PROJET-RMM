@@ -228,6 +228,8 @@ pub struct TestApp {
     pub router: Router,
     pub db: Database,
     pub hub: Arc<FakeHub>,
+    /// Relais de l'API (sessions de terminal ouvertes directement par les tests).
+    pub relay: rmm_server_api::relay::Relay,
     key: SigningKey,
 }
 
@@ -293,10 +295,12 @@ async fn app_with(trusted: TrustedProxies) -> TestApp {
         export_max_records: 2_500,
     };
     let state = ApiState::new(db.clone(), Arc::new(verifier), hub.clone(), trusted, config);
+    let relay = state.relay().clone();
     TestApp {
         router: rmm_server_api::router(state),
         db,
         hub,
+        relay,
         key,
     }
 }
@@ -540,6 +544,16 @@ pub async fn audit_actions(
         .into_iter()
         .map(|e| (e.action, e.actor_id, e.source_ip.map(|ip| ip.to_string())))
         .collect()
+}
+
+/// Paramètres d'un terminal PowerShell en `SYSTEM`.
+pub fn terminal_params() -> rmm_protocol::relay::ChannelParams {
+    rmm_protocol::relay::ChannelParams::Terminal(rmm_protocol::relay::TerminalParams {
+        shell: rmm_protocol::command::Shell::PowerShell,
+        context: rmm_protocol::command::ExecContext::System,
+        cols: 80,
+        rows: 24,
+    })
 }
 
 /// Opérations `(MÉTHODE, chemin)` du contrat OpenAPI.

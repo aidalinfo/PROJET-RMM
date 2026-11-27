@@ -413,6 +413,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/machines/{id}/terminal-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ouvre un terminal interactif sur une machine (audité : `terminal.open`, puis `terminal.join` et
+         *     `terminal.close` avec la durée).
+         */
+        post: operations["open_terminal_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -478,6 +498,47 @@ export interface paths {
         get: operations["search_software"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terminal-sessions/{id}/viewer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Jambe spectateur du relais : WebSocket (sous-protocole `rmm.relay.v1`). Le navigateur offre aussi
+         *     le sous-protocole `rmm.bearer.<jeton>` (pas d'en-tête `Authorization` possible), puis envoie un
+         *     `RelayHello` de rôle `viewer` avec le jeton de `ViewerAccess`.
+         */
+        get: operations["terminal_viewer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terminal-sessions/{id}/viewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Jeton pour un spectateur de plus sur une session ouverte (plusieurs techniciens, un seul flux
+         *     côté agent).
+         */
+        post: operations["add_terminal_viewer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -934,6 +995,23 @@ export interface components {
             name: string;
             shell: components["schemas"]["ShellDto"];
         };
+        /** @description Ouverture d'un terminal interactif (lot 2, mode B de l'annexe C.6). */
+        NewTerminalSessionDto: {
+            /**
+             * Format: int32
+             * @description Colonnes du terminal (1 à 1000).
+             */
+            cols: number;
+            /** @description Obligatoire : jamais de contexte implicite. */
+            context: components["schemas"]["ExecContextDto"];
+            /**
+             * Format: int32
+             * @description Lignes du terminal (1 à 1000).
+             */
+            rows: number;
+            /** @description Interpréteur : `powershell` ou `cmd` sous Windows, `sh` ou `bash` sous Linux. */
+            shell: components["schemas"]["ShellDto"];
+        };
         /** @enum {string} */
         OsFamilyDto: "windows" | "linux" | "macos";
         OsInfoDto: {
@@ -1015,8 +1093,43 @@ export interface components {
              */
             next_offset?: number | null;
         };
+        /** @description Session de terminal ouverte : l'ordre d'ouverture est parti vers l'agent. */
+        TerminalSessionDto: {
+            context: components["schemas"]["ExecContextDto"];
+            /** Format: uuid */
+            machine_id: string;
+            /** Format: uuid */
+            session_id: string;
+            shell: components["schemas"]["ShellDto"];
+            viewer: components["schemas"]["ViewerAccessDto"];
+        };
         /** @enum {string} */
         TokenStateDto: "active" | "expired" | "exhausted" | "revoked";
+        /**
+         * @description Accès d'un spectateur à une session : de quoi ouvrir la jambe spectateur du relais.
+         *
+         *     Le navigateur ouvre un WebSocket sur `path` (même origine que l'API), en offrant les
+         *     sous-protocoles `subprotocol` et `rmm.bearer.<jeton Better Auth>` ; il envoie d'abord, en texte,
+         *     `{"relay_protocol_version", "session_id", "role": "viewer", "token"}`, puis échange des trames
+         *     binaires du relais (`crates/server-relay/README.md`).
+         */
+        ViewerAccessDto: {
+            /**
+             * Format: int64
+             * @description Délai, en secondes, pour présenter le jeton.
+             */
+            expires_in_secs: number;
+            /** @description Chemin du WebSocket de la jambe spectateur, sous l'origine de l'API. */
+            path: string;
+            /** Format: int32 */
+            relay_protocol_version: number;
+            /** Format: uuid */
+            session_id: string;
+            /** @description Sous-protocole WebSocket à offrir (`rmm.relay.v1`). */
+            subprotocol: string;
+            /** @description Jeton à usage unique de la jambe spectateur, lié à cette session. */
+            token: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2130,6 +2243,74 @@ export interface operations {
             };
         };
     };
+    open_terminal_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTerminalSessionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSessionDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description machine hors ligne (`machine_offline`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description relais saturé (`relay_busy`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_me: {
         parameters: {
             query?: never;
@@ -2349,6 +2530,98 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    terminal_viewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description WebSocket ouvert : trames binaires du relais */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description pas une ouverture de WebSocket (`websocket_required`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    add_terminal_viewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewerAccessDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

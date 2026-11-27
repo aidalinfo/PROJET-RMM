@@ -125,6 +125,7 @@ impl Agent {
             Arc::clone(&platform),
             outbox,
             connector.clone(),
+            config.server_url.clone(),
             Limits {
                 command: config.command,
                 max_event_log_page_size: config.max_event_log_page_size,

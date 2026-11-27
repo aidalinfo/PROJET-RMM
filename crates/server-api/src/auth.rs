@@ -2,7 +2,9 @@
 //!
 //! 1. IP du client par [`client_ip`] : `X-Forwarded-For` n'est lu que derrière un proxy déclaré de
 //!    confiance ;
-//! 2. jeton `Authorization: Bearer` vérifié localement (401 sinon) ;
+//! 2. jeton `Authorization: Bearer` vérifié localement (401 sinon). Pour l'ouverture d'un
+//!    WebSocket depuis un navigateur, qui ne peut pas poser cet en-tête, le jeton peut venir du
+//!    sous-protocole offert `rmm.bearer.<jeton>` (seulement sur une demande `Upgrade: websocket`) ;
 //! 3. organisation active exigée (C1, 403 sinon) et rôle connu ;
 //! 4. [`OrgScope::from_verified_claims`], avec l'IP source (journalisée par l'audit) ;
 //! 5. liste d'IP de l'organisation (S14, 403 `ip_not_allowed`, refus audité) ;
@@ -16,7 +18,7 @@ use std::net::{IpAddr, SocketAddr};
 
 use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Request};
 use axum::http::StatusCode;
-use axum::http::header::AUTHORIZATION;
+use axum::http::header::{AUTHORIZATION, SEC_WEBSOCKET_PROTOCOL, UPGRADE};
 use axum::http::request::Parts;
 use rmm_server_core::ip::client_ip;
 use rmm_server_core::{AuditEvent, Capability, OrgId, OrgRole, OrgScope, Outcome, UserId};
@@ -91,6 +93,7 @@ pub mod need {
         ViewMachines => Some(Capability::ViewMachines);
         ManageMachines => Some(Capability::ManageMachines);
         RunCommands => Some(Capability::RunCommands);
+        OpenTerminal => Some(Capability::OpenTerminal);
         ManageScripts => Some(Capability::ManageScripts);
         ReadEventLogs => Some(Capability::ReadEventLogs);
         ManageEnrollment => Some(Capability::ManageEnrollment);
@@ -139,15 +142,8 @@ async fn authenticate(parts: &Parts, state: &ApiState) -> Result<Ctx, ApiError> 
         .map_err(|_| ApiError::invalid("en-tête X-Forwarded-For illisible"))?;
 
     // 2. Jeton.
-    let token = parts
-        .headers
-        .get(AUTHORIZATION)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("Bearer "))
-        .map(str::trim)
-        .filter(|token| !token.is_empty())
-        .ok_or_else(ApiError::unauthenticated)?;
-    let claims = state.verifier().verify(token).await.map_err(|error| {
+    let token = bearer_token(parts).ok_or_else(ApiError::unauthenticated)?;
+    let claims = state.verifier().verify(&token).await.map_err(|error| {
         tracing::debug!(%error, "jeton refusé");
         ApiError::unauthenticated()
     })?;
@@ -196,6 +192,43 @@ async fn authenticate(parts: &Parts, state: &ApiState) -> Result<Ctx, ApiError> 
     })
 }
 
+/// Préfixe du sous-protocole WebSocket qui porte le jeton d'un navigateur.
+pub const BEARER_SUBPROTOCOL_PREFIX: &str = "rmm.bearer.";
+
+/// Jeton de la requête : `Authorization: Bearer`, ou, pour l'ouverture d'un WebSocket seulement, le
+/// sous-protocole offert `rmm.bearer.<jeton>` (un navigateur ne peut pas poser d'en-tête
+/// `Authorization` sur un WebSocket). Le jeton n'est jamais lu dans l'URL : elle finit dans les
+/// journaux des proxys.
+fn bearer_token(parts: &Parts) -> Option<String> {
+    let non_empty = |token: &str| {
+        let token = token.trim();
+        (!token.is_empty()).then(|| token.to_owned())
+    };
+    if let Some(value) = parts.headers.get(AUTHORIZATION) {
+        return value
+            .to_str()
+            .ok()
+            .and_then(|value| value.strip_prefix("Bearer "))
+            .and_then(non_empty);
+    }
+    let upgrade = parts
+        .headers
+        .get(UPGRADE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.eq_ignore_ascii_case("websocket"));
+    if !upgrade {
+        return None;
+    }
+    parts
+        .headers
+        .get_all(SEC_WEBSOCKET_PROTOCOL)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .find_map(|protocol| protocol.trim().strip_prefix(BEARER_SUBPROTOCOL_PREFIX))
+        .and_then(non_empty)
+}
+
 /// Corps JSON ; un corps illisible donne une erreur au format de l'API.
 #[derive(Debug)]
 pub struct ApiJson<T>(pub T);
@@ -240,5 +273,67 @@ impl<S: Send + Sync, T: DeserializeOwned + Send> FromRequestParts<S> for ApiPath
             .await
             .map(|axum::extract::Path(value)| Self(value))
             .map_err(|_| ApiError::invalid("identifiant mal formé"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::Request;
+
+    use super::*;
+
+    fn parts(headers: &[(&str, &str)]) -> Parts {
+        let mut request = Request::builder().uri("/x");
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        request.body(()).expect("requête").into_parts().0
+    }
+
+    #[test]
+    fn le_jeton_vient_de_l_en_tete_ou_du_sous_protocole_d_un_websocket() {
+        assert_eq!(
+            bearer_token(&parts(&[("authorization", "Bearer abc")])).as_deref(),
+            Some("abc")
+        );
+        assert_eq!(
+            bearer_token(&parts(&[("authorization", "Basic abc")])),
+            None
+        );
+        assert_eq!(bearer_token(&parts(&[("authorization", "Bearer  ")])), None);
+
+        let websocket = [
+            ("upgrade", "websocket"),
+            (
+                "sec-websocket-protocol",
+                "rmm.relay.v1, rmm.bearer.e30.e30.c2ln",
+            ),
+        ];
+        assert_eq!(
+            bearer_token(&parts(&websocket)).as_deref(),
+            Some("e30.e30.c2ln")
+        );
+        // Hors ouverture de WebSocket, le sous-protocole n'est pas lu.
+        assert_eq!(
+            bearer_token(&parts(&[(
+                "sec-websocket-protocol",
+                "rmm.bearer.e30.e30.c2ln"
+            )])),
+            None
+        );
+        // L'en-tête Authorization, s'il est là, prime (et seul lui compte).
+        let both = [
+            ("authorization", "Basic x"),
+            ("upgrade", "websocket"),
+            ("sec-websocket-protocol", "rmm.bearer.e30.e30.c2ln"),
+        ];
+        assert_eq!(bearer_token(&parts(&both)), None);
+        assert_eq!(
+            bearer_token(&parts(&[
+                ("upgrade", "websocket"),
+                ("sec-websocket-protocol", "rmm.relay.v1")
+            ])),
+            None
+        );
     }
 }

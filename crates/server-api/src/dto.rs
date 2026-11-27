@@ -1230,6 +1230,51 @@ pub struct IpEntryPatchDto {
     pub clear_expiration: bool,
 }
 
+// ---------------------------------------------------------------- terminal interactif
+
+/// Ouverture d'un terminal interactif (lot 2, mode B de l'annexe C.6).
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct NewTerminalSessionDto {
+    /// Interpréteur : `powershell` ou `cmd` sous Windows, `sh` ou `bash` sous Linux.
+    pub shell: ShellDto,
+    /// Obligatoire : jamais de contexte implicite.
+    pub context: ExecContextDto,
+    /// Colonnes du terminal (1 à 1000).
+    pub cols: u16,
+    /// Lignes du terminal (1 à 1000).
+    pub rows: u16,
+}
+
+/// Accès d'un spectateur à une session : de quoi ouvrir la jambe spectateur du relais.
+///
+/// Le navigateur ouvre un WebSocket sur `path` (même origine que l'API), en offrant les
+/// sous-protocoles `subprotocol` et `rmm.bearer.<jeton Better Auth>` ; il envoie d'abord, en texte,
+/// `{"relay_protocol_version", "session_id", "role": "viewer", "token"}`, puis échange des trames
+/// binaires du relais (`crates/server-relay/README.md`).
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct ViewerAccessDto {
+    pub session_id: Uuid,
+    /// Jeton à usage unique de la jambe spectateur, lié à cette session.
+    pub token: String,
+    /// Délai, en secondes, pour présenter le jeton.
+    pub expires_in_secs: u64,
+    /// Chemin du WebSocket de la jambe spectateur, sous l'origine de l'API.
+    pub path: String,
+    /// Sous-protocole WebSocket à offrir (`rmm.relay.v1`).
+    pub subprotocol: String,
+    pub relay_protocol_version: u16,
+}
+
+/// Session de terminal ouverte : l'ordre d'ouverture est parti vers l'agent.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct TerminalSessionDto {
+    pub session_id: Uuid,
+    pub machine_id: Uuid,
+    pub shell: ShellDto,
+    pub context: ExecContextDto,
+    pub viewer: ViewerAccessDto,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

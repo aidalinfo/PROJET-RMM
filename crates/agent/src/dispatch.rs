@@ -66,6 +66,8 @@ pub(crate) struct Dispatcher {
     platform: Arc<dyn Platform>,
     outbox: Outbox,
     connector: PinnedConnector,
+    /// Adresse du canal de contrôle, contre laquelle se résout une URL de relais relative.
+    server_url: String,
     limits: Limits,
     jobs: Registry<JobId>,
     channels: Registry<SessionId>,
@@ -81,12 +83,14 @@ impl Dispatcher {
         platform: Arc<dyn Platform>,
         outbox: Outbox,
         connector: PinnedConnector,
+        server_url: String,
         limits: Limits,
     ) -> Self {
         Self {
             platform,
             outbox,
             connector,
+            server_url,
             limits,
             jobs: Arc::default(),
             channels: Arc::default(),
@@ -291,10 +295,14 @@ impl Dispatcher {
 
     fn open_channel(
         &self,
-        relay: rmm_protocol::relay::RelayOpen,
+        mut relay: rmm_protocol::relay::RelayOpen,
         params: rmm_protocol::relay::ChannelParams,
     ) -> Option<AgentMessage> {
         let session_id = relay.session_id;
+        match crate::relay::resolve_url(&relay.url, &self.server_url) {
+            Ok(url) => relay.url = url,
+            Err(reason) => return Some(refused(session_id, reason)),
+        }
         let cancel = self.root.child_token();
         {
             let mut channels = lock(&self.channels);

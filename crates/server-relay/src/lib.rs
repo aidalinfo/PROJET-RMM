@@ -1,0 +1,805 @@
+//! Relais des sessions interactives (CDC §4.3 mécanismes 3 et 5 ; §7.6 ; annexes C.3 et C.6).
+//!
+//! Une session a **deux jambes** qui aboutissent toutes deux ici :
+//! - la jambe **agent**, ouverte par l'agent (jamais de port entrant chez le client, S1) sur le
+//!   **plan agent**, chemin [`AGENT_LEG_PATH`], après un ordre `OpenChannel` reçu sur son canal de
+//!   contrôle ([`Relay::serve_agent_listener`] : écouteur dédié, ouvert à toute IP, TLS 1.3 avec le
+//!   certificat épinglé par les agents ; [`Relay::serve_agent_leg`] pour un WebSocket déjà établi) ;
+//! - la jambe **spectateur**, ouverte par le navigateur sur l'**écouteur opérateur**, derrière la
+//!   même chaîne que l'API : jeton Better Auth, organisation, liste d'IP de l'organisation (S14),
+//!   capacité ([`Relay::serve_viewer_leg`], appelée par `rmm-server-api`). **La jambe spectateur
+//!   appartient au plan opérateur.**
+//!
+//! Appariement : chaque jambe s'annonce par un `RelayHello` portant l'identifiant de session et un
+//! jeton **à usage unique**, lié à la session et au rôle de la jambe, de durée courte, comparé en
+//! temps constant ([`token`]).
+//!
+//! Multiplexage (mécanisme 5) : l'agent envoie **un seul** flux, diffusé à tous les spectateurs ;
+//! les entrées des spectateurs sont fusionnées vers l'agent. Un spectateur lent est déconnecté
+//! plutôt que de ralentir les autres. Limites : taille de trame (`MAX_RELAY_FRAME_BYTES`), débit
+//! entrant de chaque jambe ([`RelayConfig`]).
+//!
+//! Audit (S8) : ouverture (`terminal.open`), arrivée de chaque spectateur (`terminal.join`), refus,
+//! et fin (`terminal.close`, avec la durée).
+//!
+//! Usage côté navigateur : `README.md` de ce crate.
+
+mod config;
+mod leg;
+mod limit;
+mod listener;
+pub mod token;
+mod transport;
+
+use std::collections::HashMap;
+use std::fmt::Display;
+use std::future::Future;
+use std::net::IpAddr;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use bytes::Bytes;
+use futures_util::{Sink, SinkExt, Stream, StreamExt};
+use rmm_protocol::ids::{AgentId, SessionId};
+use rmm_protocol::messages::{AgentMessage, Correlation, ServerMessage};
+use rmm_protocol::relay::{ChannelKind, ChannelParams, LegRole, RelayHello, RelayOpen};
+use rmm_server_core::{
+    AgentEvent, AgentHub, AuditEvent, Database, DispatchError, MachineId, OrgId, OrgScope, Outcome,
+};
+use serde_json::json;
+use time::OffsetDateTime;
+use tokio::sync::{broadcast, mpsc};
+use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
+
+pub use config::{AGENT_LEG_PATH, ConfigError, RelayConfig, VIEWER_SUBPROTOCOL};
+pub use leg::{Incoming, Outgoing, close_code};
+pub use listener::{TlsError, leaf_fingerprint, tls_from_pem_files};
+pub use token::{LegSecret, RandomUnavailable};
+
+use crate::leg::{Refusal, Verdict};
+use crate::limit::TokenBucket;
+use crate::token::Grant;
+
+/// Trames en attente vers l'agent (entrées fusionnées des spectateurs).
+const AGENT_INBOX: usize = 256;
+/// Période de surveillance des sessions (expirations).
+const WATCH_PERIOD: Duration = Duration::from_millis(250);
+
+/// Écriture d'un événement d'audit. [`Database`] l'implémente ; les tests du relais utilisent un
+/// journal en mémoire.
+pub trait AuditSink: Send + Sync + 'static {
+    fn record<'a>(
+        &'a self,
+        scope: &'a OrgScope,
+        event: AuditEvent,
+    ) -> Pin<Box<dyn Future<Output = rmm_server_core::Result<()>> + Send + 'a>>;
+}
+
+impl AuditSink for Database {
+    fn record<'a>(
+        &'a self,
+        scope: &'a OrgScope,
+        event: AuditEvent,
+    ) -> Pin<Box<dyn Future<Output = rmm_server_core::Result<()>> + Send + 'a>> {
+        Box::pin(self.record_audit(scope, event))
+    }
+}
+
+/// Échec d'une opération du relais demandée par l'API.
+#[derive(Debug, thiserror::Error)]
+pub enum RelayError {
+    /// Session inconnue, terminée, ou d'une autre organisation (rendu 404 par l'API, jamais 403).
+    #[error("session introuvable")]
+    NotFound,
+    /// L'agent n'est pas connecté : rien n'est mis en file d'attente (lot 2 critère 5).
+    #[error("machine hors ligne")]
+    Offline,
+    #[error("trop de sessions ouvertes sur le relais")]
+    Busy,
+    #[error("ordre non remis à l'agent : {0}")]
+    Dispatch(DispatchError),
+    #[error(transparent)]
+    Random(#[from] RandomUnavailable),
+    /// L'ouverture n'a pas pu être journalisée : la session est refermée (pas d'action sans trace).
+    #[error("journal d'audit : {0}")]
+    Audit(rmm_server_core::Error),
+}
+
+/// Jeton d'une jambe spectateur, rendu au navigateur.
+#[derive(Debug)]
+pub struct ViewerGrant {
+    pub session_id: SessionId,
+    pub token: LegSecret,
+    /// Le jeton doit être présenté avant ce délai.
+    pub expires_in: Duration,
+}
+
+/// État observable d'une session (pour l'API et les tests).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SessionStatus {
+    pub kind: ChannelKind,
+    pub machine: MachineId,
+    pub agent_attached: bool,
+    pub viewers: usize,
+}
+
+/// Le relais. Clonable à faible coût.
+#[derive(Clone)]
+pub struct Relay {
+    inner: Arc<Inner>,
+}
+
+impl std::fmt::Debug for Relay {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Relay")
+            .field("config", &self.inner.config)
+            .field("sessions", &lock(&self.inner.sessions).len())
+            .finish_non_exhaustive()
+    }
+}
+
+struct Inner {
+    audit: Arc<dyn AuditSink>,
+    hub: Arc<dyn AgentHub>,
+    config: RelayConfig,
+    sessions: Mutex<HashMap<SessionId, Arc<Session>>>,
+}
+
+struct Session {
+    id: SessionId,
+    kind: ChannelKind,
+    org: OrgId,
+    machine: MachineId,
+    agent: AgentId,
+    /// Portée de celui qui a ouvert la session : l'ouverture et la fin sont journalisées à son nom.
+    opener: OrgScope,
+    opened_at: OffsetDateTime,
+    started: Instant,
+    /// Flux unique de l'agent, diffusé aux spectateurs.
+    to_viewers: broadcast::Sender<Bytes>,
+    /// Entrées fusionnées des spectateurs.
+    to_agent: mpsc::Sender<Bytes>,
+    agent_inbox: Mutex<Option<mpsc::Receiver<Bytes>>>,
+    state: Mutex<SessionState>,
+    closed: CancellationToken,
+}
+
+struct SessionState {
+    agent_grant: Option<Grant>,
+    viewer_grants: Vec<Grant>,
+    agent_attached: bool,
+    viewers: usize,
+    viewers_total: u32,
+    no_viewer_since: Option<Instant>,
+    close_reason: Option<String>,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Session {
+    fn close(&self, reason: impl Into<String>) {
+        {
+            let mut state = lock(&self.state);
+            if state.close_reason.is_none() {
+                state.close_reason = Some(reason.into());
+            }
+        }
+        self.closed.cancel();
+    }
+
+    fn close_reason(&self) -> String {
+        lock(&self.state)
+            .close_reason
+            .clone()
+            .unwrap_or_else(|| "session terminée".to_owned())
+    }
+
+    fn status(&self) -> SessionStatus {
+        let state = lock(&self.state);
+        SessionStatus {
+            kind: self.kind,
+            machine: self.machine,
+            agent_attached: state.agent_attached,
+            viewers: state.viewers,
+        }
+    }
+
+    /// Motif d'expiration, s'il y a lieu.
+    fn expiry(&self, config: &RelayConfig, now: Instant) -> Option<&'static str> {
+        let mut state = lock(&self.state);
+        state.viewer_grants.retain(|grant| !grant.expired(now));
+        if !state.agent_attached && now - self.started >= config.agent_attach_timeout {
+            return Some("l'agent n'a pas rejoint la session dans le délai");
+        }
+        match state.no_viewer_since {
+            Some(since) if state.viewers == 0 && now - since >= config.viewer_grace => {
+                Some("aucun spectateur")
+            }
+            _ => None,
+        }
+    }
+
+    fn detach_viewer(&self) {
+        let mut state = lock(&self.state);
+        state.viewers = state.viewers.saturating_sub(1);
+        if state.viewers == 0 {
+            state.no_viewer_since = Some(Instant::now());
+        }
+    }
+}
+
+/// Noms d'actions d'audit d'une nature de session.
+struct AuditActions {
+    open: &'static str,
+    join: &'static str,
+    close: &'static str,
+}
+
+fn audit_actions(kind: ChannelKind) -> AuditActions {
+    match kind {
+        ChannelKind::Terminal => AuditActions {
+            open: "terminal.open",
+            join: "terminal.join",
+            close: "terminal.close",
+        },
+        ChannelKind::Desktop => AuditActions {
+            open: "desktop.open",
+            join: "desktop.join",
+            close: "desktop.close",
+        },
+        ChannelKind::Files => AuditActions {
+            open: "files.open",
+            join: "files.join",
+            close: "files.close",
+        },
+    }
+}
+
+fn kind_name(kind: ChannelKind) -> &'static str {
+    match kind {
+        ChannelKind::Terminal => "terminal",
+        ChannelKind::Desktop => "desktop",
+        ChannelKind::Files => "files",
+    }
+}
+
+impl Relay {
+    pub fn new(
+        audit: Arc<dyn AuditSink>,
+        hub: Arc<dyn AgentHub>,
+        config: RelayConfig,
+    ) -> Result<Self, ConfigError> {
+        config.validate()?;
+        Ok(Self {
+            inner: Arc::new(Inner {
+                audit,
+                hub,
+                config,
+                sessions: Mutex::new(HashMap::new()),
+            }),
+        })
+    }
+
+    /// Relais aux réglages par défaut (valides par construction : voir les tests de
+    /// [`RelayConfig`]).
+    pub fn with_default_config(audit: Arc<dyn AuditSink>, hub: Arc<dyn AgentHub>) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                audit,
+                hub,
+                config: RelayConfig::default(),
+                sessions: Mutex::new(HashMap::new()),
+            }),
+        }
+    }
+
+    pub fn config(&self) -> &RelayConfig {
+        &self.inner.config
+    }
+
+    async fn audit(&self, scope: &OrgScope, event: AuditEvent) -> rmm_server_core::Result<()> {
+        self.inner.audit.record(scope, event).await
+    }
+
+    /// Journalise sans faire échouer l'appelant (refus, arrivée d'un spectateur, fin).
+    async fn audit_logged(&self, scope: &OrgScope, event: AuditEvent) {
+        let action = event.action;
+        if let Err(error) = self.audit(scope, event).await {
+            tracing::error!(?error, action, "événement du relais non journalisé");
+        }
+    }
+
+    /// Ouvre une session vers la machine `machine` (agent `agent`), **déjà lue au travers de la
+    /// portée** `scope` par l'appelant : la session appartient à l'organisation de la portée.
+    ///
+    /// Envoie `OpenChannel` à l'agent et rend le premier jeton spectateur. Machine hors ligne :
+    /// [`RelayError::Offline`], rien n'est mis en file.
+    pub async fn open_session(
+        &self,
+        scope: &OrgScope,
+        machine: MachineId,
+        agent: AgentId,
+        params: ChannelParams,
+    ) -> Result<ViewerGrant, RelayError> {
+        let kind = params.kind();
+        let actions = audit_actions(kind);
+        let details = json!({ "machine_id": machine, "params": params });
+        let target = |event: AuditEvent| event.target("machine", machine);
+
+        if !self.inner.hub.is_online(&agent) {
+            let event = target(AuditEvent::new(actions.open))
+                .outcome(Outcome::Failure)
+                .details(
+                    json!({ "machine_id": machine, "params": params, "reason": "machine_offline" }),
+                );
+            self.audit_logged(scope, event).await;
+            return Err(RelayError::Offline);
+        }
+
+        let config = &self.inner.config;
+        let now = Instant::now();
+        let (agent_grant, agent_secret) = Grant::issue(now + config.token_ttl)?;
+        let (viewer_grant, viewer_secret) = Grant::issue(now + config.token_ttl)?;
+        let (to_viewers, _) = broadcast::channel(config.viewer_backlog);
+        let (to_agent, agent_inbox) = mpsc::channel(AGENT_INBOX);
+        let session = Arc::new(Session {
+            id: SessionId::new_random(),
+            kind,
+            org: scope.org_id().clone(),
+            machine,
+            agent,
+            opener: scope.clone(),
+            opened_at: OffsetDateTime::now_utc(),
+            started: now,
+            to_viewers,
+            to_agent,
+            agent_inbox: Mutex::new(Some(agent_inbox)),
+            state: Mutex::new(SessionState {
+                agent_grant: Some(agent_grant),
+                viewer_grants: vec![viewer_grant],
+                agent_attached: false,
+                viewers: 0,
+                viewers_total: 0,
+                no_viewer_since: Some(now),
+                close_reason: None,
+            }),
+            closed: CancellationToken::new(),
+        });
+        let session_id = session.id;
+        {
+            let mut sessions = lock(&self.inner.sessions);
+            if sessions.len() >= config.max_sessions {
+                return Err(RelayError::Busy);
+            }
+            sessions.insert(session_id, Arc::clone(&session));
+        }
+        // Abonné avant l'envoi : un refus immédiat de l'agent n'est pas manqué.
+        let events = self.inner.hub.subscribe();
+
+        let order = ServerMessage::OpenChannel {
+            relay: RelayOpen {
+                session_id,
+                kind,
+                url: config.agent_leg_url.clone(),
+                token: agent_secret.into_string(),
+            },
+            params,
+        };
+        if let Err(error) = self.inner.hub.send(&agent, order) {
+            lock(&self.inner.sessions).remove(&session_id);
+            let reason = match error {
+                DispatchError::Offline => "machine_offline",
+                _ => "dispatch_failed",
+            };
+            let event = target(AuditEvent::new(actions.open))
+                .outcome(Outcome::Failure)
+                .details(
+                    json!({ "session_id": session_id, "machine_id": machine, "reason": reason }),
+                );
+            self.audit_logged(scope, event).await;
+            return Err(match error {
+                DispatchError::Offline => RelayError::Offline,
+                other => RelayError::Dispatch(other),
+            });
+        }
+
+        let mut opened = details;
+        opened["session_id"] = json!(session_id);
+        let event = target(AuditEvent::new(actions.open)).details(opened);
+        if let Err(error) = self.audit(scope, event).await {
+            // Pas d'action sans trace : la session est refermée tout de suite.
+            session.close("ouverture non journalisée");
+            self.spawn_watch(session, events);
+            return Err(RelayError::Audit(error));
+        }
+        tracing::info!(%session_id, %machine, kind = kind_name(kind), "session du relais ouverte");
+        self.spawn_watch(session, events);
+        Ok(ViewerGrant {
+            session_id,
+            token: viewer_secret,
+            expires_in: config.token_ttl,
+        })
+    }
+
+    /// Émet un jeton pour un spectateur de plus sur une session de l'organisation de `scope`.
+    pub fn grant_viewer(
+        &self,
+        scope: &OrgScope,
+        session_id: SessionId,
+    ) -> Result<ViewerGrant, RelayError> {
+        let session = self.find(scope.org_id(), session_id)?;
+        let ttl = self.inner.config.token_ttl;
+        let (grant, secret) = Grant::issue(Instant::now() + ttl)?;
+        lock(&session.state).viewer_grants.push(grant);
+        Ok(ViewerGrant {
+            session_id,
+            token: secret,
+            expires_in: ttl,
+        })
+    }
+
+    /// État d'une session de l'organisation `org`.
+    pub fn status(&self, org: &OrgId, session_id: SessionId) -> Option<SessionStatus> {
+        self.find(org, session_id)
+            .ok()
+            .map(|session| session.status())
+    }
+
+    /// Nombre de sessions ouvertes.
+    pub fn session_count(&self) -> usize {
+        lock(&self.inner.sessions).len()
+    }
+
+    /// Ferme toutes les sessions (arrêt du serveur) : chaque jambe reçoit une fin propre.
+    pub fn close_all(&self, reason: &str) {
+        let sessions: Vec<Arc<Session>> = lock(&self.inner.sessions).values().cloned().collect();
+        for session in sessions {
+            session.close(reason);
+        }
+    }
+
+    fn find(&self, org: &OrgId, session_id: SessionId) -> Result<Arc<Session>, RelayError> {
+        let session = lock(&self.inner.sessions)
+            .get(&session_id)
+            .cloned()
+            .ok_or(RelayError::NotFound)?;
+        if session.org != *org || session.closed.is_cancelled() {
+            return Err(RelayError::NotFound);
+        }
+        Ok(session)
+    }
+
+    /// Surveille une session : expirations, refus de l'agent ; à la fin, retire la session,
+    /// prévient l'agent et journalise la durée.
+    fn spawn_watch(&self, session: Arc<Session>, mut events: broadcast::Receiver<AgentEvent>) {
+        let relay = self.clone();
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(WATCH_PERIOD);
+            let mut listening = true;
+            loop {
+                tokio::select! {
+                    () = session.closed.cancelled() => break,
+                    _ = tick.tick() => {
+                        if let Some(reason) = session.expiry(&relay.inner.config, Instant::now()) {
+                            session.close(reason);
+                        }
+                    }
+                    event = events.recv(), if listening => match event {
+                        Ok(event) if event.agent == session.agent => {
+                            if let Some(reason) = refusal_reason(&event.message, session.id) {
+                                session.close(reason);
+                            }
+                        }
+                        Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
+                        Err(broadcast::error::RecvError::Closed) => listening = false,
+                    },
+                }
+            }
+            relay.finish(&session).await;
+        });
+    }
+
+    async fn finish(&self, session: &Session) {
+        lock(&self.inner.sessions).remove(&session.id);
+        let reason = session.close_reason();
+        let close = ServerMessage::CloseChannel {
+            session_id: session.id,
+        };
+        if let Err(error) = self.inner.hub.send(&session.agent, close) {
+            tracing::debug!(session_id = %session.id, %error, "fermeture non remise à l'agent");
+        }
+        let (agent_attached, viewers_total) = {
+            let state = lock(&session.state);
+            (state.agent_attached, state.viewers_total)
+        };
+        let duration = session.started.elapsed();
+        let event = AuditEvent::new(audit_actions(session.kind).close)
+            .target("machine", session.machine)
+            .details(json!({
+                "session_id": session.id,
+                "machine_id": session.machine,
+                "opened_at": session.opened_at.unix_timestamp(),
+                "closed_at": OffsetDateTime::now_utc().unix_timestamp(),
+                "duration_ms": u64::try_from(duration.as_millis()).unwrap_or(u64::MAX),
+                "agent_attached": agent_attached,
+                "viewers_total": viewers_total,
+                "reason": reason,
+            }));
+        self.audit_logged(&session.opener, event).await;
+        tracing::info!(
+            session_id = %session.id,
+            duration_ms = duration.as_millis(),
+            %reason,
+            "session du relais terminée"
+        );
+    }
+
+    fn attach_agent(
+        &self,
+        hello: &RelayHello,
+    ) -> Result<(Arc<Session>, mpsc::Receiver<Bytes>), Refusal> {
+        let denied = Refusal::policy("jeton de jambe refusé");
+        let session = lock(&self.inner.sessions)
+            .get(&hello.session_id)
+            .cloned()
+            .ok_or(denied)?;
+        if session.closed.is_cancelled() {
+            return Err(denied);
+        }
+        {
+            let mut state = lock(&session.state);
+            let valid = state
+                .agent_grant
+                .as_ref()
+                .is_some_and(|grant| grant.matches(&hello.token, Instant::now()));
+            if !valid {
+                return Err(denied);
+            }
+            state.agent_grant = None;
+            state.agent_attached = true;
+        }
+        let inbox = lock(&session.agent_inbox).take().ok_or(denied)?;
+        Ok((session, inbox))
+    }
+
+    fn attach_viewer(
+        &self,
+        org: &OrgId,
+        session_id: SessionId,
+        hello: &RelayHello,
+    ) -> Result<(Arc<Session>, broadcast::Receiver<Bytes>), Refusal> {
+        let denied = Refusal::policy("jeton de jambe refusé");
+        if hello.session_id != session_id {
+            return Err(denied);
+        }
+        let session = self.find(org, session_id).map_err(|_| denied)?;
+        let now = Instant::now();
+        let mut state = lock(&session.state);
+        // Chaque empreinte est comparée, sans sortie anticipée sur la première égalité.
+        let mut found = None;
+        for (index, grant) in state.viewer_grants.iter().enumerate() {
+            if grant.matches(&hello.token, now) {
+                found = Some(index);
+            }
+        }
+        let index = found.ok_or(denied)?;
+        state.viewer_grants.swap_remove(index);
+        if state.viewers >= self.inner.config.max_viewers {
+            return Err(Refusal::policy("trop de spectateurs sur cette session"));
+        }
+        state.viewers += 1;
+        state.viewers_total = state.viewers_total.saturating_add(1);
+        state.no_viewer_since = None;
+        let receiver = session.to_viewers.subscribe();
+        drop(state);
+        Ok((session, receiver))
+    }
+
+    /// Jambe agent, une fois le WebSocket établi.
+    async fn run_agent_leg<S, E>(&self, mut socket: S, peer: IpAddr)
+    where
+        S: Stream<Item = Result<Incoming, E>> + Sink<Outgoing> + Unpin + Send,
+        E: Display,
+        <S as Sink<Outgoing>>::Error: Display,
+    {
+        let config = &self.inner.config;
+        let attached =
+            match leg::read_hello(&mut socket, config.hello_timeout, LegRole::Agent).await {
+                Ok(hello) => self.attach_agent(&hello),
+                Err(refusal) => Err(refusal),
+            };
+        let (session, mut inbox) = match attached {
+            Ok(attached) => attached,
+            Err(refusal) => {
+                tracing::warn!(%peer, reason = refusal.reason, "jambe agent refusée");
+                leg::close(&mut socket, refusal.code, refusal.reason).await;
+                return;
+            }
+        };
+        tracing::info!(session_id = %session.id, %peer, "jambe agent jointe");
+        let mut limiter = TokenBucket::new(config.agent_bytes_per_sec);
+        loop {
+            tokio::select! {
+                () = session.closed.cancelled() => {
+                    let reason = session.close_reason();
+                    leg::end(&mut socket, close_code::NORMAL, &reason).await;
+                    break;
+                }
+                frame = inbox.recv() => {
+                    let Some(frame) = frame else { break };
+                    if let Err(error) = socket.send(Outgoing::Binary(frame)).await {
+                        tracing::debug!(session_id = %session.id, %error, "jambe agent perdue");
+                        session.close("connexion de l'agent perdue");
+                    }
+                }
+                message = socket.next() => match message {
+                    Some(Ok(Incoming::Binary(bytes))) => {
+                        limiter.acquire(bytes.len() as u64).await;
+                        match leg::check_frame(session.kind, LegRole::Agent, &bytes) {
+                            Ok(Verdict::Forward) => {
+                                // Aucun spectateur en ce moment : la trame est perdue, comme un
+                                // écran que personne ne regarde.
+                                if session.to_viewers.send(bytes).is_err() {
+                                    tracing::trace!(session_id = %session.id, "aucun spectateur");
+                                }
+                            }
+                            Ok(Verdict::Close(reason)) => {
+                                session.close(format!("fin côté agent : {reason}"));
+                            }
+                            Err(refusal) => {
+                                tracing::warn!(session_id = %session.id, reason = refusal.reason, "trame de l'agent refusée");
+                                session.close(refusal.reason);
+                            }
+                        }
+                    }
+                    Some(Ok(Incoming::Other)) => {}
+                    Some(Ok(Incoming::Text(_))) => {
+                        session.close("trame texte inattendue de l'agent");
+                    }
+                    Some(Ok(Incoming::Close)) | None => {
+                        session.close("connexion de l'agent fermée");
+                    }
+                    Some(Err(error)) => {
+                        tracing::debug!(session_id = %session.id, %error, "jambe agent en erreur");
+                        session.close("connexion de l'agent perdue");
+                    }
+                },
+            }
+        }
+    }
+
+    /// Fait vivre une jambe spectateur dont la requête a **déjà** passé la chaîne de l'API
+    /// (jeton, organisation, liste d'IP, capacité) : `scope` est la portée du technicien.
+    ///
+    /// La première trame doit être un `RelayHello` de rôle `viewer` pour la session `session_id`,
+    /// avec un jeton spectateur valable de cette session.
+    pub async fn serve_viewer_leg<S, E>(
+        &self,
+        scope: OrgScope,
+        session_id: SessionId,
+        mut socket: S,
+    ) where
+        S: Stream<Item = Result<Incoming, E>> + Sink<Outgoing> + Unpin + Send,
+        E: Display,
+        <S as Sink<Outgoing>>::Error: Display,
+    {
+        let config = &self.inner.config;
+        let attached =
+            match leg::read_hello(&mut socket, config.hello_timeout, LegRole::Viewer).await {
+                Ok(hello) => self.attach_viewer(scope.org_id(), session_id, &hello),
+                Err(refusal) => Err(refusal),
+            };
+        let (session, mut stream) = match attached {
+            Ok(attached) => attached,
+            Err(refusal) => {
+                // Le motif exact reste dans le journal du serveur ; l'audit garde le refus.
+                let event = AuditEvent::new("relay.denied")
+                    .target("relay_session", session_id)
+                    .outcome(Outcome::Denied)
+                    .details(json!({ "role": "viewer", "reason": refusal.reason }));
+                self.audit_logged(&scope, event).await;
+                tracing::warn!(%session_id, reason = refusal.reason, "jambe spectateur refusée");
+                leg::close(&mut socket, refusal.code, refusal.reason).await;
+                return;
+            }
+        };
+        let join = AuditEvent::new(audit_actions(session.kind).join)
+            .target("machine", session.machine)
+            .details(json!({ "session_id": session.id, "machine_id": session.machine }));
+        self.audit_logged(&scope, join).await;
+        tracing::info!(session_id = %session.id, "spectateur joint");
+
+        let mut bytes_limit = TokenBucket::new(config.viewer_bytes_per_sec);
+        let mut frames_limit = TokenBucket::new(config.viewer_frames_per_sec);
+        let to_agent = session.to_agent.clone();
+        loop {
+            tokio::select! {
+                () = session.closed.cancelled() => {
+                    // Ce qui était déjà diffusé (fin du processus…) passe avant la fin.
+                    while let Ok(frame) = stream.try_recv() {
+                        if socket.send(Outgoing::Binary(frame)).await.is_err() {
+                            break;
+                        }
+                    }
+                    let reason = session.close_reason();
+                    leg::end(&mut socket, close_code::NORMAL, &reason).await;
+                    break;
+                }
+                frame = stream.recv() => match frame {
+                    Ok(frame) => {
+                        if socket.send(Outgoing::Binary(frame)).await.is_err() {
+                            break;
+                        }
+                    }
+                    Err(broadcast::error::RecvError::Lagged(_)) => {
+                        leg::end(&mut socket, close_code::POLICY, "spectateur trop lent : reconnectez-vous").await;
+                        break;
+                    }
+                    Err(broadcast::error::RecvError::Closed) => break,
+                },
+                message = socket.next() => match message {
+                    Some(Ok(Incoming::Binary(bytes))) => {
+                        frames_limit.acquire(1).await;
+                        bytes_limit.acquire(bytes.len() as u64).await;
+                        match leg::check_frame(session.kind, LegRole::Viewer, &bytes) {
+                            Ok(Verdict::Forward) => {
+                                let delivered = tokio::select! {
+                                    sent = to_agent.send(bytes) => sent.is_ok(),
+                                    () = session.closed.cancelled() => true,
+                                };
+                                if !delivered {
+                                    break;
+                                }
+                            }
+                            Ok(Verdict::Close(_)) => session.close("fermée par un spectateur"),
+                            Err(refusal) => {
+                                leg::end(&mut socket, refusal.code, refusal.reason).await;
+                                break;
+                            }
+                        }
+                    }
+                    Some(Ok(Incoming::Other)) => {}
+                    Some(Ok(Incoming::Text(_))) => {
+                        let refusal = Refusal::protocol("trame texte inattendue");
+                        leg::end(&mut socket, refusal.code, refusal.reason).await;
+                        break;
+                    }
+                    Some(Ok(Incoming::Close)) | None | Some(Err(_)) => break,
+                },
+            }
+        }
+        session.detach_viewer();
+        tracing::info!(session_id = %session.id, "spectateur parti");
+    }
+}
+
+/// Fin de session signalée par l'agent sur son canal de contrôle.
+fn refusal_reason(message: &AgentMessage, session_id: SessionId) -> Option<String> {
+    match message {
+        AgentMessage::ChannelRefused {
+            session_id: refused,
+            reason,
+        } if *refused == session_id => Some(format!(
+            "refusée par l'agent : {}",
+            serde_json::to_value(reason)
+                .ok()
+                .and_then(|value| value
+                    .get("reason")
+                    .and_then(|r| r.as_str())
+                    .map(str::to_owned))
+                .unwrap_or_else(|| "inconnu".to_owned())
+        )),
+        AgentMessage::Error {
+            correlation: Correlation::Session(failed),
+            error,
+        } if *failed == session_id => Some(format!("erreur de l'agent : {}", error.message)),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests;

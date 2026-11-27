@@ -16,6 +16,8 @@
 //! | `RMM_JWT_ISSUER` | obligatoire avec le JWKS | `iss` attendu, égal au `jwt.issuer` de la console |
 //! | `RMM_JWT_AUDIENCE` | `rmm-server` | `aud` attendu, égal au `jwt.audience` de la console |
 //! | `RMM_AGENT_PUBLIC_URL` | vide | URL du plan agent donnée à l'installation (ex. `wss://agents.exemple.fr`) |
+//! | `RMM_RELAY_LISTEN` | `0.0.0.0:8444` | écouteur de la jambe agent du relais (plan agent : TLS 1.3, même certificat, ouvert à toute IP) |
+//! | `RMM_RELAY_PUBLIC_URL` | déduite | URL de cet écouteur vue des agents (ex. `wss://agents.exemple.fr:8444/relay`) ; à défaut, l'hôte de `RMM_AGENT_PUBLIC_URL` avec le port de `RMM_RELAY_LISTEN` |
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -44,6 +46,11 @@ pub struct AppConfig {
     pub core: ServerConfig,
     pub agent_listen: SocketAddr,
     pub operator_listen: SocketAddr,
+    /// Écouteur de la jambe agent du relais (plan agent).
+    pub relay_listen: SocketAddr,
+    /// URL de la jambe agent envoyée aux agents ; `None` si elle ne peut pas être établie
+    /// (terminal interactif indisponible).
+    pub relay_public_url: Option<String>,
     pub identity: IdentityFiles,
     pub gateway: GatewayConfig,
     /// Filtre des journaux (syntaxe `EnvFilter`).
@@ -104,14 +111,31 @@ impl AppConfig {
             ..GatewayConfig::default()
         };
         gateway.validate()?;
+        let relay_listen = address(&lookup, "RMM_RELAY_LISTEN", "0.0.0.0:8444")?;
+        let api = api_from_lookup(&lookup)?;
+        let relay_public_url = match value(&lookup, "RMM_RELAY_PUBLIC_URL") {
+            Some(url) if url.starts_with("wss://") => Some(url),
+            Some(_) => {
+                return Err(AppConfigError::Invalid {
+                    name: "RMM_RELAY_PUBLIC_URL",
+                    reason: "URL wss:// attendue".into(),
+                });
+            }
+            None => api
+                .as_ref()
+                .and_then(|api| api.agent_public_url.as_deref())
+                .and_then(|url| relay_url_from_agent_url(url, relay_listen.port())),
+        };
         Ok(Self {
             core,
             agent_listen: address(&lookup, "RMM_AGENT_LISTEN", "0.0.0.0:8443")?,
             operator_listen: address(&lookup, "RMM_OPERATOR_LISTEN", "0.0.0.0:8080")?,
+            relay_listen,
+            relay_public_url,
             identity: identity_from_lookup(&lookup)?,
             gateway,
             log: value(&lookup, "RMM_LOG").unwrap_or_else(|| "info".to_owned()),
-            api: api_from_lookup(&lookup)?,
+            api,
         })
     }
 }
@@ -149,6 +173,19 @@ pub fn identity_from_lookup(
         provided_tls,
         hostnames,
     })
+}
+
+/// URL de la jambe agent déduite de l'URL publique du plan agent : même hôte, port de l'écouteur
+/// du relais, chemin `/relay`.
+fn relay_url_from_agent_url(agent_url: &str, port: u16) -> Option<String> {
+    let rest = agent_url.strip_prefix("wss://")?;
+    let authority = rest.split(['/', '?', '#']).next()?;
+    let host = match authority.rsplit_once(':') {
+        // `[v6]:port` ou `hôte:port` ; une adresse v6 nue entre crochets n'a pas de port.
+        Some((host, port)) if !port.contains(']') => host,
+        _ => authority,
+    };
+    (!host.is_empty()).then(|| format!("wss://{host}:{port}/relay"))
 }
 
 /// Valeur non vide d'une variable.
@@ -217,6 +254,54 @@ mod tests {
         assert_eq!(cfg.gateway, GatewayConfig::default());
         assert_eq!(cfg.log, "info");
         assert_eq!(cfg.api, None);
+    }
+
+    #[test]
+    fn l_url_de_la_jambe_agent_se_deduit_ou_se_donne() {
+        let cfg = config(&[("DATABASE_URL", URL)]).expect("config");
+        assert_eq!(cfg.relay_listen.port(), 8444);
+        assert_eq!(cfg.relay_public_url, None, "rien pour la déduire");
+
+        let derived = config(&[
+            ("DATABASE_URL", URL),
+            (
+                "RMM_CONSOLE_JWKS_URL",
+                "https://console.example/api/auth/jwks",
+            ),
+            ("RMM_JWT_ISSUER", "https://console.example"),
+            ("RMM_AGENT_PUBLIC_URL", "wss://agents.example:8443/agent"),
+            ("RMM_RELAY_LISTEN", "0.0.0.0:9444"),
+        ])
+        .expect("config");
+        assert_eq!(
+            derived.relay_public_url.as_deref(),
+            Some("wss://agents.example:9444/relay")
+        );
+        assert_eq!(
+            relay_url_from_agent_url("wss://[2001:db8::1]:8443", 8444).as_deref(),
+            Some("wss://[2001:db8::1]:8444/relay")
+        );
+        assert_eq!(
+            relay_url_from_agent_url("wss://[2001:db8::1]", 8444).as_deref(),
+            Some("wss://[2001:db8::1]:8444/relay")
+        );
+
+        let given = config(&[
+            ("DATABASE_URL", URL),
+            ("RMM_RELAY_PUBLIC_URL", "wss://relais.example/relay"),
+        ])
+        .expect("config");
+        assert_eq!(
+            given.relay_public_url.as_deref(),
+            Some("wss://relais.example/relay")
+        );
+        assert!(
+            config(&[
+                ("DATABASE_URL", URL),
+                ("RMM_RELAY_PUBLIC_URL", "http://x/relay")
+            ])
+            .is_err()
+        );
     }
 
     #[test]

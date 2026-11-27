@@ -1846,6 +1846,99 @@
         }
       }
     },
+    "/machines/{id}/terminal-sessions": {
+      "post": {
+        "tags": [
+          "terminal"
+        ],
+        "summary": "Ouvre un terminal interactif sur une machine (audité : `terminal.open`, puis `terminal.join` et\n`terminal.close` avec la durée).",
+        "operationId": "open_terminal_session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Machine",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTerminalSessionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalSessionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "machine hors ligne (`machine_offline`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "relais saturé (`relay_busy`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me": {
       "get": {
         "tags": [
@@ -2174,6 +2267,125 @@
             }
           },
           "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terminal-sessions/{id}/viewer": {
+      "get": {
+        "tags": [
+          "terminal"
+        ],
+        "summary": "Jambe spectateur du relais : WebSocket (sous-protocole `rmm.relay.v1`). Le navigateur offre aussi\nle sous-protocole `rmm.bearer.<jeton>` (pas d'en-tête `Authorization` possible), puis envoie un\n`RelayHello` de rôle `viewer` avec le jeton de `ViewerAccess`.",
+        "operationId": "terminal_viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Session",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "WebSocket ouvert : trames binaires du relais"
+          },
+          "400": {
+            "description": "pas une ouverture de WebSocket (`websocket_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terminal-sessions/{id}/viewers": {
+      "post": {
+        "tags": [
+          "terminal"
+        ],
+        "summary": "Jeton pour un spectateur de plus sur une session ouverte (plusieurs techniciens, un seul flux\ncôté agent).",
+        "operationId": "add_terminal_viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Session",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewerAccessDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "",
             "content": {
               "application/json": {
@@ -3622,6 +3834,38 @@
           }
         }
       },
+      "NewTerminalSessionDto": {
+        "type": "object",
+        "description": "Ouverture d'un terminal interactif (lot 2, mode B de l'annexe C.6).",
+        "required": [
+          "shell",
+          "context",
+          "cols",
+          "rows"
+        ],
+        "properties": {
+          "cols": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Colonnes du terminal (1 à 1000).",
+            "minimum": 0
+          },
+          "context": {
+            "$ref": "#/components/schemas/ExecContextDto",
+            "description": "Obligatoire : jamais de contexte implicite."
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lignes du terminal (1 à 1000).",
+            "minimum": 0
+          },
+          "shell": {
+            "$ref": "#/components/schemas/ShellDto",
+            "description": "Interpréteur : `powershell` ou `cmd` sous Windows, `sh` ou `bash` sous Linux."
+          }
+        }
+      },
       "OsFamilyDto": {
         "type": "string",
         "enum": [
@@ -3905,6 +4149,36 @@
           }
         }
       },
+      "TerminalSessionDto": {
+        "type": "object",
+        "description": "Session de terminal ouverte : l'ordre d'ouverture est parti vers l'agent.",
+        "required": [
+          "session_id",
+          "machine_id",
+          "shell",
+          "context",
+          "viewer"
+        ],
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/ExecContextDto"
+          },
+          "machine_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shell": {
+            "$ref": "#/components/schemas/ShellDto"
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/ViewerAccessDto"
+          }
+        }
+      },
       "TokenStateDto": {
         "type": "string",
         "enum": [
@@ -3913,6 +4187,47 @@
           "exhausted",
           "revoked"
         ]
+      },
+      "ViewerAccessDto": {
+        "type": "object",
+        "description": "Accès d'un spectateur à une session : de quoi ouvrir la jambe spectateur du relais.\n\nLe navigateur ouvre un WebSocket sur `path` (même origine que l'API), en offrant les\nsous-protocoles `subprotocol` et `rmm.bearer.<jeton Better Auth>` ; il envoie d'abord, en texte,\n`{\"relay_protocol_version\", \"session_id\", \"role\": \"viewer\", \"token\"}`, puis échange des trames\nbinaires du relais (`crates/server-relay/README.md`).",
+        "required": [
+          "session_id",
+          "token",
+          "expires_in_secs",
+          "path",
+          "subprotocol",
+          "relay_protocol_version"
+        ],
+        "properties": {
+          "expires_in_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Délai, en secondes, pour présenter le jeton.",
+            "minimum": 0
+          },
+          "path": {
+            "type": "string",
+            "description": "Chemin du WebSocket de la jambe spectateur, sous l'origine de l'API."
+          },
+          "relay_protocol_version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subprotocol": {
+            "type": "string",
+            "description": "Sous-protocole WebSocket à offrir (`rmm.relay.v1`)."
+          },
+          "token": {
+            "type": "string",
+            "description": "Jeton à usage unique de la jambe spectateur, lié à cette session."
+          }
+        }
       }
     },
     "securitySchemes": {

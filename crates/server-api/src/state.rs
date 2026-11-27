@@ -1,4 +1,4 @@
-//! État partagé des gestionnaires : base, vérificateur de jetons, passerelle des agents,
+//! État partagé des gestionnaires : base, vérificateur de jetons, passerelle des agents, relais,
 //! configuration.
 
 use std::future::Future;
@@ -9,6 +9,7 @@ use std::time::Duration;
 use rmm_server_auth::{AuthError, Claims, JwksFetcher, JwksVerifier};
 use rmm_server_core::ip::TrustedProxies;
 use rmm_server_core::{AgentHub, Database};
+use rmm_server_relay::Relay;
 
 /// Vérification d'un jeton Better Auth, en objet (le vérificateur de `rmm-server-auth` est générique
 /// sur sa source de JWKS).
@@ -64,6 +65,7 @@ struct Inner {
     hub: Arc<dyn AgentHub>,
     trusted_proxies: TrustedProxies,
     config: ApiConfig,
+    relay: Relay,
 }
 
 impl ApiState {
@@ -74,6 +76,9 @@ impl ApiState {
         trusted_proxies: TrustedProxies,
         config: ApiConfig,
     ) -> Self {
+        // Relais par défaut (jambe agent servie par l'écouteur agents) ; le binaire donne le sien
+        // par `with_relay`, partagé avec l'écouteur de la jambe agent.
+        let relay = Relay::with_default_config(Arc::new(db.clone()), Arc::clone(&hub));
         Self {
             inner: Arc::new(Inner {
                 db,
@@ -81,8 +86,29 @@ impl ApiState {
                 hub,
                 trusted_proxies,
                 config,
+                relay,
             }),
         }
+    }
+
+    /// Remplace le relais des sessions interactives (terminal).
+    pub fn with_relay(self, relay: Relay) -> Self {
+        let inner = &self.inner;
+        Self {
+            inner: Arc::new(Inner {
+                db: inner.db.clone(),
+                verifier: Arc::clone(&inner.verifier),
+                hub: Arc::clone(&inner.hub),
+                trusted_proxies: inner.trusted_proxies.clone(),
+                config: inner.config.clone(),
+                relay,
+            }),
+        }
+    }
+
+    /// Relais des sessions interactives.
+    pub fn relay(&self) -> &Relay {
+        &self.inner.relay
     }
 
     pub fn db(&self) -> &Database {

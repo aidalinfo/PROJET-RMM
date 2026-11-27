@@ -1,4 +1,5 @@
-//! Plateforme Linux minimale : inventaire de base et commandes `sh`/`bash`.
+//! Plateforme Linux minimale : inventaire de base, commandes `sh`/`bash` et terminal interactif
+//! (PTY).
 //!
 //! L'agent Linux complet (lot 9) viendra plus tard ; ce module couvre ce dont le cœur et ses tests ont
 //! besoin, avec de vraies données du système.
@@ -6,21 +7,27 @@
 use std::collections::BTreeMap;
 use std::net::IpAddr;
 use std::path::Path;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use rmm_protocol::command::{CommandFinished, CommandStatus, ExecContext, RunCommand, Shell};
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
 use rmm_protocol::inventory::{Inventory, NetworkInterface, OsInfo};
-use rmm_protocol::messages::AgentErrorCode;
+use rmm_protocol::messages::{AgentErrorCode, ChannelRefusal};
+use rmm_protocol::relay::{ChannelParams, RelayOpen};
 use time::OffsetDateTime;
 
 use crate::exec;
-use crate::platform::{CommandContext, Platform, PlatformError, SystemDescription, current_arch};
+use crate::platform::{
+    ChannelContext, CommandContext, Platform, PlatformError, SystemDescription, current_arch,
+};
+use crate::relay::RelayStats;
 
 /// Plateforme Linux.
 #[derive(Debug)]
 pub struct LinuxPlatform {
     arch: Arch,
+    relay_stats: Option<Arc<RelayStats>>,
 }
 
 impl LinuxPlatform {
@@ -29,7 +36,16 @@ impl LinuxPlatform {
         let arch = current_arch().ok_or_else(|| {
             PlatformError::unsupported(&format!("architecture {}", std::env::consts::ARCH))
         })?;
-        Ok(Self { arch })
+        Ok(Self {
+            arch,
+            relay_stats: None,
+        })
+    }
+
+    /// Compte les trames envoyées par les jambes du relais (tests de multiplexage).
+    pub fn with_relay_stats(mut self, stats: Arc<RelayStats>) -> Self {
+        self.relay_stats = Some(stats);
+        self
     }
 }
 
@@ -46,7 +62,11 @@ impl Platform for LinuxPlatform {
     }
 
     fn capabilities(&self) -> Vec<AgentCapability> {
-        vec![AgentCapability::Inventory, AgentCapability::Command]
+        vec![
+            AgentCapability::Inventory,
+            AgentCapability::Command,
+            AgentCapability::Terminal,
+        ]
     }
 
     async fn inventory(&self) -> Result<Inventory, PlatformError> {
@@ -87,6 +107,42 @@ impl Platform for LinuxPlatform {
             ));
         }
         Ok(exec::unix::run_script(&order, interpreter, context).await)
+    }
+
+    async fn open_channel(
+        &self,
+        relay: RelayOpen,
+        params: ChannelParams,
+        context: ChannelContext,
+    ) -> Result<(), ChannelRefusal> {
+        let ChannelParams::Terminal(terminal) = params else {
+            return Err(ChannelRefusal::Unsupported);
+        };
+        let shell = match terminal.shell {
+            Shell::Sh => Path::new("/bin/sh"),
+            Shell::Bash => Path::new("/bin/bash"),
+            Shell::PowerShell | Shell::Cmd => return Err(ChannelRefusal::Unsupported),
+        };
+        if terminal.context == ExecContext::LoggedOnUser {
+            // Lot 9 : comme pour les commandes, pas de session d'utilisateur sous Linux pour
+            // l'instant ; le refus est explicite.
+            return Err(ChannelRefusal::Failed {
+                detail: "terminal en tant qu'utilisateur connecté non pris en charge sous Linux"
+                    .into(),
+            });
+        }
+        let process = crate::pty::spawn(shell, terminal.cols, terminal.rows).map_err(|error| {
+            ChannelRefusal::Failed {
+                detail: format!("lancement de {} impossible : {error}", shell.display()),
+            }
+        })?;
+        tracing::info!(
+            session_id = %relay.session_id,
+            shell = %shell.display(),
+            context = ?terminal.context,
+            "terminal interactif lancé"
+        );
+        crate::relay::run_terminal(relay, context, process, self.relay_stats.as_deref()).await
     }
 }
 

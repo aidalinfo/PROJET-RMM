@@ -25,6 +25,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 pub use error::{ApiError, ErrorBody};
+pub use rmm_server_relay as relay;
 pub use state::{ApiConfig, ApiState, TokenVerifier};
 
 #[derive(OpenApi)]
@@ -61,7 +62,7 @@ impl Modify for BearerAuth {
 
 fn api_router() -> OpenApiRouter<ApiState> {
     use routes::{audit, enrollment, eventlogs, executions, groups, ip_allowlist, machines, me};
-    use routes::{scripts, software};
+    use routes::{scripts, software, terminal};
     OpenApiRouter::with_openapi(ApiDoc::openapi())
         .routes(routes!(me::get_me))
         .routes(routes!(machines::list_machines))
@@ -98,6 +99,9 @@ fn api_router() -> OpenApiRouter<ApiState> {
             scripts::update_script,
             scripts::delete_script
         ))
+        .routes(routes!(terminal::open_terminal_session))
+        .routes(routes!(terminal::add_terminal_viewer))
+        .routes(routes!(terminal::terminal_viewer))
         .routes(routes!(audit::list_audit))
         .routes(routes!(
             ip_allowlist::list_ip_entries,

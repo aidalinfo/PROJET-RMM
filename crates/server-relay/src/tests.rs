@@ -1,0 +1,737 @@
+//! Tests du relais sans base ni réseau : passerelle et journal d'audit en mémoire, jambes simulées
+//! par des canaux. Les tests de bout en bout (vrai agent Linux, vraie passerelle, vraie API) sont
+//! dans `crates/server/tests/terminal_e2e.rs`.
+
+use std::collections::HashSet;
+use std::pin::Pin;
+use std::sync::Mutex;
+use std::task::{Context, Poll};
+
+use rmm_protocol::command::{ExecContext, Shell};
+use rmm_protocol::messages::ChannelRefusal;
+use rmm_protocol::relay::{RELAY_PROTOCOL_VERSION, RelayFrame, TerminalControl, TerminalParams};
+use rmm_server_core::hub::ReplyFuture;
+use rmm_server_core::{AuditEvent, UserId};
+
+use super::*;
+
+const STEP: Duration = Duration::from_secs(5);
+
+// ---------------------------------------------------------------- doublures
+
+#[derive(Default)]
+struct MemoryAudit {
+    events: Mutex<Vec<(OrgId, String, AuditEvent)>>,
+}
+
+impl MemoryAudit {
+    fn actions(&self) -> Vec<String> {
+        lock(&self.events)
+            .iter()
+            .map(|(_, _, event)| event.action.to_owned())
+            .collect()
+    }
+
+    fn find(&self, action: &str) -> Vec<(OrgId, String, AuditEvent)> {
+        lock(&self.events)
+            .iter()
+            .filter(|(_, _, event)| event.action == action)
+            .cloned()
+            .collect()
+    }
+}
+
+impl AuditSink for MemoryAudit {
+    fn record<'a>(
+        &'a self,
+        scope: &'a OrgScope,
+        event: AuditEvent,
+    ) -> Pin<Box<dyn Future<Output = rmm_server_core::Result<()>> + Send + 'a>> {
+        let actor = format!("{:?}", scope.actor());
+        lock(&self.events).push((scope.org_id().clone(), actor, event));
+        Box::pin(async { Ok(()) })
+    }
+}
+
+struct FakeHub {
+    online: Mutex<HashSet<AgentId>>,
+    sent: Mutex<Vec<(AgentId, ServerMessage)>>,
+    events: broadcast::Sender<AgentEvent>,
+}
+
+impl FakeHub {
+    fn new() -> Arc<Self> {
+        Arc::new(Self {
+            online: Mutex::new(HashSet::new()),
+            sent: Mutex::new(Vec::new()),
+            events: broadcast::channel(64).0,
+        })
+    }
+
+    fn sent(&self) -> Vec<ServerMessage> {
+        lock(&self.sent).iter().map(|(_, m)| m.clone()).collect()
+    }
+
+    /// Ordre `OpenChannel` reçu pour la session.
+    fn open_order(&self, session_id: SessionId) -> RelayOpen {
+        self.sent()
+            .into_iter()
+            .find_map(|message| match message {
+                ServerMessage::OpenChannel { relay, .. } if relay.session_id == session_id => {
+                    Some(relay)
+                }
+                _ => None,
+            })
+            .expect("OpenChannel envoyé à l'agent")
+    }
+
+    fn closed(&self, session_id: SessionId) -> bool {
+        self.sent().iter().any(|message| {
+            matches!(message, ServerMessage::CloseChannel { session_id: s } if *s == session_id)
+        })
+    }
+}
+
+impl AgentHub for FakeHub {
+    fn is_online(&self, agent: &AgentId) -> bool {
+        lock(&self.online).contains(agent)
+    }
+
+    fn send(&self, agent: &AgentId, message: ServerMessage) -> Result<(), DispatchError> {
+        if !self.is_online(agent) {
+            return Err(DispatchError::Offline);
+        }
+        lock(&self.sent).push((*agent, message));
+        Ok(())
+    }
+
+    fn request(
+        &self,
+        _agent: &AgentId,
+        _message: ServerMessage,
+        _timeout: Duration,
+    ) -> ReplyFuture<'_> {
+        Box::pin(async { Err(DispatchError::NotARequest) })
+    }
+
+    fn subscribe(&self) -> broadcast::Receiver<AgentEvent> {
+        self.events.subscribe()
+    }
+}
+
+/// Jambe simulée : ce que le test envoie, ce que le relais renvoie.
+struct TestSocket {
+    rx: mpsc::UnboundedReceiver<Incoming>,
+    tx: mpsc::UnboundedSender<Outgoing>,
+}
+
+impl Stream for TestSocket {
+    type Item = Result<Incoming, String>;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        self.rx.poll_recv(cx).map(|message| message.map(Ok))
+    }
+}
+
+impl Sink<Outgoing> for TestSocket {
+    type Error = String;
+
+    fn poll_ready(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Result<(), String>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn start_send(self: Pin<&mut Self>, item: Outgoing) -> Result<(), String> {
+        self.tx.send(item).map_err(|_| "jambe fermée".to_owned())
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Result<(), String>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn poll_close(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Result<(), String>> {
+        Poll::Ready(Ok(()))
+    }
+}
+
+/// Extrémité du test d'une jambe.
+struct Peer {
+    tx: mpsc::UnboundedSender<Incoming>,
+    rx: mpsc::UnboundedReceiver<Outgoing>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl Peer {
+    fn hello(&self, session_id: SessionId, role: LegRole, token: &str) {
+        let hello = RelayHello {
+            relay_protocol_version: RELAY_PROTOCOL_VERSION,
+            session_id,
+            role,
+            token: token.to_owned(),
+        };
+        self.send_text(serde_json::to_string(&hello).expect("json"));
+    }
+
+    fn send_text(&self, text: String) {
+        self.tx.send(Incoming::Text(text)).expect("jambe ouverte");
+    }
+
+    fn send(&self, frame: RelayFrame) {
+        self.tx
+            .send(Incoming::Binary(Bytes::from(frame.encode())))
+            .expect("jambe ouverte");
+    }
+
+    fn control(&self, control: &TerminalControl) {
+        self.send(RelayFrame::Control(
+            serde_json::to_vec(control).expect("json"),
+        ));
+    }
+
+    async fn next(&mut self) -> Outgoing {
+        tokio::time::timeout(STEP, self.rx.recv())
+            .await
+            .expect("message du relais dans le délai")
+            .expect("jambe encore ouverte")
+    }
+
+    async fn frame(&mut self) -> RelayFrame {
+        match self.next().await {
+            Outgoing::Binary(bytes) => RelayFrame::decode(&bytes).expect("trame"),
+            other => panic!("trame attendue, reçu {other:?}"),
+        }
+    }
+
+    /// Attend la fermeture WebSocket et rend son code.
+    async fn closed(&mut self) -> (u16, String) {
+        loop {
+            if let Outgoing::Close { code, reason } = self.next().await {
+                return (code, reason);
+            }
+        }
+    }
+
+    async fn ends(self) {
+        tokio::time::timeout(STEP, self.task)
+            .await
+            .expect("fin de la jambe dans le délai")
+            .expect("tâche de la jambe");
+    }
+}
+
+fn socket() -> (
+    TestSocket,
+    mpsc::UnboundedSender<Incoming>,
+    mpsc::UnboundedReceiver<Outgoing>,
+) {
+    let (in_tx, in_rx) = mpsc::unbounded_channel();
+    let (out_tx, out_rx) = mpsc::unbounded_channel();
+    (
+        TestSocket {
+            rx: in_rx,
+            tx: out_tx,
+        },
+        in_tx,
+        out_rx,
+    )
+}
+
+struct Fixture {
+    relay: Relay,
+    hub: Arc<FakeHub>,
+    audit: Arc<MemoryAudit>,
+    agent: AgentId,
+    machine: MachineId,
+    scope: OrgScope,
+}
+
+fn config() -> RelayConfig {
+    RelayConfig {
+        hello_timeout: Duration::from_secs(2),
+        agent_attach_timeout: Duration::from_secs(2),
+        viewer_grace: Duration::from_secs(2),
+        ..RelayConfig::default()
+    }
+}
+
+fn org(name: &str) -> OrgId {
+    OrgId::new(name).expect("org")
+}
+
+fn technician(org: &OrgId, user: &str) -> OrgScope {
+    OrgScope::from_verified_claims(
+        org.clone(),
+        UserId::new(user).expect("user"),
+        rmm_server_core::OrgRole::Technician,
+    )
+}
+
+fn fixture_with(config: RelayConfig) -> Fixture {
+    let hub = FakeHub::new();
+    let audit = Arc::new(MemoryAudit::default());
+    let relay = Relay::new(audit.clone(), hub.clone(), config).expect("relais");
+    let agent = AgentId::from_public_key(&[7; 32]);
+    lock(&hub.online).insert(agent);
+    Fixture {
+        relay,
+        hub,
+        audit,
+        agent,
+        machine: "6f9619ff-8b86-d011-b42d-00c04fc964ff"
+            .parse()
+            .expect("machine"),
+        scope: technician(&org("org_a"), "usr_a"),
+    }
+}
+
+fn fixture() -> Fixture {
+    fixture_with(config())
+}
+
+fn terminal() -> ChannelParams {
+    ChannelParams::Terminal(TerminalParams {
+        shell: Shell::Bash,
+        context: ExecContext::System,
+        cols: 80,
+        rows: 24,
+    })
+}
+
+impl Fixture {
+    async fn open(&self) -> ViewerGrant {
+        self.relay
+            .open_session(&self.scope, self.machine, self.agent, terminal())
+            .await
+            .expect("session ouverte")
+    }
+
+    fn agent_leg(&self) -> Peer {
+        let (socket, tx, rx) = socket();
+        let relay = self.relay.clone();
+        let task = tokio::spawn(async move {
+            relay
+                .run_agent_leg(socket, "198.51.100.7".parse().expect("ip"))
+                .await;
+        });
+        Peer { tx, rx, task }
+    }
+
+    fn viewer_leg(&self, scope: &OrgScope, session_id: SessionId) -> Peer {
+        let (socket, tx, rx) = socket();
+        let relay = self.relay.clone();
+        let scope = scope.clone();
+        let task = tokio::spawn(async move {
+            relay.serve_viewer_leg(scope, session_id, socket).await;
+        });
+        Peer { tx, rx, task }
+    }
+
+    /// Ouvre une session, raccorde l'agent et un spectateur.
+    async fn connected(&self) -> (SessionId, Peer, Peer) {
+        let grant = self.open().await;
+        let id = grant.session_id;
+        let order = self.hub.open_order(id);
+        let agent = self.agent_leg();
+        agent.hello(id, LegRole::Agent, &order.token);
+        let viewer = self.viewer_leg(&self.scope, id);
+        viewer.hello(id, LegRole::Viewer, grant.token.expose());
+        self.wait(id, |s| s.agent_attached && s.viewers == 1).await;
+        (id, agent, viewer)
+    }
+
+    async fn wait(&self, id: SessionId, condition: impl Fn(SessionStatus) -> bool) {
+        let org = self.scope.org_id().clone();
+        let waited = tokio::time::timeout(STEP, async {
+            while !self.relay.status(&org, id).is_some_and(&condition) {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert!(waited.is_ok(), "état de session attendu");
+    }
+
+    async fn gone(&self, id: SessionId) {
+        let waited = tokio::time::timeout(STEP, async {
+            while self.relay.session_count() > 0 || !self.hub.closed(id) {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert!(waited.is_ok(), "session retirée et agent prévenu");
+        // L'audit de fin suit le retrait.
+        let waited = tokio::time::timeout(STEP, async {
+            while self.audit.find("terminal.close").is_empty() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert!(waited.is_ok(), "fin de session journalisée");
+    }
+}
+
+fn data(frame: RelayFrame) -> Vec<u8> {
+    match frame {
+        RelayFrame::Data(bytes) => bytes,
+        other => panic!("données attendues, reçu {other:?}"),
+    }
+}
+
+// ---------------------------------------------------------------- tests
+
+#[tokio::test]
+async fn une_session_relaie_dans_les_deux_sens_puis_se_termine_proprement() {
+    let fx = fixture();
+    let (id, mut agent, mut viewer) = fx.connected().await;
+
+    let order = fx.hub.open_order(id);
+    assert_eq!(order.kind, ChannelKind::Terminal);
+    assert_eq!(order.url, AGENT_LEG_PATH);
+
+    agent.send(RelayFrame::Data(b"PS C:\\> ".to_vec()));
+    assert_eq!(data(viewer.frame().await), b"PS C:\\> ");
+
+    viewer.send(RelayFrame::Data(b"Read-Host\r".to_vec()));
+    assert_eq!(data(agent.frame().await), b"Read-Host\r");
+    viewer.control(&TerminalControl::Resize {
+        cols: 132,
+        rows: 50,
+    });
+    assert_eq!(
+        agent.frame().await,
+        RelayFrame::Control(
+            serde_json::to_vec(&TerminalControl::Resize {
+                cols: 132,
+                rows: 50
+            })
+            .expect("json")
+        )
+    );
+
+    agent.control(&TerminalControl::Exited { exit_code: Some(0) });
+    agent.send(RelayFrame::Close("processus terminé".into()));
+    let exited = viewer.frame().await;
+    assert_eq!(
+        exited,
+        RelayFrame::Control(
+            serde_json::to_vec(&TerminalControl::Exited { exit_code: Some(0) }).expect("json")
+        )
+    );
+    assert!(
+        matches!(viewer.frame().await, RelayFrame::Close(reason) if reason.contains("processus terminé"))
+    );
+    assert_eq!(viewer.closed().await.0, close_code::NORMAL);
+    assert_eq!(agent.closed().await.0, close_code::NORMAL);
+    fx.gone(id).await;
+    agent.ends().await;
+    viewer.ends().await;
+
+    assert_eq!(
+        fx.audit.actions(),
+        ["terminal.open", "terminal.join", "terminal.close"]
+    );
+    let (org, actor, close) = fx.audit.find("terminal.close").remove(0);
+    assert_eq!(org.as_str(), "org_a");
+    assert!(
+        actor.contains("usr_a"),
+        "fin journalisée au nom de l'ouvreur : {actor}"
+    );
+    assert_eq!(
+        close.target_id.as_deref(),
+        Some(fx.machine.to_string().as_str())
+    );
+    assert!(close.details["duration_ms"].is_u64());
+    assert_eq!(close.details["viewers_total"], 1);
+    let open = fx.audit.find("terminal.open").remove(0).2;
+    assert_eq!(open.details["params"]["context"], "system");
+    assert_eq!(open.details["params"]["shell"], "bash");
+}
+
+#[tokio::test]
+async fn deux_spectateurs_recoivent_le_meme_flux_unique_et_leurs_entrees_sont_fusionnees() {
+    let fx = fixture();
+    let (id, mut agent, mut first) = fx.connected().await;
+    let grant = fx.relay.grant_viewer(&fx.scope, id).expect("second jeton");
+    let other_user = technician(fx.scope.org_id(), "usr_b");
+    let mut second = fx.viewer_leg(&other_user, id);
+    second.hello(id, LegRole::Viewer, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 2).await;
+
+    for chunk in [&b"un"[..], b"deux", b"trois"] {
+        agent.send(RelayFrame::Data(chunk.to_vec()));
+    }
+    for viewer in [&mut first, &mut second] {
+        for chunk in [&b"un"[..], b"deux", b"trois"] {
+            assert_eq!(data(viewer.frame().await), chunk);
+        }
+    }
+
+    first.send(RelayFrame::Data(b"a".to_vec()));
+    second.send(RelayFrame::Data(b"b".to_vec()));
+    let mut received = vec![data(agent.frame().await), data(agent.frame().await)];
+    received.sort();
+    assert_eq!(received, [b"a".to_vec(), b"b".to_vec()]);
+
+    // Un spectateur qui part ne ferme pas la session.
+    first.tx.send(Incoming::Close).expect("jambe");
+    first.ends().await;
+    fx.wait(id, |s| s.viewers == 1).await;
+    agent.send(RelayFrame::Data(b"encore".to_vec()));
+    assert_eq!(data(second.frame().await), b"encore");
+
+    // Un spectateur peut mettre fin à la session.
+    second.send(RelayFrame::Close("au revoir".into()));
+    assert!(
+        matches!(second.frame().await, RelayFrame::Close(reason) if reason.contains("spectateur"))
+    );
+    assert!(matches!(agent.frame().await, RelayFrame::Close(_)));
+    fx.gone(id).await;
+    assert_eq!(fx.audit.find("terminal.join").len(), 2);
+}
+
+#[tokio::test]
+async fn un_jeton_rejoue_ou_d_une_autre_session_est_refuse() {
+    let fx = fixture();
+    let (id, _agent, _viewer) = fx.connected().await;
+    let token_a = fx.hub.open_order(id).token;
+
+    // Jeton agent rejoué.
+    let mut replay = fx.agent_leg();
+    replay.hello(id, LegRole::Agent, &token_a);
+    assert_eq!(replay.closed().await.0, close_code::POLICY);
+
+    // Jeton spectateur déjà consommé : on en demande un neuf, on le consomme, on le rejoue.
+    let grant = fx.relay.grant_viewer(&fx.scope, id).expect("jeton");
+    let second = fx.viewer_leg(&fx.scope, id);
+    second.hello(id, LegRole::Viewer, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 2).await;
+    let mut replayed = fx.viewer_leg(&fx.scope, id);
+    replayed.hello(id, LegRole::Viewer, grant.token.expose());
+    assert_eq!(replayed.closed().await.0, close_code::POLICY);
+
+    // Jeton d'une autre session.
+    let other = fx.open().await;
+    let mut crossed = fx.viewer_leg(&fx.scope, id);
+    crossed.hello(id, LegRole::Viewer, other.token.expose());
+    assert_eq!(crossed.closed().await.0, close_code::POLICY);
+    let mut mismatched = fx.viewer_leg(&fx.scope, id);
+    mismatched.hello(other.session_id, LegRole::Viewer, other.token.expose());
+    assert_eq!(mismatched.closed().await.0, close_code::POLICY);
+
+    // Jeton spectateur présenté comme jambe agent.
+    let fresh = fx
+        .relay
+        .grant_viewer(&fx.scope, other.session_id)
+        .expect("jeton");
+    let mut as_agent = fx.agent_leg();
+    as_agent.hello(other.session_id, LegRole::Agent, fresh.token.expose());
+    assert_eq!(as_agent.closed().await.0, close_code::POLICY);
+
+    assert_eq!(fx.audit.find("relay.denied").len(), 3);
+    assert_eq!(
+        fx.relay.status(fx.scope.org_id(), id).map(|s| s.viewers),
+        Some(2)
+    );
+}
+
+#[tokio::test]
+async fn un_spectateur_d_une_autre_organisation_ne_voit_pas_la_session() {
+    let fx = fixture();
+    let grant = fx.open().await;
+    let id = grant.session_id;
+    let intruder = technician(&org("org_b"), "usr_b");
+
+    assert!(matches!(
+        fx.relay.grant_viewer(&intruder, id),
+        Err(RelayError::NotFound)
+    ));
+    assert_eq!(fx.relay.status(intruder.org_id(), id), None);
+
+    // Même avec le vrai jeton : refusé, et le refus est journalisé dans SON organisation.
+    let mut leg = fx.viewer_leg(&intruder, id);
+    leg.hello(id, LegRole::Viewer, grant.token.expose());
+    assert_eq!(leg.closed().await.0, close_code::POLICY);
+    let denied = fx.audit.find("relay.denied");
+    assert_eq!(denied.len(), 1);
+    assert_eq!(denied[0].0.as_str(), "org_b");
+
+    // Le jeton n'a pas été consommé par la tentative : le bon spectateur entre.
+    let viewer = fx.viewer_leg(&fx.scope, id);
+    viewer.hello(id, LegRole::Viewer, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 1).await;
+}
+
+#[tokio::test]
+async fn une_machine_hors_ligne_est_signalee_sans_file_d_attente() {
+    let fx = fixture();
+    lock(&fx.hub.online).clear();
+    let result = fx
+        .relay
+        .open_session(&fx.scope, fx.machine, fx.agent, terminal())
+        .await;
+    assert!(matches!(result, Err(RelayError::Offline)));
+    assert_eq!(fx.relay.session_count(), 0);
+    assert!(fx.hub.sent().is_empty());
+    let failed = fx.audit.find("terminal.open");
+    assert_eq!(failed.len(), 1);
+    assert_eq!(failed[0].2.outcome, Outcome::Failure);
+}
+
+#[tokio::test]
+async fn un_agent_qui_ne_rejoint_pas_ferme_la_session_et_previent_le_spectateur() {
+    let fx = fixture_with(RelayConfig {
+        agent_attach_timeout: Duration::from_millis(300),
+        ..config()
+    });
+    let grant = fx.open().await;
+    let id = grant.session_id;
+    let mut viewer = fx.viewer_leg(&fx.scope, id);
+    viewer.hello(id, LegRole::Viewer, grant.token.expose());
+    assert!(matches!(viewer.frame().await, RelayFrame::Close(reason) if reason.contains("agent")));
+    fx.gone(id).await;
+    let close = fx.audit.find("terminal.close").remove(0).2;
+    assert_eq!(close.details["agent_attached"], false);
+}
+
+#[tokio::test]
+async fn un_refus_de_l_agent_ferme_la_session_aussitot() {
+    let fx = fixture();
+    let grant = fx.open().await;
+    let id = grant.session_id;
+    let mut viewer = fx.viewer_leg(&fx.scope, id);
+    viewer.hello(id, LegRole::Viewer, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 1).await;
+    fx.hub
+        .events
+        .send(AgentEvent {
+            org: fx.scope.org_id().clone(),
+            machine: fx.machine,
+            agent: fx.agent,
+            message: AgentMessage::ChannelRefused {
+                session_id: id,
+                reason: ChannelRefusal::NoInteractiveSession,
+            },
+        })
+        .expect("abonné");
+    assert!(
+        matches!(viewer.frame().await, RelayFrame::Close(reason) if reason.contains("no_interactive_session"))
+    );
+    fx.gone(id).await;
+}
+
+#[tokio::test]
+async fn un_spectateur_trop_lent_est_deconnecte_sans_gener_les_autres() {
+    let fx = fixture_with(RelayConfig {
+        viewer_backlog: 4,
+        ..config()
+    });
+    let (id, agent, mut fast) = fx.connected().await;
+    let grant = fx.relay.grant_viewer(&fx.scope, id).expect("jeton");
+    // Le spectateur lent n'est jamais lu ; son WebSocket est simulé par un canal non borné, donc
+    // c'est la file du relais qui déborde : on bloque sa jambe en ne la faisant pas avancer.
+    let (socket, tx, mut slow_rx) = socket();
+    let relay = fx.relay.clone();
+    let scope = fx.scope.clone();
+    let gate = Arc::new(Gate::default());
+    let held = gate.clone();
+    let slow = tokio::spawn(async move {
+        let socket = Gated {
+            inner: socket,
+            gate: held,
+        };
+        relay.serve_viewer_leg(scope, id, socket).await;
+    });
+    let hello = RelayHello {
+        relay_protocol_version: RELAY_PROTOCOL_VERSION,
+        session_id: id,
+        role: LegRole::Viewer,
+        token: grant.token.expose().to_owned(),
+    };
+    tx.send(Incoming::Text(serde_json::to_string(&hello).expect("json")))
+        .expect("jambe");
+    fx.wait(id, |s| s.viewers == 2).await;
+
+    for i in 0..20u8 {
+        agent.send(RelayFrame::Data(vec![i]));
+        assert_eq!(data(fast.frame().await), [i]);
+    }
+    gate.open();
+    let ended = tokio::time::timeout(STEP, async {
+        loop {
+            match slow_rx.recv().await {
+                Some(Outgoing::Close { code, .. }) => return code,
+                Some(Outgoing::Binary(_)) => {}
+                None => panic!("jambe lente fermée sans motif"),
+            }
+        }
+    })
+    .await
+    .expect("fermeture du spectateur lent");
+    assert_eq!(ended, close_code::POLICY);
+    tokio::time::timeout(STEP, slow)
+        .await
+        .expect("fin du spectateur lent")
+        .expect("tâche");
+    fx.wait(id, |s| s.viewers == 1).await;
+    agent.send(RelayFrame::Data(b"toujours".to_vec()));
+    assert_eq!(data(fast.frame().await), b"toujours");
+}
+
+/// Barrière : fermée, elle retient l'envoi ; ouverte, elle le laisse passer.
+#[derive(Default)]
+struct Gate {
+    state: Mutex<(bool, Option<std::task::Waker>)>,
+}
+
+impl Gate {
+    fn open(&self) {
+        let waker = {
+            let mut state = lock(&self.state);
+            state.0 = true;
+            state.1.take()
+        };
+        if let Some(waker) = waker {
+            waker.wake();
+        }
+    }
+}
+
+/// Jambe dont l'envoi reste bloqué jusqu'à l'ouverture de la barrière : simule un navigateur qui ne
+/// lit plus.
+struct Gated {
+    inner: TestSocket,
+    gate: Arc<Gate>,
+}
+
+impl Stream for Gated {
+    type Item = Result<Incoming, String>;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        Pin::new(&mut self.inner).poll_next(cx)
+    }
+}
+
+impl Sink<Outgoing> for Gated {
+    type Error = String;
+
+    fn poll_ready(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Result<(), String>> {
+        {
+            let mut state = lock(&self.gate.state);
+            if !state.0 {
+                state.1 = Some(cx.waker().clone());
+                return Poll::Pending;
+            }
+        }
+        Pin::new(&mut self.inner).poll_ready(cx)
+    }
+
+    fn start_send(mut self: Pin<&mut Self>, item: Outgoing) -> Result<(), String> {
+        Pin::new(&mut self.inner).start_send(item)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Result<(), String>> {
+        Pin::new(&mut self.inner).poll_flush(cx)
+    }
+
+    fn poll_close(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Result<(), String>> {
+        Pin::new(&mut self.inner).poll_close(cx)
+    }
+}

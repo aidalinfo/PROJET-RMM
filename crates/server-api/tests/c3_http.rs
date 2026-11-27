@@ -544,6 +544,46 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
         .await
         .expect(StatusCode::CREATED);
 
+    // --- Terminal : une session ouverte dans B est introuvable pour A, par chaque route.
+    let session_b = app
+        .relay
+        .open_session(&b.scope, mb, b.machine.agent_id, terminal_params())
+        .await
+        .expect("session de terminal B")
+        .session_id
+        .0;
+    probe.markers.push(session_b.to_string());
+    probe
+        .not_found(
+            Method::POST,
+            "/machines/{id}/terminal-sessions",
+            &format!("/machines/{mb}/terminal-sessions"),
+            Some(json!({ "shell": "powershell", "context": "system", "cols": 80, "rows": 24 })),
+        )
+        .await;
+    probe
+        .not_found(
+            Method::POST,
+            "/terminal-sessions/{id}/viewers",
+            &format!("/terminal-sessions/{session_b}/viewers"),
+            None,
+        )
+        .await;
+    probe
+        .not_found(
+            Method::GET,
+            "/terminal-sessions/{id}/viewer",
+            &format!("/terminal-sessions/{session_b}/viewer"),
+            None,
+        )
+        .await;
+    assert!(
+        app.relay
+            .status(&b.org, rmm_protocol::ids::SessionId(session_b))
+            .is_some_and(|s| s.viewers == 0),
+        "la session de B est intacte"
+    );
+
     // --- Audit (C5) : celui de A, sans rien de B (les marqueurs le vérifient).
     let audit = probe
         .hit(Method::GET, "/audit", "/audit?limit=200", None)

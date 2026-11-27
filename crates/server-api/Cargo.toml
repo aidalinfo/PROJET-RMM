@@ -12,13 +12,17 @@ publish.workspace = true
 rmm-protocol = { path = "../protocol" }
 rmm-server-auth = { path = "../server-auth" }
 rmm-server-core = { path = "../server-core" }
+rmm-server-relay = { path = "../server-relay" }
+# `ws` : jambe spectateur du relais (terminal interactif), sur l'écouteur opérateur.
 axum = { version = "0.8", default-features = false, features = [
   "http1",
   "json",
   "query",
   "tokio",
   "matched-path",
+  "ws",
 ] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

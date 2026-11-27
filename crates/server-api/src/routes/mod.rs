@@ -11,3 +11,4 @@ pub(crate) mod machines;
 pub(crate) mod me;
 pub(crate) mod scripts;
 pub(crate) mod software;
+pub(crate) mod terminal;

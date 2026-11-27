@@ -1,0 +1,107 @@
+# rmm-server-relay — relais des sessions interactives
+
+Relais du terminal interactif (lot 2, mode B de l'annexe C.6), conçu pour servir aussi le bureau
+distant (lot 4) et les transferts (lot 6) : CDC §4.3 mécanismes 3, 5 et 6, §7.6, annexe C.3.
+
+## Les deux jambes et les écouteurs
+
+| Jambe | Qui l'ouvre | Écouteur | Authentification |
+|---|---|---|---|
+| **agent** | l'agent, après l'ordre `OpenChannel` reçu sur son canal de contrôle | **plan agent**, ouvert à toute IP : `RMM_RELAY_LISTEN` (défaut `0.0.0.0:8444`), TLS 1.3 avec **le même certificat** que l'écouteur agents (épinglé par l'agent), chemin `/relay` | jeton de jambe agent à usage unique (dans `RelayOpen`) |
+| **spectateur** | le navigateur du technicien | **plan opérateur** (`RMM_OPERATOR_LISTEN`, derrière le proxy inverse), `GET /api/v1/terminal-sessions/{id}/viewer` | **même chaîne que l'API** : jeton Better Auth, organisation, liste d'IP de l'organisation (S14), capacité « ouvrir un terminal » ; puis jeton de jambe spectateur à usage unique |
+
+La jambe spectateur appartient au plan opérateur : elle n'est servie que par l'écouteur opérateur,
+derrière le filtrage par IP (deux fois : proxy inverse et application).
+
+L'URL donnée aux agents vient de `RMM_RELAY_PUBLIC_URL` (ex. `wss://agents.exemple.fr:8444/relay`),
+ou, à défaut, de l'hôte de `RMM_AGENT_PUBLIC_URL` avec le port de `RMM_RELAY_LISTEN`. Le proxy
+inverse doit faire passer ce port **en TCP sans terminer TLS** (comme l'écouteur agents) : l'agent
+épingle le certificat du serveur.
+
+## Jetons de jambe
+
+32 octets aléatoires (base64url), **à usage unique**, liés à la session et au rôle de la jambe,
+valables 60 s ; le relais n'en garde que l'empreinte SHA-256, comparée en temps constant. Un jeton
+rejoué, expiré, d'une autre session ou d'un autre rôle est refusé (fermeture WebSocket `1008`).
+
+## Multiplexage et limites
+
+- Un seul flux part de l'agent ; le relais le diffuse à chaque spectateur (8 au plus). Les entrées
+  des spectateurs sont fusionnées vers l'agent. Un spectateur trop lent est déconnecté (`1008`,
+  « reconnectez-vous ») plutôt que de ralentir les autres.
+- Trames de `MAX_RELAY_FRAME_BYTES` au plus (refus `1009`) ; débit entrant borné par jambe (une
+  jambe trop rapide est ralentie, pas coupée).
+- Un spectateur ne peut envoyer que des données (frappes), un redimensionnement (1 à 1000 colonnes
+  et lignes) ou une fin ; l'agent, des données, la fin du processus et une fin.
+
+## Fin et audit (S8)
+
+- Fin du processus : l'agent envoie `{"type":"exited","exit_code":…}` puis `Close`.
+- Un spectateur qui envoie `Close` termine la session pour tous (le processus est tué, enfants
+  compris) ; un spectateur qui ferme simplement son WebSocket s'en va seul.
+- Une session sans agent après 30 s, ou sans aucun spectateur pendant 60 s, est fermée.
+- Journal d'audit : `terminal.open` (qui, machine, shell, contexte, taille, IP), `terminal.join`
+  (chaque spectateur), `relay.denied` (jeton refusé), `terminal.close` (durée `duration_ms`,
+  `opened_at`, `closed_at`, motif, nombre de spectateurs).
+
+## Usage côté navigateur (console)
+
+1. Ouvrir la session :
+
+   ```http
+   POST /api/v1/machines/{machine_id}/terminal-sessions
+   Authorization: Bearer <jeton Better Auth>
+   Content-Type: application/json
+
+   {"shell": "powershell", "context": "system", "cols": 120, "rows": 30}
+   ```
+
+   `context` est obligatoire (`system` ou `logged_on_user`). Réponses : `201` avec
+   `{session_id, machine_id, shell, context, viewer: {session_id, token, expires_in_secs, path,
+   subprotocol, relay_protocol_version}}` ; `409 machine_offline` (rien n'est mis en file) ;
+   `404` ; `403` ; `503 relay_busy`.
+
+   Pour un spectateur de plus : `POST /api/v1/terminal-sessions/{session_id}/viewers` → `201`
+   avec un nouvel objet `viewer`.
+
+2. Ouvrir la jambe spectateur, sur la même origine que l'API (un navigateur ne peut pas poser
+   d'en-tête `Authorization` sur un WebSocket : le jeton Better Auth passe en sous-protocole, jamais
+   dans l'URL) :
+
+   ```js
+   const ws = new WebSocket(`wss://${location.host}${viewer.path}`,
+                            [viewer.subprotocol, `rmm.bearer.${jwt}`])
+   ws.binaryType = 'arraybuffer'
+   ws.onopen = () => ws.send(JSON.stringify({
+     relay_protocol_version: viewer.relay_protocol_version,
+     session_id: viewer.session_id,
+     role: 'viewer',
+     token: viewer.token,
+   }))
+   ```
+
+   Le serveur choisit le sous-protocole `rmm.relay.v1`. Refus avant l'ouverture : `401` (jeton),
+   `403` (IP non listée `ip_not_allowed`, ou rôle sans la capacité), `404` (session inconnue ou d'une
+   autre organisation).
+
+3. Échanger des trames **binaires** : un octet de type, puis la charge utile.
+
+   | Octet | Trame | Sens |
+   |---|---|---|
+   | `0` | données : octets du terminal (UTF-8, séquences VT) | les deux sens (frappes → agent ; sortie → navigateur) |
+   | `1` | contrôle, JSON : `{"type":"resize","cols":…,"rows":…}` (navigateur) ; `{"type":"exited","exit_code":…}` (agent) | |
+   | `2` | fin, motif en UTF-8 | les deux sens ; reçue, la session est finie |
+
+   Le flux d'un spectateur commence à son arrivée : envoyer un `resize` à l'ouverture fait
+   redessiner l'invite.
+
+## Tests
+
+- `src/tests.rs` : relais complet en mémoire (deux sens, multiplexage, jetons rejoués ou croisés,
+  autre organisation, hors ligne, agent absent, refus de l'agent, spectateur lent).
+- `crates/server-api/tests/terminal.rs`, `c3_http.rs`, `roles.rs` : API (ordre, contexte, hors ligne,
+  C3, matrice des droits).
+- `crates/server/tests/terminal_e2e.rs` : bout en bout avec le vrai binaire, le vrai agent Linux
+  (PTY) et un client WebSocket : saisie interactive, redimensionnement, deux spectateurs sur un seul
+  flux compté côté agent, fin, audit, hors ligne, S14 avec `X-Forwarded-For` forgé, jetons rejoués
+  ou croisés, autre organisation, fausse jambe agent.
