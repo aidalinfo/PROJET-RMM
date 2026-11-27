@@ -1,0 +1,69 @@
+// Journal d'audit : rendu des entrées (action traduite, acteur, cible, résultat), filtres envoyés à
+// l'API, masquage sans la capacité view_audit.
+import { mockNuxtImport, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import AuditPage from '~/pages/audit.vue'
+
+import { createFakeClient, mount, ok, resetApp, waitFor } from './helpers'
+
+const h = await vi.hoisted(async () => {
+  const { ref } = await import('vue')
+  return { client: null as unknown, capabilities: ref<string[]>([]), meStatus: ref('success'), org: ref<string | null>('org00000000000000000000000000001') }
+})
+
+mockNuxtImport('useRmmClient', () => () => h.client)
+mockNuxtImport('useRmmMe', () => () => ({ me: null, status: h.meStatus, can: (c: string) => h.capabilities.value.includes(c), reload: async () => {}, ready: async () => {} }))
+mockNuxtImport('useConsole', () => () => ({ activeOrganizationId: h.org, allowed: () => true }))
+vi.mock('~/utils/auth-client', () => ({ authClient: { getSession: async () => ({ data: { user: { id: 'u1' }, session: {} } }) } }))
+
+registerEndpoint('/api/console/members', () => [{ userId: 'user0000000000000000000000000001', name: 'Claire Morel', email: 'claire@exemple.fr' }])
+
+const ENTRIES = [
+  { id: 2, occurred_at: '2026-11-27T10:15:00Z', actor_kind: 'user', actor_id: 'user0000000000000000000000000001', action: 'machine.disable', outcome: 'success', details: {}, source_ip: '203.0.113.7', target_kind: 'machine', target_id: '0b6f2a52-6a0e-4c43-9a83-1f1a4d0c0002' },
+  { id: 1, occurred_at: '2026-11-27T09:00:00Z', actor_kind: 'user', actor_id: 'user0000000000000000000000000002', action: 'ip_allowlist.add', outcome: 'denied', details: { cidr: '0.0.0.0/0' }, source_ip: null, target_kind: 'ip_entry', target_id: null },
+]
+
+beforeEach(async () => {
+  h.capabilities.value = ['view_audit']
+  await resetApp()
+})
+afterEach(async () => {
+  await resetApp()
+})
+
+describe('Journal d’audit', () => {
+  it('affiche action, acteur, cible et résultat', async () => {
+    h.client = createFakeClient({ 'GET /audit': () => ok({ items: ENTRIES, next_offset: null }) }).client
+    const w = await mount(AuditPage, { route: '/audit' })
+    await waitFor(() => w.findAll('[data-test="audit-row"]').length === 2)
+    const [first, second] = w.findAll('[data-test="audit-row"]')
+    expect(first!.text()).toContain('Appareil désactivé')
+    expect(first!.text()).toContain('Réussi')
+    expect(first!.find('a').attributes('href')).toBe('/devices/0b6f2a52-6a0e-4c43-9a83-1f1a4d0c0002')
+    await waitFor(() => first!.text().includes('Claire Morel'))
+    expect(second!.text()).toContain('Entrée ajoutée à la liste d’IP')
+    expect(second!.text()).toContain('Refusé')
+    expect(second!.text()).toContain('user0000000000000000000000000002')
+  })
+
+  it('les filtres sont transmis à l’API', async () => {
+    const fake = createFakeClient({ 'GET /audit': () => ok({ items: [], next_offset: null }) })
+    h.client = fake.client
+    const w = await mount(AuditPage, { route: '/audit?target_kind=machine&target_id=m1' })
+    await waitFor(() => w.find('[data-test="empty"]').exists())
+    await w.get('[data-test="family-ip_allowlist"]').trigger('click')
+    await waitFor(() => fake.callsTo('GET', '/audit').some((c) => c.options.params?.query?.action === 'ip_allowlist.'))
+    await w.get('[data-test="filter-outcome"]').setValue('failure')
+    await waitFor(() => fake.callsTo('GET', '/audit').some((c) => c.options.params?.query?.outcome === 'failure'))
+    expect(fake.callsTo('GET', '/audit').at(-1)?.options.params?.query).toMatchObject({ action: 'ip_allowlist.', outcome: 'failure', target_kind: 'machine', target_id: 'm1', limit: 50, offset: 0 })
+  })
+
+  it('sans la capacité view_audit : écran refusé', async () => {
+    h.capabilities.value = ['view_machines']
+    h.client = createFakeClient({}).client
+    const w = await mount(AuditPage, { route: '/audit' })
+    expect(w.find('[data-test="forbidden"]').exists()).toBe(true)
+    expect(w.findAll('[data-test="audit-row"]')).toHaveLength(0)
+  })
+})

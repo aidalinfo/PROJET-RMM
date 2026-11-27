@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Paramètres (maquette §3.10) : sous-navigation « Mon compte » / « Organisation ». Les panneaux non livrés
-// dans ce lot (politiques, rôles) sont listés désactivés ; notifications et intégrations ne le sont pas
+// Paramètres (maquette §3.10) : sous-navigation « Mon compte » / « Organisation ». « Politiques de
+// sécurité » porte la liste d'IP de l'organisation (E19) ; le panneau non livré (rôles) est désactivé ; notifications et intégrations ne le sont pas
 // (hors périmètre, écarts E14 et E15).
 const route = useRoute()
 
@@ -16,7 +16,7 @@ const groups = [
     label: 'settings.groups.organization',
     items: [
       { key: 'organization', icon: 'corporate-fare', to: '/settings/organization' },
-      { key: 'policies', icon: 'shield-lock', to: null },
+      { key: 'policies', icon: 'shield-lock', to: '/settings/policies' },
       { key: 'roles', icon: 'group', to: null },
     ],
   },

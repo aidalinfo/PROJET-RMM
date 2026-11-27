@@ -570,5 +570,473 @@
       "invalid": "The filters were rejected: check what you entered.",
       "generic": "Reading the log did not complete. Try again."
     }
+  },
+  "parc": {
+    "forbidden": "Your role does not give access to this screen.",
+    "previous": "Previous",
+    "next": "Next",
+    "copy": "Copy",
+    "copied": "Copied",
+    "errors": {
+      "generic": "Something went wrong. Please try again.",
+      "unauthenticated": "Session expired: please sign in again.",
+      "forbidden": "Your role does not allow this action.",
+      "not_found": "Resource not found.",
+      "invalid": "The server rejected this value.",
+      "conflict": "Conflicts with the current state: reload the page.",
+      "internal": "Internal server error.",
+      "ip_not_allowed": "Your IP address is not allowed for this organization.",
+      "machine_offline": "The device is offline: nothing was queued.",
+      "agent_timeout": "The agent did not answer in time.",
+      "agent_disconnected": "The agent disconnected before answering."
+    }
+  },
+  "devices": {
+    "title": "Devices",
+    "subtitle": "{total} devices in {groups} groups · {online} online",
+    "subtitleGroup": "{total} devices · {online} online",
+    "export": "Export",
+    "loadError": "Could not load devices.",
+    "empty": "No devices yet. Use “Add a device” to install an agent.",
+    "emptyFiltered": "No device matches these filters.",
+    "emptyGroup": "This group is empty. Use “Add a device” to install an agent.",
+    "noDomain": "No domain",
+    "unknownOs": "Unknown system",
+    "now": "Now",
+    "never": "Never",
+    "status": {
+      "online": "Online",
+      "offline": "Offline",
+      "disabled": "Disabled"
+    },
+    "os": {
+      "windows": "Windows",
+      "linux": "Linux",
+      "macos": "macOS"
+    },
+    "filters": {
+      "status": "Status",
+      "all": "All",
+      "online": "Online",
+      "offline": "Offline",
+      "search": "Device name",
+      "os": "System",
+      "allOs": "All systems",
+      "group": "Group",
+      "allGroups": "All groups",
+      "version": "Agent version",
+      "includeDisabled": "Include disabled"
+    },
+    "view": {
+      "list": "List",
+      "grid": "Grid"
+    },
+    "columns": {
+      "device": "Device",
+      "group": "Group",
+      "os": "System",
+      "agent": "Agent",
+      "lastSeen": "Last activity",
+      "status": "Status"
+    },
+    "pagination": {
+      "range": "{from}–{to} of {total} devices",
+      "none": "No devices",
+      "previous": "Previous page",
+      "next": "Next page"
+    },
+    "selection": {
+      "count": "{n} device(s) selected",
+      "page": "Select page",
+      "one": "Select {name}",
+      "run": "Run a script",
+      "move": "Move",
+      "clear": "Clear selection"
+    },
+    "move": {
+      "title": "Move to a group",
+      "description": "{n} device(s) will change group, and therefore consent mode.",
+      "target": "Destination group",
+      "choose": "Choose a group",
+      "submit": "Move",
+      "done": "{n} device(s) moved to {group}",
+      "partial": "{failed} of {total} moves failed."
+    },
+    "csv": {
+      "filename": "devices.csv",
+      "hostname": "Name",
+      "group": "Group",
+      "os": "System",
+      "agentVersion": "Agent version",
+      "status": "Status",
+      "lastSeen": "Last activity",
+      "enrolled": "Enrolled on"
+    },
+    "tabs": {
+      "general": "General",
+      "software": "Software",
+      "desktop": "Desktop",
+      "terminal": "Terminal",
+      "files": "Files",
+      "events": "Events"
+    },
+    "detail": {
+      "title": "Device",
+      "tabs": "Device tabs",
+      "notFound": "This device does not exist or does not belong to the active organization.",
+      "loadError": "Could not load the device.",
+      "agentVersion": "Agent {version}",
+      "remote": "Remote control",
+      "more": "More actions",
+      "move": "Change group",
+      "moveDescription": "The group of {name} decides who can access it and its consent mode.",
+      "moved": "{name} moved to {group}",
+      "disable": "Disable",
+      "enable": "Enable",
+      "disableTitle": "Disable {name}?",
+      "disableDescription": "The agent will be refused at its next connection and the device will accept no orders. You can enable it again.",
+      "disabled": "{name} disabled",
+      "enabled": "{name} enabled",
+      "disabledBanner": "This device is disabled: its agent is refused when it connects.",
+      "copyId": "Copy identifier",
+      "idCopied": "Identifier copied",
+      "delete": "Delete device",
+      "deleteTitle": "Delete {name}?",
+      "deleteDescription": "The device, its inventory and its execution history are deleted. The installed agent will have to be enrolled again. This cannot be undone.",
+      "deleteConfirm": "Type {name} to confirm",
+      "deleted": "{name} deleted"
+    },
+    "general": {
+      "system": "System",
+      "os": "Operating system",
+      "build": "Build",
+      "arch": "Architecture",
+      "domain": "Domain",
+      "model": "Model",
+      "cpu": "Processor",
+      "cores": "Cores",
+      "coresValue": "{cores} cores · {threads} threads",
+      "memory": "Memory",
+      "serial": "Serial number",
+      "bootTime": "Booted on",
+      "disk": "Disk {name}",
+      "diskValue": "{free} free of {total}",
+      "network": "Network",
+      "noNetwork": "No network interface reported.",
+      "mac": "MAC {mac}",
+      "agent": "Agent",
+      "agentVersion": "Version",
+      "status": "Status",
+      "lastSeen": "Last activity",
+      "group": "Group",
+      "enrolled": "Enrolled on",
+      "inventoryAt": "Inventory of",
+      "disabledAt": "Disabled on",
+      "agentId": "Agent identifier",
+      "loggedOn": "Signed-in users",
+      "noUser": "No signed-in user.",
+      "noInventory": "The agent has not reported an inventory yet.",
+      "inventoryError": "Could not load the inventory."
+    },
+    "software": {
+      "search": "Name, publisher or version",
+      "count": "{shown} of {total} programs",
+      "empty": "No software reported by the inventory.",
+      "noMatch": "No software matches this search.",
+      "loadError": "Could not load the software.",
+      "columns": {
+        "name": "Name",
+        "publisher": "Publisher",
+        "version": "Version",
+        "installed": "Installed on"
+      }
+    }
+  },
+  "software": {
+    "action": "Find software",
+    "title": "Software search",
+    "subtitle": "Which devices have this software, in this version?",
+    "name": "Software name",
+    "namePlaceholder": "Mozilla Firefox (x64 en-US)",
+    "exactHint": "Exact name, as shown in the inventory (case-insensitive).",
+    "version": "Version (optional)",
+    "versionPlaceholder": "128.0.3",
+    "versionHint": "Exact version.",
+    "search": "Search",
+    "loadError": "Could not run the search.",
+    "empty": "No device has this software.",
+    "noVersion": "No version",
+    "columns": {
+      "device": "Device",
+      "software": "Software",
+      "version": "Version"
+    }
+  },
+  "groups": {
+    "sidebarTitle": "Device groups",
+    "sidebarEmpty": "No groups",
+    "new": "New group",
+    "newTitle": "New device group",
+    "editTitle": "Edit group",
+    "description": "A group brings together devices that share the same access and consent mode.",
+    "name": "Group name",
+    "namePlaceholder": "Head office — Lyon",
+    "create": "Create group",
+    "created": "Group {name} created",
+    "updated": "Group {name} updated",
+    "deleted": "Group {name} deleted",
+    "delete": "Delete group",
+    "deleteHint": "Only an empty group can be deleted.",
+    "deleteTitle": "Delete group {name}?",
+    "deleteDescription": "The group must be empty: move its devices first. Enrollment tokens that lead to it will be refused.",
+    "consent": {
+      "label": "Consent before remote control",
+      "prompt": "Ask",
+      "notify": "Notify",
+      "none": "None",
+      "help": {
+        "prompt": "The device user must accept each remote session.",
+        "notify": "The device user is informed, without having to accept.",
+        "none": "No prompt and no notification: for servers and unattended devices."
+      },
+      "short": {
+        "prompt": "Consent required",
+        "notify": "User notified",
+        "none": "No consent"
+      }
+    },
+    "errors": {
+      "duplicate": "A group already has this name.",
+      "notEmpty": "This group still contains devices: move them before deleting it."
+    }
+  },
+  "enrollment": {
+    "title": "Enrollment tokens",
+    "subtitle": "Each token enrolls agents into a group, for a limited time and number of uses.",
+    "tokensAction": "Enrollment tokens",
+    "addDevice": "Add a device",
+    "loadError": "Could not load tokens.",
+    "empty": "No tokens. Use “Add a device” to create one.",
+    "createdAt": "Created on {date}",
+    "revoke": "Revoke",
+    "revoked": "Token {label} revoked",
+    "revokeTitle": "Revoke token {label}?",
+    "revokeDescription": "Agents not yet enrolled with this token will be refused. Devices already enrolled are not affected.",
+    "columns": {
+      "label": "Label",
+      "group": "Group",
+      "state": "Status",
+      "uses": "Uses",
+      "expires": "Expires or revoked on"
+    },
+    "state": {
+      "active": "Active",
+      "expired": "Expired",
+      "exhausted": "Used up",
+      "revoked": "Revoked"
+    },
+    "validity": {
+      "hour": "1 hour",
+      "day": "24 hours",
+      "week": "7 days",
+      "month": "30 days"
+    },
+    "fields": {
+      "label": "Label",
+      "labelPlaceholder": "Paris branch rollout",
+      "group": "Destination group",
+      "chooseGroup": "Choose a group",
+      "noGroup": "Create a device group first.",
+      "validity": "Validity",
+      "maxUses": "Number of uses",
+      "maxUsesHint": "From 1 to 10,000 devices."
+    },
+    "create": {
+      "title": "Add a device",
+      "description": "Create an enrollment token, then run the installation command on the Windows device.",
+      "doneDescription": "Token created. Copy it now, then run the command on the device.",
+      "submit": "Create token",
+      "close": "I have copied the token",
+      "secret": "Enrollment token",
+      "secretOnce": "This token will never be shown again. Copy it now: the server only keeps its fingerprint.",
+      "expires": "Valid until {date}"
+    },
+    "install": {
+      "title": "Installation command (administrator PowerShell)",
+      "tokenPrompt": "Enrollment token",
+      "help": "Run the command in the folder of rmm-agent.exe, then paste the token when asked. It goes through standard input: never as an argument, nor in the history.",
+      "missing": "The server has no public agent address or certificate fingerprint (RMM_AGENT_PUBLIC_URL): ask the server administrator before installing an agent."
+    }
+  },
+  "ipAllowlist": {
+    "title": "Organization IP allowlist",
+    "description": "The console and its API only answer the listed addresses. Every change is logged with its author.",
+    "loadError": "Could not load the IP allowlist.",
+    "status": {
+      "unrestricted": "Not restricted: this organization’s console is reachable from any IP address.",
+      "restricted": "Restricted: {n} entry(ies). A list whose entries have all expired closes the console."
+    },
+    "yourIp": "Your IP address as seen by the server:",
+    "access": {
+      "always": "allowed",
+      "until": "allowed until {date}",
+      "denied": "not allowed"
+    },
+    "empty": "No entries: the console is not restricted by IP address.",
+    "addedBy": "Added by {who} on {date}",
+    "expired": "Expired",
+    "expiresOn": "Expires on {date}",
+    "noExpiry": "No expiry",
+    "edit": "Edit entry",
+    "editTitle": "Edit {cidr}",
+    "delete": "Delete entry",
+    "added": "{cidr} added to the list",
+    "updated": "{cidr} updated",
+    "deleted": "{cidr} removed from the list",
+    "addTitle": "Add an entry",
+    "addDescription": "Prefer the stable exit of a VPN or bastion over personal addresses, and give temporary entries an expiry.",
+    "add": "Add",
+    "catchAllInline": "This entry opens the console to the whole Internet: IP restriction becomes decorative.",
+    "fields": {
+      "cidr": "Address or range (CIDR)",
+      "cidrPlaceholder": "198.51.100.0/24",
+      "cidrHint": "IPv4 or IPv6; a single address means /32 or /128.",
+      "normalized": "Will be saved as {cidr}.",
+      "label": "Label",
+      "labelPlaceholder": "Head office VPN",
+      "expires": "Expiry (optional)",
+      "expiresHint": "Leave empty for a permanent entry."
+    },
+    "errors": {
+      "empty": "Enter an address or a range.",
+      "syntax": "Expected format: 10.0.0.0/24, 2001:db8::/32 or a single address.",
+      "hostBits": "Host bits are set: did you mean the network address of this range?",
+      "pastExpiry": "The expiry must be in the future."
+    },
+    "confirm": {
+      "title": {
+        "add": "Add {cidr}?",
+        "delete": "Remove {cidr}?",
+        "update": "Edit {cidr}?"
+      },
+      "description": "This IP allowlist change deserves a second look.",
+      "locksOut": "After this change, your address {ip} will no longer be allowed: you will be cut off from the console and its API at once, including to undo it.",
+      "catchAll": "{cidr} allows every address: the console will be open to the whole Internet. This entry is flagged by name in the audit log.",
+      "shortens": "Your address {ip} will no longer be allowed after {date}.",
+      "lifts": "The list will be empty: the console will no longer be restricted by IP address.",
+      "acknowledge": "I understand the consequences of this change.",
+      "submit": "Confirm"
+    },
+    "recovery": {
+      "title": "If you get locked out",
+      "lockout": "A wrong list can close the console to everyone, including those who could fix it.",
+      "procedure": "Recovery procedure (spec E8): a server administrator fixes the list from the server itself, with the administration command line, which does not go through the IP allowlist.",
+      "advice": "Before restricting the console, make sure an administrator does have this access to the server."
+    }
+  },
+  "audit": {
+    "title": "Events",
+    "subtitle": "Organization audit log: who did what, on what, when and with which outcome.",
+    "loadError": "Could not load the audit log.",
+    "empty": "No event matches this filter.",
+    "details": "Details",
+    "filters": {
+      "family": "Category",
+      "outcome": "Outcome",
+      "anyOutcome": "All outcomes",
+      "targetKind": "Target type",
+      "anyTarget": "All targets",
+      "targetId": "Target identifier",
+      "actor": "Actor identifier",
+      "idPlaceholder": "Exact identifier",
+      "since": "From",
+      "until": "To"
+    },
+    "families": {
+      "all": "All",
+      "machine": "Devices",
+      "agent": "Agents",
+      "group": "Groups",
+      "enrollment_token": "Enrollment",
+      "ip_allowlist": "IP allowlist",
+      "command": "Commands",
+      "script": "Scripts",
+      "eventlog": "Windows logs",
+      "authz": "Permission denials",
+      "operator_ip": "Refused IPs"
+    },
+    "outcome": {
+      "success": "Succeeded",
+      "failure": "Failed",
+      "denied": "Denied"
+    },
+    "actorKind": {
+      "agent": "Agent",
+      "system": "System"
+    },
+    "targetKind": {
+      "machine": "Device",
+      "group": "Group",
+      "enrollment_token": "Enrollment token",
+      "ip_entry": "IP allowlist entry",
+      "script": "Script",
+      "command_job": "Execution",
+      "relay_session": "Remote session"
+    },
+    "actions": {
+      "machine": {
+        "enroll": "Device enrolled",
+        "disable": "Device disabled",
+        "enable": "Device enabled",
+        "delete": "Device deleted",
+        "move_group": "Device moved to another group",
+        "transfer_in": "Device received from another organization",
+        "transfer_out": "Device transferred to another organization"
+      },
+      "agent": {
+        "connect": "Agent connected",
+        "update_status": "Agent update"
+      },
+      "group": {
+        "create": "Group created",
+        "update": "Group updated",
+        "delete": "Group deleted"
+      },
+      "enrollment_token": {
+        "create": "Enrollment token created",
+        "revoke": "Enrollment token revoked",
+        "delete": "Enrollment token deleted"
+      },
+      "ip_allowlist": {
+        "add": "IP allowlist entry added",
+        "update": "IP allowlist entry updated",
+        "delete": "IP allowlist entry removed"
+      },
+      "command": {
+        "run": "Command run",
+        "cancel": "Command cancelled",
+        "undeliverable": "Command not delivered"
+      },
+      "script": {
+        "create": "Script created",
+        "update": "Script updated",
+        "delete": "Script deleted"
+      },
+      "eventlog": {
+        "export": "Windows log exported",
+        "security": {
+          "read": "Security log read"
+        }
+      },
+      "authz": {
+        "denied": "Action denied by permissions"
+      },
+      "operator_ip": {
+        "denied": "Access denied by the IP allowlist"
+      },
+      "channel": {
+        "refused": "Channel refused"
+      }
+    }
   }
 }

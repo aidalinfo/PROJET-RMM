@@ -1,0 +1,225 @@
+<script setup lang="ts">
+// Journal d'audit de l'organisation (maquette §3.7 « Événements », CDC S8, lot 1 critère 3) : liste
+// paginée, filtrable par famille d'action, acteur, cible, résultat et dates. Les filtres vivent dans
+// l'URL (`/audit?target_kind=machine&target_id=…` pour l'historique d'un appareil).
+//
+// Route `/audit` et non `/events` : « événements » désigne aussi les journaux Windows (lot 3, E17).
+import type { Schemas } from '@rmm/api-client'
+
+import { apiErrorKey } from '~/utils/api-errors'
+import { AUDIT_FAMILIES, AUDIT_OUTCOMES, AUDIT_TARGET_KINDS, auditFamily, parseAuditQuery, toAuditApiQuery, toAuditRouteQuery, type AuditFilters } from '~/utils/audit-query'
+import { formatDate, formatTime } from '~/utils/parc-format'
+
+type Entry = Schemas['AuditEntryDto']
+
+const { t, te, locale } = useI18n()
+const api = useRmmClient()
+const route = useRoute()
+const router = useRouter()
+const { can, status: meStatus } = useRmmMe()
+
+useBreadcrumbs(['nav.events'])
+useHead({ title: () => t('audit.title') })
+
+const filters = computed(() => parseAuditQuery(route.query))
+const familyOptions: AuditFilters['family'][] = ['', ...AUDIT_FAMILIES]
+function update(patch: Partial<AuditFilters>) {
+  const next = { ...filters.value, offset: 0, ...patch }
+  void router.replace({ path: route.path, query: toAuditRouteQuery(next) })
+}
+
+// Champs texte : appliqués après une courte pause.
+const actor = ref(filters.value.actor)
+const targetId = ref(filters.value.targetId)
+let timer: ReturnType<typeof setTimeout> | undefined
+watch([actor, targetId], () => {
+  clearTimeout(timer)
+  timer = setTimeout(() => update({ actor: actor.value.trim(), targetId: targetId.value.trim() }), 300)
+})
+onBeforeUnmount(() => clearTimeout(timer))
+
+const entries = ref<Entry[]>([])
+const nextOffset = ref<number | null>(null)
+const state = ref<'pending' | 'success' | 'error'>('pending')
+const errorText = ref<string | null>(null)
+let seq = 0
+
+async function load() {
+  const mine = ++seq
+  state.value = 'pending'
+  try {
+    const { data, error } = await api.GET('/audit', { params: { query: toAuditApiQuery(filters.value) } })
+    if (mine !== seq) return
+    if (error || !data) {
+      state.value = 'error'
+      errorText.value = t(apiErrorKey(error))
+      return
+    }
+    entries.value = data.items
+    nextOffset.value = data.next_offset ?? null
+    state.value = 'success'
+  } catch (e) {
+    if (mine !== seq) return
+    state.value = 'error'
+    errorText.value = t(apiErrorKey(e))
+  }
+}
+watch(() => JSON.stringify(toAuditApiQuery(filters.value)), () => void load(), { immediate: true })
+
+// Noms des membres (acteurs) : liste de l'organisation servie par la console ; à défaut, l'identifiant.
+const members = ref<Record<string, string>>({})
+onMounted(async () => {
+  try {
+    const list = await $fetch<{ userId: string; name: string; email: string }[]>('/api/console/members')
+    members.value = Object.fromEntries(list.map((m) => [m.userId, m.name || m.email]))
+  } catch {
+    members.value = {}
+  }
+})
+
+function actorLabel(e: Entry): string {
+  if (e.actor_kind === 'user') return members.value[e.actor_id] ?? e.actor_id
+  return t(`audit.actorKind.${e.actor_kind === 'agent' ? 'agent' : 'system'}`)
+}
+
+function actionLabel(action: string): string {
+  const key = `audit.actions.${action}`
+  return te(key) ? t(key) : action
+}
+
+const FAMILY_ICONS: Record<string, string> = {
+  machine: 'computer',
+  agent: 'sensors',
+  group: 'folder',
+  enrollment_token: 'key',
+  ip_allowlist: 'lan',
+  command: 'terminal',
+  script: 'code',
+  eventlog: 'receipt-long',
+  authz: 'shield',
+  operator_ip: 'block',
+}
+function iconFor(action: string): string {
+  return FAMILY_ICONS[auditFamily(action)] ?? 'history'
+}
+const OUTCOME_TONE: Record<Entry['outcome'], string> = {
+  success: 'bg-(--ok-soft) text-(--ok)',
+  failure: 'bg-(--err-soft) text-(--err)',
+  denied: 'bg-(--warn-soft) text-(--warn)',
+}
+
+const days = computed(() => {
+  const groups: { label: string; items: Entry[] }[] = []
+  for (const e of entries.value) {
+    const label = formatDate(e.occurred_at, locale.value)
+    const last = groups[groups.length - 1]
+    if (last?.label === label) last.items.push(e)
+    else groups.push({ label, items: [e] })
+  }
+  return groups
+})
+
+function hasDetails(e: Entry): boolean {
+  return !!e.details && typeof e.details === 'object' && Object.keys(e.details).length > 0
+}
+</script>
+
+<template>
+  <div class="flex flex-col gap-6">
+    <div class="flex flex-col gap-1.5">
+      <h1 class="rmm-h1">{{ $t('audit.title') }}</h1>
+      <p class="m-0 text-(--text-2)">{{ $t('audit.subtitle') }}</p>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap" role="radiogroup" :aria-label="$t('audit.filters.family')">
+      <button
+        v-for="f in familyOptions"
+        :key="f"
+        type="button"
+        role="radio"
+        :aria-checked="filters.family === f"
+        class="inline-flex items-center h-[34px] px-3.5 rounded-full border font-medium cursor-pointer whitespace-nowrap"
+        :class="filters.family === f ? 'border-(--text) bg-(--text) text-(--bg)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
+        :data-test="`family-${f || 'all'}`"
+        @click="update({ family: f })"
+      >
+        {{ $t(`audit.families.${f || 'all'}`) }}
+      </button>
+    </div>
+
+    <div class="flex items-end gap-3 flex-wrap">
+      <label class="flex flex-col gap-1.5">
+        <span class="rmm-label">{{ $t('audit.filters.outcome') }}</span>
+        <select class="rmm-input w-auto! cursor-pointer" :value="filters.outcome" data-test="filter-outcome" @change="update({ outcome: ($event.target as HTMLSelectElement).value as AuditFilters['outcome'] })">
+          <option value="">{{ $t('audit.filters.anyOutcome') }}</option>
+          <option v-for="o in AUDIT_OUTCOMES" :key="o" :value="o">{{ $t(`audit.outcome.${o}`) }}</option>
+        </select>
+      </label>
+      <label class="flex flex-col gap-1.5">
+        <span class="rmm-label">{{ $t('audit.filters.targetKind') }}</span>
+        <select class="rmm-input w-auto! cursor-pointer" :value="filters.targetKind" data-test="filter-target-kind" @change="update({ targetKind: ($event.target as HTMLSelectElement).value })">
+          <option value="">{{ $t('audit.filters.anyTarget') }}</option>
+          <option v-for="k in AUDIT_TARGET_KINDS" :key="k" :value="k">{{ $t(`audit.targetKind.${k}`) }}</option>
+        </select>
+      </label>
+      <label class="flex flex-col gap-1.5 w-[220px]">
+        <span class="rmm-label">{{ $t('audit.filters.targetId') }}</span>
+        <input v-model="targetId" class="rmm-input font-mono text-[13px]" :placeholder="$t('audit.filters.idPlaceholder')" data-test="filter-target-id">
+      </label>
+      <label class="flex flex-col gap-1.5 w-[220px]">
+        <span class="rmm-label">{{ $t('audit.filters.actor') }}</span>
+        <input v-model="actor" class="rmm-input font-mono text-[13px]" :placeholder="$t('audit.filters.idPlaceholder')" data-test="filter-actor">
+      </label>
+      <label class="flex flex-col gap-1.5">
+        <span class="rmm-label">{{ $t('audit.filters.since') }}</span>
+        <input type="date" class="rmm-input w-auto!" :value="filters.since" data-test="filter-since" @change="update({ since: ($event.target as HTMLInputElement).value })">
+      </label>
+      <label class="flex flex-col gap-1.5">
+        <span class="rmm-label">{{ $t('audit.filters.until') }}</span>
+        <input type="date" class="rmm-input w-auto!" :value="filters.until" data-test="filter-until" @change="update({ until: ($event.target as HTMLInputElement).value })">
+      </label>
+    </div>
+
+    <div v-if="meStatus === 'success' && !can('view_audit')" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="forbidden">{{ $t('parc.forbidden') }}</div>
+    <div v-else-if="state === 'error'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="load-error">
+      {{ $t('audit.loadError') }} <span class="text-(--text-3)">{{ errorText }}</span>
+      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
+    </div>
+    <div v-else-if="state === 'pending' && entries.length === 0" class="rmm-card px-5 py-16 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
+    <div v-else-if="entries.length === 0" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ $t('audit.empty') }}</div>
+    <template v-else>
+      <div v-for="d in days" :key="d.label" class="flex flex-col gap-2.5" :class="state === 'pending' ? 'opacity-60' : ''">
+        <div class="flex gap-2 text-[13px] font-semibold text-(--text-2)">{{ d.label }}<span class="font-normal text-(--text-3)">{{ d.items.length }}</span></div>
+        <div class="rmm-card">
+          <div v-for="(e, i) in d.items" :key="e.id" class="grid grid-cols-[56px_32px_minmax(0,1fr)_auto] items-start gap-4 px-5 py-3.5" :class="i > 0 ? 'border-t border-(--border)' : ''" data-test="audit-row">
+            <span class="font-mono text-[13px] text-(--text-2) pt-1.5">{{ formatTime(e.occurred_at, locale) }}</span>
+            <span class="size-8 grid place-items-center rounded-(--radius-sm)" :class="OUTCOME_TONE[e.outcome]"><RmmIcon :name="iconFor(e.action)" :size="18" /></span>
+            <div class="min-w-0 flex flex-col gap-0.5">
+              <span>{{ actionLabel(e.action) }} <span class="font-mono text-xs text-(--text-3)">{{ e.action }}</span></span>
+              <span class="flex gap-1.5 flex-wrap text-[13px] text-(--text-2)">
+                <span>{{ actorLabel(e) }}</span>
+                <template v-if="e.target_kind">
+                  <span>·</span>
+                  <NuxtLink v-if="e.target_kind === 'machine' && e.target_id" :to="`/devices/${e.target_id}`">{{ $t('audit.targetKind.machine') }}</NuxtLink>
+                  <span v-else>{{ te(`audit.targetKind.${e.target_kind}`) ? $t(`audit.targetKind.${e.target_kind}`) : e.target_kind }}</span>
+                  <span v-if="e.target_id" class="font-mono text-xs truncate max-w-[280px]" :title="e.target_id">{{ e.target_id }}</span>
+                </template>
+                <template v-if="e.source_ip"><span>·</span><span class="font-mono text-xs">{{ e.source_ip }}</span></template>
+              </span>
+              <details v-if="hasDetails(e)" class="text-xs text-(--text-2)">
+                <summary class="cursor-pointer">{{ $t('audit.details') }}</summary>
+                <pre class="m-0 mt-1.5 p-2.5 rounded-(--radius-sm) bg-(--surface-2) font-mono whitespace-pre-wrap break-all">{{ JSON.stringify(e.details, null, 2) }}</pre>
+              </details>
+            </div>
+            <span class="rmm-pill" :class="OUTCOME_TONE[e.outcome]">{{ $t(`audit.outcome.${e.outcome}`) }}</span>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <div v-if="filters.offset > 0 || nextOffset !== null" class="flex justify-end gap-2">
+      <button type="button" class="rmm-btn" :disabled="filters.offset === 0" data-test="audit-previous" @click="update({ offset: Math.max(0, filters.offset - filters.limit) })"><RmmIcon name="chevron-left" :size="18" />{{ $t('parc.previous') }}</button>
+      <button type="button" class="rmm-btn" :disabled="nextOffset === null" data-test="audit-next" @click="update({ offset: nextOffset ?? filters.offset })">{{ $t('parc.next') }}<RmmIcon name="chevron-right" :size="18" /></button>
+    </div>
+  </div>
+</template>

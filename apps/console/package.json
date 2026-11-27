@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "nuxt dev",
     "typecheck": "nuxt typecheck",
-    "test": "nuxt prepare && vitest run --config vitest.config.ts",
+    "test": "nuxt prepare && vitest run --config vitest.config.ts && vitest run --config vitest.component.config.ts",
     "test:integration": "nuxt prepare && vitest run --config vitest.integration.config.ts",
     "db:migrate": "tsx server/scripts/migrate.ts",
     "db:seed": "tsx server/scripts/seed.ts"
@@ -30,12 +30,13 @@
     "vue-router": "^5.5.3"
   },
   "devDependencies": {
+    "@nuxt/test-utils": "^4.4.0",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.23.1",
     "@vitejs/plugin-vue": "^6.0.11",
     "@vue/compiler-sfc": "^3.5.46",
-    "@vue/test-utils": "^2.4.6",
-    "happy-dom": "^20.0.0",
+    "@vue/test-utils": "^2.6.0",
+    "happy-dom": "^21.0.4",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
     "vitest": "^4.0.0",

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Accueil : en attendant l'écran « Appareils » (API Rust), la console ouvre sur les utilisateurs.
-await navigateTo('/users', { replace: true })
+// Accueil : la console ouvre sur « Appareils » (maquette §3.5).
+await navigateTo('/devices', { replace: true })
 </script>
 
 <template>

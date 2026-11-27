@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Coque de l'application (maquette §2) : barre latérale sombre de 248 px, en-tête collant de 64 px.
-// Les entrées dont l'écran attend l'API Rust (Appareils, Événements, Serveur) sont affichées
-// désactivées ; la recherche (⌘K) et les notifications ne sont pas livrées (écarts E14, docs/console).
+// « Événements » mène au journal d'audit (`/audit`, maquette §3.7) ; l'entrée « Serveur » (lot 11) reste
+// désactivée ; la recherche (⌘K) et les notifications ne sont pas livrées (écarts E14, E29, docs/console).
 const { t, locale, locales, setLocale } = useI18n()
 const colorMode = useColorMode()
 const route = useRoute()
@@ -20,8 +20,8 @@ interface NavItem {
 }
 
 const nav: NavItem[] = [
-  { key: 'devices', icon: 'devices' },
-  { key: 'events', icon: 'history' },
+  { key: 'devices', icon: 'devices', to: '/devices' },
+  { key: 'events', icon: 'history', to: '/audit' },
   { key: 'executions', icon: 'code', to: '/executions', also: ['/scripts'] },
   { key: 'eventLogs', icon: 'receipt-long', to: '/event-logs' },
   { key: 'users', icon: 'group', to: '/users' },
@@ -31,6 +31,8 @@ const nav: NavItem[] = [
 
 function isActive(item: NavItem): boolean {
   if (!item.to) return false
+  // Un groupe choisi dans « Groupes d'appareils » est l'entrée active, pas « Appareils » (maquette).
+  if (item.key === 'devices' && route.path === '/devices' && route.query.group) return false
   return [item.to, ...(item.also ?? [])].some((to) => {
     const base = to.split('/').slice(0, 2).join('/')
     return route.path === base || route.path.startsWith(`${base}/`)
@@ -81,6 +83,7 @@ useHead({ titleTemplate: (title) => (title ? `${title} · ${t('app.name')}` : t(
           </span>
         </template>
       </nav>
+      <SidebarGroups />
       <div class="mt-auto flex items-center gap-2.5 pt-3 pb-1 px-2 border-t border-(--side-border)">
         <div class="size-[34px] flex-none rounded-full bg-(--accent-soft) text-(--accent) grid place-items-center font-semibold text-[13px]">{{ initials(user?.name) }}</div>
         <NuxtLink to="/settings/profile" class="flex-1 min-w-0 flex flex-col leading-[1.25] text-(--side-text) no-underline hover:no-underline" :title="$t('nav.profile')">

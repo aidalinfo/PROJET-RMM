@@ -1,0 +1,145 @@
+// Écran « Appareils » : états (chargement, vide, erreur), filtres côté serveur, sélection dans l'URL,
+// actions masquées selon les capacités de /me, et le critère 5 du lot 1 (100 machines < 2 s).
+import { mockNuxtImport } from '@nuxt/test-utils/runtime'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { useRouter } from '#imports'
+import DevicesPage from '~/pages/devices/index.vue'
+
+import { createFakeClient, fail, GROUP_A, GROUPS, machine, mount, ok, resetApp, waitFor } from './helpers'
+
+const h = await vi.hoisted(async () => {
+  const { ref } = await import('vue')
+  return {
+    client: null as unknown,
+    capabilities: ref<string[]>([]),
+    meStatus: ref('success'),
+    org: ref<string | null>('org00000000000000000000000000001'),
+  }
+})
+
+mockNuxtImport('useRmmClient', () => () => h.client)
+mockNuxtImport('useRmmMe', () => () => ({
+  me: null,
+  status: h.meStatus,
+  can: (c: string) => h.capabilities.value.includes(c),
+  reload: async () => {},
+  ready: async () => {},
+}))
+mockNuxtImport('useConsole', () => () => ({ activeOrganizationId: h.org, allowed: () => true }))
+
+vi.mock('~/utils/auth-client', () => ({
+  authClient: { getSession: async () => ({ data: { user: { id: 'u1' }, session: {} } }) },
+}))
+
+function fleet(n: number) {
+  return Array.from({ length: n }, (_, i) => machine(i + 1))
+}
+
+/** API simulée : filtre réellement le parc selon `q` et `status`, comme le serveur. */
+function serve(all: ReturnType<typeof fleet>) {
+  return createFakeClient({
+    'GET /groups': () => ok({ items: GROUPS, next_offset: null }),
+    'GET /machines': (opts) => {
+      const q = ((opts.params as { query: Record<string, unknown> }).query ?? {}) as Record<string, string | number | undefined>
+      let rows = all
+      if (q.q) rows = rows.filter((m) => m.hostname.toLowerCase().includes(String(q.q).toLowerCase()))
+      if (q.status) rows = rows.filter((m) => m.status === q.status)
+      const offset = Number(q.offset ?? 0)
+      const limit = Number(q.limit ?? 50)
+      const items = rows.slice(offset, offset + limit)
+      return ok({ items, total: rows.length, next_offset: offset + limit < rows.length ? offset + limit : null })
+    },
+  })
+}
+
+beforeEach(async () => {
+  h.capabilities.value = ['view_machines', 'manage_machines', 'manage_enrollment']
+  await resetApp()
+})
+afterEach(async () => {
+  await resetApp()
+})
+
+describe('Appareils', () => {
+  it('affiche la page courante, les compteurs et la pagination', async () => {
+    const api = serve(fleet(30))
+    h.client = api.client
+    const w = await mount(DevicesPage, { route: '/devices' })
+    await waitFor(() => w.findAll('[data-test="device-row"]').length === 25)
+    expect(w.text()).toContain('PC-0001')
+    expect(w.text()).toContain('Siège — Lyon')
+    expect(w.get('[data-test="page-label"]').text()).toBe('1–25 sur 30 appareils')
+    expect(w.get('[data-test="status-online"]').text()).toContain('15')
+    expect(w.get('[data-test="status-offline"]').text()).toContain('15')
+  })
+
+  it('état vide filtré, et erreur avec « Réessayer »', async () => {
+    const api = serve([])
+    h.client = api.client
+    const w = await mount(DevicesPage, { route: '/devices?q=inconnu' })
+    await waitFor(() => w.find('[data-test="empty"]').exists())
+    expect(w.get('[data-test="empty"]').text()).toBe('Aucun appareil ne correspond à ces filtres.')
+
+    api.routes['GET /machines'] = () => fail(500, 'internal')
+    const w2 = await mount(DevicesPage, { route: '/devices?status=offline' })
+    await waitFor(() => w2.find('[data-test="load-error"]').exists())
+    expect(w2.get('[data-test="load-error"]').text()).toContain('Erreur interne du serveur.')
+  })
+
+  it('le filtre d’état est appliqué par le serveur', async () => {
+    const api = serve(fleet(10))
+    h.client = api.client
+    const w = await mount(DevicesPage, { route: '/devices' })
+    await waitFor(() => w.findAll('[data-test="device-row"]').length === 10)
+    await w.get('[data-test="status-online"]').trigger('click')
+    await waitFor(() => w.findAll('[data-test="device-row"]').length === 5)
+    const last = api.callsTo('GET', '/machines').at(-3)
+    expect(last?.options.params?.query).toMatchObject({ status: 'online', limit: 25, offset: 0 })
+  })
+
+  it('lot 1 critère 5 : 100 machines s’affichent puis se filtrent en moins de 2 s', async () => {
+    const api = serve(fleet(100))
+    h.client = api.client
+    const start = performance.now()
+    const w = await mount(DevicesPage, { route: '/devices' })
+    await waitFor(() => w.findAll('[data-test="device-row"]').length === 25)
+    const search = w.get('[data-test="search"]')
+    await search.setValue('PC-009')
+    await waitFor(() => w.findAll('[data-test="device-row"]').length === 10)
+    expect(performance.now() - start).toBeLessThan(2000)
+    expect(w.get('[data-test="page-label"]').text()).toBe('1–10 sur 10 appareils')
+  })
+
+  it('la sélection multiple vit dans l’URL (?selected=)', async () => {
+    const api = serve(fleet(3))
+    h.client = api.client
+    const w = await mount(DevicesPage, { route: '/devices' })
+    await waitFor(() => w.findAll('[data-test="device-row"]').length === 3)
+    await w.get('[data-test="select-page"]').trigger('click')
+    await waitFor(() => w.find('[data-test="selection-bar"]').exists())
+    const router = useRouter()
+    expect(String(router.currentRoute.value.query.selected).split(',')).toHaveLength(3)
+    expect(w.get('[data-test="selection-bar"]').text()).toContain('3 appareil(s) sélectionné(s)')
+    await w.get('[data-test="clear-selection"]').trigger('click')
+    await waitFor(() => !w.find('[data-test="selection-bar"]').exists())
+  })
+
+  it('masque les actions que le rôle ne permet pas', async () => {
+    h.capabilities.value = ['view_machines']
+    const api = serve(fleet(2))
+    h.client = api.client
+    const w = await mount(DevicesPage, { route: `/devices?group=${GROUP_A}&selected=${machine(1).id}` })
+    await waitFor(() => w.findAll('[data-test="device-row"]').length === 2)
+    expect(w.find('[data-test="add-device"]').exists()).toBe(false)
+    expect(w.find('[data-test="bulk-move"]').exists()).toBe(false)
+    expect(w.find('[data-test="edit-group"]').exists()).toBe(false)
+    expect(w.find('[data-test="bulk-run"]').exists()).toBe(false)
+
+    h.capabilities.value = ['view_machines', 'manage_machines', 'manage_enrollment', 'run_commands']
+    await waitFor(() => w.find('[data-test="add-device"]').exists())
+    expect(w.find('[data-test="bulk-move"]').exists()).toBe(true)
+    // La sélection passe à l'écran d'exécution (autre tâche) par `?machines=`.
+    expect(w.get('[data-test="bulk-run"]').attributes('href')).toBe(`/executions/new?machines=${machine(1).id}`)
+  })
+})

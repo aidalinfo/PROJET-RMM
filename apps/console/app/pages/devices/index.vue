@@ -1,0 +1,403 @@
+<script setup lang="ts">
+// « Appareils » (maquette §3.5, lot 1) : liste du parc filtrée côté serveur (`GET /machines`), 25 par
+// page. Filtres, page, vue et sélection vivent dans l'URL (utils/device-query.ts) : la sélection est
+// lisible par un autre écran sous `?selected=<id>,<id>`.
+//
+// « Exécuter un script » ouvre l'écran d'exécution avec la sélection (`/executions/new?machines=…`).
+//
+// Écarts (docs/console/maquette.md) : pas de filtre « Alertes » (N1, E14), ni « Réveiller » /
+// « Redémarrer » (E23) ; l'API ne donne ni l'adresse IP ni l'utilisateur connecté dans la liste (ils sont
+// dans l'inventaire de chaque machine) : les colonnes sont remplacées par la version de l'agent.
+import type { Schemas } from '@rmm/api-client'
+
+import { useGroupEditor, useMachineGroups } from '~/composables/useMachineGroups'
+import { apiErrorKey } from '~/utils/api-errors'
+import { DEVICE_PAGE_SIZE, MAX_SELECTION, OS_FAMILIES, parseDeviceQuery, toCsv, toDeviceQuery, toMachineQuery, type DeviceFilters } from '~/utils/device-query'
+import { executionLink } from '~/utils/execution-route'
+import { formatDateTime, formatRelative } from '~/utils/parc-format'
+
+type Machine = Schemas['MachineDto']
+
+const { t, locale } = useI18n()
+const api = useRmmClient()
+const route = useRoute()
+const router = useRouter()
+const toast = useToast()
+const { can, status: meStatus } = useRmmMe()
+const { groups, groupName, reload: reloadGroups } = useMachineGroups()
+const groupEditor = useGroupEditor()
+
+useBreadcrumbs(['nav.devices'])
+useHead({ title: () => t('devices.title') })
+
+const filters = computed(() => parseDeviceQuery(route.query))
+const currentGroup = computed(() => groups.value.find((g) => g.id === filters.value.group) ?? null)
+
+function update(patch: Partial<DeviceFilters>, resetPage = true) {
+  const next = { ...filters.value, ...patch }
+  if (resetPage && !('page' in patch)) next.page = 1
+  void router.replace({ path: route.path, query: toDeviceQuery(next) })
+}
+
+// Recherche : saisie locale, URL mise à jour après une courte pause.
+const search = ref(filters.value.q)
+const versionInput = ref(filters.value.version)
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+watch([search, versionInput], () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => update({ q: search.value, version: versionInput.value }), 250)
+})
+watch(
+  () => [filters.value.q, filters.value.version],
+  ([q, v]) => {
+    if (q !== search.value.trim()) search.value = q ?? ''
+    if (v !== versionInput.value.trim()) versionInput.value = v ?? ''
+  },
+)
+onBeforeUnmount(() => clearTimeout(searchTimer))
+
+// Données : la page courante et les compteurs des segments (deux requêtes `limit=1`).
+const machines = ref<Machine[]>([])
+const total = ref(0)
+const counts = ref<{ online: number; offline: number } | null>(null)
+const loadState = ref<'pending' | 'success' | 'error'>('pending')
+const loadError = ref<string | null>(null)
+const seenVersions = ref<string[]>([])
+let requestSeq = 0
+
+async function load() {
+  const seq = ++requestSeq
+  loadState.value = 'pending'
+  loadError.value = null
+  const f = filters.value
+  try {
+    const [page, online, offline] = await Promise.all([
+      api.GET('/machines', { params: { query: toMachineQuery(f) } }),
+      api.GET('/machines', { params: { query: toMachineQuery(f, { status: 'online', limit: 1, offset: 0 }) } }),
+      api.GET('/machines', { params: { query: toMachineQuery(f, { status: 'offline', limit: 1, offset: 0 }) } }),
+    ])
+    if (seq !== requestSeq) return
+    if (page.error || !page.data) {
+      loadState.value = 'error'
+      loadError.value = t(apiErrorKey(page.error))
+      return
+    }
+    machines.value = page.data.items
+    total.value = page.data.total
+    counts.value = online.data && offline.data ? { online: online.data.total, offline: offline.data.total } : null
+    seenVersions.value = [...new Set([...seenVersions.value, ...page.data.items.map((m) => m.agent_version)])].sort()
+    loadState.value = 'success'
+  } catch (e) {
+    if (seq !== requestSeq) return
+    loadState.value = 'error'
+    loadError.value = t(apiErrorKey(e))
+  }
+}
+
+const listKey = computed(() => JSON.stringify({ ...toMachineQuery(filters.value) }))
+watch(listKey, () => void load(), { immediate: true })
+
+const pageCount = computed(() => Math.max(1, Math.ceil(total.value / DEVICE_PAGE_SIZE)))
+const pageLabel = computed(() => {
+  if (total.value === 0) return t('devices.pagination.none')
+  const from = (filters.value.page - 1) * DEVICE_PAGE_SIZE + 1
+  return t('devices.pagination.range', { from, to: Math.min(total.value, from + machines.value.length - 1), total: total.value })
+})
+
+const subtitle = computed(() => {
+  if (!counts.value) return ''
+  const all = counts.value.online + counts.value.offline
+  return currentGroup.value
+    ? t('devices.subtitleGroup', { total: all, online: counts.value.online })
+    : t('devices.subtitle', { total: all, groups: groups.value.length, online: counts.value.online })
+})
+
+const statusOptions = computed(() => [
+  { value: 'all', dot: 'bg-(--text-3)', count: counts.value ? counts.value.online + counts.value.offline : null },
+  { value: 'online', dot: 'bg-(--ok)', count: counts.value?.online ?? null },
+  { value: 'offline', dot: 'bg-(--border)', count: counts.value?.offline ?? null },
+])
+
+// Sélection multiple (URL `selected`).
+const selected = computed(() => new Set(filters.value.selected))
+const pageIds = computed(() => machines.value.map((m) => m.id))
+const allOnPage = computed(() => pageIds.value.length > 0 && pageIds.value.every((id) => selected.value.has(id)))
+const someOnPage = computed(() => pageIds.value.some((id) => selected.value.has(id)))
+
+function setSelection(ids: string[]) {
+  update({ selected: ids.slice(0, MAX_SELECTION) }, false)
+}
+function toggle(id: string) {
+  const next = new Set(selected.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  setSelection([...next])
+}
+function toggleAll() {
+  const next = new Set(selected.value)
+  if (allOnPage.value) for (const id of pageIds.value) next.delete(id)
+  else for (const id of pageIds.value) next.add(id)
+  setSelection([...next])
+}
+
+// Déplacer la sélection vers un groupe (capacité manage_machines).
+const moveOpen = ref(false)
+const moveTarget = ref('')
+const movePending = ref(false)
+const moveError = ref<string | null>(null)
+function openMove() {
+  moveTarget.value = ''
+  moveError.value = null
+  moveOpen.value = true
+}
+async function moveSelection() {
+  if (!moveTarget.value) return
+  movePending.value = true
+  moveError.value = null
+  let failed = 0
+  for (const id of filters.value.selected) {
+    try {
+      const { error } = await api.PUT('/machines/{id}/group', { params: { path: { id } }, body: { group_id: moveTarget.value } })
+      if (error) failed++
+    } catch {
+      failed++
+    }
+  }
+  movePending.value = false
+  if (failed) {
+    moveError.value = t('devices.move.partial', { failed, total: filters.value.selected.length })
+  } else {
+    toast.add({ title: t('devices.move.done', { n: filters.value.selected.length, group: groupName(moveTarget.value) }), icon: 'i-material-symbols-check-circle-outline-rounded' })
+    moveOpen.value = false
+    setSelection([])
+  }
+  await Promise.all([load(), reloadGroups()])
+}
+
+// Export CSV des appareils qui répondent aux filtres (toutes les pages, 200 par requête).
+const exporting = ref(false)
+async function exportCsv() {
+  exporting.value = true
+  try {
+    const rows: Machine[] = []
+    let offset = 0
+    while (rows.length < 10000) {
+      const { data, error } = await api.GET('/machines', { params: { query: toMachineQuery(filters.value, { limit: 200, offset }) } })
+      if (error || !data) throw error ?? new Error('export')
+      rows.push(...data.items)
+      if (data.next_offset === null || data.next_offset === undefined) break
+      offset = data.next_offset
+    }
+    const header = ['hostname', 'group', 'os', 'agentVersion', 'status', 'lastSeen', 'enrolled'].map((k) => t(`devices.csv.${k}`))
+    const lines = rows.map((m) => [m.hostname, groupName(m.group_id), osLabel(m), m.agent_version, m.disabled_at ? t('devices.status.disabled') : t(`devices.status.${m.status}`), m.last_seen_at ?? '', m.enrolled_at])
+    const blob = new Blob([`﻿${toCsv([header, ...lines])}`], { type: 'text/csv;charset=utf-8' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = t('devices.csv.filename')
+    a.click()
+    URL.revokeObjectURL(a.href)
+  } catch (e) {
+    toast.add({ title: t(apiErrorKey(e)), color: 'error' })
+  } finally {
+    exporting.value = false
+  }
+}
+
+function osLabel(m: Machine): string {
+  return [m.os_name, m.os_version].filter(Boolean).join(' ') || (m.os_family ? t(`devices.os.${m.os_family}`) : t('devices.unknownOs'))
+}
+function lastSeen(m: Machine): string {
+  if (m.status === 'online' && !m.disabled_at) return t('devices.now')
+  return m.last_seen_at ? formatRelative(m.last_seen_at, locale.value) : t('devices.never')
+}
+
+function openDevice(m: Machine) {
+  void navigateTo(`/devices/${m.id}`)
+}
+
+const addOpen = ref(false)
+const hasFilters = computed(() => !!(filters.value.q || filters.value.status !== 'all' || filters.value.os || filters.value.version))
+const emptyText = computed(() => (currentGroup.value && !hasFilters.value ? t('devices.emptyGroup') : hasFilters.value ? t('devices.emptyFiltered') : t('devices.empty')))
+const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(160px,1.3fr)_110px_130px_minmax(130px,1fr)]'
+</script>
+
+<template>
+  <div class="flex flex-col gap-6">
+    <div class="flex items-end justify-between gap-6 flex-wrap">
+      <div class="flex flex-col gap-1.5">
+        <h1 class="rmm-h1 flex items-center gap-3">
+          {{ currentGroup ? currentGroup.name : $t('devices.title') }}
+          <button v-if="currentGroup && can('manage_machines')" type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('groups.editTitle')" data-test="edit-group" @click="groupEditor.edit(currentGroup)">
+            <RmmIcon name="edit" :size="18" />
+          </button>
+        </h1>
+        <p class="m-0 text-(--text-2) min-h-[1.5em]">
+          {{ subtitle }}
+          <span v-if="currentGroup" class="ml-2 text-(--text-3)">· {{ $t(`groups.consent.short.${currentGroup.consent_mode}`) }}</span>
+        </p>
+      </div>
+      <div class="flex gap-2.5 flex-wrap">
+        <NuxtLink to="/devices/software" class="rmm-btn no-underline hover:no-underline"><RmmIcon name="apps" :size="18" />{{ $t('software.action') }}</NuxtLink>
+        <NuxtLink v-if="can('manage_enrollment')" to="/devices/enrollment" class="rmm-btn no-underline hover:no-underline"><RmmIcon name="key" :size="18" />{{ $t('enrollment.tokensAction') }}</NuxtLink>
+        <button type="button" class="rmm-btn" :disabled="exporting || total === 0" data-test="export" @click="exportCsv"><RmmIcon name="download" :size="18" />{{ $t('devices.export') }}</button>
+        <button v-if="can('manage_enrollment')" type="button" class="rmm-btn rmm-btn--primary" data-test="add-device" @click="addOpen = true"><RmmIcon name="add" :size="18" />{{ $t('enrollment.addDevice') }}</button>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3 flex-wrap">
+      <div class="flex gap-0.5 p-[3px] rounded-[calc(var(--radius-sm)+3px)] bg-(--surface-2)" role="radiogroup" :aria-label="$t('devices.filters.status')">
+        <button
+          v-for="o in statusOptions"
+          :key="o.value"
+          type="button"
+          role="radio"
+          :aria-checked="filters.status === o.value"
+          class="flex items-center gap-2 h-8 px-3 rounded-(--radius-sm) font-medium cursor-pointer whitespace-nowrap"
+          :class="filters.status === o.value ? 'bg-(--surface) text-(--text) shadow-[0_1px_2px_oklch(0_0_0/.08)]' : 'bg-transparent text-(--text-2)'"
+          :data-test="`status-${o.value}`"
+          @click="update({ status: o.value as DeviceFilters['status'] })"
+        >
+          <span class="size-[7px] rounded-full" :class="o.dot" />{{ $t(`devices.filters.${o.value}`) }}
+          <span v-if="o.count !== null" class="font-mono text-xs text-(--text-3)">{{ o.count }}</span>
+        </button>
+      </div>
+      <div class="flex-1" />
+      <label class="flex items-center gap-2 w-[240px] h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
+        <RmmIcon name="filter-list" :size="18" />
+        <input v-model="search" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-[13px]" :placeholder="$t('devices.filters.search')" :aria-label="$t('devices.filters.search')" data-test="search">
+      </label>
+      <select class="rmm-input w-auto! h-[38px]! cursor-pointer" :value="filters.os" :aria-label="$t('devices.filters.os')" data-test="filter-os" @change="update({ os: ($event.target as HTMLSelectElement).value as DeviceFilters['os'] })">
+        <option value="">{{ $t('devices.filters.allOs') }}</option>
+        <option v-for="o in OS_FAMILIES" :key="o" :value="o">{{ $t(`devices.os.${o}`) }}</option>
+      </select>
+      <select class="rmm-input w-auto! h-[38px]! cursor-pointer max-w-[220px]" :value="filters.group" :aria-label="$t('devices.filters.group')" data-test="filter-group" @change="update({ group: ($event.target as HTMLSelectElement).value })">
+        <option value="">{{ $t('devices.filters.allGroups') }}</option>
+        <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+      </select>
+      <label class="flex items-center gap-2 w-[150px] h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
+        <RmmIcon name="deployed-code" :size="18" />
+        <input v-model="versionInput" list="rmm-agent-versions" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-[13px] font-mono" :placeholder="$t('devices.filters.version')" :aria-label="$t('devices.filters.version')" data-test="filter-version">
+        <datalist id="rmm-agent-versions"><option v-for="v in seenVersions" :key="v" :value="v" /></datalist>
+      </label>
+      <label class="flex items-center gap-2 text-[13px] text-(--text-2) cursor-pointer">
+        <input type="checkbox" class="accent-(--accent)" :checked="filters.disabled" data-test="filter-disabled" @change="update({ disabled: ($event.target as HTMLInputElement).checked })">
+        {{ $t('devices.filters.includeDisabled') }}
+      </label>
+      <div class="flex gap-0.5 p-[3px] rounded-[calc(var(--radius-sm)+3px)] bg-(--surface-2)">
+        <button type="button" class="w-[34px] h-8 grid place-items-center rounded-(--radius-sm) cursor-pointer" :class="filters.view === 'list' ? 'bg-(--surface) text-(--text)' : 'bg-transparent text-(--text-2)'" :title="$t('devices.view.list')" @click="update({ view: 'list' }, false)"><RmmIcon name="view-list" :size="19" /></button>
+        <button type="button" class="w-[34px] h-8 grid place-items-center rounded-(--radius-sm) cursor-pointer" :class="filters.view === 'grid' ? 'bg-(--surface) text-(--text)' : 'bg-transparent text-(--text-2)'" :title="$t('devices.view.grid')" data-test="view-grid" @click="update({ view: 'grid' }, false)"><RmmIcon name="grid-view" :size="19" /></button>
+      </div>
+    </div>
+
+    <div v-if="filters.selected.length" class="flex items-center gap-1 py-2 pl-[18px] pr-2.5 rounded-(--radius) bg-(--accent-soft) flex-wrap" data-test="selection-bar">
+      <span class="font-semibold mr-3">{{ $t('devices.selection.count', { n: filters.selected.length }) }}</span>
+      <NuxtLink v-if="can('run_commands')" :to="executionLink(filters.selected)" class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-(--radius-sm) text-(--text) font-medium no-underline hover:no-underline hover:bg-(--surface)" data-test="bulk-run">
+        <RmmIcon name="code" :size="18" />{{ $t('devices.selection.run') }}
+      </NuxtLink>
+      <button v-if="can('manage_machines')" type="button" class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-(--radius-sm) bg-transparent text-(--text) font-medium cursor-pointer hover:bg-(--surface)" data-test="bulk-move" @click="openMove">
+        <RmmIcon name="drive-file-move" :size="18" />{{ $t('devices.selection.move') }}
+      </button>
+      <div class="flex-1" />
+      <button type="button" class="h-[34px] px-3 rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface)" data-test="clear-selection" @click="setSelection([])">{{ $t('devices.selection.clear') }}</button>
+    </div>
+
+    <div v-if="meStatus === 'success' && !can('view_machines')" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ $t('parc.forbidden') }}</div>
+    <div v-else-if="loadState === 'error'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="load-error">
+      {{ $t('devices.loadError') }} <span class="text-(--text-3)">{{ loadError }}</span>
+      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
+    </div>
+    <template v-else-if="filters.view === 'list'">
+      <div class="rmm-card overflow-x-auto">
+        <div class="min-w-[1040px]">
+          <div class="grid items-center gap-4 px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)" :class="columns">
+            <RmmCheckbox :checked="allOnPage" :indeterminate="someOnPage" :label="$t('devices.selection.page')" data-test="select-page" @toggle="toggleAll" />
+            <span>{{ $t('devices.columns.device') }}</span><span>{{ $t('devices.columns.group') }}</span><span>{{ $t('devices.columns.os') }}</span><span>{{ $t('devices.columns.agent') }}</span><span>{{ $t('devices.columns.lastSeen') }}</span><span>{{ $t('devices.columns.status') }}</span>
+          </div>
+          <template v-if="loadState === 'pending' && machines.length === 0">
+            <div v-for="i in 6" :key="i" class="grid items-center gap-4 px-5 py-3.5 border-b border-(--border)" :class="columns" data-test="skeleton">
+              <span /><div class="flex items-center gap-3"><div class="size-[38px] rounded-(--radius-sm) bg-(--surface-2)" /><div class="h-3 w-36 rounded bg-(--surface-2)" /></div>
+              <div class="h-3 w-24 rounded bg-(--surface-2)" /><div class="h-3 w-28 rounded bg-(--surface-2)" /><div class="h-3 w-14 rounded bg-(--surface-2)" /><div class="h-3 w-20 rounded bg-(--surface-2)" /><div class="h-3 w-16 rounded bg-(--surface-2)" />
+            </div>
+          </template>
+          <div
+            v-for="m in machines"
+            :key="m.id"
+            class="grid items-center gap-4 px-5 py-3.5 border-b border-(--border) cursor-pointer hover:bg-(--surface-2)"
+            :class="[columns, selected.has(m.id) ? 'bg-(--accent-soft)/40' : '', loadState === 'pending' ? 'opacity-60' : '']"
+            data-test="device-row"
+            @click="openDevice(m)"
+          >
+            <RmmCheckbox :checked="selected.has(m.id)" :label="$t('devices.selection.one', { name: m.hostname })" @toggle="toggle(m.id)" />
+            <div class="flex items-center gap-3 min-w-0">
+              <DeviceIcon :os="m.os_family" :online="m.status === 'online'" :disabled="!!m.disabled_at" />
+              <div class="min-w-0">
+                <NuxtLink :to="`/devices/${m.id}`" class="block font-semibold truncate text-(--text) no-underline hover:underline" @click.stop>{{ m.hostname }}</NuxtLink>
+                <div class="text-[13px] text-(--text-2) truncate">{{ m.domain || $t('devices.noDomain') }}</div>
+              </div>
+            </div>
+            <span class="text-(--text-2) truncate">{{ groupName(m.group_id) }}</span>
+            <span class="truncate">{{ osLabel(m) }}</span>
+            <span class="font-mono text-[13px] text-(--text-2) truncate">{{ m.agent_version }}</span>
+            <span class="text-(--text-2) whitespace-nowrap" :title="formatDateTime(m.last_seen_at, locale)">{{ lastSeen(m) }}</span>
+            <span><DeviceStatusPill :status="m.status" :disabled="!!m.disabled_at" /></span>
+          </div>
+          <div v-if="loadState === 'success' && machines.length === 0" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">
+            {{ emptyText }}
+          </div>
+        </div>
+      </div>
+    </template>
+    <template v-else>
+      <div class="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-4">
+        <div
+          v-for="m in machines"
+          :key="m.id"
+          class="flex flex-col gap-4 p-5 rmm-card cursor-pointer hover:border-(--accent)"
+          :class="selected.has(m.id) ? 'border-(--accent)!' : ''"
+          data-test="device-card"
+          @click="openDevice(m)"
+        >
+          <div class="flex items-start justify-between">
+            <DeviceIcon :os="m.os_family" :online="m.status === 'online'" :disabled="!!m.disabled_at" size="md" />
+            <RmmCheckbox :checked="selected.has(m.id)" :label="$t('devices.selection.one', { name: m.hostname })" @toggle="toggle(m.id)" />
+          </div>
+          <div class="min-w-0"><NuxtLink :to="`/devices/${m.id}`" class="block font-semibold truncate text-(--text) no-underline hover:underline" @click.stop>{{ m.hostname }}</NuxtLink><div class="text-[13px] text-(--text-2) truncate">{{ groupName(m.group_id) }}</div></div>
+          <div class="flex flex-col gap-1 text-[13px] text-(--text-2)"><span class="truncate">{{ osLabel(m) }}</span><span class="font-mono">{{ m.agent_version }}</span></div>
+          <span class="self-start"><DeviceStatusPill :status="m.status" :disabled="!!m.disabled_at" /></span>
+        </div>
+      </div>
+      <div v-if="loadState === 'success' && machines.length === 0" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ emptyText }}</div>
+    </template>
+
+    <div class="flex items-center justify-between gap-4 text-(--text-2) text-[13px]">
+      <span data-test="page-label">{{ pageLabel }}</span>
+      <div class="flex items-center gap-2">
+        <button type="button" class="size-[34px] grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed" :disabled="filters.page <= 1" :title="$t('devices.pagination.previous')" @click="update({ page: filters.page - 1 }, false)"><RmmIcon name="chevron-left" :size="18" /></button>
+        <span class="font-mono text-xs min-w-14 text-center">{{ filters.page }} / {{ pageCount }}</span>
+        <button type="button" class="size-[34px] grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed" :disabled="filters.page >= pageCount" :title="$t('devices.pagination.next')" data-test="next-page" @click="update({ page: filters.page + 1 }, false)"><RmmIcon name="chevron-right" :size="18" /></button>
+      </div>
+    </div>
+
+    <RmmModal
+      v-model:open="moveOpen"
+      icon="drive-file-move"
+      width="480px"
+      :title="$t('devices.move.title')"
+      :description="$t('devices.move.description', { n: filters.selected.length })"
+      :primary-label="$t('devices.move.submit')"
+      :primary-disabled="!moveTarget || movePending"
+      @primary="moveSelection"
+    >
+      <label class="flex flex-col gap-1.5">
+        <span class="rmm-label">{{ $t('devices.move.target') }}</span>
+        <select v-model="moveTarget" class="rmm-input cursor-pointer" data-test="move-target">
+          <option value="" disabled>{{ $t('devices.move.choose') }}</option>
+          <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+        </select>
+      </label>
+      <FormError :message="moveError" />
+    </RmmModal>
+
+    <EnrollmentCreateModal v-model:open="addOpen" :default-group="filters.group" />
+  </div>
+</template>

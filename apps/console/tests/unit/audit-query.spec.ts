@@ -1,0 +1,21 @@
+// Filtres du journal d'audit portés par l'URL et traduits en paramètres de GET /audit.
+import { describe, expect, it } from 'vitest'
+
+import { parseAuditQuery, toAuditApiQuery, toAuditRouteQuery } from '../../app/utils/audit-query'
+
+describe('journal d’audit : filtres', () => {
+  it('famille → préfixe d’action, dates locales → RFC 3339, fin exclue au lendemain', () => {
+    const f = parseAuditQuery({ family: 'machine', outcome: 'denied', actor: 'u1', target_kind: 'machine', target_id: 'm1', since: '2026-11-01', until: '2026-11-02', offset: '50' })
+    const q = toAuditApiQuery(f)
+    expect(q).toMatchObject({ action: 'machine.', outcome: 'denied', actor_id: 'u1', target_kind: 'machine', target_id: 'm1', limit: 50, offset: 50 })
+    expect(new Date(q.since as string).getTime()).toBe(new Date(2026, 10, 1).getTime())
+    expect(new Date(q.until as string).getTime()).toBe(new Date(2026, 10, 3).getTime())
+  })
+
+  it('valeurs invalides ignorées, aller-retour de l’URL', () => {
+    expect(parseAuditQuery({ family: 'tout', outcome: 'ok', since: 'hier' })).toMatchObject({ family: '', outcome: '', since: '' })
+    const query = { family: 'ip_allowlist', outcome: 'success', since: '2026-11-01' }
+    expect(toAuditRouteQuery(parseAuditQuery(query))).toEqual(query)
+    expect(toAuditApiQuery(parseAuditQuery({}))).toEqual({ limit: 50, offset: 0 })
+  })
+})

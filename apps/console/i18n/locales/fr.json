@@ -570,5 +570,473 @@
       "invalid": "Les filtres ont été refusés : vérifiez leur saisie.",
       "generic": "La lecture du journal n'a pas abouti. Réessayez."
     }
+  },
+  "parc": {
+    "forbidden": "Votre rôle ne donne pas accès à cet écran.",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "copy": "Copier",
+    "copied": "Copié",
+    "errors": {
+      "generic": "Une erreur est survenue. Réessayez.",
+      "unauthenticated": "Session expirée : reconnectez-vous.",
+      "forbidden": "Votre rôle ne permet pas cette action.",
+      "not_found": "Ressource introuvable.",
+      "invalid": "Valeur refusée par le serveur.",
+      "conflict": "Conflit avec l’état actuel : rechargez la page.",
+      "internal": "Erreur interne du serveur.",
+      "ip_not_allowed": "Votre adresse IP n’est pas autorisée pour cette organisation.",
+      "machine_offline": "La machine est hors ligne : rien n’a été mis en file d’attente.",
+      "agent_timeout": "L’agent n’a pas répondu dans le délai.",
+      "agent_disconnected": "L’agent s’est déconnecté avant de répondre."
+    }
+  },
+  "devices": {
+    "title": "Appareils",
+    "subtitle": "{total} appareils répartis dans {groups} groupes · {online} en ligne",
+    "subtitleGroup": "{total} appareils · {online} en ligne",
+    "export": "Exporter",
+    "loadError": "Impossible de charger les appareils.",
+    "empty": "Aucun appareil pour l’instant. Utilisez « Ajouter un appareil » pour installer un agent.",
+    "emptyFiltered": "Aucun appareil ne correspond à ces filtres.",
+    "emptyGroup": "Ce groupe est vide. Utilisez « Ajouter un appareil » pour installer un agent.",
+    "noDomain": "Hors domaine",
+    "unknownOs": "Système inconnu",
+    "now": "Maintenant",
+    "never": "Jamais",
+    "status": {
+      "online": "En ligne",
+      "offline": "Hors ligne",
+      "disabled": "Désactivé"
+    },
+    "os": {
+      "windows": "Windows",
+      "linux": "Linux",
+      "macos": "macOS"
+    },
+    "filters": {
+      "status": "État",
+      "all": "Tous",
+      "online": "En ligne",
+      "offline": "Hors ligne",
+      "search": "Nom de l’appareil",
+      "os": "Système",
+      "allOs": "Tous les systèmes",
+      "group": "Groupe",
+      "allGroups": "Tous les groupes",
+      "version": "Version d’agent",
+      "includeDisabled": "Inclure les désactivés"
+    },
+    "view": {
+      "list": "Liste",
+      "grid": "Grille"
+    },
+    "columns": {
+      "device": "Appareil",
+      "group": "Groupe",
+      "os": "Système",
+      "agent": "Agent",
+      "lastSeen": "Dernière activité",
+      "status": "État"
+    },
+    "pagination": {
+      "range": "{from}–{to} sur {total} appareils",
+      "none": "Aucun appareil",
+      "previous": "Page précédente",
+      "next": "Page suivante"
+    },
+    "selection": {
+      "count": "{n} appareil(s) sélectionné(s)",
+      "page": "Sélectionner la page",
+      "one": "Sélectionner {name}",
+      "run": "Exécuter un script",
+      "move": "Déplacer",
+      "clear": "Désélectionner"
+    },
+    "move": {
+      "title": "Déplacer vers un groupe",
+      "description": "{n} appareil(s) changeront de groupe, et donc de mode de consentement.",
+      "target": "Groupe de destination",
+      "choose": "Choisir un groupe",
+      "submit": "Déplacer",
+      "done": "{n} appareil(s) déplacé(s) vers {group}",
+      "partial": "{failed} déplacement(s) sur {total} ont échoué."
+    },
+    "csv": {
+      "filename": "appareils.csv",
+      "hostname": "Nom",
+      "group": "Groupe",
+      "os": "Système",
+      "agentVersion": "Version de l’agent",
+      "status": "État",
+      "lastSeen": "Dernière activité",
+      "enrolled": "Enrôlé le"
+    },
+    "tabs": {
+      "general": "Général",
+      "software": "Logiciels",
+      "desktop": "Bureau",
+      "terminal": "Terminal",
+      "files": "Fichiers",
+      "events": "Événements"
+    },
+    "detail": {
+      "title": "Appareil",
+      "tabs": "Onglets de l’appareil",
+      "notFound": "Cet appareil n’existe pas ou n’appartient pas à l’organisation active.",
+      "loadError": "Impossible de charger l’appareil.",
+      "agentVersion": "Agent {version}",
+      "remote": "Prendre la main",
+      "more": "Plus d’actions",
+      "move": "Changer de groupe",
+      "moveDescription": "Le groupe de {name} détermine qui y accède et le mode de consentement.",
+      "moved": "{name} déplacé vers {group}",
+      "disable": "Désactiver",
+      "enable": "Réactiver",
+      "disableTitle": "Désactiver {name} ?",
+      "disableDescription": "L’agent sera refusé à sa prochaine connexion et l’appareil n’acceptera plus aucun ordre. Vous pourrez le réactiver.",
+      "disabled": "{name} désactivé",
+      "enabled": "{name} réactivé",
+      "disabledBanner": "Cet appareil est désactivé : son agent est refusé à la connexion.",
+      "copyId": "Copier l’identifiant",
+      "idCopied": "Identifiant copié",
+      "delete": "Supprimer l’appareil",
+      "deleteTitle": "Supprimer {name} ?",
+      "deleteDescription": "L’appareil, son inventaire et son historique d’exécution sont supprimés. L’agent installé devra être enrôlé à nouveau. Cette action est définitive.",
+      "deleteConfirm": "Saisissez {name} pour confirmer",
+      "deleted": "{name} supprimé"
+    },
+    "general": {
+      "system": "Système",
+      "os": "Système d’exploitation",
+      "build": "Build",
+      "arch": "Architecture",
+      "domain": "Domaine",
+      "model": "Modèle",
+      "cpu": "Processeur",
+      "cores": "Cœurs",
+      "coresValue": "{cores} cœurs · {threads} threads",
+      "memory": "Mémoire",
+      "serial": "N° de série",
+      "bootTime": "Démarré le",
+      "disk": "Disque {name}",
+      "diskValue": "{free} libres sur {total}",
+      "network": "Réseau",
+      "noNetwork": "Aucune interface réseau remontée.",
+      "mac": "MAC {mac}",
+      "agent": "Agent",
+      "agentVersion": "Version",
+      "status": "État",
+      "lastSeen": "Dernière activité",
+      "group": "Groupe",
+      "enrolled": "Enrôlé le",
+      "inventoryAt": "Inventaire du",
+      "disabledAt": "Désactivé le",
+      "agentId": "Identifiant de l’agent",
+      "loggedOn": "Utilisateurs connectés",
+      "noUser": "Aucun utilisateur connecté.",
+      "noInventory": "L’agent n’a pas encore remonté d’inventaire.",
+      "inventoryError": "Impossible de charger l’inventaire."
+    },
+    "software": {
+      "search": "Nom, éditeur ou version",
+      "count": "{shown} sur {total} logiciels",
+      "empty": "Aucun logiciel remonté par l’inventaire.",
+      "noMatch": "Aucun logiciel ne correspond à cette recherche.",
+      "loadError": "Impossible de charger les logiciels.",
+      "columns": {
+        "name": "Nom",
+        "publisher": "Éditeur",
+        "version": "Version",
+        "installed": "Installé le"
+      }
+    }
+  },
+  "software": {
+    "action": "Rechercher un logiciel",
+    "title": "Recherche par logiciel",
+    "subtitle": "Quels appareils ont tel logiciel, dans telle version ?",
+    "name": "Nom du logiciel",
+    "namePlaceholder": "Mozilla Firefox (x64 fr)",
+    "exactHint": "Nom exact, tel qu’il apparaît dans l’inventaire (majuscules indifférentes).",
+    "version": "Version (facultative)",
+    "versionPlaceholder": "128.0.3",
+    "versionHint": "Version exacte.",
+    "search": "Rechercher",
+    "loadError": "Impossible d’effectuer la recherche.",
+    "empty": "Aucun appareil n’a ce logiciel.",
+    "noVersion": "Sans version",
+    "columns": {
+      "device": "Appareil",
+      "software": "Logiciel",
+      "version": "Version"
+    }
+  },
+  "groups": {
+    "sidebarTitle": "Groupes d’appareils",
+    "sidebarEmpty": "Aucun groupe",
+    "new": "Nouveau groupe",
+    "newTitle": "Nouveau groupe d’appareils",
+    "editTitle": "Modifier le groupe",
+    "description": "Un groupe rassemble des appareils qui partagent les mêmes accès et le même mode de consentement.",
+    "name": "Nom du groupe",
+    "namePlaceholder": "Siège — Lyon",
+    "create": "Créer le groupe",
+    "created": "Groupe {name} créé",
+    "updated": "Groupe {name} modifié",
+    "deleted": "Groupe {name} supprimé",
+    "delete": "Supprimer le groupe",
+    "deleteHint": "Seul un groupe vide peut être supprimé.",
+    "deleteTitle": "Supprimer le groupe {name} ?",
+    "deleteDescription": "Le groupe doit être vide : déplacez d’abord ses appareils. Les jetons d’enrôlement qui y mènent seront refusés.",
+    "consent": {
+      "label": "Consentement avant une prise en main",
+      "prompt": "Demander",
+      "notify": "Notifier",
+      "none": "Aucun",
+      "help": {
+        "prompt": "L’utilisateur du poste doit accepter chaque prise en main.",
+        "notify": "L’utilisateur du poste est prévenu, sans avoir à accepter.",
+        "none": "Aucune demande ni notification : réservé aux serveurs et postes sans utilisateur."
+      },
+      "short": {
+        "prompt": "Consentement demandé",
+        "notify": "Utilisateur notifié",
+        "none": "Sans consentement"
+      }
+    },
+    "errors": {
+      "duplicate": "Un groupe porte déjà ce nom.",
+      "notEmpty": "Ce groupe contient encore des appareils : déplacez-les avant de le supprimer."
+    }
+  },
+  "enrollment": {
+    "title": "Jetons d’enrôlement",
+    "subtitle": "Chaque jeton enrôle des agents dans un groupe, pendant une durée et un nombre d’usages limités.",
+    "tokensAction": "Jetons d’enrôlement",
+    "addDevice": "Ajouter un appareil",
+    "loadError": "Impossible de charger les jetons.",
+    "empty": "Aucun jeton. Utilisez « Ajouter un appareil » pour en créer un.",
+    "createdAt": "Créé le {date}",
+    "revoke": "Révoquer",
+    "revoked": "Jeton {label} révoqué",
+    "revokeTitle": "Révoquer le jeton {label} ?",
+    "revokeDescription": "Les agents qui ne sont pas encore enrôlés avec ce jeton seront refusés. Les appareils déjà enrôlés ne sont pas touchés.",
+    "columns": {
+      "label": "Libellé",
+      "group": "Groupe",
+      "state": "État",
+      "uses": "Usages",
+      "expires": "Expire ou révoqué le"
+    },
+    "state": {
+      "active": "Actif",
+      "expired": "Expiré",
+      "exhausted": "Épuisé",
+      "revoked": "Révoqué"
+    },
+    "validity": {
+      "hour": "1 heure",
+      "day": "24 heures",
+      "week": "7 jours",
+      "month": "30 jours"
+    },
+    "fields": {
+      "label": "Libellé",
+      "labelPlaceholder": "Déploiement agence Paris",
+      "group": "Groupe de destination",
+      "chooseGroup": "Choisir un groupe",
+      "noGroup": "Créez d’abord un groupe d’appareils.",
+      "validity": "Durée de validité",
+      "maxUses": "Nombre d’usages",
+      "maxUsesHint": "De 1 à 10 000 appareils."
+    },
+    "create": {
+      "title": "Ajouter un appareil",
+      "description": "Créez un jeton d’enrôlement, puis lancez la commande d’installation sur le poste Windows.",
+      "doneDescription": "Jeton créé. Copiez-le maintenant, puis lancez la commande sur le poste.",
+      "submit": "Créer le jeton",
+      "close": "J’ai copié le jeton",
+      "secret": "Jeton d’enrôlement",
+      "secretOnce": "Ce jeton ne sera plus jamais affiché. Copiez-le maintenant : le serveur n’en garde que l’empreinte.",
+      "expires": "Valable jusqu’au {date}"
+    },
+    "install": {
+      "title": "Commande d’installation (PowerShell administrateur)",
+      "tokenPrompt": "Jeton d’enrôlement",
+      "help": "Lancez la commande dans le dossier de rmm-agent.exe, puis collez le jeton quand il est demandé. Il passe par l’entrée standard : jamais en argument, ni dans l’historique.",
+      "missing": "Le serveur n’a pas d’adresse publique du plan agent ou d’empreinte de certificat (RMM_AGENT_PUBLIC_URL) : demandez-les à l’administrateur du serveur avant d’installer un agent."
+    }
+  },
+  "ipAllowlist": {
+    "title": "Liste d’IP de l’organisation",
+    "description": "La console et son API ne répondent qu’aux adresses listées. Chaque modification est journalisée avec son auteur.",
+    "loadError": "Impossible de charger la liste d’IP.",
+    "status": {
+      "unrestricted": "Non restreinte : la console de cette organisation est accessible depuis n’importe quelle adresse IP.",
+      "restricted": "Restreinte : {n} entrée(s). Une liste dont toutes les entrées ont expiré ferme la console."
+    },
+    "yourIp": "Votre adresse IP vue par le serveur :",
+    "access": {
+      "always": "autorisée",
+      "until": "autorisée jusqu’au {date}",
+      "denied": "non autorisée"
+    },
+    "empty": "Aucune entrée : la console n’est pas restreinte par adresse IP.",
+    "addedBy": "Ajoutée par {who} le {date}",
+    "expired": "Expirée",
+    "expiresOn": "Expire le {date}",
+    "noExpiry": "Sans expiration",
+    "edit": "Modifier l’entrée",
+    "editTitle": "Modifier {cidr}",
+    "delete": "Supprimer l’entrée",
+    "added": "{cidr} ajoutée à la liste",
+    "updated": "{cidr} modifiée",
+    "deleted": "{cidr} retirée de la liste",
+    "addTitle": "Ajouter une entrée",
+    "addDescription": "Préférez la sortie stable d’un VPN ou d’un bastion à des adresses personnelles, et donnez une expiration aux entrées temporaires.",
+    "add": "Ajouter",
+    "catchAllInline": "Cette entrée ouvre la console à tout Internet : la restriction par IP devient décorative.",
+    "fields": {
+      "cidr": "Adresse ou plage (CIDR)",
+      "cidrPlaceholder": "198.51.100.0/24",
+      "cidrHint": "IPv4 ou IPv6 ; une adresse seule vaut /32 ou /128.",
+      "normalized": "Sera enregistrée sous la forme {cidr}.",
+      "label": "Libellé",
+      "labelPlaceholder": "VPN du siège",
+      "expires": "Expiration (facultative)",
+      "expiresHint": "Laissez vide pour une entrée permanente."
+    },
+    "errors": {
+      "empty": "Saisissez une adresse ou une plage.",
+      "syntax": "Format attendu : 10.0.0.0/24, 2001:db8::/32 ou une adresse seule.",
+      "hostBits": "Bits d’hôte non nuls : vouliez-vous l’adresse de réseau de cette plage ?",
+      "pastExpiry": "L’expiration doit être dans le futur."
+    },
+    "confirm": {
+      "title": {
+        "add": "Ajouter {cidr} ?",
+        "delete": "Retirer {cidr} ?",
+        "update": "Modifier {cidr} ?"
+      },
+      "description": "Cette modification de la liste d’IP mérite une vérification.",
+      "locksOut": "Après cette modification, votre adresse {ip} ne sera plus autorisée : vous serez immédiatement coupé de la console et de son API, y compris pour annuler.",
+      "catchAll": "{cidr} autorise toutes les adresses : la console sera ouverte à tout Internet. Cette entrée est signalée nominativement dans le journal d’audit.",
+      "shortens": "Votre adresse {ip} ne sera plus autorisée après le {date}.",
+      "lifts": "La liste sera vide : la console ne sera plus restreinte par adresse IP.",
+      "acknowledge": "J’ai compris les conséquences de cette modification.",
+      "submit": "Confirmer"
+    },
+    "recovery": {
+      "title": "En cas de verrouillage",
+      "lockout": "Une liste erronée peut fermer la console à tout le monde, y compris à ceux qui pourraient la corriger.",
+      "procedure": "Procédure de reprise (CDC E8) : un administrateur du serveur corrige la liste depuis le serveur lui-même, par la ligne de commande d’administration, qui ne passe pas par la liste d’IP.",
+      "advice": "Avant de restreindre la console, vérifiez qu’un administrateur a bien cet accès au serveur."
+    }
+  },
+  "audit": {
+    "title": "Événements",
+    "subtitle": "Journal d’audit de l’organisation : qui a fait quoi, sur quoi, quand et avec quel résultat.",
+    "loadError": "Impossible de charger le journal d’audit.",
+    "empty": "Aucun événement ne correspond à ce filtre.",
+    "details": "Détails",
+    "filters": {
+      "family": "Catégorie",
+      "outcome": "Résultat",
+      "anyOutcome": "Tous les résultats",
+      "targetKind": "Type de cible",
+      "anyTarget": "Toutes les cibles",
+      "targetId": "Identifiant de la cible",
+      "actor": "Identifiant de l’acteur",
+      "idPlaceholder": "Identifiant exact",
+      "since": "Du",
+      "until": "Au"
+    },
+    "families": {
+      "all": "Tout",
+      "machine": "Appareils",
+      "agent": "Agents",
+      "group": "Groupes",
+      "enrollment_token": "Enrôlement",
+      "ip_allowlist": "Liste d’IP",
+      "command": "Commandes",
+      "script": "Scripts",
+      "eventlog": "Journaux Windows",
+      "authz": "Refus de droits",
+      "operator_ip": "IP refusées"
+    },
+    "outcome": {
+      "success": "Réussi",
+      "failure": "Échec",
+      "denied": "Refusé"
+    },
+    "actorKind": {
+      "agent": "Agent",
+      "system": "Système"
+    },
+    "targetKind": {
+      "machine": "Appareil",
+      "group": "Groupe",
+      "enrollment_token": "Jeton d’enrôlement",
+      "ip_entry": "Entrée de la liste d’IP",
+      "script": "Script",
+      "command_job": "Exécution",
+      "relay_session": "Session de prise en main"
+    },
+    "actions": {
+      "machine": {
+        "enroll": "Appareil enrôlé",
+        "disable": "Appareil désactivé",
+        "enable": "Appareil réactivé",
+        "delete": "Appareil supprimé",
+        "move_group": "Appareil changé de groupe",
+        "transfer_in": "Appareil reçu d’une autre organisation",
+        "transfer_out": "Appareil transféré vers une autre organisation"
+      },
+      "agent": {
+        "connect": "Connexion d’un agent",
+        "update_status": "Mise à jour d’un agent"
+      },
+      "group": {
+        "create": "Groupe créé",
+        "update": "Groupe modifié",
+        "delete": "Groupe supprimé"
+      },
+      "enrollment_token": {
+        "create": "Jeton d’enrôlement créé",
+        "revoke": "Jeton d’enrôlement révoqué",
+        "delete": "Jeton d’enrôlement supprimé"
+      },
+      "ip_allowlist": {
+        "add": "Entrée ajoutée à la liste d’IP",
+        "update": "Entrée de la liste d’IP modifiée",
+        "delete": "Entrée retirée de la liste d’IP"
+      },
+      "command": {
+        "run": "Commande exécutée",
+        "cancel": "Commande interrompue",
+        "undeliverable": "Commande non transmise"
+      },
+      "script": {
+        "create": "Script créé",
+        "update": "Script modifié",
+        "delete": "Script supprimé"
+      },
+      "eventlog": {
+        "export": "Journal Windows exporté",
+        "security": {
+          "read": "Journal Sécurité consulté"
+        }
+      },
+      "authz": {
+        "denied": "Action refusée par les droits"
+      },
+      "operator_ip": {
+        "denied": "Accès refusé par la liste d’IP"
+      },
+      "channel": {
+        "refused": "Canal refusé"
+      }
+    }
   }
 }

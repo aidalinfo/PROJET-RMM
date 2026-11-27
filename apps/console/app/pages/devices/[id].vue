@@ -1,0 +1,300 @@
+<script setup lang="ts">
+// Détail d'un appareil (maquette §3.6) : en-tête (identité, état, groupe, système, agent), actions
+// (changer de groupe, désactiver ou réactiver, supprimer) et onglets. Chaque onglet est une page
+// enfant (`pages/devices/[id]/<onglet>.vue`) : un onglet des autres lots (bureau, terminal, fichiers,
+// événements) s'active de lui-même dès que sa page existe ; sinon il est affiché désactivé.
+import { DEVICE_CONTEXT, type DeviceMachine as Machine } from '~/composables/useDeviceContext'
+import { useMachineGroups } from '~/composables/useMachineGroups'
+import { apiErrorCode, apiErrorKey } from '~/utils/api-errors'
+
+const { t } = useI18n()
+const api = useRmmClient()
+const route = useRoute()
+const router = useRouter()
+const toast = useToast()
+const { can } = useRmmMe()
+const { groups, groupName, reload: reloadGroups } = useMachineGroups()
+
+const id = computed(() => String(route.params.id ?? ''))
+const machine = ref<Machine | null>(null)
+const state = ref<'pending' | 'success' | 'notFound' | 'error'>('pending')
+const errorText = ref<string | null>(null)
+
+async function load() {
+  if (!machine.value) state.value = 'pending'
+  try {
+    const { data, error, response } = await api.GET('/machines/{id}', { params: { path: { id: id.value } } })
+    if (error || !data) {
+      state.value = response?.status === 404 || response?.status === 400 ? 'notFound' : 'error'
+      errorText.value = t(apiErrorKey(error))
+      return
+    }
+    machine.value = data
+    state.value = 'success'
+  } catch (e) {
+    state.value = 'error'
+    errorText.value = t(apiErrorKey(e))
+  }
+}
+watch(id, () => {
+  machine.value = null
+  void load()
+}, { immediate: true })
+
+provide(DEVICE_CONTEXT, { machine, reload: load })
+
+const crumbs = useBreadcrumbs()
+watchEffect(() => {
+  crumbs.value = ['nav.devices']
+})
+useHead({ title: () => machine.value?.hostname ?? t('devices.detail.title') })
+
+const osText = computed(() => {
+  const m = machine.value
+  if (!m) return ''
+  return [m.os_name, m.os_version].filter(Boolean).join(' ') || (m.os_family ? t(`devices.os.${m.os_family}`) : t('devices.unknownOs'))
+})
+
+// Onglets : Général et Logiciels sont livrés ici ; les autres attendent leur page.
+const TABS = [
+  { key: 'general', icon: 'info', sub: '' },
+  { key: 'software', icon: 'apps', sub: 'software' },
+  { key: 'desktop', icon: 'desktop-windows', sub: 'desktop' },
+  { key: 'terminal', icon: 'terminal', sub: 'terminal' },
+  { key: 'files', icon: 'folder', sub: 'files' },
+  { key: 'events', icon: 'history', sub: 'events' },
+] as const
+
+const tabs = computed(() =>
+  TABS.map((tab) => {
+    const to = tab.sub ? `/devices/${id.value}/${tab.sub}` : `/devices/${id.value}`
+    const resolved = router.resolve(to)
+    const leaf = resolved.matched[resolved.matched.length - 1]
+    const enabled = tab.sub === '' ? true : !!leaf && leaf.path.endsWith(`/${tab.sub}`)
+    const active = tab.sub === '' ? route.path.replace(/\/$/, '') === to : route.path.startsWith(to)
+    return { ...tab, to, enabled, active }
+  }),
+)
+
+// Actions.
+const menuItems = computed(() => {
+  const m = machine.value
+  if (!m) return []
+  const items: { label: string; icon: string; color?: 'error'; onSelect: () => void }[] = []
+  if (can('manage_machines')) {
+    items.push({ label: t('devices.detail.move'), icon: 'i-material-symbols-drive-file-move-outline-rounded', onSelect: openMove })
+    items.push(
+      m.disabled_at
+        ? { label: t('devices.detail.enable'), icon: 'i-material-symbols-check-circle-outline-rounded', onSelect: () => void enable() }
+        : { label: t('devices.detail.disable'), icon: 'i-material-symbols-block', onSelect: () => (confirmDisable.value = true) },
+    )
+  }
+  items.push({ label: t('devices.detail.copyId'), icon: 'i-material-symbols-content-copy-outline-rounded', onSelect: () => void copyId() })
+  if (can('manage_machines')) items.push({ label: t('devices.detail.delete'), icon: 'i-material-symbols-delete-outline-rounded', color: 'error', onSelect: () => openDelete() })
+  return items
+})
+
+async function copyId() {
+  if (!machine.value) return
+  try {
+    await navigator.clipboard.writeText(machine.value.id)
+    toast.add({ title: t('devices.detail.idCopied'), icon: 'i-material-symbols-check-circle-outline-rounded' })
+  } catch {
+    toast.add({ title: t('parc.errors.generic'), color: 'error' })
+  }
+}
+
+const actionPending = ref(false)
+const actionError = ref<string | null>(null)
+
+async function run(action: () => Promise<{ error?: unknown }>, success: string): Promise<boolean> {
+  actionPending.value = true
+  actionError.value = null
+  try {
+    const { error } = await action()
+    if (error) {
+      actionError.value = t(apiErrorKey(error))
+      toast.add({ title: actionError.value, color: 'error' })
+      return false
+    }
+    toast.add({ title: success, icon: 'i-material-symbols-check-circle-outline-rounded' })
+    return true
+  } catch (e) {
+    actionError.value = t(apiErrorKey(e))
+    toast.add({ title: actionError.value, color: 'error' })
+    return false
+  } finally {
+    actionPending.value = false
+  }
+}
+
+const confirmDisable = ref(false)
+async function disable() {
+  const m = machine.value
+  if (!m) return
+  const ok = await run(() => api.POST('/machines/{id}/disable', { params: { path: { id: m.id } } }), t('devices.detail.disabled', { name: m.hostname }))
+  if (ok) {
+    confirmDisable.value = false
+    await load()
+  }
+}
+async function enable() {
+  const m = machine.value
+  if (!m) return
+  if (await run(() => api.POST('/machines/{id}/enable', { params: { path: { id: m.id } } }), t('devices.detail.enabled', { name: m.hostname }))) await load()
+}
+
+const moveOpen = ref(false)
+const moveTarget = ref('')
+function openMove() {
+  moveTarget.value = machine.value?.group_id ?? ''
+  moveOpen.value = true
+}
+async function move() {
+  const m = machine.value
+  if (!m || !moveTarget.value || moveTarget.value === m.group_id) return
+  const ok = await run(() => api.PUT('/machines/{id}/group', { params: { path: { id: m.id } }, body: { group_id: moveTarget.value } }), t('devices.detail.moved', { name: m.hostname, group: groupName(moveTarget.value) }))
+  if (ok) {
+    moveOpen.value = false
+    await Promise.all([load(), reloadGroups()])
+  }
+}
+
+const deleteOpen = ref(false)
+const deleteConfirm = ref('')
+function openDelete() {
+  deleteConfirm.value = ''
+  actionError.value = null
+  deleteOpen.value = true
+}
+async function remove() {
+  const m = machine.value
+  if (!m || deleteConfirm.value.trim() !== m.hostname) return
+  const ok = await run(async () => {
+    const res = await api.DELETE('/machines/{id}', { params: { path: { id: m.id } } })
+    return { error: res.error && apiErrorCode(res.error) !== 'not_found' ? res.error : undefined }
+  }, t('devices.detail.deleted', { name: m.hostname }))
+  if (ok) {
+    deleteOpen.value = false
+    await reloadGroups()
+    await navigateTo('/devices')
+  }
+}
+</script>
+
+<template>
+  <div class="flex flex-col gap-7">
+    <BackButton to="/devices" />
+
+    <div v-if="state === 'notFound'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="not-found">{{ $t('devices.detail.notFound') }}</div>
+    <div v-else-if="state === 'error'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="load-error">
+      {{ $t('devices.detail.loadError') }} <span class="text-(--text-3)">{{ errorText }}</span>
+      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
+    </div>
+    <div v-else-if="!machine" class="flex items-center gap-5" data-test="skeleton">
+      <div class="size-16 rounded-(--radius) bg-(--surface-2)" />
+      <div class="flex flex-col gap-2"><div class="h-6 w-56 rounded bg-(--surface-2)" /><div class="h-3 w-80 rounded bg-(--surface-2)" /></div>
+    </div>
+    <template v-else>
+      <div class="flex items-center gap-5 flex-wrap">
+        <DeviceIcon :os="machine.os_family" :online="machine.status === 'online'" :disabled="!!machine.disabled_at" size="lg" />
+        <div class="flex-1 min-w-[260px] flex flex-col gap-2">
+          <h1 class="rmm-h1" data-test="hostname">{{ machine.hostname }}</h1>
+          <div class="flex items-center gap-4 flex-wrap text-(--text-2) text-[13px]">
+            <DeviceStatusPill :status="machine.status" :disabled="!!machine.disabled_at" />
+            <span class="flex items-center gap-1.5"><RmmIcon name="folder" :size="16" />{{ groupName(machine.group_id) }}</span>
+            <span>{{ osText }}</span>
+            <span class="font-mono">{{ $t('devices.detail.agentVersion', { version: machine.agent_version }) }}</span>
+          </div>
+        </div>
+        <div class="flex gap-2.5 flex-wrap">
+          <button type="button" class="rmm-btn rmm-btn--primary" disabled :title="$t('nav.comingSoon')"><RmmIcon name="screen-share" :size="18" />{{ $t('devices.detail.remote') }}</button>
+          <UDropdownMenu :items="menuItems" :content="{ align: 'end' }">
+            <button type="button" class="size-[38px] grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer hover:bg-(--surface-2)" :title="$t('devices.detail.more')" data-test="more-actions">
+              <RmmIcon name="more-horiz" />
+            </button>
+          </UDropdownMenu>
+        </div>
+      </div>
+
+      <div v-if="machine.disabled_at" role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="disabled-banner">
+        <RmmIcon name="block" :size="18" class="text-(--warn)" />
+        <span class="flex-1">{{ $t('devices.detail.disabledBanner') }}</span>
+        <button v-if="can('manage_machines')" type="button" class="rmm-btn h-8!" :disabled="actionPending" data-test="enable" @click="enable">{{ $t('devices.detail.enable') }}</button>
+      </div>
+
+      <nav class="flex gap-1 border-b border-(--border) overflow-x-auto" :aria-label="$t('devices.detail.tabs')">
+        <template v-for="tab in tabs" :key="tab.key">
+          <NuxtLink
+            v-if="tab.enabled"
+            :to="tab.to"
+            class="flex items-center gap-2 h-11 px-3.5 -mb-px border-b-2 whitespace-nowrap no-underline hover:no-underline hover:text-(--text)"
+            :class="tab.active ? 'border-(--accent) text-(--text) font-semibold' : 'border-transparent text-(--text-2) font-medium'"
+            :data-test="`tab-${tab.key}`"
+          >
+            <RmmIcon :name="tab.icon" :size="18" />{{ $t(`devices.tabs.${tab.key}`) }}
+          </NuxtLink>
+          <span
+            v-else
+            class="flex items-center gap-2 h-11 px-3.5 -mb-px border-b-2 border-transparent whitespace-nowrap text-(--text-2) font-medium opacity-45 cursor-not-allowed"
+            :title="$t('nav.comingSoon')"
+            aria-disabled="true"
+            :data-test="`tab-${tab.key}`"
+          >
+            <RmmIcon :name="tab.icon" :size="18" />{{ $t(`devices.tabs.${tab.key}`) }}
+          </span>
+        </template>
+      </nav>
+
+      <NuxtPage />
+    </template>
+
+    <RmmModal
+      v-model:open="confirmDisable"
+      icon="block"
+      danger
+      width="480px"
+      :title="$t('devices.detail.disableTitle', { name: machine?.hostname ?? '' })"
+      :description="$t('devices.detail.disableDescription')"
+      :primary-label="$t('devices.detail.disable')"
+      :primary-disabled="actionPending"
+      @primary="disable"
+    />
+
+    <RmmModal
+      v-model:open="moveOpen"
+      icon="drive-file-move"
+      width="480px"
+      :title="$t('devices.detail.move')"
+      :description="$t('devices.detail.moveDescription', { name: machine?.hostname ?? '' })"
+      :primary-label="$t('devices.move.submit')"
+      :primary-disabled="!moveTarget || moveTarget === machine?.group_id || actionPending"
+      @primary="move"
+    >
+      <label class="flex flex-col gap-1.5">
+        <span class="rmm-label">{{ $t('devices.move.target') }}</span>
+        <select v-model="moveTarget" class="rmm-input cursor-pointer" data-test="move-target">
+          <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+        </select>
+      </label>
+    </RmmModal>
+
+    <RmmModal
+      v-model:open="deleteOpen"
+      icon="delete-forever"
+      danger
+      width="500px"
+      :title="$t('devices.detail.deleteTitle', { name: machine?.hostname ?? '' })"
+      :description="$t('devices.detail.deleteDescription')"
+      :primary-label="$t('devices.detail.delete')"
+      :primary-disabled="deleteConfirm.trim() !== machine?.hostname || actionPending"
+      @primary="remove"
+    >
+      <label class="flex flex-col gap-1.5">
+        <span class="rmm-label">{{ $t('devices.detail.deleteConfirm', { name: machine?.hostname ?? '' }) }}</span>
+        <input v-model="deleteConfirm" class="rmm-input font-mono" autocomplete="off" data-test="delete-confirm">
+      </label>
+      <FormError :message="actionError" />
+    </RmmModal>
+  </div>
+</template>
