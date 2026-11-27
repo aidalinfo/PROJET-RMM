@@ -1,9 +1,41 @@
-//! Implémentation Windows de l'agent.
+//! Couche système Windows de l'agent (CDC lot 0 ; §4.3 mécanismes 6 et 8 ; §7.1 S1, S2, S4, S11).
 //!
-//! Pour l'instant : la lecture des journaux d'événements (CDC lot 3), par l'API `EvtQuery` du
-//! crate `windows` (décision D1, `docs/adr/0001-journaux-evenements-evtquery.md`).
+//! Modules :
+//! - [`eventlog`] : journaux d'événements par `EvtQuery` (décision D1) ;
+//! - [`inventory`] : inventaire du poste (registre, SMBIOS, API Win32), logiciels installés compris ;
+//! - [`exec`] : exécution PowerShell et `cmd` dans un objet de travail, en `SYSTEM` ou dans la
+//!   session de l'utilisateur connecté ;
+//! - [`keystore`] : clé de l'agent protégée par DPAPI dans `C:\ProgramData\rmm` ;
+//! - [`service`] : service Windows `LocalSystem` (démarrage automatique, redémarrage sur échec),
+//!   installation et désinstallation ;
+//! - [`install`] : ligne de commande de `rmm-agent.exe` et fichier `agent.toml` de l'installeur ;
+//! - [`protocol`] : traduction entre les types de ce crate et ceux de `rmm-protocol`.
 //!
-//! La partie portable (requête XPath, analyse du XML rendu, pagination) compile et se teste sur
-//! Linux ; seul l'appel au système est derrière `#[cfg(windows)]`.
+//! Tout ce qui se calcule sans appel au système (analyse, lignes de commande, traductions) compile et
+//! se teste sous Linux ; seuls les appels au système sont derrière `#[cfg(windows)]`. Ce crate reste
+//! en Rust pur : la CI le vérifie pour les cibles MSVC sans compilateur C.
 
+#[cfg(windows)]
+mod acl;
+mod error;
 pub mod eventlog;
+pub mod exec;
+pub mod install;
+pub mod inventory;
+pub mod keystore;
+pub mod protocol;
+pub mod sddl;
+pub mod service;
+// Aides utilisées par le code Windows ; testées sous Linux.
+#[cfg_attr(not(windows), allow(dead_code))]
+mod wide;
+
+pub use error::SystemError;
+
+/// Répertoire des données de l'agent (configuration, clés), réservé à `SYSTEM` et aux
+/// administrateurs.
+pub const DATA_DIR: &str = r"C:\ProgramData\rmm";
+/// Répertoire d'installation du binaire.
+pub const INSTALL_DIR: &str = r"C:\Program Files\rmm";
+/// Nom du binaire installé.
+pub const EXECUTABLE_NAME: &str = "rmm-agent.exe";

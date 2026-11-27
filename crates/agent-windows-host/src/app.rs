@@ -1,0 +1,180 @@
+//! Commandes du binaire : service, premier plan, installation, désinstallation.
+
+use std::fs::OpenOptions;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::sync::{Arc, Mutex};
+
+use rmm_agent::{Agent, AgentConfig, config};
+use rmm_agent_windows::install::{self, Command, USAGE};
+use rmm_agent_windows::service::{self, StopSignal};
+use tokio_util::sync::CancellationToken;
+
+use crate::keystore::DpapiKeyStore;
+use crate::platform::WindowsPlatform;
+
+/// Journal du service : `C:\ProgramData\rmm\logs\agent.log` (le service n'a pas de console).
+const LOG_DIR: &str = "logs";
+const LOG_FILE: &str = "agent.log";
+/// Au-delà, le journal est renommé en `agent.log.1` au démarrage du service.
+const LOG_ROTATE_BYTES: u64 = 10 * 1024 * 1024;
+
+pub fn main() -> ExitCode {
+    let command = match install::parse_args(std::env::args().skip(1)) {
+        Ok(command) => command,
+        Err(error) => {
+            eprintln!("{error}\n\n{USAGE}");
+            return ExitCode::from(2);
+        }
+    };
+    match command {
+        Command::Help => {
+            println!("{USAGE}");
+            ExitCode::SUCCESS
+        }
+        Command::Service => {
+            init_file_logging();
+            let body: service::ServiceBody =
+                Box::new(|stop| run_agent(config::default_config_path(), Stop::Service(stop)));
+            match service::run_dispatcher(body) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    tracing::error!(%error, "mode service impossible");
+                    eprintln!(
+                        "mode service impossible : {error} (ce mode est réservé au gestionnaire de services)"
+                    );
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Command::Run { config } => {
+            init_console_logging();
+            let path = config.unwrap_or_else(config::default_config_path);
+            match run_agent(path, Stop::CtrlC) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    tracing::error!(%error, "arrêt sur erreur");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Command::Install(options) => {
+            init_console_logging();
+            match install::install(&options) {
+                Ok(path) => {
+                    println!(
+                        "agent installé ({}) ; service « {} » démarré",
+                        path.display(),
+                        service::SERVICE_NAME
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("installation impossible : {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Command::Uninstall { purge } => {
+            init_console_logging();
+            match install::uninstall(purge) {
+                Ok(true) => {
+                    println!("service « {} » supprimé", service::SERVICE_NAME);
+                    ExitCode::SUCCESS
+                }
+                Ok(false) => {
+                    println!(
+                        "service « {} » absent : rien à faire",
+                        service::SERVICE_NAME
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("désinstallation impossible : {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+    }
+}
+
+/// Origine de la demande d'arrêt.
+enum Stop {
+    Service(StopSignal),
+    CtrlC,
+}
+
+/// Lance l'agent jusqu'à la demande d'arrêt. `Err` : erreur fatale (configuration, clés…), que le
+/// SCM traite comme un échec (relance).
+fn run_agent(config_path: PathBuf, stop: Stop) -> Result<(), String> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| format!("démarrage du moteur asynchrone impossible : {error}"))?;
+    runtime.block_on(async move {
+        let config = AgentConfig::load(&config_path).map_err(|error| error.to_string())?;
+        let key_store = Arc::new(DpapiKeyStore::new(config.state_dir()));
+        let platform = Arc::new(WindowsPlatform::new().map_err(|error| error.to_string())?);
+        let agent = Agent::new(config_path, config, key_store, platform)
+            .map_err(|error| error.to_string())?;
+        let shutdown = CancellationToken::new();
+        let token = shutdown.clone();
+        match stop {
+            Stop::Service(signal) => {
+                std::thread::spawn(move || {
+                    signal.wait();
+                    tracing::info!("arrêt demandé par le gestionnaire de services");
+                    token.cancel();
+                });
+            }
+            Stop::CtrlC => {
+                tokio::spawn(async move {
+                    if let Err(error) = tokio::signal::ctrl_c().await {
+                        tracing::error!(%error, "surveillance de Ctrl+C impossible");
+                        return;
+                    }
+                    tracing::info!("Ctrl+C reçu");
+                    token.cancel();
+                });
+            }
+        }
+        agent.run(shutdown).await;
+        Ok(())
+    })
+}
+
+fn env_filter() -> tracing_subscriber::EnvFilter {
+    tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"))
+}
+
+fn init_console_logging() {
+    tracing_subscriber::fmt()
+        .with_env_filter(env_filter())
+        .init();
+}
+
+/// Journal dans un fichier du répertoire de l'agent (ACL héritée : `SYSTEM` et administrateurs).
+/// Si le fichier ne peut pas être ouvert, le service tourne sans journal plutôt que de s'arrêter.
+fn init_file_logging() {
+    let dir = Path::new(rmm_agent_windows::DATA_DIR).join(LOG_DIR);
+    let path = dir.join(LOG_FILE);
+    let opened = std::fs::create_dir_all(&dir).and_then(|()| {
+        if std::fs::metadata(&path).is_ok_and(|meta| meta.len() > LOG_ROTATE_BYTES) {
+            std::fs::rename(&path, dir.join(format!("{LOG_FILE}.1")))?;
+        }
+        OpenOptions::new().create(true).append(true).open(&path)
+    });
+    match opened {
+        Ok(file) => tracing_subscriber::fmt()
+            .with_env_filter(env_filter())
+            .with_ansi(false)
+            .with_writer(Mutex::new(file))
+            .init(),
+        Err(_) => tracing_subscriber::fmt()
+            .with_env_filter(env_filter())
+            .with_ansi(false)
+            .with_writer(std::io::sink)
+            .init(),
+    }
+}

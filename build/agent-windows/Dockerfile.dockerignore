@@ -1,0 +1,8 @@
+# Contexte de construction des binaires Windows : seulement ce qui sert à compiler.
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!crates/
+!build/agent-windows/
+crates/*/target

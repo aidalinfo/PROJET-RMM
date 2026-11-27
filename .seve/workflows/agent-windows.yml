@@ -1,0 +1,44 @@
+# Construction des binaires Windows de l'agent (rmm-agent.exe, x86_64 et aarch64) dans l'image
+# build/agent-windows/Dockerfile, puis publication des binaires et de manifest.json en artefact du
+# run. Hors gate du land (trop long) : sur chaque intégration dans main, ou à la main.
+#
+#   seve ci dispatch agent-windows.yml [--ref <branche>]
+#   seve ci download <run> -n agent-windows -D dist
+#
+# Doc : docs/exploitation/binaires-agent.md.
+name: agent-windows
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'build/agent-windows/**'
+      - '.seve/workflows/agent-windows.yml'
+  workflow_dispatch:
+concurrency:
+  group: agent-windows-${{ seve.ref }}
+  cancel-in-progress: true
+jobs:
+  binaries:
+    runs-on: [linux, docker, amd64]
+    timeout-minutes: 60
+    steps:
+      - id: build
+        name: Construction (cargo-xwin, x86_64 et aarch64)
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-windows/Dockerfile
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+      - name: Extraction des binaires de l'image
+        run: node build/agent-windows/extract-oci.mjs "${{ steps.build.outputs.image }}" dist
+      - name: Manifeste
+        run: cat dist/manifest.json
+      - name: Publication en artefact
+        uses: seve/upload-artifact@v1
+        with:
+          name: agent-windows
+          path: dist

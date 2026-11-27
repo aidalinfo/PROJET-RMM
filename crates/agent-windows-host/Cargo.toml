@@ -1,0 +1,37 @@
+[package]
+name = "rmm-agent-windows-host"
+description = "Binaire Windows de l'agent (rmm-agent.exe) : colle entre le cœur rmm-agent et la couche système rmm-agent-windows"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Crate mince : il ne fait que traduire entre `rmm-agent` (cœur portable, qui tire `ring`, donc du
+# code C) et `rmm-agent-windows` (Rust pur, testé sous Linux). Il n'est pas vérifié par les étapes
+# « Check Windows » de la CI (pas de compilateur C pour MSVC sur les runners) : sa vérification de
+# compilation est la construction des binaires (`build/agent-windows/Dockerfile`).
+#
+# Hors Windows, le binaire compile à vide et sort en erreur : `cargo test --workspace` reste vert.
+#
+# Le binaire s'appelle `rmm-agent-windows` (le paquet `rmm-agent` a déjà un binaire `rmm-agent` dans
+# ce workspace) ; la chaîne de construction le livre sous le nom `rmm-agent.exe`.
+
+[[bin]]
+name = "rmm-agent-windows"
+path = "src/main.rs"
+
+[target.'cfg(windows)'.dependencies]
+async-trait = "0.1"
+ed25519-dalek = "2"
+rmm-agent = { path = "../agent" }
+rmm-agent-windows = { path = "../agent-windows" }
+rmm-protocol = { path = "../protocol" }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+zeroize = "1"
+
+[lints]
+workspace = true

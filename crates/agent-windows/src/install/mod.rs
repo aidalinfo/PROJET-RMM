@@ -1,0 +1,421 @@
+//! Ligne de commande de `rmm-agent.exe` et installation sur le poste.
+//!
+//! ```text
+//! rmm-agent.exe install --server-url wss://rmm.example.com:8443/agent --pin <sha256> \
+//!                       --enrollment-token-file <fichier | ->
+//! rmm-agent.exe uninstall [--purge]
+//! rmm-agent.exe run [--config <chemin>]
+//! rmm-agent.exe service            (lancé par le gestionnaire de services, jamais à la main)
+//! ```
+//!
+//! **Le jeton d'enrôlement n'est jamais un argument** (S11) : il se lit dans un fichier, ou sur
+//! l'entrée standard avec `-`. Une option qui le passerait en clair est refusée avec un message
+//! explicite.
+//!
+//! L'installeur écrit `C:\ProgramData\rmm\agent.toml` (répertoire réservé à `SYSTEM` et aux
+//! administrateurs), copie le binaire dans `C:\Program Files\rmm\`, enregistre le service et le
+//! démarre. Ce module décrit tout ce qui se calcule sans le système ; `native` exécute.
+
+#[cfg(windows)]
+mod native;
+
+use std::io::Read;
+use std::path::PathBuf;
+
+use zeroize::Zeroizing;
+
+#[cfg(windows)]
+pub use native::{InstallError, install, uninstall};
+
+/// Commande demandée.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Command {
+    /// Point d'entrée du gestionnaire de services.
+    Service,
+    /// Exécution au premier plan (diagnostic).
+    Run {
+        config: Option<PathBuf>,
+    },
+    Install(InstallOptions),
+    Uninstall {
+        purge: bool,
+    },
+    Help,
+}
+
+/// Options d'installation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstallOptions {
+    pub server_url: String,
+    pub pin: String,
+    pub token_source: TokenSource,
+}
+
+/// Provenance du jeton d'enrôlement.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TokenSource {
+    File(PathBuf),
+    Stdin,
+}
+
+/// Aide affichée par `help` et sur erreur.
+pub const USAGE: &str = "usage :
+  rmm-agent install --server-url <wss://…> --pin <empreinte SHA-256> --enrollment-token-file <fichier|->
+  rmm-agent uninstall [--purge]
+  rmm-agent run [--config <chemin>]
+  rmm-agent service        (réservé au gestionnaire de services)
+
+Le jeton d'enrôlement se lit dans un fichier ou sur l'entrée standard (-), jamais en argument.";
+
+/// Erreur de ligne de commande, affichée telle quelle avec l'aide.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct UsageError(pub String);
+
+fn usage(message: impl Into<String>) -> UsageError {
+    UsageError(message.into())
+}
+
+/// Options qui passeraient le jeton en clair : refusées (S11).
+const FORBIDDEN_TOKEN_OPTIONS: &[&str] = &["--enrollment-token", "--token", "-t"];
+
+/// Analyse les arguments (sans le nom du programme).
+pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Command, UsageError> {
+    let mut args = args.into_iter();
+    let Some(command) = args.next() else {
+        return Err(usage("commande attendue"));
+    };
+    let mut options = Options::default();
+    while let Some(arg) = args.next() {
+        let (name, inline) = match arg.split_once('=') {
+            Some((name, value)) if name.starts_with("--") => {
+                (name.to_owned(), Some(value.to_owned()))
+            }
+            _ => (arg.clone(), None),
+        };
+        if FORBIDDEN_TOKEN_OPTIONS.contains(&name.as_str()) {
+            return Err(usage(
+                "le jeton d'enrôlement ne se passe jamais en argument (il serait visible de tous \
+                 les comptes du poste) : utilisez --enrollment-token-file <fichier> ou \
+                 --enrollment-token-file - (entrée standard)",
+            ));
+        }
+        let mut value = || -> Result<String, UsageError> {
+            match &inline {
+                Some(value) => Ok(value.clone()),
+                None => args
+                    .next()
+                    .ok_or_else(|| usage(format!("{name} attend une valeur"))),
+            }
+        };
+        match name.as_str() {
+            "--server-url" => options.server_url = Some(value()?),
+            "--pin" => options.pin = Some(value()?),
+            "--enrollment-token-file" => options.token_file = Some(value()?),
+            "--config" => options.config = Some(PathBuf::from(value()?)),
+            "--purge" if inline.is_none() => options.purge = true,
+            "-h" | "--help" => return Ok(Command::Help),
+            other => return Err(usage(format!("argument inconnu : {other}"))),
+        }
+    }
+    options.into_command(&command)
+}
+
+#[derive(Default)]
+struct Options {
+    server_url: Option<String>,
+    pin: Option<String>,
+    token_file: Option<String>,
+    config: Option<PathBuf>,
+    purge: bool,
+}
+
+impl Options {
+    fn into_command(self, command: &str) -> Result<Command, UsageError> {
+        let unexpected = |what: &str| usage(format!("{what} : sans objet pour « {command} »"));
+        match command {
+            "help" | "-h" | "--help" => Ok(Command::Help),
+            "service" | "run" | "uninstall" => {
+                if self.server_url.is_some() || self.pin.is_some() || self.token_file.is_some() {
+                    return Err(unexpected("options d'installation"));
+                }
+                match command {
+                    "service" if self.config.is_none() && !self.purge => Ok(Command::Service),
+                    "run" if !self.purge => Ok(Command::Run {
+                        config: self.config,
+                    }),
+                    "uninstall" if self.config.is_none() => {
+                        Ok(Command::Uninstall { purge: self.purge })
+                    }
+                    _ => Err(unexpected("option")),
+                }
+            }
+            "install" => {
+                if self.config.is_some() || self.purge {
+                    return Err(unexpected("option"));
+                }
+                let server_url = self
+                    .server_url
+                    .ok_or_else(|| usage("--server-url est obligatoire"))?;
+                let pin = self.pin.ok_or_else(|| usage("--pin est obligatoire"))?;
+                let token_file = self
+                    .token_file
+                    .ok_or_else(|| usage("--enrollment-token-file est obligatoire"))?;
+                let token_source = if token_file == "-" {
+                    TokenSource::Stdin
+                } else {
+                    TokenSource::File(PathBuf::from(token_file))
+                };
+                Ok(Command::Install(InstallOptions {
+                    server_url,
+                    pin,
+                    token_source,
+                }))
+            }
+            other => Err(usage(format!("commande inconnue : {other}"))),
+        }
+    }
+}
+
+/// Erreur de validation d'une installation.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ConfigError {
+    #[error("l'URL du serveur doit commencer par wss:// (TLS obligatoire)")]
+    InsecureUrl,
+    #[error("l'URL du serveur contient un caractère interdit")]
+    InvalidUrl,
+    #[error("empreinte attendue : SHA-256 en hexadécimal (64 caractères, « : » tolérés)")]
+    InvalidPin,
+    #[error("jeton d'enrôlement vide")]
+    EmptyToken,
+    #[error(
+        "jeton d'enrôlement invalide (une seule ligne, sans caractère de contrôle, 4 Kio au plus)"
+    )]
+    InvalidToken,
+}
+
+/// Taille maximale du fichier de jeton.
+const MAX_TOKEN_BYTES: u64 = 4096;
+
+/// Lit le jeton (fichier ou entrée standard) : contenu sans les blancs de début et de fin.
+pub fn read_token(reader: impl Read) -> Result<Zeroizing<String>, ReadTokenError> {
+    let mut text = Zeroizing::new(String::new());
+    reader
+        .take(MAX_TOKEN_BYTES + 1)
+        .read_to_string(&mut text)
+        .map_err(|error| ReadTokenError::Io(error.to_string()))?;
+    if text.len() as u64 > MAX_TOKEN_BYTES {
+        return Err(ReadTokenError::Config(ConfigError::InvalidToken));
+    }
+    let token = Zeroizing::new(text.trim().to_owned());
+    validate_token(&token).map_err(ReadTokenError::Config)?;
+    Ok(token)
+}
+
+/// Lecture du jeton impossible.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ReadTokenError {
+    #[error("lecture du jeton : {0}")]
+    Io(String),
+    #[error(transparent)]
+    Config(ConfigError),
+}
+
+fn validate_token(token: &str) -> Result<(), ConfigError> {
+    if token.is_empty() {
+        return Err(ConfigError::EmptyToken);
+    }
+    if token.chars().any(char::is_control) {
+        return Err(ConfigError::InvalidToken);
+    }
+    Ok(())
+}
+
+/// Empreinte SHA-256 normalisée : 64 caractères hexadécimaux minuscules, sans `:`.
+pub fn normalize_pin(pin: &str) -> Result<String, ConfigError> {
+    let compact: String = pin.trim().chars().filter(|c| *c != ':').collect();
+    if compact.len() == 64 && compact.chars().all(|c| c.is_ascii_hexdigit()) {
+        Ok(compact.to_ascii_lowercase())
+    } else {
+        Err(ConfigError::InvalidPin)
+    }
+}
+
+/// Contenu de `agent.toml` (format lu par `rmm-agent`, `AgentConfig`). Le jeton y figure jusqu'au
+/// premier enrôlement réussi, après quoi l'agent l'efface du fichier.
+pub fn render_agent_config(
+    server_url: &str,
+    pin: &str,
+    token: &str,
+) -> Result<String, ConfigError> {
+    let url = server_url.trim();
+    let secure = url
+        .get(..6)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("wss://"));
+    if !secure {
+        return Err(ConfigError::InsecureUrl);
+    }
+    if url.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err(ConfigError::InvalidUrl);
+    }
+    let pin = normalize_pin(pin)?;
+    validate_token(token)?;
+    let mut document = toml_edit::DocumentMut::new();
+    document["server_url"] = toml_edit::value(url);
+    document["server_certificate_sha256"] = toml_edit::value(pin);
+    document["enrollment_token"] = toml_edit::value(token);
+    Ok(format!(
+        "# Écrit par « rmm-agent install ». Le jeton d'enrôlement est effacé de ce fichier par\n\
+         # l'agent dès le premier enrôlement réussi.\n{document}"
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PIN: &str = "AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01";
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    #[test]
+    fn l_installation_lit_ses_options() {
+        let command = parse_args(args(&[
+            "install",
+            "--server-url",
+            "wss://rmm.example.com:8443/agent",
+            "--pin",
+            PIN,
+            "--enrollment-token-file=C:\\jeton.txt",
+        ]))
+        .expect("commande");
+        assert_eq!(
+            command,
+            Command::Install(InstallOptions {
+                server_url: "wss://rmm.example.com:8443/agent".into(),
+                pin: PIN.into(),
+                token_source: TokenSource::File(PathBuf::from("C:\\jeton.txt")),
+            })
+        );
+        let command = parse_args(args(&[
+            "install",
+            "--enrollment-token-file",
+            "-",
+            "--pin",
+            PIN,
+            "--server-url",
+            "wss://x/agent",
+        ]))
+        .expect("commande");
+        assert!(matches!(
+            command,
+            Command::Install(InstallOptions {
+                token_source: TokenSource::Stdin,
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn le_jeton_en_argument_est_refuse() {
+        for forbidden in [
+            vec!["install", "--enrollment-token", "secret"],
+            vec!["install", "--enrollment-token=secret"],
+            vec!["install", "--token", "secret"],
+        ] {
+            let error = parse_args(args(&forbidden)).expect_err("refus");
+            assert!(error.0.contains("jamais en argument"), "{error}");
+            assert!(!error.0.contains("secret"));
+        }
+    }
+
+    #[test]
+    fn les_options_manquantes_ou_deplacees_sont_signalees() {
+        assert!(parse_args(args(&[])).is_err());
+        assert!(parse_args(args(&["install", "--pin", PIN])).is_err());
+        assert!(parse_args(args(&["install", "--server-url"])).is_err());
+        assert!(parse_args(args(&["run", "--pin", PIN])).is_err());
+        assert!(parse_args(args(&["service", "--purge"])).is_err());
+        assert!(parse_args(args(&["installer"])).is_err());
+        assert_eq!(parse_args(args(&["service"])), Ok(Command::Service));
+        assert_eq!(
+            parse_args(args(&["run", "--config", "D:\\a.toml"])),
+            Ok(Command::Run {
+                config: Some(PathBuf::from("D:\\a.toml"))
+            })
+        );
+        assert_eq!(
+            parse_args(args(&["uninstall", "--purge"])),
+            Ok(Command::Uninstall { purge: true })
+        );
+        assert_eq!(parse_args(args(&["help"])), Ok(Command::Help));
+        assert_eq!(parse_args(args(&["run", "--help"])), Ok(Command::Help));
+    }
+
+    #[test]
+    fn le_jeton_est_lu_sans_ses_blancs_et_borne() {
+        let token = read_token("  abc.DEF-123\r\n".as_bytes()).expect("jeton");
+        assert_eq!(token.as_str(), "abc.DEF-123");
+        assert_eq!(
+            read_token("\n\n".as_bytes()),
+            Err(ReadTokenError::Config(ConfigError::EmptyToken))
+        );
+        assert_eq!(
+            read_token("ab\ncd".as_bytes()),
+            Err(ReadTokenError::Config(ConfigError::InvalidToken))
+        );
+        let long = "a".repeat(5000);
+        assert_eq!(
+            read_token(long.as_bytes()),
+            Err(ReadTokenError::Config(ConfigError::InvalidToken))
+        );
+    }
+
+    #[test]
+    fn l_empreinte_est_normalisee() {
+        let with_colons = PIN
+            .as_bytes()
+            .chunks(2)
+            .map(|pair| std::str::from_utf8(pair).expect("ascii"))
+            .collect::<Vec<_>>()
+            .join(":");
+        assert_eq!(normalize_pin(&with_colons), Ok(PIN.to_ascii_lowercase()));
+        assert_eq!(normalize_pin("abcd"), Err(ConfigError::InvalidPin));
+        assert_eq!(normalize_pin(&"g".repeat(64)), Err(ConfigError::InvalidPin));
+    }
+
+    #[test]
+    fn la_configuration_ecrite_est_du_toml_valide_et_echappe() {
+        let token = "jeton\"avec\\caractères";
+        let text = render_agent_config("wss://rmm.example.com/agent", PIN, token).expect("toml");
+        let document: toml_edit::DocumentMut = text.parse().expect("relecture");
+        assert_eq!(
+            document["server_url"].as_str(),
+            Some("wss://rmm.example.com/agent")
+        );
+        assert_eq!(
+            document["server_certificate_sha256"].as_str(),
+            Some(PIN.to_ascii_lowercase().as_str())
+        );
+        assert_eq!(document["enrollment_token"].as_str(), Some(token));
+        assert!(text.starts_with("# Écrit par"));
+    }
+
+    #[test]
+    fn une_configuration_sans_tls_est_refusee() {
+        assert_eq!(
+            render_agent_config("ws://rmm/agent", PIN, "x"),
+            Err(ConfigError::InsecureUrl)
+        );
+        assert_eq!(
+            render_agent_config("wss://rmm/agent\nx = 1", PIN, "x"),
+            Err(ConfigError::InvalidUrl)
+        );
+        assert_eq!(
+            render_agent_config("wss://rmm/agent", PIN, ""),
+            Err(ConfigError::EmptyToken)
+        );
+    }
+}

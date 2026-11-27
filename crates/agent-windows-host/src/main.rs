@@ -1,0 +1,31 @@
+//! `rmm-agent.exe` : agent Windows (service `SYSTEM`, installeur, exécution au premier plan).
+//!
+//! ```text
+//! rmm-agent.exe install --server-url <wss://…> --pin <sha256> --enrollment-token-file <fichier|->
+//! rmm-agent.exe uninstall [--purge]
+//! rmm-agent.exe run [--config <chemin>]
+//! rmm-agent.exe service
+//! ```
+//!
+//! Toute la logique est dans `rmm-agent` (protocole, connexion, répartition) et dans
+//! `rmm-agent-windows` (système) ; ce binaire les assemble.
+
+#[cfg(windows)]
+mod app;
+#[cfg(windows)]
+mod keystore;
+#[cfg(windows)]
+mod platform;
+
+#[cfg(windows)]
+fn main() -> std::process::ExitCode {
+    app::main()
+}
+
+#[cfg(not(windows))]
+fn main() -> std::process::ExitCode {
+    eprintln!(
+        "rmm-agent-windows : binaire réservé à Windows (l'agent des autres systèmes est rmm-agent)"
+    );
+    std::process::ExitCode::FAILURE
+}

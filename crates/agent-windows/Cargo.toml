@@ -1,26 +1,53 @@
 [package]
 name = "rmm-agent-windows"
-description = "Implémentation Windows de l'agent : lecture des journaux d'événements (EvtQuery)"
+description = "Couche système Windows de l'agent : service, inventaire, exécution, clés DPAPI, journaux d'événements"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+# Rust pur uniquement : ce crate est vérifié pour les cibles Windows en CI (`cargo clippy --target
+# *-pc-windows-msvc`) sans compilateur C ni éditeur de liens. Aucune dépendance, même de test, vers
+# `rmm-agent`, qui tire `ring` : la colle avec le cœur de l'agent est dans `crates/agent-windows-host`.
+
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["std", "serde"] }
+rmm-protocol = { path = "../protocol" }
 roxmltree = "0.21.2"
 serde = { version = "1.0.229", features = ["derive"] }
 thiserror = "2.0.21"
+time = { version = "0.3.55", features = ["std", "macros"] }
+toml_edit = "0.22.27"
+tracing = "0.1.41"
+zeroize = "1.9.2"
 
 # API Windows : D1 tranché en faveur d'EvtQuery (docs/adr/0001-journaux-evenements-evtquery.md).
-# `Win32_Security` est requis par `EvtFormatMessage` (paramètre `EVT_VARIANT`).
+# Une feature par module du crate `windows` réellement utilisé ; `Win32_Security` conditionne aussi
+# `EvtFormatMessage`, `CreateProcessW`, `CreatePipe`, `CreateFileW` et `CreateJobObjectW`.
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62.2", features = [
   "Win32_Foundation",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_NetworkManagement_Ndis",
+  "Win32_NetworkManagement_NetManagement",
+  "Win32_Networking_WinSock",
   "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_Security_Cryptography",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_Environment",
   "Win32_System_EventLog",
+  "Win32_System_JobObjects",
+  "Win32_System_Pipes",
+  "Win32_System_Registry",
+  "Win32_System_RemoteDesktop",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
 ] }
+# Gestionnaire de services (SCM) : Rust pur, au-dessus de `windows-sys`.
+windows-service = "0.8.1"
 
 [dev-dependencies]
 serde_json = "1.0.154"
