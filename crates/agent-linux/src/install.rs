@@ -64,7 +64,8 @@ pub enum Command {
 pub struct InstallOptions {
     pub server_url: String,
     pub pin: String,
-    pub token_source: TokenSource,
+    /// Jeton d'enrôlement : absent pour une réinstallation qui garde l'identité de l'agent.
+    pub token_source: Option<TokenSource>,
     /// Activer et démarrer le service systemd (défaut) ; `--no-start` pour préparer une image.
     pub start: bool,
 }
@@ -78,13 +79,14 @@ pub enum TokenSource {
 
 /// Aide affichée par `--help` et sur erreur.
 pub const USAGE: &str = "usage :
-  rmm-agent install --server-url <wss://…> --pin <empreinte SHA-256> --enrollment-token-file <fichier|-> [--no-start]
+  rmm-agent install --server-url <wss://…> --pin <empreinte SHA-256> [--enrollment-token-file <fichier|->] [--no-start]
   rmm-agent uninstall [--purge]
   rmm-agent run [--config <chemin>]
   rmm-agent inventory
   rmm-agent install-package --file <paquet.deb|paquet.rpm> --sha256 <empreinte>
 
 Le jeton d'enrôlement se lit dans un fichier ou sur l'entrée standard (-), jamais en argument.
+Il est obligatoire, sauf pour réinstaller un agent dont l'identité a été gardée (uninstall sans --purge).
 install, uninstall et install-package demandent les droits de root.";
 
 /// Erreur de ligne de commande, affichée telle quelle avec l'aide.
@@ -172,14 +174,14 @@ impl Options {
                     .server_url
                     .ok_or_else(|| usage("--server-url est obligatoire"))?;
                 let pin = self.pin.ok_or_else(|| usage("--pin est obligatoire"))?;
-                let token_file = self
-                    .token_file
-                    .ok_or_else(|| usage("--enrollment-token-file est obligatoire"))?;
-                let token_source = if token_file == "-" {
-                    TokenSource::Stdin
-                } else {
-                    TokenSource::File(PathBuf::from(token_file))
-                };
+                // Facultatif ici : obligatoire seulement sans identité gardée (`require_token`).
+                let token_source = self.token_file.map(|token_file| {
+                    if token_file == "-" {
+                        TokenSource::Stdin
+                    } else {
+                        TokenSource::File(PathBuf::from(token_file))
+                    }
+                });
                 Ok(Command::Install(InstallOptions {
                     server_url,
                     pin,
@@ -243,6 +245,34 @@ pub enum ConfigError {
         "jeton d'enrôlement invalide (une seule ligne, sans caractère de contrôle, 4 Kio au plus)"
     )]
     InvalidToken,
+    #[error(
+        "--enrollment-token-file est obligatoire : aucune identité d'agent gardée sur ce poste \
+         (première installation, ou désinstallation avec --purge)"
+    )]
+    TokenRequired,
+}
+
+/// Jeton à lire pour cette installation. Obligatoire sans identité gardée ; facultatif avec
+/// (clé de l'agent et clé du serveur présentes) : le serveur reconnaît la clé de l'agent et
+/// n'utilise pas de jeton.
+pub fn require_token(
+    source: Option<&TokenSource>,
+    identity_kept: bool,
+) -> Result<Option<&TokenSource>, ConfigError> {
+    match (source, identity_kept) {
+        (Some(source), _) => Ok(Some(source)),
+        (None, true) => Ok(None),
+        (None, false) => Err(ConfigError::TokenRequired),
+    }
+}
+
+/// Fichier de la clé de l'agent dans le répertoire d'état.
+const IDENTITY_KEY_FILE: &str = "agent.key";
+
+/// Vrai si `state_dir` garde une identité complète : clé de l'agent (`agent_key_file`) et clé
+/// publique du serveur (`server.pub`), laissées par une désinstallation sans `--purge`.
+pub fn identity_kept(state_dir: &std::path::Path, agent_key_file: &str) -> bool {
+    state_dir.join(agent_key_file).is_file() && state_dir.join("server.pub").is_file()
 }
 
 /// Taille maximale du fichier de jeton.
@@ -297,7 +327,7 @@ pub fn normalize_pin(pin: &str) -> Result<String, ConfigError> {
 pub fn render_agent_config(
     server_url: &str,
     pin: &str,
-    token: &str,
+    token: Option<&str>,
     state_dir: &Path,
 ) -> Result<String, ConfigError> {
     let url = server_url.trim();
@@ -311,11 +341,15 @@ pub fn render_agent_config(
         return Err(ConfigError::InvalidUrl);
     }
     let pin = normalize_pin(pin)?;
-    validate_token(token)?;
+    if let Some(token) = token {
+        validate_token(token)?;
+    }
     let mut document = toml_edit::DocumentMut::new();
     document["server_url"] = toml_edit::value(url);
     document["server_certificate_sha256"] = toml_edit::value(pin);
-    document["enrollment_token"] = toml_edit::value(token);
+    if let Some(token) = token {
+        document["enrollment_token"] = toml_edit::value(token);
+    }
     document["state_dir"] = toml_edit::value(state_dir.to_string_lossy().into_owned());
     Ok(format!(
         "# Écrit par « rmm-agent install ». Le jeton d'enrôlement est effacé de ce fichier par\n\
@@ -444,18 +478,20 @@ pub fn install(
     layout: &Layout,
     services: &dyn ServiceManager,
 ) -> Result<ServiceState, InstallError> {
-    let token = match &options.token_source {
-        TokenSource::File(path) => {
+    let kept = identity_kept(&layout.state_dir, IDENTITY_KEY_FILE);
+    let token = match require_token(options.token_source.as_ref(), kept)? {
+        Some(TokenSource::File(path)) => {
             let file = std::fs::File::open(path)
                 .map_err(|error| InstallError::TokenFile(path.clone(), error.to_string()))?;
-            read_token(file)?
+            Some(read_token(file)?)
         }
-        TokenSource::Stdin => read_token(io::stdin().lock())?,
+        Some(TokenSource::Stdin) => Some(read_token(io::stdin().lock())?),
+        None => None,
     };
     let config = Zeroizing::new(render_agent_config(
         &options.server_url,
         &options.pin,
-        &token,
+        token.as_ref().map(|token| token.as_str()),
         &layout.state_dir,
     )?);
     if layout.config_path.exists() {
@@ -560,6 +596,42 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn le_jeton_n_est_facultatif_qu_avec_une_identite_gardee() {
+        let stdin = TokenSource::Stdin;
+        assert_eq!(require_token(Some(&stdin), false), Ok(Some(&stdin)));
+        assert_eq!(require_token(Some(&stdin), true), Ok(Some(&stdin)));
+        assert_eq!(require_token(None, true), Ok(None));
+        let error = require_token(None, false).expect_err("jeton exigé");
+        assert_eq!(error, ConfigError::TokenRequired);
+        assert!(
+            error
+                .to_string()
+                .contains("--enrollment-token-file est obligatoire")
+        );
+        assert!(error.to_string().contains("--purge"));
+    }
+
+    #[test]
+    fn l_identite_gardee_exige_les_deux_cles() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        assert!(!identity_kept(dir.path(), "agent.key"));
+        std::fs::write(dir.path().join("agent.key"), [1u8; 32]).expect("clé");
+        assert!(!identity_kept(dir.path(), "agent.key"), "server.pub manque");
+        std::fs::write(dir.path().join("server.pub"), [2u8; 32]).expect("clé du serveur");
+        assert!(identity_kept(dir.path(), "agent.key"));
+        assert!(!identity_kept(&dir.path().join("absent"), "agent.key"));
+    }
+
+    #[test]
+    fn sans_jeton_la_configuration_n_a_pas_de_cle_enrollment_token() {
+        let text =
+            render_agent_config("wss://rmm/agent", PIN, None, Path::new("/s")).expect("toml");
+        let document: toml_edit::DocumentMut = text.parse().expect("relecture");
+        assert!(document.get("enrollment_token").is_none(), "{text}");
+        assert_eq!(document["server_url"].as_str(), Some("wss://rmm/agent"));
+    }
+
     const PIN: &str = "AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01";
 
     fn args(list: &[&str]) -> Vec<String> {
@@ -582,7 +654,7 @@ mod tests {
             Command::Install(InstallOptions {
                 server_url: "wss://rmm.example.com:8443/agent".into(),
                 pin: PIN.into(),
-                token_source: TokenSource::File(PathBuf::from("/root/jeton.txt")),
+                token_source: Some(TokenSource::File(PathBuf::from("/root/jeton.txt"))),
                 start: true,
             })
         );
@@ -600,7 +672,7 @@ mod tests {
         assert!(matches!(
             command,
             Command::Install(InstallOptions {
-                token_source: TokenSource::Stdin,
+                token_source: Some(TokenSource::Stdin),
                 start: false,
                 ..
             })
@@ -700,7 +772,7 @@ mod tests {
         let text = render_agent_config(
             "wss://rmm.example.com/agent",
             PIN,
-            token,
+            Some(token),
             Path::new(STATE_DIR),
         )
         .expect("toml");
@@ -716,15 +788,15 @@ mod tests {
         assert_eq!(document["enrollment_token"].as_str(), Some(token));
         assert_eq!(document["state_dir"].as_str(), Some("/var/lib/rmm-agent"));
         assert_eq!(
-            render_agent_config("ws://rmm/agent", PIN, "x", Path::new("/s")),
+            render_agent_config("ws://rmm/agent", PIN, Some("x"), Path::new("/s")),
             Err(ConfigError::InsecureUrl)
         );
         assert_eq!(
-            render_agent_config("wss://rmm/agent\nx = 1", PIN, "x", Path::new("/s")),
+            render_agent_config("wss://rmm/agent\nx = 1", PIN, Some("x"), Path::new("/s")),
             Err(ConfigError::InvalidUrl)
         );
         assert_eq!(
-            render_agent_config("wss://rmm/agent", "abcd", "x", Path::new("/s")),
+            render_agent_config("wss://rmm/agent", "abcd", Some("x"), Path::new("/s")),
             Err(ConfigError::InvalidPin)
         );
     }
@@ -770,7 +842,7 @@ mod tests {
         let options = InstallOptions {
             server_url: "wss://rmm.example.com/agent".into(),
             pin: PIN.into(),
-            token_source: TokenSource::File(token_file),
+            token_source: Some(TokenSource::File(token_file)),
             start: true,
         };
         let systemd = FakeSystemd {
@@ -808,6 +880,44 @@ mod tests {
     }
 
     #[test]
+    fn une_reinstallation_qui_garde_l_identite_se_passe_de_jeton() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let layout = Layout {
+            config_path: dir.path().join("etc/agent.toml"),
+            state_dir: dir.path().join("etat"),
+        };
+        let mut options = InstallOptions {
+            server_url: "wss://rmm/agent".into(),
+            pin: PIN.into(),
+            token_source: None,
+            start: false,
+        };
+        // Première installation : le jeton est exigé, rien n'est écrit.
+        assert!(matches!(
+            install(&options, &layout, &FakeSystemd::default()),
+            Err(InstallError::Config(ConfigError::TokenRequired))
+        ));
+        assert!(!layout.config_path.exists());
+
+        // Identité gardée par un « uninstall » sans --purge : installation sans jeton.
+        std::fs::create_dir_all(&layout.state_dir).expect("état");
+        std::fs::write(layout.state_dir.join("agent.key"), [7u8; 32]).expect("clé");
+        std::fs::write(layout.state_dir.join("server.pub"), [8u8; 32]).expect("clé du serveur");
+        install(&options, &layout, &FakeSystemd::default()).expect("réinstallation");
+        let text = std::fs::read_to_string(&layout.config_path).expect("lecture");
+        assert!(!text.contains("enrollment_token"), "{text}");
+
+        // Un jeton fourni quand même est écrit (sans effet pour une clé connue du serveur).
+        std::fs::remove_file(&layout.config_path).expect("suppression");
+        let token_file = dir.path().join("jeton");
+        std::fs::write(&token_file, "jeton-42\n").expect("jeton");
+        options.token_source = Some(TokenSource::File(token_file));
+        install(&options, &layout, &FakeSystemd::default()).expect("réinstallation");
+        let text = std::fs::read_to_string(&layout.config_path).expect("lecture");
+        assert!(text.contains("jeton-42"), "{text}");
+    }
+
+    #[test]
     fn sans_systemd_ou_avec_no_start_le_service_n_est_pas_demarre() {
         let dir = tempfile::tempdir().expect("répertoire");
         let token_file = dir.path().join("jeton");
@@ -819,7 +929,7 @@ mod tests {
         let mut options = InstallOptions {
             server_url: "wss://rmm/agent".into(),
             pin: PIN.into(),
-            token_source: TokenSource::File(token_file),
+            token_source: Some(TokenSource::File(token_file)),
             start: true,
         };
         let no_systemd = FakeSystemd::default();
@@ -852,7 +962,7 @@ mod tests {
         let options = InstallOptions {
             server_url: "ws://rmm/agent".into(),
             pin: PIN.into(),
-            token_source: TokenSource::File(token_file),
+            token_source: Some(TokenSource::File(token_file)),
             start: true,
         };
         assert!(matches!(

@@ -1,6 +1,7 @@
 //! Commandes du binaire : service, premier plan, installation, désinstallation.
 
 use std::fs::OpenOptions;
+use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
@@ -203,9 +204,14 @@ fn env_filter() -> tracing_subscriber::EnvFilter {
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"))
 }
 
+/// Journal des commandes lancées à la main : sur la sortie d'erreur (la sortie standard garde le
+/// bilan de la commande), en couleurs seulement dans un terminal (pas de codes ANSI dans un
+/// fichier, un tube ou un script de déploiement).
 fn init_console_logging() {
     tracing_subscriber::fmt()
         .with_env_filter(env_filter())
+        .with_writer(std::io::stderr)
+        .with_ansi(std::io::stderr().is_terminal())
         .init();
 }
 

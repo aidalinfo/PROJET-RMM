@@ -10,8 +10,8 @@ use windows::Win32::Storage::FileSystem::{MOVEFILE_DELAY_UNTIL_REBOOT, MoveFileE
 use windows::core::{HSTRING, PCWSTR};
 
 use super::{
-    ConfigError, InstallOptions, ReadTokenError, TokenSource, Uninstalled, read_token,
-    removal_deferrable, render_agent_config,
+    ConfigError, InstallOptions, ReadTokenError, TokenSource, Uninstalled, identity_kept,
+    read_token, removal_deferrable, render_agent_config, require_token,
 };
 use crate::service::{self, ServiceError};
 use crate::{DATA_DIR, EXECUTABLE_NAME, INSTALL_DIR, SystemError, acl};
@@ -44,18 +44,20 @@ fn io_error(what: &'static str, path: &Path) -> impl FnOnce(io::Error) -> Instal
 
 /// Installe l'agent et démarre le service ; rend le chemin du binaire installé.
 pub fn install(options: &InstallOptions) -> Result<PathBuf, InstallError> {
-    let token = match &options.token_source {
-        TokenSource::File(path) => {
+    let kept = identity_kept(Path::new(DATA_DIR), crate::keystore::AGENT_KEY_FILE);
+    let token = match require_token(options.token_source.as_ref(), kept)? {
+        Some(TokenSource::File(path)) => {
             let file =
                 std::fs::File::open(path).map_err(io_error("lecture du fichier de jeton", path))?;
-            read_token(file)?
+            Some(read_token(file)?)
         }
-        TokenSource::Stdin => read_token(io::stdin().lock())?,
+        Some(TokenSource::Stdin) => Some(read_token(io::stdin().lock())?),
+        None => None,
     };
     let config = Zeroizing::new(render_agent_config(
         &options.server_url,
         &options.pin,
-        &token,
+        token.as_ref().map(|token| token.as_str()),
     )?);
     if service::is_installed()? {
         return Err(ServiceError::AlreadyInstalled.into());
