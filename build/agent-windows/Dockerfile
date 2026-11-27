@@ -55,13 +55,24 @@ COPY crates ./crates
 RUN cargo fetch --locked
 
 ARG TARGETS="x86_64-pc-windows-msvc aarch64-pc-windows-msvc"
+# CRT liée statiquement : un Windows vierge n'a pas VCRUNTIME140.dll (le binaire sortait en
+# 0xC0000135 STATUS_DLL_NOT_FOUND). L'agent est un fichier unique, sans dépendance d'exécution
+# (CDC §4.1, §9.2). La boucle refuse ensuite tout binaire qui importerait encore la CRT.
+ENV CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static" \
+    CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static"
 RUN set -eu; \
     for target in ${TARGETS}; do \
       start=$(date +%s); \
       cargo xwin build --release --locked -p rmm-agent-windows-host --target "${target}"; \
       echo "compilation ${target} : $(( $(date +%s) - start )) s"; \
+      exe="target/${target}/release/rmm-agent-windows.exe"; \
+      llvm-readobj --coff-imports "${exe}" | sed -n 's/^ *Name: //p' | sort -u > "/tmp/imports-${target}"; \
+      echo "DLL importées (${target}) :"; cat "/tmp/imports-${target}"; \
+      if grep -iqE '^(vcruntime|msvcp|ucrtbase|api-ms-win-crt-)' "/tmp/imports-${target}"; then \
+        echo "${exe} dépend encore de la CRT redistribuable : refusé" >&2; exit 1; \
+      fi; \
       mkdir -p "/out/${target}"; \
-      cp "target/${target}/release/rmm-agent-windows.exe" "/out/${target}/rmm-agent.exe"; \
+      cp "${exe}" "/out/${target}/rmm-agent.exe"; \
     done
 
 # Signature (lot 8, reportée) : point d'accroche, DÉSACTIVÉ par défaut. SIGN_COMMAND reçoit le
