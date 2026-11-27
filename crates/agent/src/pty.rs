@@ -22,6 +22,7 @@ use tokio::process::Command;
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 
+use crate::exec::unix::RunAs;
 use crate::relay::{TerminalInput, TerminalProcess};
 
 /// Taille des lectures du maître, donc taille maximale d'une trame de sortie.
@@ -63,14 +64,28 @@ fn set_cloexec(fd: &OwnedFd) -> io::Result<()> {
 /// Lance `shell` dans un nouveau pseudo-terminal de `cols` × `rows`, avec l'environnement de
 /// l'agent et `TERM=xterm-256color`.
 pub fn spawn(shell: &Path, cols: u16, rows: u16) -> io::Result<TerminalProcess> {
+    spawn_as(shell, cols, rows, None)
+}
+
+/// Comme [`spawn`] ; avec `run_as`, le shell tourne sous ce compte, avec son environnement (et
+/// `TERM`), et l'esclave du terminal lui est donné (comme le fait `login`). Le terminal de contrôle
+/// est pris avant le changement de compte.
+pub fn spawn_as(
+    shell: &Path,
+    cols: u16,
+    rows: u16,
+    run_as: Option<&RunAs>,
+) -> io::Result<TerminalProcess> {
     let pty = openpty(Some(&winsize(cols, rows)), None).map_err(io::Error::from)?;
     let master = pty.master;
     let slave = pty.slave;
     set_cloexec(&master)?;
+    if let Some(run_as) = run_as {
+        give_terminal(&slave, run_as.uid);
+    }
 
     let mut command = Command::new(shell);
     command
-        .env("TERM", "xterm-256color")
         .stdin(Stdio::from(slave.try_clone()?))
         .stdout(Stdio::from(slave.try_clone()?))
         .stderr(Stdio::from(slave))
@@ -93,6 +108,11 @@ pub fn spawn(shell: &Path, cols: u16, rows: u16) -> io::Result<TerminalProcess> 
     unsafe {
         command.pre_exec(detach);
     }
+    // Après `detach` : environnement du compte, puis changement d'identité dans l'enfant.
+    if let Some(run_as) = run_as {
+        run_as.apply(&mut command)?;
+    }
+    command.env("TERM", "xterm-256color");
     let mut child = command.spawn()?;
     // Les copies de l'esclave tenues par `command` se ferment ici : seule celle du shell reste, et
     // la lecture du maître voit la fin du terminal quand le shell et ses enfants sont partis.
@@ -140,6 +160,24 @@ pub fn spawn(shell: &Path, cols: u16, rows: u16) -> io::Result<TerminalProcess> 
         exit,
         kill,
     })
+}
+
+/// Donne l'esclave du terminal au compte `uid` (comme `login`) : `tty`, `mesg` et les programmes
+/// qui rouvrent leur terminal fonctionnent. Sans effet hors root ; un échec n'empêche pas le shell
+/// de tourner (il garde les descripteurs ouverts), il est journalisé.
+fn give_terminal(slave: &OwnedFd, uid: u32) {
+    // SAFETY : `geteuid` n'a pas de précondition.
+    if unsafe { libc::geteuid() } != 0 {
+        return;
+    }
+    // SAFETY : `slave` est un descripteur ouvert ; `gid_t::MAX` (-1) laisse le groupe inchangé.
+    if unsafe { libc::fchown(slave.as_raw_fd(), uid, libc::gid_t::MAX) } == -1 {
+        tracing::warn!(
+            error = %io::Error::last_os_error(),
+            uid,
+            "terminal non attribué à l'utilisateur"
+        );
+    }
 }
 
 /// Tue tous les processus de la session `sid` (le shell en est le chef). Plusieurs passes : un
@@ -265,6 +303,7 @@ fn write_loop(mut writer: File, mut input: mpsc::Receiver<TerminalInput>) {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
     use std::time::Duration;
 
     use super::*;
@@ -353,6 +392,38 @@ mod tests {
             .expect("fin du shell")
             .expect("code");
         assert_eq!(code, Some(7));
+    }
+
+    #[tokio::test]
+    async fn un_terminal_sous_un_compte_n_herite_que_son_environnement() {
+        // SAFETY : `getuid` et `getgid` n'ont pas de précondition.
+        let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
+        let run_as = RunAs {
+            uid,
+            gid,
+            groups: vec![gid],
+            env: vec![
+                ("MARQUE".into(), "session".into()),
+                ("PATH".into(), "/usr/bin:/bin".into()),
+            ],
+            cwd: PathBuf::from("/"),
+        };
+        let mut process = spawn_as(Path::new("/bin/sh"), 80, 24, Some(&run_as)).expect("terminal");
+        send(
+            &process,
+            "echo \"r=$(id -u):$MARQUE:$TERM:$(pwd):${HOME-x}=\"; exit 3\n",
+        )
+        .await;
+        read_until(
+            &mut process,
+            &format!("r={uid}:session:xterm-256color:/:x="),
+        )
+        .await;
+        let code = tokio::time::timeout(Duration::from_secs(10), &mut process.exit)
+            .await
+            .expect("fin du shell")
+            .expect("code");
+        assert_eq!(code, Some(3));
     }
 
     // Vérification par `/proc` : Linux seulement (sous macOS, à jouer sur un Mac, voir

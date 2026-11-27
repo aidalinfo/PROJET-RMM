@@ -39,6 +39,9 @@ pub struct Launcher {
     /// Compte (uid, gid) qui reçoit le fichier du script (0600) : celui qui doit le lire, quand
     /// l'enveloppe change de compte.
     pub script_owner: Option<(u32, u32)>,
+    /// Changement de compte fait par l'agent lui-même, sans enveloppe (Linux, contexte
+    /// `LoggedOnUser`).
+    pub run_as: Option<RunAs>,
 }
 
 impl Launcher {
@@ -48,8 +51,104 @@ impl Launcher {
             program: interpreter.to_owned(),
             args: Vec::new(),
             script_owner: None,
+            run_as: None,
         }
     }
+
+    /// L'interpréteur, lancé sous le compte de `run_as` (qui reçoit aussi le fichier du script).
+    pub fn as_user(interpreter: &Path, run_as: RunAs) -> Self {
+        Self {
+            program: interpreter.to_owned(),
+            args: Vec::new(),
+            script_owner: Some((run_as.uid, run_as.gid)),
+            run_as: Some(run_as),
+        }
+    }
+}
+
+/// Nombre de groupes attendu par `setgroups` (`size_t` sous Linux, `int` ailleurs).
+#[cfg(target_os = "linux")]
+type GroupCount = libc::size_t;
+#[cfg(not(target_os = "linux"))]
+type GroupCount = libc::c_int;
+
+#[cfg(target_os = "linux")]
+fn group_count(count: usize) -> io::Result<GroupCount> {
+    Ok(count)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn group_count(count: usize) -> io::Result<GroupCount> {
+    GroupCount::try_from(count).map_err(|_| io::Error::other("trop de groupes complémentaires"))
+}
+
+/// Compte sous lequel l'agent (root) lance un processus : identité complète (uid, gid, groupes
+/// complémentaires) et **environnement complet** — celui du service n'est pas hérité.
+///
+/// Le changement d'identité se fait dans l'enfant, entre `fork` et `exec`, dans cet ordre :
+/// `setgroups`, `setgid`, `setuid` (après `setuid`, les deux autres seraient refusés). Il n'utilise
+/// pas `Command::uid`/`gid` de la bibliothèque standard : elle les applique **avant** les fonctions
+/// `pre_exec`, ce qui interdirait de poser les groupes et, pour le terminal, de prendre le terminal
+/// de contrôle en root. Un échec fait échouer le lancement : jamais de repli sur root.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunAs {
+    pub uid: u32,
+    pub gid: u32,
+    /// Groupes complémentaires (groupe principal compris).
+    pub groups: Vec<u32>,
+    pub env: Vec<(OsString, OsString)>,
+    /// Répertoire de travail.
+    pub cwd: PathBuf,
+}
+
+impl RunAs {
+    /// Prépare `command` : environnement remplacé, répertoire de travail, changement d'identité
+    /// dans l'enfant (après les `pre_exec` déjà posés).
+    pub fn apply(&self, command: &mut Command) -> io::Result<()> {
+        let groups: Vec<libc::gid_t> = self.groups.clone();
+        let count = group_count(groups.len())?;
+        let (uid, gid) = (self.uid, self.gid);
+        command
+            .env_clear()
+            .envs(self.env.iter().cloned())
+            .current_dir(&self.cwd);
+        let switch = move || -> io::Result<()> { switch_identity(uid, gid, &groups, count) };
+        // SAFETY : `switch_identity` n'appelle que `getuid`, `getgid`, `setgroups`, `setgid` et
+        // `setuid`, sûrs entre `fork` et `exec` ; le tableau des groupes est alloué avant `fork`
+        // et seulement lu ici.
+        unsafe {
+            command.pre_exec(switch);
+        }
+        Ok(())
+    }
+}
+
+/// Prend l'identité (`uid`, `gid`, `groups`) dans l'enfant. Sans effet si le processus l'a déjà
+/// (tests, qui ne tournent pas en root).
+fn switch_identity(
+    uid: u32,
+    gid: u32,
+    groups: &[libc::gid_t],
+    count: GroupCount,
+) -> io::Result<()> {
+    // SAFETY : `getuid` et `getgid` n'ont pas de précondition.
+    let (current_uid, current_gid) = unsafe { (libc::getuid(), libc::getgid()) };
+    if current_uid == uid && current_gid == gid {
+        return Ok(());
+    }
+    // SAFETY : `groups` pointe sur `count` identifiants valables pendant l'appel.
+    if unsafe { libc::setgroups(count, groups.as_ptr()) } == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY : appels sans précondition ; le résultat est vérifié.
+    if unsafe { libc::setgid(gid) } == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY : idem.
+    if unsafe { libc::setuid(uid) } == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 /// Exécute `order.script` avec `interpreter` (ex. `/bin/sh`), dans le contexte du service.
@@ -91,6 +190,12 @@ pub async fn run_script_with(
         .stderr(Stdio::piped())
         .kill_on_drop(true)
         .process_group(0);
+    if let Some(run_as) = &launcher.run_as
+        && let Err(error) = run_as.apply(&mut command)
+    {
+        let reason = format!("changement de compte impossible : {error}");
+        return finish(output, CommandStatus::Failed { reason });
+    }
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(error) => {
@@ -312,6 +417,7 @@ mod tests {
             program: PathBuf::from("/usr/bin/env"),
             args: vec!["ENVELOPPE=oui".into(), "/bin/sh".into()],
             script_owner: Some((uid, gid)),
+            run_as: None,
         };
         let (outbox, mut messages) = crate::Outbox::channel();
         let context = CommandContext {
@@ -327,6 +433,106 @@ mod tests {
             }
         }
         assert_eq!(text, format!("oui : script lu par {uid}\n"));
+    }
+
+    fn current_ids() -> (u32, u32) {
+        // SAFETY : `getuid` et `getgid` n'ont pas de précondition.
+        unsafe { (libc::getuid(), libc::getgid()) }
+    }
+
+    async fn run_with(launcher: &Launcher, script: &str) -> (CommandStatus, String) {
+        use rmm_protocol::command::{ExecContext, Shell};
+        use rmm_protocol::ids::JobId;
+        use rmm_protocol::messages::AgentMessage;
+
+        let order = RunCommand {
+            job_id: JobId::new_random(),
+            shell: Shell::Sh,
+            context: ExecContext::LoggedOnUser,
+            script: script.into(),
+            timeout_secs: 30,
+            max_output_bytes: 4096,
+        };
+        let (outbox, mut messages) = crate::Outbox::channel();
+        let context = CommandContext {
+            output: crate::exec::OutputSink::new(outbox, order.job_id, order.max_output_bytes),
+            cancel: tokio_util::sync::CancellationToken::new(),
+        };
+        let finished = run_script_with(&order, launcher, context).await;
+        let mut text = String::new();
+        while let Ok(message) = messages.try_recv() {
+            if let AgentMessage::CommandOutput(chunk) = message {
+                text.push_str(&chunk.data);
+            }
+        }
+        (finished.status, text)
+    }
+
+    #[tokio::test]
+    async fn un_compte_cible_recoit_son_seul_environnement_et_son_repertoire() {
+        let (uid, gid) = current_ids();
+        let cwd = tempfile::tempdir().expect("répertoire");
+        let run_as = RunAs {
+            uid,
+            gid,
+            groups: vec![gid],
+            env: vec![
+                ("MARQUE".into(), "oui".into()),
+                ("PATH".into(), "/usr/bin:/bin".into()),
+            ],
+            cwd: cwd.path().to_owned(),
+        };
+        let launcher = Launcher::as_user(Path::new("/bin/sh"), run_as);
+        let (status, text) = run_with(
+            &launcher,
+            "echo \"$(id -u):$MARQUE:$(pwd):${HOME-sans-home}:${CARGO-sans-cargo}\"",
+        )
+        .await;
+        assert_eq!(status, CommandStatus::Completed { exit_code: 0 }, "{text}");
+        // L'environnement du service (HOME, variables de cargo) n'est pas hérité.
+        assert_eq!(
+            text,
+            format!(
+                "{uid}:oui:{}:sans-home:sans-cargo\n",
+                cwd.path().canonicalize().expect("chemin").display()
+            )
+        );
+    }
+
+    #[tokio::test]
+    async fn un_changement_de_compte_impossible_echoue_sans_repli() {
+        let (uid, _) = current_ids();
+        // Hors root, prendre l'identité de root est refusé par le noyau (EPERM) : le lancement
+        // échoue, le script ne tourne pas sous le compte du service. En root (image de
+        // construction), le compte `nobody` (65534) est pris pour de bon.
+        let target = if uid == 0 { 65_534 } else { 0 };
+        let run_as = RunAs {
+            uid: target,
+            gid: target,
+            groups: vec![target],
+            env: vec![("PATH".into(), "/usr/bin:/bin".into())],
+            cwd: PathBuf::from("/"),
+        };
+        let mut launcher = Launcher::as_user(Path::new("/bin/sh"), run_as);
+        if uid != 0 {
+            // Le fichier du script reste au compte courant (le donner à root serait refusé avant
+            // même le lancement) : c'est le changement d'identité dans l'enfant qui est éprouvé.
+            launcher.script_owner = None;
+        }
+        let (status, text) = run_with(&launcher, "id -u").await;
+        if uid == 0 {
+            assert_eq!(status, CommandStatus::Completed { exit_code: 0 });
+            assert_eq!(text, "65534\n");
+        } else {
+            let CommandStatus::Failed { reason } = status else {
+                panic!("échec attendu : {status:?} ({text})");
+            };
+            assert!(
+                reason.contains("lancement de /bin/sh impossible"),
+                "{reason}"
+            );
+            assert!(text.is_empty(), "rien n'a tourné : {text}");
+        }
     }
 
     #[test]

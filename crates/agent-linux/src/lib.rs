@@ -9,6 +9,9 @@
 //!   SHA-256 vérifiées **avant** toute exécution, délai, journal borné ;
 //! - [`install`] : ligne de commande du binaire (`install`, `uninstall`, `run`…), configuration
 //!   écrite par l'installeur, service systemd ;
+//! - [`session`] : utilisateur connecté à la console (session active de `seat0` selon
+//!   `systemd-logind`), son compte, ses groupes et l'environnement de sa session (contexte
+//!   `LoggedOnUser` des commandes et du terminal) ;
 //! - [`fsutil`] : répertoires privés à root et écritures atomiques 0600 (clé de l'agent sous
 //!   [`STATE_DIR`]).
 //!
@@ -21,6 +24,7 @@ pub mod install;
 pub mod inventory;
 pub mod os_release;
 pub mod package;
+pub mod session;
 
 /// Répertoire de la configuration (0700, root).
 pub const CONFIG_DIR: &str = "/etc/rmm-agent";

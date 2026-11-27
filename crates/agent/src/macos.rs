@@ -182,6 +182,7 @@ impl Platform for MacosPlatform {
             program: launch.program,
             args: launch.args,
             script_owner: Some((user.uid, user.gid)),
+            run_as: None,
         };
         Ok(exec::unix::run_script_with(&order, &launcher, context).await)
     }

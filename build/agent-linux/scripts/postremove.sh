@@ -6,6 +6,13 @@
 #   mise à jour (deb « upgrade », rpm $1 = 1) : rien.
 set -e
 case "$1" in
+  remove|purge|0)
+    # Restes d'une auto-mise à jour interrompue (ADR 0007) : candidat et ancien binaire, à côté du
+    # binaire du paquet, que le gestionnaire de paquets ne connaît pas.
+    rm -f /usr/bin/rmm-agent.new /usr/bin/rmm-agent.previous
+    ;;
+esac
+case "$1" in
   purge|0)
     rm -rf /etc/rmm-agent /var/lib/rmm-agent /var/cache/rmm-agent
     ;;

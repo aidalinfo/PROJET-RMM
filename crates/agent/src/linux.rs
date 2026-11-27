@@ -1,13 +1,17 @@
 //! Plateforme Linux : colle entre le cœur portable et la couche système `rmm-agent-linux`.
 //!
 //! - inventaire complet (lot 1) : `rmm_agent_linux::inventory` ;
-//! - commandes `sh`/`bash` (lot 2) : moteur portable [`crate::exec::unix`] ;
-//! - terminal interactif (PTY) : [`crate::pty`] et la jambe agent du relais ;
+//! - commandes `sh`/`bash` (lot 2) : moteur portable [`crate::exec::unix`], en root (`System`) ou
+//!   sous le compte de l'utilisateur de la console avec l'environnement de sa session
+//!   (`LoggedOnUser` : `rmm_agent_linux::session`, changement d'identité par [`RunAs`]) ;
+//! - terminal interactif (PTY) : [`crate::pty`] et la jambe agent du relais, dans les deux
+//!   contextes ;
 //! - paquets `.deb` et `.rpm` (lot 5) : `rmm_agent_linux::package`.
 //!
 //! Les tests de bout en bout du cœur, de la passerelle et du serveur utilisent cette plateforme
 //! (`LinuxPlatform::new()`), avec de vraies données du système.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -19,6 +23,7 @@ use rmm_agent_linux::package::{
     ArtifactError, ArtifactFile, CancelFlag, Installer, InstallerError, PackageKind,
     VerifiedPackage, run_installer,
 };
+use rmm_agent_linux::session::{self, SessionPaths, UserContext};
 use rmm_protocol::command::{CommandFinished, CommandStatus, ExecContext, RunCommand, Shell};
 use rmm_protocol::files::{FileTransfer, FileTransferResult, FilesRequest, FilesResponse};
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
@@ -32,7 +37,10 @@ use time::OffsetDateTime;
 
 use crate::dispatch::Outbox;
 use crate::download::{DownloadError, Downloader};
-use crate::exec;
+use crate::exec::{
+    self,
+    unix::{Launcher, RunAs},
+};
 use crate::platform::{
     ChannelContext, CommandContext, Platform, PlatformError, SystemDescription, current_arch,
 };
@@ -45,6 +53,7 @@ pub struct LinuxPlatform {
     relay_stats: Option<Arc<RelayStats>>,
     downloader: Option<Downloader>,
     packages: PackageSettings,
+    sessions: SessionPaths,
 }
 
 /// Où télécharger les paquets et quel programme les installe (remplacés dans les tests, qui ne
@@ -90,6 +99,7 @@ impl LinuxPlatform {
             relay_stats: None,
             downloader: None,
             packages: PackageSettings::default(),
+            sessions: SessionPaths::system(),
         })
     }
 
@@ -157,6 +167,42 @@ impl LinuxPlatform {
         self.relay_stats = Some(stats);
         self
     }
+
+    /// Où lire les sessions de logind et les processus (défaut : `/run/systemd`, `/proc`,
+    /// `/run/user`).
+    pub fn with_session_paths(mut self, paths: SessionPaths) -> Self {
+        self.sessions = paths;
+        self
+    }
+
+    /// Utilisateur connecté à la console et son contexte ; l'erreur est le motif lisible du refus.
+    async fn logged_on_user(&self) -> Result<UserContext, String> {
+        let paths = self.sessions.clone();
+        let user = tokio::task::spawn_blocking(move || session::logged_on_user(&paths))
+            .await
+            .map_err(|error| format!("lecture des sessions interrompue : {error}"))?
+            .map_err(|error| error.to_string())?;
+        user.ok_or_else(|| NO_CONSOLE_USER.to_owned())
+    }
+}
+
+/// Motif du refus quand personne n'a de session sur la console du poste.
+pub const NO_CONSOLE_USER: &str = "aucun utilisateur connecté à la console du poste (session \
+     locale active de systemd-logind) : choisir le contexte SYSTEM";
+
+/// Identité et environnement de lancement pour l'utilisateur de `user`.
+fn run_as(user: &UserContext) -> RunAs {
+    RunAs {
+        uid: user.account.uid,
+        gid: user.account.gid,
+        groups: user.groups.clone(),
+        env: user
+            .env
+            .iter()
+            .map(|(key, value)| (OsString::from(key), OsString::from(value)))
+            .collect(),
+        cwd: user.cwd.clone(),
+    }
 }
 
 #[async_trait]
@@ -207,22 +253,30 @@ impl Platform for LinuxPlatform {
                 ));
             }
         };
-        if order.context == ExecContext::LoggedOnUser {
-            // Lot 9 : l'exécution dans la session de l'utilisateur connecté viendra avec l'agent
-            // Linux complet. Le contexte reste explicite dans la réponse.
-            let started_at = OffsetDateTime::now_utc();
-            return Ok(context.output.finish(
-                CommandStatus::Failed {
-                    reason:
-                        "exécution en tant qu'utilisateur connecté non prise en charge sous Linux"
-                            .into(),
-                },
-                order.context,
-                started_at,
-                std::time::Duration::ZERO,
-            ));
+        if order.context == ExecContext::System {
+            return Ok(exec::unix::run_script(&order, interpreter, context).await);
         }
-        Ok(exec::unix::run_script(&order, interpreter, context).await)
+        // Contexte `LoggedOnUser` : sous le compte de l'utilisateur de la console, avec
+        // l'environnement de sa session ; personne → refus, jamais de repli sur root.
+        let user = match self.logged_on_user().await {
+            Ok(user) => user,
+            Err(reason) => {
+                return Ok(context.output.finish(
+                    CommandStatus::Failed { reason },
+                    order.context,
+                    OffsetDateTime::now_utc(),
+                    Duration::ZERO,
+                ));
+            }
+        };
+        tracing::info!(
+            job_id = %order.job_id,
+            user = %user.account.name,
+            session = %user.session.id,
+            "commande dans la session de l'utilisateur connecté"
+        );
+        let launcher = Launcher::as_user(interpreter, run_as(&user));
+        Ok(exec::unix::run_script_with(&order, &launcher, context).await)
     }
 
     async fn install_package(
@@ -263,23 +317,26 @@ impl Platform for LinuxPlatform {
             Shell::Bash => Path::new("/bin/bash"),
             Shell::PowerShell | Shell::Cmd => return Err(ChannelRefusal::Unsupported),
         };
-        if terminal.context == ExecContext::LoggedOnUser {
-            // Lot 9 : comme pour les commandes, pas de session d'utilisateur sous Linux pour
-            // l'instant ; le refus est explicite.
-            return Err(ChannelRefusal::Failed {
-                detail: "terminal en tant qu'utilisateur connecté non pris en charge sous Linux"
-                    .into(),
-            });
-        }
-        let process = crate::pty::spawn(shell, terminal.cols, terminal.rows).map_err(|error| {
-            ChannelRefusal::Failed {
+        let user = match terminal.context {
+            ExecContext::System => None,
+            ExecContext::LoggedOnUser => match self.logged_on_user().await {
+                Ok(user) => Some(user),
+                Err(reason) => {
+                    tracing::info!(session_id = %relay.session_id, %reason, "terminal refusé");
+                    return Err(ChannelRefusal::NoInteractiveSession);
+                }
+            },
+        };
+        let identity = user.as_ref().map(run_as);
+        let process = crate::pty::spawn_as(shell, terminal.cols, terminal.rows, identity.as_ref())
+            .map_err(|error| ChannelRefusal::Failed {
                 detail: format!("lancement de {} impossible : {error}", shell.display()),
-            }
-        })?;
+            })?;
         tracing::info!(
             session_id = %relay.session_id,
             shell = %shell.display(),
             context = ?terminal.context,
+            user = user.as_ref().map_or("root", |user| user.account.name.as_str()),
             "terminal interactif lancé"
         );
         crate::relay::run_terminal(relay, context, process, self.relay_stats.as_deref()).await
@@ -445,7 +502,155 @@ async fn fetch(
 
 #[cfg(test)]
 mod tests {
+    use rmm_agent_linux::session::SessionPaths;
+    use rmm_protocol::command::{CommandStatus, ExecContext, RunCommand, Shell};
+    use rmm_protocol::ids::JobId;
+    use rmm_protocol::messages::AgentMessage;
+    use tokio_util::sync::CancellationToken;
+
+    use super::{LinuxPlatform, NO_CONSOLE_USER};
     use crate::config;
+    use crate::exec::OutputSink;
+    use crate::platform::{CommandContext, Platform};
+
+    fn current_uid() -> u32 {
+        // SAFETY : `getuid` n'a pas de précondition.
+        unsafe { libc::getuid() }
+    }
+
+    /// État de logind factice : la session `2` (X11, `DISPLAY=:5`) du compte qui fait tourner les
+    /// tests est active sur `seat0` ; un processus de la session porte `XAUTHORITY`.
+    fn fake_logind(active: bool) -> (tempfile::TempDir, SessionPaths) {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let root = dir.path();
+        let uid = current_uid();
+        let user = rmm_agent_linux::session::account(uid).expect("compte courant");
+        for sub in ["systemd/seats", "systemd/sessions", "proc/77", "user"] {
+            std::fs::create_dir_all(root.join(sub)).expect("arborescence");
+        }
+        let seat = if active { "ACTIVE=2\n" } else { "IS_SEAT0=1\n" };
+        std::fs::write(root.join("systemd/seats/seat0"), seat).expect("siège");
+        std::fs::write(
+            root.join("systemd/sessions/2"),
+            format!(
+                "UID={uid}\nUSER={}\nSTATE=active\nREMOTE=0\nTYPE=x11\nCLASS=user\n\
+                 SCOPE=session-2.scope\nDISPLAY=:5\n",
+                user.name
+            ),
+        )
+        .expect("session");
+        std::fs::write(
+            root.join("proc/77/cgroup"),
+            "0::/user.slice/user-1000.slice/session-2.scope\n",
+        )
+        .expect("cgroup");
+        std::fs::write(
+            root.join("proc/77/environ"),
+            b"DISPLAY=:5\0XAUTHORITY=/tmp/xauth-test\0LD_PRELOAD=/tmp/x.so\0",
+        )
+        .expect("environ");
+        let paths = SessionPaths {
+            logind: root.join("systemd"),
+            proc: root.join("proc"),
+            runtime: root.join("user"),
+        };
+        (dir, paths)
+    }
+
+    async fn run_as_logged_on_user(
+        platform: &LinuxPlatform,
+        script: &str,
+    ) -> (CommandStatus, ExecContext, String) {
+        let order = RunCommand {
+            job_id: JobId::new_random(),
+            shell: Shell::Sh,
+            context: ExecContext::LoggedOnUser,
+            script: script.into(),
+            timeout_secs: 30,
+            max_output_bytes: 64 * 1024,
+        };
+        let (outbox, mut messages) = crate::Outbox::channel();
+        let context = CommandContext {
+            output: OutputSink::new(outbox, order.job_id, order.max_output_bytes),
+            cancel: CancellationToken::new(),
+        };
+        let finished = platform
+            .run_command(order, context)
+            .await
+            .expect("ordre recevable");
+        let mut text = String::new();
+        while let Ok(message) = messages.try_recv() {
+            if let AgentMessage::CommandOutput(chunk) = message {
+                text.push_str(&chunk.data);
+            }
+        }
+        (finished.status, finished.context, text)
+    }
+
+    #[tokio::test]
+    async fn une_commande_utilisateur_tourne_dans_la_session_de_la_console() {
+        let (_dir, paths) = fake_logind(true);
+        let platform = LinuxPlatform::new()
+            .expect("plateforme")
+            .with_session_paths(paths);
+        let (status, context, text) = run_as_logged_on_user(
+            &platform,
+            "echo \"uid=$(id -u) type=$XDG_SESSION_TYPE display=$DISPLAY \
+             xauth=$XAUTHORITY preload=${LD_PRELOAD-aucun} log=${RUST_LOG-aucun} \
+             user=$USER home=$HOME pwd=$(pwd)\"",
+        )
+        .await;
+        assert_eq!(status, CommandStatus::Completed { exit_code: 0 }, "{text}");
+        assert_eq!(context, ExecContext::LoggedOnUser);
+        let uid = current_uid();
+        let account = rmm_agent_linux::session::account(uid).expect("compte");
+        let cwd = rmm_agent_linux::session::working_dir(&account)
+            .display()
+            .to_string();
+        assert_eq!(
+            text.trim_end(),
+            format!(
+                "uid={uid} type=x11 display=:5 xauth=/tmp/xauth-test preload=aucun log=aucun \
+                 user={} home={} pwd={cwd}",
+                account.name,
+                account.home.display()
+            )
+        );
+    }
+
+    #[tokio::test]
+    async fn sans_utilisateur_a_la_console_la_commande_est_refusee() {
+        let (_dir, paths) = fake_logind(false);
+        let platform = LinuxPlatform::new()
+            .expect("plateforme")
+            .with_session_paths(paths);
+        let (status, context, text) = run_as_logged_on_user(&platform, "echo jamais").await;
+        assert_eq!(
+            status,
+            CommandStatus::Failed {
+                reason: NO_CONSOLE_USER.into()
+            }
+        );
+        assert_eq!(context, ExecContext::LoggedOnUser);
+        assert!(text.is_empty(), "rien n'a tourné : {text}");
+    }
+
+    #[tokio::test]
+    async fn sans_logind_la_commande_est_refusee_avec_la_raison() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let platform = LinuxPlatform::new()
+            .expect("plateforme")
+            .with_session_paths(SessionPaths {
+                logind: dir.path().join("absent"),
+                proc: dir.path().join("proc"),
+                runtime: dir.path().join("user"),
+            });
+        let (status, _, _) = run_as_logged_on_user(&platform, "echo jamais").await;
+        let CommandStatus::Failed { reason } = status else {
+            panic!("refus attendu : {status:?}");
+        };
+        assert!(reason.contains("systemd-logind"), "{reason}");
+    }
 
     #[test]
     fn les_emplacements_du_paquet_et_du_coeur_concordent() {
