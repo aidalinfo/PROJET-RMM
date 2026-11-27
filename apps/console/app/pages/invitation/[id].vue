@@ -67,7 +67,10 @@ async function createAccount() {
   pending.value = true
   try {
     const email = invitation.value.email
-    const signUp = await authClient.signUp.email({ email, name: name.value.trim(), password: password.value })
+    // L'identifiant de l'invitation (reçu par courriel) est exigé par le serveur pour créer le compte ;
+    // champ hors du type du client Better Auth (le corps de /sign-up/email accepte des champs en plus).
+    const body = { email, name: name.value.trim(), password: password.value, invitationId: id.value }
+    const signUp = await authClient.signUp.email(body)
     if (signUp.error) {
       error.value = t(authErrorKey(signUp.error))
       return

@@ -8,7 +8,25 @@ import type { AddressInfo } from 'node:net'
 import { createApp, defineEventHandler, toNodeListener } from 'h3'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { CidrError, decide, loadIpFilterConfig, parseCidr, parseCidrList, parseIp, resolveClientIp, type OrgIpAllowlist } from '../../server/lib/ip-filter'
+import type { Pool } from 'pg'
+
+import {
+  CidrError,
+  decide,
+  decideOrganization,
+  loadIpFilterConfig,
+  MalformedForwardedForError,
+  normalizeRequestPath,
+  organizationCheckApplies,
+  parseCidr,
+  parseCidrList,
+  parseHop,
+  parseIp,
+  resolveClientIp,
+  type OrgIpAllowlist,
+} from '../../server/lib/ip-filter'
+import { createMemoryAuditSink } from '../../server/lib/audit'
+import { createRmmAuditSink, createRmmOrgIpAllowlist } from '../../server/lib/rmm-schema'
 import { CLIENT_IP_HEADER, createIpFilterHandler } from '../../server/lib/ip-filter-handler'
 
 const cidrs = (...v: string[]) => v.map(parseCidr)
@@ -42,8 +60,111 @@ describe('resolveClientIp', () => {
     expect(resolveClientIp('::ffff:203.0.113.9', undefined, [])?.toString()).toBe('203.0.113.9')
   })
 
-  it("s'arrête au dernier saut sûr sur une valeur illisible", () => {
-    expect(resolveClientIp('127.0.0.1', 'pas-une-ip', cidrs('127.0.0.1/32'))?.toString()).toBe('127.0.0.1')
+  it("un saut illisible venant d'un proxy de confiance est une erreur (jamais l'IP du proxy)", () => {
+    // Cas repris de `un_en_tete_illisible_venant_d_un_proxy_est_une_erreur` (crates/server-core/src/ip.rs).
+    for (const bad of ['nimporte', '203.0.113.7,,', '[2001:db8::1', '1.2.3.4:http', 'pas-une-ip', '127.1', '0x7f.0.0.1', 'fe80::1%eth0', '[::1]x', '1.2.3.4:123456']) {
+      expect(() => resolveClientIp('127.0.0.1', bad, cidrs('127.0.0.1/32')), bad).toThrow(MalformedForwardedForError)
+    }
+  })
+
+  it('un saut illisible hors de la partie lue (à gauche du client) est ignoré, comme côté Rust', () => {
+    expect(resolveClientIp('127.0.0.1', 'nimporte, 198.51.100.7', cidrs('127.0.0.1/32'))?.toString()).toBe('198.51.100.7')
+  })
+
+  it('sans proxy de confiance, un en-tête illisible est ignoré', () => {
+    expect(resolveClientIp('203.0.113.9', 'nimporte', cidrs('127.0.0.1/32'))?.toString()).toBe('203.0.113.9')
+  })
+
+  it('en-tête vide ou blanc : adresse du proxy', () => {
+    expect(resolveClientIp('127.0.0.1', '', cidrs('127.0.0.1/32'))?.toString()).toBe('127.0.0.1')
+    expect(resolveClientIp('127.0.0.1', ' ', cidrs('127.0.0.1/32'))?.toString()).toBe('127.0.0.1')
+  })
+
+  it('IPv6 et adresses avec port sont lues (`ipv6_et_adresses_avec_port_sont_lues`)', () => {
+    const trusted = cidrs('2001:db8::/64')
+    expect(resolveClientIp('2001:db8::1', '2001:db8:ffff::7', trusted)?.toString()).toBe('2001:db8:ffff::7')
+    expect(resolveClientIp('2001:db8::1', '[2001:db8:ffff::8]:4711', trusted)?.toString()).toBe('2001:db8:ffff::8')
+    expect(resolveClientIp('2001:db8::1', '203.0.113.9:443', trusted)?.toString()).toBe('203.0.113.9')
+    expect(parseHop('[2001:db8::9]').toString()).toBe('2001:db8::9')
+  })
+
+  it('IPv4 vue en IPv6 mappée ramenée en IPv4, dans la chaîne aussi', () => {
+    expect(resolveClientIp('::ffff:10.0.0.10', '::ffff:203.0.113.7', cidrs('10.0.0.10'))?.toString()).toBe('203.0.113.7')
+  })
+
+  it('si tous les sauts sont de confiance, on prend le plus à gauche', () => {
+    expect(resolveClientIp('10.0.0.10', '10.0.0.5, 10.0.0.11', cidrs('10.0.0.0/24'))?.toString()).toBe('10.0.0.5')
+  })
+})
+
+describe('chemin de la requête (liste de l’organisation)', () => {
+  const exempt = new Set(['/api/auth/get-session'])
+
+  it('normalise décodage, `//`, `.` et `..`', () => {
+    expect(normalizeRequestPath('//api//console/members?x=1')).toBe('/api/console/members')
+    expect(normalizeRequestPath('/%61pi/console/members')).toBe('/api/console/members')
+    expect(normalizeRequestPath('/x/../api/./console/members')).toBe('/api/console/members')
+    expect(normalizeRequestPath('/x/%2e%2e/api/console')).toBe('/api/console')
+    expect(normalizeRequestPath('/x/%252e%252e/api/console')).toBe('/api/console')
+    expect(normalizeRequestPath('/%E0%A4%A')).toBeNull()
+  })
+
+  it('contournements du préfixe /api/ : la liste s’applique quand même', () => {
+    for (const path of ['/api/console/members', '//api/console/members', '/%61pi/console/members', '/x/../api/console/members', '/API/console/members', '/%E0%A4%A/api', '/api/auth/get-session/../../console/members', '/api/auth/get-session/']) {
+      expect(organizationCheckApplies(path, exempt), path).toBe(true)
+    }
+  })
+
+  it('exemption au chemin exact seulement ; les pages et fichiers ne sont pas concernés', () => {
+    expect(organizationCheckApplies('/api/auth/get-session', exempt)).toBe(false)
+    expect(organizationCheckApplies('/api/auth/get-session?disableCookieCache=true', exempt)).toBe(false)
+    expect(organizationCheckApplies('/devices', exempt)).toBe(false)
+    expect(organizationCheckApplies('/_nuxt/entry.js', exempt)).toBe(false)
+  })
+})
+
+describe('liste de l’organisation (règle de evaluate_allowlist)', () => {
+  it('aucune entrée : non restreinte ; toutes expirées : fermée ; sinon la liste', () => {
+    expect(decideOrganization(parseIp('203.0.113.9'), null).allowed).toBe(true)
+    expect(decideOrganization(parseIp('203.0.113.9'), [])).toEqual({ allowed: false, clientIp: '203.0.113.9', reason: 'all-expired' })
+    expect(decideOrganization(parseIp('203.0.113.9'), ['203.0.113.0/24']).allowed).toBe(true)
+    expect(decideOrganization(parseIp('198.51.100.1'), ['203.0.113.0/24']).allowed).toBe(false)
+  })
+
+  function fakePool(handler: (sql: string) => unknown): Pool {
+    return { query: async (sql: string) => handler(sql) } as unknown as Pool
+  }
+
+  it('table absente (to_regclass nul) : null ; entrées toutes expirées : [] (pas « non restreinte »)', async () => {
+    const absent = createRmmOrgIpAllowlist(fakePool(() => ({ rows: [{ exists: false }] })), 'rmm')
+    expect(await absent.allowedCidrs('org-a')).toBeNull()
+
+    const expired = createRmmOrgIpAllowlist(
+      fakePool((sql) => (sql.includes('to_regclass') ? { rows: [{ exists: true }] } : { rows: [{ cidr: '198.51.100.7/32', active: false }] })),
+      'rmm',
+    )
+    expect(await expired.allowedCidrs('org-a')).toEqual([])
+  })
+
+  it('erreur SQL de la sonde : remontée (jamais « table absente » donc ouverte)', async () => {
+    const broken = createRmmOrgIpAllowlist(
+      fakePool(() => {
+        throw new Error('connexion refusée')
+      }),
+      'rmm',
+    )
+    await expect(broken.allowedCidrs('org-a')).rejects.toThrow('connexion refusée')
+
+    // L'audit, lui, garde l'entrée dans son puits de repli plutôt que de la perdre.
+    const fallback = createMemoryAuditSink()
+    const sink = createRmmAuditSink(
+      fakePool(() => {
+        throw new Error('connexion refusée')
+      }),
+      fallback,
+    )
+    await sink.record({ occurredAt: new Date().toISOString(), action: 'member.invite', result: 'success', actor: { userId: 'u1', email: null }, organizationId: 'org-a', target: { type: 'invitation', id: 'i1' }, ip: null, details: {} })
+    expect(fallback.entries).toHaveLength(1)
   })
 })
 
@@ -146,5 +267,32 @@ describe('middleware HTTP (h3)', () => {
   it("liste de l'organisation active appliquée en plus de celle de l'instance", async () => {
     const port = await start({}, { enabled: true, allowedCidrs: async (id) => (id === 'org-a' ? ['192.0.2.0/24'] : null) })
     expect((await get(port, {})).status).toBe(403)
+  })
+
+  it("liste de l'organisation dont toutes les entrées ont expiré : 403 (fermée, comme côté Rust)", async () => {
+    const port = await start({}, { enabled: true, allowedCidrs: async () => [] })
+    expect((await get(port, {})).status).toBe(403)
+  })
+
+  it("liste de l'organisation illisible (base en erreur) : 503, jamais ouverte", async () => {
+    const port = await start(
+      {},
+      {
+        enabled: true,
+        allowedCidrs: async () => {
+          throw new Error('base injoignable')
+        },
+      },
+    )
+    expect((await get(port, {})).status).toBe(503)
+  })
+
+  it('X-Forwarded-For illisible venant du proxy de confiance : 400', async () => {
+    const port = await start({ RMM_TRUSTED_PROXIES: '127.0.0.1/32' })
+    expect((await get(port, { 'x-forwarded-for': 'nimporte' })).status).toBe(400)
+    expect((await get(port, { 'x-forwarded-for': '203.0.113.7,,' })).status).toBe(400)
+    const ok = await get(port, { 'x-forwarded-for': '203.0.113.9:443' })
+    expect(ok.status).toBe(200)
+    expect(JSON.parse(ok.body).clientIp).toBe('203.0.113.9')
   })
 })

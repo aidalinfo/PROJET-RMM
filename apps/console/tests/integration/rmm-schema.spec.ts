@@ -121,14 +121,17 @@ describe('schéma rmm présent', () => {
     expect(fallback.entries).toHaveLength(1)
   })
 
-  it("liste d'IP de l'organisation : entrées valides seulement ; sans entrée, non restreinte", async () => {
+  it("liste d'IP de l'organisation : entrées valides seulement ; sans entrée, non restreinte ; toutes expirées, fermée", async () => {
     await pool.query(
       `insert into rmm.ip_allowlist_entries (id, organization_id, cidr, label, expires_at, created_by) values
         (gen_random_uuid(), 'org-ip', '192.0.2.0/24', 'bureau', null, 'u1'),
-        (gen_random_uuid(), 'org-ip', '198.51.100.7/32', 'expirée', now() - interval '1 day', 'u1')`,
+        (gen_random_uuid(), 'org-ip', '198.51.100.7/32', 'expirée', now() - interval '1 day', 'u1'),
+        (gen_random_uuid(), 'org-ip-expiree', '198.51.100.8/32', 'expirée', now() - interval '1 minute', 'u1')`,
     )
     const list = createRmmOrgIpAllowlist(pool)
     expect(await list.allowedCidrs('org-ip')).toEqual(['192.0.2.0/24'])
     expect(await list.allowedCidrs('org-sans-liste')).toBeNull()
+    // Règle de evaluate_allowlist : une liste dont toutes les entrées ont expiré FERME la console.
+    expect(await list.allowedCidrs('org-ip-expiree')).toEqual([])
   })
 })

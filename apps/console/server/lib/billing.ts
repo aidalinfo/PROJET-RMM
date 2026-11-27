@@ -13,8 +13,10 @@
 // - Un seul abonnement actif ou en essai par organisation (§11.3) : le plugin modifie l'abonnement
 //   existant lors d'un changement d'offre ; un index unique partiel le garantit aussi en base
 //   (`ensureBillingConstraints`), même face à un abonnement créé à la main dans Stripe.
-// - Webhook vérifié par signature (plugin) et idempotent : chaque événement Stripe est enregistré par son
-//   identifiant AVANT traitement ; un événement rejoué est neutralisé (aucun effet, aucun audit).
+// - Webhook vérifié par signature (plugin) et idempotent : chaque événement Stripe est RÉSERVÉ par son
+//   identifiant avant traitement et marqué TRAITÉ seulement après (`processedAt`). Un événement déjà
+//   traité est neutralisé (aucun effet, aucun audit) ; un événement dont le traitement a échoué (ou dont
+//   le processus est tombé) est retraité à sa relivraison, une fois la réservation échue.
 // - Chaque événement de facturation est audité (S8) : actions des membres (crochet `after` de
 //   auth.ts, `describeAuthAction`) et événements reçus de Stripe (callbacks ci-dessous).
 
@@ -101,19 +103,44 @@ export async function authorizeBillingReference(pool: Pool, userId: string, orga
   return can(await memberRole(pool, userId, organizationId), 'billing', 'manage')
 }
 
+/** Durée d'une réservation d'événement : au-delà, un événement réservé mais non traité est repris. */
+export const STRIPE_EVENT_LEASE_SECONDS = 300
+
+export type StripeEventClaim = 'claimed' | 'processed' | 'in-flight'
+
 /**
- * Enregistre l'événement Stripe ; `false` s'il l'était déjà (rejeu, ou nouvelle livraison par Stripe).
- * L'enregistrement précède le traitement : un événement n'a jamais d'effet deux fois.
+ * Réserve l'événement Stripe pour le traiter. `claimed` : à traiter (première livraison, ou réservation
+ * précédente échue sans traitement) ; `processed` : déjà traité (rejeu) ; `in-flight` : une autre
+ * livraison le traite en ce moment. La réservation est atomique (une seule livraison l'obtient).
  */
-export async function recordStripeEvent(pool: Pool, event: { id: string; type: string }): Promise<boolean> {
-  const res = await pool.query(`insert into "billingEvent" ("id", "type", "receivedAt") values ($1, $2, now()) on conflict ("id") do nothing`, [event.id, event.type])
-  return (res.rowCount ?? 0) > 0
+export async function claimStripeEvent(pool: Pool, event: { id: string; type: string }, leaseSeconds = STRIPE_EVENT_LEASE_SECONDS): Promise<StripeEventClaim> {
+  const claimed = await pool.query(
+    `insert into "billingEvent" ("id", "type", "receivedAt") values ($1, $2, now())
+     on conflict ("id") do update set "receivedAt" = now()
+       where "billingEvent"."processedAt" is null and "billingEvent"."receivedAt" < now() - make_interval(secs => $3)
+     returning "id"`,
+    [event.id, event.type, leaseSeconds],
+  )
+  if ((claimed.rowCount ?? 0) > 0) return 'claimed'
+  const state = await pool.query<{ processed: boolean }>(`select "processedAt" is not null as "processed" from "billingEvent" where "id" = $1`, [event.id])
+  return state.rows[0]?.processed ? 'processed' : 'in-flight'
+}
+
+/** Marque l'événement traité : ses relivraisons seront neutralisées. */
+export async function markStripeEventProcessed(pool: Pool, eventId: string): Promise<void> {
+  await pool.query(`update "billingEvent" set "processedAt" = now() where "id" = $1`, [eventId])
+}
+
+/** Livraison refusée parce qu'une autre traite le même événement : Stripe la relivrera plus tard. */
+export class StripeEventInFlightError extends Error {
+  override name = 'StripeEventInFlightError'
 }
 
 /**
  * Client Stripe dont la vérification des webhooks déduplique les événements : la signature est vérifiée
- * par le SDK Stripe (inchangé), puis un événement déjà reçu est rendu inoffensif (type inconnu du plugin,
- * réponse 200 pour que Stripe cesse de le livrer).
+ * par le SDK Stripe (inchangé), puis l'événement est réservé. Déjà traité : rendu inoffensif (type
+ * inconnu du plugin, réponse 200 pour que Stripe cesse de le livrer). En cours ailleurs : refusé (400,
+ * Stripe relivrera). Le marquage « traité » se fait dans `onEvent`, après les gestionnaires du plugin.
  */
 export function withEventDeduplication(client: Stripe, pool: Pool): Stripe {
   const webhooks = client.webhooks
@@ -122,7 +149,9 @@ export function withEventDeduplication(client: Stripe, pool: Pool): Stripe {
       if (prop === 'constructEventAsync') {
         return async (...args: Parameters<typeof webhooks.constructEventAsync>) => {
           const event = await target.constructEventAsync(...args)
-          if (await recordStripeEvent(pool, event)) return event
+          const claim = await claimStripeEvent(pool, event)
+          if (claim === 'claimed') return event
+          if (claim === 'in-flight') throw new StripeEventInFlightError(`événement Stripe ${event.id} en cours de traitement`)
           return { ...event, type: DUPLICATE_EVENT_TYPE } as unknown as Stripe.Event
         }
       }
@@ -214,6 +243,12 @@ export function billingPlugins(deps: BillingPluginDeps) {
   const stripe = stripePlugin({
     stripeClient: withEventDeduplication(billing.stripeClient, pool),
     stripeWebhookSecret: billing.webhookSecret,
+    // Appelé après le gestionnaire de l'événement (le plugin n'y arrive pas si le traitement lève) :
+    // l'événement n'est marqué traité qu'ici. Un échec du marquage fait répondre 400 : Stripe relivre.
+    onEvent: async (event) => {
+      if ((event.type as string) === DUPLICATE_EVENT_TYPE) return
+      await markStripeEventProcessed(pool, event.id)
+    },
     // Pas de client Stripe par utilisateur : seules les organisations sont facturées.
     createCustomerOnSignUp: false,
     organization: {
@@ -261,7 +296,9 @@ export function billingPlugins(deps: BillingPluginDeps) {
       billingEvent: {
         fields: {
           type: { type: 'string', required: true },
+          // Réservation (première livraison, ou reprise après échéance) ; `processedAt` : traité.
           receivedAt: { type: 'date', required: true },
+          processedAt: { type: 'date', required: false },
         },
       },
     },
@@ -319,7 +356,9 @@ export function billingSchemaPlugin(): BetterAuthPlugin {
       billingEvent: {
         fields: {
           type: { type: 'string', required: true },
+          // Réservation (première livraison, ou reprise après échéance) ; `processedAt` : traité.
           receivedAt: { type: 'date', required: true },
+          processedAt: { type: 'date', required: false },
         },
       },
     },

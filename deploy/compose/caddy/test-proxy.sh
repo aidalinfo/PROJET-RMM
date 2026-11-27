@@ -10,7 +10,9 @@
 #   3. X-Forwarded-For est POSÉ par le proxy (la valeur envoyée par le client est écrasée) ;
 #   4. liste d'IP de l'instance : une adresse hors liste reçoit 403 sur la console, /api/v1 compris,
 #      et reste admise sur agents.<domaine> ;
-#   5. seul le webhook Stripe (chemin exact) échappe à la liste de la console.
+#   5. seul le webhook Stripe (chemin exact) échappe à la liste de la console ;
+#   6. le journal d'accès ne contient ni le jeton (`Sec-WebSocket-Protocol: rmm.bearer.<jwt>`,
+#      `Authorization`) ni le cookie de session, mais journalise bien la requête.
 set -eu
 
 work=$(mktemp -d)
@@ -88,6 +90,20 @@ case "$body" in "operateur xff=127.0.0.1 path=/api/v1 200") ;; *) fail "console 
 body=$(get /api/v10)
 case "$body" in "console "*) ;; *) fail "/api/v10 ne doit pas aller à l'écouteur opérateur : « $body »" ;; esac
 echo "2-3. console : routes console et /api/v1, X-Forwarded-For posé par le proxy (valeur du client écrasée)"
+
+secret="jeton-temoin-$(openssl rand -hex 8)"
+for path in /api/v1/relay/journal-sans-secret /journal-sans-secret; do
+  curl -sk --resolve console.rmm.localhost:443:127.0.0.1 -o /dev/null \
+    -H "Sec-WebSocket-Protocol: rmm.bearer.$secret" -H "Authorization: Bearer $secret" \
+    -H "Cookie: better-auth.session_token=$secret" "https://console.rmm.localhost$path"
+done
+sleep 1
+grep -q 'journal-sans-secret' "$work/proxy.log" || { cat "$work/proxy.log" >&2; fail "journal d'accès : requête témoin absente"; }
+if grep -q "$secret" "$work/proxy.log"; then
+  grep "$secret" "$work/proxy.log" >&2
+  fail "journal d'accès : le jeton ou le cookie apparaît en clair"
+fi
+echo "6. journal d'accès : requêtes journalisées sans Sec-WebSocket-Protocol, Authorization ni Cookie"
 stop_proxy
 
 # --- Liste qui exclut le client (127.0.0.1) -------------------------------------------------------

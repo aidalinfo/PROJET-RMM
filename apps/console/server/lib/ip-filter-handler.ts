@@ -2,13 +2,17 @@
 //
 // 1. Adresse du client lue à travers les seuls proxys de confiance (`resolveClientIp`).
 // 2. Liste globale de l'instance (`RMM_CONSOLE_ALLOWED_CIDRS`).
-// 3. Liste de l'organisation active, quand une source de listes par organisation est branchée.
+// 3. Liste de l'organisation active, quand une source de listes par organisation est branchée. Les
+//    endpoints qui désignent une organisation explicitement n'acceptent que l'organisation active
+//    (crochet `before` de auth.ts) : la liste de l'organisation active est donc celle de la requête.
+// Un `X-Forwarded-For` illisible venant d'un proxy de confiance est rejeté (400) ; une liste
+// d'organisation illisible (base en erreur) donne 503 : jamais d'ouverture par défaut.
 // L'adresse retenue est réécrite dans `x-rmm-client-ip` (toute valeur envoyée par le client est
 // écrasée) : Better Auth la lit pour ses limites de débit et ses sessions, jamais `X-Forwarded-For`.
 
 import { createError, defineEventHandler, type H3Event } from 'h3'
 
-import { decide, parseCidrList, resolveClientIp, type IpFilterConfig, type OrgIpAllowlist } from './ip-filter'
+import { decide, decideOrganization, MalformedForwardedForError, resolveClientIp, type IpFilterConfig, type OrgIpAllowlist } from './ip-filter'
 
 export const CLIENT_IP_HEADER = 'x-rmm-client-ip'
 
@@ -34,7 +38,15 @@ export function createIpFilterHandler(options: IpFilterHandlerOptions) {
     const req = event.node.req
     const xff = req.headers['x-forwarded-for']
     const forwardedFor = Array.isArray(xff) ? xff.join(',') : xff
-    const clientIp = resolveClientIp(req.socket?.remoteAddress, forwardedFor, options.config.trustedProxies)
+    let clientIp: ReturnType<typeof resolveClientIp>
+    try {
+      clientIp = resolveClientIp(req.socket?.remoteAddress, forwardedFor, options.config.trustedProxies)
+    } catch (error) {
+      if (!(error instanceof MalformedForwardedForError)) throw error
+      req.headers[CLIENT_IP_HEADER] = ''
+      options.onReject?.({ clientIp: null, path: event.path, reason: 'malformed-forwarded-for' })
+      throw createError({ statusCode: 400, statusMessage: 'Bad Request', data: { code: 'MALFORMED_FORWARDED_FOR' } })
+    }
 
     req.headers[CLIENT_IP_HEADER] = clientIp ? clientIp.toString() : ''
 
@@ -49,13 +61,19 @@ export function createIpFilterHandler(options: IpFilterHandlerOptions) {
     if (options.orgAllowlist.enabled && options.activeOrganization) {
       const organizationId = await options.activeOrganization(event)
       if (organizationId) {
-        const cidrs = await options.orgAllowlist.allowedCidrs(organizationId)
-        if (cidrs) {
-          const perOrg = decide(clientIp, parseCidrList(cidrs.join(',')))
-          if (!perOrg.allowed) {
-            options.onReject?.({ clientIp: perOrg.clientIp, path: event.path, reason: `organization:${perOrg.reason}` })
-            throw forbidden()
-          }
+        let cidrs: string[] | null
+        try {
+          cidrs = await options.orgAllowlist.allowedCidrs(organizationId)
+        } catch (error) {
+          // Liste illisible : on ne sait pas si l'organisation est restreinte, donc on refuse.
+          console.error('[ip-filter] liste de l\'organisation illisible', organizationId, error)
+          options.onReject?.({ clientIp: clientIp ? clientIp.toString() : null, path: event.path, reason: 'organization:unavailable' })
+          throw createError({ statusCode: 503, statusMessage: 'Service Unavailable', data: { code: 'IP_ALLOWLIST_UNAVAILABLE' } })
+        }
+        const perOrg = decideOrganization(clientIp, cidrs)
+        if (!perOrg.allowed) {
+          options.onReject?.({ clientIp: perOrg.clientIp, path: event.path, reason: `organization:${perOrg.reason}` })
+          throw forbidden()
         }
       }
     }

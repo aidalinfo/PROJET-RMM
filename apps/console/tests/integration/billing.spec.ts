@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { createMemoryAuditSink } from '../../server/lib/audit'
 import { createAuth, type Auth } from '../../server/lib/auth'
-import { authorizeBillingReference } from '../../server/lib/billing'
+import { authorizeBillingReference, claimStripeEvent, markStripeEventProcessed } from '../../server/lib/billing'
 import type { BillingPlan } from '../../server/lib/config'
 import { createMemoryMailer } from '../../server/lib/mailer'
 import { migrate } from '../../server/scripts/migrate'
@@ -225,12 +225,13 @@ describe('droits et cloisonnement (C3)', () => {
     const portals = fake.callsTo('billingPortal.sessions.create').length
     const ref = { customerType: 'organization', referenceId: orgs.a }
 
-    expect((await other.get(`/subscription/list?customerType=organization&referenceId=${orgs.a}`)).status).toBe(401)
+    // Une organisation autre que l'active est refusée avant même le plugin (auth.ts, ORGANIZATION_NOT_ACTIVE).
+    expect((await other.get(`/subscription/list?customerType=organization&referenceId=${orgs.a}`)).status).toBe(403)
     expect((await other.get(`/billing/overview?organizationId=${orgs.a}`)).status).toBe(403)
-    expect((await other.post('/subscription/upgrade', { ...ref, plan: 'standard', successUrl: RETURN, cancelUrl: RETURN, disableRedirect: true })).status).toBe(401)
-    expect((await other.post('/subscription/cancel', { ...ref, returnUrl: RETURN, disableRedirect: true })).status).toBe(401)
-    expect((await other.post('/subscription/restore', ref)).status).toBe(401)
-    expect((await other.post('/subscription/billing-portal', { ...ref, returnUrl: RETURN, disableRedirect: true })).status).toBe(401)
+    expect((await other.post('/subscription/upgrade', { ...ref, plan: 'standard', successUrl: RETURN, cancelUrl: RETURN, disableRedirect: true })).status).toBe(403)
+    expect((await other.post('/subscription/cancel', { ...ref, returnUrl: RETURN, disableRedirect: true })).status).toBe(403)
+    expect((await other.post('/subscription/restore', ref)).status).toBe(403)
+    expect((await other.post('/subscription/billing-portal', { ...ref, returnUrl: RETURN, disableRedirect: true })).status).toBe(403)
 
     // Désigner l'abonnement de A depuis sa propre organisation ne le rend pas accessible.
     const [subA] = await rows(orgs.a as string)
@@ -241,7 +242,10 @@ describe('droits et cloisonnement (C3)', () => {
     expect(fake.callsTo('subscriptions.update')).toHaveLength(updates)
     expect(fake.callsTo('billingPortal.sessions.create')).toHaveLength(portals)
     expect((await rows(orgs.a as string))[0]).toMatchObject({ plan: 'premium', status: 'active', cancelAtPeriodEnd: false })
-    expect(audit.entries.some((e) => e.action === 'billing.subscription.upgrade' && e.result === 'failure' && e.organizationId === orgs.a && e.actor.userId === users['owner-b'])).toBe(true)
+    // C5 : l'échec d'un non-membre ne va pas au journal de A, mais à celui de l'instance (A en détail).
+    const refused = audit.entries.filter((e) => e.action === 'billing.subscription.upgrade' && e.result === 'failure' && e.actor.userId === users['owner-b'])
+    expect(refused.some((e) => e.organizationId === null && e.details.requestedOrganizationId === orgs.a)).toBe(true)
+    expect(refused.some((e) => e.organizationId === orgs.a)).toBe(false)
   })
 
   it('un administrateur (sans manage_billing) de la même organisation est refusé', async () => {
@@ -279,9 +283,10 @@ describe('organisation interne', () => {
     const overview = await owner.get(`/billing/overview?organizationId=${orgs.i}`)
     expect(overview.json).toMatchObject({ internal: true, plans: [], subscription: null })
 
-    // Un non-membre n'apprend pas que l'organisation est interne : refus ordinaire.
+    // Un non-membre n'apprend pas que l'organisation est interne : refus ordinaire (organisation non active).
     const other = await signedIn('owner-b')
-    expect((await other.post('/subscription/upgrade', { plan: 'standard', customerType: 'organization', referenceId: orgs.i, successUrl: RETURN, cancelUrl: RETURN, disableRedirect: true })).status).toBe(401)
+    const refused = await other.post('/subscription/upgrade', { plan: 'standard', customerType: 'organization', referenceId: orgs.i, successUrl: RETURN, cancelUrl: RETURN, disableRedirect: true })
+    expect([refused.status, refused.json.code]).toEqual([403, 'ORGANIZATION_NOT_ACTIVE'])
   })
 })
 
@@ -333,6 +338,45 @@ describe('webhook Stripe', () => {
     expect({ active: auditFor(active.id).length, cancel: auditFor(cancel.id).length }).toEqual(audited)
     const stored = await pool.query(`select count(*)::int as n from "billingEvent" where "id" = any($1)`, [[active.id, cancel.id]])
     expect(stored.rows[0].n).toBe(2)
+  })
+})
+
+describe('webhook Stripe : traité seulement après succès', () => {
+  it('réservation, livraison concurrente refusée, reprise après échéance, puis neutralisation une fois traité', async () => {
+    const event = { id: `evt_reserve_${RUN}`, type: 'customer.subscription.updated' }
+    expect(await claimStripeEvent(pool, event)).toBe('claimed')
+    // Traitement en cours (ou interrompu) : une autre livraison est refusée, Stripe la relivrera.
+    expect(await claimStripeEvent(pool, event)).toBe('in-flight')
+    // Le traitement n'a jamais abouti (processus tombé) : la réservation échue, la relivraison le reprend.
+    await pool.query(`update "billingEvent" set "receivedAt" = now() - interval '10 minutes' where "id" = $1`, [event.id])
+    expect(await claimStripeEvent(pool, event)).toBe('claimed')
+    await markStripeEventProcessed(pool, event.id)
+    expect(await claimStripeEvent(pool, event)).toBe('processed')
+    await pool.query(`update "billingEvent" set "receivedAt" = now() - interval '10 minutes' where "id" = $1`, [event.id])
+    expect(await claimStripeEvent(pool, event)).toBe('processed')
+  })
+
+  it("relivraison après un échec : l'événement est traité et audité, pas neutralisé", async () => {
+    const [sub] = await rows(orgs.a as string)
+    const stripeSub = fake.subscriptions.get(sub?.stripeSubscriptionId as string) as Record<string, unknown>
+    const event = stripeEvent('customer.subscription.updated', stripeSub)
+    // Première livraison interrompue après la réservation (ce que laisse un traitement qui a échoué).
+    expect(await claimStripeEvent(pool, event)).toBe('claimed')
+    const during = await postWebhook(auth, event)
+    expect(during.status).toBe(400)
+    expect(auditFor(event.id)).toHaveLength(0)
+
+    await pool.query(`update "billingEvent" set "receivedAt" = now() - interval '10 minutes' where "id" = $1`, [event.id])
+    const redelivered = await postWebhook(auth, event)
+    expect(redelivered.status).toBe(200)
+    expect(auditFor(event.id).length).toBeGreaterThan(0)
+    const state = await pool.query(`select "processedAt" is not null as "processed" from "billingEvent" where "id" = $1`, [event.id])
+    expect(state.rows[0]?.processed).toBe(true)
+
+    // Une fois traité, une nouvelle relivraison est neutralisée (aucun audit de plus).
+    const audited = auditFor(event.id).length
+    expect((await postWebhook(auth, event)).status).toBe(200)
+    expect(auditFor(event.id)).toHaveLength(audited)
   })
 })
 

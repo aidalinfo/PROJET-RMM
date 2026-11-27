@@ -65,8 +65,21 @@
 		}
 	}
 
+	# Journal d'accès sans secret : le jeton de la console voyage dans `Sec-WebSocket-Protocol`
+	# (`rmm.bearer.<jwt>`, terminal et bureau à distance) et dans `Authorization` ; la session dans
+	# `Cookie`. Ces en-têtes sont retirés de chaque ligne (noms canoniques Go, tels que Caddy les écrit).
 	log {
 		output stdout
-		format json
+		format filter {
+			fields {
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+				request>headers>Sec-Websocket-Protocol delete
+				request>headers>Proxy-Authorization delete
+				resp_headers>Set-Cookie delete
+				resp_headers>Sec-Websocket-Protocol delete
+			}
+			wrap json
+		}
 	}
 }

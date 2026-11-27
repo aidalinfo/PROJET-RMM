@@ -6,6 +6,8 @@
 
 import type { Pool } from 'pg'
 
+import { can } from '../../shared/access'
+
 export interface MemberRow {
   memberId: string
   userId: string
@@ -13,7 +15,8 @@ export interface MemberRow {
   email: string
   image: string | null
   role: string
-  twoFactorEnabled: boolean
+  /** État de la double authentification : `null` pour qui ne gère pas les membres (lecteur, technicien). */
+  twoFactorEnabled: boolean | null
   joinedAt: string
   lastSignInAt: string | null
 }
@@ -34,10 +37,12 @@ export async function listOrganizationMembers(pool: Pool, viewerUserId: string, 
     twoFactorEnabled: boolean | null
     joinedAt: Date
     lastSignInAt: Date | null
+    viewerRole: string | null
   }>(
     `select m."id" as "memberId", u."id" as "userId", u."name", u."email", u."image", m."role",
             u."twoFactorEnabled", m."createdAt" as "joinedAt",
-            (select max(s."createdAt") from "session" s where s."userId" = u."id") as "lastSignInAt"
+            (select max(s."createdAt") from "session" s where s."userId" = u."id") as "lastSignInAt",
+            (select v."role" from "member" v where v."organizationId" = $1 and v."userId" = $2 limit 1) as "viewerRole"
        from "member" m
        join "user" u on u."id" = m."userId"
       where m."organizationId" = $1
@@ -46,6 +51,8 @@ export async function listOrganizationMembers(pool: Pool, viewerUserId: string, 
     [organizationId, viewerUserId],
   )
   if (res.rows.length === 0) throw new NotAMemberError('not a member of the active organisation')
+  // L'état 2FA de chacun ne sert qu'à qui gère les membres (propriétaire, administrateur).
+  const seesTwoFactor = can(res.rows[0]?.viewerRole ?? null, 'member', 'update')
   return res.rows.map((r) => ({
     memberId: r.memberId,
     userId: r.userId,
@@ -53,7 +60,7 @@ export async function listOrganizationMembers(pool: Pool, viewerUserId: string, 
     email: r.email,
     image: r.image,
     role: r.role,
-    twoFactorEnabled: r.twoFactorEnabled === true,
+    twoFactorEnabled: seesTwoFactor ? r.twoFactorEnabled === true : null,
     joinedAt: r.joinedAt.toISOString(),
     lastSignInAt: r.lastSignInAt ? r.lastSignInAt.toISOString() : null,
   }))

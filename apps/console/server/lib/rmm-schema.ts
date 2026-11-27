@@ -30,7 +30,9 @@ function checkSchema(schema: string): string {
 
 /**
  * Sonde de présence d'une table : mémorise la présence, jamais l'absence (redemandée à chaque appel).
- * Les appels simultanés partagent la même requête. Une erreur de requête vaut absence (repli).
+ * Les appels simultanés partagent la même requête. « Absente » seulement si `to_regclass` rend NULL :
+ * une erreur de requête (base injoignable, droits…) est journalisée et REMONTE à l'appelant. Le filtre
+ * IP en fait un 503 ; elle ne vaut jamais « pas de liste » (ce serait ouvrir la console).
  */
 export function presenceProbe(pool: Pool, qualified: string): () => Promise<boolean> {
   let present = false
@@ -38,7 +40,10 @@ export function presenceProbe(pool: Pool, qualified: string): () => Promise<bool
   return async () => {
     if (present) return true
     pending ??= tableExists(pool, qualified)
-      .catch(() => false)
+      .catch((error: unknown) => {
+        console.error('[rmm-schema] présence de la table indéterminée', qualified, error)
+        throw error
+      })
       .finally(() => {
         pending = null
       })
@@ -48,16 +53,25 @@ export function presenceProbe(pool: Pool, qualified: string): () => Promise<bool
 }
 
 /**
- * Audit dans `rmm.audit_log` quand la table existe. Une entrée sans organisation (connexion,
- * mot de passe : actions de compte, hors de toute organisation) n'y a pas sa place (`organization_id`
- * obligatoire, cloisonnement C5) : elle va au puits de repli.
+ * Audit dans `rmm.audit_log` quand la table existe. Une entrée sans organisation (connexion, mot de
+ * passe : actions de compte, hors de toute organisation) n'y a pas sa place (`organization_id`
+ * obligatoire, cloisonnement C5) : elle va au puits de repli. Si la présence de la table ne peut être
+ * établie (erreur de base, déjà journalisée par la sonde), l'entrée va aussi au repli plutôt que d'être
+ * perdue.
  */
 export function createRmmAuditSink(pool: Pool, fallback: AuditSink, schema = 'rmm'): AuditSink {
   const table = `${checkSchema(schema)}.audit_log`
   const available = presenceProbe(pool, table)
   return {
     async record(entry: AuditEntry) {
-      if (!entry.organizationId || !(await available())) {
+      let tablePresent = false
+      try {
+        tablePresent = !!entry.organizationId && (await available())
+      } catch {
+        // Erreur déjà journalisée par la sonde : l'entrée est gardée par le puits de repli.
+        tablePresent = false
+      }
+      if (!tablePresent) {
         await fallback.record(entry)
         return
       }
@@ -81,7 +95,11 @@ export function createRmmAuditSink(pool: Pool, fallback: AuditSink, schema = 'rm
   }
 }
 
-/** Listes d'IP par organisation lues dans `rmm.ip_allowlist_entries` (entrées expirées ignorées). */
+/**
+ * Listes d'IP par organisation lues dans `rmm.ip_allowlist_entries`, avec la règle de
+ * `evaluate_allowlist` (crates/server-core/src/ip.rs) : aucune entrée → `null` (non restreinte) ;
+ * des entrées mais toutes expirées → `[]` (fermée) ; sinon les plages encore valides.
+ */
 export function createRmmOrgIpAllowlist(pool: Pool, schema = 'rmm'): OrgIpAllowlist & { detect(): Promise<boolean> } {
   const table = `${checkSchema(schema)}.ip_allowlist_entries`
   const detect = presenceProbe(pool, table)
@@ -90,13 +108,14 @@ export function createRmmOrgIpAllowlist(pool: Pool, schema = 'rmm'): OrgIpAllowl
     detect,
     async allowedCidrs(organizationId) {
       if (!(await detect())) return null
-      const res = await pool.query<{ cidr: string }>(
-        `select cidr::text as cidr from ${table}
-          where organization_id = $1 and (expires_at is null or expires_at > now())`,
+      const res = await pool.query<{ cidr: string; active: boolean }>(
+        `select cidr::text as cidr, (expires_at is null or expires_at > now()) as active from ${table}
+          where organization_id = $1`,
         [organizationId],
       )
-      // Aucune entrée : organisation non restreinte.
-      return res.rows.length ? res.rows.map((r) => r.cidr) : null
+      // Aucune entrée : organisation non restreinte. Toutes expirées : liste vide, donc fermée.
+      if (res.rows.length === 0) return null
+      return res.rows.filter((r) => r.active).map((r) => r.cidr)
     },
   }
 }

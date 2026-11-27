@@ -4,7 +4,7 @@
 import { getRequestHeaders } from 'h3'
 
 import { createIpFilterHandler } from '../lib/ip-filter-handler'
-import { loadIpFilterConfig, type OrgIpAllowlist } from '../lib/ip-filter'
+import { loadIpFilterConfig, organizationCheckApplies, type OrgIpAllowlist } from '../lib/ip-filter'
 import { serverAuth, serverOrgIpAllowlist } from '../utils/auth'
 
 // Routes laissées hors de la liste de l'organisation active : elles ne lisent aucune donnée de
@@ -28,9 +28,9 @@ export default createIpFilterHandler({
   orgAllowlist: lazyOrgAllowlist(),
   activeOrganization: async (event) => {
     // Liste de l'organisation : sur l'API seulement (les fichiers de l'interface ne portent aucune donnée),
-    // et seulement pour une requête munie d'un cookie de session.
-    const path = event.path.split('?')[0] ?? ''
-    if (!path.startsWith('/api/') || ORG_CHECK_EXEMPT.has(path)) return null
+    // et seulement pour une requête munie d'un cookie de session. Le chemin est normalisé (décodage,
+    // `//`, `..`) avant le test : `/%61pi/…` ou `//api/…` ne contournent pas la liste.
+    if (!organizationCheckApplies(event.path, ORG_CHECK_EXEMPT)) return null
     if (!getRequestHeaders(event).cookie?.includes('session_token')) return null
     const session = await serverAuth().api.getSession({ headers: new Headers(getRequestHeaders(event) as Record<string, string>) })
     return (session?.session as { activeOrganizationId?: string | null } | undefined)?.activeOrganizationId ?? null
