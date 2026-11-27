@@ -3,7 +3,7 @@
 // (changer de groupe, désactiver ou réactiver, supprimer) et onglets. Chaque onglet est une page
 // enfant (`pages/devices/[id]/<onglet>.vue`) : un onglet des autres lots (bureau, fichiers) s'active de
 // lui-même dès que sa page existe ; sinon il est affiché désactivé. Terminal, Scripts et Événements
-// (journaux Windows) sont masqués sans leur capacité ; Événements, hors Windows.
+// (journaux Windows) sont masqués sans leur capacité ; Événements et Correctifs, hors Windows.
 import { DEVICE_CONTEXT, type DeviceMachine as Machine } from '~/composables/useDeviceContext'
 import { useMachineGroups } from '~/composables/useMachineGroups'
 import { apiErrorCode, apiErrorKey } from '~/utils/api-errors'
@@ -67,6 +67,9 @@ const TABS: readonly { key: string; icon: string; sub: string; capability?: Capa
   { key: 'files', icon: 'folder', sub: 'files' },
   { key: 'scripts', icon: 'code', sub: 'scripts', capability: 'run_commands' },
   { key: 'events', icon: 'receipt-long', sub: 'events', capability: 'read_event_logs', windowsOnly: true },
+  // Correctifs Windows (lot 5) : la liste ne demande que la consultation du parc ; rafraîchir et
+  // installer exigent `install_patches` (masqués dans l'onglet).
+  { key: 'updates', icon: 'update', sub: 'updates', windowsOnly: true },
 ]
 
 const tabs = computed(() =>

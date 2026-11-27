@@ -17,6 +17,8 @@ interface NavItem {
   to?: string
   /** Autres rubriques rattachées à l'entrée (ex. /scripts sous « Scripts »). */
   also?: string[]
+  /** Sous-entrées affichées sous l'entrée quand sa rubrique est ouverte (ex. « Paquets »). */
+  children?: { key: string; to: string }[]
 }
 
 const nav: NavItem[] = [
@@ -24,6 +26,10 @@ const nav: NavItem[] = [
   { key: 'events', icon: 'history', to: '/audit' },
   { key: 'executions', icon: 'code', to: '/executions', also: ['/scripts'] },
   { key: 'eventLogs', icon: 'receipt-long', to: '/event-logs' },
+  { key: 'packages', icon: 'deployed-code', to: '/packages', also: ['/deployments', '/maintenance-windows'], children: [
+    { key: 'deployments', to: '/deployments' },
+    { key: 'maintenance', to: '/maintenance-windows' },
+  ] },
   { key: 'users', icon: 'group', to: '/users' },
   { key: 'server', icon: 'dns' },
   { key: 'settings', icon: 'settings', to: '/settings/profile' },
@@ -71,6 +77,18 @@ useHead({ titleTemplate: (title) => (title ? `${title} · ${t('app.name')}` : t(
             <RmmIcon :name="item.icon" />
             <span class="flex-1">{{ $t(`nav.${item.key}`) }}</span>
           </NuxtLink>
+          <template v-if="item.to && item.children && isActive(item)">
+            <NuxtLink
+              v-for="child in item.children"
+              :key="child.key"
+              :to="child.to"
+              class="flex items-center h-8 pl-11 pr-3 rounded-(--radius-sm) text-[13px] no-underline hover:no-underline hover:text-(--side-text)"
+              :class="route.path.startsWith(child.to) ? 'text-(--side-active-text) font-semibold' : 'text-(--side-text-2) font-medium'"
+              :data-test="`nav-${child.key}`"
+            >
+              {{ $t(`nav.${child.key}`) }}
+            </NuxtLink>
+          </template>
           <span
             v-else
             class="flex items-center gap-3 h-10 px-3 rounded-(--radius-sm) text-(--side-text-2) font-medium opacity-45 cursor-not-allowed"

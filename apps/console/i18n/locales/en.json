@@ -42,7 +42,10 @@
     "profile": "My profile",
     "signOut": "Sign out",
     "executions": "Scripts",
-    "eventLogs": "Windows logs"
+    "eventLogs": "Windows logs",
+    "packages": "Packages",
+    "deployments": "Deployments",
+    "maintenance": "Maintenance windows"
   },
   "header": {
     "language": "Change language",
@@ -652,7 +655,9 @@
       "one": "Select {name}",
       "run": "Run a script",
       "move": "Move",
-      "clear": "Clear selection"
+      "clear": "Clear selection",
+      "deploy": "Deploy a package",
+      "updates": "Install updates"
     },
     "move": {
       "title": "Move to a group",
@@ -680,7 +685,8 @@
       "terminal": "Terminal",
       "files": "Files",
       "events": "Windows logs",
-      "scripts": "Scripts"
+      "scripts": "Scripts",
+      "updates": "Updates"
     },
     "detail": {
       "title": "Device",
@@ -1209,6 +1215,358 @@
       "UNABLE_TO_CREATE_CUSTOMER": "Stripe could not create the billing account. Try again.",
       "UNABLE_TO_CREATE_BILLING_PORTAL": "The Stripe customer portal is unavailable. Try again.",
       "SUBSCRIPTION_PLAN_NOT_FOUND": "This plan no longer exists."
+    }
+  },
+  "packages": {
+    "title": "Packages",
+    "subtitle": "Software to deploy: MSI or EXE files stored on the server, or winget packages.",
+    "new": "New package",
+    "newSubtitle": "Describe the package and its first version. An MSI or EXE file is uploaded right after.",
+    "create": "Create package",
+    "created": "Package “{name}” created.",
+    "forbidden": "Your role does not allow managing the package repository.",
+    "loadError": "Could not load packages.",
+    "empty": "No package in the repository yet. Add one with “New package”.",
+    "showRetired": "Show retired packages",
+    "retired": "Retired",
+    "available": "In repository",
+    "tabs": {
+      "label": "Package sections",
+      "packages": "Packages",
+      "deployments": "Deployments",
+      "windows": "Maintenance windows"
+    },
+    "columns": {
+      "name": "Name",
+      "description": "Description",
+      "created": "Added",
+      "state": "State"
+    },
+    "fields": {
+      "name": "Package name",
+      "namePlaceholder": "e.g. 7-Zip",
+      "nameRequired": "Give the package a name.",
+      "description": "Description (optional)"
+    },
+    "kinds": {
+      "msi": "MSI",
+      "exe": "Silent EXE",
+      "winget": "winget"
+    },
+    "kindHelp": {
+      "msi": ".msi file stored on the server, installed without any UI.",
+      "exe": ".exe file stored on the server, run with its silent arguments.",
+      "winget": "Downloaded by the device from the winget source, by exact identifier."
+    },
+    "version": {
+      "kind": "Installation type",
+      "version": "Version",
+      "versionPlaceholder": "e.g. 24.08",
+      "wingetId": "winget identifier",
+      "wingetIdPlaceholder": "e.g. 7zip.7zip",
+      "wingetIdHelp": "Exact identifier (winget install --id … --exact): no fuzzy search is performed.",
+      "wingetVersion": "winget version (optional)",
+      "wingetVersionPlaceholder": "Empty: latest available",
+      "argsMsi": "Additional properties (optional)",
+      "argsMsiPlaceholder": "e.g. ALLUSERS=1",
+      "argsMsiHelp": "One per line, appended after msiexec /i … /qn /norestart.",
+      "argsExe": "Silent arguments",
+      "argsExePlaceholder": "e.g. /S",
+      "argsExeHelp": "One per line. The agent runs as SYSTEM with nobody to answer a wizard: the installation must be silent.",
+      "exitCodes": "Success exit codes",
+      "exitCodesPlaceholder": "0, 3010",
+      "exitCodesHelp": "Empty: 0 and 3010 (success, reboot required).",
+      "timeout": "Installation timeout (seconds)",
+      "problems": {
+        "version": "Enter the version.",
+        "args": "An EXE needs its silent arguments.",
+        "wingetId": "Exact winget identifier expected, shaped Publisher.Product.",
+        "exitCodes": "Integers separated by commas.",
+        "timeout": "Between 1 and 86,400 seconds."
+      }
+    },
+    "upload": {
+      "choose": "Choose the {ext} file",
+      "change": "Change file",
+      "send": "Upload file",
+      "progressLabel": "Upload progress",
+      "progress": "{percent} · {sent} of {total}",
+      "hashing": "File received: the server is computing its fingerprint…",
+      "help": "The server computes the size and SHA-256 fingerprint itself; the agent checks them before running anything.",
+      "done": "File uploaded: the version can be installed.",
+      "size": "Size",
+      "sha256": "SHA-256 fingerprint",
+      "errors": {
+        "tooLarge": "File too large: it exceeds the maximum size accepted by the server.",
+        "quota": "The organization’s package repository quota is exceeded: retire unused versions.",
+        "alreadyUploaded": "This version already has its file: create a new version.",
+        "unavailable": "The package repository is not configured on this server.",
+        "invalid": "File name or version rejected by the server.",
+        "network": "The upload was interrupted (connection lost or file rejected midway). Try again."
+      }
+    },
+    "uploadStep": {
+      "title": "{name} {version}: upload the file",
+      "description": "The version exists but cannot be installed yet: it can as soon as the server has received and hashed the file.",
+      "open": "Open package"
+    },
+    "detail": {
+      "title": "Package",
+      "notFound": "This package does not exist or does not belong to the active organization.",
+      "createdAt": "Added on {date}",
+      "versions": "Versions",
+      "noVersion": "No version.",
+      "ready": "Installable",
+      "awaitingFile": "File missing",
+      "latest": "Latest available",
+      "file": "File",
+      "args": "Arguments",
+      "deploy": "Deploy",
+      "addVersion": "Add a version",
+      "addVersionDescription": "A published version cannot be edited: to change the file or arguments, add a new one.",
+      "addVersionSubmit": "Add",
+      "versionAdded": "Version {version} added.",
+      "retiredBanner": "Package retired from the repository on {date}. It is still shown here because the deployment history refers to it."
+    },
+    "retire": {
+      "package": "Retire package",
+      "version": "Retire",
+      "confirm": "Retire",
+      "packageTitle": "Retire “{name}” from the repository?",
+      "versionTitle": "Retire version {version}?",
+      "packageDescription": "The package and all its versions can no longer be deployed.",
+      "versionDescription": "This version can no longer be deployed.",
+      "historyKept": "History is kept: past deployments keep the name, version and fingerprint, and remain viewable.",
+      "inUsePackage": "An active deployment uses this package: cancel it or wait for it to finish before retiring it.",
+      "inUseVersion": "An active deployment uses this version: cancel it or wait for it to finish before retiring it.",
+      "donePackage": "Package “{name}” retired from the repository.",
+      "doneVersion": "Version {version} retired."
+    }
+  },
+  "deployments": {
+    "title": "Deployments",
+    "subtitle": "Package and Windows update installations, tracked device by device.",
+    "new": "New deployment",
+    "loadError": "Could not load deployments.",
+    "empty": "No deployment yet.",
+    "updatesAll": "All pending updates",
+    "updatesNamed": "{n} selected update(s)",
+    "progressText": "{done} succeeded · {failed} to retry · {total} in total",
+    "kinds": {
+      "package": "Package",
+      "windows_updates": "Windows updates"
+    },
+    "status": {
+      "scheduled": "Scheduled",
+      "running": "Running",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "targetStatus": {
+      "pending": "Pending",
+      "running": "Running",
+      "succeeded": "Succeeded",
+      "succeeded_reboot_required": "Succeeded, reboot required",
+      "failed": "Failed",
+      "offline": "Offline",
+      "cancelled": "Cancelled"
+    },
+    "stages": {
+      "downloading": "Downloading",
+      "verifying": "Verifying",
+      "installing": "Installing"
+    },
+    "events": {
+      "created": "Created",
+      "dispatched": "Sent to agent",
+      "send_failed": "Could not send",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "failed_retry": "Failed, retrying",
+      "expired": "Deadline passed",
+      "retried": "Retried",
+      "cancelled": "Cancelled",
+      "completed": "Completed"
+    },
+    "columns": {
+      "name": "Deployment",
+      "what": "Content",
+      "status": "State",
+      "progress": "Progress",
+      "start": "Start"
+    },
+    "form": {
+      "subtitle": "Choose what to install, on which devices, and when.",
+      "forbidden": "Your role allows neither deploying packages nor installing updates.",
+      "kind": "Content",
+      "package": "Package",
+      "choosePackage": "Choose a package",
+      "version": "Version",
+      "chooseVersion": "Choose a version",
+      "noReadyVersion": "No installable version: upload a version’s file first.",
+      "updatesNote": "Each device installs the updates pending at installation time. To pick specific updates, use a device’s “Updates” tab.",
+      "target": "Target",
+      "targetMachines": "Devices",
+      "targetGroup": "Group",
+      "chooseGroup": "Choose a group",
+      "nonWindows": "{n} selected device(s) are not running Windows: they will end up failed.",
+      "window": "Maintenance window",
+      "noWindow": "None: from the start date",
+      "noWindowHelp": "Without a window, installations start at the start date.",
+      "windowHelp": "Installations only start inside the window, hours in the {zone} time zone.",
+      "start": "Start",
+      "startNow": "Right now",
+      "startLater": "Scheduled",
+      "startZone": "Date and time of your browser ({zone}).",
+      "concurrency": "Concurrent installations",
+      "concurrencyHelp": "Cap on simultaneous installations (1 to 1000): protects the server and the link.",
+      "attempts": "Attempts per device",
+      "attemptsHelp": "Automatic retries on failure (1 to 10).",
+      "name": "Deployment name",
+      "suggestedUpdates": "Windows updates",
+      "submit": "Start deployment",
+      "created": "Deployment “{name}” created.",
+      "problems": {
+        "name": "Give the deployment a name.",
+        "version": "Choose an installable version.",
+        "target": "Choose at least one device, or a group.",
+        "start": "Enter a start date and time.",
+        "concurrency": "Between 1 and 1000.",
+        "attempts": "Between 1 and 10."
+      }
+    },
+    "detail": {
+      "title": "Deployment",
+      "notFound": "This deployment does not exist or does not belong to the active organization.",
+      "start": "Start",
+      "window": "Maintenance window",
+      "nextOpening": "Next opening: {date}",
+      "total": "{n} device(s)",
+      "machines": "Devices",
+      "journal": "Execution log",
+      "journalEmpty": "No entry yet."
+    },
+    "targets": {
+      "machine": "Device",
+      "status": "State",
+      "exitCode": "Code",
+      "date": "Date",
+      "attempts": "Attempts",
+      "stage": "Stage",
+      "empty": "No device in this deployment.",
+      "logTail": "End of the installer log",
+      "noLog": "No log received."
+    },
+    "retry": {
+      "title": "Retry deployment",
+      "action": "Retry {n} device(s)",
+      "explain": "Only the {n} failed or offline device(s) run again. The {done} device(s) already done are not reinstalled.",
+      "done": "{n} device(s) retried.",
+      "conflict": "This deployment is cancelled: create a new one."
+    },
+    "cancel": {
+      "action": "Cancel deployment",
+      "title": "Cancel this deployment?",
+      "description": "Pending devices will receive nothing. An installation already running on a device is not interrupted.",
+      "done": "Deployment cancelled."
+    }
+  },
+  "maintenance": {
+    "title": "Maintenance windows",
+    "subtitle": "Time slots in which attached deployments are allowed to start.",
+    "new": "New window",
+    "newTitle": "New maintenance window",
+    "editTitle": "Edit window",
+    "formDescription": "Hours are read in the chosen time zone, whatever the time zone of the devices or the server.",
+    "create": "Create window",
+    "edit": "Edit",
+    "saved": "Window “{name}” saved.",
+    "deleted": "Window “{name}” deleted.",
+    "deleteTitle": "Delete “{name}”?",
+    "deleteDescription": "Finished deployments keep their history.",
+    "inUse": "An active deployment is attached to this window: cancel it or wait for it to finish.",
+    "loadError": "Could not load maintenance windows.",
+    "empty": "No maintenance window. Without a window, a deployment starts at its start date.",
+    "everyDay": "Every day",
+    "hours": "{start} – {end}",
+    "hoursNextDay": "{start} – {end} (next day)",
+    "noNext": "None",
+    "summary": "Open from {start} to {end}, {zone} time.",
+    "summaryNextDay": "Open from {start} to {end} the next day, {zone} time.",
+    "columns": {
+      "name": "Name",
+      "days": "Days",
+      "hours": "Hours",
+      "timezone": "Time zone",
+      "next": "Next opening"
+    },
+    "fields": {
+      "name": "Name",
+      "namePlaceholder": "e.g. Weeknights",
+      "days": "Days",
+      "start": "Opening time",
+      "duration": "Duration (minutes)",
+      "timezone": "Time zone",
+      "timezoneHelp": "Required: “10 pm” only means something in a time zone. Your browser’s time zone is suggested."
+    },
+    "problems": {
+      "name": "Give the window a name.",
+      "days": "Choose at least one day.",
+      "start": "Time in HH:MM format.",
+      "duration": "Between 1 and 1440 minutes."
+    },
+    "days": {
+      "monday": "Monday",
+      "tuesday": "Tuesday",
+      "wednesday": "Wednesday",
+      "thursday": "Thursday",
+      "friday": "Friday",
+      "saturday": "Saturday",
+      "sunday": "Sunday"
+    },
+    "daysShort": {
+      "monday": "Mon",
+      "tuesday": "Tue",
+      "wednesday": "Wed",
+      "thursday": "Thu",
+      "friday": "Fri",
+      "saturday": "Sat",
+      "sunday": "Sun"
+    }
+  },
+  "updates": {
+    "title": "Pending Windows updates",
+    "windowsOnly": "Updates only apply to Windows devices.",
+    "collectedAt": "Collected on {date}",
+    "neverCollected": "Never queried: refresh to list updates.",
+    "refresh": "Refresh",
+    "refreshing": "Windows Update search running on the device: this can take several minutes (5 at most). You can stay on this page.",
+    "refreshed": "{n} pending update(s).",
+    "offlineHint": "The device is offline: refreshing will be refused. A scheduled installation will wait for it until its deadline.",
+    "plan": "Schedule",
+    "install": "Install ({n})",
+    "installTitle": "Install {n} update(s)?",
+    "installDescription": "The installation starts right away on {host} and is tracked like a deployment.",
+    "installConfirm": "Install",
+    "installStarted": "Installation of {n} update(s) started.",
+    "deploymentName": "Windows updates · {host} ({n})",
+    "rebootNote": "Some selected updates require a reboot: the device does not restart by itself.",
+    "loadError": "Could not load updates.",
+    "empty": "No pending update at the last collection.",
+    "emptyNever": "No collection for this device.",
+    "selectAll": "Select all",
+    "selectOne": "Select {title}",
+    "reboot": "Reboot",
+    "downloaded": "Downloaded",
+    "columns": {
+      "title": "Update",
+      "kb": "KB",
+      "classification": "Classification",
+      "size": "Size",
+      "flags": "Notes"
+    },
+    "errors": {
+      "agent": "The agent could not query Windows Update on this device."
     }
   }
 }

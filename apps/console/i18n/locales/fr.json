@@ -42,7 +42,10 @@
     "profile": "Mon profil",
     "signOut": "Se déconnecter",
     "executions": "Scripts",
-    "eventLogs": "Journaux Windows"
+    "eventLogs": "Journaux Windows",
+    "packages": "Paquets",
+    "deployments": "Déploiements",
+    "maintenance": "Fenêtres de maintenance"
   },
   "header": {
     "language": "Changer de langue",
@@ -652,7 +655,9 @@
       "one": "Sélectionner {name}",
       "run": "Exécuter un script",
       "move": "Déplacer",
-      "clear": "Désélectionner"
+      "clear": "Désélectionner",
+      "deploy": "Déployer un paquet",
+      "updates": "Installer les correctifs"
     },
     "move": {
       "title": "Déplacer vers un groupe",
@@ -680,7 +685,8 @@
       "terminal": "Terminal",
       "files": "Fichiers",
       "events": "Journaux Windows",
-      "scripts": "Scripts"
+      "scripts": "Scripts",
+      "updates": "Correctifs"
     },
     "detail": {
       "title": "Appareil",
@@ -1209,6 +1215,358 @@
       "UNABLE_TO_CREATE_CUSTOMER": "Stripe n'a pas pu créer le compte de facturation. Réessayez.",
       "UNABLE_TO_CREATE_BILLING_PORTAL": "Le portail client Stripe est indisponible. Réessayez.",
       "SUBSCRIPTION_PLAN_NOT_FOUND": "Cette offre n'existe plus."
+    }
+  },
+  "packages": {
+    "title": "Paquets",
+    "subtitle": "Logiciels à déployer : fichiers MSI ou EXE déposés sur le serveur, ou paquets winget.",
+    "new": "Nouveau paquet",
+    "newSubtitle": "Décrivez le paquet et sa première version. Un MSI ou un EXE se dépose juste après.",
+    "create": "Créer le paquet",
+    "created": "Paquet « {name} » créé.",
+    "forbidden": "Votre rôle ne permet pas de gérer le dépôt de paquets.",
+    "loadError": "Impossible de charger les paquets.",
+    "empty": "Aucun paquet dans le dépôt. Ajoutez-en un avec « Nouveau paquet ».",
+    "showRetired": "Afficher les paquets retirés",
+    "retired": "Retiré",
+    "available": "Au dépôt",
+    "tabs": {
+      "label": "Rubriques des paquets",
+      "packages": "Paquets",
+      "deployments": "Déploiements",
+      "windows": "Fenêtres de maintenance"
+    },
+    "columns": {
+      "name": "Nom",
+      "description": "Description",
+      "created": "Ajouté le",
+      "state": "État"
+    },
+    "fields": {
+      "name": "Nom du paquet",
+      "namePlaceholder": "Ex. : 7-Zip",
+      "nameRequired": "Donnez un nom au paquet.",
+      "description": "Description (facultative)"
+    },
+    "kinds": {
+      "msi": "MSI",
+      "exe": "EXE silencieux",
+      "winget": "winget"
+    },
+    "kindHelp": {
+      "msi": "Fichier .msi déposé sur le serveur, installé sans interface.",
+      "exe": "Fichier .exe déposé sur le serveur, lancé avec ses arguments silencieux.",
+      "winget": "Téléchargé par le poste depuis la source winget, par identifiant exact."
+    },
+    "version": {
+      "kind": "Type d’installation",
+      "version": "Version",
+      "versionPlaceholder": "Ex. : 24.08",
+      "wingetId": "Identifiant winget",
+      "wingetIdPlaceholder": "Ex. : 7zip.7zip",
+      "wingetIdHelp": "Identifiant exact (winget install --id … --exact) : aucune recherche approximative n’est faite.",
+      "wingetVersion": "Version winget (facultative)",
+      "wingetVersionPlaceholder": "Vide : la dernière disponible",
+      "argsMsi": "Propriétés supplémentaires (facultatives)",
+      "argsMsiPlaceholder": "Ex. : ALLUSERS=1",
+      "argsMsiHelp": "Une par ligne, ajoutées après msiexec /i … /qn /norestart.",
+      "argsExe": "Arguments silencieux",
+      "argsExePlaceholder": "Ex. : /S",
+      "argsExeHelp": "Un par ligne. L’agent tourne en SYSTEM, sans personne pour répondre à un assistant : l’installation doit être silencieuse.",
+      "exitCodes": "Codes de retour de succès",
+      "exitCodesPlaceholder": "0, 3010",
+      "exitCodesHelp": "Vide : 0 et 3010 (succès, redémarrage requis).",
+      "timeout": "Délai d’installation (secondes)",
+      "problems": {
+        "version": "Indiquez la version.",
+        "args": "Un EXE doit recevoir ses arguments silencieux.",
+        "wingetId": "Identifiant winget exact attendu, de la forme Éditeur.Produit.",
+        "exitCodes": "Des entiers séparés par des virgules.",
+        "timeout": "Entre 1 et 86 400 secondes."
+      }
+    },
+    "upload": {
+      "choose": "Choisir le fichier {ext}",
+      "change": "Changer de fichier",
+      "send": "Envoyer le fichier",
+      "progressLabel": "Progression de l’envoi",
+      "progress": "{percent} · {sent} sur {total}",
+      "hashing": "Fichier reçu : le serveur calcule son empreinte…",
+      "help": "Le serveur calcule lui-même la taille et l’empreinte SHA-256 ; l’agent les vérifie avant d’exécuter quoi que ce soit.",
+      "done": "Fichier déposé : la version est installable.",
+      "size": "Taille",
+      "sha256": "Empreinte SHA-256",
+      "errors": {
+        "tooLarge": "Fichier trop volumineux : il dépasse la taille maximale acceptée par le serveur.",
+        "quota": "Quota du dépôt de paquets de l’organisation dépassé : retirez des versions inutiles.",
+        "alreadyUploaded": "Cette version a déjà son fichier : créez une nouvelle version.",
+        "unavailable": "Le dépôt de paquets n’est pas configuré sur ce serveur.",
+        "invalid": "Nom de fichier ou version refusé par le serveur.",
+        "network": "L’envoi a été interrompu (connexion coupée ou fichier refusé en cours de route). Réessayez."
+      }
+    },
+    "uploadStep": {
+      "title": "{name} {version} : déposez le fichier",
+      "description": "La version est créée mais pas encore installable : elle le devient dès que le serveur a reçu et haché le fichier.",
+      "open": "Voir le paquet"
+    },
+    "detail": {
+      "title": "Paquet",
+      "notFound": "Ce paquet n’existe pas ou n’appartient pas à l’organisation active.",
+      "createdAt": "Ajouté le {date}",
+      "versions": "Versions",
+      "noVersion": "Aucune version.",
+      "ready": "Installable",
+      "awaitingFile": "Fichier à déposer",
+      "latest": "Dernière disponible",
+      "file": "Fichier",
+      "args": "Arguments",
+      "deploy": "Déployer",
+      "addVersion": "Ajouter une version",
+      "addVersionDescription": "Une version publiée ne se modifie pas : pour changer de fichier ou d’arguments, ajoutez-en une nouvelle.",
+      "addVersionSubmit": "Ajouter",
+      "versionAdded": "Version {version} ajoutée.",
+      "retiredBanner": "Paquet retiré du dépôt le {date}. Il reste affiché ici parce que l’historique des déploiements le cite."
+    },
+    "retire": {
+      "package": "Retirer le paquet",
+      "version": "Retirer",
+      "confirm": "Retirer",
+      "packageTitle": "Retirer « {name} » du dépôt ?",
+      "versionTitle": "Retirer la version {version} ?",
+      "packageDescription": "Le paquet et toutes ses versions ne pourront plus être déployés.",
+      "versionDescription": "Cette version ne pourra plus être déployée.",
+      "historyKept": "L’historique est conservé : les déploiements passés gardent le nom, la version et l’empreinte, et restent consultables.",
+      "inUsePackage": "Un déploiement actif utilise ce paquet : annulez-le ou attendez sa fin avant de le retirer.",
+      "inUseVersion": "Un déploiement actif utilise cette version : annulez-le ou attendez sa fin avant de la retirer.",
+      "donePackage": "Paquet « {name} » retiré du dépôt.",
+      "doneVersion": "Version {version} retirée."
+    }
+  },
+  "deployments": {
+    "title": "Déploiements",
+    "subtitle": "Installations de paquets et de correctifs Windows, suivies machine par machine.",
+    "new": "Nouveau déploiement",
+    "loadError": "Impossible de charger les déploiements.",
+    "empty": "Aucun déploiement pour l’instant.",
+    "updatesAll": "Tous les correctifs en attente",
+    "updatesNamed": "{n} correctif(s) choisi(s)",
+    "progressText": "{done} réussi(s) · {failed} à reprendre · {total} au total",
+    "kinds": {
+      "package": "Paquet",
+      "windows_updates": "Correctifs Windows"
+    },
+    "status": {
+      "scheduled": "Programmé",
+      "running": "En cours",
+      "completed": "Terminé",
+      "cancelled": "Annulé"
+    },
+    "targetStatus": {
+      "pending": "En attente",
+      "running": "En cours",
+      "succeeded": "Réussi",
+      "succeeded_reboot_required": "Réussi, redémarrage requis",
+      "failed": "Échec",
+      "offline": "Hors ligne",
+      "cancelled": "Annulé"
+    },
+    "stages": {
+      "downloading": "Téléchargement",
+      "verifying": "Vérification",
+      "installing": "Installation"
+    },
+    "events": {
+      "created": "Créé",
+      "dispatched": "Envoyé à l’agent",
+      "send_failed": "Envoi impossible",
+      "succeeded": "Réussi",
+      "failed": "Échec",
+      "failed_retry": "Échec, nouvelle tentative",
+      "expired": "Échéance dépassée",
+      "retried": "Relancé",
+      "cancelled": "Annulé",
+      "completed": "Terminé"
+    },
+    "columns": {
+      "name": "Déploiement",
+      "what": "Contenu",
+      "status": "État",
+      "progress": "Avancement",
+      "start": "Départ"
+    },
+    "form": {
+      "subtitle": "Choisissez quoi installer, sur quelles machines, et quand.",
+      "forbidden": "Votre rôle ne permet ni de déployer des paquets ni d’installer des correctifs.",
+      "kind": "Contenu",
+      "package": "Paquet",
+      "choosePackage": "Choisir un paquet",
+      "version": "Version",
+      "chooseVersion": "Choisir une version",
+      "noReadyVersion": "Aucune version installable : déposez d’abord le fichier d’une version.",
+      "updatesNote": "Chaque machine installe les correctifs en attente au moment de l’installation. Pour choisir des correctifs précis, passez par l’onglet « Correctifs » d’un appareil.",
+      "target": "Cible",
+      "targetMachines": "Machines",
+      "targetGroup": "Groupe",
+      "chooseGroup": "Choisir un groupe",
+      "nonWindows": "{n} machine(s) sélectionnée(s) ne sont pas sous Windows : elles termineront en échec.",
+      "window": "Fenêtre de maintenance",
+      "noWindow": "Aucune : dès la date de départ",
+      "noWindowHelp": "Sans fenêtre, les installations commencent dès la date de départ.",
+      "windowHelp": "Les installations ne démarrent qu’à l’intérieur de la fenêtre, heures du fuseau {zone}.",
+      "start": "Départ",
+      "startNow": "Tout de suite",
+      "startLater": "Programmé",
+      "startZone": "Date et heure de votre navigateur ({zone}).",
+      "concurrency": "Installations simultanées",
+      "concurrencyHelp": "Plafond d’installations en même temps (1 à 1000) : protège le serveur et la liaison.",
+      "attempts": "Tentatives par machine",
+      "attemptsHelp": "Nouvelles tentatives automatiques en cas d’échec (1 à 10).",
+      "name": "Nom du déploiement",
+      "suggestedUpdates": "Correctifs Windows",
+      "submit": "Lancer le déploiement",
+      "created": "Déploiement « {name} » créé.",
+      "problems": {
+        "name": "Donnez un nom au déploiement.",
+        "version": "Choisissez une version installable.",
+        "target": "Choisissez au moins une machine, ou un groupe.",
+        "start": "Indiquez une date et une heure de départ.",
+        "concurrency": "Entre 1 et 1000.",
+        "attempts": "Entre 1 et 10."
+      }
+    },
+    "detail": {
+      "title": "Déploiement",
+      "notFound": "Ce déploiement n’existe pas ou n’appartient pas à l’organisation active.",
+      "start": "Départ",
+      "window": "Fenêtre de maintenance",
+      "nextOpening": "Prochaine ouverture : {date}",
+      "total": "{n} machine(s)",
+      "machines": "Machines",
+      "journal": "Journal d’exécution",
+      "journalEmpty": "Aucune entrée pour l’instant."
+    },
+    "targets": {
+      "machine": "Machine",
+      "status": "État",
+      "exitCode": "Code",
+      "date": "Date",
+      "attempts": "Tentatives",
+      "stage": "Étape",
+      "empty": "Aucune machine dans ce déploiement.",
+      "logTail": "Fin du journal de l’installeur",
+      "noLog": "Aucun journal reçu."
+    },
+    "retry": {
+      "title": "Relancer le déploiement",
+      "action": "Relancer {n} machine(s)",
+      "explain": "Seules les {n} machine(s) en échec ou hors ligne repartent. Les {done} machine(s) déjà traitée(s) ne sont pas réinstallées.",
+      "done": "{n} machine(s) relancée(s).",
+      "conflict": "Ce déploiement est annulé : créez-en un nouveau."
+    },
+    "cancel": {
+      "action": "Annuler le déploiement",
+      "title": "Annuler ce déploiement ?",
+      "description": "Les machines en attente ne recevront rien. Une installation déjà en cours sur un poste n’est pas interrompue.",
+      "done": "Déploiement annulé."
+    }
+  },
+  "maintenance": {
+    "title": "Fenêtres de maintenance",
+    "subtitle": "Plages horaires dans lesquelles les déploiements rattachés ont le droit de démarrer.",
+    "new": "Nouvelle fenêtre",
+    "newTitle": "Nouvelle fenêtre de maintenance",
+    "editTitle": "Modifier la fenêtre",
+    "formDescription": "Les heures s’entendent dans le fuseau choisi, quel que soit le fuseau des postes ou du serveur.",
+    "create": "Créer la fenêtre",
+    "edit": "Modifier",
+    "saved": "Fenêtre « {name} » enregistrée.",
+    "deleted": "Fenêtre « {name} » supprimée.",
+    "deleteTitle": "Supprimer « {name} » ?",
+    "deleteDescription": "Les déploiements terminés gardent leur historique.",
+    "inUse": "Un déploiement actif est rattaché à cette fenêtre : annulez-le ou attendez sa fin.",
+    "loadError": "Impossible de charger les fenêtres de maintenance.",
+    "empty": "Aucune fenêtre de maintenance. Sans fenêtre, un déploiement démarre dès sa date de départ.",
+    "everyDay": "Tous les jours",
+    "hours": "{start} – {end}",
+    "hoursNextDay": "{start} – {end} (lendemain)",
+    "noNext": "Aucune",
+    "summary": "Ouverte de {start} à {end}, heure de {zone}.",
+    "summaryNextDay": "Ouverte de {start} à {end} le lendemain, heure de {zone}.",
+    "columns": {
+      "name": "Nom",
+      "days": "Jours",
+      "hours": "Heures",
+      "timezone": "Fuseau horaire",
+      "next": "Prochaine ouverture"
+    },
+    "fields": {
+      "name": "Nom",
+      "namePlaceholder": "Ex. : Nuits de semaine",
+      "days": "Jours",
+      "start": "Heure d’ouverture",
+      "duration": "Durée (minutes)",
+      "timezone": "Fuseau horaire",
+      "timezoneHelp": "Obligatoire : « 22 h » n’a de sens que dans un fuseau. Le fuseau de votre navigateur est proposé."
+    },
+    "problems": {
+      "name": "Donnez un nom à la fenêtre.",
+      "days": "Choisissez au moins un jour.",
+      "start": "Heure au format HH:MM.",
+      "duration": "Entre 1 et 1440 minutes."
+    },
+    "days": {
+      "monday": "Lundi",
+      "tuesday": "Mardi",
+      "wednesday": "Mercredi",
+      "thursday": "Jeudi",
+      "friday": "Vendredi",
+      "saturday": "Samedi",
+      "sunday": "Dimanche"
+    },
+    "daysShort": {
+      "monday": "Lun",
+      "tuesday": "Mar",
+      "wednesday": "Mer",
+      "thursday": "Jeu",
+      "friday": "Ven",
+      "saturday": "Sam",
+      "sunday": "Dim"
+    }
+  },
+  "updates": {
+    "title": "Correctifs Windows en attente",
+    "windowsOnly": "Les correctifs ne concernent que les machines Windows.",
+    "collectedAt": "Relevé du {date}",
+    "neverCollected": "Jamais interrogée : rafraîchissez pour lister les correctifs.",
+    "refresh": "Rafraîchir",
+    "refreshing": "Recherche Windows Update en cours sur le poste : cela peut prendre plusieurs minutes (5 au plus). Vous pouvez rester sur la page.",
+    "refreshed": "{n} correctif(s) en attente.",
+    "offlineHint": "La machine est hors ligne : le rafraîchissement sera refusé. Une installation programmée l’attendra jusqu’à son échéance.",
+    "plan": "Programmer",
+    "install": "Installer ({n})",
+    "installTitle": "Installer {n} correctif(s) ?",
+    "installDescription": "L’installation démarre tout de suite sur {host} et se suit comme un déploiement.",
+    "installConfirm": "Installer",
+    "installStarted": "Installation de {n} correctif(s) lancée.",
+    "deploymentName": "Correctifs Windows · {host} ({n})",
+    "rebootNote": "Certains correctifs choisis demandent un redémarrage : la machine ne redémarre pas d’elle-même.",
+    "loadError": "Impossible de charger les correctifs.",
+    "empty": "Aucun correctif en attente au dernier relevé.",
+    "emptyNever": "Aucun relevé pour cette machine.",
+    "selectAll": "Tout sélectionner",
+    "selectOne": "Sélectionner {title}",
+    "reboot": "Redémarrage",
+    "downloaded": "Téléchargé",
+    "columns": {
+      "title": "Correctif",
+      "kb": "KB",
+      "classification": "Classification",
+      "size": "Taille",
+      "flags": "Indications"
+    },
+    "errors": {
+      "agent": "L’agent n’a pas pu interroger Windows Update sur ce poste."
     }
   }
 }

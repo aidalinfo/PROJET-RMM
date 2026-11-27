@@ -3,7 +3,8 @@
 // page. Filtres, page, vue et sélection vivent dans l'URL (utils/device-query.ts) : la sélection est
 // lisible par un autre écran sous `?selected=<id>,<id>`.
 //
-// « Exécuter un script » ouvre l'écran d'exécution avec la sélection (`/executions/new?machines=…`).
+// « Exécuter un script » ouvre l'écran d'exécution avec la sélection (`/executions/new?machines=…`) ;
+// « Déployer un paquet » et « Installer les correctifs », la création d'un déploiement (lot 5).
 //
 // Écarts (docs/console/maquette.md) : pas de filtre « Alertes » (N1, E14), ni « Réveiller » /
 // « Redémarrer » (E23) ; l'API ne donne ni l'adresse IP ni l'utilisateur connecté dans la liste (ils sont
@@ -14,6 +15,7 @@ import { useGroupEditor, useMachineGroups } from '~/composables/useMachineGroups
 import { apiErrorKey } from '~/utils/api-errors'
 import { DEVICE_PAGE_SIZE, MAX_SELECTION, OS_FAMILIES, parseDeviceQuery, toCsv, toDeviceQuery, toMachineQuery, type DeviceFilters } from '~/utils/device-query'
 import { executionLink } from '~/utils/execution-route'
+import { deploymentLink } from '~/utils/packages'
 import { formatDateTime, formatRelative } from '~/utils/parc-format'
 
 type Machine = Schemas['MachineDto']
@@ -293,6 +295,12 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
       <span class="font-semibold mr-3">{{ $t('devices.selection.count', { n: filters.selected.length }) }}</span>
       <NuxtLink v-if="can('run_commands')" :to="executionLink(filters.selected)" class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-(--radius-sm) text-(--text) font-medium no-underline hover:no-underline hover:bg-(--surface)" data-test="bulk-run">
         <RmmIcon name="code" :size="18" />{{ $t('devices.selection.run') }}
+      </NuxtLink>
+      <NuxtLink v-if="can('manage_packages')" :to="deploymentLink(filters.selected)" class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-(--radius-sm) text-(--text) font-medium no-underline hover:no-underline hover:bg-(--surface)" data-test="bulk-deploy">
+        <RmmIcon name="deployed-code" :size="18" />{{ $t('devices.selection.deploy') }}
+      </NuxtLink>
+      <NuxtLink v-if="can('install_patches')" :to="deploymentLink(filters.selected, { kind: 'windows_updates' })" class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-(--radius-sm) text-(--text) font-medium no-underline hover:no-underline hover:bg-(--surface)" data-test="bulk-updates">
+        <RmmIcon name="update" :size="18" />{{ $t('devices.selection.updates') }}
       </NuxtLink>
       <button v-if="can('manage_machines')" type="button" class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-(--radius-sm) bg-transparent text-(--text) font-medium cursor-pointer hover:bg-(--surface)" data-test="bulk-move" @click="openMove">
         <RmmIcon name="drive-file-move" :size="18" />{{ $t('devices.selection.move') }}
