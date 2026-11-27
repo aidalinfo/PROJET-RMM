@@ -15,7 +15,7 @@ const [machine, command, ...rest] = process.argv.slice(2)
 const flags = new Set(rest.filter((a) => a.startsWith('--')))
 const cutIndex = rest.indexOf('--cut')
 const cut = cutIndex >= 0 ? Number(rest[cutIndex + 1]) : null
-const args = rest.filter((a, i) => !a.startsWith('--') && i !== cutIndex + 1)
+const args = rest.filter((a, i) => !a.startsWith('--') && !(cutIndex >= 0 && i === cutIndex + 1))
 if (!jwt || !machine || !command) {
   console.error('usage : RMM_JWT=… node files.mjs <machine> ls|put|get …')
   process.exit(2)
