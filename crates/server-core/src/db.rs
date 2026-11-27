@@ -121,6 +121,15 @@ impl Database {
         Ok(tables)
     }
 
+    /// État du pool pour les métriques : `(ouvertes, inactives, maximum)`.
+    pub fn pool_stats(&self) -> (u32, usize, u32) {
+        (
+            self.pool.size(),
+            self.pool.num_idle(),
+            self.pool.options().get_max_connections(),
+        )
+    }
+
     /// Vérifie que la base répond (sonde de disponibilité, E5).
     pub async fn ping(&self) -> Result<()> {
         sqlx::query("SELECT 1").execute(&self.pool).await?;

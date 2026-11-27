@@ -10,7 +10,7 @@ use std::process::ExitCode;
 use rmm_server::config::{self, AppConfig};
 use rmm_server_gateway::ServerIdentity;
 use tokio_util::sync::CancellationToken;
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::util::SubscriberInitExt;
 
 const USAGE: &str = "usage : rmm-server [serve | cert-fingerprint]
 
@@ -92,12 +92,8 @@ fn serve() -> ExitCode {
 
 /// Journaux structurés JSON sur la sortie standard (E4), niveau selon `RMM_LOG`.
 fn init_logging(filter: &str) -> Result<(), String> {
-    let filter = EnvFilter::try_new(filter).map_err(|error| error.to_string())?;
-    tracing_subscriber::fmt()
-        .json()
-        .with_current_span(false)
-        .with_span_list(false)
-        .with_env_filter(filter)
+    rmm_server::logging::json_subscriber(filter, std::io::stdout)
+        .map_err(|error| error.to_string())?
         .try_init()
         .map_err(|error| error.to_string())
 }

@@ -8,6 +8,9 @@
 //!   et l'API de la console sous `/api/v1` ([`operator_router`]), **jambe spectateur du relais
 //!   comprise** (terminal interactif). Placé derrière le proxy inverse qui applique la liste d'IP
 //!   (S14) ; l'API l'applique une seconde fois. Il n'expose aucun point d'entrée agent.
+//! - **Écouteur des métriques** (`RMM_METRICS_LISTEN`, désactivé par défaut) : `GET /metrics` au
+//!   format Prometheus (E3), seul, sur une adresse interne ([`telemetry`]). Ni l'écouteur agents ni
+//!   l'écouteur opérateur ne servent les métriques.
 //! - Le **planificateur** des déploiements (`rmm-server-tasks`) tourne dans le même processus ; le
 //!   dépôt des binaires qu'il fait télécharger aux agents est servi par l'écouteur agents
 //!   (`/packages/…`, jeton lié à une installation).
@@ -18,7 +21,9 @@
 //! rend la main.
 
 pub mod config;
+pub mod logging;
 pub mod probes;
+pub mod telemetry;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -73,24 +78,31 @@ pub enum RunError {
     },
     #[error("tâche du planificateur interrompue")]
     TasksTask,
+    #[error("écouteur des métriques : {0}")]
+    Metrics(std::io::Error),
+    #[error("tâche de l'écouteur des métriques interrompue")]
+    MetricsTask,
 }
 
 /// Routes de l'écouteur opérateur : sondes, et l'API de la console sous `/api/v1` si elle est
-/// configurée.
+/// configurée. Chaque requête est mesurée par route regroupée ([`telemetry::track_requests`]) ;
+/// les métriques elles-mêmes n'y sont pas servies.
 ///
 /// À servir avec `into_make_service_with_connect_info::<SocketAddr>()` : l'API lit l'adresse du
 /// pair pour appliquer la liste d'IP de l'organisation (S14) et refuse toute requête sans elle.
 pub fn operator_router(probes: &Probes, api: Option<ApiState>) -> Router {
-    match api {
+    let router = match api {
         Some(state) => probes
             .router()
             .nest("/api/v1", rmm_server_api::router(state)),
         None => probes.router(),
-    }
+    };
+    router.layer(axum::middleware::from_fn(telemetry::track_requests))
 }
 
 /// Fait tourner l'instance jusqu'à l'annulation de `shutdown`.
 pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), RunError> {
+    telemetry::mark_started();
     config.core.log_summary();
     let db = Database::connect(&config.core.database).await?;
     tracing::info!("base de données prête, migrations appliquées");
@@ -172,6 +184,21 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
             source,
         })?;
     tracing::info!(addr = %config.operator_listen, "écouteur opérateur ouvert");
+    let metrics_listener = match config.metrics_listen {
+        Some(addr) => {
+            let listener = bind_listener(addr).map_err(|source| RunError::Listen {
+                what: "métriques",
+                addr,
+                source,
+            })?;
+            tracing::info!(%addr, "écouteur des métriques ouvert");
+            Some(listener)
+        }
+        None => {
+            tracing::info!("RMM_METRICS_LISTEN absent : métriques non servies");
+            None
+        }
+    };
 
     // Planificateur des déploiements et dépôt des binaires (lot 5).
     let clock = Arc::new(SystemClock);
@@ -191,6 +218,14 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
         clock,
     )));
     gateway.attach_http(PACKAGES_PATH_PREFIX, artifacts)?;
+
+    let metrics = metrics_listener.map(|listener| {
+        tokio::spawn(
+            axum::serve(listener, telemetry::metrics_router(db.clone()))
+                .with_graceful_shutdown(shutdown.clone().cancelled_owned())
+                .into_future(),
+        )
+    });
 
     let probes = Probes::new(db);
     let router = operator_router(&probes, api);
@@ -217,6 +252,13 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
     }
     if scheduler_task.await.is_err() {
         return Err(RunError::TasksTask);
+    }
+    if let Some(metrics) = metrics {
+        match metrics.await {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => return Err(RunError::Metrics(error)),
+            Err(_) => return Err(RunError::MetricsTask),
+        }
     }
     tracing::info!("serveur arrêté");
     Ok(())

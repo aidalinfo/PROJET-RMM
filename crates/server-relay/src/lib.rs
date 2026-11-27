@@ -45,6 +45,7 @@ use rmm_protocol::messages::{AgentMessage, Correlation, ServerMessage};
 use rmm_protocol::relay::{ChannelKind, ChannelParams, LegRole, RelayHello, RelayOpen};
 use rmm_server_core::{
     AgentEvent, AgentHub, AuditEvent, Database, DispatchError, MachineId, OrgId, OrgScope, Outcome,
+    metrics,
 };
 use serde_json::json;
 use time::OffsetDateTime;
@@ -222,6 +223,7 @@ impl Session {
     }
 
     fn detach_viewer(&self) {
+        metrics::RELAY_VIEWERS_ACTIVE.dec(&[kind_name(self.kind)]);
         let mut state = lock(&self.state);
         state.viewers = state.viewers.saturating_sub(1);
         if state.viewers == 0 {
@@ -375,6 +377,7 @@ impl Relay {
             }
             sessions.insert(session_id, Arc::clone(&session));
         }
+        metrics::RELAY_SESSIONS_ACTIVE.inc(&[kind_name(kind)]);
         // Abonné avant l'envoi : un refus immédiat de l'agent n'est pas manqué.
         let events = self.inner.hub.subscribe();
 
@@ -389,6 +392,7 @@ impl Relay {
         };
         if let Err(error) = self.inner.hub.send(&agent, order) {
             lock(&self.inner.sessions).remove(&session_id);
+            metrics::RELAY_SESSIONS_ACTIVE.dec(&[kind_name(kind)]);
             let reason = match error {
                 DispatchError::Offline => "machine_offline",
                 _ => "dispatch_failed",
@@ -415,6 +419,7 @@ impl Relay {
             return Err(RelayError::Audit(error));
         }
         tracing::info!(%session_id, %machine, kind = kind_name(kind), "session du relais ouverte");
+        metrics::RELAY_SESSIONS_OPENED.inc(&[kind_name(kind)]);
         self.spawn_watch(session, events);
         Ok(ViewerGrant {
             session_id,
@@ -503,6 +508,7 @@ impl Relay {
 
     async fn finish(&self, session: &Session) {
         lock(&self.inner.sessions).remove(&session.id);
+        metrics::RELAY_SESSIONS_ACTIVE.dec(&[kind_name(session.kind)]);
         let reason = session.close_reason();
         let close = ServerMessage::CloseChannel {
             session_id: session.id,
@@ -590,6 +596,7 @@ impl Relay {
             return Err(Refusal::policy("trop de spectateurs sur cette session"));
         }
         state.viewers += 1;
+        metrics::RELAY_VIEWERS_ACTIVE.inc(&[kind_name(session.kind)]);
         state.viewers_total = state.viewers_total.saturating_add(1);
         state.no_viewer_since = None;
         let receiver = session.to_viewers.subscribe();
@@ -614,6 +621,7 @@ impl Relay {
             Ok(attached) => attached,
             Err(refusal) => {
                 tracing::warn!(%peer, reason = refusal.reason, "jambe agent refusée");
+                metrics::RELAY_LEGS_REFUSED.inc(&["agent"]);
                 leg::close(&mut socket, refusal.code, refusal.reason).await;
                 return;
             }
@@ -639,6 +647,10 @@ impl Relay {
                         limiter.acquire(bytes.len() as u64).await;
                         match leg::check_frame(session.kind, LegRole::Agent, &bytes) {
                             Ok(Verdict::Forward) => {
+                                metrics::RELAY_BYTES.add(
+                                    &[kind_name(session.kind), "agent_to_viewers"],
+                                    bytes.len() as u64,
+                                );
                                 // Aucun spectateur en ce moment : la trame est perdue, comme un
                                 // écran que personne ne regarde.
                                 if session.to_viewers.send(bytes).is_err() {
@@ -701,6 +713,7 @@ impl Relay {
                     .details(json!({ "role": "viewer", "reason": refusal.reason }));
                 self.audit_logged(&scope, event).await;
                 tracing::warn!(%session_id, reason = refusal.reason, "jambe spectateur refusée");
+                metrics::RELAY_LEGS_REFUSED.inc(&["viewer"]);
                 leg::close(&mut socket, refusal.code, refusal.reason).await;
                 return;
             }
@@ -745,6 +758,10 @@ impl Relay {
                         bytes_limit.acquire(bytes.len() as u64).await;
                         match leg::check_frame(session.kind, LegRole::Viewer, &bytes) {
                             Ok(Verdict::Forward) => {
+                                metrics::RELAY_BYTES.add(
+                                    &[kind_name(session.kind), "viewers_to_agent"],
+                                    bytes.len() as u64,
+                                );
                                 let delivered = tokio::select! {
                                     sent = to_agent.send(bytes) => sent.is_ok(),
                                     () = session.closed.cancelled() => true,

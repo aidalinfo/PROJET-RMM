@@ -17,7 +17,8 @@ name = "rmm-server"
 path = "src/main.rs"
 
 [dependencies]
-axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+# `matched-path` : route regroupée des requêtes mesurées (métriques sans identifiant).
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "matched-path"] }
 rmm-server-api = { path = "../server-api" }
 rmm-server-auth = { path = "../server-auth" }
 rmm-server-core = { path = "../server-core" }

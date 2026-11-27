@@ -30,7 +30,7 @@ use rmm_server_core::repo::deployments::{
     Deployment, DeploymentKind, TargetCandidate, TargetClaim, TargetOutcome, new_download_token,
 };
 use rmm_server_core::repo::packages::{PackageKind, PackageVersion};
-use rmm_server_core::{AgentEvent, AgentHub, Database, Error, MachineId, OrgScope};
+use rmm_server_core::{AgentEvent, AgentHub, Database, Error, MachineId, OrgScope, metrics};
 use time::OffsetDateTime;
 use tokio::sync::broadcast::error::RecvError;
 use tokio_util::sync::CancellationToken;
@@ -215,6 +215,23 @@ pub fn updates_outcome(result: &InstallUpdatesResult) -> TargetOutcome {
     }
 }
 
+/// Étiquette `result` de `rmm_deploy_installs_finished_total`.
+fn finished_label(success: bool) -> &'static str {
+    if success { "success" } else { "failure" }
+}
+
+/// Métriques d'un passage du planificateur.
+fn count_tick(report: &TickReport, active: usize, running: u64) {
+    metrics::DEPLOY_DEPLOYMENTS_ACTIVE.set(&[], i64::try_from(active).unwrap_or(i64::MAX));
+    metrics::DEPLOY_INSTALLS_RUNNING.set(&[], i64::try_from(running).unwrap_or(i64::MAX));
+    metrics::DEPLOY_INSTALLS_DISPATCHED.add(&["sent"], u64::from(report.dispatched));
+    metrics::DEPLOY_INSTALLS_DISPATCHED.add(&["send_failed"], u64::from(report.send_failed));
+    metrics::DEPLOY_INSTALLS_FINISHED.add(&["timeout"], u64::from(report.overdue));
+    metrics::DEPLOY_INSTALLS_FINISHED.add(&["expired"], u64::from(report.expired));
+    let result = if report.errors == 0 { "ok" } else { "error" };
+    metrics::SCHEDULER_TICKS.inc(&[result]);
+}
+
 fn to_time(duration: Duration) -> time::Duration {
     time::Duration::try_from(duration).unwrap_or(time::Duration::MAX)
 }
@@ -245,6 +262,7 @@ impl Scheduler {
         let mut report = TickReport::default();
         let active = self.db.scheduler_active_deployments().await?;
         let mut running = self.db.scheduler_running_targets().await?;
+        let active_count = active.len();
         for (org, id) in active {
             let scope = OrgScope::system_for(org, "scheduler");
             if let Err(error) = self
@@ -258,6 +276,7 @@ impl Scheduler {
         if report.dispatched > 0 || report.overdue > 0 || report.expired > 0 {
             tracing::info!(?report, "passage du planificateur");
         }
+        count_tick(&report, active_count, running);
         Ok(report)
     }
 
@@ -362,9 +381,11 @@ impl Scheduler {
                     }
                 },
                 Prepared::Settle(outcome) => {
+                    let label = finished_label(outcome.success);
                     self.db
                         .record_target_outcome(scope, id, machine, None, outcome, now)
                         .await?;
+                    metrics::DEPLOY_INSTALLS_FINISHED.inc(&[label]);
                 }
             }
         }
@@ -493,6 +514,11 @@ impl Scheduler {
     pub async fn handle_event(&self, event: &AgentEvent) -> Result<bool, Error> {
         let scope = OrgScope::system_for(event.org.clone(), "scheduler");
         let now = self.clock.now();
+        let success = match &event.message {
+            AgentMessage::PackageResult(result) => package_outcome(result).success,
+            AgentMessage::WindowsUpdatesInstalled(result) => updates_outcome(result).success,
+            _ => false,
+        };
         let result = match &event.message {
             AgentMessage::PackageProgress {
                 deployment_id,
@@ -573,7 +599,10 @@ impl Scheduler {
             _ => return Ok(false),
         };
         match result {
-            Ok(()) => Ok(true),
+            Ok(()) => {
+                metrics::DEPLOY_INSTALLS_FINISHED.inc(&[finished_label(success)]);
+                Ok(true)
+            }
             Err(Error::NotFound) => {
                 tracing::debug!(
                     machine_id = %event.machine,
@@ -587,6 +616,7 @@ impl Scheduler {
 
     async fn tick_logged(&self) {
         if let Err(error) = self.tick().await {
+            metrics::SCHEDULER_TICKS.inc(&["error"]);
             tracing::warn!(%error, "passage du planificateur impossible");
         }
     }

@@ -18,6 +18,7 @@ pub mod error;
 pub mod hub;
 pub mod ids;
 pub mod ip;
+pub mod metrics;
 pub mod page;
 pub mod repo;
 pub mod scope;

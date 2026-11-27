@@ -19,9 +19,11 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use rmm_protocol::codec;
+use rmm_protocol::handshake::OsFamily;
 use rmm_protocol::ids::AgentId;
 use rmm_protocol::messages::{AgentMessage, ServerMessage};
 use rmm_protocol::update::UpdateState;
+use rmm_server_core::metrics;
 use rmm_server_core::repo::machines::MachineStatus;
 use rmm_server_core::{AgentEvent, AgentHub, AuditEvent, Database, MachineId, OrgScope, Outcome};
 use serde_json::json;
@@ -104,6 +106,46 @@ impl Drop for RegistrationGuard {
     }
 }
 
+/// Compte l'agent dans `rmm_agents_connected` le temps de la session, même interrompue.
+struct ConnectedGauge {
+    os: &'static str,
+    version: String,
+}
+
+impl ConnectedGauge {
+    fn new(os: OsFamily, version: &str) -> Self {
+        let os = match os {
+            OsFamily::Windows => "windows",
+            OsFamily::Linux => "linux",
+            OsFamily::Macos => "macos",
+        };
+        metrics::AGENTS_CONNECTED.inc(&[os, version]);
+        Self {
+            os,
+            version: version.to_owned(),
+        }
+    }
+}
+
+impl Drop for ConnectedGauge {
+    fn drop(&mut self) {
+        metrics::AGENTS_CONNECTED.dec(&[self.os, &self.version]);
+    }
+}
+
+impl SessionEnd {
+    /// Motif pour `rmm_agent_sessions_closed_total`.
+    fn label(&self) -> &'static str {
+        match self {
+            Self::Shutdown => "shutdown",
+            Self::Replaced => "replaced",
+            Self::ClosedByAgent => "closed_by_agent",
+            Self::ConnectionLost(_) => "connection_lost",
+            Self::HeartbeatTimeout => "heartbeat_timeout",
+        }
+    }
+}
+
 /// Une session, de l'inscription au registre jusqu'à sa fin.
 struct Session<'a> {
     ctx: &'a SessionContext,
@@ -136,6 +178,7 @@ where
         registration,
         released: false,
     };
+    let connected = ConnectedGauge::new(info.os, &info.agent_version);
     tracing::info!(
         agent_id = %agent_id,
         machine = %session.machine,
@@ -168,7 +211,15 @@ where
     };
     // Les réponses lues avant la fin sont remises avant la fermeture de la table des requêtes.
     let (end, ()) = tokio::join!(connection, session.record(queued, &pending));
-    tracing::info!(agent_id = %agent_id, machine = %session.machine, ?end, "session d'agent terminée");
+    tracing::info!(
+        agent_id = %agent_id,
+        machine = %session.machine,
+        reason = end.label(),
+        ?end,
+        "session d'agent terminée"
+    );
+    metrics::AGENT_SESSIONS_CLOSED.inc(&[end.label()]);
+    drop(connected);
 
     if guard.release() {
         session.set_status(MachineStatus::Offline, None).await;

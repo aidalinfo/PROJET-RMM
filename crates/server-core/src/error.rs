@@ -53,6 +53,7 @@ impl From<sqlx::Error> for Error {
                 _ => {}
             }
         }
+        crate::metrics::DB_ERRORS.inc(&[crate::metrics::db_error_kind(&error)]);
         Self::Database(error)
     }
 }

@@ -28,7 +28,7 @@ use bytes::Bytes;
 use rmm_protocol::ids::DeploymentId;
 use rmm_server_core::repo::deployments::download_token_hash;
 use rmm_server_core::store::{PackageStore, sha256_hex};
-use rmm_server_core::{Database, MachineId};
+use rmm_server_core::{Database, MachineId, metrics};
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
 use crate::Clock;
@@ -101,9 +101,11 @@ async fn download(
         deployment.parse::<DeploymentId>(),
         machine.parse::<MachineId>(),
     ) else {
+        metrics::PACKAGE_DOWNLOADS.inc(&["refused"]);
         return refused();
     };
     if !plausible_token(&token) {
+        metrics::PACKAGE_DOWNLOADS.inc(&["refused"]);
         return refused();
     }
     let hash = download_token_hash(&token);
@@ -115,10 +117,12 @@ async fn download(
         Ok(grant) => grant,
         Err(rmm_server_core::Error::NotFound) => {
             tracing::warn!(%deployment, %machine, "jeton de téléchargement refusé");
+            metrics::PACKAGE_DOWNLOADS.inc(&["refused"]);
             return refused();
         }
         Err(error) => {
             tracing::error!(%error, "dépôt des binaires : base indisponible");
+            metrics::PACKAGE_DOWNLOADS.inc(&["error"]);
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     };
@@ -127,6 +131,7 @@ async fn download(
         Ok(file) => file,
         Err(error) => {
             tracing::error!(%error, sha256 = %sha256_hex(&grant.sha256), "fichier de paquet absent du dépôt");
+            metrics::PACKAGE_DOWNLOADS.inc(&["error"]);
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
@@ -134,6 +139,7 @@ async fn download(
         Ok(meta) if meta.len() == grant.size => {}
         Ok(_) | Err(_) => {
             tracing::error!(sha256 = %sha256_hex(&grant.sha256), "fichier de paquet altéré (taille)");
+            metrics::PACKAGE_DOWNLOADS.inc(&["error"]);
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     }
@@ -163,6 +169,7 @@ async fn download(
         length,
         "téléchargement d'un paquet"
     );
+    metrics::PACKAGE_DOWNLOADS.inc(&["served"]);
     let body = Body::from_stream(file_stream(file, length, Arc::clone(&service.throttle)));
     let mut response = Response::new(body);
     *response.status_mut() = if range.is_some() {
@@ -271,6 +278,7 @@ fn file_stream(
                 Ok(read) => {
                     buffer.truncate(read);
                     throttle.acquire(read).await;
+                    metrics::PACKAGE_DOWNLOAD_BYTES.add(&[], read as u64);
                     let left = remaining.saturating_sub(u64::try_from(read).unwrap_or(remaining));
                     Some((Ok(Bytes::from(buffer)), (file, left, throttle)))
                 }

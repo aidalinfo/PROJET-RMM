@@ -5,6 +5,7 @@
 //! | `DATABASE_URL`, `RMM_DB_MAX_CONNECTIONS`, `RMM_TRUSTED_PROXIES`, `RMM_AUDIT_RETENTION_DAYS` | — | socle (`rmm-server-core`) |
 //! | `RMM_AGENT_LISTEN` | `0.0.0.0:8443` | écouteur agents (TLS 1.3, ouvert à toute IP) |
 //! | `RMM_OPERATOR_LISTEN` | `0.0.0.0:8080` | écouteur opérateur (sondes, console ; derrière le proxy inverse) |
+//! | `RMM_METRICS_LISTEN` | vide (désactivé) | écouteur des métriques Prometheus (`GET /metrics`), sur une adresse interne jamais publiée |
 //! | `RMM_DATA_DIR` | `/var/lib/rmm-server` | matériel cryptographique du serveur |
 //! | `RMM_AGENT_TLS_CERT`, `RMM_AGENT_TLS_KEY` | vides | certificat fourni (PEM) ; sinon généré |
 //! | `RMM_AGENT_TLS_HOSTNAMES` | `localhost` | noms du certificat généré, séparés par des virgules |
@@ -54,6 +55,8 @@ pub struct AppConfig {
     pub core: ServerConfig,
     pub agent_listen: SocketAddr,
     pub operator_listen: SocketAddr,
+    /// Écouteur des métriques (E3) ; absent : métriques non servies.
+    pub metrics_listen: Option<SocketAddr>,
     /// URL de la jambe agent du relais envoyée aux agents : `/relay` (résolue par l'agent contre
     /// l'adresse de son canal de contrôle) ou une URL `wss://` imposée.
     pub relay_public_url: String,
@@ -148,10 +151,26 @@ impl AppConfig {
             }
             None => rmm_server_relay::AGENT_LEG_PATH.to_owned(),
         };
+        let agent_listen = address(&lookup, "RMM_AGENT_LISTEN", "0.0.0.0:8443")?;
+        let operator_listen = address(&lookup, "RMM_OPERATOR_LISTEN", "0.0.0.0:8080")?;
+        let metrics_listen = match value(&lookup, "RMM_METRICS_LISTEN") {
+            None => None,
+            Some(_) => Some(address(&lookup, "RMM_METRICS_LISTEN", "")?),
+        };
+        // Un port partagé mettrait les métriques sur un plan publié (CDC §7.6) : refusé.
+        if let Some(metrics) = metrics_listen
+            && [agent_listen.port(), operator_listen.port()].contains(&metrics.port())
+        {
+            return Err(AppConfigError::Invalid {
+                name: "RMM_METRICS_LISTEN",
+                reason: "port distinct des écouteurs agents et opérateur attendu".into(),
+            });
+        }
         Ok(Self {
             core,
-            agent_listen: address(&lookup, "RMM_AGENT_LISTEN", "0.0.0.0:8443")?,
-            operator_listen: address(&lookup, "RMM_OPERATOR_LISTEN", "0.0.0.0:8080")?,
+            agent_listen,
+            operator_listen,
+            metrics_listen,
             relay_public_url,
             identity,
             gateway,
@@ -321,6 +340,7 @@ mod tests {
             "0.0.0.0:8080".parse::<SocketAddr>().expect("adresse")
         );
         assert_ne!(cfg.agent_listen.port(), cfg.operator_listen.port());
+        assert_eq!(cfg.metrics_listen, None, "métriques désactivées par défaut");
         assert_eq!(cfg.identity.data_dir, PathBuf::from(DEFAULT_DATA_DIR));
         assert!(cfg.identity.provided_tls.is_none());
         assert_eq!(cfg.gateway, GatewayConfig::default());
@@ -495,6 +515,25 @@ mod tests {
             assert!(
                 config(&[("DATABASE_URL", URL), (name, value)]).is_err(),
                 "{name}={value}"
+            );
+        }
+    }
+
+    #[test]
+    fn l_ecouteur_des_metriques_est_distinct_des_deux_plans() {
+        let cfg = config(&[
+            ("DATABASE_URL", URL),
+            ("RMM_METRICS_LISTEN", "172.30.0.30:9464"),
+        ])
+        .expect("config");
+        assert_eq!(
+            cfg.metrics_listen,
+            Some("172.30.0.30:9464".parse().expect("adresse"))
+        );
+        for value in ["0.0.0.0:8443", "127.0.0.1:8080", "9464"] {
+            assert!(
+                config(&[("DATABASE_URL", URL), ("RMM_METRICS_LISTEN", value)]).is_err(),
+                "{value}"
             );
         }
     }

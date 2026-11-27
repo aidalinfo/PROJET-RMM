@@ -16,7 +16,8 @@ use std::time::Duration;
 use axum::Router;
 use hyper_util::rt::{TokioIo, TokioTimer};
 use hyper_util::service::TowerToHyperService;
-use rmm_server_core::Database;
+use rmm_protocol::handshake::RejectReason;
+use rmm_server_core::{Database, metrics};
 use rmm_server_relay::{AGENT_LEG_PATH, Relay};
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
@@ -286,6 +287,7 @@ async fn connection(
     };
     let Ok(Ok(permit)) = permit else {
         tracing::warn!(%peer, "trop de poignées de main en cours : connexion abandonnée");
+        metrics::AGENT_HANDSHAKES.inc(&["failed", "busy"]);
         return;
     };
     let established = tokio::select! {
@@ -294,7 +296,10 @@ async fn connection(
     };
     drop(permit);
     let (ws, admitted) = match established {
-        Ok(Ok(Established::WebSocket(ws, Leg::Control(admitted)))) => (*ws, *admitted),
+        Ok(Ok(Established::WebSocket(ws, Leg::Control(admitted)))) => {
+            metrics::AGENT_HANDSHAKES.inc(&["accepted", "none"]);
+            (*ws, *admitted)
+        }
         Ok(Ok(Established::WebSocket(ws, Leg::Relay))) => {
             relay_leg(&shared, *ws, peer, shutdown).await;
             return;
@@ -309,10 +314,12 @@ async fn connection(
         }
         Ok(Err(failure)) => {
             log_failure(peer, &failure);
+            metrics::AGENT_HANDSHAKES.inc(&failure_labels(&failure));
             return;
         }
         Err(_) => {
             tracing::warn!(%peer, "délai de poignée de main dépassé");
+            metrics::AGENT_HANDSHAKES.inc(&["failed", "timeout"]);
             return;
         }
     };
@@ -477,6 +484,29 @@ fn log_failure(peer: IpAddr, failure: &HandshakeFailure) {
             tracing::error!(%peer, %error, "poignée de main interrompue : base de données");
         }
         other => tracing::info!(%peer, error = %other, "poignée de main interrompue"),
+    }
+}
+
+/// Étiquettes `result` et `reason` de `rmm_agent_handshakes_total` pour un échec.
+fn failure_labels(failure: &HandshakeFailure) -> [&'static str; 2] {
+    match failure {
+        HandshakeFailure::Rejected(reason) => [
+            "rejected",
+            match reason {
+                RejectReason::UnsupportedVersion => "unsupported_version",
+                RejectReason::CertificateMismatch => "certificate_mismatch",
+                RejectReason::InvalidSignature => "invalid_signature",
+                RejectReason::EnrollmentRefused => "enrollment_refused",
+                RejectReason::AgentDisabled => "agent_disabled",
+            },
+        ],
+        HandshakeFailure::Database(_) => ["failed", "database"],
+        // TLS refusé ou connexion fermée avant l'aiguillage (tous chemins confondus).
+        HandshakeFailure::Closed => ["failed", "closed"],
+        HandshakeFailure::Random => ["failed", "internal"],
+        HandshakeFailure::WebSocket(_)
+        | HandshakeFailure::Codec(_)
+        | HandshakeFailure::UnexpectedFrame => ["failed", "protocol"],
     }
 }
 

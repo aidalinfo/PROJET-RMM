@@ -16,7 +16,7 @@ use std::time::Duration;
 use rmm_protocol::ids::{AgentId, RequestId};
 use rmm_protocol::messages::{AgentMessage, ServerMessage};
 use rmm_server_core::hub::{ReplyFuture, into_reply, reply_request_id, request_id};
-use rmm_server_core::{AgentEvent, AgentHub, DispatchError, MachineId, OrgId};
+use rmm_server_core::{AgentEvent, AgentHub, DispatchError, MachineId, OrgId, metrics};
 use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 
@@ -41,6 +41,9 @@ struct SessionHandle {
     pending: Arc<PendingMap>,
     replaced: CancellationToken,
 }
+
+/// Requête en file : session, identifiant, attente de la réponse.
+type Queued = (SessionHandle, RequestId, oneshot::Receiver<AgentMessage>);
 
 /// Registre des agents connectés.
 pub struct Hub {
@@ -144,6 +147,44 @@ impl Hub {
     fn handle(&self, agent: &AgentId) -> Option<SessionHandle> {
         lock(&self.sessions).get(agent).cloned()
     }
+
+    /// Met une requête en file et inscrit l'attente de sa réponse.
+    fn enqueue_request(
+        &self,
+        agent: &AgentId,
+        message: ServerMessage,
+    ) -> Result<Queued, DispatchError> {
+        let id = request_id(&message).ok_or(DispatchError::NotARequest)?;
+        let handle = self.handle(agent).ok_or(DispatchError::Offline)?;
+        let (sender, receiver) = oneshot::channel();
+        match lock(&handle.pending).as_mut() {
+            Some(map) => {
+                map.insert(id, sender);
+            }
+            None => return Err(DispatchError::Disconnected),
+        }
+        if let Err(error) = handle.outgoing.try_send(message) {
+            if let Some(map) = lock(&handle.pending).as_mut() {
+                map.remove(&id);
+            }
+            return Err(queue_error(error));
+        }
+        Ok((handle, id, receiver))
+    }
+}
+
+/// `rmm_agent_orders_total` : résultat de la remise en file d'un ordre.
+fn count_order(mode: &str, error: Option<&DispatchError>) {
+    let label = match error {
+        None => "sent",
+        Some(DispatchError::Offline) => "offline",
+        // File pleine (`queue_error`) : l'agent ne lit plus assez vite ses ordres.
+        Some(DispatchError::Timeout) => "queue_full",
+        Some(DispatchError::Disconnected) => "disconnected",
+        Some(DispatchError::NotARequest) => "invalid",
+        Some(DispatchError::Agent(_)) => "agent_error",
+    };
+    metrics::AGENT_ORDERS.inc(&[mode, label]);
 }
 
 /// Remet une réponse à la requête qui l'attend. Rend `true` si quelqu'un l'attendait.
@@ -178,8 +219,12 @@ impl AgentHub for Hub {
     }
 
     fn send(&self, agent: &AgentId, message: ServerMessage) -> Result<(), DispatchError> {
-        let handle = self.handle(agent).ok_or(DispatchError::Offline)?;
-        handle.outgoing.try_send(message).map_err(queue_error)
+        let result = self
+            .handle(agent)
+            .ok_or(DispatchError::Offline)
+            .and_then(|handle| handle.outgoing.try_send(message).map_err(queue_error));
+        count_order("send", result.as_ref().err());
+        result
     }
 
     fn request(
@@ -190,31 +235,30 @@ impl AgentHub for Hub {
     ) -> ReplyFuture<'_> {
         let agent = *agent;
         Box::pin(async move {
-            let id = request_id(&message).ok_or(DispatchError::NotARequest)?;
-            let handle = self.handle(&agent).ok_or(DispatchError::Offline)?;
-            let (sender, receiver) = oneshot::channel();
-            match lock(&handle.pending).as_mut() {
-                Some(map) => {
-                    map.insert(id, sender);
+            let queued = self.enqueue_request(&agent, message);
+            count_order("request", queued.as_ref().err());
+            let (handle, id, receiver) = queued?;
+            let started = std::time::Instant::now();
+            let (result, label) = match tokio::time::timeout(timeout, receiver).await {
+                Ok(Ok(reply)) => {
+                    let reply = into_reply(reply);
+                    let label = if reply.is_ok() {
+                        "reply"
+                    } else {
+                        "agent_error"
+                    };
+                    (reply, label)
                 }
-                None => return Err(DispatchError::Disconnected),
-            }
-            if let Err(error) = handle.outgoing.try_send(message) {
-                if let Some(map) = lock(&handle.pending).as_mut() {
-                    map.remove(&id);
-                }
-                return Err(queue_error(error));
-            }
-            match tokio::time::timeout(timeout, receiver).await {
-                Ok(Ok(reply)) => into_reply(reply),
-                Ok(Err(_)) => Err(DispatchError::Disconnected),
+                Ok(Err(_)) => (Err(DispatchError::Disconnected), "disconnected"),
                 Err(_) => {
                     if let Some(map) = lock(&handle.pending).as_mut() {
                         map.remove(&id);
                     }
-                    Err(DispatchError::Timeout)
+                    (Err(DispatchError::Timeout), "timeout")
                 }
-            }
+            };
+            metrics::AGENT_REQUEST_DURATION.observe(&[label], started.elapsed().as_secs_f64());
+            result
         })
     }
 
