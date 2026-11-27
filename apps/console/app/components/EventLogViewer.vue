@@ -1,0 +1,296 @@
+<script setup lang="ts">
+// Journaux d'événements Windows d'une machine (lot 3 ; lot 0 critère 4). Absent de la maquette (écart
+// E17) : écran conçu dans son langage (filtres en segments et pastilles, tableau, tiroir de détail).
+// - L'agent pagine (critère 3) : une page à la fois, `next_cursor` pour la suivante ; jamais tout le
+//   journal. « Précédent » rejoue le curseur de la page d'avant, gardé par la console.
+// - Le journal Security n'est proposé qu'avec la capacité `read_security_log` (critère 5) ; une
+//   lecture refusée par le serveur affiche un message clair.
+// - Export CSV ou JSON (critère 4), avec les mêmes filtres, champs d'origine.
+// À brancher dans un onglet du détail d'appareil : `<EventLogViewer :machine-id="id" />`.
+import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import EventDetail from '~/components/EventDetail.vue'
+import EventLevelPill from '~/components/EventLevelPill.vue'
+import FormError from '~/components/FormError.vue'
+import RmmIcon from '~/components/RmmIcon.vue'
+import { useCapabilities } from '~/composables/useCapabilities'
+import {
+  DEFAULT_PAGE_SIZE,
+  emptyFilters,
+  EVENT_LEVELS,
+  EVENT_LOGS,
+  type EventLevel,
+  type EventLogFilters,
+  type EventLogName,
+  eventLogErrorKey,
+  type EventRecord,
+  type ExportFormat,
+  exportFileName,
+  exportQuery,
+  lastDayErrors,
+  readQuery,
+  saveBlob,
+  validateFilters,
+} from '~/utils/event-log-query'
+import { errorCode, useRmmClient } from '~/utils/rmm-client'
+
+const props = withDefaults(defineProps<{ machineId: string; machineName?: string | null; initialLog?: EventLogName; pageSize?: number }>(), {
+  machineName: null,
+  initialLog: 'system',
+  pageSize: DEFAULT_PAGE_SIZE,
+})
+
+const { t, locale } = useI18n()
+const client = useRmmClient()
+const { has } = useCapabilities()
+
+const draft = ref<EventLogFilters>(emptyFilters(props.initialLog))
+const applied = ref<EventLogFilters>(emptyFilters(props.initialLog))
+/** Curseurs des pages ouvertes : le dernier est celui de la page affichée (`null` = la plus récente). */
+const cursors = ref<(number | null)[]>([null])
+const records = ref<EventRecord[]>([])
+const nextCursor = ref<number | null>(null)
+const agentPageSize = ref<number | null>(null)
+const loading = ref(false)
+const loadError = ref<string | null>(null)
+const filterError = ref<string | null>(null)
+const selected = ref<EventRecord | null>(null)
+const exporting = ref<ExportFormat | null>(null)
+const exportError = ref<string | null>(null)
+
+const logs = computed(() => EVENT_LOGS.filter((l) => l !== 'security' || has('read_security_log')))
+const page = computed(() => cursors.value.length)
+
+async function load() {
+  loading.value = true
+  loadError.value = null
+  const cursor = cursors.value[cursors.value.length - 1] ?? null
+  try {
+    const { data, error, response } = await client.GET('/machines/{id}/event-logs', {
+      params: { path: { id: props.machineId }, query: readQuery(applied.value, cursor, props.pageSize) },
+    })
+    if (!data) {
+      records.value = []
+      nextCursor.value = null
+      loadError.value = t(eventLogErrorKey(errorCode(error), response.status))
+      return
+    }
+    records.value = data.records
+    nextCursor.value = data.next_cursor ?? null
+    agentPageSize.value = data.page_size
+  } catch {
+    records.value = []
+    loadError.value = t('events.errors.generic')
+  } finally {
+    loading.value = false
+  }
+}
+
+function apply(filters: EventLogFilters = draft.value) {
+  const problem = validateFilters(filters)
+  if (problem) {
+    filterError.value = t(`events.filters.problems.${problem}`)
+    return
+  }
+  filterError.value = null
+  draft.value = { ...filters, levels: [...filters.levels] }
+  applied.value = { ...filters, levels: [...filters.levels] }
+  cursors.value = [null]
+  void load()
+}
+
+function lastDay() {
+  apply(lastDayErrors(draft.value))
+}
+
+function resetFilters() {
+  apply(emptyFilters(draft.value.log === 'channel' ? 'system' : draft.value.log))
+}
+
+function selectLog(log: EventLogName) {
+  draft.value = { ...draft.value, log }
+  if (log !== 'channel') apply()
+}
+
+function toggleLevel(level: EventLevel) {
+  const levels = draft.value.levels.includes(level) ? draft.value.levels.filter((l) => l !== level) : [...draft.value.levels, level]
+  apply({ ...draft.value, levels })
+}
+
+function next() {
+  if (nextCursor.value === null || loading.value) return
+  cursors.value = [...cursors.value, nextCursor.value]
+  void load()
+}
+
+function previous() {
+  if (cursors.value.length <= 1 || loading.value) return
+  cursors.value = cursors.value.slice(0, -1)
+  void load()
+}
+
+async function exportLog(format: ExportFormat) {
+  exporting.value = format
+  exportError.value = null
+  try {
+    const { data, error, response } = await client.GET('/machines/{id}/event-logs/export', {
+      params: { path: { id: props.machineId }, query: exportQuery(applied.value, format) },
+      parseAs: 'blob',
+    })
+    if (!data) {
+      exportError.value = t(eventLogErrorKey(errorCode(error), response.status))
+      return
+    }
+    const logName = applied.value.log === 'channel' ? applied.value.channel : applied.value.log
+    const base = `${props.machineName ?? props.machineId}-${logName}-${new Date().toISOString().slice(0, 10)}`
+    saveBlob(data as Blob, exportFileName(response.headers.get('Content-Disposition'), base, format))
+  } catch {
+    exportError.value = t('events.errors.generic')
+  } finally {
+    exporting.value = null
+  }
+}
+
+onMounted(load)
+watch(
+  () => props.machineId,
+  () => {
+    cursors.value = [null]
+    selected.value = null
+    void load()
+  },
+)
+// La capacité Security peut arriver après le premier rendu : un journal Security sélectionné sans elle
+// est ramené sur System.
+watch(logs, (available) => {
+  if (!available.includes(draft.value.log)) selectLog('system')
+})
+
+const dateFmt = computed(() => new Intl.DateTimeFormat(locale.value === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'short', timeStyle: 'medium' }))
+const firstLine = (message: string | null | undefined) => (message ?? '').split(/\r?\n/).find((l) => l.trim())?.trim() ?? ''
+const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]'
+</script>
+
+<template>
+  <div class="flex flex-col gap-4">
+    <div class="flex items-center gap-3 flex-wrap">
+      <div class="flex gap-0.5 p-[3px] rounded-[calc(var(--radius-sm)+3px)] bg-(--surface-2) flex-wrap" role="radiogroup" :aria-label="t('events.filters.log')">
+        <button
+          v-for="l in logs"
+          :key="l"
+          type="button"
+          role="radio"
+          :aria-checked="draft.log === l"
+          class="flex items-center gap-1.5 h-8 px-3 rounded-(--radius-sm) font-medium cursor-pointer whitespace-nowrap"
+          :class="draft.log === l ? 'bg-(--surface) text-(--text) shadow-[0_1px_2px_oklch(0_0_0/.08)]' : 'bg-transparent text-(--text-2)'"
+          :data-log="l"
+          @click="selectLog(l)"
+        >
+          <RmmIcon v-if="l === 'security'" name="shield-lock" :size="16" />{{ t(`events.logs.${l}`) }}
+        </button>
+      </div>
+      <label v-if="draft.log === 'channel'" class="flex items-center gap-2 w-[340px] h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
+        <RmmIcon name="tune" :size="18" />
+        <input v-model="draft.channel" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-[13px] font-mono" :placeholder="t('events.filters.channelPlaceholder')" :aria-label="t('events.filters.channel')" data-test="channel" @keydown.enter.prevent="apply()">
+      </label>
+      <span class="flex-1" />
+      <button type="button" class="rmm-btn" data-test="last-day" @click="lastDay">
+        <RmmIcon name="error" :size="18" />{{ t('events.filters.lastDayErrors') }}
+      </button>
+      <div class="flex gap-1">
+        <button v-for="f in (['csv', 'json'] as const)" :key="f" type="button" class="rmm-btn" :disabled="exporting !== null" :data-export="f" @click="exportLog(f)">
+          <RmmIcon name="download" :size="18" />{{ t(`events.export.${f}`) }}
+        </button>
+      </div>
+    </div>
+
+    <div class="rmm-card p-4 flex flex-col gap-3">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="rmm-label mr-1">{{ t('events.filters.level') }}</span>
+        <button
+          v-for="level in EVENT_LEVELS"
+          :key="level"
+          type="button"
+          class="inline-flex items-center gap-2 h-[30px] px-3 rounded-full border font-medium text-[13px] cursor-pointer whitespace-nowrap"
+          :class="draft.levels.includes(level) ? 'border-(--accent) bg-(--accent-soft) text-(--accent)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
+          :aria-pressed="draft.levels.includes(level)"
+          :data-level-filter="level"
+          @click="toggleLevel(level)"
+        >
+          {{ t(`events.levels.${level}`) }}
+        </button>
+      </div>
+      <form class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3 items-end" @submit.prevent="apply()">
+        <label class="flex flex-col gap-1.5">
+          <span class="rmm-label">{{ t('events.filters.providers') }}</span>
+          <input v-model="draft.providers" class="rmm-input" :placeholder="t('events.filters.providersPlaceholder')" data-test="providers">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="rmm-label">{{ t('events.filters.eventIds') }}</span>
+          <input v-model="draft.eventIds" class="rmm-input font-mono" inputmode="numeric" :placeholder="t('events.filters.eventIdsPlaceholder')" data-test="event-ids">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="rmm-label">{{ t('events.filters.since') }}</span>
+          <input v-model="draft.since" type="datetime-local" class="rmm-input" data-test="since">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="rmm-label">{{ t('events.filters.until') }}</span>
+          <input v-model="draft.until" type="datetime-local" class="rmm-input" data-test="until">
+        </label>
+        <div class="flex gap-2">
+          <button type="submit" class="rmm-btn rmm-btn--primary flex-1" data-test="apply">{{ t('events.filters.apply') }}</button>
+          <button type="button" class="rmm-btn" :title="t('events.filters.reset')" @click="resetFilters"><RmmIcon name="filter-alt-off" :size="18" /></button>
+        </div>
+      </form>
+      <FormError :message="filterError" />
+    </div>
+
+    <FormError :message="exportError" />
+    <div v-if="loadError" class="flex items-center gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-[13px]" role="alert" data-test="load-error">
+      <RmmIcon name="error" :size="18" class="text-(--err)" /><span class="flex-1">{{ loadError }}</span>
+      <button type="button" class="rmm-btn h-8!" @click="load">{{ t('common.retry') }}</button>
+    </div>
+
+    <div class="rmm-card overflow-x-auto">
+      <div class="min-w-[900px]">
+        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)" :class="cols">
+          <span>{{ t('events.columns.level') }}</span><span>{{ t('events.columns.time') }}</span><span>{{ t('events.columns.provider') }}</span><span>{{ t('events.columns.eventId') }}</span><span>{{ t('events.columns.message') }}</span>
+        </div>
+        <template v-if="loading && !records.length">
+          <div v-for="i in 5" :key="i" class="grid gap-4 items-center px-5 py-3.5 border-b border-(--border)" :class="cols">
+            <div class="h-3 w-16 rounded bg-(--surface-2)" /><div class="h-3 w-28 rounded bg-(--surface-2)" /><div class="h-3 w-32 rounded bg-(--surface-2)" /><div class="h-3 w-10 rounded bg-(--surface-2)" /><div class="h-3 w-64 rounded bg-(--surface-2)" />
+          </div>
+        </template>
+        <div v-else-if="!records.length && !loadError" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ t('events.empty') }}</div>
+        <button
+          v-for="r in records"
+          :key="`${r.log}-${r.record_id}`"
+          type="button"
+          class="w-full grid gap-4 items-center px-5 py-3 border-b border-(--border) bg-transparent text-left cursor-pointer hover:bg-(--surface-2)"
+          :class="[cols, loading ? 'opacity-60' : '']"
+          :data-record="r.record_id"
+          @click="selected = r"
+        >
+          <span><EventLevelPill :level="r.level" /></span>
+          <span class="text-[13px] text-(--text-2) font-mono">{{ dateFmt.format(new Date(r.time_created)) }}</span>
+          <span class="text-[13px] truncate">{{ r.provider }}</span>
+          <span class="text-[13px] font-mono">{{ r.event_id }}</span>
+          <span class="text-[13px] truncate">{{ firstLine(r.message) }}</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-end gap-2 text-[13px] text-(--text-2)">
+      <span class="font-mono" data-test="page-info">{{ t('events.pagination.page', { page, size: agentPageSize ?? pageSize }) }}</span>
+      <button type="button" class="rmm-btn h-8! px-2.5!" :disabled="page <= 1 || loading" :title="t('events.pagination.newer')" data-test="previous" @click="previous">
+        <RmmIcon name="chevron-left" :size="18" />
+      </button>
+      <button type="button" class="rmm-btn h-8! px-2.5!" :disabled="nextCursor === null || loading" :title="t('events.pagination.older')" data-test="next" @click="next">
+        <RmmIcon name="chevron-right" :size="18" />
+      </button>
+    </div>
+
+    <EventDetail v-if="selected" :record="selected" @close="selected = null" />
+  </div>
+</template>

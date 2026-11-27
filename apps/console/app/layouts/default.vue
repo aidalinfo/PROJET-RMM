@@ -15,11 +15,15 @@ interface NavItem {
   key: string
   icon: string
   to?: string
+  /** Autres rubriques rattachées à l'entrée (ex. /scripts sous « Scripts »). */
+  also?: string[]
 }
 
 const nav: NavItem[] = [
   { key: 'devices', icon: 'devices' },
   { key: 'events', icon: 'history' },
+  { key: 'executions', icon: 'code', to: '/executions', also: ['/scripts'] },
+  { key: 'eventLogs', icon: 'receipt-long', to: '/event-logs' },
   { key: 'users', icon: 'group', to: '/users' },
   { key: 'server', icon: 'dns' },
   { key: 'settings', icon: 'settings', to: '/settings/profile' },
@@ -27,8 +31,10 @@ const nav: NavItem[] = [
 
 function isActive(item: NavItem): boolean {
   if (!item.to) return false
-  const base = item.to.split('/').slice(0, 2).join('/')
-  return route.path === base || route.path.startsWith(`${base}/`)
+  return [item.to, ...(item.also ?? [])].some((to) => {
+    const base = to.split('/').slice(0, 2).join('/')
+    return route.path === base || route.path.startsWith(`${base}/`)
+  })
 }
 
 const isDark = computed(() => colorMode.value === 'dark')

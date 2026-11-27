@@ -40,7 +40,9 @@
     "soon": "Soon",
     "comingSoon": "Available with an upcoming release",
     "profile": "My profile",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "executions": "Scripts",
+    "eventLogs": "Windows logs"
   },
   "header": {
     "language": "Change language",
@@ -309,5 +311,264 @@
     "INVITATION_NOT_FOUND": "Invitation not found or expired.",
     "YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION": "This invitation is meant for another address.",
     "MEMBER_NOT_FOUND": "Member not found."
+  },
+  "executions": {
+    "title": "Script runs",
+    "subtitle": "Scripts run across the fleet, with their output, exit code and duration per device.",
+    "new": "New run",
+    "tabs": {
+      "label": "Script sections",
+      "history": "Runs",
+      "library": "Library"
+    },
+    "shell": {
+      "powershell": "PowerShell",
+      "cmd": "cmd",
+      "sh": "sh",
+      "bash": "Bash"
+    },
+    "context": {
+      "system": "SYSTEM",
+      "systemHelp": "The machine's system account (root on Linux and macOS): full rights.",
+      "logged_on_user": "Logged-on user",
+      "logged_on_userHelp": "The session of the user signed in on the machine, with their rights.",
+      "required": "Choose the execution context: no context is applied by default.",
+      "noticeOne": "The script will run as {context}.",
+      "noticeMany": "The script will run as {context} on {count} devices."
+    },
+    "status": {
+      "pending": "Pending",
+      "running": "Running",
+      "completed": "Completed",
+      "timed_out": "Timed out",
+      "cancelled": "Cancelled",
+      "failed": "Failed",
+      "offline": "Offline"
+    },
+    "machineStatus": {
+      "online": "Online",
+      "offline": "Offline"
+    },
+    "machines": {
+      "search": "Search devices by name",
+      "selectVisible": "Select all",
+      "none": "No device matches this search.",
+      "loadError": "Unable to load devices.",
+      "more": "{shown} of {total} devices shown: refine the search.",
+      "offline": "offline",
+      "remove": "Remove from selection"
+    },
+    "launch": {
+      "title": "Run a script",
+      "subtitle": "Choose the devices, the script and the execution context.",
+      "machines": "Devices",
+      "source": "Script",
+      "sources": {
+        "inline": "Inline script",
+        "library": "Library"
+      },
+      "shell": "Shell",
+      "script": "Script content",
+      "scriptPlaceholder": "Get-Service -Name Spooler",
+      "libraryScript": "Library script",
+      "chooseScript": "Choose a script",
+      "libraryEmpty": "The library has no scripts.",
+      "editCopy": "Edit a copy",
+      "context": "Execution context",
+      "timeout": "Timeout",
+      "timeoutHelp": "In seconds, from 1 to 86,400. Beyond that, the agent stops the script.",
+      "offlineWarning": "Offline: {names}. The order will not be sent to them and nothing will be queued.",
+      "run": "Run",
+      "runMany": "Run on {count} devices",
+      "notAllowed": "Your role does not allow running scripts.",
+      "sent": "Script sent to {sent} devices.",
+      "sentWithOffline": "Script sent to {sent} devices; {offline} offline, not run and nothing queued."
+    },
+    "live": {
+      "title": "Run progress",
+      "connecting": "Connecting to live progress…",
+      "running": "Running… {done} / {total} devices processed",
+      "finished": "Run finished · {done} / {total} devices processed",
+      "summary": "{ok} succeeded · {failed} failed · {offline} offline",
+      "cancel": "Stop",
+      "cancelSent": "Stop requested on {count} device(s): the agent ends the process and its children.",
+      "offlineNotice": "{count} device(s) offline: the script was not sent to them and nothing was queued.",
+      "offlineRow": "Offline at launch: not run, nothing queued.",
+      "streamError": "Live progress was interrupted.",
+      "notFound": "This run cannot be found.",
+      "noMachines": "No device in this run.",
+      "output": "Output",
+      "copy": "Copy",
+      "truncated": "Output truncated",
+      "waitingOutput": "Waiting for output…",
+      "noOutput": "No output.",
+      "exitCode": "code {code}",
+      "ms": "{n} ms",
+      "seconds": "{n} s",
+      "minutes": "{m} min {s} s"
+    },
+    "panel": {
+      "newRun": "New run",
+      "openDetail": "Open run details"
+    },
+    "history": {
+      "date": "Date",
+      "script": "Script",
+      "shell": "Shell",
+      "context": "Execution context",
+      "author": "Author",
+      "empty": "No runs yet.",
+      "loadError": "Unable to load runs.",
+      "page": "Page {page}",
+      "previous": "Previous page",
+      "next": "Next page",
+      "you": "You"
+    },
+    "detail": {
+      "crumb": "Details",
+      "title": "Script run",
+      "subtitle": "Started on {date} by {author}",
+      "timeout": "{n} s",
+      "source": "Script origin",
+      "script": "Script run"
+    },
+    "errors": {
+      "invalid": "The request was rejected: check the script, the shell and the timeout.",
+      "notFound": "A device or the chosen script no longer exists.",
+      "forbidden": "Your role does not allow this action.",
+      "generic": "The action did not complete. Try again."
+    }
+  },
+  "scripts": {
+    "title": "Script library",
+    "subtitle": "Reusable scripts of the organization, to run on a selection of devices.",
+    "count": "{count} script(s)",
+    "new": "New script",
+    "newTitle": "New script",
+    "editTitle": "Edit script",
+    "viewTitle": "Script",
+    "create": "Add script",
+    "edit": "Edit",
+    "view": "View",
+    "run": "Run",
+    "delete": "Delete",
+    "deleteTitle": "Delete script",
+    "deleteText": "“{name}” will be removed from the library. Past runs remain available.",
+    "created": "Script “{name}” added.",
+    "updated": "Script “{name}” updated.",
+    "deleted": "Script “{name}” deleted.",
+    "empty": "The library is empty. Add a script to reuse it.",
+    "loadError": "Unable to load the library.",
+    "columns": {
+      "name": "Name",
+      "shell": "Shell",
+      "updated": "Updated"
+    },
+    "fields": {
+      "name": "Name",
+      "description": "Description",
+      "descriptionPlaceholder": "What does this script do?",
+      "shell": "Shell",
+      "body": "Content"
+    },
+    "errors": {
+      "conflict": "A script with this name already exists.",
+      "invalid": "The script was rejected: check its name and content.",
+      "forbidden": "Your role does not allow managing the library.",
+      "generic": "Saving did not complete. Try again."
+    }
+  },
+  "events": {
+    "title": "Windows logs",
+    "subtitle": "Event logs read on demand from the device, one page at a time.",
+    "logs": {
+      "application": "Application",
+      "system": "System",
+      "security": "Security",
+      "setup": "Setup",
+      "channel": "Other channel"
+    },
+    "levels": {
+      "critical": "Critical",
+      "error": "Error",
+      "warning": "Warning",
+      "information": "Information",
+      "verbose": "Verbose"
+    },
+    "machine": {
+      "label": "Device",
+      "choose": "Choose a Windows device",
+      "search": "Filter devices",
+      "none": "Choose a device to view its logs.",
+      "noWindows": "No Windows device in this organization.",
+      "loadError": "Unable to load devices.",
+      "offline": "{name} is offline: its logs cannot be read until the agent is connected.",
+      "offlineOption": "{name} (offline)"
+    },
+    "filters": {
+      "log": "Log",
+      "channel": "Channel",
+      "channelPlaceholder": "Microsoft-Windows-PowerShell/Operational",
+      "level": "Level",
+      "providers": "Source",
+      "providersPlaceholder": "Service Control Manager, Disk",
+      "eventIds": "Event ID",
+      "eventIdsPlaceholder": "7036, 41",
+      "since": "From",
+      "until": "To",
+      "apply": "Filter",
+      "reset": "Clear filters",
+      "lastDayErrors": "Errors in the last 24 h",
+      "problems": {
+        "channelRequired": "Enter the name of the channel to read.",
+        "eventIdsInvalid": "Event IDs are numbers separated by commas.",
+        "rangeInvalid": "The date range is invalid."
+      }
+    },
+    "columns": {
+      "level": "Level",
+      "time": "Date and time",
+      "provider": "Source",
+      "eventId": "ID",
+      "message": "Message"
+    },
+    "empty": "No event matches these filters.",
+    "pagination": {
+      "page": "Page {page} · up to {size} events",
+      "newer": "Newer",
+      "older": "Older"
+    },
+    "export": {
+      "csv": "Export as CSV",
+      "json": "Export as JSON"
+    },
+    "detail": {
+      "title": "Event details",
+      "heading": "Event {id} · {provider}",
+      "message": "Message",
+      "noMessage": "No message rendered by the source.",
+      "xml": "Raw XML",
+      "copyXml": "Copy XML",
+      "fields": {
+        "log": "Log",
+        "provider": "Source",
+        "eventId": "Event ID",
+        "recordId": "Record number",
+        "computer": "Computer",
+        "user": "User (SID)",
+        "task": "Task",
+        "keywords": "Keywords"
+      }
+    },
+    "errors": {
+      "forbidden": "Read denied: your role does not allow reading this log.",
+      "offline": "The device is offline: its log cannot be read right now.",
+      "timeout": "The agent did not answer in time. Try again or narrow the filters.",
+      "disconnected": "The agent disconnected during the read.",
+      "agent": "The agent could not read this log (missing or inaccessible channel).",
+      "notFound": "This device cannot be found.",
+      "invalid": "The filters were rejected: check what you entered.",
+      "generic": "Reading the log did not complete. Try again."
+    }
   }
 }

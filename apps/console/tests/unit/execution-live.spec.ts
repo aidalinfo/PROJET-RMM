@@ -1,0 +1,105 @@
+// @vitest-environment happy-dom
+// Suivi en direct d'une exécution (lot 2) : sortie, code de retour, durée et état par machine,
+// machine hors ligne signalée comme telle, annulation (critère 3).
+import { afterEach, describe, expect, it } from 'vitest'
+
+import ExecutionLive from '../../app/components/ExecutionLive.vue'
+import { fakeApi, json, me, route, sseStream } from './support/fake-api'
+import { missingKeys, mountWith, settle } from './support/mount'
+
+const EXEC = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+const M1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+const M2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+const names: Record<string, string> = { [M1]: 'PC-COMPTA-01', [M2]: 'PC-ATELIER-07' }
+const res = (machine_id: string, status: string, extra: Record<string, unknown> = {}) => ({ machine_id, status, stdout: '', stderr: '', output_truncated: false, ...extra })
+
+function setup(capabilities = ['view_machines', 'run_commands']) {
+  const s = sseStream()
+  const finalResults = { items: [res(M1, 'completed', { exit_code: 0, duration_ms: 1500, stdout: 'Handles  NPM(K)\n' }), res(M2, 'offline')], next_offset: null }
+  const fake = fakeApi([
+    me(capabilities),
+    route('GET', /^\/machines\/[0-9a-f-]+$/, (_r, url) => {
+      const id = url.pathname.split('/').pop() as string
+      return json({ id, agent_id: 'x', group_id: M1, hostname: names[id], agent_version: '0.1.0', status: id === M1 ? 'online' : 'offline', enrolled_at: '2026-11-01T10:00:00Z' })
+    }),
+    route('GET', `/executions/${EXEC}/events`, () => s.response()),
+    route('GET', `/executions/${EXEC}/results`, () => json(finalResults)),
+    route('POST', `/executions/${EXEC}/cancel`, () => json({ notified: [M1] }, 202)),
+  ])
+  return { s, fake }
+}
+
+const row = (w: ReturnType<typeof mountWith>, id: string) => w.find(`[data-run="${id}"]`)
+
+afterEach(() => {
+  expect(missingKeys).toEqual([])
+  document.body.innerHTML = ''
+})
+
+describe('ExecutionLive', () => {
+  it('affiche en direct la sortie, puis le code de retour et la durée ; la machine hors ligne est signalée', async () => {
+    const { s, fake } = setup()
+    const w = mountWith(ExecutionLive, fake, { executionId: EXEC })
+    await settle()
+    s.send('snapshot', { type: 'snapshot', results: [res(M1, 'running'), res(M2, 'offline')] })
+    await settle()
+    expect(row(w, M1).text()).toContain('PC-COMPTA-01')
+    expect(row(w, M1).find('[data-status]').attributes('data-status')).toBe('running')
+    expect(row(w, M2).find('[data-status]').attributes('data-status')).toBe('offline')
+    expect(row(w, M2).text()).toContain('Hors ligne au lancement : non exécuté, rien en file d')
+    expect(row(w, M2).text()).not.toContain('En attente')
+    expect(w.find('[data-test=offline-notice]').exists()).toBe(true)
+
+    s.send('output', { type: 'output', machine_id: M1, seq: 0, stream: 'stdout', data: 'Handles  NPM(K)\n' })
+    s.send('output', { type: 'output', machine_id: M1, seq: 1, stream: 'stderr', data: 'avertissement\n' })
+    await settle()
+    const output = row(w, M1).find('[data-test=output]')
+    expect(output.text()).toContain('Handles  NPM(K)')
+    expect(output.find('[data-stream=stderr]').text()).toBe('avertissement')
+    expect(w.find('[data-test=headline]').text()).toContain('Exécution en cours')
+
+    s.send('finished', { type: 'finished', machine_id: M1, status: 'completed', exit_code: 0, duration_ms: 1500, output_truncated: false })
+    s.send('end', { type: 'end' })
+    await settle()
+    expect(row(w, M1).find('[data-status]').attributes('data-status')).toBe('completed')
+    expect(row(w, M1).find('[data-test=exit-code]').text()).toBe('code 0')
+    expect(row(w, M1).find('[data-test=duration]').text()).toBe('1,5 s')
+    expect(w.find('[data-test=headline]').text()).toContain('Exécution terminée')
+    expect(fake.calls('GET', `/executions/${EXEC}/results`)).toHaveLength(1)
+    expect(w.emitted('settled')).toHaveLength(1)
+    expect(w.find('[data-test=cancel]').exists()).toBe(false)
+  })
+
+  it('interrompt l’exécution : la demande part au serveur, l’état arrive par le flux', async () => {
+    const { s, fake } = setup()
+    const w = mountWith(ExecutionLive, fake, { executionId: EXEC })
+    await settle()
+    s.send('snapshot', { type: 'snapshot', results: [res(M1, 'running')] })
+    await settle()
+    await w.find('[data-test=cancel]').trigger('click')
+    await settle()
+    expect(fake.calls('POST', `/executions/${EXEC}/cancel`)).toHaveLength(1)
+    expect(w.find('[data-test=cancel-notice]').text()).toContain('1 appareil')
+
+    s.send('finished', { type: 'finished', machine_id: M1, status: 'cancelled', duration_ms: 30000, output_truncated: false })
+    await settle()
+    expect(row(w, M1).find('[data-status]').attributes('data-status')).toBe('cancelled')
+    expect(w.find('[data-test=cancel]').exists()).toBe(false)
+  })
+
+  it('sans la capacité d’exécution, pas de bouton d’annulation', async () => {
+    const { s, fake } = setup(['view_machines'])
+    const w = mountWith(ExecutionLive, fake, { executionId: EXEC })
+    await settle()
+    s.send('snapshot', { type: 'snapshot', results: [res(M1, 'running')] })
+    await settle()
+    expect(w.find('[data-test=cancel]').exists()).toBe(false)
+  })
+
+  it('une exécution introuvable affiche un message clair', async () => {
+    const fake = fakeApi([me(['view_machines']), route('GET', `/executions/${EXEC}/events`, () => json({ code: 'not_found', message: '' }, 404))])
+    const w = mountWith(ExecutionLive, fake, { executionId: EXEC })
+    await settle()
+    expect(w.find('[data-test=stream-error]').text()).toContain('Cette exécution est introuvable.')
+  })
+})

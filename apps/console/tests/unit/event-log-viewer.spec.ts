@@ -1,0 +1,153 @@
+// @vitest-environment happy-dom
+// Journaux d'événements Windows (lot 3 ; lot 0 critère 4) : pagination par curseur faite par l'agent,
+// raccourci « erreurs des dernières 24 h », Security réservé à sa capacité, lecture refusée, export.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import EventLogViewer from '../../app/components/EventLogViewer.vue'
+import { errorBody, fakeApi, type Handler, json, me, route } from './support/fake-api'
+import { missingKeys, mountWith, settle } from './support/mount'
+
+const M = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+const LOGS = `/machines/${M}/event-logs`
+const record = (record_id: number, level: string, message: string) => ({
+  record_id,
+  log: 'System',
+  provider: 'Service Control Manager',
+  event_id: 7036,
+  level,
+  time_created: '2026-11-27T08:15:00Z',
+  computer: 'PC-COMPTA-01',
+  message,
+  raw_xml: `<Event><System><EventRecordID>${record_id}</EventRecordID></System></Event>`,
+})
+
+function pages(): Handler {
+  return route('GET', LOGS, (_r, url) => {
+    const cursor = url.searchParams.get('cursor')
+    if (!cursor) return json({ records: [record(1000, 'information', 'Le service X est entré dans l’état : en cours d’exécution.')], next_cursor: 900, page_size: 50 })
+    if (cursor === '900') return json({ records: [record(900, 'error', 'Le service Y s’est arrêté.')], next_cursor: null, page_size: 50 })
+    return json({ records: [], next_cursor: null, page_size: 50 })
+  })
+}
+
+const reads = (fake: ReturnType<typeof fakeApi>) => fake.calls('GET', LOGS).map((r) => new URL(r.url).searchParams)
+
+beforeEach(() => {
+  vi.useRealTimers()
+})
+afterEach(() => {
+  expect(missingKeys).toEqual([])
+  document.body.innerHTML = ''
+  vi.restoreAllMocks()
+})
+
+describe('EventLogViewer', () => {
+  it('ouvre le journal System, 50 événements au plus, et pagine par curseur', async () => {
+    const fake = fakeApi([me(['read_event_logs']), pages()])
+    const w = mountWith(EventLogViewer, fake, { machineId: M })
+    await settle()
+    let q = reads(fake)
+    expect(q[0]?.get('log')).toBe('system')
+    expect(q[0]?.get('page_size')).toBe('50')
+    expect(q[0]?.has('cursor')).toBe(false)
+    expect(w.find('[data-record="1000"]').exists()).toBe(true)
+    expect(w.find('[data-test=previous]').attributes('disabled')).toBeDefined()
+
+    await w.find('[data-test=next]').trigger('click')
+    await settle()
+    q = reads(fake)
+    expect(q[1]?.get('cursor')).toBe('900')
+    expect(w.find('[data-record="900"]').exists()).toBe(true)
+    expect(w.find('[data-test=next]').attributes('disabled')).toBeDefined()
+    expect(w.find('[data-test=page-info]').text()).toContain('Page 2')
+
+    await w.find('[data-test=previous]').trigger('click')
+    await settle()
+    q = reads(fake)
+    expect(q[2]?.has('cursor')).toBe(false)
+    expect(w.find('[data-record="1000"]').exists()).toBe(true)
+  })
+
+  it('filtre par niveau et applique le raccourci « erreurs des dernières 24 h »', async () => {
+    const fake = fakeApi([me(['read_event_logs']), pages()])
+    const w = mountWith(EventLogViewer, fake, { machineId: M })
+    await settle()
+    await w.find('[data-level-filter=warning]').trigger('click')
+    await settle()
+    expect(reads(fake).at(-1)?.get('levels')).toBe('warning')
+
+    const before = Date.now()
+    await w.find('[data-test=last-day]').trigger('click')
+    await settle()
+    const q = reads(fake).at(-1)!
+    expect(q.get('levels')).toBe('critical,error')
+    const since = Date.parse(q.get('since') ?? '')
+    // Le champ est à la minute : la borne est à 24 h, à une minute près.
+    expect(before - since).toBeGreaterThanOrEqual(24 * 3600 * 1000)
+    expect(before - since).toBeLessThan(24 * 3600 * 1000 + 61_000)
+    expect(q.has('cursor')).toBe(false)
+  })
+
+  it('ne propose le journal Security qu’avec la capacité dédiée', async () => {
+    const without = mountWith(EventLogViewer, fakeApi([me(['read_event_logs']), pages()]), { machineId: M })
+    await settle()
+    expect(without.find('[data-log=security]').exists()).toBe(false)
+    expect(without.find('[data-log=application]').exists()).toBe(true)
+    without.unmount()
+
+    const fake = fakeApi([me(['read_event_logs', 'read_security_log']), pages()])
+    const w = mountWith(EventLogViewer, fake, { machineId: M })
+    await settle()
+    await w.find('[data-log=security]').trigger('click')
+    await settle()
+    expect(reads(fake).at(-1)?.get('log')).toBe('security')
+  })
+
+  it('une lecture refusée ou impossible affiche un message clair', async () => {
+    let status = 403
+    const fake = fakeApi([me(['read_event_logs', 'read_security_log']), route('GET', LOGS, () => errorBody(status, status === 403 ? 'forbidden' : 'machine_offline'))])
+    const w = mountWith(EventLogViewer, fake, { machineId: M, initialLog: 'security' })
+    await settle()
+    expect(w.find('[data-test=load-error]').text()).toContain('Lecture refusée')
+    status = 409
+    await w.find('[data-test=load-error] button').trigger('click')
+    await settle()
+    expect(w.find('[data-test=load-error]').text()).toContain('hors ligne')
+  })
+
+  it('exporte en CSV avec les filtres appliqués', async () => {
+    const createObjectURL = vi.fn(() => 'blob:export')
+    URL.createObjectURL = createObjectURL
+    URL.revokeObjectURL = vi.fn()
+    const clicked: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this.download)
+    })
+    const fake = fakeApi([
+      me(['read_event_logs']),
+      route('GET', `${LOGS}/export`, () => new Response('record_id,level\n1000,information\n', { headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="pc-compta-01-system.csv"' } })),
+      pages(),
+    ])
+    const w = mountWith(EventLogViewer, fake, { machineId: M })
+    await settle()
+    await w.find('[data-level-filter=error]').trigger('click')
+    await settle()
+    await w.find('[data-export=csv]').trigger('click')
+    await settle()
+    const [request] = fake.calls('GET', `${LOGS}/export`)
+    const q = new URL(request!.url).searchParams
+    expect(q.get('format')).toBe('csv')
+    expect(q.get('log')).toBe('system')
+    expect(q.get('levels')).toBe('error')
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    expect(clicked).toEqual(['pc-compta-01-system.csv'])
+  })
+
+  it('ouvre le détail d’un événement : message et XML brut', async () => {
+    const w = mountWith(EventLogViewer, fakeApi([me(['read_event_logs']), pages()]), { machineId: M })
+    await settle()
+    await w.find('[data-record="1000"]').trigger('click')
+    expect(w.find('[data-test=event-message]').text()).toContain('Le service X')
+    expect(w.find('[data-test=event-xml]').text()).toContain('<EventRecordID>1000</EventRecordID>')
+  })
+})

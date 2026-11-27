@@ -1,0 +1,191 @@
+<script setup lang="ts">
+// Suivi d'une exécution, machine par machine : sortie, code de retour, durée et état, en direct par le
+// flux SSE (`GET /executions/{id}/events`, lu par `fetch` pour porter le jeton). Une exécution terminée
+// suit le même chemin : le serveur rend son `snapshot` puis `end`. À la fin, les résultats enregistrés
+// font foi (un morceau de sortie peut arriver deux fois entre l'abonnement et la lecture de l'état).
+// Annulation (lot 2 critère 3) : `POST /executions/{id}/cancel`, l'agent termine le processus.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import ExecutionStatusPill from '~/components/ExecutionStatusPill.vue'
+import RmmIcon from '~/components/RmmIcon.vue'
+import { useCapabilities } from '~/composables/useCapabilities'
+import { useMachines } from '~/composables/useMachines'
+import { applyEvent, fromResults, isActive, type MachineRun, outputText, type RunState, summarize } from '~/utils/execution-state'
+import { errorCode, useRmmClient } from '~/utils/rmm-client'
+import { followExecution } from '~/utils/sse'
+
+const props = withDefaults(defineProps<{ executionId: string; retryDelaysMs?: number[] }>(), { retryDelaysMs: undefined })
+const emit = defineEmits<{ settled: [] }>()
+
+const { t, locale } = useI18n()
+const client = useRmmClient()
+const { has } = useCapabilities()
+const { resolve, nameOf } = useMachines()
+
+const state = ref<RunState>({})
+const phase = ref<'connecting' | 'live' | 'done' | 'error'>('connecting')
+const failure = ref<string | null>(null)
+const expanded = ref<Record<string, boolean>>({})
+const cancelling = ref(false)
+const cancelNotice = ref<string | null>(null)
+const cancelError = ref<string | null>(null)
+let controller: AbortController | null = null
+
+const runs = computed<MachineRun[]>(() => Object.values(state.value))
+const summary = computed(() => summarize(state.value))
+const canCancel = computed(() => has('run_commands') && phase.value !== 'done' && summary.value.active > 0)
+
+async function reconcile() {
+  const items = []
+  let offset: number | undefined
+  for (;;) {
+    const { data } = await client.GET('/executions/{id}/results', { params: { path: { id: props.executionId }, query: { limit: 200, offset } } })
+    if (!data) return
+    items.push(...data.items)
+    if (data.next_offset === undefined || data.next_offset === null) break
+    offset = data.next_offset
+  }
+  state.value = fromResults(items)
+}
+
+async function start() {
+  controller?.abort()
+  controller = new AbortController()
+  phase.value = 'connecting'
+  failure.value = null
+  const outcome = await followExecution(
+    client,
+    props.executionId,
+    (event) => {
+      state.value = applyEvent(state.value, event)
+      if (event.type === 'snapshot') {
+        phase.value = 'live'
+        void resolve(event.results.map((r) => r.machine_id))
+        if (event.results.length <= 3) for (const r of event.results) expanded.value[r.machine_id] ??= true
+      }
+    },
+    { signal: controller.signal, retryDelaysMs: props.retryDelaysMs },
+  )
+  if (outcome.kind === 'end') {
+    try {
+      await reconcile()
+    } catch {
+      // Lecture finale impossible : l'état reçu par le flux reste affiché.
+      failure.value = null
+    }
+    phase.value = 'done'
+    emit('settled')
+  } else if (outcome.kind === 'failed') {
+    phase.value = 'error'
+    failure.value = outcome.code === 'not_found' || outcome.status === 404 ? t('executions.live.notFound') : t('executions.live.streamError')
+  }
+}
+
+async function cancel() {
+  cancelling.value = true
+  cancelError.value = null
+  try {
+    const { data, error } = await client.POST('/executions/{id}/cancel', { params: { path: { id: props.executionId } } })
+    if (data) cancelNotice.value = t('executions.live.cancelSent', { count: data.notified.length })
+    else cancelError.value = errorCode(error) === 'forbidden' ? t('executions.errors.forbidden') : t('executions.errors.generic')
+  } catch {
+    cancelError.value = t('executions.errors.generic')
+  } finally {
+    cancelling.value = false
+  }
+}
+
+onMounted(start)
+watch(() => props.executionId, () => {
+  state.value = {}
+  cancelNotice.value = null
+  void start()
+})
+onBeforeUnmount(() => controller?.abort())
+
+function toggle(id: string) {
+  expanded.value[id] = !expanded.value[id]
+}
+
+function duration(ms: number | null): string {
+  if (ms === null) return '—'
+  if (ms < 1000) return t('executions.live.ms', { n: ms })
+  const s = ms / 1000
+  if (s < 60) return t('executions.live.seconds', { n: new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 }).format(s) })
+  return t('executions.live.minutes', { m: Math.floor(s / 60), s: Math.round(s % 60) })
+}
+
+async function copy(run: MachineRun) {
+  await navigator.clipboard?.writeText(outputText(run))
+}
+
+const headline = computed(() => {
+  if (phase.value === 'connecting') return t('executions.live.connecting')
+  if (summary.value.active > 0) return t('executions.live.running', { done: summary.value.done, total: summary.value.total })
+  return t('executions.live.finished', { done: summary.value.done, total: summary.value.total })
+})
+</script>
+
+<template>
+  <section class="flex flex-col gap-3" :aria-label="t('executions.live.title')">
+    <div class="flex items-center gap-3 flex-wrap">
+      <span class="size-10 grid place-items-center rounded-(--radius-sm)" :class="summary.active > 0 || phase === 'connecting' ? 'bg-(--accent-soft) text-(--accent)' : 'bg-(--ok-soft) text-(--ok)'">
+        <RmmIcon :name="summary.active > 0 || phase === 'connecting' ? 'progress-activity' : 'task-alt'" :size="22" :class="summary.active > 0 ? 'animate-spin' : ''" />
+      </span>
+      <div class="flex-1 min-w-0 flex flex-col">
+        <h2 class="rmm-h2" data-test="headline">{{ headline }}</h2>
+        <span class="text-[13px] text-(--text-2)" data-test="summary">{{ t('executions.live.summary', { ok: summary.succeeded, failed: summary.failed, offline: summary.offline }) }}</span>
+      </div>
+      <button v-if="canCancel" type="button" class="rmm-btn rmm-btn--danger" :disabled="cancelling" data-test="cancel" @click="cancel">
+        <RmmIcon name="stop-circle" :size="18" />{{ t('executions.live.cancel') }}
+      </button>
+    </div>
+
+    <div v-if="cancelNotice" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--surface-2) text-[13px]" role="status" data-test="cancel-notice">
+      <RmmIcon name="info" :size="18" class="text-(--text-2)" /><span>{{ cancelNotice }}</span>
+    </div>
+    <div v-if="cancelError" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-[13px]" role="alert">
+      <RmmIcon name="error" :size="18" class="text-(--err)" /><span>{{ cancelError }}</span>
+    </div>
+    <div v-if="summary.offline" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" role="note" data-test="offline-notice">
+      <RmmIcon name="cloud-off" :size="18" class="text-(--warn)" /><span>{{ t('executions.live.offlineNotice', { count: summary.offline }) }}</span>
+    </div>
+    <div v-if="phase === 'error'" class="flex items-center gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-[13px]" role="alert" data-test="stream-error">
+      <RmmIcon name="error" :size="18" class="text-(--err)" /><span class="flex-1">{{ failure }}</span>
+      <button type="button" class="rmm-btn h-8!" @click="start">{{ t('common.retry') }}</button>
+    </div>
+
+    <div class="rmm-card overflow-hidden">
+      <div v-if="phase === 'connecting' && !runs.length" class="px-5 py-10 text-center text-(--text-2)">{{ t('executions.live.connecting') }}</div>
+      <div v-else-if="!runs.length" class="px-5 py-10 text-center text-(--text-2)">{{ t('executions.live.noMachines') }}</div>
+      <div v-for="(run, i) in runs" :key="run.machineId" :class="i ? 'border-t border-(--border)' : ''" :data-run="run.machineId">
+        <button type="button" class="w-full grid grid-cols-[20px_minmax(0,1fr)_auto_110px_90px] items-center gap-3 px-5 py-3 bg-transparent text-left cursor-pointer hover:bg-(--surface-2)" :aria-expanded="!!expanded[run.machineId]" @click="toggle(run.machineId)">
+          <RmmIcon name="chevron-right" :size="18" class="text-(--text-3) transition-transform" :class="expanded[run.machineId] ? 'rotate-90' : ''" />
+          <span class="min-w-0 flex flex-col">
+            <span class="font-semibold truncate">{{ nameOf(run.machineId) }}</span>
+            <span v-if="run.status === 'offline'" class="text-xs text-(--warn)">{{ t('executions.live.offlineRow') }}</span>
+            <span v-else-if="run.failureReason" class="text-xs text-(--err) truncate">{{ run.failureReason }}</span>
+          </span>
+          <ExecutionStatusPill :status="run.status" :exit-code="run.exitCode" />
+          <span class="font-mono text-[13px] text-(--text-2)" data-test="exit-code">{{ run.exitCode === null ? '—' : t('executions.live.exitCode', { code: run.exitCode }) }}</span>
+          <span class="font-mono text-[13px] text-(--text-2) text-right" data-test="duration">{{ duration(run.durationMs) }}</span>
+        </button>
+        <div v-if="expanded[run.machineId]" class="px-5 pb-4">
+          <div class="rounded-(--radius) overflow-hidden bg-(--term-bg) border border-(--border)">
+            <div class="flex items-center gap-2.5 py-1.5 pl-4 pr-2.5 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-[13px]">
+              <RmmIcon name="terminal" :size="18" /><span>{{ t('executions.live.output') }}</span>
+              <span v-if="run.outputTruncated" class="text-xs text-[oklch(0.82_0.14_80)]">{{ t('executions.live.truncated') }}</span>
+              <span class="flex-1" />
+              <button type="button" class="h-[30px] px-2.5 rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" @click="copy(run)">{{ t('executions.live.copy') }}</button>
+            </div>
+            <div class="max-h-[360px] overflow-y-auto px-5 py-3 font-mono text-[13px] leading-[1.65] text-[oklch(0.9_0.01_260)]" data-test="output">
+              <span v-if="!run.output.length" class="text-[oklch(0.65_0.01_260)]">{{ isActive(run.status) ? t('executions.live.waitingOutput') : t('executions.live.noOutput') }}</span>
+              <span v-for="(chunk, j) in run.output" :key="j" class="whitespace-pre-wrap" :class="chunk.stream === 'stderr' ? 'text-[oklch(0.75_0.15_25)]' : ''" :data-stream="chunk.stream">{{ chunk.data }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</template>

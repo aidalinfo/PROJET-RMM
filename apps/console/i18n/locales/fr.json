@@ -40,7 +40,9 @@
     "soon": "Bientôt",
     "comingSoon": "Disponible avec un prochain lot",
     "profile": "Mon profil",
-    "signOut": "Se déconnecter"
+    "signOut": "Se déconnecter",
+    "executions": "Scripts",
+    "eventLogs": "Journaux Windows"
   },
   "header": {
     "language": "Changer de langue",
@@ -309,5 +311,264 @@
     "INVITATION_NOT_FOUND": "Invitation introuvable ou expirée.",
     "YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION": "Cette invitation est destinée à une autre adresse.",
     "MEMBER_NOT_FOUND": "Membre introuvable."
+  },
+  "executions": {
+    "title": "Exécutions de scripts",
+    "subtitle": "Scripts lancés sur le parc, avec leur sortie, leur code de retour et leur durée par appareil.",
+    "new": "Nouvelle exécution",
+    "tabs": {
+      "label": "Rubriques des scripts",
+      "history": "Exécutions",
+      "library": "Bibliothèque"
+    },
+    "shell": {
+      "powershell": "PowerShell",
+      "cmd": "cmd",
+      "sh": "sh",
+      "bash": "Bash"
+    },
+    "context": {
+      "system": "SYSTEM",
+      "systemHelp": "Compte système de la machine (root sous Linux et macOS) : tous les droits.",
+      "logged_on_user": "Utilisateur connecté",
+      "logged_on_userHelp": "Session de l'utilisateur ouverte sur la machine, avec ses droits.",
+      "required": "Choisissez le contexte d'exécution : aucun contexte n'est appliqué par défaut.",
+      "noticeOne": "Le script sera exécuté en tant que {context}.",
+      "noticeMany": "Le script sera exécuté en tant que {context} sur {count} appareils."
+    },
+    "status": {
+      "pending": "En attente",
+      "running": "En cours",
+      "completed": "Terminé",
+      "timed_out": "Délai dépassé",
+      "cancelled": "Annulé",
+      "failed": "Échec",
+      "offline": "Hors ligne"
+    },
+    "machineStatus": {
+      "online": "En ligne",
+      "offline": "Hors ligne"
+    },
+    "machines": {
+      "search": "Rechercher un appareil par nom",
+      "selectVisible": "Tout cocher",
+      "none": "Aucun appareil ne correspond à cette recherche.",
+      "loadError": "Impossible de charger les appareils.",
+      "more": "{shown} appareils affichés sur {total} : précisez la recherche.",
+      "offline": "hors ligne",
+      "remove": "Retirer de la sélection"
+    },
+    "launch": {
+      "title": "Exécuter un script",
+      "subtitle": "Choisissez les appareils, le script et le contexte d'exécution.",
+      "machines": "Appareils",
+      "source": "Script",
+      "sources": {
+        "inline": "Script en clair",
+        "library": "Bibliothèque"
+      },
+      "shell": "Interpréteur",
+      "script": "Contenu du script",
+      "scriptPlaceholder": "Get-Service -Name Spooler",
+      "libraryScript": "Script de la bibliothèque",
+      "chooseScript": "Choisir un script",
+      "libraryEmpty": "La bibliothèque ne contient aucun script.",
+      "editCopy": "Modifier une copie",
+      "context": "Contexte d'exécution",
+      "timeout": "Délai",
+      "timeoutHelp": "En secondes, de 1 à 86 400. Au-delà, l'agent interrompt le script.",
+      "offlineWarning": "Hors ligne : {names}. L'ordre ne leur sera pas envoyé et rien ne sera mis en file d'attente.",
+      "run": "Exécuter",
+      "runMany": "Exécuter sur {count} appareils",
+      "notAllowed": "Votre rôle ne permet pas d'exécuter des scripts.",
+      "sent": "Script envoyé à {sent} appareils.",
+      "sentWithOffline": "Script envoyé à {sent} appareils ; {offline} hors ligne, non exécuté et rien en file d'attente."
+    },
+    "live": {
+      "title": "Suivi de l'exécution",
+      "connecting": "Connexion au suivi en direct…",
+      "running": "Exécution en cours… {done} / {total} appareils traités",
+      "finished": "Exécution terminée · {done} / {total} appareils traités",
+      "summary": "{ok} réussi(s) · {failed} en échec · {offline} hors ligne",
+      "cancel": "Interrompre",
+      "cancelSent": "Interruption demandée à {count} appareil(s) : l'agent termine le processus et ses enfants.",
+      "offlineNotice": "{count} appareil(s) hors ligne : le script ne leur a pas été envoyé et rien n'a été mis en file d'attente.",
+      "offlineRow": "Hors ligne au lancement : non exécuté, rien en file d'attente.",
+      "streamError": "Le suivi en direct a été interrompu.",
+      "notFound": "Cette exécution est introuvable.",
+      "noMachines": "Aucun appareil dans cette exécution.",
+      "output": "Sortie",
+      "copy": "Copier",
+      "truncated": "Sortie tronquée",
+      "waitingOutput": "En attente de sortie…",
+      "noOutput": "Aucune sortie.",
+      "exitCode": "code {code}",
+      "ms": "{n} ms",
+      "seconds": "{n} s",
+      "minutes": "{m} min {s} s"
+    },
+    "panel": {
+      "newRun": "Nouvelle exécution",
+      "openDetail": "Ouvrir le détail de l'exécution"
+    },
+    "history": {
+      "date": "Date",
+      "script": "Script",
+      "shell": "Interpréteur",
+      "context": "Contexte d'exécution",
+      "author": "Auteur",
+      "empty": "Aucune exécution pour l'instant.",
+      "loadError": "Impossible de charger les exécutions.",
+      "page": "Page {page}",
+      "previous": "Page précédente",
+      "next": "Page suivante",
+      "you": "Vous"
+    },
+    "detail": {
+      "crumb": "Détail",
+      "title": "Exécution de script",
+      "subtitle": "Lancée le {date} par {author}",
+      "timeout": "{n} s",
+      "source": "Origine du script",
+      "script": "Script exécuté"
+    },
+    "errors": {
+      "invalid": "La demande a été refusée : vérifiez le script, l'interpréteur et le délai.",
+      "notFound": "Un appareil ou le script choisi n'existe plus.",
+      "forbidden": "Votre rôle ne permet pas cette action.",
+      "generic": "L'action n'a pas abouti. Réessayez."
+    }
+  },
+  "scripts": {
+    "title": "Bibliothèque de scripts",
+    "subtitle": "Scripts réutilisables de l'organisation, à lancer sur une sélection d'appareils.",
+    "count": "{count} script(s)",
+    "new": "Nouveau script",
+    "newTitle": "Nouveau script",
+    "editTitle": "Modifier le script",
+    "viewTitle": "Script",
+    "create": "Ajouter le script",
+    "edit": "Modifier",
+    "view": "Consulter",
+    "run": "Lancer",
+    "delete": "Supprimer",
+    "deleteTitle": "Supprimer le script",
+    "deleteText": "« {name} » sera retiré de la bibliothèque. Les exécutions passées restent consultables.",
+    "created": "Script « {name} » ajouté.",
+    "updated": "Script « {name} » modifié.",
+    "deleted": "Script « {name} » supprimé.",
+    "empty": "La bibliothèque est vide. Ajoutez un script pour le réutiliser.",
+    "loadError": "Impossible de charger la bibliothèque.",
+    "columns": {
+      "name": "Nom",
+      "shell": "Interpréteur",
+      "updated": "Modifié le"
+    },
+    "fields": {
+      "name": "Nom",
+      "description": "Description",
+      "descriptionPlaceholder": "À quoi sert ce script ?",
+      "shell": "Interpréteur",
+      "body": "Contenu"
+    },
+    "errors": {
+      "conflict": "Un script porte déjà ce nom.",
+      "invalid": "Le script a été refusé : vérifiez son nom et son contenu.",
+      "forbidden": "Votre rôle ne permet pas de gérer la bibliothèque.",
+      "generic": "L'enregistrement n'a pas abouti. Réessayez."
+    }
+  },
+  "events": {
+    "title": "Journaux Windows",
+    "subtitle": "Journaux d'événements lus à la demande sur l'appareil, page par page.",
+    "logs": {
+      "application": "Application",
+      "system": "System",
+      "security": "Security",
+      "setup": "Setup",
+      "channel": "Autre canal"
+    },
+    "levels": {
+      "critical": "Critique",
+      "error": "Erreur",
+      "warning": "Avertissement",
+      "information": "Information",
+      "verbose": "Détaillé"
+    },
+    "machine": {
+      "label": "Appareil",
+      "choose": "Choisir un appareil Windows",
+      "search": "Filtrer les appareils",
+      "none": "Choisissez un appareil pour consulter ses journaux.",
+      "noWindows": "Aucun appareil Windows dans cette organisation.",
+      "loadError": "Impossible de charger les appareils.",
+      "offline": "{name} est hors ligne : ses journaux ne peuvent pas être lus tant que l'agent n'est pas connecté.",
+      "offlineOption": "{name} (hors ligne)"
+    },
+    "filters": {
+      "log": "Journal",
+      "channel": "Canal",
+      "channelPlaceholder": "Microsoft-Windows-PowerShell/Operational",
+      "level": "Niveau",
+      "providers": "Source",
+      "providersPlaceholder": "Service Control Manager, Disk",
+      "eventIds": "Identifiant",
+      "eventIdsPlaceholder": "7036, 41",
+      "since": "Depuis",
+      "until": "Jusqu'à",
+      "apply": "Filtrer",
+      "reset": "Effacer les filtres",
+      "lastDayErrors": "Erreurs des dernières 24 h",
+      "problems": {
+        "channelRequired": "Indiquez le nom du canal à lire.",
+        "eventIdsInvalid": "Les identifiants sont des nombres séparés par des virgules.",
+        "rangeInvalid": "La plage de dates est invalide."
+      }
+    },
+    "columns": {
+      "level": "Niveau",
+      "time": "Date et heure",
+      "provider": "Source",
+      "eventId": "ID",
+      "message": "Message"
+    },
+    "empty": "Aucun événement ne correspond à ces filtres.",
+    "pagination": {
+      "page": "Page {page} · {size} événements au plus",
+      "newer": "Plus récents",
+      "older": "Plus anciens"
+    },
+    "export": {
+      "csv": "Exporter en CSV",
+      "json": "Exporter en JSON"
+    },
+    "detail": {
+      "title": "Détail de l'événement",
+      "heading": "Événement {id} · {provider}",
+      "message": "Message",
+      "noMessage": "Aucun message rendu par la source.",
+      "xml": "XML brut",
+      "copyXml": "Copier le XML",
+      "fields": {
+        "log": "Journal",
+        "provider": "Source",
+        "eventId": "Identifiant",
+        "recordId": "N° d'enregistrement",
+        "computer": "Ordinateur",
+        "user": "Utilisateur (SID)",
+        "task": "Tâche",
+        "keywords": "Mots-clés"
+      }
+    },
+    "errors": {
+      "forbidden": "Lecture refusée : votre rôle ne permet pas de lire ce journal.",
+      "offline": "L'appareil est hors ligne : son journal ne peut pas être lu maintenant.",
+      "timeout": "L'agent n'a pas répondu à temps. Réessayez ou restreignez les filtres.",
+      "disconnected": "L'agent s'est déconnecté pendant la lecture.",
+      "agent": "L'agent n'a pas pu lire ce journal (canal inexistant ou inaccessible).",
+      "notFound": "Cet appareil est introuvable.",
+      "invalid": "Les filtres ont été refusés : vérifiez leur saisie.",
+      "generic": "La lecture du journal n'a pas abouti. Réessayez."
+    }
   }
 }

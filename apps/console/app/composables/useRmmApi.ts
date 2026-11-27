@@ -14,6 +14,9 @@ export function resetRmmApiToken(): void {
   tokenCache.invalidate()
 }
 
+/** Jeton courant (client typé `@rmm/api-client`, plugins/rmm-client.ts). */
+export const getRmmApiToken = (): Promise<string> => tokenCache.get()
+
 export function useRmmApi() {
   const base = String(useRuntimeConfig().public.rmmApiBase ?? '').replace(/\/+$/, '')
   return $fetch.create({
