@@ -32,6 +32,7 @@ use crate::dto::{
     EventRecordDto, ExportFormatDto, parse_time,
 };
 use crate::error::{ApiError, ErrorBody};
+use crate::routes::machines::require_enabled;
 use crate::state::ApiState;
 
 type State = axum::extract::State<ApiState>;
@@ -236,6 +237,7 @@ pub(crate) async fn read_event_log(
     authorize_log(&ctx, &state, &log, id).await?;
     let filter = selection.filter()?;
     let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
+    require_enabled(&machine)?;
     let summary = filter_summary(&log, &filter);
     let query = EventLogQuery {
         log: log.clone(),
@@ -302,6 +304,7 @@ pub(crate) async fn export_event_log(
     authorize_log(&ctx, &state, &log, id).await?;
     let filter = selection.filter()?;
     let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
+    require_enabled(&machine)?;
     let max_records = params
         .max_records
         .unwrap_or(state.config().export_max_records)

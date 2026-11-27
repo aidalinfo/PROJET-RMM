@@ -27,23 +27,20 @@ use crate::state::ApiState;
 
 type State = axum::extract::State<ApiState>;
 
-/// Supprime du disque les fichiers que plus rien ne cite (après un retrait). Un échec est
-/// journalisé : le fichier reste, sans conséquence pour l'historique.
+/// Supprime du disque les fichiers que plus rien ne cite (après un retrait), sous le verrou de
+/// leur contenu (un dépôt concurrent du même contenu ne le perd pas). Un échec est journalisé : le
+/// fichier reste, sans conséquence pour l'historique.
 async fn remove_orphans(state: &ApiState, files: &[[u8; 32]]) {
     let Some(repository) = state.packages() else {
         return;
     };
     for sha256 in files {
-        match state.db().package_file_in_use(sha256).await {
-            Ok(false) => {
-                if let Err(error) = repository.store.remove(sha256).await {
-                    tracing::warn!(%error, sha256 = %sha256_hex(sha256), "fichier de paquet non supprimé");
-                }
-            }
-            Ok(true) => {}
-            Err(error) => {
-                tracing::warn!(%error, "usage d'un fichier de paquet inconnu : fichier conservé");
-            }
+        if let Err(error) = state
+            .db()
+            .remove_package_file_if_unused(&repository.store, sha256)
+            .await
+        {
+            tracing::warn!(%error, sha256 = %sha256_hex(sha256), "fichier de paquet non supprimé");
         }
     }
 }
@@ -367,28 +364,37 @@ pub(crate) async fn upload_package_file(
             }
         }
     }
-    let stored = match upload.finish().await {
-        Ok(stored) => stored,
+    let sealed = match upload.seal().await {
+        Ok(sealed) => sealed,
         Err(StoreError::Empty) => return Err(ApiError::invalid("fichier vide")),
         Err(error) => {
             tracing::error!(%error, "dépôt de paquets : écriture impossible");
             return Err(ApiError::internal());
         }
     };
-    match state
+    // La version est enregistrée (sous le verrou du contenu) avant que le fichier soit rangé : une
+    // suppression d'orphelin concurrente du même contenu ne peut pas emporter un fichier cité.
+    // Refusée, le fichier reçu n'est jamais rangé (le temporaire disparaît avec `sealed`).
+    let version = match state
         .db()
-        .attach_package_file(&ctx.scope, id, &file_name, stored, repository.quota_bytes)
+        .attach_package_file(
+            &ctx.scope,
+            id,
+            &file_name,
+            sealed.file(),
+            repository.quota_bytes,
+        )
         .await
     {
-        Ok(version) => Ok(Json(version.into())),
-        Err(error) => {
-            remove_orphans(&state, &[stored.sha256]).await;
-            match error {
-                rmm_server_core::Error::Conflict("quota du dépôt de paquets dépassé") => {
-                    Err(quota_exceeded())
-                }
-                other => Err(other.into()),
-            }
+        Ok(version) => version,
+        Err(rmm_server_core::Error::Conflict("quota du dépôt de paquets dépassé")) => {
+            return Err(quota_exceeded());
         }
+        Err(other) => return Err(other.into()),
+    };
+    if let Err(error) = sealed.place().await {
+        tracing::error!(%error, version = %id.0, "dépôt de paquets : fichier enregistré mais non rangé");
+        return Err(ApiError::internal());
     }
+    Ok(Json(version.into()))
 }

@@ -2,7 +2,7 @@
 
 use axum::Json;
 use axum::http::StatusCode;
-use rmm_server_core::repo::machines::MachineFilter;
+use rmm_server_core::repo::machines::{Machine, MachineFilter};
 use rmm_server_core::{GroupId, MachineId};
 use uuid::Uuid;
 
@@ -15,6 +15,16 @@ use crate::error::{ApiError, ErrorBody};
 use crate::state::ApiState;
 
 type State = axum::extract::State<ApiState>;
+
+/// Refuse (`409 machine_disabled`) un ordre vers une machine désactivée : terminal, bureau
+/// distant, journaux d'événements, Windows Update. Une exécution de commande la marque `offline`
+/// à la création de l'ordre (lot 2 critère 5).
+pub(crate) fn require_enabled(machine: &Machine) -> Result<(), ApiError> {
+    if machine.disabled_at.is_some() {
+        return Err(ApiError::machine_disabled());
+    }
+    Ok(())
+}
 
 /// Machines de l'organisation, filtrées et paginées, triées par nom d'hôte.
 #[utoipa::path(
@@ -79,7 +89,10 @@ pub(crate) async fn delete_machine(
     state: State,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    state.db().delete_machine(&ctx.scope, MachineId(id)).await?;
+    // Lue d'abord (organisation de la portée) : il faut l'agent pour couper sa session.
+    let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
+    state.db().delete_machine(&ctx.scope, machine.id).await?;
+    state.hub().disconnect(&machine.agent_id);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -167,6 +180,10 @@ async fn set_disabled(
 ) -> Result<Json<MachineDto>, ApiError> {
     state.db().set_machine_disabled(scope, id, disabled).await?;
     let machine = state.db().get_machine(scope, id).await?;
+    if disabled {
+        // La session en cours est coupée ; la poignée de main refuse ensuite la reconnexion.
+        state.hub().disconnect(&machine.agent_id);
+    }
     Ok(Json(machine.into()))
 }
 

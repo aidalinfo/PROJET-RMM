@@ -11,23 +11,27 @@
 //!    déploiement et du plafond global, **puis** leur envoie l'ordre. Une machine hors ligne reste en
 //!    attente : elle sera servie si elle revient pendant une ouverture.
 //!
-//! Les résultats arrivent par [`rmm_server_core::AgentHub::subscribe`] ([`Scheduler::handle_event`]).
-//! La passerelle ne les enregistre pas : un message perdu (`Lagged`) est rattrapé par l'échéance
-//! du point 1. Tout l'état est en base ; une cible réservée n'est jamais renvoyée, même après un
-//! redémarrage (pas de double installation).
+//! Les résultats sont enregistrés par la passerelle **avant** d'être diffusés
+//! ([`Database::record_agent_deployment_message`]) : un abonné en retard (`Lagged`) ne perd donc
+//! rien. Le planificateur les reçoit ensuite par [`rmm_server_core::AgentHub::subscribe`]
+//! ([`Scheduler::handle_event`]) : le même enregistrement, rejoué, ne change plus rien
+//! (idempotent), et chaque résultat déclenche un passage (une place s'est libérée). L'échéance du
+//! point 1 ne rattrape plus que les résultats jamais reçus. Tout l'état est en base ; une cible
+//! réservée n'est jamais renvoyée, même après un redémarrage (pas de double installation).
+//!
+//! Chaque passage clôt aussi les exécutions de commandes (lot 2) restées `pending` ou `running`
+//! au-delà de leur délai et de [`COMMAND_RESULT_GRACE_SECS`] (agent muet, fin perdue).
 
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
 use rmm_protocol::ids::DeploymentId;
-use rmm_protocol::messages::{AgentMessage, Correlation, PackageStage, ServerMessage};
-use rmm_protocol::package::{
-    Artifact, InstallStatus, InstallUpdates, InstallUpdatesResult, PackageInstall, PackageResult,
-    PackageSource, REBOOT_REQUIRED_EXIT_CODE,
-};
+use rmm_protocol::messages::ServerMessage;
+use rmm_protocol::package::{Artifact, InstallUpdates, PackageInstall, PackageSource};
 use rmm_server_core::repo::deployments::{
-    Deployment, DeploymentKind, TargetCandidate, TargetClaim, TargetOutcome, new_download_token,
+    Deployment, DeploymentKind, TargetCandidate, TargetClaim, TargetOutcome, TargetStatus,
+    is_deployment_result, new_download_token,
 };
 use rmm_server_core::repo::packages::{PackageKind, PackageVersion};
 use rmm_server_core::{AgentEvent, AgentHub, Database, Error, MachineId, OrgScope, metrics};
@@ -36,6 +40,12 @@ use tokio::sync::broadcast::error::RecvError;
 use tokio_util::sync::CancellationToken;
 
 use crate::Clock;
+
+pub use rmm_server_core::repo::deployments::{package_outcome, updates_outcome};
+
+/// Marge accordée au-delà du délai d'une exécution de commande avant de la tenir pour perdue
+/// (transport de la fin, file de l'agent).
+pub const COMMAND_RESULT_GRACE_SECS: u32 = 300;
 
 /// Réglages du planificateur.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +88,8 @@ pub struct TickReport {
     pub expired: u32,
     /// Déploiements dont le passage a échoué (journalisé).
     pub errors: u32,
+    /// Exécutions de commandes closes en échec, faute de fin rapportée dans le délai et la marge.
+    pub commands_expired: u32,
 }
 
 /// Le planificateur.
@@ -109,110 +121,6 @@ enum Plan {
     Updates,
     /// Le déploiement ne peut servir personne : l'échec est le même pour toutes les machines.
     Unservable(String),
-}
-
-fn stage_str(stage: PackageStage) -> &'static str {
-    match stage {
-        PackageStage::Downloading => "downloading",
-        PackageStage::Verifying => "verifying",
-        PackageStage::Installing => "installing",
-    }
-}
-
-/// Issue d'une installation de paquet rapportée par l'agent.
-pub fn package_outcome(result: &PackageResult) -> TargetOutcome {
-    let (success, reboot_required, reason) = match &result.status {
-        InstallStatus::Succeeded { reboot_required } => (
-            true,
-            *reboot_required || result.exit_code == Some(REBOOT_REQUIRED_EXIT_CODE),
-            None,
-        ),
-        InstallStatus::Failed { reason } => (false, false, Some(reason.clone())),
-        InstallStatus::TimedOut => (
-            false,
-            false,
-            Some("délai d'installation dépassé sur le poste".to_owned()),
-        ),
-        InstallStatus::IntegrityError => (
-            false,
-            false,
-            Some(
-                "fichier téléchargé altéré (taille ou empreinte) : rien n'a été exécuté".to_owned(),
-            ),
-        ),
-    };
-    TargetOutcome {
-        success,
-        reboot_required,
-        exit_code: result.exit_code,
-        failure_reason: reason,
-        log_tail: result.log_tail.clone(),
-        started_at: Some(result.started_at),
-        update_results: None,
-    }
-}
-
-fn install_status_str(status: &InstallStatus) -> String {
-    match status {
-        InstallStatus::Succeeded {
-            reboot_required: true,
-        } => "réussi, redémarrage requis".to_owned(),
-        InstallStatus::Succeeded { .. } => "réussi".to_owned(),
-        InstallStatus::Failed { reason } => format!("échec : {reason}"),
-        InstallStatus::TimedOut => "délai dépassé".to_owned(),
-        InstallStatus::IntegrityError => "intégrité".to_owned(),
-    }
-}
-
-/// Issue d'une installation de correctifs : réussie si chaque correctif l'est.
-pub fn updates_outcome(result: &InstallUpdatesResult) -> TargetOutcome {
-    let failed: Vec<&str> = result
-        .results
-        .iter()
-        .filter(|r| !matches!(r.status, InstallStatus::Succeeded { .. }))
-        .map(|r| r.update_id.as_str())
-        .collect();
-    let reboot_required = result.reboot_required
-        || result.results.iter().any(|r| {
-            matches!(
-                r.status,
-                InstallStatus::Succeeded {
-                    reboot_required: true
-                }
-            )
-        });
-    let log_tail = result
-        .results
-        .iter()
-        .map(|r| {
-            let hresult = r
-                .hresult
-                .map(|h| format!(" (HRESULT 0x{h:08x})"))
-                .unwrap_or_default();
-            format!(
-                "{} : {}{hresult}",
-                r.update_id,
-                install_status_str(&r.status)
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    let failure_reason = (!failed.is_empty()).then(|| {
-        format!(
-            "{} correctif(s) en échec : {}",
-            failed.len(),
-            failed.join(", ")
-        )
-    });
-    TargetOutcome {
-        success: failed.is_empty(),
-        reboot_required,
-        exit_code: None,
-        failure_reason,
-        log_tail,
-        started_at: Some(result.started_at),
-        update_results: serde_json::to_value(&result.results).ok(),
-    }
 }
 
 /// Étiquette `result` de `rmm_deploy_installs_finished_total`.
@@ -260,11 +168,13 @@ impl Scheduler {
     pub async fn tick(&self) -> Result<TickReport, Error> {
         let now = self.clock.now();
         let mut report = TickReport::default();
-        let active = self.db.scheduler_active_deployments().await?;
+        let deployments = self.db.scheduler_active_deployments().await?;
         let mut running = self.db.scheduler_running_targets().await?;
-        let active_count = active.len();
-        for (org, id) in active {
-            let scope = OrgScope::system_for(org, "scheduler");
+        // Les annulés parcourus pour clore leurs installations restantes ne sont pas actifs.
+        let active_count = deployments.iter().filter(|d| d.active).count();
+        for deployment in deployments {
+            let id = deployment.id;
+            let scope = OrgScope::system_for(deployment.org, "scheduler");
             if let Err(error) = self
                 .tick_deployment(&scope, id, now, &mut running, &mut report)
                 .await
@@ -273,11 +183,47 @@ impl Scheduler {
                 report.errors += 1;
             }
         }
-        if report.dispatched > 0 || report.overdue > 0 || report.expired > 0 {
+        self.expire_commands(now, &mut report).await;
+        if report.dispatched > 0
+            || report.overdue > 0
+            || report.expired > 0
+            || report.commands_expired > 0
+        {
             tracing::info!(?report, "passage du planificateur");
         }
         count_tick(&report, active_count, running);
         Ok(report)
+    }
+
+    /// Clôt, dans chaque organisation concernée, les exécutions de commandes sans fin rapportée
+    /// au-delà de leur délai et de [`COMMAND_RESULT_GRACE_SECS`].
+    async fn expire_commands(&self, now: OffsetDateTime, report: &mut TickReport) {
+        let orgs = match self
+            .db
+            .scheduler_overdue_command_orgs(now, COMMAND_RESULT_GRACE_SECS)
+            .await
+        {
+            Ok(orgs) => orgs,
+            Err(error) => {
+                tracing::warn!(%error, "exécutions sans fin non recherchées");
+                report.errors += 1;
+                return;
+            }
+        };
+        for org in orgs {
+            let scope = OrgScope::system_for(org, "scheduler");
+            match self
+                .db
+                .expire_overdue_commands(&scope, now, COMMAND_RESULT_GRACE_SECS)
+                .await
+            {
+                Ok(closed) => report.commands_expired += closed,
+                Err(error) => {
+                    tracing::warn!(%error, "exécutions sans fin non closes");
+                    report.errors += 1;
+                }
+            }
+        }
     }
 
     async fn tick_deployment(
@@ -375,9 +321,13 @@ impl Scheduler {
                     Err(error) => {
                         tracing::info!(deployment_id = %id, machine_id = %machine, %error, "ordre de déploiement non remis");
                         report.send_failed += 1;
-                        self.db
+                        let status = self
+                            .db
                             .release_target(scope, id, machine, &error.to_string(), now)
                             .await?;
+                        if status == TargetStatus::Cancelled {
+                            tracing::info!(deployment_id = %id, machine_id = %machine, "déploiement annulé entre-temps : machine close");
+                        }
                     }
                 },
                 Prepared::Settle(outcome) => {
@@ -450,6 +400,7 @@ impl Scheduler {
                         log_tail: "aucun correctif en attente relevé sur la machine".into(),
                         started_at: None,
                         update_results: None,
+                        attempt: None,
                     }));
                 }
                 Ok(Prepared::Send(ServerMessage::InstallWindowsUpdates(
@@ -508,110 +459,30 @@ impl Scheduler {
         }
     }
 
-    /// Traite un message d'agent. Rend `true` s'il a changé l'état d'un déploiement (un passage
-    /// est alors utile : une place s'est libérée). Un résultat qui ne correspond à aucune
-    /// installation en cours de cette machine (doublon, déjà échu, autre organisation) est ignoré.
+    /// Traite un message d'agent. Rend `true` s'il a changé l'état d'un déploiement. Un résultat
+    /// qui ne correspond à aucune installation en cours de cette machine (déjà enregistré par la
+    /// passerelle, doublon, déjà échu, autre organisation, autre tentative) est ignoré : le même
+    /// enregistrement que celui de la passerelle ([`Database::record_agent_deployment_message`]),
+    /// rejoué, ne change rien.
     pub async fn handle_event(&self, event: &AgentEvent) -> Result<bool, Error> {
         let scope = OrgScope::system_for(event.org.clone(), "scheduler");
-        let now = self.clock.now();
-        let success = match &event.message {
-            AgentMessage::PackageResult(result) => package_outcome(result).success,
-            AgentMessage::WindowsUpdatesInstalled(result) => updates_outcome(result).success,
-            _ => false,
-        };
-        let result = match &event.message {
-            AgentMessage::PackageProgress {
-                deployment_id,
-                stage,
-            } => {
-                return match self
-                    .db
-                    .record_target_stage(
-                        &scope,
-                        *deployment_id,
-                        event.machine,
-                        event.agent,
-                        stage_str(*stage),
-                    )
-                    .await
-                {
-                    Ok(()) | Err(Error::NotFound) => Ok(false),
-                    Err(error) => Err(error),
-                };
-            }
-            AgentMessage::PackageResult(result) => self
-                .db
-                .record_target_outcome(
-                    &scope,
-                    result.deployment_id,
-                    event.machine,
-                    Some(event.agent),
-                    package_outcome(result),
-                    now,
-                )
-                .await
-                .map(|_| ()),
-            AgentMessage::WindowsUpdatesInstalled(result) => {
-                let recorded = self
-                    .db
-                    .record_target_outcome(
-                        &scope,
-                        result.deployment_id,
-                        event.machine,
-                        Some(event.agent),
-                        updates_outcome(result),
-                        now,
-                    )
-                    .await;
-                if recorded.is_ok() {
-                    let installed: Vec<String> = result
-                        .results
-                        .iter()
-                        .filter(|r| matches!(r.status, InstallStatus::Succeeded { .. }))
-                        .map(|r| r.update_id.clone())
-                        .collect();
-                    if !installed.is_empty() {
-                        self.db
-                            .remove_pending_updates(&scope, event.machine, &installed)
-                            .await?;
-                    }
-                }
-                recorded.map(|_| ())
-            }
-            AgentMessage::Error {
-                correlation: Correlation::Deployment(deployment_id),
-                error,
-            } => self
-                .db
-                .record_target_outcome(
-                    &scope,
-                    *deployment_id,
-                    event.machine,
-                    Some(event.agent),
-                    TargetOutcome::failure(format!(
-                        "refus de l'agent ({:?}) : {}",
-                        error.code, error.message
-                    )),
-                    now,
-                )
-                .await
-                .map(|_| ()),
-            _ => return Ok(false),
-        };
-        match result {
-            Ok(()) => {
-                metrics::DEPLOY_INSTALLS_FINISHED.inc(&[finished_label(success)]);
-                Ok(true)
-            }
-            Err(Error::NotFound) => {
-                tracing::debug!(
-                    machine_id = %event.machine,
-                    "résultat de déploiement sans installation en cours : ignoré"
-                );
-                Ok(false)
-            }
-            Err(error) => Err(error),
+        let recorded = self
+            .db
+            .record_agent_deployment_message(
+                &scope,
+                event.machine,
+                event.agent,
+                &event.message,
+                self.clock.now(),
+            )
+            .await?;
+        if recorded.is_none() && is_deployment_result(&event.message) {
+            tracing::debug!(
+                machine_id = %event.machine,
+                "résultat de déploiement déjà enregistré ou sans installation en cours"
+            );
         }
+        Ok(recorded.is_some())
     }
 
     async fn tick_logged(&self) {
@@ -638,18 +509,20 @@ impl Scheduler {
                 () = shutdown.cancelled() => break,
                 received = events.recv(), if events_open => match received {
                     Ok(event) => match self.handle_event(&event).await {
-                        Ok(true) => self.tick_logged().await,
-                        Ok(false) => {}
+                        // Résultat déjà enregistré par la passerelle : une place s'est libérée.
+                        Ok(changed) => {
+                            if changed || is_deployment_result(&event.message) {
+                                self.tick_logged().await;
+                            }
+                        }
                         Err(error) => {
                             tracing::warn!(%error, "résultat de déploiement non enregistré");
                         }
                     },
                     Err(RecvError::Lagged(lost)) => {
-                        tracing::warn!(
-                            lost,
-                            "messages d'agents perdus par le planificateur : les installations \
-                             concernées seront closes à leur échéance"
-                        );
+                        // Les résultats sont déjà en base (passerelle) : un passage suffit.
+                        tracing::warn!(lost, "messages d'agents manqués par le planificateur");
+                        self.tick_logged().await;
                     }
                     Err(RecvError::Closed) => {
                         tracing::warn!("flux des messages d'agents fermé");
@@ -665,7 +538,9 @@ impl Scheduler {
 
 #[cfg(test)]
 mod tests {
-    use rmm_protocol::package::UpdateInstallResult;
+    use rmm_protocol::package::{
+        InstallStatus, InstallUpdatesResult, PackageResult, UpdateInstallResult,
+    };
 
     use super::*;
 

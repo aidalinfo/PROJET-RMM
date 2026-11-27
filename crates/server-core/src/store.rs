@@ -167,7 +167,16 @@ impl Upload {
     }
 
     /// Termine la réception : le fichier est écrit sur disque puis rangé sous son empreinte.
-    pub async fn finish(mut self) -> Result<StoredFile, StoreError> {
+    pub async fn finish(self) -> Result<StoredFile, StoreError> {
+        self.seal().await?.place().await
+    }
+
+    /// Termine la réception sans ranger le fichier : il est écrit sur disque et haché, et reste
+    /// temporaire jusqu'à [`SealedUpload::place`] (abandonné, il est supprimé). Le dépôt de paquets
+    /// enregistre la version en base **avant** de ranger le fichier : une suppression d'orphelin
+    /// concurrente (même contenu, autre organisation) ne peut pas emporter un fichier que la base
+    /// cite (`Database::remove_package_file_if_unused`).
+    pub async fn seal(mut self) -> Result<SealedUpload, StoreError> {
         if self.size == 0 {
             return Err(StoreError::Empty);
         }
@@ -179,24 +188,38 @@ impl Upload {
         file.sync_all().await?;
         drop(file);
         let sha256: [u8; 32] = std::mem::take(&mut self.hasher).finalize().into();
-        let target = self.store.path_of(&sha256);
-        if tokio::fs::try_exists(&target).await? {
-            // Même contenu déjà présent : le temporaire est superflu (supprimé par `Drop`).
-            return self.close(sha256);
-        }
-        tokio::fs::rename(&self.path, &target).await?;
-        self.done = true;
-        Ok(StoredFile {
+        let file = StoredFile {
             sha256,
             size: self.size,
-        })
+        };
+        Ok(SealedUpload { upload: self, file })
+    }
+}
+
+/// Fichier reçu et haché, pas encore rangé sous son empreinte. Abandonné, son fichier temporaire
+/// est supprimé.
+#[derive(Debug)]
+pub struct SealedUpload {
+    upload: Upload,
+    file: StoredFile,
+}
+
+impl SealedUpload {
+    /// Empreinte et taille du fichier reçu.
+    pub fn file(&self) -> StoredFile {
+        self.file
     }
 
-    fn close(self, sha256: [u8; 32]) -> Result<StoredFile, StoreError> {
-        Ok(StoredFile {
-            sha256,
-            size: self.size,
-        })
+    /// Range le fichier sous son empreinte (sans effet si ce contenu est déjà présent).
+    pub async fn place(mut self) -> Result<StoredFile, StoreError> {
+        let target = self.upload.store.path_of(&self.file.sha256);
+        if tokio::fs::try_exists(&target).await? {
+            // Même contenu déjà présent : le temporaire est superflu (supprimé par `Drop`).
+            return Ok(self.file);
+        }
+        tokio::fs::rename(&self.upload.path, &target).await?;
+        self.upload.done = true;
+        Ok(self.file)
     }
 }
 
@@ -260,6 +283,32 @@ mod tests {
             .remove(&expected)
             .await
             .expect("suppression idempotente");
+        std::fs::remove_dir_all(&root).expect("nettoyage");
+    }
+
+    #[tokio::test]
+    async fn un_fichier_scelle_n_est_range_qu_a_la_demande_et_abandonne_il_disparait() {
+        let root = temp_root("scelle");
+        let store = PackageStore::open(&root).expect("dépôt");
+        let mut upload = store.begin_upload(1024).await.expect("début");
+        upload.write(b"contenu scelle").await.expect("morceau");
+        let sealed = upload.seal().await.expect("scellé");
+        let expected: [u8; 32] = Sha256::digest(b"contenu scelle").into();
+        assert_eq!(sealed.file().sha256, expected);
+        assert!(!store.path_of(&expected).exists(), "pas encore rangé");
+        drop(sealed);
+        assert_eq!(std::fs::read_dir(root.join("tmp")).expect("tmp").count(), 0);
+        assert!(!store.path_of(&expected).exists());
+
+        let mut upload = store.begin_upload(1024).await.expect("début");
+        upload.write(b"contenu scelle").await.expect("morceau");
+        let sealed = upload.seal().await.expect("scellé");
+        // Rangé à la demande, sous son empreinte.
+        assert_eq!(sealed.place().await.expect("rangé").sha256, expected);
+        assert_eq!(
+            std::fs::read(store.path_of(&expected)).expect("lecture"),
+            b"contenu scelle"
+        );
         std::fs::remove_dir_all(&root).expect("nettoyage");
     }
 

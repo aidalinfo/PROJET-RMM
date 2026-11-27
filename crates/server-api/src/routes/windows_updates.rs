@@ -15,6 +15,7 @@ use uuid::Uuid;
 use crate::auth::{ApiPath, Need, need};
 use crate::dto_lot5::PendingUpdatesDto;
 use crate::error::{ApiError, ErrorBody};
+use crate::routes::machines::require_enabled;
 use crate::state::ApiState;
 
 type State = axum::extract::State<ApiState>;
@@ -64,6 +65,7 @@ pub(crate) async fn refresh_windows_updates(
 ) -> Result<Json<PendingUpdatesDto>, ApiError> {
     // La machine est lue dans l'organisation de la portée (C2) avant tout envoi.
     let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
+    require_enabled(&machine)?;
     let order = ServerMessage::ListWindowsUpdates {
         request_id: RequestId::new_random(),
     };

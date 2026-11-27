@@ -70,6 +70,15 @@ impl ApiError {
         Self::new(StatusCode::BAD_REQUEST, "invalid", message)
     }
 
+    /// Ordre vers une machine désactivée : refusé, rien n'est envoyé ni mis en file d'attente.
+    pub fn machine_disabled() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "machine_disabled",
+            "la machine est désactivée : aucun ordre ne lui est envoyé",
+        )
+    }
+
     pub fn internal() -> Self {
         Self::new(
             StatusCode::INTERNAL_SERVER_ERROR,

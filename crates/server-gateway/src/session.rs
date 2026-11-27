@@ -1,6 +1,11 @@
 //! Vie d'une session d'agent établie : ordres sortants, `Ping` à chaque battement, détection de
-//! connexion morte, enregistrement en base des messages qui doivent survivre, diffusion aux
-//! abonnés.
+//! connexion morte, enregistrement en base des messages qui doivent survivre (inventaire, sorties
+//! et fins de commandes, résultats de déploiement…), diffusion aux abonnés.
+//!
+//! Fin de session sans session de remplacement : la machine passe hors ligne et ses exécutions de
+//! commandes encore en vol sont closes en échec (aucune fin ne viendra plus par cette session). Une
+//! session coupée parce que la machine a été désactivée ou retirée ([`AgentHub::disconnect`]) se
+//! termine de la même façon.
 //!
 //! Tout se passe dans la tâche de la session : les écritures en base d'un agent ne bloquent que
 //! lui, jamais le registre ni les autres agents.
@@ -21,12 +26,13 @@ use futures_util::{SinkExt, StreamExt};
 use rmm_protocol::codec;
 use rmm_protocol::handshake::OsFamily;
 use rmm_protocol::ids::AgentId;
-use rmm_protocol::messages::{AgentMessage, ServerMessage};
+use rmm_protocol::messages::{AgentMessage, Correlation, ServerMessage};
 use rmm_protocol::update::UpdateState;
 use rmm_server_core::metrics;
 use rmm_server_core::repo::machines::MachineStatus;
 use rmm_server_core::{AgentEvent, AgentHub, AuditEvent, Database, MachineId, OrgScope, Outcome};
 use serde_json::json;
+use time::OffsetDateTime;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::mpsc;
 use tokio::time::{Instant, MissedTickBehavior};
@@ -63,6 +69,8 @@ enum SessionEnd {
     Shutdown,
     /// Une nouvelle connexion du même agent a pris la place.
     Replaced,
+    /// Machine désactivée ou retirée du parc : la session est coupée.
+    Revoked,
     /// L'agent a fermé proprement.
     ClosedByAgent,
     /// Fin de flux ou erreur de transport.
@@ -139,6 +147,7 @@ impl SessionEnd {
         match self {
             Self::Shutdown => "shutdown",
             Self::Replaced => "replaced",
+            Self::Revoked => "revoked",
             Self::ClosedByAgent => "closed_by_agent",
             Self::ConnectionLost(_) => "connection_lost",
             Self::HeartbeatTimeout => "heartbeat_timeout",
@@ -200,7 +209,10 @@ where
         let end = session
             .serve(&mut ws, &mut guard.registration, writes)
             .await;
-        if matches!(end, SessionEnd::Shutdown | SessionEnd::Replaced) {
+        if matches!(
+            end,
+            SessionEnd::Shutdown | SessionEnd::Replaced | SessionEnd::Revoked
+        ) {
             match tokio::time::timeout(CLOSE_TIMEOUT, ws.close(None)).await {
                 Ok(Ok(())) => {}
                 Ok(Err(error)) => tracing::debug!(%error, "fermeture WebSocket incomplète"),
@@ -227,6 +239,10 @@ where
         // on rétablit l'état qu'elle a écrit.
         if ctx.hub.is_online(&agent_id) {
             session.set_status(MachineStatus::Online, None).await;
+        } else if end != SessionEnd::Shutdown {
+            // Arrêt du serveur : l'agent poursuit ses exécutions et peut en rapporter la fin à sa
+            // reconnexion ; à défaut, l'échéance du planificateur les clôt.
+            session.fail_inflight_commands().await;
         }
     }
 }
@@ -256,6 +272,7 @@ impl Session<'_> {
             tokio::select! {
                 () = self.ctx.shutdown.cancelled() => return SessionEnd::Shutdown,
                 () = registration.replaced.cancelled() => return SessionEnd::Replaced,
+                () = registration.revoked.cancelled() => return SessionEnd::Revoked,
                 reserved = writes.reserve(), if slot.is_none() => {
                     // L'enregistreur vit aussi longtemps que cette boucle : la file reste ouverte.
                     let Ok(reserved) = reserved else {
@@ -342,6 +359,28 @@ impl Session<'_> {
         }
     }
 
+    /// Clôt en échec les exécutions de commandes encore en vol de la machine.
+    async fn fail_inflight_commands(&self) {
+        match self
+            .ctx
+            .db
+            .fail_inflight_commands(&self.scope, self.machine)
+            .await
+        {
+            Ok(0) => {}
+            Ok(closed) => tracing::info!(
+                agent_id = %self.agent,
+                closed,
+                "exécutions en vol closes en échec à la fin de la session"
+            ),
+            Err(error) => tracing::warn!(
+                agent_id = %self.agent,
+                %error,
+                "exécutions en vol non closes à la fin de la session"
+            ),
+        }
+    }
+
     /// Enregistreur de la session : applique les écritures dans l'ordre jusqu'à la fermeture de
     /// la file, puis rend la main une fois la file vidée.
     async fn record(&self, mut queued: mpsc::Receiver<Write>, pending: &hub::PendingMap) {
@@ -417,6 +456,14 @@ impl Session<'_> {
                     db.record_audit(&self.scope, event).await,
                 )
             }
+            // Résultats de déploiement : enregistrés ici, avant la diffusion, pour qu'un abonné en
+            // retard (planificateur) n'en perde aucun.
+            AgentMessage::PackageProgress { .. }
+            | AgentMessage::PackageResult(_)
+            | AgentMessage::WindowsUpdatesInstalled(_) => (
+                "résultat de déploiement",
+                self.record_deployment(message).await,
+            ),
             AgentMessage::Error { correlation, error } => {
                 tracing::warn!(
                     agent_id = %self.agent,
@@ -425,7 +472,13 @@ impl Session<'_> {
                     message = %error.message,
                     "erreur rapportée par l'agent"
                 );
-                return;
+                if !matches!(correlation, Correlation::Deployment(_)) {
+                    return;
+                }
+                (
+                    "refus de déploiement",
+                    self.record_deployment(message).await,
+                )
             }
             AgentMessage::Unknown => {
                 tracing::debug!(agent_id = %self.agent, "message d'agent inconnu ignoré");
@@ -436,6 +489,25 @@ impl Session<'_> {
         if let Err(error) = result {
             tracing::warn!(agent_id = %self.agent, what, %error, "message d'agent non enregistré");
         }
+    }
+
+    /// Enregistre un message de déploiement (étape, résultat, refus) avec la garde de l'agent.
+    async fn record_deployment(&self, message: &AgentMessage) -> rmm_server_core::Result<()> {
+        let recorded = self
+            .ctx
+            .db
+            .record_agent_deployment_message(
+                &self.scope,
+                self.machine,
+                self.agent,
+                message,
+                OffsetDateTime::now_utc(),
+            )
+            .await?;
+        if let Some(status) = recorded {
+            tracing::debug!(agent_id = %self.agent, status = status.as_str(), "résultat de déploiement enregistré");
+        }
+        Ok(())
     }
 }
 

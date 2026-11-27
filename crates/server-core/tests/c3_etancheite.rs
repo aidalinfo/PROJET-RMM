@@ -13,9 +13,10 @@ use std::net::IpAddr;
 use common::*;
 use rmm_protocol::command::{CommandFinished, CommandStatus, ExecContext, OutputStream, Shell};
 use rmm_protocol::ids::{AgentId, DeploymentId};
-use rmm_protocol::package::WindowsUpdate;
+use rmm_protocol::messages::AgentMessage;
+use rmm_protocol::package::{InstallStatus, PackageResult, WindowsUpdate};
 use rmm_server_core::ip::IpDecision;
-use rmm_server_core::repo::commands::NewCommandJob;
+use rmm_server_core::repo::commands::{NewCommandJob, ResultStatus};
 use rmm_server_core::repo::deployments::{
     DeploymentPayload, DeploymentTargets, NewDeployment, TargetClaim, TargetOutcome, TargetStatus,
 };
@@ -372,7 +373,23 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
             db.finish_command(scope, machine_b, &finished).await,
             "finish_command",
         );
+        // Fin de session d'un agent de A : rien de B n'est clos.
+        assert_eq!(
+            db.fail_inflight_commands(scope, machine_b)
+                .await
+                .expect("fin de session"),
+            0,
+            "fail_inflight_commands"
+        );
     }
+    // Échéance des exécutions : A ne clôt rien de B, même bien après le délai de son ordre.
+    assert_eq!(
+        db.expire_overdue_commands(&a, now + Duration::days(2), 0)
+            .await
+            .expect("échéance des exécutions"),
+        0,
+        "expire_overdue_commands"
+    );
     covered.insert("command_results");
 
     // --- ip_allowlist_entries
@@ -486,6 +503,8 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         .expect("results");
     assert_eq!(results.items.len(), 1);
     assert!(results.items[0].stdout.is_empty());
+    assert_eq!(results.items[0].status, ResultStatus::Pending);
+    assert!(results.items[0].failure_reason.is_none());
 
     // Un utilisateur de A, quel que soit son rôle, n'a pas plus d'accès : le cloisonnement ne dépend
     // pas des droits.
@@ -846,11 +865,16 @@ async fn lot5_a_reaches_nothing_of_b(
             .expect("candidats")
             .is_empty()
     );
+    // Vise directement le filtre d'organisation de `expire_overdue_targets` : la cible de B est
+    // `running` et son échéance est passée de loin. Sa sélection verrouillée est le seul filtre
+    // (les écritures portent sur les lignes qu'elle rend) : sans lui, la cible de B serait close
+    // et compterait ici (puis `lot5_b_is_intact` la trouverait close).
     assert_eq!(
         db.expire_overdue_targets(a, b.deployment, now + Duration::days(30))
             .await
             .expect("échéance"),
-        0
+        0,
+        "expire_overdue_targets"
     );
     assert_not_found(
         db.expire_pending_targets(a, b.deployment, &[machine_b], now + Duration::days(30))
@@ -890,6 +914,25 @@ async fn lot5_a_reaches_nothing_of_b(
             )
             .await,
             "record_target_outcome",
+        );
+        // Le résultat d'agent enregistré par la passerelle, avec la vraie clé de l'agent de B :
+        // seul le filtre d'organisation l'arrête.
+        let result = AgentMessage::PackageResult(PackageResult {
+            deployment_id: b.deployment,
+            status: InstallStatus::Succeeded {
+                reboot_required: false,
+            },
+            exit_code: Some(0),
+            started_at: now,
+            duration_ms: 1,
+            log_tail: "piraté".into(),
+        });
+        assert_eq!(
+            db.record_agent_deployment_message(scope, machine_b, agent_b, &result, now)
+                .await
+                .expect("résultat d'agent"),
+            None,
+            "record_agent_deployment_message"
         );
     }
     covered.insert("deployment_targets");

@@ -40,6 +40,7 @@ struct SessionHandle {
     outgoing: mpsc::Sender<ServerMessage>,
     pending: Arc<PendingMap>,
     replaced: CancellationToken,
+    revoked: CancellationToken,
 }
 
 /// Requête en file : session, identifiant, attente de la réponse.
@@ -69,6 +70,9 @@ pub(crate) struct Registration {
     pub(crate) pending: Arc<PendingMap>,
     /// Annulé quand une nouvelle session de l'agent remplace celle-ci.
     pub(crate) replaced: CancellationToken,
+    /// Annulé quand la session est coupée parce que la machine a été désactivée ou supprimée
+    /// ([`AgentHub::disconnect`]).
+    pub(crate) revoked: CancellationToken,
 }
 
 impl Hub {
@@ -94,6 +98,7 @@ impl Hub {
         let (outgoing, receiver) = mpsc::channel(self.queue);
         let pending = Arc::new(Mutex::new(Some(HashMap::new())));
         let replaced = CancellationToken::new();
+        let revoked = CancellationToken::new();
         let handle = SessionHandle {
             generation,
             org,
@@ -101,6 +106,7 @@ impl Hub {
             outgoing,
             pending: Arc::clone(&pending),
             replaced: replaced.clone(),
+            revoked: revoked.clone(),
         };
         let previous = lock(&self.sessions).insert(agent, handle);
         if let Some(previous) = previous {
@@ -113,6 +119,7 @@ impl Hub {
             outgoing: receiver,
             pending,
             replaced,
+            revoked,
         }
     }
 
@@ -265,6 +272,19 @@ impl AgentHub for Hub {
     fn subscribe(&self) -> broadcast::Receiver<AgentEvent> {
         self.events.subscribe()
     }
+
+    fn disconnect(&self, agent: &AgentId) -> bool {
+        // La session reste inscrite jusqu'à sa fin : c'est elle qui se retire du registre et
+        // marque la machine hors ligne.
+        match self.handle(agent) {
+            Some(handle) => {
+                tracing::info!(%agent, "session de l'agent coupée : machine désactivée ou retirée");
+                handle.revoked.cancel();
+                true
+            }
+            None => false,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -408,6 +428,22 @@ mod tests {
                 .await,
             Err(DispatchError::Timeout)
         );
+    }
+
+    #[tokio::test]
+    async fn couper_une_session_la_revoque_sans_toucher_aux_autres() {
+        let hub = Hub::new(8);
+        assert!(!hub.disconnect(&agent(1)), "aucune session à couper");
+        let first = hub.register(agent(1), org(), machine());
+        let other = hub.register(agent(2), org(), machine());
+        assert!(hub.disconnect(&agent(1)));
+        assert!(first.revoked.is_cancelled());
+        assert!(!first.replaced.is_cancelled());
+        assert!(!other.revoked.is_cancelled());
+        // La session coupée se retire elle-même du registre à sa fin.
+        assert!(hub.unregister(&agent(1), first.generation));
+        assert!(!hub.is_online(&agent(1)));
+        assert!(hub.is_online(&agent(2)));
     }
 
     #[tokio::test]

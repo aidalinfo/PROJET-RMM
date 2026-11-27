@@ -25,6 +25,10 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rmm_protocol::handshake::OsFamily;
 use rmm_protocol::ids::{AgentId, DeploymentId};
+use rmm_protocol::messages::{AgentMessage, Correlation, PackageStage};
+use rmm_protocol::package::{
+    InstallStatus, InstallUpdatesResult, PackageResult, REBOOT_REQUIRED_EXIT_CODE,
+};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sqlx::PgConnection;
@@ -35,6 +39,7 @@ use crate::audit::AuditEvent;
 use crate::db::Database;
 use crate::error::{Error, Result, unexpected};
 use crate::ids::{GroupId, MachineId, MaintenanceWindowId, PackageVersionId};
+use crate::metrics;
 use crate::page::{Page, PageRequest};
 use crate::repo::maintenance::WINDOW_DELETED_EVENT;
 use crate::repo::packages::{PackageKind, sha256_from_db};
@@ -315,6 +320,10 @@ pub struct TargetOutcome {
     pub log_tail: String,
     pub started_at: Option<OffsetDateTime>,
     pub update_results: Option<Value>,
+    /// Tentative à laquelle se rapporte l'issue, si elle est connue : une issue d'une autre
+    /// tentative que celle en cours (résultat tardif d'une tentative déjà close à son échéance)
+    /// est ignorée. `None` : pas de vérification (constat du serveur, agent qui ne la renvoie pas).
+    pub attempt: Option<u32>,
 }
 
 impl TargetOutcome {
@@ -328,6 +337,166 @@ impl TargetOutcome {
             log_tail: String::new(),
             started_at: None,
             update_results: None,
+            attempt: None,
+        }
+    }
+}
+
+/// Issue d'une installation de paquet rapportée par l'agent.
+pub fn package_outcome(result: &PackageResult) -> TargetOutcome {
+    let (success, reboot_required, reason) = match &result.status {
+        InstallStatus::Succeeded { reboot_required } => (
+            true,
+            *reboot_required || result.exit_code == Some(REBOOT_REQUIRED_EXIT_CODE),
+            None,
+        ),
+        InstallStatus::Failed { reason } => (false, false, Some(reason.clone())),
+        InstallStatus::TimedOut => (
+            false,
+            false,
+            Some("délai d'installation dépassé sur le poste".to_owned()),
+        ),
+        InstallStatus::IntegrityError => (
+            false,
+            false,
+            Some(
+                "fichier téléchargé altéré (taille ou empreinte) : rien n'a été exécuté".to_owned(),
+            ),
+        ),
+    };
+    TargetOutcome {
+        success,
+        reboot_required,
+        exit_code: result.exit_code,
+        failure_reason: reason,
+        log_tail: result.log_tail.clone(),
+        started_at: Some(result.started_at),
+        update_results: None,
+        attempt: None,
+    }
+}
+
+fn install_status_str(status: &InstallStatus) -> String {
+    match status {
+        InstallStatus::Succeeded {
+            reboot_required: true,
+        } => "réussi, redémarrage requis".to_owned(),
+        InstallStatus::Succeeded { .. } => "réussi".to_owned(),
+        InstallStatus::Failed { reason } => format!("échec : {reason}"),
+        InstallStatus::TimedOut => "délai dépassé".to_owned(),
+        InstallStatus::IntegrityError => "intégrité".to_owned(),
+    }
+}
+
+/// Issue d'une installation de correctifs : réussie si chaque correctif l'est.
+pub fn updates_outcome(result: &InstallUpdatesResult) -> TargetOutcome {
+    let failed: Vec<&str> = result
+        .results
+        .iter()
+        .filter(|r| !matches!(r.status, InstallStatus::Succeeded { .. }))
+        .map(|r| r.update_id.as_str())
+        .collect();
+    let reboot_required = result.reboot_required
+        || result.results.iter().any(|r| {
+            matches!(
+                r.status,
+                InstallStatus::Succeeded {
+                    reboot_required: true
+                }
+            )
+        });
+    let log_tail = result
+        .results
+        .iter()
+        .map(|r| {
+            let hresult = r
+                .hresult
+                .map(|h| format!(" (HRESULT 0x{h:08x})"))
+                .unwrap_or_default();
+            format!(
+                "{} : {}{hresult}",
+                r.update_id,
+                install_status_str(&r.status)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let failure_reason = (!failed.is_empty()).then(|| {
+        format!(
+            "{} correctif(s) en échec : {}",
+            failed.len(),
+            failed.join(", ")
+        )
+    });
+    TargetOutcome {
+        success: failed.is_empty(),
+        reboot_required,
+        exit_code: None,
+        failure_reason,
+        log_tail,
+        started_at: Some(result.started_at),
+        update_results: serde_json::to_value(&result.results).ok(),
+        attempt: None,
+    }
+}
+
+fn stage_str(stage: PackageStage) -> &'static str {
+    match stage {
+        PackageStage::Downloading => "downloading",
+        PackageStage::Verifying => "verifying",
+        PackageStage::Installing => "installing",
+    }
+}
+
+/// Étiquette `result` de `rmm_deploy_installs_finished_total`.
+fn finished_label(success: bool) -> &'static str {
+    if success { "success" } else { "failure" }
+}
+
+/// Le message d'agent clôt-il une installation (résultat de paquet ou de correctifs, refus) ?
+pub fn is_deployment_result(message: &AgentMessage) -> bool {
+    matches!(
+        message,
+        AgentMessage::PackageResult(_)
+            | AgentMessage::WindowsUpdatesInstalled(_)
+            | AgentMessage::Error {
+                correlation: Correlation::Deployment(_),
+                ..
+            }
+    )
+}
+
+/// Déploiement que le planificateur parcourt : `active` (planifié ou en cours) ou annulé avec des
+/// installations encore en cours (seulement pour clore celles-ci à leur échéance).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SchedulerDeployment {
+    pub org: OrgId,
+    pub id: DeploymentId,
+    pub active: bool,
+}
+
+/// Cible `running` verrouillée (`FOR UPDATE`) dont on enregistre l'issue.
+struct LockedTarget {
+    org: String,
+    machine: Uuid,
+    attempts: i32,
+    max_attempts: i32,
+    deployment_status: String,
+    expires_at: OffsetDateTime,
+}
+
+type LockedTargetRow = (String, Uuid, i32, i32, String, OffsetDateTime);
+
+impl From<LockedTargetRow> for LockedTarget {
+    fn from(row: LockedTargetRow) -> Self {
+        let (org, machine, attempts, max_attempts, deployment_status, expires_at) = row;
+        Self {
+            org,
+            machine,
+            attempts,
+            max_attempts,
+            deployment_status,
+            expires_at,
         }
     }
 }
@@ -602,6 +771,89 @@ async fn refresh_status(
         .await?;
     }
     Ok(())
+}
+
+/// Écrit l'issue d'une cible `running` déjà verrouillée par l'appelant (sélection filtrée par
+/// organisation), et la consigne au journal. L'appelant recalcule ensuite l'état du déploiement.
+async fn apply_outcome(
+    conn: &mut PgConnection,
+    deployment: DeploymentId,
+    target: &LockedTarget,
+    outcome: &TargetOutcome,
+    now: OffsetDateTime,
+) -> Result<TargetStatus> {
+    let active = DeploymentStatus::parse(&target.deployment_status)?.is_active();
+    let (attempts, max_attempts) = (target.attempts, target.max_attempts);
+    let status = if outcome.success {
+        if outcome.reboot_required {
+            TargetStatus::SucceededRebootRequired
+        } else {
+            TargetStatus::Succeeded
+        }
+    } else if attempts < max_attempts && active && now < target.expires_at {
+        TargetStatus::Pending
+    } else {
+        TargetStatus::Failed
+    };
+    let reason = outcome.failure_reason.as_deref().map(bounded_reason);
+    let log_tail = suffix_within(&outcome.log_tail, MAX_LOG_TAIL_BYTES);
+    let finished_at = (status != TargetStatus::Pending).then_some(now);
+    sqlx::query(
+        "UPDATE rmm.deployment_targets SET status = $4, exit_code = $5, failure_reason = $6, \
+         log_tail = $7, started_at = COALESCE($8, started_at), update_results = $9, \
+         finished_at = $10, stage = NULL, deadline_at = NULL, \
+         dispatched_at = CASE WHEN $4 = 'pending' THEN NULL ELSE dispatched_at END, \
+         download_token_hash = NULL, download_token_expires_at = NULL \
+         WHERE organization_id = $1 AND deployment_id = $2 AND machine_id = $3",
+    )
+    .bind(&target.org)
+    .bind(deployment.0)
+    .bind(target.machine)
+    .bind(status.as_str())
+    .bind(outcome.exit_code)
+    .bind(reason.as_deref())
+    .bind(log_tail)
+    .bind(outcome.started_at)
+    .bind(outcome.update_results.as_ref())
+    .bind(finished_at)
+    .execute(&mut *conn)
+    .await?;
+    let exit = outcome
+        .exit_code
+        .map(|code| format!(" (code {code})"))
+        .unwrap_or_default();
+    let (kind, message) = match status {
+        TargetStatus::Succeeded => ("succeeded", format!("installation réussie{exit}")),
+        TargetStatus::SucceededRebootRequired => (
+            "succeeded",
+            format!("installation réussie, redémarrage requis{exit}"),
+        ),
+        TargetStatus::Pending => (
+            "failed_retry",
+            format!(
+                "échec{exit} : {} — nouvelle tentative ({attempts}/{max_attempts})",
+                reason.as_deref().unwrap_or("sans motif")
+            ),
+        ),
+        _ => (
+            "failed",
+            format!(
+                "échec{exit} : {}",
+                reason.as_deref().unwrap_or("sans motif")
+            ),
+        ),
+    };
+    log_event(
+        conn,
+        &OrgId::new(target.org.clone())?,
+        deployment,
+        Some(MachineId(target.machine)),
+        now,
+        kind,
+        &message,
+    )
+    .await?;
+    Ok(status)
 }
 
 /// Nouveau jeton de téléchargement : 256 bits aléatoires en base64url, et son empreinte SHA-256
@@ -1268,9 +1520,10 @@ impl Database {
     /// place du plafond global ([`Database::scheduler_running_targets`]), qu'elle garderait sinon
     /// pour toujours. Les annulés viennent en premier : les places qu'ils rendent servent aux
     /// actifs dès ce passage.
-    pub async fn scheduler_active_deployments(&self) -> Result<Vec<(OrgId, DeploymentId)>> {
-        let rows: Vec<(String, Uuid)> = sqlx::query_as(
-            "SELECT d.organization_id, d.id FROM rmm.deployments d \
+    pub async fn scheduler_active_deployments(&self) -> Result<Vec<SchedulerDeployment>> {
+        let rows: Vec<(String, Uuid, bool)> = sqlx::query_as(
+            "SELECT d.organization_id, d.id, d.status IN ('scheduled', 'running') \
+             FROM rmm.deployments d \
              WHERE d.status IN ('scheduled', 'running') \
              OR (d.status = 'cancelled' AND EXISTS (SELECT 1 FROM rmm.deployment_targets t \
                WHERE t.organization_id = d.organization_id AND t.deployment_id = d.id \
@@ -1280,7 +1533,13 @@ impl Database {
         .fetch_all(self.pool())
         .await?;
         rows.into_iter()
-            .map(|(org, id)| Ok((OrgId::new(org)?, DeploymentId(id))))
+            .map(|(org, id, active)| {
+                Ok(SchedulerDeployment {
+                    org: OrgId::new(org)?,
+                    id: DeploymentId(id),
+                    active,
+                })
+            })
             .collect()
     }
 
@@ -1409,7 +1668,9 @@ impl Database {
     }
 
     /// L'ordre n'a pas pu être remis (agent déconnecté entre la réservation et l'envoi) : la
-    /// machine repart en attente, sans tentative comptée.
+    /// machine repart en attente, sans tentative comptée. Si le déploiement a été annulé entre la
+    /// réservation et l'envoi, elle est close `cancelled` : en attente, personne ne la servirait
+    /// plus jamais. Rend l'état obtenu.
     pub async fn release_target(
         &self,
         scope: &OrgScope,
@@ -1417,23 +1678,35 @@ impl Database {
         machine: MachineId,
         reason: &str,
         now: OffsetDateTime,
-    ) -> Result<()> {
+    ) -> Result<TargetStatus> {
         let mut tx = self.pool().begin().await?;
-        let done = sqlx::query(
-            "UPDATE rmm.deployment_targets SET status = 'pending', \
-             attempts = GREATEST(attempts - 1, 0), dispatched_at = NULL, deadline_at = NULL, \
+        let status: Option<String> = sqlx::query_scalar(
+            "UPDATE rmm.deployment_targets t SET \
+             status = CASE WHEN d.status = 'cancelled' THEN 'cancelled' ELSE 'pending' END, \
+             finished_at = CASE WHEN d.status = 'cancelled' THEN $4 ELSE NULL END, \
+             attempts = GREATEST(t.attempts - 1, 0), dispatched_at = NULL, deadline_at = NULL, \
              download_token_hash = NULL, download_token_expires_at = NULL \
-             WHERE organization_id = $1 AND deployment_id = $2 AND machine_id = $3 \
-             AND status = 'running'",
+             FROM rmm.deployments d \
+             WHERE d.organization_id = t.organization_id AND d.id = t.deployment_id \
+             AND t.organization_id = $1 AND t.deployment_id = $2 AND t.machine_id = $3 \
+             AND t.status = 'running' \
+             RETURNING t.status",
         )
         .bind(scope.org_id().as_str())
         .bind(id.0)
         .bind(machine.0)
-        .execute(&mut *tx)
+        .bind(now)
+        .fetch_optional(&mut *tx)
         .await?;
-        if done.rows_affected() == 0 {
-            return Err(Error::NotFound);
-        }
+        let status = TargetStatus::parse(&status.ok_or(Error::NotFound)?)?;
+        let message = if status == TargetStatus::Cancelled {
+            format!(
+                "{} ; déploiement annulé : machine close",
+                bounded_reason(reason)
+            )
+        } else {
+            bounded_reason(reason)
+        };
         log_event(
             &mut tx,
             scope.org_id(),
@@ -1441,12 +1714,12 @@ impl Database {
             Some(machine),
             now,
             "send_failed",
-            &bounded_reason(reason),
+            &message,
         )
         .await?;
         refresh_status(&mut tx, scope.org_id(), id, now).await?;
         tx.commit().await?;
-        Ok(())
+        Ok(status)
     }
 
     /// Étape d'installation rapportée par l'agent.
@@ -1479,8 +1752,11 @@ impl Database {
 
     /// Enregistre l'issue d'une installation en cours sur une machine. `agent` : l'agent qui la
     /// rapporte (garde : ce doit être celui de la machine) ; `None` quand le planificateur la
-    /// constate lui-même (échéance). Un échec repart en attente tant qu'il reste des tentatives,
-    /// que le déploiement est actif et non échu ; sinon l'état est définitif. Rend l'état obtenu.
+    /// constate lui-même (échéance). `outcome.attempt`, s'il est connu, doit être la tentative en
+    /// cours : un résultat tardif d'une tentative précédente ne clôt pas la suivante. Un échec
+    /// repart en attente tant qu'il reste des tentatives, que le déploiement est actif et non échu ;
+    /// sinon l'état est définitif. Rend l'état obtenu ; [`Error::NotFound`] si aucune installation
+    /// en cours ne correspond (doublon, déjà close, autre organisation, autre tentative).
     pub async fn record_target_outcome(
         &self,
         scope: &OrgScope,
@@ -1491,138 +1767,143 @@ impl Database {
         now: OffsetDateTime,
     ) -> Result<TargetStatus> {
         let mut tx = self.pool().begin().await?;
-        let org = scope.org_id().as_str();
-        let row: Option<(i32, i32, String, OffsetDateTime)> = sqlx::query_as(
-            "SELECT t.attempts, d.max_attempts, d.status, d.expires_at \
+        let row: Option<LockedTargetRow> = sqlx::query_as(
+            "SELECT t.organization_id, t.machine_id, t.attempts, d.max_attempts, d.status, \
+             d.expires_at \
              FROM rmm.deployment_targets t \
              JOIN rmm.deployments d ON d.organization_id = t.organization_id \
                AND d.id = t.deployment_id \
              WHERE t.organization_id = $1 AND t.deployment_id = $2 AND t.machine_id = $3 \
              AND t.status = 'running' AND ($4::bytea IS NULL OR EXISTS (\
                SELECT 1 FROM rmm.machines m WHERE m.id = t.machine_id AND m.agent_id = $4)) \
+             AND ($5::integer IS NULL OR t.attempts = $5) \
              FOR UPDATE OF t",
         )
-        .bind(org)
+        .bind(scope.org_id().as_str())
         .bind(id.0)
         .bind(machine.0)
         .bind(agent.map(|a| a.as_bytes().to_vec()))
+        .bind(
+            outcome
+                .attempt
+                .map(|a| i32::try_from(a).unwrap_or(i32::MAX)),
+        )
         .fetch_optional(&mut *tx)
         .await?;
-        let (attempts, max_attempts, status, expires_at) = row.ok_or(Error::NotFound)?;
-        let active = DeploymentStatus::parse(&status)?.is_active();
-        let status = if outcome.success {
-            if outcome.reboot_required {
-                TargetStatus::SucceededRebootRequired
-            } else {
-                TargetStatus::Succeeded
-            }
-        } else if attempts < max_attempts && active && now < expires_at {
-            TargetStatus::Pending
-        } else {
-            TargetStatus::Failed
-        };
-        let reason = outcome.failure_reason.as_deref().map(bounded_reason);
-        let log_tail = suffix_within(&outcome.log_tail, MAX_LOG_TAIL_BYTES);
-        let finished_at = (status != TargetStatus::Pending).then_some(now);
-        sqlx::query(
-            "UPDATE rmm.deployment_targets SET status = $4, exit_code = $5, failure_reason = $6, \
-             log_tail = $7, started_at = COALESCE($8, started_at), update_results = $9, \
-             finished_at = $10, stage = NULL, deadline_at = NULL, \
-             dispatched_at = CASE WHEN $4 = 'pending' THEN NULL ELSE dispatched_at END, \
-             download_token_hash = NULL, download_token_expires_at = NULL \
-             WHERE organization_id = $1 AND deployment_id = $2 AND machine_id = $3",
-        )
-        .bind(org)
-        .bind(id.0)
-        .bind(machine.0)
-        .bind(status.as_str())
-        .bind(outcome.exit_code)
-        .bind(reason.as_deref())
-        .bind(log_tail)
-        .bind(outcome.started_at)
-        .bind(outcome.update_results.as_ref())
-        .bind(finished_at)
-        .execute(&mut *tx)
-        .await?;
-        let exit = outcome
-            .exit_code
-            .map(|code| format!(" (code {code})"))
-            .unwrap_or_default();
-        let (kind, message) = match status {
-            TargetStatus::Succeeded => ("succeeded", format!("installation réussie{exit}")),
-            TargetStatus::SucceededRebootRequired => (
-                "succeeded",
-                format!("installation réussie, redémarrage requis{exit}"),
-            ),
-            TargetStatus::Pending => (
-                "failed_retry",
-                format!(
-                    "échec{exit} : {} — nouvelle tentative ({attempts}/{max_attempts})",
-                    reason.as_deref().unwrap_or("sans motif")
-                ),
-            ),
-            _ => (
-                "failed",
-                format!(
-                    "échec{exit} : {}",
-                    reason.as_deref().unwrap_or("sans motif")
-                ),
-            ),
-        };
-        log_event(
-            &mut tx,
-            scope.org_id(),
-            id,
-            Some(machine),
-            now,
-            kind,
-            &message,
-        )
-        .await?;
+        let target = LockedTarget::from(row.ok_or(Error::NotFound)?);
+        let status = apply_outcome(&mut tx, id, &target, &outcome, now).await?;
         refresh_status(&mut tx, scope.org_id(), id, now).await?;
         tx.commit().await?;
         Ok(status)
     }
 
+    /// Enregistre un message d'agent qui se rapporte à une installation ([`is_deployment_result`]) :
+    /// étape, résultat de paquet, résultat de correctifs (et retrait des correctifs installés du
+    /// relevé de la machine), refus de l'agent. Appelé par la passerelle **avant** la diffusion du
+    /// message (un abonné en retard ne perd donc aucun résultat), puis par le planificateur qui le
+    /// reçoit diffusé : le second appel ne trouve plus d'installation en cours et ne change rien.
+    /// Rend l'état obtenu, `None` si rien n'a été enregistré (étape, doublon, déjà close, autre
+    /// machine ou organisation, autre tentative, message sans rapport).
+    pub async fn record_agent_deployment_message(
+        &self,
+        scope: &OrgScope,
+        machine: MachineId,
+        agent: AgentId,
+        message: &AgentMessage,
+        now: OffsetDateTime,
+    ) -> Result<Option<TargetStatus>> {
+        let (deployment, outcome) = match message {
+            AgentMessage::PackageProgress {
+                deployment_id,
+                stage,
+            } => {
+                return match self
+                    .record_target_stage(scope, *deployment_id, machine, agent, stage_str(*stage))
+                    .await
+                {
+                    Ok(()) | Err(Error::NotFound) => Ok(None),
+                    Err(error) => Err(error),
+                };
+            }
+            AgentMessage::PackageResult(result) => (result.deployment_id, package_outcome(result)),
+            AgentMessage::WindowsUpdatesInstalled(result) => {
+                (result.deployment_id, updates_outcome(result))
+            }
+            AgentMessage::Error {
+                correlation: Correlation::Deployment(deployment_id),
+                error,
+            } => (
+                *deployment_id,
+                TargetOutcome::failure(format!(
+                    "refus de l'agent ({:?}) : {}",
+                    error.code, error.message
+                )),
+            ),
+            _ => return Ok(None),
+        };
+        let success = outcome.success;
+        let status = match self
+            .record_target_outcome(scope, deployment, machine, Some(agent), outcome, now)
+            .await
+        {
+            Ok(status) => status,
+            Err(Error::NotFound) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        metrics::DEPLOY_INSTALLS_FINISHED.inc(&[finished_label(success)]);
+        if let AgentMessage::WindowsUpdatesInstalled(result) = message {
+            let installed: Vec<String> = result
+                .results
+                .iter()
+                .filter(|r| matches!(r.status, InstallStatus::Succeeded { .. }))
+                .map(|r| r.update_id.clone())
+                .collect();
+            if !installed.is_empty() {
+                self.remove_pending_updates(scope, machine, &installed)
+                    .await?;
+            }
+        }
+        Ok(Some(status))
+    }
+
     /// Machines `running` dont l'échéance de résultat est passée : aucun résultat ne viendra plus
     /// (agent coupé pendant l'installation, message perdu, redémarrage du serveur). Elles sont
     /// closes en échec explicite (relancé automatiquement s'il reste des tentatives). Rend leur
-    /// nombre.
+    /// nombre. Le filtre d'organisation est celui de la sélection verrouillée : les écritures ne
+    /// portent que sur les lignes qu'elle a rendues.
     pub async fn expire_overdue_targets(
         &self,
         scope: &OrgScope,
         id: DeploymentId,
         now: OffsetDateTime,
     ) -> Result<u32> {
-        let overdue: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT machine_id FROM rmm.deployment_targets WHERE organization_id = $1 \
-             AND deployment_id = $2 AND status = 'running' AND deadline_at <= $3",
+        let mut tx = self.pool().begin().await?;
+        let rows: Vec<LockedTargetRow> = sqlx::query_as(
+            "SELECT t.organization_id, t.machine_id, t.attempts, d.max_attempts, d.status, \
+             d.expires_at \
+             FROM rmm.deployment_targets t \
+             JOIN rmm.deployments d ON d.organization_id = t.organization_id \
+               AND d.id = t.deployment_id \
+             WHERE t.organization_id = $1 AND t.deployment_id = $2 AND t.status = 'running' \
+             AND t.deadline_at <= $3 \
+             ORDER BY t.machine_id FOR UPDATE OF t",
         )
         .bind(scope.org_id().as_str())
         .bind(id.0)
         .bind(now)
-        .fetch_all(self.pool())
+        .fetch_all(&mut *tx)
         .await?;
-        let mut expired = 0;
-        for machine in overdue {
-            match self
-                .record_target_outcome(
-                    scope,
-                    id,
-                    MachineId(machine),
-                    None,
-                    TargetOutcome::failure("aucun résultat de l'agent dans le délai"),
-                    now,
-                )
-                .await
-            {
-                Ok(_) => expired += 1,
-                // Le résultat est arrivé entre-temps.
-                Err(Error::NotFound) => {}
-                Err(error) => return Err(error),
-            }
+        let Some(first) = rows.first() else {
+            return Ok(0);
+        };
+        let org = OrgId::new(first.0.clone())?;
+        let outcome = TargetOutcome::failure("aucun résultat de l'agent dans le délai");
+        for row in rows.iter().cloned() {
+            apply_outcome(&mut tx, id, &LockedTarget::from(row), &outcome, now).await?;
         }
-        Ok(expired)
+        refresh_status(&mut tx, &org, id, now).await?;
+        tx.commit().await?;
+        Ok(count(i64::try_from(rows.len()).unwrap_or(i64::MAX)))
     }
 
     /// Échéance du déploiement passée : les machines encore en attente sont closes, `offline` si

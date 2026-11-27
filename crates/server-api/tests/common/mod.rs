@@ -97,6 +97,7 @@ pub struct FakeHub {
     sent: Mutex<Vec<(AgentId, ServerMessage)>>,
     records: Mutex<Vec<EventRecord>>,
     updates: Mutex<Vec<WindowsUpdate>>,
+    disconnected: Mutex<Vec<AgentId>>,
     tx: broadcast::Sender<AgentEvent>,
 }
 
@@ -108,6 +109,7 @@ impl FakeHub {
             sent: Mutex::new(Vec::new()),
             records: Mutex::new(Vec::new()),
             updates: Mutex::new(Vec::new()),
+            disconnected: Mutex::new(Vec::new()),
             tx,
         })
     }
@@ -139,6 +141,11 @@ impl FakeHub {
 
     pub fn sent_count(&self) -> usize {
         self.sent.lock().expect("verrou").len()
+    }
+
+    /// Agents dont la session a été coupée ([`AgentHub::disconnect`]), dans l'ordre.
+    pub fn disconnected(&self) -> Vec<AgentId> {
+        self.disconnected.lock().expect("verrou").clone()
     }
 
     /// Journal servi par tous les agents, trié du plus récent au plus ancien.
@@ -219,6 +226,11 @@ impl AgentHub for FakeHub {
 
     fn subscribe(&self) -> broadcast::Receiver<AgentEvent> {
         self.tx.subscribe()
+    }
+
+    fn disconnect(&self, agent: &AgentId) -> bool {
+        self.disconnected.lock().expect("verrou").push(*agent);
+        self.is_online(agent)
     }
 }
 

@@ -1,0 +1,612 @@
+//! Robustesse de l'état serveur (PostgreSQL) : résultats de déploiement rattachés à leur
+//! tentative et enregistrés une seule fois, cible relâchée d'un déploiement annulé, exécutions de
+//! commandes orphelines closes, verrou consultatif du contenu des paquets.
+//!
+//! Marqués `#[ignore = "…"]` : exécutés dans le job `rust-db` (`cargo test -- --ignored`).
+
+mod common;
+
+use std::time::Duration as StdDuration;
+
+use common::*;
+use rmm_protocol::command::{ExecContext, Shell};
+use rmm_protocol::ids::{AgentId, DeploymentId};
+use rmm_protocol::messages::AgentMessage;
+use rmm_protocol::package::{InstallStatus, PackageResult};
+use rmm_server_core::repo::commands::{
+    NO_RESULT_REASON, NewCommandJob, ResultStatus, SESSION_LOST_REASON,
+};
+use rmm_server_core::repo::deployments::{
+    DeploymentPayload, DeploymentStatus, DeploymentTargets, NewDeployment, TargetClaim,
+    TargetOutcome, TargetStatus,
+};
+use rmm_server_core::repo::enrollment::AgentSession;
+use rmm_server_core::repo::packages::{
+    NewPackage, NewPackageVersion, PackageKind, package_file_lock_key,
+};
+use rmm_server_core::store::{PackageStore, StoredFile};
+use rmm_server_core::{Database, MachineId, OrgScope, PackageVersionId, PageRequest};
+use sqlx::Connection;
+use time::{Duration, OffsetDateTime};
+use uuid::Uuid;
+
+fn page() -> PageRequest {
+    PageRequest::first(200)
+}
+
+async fn version(db: &Database, scope: &OrgScope, kind: PackageKind) -> PackageVersionId {
+    let package = db
+        .create_package(
+            scope,
+            NewPackage {
+                name: format!("Paquet {}", Uuid::new_v4().simple()),
+                description: String::new(),
+            },
+        )
+        .await
+        .expect("paquet");
+    let winget = kind == PackageKind::Winget;
+    db.create_package_version(
+        scope,
+        package.id,
+        NewPackageVersion {
+            version: "1.0".into(),
+            kind,
+            install_args: Vec::new(),
+            success_exit_codes: Vec::new(),
+            timeout_secs: None,
+            winget_id: winget.then(|| "7zip.7zip".to_owned()),
+            winget_version: None,
+        },
+    )
+    .await
+    .expect("version")
+    .id
+}
+
+/// Organisation, machine Windows enrôlée et déploiement winget de `max_attempts` tentatives.
+async fn deployment(
+    db: &Database,
+    max_attempts: u32,
+) -> (OrgScope, AgentSession, DeploymentId, OffsetDateTime) {
+    let org = random_org();
+    let scope = owner(&org);
+    let group = group(db, &scope, "Postes").await;
+    let agent = enrolled_machine(db, &scope, &group, "PC-ROBUSTE").await;
+    let version = version(db, &scope, PackageKind::Winget).await;
+    let now = OffsetDateTime::now_utc();
+    let deployment = db
+        .create_deployment(
+            &scope,
+            NewDeployment {
+                name: "Robustesse".into(),
+                payload: DeploymentPayload::Package(version),
+                targets: DeploymentTargets::Machines(vec![agent.machine.id]),
+                start_at: None,
+                expires_at: None,
+                maintenance_window: None,
+                max_concurrency: None,
+                max_attempts: Some(max_attempts),
+                timeout_secs: Some(600),
+            },
+            now,
+        )
+        .await
+        .expect("déploiement");
+    (scope, agent, deployment.id, now)
+}
+
+async fn claim(db: &Database, scope: &OrgScope, id: DeploymentId, machine: MachineId) {
+    let now = OffsetDateTime::now_utc();
+    let claimed = db
+        .claim_targets(
+            scope,
+            id,
+            &[TargetClaim {
+                machine_id: machine,
+                download_token_hash: None,
+            }],
+            10,
+            now,
+            now + Duration::hours(1),
+        )
+        .await
+        .expect("réservation");
+    assert_eq!(claimed, vec![machine]);
+}
+
+fn package_result(id: DeploymentId, status: InstallStatus) -> AgentMessage {
+    AgentMessage::PackageResult(PackageResult {
+        deployment_id: id,
+        status,
+        exit_code: Some(0),
+        started_at: OffsetDateTime::now_utc(),
+        duration_ms: 10,
+        log_tail: "journal".into(),
+    })
+}
+
+fn success() -> InstallStatus {
+    InstallStatus::Succeeded {
+        reboot_required: false,
+    }
+}
+
+async fn event_count(db: &Database, scope: &OrgScope, id: DeploymentId) -> usize {
+    db.list_deployment_events(scope, id, page())
+        .await
+        .expect("journal")
+        .items
+        .len()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn m2_un_resultat_d_une_autre_tentative_ne_clot_pas_la_tentative_en_cours() {
+    let db = database().await;
+    let (scope, agent, id, now) = deployment(&db, 3).await;
+    let machine = agent.machine.id;
+    claim(&db, &scope, id, machine).await;
+    // Tentative 1 sans résultat, close à son échéance : relancée.
+    assert_eq!(
+        db.expire_overdue_targets(&scope, id, now + Duration::hours(2))
+            .await
+            .expect("échéance"),
+        1
+    );
+    claim(&db, &scope, id, machine).await;
+    let target = db
+        .get_deployment_target(&scope, id, machine)
+        .await
+        .expect("cible");
+    assert_eq!((target.status, target.attempts), (TargetStatus::Running, 2));
+    let events = event_count(&db, &scope, id).await;
+
+    // Le résultat tardif de la tentative 1 est ignoré : la tentative 2 reste en cours.
+    let late = TargetOutcome {
+        attempt: Some(1),
+        ..TargetOutcome::failure("résultat tardif de la tentative 1")
+    };
+    assert_not_found(
+        db.record_target_outcome(&scope, id, machine, Some(agent.machine.agent_id), late, now)
+            .await,
+        "résultat d'une autre tentative",
+    );
+    let target = db
+        .get_deployment_target(&scope, id, machine)
+        .await
+        .expect("cible");
+    assert_eq!(target.status, TargetStatus::Running);
+    assert!(target.failure_reason.is_none());
+    assert_eq!(event_count(&db, &scope, id).await, events, "rien consigné");
+
+    // Le résultat de la tentative 2 est enregistré.
+    let current = TargetOutcome {
+        success: true,
+        failure_reason: None,
+        attempt: Some(2),
+        ..TargetOutcome::failure("")
+    };
+    let status = db
+        .record_target_outcome(
+            &scope,
+            id,
+            machine,
+            Some(agent.machine.agent_id),
+            current,
+            now,
+        )
+        .await
+        .expect("issue de la tentative 2");
+    assert_eq!(status, TargetStatus::Succeeded);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn m2_un_resultat_sans_tentative_reste_accepte() {
+    let db = database().await;
+    let (scope, agent, id, now) = deployment(&db, 1).await;
+    claim(&db, &scope, id, agent.machine.id).await;
+    let outcome = TargetOutcome {
+        success: true,
+        failure_reason: None,
+        ..TargetOutcome::failure("")
+    };
+    assert_eq!(outcome.attempt, None);
+    let status = db
+        .record_target_outcome(
+            &scope,
+            id,
+            agent.machine.id,
+            Some(agent.machine.agent_id),
+            outcome,
+            now,
+        )
+        .await
+        .expect("issue sans tentative");
+    assert_eq!(status, TargetStatus::Succeeded);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn m1_un_resultat_d_agent_s_enregistre_une_fois_meme_rejoue() {
+    let db = database().await;
+    let (scope, agent, id, now) = deployment(&db, 1).await;
+    let machine = agent.machine.id;
+    claim(&db, &scope, id, machine).await;
+    let message = package_result(id, success());
+    // Enregistré par la passerelle, avec la portée de l'agent.
+    let first = db
+        .record_agent_deployment_message(
+            &agent.scope,
+            machine,
+            agent.machine.agent_id,
+            &message,
+            now,
+        )
+        .await
+        .expect("passerelle");
+    assert_eq!(first, Some(TargetStatus::Succeeded));
+    let events = event_count(&db, &scope, id).await;
+    // Puis reçu diffusé par le planificateur, avec sa portée système : rien ne change.
+    let system = OrgScope::system_for(scope.org_id().clone(), "scheduler");
+    let again = db
+        .record_agent_deployment_message(&system, machine, agent.machine.agent_id, &message, now)
+        .await
+        .expect("planificateur");
+    assert_eq!(again, None);
+    assert_eq!(event_count(&db, &scope, id).await, events);
+    let deployment = db.get_deployment(&scope, id).await.expect("déploiement");
+    assert_eq!(deployment.status, DeploymentStatus::Completed);
+    assert_eq!(deployment.counts.succeeded, 1);
+
+    // Un autre agent qui parlerait pour cette machine est ignoré.
+    let impostor = AgentId::from_public_key(&random_key());
+    assert_eq!(
+        db.record_agent_deployment_message(&system, machine, impostor, &message, now)
+            .await
+            .expect("imposteur"),
+        None
+    );
+    // Un message sans rapport avec un déploiement n'enregistre rien.
+    assert_eq!(
+        db.record_agent_deployment_message(
+            &system,
+            machine,
+            agent.machine.agent_id,
+            &AgentMessage::Pong { seq: 1 },
+            now,
+        )
+        .await
+        .expect("sans rapport"),
+        None
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_cible_relachee_d_un_deploiement_annule_est_close() {
+    let db = database().await;
+    let (scope, agent, id, now) = deployment(&db, 1).await;
+    let machine = agent.machine.id;
+    claim(&db, &scope, id, machine).await;
+    // Relâchée pendant que le déploiement est actif : de nouveau en attente.
+    assert_eq!(
+        db.release_target(&scope, id, machine, "agent déconnecté", now)
+            .await
+            .expect("relâche"),
+        TargetStatus::Pending
+    );
+    claim(&db, &scope, id, machine).await;
+    // Annulé entre la réservation et l'envoi : la cible relâchée est close, pas remise en attente.
+    db.cancel_deployment(&scope, id, now)
+        .await
+        .expect("annulation");
+    let active = db
+        .scheduler_active_deployments()
+        .await
+        .expect("déploiements parcourus");
+    let listed = active.iter().find(|d| d.id == id).expect("annulé parcouru");
+    assert!(!listed.active, "un annulé parcouru n'est pas actif");
+    assert_eq!(
+        db.release_target(&scope, id, machine, "agent déconnecté", now)
+            .await
+            .expect("relâche"),
+        TargetStatus::Cancelled
+    );
+    let target = db
+        .get_deployment_target(&scope, id, machine)
+        .await
+        .expect("cible");
+    assert_eq!(target.status, TargetStatus::Cancelled);
+    assert_eq!(
+        target.attempts, 0,
+        "ordre jamais remis : tentative non comptée"
+    );
+    assert!(target.finished_at.is_some());
+    let deployment = db.get_deployment(&scope, id).await.expect("déploiement");
+    assert_eq!(deployment.counts.pending, 0);
+    assert_eq!(deployment.counts.running, 0);
+    assert!(
+        !db.scheduler_active_deployments()
+            .await
+            .expect("déploiements parcourus")
+            .iter()
+            .any(|d| d.id == id),
+        "plus rien à parcourir"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn m3_les_executions_orphelines_sont_closes_en_echec() {
+    let db = database().await;
+    let org = random_org();
+    let scope = owner(&org);
+    let group = group(&db, &scope, "Postes").await;
+    let lost = enrolled_machine(&db, &scope, &group, "PC-PERDU").await;
+    let other = enrolled_machine(&db, &scope, &group, "PC-AUTRE").await;
+    let job = |timeout_secs: u32| NewCommandJob {
+        shell: Shell::PowerShell,
+        context: ExecContext::System,
+        script: "Get-Date".into(),
+        script_id: None,
+        timeout_secs,
+        max_output_bytes: 1024,
+        machines: vec![lost.machine.id, other.machine.id],
+    };
+    let created = db.create_command_job(&scope, job(60)).await.expect("ordre");
+    assert_eq!(created.dispatch.len(), 2);
+    let now = OffsetDateTime::now_utc();
+    db.mark_command_running(&lost.scope, created.job.id, lost.machine.id, now)
+        .await
+        .expect("démarrée");
+
+    // Fin de session de l'agent de PC-PERDU : ses exécutions en vol sont closes, pas celles des
+    // autres machines.
+    assert_eq!(
+        db.fail_inflight_commands(&lost.scope, lost.machine.id)
+            .await
+            .expect("fin de session"),
+        1
+    );
+    let result = db
+        .get_command_result(&scope, created.job.id, lost.machine.id)
+        .await
+        .expect("résultat");
+    assert_eq!(result.status, ResultStatus::Failed);
+    assert_eq!(result.failure_reason.as_deref(), Some(SESSION_LOST_REASON));
+    assert!(result.finished_at.is_some());
+    let untouched = db
+        .get_command_result(&scope, created.job.id, other.machine.id)
+        .await
+        .expect("résultat");
+    assert_eq!(untouched.status, ResultStatus::Pending);
+    // Un agent ne clôt pas les exécutions d'une autre machine.
+    assert_eq!(
+        db.fail_inflight_commands(&lost.scope, other.machine.id)
+            .await
+            .expect("autre machine"),
+        0
+    );
+
+    // Échéance : rien avant le délai et la marge, tout ce qui reste en vol après.
+    let grace = 300;
+    assert_eq!(
+        db.expire_overdue_commands(&scope, now, grace)
+            .await
+            .expect("avant l'échéance"),
+        0
+    );
+    let late = now + Duration::seconds(60 + i64::from(grace) + 60);
+    let orgs = db
+        .scheduler_overdue_command_orgs(late, grace)
+        .await
+        .expect("organisations");
+    assert!(orgs.contains(&org));
+    assert!(
+        !db.scheduler_overdue_command_orgs(now, grace)
+            .await
+            .expect("organisations")
+            .contains(&org)
+    );
+    assert_eq!(
+        db.expire_overdue_commands(&scope, late, grace)
+            .await
+            .expect("après l'échéance"),
+        1
+    );
+    let expired = db
+        .get_command_result(&scope, created.job.id, other.machine.id)
+        .await
+        .expect("résultat");
+    assert_eq!(expired.status, ResultStatus::Failed);
+    assert_eq!(expired.failure_reason.as_deref(), Some(NO_RESULT_REASON));
+    // Déjà close (fin de session) : inchangée.
+    let result = db
+        .get_command_result(&scope, created.job.id, lost.machine.id)
+        .await
+        .expect("résultat");
+    assert_eq!(result.failure_reason.as_deref(), Some(SESSION_LOST_REASON));
+    // Un ordre au délai plus long n'est pas encore échu.
+    let long = db
+        .create_command_job(&scope, job(3600))
+        .await
+        .expect("ordre");
+    assert_eq!(
+        db.expire_overdue_commands(&scope, late, grace)
+            .await
+            .expect("ordre long"),
+        0
+    );
+    let pending = db
+        .list_command_results(&scope, long.job.id, page())
+        .await
+        .expect("résultats");
+    assert!(
+        pending
+            .items
+            .iter()
+            .all(|r| r.status == ResultStatus::Pending)
+    );
+}
+
+// ---------------------------------------------------------------- M12 : verrou du contenu
+
+async fn raw_connection() -> sqlx::PgConnection {
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL (job rust-db)");
+    sqlx::PgConnection::connect(&url)
+        .await
+        .expect("connexion directe")
+}
+
+/// Prend le verrou du contenu `sha256` dans une transaction ouverte sur `conn`.
+async fn hold_file_lock(conn: &mut sqlx::PgConnection, sha256: &[u8; 32]) {
+    let (space, key) = package_file_lock_key(sha256);
+    sqlx::query("BEGIN")
+        .execute(&mut *conn)
+        .await
+        .expect("BEGIN");
+    sqlx::query("SELECT pg_advisory_xact_lock($1, $2)")
+        .bind(space)
+        .bind(key)
+        .execute(&mut *conn)
+        .await
+        .expect("verrou");
+}
+
+/// Attend qu'une autre session attende le verrou du contenu `sha256` ; échoue si `task` se termine
+/// avant (elle ne l'a pas attendu).
+async fn wait_for_lock_waiter<T>(
+    observer: &mut sqlx::PgConnection,
+    sha256: &[u8; 32],
+    task: &tokio::task::JoinHandle<T>,
+) {
+    let (space, key) = package_file_lock_key(sha256);
+    let as_oid = |v: i32| i64::from(u32::from_be_bytes(v.to_be_bytes()));
+    let waited = tokio::time::timeout(StdDuration::from_secs(20), async {
+        loop {
+            assert!(
+                !task.is_finished(),
+                "l'opération s'est terminée sans attendre le verrou du contenu"
+            );
+            let waiting: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted \
+                 AND classid::bigint = $1 AND objid::bigint = $2 AND objsubid = 2",
+            )
+            .bind(as_oid(space))
+            .bind(as_oid(key))
+            .fetch_one(&mut *observer)
+            .await
+            .expect("pg_locks");
+            if waiting > 0 {
+                return;
+            }
+            tokio::time::sleep(StdDuration::from_millis(20)).await;
+        }
+    })
+    .await;
+    assert!(waited.is_ok(), "aucune attente du verrou du contenu");
+}
+
+fn temp_store() -> PackageStore {
+    PackageStore::open(
+        std::env::temp_dir().join(format!("rmm-robustesse-{}", Uuid::new_v4().simple())),
+    )
+    .expect("dépôt")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn m12_la_suppression_d_un_orphelin_attend_un_depot_concurrent_du_meme_contenu() {
+    let db = database().await;
+    let store = temp_store();
+    let sha256: [u8; 32] = random_key();
+    let scope = owner(&random_org());
+    let id = version(&db, &scope, PackageKind::Msi).await;
+    db.attach_package_file(
+        &scope,
+        id,
+        "orphelin.msi",
+        StoredFile { sha256, size: 4 },
+        1 << 30,
+    )
+    .await
+    .expect("fichier");
+    std::fs::write(store.path_of(&sha256), b"msi!").expect("fichier sur disque");
+    // Retirée : plus rien ne cite le contenu, il est orphelin.
+    assert_eq!(
+        db.retire_package_version(&scope, id)
+            .await
+            .expect("retrait"),
+        Some(sha256)
+    );
+
+    // Un dépôt du même contenu (autre organisation) tient le verrou et, avant de le rendre, fait
+    // citer le contenu par une version au dépôt.
+    let mut holder = raw_connection().await;
+    hold_file_lock(&mut holder, &sha256).await;
+    let removal = {
+        let (db, store) = (db.clone(), store.clone());
+        tokio::spawn(async move { db.remove_package_file_if_unused(&store, &sha256).await })
+    };
+    let mut observer = raw_connection().await;
+    wait_for_lock_waiter(&mut observer, &sha256, &removal).await;
+    sqlx::query("UPDATE rmm.package_versions SET retired_at = NULL WHERE id = $1")
+        .bind(id.0)
+        .execute(&mut holder)
+        .await
+        .expect("contenu de nouveau cité");
+    sqlx::query("COMMIT")
+        .execute(&mut holder)
+        .await
+        .expect("COMMIT");
+    let removed = removal.await.expect("tâche").expect("suppression");
+    assert!(!removed, "contenu cité : conservé");
+    assert!(store.path_of(&sha256).exists(), "le fichier cité est resté");
+
+    // Sans dépôt concurrent, l'orphelin est bien supprimé.
+    db.retire_package_version(&scope, id)
+        .await
+        .expect("retrait");
+    assert!(
+        db.remove_package_file_if_unused(&store, &sha256)
+            .await
+            .expect("suppression")
+    );
+    assert!(!store.path_of(&sha256).exists());
+    std::fs::remove_dir_all(store.root()).expect("nettoyage");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn m12_le_depot_d_un_fichier_prend_le_verrou_de_son_contenu() {
+    let db = database().await;
+    let sha256: [u8; 32] = random_key();
+    let scope = owner(&random_org());
+    let id = version(&db, &scope, PackageKind::Msi).await;
+    // Une suppression d'orphelin du même contenu tient le verrou.
+    let mut holder = raw_connection().await;
+    hold_file_lock(&mut holder, &sha256).await;
+    let attach = {
+        let (db, scope) = (db.clone(), scope.clone());
+        tokio::spawn(async move {
+            db.attach_package_file(
+                &scope,
+                id,
+                "attendu.msi",
+                StoredFile { sha256, size: 4 },
+                1 << 30,
+            )
+            .await
+        })
+    };
+    let mut observer = raw_connection().await;
+    wait_for_lock_waiter(&mut observer, &sha256, &attach).await;
+    sqlx::query("ROLLBACK")
+        .execute(&mut holder)
+        .await
+        .expect("ROLLBACK");
+    let version = attach.await.expect("tâche").expect("dépôt");
+    assert_eq!(version.file.expect("fichier").sha256, sha256);
+}

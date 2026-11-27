@@ -30,6 +30,7 @@ use super::terminal::{relay_error, require_session, serve_viewer, viewer_access}
 use crate::auth::{ApiPath, Need, need};
 use crate::dto::{DesktopSessionDto, ViewerAccessDto};
 use crate::error::{ApiError, ErrorBody};
+use crate::routes::machines::require_enabled;
 use crate::state::ApiState;
 
 type State = axum::extract::State<ApiState>;
@@ -65,6 +66,7 @@ pub(crate) async fn open_desktop_session(
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<(StatusCode, Json<DesktopSessionDto>), ApiError> {
     let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
+    require_enabled(&machine)?;
     let group = state.db().get_group(&ctx.scope, machine.group_id).await?;
     let relay = state.relay();
     let open = relay.find_open_session(ctx.scope.org_id(), machine.id, ChannelKind::Desktop);

@@ -28,6 +28,7 @@ use uuid::Uuid;
 use crate::auth::{ApiJson, ApiPath, Need, need};
 use crate::dto::{NewTerminalSessionDto, TerminalSessionDto, ViewerAccessDto};
 use crate::error::{ApiError, ErrorBody};
+use crate::routes::machines::require_enabled;
 use crate::state::ApiState;
 
 type State = axum::extract::State<ApiState>;
@@ -103,6 +104,7 @@ pub(crate) async fn open_terminal_session(
     ApiJson(body): ApiJson<NewTerminalSessionDto>,
 ) -> Result<(StatusCode, Json<TerminalSessionDto>), ApiError> {
     let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
+    require_enabled(&machine)?;
     for (name, value) in [("cols", body.cols), ("rows", body.rows)] {
         if !(1..=MAX_TERMINAL_DIMENSION).contains(&value) {
             return Err(ApiError::invalid(format!(

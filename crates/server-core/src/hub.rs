@@ -68,6 +68,14 @@ pub trait AgentHub: Send + Sync + 'static {
     /// messages (`RecvError::Lagged`) : les résultats qui doivent survivre sont aussi enregistrés
     /// en base par la passerelle.
     fn subscribe(&self) -> broadcast::Receiver<AgentEvent>;
+
+    /// Coupe la session en cours de l'agent, s'il en a une (machine désactivée ou supprimée) :
+    /// la connexion est fermée et la machine passe hors ligne ; sa reconnexion est refusée par la
+    /// poignée de main tant que la machine est désactivée ou inconnue. Rend `true` si une session
+    /// a été priée de se fermer. Par défaut (passerelle qui ne tient pas de session) : rien.
+    fn disconnect(&self, _agent: &AgentId) -> bool {
+        false
+    }
 }
 
 /// Identifiant de requête d'un ordre qui attend une réponse identifiée.

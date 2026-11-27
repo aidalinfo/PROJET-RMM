@@ -15,17 +15,20 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use common::*;
 use http_body_util::BodyExt;
+use rmm_protocol::command::{ExecContext, Shell};
 use rmm_protocol::ids::{AgentId, DeploymentId};
 use rmm_protocol::messages::{AgentMessage, ServerMessage};
 use rmm_protocol::package::{
     InstallStatus, InstallUpdatesResult, PackageSource, UpdateInstallResult, WindowsUpdate,
 };
+use rmm_server_core::repo::commands::{NO_RESULT_REASON, NewCommandJob, ResultStatus};
 use rmm_server_core::repo::deployments::{
     DeploymentPayload, DeploymentStatus, DeploymentTargets, NewDeployment, TargetStatus,
 };
 use rmm_server_core::repo::maintenance::{NewMaintenanceWindow, WindowRule};
 use rmm_server_core::repo::packages::{NewPackage, NewPackageVersion, PackageKind};
-use rmm_server_core::{AgentEvent, Error, PageRequest};
+use rmm_server_core::{AgentEvent, Error, PageRequest, metrics};
+use rmm_server_tasks::scheduler::COMMAND_RESULT_GRACE_SECS;
 use rmm_server_tasks::{ArtifactService, ManualClock, SchedulerConfig, Throttle, artifact_router};
 use sha2::{Digest, Sha256};
 use time::OffsetDateTime;
@@ -1561,6 +1564,94 @@ async fn lot_9_un_paquet_ne_va_jamais_a_un_systeme_qui_ne_sait_pas_l_installer()
         .await
         .expect(".rpm sur Rocky Linux");
     assert_eq!(only_linux.counts.pending, 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_passage_clot_les_executions_de_commandes_restees_sans_fin() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let fleet = fleet(&db, &hub, 1).await;
+    let machine = fleet.machines[0].id;
+    let created = db
+        .create_command_job(
+            &fleet.scope,
+            NewCommandJob {
+                shell: Shell::PowerShell,
+                context: ExecContext::System,
+                script: "Start-Sleep 30".into(),
+                script_id: None,
+                timeout_secs: 60,
+                max_output_bytes: 1024,
+                machines: vec![machine],
+            },
+        )
+        .await
+        .expect("ordre");
+    let clock = clock_at(OffsetDateTime::now_utc());
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    scheduler.tick().await.expect("passage");
+    let result = db
+        .get_command_result(&fleet.scope, created.job.id, machine)
+        .await
+        .expect("résultat");
+    assert_eq!(result.status, ResultStatus::Pending, "pas encore échue");
+    // L'agent ne rapporte jamais la fin : close au-delà du délai et de la marge.
+    clock.advance(time::Duration::seconds(
+        60 + i64::from(COMMAND_RESULT_GRACE_SECS) + 5,
+    ));
+    let report = scheduler.tick().await.expect("passage");
+    assert!(report.commands_expired >= 1, "{report:?}");
+    let result = db
+        .get_command_result(&fleet.scope, created.job.id, machine)
+        .await
+        .expect("résultat");
+    assert_eq!(result.status, ResultStatus::Failed);
+    assert_eq!(result.failure_reason.as_deref(), Some(NO_RESULT_REASON));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn la_jauge_des_deploiements_actifs_ne_compte_pas_les_annules() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let fleet = fleet(&db, &hub, 1).await;
+    let version = msi_package(&db, &fleet.scope, &store, "Jauge", &content(64)).await;
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            new_deployment(version.id, DeploymentTargets::Group(fleet.group.id)),
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
+    // Annulé avec une installation en cours : encore parcouru (pour la clore à son échéance),
+    // mais plus compté parmi les déploiements actifs.
+    db.cancel_deployment(&fleet.scope, deployment.id, clock.now_for_test())
+        .await
+        .expect("annulation");
+    // Deux passages : le premier peut encore clore des déploiements laissés par d'autres tests ;
+    // le second mesure un état stable.
+    scheduler.tick().await.expect("passage");
+    scheduler.tick().await.expect("passage");
+    let listed = db
+        .scheduler_active_deployments()
+        .await
+        .expect("déploiements parcourus");
+    let ours = listed
+        .iter()
+        .find(|d| d.id == deployment.id)
+        .expect("annulé encore parcouru");
+    assert!(!ours.active);
+    let active = listed.iter().filter(|d| d.active).count();
+    assert_eq!(
+        metrics::DEPLOY_DEPLOYMENTS_ACTIVE.get(&[]),
+        i64::try_from(active).expect("nombre")
+    );
 }
 
 /// Lecture de l'horloge de test (évite d'importer le trait dans chaque test).

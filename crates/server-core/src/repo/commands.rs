@@ -18,7 +18,7 @@ use crate::ids::{MachineId, ScriptId};
 use crate::page::{Page, PageRequest};
 use crate::repo::scripts::{body_digest, check_script_body};
 use crate::repo::{agent_key, context_str, parse_context, parse_shell, shell_str};
-use crate::scope::OrgScope;
+use crate::scope::{OrgId, OrgScope};
 
 /// Plafond de sortie conservée par machine (stdout + stderr), quel que soit l'ordre.
 pub const MAX_STORED_OUTPUT_BYTES: u64 = 1024 * 1024;
@@ -26,6 +26,12 @@ pub const MAX_STORED_OUTPUT_BYTES: u64 = 1024 * 1024;
 pub const MAX_MACHINES_PER_JOB: usize = 1_000;
 /// Délai maximal d'une exécution.
 pub const MAX_TIMEOUT_SECS: u32 = 24 * 3600;
+/// Motif d'une exécution close parce que la session de l'agent s'est terminée avant sa fin.
+pub const SESSION_LOST_REASON: &str =
+    "session de l'agent terminée avant la fin de l'exécution : résultat inconnu";
+/// Motif d'une exécution close parce qu'aucune fin n'est venue dans le délai, marge comprise.
+pub const NO_RESULT_REASON: &str =
+    "aucune fin d'exécution rapportée par l'agent dans le délai (marge comprise)";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResultStatus {
@@ -521,6 +527,79 @@ impl Database {
             return Err(Error::NotFound);
         }
         Ok(())
+    }
+
+    /// La session de l'agent de `machine` s'est terminée (sans session de remplacement) : ses
+    /// exécutions encore `pending` ou `running` ne recevront plus de fin. Elles sont closes en
+    /// échec ([`SESSION_LOST_REASON`]). Garde de l'agent si la portée est celle d'un agent. Rend
+    /// leur nombre.
+    pub async fn fail_inflight_commands(
+        &self,
+        scope: &OrgScope,
+        machine: MachineId,
+    ) -> Result<u32> {
+        let done = sqlx::query(&format!(
+            "UPDATE rmm.command_results r SET status = 'failed', failure_reason = $3, \
+             finished_at = now() \
+             WHERE r.organization_id = $1 AND r.machine_id = $2 \
+             AND r.status IN ('pending', 'running') AND {guard}",
+            guard = agent_guard(4)
+        ))
+        .bind(scope.org_id().as_str())
+        .bind(machine.0)
+        .bind(SESSION_LOST_REASON)
+        .bind(agent_key(scope))
+        .execute(self.pool())
+        .await?;
+        Ok(u32::try_from(done.rows_affected()).unwrap_or(u32::MAX))
+    }
+
+    /// Système (planificateur) : organisations qui ont des exécutions `pending` ou `running` dont
+    /// le délai, augmenté de `grace_secs`, est dépassé à `now`. Ne rend que des organisations ;
+    /// la clôture se fait ensuite avec une portée de chacune ([`Database::expire_overdue_commands`]).
+    pub async fn scheduler_overdue_command_orgs(
+        &self,
+        now: OffsetDateTime,
+        grace_secs: u32,
+    ) -> Result<Vec<OrgId>> {
+        let orgs: Vec<String> = sqlx::query_scalar(
+            "SELECT DISTINCT r.organization_id FROM rmm.command_results r \
+             JOIN rmm.command_jobs j ON j.organization_id = r.organization_id AND j.id = r.job_id \
+             WHERE r.status IN ('pending', 'running') \
+             AND j.created_at + make_interval(secs => (j.timeout_secs::bigint + $2)::float8) <= $1 \
+             ORDER BY r.organization_id",
+        )
+        .bind(now)
+        .bind(i64::from(grace_secs))
+        .fetch_all(self.pool())
+        .await?;
+        orgs.into_iter().map(OrgId::new).collect()
+    }
+
+    /// Exécutions de l'organisation encore `pending` ou `running` alors que leur délai, augmenté
+    /// de `grace_secs`, est dépassé à `now` (agent qui ne répond plus, fin perdue) : closes en
+    /// échec ([`NO_RESULT_REASON`]). Rend leur nombre.
+    pub async fn expire_overdue_commands(
+        &self,
+        scope: &OrgScope,
+        now: OffsetDateTime,
+        grace_secs: u32,
+    ) -> Result<u32> {
+        let done = sqlx::query(
+            "UPDATE rmm.command_results r SET status = 'failed', failure_reason = $3, \
+             finished_at = $2 \
+             FROM rmm.command_jobs j \
+             WHERE r.organization_id = $1 AND j.organization_id = r.organization_id \
+             AND j.id = r.job_id AND r.status IN ('pending', 'running') \
+             AND j.created_at + make_interval(secs => (j.timeout_secs::bigint + $4)::float8) <= $2",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(now)
+        .bind(NO_RESULT_REASON)
+        .bind(i64::from(grace_secs))
+        .execute(self.pool())
+        .await?;
+        Ok(u32::try_from(done.rows_affected()).unwrap_or(u32::MAX))
     }
 }
 

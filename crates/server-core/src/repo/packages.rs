@@ -17,7 +17,40 @@ use crate::ids::{PackageId, PackageVersionId};
 use crate::page::{Page, PageRequest};
 use crate::repo::clean_name;
 use crate::scope::OrgScope;
-use crate::store::{StoredFile, sha256_hex};
+use crate::store::{PackageStore, StoreError, StoredFile, sha256_hex};
+
+/// Espace des verrous consultatifs Postgres des fichiers de paquets (« RMMF ») : premier des deux
+/// entiers de `pg_advisory_xact_lock(int, int)`, dont l'espace ne recoupe pas celui des verrous à
+/// une clé (quota par organisation).
+const PACKAGE_FILE_LOCK_SPACE: i32 = 0x524d_4d46;
+
+/// Clé du verrou consultatif d'un fichier de contenu : (espace, 32 premiers bits de l'empreinte).
+/// Deux empreintes qui partagent ces 32 bits partagent le verrou : sans autre effet qu'une attente.
+pub fn package_file_lock_key(sha256: &[u8; 32]) -> (i32, i32) {
+    let prefix = [sha256[0], sha256[1], sha256[2], sha256[3]];
+    (PACKAGE_FILE_LOCK_SPACE, i32::from_be_bytes(prefix))
+}
+
+/// Prend, dans la transaction, le verrou du fichier de contenu `sha256` : il sérialise le dépôt
+/// d'une version qui cite ce contenu et la suppression du fichier devenu orphelin.
+async fn lock_package_file(conn: &mut sqlx::PgConnection, sha256: &[u8; 32]) -> Result<()> {
+    let (space, key) = package_file_lock_key(sha256);
+    sqlx::query("SELECT pg_advisory_xact_lock($1, $2)")
+        .bind(space)
+        .bind(key)
+        .execute(conn)
+        .await?;
+    Ok(())
+}
+
+/// Échec de la suppression d'un fichier de paquet orphelin.
+#[derive(Debug, thiserror::Error)]
+pub enum OrphanRemovalError {
+    #[error(transparent)]
+    Database(#[from] Error),
+    #[error(transparent)]
+    Store(#[from] StoreError),
+}
 
 /// Délai d'installation par défaut d'une version.
 pub const DEFAULT_TIMEOUT_SECS: u32 = 3600;
@@ -622,6 +655,10 @@ impl Database {
             .bind(format!("rmm.package_quota:{}", scope.org_id().as_str()))
             .execute(tx.conn())
             .await?;
+        // Puis le contenu : une suppression d'orphelin du même contenu (autre organisation) attend
+        // que cette version soit enregistrée, ou l'a déjà finie (le fichier est alors rangé de
+        // nouveau après l'enregistrement : `SealedUpload::place`).
+        lock_package_file(tx.conn(), &file.sha256).await?;
         let current: Option<(String, Option<Vec<u8>>, Option<OffsetDateTime>)> = sqlx::query_as(
             "SELECT kind, sha256, retired_at FROM rmm.package_versions \
              WHERE organization_id = $1 AND id = $2 FOR UPDATE",
@@ -728,21 +765,49 @@ impl Database {
         Ok(sha256)
     }
 
+    /// Maintenance système : supprime du dépôt `store` le fichier de contenu `sha256` si plus rien
+    /// ne le cite ([`Database::package_file_in_use`]), sous le verrou consultatif de ce contenu
+    /// ([`package_file_lock_key`]) tenu de la vérification jusqu'à la suppression : un dépôt
+    /// concurrent du même contenu par une autre organisation ([`Database::attach_package_file`])
+    /// passe avant (le fichier est alors cité, il reste) ou après (il range de nouveau le
+    /// fichier). Rend `true` si le fichier a été supprimé. Ne rend aucune donnée d'organisation.
+    pub async fn remove_package_file_if_unused(
+        &self,
+        store: &PackageStore,
+        sha256: &[u8; 32],
+    ) -> std::result::Result<bool, OrphanRemovalError> {
+        let mut tx = self.pool().begin().await.map_err(Error::from)?;
+        lock_package_file(&mut tx, sha256).await?;
+        let used = file_in_use(&mut tx, sha256).await?;
+        if !used {
+            store.remove(sha256).await?;
+        }
+        tx.commit().await.map_err(Error::from)?;
+        Ok(!used)
+    }
+
     /// Maintenance système : un fichier de contenu `sha256` est-il encore cité par une version au
     /// dépôt ou par un déploiement actif, **toutes organisations confondues** (le fichier est
     /// partagé par contenu) ? Ne rend qu'un booléen, aucune donnée d'organisation.
     pub async fn package_file_in_use(&self, sha256: &[u8; 32]) -> Result<bool> {
-        let used: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM rmm.package_versions \
-                            WHERE sha256 = $1 AND retired_at IS NULL) \
-                 OR EXISTS (SELECT 1 FROM rmm.deployments \
-                            WHERE package_sha256 = $1 AND status IN ('scheduled', 'running'))",
-        )
-        .bind(sha256.as_slice())
-        .fetch_one(self.pool())
-        .await?;
-        Ok(used)
+        let mut conn = self.pool().acquire().await?;
+        file_in_use(&mut conn, sha256).await
     }
+}
+
+/// Le contenu `sha256` est-il cité par une version au dépôt ou un déploiement actif, toutes
+/// organisations confondues ?
+async fn file_in_use(conn: &mut sqlx::PgConnection, sha256: &[u8; 32]) -> Result<bool> {
+    let used: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM rmm.package_versions \
+                        WHERE sha256 = $1 AND retired_at IS NULL) \
+             OR EXISTS (SELECT 1 FROM rmm.deployments \
+                        WHERE package_sha256 = $1 AND status IN ('scheduled', 'running'))",
+    )
+    .bind(sha256.as_slice())
+    .fetch_one(conn)
+    .await?;
+    Ok(used)
 }
 
 #[cfg(test)]
@@ -805,6 +870,21 @@ mod tests {
         for kind in [PackageKind::Msi, PackageKind::Exe, PackageKind::Winget] {
             assert_eq!(kind.os_family(), OsFamily::Windows);
         }
+    }
+
+    #[test]
+    fn le_verrou_d_un_fichier_depend_de_son_empreinte_seule() {
+        let mut sha = [0u8; 32];
+        sha[..4].copy_from_slice(&[0x80, 0, 0, 1]);
+        assert_eq!(
+            package_file_lock_key(&sha),
+            (PACKAGE_FILE_LOCK_SPACE, i32::from_be_bytes([0x80, 0, 0, 1]))
+        );
+        let mut other = sha;
+        other[31] = 0xff;
+        assert_eq!(package_file_lock_key(&other), package_file_lock_key(&sha));
+        other[0] = 0x7f;
+        assert_ne!(package_file_lock_key(&other), package_file_lock_key(&sha));
     }
 
     #[test]
