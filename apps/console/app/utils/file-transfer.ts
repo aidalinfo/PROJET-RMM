@@ -71,8 +71,8 @@ export function agentErrorKey(code: string | undefined): FilesErrorKey {
   return code && KNOWN.has(code) ? (code as FilesErrorKey) : 'other'
 }
 
-/** Réponse d'erreur de l'API → clé de traduction. */
-export function apiErrorKey(status: number | undefined, code: string | undefined): FilesErrorKey {
+/** Réponse d'erreur de l'API du transfert → clé `files.errors.*` (nom distinct de `apiErrorKey` d'api-errors.ts : auto-imports). */
+export function filesErrorKey(status: number | undefined, code: string | undefined): FilesErrorKey {
   if (code === 'machine_disabled') return 'disabled'
   if (code === 'machine_offline' || status === 409) return 'offline'
   if (code === 'invalid_path') return 'invalid_path'
@@ -279,7 +279,7 @@ function newId(): string {
 /** Ouvre (ou reprend) un transfert par l'API. */
 async function open(deps: TransferDeps, machineId: string, body: Schemas['NewFileTransferDto']) {
   const { data, error, response } = await deps.client.POST('/machines/{id}/file-transfers', { params: { path: { id: machineId } }, body })
-  if (!data) return { ok: false as const, key: apiErrorKey(response?.status, errorCodeOf(error)) }
+  if (!data) return { ok: false as const, key: filesErrorKey(response?.status, errorCodeOf(error)) }
   return { ok: true as const, session: data }
 }
 

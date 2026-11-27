@@ -21,3 +21,11 @@ Emprunts de code
 
 Aucun à ce jour. Tout emprunt direct fait l'objet d'une décision tracée (docs/adr/), d'une attribution
 dans le fichier concerné et d'une entrée dans cette section.
+
+Ressources tierces distribuées
+------------------------------
+
+- Geist et Geist Mono — https://github.com/vercel/geist-font — SIL Open Font License 1.1
+  Copyright (c) 2023 Vercel, in collaboration with basement.studio.
+  Polices de la console, fichiers woff2 non modifiés tirés du paquet npm `geist` 1.9.2 et renommés
+  `<Famille>-<graisse>.woff2` : apps/console/public/fonts/ (texte de la licence : OFL-Geist.txt).

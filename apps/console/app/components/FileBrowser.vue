@@ -13,9 +13,9 @@ import RmmIcon from '~/components/RmmIcon.vue'
 import RmmModal from '~/components/RmmModal.vue'
 import {
   agentErrorKey,
-  apiErrorKey,
   downloadFile,
   type FileEntry,
+  filesErrorKey,
   type FilesErrorKey,
   formatSize,
   joinPath,
@@ -120,7 +120,7 @@ async function load(path: string | null, followed = false): Promise<void> {
   try {
     const { data, error, response } = await client.GET('/machines/{id}/files', { params: { path: { id: props.machine.id }, query: path ? { path } : {} } })
     if (!data) {
-      listError.value = errorText(apiErrorKey(response?.status, errorCode(error)))
+      listError.value = errorText(filesErrorKey(response?.status, errorCode(error)))
       return
     }
     if (data.result === 'listing') {
@@ -244,7 +244,7 @@ async function createFolder() {
   const path = joinPath(directory, newFolderName.value, windows.value)
   newFolderName.value = ''
   const { data, error, response } = await client.POST('/machines/{id}/files/directories', { params: { path: { id: props.machine.id } }, body: { path } })
-  if (!data) actionError.value = errorText(apiErrorKey(response?.status, errorCode(error)))
+  if (!data) actionError.value = errorText(filesErrorKey(response?.status, errorCode(error)))
   else if (data.result === 'failed') actionError.value = failureText(data)
   refresh()
 }
@@ -254,7 +254,7 @@ async function remove() {
   actionError.value = null
   for (const entry of selectedEntries.value) {
     const { data, error, response } = await client.POST('/machines/{id}/files/delete', { params: { path: { id: props.machine.id } }, body: { path: entry.path } })
-    if (!data) actionError.value = errorText(apiErrorKey(response?.status, errorCode(error)))
+    if (!data) actionError.value = errorText(filesErrorKey(response?.status, errorCode(error)))
     else if (data.result === 'failed') actionError.value = failureText(data)
   }
   refresh()

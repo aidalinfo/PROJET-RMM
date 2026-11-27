@@ -45,7 +45,7 @@ export const fileExtension = (kind: PackageKind): string => (kind === 'winget' ?
 // serveur refuse une machine désignée incompatible et marque « non applicable » celle d'un groupe ; la
 // console ne propose que les machines compatibles.
 
-export type OsFamily = Schemas['OsFamilyDto']
+export type TargetOs = Schemas['OsFamilyDto']
 /** Contenu d'un déploiement : un type de paquet, ou `null` pour des correctifs Windows. */
 export type DeployedContent = PackageKind | null
 /** Système exigé par un contenu : famille, et famille de paquets de la distribution pour Linux. */
@@ -56,7 +56,7 @@ export function requirementOf(content: DeployedContent): Requirement {
 }
 
 /** Système des machines qui savent installer ce contenu. */
-export const requiredOs = (content: DeployedContent): OsFamily => (requirementOf(content) === 'windows' ? 'windows' : 'linux')
+export const requiredOs = (content: DeployedContent): TargetOs => (requirementOf(content) === 'windows' ? 'windows' : 'linux')
 
 /** Famille de paquets d'une distribution Linux, d'après son nom (`NAME` de `os-release`) ; `null` si
  *  elle n'est pas l'une des distributions supportées par l'agent Linux. */
@@ -69,7 +69,7 @@ export function linuxPackageFamily(osName: string | null | undefined): 'deb' | '
 
 /** La machine peut-elle recevoir ce contenu ? Un système inconnu (inventaire pas encore reçu) n'est pas
  *  écarté : le serveur ne le refuse pas non plus. */
-export function isCompatible(content: DeployedContent, machine: { os_family?: OsFamily | null; os_name?: string | null }): boolean {
+export function isCompatible(content: DeployedContent, machine: { os_family?: TargetOs | null; os_name?: string | null }): boolean {
   if (!machine.os_family) return true
   if (machine.os_family !== requiredOs(content)) return false
   if (content !== 'deb' && content !== 'rpm') return true

@@ -38,10 +38,15 @@ export default defineNuxtConfig({
     fallbackToApi: false,
   },
   fonts: {
-    // Geist et Geist Mono (maquette, direction « graphite »), servies par la console.
+    // Geist et Geist Mono (maquette, direction « graphite ») : fichiers woff2 du dépôt
+    // (public/fonts/, licence OFL-1.1, voir NOTICE), nommés `<Famille>-<graisse>.woff2` pour le
+    // fournisseur `local`. Aucun fournisseur distant : `provider: 'local'` au niveau global retire
+    // google, bunny, fontshare… avant leur initialisation, la construction ne sort pas sur le réseau
+    // (tests/unit/offline-build.spec.ts ; `RUN --network=none` dans build/console/Dockerfile).
+    provider: 'local',
     families: [
-      { name: 'Geist', provider: 'google', weights: [400, 500, 600, 700] },
-      { name: 'Geist Mono', provider: 'google', weights: [400, 500] },
+      { name: 'Geist', provider: 'local', weights: [400, 500, 600, 700], styles: ['normal'], subsets: ['latin'] },
+      { name: 'Geist Mono', provider: 'local', weights: [400, 500], styles: ['normal'], subsets: ['latin'] },
     ],
   },
   i18n: {

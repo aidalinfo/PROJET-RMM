@@ -36,10 +36,14 @@ COPY build/console ./build/console
 RUN --mount=type=cache,id=rmm-pnpm-store,target=/pnpm/store \
     pnpm install --offline --frozen-lockfile --store-dir /pnpm/store
 
-RUN set -eu; \
+# Construction SANS RÉSEAU (`--network=none`) : polices et icônes viennent du dépôt et des paquets
+# installés ; un module qui voudrait joindre un service tiers (Google Fonts, API Iconify…) fait échouer
+# l'image au lieu de la rendre dépendante d'un réseau (tests/unit/offline-build.spec.ts de la console).
+RUN --network=none set -eu; \
     start=$(date +%s); \
     pnpm --filter @rmm/console exec nuxt build; \
     echo "nuxt build : $(( $(date +%s) - start )) s"; \
+    node build/console/check-fonts.mjs apps/console/.output; \
     node build/console/bundle-scripts.mjs /out/scripts; \
     natives=$(find apps/console/.output -name '*.node' | head -20); \
     if [ -n "${natives}" ]; then \

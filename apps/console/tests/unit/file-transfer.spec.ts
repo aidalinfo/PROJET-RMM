@@ -7,9 +7,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
   agentErrorKey,
-  apiErrorKey,
   downloadFile,
   encodeAbort,
+  filesErrorKey,
   formatSize,
   joinPath,
   parseFilesControl,
@@ -107,14 +107,14 @@ describe('contrôles et utilitaires', () => {
   })
 
   it('traduit les erreurs de l’API et de l’agent', () => {
-    expect(apiErrorKey(409, 'machine_offline')).toBe('offline')
-    expect(apiErrorKey(409, 'machine_disabled')).toBe('disabled')
-    expect(apiErrorKey(400, 'invalid_path')).toBe('invalid_path')
-    expect(apiErrorKey(413, 'too_large')).toBe('too_large')
-    expect(apiErrorKey(403, 'forbidden')).toBe('forbidden')
-    expect(apiErrorKey(404, 'not_found')).toBe('machine_not_found')
-    expect(apiErrorKey(503, 'relay_busy')).toBe('relay_busy')
-    expect(apiErrorKey(500, 'internal')).toBe('generic')
+    expect(filesErrorKey(409, 'machine_offline')).toBe('offline')
+    expect(filesErrorKey(409, 'machine_disabled')).toBe('disabled')
+    expect(filesErrorKey(400, 'invalid_path')).toBe('invalid_path')
+    expect(filesErrorKey(413, 'too_large')).toBe('too_large')
+    expect(filesErrorKey(403, 'forbidden')).toBe('forbidden')
+    expect(filesErrorKey(404, 'not_found')).toBe('machine_not_found')
+    expect(filesErrorKey(503, 'relay_busy')).toBe('relay_busy')
+    expect(filesErrorKey(500, 'internal')).toBe('generic')
     expect(agentErrorKey('not_empty')).toBe('not_empty')
     expect(agentErrorKey('code_de_demain')).toBe('other')
   })
