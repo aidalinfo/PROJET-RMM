@@ -1458,6 +1458,7 @@ async fn un_telechargement_fini_avant_l_arrivee_du_spectateur_lui_est_remis() {
     let event = fx.audited("file.download").await;
     assert_eq!(event.outcome, Outcome::Success);
     assert_eq!(event.details["status"], "completed");
+    assert_eq!(event.details["delivery"], "sent_by_server_unconfirmed");
     assert_eq!(event.details["viewers_total"], 1);
     assert!(fx.hub.closed(id));
 }
@@ -1618,4 +1619,133 @@ async fn le_resultat_de_l_execution_supplantee_ne_ferme_pas_la_reprise() {
     assert_eq!(event.details["session_id"], json!(old));
     assert_eq!(event.details["status"], "interrupted");
     assert_eq!(event.details["received"], 3);
+}
+
+// ---------------------------------------------------------------- machine désactivée ou retirée
+
+/// Machine désactivée ou retirée : toutes ses sessions (terminal, bureau, fichiers) sont fermées,
+/// chaque jambe reçoit la fin avec le motif et chaque fin est journalisée ; les sessions d'une
+/// autre machine, ou de la même machine vue par une autre organisation, ne sont pas touchées.
+#[tokio::test]
+async fn fermer_les_sessions_d_une_machine_coupe_terminal_bureau_et_fichiers_et_rien_d_autre() {
+    use rmm_protocol::files::TransferDirection;
+
+    let fx = fixture();
+    let (terminal_id, mut terminal_agent, mut terminal_viewer) = fx.connected().await;
+    let (desktop_id, _grant, mut desktop_agent) = fx.desktop_with_agent().await;
+    let transfer = fx
+        .relay
+        .open_transfer(
+            &fx.scope,
+            fx.machine,
+            fx.agent,
+            transfer_spec(TransferDirection::FromAgent),
+        )
+        .await
+        .expect("transfert ouvert");
+
+    // Une autre machine de la même organisation, et la même machine vue par une autre organisation.
+    let other_machine: MachineId = "0e3c5a52-34f4-4f53-9c2e-3b9a2b5ad1c7"
+        .parse()
+        .expect("machine");
+    let other = fx
+        .relay
+        .open_session(&fx.scope, other_machine, fx.agent, terminal())
+        .await
+        .expect("autre machine");
+    let foreign_scope = technician(&org("org_b"), "usr_b");
+    let foreign = fx
+        .relay
+        .open_session(&foreign_scope, fx.machine, fx.agent, terminal())
+        .await
+        .expect("autre organisation");
+    assert_eq!(fx.relay.session_count(), 5);
+
+    let closed =
+        fx.relay
+            .close_machine_sessions(fx.scope.org_id(), fx.machine, "machine désactivée");
+    assert_eq!(closed, 3, "terminal, bureau et transfert de la machine");
+
+    for peer in [
+        &mut terminal_viewer,
+        &mut terminal_agent,
+        &mut desktop_agent,
+    ] {
+        let (code, reason) = peer.closed().await;
+        assert_eq!(code, close_code::NORMAL);
+        assert_eq!(reason, "machine désactivée");
+    }
+    let ids = [terminal_id, desktop_id, transfer.session_id];
+    let waited = tokio::time::timeout(STEP, async {
+        while fx.relay.session_count() > 2 || !ids.iter().all(|id| fx.hub.closed(*id)) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(
+        waited.is_ok(),
+        "sessions de la machine retirées, agent prévenu"
+    );
+    for id in ids {
+        assert!(fx.relay.status(fx.scope.org_id(), id).is_none());
+    }
+    assert!(
+        fx.relay
+            .status(fx.scope.org_id(), other.session_id)
+            .is_some()
+    );
+    assert!(
+        fx.relay
+            .status(foreign_scope.org_id(), foreign.session_id)
+            .is_some()
+    );
+
+    let terminal_close = fx.audited("terminal.close").await;
+    assert_eq!(terminal_close.details["reason"], "machine désactivée");
+    let desktop_close = fx.audited("desktop.close").await;
+    assert_eq!(desktop_close.details["reason"], "machine désactivée");
+    terminal_agent.ends().await;
+    terminal_viewer.ends().await;
+    desktop_agent.ends().await;
+}
+
+/// ADR 0006 point 7 : l'acceptation d'un consentement redemandé en cours de session de bureau est
+/// journalisée (`desktop.consent`, au nom de l'agent qui rapporte la décision de l'utilisateur),
+/// comme l'annonce en mode `notify` ; la question (`asking`) ne l'est pas, et le contrôle parvient
+/// toujours au technicien.
+#[tokio::test]
+async fn l_acceptation_d_un_consentement_redemande_est_journalisee() {
+    use rmm_protocol::desktop::ConsentState;
+
+    let fx = fixture();
+    let (id, grant, agent) = fx.desktop_with_agent().await;
+    let mut viewer = fx.join(id, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 1).await;
+
+    for state in [ConsentState::Asking, ConsentState::Granted] {
+        agent.desktop(&DesktopControl::Consent { state });
+        // Les contrôles passent avant la première image clé ; d'autres trames peuvent précéder.
+        loop {
+            if let RelayFrame::Control(json) = viewer.frame().await
+                && let Ok(DesktopControl::Consent { state: seen }) =
+                    DesktopControl::parse_from(&json, LegRole::Agent)
+            {
+                assert_eq!(seen, state);
+                break;
+            }
+        }
+    }
+
+    let consent = fx.audited("desktop.consent").await;
+    assert_eq!(consent.details["state"], "granted");
+    assert_eq!(consent.details["session_id"], json!(id));
+    assert_eq!(
+        consent.target_id.as_deref(),
+        Some(fx.machine.to_string().as_str())
+    );
+    let recorded = fx.audit.find("desktop.consent");
+    assert_eq!(recorded.len(), 1, "la question seule n'est pas journalisée");
+    let (org, actor, _) = &recorded[0];
+    assert_eq!(org.as_str(), "org_a");
+    assert!(actor.starts_with("Agent("), "au nom de l'agent : {actor}");
 }

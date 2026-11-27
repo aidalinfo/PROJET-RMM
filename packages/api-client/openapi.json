@@ -1303,6 +1303,16 @@
         "operationId": "list_executions",
         "parameters": [
           {
+            "name": "machine_id",
+            "in": "query",
+            "description": "Seulement les exécutions qui visent cette machine.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "description": "1 à 200, 50 par défaut.",
@@ -1901,6 +1911,118 @@
         }
       }
     },
+    "/instance/audit": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "Journal de l'**instance** : actions de compte (connexion, double authentification, mot de\npasse) et d'administration de l'instance, sans organisation. Réservé à l'administrateur de\nl'instance (rôle global) ; tout rôle d'organisation, propriétaire compris, reçoit 403 (refus\naudité dans son organisation).",
+        "operationId": "list_instance_audit",
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "description": "Action exacte (`machine.disable`) ou famille terminée par un point (`machine.`).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actor_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "target_kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "target_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OutcomeDto"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "description": "Début (RFC 3339, inclus).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "description": "Fin (RFC 3339, exclue).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPageDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/ip-allowlist": {
       "get": {
         "tags": [
@@ -2082,7 +2204,7 @@
         "tags": [
           "liste d'IP"
         ],
-        "summary": "Modifie le libellé ou l'expiration d'une entrée (audité).",
+        "summary": "Modifie le CIDR, le libellé ou l'expiration d'une entrée (audité, avec l'ancien CIDR).",
         "operationId": "update_ip_entry",
         "parameters": [
           {
@@ -2116,7 +2238,27 @@
               }
             }
           },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "",
             "content": {
               "application/json": {
@@ -4538,16 +4680,25 @@
         "tags": [
           "machines"
         ],
-        "summary": "Machines de l'organisation qui ont le logiciel `name` (en version `version` si donnée).",
+        "summary": "Machines de l'organisation qui ont le logiciel `name` (en version `version` si donnée) ; avec\n`partial=true`, celles dont un logiciel contient `name` dans son nom.",
         "operationId": "search_software",
         "parameters": [
           {
             "name": "name",
             "in": "query",
-            "description": "Nom exact du logiciel, sans distinction de casse.",
+            "description": "Nom du logiciel, sans distinction de casse : exact, ou fragment si `partial=true`.",
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "partial",
+            "in": "query",
+            "description": "`true` : le nom du logiciel **contient** `name` (recherche partielle). Défaut : nom exact.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -4777,6 +4928,21 @@
   },
   "components": {
     "schemas": {
+      "AgentCapabilityDto": {
+        "type": "string",
+        "description": "Fonction que l'agent annonce savoir rendre sur ce poste (poignée de main).",
+        "enum": [
+          "inventory",
+          "command",
+          "terminal",
+          "event_log",
+          "packages",
+          "windows_update",
+          "files",
+          "desktop",
+          "self_update"
+        ]
+      },
       "AgentReleaseDto": {
         "type": "object",
         "description": "Version d'agent publiée pour un système et une architecture.",
@@ -6260,6 +6426,13 @@
             ],
             "format": "date-time"
           },
+          "hostname": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nom d'hôte actuel de la machine ; absent si elle a été retirée du parc."
+          },
           "machine_id": {
             "type": "string",
             "format": "uuid"
@@ -6551,7 +6724,8 @@
           "id",
           "name",
           "consent_mode",
-          "created_at"
+          "created_at",
+          "machine_count"
         ],
         "properties": {
           "consent_mode": {
@@ -6564,6 +6738,12 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "machine_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Machines rangées dans le groupe, désactivées comprises.",
+            "minimum": 0
           },
           "name": {
             "type": "string"
@@ -6842,6 +7022,13 @@
         "type": "object",
         "description": "Modification d'une entrée : seuls les champs présents changent. `clear_expiration` retire\nl'expiration.",
         "properties": {
+          "cidr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nouveau CIDR (même validation qu'à l'ajout) ; l'audit garde l'ancien."
+          },
           "clear_expiration": {
             "type": "boolean"
           },
@@ -6870,7 +7057,9 @@
           "hostname",
           "agent_version",
           "status",
-          "enrolled_at"
+          "enrolled_at",
+          "logged_on_users",
+          "ip_addresses"
         ],
         "properties": {
           "agent_id": {
@@ -6889,6 +7078,16 @@
                 "$ref": "#/components/schemas/ArchDto"
               }
             ]
+          },
+          "capabilities": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AgentCapabilityDto"
+            },
+            "description": "Fonctions annoncées par l'agent à sa dernière connexion (`desktop` : bureau distant pris en\ncharge). `null` : inconnues, l'agent ne s'est pas reconnecté depuis que le serveur les\nretient ; ne rien proposer qu'il n'annonce pas."
           },
           "disabled_at": {
             "type": [
@@ -6926,12 +7125,26 @@
             ],
             "format": "date-time"
           },
+          "ip_addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Adresses IP des interfaces du poste (hors boucle locale), d'après le dernier inventaire."
+          },
           "last_seen_at": {
             "type": [
               "string",
               "null"
             ],
             "format": "date-time"
+          },
+          "logged_on_users": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Utilisateurs connectés au poste, d'après le dernier inventaire."
           },
           "os_build": {
             "type": [

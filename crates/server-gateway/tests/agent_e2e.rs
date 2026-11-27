@@ -246,6 +246,43 @@ async fn lot0_agent_reel_enrole_inventorie_execute_puis_hors_ligne() {
         .expect("inventaire");
     assert!(!snapshot.inventory.hostname.is_empty());
 
+    // Fonctions annoncées à la poignée de main, retenues sur la machine (la console n'offre le
+    // bureau distant qu'à un agent qui l'annonce) ; résumé de l'inventaire (adresses des
+    // interfaces, hors boucle locale).
+    let machine = db.get_machine(&scope, machine.id).await.expect("machine");
+    let capabilities = machine.capabilities.expect("fonctions annoncées retenues");
+    assert!(
+        capabilities.contains(&rmm_protocol::handshake::AgentCapability::Desktop),
+        "{capabilities:?}"
+    );
+    assert!(capabilities.contains(&rmm_protocol::handshake::AgentCapability::Terminal));
+    let expected_addresses: Vec<String> = snapshot
+        .inventory
+        .network
+        .iter()
+        .flat_map(|nic| &nic.addresses)
+        .filter(|ip| !ip.is_loopback() && !ip.is_unspecified())
+        .map(ToString::to_string)
+        .take(32)
+        .collect();
+    let mut seen = machine.ip_addresses.clone();
+    seen.dedup();
+    assert_eq!(seen.len(), machine.ip_addresses.len(), "sans doublon");
+    assert!(
+        machine
+            .ip_addresses
+            .iter()
+            .all(|ip| expected_addresses.contains(ip)),
+        "{:?} ⊄ {expected_addresses:?}",
+        machine.ip_addresses
+    );
+    assert!(
+        machine
+            .ip_addresses
+            .iter()
+            .all(|ip| ip != "127.0.0.1" && ip != "::1")
+    );
+
     // Le serveur envoie ses Ping : l'agent (3 battements manqués tolérés) garde sa session.
     agent.stays_connected(Duration::from_secs(4)).await;
 

@@ -6,7 +6,7 @@ use std::net::IpAddr;
 
 use rmm_protocol::command::{ExecContext, OutputStream, Shell};
 use rmm_protocol::eventlog::{EventLevel, EventRecord};
-use rmm_protocol::handshake::{Arch, OsFamily};
+use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
 use rmm_protocol::inventory::{DiskInfo, HardwareInfo, NetworkInterface, OsInfo};
 use rmm_server_core::repo::commands::{CommandJob, CommandResult, ResultStatus};
 use rmm_server_core::repo::enrollment::EnrollmentToken;
@@ -15,7 +15,7 @@ use rmm_server_core::repo::inventory::{InventorySnapshot, SoftwareEntry, Softwar
 use rmm_server_core::repo::ip_allowlist::IpEntry;
 use rmm_server_core::repo::machines::{Machine, MachineStatus};
 use rmm_server_core::repo::scripts::Script;
-use rmm_server_core::{AuditEntry, Capability, OrgRole, Outcome};
+use rmm_server_core::{AuditEntry, Capability, InstanceAuditEntry, OrgRole, Outcome};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
@@ -237,6 +237,38 @@ impl From<MachineStatusDto> for MachineStatus {
     }
 }
 
+/// Fonction que l'agent annonce savoir rendre sur ce poste (poignée de main).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentCapabilityDto {
+    Inventory,
+    Command,
+    Terminal,
+    EventLog,
+    Packages,
+    WindowsUpdate,
+    Files,
+    /// Bureau distant.
+    Desktop,
+    SelfUpdate,
+}
+
+impl From<AgentCapability> for AgentCapabilityDto {
+    fn from(capability: AgentCapability) -> Self {
+        match capability {
+            AgentCapability::Inventory => Self::Inventory,
+            AgentCapability::Command => Self::Command,
+            AgentCapability::Terminal => Self::Terminal,
+            AgentCapability::EventLog => Self::EventLog,
+            AgentCapability::Packages => Self::Packages,
+            AgentCapability::WindowsUpdate => Self::WindowsUpdate,
+            AgentCapability::Files => Self::Files,
+            AgentCapability::Desktop => Self::Desktop,
+            AgentCapability::SelfUpdate => Self::SelfUpdate,
+        }
+    }
+}
+
 /// Machine du parc.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct MachineDto {
@@ -262,6 +294,14 @@ pub struct MachineDto {
     pub disabled_at: Option<OffsetDateTime>,
     #[serde(with = "time::serde::rfc3339::option")]
     pub inventory_at: Option<OffsetDateTime>,
+    /// Fonctions annoncées par l'agent à sa dernière connexion (`desktop` : bureau distant pris en
+    /// charge). `null` : inconnues, l'agent ne s'est pas reconnecté depuis que le serveur les
+    /// retient ; ne rien proposer qu'il n'annonce pas.
+    pub capabilities: Option<Vec<AgentCapabilityDto>>,
+    /// Utilisateurs connectés au poste, d'après le dernier inventaire.
+    pub logged_on_users: Vec<String>,
+    /// Adresses IP des interfaces du poste (hors boucle locale), d'après le dernier inventaire.
+    pub ip_addresses: Vec<String>,
 }
 
 impl From<Machine> for MachineDto {
@@ -283,6 +323,11 @@ impl From<Machine> for MachineDto {
             enrolled_at: m.enrolled_at,
             disabled_at: m.disabled_at,
             inventory_at: m.inventory_at,
+            capabilities: m
+                .capabilities
+                .map(|list| list.into_iter().map(Into::into).collect()),
+            logged_on_users: m.logged_on_users,
+            ip_addresses: m.ip_addresses,
         }
     }
 }
@@ -316,6 +361,17 @@ pub struct MachineQuery {
 #[derive(Debug, Clone, Default, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct PageQuery {
+    /// 1 à 200, 50 par défaut.
+    pub limit: Option<u32>,
+    pub offset: Option<u64>,
+}
+
+/// Liste des exécutions : pagination, et facultativement la machine visée.
+#[derive(Debug, Clone, Default, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct ExecutionListQuery {
+    /// Seulement les exécutions qui visent cette machine.
+    pub machine_id: Option<Uuid>,
     /// 1 à 200, 50 par défaut.
     pub limit: Option<u32>,
     pub offset: Option<u64>,
@@ -500,8 +556,10 @@ page_dto!(SoftwareMatchPageDto, SoftwareMatchDto);
 #[derive(Debug, Clone, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct SoftwareSearchQuery {
-    /// Nom exact du logiciel, sans distinction de casse.
+    /// Nom du logiciel, sans distinction de casse : exact, ou fragment si `partial=true`.
     pub name: String,
+    /// `true` : le nom du logiciel **contient** `name` (recherche partielle). Défaut : nom exact.
+    pub partial: Option<bool>,
     /// Version exacte (facultative).
     pub version: Option<String>,
     pub limit: Option<u32>,
@@ -546,6 +604,8 @@ pub struct GroupDto {
     pub consent_mode: ConsentModeDto,
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
+    /// Machines rangées dans le groupe, désactivées comprises.
+    pub machine_count: u64,
 }
 
 impl From<MachineGroup> for GroupDto {
@@ -555,6 +615,7 @@ impl From<MachineGroup> for GroupDto {
             name: g.name,
             consent_mode: g.consent_mode.into(),
             created_at: g.created_at,
+            machine_count: g.machine_count,
         }
     }
 }
@@ -858,6 +919,8 @@ impl From<ResultStatus> for ResultStatusDto {
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct ExecutionResultDto {
     pub machine_id: Uuid,
+    /// Nom d'hôte actuel de la machine ; absent si elle a été retirée du parc.
+    pub hostname: Option<String>,
     pub status: ResultStatusDto,
     pub exit_code: Option<i32>,
     pub failure_reason: Option<String>,
@@ -875,6 +938,7 @@ impl From<CommandResult> for ExecutionResultDto {
     fn from(r: CommandResult) -> Self {
         Self {
             machine_id: r.machine_id.0,
+            hostname: r.hostname,
             status: r.status.into(),
             exit_code: r.exit_code,
             failure_reason: r.failure_reason,
@@ -1160,6 +1224,25 @@ impl From<AuditEntry> for AuditEntryDto {
 
 page_dto!(AuditPageDto, AuditEntryDto);
 
+/// Entrée du journal de l'instance (actions de compte et d'instance, hors organisation) : mêmes
+/// champs qu'une entrée du journal d'une organisation.
+impl From<InstanceAuditEntry> for AuditEntryDto {
+    fn from(e: InstanceAuditEntry) -> Self {
+        Self {
+            id: e.id,
+            occurred_at: e.occurred_at,
+            actor_kind: e.actor_kind,
+            actor_id: e.actor_id,
+            action: e.action,
+            target_kind: e.target_kind,
+            target_id: e.target_id,
+            outcome: e.outcome.into(),
+            source_ip: e.source_ip.map(|ip| ip.to_string()),
+            details: e.details,
+        }
+    }
+}
+
 /// Filtres du journal d'audit.
 #[derive(Debug, Clone, Default, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -1235,6 +1318,8 @@ pub struct NewIpEntryDto {
 /// l'expiration.
 #[derive(Debug, Clone, Default, Deserialize, ToSchema)]
 pub struct IpEntryPatchDto {
+    /// Nouveau CIDR (même validation qu'à l'ajout) ; l'audit garde l'ancien.
+    pub cidr: Option<String>,
     pub label: Option<String>,
     #[serde(default, with = "time::serde::rfc3339::option")]
     pub expires_at: Option<OffsetDateTime>,

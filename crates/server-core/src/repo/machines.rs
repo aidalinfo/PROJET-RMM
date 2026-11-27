@@ -1,7 +1,7 @@
 //! Machines du parc. Une machine appartient à une et une seule organisation (C4) ; en changer est
 //! une opération explicite et auditée ([`Database::transfer_machine`]).
 
-use rmm_protocol::handshake::{Arch, OsFamily};
+use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
 use rmm_protocol::ids::AgentId;
 use serde_json::json;
 use time::OffsetDateTime;
@@ -58,6 +58,13 @@ pub struct Machine {
     pub enrolled_at: OffsetDateTime,
     pub disabled_at: Option<OffsetDateTime>,
     pub inventory_at: Option<OffsetDateTime>,
+    /// Fonctions annoncées par l'agent à sa dernière connexion ; `None` : inconnues (pas de
+    /// connexion depuis que le serveur les retient).
+    pub capabilities: Option<Vec<AgentCapability>>,
+    /// Utilisateurs connectés au poste, d'après le dernier inventaire.
+    pub logged_on_users: Vec<String>,
+    /// Adresses des interfaces du poste, d'après le dernier inventaire.
+    pub ip_addresses: Vec<String>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -78,6 +85,9 @@ pub(crate) struct MachineRow {
     enrolled_at: OffsetDateTime,
     disabled_at: Option<OffsetDateTime>,
     inventory_at: Option<OffsetDateTime>,
+    capabilities: Option<Vec<String>>,
+    logged_on_users: Vec<String>,
+    ip_addresses: Vec<String>,
 }
 
 impl TryFrom<MachineRow> for Machine {
@@ -107,13 +117,30 @@ impl TryFrom<MachineRow> for Machine {
             enrolled_at: row.enrolled_at,
             disabled_at: row.disabled_at,
             inventory_at: row.inventory_at,
+            // Un nom inconnu (agent plus récent que le serveur) est ignoré, pas une erreur.
+            capabilities: row.capabilities.map(|names| {
+                names
+                    .into_iter()
+                    .filter_map(|name| serde_json::from_value(serde_json::Value::String(name)).ok())
+                    .collect()
+            }),
+            logged_on_users: row.logged_on_users,
+            ip_addresses: row.ip_addresses,
         })
+    }
+}
+
+/// Nom stable d'une fonction de l'agent, tel que l'agent l'annonce (`desktop`, `files`…).
+pub(crate) fn capability_name(capability: AgentCapability) -> Option<String> {
+    match serde_json::to_value(capability) {
+        Ok(serde_json::Value::String(name)) => Some(name),
+        _ => None,
     }
 }
 
 pub(crate) const MACHINE_COLUMNS: &str = "id, public_key, group_id, hostname, domain, os_family, \
      os_name, os_version, os_build, arch, agent_version, status, last_seen_at, enrolled_at, \
-     disabled_at, inventory_at";
+     disabled_at, inventory_at, capabilities, logged_on_users, ip_addresses";
 
 /// Filtres de la liste des machines (P4). Tous facultatifs, combinés par « et ».
 #[derive(Debug, Clone, Default)]
@@ -231,6 +258,37 @@ impl Database {
         .bind(id.0)
         .bind(status.as_str())
         .bind(agent_version)
+        .bind(agent_key(scope))
+        .execute(self.pool())
+        .await?;
+        if done.rows_affected() == 0 {
+            return Err(Error::NotFound);
+        }
+        Ok(())
+    }
+
+    /// Connexion de l'agent établie (passerelle) : en ligne, version et fonctions annoncées. Un
+    /// agent ne met à jour que sa propre machine.
+    pub async fn set_machine_connected(
+        &self,
+        scope: &OrgScope,
+        id: MachineId,
+        agent_version: &str,
+        capabilities: &[AgentCapability],
+    ) -> Result<()> {
+        let names: Vec<String> = capabilities
+            .iter()
+            .filter_map(|capability| capability_name(*capability))
+            .collect();
+        let done = sqlx::query(
+            "UPDATE rmm.machines SET status = 'online', last_seen_at = now(), agent_version = $3, \
+             capabilities = $4 \
+             WHERE organization_id = $1 AND id = $2 AND ($5::bytea IS NULL OR agent_id = $5)",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(id.0)
+        .bind(agent_version)
+        .bind(&names)
         .bind(agent_key(scope))
         .execute(self.pool())
         .await?;

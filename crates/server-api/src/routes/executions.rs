@@ -28,9 +28,9 @@ use uuid::Uuid;
 
 use crate::auth::{ApiJson, ApiPath, ApiQuery, Need, need};
 use crate::dto::{
-    CancelledExecutionDto, CreatedExecutionDto, ExecutionDto, ExecutionEventDto, ExecutionPageDto,
-    ExecutionResultDto, ExecutionResultPageDto, NewExecutionDto, PageQuery, ResultStatusDto,
-    page_request,
+    CancelledExecutionDto, CreatedExecutionDto, ExecutionDto, ExecutionEventDto,
+    ExecutionListQuery, ExecutionPageDto, ExecutionResultDto, ExecutionResultPageDto,
+    NewExecutionDto, PageQuery, ResultStatusDto, page_request,
 };
 use crate::error::{ApiError, ErrorBody};
 use crate::state::ApiState;
@@ -42,17 +42,21 @@ type State = axum::extract::State<ApiState>;
     get,
     path = "/executions",
     tag = "exécutions",
-    params(PageQuery),
+    params(ExecutionListQuery),
     responses((status = 200, body = ExecutionPageDto), (status = 403, body = ErrorBody))
 )]
 pub(crate) async fn list_executions(
     Need(ctx, _): Need<need::ViewMachines>,
     state: State,
-    ApiQuery(query): ApiQuery<PageQuery>,
+    ApiQuery(query): ApiQuery<ExecutionListQuery>,
 ) -> Result<Json<ExecutionPageDto>, ApiError> {
     let page = state
         .db()
-        .list_command_jobs(&ctx.scope, page_request(query.limit, query.offset))
+        .list_command_jobs_for(
+            &ctx.scope,
+            query.machine_id.map(MachineId),
+            page_request(query.limit, query.offset),
+        )
         .await?;
     Ok(Json(ExecutionPageDto::from_page(page)))
 }

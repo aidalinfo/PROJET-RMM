@@ -141,16 +141,25 @@ impl TransferState {
         }
     }
 
-    /// Le transfert a-t-il abouti ?
-    pub(crate) fn succeeded(&self) -> bool {
-        matches!(
+    /// Le transfert a-t-il abouti ? Envoi : l'agent a vérifié l'empreinte du fichier reçu.
+    /// Récupération : l'agent a tout envoyé **et** un navigateur était là pour que le serveur le lui
+    /// transmette (`viewer_joined`) ; sans lui, rien n'est parti du serveur.
+    pub(crate) fn succeeded(&self, viewer_joined: bool) -> bool {
+        let completed = matches!(
             self.outcome(),
             Some(TransferOutcome::Status(TransferStatus::Completed { .. }))
-        )
+        );
+        completed && (self.spec.direction == TransferDirection::ToAgent || viewer_joined)
     }
 
     /// Détails d'audit de la fin : ce qui était demandé, et ce que l'agent a rendu.
-    pub(crate) fn audit_details(&self) -> Value {
+    ///
+    /// Récupération (`from_agent`) achevée par l'agent : `status` reste `completed` (ce que l'agent
+    /// rapporte), et `delivery` dit ce que le serveur sait de plus, sans le dépasser (ADR 0008) :
+    /// `sent_by_server_unconfirmed` (le serveur a transmis le fichier au navigateur, qui n'en
+    /// accuse pas réception : la réception complète côté navigateur n'est pas prouvée) ou
+    /// `not_sent` (aucun navigateur n'est venu le chercher).
+    pub(crate) fn audit_details(&self, viewer_joined: bool) -> Value {
         let mut details = self.spec.details();
         let (status, extra) = match self.outcome() {
             Some(TransferOutcome::Status(TransferStatus::Completed { digest })) => (
@@ -170,6 +179,13 @@ impl TransferState {
             None => ("unknown", json!({})),
         };
         details["status"] = json!(status);
+        if self.spec.direction == TransferDirection::FromAgent && status == "completed" {
+            details["delivery"] = json!(if viewer_joined {
+                "sent_by_server_unconfirmed"
+            } else {
+                "not_sent"
+            });
+        }
         if let (Some(target), Some(extra)) = (details.as_object_mut(), extra.as_object()) {
             for (key, value) in extra {
                 target.insert(key.clone(), value.clone());
@@ -264,9 +280,17 @@ mod tests {
         });
         let outcome = outcome_of(&done, id, session).expect("issue");
         assert_eq!(state.record(outcome), "transfert terminé");
-        assert!(state.succeeded());
-        let details = state.audit_details();
+        assert!(state.succeeded(true));
+        assert!(
+            state.succeeded(false),
+            "envoi : l'agent a vérifié l'empreinte"
+        );
+        let details = state.audit_details(true);
         assert_eq!(details["status"], "completed");
+        assert!(
+            details.get("delivery").is_none(),
+            "envoi : rien à qualifier"
+        );
         assert_eq!(details["path"], "/tmp/a.bin");
         assert_eq!(details["direction"], "to_agent");
         assert_eq!(details["sha256"], "cd".repeat(32));
@@ -287,7 +311,39 @@ mod tests {
         };
         let outcome = outcome_of(&refused, id, SessionId::new_random()).expect("issue");
         assert_eq!(state.record(outcome), "transfert en échec");
-        assert!(!state.succeeded());
-        assert_eq!(state.audit_details()["status"], "refused");
+        assert!(!state.succeeded(true));
+        let details = state.audit_details(true);
+        assert_eq!(details["status"], "refused");
+        assert!(details.get("delivery").is_none());
+    }
+
+    /// ADR 0008 : une récupération achevée par l'agent garde `status: completed` (rétrocompatible)
+    /// et dit ce que le serveur sait de la livraison au navigateur, sans le dépasser.
+    #[test]
+    fn une_recuperation_achevee_dit_ce_que_le_serveur_sait_de_la_livraison() {
+        let state = TransferState::new(spec(TransferDirection::FromAgent));
+        let id = state.spec.transfer_id;
+        let session = SessionId::new_random();
+        let done = AgentMessage::FileTransferResult(FileTransferResult {
+            transfer_id: id,
+            session_id: Some(session),
+            status: TransferStatus::Completed {
+                digest: FileDigest {
+                    size: 3,
+                    sha256: [0xcd; 32],
+                },
+            },
+        });
+        state.record(outcome_of(&done, id, session).expect("issue"));
+
+        let sent = state.audit_details(true);
+        assert_eq!(sent["status"], "completed");
+        assert_eq!(sent["delivery"], "sent_by_server_unconfirmed");
+        assert!(state.succeeded(true));
+
+        let lost = state.audit_details(false);
+        assert_eq!(lost["status"], "completed");
+        assert_eq!(lost["delivery"], "not_sent");
+        assert!(!state.succeeded(false), "rien n'est parti du serveur");
     }
 }

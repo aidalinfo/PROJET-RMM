@@ -1041,6 +1041,7 @@ async fn aucun_secret_dans_les_journaux() {
             format!("postgres://rmm:{password}@127.0.0.1:1/rmm"),
         ),
         ("RMM_DATA_DIR", data.path().display().to_string()),
+        ("RMM_CONSOLE_API_DISABLED", "true".to_owned()),
     ]);
     let error = rmm_server::run(unreachable, CancellationToken::new())
         .await

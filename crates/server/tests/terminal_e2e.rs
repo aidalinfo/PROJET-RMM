@@ -802,6 +802,70 @@ async fn terminal_saisie_redimensionnement_deux_spectateurs_et_fin_auditee() {
     server.stop().await;
 }
 
+/// Machine désactivée, puis machine retirée du parc : leurs sessions du relais (la jambe agent est
+/// une connexion distincte du canal de contrôle) sont fermées, pas seulement la session de
+/// contrôle ; le spectateur reçoit la fin avec le motif, et la fin est journalisée avec ce motif.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn desactiver_ou_retirer_une_machine_ferme_ses_sessions_du_relais() {
+    let server = Server::start().await;
+
+    for (step, method, suffix, reason) in [
+        ("désactivation", "POST", "/disable", "machine désactivée"),
+        ("retrait", "DELETE", "", "machine retirée du parc"),
+    ] {
+        // Une organisation par cas : l'enrôlement crée son groupe.
+        let org = organisation(&server.db, Some("203.0.113.0/24")).await;
+        let owner = server.token(&org.id, &random_id("usr"), "owner");
+        let agent = RunningAgent::enroll(&server, &org).await;
+        let machine = agent.machine(&server.db).await;
+        let (session_id, viewer_token, path) = open_terminal(&server, &owner, &machine).await;
+        let ws = open_viewer(&server, &path, &owner, TECH_IP)
+            .await
+            .expect("jambe spectateur");
+        let mut viewer = Viewer::join(ws, &session_id, &viewer_token).await;
+        viewer.type_text("echo \"vivant-\"ok\n").await;
+        viewer.read_until("vivant-ok").await;
+
+        let (status, body) = server
+            .api(
+                method,
+                &format!("/machines/{}{suffix}", machine.id),
+                &owner,
+                TECH_IP,
+                (method == "POST").then(|| json!({})),
+            )
+            .await;
+        assert!(status == 200 || status == 204, "{step} : {status} {body}");
+
+        let seen = viewer.until_closed().await;
+        assert!(
+            seen.iter()
+                .any(|s| matches!(s, Seen::Close(text) if text == reason)),
+            "{step} : fin du relais avec le motif attendue : {seen:?}"
+        );
+
+        let deadline = tokio::time::Instant::now() + STEP;
+        let close = loop {
+            let entries = audit(&server.db, &org, "terminal.close").await;
+            if let Some(close) = entries
+                .into_iter()
+                .find(|e| e.details["session_id"] == session_id.as_str())
+            {
+                break close;
+            }
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "{step} : fin de session journalisée"
+            );
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        };
+        assert_eq!(close.details["reason"], reason, "{step}");
+        agent.stop().await;
+    }
+    server.stop().await;
+}
+
 /// La jambe spectateur appartient au plan opérateur (S14, lot 4 critère 8) ; les jetons de jambe
 /// sont à usage unique et liés à leur session ; une autre organisation ne voit rien (C3) ; la jambe
 /// agent exige un jeton d'agent valable.

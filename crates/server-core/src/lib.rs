@@ -27,7 +27,9 @@ pub mod store;
 #[cfg(test)]
 mod db_tests;
 
-pub use audit::{AuditEntry, AuditEvent, AuditFilter, Outcome};
+pub use audit::{
+    AuditEntry, AuditEvent, AuditFilter, InstanceAuditEntry, InstanceAuditor, Outcome,
+};
 pub use authz::{Capability, Decision, decide};
 pub use config::{ConfigError, DatabaseConfig, ServerConfig};
 pub use db::Database;

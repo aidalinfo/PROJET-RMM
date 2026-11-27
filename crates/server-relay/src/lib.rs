@@ -47,7 +47,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use futures_util::{Sink, SinkExt, Stream, StreamExt};
-use rmm_protocol::desktop::{DesktopControl, peek_keyframe};
+use rmm_protocol::desktop::{ConsentState, DesktopControl, peek_keyframe};
 use rmm_protocol::ids::{AgentId, SessionId};
 use rmm_protocol::messages::{AgentMessage, Correlation, ServerMessage};
 use rmm_protocol::relay::{ChannelKind, ChannelParams, LegRole, RelayFrame, RelayHello, RelayOpen};
@@ -71,6 +71,8 @@ use crate::leg::{Refusal, Verdict};
 use crate::limit::TokenBucket;
 use crate::token::Grant;
 
+/// Étiquette d'une trame de contrôle (premier octet d'une [`RelayFrame`] encodée).
+const CONTROL_TAG: u8 = 1;
 /// Trames en attente vers l'agent (entrées fusionnées des spectateurs).
 const AGENT_INBOX: usize = 256;
 /// Période de surveillance des sessions (expirations).
@@ -702,6 +704,28 @@ impl Relay {
         }
     }
 
+    /// Ferme toutes les sessions (terminal, bureau, fichiers) de la machine `machine` dans
+    /// l'organisation `org` : machine désactivée ou retirée du parc. Couper le seul canal de
+    /// contrôle ne suffit pas, la jambe agent du relais est une connexion à part. Chaque jambe
+    /// reçoit une fin propre portant `reason`, et la fin de chaque session est journalisée. Rend le
+    /// nombre de sessions fermées.
+    pub fn close_machine_sessions(&self, org: &OrgId, machine: MachineId, reason: &str) -> usize {
+        let sessions: Vec<Arc<Session>> = lock(&self.inner.sessions)
+            .values()
+            .filter(|session| {
+                session.org == *org && session.machine == machine && !session.closed.is_cancelled()
+            })
+            .cloned()
+            .collect();
+        for session in &sessions {
+            session.close(reason);
+        }
+        if !sessions.is_empty() {
+            tracing::info!(%machine, count = sessions.len(), reason, "sessions de la machine fermées");
+        }
+        sessions.len()
+    }
+
     fn find(&self, org: &OrgId, session_id: SessionId) -> Result<Arc<Session>, RelayError> {
         let session = lock(&self.inner.sessions)
             .get(&session_id)
@@ -798,9 +822,10 @@ impl Relay {
         let event = match &session.transfer {
             // Un transfert = un événement : chemin, taille, empreinte, statut, durée.
             Some(transfer) => {
+                let viewer_joined = viewers_total > 0;
                 if let (Some(target), Some(extra)) = (
                     details.as_object_mut(),
-                    transfer.audit_details().as_object(),
+                    transfer.audit_details(viewer_joined).as_object(),
                 ) {
                     for (key, value) in extra {
                         target.insert(key.clone(), value.clone());
@@ -809,7 +834,7 @@ impl Relay {
                 let event = AuditEvent::new(transfer.audit_action())
                     .target("machine", session.machine)
                     .details(details);
-                if transfer.succeeded() {
+                if transfer.succeeded(viewer_joined) {
                     event
                 } else {
                     event.outcome(Outcome::Failure)
@@ -826,6 +851,22 @@ impl Relay {
             %reason,
             "session du relais terminée"
         );
+    }
+
+    /// Consentement redemandé en cours de session de bureau (ADR 0006, point 7), accepté
+    /// (`granted`) ou annoncé (`notified`) : journalisé `desktop.consent` au nom de l'agent, qui
+    /// rapporte la décision de l'utilisateur du poste. Le refus et le silence le sont déjà
+    /// (`channel.refused`, par la passerelle).
+    async fn audit_consent(&self, session: &Session, state: ConsentState) {
+        let scope = OrgScope::for_agent(session.org.clone(), session.agent);
+        let event = AuditEvent::new("desktop.consent")
+            .target("machine", session.machine)
+            .details(json!({
+                "session_id": session.id,
+                "machine_id": session.machine,
+                "state": state,
+            }));
+        self.audit_logged(&scope, event).await;
     }
 
     fn attach_agent(
@@ -950,6 +991,9 @@ impl Relay {
                                     &[kind_name(session.kind), "agent_to_viewers"],
                                     bytes.len() as u64,
                                 );
+                                if let Some(state) = consent_given(session.kind, &bytes) {
+                                    self.audit_consent(&session, state).await;
+                                }
                                 if let Some(single) = &session.to_single_viewer {
                                     // Transfert : rien ne se perd, l'agent attend le spectateur.
                                     tokio::select! {
@@ -1156,6 +1200,24 @@ fn request_keyframe(session: &Session) {
     let frame = RelayFrame::Control(DesktopControl::RequestKeyframe.to_json()).encode();
     if session.to_agent.try_send(Bytes::from(frame)).is_err() {
         tracing::debug!(session_id = %session.id, "demande d'image clé non remise");
+    }
+}
+
+/// Issue d'un consentement redemandé, si la trame (déjà admise de la jambe agent) en porte une.
+fn consent_given(kind: ChannelKind, bytes: &[u8]) -> Option<ConsentState> {
+    // Les images (la quasi-totalité des trames) ne sont pas décodées : seul un contrôle peut porter
+    // le consentement, et l'étiquette de la trame le dit sans copie.
+    if kind != ChannelKind::Desktop || bytes.first() != Some(&CONTROL_TAG) {
+        return None;
+    }
+    let Ok(RelayFrame::Control(json)) = RelayFrame::decode(bytes) else {
+        return None;
+    };
+    match DesktopControl::parse_from(&json, LegRole::Agent) {
+        Ok(DesktopControl::Consent {
+            state: state @ (ConsentState::Granted | ConsentState::Notified),
+        }) => Some(state),
+        _ => None,
     }
 }
 

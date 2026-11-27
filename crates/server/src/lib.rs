@@ -168,7 +168,7 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
             )
         }
         None => {
-            tracing::warn!("RMM_CONSOLE_JWKS_URL absent : API de la console non montée");
+            tracing::warn!("RMM_CONSOLE_API_DISABLED=true : API de la console non montée");
             None
         }
     };

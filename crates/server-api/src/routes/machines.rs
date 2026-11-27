@@ -92,7 +92,7 @@ pub(crate) async fn delete_machine(
     // Lue d'abord (organisation de la portée) : il faut l'agent pour couper sa session.
     let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
     state.db().delete_machine(&ctx.scope, machine.id).await?;
-    state.hub().disconnect(&machine.agent_id);
+    cut_off(&ctx.scope, &state, &machine, "machine retirée du parc");
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -181,10 +181,22 @@ async fn set_disabled(
     state.db().set_machine_disabled(scope, id, disabled).await?;
     let machine = state.db().get_machine(scope, id).await?;
     if disabled {
-        // La session en cours est coupée ; la poignée de main refuse ensuite la reconnexion.
-        state.hub().disconnect(&machine.agent_id);
+        cut_off(scope, state, &machine, "machine désactivée");
     }
     Ok(Json(machine.into()))
+}
+
+/// Coupe tout ce qui relie la machine au serveur : sa session de contrôle (la poignée de main
+/// refuse ensuite la reconnexion) **et** ses sessions du relais (terminal, bureau, fichiers), dont
+/// la jambe agent est une connexion distincte qui survivrait sinon à la coupure.
+///
+/// Le relais d'abord : la fin de session porte ce motif, et non la perte de la jambe agent que la
+/// coupure du canal de contrôle peut entraîner.
+fn cut_off(scope: &rmm_server_core::OrgScope, state: &ApiState, machine: &Machine, reason: &str) {
+    state
+        .relay()
+        .close_machine_sessions(scope.org_id(), machine.id, reason);
+    state.hub().disconnect(&machine.agent_id);
 }
 
 /// Range la machine dans un autre groupe de l'organisation (audité).

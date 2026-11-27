@@ -32,6 +32,14 @@ puisse pas détourner ces écritures privilégiées.
      `FilesControl::Ready { offset, size }`, les octets passent en trames `Data`, l'agent conclut par
      `Done { path, digest }` ou `Failed { error }`, et rend `FileTransferResult` sur le canal de contrôle.
      Le serveur connaît chaque transfert dès l'ordre et en reçoit l'issue : c'est là qu'il audite.
+   - **Ce que l'audit d'une récupération prouve** (correctif de fin de backlog) : `status: completed`
+     sur `file.download` est l'issue rapportée par l'**agent** (tout envoyé, empreinte calculée). Le
+     navigateur n'accuse pas réception : le serveur sait qu'il lui a transmis le fichier, pas qu'il
+     l'a reçu en entier ni enregistré. Le détail `delivery`, ajouté sans changer `status`
+     (rétrocompatible), le dit : `sent_by_server_unconfirmed` (transmis par le serveur, réception
+     par le navigateur non confirmée) ou `not_sent` (aucun navigateur n'est venu le chercher ; l'issue
+     de l'événement est alors `failure`). Un envoi (`file.upload`) n'en a pas besoin : l'agent y vérifie
+     lui-même l'empreinte du fichier reçu.
    - `FilesControl::parse_from(json, rôle)` dit qui a le droit d'émettre quoi (`Ready`, `Done`,
      `Failed` : l'agent ; `Abort` : le spectateur) ; le relais s'en sert pour filtrer.
    - Le transfert occupe une place de canal de l'agent (`MAX_CHANNELS`) et s'interrompt par

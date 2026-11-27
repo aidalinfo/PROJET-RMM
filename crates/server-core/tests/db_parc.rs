@@ -11,6 +11,7 @@ use rmm_server_core::ip::IpDecision;
 use rmm_server_core::repo::commands::{NewCommandJob, ResultStatus};
 use rmm_server_core::repo::enrollment::NewEnrollmentToken;
 use rmm_server_core::repo::groups::ConsentMode;
+use rmm_server_core::repo::inventory::SoftwareNameMatch;
 use rmm_server_core::repo::ip_allowlist::{IpEntryUpdate, NewIpEntry};
 use rmm_server_core::repo::machines::{MachineFilter, MachineStatus};
 use rmm_server_core::{AuditEvent, Error, OrgScope, Outcome, PageRequest};
@@ -259,6 +260,37 @@ async fn p4_cent_machines_filtrees_et_paginees() {
     assert_eq!(last.items.len(), 20);
     assert!(last.next_offset.is_none());
 
+    // Compteurs des groupes : 25 à l'atelier, 75 en comptabilité ; un groupe vide compte 0, et
+    // une autre organisation n'ajoute rien.
+    let empty = group(&db, &scope, "Vide").await;
+    assert_eq!(empty.machine_count, 0);
+    let other = owner(&random_org());
+    let other_group = group(&db, &other, "Atelier").await;
+    enrolled_machine(&db, &other, &other_group, "PC-AUTRE").await;
+    let counts: Vec<(String, u64)> = db
+        .list_groups(&scope, PageRequest::first(10))
+        .await
+        .expect("groupes")
+        .items
+        .into_iter()
+        .map(|g| (g.name, g.machine_count))
+        .collect();
+    assert_eq!(
+        counts,
+        [
+            ("Atelier".to_owned(), 25),
+            ("Comptabilité".to_owned(), 75),
+            ("Vide".to_owned(), 0)
+        ]
+    );
+    assert_eq!(
+        db.get_group(&scope, atelier.id)
+            .await
+            .expect("groupe")
+            .machine_count,
+        25
+    );
+
     // Un joker LIKE saisi par l'utilisateur ne vaut que pour lui-même.
     let joker = MachineFilter {
         hostname_contains: Some("%".into()),
@@ -305,6 +337,32 @@ async fn inventaire_quels_postes_ont_telle_version_de_tel_logiciel() {
         .expect("recherche");
     assert_eq!(all.items.len(), 2);
 
+    // Recherche partielle : fragment, sans distinction de casse ; les jokers de LIKE sont
+    // littéraux, et le nom exact ne trouve pas un fragment.
+    let partial = db
+        .search_software(
+            &scope,
+            "zIp",
+            SoftwareNameMatch::Contains,
+            None,
+            PageRequest::default(),
+        )
+        .await
+        .expect("recherche partielle");
+    assert_eq!(partial.items.len(), 2);
+    assert!(partial.items.iter().all(|hit| hit.name == "7-Zip"));
+    for (fragment, name_match) in [
+        ("zip", SoftwareNameMatch::Exact),
+        ("%", SoftwareNameMatch::Contains),
+        ("7_zip", SoftwareNameMatch::Contains),
+    ] {
+        let none = db
+            .search_software(&scope, fragment, name_match, None, PageRequest::default())
+            .await
+            .expect("recherche");
+        assert!(none.items.is_empty(), "{fragment} {name_match:?}");
+    }
+
     // Le nouvel inventaire remplace l'ancien.
     db.store_inventory(&scope, pc1, &inventory("PC-1", &[("Firefox", "121.0")]))
         .await
@@ -320,6 +378,36 @@ async fn inventaire_quels_postes_ont_telle_version_de_tel_logiciel() {
     let machine = db.get_machine(&scope, pc1).await.expect("machine");
     assert_eq!(machine.os_name.as_deref(), Some("Windows 11 Pro"));
     assert_eq!(machine.domain.as_deref(), Some("CLIENT"));
+    assert_eq!(
+        machine.ip_addresses,
+        ["192.168.1.20"],
+        "résumé de l'inventaire"
+    );
+    assert!(machine.logged_on_users.is_empty());
+    assert_eq!(
+        machine.capabilities, None,
+        "pas encore de connexion : inconnues"
+    );
+
+    // Résumé de l'inventaire : utilisateurs connectés sans doublon, adresses hors boucle locale.
+    let mut with_users = inventory("PC-1", &[]);
+    with_users.logged_on_users = vec![
+        "CLIENT\\alice".into(),
+        " CLIENT\\alice ".into(),
+        "bob".into(),
+    ];
+    with_users.network[0].addresses = vec![
+        "127.0.0.1".parse().expect("ip"),
+        "192.168.1.21".parse().expect("ip"),
+        "fe80::1".parse().expect("ip"),
+        "192.168.1.21".parse().expect("ip"),
+    ];
+    db.store_inventory(&scope, pc1, &with_users)
+        .await
+        .expect("inventaire 1 ter");
+    let machine = db.get_machine(&scope, pc1).await.expect("machine");
+    assert_eq!(machine.logged_on_users, ["CLIENT\\alice", "bob"]);
+    assert_eq!(machine.ip_addresses, ["192.168.1.21", "fe80::1"]);
     assert!(machine.inventory_at.is_some());
 }
 
@@ -674,13 +762,66 @@ async fn s14_liste_d_ip_par_organisation() {
         IpDecision::Denied
     );
 
+    // Modification du CIDR : validée comme à l'ajout, auditée avec l'ancien ; la décision suit.
+    assert!(matches!(
+        db.update_ip_entry(
+            &scope,
+            office.id,
+            IpEntryUpdate {
+                cidr: Some("198.51.100.1/24".into()),
+                ..IpEntryUpdate::default()
+            },
+        )
+        .await,
+        Err(Error::Invalid(_))
+    ));
+    let moved = db
+        .update_ip_entry(
+            &scope,
+            office.id,
+            IpEntryUpdate {
+                cidr: Some("203.0.113.0/24".into()),
+                ..IpEntryUpdate::default()
+            },
+        )
+        .await
+        .expect("nouveau CIDR");
+    assert_eq!(moved.cidr.to_string(), "203.0.113.0/24");
+    assert_eq!(
+        db.check_operator_ip(&scope, ip("203.0.113.7"))
+            .await
+            .expect("ip"),
+        IpDecision::Allowed
+    );
+    let changed = db
+        .list_audit(&scope, PageRequest::default())
+        .await
+        .expect("audit")
+        .items
+        .into_iter()
+        .find(|e| e.action == "ip_allowlist.update")
+        .expect("modification auditée");
+    assert_eq!(changed.details["previous_cidr"], "198.51.100.0/24");
+    assert_eq!(changed.details["cidr"], "203.0.113.0/24");
+    assert_eq!(changed.details["catch_all"], false);
+    db.update_ip_entry(
+        &scope,
+        office.id,
+        IpEntryUpdate {
+            cidr: Some("198.51.100.0/24".into()),
+            ..IpEntryUpdate::default()
+        },
+    )
+    .await
+    .expect("CIDR d'origine");
+
     // Expiration : une liste dont toutes les entrées ont expiré ferme la console.
     db.update_ip_entry(
         &scope,
         office.id,
         IpEntryUpdate {
-            label: None,
             expires_at: Some(Some(OffsetDateTime::now_utc() - Duration::minutes(1))),
+            ..IpEntryUpdate::default()
         },
     )
     .await

@@ -1,5 +1,9 @@
 //! Journal d'audit (S8, C5).
 //!
+//! Deux journaux : celui de chaque **organisation** (`rmm.audit_log`, cloisonné, lu au travers d'une
+//! [`OrgScope`]) et celui de l'**instance** (`rmm.instance_audit_log`) pour les actions de compte et
+//! d'instance qui n'ont pas d'organisation, lu seulement par un [`InstanceAuditor`] (ADR 0011).
+//!
 //! Une écriture sensible enregistre son entrée **dans la même transaction** que l'action (voir
 //! `WriteTx::commit`) : pas d'action sans trace, pas de trace d'une action annulée. Les lectures
 //! sensibles (journal *Security*, ouverture d'une prise en main) et les refus s'enregistrent par
@@ -16,7 +20,7 @@ use time::OffsetDateTime;
 use crate::db::Database;
 use crate::error::{Result, unexpected};
 use crate::page::{Page, PageRequest};
-use crate::scope::{OrgId, OrgScope};
+use crate::scope::{Actor, GlobalRole, OrgId, OrgScope};
 
 /// Issue d'une action journalisée.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -244,21 +248,171 @@ impl Database {
         Ok(page.into_page(entries))
     }
 
-    /// Supprime, toutes organisations confondues, les entrées plus vieilles que la rétention
-    /// (`RMM_AUDIT_RETENTION_DAYS`). Maintenance système : elle ne rend aucune donnée. Rend le nombre
-    /// d'entrées supprimées.
+    /// Supprime, toutes organisations confondues et dans le journal de l'instance, les entrées plus
+    /// vieilles que la rétention (`RMM_AUDIT_RETENTION_DAYS`). Maintenance système : elle ne rend
+    /// aucune donnée. Rend le nombre d'entrées supprimées.
     pub async fn purge_audit_older_than(&self, retention_days: u32) -> Result<u64> {
-        let done = sqlx::query(
+        let days = i32::try_from(retention_days).unwrap_or(i32::MAX);
+        let mut deleted = 0;
+        for statement in [
             "DELETE FROM rmm.audit_log WHERE occurred_at < now() - make_interval(days => $1)",
+            "DELETE FROM rmm.instance_audit_log \
+             WHERE occurred_at < now() - make_interval(days => $1)",
+        ] {
+            let done = sqlx::query(statement)
+                .bind(days)
+                .execute(self.pool())
+                .await?;
+            deleted += done.rows_affected();
+        }
+        tracing::info!(retention_days, deleted, "purge du journal d'audit");
+        Ok(deleted)
+    }
+
+    /// Journalise une action de compte ou d'instance, **hors de toute organisation** (connexion,
+    /// mot de passe, administration des utilisateurs…). Une action dans une organisation va dans
+    /// le journal de celle-ci ([`Database::record_audit`]), jamais ici.
+    pub async fn record_instance_audit(
+        &self,
+        actor: &Actor,
+        source_ip: Option<IpAddr>,
+        event: AuditEvent,
+    ) -> Result<()> {
+        sqlx::query(
+            "INSERT INTO rmm.instance_audit_log \
+             (actor_kind, actor_id, action, target_kind, target_id, outcome, source_ip, details) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7::inet, $8)",
         )
-        .bind(i32::try_from(retention_days).unwrap_or(i32::MAX))
+        .bind(actor.kind())
+        .bind(actor.id())
+        .bind(event.action)
+        .bind(event.target_kind)
+        .bind(event.target_id.as_deref())
+        .bind(event.outcome.as_str())
+        .bind(source_ip.map(|ip| ip.to_string()))
+        .bind(&event.details)
         .execute(self.pool())
         .await?;
-        tracing::info!(
-            retention_days,
-            deleted = done.rows_affected(),
-            "purge du journal d'audit"
-        );
-        Ok(done.rows_affected())
+        Ok(())
+    }
+
+    /// Journal de l'instance, filtré, du plus récent au plus ancien. Réservé à l'[`InstanceAuditor`]
+    /// : aucune [`OrgScope`] n'y mène.
+    pub async fn list_instance_audit(
+        &self,
+        _auditor: &InstanceAuditor,
+        filter: &AuditFilter,
+        page: PageRequest,
+    ) -> Result<Page<InstanceAuditEntry>> {
+        let action_prefix = filter
+            .action
+            .as_deref()
+            .filter(|a| a.ends_with('.'))
+            .map(|a| format!("{}%", crate::repo::machines::like_escape(a)));
+        let action_exact = filter.action.as_deref().filter(|a| !a.ends_with('.'));
+        let rows: Vec<InstanceAuditRow> = sqlx::query_as(
+            "SELECT id, occurred_at, actor_kind, actor_id, action, target_kind, target_id, \
+             outcome, host(source_ip) AS source_ip, details \
+             FROM rmm.instance_audit_log WHERE true \
+             AND ($1::text IS NULL OR action = $1) \
+             AND ($2::text IS NULL OR action LIKE $2 ESCAPE '\\') \
+             AND ($3::text IS NULL OR actor_id = $3) \
+             AND ($4::text IS NULL OR target_kind = $4) \
+             AND ($5::text IS NULL OR target_id = $5) \
+             AND ($6::text IS NULL OR outcome = $6) \
+             AND ($7::timestamptz IS NULL OR occurred_at >= $7) \
+             AND ($8::timestamptz IS NULL OR occurred_at < $8) \
+             ORDER BY occurred_at DESC, id DESC LIMIT $9 OFFSET $10",
+        )
+        .bind(action_exact)
+        .bind(action_prefix)
+        .bind(filter.actor_id.as_deref())
+        .bind(filter.target_kind.as_deref())
+        .bind(filter.target_id.as_deref())
+        .bind(filter.outcome.map(Outcome::as_str))
+        .bind(filter.since)
+        .bind(filter.until)
+        .bind(page.sql_limit())
+        .bind(page.sql_offset())
+        .fetch_all(self.pool())
+        .await?;
+        let entries = rows
+            .into_iter()
+            .map(InstanceAuditEntry::try_from)
+            .collect::<Result<Vec<_>>>()?;
+        Ok(page.into_page(entries))
+    }
+}
+
+/// Droit de lire le journal de l'instance : l'administrateur de l'instance (rôle global, vérifié
+/// par la couche API à partir du jeton) ou le système. Ne se construit à partir d'aucune portée
+/// d'organisation : un rôle d'organisation, propriétaire compris, n'y donne pas accès.
+#[derive(Debug, Clone)]
+pub struct InstanceAuditor(());
+
+impl InstanceAuditor {
+    /// Administrateur de l'instance, d'après le rôle global d'un jeton **déjà vérifié**.
+    pub fn from_verified_global_role(role: GlobalRole) -> Option<Self> {
+        (role == GlobalRole::Admin).then_some(Self(()))
+    }
+
+    /// Lecture par le système ou la CLI exécutée sur le serveur (jamais pour une requête réseau).
+    pub fn system() -> Self {
+        Self(())
+    }
+}
+
+/// Entrée lue dans le journal de l'instance (sans organisation).
+#[derive(Debug, Clone, PartialEq)]
+pub struct InstanceAuditEntry {
+    pub id: i64,
+    pub occurred_at: OffsetDateTime,
+    /// `user`, `system` ou `agent`.
+    pub actor_kind: String,
+    pub actor_id: String,
+    pub action: String,
+    pub target_kind: Option<String>,
+    pub target_id: Option<String>,
+    pub outcome: Outcome,
+    pub source_ip: Option<IpAddr>,
+    pub details: Value,
+}
+
+#[derive(sqlx::FromRow)]
+struct InstanceAuditRow {
+    id: i64,
+    occurred_at: OffsetDateTime,
+    actor_kind: String,
+    actor_id: String,
+    action: String,
+    target_kind: Option<String>,
+    target_id: Option<String>,
+    outcome: String,
+    source_ip: Option<String>,
+    details: Value,
+}
+
+impl TryFrom<InstanceAuditRow> for InstanceAuditEntry {
+    type Error = crate::Error;
+
+    fn try_from(row: InstanceAuditRow) -> Result<Self> {
+        let source_ip = row
+            .source_ip
+            .map(|ip| {
+                IpAddr::from_str(&ip).map_err(|_| unexpected("instance_audit_log.source_ip", &ip))
+            })
+            .transpose()?;
+        Ok(Self {
+            id: row.id,
+            occurred_at: row.occurred_at,
+            actor_kind: row.actor_kind,
+            actor_id: row.actor_id,
+            action: row.action,
+            target_kind: row.target_kind,
+            target_id: row.target_id,
+            outcome: Outcome::parse(&row.outcome)?,
+            source_ip,
+            details: row.details,
+        })
     }
 }

@@ -102,8 +102,36 @@ async fn lot2_c5_une_machine_hors_ligne_est_signalee_et_rien_n_est_mis_en_file()
         let status = result["status"].as_str().expect("statut");
         if machine == f.machine.id.to_string() {
             assert_eq!(status, "pending");
+            assert_eq!(
+                result["hostname"], "PC-EN-LIGNE",
+                "nom d'hôte dans le résultat"
+            );
         } else {
             assert_eq!(status, "offline", "{machine}");
+            assert!(result["hostname"].is_string(), "{result}");
+        }
+    }
+
+    // Filtre par machine : l'exécution apparaît pour une machine visée, pas pour une autre de
+    // l'organisation qu'elle ne vise pas, ni pour une machine d'une autre organisation.
+    let untouched = enroll(&app, &f.scope, &f.group, &["PC-HORS-ORDRE".to_owned()])
+        .await
+        .pop()
+        .expect("machine");
+    let foreign = fleet(&app, "PC-AUTRE-ORG").await;
+    for (machine, expected) in [
+        (off_db.id.0, 1),
+        (untouched.id.0, 0),
+        (foreign.machine.id.0, 0),
+    ] {
+        let list = app
+            .get(&format!("/executions?machine_id={machine}"), &token)
+            .await;
+        list.expect(StatusCode::OK);
+        let items = list.json()["items"].as_array().expect("items").clone();
+        assert_eq!(items.len(), expected, "{machine}");
+        if expected == 1 {
+            assert_eq!(items[0]["id"], job);
         }
     }
 

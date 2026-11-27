@@ -13,7 +13,8 @@
 //! | `RMM_AGENT_HANDSHAKE_TIMEOUT_SECS` | `15` | délai maximal d'une poignée de main |
 //! | `RMM_AGENT_MAX_CONCURRENT_HANDSHAKES` | `32` | poignées de main menées en parallèle |
 //! | `RMM_LOG` | `info` | niveau des journaux (syntaxe `EnvFilter`) |
-//! | `RMM_CONSOLE_JWKS_URL` | vide | JWKS de la console (`https://<console>/api/auth/jwks`) ; vide : API de la console non montée |
+//! | `RMM_CONSOLE_JWKS_URL` | **obligatoire** sauf API désactivée | JWKS de la console (`https://<console>/api/auth/jwks`) ; absent : démarrage refusé |
+//! | `RMM_CONSOLE_API_DISABLED` | `false` | `true` : API de la console volontairement non montée (instance sans console) ; exclut `RMM_CONSOLE_JWKS_URL` |
 //! | `RMM_JWT_ISSUER` | obligatoire avec le JWKS | `iss` attendu, égal au `jwt.issuer` de la console |
 //! | `RMM_JWT_AUDIENCE` | `rmm-server` | `aud` attendu, égal au `jwt.audience` de la console |
 //! | `RMM_AGENT_PUBLIC_URL` | vide | URL du plan agent donnée à l'installation (ex. `wss://agents.exemple.fr`) |
@@ -67,7 +68,7 @@ pub struct AppConfig {
     pub gateway: GatewayConfig,
     /// Filtre des journaux (syntaxe `EnvFilter`).
     pub log: String,
-    /// API de la console ; absente si aucun JWKS n'est configuré.
+    /// API de la console ; absente seulement si `RMM_CONSOLE_API_DISABLED=true`.
     pub api: Option<ApiSettings>,
     pub packages: PackagesSettings,
     pub scheduler: SchedulerConfig,
@@ -97,11 +98,41 @@ pub struct ApiSettings {
     pub agent_public_url: Option<String>,
 }
 
+/// Motif du refus de démarrer sans JWKS : il dit quoi faire.
+const JWKS_REQUIRED: &str = "obligatoire (JWKS de la console, ex. http://console:3000/api/auth/jwks) ; RMM_CONSOLE_API_DISABLED=true pour une instance sans API de la console";
+
+/// Réglages de l'API de la console. Sans `RMM_CONSOLE_JWKS_URL`, le démarrage est refusé : un
+/// serveur sans API passerait inaperçu (sondes vertes, console en erreur). Seul
+/// `RMM_CONSOLE_API_DISABLED=true` l'autorise, et il exclut un JWKS (configuration contradictoire).
 fn api_from_lookup(
     lookup: &impl Fn(&str) -> Option<String>,
 ) -> Result<Option<ApiSettings>, AppConfigError> {
-    let Some(jwks_url) = value(lookup, "RMM_CONSOLE_JWKS_URL") else {
-        return Ok(None);
+    let disabled = match value(lookup, "RMM_CONSOLE_API_DISABLED").as_deref() {
+        None | Some("false" | "0") => false,
+        Some("true" | "1") => true,
+        Some(_) => {
+            return Err(AppConfigError::Invalid {
+                name: "RMM_CONSOLE_API_DISABLED",
+                reason: "true ou false attendu".into(),
+            });
+        }
+    };
+    let jwks_url = value(lookup, "RMM_CONSOLE_JWKS_URL");
+    let jwks_url = match (jwks_url, disabled) {
+        (None, true) => return Ok(None),
+        (Some(_), true) => {
+            return Err(AppConfigError::Invalid {
+                name: "RMM_CONSOLE_API_DISABLED",
+                reason: "incompatible avec RMM_CONSOLE_JWKS_URL : retirer l'une des deux".into(),
+            });
+        }
+        (None, false) => {
+            return Err(AppConfigError::Invalid {
+                name: "RMM_CONSOLE_JWKS_URL",
+                reason: JWKS_REQUIRED.into(),
+            });
+        }
+        (Some(url), false) => url,
     };
     if !(jwks_url.starts_with("https://") || jwks_url.starts_with("http://")) {
         return Err(AppConfigError::Invalid {
@@ -336,12 +367,65 @@ mod tests {
 
     const URL: &str = "postgres://rmm:secret-de-test@db:5432/rmm";
 
-    fn config(vars: &[(&str, &str)]) -> Result<AppConfig, AppConfigError> {
+    /// Configuration lue telle quelle, sans complément.
+    fn raw_config(vars: &[(&str, &str)]) -> Result<AppConfig, AppConfigError> {
         let map: HashMap<String, String> = vars
             .iter()
             .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
             .collect();
         AppConfig::from_lookup(|name| map.get(name).cloned())
+    }
+
+    /// Configuration de test : sans JWKS donné, l'API est explicitement désactivée (sinon le
+    /// démarrage est refusé, cf. `sans_jwks_le_demarrage_est_refuse_sauf_api_desactivee`).
+    fn config(vars: &[(&str, &str)]) -> Result<AppConfig, AppConfigError> {
+        let mut all = vars.to_vec();
+        if !vars.iter().any(|(k, _)| *k == "RMM_CONSOLE_JWKS_URL") {
+            all.push(("RMM_CONSOLE_API_DISABLED", "true"));
+        }
+        raw_config(&all)
+    }
+
+    #[test]
+    fn sans_jwks_le_demarrage_est_refuse_sauf_api_desactivee() {
+        let err = raw_config(&[("DATABASE_URL", URL)]).expect_err("refus sans JWKS");
+        assert!(
+            matches!(
+                err,
+                AppConfigError::Invalid {
+                    name: "RMM_CONSOLE_JWKS_URL",
+                    ..
+                }
+            ),
+            "{err}"
+        );
+        assert!(
+            err.to_string().contains("RMM_CONSOLE_API_DISABLED"),
+            "{err}"
+        );
+
+        for yes in ["true", "1"] {
+            let cfg = raw_config(&[("DATABASE_URL", URL), ("RMM_CONSOLE_API_DISABLED", yes)])
+                .expect("API désactivée explicitement");
+            assert_eq!(cfg.api, None);
+        }
+        for no in ["false", "0"] {
+            assert!(
+                raw_config(&[("DATABASE_URL", URL), ("RMM_CONSOLE_API_DISABLED", no)]).is_err(),
+                "{no} : JWKS toujours exigé"
+            );
+        }
+        assert!(raw_config(&[("DATABASE_URL", URL), ("RMM_CONSOLE_API_DISABLED", "oui")]).is_err());
+        let both = raw_config(&[
+            ("DATABASE_URL", URL),
+            ("RMM_CONSOLE_API_DISABLED", "true"),
+            (
+                "RMM_CONSOLE_JWKS_URL",
+                "https://console.example/api/auth/jwks",
+            ),
+            ("RMM_JWT_ISSUER", "https://console.example"),
+        ]);
+        assert!(both.is_err(), "configuration contradictoire refusée");
     }
 
     #[test]

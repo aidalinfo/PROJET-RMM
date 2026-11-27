@@ -110,6 +110,8 @@ pub struct CreatedJob {
 pub struct CommandResult {
     pub job_id: JobId,
     pub machine_id: MachineId,
+    /// Nom d'hôte actuel de la machine (même organisation).
+    pub hostname: Option<String>,
     pub status: ResultStatus,
     pub exit_code: Option<i32>,
     pub failure_reason: Option<String>,
@@ -156,6 +158,7 @@ impl TryFrom<JobRow> for CommandJob {
 struct ResultRow {
     job_id: Uuid,
     machine_id: Uuid,
+    hostname: Option<String>,
     status: String,
     exit_code: Option<i32>,
     failure_reason: Option<String>,
@@ -174,6 +177,7 @@ impl TryFrom<ResultRow> for CommandResult {
         Ok(Self {
             job_id: JobId(row.job_id),
             machine_id: MachineId(row.machine_id),
+            hostname: row.hostname,
             status: ResultStatus::parse(&row.status)?,
             exit_code: row.exit_code,
             failure_reason: row.failure_reason,
@@ -189,8 +193,12 @@ impl TryFrom<ResultRow> for CommandResult {
 
 const JOB_COLUMNS: &str =
     "id, author, shell, context, script, script_id, timeout_secs, max_output_bytes, created_at";
-const RESULT_COLUMNS: &str = "job_id, machine_id, status, exit_code, failure_reason, started_at, \
-     finished_at, duration_ms, stdout, stderr, output_truncated";
+const RESULT_COLUMNS: &str = "job_id, machine_id, \
+     (SELECT m.hostname FROM rmm.machines m \
+      WHERE m.organization_id = command_results.organization_id \
+      AND m.id = command_results.machine_id) AS hostname, \
+     status, exit_code, failure_reason, started_at, finished_at, duration_ms, stdout, stderr, \
+     output_truncated";
 
 /// Condition SQL : le paramètre `$n` (clé de l'agent, ou NULL) désigne la machine du résultat `r`.
 fn agent_guard(n: u8) -> String {
@@ -329,13 +337,28 @@ impl Database {
         scope: &OrgScope,
         page: PageRequest,
     ) -> Result<Page<CommandJob>> {
+        self.list_command_jobs_for(scope, None, page).await
+    }
+
+    /// Ordres de l'organisation, du plus récent au plus ancien ; avec `machine`, seulement ceux qui
+    /// visent cette machine (une machine d'une autre organisation n'en vise aucun).
+    pub async fn list_command_jobs_for(
+        &self,
+        scope: &OrgScope,
+        machine: Option<MachineId>,
+        page: PageRequest,
+    ) -> Result<Page<CommandJob>> {
         let rows: Vec<JobRow> = sqlx::query_as(&format!(
-            "SELECT {JOB_COLUMNS} FROM rmm.command_jobs WHERE organization_id = $1 \
+            "SELECT {JOB_COLUMNS} FROM rmm.command_jobs j WHERE organization_id = $1 \
+             AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM rmm.command_results r \
+                  WHERE r.organization_id = j.organization_id AND r.job_id = j.id \
+                  AND r.machine_id = $4)) \
              ORDER BY created_at DESC, id LIMIT $2 OFFSET $3"
         ))
         .bind(scope.org_id().as_str())
         .bind(page.sql_limit())
         .bind(page.sql_offset())
+        .bind(machine.map(|m| m.0))
         .fetch_all(self.pool())
         .await?;
         let jobs = rows

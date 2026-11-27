@@ -93,14 +93,19 @@ pub(crate) async fn get_ip_entry(
     Ok(Json(entry.into()))
 }
 
-/// Modifie le libellé ou l'expiration d'une entrée (audité).
+/// Modifie le CIDR, le libellé ou l'expiration d'une entrée (audité, avec l'ancien CIDR).
 #[utoipa::path(
     patch,
     path = "/ip-allowlist/{id}",
     tag = "liste d'IP",
     params(("id" = Uuid, Path)),
     request_body = IpEntryPatchDto,
-    responses((status = 200, body = IpEntryDto), (status = 404, body = ErrorBody))
+    responses(
+        (status = 200, body = IpEntryDto),
+        (status = 400, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+        (status = 409, body = ErrorBody)
+    )
 )]
 pub(crate) async fn update_ip_entry(
     Need(ctx, _): Need<need::ManageIpAllowlist>,
@@ -119,6 +124,7 @@ pub(crate) async fn update_ip_entry(
         (false, None) => None,
     };
     let update = IpEntryUpdate {
+        cidr: body.cidr,
         label: body.label,
         expires_at,
     };

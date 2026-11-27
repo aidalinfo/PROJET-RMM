@@ -104,6 +104,103 @@ async fn la_purge_respecte_la_retention() {
     assert_eq!(actions, vec!["test.recent"]);
 }
 
+/// ADR 0011 : une action de compte (sans organisation) est journalisée dans le journal de
+/// l'instance, lu seulement par l'administrateur de l'instance ; aucune organisation ne la voit,
+/// le journal est en ajout seul et la purge de rétention le couvre.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_action_de_compte_va_au_journal_de_l_instance_et_dans_aucune_organisation() {
+    use crate::{Actor, AuditFilter, GlobalRole, InstanceAuditor, Outcome};
+
+    let db = database().await;
+    let user = format!("user_{}", Uuid::new_v4().simple());
+    let actor = Actor::User(UserId::new(user.clone()).expect("user"));
+    db.record_instance_audit(
+        &actor,
+        Some("198.51.100.4".parse().expect("ip")),
+        AuditEvent::new("auth.sign-in")
+            .target("user", &user)
+            .outcome(Outcome::Failure)
+            .details(serde_json::json!({ "error": "INVALID_EMAIL_OR_PASSWORD" })),
+    )
+    .await
+    .expect("audit de l'instance");
+
+    assert!(
+        InstanceAuditor::from_verified_global_role(GlobalRole::User).is_none(),
+        "un utilisateur sans rôle global n'y a pas accès"
+    );
+    let auditor =
+        InstanceAuditor::from_verified_global_role(GlobalRole::Admin).expect("administrateur");
+    let filter = AuditFilter {
+        actor_id: Some(user.clone()),
+        ..AuditFilter::default()
+    };
+    let entries = db
+        .list_instance_audit(&auditor, &filter, PageRequest::default())
+        .await
+        .expect("lecture");
+    assert_eq!(entries.items.len(), 1);
+    let entry = &entries.items[0];
+    assert_eq!(entry.action, "auth.sign-in");
+    assert_eq!(entry.actor_kind, "user");
+    assert_eq!(entry.outcome, Outcome::Failure);
+    assert_eq!(entry.target_id.as_deref(), Some(user.as_str()));
+    assert_eq!(
+        entry.source_ip.map(|ip| ip.to_string()).as_deref(),
+        Some("198.51.100.4")
+    );
+    let family = AuditFilter {
+        action: Some("auth.".into()),
+        actor_id: Some(user.clone()),
+        ..AuditFilter::default()
+    };
+    assert_eq!(
+        db.list_instance_audit(&auditor, &family, PageRequest::default())
+            .await
+            .expect("famille")
+            .items
+            .len(),
+        1
+    );
+
+    // Aucune organisation ne la voit, pas même par l'acteur.
+    let scope = owner();
+    let in_org = db
+        .list_audit_filtered(&scope, &filter, PageRequest::default())
+        .await
+        .expect("journal d'organisation");
+    assert!(in_org.items.is_empty());
+
+    // Ajout seul.
+    let refused =
+        sqlx::query("UPDATE rmm.instance_audit_log SET action = 'falsifié' WHERE actor_id = $1")
+            .bind(&user)
+            .execute(db.pool())
+            .await;
+    assert!(
+        refused.is_err(),
+        "la modification d'une entrée doit échouer"
+    );
+
+    // Rétention.
+    sqlx::query(
+        "INSERT INTO rmm.instance_audit_log (occurred_at, actor_kind, actor_id, action, outcome) \
+         VALUES (now() - interval '400 days', 'user', $1, 'test.ancien', 'success')",
+    )
+    .bind(&user)
+    .execute(db.pool())
+    .await
+    .expect("entrée ancienne");
+    db.purge_audit_older_than(365).await.expect("purge");
+    let kept = db
+        .list_instance_audit(&auditor, &filter, PageRequest::default())
+        .await
+        .expect("lecture");
+    let actions: Vec<&str> = kept.items.iter().map(|e| e.action.as_str()).collect();
+    assert_eq!(actions, vec!["auth.sign-in"]);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
 async fn s11_le_jeton_est_stocke_hache() {

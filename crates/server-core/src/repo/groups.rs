@@ -50,6 +50,8 @@ pub struct MachineGroup {
     pub name: String,
     pub consent_mode: ConsentMode,
     pub created_at: OffsetDateTime,
+    /// Machines rangées dans le groupe, désactivées comprises.
+    pub machine_count: u64,
 }
 
 #[derive(sqlx::FromRow)]
@@ -58,6 +60,7 @@ struct GroupRow {
     name: String,
     consent_mode: String,
     created_at: OffsetDateTime,
+    machine_count: i64,
 }
 
 impl TryFrom<GroupRow> for MachineGroup {
@@ -69,6 +72,7 @@ impl TryFrom<GroupRow> for MachineGroup {
             name: row.name,
             consent_mode: ConsentMode::parse(&row.consent_mode)?,
             created_at: row.created_at,
+            machine_count: u64::try_from(row.machine_count).unwrap_or(0),
         })
     }
 }
@@ -80,7 +84,12 @@ pub struct GroupUpdate {
     pub consent_mode: Option<ConsentMode>,
 }
 
-const COLUMNS: &str = "id, name, consent_mode, created_at";
+/// Colonnes d'un groupe, avec le nombre de ses machines (même organisation : la clé étrangère
+/// composite des machines l'impose).
+const COLUMNS: &str = "id, name, consent_mode, created_at, \
+     (SELECT count(*) FROM rmm.machines m \
+      WHERE m.organization_id = machine_groups.organization_id \
+      AND m.group_id = machine_groups.id) AS machine_count";
 
 impl Database {
     pub async fn create_group(

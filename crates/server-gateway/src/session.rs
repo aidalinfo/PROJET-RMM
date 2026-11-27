@@ -24,7 +24,7 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use rmm_protocol::codec;
-use rmm_protocol::handshake::OsFamily;
+use rmm_protocol::handshake::{AgentCapability, OsFamily};
 use rmm_protocol::ids::AgentId;
 use rmm_protocol::messages::{AgentMessage, Correlation, ServerMessage};
 use rmm_protocol::update::UpdateState;
@@ -56,7 +56,12 @@ const WRITE_QUEUE: usize = 64;
 /// Écriture confiée à l'enregistreur de la session.
 #[derive(Debug)]
 enum Write {
-    /// État de la machine (et version de l'agent, à l'ouverture).
+    /// Ouverture : en ligne, avec la version et les fonctions annoncées par l'agent.
+    Connected {
+        agent_version: String,
+        capabilities: Vec<AgentCapability>,
+    },
+    /// État de la machine.
     Status(MachineStatus, Option<String>),
     /// Message de l'agent : enregistré, remis à la requête qui l'attend, puis diffusé.
     Message(AgentMessage),
@@ -250,7 +255,10 @@ where
     );
     let (writes, queued) = mpsc::channel(WRITE_QUEUE);
     // File neuve : la place est libre, l'état « en ligne » est la première écriture.
-    let online = Write::Status(MachineStatus::Online, Some(info.agent_version.clone()));
+    let online = Write::Connected {
+        agent_version: info.agent_version.clone(),
+        capabilities: info.capabilities.clone(),
+    };
     if let Err(error) = writes.try_send(online) {
         tracing::warn!(agent_id = %agent_id, %error, "état « en ligne » non mis en file");
     }
@@ -395,6 +403,19 @@ impl Session<'_> {
         }
     }
 
+    /// En ligne, avec ce que l'agent annonce de lui (version, fonctions) : la console sait ainsi,
+    /// par exemple, si le bureau distant est pris en charge.
+    async fn set_connected(&self, agent_version: &str, capabilities: &[AgentCapability]) {
+        if let Err(error) = self
+            .ctx
+            .db
+            .set_machine_connected(&self.scope, self.machine, agent_version, capabilities)
+            .await
+        {
+            tracing::warn!(agent_id = %self.agent, %error, "connexion de la machine non enregistrée");
+        }
+    }
+
     async fn set_status(&self, status: MachineStatus, agent_version: Option<&str>) {
         if let Err(error) = self
             .ctx
@@ -438,6 +459,10 @@ impl Session<'_> {
     async fn record(&self, mut queued: mpsc::Receiver<Write>, pending: &hub::PendingMap) {
         while let Some(write) = queued.recv().await {
             match write {
+                Write::Connected {
+                    agent_version,
+                    capabilities,
+                } => self.set_connected(&agent_version, &capabilities).await,
                 Write::Status(status, version) => self.set_status(status, version.as_deref()).await,
                 Write::Message(message) => self.on_message(message, pending).await,
             }

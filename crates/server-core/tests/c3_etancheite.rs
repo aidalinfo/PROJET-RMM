@@ -27,6 +27,7 @@ use rmm_server_core::repo::deployments::{
 };
 use rmm_server_core::repo::enrollment::NewEnrollmentToken;
 use rmm_server_core::repo::groups::{ConsentMode, GroupUpdate};
+use rmm_server_core::repo::inventory::SoftwareNameMatch;
 use rmm_server_core::repo::ip_allowlist::{IpEntryUpdate, NewIpEntry};
 use rmm_server_core::repo::machines::{MachineFilter, MachineStatus};
 use rmm_server_core::repo::maintenance::{
@@ -65,10 +66,14 @@ const C3_TABLES: [&str; 19] = [
     "scripts",
 ];
 
-/// Tables du schéma `rmm` sans `organization_id`, par construction : catalogue de l'instance.
+/// Tables du schéma `rmm` sans `organization_id`, par construction : ressources de l'instance.
 /// - `agent_releases` : versions d'agent publiées (mécanisme 7), les mêmes binaires pour toutes les
 ///   organisations ; publication et retrait réservés à l'administrateur de l'instance.
-const INSTANCE_TABLES: [&str; 1] = ["agent_releases"];
+/// - `instance_audit_log` : journal des actions de compte et d'instance, sans organisation
+///   (ADR 0011) ; aucune lecture par une portée d'organisation (`Database::list_instance_audit`
+///   exige un `InstanceAuditor`), lecture HTTP réservée à l'administrateur de l'instance
+///   (`GET /instance/audit` : `crates/server-api/tests/roles.rs` et `c3_http.rs`).
+const INSTANCE_TABLES: [&str; 2] = ["agent_releases", "instance_audit_log"];
 
 fn page() -> PageRequest {
     PageRequest::first(200)
@@ -255,6 +260,14 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
             .items
             .is_empty()
     );
+    // Recherche partielle : un fragment du nom du logiciel de B ne le révèle pas à A.
+    assert!(
+        db.search_software(&a, "ciel", SoftwareNameMatch::Contains, None, page())
+            .await
+            .expect("recherche partielle")
+            .items
+            .is_empty()
+    );
     covered.insert("machine_software");
 
     // --- enrollment_tokens
@@ -411,6 +424,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
             &a,
             ip_b.id,
             IpEntryUpdate {
+                cidr: Some("0.0.0.0/0".into()),
                 label: Some("piraté".into()),
                 expires_at: Some(Some(now)),
             },

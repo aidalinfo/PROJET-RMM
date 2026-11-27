@@ -499,6 +499,28 @@ export interface paths {
         patch: operations["update_group"];
         trace?: never;
     };
+    "/instance/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Journal de l'**instance** : actions de compte (connexion, double authentification, mot de
+         *     passe) et d'administration de l'instance, sans organisation. Réservé à l'administrateur de
+         *     l'instance (rôle global) ; tout rôle d'organisation, propriétaire compris, reçoit 403 (refus
+         *     audité dans son organisation).
+         */
+        get: operations["list_instance_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ip-allowlist": {
         parameters: {
             query?: never;
@@ -532,7 +554,7 @@ export interface paths {
         delete: operations["delete_ip_entry"];
         options?: never;
         head?: never;
-        /** Modifie le libellé ou l'expiration d'une entrée (audité). */
+        /** Modifie le CIDR, le libellé ou l'expiration d'une entrée (audité, avec l'ancien CIDR). */
         patch: operations["update_ip_entry"];
         trace?: never;
     };
@@ -1034,7 +1056,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Machines de l'organisation qui ont le logiciel `name` (en version `version` si donnée). */
+        /**
+         * Machines de l'organisation qui ont le logiciel `name` (en version `version` si donnée) ; avec
+         *     `partial=true`, celles dont un logiciel contient `name` dans son nom.
+         */
         get: operations["search_software"];
         put?: never;
         post?: never;
@@ -1110,6 +1135,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description Fonction que l'agent annonce savoir rendre sur ce poste (poignée de main).
+         * @enum {string}
+         */
+        AgentCapabilityDto: "inventory" | "command" | "terminal" | "event_log" | "packages" | "windows_update" | "files" | "desktop" | "self_update";
         /** @description Version d'agent publiée pour un système et une architecture. */
         AgentReleaseDto: {
             arch: components["schemas"]["ArchDto"];
@@ -1586,6 +1616,8 @@ export interface components {
             failure_reason?: string | null;
             /** Format: date-time */
             finished_at?: string | null;
+            /** @description Nom d'hôte actuel de la machine ; absent si elle a été retirée du parc. */
+            hostname?: string | null;
             /** Format: uuid */
             machine_id: string;
             output_truncated: boolean;
@@ -1677,6 +1709,11 @@ export interface components {
             created_at: string;
             /** Format: uuid */
             id: string;
+            /**
+             * Format: int64
+             * @description Machines rangées dans le groupe, désactivées comprises.
+             */
+            machine_count: number;
             name: string;
         };
         GroupPageDto: {
@@ -1766,6 +1803,8 @@ export interface components {
          *     l'expiration.
          */
         IpEntryPatchDto: {
+            /** @description Nouveau CIDR (même validation qu'à l'ajout) ; l'audit garde l'ancien. */
+            cidr?: string | null;
             clear_expiration?: boolean;
             /** Format: date-time */
             expires_at?: string | null;
@@ -1777,6 +1816,12 @@ export interface components {
             agent_id: string;
             agent_version: string;
             arch?: null | components["schemas"]["ArchDto"];
+            /**
+             * @description Fonctions annoncées par l'agent à sa dernière connexion (`desktop` : bureau distant pris en
+             *     charge). `null` : inconnues, l'agent ne s'est pas reconnecté depuis que le serveur les
+             *     retient ; ne rien proposer qu'il n'annonce pas.
+             */
+            capabilities?: components["schemas"]["AgentCapabilityDto"][] | null;
             /**
              * Format: date-time
              * @description Présente si la machine est désactivée (l'agent est refusé à sa connexion).
@@ -1792,8 +1837,12 @@ export interface components {
             id: string;
             /** Format: date-time */
             inventory_at?: string | null;
+            /** @description Adresses IP des interfaces du poste (hors boucle locale), d'après le dernier inventaire. */
+            ip_addresses: string[];
             /** Format: date-time */
             last_seen_at?: string | null;
+            /** @description Utilisateurs connectés au poste, d'après le dernier inventaire. */
+            logged_on_users: string[];
             os_build?: string | null;
             os_family?: null | components["schemas"]["OsFamilyDto"];
             os_name?: string | null;
@@ -3209,6 +3258,8 @@ export interface operations {
     list_executions: {
         parameters: {
             query?: {
+                /** @description Seulement les exécutions qui visent cette machine. */
+                machine_id?: string;
                 /** @description 1 à 200, 50 par défaut. */
                 limit?: number;
                 offset?: number;
@@ -3625,6 +3676,46 @@ export interface operations {
             };
         };
     };
+    list_instance_audit: {
+        parameters: {
+            query?: {
+                /** @description Action exacte (`machine.disable`) ou famille terminée par un point (`machine.`). */
+                action?: string;
+                actor_id?: string;
+                target_kind?: string;
+                target_id?: string;
+                outcome?: components["schemas"]["OutcomeDto"];
+                /** @description Début (RFC 3339, inclus). */
+                since?: string;
+                /** @description Fin (RFC 3339, exclue). */
+                until?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPageDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_ip_entries: {
         parameters: {
             query?: {
@@ -3774,7 +3865,23 @@ export interface operations {
                     "application/json": components["schemas"]["IpEntryDto"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5371,8 +5478,10 @@ export interface operations {
     search_software: {
         parameters: {
             query: {
-                /** @description Nom exact du logiciel, sans distinction de casse. */
+                /** @description Nom du logiciel, sans distinction de casse : exact, ou fragment si `partial=true`. */
                 name: string;
+                /** @description `true` : le nom du logiciel **contient** `name` (recherche partielle). Défaut : nom exact. */
+                partial?: boolean;
                 /** @description Version exacte (facultative). */
                 version?: string;
                 limit?: number;

@@ -222,7 +222,10 @@ impl OrgScope {
         }
     }
 
-    pub(crate) fn for_agent(org: OrgId, agent: AgentId) -> Self {
+    /// Portée d'un agent dont l'organisation a **déjà** été établie par la couche d'accès aux
+    /// données (poignée de main de la passerelle, session du relais ouverte au travers d'une
+    /// portée). Aucune capacité : elle ne sert qu'à journaliser ce que l'agent rapporte.
+    pub fn for_agent(org: OrgId, agent: AgentId) -> Self {
         Self {
             org,
             actor: Actor::Agent(agent),

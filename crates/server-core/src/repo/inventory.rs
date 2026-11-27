@@ -10,11 +10,43 @@ use crate::db::Database;
 use crate::error::{Error, Result};
 use crate::ids::MachineId;
 use crate::page::{Page, PageRequest};
+use crate::repo::machines::like_escape;
 use crate::repo::{agent_key, arch_str, os_family_str};
 use crate::scope::OrgScope;
 
 /// Nombre maximal de logiciels retenus par inventaire (garde-fou contre un agent défaillant).
 pub const MAX_SOFTWARE_PER_INVENTORY: usize = 5_000;
+/// Utilisateurs connectés et adresses retenus sur la machine (résumé affiché par la console).
+const MAX_SUMMARY_ITEMS: usize = 32;
+/// Longueur maximale d'un nom d'utilisateur retenu, en caractères.
+const MAX_USER_CHARS: usize = 256;
+
+/// Utilisateurs connectés du résumé : sans doublon, bornés en nombre et en longueur.
+fn logged_on_summary(inventory: &Inventory) -> Vec<String> {
+    let mut users: Vec<String> = Vec::new();
+    for user in &inventory.logged_on_users {
+        let user: String = user.trim().chars().take(MAX_USER_CHARS).collect();
+        if !user.is_empty() && !users.contains(&user) && users.len() < MAX_SUMMARY_ITEMS {
+            users.push(user);
+        }
+    }
+    users
+}
+
+/// Adresses du résumé : hors boucle locale et adresses non spécifiées, sans doublon, bornées.
+fn address_summary(inventory: &Inventory) -> Vec<String> {
+    let mut addresses: Vec<String> = Vec::new();
+    for address in inventory.network.iter().flat_map(|nic| &nic.addresses) {
+        if address.is_loopback() || address.is_unspecified() {
+            continue;
+        }
+        let text = address.to_string();
+        if !addresses.contains(&text) && addresses.len() < MAX_SUMMARY_ITEMS {
+            addresses.push(text);
+        }
+    }
+    addresses
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InventorySnapshot {
@@ -30,6 +62,15 @@ pub struct SoftwareEntry {
     pub version: Option<String>,
     pub publisher: Option<String>,
     pub install_date: Option<String>,
+}
+
+/// Comparaison du nom dans la recherche par logiciel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SoftwareNameMatch {
+    /// Nom égal, sans distinction de casse.
+    Exact,
+    /// Nom qui contient le fragment, sans distinction de casse.
+    Contains,
 }
 
 /// Réponse à « quels postes ont tel logiciel (en telle version) ».
@@ -79,7 +120,8 @@ impl Database {
         let mut tx = self.pool().begin().await?;
         let done = sqlx::query(
             "UPDATE rmm.machines SET hostname = $3, domain = $4, os_family = $5, os_name = $6, \
-             os_version = $7, os_build = $8, arch = $9, inventory_at = now() \
+             os_version = $7, os_build = $8, arch = $9, inventory_at = now(), \
+             logged_on_users = $11, ip_addresses = $12 \
              WHERE organization_id = $1 AND id = $2 AND ($10::bytea IS NULL OR agent_id = $10)",
         )
         .bind(org)
@@ -92,6 +134,8 @@ impl Database {
         .bind(&inventory.os.build)
         .bind(arch_str(inventory.os.arch))
         .bind(agent_key(scope))
+        .bind(logged_on_summary(inventory))
+        .bind(address_summary(inventory))
         .execute(&mut *tx)
         .await?;
         if done.rows_affected() == 0 {
@@ -215,16 +259,35 @@ impl Database {
         version: Option<&str>,
         page: PageRequest,
     ) -> Result<Page<SoftwareMatch>> {
+        self.search_software(scope, name, SoftwareNameMatch::Exact, version, page)
+            .await
+    }
+
+    /// Machines de l'organisation qui ont un logiciel dont le nom est `name` (sans distinction de
+    /// casse) ou le contient ([`SoftwareNameMatch::Contains`]), en version `version` si donnée.
+    pub async fn search_software(
+        &self,
+        scope: &OrgScope,
+        name: &str,
+        name_match: SoftwareNameMatch,
+        version: Option<&str>,
+        page: PageRequest,
+    ) -> Result<Page<SoftwareMatch>> {
+        // Casse abaissée par PostgreSQL (`lower`) des deux côtés, comme avant la recherche partielle.
+        let pattern = match name_match {
+            SoftwareNameMatch::Exact => like_escape(name),
+            SoftwareNameMatch::Contains => format!("%{}%", like_escape(name)),
+        };
         let rows: Vec<MatchRow> = sqlx::query_as(
             "SELECT s.machine_id, m.hostname, s.name, s.version \
              FROM rmm.machine_software s \
              JOIN rmm.machines m ON m.organization_id = s.organization_id AND m.id = s.machine_id \
-             WHERE s.organization_id = $1 AND lower(s.name) = lower($2) \
+             WHERE s.organization_id = $1 AND lower(s.name) LIKE lower($2) ESCAPE '\\' \
              AND ($3::text IS NULL OR s.version = $3) \
              ORDER BY lower(m.hostname), s.machine_id, s.id LIMIT $4 OFFSET $5",
         )
         .bind(scope.org_id().as_str())
-        .bind(name)
+        .bind(pattern)
         .bind(version)
         .bind(page.sql_limit())
         .bind(page.sql_offset())

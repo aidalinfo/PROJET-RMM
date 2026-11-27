@@ -40,6 +40,8 @@ pub struct NewIpEntry {
 /// Modification : seuls les champs renseignés changent. `expires_at: Some(None)` retire l'expiration.
 #[derive(Debug, Clone, Default)]
 pub struct IpEntryUpdate {
+    /// Nouveau CIDR, validé comme à l'ajout (bits d'hôte non nuls refusés) ; audité avec l'ancien.
+    pub cidr: Option<String>,
     pub label: Option<String>,
     pub expires_at: Option<Option<OffsetDateTime>>,
 }
@@ -161,10 +163,26 @@ impl Database {
             .as_deref()
             .map(|l| clean_name("libellé de l'entrée", l))
             .transpose()?;
+        let cidr = update
+            .cidr
+            .as_deref()
+            .map(|c| parse_cidr(c).map_err(|e| Error::Invalid(e.to_string())))
+            .transpose()?;
         let mut tx = self.begin_write(scope).await?;
+        // Ancien CIDR, verrouillé jusqu'à la fin de la transaction : l'audit dit ce qui a changé.
+        let previous: String = sqlx::query_scalar(
+            "SELECT cidr::text FROM rmm.ip_allowlist_entries \
+             WHERE organization_id = $1 AND id = $2 FOR UPDATE",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(id.0)
+        .fetch_optional(tx.conn())
+        .await?
+        .ok_or(Error::NotFound)?;
         let row: EntryRow = sqlx::query_as(&format!(
             "UPDATE rmm.ip_allowlist_entries SET label = coalesce($3, label), \
-             expires_at = CASE WHEN $4 THEN $5 ELSE expires_at END \
+             expires_at = CASE WHEN $4 THEN $5 ELSE expires_at END, \
+             cidr = coalesce($6::cidr, cidr) \
              WHERE organization_id = $1 AND id = $2 RETURNING {COLUMNS}"
         ))
         .bind(scope.org_id().as_str())
@@ -172,18 +190,25 @@ impl Database {
         .bind(label.as_deref())
         .bind(update.expires_at.is_some())
         .bind(update.expires_at.flatten())
+        .bind(cidr.map(|c| c.to_string()))
         .fetch_optional(tx.conn())
         .await?
         .ok_or(Error::NotFound)?;
         let entry = IpEntry::try_from(row)?;
+        let mut details = json!({
+            "cidr": entry.cidr.to_string(),
+            "label": entry.label,
+            "expires_at": entry.expires_at.map(OffsetDateTime::unix_timestamp),
+        });
+        if previous != entry.cidr.to_string() {
+            details["previous_cidr"] = json!(previous);
+            // R11 : une entrée qui ouvre tout laisse une trace nominative et visible.
+            details["catch_all"] = json!(is_catch_all(&entry.cidr));
+        }
         tx.commit(
             AuditEvent::new("ip_allowlist.update")
                 .target("ip_entry", id)
-                .details(json!({
-                    "cidr": entry.cidr.to_string(),
-                    "label": entry.label,
-                    "expires_at": entry.expires_at.map(OffsetDateTime::unix_timestamp),
-                })),
+                .details(details),
         )
         .await?;
         Ok(entry)

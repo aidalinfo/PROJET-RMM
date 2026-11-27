@@ -96,10 +96,11 @@ donc pas de note dans `docs/reference/`.
    par bureau ouvert ne coûtent rien. Au plus un pas (250 ms) s'écoule entre l'ouverture de session
    et la suspension.
 
-   Limites : l'acceptation d'un consentement redemandé n'a pas d'événement d'audit dédié (l'agent
-   n'a pas de canal d'audit générique ; seul le refus l'est, par `channel.refused`) ; la console
-   n'affiche pas encore le contrôle `consent` (elle l'ignore sans erreur) : le technicien voit
-   l'image figée, puis la fermeture avec sa raison.
+   Audit : l'acceptation (`granted`) ou l'annonce (`notified`) d'un consentement redemandé est
+   journalisée `desktop.consent` par le relais, qui lit le contrôle `consent` venu de la jambe agent
+   (acteur : l'agent, qui rapporte la décision de l'utilisateur du poste ; détails : session,
+   machine, état) ; le refus et le silence le sont par `channel.refused`. La console affiche l'état
+   du consentement dans la visionneuse.
 
 ### Décisions du commanditaire du 2026-11-27
 

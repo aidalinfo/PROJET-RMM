@@ -311,6 +311,17 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
         .await;
     software.expect(StatusCode::OK);
     assert_eq!(software.json()["items"], json!([]));
+    // Recherche partielle : un fragment du nom du logiciel de B ne le révèle pas.
+    let partial = probe
+        .hit(
+            Method::GET,
+            "/software",
+            "/software?name=bravo&partial=true",
+            None,
+        )
+        .await;
+    partial.expect(StatusCode::OK);
+    assert_eq!(partial.json()["items"], json!([]));
 
     // --- Groupes.
     probe
@@ -481,6 +492,10 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
         .to_owned();
     probe
         .list("/executions", "/executions", std::slice::from_ref(&job_a))
+        .await;
+    // Filtre par une machine de B : rien (ni l'ordre de B, ni celui de A).
+    probe
+        .list("/executions", &format!("/executions?machine_id={mb}"), &[])
         .await;
     probe
         .not_found(
@@ -1323,6 +1338,12 @@ async fn agent_update_routes(
             &format!("/agent-releases/{release_b}"),
             None,
         )
+        .await
+        .expect(StatusCode::FORBIDDEN);
+    // Journal de l'instance (actions de compte, hors organisation) : réservé à l'administrateur
+    // de l'instance, 403 pour le propriétaire de A.
+    probe
+        .hit(Method::GET, "/instance/audit", "/instance/audit", None)
         .await
         .expect(StatusCode::FORBIDDEN);
 

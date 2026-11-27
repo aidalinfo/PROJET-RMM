@@ -1,13 +1,15 @@
 //! Recherche par logiciel installé : « quels postes ont tel logiciel, en telle version ».
 
 use axum::Json;
+use rmm_server_core::repo::inventory::SoftwareNameMatch;
 
 use crate::auth::{ApiQuery, Need, need};
 use crate::dto::{SoftwareMatchPageDto, SoftwareSearchQuery, page_request};
 use crate::error::{ApiError, ErrorBody};
 use crate::state::ApiState;
 
-/// Machines de l'organisation qui ont le logiciel `name` (en version `version` si donnée).
+/// Machines de l'organisation qui ont le logiciel `name` (en version `version` si donnée) ; avec
+/// `partial=true`, celles dont un logiciel contient `name` dans son nom.
 #[utoipa::path(
     get,
     path = "/software",
@@ -26,9 +28,14 @@ pub(crate) async fn search_software(
     }
     let page = state
         .db()
-        .find_machines_with_software(
+        .search_software(
             &ctx.scope,
             name,
+            if query.partial.unwrap_or(false) {
+                SoftwareNameMatch::Contains
+            } else {
+                SoftwareNameMatch::Exact
+            },
             query.version.as_deref(),
             page_request(query.limit, query.offset),
         )

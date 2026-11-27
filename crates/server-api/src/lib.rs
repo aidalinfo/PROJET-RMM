@@ -119,6 +119,7 @@ fn api_router() -> OpenApiRouter<ApiState> {
         .routes(routes!(files::open_file_transfer))
         .routes(routes!(files::file_transfer_viewer))
         .routes(routes!(audit::list_audit))
+        .routes(routes!(audit::list_instance_audit))
         .routes(routes!(
             ip_allowlist::list_ip_entries,
             ip_allowlist::create_ip_entry
