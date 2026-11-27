@@ -1,0 +1,69 @@
+#!/bin/sh
+# Contrôle d'une sauvegarde SANS la restaurer (CDC §7.4, B2, B3). Sans docker.
+#
+#   ./verifier.sh /srv/sauvegardes-rmm/rmm-20261127T023000Z
+#   ./verifier.sh --identite ~/rmm-sauvegarde.age.key /chemin/rmm-20261127T023000Z
+#
+#   --identite FICHIER             clé PRIVÉE age (base et .env ; matériel aussi par défaut)
+#   --identite-materiel FICHIER    clé privée age du matériel cryptographique, si elle est distincte
+#
+# Sans clé : manifeste et empreinte SHA-256 de chaque fichier chiffré. Avec clé, en plus : déchiffrement
+# complet de chaque fichier (age authentifie : un succès prouve l'intégrité), en-tête du vidage pg_dump,
+# variables attendues dans .env, et contenu du matériel cryptographique (graine de 32 octets et
+# certificat dont les empreintes sont celles du manifeste). Rien de déchiffré n'est écrit sur le disque
+# ni affiché, hormis le certificat public, le temps de calculer son empreinte.
+# Codes de sortie : 0 succès, 1 erreur d'exécution, 2 usage, 3 prérequis, 4 intégrité.
+set -eu
+
+here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=deploy/backup/lib.sh
+. "$here/lib.sh"
+
+usage() {
+  sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+  exit "$EXIT_USAGE"
+}
+
+identity=""
+keys_identity=""
+backup=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    --identite) [ $# -ge 2 ] || usage; identity=$2; shift 2 ;;
+    --identite-materiel) [ $# -ge 2 ] || usage; keys_identity=$2; shift 2 ;;
+    -h | --help) usage ;;
+    -*) printf 'option inconnue : %s\n' "$1" >&2; usage ;;
+    *) [ -z "$backup" ] || usage; backup=$1; shift ;;
+  esac
+done
+[ -n "$backup" ] || usage
+
+require_tool openssl
+
+log "manifeste et empreintes : $backup"
+verify_manifest "$backup"
+manifest="$backup/$MANIFEST"
+log "  créée le $(manifest_get "$manifest" cree_le)"
+log "  certificat agents ($(manifest_get "$manifest" certificat_agents_source)) :" \
+  "$(manifest_get "$manifest" certificat_agents_sha256)"
+
+if [ -z "$identity" ] && [ -z "$keys_identity" ]; then
+  log "contrôle sans clé réussi (aucun déchiffrement : --identite pour l'essai complet)"
+  exit "$EXIT_OK"
+fi
+
+require_tool age "https://age-encryption.org"
+require_tool tar
+if [ -n "$identity" ]; then
+  check_identity_file "$identity"
+  log "déchiffrement d'essai : $DUMP_FILE"
+  check_dump "$identity" "$backup/$DUMP_FILE"
+  log "déchiffrement d'essai : $ENV_FILE"
+  check_env "$identity" "$backup/$ENV_FILE"
+fi
+[ -n "$keys_identity" ] || keys_identity=$identity
+check_identity_file "$keys_identity"
+log "déchiffrement d'essai : $KEYS_FILE"
+check_keys_archive "$keys_identity" "$backup/$KEYS_FILE" "$manifest"
+log "sauvegarde vérifiée : déchiffrable, complète, empreintes conformes au manifeste"
+exit "$EXIT_OK"

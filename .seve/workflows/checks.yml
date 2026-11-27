@@ -92,3 +92,14 @@ jobs:
       - name: Tests d'intégration console (Better Auth sur PostgreSQL)
         outputs-files: ['apps/console/.nuxt']
         run: pnpm --filter @rmm/console test:integration
+
+  # Scripts de sauvegarde et de restauration (deploy/backup, CDC §7.4) : shellcheck, puis sauvegarde,
+  # vérification, altérations, refus et ordre de la restauration avec le vrai age et un faux docker.
+  # Léger (~10 Mo téléchargés, SHA-256 figés). La restauration réelle sur une pile vierge se joue à la
+  # main (docs/exploitation/sauvegarde.md, B3).
+  backup-scripts:
+    runs-on: [linux]
+    timeout-minutes: 10
+    steps:
+      - name: Scripts de sauvegarde (shellcheck et tests)
+        run: sh deploy/backup/tests/ci.sh

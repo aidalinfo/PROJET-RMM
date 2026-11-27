@@ -1,0 +1,285 @@
+#!/bin/sh
+# Restauration de l'instance sur une pile VIERGE (CDC §7.4, B2, B3 ; lot 11 : « une sauvegarde non
+# restaurée n'est pas une sauvegarde »).
+#
+#   ./restaurer.sh --identite /media/cle/rmm-sauvegarde.age.key /chemin/rmm-20261127T023000Z
+#   ./restaurer.sh --materiel-seul --identite … /chemin/rmm-…           matériel seul, dans la pile
+#   ./restaurer.sh --materiel-seul --essai --identite … /chemin/rmm-…   essai isolé du matériel (B2)
+#
+#   --identite FICHIER             clé PRIVÉE age (apportée le temps de la restauration, puis retirée)
+#   --identite-materiel FICHIER    clé privée du matériel cryptographique, si elle est distincte
+#   --materiel-seul                ne restaure que le matériel cryptographique
+#   --essai                        avec --materiel-seul : volume jetable, contrôle par le vrai binaire
+#                                  `rmm-server cert-fingerprint`, puis suppression du volume
+#   --image-serveur IMAGE          image rmm-server de l'essai (défaut : RMM_SERVER_IMAGE, ou
+#                                  celle du .env, ou rmm-server:local)
+#   --compose-dir DIR              défaut : ../compose à côté de ce script
+#
+# Restauration complète, dans l'ordre : contrôle de la sauvegarde (manifeste, empreintes, déchiffrement
+# d'essai) ; .env ; `docker compose create` (volumes et conteneurs, rien ne démarre) ; matériel
+# cryptographique dans le volume du serveur AVANT tout démarrage de rmm-server (sinon il en créerait un
+# nouveau et le parc ne se reconnecterait plus) ; base ; démarrage ; contrôle de l'empreinte du
+# certificat agents servie par rmm-server contre le manifeste.
+# Codes de sortie : 0 succès, 1 échec d'une étape, 2 usage, 3 prérequis, 4 intégrité, 5 refus.
+set -eu
+
+here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=deploy/backup/lib.sh
+. "$here/lib.sh"
+
+usage() {
+  sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
+  exit "$EXIT_USAGE"
+}
+
+identity=""
+keys_identity=""
+material_only=0
+trial=0
+server_image=${RMM_SERVER_IMAGE:-}
+compose_dir=${RMM_COMPOSE_DIR:-$here/../compose}
+backup=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    --identite) [ $# -ge 2 ] || usage; identity=$2; shift 2 ;;
+    --identite-materiel) [ $# -ge 2 ] || usage; keys_identity=$2; shift 2 ;;
+    --materiel-seul) material_only=1; shift ;;
+    --essai) trial=1; shift ;;
+    --image-serveur) [ $# -ge 2 ] || usage; server_image=$2; shift 2 ;;
+    --compose-dir) [ $# -ge 2 ] || usage; compose_dir=$2; shift 2 ;;
+    -h | --help) usage ;;
+    -*) printf 'option inconnue : %s\n' "$1" >&2; usage ;;
+    *) [ -z "$backup" ] || usage; backup=$1; shift ;;
+  esac
+done
+[ -n "$backup" ] || usage
+[ "$trial" -eq 0 ] || [ "$material_only" -eq 1 ] || die "$EXIT_USAGE" "--essai va avec --materiel-seul"
+[ -n "$keys_identity" ] || keys_identity=$identity
+[ -n "$keys_identity" ] || die "$EXIT_USAGE" "--identite manquant"
+[ "$material_only" -eq 1 ] || [ -n "$identity" ] || die "$EXIT_USAGE" "--identite manquant"
+
+require_tool openssl
+require_tool age "https://age-encryption.org"
+require_tool tar
+require_tool "$DOCKER"
+
+to_abs() { (cd "$(dirname "$1")" && printf '%s/%s\n' "$(pwd)" "${1##*/}"); }
+[ -d "$backup" ] || die "$EXIT_PREREQ" "sauvegarde introuvable : $backup"
+backup=$(cd "$backup" && pwd)
+check_identity_file "$keys_identity"
+keys_identity=$(to_abs "$keys_identity")
+if [ -n "$identity" ]; then
+  check_identity_file "$identity"
+  identity=$(to_abs "$identity")
+fi
+manifest="$backup/$MANIFEST"
+
+[ -d "$compose_dir" ] || die "$EXIT_PREREQ" "répertoire compose introuvable : $compose_dir"
+cd "$compose_dir"
+compose_dir=$(pwd)
+TOOLS_IMAGE=$(tools_image)
+[ -n "$TOOLS_IMAGE" ] || die "$EXIT_PREREQ" "image outil introuvable (RMM_BACKUP_TOOLS_IMAGE)"
+umask 077
+
+# --- 1. Contrôle complet de la sauvegarde avant de toucher à quoi que ce soit ------------------------
+log "1. contrôle de la sauvegarde $backup"
+verify_manifest "$backup"
+expected_fp=$(manifest_get "$manifest" certificat_agents_sha256)
+expected_key=$(manifest_get "$manifest" cle_identite_sha256)
+cert_source=$(manifest_get "$manifest" certificat_agents_source)
+check_keys_archive "$keys_identity" "$backup/$KEYS_FILE" "$manifest"
+if [ "$material_only" -eq 0 ]; then
+  check_dump "$identity" "$backup/$DUMP_FILE"
+  check_env "$identity" "$backup/$ENV_FILE"
+fi
+log "  sauvegarde du $(manifest_get "$manifest" cree_le) : déchiffrable et conforme"
+log "  empreinte attendue du certificat agents : $expected_fp"
+if [ "$cert_source" = fourni ]; then
+  warn "certificat agents FOURNI (RMM_AGENT_TLS_CERT) : le remettre en place vous-même avant le démarrage"
+fi
+
+# Matériel présent dans un volume : identique au manifeste ?
+material_matches() {
+  _found=$(volume_material "$1") || return 1
+  [ "${_found% *}" = "$expected_key" ] || return 1
+  [ "$cert_source" = fourni ] || [ "${_found#* }" = "$expected_fp" ]
+}
+
+# Restaure le matériel dans un volume vide (ou constate qu'il y est déjà, identique). Refuse un volume
+# qui contient un AUTRE matériel : ce serait l'identité d'une autre instance, ou une identité générée
+# par un démarrage prématuré de rmm-server.
+restore_material() {
+  _volume=$1
+  if [ -z "$(volume_entries "$_volume")" ]; then
+    echo 1 > "$status_file"
+    if ! { age_decrypt "$keys_identity" "$backup/$KEYS_FILE"; echo $? > "$status_file"; } \
+      | tools_sh "$_volume" rw 'tar -C /data -xf - && chown -R 65532:65532 /data && chmod 700 /data \
+          && find /data -mindepth 1 -type f -exec chmod 600 {} +'; then
+      die "$EXIT_ERROR" "écriture du matériel dans $_volume en échec"
+    fi
+    [ "$(cat "$status_file")" = 0 ] || die "$EXIT_ERROR" "déchiffrement du matériel en échec"
+    log "  matériel cryptographique écrit dans $_volume (0600, propriétaire 65532)"
+  elif material_matches "$_volume"; then
+    log "  $_volume contient déjà ce matériel, identique : laissé tel quel"
+  else
+    die "$EXIT_REFUSED" "$_volume contient un AUTRE matériel cryptographique (autre instance, ou \
+rmm-server démarré avant la restauration). Rien n'est écrasé : vérifier, sauvegarder ce volume à \
+part si besoin, puis : docker compose down (SANS -v), docker volume rm $_volume, rm .env (s'il vient \
+de cette restauration), et relancer."
+  fi
+  material_matches "$_volume" \
+    || die "$EXIT_INTEGRITY" "le matériel relu dans $_volume ne correspond pas au manifeste"
+  log "  relu dans le volume : clé d'identité et certificat conformes au manifeste"
+}
+
+status_file=$(mktemp "${TMPDIR:-/tmp}/rmm-restauration.XXXXXX")
+trial_volume=""
+env_written=0
+# shellcheck disable=SC2329 # appelée par trap
+cleanup() {
+  rm -f "$status_file" "$compose_dir/.env.restauration"
+  if [ -n "$trial_volume" ]; then
+    "$DOCKER" volume rm -f "$trial_volume" > /dev/null 2>&1 \
+      || warn "volume d'essai $trial_volume à supprimer à la main (il contient des clés)"
+  fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+# --- Essai isolé du matériel (B2 : restauration testée indépendamment) --------------------------------
+if [ "$trial" -eq 1 ]; then
+  if [ -z "$server_image" ] && [ -f .env ]; then
+    server_image=$(sed -n 's/^RMM_SERVER_IMAGE=//p' .env | head -n 1)
+  fi
+  [ -n "$server_image" ] || server_image=rmm-server:local
+  "$DOCKER" image inspect "$server_image" > /dev/null 2>&1 \
+    || die "$EXIT_PREREQ" "image $server_image absente (docker load, ou --image-serveur)"
+  trial_volume="rmm-essai-materiel-$(date -u +%Y%m%dT%H%M%SZ)"
+  log "2. essai isolé dans le volume jetable $trial_volume"
+  "$DOCKER" volume create "$trial_volume" > /dev/null || die "$EXIT_ERROR" "docker volume create"
+  restore_material "$trial_volume"
+  if [ "$cert_source" = volume ]; then
+    served=$("$DOCKER" run --rm --network none -v "$trial_volume:/var/lib/rmm-server" \
+      "$server_image" cert-fingerprint 2>/dev/null | tr -d '\r' | tail -n 1) || served=""
+    [ "$served" = "$expected_fp" ] \
+      || die "$EXIT_INTEGRITY" "rmm-server ($server_image) lit l'empreinte « $served », attendu $expected_fp"
+    log "  rmm-server ($server_image) lit ce matériel : empreinte $served, conforme"
+    material_matches "$trial_volume" \
+      || die "$EXIT_INTEGRITY" "rmm-server a modifié le matériel restauré (il en a généré un autre)"
+  fi
+  log "essai réussi : le matériel cryptographique de cette sauvegarde se restaure. Volume d'essai supprimé."
+  exit "$EXIT_OK"
+fi
+
+project=$(compose_project)
+[ -n "$project" ] || die "$EXIT_PREREQ" "nom du projet compose illisible (docker compose config)"
+
+# --- Matériel seul, dans la pile ----------------------------------------------------------------------
+if [ "$material_only" -eq 1 ]; then
+  [ -f .env ] || die "$EXIT_PREREQ" "$compose_dir/.env absent (restaurer d'abord la configuration)"
+  [ -z "$(dc ps --status running -q rmm-server)" ] \
+    || die "$EXIT_REFUSED" "rmm-server tourne : l'arrêter d'abord (docker compose stop rmm-server)"
+  volume=$(compose_volume "$project" server-data)
+  [ -n "$volume" ] || die "$EXIT_PREREQ" "volume server-data absent : lancer « docker compose create »"
+  log "2. matériel cryptographique → $volume"
+  restore_material "$volume"
+  log "matériel restauré. Démarrer : docker compose up -d, puis vérifier :"
+  log "  docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint   # = $expected_fp"
+  exit "$EXIT_OK"
+fi
+
+# --- Restauration complète ----------------------------------------------------------------------------
+# 2. Configuration. Une pile vierge n'a pas de .env : on n'en écrase jamais un.
+log "2. configuration (.env)"
+[ ! -e .env ] || die "$EXIT_REFUSED" "$compose_dir/.env existe : pile non vierge. Le déplacer \
+(mv .env .env.avant-restauration) si c'est voulu, puis relancer."
+age_decrypt "$identity" "$backup/$ENV_FILE" > .env.restauration \
+  || die "$EXIT_ERROR" "déchiffrement de .env en échec"
+chmod 600 .env.restauration
+mv .env.restauration .env
+env_written=1
+log "  $compose_dir/.env restauré (0600)"
+
+# 3. Aucun conteneur du projet ne doit exister : rmm-server n'a jamais démarré sur cette pile.
+log "3. pile vierge ? (projet $project)"
+if [ -n "$(dc ps -a -q 2>/dev/null)" ]; then
+  [ "$env_written" -eq 0 ] || rm -f .env
+  die "$EXIT_REFUSED" "des conteneurs du projet $project existent : pile non vierge (docker compose \
+down d'abord ; garder le volume server-data s'il porte l'identité à conserver)"
+fi
+log "  création des volumes et conteneurs, sans démarrage (docker compose create)"
+dc create > /dev/null || die "$EXIT_ERROR" "docker compose create en échec (images chargées ?)"
+volume=$(compose_volume "$project" server-data)
+[ -n "$volume" ] || die "$EXIT_PREREQ" "volume server-data du projet $project introuvable"
+
+# 4. Matériel cryptographique, AVANT tout démarrage de rmm-server (identity.rs : un volume sans
+#    graine ni certificat ferait générer une NOUVELLE identité, refusée par tous les agents).
+log "4. matériel cryptographique → $volume"
+restore_material "$volume"
+
+# 5. Base : démarrée seule, vérifiée vide, remplie.
+log "5. base PostgreSQL"
+dc up -d --wait db > /dev/null || die "$EXIT_ERROR" "démarrage de db en échec"
+tables=$(dc exec -T db psql --username=postgres --dbname=rmm -Atc \
+  "select count(*) from pg_tables where schemaname in ('public', 'rmm')" | tr -d '\r') \
+  || die "$EXIT_ERROR" "lecture de la base en échec"
+[ "$tables" = 0 ] || die "$EXIT_REFUSED" "la base rmm contient déjà $tables table(s) : volume db-data \
+non vierge. Rien n'est écrasé (docker compose down, docker volume rm ${project}_db-data, puis relancer)."
+echo 1 > "$status_file"
+if ! { age_decrypt "$identity" "$backup/$DUMP_FILE"; echo $? > "$status_file"; } \
+  | dc exec -T db pg_restore --username=postgres --dbname=rmm --no-owner --no-privileges --role=rmm \
+      --exit-on-error --single-transaction; then
+  die "$EXIT_ERROR" "pg_restore en échec (transaction annulée : la base est restée vide)"
+fi
+[ "$(cat "$status_file")" = 0 ] || die "$EXIT_ERROR" "déchiffrement du vidage en échec"
+machines=$(dc exec -T db psql --username=postgres --dbname=rmm -Atc \
+  "select count(*) from rmm.machines" | tr -d '\r') || machines="?"
+log "  base restaurée : $machines machine(s) inscrite(s)"
+
+# 6. Démarrage de toute la pile, puis contrôle de l'empreinte servie.
+log "6. démarrage de la pile"
+dc up -d > /dev/null || die "$EXIT_ERROR" "docker compose up en échec"
+server_id=$(dc ps -q rmm-server)
+[ -n "$server_id" ] || die "$EXIT_ERROR" "conteneur rmm-server introuvable"
+stable=0
+tries=0
+while [ "$stable" -lt 3 ]; do
+  tries=$((tries + 1))
+  [ "$tries" -le 60 ] || die "$EXIT_ERROR" "rmm-server ne reste pas démarré (docker compose logs rmm-server)"
+  state=$("$DOCKER" inspect -f '{{.State.Status}} {{.RestartCount}}' "$server_id")
+  if [ "$state" = "running 0" ]; then
+    stable=$((stable + 1))
+  else
+    stable=0
+    case $state in
+      exited* | dead* | "running "[1-9]* | restarting*)
+        dc logs --tail 30 rmm-server >&2 || true
+        die "$EXIT_ERROR" "rmm-server s'est arrêté ($state)" ;;
+    esac
+  fi
+  sleep 2
+done
+
+log "7. empreinte du certificat agents servie par rmm-server"
+served=$(dc exec -T rmm-server /usr/local/bin/rmm-server cert-fingerprint 2>/dev/null \
+  | tr -d '\r' | tail -n 1) || served=""
+if [ "$served" != "$expected_fp" ]; then
+  die "$EXIT_INTEGRITY" "rmm-server sert l'empreinte « $served », la sauvegarde $expected_fp : \
+LE PARC NE SE RECONNECTERA PAS. Arrêter la pile (docker compose stop) et ne rien enrôler."
+fi
+log "  $served : identique au manifeste, les agents reconnaîtront ce serveur"
+
+cat <<EOF
+
+Restauration terminée. Reste à faire :
+  1. DNS : console.<domaine> et agents.<domaine> vers CE serveur (ports 80 et 443 ouverts).
+  2. Suivre le retour du parc (reconnexion seule, repli plafonné à 30 s ; P6 : moins de 5 min) :
+       docker compose exec db psql -U postgres -d rmm -Atc \\
+         "select status, count(*) from rmm.machines group by status"
+  3. Se connecter à la console avec un compte existant (comptes, organisations et jetons restaurés).
+  4. Le dossier amorcage/ (fichier d'amorçage, jetons écrits par la CLI) n'est pas sauvegardé : le
+     recréer seulement si besoin (docs/exploitation/installation.md § 7).
+  5. Retirer la clé privée age de ce serveur (elle ne doit pas y rester), puis reprendre les
+     sauvegardes planifiées (sauvegarder.sh) sur ce serveur.
+EOF
+exit "$EXIT_OK"
