@@ -43,7 +43,7 @@ async fn audit(db: &Database, scope: &OrgScope) -> Vec<AuditEntry> {
 async fn enrolement_puis_reconnexion_sans_jeton_et_audit_avec_ip_source() {
     let db = database(5).await;
     let dir = tempfile::tempdir().expect("répertoire");
-    let gateway = TestGateway::start(&db, dir.path(), None).await;
+    let gateway = TestGateway::start(dir.path(), None).await;
     let org = random_org();
     let scope = system(&org);
     let group = group(&db, &scope).await;
@@ -94,7 +94,7 @@ async fn enrolement_puis_reconnexion_sans_jeton_et_audit_avec_ip_source() {
 async fn s5_jeton_expire_revoque_epuise_ou_inconnu_refuse() {
     let db = database(5).await;
     let dir = tempfile::tempdir().expect("répertoire");
-    let gateway = TestGateway::start(&db, dir.path(), None).await;
+    let gateway = TestGateway::start(dir.path(), None).await;
     let org = random_org();
     let scope = system(&org);
     let group = group(&db, &scope).await;
@@ -165,7 +165,7 @@ async fn s5_jeton_expire_revoque_epuise_ou_inconnu_refuse() {
 async fn un_agent_desactive_est_refuse_et_le_refus_est_audite() {
     let db = database(5).await;
     let dir = tempfile::tempdir().expect("répertoire");
-    let gateway = TestGateway::start(&db, dir.path(), None).await;
+    let gateway = TestGateway::start(dir.path(), None).await;
     let org = random_org();
     let scope = system(&org);
     let group = group(&db, &scope).await;
@@ -254,9 +254,8 @@ async fn tampered_handshake(gateway: &TestGateway, wrong_certificate: bool) -> S
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
 async fn signature_invalide_interception_et_chemin_inconnu_refuses() {
-    let db = database(3).await;
     let dir = tempfile::tempdir().expect("répertoire");
-    let gateway = TestGateway::start(&db, dir.path(), None).await;
+    let gateway = TestGateway::start(dir.path(), None).await;
 
     assert_eq!(
         tampered_handshake(&gateway, false).await,
@@ -294,7 +293,7 @@ async fn signature_invalide_interception_et_chemin_inconnu_refuses() {
 async fn une_nouvelle_connexion_remplace_l_ancienne_session() {
     let db = database(5).await;
     let dir = tempfile::tempdir().expect("répertoire");
-    let gateway = TestGateway::start(&db, dir.path(), None).await;
+    let gateway = TestGateway::start(dir.path(), None).await;
     let org = random_org();
     let scope = system(&org);
     let group = group(&db, &scope).await;
@@ -345,7 +344,7 @@ async fn une_nouvelle_connexion_remplace_l_ancienne_session() {
 async fn une_connexion_muette_est_detectee_morte_et_la_machine_passe_hors_ligne() {
     let db = database(5).await;
     let dir = tempfile::tempdir().expect("répertoire");
-    let gateway = TestGateway::start(&db, dir.path(), None).await;
+    let gateway = TestGateway::start(dir.path(), None).await;
     let org = random_org();
     let scope = system(&org);
     let group = group(&db, &scope).await;
@@ -385,7 +384,7 @@ async fn une_connexion_muette_est_detectee_morte_et_la_machine_passe_hors_ligne(
 async fn l_arret_propre_ferme_les_sessions_et_marque_les_machines_hors_ligne() {
     let db = database(5).await;
     let dir = tempfile::tempdir().expect("répertoire");
-    let gateway = TestGateway::start(&db, dir.path(), None).await;
+    let gateway = TestGateway::start(dir.path(), None).await;
     let org = random_org();
     let scope = system(&org);
     let group = group(&db, &scope).await;

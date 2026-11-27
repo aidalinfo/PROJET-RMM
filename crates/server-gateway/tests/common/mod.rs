@@ -33,6 +33,9 @@ use tokio_util::sync::CancellationToken;
 
 pub const DB: &str = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)";
 
+/// Connexions à la base de chaque passerelle de test (son propre pool).
+const GATEWAY_DB_CONNECTIONS: u32 = 8;
+
 /// Délai maximal de toute attente d'un test : au-delà, le test échoue au lieu de pendre.
 pub const STEP: Duration = Duration::from_secs(20);
 
@@ -130,16 +133,22 @@ pub struct TestGateway {
 }
 
 impl TestGateway {
-    pub async fn start(db: &Database, data_dir: &Path, addr: Option<SocketAddr>) -> Self {
-        Self::start_with(db, data_dir, addr, test_config()).await
+    pub async fn start(data_dir: &Path, addr: Option<SocketAddr>) -> Self {
+        Self::start_with(data_dir, addr, test_config()).await
     }
 
+    /// La passerelle a son propre pool de connexions à la base, comme un processus serveur : une
+    /// coupure brutale ([`TestGateway::kill`]) l'emporte avec elle, et la base annule les
+    /// transactions de ses connexions fermées. Un pool partagé avec le test et la passerelle
+    /// redémarrée garderait au contraire ce qu'une tâche interrompue laisse derrière elle : avec
+    /// sqlx 0.8, un `begin` annulé après l'envoi de `BEGIN` rend au pool une connexion restée en
+    /// transaction, dont la prochaine écriture garde ses verrous sans jamais les lever.
     pub async fn start_with(
-        db: &Database,
         data_dir: &Path,
         addr: Option<SocketAddr>,
         config: GatewayConfig,
     ) -> Self {
+        let db = database(GATEWAY_DB_CONNECTIONS).await;
         let identity = ServerIdentity::load_or_create(&IdentityFiles {
             data_dir: data_dir.to_owned(),
             provided_tls: None,
@@ -147,7 +156,7 @@ impl TestGateway {
         })
         .expect("matériel cryptographique");
         let fingerprint = identity.certificate_sha256();
-        let gateway = Gateway::new(db.clone(), Arc::new(identity), config).expect("passerelle");
+        let gateway = Gateway::new(db, Arc::new(identity), config).expect("passerelle");
         let listener =
             bind_listener(addr.unwrap_or_else(|| "127.0.0.1:0".parse().expect("adresse")))
                 .expect("écouteur");
@@ -178,7 +187,8 @@ impl TestGateway {
             .expect("tâche de la passerelle");
     }
 
-    /// Coupure brutale : toutes les connexions tombent sans fermeture (comme un processus tué).
+    /// Coupure brutale : toutes les connexions tombent sans fermeture (comme un processus tué), y
+    /// compris celles de la passerelle à la base, fermées avec son pool.
     pub async fn kill(self) {
         self.handle.abort();
         // L'erreur attendue est l'annulation de la tâche.

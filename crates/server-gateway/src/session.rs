@@ -4,6 +4,14 @@
 //!
 //! Tout se passe dans la tâche de la session : les écritures en base d'un agent ne bloquent que
 //! lui, jamais le registre ni les autres agents.
+//!
+//! Dans la session, la boucle de la connexion (battements, ordres, lecture des trames) ne
+//! s'arrête jamais sur la base : les écritures passent par une file vers l'enregistreur de la
+//! session, qui les applique dans l'ordre d'arrivée (état, messages, puis remise de la réponse
+//! attendue et diffusion). Une base lente retarde les réponses, elle ne coupe pas la session :
+//! sans cela, plus aucun `Ping` ne partait pendant l'écriture et l'agent tenait la connexion pour
+//! morte. File pleine : la boucle cesse de lire les trames de l'agent (contre-pression TCP) mais
+//! continue d'envoyer ses `Ping`, et ce temps ne compte pas comme un silence de l'agent.
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -18,6 +26,7 @@ use rmm_server_core::repo::machines::MachineStatus;
 use rmm_server_core::{AgentEvent, AgentHub, AuditEvent, Database, MachineId, OrgScope, Outcome};
 use serde_json::json;
 use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::sync::mpsc;
 use tokio::time::{Instant, MissedTickBehavior};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
@@ -33,6 +42,17 @@ const SEND_TIMEOUT: Duration = Duration::from_secs(30);
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 /// Intervalle minimal entre deux mises à jour de `last_seen_at` pendant une session.
 const LAST_SEEN_REFRESH: Duration = Duration::from_secs(60);
+/// Écritures en attente de l'enregistreur, par session.
+const WRITE_QUEUE: usize = 64;
+
+/// Écriture confiée à l'enregistreur de la session.
+#[derive(Debug)]
+enum Write {
+    /// État de la machine (et version de l'agent, à l'ouverture).
+    Status(MachineStatus, Option<String>),
+    /// Message de l'agent : enregistré, remis à la requête qui l'attend, puis diffusé.
+    Message(AgentMessage),
+}
 
 /// Pourquoi une session s'est terminée.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -124,18 +144,30 @@ where
         agent_version = %info.agent_version,
         "session d'agent établie"
     );
-    session
-        .set_status(MachineStatus::Online, Some(&info.agent_version))
-        .await;
-
-    let end = session.serve(&mut ws, &mut guard.registration).await;
-    if matches!(end, SessionEnd::Shutdown | SessionEnd::Replaced) {
-        match tokio::time::timeout(CLOSE_TIMEOUT, ws.close(None)).await {
-            Ok(Ok(())) => {}
-            Ok(Err(error)) => tracing::debug!(%error, "fermeture WebSocket incomplète"),
-            Err(_) => tracing::debug!("fermeture WebSocket sans réponse"),
-        }
+    let (writes, queued) = mpsc::channel(WRITE_QUEUE);
+    // File neuve : la place est libre, l'état « en ligne » est la première écriture.
+    let online = Write::Status(MachineStatus::Online, Some(info.agent_version.clone()));
+    if let Err(error) = writes.try_send(online) {
+        tracing::warn!(agent_id = %agent_id, %error, "état « en ligne » non mis en file");
     }
+    let pending = Arc::clone(&guard.registration.pending);
+    let connection = async {
+        // `writes` est rendu avec la fin de la boucle : l'enregistreur vide alors sa file et
+        // s'arrête.
+        let end = session
+            .serve(&mut ws, &mut guard.registration, writes)
+            .await;
+        if matches!(end, SessionEnd::Shutdown | SessionEnd::Replaced) {
+            match tokio::time::timeout(CLOSE_TIMEOUT, ws.close(None)).await {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => tracing::debug!(%error, "fermeture WebSocket incomplète"),
+                Err(_) => tracing::debug!("fermeture WebSocket sans réponse"),
+            }
+        }
+        end
+    };
+    // Les réponses lues avant la fin sont remises avant la fermeture de la table des requêtes.
+    let (end, ()) = tokio::join!(connection, session.record(queued, &pending));
     tracing::info!(agent_id = %agent_id, machine = %session.machine, ?end, "session d'agent terminée");
 
     if guard.release() {
@@ -149,10 +181,13 @@ where
 }
 
 impl Session<'_> {
+    /// Boucle de la connexion. Ne lit une trame de l'agent qu'avec une place réservée dans la file
+    /// de l'enregistreur : elle n'attend donc jamais la base.
     async fn serve<S>(
         &self,
         ws: &mut WebSocketStream<S>,
         registration: &mut Registration,
+        writes: mpsc::Sender<Write>,
     ) -> SessionEnd
     where
         S: AsyncRead + AsyncWrite + Unpin,
@@ -164,11 +199,23 @@ impl Session<'_> {
         let mut seq: u64 = 0;
         let mut last_frame = Instant::now();
         let mut last_refresh = Instant::now();
+        let mut slot = None;
         loop {
+            let dead_at = last_frame + config.dead_after();
             tokio::select! {
                 () = self.ctx.shutdown.cancelled() => return SessionEnd::Shutdown,
                 () = registration.replaced.cancelled() => return SessionEnd::Replaced,
-                () = tokio::time::sleep_until(last_frame + config.dead_after()) => {
+                reserved = writes.reserve(), if slot.is_none() => {
+                    // L'enregistreur vit aussi longtemps que cette boucle : la file reste ouverte.
+                    let Ok(reserved) = reserved else {
+                        return SessionEnd::ConnectionLost("enregistreur arrêté".into());
+                    };
+                    slot = Some(reserved);
+                    // Le compte du silence repart : le temps passé sans lire (file pleine) n'est
+                    // pas un silence de l'agent. Sans attente, c'est l'instant de la trame lue.
+                    last_frame = Instant::now();
+                }
+                () = tokio::time::sleep_until(dead_at), if slot.is_some() => {
                     tracing::warn!(
                         agent_id = %self.agent,
                         silence_secs = config.dead_after().as_secs(),
@@ -191,7 +238,7 @@ impl Session<'_> {
                         return end;
                     }
                 }
-                frame = ws.next() => {
+                frame = ws.next(), if slot.is_some() => {
                     let frame = match frame {
                         None => return SessionEnd::ConnectionLost("fin du flux".into()),
                         Some(Err(error)) => return SessionEnd::ConnectionLost(error.to_string()),
@@ -200,14 +247,18 @@ impl Session<'_> {
                     last_frame = Instant::now();
                     match frame {
                         Message::Text(text) => match codec::decode::<AgentMessage>(text.as_str()) {
-                            Ok(message) => {
-                                if matches!(message, AgentMessage::Pong { .. })
-                                    && last_refresh.elapsed() >= LAST_SEEN_REFRESH
+                            Ok(AgentMessage::Pong { .. }) => {
+                                if last_refresh.elapsed() >= LAST_SEEN_REFRESH
+                                    && let Some(reserved) = slot.take()
                                 {
                                     last_refresh = Instant::now();
-                                    self.set_status(MachineStatus::Online, None).await;
+                                    reserved.send(Write::Status(MachineStatus::Online, None));
                                 }
-                                self.on_message(message, registration).await;
+                            }
+                            Ok(message) => {
+                                if let Some(reserved) = slot.take() {
+                                    reserved.send(Write::Message(message));
+                                }
                             }
                             Err(error) => {
                                 tracing::warn!(agent_id = %self.agent, %error, "trame d'agent illisible ignorée");
@@ -240,13 +291,21 @@ impl Session<'_> {
         }
     }
 
-    /// Enregistre ce qui doit survivre, remet une réponse attendue, puis diffuse.
-    async fn on_message(&self, message: AgentMessage, registration: &Registration) {
-        if let AgentMessage::Pong { .. } = message {
-            return;
+    /// Enregistreur de la session : applique les écritures dans l'ordre jusqu'à la fermeture de
+    /// la file, puis rend la main une fois la file vidée.
+    async fn record(&self, mut queued: mpsc::Receiver<Write>, pending: &hub::PendingMap) {
+        while let Some(write) = queued.recv().await {
+            match write {
+                Write::Status(status, version) => self.set_status(status, version.as_deref()).await,
+                Write::Message(message) => self.on_message(message, pending).await,
+            }
         }
+    }
+
+    /// Enregistre ce qui doit survivre, remet une réponse attendue, puis diffuse.
+    async fn on_message(&self, message: AgentMessage, pending: &hub::PendingMap) {
         self.persist(&message).await;
-        hub::deliver_reply(&registration.pending, &message);
+        hub::deliver_reply(pending, &message);
         self.ctx.hub.publish(AgentEvent {
             org: self.scope.org_id().clone(),
             machine: self.machine,

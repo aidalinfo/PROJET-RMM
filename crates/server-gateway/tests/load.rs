@@ -61,7 +61,7 @@ async fn wait_all_online(hub: &rmm_server_gateway::Hub, limit: Duration) -> Dura
 async fn p1_p6_cent_agents_connectes_puis_reconnexion_de_masse() {
     let db = database(10).await;
     let server_dir = tempfile::tempdir().expect("répertoire");
-    let gateway = TestGateway::start(&db, server_dir.path(), None).await;
+    let gateway = TestGateway::start(server_dir.path(), None).await;
     let addr = gateway.addr;
     let org = random_org();
     let scope = system(&org);
@@ -93,11 +93,17 @@ async fn p1_p6_cent_agents_connectes_puis_reconnexion_de_masse() {
         status: Some(MachineStatus::Online),
         ..MachineFilter::default()
     };
-    let machines = db
-        .list_machines(&scope, &online, PageRequest::first(200))
-        .await
-        .expect("machines");
-    assert_eq!(machines.items.len(), AGENTS);
+    // La session s'inscrit au registre avant d'écrire « en ligne » en base (une session remplacée
+    // ne peut pas écraser cet état) : la base suit le registre de peu.
+    let (db_ref, scope_ref, online_ref) = (&db, &scope, &online);
+    eventually("100 machines en ligne en base", move || async move {
+        let machines = db_ref
+            .list_machines(scope_ref, online_ref, PageRequest::first(200))
+            .await
+            .expect("machines");
+        machines.items.len() == AGENTS
+    })
+    .await;
 
     // Sessions stables pendant plusieurs battements (Ping / Pong).
     tokio::time::sleep(Duration::from_secs(4)).await;
@@ -105,7 +111,7 @@ async fn p1_p6_cent_agents_connectes_puis_reconnexion_de_masse() {
 
     // Coupure brutale, puis redémarrage sur la même adresse : tout le parc revient.
     gateway.kill().await;
-    let restarted = TestGateway::start(&db, server_dir.path(), Some(addr)).await;
+    let restarted = TestGateway::start(server_dir.path(), Some(addr)).await;
     let again = wait_all_online(&restarted.hub, RECONNECTION_LIMIT).await;
     eprintln!("P6 : {AGENTS} agents reconnectés en {again:?} après redémarrage");
     assert!(ids.iter().all(|id| restarted.hub.is_online(id)));

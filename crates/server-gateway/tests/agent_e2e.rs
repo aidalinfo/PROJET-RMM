@@ -18,7 +18,7 @@ use rmm_protocol::ids::RequestId;
 use rmm_protocol::messages::{AgentMessage, ServerMessage};
 use rmm_server_core::repo::commands::{NewCommandJob, ResultStatus};
 use rmm_server_core::repo::machines::MachineStatus;
-use rmm_server_core::{AgentHub, DispatchError};
+use rmm_server_core::{AgentHub, DispatchError, MachineId};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -111,12 +111,93 @@ fn is_connected(event: &AgentEvent) -> bool {
     matches!(event, AgentEvent::Connected { .. })
 }
 
+/// Attend que la passerelle ait inscrit la session de l'agent.
+async fn online_in(gateway: &TestGateway, id: rmm_protocol::ids::AgentId) {
+    let hub = gateway.hub.clone();
+    eventually("session inscrite au registre", move || {
+        let hub = hub.clone();
+        async move { hub.is_online(&id) }
+    })
+    .await;
+}
+
+/// Verrou tenu sur la ligne d'une machine par une autre connexion à la base (`psql`) : toute
+/// écriture de la passerelle sur cette machine attend sa levée. Simule une base lente.
+struct MachineRowLock {
+    psql: std::process::Child,
+}
+
+impl MachineRowLock {
+    /// Prend le verrou pour `hold`, et ne rend la main qu'une fois le verrou tenu.
+    async fn take(machine: MachineId, hold: Duration) -> Self {
+        let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+        let app = format!("rmm-verrou-{}", uuid::Uuid::new_v4().simple());
+        let sql = format!(
+            "BEGIN; SELECT 1 FROM rmm.machines WHERE id = '{machine}' FOR UPDATE; \
+             SELECT pg_sleep({}); COMMIT;",
+            hold.as_secs_f64()
+        );
+        let psql = std::process::Command::new("psql")
+            .args([
+                url.as_str(),
+                "-X",
+                "-q",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-c",
+                &sql,
+            ])
+            .env("PGAPPNAME", &app)
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .expect("psql requis pour simuler une base lente");
+        // Verrou tenu : la connexion du verrou est dans son `pg_sleep`, après le `FOR UPDATE`.
+        let probe = format!(
+            "SELECT count(*) FROM pg_stat_activity \
+             WHERE application_name = '{app}' AND wait_event = 'PgSleep'"
+        );
+        eventually("verrou de la machine tenu", move || {
+            let (url, probe) = (url.clone(), probe.clone());
+            async move {
+                let output = tokio::task::spawn_blocking(move || {
+                    std::process::Command::new("psql")
+                        .args([url.as_str(), "-X", "-t", "-A", "-c", &probe])
+                        .output()
+                })
+                .await
+                .expect("tâche")
+                .expect("psql");
+                assert!(
+                    output.status.success(),
+                    "requête de contrôle du verrou refusée"
+                );
+                String::from_utf8_lossy(&output.stdout).trim() == "1"
+            }
+        })
+        .await;
+        Self { psql }
+    }
+
+    /// Vrai tant que le verrou est tenu.
+    fn held(&mut self) -> bool {
+        self.psql.try_wait().expect("état de psql").is_none()
+    }
+
+    async fn released(mut self) {
+        let status = tokio::task::spawn_blocking(move || self.psql.wait())
+            .await
+            .expect("tâche")
+            .expect("psql");
+        assert!(status.success(), "verrou de la machine en échec");
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
 async fn lot0_agent_reel_enrole_inventorie_execute_puis_hors_ligne() {
     let db = database(5).await;
     let server_dir = tempfile::tempdir().expect("répertoire");
-    let gateway = TestGateway::start(&db, server_dir.path(), None).await;
+    let gateway = TestGateway::start(server_dir.path(), None).await;
     let org = random_org();
     let scope = system(&org);
     let group = group(&db, &scope).await;
@@ -135,7 +216,8 @@ async fn lot0_agent_reel_enrole_inventorie_execute_puis_hors_ligne() {
         .await;
     agent.wait_for("connexion", is_connected).await;
     let id = agent.agent_id;
-    assert!(gateway.hub.is_online(&id));
+    // L'agent se dit connecté dès l'acceptation reçue ; le serveur inscrit la session juste après.
+    online_in(&gateway, id).await;
     assert!(
         !std::fs::read_to_string(&config)
             .expect("configuration")
@@ -291,7 +373,7 @@ async fn lot0_agent_reel_enrole_inventorie_execute_puis_hors_ligne() {
 async fn lot0_critere7_l_agent_revient_apres_une_coupure_brutale_de_la_passerelle() {
     let db = database(5).await;
     let server_dir = tempfile::tempdir().expect("répertoire");
-    let gateway = TestGateway::start(&db, server_dir.path(), None).await;
+    let gateway = TestGateway::start(server_dir.path(), None).await;
     let addr = gateway.addr;
     let org = random_org();
     let scope = system(&org);
@@ -317,10 +399,10 @@ async fn lot0_critere7_l_agent_revient_apres_une_coupure_brutale_de_la_passerell
 
     // Redémarrage sur la même adresse, avec le même matériel cryptographique (épinglé par
     // l'agent) : l'agent revient seul, sur la même machine, sans jeton.
-    let restarted = TestGateway::start(&db, server_dir.path(), Some(addr)).await;
+    let restarted = TestGateway::start(server_dir.path(), Some(addr)).await;
     agent.wait_for("reconnexion", is_connected).await;
     let id = agent.agent_id;
-    assert!(restarted.hub.is_online(&id));
+    online_in(&restarted, id).await;
     assert_eq!(machine_of(&db, id).await.id, machine.id);
     let reply = restarted
         .hub
@@ -334,6 +416,83 @@ async fn lot0_critere7_l_agent_revient_apres_une_coupure_brutale_de_la_passerell
         .await
         .expect("la session reprise répond");
     assert!(matches!(reply, AgentMessage::Inventory { .. }));
+
+    agent.stop().await;
+    restarted.stop().await;
+}
+
+/// Une base lente ne coupe pas les sessions : pendant qu'une écriture de la session attend (ici un
+/// verrou sur la ligne de la machine, tenu deux fois plus longtemps que le délai de connexion
+/// morte), les `Ping` continuent, l'agent garde sa session et la réponse arrive une fois la base
+/// revenue. Avant correction, la boucle de la session attendait la base : plus de `Ping`, l'agent
+/// tenait la connexion pour morte et la requête échouait en `Disconnected` (critère 7 instable).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_base_lente_ne_coupe_pas_la_session_reprise() {
+    let db = database(5).await;
+    let server_dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(server_dir.path(), None).await;
+    let addr = gateway.addr;
+    let org = random_org();
+    let scope = system(&org);
+    let group = group(&db, &scope).await;
+    let secret = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+
+    let agent_dir = tempfile::tempdir().expect("répertoire");
+    let config = agent_config(
+        agent_dir.path(),
+        &gateway.url(),
+        gateway.fingerprint,
+        &secret,
+    );
+    let mut agent = RunningAgent::start(&config, &agent_dir.path().join("etat"));
+    agent.wait_for("connexion", is_connected).await;
+    let id = agent.agent_id;
+    let machine = machine_of(&db, id).await;
+    gateway.kill().await;
+    agent
+        .wait_for("déconnexion", |e| matches!(e, AgentEvent::Disconnected(_)))
+        .await;
+
+    // Base bloquée sur cette machine pendant la reprise : « en ligne », inventaire spontané et
+    // réponse attendent tous la levée du verrou, tenu bien au-delà du délai de connexion morte.
+    let settings = test_config();
+    let hold = settings.heartbeat * settings.missed_heartbeats * 3;
+    let mut lock = MachineRowLock::take(machine.id, hold).await;
+    let restarted = TestGateway::start(server_dir.path(), Some(addr)).await;
+    agent.wait_for("reconnexion", is_connected).await;
+    online_in(&restarted, id).await;
+    assert!(
+        lock.held(),
+        "la requête part pendant que la base est bloquée"
+    );
+    let request = ServerMessage::InventoryRequest {
+        request_id: RequestId::new_random(),
+    };
+    // La session vit pendant toute l'attente de la base, réponse comprise.
+    let reply = {
+        let hub = &restarted.hub;
+        let mut pending = hub.request(&id, request, Duration::from_secs(30));
+        loop {
+            tokio::select! {
+                reply = &mut pending => break reply.expect("réponse malgré la base lente"),
+                event = agent.events.recv() => {
+                    if let AgentEvent::Disconnected(end) = event.expect("agent arrêté") {
+                        panic!("session perdue pendant l'attente de la base : {end:?}");
+                    }
+                }
+            }
+        }
+    };
+    assert!(matches!(reply, AgentMessage::Inventory { .. }));
+    lock.released().await;
+    let (db_ref, scope_ref, machine_id) = (&db, &scope, machine.id);
+    eventually("machine en ligne", move || async move {
+        let machine = db_ref.get_machine(scope_ref, machine_id).await;
+        machine.expect("machine").status == MachineStatus::Online
+    })
+    .await;
+    assert!(restarted.hub.is_online(&id));
 
     agent.stop().await;
     restarted.stop().await;

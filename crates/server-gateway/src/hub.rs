@@ -25,7 +25,7 @@ const EVENT_CAPACITY: usize = 4096;
 
 /// Réponses attendues d'une session, par identifiant de requête. `None` quand la session est close :
 /// une requête arrivée trop tard échoue tout de suite au lieu d'attendre son délai.
-type PendingMap = Mutex<Option<HashMap<RequestId, oneshot::Sender<AgentMessage>>>>;
+pub(crate) type PendingMap = Mutex<Option<HashMap<RequestId, oneshot::Sender<AgentMessage>>>>;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     // Un verrou empoisonné ne protège qu'une table : on continue avec son contenu.
