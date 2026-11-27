@@ -1597,6 +1597,72 @@
         }
       }
     },
+    "/file-transfers/{id}/viewer": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Jambe spectateur d'un transfert : WebSocket (sous-protocole `rmm.relay.v1`, jeton Better Auth\nen sous-protocole `rmm.bearer.<jeton>`), puis `RelayHello` de rôle `viewer`.",
+        "operationId": "file_transfer_viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Session du transfert",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "WebSocket ouvert : trames binaires du relais"
+          },
+          "400": {
+            "description": "pas une ouverture de WebSocket (`websocket_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/groups": {
       "get": {
         "tags": [
@@ -2700,6 +2766,367 @@
           },
           "409": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/machines/{id}/file-transfers": {
+      "post": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Ouvre un transfert de fichier (envoi vers le poste ou récupération depuis le poste), ou en\nreprend un sous le même `transfer_id`.",
+        "operationId": "open_file_transfer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Machine",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFileTransferDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileTransferSessionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "chemin, taille ou empreinte invalides",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "machine hors ligne (`machine_offline`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "fichier au-delà du plafond (`too_large`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "relais saturé (`relay_busy`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/machines/{id}/files": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Contenu d'un répertoire du poste (sans chemin : les racines).",
+        "operationId": "list_files",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Machine",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "description": "Chemin absolu du répertoire ; absent : les racines (lecteurs sous Windows, `/` ailleurs).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "liste, ou refus de l'agent (`failed`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilesResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "chemin refusé (`invalid_path`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "machine hors ligne (`machine_offline`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "pas de réponse de l'agent (`agent_timeout`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/machines/{id}/files/delete": {
+      "post": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Supprime un fichier ou un répertoire **vide** du poste (jamais récursivement, jamais un lien).",
+        "operationId": "delete_file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Machine",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilePathDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "supprimé, ou refus de l'agent (`failed`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilesResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "machine hors ligne (`machine_offline`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/machines/{id}/files/directories": {
+      "post": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Crée un répertoire sur le poste (son parent doit exister).",
+        "operationId": "create_directory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Machine",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilePathDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "créé, ou refus de l'agent (`failed`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilesResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "machine hors ligne (`machine_offline`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -5277,6 +5704,47 @@
           }
         }
       },
+      "DirectoryListingDto": {
+        "type": "object",
+        "description": "Contenu d'un répertoire du poste.",
+        "required": [
+          "entries",
+          "truncated",
+          "skipped"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileEntryDto"
+            }
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Parent ; absent à une racine (remonter mène alors à la liste des racines)."
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Chemin canonique ; absent pour la liste des racines."
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Entrées ignorées (nom non représentable).",
+            "minimum": 0
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Liste coupée (trop d'entrées)."
+          }
+        }
+      },
       "DiskDto": {
         "type": "object",
         "required": [
@@ -5846,6 +6314,236 @@
           "csv",
           "json"
         ]
+      },
+      "FileEntryDto": {
+        "type": "object",
+        "required": [
+          "name",
+          "path",
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/FileEntryKindDto"
+          },
+          "modified": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "Chemin complet, à renvoyer tel quel."
+          },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "FileEntryKindDto": {
+        "type": "string",
+        "enum": [
+          "file",
+          "directory",
+          "link",
+          "other"
+        ]
+      },
+      "FilePathDto": {
+        "type": "object",
+        "description": "Chemin visé par une création de répertoire ou une suppression.",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Chemin absolu sur le poste, tel que rendu par la liste."
+          }
+        }
+      },
+      "FileTransferSessionDto": {
+        "type": "object",
+        "description": "Transfert ouvert : l'ordre est parti vers l'agent ; le navigateur ouvre la jambe spectateur et\nattend `ready`.",
+        "required": [
+          "transfer_id",
+          "session_id",
+          "machine_id",
+          "direction",
+          "path",
+          "max_bytes",
+          "viewer"
+        ],
+        "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/TransferDirectionDto"
+          },
+          "machine_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "max_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Taille maximale d'un fichier transféré sur ce serveur, en octets.",
+            "minimum": 0
+          },
+          "path": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "transfer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/ViewerAccessDto"
+          }
+        }
+      },
+      "FilesErrorCodeDto": {
+        "type": "string",
+        "description": "Cause d'un refus de l'agent, stable : la console la traduit.",
+        "enum": [
+          "invalid_path",
+          "not_found",
+          "access_denied",
+          "redirected",
+          "is_link",
+          "already_exists",
+          "not_a_file",
+          "not_a_directory",
+          "not_empty",
+          "too_large",
+          "busy",
+          "integrity",
+          "changed",
+          "cancelled",
+          "unsupported",
+          "protocol",
+          "io",
+          "other"
+        ]
+      },
+      "FilesErrorDto": {
+        "type": "object",
+        "description": "Refus de l'agent sur une opération de fichiers.",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "canonical": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Chemin canonique, pour `redirected`."
+          },
+          "code": {
+            "$ref": "#/components/schemas/FilesErrorCodeDto"
+          },
+          "message": {
+            "type": "string",
+            "description": "Explication lisible (français), pour le journal ; la console traduit `code`."
+          }
+        }
+      },
+      "FilesResultDto": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DirectoryListingDto"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "result"
+                ],
+                "properties": {
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "listing"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "required": [
+              "path",
+              "result"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "result": {
+                "type": "string",
+                "enum": [
+                  "created"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "path",
+              "result"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "result": {
+                "type": "string",
+                "enum": [
+                  "deleted"
+                ]
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FilesErrorDto"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "result"
+                ],
+                "properties": {
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "failed"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "description": "Issue d'une opération de fichiers : le contenu demandé, ou le refus de l'agent."
       },
       "GroupDto": {
         "type": "object",
@@ -6744,6 +7442,56 @@
             "format": "int32",
             "description": "Délai en secondes (1 à 86 400).",
             "minimum": 0
+          }
+        }
+      },
+      "NewFileTransferDto": {
+        "type": "object",
+        "description": "Demande de transfert. Pour **reprendre** un transfert interrompu, renvoyer le même\n`transfer_id` avec `resume_from` (octets déjà reçus par la destination ; vers le poste, l'agent\nreprend au plus à ce qu'il a gardé et l'annonce dans `ready`).",
+        "required": [
+          "direction",
+          "path"
+        ],
+        "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/TransferDirectionDto"
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "Envoi : remplacer un fichier existant."
+          },
+          "path": {
+            "type": "string",
+            "description": "Chemin absolu sur le poste : fichier à créer ou remplacer (envoi), fichier à lire\n(récupération)."
+          },
+          "resume_from": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Envoi : SHA-256 du fichier, en hexadécimal (64 caractères)."
+          },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Envoi : taille du fichier, en octets.",
+            "minimum": 0
+          },
+          "transfer_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Reprise : identifiant du transfert interrompu."
           }
         }
       },
@@ -7685,6 +8433,13 @@
           "expired",
           "exhausted",
           "revoked"
+        ]
+      },
+      "TransferDirectionDto": {
+        "type": "string",
+        "enum": [
+          "to_agent",
+          "from_agent"
         ]
       },
       "UpdateTargetStatusDto": {

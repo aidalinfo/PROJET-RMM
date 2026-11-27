@@ -1,0 +1,458 @@
+<script setup lang="ts">
+// Onglet « Fichiers » du détail d'un appareil (lot 6 ; maquette : barre « dossier parent », fil
+// d'Ariane, actions Nouveau dossier / Téléverser / Télécharger / Supprimer, tableau Nom · Taille ·
+// Modifié le, pied « N éléments · M sélectionnés »). Navigation par la liste rendue par l'agent (chemins
+// canoniques), transferts par le relais avec progression, reprise après coupure et contrôle d'empreinte
+// (utils/file-transfer.ts). Toute opération se fait en `SYSTEM` (seul contexte pris en charge).
+import type { Schemas } from '@rmm/api-client'
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import RmmCheckbox from '~/components/RmmCheckbox.vue'
+import RmmIcon from '~/components/RmmIcon.vue'
+import RmmModal from '~/components/RmmModal.vue'
+import {
+  agentErrorKey,
+  apiErrorKey,
+  downloadFile,
+  type FileEntry,
+  type FilesErrorKey,
+  formatSize,
+  joinPath,
+  type TransferDeps,
+  type TransferProgress,
+  uploadFile,
+  validName,
+} from '~/utils/file-transfer'
+import { errorCode, useRmmClient } from '~/utils/rmm-client'
+import type { WebSocketFactory } from '~/utils/terminal-session'
+
+type Machine = Schemas['MachineDto']
+type Listing = Extract<Schemas['FilesResultDto'], { result: 'listing' }>
+
+const props = withDefaults(
+  defineProps<{
+    machine: Machine
+    apiBase: string
+    getToken: () => Promise<string>
+    createSocket?: WebSocketFactory
+    /** Enregistre un fichier récupéré (par défaut : téléchargement du navigateur). */
+    saveFile?: (blob: Blob, name: string) => void
+  }>(),
+  { createSocket: undefined, saveFile: undefined },
+)
+
+const { t, locale } = useI18n()
+const client = useRmmClient()
+const windows = computed(() => props.machine.os_family === 'windows')
+const units = computed(() => [t('files.units.b'), t('files.units.kb'), t('files.units.mb'), t('files.units.gb'), t('files.units.tb')])
+
+const listing = ref<Listing | null>(null)
+const loading = ref(false)
+const listError = ref<string | null>(null)
+const selected = ref<Set<string>>(new Set())
+
+interface Transfer {
+  id: number
+  name: string
+  direction: 'upload' | 'download'
+  progress: TransferProgress | null
+  status: 'running' | 'done' | 'failed'
+  error: string | null
+  controller: AbortController
+}
+const transfers = ref<Transfer[]>([])
+let nextTransfer = 1
+
+const newFolderOpen = ref(false)
+const newFolderName = ref('')
+const uploadOpen = ref(false)
+const uploadFiles = ref<File[]>([])
+const overwrite = ref(false)
+const deleteOpen = ref(false)
+const actionError = ref<string | null>(null)
+
+const deps = computed<TransferDeps>(() => ({ client, apiBase: props.apiBase, getToken: props.getToken, createSocket: props.createSocket }))
+
+const errorText = (key: FilesErrorKey) => t(`files.errors.${key}`)
+
+const entries = computed<FileEntry[]>(() => listing.value?.entries ?? [])
+const atRoots = computed(() => !listing.value?.path)
+const crumbs = computed(() => {
+  const path = listing.value?.path
+  const out: { label: string; path: string | null }[] = [{ label: t('files.roots'), path: null }]
+  if (!path) return out
+  if (windows.value) {
+    const parts = path.replace(/\\$/, '').split('\\')
+    parts.forEach((part, i) => out.push({ label: part, path: i === 0 ? `${part}\\` : parts.slice(0, i + 1).join('\\') }))
+  } else {
+    out.push({ label: '/', path: '/' })
+    const parts = path === '/' ? [] : path.slice(1).split('/')
+    parts.forEach((part, i) => out.push({ label: part, path: `/${parts.slice(0, i + 1).join('/')}` }))
+  }
+  return out
+})
+const footer = computed(() => {
+  const total = entries.value.length
+  const count = total === 1 ? t('files.footer.itemsOne', { n: total }) : t('files.footer.itemsMany', { n: total })
+  const n = selected.value.size
+  if (!n) return count
+  return `${count} · ${n === 1 ? t('files.footer.selectedOne', { n }) : t('files.footer.selectedMany', { n })}`
+})
+const selectedEntries = computed(() => entries.value.filter((e) => selected.value.has(e.path)))
+const canDownload = computed(() => selectedEntries.value.length > 0 && selectedEntries.value.every((e) => e.kind === 'file'))
+const canDelete = computed(() => selectedEntries.value.length > 0 && selectedEntries.value.every((e) => e.kind === 'file' || e.kind === 'directory'))
+const nameValid = computed(() => validName(newFolderName.value, windows.value))
+
+function formatDate(value: string | null | undefined): string {
+  if (!value) return '—'
+  return new Date(value).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' })
+}
+
+function failureText(result: Extract<Schemas['FilesResultDto'], { result: 'failed' }>): string {
+  return errorText(agentErrorKey(result.code))
+}
+
+/** Liste un répertoire (`null` : les racines). Un chemin redirigé est suivi vers sa forme canonique. */
+async function load(path: string | null, followed = false): Promise<void> {
+  loading.value = true
+  listError.value = null
+  try {
+    const { data, error, response } = await client.GET('/machines/{id}/files', { params: { path: { id: props.machine.id }, query: path ? { path } : {} } })
+    if (!data) {
+      listError.value = errorText(apiErrorKey(response?.status, errorCode(error)))
+      return
+    }
+    if (data.result === 'listing') {
+      listing.value = data
+      selected.value = new Set()
+    } else if (data.result === 'failed') {
+      if (data.code === 'redirected' && data.canonical && !followed) return await load(data.canonical, true)
+      listError.value = failureText(data)
+    }
+  } catch {
+    listError.value = errorText('generic')
+  } finally {
+    loading.value = false
+  }
+}
+
+function open(entry: FileEntry) {
+  if (entry.kind === 'directory' || entry.kind === 'link') void load(entry.path)
+  else toggle(entry)
+}
+
+function toggle(entry: FileEntry) {
+  const next = new Set(selected.value)
+  if (next.has(entry.path)) next.delete(entry.path)
+  else next.add(entry.path)
+  selected.value = next
+}
+
+function up() {
+  if (atRoots.value) return
+  void load(listing.value?.parent ?? null)
+}
+
+function refresh() {
+  void load(listing.value?.path ?? null)
+}
+
+function startTransfer(name: string, direction: Transfer['direction'], run: (transfer: Transfer) => Promise<void>) {
+  const transfer: Transfer = { id: nextTransfer++, name, direction, progress: null, status: 'running', error: null, controller: new AbortController() }
+  transfers.value = [transfer, ...transfers.value]
+  const live = transfers.value[0] as Transfer
+  void run(live)
+}
+
+function percent(transfer: Transfer): number {
+  const p = transfer.progress
+  if (!p || p.size === 0) return transfer.status === 'done' ? 100 : 0
+  return Math.min(100, Math.round((p.transferred / p.size) * 100))
+}
+
+function phaseText(transfer: Transfer): string {
+  if (transfer.status === 'done') return t('files.transfers.done')
+  if (transfer.status === 'failed') return transfer.error ?? errorText('generic')
+  const p = transfer.progress
+  if (!p) return t('files.transfers.starting')
+  const resumed = p.attempt > 1 ? ` · ${t('files.transfers.resumed', { attempt: p.attempt })}` : ''
+  return `${t(`files.transfers.phase.${p.phase}`)} · ${formatSize(p.transferred, units.value)} / ${formatSize(p.size, units.value)}${resumed}`
+}
+
+function upload() {
+  const directory = listing.value?.path
+  if (!directory) return
+  const files = uploadFiles.value
+  uploadOpen.value = false
+  uploadFiles.value = []
+  for (const file of files) {
+    startTransfer(file.name, 'upload', async (transfer) => {
+      const result = await uploadFile(deps.value, {
+        machineId: props.machine.id,
+        path: joinPath(directory, file.name, windows.value),
+        file,
+        overwrite: overwrite.value,
+        signal: transfer.controller.signal,
+        onProgress: (progress) => {
+          transfer.progress = progress
+        },
+      })
+      transfer.status = result.ok ? 'done' : 'failed'
+      transfer.error = result.ok ? null : errorText(result.key)
+      if (result.ok && listing.value?.path === directory) refresh()
+    })
+  }
+}
+
+function defaultSave(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
+function download() {
+  for (const entry of selectedEntries.value.filter((e) => e.kind === 'file')) {
+    startTransfer(entry.name, 'download', async (transfer) => {
+      const result = await downloadFile(deps.value, {
+        machineId: props.machine.id,
+        path: entry.path,
+        signal: transfer.controller.signal,
+        onProgress: (progress) => {
+          transfer.progress = progress
+        },
+      })
+      transfer.status = result.ok ? 'done' : 'failed'
+      transfer.error = result.ok ? null : errorText(result.key)
+      if (result.ok) (props.saveFile ?? defaultSave)(result.blob, entry.name)
+    })
+  }
+}
+
+function cancel(transfer: Transfer) {
+  transfer.controller.abort()
+}
+
+async function createFolder() {
+  const directory = listing.value?.path
+  if (!directory || !nameValid.value) return
+  newFolderOpen.value = false
+  actionError.value = null
+  const path = joinPath(directory, newFolderName.value, windows.value)
+  newFolderName.value = ''
+  const { data, error, response } = await client.POST('/machines/{id}/files/directories', { params: { path: { id: props.machine.id } }, body: { path } })
+  if (!data) actionError.value = errorText(apiErrorKey(response?.status, errorCode(error)))
+  else if (data.result === 'failed') actionError.value = failureText(data)
+  refresh()
+}
+
+async function remove() {
+  deleteOpen.value = false
+  actionError.value = null
+  for (const entry of selectedEntries.value) {
+    const { data, error, response } = await client.POST('/machines/{id}/files/delete', { params: { path: { id: props.machine.id } }, body: { path: entry.path } })
+    if (!data) actionError.value = errorText(apiErrorKey(response?.status, errorCode(error)))
+    else if (data.result === 'failed') actionError.value = failureText(data)
+  }
+  refresh()
+}
+
+function pickFiles(event: Event) {
+  const input = event.target as HTMLInputElement
+  uploadFiles.value = [...uploadFiles.value, ...Array.from(input.files ?? [])]
+  input.value = ''
+}
+
+const actions = computed(() => [
+  { key: 'newFolder', icon: 'create-new-folder', enabled: !atRoots.value, run: () => (newFolderOpen.value = true) },
+  { key: 'upload', icon: 'upload', enabled: !atRoots.value, run: () => (uploadOpen.value = true) },
+  { key: 'download', icon: 'download', enabled: canDownload.value, run: download },
+  { key: 'delete', icon: 'delete', enabled: canDelete.value, run: () => (deleteOpen.value = true) },
+])
+
+function entryIcon(entry: FileEntry): string {
+  if (entry.kind === 'directory') return 'folder'
+  if (entry.kind === 'link') return 'link'
+  return 'draft'
+}
+
+onMounted(() => {
+  void load(null).then(() => {
+    // Un seul point de départ (Unix : `/`) : on y entre directement.
+    const only = listing.value && !listing.value.path && listing.value.entries.length === 1 ? listing.value.entries[0] : null
+    if (only) void load(only.path)
+  })
+})
+
+defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwrite, newFolderName, selected })
+</script>
+
+<template>
+  <div class="flex flex-col gap-4">
+    <div v-if="machine.status !== 'online'" role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="files-offline">
+      <RmmIcon name="cloud-off" :size="18" class="text-(--warn)" />
+      <span>{{ t('files.offline', { name: machine.hostname }) }}</span>
+    </div>
+    <p class="m-0 flex items-center gap-1.5 text-xs text-(--text-2)" data-test="files-context">
+      <RmmIcon name="shield" :size="16" />{{ t('files.system') }}
+    </p>
+    <div class="rmm-card overflow-hidden" data-test="file-browser">
+      <div class="flex items-center gap-3 px-3.5 py-2.5 border-b border-(--border) flex-wrap">
+        <button
+          type="button"
+          class="size-[34px] grid place-items-center border border-(--border) rounded-(--radius-sm) bg-(--surface) cursor-pointer hover:bg-(--surface-2)"
+          :class="atRoots ? 'opacity-40' : ''"
+          :title="t('files.parent')"
+          :aria-label="t('files.parent')"
+          :disabled="atRoots"
+          data-test="files-up"
+          @click="up"
+        >
+          <RmmIcon name="arrow-upward" :size="18" />
+        </button>
+        <nav class="flex-1 min-w-[200px] flex items-center gap-0.5 h-[34px] px-1.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-[13px] overflow-hidden" :aria-label="t('files.breadcrumb')" data-test="files-crumbs">
+          <span v-for="(crumb, i) in crumbs" :key="`${i}:${crumb.path}`" class="flex items-center gap-0.5">
+            <RmmIcon v-if="i > 0" name="chevron-right" :size="16" class="text-(--text-3)" />
+            <button
+              type="button"
+              class="px-1.5 py-0.5 border-0 rounded bg-transparent font-mono text-[13px] whitespace-nowrap cursor-pointer hover:bg-(--surface)"
+              :class="i === crumbs.length - 1 ? 'text-(--text)' : 'text-(--text-2)'"
+              @click="load(crumb.path)"
+            >
+              {{ crumb.label }}
+            </button>
+          </span>
+        </nav>
+        <div class="flex gap-1.5">
+          <button
+            v-for="action in actions"
+            :key="action.key"
+            type="button"
+            class="inline-flex items-center gap-1.5 h-[34px] px-3 border border-(--border) rounded-(--radius-sm) bg-(--surface) text-[13px] font-medium cursor-pointer hover:bg-(--surface-2)"
+            :class="action.enabled ? '' : 'opacity-45 cursor-not-allowed'"
+            :title="t(`files.actions.${action.key}`)"
+            :disabled="!action.enabled"
+            :data-test="`files-${action.key}`"
+            @click="action.run()"
+          >
+            <RmmIcon :name="action.icon" :size="18" />{{ t(`files.actions.${action.key}`) }}
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-[28px_minmax(0,1fr)_110px_160px] gap-4 px-5 py-2.5 border-b border-(--border) text-xs font-medium text-(--text-2)">
+        <span />
+        <span>{{ t('files.columns.name') }}</span>
+        <span class="text-right">{{ t('files.columns.size') }}</span>
+        <span>{{ t('files.columns.modified') }}</span>
+      </div>
+
+      <div v-if="loading && !listing" class="px-5 py-14 text-center text-(--text-3)">{{ t('common.loading') }}</div>
+      <div v-else-if="listError" role="alert" class="px-5 py-10 text-center text-(--err)" data-test="files-error">{{ listError }}</div>
+      <template v-else>
+        <div
+          v-for="entry in entries"
+          :key="entry.path"
+          class="grid grid-cols-[28px_minmax(0,1fr)_110px_160px] gap-4 items-center px-5 py-[11px] border-b border-(--border) cursor-pointer hover:bg-(--surface-2)"
+          :class="selected.has(entry.path) ? 'bg-(--accent-soft)' : ''"
+          data-test="files-row"
+          @click="open(entry)"
+        >
+          <RmmCheckbox :checked="selected.has(entry.path)" :label="t('files.select', { name: entry.name })" @toggle="toggle(entry)" />
+          <span class="flex items-center gap-3 min-w-0">
+            <RmmIcon :name="entryIcon(entry)" :filled="entry.kind === 'directory'" :size="21" :class="entry.kind === 'directory' ? 'text-(--accent)' : 'text-(--text-3)'" />
+            <span class="whitespace-nowrap overflow-hidden text-ellipsis">{{ entry.name }}</span>
+          </span>
+          <span class="text-right font-mono text-xs text-(--text-2)">{{ entry.kind === 'file' ? formatSize(entry.size, units) : '—' }}</span>
+          <span class="text-[13px] text-(--text-2)">{{ formatDate(entry.modified) }}</span>
+        </div>
+        <div v-if="entries.length === 0" class="px-5 py-14 text-center text-(--text-2)" data-test="files-empty">{{ t('files.empty') }}</div>
+      </template>
+      <div class="px-5 py-2.5 text-xs text-(--text-2)" data-test="files-footer">
+        {{ footer }}<template v-if="listing?.truncated"> · {{ t('files.truncated') }}</template>
+      </div>
+    </div>
+
+    <p v-if="actionError" role="alert" class="m-0 text-[13px] text-(--err)" data-test="files-action-error">{{ actionError }}</p>
+
+    <div v-if="transfers.length" class="rmm-card divide-y divide-(--border)" data-test="files-transfers">
+      <div v-for="transfer in transfers" :key="transfer.id" class="flex items-center gap-3 px-5 py-3">
+        <RmmIcon :name="transfer.direction === 'upload' ? 'upload' : 'download'" :size="20" class="text-(--text-2)" />
+        <div class="flex-1 min-w-0 flex flex-col gap-1">
+          <span class="text-sm whitespace-nowrap overflow-hidden text-ellipsis">{{ transfer.name }}</span>
+          <div class="h-1.5 rounded-full bg-(--surface-2) overflow-hidden">
+            <div class="h-full" :class="transfer.status === 'failed' ? 'bg-(--err)' : 'bg-(--accent)'" :style="{ width: `${percent(transfer)}%` }" />
+          </div>
+          <span class="text-xs" :class="transfer.status === 'failed' ? 'text-(--err)' : 'text-(--text-2)'" data-test="files-transfer-status">{{ phaseText(transfer) }}</span>
+        </div>
+        <button
+          v-if="transfer.status === 'running'"
+          type="button"
+          class="h-8 px-3 border border-(--border) rounded-(--radius-sm) bg-(--surface) text-[13px] cursor-pointer hover:bg-(--surface-2)"
+          @click="cancel(transfer)"
+        >
+          {{ t('files.transfers.cancel') }}
+        </button>
+      </div>
+    </div>
+
+    <RmmModal
+      v-model:open="newFolderOpen"
+      icon="create-new-folder"
+      width="460px"
+      :title="t('files.newFolder.title')"
+      :description="listing?.path ?? ''"
+      :primary-label="t('files.newFolder.create')"
+      :primary-disabled="!nameValid"
+      @primary="createFolder"
+    >
+      <label class="flex flex-col gap-1.5">
+        <span class="rmm-label">{{ t('files.newFolder.name') }}</span>
+        <input v-model="newFolderName" class="rmm-input" :placeholder="t('files.newFolder.placeholder')" data-test="files-folder-name" />
+      </label>
+    </RmmModal>
+
+    <RmmModal
+      v-model:open="uploadOpen"
+      icon="upload"
+      width="500px"
+      :title="t('files.upload.title')"
+      :description="t('files.upload.description', { path: listing?.path ?? '' })"
+      :primary-label="uploadFiles.length > 1 ? t('files.upload.submitMany', { n: uploadFiles.length }) : t('files.upload.submit')"
+      :primary-disabled="uploadFiles.length === 0"
+      @primary="upload"
+    >
+      <div class="flex flex-col gap-3">
+        <label class="flex flex-col items-center gap-1.5 px-4 py-6 border border-dashed border-(--border) rounded-(--radius-sm) text-(--text-2) cursor-pointer">
+          <RmmIcon name="upload-file" :size="34" />
+          <span class="text-sm text-(--text) font-medium">{{ t('files.upload.choose') }}</span>
+          <input type="file" multiple class="hidden" data-test="files-input" @change="pickFiles" />
+        </label>
+        <ul v-if="uploadFiles.length" class="m-0 p-0 list-none flex flex-col gap-1 text-[13px]">
+          <li v-for="file in uploadFiles" :key="file.name" class="flex justify-between gap-3">
+            <span class="overflow-hidden text-ellipsis whitespace-nowrap">{{ file.name }}</span>
+            <span class="font-mono text-(--text-2)">{{ formatSize(file.size, units) }}</span>
+          </li>
+        </ul>
+        <label class="flex items-center gap-2 text-[13px]">
+          <input v-model="overwrite" type="checkbox" data-test="files-overwrite" />
+          {{ t('files.upload.overwrite') }}
+        </label>
+      </div>
+    </RmmModal>
+
+    <RmmModal
+      v-model:open="deleteOpen"
+      icon="delete"
+      danger
+      width="480px"
+      :title="selectedEntries.length > 1 ? t('files.delete.titleMany', { n: selectedEntries.length }) : t('files.delete.title')"
+      :description="t('files.delete.description')"
+      :primary-label="t('files.actions.delete')"
+      @primary="remove"
+    />
+  </div>
+</template>

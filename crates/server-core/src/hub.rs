@@ -83,7 +83,8 @@ pub fn request_id(message: &ServerMessage) -> Option<RequestId> {
     match message {
         ServerMessage::InventoryRequest { request_id }
         | ServerMessage::EventLogQuery { request_id, .. }
-        | ServerMessage::ListWindowsUpdates { request_id } => Some(*request_id),
+        | ServerMessage::ListWindowsUpdates { request_id }
+        | ServerMessage::FilesRequest { request_id, .. } => Some(*request_id),
         _ => None,
     }
 }
@@ -93,7 +94,8 @@ pub fn reply_request_id(message: &AgentMessage) -> Option<RequestId> {
     match message {
         AgentMessage::Inventory { request_id, .. } => *request_id,
         AgentMessage::EventLogPage { request_id, .. }
-        | AgentMessage::WindowsUpdates { request_id, .. } => Some(*request_id),
+        | AgentMessage::WindowsUpdates { request_id, .. }
+        | AgentMessage::FilesResponse { request_id, .. } => Some(*request_id),
         AgentMessage::Error {
             correlation: Correlation::Request(request_id),
             ..

@@ -1,7 +1,7 @@
 # ADR 0008 — Transfert de fichiers : voies, chemins admis et menaces côté agent
 
-- **Statut** : accepté (côté agent et protocole) ; le relais, l'API et la console suivent dans la tâche
-  serveur du lot 6 ; recette Windows réelle à jouer (voir « Ce qui reste à prouver »)
+- **Statut** : accepté ; agent et protocole, puis relais, API et console (onglet Fichiers) livrés ;
+  recette Windows réelle à jouer (voir « Ce qui reste à prouver »)
 - **Date** : 2026-11-27
 - **Exigences** : CDC lot 6 (500 Mo dans les deux sens, empreinte vérifiée, reprise ou échec propre,
   **jamais de fichier partiel à l'emplacement cible**, chaque transfert audité), §4.3 mécanisme 3
@@ -150,9 +150,21 @@ Tests portables sous Linux, à chaque `seve test` :
 - `crates/agent/tests/orders.rs` : liste par le vrai canal de contrôle de l'agent, transfert dont le
   relais est injoignable (`Interrupted`, aucun temporaire laissé).
 
+Côté serveur (tâche serveur du lot 6) :
+
+- `crates/server-relay` : session `files` à spectateur unique et file sans perte, sens imposé, contrôles
+  par rôle, audit `file.upload` / `file.download` (tests du relais, `src/tests.rs`, `src/leg.rs`) ;
+- `crates/server-api` : routes `GET /machines/{id}/files`, `POST …/files/directories`,
+  `POST …/files/delete`, `POST …/file-transfers`, `GET /file-transfers/{id}/viewer`, capacité
+  `transfer_files`, chemins vérifiés selon le système de la machine avant tout envoi, plafond
+  `max_file_transfer_bytes` (2 Gio par défaut) ; matrice des rôles (`tests/roles.rs`), C3
+  (`tests/c3_http.rs`), `tests/fichiers.rs` ;
+- `crates/server/tests/files_e2e.rs` : vrai serveur, vrai agent Linux, « navigateur » WebSocket — envoi
+  coupé puis repris, récupération coupée puis reprise, empreinte fausse refusée sans fichier partiel,
+  audit, C3.
+
 ## Ce qui reste à prouver
 
-- Bout en bout avec le vrai relais et un vrai agent Linux (tâche serveur du lot 6).
 - Sous Windows réel : jonctions de `C:\Users`, noms courts 8.3, fichiers OneDrive à la demande, fichier
   ouvert par un autre processus, remplacement d'un fichier en lecture seule, 500 Mo dans les deux sens.
   La compilation Windows de ce code passe par la chaîne de construction (`agent-windows.yml`) : le cœur

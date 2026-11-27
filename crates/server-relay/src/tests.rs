@@ -1218,3 +1218,173 @@ async fn une_organisation_ne_peut_pas_epuiser_le_relais_des_autres() {
         .expect("l'organisation B ouvre encore");
     assert_eq!(fx.relay.session_count(), 4);
 }
+
+// ---------------------------------------------------------------- transferts de fichiers (lot 6)
+
+fn transfer_spec(direction: rmm_protocol::files::TransferDirection) -> TransferSpec {
+    TransferSpec {
+        transfer_id: rmm_protocol::ids::TransferId::new_random(),
+        direction,
+        remote_path: "/tmp/rapport.pdf".into(),
+        expected: Some(rmm_protocol::files::FileDigest {
+            size: 6,
+            sha256: [0x11; 32],
+        }),
+        resume_from: 0,
+        overwrite: false,
+    }
+}
+
+impl FakeHub {
+    /// Ordre `StartFileTransfer` reçu pour la session.
+    fn transfer_order(&self, session_id: SessionId) -> rmm_protocol::files::FileTransfer {
+        self.sent()
+            .into_iter()
+            .find_map(|message| match message {
+                ServerMessage::StartFileTransfer(order) if order.relay.session_id == session_id => {
+                    Some(order)
+                }
+                _ => None,
+            })
+            .expect("StartFileTransfer envoyé à l'agent")
+    }
+}
+
+impl Fixture {
+    fn emit(&self, message: AgentMessage) {
+        let event = AgentEvent {
+            org: self.scope.org_id().clone(),
+            machine: self.machine,
+            agent: self.agent,
+            message,
+        };
+        if self.hub.events.send(event).is_err() {
+            panic!("aucun abonné aux événements");
+        }
+    }
+}
+
+fn files_control(control: &rmm_protocol::files::FilesControl) -> RelayFrame {
+    RelayFrame::Control(serde_json::to_vec(control).expect("json"))
+}
+
+#[tokio::test]
+async fn un_telechargement_ne_perd_aucune_trame_et_attend_son_spectateur() {
+    use rmm_protocol::files::{FilesControl, TransferDirection};
+
+    let fx = fixture();
+    let spec = transfer_spec(TransferDirection::FromAgent);
+    let grant = fx
+        .relay
+        .open_transfer(&fx.scope, fx.machine, fx.agent, spec.clone())
+        .await
+        .expect("transfert ouvert");
+    let id = grant.session_id;
+    let order = fx.hub.transfer_order(id);
+    assert_eq!(order.transfer_id, spec.transfer_id);
+    assert_eq!(order.remote_path, spec.remote_path);
+    assert_eq!(order.relay.kind, ChannelKind::Files);
+
+    // L'agent parle avant l'arrivée du spectateur, et plus que la diffusion n'en garde : rien ne
+    // se perd, l'agent attend.
+    let agent = fx.agent_leg();
+    agent.hello(id, LegRole::Agent, &order.relay.token);
+    fx.wait(id, |s| s.agent_attached).await;
+    agent.send(files_control(&FilesControl::Ready {
+        offset: 0,
+        size: 200,
+    }));
+    for index in 0..200u8 {
+        agent.send(RelayFrame::Data(vec![index]));
+    }
+    let mut viewer = fx.viewer_leg(&fx.scope, id);
+    viewer.hello(id, LegRole::Viewer, grant.token.expose());
+    assert!(matches!(viewer.frame().await, RelayFrame::Control(_)));
+    for index in 0..200u8 {
+        assert_eq!(data(viewer.frame().await), vec![index]);
+    }
+
+    // Un second spectateur est refusé : un transfert n'a qu'une destination.
+    let extra = fx.relay.grant_viewer(&fx.scope, id).expect("jeton");
+    let mut second = fx.viewer_leg(&fx.scope, id);
+    second.hello(id, LegRole::Viewer, extra.token.expose());
+    assert_eq!(second.closed().await.0, close_code::POLICY);
+
+    // Le spectateur ne peut pas envoyer de données sur un téléchargement.
+    viewer.send(RelayFrame::Data(vec![1]));
+    let (code, _) = viewer.closed().await;
+    assert_eq!(code, close_code::POLICY);
+
+    // Spectateur parti : la session se termine, l'agent est prévenu, l'issue rendue par l'agent
+    // est auditée comme un téléchargement.
+    fx.emit(AgentMessage::FileTransferResult(
+        rmm_protocol::files::FileTransferResult {
+            transfer_id: spec.transfer_id,
+            status: rmm_protocol::files::TransferStatus::Interrupted { received: 100 },
+        },
+    ));
+    let event = fx.audited("file.download").await;
+    assert_eq!(event.outcome, Outcome::Failure);
+    let details = event.details;
+    assert_eq!(details["path"], "/tmp/rapport.pdf");
+    assert_eq!(details["status"], "interrupted");
+    assert_eq!(details["received"], 100);
+    assert!(details["duration_ms"].is_u64());
+    assert!(fx.hub.closed(id));
+}
+
+#[tokio::test]
+async fn un_envoi_reussi_est_audite_avec_son_empreinte() {
+    use rmm_protocol::files::{FileDigest, FilesControl, TransferDirection, TransferStatus};
+
+    let fx = fixture();
+    let spec = transfer_spec(TransferDirection::ToAgent);
+    let grant = fx
+        .relay
+        .open_transfer(&fx.scope, fx.machine, fx.agent, spec.clone())
+        .await
+        .expect("transfert ouvert");
+    let id = grant.session_id;
+    let order = fx.hub.transfer_order(id);
+    assert_eq!(order.expected, spec.expected);
+    let mut agent = fx.agent_leg();
+    agent.hello(id, LegRole::Agent, &order.relay.token);
+    let mut viewer = fx.viewer_leg(&fx.scope, id);
+    viewer.hello(id, LegRole::Viewer, grant.token.expose());
+    fx.wait(id, |s| s.agent_attached && s.viewers == 1).await;
+
+    agent.send(files_control(&FilesControl::Ready { offset: 0, size: 6 }));
+    assert!(matches!(viewer.frame().await, RelayFrame::Control(_)));
+    viewer.send(RelayFrame::Data(b"abc".to_vec()));
+    viewer.send(RelayFrame::Data(b"def".to_vec()));
+    assert_eq!(data(agent.frame().await), b"abc");
+    assert_eq!(data(agent.frame().await), b"def");
+    // L'agent ne peut pas envoyer de données sur un envoi, ni un contrôle de spectateur.
+    let digest = FileDigest {
+        size: 6,
+        sha256: [0x11; 32],
+    };
+    agent.send(files_control(&FilesControl::Done {
+        path: "/tmp/rapport.pdf".into(),
+        digest,
+    }));
+    assert!(matches!(viewer.frame().await, RelayFrame::Control(_)));
+    agent.send(RelayFrame::Close("transfert terminé".into()));
+    fx.emit(AgentMessage::FileTransferResult(
+        rmm_protocol::files::FileTransferResult {
+            transfer_id: spec.transfer_id,
+            status: TransferStatus::Completed { digest },
+        },
+    ));
+    let event = fx.audited("file.upload").await;
+    assert_eq!(event.outcome, Outcome::Success);
+    let details = event.details;
+    assert_eq!(details["status"], "completed");
+    assert_eq!(details["sha256"], "11".repeat(32));
+    assert_eq!(details["size"], 6);
+    assert_eq!(details["direction"], "to_agent");
+    assert!(
+        fx.audit.find("files.close").is_empty(),
+        "un seul événement de fin"
+    );
+}

@@ -1,0 +1,266 @@
+//! Sessions de transfert de fichiers (lot 6 ; `docs/adr/0008-transfert-de-fichiers.md`).
+//!
+//! Un transfert = une session de nature `Files`, ouverte par `StartFileTransfer` (et non
+//! `OpenChannel`) : l'agent ouvre sa jambe, annonce `Ready`, les octets passent en trames `Data`,
+//! l'agent conclut par `Done` ou `Failed` sur le relais et par `FileTransferResult` sur son canal de
+//! contrôle. Ce qui change par rapport à un terminal ou un bureau :
+//!
+//! - **un seul spectateur**, et **aucune trame perdue** : le flux de l'agent passe par une file
+//!   bornée vers ce spectateur (contre-pression jusqu'à l'agent), jamais par la diffusion qui saute
+//!   les trames d'un spectateur lent ; ce qui part avant l'arrivée du spectateur l'attend ;
+//! - le **sens** des données est imposé : du spectateur seulement vers le poste, de l'agent
+//!   seulement depuis le poste ; les contrôles sont vérifiés par rôle ([`FilesControl::parse_from`]) ;
+//! - le départ du spectateur termine la session (l'agent garde son fichier temporaire pour une
+//!   reprise, sous le même `transfer_id`, dans une nouvelle session) ;
+//! - l'audit de fin est **un transfert** : `file.upload` ou `file.download`, avec chemin, taille,
+//!   empreinte, statut et durée, d'après le résultat rendu par l'agent.
+
+use std::sync::Mutex;
+use std::time::Duration;
+
+use rmm_protocol::files::{
+    FileDigest, FileTransfer, FileTransferResult, TransferDirection, TransferStatus,
+};
+use rmm_protocol::ids::TransferId;
+use rmm_protocol::messages::{AgentMessage, Correlation};
+use rmm_protocol::relay::RelayOpen;
+use serde_json::{Value, json};
+
+/// Trames de l'agent en attente vers le spectateur d'un transfert (contre-pression au-delà).
+pub(crate) const FILES_BACKLOG: usize = 64;
+/// Trames du spectateur en attente vers l'agent d'un transfert (contre-pression au-delà).
+pub(crate) const FILES_AGENT_INBOX: usize = 16;
+/// Délai laissé à l'agent pour rendre `FileTransferResult` une fois la session finie.
+pub(crate) const RESULT_GRACE: Duration = Duration::from_secs(10);
+
+/// Ce que l'API demande de transférer (le relais y ajoute sa jambe).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TransferSpec {
+    pub transfer_id: TransferId,
+    pub direction: TransferDirection,
+    /// Chemin absolu sur le poste, déjà vérifié par l'API (règles lexicales du protocole).
+    pub remote_path: String,
+    /// Vers le poste : taille et empreinte attendues.
+    pub expected: Option<FileDigest>,
+    pub resume_from: u64,
+    pub overwrite: bool,
+}
+
+impl TransferSpec {
+    pub(crate) fn order(&self, relay: RelayOpen) -> FileTransfer {
+        FileTransfer {
+            transfer_id: self.transfer_id,
+            direction: self.direction,
+            remote_path: self.remote_path.clone(),
+            expected: self.expected,
+            resume_from: self.resume_from,
+            overwrite: self.overwrite,
+            context: rmm_protocol::command::ExecContext::System,
+            relay,
+        }
+    }
+
+    pub(crate) fn details(&self) -> Value {
+        json!({
+            "transfer_id": self.transfer_id,
+            "direction": direction_name(self.direction),
+            "path": self.remote_path,
+            "size": self.expected.map(|digest| digest.size),
+            "sha256": self.expected.map(|digest| hex(&digest.sha256)),
+            "resume_from": self.resume_from,
+            "overwrite": self.overwrite,
+            "context": "system",
+        })
+    }
+}
+
+fn direction_name(direction: TransferDirection) -> &'static str {
+    match direction {
+        TransferDirection::ToAgent => "to_agent",
+        TransferDirection::FromAgent => "from_agent",
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// Issue d'un transfert, telle que l'agent l'a rendue.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum TransferOutcome {
+    Status(TransferStatus),
+    /// Ordre refusé par l'agent (`AgentMessage::Error`, agent sans transfert de fichiers…).
+    AgentError(String),
+}
+
+/// État d'un transfert dans sa session.
+#[derive(Debug)]
+pub(crate) struct TransferState {
+    pub spec: TransferSpec,
+    pub outcome: Mutex<Option<TransferOutcome>>,
+}
+
+impl TransferState {
+    pub(crate) fn new(spec: TransferSpec) -> Self {
+        Self {
+            spec,
+            outcome: Mutex::new(None),
+        }
+    }
+
+    fn outcome(&self) -> Option<TransferOutcome> {
+        self.outcome
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    pub(crate) fn has_outcome(&self) -> bool {
+        self.outcome().is_some()
+    }
+
+    /// Retient l'issue rendue par l'agent ; rend le motif de fin de session.
+    pub(crate) fn record(&self, outcome: TransferOutcome) -> String {
+        let reason = match &outcome {
+            TransferOutcome::Status(TransferStatus::Completed { .. }) => "transfert terminé",
+            TransferOutcome::Status(TransferStatus::Interrupted { .. }) => "transfert interrompu",
+            TransferOutcome::Status(_) | TransferOutcome::AgentError(_) => "transfert en échec",
+        };
+        *self
+            .outcome
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(outcome);
+        reason.to_owned()
+    }
+
+    /// Action d'audit du transfert.
+    pub(crate) fn audit_action(&self) -> &'static str {
+        match self.spec.direction {
+            TransferDirection::ToAgent => "file.upload",
+            TransferDirection::FromAgent => "file.download",
+        }
+    }
+
+    /// Le transfert a-t-il abouti ?
+    pub(crate) fn succeeded(&self) -> bool {
+        matches!(
+            self.outcome(),
+            Some(TransferOutcome::Status(TransferStatus::Completed { .. }))
+        )
+    }
+
+    /// Détails d'audit de la fin : ce qui était demandé, et ce que l'agent a rendu.
+    pub(crate) fn audit_details(&self) -> Value {
+        let mut details = self.spec.details();
+        let (status, extra) = match self.outcome() {
+            Some(TransferOutcome::Status(TransferStatus::Completed { digest })) => (
+                "completed",
+                json!({ "size": digest.size, "sha256": hex(&digest.sha256) }),
+            ),
+            Some(TransferOutcome::Status(TransferStatus::IntegrityError)) => {
+                ("integrity_error", json!({}))
+            }
+            Some(TransferOutcome::Status(TransferStatus::Interrupted { received })) => {
+                ("interrupted", json!({ "received": received }))
+            }
+            Some(TransferOutcome::Status(TransferStatus::Failed { reason, code })) => {
+                ("failed", json!({ "error": reason, "error_code": code }))
+            }
+            Some(TransferOutcome::AgentError(message)) => ("refused", json!({ "error": message })),
+            None => ("unknown", json!({})),
+        };
+        details["status"] = json!(status);
+        if let (Some(target), Some(extra)) = (details.as_object_mut(), extra.as_object()) {
+            for (key, value) in extra {
+                target.insert(key.clone(), value.clone());
+            }
+        }
+        details
+    }
+}
+
+/// Issue du transfert `transfer_id` si `message` la porte.
+pub(crate) fn outcome_of(
+    message: &AgentMessage,
+    transfer_id: TransferId,
+) -> Option<TransferOutcome> {
+    match message {
+        AgentMessage::FileTransferResult(FileTransferResult {
+            transfer_id: id,
+            status,
+        }) if *id == transfer_id => Some(TransferOutcome::Status(status.clone())),
+        AgentMessage::Error {
+            correlation: Correlation::Transfer(id),
+            error,
+        } if *id == transfer_id => Some(TransferOutcome::AgentError(error.message.clone())),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rmm_protocol::messages::{AgentError, AgentErrorCode};
+
+    fn spec(direction: TransferDirection) -> TransferSpec {
+        TransferSpec {
+            transfer_id: TransferId::new_random(),
+            direction,
+            remote_path: "/tmp/a.bin".into(),
+            expected: Some(FileDigest {
+                size: 3,
+                sha256: [0xab; 32],
+            }),
+            resume_from: 0,
+            overwrite: false,
+        }
+    }
+
+    #[test]
+    fn l_issue_d_un_transfert_est_reconnue_et_auditee() {
+        let state = TransferState::new(spec(TransferDirection::ToAgent));
+        let id = state.spec.transfer_id;
+        assert_eq!(state.audit_action(), "file.upload");
+        let other = AgentMessage::FileTransferResult(FileTransferResult {
+            transfer_id: TransferId::new_random(),
+            status: TransferStatus::IntegrityError,
+        });
+        assert_eq!(outcome_of(&other, id), None);
+        let done = AgentMessage::FileTransferResult(FileTransferResult {
+            transfer_id: id,
+            status: TransferStatus::Completed {
+                digest: FileDigest {
+                    size: 3,
+                    sha256: [0xcd; 32],
+                },
+            },
+        });
+        let outcome = outcome_of(&done, id).expect("issue");
+        assert_eq!(state.record(outcome), "transfert terminé");
+        assert!(state.succeeded());
+        let details = state.audit_details();
+        assert_eq!(details["status"], "completed");
+        assert_eq!(details["path"], "/tmp/a.bin");
+        assert_eq!(details["direction"], "to_agent");
+        assert_eq!(details["sha256"], "cd".repeat(32));
+        assert_eq!(details["size"], 3);
+    }
+
+    #[test]
+    fn un_refus_de_l_agent_est_une_issue() {
+        let state = TransferState::new(spec(TransferDirection::FromAgent));
+        let id = state.spec.transfer_id;
+        assert_eq!(state.audit_action(), "file.download");
+        let refused = AgentMessage::Error {
+            correlation: Correlation::Transfer(id),
+            error: AgentError {
+                code: AgentErrorCode::Unsupported,
+                message: "transfert de fichiers : non pris en charge".into(),
+            },
+        };
+        let outcome = outcome_of(&refused, id).expect("issue");
+        assert_eq!(state.record(outcome), "transfert en échec");
+        assert!(!state.succeeded());
+        assert_eq!(state.audit_details()["status"], "refused");
+    }
+}

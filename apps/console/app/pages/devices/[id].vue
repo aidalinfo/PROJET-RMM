@@ -65,7 +65,7 @@ const TABS: readonly { key: string; icon: string; sub: string; capability?: Capa
   // Bureau distant (lot 4) : Windows seulement pour l'instant, capacité « prise en main ».
   { key: 'desktop', icon: 'desktop-windows', sub: 'desktop', capability: 'remote_control', windowsOnly: true },
   { key: 'terminal', icon: 'terminal', sub: 'terminal', capability: 'open_terminal' },
-  { key: 'files', icon: 'folder', sub: 'files' },
+  { key: 'files', icon: 'folder', sub: 'files', capability: 'transfer_files' },
   { key: 'scripts', icon: 'code', sub: 'scripts', capability: 'run_commands' },
   { key: 'events', icon: 'receipt-long', sub: 'events', capability: 'read_event_logs', windowsOnly: true },
   // Correctifs Windows (lot 5) : la liste ne demande que la consultation du parc ; rafraîchir et

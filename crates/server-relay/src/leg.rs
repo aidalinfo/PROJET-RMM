@@ -8,6 +8,7 @@ use std::time::Duration;
 use bytes::Bytes;
 use futures_util::{Sink, SinkExt, Stream, StreamExt};
 use rmm_protocol::desktop::{DesktopControl, DesktopControlError, VideoFrameHeader};
+use rmm_protocol::files::{FilesControl, FilesControlError, TransferDirection};
 use rmm_protocol::relay::{
     ChannelKind, LegRole, RELAY_PROTOCOL_VERSION, RelayFrame, RelayHello, TerminalControl,
 };
@@ -163,8 +164,13 @@ const TAG_DATA: u8 = 0;
 /// Bureau : les données ne viennent que de l'agent et commencent par un en-tête vidéo lisible ;
 /// chaque message de contrôle doit être lisible, dans ses bornes et émis par la bonne jambe
 /// ([`DesktopControl::parse_from`]) : un spectateur ne peut pas se faire passer pour l'agent.
+///
+/// Fichiers (`direction`, sens du transfert) : les données ne vont que dans le sens du transfert
+/// (du spectateur vers le poste, ou de l'agent depuis le poste) ; chaque contrôle doit être lisible
+/// et émis par la bonne jambe ([`FilesControl::parse_from`]).
 pub(crate) fn check_frame(
     kind: ChannelKind,
+    direction: Option<TransferDirection>,
     from: LegRole,
     bytes: &[u8],
 ) -> Result<Verdict, Refusal> {
@@ -177,7 +183,8 @@ pub(crate) fn check_frame(
     if bytes.first() == Some(&TAG_DATA) {
         return match kind {
             ChannelKind::Desktop => check_desktop_data(from, &bytes[1..]),
-            ChannelKind::Terminal | ChannelKind::Files => Ok(Verdict::Forward),
+            ChannelKind::Files => check_files_data(direction, from),
+            ChannelKind::Terminal => Ok(Verdict::Forward),
         };
     }
     match RelayFrame::decode(bytes) {
@@ -187,9 +194,27 @@ pub(crate) fn check_frame(
         Ok(RelayFrame::Control(json)) => match kind {
             ChannelKind::Terminal => check_terminal_control(from, &json),
             ChannelKind::Desktop => check_desktop_control(from, &json),
-            // Fichiers : leurs messages de contrôle seront contrôlés avec leur lot.
-            ChannelKind::Files => Ok(Verdict::Forward),
+            ChannelKind::Files => match FilesControl::parse_from(&json, from) {
+                Ok(_) => Ok(Verdict::Forward),
+                Err(FilesControlError::WrongLeg) => {
+                    Err(Refusal::policy("contrôle non autorisé pour cette jambe"))
+                }
+                Err(FilesControlError::Unreadable) => {
+                    Err(Refusal::protocol("contrôle de fichiers illisible"))
+                }
+            },
         },
+    }
+}
+
+fn check_files_data(
+    direction: Option<TransferDirection>,
+    from: LegRole,
+) -> Result<Verdict, Refusal> {
+    match (direction, from) {
+        (Some(TransferDirection::ToAgent), LegRole::Viewer)
+        | (Some(TransferDirection::FromAgent), LegRole::Agent) => Ok(Verdict::Forward),
+        _ => Err(Refusal::policy("données à contresens du transfert")),
     }
 }
 
@@ -258,38 +283,38 @@ mod tests {
     fn un_spectateur_ne_peut_que_redimensionner() {
         let resize = control(serde_json::json!({"type": "resize", "cols": 120, "rows": 40}));
         assert_eq!(
-            check_frame(ChannelKind::Terminal, LegRole::Viewer, &resize),
+            check_frame(ChannelKind::Terminal, None, LegRole::Viewer, &resize),
             Ok(Verdict::Forward)
         );
-        assert!(check_frame(ChannelKind::Terminal, LegRole::Agent, &resize).is_err());
+        assert!(check_frame(ChannelKind::Terminal, None, LegRole::Agent, &resize).is_err());
 
         let exited = control(serde_json::json!({"type": "exited", "exit_code": 0}));
-        assert!(check_frame(ChannelKind::Terminal, LegRole::Viewer, &exited).is_err());
+        assert!(check_frame(ChannelKind::Terminal, None, LegRole::Viewer, &exited).is_err());
         assert_eq!(
-            check_frame(ChannelKind::Terminal, LegRole::Agent, &exited),
+            check_frame(ChannelKind::Terminal, None, LegRole::Agent, &exited),
             Ok(Verdict::Forward)
         );
 
         let huge = control(serde_json::json!({"type": "resize", "cols": 0, "rows": 40}));
-        assert!(check_frame(ChannelKind::Terminal, LegRole::Viewer, &huge).is_err());
+        assert!(check_frame(ChannelKind::Terminal, None, LegRole::Viewer, &huge).is_err());
         let bogus = control(serde_json::json!({"type": "sudo"}));
-        assert!(check_frame(ChannelKind::Terminal, LegRole::Viewer, &bogus).is_err());
+        assert!(check_frame(ChannelKind::Terminal, None, LegRole::Viewer, &bogus).is_err());
     }
 
     #[test]
     fn les_donnees_passent_et_la_fin_porte_son_motif() {
         let data = RelayFrame::Data(b"ls\r".to_vec()).encode();
         assert_eq!(
-            check_frame(ChannelKind::Terminal, LegRole::Viewer, &data),
+            check_frame(ChannelKind::Terminal, None, LegRole::Viewer, &data),
             Ok(Verdict::Forward)
         );
         let close = RelayFrame::Close("x".repeat(500)).encode();
         assert_eq!(
-            check_frame(ChannelKind::Terminal, LegRole::Agent, &close),
+            check_frame(ChannelKind::Terminal, None, LegRole::Agent, &close),
             Ok(Verdict::Close("x".repeat(MAX_REASON_CHARS)))
         );
-        assert!(check_frame(ChannelKind::Terminal, LegRole::Agent, &[]).is_err());
-        assert!(check_frame(ChannelKind::Terminal, LegRole::Agent, &[7, 1]).is_err());
+        assert!(check_frame(ChannelKind::Terminal, None, LegRole::Agent, &[]).is_err());
+        assert!(check_frame(ChannelKind::Terminal, None, LegRole::Agent, &[7, 1]).is_err());
     }
 
     #[test]
@@ -313,13 +338,13 @@ mod tests {
         )
         .encode();
         assert_eq!(
-            check_frame(ChannelKind::Desktop, LegRole::Agent, &video),
+            check_frame(ChannelKind::Desktop, None, LegRole::Agent, &video),
             Ok(Verdict::Forward)
         );
-        let refusal = check_frame(ChannelKind::Desktop, LegRole::Viewer, &video);
+        let refusal = check_frame(ChannelKind::Desktop, None, LegRole::Viewer, &video);
         assert_eq!(refusal.map_err(|r| r.code), Err(close_code::POLICY));
         let garbage = RelayFrame::Data(vec![1, 2, 3]).encode();
-        assert!(check_frame(ChannelKind::Desktop, LegRole::Agent, &garbage).is_err());
+        assert!(check_frame(ChannelKind::Desktop, None, LegRole::Agent, &garbage).is_err());
 
         let desktop = |control: DesktopControl| RelayFrame::Control(control.to_json()).encode();
         let click = desktop(DesktopControl::PointerButton {
@@ -330,20 +355,20 @@ mod tests {
             input_seq: 1,
         });
         assert_eq!(
-            check_frame(ChannelKind::Desktop, LegRole::Viewer, &click),
+            check_frame(ChannelKind::Desktop, None, LegRole::Viewer, &click),
             Ok(Verdict::Forward)
         );
-        assert!(check_frame(ChannelKind::Desktop, LegRole::Agent, &click).is_err());
+        assert!(check_frame(ChannelKind::Desktop, None, LegRole::Agent, &click).is_err());
         let stats = desktop(DesktopControl::Stats {
             fps: 30,
             kbps: 1000,
             frames_encoded: 1,
             cpu_permille: 10,
         });
-        let forged = check_frame(ChannelKind::Desktop, LegRole::Viewer, &stats);
+        let forged = check_frame(ChannelKind::Desktop, None, LegRole::Viewer, &stats);
         assert_eq!(forged.map_err(|r| r.code), Err(close_code::POLICY));
         assert_eq!(
-            check_frame(ChannelKind::Desktop, LegRole::Agent, &stats),
+            check_frame(ChannelKind::Desktop, None, LegRole::Agent, &stats),
             Ok(Verdict::Forward)
         );
         let bad_key = desktop(DesktopControl::Key {
@@ -351,12 +376,12 @@ mod tests {
             down: true,
             input_seq: 2,
         });
-        assert!(check_frame(ChannelKind::Desktop, LegRole::Viewer, &bad_key).is_err());
+        assert!(check_frame(ChannelKind::Desktop, None, LegRole::Viewer, &bad_key).is_err());
         let bogus = control(serde_json::json!({"type": "resize", "cols": 80, "rows": 24}));
-        assert!(check_frame(ChannelKind::Desktop, LegRole::Viewer, &bogus).is_err());
+        assert!(check_frame(ChannelKind::Desktop, None, LegRole::Viewer, &bogus).is_err());
         // Le terminal garde ses règles : ses données passent sans analyse.
         assert_eq!(
-            check_frame(ChannelKind::Terminal, LegRole::Viewer, &garbage),
+            check_frame(ChannelKind::Terminal, None, LegRole::Viewer, &garbage),
             Ok(Verdict::Forward)
         );
     }
@@ -365,7 +390,7 @@ mod tests {
     fn une_trame_plus_grande_que_la_limite_est_refusee() {
         let mut frame = vec![0u8; rmm_protocol::MAX_RELAY_FRAME_BYTES + 1];
         frame[0] = TAG_DATA;
-        let refusal = check_frame(ChannelKind::Terminal, LegRole::Agent, &frame);
+        let refusal = check_frame(ChannelKind::Terminal, None, LegRole::Agent, &frame);
         assert_eq!(refusal.map_err(|r| r.code), Err(close_code::TOO_BIG));
     }
 
@@ -408,5 +433,38 @@ mod tests {
                 .map_err(|r| r.code),
             Err(close_code::POLICY)
         );
+    }
+
+    #[test]
+    fn un_transfert_ne_laisse_passer_que_son_sens_et_ses_controles() {
+        let data = RelayFrame::Data(vec![1, 2, 3]).encode();
+        let to_agent = Some(TransferDirection::ToAgent);
+        let from_agent = Some(TransferDirection::FromAgent);
+        assert_eq!(
+            check_frame(ChannelKind::Files, to_agent, LegRole::Viewer, &data),
+            Ok(Verdict::Forward)
+        );
+        assert!(check_frame(ChannelKind::Files, to_agent, LegRole::Agent, &data).is_err());
+        assert_eq!(
+            check_frame(ChannelKind::Files, from_agent, LegRole::Agent, &data),
+            Ok(Verdict::Forward)
+        );
+        assert!(check_frame(ChannelKind::Files, from_agent, LegRole::Viewer, &data).is_err());
+        assert!(check_frame(ChannelKind::Files, None, LegRole::Viewer, &data).is_err());
+
+        let ready = control(serde_json::json!({"type": "ready", "offset": 0, "size": 3}));
+        assert_eq!(
+            check_frame(ChannelKind::Files, to_agent, LegRole::Agent, &ready),
+            Ok(Verdict::Forward)
+        );
+        assert!(check_frame(ChannelKind::Files, to_agent, LegRole::Viewer, &ready).is_err());
+        let abort = control(serde_json::json!({"type": "abort"}));
+        assert_eq!(
+            check_frame(ChannelKind::Files, to_agent, LegRole::Viewer, &abort),
+            Ok(Verdict::Forward)
+        );
+        assert!(check_frame(ChannelKind::Files, to_agent, LegRole::Agent, &abort).is_err());
+        let bogus = control(serde_json::json!({"type": "inconnu"}));
+        assert!(check_frame(ChannelKind::Files, to_agent, LegRole::Viewer, &bogus).is_err());
     }
 }

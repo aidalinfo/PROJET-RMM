@@ -124,6 +124,7 @@ pub mod need {
         ViewAudit => Some(Capability::ViewAudit);
         ManagePackages => Some(Capability::ManagePackages);
         InstallPatches => Some(Capability::InstallPatches);
+        TransferFiles => Some(Capability::TransferFiles);
     }
 }
 

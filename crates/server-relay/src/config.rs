@@ -48,6 +48,10 @@ pub struct RelayConfig {
     /// Trames du flux de l'agent gardées pour un spectateur lent ; au-delà, ce spectateur est
     /// déconnecté (il peut revenir) plutôt que de ralentir les autres.
     pub viewer_backlog: usize,
+    /// Débit entrant d'un **transfert de fichiers** (jambe spectateur pour un envoi vers le poste,
+    /// jambe agent pour une récupération), en octets par seconde : bien plus haut que celui d'un
+    /// terminal, mais borné (ADR 0008).
+    pub transfer_bytes_per_sec: u32,
 }
 
 impl Default for RelayConfig {
@@ -65,6 +69,7 @@ impl Default for RelayConfig {
             viewer_frames_per_sec: 500,
             agent_bytes_per_sec: 8 * 1024 * 1024,
             viewer_backlog: 1024,
+            transfer_bytes_per_sec: 64 * 1024 * 1024,
         }
     }
 }
@@ -117,6 +122,7 @@ impl RelayConfig {
             ("viewer_bytes_per_sec", self.viewer_bytes_per_sec),
             ("viewer_frames_per_sec", self.viewer_frames_per_sec),
             ("agent_bytes_per_sec", self.agent_bytes_per_sec),
+            ("transfer_bytes_per_sec", self.transfer_bytes_per_sec),
         ];
         for (name, value) in rates {
             if value == 0 {

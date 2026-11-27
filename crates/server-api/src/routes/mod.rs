@@ -8,6 +8,7 @@ pub(crate) mod desktop;
 pub(crate) mod enrollment;
 pub(crate) mod eventlogs;
 pub(crate) mod executions;
+pub(crate) mod files;
 pub(crate) mod groups;
 pub(crate) mod ip_allowlist;
 pub(crate) mod machines;

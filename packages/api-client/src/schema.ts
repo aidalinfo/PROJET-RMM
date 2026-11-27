@@ -442,6 +442,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/file-transfers/{id}/viewer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Jambe spectateur d'un transfert : WebSocket (sous-protocole `rmm.relay.v1`, jeton Better Auth
+         *     en sous-protocole `rmm.bearer.<jeton>`), puis `RelayHello` de rôle `viewer`.
+         */
+        get: operations["file_transfer_viewer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/groups": {
         parameters: {
             query?: never;
@@ -630,6 +650,77 @@ export interface paths {
         get: operations["export_event_log"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/machines/{id}/file-transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ouvre un transfert de fichier (envoi vers le poste ou récupération depuis le poste), ou en
+         *     reprend un sous le même `transfer_id`.
+         */
+        post: operations["open_file_transfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/machines/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contenu d'un répertoire du poste (sans chemin : les racines). */
+        get: operations["list_files"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/machines/{id}/files/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Supprime un fichier ou un répertoire **vide** du poste (jamais récursivement, jamais un lien). */
+        post: operations["delete_file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/machines/{id}/files/directories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crée un répertoire sur le poste (son parent doit exister). */
+        post: operations["create_directory"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1326,6 +1417,21 @@ export interface components {
             session_id: string;
             viewer: components["schemas"]["ViewerAccessDto"];
         };
+        /** @description Contenu d'un répertoire du poste. */
+        DirectoryListingDto: {
+            entries: components["schemas"]["FileEntryDto"][];
+            /** @description Parent ; absent à une racine (remonter mène alors à la liste des racines). */
+            parent?: string | null;
+            /** @description Chemin canonique ; absent pour la liste des racines. */
+            path?: string | null;
+            /**
+             * Format: int32
+             * @description Entrées ignorées (nom non représentable).
+             */
+            skipped: number;
+            /** @description Liste coupée (trop d'entrées). */
+            truncated: boolean;
+        };
         DiskDto: {
             file_system?: string | null;
             /** Format: int64 */
@@ -1499,6 +1605,72 @@ export interface components {
         };
         /** @enum {string} */
         ExportFormatDto: "csv" | "json";
+        FileEntryDto: {
+            kind: components["schemas"]["FileEntryKindDto"];
+            /** Format: date-time */
+            modified?: string | null;
+            name: string;
+            /** @description Chemin complet, à renvoyer tel quel. */
+            path: string;
+            /** Format: int64 */
+            size?: number | null;
+        };
+        /** @enum {string} */
+        FileEntryKindDto: "file" | "directory" | "link" | "other";
+        /** @description Chemin visé par une création de répertoire ou une suppression. */
+        FilePathDto: {
+            /** @description Chemin absolu sur le poste, tel que rendu par la liste. */
+            path: string;
+        };
+        /**
+         * @description Transfert ouvert : l'ordre est parti vers l'agent ; le navigateur ouvre la jambe spectateur et
+         *     attend `ready`.
+         */
+        FileTransferSessionDto: {
+            direction: components["schemas"]["TransferDirectionDto"];
+            /** Format: uuid */
+            machine_id: string;
+            /**
+             * Format: int64
+             * @description Taille maximale d'un fichier transféré sur ce serveur, en octets.
+             */
+            max_bytes: number;
+            path: string;
+            /** Format: uuid */
+            session_id: string;
+            /** Format: uuid */
+            transfer_id: string;
+            viewer: components["schemas"]["ViewerAccessDto"];
+        };
+        /**
+         * @description Cause d'un refus de l'agent, stable : la console la traduit.
+         * @enum {string}
+         */
+        FilesErrorCodeDto: "invalid_path" | "not_found" | "access_denied" | "redirected" | "is_link" | "already_exists" | "not_a_file" | "not_a_directory" | "not_empty" | "too_large" | "busy" | "integrity" | "changed" | "cancelled" | "unsupported" | "protocol" | "io" | "other";
+        /** @description Refus de l'agent sur une opération de fichiers. */
+        FilesErrorDto: {
+            /** @description Chemin canonique, pour `redirected`. */
+            canonical?: string | null;
+            code: components["schemas"]["FilesErrorCodeDto"];
+            /** @description Explication lisible (français), pour le journal ; la console traduit `code`. */
+            message: string;
+        };
+        /** @description Issue d'une opération de fichiers : le contenu demandé, ou le refus de l'agent. */
+        FilesResultDto: (components["schemas"]["DirectoryListingDto"] & {
+            /** @enum {string} */
+            result: "listing";
+        }) | {
+            path: string;
+            /** @enum {string} */
+            result: "created";
+        } | {
+            path: string;
+            /** @enum {string} */
+            result: "deleted";
+        } | (components["schemas"]["FilesErrorDto"] & {
+            /** @enum {string} */
+            result: "failed";
+        });
         GroupDto: {
             consent_mode: components["schemas"]["ConsentModeDto"];
             /** Format: date-time */
@@ -1811,6 +1983,35 @@ export interface components {
              */
             timeout_secs: number;
         };
+        /**
+         * @description Demande de transfert. Pour **reprendre** un transfert interrompu, renvoyer le même
+         *     `transfer_id` avec `resume_from` (octets déjà reçus par la destination ; vers le poste, l'agent
+         *     reprend au plus à ce qu'il a gardé et l'annonce dans `ready`).
+         */
+        NewFileTransferDto: {
+            direction: components["schemas"]["TransferDirectionDto"];
+            /** @description Envoi : remplacer un fichier existant. */
+            overwrite?: boolean;
+            /**
+             * @description Chemin absolu sur le poste : fichier à créer ou remplacer (envoi), fichier à lire
+             *     (récupération).
+             */
+            path: string;
+            /** Format: int64 */
+            resume_from?: number;
+            /** @description Envoi : SHA-256 du fichier, en hexadécimal (64 caractères). */
+            sha256?: string | null;
+            /**
+             * Format: int64
+             * @description Envoi : taille du fichier, en octets.
+             */
+            size?: number | null;
+            /**
+             * Format: uuid
+             * @description Reprise : identifiant du transfert interrompu.
+             */
+            transfer_id?: string | null;
+        };
         NewGroupDto: {
             consent_mode: components["schemas"]["ConsentModeDto"];
             name: string;
@@ -2117,6 +2318,8 @@ export interface components {
         };
         /** @enum {string} */
         TokenStateDto: "active" | "expired" | "exhausted" | "revoked";
+        /** @enum {string} */
+        TransferDirectionDto: "to_agent" | "from_agent";
         /** @enum {string} */
         UpdateTargetStatusDto: "pending" | "sent" | "downloading" | "verified" | "succeeded" | "rejected" | "rolled_back" | "unsupported" | "failed" | "skipped" | "cancelled";
         /**
@@ -3201,6 +3404,60 @@ export interface operations {
             };
         };
     };
+    file_transfer_viewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session du transfert */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description WebSocket ouvert : trames binaires du relais */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description pas une ouverture de WebSocket (`websocket_required`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_groups: {
         parameters: {
             query?: {
@@ -3863,6 +4120,273 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    open_file_transfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewFileTransferDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileTransferSessionDto"];
+                };
+            };
+            /** @description chemin, taille ou empreinte invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description machine hors ligne (`machine_offline`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description fichier au-delà du plafond (`too_large`) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description relais saturé (`relay_busy`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_files: {
+        parameters: {
+            query?: {
+                /** @description Chemin absolu du répertoire ; absent : les racines (lecteurs sous Windows, `/` ailleurs). */
+                path?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Machine */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description liste, ou refus de l'agent (`failed`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilesResultDto"];
+                };
+            };
+            /** @description chemin refusé (`invalid_path`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description machine hors ligne (`machine_offline`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description pas de réponse de l'agent (`agent_timeout`) */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilePathDto"];
+            };
+        };
+        responses: {
+            /** @description supprimé, ou refus de l'agent (`failed`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilesResultDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description machine hors ligne (`machine_offline`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_directory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilePathDto"];
+            };
+        };
+        responses: {
+            /** @description créé, ou refus de l'agent (`failed`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilesResultDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description machine hors ligne (`machine_offline`) */
             409: {
                 headers: {
                     [name: string]: unknown;

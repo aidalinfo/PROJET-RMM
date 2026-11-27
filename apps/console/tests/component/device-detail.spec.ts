@@ -8,6 +8,7 @@ import { DEVICE_CONTEXT } from '~/composables/useDeviceContext'
 import DevicePage from '~/pages/devices/[id].vue'
 import GeneralTab from '~/pages/devices/[id]/index.vue'
 import EventsTab from '~/pages/devices/[id]/events.vue'
+import FilesTab from '~/pages/devices/[id]/files.vue'
 import ScriptsTab from '~/pages/devices/[id]/scripts.vue'
 import SoftwareTab from '~/pages/devices/[id]/software.vue'
 import TerminalTab from '~/pages/devices/[id]/terminal.vue'
@@ -95,10 +96,9 @@ describe('Détail d’un appareil', () => {
     expect(w.text()).toContain('Siège — Lyon')
     expect(w.get('[data-test="tab-general"]').element.tagName).toBe('A')
     expect(w.get('[data-test="tab-software"]').element.tagName).toBe('A')
-    expect(w.get('[data-test="tab-files"]').attributes('aria-disabled')).toBe('true')
-    // Sans leur capacité, Bureau, Terminal, Scripts et Événements sont masqués (pas seulement
-    // désactivés).
-    for (const tab of ['desktop', 'terminal', 'scripts', 'events']) {
+    // Sans leur capacité, Bureau, Terminal, Fichiers, Scripts et Événements sont masqués (pas
+    // seulement désactivés).
+    for (const tab of ['desktop', 'terminal', 'files', 'scripts', 'events']) {
       expect(w.find(`[data-test="tab-${tab}"]`).exists()).toBe(false)
     }
     // « Prendre la main » suit l'onglet Bureau : sans la capacité, désactivé avec la raison.
@@ -110,11 +110,12 @@ describe('Détail d’un appareil', () => {
   })
 
   it('onglets Terminal, Scripts et Événements actifs avec leur capacité ; Événements réservé à Windows', async () => {
-    h.capabilities.value = ['view_machines', 'open_terminal', 'run_commands', 'read_event_logs']
+    h.capabilities.value = ['view_machines', 'open_terminal', 'run_commands', 'read_event_logs', 'transfer_files']
     h.client = api().client
     const w = await mount(DevicePage, { route: `/devices/${M.id}` })
     await waitFor(() => w.find('[data-test="hostname"]').exists())
-    for (const tab of ['terminal', 'scripts', 'events']) {
+    expect(w.get('[data-test="tab-files"]').attributes('href')).toBe(`/devices/${M.id}/files`)
+    for (const tab of ['terminal', 'files', 'scripts', 'events']) {
       expect(w.get(`[data-test="tab-${tab}"]`).element.tagName).toBe('A')
     }
     expect(w.find('[data-test="tab-desktop"]').exists()).toBe(false)
@@ -205,6 +206,66 @@ describe('Détail d’un appareil', () => {
     const w = await mount(EventsTab, { route: `/devices/${M.id}/events`, global: { provide: { [DEVICE_CONTEXT as symbol]: { machine: ref(linux), reload: async () => {} } } } })
     await waitFor(() => w.find('[data-test="events-windows-only"]').exists())
     expect(fake.callsTo('GET', '/machines/{id}/event-logs')).toEqual([])
+  })
+
+  it('onglet Fichiers sans la capacité : refus affiché, aucune demande à l’agent', async () => {
+    const fake = api()
+    h.client = fake.client
+    const w = await mount(FilesTab, { route: `/devices/${M.id}/files`, ...context() })
+    await waitFor(() => w.find('[data-test="files-forbidden"]').exists())
+    expect(fake.callsTo('GET', '/machines/{id}/files')).toEqual([])
+  })
+
+  it('onglet Fichiers : racines, navigation, lien suivi, création de dossier, erreur traduite', async () => {
+    h.capabilities.value = ['view_machines', 'transfer_files']
+    const fake = api()
+    const listings: Record<string, unknown> = {
+      '': { result: 'listing', path: null, parent: null, truncated: false, skipped: 0, entries: [{ name: 'C:', path: 'C:\\', kind: 'directory', size: null, modified: null }, { name: 'D:', path: 'D:\\', kind: 'directory', size: null, modified: null }] },
+      'C:\\': {
+        result: 'listing',
+        path: 'C:\\',
+        parent: null,
+        truncated: false,
+        skipped: 0,
+        entries: [
+          { name: 'Temp', path: 'C:\\Temp', kind: 'directory', size: null, modified: '2026-11-24T09:12:00Z' },
+          { name: 'pagefile.sys', path: 'C:\\pagefile.sys', kind: 'file', size: 4 * 1024 ** 3, modified: '2026-11-21T16:40:00Z' },
+        ],
+      },
+      'C:\\Temp': { result: 'listing', path: 'C:\\Temp', parent: 'C:\\', truncated: false, skipped: 0, entries: [] },
+    }
+    fake.routes['GET /machines/{id}/files'] = (opts) => {
+      const path = ((opts.params as { query?: { path?: string } }).query?.path ?? '') as string
+      if (path === 'C:\\Lien') return ok({ result: 'failed', code: 'redirected', message: 'lien', canonical: 'C:\\Temp' })
+      return ok(listings[path])
+    }
+    fake.routes['POST /machines/{id}/files/directories'] = () => ok({ result: 'failed', code: 'already_exists', message: 'existe', canonical: null })
+    h.client = fake.client
+    const w = await mount(FilesTab, { route: `/devices/${M.id}/files`, ...context() })
+    await waitFor(() => w.findAll('[data-test="files-row"]').length === 2)
+    expect(w.get('[data-test="files-footer"]').text()).toBe('2 éléments')
+    expect(w.get('[data-test="files-upload"]').attributes('disabled')).toBeDefined()
+
+    // Entrer dans C:\, puis dans Temp (dossier vide).
+    await w.findAll('[data-test="files-row"]')[0]?.trigger('click')
+    await waitFor(() => w.text().includes('pagefile.sys'))
+    expect(w.text()).toContain('4.0 Go')
+    await w.findAll('[data-test="files-row"]')[0]?.trigger('click')
+    await waitFor(() => w.find('[data-test="files-empty"]').exists())
+    expect(w.get('[data-test="files-crumbs"]').text()).toContain('Temp')
+
+    // Un chemin qui passe par un lien est suivi vers sa forme canonique.
+    const browser = w.findComponent({ name: 'FileBrowser' })
+    await (browser.vm as unknown as { load: (p: string) => Promise<void> }).load('C:\\Lien')
+    await waitFor(() => fake.callsTo('GET', '/machines/{id}/files').some((c) => c.options.params?.query?.path === 'C:\\Temp'))
+
+    // Création d'un dossier refusée par l'agent : message traduit.
+    const exposed = browser.vm as unknown as { newFolderName: string; createFolder: () => Promise<void> }
+    exposed.newFolderName = 'Nouveau'
+    await exposed.createFolder()
+    await waitFor(() => w.find('[data-test="files-action-error"]').exists())
+    expect(w.get('[data-test="files-action-error"]').text()).toBe('Un élément porte déjà ce nom (cochez « Remplacer »).')
+    expect(fake.callsTo('POST', '/machines/{id}/files/directories')[0]?.options.body).toEqual({ path: 'C:\\Temp\\Nouveau' })
   })
 
   it('onglet Scripts sans la capacité : refus affiché', async () => {

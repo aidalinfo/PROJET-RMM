@@ -219,6 +219,14 @@ impl AgentHub for FakeHub {
                         updates: self.updates.lock().expect("verrou").clone(),
                     })
                 }
+                ServerMessage::FilesRequest {
+                    request_id,
+                    request,
+                    ..
+                } => Ok(AgentMessage::FilesResponse {
+                    request_id,
+                    response: fake_files_response(request),
+                }),
                 _ => Err(DispatchError::NotARequest),
             }
         })
@@ -231,6 +239,42 @@ impl AgentHub for FakeHub {
     fn disconnect(&self, agent: &AgentId) -> bool {
         self.disconnected.lock().expect("verrou").push(*agent);
         self.is_online(agent)
+    }
+}
+
+/// Réponse de l'agent simulé aux opérations de fichiers : un répertoire `C:\\Temp` avec un fichier,
+/// création et suppression acceptées, `C:\\Refus` refusé.
+fn fake_files_response(
+    request: rmm_protocol::files::FilesRequest,
+) -> rmm_protocol::files::FilesResponse {
+    use rmm_protocol::files::{
+        DirectoryListing, EntryKind, FileEntry, FilesError, FilesErrorCode, FilesRequest,
+        FilesResponse,
+    };
+    match request {
+        FilesRequest::List { path } => FilesResponse::Listing(DirectoryListing {
+            parent: path.as_ref().map(|_| r"C:\".to_owned()),
+            entries: vec![FileEntry {
+                name: "setup.msi".into(),
+                path: r"C:\Temp\setup.msi".into(),
+                kind: EntryKind::File,
+                size: Some(42),
+                modified: Some(OffsetDateTime::UNIX_EPOCH),
+            }],
+            path,
+            truncated: false,
+            skipped: 0,
+        }),
+        FilesRequest::CreateDirectory { path } | FilesRequest::Delete { path }
+            if path.starts_with(r"C:\Refus") =>
+        {
+            FilesResponse::Failed(FilesError::new(
+                FilesErrorCode::AccessDenied,
+                "accès refusé",
+            ))
+        }
+        FilesRequest::CreateDirectory { path } => FilesResponse::Created { path },
+        FilesRequest::Delete { path } => FilesResponse::Deleted { path },
     }
 }
 
@@ -326,6 +370,7 @@ async fn app_with(trusted: TrustedProxies) -> TestApp {
         server_cert_fingerprint: Some("sha256:00ff".into()),
         agent_request_timeout: Duration::from_secs(5),
         export_max_records: 2_500,
+        max_file_transfer_bytes: 1024 * 1024,
     };
     let store = PackageStore::open(
         std::env::temp_dir().join(format!("rmm-api-paquets-{}", Uuid::new_v4().simple())),

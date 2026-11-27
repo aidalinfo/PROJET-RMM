@@ -41,6 +41,9 @@ pub struct ApiConfig {
     pub agent_request_timeout: Duration,
     /// Nombre maximal d'événements d'un export (lot 3 critère 4).
     pub export_max_records: u32,
+    /// Taille maximale d'un fichier transféré (lot 6), en octets. L'agent a son propre plafond
+    /// (`rmm_protocol::files::MAX_TRANSFER_BYTES`), plus haut.
+    pub max_file_transfer_bytes: u64,
 }
 
 impl Default for ApiConfig {
@@ -50,6 +53,7 @@ impl Default for ApiConfig {
             server_cert_fingerprint: None,
             agent_request_timeout: Duration::from_secs(30),
             export_max_records: 10_000,
+            max_file_transfer_bytes: 2 * 1024 * 1024 * 1024,
         }
     }
 }

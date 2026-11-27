@@ -31,6 +31,7 @@
 //! Usage côté navigateur : `README.md` de ce crate.
 
 mod config;
+mod files;
 mod leg;
 mod limit;
 pub mod token;
@@ -61,9 +62,11 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 pub use config::{AGENT_LEG_PATH, ConfigError, RelayConfig, VIEWER_SUBPROTOCOL};
+pub use files::TransferSpec;
 pub use leg::{Incoming, Outgoing, close_code};
 pub use token::{LegSecret, RandomUnavailable};
 
+use crate::files::{TransferOutcome, TransferState};
 use crate::leg::{Refusal, Verdict};
 use crate::limit::TokenBucket;
 use crate::token::Grant;
@@ -125,6 +128,30 @@ pub struct ViewerGrant {
     pub expires_in: Duration,
 }
 
+/// Ce que l'ouverture d'une session demande à l'agent.
+enum Opening {
+    /// `OpenChannel` : terminal, bureau.
+    Channel(ChannelParams),
+    /// `StartFileTransfer` : un transfert de fichier (lot 6).
+    Transfer(TransferSpec),
+}
+
+impl Opening {
+    fn kind(&self) -> ChannelKind {
+        match self {
+            Self::Channel(params) => params.kind(),
+            Self::Transfer(_) => ChannelKind::Files,
+        }
+    }
+
+    fn details(&self, machine: MachineId) -> serde_json::Value {
+        match self {
+            Self::Channel(params) => json!({ "machine_id": machine, "params": params }),
+            Self::Transfer(spec) => json!({ "machine_id": machine, "transfer": spec.details() }),
+        }
+    }
+}
+
 /// Issue de [`Relay::open_or_join_session`].
 #[derive(Debug)]
 pub enum Opened {
@@ -177,6 +204,12 @@ struct Session {
     started: Instant,
     /// Flux unique de l'agent, diffusé aux spectateurs.
     to_viewers: broadcast::Sender<Bytes>,
+    /// Transfert de fichiers : flux de l'agent vers **le** spectateur, sans perte (file bornée),
+    /// et l'extrémité de lecture que prend ce spectateur.
+    to_single_viewer: Option<mpsc::Sender<Bytes>>,
+    single_inbox: Mutex<Option<mpsc::Receiver<Bytes>>>,
+    /// Transfert de fichiers porté par la session.
+    transfer: Option<TransferState>,
     /// Entrées fusionnées des spectateurs.
     to_agent: mpsc::Sender<Bytes>,
     agent_inbox: Mutex<Option<mpsc::Receiver<Bytes>>>,
@@ -198,7 +231,46 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Flux de l'agent vu par un spectateur : diffusion (terminal, bureau) ou file sans perte
+/// (transfert).
+enum Feed {
+    Broadcast(broadcast::Receiver<Bytes>),
+    Single(mpsc::Receiver<Bytes>),
+}
+
+enum FeedError {
+    /// Spectateur en retard : des trames diffusées lui ont échappé.
+    Lagged,
+    Closed,
+}
+
+impl Feed {
+    async fn recv(&mut self) -> Result<Bytes, FeedError> {
+        match self {
+            Self::Broadcast(receiver) => receiver.recv().await.map_err(|error| match error {
+                broadcast::error::RecvError::Lagged(_) => FeedError::Lagged,
+                broadcast::error::RecvError::Closed => FeedError::Closed,
+            }),
+            Self::Single(receiver) => receiver.recv().await.ok_or(FeedError::Closed),
+        }
+    }
+
+    fn try_recv(&mut self) -> Option<Bytes> {
+        match self {
+            Self::Broadcast(receiver) => receiver.try_recv().ok(),
+            Self::Single(receiver) => receiver.try_recv().ok(),
+        }
+    }
+}
+
 impl Session {
+    /// Sens d'un transfert de fichiers ; `None` pour les autres sessions.
+    fn direction(&self) -> Option<rmm_protocol::files::TransferDirection> {
+        self.transfer
+            .as_ref()
+            .map(|transfer| transfer.spec.direction)
+    }
+
     fn close(&self, reason: impl Into<String>) {
         {
             let mut state = lock(&self.state);
@@ -345,7 +417,28 @@ impl Relay {
         agent: AgentId,
         params: ChannelParams,
     ) -> Result<ViewerGrant, RelayError> {
-        match self.open(scope, machine, agent, params, false).await? {
+        match self
+            .open(scope, machine, agent, Opening::Channel(params), false)
+            .await?
+        {
+            Opened::New(grant) | Opened::Joined(grant) => Ok(grant),
+        }
+    }
+
+    /// Ouvre une session de **transfert de fichier** (lot 6) : envoie `StartFileTransfer` à l'agent
+    /// et rend le jeton de l'unique spectateur. Mêmes refus et plafonds que
+    /// [`Relay::open_session`].
+    pub async fn open_transfer(
+        &self,
+        scope: &OrgScope,
+        machine: MachineId,
+        agent: AgentId,
+        spec: TransferSpec,
+    ) -> Result<ViewerGrant, RelayError> {
+        match self
+            .open(scope, machine, agent, Opening::Transfer(spec), false)
+            .await?
+        {
             Opened::New(grant) | Opened::Joined(grant) => Ok(grant),
         }
     }
@@ -362,7 +455,8 @@ impl Relay {
         agent: AgentId,
         params: ChannelParams,
     ) -> Result<Opened, RelayError> {
-        self.open(scope, machine, agent, params, true).await
+        self.open(scope, machine, agent, Opening::Channel(params), true)
+            .await
     }
 
     async fn open(
@@ -370,20 +464,20 @@ impl Relay {
         scope: &OrgScope,
         machine: MachineId,
         agent: AgentId,
-        params: ChannelParams,
+        opening: Opening,
         join_open: bool,
     ) -> Result<Opened, RelayError> {
-        let kind = params.kind();
+        let kind = opening.kind();
         let actions = audit_actions(kind);
-        let details = json!({ "machine_id": machine, "params": params });
+        let details = opening.details(machine);
         let target = |event: AuditEvent| event.target("machine", machine);
 
         if !self.inner.hub.is_online(&agent) {
+            let mut refused = details.clone();
+            refused["reason"] = json!("machine_offline");
             let event = target(AuditEvent::new(actions.open))
                 .outcome(Outcome::Failure)
-                .details(
-                    json!({ "machine_id": machine, "params": params, "reason": "machine_offline" }),
-                );
+                .details(refused);
             self.audit_logged(scope, event).await;
             return Err(RelayError::Offline);
         }
@@ -393,7 +487,22 @@ impl Relay {
         let (agent_grant, agent_secret) = Grant::issue(now + config.token_ttl)?;
         let (viewer_grant, viewer_secret) = Grant::issue(now + config.token_ttl)?;
         let (to_viewers, _) = broadcast::channel(config.viewer_backlog);
-        let (to_agent, agent_inbox) = mpsc::channel(AGENT_INBOX);
+        let inbox_size = match kind {
+            ChannelKind::Files => files::FILES_AGENT_INBOX,
+            ChannelKind::Terminal | ChannelKind::Desktop => AGENT_INBOX,
+        };
+        let (to_agent, agent_inbox) = mpsc::channel(inbox_size);
+        let (to_single_viewer, single_inbox) = match kind {
+            ChannelKind::Files => {
+                let (tx, rx) = mpsc::channel(files::FILES_BACKLOG);
+                (Some(tx), Some(rx))
+            }
+            ChannelKind::Terminal | ChannelKind::Desktop => (None, None),
+        };
+        let transfer = match &opening {
+            Opening::Channel(_) => None,
+            Opening::Transfer(spec) => Some(TransferState::new(spec.clone())),
+        };
         let session = Arc::new(Session {
             id: SessionId::new_random(),
             kind,
@@ -404,6 +513,9 @@ impl Relay {
             opened_at: OffsetDateTime::now_utc(),
             started: now,
             to_viewers,
+            to_single_viewer,
+            single_inbox: Mutex::new(single_inbox),
+            transfer,
             to_agent,
             agent_inbox: Mutex::new(Some(agent_inbox)),
             state: Mutex::new(SessionState {
@@ -454,14 +566,18 @@ impl Relay {
         // Abonné avant l'envoi : un refus immédiat de l'agent n'est pas manqué.
         let events = self.inner.hub.subscribe();
 
-        let order = ServerMessage::OpenChannel {
-            relay: RelayOpen {
-                session_id,
-                kind,
-                url: config.agent_leg_url.clone(),
-                token: agent_secret.into_string(),
+        let relay_open = RelayOpen {
+            session_id,
+            kind,
+            url: config.agent_leg_url.clone(),
+            token: agent_secret.into_string(),
+        };
+        let order = match opening {
+            Opening::Channel(params) => ServerMessage::OpenChannel {
+                relay: relay_open,
+                params,
             },
-            params,
+            Opening::Transfer(spec) => ServerMessage::StartFileTransfer(spec.order(relay_open)),
         };
         if let Err(error) = self.inner.hub.send(&agent, order) {
             lock(&self.inner.sessions).remove(&session_id);
@@ -588,10 +704,37 @@ impl Relay {
                             if let Some(reason) = refusal_reason(&event.message, session.id) {
                                 session.close(reason);
                             }
+                            // Issue d'un transfert : retenue pour l'audit. Si la jambe de l'agent est
+                            // ouverte, c'est sa fin qui ferme la session : les trames déjà parties
+                            // (`done`) passent avant, la fin du canal de contrôle pouvant les doubler.
+                            if let Some(reason) = record_outcome(&session, &event.message)
+                                && !lock(&session.state).agent_attached
+                            {
+                                session.close(reason);
+                            }
                         }
                         Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
                         Err(broadcast::error::RecvError::Closed) => listening = false,
                     },
+                }
+            }
+            // Transfert : l'agent rend son résultat sur son canal de contrôle juste après avoir
+            // fermé sa jambe ; il est attendu un moment pour que l'audit le porte.
+            if let Some(transfer) = &session.transfer {
+                let attached = lock(&session.state).agent_attached;
+                let deadline = tokio::time::sleep(files::RESULT_GRACE);
+                tokio::pin!(deadline);
+                while listening && attached && !transfer.has_outcome() {
+                    tokio::select! {
+                        () = &mut deadline => break,
+                        event = events.recv() => match event {
+                            Ok(event) if event.agent == session.agent => {
+                                record_outcome(&session, &event.message);
+                            }
+                            Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
+                            Err(broadcast::error::RecvError::Closed) => listening = false,
+                        },
+                    }
                 }
             }
             relay.finish(&session).await;
@@ -613,18 +756,40 @@ impl Relay {
             (state.agent_attached, state.viewers_total)
         };
         let duration = session.started.elapsed();
-        let event = AuditEvent::new(audit_actions(session.kind).close)
-            .target("machine", session.machine)
-            .details(json!({
-                "session_id": session.id,
-                "machine_id": session.machine,
-                "opened_at": session.opened_at.unix_timestamp(),
-                "closed_at": OffsetDateTime::now_utc().unix_timestamp(),
-                "duration_ms": u64::try_from(duration.as_millis()).unwrap_or(u64::MAX),
-                "agent_attached": agent_attached,
-                "viewers_total": viewers_total,
-                "reason": reason,
-            }));
+        let mut details = json!({
+            "session_id": session.id,
+            "machine_id": session.machine,
+            "opened_at": session.opened_at.unix_timestamp(),
+            "closed_at": OffsetDateTime::now_utc().unix_timestamp(),
+            "duration_ms": u64::try_from(duration.as_millis()).unwrap_or(u64::MAX),
+            "agent_attached": agent_attached,
+            "viewers_total": viewers_total,
+            "reason": reason,
+        });
+        let event = match &session.transfer {
+            // Un transfert = un événement : chemin, taille, empreinte, statut, durée.
+            Some(transfer) => {
+                if let (Some(target), Some(extra)) = (
+                    details.as_object_mut(),
+                    transfer.audit_details().as_object(),
+                ) {
+                    for (key, value) in extra {
+                        target.insert(key.clone(), value.clone());
+                    }
+                }
+                let event = AuditEvent::new(transfer.audit_action())
+                    .target("machine", session.machine)
+                    .details(details);
+                if transfer.succeeded() {
+                    event
+                } else {
+                    event.outcome(Outcome::Failure)
+                }
+            }
+            None => AuditEvent::new(audit_actions(session.kind).close)
+                .target("machine", session.machine)
+                .details(details),
+        };
         self.audit_logged(&session.opener, event).await;
         tracing::info!(
             session_id = %session.id,
@@ -667,7 +832,7 @@ impl Relay {
         org: &OrgId,
         session_id: SessionId,
         hello: &RelayHello,
-    ) -> Result<(Arc<Session>, broadcast::Receiver<Bytes>), Refusal> {
+    ) -> Result<(Arc<Session>, Feed), Refusal> {
         let denied = Refusal::policy("jeton de jambe refusé");
         if hello.session_id != session_id {
             return Err(denied);
@@ -687,13 +852,19 @@ impl Relay {
         if state.viewers >= self.inner.config.max_viewers {
             return Err(Refusal::policy("trop de spectateurs sur cette session"));
         }
+        let feed = if session.to_single_viewer.is_some() {
+            // Transfert : un seul spectateur, qui prend la file sans perte.
+            let inbox = lock(&session.single_inbox).take();
+            Feed::Single(inbox.ok_or(Refusal::policy("un seul spectateur par transfert"))?)
+        } else {
+            Feed::Broadcast(session.to_viewers.subscribe())
+        };
         state.viewers += 1;
         metrics::RELAY_VIEWERS_ACTIVE.inc(&[kind_name(session.kind)]);
         state.viewers_total = state.viewers_total.saturating_add(1);
         state.no_viewer_since = None;
-        let receiver = session.to_viewers.subscribe();
         drop(state);
-        Ok((session, receiver))
+        Ok((session, feed))
     }
 
     /// Jambe agent, une fois le WebSocket établi.
@@ -719,7 +890,12 @@ impl Relay {
             }
         };
         tracing::info!(session_id = %session.id, %peer, "jambe agent jointe");
-        let mut limiter = TokenBucket::new(config.agent_bytes_per_sec);
+        // Récupération de fichier : le débit d'un transfert, pas celui d'un terminal ou d'un écran.
+        let mut limiter = TokenBucket::new(if session.transfer.is_some() {
+            config.transfer_bytes_per_sec
+        } else {
+            config.agent_bytes_per_sec
+        });
         loop {
             tokio::select! {
                 () = session.closed.cancelled() => {
@@ -737,15 +913,23 @@ impl Relay {
                 message = socket.next() => match message {
                     Some(Ok(Incoming::Binary(bytes))) => {
                         limiter.acquire(bytes.len() as u64).await;
-                        match leg::check_frame(session.kind, LegRole::Agent, &bytes) {
+                        match leg::check_frame(session.kind, session.direction(), LegRole::Agent, &bytes) {
                             Ok(Verdict::Forward) => {
                                 metrics::RELAY_BYTES.add(
                                     &[kind_name(session.kind), "agent_to_viewers"],
                                     bytes.len() as u64,
                                 );
-                                // Aucun spectateur en ce moment : la trame est perdue, comme un
-                                // écran que personne ne regarde.
-                                if session.to_viewers.send(bytes).is_err() {
+                                if let Some(single) = &session.to_single_viewer {
+                                    // Transfert : rien ne se perd, l'agent attend le spectateur.
+                                    tokio::select! {
+                                        sent = single.send(bytes) => if sent.is_err() {
+                                            session.close("spectateur parti");
+                                        },
+                                        () = session.closed.cancelled() => {}
+                                    }
+                                } else if session.to_viewers.send(bytes).is_err() {
+                                    // Aucun spectateur en ce moment : la trame est perdue, comme
+                                    // un écran que personne ne regarde.
                                     tracing::trace!(session_id = %session.id, "aucun spectateur");
                                 }
                             }
@@ -822,14 +1006,19 @@ impl Relay {
         if desktop {
             request_keyframe(&session);
         }
-        let mut bytes_limit = TokenBucket::new(config.viewer_bytes_per_sec);
+        let transfer = session.transfer.is_some();
+        let mut bytes_limit = TokenBucket::new(if transfer {
+            config.transfer_bytes_per_sec
+        } else {
+            config.viewer_bytes_per_sec
+        });
         let mut frames_limit = TokenBucket::new(config.viewer_frames_per_sec);
         let to_agent = session.to_agent.clone();
         loop {
             tokio::select! {
                 () = session.closed.cancelled() => {
                     // Ce qui était déjà diffusé (fin du processus…) passe avant la fin.
-                    while let Ok(frame) = stream.try_recv() {
+                    while let Some(frame) = stream.try_recv() {
                         if socket.send(Outgoing::Binary(frame)).await.is_err() {
                             break;
                         }
@@ -849,23 +1038,23 @@ impl Relay {
                             break;
                         }
                     }
-                    Err(broadcast::error::RecvError::Lagged(missed)) if desktop => {
+                    Err(FeedError::Lagged) if desktop => {
                         // Les images en retard sont sautées : on repart de la prochaine image clé.
-                        tracing::debug!(session_id = %session.id, missed, "spectateur de bureau en retard");
+                        tracing::debug!(session_id = %session.id, "spectateur de bureau en retard");
                         awaiting_keyframe = true;
                         request_keyframe(&session);
                     }
-                    Err(broadcast::error::RecvError::Lagged(_)) => {
+                    Err(FeedError::Lagged) => {
                         leg::end(&mut socket, close_code::POLICY, "spectateur trop lent : reconnectez-vous").await;
                         break;
                     }
-                    Err(broadcast::error::RecvError::Closed) => break,
+                    Err(FeedError::Closed) => break,
                 },
                 message = socket.next() => match message {
                     Some(Ok(Incoming::Binary(bytes))) => {
                         frames_limit.acquire(1).await;
                         bytes_limit.acquire(bytes.len() as u64).await;
-                        match leg::check_frame(session.kind, LegRole::Viewer, &bytes) {
+                        match leg::check_frame(session.kind, session.direction(), LegRole::Viewer, &bytes) {
                             Ok(Verdict::Forward) => {
                                 metrics::RELAY_BYTES.add(
                                     &[kind_name(session.kind), "viewers_to_agent"],
@@ -897,6 +1086,11 @@ impl Relay {
             }
         }
         session.detach_viewer();
+        if transfer {
+            // Sans son spectateur, un transfert n'a plus de destination ni de source : l'agent est
+            // interrompu (il garde son fichier temporaire pour une reprise).
+            session.close("spectateur parti");
+        }
         tracing::info!(session_id = %session.id, "spectateur parti");
     }
 }
@@ -909,6 +1103,13 @@ fn request_keyframe(session: &Session) {
     if session.to_agent.try_send(Bytes::from(frame)).is_err() {
         tracing::debug!(session_id = %session.id, "demande d'image clé non remise");
     }
+}
+
+/// Retient l'issue d'un transfert portée par `message` ; rend le motif de fin de session.
+fn record_outcome(session: &Session, message: &AgentMessage) -> Option<String> {
+    let transfer = session.transfer.as_ref()?;
+    let outcome: TransferOutcome = files::outcome_of(message, transfer.spec.transfer_id)?;
+    Some(transfer.record(outcome))
 }
 
 /// Fin de session signalée par l'agent sur son canal de contrôle.

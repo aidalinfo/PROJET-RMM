@@ -15,6 +15,7 @@
 pub mod auth;
 pub mod dto;
 pub mod dto_agent_updates;
+pub mod dto_files;
 pub mod dto_lot5;
 pub mod error;
 mod routes;
@@ -64,8 +65,8 @@ impl Modify for BearerAuth {
 
 fn api_router() -> OpenApiRouter<ApiState> {
     use routes::{
-        agent_updates, deployments, desktop, maintenance, packages, scripts, software, terminal,
-        windows_updates,
+        agent_updates, deployments, desktop, files, maintenance, packages, scripts, software,
+        terminal, windows_updates,
     };
     use routes::{audit, enrollment, eventlogs, executions, groups, ip_allowlist, machines, me};
     OpenApiRouter::with_openapi(ApiDoc::openapi())
@@ -111,6 +112,12 @@ fn api_router() -> OpenApiRouter<ApiState> {
         .routes(routes!(desktop::open_desktop_session))
         .routes(routes!(desktop::add_desktop_viewer))
         .routes(routes!(desktop::desktop_viewer))
+        // Lot 6 : fichiers du poste et transferts.
+        .routes(routes!(files::list_files))
+        .routes(routes!(files::create_directory))
+        .routes(routes!(files::delete_file))
+        .routes(routes!(files::open_file_transfer))
+        .routes(routes!(files::file_transfer_viewer))
         .routes(routes!(audit::list_audit))
         .routes(routes!(
             ip_allowlist::list_ip_entries,

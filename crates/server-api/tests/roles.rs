@@ -221,6 +221,36 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
         "/desktop-sessions/{id}/viewer",
         Some(RemoteControl),
     ),
+    (
+        "GET",
+        "/machines/{id}/files",
+        "/machines/{id}/files",
+        Some(TransferFiles),
+    ),
+    (
+        "POST",
+        "/machines/{id}/files/directories",
+        "/machines/{id}/files/directories",
+        Some(TransferFiles),
+    ),
+    (
+        "POST",
+        "/machines/{id}/files/delete",
+        "/machines/{id}/files/delete",
+        Some(TransferFiles),
+    ),
+    (
+        "POST",
+        "/machines/{id}/file-transfers",
+        "/machines/{id}/file-transfers",
+        Some(TransferFiles),
+    ),
+    (
+        "GET",
+        "/file-transfers/{id}/viewer",
+        "/file-transfers/{id}/viewer",
+        Some(TransferFiles),
+    ),
     ("GET", "/audit", "/audit", Some(ViewAudit)),
     (
         "GET",
@@ -449,6 +479,13 @@ fn body_for(method: &str, template: &str) -> Option<Value> {
             "context": "system",
             "cols": 80,
             "rows": 24
+        })),
+        ("POST", "/machines/{id}/files/directories" | "/machines/{id}/files/delete") => {
+            Some(json!({ "path": r"C:\Temp\x" }))
+        }
+        ("POST", "/machines/{id}/file-transfers") => Some(json!({
+            "direction": "from_agent",
+            "path": r"C:\Temp\x"
         })),
         // Couvre l'IP de test : l'organisation reste joignable après l'ajout.
         ("POST", "/ip-allowlist") => Some(json!({ "cidr": "203.0.113.0/24", "label": "test" })),

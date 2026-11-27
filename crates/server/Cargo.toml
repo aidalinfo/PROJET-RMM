@@ -46,6 +46,8 @@ rmm-protocol = { path = "../protocol" }
 # Client HTTPS épinglé des téléchargements du plan agent (test de l'écouteur agents).
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging"] }
 serde_json = "1"
+# Empreintes des fichiers du transfert de bout en bout (lot 6).
+sha2 = "0.10"
 tempfile = "3"
 time = "0.3"
 tokio = { version = "1", features = ["io-util"] }

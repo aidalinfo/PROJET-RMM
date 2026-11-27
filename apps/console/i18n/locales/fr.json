@@ -1842,5 +1842,97 @@
       "description": "Les machines en attente ne seront pas mises à jour ; celles en cours iront à leur terme.",
       "done": "Campagne annulée"
     }
+  },
+  "files": {
+    "roots": "Racines",
+    "parent": "Dossier parent",
+    "breadcrumb": "Chemin du dossier",
+    "forbidden": "Votre rôle ne permet pas de transférer des fichiers sur cet appareil.",
+    "offline": "{name} est hors ligne : ses fichiers ne sont pas consultables.",
+    "system": "Accès aux fichiers avec le compte du service de l’agent (SYSTEM ou root).",
+    "empty": "Ce dossier est vide.",
+    "truncated": "liste tronquée (dossier trop volumineux)",
+    "select": "Sélectionner {name}",
+    "columns": {
+      "name": "Nom",
+      "size": "Taille",
+      "modified": "Modifié le"
+    },
+    "actions": {
+      "newFolder": "Nouveau dossier",
+      "upload": "Téléverser",
+      "download": "Télécharger",
+      "delete": "Supprimer"
+    },
+    "footer": {
+      "itemsOne": "{n} élément",
+      "itemsMany": "{n} éléments",
+      "selectedOne": "{n} sélectionné",
+      "selectedMany": "{n} sélectionnés"
+    },
+    "units": {
+      "b": "o",
+      "kb": "Ko",
+      "mb": "Mo",
+      "gb": "Go",
+      "tb": "To"
+    },
+    "newFolder": {
+      "title": "Nouveau dossier",
+      "name": "Nom",
+      "placeholder": "Nouveau dossier",
+      "create": "Créer"
+    },
+    "upload": {
+      "title": "Téléverser des fichiers",
+      "description": "Vers {path}",
+      "choose": "Choisir des fichiers",
+      "overwrite": "Remplacer les fichiers existants",
+      "submit": "Téléverser",
+      "submitMany": "Téléverser {n} fichiers"
+    },
+    "delete": {
+      "title": "Supprimer l’élément",
+      "description": "Les fichiers et les dossiers vides sélectionnés sont supprimés du poste. Un dossier non vide n’est jamais supprimé.",
+      "titleMany": "Supprimer {n} éléments"
+    },
+    "transfers": {
+      "starting": "Préparation…",
+      "done": "Terminé, empreinte vérifiée",
+      "cancel": "Annuler",
+      "resumed": "reprise n° {attempt}",
+      "phase": {
+        "hashing": "Calcul de l’empreinte",
+        "transferring": "Transfert",
+        "verifying": "Vérification sur le poste"
+      }
+    },
+    "errors": {
+      "invalid_path": "Chemin refusé.",
+      "not_found": "Introuvable sur le poste.",
+      "access_denied": "Accès refusé sur le poste.",
+      "redirected": "Le chemin passe par un lien : utilisez le chemin réel.",
+      "is_link": "La cible est un lien : opération refusée.",
+      "already_exists": "Un élément porte déjà ce nom (cochez « Remplacer »).",
+      "not_a_file": "Ce n’est pas un fichier.",
+      "not_a_directory": "Ce n’est pas un dossier.",
+      "not_empty": "Le dossier n’est pas vide.",
+      "too_large": "Fichier trop volumineux pour ce serveur.",
+      "busy": "Ce transfert est déjà en cours.",
+      "integrity": "Empreinte différente : le fichier a été écarté.",
+      "changed": "Le fichier a changé pendant la lecture.",
+      "cancelled": "Transfert annulé.",
+      "unsupported": "Fonction non prise en charge par cet agent.",
+      "protocol": "Échange inattendu avec le relais.",
+      "io": "Erreur d’écriture ou de lecture sur le poste (disque plein ?).",
+      "other": "Erreur inconnue de l’agent.",
+      "offline": "L’appareil est hors ligne.",
+      "disabled": "L’appareil est désactivé.",
+      "forbidden": "Action non autorisée.",
+      "machine_not_found": "Appareil introuvable.",
+      "relay_busy": "Relais saturé : réessayez plus tard.",
+      "interrupted": "Transfert interrompu à plusieurs reprises : réessayez.",
+      "generic": "L’opération a échoué."
+    }
   }
 }

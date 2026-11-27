@@ -120,6 +120,29 @@ qu'à partir de la première image clé. Un spectateur de bureau en retard n'est
 saute les images en retard, redemande une image clé et repart d'elle. Audit : `desktop.open`,
 `desktop.join`, `desktop.close` (durée).
 
+## Transfert de fichiers (lot 6)
+
+Un transfert = une session de nature `files`, ouverte par `Relay::open_transfer` (route
+`POST /api/v1/machines/{id}/file-transfers`) : le relais envoie `StartFileTransfer` à l'agent (et non
+`OpenChannel`). Décision et menaces : `docs/adr/0008-transfert-de-fichiers.md`.
+
+- **Un seul spectateur**, servi par une file bornée **sans perte** (et non la diffusion qui saute les
+  trames d'un spectateur lent) : ce que l'agent envoie avant l'arrivée du spectateur l'attend, et un
+  spectateur lent ralentit l'agent (contre-pression) au lieu de perdre des octets.
+- **Sens imposé** : trames de données du spectateur seulement vers le poste (`to_agent`), de l'agent
+  seulement depuis le poste (`from_agent`) ; contrôles vérifiés par rôle (`FilesControl::parse_from` :
+  `ready`, `done`, `failed` de l'agent, `abort` du spectateur).
+- Débit d'un transfert, dans les deux sens : `transfer_bytes_per_sec` (64 Mio/s par défaut) au lieu
+  des débits d'un terminal ou d'un écran.
+- Le départ du spectateur termine la session : l'agent garde son fichier temporaire, et la reprise se
+  fait par une **nouvelle** session avec le **même** `transfer_id`.
+- Audit de fin : **un événement par transfert**, `file.upload` ou `file.download`, avec chemin, sens,
+  taille, SHA-256, statut (`completed`, `interrupted`, `integrity_error`, `failed`, `refused`), octets
+  gardés, durée et motif ; il attend (10 s au plus) le `FileTransferResult` de l'agent.
+
+Côté navigateur : `apps/console/app/utils/file-transfer.ts` (hello identique au terminal, puis attente de
+`ready`, envoi par morceaux de 256 Kio en respectant `bufferedAmount`, reprise, contrôle d'empreinte).
+
 ## Tests
 
 - `src/tests.rs` : relais complet en mémoire (deux sens, multiplexage, jetons rejoués ou croisés,

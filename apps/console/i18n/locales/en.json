@@ -1842,5 +1842,97 @@
       "description": "Pending machines will not be updated; those in progress will finish.",
       "done": "Campaign cancelled"
     }
+  },
+  "files": {
+    "roots": "Roots",
+    "parent": "Parent folder",
+    "breadcrumb": "Folder path",
+    "forbidden": "Your role does not allow transferring files on this device.",
+    "offline": "{name} is offline: its files cannot be browsed.",
+    "system": "Files are accessed with the agent service account (SYSTEM or root).",
+    "empty": "This folder is empty.",
+    "truncated": "list truncated (folder too large)",
+    "select": "Select {name}",
+    "columns": {
+      "name": "Name",
+      "size": "Size",
+      "modified": "Modified"
+    },
+    "actions": {
+      "newFolder": "New folder",
+      "upload": "Upload",
+      "download": "Download",
+      "delete": "Delete"
+    },
+    "footer": {
+      "itemsOne": "{n} item",
+      "itemsMany": "{n} items",
+      "selectedOne": "{n} selected",
+      "selectedMany": "{n} selected"
+    },
+    "units": {
+      "b": "B",
+      "kb": "KB",
+      "mb": "MB",
+      "gb": "GB",
+      "tb": "TB"
+    },
+    "newFolder": {
+      "title": "New folder",
+      "name": "Name",
+      "placeholder": "New folder",
+      "create": "Create"
+    },
+    "upload": {
+      "title": "Upload files",
+      "description": "To {path}",
+      "choose": "Choose files",
+      "overwrite": "Replace existing files",
+      "submit": "Upload",
+      "submitMany": "Upload {n} files"
+    },
+    "delete": {
+      "title": "Delete item",
+      "description": "The selected files and empty folders are deleted from the device. A non-empty folder is never deleted.",
+      "titleMany": "Delete {n} items"
+    },
+    "transfers": {
+      "starting": "Preparing…",
+      "done": "Done, checksum verified",
+      "cancel": "Cancel",
+      "resumed": "resume #{attempt}",
+      "phase": {
+        "hashing": "Computing checksum",
+        "transferring": "Transferring",
+        "verifying": "Verifying on the device"
+      }
+    },
+    "errors": {
+      "invalid_path": "Path rejected.",
+      "not_found": "Not found on the device.",
+      "access_denied": "Access denied on the device.",
+      "redirected": "The path goes through a link: use the real path.",
+      "is_link": "The target is a link: operation refused.",
+      "already_exists": "An item with this name already exists (tick “Replace”).",
+      "not_a_file": "Not a file.",
+      "not_a_directory": "Not a folder.",
+      "not_empty": "The folder is not empty.",
+      "too_large": "File too large for this server.",
+      "busy": "This transfer is already running.",
+      "integrity": "Checksum mismatch: the file was discarded.",
+      "changed": "The file changed while being read.",
+      "cancelled": "Transfer cancelled.",
+      "unsupported": "Not supported by this agent.",
+      "protocol": "Unexpected exchange with the relay.",
+      "io": "Read or write error on the device (disk full?).",
+      "other": "Unknown agent error.",
+      "offline": "The device is offline.",
+      "disabled": "The device is disabled.",
+      "forbidden": "Action not allowed.",
+      "machine_not_found": "Device not found.",
+      "relay_busy": "Relay saturated: try again later.",
+      "interrupted": "Transfer interrupted repeatedly: try again.",
+      "generic": "The operation failed."
+    }
   }
 }

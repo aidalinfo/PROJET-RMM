@@ -642,6 +642,75 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
         "la session de bureau de B est intacte"
     );
 
+    // --- Lot 6 : fichiers du poste et transferts. La machine de B est introuvable pour A par
+    // chaque route, et un transfert ouvert dans B l'est aussi.
+    let transfer_b = app
+        .relay
+        .open_transfer(
+            &b.scope,
+            mb,
+            b.machine.agent_id,
+            rmm_server_relay::TransferSpec {
+                transfer_id: rmm_protocol::ids::TransferId::new_random(),
+                direction: rmm_protocol::files::TransferDirection::FromAgent,
+                remote_path: r"C:\Temp\b.txt".into(),
+                expected: None,
+                resume_from: 0,
+                overwrite: false,
+            },
+        )
+        .await
+        .expect("transfert B")
+        .session_id
+        .0;
+    probe.markers.push(transfer_b.to_string());
+    probe
+        .not_found(
+            Method::GET,
+            "/machines/{id}/files",
+            &format!("/machines/{mb}/files?path=C%3A%5CTemp"),
+            None,
+        )
+        .await;
+    probe
+        .not_found(
+            Method::POST,
+            "/machines/{id}/files/directories",
+            &format!("/machines/{mb}/files/directories"),
+            Some(json!({ "path": r"C:\Temp\x" })),
+        )
+        .await;
+    probe
+        .not_found(
+            Method::POST,
+            "/machines/{id}/files/delete",
+            &format!("/machines/{mb}/files/delete"),
+            Some(json!({ "path": r"C:\Temp\b.txt" })),
+        )
+        .await;
+    probe
+        .not_found(
+            Method::POST,
+            "/machines/{id}/file-transfers",
+            &format!("/machines/{mb}/file-transfers"),
+            Some(json!({ "direction": "from_agent", "path": r"C:\Temp\b.txt" })),
+        )
+        .await;
+    probe
+        .not_found(
+            Method::GET,
+            "/file-transfers/{id}/viewer",
+            &format!("/file-transfers/{transfer_b}/viewer"),
+            None,
+        )
+        .await;
+    assert!(
+        app.relay
+            .status(&b.org, rmm_protocol::ids::SessionId(transfer_b))
+            .is_some_and(|s| s.viewers == 0),
+        "le transfert de B est intact"
+    );
+
     // --- Lot 5 : paquets, versions, fenêtres, déploiements, correctifs Windows.
     let lot5 = Lot5OfB::create(&app, &b).await;
     probe.markers.extend(lot5.markers());

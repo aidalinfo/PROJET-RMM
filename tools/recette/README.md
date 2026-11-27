@@ -119,3 +119,24 @@ et :
 - ferme proprement (1000) au bout de la durée donnée.
 
 Lancé deux fois en parallèle, il joue le second spectateur (session rejointe, `joined: true`).
+
+### `files.mjs` — transfert de fichiers (lot 6)
+
+```bash
+NODE_EXTRA_CA_CERTS=root.crt node files.mjs <machine> ls 'C:\Temp'
+NODE_EXTRA_CA_CERTS=root.crt node files.mjs <machine> put ./gros.bin 'C:\Temp\gros.bin' --cut 100000000
+NODE_EXTRA_CA_CERTS=root.crt node files.mjs <machine> get 'C:\Temp\gros.bin' ./retour.bin --cut 50000000
+NODE_EXTRA_CA_CERTS=root.crt node files.mjs <machine> put ./petit.txt 'C:\Temp\faux.txt' --bad-sha
+```
+
+- `ls` : liste un répertoire du poste (`GET /api/v1/machines/{id}/files`), sans chemin les lecteurs.
+- `put` : calcule le SHA-256 du fichier local, ouvre le transfert (`POST …/file-transfers`), rejoint la
+  jambe spectateur, envoie à partir du décalage annoncé par l'agent (`ready`) et attend `done` (empreinte
+  rendue par l'agent comparée à la locale). `--cut N` coupe le WebSocket après N octets puis **reprend
+  sous le même `transfer_id`** ; `--overwrite` remplace un fichier existant ; `--bad-sha` annonce une
+  empreinte fausse (attendu : `failed` code `integrity`, ni fichier ni `.rmm-*.part` sur le poste).
+- `get` : récupère le fichier dans un fichier local, reprend après `--cut N` au décalage reçu, puis
+  compare l'empreinte du fichier assemblé à celle que donne l'agent (`EMPREINTE OK`).
+
+Chaque tentative affiche sa durée ; l'audit (`file.upload`, `file.download`, avec chemin, taille,
+empreinte, statut, durée) se lit par `./api.sh GET '/api/v1/audit?action=file.'`.
