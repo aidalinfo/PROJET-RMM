@@ -73,6 +73,7 @@
   "auth": {
     "version": "Version {version}",
     "hero": {
+      "status": "{host} · Fleet administration console",
       "title": "All your workstations and servers, remotely.",
       "subtitle": "Remote desktop, terminal, file transfer and inventory from your browser.",
       "online": "Online",

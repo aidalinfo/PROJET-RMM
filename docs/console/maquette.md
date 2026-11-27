@@ -321,9 +321,9 @@ CDC exige ce que la maquette ne montre pas ; **C** = la maquette et le CDC se co
 |---|---|---|---|
 | E8 | A | « Se connecter avec une clé d'accès » (passkey) : absent du CDC. | Non affiché. À ajouter au CDC si voulu (plugin `passkey` de Better Auth). |
 | E9 | C | « Microsoft Entra ID (SSO) » en dur ; le CDC prévoit un **fournisseur OIDC générique** (attendu v1, §12.2), configurable, jamais imposé (N7). | Non affiché tant qu'aucun fournisseur n'est configuré ; pas de bouton factice. |
-| E10 | A | Animation three.js chargée depuis un CDN public (`cdn.jsdelivr.net`). | Remplacée par un panneau statique : pas de dépendance réseau tierce sur l'écran de connexion. |
+| E10 | A | Animation three.js chargée depuis un CDN public (`cdn.jsdelivr.net`). | Scène reproduite (`AuthHero.client.vue`, `app/utils/auth-hero.ts`) avec `three` épinglé et empaqueté par la console, chargé à la demande sur les seuls écrans d'authentification : aucune dépendance réseau tierce. Sans WebGL, le dessin statique la remplace. |
 | E11 | C | Marque : « myIT · par Aidalinfo » (connexion) et « par Pulse myIT » (barre latérale), domaine `myit.aidalinfo.fr` ; le nom du produit n'est pas arrêté (§5) et le produit ne dépend pas de Pulse (N7). | Nom du produit dans les fichiers de langue (`app.name`), domaine affiché = hôte réel. |
-| E12 | A | Pastille « N agents en ligne » sur l'écran de connexion **avant authentification** : fuite d'information. | Non affichée. |
+| E12 | A | Pastille « N agents en ligne » sur l'écran de connexion **avant authentification** : fuite d'information. | Pastille gardée, avec l'hôte et un libellé générique (`auth.hero.status`) : aucun compte d'agents. |
 | E13 | B | Pas d'écran d'activation de la 2FA (seulement « Reconfigurer ») ni d'état d'erreur sur la connexion. | Activation dans Paramètres › Sécurité ; erreurs affichées sous le formulaire. |
 
 ### 5.3 Périmètre fonctionnel (N1–N10 et lots)

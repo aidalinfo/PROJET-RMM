@@ -73,6 +73,7 @@
   "auth": {
     "version": "Version {version}",
     "hero": {
+      "status": "{host} · Console d’administration du parc",
       "title": "Tous vos postes et serveurs, à distance.",
       "subtitle": "Bureau à distance, terminal, transfert de fichiers et inventaire depuis votre navigateur.",
       "online": "En ligne",
