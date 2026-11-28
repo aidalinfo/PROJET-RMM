@@ -106,14 +106,21 @@ save() {
 }
 
 # --- Sauvegarde -----------------------------------------------------------------------------------------
+# Dépôt sans git (archive du commit) : version_depot doit valoir « inconnue », pas manquer.
+GIT_DIR="$work/pas-de-git"
+export GIT_DIR
 expect_code 0 "sauvegarde complète" save --conserver 5
+unset GIT_DIR
 backup=$(ls -d "$work/sauvegardes"/rmm-*Z | tail -n 1)
 manifest="$backup/manifeste.txt"
 [ "$(sed -n 's/^certificat_agents_sha256=//p' "$manifest")" = "$prod_fp" ] \
   || fail "manifeste : empreinte du certificat"
 [ "$(sed -n 's/^cle_identite_sha256=//p' "$manifest")" = "$prod_key" ] || fail "manifeste : clé"
 grep -q '^certificat_agents_source=volume$' "$manifest" || fail "manifeste : source du certificat"
+grep -q '^version_depot=inconnue$' "$manifest" || fail "manifeste : version_depot explicite hors git"
 grep -q '^image=db faux/db:1 sha256:fauxdb$' "$manifest" || fail "manifeste : versions des images"
+grep -q '^image=rmm-server faux/rmm-server:1 sha256:fauxrmm-server$' "$manifest" \
+  || fail "manifeste : image de rmm-server"
 [ "$(grep -c '^fichier=' "$manifest")" = 4 ] || fail "manifeste : quatre fichiers"
 grep -q '^format=rmm-sauvegarde/2$' "$manifest" || fail "manifeste : format 2"
 grep -q ' paquets.tar.age$' "$manifest" || fail "manifeste : paquets.tar.age non listé"
@@ -455,6 +462,37 @@ grep -q 'cert-fingerprint' "$FAUX_ETAT/journal" || fail "cert-fingerprint non la
 ok "volume d'essai supprimé, pile intacte"
 expect_code 4 "essai avec la mauvaise clé : refus" sh "$backup_dir/restaurer.sh" \
   --compose-dir "$work/essai" --materiel-seul --essai --identite "$work/donnees.key" "$backup"
+
+# Image de l'essai : par défaut celle du manifeste signé (images de la CI, sans rmm-server:local).
+trial() {
+  sh "$backup_dir/restaurer.sh" --compose-dir "$work/essai" --materiel-seul --essai \
+    --identite "$work/materiel.key" "$@"
+}
+trial_image() { grep 'cert-fingerprint' "$FAUX_ETAT/journal" | tail -n 1 | awk '{ print $(NF - 1) }'; }
+export FAUX_IMAGES="faux/rmm-server:1"
+expect_code 0 "essai sans --image-serveur : image rmm-server du manifeste" trial "$backup"
+[ "$(trial_image)" = faux/rmm-server:1 ] || fail "essai : image $(trial_image), attendu celle du manifeste"
+export FAUX_IMAGES="sha256:fauxrmm-server"
+expect_code 0 "essai : image du manifeste chargée sous une autre étiquette (identifiant)" trial "$backup"
+[ "$(trial_image)" = sha256:fauxrmm-server ] || fail "essai : identifiant du manifeste non utilisé"
+export FAUX_IMAGES="rmm-server:local"
+expect_code 0 "essai : repli sur rmm-server:local si l'image du manifeste est absente" trial "$backup"
+[ "$(trial_image)" = rmm-server:local ] || fail "essai : repli rmm-server:local"
+export FAUX_IMAGES=""
+expect_code 3 "essai : aucune image présente, refus qui nomme l'image du manifeste" trial "$backup"
+grep -q 'faux/rmm-server:1' "$work/sortie" || fail "essai : message sans l'image du manifeste"
+export FAUX_IMAGES="faux/rmm-server:1"
+expect_code 3 "essai : --image-serveur absent de l'hôte, sans repli" trial --image-serveur autre:9 "$backup"
+rm -rf "$work/sans-image"
+cp -R "$backup" "$work/sans-image"
+sed -i '/^image=rmm-server /d' "$work/sans-image/manifeste.txt"
+rm -f "$work/sans-image/manifeste.txt.sig"
+ssh-keygen -Y sign -f "$work/signature" -n rmm-sauvegarde "$work/sans-image/manifeste.txt" 2>/dev/null
+export FAUX_IMAGES=""
+expect_code 3 "essai : manifeste sans image rmm-server, message clair" trial "$work/sans-image"
+grep -q "aucune image rmm-server" "$work/sortie" || fail "essai : message sans image au manifeste"
+unset FAUX_IMAGES
+ok "image de l'essai : manifeste, identifiant, replis et refus nommés"
 
 cp "$work/prod/.env" "$work/essai/.env"
 "$RMM_DOCKER" compose create

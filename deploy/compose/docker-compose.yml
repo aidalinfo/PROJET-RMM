@@ -129,7 +129,14 @@ services:
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       RMM_BILLING_PLANS: ${RMM_BILLING_PLANS:-}
     volumes:
-      - ./amorcage:/amorcage
+      # Syntaxe longue SANS création du dossier : en syntaxe courte, un ./amorcage absent était créé par
+      # le démon Docker à root (0755), et la CLI, lancée sous le compte de l'exploitant, ne pouvait plus
+      # y écrire (recette du 2026-11-28, défaut A). Absent, il fait maintenant échouer le lancement.
+      - type: bind
+        source: ./amorcage
+        target: /amorcage
+        bind:
+          create_host_path: false
     networks:
       - rmm
 

@@ -93,6 +93,7 @@ utc_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 #   format=rmm-sauvegarde/2
 #   cree_le=2026-11-27T02:30:00Z
 #   projet_compose=rmm
+#   version_depot=<commit court>|inconnue              (inconnue : deploy/ n'est pas un clone git)
 #   image=<service> <référence> <identifiant>          (une ligne par conteneur de la pile)
 #   certificat_agents_source=volume|fourni
 #   certificat_agents_sha256=<hex>                     (ce que les agents épinglent)
@@ -104,6 +105,17 @@ utc_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 manifest_get() {
   sed -n "s/^$2=//p" "$1" | head -n 1
+}
+
+# Image du service rmm-server inscrite au manifeste ($1) : référence ($2 = ref) ou identifiant
+# ($2 = id), ou rien si le manifeste n'a pas de ligne `image=rmm-server …`.
+manifest_server_image() {
+  _line=$(sed -n 's/^image=rmm-server //p' "$1" | head -n 1)
+  [ -n "$_line" ] || return 0
+  case $2 in
+    ref) printf '%s\n' "${_line%% *}" ;;
+    id) printf '%s\n' "${_line#* }" ;;
+  esac
 }
 
 # Lignes « <sha256> <nom> » des fichiers listés.

@@ -214,7 +214,8 @@ log "5/5 manifeste"
   printf 'cree_le=%s\n' "$(utc_now)"
   printf 'projet_compose=%s\n' "$project"
   rev=$(git -C "$compose_dir" rev-parse --short=12 HEAD 2>/dev/null || true)
-  [ -z "$rev" ] || printf 'version_depot=%s\n' "$rev"
+  # Copie du dépôt sans git (archive du commit) : valeur explicite, jamais une absence silencieuse.
+  printf 'version_depot=%s\n' "${rev:-inconnue}"
   for id in $(dc ps -q); do
     "$DOCKER" inspect -f \
       'image={{index .Config.Labels "com.docker.compose.service"}} {{.Config.Image}} {{.Image}}' "$id"

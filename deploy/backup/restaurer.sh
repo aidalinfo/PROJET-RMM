@@ -22,8 +22,10 @@
 #                                  dépôt de paquets : le volume packages-data n'est pas touché)
 #   --essai                        avec --materiel-seul : volume jetable, contrôle par le vrai binaire
 #                                  `rmm-server cert-fingerprint`, puis suppression du volume
-#   --image-serveur IMAGE          image rmm-server de l'essai (défaut : RMM_SERVER_IMAGE, ou
-#                                  celle du .env, ou rmm-server:local)
+#   --image-serveur IMAGE          image rmm-server de l'essai (défaut : RMM_SERVER_IMAGE, sinon
+#                                  l'image rmm-server inscrite au manifeste signé (référence, puis
+#                                  identifiant), sinon celle du .env, sinon rmm-server:local ; la
+#                                  première présente sur l'hôte)
 #   --compose-dir DIR              défaut : ../compose à côté de ce script
 #
 # Restauration complète, dans l'ordre : contrôle de la sauvegarde (signature du manifeste, manifeste,
@@ -41,7 +43,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/lib.sh"
 
 usage() {
-  sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'
   exit "$EXIT_USAGE"
 }
 
@@ -214,12 +216,38 @@ trap 'exit 130' INT TERM
 
 # --- Essai isolé du matériel (B2 : restauration testée indépendamment) --------------------------------
 if [ "$trial" -eq 1 ]; then
-  if [ -z "$server_image" ] && [ -f .env ]; then
-    server_image=$(sed -n 's/^RMM_SERVER_IMAGE=//p' .env | head -n 1)
+  if [ -n "$server_image" ]; then
+    # Image demandée (option ou RMM_SERVER_IMAGE) : elle seule.
+    "$DOCKER" image inspect "$server_image" > /dev/null 2>&1 \
+      || die "$EXIT_PREREQ" "image $server_image absente (docker load, ou autre --image-serveur)"
+  else
+    # Défaut : l'image rmm-server de la pile sauvegardée, lue dans le manifeste (signé, sauf
+    # --sans-signature) : sa référence, puis son identifiant (même image chargée sous une autre
+    # étiquette) ; à défaut, celle du .env, puis rmm-server:local. La première présente est prise.
+    manifest_ref=$(manifest_server_image "$manifest" ref)
+    manifest_id=$(manifest_server_image "$manifest" id)
+    env_image=""
+    [ ! -f .env ] || env_image=$(sed -n 's/^RMM_SERVER_IMAGE=//p' .env | head -n 1)
+    tried=""
+    for candidate in "$manifest_ref" "$manifest_id" "$env_image" rmm-server:local; do
+      [ -n "$candidate" ] || continue
+      tried="$tried $candidate"
+      if "$DOCKER" image inspect "$candidate" > /dev/null 2>&1; then
+        server_image=$candidate
+        break
+      fi
+    done
+    if [ -z "$server_image" ]; then
+      if [ -n "$manifest_ref" ]; then
+        die "$EXIT_PREREQ" "image rmm-server de la sauvegarde absente de cet hôte : $manifest_ref \
+($manifest_id). La charger (docker load de l'archive de cette version), ou donner \
+--image-serveur. Essayées :$tried"
+      fi
+      die "$EXIT_PREREQ" "le manifeste n'inscrit aucune image rmm-server (rmm-server arrêté lors de la \
+sauvegarde ?) et aucune image n'est présente (essayées :$tried) : donner --image-serveur"
+    fi
+    log "  image de l'essai : $server_image"
   fi
-  [ -n "$server_image" ] || server_image=rmm-server:local
-  "$DOCKER" image inspect "$server_image" > /dev/null 2>&1 \
-    || die "$EXIT_PREREQ" "image $server_image absente (docker load, ou --image-serveur)"
   trial_volume="rmm-essai-materiel-$(date -u +%Y%m%dT%H%M%SZ)"
   log "2. essai isolé dans le volume jetable $trial_volume"
   "$DOCKER" volume create "$trial_volume" > /dev/null || die "$EXIT_ERROR" "docker volume create"

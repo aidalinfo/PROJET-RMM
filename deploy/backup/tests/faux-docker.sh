@@ -7,7 +7,8 @@
 # (conteneurs créés), en-marche-<service>.
 # Comme le vrai rmm-server (crates/server-gateway/src/identity.rs), un démarrage ou un
 # `cert-fingerprint` sur un volume sans clé d'identité GÉNÈRE une nouvelle identité.
-# Variables : FAUX_PG_DUMP_ECHEC=1 (pg_dump échoue), FAUX_TABLES=<n> (tables déjà en base).
+# Variables : FAUX_PG_DUMP_ECHEC=1 (pg_dump échoue), FAUX_TABLES=<n> (tables déjà en base),
+# FAUX_IMAGES="<image> …" (seules images présentes pour `image inspect` ; absente : toutes présentes).
 set -eu
 
 etat=${FAUX_ETAT:?FAUX_ETAT manquant}
@@ -86,7 +87,12 @@ case "${1:-}" in
       *) exit 99 ;;
     esac
     ;;
-  image) exit 0 ;;
+  image)
+    # image inspect <image> : présente, sauf si FAUX_IMAGES (liste séparée par des espaces) est posée
+    # et ne la nomme pas.
+    [ -n "${FAUX_IMAGES+x}" ] || exit 0
+    case " $FAUX_IMAGES " in *" $3 "*) exit 0 ;; *) exit 1 ;; esac
+    ;;
   inspect)
     format=$3
     case "$format" in
