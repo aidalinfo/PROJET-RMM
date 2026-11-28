@@ -28,7 +28,9 @@ on:
     - cron: '40 2 * * *'
   workflow_dispatch:
 concurrency:
-  group: agent-windows-${{ seve.ref }}
+  # Groupe par événement : un push sur `main` (construction sans artefact) n'annule pas une construction
+  # lancée à la demande ou au tag, dont on attend l'artefact (run #57 annulé par le #58 le 2026-11-28).
+  group: agent-windows-${{ seve.event_name }}-${{ seve.ref }}
   cancel-in-progress: true
 jobs:
   binaries:
