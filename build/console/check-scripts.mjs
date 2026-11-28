@@ -2,7 +2,7 @@
 // PostgreSQL (DATABASE_URL), sans Docker : c'est exactement le code que lance `rmm-console db:migrate`.
 //
 //   1. une table Better Auth supprimée est recréée par migrate.mjs (le paquet charge Better Auth, pg,
-//      Kysely, et applique le schéma) ;
+//      Kysely, et applique le schéma) dans le schéma `auth` (ADR 0013) ;
 //   2. une seconde migration ne crée rien (idempotence) ;
 //   3. seed.mjs refuse de tourner avec NODE_ENV=production (valeur de l'image) ;
 //   4. en développement (mode local de test), seed.mjs amorce la base, deux fois sans erreur ;
@@ -48,12 +48,16 @@ function fail(message) {
 
 const client = new pg.Client({ connectionString: url })
 await client.connect()
-await client.query('drop table if exists "verification"')
-await client.end()
+// Tables Better Auth dans le schéma `auth` (apps/console/server/lib/db.ts) : la table est désignée avec
+// son schéma, le chemin de recherche de ce client n'est pas celui de la console.
+await client.query('drop table if exists auth."verification"')
 
 const first = run('migrate.mjs', { DATABASE_URL: url })
 if (first.status !== 0) fail('migrate.mjs a échoué')
 if (!/table\(s\) créée\(s\) \([^)]*verification/.test(first.output)) fail('la table "verification" n\'a pas été recréée')
+const where = await client.query(`select schemaname from pg_tables where tablename = 'verification'`)
+if (where.rows.map((r) => r.schemaname).join(',') !== 'auth') fail(`table "verification" attendue dans auth seulement, trouvée dans : ${where.rows.map((r) => r.schemaname).join(', ')}`)
+await client.end()
 
 const second = run('migrate.mjs', { DATABASE_URL: url })
 if (second.status !== 0) fail('seconde migration en échec')
