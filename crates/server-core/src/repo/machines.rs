@@ -432,12 +432,37 @@ impl Database {
         .execute(tx.conn())
         .await?
         .rows_affected();
-        let deployments =
-            deployments::cancel_targets_of_deleted_machine(tx.conn(), scope.org_id(), id, now)
-                .await?;
-        let campaigns =
-            agent_updates::cancel_targets_of_deleted_machine(tx.conn(), scope.org_id(), id, now)
-                .await?;
+        // Ordre des verrous du module [`crate::repo`] : tous les parents (déploiements, puis
+        // campagnes, par `id` croissant) avant la première cible, comme le planificateur et les
+        // rapports d'agents. Un tour de plus ne sert que si une cible est apparue entre-temps (un
+        // déploiement ou une campagne créé pendant le retrait) : son parent est verrouillé à son
+        // tour, jamais une cible écrite sans le sien.
+        let (mut deployments, mut campaigns) = (0, 0);
+        loop {
+            let locked_deployments =
+                deployments::lock_deployments_of_machine(tx.conn(), scope.org_id(), id).await?;
+            let locked_campaigns =
+                agent_updates::lock_campaigns_of_machine(tx.conn(), scope.org_id(), id).await?;
+            if locked_deployments.is_empty() && locked_campaigns.is_empty() {
+                break;
+            }
+            deployments += deployments::cancel_targets_of_deleted_machine(
+                tx.conn(),
+                scope.org_id(),
+                id,
+                &locked_deployments,
+                now,
+            )
+            .await?;
+            campaigns += agent_updates::cancel_targets_of_deleted_machine(
+                tx.conn(),
+                scope.org_id(),
+                id,
+                &locked_campaigns,
+                now,
+            )
+            .await?;
+        }
         tx.commit(
             AuditEvent::new("machine.delete")
                 .target("machine", id)

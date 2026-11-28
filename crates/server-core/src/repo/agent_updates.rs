@@ -555,20 +555,43 @@ async fn campaign_row(
     Campaign::try_from(row)
 }
 
+/// Verrouille (par `id` croissant) les campagnes où la machine a encore une cible en attente ou en
+/// vol, avant toute écriture sur ces cibles : ordre des verrous du module [`crate::repo`]. Rend
+/// leurs identifiants.
+pub(crate) async fn lock_campaigns_of_machine(
+    conn: &mut PgConnection,
+    org: &OrgId,
+    machine: MachineId,
+) -> Result<Vec<Uuid>> {
+    Ok(sqlx::query_scalar(
+        "SELECT c.id FROM rmm.agent_update_campaigns c \
+         WHERE c.organization_id = $1 AND c.id IN (SELECT t.campaign_id \
+           FROM rmm.agent_update_targets t WHERE t.organization_id = $1 AND t.machine_id = $2 \
+           AND t.status IN ('pending', 'sent', 'downloading', 'verified')) \
+         ORDER BY c.id FOR UPDATE",
+    )
+    .bind(org.as_str())
+    .bind(machine.0)
+    .fetch_all(conn)
+    .await?)
+}
+
 /// Clôt `cancelled` les cibles en attente ou en vol d'une machine qu'on retire du parc (ADR 0012),
-/// dans la transaction de l'appelant ; chaque campagne concernée s'achève s'il ne lui reste rien
-/// à faire. Rend le nombre de cibles closes.
+/// dans la transaction de l'appelant, pour les seules campagnes `locked` que l'appelant a
+/// verrouillées ([`lock_campaigns_of_machine`]) ; chaque campagne concernée s'achève s'il ne lui
+/// reste rien à faire. Rend le nombre de cibles closes.
 pub(crate) async fn cancel_targets_of_deleted_machine(
     conn: &mut PgConnection,
     org: &OrgId,
     machine: MachineId,
+    locked: &[Uuid],
     now: OffsetDateTime,
 ) -> Result<u64> {
     let closed: Vec<Uuid> = sqlx::query_scalar(
         "UPDATE rmm.agent_update_targets SET status = 'cancelled', reason = $3, \
          finished_at = $4, updated_at = $4, download_token_hash = NULL, \
          download_token_expires_at = NULL \
-         WHERE organization_id = $1 AND machine_id = $2 \
+         WHERE organization_id = $1 AND machine_id = $2 AND campaign_id = ANY($5) \
          AND status IN ('pending', 'sent', 'downloading', 'verified') \
          RETURNING campaign_id",
     )
@@ -576,6 +599,7 @@ pub(crate) async fn cancel_targets_of_deleted_machine(
     .bind(machine.0)
     .bind(crate::repo::deployments::MACHINE_DELETED_REASON)
     .bind(now)
+    .bind(locked)
     .fetch_all(&mut *conn)
     .await?;
     for campaign in &closed {
@@ -1508,9 +1532,9 @@ impl Database {
         // (succès avant une rétrogradation, par exemple) n'est jamais réécrit. Une tentative close
         // entre-temps (annulée, expirée) ne cède pas la place à une plus ancienne.
         //
-        // La campagne est verrouillée **avant** la cible, dans le même ordre que le planificateur
-        // (`evaluate_campaign`, `claim_update_targets`) : pas d'interblocage, et l'évaluation de
-        // la campagne ne croise pas cet échec à moitié écrit.
+        // La campagne est verrouillée **avant** la cible (ordre des verrous du module
+        // [`crate::repo`]) : pas d'interblocage avec le planificateur ni le retrait de la machine,
+        // et l'évaluation de la campagne ne croise pas cet échec à moitié écrit.
         let org = scope.org_id().as_str();
         let mut tx = self.pool().begin().await?;
         let campaign: Option<(Uuid, String)> = sqlx::query_as(

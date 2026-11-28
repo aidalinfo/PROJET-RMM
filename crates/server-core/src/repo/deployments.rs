@@ -727,26 +727,64 @@ async fn log_event(
 /// Motif écrit sur les cibles closes parce que leur machine a été retirée du parc (ADR 0012).
 pub(crate) const MACHINE_DELETED_REASON: &str = "machine retirée du parc";
 
+/// Verrouille le déploiement avant d'écrire ses cibles : ordre des verrous du module
+/// [`crate::repo`]. Rend `false` s'il n'existe pas dans l'organisation.
+async fn lock_deployment(conn: &mut PgConnection, org: &OrgId, id: DeploymentId) -> Result<bool> {
+    let found: Option<i32> = sqlx::query_scalar(
+        "SELECT 1 FROM rmm.deployments WHERE organization_id = $1 AND id = $2 FOR UPDATE",
+    )
+    .bind(org.as_str())
+    .bind(id.0)
+    .fetch_optional(conn)
+    .await?;
+    Ok(found.is_some())
+}
+
+/// Verrouille (par `id` croissant) les déploiements où la machine a encore une cible en attente
+/// ou en cours, avant toute écriture sur ces cibles : ordre des verrous du module
+/// [`crate::repo`]. Rend leurs identifiants.
+pub(crate) async fn lock_deployments_of_machine(
+    conn: &mut PgConnection,
+    org: &OrgId,
+    machine: MachineId,
+) -> Result<Vec<Uuid>> {
+    Ok(sqlx::query_scalar(
+        "SELECT d.id FROM rmm.deployments d \
+         WHERE d.organization_id = $1 AND d.id IN (SELECT t.deployment_id \
+           FROM rmm.deployment_targets t WHERE t.organization_id = $1 AND t.machine_id = $2 \
+           AND t.status IN ('pending', 'running')) \
+         ORDER BY d.id FOR UPDATE",
+    )
+    .bind(org.as_str())
+    .bind(machine.0)
+    .fetch_all(conn)
+    .await?)
+}
+
 /// Clôt `cancelled` les cibles en attente ou en cours d'une machine qu'on retire du parc, dans la
-/// transaction de l'appelant : chaque déploiement concerné le consigne à son journal et recalcule
-/// son état (il peut s'achever). Rend le nombre de cibles closes.
+/// transaction de l'appelant, pour les seuls déploiements `locked` que l'appelant a verrouillés
+/// ([`lock_deployments_of_machine`]) : chaque déploiement concerné le consigne à son journal et
+/// recalcule son état (il peut s'achever). Rend le nombre de cibles closes.
 pub(crate) async fn cancel_targets_of_deleted_machine(
     conn: &mut PgConnection,
     org: &OrgId,
     machine: MachineId,
+    locked: &[Uuid],
     now: OffsetDateTime,
 ) -> Result<u64> {
     let closed: Vec<Uuid> = sqlx::query_scalar(
         "UPDATE rmm.deployment_targets SET status = 'cancelled', stage = NULL, \
          failure_reason = $3, finished_at = $4, \
          download_token_hash = NULL, download_token_expires_at = NULL \
-         WHERE organization_id = $1 AND machine_id = $2 AND status IN ('pending', 'running') \
+         WHERE organization_id = $1 AND machine_id = $2 AND deployment_id = ANY($5) \
+         AND status IN ('pending', 'running') \
          RETURNING deployment_id",
     )
     .bind(org.as_str())
     .bind(machine.0)
     .bind(MACHINE_DELETED_REASON)
     .bind(now)
+    .bind(locked)
     .fetch_all(&mut *conn)
     .await?;
     for deployment in &closed {
@@ -1744,6 +1782,9 @@ impl Database {
         now: OffsetDateTime,
     ) -> Result<TargetStatus> {
         let mut tx = self.pool().begin().await?;
+        if !lock_deployment(&mut tx, scope.org_id(), id).await? {
+            return Err(Error::NotFound);
+        }
         let status: Option<String> = sqlx::query_scalar(
             "UPDATE rmm.deployment_targets t SET \
              status = CASE WHEN d.status = 'cancelled' THEN 'cancelled' ELSE 'pending' END, \
@@ -1831,6 +1872,9 @@ impl Database {
         now: OffsetDateTime,
     ) -> Result<TargetStatus> {
         let mut tx = self.pool().begin().await?;
+        if !lock_deployment(&mut tx, scope.org_id(), id).await? {
+            return Err(Error::NotFound);
+        }
         let row: Option<LockedTargetRow> = sqlx::query_as(
             "SELECT t.organization_id, t.machine_id, t.attempts, d.max_attempts, d.status, \
              d.expires_at \
@@ -1943,6 +1987,9 @@ impl Database {
         now: OffsetDateTime,
     ) -> Result<u32> {
         let mut tx = self.pool().begin().await?;
+        if !lock_deployment(&mut tx, scope.org_id(), id).await? {
+            return Ok(0);
+        }
         let rows: Vec<LockedTargetRow> = sqlx::query_as(
             "SELECT t.organization_id, t.machine_id, t.attempts, d.max_attempts, d.status, \
              d.expires_at \
@@ -1981,6 +2028,9 @@ impl Database {
         now: OffsetDateTime,
     ) -> Result<u32> {
         let mut tx = self.pool().begin().await?;
+        if !lock_deployment(&mut tx, scope.org_id(), id).await? {
+            return Err(Error::NotFound);
+        }
         let org = scope.org_id().as_str();
         let offline_ids: Vec<Uuid> = offline.iter().map(|m| m.0).collect();
         let closed: Vec<(Uuid, String)> = sqlx::query_as(
