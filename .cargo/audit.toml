@@ -1,0 +1,17 @@
+# Exceptions de l'audit des dépendances Rust (CDC S12), lues par cargo-audit
+# (tools/audit-dependances.sh, job `audit` de .seve/workflows/checks.yml).
+# Chaque exception est justifiée et datée ; doc : docs/exploitation/audit-dependances.md.
+
+[advisories]
+ignore = [
+  # RUSTSEC-2026-0459 (libsqlite3-sys 0.30.1, CVE de SQLite) et RUSTSEC-2023-0071 (rsa 0.9.10,
+  # attaque Marvin) — examinées le 2026-11-28.
+  # Ces crates ne viennent que de sqlx-sqlite et sqlx-mysql, que Cargo.lock inscrit parce que
+  # sqlx-macros-core les déclare en dépendances facultatives (rust-lang/cargo#10801), mais qui ne sont
+  # ni compilés ni liés : sqlx n'active que PostgreSQL (crates/server-core/Cargo.toml).
+  # Preuve : `cargo tree -i rsa --target all -e all` et `cargo tree -i libsqlite3-sys --target all
+  # -e all` n'affichent rien (job Sève j_mwzo5kf8fwf8, 2026-11-28).
+  # Garde : tools/audit-dependances.sh échoue si un crate active sqlx avec sqlite, mysql ou any.
+  "RUSTSEC-2026-0459",
+  "RUSTSEC-2023-0071",
+]
