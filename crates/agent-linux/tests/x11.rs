@@ -3,6 +3,8 @@
 //! `build/agent-linux/Dockerfile` (`cargo test -p rmm-agent-linux --test x11 -- --ignored`, avec
 //! `DISPLAY` posé). Sans `DISPLAY`, ils échouent : jamais de succès à vide.
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
 #![cfg(target_os = "linux")]
 
 use std::io::{Read, Write};
@@ -92,7 +94,8 @@ fn l_assistant_envoie_ses_ecrans_puis_une_image_cle_en_tuiles_jpeg() {
         .expect("compte rendu de démarrage");
     assert_eq!(HelperStartup::parse(&startup), Some(HelperStartup::Ready));
 
-    let keyframe = RelayFrame::Control(DesktopControl::RequestKeyframe.to_json()).encode();
+    let keyframe =
+        RelayFrame::Control(DesktopControl::RequestKeyframe.to_json().expect("encodage")).encode();
     write_frame(&mut controls_write, &keyframe).expect("demande d'image clé");
     controls_write.flush().expect("envoi");
 

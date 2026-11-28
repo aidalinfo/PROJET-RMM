@@ -224,8 +224,15 @@ pub fn run_helper(base: &str) -> Result<(), SystemError> {
                                 && text.len() <= rmm_protocol::desktop::MAX_CLIPBOARD_BYTES =>
                         {
                             let control = DesktopControl::Clipboard { text };
-                            if !offer(&outgoing, &RelayFrame::Control(control.to_json())) {
-                                tracing::debug!("copie du poste non relayée (file pleine)");
+                            match control.to_json() {
+                                Ok(json) => {
+                                    if !offer(&outgoing, &RelayFrame::Control(json)) {
+                                        tracing::debug!("copie du poste non relayée (file pleine)");
+                                    }
+                                }
+                                Err(error) => {
+                                    tracing::warn!(%error, "copie du poste non encodée");
+                                }
                             }
                         }
                         Ok(_) => {}

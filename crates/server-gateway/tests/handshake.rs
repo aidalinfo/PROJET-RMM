@@ -1,6 +1,9 @@
 //! Poignée de main, enrôlement, refus, remplacement de session et détection de connexion morte,
 //! contre une vraie base (job `rust-db`).
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 mod common;
 
 use std::net::{IpAddr, Ipv4Addr};

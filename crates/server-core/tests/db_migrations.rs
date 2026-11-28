@@ -1,6 +1,9 @@
 //! Migrations réversibles (E2). Seul test de ce binaire : les binaires de test s'exécutent l'un
 //! après l'autre, aucun autre test n'utilise la base pendant l'aller-retour.
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 mod common;
 
 use common::database;

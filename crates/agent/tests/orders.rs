@@ -1,5 +1,7 @@
 //! Répartition des ordres et exécution de commandes (lot 2, mode A ; CDC annexe C.6).
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
 #![cfg(target_os = "linux")]
 
 mod common;

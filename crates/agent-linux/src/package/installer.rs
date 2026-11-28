@@ -251,7 +251,16 @@ pub fn run_installer(
             Err(error) => {
                 tracing::warn!(%error, "attente de l'installeur impossible");
                 signal_group(pid, Signal::SIGKILL);
-                break child.wait().ok();
+                match child.wait() {
+                    Ok(status) => {
+                        tracing::info!(%status, "installeur arrêté après SIGKILL");
+                        break Some(status);
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "issue de l'installeur inconnue après SIGKILL");
+                        break None;
+                    }
+                }
             }
         }
         if stopped.is_none() {

@@ -1,0 +1,207 @@
+//! Administration de l'instance en ligne de commande (sous-commandes de `rmm-server`, exécutées sur
+//! le serveur avec la même configuration que lui).
+//!
+//! - `transfer-machine` : change une machine d'organisation (C4), opération explicite et auditée
+//!   dans les deux organisations ([`Database::transfer_machine`]). Aucune route de l'API ne
+//!   l'expose : elle exige d'agir dans deux organisations à la fois, ce qu'aucun jeton de la
+//!   console ne porte (une organisation active par jeton, C1).
+//!
+//! Les arguments ne portent que des identifiants, jamais de secret (S11) : la base est désignée par
+//! `DATABASE_URL`, comme pour le serveur.
+
+use rmm_server_core::{Database, GroupId, MachineId, OrgId, OrgScope};
+use uuid::Uuid;
+
+/// Acteur écrit au journal d'audit des deux organisations (`system:cli`).
+pub const CLI_ACTOR: &str = "cli";
+
+/// Aide de la sous-commande `transfer-machine`.
+pub const TRANSFER_USAGE: &str = "usage : rmm-server transfer-machine --machine <uuid> \
+--from-org <organisation> --to-org <organisation> --group <uuid>
+
+  Change une machine d'organisation (C4). La machine doit avoir été désactivée dans son
+  organisation d'origine (sa session est alors coupée et sa reconnexion refusée) ; elle arrive
+  désactivée dans le groupe <uuid> de l'organisation cible, où elle se réactive depuis la console.
+  L'opération est inscrite au journal d'audit des deux organisations (machine.transfer_out,
+  machine.transfer_in), acteur system:cli. Base : DATABASE_URL.
+";
+
+/// Transfert demandé.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TransferRequest {
+    pub machine: MachineId,
+    pub from: OrgId,
+    pub to: OrgId,
+    pub group: GroupId,
+}
+
+/// Échec d'une commande d'administration. Les messages ne citent que des identifiants.
+#[derive(Debug, thiserror::Error)]
+pub enum AdminError {
+    /// Arguments invalides : l'aide est à réafficher.
+    #[error("{0}")]
+    Usage(String),
+    /// La machine est encore active : sa session ouverte resterait rattachée à l'organisation
+    /// d'origine.
+    #[error(
+        "la machine {0} est active : désactivez-la d'abord dans son organisation (sa session est \
+         coupée), transférez-la, puis réactivez-la dans l'organisation cible"
+    )]
+    MachineEnabled(MachineId),
+    #[error(
+        "machine introuvable dans l'organisation d'origine, ou groupe introuvable dans \
+         l'organisation cible"
+    )]
+    NotFound,
+    #[error("base de données : {0}")]
+    Database(rmm_server_core::Error),
+}
+
+impl From<rmm_server_core::Error> for AdminError {
+    fn from(error: rmm_server_core::Error) -> Self {
+        match error {
+            rmm_server_core::Error::NotFound => Self::NotFound,
+            rmm_server_core::Error::Invalid(reason) => Self::Usage(reason),
+            other => Self::Database(other),
+        }
+    }
+}
+
+/// Lit les arguments de `transfer-machine` (ceux qui suivent le nom de la sous-commande).
+pub fn parse_transfer_args(args: &[String]) -> Result<TransferRequest, AdminError> {
+    let (mut machine, mut from, mut to, mut group) = (None, None, None, None);
+    let mut rest = args.iter();
+    while let Some(flag) = rest.next() {
+        let slot = match flag.as_str() {
+            "--machine" => &mut machine,
+            "--from-org" => &mut from,
+            "--to-org" => &mut to,
+            "--group" => &mut group,
+            other => return Err(AdminError::Usage(format!("argument inconnu : {other}"))),
+        };
+        let Some(value) = rest.next() else {
+            return Err(AdminError::Usage(format!("valeur attendue après {flag}")));
+        };
+        if slot.replace(value.as_str()).is_some() {
+            return Err(AdminError::Usage(format!("{flag} donné deux fois")));
+        }
+    }
+    let request = TransferRequest {
+        machine: MachineId(uuid(required(machine, "--machine")?, "--machine")?),
+        from: org(required(from, "--from-org")?, "--from-org")?,
+        to: org(required(to, "--to-org")?, "--to-org")?,
+        group: GroupId(uuid(required(group, "--group")?, "--group")?),
+    };
+    if request.from == request.to {
+        return Err(AdminError::Usage(
+            "--from-org et --to-org désignent la même organisation".into(),
+        ));
+    }
+    Ok(request)
+}
+
+fn required<'a>(value: Option<&'a str>, flag: &str) -> Result<&'a str, AdminError> {
+    value.ok_or_else(|| AdminError::Usage(format!("{flag} obligatoire")))
+}
+
+fn uuid(value: &str, flag: &str) -> Result<Uuid, AdminError> {
+    Uuid::parse_str(value).map_err(|_| AdminError::Usage(format!("{flag} : UUID attendu")))
+}
+
+fn org(value: &str, flag: &str) -> Result<OrgId, AdminError> {
+    OrgId::new(value).map_err(|error| AdminError::Usage(format!("{flag} : {error}")))
+}
+
+/// Change la machine d'organisation. Refusé si elle est encore active ; la machine reste
+/// désactivée dans l'organisation cible.
+pub async fn transfer_machine(db: &Database, request: &TransferRequest) -> Result<(), AdminError> {
+    let from = OrgScope::system_for(request.from.clone(), CLI_ACTOR);
+    let to = OrgScope::system_for(request.to.clone(), CLI_ACTOR);
+    let machine = db.get_machine(&from, request.machine).await?;
+    if machine.disabled_at.is_none() {
+        return Err(AdminError::MachineEnabled(request.machine));
+    }
+    db.transfer_machine(&from, &to, request.machine, request.group)
+        .await?;
+    tracing::info!(
+        machine_id = %request.machine,
+        from = %request.from,
+        to = %request.to,
+        "machine changée d'organisation"
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MACHINE: &str = "6f1c1f9e-6a43-4c55-9a1e-0d3c1b2a4f10";
+    const GROUP: &str = "0b7d2c3e-9f41-4a8b-b1c2-3d4e5f607182";
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|arg| (*arg).to_owned()).collect()
+    }
+
+    fn complete() -> Vec<&'static str> {
+        vec![
+            "--machine",
+            MACHINE,
+            "--from-org",
+            "orgAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "--to-org",
+            "orgBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+            "--group",
+            GROUP,
+        ]
+    }
+
+    #[test]
+    fn les_arguments_complets_se_lisent_dans_n_importe_quel_ordre() {
+        let request = parse_transfer_args(&args(&complete())).expect("arguments");
+        assert_eq!(
+            request.machine,
+            MachineId(Uuid::parse_str(MACHINE).expect("uuid"))
+        );
+        assert_eq!(request.from.as_str(), "orgAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+        assert_eq!(request.to.as_str(), "orgBBBBBBBBBBBBBBBBBBBBBBBBBBBBB");
+        assert_eq!(
+            request.group,
+            GroupId(Uuid::parse_str(GROUP).expect("uuid"))
+        );
+        let mut reversed: Vec<&str> = complete().chunks(2).rev().flatten().copied().collect();
+        assert_eq!(
+            parse_transfer_args(&args(&reversed)).expect("ordre"),
+            request
+        );
+        reversed.push("--force");
+        assert!(matches!(
+            parse_transfer_args(&args(&reversed)),
+            Err(AdminError::Usage(_))
+        ));
+    }
+
+    #[test]
+    fn un_argument_manquant_double_ou_invalide_est_refuse() {
+        let all = complete();
+        for missing in (0..all.len()).step_by(2) {
+            let mut partial = all.clone();
+            partial.drain(missing..missing + 2);
+            let error = parse_transfer_args(&args(&partial)).expect_err("manquant");
+            assert!(error.to_string().contains(all[missing]), "{error}");
+        }
+        let mut twice = all.clone();
+        twice.extend(["--group", GROUP]);
+        assert!(parse_transfer_args(&args(&twice)).is_err());
+        let mut dangling = all.clone();
+        dangling.push("--machine");
+        assert!(parse_transfer_args(&args(&dangling)).is_err());
+        let mut bad_uuid = all.clone();
+        bad_uuid[1] = "pas-un-uuid";
+        assert!(parse_transfer_args(&args(&bad_uuid)).is_err());
+        let mut same = all.clone();
+        same[5] = same[3];
+        let error = parse_transfer_args(&args(&same)).expect_err("même organisation");
+        assert!(error.to_string().contains("même organisation"), "{error}");
+    }
+}

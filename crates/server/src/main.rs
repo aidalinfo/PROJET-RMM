@@ -3,27 +3,32 @@
 //! ```text
 //! rmm-server [serve]          démarre le serveur (configuration par variables d'environnement)
 //! rmm-server cert-fingerprint affiche l'empreinte SHA-256 du certificat de l'écouteur agents
+//! rmm-server transfer-machine change une machine d'organisation (C4), voir `rmm_server::admin`
 //! ```
 
 use std::process::ExitCode;
 
+use rmm_server::admin::{self, AdminError};
 use rmm_server::config::{self, AppConfig};
+use rmm_server_core::{Database, ServerConfig};
 use rmm_server_gateway::ServerIdentity;
 use tokio_util::sync::CancellationToken;
 use tracing_subscriber::util::SubscriberInitExt;
 
-const USAGE: &str = "usage : rmm-server [serve | cert-fingerprint]
+const USAGE: &str = "usage : rmm-server [serve | cert-fingerprint | transfer-machine …]
 
   serve             démarre le serveur (défaut) ; configuration par variables d'environnement
   cert-fingerprint  affiche l'empreinte SHA-256 du certificat de l'écouteur agents, à donner aux
                     installeurs (le certificat et la clé d'identité sont créés s'ils manquent)
+  transfer-machine  change une machine d'organisation (C4) ; `rmm-server transfer-machine --help`
 ";
 
 fn main() -> ExitCode {
-    let command = std::env::args().nth(1);
-    match command.as_deref() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
         None | Some("serve") => serve(),
         Some("cert-fingerprint") => cert_fingerprint(),
+        Some("transfer-machine") => transfer_machine(&args[1..]),
         Some("-h" | "--help" | "help") => {
             print!("{USAGE}");
             ExitCode::SUCCESS
@@ -50,6 +55,63 @@ fn cert_fingerprint() -> ExitCode {
         }
         Err(error) => {
             eprintln!("matériel cryptographique : {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `transfer-machine` : change une machine d'organisation, audité dans les deux organisations.
+fn transfer_machine(args: &[String]) -> ExitCode {
+    if args
+        .iter()
+        .any(|arg| matches!(arg.as_str(), "-h" | "--help"))
+    {
+        print!("{}", admin::TRANSFER_USAGE);
+        return ExitCode::SUCCESS;
+    }
+    let request = match admin::parse_transfer_args(args) {
+        Ok(request) => request,
+        Err(error) => {
+            eprintln!("{error}\n\n{}", admin::TRANSFER_USAGE);
+            return ExitCode::from(2);
+        }
+    };
+    let core = match ServerConfig::from_env() {
+        Ok(core) => core,
+        Err(error) => {
+            eprintln!("configuration invalide : {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let runtime = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("démarrage du moteur asynchrone impossible : {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let outcome = runtime.block_on(async {
+        let db = Database::connect(&core.database).await?;
+        admin::transfer_machine(&db, &request).await
+    });
+    match outcome {
+        Ok(()) => {
+            println!(
+                "machine {} transférée de {} vers {} (groupe {}), toujours désactivée : \
+                 réactivez-la depuis la console de l'organisation cible",
+                request.machine, request.from, request.to, request.group
+            );
+            ExitCode::SUCCESS
+        }
+        Err(AdminError::Usage(reason)) => {
+            eprintln!("{reason}\n\n{}", admin::TRANSFER_USAGE);
+            ExitCode::from(2)
+        }
+        Err(error) => {
+            eprintln!("transfert refusé : {error}");
             ExitCode::FAILURE
         }
     }

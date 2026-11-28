@@ -5,6 +5,9 @@
 //! planificateur parcourt les déploiements de toutes les organisations, et les mesures de
 //! simultanéité et de débit ne doivent pas être faussées par un test voisin.
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 mod common;
 
 use std::collections::{HashMap, HashSet};

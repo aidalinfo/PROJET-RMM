@@ -642,5 +642,7 @@ async fn send(download: Download, leg: &mut dyn Leg, cancel: &CancellationToken)
     }
 }
 
-#[cfg(all(test, unix))]
+// `cfg(test)` seul : clippy y reconnaît un module de test (`allow-expect-in-tests`).
+#[cfg(test)]
+#[cfg(unix)]
 mod tests;

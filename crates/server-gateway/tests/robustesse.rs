@@ -6,6 +6,9 @@
 //! - à la fin de la session d'un agent, ses exécutions de commandes en vol sont closes en échec ;
 //! - une session coupée (machine désactivée ou retirée) se ferme et la machine passe hors ligne.
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 mod common;
 
 use common::*;

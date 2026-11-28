@@ -4,6 +4,9 @@
 //!
 //! Les seuils sont larges (runners partagés) ; les durées mesurées sont affichées.
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 mod common;
 
 use std::time::{Duration, Instant};

@@ -4,6 +4,9 @@
 //!
 //! Marqués `#[ignore = "…"]` : exécutés dans le job `rust-db` (`cargo test -- --ignored`).
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 mod common;
 
 use std::time::Duration as StdDuration;

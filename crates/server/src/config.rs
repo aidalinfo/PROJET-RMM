@@ -13,7 +13,8 @@
 //! | `RMM_AGENT_HANDSHAKE_TIMEOUT_SECS` | `15` | délai maximal d'une poignée de main |
 //! | `RMM_AGENT_MAX_CONCURRENT_HANDSHAKES` | `32` | poignées de main menées en parallèle |
 //! | `RMM_LOG` | `info` | niveau des journaux (syntaxe `EnvFilter`) |
-//! | `RMM_CONSOLE_JWKS_URL` | **obligatoire** sauf API désactivée | JWKS de la console (`https://<console>/api/auth/jwks`) ; absent : démarrage refusé |
+//! | `RMM_CONSOLE_JWKS_URL` | **obligatoire** sauf API désactivée | JWKS de la console (`https://<console>/api/auth/jwks`) ; absent : démarrage refusé. `http://` admis seulement vers une adresse de bouclage, privée ou un nom sans point (réseau compose : `http://console:3000/api/auth/jwks`) |
+//! | `RMM_CONSOLE_JWKS_ALLOW_HTTP` | `false` | `true` : admet un JWKS en `http://` vers une adresse publique (déconseillé : un JWKS falsifié en chemin fait accepter de faux jetons) |
 //! | `RMM_CONSOLE_API_DISABLED` | `false` | `true` : API de la console volontairement non montée (instance sans console) ; exclut `RMM_CONSOLE_JWKS_URL` |
 //! | `RMM_JWT_ISSUER` | obligatoire avec le JWKS | `iss` attendu, égal au `jwt.issuer` de la console |
 //! | `RMM_JWT_AUDIENCE` | `rmm-server` | `aud` attendu, égal au `jwt.audience` de la console |
@@ -33,6 +34,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use rmm_server_auth::{JWKS_ALLOW_PUBLIC_HTTP_ENV, check_jwks_url};
 use rmm_server_core::ServerConfig;
 use rmm_server_gateway::{GatewayConfig, IdentityFiles};
 use rmm_server_tasks::SchedulerConfig;
@@ -93,6 +95,8 @@ pub struct PackagesSettings {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApiSettings {
     pub jwks_url: String,
+    /// `RMM_CONSOLE_JWKS_ALLOW_HTTP` : JWKS en `http://` admis vers une adresse publique.
+    pub jwks_allow_http: bool,
     pub issuer: String,
     pub audience: String,
     pub agent_public_url: Option<String>,
@@ -134,10 +138,22 @@ fn api_from_lookup(
         }
         (Some(url), false) => url,
     };
-    if !(jwks_url.starts_with("https://") || jwks_url.starts_with("http://")) {
+    let jwks_allow_http = match value(lookup, JWKS_ALLOW_PUBLIC_HTTP_ENV).as_deref() {
+        None | Some("false" | "0") => false,
+        Some("true" | "1") => true,
+        Some(_) => {
+            return Err(AppConfigError::Invalid {
+                name: JWKS_ALLOW_PUBLIC_HTTP_ENV,
+                reason: "true ou false attendu".into(),
+            });
+        }
+    };
+    // `http://` n'est admis que sur le réseau interne (ex. `http://console:3000`, compose), sauf
+    // acceptation explicite : un JWKS falsifié en chemin ferait accepter de faux jetons.
+    if let Err(error) = check_jwks_url(&jwks_url, jwks_allow_http) {
         return Err(AppConfigError::Invalid {
             name: "RMM_CONSOLE_JWKS_URL",
-            reason: "URL http(s) attendue".into(),
+            reason: error.to_string(),
         });
     }
     let issuer = value(lookup, "RMM_JWT_ISSUER").ok_or(AppConfigError::Invalid {
@@ -146,6 +162,7 @@ fn api_from_lookup(
     })?;
     Ok(Some(ApiSettings {
         jwks_url,
+        jwks_allow_http,
         issuer,
         audience: value(lookup, "RMM_JWT_AUDIENCE").unwrap_or_else(|| "rmm-server".to_owned()),
         agent_public_url: value(lookup, "RMM_AGENT_PUBLIC_URL"),
@@ -583,6 +600,52 @@ mod tests {
             ("RMM_JWT_ISSUER", "https://console.example"),
         ]);
         assert!(bad_url.is_err());
+    }
+
+    #[test]
+    fn un_jwks_en_clair_n_est_admis_que_sur_le_reseau_interne() {
+        let with = |url: &str, allow: Option<&str>| {
+            let mut vars = vec![
+                ("DATABASE_URL", URL),
+                ("RMM_CONSOLE_JWKS_URL", url),
+                ("RMM_JWT_ISSUER", "https://console.example"),
+            ];
+            if let Some(allow) = allow {
+                vars.push(("RMM_CONSOLE_JWKS_ALLOW_HTTP", allow));
+            }
+            config(&vars)
+        };
+        // Valeur de deploy/compose/docker-compose.yml, inchangée.
+        let compose = with("http://console:3000/api/auth/jwks", None).expect("compose");
+        let api = compose.api.expect("API");
+        assert_eq!(api.jwks_url, "http://console:3000/api/auth/jwks");
+        assert!(!api.jwks_allow_http);
+        assert!(with("http://127.0.0.1:3000/api/auth/jwks", None).is_ok());
+
+        let public = with("http://console.example/api/auth/jwks", None).expect_err("refus");
+        assert!(
+            matches!(
+                public,
+                AppConfigError::Invalid {
+                    name: "RMM_CONSOLE_JWKS_URL",
+                    ..
+                }
+            ),
+            "{public}"
+        );
+        assert!(
+            public.to_string().contains("RMM_CONSOLE_JWKS_ALLOW_HTTP"),
+            "le refus dit comment l'accepter : {public}"
+        );
+        for no in ["false", "0"] {
+            assert!(with("http://console.example/api/auth/jwks", Some(no)).is_err());
+        }
+        for yes in ["true", "1"] {
+            let accepted = with("http://console.example/api/auth/jwks", Some(yes))
+                .expect("acceptation explicite");
+            assert!(accepted.api.expect("API").jwks_allow_http);
+        }
+        assert!(with("http://console.example/api/auth/jwks", Some("oui")).is_err());
     }
 
     #[test]

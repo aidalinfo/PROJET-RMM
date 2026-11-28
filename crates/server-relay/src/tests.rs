@@ -782,7 +782,7 @@ fn desktop_control(frame: RelayFrame) -> DesktopControl {
 
 impl Peer {
     fn desktop(&self, control: &DesktopControl) {
-        self.send(RelayFrame::Control(control.to_json()));
+        self.send(RelayFrame::Control(control.to_json().expect("encodage")));
     }
 }
 

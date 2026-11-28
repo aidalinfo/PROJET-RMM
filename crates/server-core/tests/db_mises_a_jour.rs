@@ -2,6 +2,9 @@
 //! par une tentative plus récente, échéance des campagnes, téléchargement refusé d'une version
 //! retirée. Le retrait entre organisations est dans le test C3 (`c3_etancheite.rs`).
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 mod common;
 
 use common::*;

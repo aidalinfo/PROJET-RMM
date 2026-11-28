@@ -20,12 +20,13 @@
 //! disponibilité passe à faux, les sessions d'agents sont fermées proprement, puis le processus
 //! rend la main.
 
+pub mod admin;
 pub mod config;
 pub mod logging;
+pub mod operator;
 pub mod probes;
 pub mod telemetry;
 
-use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -62,8 +63,6 @@ pub enum RunError {
         #[source]
         source: std::io::Error,
     },
-    #[error("écouteur opérateur : {0}")]
-    Operator(std::io::Error),
     #[error("tâche de l'écouteur opérateur interrompue")]
     OperatorTask,
     #[error("JWKS de la console : {0}")]
@@ -86,10 +85,12 @@ pub enum RunError {
 
 /// Routes de l'écouteur opérateur : sondes, et l'API de la console sous `/api/v1` si elle est
 /// configurée. Chaque requête est mesurée par route regroupée ([`telemetry::track_requests`]) ;
-/// les métriques elles-mêmes n'y sont pas servies.
+/// les métriques elles-mêmes n'y sont pas servies. Une requête ordinaire est bornée par le délai de
+/// requête par défaut ([`operator::OperatorLimits`], routes longues exclues).
 ///
-/// À servir avec `into_make_service_with_connect_info::<SocketAddr>()` : l'API lit l'adresse du
-/// pair pour appliquer la liste d'IP de l'organisation (S14) et refuse toute requête sans elle.
+/// À servir par [`operator::serve`] (ou `into_make_service_with_connect_info::<SocketAddr>()`) :
+/// l'API lit l'adresse du pair pour appliquer la liste d'IP de l'organisation (S14) et refuse toute
+/// requête sans elle.
 pub fn operator_router(probes: &Probes, api: Option<ApiState>) -> Router {
     let router = match api {
         Some(state) => probes
@@ -97,7 +98,9 @@ pub fn operator_router(probes: &Probes, api: Option<ApiState>) -> Router {
             .nest("/api/v1", rmm_server_api::router(state)),
         None => probes.router(),
     };
-    router.layer(axum::middleware::from_fn(telemetry::track_requests))
+    let request_timeout = operator::OperatorLimits::default().request_timeout;
+    operator::with_request_timeout(router, request_timeout)
+        .layer(axum::middleware::from_fn(telemetry::track_requests))
 }
 
 /// Fait tourner l'instance jusqu'à l'annulation de `shutdown`.
@@ -140,7 +143,11 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
 
     let api = match &config.api {
         Some(settings) => {
-            let fetcher = HttpJwksFetcher::new(&settings.jwks_url, Duration::from_secs(10))?;
+            let fetcher = HttpJwksFetcher::new(
+                &settings.jwks_url,
+                Duration::from_secs(10),
+                settings.jwks_allow_http,
+            )?;
             let verifier = JwksVerifier::new(
                 fetcher,
                 VerifierConfig::new(&settings.issuer, &settings.audience),
@@ -230,14 +237,12 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
 
     let probes = Probes::new(db);
     let router = operator_router(&probes, api);
-    let operator = tokio::spawn(
-        axum::serve(
-            operator_listener,
-            router.into_make_service_with_connect_info::<SocketAddr>(),
-        )
-        .with_graceful_shutdown(shutdown.clone().cancelled_owned())
-        .into_future(),
-    );
+    let operator = tokio::spawn(operator::serve(
+        operator_listener,
+        router,
+        operator::OperatorLimits::default(),
+        shutdown.clone(),
+    ));
 
     probes.set_agents_listening(true);
     gateway.serve(agent_listener, shutdown.clone()).await;
@@ -246,10 +251,8 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
     // L'écouteur agents ne s'arrête que sur `shutdown` (les sessions du relais ont reçu une fin
     // propre) ; l'écouteur opérateur suit.
     shutdown.cancel();
-    match operator.await {
-        Ok(Ok(())) => {}
-        Ok(Err(error)) => return Err(RunError::Operator(error)),
-        Err(_) => return Err(RunError::OperatorTask),
+    if operator.await.is_err() {
+        return Err(RunError::OperatorTask);
     }
     if scheduler_task.await.is_err() {
         return Err(RunError::TasksTask);

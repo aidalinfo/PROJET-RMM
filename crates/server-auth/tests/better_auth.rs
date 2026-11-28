@@ -2,6 +2,9 @@
 //! un jeton par `/api/auth/token` et publie son JWKS ; on le vérifie localement avec
 //! `rmm-server-auth`. Ce test ÉCHOUE (il ne se saute pas) si `node` ou la fixture manquent.
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 use std::path::PathBuf;
 use std::process::Command;
 

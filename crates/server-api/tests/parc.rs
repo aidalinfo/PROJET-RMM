@@ -1,6 +1,9 @@
 //! Parc : machines (liste, filtres, P4), inventaire, recherche par logiciel, groupes, jetons
 //! d'enrôlement, et audit de chaque action sensible (S8, lot 1 critère 3).
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 mod common;
 
 use std::time::Instant;

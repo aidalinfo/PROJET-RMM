@@ -46,6 +46,9 @@ pub enum AuthError {
     /// Échec de récupération du JWKS (réseau, statut HTTP, taille).
     #[error("récupération du JWKS impossible : {0}")]
     JwksFetch(String),
+    /// URL du JWKS refusée (illisible, schéma inattendu, `http://` vers une adresse publique).
+    #[error("URL du JWKS refusée : {0}")]
+    JwksUrl(String),
     /// JWKS illisible.
     #[error("JWKS illisible : {0}")]
     JwksParse(String),

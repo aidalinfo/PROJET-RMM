@@ -33,13 +33,13 @@ pub struct VerifierConfig {
 }
 
 impl VerifierConfig {
-    /// Configuration par défaut : tolérance 30 s, cache 5 min, rafraîchissement forcé au plus toutes
-    /// les 30 s.
+    /// Configuration par défaut : tolérance 10 s (les jetons de la console vivent 5 min), cache
+    /// 5 min, rafraîchissement forcé au plus toutes les 30 s.
     pub fn new(issuer: impl Into<String>, audience: impl Into<String>) -> Self {
         Self {
             issuer: issuer.into(),
             audience: audience.into(),
-            leeway: Duration::from_secs(30),
+            leeway: Duration::from_secs(10),
             cache_ttl: Duration::from_secs(300),
             min_refresh_interval: Duration::from_secs(30),
         }
@@ -390,6 +390,26 @@ mod tests {
             .verify(&token(&key, "k1", &payload))
             .await;
         assert!(result.is_ok(), "{result:?}");
+    }
+
+    #[tokio::test]
+    async fn tolerance_de_dix_secondes_au_plus() {
+        assert_eq!(
+            VerifierConfig::new("i", "a").leeway,
+            Duration::from_secs(10)
+        );
+        let key = new_key();
+        // Expiré depuis 20 s : dans l'ancienne tolérance de 30 s, plus dans celle de 10 s.
+        let expired = with(payload(), "exp", json!(unix_now() - 20));
+        let result = verifier(jwks(&[("k1", &key)]))
+            .verify(&token(&key, "k1", &expired))
+            .await;
+        assert_eq!(result, Err(AuthError::Expired));
+        let early = with(payload(), "nbf", json!(unix_now() + 20));
+        let result = verifier(jwks(&[("k1", &key)]))
+            .verify(&token(&key, "k1", &early))
+            .await;
+        assert_eq!(result, Err(AuthError::NotYetValid));
     }
 
     #[tokio::test]

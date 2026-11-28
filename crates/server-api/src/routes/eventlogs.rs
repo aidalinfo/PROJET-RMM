@@ -48,6 +48,10 @@ struct Selection<'a> {
     until: Option<&'a str>,
 }
 
+/// Longueur maximale, en octets, d'un nom de canal ou de source (comme une chaîne de requête
+/// raisonnable, et bien au-delà des noms réels : 255 caractères au plus sous Windows).
+const MAX_FILTER_ITEM_BYTES: usize = 255;
+
 fn split_list(value: Option<&str>) -> impl Iterator<Item = &str> {
     value
         .unwrap_or_default()
@@ -99,7 +103,7 @@ impl Selection<'_> {
         let channel = self.channel.map(str::trim).filter(|c| !c.is_empty());
         match (self.log, channel) {
             (EventLogNameDto::Channel, Some(name)) => {
-                if name.len() > 255 || name.chars().any(char::is_control) {
+                if name.len() > MAX_FILTER_ITEM_BYTES || name.chars().any(char::is_control) {
                     return Err(ApiError::invalid("channel : nom de canal invalide"));
                 }
                 Ok(standard_log(name).unwrap_or_else(|| {
@@ -132,7 +136,16 @@ impl Selection<'_> {
                     .map_err(|_| ApiError::invalid(format!("levels : niveau inconnu {level:?}")))
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let providers: Vec<String> = split_list(self.providers).map(str::to_owned).collect();
+        let providers = split_list(self.providers)
+            .map(|provider| {
+                if provider.len() > MAX_FILTER_ITEM_BYTES || provider.chars().any(char::is_control)
+                {
+                    Err(ApiError::invalid("providers : nom de source invalide"))
+                } else {
+                    Ok(provider.to_owned())
+                }
+            })
+            .collect::<Result<Vec<_>, _>>()?;
         let event_ids = split_list(self.event_ids)
             .map(|id| {
                 id.parse::<u32>()
@@ -497,6 +510,22 @@ fn csv_field(value: &str) -> String {
     }
 }
 
+/// Date de création au format RFC 3339. Une date hors de ce format (année au-delà de 9999,
+/// décalage en secondes) est journalisée et écrite en secondes Unix plutôt qu'en cellule vide.
+fn csv_time(record: &EventRecord) -> String {
+    match record.time_created.format(&Rfc3339) {
+        Ok(text) => text,
+        Err(error) => {
+            tracing::warn!(
+                record_id = record.record_id,
+                %error,
+                "date d'événement hors RFC 3339 : exportée en secondes Unix"
+            );
+            record.time_created.unix_timestamp().to_string()
+        }
+    }
+}
+
 pub(crate) fn to_csv(records: &[EventRecord]) -> String {
     let mut out = CSV_COLUMNS.join(",");
     out.push_str("\r\n");
@@ -511,7 +540,7 @@ pub(crate) fn to_csv(records: &[EventRecord]) -> String {
             r.provider.clone(),
             r.event_id.to_string(),
             level,
-            r.time_created.format(&Rfc3339).unwrap_or_default(),
+            csv_time(r),
             r.computer.clone(),
             r.user_sid.clone().unwrap_or_default(),
             r.task.clone().unwrap_or_default(),
@@ -564,6 +593,20 @@ mod tests {
     }
 
     #[test]
+    fn une_date_hors_rfc_3339_est_exportee_en_secondes_unix_et_non_vide() {
+        // Décalage à la seconde près : non représentable en RFC 3339.
+        let odd = EventRecord {
+            time_created: datetime!(2026-11-26 10:00:00 +01:00:30),
+            ..record()
+        };
+        assert_eq!(
+            csv_time(&odd),
+            odd.time_created.unix_timestamp().to_string()
+        );
+        assert_eq!(csv_time(&record()), "2026-11-26T10:00:00Z");
+    }
+
+    #[test]
     fn une_cellule_qui_ressemble_a_une_formule_est_neutralisee() {
         assert_eq!(csv_field("=cmd|' /C calc'!A0"), "'=cmd|' /C calc'!A0");
         assert_eq!(csv_field("-1"), "'-1");
@@ -610,6 +653,41 @@ mod tests {
             channel.log_name().expect("canal").channel(),
             "Microsoft-Windows-PowerShell/Operational"
         );
+    }
+
+    #[test]
+    fn une_source_trop_longue_ou_avec_un_caractere_de_controle_est_refusee() {
+        fn with_providers(providers: &str) -> Selection<'_> {
+            Selection {
+                log: EventLogNameDto::System,
+                channel: None,
+                levels: None,
+                providers: Some(providers),
+                event_ids: None,
+                since: None,
+                until: None,
+            }
+        }
+        let longest = "S".repeat(MAX_FILTER_ITEM_BYTES);
+        let filter = with_providers(&longest).filter().expect("255 octets admis");
+        assert_eq!(filter.providers, vec![longest.clone()]);
+        let too_long = format!("Disk,{longest}S");
+        let error = with_providers(&too_long)
+            .filter()
+            .expect_err("256 octets refusés");
+        assert!(error.to_string().contains("providers"), "{error}");
+        // Multi-octets : la borne est en octets, comme pour `channel`.
+        assert!(with_providers(&"é".repeat(128)).filter().is_err());
+        for control in ["Disk\u{0}", "Disk\nForged", "Disk\u{1b}[31m", "\u{7f}"] {
+            assert!(
+                with_providers(control).filter().is_err(),
+                "{control:?} doit être refusé"
+            );
+        }
+        let ok = with_providers(" Disk , Service Control Manager ")
+            .filter()
+            .expect("sources ordinaires");
+        assert_eq!(ok.providers, vec!["Disk", "Service Control Manager"]);
     }
 
     #[test]

@@ -187,7 +187,7 @@ impl<E: From<DesktopError> + std::fmt::Display> Pipeline<E> {
     pub fn handle(&mut self, control: &DesktopControl) -> Option<RelayFrame> {
         match control {
             DesktopControl::Ping { seq } => {
-                return Some(self::control(&DesktopControl::Pong { seq: *seq }));
+                return self::control(&DesktopControl::Pong { seq: *seq });
             }
             DesktopControl::RequestKeyframe => {
                 self.force_keyframe = true;
@@ -236,22 +236,28 @@ impl<E: From<DesktopError> + std::fmt::Display> Pipeline<E> {
             let desktop = self.source.desktop();
             if desktop != self.desktop {
                 self.desktop = desktop;
-                sink(control(&DesktopControl::DesktopChanged { desktop }));
+                emit(sink, &DesktopControl::DesktopChanged { desktop });
                 self.refresh_screens();
             }
         }
         if self.announce {
             self.announce = false;
-            sink(control(&DesktopControl::Screens {
-                screens: self.screens.iter().map(Screen::info).collect(),
-                selected: self.selection,
-            }));
+            emit(
+                sink,
+                &DesktopControl::Screens {
+                    screens: self.screens.iter().map(Screen::info).collect(),
+                    selected: self.selection,
+                },
+            );
             if let Some(info) = self.encoder_info() {
-                sink(control(&DesktopControl::Encoder {
-                    codec: info.codec,
-                    hardware: info.hardware,
-                    name: info.name,
-                }));
+                emit(
+                    sink,
+                    &DesktopControl::Encoder {
+                        codec: info.codec,
+                        hardware: info.hardware,
+                        name: info.name,
+                    },
+                );
             }
         }
         if now.duration_since(self.window.started) >= STATS_PERIOD {
@@ -354,12 +360,15 @@ impl<E: From<DesktopError> + std::fmt::Display> Pipeline<E> {
             .max(0.001);
         let fps = (f64::from(self.window.frames) / elapsed).round();
         let kbps = (self.window.bytes as f64 * 8.0 / 1000.0 / elapsed).round();
-        sink(control(&DesktopControl::Stats {
-            fps: fps as u16,
-            kbps: kbps as u32,
-            frames_encoded: self.frames_encoded,
-            cpu_permille: (self.cpu)(),
-        }));
+        emit(
+            sink,
+            &DesktopControl::Stats {
+                fps: fps as u16,
+                kbps: kbps as u32,
+                frames_encoded: self.frames_encoded,
+                cpu_permille: (self.cpu)(),
+            },
+        );
         self.window = Window {
             started: now,
             frames: 0,
@@ -368,8 +377,23 @@ impl<E: From<DesktopError> + std::fmt::Display> Pipeline<E> {
     }
 }
 
-fn control(control: &DesktopControl) -> RelayFrame {
-    RelayFrame::Control(control.to_json())
+/// Trame d'un contrôle ; `None` (journalisé) si l'encodage échoue.
+fn control(control: &DesktopControl) -> Option<RelayFrame> {
+    match control.to_json() {
+        Ok(json) => Some(RelayFrame::Control(json)),
+        Err(error) => {
+            tracing::warn!(%error, "contrôle de bureau non encodé : ignoré");
+            None
+        }
+    }
+}
+
+/// Passe un contrôle à `sink` (rien si l'encodage échoue, voir [`control`]). Comme avant, une file
+/// pleine n'est pas une erreur : l'annonce sera refaite.
+fn emit(sink: &mut dyn FnMut(RelayFrame) -> bool, message: &DesktopControl) {
+    if let Some(frame) = control(message) {
+        sink(frame);
+    }
 }
 
 #[cfg(test)]

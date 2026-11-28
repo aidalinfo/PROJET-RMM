@@ -501,7 +501,8 @@ async fn open_desktop(
 
 /// Écrit un contrôle vers l'assistant.
 fn write_control(pipe: &mut std::fs::File, control: &DesktopControl) -> std::io::Result<()> {
-    let frame = RelayFrame::Control(control.to_json()).encode();
+    let json = control.to_json().map_err(std::io::Error::other)?;
+    let frame = RelayFrame::Control(json).encode();
     rmm_agent_windows::desktop::pipe::write_frame(pipe, &frame)
 }
 
@@ -531,8 +532,12 @@ impl ConsoleWatch {
     }
 
     fn announce_consent(&self, state: ConsentState) {
-        let control = DesktopControl::Consent { state };
-        self.announce(RelayFrame::Control(control.to_json()));
+        match (DesktopControl::Consent { state }).to_json() {
+            Ok(json) => self.announce(RelayFrame::Control(json)),
+            Err(error) => {
+                tracing::warn!(session_id = %self.session_id, %error, "consentement non encodé");
+            }
+        }
     }
 
     /// Sous le verrou du tube : change la suspension, puis envoie `control` à l'assistant.

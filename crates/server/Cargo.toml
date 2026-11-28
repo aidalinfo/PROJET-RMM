@@ -25,11 +25,17 @@ rmm-server-core = { path = "../server-core" }
 rmm-server-gateway = { path = "../server-gateway" }
 rmm-server-relay = { path = "../server-relay" }
 rmm-server-tasks = { path = "../server-tasks" }
+# Écouteur opérateur servi par hyper (délai de lecture des en-têtes, que `axum::serve` ne règle pas).
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-util = { version = "0.7", features = ["rt"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
+# Identifiants des sous-commandes d'administration (`transfer-machine`).
+uuid = "1"
 
 [dev-dependencies]
 # Bout en bout du terminal : le vrai agent (plateforme Linux, PTY), la vraie passerelle, le vrai

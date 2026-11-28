@@ -1,6 +1,9 @@
 //! Téléchargement épinglé (lot 5) contre un faux serveur HTTPS : reprise par `Range` après une
 //! coupure, refus d'un certificat non épinglé, statut HTTP d'erreur.
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 mod common;
 
 use std::time::Duration;

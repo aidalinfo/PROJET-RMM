@@ -7,6 +7,8 @@
 //! Marqués `#[ignore]` : exécutés dans le job `rust-db` (`cargo test -p rmm-server -- --ignored`) ;
 //! sans `DATABASE_URL`, ils échouent (jamais de réussite à vide).
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
 #![cfg(target_os = "linux")]
 
 use std::net::SocketAddr;
@@ -1192,13 +1194,15 @@ impl rmm_agent::Platform for SyntheticDesktop {
                     None => break,
                     Some(DesktopControl::RequestKeyframe) => encode(true, 0),
                     Some(DesktopControl::PointerMove { input_seq, .. }) => encode(false, input_seq),
-                    Some(DesktopControl::Clipboard { text }) => {
-                        RelayFrame::Control(DesktopControl::Clipboard { text }.to_json())
-                    }
+                    Some(DesktopControl::Clipboard { text }) => RelayFrame::Control(
+                        DesktopControl::Clipboard { text }
+                            .to_json()
+                            .expect("encodage"),
+                    ),
                     // Comme l'assistant Windows : réponse immédiate, sans image.
-                    Some(DesktopControl::Ping { seq }) => {
-                        RelayFrame::Control(DesktopControl::Pong { seq }.to_json())
-                    }
+                    Some(DesktopControl::Ping { seq }) => RelayFrame::Control(
+                        DesktopControl::Pong { seq }.to_json().expect("encodage"),
+                    ),
                     Some(_) => continue,
                 };
                 if frames_tx.send(frame).await.is_err() {
@@ -1244,7 +1248,7 @@ impl DesktopViewer {
     }
 
     async fn send(&mut self, control: &rmm_protocol::desktop::DesktopControl) {
-        let frame = RelayFrame::Control(control.to_json()).encode();
+        let frame = RelayFrame::Control(control.to_json().expect("encodage")).encode();
         self.ws
             .send(Message::binary(frame))
             .await

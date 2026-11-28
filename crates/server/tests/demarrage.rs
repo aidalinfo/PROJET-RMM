@@ -1,6 +1,9 @@
 //! Démarrage du binaire refusé sans JWKS de la console (pas de base nécessaire : la configuration
 //! est lue avant toute connexion).
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 use std::process::Command;
 
 fn serve(vars: &[(&str, &str)]) -> std::process::Output {

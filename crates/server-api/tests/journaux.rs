@@ -2,6 +2,9 @@
 //! distinct pour *Security* (critère 5) et lecture auditée (S8), export CSV et JSON avec les champs
 //! d'origine (critère 4), machine hors ligne.
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 mod common;
 
 use axum::http::StatusCode;

@@ -8,6 +8,9 @@
 //! pnpm --filter @rmm/api-client generate
 //! ```
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 use std::path::PathBuf;
 
 fn committed_path() -> PathBuf {

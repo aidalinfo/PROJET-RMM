@@ -3,6 +3,8 @@
 //! essayé comme vrai processus enfant (un script qui joue le nouvel agent), avant bascule ou
 //! retour arrière sur un vrai système de fichiers temporaire.
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
 #![cfg(target_os = "linux")]
 
 mod common;

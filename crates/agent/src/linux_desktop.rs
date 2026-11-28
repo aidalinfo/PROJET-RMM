@@ -331,7 +331,14 @@ pub async fn open_desktop(
         .name("bureau-controles".into())
         .spawn(move || {
             while let Some(control) = controls_rx.blocking_recv() {
-                let frame = RelayFrame::Control(control.to_json()).encode();
+                let json = match control.to_json() {
+                    Ok(json) => json,
+                    Err(error) => {
+                        tracing::warn!(%error, "contrôle de bureau non encodé : ignoré");
+                        continue;
+                    }
+                };
+                let frame = RelayFrame::Control(json).encode();
                 if let Err(error) = write_frame(&mut controls_pipe, &frame) {
                     tracing::info!(%error, "entrée de l'assistant fermée");
                     break;
@@ -469,7 +476,9 @@ mod tests {
         let detail = "DISPLAY=:0 : connexion refusée par le serveur X : No protocol specified";
         let file =
             frames_file(&[
-                HelperStartup::failed(DisplayFailure::AuthorizationRefused, detail).to_json(),
+                HelperStartup::failed(DisplayFailure::AuthorizationRefused, detail)
+                    .to_json()
+                    .expect("encodage"),
             ]);
         let path = file.path().to_str().expect("chemin");
         let refusal = startup_of("/bin/cat", &[path], Duration::from_secs(10))
@@ -487,7 +496,10 @@ mod tests {
     #[tokio::test]
     async fn apres_le_compte_rendu_pret_les_trames_suivent() {
         let next = RelayFrame::Close("suite".into()).encode();
-        let file = frames_file(&[HelperStartup::Ready.to_json(), next.clone()]);
+        let file = frames_file(&[
+            HelperStartup::Ready.to_json().expect("encodage"),
+            next.clone(),
+        ]);
         let path = file.path().to_str().expect("chemin");
         let mut images = startup_of("/bin/cat", &[path], Duration::from_secs(10))
             .await

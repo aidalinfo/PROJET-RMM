@@ -17,6 +17,9 @@ unused_must_use = "deny"
 # Une erreur avalée est le défaut principal de l'implémentation de référence (CDC §4.3, mécanisme 14).
 let_underscore_must_use = "deny"
 unwrap_used = "warn"
+# Même règle pour `expect` : une panique hors tests doit être justifiée (`#[allow]` commenté) ou
+# remplacée par une erreur. Les tests en sont dispensés (`clippy.toml`).
+expect_used = "warn"
 
 [profile.release]
 lto = "thin"

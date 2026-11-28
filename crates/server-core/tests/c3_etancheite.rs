@@ -5,6 +5,9 @@
 //! `Forbidden`) ou ne voit rien. Le méta-test refuse toute table du schéma `rmm` qui porte une
 //! colonne `organization_id` sans figurer ici : ajouter une ressource oblige à l'ajouter au test.
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 mod common;
 
 use std::collections::BTreeSet;

@@ -3,6 +3,9 @@
 //! Marqué `#[ignore]` : exécuté par `cargo test -p rmm-server -- --ignored` dans le job à services
 //! PostgreSQL ; sans `DATABASE_URL`, il échoue (jamais de réussite à vide).
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 use std::time::Duration;
 
 use rmm_server::probes::Probes;

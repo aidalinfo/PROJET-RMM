@@ -3,6 +3,9 @@
 //! aux ouvertures de WebSocket. Le relais lui-même (jambes réelles, multiplexage, jetons) est éprouvé
 //! par `crates/server-relay` et, de bout en bout, par `crates/server/tests/terminal_e2e.rs`.
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 mod common;
 
 use axum::http::{Method, StatusCode};

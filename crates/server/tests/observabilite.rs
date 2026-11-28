@@ -11,6 +11,8 @@
 //! Marqués `#[ignore]` : exécutés dans le job `rust-db` (`cargo test -p rmm-server -- --ignored`) ;
 //! sans `DATABASE_URL`, ils échouent (jamais de réussite à vide).
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
 #![cfg(target_os = "linux")]
 
 use std::io::Write;

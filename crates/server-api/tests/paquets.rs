@@ -3,6 +3,9 @@
 //! suivi, annulation, relance), correctifs Windows (relevé par l'agent, installation déclenchée),
 //! paquets Linux (`.deb`, `.rpm`) et cohérence du système des machines visées (lot 9).
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 mod common;
 
 use axum::http::{Method, StatusCode};

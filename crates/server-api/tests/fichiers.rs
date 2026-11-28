@@ -3,6 +3,9 @@
 //! plafond de taille, machine hors ligne. Le relais est éprouvé par `crates/server-relay` et, de bout
 //! en bout avec un vrai agent, par `crates/server/tests/files_e2e.rs`.
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 mod common;
 
 use axum::http::StatusCode;

@@ -120,7 +120,10 @@ fn thread_error(error: std::io::Error) -> DesktopError {
 
 /// Écrit le compte rendu de démarrage, première trame de la sortie.
 fn report(images: &mut impl Write, startup: &HelperStartup) -> Result<(), DesktopError> {
-    write_frame(images, &startup.to_json())
+    let json = startup
+        .to_json()
+        .map_err(|error| DesktopError::other("compte rendu de démarrage", error.to_string()))?;
+    write_frame(images, &json)
         .map_err(|error| DesktopError::other("compte rendu de démarrage", error.to_string()))
 }
 

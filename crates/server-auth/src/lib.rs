@@ -19,5 +19,7 @@ mod verifier;
 
 pub use claims::{Claims, OrgContext, OrgId};
 pub use error::AuthError;
-pub use jwks::{HttpJwksFetcher, JwksFetcher, StaticJwks};
+pub use jwks::{
+    HttpJwksFetcher, JWKS_ALLOW_PUBLIC_HTTP_ENV, JwksFetcher, StaticJwks, check_jwks_url,
+};
 pub use verifier::{JwksVerifier, VerifierConfig};

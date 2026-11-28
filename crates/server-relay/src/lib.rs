@@ -1197,7 +1197,14 @@ impl Relay {
 /// La file vers l'agent pleine, la demande est abandonnée : l'agent est déjà submergé d'entrées,
 /// et le spectateur en redemandera une.
 fn request_keyframe(session: &Session) {
-    let frame = RelayFrame::Control(DesktopControl::RequestKeyframe.to_json()).encode();
+    let json = match DesktopControl::RequestKeyframe.to_json() {
+        Ok(json) => json,
+        Err(error) => {
+            tracing::warn!(session_id = %session.id, %error, "demande d'image clé non encodée");
+            return;
+        }
+    };
+    let frame = RelayFrame::Control(json).encode();
     if session.to_agent.try_send(Bytes::from(frame)).is_err() {
         tracing::debug!(session_id = %session.id, "demande d'image clé non remise");
     }

@@ -539,10 +539,10 @@ impl DesktopControl {
         Ok(control)
     }
 
-    pub fn to_json(&self) -> Vec<u8> {
-        // Ce type ne contient que des chaînes, des nombres et des énumérations : l'encodage ne peut
-        // pas échouer.
-        serde_json::to_vec(self).unwrap_or_default()
+    /// Encode le message. Ce type ne contient que des chaînes, des nombres et des énumérations :
+    /// l'encodage n'échoue pas en pratique, mais une erreur est rendue plutôt qu'une trame vide.
+    pub fn to_json(&self) -> Result<Vec<u8>, serde_json::Error> {
+        serde_json::to_vec(self)
     }
 }
 
@@ -576,9 +576,10 @@ impl HelperStartup {
         }
     }
 
-    pub fn to_json(&self) -> Vec<u8> {
-        // Une énumération et une chaîne : l'encodage ne peut pas échouer.
-        serde_json::to_vec(self).unwrap_or_default()
+    /// Encode le compte rendu. Une énumération et une chaîne : l'encodage n'échoue pas en pratique,
+    /// mais une erreur est rendue plutôt qu'une trame vide.
+    pub fn to_json(&self) -> Result<Vec<u8>, serde_json::Error> {
+        serde_json::to_vec(self)
     }
 
     /// Lit un compte rendu ; `None` si la trame n'en est pas un.
@@ -611,7 +612,7 @@ mod tests {
     #[test]
     fn le_compte_rendu_de_l_assistant_fait_l_aller_retour_borne() {
         assert_eq!(
-            HelperStartup::Ready.to_json(),
+            HelperStartup::Ready.to_json().expect("encodage"),
             br#"{"status":"ready"}"#.to_vec()
         );
         assert_eq!(
@@ -629,7 +630,10 @@ mod tests {
                 detail: "DISPLAY=:5 : connexion refusée".into(),
             }
         );
-        assert_eq!(HelperStartup::parse(&failed.to_json()), Some(failed));
+        assert_eq!(
+            HelperStartup::parse(&failed.to_json().expect("encodage")),
+            Some(failed)
+        );
         // Détail démesuré ou parsemé de contrôles venu de l'assistant : nettoyé à la lecture.
         let long = format!(
             r#"{{"status":"failed","cause":"other","detail":"\u001b[31m{}"}}"#,
@@ -865,11 +869,11 @@ mod tests {
         assert!(both.allowed_from(LegRole::Agent) && both.allowed_from(LegRole::Viewer));
 
         assert_eq!(
-            DesktopControl::parse_from(&agent_only.to_json(), LegRole::Viewer),
+            DesktopControl::parse_from(&agent_only.to_json().expect("encodage"), LegRole::Viewer),
             Err(DesktopControlError::WrongLeg)
         );
         assert_eq!(
-            DesktopControl::parse_from(&viewer_only.to_json(), LegRole::Viewer),
+            DesktopControl::parse_from(&viewer_only.to_json().expect("encodage"), LegRole::Viewer),
             Ok(viewer_only)
         );
         // Le consentement ne vient que de l'agent : un spectateur ne peut pas le simuler.
@@ -877,11 +881,11 @@ mod tests {
             state: ConsentState::Granted,
         };
         assert_eq!(
-            DesktopControl::parse_from(&consent.to_json(), LegRole::Viewer),
+            DesktopControl::parse_from(&consent.to_json().expect("encodage"), LegRole::Viewer),
             Err(DesktopControlError::WrongLeg)
         );
         assert_eq!(
-            DesktopControl::parse_from(&consent.to_json(), LegRole::Agent),
+            DesktopControl::parse_from(&consent.to_json().expect("encodage"), LegRole::Agent),
             Ok(consent)
         );
         assert_eq!(

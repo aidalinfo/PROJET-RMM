@@ -346,7 +346,9 @@ mod tests {
         let garbage = RelayFrame::Data(vec![1, 2, 3]).encode();
         assert!(check_frame(ChannelKind::Desktop, None, LegRole::Agent, &garbage).is_err());
 
-        let desktop = |control: DesktopControl| RelayFrame::Control(control.to_json()).encode();
+        let desktop = |control: DesktopControl| {
+            RelayFrame::Control(control.to_json().expect("encodage")).encode()
+        };
         let click = desktop(DesktopControl::PointerButton {
             button: rmm_protocol::desktop::MouseButton::Left,
             down: true,

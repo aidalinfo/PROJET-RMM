@@ -2,6 +2,8 @@
 //! contre un faux serveur HTTPS (avec une coupure et une reprise), vérification de la taille et de
 //! l'empreinte, puis un faux `apt-get`/`dnf` (les tests ne tournent pas en root).
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
 #![cfg(target_os = "linux")]
 
 mod common;

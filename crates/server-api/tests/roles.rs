@@ -10,6 +10,9 @@
 //! à tous les rôles) et `/me` (authentification seule). Leur refus est vérifié par les tests
 //! d'authentification (`acces.rs`).
 
+// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+#![allow(clippy::expect_used)]
+
 mod common;
 
 use std::collections::HashSet;
