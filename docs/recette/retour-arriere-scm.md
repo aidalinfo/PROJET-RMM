@@ -1,6 +1,8 @@
 # Recette — retour arrière garanti quand le binaire neuf échoue sous le SCM (Windows)
 
-- **Statut** : procédure **à jouer** (rien n'est encore consigné ; remplir « Résultats » en la jouant)
+- **Statut** : **jouée le 2026-11-28** sur la VM ARM64, en aarch64 et en x86_64 émulé (voir « Résultats ») :
+  les quatre cas passent sur les deux architectures ; **deux défauts** et des écarts de la procédure
+  consignés. Reste à rejouer sur une machine x86_64 réelle.
 - **Mécanisme** : [ADR 0007](../adr/0007-auto-mise-a-jour.md), « Gardien du retour arrière (Windows) »
 - **Poste visé** : VM Windows 11 ARM64 (même VM que le [lot 0](lot0-vm-windows-arm64.md)), joué deux
   fois : binaire **aarch64** natif, puis binaire **x86_64** sous l'émulation x64 de Windows 11 ARM
@@ -210,18 +212,102 @@ au cas A.
   et sort ; le service reste sur le binaire de recette (remettre la machine en état : `uninstall`,
   réinstaller N).
 
-## Résultats (à remplir)
+## Résultats
 
-- **Date**, **commit de N**, **run et version du binaire de recette** (`agent-windows-recette`),
-  **sha256 des binaires** (`manifest.json`), **architecture** (aarch64 / x86_64 émulé) :
+- **Date** : 2026-11-28, de 12:25 à 13:00 (heure locale de la VM, UTC+1).
+- **Poste** : VM Windows 11 Pro ARM64 build 26300.9457, QEMU (HVF) sur Mac M5, 4 vCPU, 6 Go.
+- **Serveur** : pile `deploy/compose` locale (images `rmm-*:dcb2aa61eb9a`), API par
+  `tools/recette/api.sh`.
+- **Version N** : `0.1.0`, commit `57090cf`, run `r_htvw1mihcq3mntgc` (`agent-windows` sur `main`).
+  sha256 aarch64 `1ae64384…dfea6853`, x86_64 `a5cbbc1e…3622e9c` (`manifest.json`, recalculés).
+- **Binaire de recette** : run `r_mmeak7jff0u5ihqz` (`agent-windows-recette`), version
+  `0.1.1-recette.20261128111521` (`V` ci-dessous), même commit. sha256 aarch64
+  `f2f9bc322fea167b8fa60a15954584a9e338bf92402f8209740ef574656eae19`, x86_64
+  `1be6fc469aaf0c8ad032d4d58cd0b2c41e51cc8c2e935b5e1ca4e438835792a4` : identiques au manifeste et à
+  l'empreinte calculée par le serveur à la publication (releases `49f6bce3…` et `76a29ea3…`,
+  **retirées** après la recette).
+- **Machine** : `53a2aaad-b020-41eb-961c-ed2c01d2498a` (même machine tout du long : la réinstallation
+  garde l'identité). Avec N x86_64, elle annonce `arch = x86_64` (émulation x64 de Windows 11 ARM).
+- **Mesures** : `agent*.log` en UTC (`Z`), événements du SCM et relevés `obs` en heure locale (UTC+1).
+  Délai du gardien = du « surveillance du nouvel agent » au « aucun signe de vie »
+  (`agent-recovery.log`). Relevés toutes les ~5 s (`sc`, `update.json`, processus, campagne).
+  Chaque cas a sa campagne (`rollback_after_secs` = 60), remise à N avant le suivant.
 
 | Cas | aarch64 | x86_64 (émulation) | Constats (événements SCM, délais mesurés) |
 |---|---|---|---|
-| A — plantage avant le SCM | | | |
-| B — blocage, 1053 | | | |
-| C — succès, gardien désenregistré | | | |
-| D — coupure pendant la surveillance | | | |
-| Désinstallation, `recover` à la main | | | |
+| A — plantage avant le SCM | **OK** (campagne `187ca0f3`) | **OK** (`6809aa92`) | aarch64 : bascule et gardien enregistré à 11:28:01.37Z (7045) ; le SCM lance `V` 5 s plus tard (11:28:06.41Z), sortie code 3 → **7000** (« n'a pas répondu assez vite », soit 1053, pas 1067) et **7009** (30000 ms) à la même seconde ; **aucun 7031 ni relance** ensuite ; `boots` = 0 ; restauration à **180,8 s** (11:31:02.19Z) ; ancien agent connecté 11:31:02.26Z ; cible `rolled_back` 11:31:02.30Z, cause « le nouvel agent n'a pas confirmé sa connexion après la bascule » ; gardien désenregistré, `update.json` absent, `rmm-agent.exe` seul. x86_64 : identique, restauration à **180,9 s**. |
+| B — blocage, 1053 | **OK** (`065e6b10`) | **OK** (`93402fa4`) | aarch64 : relance par le SCM **30 s** après la bascule (2ᵉ échec du jour, voir plus bas) ; `START_PENDING` relevé de 12:32:54 à 12:33:18 ; **7000** + **7009** (30000 ms) à 12:33:21 ; **le SCM a lui-même terminé le processus figé** (`rmm-agent-V.exe` absent dès 12:33:22) ; aucun 7031 ni relance ; `boots` = 0 ; restauration à **180,8 s** ; plus aucun `rmm-agent-V.exe` ; `rolled_back`, nettoyage complet. x86_64 : identique (processus disparu à 12:51:11), **180,8 s**. |
+| C — succès, gardien désenregistré | **OK** (`5c35ceee`) | **OK** (`0e72e19f`) | aarch64 : relance par le SCM **60 s** après la bascule (3ᵉ échec du jour) : gardien `RUNNING` pendant 60 s ; nouvel agent connecté 11:37:11.22Z ; gardien arrêté (`Interrupted`) 11:37:11.22Z, désenregistré 11:37:11.73Z, puis « mise à jour confirmée » ; `rmm-agent-V.exe` seul dans le répertoire (l'ancien supprimé après l'arrêt du gardien) ; `qfailure` : RESTART 5000 / 30000 / 60000, RESET 86400. x86_64 : identique (désenregistré 11:54:41.94Z). |
+| D — coupure pendant la surveillance | **OK** (`68dc6f16`) | **OK** (`daa5076e`) | aarch64 : bascule 12:38:00, `kill -9` de QEMU à 12:39:03 (**~63 s** après) ; au démarrage, événement 41 (arrêt non propre) à 12:39:09 ; gardien relancé avec la machine (11:39:12.35Z) ; le SCM relance `V`, qui sort : **7000** + **7009 (45000 ms**, délai de démarrage de la machine) ; aucun 7031 ; restauration **180,8 s** après le démarrage du gardien (252 s après la bascule) ; `rolled_back` 11:42:14Z ; nettoyage complet. x86_64 : coupure ~62 s après la bascule, restauration **180,9 s** après le redémarrage du gardien. |
+| Désinstallation, `recover` à la main | **OK**, avec **défaut n° 2** | `recover` : **OK** ; désinstallation non rejouée | Désinstallation (aarch64, `96946124`) 30 s après la bascule, depuis `C:\Program Files\rmm\rmm-agent.exe` : gardien arrêté (11:43:42.11Z) et **désenregistré (11:43:42.61Z) avant** la suppression du service et des binaires ; `rmm-agent-V.exe` supprimé ; `rmm-agent.exe` (en cours d'exécution) programmé au redémarrage ; `update.json` gardé (identité gardée) : à la réinstallation de N, l'ancien agent rapporte `rolled_back`. **`recover` à la main** (deux architectures) : refus, code 1, « gardien du retour arrière impossible : gestionnaire de services : IO error in winapi call (ce mode est réservé au gestionnaire de services) », aucun effet ; `recover --purge` : « option : sans objet pour « recover » » + usage, code 2 ; `recover x` : « argument inconnu : x », code 2. |
+| Journal altéré (optionnel) | **OK** (`bc0b3ca6`), voir **défaut n° 1** | non rejoué | `previous` remplacé par `cmd.exe` 10 s après la bascule : **2 s plus tard**, le gardien écrit « état douteux, rien n'est touché » (« bascule inattendue ») et sort (`LeftAlone`, désenregistré). Le service reste sur `V`, arrêté (7000/7009, aucune relance). Remise en état : réinstallation de N, qui efface le journal « illisible » **sans rapporter de retour arrière** : la cible reste `succeeded` (faux succès définitif, défaut n° 1). |
 
-Reporter ensuite l'état dans [`README.md`](README.md) et la section « Ce qui reste à prouver » de
-l'ADR 0007.
+### Constats SCM
+
+- **Échec de démarrage = 7000 + 7009, jamais 7031.** Sur les dix échecs de démarrage observés (A, B
+  et D sur les deux architectures, dont deux au démarrage de la machine après la coupure, plus la
+  désinstallation et le journal altéré), le SCM journalise 7000 (« n'a pas répondu assez vite », 1053) et 7009 (délai de
+  30000 ms, 45000 ms au démarrage de la machine), **sans action corrective ni relance**. Même pour une
+  sortie immédiate (A), c'est 1053 et non 1067, et les deux événements tombent à la même seconde que
+  la sortie. C'est le constat qui justifie le gardien (ADR 0007).
+- **Les seuls 7031 viennent de l'ancien agent**, qui sort exprès en erreur pour se faire relancer sur
+  le nouveau binaire (7024 « Fonction incorrecte » + 7031). Leur compteur **s'accumule** sur la
+  période de remise à zéro (86400 s) : « 1 fois → 5000 ms », « 2 fois → 30000 ms », « 3 fois →
+  60000 ms ». Une réinstallation (nouveau service) le remet à zéro. D'où les délais de relance de
+  5 s (A), 30 s (B) et 60 s (C) : la marge de 120 s du gardien (30 s + 60 s + 30 s) les couvre, et en B
+  la restauration tombe quand même à 180,8 s.
+- **En B, le processus figé ne survit pas** : sur cette build (26300), le SCM termine le processus
+  qui n'a pas appelé `StartServiceCtrlDispatcher` au bout de 30 s. Le gardien n'a donc rien eu à
+  terminer (`kill_processes_of` rend 0, aucune ligne dans `agent-recovery.log`). La procédure
+  attendait un processus « qui peut rester vivant » et la ligne « processus du binaire remplacé
+  terminé » ; le message réel, s'il y a lieu, est « processus du nouvel agent terminés »
+  (`crates/agent-windows-host/src/recovery.rs:39-42`). La terminaison par le gardien n'a donc **pas
+  été exercée** sur Windows réel.
+- Aucun événement 7036 (changement d'état) n'est journalisé pour ces services sur cette build.
+
+### Défauts trouvés
+
+1. **Serveur : succès déclaré pendant la période d'essai** (ouvert). Le candidat lancé en mode `run`
+   se connecte avec la version `V` : la machine passe en `agent_version = V`, le planificateur clôt la
+   cible en `succeeded` et la campagne en `completed` **~10 s après l'envoi** (`finished_at` de cet
+   instant), alors que la bascule n'est pas encore jugée. Le `rolled_back` rapporté ~3 min plus tard
+   réécrit bien la cible, mais la campagne reste `completed` : le seuil d'arrêt automatique n'a pas pu
+   jouer, et dans un déploiement par lots, le lot suivant peut partir sur un faux succès. Si l'ancien
+   agent ne rapporte rien (journal effacé, cas « journal altéré »), le faux succès est **définitif**.
+   Cause probable : `close_campaign_targets`
+   (`crates/server-core/src/repo/agent_updates.rs:1103-1121`) juge sur `m.agent_version = c.version`,
+   que la connexion du candidat en essai suffit à remplir (le commentaire
+   `agent_updates.rs:1406-1407` le prévoit pour la réécriture, pas pour la clôture de la campagne).
+   Constaté sur les dix campagnes, aarch64 et x86_64.
+2. **Agent Windows : `uninstall` depuis le binaire installé, puis réinstallation → binaire réinstallé
+   supprimé au redémarrage** (ouvert ; aggrave le défaut « `uninstall` lancé depuis le binaire installé
+   laisse ce binaire » du lot 0). `uninstall` programme la suppression de `rmm-agent.exe` et du
+   dossier (`PendingFileRenameOperations`) ; `install` recopie le binaire au même chemin **sans
+   annuler** cette suppression. Joué : réinstallation à 12:43:55, redémarrage propre à 12:44 →
+   `C:\Program Files\rmm` absent, 7000 « Le fichier spécifié est introuvable » (12:44:25), agent hors
+   ligne jusqu'à une nouvelle installation. Cause : `delete_at_reboot`
+   (`crates/agent-windows/src/install/native.rs:186-200`) sans contrepartie dans l'installation. La
+   procédure de ce document (§ 8, désinstallation pendant la surveillance) y conduit : lancer
+   `uninstall` depuis une copie hors de `C:\Program Files\rmm` l'évite.
+
+### Écarts avec la procédure
+
+- Campagne : la cible passe par `succeeded` pendant ~3 min avant `rolled_back` (défaut n° 1) ; la
+  campagne finit `completed` avec `rolled_back: 1`, jamais à l'état `rolled_back`.
+- Cas B : processus figé terminé par le SCM, pas par le gardien (voir plus haut).
+- Cas C : le gardien reste `RUNNING` jusqu'à la relance par le SCM (5, 30 ou 60 s selon le compteur
+  d'échecs), pas « quelques secondes ».
+- `recover --purge` : le refus est « option : sans objet pour « recover » » suivi de l'usage (code 2).
+- Le refus de `recover` à la main affiche l'erreur brute de Windows (« IO error in winapi call »)
+  avant « réservé au gestionnaire de services », et l'écrit aussi dans `agent-recovery.log`.
+
+### Non joué
+
+- x86_64 : désinstallation pendant la surveillance et journal altéré (mécanisme indépendant de
+  l'architecture, joué en aarch64).
+- Machine x86_64 **réelle** : toute la recette reste à rejouer (l'émulation x64 sur ARM ne la
+  remplace pas).
+
+État final de la VM : agent N aarch64 (`1ae64384…`) installé, service `RUNNING`, machine `online` en
+`0.1.0` / `aarch64` dans la console, pas de valeur `Environment`, gardien absent (1060), ni
+`update.json` ni suppression différée en attente.

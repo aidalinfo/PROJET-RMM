@@ -1,6 +1,7 @@
 # ADR 0007 — Auto-mise à jour de l'agent avec retour arrière
 
-- **Statut** : accepté (côté agent) ; recette Windows réelle à jouer (voir « Ce qui reste à prouver »)
+- **Statut** : accepté (côté agent) ; gardien vérifié sur VM Windows ARM64 (2026-11-28), recette sur
+  x86_64 réelle et défaut serveur n° 1 à traiter (voir « Ce qui reste à prouver »)
 - **Date** : 2026-11-27 ; révisé le 2026-11-28 (gardien du retour arrière sous Windows : le cas
   résiduel est comblé)
 - **Exigences** : CDC §4.3 mécanisme 7, §7.1 S6, annexe C.5. Lot 8 (signature) reporté : agents non
@@ -222,10 +223,20 @@ campagne arrêtée).
 
 ## Ce qui reste à prouver
 
-- Sur Windows réel : que la relance du SCM par les actions de récupération prend bien en compte le
-  nouveau chemin du binaire, et que l'objet de travail emporte l'assistant de bureau d'un candidat.
-  Procédure : `docs/exploitation/binaires-agent.md` §6.
-- Sur Windows réel : le gardien (`docs/recette/retour-arriere-scm.md`) — échec à la sortie et
-  blocage avant `StartServiceCtrlDispatcher`, coupure pendant la surveillance, désenregistrement à la
-  confirmation ; et l'absence d'action corrective du SCM sur un échec de démarrage (7000/7009 sans
-  7031), qui justifie le gardien.
+- Sur Windows réel : que l'objet de travail emporte l'assistant de bureau d'un candidat (procédure :
+  `docs/exploitation/binaires-agent.md` §6). La relance du SCM sur le **nouveau** chemin du binaire
+  après la bascule est constatée (recette du gardien, 2026-11-28 : 7031 puis démarrage de
+  `rmm-agent-<version>.exe` à 5, 30 ou 60 s selon le compteur d'échecs).
+- Le gardien sur une machine **x86_64 réelle**. Il a été vérifié le 2026-11-28 sur la VM Windows 11
+  ARM64, en aarch64 et en x86_64 émulé (`docs/recette/retour-arriere-scm.md`, « Résultats ») : sortie
+  et blocage avant `StartServiceCtrlDispatcher` rattrapés en 180,8 s (délai attendu : 60 + 120 s),
+  désenregistrement à la confirmation, reprise après une coupure brutale (180,8 s après le
+  redémarrage du gardien), journal altéré laissé intact. L'absence d'action corrective du SCM sur un
+  échec de démarrage est **constatée** : 7000/7009 (1053), jamais 7031, aucune relance. Reste non
+  exercée sur Windows réel : la terminaison d'un processus figé par le gardien (le SCM de cette build
+  l'a terminé lui-même au bout de 30 s).
+- Côté serveur, défaut n° 1 de cette recette : la cible est close en `succeeded` (et la campagne en
+  `completed`) dès la connexion du candidat **en période d'essai** ; un retour arrière ultérieur
+  réécrit la cible mais ne rouvre pas la campagne, et sans rapport de l'ancien agent le faux succès
+  reste. À arbitrer : quel événement vaut succès (connexion du binaire désigné par le service, ou
+  confirmation rapportée par le nouvel agent) ?

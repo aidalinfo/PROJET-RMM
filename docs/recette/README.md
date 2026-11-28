@@ -49,7 +49,7 @@ Hors lots :
 | **Revue de sécurité S13** (revue finale par un modèle, lecture du code, sans test d'intrusion) : constats et traitement | compte rendu écrit, 2026-11-28 | [revue-securite-s13.md](revue-securite-s13.md) |
 | Revue de fin de lot, constat **E6** (ProgramData préexistant de l'agent Windows, correctif `9798be2`) | **vérifié sur VM** | [securite-e6.md](securite-e6.md) |
 | Auto-mise à jour de l'agent avec retour arrière (CDC §4.3 mécanisme 7, S6) | testé en CI seulement (dont un bout en bout serveur + agent Linux) ; recette VM à jouer | [procédure](../exploitation/binaires-agent.md#recette-sur-la-vm-windows) |
-| Retour arrière garanti quand le binaire neuf échoue sous le SCM (gardien `rmm-agent-recovery`, ADR 0007) | testé en CI seulement (logique de décision, bascule Windows simulée) ; recette VM à jouer | [procédure](retour-arriere-scm.md) |
+| Retour arrière garanti quand le binaire neuf échoue sous le SCM (gardien `rmm-agent-recovery`, ADR 0007) | **vérifié sur VM** (2026-11-28), aarch64 et x86_64 émulé : plantage et blocage avant `StartServiceCtrlDispatcher` rattrapés en 180,8 s, désenregistrement au succès, reprise après coupure brutale ; échec de démarrage = 7000/7009 sans 7031 ; **défauts n° 1 et n° 2** de la recette. Reste : machine x86_64 réelle | [retour-arriere-scm.md](retour-arriere-scm.md#résultats) |
 
 ## Défauts trouvés en recette
 
@@ -61,6 +61,8 @@ Hors lots :
 | `restaurer.sh` échouait sur une pile vierge (`docker compose config` exige `.env`) | B3 | corrigé (`cdbf297`) |
 | **D1** (recette lot 4) : `ping` du bureau distant sans `pong` | lot 4 | ouvert |
 | **D2** (recette lot 4) : `input_seq` par spectateur, « dernier appliqué » par session | lot 4 | ouvert |
+| **N° 1** (recette du gardien) : le serveur clôt la cible en `succeeded` et la campagne en `completed` dès la connexion du candidat **en période d'essai** ; un retour arrière ultérieur ne rouvre pas la campagne (seuil d'arrêt inopérant), et sans rapport de l'ancien agent le faux succès reste | retour arrière SCM | ouvert |
+| **N° 2** (recette du gardien) : après `uninstall` lancé depuis le binaire installé, une réinstallation est effacée au redémarrage suivant (suppression différée non annulée) | retour arrière SCM | ouvert |
 | **A** (recette VM Linux) : `deploy/compose/amorcage/` créé à root par Docker quand `console-admin` est lancé avant le `mkdir` (bind en syntaxe courte) | installation et restauration | doc corrigée ; `create_host_path: false` proposé |
 | **B** (recette VM Linux) : schéma des tables Better Auth dépendant de l'ordre de démarrage (`rmm` constaté, doc annonçait `public`) | installation | ouvert (hypothèse à confirmer) |
 | Douze écarts de documentation (Docker, dépôt privé, `seve` absent du serveur, `/etc/rmm`, comptes d'exécution, mot de passe généré non mis au coffre…) | installation et restauration | corrigés dans la doc |
