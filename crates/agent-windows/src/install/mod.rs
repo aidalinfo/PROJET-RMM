@@ -22,13 +22,16 @@
 //! `C:\Program Files\rmm` (mises à jour comprises), puis le répertoire. Un binaire en cours
 //! d'exécution (celui qui lance `uninstall`, ou un assistant de bureau pas encore sorti) ne peut
 //! pas être supprimé : il l'est au prochain redémarrage (`MOVEFILE_DELAY_UNTIL_REBOOT`), le
-//! répertoire aussi. L'identité de l'agent (clé chiffrée, clé publique du serveur `server.pub`) et
+//! répertoire aussi. Une installation retire ces suppressions avant de recopier le binaire
+//! ([`pending_renames`]) : une réinstallation faite avant le redémarrage n'est pas effacée par
+//! lui. L'identité de l'agent (clé chiffrée, clé publique du serveur `server.pub`) et
 //! ses journaux restent dans `C:\ProgramData\rmm` pour une réinstallation vers **le même**
 //! serveur ; `--purge` les supprime (obligatoire avant de réinstaller vers un autre serveur : la
 //! clé gardée y serait refusée).
 
 #[cfg(windows)]
 mod native;
+pub mod pending_renames;
 
 use std::io::Read;
 use std::path::PathBuf;

@@ -6,9 +6,15 @@ use std::path::{Path, PathBuf};
 
 use zeroize::Zeroizing;
 
+use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_MORE_DATA, ERROR_SUCCESS};
 use windows::Win32::Storage::FileSystem::{MOVEFILE_DELAY_UNTIL_REBOOT, MoveFileExW};
-use windows::core::{HSTRING, PCWSTR};
+use windows::Win32::System::Registry::{
+    HKEY, HKEY_LOCAL_MACHINE, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_MULTI_SZ, REG_VALUE_TYPE,
+    RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
+};
+use windows::core::{HSTRING, Owned, PCWSTR};
 
+use super::pending_renames::{self, PENDING_VALUES};
 use super::{
     ConfigError, InstallOptions, ReadTokenError, TokenSource, Uninstalled, identity_kept,
     read_token, removal_deferrable, render_agent_config, require_token,
@@ -79,6 +85,10 @@ pub fn install(options: &InstallOptions) -> Result<PathBuf, InstallError> {
         "création du répertoire d'installation",
         install_dir,
     ))?;
+    // Avant la copie, et même si elle est sautée (installation lancée depuis le binaire déjà en
+    // place) : une suppression différée laissée par un `uninstall` antérieur effacerait sinon le
+    // binaire et le dossier au prochain redémarrage.
+    cancel_pending_deletions(install_dir)?;
     let installed = install_dir.join(EXECUTABLE_NAME);
     let current =
         std::env::current_exe().map_err(io_error("chemin du binaire courant", Path::new(".")))?;
@@ -197,6 +207,122 @@ fn delete_at_reboot(path: &Path) -> Result<(), InstallError> {
         path: path.to_owned(),
         source: io::Error::from_raw_os_error(error.code().0 & 0xffff),
     })
+}
+
+/// Clé du gestionnaire de session qui porte les opérations différées au redémarrage.
+const SESSION_MANAGER_KEY: &str = r"SYSTEM\CurrentControlSet\Control\Session Manager";
+
+/// Retire des valeurs `PendingFileRenameOperations` les suppressions qui visent `install_dir` ou
+/// son contenu (voir [`pending_renames`]), sans toucher aux autres entrées ; une valeur vidée est
+/// supprimée (son absence est l'état normal). Une valeur d'un autre type ou mal formée est laissée
+/// intacte avec un avertissement : on ne réécrit pas ce qu'on ne sait pas relire. Un échec de
+/// l'API du registre arrête l'installation : la poursuivre donnerait une installation effacée au
+/// redémarrage, sans le dire.
+fn cancel_pending_deletions(install_dir: &Path) -> Result<(), InstallError> {
+    let key_path = crate::wide::to_wide(SESSION_MANAGER_KEY);
+    let mut handle = HKEY::default();
+    // SAFETY : chemin terminé par un zéro ; la clé rendue est aussitôt confiée à `Owned<HKEY>`.
+    let status = unsafe {
+        RegOpenKeyExW(
+            HKEY_LOCAL_MACHINE,
+            PCWSTR::from_raw(key_path.as_ptr()),
+            None,
+            KEY_QUERY_VALUE | KEY_SET_VALUE,
+            &mut handle,
+        )
+    };
+    if status != ERROR_SUCCESS {
+        return Err(SystemError::from_win32("RegOpenKeyExW", status.0).into());
+    }
+    // SAFETY : clé valide, possédée par nous seuls.
+    let key = unsafe { Owned::new(handle) };
+    let install_dir = install_dir.to_string_lossy();
+    for name in PENDING_VALUES {
+        let wide_name = crate::wide::to_wide(name);
+        let name_ptr = PCWSTR::from_raw(wide_name.as_ptr());
+        let Some((kind, bytes)) = query_value(*key, name_ptr)? else {
+            continue;
+        };
+        if kind != REG_MULTI_SZ {
+            tracing::warn!(value = name, "valeur d'un type inattendu, laissée intacte");
+            continue;
+        }
+        let Some(operations) = pending_renames::units_from_bytes(&bytes)
+            .and_then(|units| pending_renames::parse(&units))
+        else {
+            tracing::warn!(value = name, "valeur mal formée, laissée intacte");
+            continue;
+        };
+        let filtered = pending_renames::without_deletions_under(operations, &install_dir);
+        if filtered.removed.is_empty() {
+            continue;
+        }
+        let (call, status) = if filtered.kept.is_empty() {
+            // SAFETY : clé ouverte avec `KEY_SET_VALUE`, nom terminé par un zéro.
+            ("RegDeleteValueW", unsafe {
+                RegDeleteValueW(*key, name_ptr)
+            })
+        } else {
+            let data = pending_renames::bytes_from_units(&pending_renames::encode(&filtered.kept));
+            // SAFETY : clé ouverte avec `KEY_SET_VALUE`, nom terminé par un zéro, données
+            // `REG_MULTI_SZ` terminées par la chaîne vide de fin de liste.
+            let status = unsafe { RegSetValueExW(*key, name_ptr, None, REG_MULTI_SZ, Some(&data)) };
+            ("RegSetValueExW", status)
+        };
+        if status != ERROR_SUCCESS {
+            return Err(SystemError::from_win32(call, status.0).into());
+        }
+        for operation in &filtered.removed {
+            tracing::info!(
+                value = name,
+                path = %operation.source_lossy(),
+                "suppression différée laissée par une désinstallation : annulée"
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Lit une valeur : `None` si elle n'existe pas. Relit si elle a grandi entre la mesure et la
+/// lecture.
+fn query_value(key: HKEY, name: PCWSTR) -> Result<Option<(REG_VALUE_TYPE, Vec<u8>)>, InstallError> {
+    for _ in 0..4 {
+        let mut kind = REG_VALUE_TYPE::default();
+        let mut size = 0u32;
+        // SAFETY : nom terminé par un zéro ; premier appel pour la taille, sorties locales.
+        let status =
+            unsafe { RegQueryValueExW(key, name, None, Some(&mut kind), None, Some(&mut size)) };
+        if status == ERROR_FILE_NOT_FOUND {
+            return Ok(None);
+        }
+        if status != ERROR_SUCCESS {
+            return Err(SystemError::from_win32("RegQueryValueExW", status.0).into());
+        }
+        let mut buffer = vec![0u8; size as usize];
+        // SAFETY : tampon de `size` octets, `size` en entrée comme en sortie.
+        let status = unsafe {
+            RegQueryValueExW(
+                key,
+                name,
+                None,
+                Some(&mut kind),
+                Some(buffer.as_mut_ptr()),
+                Some(&mut size),
+            )
+        };
+        if status == ERROR_MORE_DATA {
+            continue;
+        }
+        if status == ERROR_FILE_NOT_FOUND {
+            return Ok(None);
+        }
+        if status != ERROR_SUCCESS {
+            return Err(SystemError::from_win32("RegQueryValueExW", status.0).into());
+        }
+        buffer.truncate(size as usize);
+        return Ok(Some((kind, buffer)));
+    }
+    Err(SystemError::from_win32("RegQueryValueExW", ERROR_MORE_DATA.0).into())
 }
 
 fn same_file(a: &Path, b: &Path) -> bool {
