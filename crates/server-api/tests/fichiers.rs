@@ -3,7 +3,7 @@
 //! plafond de taille, machine hors ligne. Le relais est éprouvé par `crates/server-relay` et, de bout
 //! en bout avec un vrai agent, par `crates/server/tests/files_e2e.rs`.
 
-// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+// Crate de test : les tests peuvent `expect` (lint `expect_used` du workspace).
 #![allow(clippy::expect_used)]
 
 mod common;

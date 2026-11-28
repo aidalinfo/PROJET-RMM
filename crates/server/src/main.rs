@@ -6,6 +6,10 @@
 //! rmm-server transfer-machine change une machine d'organisation (C4), voir `rmm_server::admin`
 //! ```
 
+// Les tests peuvent `expect` (lint `expect_used` du workspace). Dispense portée par chaque crate
+// (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
+#![cfg_attr(test, allow(clippy::expect_used))]
+
 use std::process::ExitCode;
 
 use rmm_server::admin::{self, AdminError};

@@ -1,7 +1,7 @@
 //! Chaîne d'accès (annexe C.7) : jeton, organisation active (C1), liste d'IP de l'organisation et
 //! `X-Forwarded-For` (S14, lot 1 critère 6), contexte courant.
 
-// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+// Crate de test : les tests peuvent `expect` (lint `expect_used` du workspace).
 #![allow(clippy::expect_used)]
 
 mod common;

@@ -1,3 +1,0 @@
-# Réglages de clippy pour tout le workspace. Les tests peuvent `expect` (lint `expect_used` du
-# workspace, Cargo.toml) : un échec y est un test rouge, pas une panique en production.
-allow-expect-in-tests = true

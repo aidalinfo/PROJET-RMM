@@ -18,7 +18,8 @@ unused_must_use = "deny"
 let_underscore_must_use = "deny"
 unwrap_used = "warn"
 # Même règle pour `expect` : une panique hors tests doit être justifiée (`#[allow]` commenté) ou
-# remplacée par une erreur. Les tests en sont dispensés (`clippy.toml`).
+# remplacée par une erreur. Les tests en sont dispensés : `#![cfg_attr(test, allow(...))]` à la
+# racine de chaque crate, `#![allow]` dans chaque crate de test (`tests/*.rs`).
 expect_used = "warn"
 
 [profile.release]

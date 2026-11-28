@@ -9,7 +9,7 @@
 //! Méta-test : la liste des routes éprouvées doit être exactement celle du contrat OpenAPI. Ajouter
 //! une route sans l'ajouter ici fait échouer ce test.
 
-// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+// Crate de test : les tests peuvent `expect` (lint `expect_used` du workspace).
 #![allow(clippy::expect_used)]
 
 mod common;

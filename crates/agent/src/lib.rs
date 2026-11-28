@@ -21,6 +21,10 @@
 //! Le point d'entrée est [`Agent`] : [`Agent::run`] se connecte, se reconnecte avec un repli
 //! exponentiel plafonné et une gigue réelle, et s'arrête proprement quand on annule son jeton.
 
+// Les tests peuvent `expect` (lint `expect_used` du workspace). Dispense portée par chaque crate
+// (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
+#![cfg_attr(test, allow(clippy::expect_used))]
+
 pub mod agent;
 pub mod backoff;
 pub mod config;

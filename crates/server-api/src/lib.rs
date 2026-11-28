@@ -12,6 +12,10 @@
 //! Le serveur doit être servi avec `into_make_service_with_connect_info::<SocketAddr>()` : sans
 //! l'adresse du pair, la liste d'IP ne peut pas s'appliquer et toute requête est refusée.
 
+// Les tests peuvent `expect` (lint `expect_used` du workspace). Dispense portée par chaque crate
+// (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
+#![cfg_attr(test, allow(clippy::expect_used))]
+
 pub mod auth;
 pub mod dto;
 pub mod dto_agent_updates;

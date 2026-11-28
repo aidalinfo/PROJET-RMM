@@ -12,6 +12,10 @@
 //! traits génériques sur le type d'erreur de la plateforme : `SystemError` sous Windows,
 //! [`DesktopError`] ailleurs. Tout est testé sous Linux.
 
+// Les tests peuvent `expect` (lint `expect_used` du workspace). Dispense portée par chaque crate
+// (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
+#![cfg_attr(test, allow(clippy::expect_used))]
+
 pub mod framing;
 pub mod geometry;
 pub mod jpeg;

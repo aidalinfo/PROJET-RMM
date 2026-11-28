@@ -2,7 +2,7 @@
 //! distinct pour *Security* (critère 5) et lecture auditée (S8), export CSV et JSON avec les champs
 //! d'origine (critère 4), machine hors ligne.
 
-// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+// Crate de test : les tests peuvent `expect` (lint `expect_used` du workspace).
 #![allow(clippy::expect_used)]
 
 mod common;

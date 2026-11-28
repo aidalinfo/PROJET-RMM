@@ -5,7 +5,7 @@
 //! planificateur parcourt les déploiements de toutes les organisations, et les mesures de
 //! simultanéité et de débit ne doivent pas être faussées par un test voisin.
 
-// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+// Crate de test : les tests peuvent `expect` (lint `expect_used` du workspace).
 #![allow(clippy::expect_used)]
 
 mod common;

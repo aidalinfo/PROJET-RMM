@@ -4,7 +4,7 @@
 //!
 //! Les seuils sont larges (runners partagés) ; les durées mesurées sont affichées.
 
-// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+// Crate de test : les tests peuvent `expect` (lint `expect_used` du workspace).
 #![allow(clippy::expect_used)]
 
 mod common;

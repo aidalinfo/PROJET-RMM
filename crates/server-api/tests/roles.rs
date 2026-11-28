@@ -10,7 +10,7 @@
 //! à tous les rôles) et `/me` (authentification seule). Leur refus est vérifié par les tests
 //! d'authentification (`acces.rs`).
 
-// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+// Crate de test : les tests peuvent `expect` (lint `expect_used` du workspace).
 #![allow(clippy::expect_used)]
 
 mod common;

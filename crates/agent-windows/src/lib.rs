@@ -24,6 +24,10 @@
 //! se teste sous Linux ; seuls les appels au système sont derrière `#[cfg(windows)]`. Ce crate reste
 //! en Rust pur : la CI le vérifie pour les cibles MSVC sans compilateur C.
 
+// Les tests peuvent `expect` (lint `expect_used` du workspace). Dispense portée par chaque crate
+// (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
+#![cfg_attr(test, allow(clippy::expect_used))]
+
 #[cfg(windows)]
 mod acl;
 pub mod conpty;

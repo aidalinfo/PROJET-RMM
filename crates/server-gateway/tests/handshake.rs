@@ -1,7 +1,7 @@
 //! Poignée de main, enrôlement, refus, remplacement de session et détection de connexion morte,
 //! contre une vraie base (job `rust-db`).
 
-// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+// Crate de test : les tests peuvent `expect` (lint `expect_used` du workspace).
 #![allow(clippy::expect_used)]
 
 mod common;

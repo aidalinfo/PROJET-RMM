@@ -18,6 +18,9 @@
 //!
 //! Distributions supportées : voir `docs/exploitation/agent-linux.md`.
 
+// Les tests peuvent `expect` (lint `expect_used` du workspace). Dispense portée par chaque crate
+// (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
+#![cfg_attr(test, allow(clippy::expect_used))]
 #![cfg(target_os = "linux")]
 
 pub mod desktop;

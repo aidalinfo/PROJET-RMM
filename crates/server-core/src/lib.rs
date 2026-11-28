@@ -10,6 +10,10 @@
 //! Décisions : `docs/adr/0003-acces-base-de-donnees.md` (sqlx) et
 //! `docs/adr/0004-cloisonnement-multi-organisations.md` (base unique, filtrage applicatif).
 
+// Les tests peuvent `expect` (lint `expect_used` du workspace). Dispense portée par chaque crate
+// (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
+#![cfg_attr(test, allow(clippy::expect_used))]
+
 pub mod audit;
 pub mod authz;
 pub mod config;

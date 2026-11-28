@@ -19,6 +19,10 @@
 //! de mise à jour) sont enregistrés en base par la session elle-même, hors de tout verrou global,
 //! avant d'être diffusés aux abonnés du [`Hub`].
 
+// Les tests peuvent `expect` (lint `expect_used` du workspace). Dispense portée par chaque crate
+// (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
+#![cfg_attr(test, allow(clippy::expect_used))]
+
 mod config;
 mod gateway;
 mod handshake;

@@ -2,7 +2,7 @@
 //! inventaire, exécution de commande enregistrée en base, requête corrélée, hors ligne, coupure
 //! brutale de la passerelle puis retour de l'agent (lot 0, critères 3 et 7, côté serveur).
 
-// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+// Crate de test : les tests peuvent `expect` (lint `expect_used` du workspace).
 #![allow(clippy::expect_used)]
 #![cfg(target_os = "linux")]
 

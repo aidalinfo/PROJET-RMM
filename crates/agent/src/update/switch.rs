@@ -165,9 +165,7 @@ mod unix {
     }
 }
 
-// `cfg(test)` seul : clippy y reconnaît un module de test (`allow-expect-in-tests`).
-#[cfg(test)]
-#[cfg(unix)]
+#[cfg(all(test, unix))]
 mod tests {
     use std::sync::Arc;
 

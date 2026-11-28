@@ -30,6 +30,10 @@
 //!
 //! Usage côté navigateur : `README.md` de ce crate.
 
+// Les tests peuvent `expect` (lint `expect_used` du workspace). Dispense portée par chaque crate
+// (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
+#![cfg_attr(test, allow(clippy::expect_used))]
+
 mod config;
 mod files;
 mod leg;

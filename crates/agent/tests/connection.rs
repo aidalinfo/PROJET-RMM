@@ -1,7 +1,7 @@
 //! Connexion épinglée, enrôlement, reconnexion (CDC §4.3 mécanisme 1, S1, S3, S4 ; lot 0 critères
 //! 2 et 7).
 
-// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+// Crate de test : les tests peuvent `expect` (lint `expect_used` du workspace).
 #![allow(clippy::expect_used)]
 #![cfg(target_os = "linux")]
 

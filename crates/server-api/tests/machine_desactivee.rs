@@ -2,7 +2,7 @@
 //! passerelle, et les ordres qui lui seraient envoyés (terminal, bureau distant, journaux
 //! d'événements, Windows Update) sont refusés par `409 machine_disabled`, rien n'étant envoyé.
 
-// Crate de test : `allow-expect-in-tests` (clippy.toml) ne couvre pas ses fonctions utilitaires.
+// Crate de test : les tests peuvent `expect` (lint `expect_used` du workspace).
 #![allow(clippy::expect_used)]
 
 mod common;

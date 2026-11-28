@@ -15,6 +15,10 @@
 //!   agents (plan agent) ; jeton à durée courte lié à la cible, reprise (`Range`), débit global
 //!   limité ([`throttle::Throttle`]).
 
+// Les tests peuvent `expect` (lint `expect_used` du workspace). Dispense portée par chaque crate
+// (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
+#![cfg_attr(test, allow(clippy::expect_used))]
+
 pub mod campaigns;
 pub mod download;
 pub mod scheduler;
