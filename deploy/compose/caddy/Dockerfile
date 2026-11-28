@@ -39,6 +39,9 @@ COPY caddy/Caddyfile /etc/caddy/Caddyfile
 # l'hôte (linux/amd64 sur les runners), sans quoi ce RUN demanderait une émulation.
 FROM runtime AS check-caddy
 RUN caddy version && caddy list-modules | grep -E '^layer4\.handlers\.proxy$'
+# Chaque reverse_proxy (rmm-server:8080, console:3000) a un keepalive amont explicite (deux
+# `idle_timeout` dans la configuration adaptée), sous le délai d'inactivité de l'amont : valeurs
+# vérifiées par apps/console/tests/unit/caddyfile-keepalive.spec.ts, à chaque `seve test`.
 RUN set -eu; \
     RMM_CONSOLE_HOST=console.example.com RMM_AGENTS_HOST=agents.example.com \
     RMM_PROXY_ALLOWED_IPS="203.0.113.0/24 2001:db8::/32" \
@@ -51,6 +54,8 @@ RUN set -eu; \
       caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile --pretty > /tmp/caddy.json; \
     grep -q '"layer4"' /tmp/caddy.json; \
     grep -q 'tcp/rmm-server:8443' /tmp/caddy.json; \
+    [ "$(grep -c '"idle_timeout"' /tmp/caddy.json)" = 2 ] \
+      || { echo "keepalive amont absent d'un reverse_proxy" >&2; exit 1; }; \
     echo ok > /caddy-ok
 # Comportement réel du Caddyfile sur 127.0.0.1 (passage TCP des agents, routes, X-Forwarded-For, liste
 # d'IP) : voir test-proxy.sh. openssl et curl ne servent qu'à cet essai (pas dans l'image publiée).

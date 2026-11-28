@@ -56,12 +56,24 @@
 			# Le proxy POSE l'adresse du client (il écrase toute valeur envoyée par l'appelant) ;
 			# l'application ne lit cet en-tête que venant de ce proxy (RMM_TRUSTED_PROXIES).
 			header_up X-Forwarded-For {remote_host}
+			# L'écouteur opérateur ferme une connexion inactive au bout de 30 s (délai de lecture des
+			# en-têtes, OperatorLimits::header_read_timeout) ; Caddy garde les siennes 2 min par défaut.
+			# Une requête envoyée sur une connexion que le serveur ferme au même instant finirait en 502 :
+			# Caddy abandonne donc les connexions inactives AVANT le serveur.
+			transport http {
+				keepalive 20s
+			}
 		}
 	}
 
 	handle {
 		reverse_proxy {$RMM_CONSOLE_UPSTREAM:console:3000} {
 			header_up X-Forwarded-For {remote_host}
+			# Même course côté console : le serveur HTTP de Node (Nitro) ferme une connexion inactive au
+			# bout de 5 s (keepAliveTimeout par défaut) ; Caddy l'abandonne avant.
+			transport http {
+				keepalive 4s
+			}
 		}
 	}
 
