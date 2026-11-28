@@ -11,6 +11,9 @@ versions et ce qui reste à vérifier. Les clients utilisés sont dans [`tools/r
 - **Serveur** : pile `deploy/compose` en mode local (`docker-compose.local.yml`) sur le même Mac,
   console sur `console.rmm.localhost` avec le certificat interne de Caddy.
 - **Agent** : `rmm-agent.exe` **aarch64**, non signé (lot 8 reporté).
+- **Serveur Linux** (recette d'installation et de restauration) : VM **Debian 12 arm64** vierge
+  (QEMU HVF, même Mac), pile de production `docker-compose.yml` avec `RMM_DOMAIN=rmm.localhost`, agent
+  Linux `.deb` arm64 sur la VM elle-même.
 
 > **Une VM ARM ne valide pas x86_64.** Tout ce qui est marqué « vérifié sur VM » l'est pour
 > `aarch64-pc-windows-msvc`. La cible n°1 reste `x86_64-pc-windows-msvc` : chaque recette est à rejouer
@@ -32,11 +35,11 @@ ou pas encore construit).
 | 4 — Bureau distant | **vérifié sur VM** (en partie) | ouverture, bureau sécurisé, H.264 logiciel, injection sur l'écran de verrouillage, session rejointe ; **défauts D1 et D2** de la recette | latence, charge, multi-écrans, UAC, consentement `prompt`, navigateur réel : **x86_64 réelle exigée** | [lot4-bureau-distant.md](lot4-bureau-distant.md#résultats-sur-vm-arm64-2026-11-27) |
 | 5 — Paquets et correctifs | **vérifié sur VM** (en partie) | correctif Windows KB4052623 (critère 4) ; winget Notepad++ et MSI 7-Zip 26.00 (critère 1, une machine) | groupe de machines, critères 2, 3, 5, 6, `.exe` ; x86_64 | [lot5-vm-windows-arm64.md](lot5-vm-windows-arm64.md) |
 | 6 — Transfert de fichiers | non vérifié | — | lot non construit | — |
-| 7 — Amorçage en ligne de commande | testé en CI seulement | — | `docker compose run console-admin` jamais joué | — |
+| 7 — Amorçage en ligne de commande | **vérifié sur VM** (répétition) | installation complète selon `installation.md` sur une VM Debian 12 arm64 vierge, `bootstrap` par `console-admin` (6 éléments, rejoué sans création) | critère 4 et E7 : recette par un relecteur externe, sur un vrai domaine avec ACME | [installation-restauration-vm-linux.md](installation-restauration-vm-linux.md) |
 | 8 — Signature de code | reporté | — | agents non signés (CDC, lot 8 reporté) | — |
-| 9 — Agent Linux | testé en CI seulement | — | aucune recette consignée sur une machine Linux | — |
+| 9 — Agent Linux | **vérifié sur VM** (en partie) | `.deb` arm64 sur Debian 12 : installation, enrôlement, inventaire, commande `sh`, déploiement d'un `.deb`, reconnexion après restauration du serveur | terminal, transfert, bureau X11, `.rpm`, x86_64, autres distributions | [installation-restauration-vm-linux.md](installation-restauration-vm-linux.md) |
 | 10 — Agent macOS | testé en CI seulement | — | jamais exécuté sur un Mac | — |
-| 11 — Observabilité et exploitation | **vérifié en local** (en partie) | **B3** : restauration complète en 15 s sur pile vierge, VM reconnectée ; **E6** (CDC §7.3) : montée de version, agent reconnecté | métriques et journaux en exploitation ; restauration sur un serveur distinct | [sauvegarde-b3.md](sauvegarde-b3.md) |
+| 11 — Observabilité et exploitation | **vérifié en local** et **sur VM** (en partie) | **B3** : restauration complète en 15 s sur pile vierge, VM reconnectée (format 1) ; **B3 au format 2** (quatre archives) sur VM Linux : restauration en 14 s, agent reconnecté en 3 s, paquet restauré redéployé ; **E6** (CDC §7.3) : montée de version, agent reconnecté | métriques et journaux en exploitation ; restauration sur un second serveur avec changement de DNS ; migration du dépôt (sauvegarde.md § 11) | [sauvegarde-b3.md](sauvegarde-b3.md), [installation-restauration-vm-linux.md](installation-restauration-vm-linux.md) |
 | 12 — Facturation | testé en CI seulement | — | aucune recette consignée | — |
 
 Hors lots :
@@ -57,3 +60,6 @@ Hors lots :
 | `restaurer.sh` échouait sur une pile vierge (`docker compose config` exige `.env`) | B3 | corrigé (`cdbf297`) |
 | **D1** (recette lot 4) : `ping` du bureau distant sans `pong` | lot 4 | ouvert |
 | **D2** (recette lot 4) : `input_seq` par spectateur, « dernier appliqué » par session | lot 4 | ouvert |
+| **A** (recette VM Linux) : `deploy/compose/amorcage/` créé à root par Docker quand `console-admin` est lancé avant le `mkdir` (bind en syntaxe courte) | installation et restauration | doc corrigée ; `create_host_path: false` proposé |
+| **B** (recette VM Linux) : schéma des tables Better Auth dépendant de l'ordre de démarrage (`rmm` constaté, doc annonçait `public`) | installation | ouvert (hypothèse à confirmer) |
+| Douze écarts de documentation (Docker, dépôt privé, `seve` absent du serveur, `/etc/rmm`, comptes d'exécution, mot de passe généré non mis au coffre…) | installation et restauration | corrigés dans la doc |
