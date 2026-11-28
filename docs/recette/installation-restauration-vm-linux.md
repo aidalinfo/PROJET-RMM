@@ -131,16 +131,23 @@ après `down -v` et `rm .env` sur la même VM : code 0, agent reconnecté **13 s
   commande `console-admin`) ; correctif possible dans `deploy/compose/docker-compose.yml` : bind en
   syntaxe longue avec `bind: create_host_path: false`, pour qu'un dossier absent donne une erreur au lieu
   d'un dossier à root.
+  **Corrigé** (`af03015`) : c'est ce bind en syntaxe longue qui est livré. Non rejoué sur une VM.
 - **B. Schéma des tables Better Auth non déterministe (hypothèse).** `db:migrate` crée ses tables sans
   schéma explicite, donc dans le premier schéma du chemin de recherche du rôle `rmm` (`"$user", public`
   par défaut) : `rmm` si rmm-server a déjà créé ce schéma, `public` sinon. Les deux services démarrent
   en même temps (§ 6). Constaté : `rmm`. Sans effet sur la sauvegarde (`pg_dump` de toute la base), mais
   la documentation ne peut pas nommer le schéma avec certitude. À confirmer par le responsable de la
   console.
-  **Confirmé et corrigé** (ADR 0013) : les tables Better Auth sont désormais dans le schéma `auth`, fixé
-  par la console ; `db:migrate` y déplace celles d'une instance existante (`public` ou `rmm`).
+  **Confirmé et corrigé** (ADR 0013, `6013081`, puis `d81da9f`) : les tables Better Auth sont désormais
+  dans le schéma `auth`, fixé par la console ; `db:migrate` y déplace celles d'une instance existante
+  (`public` ou `rmm`), seulement si elles sont reconnues à leurs colonnes (`d81da9f`). Déplacement
+  vérifié sur un vrai volume, pile locale (images `6d4445d`, avant `d81da9f`) :
+  [retour-arriere-scm.md, 2e passe](retour-arriere-scm.md#2e-passe-après-355a3eb--succès-côté-serveur-seulement-après-la-bascule). Non rejoué sur une VM Linux.
 - **C. `restaurer.sh --materiel-seul --essai`** pourrait prendre par défaut l'image `rmm-server` du
   manifeste au lieu de `rmm-server:local` (écart 10).
+  **Corrigé** (`af03015`) : l'image inscrite au manifeste signé passe d'abord (référence, puis
+  identifiant), puis celle du `.env`, puis `rmm-server:local` ; testé en CI (`backup-scripts`), non
+  rejoué sur une VM.
 
 ## Limites : ce qui n'a pas été couvert
 
