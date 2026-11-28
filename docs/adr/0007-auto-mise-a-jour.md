@@ -1,8 +1,8 @@
 # ADR 0007 — Auto-mise à jour de l'agent avec retour arrière
 
 - **Statut** : accepté (côté agent) ; gardien vérifié sur VM Windows ARM64 (2026-11-28), recette sur
-  x86_64 réelle à jouer ; défaut serveur n° 1 corrigé (« Succès côté serveur »), à rejouer sur VM
-  (voir « Ce qui reste à prouver »)
+  x86_64 réelle à jouer ; défaut serveur n° 1 corrigé (« Succès côté serveur ») et vérifié sur VM
+  (2026-11-28, voir « Ce qui reste à prouver »)
 - **Date** : 2026-11-27 ; révisé le 2026-11-28 (gardien du retour arrière sous Windows : le cas
   résiduel est comblé ; succès côté serveur acquis seulement après la bascule)
 - **Exigences** : CDC §4.3 mécanisme 7, §7.1 S6, annexe C.5. Lot 8 (signature) reporté : agents non
@@ -287,8 +287,11 @@ unitaires du champ (`crates/protocol/src/handshake.rs`) et de la première écri
   échec de démarrage est **constatée** : 7000/7009 (1053), jamais 7031, aucune relance. Reste non
   exercée sur Windows réel : la terminaison d'un processus figé par le gardien (le SCM de cette build
   l'a terminé lui-même au bout de 30 s).
-- Côté serveur, le correctif du défaut n° 1 (« Succès côté serveur ») est à rejouer sur VM avec une
-  version N et une version de recette qui le contiennent toutes deux : pendant l'essai, la cible
-  reste `sent`/`verified` et la campagne `running` ; après le retour arrière par le gardien, cible
-  `rolled_back` et campagne `stopped` ; dans le cas C (succès), `succeeded` seulement après la
-  connexion du service relancé sur `rmm-agent-<version>.exe`.
+- Côté serveur, le correctif du défaut n° 1 (« Succès côté serveur ») est **vérifié sur VM** le
+  2026-11-28 (`docs/recette/retour-arriere-scm.md`, « 2e passe ») avec un serveur, une version N et
+  une version de recette construits sur `6d4445d` : pendant l'essai (`on_probation: true` dans la
+  poignée de main) et les 180 s du gardien, cible `verified`, campagne `running`,
+  `agent_version` = N ; après le retour arrière, cible `rolled_back` et campagne `stopped` (seuil) ;
+  en cas de succès, `succeeded` au passage du planificateur qui suit la connexion du service relancé
+  sur `rmm-agent-<version>.exe` (9 s après elle, 70 s après l'envoi). Reste non vérifié sur VM : la
+  fin en `failed` au bout de `lost_after` quand l'ancien agent ne rapporte rien (journal altéré).

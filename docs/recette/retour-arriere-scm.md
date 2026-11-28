@@ -2,7 +2,8 @@
 
 - **Statut** : **jouée le 2026-11-28** sur la VM ARM64, en aarch64 et en x86_64 émulé (voir « Résultats ») :
   les quatre cas passent sur les deux architectures ; **deux défauts** et des écarts de la procédure
-  consignés. Reste à rejouer sur une machine x86_64 réelle.
+  consignés, tous deux corrigés et **vérifiés sur VM** (le n° 1 par une 2e passe après `355a3eb`).
+  Reste à rejouer sur une machine x86_64 réelle.
 - **Mécanisme** : [ADR 0007](../adr/0007-auto-mise-a-jour.md), « Gardien du retour arrière (Windows) »
 - **Poste visé** : VM Windows 11 ARM64 (même VM que le [lot 0](lot0-vm-windows-arm64.md)), joué deux
   fois : binaire **aarch64** natif, puis binaire **x86_64** sous l'émulation x64 de Windows 11 ARM
@@ -142,8 +143,10 @@ Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control 
    importance, il l'ignorerait.)
 2. Publier `V` (si ce n'est déjà fait) et lancer une campagne vers `V` (§3).
 3. **Attendu, dans l'ordre :**
-   - campagne : `sent` → `downloading` → `verified` ; pendant l'essai, `rmm-agent-$V.exe run
-     --config …` tourne et écrit `logs\agent-probation.log` (connexion réussie) ;
+   - cible : `sent` → `downloading` → `verified` ; pendant l'essai, `rmm-agent-$V.exe run
+     --config …` tourne et écrit `logs\agent-probation.log` (connexion réussie, `on_probation: true`
+     dans le journal de `rmm-server`) ; la cible **reste `verified`**, la campagne `running` et
+     `agent_version` = N pendant l'essai et toute la surveillance du gardien (jamais `succeeded`) ;
    - **bascule** : `sc.exe qc rmm-agent` désigne `"C:\Program Files\rmm\rmm-agent-$V.exe" service` ;
      `sc.exe qc rmm-agent-recovery` existe : `"C:\Program Files\rmm\rmm-agent.exe" recover`,
      `AUTO_START`, `LocalSystem`, état `RUNNING` ; `update.json` en `"phase": "committed"`, `"boots": 0` ;
@@ -158,8 +161,8 @@ Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control 
    - **environ 180 s après la bascule** : `agent-recovery.log` montre « le nouvel agent ne donne aucun
      signe de vie : retour à l'ancien binaire », puis « ancien binaire remis, service relancé » ;
      `sc.exe qc rmm-agent` redevient `"C:\Program Files\rmm\rmm-agent.exe" service`, état `RUNNING` ;
-   - l'ancien agent redémarré rapporte le retour : campagne `rolled_back`, cause « le nouvel agent n'a
-     pas confirmé sa connexion après la bascule » ; `GET /api/v1/machines/$M` : `agent_version` = N ;
+   - l'ancien agent redémarré rapporte le retour : cible `rolled_back`, cause « le nouvel agent n'a
+     pas confirmé sa connexion après la bascule », campagne `stopped` (« seuil d'échecs dépassé ») ; `GET /api/v1/machines/$M` : `agent_version` = N ;
    - **nettoyage** : `sc.exe qc rmm-agent-recovery` → `FAILED 1060` (gardien désenregistré),
      `update.json` absent, `C:\Program Files\rmm\` ne contient plus que `rmm-agent.exe` (si le fichier
      du candidat était encore verrouillé, il disparaît au démarrage suivant de l'agent).
@@ -176,13 +179,14 @@ Même déroulé avec `RMM_RECETTE_SCM=hang` et une nouvelle campagne vers `V`. *
 - vers 180 s : restauration par le gardien ; `agent-recovery.log` montre en plus « processus du
   binaire remplacé terminé » (le processus figé est terminé), puis le service repart sur
   `rmm-agent.exe` ; plus aucun processus `rmm-agent-$V.exe` ;
-- campagne `rolled_back`, gardien désenregistré, répertoire propre, comme au cas A.
+- cible `rolled_back`, campagne `stopped`, gardien désenregistré, répertoire propre, comme au cas A.
 
 ## 6. Cas C — mise à jour réussie : le gardien disparaît
 
 Sans variable `Environment`, lancer une campagne vers `V` (le binaire de recette démarre
 normalement sans la variable). **Attendu** : bascule, gardien `RUNNING` pendant quelques
-secondes, puis, à la première connexion du nouvel agent : campagne `succeeded`, `sc.exe qc
+secondes, puis, à la première connexion du nouvel agent (`on_probation: false`) : cible `succeeded`
+et campagne `completed` au passage suivant du planificateur (≤ 10 s), jamais avant, `sc.exe qc
 rmm-agent-recovery` → `FAILED 1060`, `update.json` absent, `C:\Program Files\rmm\` ne contient plus que
 `rmm-agent-$V.exe` (l'ancien binaire, image du gardien, est supprimé **après** l'arrêt du
 gardien). `sc.exe qfailure rmm-agent` : toujours RESTART 5000 / 30000 / 60000 (réécrites à la bascule).
@@ -267,8 +271,8 @@ au cas A.
 
 ### Défauts trouvés
 
-1. **Serveur : succès déclaré pendant la période d'essai** (**corrigé** par `355a3eb`, à rejouer
-   sur VM : voir plus bas). Le candidat lancé en mode `run`
+1. **Serveur : succès déclaré pendant la période d'essai** (**corrigé** par `355a3eb`, **vérifié sur
+   VM** le 2026-11-28 : voir « 2e passe »). Le candidat lancé en mode `run`
    se connecte avec la version `V` : la machine passe en `agent_version = V`, le planificateur clôt la
    cible en `succeeded` et la campagne en `completed` **~10 s après l'envoi** (`finished_at` de cet
    instant), alors que la bascule n'est pas encore jugée. Le `rolled_back` rapporté ~3 min plus tard
@@ -284,11 +288,13 @@ au cas A.
    le candidat en essai annonce `on_probation` dans sa poignée de main ; la passerelle ne tient
    alors pas sa version pour installée, et le succès n'est constaté qu'à la connexion de l'agent
    relancé par le SCM après la bascule. Un échec rapporté sur une campagne déjà `completed` fait
-   jouer le seuil (campagne `stopped`, cause « … échec rapporté tardivement »). **À rejouer** avec
-   une version N et une version de recette construites après `355a3eb` : cas A ou B → la cible
-   reste `sent`/`verified` et la campagne `running` pendant l'essai et la surveillance du
-   gardien, puis cible `rolled_back` et campagne `stopped` ; cas C → `succeeded` seulement après
-   la connexion de `rmm-agent-<version>.exe` lancé par le SCM. Limite : une version de recette
+   jouer le seuil (campagne `stopped`, cause « … échec rapporté tardivement »). **Vérification**
+   (2e passe, serveur, N et `V` construits sur `main` `6d4445d`) : en A et B (aarch64) et en A
+   (x86_64 émulé), la cible reste `verified`, la campagne `running` et `agent_version` = N pendant
+   l'essai et les 180 s du gardien, puis cible `rolled_back` et campagne `stopped` (« seuil
+   d'échecs dépassé ») à la seconde du rapport de l'ancien agent ; en C, `succeeded` seulement
+   9 s après la connexion de `rmm-agent-<version>.exe` relancé par le SCM (70 s après l'envoi en
+   aarch64, 40 s en x86_64, contre ~10 s avant le correctif). Limite : une version de recette
    antérieure au correctif n'annonce pas son essai (ancien comportement, rattrapé seulement par le
    retour arrière tardif).
 2. **Agent Windows : `uninstall` depuis le binaire installé, puis réinstallation → binaire réinstallé
@@ -323,8 +329,9 @@ au cas A.
 
 ### Écarts avec la procédure
 
-- Campagne : la cible passe par `succeeded` pendant ~3 min avant `rolled_back` (défaut n° 1) ; la
-  campagne finit `completed` avec `rolled_back: 1`, jamais à l'état `rolled_back`.
+- Campagne (1re passe) : la cible passe par `succeeded` pendant ~3 min avant `rolled_back` (défaut
+  n° 1) ; la campagne finit `completed` avec `rolled_back: 1`, jamais à l'état `rolled_back`. Depuis
+  `355a3eb` (2e passe) : cible `verified` jusqu'au retour arrière, campagne `stopped` par le seuil.
 - Cas B : processus figé terminé par le SCM, pas par le gardien (voir plus haut).
 - Cas C : le gardien reste `RUNNING` jusqu'à la relance par le SCM (5, 30 ou 60 s selon le compteur
   d'échecs), pas « quelques secondes ».
@@ -342,3 +349,72 @@ au cas A.
 État final de la VM : agent N aarch64 (`1ae64384…`) installé, service `RUNNING`, machine `online` en
 `0.1.0` / `aarch64` dans la console, pas de valeur `Environment`, gardien absent (1060), ni
 `update.json` ni suppression différée en attente.
+
+### 2e passe (après `355a3eb`) : succès côté serveur seulement après la bascule
+
+Objet : vérifier sur la VM le correctif du **défaut n° 1** (« Succès côté serveur », ADR 0007) avec un
+serveur, une version N et une version de recette qui le contiennent tous.
+
+- **Date** : 2026-11-28, de 16:51 à 17:15 (heure locale de la VM, UTC+1). Même poste, même machine
+  `53a2aaad-b020-41eb-961c-ed2c01d2498a` (identité gardée à chaque réinstallation).
+- **Constructions** (Sève, `workflow_dispatch` sur `main` `6d4445d`, descendant de `355a3eb`) : images
+  `r_aqylffgjg7snor0s`, agent livré `r_8q2gh1wmeca4ibyy`, agent de recette `r_d7mgf072lmyzbcgl`
+  (~15 min, sans file d'attente).
+- **Serveur** : pile `deploy/compose` locale passée de `rmm-*:dcb2aa61eb9a` à `rmm-*:6d4445d39ac2`
+  (`docker compose up -d` sur le volume existant). Ce redémarrage a joué pour la première fois sur un
+  vrai volume le **déplacement des tables Better Auth vers le schéma `auth`** : `console-migrate` a
+  journalisé « table … déplacée de rmm vers auth » pour 11 tables (`account`, `billingEvent`,
+  `invitation`, `jwks`, `member`, `organization`, `session`, `subscription`, `twoFactor`, `user`,
+  `verification`), puis « schéma auth, 0 table(s) créée(s), 0 table(s) complétée(s), 11 table(s)
+  déplacée(s) », code 0. Nombre de lignes identique avant et après (`user` 4, `session` 20,
+  `account` 4, `jwks` 1, `organization` 2, `member` 6, `verification` 0) ; schéma `rmm` : 33 → 22
+  tables. Console en 200, `./api.sh login` → 200 (sessions existantes conservées), API de
+  `rmm-server` joignable avec le JWT signé par la clé `jwks` déplacée.
+- **Version N** : `0.1.0`, run `r_8q2gh1wmeca4ibyy`, sha256 aarch64 `d7d8ed55…fba43114`, x86_64
+  `de9757a6…c5c64626` (manifeste et recalcul identiques). Sa poignée de main hors essai :
+  `on_probation: false` (journal de `rmm-server`, « session d'agent établie »).
+- **Version de recette `V`** : `0.1.1-recette.20261128153934`, run `r_d7mgf072lmyzbcgl`, sha256 aarch64
+  `2c22f214…9e3f9a1`, x86_64 `24b85e9b…8d30a200`, identiques à l'empreinte calculée par le serveur à la
+  publication (releases `12cc5aa5…` et `1f96b063…`, **retirées** après la recette).
+- **Mesures** : instants serveur = journal de `rmm-server` (UTC) ; instants agent = `agent*.log` (UTC) ;
+  relevés toutes les ~3 s de la campagne (`GET /api/v1/agent-update-campaigns/<id>` : statut, cible,
+  `current_version`), de la machine (`GET /api/v1/machines/$M` : `status`, `agent_version`) et de la VM
+  (`obs.ps1`). « Envoi » = « mise à jour d'agent envoyée » (passage du planificateur suivant la
+  création de la campagne).
+
+| Cas | Campagne | Chronologie (UTC) | Résultat |
+|---|---|---|---|
+| A aarch64 (`exit`) | `f646e960` | envoi 15:51:50.80 ; `verified` 15:51:51.07 ; session d'essai `on_probation: true` 15:51:51.68 → 15:51:51.84 ; bascule 15:51:52.04 ; `V` lancé par le SCM et sorti 15:51:57.10 (7000 + 7009, aucun 7031) ; **de 15:52:00 à 15:54:42 : cible `verified`, campagne `running`, machine `offline`, `agent_version` = 0.1.0** (45 relevés, puis deux relevés manqués, voir plus bas) ; restauration par le gardien 15:54:52.93 (**180,9 s**) ; ancien agent connecté 15:54:53.07 ; `RolledBack` 15:54:53.08 ; campagne **`stopped`** 15:54:53.09, « seuil d'échecs dépassé : 1 échec(s) sur 1 machine(s) terminée(s) (seuil 20 %) » | **OK** : jamais `succeeded` ; cible `rolled_back` (« le nouvel agent n'a pas confirmé sa connexion après la bascule »), `agent_version` = 0.1.0, gardien 1060, `update.json` absent, `rmm-agent.exe` seul |
+| B aarch64 (`hang`) | `8a8d8bb4` | envoi 15:59:10.88 ; `verified` 15:59:11.15 ; essai `on_probation: true` 15:59:11.83 ; bascule 15:59:12.20 ; `V` lancé par le SCM 15:59:42.27 (30 s, 2ᵉ échec du compteur), « attente sans fin » ; `START_PENDING` de 15:59:44 à 16:00:11, 7000 + 7009 (30000 ms) à 16:00:12, processus `V` disparu à 16:00:14 (terminé par le SCM, comme en 1re passe) ; **de 15:59:11 à 16:02:10 : cible `verified`, campagne `running`, `agent_version` = 0.1.0** (68 relevés) ; restauration 16:02:12.96 (**180,8 s**) ; `RolledBack` 16:02:13.09 ; campagne **`stopped`** 16:02:13.10 (même cause) | **OK**, mêmes constats qu'en A |
+| C aarch64 (succès) | `7ef2915a` | envoi 16:04:40.93 ; `verified` 16:04:41.19 ; essai `on_probation: true` 16:04:41.33 → 16:04:41.50 ; bascule 16:04:41.71 ; **de 16:04:42 à 16:05:41 : cible `verified`, campagne `running`, `agent_version` = 0.1.0** ; `V` lancé par le SCM 16:05:41.73 (60 s, 3ᵉ échec du compteur) et connecté **`on_probation: false`** à 16:05:41.79 ; gardien arrêté 16:05:41.76, désenregistré 16:05:42.26, « mise à jour confirmée » 16:05:42.27 ; `agent_version` = `V` relevée dès 16:05:44 (cible encore `verified`) ; **`succeeded` et campagne `completed` à 16:05:50.94** (passage suivant du planificateur) | **OK** : succès **70,0 s après l'envoi**, 69,2 s après la bascule, **9,1 s après la connexion de `rmm-agent-V.exe` relancé par le SCM** (avant le correctif : ~10 s après l'envoi, pendant l'essai) ; `rmm-agent-V.exe` seul, `qfailure` intact |
+| A x86_64 émulé (`exit`) | `c6348914` | envoi 16:07:50.96 ; `verified` 16:07:51.25 ; essai démarré 16:08:00.05 (8,8 s après la vérification, sans doute le premier lancement de ce binaire x64 sous émulation : 0,3 s en C x86_64 ; cause non vérifiée), session `on_probation: true` 16:08:00.20 ; bascule 16:08:00.53 ; `V` sorti 16:08:05.58 (7000 + 7009) ; **cible `verified`, campagne `running`, `agent_version` = 0.1.0 de 16:07:53 à 16:11:00** (71 relevés) ; restauration 16:11:01.38 (**180,8 s**) ; `RolledBack` 16:11:01.54 ; campagne **`stopped`** 16:11:01.55 | **OK** |
+| C x86_64 émulé (succès) | `ce661e6d` | envoi 16:13:11.03 ; essai `on_probation: true` 16:13:11.60 ; bascule 16:13:11.94 ; `V` relancé par le SCM à 30 s et connecté `on_probation: false` 16:13:42.20 ; gardien désenregistré 16:13:42.67 ; **`succeeded` / `completed` 16:13:51.04** | **OK** : 40,0 s après l'envoi, 39,1 s après la bascule, 8,8 s après la connexion du service relancé |
+
+Constats :
+
+- **Défaut n° 1 corrigé sur VM.** Sur les cinq campagnes, la cible n'est jamais passée par
+  `succeeded` avant la connexion d'un agent hors essai, et `machines.agent_version` est restée la
+  version installée pendant tout l'essai et toute la surveillance du gardien. Sur un retour arrière,
+  la campagne passe `stopped` par le seuil d'arrêt (et non `completed` avec `rolled_back: 1` comme en
+  1re passe) : un lot suivant ne partirait pas.
+- La session d'essai dure 90 à 170 ms (connexion, témoin, fin) : la machine apparaît `online` puis
+  `offline` pendant la surveillance du gardien, ce qui est exact (aucun agent connecté).
+- Le délai entre la connexion de l'agent relancé et `succeeded` (8,8 à 9,1 s) est celui du passage du
+  planificateur (`tick_secs` = 10) : la cible reste `verified` alors que `agent_version` vaut déjà `V`.
+- Le compteur des actions de récupération du SCM s'accumule comme en 1re passe : relance de `V` à
+  5 s (A), 30 s (B), 60 s (C) en aarch64 ; remis à zéro par la réinstallation de N x86_64 (5 s en A,
+  30 s en C).
+- Relevé : `tools/recette/api.sh` demande un jeton à `/api/auth/token` à chaque appel ; à deux appels
+  toutes les ~3 s, le limiteur de Better Auth répond **429** (relevés manqués en A, à 15:54:46 et
+  15:54:50 ; le journal de `rmm-server` couvre l'intervalle). Le relevé a ensuite réutilisé un même
+  jeton. En A aussi, les relevés serveur de 15:51:44 à 15:51:56 (essai compris) sont perdus par une
+  erreur du script de relevé ; le journal de `rmm-server` et `updated_at` de la cible (resté à
+  15:51:51.07, passage à `verified`, jusqu'au retour arrière) montrent qu'elle n'a pas changé d'état entre-temps. Une interrogation toutes les 10 s (§ 3) n'est pas concernée.
+- Non joué dans cette passe : B en x86_64, D, désinstallation pendant la surveillance, journal altéré
+  (inchangés côté agent ; le cas « journal altéré » aboutirait désormais à `failed` au bout de
+  `lost_after`, ADR 0007, non vérifié sur VM).
+
+État final de la VM (17:15) : agent N aarch64 (`d7d8ed55…`) réinstallé, service `RUNNING`, machine
+`online` en `0.1.0` / `aarch64` dans la console, pas de valeur `Environment`, gardien absent (1060),
+ni `update.json` ni suppression différée en attente ; versions `V` retirées (`retired_at`
+16:15:07Z).
