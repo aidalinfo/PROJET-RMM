@@ -45,11 +45,21 @@ impl fmt::Debug for Database {
 impl Database {
     /// Ouvre le pool, crée le schéma `rmm` s'il manque et applique les migrations en attente.
     pub async fn connect(config: &DatabaseConfig) -> Result<Self> {
+        let options = connect_options(config)?;
+        Self::connect_with(config.max_connections(), options).await
+    }
+
+    /// [`Database::connect`] avec des options de connexion données (un test y fait passer le pool,
+    /// garde compris, par un relais TCP).
+    pub(crate) async fn connect_with(
+        max_connections: u32,
+        options: PgConnectOptions,
+    ) -> Result<Self> {
         let pool = PgPoolOptions::new()
-            .max_connections(config.max_connections())
+            .max_connections(max_connections)
             .acquire_timeout(Duration::from_secs(10))
             .after_release(|conn, _meta| Box::pin(rollback_leaked_transaction(conn)))
-            .connect_with(connect_options(config)?)
+            .connect_with(options)
             .await?;
         let db = Self { pool };
         db.migrate().await?;

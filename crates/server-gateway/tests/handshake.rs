@@ -389,15 +389,30 @@ async fn une_nouvelle_connexion_remplace_l_ancienne_session() {
         ServerMessage::CancelCommand { job_id }
     );
 
+    // La nouvelle session répond désormais aux battements : sans réponse, la passerelle la tenait
+    // pour morte au bout de trois battements (3 s) et la machine passait, à raison, hors ligne
+    // quand le runner était lent.
+    let second = tokio::spawn(keep_alive(second));
+
     // Une seule machine, toujours en ligne en base après la fin de l'ancienne session.
     let machines = db
         .list_machines(&scope, &MachineFilter::default(), PageRequest::first(50))
         .await
         .expect("machines");
     assert_eq!(machines.items.len(), 1);
+    // Fenêtre laissée à l'ancienne session pour finir (un « hors ligne » de sa part viendrait après
+    // la fermeture vue par l'agent) ; l'écriture « en ligne » de la nouvelle session, asynchrone,
+    // est ensuite attendue au lieu d'être supposée faite.
     tokio::time::sleep(Duration::from_millis(500)).await;
-    let machine = machine_of(&db, agent.agent_id()).await;
-    assert_eq!(machine.status, MachineStatus::Online);
+    let (db_ref, agent_id) = (&db, agent.agent_id());
+    eventually("machine en ligne en base", move || async move {
+        machine_of(db_ref, agent_id).await.status == MachineStatus::Online
+    })
+    .await;
+    assert!(
+        gateway.hub.is_online(&agent.agent_id()) && !second.is_finished(),
+        "la nouvelle session est restée ouverte"
+    );
     gateway.stop().await;
 }
 

@@ -2,13 +2,17 @@
 //! (`cargo test -p rmm-server-core -- --ignored`) ; voir `tests/common/mod.rs`.
 
 use std::future::Future;
+use std::net::SocketAddr;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 use std::time::Instant;
 
-use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{Connection, PgConnection, PgPool};
 use time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::watch;
 use uuid::Uuid;
 
 use crate::repo::enrollment::NewEnrollmentToken;
@@ -247,33 +251,122 @@ async fn s11_le_jeton_est_stocke_hache() {
     assert!(audit_text.iter().all(|d| !d.contains(secret.expose())));
 }
 
-/// Abandonne un `begin()` à point nommé : `BEGIN` est parti vers le serveur, sa réponse n'est pas
-/// encore lue (une seule scrutation, puis la future est lâchée, comme un gestionnaire HTTP annulé).
-/// La connexion est ensuite rendue au pool. Rend l'identifiant du processus serveur de la connexion.
-async fn abandon_begin_after_send(pool: &PgPool) -> i32 {
-    for _ in 0..20 {
-        let mut conn = pool.acquire().await.expect("connexion");
-        let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
-            .fetch_one(&mut *conn)
+/// Relais TCP entre un pool et PostgreSQL, capable de retenir les réponses du serveur. Il rend
+/// déterministe la fenêtre « `BEGIN` parti vers le serveur, réponse pas encore lue » : sans lui, la
+/// réponse pouvait arriver avant la fin de l'unique scrutation (runner chargé : le processus
+/// serveur réveillé par l'envoi passe devant le fil du test), et le scénario n'était pas reproduit.
+struct HoldingProxy {
+    addr: SocketAddr,
+    hold: watch::Sender<bool>,
+}
+
+impl HoldingProxy {
+    async fn start(upstream: &PgConnectOptions) -> Self {
+        let upstream = (upstream.get_host().to_owned(), upstream.get_port());
+        let listener = TcpListener::bind("127.0.0.1:0")
             .await
-            .expect("pid");
-        let pending = {
-            let mut begin = pin!(conn.begin());
-            let mut cx = Context::from_waker(Waker::noop());
-            matches!(begin.as_mut().poll(&mut cx), Poll::Pending)
-        };
-        if pending {
-            return pid;
-        }
-        // Réponse déjà là : la transaction a été comptée puis annulée normalement ; on recommence.
+            .expect("écoute du relais");
+        let addr = listener.local_addr().expect("adresse du relais");
+        let (hold, held) = watch::channel(false);
+        tokio::spawn(async move {
+            while let Ok((client, _)) = listener.accept().await {
+                let server = TcpStream::connect((upstream.0.as_str(), upstream.1))
+                    .await
+                    .expect("connexion du relais à PostgreSQL");
+                let (mut client_read, mut client_write) = client.into_split();
+                let (mut server_read, mut server_write) = server.into_split();
+                // Client vers serveur : sans retenue.
+                tokio::spawn(async move {
+                    if let Err(error) = tokio::io::copy(&mut client_read, &mut server_write).await {
+                        eprintln!("relais client → serveur interrompu : {error}");
+                    }
+                });
+                // Serveur vers client : chaque lecture attend que les réponses ne soient plus
+                // retenues.
+                let mut held = held.clone();
+                tokio::spawn(async move {
+                    let mut buffer = vec![0u8; 16 * 1024];
+                    loop {
+                        let read = match server_read.read(&mut buffer).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(read) => read,
+                        };
+                        if held.wait_for(|held| !*held).await.is_err() {
+                            return;
+                        }
+                        if client_write.write_all(&buffer[..read]).await.is_err() {
+                            return;
+                        }
+                    }
+                });
+            }
+        });
+        Self { addr, hold }
     }
-    panic!("BEGIN a toujours reçu sa réponse dès la première scrutation : scénario non reproduit");
+
+    /// Options de connexion qui passent par le relais.
+    fn options(&self, upstream: PgConnectOptions) -> PgConnectOptions {
+        upstream
+            .host(&self.addr.ip().to_string())
+            .port(self.addr.port())
+    }
+}
+
+/// Pool d'une seule connexion passant par un relais : avec le garde de [`Database::connect`]
+/// (`guarded`), ou le pool par défaut de sqlx.
+async fn proxied_database(guarded: bool) -> (Database, HoldingProxy) {
+    // Schéma et migrations, par le chemin normal.
+    database_with(1).await;
+    let config = DatabaseConfig::new(database_url(), 1).expect("DATABASE_URL valide");
+    let upstream = crate::db::connect_options(&config).expect("options");
+    let proxy = HoldingProxy::start(&upstream).await;
+    let options = proxy.options(upstream);
+    let db = if guarded {
+        Database::connect_with(1, options)
+            .await
+            .expect("pool avec garde")
+    } else {
+        let pool = PgPoolOptions::new()
+            .max_connections(1)
+            .connect_with(options)
+            .await
+            .expect("pool sans garde");
+        Database::from_pool(pool)
+    };
+    (db, proxy)
+}
+
+/// Abandonne un `begin()` à point nommé : `BEGIN` est parti vers le serveur, sa réponse est retenue
+/// par le relais (une seule scrutation, puis la future est lâchée, comme un gestionnaire HTTP
+/// annulé). La connexion est ensuite rendue au pool. Rend l'identifiant du processus serveur de la
+/// connexion.
+async fn abandon_begin_after_send(pool: &PgPool, proxy: &HoldingProxy) -> i32 {
+    let mut conn = pool.acquire().await.expect("connexion");
+    let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *conn)
+        .await
+        .expect("pid");
+    proxy.hold.send_replace(true);
+    let pending = {
+        let mut begin = pin!(conn.begin());
+        let mut cx = Context::from_waker(Waker::noop());
+        matches!(begin.as_mut().poll(&mut cx), Poll::Pending)
+    };
+    // Réponses relâchées avant le retour au pool : le garde, puis l'acquisition suivante, les
+    // lisent.
+    proxy.hold.send_replace(false);
+    assert!(
+        pending,
+        "réponse à BEGIN retenue : la scrutation reste en attente"
+    );
+    drop(conn);
+    pid
 }
 
 /// Après un `begin()` abandonné : état de la connexion vu par le serveur (`pg_stat_activity`), et
 /// visibilité, depuis une autre connexion, d'une écriture faite ensuite par le pool.
-async fn after_abandoned_begin(db: &Database) -> (String, bool) {
-    let pid = abandon_begin_after_send(db.pool()).await;
+async fn after_abandoned_begin(db: &Database, proxy: &HoldingProxy) -> (String, bool) {
+    let pid = abandon_begin_after_send(db.pool(), proxy).await;
     // Pool d'une connexion : l'acquisition attend que la connexion soit rendue (garde compris).
     let held = db.pool().acquire().await.expect("connexion reprise");
     let mut observer = PgConnection::connect(&database_url())
@@ -303,8 +396,8 @@ async fn after_abandoned_begin(db: &Database) -> (String, bool) {
 async fn sans_garde_un_begin_abandonne_laisse_la_connexion_en_transaction() {
     // Reproduit le défaut de sqlx 0.8 que corrige le garde du pool : ce test échoue le jour où
     // sqlx annule lui-même un `begin()` abandonné (le garde devient alors superflu).
-    let db = unguarded_database().await;
-    let (state, visible) = after_abandoned_begin(&db).await;
+    let (db, proxy) = proxied_database(false).await;
+    let (state, visible) = after_abandoned_begin(&db, &proxy).await;
     assert_eq!(state, "idle in transaction");
     assert!(
         !visible,
@@ -315,8 +408,8 @@ async fn sans_garde_un_begin_abandonne_laisse_la_connexion_en_transaction() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
 async fn le_pool_annule_la_transaction_d_un_begin_abandonne() {
-    let db = database_with(1).await;
-    let (state, visible) = after_abandoned_begin(&db).await;
+    let (db, proxy) = proxied_database(true).await;
+    let (state, visible) = after_abandoned_begin(&db, &proxy).await;
     assert_eq!(state, "idle");
     assert!(visible, "l'écriture suivante doit être validée");
 }

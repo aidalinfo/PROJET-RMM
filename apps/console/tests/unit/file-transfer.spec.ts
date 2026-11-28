@@ -77,6 +77,28 @@ async function settle() {
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0))
 }
 
+/** Attend une condition (envoi par morceaux asynchrones : le nombre de tours dépend de la charge). */
+async function until(condition: () => boolean, what: string) {
+  const start = Date.now()
+  while (!condition()) {
+    if (Date.now() - start > 2000) throw new Error(`attente dépassée : ${what}`)
+    await new Promise((r) => setTimeout(r, 1))
+  }
+}
+
+/** Nombre d'octets de données envoyés sur une jambe. */
+const sentLength = (socket: FakeSocket) => socket.sent.reduce((n, s) => (typeof s !== 'string' && s[0] === 0 ? n + s.length - 1 : n), 0)
+
+/**
+ * Contenus de centaines de Ko comparés par taille et empreinte : `toEqual` sur un `Uint8Array` compare
+ * élément par élément (et un échec formate un diff de chaque octet), ce qui coûtait des secondes sur un
+ * runner chargé et faisait dépasser le délai de 5 s du test.
+ */
+const same = (actual: Uint8Array, expected: Uint8Array) => {
+  expect(actual.length).toBe(expected.length)
+  expect(hex(actual)).toBe(hex(expected))
+}
+
 /** Octets de données envoyés sur une jambe (trames 0). */
 function sentData(socket: FakeSocket): Uint8Array {
   const parts = socket.sent.filter((s): s is Uint8Array => typeof s !== 'string' && s[0] === 0).map((s) => s.subarray(1))
@@ -157,8 +179,8 @@ describe('envoi vers le poste', () => {
     socket.open()
     expect(JSON.parse(socket.texts()[0] as string)).toMatchObject({ role: 'viewer', token: 'jeton-1' })
     socket.receive(control({ type: 'ready', offset: 0, size: 700_000 }))
-    await settle()
-    expect(sentData(socket)).toEqual(bytes)
+    await until(() => sentLength(socket) >= 700_000, 'fichier entier envoyé')
+    same(sentData(socket), bytes)
     socket.receive(control({ type: 'done', path: 'C:\\Temp\\a.bin', digest: { size: 700_000, sha256: hex(bytes) } }))
     expect(await result).toEqual({ ok: true, path: 'C:\\Temp\\a.bin', sha256: hex(bytes) })
     expect(progress).toContain('hashing')
@@ -178,8 +200,8 @@ describe('envoi vers le poste', () => {
     expect(posted[1]?.body).toMatchObject({ transfer_id: posted[0]?.body.transfer_id, resume_from: 600_000, sha256: hex(bytes) })
     second.open()
     second.receive(control({ type: 'ready', offset: 262_144, size: 600_000 }))
-    await settle()
-    expect(sentData(second)).toEqual(bytes.subarray(262_144))
+    await until(() => sentLength(second) >= 600_000 - 262_144, 'reste du fichier envoyé')
+    same(sentData(second), bytes.subarray(262_144))
     second.receive(control({ type: 'failed', error: { code: 'integrity', message: 'x' } }))
     expect(await result).toEqual({ ok: false, key: 'integrity', canonical: null })
   })
@@ -218,7 +240,7 @@ describe('récupération depuis le poste', () => {
     second.receive(control({ type: 'done', path: '/var/log/syslog', digest: { size: 500_000, sha256: hex(bytes) } }))
     const done = await result
     expect(done.ok).toBe(true)
-    if (done.ok) expect(new Uint8Array(await done.blob.arrayBuffer())).toEqual(bytes)
+    if (done.ok) same(new Uint8Array(await done.blob.arrayBuffer()), bytes)
   })
 
   it('empreinte différente : refusée', async () => {

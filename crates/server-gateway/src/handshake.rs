@@ -5,7 +5,9 @@
 //! 3. `AgentAuth` : la signature de l'agent est vérifiée sur la transcription construite avec notre
 //!    empreinte (un intermédiaire TLS la fait échouer) ; puis l'agent est reconnu par
 //!    `lookup_agent`, ou enrôlé par son jeton ;
-//! 4. `ServerAuth` : signature du serveur, ou refus.
+//! 4. `ServerAuth` : signature du serveur, ou refus. Le refus part d'ici ; l'acceptation est
+//!    préparée ici mais envoyée par la session une fois inscrite au registre
+//!    ([`Admitted::accepted`]) : un agent qui se sait accepté est déjà joignable par les ordres.
 //!
 //! Les refus ne disent que le motif grossier du protocole ([`RejectReason`]) ; le détail va au
 //! journal du serveur, avec l'IP source. `AgentAuth` porte le jeton d'enrôlement : il n'est jamais
@@ -37,6 +39,10 @@ pub(crate) struct Admitted {
     pub(crate) agent_id: AgentId,
     pub(crate) session: AgentSession,
     pub(crate) info: AgentInfo,
+    /// `ServerAuth::Accepted` encodé, que la session envoie **après** son inscription au registre.
+    /// Envoyé avant, il laissait une fenêtre où l'agent se croyait connecté alors que la
+    /// passerelle le disait hors ligne (`machine_offline`) et ne pouvait lui remettre aucun ordre.
+    pub(crate) accepted: String,
 }
 
 /// Échec d'une poignée de main.
@@ -67,7 +73,7 @@ pub(crate) struct HandshakeContext<'a> {
 }
 
 /// Joue la poignée de main sur un WebSocket ouvert. Un refus est envoyé à l'agent avant de rendre
-/// [`HandshakeFailure::Rejected`].
+/// [`HandshakeFailure::Rejected`] ; l'acceptation est rendue, pas envoyée ([`Admitted::accepted`]).
 pub(crate) async fn perform<S>(
     ws: &mut WebSocketStream<S>,
     ctx: &HandshakeContext<'_>,
@@ -140,20 +146,17 @@ where
         Ok(session) => session,
         Err(reason) => return reject(ws, reason).await,
     };
-    send(
-        ws,
-        &ServerAuth::Accepted {
-            agent_id,
-            server_public_key: ctx.identity.server_public_key(),
-            signature: transcript.sign_as_server(ctx.identity.signing_key()),
-            heartbeat_secs: ctx.heartbeat_secs,
-        },
-    )
-    .await?;
+    let accepted = codec::encode(&ServerAuth::Accepted {
+        agent_id,
+        server_public_key: ctx.identity.server_public_key(),
+        signature: transcript.sign_as_server(ctx.identity.signing_key()),
+        heartbeat_secs: ctx.heartbeat_secs,
+    })?;
     Ok(Admitted {
         agent_id,
         session,
         info,
+        accepted,
     })
 }
 

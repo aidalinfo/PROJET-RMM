@@ -245,6 +245,7 @@ where
         agent_id,
         session,
         info,
+        accepted,
     } = admitted;
     let session = Session {
         ctx,
@@ -260,6 +261,13 @@ where
         registration,
         released: false,
     };
+    // L'acceptation part seulement maintenant : un agent qui se sait accepté est déjà inscrit au
+    // registre, donc en ligne pour l'API et joignable par les ordres.
+    if let Err(end) = send_text(&mut ws, accepted).await {
+        tracing::info!(agent_id = %agent_id, ?end, "acceptation non remise : session abandonnée");
+        session.finish(&mut guard, &end).await;
+        return;
+    }
     let version = agent_version_label(&ctx.db, &info.agent_version).await;
     let connected = ConnectedGauge::new(info.os, &version);
     tracing::info!(
@@ -308,21 +316,28 @@ where
     metrics::AGENT_SESSIONS_CLOSED.inc(&[end.label()]);
     drop(connected);
 
-    if guard.release() {
-        session.set_status(MachineStatus::Offline, None).await;
-        // Une nouvelle session a pu s'inscrire et écrire « en ligne » avant notre « hors ligne » :
-        // on rétablit l'état qu'elle a écrit.
-        if ctx.hub.is_online(&agent_id) {
-            session.set_status(MachineStatus::Online, None).await;
-        } else if end != SessionEnd::Shutdown {
-            // Arrêt du serveur : l'agent poursuit ses exécutions et peut en rapporter la fin à sa
-            // reconnexion ; à défaut, l'échéance du planificateur les clôt.
-            session.fail_inflight_commands().await;
-        }
-    }
+    session.finish(&mut guard, &end).await;
 }
 
 impl Session<'_> {
+    /// Fin de session : retire la session du registre et, s'il n'y a pas de session de
+    /// remplacement, passe la machine hors ligne et clôt ses exécutions en vol.
+    async fn finish(&self, guard: &mut RegistrationGuard, end: &SessionEnd) {
+        if !guard.release() {
+            return;
+        }
+        self.set_status(MachineStatus::Offline, None).await;
+        // Une nouvelle session a pu s'inscrire et écrire « en ligne » avant notre « hors ligne » :
+        // on rétablit l'état qu'elle a écrit.
+        if self.ctx.hub.is_online(&self.agent) {
+            self.set_status(MachineStatus::Online, None).await;
+        } else if *end != SessionEnd::Shutdown {
+            // Arrêt du serveur : l'agent poursuit ses exécutions et peut en rapporter la fin à sa
+            // reconnexion ; à défaut, l'échéance du planificateur les clôt.
+            self.fail_inflight_commands().await;
+        }
+    }
+
     /// Boucle de la connexion. Ne lit une trame de l'agent qu'avec une place réservée dans la file
     /// de l'enregistreur : elle n'attend donc jamais la base.
     async fn serve<S>(
@@ -639,6 +654,14 @@ where
             return Ok(());
         }
     };
+    send_text(ws, text).await
+}
+
+/// Écrit une trame texte déjà encodée, dans le délai [`SEND_TIMEOUT`].
+async fn send_text<S>(ws: &mut WebSocketStream<S>, text: String) -> Result<(), SessionEnd>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
     match tokio::time::timeout(SEND_TIMEOUT, ws.send(Message::text(text))).await {
         Ok(Ok(())) => Ok(()),
         Ok(Err(error)) => Err(SessionEnd::ConnectionLost(error.to_string())),
