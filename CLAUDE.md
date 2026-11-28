@@ -42,6 +42,8 @@ Noms de paquets Rust : `rmm-<dossier>` (nom de code tant que le nom du produit n
 
 - `seve test` : lance `.seve/workflows/tache.yml` (fmt, clippy, tests Rust, clippy Windows, typecheck et
   tests TypeScript). C'est aussi ce que vérifie la gate du land (`ci.yml`).
+- Images et binaires de l'agent : **pas** à chaque intégration. `seve ci dispatch <workflow>.yml` (recette),
+  tag `v*` (release), construction sans artefact chaque nuit ; puis `seve ci download` (docs/exploitation/ci.md).
 - `seve run -- '<commande>'` : toute autre commande. Les runners **n'ont pas de Rust sur l'hôte** :
   `cargo` n'existe que dans les workflows (`seve/setup-rust@v1`). Pour une commande cargo ponctuelle,
   passer par un workflow `workflow_dispatch` ou par `seve test`.

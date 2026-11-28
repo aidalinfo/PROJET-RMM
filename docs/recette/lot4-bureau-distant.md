@@ -7,8 +7,8 @@ et de charge ne valent que là). Les tests automatisés couvrent le reste (ADR 0
 ## Préparation
 
 - Serveur : pile `deploy/compose` à jour (relais, API, console du lot 4).
-- Agent : `rmm-agent.exe` du run `agent-windows.yml` de `main` (x86_64 et aarch64), installé comme au
-  lot 0. Journal de l'assistant : `C:\ProgramData\rmm\logs\desktop-helper.log` ; du service :
+- Agent : `rmm-agent.exe` (x86_64 et aarch64) d'un run `agent-windows.yml` de `main`, lancé à la demande
+  (`seve ci dispatch agent-windows.yml`), installé comme au lot 0. Journal de l'assistant : `C:\ProgramData\rmm\logs\desktop-helper.log` ; du service :
   `agent.log`.
 - Poste x86_64 : **1920×1080**, si possible deux écrans (critère 5), carte graphique avec encodeur
   matériel (Intel, NVIDIA ou AMD) ; réseau local filaire avec le serveur et le navigateur.

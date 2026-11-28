@@ -60,8 +60,10 @@ enfant d'essai en hérite, mais le mode `run` l'ignore.
 Prérequis : la pile locale, `tools/recette/api.sh` connecté (`./api.sh login`), la VM enrôlée.
 
 1. **Version N** = le binaire livré de `main` après l'intégration de ce changement (run
-   `agent-windows` vert sur `main`) :
+   `agent-windows` lancé à la demande sur `main` : il ne tourne plus à chaque intégration,
+   `docs/exploitation/ci.md`) :
    ```bash
+   seve ci dispatch agent-windows.yml                 # puis repérer le run : seve ci runs --workflow agent-windows.yml
    seve ci download <run agent-windows de main> -n agent-windows -D dist-N
    ```
    Il doit contenir le gardien : c'est l'**ancien** agent qui l'enregistre. Un agent antérieur à ce

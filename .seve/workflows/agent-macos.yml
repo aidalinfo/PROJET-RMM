@@ -2,8 +2,9 @@
 # manifest.json (image build/agent-macos/Dockerfile : compilation croisée par cargo-zigbuild, sans
 # SDK Apple), puis publication en artefact du run. NON signé, NON notarisé (lot 8 reporté). Pas
 # d'essai d'installation : aucun runner macOS (la vérification sur un Mac réel est manuelle, voir la
-# doc). Hors gate du land (trop long) : sur chaque intégration dans main qui touche l'agent ou la
-# chaîne, ou à la main.
+# doc). Hors gate du land (trop long).
+# Quand (docs/exploitation/ci.md) : à la demande (recette), à la release (tag `v*`), et chaque nuit
+# en construction seule, SANS artefact (une étape inchangée depuis la veille est prouvée par le cache).
 #
 #   seve ci dispatch agent-macos.yml [--ref <branche>]
 #   seve ci download <run> -n agent-macos -D dist
@@ -12,15 +13,9 @@
 name: agent-macos
 on:
   push:
-    branches: [main]
-    paths:
-      - 'crates/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'rust-toolchain.toml'
-      - 'build/agent-macos/**'
-      - 'build/agent-windows/extract-oci.mjs'
-      - '.seve/workflows/agent-macos.yml'
+    tags: ['v*']
+  schedule:
+    - cron: '0 3 * * *'
   workflow_dispatch:
 concurrency:
   group: agent-macos-${{ seve.ref }}
@@ -41,7 +36,9 @@ jobs:
         run: node build/agent-windows/extract-oci.mjs "${{ steps.build.outputs.image }}" dist
       - name: Manifeste
         run: cat dist/manifest.json
+      # Pas d'artefact pour la construction de nuit (vérification seule).
       - name: Publication en artefact
+        if: ${{ seve.event_name != 'schedule' }}
         uses: seve/upload-artifact@v1
         with:
           name: agent-macos

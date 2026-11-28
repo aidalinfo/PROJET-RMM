@@ -8,6 +8,7 @@
     "dev": "nuxt dev",
     "typecheck": "nuxt typecheck",
     "test": "nuxt prepare && vitest run --config vitest.config.ts && vitest run --config vitest.component.config.ts",
+    "test:component": "nuxt prepare && vitest run --config vitest.component.config.ts",
     "test:integration": "nuxt prepare && vitest run --config vitest.integration.config.ts",
     "db:migrate": "tsx server/scripts/migrate.ts",
     "db:seed": "tsx server/scripts/seed.ts",

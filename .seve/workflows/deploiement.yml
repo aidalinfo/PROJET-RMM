@@ -1,0 +1,31 @@
+# Configuration de l'installation (deploy/compose) : Caddyfile (`caddy validate` avec layer4) et
+# docker-compose.yml + surcharge locale (`docker compose config`), dans la cible `check` du Dockerfile de
+# Caddy, pour la plateforme du runner. Demande un runner `docker` : hors gate du land, sur chaque
+# intégration dans main qui touche l'installation, ou à la main. AUCUN artefact.
+# (Était le job `deploy-check` d'images.yml, qui ne tourne plus qu'à la demande, à la release et la nuit ;
+# generate-secrets.sh et les scripts empaquetés de la console sont vérifiés dans checks.yml, à chaque land.)
+#
+#   seve ci dispatch deploiement.yml [--ref <branche>]
+name: deploiement
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/compose/**'
+      - '.seve/workflows/deploiement.yml'
+  workflow_dispatch:
+concurrency:
+  group: deploiement-${{ seve.ref }}
+  cancel-in-progress: true
+jobs:
+  deploy-check:
+    runs-on: [linux, docker, amd64]
+    timeout-minutes: 30
+    steps:
+      - name: Vérification du Caddyfile et de docker-compose.yml
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: deploy/compose/caddy/Dockerfile
+          context: deploy/compose
+          target: check
+          platforms: linux/amd64

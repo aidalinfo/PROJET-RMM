@@ -1,8 +1,9 @@
 # Agent Linux : binaires x86_64 et aarch64 (glibc 2.34), paquets .deb et .rpm et manifest.json
 # (image build/agent-linux/Dockerfile), bureau X11 sous Xvfb et changement de compte en root
 # (étape test-x11), essais d'installation réels dans les images épinglées des distributions
-# supportées (amd64), puis publication en artefact du run. Hors gate du land (trop
-# long) : sur chaque intégration dans main qui touche l'agent ou la chaîne, ou à la main.
+# supportées (amd64), puis publication en artefact du run. Hors gate du land (trop long).
+# Quand (docs/exploitation/ci.md) : à la demande (recette), à la release (tag `v*`), et chaque nuit
+# en construction seule, SANS artefact (une étape inchangée depuis la veille est prouvée par le cache).
 #
 #   seve ci dispatch agent-linux.yml [--ref <branche>]
 #   seve ci download <run> -n agent-linux -D dist
@@ -11,15 +12,9 @@
 name: agent-linux
 on:
   push:
-    branches: [main]
-    paths:
-      - 'crates/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'rust-toolchain.toml'
-      - 'build/agent-linux/**'
-      - 'build/agent-windows/extract-oci.mjs'
-      - '.seve/workflows/agent-linux.yml'
+    tags: ['v*']
+  schedule:
+    - cron: '50 2 * * *'
   workflow_dispatch:
 concurrency:
   group: agent-linux-${{ seve.ref }}
@@ -80,7 +75,9 @@ jobs:
         run: node build/agent-windows/extract-oci.mjs "${{ steps.build.outputs.image }}" dist
       - name: Manifeste
         run: cat dist/manifest.json
+      # Pas d'artefact pour la construction de nuit (vérification seule).
       - name: Publication en artefact
+        if: ${{ seve.event_name != 'schedule' }}
         uses: seve/upload-artifact@v1
         with:
           name: agent-linux

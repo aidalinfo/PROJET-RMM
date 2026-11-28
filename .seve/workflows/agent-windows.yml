@@ -1,6 +1,8 @@
 # Construction des binaires Windows de l'agent (rmm-agent.exe, x86_64 et aarch64) dans l'image
 # build/agent-windows/Dockerfile, puis publication des binaires et de manifest.json en artefact du
-# run. Hors gate du land (trop long) : sur chaque intégration dans main, ou à la main.
+# run. Hors gate du land (trop long).
+# Quand (docs/exploitation/ci.md) : à la demande (recette), à la release (tag `v*`), et chaque nuit
+# en construction seule, SANS artefact (une étape inchangée depuis la veille est prouvée par le cache).
 #
 #   seve ci dispatch agent-windows.yml [--ref <branche>]
 #   seve ci download <run> -n agent-windows -D dist
@@ -10,14 +12,9 @@
 name: agent-windows
 on:
   push:
-    branches: [main]
-    paths:
-      - 'crates/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'rust-toolchain.toml'
-      - 'build/agent-windows/**'
-      - '.seve/workflows/agent-windows.yml'
+    tags: ['v*']
+  schedule:
+    - cron: '40 2 * * *'
   workflow_dispatch:
 concurrency:
   group: agent-windows-${{ seve.ref }}
@@ -42,7 +39,9 @@ jobs:
         run: sh build/agent-windows/check-dist.sh livre dist Cargo.toml
       - name: Manifeste
         run: cat dist/manifest.json
+      # Pas d'artefact pour la construction de nuit (vérification seule).
       - name: Publication en artefact
+        if: ${{ seve.event_name != 'schedule' }}
         uses: seve/upload-artifact@v1
         with:
           name: agent-windows
