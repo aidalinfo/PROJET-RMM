@@ -17,7 +17,15 @@ import { buildAuthOptions, createAuth } from '../../server/lib/auth'
 import { ensureBillingConstraints } from '../../server/lib/billing'
 import { AUTH_SCHEMA, createPool } from '../../server/lib/db'
 import { createMemoryMailer } from '../../server/lib/mailer'
-import { AmbiguousAuthTablesError, authTableNames, LEGACY_AUTH_SCHEMAS, migrate } from '../../server/scripts/migrate'
+import {
+  AmbiguousAuthTablesError,
+  authTableNames,
+  authTableShapes,
+  checkAuthTableShape,
+  ForeignAuthTableError,
+  LEGACY_AUTH_SCHEMAS,
+  migrate,
+} from '../../server/scripts/migrate'
 import { BASE_URL } from './helpers'
 
 const RUN = randomBytes(3).toString('hex')
@@ -77,6 +85,18 @@ async function locations(schemas: string[]): Promise<Record<string, string[]>> {
 
 function allIn(schema: string): Record<string, string[]> {
   return Object.fromEntries(tables.map((t) => [t, [schema]]))
+}
+
+async function columnsOf(schema: string, table: string): Promise<string[]> {
+  const res = await admin.query<{ c: string }>(
+    `select column_name as c from information_schema.columns where table_schema = $1 and table_name = $2 order by ordinal_position`,
+    [schema, table],
+  )
+  return res.rows.map((r) => r.c)
+}
+
+async function schemaExists(schema: string): Promise<boolean> {
+  return ((await admin.query(`select 1 from pg_namespace where nspname = $1`, [schema])).rowCount ?? 0) > 0
 }
 
 async function tablesOf(schema: string): Promise<string[]> {
@@ -199,7 +219,8 @@ describe('instance existante', () => {
     const sc = scenario('ambiguous')
     await legacyMigrate(sc.pub)
     await admin.query(`create schema ${sc.rmm}`)
-    await admin.query(`create table ${sc.rmm}."user" ("id" text primary key)`)
+    // Seconde copie de même forme (une copie étrangère serait refusée comme telle, voir plus bas).
+    await admin.query(`create table ${sc.rmm}."user" (like ${sc.pub}."user" including all)`)
 
     await expect(sc.run()).rejects.toBeInstanceOf(AmbiguousAuthTablesError)
     await expect(sc.run()).rejects.toThrow(`user (${sc.pub}, ${sc.rmm})`)
@@ -209,5 +230,116 @@ describe('instance existante', () => {
     // Transaction annulée : le schéma cible n'a même pas été créé.
     const schema = await admin.query(`select 1 from pg_namespace where nspname = $1`, [sc.target])
     expect(schema.rowCount).toBe(0)
+  })
+})
+
+describe('forme des tables Better Auth', () => {
+  it('colonnes exigées : celles que getMigrations ne saurait pas ajouter seul à une table peuplée', () => {
+    const shapes = authTableShapes(optionsFor(admin))
+    const mandatory = (table: string) => (shapes.get(table) ?? []).filter((c) => c.mandatory).map((c) => c.column)
+    expect(mandatory('user').sort()).toEqual(['email', 'id', 'name'])
+    // `role` a un défaut (« member ») ; `createdAt` n'en a pas : exigée.
+    expect(mandatory('member').sort()).toEqual(['createdAt', 'id', 'organizationId', 'userId'])
+    // Facultatives ou à défaut que Better Auth pose seul : peuvent manquer à une ancienne table.
+    for (const column of ['emailVerified', 'createdAt', 'image', 'role']) expect(mandatory('user')).not.toContain(column)
+    expect(shapes.get('user')?.find((c) => c.column === 'emailVerified')?.types).toEqual(['bool'])
+  })
+
+  it('colonne inconnue NOT NULL sans défaut : écart ; avec défaut ou facultative : tolérée', () => {
+    const expected = authTableShapes(optionsFor(admin)).get('verification') ?? []
+    const base = [
+      { column: 'id', type: 'text', notNull: true, hasDefault: false },
+      { column: 'identifier', type: 'text', notNull: true, hasDefault: false },
+      { column: 'value', type: 'text', notNull: true, hasDefault: false },
+      { column: 'expiresAt', type: 'timestamptz', notNull: true, hasDefault: false },
+    ]
+    expect(checkAuthTableShape('verification', 'public', expected, base)).toBeNull()
+    const tolerated = [...base, { column: 'note', type: 'text', notNull: false, hasDefault: false }, { column: 'n', type: 'int4', notNull: true, hasDefault: true }]
+    expect(checkAuthTableShape('verification', 'public', expected, tolerated)).toBeNull()
+    expect(checkAuthTableShape('verification', 'public', expected, [...base, { column: 'owner', type: 'text', notNull: true, hasDefault: false }])).toEqual({
+      table: 'verification',
+      schema: 'public',
+      missing: [],
+      wrongType: [],
+      unknownRequired: ['owner'],
+    })
+  })
+})
+
+describe('base partagée : table homonyme d\'un autre logiciel', () => {
+  it('table « user » étrangère dans public : refus nommant table, schéma et colonnes, rien de modifié', async () => {
+    const sc = scenario('foreign_user')
+    await admin.query(`create schema ${sc.pub}`)
+    await admin.query(`create table ${sc.pub}."user" ("id" serial primary key, "login" text not null, "password_hash" text not null)`)
+    await admin.query(`insert into ${sc.pub}."user" ("login", "password_hash") values ('autre-logiciel', 'x')`)
+
+    const error = await sc.run().then(
+      () => null,
+      (e: unknown) => e,
+    )
+    expect(error).toBeInstanceOf(ForeignAuthTableError)
+    const foreign = error as ForeignAuthTableError
+    expect(foreign.mismatches).toEqual([
+      { table: 'user', schema: sc.pub, missing: ['name', 'email'], wrongType: ['id (int4)'], unknownRequired: ['login', 'password_hash'] },
+    ])
+    expect(foreign.message).toContain(`${sc.pub}."user"`)
+    expect(foreign.message).toContain('colonnes manquantes : name, email')
+    expect(foreign.message).toContain('base PostgreSQL dédiée')
+    // Rien de touché : la table étrangère est en place, intacte ; ni schéma cible ni table Better Auth.
+    expect(await columnsOf(sc.pub, 'user')).toEqual(['id', 'login', 'password_hash'])
+    expect((await admin.query(`select "login" from ${sc.pub}."user"`)).rows).toEqual([{ login: 'autre-logiciel' }])
+    expect(await tablesOf(sc.pub)).toEqual(['user'])
+    expect(await schemaExists(sc.target)).toBe(false)
+  })
+
+  it('une seule table étrangère parmi de vraies tables Better Auth : aucune n\'est déplacée', async () => {
+    const sc = scenario('foreign_mixed')
+    await legacyMigrate(sc.pub)
+    // « member » remplacée par celle d'un autre logiciel : bons noms de colonnes, mauvais types.
+    await admin.query(`drop table ${sc.pub}."member" cascade`)
+    await admin.query(
+      `create table ${sc.pub}."member" ("id" integer primary key, "organizationId" integer not null, "userId" integer not null, "role" text not null, "createdAt" timestamptz not null)`,
+    )
+
+    await expect(sc.run()).rejects.toThrow(`${sc.pub}."member" (types incompatibles : id (int4), organizationId (int4), userId (int4))`)
+    expect(await locations([sc.target, sc.pub, sc.rmm])).toEqual(allIn(sc.pub))
+    expect(await columnsOf(sc.pub, 'member')).toEqual(['id', 'organizationId', 'userId', 'role', 'createdAt'])
+    expect(await schemaExists(sc.target)).toBe(false)
+  })
+
+  it('vraies tables avec des colonnes en plus (autre version, ajout local) : déplacées comme avant', async () => {
+    const sc = scenario('extra_columns')
+    await legacyMigrate(sc.pub)
+    await admin.query(`alter table ${sc.pub}."user" add column "nickname" text`)
+    await admin.query(`alter table ${sc.pub}."session" add column "legacyFlag" boolean not null default false`)
+
+    const result = await sc.run()
+    expect(result.moved.map((m) => m.table).sort()).toEqual(tables)
+    expect(await locations([sc.target, sc.pub, sc.rmm])).toEqual(allIn(sc.target))
+    expect(await columnsOf(sc.target, 'user')).toContain('nickname')
+    expect(await columnsOf(sc.target, 'session')).toContain('legacyFlag')
+  })
+
+  it('vraies tables d\'une version antérieure (colonnes ajoutées depuis par Better Auth) : déplacées puis complétées', async () => {
+    const sc = scenario('older_version')
+    await legacyMigrate(sc.pub)
+    await admin.query(
+      `insert into ${sc.pub}."user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt") values ('u-old', 'Ancienne', 'ancienne@schema.example', true, now(), now())`,
+    )
+    // Colonnes absentes d'une ancienne table : facultatives (image, plugin admin, plugin organisation) ou
+    // obligatoires à défaut que getMigrations pose seul (emailVerified).
+    await admin.query(`alter table ${sc.pub}."user" drop column "image", drop column "role", drop column "emailVerified"`)
+    await admin.query(`alter table ${sc.pub}."session" drop column "activeOrganizationId"`)
+
+    const result = await sc.run()
+    expect(result.moved.map((m) => m.table).sort()).toEqual(tables)
+    expect(result.altered.sort()).toEqual(['session', 'user'])
+    expect(await locations([sc.target, sc.pub, sc.rmm])).toEqual(allIn(sc.target))
+    expect(await columnsOf(sc.target, 'user')).toEqual(expect.arrayContaining(['image', 'role', 'emailVerified']))
+    expect(await columnsOf(sc.target, 'session')).toContain('activeOrganizationId')
+    expect((await admin.query(`select "email", "emailVerified" from ${sc.target}."user"`)).rows).toEqual([
+      { email: 'ancienne@schema.example', emailVerified: false },
+    ])
+    expect(await sc.run()).toEqual({ created: [], altered: [], moved: [] })
   })
 })
