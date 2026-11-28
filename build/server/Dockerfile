@@ -63,11 +63,11 @@ RUN set -eu; \
     start=$(date +%s); \
     cargo build --release --locked -p rmm-server --target "${triple}"; \
     echo "compilation ${triple} : $(( $(date +%s) - start )) s"; \
-    mkdir -p /rootfs/usr/local/bin /rootfs/var/lib/rmm-server; \
+    mkdir -p /rootfs/usr/local/bin /rootfs/var/lib/rmm-server /rootfs/var/lib/rmm-packages; \
     cp "target/${triple}/release/rmm-server" /rootfs/usr/local/bin/rmm-server; \
     chmod 0755 /rootfs/usr/local/bin/rmm-server; \
-    chown 65532:65532 /rootfs/var/lib/rmm-server; \
-    chmod 0700 /rootfs/var/lib/rmm-server; \
+    chown 65532:65532 /rootfs/var/lib/rmm-server /rootfs/var/lib/rmm-packages; \
+    chmod 0700 /rootfs/var/lib/rmm-server /rootfs/var/lib/rmm-packages; \
     ls -l /rootfs/usr/local/bin/rmm-server
 
 # Étape finale : glibc de Debian 13 (celle du builder), compte « nonroot » (65532).

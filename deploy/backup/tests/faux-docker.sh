@@ -3,7 +3,8 @@
 # demandent à docker et à la pile compose, et journalise chaque appel ($FAUX_ETAT/journal) pour que les
 # tests vérifient l'ORDRE des opérations (matériel restauré avant tout démarrage de rmm-server).
 #
-# État : volumes/<nom>/ (volumes nommés), cree (conteneurs créés), en-marche-<service>.
+# État : volumes/<nom>/ (volumes nommés : rmm_server-data, rmm_packages-data, rmm_db-data), cree
+# (conteneurs créés), en-marche-<service>.
 # Comme le vrai rmm-server (crates/server-gateway/src/identity.rs), un démarrage ou un
 # `cert-fingerprint` sur un volume sans clé d'identité GÉNÈRE une nouvelle identité.
 # Variables : FAUX_PG_DUMP_ECHEC=1 (pg_dump échoue), FAUX_TABLES=<n> (tables déjà en base).
@@ -14,8 +15,11 @@ printf '%s\n' "$*" >> "$etat/journal"
 volumes="$etat/volumes"
 mkdir -p "$volumes"
 
-# Premier démarrage simulé de rmm-server : crée ce qui manque, comme identity.rs.
+# Premier démarrage simulé de rmm-server : crée ce qui manque, comme identity.rs, et les répertoires
+# du dépôt de paquets (store.rs) quand le volume packages-data existe.
 serveur_demarre() {
+  p="$volumes/rmm_packages-data"
+  [ ! -d "$p" ] || mkdir -p "$p/sha256" "$p/tmp"
   d="$volumes/rmm_server-data"
   mkdir -p "$d"
   [ -f "$d/server-identity.key" ] || openssl rand 32 > "$d/server-identity.key"
@@ -37,9 +41,9 @@ if [ "${1:-}" = compose ]; then
     "ps -q") [ ! -f "$etat/cree" ] || printf 'ctr-db\nctr-rmm-server\n' ;;
     "ps -q rmm-server") [ ! -f "$etat/cree" ] || echo ctr-rmm-server ;;
     "ps --status running -q "*) [ ! -f "$etat/en-marche-${5}" ] || echo "ctr-$5" ;;
-    create)
+    create | "create rmm-server")
       touch "$etat/cree"
-      mkdir -p "$volumes/rmm_server-data" "$volumes/rmm_db-data"
+      mkdir -p "$volumes/rmm_server-data" "$volumes/rmm_db-data" "$volumes/rmm_packages-data"
       ;;
     "up -d --wait db") touch "$etat/en-marche-db" ;;
     "up -d")

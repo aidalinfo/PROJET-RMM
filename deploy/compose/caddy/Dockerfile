@@ -80,6 +80,12 @@ RUN set -eu; \
     if docker compose -f docker-compose.yml config | grep -q 'published: "8443"'; then \
       echo "la production ne doit publier que 80 et 443" >&2; exit 1; \
     fi; \
+    docker compose -f docker-compose.yml config | grep -q 'RMM_PACKAGES_DIR: /var/lib/rmm-packages$'; \
+    docker compose -f docker-compose.yml config | grep -A2 'source: packages-data$' \
+      | grep -q 'target: /var/lib/rmm-packages$' \
+      || { echo "dépôt de paquets : volume packages-data absent de RMM_PACKAGES_DIR" >&2; exit 1; }; \
+    docker compose -f docker-compose.yml config | grep -A2 'source: server-data$' \
+      | grep -q 'target: /var/lib/rmm-server$'; \
     docker compose -f docker-compose.yml config | grep -q 'RMM_CONSOLE_JWKS_URL: http://console:3000/api/auth/jwks'; \
     docker compose -f docker-compose.yml config | grep -q 'RMM_JWT_ISSUER: https://console.example.com$'; \
     docker compose -f docker-compose.yml config | grep -q 'RMM_AGENT_PUBLIC_URL: wss://agents.example.com/agent'; \

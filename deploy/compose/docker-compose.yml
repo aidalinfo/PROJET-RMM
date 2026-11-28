@@ -71,10 +71,15 @@ services:
       # rattaché au réseau interne les lit (exemple facultatif : prometheus/prometheus.example.yml).
       # `RMM_METRICS_LISTEN=` (vide) dans .env pour ne pas les servir.
       RMM_METRICS_LISTEN: ${RMM_METRICS_LISTEN-${RMM_NETWORK_PREFIX:-172.30.0}.30:9464}
+      # Dépôt des paquets MSI et EXE (lot 5) : volume à part, HORS du matériel cryptographique. Il se
+      # sauvegarde dans sa propre archive, chiffrée vers les destinataires de la base
+      # (docs/exploitation/sauvegarde.md). Sans cette variable, il serait dans server-data.
+      RMM_PACKAGES_DIR: /var/lib/rmm-packages
     volumes:
       # Matériel cryptographique (clé d'identité, certificat épinglé par les agents) : à sauvegarder
-      # SÉPARÉMENT de la base, chiffré (B1, B2).
+      # SÉPARÉMENT de la base, chiffré (B1, B2). Rien d'autre n'y est écrit.
       - server-data:/var/lib/rmm-server
+      - packages-data:/var/lib/rmm-packages
     networks:
       rmm:
         ipv4_address: ${RMM_NETWORK_PREFIX:-172.30.0}.30
@@ -197,5 +202,6 @@ networks:
 volumes:
   db-data:
   server-data:
+  packages-data:
   caddy-data:
   caddy-config:

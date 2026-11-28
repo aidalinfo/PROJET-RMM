@@ -1,13 +1,15 @@
 #!/bin/sh
 # Sauvegarde complète de l'instance (CDC §7.4, B1, B2) : base PostgreSQL, matériel cryptographique du
-# serveur (chiffré À PART, destinataire distinct possible), configuration (.env), manifeste.
+# serveur (chiffré À PART, destinataire distinct possible), dépôt de paquets, configuration (.env),
+# manifeste.
 #
 #   ./sauvegarder.sh --destination /srv/sauvegardes-rmm --destinataires /etc/rmm/sauvegarde.age.pub \
 #     --cle-signature /etc/rmm/sauvegarde-signature
 #
 # Options (ou variables d'environnement) :
 #   --destination DIR              RMM_BACKUP_DIR            répertoire des sauvegardes (obligatoire)
-#   --destinataires FICHIER        RMM_BACKUP_RECIPIENTS     clés PUBLIQUES age (age1…) : base et .env
+#   --destinataires FICHIER        RMM_BACKUP_RECIPIENTS     clés PUBLIQUES age (age1…) : base, dépôt
+#                                                            de paquets et .env
 #   --destinataires-materiel F     RMM_BACKUP_KEYS_RECIPIENTS  clés publiques pour le matériel
 #                                                            cryptographique (défaut : les mêmes)
 #   --cle-signature FICHIER        RMM_BACKUP_SIGNING_KEY    clé PRIVÉE OpenSSH (ed25519, sans phrase
@@ -17,8 +19,9 @@
 #   --conserver N                  RMM_BACKUP_KEEP           sauvegardes gardées (défaut 14)
 #   --compose-dir DIR              RMM_COMPOSE_DIR           défaut : ../compose à côté de ce script
 #
-# Produit DIR/rmm-AAAAMMJJTHHMMSSZ/ : base.dump.age, materiel-crypto.tar.age, configuration.env.age,
-# manifeste.txt, manifeste.txt.sig (signature). Aucune clé privée age n'est lue ni acceptée sur le
+# Produit DIR/rmm-AAAAMMJJTHHMMSSZ/ : base.dump.age, materiel-crypto.tar.age (fichiers d'identité
+# seuls), paquets.tar.age (volume packages-data, sans tmp/), configuration.env.age, manifeste.txt,
+# manifeste.txt.sig (signature). Aucune clé privée age n'est lue ni acceptée sur le
 # serveur ; aucun secret n'est affiché.
 # Codes de sortie : 0 succès, 1 échec d'une étape, 2 usage, 3 prérequis, 4 intégrité, 5 refus.
 # Doc : docs/exploitation/sauvegarde.md.
@@ -29,7 +32,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/lib.sh"
 
 usage() {
-  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'
   exit "$EXIT_USAGE"
 }
 
@@ -91,6 +94,27 @@ TOOLS_IMAGE=$(tools_image)
 server_volume=$(compose_volume "$project" server-data)
 [ -n "$server_volume" ] || die "$EXIT_PREREQ" "volume server-data du projet $project introuvable"
 
+# Dépôt de paquets : volume packages-data (RMM_PACKAGES_DIR). Ancienne disposition (paquets sous
+# packages/ du volume du serveur) : sauvegardée telle quelle tant que le volume n'existe pas ; refusée
+# s'il existe déjà, car rmm-server sert alors un dépôt vide (migration à terminer).
+packages_volume=$(compose_volume "$project" packages-data)
+legacy=$(tools_sh "$server_volume" ro \
+  "ls -A /data/$LEGACY_PACKAGES_DIR/$PACKAGES_OBJECTS 2>/dev/null | head -n 1") || legacy=""
+if [ -n "$packages_volume" ]; then
+  [ -z "$legacy" ] || die "$EXIT_PREREQ" "des paquets sont encore dans $server_volume \
+($LEGACY_PACKAGES_DIR/) alors que le volume $packages_volume existe : rmm-server ne les voit plus. \
+Terminer la migration (migrer-paquets.sh, docs/exploitation/sauvegarde.md § 11)"
+  packages_from=$packages_volume
+  packages_root=/data
+  packages_source=volume
+else
+  warn "volume packages-data absent : paquets lus dans $server_volume ($LEGACY_PACKAGES_DIR/), \
+ancienne disposition. Migrer (docs/exploitation/sauvegarde.md § 11)"
+  packages_from=$server_volume
+  packages_root=/data/$LEGACY_PACKAGES_DIR
+  packages_source=donnees-serveur
+fi
+
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 final="$dest/rmm-$stamp"
 [ ! -e "$final" ] || die "$EXIT_ERROR" "$final existe déjà"
@@ -108,7 +132,7 @@ log "sauvegarde de l'instance (projet $project) vers $final"
 #    socket locale du conteneur (aucun mot de passe en argument ni dans l'environnement de l'hôte),
 #    chiffré au fil de l'eau : aucun vidage en clair sur le disque. Le code de pg_dump est récupéré
 #    par un fichier d'état (pas de pipefail en POSIX).
-log "1/4 base PostgreSQL (pg_dump --format=custom)"
+log "1/5 base PostgreSQL (pg_dump --format=custom)"
 echo 1 > "$status_file"
 if ! { dc exec -T db pg_dump --username=postgres --format=custom --dbname=rmm; \
     echo $? > "$status_file"; } | age --encrypt -R "$recipients" -o "$work/$DUMP_FILE"; then
@@ -118,7 +142,7 @@ fi
 
 # 2. Matériel cryptographique : empreintes d'abord (contrôle, sans contenu de clé), puis archive tar
 #    produite dans un conteneur outil sans réseau, chiffrée vers ses destinataires propres.
-log "2/4 matériel cryptographique (volume $server_volume)"
+log "2/5 matériel cryptographique (volume $server_volume)"
 material=$(volume_material "$server_volume") \
   || die "$EXIT_PREREQ" "$SERVER_KEY absente ou invalide dans $server_volume : rien à sauvegarder"
 key_sha=${material% *}
@@ -142,19 +166,49 @@ else
   fi
 fi
 echo 1 > "$status_file"
-if ! { tools_sh "$server_volume" ro 'cd /data && ls -A | grep -vx "lost+found" | xargs tar -cf -'; \
+# Fichiers d'identité seuls (liste fermée) : ni paquets, ni tmp/, ni rien d'autre du volume.
+if ! { tools_sh "$server_volume" ro "cd /data && for f in $IDENTITY_FILES; do \
+    [ ! -e \"\$f\" ] || echo \"\$f\"; done | xargs tar -cf -"; \
     echo $? > "$status_file"; } | age --encrypt -R "$keys_recipients" -o "$work/$KEYS_FILE"; then
   die "$EXIT_ERROR" "chiffrement du matériel cryptographique en échec"
 fi
 [ "$(cat "$status_file")" = 0 ] || die "$EXIT_ERROR" "archive du matériel cryptographique en échec"
 
-# 3. Configuration.
-log "3/4 configuration (.env)"
+# 3. Dépôt de paquets : fichiers de contenu (sha256/), jamais tmp/ (envois en cours), chiffrés vers les
+#    destinataires de la base. La liste est arrêtée avant l'archive ; son nombre (dernière ligne de la
+#    sortie d'erreur du conteneur) va au manifeste.
+log "3/5 dépôt de paquets ($packages_from)"
+packages_err=$(mktemp "${TMPDIR:-/tmp}/rmm-paquets.XXXXXX")
+# shellcheck disable=SC2016 # développé dans le conteneur outil
+packages_tar='list=$(mktemp) || exit 1
+if cd "$1" 2>/dev/null && [ -d "$2" ]; then find "$2" -type f > "$list"; fi
+tar -cf - -T "$list" && wc -l < "$list" >&2
+rc=$?; rm -f "$list"; exit "$rc"'
+echo 1 > "$status_file"
+if ! { tools_sh "$packages_from" ro "sh -c '$packages_tar' tar $packages_root $PACKAGES_OBJECTS" \
+    2> "$packages_err"; echo $? > "$status_file"; } \
+  | age --encrypt -R "$recipients" -o "$work/$PACKAGES_FILE"; then
+  cat "$packages_err" >&2; rm -f "$packages_err"
+  die "$EXIT_ERROR" "chiffrement du dépôt de paquets en échec"
+fi
+packages_count=$(tail -n 1 "$packages_err" | tr -d ' ')
+if [ "$(cat "$status_file")" != 0 ]; then
+  cat "$packages_err" >&2; rm -f "$packages_err"
+  die "$EXIT_ERROR" "archive du dépôt de paquets en échec"
+fi
+rm -f "$packages_err"
+case $packages_count in
+  '' | *[!0-9]*) die "$EXIT_ERROR" "nombre de paquets illisible" ;;
+esac
+log "  $packages_count fichier(s) de paquet"
+
+# 4. Configuration.
+log "4/5 configuration (.env)"
 age --encrypt -R "$recipients" -o "$work/$ENV_FILE" < .env \
   || die "$EXIT_ERROR" "chiffrement de .env en échec"
 
-# 4. Manifeste.
-log "4/4 manifeste"
+# 5. Manifeste.
+log "5/5 manifeste"
 {
   printf 'format=%s\n' "$BACKUP_FORMAT"
   printf 'cree_le=%s\n' "$(utc_now)"
@@ -168,8 +222,10 @@ log "4/4 manifeste"
   printf 'certificat_agents_source=%s\n' "$cert_source"
   printf 'certificat_agents_sha256=%s\n' "$cert_sha"
   printf 'cle_identite_sha256=%s\n' "$key_sha"
+  printf 'paquets_source=%s\n' "$packages_source"
+  printf 'paquets_nombre=%s\n' "$packages_count"
 } > "$work/$MANIFEST"
-for name in "$DUMP_FILE" "$KEYS_FILE" "$ENV_FILE"; do
+for name in "$DUMP_FILE" "$KEYS_FILE" "$PACKAGES_FILE" "$ENV_FILE"; do
   manifest_add_file "$work" "$name" || die "$EXIT_ERROR" "empreinte de $name"
 done
 # Signature (authenticité) : le manifeste couvre les empreintes des fichiers chiffrés. Relue aussitôt

@@ -7,15 +7,18 @@
 #
 #   --cle-publique-signature F     clé PUBLIQUE SSH de confiance (RMM_BACKUP_SIGNING_PUBKEY), gardée
 #                                  hors de la sauvegarde : vérifie la signature du manifeste
-#   --identite FICHIER             clé PRIVÉE age (base et .env ; matériel aussi par défaut)
+#   --identite FICHIER             clé PRIVÉE age (base, dépôt de paquets et .env ; matériel aussi par
+#                                  défaut)
 #   --identite-materiel FICHIER    clé privée age du matériel cryptographique, si elle est distincte
 #
 # Avec la clé publique de signature : provenance (manifeste signé par le serveur). Sans elle, seule
 # l'intégrité est contrôlée (le manifeste se recalcule : ce n'est pas une preuve de provenance).
 # Sans clé age : manifeste et empreinte SHA-256 de chaque fichier chiffré. Avec clé, en plus : déchiffrement
 # complet de chaque fichier (age authentifie : intégrité, pas provenance), en-tête du vidage pg_dump,
-# variables attendues dans .env, et contenu du matériel cryptographique (graine de 32 octets et
-# certificat dont les empreintes sont celles du manifeste). Rien de déchiffré n'est écrit sur le disque
+# variables attendues dans .env, contenu du matériel cryptographique (fichiers d'identité seuls, graine
+# de 32 octets et certificat dont les empreintes sont celles du manifeste) et du dépôt de paquets (noms
+# sha256/<empreinte> seuls, nombre égal au manifeste ; le contenu est comparé à l'empreinte à la
+# restauration). Rien de déchiffré n'est écrit sur le disque
 # ni affiché, hormis le certificat public, le temps de calculer son empreinte.
 # Codes de sortie : 0 succès, 1 erreur d'exécution, 2 usage, 3 prérequis, 4 intégrité ou signature,
 # 5 refus (clé privée donnée pour vérifier, clé publique lue dans la sauvegarde).
@@ -26,7 +29,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/lib.sh"
 
 usage() {
-  sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
   exit "$EXIT_USAGE"
 }
 
@@ -74,6 +77,10 @@ if [ -n "$identity" ]; then
   check_dump "$identity" "$backup/$DUMP_FILE"
   log "déchiffrement d'essai : $ENV_FILE"
   check_env "$identity" "$backup/$ENV_FILE"
+  if [ "$(manifest_get "$manifest" format)" = "$BACKUP_FORMAT" ]; then
+    log "déchiffrement d'essai : $PACKAGES_FILE"
+    check_packages_archive "$identity" "$backup/$PACKAGES_FILE" "$manifest"
+  fi
 fi
 [ -n "$keys_identity" ] || keys_identity=$identity
 check_identity_file "$keys_identity"

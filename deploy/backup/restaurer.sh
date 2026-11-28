@@ -9,7 +9,8 @@
 #   ./restaurer.sh --materiel-seul --essai --identite … --cle-publique-signature … /chemin/rmm-…
 #                                                                      essai isolé du matériel (B2)
 #
-#   --identite FICHIER             clé PRIVÉE age (apportée le temps de la restauration, puis retirée)
+#   --identite FICHIER             clé PRIVÉE age de la base, du dépôt de paquets et de .env (apportée le
+#                                  temps de la restauration, puis retirée)
 #   --cle-publique-signature F     clé PUBLIQUE SSH de confiance (RMM_BACKUP_SIGNING_PUBKEY), copie
 #                                  gardée par l'opérateur HORS de la sauvegarde : la signature du
 #                                  manifeste est vérifiée avant tout (refus sinon)
@@ -17,7 +18,8 @@
 #                                  à la signature, clé publique perdue) : DANGEREUX, la provenance des
 #                                  fichiers n'est plus prouvée ; vérifier les images affichées
 #   --identite-materiel FICHIER    clé privée du matériel cryptographique, si elle est distincte
-#   --materiel-seul                ne restaure que le matériel cryptographique
+#   --materiel-seul                ne restaure que le matériel cryptographique (ni base, ni .env, ni
+#                                  dépôt de paquets : le volume packages-data n'est pas touché)
 #   --essai                        avec --materiel-seul : volume jetable, contrôle par le vrai binaire
 #                                  `rmm-server cert-fingerprint`, puis suppression du volume
 #   --image-serveur IMAGE          image rmm-server de l'essai (défaut : RMM_SERVER_IMAGE, ou
@@ -28,7 +30,8 @@
 # empreintes, déchiffrement d'essai) ; .env (images qu'il désigne affichées) ; `docker compose create`
 # (volumes et conteneurs, rien ne démarre) ; matériel cryptographique dans le volume du serveur AVANT
 # tout démarrage de rmm-server (sinon il en créerait un nouveau et le parc ne se reconnecterait plus) ;
-# base ; démarrage ; contrôle de l'empreinte du certificat agents servie par rmm-server contre le
+# dépôt de paquets dans le volume packages-data (chaque fichier comparé à son empreinte) ; base ;
+# démarrage ; contrôle de l'empreinte du certificat agents servie par rmm-server contre le
 # manifeste.
 # Codes de sortie : 0 succès, 1 échec d'une étape, 2 usage, 3 prérequis, 4 intégrité, 5 refus.
 set -eu
@@ -38,7 +41,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/lib.sh"
 
 usage() {
-  sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'
   exit "$EXIT_USAGE"
 }
 
@@ -110,10 +113,16 @@ verify_manifest "$backup"
 expected_fp=$(manifest_get "$manifest" certificat_agents_sha256)
 expected_key=$(manifest_get "$manifest" cle_identite_sha256)
 cert_source=$(manifest_get "$manifest" certificat_agents_source)
+backup_format=$(manifest_get "$manifest" format)
 check_keys_archive "$keys_identity" "$backup/$KEYS_FILE" "$manifest"
+identity_members=$(keys_archive_identity_members "$keys_identity" "$backup/$KEYS_FILE") \
+  || die "$EXIT_INTEGRITY" "$KEYS_FILE : archive tar illisible"
 if [ "$material_only" -eq 0 ]; then
   check_dump "$identity" "$backup/$DUMP_FILE"
   check_env "$identity" "$backup/$ENV_FILE"
+  if [ "$backup_format" = "$BACKUP_FORMAT" ]; then
+    check_packages_archive "$identity" "$backup/$PACKAGES_FILE" "$manifest"
+  fi
 fi
 log "  sauvegarde du $(manifest_get "$manifest" cree_le) : déchiffrable et conforme"
 log "  empreinte attendue du certificat agents : $expected_fp"
@@ -135,9 +144,11 @@ restore_material() {
   _volume=$1
   if [ -z "$(volume_entries "$_volume")" ]; then
     echo 1 > "$status_file"
+    # Fichiers d'identité seuls : les paquets d'une sauvegarde au format 1 n'y vont pas.
     if ! { age_decrypt "$keys_identity" "$backup/$KEYS_FILE"; echo $? > "$status_file"; } \
-      | tools_sh "$_volume" rw 'tar -C /data -xf - && chown -R 65532:65532 /data && chmod 700 /data \
-          && find /data -mindepth 1 -type f -exec chmod 600 {} +'; then
+      | tools_sh "$_volume" rw "tar -C /data -xf - $identity_members \
+          && chown -R 65532:65532 /data && chmod 700 /data \
+          && find /data -mindepth 1 -type f -exec chmod 600 {} +"; then
       die "$EXIT_ERROR" "écriture du matériel dans $_volume en échec"
     fi
     [ "$(cat "$status_file")" = 0 ] || die "$EXIT_ERROR" "déchiffrement du matériel en échec"
@@ -153,6 +164,38 @@ de cette restauration), et relancer."
   material_matches "$_volume" \
     || die "$EXIT_INTEGRITY" "le matériel relu dans $_volume ne correspond pas au manifeste"
   log "  relu dans le volume : clé d'identité et certificat conformes au manifeste"
+}
+
+# Restaure le dépôt de paquets dans le volume packages-data : archive paquets.tar.age (format 2), ou
+# paquets de l'archive du matériel (format 1, sous packages/sha256/). Le dépôt est adressé par contenu :
+# extraire dans un volume qui a déjà des fichiers ne remplace un fichier que par le même contenu. Puis
+# droits du service, et chaque fichier comparé à son empreinte dans le volume.
+restore_packages() {
+  _volume=$1
+  echo 1 > "$status_file"
+  if [ "$backup_format" = "$BACKUP_FORMAT" ]; then
+    _expected=$(manifest_get "$manifest" paquets_nombre)
+    _found=$({ age_decrypt "$identity" "$backup/$PACKAGES_FILE"; echo $? > "$status_file"; } \
+      | tools_sh "$_volume" rw "tar -C /data -xf - && $PACKAGES_FIX_AND_CHECK") \
+      || die "$EXIT_INTEGRITY" "écriture ou contrôle du dépôt de paquets dans $_volume en échec"
+  elif keys_archive_has_packages "$keys_identity" "$backup/$KEYS_FILE"; then
+    _expected=1
+    _found=$({ age_decrypt "$keys_identity" "$backup/$KEYS_FILE"; echo $? > "$status_file"; } \
+      | tools_sh "$_volume" rw "tar -C /data -xf - --strip-components=1 \
+          $LEGACY_PACKAGES_DIR/$PACKAGES_OBJECTS && $PACKAGES_FIX_AND_CHECK") \
+      || die "$EXIT_INTEGRITY" "écriture ou contrôle du dépôt de paquets dans $_volume en échec"
+    log "  format 1 : paquets repris de $KEYS_FILE ($LEGACY_PACKAGES_DIR/), sans tmp/"
+  else
+    log "  aucun paquet dans cette sauvegarde (format 1)"
+    return 0
+  fi
+  [ "$(cat "$status_file")" = 0 ] || die "$EXIT_ERROR" "déchiffrement du dépôt de paquets en échec"
+  case $_found in
+    '' | *[!0-9]*) die "$EXIT_INTEGRITY" "contrôle du dépôt de paquets illisible" ;;
+  esac
+  [ "$_found" -ge "$_expected" ] \
+    || die "$EXIT_INTEGRITY" "$_found paquet(s) relus dans $_volume, $_expected attendus"
+  log "  dépôt de paquets → $_volume : $_found fichier(s), chacun conforme à son empreinte"
 }
 
 status_file=$(mktemp "${TMPDIR:-/tmp}/rmm-restauration.XXXXXX")
@@ -245,6 +288,14 @@ volume=$(compose_volume "$project" server-data)
 #    graine ni certificat ferait générer une NOUVELLE identité, refusée par tous les agents).
 log "4. matériel cryptographique → $volume"
 restore_material "$volume"
+
+# 4 bis. Dépôt de paquets, lui aussi avant tout démarrage : une version dont le fichier manque ne peut
+#        plus être servie.
+packages_volume=$(compose_volume "$project" packages-data)
+[ -n "$packages_volume" ] || die "$EXIT_PREREQ" "volume packages-data du projet $project introuvable \
+(docker-compose.yml antérieur au dépôt de paquets séparé ?)"
+log "4 bis. dépôt de paquets → $packages_volume"
+restore_packages "$packages_volume"
 
 # 5. Base : démarrée seule, vérifiée vide, remplie.
 log "5. base PostgreSQL"

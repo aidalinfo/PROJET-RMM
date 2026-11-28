@@ -17,7 +17,11 @@ EXIT_PREREQ=3       # outil, fichier, conteneur ou volume manquant
 EXIT_INTEGRITY=4    # manifeste, empreinte de fichier, déchiffrement ou empreinte du certificat
 EXIT_REFUSED=5      # refus de sécurité : pile non vierge, clé privée sur le serveur, matériel différent
 
-BACKUP_FORMAT="rmm-sauvegarde/1"
+# Format 2 : dépôt de paquets dans sa propre archive (paquets.tar.age), matériel réduit aux fichiers
+# d'identité. Le format 1 (paquets, s'il y en avait, DANS l'archive du matériel) reste lisible et
+# restaurable : ses paquets sont alors remis dans le volume du dépôt.
+BACKUP_FORMAT="rmm-sauvegarde/2"
+BACKUP_FORMAT_V1="rmm-sauvegarde/1"
 MANIFEST="manifeste.txt"
 SIGNATURE_FILE="manifeste.txt.sig"
 # Espace de noms et identité de la signature SSH (ssh-keygen -Y) : une signature faite pour un autre
@@ -27,9 +31,16 @@ SIGNER_IDENTITY="rmm-sauvegarde"
 DUMP_FILE="base.dump.age"
 KEYS_FILE="materiel-crypto.tar.age"
 ENV_FILE="configuration.env.age"
+PACKAGES_FILE="paquets.tar.age"
 SERVER_KEY="server-identity.key"
 TLS_CERT="agent-tls.crt"
 TLS_KEY="agent-tls.key"
+# Seuls fichiers de l'archive du matériel (format 2) : rien d'autre de RMM_DATA_DIR n'y entre.
+IDENTITY_FILES="$SERVER_KEY $TLS_CERT $TLS_KEY"
+# Dépôt de paquets : fichiers de contenu sous sha256/<empreinte> ; tmp/ (envois en cours) n'est jamais
+# sauvegardé. Ancienne disposition (avant le volume packages-data) : sous packages/ du volume du serveur.
+PACKAGES_OBJECTS="sha256"
+LEGACY_PACKAGES_DIR="packages"
 
 DOCKER=${RMM_DOCKER:-docker}
 
@@ -79,13 +90,16 @@ utc_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 # --- Manifeste ----------------------------------------------------------------------------------------
 # Texte, une entrée `clé=valeur` par ligne, sans secret :
-#   format=rmm-sauvegarde/1
+#   format=rmm-sauvegarde/2
 #   cree_le=2026-11-27T02:30:00Z
 #   projet_compose=rmm
 #   image=<service> <référence> <identifiant>          (une ligne par conteneur de la pile)
 #   certificat_agents_source=volume|fourni
 #   certificat_agents_sha256=<hex>                     (ce que les agents épinglent)
 #   cle_identite_sha256=<hex>                          (SHA-256 de la graine : contrôle, pas la clé)
+#   paquets_source=volume|donnees-serveur              (format 2 : volume packages-data, ou ancienne
+#                                                       disposition sous packages/ de server-data)
+#   paquets_nombre=<n>                                 (format 2 : fichiers du dépôt archivés)
 #   fichier=<sha256> <nom>                             (une ligne par fichier chiffré)
 
 manifest_get() {
@@ -112,8 +126,10 @@ verify_manifest() {
   _m="$_dir/$MANIFEST"
   [ -f "$_m" ] || die "$EXIT_INTEGRITY" "$MANIFEST absent de $_dir"
   _format=$(manifest_get "$_m" format)
-  [ "$_format" = "$BACKUP_FORMAT" ] \
-    || die "$EXIT_INTEGRITY" "format de sauvegarde inconnu : « $_format » (attendu $BACKUP_FORMAT)"
+  case $_format in
+    "$BACKUP_FORMAT" | "$BACKUP_FORMAT_V1") ;;
+    *) die "$EXIT_INTEGRITY" "format de sauvegarde inconnu : « $_format » (attendu $BACKUP_FORMAT)" ;;
+  esac
   [ -n "$(manifest_get "$_m" cree_le)" ] || die "$EXIT_INTEGRITY" "manifeste : cree_le manquant"
   _fp=$(manifest_get "$_m" certificat_agents_sha256)
   is_sha256 "$_fp" || die "$EXIT_INTEGRITY" "manifeste : certificat_agents_sha256 manquant ou invalide"
@@ -123,7 +139,21 @@ verify_manifest() {
     volume | fourni) ;;
     *) die "$EXIT_INTEGRITY" "manifeste : certificat_agents_source manquant ou invalide" ;;
   esac
-  for _required in "$DUMP_FILE" "$KEYS_FILE" "$ENV_FILE"; do
+  _required_files="$DUMP_FILE $KEYS_FILE $ENV_FILE"
+  if [ "$_format" = "$BACKUP_FORMAT" ]; then
+    _required_files="$_required_files $PACKAGES_FILE"
+    case $(manifest_get "$_m" paquets_nombre) in
+      '' | *[!0-9]*) die "$EXIT_INTEGRITY" "manifeste : paquets_nombre manquant ou invalide" ;;
+    esac
+    case $(manifest_get "$_m" paquets_source) in
+      volume | donnees-serveur) ;;
+      *) die "$EXIT_INTEGRITY" "manifeste : paquets_source manquant ou invalide" ;;
+    esac
+  else
+    warn "sauvegarde au format 1 : les paquets éventuels sont dans $KEYS_FILE (remis dans le volume \
+du dépôt à la restauration complète)"
+  fi
+  for _required in $_required_files; do
     manifest_files "$_m" | grep -q " $_required\$" \
       || die "$EXIT_INTEGRITY" "manifeste : $_required n'est pas listé"
   done
@@ -285,6 +315,12 @@ check_keys_archive() {
     || die "$EXIT_INTEGRITY" "${_archive##*/} : archive tar illisible"
   printf '%s\n' "$_members" | grep -qx "$SERVER_KEY" \
     || die "$EXIT_INTEGRITY" "${_archive##*/} : $SERVER_KEY absent (identité du serveur perdue)"
+  if [ "$(manifest_get "$_manifest" format)" = "$BACKUP_FORMAT" ]; then
+    # Format 2 : les fichiers d'identité, rien d'autre (ni paquets ni tmp/).
+    _extra=$(printf '%s\n' "$_members" | grep -vx -e "$SERVER_KEY" -e "$TLS_CERT" -e "$TLS_KEY" \
+      | head -n 1)
+    [ -z "$_extra" ] || die "$EXIT_INTEGRITY" "${_archive##*/} : membre inattendu « $_extra »"
+  fi
   _size=$(age_decrypt "$_id" "$_archive" 2>/dev/null | tar -xOf - "$SERVER_KEY" 2>/dev/null | wc -c \
     | tr -d ' ')
   [ "$_size" = 32 ] || die "$EXIT_INTEGRITY" "${_archive##*/} : $SERVER_KEY ne fait pas 32 octets"
@@ -302,6 +338,44 @@ check_keys_archive() {
     [ "$_fp" = "$(manifest_get "$_manifest" certificat_agents_sha256)" ] \
       || die "$EXIT_INTEGRITY" "${_archive##*/} : empreinte du certificat différente du manifeste"
   fi
+  return 0
+}
+
+# Fichiers d'identité présents dans l'archive du matériel (liste séparée par des espaces) : ceux que la
+# restauration extrait, à l'exclusion de tout le reste (paquets d'une sauvegarde au format 1).
+keys_archive_identity_members() {
+  _members=$(age_decrypt "$1" "$2" 2>/dev/null | tar -tf - 2>/dev/null | sed 's#^\./##') || return 1
+  _list=""
+  for _f in $IDENTITY_FILES; do
+    if printf '%s\n' "$_members" | grep -qx "$_f"; then _list="$_list $_f"; fi
+  done
+  printf '%s\n' "${_list# }"
+}
+
+# Vrai si l'archive du matériel (format 1) contient des paquets (packages/sha256/…).
+keys_archive_has_packages() {
+  age_decrypt "$1" "$2" 2>/dev/null | tar -tf - 2>/dev/null | sed 's#^\./##' \
+    | grep -Eq "^$LEGACY_PACKAGES_DIR/$PACKAGES_OBJECTS/[0-9a-f]{64}\$"
+}
+
+# Contrôle de l'archive du dépôt de paquets (format 2) : déchiffrement complet, membres limités à
+# sha256/ et sha256/<64 hex> (ni tmp/, ni chemin hors du dépôt), nombre de fichiers égal au manifeste.
+# Le contenu de chaque fichier est comparé à son nom (empreinte) à la restauration, dans le volume.
+check_packages_archive() {
+  _id=$1
+  _archive=$2
+  _manifest=$3
+  check_decrypts "$_id" "$_archive"
+  _members=$(age_decrypt "$_id" "$_archive" 2>/dev/null | tar -tf - 2>/dev/null | sed 's#^\./##') \
+    || die "$EXIT_INTEGRITY" "${_archive##*/} : archive tar illisible"
+  _bad=$(printf '%s\n' "$_members" | grep -v '^$' \
+    | grep -Evx "$PACKAGES_OBJECTS/?|$PACKAGES_OBJECTS/[0-9a-f]{64}" | head -n 1)
+  [ -z "$_bad" ] || die "$EXIT_INTEGRITY" "${_archive##*/} : membre inattendu « $_bad »"
+  _count=$(printf '%s\n' "$_members" | grep -Ecx "$PACKAGES_OBJECTS/[0-9a-f]{64}" || true)
+  [ "$_count" = "$(manifest_get "$_manifest" paquets_nombre)" ] \
+    || die "$EXIT_INTEGRITY" "${_archive##*/} : $_count paquet(s), le manifeste en annonce \
+$(manifest_get "$_manifest" paquets_nombre)"
+  log "  dépôt de paquets : $_count fichier(s), noms conformes"
   return 0
 }
 
@@ -385,6 +459,17 @@ volume_material() {
   fi
   printf '%s %s\n' "$_kh" "$_fp"
 }
+
+# Commande sh (conteneur outil, volume du dépôt monté sur /data) qui contrôle le dépôt après écriture :
+# droits du service, puis chaque fichier de sha256/ comparé à son nom (son empreinte). Affiche le nombre
+# de fichiers ; code 4 au premier contenu différent de son empreinte.
+# shellcheck disable=SC2016 # développé dans le conteneur outil
+PACKAGES_FIX_AND_CHECK='chown -R 65532:65532 /data && chmod 700 /data \
+  && { [ ! -d /data/sha256 ] || { chmod 700 /data/sha256 && find /data/sha256 -type f -exec chmod 600 {} +; }; } \
+  && n=0 && for f in /data/sha256/*; do [ -f "$f" ] || continue; \
+    h=$(sha256sum < "$f" | cut -c1-64); \
+    [ "$h" = "${f##*/}" ] || { echo "empreinte différente : ${f##*/}" >&2; exit 4; }; \
+    n=$((n + 1)); done && echo "$n"'
 
 # Liste des entrées d'un volume (hors lost+found), une par ligne.
 volume_entries() {

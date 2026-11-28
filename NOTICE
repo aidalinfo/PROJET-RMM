@@ -9,7 +9,8 @@ Implémentations de référence étudiées (CDC §3.3 et §4.2)
 
 Ce produit s'inspire des mécanismes de deux projets, étudiés comme implémentations de référence.
 Il n'en dérive pas : aucun fichier source de ce dépôt ne contient de code transposé depuis eux.
-Les notes d'étude sont dans docs/reference/ et citent leurs sources sous la forme fichier:ligne.
+Aucune note d'étude n'est encore rédigée : docs/reference/ ne contient que son README.md, qui fixe la
+règle (une note par mécanisme étudié, sources citées sous la forme fichier:ligne avec le commit lu).
 
 - MeshCentral — https://github.com/Ylianst/MeshCentral — Apache License 2.0
   Administration de parc : poignée de main d'agent, relais, modèle d'autorisation, mise à jour d'agent.

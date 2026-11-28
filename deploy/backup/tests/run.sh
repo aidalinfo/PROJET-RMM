@@ -3,7 +3,8 @@
 # openssl et le vrai ssh-keygen : sauvegarde, signature du manifeste (provenance), vérification,
 # altérations, dépôt hors site compromis (configuration remplacée, manifeste recalculé), rotation,
 # refus, et ordre de la restauration (matériel cryptographique en place avant tout démarrage de
-# rmm-server).
+# rmm-server), dépôt de paquets dans sa propre archive (jamais dans le matériel), sauvegardes au format
+# 1, migration d'une instance dont les paquets sont encore dans le volume du serveur.
 #
 #   sh deploy/backup/tests/run.sh
 #
@@ -60,9 +61,20 @@ ssh-keygen -q -t ed25519 -N '' -C attaquant -f "$work/attaquant"
 # Pile « en production » simulée : compose, .env, volume du serveur déjà initialisé, services en marche.
 new_compose() {
   mkdir -p "$1"
-  printf 'name: rmm\nservices:\n  db:\n    image: postgres:17-faux@sha256:00\n' \
-    > "$1/docker-compose.yml"
+  printf '%s\n' 'name: rmm' 'services:' '  db:' '    image: postgres:17-faux@sha256:00' \
+    '  rmm-server:' '    volumes:' '      - server-data:/var/lib/rmm-server' \
+    '      - packages-data:/var/lib/rmm-packages' > "$1/docker-compose.yml"
 }
+# Ajoute un fichier au dépôt de paquets d'un volume (nom = SHA-256 du contenu) ; affiche l'empreinte.
+add_package() {
+  mkdir -p "$1/sha256"
+  printf '%s' "$2" > "$work/paquet.tmp"
+  h=$(openssl dgst -sha256 -r < "$work/paquet.tmp" | sed 's/ .*//')
+  mv "$work/paquet.tmp" "$1/sha256/$h"
+  echo "$h"
+}
+# Membres d'une archive chiffrée, triés, sur une ligne.
+members() { age --decrypt -i "$1" "$2" | tar -tf - | sed 's#^\./##' | sort | tr '\n' ' '; }
 new_compose "$work/prod"
 cat > "$work/prod/.env" <<'EOF'
 RMM_DOMAIN=example.test
@@ -78,6 +90,14 @@ mkdir -p "$FAUX_ETAT"
 prod_volume="$FAUX_ETAT/volumes/rmm_server-data"
 prod_fp=$(fingerprint "$prod_volume/agent-tls.crt")
 prod_key=$(key_hash "$prod_volume/server-identity.key")
+# Dépôt de paquets en production : deux fichiers, et un envoi en cours dans tmp/ (jamais sauvegardé).
+pkg_volume="$FAUX_ETAT/volumes/rmm_packages-data"
+[ -d "$pkg_volume/sha256" ] && [ -d "$pkg_volume/tmp" ] || fail "faux docker : dépôt non créé au démarrage"
+pkg1=$(add_package "$pkg_volume" "MSI-faux-premier-paquet")
+pkg2=$(add_package "$pkg_volume" "EXE-faux-second-paquet")
+echo envoi-en-cours > "$pkg_volume/tmp/0123456789abcdef"
+# Fichier étranger dans le volume du serveur : il ne doit pas entrer dans l'archive du matériel.
+echo notes > "$prod_volume/notes.txt"
 
 save() {
   sh "$backup_dir/sauvegarder.sh" --compose-dir "$work/prod" --destination "$work/sauvegardes" \
@@ -94,8 +114,22 @@ manifest="$backup/manifeste.txt"
 [ "$(sed -n 's/^cle_identite_sha256=//p' "$manifest")" = "$prod_key" ] || fail "manifeste : clé"
 grep -q '^certificat_agents_source=volume$' "$manifest" || fail "manifeste : source du certificat"
 grep -q '^image=db faux/db:1 sha256:fauxdb$' "$manifest" || fail "manifeste : versions des images"
-[ "$(grep -c '^fichier=' "$manifest")" = 3 ] || fail "manifeste : trois fichiers"
-ok "manifeste : empreintes du certificat et de la clé, images, fichiers"
+[ "$(grep -c '^fichier=' "$manifest")" = 4 ] || fail "manifeste : quatre fichiers"
+grep -q '^format=rmm-sauvegarde/2$' "$manifest" || fail "manifeste : format 2"
+grep -q ' paquets.tar.age$' "$manifest" || fail "manifeste : paquets.tar.age non listé"
+grep -q '^paquets_source=volume$' "$manifest" || fail "manifeste : source des paquets"
+grep -q '^paquets_nombre=2$' "$manifest" || fail "manifeste : nombre de paquets"
+ok "manifeste : empreintes du certificat et de la clé, images, quatre fichiers, paquets"
+[ "$(members "$work/materiel.key" "$backup/materiel-crypto.tar.age")" = \
+  "agent-tls.crt agent-tls.key server-identity.key " ] \
+  || fail "matériel : $(members "$work/materiel.key" "$backup/materiel-crypto.tar.age")"
+ok "archive du matériel : les trois fichiers d'identité, ni paquets, ni tmp/, ni fichier étranger"
+expected_pkgs=$(printf '%s\n' "sha256/$pkg1" "sha256/$pkg2" | sort | tr '\n' ' ')
+[ "$(members "$work/donnees.key" "$backup/paquets.tar.age")" = "$expected_pkgs" ] \
+  || fail "paquets : $(members "$work/donnees.key" "$backup/paquets.tar.age")"
+! age --decrypt -i "$work/materiel.key" "$backup/paquets.tar.age" > /dev/null 2>&1 \
+  || fail "paquets chiffrés vers les destinataires du matériel"
+ok "archive des paquets : sha256/<empreinte> seuls (sans tmp/), chiffrée vers les destinataires de la base"
 [ -s "$backup/manifeste.txt.sig" ] || fail "manifeste non signé"
 grep -q 'BEGIN SSH SIGNATURE' "$backup/manifeste.txt.sig" || fail "signature SSH attendue"
 ok "manifeste signé (manifeste.txt.sig)"
@@ -135,6 +169,51 @@ expect_code 4 "octet altéré : empreinte refusée" sh "$backup_dir/verifier.sh"
 altered
 rm "$work/altere/configuration.env.age"
 expect_code 4 "fichier manquant : refusé" sh "$backup_dir/verifier.sh" "$work/altere"
+altered
+rm "$work/altere/paquets.tar.age"
+expect_code 4 "archive des paquets manquante : refusée" sh "$backup_dir/verifier.sh" "$work/altere"
+altered
+sed -i '/^fichier=.* paquets.tar.age$/d' "$work/altere/manifeste.txt"
+expect_code 4 "paquets.tar.age absent du manifeste (format 2) : refusé" \
+  sh "$backup_dir/verifier.sh" "$work/altere"
+altered
+sed -i 's/^paquets_nombre=.*/paquets_nombre=3/' "$work/altere/manifeste.txt"
+expect_code 4 "nombre de paquets différent du manifeste : refusé au déchiffrement" \
+  sh "$backup_dir/verifier.sh" --identite "$work/donnees.key" \
+  --identite-materiel "$work/materiel.key" "$work/altere"
+# Archives re-fabriquées (chiffrées vers les clés publiques, manifeste recalculé et RE-SIGNÉ avec la
+# vraie clé) : les contrôles de contenu, pas seulement la signature, doivent les refuser.
+reseal() {
+  h=$(openssl dgst -sha256 -r < "$1/$2" | sed 's/ .*//')
+  sed -i "s/^fichier=[0-9a-f]* $2\$/fichier=$h $2/" "$1/manifeste.txt"
+  rm -f "$1/manifeste.txt.sig"
+  ssh-keygen -Y sign -f "$work/signature" -n rmm-sauvegarde "$1/manifeste.txt" 2>/dev/null
+}
+mkdir -p "$work/fab/sha256" "$work/fab/tmp"
+printf 'MSI-faux-premier-paquet' > "$work/fab/sha256/$pkg1"
+printf 'EXE-faux-second-paquet' > "$work/fab/sha256/$pkg2"
+echo partiel > "$work/fab/tmp/0123456789abcdef"
+altered
+(cd "$work/fab" && tar -cf - sha256 tmp) | age --encrypt -R "$work/donnees.pub" \
+  -o "$work/altere/paquets.tar.age.n"
+mv "$work/altere/paquets.tar.age.n" "$work/altere/paquets.tar.age"
+reseal "$work/altere" paquets.tar.age
+expect_code 4 "archive des paquets avec tmp/ : refusée" sh "$backup_dir/verifier.sh" \
+  --cle-publique-signature "$work/signature.pub" --identite "$work/donnees.key" \
+  --identite-materiel "$work/materiel.key" "$work/altere"
+grep -q 'membre inattendu' "$work/sortie" || fail "membre tmp/ non signalé"
+altered
+mkdir -p "$work/fab-materiel/packages/sha256"
+cp "$prod_volume/server-identity.key" "$prod_volume/agent-tls.crt" "$prod_volume/agent-tls.key" \
+  "$work/fab-materiel/"
+cp "$work/fab/sha256/$pkg1" "$work/fab-materiel/packages/sha256/"
+(cd "$work/fab-materiel" && tar -cf - server-identity.key agent-tls.crt agent-tls.key packages) \
+  | age --encrypt -R "$work/materiel.pub" -o "$work/altere/materiel-crypto.tar.age.n"
+mv "$work/altere/materiel-crypto.tar.age.n" "$work/altere/materiel-crypto.tar.age"
+reseal "$work/altere" materiel-crypto.tar.age
+expect_code 4 "format 2 : paquets dans l'archive du matériel, refusés" sh "$backup_dir/verifier.sh" \
+  --cle-publique-signature "$work/signature.pub" --identite "$work/donnees.key" \
+  --identite-materiel "$work/materiel.key" "$work/altere"
 altered
 sed -i 's/^format=.*/format=autre\/9/' "$work/altere/manifeste.txt"
 expect_code 4 "format inconnu : refusé" sh "$backup_dir/verifier.sh" "$work/altere"
@@ -223,7 +302,7 @@ grep -q '^    RMM_SERVER_IMAGE=registre.example/rmm-server:1.4.2$' "$work/sortie
 ok ".env (0600), clé d'identité, certificat et base restaurés à l'identique ; images affichées"
 journal="$FAUX_ETAT/journal"
 line_of() { grep -n -- "$1" "$journal" | head -n 1 | cut -d: -f1; }
-extract=$(line_of 'tar -C /data -xf')
+extract=$(line_of 'rmm_server-data:/data.*tar -C /data -xf')
 [ -n "$extract" ] || fail "journal : extraction du matériel absente"
 for later in 'compose up -d --wait db' 'compose up -d$' 'cert-fingerprint'; do
   l=$(line_of "$later")
@@ -232,6 +311,20 @@ done
 [ "$(line_of 'compose create')" -lt "$extract" ] || fail "journal : create après l'extraction"
 [ "$(line_of 'pg_restore')" -lt "$(line_of 'compose up -d$')" ] || fail "base restaurée après up"
 ok "ordre : create, matériel, base, démarrage, contrôle de l'empreinte"
+vp="$FAUX_ETAT/volumes/rmm_packages-data"
+[ "$(cat "$vp/sha256/$pkg1")" = MSI-faux-premier-paquet ] || fail "paquet 1 non restauré"
+[ "$(cat "$vp/sha256/$pkg2")" = EXE-faux-second-paquet ] || fail "paquet 2 non restauré"
+[ ! -e "$vp/tmp/0123456789abcdef" ] || fail "envoi en cours (tmp/) restauré"
+[ ! -e "$v/packages" ] && [ ! -e "$v/notes.txt" ] || fail "volume du serveur : autre chose que l'identité"
+grep -q '2 fichier(s), chacun conforme à son empreinte' "$work/sortie" || fail "contrôle des paquets muet"
+pkg_line=$(line_of 'rmm_packages-data:/data.*tar -C /data -xf -')
+[ -n "$pkg_line" ] || fail "journal : extraction des paquets absente"
+# (la commande du conteneur tient sur plusieurs lignes du journal)
+sed -n "${pkg_line},\$p" "$journal" | head -n 8 | grep -q sha256sum \
+  || fail "journal : paquets non comparés à leur empreinte"
+[ "$pkg_line" -gt "$extract" ] && [ "$pkg_line" -lt "$(line_of 'compose up -d --wait db')" ] \
+  || fail "journal : paquets restaurés hors de l'ordre (après le matériel, avant la base)"
+ok "dépôt de paquets restauré dans packages-data (sans tmp/), contrôlé, avant tout démarrage"
 
 expect_code 5 "pile non vierge (.env présent) : refus" restore "$work/vierge"
 
@@ -247,6 +340,23 @@ expect_code 5 "volume du serveur avec une autre identité : refus" restore "$wor
 [ "$(key_hash "$FAUX_ETAT/volumes/rmm_server-data/server-identity.key")" = "$autre_key" ] \
   || fail "identité existante écrasée"
 ok "l'identité existante n'est pas écrasée"
+
+# Paquet dont le contenu ne correspond plus à son nom : sauvegarde re-fabriquée et re-signée avec la
+# vraie clé (manifeste cohérent) ; seul le contrôle d'empreinte dans le volume la refuse.
+new_compose "$work/paquet-altere"
+export FAUX_ETAT="$work/etat-paquet-altere"
+mkdir -p "$FAUX_ETAT"
+rm -rf "$work/paquet-altere-sauv"
+cp -R "$backup" "$work/paquet-altere-sauv"
+printf 'contenu-remplace' > "$work/fab/sha256/$pkg1"
+(cd "$work/fab" && tar -cf - sha256) | age --encrypt -R "$work/donnees.pub" \
+  -o "$work/paquet-altere-sauv/paquets.tar.age"
+reseal "$work/paquet-altere-sauv" paquets.tar.age
+expect_code 4 "paquet au contenu différent de son empreinte : restauration refusée" \
+  restore "$work/paquet-altere" "$work/paquet-altere-sauv"
+grep -q "empreinte différente : $pkg1" "$work/sortie" || fail "paquet altéré non nommé"
+! grep -q 'compose up -d$' "$FAUX_ETAT/journal" || fail "pile démarrée malgré un paquet altéré"
+ok "paquet altéré : nommé, pile non démarrée"
 
 # Base déjà remplie : refus.
 new_compose "$work/base-pleine"
@@ -264,8 +374,42 @@ mkdir -p "$FAUX_ETAT/volumes"
 cp -R "$work/etat-prod/volumes/rmm_server-data" "$FAUX_ETAT/volumes/"
 expect_code 0 "retour arrière : identité conservée, base restaurée" restore "$work/retour"
 grep -q 'laissé tel quel' "$work/sortie" || fail "le matériel identique aurait dû être laissé"
-! grep -q 'tar -C /data -xf' "$FAUX_ETAT/journal" || fail "matériel identique réécrit"
+! grep -q 'rmm_server-data:/data.*tar -C /data -xf' "$FAUX_ETAT/journal" \
+  || fail "matériel identique réécrit"
 ok "matériel identique laissé tel quel"
+[ -f "$FAUX_ETAT/volumes/rmm_packages-data/sha256/$pkg1" ] || fail "retour arrière : paquets non restaurés"
+
+# --- Sauvegarde au format 1 (paquets DANS l'archive du matériel) ----------------------------------------
+# Fabriquée depuis une sauvegarde au format 2 : matériel avec packages/sha256 et packages/tmp, sans
+# paquets.tar.age, manifeste au format 1 signé par la vraie clé. Elle reste vérifiable et restaurable ;
+# ses paquets vont dans packages-data, jamais dans le volume du serveur.
+rm -rf "$work/v1" "$work/fab-v1"
+cp -R "$backup" "$work/v1"
+mkdir -p "$work/fab-v1/packages/sha256" "$work/fab-v1/packages/tmp"
+cp "$prod_volume/server-identity.key" "$prod_volume/agent-tls.crt" "$prod_volume/agent-tls.key" \
+  "$work/fab-v1/"
+cp "$pkg_volume/sha256/$pkg1" "$pkg_volume/sha256/$pkg2" "$work/fab-v1/packages/sha256/"
+echo partiel > "$work/fab-v1/packages/tmp/0123456789abcdef"
+(cd "$work/fab-v1" && tar -cf - server-identity.key agent-tls.crt agent-tls.key packages) | age --encrypt -R "$work/materiel.pub" \
+  -o "$work/v1/materiel-crypto.tar.age"
+rm "$work/v1/paquets.tar.age"
+sed -i -e 's/^format=.*/format=rmm-sauvegarde\/1/' -e '/^paquets_/d' -e '/ paquets.tar.age$/d' \
+  "$work/v1/manifeste.txt"
+reseal "$work/v1" materiel-crypto.tar.age
+expect_code 0 "format 1 : vérifiable avec les deux clés" sh "$backup_dir/verifier.sh" \
+  --cle-publique-signature "$work/signature.pub" --identite "$work/donnees.key" \
+  --identite-materiel "$work/materiel.key" "$work/v1"
+grep -q 'format 1' "$work/sortie" || fail "format 1 non signalé"
+fresh_v1() { new_compose "$work/$1"; export FAUX_ETAT="$work/etat-$1"; mkdir -p "$FAUX_ETAT"; }
+fresh_v1 pile-v1
+expect_code 0 "format 1 : restauration complète sur pile vierge" restore "$work/pile-v1" "$work/v1"
+v1s="$FAUX_ETAT/volumes/rmm_server-data"
+v1p="$FAUX_ETAT/volumes/rmm_packages-data"
+[ "$(key_hash "$v1s/server-identity.key")" = "$prod_key" ] || fail "format 1 : clé différente"
+[ ! -e "$v1s/packages" ] || fail "format 1 : paquets laissés dans le volume du serveur"
+[ -f "$v1p/sha256/$pkg1" ] && [ -f "$v1p/sha256/$pkg2" ] || fail "format 1 : paquets non restaurés"
+[ ! -e "$v1p/tmp/0123456789abcdef" ] || fail "format 1 : tmp/ restauré"
+ok "format 1 : identité dans server-data, paquets dans packages-data, sans tmp/"
 
 # Provenance à la restauration : rien n'est touché tant que la signature n'est pas valide.
 fresh() {
@@ -305,6 +449,7 @@ export RMM_BACKUP_SIGNING_PUBKEY="$work/signature.pub"
 expect_code 0 "essai isolé du matériel par le binaire du serveur" sh "$backup_dir/restaurer.sh" \
   --compose-dir "$work/essai" --materiel-seul --essai --identite "$work/materiel.key" "$backup"
 grep -q 'cert-fingerprint' "$FAUX_ETAT/journal" || fail "cert-fingerprint non lancé"
+! grep -q 'packages' "$FAUX_ETAT/journal" || fail "essai du matériel : dépôt de paquets touché"
 [ -z "$(ls -A "$FAUX_ETAT/volumes")" ] || fail "volume d'essai non supprimé"
 [ ! -e "$work/essai/.env" ] || fail "l'essai a écrit un .env"
 ok "volume d'essai supprimé, pile intacte"
@@ -317,8 +462,81 @@ expect_code 0 "matériel seul dans la pile" sh "$backup_dir/restaurer.sh" --comp
   --materiel-seul --identite "$work/materiel.key" "$backup"
 [ "$(key_hash "$FAUX_ETAT/volumes/rmm_server-data/server-identity.key")" = "$prod_key" ] \
   || fail "matériel seul : clé différente"
+[ -z "$(ls -A "$FAUX_ETAT/volumes/rmm_packages-data")" ] || fail "matériel seul : paquets écrits"
+! grep -q 'rmm_packages-data' "$FAUX_ETAT/journal" || fail "matériel seul : dépôt de paquets touché"
+ok "matériel seul : ni le volume ni l'archive des paquets ne sont touchés"
 touch "$FAUX_ETAT/en-marche-rmm-server"
 expect_code 5 "matériel seul, rmm-server en marche : refus" sh "$backup_dir/restaurer.sh" \
   --compose-dir "$work/essai" --materiel-seul --identite "$work/materiel.key" "$backup"
+
+# --- Instance existante : paquets encore dans le volume du serveur ---------------------------------------
+# Pile d'avant le volume packages-data : paquets sous packages/ de server-data, avec un tmp/.
+legacy_stack() {
+  new_compose "$work/$1"
+  cp "$work/prod/.env" "$work/$1/.env"
+  export FAUX_ETAT="$work/etat-$1"
+  mkdir -p "$FAUX_ETAT/volumes"
+  cp -R "$work/etat-prod/volumes/rmm_server-data" "$FAUX_ETAT/volumes/"
+  rm -f "$FAUX_ETAT/volumes/rmm_server-data/notes.txt"
+  mkdir -p "$FAUX_ETAT/volumes/rmm_server-data/packages/sha256" \
+    "$FAUX_ETAT/volumes/rmm_server-data/packages/tmp"
+  cp "$pkg_volume/sha256/$pkg1" "$FAUX_ETAT/volumes/rmm_server-data/packages/sha256/"
+  echo partiel > "$FAUX_ETAT/volumes/rmm_server-data/packages/tmp/0123456789abcdef"
+  touch "$FAUX_ETAT/cree" "$FAUX_ETAT/en-marche-db"
+}
+save_from() {
+  sh "$backup_dir/sauvegarder.sh" --compose-dir "$work/$1" --destination "$work/sauv-$1" \
+    --destinataires "$work/donnees.pub" --destinataires-materiel "$work/materiel.pub" \
+    --cle-signature "$work/signature"
+}
+legacy_stack ancien
+expect_code 0 "ancienne disposition, volume packages-data absent : sauvegarde des paquets de server-data" \
+  save_from ancien
+grep -q 'volume packages-data absent' "$work/sortie" || fail "ancienne disposition non signalée"
+b=$(ls -d "$work/sauv-ancien"/rmm-*Z | tail -n 1)
+grep -q '^paquets_source=donnees-serveur$' "$b/manifeste.txt" || fail "ancienne disposition : source"
+grep -q '^paquets_nombre=1$' "$b/manifeste.txt" || fail "ancienne disposition : nombre"
+[ "$(members "$work/materiel.key" "$b/materiel-crypto.tar.age")" = \
+  "agent-tls.crt agent-tls.key server-identity.key " ] || fail "ancienne disposition : matériel"
+[ "$(members "$work/donnees.key" "$b/paquets.tar.age")" = "sha256/$pkg1 " ] \
+  || fail "ancienne disposition : paquets $(members "$work/donnees.key" "$b/paquets.tar.age")"
+ok "ancienne disposition : paquets sauvegardés à part (sans tmp/), matériel réduit à l'identité"
+mkdir "$FAUX_ETAT/volumes/rmm_packages-data"
+expect_code 3 "migration à moitié faite (volume créé, paquets restés dans server-data) : refus" \
+  save_from ancien
+grep -q 'Terminer la migration' "$work/sortie" || fail "refus sans indication de migration"
+rmdir "$FAUX_ETAT/volumes/rmm_packages-data"
+
+migrate() { sh "$backup_dir/migrer-paquets.sh" --compose-dir "$work/$1"; }
+touch "$FAUX_ETAT/en-marche-rmm-server"
+expect_code 5 "migration avec rmm-server en marche : refus" migrate ancien
+[ -d "$FAUX_ETAT/volumes/rmm_server-data/packages/sha256" ] || fail "migration refusée : source touchée"
+rm "$FAUX_ETAT/en-marche-rmm-server"
+expect_code 0 "migration des paquets vers packages-data" migrate ancien
+ms="$FAUX_ETAT/volumes/rmm_server-data"
+mp="$FAUX_ETAT/volumes/rmm_packages-data"
+[ "$(cat "$mp/sha256/$pkg1")" = MSI-faux-premier-paquet ] || fail "migration : paquet absent"
+[ ! -e "$mp/tmp/0123456789abcdef" ] || fail "migration : tmp/ copié"
+[ ! -e "$ms/packages" ] || fail "migration : packages/ laissé dans server-data"
+[ "$(key_hash "$ms/server-identity.key")" = "$prod_key" ] || fail "migration : identité touchée"
+grep -q 'compose create rmm-server' "$FAUX_ETAT/journal" || fail "migration : volume non créé par compose"
+ok "migration : paquets dans packages-data et contrôlés, packages/ retiré de server-data, identité intacte"
+expect_code 0 "migration rejouée : rien à déplacer" migrate ancien
+grep -q 'rien à déplacer' "$work/sortie" || fail "migration rejouée : message"
+sleep 1   # nom de sauvegarde à la seconde
+expect_code 0 "sauvegarde après migration" save_from ancien
+b=$(ls -d "$work/sauv-ancien"/rmm-*Z | tail -n 1)
+grep -q '^paquets_source=volume$' "$b/manifeste.txt" || fail "après migration : source"
+grep -q '^paquets_nombre=1$' "$b/manifeste.txt" || fail "après migration : nombre"
+ok "après migration : paquets lus dans packages-data"
+
+# Paquet corrompu dans la source : la migration échoue AVANT de supprimer quoi que ce soit.
+legacy_stack ancien-corrompu
+printf 'corrompu' > "$FAUX_ETAT/volumes/rmm_server-data/packages/sha256/$pkg1"
+expect_code 4 "migration d'un paquet corrompu : refus" migrate ancien-corrompu
+[ -f "$FAUX_ETAT/volumes/rmm_server-data/packages/sha256/$pkg1" ] \
+  || fail "migration en échec : source supprimée"
+ok "migration en échec : server-data intact"
+expect_code 2 "migration, option inconnue : usage" sh "$backup_dir/migrer-paquets.sh" --nimporte
 
 echo "tous les tests passent ($passed)"
