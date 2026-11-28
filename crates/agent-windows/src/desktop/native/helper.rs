@@ -40,6 +40,7 @@ use crate::desktop::input::{InputState, Mapping};
 use crate::desktop::jpeg::JpegTiles;
 use crate::desktop::pipe::{control_pipe, image_pipe, read_frame, valid_pipe_name, write_frame};
 use crate::desktop::pipeline::{FrameEncoder, Pipeline};
+use crate::desktop::route::{Route, route};
 use crate::wide::to_wide;
 
 /// Trames en attente vers le service (environ une seconde d'images).
@@ -144,14 +145,12 @@ pub fn run_helper(base: &str) -> Result<(), SystemError> {
                     let Ok(control) = DesktopControl::parse_from(&json, LegRole::Viewer) else {
                         continue;
                     };
-                    let delivered = match control {
-                        DesktopControl::Key { .. }
-                        | DesktopControl::PointerMove { .. }
-                        | DesktopControl::PointerButton { .. }
-                        | DesktopControl::Wheel { .. }
-                        | DesktopControl::ReleaseAll => input_tx.send(control).is_ok(),
-                        DesktopControl::Clipboard { text } => clipboard_tx.send(text).is_ok(),
-                        other => capture_tx.send(other).is_ok(),
+                    let delivered = match (route(&control), control) {
+                        (Route::Clipboard, DesktopControl::Clipboard { text }) => {
+                            clipboard_tx.send(text).is_ok()
+                        }
+                        (Route::Input, control) => input_tx.send(control).is_ok(),
+                        (_, control) => capture_tx.send(control).is_ok(),
                     };
                     if !delivered {
                         break;

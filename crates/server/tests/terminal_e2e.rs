@@ -1124,6 +1124,68 @@ struct SyntheticDesktop {
     params: Arc<std::sync::Mutex<Vec<rmm_protocol::relay::DesktopParams>>>,
 }
 
+/// Un écran, rien ne change jamais : la chaîne de capture n'est là que pour ses réponses.
+struct StillSource;
+
+impl rmm_desktop::pipeline::ScreenSource for StillSource {
+    fn screens(&mut self) -> Result<Vec<rmm_desktop::geometry::Screen>, rmm_desktop::DesktopError> {
+        Ok(vec![rmm_desktop::geometry::Screen {
+            index: 0,
+            name: "DISPLAY1".into(),
+            rect: rmm_desktop::geometry::Rect::new(0, 0, 1920, 1080),
+            primary: true,
+        }])
+    }
+
+    fn capture(
+        &mut self,
+        _: &rmm_desktop::geometry::CaptureArea,
+        _: &mut rmm_desktop::pixels::Frame,
+    ) -> Result<rmm_desktop::pipeline::Captured, rmm_desktop::DesktopError> {
+        Ok(rmm_desktop::pipeline::Captured::Unchanged)
+    }
+
+    fn desktop(&mut self) -> rmm_protocol::desktop::DesktopKind {
+        rmm_protocol::desktop::DesktopKind::Default
+    }
+}
+
+/// N'encode rien (les images du test sont synthétiques).
+struct NoEncoder;
+
+impl rmm_desktop::pipeline::FrameEncoder for NoEncoder {
+    fn info(&self) -> rmm_desktop::pipeline::EncoderInfo {
+        rmm_desktop::pipeline::EncoderInfo {
+            codec: rmm_protocol::desktop::VideoCodec::JpegTiles,
+            hardware: false,
+            name: "aucun".into(),
+        }
+    }
+
+    fn encode(
+        &mut self,
+        _: &rmm_desktop::pixels::Frame,
+        _: bool,
+        _: u32,
+        _: u8,
+    ) -> Result<Option<rmm_desktop::pipeline::Encoded>, rmm_desktop::DesktopError> {
+        Ok(None)
+    }
+}
+
+/// La vraie chaîne de capture de l'assistant (Windows et Linux), sur un écran immobile.
+fn still_pipeline() -> rmm_desktop::pipeline::Pipeline {
+    let encoders: Vec<Box<dyn rmm_desktop::pipeline::FrameEncoder>> = vec![Box::new(NoEncoder)];
+    rmm_desktop::pipeline::Pipeline::new(
+        Box::new(StillSource),
+        encoders,
+        Box::new(|| 0),
+        Arc::default(),
+        std::time::Instant::now(),
+    )
+    .expect("chaîne de capture")
+}
+
 fn synthetic_frame(keyframe: bool, stamp: u64, input_seq: u32) -> RelayFrame {
     use rmm_protocol::desktop::{VideoCodec, VideoFrame, VideoFrameHeader};
     let header = VideoFrameHeader {
@@ -1178,6 +1240,7 @@ impl rmm_agent::Platform for SyntheticDesktop {
         let stop = CancellationToken::new();
         let encoded = Arc::clone(&self.encoded);
         let token = stop.clone();
+        let mut capture = still_pipeline();
         tokio::spawn(async move {
             let mut stamp = 0u64;
             let mut encode = |keyframe: bool, input_seq: u32| {
@@ -1199,10 +1262,14 @@ impl rmm_agent::Platform for SyntheticDesktop {
                             .to_json()
                             .expect("encodage"),
                     ),
-                    // Comme l'assistant Windows : réponse immédiate, sans image.
-                    Some(DesktopControl::Ping { seq }) => RelayFrame::Control(
-                        DesktopControl::Pong { seq }.to_json().expect("encodage"),
-                    ),
+                    // Réponse de la vraie chaîne de capture de l'assistant : immédiate, sans image.
+                    // Avant correction (défaut D1 de la recette du lot 4), elle ne répondait pas.
+                    Some(control @ DesktopControl::Ping { .. }) => {
+                        let Some(reply) = capture.handle(&control) else {
+                            continue;
+                        };
+                        reply
+                    }
                     Some(_) => continue,
                 };
                 if frames_tx.send(frame).await.is_err() {
@@ -1431,15 +1498,32 @@ async fn bureau_deux_spectateurs_un_seul_encodage_image_cle_filtrage_et_audit() 
     assert_eq!(first.videos - first_before, 5, "premier spectateur");
     assert_eq!(second.videos - second_before, 5, "second spectateur");
 
-    // Mesure du temps d'aller-retour : le `ping` d'un spectateur traverse la vraie jambe agent et
-    // revient en `pong` du même numéro, sans image ; le relais le diffuse aux deux spectateurs
-    // (d'où le numéro de départ aléatoire de chaque console).
+    // Défaut D2 de la recette du lot 4 : chaque spectateur numérote ses entrées de son côté. Une
+    // entrée du second (son n° 1) : l'image qui suit porte, pour chacun, le numéro de **sa**
+    // dernière entrée appliquée (5 pour le premier, 1 pour le second). Avant correction, le premier
+    // recevait le n° 1 du second.
+    second
+        .send(&DesktopControl::PointerMove {
+            x: 200,
+            y: 200,
+            input_seq: 1,
+        })
+        .await;
+    assert_eq!(first.video().await.input_seq, 5, "premier");
+    assert_eq!(second.video().await.input_seq, 1, "second");
+
+    // Mesure du temps d'aller-retour (défaut D1) : le `ping` d'un spectateur traverse la vraie
+    // jambe agent, la vraie chaîne de capture répond, et le `pong` du même numéro revient sans
+    // image, **à ce seul spectateur** (D2) ; les deux spectateurs utilisent ici le même numéro.
     let encoded_before_ping = encoded.load(std::sync::atomic::Ordering::SeqCst);
     let ping = DesktopControl::Ping { seq: 0x8000_0001 };
-    first.send(&ping).await;
     let pong = DesktopControl::Pong { seq: 0x8000_0001 };
+    first.send(&ping).await;
     assert_eq!(first.control().await, pong);
+    assert!(second.next(QUIET).await.is_none(), "pong remis au second");
+    second.send(&ping).await;
     assert_eq!(second.control().await, pong);
+    assert!(first.next(QUIET).await.is_none(), "pong remis au premier");
     assert_eq!(
         encoded.load(std::sync::atomic::Ordering::SeqCst),
         encoded_before_ping,

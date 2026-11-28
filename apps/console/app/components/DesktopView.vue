@@ -106,7 +106,8 @@ let renderer: DesktopRenderer | null = null
 let frameSize = { width: 0, height: 0 }
 const tracker = new LatencyTracker()
 const pings = new Map<number, number>()
-// Départ aléatoire : le relais diffuse chaque `pong` à tous les spectateurs (voir `randomSeq`).
+// Départ aléatoire, en défense en profondeur : le relais ne rend à chaque spectateur que ses
+// propres `pong` (voir `randomSeq`).
 let pingSeq = randomSeq()
 let pingTimer: ReturnType<typeof setInterval> | null = null
 let pendingMove: { x: number; y: number } | null = null

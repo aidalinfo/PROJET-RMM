@@ -1813,6 +1813,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "rmm-agent",
+ "rmm-desktop",
  "rmm-protocol",
  "rmm-server-api",
  "rmm-server-auth",

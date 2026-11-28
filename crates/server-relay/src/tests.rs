@@ -878,7 +878,8 @@ async fn deux_spectateurs_de_bureau_partagent_un_seul_flux_a_partir_d_une_image_
     );
     assert_eq!(stamp(second.frame().await), 6);
 
-    // Les entrées des deux spectateurs arrivent à l'agent.
+    // Les entrées des deux spectateurs arrivent à l'agent (numérotées par le relais : première
+    // entrée de la session, numéro 1).
     let click = DesktopControl::PointerMove {
         x: 5,
         y: 6,
@@ -903,6 +904,104 @@ async fn deux_spectateurs_de_bureau_partagent_un_seul_flux_a_partir_d_une_image_
             .find_open_session(fx.scope.org_id(), fx.machine, ChannelKind::Desktop)
             .is_none()
     );
+}
+
+/// Trame vidéo synthétique portant le numéro de la dernière entrée appliquée.
+fn video_after(input_seq: u32, stamp: u64) -> RelayFrame {
+    let mut bytes = video(false, stamp).encode();
+    assert!(rmm_protocol::desktop::set_input_seq(&mut bytes, input_seq));
+    RelayFrame::decode(&bytes).expect("trame")
+}
+
+/// Numéro de la dernière entrée appliquée d'une trame vidéo reçue.
+fn input_seq(frame: RelayFrame) -> u32 {
+    let bytes = data(frame);
+    rmm_protocol::desktop::VideoFrameHeader::decode(&bytes)
+        .expect("en-tête vidéo")
+        .input_seq
+}
+
+fn pointer(input_seq: u32) -> DesktopControl {
+    DesktopControl::PointerMove {
+        x: 1,
+        y: 2,
+        input_seq,
+    }
+}
+
+/// Défaut D2 de la recette du lot 4 : deux spectateurs numérotent leurs entrées et leurs `ping`
+/// chacun de leur côté (ici avec les **mêmes** numéros). Le relais les renumérote pour l'agent ;
+/// chaque spectateur ne reçoit, dans l'en-tête des images, que le numéro de **sa** dernière entrée
+/// appliquée, et le `pong` de son seul `ping`.
+#[tokio::test]
+async fn chaque_spectateur_de_bureau_ne_recoit_que_l_echo_de_ses_propres_numeros() {
+    let fx = fixture();
+    let (id, grant, mut agent) = fx.desktop_with_agent().await;
+    let mut first = fx.join(id, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 1).await;
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::RequestKeyframe
+    );
+    let second_grant = fx.relay.grant_viewer(&fx.scope, id).expect("jeton");
+    let mut second = fx.join(id, second_grant.token.expose());
+    fx.wait(id, |s| s.viewers == 2).await;
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::RequestKeyframe
+    );
+    agent.send(video(true, 1));
+    assert_eq!(stamp(first.frame().await), 1);
+    assert_eq!(stamp(second.frame().await), 1);
+
+    // Entrées entrelacées, mêmes numéros locaux : l'agent reçoit 1, 2, 3, 4, dans cet ordre.
+    first.desktop(&pointer(100));
+    assert_eq!(desktop_control(agent.frame().await), pointer(1));
+    second.desktop(&pointer(100));
+    assert_eq!(desktop_control(agent.frame().await), pointer(2));
+    first.desktop(&pointer(101));
+    assert_eq!(desktop_control(agent.frame().await), pointer(3));
+    second.desktop(&pointer(101));
+    assert_eq!(desktop_control(agent.frame().await), pointer(4));
+
+    // Appliquées jusqu'à la 2ᵉ entrée de la session (la 1ʳᵉ de chacun).
+    agent.send(video_after(2, 2));
+    assert_eq!(input_seq(first.frame().await), 100);
+    assert_eq!(input_seq(second.frame().await), 100);
+    // Puis la 3ᵉ (2ᵉ du premier) : le second n'a rien de nouveau. Avant correction, le second
+    // recevait le numéro d'une entrée du premier.
+    agent.send(video_after(3, 3));
+    assert_eq!(input_seq(first.frame().await), 101);
+    assert_eq!(input_seq(second.frame().await), 100);
+    agent.send(video_after(4, 4));
+    assert_eq!(input_seq(first.frame().await), 101);
+    assert_eq!(input_seq(second.frame().await), 101);
+
+    // `ping` des deux, même numéro : chaque `pong` ne revient qu'à son spectateur.
+    first.desktop(&DesktopControl::Ping { seq: 7 });
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::Ping { seq: 5 }
+    );
+    second.desktop(&DesktopControl::Ping { seq: 7 });
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::Ping { seq: 6 }
+    );
+    agent.desktop(&DesktopControl::Pong { seq: 6 });
+    agent.desktop(&DesktopControl::Pong { seq: 5 });
+    // Un contrôle diffusé après les `pong` : ce qui arrive avant lui est tout ce qui a été remis.
+    let clipboard = DesktopControl::Clipboard {
+        text: "témoin".into(),
+    };
+    agent.desktop(&clipboard);
+    for viewer in [&mut first, &mut second] {
+        assert_eq!(
+            desktop_control(viewer.frame().await),
+            DesktopControl::Pong { seq: 7 }
+        );
+        assert_eq!(desktop_control(viewer.frame().await), clipboard);
+    }
 }
 
 /// Une jambe ne peut pas émettre les messages de l'autre : un spectateur qui forge un message de

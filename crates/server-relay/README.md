@@ -120,6 +120,16 @@ qu'à partir de la première image clé. Un spectateur de bureau en retard n'est
 saute les images en retard, redemande une image clé et repart d'elle. Audit : `desktop.open`,
 `desktop.join`, `desktop.close` (durée).
 
+Numéros des entrées (`input_seq`) et des `ping` (`seq`) : chaque navigateur numérote les siens. Le
+relais les remplace, pour l'agent, par des numéros de session croissants (attribués avec la mise en
+file vers l'agent, donc dans l'ordre où l'agent les reçoit) et garde la correspondance par jambe
+(`src/numbering.rs`). Il réécrit ensuite, pour chaque spectateur, le champ « dernière entrée
+appliquée » de l'en-tête des images : le navigateur y lit le numéro de **sa** dernière entrée
+appliquée, même si un autre spectateur agit aussi (latence perçue juste). Un `pong` ne revient qu'au
+spectateur qui a envoyé le `ping`, avec son numéro. Rien ne change pour l'agent ni pour le navigateur :
+un agent déjà déployé fonctionne tel quel. Coût : une copie de chaque image par spectateur (l'agent
+n'encode toujours qu'une fois).
+
 ## Transfert de fichiers (lot 6)
 
 Un transfert = une session de nature `files`, ouverte par `Relay::open_transfer` (route

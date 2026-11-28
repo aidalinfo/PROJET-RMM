@@ -107,10 +107,14 @@ pub struct VideoFrameHeader {
     pub height: u16,
     /// Instant de la capture, en microsecondes sur l'horloge monotone de l'agent.
     pub timestamp_us: u64,
-    /// Numéro de la dernière entrée (`input_seq` des messages d'entrée) appliquée avant la capture,
-    /// tous spectateurs confondus (un seul flux par session). Chaque navigateur numérote ses entrées
-    /// sur 32 bits à partir d'un départ **aléatoire** et ne compte que l'écho d'un numéro qu'il a
-    /// envoyé : l'entrée d'un autre spectateur n'est pas prise pour la sienne.
+    /// Numéro de la dernière entrée (`input_seq` des messages d'entrée) appliquée avant la capture.
+    ///
+    /// L'agent n'a qu'un flux par session : il y écrit le numéro que **le relais** a donné à la
+    /// dernière entrée appliquée, tous spectateurs confondus. Le relais numérote lui-même les
+    /// entrées de chaque jambe spectateur (numéros de session, croissants), puis réécrit ce champ
+    /// pour chaque spectateur : il y met le numéro **de ce spectateur** de sa dernière entrée
+    /// appliquée (voir [`peek_input_seq`], [`set_input_seq`]). Un navigateur ne voit jamais que
+    /// ses propres numéros, et l'agent n'a rien à savoir des spectateurs.
     pub input_seq: u32,
 }
 
@@ -199,6 +203,34 @@ impl VideoFrame {
             header,
             body: bytes[VIDEO_HEADER_LEN..].to_vec(),
         })
+    }
+}
+
+/// Position du champ « dernière entrée » dans une trame **complète** du relais (octet de type,
+/// puis en-tête vidéo).
+const INPUT_SEQ_AT: usize = 1 + 16;
+
+/// Lit le numéro de la dernière entrée appliquée d'une trame vidéo **complète** du relais, sans
+/// décoder l'image. `None` : ce n'est pas une trame vidéo lisible.
+pub fn peek_input_seq(relay_frame: &[u8]) -> Option<u32> {
+    peek_keyframe(relay_frame)?;
+    let bytes = relay_frame.get(INPUT_SEQ_AT..INPUT_SEQ_AT + 4)?;
+    Some(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+}
+
+/// Réécrit le numéro de la dernière entrée appliquée d'une trame vidéo **complète** du relais (le
+/// relais y met le numéro du spectateur destinataire). Rend `false`, sans rien changer, si ce n'est
+/// pas une trame vidéo lisible.
+pub fn set_input_seq(relay_frame: &mut [u8], input_seq: u32) -> bool {
+    if peek_keyframe(relay_frame).is_none() {
+        return false;
+    }
+    match relay_frame.get_mut(INPUT_SEQ_AT..INPUT_SEQ_AT + 4) {
+        Some(bytes) => {
+            bytes.copy_from_slice(&input_seq.to_le_bytes());
+            true
+        }
+        None => false,
     }
 }
 
@@ -409,8 +441,8 @@ pub enum DesktopControl {
     /// lui-même à l'arrivée d'un spectateur. L'agent renvoie alors `screens` et `encoder`.
     RequestKeyframe,
     /// Mesure du temps d'aller-retour : l'agent répond `pong` avec le même numéro, aussitôt (sans
-    /// attendre d'image). Le relais diffuse le `pong` à tous les spectateurs : chaque navigateur part
-    /// d'un numéro aléatoire et ignore les numéros qu'il n'a pas envoyés.
+    /// attendre d'image). Le relais renumérote chaque `ping` (comme les entrées) et ne rend le
+    /// `pong` qu'au spectateur qui a envoyé le `ping`, avec le numéro de ce spectateur.
     Ping {
         seq: u32,
     },
@@ -452,6 +484,30 @@ pub enum DesktopControl {
     Consent {
         state: ConsentState,
     },
+}
+
+/// Numérotation que porte un message du navigateur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Numbered {
+    /// Entrée (`input_seq`) : son numéro revient dans l'en-tête des images.
+    Input,
+    /// `ping` (`seq`) : son numéro revient dans le `pong`.
+    Ping,
+}
+
+impl DesktopControl {
+    /// Numéro porté par une entrée ou un `ping`, modifiable (le relais le remplace par un numéro de
+    /// session) ; `None` pour les autres messages.
+    pub fn seq_mut(&mut self) -> Option<(Numbered, &mut u32)> {
+        match self {
+            Self::Key { input_seq, .. }
+            | Self::PointerMove { input_seq, .. }
+            | Self::PointerButton { input_seq, .. }
+            | Self::Wheel { input_seq, .. } => Some((Numbered::Input, input_seq)),
+            Self::Ping { seq } => Some((Numbered::Ping, seq)),
+            _ => None,
+        }
+    }
 }
 
 /// Message de contrôle refusé.
@@ -747,6 +803,97 @@ mod tests {
         );
         assert_eq!(peek_keyframe(&RelayFrame::Data(vec![1, 2]).encode()), None);
         assert_eq!(peek_keyframe(&[]), None);
+    }
+
+    #[test]
+    fn la_derniere_entree_se_lit_et_se_reecrit_sur_la_trame_complete_du_relais() {
+        let mut header = header(false);
+        header.input_seq = 0x0102_0304;
+        let original = VideoFrame {
+            header,
+            body: vec![9, 8, 7],
+        };
+        let mut frame = RelayFrame::Data(original.encode()).encode();
+        assert_eq!(peek_input_seq(&frame), Some(0x0102_0304));
+        assert!(set_input_seq(&mut frame, 0xFFFF_FFFE));
+        assert_eq!(peek_input_seq(&frame), Some(0xFFFF_FFFE));
+        // Seul ce champ change : le reste de l'en-tête et l'image sont intacts.
+        let RelayFrame::Data(payload) = RelayFrame::decode(&frame).expect("trame") else {
+            panic!("trame de données attendue");
+        };
+        let rewritten = VideoFrame::decode(&payload).expect("image");
+        assert_eq!(rewritten.body, original.body);
+        assert_eq!(
+            rewritten.header,
+            VideoFrameHeader {
+                input_seq: 0xFFFF_FFFE,
+                ..original.header
+            }
+        );
+        // Autre chose qu'une image : ni lu, ni modifié.
+        let ping = br#"{"type":"ping","seq":1}"#.to_vec();
+        let mut control = RelayFrame::Control(ping).encode();
+        let before = control.clone();
+        assert_eq!(peek_input_seq(&control), None);
+        assert!(!set_input_seq(&mut control, 5));
+        assert_eq!(control, before);
+        assert!(!set_input_seq(&mut [], 5));
+    }
+
+    #[test]
+    fn seules_les_entrees_et_le_ping_portent_un_numero() {
+        let mut key = DesktopControl::Key {
+            code: "KeyA".into(),
+            down: true,
+            input_seq: 4,
+        };
+        let (kind, seq) = key.seq_mut().expect("numéro");
+        assert_eq!(kind, Numbered::Input);
+        *seq = 40;
+        assert_eq!(
+            key,
+            DesktopControl::Key {
+                code: "KeyA".into(),
+                down: true,
+                input_seq: 40,
+            }
+        );
+        let numbered =
+            |mut control: DesktopControl| control.seq_mut().map(|(kind, seq)| (kind, *seq));
+        assert_eq!(
+            numbered(DesktopControl::Ping { seq: 3 }),
+            Some((Numbered::Ping, 3))
+        );
+        for other in [
+            DesktopControl::RequestKeyframe,
+            DesktopControl::ReleaseAll,
+            DesktopControl::Pong { seq: 3 },
+            DesktopControl::Clipboard { text: "x".into() },
+        ] {
+            assert_eq!(numbered(other), None);
+        }
+        let inputs = [
+            DesktopControl::PointerMove {
+                x: 1,
+                y: 2,
+                input_seq: 7,
+            },
+            DesktopControl::PointerButton {
+                button: MouseButton::Left,
+                down: true,
+                x: 1,
+                y: 2,
+                input_seq: 7,
+            },
+            DesktopControl::Wheel {
+                dx: 0,
+                dy: 120,
+                input_seq: 7,
+            },
+        ];
+        for input in inputs {
+            assert_eq!(numbered(input), Some((Numbered::Input, 7)));
+        }
     }
 
     #[test]

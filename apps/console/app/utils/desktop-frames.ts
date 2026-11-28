@@ -315,12 +315,12 @@ export type QualityPreset = keyof typeof QUALITY_PRESETS
 /**
  * Point de départ aléatoire (32 bits) d'une numérotation : entrées (`input_seq`) et `ping`.
  *
- * Plusieurs spectateurs partagent le même flux : l'agent renvoie un seul « dernier `input_seq`
- * appliqué » par session (dans l'en-tête vidéo) et le relais diffuse chaque `pong` à tous. Si chaque
- * console comptait à partir de 1, l'écho de l'entrée (ou du `ping`) d'un autre spectateur serait pris
- * pour le sien et la latence affichée serait fausse. Chaque console tire donc son propre départ et
- * n'accepte qu'un écho **égal** à un numéro qu'elle a envoyé : une collision avec les numéros d'un
- * autre spectateur est d'une chance sur 2³² par numéro en attente.
+ * Plusieurs spectateurs partagent le même flux de l'agent. Le relais rattache les numéros à leur
+ * jambe (`crates/server-relay/src/numbering.rs`) : il les renumérote pour l'agent, réécrit pour
+ * chaque spectateur la « dernière entrée appliquée » de l'en-tête vidéo avec le numéro de **ce**
+ * spectateur, et ne lui rend que le `pong` de ses propres `ping`. Une console ne reçoit donc que ses
+ * propres numéros. Le départ aléatoire reste une défense en profondeur : avec lui, un écho étranger
+ * (relais plus ancien) ne serait pris pour le sien qu'avec une chance sur 2³² par numéro en attente.
  */
 export function randomSeq(): number {
   const value = new Uint32Array(1)
@@ -339,8 +339,9 @@ export function nextSeq(seq: number): number {
  * entrée avait été appliquée avant la capture (réseau aller et retour, injection, capture, encodage,
  * relais, décodage, affichage). Aucune synchronisation d'horloge entre le poste et le navigateur.
  *
- * Seul un écho **égal** à un numéro envoyé par cette console compte (voir `randomSeq`) : pas de
- * comparaison d'ordre, fausse au passage de 2³² − 1 à 0 et sensible aux numéros d'un autre spectateur.
+ * L'en-tête porte la dernière entrée appliquée **de cette console** (le relais le réécrit pour chaque
+ * spectateur, voir `randomSeq`). Seul un écho **égal** à un numéro envoyé compte : pas de comparaison
+ * d'ordre, fausse au passage de 2³² − 1 à 0.
  */
 export class LatencyTracker {
   private readonly pending = new Map<number, number>()

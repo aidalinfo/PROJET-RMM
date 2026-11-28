@@ -48,6 +48,8 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 getrandom = "0.3"
 hex = "0.4"
 rmm-agent = { path = "../agent" }
+# Bureau : le `pong` vient de la vraie chaîne de capture de l'assistant (`Pipeline::handle`).
+rmm-desktop = { path = "../desktop" }
 rmm-protocol = { path = "../protocol" }
 # Client HTTPS épinglé des téléchargements du plan agent (test de l'écouteur agents).
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging"] }

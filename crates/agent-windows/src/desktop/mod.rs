@@ -37,6 +37,7 @@ pub mod keymap;
 #[cfg(windows)]
 mod native;
 pub mod pipe;
+pub mod route;
 
 // Chaîne de capture portable, partagée avec l'agent Linux (`crates/desktop`).
 pub use rmm_desktop::{geometry, jpeg, pipeline, pixels, rate};

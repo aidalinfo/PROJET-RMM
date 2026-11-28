@@ -23,7 +23,9 @@
 //! (`request_keyframe`) et ne sert ce spectateur qu'à partir de la première image clé (un décodeur
 //! H.264 ne sait rien faire d'une image delta sans sa référence). Un spectateur de bureau en retard
 //! n'est pas déconnecté : il saute les images en retard et repart de l'image clé suivante, qu'il
-//! demande. L'agent n'encode toujours qu'une fois.
+//! demande. L'agent n'encode toujours qu'une fois. Les numéros des entrées et des `ping` sont
+//! rattachés à leur jambe spectateur ([`numbering`]) : chaque spectateur ne voit, dans l'en-tête
+//! des images et dans les `pong`, que ses propres numéros.
 //!
 //! Audit (S8) : ouverture (`terminal.open`), arrivée de chaque spectateur (`terminal.join`), refus,
 //! et fin (`terminal.close`, avec la durée).
@@ -38,6 +40,7 @@ mod config;
 mod files;
 mod leg;
 mod limit;
+mod numbering;
 pub mod token;
 mod transport;
 
@@ -51,7 +54,9 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use futures_util::{Sink, SinkExt, Stream, StreamExt};
-use rmm_protocol::desktop::{ConsentState, DesktopControl, peek_keyframe};
+use rmm_protocol::desktop::{
+    ConsentState, DesktopControl, peek_input_seq, peek_keyframe, set_input_seq,
+};
 use rmm_protocol::ids::{AgentId, SessionId};
 use rmm_protocol::messages::{AgentMessage, ChannelRefusal, Correlation, ServerMessage};
 use rmm_protocol::relay::{ChannelKind, ChannelParams, LegRole, RelayFrame, RelayHello, RelayOpen};
@@ -73,6 +78,7 @@ pub use token::{LegSecret, RandomUnavailable};
 use crate::files::{TransferOutcome, TransferState};
 use crate::leg::{Refusal, Verdict};
 use crate::limit::TokenBucket;
+use crate::numbering::{SessionSeq, ViewerSeq};
 use crate::token::Grant;
 
 /// Étiquette d'une trame de contrôle (premier octet d'une [`RelayFrame`] encodée).
@@ -218,6 +224,9 @@ struct Session {
     transfer: Option<TransferState>,
     /// Entrées fusionnées des spectateurs.
     to_agent: mpsc::Sender<Bytes>,
+    /// Bureau : numéros de session des entrées et des `ping`, attribués sous ce verrou avec leur
+    /// mise en file vers l'agent ([`numbering`]).
+    input_order: Mutex<SessionSeq>,
     agent_inbox: Mutex<Option<mpsc::Receiver<Bytes>>>,
     state: Mutex<SessionState>,
     closed: CancellationToken,
@@ -551,6 +560,7 @@ impl Relay {
             single_inbox: Mutex::new(single_inbox),
             transfer,
             to_agent,
+            input_order: Mutex::new(SessionSeq::default()),
             agent_inbox: Mutex::new(Some(agent_inbox)),
             state: Mutex::new(SessionState {
                 agent_grant: Some(agent_grant),
@@ -1115,12 +1125,16 @@ impl Relay {
             config.viewer_bytes_per_sec
         });
         let mut frames_limit = TokenBucket::new(config.viewer_frames_per_sec);
-        let to_agent = session.to_agent.clone();
+        // Bureau : numéros de ce spectateur (voir `numbering`).
+        let mut numbers = desktop.then(ViewerSeq::default);
         loop {
             tokio::select! {
                 () = session.closed.cancelled() => {
                     // Ce qui était déjà diffusé (fin du processus…) passe avant la fin.
                     while let Some(frame) = stream.try_recv() {
+                        let Some(frame) = for_viewer(numbers.as_mut(), frame) else {
+                            continue;
+                        };
                         if socket.send(Outgoing::Binary(frame)).await.is_err() {
                             break;
                         }
@@ -1136,7 +1150,13 @@ impl Relay {
                             awaiting_keyframe = false;
                         }
                         let skipped = awaiting_keyframe && keyframe == Some(false);
-                        if !skipped && socket.send(Outgoing::Binary(frame)).await.is_err() {
+                        if skipped {
+                            continue;
+                        }
+                        let Some(frame) = for_viewer(numbers.as_mut(), frame) else {
+                            continue;
+                        };
+                        if socket.send(Outgoing::Binary(frame)).await.is_err() {
                             break;
                         }
                     }
@@ -1162,11 +1182,7 @@ impl Relay {
                                     &[kind_name(session.kind), "viewers_to_agent"],
                                     bytes.len() as u64,
                                 );
-                                let delivered = tokio::select! {
-                                    sent = to_agent.send(bytes) => sent.is_ok(),
-                                    () = session.closed.cancelled() => true,
-                                };
-                                if !delivered {
+                                if !to_agent(&session, numbers.as_mut(), bytes).await {
                                     break;
                                 }
                             }
@@ -1194,6 +1210,93 @@ impl Relay {
             session.close("spectateur parti");
         }
         tracing::info!(session_id = %session.id, "spectateur parti");
+    }
+}
+
+/// Met en file vers l'agent une trame admise d'un spectateur ; `false` si l'agent n'est plus là.
+///
+/// Bureau (`numbers`) : une entrée ou un `ping` part avec un numéro de session à la place de celui
+/// du spectateur ; ce numéro est attribué **sous le verrou** de la session, une place dans la file
+/// déjà réservée, pour que l'agent reçoive les entrées dans l'ordre de leurs numéros.
+async fn to_agent(session: &Session, numbers: Option<&mut ViewerSeq>, bytes: Bytes) -> bool {
+    let permit = tokio::select! {
+        permit = session.to_agent.reserve() => match permit {
+            Ok(permit) => permit,
+            Err(_) => return false,
+        },
+        () = session.closed.cancelled() => return true,
+    };
+    let (Some(numbers), Some(mut control)) = (numbers, numbered_control(session.kind, &bytes))
+    else {
+        permit.send(bytes);
+        return true;
+    };
+    let Some((kind, seq)) = control.seq_mut() else {
+        permit.send(bytes);
+        return true;
+    };
+    let mut order = lock(&session.input_order);
+    let global = order.take();
+    let own = std::mem::replace(seq, global);
+    match control.to_json() {
+        Ok(json) => {
+            permit.send(Bytes::from(RelayFrame::Control(json).encode()));
+            drop(order);
+            numbers.sent(kind, global, own);
+        }
+        Err(error) => {
+            tracing::warn!(session_id = %session.id, %error, "entrée du spectateur non réencodée");
+        }
+    }
+    true
+}
+
+/// Contrôle de bureau porteur d'un numéro (entrée, `ping`), lu d'une trame déjà admise.
+fn numbered_control(kind: ChannelKind, bytes: &[u8]) -> Option<DesktopControl> {
+    if kind != ChannelKind::Desktop || bytes.first() != Some(&CONTROL_TAG) {
+        return None;
+    }
+    let Ok(RelayFrame::Control(json)) = RelayFrame::decode(bytes) else {
+        return None;
+    };
+    let mut control = DesktopControl::parse_from(&json, LegRole::Viewer).ok()?;
+    control.seq_mut()?;
+    Some(control)
+}
+
+/// Trame de l'agent telle que la reçoit un spectateur. Bureau (`numbers`) : l'en-tête des images
+/// porte la dernière entrée appliquée **de ce spectateur**, et un `pong` n'est remis qu'au
+/// spectateur du `ping`, avec son numéro (`None` : la trame n'est pas pour lui).
+fn for_viewer(numbers: Option<&mut ViewerSeq>, frame: Bytes) -> Option<Bytes> {
+    let Some(numbers) = numbers else {
+        return Some(frame);
+    };
+    if let Some(applied) = peek_input_seq(&frame) {
+        let own = numbers.shown(applied);
+        if own == applied {
+            return Some(frame);
+        }
+        // Chaque spectateur a son en-tête : copie de l'image (l'agent n'a encodé qu'une fois).
+        let mut copy = frame.to_vec();
+        set_input_seq(&mut copy, own);
+        return Some(Bytes::from(copy));
+    }
+    if frame.first() != Some(&CONTROL_TAG) {
+        return Some(frame);
+    }
+    let Ok(RelayFrame::Control(json)) = RelayFrame::decode(&frame) else {
+        return Some(frame);
+    };
+    let Ok(DesktopControl::Pong { seq }) = DesktopControl::parse_from(&json, LegRole::Agent) else {
+        return Some(frame);
+    };
+    let own = numbers.pong(seq)?;
+    match (DesktopControl::Pong { seq: own }).to_json() {
+        Ok(json) => Some(Bytes::from(RelayFrame::Control(json).encode())),
+        Err(error) => {
+            tracing::warn!(%error, "pong non réencodé");
+            None
+        }
     }
 }
 
