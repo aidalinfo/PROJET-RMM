@@ -56,7 +56,8 @@ impl Database {
         }
         let mut tx = self.begin_write(scope).await?;
         let known = sqlx::query(
-            "UPDATE rmm.machines SET updates_scanned_at = $3 WHERE organization_id = $1 AND id = $2",
+            "UPDATE rmm.machines SET updates_scanned_at = $3 WHERE organization_id = $1 AND id = $2 \
+             AND deleted_at IS NULL",
         )
         .bind(scope.org_id().as_str())
         .bind(machine.0)
@@ -122,7 +123,8 @@ impl Database {
         machine: MachineId,
     ) -> Result<PendingUpdates> {
         let scanned: Option<Option<OffsetDateTime>> = sqlx::query_scalar(
-            "SELECT updates_scanned_at FROM rmm.machines WHERE organization_id = $1 AND id = $2",
+            "SELECT updates_scanned_at FROM rmm.machines WHERE organization_id = $1 AND id = $2 \
+             AND deleted_at IS NULL",
         )
         .bind(scope.org_id().as_str())
         .bind(machine.0)

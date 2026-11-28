@@ -270,6 +270,8 @@ pub struct DeploymentTarget {
     pub deployment_id: DeploymentId,
     pub machine_id: MachineId,
     pub hostname: String,
+    /// La machine a été retirée du parc (ADR 0012) : son état reste l'historique du déploiement.
+    pub machine_deleted: bool,
     pub status: TargetStatus,
     pub attempts: u32,
     /// Étape en cours rapportée par l'agent (`downloading`, `verifying`, `installing`).
@@ -642,6 +644,7 @@ struct TargetRow {
     deployment_id: Uuid,
     machine_id: Uuid,
     hostname: Option<String>,
+    machine_deleted: bool,
     status: String,
     attempts: i32,
     stage: Option<String>,
@@ -662,6 +665,7 @@ impl TryFrom<TargetRow> for DeploymentTarget {
             deployment_id: DeploymentId(row.deployment_id),
             machine_id: MachineId(row.machine_id),
             hostname: row.hostname.unwrap_or_default(),
+            machine_deleted: row.machine_deleted,
             status: TargetStatus::parse(&row.status)?,
             attempts: count(i64::from(row.attempts)),
             stage: row.stage,
@@ -718,6 +722,48 @@ async fn log_event(
     .execute(conn)
     .await?;
     Ok(())
+}
+
+/// Motif écrit sur les cibles closes parce que leur machine a été retirée du parc (ADR 0012).
+pub(crate) const MACHINE_DELETED_REASON: &str = "machine retirée du parc";
+
+/// Clôt `cancelled` les cibles en attente ou en cours d'une machine qu'on retire du parc, dans la
+/// transaction de l'appelant : chaque déploiement concerné le consigne à son journal et recalcule
+/// son état (il peut s'achever). Rend le nombre de cibles closes.
+pub(crate) async fn cancel_targets_of_deleted_machine(
+    conn: &mut PgConnection,
+    org: &OrgId,
+    machine: MachineId,
+    now: OffsetDateTime,
+) -> Result<u64> {
+    let closed: Vec<Uuid> = sqlx::query_scalar(
+        "UPDATE rmm.deployment_targets SET status = 'cancelled', stage = NULL, \
+         failure_reason = $3, finished_at = $4, \
+         download_token_hash = NULL, download_token_expires_at = NULL \
+         WHERE organization_id = $1 AND machine_id = $2 AND status IN ('pending', 'running') \
+         RETURNING deployment_id",
+    )
+    .bind(org.as_str())
+    .bind(machine.0)
+    .bind(MACHINE_DELETED_REASON)
+    .bind(now)
+    .fetch_all(&mut *conn)
+    .await?;
+    for deployment in &closed {
+        let deployment = DeploymentId(*deployment);
+        log_event(
+            conn,
+            org,
+            deployment,
+            Some(machine),
+            now,
+            "cancelled",
+            MACHINE_DELETED_REASON,
+        )
+        .await?;
+        refresh_status(conn, org, deployment, now).await?;
+    }
+    Ok(u64::try_from(closed.len()).unwrap_or(u64::MAX))
 }
 
 /// Recalcule l'état d'ensemble d'un déploiement à partir de ses cibles.
@@ -1060,7 +1106,8 @@ impl Database {
                 }
                 let found: Vec<TargetMachineRow> = sqlx::query_as(
                     "SELECT id, hostname, os_family, os_name FROM rmm.machines \
-                         WHERE organization_id = $1 AND id = ANY($2) ORDER BY id",
+                         WHERE organization_id = $1 AND id = ANY($2) AND deleted_at IS NULL \
+                         ORDER BY id",
                 )
                 .bind(org)
                 .bind(&ids)
@@ -1085,7 +1132,8 @@ impl Database {
                 let found: Vec<TargetMachineRow> = sqlx::query_as(
                     "SELECT id, hostname, os_family, os_name FROM rmm.machines \
                          WHERE organization_id = $1 \
-                         AND group_id = $2 AND disabled_at IS NULL ORDER BY id LIMIT $3",
+                         AND group_id = $2 AND disabled_at IS NULL AND deleted_at IS NULL \
+                         ORDER BY id LIMIT $3",
                 )
                 .bind(org)
                 .bind(group.0)
@@ -1286,7 +1334,9 @@ impl Database {
     ) -> Result<Page<DeploymentTarget>> {
         self.get_deployment(scope, id).await?;
         let rows: Vec<TargetRow> = sqlx::query_as(
-            "SELECT t.deployment_id, t.machine_id, m.hostname, t.status, t.attempts, t.stage, \
+            "SELECT t.deployment_id, t.machine_id, m.hostname, \
+             coalesce(m.deleted_at IS NOT NULL, false) AS machine_deleted, t.status, t.attempts, \
+             t.stage, \
              t.exit_code, t.failure_reason, t.log_tail, t.update_results, t.dispatched_at, \
              t.started_at, t.finished_at \
              FROM rmm.deployment_targets t \
@@ -1315,7 +1365,9 @@ impl Database {
         machine: MachineId,
     ) -> Result<DeploymentTarget> {
         let row: TargetRow = sqlx::query_as(
-            "SELECT t.deployment_id, t.machine_id, m.hostname, t.status, t.attempts, t.stage, \
+            "SELECT t.deployment_id, t.machine_id, m.hostname, \
+             coalesce(m.deleted_at IS NOT NULL, false) AS machine_deleted, t.status, t.attempts, \
+             t.stage, \
              t.exit_code, t.failure_reason, t.log_tail, t.update_results, t.dispatched_at, \
              t.started_at, t.finished_at \
              FROM rmm.deployment_targets t \
@@ -1570,6 +1622,7 @@ impl Database {
         let rows: Vec<CandidateRow> = sqlx::query_as(
             "SELECT t.machine_id, m.public_key, m.disabled_at, m.os_family \
              FROM rmm.deployment_targets t JOIN rmm.machines m ON m.id = t.machine_id \
+             AND m.deleted_at IS NULL \
              WHERE t.organization_id = $1 AND t.deployment_id = $2 AND t.status = 'pending' \
              ORDER BY t.machine_id LIMIT $3",
         )
@@ -1746,7 +1799,7 @@ impl Database {
             "UPDATE rmm.deployment_targets t SET stage = $4 \
              WHERE t.organization_id = $1 AND t.deployment_id = $2 AND t.machine_id = $3 \
              AND t.status = 'running' AND EXISTS (SELECT 1 FROM rmm.machines m \
-               WHERE m.id = t.machine_id AND m.agent_id = $5)",
+               WHERE m.id = t.machine_id AND m.agent_id = $5 AND m.deleted_at IS NULL)",
         )
         .bind(scope.org_id().as_str())
         .bind(id.0)
@@ -1786,7 +1839,8 @@ impl Database {
                AND d.id = t.deployment_id \
              WHERE t.organization_id = $1 AND t.deployment_id = $2 AND t.machine_id = $3 \
              AND t.status = 'running' AND ($4::bytea IS NULL OR EXISTS (\
-               SELECT 1 FROM rmm.machines m WHERE m.id = t.machine_id AND m.agent_id = $4)) \
+               SELECT 1 FROM rmm.machines m WHERE m.id = t.machine_id AND m.agent_id = $4 \
+               AND m.deleted_at IS NULL)) \
              AND ($5::integer IS NULL OR t.attempts = $5) \
              FOR UPDATE OF t",
         )
@@ -2007,7 +2061,7 @@ impl Database {
             "DELETE FROM rmm.machine_pending_updates WHERE organization_id = $1 \
              AND machine_id = $2 AND update_id = ANY($3) \
              AND ($4::bytea IS NULL OR EXISTS (SELECT 1 FROM rmm.machines m \
-               WHERE m.id = machine_id AND m.agent_id = $4))",
+               WHERE m.id = machine_id AND m.agent_id = $4 AND m.deleted_at IS NULL))",
         )
         .bind(scope.org_id().as_str())
         .bind(machine.0)

@@ -11,6 +11,8 @@ import ExecutionStatusPill from '~/components/ExecutionStatusPill.vue'
 import RmmIcon from '~/components/RmmIcon.vue'
 import { useCapabilities } from '~/composables/useCapabilities'
 import { useMachines } from '~/composables/useMachines'
+import DeletedMachinePill from '~/components/DeletedMachinePill.vue'
+import { translateReason } from '~/utils/deployment-events'
 import { applyEvent, fromResults, isActive, type MachineRun, outputText, type RunState, summarize } from '~/utils/execution-state'
 import { errorCode, useRmmClient } from '~/utils/rmm-client'
 import { followExecution } from '~/utils/sse'
@@ -61,7 +63,8 @@ async function start() {
       state.value = applyEvent(state.value, event)
       if (event.type === 'snapshot') {
         phase.value = 'live'
-        void resolve(event.results.map((r) => r.machine_id))
+        // Une machine retirée du parc n'a plus de détail (404) : son nom vient du résultat.
+        void resolve(event.results.filter((r) => !r.machine_deleted && !r.hostname).map((r) => r.machine_id))
         if (event.results.length <= 3) for (const r of event.results) expanded.value[r.machine_id] ??= true
       }
     },
@@ -163,9 +166,9 @@ const headline = computed(() => {
         <button type="button" class="w-full grid grid-cols-[20px_minmax(0,1fr)_auto_110px_90px] items-center gap-3 px-5 py-3 bg-transparent text-left cursor-pointer hover:bg-(--surface-2)" :aria-expanded="!!expanded[run.machineId]" @click="toggle(run.machineId)">
           <RmmIcon name="chevron-right" :size="18" class="text-(--text-3) transition-transform" :class="expanded[run.machineId] ? 'rotate-90' : ''" />
           <span class="min-w-0 flex flex-col">
-            <span class="font-semibold truncate">{{ nameOf(run.machineId) }}</span>
+            <span class="min-w-0 flex items-center gap-2"><span class="font-semibold truncate" data-test="machine-name">{{ run.hostname ?? nameOf(run.machineId) }}</span><DeletedMachinePill v-if="run.machineDeleted" /></span>
             <span v-if="run.status === 'offline'" class="text-xs text-(--warn)">{{ t('executions.live.offlineRow') }}</span>
-            <span v-else-if="run.failureReason" class="text-xs text-(--err) truncate">{{ run.failureReason }}</span>
+            <span v-else-if="run.failureReason" class="text-xs text-(--err) truncate">{{ translateReason(run.failureReason, t) }}</span>
           </span>
           <ExecutionStatusPill :status="run.status" :exit-code="run.exitCode" />
           <span class="font-mono text-[13px] text-(--text-2)" data-test="exit-code">{{ run.exitCode === null ? '—' : t('executions.live.exitCode', { code: run.exitCode }) }}</span>

@@ -311,6 +311,35 @@ describe('Détail d’un appareil', () => {
     await waitFor(() => w.find('[data-test="scripts-forbidden"]').exists())
   })
 
+  it('suppression : le dialogue dit que l’historique est conservé, puis l’appel part et retour au parc', async () => {
+    const fake = api()
+    fake.routes['DELETE /machines/{id}'] = () => ok(undefined, 204)
+    h.client = fake.client
+    const w = await mount(DevicePage, { route: `/devices/${M.id}` })
+    await waitFor(() => w.find('[data-test="hostname"]').exists())
+    // Le menu d'actions (UDropdownMenu) n'a pas de rendu utile dans happy-dom : son entrée est appelée
+    // telle que le menu la recevrait.
+    const menus = [...w.findAllComponents({ name: 'DropdownMenu' }), ...w.findAllComponents({ name: 'UDropdownMenu' })]
+    const items = menus.flatMap((m) => (m.props('items') as { label: string; onSelect: () => void }[] | undefined) ?? [])
+    const remove = items.find((i) => i.label === 'Supprimer l’appareil')
+    if (!remove) throw new Error('entrée « Supprimer l’appareil » introuvable')
+    remove.onSelect()
+    await waitFor(() => !!document.body.querySelector('[data-test="delete-confirm"]'))
+    const dialog = document.body.querySelector('[data-test="delete-confirm"]')?.closest<HTMLElement>('[role="dialog"]')
+    if (!dialog) throw new Error('boîte de dialogue de suppression introuvable')
+    expect(dialog.textContent).toContain('Son historique est conservé')
+    expect(dialog.textContent).toContain('reviendra comme un nouvel appareil')
+    const input = dialog.querySelector<HTMLInputElement>('[data-test="delete-confirm"]')
+    if (!input) throw new Error('champ de confirmation introuvable')
+    input.value = M.hostname
+    input.dispatchEvent(new Event('input'))
+    await waitFor(() => [...dialog.querySelectorAll<HTMLButtonElement>('button')].some((b) => b.textContent?.trim() === 'Supprimer l’appareil' && !b.disabled))
+    const confirm = [...dialog.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Supprimer l’appareil')
+    confirm?.click()
+    await waitFor(() => fake.callsTo('DELETE', '/machines/{id}').length === 1)
+    expect(fake.callsTo('DELETE', '/machines/{id}')[0]?.options.params?.path).toEqual({ id: M.id })
+  })
+
   it('appareil introuvable (ou d’une autre organisation)', async () => {
     h.client = api().client
     const w = await mount(DevicePage, { route: '/devices/0b6f2a52-6a0e-4c43-9a83-1f1a4d0cffff' })

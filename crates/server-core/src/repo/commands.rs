@@ -110,8 +110,10 @@ pub struct CreatedJob {
 pub struct CommandResult {
     pub job_id: JobId,
     pub machine_id: MachineId,
-    /// Nom d'hôte actuel de la machine (même organisation).
+    /// Nom d'hôte de la machine (même organisation), conservé si elle a été retirée du parc.
     pub hostname: Option<String>,
+    /// La machine a été retirée du parc (ADR 0012) : le résultat reste son historique.
+    pub machine_deleted: bool,
     pub status: ResultStatus,
     pub exit_code: Option<i32>,
     pub failure_reason: Option<String>,
@@ -159,6 +161,7 @@ struct ResultRow {
     job_id: Uuid,
     machine_id: Uuid,
     hostname: Option<String>,
+    machine_deleted: bool,
     status: String,
     exit_code: Option<i32>,
     failure_reason: Option<String>,
@@ -178,6 +181,7 @@ impl TryFrom<ResultRow> for CommandResult {
             job_id: JobId(row.job_id),
             machine_id: MachineId(row.machine_id),
             hostname: row.hostname,
+            machine_deleted: row.machine_deleted,
             status: ResultStatus::parse(&row.status)?,
             exit_code: row.exit_code,
             failure_reason: row.failure_reason,
@@ -197,14 +201,19 @@ const RESULT_COLUMNS: &str = "job_id, machine_id, \
      (SELECT m.hostname FROM rmm.machines m \
       WHERE m.organization_id = command_results.organization_id \
       AND m.id = command_results.machine_id) AS hostname, \
+     coalesce((SELECT m.deleted_at IS NOT NULL FROM rmm.machines m \
+      WHERE m.organization_id = command_results.organization_id \
+      AND m.id = command_results.machine_id), false) AS machine_deleted, \
      status, exit_code, failure_reason, started_at, finished_at, duration_ms, stdout, stderr, \
      output_truncated";
 
 /// Condition SQL : le paramètre `$n` (clé de l'agent, ou NULL) désigne la machine du résultat `r`.
+/// Une machine retirée garde la clé de son agent : elle est exclue, sinon le même poste réenrôlé
+/// (nouvelle machine, même clé) pourrait écrire dans l'historique de l'ancienne.
 fn agent_guard(n: u8) -> String {
     format!(
         "(${n}::bytea IS NULL OR EXISTS (SELECT 1 FROM rmm.machines m \
-         WHERE m.id = r.machine_id AND m.agent_id = ${n}))"
+         WHERE m.id = r.machine_id AND m.agent_id = ${n} AND m.deleted_at IS NULL))"
     )
 }
 
@@ -279,6 +288,7 @@ impl Database {
                     CASE WHEN m.status = 'online' AND m.disabled_at IS NULL \
                          THEN 'pending' ELSE 'offline' END \
              FROM rmm.machines m WHERE m.organization_id = $2 AND m.id = ANY($3) \
+             AND m.deleted_at IS NULL \
              RETURNING machine_id, status",
         )
         .bind(job.id.0)

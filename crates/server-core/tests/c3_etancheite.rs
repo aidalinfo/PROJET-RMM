@@ -40,7 +40,7 @@ use rmm_server_core::repo::packages::{NewPackage, NewPackageVersion, PackageKind
 use rmm_server_core::repo::scripts::{NewScript, ScriptUpdate};
 use rmm_server_core::store::StoredFile;
 use rmm_server_core::{
-    AuditEvent, Database, MachineId, MaintenanceWindowId, OrgRole, OrgScope, PackageId,
+    AuditEvent, Database, GroupId, MachineId, MaintenanceWindowId, OrgRole, OrgScope, PackageId,
     PackageVersionId, PageRequest, UpdateCampaignId,
 };
 use time::{Duration, OffsetDateTime};
@@ -743,6 +743,149 @@ async fn c3_le_retrait_d_une_version_par_l_instance_clot_ses_cibles_dans_chaque_
         db.retire_agent_release(&a, release.id).await,
         "second retrait",
     );
+}
+
+/// Suppression logique (ADR 0012) et réenrôlement d'une organisation à l'autre : une machine
+/// retirée de B, dont le poste est réenrôlé par un jeton de A, devient une NOUVELLE machine de A.
+/// L'historique de l'ancienne reste dans B, lisible par B seul ; A ne voit ni l'ancienne machine,
+/// ni ses résultats, ni ses cibles ; B ne voit pas la nouvelle machine de A.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn c3_une_machine_retiree_de_b_et_reenrolee_dans_a_laisse_son_historique_a_b() {
+    let db = database().await;
+    let (org_a, org_b) = (random_org(), random_org());
+    let (a, b) = (owner(&org_a), owner(&org_b));
+    let group_a = group(&db, &a, "Siège").await;
+    let group_b = group(&db, &b, "Comptabilité").await;
+    let key = random_key();
+    let secret_b = single_use_token(&db, &b, group_b.id).await;
+    let old = db
+        .enroll_agent(&secret_b, &key, &agent_info("PC-NOMADE"))
+        .await
+        .expect("enrôlement dans B");
+    db.set_machine_status(&old.scope, old.machine.id, MachineStatus::Online, None)
+        .await
+        .expect("en ligne");
+    let job_b = db
+        .create_command_job(
+            &b,
+            NewCommandJob {
+                shell: Shell::PowerShell,
+                context: ExecContext::System,
+                script: "hostname".into(),
+                script_id: None,
+                timeout_secs: 60,
+                max_output_bytes: 1024,
+                machines: vec![old.machine.id],
+            },
+        )
+        .await
+        .expect("ordre B")
+        .job;
+    let now = OffsetDateTime::now_utc();
+    let deployment_b = db
+        .create_deployment(
+            &b,
+            NewDeployment {
+                name: "Correctifs B".into(),
+                payload: DeploymentPayload::WindowsUpdates(Vec::new()),
+                targets: DeploymentTargets::Machines(vec![old.machine.id]),
+                start_at: None,
+                expires_at: None,
+                maintenance_window: None,
+                max_concurrency: None,
+                max_attempts: None,
+                timeout_secs: None,
+            },
+            now,
+        )
+        .await
+        .expect("déploiement B");
+
+    // Retrait dans B par la portée de A : refusé. Par B : accepté.
+    assert_not_found(db.delete_machine(&a, old.machine.id).await, "retrait par A");
+    db.delete_machine(&b, old.machine.id)
+        .await
+        .expect("retrait par B");
+
+    let secret_a = single_use_token(&db, &a, group_a.id).await;
+    let new = db
+        .enroll_agent(&secret_a, &key, &agent_info("PC-NOMADE"))
+        .await
+        .expect("réenrôlement dans A");
+    assert_ne!(new.machine.id, old.machine.id);
+    assert_eq!(new.scope.org_id(), &org_a);
+    let session = db
+        .authenticate_agent(new.machine.agent_id)
+        .await
+        .expect("agent reconnu");
+    assert_eq!(session.scope.org_id(), &org_a);
+
+    // A : ni l'ancienne machine, ni l'historique de B.
+    assert_not_found(db.get_machine(&a, old.machine.id).await, "ancienne machine");
+    assert_not_found(
+        db.get_command_result(&a, job_b.id, old.machine.id).await,
+        "résultat de B",
+    );
+    assert_not_found(
+        db.list_deployment_targets(&a, deployment_b.id, page())
+            .await,
+        "cibles du déploiement de B",
+    );
+    // Le nouvel agent, dans A, n'écrit rien sur l'ancienne machine de B.
+    assert_not_found(
+        db.set_machine_status(&new.scope, old.machine.id, MachineStatus::Online, None)
+            .await,
+        "état de l'ancienne machine",
+    );
+
+    // B : l'historique reste, sous le nom d'hôte, marqué « retirée » ; la nouvelle machine de A
+    // n'apparaît pas.
+    let result = db
+        .get_command_result(&b, job_b.id, old.machine.id)
+        .await
+        .expect("historique de B");
+    assert!(result.machine_deleted);
+    assert_eq!(result.hostname.as_deref(), Some("PC-NOMADE"));
+    let targets = db
+        .list_deployment_targets(&b, deployment_b.id, page())
+        .await
+        .expect("cibles de B");
+    assert_eq!(targets.items.len(), 1);
+    assert!(targets.items.iter().all(|t| t.machine_deleted));
+    let all = MachineFilter {
+        include_disabled: true,
+        ..MachineFilter::default()
+    };
+    assert!(
+        db.list_machines(&b, &all, page())
+            .await
+            .expect("machines de B")
+            .items
+            .is_empty()
+    );
+    assert_not_found(
+        db.get_machine(&b, new.machine.id).await,
+        "nouvelle machine de A",
+    );
+}
+
+/// Secret d'un jeton d'enrôlement à usage unique.
+async fn single_use_token(db: &Database, scope: &OrgScope, group: GroupId) -> String {
+    db.create_enrollment_token(
+        scope,
+        NewEnrollmentToken {
+            group_id: group,
+            label: "jeton".into(),
+            valid_for: Duration::hours(1),
+            max_uses: 1,
+        },
+    )
+    .await
+    .expect("jeton")
+    .1
+    .expose()
+    .to_owned()
 }
 
 /// Ressources du lot 5 créées dans B.

@@ -586,7 +586,11 @@ export interface paths {
         get: operations["get_machine"];
         put?: never;
         post?: never;
-        /** Retire la machine du parc (audité). */
+        /**
+         * Retire la machine du parc (audité) : suppression logique. Elle disparaît des listes et des
+         *     cibles, sa session est coupée, son agent est refusé comme un inconnu ; son historique
+         *     (exécutions, déploiements, campagnes, audit) reste lisible sous son nom d'hôte.
+         */
         delete: operations["delete_machine"];
         options?: never;
         head?: never;
@@ -1286,6 +1290,8 @@ export interface components {
             /** @description Version de l'agent à la création de la campagne. */
             from_version?: string | null;
             hostname: string;
+            /** @description La machine a été retirée du parc : la ligne reste son historique, sous son nom d'hôte. */
+            machine_deleted: boolean;
             /** Format: uuid */
             machine_id: string;
             os_family?: null | components["schemas"]["OsFamilyDto"];
@@ -1417,6 +1423,8 @@ export interface components {
             hostname: string;
             /** @description Fin du journal de l'installeur. */
             log_tail: string;
+            /** @description La machine a été retirée du parc : la ligne reste son historique, sous son nom d'hôte. */
+            machine_deleted: boolean;
             /** Format: uuid */
             machine_id: string;
             /** @description Étape rapportée par l'agent : `downloading`, `verifying`, `installing`. */
@@ -1616,8 +1624,13 @@ export interface components {
             failure_reason?: string | null;
             /** Format: date-time */
             finished_at?: string | null;
-            /** @description Nom d'hôte actuel de la machine ; absent si elle a été retirée du parc. */
+            /**
+             * @description Nom d'hôte de la machine, conservé si elle a été retirée du parc ; absent si elle a changé
+             *     d'organisation depuis.
+             */
             hostname?: string | null;
+            /** @description La machine a été retirée du parc : la ligne reste son historique, sous son nom d'hôte. */
+            machine_deleted: boolean;
             /** Format: uuid */
             machine_id: string;
             output_truncated: boolean;

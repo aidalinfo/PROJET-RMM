@@ -10,7 +10,8 @@
 // Gabarits relevés dans le serveur :
 // - crates/server-core/src/repo/deployments.rs : `log_event` (created, dispatched, succeeded, failed,
 //   failed_retry, send_failed, expired, retried, cancelled, completed), `incompatibility`, motifs
-//   d'échéance et d'absence de résultat ; « refus de l'agent ({code:?}) : … » ;
+//   d'échéance et d'absence de résultat ; « refus de l'agent ({code:?}) : … » ; machine retirée du parc
+//   (`cancel_targets_of_deleted_machine`) ;
 // - crates/server-core/src/repo/maintenance.rs : window_deleted ;
 // - crates/server-tasks/src/scheduler.rs : `Plan::Unservable`, fichier non servable ;
 // - crates/server-core/src/hub.rs : `DispatchError` (envoi impossible).
@@ -30,6 +31,12 @@ export interface DescribedEvent {
   /** Texte traduit, ou le texte du serveur s'il n'est pas reconnu. */
   text: string
 }
+
+/**
+ * Motif écrit par le serveur sur ce qu'il clôt en retirant une machine du parc (cibles de déploiement et
+ * de campagne, résultats d'exécution) : `MACHINE_DELETED_REASON`, crates/server-core/src/repo/deployments.rs.
+ */
+export const MACHINE_DELETED_REASON = 'machine retirée du parc'
 
 /** Codes d'erreur de l'agent (`AgentErrorCode`, écrits en `{:?}` par le serveur). */
 export const AGENT_ERROR_CODES = ['Unsupported', 'InvalidRequest', 'NotFound', 'AccessDenied', 'Busy', 'Internal'] as const
@@ -52,6 +59,7 @@ const FIXED_REASONS: Readonly<Record<string, string>> = {
   "paquet Linux : la machine n'est pas sous Linux": 'notLinuxPackage',
   'paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux)': 'debOnRpm',
   'paquet .rpm : distribution de la famille Debian (Debian, Ubuntu)': 'rpmOnDeb',
+  [MACHINE_DELETED_REASON]: 'machineDeleted',
 }
 
 /** Clés de traduction des motifs fixes (vérifiées dans les deux langues). */
@@ -72,6 +80,7 @@ export const EVENT_TEXT_KEYS = [
   'expiredNotStarted',
   'retried',
   'cancelled',
+  'cancelledMachineDeleted',
   'completed',
   'windowDeleted',
 ] as const
@@ -138,6 +147,7 @@ function eventText(kind: string, message: string, t: Translate): string | null {
       return null
     case 'cancelled':
       if ((r = /^(\d+) machine\(s\) en attente annulée\(s\)$/.exec(m))) return key('cancelled', { n: Number(r[1]) })
+      if (m === MACHINE_DELETED_REASON) return key('cancelledMachineDeleted')
       return null
     case 'completed':
       return m === 'déploiement terminé' ? key('completed') : null

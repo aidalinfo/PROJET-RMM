@@ -250,7 +250,7 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_200px_90px_minmax(150px,1fr)_80px_m
             <div v-if="!targets.length" class="px-5 py-10 text-center text-(--text-2)">{{ $t('deployments.targets.empty') }}</div>
             <template v-for="tg in targets" :key="tg.machine_id">
               <button type="button" class="w-full grid gap-4 items-center px-5 py-3 border-b border-(--border) bg-transparent text-left text-[13px] cursor-pointer hover:bg-(--surface-2)" :class="cols" :aria-expanded="expanded.has(tg.machine_id)" :data-target="tg.machine_id" @click="toggle(tg.machine_id)">
-                <span class="font-medium truncate">{{ tg.hostname }}</span>
+                <span class="min-w-0 flex items-center gap-2"><span class="font-medium truncate">{{ tg.hostname }}</span><DeletedMachinePill v-if="tg.machine_deleted" /></span>
                 <span><TargetStatusPill :status="tg.status" /></span>
                 <span class="font-mono" data-test="exit-code">{{ tg.exit_code ?? '—' }}</span>
                 <span class="text-(--text-2)" data-test="target-date">{{ formatDateTime(targetDate(tg), locale) || '—' }}</span>

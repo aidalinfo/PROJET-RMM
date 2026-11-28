@@ -12,7 +12,9 @@ use crate::db::Database;
 use crate::error::{Error, Result, unexpected};
 use crate::ids::{GroupId, MachineId};
 use crate::page::{Page, PageRequest};
-use crate::repo::{agent_key, os_family_str, parse_arch, parse_os_family};
+use crate::repo::{
+    agent_key, agent_updates, deployments, os_family_str, parse_arch, parse_os_family,
+};
 use crate::scope::OrgScope;
 
 /// État de connexion de l'agent, tel que le voit la passerelle.
@@ -71,7 +73,8 @@ pub struct Machine {
 pub(crate) struct MachineRow {
     id: Uuid,
     public_key: Vec<u8>,
-    group_id: Uuid,
+    /// NULL seulement pour une machine retirée du parc, que [`Machine`] ne représente jamais.
+    group_id: Option<Uuid>,
     hostname: String,
     domain: Option<String>,
     os_family: Option<String>,
@@ -99,11 +102,14 @@ impl TryFrom<MachineRow> for Machine {
             .as_slice()
             .try_into()
             .map_err(|_| unexpected("machines.public_key", "longueur ≠ 32"))?;
+        let group_id = row
+            .group_id
+            .ok_or_else(|| unexpected("machines.group_id", "NULL"))?;
         Ok(Self {
             id: MachineId(row.id),
             agent_id: AgentId::from_public_key(&public_key),
             public_key,
-            group_id: GroupId(row.group_id),
+            group_id: GroupId(group_id),
             hostname: row.hostname,
             domain: row.domain,
             os_family: row.os_family.as_deref().map(parse_os_family).transpose()?,
@@ -156,8 +162,10 @@ pub struct MachineFilter {
     pub include_disabled: bool,
 }
 
-/// Conditions SQL de [`MachineFilter`], paramètres `$2` à `$7` (`$1` : l'organisation).
-const MACHINE_FILTER_SQL: &str = "($2::uuid IS NULL OR group_id = $2) \
+/// Conditions SQL de [`MachineFilter`], paramètres `$2` à `$7` (`$1` : l'organisation). Les
+/// machines retirées du parc n'y figurent jamais.
+const MACHINE_FILTER_SQL: &str = "deleted_at IS NULL \
+     AND ($2::uuid IS NULL OR group_id = $2) \
      AND ($3::text IS NULL OR status = $3) \
      AND ($4::text IS NULL OR os_family = $4) \
      AND ($5::text IS NULL OR lower(hostname) LIKE $5 ESCAPE '\\') \
@@ -184,7 +192,8 @@ pub(crate) fn like_pattern(fragment: &str) -> String {
 impl Database {
     pub async fn get_machine(&self, scope: &OrgScope, id: MachineId) -> Result<Machine> {
         let row: MachineRow = sqlx::query_as(&format!(
-            "SELECT {MACHINE_COLUMNS} FROM rmm.machines WHERE organization_id = $1 AND id = $2"
+            "SELECT {MACHINE_COLUMNS} FROM rmm.machines WHERE organization_id = $1 AND id = $2 \
+             AND deleted_at IS NULL"
         ))
         .bind(scope.org_id().as_str())
         .bind(id.0)
@@ -252,7 +261,8 @@ impl Database {
         let done = sqlx::query(
             "UPDATE rmm.machines SET status = $3, last_seen_at = now(), \
              agent_version = coalesce($4, agent_version) \
-             WHERE organization_id = $1 AND id = $2 AND ($5::bytea IS NULL OR agent_id = $5)",
+             WHERE organization_id = $1 AND id = $2 AND deleted_at IS NULL \
+             AND ($5::bytea IS NULL OR agent_id = $5)",
         )
         .bind(scope.org_id().as_str())
         .bind(id.0)
@@ -283,7 +293,8 @@ impl Database {
         let done = sqlx::query(
             "UPDATE rmm.machines SET status = 'online', last_seen_at = now(), agent_version = $3, \
              capabilities = $4 \
-             WHERE organization_id = $1 AND id = $2 AND ($5::bytea IS NULL OR agent_id = $5)",
+             WHERE organization_id = $1 AND id = $2 AND deleted_at IS NULL \
+             AND ($5::bytea IS NULL OR agent_id = $5)",
         )
         .bind(scope.org_id().as_str())
         .bind(id.0)
@@ -320,7 +331,7 @@ impl Database {
         let mut tx = self.begin_write(scope).await?;
         let done = sqlx::query(
             "UPDATE rmm.machines SET group_id = $3 WHERE organization_id = $1 AND id = $2 \
-             AND EXISTS (SELECT 1 FROM rmm.machine_groups g \
+             AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM rmm.machine_groups g \
                          WHERE g.organization_id = $1 AND g.id = $3)",
         )
         .bind(scope.org_id().as_str())
@@ -349,7 +360,7 @@ impl Database {
         let mut tx = self.begin_write(scope).await?;
         let done = sqlx::query(
             "UPDATE rmm.machines SET disabled_at = CASE WHEN $3 THEN coalesce(disabled_at, now()) \
-             ELSE NULL END WHERE organization_id = $1 AND id = $2",
+             ELSE NULL END WHERE organization_id = $1 AND id = $2 AND deleted_at IS NULL",
         )
         .bind(scope.org_id().as_str())
         .bind(id.0)
@@ -368,20 +379,75 @@ impl Database {
             .await
     }
 
-    /// Retire la machine du parc (son inventaire et ses résultats d'exécution partent avec elle ;
-    /// le journal d'audit reste).
+    /// Retire la machine du parc (suppression logique, ADR 0012). Dans la même transaction :
+    /// - la machine est marquée `deleted_at` : elle quitte listes, recherches, compteurs et cibles,
+    ///   et la passerelle traite son agent comme inconnu ;
+    /// - son inventaire détaillé (instantané, logiciels, correctifs en attente, utilisateurs
+    ///   connectés, adresses) est purgé : c'est un état courant, pas un historique ;
+    /// - ce qui était encore en cours pour elle est clos `cancelled` (résultats d'exécution,
+    ///   cibles de déploiement et de campagne), pour que ces ordres arrivent à leur terme.
+    ///
+    /// Restent consultables : résultats d'exécution, états dans les déploiements et campagnes
+    /// passés, journal d'audit, avec le nom d'hôte de la machine.
     pub async fn delete_machine(&self, scope: &OrgScope, id: MachineId) -> Result<()> {
+        let org = scope.org_id().as_str();
         let mut tx = self.begin_write(scope).await?;
-        let done = sqlx::query("DELETE FROM rmm.machines WHERE organization_id = $1 AND id = $2")
-            .bind(scope.org_id().as_str())
-            .bind(id.0)
-            .execute(tx.conn())
-            .await?;
+        let done = sqlx::query(
+            "UPDATE rmm.machines SET deleted_at = now(), status = 'offline', capabilities = NULL, \
+             logged_on_users = '{}', ip_addresses = '{}', inventory_at = NULL, \
+             updates_scanned_at = NULL \
+             WHERE organization_id = $1 AND id = $2 AND deleted_at IS NULL",
+        )
+        .bind(org)
+        .bind(id.0)
+        .execute(tx.conn())
+        .await?;
         if done.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
-        tx.commit(AuditEvent::new("machine.delete").target("machine", id))
-            .await
+        for table in [
+            "machine_inventories",
+            "machine_software",
+            "machine_pending_updates",
+        ] {
+            // `table` : liste fixe ci-dessus, jamais une donnée reçue.
+            sqlx::query(&format!(
+                "DELETE FROM rmm.{table} WHERE organization_id = $1 AND machine_id = $2"
+            ))
+            .bind(org)
+            .bind(id.0)
+            .execute(tx.conn())
+            .await?;
+        }
+        let now = OffsetDateTime::now_utc();
+        let commands = sqlx::query(
+            "UPDATE rmm.command_results SET status = 'cancelled', failure_reason = $3, \
+             finished_at = $4 \
+             WHERE organization_id = $1 AND machine_id = $2 AND status IN ('pending', 'running')",
+        )
+        .bind(org)
+        .bind(id.0)
+        .bind(deployments::MACHINE_DELETED_REASON)
+        .bind(now)
+        .execute(tx.conn())
+        .await?
+        .rows_affected();
+        let deployments =
+            deployments::cancel_targets_of_deleted_machine(tx.conn(), scope.org_id(), id, now)
+                .await?;
+        let campaigns =
+            agent_updates::cancel_targets_of_deleted_machine(tx.conn(), scope.org_id(), id, now)
+                .await?;
+        tx.commit(
+            AuditEvent::new("machine.delete")
+                .target("machine", id)
+                .details(json!({
+                    "cancelled_command_results": commands,
+                    "cancelled_deployment_targets": deployments,
+                    "cancelled_agent_update_targets": campaigns,
+                })),
+        )
+        .await
     }
 
     /// Change la machine d'organisation (C4) : opération explicite, qui exige une portée dans
@@ -405,7 +471,7 @@ impl Database {
         let mut tx = self.begin_write(from).await?;
         let done = sqlx::query(
             "UPDATE rmm.machines SET organization_id = $3, group_id = $4 \
-             WHERE organization_id = $1 AND id = $2 \
+             WHERE organization_id = $1 AND id = $2 AND deleted_at IS NULL \
              AND EXISTS (SELECT 1 FROM rmm.machine_groups g \
                          WHERE g.organization_id = $3 AND g.id = $4)",
         )

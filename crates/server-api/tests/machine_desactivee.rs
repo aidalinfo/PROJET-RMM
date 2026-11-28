@@ -1,6 +1,8 @@
 //! Machine désactivée ou retirée (CDC §7.5, lot 1) : sa session en cours est coupée dans la
 //! passerelle, et les ordres qui lui seraient envoyés (terminal, bureau distant, journaux
 //! d'événements, Windows Update) sont refusés par `409 machine_disabled`, rien n'étant envoyé.
+//! Retirée du parc (suppression logique, ADR 0012), elle disparaît des routes du parc (404) et son
+//! historique (exécutions, déploiements, audit) reste lisible sous son nom d'hôte.
 
 // Crate de test : les tests peuvent `expect` (lint `expect_used` du workspace).
 #![allow(clippy::expect_used)]
@@ -9,7 +11,9 @@ mod common;
 
 use axum::http::{Method, StatusCode};
 use common::*;
-use serde_json::json;
+use rmm_server_core::repo::deployments::{DeploymentPayload, DeploymentTargets, NewDeployment};
+use serde_json::{Value, json};
+use time::OffsetDateTime;
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
@@ -84,6 +88,141 @@ async fn desactiver_une_machine_coupe_sa_session_et_refuse_ses_ordres() {
         .await
         .expect(StatusCode::NO_CONTENT);
     assert_eq!(app.hub.disconnected(), vec![agent, agent]);
+    app.get(&format!("/machines/{id}"), &owner)
+        .await
+        .expect(StatusCode::NOT_FOUND);
+}
+
+fn item_of(page: &Value, machine: uuid::Uuid) -> Value {
+    page["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .find(|item| item["machine_id"] == machine.to_string())
+        .cloned()
+        .unwrap_or_else(|| panic!("{machine} absente de {page}"))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_machine_retiree_sort_du_parc_et_garde_son_historique_lisible() {
+    let app = app().await;
+    let fleet = fleet(&app, "PC-HISTO").await;
+    let owner = app.token(&fleet.org, &random_user(), "owner");
+    let id = fleet.machine.id;
+
+    let created = app
+        .post(
+            "/executions",
+            &owner,
+            json!({
+                "machine_ids": [id],
+                "context": "system",
+                "shell": "powershell",
+                "script": "hostname",
+                "timeout_secs": 60
+            }),
+        )
+        .await;
+    created.expect(StatusCode::CREATED);
+    let job = created.json()["execution"]["id"]
+        .as_str()
+        .expect("id")
+        .to_owned();
+    let deployment = app
+        .db
+        .create_deployment(
+            &fleet.scope,
+            NewDeployment {
+                name: "Correctifs".into(),
+                payload: DeploymentPayload::WindowsUpdates(Vec::new()),
+                targets: DeploymentTargets::Machines(vec![id]),
+                start_at: None,
+                expires_at: None,
+                maintenance_window: None,
+                max_concurrency: None,
+                max_attempts: None,
+                timeout_secs: None,
+            },
+            OffsetDateTime::now_utc(),
+        )
+        .await
+        .expect("déploiement");
+
+    app.call(Method::DELETE, &format!("/machines/{id}"), &owner, None)
+        .await
+        .expect(StatusCode::NO_CONTENT);
+    assert_eq!(
+        app.hub.disconnected(),
+        vec![fleet.agent()],
+        "session coupée"
+    );
+
+    // Hors du parc : détail, inventaire, logiciels en 404 ; absente de la liste.
+    for uri in [
+        format!("/machines/{id}"),
+        format!("/machines/{id}/inventory"),
+        format!("/machines/{id}/software"),
+    ] {
+        app.get(&uri, &owner).await.expect(StatusCode::NOT_FOUND);
+    }
+    let list = app.get("/machines?include_disabled=true", &owner).await;
+    list.expect(StatusCode::OK);
+    assert_eq!(list.json()["total"], 0, "{}", list.json());
+    app.call(Method::DELETE, &format!("/machines/{id}"), &owner, None)
+        .await
+        .expect(StatusCode::NOT_FOUND);
+    app.post(
+        "/executions",
+        &owner,
+        json!({
+            "machine_ids": [id],
+            "context": "system",
+            "shell": "powershell",
+            "script": "hostname",
+            "timeout_secs": 60
+        }),
+    )
+    .await
+    .expect(StatusCode::NOT_FOUND);
+
+    // Historique d'exécution : lisible, sous le nom d'hôte, marqué retiré, clos.
+    app.get(&format!("/executions/{job}"), &owner)
+        .await
+        .expect(StatusCode::OK);
+    let results = app.get(&format!("/executions/{job}/results"), &owner).await;
+    results.expect(StatusCode::OK);
+    let result = item_of(&results.json(), id.0);
+    assert_eq!(result["hostname"], "PC-HISTO");
+    assert_eq!(result["machine_deleted"], true);
+    assert_eq!(result["status"], "cancelled");
+    let by_machine = app
+        .get(&format!("/executions?machine_id={id}"), &owner)
+        .await;
+    by_machine.expect(StatusCode::OK);
+    assert_eq!(by_machine.json()["items"][0]["id"], job.as_str());
+
+    // Déploiement : la cible reste, sous son nom d'hôte, marquée retirée.
+    let targets = app
+        .get(&format!("/deployments/{}/targets", deployment.id), &owner)
+        .await;
+    targets.expect(StatusCode::OK);
+    let target = item_of(&targets.json(), id.0);
+    assert_eq!(target["hostname"], "PC-HISTO");
+    assert_eq!(target["machine_deleted"], true);
+    assert_eq!(target["status"], "cancelled");
+
+    // Audit : le retrait reste.
+    let audit = app.get("/audit?limit=200", &owner).await;
+    audit.expect(StatusCode::OK);
+    assert!(
+        audit.json()["items"]
+            .as_array()
+            .expect("items")
+            .iter()
+            .any(|e| e["action"] == "machine.delete" && e["target_id"] == id.to_string()),
+        "machine.delete absent de l'audit"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -919,8 +919,11 @@ impl From<ResultStatus> for ResultStatusDto {
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct ExecutionResultDto {
     pub machine_id: Uuid,
-    /// Nom d'hôte actuel de la machine ; absent si elle a été retirée du parc.
+    /// Nom d'hôte de la machine, conservé si elle a été retirée du parc ; absent si elle a changé
+    /// d'organisation depuis.
     pub hostname: Option<String>,
+    /// La machine a été retirée du parc : la ligne reste son historique, sous son nom d'hôte.
+    pub machine_deleted: bool,
     pub status: ResultStatusDto,
     pub exit_code: Option<i32>,
     pub failure_reason: Option<String>,
@@ -939,6 +942,7 @@ impl From<CommandResult> for ExecutionResultDto {
         Self {
             machine_id: r.machine_id.0,
             hostname: r.hostname,
+            machine_deleted: r.machine_deleted,
             status: r.status.into(),
             exit_code: r.exit_code,
             failure_reason: r.failure_reason,

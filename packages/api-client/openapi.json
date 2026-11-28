@@ -2421,7 +2421,7 @@
         "tags": [
           "machines"
         ],
-        "summary": "Retire la machine du parc (audité).",
+        "summary": "Retire la machine du parc (audité) : suppression logique. Elle disparaît des listes et des\ncibles, sa session est coupée, son agent est refusé comme un inconnu ; son historique\n(exécutions, déploiements, campagnes, audit) reste lisible sous son nom d'hôte.",
         "operationId": "delete_machine",
         "parameters": [
           {
@@ -5318,6 +5318,7 @@
         "required": [
           "machine_id",
           "hostname",
+          "machine_deleted",
           "current_version",
           "status"
         ],
@@ -5359,6 +5360,10 @@
           },
           "hostname": {
             "type": "string"
+          },
+          "machine_deleted": {
+            "type": "boolean",
+            "description": "La machine a été retirée du parc : la ligne reste son historique, sous son nom d'hôte."
           },
           "machine_id": {
             "type": "string",
@@ -5741,6 +5746,7 @@
         "required": [
           "machine_id",
           "hostname",
+          "machine_deleted",
           "status",
           "attempts",
           "log_tail"
@@ -5784,6 +5790,10 @@
           "log_tail": {
             "type": "string",
             "description": "Fin du journal de l'installeur."
+          },
+          "machine_deleted": {
+            "type": "boolean",
+            "description": "La machine a été retirée du parc : la ligne reste son historique, sous son nom d'hôte."
           },
           "machine_id": {
             "type": "string",
@@ -6392,6 +6402,7 @@
         "description": "Résultat d'une exécution sur une machine.",
         "required": [
           "machine_id",
+          "machine_deleted",
           "status",
           "stdout",
           "stderr",
@@ -6431,7 +6442,11 @@
               "string",
               "null"
             ],
-            "description": "Nom d'hôte actuel de la machine ; absent si elle a été retirée du parc."
+            "description": "Nom d'hôte de la machine, conservé si elle a été retirée du parc ; absent si elle a changé\nd'organisation depuis."
+          },
+          "machine_deleted": {
+            "type": "boolean",
+            "description": "La machine a été retirée du parc : la ligne reste son historique, sous son nom d'hôte."
           },
           "machine_id": {
             "type": "string",

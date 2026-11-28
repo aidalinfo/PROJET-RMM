@@ -8,6 +8,7 @@ import type { Schemas } from '@rmm/api-client'
 
 import { isRunningCampaign, UPDATE_TARGET_STATUSES } from '~/utils/agent-updates'
 import { apiErrorKey } from '~/utils/api-errors'
+import { translateReason } from '~/utils/deployment-events'
 import { formatDateTime } from '~/utils/parc-format'
 
 const POLL_MS = 5000
@@ -174,14 +175,15 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_110px_minmax(110px,0.8fr)_minmax(11
             <div v-if="!targets.length" class="px-5 py-10 text-center text-(--text-2)">{{ $t('agentUpdates.targets.empty') }}</div>
             <div v-for="tg in targets" :key="tg.machine_id" class="flex flex-col border-b border-(--border)" :data-target="tg.machine_id">
               <div class="grid gap-4 items-center px-5 py-3 text-[13px]" :class="cols">
-                <NuxtLink :to="`/devices/${tg.machine_id}`" class="font-medium truncate">{{ tg.hostname }}</NuxtLink>
+                <span v-if="tg.machine_deleted" class="min-w-0 flex items-center gap-2"><span class="font-medium truncate">{{ tg.hostname }}</span><DeletedMachinePill /></span>
+                <NuxtLink v-else :to="`/devices/${tg.machine_id}`" class="font-medium truncate">{{ tg.hostname }}</NuxtLink>
                 <span class="text-(--text-2)">{{ tg.os_family ? $t(`agentUpdates.os.${tg.os_family}`) : '—' }}</span>
                 <span class="font-mono text-(--text-2) truncate">{{ tg.from_version ?? '—' }}</span>
                 <span class="font-mono truncate">{{ tg.current_version }}</span>
                 <span><UpdateTargetStatusPill :status="tg.status" /></span>
                 <span class="text-(--text-2)">{{ formatDateTime(targetDate(tg), locale) || '—' }}</span>
               </div>
-              <span v-if="tg.reason" class="px-5 pb-3 -mt-1 text-xs" :class="tg.status === 'rejected' || tg.status === 'rolled_back' || tg.status === 'failed' ? 'text-(--err)' : 'text-(--text-2)'" data-test="target-reason">{{ tg.reason }}</span>
+              <span v-if="tg.reason" class="px-5 pb-3 -mt-1 text-xs" :class="tg.status === 'rejected' || tg.status === 'rolled_back' || tg.status === 'failed' ? 'text-(--err)' : 'text-(--text-2)'" data-test="target-reason">{{ translateReason(tg.reason, t) }}</span>
             </div>
           </div>
         </div>

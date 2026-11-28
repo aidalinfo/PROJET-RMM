@@ -9,6 +9,7 @@ import { ref } from 'vue'
 
 import { useRouter } from '#imports'
 import { DEVICE_CONTEXT } from '~/composables/useDeviceContext'
+import CampaignPage from '~/pages/agent-updates/[id].vue'
 import DeploymentPage from '~/pages/deployments/[id].vue'
 import NewDeploymentPage from '~/pages/deployments/new.vue'
 import DevicePage from '~/pages/devices/[id].vue'
@@ -367,6 +368,33 @@ describe('Suivi d’un déploiement', () => {
     await waitFor(() => fake.callsTo('POST', '/deployments/{id}/cancel').length === 1)
   })
 
+  it('une machine retirée du parc garde sa ligne et son nom, marquée « Supprimé » ; motif et journal traduits', async () => {
+    const dep = deployment({ status: 'completed', counts: counts({ succeeded: 1, succeeded_reboot_required: 0, failed: 0, offline: 0, cancelled: 1, total: 2 }) })
+    h.client = createFakeClient({
+      'GET /deployments/{id}': () => ok(dep),
+      'GET /deployments/{id}/targets': () =>
+        ok({
+          items: [
+            target(M1, 'succeeded', { exit_code: 0, machine_deleted: false }),
+            target(M2, 'cancelled', { machine_deleted: true, failure_reason: 'machine retirée du parc', finished_at: '2026-11-27T08:10:00Z' }),
+          ],
+          next_offset: null,
+        }),
+      'GET /deployments/{id}/events': () => ok({ items: [{ id: 9, kind: 'cancelled', machine_id: M2.id, message: 'machine retirée du parc', occurred_at: '2026-11-27T08:10:00Z' }], next_offset: null }),
+    }).client
+    const w = await mount(DeploymentPage, { route: `/deployments/${DEP}` })
+    await waitFor(() => w.findAll('[data-target]').length === 2)
+    const gone = w.get(`[data-target="${M2.id}"]`)
+    expect(gone.text()).toContain(M2.hostname)
+    expect(gone.get('[data-test="machine-deleted"]').text()).toBe('Supprimé')
+    expect(w.get(`[data-target="${M1.id}"]`).find('[data-test="machine-deleted"]').exists()).toBe(false)
+    await gone.trigger('click')
+    await waitFor(() => w.find('[data-test="target-log"]').exists())
+    expect(w.get('[data-test="target-log"]').text()).toContain('machine retirée du parc')
+    expect(w.get('[data-event="cancelled"] [data-test="event-text"]').text()).toBe('Machine retirée du parc : son installation est annulée')
+    expect(w.get('[data-test="journal"]').text()).toContain(M2.hostname)
+  })
+
   it('sans la capacité du type de déploiement : ni relance ni annulation', async () => {
     h.capabilities.value = ['view_machines', 'install_patches']
     h.client = detailApi(deployment({ status: 'running' })).client
@@ -482,5 +510,63 @@ describe('Liste des appareils : actions groupées du lot 5', () => {
     await waitFor(() => w.find('[data-test="selection-bar"]').exists())
     expect(w.find('[data-test="bulk-deploy"]').exists()).toBe(false)
     expect(w.find('[data-test="bulk-updates"]').exists()).toBe(false)
+  })
+})
+
+describe('Suivi d’une campagne de mise à jour de l’agent', () => {
+  it('une machine retirée du parc garde sa ligne, marquée « Supprimé », sans lien vers son détail', async () => {
+    const CAMPAIGN = '7c7c7c7c-0000-4000-8000-000000000001'
+    const campaignTarget = (m: ReturnType<typeof machine>, status: string, extra: Record<string, unknown> = {}) => ({
+      machine_id: m.id,
+      hostname: m.hostname,
+      machine_deleted: false,
+      os_family: 'windows',
+      arch: 'x86_64',
+      from_version: '0.1.0',
+      current_version: '0.1.0',
+      release_id: null,
+      status,
+      reason: null,
+      dispatched_at: null,
+      updated_at: null,
+      finished_at: null,
+      ...extra,
+    })
+    h.capabilities.value = ['view_machines', 'manage_machines']
+    h.client = createFakeClient({
+      'GET /agent-update-campaigns/{id}': () =>
+        ok({
+          campaign: {
+            id: CAMPAIGN,
+            name: 'Agent 0.2.0',
+            version: '0.2.0',
+            status: 'completed',
+            stop_reason: null,
+            batch_size: 10,
+            failure_threshold_percent: 20,
+            rollback_after_secs: 300,
+            target_group_id: null,
+            created_by: 'u1',
+            created_at: '2026-11-27T08:00:00Z',
+            finished_at: '2026-11-27T09:00:00Z',
+            deadline_at: '2026-11-28T08:00:00Z',
+            counts: { total: 2, pending: 0, in_flight: 0, succeeded: 1, rejected: 0, rolled_back: 0, unsupported: 0, failed: 0, skipped: 0, cancelled: 1 },
+          },
+          targets: [
+            campaignTarget(M1, 'succeeded', { current_version: '0.2.0' }),
+            campaignTarget(M2, 'cancelled', { machine_deleted: true, reason: 'machine retirée du parc', finished_at: '2026-11-27T08:30:00Z' }),
+          ],
+        }),
+    }).client
+    const w = await mount(CampaignPage, { route: `/agent-updates/${CAMPAIGN}` })
+    await waitFor(() => w.findAll('[data-target]').length === 2)
+    const gone = w.get(`[data-target="${M2.id}"]`)
+    expect(gone.text()).toContain(M2.hostname)
+    expect(gone.get('[data-test="machine-deleted"]').text()).toBe('Supprimé')
+    expect(gone.find(`a[href="/devices/${M2.id}"]`).exists()).toBe(false)
+    expect(gone.get('[data-test="target-reason"]').text()).toBe('machine retirée du parc')
+    const kept = w.get(`[data-target="${M1.id}"]`)
+    expect(kept.find(`a[href="/devices/${M1.id}"]`).exists()).toBe(true)
+    expect(kept.find('[data-test="machine-deleted"]').exists()).toBe(false)
   })
 })

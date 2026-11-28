@@ -580,6 +580,8 @@ page_dto!(DeploymentPageDto, DeploymentDto);
 pub struct DeploymentTargetDto {
     pub machine_id: Uuid,
     pub hostname: String,
+    /// La machine a été retirée du parc : la ligne reste son historique, sous son nom d'hôte.
+    pub machine_deleted: bool,
     pub status: TargetStatusDto,
     pub attempts: u32,
     /// Étape rapportée par l'agent : `downloading`, `verifying`, `installing`.
@@ -604,6 +606,7 @@ impl From<DeploymentTarget> for DeploymentTargetDto {
         Self {
             machine_id: t.machine_id.0,
             hostname: t.hostname,
+            machine_deleted: t.machine_deleted,
             status: t.status.into(),
             attempts: t.attempts,
             stage: t.stage,

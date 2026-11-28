@@ -239,6 +239,8 @@ pub struct CampaignPageDto {
 pub struct CampaignTargetDto {
     pub machine_id: Uuid,
     pub hostname: String,
+    /// La machine a été retirée du parc : la ligne reste son historique, sous son nom d'hôte.
+    pub machine_deleted: bool,
     pub os_family: Option<OsFamilyDto>,
     pub arch: Option<ArchDto>,
     /// Version de l'agent à la création de la campagne.
@@ -262,6 +264,7 @@ impl From<CampaignTarget> for CampaignTargetDto {
         Self {
             machine_id: t.machine_id.0,
             hostname: t.hostname,
+            machine_deleted: t.machine_deleted,
             os_family: t.os_family.map(Into::into),
             arch: t.arch.map(Into::into),
             from_version: t.from_version,

@@ -202,6 +202,65 @@ async fn un_agent_desactive_est_refuse_et_le_refus_est_audite() {
     gateway.stop().await;
 }
 
+/// Machine retirée du parc (ADR 0012) : sa session en cours est coupée, sa reconnexion refusée
+/// comme celle d'un agent inconnu (y compris avec le jeton déjà consommé) ; un nouveau jeton
+/// l'enrôle comme une nouvelle machine.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_machine_retiree_est_refusee_comme_un_inconnu_puis_reenrolee() {
+    let db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(dir.path(), None).await;
+    let org = random_org();
+    let scope = system(&org);
+    let group = group(&db, &scope).await;
+    let secret = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+    let agent = SimAgent::new("PC-RETIRE");
+    let (_ws, _) = agent
+        .connect(&gateway.url(), gateway.fingerprint, Some(&secret))
+        .await
+        .expect("enrôlement");
+    let old = machine_of(&db, agent.agent_id()).await;
+
+    // Ce que fait l'API au retrait : suppression logique, puis coupure de la session.
+    db.delete_machine(&scope, old.id).await.expect("retrait");
+    assert!(gateway.hub.disconnect(&agent.agent_id()), "session coupée");
+    let (hub, id) = (&gateway.hub, agent.agent_id());
+    eventually("session fermée", move || async move { !hub.is_online(&id) }).await;
+
+    let result = agent
+        .connect(&gateway.url(), gateway.fingerprint, None)
+        .await;
+    assert_eq!(refused(result), RejectReason::EnrollmentRefused);
+    let result = agent
+        .connect(&gateway.url(), gateway.fingerprint, Some(&secret))
+        .await;
+    assert_eq!(refused(result), RejectReason::EnrollmentRefused);
+    assert!(!gateway.hub.is_online(&agent.agent_id()));
+    // Refusé comme un inconnu : aucun « agent.connect » refusé n'est écrit pour la machine.
+    let entries = audit(&db, &scope).await;
+    assert!(
+        !entries
+            .iter()
+            .any(|e| e.action == "agent.connect" && e.outcome == Outcome::Denied),
+        "{entries:?}"
+    );
+
+    let fresh = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+    let (_ws, accepted) = agent
+        .connect(&gateway.url(), gateway.fingerprint, Some(&fresh))
+        .await
+        .expect("réenrôlement");
+    assert_eq!(accepted.agent_id, agent.agent_id());
+    let new = machine_of(&db, agent.agent_id()).await;
+    assert_ne!(new.id, old.id);
+    assert_eq!(
+        gateway.hub.session_of(&agent.agent_id()),
+        Some((org.clone(), new.id))
+    );
+    gateway.stop().await;
+}
+
 /// Client fait main : signature corrompue, ou empreinte de certificat d'un intermédiaire.
 async fn tampered_handshake(gateway: &TestGateway, wrong_certificate: bool) -> ServerAuth {
     let connector =

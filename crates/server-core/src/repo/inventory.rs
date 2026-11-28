@@ -122,7 +122,8 @@ impl Database {
             "UPDATE rmm.machines SET hostname = $3, domain = $4, os_family = $5, os_name = $6, \
              os_version = $7, os_build = $8, arch = $9, inventory_at = now(), \
              logged_on_users = $11, ip_addresses = $12 \
-             WHERE organization_id = $1 AND id = $2 AND ($10::bytea IS NULL OR agent_id = $10)",
+             WHERE organization_id = $1 AND id = $2 AND deleted_at IS NULL \
+             AND ($10::bytea IS NULL OR agent_id = $10)",
         )
         .bind(org)
         .bind(machine.0)
@@ -282,6 +283,7 @@ impl Database {
             "SELECT s.machine_id, m.hostname, s.name, s.version \
              FROM rmm.machine_software s \
              JOIN rmm.machines m ON m.organization_id = s.organization_id AND m.id = s.machine_id \
+             AND m.deleted_at IS NULL \
              WHERE s.organization_id = $1 AND lower(s.name) LIKE lower($2) ESCAPE '\\' \
              AND ($3::text IS NULL OR s.version = $3) \
              ORDER BY lower(m.hostname), s.machine_id, s.id LIMIT $4 OFFSET $5",

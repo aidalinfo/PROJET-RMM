@@ -20,6 +20,10 @@ export interface OutputChunk {
 
 export interface MachineRun {
   machineId: string
+  /** Nom d'hôte rendu avec le résultat (conservé si la machine a été retirée du parc). */
+  hostname: string | null
+  /** La machine a été retirée du parc : la ligne reste son historique (ADR 0012). */
+  machineDeleted: boolean
   status: ResultStatus
   /** Sortie dans l'ordre d'arrivée (stdout et stderr entrelacés). */
   output: OutputChunk[]
@@ -47,6 +51,8 @@ function fromResult(result: Schemas['ExecutionResultDto']): MachineRun {
   if (result.stderr) output.push({ stream: 'stderr', data: result.stderr })
   return {
     machineId: result.machine_id,
+    hostname: result.hostname ?? null,
+    machineDeleted: result.machine_deleted,
     status: result.status,
     output,
     exitCode: result.exit_code ?? null,

@@ -618,7 +618,8 @@
     "status": {
       "online": "En ligne",
       "offline": "Hors ligne",
-      "disabled": "Désactivé"
+      "disabled": "Désactivé",
+      "deleted": "Supprimé"
     },
     "os": {
       "windows": "Windows",
@@ -717,7 +718,7 @@
       "idCopied": "Identifiant copié",
       "delete": "Supprimer l’appareil",
       "deleteTitle": "Supprimer {name} ?",
-      "deleteDescription": "L’appareil, son inventaire et son historique d’exécution sont supprimés. L’agent installé devra être enrôlé à nouveau. Cette action est définitive.",
+      "deleteDescription": "L’appareil quitte le parc et sa session est coupée ; son inventaire détaillé est effacé. Son historique est conservé : exécutions, déploiements, campagnes et journal d’audit restent consultables sous son nom d’hôte. Pour le retrouver, l’agent installé devra être enrôlé à nouveau ; il reviendra comme un nouvel appareil.",
       "deleteConfirm": "Saisissez {name} pour confirmer",
       "deleted": "{name} supprimé"
     },
@@ -772,7 +773,8 @@
     "eventLogs": {
       "forbidden": "Votre rôle ne permet pas de lire les journaux d’événements.",
       "windowsOnly": "Les journaux d’événements ne concernent que les appareils Windows."
-    }
+    },
+    "deletedHint": "Retiré du parc : son nom d’hôte et son historique sont conservés."
   },
   "software": {
     "action": "Rechercher un logiciel",
@@ -1538,6 +1540,7 @@
       "expiredNotStarted": "Échéance dépassée avant le démarrage",
       "retried": "{n} machine(s) relancée(s)",
       "cancelled": "{n} machine(s) en attente annulée(s)",
+      "cancelledMachineDeleted": "Machine retirée du parc : son installation est annulée",
       "completed": "Déploiement terminé",
       "windowDeleted": "Fenêtre de maintenance supprimée : le déploiement ne peut plus être relancé",
       "exitCode": "(code {code})"
@@ -1559,7 +1562,8 @@
       "notLinuxPackage": "paquet Linux : la machine n’est pas sous Linux",
       "debOnRpm": "paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux)",
       "rpmOnDeb": "paquet .rpm : distribution de la famille Debian (Debian, Ubuntu)",
-      "agentRefused": "refus de l’agent ({code}) : {message}"
+      "agentRefused": "refus de l’agent ({code}) : {message}",
+      "machineDeleted": "machine retirée du parc"
     },
     "agentErrors": {
       "Unsupported": "non pris en charge par cet agent",

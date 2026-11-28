@@ -407,11 +407,13 @@ impl Database {
     }
 
     /// Cherche la machine d'une identité d'agent (vérifiée par la poignée de main), en distinguant
-    /// machine active, machine désactivée et agent inconnu. Point d'entrée sans portée, comme
-    /// [`Database::authenticate_agent`].
+    /// machine active, machine désactivée et agent inconnu. Une machine retirée du parc (ADR 0012)
+    /// est ignorée : son agent est inconnu, et ne revient qu'en se réenrôlant par un jeton. Point
+    /// d'entrée sans portée, comme [`Database::authenticate_agent`].
     pub async fn lookup_agent(&self, agent_id: AgentId) -> Result<AgentLookup> {
         let found: Option<(String, MachineRow)> = sqlx::query_as::<_, MachineRowWithOrg>(&format!(
-            "SELECT organization_id, {MACHINE_COLUMNS} FROM rmm.machines WHERE agent_id = $1"
+            "SELECT organization_id, {MACHINE_COLUMNS} FROM rmm.machines \
+             WHERE agent_id = $1 AND deleted_at IS NULL"
         ))
         .bind(agent_id.as_bytes().as_slice())
         .fetch_optional(self.pool())

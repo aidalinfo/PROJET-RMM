@@ -96,6 +96,27 @@ describe('ExecutionLive', () => {
     expect(w.find('[data-test=cancel]').exists()).toBe(false)
   })
 
+  it('une machine retirée du parc reste dans l’historique sous son nom, marquée « Supprimé », sans lecture de son détail', async () => {
+    const { s, fake } = setup()
+    const w = mountWith(ExecutionLive, fake, { executionId: EXEC })
+    await settle()
+    s.send('snapshot', {
+      type: 'snapshot',
+      results: [
+        res(M1, 'completed', { exit_code: 0, duration_ms: 800, hostname: 'PC-COMPTA-01', machine_deleted: false }),
+        res(M2, 'cancelled', { hostname: 'PC-RETIRE-09', machine_deleted: true, failure_reason: 'machine retirée du parc' }),
+      ],
+    })
+    await settle()
+    expect(row(w, M2).find('[data-test=machine-name]').text()).toBe('PC-RETIRE-09')
+    expect(row(w, M2).find('[data-test=machine-deleted]').text()).toBe('Supprimé')
+    expect(row(w, M2).text()).toContain('machine retirée du parc')
+    expect(row(w, M1).find('[data-test=machine-name]').text()).toBe('PC-COMPTA-01')
+    expect(row(w, M1).find('[data-test=machine-deleted]').exists()).toBe(false)
+    // Le nom vient du résultat : aucune lecture de `GET /machines/{id}` (404 pour une machine retirée).
+    expect(fake.calls('GET', /^\/machines\//)).toHaveLength(0)
+  })
+
   it('une exécution introuvable affiche un message clair', async () => {
     const fake = fakeApi([me(['view_machines']), route('GET', `/executions/${EXEC}/events`, () => json({ code: 'not_found', message: '' }, 404))])
     const w = mountWith(ExecutionLive, fake, { executionId: EXEC })

@@ -89,7 +89,7 @@ pub struct GroupUpdate {
 const COLUMNS: &str = "id, name, consent_mode, created_at, \
      (SELECT count(*) FROM rmm.machines m \
       WHERE m.organization_id = machine_groups.organization_id \
-      AND m.group_id = machine_groups.id) AS machine_count";
+      AND m.group_id = machine_groups.id AND m.deleted_at IS NULL) AS machine_count";
 
 impl Database {
     pub async fn create_group(
@@ -191,9 +191,18 @@ impl Database {
     }
 
     /// Supprime un groupe vide (ses jetons d'enrôlement partent avec lui). Un groupe qui contient
-    /// encore des machines est refusé ([`Error::Conflict`]).
+    /// encore des machines du parc est refusé ([`Error::Conflict`]) ; les machines retirées qui le
+    /// citaient encore en sont détachées (ADR 0012).
     pub async fn delete_group(&self, scope: &OrgScope, id: GroupId) -> Result<()> {
         let mut tx = self.begin_write(scope).await?;
+        sqlx::query(
+            "UPDATE rmm.machines SET group_id = NULL WHERE organization_id = $1 AND group_id = $2 \
+             AND deleted_at IS NOT NULL",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(id.0)
+        .execute(tx.conn())
+        .await?;
         let done =
             sqlx::query("DELETE FROM rmm.machine_groups WHERE organization_id = $1 AND id = $2")
                 .bind(scope.org_id().as_str())

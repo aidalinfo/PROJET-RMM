@@ -301,6 +301,8 @@ pub struct Campaign {
 pub struct CampaignTarget {
     pub machine_id: MachineId,
     pub hostname: String,
+    /// La machine a été retirée du parc (ADR 0012) : son état reste l'historique de la campagne.
+    pub machine_deleted: bool,
     pub os_family: Option<OsFamily>,
     pub arch: Option<Arch>,
     pub from_version: Option<String>,
@@ -477,6 +479,7 @@ impl TryFrom<CampaignRow> for Campaign {
 struct TargetRow {
     machine_id: Uuid,
     hostname: String,
+    machine_deleted: bool,
     os_family: Option<String>,
     arch: Option<String>,
     from_version: Option<String>,
@@ -496,6 +499,7 @@ impl TryFrom<TargetRow> for CampaignTarget {
         Ok(Self {
             machine_id: MachineId(row.machine_id),
             hostname: row.hostname,
+            machine_deleted: row.machine_deleted,
             os_family: row.os_family.as_deref().map(parse_os_family).transpose()?,
             arch: row.arch.as_deref().map(parse_arch).transpose()?,
             from_version: row.from_version,
@@ -549,6 +553,35 @@ async fn campaign_row(
     .await?
     .ok_or(Error::NotFound)?;
     Campaign::try_from(row)
+}
+
+/// Clôt `cancelled` les cibles en attente ou en vol d'une machine qu'on retire du parc (ADR 0012),
+/// dans la transaction de l'appelant ; chaque campagne concernée s'achève s'il ne lui reste rien
+/// à faire. Rend le nombre de cibles closes.
+pub(crate) async fn cancel_targets_of_deleted_machine(
+    conn: &mut PgConnection,
+    org: &OrgId,
+    machine: MachineId,
+    now: OffsetDateTime,
+) -> Result<u64> {
+    let closed: Vec<Uuid> = sqlx::query_scalar(
+        "UPDATE rmm.agent_update_targets SET status = 'cancelled', reason = $3, \
+         finished_at = $4, updated_at = $4, download_token_hash = NULL, \
+         download_token_expires_at = NULL \
+         WHERE organization_id = $1 AND machine_id = $2 \
+         AND status IN ('pending', 'sent', 'downloading', 'verified') \
+         RETURNING campaign_id",
+    )
+    .bind(org.as_str())
+    .bind(machine.0)
+    .bind(crate::repo::deployments::MACHINE_DELETED_REASON)
+    .bind(now)
+    .fetch_all(&mut *conn)
+    .await?;
+    for campaign in &closed {
+        complete_if_done(conn, org, UpdateCampaignId(*campaign), now).await?;
+    }
+    Ok(u64::try_from(closed.len()).unwrap_or(u64::MAX))
 }
 
 /// Clôt la campagne si plus rien n'est en attente ni en vol.
@@ -801,7 +834,8 @@ impl Database {
                 }
                 let found: Vec<MachineRow> = sqlx::query_as(
                     "SELECT id, os_family, arch, agent_version FROM rmm.machines \
-                     WHERE organization_id = $1 AND id = ANY($2) ORDER BY id",
+                     WHERE organization_id = $1 AND id = ANY($2) AND deleted_at IS NULL \
+                     ORDER BY id",
                 )
                 .bind(org)
                 .bind(&ids)
@@ -826,7 +860,7 @@ impl Database {
                 let found: Vec<MachineRow> = sqlx::query_as(
                     "SELECT id, os_family, arch, agent_version FROM rmm.machines \
                      WHERE organization_id = $1 AND group_id = $2 AND disabled_at IS NULL \
-                     ORDER BY id LIMIT $3",
+                     AND deleted_at IS NULL ORDER BY id LIMIT $3",
                 )
                 .bind(org)
                 .bind(group.0)
@@ -974,7 +1008,8 @@ impl Database {
             return Err(Error::NotFound);
         }
         let rows: Vec<TargetRow> = sqlx::query_as(
-            "SELECT t.machine_id, m.hostname, m.os_family, m.arch, t.from_version, \
+            "SELECT t.machine_id, m.hostname, m.deleted_at IS NOT NULL AS machine_deleted, \
+             m.os_family, m.arch, t.from_version, \
              m.agent_version AS current_version, t.release_id, t.status, t.reason, \
              t.dispatched_at, t.updated_at, t.finished_at \
              FROM rmm.agent_update_targets t \
@@ -1230,6 +1265,7 @@ impl Database {
             "SELECT t.machine_id, m.public_key, m.disabled_at \
              FROM rmm.agent_update_targets t \
              JOIN rmm.machines m ON m.organization_id = t.organization_id AND m.id = t.machine_id \
+             AND m.deleted_at IS NULL \
              WHERE t.organization_id = $1 AND t.campaign_id = $2 AND t.status = 'pending' \
              ORDER BY t.machine_id LIMIT $3",
         )

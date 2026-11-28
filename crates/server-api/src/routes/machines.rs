@@ -76,7 +76,9 @@ pub(crate) async fn get_machine(
     Ok(Json(machine.into()))
 }
 
-/// Retire la machine du parc (audité).
+/// Retire la machine du parc (audité) : suppression logique. Elle disparaît des listes et des
+/// cibles, sa session est coupée, son agent est refusé comme un inconnu ; son historique
+/// (exécutions, déploiements, campagnes, audit) reste lisible sous son nom d'hôte.
 #[utoipa::path(
     delete,
     path = "/machines/{id}",

@@ -618,7 +618,8 @@
     "status": {
       "online": "Online",
       "offline": "Offline",
-      "disabled": "Disabled"
+      "disabled": "Disabled",
+      "deleted": "Deleted"
     },
     "os": {
       "windows": "Windows",
@@ -717,7 +718,7 @@
       "idCopied": "Identifier copied",
       "delete": "Delete device",
       "deleteTitle": "Delete {name}?",
-      "deleteDescription": "The device, its inventory and its execution history are deleted. The installed agent will have to be enrolled again. This cannot be undone.",
+      "deleteDescription": "The device leaves the fleet and its session is cut; its detailed inventory is erased. Its history is kept: executions, deployments, campaigns and the audit log remain available under its hostname. To bring it back, the installed agent will have to be enrolled again; it will return as a new device.",
       "deleteConfirm": "Type {name} to confirm",
       "deleted": "{name} deleted"
     },
@@ -772,7 +773,8 @@
     "eventLogs": {
       "forbidden": "Your role does not allow reading event logs.",
       "windowsOnly": "Event logs only apply to Windows devices."
-    }
+    },
+    "deletedHint": "Removed from the fleet: its hostname and history are kept."
   },
   "software": {
     "action": "Find software",
@@ -1538,6 +1540,7 @@
       "expiredNotStarted": "Deadline passed before the start",
       "retried": "{n} machine(s) retried",
       "cancelled": "{n} pending machine(s) cancelled",
+      "cancelledMachineDeleted": "Machine removed from the fleet: its installation is cancelled",
       "completed": "Deployment completed",
       "windowDeleted": "Maintenance window deleted: the deployment can no longer be retried",
       "exitCode": "(code {code})"
@@ -1559,7 +1562,8 @@
       "notLinuxPackage": "Linux package: the machine does not run Linux",
       "debOnRpm": ".deb package: RPM-family distribution (Rocky Linux, AlmaLinux)",
       "rpmOnDeb": ".rpm package: Debian-family distribution (Debian, Ubuntu)",
-      "agentRefused": "refused by the agent ({code}): {message}"
+      "agentRefused": "refused by the agent ({code}): {message}",
+      "machineDeleted": "machine removed from the fleet"
     },
     "agentErrors": {
       "Unsupported": "not supported by this agent",
