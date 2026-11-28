@@ -49,6 +49,7 @@ Hors lots :
 | **Revue de sécurité S13** (revue finale par un modèle, lecture du code, sans test d'intrusion) : constats et traitement | compte rendu écrit, 2026-11-28 | [revue-securite-s13.md](revue-securite-s13.md) |
 | Revue de fin de lot, constat **E6** (ProgramData préexistant de l'agent Windows, correctif `9798be2`) | **vérifié sur VM** | [securite-e6.md](securite-e6.md) |
 | Auto-mise à jour de l'agent avec retour arrière (CDC §4.3 mécanisme 7, S6) | testé en CI seulement (dont un bout en bout serveur + agent Linux) ; recette VM à jouer | [procédure](../exploitation/binaires-agent.md#recette-sur-la-vm-windows) |
+| Retour arrière garanti quand le binaire neuf échoue sous le SCM (gardien `rmm-agent-recovery`, ADR 0007) | testé en CI seulement (logique de décision, bascule Windows simulée) ; recette VM à jouer | [procédure](retour-arriere-scm.md) |
 
 ## Défauts trouvés en recette
 

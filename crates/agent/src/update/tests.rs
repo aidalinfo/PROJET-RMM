@@ -8,6 +8,7 @@ use std::path::Path;
 
 use rmm_protocol::package::Artifact;
 
+use super::guard::{self, GuardEnd, GuardService, ServiceImage};
 use super::ops::tests::PowerCut;
 use super::probation::tests::{FakeLauncher, Script};
 use super::switch::UnixSwitch;
@@ -424,4 +425,225 @@ async fn un_journal_aux_chemins_alteres_est_traite_comme_illisible() {
             assert_eq!(machine.bin_files(), ["rmm-agent"]);
         }
     }
+}
+
+/// Service principal simulé pour le gardien : le binaire désigné est celui du chemin de démarrage.
+struct FakeService {
+    boot: std::path::PathBuf,
+    restarts: std::sync::Mutex<u32>,
+    ensured: std::sync::Mutex<u32>,
+}
+
+impl FakeService {
+    fn new(machine: &Machine) -> Self {
+        Self {
+            boot: machine.boot(),
+            restarts: std::sync::Mutex::new(0),
+            ensured: std::sync::Mutex::new(0),
+        }
+    }
+
+    fn restarts(&self) -> u32 {
+        *self.restarts.lock().expect("verrou")
+    }
+
+    fn ensured(&self) -> u32 {
+        *self.ensured.lock().expect("verrou")
+    }
+}
+
+impl GuardService for FakeService {
+    fn classify(&self, _record: &CommitRecord) -> std::io::Result<ServiceImage> {
+        Ok(if version_at(&self.boot) == NEW {
+            ServiceImage::Current
+        } else {
+            ServiceImage::Previous
+        })
+    }
+
+    fn restart(&self, _record: &CommitRecord) -> std::io::Result<()> {
+        *self.restarts.lock().expect("verrou") += 1;
+        Ok(())
+    }
+
+    fn ensure_running(&self) -> std::io::Result<()> {
+        *self.ensured.lock().expect("verrou") += 1;
+        Ok(())
+    }
+}
+
+/// Bascule faite par l'ancien agent après un essai réussi (délai de la campagne : 60 s).
+async fn committed_machine() -> Machine {
+    let machine = Machine::new();
+    let old = machine.updater(OLD, connects(), Arc::new(RealFs));
+    let prepared = machine.stage(&old).expect("préparation");
+    assert_eq!(
+        old.probation(prepared, &CancellationToken::new()).await,
+        ProbationEnd::Committed
+    );
+    assert_eq!(version_at(&machine.boot()), NEW);
+    machine
+}
+
+/// Le gardien tel que le lance le service `rmm-agent-recovery` : journal du répertoire d'état et
+/// bascule du système.
+async fn run_guard(
+    machine: &Machine,
+    service: &FakeService,
+    shutdown: &CancellationToken,
+) -> GuardEnd {
+    let ops: Arc<dyn FsOps> = Arc::new(RealFs);
+    let store = JournalStore::new(&machine.state_dir(), Arc::clone(&ops));
+    let switch = UnixSwitch::new(machine.boot(), ops);
+    guard::watch(&store, &switch, service, shutdown).await
+}
+
+/// Le nouveau binaire n'atteint jamais notre code (plantage avant `StartServiceCtrlDispatcher`,
+/// ou appel jamais fait) : le compteur `boots` n'avance pas. Le gardien remet l'ancien binaire au
+/// délai, relance le service, et l'ancien agent rapporte le retour arrière.
+#[tokio::test(start_paused = true)]
+async fn le_gardien_remet_l_ancien_binaire_quand_le_nouveau_ne_demarre_jamais() {
+    let machine = committed_machine().await;
+    let service = FakeService::new(&machine);
+    let started = tokio::time::Instant::now();
+    let end = run_guard(&machine, &service, &CancellationToken::new()).await;
+    assert_eq!(end, GuardEnd::Restored);
+    let limit = guard::deadline(Duration::from_secs(60));
+    let elapsed = started.elapsed();
+    assert!(
+        elapsed >= limit && elapsed < limit + guard::POLL,
+        "{elapsed:?}"
+    );
+    assert_eq!(version_at(&machine.boot()), OLD);
+    assert_eq!(service.restarts(), 1);
+
+    let back = machine.updater(OLD, Script::default(), Arc::new(RealFs));
+    let Reconciled::Report(update) = back.reconcile() else {
+        panic!("le retour arrière doit être rapporté par l'ancien agent");
+    };
+    assert!(is_rolled_back(&update), "{update:?}");
+    assert_eq!(machine.bin_files(), ["rmm-agent"]);
+    assert_eq!(back.journal().load().expect("journal"), None);
+
+    // Idempotent : relancé, le gardien ne trouve plus rien à faire.
+    let again = run_guard(&machine, &service, &CancellationToken::new()).await;
+    assert_eq!(again, GuardEnd::NothingToDo);
+    assert_eq!(service.restarts(), 1);
+}
+
+/// Le nouveau binaire atteint `reconcile` puis plante, en boucle : la règle `MAX_BOOTS` du nouvel
+/// agent s'applique, le gardien ne la devance pas et constate seulement le retour.
+#[tokio::test(start_paused = true)]
+async fn le_gardien_laisse_max_boots_conclure_une_boucle_de_plantages() {
+    let machine = committed_machine().await;
+    let service = FakeService::new(&machine);
+    let shutdown = CancellationToken::new();
+    let reboots = async {
+        for _ in 0..MAX_BOOTS {
+            let new = machine.updater(NEW, Script::default(), Arc::new(RealFs));
+            assert!(matches!(new.reconcile(), Reconciled::AwaitConfirm { .. }));
+            // Plantage, relance par le SCM : l'écart reste sous le délai du gardien.
+            tokio::time::sleep(guard::deadline(Duration::from_secs(60)) - Duration::from_secs(30))
+                .await;
+        }
+        let new = machine.updater(NEW, Script::default(), Arc::new(RealFs));
+        assert_eq!(new.reconcile(), Reconciled::RestartNow);
+    };
+    let (end, ()) = tokio::join!(run_guard(&machine, &service, &shutdown), reboots);
+    assert_eq!(end, GuardEnd::AlreadyRestored);
+    assert_eq!(
+        service.restarts(),
+        0,
+        "le gardien n'a rien restauré lui-même"
+    );
+    assert_eq!(service.ensured(), 1);
+    assert_eq!(version_at(&machine.boot()), OLD);
+}
+
+/// Un nouvel agent vivant qui ne se connecte pas se remet en arrière à son propre délai, avant
+/// celui du gardien.
+#[tokio::test(start_paused = true)]
+async fn le_delai_interne_du_nouvel_agent_passe_avant_le_gardien() {
+    let machine = committed_machine().await;
+    let service = FakeService::new(&machine);
+    let alive = async {
+        let new = machine.updater(NEW, Script::default(), Arc::new(RealFs));
+        let Reconciled::AwaitConfirm { record, within } = new.reconcile() else {
+            panic!("attente de confirmation");
+        };
+        tokio::time::sleep(within).await;
+        assert_eq!(new.restore_now(&record), Reconciled::RestartNow);
+    };
+    let never = CancellationToken::new();
+    let (end, ()) = tokio::join!(run_guard(&machine, &service, &never), alive);
+    assert_eq!(end, GuardEnd::AlreadyRestored);
+    assert_eq!(service.restarts(), 0);
+}
+
+/// Le nouvel agent confirme : le gardien s'arrête sans rien toucher.
+#[tokio::test(start_paused = true)]
+async fn le_gardien_s_efface_quand_le_nouvel_agent_confirme() {
+    let machine = committed_machine().await;
+    let service = FakeService::new(&machine);
+    let confirms = async {
+        let new = machine.updater(NEW, Script::default(), Arc::new(RealFs));
+        let Reconciled::AwaitConfirm { record, .. } = new.reconcile() else {
+            panic!("attente de confirmation");
+        };
+        tokio::time::sleep(Duration::from_secs(10)).await;
+        new.confirm(&record);
+    };
+    let never = CancellationToken::new();
+    let (end, ()) = tokio::join!(run_guard(&machine, &service, &never), confirms);
+    assert_eq!(end, GuardEnd::NothingToDo);
+    assert_eq!(version_at(&machine.boot()), NEW);
+    assert_eq!(service.restarts() + service.ensured(), 0);
+}
+
+/// Arrêt de la machine pendant la surveillance : le gardien reprend à zéro au démarrage suivant
+/// (aucun état sur disque) et conclut.
+#[tokio::test(start_paused = true)]
+async fn le_gardien_interrompu_reprend_au_demarrage_suivant() {
+    let machine = committed_machine().await;
+    let service = FakeService::new(&machine);
+    let shutdown = CancellationToken::new();
+    let token = shutdown.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(100)).await;
+        token.cancel();
+    });
+    assert_eq!(
+        run_guard(&machine, &service, &shutdown).await,
+        GuardEnd::Interrupted
+    );
+    assert_eq!(version_at(&machine.boot()), NEW);
+    assert_eq!(
+        run_guard(&machine, &service, &CancellationToken::new()).await,
+        GuardEnd::Restored
+    );
+    assert_eq!(version_at(&machine.boot()), OLD);
+}
+
+/// Un journal altéré ne fait rien restaurer.
+#[tokio::test(start_paused = true)]
+async fn le_gardien_ne_suit_pas_un_journal_altere() {
+    let machine = committed_machine().await;
+    let service = FakeService::new(&machine);
+    let store = JournalStore::new(&machine.state_dir(), Arc::new(RealFs));
+    store
+        .save(&Journal::Committed {
+            version: NEW.into(),
+            from_version: OLD.into(),
+            record: CommitRecord {
+                current: machine.boot(),
+                previous: machine.dir.path().join("precieux"),
+            },
+            rollback_after_secs: 60,
+            boots: 0,
+        })
+        .expect("journal");
+    let end = run_guard(&machine, &service, &CancellationToken::new()).await;
+    assert!(matches!(end, GuardEnd::LeftAlone(_)), "{end:?}");
+    assert_eq!(version_at(&machine.boot()), NEW);
+    assert_eq!(service.restarts() + service.ensured(), 0);
 }

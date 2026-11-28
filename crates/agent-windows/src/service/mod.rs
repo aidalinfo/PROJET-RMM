@@ -5,7 +5,15 @@
 //! ou — grâce à `set_failure_actions_on_non_crash_failures(true)` — un arrêt avec un code de sortie
 //! non nul. L'agent sort donc en `ServiceSpecific(1)` sur erreur fatale, jamais en 0.
 //!
-//! Ce module décrit le service sans le système (nom, actions de récupération, signal d'arrêt) ;
+//! Ces actions de récupération sont (ré)écrites à chaque installation, réinstallation et
+//! bascule de mise à jour (`ChangeServiceConfig2W` avec
+//! `SERVICE_CONFIG_FAILURE_ACTIONS` et `SERVICE_CONFIG_FAILURE_ACTIONS_FLAG`). Elles restent des
+//! **relances** (`SC_ACTION_RESTART`), jamais une commande : le compteur de démarrages du nouvel
+//! agent (`MAX_BOOTS`) repose sur ces relances. Elles ne couvrent pas un **échec de démarrage**
+//! (processus qui sort ou se fige avant `StartServiceCtrlDispatcher`) : c'est le rôle du gardien
+//! du retour arrière, second service [`RECOVERY_SERVICE_NAME`] (ADR 0007).
+//!
+//! Ce module décrit les services sans le système (noms, actions de récupération, signal d'arrêt) ;
 //! `native` (Windows seulement) dialogue avec le SCM.
 
 #[cfg(windows)]
@@ -16,7 +24,9 @@ use std::time::Duration;
 
 #[cfg(windows)]
 pub use native::{
-    ServiceError, install, is_installed, run_dispatcher, set_executable, start, uninstall,
+    ServiceError, arm_recovery, disarm_recovery, ensure_running, executable, forget_recovery,
+    install, is_installed, restart, run_dispatcher, run_recovery_dispatcher, set_executable, start,
+    start_recovery, uninstall,
 };
 
 /// Nom du service (clé du registre, `sc query rmm-agent`).
@@ -28,6 +38,19 @@ pub const DESCRIPTION: &str = "Agent d'administration à distance : connexion so
      exécution de commandes et lecture des journaux.";
 /// Argument de ligne de commande qui fait entrer le binaire dans le mode service.
 pub const SERVICE_ARGUMENT: &str = "service";
+
+/// Gardien du retour arrière après une mise à jour : service enregistré par l'ancien agent au
+/// moment de la bascule, sur son propre binaire, et désenregistré à la confirmation.
+pub const RECOVERY_SERVICE_NAME: &str = "rmm-agent-recovery";
+/// Nom affiché du gardien.
+pub const RECOVERY_DISPLAY_NAME: &str = "Agent RMM (retour arrière)";
+/// Description du gardien.
+pub const RECOVERY_DESCRIPTION: &str = "Remet la version précédente de l'agent RMM si la nouvelle ne démarre pas après une mise \
+     à jour. Supprimé dès que la mise à jour est confirmée.";
+/// Sous-commande du gardien (aucune option, aucun secret).
+pub const RECOVERY_ARGUMENT: &str = "recover";
+/// Attente maximale d'un arrêt ou d'un démarrage demandé par le gardien ou la bascule.
+pub const CONTROL_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Délais avant chaque relance après un échec : 1er, 2e, puis tous les suivants.
 pub const RESTART_DELAYS: [Duration; 3] = [
@@ -91,6 +114,24 @@ pub fn binary_path_name(executable: &str) -> String {
     format!("\"{executable}\" {SERVICE_ARGUMENT}")
 }
 
+/// Binaire d'une ligne de commande enregistrée dans le SCM (`BINARY_PATH_NAME`) : chemin entre
+/// guillemets, ou, sans guillemets, jusqu'à `.exe` inclus (forme historique sans espaces).
+pub fn executable_from_command_line(line: &str) -> std::path::PathBuf {
+    let line = line.trim();
+    if let Some(rest) = line.strip_prefix('"') {
+        let end = rest.find('"').unwrap_or(rest.len());
+        return std::path::PathBuf::from(&rest[..end]);
+    }
+    // `to_ascii_lowercase` garde les positions des octets.
+    let lower = line.to_ascii_lowercase();
+    let end = lower
+        .find(".exe")
+        .map(|position| position + ".exe".len())
+        .or_else(|| line.find(char::is_whitespace))
+        .unwrap_or(line.len());
+    std::path::PathBuf::from(&line[..end])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -122,6 +163,40 @@ mod tests {
             FATAL_EXIT_CODE, 0,
             "un code nul ne déclencherait aucune relance"
         );
+    }
+
+    #[test]
+    fn le_binaire_se_relit_dans_la_ligne_du_service() {
+        let path = r"C:\Program Files\rmm\rmm-agent-0.3.0.exe";
+        assert_eq!(
+            executable_from_command_line(&binary_path_name(path)),
+            std::path::Path::new(path)
+        );
+        for (line, expected) in [
+            (
+                r#""C:\Program Files\rmm\rmm-agent.exe" recover"#,
+                r"C:\Program Files\rmm\rmm-agent.exe",
+            ),
+            (r"C:\rmm\RMM-AGENT.EXE service", r"C:\rmm\RMM-AGENT.EXE"),
+            (r"C:\rmm\rmm-agent.exe", r"C:\rmm\rmm-agent.exe"),
+            (r"  C:\rmm\agent service ", r"C:\rmm\agent"),
+            (r#""C:\sans fin"#, r"C:\sans fin"),
+            ("", ""),
+        ] {
+            assert_eq!(
+                executable_from_command_line(line),
+                std::path::Path::new(expected),
+                "{line}"
+            );
+        }
+    }
+
+    #[test]
+    fn le_gardien_est_un_service_distinct_sans_option() {
+        assert_ne!(RECOVERY_SERVICE_NAME, SERVICE_NAME);
+        assert_ne!(RECOVERY_ARGUMENT, SERVICE_ARGUMENT);
+        assert!(!RECOVERY_ARGUMENT.contains(' '));
+        assert!(CONTROL_TIMEOUT >= Duration::from_secs(30));
     }
 
     #[test]

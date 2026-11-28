@@ -12,6 +12,13 @@
 //!
 //! Le candidat en période d'essai est lancé dans un **objet de travail** à fermeture fatale : son
 //! arrêt emporte ses descendants (assistant de bureau compris).
+//!
+//! **Gardien du retour arrière.** La bascule enregistre d'abord le service `rmm-agent-recovery`
+//! (binaire : l'ancien agent, sous-commande `recover`, démarrage automatique), puis change le
+//! chemin du service principal, puis démarre le gardien. Il remet l'ancien binaire si le nouveau ne
+//! donne aucun signe de vie, y compris s'il ne démarre jamais sous le SCM (logique dans
+//! `rmm_agent::update::guard`). Il est désenregistré à la confirmation, à l'abandon, et par
+//! `uninstall`.
 
 #[cfg(windows)]
 mod native;
@@ -20,7 +27,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 #[cfg(windows)]
-pub use native::{JobChild, ScmImage, spawn_in_job};
+pub use native::{JobChild, ScmImage, kill_processes_of, spawn_in_job};
 
 /// Préfixe des binaires de l'agent dans le répertoire d'installation.
 const BINARY_STEM: &str = "rmm-agent";
@@ -49,10 +56,30 @@ pub fn is_agent_binary(name: &str) -> bool {
     })
 }
 
-/// Chemin enregistré dans le gestionnaire de services.
+/// Chemin enregistré dans le gestionnaire de services, et gardien du retour arrière.
 pub trait ImageStore: Send + Sync {
     /// Fait démarrer le service sur `executable` (prend effet au prochain démarrage).
     fn set_image(&self, executable: &Path) -> io::Result<()>;
+    /// Binaire actuellement désigné par le service principal.
+    fn image(&self) -> io::Result<PathBuf>;
+    /// Enregistre (ou reconfigure) le gardien du retour arrière sur le binaire `fallback`, sans
+    /// le démarrer : démarrage automatique, relance sur échec.
+    fn arm_guard(&self, fallback: &Path) -> io::Result<()>;
+    /// Démarre le gardien enregistré (déjà démarré : sans effet).
+    fn start_guard(&self) -> io::Result<()>;
+    /// Arrête et désenregistre le gardien (absent : sans effet).
+    fn disarm_guard(&self) -> io::Result<()>;
+}
+
+/// Binaire désigné par le service principal par rapport à une bascule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageIs {
+    /// Le nouveau binaire (`swap.current`).
+    Current,
+    /// L'ancien binaire (`swap.previous`).
+    Previous,
+    /// Un autre binaire.
+    Other,
 }
 
 /// Ancien et nouveau binaire d'une bascule (miroir de `rmm_agent::update::CommitRecord`).
@@ -123,8 +150,46 @@ impl<S: ImageStore> ImageSwitch<S> {
             && !same_path(&swap.previous, &swap.current)
     }
 
+    /// Bascule : gardien enregistré sur l'ancien binaire, **puis** chemin du service changé,
+    /// **puis** gardien démarré. Une coupure entre deux étapes est sans danger : le gardien
+    /// enregistré démarre avec la machine et constate l'état (ancien binaire encore désigné : rien
+    /// à faire). Chaque échec défait ce qui précède ; la bascule est alors refusée.
     pub fn commit(&self, swap: &Swap) -> io::Result<()> {
-        self.store.set_image(&swap.current)
+        self.store.arm_guard(&swap.previous)?;
+        if let Err(error) = self.store.set_image(&swap.current) {
+            self.disarm_quietly();
+            return Err(error);
+        }
+        if let Err(error) = self.store.start_guard() {
+            match self.store.set_image(&swap.previous) {
+                Ok(()) => self.disarm_quietly(),
+                // L'ancien chemin n'a pas pu être remis : le gardien reste enregistré, il démarrera
+                // avec la machine.
+                Err(undo) => {
+                    tracing::error!(%undo, "bascule non défaite : le gardien reste enregistré");
+                }
+            }
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Binaire désigné par le service principal par rapport à `swap`.
+    pub fn classify(&self, swap: &Swap) -> io::Result<ImageIs> {
+        let image = self.store.image()?;
+        Ok(if same_path(&image, &swap.current) {
+            ImageIs::Current
+        } else if same_path(&image, &swap.previous) {
+            ImageIs::Previous
+        } else {
+            ImageIs::Other
+        })
+    }
+
+    fn disarm_quietly(&self) {
+        if let Err(error) = self.store.disarm_guard() {
+            tracing::warn!(%error, "gardien du retour arrière non désenregistré");
+        }
     }
 
     pub fn restore(&self, swap: &Swap) -> io::Result<()> {
@@ -137,21 +202,27 @@ impl<S: ImageStore> ImageSwitch<S> {
         self.store.set_image(&swap.previous)
     }
 
-    /// Nouvel agent confirmé : supprime les autres binaires de l'agent (l'ancien compris).
+    /// Nouvel agent confirmé : désenregistre le gardien (qui tourne depuis l'ancien binaire et le
+    /// verrouille), puis supprime les autres binaires de l'agent (l'ancien compris).
     pub fn finalize(&self) -> io::Result<()> {
+        self.disarm_quietly();
         self.remove_others()
     }
 
-    /// Ancien agent, après un échec : supprime le candidat, jamais le binaire en cours.
+    /// Ancien agent, après un échec : désenregistre le gardien et supprime le candidat, jamais le
+    /// binaire en cours.
     pub fn discard(&self, staged: &Path) -> io::Result<()> {
+        self.disarm_quietly();
         if self.is_running(staged) {
             return Ok(());
         }
         remove_file(staged)
     }
 
-    /// Sans journal : supprime les candidats d'un téléchargement interrompu.
+    /// Sans journal : désenregistre un gardien resté en place et supprime les candidats d'un
+    /// téléchargement interrompu.
     pub fn discard_stale(&self) -> io::Result<()> {
+        self.disarm_quietly();
         self.remove_others()
     }
 
@@ -203,19 +274,76 @@ mod tests {
 
     use super::*;
 
-    /// Registre des services en mémoire.
+    /// Registre des services en mémoire : binaire du service principal, gardien, appels reçus.
     #[derive(Debug, Default)]
     struct FakeScm {
         image: Mutex<Option<PathBuf>>,
+        /// Binaire du gardien enregistré, et s'il tourne.
+        guard: Mutex<Option<(PathBuf, bool)>>,
+        calls: Mutex<Vec<String>>,
         fail: bool,
+        fail_start_guard: bool,
+        fail_arm: bool,
+    }
+
+    impl FakeScm {
+        fn calls(&self) -> Vec<String> {
+            self.calls.lock().expect("verrou").clone()
+        }
+
+        fn guard(&self) -> Option<(PathBuf, bool)> {
+            self.guard.lock().expect("verrou").clone()
+        }
+
+        fn call(&self, what: &str) {
+            self.calls.lock().expect("verrou").push(what.to_owned());
+        }
     }
 
     impl ImageStore for &FakeScm {
         fn set_image(&self, executable: &Path) -> io::Result<()> {
+            self.call("set_image");
             if self.fail {
                 return Err(io::Error::other("accès refusé"));
             }
             *self.image.lock().expect("verrou") = Some(executable.to_owned());
+            Ok(())
+        }
+
+        fn image(&self) -> io::Result<PathBuf> {
+            self.image
+                .lock()
+                .expect("verrou")
+                .clone()
+                .ok_or_else(|| io::Error::other("service absent"))
+        }
+
+        fn arm_guard(&self, fallback: &Path) -> io::Result<()> {
+            self.call("arm_guard");
+            if self.fail_arm {
+                return Err(io::Error::other("accès refusé"));
+            }
+            *self.guard.lock().expect("verrou") = Some((fallback.to_owned(), false));
+            Ok(())
+        }
+
+        fn start_guard(&self) -> io::Result<()> {
+            self.call("start_guard");
+            if self.fail_start_guard {
+                return Err(io::Error::other("démarrage refusé"));
+            }
+            match &mut *self.guard.lock().expect("verrou") {
+                Some((_, running)) => {
+                    *running = true;
+                    Ok(())
+                }
+                None => Err(io::Error::other("gardien absent")),
+            }
+        }
+
+        fn disarm_guard(&self) -> io::Result<()> {
+            self.call("disarm_guard");
+            *self.guard.lock().expect("verrou") = None;
             Ok(())
         }
     }
@@ -397,6 +525,92 @@ mod tests {
         let switch = ImageSwitch::new(&running, &scm);
         let staged = switch.staging_path("0.3.0");
         assert!(switch.commit(&switch.plan(&staged)).is_err());
+        assert_eq!(*scm.image.lock().expect("verrou"), None);
+    }
+
+    #[test]
+    fn la_bascule_arme_le_gardien_sur_l_ancien_binaire_avant_de_changer_le_service() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let running = dir.path().join("rmm-agent.exe");
+        std::fs::write(&running, b"ancien").expect("écriture");
+        let scm = FakeScm::default();
+        let switch = ImageSwitch::new(&running, &scm);
+        let staged = switch.staging_path("0.3.0");
+        std::fs::write(&staged, b"nouveau").expect("écriture");
+        let swap = switch.plan(&staged);
+        *scm.image.lock().expect("verrou") = Some(running.clone());
+        assert_eq!(switch.classify(&swap).expect("état"), ImageIs::Previous);
+
+        switch.commit(&swap).expect("bascule");
+        assert_eq!(scm.calls(), ["arm_guard", "set_image", "start_guard"]);
+        assert_eq!(scm.guard(), Some((running.clone(), true)));
+        assert_eq!(switch.classify(&swap).expect("état"), ImageIs::Current);
+        *scm.image.lock().expect("verrou") = Some(dir.path().join("autre.exe"));
+        assert_eq!(switch.classify(&swap).expect("état"), ImageIs::Other);
+
+        // Le nouvel agent confirme : gardien désenregistré avant la suppression de l'ancien.
+        let new = ImageSwitch::new(&staged, &scm);
+        new.finalize().expect("confirmation");
+        assert_eq!(scm.guard(), None);
+        assert_eq!(files(dir.path()), ["rmm-agent-0.3.0.exe"]);
+    }
+
+    #[test]
+    fn l_abandon_et_le_nettoyage_desenregistrent_le_gardien() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let running = dir.path().join("rmm-agent.exe");
+        std::fs::write(&running, b"ancien").expect("écriture");
+        let scm = FakeScm::default();
+        let switch = ImageSwitch::new(&running, &scm);
+        let staged = switch.staging_path("0.3.0");
+        std::fs::write(&staged, b"nouveau").expect("écriture");
+        switch.commit(&switch.plan(&staged)).expect("bascule");
+        switch.discard(&staged).expect("abandon");
+        assert_eq!(scm.guard(), None);
+        assert_eq!(files(dir.path()), ["rmm-agent.exe"]);
+
+        switch.commit(&switch.plan(&staged)).expect("bascule");
+        switch.discard_stale().expect("nettoyage");
+        assert_eq!(scm.guard(), None);
+    }
+
+    #[test]
+    fn un_gardien_qui_ne_demarre_pas_annule_la_bascule() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let running = dir.path().join("rmm-agent.exe");
+        std::fs::write(&running, b"ancien").expect("écriture");
+        let scm = FakeScm {
+            fail_start_guard: true,
+            ..FakeScm::default()
+        };
+        let switch = ImageSwitch::new(&running, &scm);
+        let staged = switch.staging_path("0.3.0");
+        assert!(switch.commit(&switch.plan(&staged)).is_err());
+        assert_eq!(*scm.image.lock().expect("verrou"), Some(running.clone()));
+        assert_eq!(scm.guard(), None);
+        assert_eq!(
+            scm.calls(),
+            [
+                "arm_guard",
+                "set_image",
+                "start_guard",
+                "set_image",
+                "disarm_guard"
+            ]
+        );
+    }
+
+    #[test]
+    fn sans_gardien_enregistre_le_service_n_est_pas_bascule() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let scm = FakeScm {
+            fail_arm: true,
+            ..FakeScm::default()
+        };
+        let switch = ImageSwitch::new(dir.path().join("rmm-agent.exe"), &scm);
+        let staged = switch.staging_path("0.3.0");
+        assert!(switch.commit(&switch.plan(&staged)).is_err());
+        assert_eq!(scm.calls(), ["arm_guard"]);
         assert_eq!(*scm.image.lock().expect("verrou"), None);
     }
 }

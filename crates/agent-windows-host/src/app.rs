@@ -24,6 +24,8 @@ const LOG_FILE: &str = "agent.log";
 const HELPER_LOG_FILE: &str = "desktop-helper.log";
 /// Journal d'un nouvel agent en période d'essai (lancé par l'ancien, sans console).
 const PROBATION_LOG_FILE: &str = "agent-probation.log";
+/// Journal du gardien du retour arrière (service `rmm-agent-recovery`).
+const RECOVERY_LOG_FILE: &str = "agent-recovery.log";
 /// Au-delà, le journal est renommé en `agent.log.1` au démarrage du service.
 const LOG_ROTATE_BYTES: u64 = 10 * 1024 * 1024;
 
@@ -42,6 +44,9 @@ pub fn main() -> ExitCode {
         }
         Command::Service => {
             init_file_logging();
+            // Binaire de recette seulement (feature `recette`, absente des binaires livrés).
+            #[cfg(feature = "recette")]
+            crate::recette::fail_under_scm();
             let body: service::ServiceBody = Box::new(|stop| {
                 let restart = run_agent(config::default_config_path(), Stop::Service(stop), true)?;
                 if restart {
@@ -57,6 +62,20 @@ pub fn main() -> ExitCode {
                     tracing::error!(%error, "mode service impossible");
                     eprintln!(
                         "mode service impossible : {error} (ce mode est réservé au gestionnaire de services)"
+                    );
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Command::Recover => {
+            init_file_logging_to(RECOVERY_LOG_FILE);
+            let body: service::ServiceBody = Box::new(crate::recovery::run);
+            match service::run_recovery_dispatcher(body) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    tracing::error!(%error, "gardien du retour arrière impossible");
+                    eprintln!(
+                        "gardien du retour arrière impossible : {error} (ce mode est réservé au gestionnaire de services)"
                     );
                     ExitCode::FAILURE
                 }

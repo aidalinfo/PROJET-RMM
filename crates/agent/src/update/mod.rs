@@ -22,11 +22,17 @@
 //! Au démarrage, **tout** agent relit le journal ([`Updater::reconcile`]) : c'est ce qui rend une
 //! coupure de courant sans conséquence, à n'importe quelle étape.
 //!
+//! Sous Windows, le nouveau binaire peut échouer **avant** d'atteindre notre code (plantage avant
+//! `StartServiceCtrlDispatcher`, ou appel jamais fait) : le SCM ne joue pas ses actions de
+//! récupération pour un échec de démarrage. Le [`guard`] (service `rmm-agent-recovery`, binaire de
+//! l'ancien agent, sous-commande `recover`) remet alors l'ancien binaire, sans dépendre du nouveau.
+//!
 //! Signature (lot 8, reporté) : [`SignaturePolicy::Disabled`] est la seule politique de cette
 //! livraison ; une signature reçue est ignorée et journalisée. Le point d'accroche est
 //! [`SignaturePolicy::check`].
 
 pub mod fetch;
+pub mod guard;
 pub mod journal;
 pub mod ops;
 pub mod probation;

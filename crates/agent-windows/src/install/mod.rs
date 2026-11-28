@@ -6,6 +6,8 @@
 //! rmm-agent.exe uninstall [--purge]
 //! rmm-agent.exe run [--config <chemin>]
 //! rmm-agent.exe service            (lancé par le gestionnaire de services, jamais à la main)
+//! rmm-agent.exe recover            (gardien du retour arrière, lancé par le gestionnaire de
+//!                                   services après une mise à jour, jamais à la main)
 //! ```
 //!
 //! **Le jeton d'enrôlement n'est jamais un argument** (S11) : il se lit dans un fichier, ou sur
@@ -41,6 +43,9 @@ pub use native::{InstallError, install, uninstall};
 pub enum Command {
     /// Point d'entrée du gestionnaire de services.
     Service,
+    /// Gardien du retour arrière après une mise à jour (service `rmm-agent-recovery`, lancé par
+    /// le gestionnaire de services). Aucune option : tout se lit dans le journal de mise à jour.
+    Recover,
     /// Exécution au premier plan (diagnostic).
     Run {
         config: Option<PathBuf>,
@@ -79,6 +84,7 @@ pub const USAGE: &str = "usage :
   rmm-agent uninstall [--purge]
   rmm-agent run [--config <chemin>]
   rmm-agent service        (réservé au gestionnaire de services)
+  rmm-agent recover        (réservé au gestionnaire de services : retour arrière après une mise à jour)
   rmm-agent desktop-helper --pipe <tube>   (réservé au service : bureau distant)
 
 Le jeton d'enrôlement se lit dans un fichier ou sur l'entrée standard (-), jamais en argument.
@@ -170,12 +176,13 @@ impl Options {
                 }
             }
             _ if self.pipe.is_some() => Err(unexpected("--pipe")),
-            "service" | "run" | "uninstall" => {
+            "service" | "run" | "uninstall" | "recover" => {
                 if self.server_url.is_some() || self.pin.is_some() || self.token_file.is_some() {
                     return Err(unexpected("options d'installation"));
                 }
                 match command {
                     "service" if self.config.is_none() && !self.purge => Ok(Command::Service),
+                    "recover" if self.config.is_none() && !self.purge => Ok(Command::Recover),
                     "run" if !self.purge => Ok(Command::Run {
                         config: self.config,
                     }),
@@ -535,6 +542,16 @@ mod tests {
         assert!(parse_args(args(&["service", "--purge"])).is_err());
         assert!(parse_args(args(&["installer"])).is_err());
         assert_eq!(parse_args(args(&["service"])), Ok(Command::Service));
+        assert_eq!(parse_args(args(&["recover"])), Ok(Command::Recover));
+        for extra in [
+            vec!["recover", "--purge"],
+            vec!["recover", "--config", "D:\\a.toml"],
+            vec!["recover", "--server-url", "wss://x"],
+            vec!["recover", "--pipe", "p"],
+            vec!["recover", "C:\\Windows\\System32\\cmd.exe"],
+        ] {
+            assert!(parse_args(args(&extra)).is_err(), "{extra:?}");
+        }
         assert_eq!(
             parse_args(args(&["run", "--config", "D:\\a.toml"])),
             Ok(Command::Run {

@@ -5,6 +5,7 @@
 //! rmm-agent.exe uninstall [--purge]
 //! rmm-agent.exe run [--config <chemin>]
 //! rmm-agent.exe service
+//! rmm-agent.exe recover        (gardien du retour arrière après une mise à jour)
 //! ```
 //!
 //! Toute la logique est dans `rmm-agent` (protocole, connexion, répartition) et dans
@@ -20,6 +21,10 @@ mod app;
 mod keystore;
 #[cfg(windows)]
 mod platform;
+#[cfg(all(windows, feature = "recette"))]
+mod recette;
+#[cfg(windows)]
+mod recovery;
 #[cfg(windows)]
 mod update;
 

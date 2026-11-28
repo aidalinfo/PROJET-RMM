@@ -13,10 +13,18 @@ use rmm_agent::update::{
 };
 use rmm_agent_windows::update::{ImageSwitch, JobChild, ScmImage, Swap, spawn_in_job};
 
-/// Bascule par le chemin du binaire du service.
-struct WindowsSwitch(ImageSwitch<ScmImage>);
+/// Bascule par le chemin du binaire du service (et gardien du retour arrière, voir
+/// `ImageSwitch::commit`).
+pub(crate) struct WindowsSwitch(ImageSwitch<ScmImage>);
 
-fn swap(record: &CommitRecord) -> Swap {
+impl WindowsSwitch {
+    /// `running` : binaire du processus en cours.
+    pub(crate) fn new(running: PathBuf) -> Self {
+        Self(ImageSwitch::new(running, ScmImage))
+    }
+}
+
+pub(crate) fn swap(record: &CommitRecord) -> Swap {
     Swap {
         current: record.current.clone(),
         previous: record.previous.clone(),
@@ -110,7 +118,7 @@ pub fn updater(
     Ok(Updater::new(UpdaterConfig {
         state_dir,
         downloader,
-        switch: Arc::new(WindowsSwitch(ImageSwitch::new(running, ScmImage))),
+        switch: Arc::new(WindowsSwitch::new(running)),
         launcher: Arc::new(JobLauncher),
         child_args: probation_args(config_path),
         current_version: rmm_agent::AGENT_VERSION.to_owned(),

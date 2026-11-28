@@ -55,6 +55,10 @@ COPY crates ./crates
 RUN cargo fetch --locked
 
 ARG TARGETS="x86_64-pc-windows-msvc aarch64-pc-windows-msvc"
+# Features Cargo de rmm-agent-windows-host. VIDE pour tout binaire livré (agent-windows.yml ne la
+# passe pas). `recette` ne sert qu'à fabriquer un binaire de recette du retour arrière
+# (docs/recette/retour-arriere-scm.md) : il échoue exprès sous le gestionnaire de services.
+ARG CARGO_FEATURES=""
 # CRT liée statiquement : un Windows vierge n'a pas VCRUNTIME140.dll (le binaire sortait en
 # 0xC0000135 STATUS_DLL_NOT_FOUND). L'agent est un fichier unique, sans dépendance d'exécution
 # (CDC §4.1, §9.2). La boucle refuse ensuite tout binaire qui importerait encore la CRT.
@@ -63,7 +67,9 @@ ENV CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static
 RUN set -eu; \
     for target in ${TARGETS}; do \
       start=$(date +%s); \
-      cargo xwin build --release --locked -p rmm-agent-windows-host --target "${target}"; \
+      if [ -n "${CARGO_FEATURES}" ]; then echo "ATTENTION : features ${CARGO_FEATURES} (binaire de recette, à ne pas livrer)"; fi; \
+      cargo xwin build --release --locked -p rmm-agent-windows-host --target "${target}" \
+        ${CARGO_FEATURES:+--features "${CARGO_FEATURES}"}; \
       echo "compilation ${target} : $(( $(date +%s) - start )) s"; \
       exe="target/${target}/release/rmm-agent-windows.exe"; \
       llvm-readobj --coff-imports "${exe}" | sed -n 's/^ *Name: //p' | sort -u > "/tmp/imports-${target}"; \

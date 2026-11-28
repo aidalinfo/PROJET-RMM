@@ -17,6 +17,13 @@ publish.workspace = true
 # Le binaire s'appelle `rmm-agent-windows` (le paquet `rmm-agent` a déjà un binaire `rmm-agent` dans
 # ce workspace) ; la chaîne de construction le livre sous le nom `rmm-agent.exe`.
 
+# `recette` : binaire de RECETTE seulement (docs/recette/retour-arriere-scm.md). En mode `service`,
+# lit RMM_RECETTE_SCM et échoue exprès avant StartServiceCtrlDispatcher (`exit`, `hang`). Jamais
+# activée par défaut ni par la chaîne de construction de production (`agent-windows.yml`) : il faut
+# la demander explicitement (`--build-arg CARGO_FEATURES=recette`).
+[features]
+recette = []
+
 [[bin]]
 name = "rmm-agent-windows"
 path = "src/main.rs"
