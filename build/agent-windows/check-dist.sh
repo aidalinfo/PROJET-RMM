@@ -1,6 +1,6 @@
 #!/bin/sh
 # Contrôle des binaires Windows extraits de l'image (dist/), après la construction :
-#   livre    : construction livrée (agent-windows.yml, sur push) : version = celle de Cargo.toml,
+#   livre    : construction livrée (agent-windows.yml : tag, demande, nuit, push sur main) : version = celle de Cargo.toml,
 #              AUCUN binaire ne contient le code de recette ;
 #   recette  : binaire de recette (agent-windows-recette.yml) : version = celle attendue
 #              (suffixe -recette.), TOUS les binaires contiennent le code de recette.

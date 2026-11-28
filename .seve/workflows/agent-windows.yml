@@ -1,8 +1,11 @@
 # Construction des binaires Windows de l'agent (rmm-agent.exe, x86_64 et aarch64) dans l'image
 # build/agent-windows/Dockerfile, puis publication des binaires et de manifest.json en artefact du
 # run. Hors gate du land (trop long).
-# Quand (docs/exploitation/ci.md) : à la demande (recette), à la release (tag `v*`), et chaque nuit
-# en construction seule, SANS artefact (une étape inchangée depuis la veille est prouvée par le cache).
+# Quand (docs/exploitation/ci.md) : à la demande (recette), à la release (tag `v*`), chaque nuit, et
+# après chaque intégration dans `main` qui touche l'agent (`paths:` ci-dessous). La nuit et au push sur
+# `main` : construction et garde seules, SANS artefact (une étape inchangée est prouvée par le cache).
+# Le push sur `main` est la seule compilation pour Windows de rmm-agent-windows-host après intégration :
+# il tire `ring` (code C), hors de portée des étapes « Check Windows » de la gate (ci.md § 2).
 #
 #   seve ci dispatch agent-windows.yml [--ref <branche>]
 #   seve ci download <run> -n agent-windows -D dist
@@ -13,6 +16,14 @@ name: agent-windows
 on:
   push:
     tags: ['v*']
+    # `paths` ne s'applique pas aux tags (Sève comme GitHub) : un tag `v*` construit toujours.
+    branches: [main]
+    paths:
+      - 'crates/agent*/**'
+      - 'crates/protocol/**'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'build/agent-windows/**'
   schedule:
     - cron: '40 2 * * *'
   workflow_dispatch:
@@ -39,9 +50,9 @@ jobs:
         run: sh build/agent-windows/check-dist.sh livre dist Cargo.toml
       - name: Manifeste
         run: cat dist/manifest.json
-      # Pas d'artefact pour la construction de nuit (vérification seule).
+      # Artefact au tag et à la demande seulement : ni la nuit ni au push sur `main` (vérification seule).
       - name: Publication en artefact
-        if: ${{ seve.event_name != 'schedule' }}
+        if: ${{ seve.event_name == 'workflow_dispatch' || startsWith(seve.ref, 'refs/tags/') }}
         uses: seve/upload-artifact@v1
         with:
           name: agent-windows
