@@ -267,7 +267,8 @@ au cas A.
 
 ### Défauts trouvés
 
-1. **Serveur : succès déclaré pendant la période d'essai** (ouvert). Le candidat lancé en mode `run`
+1. **Serveur : succès déclaré pendant la période d'essai** (**corrigé** par `355a3eb`, à rejouer
+   sur VM : voir plus bas). Le candidat lancé en mode `run`
    se connecte avec la version `V` : la machine passe en `agent_version = V`, le planificateur clôt la
    cible en `succeeded` et la campagne en `completed` **~10 s après l'envoi** (`finished_at` de cet
    instant), alors que la bascule n'est pas encore jugée. Le `rolled_back` rapporté ~3 min plus tard
@@ -279,6 +280,17 @@ au cas A.
    que la connexion du candidat en essai suffit à remplir (le commentaire
    `agent_updates.rs:1406-1407` le prévoit pour la réécriture, pas pour la clôture de la campagne).
    Constaté sur les dix campagnes, aarch64 et x86_64.
+   **Correctif** (`355a3eb`, [ADR 0007](../adr/0007-auto-mise-a-jour.md), « Succès côté serveur ») :
+   le candidat en essai annonce `on_probation` dans sa poignée de main ; la passerelle ne tient
+   alors pas sa version pour installée, et le succès n'est constaté qu'à la connexion de l'agent
+   relancé par le SCM après la bascule. Un échec rapporté sur une campagne déjà `completed` fait
+   jouer le seuil (campagne `stopped`, cause « … échec rapporté tardivement »). **À rejouer** avec
+   une version N et une version de recette construites après `355a3eb` : cas A ou B → la cible
+   reste `sent`/`verified` et la campagne `running` pendant l'essai et la surveillance du
+   gardien, puis cible `rolled_back` et campagne `stopped` ; cas C → `succeeded` seulement après
+   la connexion de `rmm-agent-<version>.exe` lancé par le SCM. Limite : une version de recette
+   antérieure au correctif n'annonce pas son essai (ancien comportement, rattrapé seulement par le
+   retour arrière tardif).
 2. **Agent Windows : `uninstall` depuis le binaire installé, puis réinstallation → binaire réinstallé
    supprimé au redémarrage** (**corrigé** par `2062532` et `d9066ba`, **vérifié sur VM** le 2026-11-28,
    voir ci-dessous ; aggrave le défaut « `uninstall` lancé depuis le binaire installé
