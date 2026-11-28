@@ -97,8 +97,10 @@ jobs:
   # rmm-server-tasks : planificateur, lot 5). Job séparé, sans fmt ni clippy (job `rust-lint`). Les tests
   # base de données sont `#[ignore]` hors de ce job et échouent sans DATABASE_URL.
   # Le test d'étanchéité C3 (CLAUDE.md, ADR 0004) est dans ce job, appelé par `seve test` ET par la gate,
-  # sans aucune condition. Comme toute unité, il est « prouvé » (=) sans être relancé quand rien de ce
-  # dont il dépend (crate et dépendances, migrations, verrou, toolchain) n'a changé depuis son dernier succès.
+  # sans aucune condition (ni `if:`, ni `on:` de job, ni filtre de chemins). Comme toute unité, il est
+  # « prouvé » (=) sans être relancé seulement si rien de ce dont il dépend (crate et dépendances,
+  # migrations, Cargo.lock, toolchain) n'a changé depuis son dernier succès : lecture de « tourne à chaque
+  # CI » validée par le commanditaire le 2026-11-28. Ne JAMAIS le rendre conditionnel.
   # `services-scope: unit` : chaque étape repart d'une base neuve, migrée (`migrate` de .seve/config.yml) ;
   # les étapes ne s'enchaînent plus par la base, seulement par `target/`.
   rust-db:

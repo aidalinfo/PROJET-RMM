@@ -14,7 +14,10 @@ Rust, console Nuxt 4. **La spécification est `docs/CDC.md` : elle fait foi.** L
   une décision tracée, attribuée dans le fichier et dans `NOTICE`.
 - **Cloisonnement multi-organisations (CDC §7.5).** Toute requête porte une organisation ; le filtrage est
   dans la couche d'accès aux données ; **le test d'étanchéité C3 tourne à chaque CI** et couvre chaque
-  type de ressource. Ajouter une ressource sans l'ajouter au test C3 est un défaut bloquant.
+  type de ressource. Ajouter une ressource sans l'ajouter au test C3 est un défaut bloquant. « Tourne à
+  chaque CI » : appelé par chaque `seve test` et chaque gate, sans `if:` ni filtre de chemins ; Sève n'en
+  reprend le résultat que si son empreinte (crates et dépendances, migrations, `Cargo.lock`, toolchain) est
+  inchangée depuis un succès (décision du commanditaire, 2026-11-28 ; docs/exploitation/ci.md).
 - **Tests obligatoires dans chaque lot** (CDC §6.1). Pas de `catch` vide : en Rust, pas de `let _ =` sur un
   `Result`, pas d'`unwrap()` hors tests (lints du workspace).
 - **Aucun secret dans le code ni en argument de ligne de commande** (S11).
