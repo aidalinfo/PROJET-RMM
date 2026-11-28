@@ -17,7 +17,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 
 import type { Pool, PoolClient } from 'pg'
 
-import type { OrgRole } from '../../../shared/access'
+import { hasRole, type OrgRole } from '../../../shared/access'
 import type { Auth } from '../auth'
 import { CidrError, parseCidr } from '../ip-filter'
 import { MAX_TOKEN_USES, MAX_TOKEN_VALID_DAYS, type ConsentMode, type UserSpec } from './bootstrap-config'
@@ -121,10 +121,6 @@ export async function findUser(pool: Pool, email: string): Promise<UserRow | nul
   return res.rows[0] ?? null
 }
 
-function hasGlobalRole(role: string | null, wanted: string): boolean {
-  return (role ?? '').split(',').some((r) => r.trim() === wanted)
-}
-
 /**
  * Compte local (adresse vérifiée : il est créé par l'exploitant, pas par une inscription). Le mot de
  * passe n'est lu que si le compte doit être créé.
@@ -132,7 +128,7 @@ function hasGlobalRole(role: string | null, wanted: string): boolean {
 export async function ensureUser(ctx: CliContext, spec: UserSpec, globalRole: 'admin' | 'user'): Promise<{ id: string; outcome: Outcome }> {
   const existing = await findUser(ctx.pool, spec.email)
   if (existing) {
-    if (globalRole === 'admin' && !hasGlobalRole(existing.role, 'admin')) {
+    if (globalRole === 'admin' && !hasRole(existing.role, 'admin')) {
       throw new CliError(`le compte ${spec.email} existe déjà mais n'est pas administrateur de l'instance (rôle « ${existing.role ?? 'user'} ») : rien n'est modifié`)
     }
     ctx.report('existing', `compte ${spec.email}${globalRole === 'admin' ? ' (administrateur de l\'instance)' : ''}`)

@@ -1,0 +1,373 @@
+// C3 côté console (CDC §7.5, ADR 0004) : un utilisateur de l'organisation A vise, par identifiant direct,
+// les membres, les invitations et l'abonnement de l'organisation B, par les endpoints de Better Auth
+// (`/api/auth/*`) et par les routes Nitro de la console (`server/api/console/**`). Chaque tentative
+// doit donner un refus ou une absence, et aucune réponse ne doit citer une donnée de B.
+//
+// Comme le C3 des services Rust (crates/server-api/tests/c3_http.rs), deux méta-tests ferment la liste :
+// - chaque endpoint exposé par l'instance Better Auth de la console est éprouvé ici, ou déclaré sans
+//   ressource d'organisation (avec la raison) ;
+// - chaque fichier de route de `server/api/**` est éprouvé ici, ou déclaré sans ressource d'organisation.
+// Un endpoint (nouveau plugin, montée de version) ou une route ajoutés sans y être classés font échouer
+// la suite.
+import { randomBytes } from 'node:crypto'
+import { readdirSync } from 'node:fs'
+import { relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { createApp, createRouter, toWebHandler } from 'h3'
+import pg from 'pg'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { createMemoryAuditSink } from '../../server/lib/audit'
+import { createAuth, type Auth } from '../../server/lib/auth'
+import type { BillingPlan } from '../../server/lib/config'
+import { createInvitationHandler, createMembersHandler } from '../../server/lib/console-handlers'
+import { createMemoryMailer } from '../../server/lib/mailer'
+import { migrate } from '../../server/scripts/migrate'
+import { createFakeStripe } from './fake-stripe'
+import { BASE_URL, Client, type WebHandler } from './helpers'
+
+const RUN = randomBytes(4).toString('hex')
+const PASSWORD = `C3-${randomBytes(9).toString('base64url')}!4`
+const RETURN = '/settings/billing'
+const PLANS: BillingPlan[] = [{ name: 'standard', label: 'Standard', priceId: 'test_price_standard' }]
+const API_DIR = fileURLToPath(new URL('../../server/api', import.meta.url))
+
+let pool: pg.Pool
+let auth: Auth
+let nitro: WebHandler
+/** Clés JWKS des autres suites (chiffrées avec LEUR secret), mises de côté puis remises. */
+let savedJwks: unknown[] = []
+const fake = createFakeStripe()
+const users: Record<string, string> = {}
+const orgs: Record<string, string> = {}
+const b = { slug: `c3-b-${RUN}`, name: `Organisation B ${RUN}`, memberId: '', invitationId: '', canceledInvitationId: '', subscriptionId: `sub-c3-${RUN}` }
+const email = (key: string) => `${key}-${RUN}@c3.example`
+
+/** Endpoints Better Auth éprouvés (chemin) et fichiers de route `server/api/**` éprouvés. */
+const probedEndpoints = new Set<string>()
+const probedRoutes = new Set<string>()
+
+/** Chaînes propres à B qui ne doivent apparaître dans aucune réponse faite à A. */
+function markersOfB(): string[] {
+  return [b.name, b.slug, email('owner-b'), email('tech-b'), email('invitee-b'), `cus_c3_${RUN}`, `sub_stripe_c3_${RUN}`]
+}
+
+type Resp = { status: number; json: any; headers: Headers }
+
+function assertNoDataOfB(what: string, res: Resp) {
+  const text = JSON.stringify(res.json ?? '')
+  for (const marker of markersOfB()) {
+    expect(text.includes(marker), `${what} : la réponse cite « ${marker} » de l'organisation B : ${text}`).toBe(false)
+  }
+}
+
+/** Appel à `/api/auth<path>` (route `auth/[...all].ts`), retenu pour le méta-test. */
+async function probe(client: Client, method: 'GET' | 'POST', path: string, body?: unknown): Promise<Resp> {
+  probedEndpoints.add(path.split('?')[0] as string)
+  probedRoutes.add('auth/[...all].ts')
+  const res = method === 'GET' ? await client.get(path) : await client.post(path, body ?? {})
+  assertNoDataOfB(`${method} ${path}`, res)
+  return res
+}
+
+/** Appel à une route Nitro de la console, retenu pour le méta-test. */
+async function probeRoute(client: Client, routeFile: string, url: string): Promise<Resp> {
+  probedRoutes.add(routeFile)
+  const res = await client.send(nitro, 'GET', url)
+  assertNoDataOfB(`GET ${url}`, res)
+  return res
+}
+
+function expectRefused(what: string, res: Resp, code?: string) {
+  expect(res.status, `${what} : refus attendu, reçu ${res.status} ${JSON.stringify(res.json)}`).toBeGreaterThanOrEqual(400)
+  expect(res.status, `${what} : refus attendu, pas une erreur serveur`).toBeLessThan(500)
+  if (code) expect(res.json?.code, what).toBe(code)
+}
+
+async function ensureUser(key: string, role = 'user'): Promise<string> {
+  const ctx = await auth.$context
+  const created = await ctx.internalAdapter.createUser({ email: email(key), name: `${key} ${RUN}`, emailVerified: true, role }, { method: 'admin' })
+  await ctx.internalAdapter.linkAccount({ userId: created.id, providerId: 'credential', accountId: created.id, password: await ctx.password.hash(PASSWORD) })
+  return created.id
+}
+
+async function signedIn(key: string): Promise<Client> {
+  const client = new Client(auth)
+  await client.signIn(email(key), PASSWORD)
+  return client
+}
+
+/** État de B relu en base : rien ne doit avoir changé après les tentatives de A. */
+async function stateOfB() {
+  const org = await pool.query(`select "name", "slug" from "organization" where "id" = $1`, [orgs.b])
+  const members = await pool.query(`select "id", "role" from "member" where "organizationId" = $1 order by "id"`, [orgs.b])
+  const invitations = await pool.query(`select "id", "status", "role" from "invitation" where "organizationId" = $1 order by "id"`, [orgs.b])
+  const subscriptions = await pool.query(`select "id", "plan", "status", "cancelAtPeriodEnd" from "subscription" where "referenceId" = $1`, [orgs.b])
+  return { org: org.rows, members: members.rows, invitations: invitations.rows, subscriptions: subscriptions.rows }
+}
+
+beforeAll(async () => {
+  const url = process.env.DATABASE_URL as string
+  await migrate(url)
+  pool = new pg.Pool({ connectionString: url, max: 4 })
+  // `/get-session` signe un JWT (en-tête `set-auth-jwt`) : une clé laissée par une autre suite, chiffrée
+  // avec un autre secret, ferait échouer la signature.
+  savedJwks = (await pool.query(`select * from "jwks"`)).rows
+  await pool.query(`delete from "jwks"`)
+  const config = { baseUrl: BASE_URL, secret: randomBytes(32).toString('base64url'), jwtIssuer: BASE_URL, jwtAudience: 'rmm-server', production: false }
+  auth = createAuth({ config, pool, mailer: createMemoryMailer(), audit: createMemoryAuditSink(), billing: { stripeClient: fake.client, webhookSecret: randomBytes(24).toString('hex'), plans: PLANS } })
+
+  // Routes Nitro de la console, montées comme dans `server/api/console/**` (mêmes fabriques).
+  const router = createRouter()
+  router.get('/api/console/members', createMembersHandler({ auth: () => auth, pool: () => pool }))
+  router.get('/api/console/invitations/:id', createInvitationHandler({ pool: () => pool }))
+  const app = createApp()
+  app.use(router)
+  const web = toWebHandler(app)
+  nitro = (request) => web(request)
+
+  for (const key of ['owner-a', 'owner-b', 'tech-b']) users[key] = await ensureUser(key)
+  const create = async (slug: string, name: string, owner: string) => {
+    const org = await auth.api.createOrganization({ body: { name, slug, userId: users[owner], metadata: { rmm: { kind: 'client' } } } })
+    if (!org) throw new Error(`organisation ${slug} non créée`)
+    return org.id
+  }
+  orgs.a = await create(`c3-a-${RUN}`, `Organisation A ${RUN}`, 'owner-a')
+  orgs.b = await create(b.slug, b.name, 'owner-b')
+  await auth.api.addMember({ body: { userId: users['tech-b'] as string, role: 'technician', organizationId: orgs.b as string } })
+  const memberB = await pool.query<{ id: string }>(`select "id" from "member" where "organizationId" = $1 and "userId" = $2`, [orgs.b, users['tech-b']])
+  b.memberId = memberB.rows[0]?.id ?? ''
+
+  // Invitations de B : une en attente, une annulée (le propriétaire de B agit dans SA session).
+  const ownerB = await signedIn('owner-b')
+  const invited = await ownerB.post('/organization/invite-member', { email: email('invitee-b'), role: 'viewer', organizationId: orgs.b })
+  const canceled = await ownerB.post('/organization/invite-member', { email: email('canceled-b'), role: 'viewer', organizationId: orgs.b })
+  if (invited.status !== 200 || canceled.status !== 200) throw new Error(`invitations de B : ${invited.status} ${canceled.status}`)
+  b.invitationId = invited.json.id
+  b.canceledInvitationId = canceled.json.id
+  expect((await ownerB.post('/organization/cancel-invitation', { invitationId: b.canceledInvitationId })).status).toBe(200)
+
+  // Abonnement actif de B, posé en base (le parcours Stripe complet est couvert par billing.spec.ts).
+  await pool.query(
+    `insert into "subscription" ("id", "plan", "referenceId", "stripeCustomerId", "stripeSubscriptionId", "status", "seats", "cancelAtPeriodEnd")
+     values ($1, 'standard', $2, $3, $4, 'active', 2, false)`,
+    [b.subscriptionId, orgs.b, `cus_c3_${RUN}`, `sub_stripe_c3_${RUN}`],
+  )
+})
+
+afterAll(async () => {
+  // Base partagée avec les autres suites (elles comptent utilisateurs, membres et organisations) : tout
+  // ce que cette suite a créé est retiré.
+  if (pool) {
+    const orgIds = Object.values(orgs)
+    const userIds = Object.values(users)
+    await pool.query(`delete from "subscription" where "referenceId" = any($1)`, [orgIds])
+    await pool.query(`delete from "invitation" where "organizationId" = any($1)`, [orgIds])
+    await pool.query(`delete from "member" where "organizationId" = any($1) or "userId" = any($2)`, [orgIds, userIds])
+    await pool.query(`delete from "organization" where "id" = any($1)`, [orgIds])
+    await pool.query(`delete from "session" where "userId" = any($1)`, [userIds])
+    await pool.query(`delete from "account" where "userId" = any($1)`, [userIds])
+    await pool.query(`delete from "user" where "id" = any($1)`, [userIds])
+    await pool.query(`delete from "jwks"`)
+    await pool.query(`insert into "jwks" select * from json_populate_recordset(null::"jwks", $1::json)`, [JSON.stringify(savedJwks)])
+    await pool.end()
+  }
+})
+
+describe("C3 console : l'organisation A n'atteint aucune ressource de B", () => {
+  let before: Awaited<ReturnType<typeof stateOfB>>
+  let alice: Client
+
+  beforeAll(async () => {
+    before = await stateOfB()
+    expect(before.members).toHaveLength(2)
+    expect(before.invitations.map((i: { status: string }) => i.status).sort()).toEqual(['canceled', 'pending'])
+    expect(before.subscriptions).toHaveLength(1)
+    alice = await signedIn('owner-a')
+    // Session de A : organisation active A (première organisation de l'utilisateur).
+    expect((await alice.get('/get-session')).json.session.activeOrganizationId).toBe(orgs.a)
+  })
+
+  it("organisation B : ni lue, ni modifiée, ni activée, par identifiant ou par slug", async () => {
+    const B = orgs.b as string
+    expectRefused('get-full-organization (id)', await probe(alice, 'GET', `/organization/get-full-organization?organizationId=${B}`), 'ORGANIZATION_NOT_ACTIVE')
+    expectRefused('get-full-organization (slug)', await probe(alice, 'GET', `/organization/get-full-organization?organizationSlug=${b.slug}`), 'ORGANIZATION_NOT_ACTIVE')
+    expectRefused('get-organization', await probe(alice, 'GET', `/organization/get-organization?organizationId=${B}`), 'ORGANIZATION_NOT_ACTIVE')
+    expectRefused('update', await probe(alice, 'POST', '/organization/update', { organizationId: B, data: { name: 'Détournée' } }), 'ORGANIZATION_NOT_ACTIVE')
+    expectRefused('delete', await probe(alice, 'POST', '/organization/delete', { organizationId: B }), 'ORGANIZATION_NOT_ACTIVE')
+    expectRefused('leave', await probe(alice, 'POST', '/organization/leave', { organizationId: B }), 'ORGANIZATION_NOT_ACTIVE')
+    expectRefused('has-permission', await probe(alice, 'POST', '/organization/has-permission', { organizationId: B, permissions: { member: ['delete'] } }), 'ORGANIZATION_NOT_ACTIVE')
+    expectRefused('get-active-member-role', await probe(alice, 'GET', `/organization/get-active-member-role?organizationId=${B}`), 'ORGANIZATION_NOT_ACTIVE')
+    expectRefused('set-active', await probe(alice, 'POST', '/organization/set-active', { organizationId: B }))
+    expectRefused('set-active (slug)', await probe(alice, 'POST', '/organization/set-active', { organizationSlug: b.slug }))
+    // Better Auth, sur un `set-active` refusé (non-membre), RETIRE l'organisation active de la session
+    // (échec fermé) : la session ne pointe pas sur B, elle ne pointe plus sur rien. On réactive A.
+    expect((await alice.get('/get-session')).json.session.activeOrganizationId ?? null).toBeNull()
+    expect((await alice.post('/organization/set-active', { organizationId: orgs.a })).status).toBe(200)
+
+    // Lectures sans identifiant : seulement ce qui concerne A.
+    const list = await probe(alice, 'GET', '/organization/list')
+    expect(list.status).toBe(200)
+    expect((list.json as { id: string }[]).map((o) => o.id)).toEqual([orgs.a])
+    const member = await probe(alice, 'GET', '/organization/get-active-member')
+    expect([member.status, member.json?.organizationId]).toEqual([200, orgs.a])
+    const role = await probe(alice, 'GET', '/organization/get-active-member-role')
+    expect(role.status).toBe(200)
+  })
+
+  it('membres de B : ni listés, ni modifiés, ni retirés, désignés par identifiant ou par adresse', async () => {
+    const B = orgs.b as string
+    expectRefused('list-members', await probe(alice, 'GET', `/organization/list-members?organizationId=${B}`), 'ORGANIZATION_NOT_ACTIVE')
+    // Sans `organizationId` : la cible est cherchée dans l'organisation active, où elle n'est pas.
+    expectRefused('update-member-role (id seul)', await probe(alice, 'POST', '/organization/update-member-role', { memberId: b.memberId, role: 'viewer' }), 'MEMBER_NOT_FOUND')
+    expectRefused('update-member-role (organisation B)', await probe(alice, 'POST', '/organization/update-member-role', { memberId: b.memberId, role: 'viewer', organizationId: B }), 'ORGANIZATION_NOT_ACTIVE')
+    expectRefused('remove-member (id seul)', await probe(alice, 'POST', '/organization/remove-member', { memberIdOrEmail: b.memberId }), 'MEMBER_NOT_FOUND')
+    expectRefused('remove-member (adresse)', await probe(alice, 'POST', '/organization/remove-member', { memberIdOrEmail: email('tech-b') }), 'MEMBER_NOT_FOUND')
+    expectRefused('invite-member (organisation B)', await probe(alice, 'POST', '/organization/invite-member', { email: email('detour'), role: 'admin', organizationId: B }), 'ORGANIZATION_NOT_ACTIVE')
+
+    // Liste de A : ses seuls membres.
+    const own = await probe(alice, 'GET', '/organization/list-members')
+    expect(own.status).toBe(200)
+    expect((own.json.members as { userId: string }[]).map((m) => m.userId)).toEqual([users['owner-a']])
+  })
+
+  it('invitations de B : ni listées, ni lues, ni acceptées, ni refusées, ni annulées', async () => {
+    const B = orgs.b as string
+    expectRefused('list-invitations', await probe(alice, 'GET', `/organization/list-invitations?organizationId=${B}`), 'ORGANIZATION_NOT_ACTIVE')
+    expectRefused('get-invitation', await probe(alice, 'GET', `/organization/get-invitation?id=${b.invitationId}`))
+    expectRefused('accept-invitation', await probe(alice, 'POST', '/organization/accept-invitation', { invitationId: b.invitationId }))
+    expectRefused('reject-invitation', await probe(alice, 'POST', '/organization/reject-invitation', { invitationId: b.invitationId }))
+    expectRefused('cancel-invitation', await probe(alice, 'POST', '/organization/cancel-invitation', { invitationId: b.invitationId }), 'ORGANIZATION_NOT_ACTIVE')
+    // Invitations adressées à l'utilisateur : aucune de B.
+    const mine = await probe(alice, 'GET', '/organization/list-user-invitations')
+    expect(mine.status).toBe(200)
+    expect(mine.json).toEqual([])
+    const own = await probe(alice, 'GET', '/organization/list-invitations')
+    expect([own.status, own.json]).toEqual([200, []])
+  })
+
+  it('abonnement de B : ni lu, ni modifié, ni ouvert dans le portail', async () => {
+    const ref = { customerType: 'organization', referenceId: orgs.b }
+    const portals = fake.callsTo('billingPortal.sessions.create').length
+    const updates = fake.callsTo('subscriptions.update').length
+    expectRefused('subscription/list', await probe(alice, 'GET', `/subscription/list?customerType=organization&referenceId=${orgs.b}`), 'ORGANIZATION_NOT_ACTIVE')
+    expectRefused('billing/overview', await probe(alice, 'GET', `/billing/overview?organizationId=${orgs.b}`), 'ORGANIZATION_NOT_ACTIVE')
+    expectRefused('subscription/upgrade', await probe(alice, 'POST', '/subscription/upgrade', { ...ref, plan: 'standard', successUrl: RETURN, cancelUrl: RETURN, disableRedirect: true }), 'ORGANIZATION_NOT_ACTIVE')
+    expectRefused('subscription/cancel', await probe(alice, 'POST', '/subscription/cancel', { ...ref, returnUrl: RETURN, disableRedirect: true }), 'ORGANIZATION_NOT_ACTIVE')
+    expectRefused('subscription/restore', await probe(alice, 'POST', '/subscription/restore', ref), 'ORGANIZATION_NOT_ACTIVE')
+    expectRefused('subscription/billing-portal', await probe(alice, 'POST', '/subscription/billing-portal', { ...ref, returnUrl: RETURN, disableRedirect: true }), 'ORGANIZATION_NOT_ACTIVE')
+    // L'abonnement de B désigné depuis l'organisation A : introuvable pour A.
+    const hijack = await probe(alice, 'POST', '/subscription/upgrade', { customerType: 'organization', referenceId: orgs.a, subscriptionId: `sub_stripe_c3_${RUN}`, plan: 'standard', successUrl: RETURN, cancelUrl: RETURN, disableRedirect: true })
+    expectRefused('subscription/upgrade (abonnement de B depuis A)', hijack)
+    // Retour de Stripe Checkout visant l'abonnement de B : une redirection, sans effet sur B.
+    const success = await probe(alice, 'GET', `/subscription/success?callbackURL=${encodeURIComponent(RETURN)}&subscriptionId=${b.subscriptionId}`)
+    expect(success.status, JSON.stringify(success.json)).not.toBe(200)
+    expect(success.status, JSON.stringify(success.json)).toBeLessThan(500)
+    // Liste de A : aucun abonnement (celui de B n'y figure pas).
+    const own = await probe(alice, 'GET', `/subscription/list?customerType=organization&referenceId=${orgs.a}`)
+    expect([own.status, own.json]).toEqual([200, []])
+    expect(fake.callsTo('billingPortal.sessions.create')).toHaveLength(portals)
+    expect(fake.callsTo('subscriptions.update')).toHaveLength(updates)
+  })
+
+  it('routes Nitro : membres de la seule organisation active, invitation de B introuvable une fois close', async () => {
+    // L'organisation vient de la session : un paramètre `organizationId` est ignoré.
+    for (const url of ['/api/console/members', `/api/console/members?organizationId=${orgs.b}`, `/api/console/members?organizationSlug=${b.slug}`]) {
+      const res = await probeRoute(alice, 'console/members.get.ts', url)
+      expect(res.status, url).toBe(200)
+      expect((res.json as { userId: string }[]).map((m) => m.userId), url).toEqual([users['owner-a']])
+    }
+    // Sans session : refus.
+    const anonymous = new Client(auth)
+    expect((await probeRoute(anonymous, 'console/members.get.ts', '/api/console/members')).status).toBe(401)
+
+    // Lien à capacité (destinataire non connecté) : une invitation de B annulée, inconnue ou mal formée
+    // est introuvable, sans distinguer ces cas. Une invitation EN ATTENTE est lisible par qui détient son
+    // identifiant (32 caractères aléatoires remis par courriel au seul destinataire) : voir ROUTES.
+    for (const id of [b.canceledInvitationId, `inconnue${RUN}${RUN}`, '..%2F..%2Fx', 'x']) {
+      const res = await probeRoute(alice, 'console/invitations/[id].get.ts', `/api/console/invitations/${id}`)
+      expect([res.status, res.json?.data?.code], id).toEqual([404, 'INVITATION_NOT_FOUND'])
+    }
+  })
+
+  it("B est intact après toutes les tentatives de A", async () => {
+    expect(await stateOfB()).toEqual(before)
+  })
+})
+
+/**
+ * Endpoints Better Auth sans ressource d'une organisation désignable par l'appelant, avec la raison.
+ * Tout autre endpoint de l'instance doit être éprouvé ci-dessus.
+ */
+const ENDPOINTS_WITHOUT_ORG_RESOURCE: Record<string, string> = {
+  // Compte de l'utilisateur connecté (session, mot de passe, adresse, comptes liés) : aucune organisation.
+  '/sign-in/social': 'compte', '/callback/:id': 'compte', '/get-session': 'compte', '/sign-out': 'compte',
+  '/sign-up/email': 'compte (invitation exigée, auth.spec.ts)', '/sign-in/email': 'compte', '/reset-password': 'compte',
+  '/verify-password': 'compte', '/verify-email': 'compte', '/send-verification-email': 'compte', '/change-email': 'compte',
+  '/change-password': 'compte', '/update-session': 'compte', '/update-user': 'compte', '/delete-user': 'compte',
+  '/request-password-reset': 'compte', '/reset-password/:token': 'compte', '/list-sessions': 'compte',
+  '/revoke-session': 'compte', '/revoke-sessions': 'compte', '/revoke-other-sessions': 'compte', '/link-social': 'compte',
+  '/list-accounts': 'compte', '/delete-user/callback': 'compte', '/unlink-account': 'compte', '/refresh-token': 'compte',
+  '/get-access-token': 'compte', '/account-info': 'compte',
+  // Double authentification de l'utilisateur connecté.
+  '/two-factor/get-totp-uri': 'compte', '/two-factor/verify-totp': 'compte', '/two-factor/send-otp': 'compte',
+  '/two-factor/verify-otp': 'compte', '/two-factor/verify-backup-code': 'compte', '/two-factor/generate-backup-codes': 'compte',
+  '/two-factor/enable': 'compte', '/two-factor/disable': 'compte',
+  // Administration de l'INSTANCE (plugin admin) : réservée au rôle global `admin`, au-dessus des organisations.
+  '/admin/set-role': 'instance', '/admin/get-user': 'instance', '/admin/create-user': 'instance', '/admin/update-user': 'instance',
+  '/admin/list-users': 'instance', '/admin/list-user-sessions': 'instance', '/admin/unban-user': 'instance', '/admin/ban-user': 'instance',
+  '/admin/impersonate-user': 'instance', '/admin/stop-impersonating': 'instance', '/admin/revoke-user-session': 'instance',
+  '/admin/revoke-user-sessions': 'instance', '/admin/remove-user': 'instance', '/admin/set-user-password': 'instance',
+  '/admin/has-permission': 'instance',
+  // Création d'une organisation : un acte d'administration de l'instance (auth-hardening.spec.ts), aucune B visée.
+  '/organization/create': 'instance',
+  // Ne dit que si un identifiant court est déjà pris (création d'organisation) ; aucune donnée renvoyée.
+  '/organization/check-slug': 'aucune donnée',
+  // Jeton de la couture : porte l'organisation ACTIVE (auth.spec.ts, ADR 0002) ; JWKS public.
+  '/token': 'organisation active seulement', '/jwks': 'clés publiques',
+  // Webhook Stripe : signé par Stripe, sans session (billing.spec.ts).
+  '/stripe/webhook': 'signature Stripe',
+  '/ok': 'sonde', '/error': "page d'erreur",
+}
+
+/** Fichiers de `server/api/**` : éprouvés ci-dessus, ou sans ressource d'organisation (raison). */
+const ROUTES: Record<string, { probed: true } | { withoutOrgResource: string }> = {
+  'auth/[...all].ts': { probed: true },
+  'console/members.get.ts': { probed: true },
+  // Lien à capacité : lisible sans session par le destinataire d'une invitation EN ATTENTE ; les cas
+  // close, inconnue et mal formée sont éprouvés ci-dessus.
+  'console/invitations/[id].get.ts': { probed: true },
+}
+
+function routeFiles(dir: string): string[] {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile() && /\.(?:ts|js|mjs)$/.test(e.name))
+    .map((e) => relative(API_DIR, `${e.parentPath}/${e.name}`).split('\\').join('/'))
+    .sort()
+}
+
+describe('méta-tests C3 console', () => {
+  it("chaque endpoint de Better Auth est éprouvé, ou déclaré sans ressource d'organisation", () => {
+    const exposed = Object.values(auth.api as Record<string, { path?: unknown }>)
+      .map((endpoint) => endpoint?.path)
+      .filter((path): path is string => typeof path === 'string')
+    expect(exposed.length).toBeGreaterThan(50)
+    const unclassified = exposed.filter((p) => !probedEndpoints.has(p) && !(p in ENDPOINTS_WITHOUT_ORG_RESOURCE))
+    const both = exposed.filter((p) => probedEndpoints.has(p) && p in ENDPOINTS_WITHOUT_ORG_RESOURCE)
+    const stale = Object.keys(ENDPOINTS_WITHOUT_ORG_RESOURCE).filter((p) => !exposed.includes(p))
+    const unknown = [...probedEndpoints].filter((p) => !exposed.includes(p))
+    expect({ unclassified, both, stale, unknown }).toEqual({ unclassified: [], both: [], stale: [], unknown: [] })
+  })
+
+  it("chaque route de server/api/** est éprouvée, ou déclarée sans ressource d'organisation", () => {
+    const files = routeFiles(API_DIR)
+    expect(files.length).toBeGreaterThan(0)
+    const undeclared = files.filter((f) => !(f in ROUTES))
+    const missingFiles = Object.keys(ROUTES).filter((f) => !files.includes(f))
+    const notProbed = Object.entries(ROUTES)
+      .filter(([f, decl]) => 'probed' in decl && !probedRoutes.has(f))
+      .map(([f]) => f)
+    expect({ undeclared, missingFiles, notProbed }).toEqual({ undeclared: [], missingFiles: [], notProbed: [] })
+  })
+})

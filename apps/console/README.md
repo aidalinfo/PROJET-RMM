@@ -10,7 +10,7 @@ Nuxt 4, Nuxt UI 4 et Better Auth dans Nitro (CDC §4.6). L'interface suit la maq
 |---|---|
 | Better Auth (comptes locaux, `organization`, `admin`, `twoFactor`, `jwt`) | `server/lib/auth.ts`, route `server/api/auth/[...all].ts` |
 | Rôles d'organisation `owner`, `admin`, `technician`, `viewer` (S10) | `shared/access.ts` (serveur et interface) |
-| Jeton de la couture vers les services Rust (ADR 0002) | plugin `jwt` : `sub`, `email`, `role`, `org_id`, `org_role`, `iss`, `aud`, 15 min |
+| Jeton de la couture vers les services Rust (ADR 0002) | plugin `jwt` : `sub`, `email`, `role`, `org_id`, `org_role`, `iss`, `aud`, 5 min (fenêtre de révocation, ADR 0002) |
 | Appels à l'API Rust (CDC C.4) | `app/composables/useRmmApi.ts`, `app/utils/token-cache.ts` |
 | Filtrage par IP source (S14) | `server/middleware/00.ip-filter.ts`, `server/lib/ip-filter*.ts` |
 | Journal d'audit (S8) | `server/lib/audit.ts` (crochet `after` de Better Auth) |

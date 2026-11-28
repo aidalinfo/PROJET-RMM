@@ -130,7 +130,7 @@ que les services Rust ne doivent jamais recevoir.
 - Contrat du payload, fixé par le `definePayload` de la console : `sub` (utilisateur), `email`, `role`
   (rôle global du plugin `admin`, éventuellement plusieurs séparés par des virgules), `org_id`
   (organisation active ou `null`), `org_role` (rôle dans `org_id` ou `null`), `iss` et `aud` explicites,
-  `exp` à 15 min.
+  `exp` à 5 min (15 min à l'origine, voir « Révision du 28 novembre 2026 »).
 - Algorithme : **EdDSA / Ed25519 seulement** (défaut du plugin). `none`, les algorithmes symétriques et
   tout autre algorithme sont refusés avant la recherche de clé ; un en-tête `crit` est refusé.
 - Crate `rmm-server-auth` : `JwksVerifier` (JWKS par URL avec cache, ou en mémoire ; clé choisie par
@@ -155,9 +155,10 @@ Linux et n'entre pas dans la vérification Windows de la CI.
   l'organisation pour la couche d'accès aux données (C1, C2).
 - Configuration : URL du JWKS (`https://<console>/api/auth/jwks`), `iss` et `aud` identiques à ceux du
   plugin `jwt` de la console.
-- **Révocation :** un JWT reste valide jusqu'à `exp` (15 min) même si la session est révoquée ou si le
+- **Révocation :** un JWT reste valide jusqu'à `exp` (5 min) même si la session est révoquée ou si le
   membre quitte l'organisation. Garder `exp` court ; les opérations sensibles (bureau distant, commandes)
-  pourront exiger un jeton récent (`iat`). À rediscuter si un besoin de révocation immédiate apparaît.
+  pourront exiger un jeton récent (`iat`). Fenêtre résiduelle chiffrée dans « Révision du 28 novembre
+  2026 ». À rediscuter si un besoin de révocation immédiate apparaît.
 - **Changement d'organisation active :** la console doit redemander un jeton après `set-active` ; l'ancien
   porte l'ancienne organisation jusqu'à son expiration.
 - **Rotation de clés :** si `jwks.rotationInterval` est activé côté console, l'ancienne clé reste publiée
@@ -166,3 +167,40 @@ Linux et n'entre pas dans la vérification Windows de la CI.
   protocole impose des UUID, configurer `advanced.database.generateId: "uuid"` côté console.
 - Le rôle dans l'organisation est lu dans la table `member` au moment de l'émission du jeton : la console
   doit reproduire ce `definePayload` (la sonde en est l'implémentation de référence).
+
+## Révision du 28 novembre 2026 : jeton de 5 minutes
+
+**Constat (revue finale).** Le jeton durait 15 min, `org_role` y est figé à l'émission, les services Rust
+ne relisent pas `member`, le vérificateur tolérait 30 s après `exp` et la console réutilisait le jeton
+jusqu'à 30 s avant son expiration. Un technicien retiré de l'organisation ou rétrogradé gardait donc ses
+droits côté API jusqu'à environ 15 min 30 s.
+
+**Décision.**
+
+- `expirationTime` du plugin `jwt` : **5 minutes** (`API_TOKEN_TTL_SECONDS` dans
+  `apps/console/server/lib/auth.ts`). Testé : `exp - iat = 300` dans
+  `apps/console/tests/integration/auth.spec.ts` (jeton émis par la vraie instance Better Auth).
+- Cache du jeton dans la console (`apps/console/app/utils/token-cache.ts`) : renouvellement 30 s avant
+  l'expiration, marge bornée à la moitié de la durée de vie ; l'expiration est comptée sur l'horloge du
+  navigateur à partir de la réception (`exp - iat`), pour qu'un poste à l'horloge décalée ne présente pas
+  un jeton déjà expiré pour l'API. Un 401 invalide le cache et la requête est rejouée une fois avec un
+  jeton neuf (`useRmmApi`). Testé dans `apps/console/tests/unit/token-cache.spec.ts`.
+- Tolérance d'horloge du vérificateur Rust (`crates/server-auth`, `VerifierConfig::leeway`) ramenée à
+  **10 s** (changement porté par la tâche des services Rust).
+
+**Fenêtre résiduelle.** Après le retrait ou la rétrogradation d'un membre :
+
+- le pire cas est un jeton émis juste avant le changement : il reste accepté par l'API jusqu'à
+  `exp` + tolérance, soit **5 min 10 s** au plus. C'est aussi la durée pendant laquelle un jeton copié hors
+  de la console resterait utilisable ;
+- la console elle-même redemande un jeton au plus tard 4 min 30 s après l'émission ; `/token` relit alors
+  `member` : un membre retiré obtient `org_role` nul (refusé par `Claims::require_org`), un membre
+  rétrogradé obtient son nouveau rôle ;
+- la marge de 30 s du cache n'allonge pas la fenêtre (elle fait renouveler plus tôt) ; la tolérance de
+  10 s du vérificateur l'allonge d'autant ;
+- les routes de la console elle-même (Better Auth, `server/api/console/**`) lisent la session et `member`
+  à chaque requête : elles ne sont pas concernées.
+
+Révocation immédiate (liste de jetons révoqués, ou relecture de `member` par les services Rust) : non
+retenue à ce stade, à rouvrir si un besoin apparaît.
+

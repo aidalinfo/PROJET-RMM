@@ -74,6 +74,21 @@ export function isOrgRole(value: unknown): value is OrgRole {
 }
 
 /**
+ * Le rôle `wanted` figure-t-il dans `role` ? Better Auth stocke plusieurs rôles séparés par des virgules
+ * (« user,admin ») : le plugin `admin` les accepte, une comparaison stricte (`role === 'admin'`) en
+ * refuserait un. Sert au rôle global (plugin `admin`) comme au rôle dans une organisation.
+ */
+export function hasRole(role: string | null | undefined, wanted: string): boolean {
+  if (!role) return false
+  return role.split(',').some((r) => r.trim() === wanted)
+}
+
+/** Administrateur de l'instance : rôle global `admin` du plugin `admin`, seul ou parmi d'autres. */
+export function isInstanceAdmin(user: { role?: string | null } | null | undefined): boolean {
+  return hasRole(user?.role, 'admin')
+}
+
+/**
  * Le rôle (ou la liste de rôles séparés par des virgules, format de Better Auth) permet-il l'action ?
  * Un rôle inconnu ne donne aucun droit.
  */
@@ -90,6 +105,6 @@ export function can<R extends Resource>(role: string | null | undefined, resourc
 /** Rôles qu'un membre peut attribuer : seul un propriétaire peut nommer un propriétaire. */
 export function assignableRoles(actorRole: string | null | undefined): OrgRole[] {
   if (!can(actorRole, 'member', 'update') && !can(actorRole, 'invitation', 'create')) return []
-  const isOwner = (actorRole ?? '').split(',').some((r) => r.trim() === 'owner')
+  const isOwner = hasRole(actorRole, 'owner')
   return ORG_ROLES.filter((r) => r !== 'owner' || isOwner)
 }

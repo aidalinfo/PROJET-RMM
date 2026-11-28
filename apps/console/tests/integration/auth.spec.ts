@@ -6,7 +6,7 @@ import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { createMemoryAuditSink } from '../../server/lib/audit'
-import { createAuth, type Auth } from '../../server/lib/auth'
+import { API_TOKEN_TTL_SECONDS, createAuth, type Auth } from '../../server/lib/auth'
 import { findPendingInvitation, listOrganizationMembers, NotAMemberError } from '../../server/lib/console-queries'
 import { createMemoryMailer } from '../../server/lib/mailer'
 import { migrate } from '../../server/scripts/migrate'
@@ -81,7 +81,7 @@ describe('schéma et amorçage', () => {
 
 describe('connexion', () => {
   it('la session porte une organisation active dès la connexion (C1) ; audit de la connexion', async () => {
-    const admin = new Client(auth)
+    const admin = new Client(auth, '127.0.0.1')
     await admin.signIn('admin@rmm.test', PASSWORD)
     const s = await admin.get('/get-session')
     expect(s.json.session.activeOrganizationId).toBeTruthy()
@@ -111,7 +111,9 @@ describe('jeton de la couture (ADR 0002)', () => {
     const { header, payload } = decodeJwt(token)
     expect(header.alg).toBe('EdDSA')
     expect(payload).toMatchObject({ email: 'admin@rmm.test', role: 'admin', org_id: orgs['cabinet-morel'], org_role: 'owner', iss: ISSUER, aud: AUDIENCE, sub: await userId('admin@rmm.test') })
-    expect(payload.exp - payload.iat).toBe(900)
+    // 5 minutes (API_TOKEN_TTL_SECONDS) : fenêtre de révocation des droits côté API, ADR 0002.
+    expect(payload.exp - payload.iat).toBe(300)
+    expect(API_TOKEN_TTL_SECONDS).toBe(300)
 
     const jwks = (await admin.get('/jwks')).json as { keys: { kid: string }[] }
     const jwk = jwks.keys.find((k) => k.kid === header.kid)

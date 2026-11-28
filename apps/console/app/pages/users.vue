@@ -2,7 +2,7 @@
 // « Utilisateurs » (maquette §3.8), onglet Utilisateurs : membres de l'organisation active et invitations
 // en attente. Invitation, changement de rôle et retrait sont réservés aux rôles qui en ont le droit
 // (shared/access.ts) ; le serveur le revérifie (S10).
-import { assignableRoles } from '#shared/access'
+import { assignableRoles, hasRole } from '#shared/access'
 
 import { authClient } from '~/utils/auth-client'
 import { authErrorKey } from '~/utils/auth-errors'
@@ -66,8 +66,8 @@ function fmt(value: string | Date | null): string {
 }
 
 function rolePillClass(r: string): string {
-  if (r.includes('owner') || r.includes('admin')) return 'bg-(--accent-soft) text-(--accent)'
-  if (r.includes('viewer')) return 'bg-(--surface-2) text-(--text-2)'
+  if (hasRole(r, 'owner') || hasRole(r, 'admin')) return 'bg-(--accent-soft) text-(--accent)'
+  if (hasRole(r, 'viewer')) return 'bg-(--surface-2) text-(--text-2)'
   return 'bg-(--surface-2) text-(--text)'
 }
 
@@ -164,7 +164,7 @@ function openMember(m: MemberRow) {
 }
 
 const isSelf = computed(() => selected.value?.userId === user.value?.id)
-const selectedIsOwner = computed(() => selected.value?.role.split(',').includes('owner') ?? false)
+const selectedIsOwner = computed(() => hasRole(selected.value?.role, 'owner'))
 const canEditSelected = computed(() => canManage.value && !isSelf.value && (!selectedIsOwner.value || roleChoices.value.includes('owner')))
 const canRemoveSelected = computed(() => canRemove.value && !isSelf.value && (!selectedIsOwner.value || roleChoices.value.includes('owner')))
 

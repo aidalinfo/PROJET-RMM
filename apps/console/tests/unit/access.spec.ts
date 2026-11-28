@@ -3,7 +3,7 @@
 // doit la mettre à jour explicitement.
 import { describe, expect, it } from 'vitest'
 
-import { assignableRoles, can, ORG_ROLES, statements, type OrgRole, type Resource } from '../../shared/access'
+import { assignableRoles, can, hasRole, isInstanceAdmin, ORG_ROLES, statements, type OrgRole, type Resource } from '../../shared/access'
 
 const EXPECTED: Record<OrgRole, string[]> = {
   owner: ['organization:update', 'organization:delete', 'member:create', 'member:update', 'member:delete', 'invitation:create', 'invitation:cancel', 'billing:manage'],
@@ -54,5 +54,31 @@ describe("matrice des droits d'organisation", () => {
     expect(assignableRoles('owner')).toEqual(['owner', 'admin', 'technician', 'viewer'])
     expect(assignableRoles('admin')).toEqual(['admin', 'technician', 'viewer'])
     expect(assignableRoles('viewer')).toEqual([])
+  })
+})
+
+describe('rôles multiples (format Better Auth « a,b »)', () => {
+  it('hasRole : rôle exact parmi la liste, espaces tolérés, pas de correspondance partielle', () => {
+    expect(hasRole('admin', 'admin')).toBe(true)
+    expect(hasRole('user,admin', 'admin')).toBe(true)
+    expect(hasRole('user, admin', 'admin')).toBe(true)
+    expect(hasRole('user,superadmin', 'admin')).toBe(false)
+    expect(hasRole('administrator', 'admin')).toBe(false)
+    expect(hasRole('', 'admin')).toBe(false)
+    expect(hasRole(null, 'admin')).toBe(false)
+    expect(hasRole(undefined, 'owner')).toBe(false)
+  })
+
+  it("isInstanceAdmin : rôle global « admin » seul ou parmi d'autres", () => {
+    expect(isInstanceAdmin({ role: 'admin' })).toBe(true)
+    expect(isInstanceAdmin({ role: 'user,admin' })).toBe(true)
+    expect(isInstanceAdmin({ role: 'user' })).toBe(false)
+    expect(isInstanceAdmin({ role: null })).toBe(false)
+    expect(isInstanceAdmin(null)).toBe(false)
+  })
+
+  it('assignableRoles : un propriétaire parmi plusieurs rôles nomme un propriétaire', () => {
+    expect(assignableRoles('admin,owner')).toContain('owner')
+    expect(assignableRoles('admin')).not.toContain('owner')
   })
 })

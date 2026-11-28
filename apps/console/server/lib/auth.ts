@@ -19,7 +19,7 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/a
 import { admin, jwt, organization, twoFactor } from 'better-auth/plugins'
 import type { Pool } from 'pg'
 
-import { ac, assignableRoles, CREATOR_ROLE, roles } from '../../shared/access'
+import { ac, assignableRoles, CREATOR_ROLE, isInstanceAdmin, roles } from '../../shared/access'
 import { describeAuthAction, type AuditSink } from './audit'
 import { billingPlugins, billingSchemaPlugin, noteAuthLog, runInWebhookScope, type BillingRuntime } from './billing'
 import type { ConsoleConfig } from './config'
@@ -32,6 +32,26 @@ export const APP_NAME = 'RMM'
 export const INVITATION_TTL_SECONDS = 7 * 24 * 3600
 /** Durée de validité d'un lien de réinitialisation : 30 minutes (texte de la maquette). */
 export const RESET_TTL_SECONDS = 30 * 60
+/**
+ * Durée de validité du JWT de la couture vers les services Rust (ADR 0002) : 5 minutes. `org_role` y est
+ * figé à l'émission et les services Rust ne relisent pas `member` : un membre retiré ou rétrogradé garde
+ * ses droits côté API jusqu'à l'expiration du jeton déjà émis (plus la tolérance d'horloge du
+ * vérificateur). Fenêtre résiduelle documentée dans l'ADR 0002.
+ */
+export const API_TOKEN_TTL_SECONDS = 5 * 60
+
+/**
+ * Limitation des requêtes de Better Auth, explicite : sans clé `rateLimit`, Better Auth ne l'active que
+ * si NODE_ENV=production. Règles de Better Auth conservées : connexion, inscription, changement de mot
+ * de passe ou d'adresse et double authentification à 3 requêtes par 10 s ; demande de réinitialisation
+ * ou de courriel de vérification à 3 par minute ; tout autre chemin à `max` requêtes par `window`
+ * secondes. Clé : adresse du client (`x-rmm-client-ip`, réécrite par le filtre IP) et chemin.
+ *
+ * Stockage en mémoire du processus : la console tourne en une seule instance (pile compose), et un
+ * compteur perdu au redémarrage ne fait que rouvrir une fenêtre de 10 s. Plusieurs instances derrière
+ * un répartiteur exigeraient un stockage partagé (`database` : table `rateLimit` à migrer).
+ */
+export const RATE_LIMIT = { enabled: true, storage: 'memory', window: 10, max: 100 } as const
 
 export interface AuthDeps {
   config: Pick<ConsoleConfig, 'baseUrl' | 'secret' | 'jwtIssuer' | 'jwtAudience' | 'production'>
@@ -277,6 +297,7 @@ export function buildAuthOptions(deps: AuthDeps) {
     database: pool,
     trustedOrigins: [config.baseUrl],
     telemetry: { enabled: false },
+    rateLimit: { ...RATE_LIMIT },
     // Journal de Better Auth : affiché comme le journal par défaut (avertissements et erreurs), et
     // noté dans la portée de la requête — le webhook Stripe y lit les erreurs que le plugin avale
     // (billing.ts, `onEvent`). `info` est noté (motif d'un événement sans effet) mais pas affiché.
@@ -360,7 +381,8 @@ export function buildAuthOptions(deps: AuthDeps) {
         roles,
         creatorRole: CREATOR_ROLE,
         // Créer une organisation (un client) est un acte d'administration de l'instance.
-        allowUserToCreateOrganization: async (user) => (user as { role?: string | null }).role === 'admin',
+        // Rôles multiples (« user,admin ») acceptés, comme le fait le plugin `admin`.
+        allowUserToCreateOrganization: async (user) => isInstanceAdmin(user as { role?: string | null }),
         invitationExpiresIn: INVITATION_TTL_SECONDS,
         cancelPendingInvitationsOnReInvite: true,
         sendInvitationEmail: async (data, request) => {
@@ -376,7 +398,7 @@ export function buildAuthOptions(deps: AuthDeps) {
         jwt: {
           issuer: config.jwtIssuer,
           audience: config.jwtAudience,
-          expirationTime: '15m',
+          expirationTime: `${API_TOKEN_TTL_SECONDS}s`,
           // Contrat de l'ADR 0002 : `sub` (ajouté par le plugin), `email`, `role` (rôle global du plugin
           // admin), `org_id` (organisation active) et `org_role` (rôle dans cette organisation).
           definePayload: async ({ user, session }) => {

@@ -1,6 +1,6 @@
 // État partagé de la coque : session, organisations, organisation active et rôle dans celle-ci.
 
-import { can, type Action, type Resource } from '#shared/access'
+import { can, isInstanceAdmin as hasInstanceAdminRole, type Action, type Resource } from '#shared/access'
 
 import { authClient } from '~/utils/auth-client'
 
@@ -17,7 +17,7 @@ export function useConsole() {
   const role = useState<string | null>('rmm-active-role', () => null)
 
   const user = computed(() => session.value.data?.user ?? null)
-  const isInstanceAdmin = computed(() => (user.value as { role?: string | null } | null)?.role === 'admin')
+  const isInstanceAdmin = computed(() => hasInstanceAdminRole(user.value as { role?: string | null } | null))
   const activeOrganizationId = computed(() => (session.value.data?.session as { activeOrganizationId?: string | null } | undefined)?.activeOrganizationId ?? null)
 
   async function refreshRole() {
