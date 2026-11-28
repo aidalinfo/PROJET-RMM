@@ -1,0 +1,50 @@
+# Binaire Windows de RECETTE du retour arrière (docs/recette/retour-arriere-scm.md), à la demande
+# seulement, jamais sur push : feature Cargo `recette` (échec volontaire sous le gestionnaire de
+# services, RMM_RECETTE_SCM) et version supérieure à la version livrée (patch + 1, suffixe
+# -recette.<horodatage UTC>, différente à chaque run). La version n'est réécrite que dans la copie
+# de travail du job (Cargo.toml et Cargo.lock), jamais dans le dépôt. Artefact distinct :
+# agent-windows-recette (binaires x86_64 et aarch64, manifest.json). NE JAMAIS DÉPLOYER CES BINAIRES.
+#
+#   seve ci dispatch agent-windows-recette.yml
+#   seve ci download <run> -n agent-windows-recette -D dist-recette
+#
+# Workflow séparé plutôt qu'une entrée de agent-windows.yml : la construction livrée reste un fichier
+# sans aucune branche de recette.
+name: agent-windows-recette
+on:
+  workflow_dispatch:
+concurrency:
+  group: agent-windows-recette-${{ seve.ref }}
+  cancel-in-progress: true
+jobs:
+  binaries:
+    runs-on: [linux, docker, amd64]
+    timeout-minutes: 60
+    steps:
+      - id: version
+        name: Version de recette (copie de travail du job seulement)
+        cache: false
+        run: v=$(sh build/agent-windows/recette-version.sh .) && echo "version $v" && echo "version=$v" >> "$SEVE_OUTPUT"
+      - id: build
+        name: Construction de recette (feature recette, cargo-xwin, x86_64 et aarch64)
+        cache: false
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-windows/Dockerfile
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+            CARGO_FEATURES=recette
+      - name: Extraction des binaires de l'image
+        cache: false
+        run: node build/agent-windows/extract-oci.mjs "${{ steps.build.outputs.image }}" dist
+      - name: Contrôle (version de recette, code de recette présent)
+        cache: false
+        run: sh build/agent-windows/check-dist.sh recette dist "${{ steps.version.outputs.version }}"
+      - name: Manifeste
+        cache: false
+        run: cat dist/manifest.json
+      - name: Publication en artefact
+        uses: seve/upload-artifact@v1
+        with:
+          name: agent-windows-recette
+          path: dist

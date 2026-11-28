@@ -5,7 +5,8 @@
 #   seve ci dispatch agent-windows.yml [--ref <branche>]
 #   seve ci download <run> -n agent-windows -D dist
 #
-# Doc : docs/exploitation/binaires-agent.md.
+# Doc : docs/exploitation/binaires-agent.md. Binaire de RECETTE (feature `recette`, version
+# supérieure) : agent-windows-recette.yml, à la demande seulement.
 name: agent-windows
 on:
   push:
@@ -35,6 +36,10 @@ jobs:
             GIT_COMMIT=${{ seve.sha }}
       - name: Extraction des binaires de l'image
         run: node build/agent-windows/extract-oci.mjs "${{ steps.build.outputs.image }}" dist
+      # Garde : la construction livrée n'a ni la feature `recette` ni une autre version que celle du
+      # dépôt (le binaire de recette se construit par agent-windows-recette.yml, à la demande).
+      - name: Garde (version du dépôt, aucun code de recette)
+        run: sh build/agent-windows/check-dist.sh livre dist Cargo.toml
       - name: Manifeste
         run: cat dist/manifest.json
       - name: Publication en artefact

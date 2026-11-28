@@ -38,8 +38,10 @@ Le binaire candidat est construit avec la **feature Cargo `recette`** de `rmm-ag
 **Pourquoi ce n'est jamais actif en production.** Le code est derrière `#[cfg(feature = "recette")]` :
 sans la feature, il n'est **pas compilé du tout** dans le binaire (la variable n'est même pas lue). La
 feature n'est pas dans `default`, la chaîne de construction livrée (`agent-windows.yml`) ne la passe
-pas, et l'image ne l'active que sur demande explicite (`--build-arg CARGO_FEATURES=recette`, qui
-affiche « ATTENTION : features recette … » dans le journal de construction). Un binaire de recette
+pas et **vérifie** après chaque construction qu'aucun binaire livré ne contient le code de recette
+(garde `check-dist.sh livre`). Seul le workflow à la demande `agent-windows-recette.yml` l'active
+(`CARGO_FEATURES=recette`, « ATTENTION : features recette … » dans le journal de construction), avec
+une version de pré-version distincte et un artefact au nom distinct (`agent-windows-recette`). Un binaire de recette
 écrit en tête de `logs\agent.log` : « binaire de RECETTE (feature « recette ») : ne jamais le
 déployer ». Une variable posée par erreur sur un poste de production est donc sans effet.
 
@@ -72,15 +74,24 @@ Prérequis : la pile locale, `tools/recette/api.sh` connecté (`./api.sh login`)
    sc.exe qfailure rmm-agent        # RESTART 5000 / 30000 / 60000 ms, RESET 86400
    sc.exe qc rmm-agent-recovery     # FAILED 1060 : le gardien n'existe pas hors mise à jour
    ```
-3. **Version N+1 de recette** : sur une copie de travail du même commit, monter `version` de
-   `[workspace.package]` dans `Cargo.toml` (ex. `0.1.1-recette`, puis `0.1.2-recette`… une version par
-   cas : le serveur refuse de republier une version), sans rien engager, puis :
+3. **Version N+1 de recette**, construite par Sève à la demande (aucune construction locale) :
    ```bash
-   docker build -f build/agent-windows/Dockerfile --build-arg GIT_COMMIT=$(git rev-parse HEAD) \
-     --build-arg CARGO_FEATURES=recette --output type=local,dest=dist-recette .
+   seve ci dispatch agent-windows-recette.yml          # rend l'identifiant du run
+   seve ci watch <run>                                 # ~15 min ; code 0 attendu
+   seve ci download <run> -n agent-windows-recette -D dist-recette
+   V=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' dist-recette/manifest.json); echo "$V"
    ```
-   Le journal affiche « ATTENTION : features recette ». Binaires :
-   `dist-recette/aarch64-pc-windows-msvc/rmm-agent.exe` et `dist-recette/x86_64-pc-windows-msvc/rmm-agent.exe`.
+   Le workflow prend la version livrée du commit, ajoute 1 au correctif et un suffixe horodaté
+   (`0.1.0` → `0.1.1-recette.20261128104500`) : strictement supérieure à N, différente à chaque run.
+   Elle n'est réécrite que dans la copie de travail du job, jamais dans le dépôt. Le job vérifie que
+   les deux binaires contiennent le code de recette (`check-dist.sh recette`) et que le manifeste porte
+   cette version. Binaires : `dist-recette/aarch64-pc-windows-msvc/rmm-agent.exe` et
+   `dist-recette/x86_64-pc-windows-msvc/rmm-agent.exe`. **Ne jamais les déployer ailleurs que sur la VM
+   de recette.**
+
+   Une version publiée sert à plusieurs cas : chaque cas est une **nouvelle campagne** vers la même
+   version `V` (après un retour arrière, la machine est revenue à N). Si le serveur refusait une
+   seconde campagne vers `V`, relancer le dispatch pour obtenir une nouvelle version.
 4. Repères :
    ```bash
    export RMM_ENV_FILE=/chemin/vers/deploy/compose/.env RMM_INSECURE=1   # pile locale seulement
@@ -91,9 +102,10 @@ Prérequis : la pile locale, `tools/recette/api.sh` connecté (`./api.sh login`)
 
 ## 3. Publier et lancer une mise à jour de recette
 
-Pour une version `V` (ex. `0.1.1-recette`) :
+Pour la version `V` du binaire de recette (`manifest.json` de l'artefact) :
 
 ```bash
+# Une seule fois par version et par architecture (409 ensuite : c'est normal).
 ./api.sh PUT "/api/v1/agent-releases?version=$V&os_family=windows&arch=$A&file_name=rmm-agent.exe" \
   @dist-recette/$A-pc-windows-msvc/rmm-agent.exe          # 201 ; sha256 = manifest.json
 ./api.sh POST /api/v1/agent-update-campaigns \
@@ -124,11 +136,11 @@ Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control 
    ```
    (Le SCM ne la lit qu'au prochain lancement : l'agent N en cours ne la voit pas, ce qui est sans
    importance, il l'ignorerait.)
-2. Publier `0.1.1-recette` et lancer la campagne (§3).
+2. Publier `V` (si ce n'est déjà fait) et lancer une campagne vers `V` (§3).
 3. **Attendu, dans l'ordre :**
-   - campagne : `sent` → `downloading` → `verified` ; pendant l'essai, `rmm-agent-0.1.1-recette.exe run
+   - campagne : `sent` → `downloading` → `verified` ; pendant l'essai, `rmm-agent-$V.exe run
      --config …` tourne et écrit `logs\agent-probation.log` (connexion réussie) ;
-   - **bascule** : `sc.exe qc rmm-agent` désigne `"C:\Program Files\rmm\rmm-agent-0.1.1-recette.exe" service` ;
+   - **bascule** : `sc.exe qc rmm-agent` désigne `"C:\Program Files\rmm\rmm-agent-$V.exe" service` ;
      `sc.exe qc rmm-agent-recovery` existe : `"C:\Program Files\rmm\rmm-agent.exe" recover`,
      `AUTO_START`, `LocalSystem`, état `RUNNING` ; `update.json` en `"phase": "committed"`, `"boots": 0` ;
      `agent-recovery.log` : « gardien du retour arrière : surveillance du nouvel agent » ;
@@ -151,24 +163,24 @@ Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control 
 
 ## 5. Cas B — le service ne démarre jamais (blocage, erreur 1053)
 
-Même déroulé avec `RMM_RECETTE_SCM=hang` et la version `0.1.2-recette`. **Attendu** en plus du cas A :
+Même déroulé avec `RMM_RECETTE_SCM=hang` et une nouvelle campagne vers `V`. **Attendu** en plus du cas A :
 
 - après la bascule, `sc.exe query rmm-agent` reste `START_PENDING` environ 30 s, puis le SCM abandonne
   (événements 7009 « délai de 30000 ms » et 7000, erreur 1053) ; le processus
-  `rmm-agent-0.1.2-recette.exe` peut **rester vivant** (`Get-Process rmm-agent*`) ;
+  `rmm-agent-$V.exe` peut **rester vivant** (`Get-Process rmm-agent*`) ;
 - `"boots": 0` dans `update.json` ;
 - vers 180 s : restauration par le gardien ; `agent-recovery.log` montre en plus « processus du
   binaire remplacé terminé » (le processus figé est terminé), puis le service repart sur
-  `rmm-agent.exe` ; plus aucun processus `rmm-agent-0.1.2-recette.exe` ;
+  `rmm-agent.exe` ; plus aucun processus `rmm-agent-$V.exe` ;
 - campagne `rolled_back`, gardien désenregistré, répertoire propre, comme au cas A.
 
 ## 6. Cas C — mise à jour réussie : le gardien disparaît
 
-Sans variable `Environment`, publier `0.1.3-recette` (binaire de recette, qui démarre normalement
-sans la variable) et lancer la campagne. **Attendu** : bascule, gardien `RUNNING` pendant quelques
+Sans variable `Environment`, lancer une campagne vers `V` (le binaire de recette démarre
+normalement sans la variable). **Attendu** : bascule, gardien `RUNNING` pendant quelques
 secondes, puis, à la première connexion du nouvel agent : campagne `succeeded`, `sc.exe qc
 rmm-agent-recovery` → `FAILED 1060`, `update.json` absent, `C:\Program Files\rmm\` ne contient plus que
-`rmm-agent-0.1.3-recette.exe` (l'ancien binaire, image du gardien, est supprimé **après** l'arrêt du
+`rmm-agent-$V.exe` (l'ancien binaire, image du gardien, est supprimé **après** l'arrêt du
 gardien). `sc.exe qfailure rmm-agent` : toujours RESTART 5000 / 30000 / 60000 (réécrites à la bascule).
 
 Revenir ensuite à N (désinstaller, réinstaller N) avant les cas suivants : le gardien ne doit être
@@ -176,7 +188,8 @@ armé que par un ancien agent **livré**.
 
 ## 7. Cas D — coupure pendant la surveillance
 
-Rejouer le cas A (version `0.1.4-recette`) et **couper la VM brutalement** environ 60 s après la
+Rejouer le cas A (nouvelle campagne vers `V` ; si la machine est restée sur `V` après le cas C, la
+remettre d'abord sur N) et **couper la VM brutalement** environ 60 s après la
 bascule (avant les 180 s). **Attendu** au redémarrage : le gardien démarre avec la machine (démarrage
 automatique) ; le SCM relance le binaire de recette, qui sort encore ; 180 s après le démarrage du
 gardien (il repart de zéro, sans état sur disque), restauration, puis `rolled_back` et nettoyage comme
@@ -197,8 +210,8 @@ au cas A.
 
 ## Résultats (à remplir)
 
-- **Date**, **commit de N**, **sha256 des binaires** (`manifest.json`), **architecture** (aarch64 /
-  x86_64 émulé) :
+- **Date**, **commit de N**, **run et version du binaire de recette** (`agent-windows-recette`),
+  **sha256 des binaires** (`manifest.json`), **architecture** (aarch64 / x86_64 émulé) :
 
 | Cas | aarch64 | x86_64 (émulation) | Constats (événements SCM, délais mesurés) |
 |---|---|---|---|

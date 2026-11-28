@@ -106,6 +106,15 @@ jobs:
       - name: Scripts de sauvegarde (shellcheck et tests)
         run: sh deploy/backup/tests/ci.sh
 
+  # Scripts de construction de l'agent Windows : version du binaire de recette (recette-version.sh) et
+  # garde des binaires extraits (check-dist.sh), sur des copies temporaires et de faux binaires.
+  agent-build-scripts:
+    runs-on: [linux]
+    timeout-minutes: 5
+    steps:
+      - name: Scripts de construction de l'agent Windows (tests)
+        run: sh build/agent-windows/tests/ci.sh
+
   # Audit des dépendances (CDC S12) : Cargo.lock contre la base RustSec (cargo-audit précompilé, SHA-256
   # figé, sans chaîne Rust) et dépendances npm de production au niveau high. Exceptions versionnées :
   # .cargo/audit.toml, `auditConfig` de pnpm-workspace.yaml (docs/exploitation/audit-dependances.md).
