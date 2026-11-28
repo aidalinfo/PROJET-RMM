@@ -56,13 +56,13 @@ Hors lots :
 | Défaut | Recette | État |
 |---|---|---|
 | `rmm-agent.exe` dépendait de `VCRUNTIME140.dll` | lot 0 | corrigé (`681b2f8`) |
-| `uninstall` lancé depuis le binaire installé laisse ce binaire | lot 0 | ouvert |
+| `uninstall` lancé depuis le binaire installé laisse ce binaire | lot 0 | ouvert (le binaire est supprimé au redémarrage ; une réinstallation entre-temps n'est plus effacée : défaut n° 2 corrigé) |
 | La console écrivait son audit dans son journal si elle démarrait avant les migrations Rust | lot 0 | corrigé (`e12beef`) |
 | `restaurer.sh` échouait sur une pile vierge (`docker compose config` exige `.env`) | B3 | corrigé (`cdbf297`) |
 | **D1** (recette lot 4) : `ping` du bureau distant sans `pong` | lot 4 | ouvert |
 | **D2** (recette lot 4) : `input_seq` par spectateur, « dernier appliqué » par session | lot 4 | ouvert |
 | **N° 1** (recette du gardien) : le serveur clôt la cible en `succeeded` et la campagne en `completed` dès la connexion du candidat **en période d'essai** ; un retour arrière ultérieur ne rouvre pas la campagne (seuil d'arrêt inopérant), et sans rapport de l'ancien agent le faux succès reste | retour arrière SCM | ouvert |
-| **N° 2** (recette du gardien) : après `uninstall` lancé depuis le binaire installé, une réinstallation est effacée au redémarrage suivant (suppression différée non annulée) | retour arrière SCM | ouvert |
+| **N° 2** (recette du gardien) : après `uninstall` lancé depuis le binaire installé, une réinstallation est effacée au redémarrage suivant (suppression différée non annulée) | retour arrière SCM | corrigé (`2062532`, `d9066ba`), vérifié sur VM (2026-11-28) |
 | **A** (recette VM Linux) : `deploy/compose/amorcage/` créé à root par Docker quand `console-admin` est lancé avant le `mkdir` (bind en syntaxe courte) | installation et restauration | doc corrigée ; `create_host_path: false` proposé |
 | **B** (recette VM Linux) : schéma des tables Better Auth dépendant de l'ordre de démarrage (`rmm` constaté, doc annonçait `public`) | installation | ouvert (hypothèse à confirmer) |
 | Douze écarts de documentation (Docker, dépôt privé, `seve` absent du serveur, `/etc/rmm`, comptes d'exécution, mot de passe généré non mis au coffre…) | installation et restauration | corrigés dans la doc |

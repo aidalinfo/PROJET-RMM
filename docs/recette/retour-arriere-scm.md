@@ -280,7 +280,8 @@ au cas A.
    `agent_updates.rs:1406-1407` le prévoit pour la réécriture, pas pour la clôture de la campagne).
    Constaté sur les dix campagnes, aarch64 et x86_64.
 2. **Agent Windows : `uninstall` depuis le binaire installé, puis réinstallation → binaire réinstallé
-   supprimé au redémarrage** (ouvert ; aggrave le défaut « `uninstall` lancé depuis le binaire installé
+   supprimé au redémarrage** (**corrigé** par `2062532` et `d9066ba`, **vérifié sur VM** le 2026-11-28,
+   voir ci-dessous ; aggrave le défaut « `uninstall` lancé depuis le binaire installé
    laisse ce binaire » du lot 0). `uninstall` programme la suppression de `rmm-agent.exe` et du
    dossier (`PendingFileRenameOperations`) ; `install` recopie le binaire au même chemin **sans
    annuler** cette suppression. Joué : réinstallation à 12:43:55, redémarrage propre à 12:44 →
@@ -289,6 +290,24 @@ au cas A.
    (`crates/agent-windows/src/install/native.rs:186-200`) sans contrepartie dans l'installation. La
    procédure de ce document (§ 8, désinstallation pendant la surveillance) y conduit : lancer
    `uninstall` depuis une copie hors de `C:\Program Files\rmm` l'évite.
+
+   **Correctif** : `install` retire de `PendingFileRenameOperations` (et `…2`) les seules suppressions
+   qui visent `C:\Program Files\rmm` ou son contenu, avant de recopier le binaire
+   (`crates/agent-windows/src/install/pending_renames.rs`, `docs/exploitation/binaires-agent.md` § 5).
+   Le premier correctif (`2062532`) ne reconnaissait pas le marqueur `*1` que Windows 11 (build
+   26300) écrit devant chaque source (`*1\??\C:\Program Files\rmm\rmm-agent.exe`) : sur la VM, la
+   réinstallation laissait les entrées en place ; `d9066ba` l'ignore à la comparaison.
+   **Vérification** (VM Windows 11 ARM64, build 26300, binaire aarch64 livré par `agent-windows` sur
+   `main` `d9066ba`, run `r_0hozqjhk87hp05ms`, sha256 `1d82ef14…c59cf596`, identité gardée) :
+   suppression différée d'un fichier témoin hors du dossier (`foreign.tmp`, entrée « autre
+   logiciel ») ; `uninstall` depuis `C:\Program Files\rmm\rmm-agent.exe` → valeur
+   `[*1\??\…\foreign.tmp, '', *1\??\C:\Program Files\rmm\rmm-agent.exe, '', *1\??\C:\Program Files\rmm, '']` ;
+   réinstallation → journal « suppression différée laissée par une désinstallation : annulée » pour les
+   deux entrées rmm, valeur `[*1\??\…\foreign.tmp, '']` ; redémarrage propre (`shutdown /r /t 0`) →
+   `foreign.tmp` supprimé (l'entrée gardée a bien joué), `C:\Program Files\rmm\rmm-agent.exe` présent
+   (même empreinte), service `RUNNING`, aucun 7000, valeur absente, machine `online` dans la console
+   4 s après le démarrage. Le même binaire a aussi nettoyé, à sa première installation, les entrées
+   laissées plus tôt par `2062532` (poste « réparé »).
 
 ### Écarts avec la procédure
 
