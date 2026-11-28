@@ -118,10 +118,32 @@ dépend pas de lui.
 démarrage automatique, relances sur échec), binaire `"<ancien binaire>" recover` :
 
 1. **Armement**, par l'ancien agent, dans la bascule (`ImageSwitch::commit`), après l'écriture du
-   journal `committed` : gardien enregistré (ou reconfiguré) → chemin du service principal changé →
-   gardien démarré. Un échec à une étape défait les précédentes et la bascule est refusée (l'ancien
-   reste, `Rejected`). Une coupure entre deux étapes est sans danger : le gardien enregistré démarre
-   avec la machine et constate que l'ancien binaire est encore désigné.
+   journal `committed` : **tout gardien resté d'une mise à jour précédente désarmé** (arrêt effectif
+   puis disparition du SCM attendus, 30 s au plus chacun : `clear_recovery`) → gardien **créé**
+   → chemin du service principal changé → gardien démarré. Un échec à une étape défait les
+   précédentes et la bascule est refusée (l'ancien reste, `Rejected`). Une coupure entre deux étapes
+   est sans danger : le gardien enregistré démarre avec la machine et constate que l'ancien binaire
+   est encore désigné.
+
+   **Jamais de bascule sans un gardien armé pour elle** (correctif du 2026-11-28, après revue). Le
+   désarmement de la confirmation précédente est au mieux (`finalize` ne fait pas échouer la
+   confirmation) : un gardien qui ne s'arrête pas dans le délai — il exécute `restart` ou
+   `ensure_running`, appels bloquants (30 à 90 s) qui n'observent pas la demande d'arrêt — reste
+   enregistré, voire vivant. Avant le correctif, la mise à jour suivante le **reconfigurait** en
+   place (`ChangeServiceConfigW`, effectif au prochain démarrage seulement) et prenait
+   `ERROR_SERVICE_ALREADY_RUNNING` pour un succès : le processus resté, avec son ancien état, passait
+   pour le nouveau gardien. Pire, à sa première issue définitive (`Finished`, `LeftAlone`,
+   `AlreadyRestored` s'il observait le journal entre l'écriture de `committed` et le changement du
+   chemin), il appelait `forget_recovery`, qui supprimait le service par son nom : la bascule partait
+   sans gardien. (La chaîne exacte de la revue — gardien périmé qui juge le nouveau journal
+   incohérent — ne se produit pas : `accepts` ne lie pas `previous` au binaire en cours, le gardien
+   périmé accepte le journal suivant ; les autres issues suffisent à créer le trou.) Désormais :
+   - le désarmement préalable est **strict** : délai d'arrêt ou de disparition dépassé → la bascule
+     est refusée proprement ;
+   - le gardien est **créé**, jamais reconfiguré : un service encore présent (ou marqué pour
+     suppression) est une erreur ;
+   - `ERROR_SERVICE_ALREADY_RUNNING` au démarrage du gardien est une **erreur**
+     (`RecoveryAlreadyRunning`) : chemin du service remis, gardien désarmé, bascule refusée.
 2. **Indépendance.** Le gardien est un processus du SCM, pas un enfant : il survit à l'arrêt du
    service principal ; en démarrage automatique, il reprend après une coupure. Il ne dépend en rien
    du nouveau binaire. Il tourne depuis l'ancien binaire, qui reste donc sur le disque tant qu'il
@@ -151,8 +173,14 @@ démarrage automatique, relances sur échec), binaire `"<ancien binaire>" recove
 5. **Fin.** Le journal reste `committed` après une restauration par le gardien : l'ancien agent
    relancé le lit, constate que sa version n'est pas la cible, nettoie et rapporte `RolledBack`
    (aucun code serveur nouveau). Le gardien se désenregistre lui-même à la fin de son travail
-   (`DeleteService`, effectif à la fin du processus) ; il l'est aussi par le nouvel agent à la
-   confirmation (**avant** la suppression de l'ancien binaire, qu'il verrouille), par l'ancien à
+   (`DeleteService`, effectif à la fin du processus), **seulement si le service désigne son propre
+   binaire** (`forget_recovery(me)`, `recovery_is_own`) : un gardien périmé ne supprime jamais le
+   service d'un gardien plus récent. Dans ce cas (service réarmé sur un autre binaire, possible
+   seulement depuis un ancien agent sans ce correctif), il sort **en erreur** : un arrêt propre ne
+   déclencherait aucune action de récupération et laisserait arrêté le gardien plus récent ; en
+   erreur, le SCM relance le service, donc le binaire qu'il désigne. Le gardien est désenregistré
+   aussi par le nouvel agent à la confirmation (**avant** la suppression de l'ancien binaire, qu'il
+   verrouille ; au mieux, la mise à jour suivante rattrape un échec), par l'ancien à
    l'abandon, au démarrage sans journal (gardien resté d'une coupure), par `install` (reste d'une
    installation précédente) et par `uninstall` (avant les binaires). Arrêté par l'arrêt de la
    machine, il reste enregistré et reprend au démarrage suivant (sans état sur disque : il repart de
@@ -185,9 +213,16 @@ la même façon en essai et en service (`run`) : le trou n'existe pas, pas de ga
     reconnexion, confirmation du nouvel agent, boucle → retour et rapport par l'ancien ;
   - bascule Windows par le chemin du service (registre simulé) et nettoyage des binaires versionnés
     (`crates/agent-windows/src/update/mod.rs`), compilés aussi pour les deux cibles MSVC : ordre
-    armement → bascule → démarrage du gardien, gardien sur l'ancien binaire, annulation si le
-    gardien ne s'enregistre ou ne démarre pas, désenregistrement à la confirmation, à l'abandon et
-    au nettoyage ;
+    désarmement de tout gardien resté → armement → bascule → démarrage du gardien, gardien sur
+    l'ancien binaire, annulation si le gardien ne s'enregistre ou ne démarre pas, désenregistrement
+    à la confirmation, à l'abandon et au nettoyage ; **gardien resté d'une mise à jour précédente
+    (toujours démarré) désarmé avant l'armement, le gardien qui tourne ensuite est celui de la
+    nouvelle bascule** ; **gardien périmé qui ne se laisse pas désarmer → bascule refusée, rien
+    d'autre tenté** ; le registre simulé refuse comme le SCM corrigé un armement sur un gardien
+    encore enregistré et un démarrage d'un gardien déjà démarré ;
+  - propriété du service gardien (`crates/agent-windows/src/service/mod.rs`) : un gardien périmé ne
+    reconnaît pas la ligne du service d'un gardien plus récent (casse ignorée, ligne sans
+    guillemets), et sort alors en erreur pour que le SCM relance le plus récent ;
   - gardien du retour arrière (`crates/agent/src/update/guard.rs` : machine à états ;
     `crates/agent/src/update/tests.rs` : de bout en bout sur un vrai système de fichiers, horloge
     figée) : binaire qui ne démarre jamais → restauré au délai exact, retour rapporté par l'ancien,

@@ -17,10 +17,10 @@ use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
 use windows_service::{define_windows_service, service_dispatcher};
 
 use super::{
-    DESCRIPTION, DISPLAY_NAME, FAILURE_RESET_PERIOD, FATAL_EXIT_CODE, RECOVERY_ARGUMENT,
+    DESCRIPTION, DISPLAY_NAME, FAILURE_RESET_PERIOD, FATAL_EXIT_CODE, Forget, RECOVERY_ARGUMENT,
     RECOVERY_DESCRIPTION, RECOVERY_DISPLAY_NAME, RECOVERY_SERVICE_NAME, RESTART_DELAYS,
     SERVICE_ARGUMENT, SERVICE_NAME, STOP_WAIT_HINT, ServiceBody, StopSignal,
-    executable_from_command_line,
+    executable_from_command_line, recovery_is_own,
 };
 
 /// Code Win32 `ERROR_SERVICE_ALREADY_RUNNING`.
@@ -48,6 +48,14 @@ pub enum ServiceError {
     StopTimeout(&'static str),
     #[error("le service {SERVICE_NAME} n'a pas démarré dans le délai")]
     StartTimeout,
+    /// Gardien d'une mise à jour précédente non désarmé (ou en cours de suppression).
+    #[error("le service {RECOVERY_SERVICE_NAME} est encore enregistré")]
+    RecoveryStillRegistered,
+    /// Le processus qui tourne n'est pas le gardien qui vient d'être enregistré.
+    #[error("le service {RECOVERY_SERVICE_NAME} tourne déjà")]
+    RecoveryAlreadyRunning,
+    #[error("le service {RECOVERY_SERVICE_NAME} n'a pas disparu dans le délai")]
+    RecoveryDeleteTimeout,
     #[error("le corps du service est absent (point d'entrée appelé deux fois ?)")]
     MissingBody,
     #[error("{0}")]
@@ -284,9 +292,11 @@ fn start_service(service: &Service) -> Result<(), ServiceError> {
     }
 }
 
-/// Enregistre le gardien du retour arrière sur `fallback` (l'ancien binaire), ou le reconfigure
-/// s'il existe : `LocalSystem`, démarrage automatique (il reprend après une coupure de courant),
-/// relance sur échec. Ne le démarre pas (voir [`start_recovery`]).
+/// Enregistre le gardien du retour arrière sur `fallback` (l'ancien binaire) : `LocalSystem`,
+/// démarrage automatique (il reprend après une coupure de courant), relance sur échec. Ne le
+/// démarre pas (voir [`start_recovery`]). **Création seulement** : un gardien encore enregistré
+/// (à désarmer d'abord, [`clear_recovery`]) est une erreur. Le reconfigurer en place laisserait
+/// tourner son processus, sur l'ancienne configuration et avec l'ancien état.
 pub fn arm_recovery(fallback: &Path) -> Result<(), ServiceError> {
     let manager = ServiceManager::local_computer(
         None::<&str>,
@@ -294,13 +304,10 @@ pub fn arm_recovery(fallback: &Path) -> Result<(), ServiceError> {
     )?;
     let info = recovery_info(fallback);
     let access = ServiceAccess::CHANGE_CONFIG | ServiceAccess::START;
-    let service = match manager.open_service(RECOVERY_SERVICE_NAME, access) {
-        Ok(service) => {
-            service.change_config(&info)?;
-            service
-        }
-        Err(error) if win32_code(&error) == Some(ERROR_SERVICE_DOES_NOT_EXIST) => {
-            manager.create_service(&info, access)?
+    let service = match manager.create_service(&info, access) {
+        Ok(service) => service,
+        Err(error) if still_registered(&error) => {
+            return Err(ServiceError::RecoveryStillRegistered);
         }
         Err(error) => return Err(error.into()),
     };
@@ -310,15 +317,24 @@ pub fn arm_recovery(fallback: &Path) -> Result<(), ServiceError> {
     Ok(())
 }
 
-/// Démarre le gardien enregistré (déjà démarré : sans effet).
+/// Démarre le gardien qui vient d'être enregistré. **Déjà démarré : erreur**
+/// ([`ServiceError::RecoveryAlreadyRunning`]) : le processus qui tourne n'est pas celui qui vient
+/// d'être enregistré (gardien d'une mise à jour précédente), il ne surveille pas cette bascule.
 pub fn start_recovery() -> Result<(), ServiceError> {
     let manager = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)?;
     let service = manager.open_service(RECOVERY_SERVICE_NAME, ServiceAccess::START)?;
-    start_service(&service)
+    match service.start::<&OsStr>(&[]) {
+        Ok(()) => Ok(()),
+        Err(error) if win32_code(&error) == Some(ERROR_SERVICE_ALREADY_RUNNING) => {
+            Err(ServiceError::RecoveryAlreadyRunning)
+        }
+        Err(error) => Err(error.into()),
+    }
 }
 
-/// Arrête et désenregistre le gardien (absent : sans effet). Jamais appelé par le gardien
-/// lui-même (il attendrait son propre arrêt) : voir [`forget_recovery`].
+/// Arrête et désenregistre le gardien (absent : sans effet), sans attendre sa disparition.
+/// Jamais appelé par le gardien lui-même (il attendrait son propre arrêt) : voir
+/// [`forget_recovery`].
 pub fn disarm_recovery() -> Result<(), ServiceError> {
     if stop_and_delete(RECOVERY_SERVICE_NAME, super::CONTROL_TIMEOUT)? {
         tracing::info!("gardien du retour arrière désenregistré");
@@ -326,17 +342,68 @@ pub fn disarm_recovery() -> Result<(), ServiceError> {
     Ok(())
 }
 
-/// Gardien : se désenregistre sans s'arrêter (la suppression prend effet à la fin du processus).
-pub fn forget_recovery() -> Result<(), ServiceError> {
+/// Comme [`disarm_recovery`], puis attend que le service ait disparu du gestionnaire de services
+/// (au plus [`super::CONTROL_TIMEOUT`]) : un service marqué pour suppression ne disparaît qu'une
+/// fois son processus terminé et tous ses handles fermés, et ne peut pas être recréé avant.
+/// Préalable à [`arm_recovery`].
+pub fn clear_recovery() -> Result<(), ServiceError> {
+    if !stop_and_delete(RECOVERY_SERVICE_NAME, super::CONTROL_TIMEOUT)? {
+        return Ok(());
+    }
+    let deadline = Instant::now() + super::CONTROL_TIMEOUT;
+    loop {
+        if !recovery_exists()? {
+            tracing::info!("gardien du retour arrière désarmé");
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(ServiceError::RecoveryDeleteTimeout);
+        }
+        std::thread::sleep(STATE_POLL);
+    }
+}
+
+/// Vrai si le gardien est encore enregistré (même marqué pour suppression). Aucun handle n'est
+/// gardé : un handle ouvert retarderait lui-même la suppression.
+fn recovery_exists() -> Result<bool, ServiceError> {
     let manager = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)?;
-    let service = match manager.open_service(RECOVERY_SERVICE_NAME, ServiceAccess::DELETE) {
+    match manager.open_service(RECOVERY_SERVICE_NAME, ServiceAccess::QUERY_STATUS) {
+        Ok(_) => Ok(true),
+        Err(error) if win32_code(&error) == Some(ERROR_SERVICE_DOES_NOT_EXIST) => Ok(false),
+        Err(error) if win32_code(&error) == Some(ERROR_SERVICE_MARKED_FOR_DELETE) => Ok(true),
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// Gardien : se désenregistre sans s'arrêter (la suppression prend effet à la fin du processus),
+/// **seulement si le service désigne son propre binaire** `me`. Sinon le service est celui d'un
+/// gardien plus récent, armé après ce processus : il n'est pas touché ([`Forget::NotOwn`]).
+pub fn forget_recovery(me: &Path) -> Result<Forget, ServiceError> {
+    let manager = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)?;
+    let access = ServiceAccess::QUERY_CONFIG | ServiceAccess::DELETE;
+    let service = match manager.open_service(RECOVERY_SERVICE_NAME, access) {
         Ok(service) => service,
-        Err(error) if win32_code(&error) == Some(ERROR_SERVICE_DOES_NOT_EXIST) => return Ok(()),
+        Err(error) if win32_code(&error) == Some(ERROR_SERVICE_DOES_NOT_EXIST) => {
+            return Ok(Forget::Absent);
+        }
+        Err(error) if win32_code(&error) == Some(ERROR_SERVICE_MARKED_FOR_DELETE) => {
+            return Ok(Forget::Deleted);
+        }
         Err(error) => return Err(error.into()),
     };
+    let line = service
+        .query_config()?
+        .executable_path
+        .to_string_lossy()
+        .into_owned();
+    if !recovery_is_own(&line, me) {
+        return Ok(Forget::NotOwn(executable_from_command_line(&line)));
+    }
     match service.delete() {
-        Ok(()) => Ok(()),
-        Err(error) if win32_code(&error) == Some(ERROR_SERVICE_MARKED_FOR_DELETE) => Ok(()),
+        Ok(()) => Ok(Forget::Deleted),
+        Err(error) if win32_code(&error) == Some(ERROR_SERVICE_MARKED_FOR_DELETE) => {
+            Ok(Forget::Deleted)
+        }
         Err(error) => Err(error.into()),
     }
 }
@@ -435,6 +502,14 @@ pub fn ensure_running(timeout: Duration) -> Result<(), ServiceError> {
         }
         std::thread::sleep(STATE_POLL);
     }
+}
+
+/// Création refusée : le service existe encore, ou attend sa suppression.
+fn still_registered(error: &windows_service::Error) -> bool {
+    matches!(
+        win32_code(error),
+        Some(ERROR_SERVICE_EXISTS | ERROR_SERVICE_MARKED_FOR_DELETE)
+    )
 }
 
 fn win32_code(error: &windows_service::Error) -> Option<i32> {

@@ -24,9 +24,9 @@ use std::time::Duration;
 
 #[cfg(windows)]
 pub use native::{
-    ServiceError, arm_recovery, disarm_recovery, ensure_running, executable, forget_recovery,
-    install, is_installed, restart, run_dispatcher, run_recovery_dispatcher, set_executable, start,
-    start_recovery, uninstall,
+    ServiceError, arm_recovery, clear_recovery, disarm_recovery, ensure_running, executable,
+    forget_recovery, install, is_installed, restart, run_dispatcher, run_recovery_dispatcher,
+    set_executable, start, start_recovery, uninstall,
 };
 
 /// Nom du service (clé du registre, `sc query rmm-agent`).
@@ -132,6 +132,46 @@ pub fn executable_from_command_line(line: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(&line[..end])
 }
 
+/// Issue du désenregistrement du gardien par lui-même (`forget_recovery`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Forget {
+    /// Service supprimé (effectif à la fin du processus), ou déjà marqué pour suppression.
+    Deleted,
+    /// Plus de service gardien enregistré.
+    Absent,
+    /// Le service gardien désigne un autre binaire : c'est le gardien d'une mise à jour plus
+    /// récente, armé après ce processus. Il n'est pas touché.
+    NotOwn(std::path::PathBuf),
+}
+
+impl Forget {
+    /// Sortie du gardien après le désenregistrement. Un gardien périmé (service réarmé sur un
+    /// autre binaire) sort **en erreur** : un arrêt propre ne déclencherait aucune relance et
+    /// laisserait arrêté le gardien plus récent ; en erreur, le SCM relance le service, donc le
+    /// binaire qu'il désigne désormais.
+    pub fn exit(self) -> Result<(), String> {
+        match self {
+            Self::Deleted | Self::Absent => Ok(()),
+            Self::NotOwn(binary) => {
+                let reason = format!(
+                    "gardien réarmé depuis sur {} : service non désenregistré, relance laissée au \
+                     gestionnaire de services",
+                    binary.display()
+                );
+                tracing::warn!(%reason, "gardien du retour arrière périmé");
+                Err(reason)
+            }
+        }
+    }
+}
+
+/// Le gardien enregistré avec la ligne `command_line` (`BINARY_PATH_NAME`) est-il celui du
+/// binaire `me` (le processus qui veut se désenregistrer) ? Un gardien resté d'une mise à jour
+/// précédente tourne sur un autre binaire que celui que désigne le gardien réarmé depuis.
+pub fn recovery_is_own(command_line: &str, me: &std::path::Path) -> bool {
+    crate::update::same_path(&executable_from_command_line(command_line), me)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -197,6 +237,33 @@ mod tests {
         assert_ne!(RECOVERY_ARGUMENT, SERVICE_ARGUMENT);
         assert!(!RECOVERY_ARGUMENT.contains(' '));
         assert!(CONTROL_TIMEOUT >= Duration::from_secs(30));
+    }
+
+    #[test]
+    fn un_gardien_perime_ne_reconnait_pas_le_service_d_un_gardien_plus_recent() {
+        let stale = std::path::Path::new(r"C:\Program Files\rmm\rmm-agent.exe");
+        let newer = r#""C:\Program Files\rmm\rmm-agent-0.2.0.exe" recover"#;
+        let own = r#""C:\Program Files\rmm\rmm-agent.exe" recover"#;
+        assert!(!recovery_is_own(newer, stale));
+        assert!(recovery_is_own(own, stale));
+        // Casse ignorée, comme NTFS ; ligne historique sans guillemets.
+        assert!(recovery_is_own(
+            r"C:\PROGRAM FILES\RMM\RMM-AGENT.EXE recover",
+            std::path::Path::new(r"c:\program files\rmm\rmm-agent.exe")
+        ));
+        assert!(!recovery_is_own("", stale));
+    }
+
+    #[test]
+    fn un_gardien_perime_sort_en_erreur_pour_que_le_scm_relance_le_plus_recent() {
+        assert_eq!(Forget::Deleted.exit(), Ok(()));
+        assert_eq!(Forget::Absent.exit(), Ok(()));
+        let newer = std::path::PathBuf::from(r"C:\rmm\rmm-agent-0.2.0.exe");
+        assert!(
+            Forget::NotOwn(newer)
+                .exit()
+                .is_err_and(|reason| reason.contains("rmm-agent-0.2.0.exe"))
+        );
     }
 
     #[test]

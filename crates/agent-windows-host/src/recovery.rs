@@ -54,7 +54,7 @@ pub fn run(stop: StopSignal) -> Result<(), String> {
         .enable_all()
         .build()
         .map_err(|error| format!("démarrage du moteur asynchrone impossible : {error}"))?;
-    let end = runtime.block_on(async move {
+    let (end, running) = runtime.block_on(async move {
         let config_path = config::default_config_path();
         if let Some(dir) = config_path.parent() {
             ensure_private_dir(dir).map_err(|error| error.to_string())?;
@@ -65,7 +65,7 @@ pub fn run(stop: StopSignal) -> Result<(), String> {
         let ops: Arc<dyn FsOps> = Arc::new(RealFs);
         let store = JournalStore::new(&config.state_dir(), ops);
         let switch = WindowsSwitch::new(running.clone());
-        let scm = ScmGuard(ImageSwitch::new(running, ScmImage));
+        let scm = ScmGuard(ImageSwitch::new(running.clone(), ScmImage));
         let shutdown = CancellationToken::new();
         let token = shutdown.clone();
         std::thread::spawn(move || {
@@ -73,17 +73,23 @@ pub fn run(stop: StopSignal) -> Result<(), String> {
             tracing::info!("arrêt du gardien demandé par le gestionnaire de services");
             token.cancel();
         });
-        Ok::<_, String>(guard::watch(&store, &switch, &scm, &shutdown).await)
+        let end = guard::watch(&store, &switch, &scm, &shutdown).await;
+        Ok::<_, String>((end, running))
     })?;
     tracing::info!(?end, "gardien du retour arrière : fin");
-    if end.is_final() {
-        // Travail fini : le gardien se désenregistre (effectif à la fin du processus).
-        if let Err(error) = service::forget_recovery() {
-            tracing::warn!(%error, "gardien du retour arrière non désenregistré");
-        }
+    if !end.is_final() {
+        return match end {
+            GuardEnd::Failed(reason) => Err(reason),
+            _ => Ok(()),
+        };
     }
-    match end {
-        GuardEnd::Failed(reason) => Err(reason),
-        _ => Ok(()),
+    // Travail fini : le gardien se désenregistre (effectif à la fin du processus), sauf si le
+    // service a été réarmé depuis pour une mise à jour plus récente.
+    match service::forget_recovery(&running) {
+        Ok(forget) => forget.exit(),
+        Err(error) => {
+            tracing::warn!(%error, "gardien du retour arrière non désenregistré");
+            Ok(())
+        }
     }
 }

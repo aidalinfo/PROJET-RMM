@@ -49,7 +49,7 @@ impl ImageStore for ScmImage {
     }
 
     fn disarm_guard(&self) -> io::Result<()> {
-        service::disarm_recovery().map_err(io::Error::other)
+        service::clear_recovery().map_err(io::Error::other)
     }
 }
 
