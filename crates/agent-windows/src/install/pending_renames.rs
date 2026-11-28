@@ -18,10 +18,11 @@
 //! **Format.** `REG_MULTI_SZ` lu par paires source/destination : chaînes UTF-16 terminées par un
 //! zéro, liste terminée par une chaîne vide. Une destination **vide** demande la suppression de la
 //! source ; une destination préfixée par `!` demande un renommage qui remplace la cible. Les chemins
-//! sont des chemins NT (`\??\C:\…`). Comme une suppression s'écrit avec une chaîne vide, la liste ne
-//! se découpe pas en ignorant les chaînes vides (comme `wide::split_multi`) : elle se lit
-//! position par position, et la première **source** vide la termine. Les chaînes sont gardées en
-//! UTF-16 brut : une entrée d'un autre logiciel est réécrite à l'identique, même invalide.
+//! sont des chemins NT (`\??\C:\…`) ; Windows 11 fait précéder la source d'un marqueur `*1`
+//! (`*1\??\C:\…`, constaté sur la build 26300), ignoré à la comparaison. Comme une suppression
+//! s'écrit avec une chaîne vide, la liste ne se découpe pas en ignorant les chaînes vides (comme
+//! `wide::split_multi`) : elle se lit position par position, et la première **source** vide la
+//! termine. Les chaînes sont gardées en UTF-16 brut : une entrée d'un autre logiciel est réécrite à l'identique, même invalide.
 
 /// Valeurs du gestionnaire de session (`HKLM\SYSTEM\CurrentControlSet\Control\Session Manager`)
 /// appliquées au démarrage, dans cet ordre. `MoveFileExW` écrit dans la première ; la seconde existe
@@ -110,7 +111,7 @@ pub struct Filtered {
 
 /// Retire les **suppressions** dont la source est `install_dir` lui-même ou un chemin sous lui ;
 /// garde tout le reste à l'identique : renommages (même vers ou depuis le dossier), suppressions
-/// ailleurs, entrées des autres logiciels. Comparaison insensible à la casse, préfixes `\??\` et
+/// ailleurs, entrées des autres logiciels. Comparaison insensible à la casse, marqueur `*<chiffres>` de Windows 11 et préfixes `\??\` et
 /// `\\?\` ignorés, `/` lu comme `\`.
 pub fn without_deletions_under(operations: Vec<PendingOperation>, install_dir: &str) -> Filtered {
     let dir = normalize(install_dir);
@@ -127,6 +128,13 @@ pub fn without_deletions_under(operations: Vec<PendingOperation>, install_dir: &
 }
 
 fn normalize(path: &str) -> String {
+    // Windows 11 (constaté sur la build 26300, VM de recette ARM64) écrit les sources de
+    // `MoveFileExW` précédées d'un marqueur `*<chiffres>` (`*1\??\C:\…`), que la documentation
+    // de l'API ne décrit pas : on l'ignore à la comparaison, l'entrée gardée reste intacte.
+    let path = path
+        .strip_prefix('*')
+        .map(|rest| rest.trim_start_matches(|c: char| c.is_ascii_digit()))
+        .unwrap_or(path);
     let slashes = path.replace('/', "\\");
     let path = slashes
         .strip_prefix(r"\??\")
@@ -279,6 +287,38 @@ mod tests {
             dir_with_separator,
         );
         assert_eq!(again.removed.len(), 1);
+    }
+
+    #[test]
+    fn le_marqueur_de_windows_11_devant_la_source_est_ignore() {
+        // Valeur relevée sur la VM Windows 11 après `uninstall` lancé depuis le binaire installé.
+        let units = raw(&[
+            r"*1\??\C:\Users\rmmadmin\rec\foreign.tmp",
+            "",
+            r"*1\??\C:\Program Files\rmm\rmm-agent.exe",
+            "",
+            r"*1\??\C:\Program Files\rmm",
+            "",
+        ]);
+        let filtered = without_deletions_under(parse(&units).expect("bien formée"), DIR);
+        assert_eq!(
+            filtered.kept,
+            vec![op(r"*1\??\C:\Users\rmmadmin\rec\foreign.tmp", "")]
+        );
+        assert_eq!(filtered.removed.len(), 2);
+        assert_eq!(
+            encode(&filtered.kept),
+            raw(&[r"*1\??\C:\Users\rmmadmin\rec\foreign.tmp", ""])
+        );
+        // Autres chiffres, et marqueur seul devant un chemin DOS.
+        let filtered = without_deletions_under(
+            vec![
+                op(r"*12\??\C:\Program Files\rmm\rmm-agent.exe", ""),
+                op(r"*C:\Program Files\rmm", ""),
+            ],
+            DIR,
+        );
+        assert!(filtered.kept.is_empty(), "{:?}", filtered.kept);
     }
 
     #[test]
