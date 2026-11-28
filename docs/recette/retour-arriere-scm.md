@@ -3,7 +3,10 @@
 - **Statut** : **jouée le 2026-11-28** sur la VM ARM64, en aarch64 et en x86_64 émulé (voir « Résultats ») :
   les quatre cas passent sur les deux architectures ; **deux défauts** et des écarts de la procédure
   consignés, tous deux corrigés et **vérifiés sur VM** (le n° 1 par une 2e passe après `355a3eb`).
-  Reste à rejouer sur une machine x86_64 réelle.
+  Une **3e passe** après `57a189f` a exécuté le code SCM natif du désarmement d'un gardien resté
+  d'une mise à jour précédente (faux gardien arrêté, démarré, bloqué au démarrage, au-delà du délai) :
+  désarmé avant l'armement, ou bascule refusée proprement. Reste à rejouer sur une machine x86_64
+  réelle.
 - **Mécanisme** : [ADR 0007](../adr/0007-auto-mise-a-jour.md), « Gardien du retour arrière (Windows) »
 - **Poste visé** : VM Windows 11 ARM64 (même VM que le [lot 0](lot0-vm-windows-arm64.md)), joué deux
   fois : binaire **aarch64** natif, puis binaire **x86_64** sous l'émulation x64 de Windows 11 ARM
@@ -215,6 +218,19 @@ au cas A.
   `previous` par `C:\Windows\System32\cmd.exe` → le gardien écrit « état douteux, rien n'est touché »
   et sort ; le service reste sur le binaire de recette (remettre la machine en état : `uninstall`,
   réinstaller N).
+- **Gardien resté d'une mise à jour précédente** (correctif `57a189f`) : **après** l'installation de
+  N (`install` et `uninstall` désarment tout gardien), enregistrer à la main un faux
+  `rmm-agent-recovery` (`sc.exe create rmm-agent-recovery binPath= "\"C:\Program Files\rmm\rmm-agent.exe\" recover" start= auto obj= LocalSystem`,
+  invite `cmd` administrateur ; depuis PowerShell 5.1, écrire l'argument `'\"<chemin>\" recover'`), le
+  laisser arrêté, puis lancer un cas A → `agent.log` montre « gardien du retour arrière désarmé »
+  **avant** « gardien du retour arrière enregistré » (7045 sous le nom « Agent RMM (retour
+  arrière) »), puis le cas A se déroule normalement. Pour un faux gardien **non arrêté** :
+  `binPath= "C:\Windows\System32\PING.EXE -n 600 127.0.0.1"`, `sc start` juste avant la campagne
+  (il reste `START_PENDING` jusqu'à l'abandon du SCM, 30 s) → bascule retardée jusqu'à cet abandon ;
+  avec `ServicesPipeTimeout` (`HKLM\SYSTEM\CurrentControlSet\Control`) porté à 120000 et un
+  redémarrage, il dépasse le délai de 30 s → cible `rejected`, « le service rmm-agent-recovery ne
+  s'est pas arrêté dans le délai », service principal inchangé (retirer ensuite la valeur, supprimer
+  le faux service et redémarrer). Résultats : « 3e passe ».
 
 ## Résultats
 
@@ -418,3 +434,96 @@ Constats :
 `online` en `0.1.0` / `aarch64` dans la console, pas de valeur `Environment`, gardien absent (1060),
 ni `update.json` ni suppression différée en attente ; versions `V` retirées (`retired_at`
 16:15:07Z).
+
+### 3e passe (après `57a189f`) : désarmement d'un gardien resté d'une mise à jour précédente
+
+Objet : exécuter pour la première fois sur Windows le code SCM natif du correctif `57a189f`
+(« tout gardien resté d'une mise à jour précédente est désarmé avant d'armer le nouveau », ADR 0007,
+« Armement » et « Fin ») : `clear_recovery` (arrêt, suppression, attente de la disparition du service),
+`arm_recovery` en création seule, `start_recovery` qui refuse 1056, `forget_recovery(me)` qui ne
+supprime que son propre service ; vérifier en même temps que les cas A et C n'ont pas régressé.
+
+- **Date** : 2026-11-28, de 19:04 à 19:30 (heure locale de la VM, UTC+1). Même poste, même machine
+  `53a2aaad-b020-41eb-961c-ed2c01d2498a` (identité gardée à chaque réinstallation).
+- **Constructions** (Sève, `workflow_dispatch` sur `main` `0fc9f65`, descendant de `57a189f`) : agent
+  livré `r_r3ahcl8ghbeucgdm`, agent de recette `r_u8c4gd6wakzeahiq` (~15 min chacun, en parallèle).
+- **Serveur** : pile `deploy/compose` locale inchangée depuis la 2e passe (`rmm-*:6d4445d39ac2`,
+  contient `355a3eb`).
+- **Version N** : `0.1.0`, sha256 aarch64 `da429b1f…cfcc7cec`, x86_64 `dc489d15…c7a5b2d8` (manifeste
+  et recalcul identiques).
+- **Version de recette `V`** : `0.1.1-recette.20261128175710`, sha256 aarch64 `765d17b1…01856e31`,
+  x86_64 `61752f88…5b663256`, identiques à l'empreinte calculée par le serveur à la publication
+  (releases `79c365cf…` et `6fb7e60e…`, **retirées** après la recette, `retired_at` 18:29:19Z).
+- **Mesures** : comme en 2e passe (journal de `rmm-server` et `agent*.log` en UTC, relevés toutes les
+  ~5 s de la campagne, de la machine et de `obs.ps1`) ; pour le faux gardien, relevé de son état
+  toutes les 0,5 s sur la VM. Le relevé serveur réutilise un même jeton (renouvelé sur 401) : aucun
+  429 dans cette passe.
+- **Faux gardien** : le scénario de la revue (gardien d'une confirmation précédente qui ne s'est pas
+  laissé désarmer) ne se provoque pas sans modifier le code. Il est simulé en enregistrant à la main
+  un service `rmm-agent-recovery` **après** l'installation de l'agent (`install` et `uninstall`
+  désarment tout gardien, et l'agent le fait aussi à son démarrage sans journal) :
+  `sc.exe create rmm-agent-recovery binPath= "\"<binaire>\" recover" start= auto obj= LocalSystem`
+  (`rec\fake.ps1`), puis, selon le cas, démarré ou non.
+
+| Cas | Campagne | Préparation | Chronologie (UTC sauf mention) | Résultat |
+|---|---|---|---|---|
+| A aarch64 (`exit`) | `4868d4b0` | N installé, aucun gardien (1060) | envoi 18:06:42.47 ; essai 18:06:51.26 (`on_probation: true`) ; gardien **enregistré** 18:06:51.68 (7045), **aucune ligne de désarmement** ; bascule 18:06:51.70 ; `V` lancé par le SCM et sorti 18:06:56.95 (7000 + 7009, seul 7031 : celui de l'ancien agent) ; cible `verified`, campagne `running`, `agent_version` = 0.1.0 de 18:06:46 à 18:09:47 (40 relevés) ; restauration 18:09:52.53 (**180,8 s**) ; ancien agent connecté 18:09:52.66 ; `rolled_back` 18:09:52.66 ; campagne **`stopped`** 18:09:52.67 (seuil) | **OK**, identique à la 2e passe ; gardien 1060, `update.json` absent, `rmm-agent.exe` seul |
+| C aarch64 (succès) | `76ef822e` | sans `Environment` | envoi 18:11:02.47 ; essai 18:11:08.68 ; enregistré 18:11:09.11 ; bascule 18:11:09.15 ; `V` relancé par le SCM à 30 s (2ᵉ échec du compteur) et connecté `on_probation: false` 18:11:39.23 ; gardien arrêté (`Interrupted`) 18:11:39.23 ; **« gardien du retour arrière désarmé » 18:11:39.74** puis « mise à jour confirmée » 18:11:39.74 ; **`succeeded` / `completed` 18:11:42.49** | **OK** : succès 40,0 s après l'envoi, 3,3 s après la connexion du service relancé ; `rmm-agent-V.exe` seul (ancien supprimé après la disparition du gardien), `qfailure` intact |
+| 4a — faux gardien **démarré**, machine en `V` | — | après C : faux gardien `"C:\Program Files\rmm\rmm-agent-V.exe" recover`, démarré (`sc start` → `RUNNING`, PID 1656) à 18:12:17 | `agent-recovery.log` 18:12:17.643 : « surveillance du nouvel agent », « aucune bascule en cours, rien à faire », `end=NothingToDo` ; service **disparu (1060) au premier relevé**, 0,7 s après ; aucun 7031/7034 ; agent `V` intact | **OK** : faits — `NothingToDo` à 18:12:17.643, service 1060 au relevé suivant, aucun 7031/7034, agent `V` intact ; la branche `Deleted` de `forget_recovery(me)` ne journalise rien : le gardien sans journal finit aussitôt et a supprimé son propre service (aucun autre acteur ne l'a fait). Un gardien démarré sans bascule en cours ne reste donc pas : il ne peut pas être « resté vivant » au moment d'une nouvelle bascule dans ce scénario |
+| 4b — faux gardien **arrêté**, puis A | `f47c6b37` | N réinstallé (1060), puis faux gardien `"C:\Program Files\rmm\rmm-agent.exe" recover`, `AUTO_START`, `LocalSystem`, `STOPPED` (7045 « rmm-agent-recovery » à 18:12:49) ; `exit` | envoi 18:12:52.50 ; essai 18:12:53.43 ; **« gardien du retour arrière désarmé » 18:12:53.846**, « enregistré » 18:12:53.847, **7045 « Agent RMM (retour arrière) »** (notre nom d'affichage : service **créé**, pas reconfiguré) ; bascule 18:12:53.87 ; `V` sorti 18:12:59.11 (7000 + 7009) ; cible `verified` jusqu'au retour arrière (38 relevés) ; restauration 18:15:54.69 (**180,8 s**) ; `rolled_back` 18:15:54.80 ; campagne `stopped` | **OK** : gardien resté désarmé (0,4 s) **avant** l'armement ; le gardien qui surveille est bien celui de la nouvelle bascule et restaure ; nettoyage complet |
+| 4c — faux gardien à image étrangère, puis C | `43bcdd79` | faux gardien `powershell.exe -NoProfile -Command Start-Sleep 600` démarré juste avant la campagne ; **le SCM l'a déclaré en échec aussitôt** (7000 + 7009 à la même seconde, `STOPPED`), cause non étudiée | envoi 18:16:32.55 ; essai 18:16:32.86 ; « désarmé » 18:16:33.272, « enregistré » 18:16:33.273 ; bascule 18:16:33.30 ; `V` relancé à 30 s, connecté 18:17:03.39 ; gardien `Interrupted` 18:17:03.39, « désarmé » 18:17:03.90 ; `succeeded` 18:17:12.56 | **OK** : un service `rmm-agent-recovery` étranger à l'agent (arrêté) est désarmé de même ; mais ce n'est pas le gardien « non arrêté » visé (voir 4d) |
+| 4d — faux gardien **non arrêté** (`START_PENDING`), puis A | `bc99e8a3` | N réinstallé ; faux gardien `PING.EXE -n 600 127.0.0.1`, démarré à 18:18:11 : reste `START_PENDING` (n'appelle jamais `StartServiceCtrlDispatcher`, n'accepte pas l'arrêt) jusqu'à l'abandon du SCM à 30 s ; `exit` | envoi 18:18:12.58 ; essai 18:18:12.87, candidat terminé vers 18:18:13.3 ; **bascule en attente** : le faux gardien reste `START_PENDING` ; le SCM l'abandonne à 18:18:40 (7009 + 7000) ; **« désarmé » 18:18:40.961** (~27,6 s d'attente), « enregistré » 18:18:40.962 (7045), bascule 18:18:40.98 ; `V` sorti 18:18:46.03 ; cible `verified` jusqu'au retour arrière (45 relevés) ; restauration 18:21:41.87 (**180,9 s**) ; `rolled_back` 18:21:42.03 ; campagne `stopped` | **OK** : `clear_recovery` a demandé l'arrêt, **attendu l'arrêt effectif**, supprimé le service et attendu sa disparition avant d'armer ; la bascule est seulement retardée, jamais faite à côté d'un gardien vivant |
+| 4e — faux gardien non arrêté **au-delà du délai**, puis C | `3eb90265` | `ServicesPipeTimeout` = 120000 et redémarrage (le faux gardien reste ainsi `START_PENDING` 120 s, plus que les 30 s de `clear_recovery`) ; même faux gardien `PING.EXE`, démarré à 18:22:56 ; sans `Environment` | envoi 18:23:02.63 ; essai 18:23:03.14 ; journal `committed`, **service principal jamais changé** (`rmm-agent.exe` à chaque relevé), aucun gardien créé (pas de 7045) ; **18:23:33.73 « bascule impossible : l'ancien agent reste », raison « le service rmm-agent-recovery ne s'est pas arrêté dans le délai »** (≈ 30 s) ; abandon : nouvel essai de désarmement au mieux, 30 s, puis 18:24:03.89 « gardien du retour arrière non désenregistré » (avertissement) ; candidat supprimé, `update.json` effacé ; agent reconnecté 18:24:03.91 ; cible **`rejected`** (même raison) 18:24:04.23 ; campagne `stopped` (seuil) | **OK** : **renonciation propre**, aucune bascule sans gardien ; l'ancien agent reste en service. Le faux gardien reste enregistré (il ne s'est pas laissé arrêter) |
+| A x86_64 émulé (`exit`) | `51d26394` | N x86_64 installé (compteur du SCM remis à zéro) | envoi 18:25:42.64 ; essai 18:25:43.00 ; enregistré 18:25:43.41 (aucune ligne de désarmement) ; bascule 18:25:43.45 ; `V` sorti 18:25:48.51 (7000 + 7009) ; cible `verified` jusqu'au retour arrière (40 relevés) ; restauration 18:28:44.30 (**180,9 s**) ; `rolled_back` 18:28:45.16 ; campagne `stopped` | **OK**, identique à la 2e passe |
+
+Constats :
+
+- **Code SCM natif du correctif exécuté sur Windows**, sans erreur :
+  - `clear_recovery` **sans gardien** (A aarch64 et x86_64) : sans effet et **silencieux** — rien n'est
+    journalisé quand le service n'existe pas (`crates/agent-windows/src/service/native.rs:349`,
+    `clear_recovery` : retour immédiat si `stop_and_delete` rend `false`) ; la preuve du no-op est la
+    séquence inchangée (période d'essai → « enregistré » en 0,4 s → bascule), sans
+    `RecoveryStillRegistered` ni `RecoveryDeleteTimeout` ;
+  - `clear_recovery` **sur un gardien arrêté** (4b, 4c) : supprimé et disparu en moins de 0,5 s,
+    « gardien du retour arrière désarmé » ;
+  - `clear_recovery` **sur un service non arrêté** (4d) : arrêt attendu (27,6 s, jusqu'à l'abandon par
+    le SCM), puis suppression et disparition, puis armement ;
+  - `clear_recovery` **dont le délai est dépassé** (4e) : `StopTimeout`, bascule refusée, cible
+    `rejected` ;
+  - `clear_recovery` **sur le gardien en cours, à la confirmation** (C aarch64, 4c) : `finalize` passe
+    désormais par lui (`update/native.rs`) ; le message de confirmation est devenu « gardien du retour
+    arrière désarmé » (2e passe : « désenregistré ») ; arrêt (`Interrupted`), suppression et
+    disparition en 0,5 s, puis suppression de l'ancien binaire ;
+  - `arm_recovery` en **création seule**, chemin « création réussie » : 7045 à chaque armement, y
+    compris après un faux gardien (4b, 4d : nom d'affichage « Agent RMM (retour arrière) », le faux
+    portait le nom court) ;
+  - `start_recovery`, chemin nominal : à chaque bascule (A, C, 4b, 4c, 4d, x86_64), gardien `RUNNING`
+    au relevé suivant ;
+  - `forget_recovery(me)`, branche **service propre** : en 4a (`NothingToDo`, service supprimé) et à
+    chaque restauration (A, 4b, 4d, x86_64 : `Restored`, gardien 1060 ensuite).
+- **Non exercé sur Windows** (non reproductible sans modifier le code) : `start_recovery` qui refuse
+  1056 (`RecoveryAlreadyRunning`), `arm_recovery` qui refuse un service encore enregistré
+  (`RecoveryStillRegistered` : `clear_recovery` le précède et réussit ou fait renoncer avant), et la
+  branche `NotOwn` de `forget_recovery` (gardien périmé qui sort en erreur). Il faudrait qu'un gardien reste vivant **après** `clear_recovery`, ou qu'un gardien
+  vivant voie son service réarmé sur un autre binaire : `clear_recovery` attend justement l'arrêt et
+  la disparition (4d, 4e), et un gardien démarré sans bascule en cours se termine aussitôt (4a). Ces
+  deux branches ne restent couvertes que par les tests unitaires (registre simulé,
+  `recovery_is_own`).
+- **Renonciation (4e) : l'agent reste hors ligne ~61 s** (18:23:02.70 → 18:24:03.91) : 30 s
+  d'attente dans `commit`, puis 30 s de plus parce que l'abandon (`ImageSwitch::discard`,
+  `crates/agent-windows/src/update/mod.rs:224-230`) rappelle `disarm_quietly` (`:199-203`), donc
+  `clear_recovery`, sur le même service qui ne s'arrête pas. Sans conséquence sur la sûreté (la
+  bascule n'a pas eu lieu, l'ancien agent reprend) ; c'est une attente en double, pas un défaut.
+  Le gardien resté n'est pas retiré : l'agent réessaie à son prochain démarrage sans journal
+  (`discard_stale`) et à la mise à jour suivante.
+- Le délai entre la vérification du binaire et le début de l'essai varie de 0,1 s à 8,6 s (8,6 s en A
+  aarch64, 5,9 s en C ; 0,1 à 0,9 s dans les autres cas) : en 2e passe, l'écart de 8,8 s observé en x86_64
+  n'était donc pas propre à l'émulation. Cause non étudiée, sans effet sur la recette.
+- Compteur du SCM : relance de `V` à 5 s (A), 30 s (C) ; remis à zéro par chaque réinstallation.
+- Non joué dans cette passe : B, D, désinstallation pendant la surveillance, journal altéré (inchangés
+  côté agent).
+
+État final de la VM (19:30) : agent N aarch64 (`da429b1f…`) réinstallé, service `RUNNING`, machine
+`online` en `0.1.0` / `aarch64` dans la console, pas de valeur `Environment`, gardien absent (1060),
+aucun faux service, `ServicesPipeTimeout` retiré (valeur absente à l'origine) et VM redémarrée,
+ni `update.json` ni suppression différée en attente ; versions `V` retirées.

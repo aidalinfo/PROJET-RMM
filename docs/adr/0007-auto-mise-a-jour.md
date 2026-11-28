@@ -330,3 +330,17 @@ unitaires du champ (`crates/protocol/src/handshake.rs`) et de la première écri
   en cas de succès, `succeeded` au passage du planificateur qui suit la connexion du service relancé
   sur `rmm-agent-<version>.exe` (9 s après elle, 70 s après l'envoi). Reste non vérifié sur VM : la
   fin en `failed` au bout de `lost_after` quand l'ancien agent ne rapporte rien (journal altéré).
+- Le désarmement d'un gardien resté d'une mise à jour précédente (correctif du 2026-11-28, `57a189f`)
+  est **exécuté sur VM** le 2026-11-28 (`docs/recette/retour-arriere-scm.md`, « 3e passe », N et
+  version de recette construits sur `0fc9f65`, aarch64, cas A aussi en x86_64 émulé), avec un faux
+  service `rmm-agent-recovery` enregistré à la main : `clear_recovery` sans gardien (sans effet,
+  silencieux), sur un gardien arrêté (désarmé en moins de 0,5 s, puis gardien **créé** et retour
+  arrière en 180,8 s), sur un service bloqué en `START_PENDING` (arrêt effectif attendu, bascule
+  retardée de ~28 s, puis cas A normal), au-delà du délai (`ServicesPipeTimeout` porté à 120 s :
+  bascule refusée, cible `rejected`, service principal inchangé) et à la confirmation (gardien en
+  cours arrêté, supprimé et disparu en 0,5 s) ; `forget_recovery(me)` sur son propre service (gardien
+  démarré sans bascule en cours : `NothingToDo`, service supprimé ; gardien qui restaure). Restent
+  **non exercés sur Windows** (non reproductibles sans modifier le code) : le refus de
+  `ERROR_SERVICE_ALREADY_RUNNING` par `start_recovery`, celui d'un service encore enregistré par
+  `arm_recovery` (`RecoveryStillRegistered`) et la branche `NotOwn` de `forget_recovery`
+  (gardien périmé qui sort en erreur), couverts seulement par les tests unitaires.
