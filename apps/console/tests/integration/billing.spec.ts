@@ -11,7 +11,7 @@
 // configuration Stripe, aucune route.
 import { randomBytes } from 'node:crypto'
 
-import pg from 'pg'
+import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { createMemoryAuditSink } from '../../server/lib/audit'
@@ -19,6 +19,7 @@ import { createAuth, type Auth } from '../../server/lib/auth'
 import { authorizeBillingReference, claimStripeEvent, markStripeEventProcessed } from '../../server/lib/billing'
 import type { BillingPlan } from '../../server/lib/config'
 import { createMemoryMailer } from '../../server/lib/mailer'
+import { createPool } from '../../server/lib/db'
 import { migrate } from '../../server/scripts/migrate'
 import { createFakeStripe, signStripePayload, stripeEvent } from './fake-stripe'
 import { BASE_URL, Client } from './helpers'
@@ -98,7 +99,7 @@ async function waitFor(check: () => Promise<boolean>, timeoutMs = 3000): Promise
 beforeAll(async () => {
   const url = process.env.DATABASE_URL as string
   await migrate(url)
-  pool = new pg.Pool({ connectionString: url, max: 4 })
+  pool = createPool(url, 4)
   const config = { baseUrl: BASE_URL, secret: randomBytes(32).toString('base64url'), jwtIssuer: BASE_URL, jwtAudience: 'rmm-server', production: false }
   auth = createAuth({ config, pool, mailer: createMemoryMailer(), audit, billing: { stripeClient: fake.client, webhookSecret: WEBHOOK_SECRET, plans: PLANS } })
   plainAuth = createAuth({ config, pool, mailer: createMemoryMailer(), audit: createMemoryAuditSink() })

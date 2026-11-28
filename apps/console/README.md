@@ -26,7 +26,7 @@ langue), Utilisateurs (membres, invitations, rôles, retrait), Paramètres › P
 
 | Variable | Rôle |
 |---|---|
-| `DATABASE_URL` | PostgreSQL. Better Auth crée ses tables dans `public` (`pnpm db:migrate`). |
+| `DATABASE_URL` | PostgreSQL. Better Auth crée ses tables dans le schéma `auth` (`pnpm db:migrate`), fixé par `server/lib/db.ts` (`search_path` de chaque connexion) ; une instance ancienne dont les tables sont dans `public` ou `rmm` les voit déplacées dans `auth`. |
 | `BETTER_AUTH_URL` | URL publique de la console (origine des liens des courriels). |
 | `BETTER_AUTH_SECRET` | Secret de Better Auth, 32 caractères au moins. Jamais dans le dépôt. |
 | `RMM_JWT_ISSUER`, `RMM_JWT_AUDIENCE` | `iss` et `aud` du jeton (défauts : `BETTER_AUTH_URL`, `rmm-server`). |
@@ -41,7 +41,7 @@ Créer une organisation est réservé aux **administrateurs de l'instance** (rô
 ## Scripts
 
 ```bash
-pnpm db:migrate        # schéma Better Auth (idempotent, rôle non superutilisateur suffisant)
+pnpm db:migrate        # schéma auth de Better Auth (idempotent, rôle non superutilisateur propriétaire de la base suffisant)
 pnpm db:seed           # amorçage de DÉVELOPPEMENT (refusé si NODE_ENV=production)
 pnpm cli <commande>    # CLI d'amorçage et d'administration (lot 7) : bootstrap, admin, org, enrollment, ip-allowlist
 pnpm dev               # serveur de développement (port $PORT, 3000 par défaut)

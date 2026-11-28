@@ -84,7 +84,7 @@ services:
       rmm:
         ipv4_address: ${RMM_NETWORK_PREFIX:-172.30.0}.30
 
-  # Migration Better Auth (tables du schéma `public`) : commande explicite de l'image, lancée une fois
+  # Migration Better Auth (tables du schéma `auth`, fixé par la console) : commande explicite de l'image, lancée une fois
   # avant la console à chaque `docker compose up` (idempotente), jamais cachée dans son démarrage.
   console-migrate:
     image: ${RMM_CONSOLE_IMAGE:-rmm-console:local}

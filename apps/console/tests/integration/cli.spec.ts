@@ -9,7 +9,7 @@ import { chmodSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import pg from 'pg'
+import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { createMemoryAuditSink } from '../../server/lib/audit'
@@ -17,6 +17,7 @@ import { createAuth, type Auth } from '../../server/lib/auth'
 import { runCli } from '../../server/lib/cli/main'
 import { createMemoryMailer } from '../../server/lib/mailer'
 import { createRmmOrgIpAllowlist } from '../../server/lib/rmm-schema'
+import { createPool } from '../../server/lib/db'
 import { migrate } from '../../server/scripts/migrate'
 import { BASE_URL, Client } from './helpers'
 import { applyRmmMigrations } from './rmm-migrations'
@@ -126,7 +127,7 @@ organizations:
 beforeAll(async () => {
   const url = process.env.DATABASE_URL as string
   await migrate(url)
-  pool = new pg.Pool({ connectionString: url, max: 4 })
+  pool = createPool(url, 4)
   await applyRmmMigrations(pool)
   auth = createAuth({
     config: { baseUrl: BASE_URL, secret: SECRET, jwtIssuer: BASE_URL, jwtAudience: 'rmm-server', production: false },

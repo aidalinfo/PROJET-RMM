@@ -9,13 +9,14 @@
 
 import { parseArgs } from 'node:util'
 
-import pg from 'pg'
+import type pg from 'pg'
 
 import { isOrgRole } from '../../../shared/access'
 import { createMemoryAuditSink } from '../audit'
 import { createAuth, type Auth } from '../auth'
 import { createBillingRuntime } from '../billing'
 import { ConfigError, loadConfig } from '../config'
+import { createPool } from '../db'
 import { createMemoryMailer } from '../mailer'
 import { CONSENT_MODES, ConfigFileError, loadBootstrapSpec, parseEmail, parseSlug, type ConsentMode, type UserSpec } from './bootstrap-config'
 import {
@@ -202,7 +203,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     const databaseUrl = io.env.DATABASE_URL?.trim()
     if (!databaseUrl) throw new UsageError("variable d'environnement DATABASE_URL manquante")
     if (extra.length) throw new UsageError(`argument inattendu : ${extra.join(' ')}`)
-    const activePool = new pg.Pool({ connectionString: databaseUrl, max: 2 })
+    const activePool = createPool(databaseUrl, 2)
     pool = activePool
 
     const ctx: CliContext = {

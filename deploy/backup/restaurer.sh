@@ -329,7 +329,7 @@ restore_packages "$packages_volume"
 log "5. base PostgreSQL"
 dc up -d --wait db > /dev/null || die "$EXIT_ERROR" "démarrage de db en échec"
 tables=$(dc exec -T db psql --username=postgres --dbname=rmm -Atc \
-  "select count(*) from pg_tables where schemaname in ('public', 'rmm')" | tr -d '\r') \
+  "select count(*) from pg_tables where schemaname in ('public', 'rmm', 'auth')" | tr -d '\r') \
   || die "$EXIT_ERROR" "lecture de la base en échec"
 [ "$tables" = 0 ] || die "$EXIT_REFUSED" "la base rmm contient déjà $tables table(s) : volume db-data \
 non vierge. Rien n'est écrasé (docker compose down, docker volume rm ${project}_db-data, puis relancer)."

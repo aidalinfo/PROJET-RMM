@@ -137,6 +137,8 @@ après `down -v` et `rm .env` sur la même VM : code 0, agent reconnecté **13 s
   en même temps (§ 6). Constaté : `rmm`. Sans effet sur la sauvegarde (`pg_dump` de toute la base), mais
   la documentation ne peut pas nommer le schéma avec certitude. À confirmer par le responsable de la
   console.
+  **Confirmé et corrigé** (ADR 0013) : les tables Better Auth sont désormais dans le schéma `auth`, fixé
+  par la console ; `db:migrate` y déplace celles d'une instance existante (`public` ou `rmm`).
 - **C. `restaurer.sh --materiel-seul --essai`** pourrait prendre par défaut l'image `rmm-server` du
   manifeste au lieu de `rmm-server:local` (écart 10).
 

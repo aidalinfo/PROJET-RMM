@@ -2,13 +2,14 @@
 // droits (S10), cloisonnement (S7/C3 pour les membres), jeton de la couture (ADR 0002) et audit (S8).
 import { createPublicKey, randomBytes, verify } from 'node:crypto'
 
-import pg from 'pg'
+import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { createMemoryAuditSink } from '../../server/lib/audit'
 import { API_TOKEN_TTL_SECONDS, createAuth, type Auth } from '../../server/lib/auth'
 import { findPendingInvitation, listOrganizationMembers, NotAMemberError } from '../../server/lib/console-queries'
 import { createMemoryMailer } from '../../server/lib/mailer'
+import { createPool } from '../../server/lib/db'
 import { migrate } from '../../server/scripts/migrate'
 import { seed } from '../../server/scripts/seed'
 import { BASE_URL, Client, totp } from './helpers'
@@ -47,7 +48,7 @@ function lastAudit(action: string) {
 beforeAll(async () => {
   const url = process.env.DATABASE_URL as string
   await migrate(url)
-  pool = new pg.Pool({ connectionString: url, max: 4 })
+  pool = createPool(url, 4)
   auth = createAuth({
     config: { baseUrl: BASE_URL, secret: randomBytes(32).toString('base64url'), jwtIssuer: ISSUER, jwtAudience: AUDIENCE, production: false },
     pool,

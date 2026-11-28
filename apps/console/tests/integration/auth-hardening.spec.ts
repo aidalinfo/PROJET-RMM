@@ -4,12 +4,13 @@
 // - rôle global multiple (« user,admin », format du plugin admin) reconnu pour créer une organisation.
 import { randomBytes } from 'node:crypto'
 
-import pg from 'pg'
+import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { createMemoryAuditSink } from '../../server/lib/audit'
 import { buildAuthOptions, createAuth, RATE_LIMIT, type Auth } from '../../server/lib/auth'
 import { createMemoryMailer } from '../../server/lib/mailer'
+import { createPool } from '../../server/lib/db'
 import { migrate } from '../../server/scripts/migrate'
 import { BASE_URL, Client, uniqueTestIp } from './helpers'
 
@@ -34,7 +35,7 @@ async function ensureUser(key: string, role: string): Promise<string> {
 beforeAll(async () => {
   const url = process.env.DATABASE_URL as string
   await migrate(url)
-  pool = new pg.Pool({ connectionString: url, max: 4 })
+  pool = createPool(url, 4)
   auth = createAuth({ config, pool, mailer: createMemoryMailer(), audit: createMemoryAuditSink() })
   users.multi = await ensureUser('multi-roles', 'user,admin')
   users.plain = await ensureUser('simple', 'user')

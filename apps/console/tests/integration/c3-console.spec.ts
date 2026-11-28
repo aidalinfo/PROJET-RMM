@@ -15,7 +15,7 @@ import { relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { createApp, createRouter, toWebHandler } from 'h3'
-import pg from 'pg'
+import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { createMemoryAuditSink } from '../../server/lib/audit'
@@ -23,6 +23,7 @@ import { createAuth, type Auth } from '../../server/lib/auth'
 import type { BillingPlan } from '../../server/lib/config'
 import { createInvitationHandler, createMembersHandler } from '../../server/lib/console-handlers'
 import { createMemoryMailer } from '../../server/lib/mailer'
+import { createPool } from '../../server/lib/db'
 import { migrate } from '../../server/scripts/migrate'
 import { createFakeStripe } from './fake-stripe'
 import { BASE_URL, Client, type WebHandler } from './helpers'
@@ -110,7 +111,7 @@ async function stateOfB() {
 beforeAll(async () => {
   const url = process.env.DATABASE_URL as string
   await migrate(url)
-  pool = new pg.Pool({ connectionString: url, max: 4 })
+  pool = createPool(url, 4)
   // `/get-session` signe un JWT (en-tête `set-auth-jwt`) : une clé laissée par une autre suite, chiffrée
   // avec un autre secret, ferait échouer la signature.
   savedJwks = (await pool.query(`select * from "jwks"`)).rows

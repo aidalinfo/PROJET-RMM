@@ -1,11 +1,12 @@
 // Instance Better Auth du serveur Nitro, créée au premier usage (configuration lue dans l'environnement).
 
-import pg from 'pg'
+import type pg from 'pg'
 
 import { createLogAuditSink } from '../lib/audit'
 import { createAuth, type Auth } from '../lib/auth'
 import { createBillingRuntime } from '../lib/billing'
 import { loadConfig } from '../lib/config'
+import { createPool } from '../lib/db'
 import { createMailer } from '../lib/mailer'
 import { createRmmAuditSink, createRmmOrgIpAllowlist } from '../lib/rmm-schema'
 
@@ -13,7 +14,7 @@ let pool: pg.Pool | undefined
 let auth: Auth | undefined
 
 export function serverPool(): pg.Pool {
-  if (!pool) pool = new pg.Pool({ connectionString: loadConfig().databaseUrl, max: 10 })
+  if (!pool) pool = createPool(loadConfig().databaseUrl, 10)
   return pool
 }
 

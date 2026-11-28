@@ -5,11 +5,12 @@
 // de dev vient de RMM_SEED_PASSWORD (jamais en argument de ligne de commande, S11). Les identifiants
 // sont documentés dans apps/console/README.md.
 
-import pg from 'pg'
+import type pg from 'pg'
 
 import { createLogAuditSink } from '../lib/audit'
 import { createAuth, type Auth } from '../lib/auth'
 import { loadConfig } from '../lib/config'
+import { createPool } from '../lib/db'
 import { createMailer } from '../lib/mailer'
 import type { OrgRole } from '../../shared/access'
 
@@ -91,7 +92,7 @@ if (isMain) {
     process.exit(1)
   }
   const config = loadConfig()
-  const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 2 })
+  const pool = createPool(config.databaseUrl, 2)
   const auth = createAuth({ config, pool, mailer: createMailer({ from: config.mailFrom, smtp: null, production: false }), audit: createLogAuditSink() })
   seed(auth, pool, password)
     .then(() => console.info(`db:seed : ${SEED_USERS.length} comptes et ${SEED_ORGANIZATIONS.length} organisations prêts`))
