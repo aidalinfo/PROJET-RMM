@@ -210,6 +210,7 @@ pub fn agent_info(hostname: &str) -> AgentInfo {
         hostname: hostname.into(),
         os_version: "simulé".into(),
         capabilities: vec![AgentCapability::Inventory],
+        on_probation: false,
     }
 }
 
@@ -237,6 +238,18 @@ impl SimAgent {
         pin: [u8; 32],
         token: Option<&str>,
     ) -> Result<(WsStream, Accepted), ConnectError> {
+        self.connect_with(gateway_url, pin, token, agent_info(&self.hostname))
+            .await
+    }
+
+    /// Comme [`SimAgent::connect`], avec une annonce choisie (version, période d'essai…).
+    pub async fn connect_with(
+        &self,
+        gateway_url: &str,
+        pin: [u8; 32],
+        token: Option<&str>,
+        info: AgentInfo,
+    ) -> Result<(WsStream, Accepted), ConnectError> {
         let connector = PinnedConnector::new(pin, Duration::from_secs(10)).expect("connecteur");
         let (mut ws, seen) = connector.connect(gateway_url).await?;
         let params = HandshakeParams {
@@ -245,7 +258,7 @@ impl SimAgent {
             agent_key: &self.key,
             known_server_key: None,
             enrollment_token: token,
-            info: agent_info(&self.hostname),
+            info,
             timeout: Duration::from_secs(10),
         };
         let accepted = handshake::perform(&mut ws, params).await?;

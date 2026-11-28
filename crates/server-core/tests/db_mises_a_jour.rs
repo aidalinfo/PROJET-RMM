@@ -215,6 +215,105 @@ async fn un_retour_arriere_ne_reecrit_pas_le_succes_d_une_campagne_passee() {
     );
 }
 
+/// Défaut n° 1 de la recette du gardien : un succès constaté à tort (candidat antérieur au champ
+/// `on_probation`) clôt la campagne ; le retour arrière rapporté ensuite réécrit la cible et fait
+/// jouer le seuil comme s'il était arrivé à temps (campagne `stopped`, arrêt journalisé). Sous le
+/// seuil (100 %), la campagne reste close, décompte corrigé.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_retour_arriere_apres_la_cloture_fait_jouer_le_seuil() {
+    let db = database().await;
+    let org = random_org();
+    let scope = owner(&org);
+    let system = OrgScope::system_for(org.clone(), "test");
+    let group = group(&db, &scope, "Postes").await;
+    let start = OffsetDateTime::now_utc();
+
+    for (threshold, expected) in [
+        (None, CampaignStatus::Stopped),
+        (Some(100), CampaignStatus::Completed),
+    ] {
+        let hostname = format!("PC-TARDIF-{}", threshold.unwrap_or(0));
+        let agent = enrolled_machine(&db, &scope, &group, &hostname).await;
+        let machine = agent.machine.id;
+        let version = unique_version("9.5.0-tardif");
+        publish(&db, &scope, &version, [0xe5; 32]).await;
+        let campaign = db
+            .create_agent_update_campaign(
+                &scope,
+                NewCampaign {
+                    failure_threshold_percent: threshold,
+                    ..campaign_for(&version, machine, None)
+                },
+            )
+            .await
+            .expect("campagne");
+        claim(&db, &system, &campaign, machine, [0x08; 32], start).await;
+        db.set_machine_status(&system, machine, MachineStatus::Online, Some(&version))
+            .await
+            .expect("connexion d'essai tenue pour installée");
+        db.close_campaign_targets(&system, campaign.id, start, start - Duration::hours(1))
+            .await
+            .expect("clôture");
+        let closed = db
+            .evaluate_campaign(&system, campaign.id, start)
+            .await
+            .expect("évaluation");
+        assert_eq!(closed.status, CampaignStatus::Completed);
+
+        let late = UpdateStatus {
+            version: version.clone(),
+            state: UpdateState::RolledBack {
+                failed_version: version.clone(),
+                reason: None,
+            },
+        };
+        let later = start + Duration::minutes(3);
+        assert!(
+            db.record_agent_update_status(&agent.scope, machine, &late, later)
+                .await
+                .expect("retour arrière tardif")
+        );
+        let after = db
+            .get_agent_update_campaign(&scope, campaign.id)
+            .await
+            .expect("campagne");
+        assert_eq!(after.status, expected, "seuil {threshold:?}");
+        assert_eq!(after.counts.rolled_back, 1);
+        assert_eq!(after.counts.succeeded, 0);
+        assert_eq!(
+            target_status(&db, &scope, campaign.id).await,
+            UpdateTargetStatus::RolledBack
+        );
+        if expected == CampaignStatus::Stopped {
+            assert!(
+                after
+                    .stop_reason
+                    .as_deref()
+                    .is_some_and(|r| r.contains("tardivement")),
+                "{after:?}"
+            );
+        }
+        // Un second rapport du même retour ne change plus rien.
+        assert!(
+            !db.record_agent_update_status(&agent.scope, machine, &late, later)
+                .await
+                .expect("rapport répété")
+        );
+    }
+    let audit = db
+        .list_audit(&scope, PageRequest::first(50))
+        .await
+        .expect("audit");
+    let stops: Vec<_> = audit
+        .items
+        .iter()
+        .filter(|e| e.action == "agent_update.campaign.stop")
+        .collect();
+    assert_eq!(stops.len(), 1, "un seul arrêt journalisé");
+    assert_eq!(stops[0].details["late"], true);
+}
+
 /// Une machine hors ligne ne garde pas sa campagne ouverte : à l'échéance, la machine en attente
 /// et celle en vol sont closes `cancelled` (jeton effacé : plus de téléchargement) et la campagne
 /// passe `expired`, journalisée. Avant l'échéance, rien ne change.

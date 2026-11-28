@@ -68,6 +68,7 @@ async fn enrolled_machine(db: &Database, scope: &OrgScope, group: &MachineGroup)
         hostname: "PC-TRANSFERT".into(),
         os_version: "24H2".into(),
         capabilities: Vec::new(),
+        on_probation: false,
     };
     db.enroll_agent(secret.expose(), &key, &info)
         .await

@@ -606,6 +606,61 @@ async fn complete_if_done(
     Ok(())
 }
 
+/// Arrête la campagne (verrouillée par l'appelant) dont le seuil d'échecs est dépassé : ses
+/// machines en attente sont closes `cancelled`, l'arrêt est journalisé. `late` : l'échec qui fait
+/// dépasser le seuil est arrivé après la clôture de la campagne (voir
+/// [`Database::record_agent_update_status`]).
+async fn stop_over_threshold(
+    conn: &mut PgConnection,
+    scope: &OrgScope,
+    campaign: &Campaign,
+    now: OffsetDateTime,
+    late: bool,
+) -> Result<()> {
+    let counts = campaign.counts;
+    let reason = format!(
+        "seuil d'échecs dépassé{} : {} échec(s) sur {} machine(s) terminée(s) (seuil {} %)",
+        if late {
+            " après la clôture (échec rapporté tardivement)"
+        } else {
+            ""
+        },
+        counts.failures(),
+        counts.finished(),
+        campaign.failure_threshold_percent
+    );
+    sqlx::query(
+        "UPDATE rmm.agent_update_campaigns SET status = 'stopped', stop_reason = $3, \
+         finished_at = $4 WHERE organization_id = $1 AND id = $2",
+    )
+    .bind(scope.org_id().as_str())
+    .bind(campaign.id.0)
+    .bind(&reason)
+    .bind(now)
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query(
+        "UPDATE rmm.agent_update_targets SET status = 'cancelled', \
+         reason = 'campagne arrêtée : seuil d''échecs dépassé', finished_at = $3, \
+         updated_at = $3 \
+         WHERE organization_id = $1 AND campaign_id = $2 AND status = 'pending'",
+    )
+    .bind(scope.org_id().as_str())
+    .bind(campaign.id.0)
+    .bind(now)
+    .execute(&mut *conn)
+    .await?;
+    crate::audit::insert(
+        conn,
+        scope,
+        &AuditEvent::new("agent_update.campaign.stop")
+            .target("agent_update_campaign", campaign.id)
+            .outcome(crate::audit::Outcome::Failure)
+            .details(json!({ "version": campaign.version, "reason": reason, "late": late })),
+    )
+    .await
+}
+
 impl Database {
     // ------------------------------------------------------------------------------------------
     // Versions publiées (catalogue de l'instance)
@@ -1100,6 +1155,13 @@ impl Database {
     /// Clôt les machines en vol dont l'issue est connue ou perdue : reconnectée avec la version
     /// cible → `succeeded` ; envoyée avant `lost_before` sans issue → `failed`. Rend le nombre de
     /// machines closes.
+    ///
+    /// `machines.agent_version` est la version **installée** : la passerelle ne l'écrit pas pour
+    /// un candidat en période d'essai (`AgentInfo::on_probation`, ADR 0007). Le succès n'est donc
+    /// constaté qu'à la connexion de l'agent relancé par le gestionnaire de services après la
+    /// bascule, celle qui confirme la mise à jour côté agent. Un candidat antérieur à ce champ
+    /// n'est pas distingué : son essai suffit encore au succès, qu'un retour arrière rapporté
+    /// ensuite défait (voir [`Self::record_agent_update_status`]).
     pub async fn close_campaign_targets(
         &self,
         scope: &OrgScope,
@@ -1210,43 +1272,7 @@ impl Database {
             campaign.batch_size,
             campaign.failure_threshold_percent,
         ) {
-            let counts = campaign.counts;
-            let reason = format!(
-                "seuil d'échecs dépassé : {} échec(s) sur {} machine(s) terminée(s) (seuil {} %)",
-                counts.failures(),
-                counts.finished(),
-                campaign.failure_threshold_percent
-            );
-            sqlx::query(
-                "UPDATE rmm.agent_update_campaigns SET status = 'stopped', stop_reason = $3, \
-                 finished_at = $4 WHERE organization_id = $1 AND id = $2",
-            )
-            .bind(scope.org_id().as_str())
-            .bind(id.0)
-            .bind(&reason)
-            .bind(now)
-            .execute(&mut *tx)
-            .await?;
-            sqlx::query(
-                "UPDATE rmm.agent_update_targets SET status = 'cancelled', \
-                 reason = 'campagne arrêtée : seuil d''échecs dépassé', finished_at = $3, \
-                 updated_at = $3 \
-                 WHERE organization_id = $1 AND campaign_id = $2 AND status = 'pending'",
-            )
-            .bind(scope.org_id().as_str())
-            .bind(id.0)
-            .bind(now)
-            .execute(&mut *tx)
-            .await?;
-            crate::audit::insert(
-                &mut tx,
-                scope,
-                &AuditEvent::new("agent_update.campaign.stop")
-                    .target("agent_update_campaign", id)
-                    .outcome(crate::audit::Outcome::Failure)
-                    .details(json!({ "version": campaign.version, "reason": reason })),
-            )
-            .await?;
+            stop_over_threshold(&mut tx, scope, &campaign, now, false).await?;
         } else {
             complete_if_done(&mut tx, scope.org_id(), id, now).await?;
         }
@@ -1388,6 +1414,8 @@ impl Database {
     /// pour cette version : la cible dont l'ordre est parti le plus récemment (voir
     /// [`Self::update_target_from_agent`]). Un `RolledBack` l'emporte aussi sur un succès déjà
     /// constaté de cette tentative (bascule défaite après coup) ou sur une absence de résultat.
+    /// Si la campagne était déjà close (`completed`) et que cet échec lui fait dépasser son seuil,
+    /// elle passe `stopped` : un succès constaté à tort ne contourne pas l'arrêt automatique.
     /// Rend `true` si une cible a changé.
     pub async fn record_agent_update_status(
         &self,
@@ -1403,8 +1431,10 @@ impl Database {
                 "rejected",
                 Some(clip_reason(reason)),
                 true,
-                // `succeeded` : le candidat s'est connecté pendant l'essai (version constatée),
-                // puis la bascule a échoué ; l'ancien binaire est resté.
+                // `succeeded` : un candidat antérieur à `AgentInfo::on_probation` s'est connecté
+                // pendant l'essai (sa version a été tenue pour installée), puis la bascule a
+                // échoué ; l'ancien binaire est resté. Un candidat qui annonce son essai ne
+                // clôt plus la cible : elle est encore en vol.
                 "('sent', 'downloading', 'verified', 'failed', 'succeeded')",
             ),
             UpdateState::RolledBack { reason, .. } => (
@@ -1477,6 +1507,32 @@ impl Database {
         // récemment) peut changer : l'historique d'une campagne passée vers la même version
         // (succès avant une rétrogradation, par exemple) n'est jamais réécrit. Une tentative close
         // entre-temps (annulée, expirée) ne cède pas la place à une plus ancienne.
+        //
+        // La campagne est verrouillée **avant** la cible, dans le même ordre que le planificateur
+        // (`evaluate_campaign`, `claim_update_targets`) : pas d'interblocage, et l'évaluation de
+        // la campagne ne croise pas cet échec à moitié écrit.
+        let org = scope.org_id().as_str();
+        let mut tx = self.pool().begin().await?;
+        let campaign: Option<(Uuid, String)> = sqlx::query_as(
+            "SELECT c.id, c.status FROM rmm.agent_update_campaigns c \
+             WHERE c.organization_id = $1 AND c.id = (SELECT l.campaign_id \
+               FROM rmm.agent_update_targets l \
+               JOIN rmm.agent_update_campaigns v \
+                 ON v.organization_id = l.organization_id AND v.id = l.campaign_id \
+               WHERE l.organization_id = $1 AND l.machine_id = $2 AND v.version = $3 \
+               AND l.dispatched_at IS NOT NULL \
+               ORDER BY l.dispatched_at DESC, l.campaign_id DESC LIMIT 1) \
+             FOR UPDATE",
+        )
+        .bind(org)
+        .bind(machine.0)
+        .bind(version)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let Some((campaign_id, campaign_status)) = campaign else {
+            tx.commit().await?;
+            return Ok(false);
+        };
         // `from` est une liste fixe de ce module, jamais une donnée reçue.
         let changed = sqlx::query(&format!(
             "UPDATE rmm.agent_update_targets t SET status = $4, \
@@ -1486,23 +1542,36 @@ impl Database {
              download_token_expires_at = \
                CASE WHEN $7 THEN NULL ELSE t.download_token_expires_at END \
              WHERE t.organization_id = $1 AND t.machine_id = $2 AND t.status IN {from} \
-             AND t.campaign_id = (SELECT l.campaign_id FROM rmm.agent_update_targets l \
-               JOIN rmm.agent_update_campaigns c \
-                 ON c.organization_id = l.organization_id AND c.id = l.campaign_id \
-               WHERE l.organization_id = $1 AND l.machine_id = $2 AND c.version = $3 \
-               AND l.dispatched_at IS NOT NULL \
-               ORDER BY l.dispatched_at DESC, l.campaign_id DESC LIMIT 1)"
+             AND t.campaign_id = $3"
         ))
-        .bind(scope.org_id().as_str())
+        .bind(org)
         .bind(machine.0)
-        .bind(version)
+        .bind(campaign_id)
         .bind(status)
         .bind(reason)
         .bind(now)
         .bind(terminal)
-        .execute(self.pool())
+        .execute(&mut *tx)
         .await?
         .rows_affected();
+        // Échec arrivé après la clôture de la campagne (un succès constaté défait après coup) :
+        // le seuil d'arrêt joue comme si l'échec était arrivé à temps. Une campagne close n'a plus
+        // de machine en attente : l'arrêt ne change que son état et sa cause, journalisés.
+        if changed > 0
+            && matches!(status, "rejected" | "rolled_back" | "failed")
+            && CampaignStatus::parse(&campaign_status)? == CampaignStatus::Completed
+        {
+            let id = UpdateCampaignId(campaign_id);
+            let campaign = campaign_row(&mut tx, scope.org_id(), id).await?;
+            if exceeds_threshold(
+                &campaign.counts,
+                campaign.batch_size,
+                campaign.failure_threshold_percent,
+            ) {
+                stop_over_threshold(&mut tx, scope, &campaign, now, true).await?;
+            }
+        }
+        tx.commit().await?;
         Ok(changed > 0)
     }
 

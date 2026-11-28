@@ -24,7 +24,7 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use rmm_protocol::codec;
-use rmm_protocol::handshake::{AgentCapability, OsFamily};
+use rmm_protocol::handshake::{AgentCapability, AgentInfo, OsFamily};
 use rmm_protocol::ids::AgentId;
 use rmm_protocol::messages::{AgentMessage, Correlation, ServerMessage};
 use rmm_protocol::update::UpdateState;
@@ -211,6 +211,23 @@ impl SessionEnd {
     }
 }
 
+/// Première écriture d'une session : la machine passe en ligne. Un agent ordinaire enregistre sa
+/// version et ses fonctions ; un **candidat en période d'essai** (ADR 0007, étape 4) n'enregistre
+/// rien d'autre que l'état : la version installée reste celle de l'ancien agent. C'est elle que le
+/// planificateur compare à la version de la campagne
+/// (`Database::close_campaign_targets`) : le succès d'une mise à jour n'est acquis qu'à la
+/// connexion de l'agent relancé par le gestionnaire de services après la bascule.
+fn online_write(info: &AgentInfo) -> Write {
+    if info.on_probation {
+        Write::Status(MachineStatus::Online, None)
+    } else {
+        Write::Connected {
+            agent_version: info.agent_version.clone(),
+            capabilities: info.capabilities.clone(),
+        }
+    }
+}
+
 /// Une session, de l'inscription au registre jusqu'à sa fin.
 struct Session<'a> {
     ctx: &'a SessionContext,
@@ -251,14 +268,12 @@ where
         org = %session.scope.org_id(),
         peer = %ctx.peer,
         agent_version = %info.agent_version,
+        on_probation = info.on_probation,
         "session d'agent établie"
     );
     let (writes, queued) = mpsc::channel(WRITE_QUEUE);
     // File neuve : la place est libre, l'état « en ligne » est la première écriture.
-    let online = Write::Connected {
-        agent_version: info.agent_version.clone(),
-        capabilities: info.capabilities.clone(),
-    };
+    let online = online_write(&info);
     if let Err(error) = writes.try_send(online) {
         tracing::warn!(agent_id = %agent_id, %error, "état « en ligne » non mis en file");
     }
@@ -636,6 +651,31 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
+
+    #[test]
+    fn un_candidat_en_essai_n_enregistre_pas_sa_version() {
+        let info = AgentInfo {
+            agent_version: "0.2.0".into(),
+            os: OsFamily::Windows,
+            arch: rmm_protocol::handshake::Arch::X86_64,
+            hostname: "PC-1".into(),
+            os_version: "11".into(),
+            capabilities: vec![AgentCapability::SelfUpdate],
+            on_probation: false,
+        };
+        assert!(matches!(
+            online_write(&info),
+            Write::Connected { ref agent_version, .. } if agent_version == "0.2.0"
+        ));
+        let candidate = AgentInfo {
+            on_probation: true,
+            ..info
+        };
+        assert!(matches!(
+            online_write(&candidate),
+            Write::Status(MachineStatus::Online, None)
+        ));
+    }
 
     #[test]
     fn format_court_strict() {

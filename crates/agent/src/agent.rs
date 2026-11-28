@@ -260,6 +260,8 @@ impl Agent {
             hostname: description.hostname,
             os_version: description.os_version,
             capabilities,
+            // Candidat en période d'essai : le serveur ne tient pas sa version pour installée.
+            on_probation: self.probation_marker.is_some(),
         }
     }
 

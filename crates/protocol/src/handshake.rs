@@ -116,6 +116,14 @@ pub struct AgentInfo {
     pub hostname: String,
     pub os_version: String,
     pub capabilities: Vec<AgentCapability>,
+    /// Candidat d'une auto-mise à jour **en période d'essai** (ADR 0007, étape 4) : lancé par
+    /// l'ancien agent, pas par le gestionnaire de services. Sa version n'est pas la version
+    /// installée : le serveur ne l'enregistre pas et n'en tire pas le succès de la mise à jour,
+    /// acquis seulement à la connexion de l'agent relancé après la bascule. Absent des agents
+    /// antérieurs : lu comme faux. Non écrit quand il est faux : l'annonce d'un agent hors essai
+    /// ne change pas.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub on_probation: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -411,6 +419,34 @@ mod tests {
         assert_eq!(
             json,
             serde_json::json!({"result": "rejected", "reason": "enrollment_refused"})
+        );
+    }
+
+    #[test]
+    fn la_periode_d_essai_est_annoncee_et_absente_vaut_faux() {
+        // Annonce d'un agent antérieur au champ : lue comme hors essai.
+        let json = serde_json::json!({
+            "agent_version": "0.1.0",
+            "os": "windows",
+            "arch": "x86_64",
+            "hostname": "PC-1",
+            "os_version": "11",
+            "capabilities": ["self_update"],
+        });
+        let info: AgentInfo = serde_json::from_value(json.clone()).expect("lecture");
+        assert!(!info.on_probation);
+        // Hors essai, le champ n'est pas écrit : l'annonce reste celle d'avant.
+        assert_eq!(serde_json::to_value(&info).expect("json"), json);
+
+        let probation = AgentInfo {
+            on_probation: true,
+            ..info
+        };
+        let json = serde_json::to_value(&probation).expect("json");
+        assert_eq!(json["on_probation"], true);
+        assert_eq!(
+            serde_json::from_value::<AgentInfo>(json).expect("lecture"),
+            probation
         );
     }
 

@@ -1,9 +1,10 @@
 # ADR 0007 — Auto-mise à jour de l'agent avec retour arrière
 
 - **Statut** : accepté (côté agent) ; gardien vérifié sur VM Windows ARM64 (2026-11-28), recette sur
-  x86_64 réelle et défaut serveur n° 1 à traiter (voir « Ce qui reste à prouver »)
+  x86_64 réelle à jouer ; défaut serveur n° 1 corrigé (« Succès côté serveur »), à rejouer sur VM
+  (voir « Ce qui reste à prouver »)
 - **Date** : 2026-11-27 ; révisé le 2026-11-28 (gardien du retour arrière sous Windows : le cas
-  résiduel est comblé)
+  résiduel est comblé ; succès côté serveur acquis seulement après la bascule)
 - **Exigences** : CDC §4.3 mécanisme 7, §7.1 S6, annexe C.5. Lot 8 (signature) reporté : agents non
   signés, point d'accroche désactivé.
 
@@ -45,7 +46,7 @@ Option 3, avec un journal écrit avant chaque étape et relu par **tout** binair
 | 1 | ancien | Contrôles avant tout octet : version lisible (`[0-9A-Za-z.+-_]`, 64 car. max), différente de la version courante, taille 1 o – 512 Mio, aucune mise à jour en cours. Sinon `Rejected` (ou erreur `Busy`). | — |
 | 2 | ancien | `Downloading` ; téléchargement épinglé (dépôt `/packages/…` du lot 5, même certificat que le canal de contrôle), reprise par `Range`, taille plafonnée, SHA-256 calculé au fil de l'eau. Écart de taille ou d'empreinte : `Rejected`, candidat supprimé. Erreur réseau ou disque : `AgentMessage::Error`. | — |
 | 3 | ancien | Point d'accroche de signature (`SignaturePolicy::Disabled` : signature ignorée et journalisée). Journal, puis `Verified`. La file d'envoi est vidée sur la connexion avant de la fermer. | `staged` |
-| 4 | ancien | Session close. Candidat lancé en enfant : `<candidat> run --config <même fichier>`, variable `RMM_AGENT_PROBATION_MARKER=<état>/update-connected`. Unix : propre groupe de processus ; Windows : objet de travail à fermeture fatale. Le candidat se connecte au serveur avec **la même identité** (la passerelle remplace la session précédente, `server-gateway/src/hub.rs`) et refuse toute mise à jour. | `staged` |
+| 4 | ancien | Session close. Candidat lancé en enfant : `<candidat> run --config <même fichier>`, variable `RMM_AGENT_PROBATION_MARKER=<état>/update-connected`. Unix : propre groupe de processus ; Windows : objet de travail à fermeture fatale. Le candidat se connecte au serveur avec **la même identité** (la passerelle remplace la session précédente, `server-gateway/src/hub.rs`), annonce `on_probation` dans sa poignée de main (sa version n'est pas la version installée, voir « Succès côté serveur ») et refuse toute mise à jour. | `staged` |
 | 5a | ancien | Témoin = version attendue → candidat arrêté (SIGTERM au groupe, puis SIGKILL après 5 s ; objet de travail terminé sous Windows), journal, **bascule**, redémarrage sur le nouveau binaire. | `committed` |
 | 5b | ancien | Candidat arrêté avant le témoin (plantage : échec immédiat), ou délai `rollback_after_secs` dépassé (borné à 30 s – 1 h) → candidat tué, supprimé, journal effacé ; l'ancien se reconnecte et rapporte `RolledBack { failed_version, reason }`. | — |
 | 5a′ | ancien (Windows) | Avant la bascule : gardien du retour arrière enregistré (service `rmm-agent-recovery`, binaire = l'ancien, `recover`) ; bascule ; gardien démarré. | `committed` |
@@ -211,7 +212,9 @@ au plus `batch_size` machines en vol, arrêt automatique quand `échecs × 100 >
 min(lot, tentées))`), binaire servi par l'écouteur agents (`/packages/agent/{campagne}/{machine}/{jeton}`,
 jeton lié à la cible). L'état rapporté par l'agent est enregistré par la passerelle **avant** sa
 diffusion, sur la **seule tentative la plus récente** de la machine vers cette version (l'historique
-d'une campagne passée n'est jamais réécrit) ; le succès est la reconnexion en version cible.
+d'une campagne passée n'est jamais réécrit) ; le succès est la reconnexion en version cible **d'un
+agent hors période d'essai**, c'est-à-dire relancé par le gestionnaire de services après la bascule
+(ci-dessous).
 
 Bornes (revue de sécurité, migration `0008`) : chaque campagne a une **échéance** (`deadline_at`,
 7 jours par défaut, de 1 heure à 90 jours) au-delà de laquelle ses machines non terminées sont closes et
@@ -220,6 +223,55 @@ l'instance) : il clôt les machines qui attendent ou reçoivent ce binaire dans 
 et le dépôt refuse dès lors de le servir. Test de bout en bout :
 `crates/server/tests/agent_update_e2e.rs` (succès, binaire altéré refusé, retour arrière rapporté et
 campagne arrêtée).
+
+### Succès côté serveur : la connexion de l'agent relancé, pas celle du candidat
+
+**Le défaut** (n° 1 de la recette du gardien, `docs/recette/retour-arriere-scm.md`). Le candidat en
+période d'essai se connecte en annonçant la version cible ; la passerelle l'écrivait dans
+`machines.agent_version` et le planificateur (`close_campaign_targets`, qui compare cette colonne à
+la version de la campagne) déclarait la cible `succeeded` et la campagne `completed` une dizaine de
+secondes après l'envoi, avant toute bascule. Un retour arrière rapporté ensuite réécrivait la cible
+mais laissait la campagne close (seuil d'arrêt inopérant, lot suivant parti sur un faux succès) ; sans
+rapport de l'ancien agent, le faux succès restait.
+
+**Options.** (1) Un nouveau rapport `Confirmed` envoyé par le nouvel agent après sa confirmation :
+une version cible antérieure à ce message (rétrogradation, levier de reprise) ne l'enverrait jamais et
+finirait en faux échec, et il doublerait ce que prouve déjà sa poignée de main. (2) **Retenue** : le
+candidat annonce son essai dans la poignée de main (`AgentInfo::on_probation`, posé quand
+`RMM_AGENT_PROBATION_MARKER` l'est). La passerelle met alors seulement la machine en ligne, sans
+écrire ni sa version ni ses fonctions : `machines.agent_version` reste la version **installée**. Le
+succès vient de la première connexion d'un agent hors essai en version cible, c'est-à-dire de l'agent
+relancé par le gestionnaire de services après la bascule, exactement l'événement qui confirme la
+mise à jour côté agent (étape 6 : première poignée de main → confirmation). La règle du planificateur
+est inchangée ; son entrée est juste. La cible reste en vol pendant l'essai, la bascule et la
+confirmation ; `lost_after` (deux délais + la marge de résultat, une heure par défaut) couvre déjà le
+délai du gardien (+ 120 s). Un nouveau binaire qui échoue sous le gestionnaire de services aboutit au
+`RolledBack` de l'ancien agent, ou, sans rapport (journal altéré), à `failed` au bout de `lost_after` :
+plus jamais à un succès.
+
+**Compatibilité.** Le champ est facultatif (absent = faux) et n'est pas écrit hors essai : la poignée
+de main d'un agent ordinaire est inchangée ; un serveur antérieur ignore le champ. C'est le
+**candidat** (version cible) qui l'envoie, pas l'ancien agent : toute campagne vers une version qui
+contient ce changement est protégée, quelle que soit la version de départ. Une campagne vers une
+version **antérieure** (rétrogradation) garde l'ancien comportement : sa connexion d'essai vaut
+succès.
+
+**Défense en profondeur.** Un échec (`RolledBack`, `Rejected`, erreur) qui réécrit la cible d'une
+campagne déjà `completed` fait jouer le seuil comme s'il était arrivé à temps : si le seuil est
+dépassé, la campagne passe `stopped` (cause « … après la clôture (échec rapporté tardivement) »,
+arrêt journalisé `agent_update.campaign.stop` avec `late: true`). Une campagne close n'a plus de
+machine en attente : rien d'autre ne change. La campagne est verrouillée avant la cible, dans l'ordre
+du planificateur. Le cas d'un candidat antérieur au champ **sans** rapport de l'ancien agent reste un
+faux succès : limite connue, qui disparaît avec les versions qui annoncent leur essai.
+
+Tests (`seve test`, job `rust-db`, vraie base) : `crates/server-gateway/tests/mise_a_jour_essai.rs`
+(connexion d'essai → cible en vol, version installée inchangée ; agent relancé → `succeeded`,
+campagne `completed` ; retour arrière après une connexion d'essai → `rolled_back`, campagne
+`stopped` ; candidat sans le champ → ancien succès, puis retour arrière tardif → campagne `stopped`),
+`crates/server-core/tests/db_mises_a_jour.rs` (`un_retour_arriere_apres_la_cloture_fait_jouer_le_seuil` :
+arrêt au seuil, campagne laissée close sous un seuil de 100 %, un seul arrêt journalisé), tests
+unitaires du champ (`crates/protocol/src/handshake.rs`) et de la première écriture de session
+(`crates/server-gateway/src/session.rs`).
 
 ## Ce qui reste à prouver
 
@@ -235,8 +287,8 @@ campagne arrêtée).
   échec de démarrage est **constatée** : 7000/7009 (1053), jamais 7031, aucune relance. Reste non
   exercée sur Windows réel : la terminaison d'un processus figé par le gardien (le SCM de cette build
   l'a terminé lui-même au bout de 30 s).
-- Côté serveur, défaut n° 1 de cette recette : la cible est close en `succeeded` (et la campagne en
-  `completed`) dès la connexion du candidat **en période d'essai** ; un retour arrière ultérieur
-  réécrit la cible mais ne rouvre pas la campagne, et sans rapport de l'ancien agent le faux succès
-  reste. À arbitrer : quel événement vaut succès (connexion du binaire désigné par le service, ou
-  confirmation rapportée par le nouvel agent) ?
+- Côté serveur, le correctif du défaut n° 1 (« Succès côté serveur ») est à rejouer sur VM avec une
+  version N et une version de recette qui le contiennent toutes deux : pendant l'essai, la cible
+  reste `sent`/`verified` et la campagne `running` ; après le retour arrière par le gardien, cible
+  `rolled_back` et campagne `stopped` ; dans le cas C (succès), `succeeded` seulement après la
+  connexion du service relancé sur `rmm-agent-<version>.exe`.

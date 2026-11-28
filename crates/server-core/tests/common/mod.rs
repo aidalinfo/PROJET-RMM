@@ -58,6 +58,7 @@ pub fn agent_info(hostname: &str) -> AgentInfo {
         hostname: hostname.into(),
         os_version: "24H2".into(),
         capabilities: Vec::new(),
+        on_probation: false,
     }
 }
 
