@@ -57,3 +57,28 @@ Corrections : voir la ligne 12 de [`README.md`](README.md).
 - Organisation interne (`INTERNAL_ORGANIZATION_NOT_BILLABLE`) et refus pour un rôle sans `billing:manage`
   dans un navigateur (couverts par les tests automatisés).
 - Console-admin (CLI) avec facturation configurée.
+
+## Seconde passe : webhooks livrés par Stripe, corrections F1 à F4 (29/11/2026, soir)
+
+- **Console** : images de `main` = `45955dd` (corrections F1 à F4), pile locale mise à jour après sauvegarde.
+- **Webhooks livrés par Stripe** : CLI officielle `stripe listen` (image Docker `stripe/stripe-cli:v1.55.15`,
+  la clé restreinte reçoit la permission « Debugging Tools » en écriture, validée par l'utilisateur en double
+  authentification), lancée **sur le réseau de la pile** et qui transmet à
+  `https://console.rmm.localhost/api/auth/stripe/webhook` **par Caddy** (chemin exclu de la liste d'IP, S14) ;
+  `STRIPE_WEBHOOK_SECRET` = secret de signature fourni par la CLI. Ce trajet couvre la livraison et la
+  signature par Stripe ; reste propre à une instance publique : l'appel depuis les adresses de Stripe sans la
+  CLI, et la relivraison automatique sur échec.
+
+| Étape | Résultat |
+|---|---|
+| Chargement direct de `/settings/billing` (**F1**) | **OK** — l'écran Facturation s'ouvre (plus de renvoi vers « Général ») |
+| « Annuler la résiliation » | **OK** — `cancel_at` retiré chez Stripe, toast « Résiliation annulée », audit `billing.subscription.restore` ; webhook livré par Stripe → 200 |
+| Pro (au siège) → Essentiel (chemin de la console, ADR 0014) | **OK** — Stripe : `essentiel-mensuel` ×1, base `essentiel`, audit `billing.subscription.upgrade` ; `customer.subscription.updated` livré par Stripe → 200 |
+| Essentiel → Pro (au siège), organisation de 3 membres (**F2**) | **OK** — Stripe : `pro-siege` **×3** ; écran « Sièges : 3 · suit le nombre de membres (3 actuellement) » ; le portail Stripe affiche ensuite « RMM recette Pro (×3) — 15,00 € par mois » ; webhook → 200 |
+| Résiliation par le portail | **OK** — fin planifiée au 29 déc. 2026 (`cancel_at`), webhook livré par Stripe → 200, `cancelAt` en base, audit `billing.subscription.cancel` puis `billing.subscription.cancel-scheduled` |
+| Livraisons vues par la CLI | 5 événements `customer.subscription.updated`, tous `[200] POST https://console.rmm.localhost/api/auth/stripe/webhook` |
+
+F3 (échec audité en échec) et F4 (message d'erreur de configuration, écran rechargé) : couverts par les tests
+d'intégration et de composants de `45955dd` ; pas reprovoqués ici (le portail Stripe est désormais configuré).
+L'abonnement de test reste planifié pour s'arrêter le 29 déc. 2026 (environnement de test).
+
