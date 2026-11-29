@@ -1,5 +1,7 @@
 // Recette du terminal : ouvre une session, envoie des commandes, affiche la sortie, termine par `exit 7`.
 // Usage : RMM_JWT=$(./api.sh token) node term.mjs <machine> <shell> <contexte system|logged_on_user> <commande1> [<commande2> …]
+// Commandes spéciales : `@resize:<colonnes>x<lignes>` envoie un redimensionnement (trame de contrôle) ;
+// `@close` ferme le WebSocket sans `exit` (fermeture de l'onglet par le technicien).
 // Variables : RMM_JWT (obligatoire, jamais en argument : S11), RMM_BASE_URL (défaut
 // https://console.rmm.localhost). Certificat : voir README.md (NODE_EXTRA_CA_CERTS).
 const jwt = process.env.RMM_JWT
@@ -36,8 +38,14 @@ const sleep = ms => new Promise(res => setTimeout(res, ms))
 ws.onopen = async () => {
   ws.send(JSON.stringify({ relay_protocol_version: v.relay_protocol_version, session_id: v.session_id, role: 'viewer', token: v.token }))
   await sleep(4000)
-  for (const c of cmds) { ws.send(frame(0, c + '\r')); await sleep(2500) }
-  ws.send(frame(0, 'exit 7\r'))
+  for (const c of cmds) {
+    const m = /^@resize:(\d+)x(\d+)$/.exec(c)
+    if (m) ws.send(frame(1, JSON.stringify({ type: 'resize', cols: Number(m[1]), rows: Number(m[2]) })))
+    else if (c === '@close') { ws.close(1000); break }
+    else ws.send(frame(0, c + '\r'))
+    await sleep(2500)
+  }
+  if (!cmds.includes('@close')) ws.send(frame(0, 'exit 7\r'))
   setTimeout(() => { console.log(out.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')); process.exit(0) }, 4000)
 }
 ws.onmessage = (e) => {

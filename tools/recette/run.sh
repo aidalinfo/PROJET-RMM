@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Exécute un script PowerShell sur une machine et affiche le résultat (statut, code, durée, sorties).
+# Exécute un script sur une machine et affiche le résultat (statut, code, durée, sorties).
 #
-#   run.sh <machine> <contexte system|logged_on_user> <fichier .ps1>
+#   run.sh <machine> <contexte system|logged_on_user> <fichier>
 #
-# Mêmes variables que api.sh ; ouvrir la session avant (« api.sh login »).
+# Mêmes variables que api.sh ; ouvrir la session avant (« api.sh login »). Interpréteur :
+# RMM_RUN_SHELL (powershell par défaut ; cmd, sh ou bash).
 set -euo pipefail
 
 [ $# -eq 3 ] || { sed -n '2,6p' "$0" >&2; exit 2; }
@@ -12,8 +13,8 @@ STATE=${RMM_STATE_DIR:-${TMPDIR:-/tmp}/rmm-recette}
 mkdir -p "$STATE"
 BODY=$STATE/execution.json
 
-python3 -c 'import json,sys;print(json.dumps({"machine_ids":[sys.argv[1]],"context":sys.argv[2],"shell":"powershell","script":open(sys.argv[3],encoding="utf-8").read(),"timeout_secs":900}))' \
-  "$1" "$2" "$3" >"$BODY"
+python3 -c 'import json,sys;print(json.dumps({"machine_ids":[sys.argv[1]],"context":sys.argv[2],"shell":sys.argv[4],"script":open(sys.argv[3],encoding="utf-8").read(),"timeout_secs":900}))' \
+  "$1" "$2" "$3" "${RMM_RUN_SHELL:-powershell}" >"$BODY"
 
 E=$("$SP/api.sh" POST /api/v1/executions "@$BODY" |
   python3 -c 'import json,sys;print(json.load(sys.stdin)["execution"]["id"])')

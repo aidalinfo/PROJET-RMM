@@ -12,13 +12,15 @@
 //   sas                   Ctrl+Alt+Suppr (séquence sécurisée, envoyée par le service)
 //   click:<x>,<y>         clic gauche aux coordonnées de l'image
 //   move:<x>,<y>          déplacement du pointeur
+//   wheel:<dy>            molette (unités Windows, 120 par cran ; négatif : vers le bas)
 //   clip:<texte>          envoie le texte au presse-papiers du poste
 //   screen:<n|all>        écran affiché
 //   snap:<nom>            enregistre l'image courante (<dossier>/<nom>.png, par ffmpeg) depuis la
-//                         dernière image clé
+//                         dernière image clé ; en JPEG (agent Linux), la dernière tuile reçue à chaque
+//                         position dans <dossier>/<nom>/<x>-<y>.jpg
 //   keyframe              demande une image clé
 // Le texte reçu du presse-papiers du poste est affiché (« presse-papiers reçu »).
-import { writeFileSync, mkdirSync } from 'node:fs'
+import { writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
 const jwt = process.env.RMM_JWT
@@ -53,6 +55,7 @@ const ctl = (o) => {
 }
 let seq = 0, frames = 0, width = 0, height = 0
 let gop = [] // flux depuis la dernière image clé
+let tiles = new Map() // JPEG : dernière tuile reçue à chaque position
 const perDesktop = {}
 let desktop = 'default'
 
@@ -80,7 +83,8 @@ async function play() {
         await sleep(60)
         ctl({ type: 'pointer_button', button: 'left', down: false, x, y, input_seq: ++seq })
       }
-    } else if (verb === 'clip') ctl({ type: 'clipboard', text: arg })
+    } else if (verb === 'wheel') ctl({ type: 'wheel', dx: 0, dy: Number(arg), input_seq: ++seq })
+    else if (verb === 'clip') ctl({ type: 'clipboard', text: arg })
     else if (verb === 'screen') ctl({ type: 'select_screen', screen: arg === 'all' ? null : Number(arg) })
     else if (verb === 'keyframe') ctl({ type: 'request_keyframe' })
     else if (verb === 'snap') snap(arg)
@@ -93,6 +97,14 @@ async function play() {
 }
 
 function snap(name) {
+  if (tiles.size) {
+    const dir = `${out}/${name}`
+    rmSync(dir, { recursive: true, force: true })
+    mkdirSync(dir, { recursive: true })
+    for (const t of tiles.values()) writeFileSync(`${dir}/${t.x}-${t.y}.jpg`, t.jpeg)
+    console.log(ts(), `snap : ${tiles.size} tuiles JPEG dans ${dir} (${width}x${height}, bureau ${desktop})`)
+    return
+  }
   if (!gop.length) { console.log(ts(), 'snap : aucune image'); return }
   const f = `${out}/${name}.h264`
   writeFileSync(f, Buffer.concat(gop))
@@ -129,7 +141,19 @@ ws.onmessage = (e) => {
   // Première image reçue (et son type) : situe les annonces de contrôle par rapport à l'image clé.
   if (frames === 1) console.log(ts(), `première image : ${key ? 'clé' : 'non clé'}, ${width}x${height}, bureau ${desktop}`)
   perDesktop[desktop] = (perDesktop[desktop] || 0) + 1
-  if (codec !== 1) return
+  if (codec !== 1) {
+    // JPEG : nombre de tuiles (u16), puis par tuile x, y (u16), …, longueur (u32 à +8), JPEG.
+    const body = p.subarray(24)
+    const bv = new DataView(body.buffer, body.byteOffset, body.byteLength)
+    if (key) tiles = new Map()
+    let at = 2
+    for (let i = 0, n = bv.getUint16(0, true); i < n; i++) {
+      const x = bv.getUint16(at, true), y = bv.getUint16(at + 2, true), len = bv.getUint32(at + 8, true)
+      tiles.set(`${x}-${y}`, { x, y, jpeg: Buffer.from(body.subarray(at + 12, at + 12 + len)) })
+      at += 12 + len
+    }
+    return
+  }
   if (key) gop = []
   gop.push(Buffer.from(p.subarray(24)))
 }

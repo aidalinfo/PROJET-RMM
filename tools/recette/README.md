@@ -75,6 +75,9 @@ export RMM_JWT=$(./api.sh token)       # pour term.mjs et desk.mjs
 ./run.sh <machine> system script.ps1          # ou logged_on_user
 ```
 
+Interpréteur : `RMM_RUN_SHELL` (`powershell` par défaut ; `cmd`, `sh`, `bash`), ex.
+`RMM_RUN_SHELL=bash ./run.sh <machine> system script.sh` pour un agent Linux ou macOS.
+
 Crée l'exécution (`POST /api/v1/executions`, délai 900 s), interroge les résultats toutes les 3 s jusqu'à
 un statut final, puis affiche statut, code de retour, durée et la fin de stdout et stderr.
 
@@ -98,7 +101,9 @@ NODE_EXTRA_CA_CERTS=root.crt node term.mjs <machine> powershell system 'whoami' 
 Ouvre une session de terminal (`POST /api/v1/machines/{id}/terminal-sessions`, 100×30), rejoint la jambe
 spectateur du relais, envoie chaque argument comme une ligne (2,5 s d'écart), termine par `exit 7` et
 affiche la sortie (séquences ANSI retirées), les trames de contrôle (`exited`, fin côté agent) et le code
-de fermeture du WebSocket.
+de fermeture du WebSocket. Deux commandes spéciales : `@resize:132x43` envoie un redimensionnement
+(trame de contrôle `resize`), `@close` ferme le WebSocket **sans** `exit` (le technicien ferme l'onglet ;
+le relais garde la session 60 s, puis l'agent tue le terminal).
 
 ### `desk.mjs` — bureau distant
 
@@ -144,9 +149,10 @@ NODE_EXTRA_CA_CERTS=root.crt node desk-actions.mjs <machine> ./sortie click:858,
 ```
 
 Actions : `wait:<s>`, `key:<code>`, `keys:<c1>+<c2>` (combinaison), `sas` (Ctrl+Alt+Suppr par le
-service), `click:<x>,<y>`, `move:<x>,<y>`, `clip:<texte>` (presse-papiers vers le poste),
-`screen:<n|all>`, `keyframe`, `snap:<nom>` (image courante en `<sortie>/<nom>.png`, décodée par ffmpeg
-depuis la dernière image clé). Journalise `desktop_changed`, le presse-papiers reçu du poste
+service), `click:<x>,<y>`, `move:<x>,<y>`, `wheel:<dy>` (molette, 120 par cran, négatif vers le bas),
+`clip:<texte>` (presse-papiers vers le poste), `screen:<n|all>`, `keyframe`, `snap:<nom>` (image courante
+en `<sortie>/<nom>.png`, décodée par ffmpeg depuis la dernière image clé ; en tuiles JPEG, agent Linux, la
+dernière tuile reçue à chaque position dans `<sortie>/<nom>/<x>-<y>.jpg`). Journalise `desktop_changed`, le presse-papiers reçu du poste
 (« presse-papiers reçu ») et la fin de session (refus ou silence du consentement).
 
 ### `files.mjs` — transfert de fichiers (lot 6)
