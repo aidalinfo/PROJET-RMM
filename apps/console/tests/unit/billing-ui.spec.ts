@@ -27,6 +27,15 @@ describe('écran Facturation', () => {
     expect(billingErrorKey({ code: 'ALREADY_SUBSCRIBED_PLAN' })).toBe('billing.errors.ALREADY_SUBSCRIBED_PLAN')
   })
 
+  it('refus de Stripe dû à la configuration du portail client : message dédié (code du serveur ou message de Stripe)', () => {
+    const key = 'billing.errors.STRIPE_PORTAL_CONFIGURATION'
+    expect(billingErrorKey({ code: 'STRIPE_PORTAL_CONFIGURATION', status: 400 })).toBe(key)
+    // Message renvoyé par Stripe en recette (mode test), sans code.
+    expect(billingErrorKey({ status: 400, message: 'This subscription cannot be updated because the subscription update feature in the portal configuration is disabled.' })).toBe(key)
+    expect(billingErrorKey({ status: 400, message: 'No configuration provided and your test mode default configuration has not been created.' })).toBe(key)
+    expect(billingErrorKey({ status: 400, message: 'Your card was declined.' })).toBe('errors.generic')
+  })
+
   it('échéance : résiliation, fin d’essai, puis renouvellement', () => {
     const base = { status: 'active', periodEnd: '2026-12-31T00:00:00Z', trialEnd: null, cancelAtPeriodEnd: false, cancelAt: null }
     expect(nextMilestone(base)).toEqual({ kind: 'renews', date: base.periodEnd })

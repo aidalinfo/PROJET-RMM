@@ -1341,7 +1341,9 @@
       "CUSTOMER_NOT_FOUND": "Aucun compte de facturation pour cette organisation.",
       "UNABLE_TO_CREATE_CUSTOMER": "Stripe n'a pas pu créer le compte de facturation. Réessayez.",
       "UNABLE_TO_CREATE_BILLING_PORTAL": "Le portail client Stripe est indisponible. Réessayez.",
-      "SUBSCRIPTION_PLAN_NOT_FOUND": "Cette offre n'existe plus."
+      "SUBSCRIPTION_PLAN_NOT_FOUND": "Cette offre n'existe plus.",
+      "SCHEDULED_PLAN_CHANGE_UNSUPPORTED": "Un changement vers ou depuis une offre au siège s'applique immédiatement.",
+      "STRIPE_PORTAL_CONFIGURATION": "La configuration du portail client Stripe empêche cette opération. L'hébergeur doit l'ajuster (voir la documentation d'exploitation de la facturation)."
     }
   },
   "packages": {

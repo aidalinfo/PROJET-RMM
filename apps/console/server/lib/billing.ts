@@ -35,11 +35,12 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 
 import { stripe as stripePlugin, type StripePlan, type Subscription } from '@better-auth/stripe'
 import type { BetterAuthPlugin } from 'better-auth'
-import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx, sessionMiddleware } from 'better-auth/api'
+import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx, isAPIError, sessionMiddleware } from 'better-auth/api'
 import type { Pool } from 'pg'
 import Stripe from 'stripe'
 
 import { can } from '../../shared/access'
+import { isPortalConfigurationMessage, PORTAL_CONFIGURATION_ERROR } from '../../shared/billing'
 import type { AuditSink } from './audit'
 import type { BillingConfig, BillingPlan } from './config'
 
@@ -239,6 +240,103 @@ function forbidden(code: string, message: string): APIError {
   return new APIError('FORBIDDEN', { code, message })
 }
 
+/**
+ * Échec d'une requête de facturation (réponse d'erreur du plugin, ou de Stripe relayée par lui) :
+ * - un refus de Stripe dû à la configuration du portail client reçoit le code
+ *   `STRIPE_PORTAL_CONFIGURATION` (Stripe n'en donne pas), traduit par l'écran et repris par l'audit ;
+ * - un refus venu de Stripe (sans code de la console, en majuscules) est journalisé avec son message,
+ *   qui ne contient que des identifiants Stripe, jamais de secret.
+ * Le corps de l'erreur est complété sur place : la réponse et l'audit portent le même code.
+ */
+export function noteBillingFailure(path: string | undefined, returned: unknown): void {
+  if (!ORGANIZATION_SCOPED_PATHS.has(path ?? '') || !isAPIError(returned)) return
+  const body = returned.body as { code?: unknown; message?: unknown } | undefined
+  if (!body) return
+  const code = typeof body.code === 'string' && body.code ? body.code : null
+  const fromStripe = !code || !/^[A-Z0-9_]+$/.test(code)
+  if (!fromStripe) return
+  if (isPortalConfigurationMessage(body.message)) body.code = PORTAL_CONFIGURATION_ERROR
+  const message = typeof body.message === 'string' ? body.message.slice(0, 500) : null
+  console.error(JSON.stringify({ billing: { requestFailed: true, path, status: returned.statusCode, stripeCode: code, code: body.code ?? null, message } }))
+}
+
+/** Erreur de l'API Stripe relayée au client (même forme que celles du plugin). */
+function stripeFailure(error: unknown): APIError {
+  const { message, code } = (error ?? {}) as { message?: unknown; code?: unknown }
+  return new APIError('BAD_REQUEST', { message: typeof message === 'string' ? message : 'Stripe request failed', ...(typeof code === 'string' ? { code } : {}) })
+}
+
+/** Chemin de retour dans la console (jamais une autre origine). */
+function consolePath(value: unknown): string {
+  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') ? value : '/'
+}
+
+/** Une offre facturée uniquement au siège : un seul prix, quantité = membres. */
+function seatOnly(plan: BillingPlan): boolean {
+  return !!plan.seatPriceId && plan.seatPriceId === plan.priceId
+}
+
+/** Lignes d'abonnement d'une offre : prix de base (quantité 1) et prix au siège (quantité = membres). */
+export function planLineItems(plan: BillingPlan, memberCount: number, annual: boolean): { role: 'base' | 'seat'; price: string; quantity: number }[] {
+  const items: { role: 'base' | 'seat'; price: string; quantity: number }[] = []
+  if (!seatOnly(plan)) items.push({ role: 'base', price: annual && plan.annualPriceId ? plan.annualPriceId : plan.priceId, quantity: 1 })
+  if (plan.seatPriceId) items.push({ role: 'seat', price: plan.seatPriceId, quantity: Math.max(memberCount, 1) })
+  return items
+}
+
+type StripeItemUpdate = { id: string; price: string; quantity: number } | { id: string; deleted: true } | { price: string; quantity: number }
+
+/**
+ * Modifications des lignes d'un abonnement Stripe pour passer de `oldPlan` à `target` : chaque ligne de
+ * l'ancienne offre est remplacée par la ligne de même rôle (base, siège) de la nouvelle, ou supprimée ;
+ * les lignes manquantes sont ajoutées. Les lignes étrangères aux deux offres ne sont pas touchées
+ * (sauf offre précédente inconnue : toutes ses lignes sont remplacées).
+ */
+export function planChangeItems(
+  current: { id: string; price: string }[],
+  oldPlan: BillingPlan | undefined,
+  target: BillingPlan,
+  memberCount: number,
+  annual: boolean,
+): StripeItemUpdate[] {
+  const roleOf = (price: string): 'base' | 'seat' | null => {
+    if (!oldPlan) return 'base'
+    if (price === oldPlan.seatPriceId) return 'seat'
+    if (price === oldPlan.priceId || price === oldPlan.annualPriceId) return 'base'
+    return null
+  }
+  const pending = planLineItems(target, memberCount, annual)
+  const take = (role: 'base' | 'seat') => {
+    const i = pending.findIndex((p) => p.role === role)
+    return pending.splice(i >= 0 ? i : 0, 1)[0]
+  }
+  const updates: StripeItemUpdate[] = []
+  for (const item of current) {
+    const role = roleOf(item.price)
+    if (!role) continue
+    const next = take(role)
+    updates.push(next ? { id: item.id, price: next.price, quantity: next.quantity } : { id: item.id, deleted: true })
+  }
+  for (const rest of pending) updates.push({ price: rest.price, quantity: rest.quantity })
+  return updates
+}
+
+async function countMembers(pool: Pool, organizationId: string): Promise<number> {
+  const res = await pool.query<{ n: number }>(`select count(*)::int as n from "member" where "organizationId" = $1`, [organizationId])
+  return res.rows[0]?.n ?? 0
+}
+
+/** Abonnement en cours (actif ou en essai) d'une organisation, s'il est déjà lié à Stripe. */
+async function liveSubscription(pool: Pool, organizationId: string) {
+  const res = await pool.query<{ id: string; plan: string; stripeSubscriptionId: string }>(
+    `select "id", "plan", "stripeSubscriptionId" from "subscription"
+      where "referenceId" = $1 and "status" in ('active', 'trialing') and "stripeSubscriptionId" is not null
+      limit 1`,
+    [organizationId],
+  )
+  return res.rows[0] ?? null
+}
+
 /** Abonnement courant d'une organisation : l'actif ou en essai, sinon le plus récent. */
 async function currentSubscription(pool: Pool, organizationId: string) {
   const res = await pool.query<{
@@ -265,11 +363,17 @@ export interface BillingPluginDeps {
   billing: BillingRuntime
   pool: Pool
   audit: AuditSink
+  /**
+   * Audit d'une action d'un membre (auth.ts, `recordAudit`) : ce que le crochet `before` de ce plugin
+   * refuse ou traite lui-même ne passe pas par le crochet `after` de Better Auth (court-circuit).
+   */
+  recordAudit?: (ctx: unknown, returned: unknown) => Promise<void>
 }
 
 /** Plugins de la facturation (Stripe + règles du produit), montés seulement si Stripe est configuré. */
 export function billingPlugins(deps: BillingPluginDeps) {
   const { billing, pool, audit } = deps
+  const recordAudit = deps.recordAudit ?? (async () => {})
 
   async function auditStripeEvent(action: string, event: Stripe.Event, subscription: Subscription | null | undefined) {
     if (!subscription) return
@@ -393,6 +497,65 @@ export function billingPlugins(deps: BillingPluginDeps) {
     },
   })
 
+  // Contexte d'un crochet (celui que reçoit `getSessionFromCtx`).
+  type MiddlewareCtx = Parameters<typeof getSessionFromCtx>[0]
+
+  /**
+   * Règles des requêtes de facturation d'une organisation (crochet `before`). Pour
+   * `/subscription/upgrade` :
+   * - les sièges ne sont JAMAIS choisis par le client : la quantité est imposée (membres de
+   *   l'organisation pour une offre au siège, 1 sinon) ;
+   * - un changement d'offre qui fait entrer ou sortir le prix au siège est fait ici, directement sur
+   *   l'abonnement Stripe : le plugin le confierait au portail client (`subscription_update_confirm`),
+   *   qui ne porte qu'une ligne, sans quantité de sièges (recette : offre au siège facturée 1 siège).
+   *   La réponse est celle du plugin (`url` de retour, `redirect`), et l'action est auditée ici.
+   */
+  async function organizationScoped(ctx: MiddlewareCtx) {
+    const body = (ctx.body ?? {}) as Record<string, unknown>
+    const input = { ...((ctx.query ?? {}) as Record<string, unknown>), ...body }
+    if (input.customerType !== 'organization') {
+      throw new APIError('BAD_REQUEST', { code: 'BILLING_REQUIRES_ORGANIZATION', message: 'Billing is per organization: customerType must be "organization"' })
+    }
+    if (ctx.path !== '/subscription/upgrade') return
+    const session = await getSessionFromCtx(ctx)
+    if (!session) return
+    const referenceId = typeof input.referenceId === 'string' ? input.referenceId : (session.session as { activeOrganizationId?: string | null }).activeOrganizationId
+    if (!referenceId) return
+    // Seul un membre apprend que l'organisation est interne ; les autres reçoivent le refus du plugin.
+    const org = await findOrganization(pool, referenceId)
+    if (org?.internal && (await memberRole(pool, session.user.id, referenceId))) {
+      throw forbidden('INTERNAL_ORGANIZATION_NOT_BILLABLE', 'The internal organization is never billed')
+    }
+    const target = billing.plans.find((p) => p.name === input.plan)
+    // Offre inconnue : le plugin répond `SUBSCRIPTION_PLAN_NOT_FOUND`.
+    if (!target) return
+    const memberCount = await countMembers(pool, referenceId)
+    const current = await liveSubscription(pool, referenceId)
+    const oldPlan = current ? billing.plans.find((p) => p.name === current.plan) : undefined
+    if (current && current.plan !== target.name && (target.seatPriceId || oldPlan?.seatPriceId)) {
+      // Mêmes contrôles que le plugin (`authorizeReference`), qui n'est pas appelé sur ce chemin.
+      if (!(await authorizeBillingReference(pool, session.user.id, referenceId, 'upgrade-subscription'))) {
+        throw new APIError('UNAUTHORIZED', { code: 'UNAUTHORIZED', message: 'Unauthorized access' })
+      }
+      if (input.scheduleAtPeriodEnd === true) {
+        throw new APIError('BAD_REQUEST', { code: 'SCHEDULED_PLAN_CHANGE_UNSUPPORTED', message: 'A change involving a per-seat plan applies immediately' })
+      }
+      const annual = input.annual === true
+      const stripeSub = await billing.stripeClient.subscriptions.retrieve(current.stripeSubscriptionId).catch((e: unknown) => {
+        throw stripeFailure(e)
+      })
+      const items = planChangeItems(stripeSub.items.data.map((i) => ({ id: i.id, price: i.price.id })), oldPlan, target, memberCount, annual)
+      await billing.stripeClient.subscriptions.update(stripeSub.id, { items, proration_behavior: 'create_prorations' }).catch((e: unknown) => {
+        throw stripeFailure(e)
+      })
+      await pool.query(`update "subscription" set "plan" = $1, "seats" = $2 where "id" = $3`, [target.name, target.seatPriceId ? memberCount : 1, current.id])
+      const response = { url: `${new URL(ctx.context.baseURL).origin}${consolePath(input.returnUrl)}`, redirect: input.disableRedirect !== true }
+      await recordAudit(ctx, response)
+      return ctx.json(response)
+    }
+    return { context: { body: { ...body, seats: target.seatPriceId ? memberCount : 1 } } }
+  }
+
   const rules = {
     id: 'rmm-billing',
     hooks: {
@@ -400,19 +563,15 @@ export function billingPlugins(deps: BillingPluginDeps) {
         {
           matcher: (ctx: { path?: string }) => ORGANIZATION_SCOPED_PATHS.has(ctx.path ?? ''),
           handler: createAuthMiddleware(async (ctx) => {
-            const input = { ...((ctx.query ?? {}) as Record<string, unknown>), ...((ctx.body ?? {}) as Record<string, unknown>) }
-            if (input.customerType !== 'organization') {
-              throw new APIError('BAD_REQUEST', { code: 'BILLING_REQUIRES_ORGANIZATION', message: 'Billing is per organization: customerType must be "organization"' })
-            }
-            if (ctx.path !== '/subscription/upgrade') return
-            const session = await getSessionFromCtx(ctx)
-            if (!session) return
-            const referenceId = typeof input.referenceId === 'string' ? input.referenceId : (session.session as { activeOrganizationId?: string | null }).activeOrganizationId
-            if (!referenceId) return
-            // Seul un membre apprend que l'organisation est interne ; les autres reçoivent le refus du plugin.
-            const org = await findOrganization(pool, referenceId)
-            if (org?.internal && (await memberRole(pool, session.user.id, referenceId))) {
-              throw forbidden('INTERNAL_ORGANIZATION_NOT_BILLABLE', 'The internal organization is never billed')
+            try {
+              return await organizationScoped(ctx)
+            } catch (error) {
+              // Un refus d'un crochet `before` court-circuite le crochet `after` (et donc l'audit, S8).
+              if (isAPIError(error)) {
+                noteBillingFailure(ctx.path, error)
+                await recordAudit(ctx, error)
+              }
+              throw error
             }
           }),
         },

@@ -37,15 +37,13 @@ export function createFakeStripe() {
   const customers = new Map<string, Obj>()
   const subscriptions = new Map<string, Obj>()
   const checkoutSessions = new Map<string, Obj>()
-  // Pannes simulées de l'API Stripe (`failNext`) : l'appel suivant à la méthode lève.
-  const failures = new Map<string, number>()
+  // Pannes et refus simulés de l'API Stripe (`failNext`, `rejectNext`) : l'appel suivant à la méthode lève.
+  const failures = new Map<string, (() => Error)[]>()
   const record = (method: string, ...args: unknown[]) => {
     calls.push({ method, args })
-    const pending = failures.get(method) ?? 0
-    if (pending > 0) {
-      failures.set(method, pending - 1)
-      throw Object.assign(new Error(`panne simulée de l'API Stripe (${method})`), { type: 'StripeConnectionError' })
-    }
+    const pending = failures.get(method) ?? []
+    const failure = pending.shift()
+    if (failure) throw failure()
   }
 
   const price = (id: string): Obj => ({ id, object: 'price', lookup_key: null, recurring: { interval: 'month', usage_type: 'licensed' } })
@@ -200,7 +198,11 @@ export function createFakeStripe() {
     callsTo: (method: string) => calls.filter((c) => c.method === method),
     /** Le prochain appel à `method` (ex. `subscriptions.retrieve`) échoue comme une panne réseau. */
     failNext: (method: string) => {
-      failures.set(method, (failures.get(method) ?? 0) + 1)
+      failures.set(method, [...(failures.get(method) ?? []), () => Object.assign(new Error(`panne simulée de l'API Stripe (${method})`), { type: 'StripeConnectionError' })])
+    },
+    /** Le prochain appel à `method` est refusé par Stripe (400) avec ce message (et ce code, s'il y en a un). */
+    rejectNext: (method: string, message: string, code?: string) => {
+      failures.set(method, [...(failures.get(method) ?? []), () => Object.assign(new Error(message), { type: 'StripeInvalidRequestError', statusCode: 400, ...(code ? { code } : {}) })])
     },
   }
 }

@@ -3,7 +3,11 @@
 // maquette (écart E21) : cartes et lignes de Paramètres, pastilles d'état, boîtes de confirmation.
 //
 // - Visible seulement si le serveur répond (Stripe configuré, droit `billing:manage`) ; sinon renvoi
-//   vers « Général ».
+//   vers « Général ». Ce renvoi ne suit QU'un refus du serveur (401, 403, 404) : au chargement complet de
+//   la page (lien direct, retour de Stripe), l'organisation active n'est pas encore connue et l'écran
+//   attend (`idle`), sans conclure.
+// - L'aperçu est rechargé à chaque ouverture de l'écran : un changement fait chez Stripe (paiement,
+//   portail client) est visible au retour.
 // - Un seul abonnement par organisation : choisir une autre offre MODIFIE l'abonnement en cours.
 // - Le paiement, les moyens de paiement et les factures sont chez Stripe (paiement et portail client).
 // - Aucune fonction n'est réservée à une offre (N6) : seul l'hébergement est facturé.
@@ -15,6 +19,7 @@ import { formatDate } from '~/utils/parc-format'
 const { t, locale } = useI18n()
 const toast = useToast()
 const route = useRoute()
+const router = useRouter()
 const { overview, state, reload } = useBilling()
 
 useBreadcrumbs(['nav.settings', 'settings.nav.billing'])
@@ -51,7 +56,7 @@ async function call(action: string, path: string, body: Record<string, unknown>)
       body: { ...body, customerType: 'organization', referenceId: org, disableRedirect: true },
     })
     if (err) {
-      error.value = t(billingErrorKey(err as { code?: string; status?: number }))
+      error.value = t(billingErrorKey(err as { code?: string; status?: number; message?: string }))
       return false
     }
     const target = externalRedirect(data?.url, window.location.origin)
@@ -114,9 +119,28 @@ async function restore() {
   if (await call('restore', '/subscription/restore', {})) toast.add({ title: t('billing.restored'), icon: 'i-material-symbols-check-circle-outline-rounded' })
 }
 
+// Retour sur l'écran (navigation dans la console, page restaurée par le navigateur) : l'aperçu gardé en
+// mémoire peut dater d'avant un changement fait chez Stripe. S'il n'y en a pas, le chargement est en
+// cours (ou attend l'organisation active) : rien à relancer.
+function refresh() {
+  if (state.value === 'available') void reload()
+}
+
+function onPageShow(event: PageTransitionEvent) {
+  if (event.persisted) refresh()
+}
+
 onMounted(() => {
-  if (route.query.checkout === 'success') toast.add({ title: t('billing.checkoutDone'), icon: 'i-material-symbols-check-circle-outline-rounded' })
+  refresh()
+  window.addEventListener('pageshow', onPageShow)
+  if (route.query.checkout === 'success') {
+    toast.add({ title: t('billing.checkoutDone'), icon: 'i-material-symbols-check-circle-outline-rounded' })
+    // Une seule confirmation : un rechargement de la page ne la réaffiche pas.
+    void router.replace({ query: Object.fromEntries(Object.entries(route.query).filter(([key]) => key !== 'checkout')) })
+  }
 })
+
+onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
 </script>
 
 <template>

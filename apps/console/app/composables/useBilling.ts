@@ -40,21 +40,30 @@ export function useBilling() {
   const overview = useState<BillingOverview | null>('rmm-billing', () => null)
   const state = useState<BillingState>('rmm-billing-state', () => 'idle')
   const loadedFor = useState<string | null>('rmm-billing-org', () => null)
+  // Dernier chargement lancé : la réponse d'un chargement dépassé (organisation changée, rechargement
+  // plus récent) est ignorée.
+  const sequence = useState<number>('rmm-billing-seq', () => 0)
 
   async function load(force = false): Promise<void> {
     const org = activeOrganizationId.value
     if (!org) {
+      // Organisation active pas encore connue (chargement complet de la page : la session arrive après)
+      // ou absente : rien n'est conclu. « Indisponible » ne vient QUE d'un refus du serveur ; le
+      // chargement reprend dès que l'organisation active est connue (watch ci-dessous).
       overview.value = null
-      state.value = 'unavailable'
+      state.value = 'idle'
       loadedFor.value = null
       return
     }
     if (!force && loadedFor.value === org && state.value !== 'idle') return
+    const refreshing = loadedFor.value === org && state.value === 'available'
     loadedFor.value = org
-    state.value = 'pending'
+    const run = ++sequence.value
+    // Rafraîchissement d'un écran déjà affiché : l'aperçu reste visible jusqu'à la réponse.
+    if (!refreshing) state.value = 'pending'
     try {
       const { data, error } = await authClient.$fetch<BillingOverview>('/billing/overview', { method: 'GET', query: { organizationId: org } })
-      if (activeOrganizationId.value !== org) return
+      if (activeOrganizationId.value !== org || run !== sequence.value) return
       if (error || !data) {
         overview.value = null
         state.value = error?.status === 404 || error?.status === 403 || error?.status === 401 ? 'unavailable' : 'error'
@@ -63,6 +72,7 @@ export function useBilling() {
       overview.value = data
       state.value = 'available'
     } catch {
+      if (run !== sequence.value) return
       overview.value = null
       state.value = 'error'
     }

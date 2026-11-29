@@ -8,11 +8,13 @@
 // rien) ; réservé au propriétaire ; organisation interne jamais facturée ; webhook à signature invalide
 // refusé, rejoué sans double effet ; gestionnaire du plugin en échec (API Stripe, base) : 400 et
 // événement non marqué, puis traité à la relivraison ; offre inconnue tracée ; audit ; sans
-// configuration Stripe, aucune route.
+// configuration Stripe, aucune route. Recette Stripe (mode test) : offre au siège facturée au nombre de
+// membres (souscription et changement d'offre, jamais au choix du client) ; échecs (Stripe, portail
+// client) audités comme des échecs, refus de configuration du portail reconnu.
 import { randomBytes } from 'node:crypto'
 
 import type pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { createMemoryAuditSink } from '../../server/lib/audit'
 import { createAuth, type Auth } from '../../server/lib/auth'
@@ -31,6 +33,10 @@ const WEBHOOK_SECRET = randomBytes(24).toString('hex')
 const PLANS: BillingPlan[] = [
   { name: 'standard', label: 'Standard', priceId: 'test_price_standard', seatPriceId: 'test_price_seat_standard' },
   { name: 'premium', label: 'Premium', priceId: 'test_price_premium', seatPriceId: 'test_price_seat_premium' },
+  { name: 'forfait', label: 'Forfait', priceId: 'test_price_flat' },
+  { name: 'forfait-plus', label: 'Forfait plus', priceId: 'test_price_flat_plus' },
+  // Offre uniquement au siège : le même prix dans `priceId` et `seatPriceId` (docs/exploitation/facturation.md).
+  { name: 'siege', label: 'Au siège', priceId: 'test_price_seat_only', seatPriceId: 'test_price_seat_only' },
 ]
 const RETURN = '/settings/billing'
 
@@ -104,7 +110,7 @@ beforeAll(async () => {
   auth = createAuth({ config, pool, mailer: createMemoryMailer(), audit, billing: { stripeClient: fake.client, webhookSecret: WEBHOOK_SECRET, plans: PLANS } })
   plainAuth = createAuth({ config, pool, mailer: createMemoryMailer(), audit: createMemoryAuditSink() })
 
-  for (const key of ['owner-a', 'admin-a', 'owner-b', 'owner-i', 'new-a']) users[key] = await ensureUser(auth, `${key}-${RUN}@facturation.example`, key)
+  for (const key of ['owner-a', 'admin-a', 'owner-b', 'owner-i', 'new-a', 'owner-c', 'tech-c', 'viewer-c']) users[key] = await ensureUser(auth, `${key}-${RUN}@facturation.example`, key)
   const create = async (slug: string, owner: string, metadata: Record<string, unknown>) => {
     const org = await auth.api.createOrganization({ body: { name: slug, slug, userId: users[owner], metadata } })
     if (!org) throw new Error(`organisation ${slug} non créée`)
@@ -114,6 +120,9 @@ beforeAll(async () => {
   orgs.b = await create(`client-b-${RUN}`, 'owner-b', { rmm: { kind: 'client' } })
   orgs.i = await create(`interne-f-${RUN}`, 'owner-i', { rmm: { kind: 'internal', billing: 'free' } })
   await auth.api.addMember({ body: { userId: users['admin-a'] as string, role: 'admin', organizationId: orgs.a as string } })
+  orgs.c = await create(`client-c-${RUN}`, 'owner-c', { rmm: { kind: 'client' } })
+  await auth.api.addMember({ body: { userId: users['tech-c'] as string, role: 'technician', organizationId: orgs.c as string } })
+  await auth.api.addMember({ body: { userId: users['viewer-c'] as string, role: 'viewer', organizationId: orgs.c as string } })
 })
 
 afterAll(async () => {
@@ -277,7 +286,7 @@ describe('droits et cloisonnement (C3)', () => {
     const overview = await owner.get(`/billing/overview?organizationId=${orgs.a}`)
     expect(overview.status).toBe(200)
     expect(overview.json).toMatchObject({ organizationId: orgs.a, internal: false, memberCount: 3, subscription: { plan: 'premium', label: 'Premium', status: 'active', seats: 3, perSeat: true } })
-    expect(overview.json.plans.map((p: { name: string }) => p.name)).toEqual(['standard', 'premium'])
+    expect(overview.json.plans.map((p: { name: string }) => p.name)).toEqual(['standard', 'premium', 'forfait', 'forfait-plus', 'siege'])
 
     const portal = await owner.post('/subscription/billing-portal', { customerType: 'organization', referenceId: orgs.a, returnUrl: RETURN, disableRedirect: true })
     expect(portal.status).toBe(200)
@@ -466,6 +475,140 @@ describe('webhook Stripe : un gestionnaire du plugin qui échoue', () => {
     expect([entry?.action, entry?.organizationId, entry?.target]).toEqual(['billing.webhook.ignored', null, { type: 'stripe-event', id: event.id }])
     expect(entry?.details.reason).toMatch(/test_price_inconnu/)
     expect((await rows(orgs.a as string)).some((r) => r.stripeSubscriptionId === unknown.id)).toBe(false)
+  })
+})
+
+describe('recette Stripe : sièges au nombre de membres (organisation de 3 membres)', () => {
+  const ref = () => ({ customerType: 'organization', referenceId: orgs.c, successUrl: RETURN, cancelUrl: RETURN, returnUrl: RETURN, disableRedirect: true })
+  const items = (subscriptionId: string) =>
+    (fake.subscriptions.get(subscriptionId)?.items.data as { price: { id: string }; quantity: number }[]).map((i) => [i.price.id, i.quantity]).sort()
+  const upgradeSuccesses = () => audit.entries.filter((e) => e.action === 'billing.subscription.upgrade' && e.organizationId === orgs.c && e.result === 'success').length
+
+  it('souscription (Checkout) : quantité du prix au siège = membres ; `seats` envoyé par le client ignoré', async () => {
+    const owner = await signedIn('owner-c')
+    const seat = await owner.post('/subscription/upgrade', { ...ref(), plan: 'siege', seats: 1 })
+    expect(seat.status).toBe(200)
+    const seatCheckout = fake.callsTo('checkout.sessions.create').at(-1)?.args[0] as { line_items: unknown[]; client_reference_id: string }
+    expect(seatCheckout.client_reference_id).toBe(orgs.c)
+    expect(seatCheckout.line_items).toEqual([{ price: 'test_price_seat_only', quantity: 3 }])
+
+    // Offre forfaitaire : une seule unité, quoi que demande le client.
+    const flat = await owner.post('/subscription/upgrade', { ...ref(), plan: 'forfait', seats: 7 })
+    expect(flat.status).toBe(200)
+    const flatCheckout = fake.callsTo('checkout.sessions.create').at(-1)?.args[0] as { line_items: unknown[]; metadata: Record<string, string> }
+    expect(flatCheckout.line_items).toEqual([{ price: 'test_price_flat', quantity: 1 }])
+
+    // Paiement du forfait accepté.
+    const customer = [...fake.customers.values()].find((c) => c.metadata?.organizationId === orgs.c)?.id as string
+    expect(customer).toBeTruthy()
+    const sub = fake.createSubscription(customer, [{ price: 'test_price_flat', quantity: 1 }], flatCheckout.metadata)
+    const completed = stripeEvent('checkout.session.completed', { id: flat.json.id, object: 'checkout.session', mode: 'subscription', subscription: sub.id, client_reference_id: orgs.c, metadata: flatCheckout.metadata })
+    expect((await postWebhook(auth, completed)).status).toBe(200)
+    expect((await postWebhook(auth, stripeEvent('customer.subscription.created', sub))).status).toBe(200)
+    expect(await activeRows(orgs.c as string)).toMatchObject([{ plan: 'forfait', seats: 1, stripeSubscriptionId: sub.id }])
+  })
+
+  it('changement forfait → au siège : abonnement modifié avec quantité = membres, sans passer par le portail', async () => {
+    const owner = await signedIn('owner-c')
+    const [current] = await activeRows(orgs.c as string)
+    const portals = fake.callsTo('billingPortal.sessions.create').length
+    const successes = upgradeSuccesses()
+
+    const res = await owner.post('/subscription/upgrade', { ...ref(), plan: 'siege', seats: 1 })
+    expect(res.status).toBe(200)
+    expect(res.json).toEqual({ url: new URL(RETURN, BASE_URL).href, redirect: false })
+    expect(fake.callsTo('billingPortal.sessions.create')).toHaveLength(portals)
+    const update = fake.callsTo('subscriptions.update').at(-1)
+    expect(update?.args[0]).toBe(current?.stripeSubscriptionId)
+    expect(update?.args[1]).toMatchObject({ items: [{ price: 'test_price_seat_only', quantity: 3 }], proration_behavior: 'create_prorations' })
+    expect(items(current?.stripeSubscriptionId as string)).toEqual([['test_price_seat_only', 3]])
+    expect(await activeRows(orgs.c as string)).toMatchObject([{ id: current?.id, plan: 'siege', seats: 3 }])
+    expect(upgradeSuccesses()).toBe(successes + 1)
+
+    // Stripe confirme le changement : les sièges enregistrés restent ceux de l'organisation.
+    const updated = stripeEvent('customer.subscription.updated', fake.subscriptions.get(current?.stripeSubscriptionId as string) as Record<string, unknown>)
+    expect((await postWebhook(auth, updated)).status).toBe(200)
+    expect(await activeRows(orgs.c as string)).toMatchObject([{ id: current?.id, plan: 'siege', seats: 3 }])
+  })
+
+  it('au siège → base + siège → forfait : lignes remplacées, ligne de sièges retirée en quittant le siège', async () => {
+    const owner = await signedIn('owner-c')
+    const [current] = await activeRows(orgs.c as string)
+    const id = current?.stripeSubscriptionId as string
+
+    expect((await owner.post('/subscription/upgrade', { ...ref(), plan: 'premium' })).status).toBe(200)
+    expect(items(id)).toEqual([
+      ['test_price_premium', 1],
+      ['test_price_seat_premium', 3],
+    ])
+    expect(await activeRows(orgs.c as string)).toMatchObject([{ plan: 'premium', seats: 3 }])
+
+    expect((await owner.post('/subscription/upgrade', { ...ref(), plan: 'forfait', seats: 9 })).status).toBe(200)
+    expect(items(id)).toEqual([['test_price_flat', 1]])
+    expect(await activeRows(orgs.c as string)).toMatchObject([{ plan: 'forfait', seats: 1 }])
+    expect((await postWebhook(auth, stripeEvent('customer.subscription.updated', fake.subscriptions.get(id) as Record<string, unknown>))).status).toBe(200)
+  })
+})
+
+describe('recette Stripe : un échec est audité comme un échec (S8)', () => {
+  const ref = () => ({ customerType: 'organization', referenceId: orgs.c })
+  const entriesFor = (action: string) => audit.entries.filter((e) => e.action === action && e.organizationId === orgs.c)
+
+  it('changement d’offre refusé par Stripe (portail client mal configuré) : 400, audit « failure », message reconnu et journalisé', async () => {
+    const owner = await signedIn('owner-c')
+    const successes = entriesFor('billing.subscription.upgrade').filter((e) => e.result === 'success').length
+    const message = 'This subscription cannot be updated because the subscription update feature in the portal configuration is disabled.'
+    fake.rejectNext('billingPortal.sessions.create', message)
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const res = await owner.post('/subscription/upgrade', { ...ref(), plan: 'forfait-plus', successUrl: RETURN, cancelUrl: RETURN, returnUrl: RETURN, disableRedirect: true })
+      expect(res.status).toBe(400)
+      expect(res.json.code).toBe('STRIPE_PORTAL_CONFIGURATION')
+      const line = logged.mock.calls.map((c) => String(c[0])).find((l) => l.includes('"requestFailed":true'))
+      expect(line).toContain('portal configuration is disabled')
+      expect(line).toContain('/subscription/upgrade')
+    } finally {
+      logged.mockRestore()
+    }
+    expect(entriesFor('billing.subscription.upgrade').at(-1)).toMatchObject({ result: 'failure', details: { plan: 'forfait-plus', error: 'STRIPE_PORTAL_CONFIGURATION' } })
+    expect(entriesFor('billing.subscription.upgrade').filter((e) => e.result === 'success')).toHaveLength(successes)
+    expect((await activeRows(orgs.c as string))[0]?.plan).toBe('forfait')
+  })
+
+  it('changement vers une offre au siège refusé par Stripe : 400, audit « failure », abonnement inchangé', async () => {
+    const owner = await signedIn('owner-c')
+    fake.failNext('subscriptions.update')
+    const res = await owner.post('/subscription/upgrade', { ...ref(), plan: 'siege', successUrl: RETURN, cancelUrl: RETURN, returnUrl: RETURN, disableRedirect: true })
+    expect(res.status).toBe(400)
+    expect(entriesFor('billing.subscription.upgrade').at(-1)).toMatchObject({ result: 'failure', details: { plan: 'siege', error: 'BAD_REQUEST' } })
+    expect(await activeRows(orgs.c as string)).toMatchObject([{ plan: 'forfait', seats: 1 }])
+  })
+
+  it('résiliation, reprise et portail en échec : audités « failure »', async () => {
+    const owner = await signedIn('owner-c')
+    fake.failNext('billingPortal.sessions.create')
+    expect((await owner.post('/subscription/cancel', { ...ref(), returnUrl: RETURN, disableRedirect: true })).status).toBe(400)
+    expect(entriesFor('billing.subscription.cancel').at(-1)).toMatchObject({ result: 'failure', details: { error: 'BAD_REQUEST' } })
+
+    fake.failNext('billingPortal.sessions.create')
+    expect((await owner.post('/subscription/billing-portal', { ...ref(), returnUrl: RETURN, disableRedirect: true })).status).toBeGreaterThanOrEqual(400)
+    expect(entriesFor('billing.portal.open').at(-1)).toMatchObject({ result: 'failure', details: { error: 'UNABLE_TO_CREATE_BILLING_PORTAL' } })
+
+    // Reprise d'une résiliation programmée, refusée par Stripe.
+    const [current] = await activeRows(orgs.c as string)
+    const stripeSub = fake.subscriptions.get(current?.stripeSubscriptionId as string) as Record<string, unknown>
+    stripeSub.cancel_at_period_end = true
+    await pool.query(`update "subscription" set "cancelAtPeriodEnd" = true where "id" = $1`, [current?.id])
+    try {
+      fake.failNext('subscriptions.update')
+      expect((await owner.post('/subscription/restore', ref())).status).toBe(400)
+      expect(entriesFor('billing.subscription.restore').at(-1)).toMatchObject({ result: 'failure', details: { error: 'BAD_REQUEST' } })
+    } finally {
+      stripeSub.cancel_at_period_end = false
+      await pool.query(`update "subscription" set "cancelAtPeriodEnd" = false where "id" = $1`, [current?.id])
+    }
+    expect(entriesFor('billing.subscription.cancel').some((e) => e.result === 'success')).toBe(false)
+    expect(entriesFor('billing.subscription.restore').some((e) => e.result === 'success')).toBe(false)
   })
 })
 

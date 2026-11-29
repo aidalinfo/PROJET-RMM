@@ -1341,7 +1341,9 @@
       "CUSTOMER_NOT_FOUND": "No billing account for this organization.",
       "UNABLE_TO_CREATE_CUSTOMER": "Stripe could not create the billing account. Try again.",
       "UNABLE_TO_CREATE_BILLING_PORTAL": "The Stripe customer portal is unavailable. Try again.",
-      "SUBSCRIPTION_PLAN_NOT_FOUND": "This plan no longer exists."
+      "SUBSCRIPTION_PLAN_NOT_FOUND": "This plan no longer exists.",
+      "SCHEDULED_PLAN_CHANGE_UNSUPPORTED": "A change to or from a per-seat plan applies immediately.",
+      "STRIPE_PORTAL_CONFIGURATION": "The Stripe customer portal configuration prevents this operation. The hosting provider must adjust it (see the billing operations documentation)."
     }
   },
   "packages": {

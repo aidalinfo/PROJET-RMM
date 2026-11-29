@@ -1,4 +1,5 @@
 // Facturation (lot 12) : logique d'affichage sans dépendance à Nuxt (testée unitairement).
+import { isPortalConfigurationMessage, PORTAL_CONFIGURATION_ERROR } from '#shared/billing'
 
 /** Statuts Stripe où l'abonnement est en cours (actif ou en essai) : un seul par organisation. */
 export const LIVE_STATUSES = ['active', 'trialing'] as const
@@ -20,11 +21,19 @@ export const BILLING_ERROR_CODES = [
   'UNABLE_TO_CREATE_CUSTOMER',
   'UNABLE_TO_CREATE_BILLING_PORTAL',
   'SUBSCRIPTION_PLAN_NOT_FOUND',
+  'SCHEDULED_PLAN_CHANGE_UNSUPPORTED',
+  PORTAL_CONFIGURATION_ERROR,
 ] as const
 
-export function billingErrorKey(error: { code?: string; status?: number } | null | undefined): string {
+/**
+ * Message à afficher pour une erreur de la facturation. Un refus de Stripe dû à la configuration du
+ * portail client est reconnu par son code (donné par le serveur) ou, à défaut, par le message de
+ * Stripe ; toute autre erreur inconnue reste générique (le serveur journalise le message de Stripe).
+ */
+export function billingErrorKey(error: { code?: string; status?: number; message?: string } | null | undefined): string {
   const code = error?.code
   if (code && (BILLING_ERROR_CODES as readonly string[]).includes(code)) return `billing.errors.${code}`
+  if (isPortalConfigurationMessage(error?.message)) return `billing.errors.${PORTAL_CONFIGURATION_ERROR}`
   return 'errors.generic'
 }
 

@@ -15,13 +15,13 @@
 //   organisation dont l'acteur n'est pas membre va au journal de l'instance (C5).
 
 import { betterAuth, type BetterAuthOptions } from 'better-auth'
-import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
+import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api'
 import { admin, jwt, organization, twoFactor } from 'better-auth/plugins'
 import type { Pool } from 'pg'
 
 import { ac, assignableRoles, CREATOR_ROLE, isInstanceAdmin, roles } from '../../shared/access'
 import { describeAuthAction, type AuditSink } from './audit'
-import { billingPlugins, billingSchemaPlugin, noteAuthLog, runInWebhookScope, type BillingRuntime } from './billing'
+import { billingPlugins, billingSchemaPlugin, noteAuthLog, noteBillingFailure, runInWebhookScope, type BillingRuntime } from './billing'
 import type { ConsoleConfig } from './config'
 import { CLIENT_IP_HEADER } from './ip-filter-handler'
 import { invitationMail, localeFromHeaders, resetPasswordMail, verifyEmailMail } from './mail-templates'
@@ -145,7 +145,9 @@ function requestedRoles(role: unknown): string[] {
 export function buildAuthOptions(deps: AuthDeps) {
   const { config, pool, mailer, audit } = deps
   // Le schéma de la facturation existe toujours (migration stable) ; ses routes, seulement si configurée.
-  const billing = deps.billing ? billingPlugins({ billing: deps.billing, pool, audit }) : [billingSchemaPlugin()]
+  const billing = deps.billing
+    ? billingPlugins({ billing: deps.billing, pool, audit, recordAudit: (ctx, returned) => recordAudit(ctx as HookCtx, returned) })
+    : [billingSchemaPlugin()]
 
   // Contexte d'un crochet (celui que reçoit `getSessionFromCtx`).
   type HookCtx = Parameters<typeof getSessionFromCtx>[0]
@@ -248,16 +250,20 @@ export function buildAuthOptions(deps: AuthDeps) {
    */
   async function recordAudit(ctx: HookCtx, returned: unknown) {
     const body = (ctx.body ?? undefined) as Record<string, unknown> | undefined
-    const description = describeAuthAction(ctx.path ?? '', body, returned instanceof APIError ? undefined : returned)
+    // `isAPIError`, pas `instanceof APIError` : les plugins lèvent aussi l'`APIError` de better-call
+    // (`ctx.error(...)`, dont le plugin Stripe), classe parente de celle de Better Auth. Avec
+    // `instanceof`, ces échecs (ex. refus de Stripe, 400) étaient audités comme des réussites.
+    const error = isAPIError(returned) ? returned : null
+    const description = describeAuthAction(ctx.path ?? '', body, error ? undefined : returned)
     if (!description) return
-    const failed = returned instanceof APIError || returned === undefined
+    const failed = error !== null || returned === undefined
     const session = await sessionOf(ctx)
     const returnedUser = !failed && returned && typeof returned === 'object' ? (returned as { user?: { id?: string; email?: string } }).user : undefined
     const ip = ctx.headers?.get(CLIENT_IP_HEADER) || ctx.request?.headers.get(CLIENT_IP_HEADER) || null
     const actorId = session?.user.id ?? returnedUser?.id ?? null
     const details: Record<string, string | null> = {
       ...description.details,
-      ...(returned instanceof APIError ? { error: String((returned.body as { code?: string } | undefined)?.code ?? returned.status) } : {}),
+      ...(error ? { error: String((error.body as { code?: string } | undefined)?.code ?? error.status) } : {}),
     }
     // Action faite en se faisant passer pour l'utilisateur (plugin admin) : l'administrateur réel.
     const impersonatedBy = text(session?.session.impersonatedBy)
@@ -367,11 +373,14 @@ export function buildAuthOptions(deps: AuthDeps) {
           await guard(ctx)
         } catch (error) {
           // Un refus d'un crochet `before` court-circuite le crochet `after` (Better Auth) : audité ici.
-          if (error instanceof APIError) await recordAudit(ctx, error)
+          if (isAPIError(error)) await recordAudit(ctx, error)
           throw error
         }
       }),
       after: createAuthMiddleware(async (ctx) => {
+        // Erreur de Stripe relayée par le plugin : code de la console et journal (avant l'audit, qui
+        // reprend ce code).
+        noteBillingFailure(ctx.path, ctx.context.returned)
         await recordAudit(ctx, ctx.context.returned)
       }),
     },

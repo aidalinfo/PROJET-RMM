@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { describeAuthAction } from '../../server/lib/audit'
-import { isInternalOrganization } from '../../server/lib/billing'
+import { isInternalOrganization, planChangeItems, planLineItems } from '../../server/lib/billing'
 import { ConfigError, loadBillingConfig, loadConfig, parseBillingPlans } from '../../server/lib/config'
 
 const base = { DATABASE_URL: 'postgres://x', BETTER_AUTH_URL: 'https://console.example.test/', BETTER_AUTH_SECRET: 'x'.repeat(32) }
@@ -76,5 +76,46 @@ describe('audit des actions de facturation', () => {
   it('webhook : seul un refus est décrit ici', () => {
     expect(describeAuthAction('/stripe/webhook', undefined, undefined)?.action).toBe('billing.webhook.rejected')
     expect(describeAuthAction('/stripe/webhook', undefined, { success: true })).toBeNull()
+  })
+})
+
+describe("changement d'offre : lignes de l'abonnement Stripe (sièges = membres)", () => {
+  const flat = { name: 'forfait', priceId: 'p_flat', annualPriceId: 'p_flat_an' }
+  const seatOnly = { name: 'siege', priceId: 'p_seat', seatPriceId: 'p_seat' }
+  const based = { name: 'premium', priceId: 'p_base', seatPriceId: 'p_seat_premium' }
+
+  it('lignes d’une offre : base à 1, sièges au nombre de membres (au moins 1)', () => {
+    expect(planLineItems(seatOnly, 3, false)).toEqual([{ role: 'seat', price: 'p_seat', quantity: 3 }])
+    expect(planLineItems(based, 3, false)).toEqual([
+      { role: 'base', price: 'p_base', quantity: 1 },
+      { role: 'seat', price: 'p_seat_premium', quantity: 3 },
+    ])
+    expect(planLineItems(flat, 3, true)).toEqual([{ role: 'base', price: 'p_flat_an', quantity: 1 }])
+    expect(planLineItems(seatOnly, 0, false)[0]?.quantity).toBe(1)
+  })
+
+  it('forfait → au siège : la ligne existante prend le prix au siège et la quantité = membres', () => {
+    expect(planChangeItems([{ id: 'si_1', price: 'p_flat' }], flat, seatOnly, 4, false)).toEqual([{ id: 'si_1', price: 'p_seat', quantity: 4 }])
+  })
+
+  it('forfait → base + siège : base remplacée, ligne de sièges ajoutée', () => {
+    expect(planChangeItems([{ id: 'si_1', price: 'p_flat' }], flat, based, 4, false)).toEqual([
+      { id: 'si_1', price: 'p_base', quantity: 1 },
+      { price: 'p_seat_premium', quantity: 4 },
+    ])
+  })
+
+  it('base + siège → forfait : base remplacée, ligne de sièges supprimée ; lignes étrangères intactes', () => {
+    expect(planChangeItems([{ id: 'si_1', price: 'p_base' }, { id: 'si_2', price: 'p_seat_premium' }, { id: 'si_3', price: 'p_autre' }], based, flat, 4, false)).toEqual([
+      { id: 'si_1', price: 'p_flat', quantity: 1 },
+      { id: 'si_2', deleted: true },
+    ])
+  })
+
+  it('offre précédente inconnue : toutes ses lignes sont remplacées', () => {
+    expect(planChangeItems([{ id: 'si_1', price: 'p_ancien' }, { id: 'si_2', price: 'p_ancien_siege' }], undefined, seatOnly, 2, false)).toEqual([
+      { id: 'si_1', price: 'p_seat', quantity: 2 },
+      { id: 'si_2', deleted: true },
+    ])
   })
 })
