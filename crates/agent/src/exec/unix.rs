@@ -336,6 +336,17 @@ fn exit_code(status: ExitStatus) -> i32 {
         .unwrap_or(-1)
 }
 
+/// Répertoire du fichier de script. Lu par le compte du service : son répertoire temporaire. Lu par
+/// un autre compte (`script_owner`) : `/tmp`, que tout compte peut traverser (bit collant). Le
+/// répertoire temporaire d'un démon launchd en root (`/var/folders/zz/…/T`, 0700) est fermé à
+/// l'utilisateur de la console, qui ne pourrait pas y lire son script (défaut M1, recette macOS).
+fn script_dir(owner: Option<(u32, u32)>) -> PathBuf {
+    match owner {
+        Some(_) => PathBuf::from("/tmp"),
+        None => std::env::temp_dir(),
+    }
+}
+
 /// Fichier de script privé, supprimé à la fin de l'exécution.
 struct ScriptFile {
     path: PathBuf,
@@ -346,11 +357,12 @@ impl ScriptFile {
         use std::io::Write;
         let mut suffix = [0u8; 8];
         getrandom::fill(&mut suffix).map_err(|error| io::Error::other(error.to_string()))?;
-        let path = std::env::temp_dir().join(format!(
+        let path = script_dir(owner).join(format!(
             "rmm-job-{}-{}.sh",
             order.job_id,
             hex::encode(suffix)
         ));
+        // `create_new` (O_EXCL) refuse un fichier ou un lien symbolique déjà présent sous ce nom.
         let mut file = fsutil::create_private(&path)?;
         let script = Self { path };
         if let Some((uid, gid)) = owner {
@@ -433,6 +445,38 @@ mod tests {
             }
         }
         assert_eq!(text, format!("oui : script lu par {uid}\n"));
+    }
+
+    #[test]
+    fn le_script_d_un_autre_compte_est_ecrit_dans_un_repertoire_traversable() {
+        use rmm_protocol::command::{ExecContext, Shell};
+        use rmm_protocol::ids::JobId;
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
+        // Sans autre compte : le répertoire temporaire du service (privé sous macOS en root).
+        assert_eq!(script_dir(None), std::env::temp_dir());
+        // Pour un autre compte : `/tmp`, traversable par tout compte et collant sur un vrai système
+        // (les droits du `/tmp` du bac à sable des tests ne sont pas ceux d'un poste).
+        let (uid, gid) = current_ids();
+        let dir = script_dir(Some((uid, gid)));
+        assert_eq!(dir, PathBuf::from("/tmp"));
+
+        let order = RunCommand {
+            job_id: JobId::new_random(),
+            shell: Shell::Sh,
+            context: ExecContext::LoggedOnUser,
+            script: "id -u".into(),
+            timeout_secs: 30,
+            max_output_bytes: 4096,
+        };
+        let script = ScriptFile::create(&order, Some((uid, gid))).expect("script");
+        assert_eq!(script.path().parent(), Some(dir.as_path()));
+        let metadata = std::fs::metadata(script.path()).expect("métadonnées");
+        assert_eq!(metadata.permissions().mode() & 0o777, 0o600);
+        assert_eq!((metadata.uid(), metadata.gid()), (uid, gid));
+        let path = script.path().to_owned();
+        drop(script);
+        assert!(!path.exists(), "script temporaire non supprimé");
     }
 
     fn current_ids() -> (u32, u32) {
