@@ -25,15 +25,16 @@ ferait la console elle-même ; ils ne remplacent ni la console ni les tests auto
 | Variable | Rôle | Défaut |
 |---|---|---|
 | `RMM_BASE_URL` | URL de la console | `https://console.rmm.localhost` |
-| `RMM_ENV_FILE` | chemin du `.env` de la pile locale ; `api.sh login` y lit `RMM_SEED_PASSWORD` | obligatoire pour `login` |
+| `RMM_ENV_FILE` | chemin du `.env` de la pile locale ; `api.sh login` y lit `RMM_SEED_PASSWORD` | obligatoire pour `login` sans `RMM_PASSWORD_FILE` |
+| `RMM_PASSWORD_FILE` | fichier `0600` qui contient le seul mot de passe du compte (instance amorcée par `console-admin`, sans comptes de seed) ; prioritaire sur `RMM_ENV_FILE` | — |
 | `RMM_STATE_DIR` | cookies de session (`jar.txt`) et corps temporaires, dossier en 0700 | `$TMPDIR/rmm-recette` |
 | `RMM_CA_FILE` | autorité qui a signé le certificat de la console (pour `curl --cacert`) | — |
 | `RMM_INSECURE` | `1` : `curl -k` (pile locale seulement, voir plus bas) | `0` |
 | `RMM_JWT` | jeton de l'API pour `term.mjs` et `desk.mjs` (`$(./api.sh token)`) | obligatoire |
 | `RMM_DESK_KEY` | touche injectée par `desk.mjs` (code `KeyboardEvent.code`) | `Space` |
 
-Aucun secret ne passe en argument de ligne de commande (CDC S11) : le mot de passe de seed est lu dans le
-`.env` et envoyé à `curl` par l'entrée standard, le jeton passe par un descripteur (`-H @<(…)`) ou par
+Aucun secret ne passe en argument de ligne de commande (CDC S11) : le mot de passe est lu dans le
+fichier `RMM_PASSWORD_FILE` (refusé s'il est lisible par d'autres) ou dans le `.env`, et envoyé à `curl` par l'entrée standard, le jeton passe par un descripteur (`-H @<(…)`) ou par
 `RMM_JWT`. Les scripts n'écrivent rien dans le dépôt.
 
 ## Certificat de la pile locale
@@ -120,6 +121,34 @@ et :
 
 Lancé deux fois en parallèle, il joue le second spectateur (session rejointe, `joined: true`).
 
+### `desk-mesure.mjs` — mesures du bureau distant (lot 4, critères 1 et 4)
+
+```bash
+NODE_EXTRA_CA_CERTS=root.crt node desk-mesure.mjs <machine> 120
+RMM_DESK_MOVE_HZ=0 node desk-mesure.mjs <machine> 60       # spectateur passif (second technicien)
+RMM_DESK_SCREEN=all node desk-mesure.mjs <machine> 30      # tous les écrans assemblés (ou un index)
+```
+
+Ouvre ou rejoint la session, puis pendant la durée : un `ping` par seconde (« Aller-retour » de la
+console), des `pointer_move` en cercle à `RMM_DESK_MOVE_HZ` (20 par défaut) avec, pour chacun, le temps
+jusqu'à la première image qui le contient (méthode A de `lot4-bureau-distant.md`, sans le décodage ni
+l'affichage du navigateur), les `stats` de l'agent (img/s, kbit/s, CPU de capture). Une ligne toutes
+les 10 s, puis médiane, p95 et maximum. **À lancer avec un contenu qui change à l'écran** (vidéo,
+animation) : sur un écran fixe, l'agent n'envoie pas d'image (le curseur n'est pas incrusté).
+
+### `desk-actions.mjs` — bureau distant piloté par une liste d'actions (lot 4, critères 3 et 7)
+
+```bash
+NODE_EXTRA_CA_CERTS=root.crt node desk-actions.mjs <machine> ./sortie wait:2 snap:avant sas wait:3 snap:apres
+NODE_EXTRA_CA_CERTS=root.crt node desk-actions.mjs <machine> ./sortie click:858,698 "clip:texte accentué é" wait:10
+```
+
+Actions : `wait:<s>`, `key:<code>`, `keys:<c1>+<c2>` (combinaison), `sas` (Ctrl+Alt+Suppr par le
+service), `click:<x>,<y>`, `move:<x>,<y>`, `clip:<texte>` (presse-papiers vers le poste),
+`screen:<n|all>`, `keyframe`, `snap:<nom>` (image courante en `<sortie>/<nom>.png`, décodée par ffmpeg
+depuis la dernière image clé). Journalise `desktop_changed`, le presse-papiers reçu du poste
+(« presse-papiers reçu ») et la fin de session (refus ou silence du consentement).
+
 ### `files.mjs` — transfert de fichiers (lot 6)
 
 ```bash
@@ -137,6 +166,8 @@ NODE_EXTRA_CA_CERTS=root.crt node files.mjs <machine> put ./petit.txt 'C:\Temp\f
   empreinte fausse (attendu : `failed` code `integrity`, ni fichier ni `.rmm-*.part` sur le poste).
 - `get` : récupère le fichier dans un fichier local, reprend après `--cut N` au décalage reçu, puis
   compare l'empreinte du fichier assemblé à celle que donne l'agent (`EMPREINTE OK`).
+- `RMM_FILES_WAIT_SECS=N` : pour une reprise après une **vraie** coupure réseau du poste, attend jusqu'à
+  N s que la machine soit de nouveau joignable (ouverture refusée en 409 ou 503) au lieu d'abandonner.
 
 Chaque tentative affiche sa durée ; l'audit (`file.upload`, `file.download`, avec chemin, taille,
 empreinte, statut, durée) se lit par `./api.sh GET '/api/v1/audit?action=file.'`.

@@ -68,9 +68,10 @@ Consigner : cible, résolution, encodeur, qualité, débit et cadence affichés,
 | Date | Cible | Encodeur | A (ms) | B médiane / max (ms) | CPU 1 → 2 spectateurs | 3a | 3b | 3c | 5 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 2026-11-27 | VM Windows 11 ARM64 | H.264 logiciel (« H264 Encoder MFT ») | non mesuré | non mesuré | non mesuré | non testé | partiel (voir ci-dessous) | non testé | non testé | `notify` seul | non testé |
-| | x86_64 réelle | | | | | | | | | | |
+| 2026-11-29 | VM KVM x86_64 (EPYC, `virtio-gpu` 1920×1080, sans GPU) | H.264 logiciel (« H264 Encoder MFT ») | 29 (réseau local), 65 (à distance), sans décodage ni affichage | non mesuré (pas d'écran physique) | 19,8 % → 19,0 % | OK | partiel (Ctrl+Alt+Suppr, pas de saisie du mot de passe) | partiel (écran de connexion capturé et pilotable, pas de connexion) | partiel (QXL : 2 écrans annoncés, écran 2 seul, assemblage 3840×1080 ; clics non vérifiés) | OK (`prompt` Non/silence/Oui, `notify`, `none`) | OK |
+| | PC x86_64 physique (GPU, double écran) | | | | | | | | | | |
 
-Détail de la ligne VM : section suivante.
+Détail de la ligne VM ARM64 : section suivante ; de la ligne x86_64 : [lot-x86_64-windows.md](lot-x86_64-windows.md#lot-4--bureau-distant).
 
 ## Résultats sur VM ARM64 (2026-11-27)
 

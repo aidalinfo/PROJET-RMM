@@ -6,7 +6,8 @@
 //   RMM_JWT=… node files.mjs <machine> get <chemin distant> <fichier local> [--cut <octets>]
 // `--cut N` coupe le WebSocket après N octets puis reprend sous le même transfer_id (reprise).
 // Variables : RMM_JWT (obligatoire, jamais en argument : S11), RMM_BASE_URL (défaut
-// https://console.rmm.localhost). Certificat : voir README.md (NODE_EXTRA_CA_CERTS).
+// https://console.rmm.localhost), RMM_FILES_WAIT_SECS (reprise après coupure réseau, voir api()).
+// Certificat : voir README.md (NODE_EXTRA_CA_CERTS).
 import { createHash, randomUUID } from 'node:crypto'
 import { open, readFile, writeFile } from 'node:fs/promises'
 
@@ -33,14 +34,24 @@ const frame = (tag, payload) => {
   return out
 }
 
+// RMM_FILES_WAIT_SECS : pour une reprise après une vraie coupure réseau du poste, attend jusqu'à N s
+// que la machine soit de nouveau joignable (ouverture du transfert refusée en 409 ou 503) au lieu
+// d'abandonner aussitôt.
+const waitSecs = Number(process.env.RMM_FILES_WAIT_SECS || 0)
 async function api(method, path, body) {
-  const r = await fetch(`${base}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined })
-  const json = await r.json().catch(() => null)
-  if (!r.ok) {
+  const deadline = Date.now() + waitSecs * 1000
+  for (;;) {
+    const r = await fetch(`${base}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined })
+    const json = await r.json().catch(() => null)
+    if (r.ok) return json
+    if ((r.status === 409 || r.status === 503) && Date.now() < deadline) {
+      console.log(`${method} ${path} →`, r.status, json?.code ?? '', '; nouvel essai dans 5 s')
+      await new Promise((res) => setTimeout(res, 5000))
+      continue
+    }
     console.log(`${method} ${path} →`, r.status, json)
     process.exit(1)
   }
-  return json
 }
 
 /** Une jambe de transfert : rend { kind: 'done'|'failed'|'cut'|'closed', … }. */
