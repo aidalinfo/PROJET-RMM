@@ -189,3 +189,22 @@ Aucun défaut bloquant. Points relevés :
 | Coupure du **réseau** du poste pendant un transfert (reprise après vraie coupure) | seule la coupure côté client (`--cut`) a été jouée |
 | `apt-get purge` / `dnf remove` sur VM | les agents restent installés (VM laissées en service) ; couvert par les essais d'installation en CI |
 | Visionneuse et terminal dans un navigateur | même raison que pour la recette Windows (certificat interne de Caddy, mot de passe à taper par l'utilisateur) |
+
+## Revérification du défaut L1 (29/11/2026, soir)
+
+Agent `.deb` amd64 de `4784cb6` (run `r_mca5l2ui34ouafwt`, correctif `894facb`) installé sur la VM 9202 par
+`dpkg -i`, même contenu léger que les mesures ci-dessus (chronomètre sur une ligne dans un terminal XFCE),
+`desk-mesure.mjs` lancé depuis la VM 9200 (réseau local), 63 s :
+
+| Mesure | Avant (`de29096`) | Après (`4784cb6`) |
+|---|---|---|
+| Cadence | 8,3 img/s (521 images) | 8,3 img/s (521 images) |
+| « Aller-retour » (`ping` → `pong`) | médiane 62 ms, p95 119, max 129 | médiane **2 ms**, p95 6, max 6 |
+| Latence entrée → image (méthode A) | médiane 65 ms, p95 119 | médiane 65 ms, p95 119, max 133 (n = 1188) |
+| CPU de la capture (stats de l'agent) | 12,1 % | 12,5 % |
+| `top` sur le poste | Xorg 94 % | Xorg 90 %, assistant 10 % |
+
+L'aller-retour affiché par la console mesure maintenant le réseau, comme sous Windows ; la cadence et la
+latence entrée → image restent bornées par le serveur X (ADR 0010). Une première mesure sur écran immobile
+(aucune image envoyée, latence entrée → image non significative) a confirmé l'aller-retour à 2 ms.
+
