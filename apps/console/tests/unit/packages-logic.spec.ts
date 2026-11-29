@@ -8,6 +8,7 @@ import {
   emptyVersionDraft,
   isHourMinute,
   isWingetId,
+  isWingetSource,
   localInputToIso,
   parseArgs,
   parseExitCodes,
@@ -42,6 +43,18 @@ describe('saisie d’une version', () => {
     expect(versionProblems(ok)).toEqual([])
     expect(versionBody(ok)).toEqual({ kind: 'winget', version: '24.08', winget_id: '7zip.7zip', success_exit_codes: [0, 3010], timeout_secs: 3600 })
     expect(versionBody({ ...ok, wingetVersion: '24.08.0' }).winget_version).toBe('24.08.0')
+  })
+
+  it('winget : source facultative, omise si vide (l’agent prend winget), un seul mot sinon', () => {
+    const ok = { ...emptyVersionDraft('winget'), version: '1', wingetId: 'Notepad++.Notepad++' }
+    expect(versionBody(ok).winget_source).toBeUndefined()
+    expect(versionBody({ ...ok, wingetSource: '  ' }).winget_source).toBeUndefined()
+    expect(versionBody({ ...ok, wingetSource: ' msstore ' }).winget_source).toBe('msstore')
+    expect(versionProblems({ ...ok, wingetSource: 'msstore' })).toEqual([])
+    for (const bad of ['--force', 'ms store', 'a"b']) {
+      expect(versionProblems({ ...ok, wingetSource: bad })).toEqual(['wingetSource'])
+    }
+    expect(isWingetSource('')).toBe(true)
   })
 
   it('codes de retour et délai validés', () => {

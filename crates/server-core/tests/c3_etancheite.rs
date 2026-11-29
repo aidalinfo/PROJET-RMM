@@ -952,6 +952,7 @@ async fn lot5_resources_of_b(db: &Database, b: &OrgScope, machine_b: MachineId) 
                 timeout_secs: None,
                 winget_id: None,
                 winget_version: None,
+                winget_source: None,
             },
         )
         .await
@@ -1065,6 +1066,7 @@ async fn lot5_a_reaches_nothing_of_b(
         timeout_secs: None,
         winget_id: Some("7zip.7zip".into()),
         winget_version: None,
+        winget_source: None,
     };
     assert_not_found(
         db.create_package_version(a, b.package, winget.clone())

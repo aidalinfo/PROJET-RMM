@@ -273,6 +273,7 @@ pub async fn file_package(
                 timeout_secs: Some(600),
                 winget_id: None,
                 winget_version: None,
+                winget_source: None,
             },
         )
         .await

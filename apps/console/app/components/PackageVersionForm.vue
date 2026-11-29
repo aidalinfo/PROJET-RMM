@@ -59,6 +59,12 @@ function set<K extends keyof VersionDraft>(key: K, value: VersionDraft[K]) {
         <span class="rmm-label">{{ $t('packages.version.wingetVersion') }}</span>
         <input :value="draft.wingetVersion" class="rmm-input font-mono" autocomplete="off" :placeholder="$t('packages.version.wingetVersionPlaceholder')" data-test="winget-version" @input="set('wingetVersion', ($event.target as HTMLInputElement).value)">
       </label>
+      <label class="flex flex-col gap-1.5">
+        <span class="rmm-label">{{ $t('packages.version.wingetSource') }}</span>
+        <input :value="draft.wingetSource" class="rmm-input font-mono" autocomplete="off" spellcheck="false" :placeholder="$t('packages.version.wingetSourcePlaceholder')" data-test="winget-source" @input="set('wingetSource', ($event.target as HTMLInputElement).value)">
+        <span class="text-xs text-(--text-2)">{{ $t('packages.version.wingetSourceHelp') }}</span>
+        <span v-if="showProblems && problems.includes('wingetSource')" class="text-xs text-(--err)">{{ $t('packages.version.problems.wingetSource') }}</span>
+      </label>
     </template>
     <label v-else class="flex flex-col gap-1.5">
       <span class="rmm-label">{{ $t(`packages.version.args${argsKey}`) }}</span>

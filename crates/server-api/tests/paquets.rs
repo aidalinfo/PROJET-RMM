@@ -297,6 +297,27 @@ async fn une_fenetre_de_maintenance_porte_son_fuseau_et_sa_prochaine_ouverture()
         )
         .await;
     version.expect(StatusCode::CREATED);
+    // Source winget non précisée : nulle (l'agent passe `--source winget`, défaut X1).
+    assert!(version.json()["winget_source"].is_null());
+    let versions_path = format!("/packages/{}/versions", package["id"].as_str().expect("id"));
+    let store = app
+        .post(
+            &versions_path,
+            &token,
+            json!({ "version": "store", "kind": "winget", "winget_id": "9NBLGGH4NNS1",
+                    "winget_source": "msstore" }),
+        )
+        .await;
+    store.expect(StatusCode::CREATED);
+    assert_eq!(store.json()["winget_source"], "msstore");
+    for bad in [
+        json!({ "version": "x1", "kind": "winget", "winget_id": "7zip.7zip", "winget_source": "--force" }),
+        json!({ "version": "x2", "kind": "msi", "winget_source": "msstore" }),
+    ] {
+        app.post(&versions_path, &token, bad)
+            .await
+            .expect(StatusCode::BAD_REQUEST);
+    }
     let deployment = app
         .post(
             "/deployments",

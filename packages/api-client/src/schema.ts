@@ -2105,7 +2105,7 @@ export interface components {
         /**
          * @description Nouvelle version. MSI, EXE, `.deb` et `.rpm` : le fichier se dépose ensuite
          *     (`PUT /package-versions/{id}/file`).
-         *     winget : `winget_id` exact (ex. `7zip.7zip`), `winget_version` facultative.
+         *     winget : `winget_id` exact (ex. `7zip.7zip`), `winget_version` et `winget_source` facultatives.
          */
         NewPackageVersionDto: {
             /** @description Arguments de l'installeur (EXE silencieux : par exemple `/S`). */
@@ -2120,6 +2120,11 @@ export interface components {
             timeout_secs?: number | null;
             version: string;
             winget_id?: string | null;
+            /**
+             * @description Source winget (`--source`), ex. `msstore` pour une application du Microsoft Store. Absente
+             *     ou vide : `winget`, le dépôt communautaire (ADR 0005).
+             */
+            winget_source?: string | null;
             winget_version?: string | null;
         };
         NewScriptDto: {
@@ -2252,6 +2257,8 @@ export interface components {
             uploaded_at?: string | null;
             version: string;
             winget_id?: string | null;
+            /** @description Source winget précisée (ex. `msstore`) ; absente : l'agent passe `--source winget`. */
+            winget_source?: string | null;
             winget_version?: string | null;
         };
         /** @description Correctifs en attente d'une machine, au dernier relevé. */

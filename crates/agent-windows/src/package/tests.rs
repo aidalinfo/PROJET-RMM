@@ -241,6 +241,7 @@ fn winget_absent_est_une_erreur_explicite() {
     let order = order(PackageSource::Winget {
         id: "7zip.7zip".into(),
         version: None,
+        source: None,
     });
     let mut transport = FakeTransport::new(b"", vec![]);
     let (result, stages) = run_order(&order, &system, &mut transport);
@@ -277,6 +278,7 @@ fn winget_est_lance_avec_son_path_et_ses_options() {
     let order = order(PackageSource::Winget {
         id: "7zip.7zip".into(),
         version: Some("24.09".into()),
+        source: None,
     });
     let mut transport = FakeTransport::new(b"", vec![]);
     let (result, _) = run_order(&order, &system, &mut transport);
@@ -292,9 +294,14 @@ fn winget_est_lance_avec_son_path_et_ses_options() {
     assert_eq!(line.application, r"C:\WA\App\winget.exe");
     assert!(
         line.command_line
-            .contains(" --id 7zip.7zip --exact --scope machine ")
+            .contains(" --id 7zip.7zip --exact --source winget --scope machine ")
     );
     assert!(line.command_line.ends_with(" --version 24.09"));
+    assert!(
+        line.command_line.contains(" --source winget "),
+        "source winget par défaut (défaut X1) : {}",
+        line.command_line
+    );
     let environment =
         String::from_utf16(environment.as_deref().expect("environnement")).expect("utf-16");
     assert!(
@@ -310,6 +317,7 @@ fn winget_sans_ses_dll_donne_une_raison_lisible() {
     let order = order(PackageSource::Winget {
         id: "7zip.7zip".into(),
         version: None,
+        source: None,
     });
     let mut transport = FakeTransport::new(b"", vec![]);
     let (result, _) = run_order(&order, &system, &mut transport);
@@ -358,10 +366,21 @@ fn un_ordre_irrecevable_est_refuse_avant_tout_effet() {
     let injected = order(PackageSource::Winget {
         id: "7zip.7zip --source x".into(),
         version: None,
+        source: None,
     });
     let (result, _) = run_order(&injected, &system, &mut transport);
     assert_eq!(
         result.expect_err("identifiant refusé").code(),
+        AgentErrorCode::InvalidRequest
+    );
+    let injected_source = order(PackageSource::Winget {
+        id: "7zip.7zip".into(),
+        version: None,
+        source: Some("msstore --force".into()),
+    });
+    let (result, _) = run_order(&injected_source, &system, &mut transport);
+    assert_eq!(
+        result.expect_err("source refusée").code(),
         AgentErrorCode::InvalidRequest
     );
     assert!(transport.offsets.is_empty());

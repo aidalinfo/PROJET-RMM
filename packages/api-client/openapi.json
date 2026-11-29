@@ -7812,7 +7812,7 @@
       },
       "NewPackageVersionDto": {
         "type": "object",
-        "description": "Nouvelle version. MSI, EXE, `.deb` et `.rpm` : le fichier se dépose ensuite\n(`PUT /package-versions/{id}/file`).\nwinget : `winget_id` exact (ex. `7zip.7zip`), `winget_version` facultative.",
+        "description": "Nouvelle version. MSI, EXE, `.deb` et `.rpm` : le fichier se dépose ensuite\n(`PUT /package-versions/{id}/file`).\nwinget : `winget_id` exact (ex. `7zip.7zip`), `winget_version` et `winget_source` facultatives.",
         "required": [
           "version",
           "kind"
@@ -7853,6 +7853,13 @@
               "string",
               "null"
             ]
+          },
+          "winget_source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Source winget (`--source`), ex. `msstore` pour une application du Microsoft Store. Absente\nou vide : `winget`, le dépôt communautaire (ADR 0005)."
           },
           "winget_version": {
             "type": [
@@ -8259,6 +8266,13 @@
               "string",
               "null"
             ]
+          },
+          "winget_source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Source winget précisée (ex. `msstore`) ; absente : l'agent passe `--source winget`."
           },
           "winget_version": {
             "type": [

@@ -1227,6 +1227,8 @@ async fn un_paquet_winget_part_par_identifiant_sans_fichier_ni_jeton() {
                 timeout_secs: None,
                 winget_id: Some("7zip.7zip".into()),
                 winget_version: Some("24.08".into()),
+                // Source précisée : transmise telle quelle à l'agent (défaut X1, ADR 0005).
+                winget_source: Some("msstore".into()),
             },
         )
         .await
@@ -1248,7 +1250,8 @@ async fn un_paquet_winget_part_par_identifiant_sans_fichier_ni_jeton() {
         order.source,
         PackageSource::Winget {
             id: "7zip.7zip".into(),
-            version: Some("24.08".into())
+            version: Some("24.08".into()),
+            source: Some("msstore".into())
         }
     );
 }

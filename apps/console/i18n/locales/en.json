@@ -1399,6 +1399,9 @@
       "wingetIdHelp": "Exact identifier (winget install --id … --exact): no fuzzy search is performed.",
       "wingetVersion": "winget version (optional)",
       "wingetVersionPlaceholder": "Empty: latest available",
+      "wingetSource": "winget source (optional)",
+      "wingetSourcePlaceholder": "Empty: winget",
+      "wingetSourceHelp": "Empty: the winget community repository. Enter msstore for a Microsoft Store app.",
       "argsMsi": "Additional properties (optional)",
       "argsMsiPlaceholder": "e.g. ALLUSERS=1",
       "argsMsiHelp": "One per line, appended after msiexec /i … /qn /norestart.",
@@ -1416,6 +1419,7 @@
         "version": "Enter the version.",
         "args": "An EXE needs its silent arguments.",
         "wingetId": "Exact winget identifier expected, shaped Publisher.Product.",
+        "wingetSource": "A single word, without spaces or a leading dash (e.g. msstore).",
         "exitCodes": "Integers separated by commas.",
         "timeout": "Between 1 and 86,400 seconds."
       }
@@ -1454,6 +1458,7 @@
       "ready": "Installable",
       "awaitingFile": "File missing",
       "latest": "Latest available",
+      "defaultSource": "winget (default)",
       "file": "File",
       "args": "Arguments",
       "deploy": "Deploy",

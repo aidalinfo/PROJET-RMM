@@ -913,6 +913,7 @@ impl Lot5OfB {
                     timeout_secs: None,
                     winget_id: None,
                     winget_version: None,
+                    winget_source: None,
                 },
             )
             .await

@@ -142,6 +142,8 @@ pub struct PackageVersion {
     pub timeout_secs: u32,
     pub winget_id: Option<String>,
     pub winget_version: Option<String>,
+    /// Source winget précisée (ex. `msstore`) ; absente : l'agent prend `winget` (ADR 0005).
+    pub winget_source: Option<String>,
     pub file: Option<PackageFile>,
     pub created_by: String,
     pub created_at: OffsetDateTime,
@@ -177,6 +179,8 @@ pub struct NewPackageVersion {
     pub timeout_secs: Option<u32>,
     pub winget_id: Option<String>,
     pub winget_version: Option<String>,
+    /// Source winget (`--source`), ex. `msstore` ; absente : `winget` (ADR 0005).
+    pub winget_source: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -213,6 +217,7 @@ struct VersionRow {
     timeout_secs: i32,
     winget_id: Option<String>,
     winget_version: Option<String>,
+    winget_source: Option<String>,
     file_name: Option<String>,
     sha256: Option<Vec<u8>>,
     size_bytes: Option<i64>,
@@ -251,6 +256,7 @@ impl TryFrom<VersionRow> for PackageVersion {
             timeout_secs: u32::try_from(row.timeout_secs).unwrap_or(0),
             winget_id: row.winget_id,
             winget_version: row.winget_version,
+            winget_source: row.winget_source,
             file,
             created_by: row.created_by,
             created_at: row.created_at,
@@ -261,8 +267,8 @@ impl TryFrom<VersionRow> for PackageVersion {
 
 const PACKAGE_COLUMNS: &str = "id, name, description, created_by, created_at, retired_at";
 const VERSION_COLUMNS: &str = "id, package_id, version, kind, install_args, success_exit_codes, \
-     timeout_secs, winget_id, winget_version, file_name, sha256, size_bytes, uploaded_at, \
-     created_by, created_at, retired_at";
+     timeout_secs, winget_id, winget_version, winget_source, file_name, sha256, size_bytes, \
+     uploaded_at, created_by, created_at, retired_at";
 
 fn check_description(text: &str) -> Result<String> {
     let text = text.trim();
@@ -329,7 +335,7 @@ fn check_version_request(request: &NewPackageVersion) -> Result<NewPackageVersio
             "délai d'installation : de 1 à {MAX_TIMEOUT_SECS} secondes"
         )));
     }
-    let (winget_id, winget_version) = match request.kind {
+    let (winget_id, winget_version, winget_source) = match request.kind {
         PackageKind::Winget => {
             let id = request
                 .winget_id
@@ -346,15 +352,24 @@ fn check_version_request(request: &NewPackageVersion) -> Result<NewPackageVersio
                 .as_deref()
                 .map(|v| check_short("version winget", v, 100))
                 .transpose()?;
-            (Some(id), version)
+            let source = request
+                .winget_source
+                .as_deref()
+                .map(check_winget_source)
+                .transpose()?
+                .flatten();
+            (Some(id), version, source)
         }
         PackageKind::Msi | PackageKind::Exe | PackageKind::Deb | PackageKind::Rpm => {
-            if request.winget_id.is_some() || request.winget_version.is_some() {
+            if request.winget_id.is_some()
+                || request.winget_version.is_some()
+                || request.winget_source.is_some()
+            {
                 return Err(Error::Invalid(
                     "identifiant winget réservé aux paquets winget".into(),
                 ));
             }
-            (None, None)
+            (None, None, None)
         }
     };
     Ok(NewPackageVersion {
@@ -365,7 +380,23 @@ fn check_version_request(request: &NewPackageVersion) -> Result<NewPackageVersio
         timeout_secs: Some(timeout_secs),
         winget_id,
         winget_version,
+        winget_source,
     })
+}
+
+/// Source winget saisie : vide (ou blancs seuls) vaut « non précisée », sinon un seul mot, sans tiret
+/// initial (il deviendrait une option de winget), ex. `msstore`.
+fn check_winget_source(value: &str) -> Result<Option<String>> {
+    if value.trim().is_empty() {
+        return Ok(None);
+    }
+    let source = check_short("source winget", value, 100)?;
+    if source.starts_with('-') || source.contains(char::is_whitespace) || source.contains('"') {
+        return Err(Error::Invalid(
+            "source winget : un seul mot, sans espace ni tiret initial (ex. msstore)".into(),
+        ));
+    }
+    Ok(Some(source))
 }
 
 impl Database {
@@ -555,8 +586,9 @@ impl Database {
         let row: VersionRow = sqlx::query_as(&format!(
             "INSERT INTO rmm.package_versions (id, organization_id, package_id, version, kind, \
              install_args, success_exit_codes, timeout_secs, winget_id, winget_version, \
-             created_by) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING {VERSION_COLUMNS}"
+             winget_source, created_by) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) \
+             RETURNING {VERSION_COLUMNS}"
         ))
         .bind(PackageVersionId::new_random().0)
         .bind(scope.org_id().as_str())
@@ -568,6 +600,7 @@ impl Database {
         .bind(i32::try_from(request.timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS)).unwrap_or(1))
         .bind(request.winget_id.as_deref())
         .bind(request.winget_version.as_deref())
+        .bind(request.winget_source.as_deref())
         .bind(scope.actor().id())
         .fetch_one(tx.conn())
         .await?;
@@ -580,6 +613,7 @@ impl Database {
                     "version": version.version,
                     "kind": version.kind.as_str(),
                     "winget_id": version.winget_id,
+                    "winget_source": version.winget_source,
                 })),
         )
         .await?;
@@ -828,6 +862,7 @@ mod tests {
             timeout_secs: None,
             winget_id: None,
             winget_version: None,
+            winget_source: None,
         }
     }
 
@@ -857,6 +892,28 @@ mod tests {
             ..request(PackageKind::Msi)
         };
         assert!(check_version_request(&msi_with_id).is_err());
+    }
+
+    #[test]
+    fn la_source_winget_est_facultative_et_d_un_seul_mot() {
+        let with = |source: &str| NewPackageVersion {
+            winget_id: Some("9NBLGGH4NNS1".into()),
+            winget_source: Some(source.into()),
+            ..request(PackageKind::Winget)
+        };
+        let checked = check_version_request(&with(" msstore ")).expect("valide");
+        assert_eq!(checked.winget_source.as_deref(), Some("msstore"));
+        // Vide : non précisée, l'agent prendra `winget`.
+        let checked = check_version_request(&with("  ")).expect("valide");
+        assert_eq!(checked.winget_source, None);
+        for bad in ["--force", "ms store", "a\"b", "a\nb"] {
+            assert!(check_version_request(&with(bad)).is_err(), "{bad:?}");
+        }
+        let msi_with_source = NewPackageVersion {
+            winget_source: Some("msstore".into()),
+            ..request(PackageKind::Msi)
+        };
+        assert!(check_version_request(&msi_with_source).is_err());
     }
 
     #[test]

@@ -248,23 +248,48 @@ pub fn validate_token(token: &str) -> Result<(), PackageError> {
     }
 }
 
-/// `winget install --id <id> --exact --scope machine --silent --accept-source-agreements
-/// --accept-package-agreements --disable-interactivity [--version <v>] [args…]`.
+/// Source winget par défaut : le dépôt communautaire `winget` (ADR 0005, défaut X1). Sans
+/// `--source`, winget interroge toutes ses sources et refuse de choisir dès que l'une d'elles est en
+/// erreur (`0x8A15005E` quand la source `msstore` échoue sur son certificat, App Installer 1.21).
+pub const DEFAULT_SOURCE: &str = "winget";
+
+/// Les arguments de l'installeur précisent-ils déjà une source (`--source`, `-s`, `--source=…`) ?
+fn args_name_source(args: &[String]) -> bool {
+    args.iter()
+        .any(|arg| arg == "--source" || arg == "-s" || arg.starts_with("--source="))
+}
+
+/// `winget install --id <id> --exact [--source <source>] --scope machine --silent
+/// --accept-source-agreements --accept-package-agreements --disable-interactivity [--version <v>]
+/// [args…]`.
+///
+/// Source : celle du paquet (ex. `msstore`), sinon [`DEFAULT_SOURCE`] ; aucune quand `args` en
+/// précise déjà une (contournement `install_args: ["--source", "winget"]` des versions créées avant
+/// le correctif), pour ne pas la passer deux fois.
 pub fn command_line(
     winget: &WingetInstall,
     id: &str,
     version: Option<&str>,
+    source: Option<&str>,
     args: &[String],
 ) -> Result<CommandLine, PackageError> {
     validate_token(id)?;
     if let Some(version) = version {
         validate_token(version)?;
     }
+    if let Some(source) = source {
+        validate_token(source)?;
+    }
     let application = winget.executable.display().to_string();
     super::command::check_path(&application)?;
-    let mut line = format!(
-        "\"{application}\" install --id {id} --exact --scope machine --silent \
-         --accept-source-agreements --accept-package-agreements --disable-interactivity"
+    let mut line = format!("\"{application}\" install --id {id} --exact");
+    if !args_name_source(args) {
+        line.push_str(" --source ");
+        line.push_str(source.unwrap_or(DEFAULT_SOURCE));
+    }
+    line.push_str(
+        " --scope machine --silent --accept-source-agreements --accept-package-agreements \
+         --disable-interactivity",
     );
     if let Some(version) = version {
         line.push_str(" --version ");
@@ -448,12 +473,12 @@ mod tests {
 
     #[test]
     fn la_ligne_de_commande_est_celle_de_l_adr() {
-        let line = command_line(&install(), "7zip.7zip", None, &[]).expect("ligne");
+        let line = command_line(&install(), "7zip.7zip", None, None, &[]).expect("ligne");
         assert_eq!(line.application, install().executable.display().to_string());
         assert_eq!(
             line.command_line,
             format!(
-                "\"{}\" install --id 7zip.7zip --exact --scope machine --silent \
+                "\"{}\" install --id 7zip.7zip --exact --source winget --scope machine --silent \
                  --accept-source-agreements --accept-package-agreements --disable-interactivity",
                 line.application
             )
@@ -462,6 +487,7 @@ mod tests {
             &install(),
             "Mozilla.Firefox",
             Some("128.0.3"),
+            None,
             &["--override".into(), "/S /D=C:\\Firefox".into()],
         )
         .expect("ligne");
@@ -476,11 +502,76 @@ mod tests {
     #[test]
     fn un_identifiant_qui_injecterait_une_option_est_refuse() {
         for bad in ["", "7zip.7zip --source x", "--force", "a\"b", "a\nb"] {
-            assert!(command_line(&install(), bad, None, &[]).is_err(), "{bad:?}");
             assert!(
-                command_line(&install(), "7zip.7zip", Some(bad), &[]).is_err(),
+                command_line(&install(), bad, None, None, &[]).is_err(),
                 "{bad:?}"
             );
+            assert!(
+                command_line(&install(), "7zip.7zip", Some(bad), None, &[]).is_err(),
+                "{bad:?}"
+            );
+            assert!(
+                command_line(&install(), "7zip.7zip", None, Some(bad), &[]).is_err(),
+                "{bad:?}"
+            );
+        }
+    }
+
+    /// Occurrences de `--source` (ou `-s`) dans une ligne de commande.
+    fn source_options(line: &str) -> usize {
+        line.split(' ')
+            .filter(|token| *token == "--source" || *token == "-s")
+            .count()
+    }
+
+    #[test]
+    fn sans_source_precisee_winget_est_la_source() {
+        let line = command_line(&install(), "Notepad++.Notepad++", None, None, &[]).expect("ligne");
+        assert!(
+            line.command_line
+                .contains(" --id Notepad++.Notepad++ --exact --source winget --scope machine "),
+            "{}",
+            line.command_line
+        );
+        assert_eq!(source_options(&line.command_line), 1);
+    }
+
+    #[test]
+    fn la_source_du_paquet_remplace_winget() {
+        let line =
+            command_line(&install(), "9NBLGGH4NNS1", None, Some("msstore"), &[]).expect("ligne");
+        assert!(
+            line.command_line.contains(" --exact --source msstore "),
+            "{}",
+            line.command_line
+        );
+        assert!(!line.command_line.contains("--source winget"));
+        assert_eq!(source_options(&line.command_line), 1);
+    }
+
+    #[test]
+    fn une_source_deja_dans_les_arguments_n_est_pas_doublee() {
+        for args in [
+            vec!["--source".to_owned(), "winget".to_owned()],
+            vec!["-s".to_owned(), "msstore".to_owned()],
+            vec!["--source=winget".to_owned()],
+        ] {
+            for source in [None, Some("msstore")] {
+                let line = command_line(&install(), "Notepad++.Notepad++", None, source, &args)
+                    .expect("ligne");
+                let explicit = usize::from(!args[0].starts_with("--source="));
+                assert_eq!(
+                    source_options(&line.command_line),
+                    explicit,
+                    "{}",
+                    line.command_line
+                );
+                assert!(
+                    line.command_line.ends_with(&format!(" {}", args.join(" "))),
+                    "{}",
+                    line.command_line
+                );
+            }
         }
     }
 

@@ -1399,6 +1399,9 @@
       "wingetIdHelp": "Identifiant exact (winget install --id … --exact) : aucune recherche approximative n’est faite.",
       "wingetVersion": "Version winget (facultative)",
       "wingetVersionPlaceholder": "Vide : la dernière disponible",
+      "wingetSource": "Source winget (facultative)",
+      "wingetSourcePlaceholder": "Vide : winget",
+      "wingetSourceHelp": "Vide : le dépôt communautaire winget. Indiquez msstore pour une application du Microsoft Store.",
       "argsMsi": "Propriétés supplémentaires (facultatives)",
       "argsMsiPlaceholder": "Ex. : ALLUSERS=1",
       "argsMsiHelp": "Une par ligne, ajoutées après msiexec /i … /qn /norestart.",
@@ -1416,6 +1419,7 @@
         "version": "Indiquez la version.",
         "args": "Un EXE doit recevoir ses arguments silencieux.",
         "wingetId": "Identifiant winget exact attendu, de la forme Éditeur.Produit.",
+        "wingetSource": "Un seul mot, sans espace ni tiret initial (ex. msstore).",
         "exitCodes": "Des entiers séparés par des virgules.",
         "timeout": "Entre 1 et 86 400 secondes."
       }
@@ -1454,6 +1458,7 @@
       "ready": "Installable",
       "awaitingFile": "Fichier à déposer",
       "latest": "Dernière disponible",
+      "defaultSource": "winget (par défaut)",
       "file": "Fichier",
       "args": "Arguments",
       "deploy": "Déployer",

@@ -47,6 +47,18 @@ ses dépendances de framework de la même architecture, et les placer dans le `P
    imposerait d'installer un outil tiers en `SYSTEM` sur chaque poste et une dépendance d'exécution au
    dépôt communautaire. Un client qui y tient peut déployer Chocolatey lui-même comme paquet EXE, puis
    l'appeler par un script (lot 2).
+4. **Source winget explicite, `winget` par défaut** (2026-11-29, défaut X1 de la recette x86_64, décision
+   du commanditaire « source winget par défaut »). L'agent passe toujours `--source` à winget :
+   `--source winget` (dépôt communautaire), sauf si la version du paquet précise une autre source
+   (champ facultatif `winget_source`, ex. `msstore` pour une application du Microsoft Store, identifiants
+   `9N…`). Si les arguments de la version contiennent déjà `--source` (ou `-s`, `--source=…`), l'agent
+   n'en ajoute pas : c'est le cas des versions créées avec le contournement `install_args: ["--source",
+   "winget"]`.
+   **Raison** : sans `--source`, winget interroge toutes ses sources et refuse de choisir dès que l'une
+   d'elles est en erreur. Sur Windows 11 Entreprise 26300 tel qu'installé (App Installer 1.21), la source
+   `msstore` échoue sur son certificat (épinglage périmé) et `winget install` sort en `0x8A15005E`, alors
+   que le paquet est bien dans la source `winget`. Forcer `winget` sans recours aurait exclu les
+   applications du Store ; la source par paquet les garde installables en le déclarant.
 
 ## Conséquences
 
@@ -58,3 +70,10 @@ ses dépendances de framework de la même architecture, et les placer dans le `P
 - Les installations winget téléchargent depuis Internet (sources des éditeurs) : un poste sans accès sortant
   ne peut utiliser que le dépôt du serveur.
 - **Reste à vérifier** sur une machine x86_64 réelle : même comportement avec les dossiers `_x64__`.
+- **Source (décision 4)** : ligne de commande `winget install --id <id> --exact --source <source>
+  --scope machine …`. La source est portée par l'ordre d'installation (`PackageSource::Winget.source`,
+  facultative), par la version au dépôt (colonne `package_versions.winget_source`, migration 0012) et par
+  le formulaire de version de la console. Compatibilité : un agent antérieur ignore le champ et lance
+  winget sans `--source` (comportement d'avant, sujet à X1) ; un serveur antérieur ne l'émet pas et un
+  agent à jour prend alors `winget`. Une application du Store se déclare avec la source `msstore` et
+  reste soumise à l'état de cette source sur le poste (certificat, accès au Store en `SYSTEM`).

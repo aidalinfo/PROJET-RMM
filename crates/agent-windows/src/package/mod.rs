@@ -119,9 +119,14 @@ pub fn validate(order: &PackageInstall) -> Result<(), PackageError> {
     command::validate_args(&order.args)?;
     match &order.source {
         PackageSource::Msi { .. } | PackageSource::Exe { .. } => Ok(()),
-        PackageSource::Winget { id, version } => {
+        PackageSource::Winget {
+            id,
+            version,
+            source,
+        } => {
             winget::validate_token(id)?;
-            version.as_deref().map_or(Ok(()), winget::validate_token)
+            version.as_deref().map_or(Ok(()), winget::validate_token)?;
+            source.as_deref().map_or(Ok(()), winget::validate_token)
         }
         PackageSource::Deb { .. } => Err(PackageError::UnsupportedSource("deb")),
         PackageSource::Rpm { .. } => Err(PackageError::UnsupportedSource("rpm")),
@@ -157,9 +162,11 @@ pub fn install(
         PackageSource::Exe { artifact } => {
             installation.install_file(InstallerKind::Exe, artifact, transport, progress)
         }
-        PackageSource::Winget { id, version } => {
-            installation.install_winget(id, version.as_deref(), progress)
-        }
+        PackageSource::Winget {
+            id,
+            version,
+            source,
+        } => installation.install_winget(id, version.as_deref(), source.as_deref(), progress),
         PackageSource::Deb { .. } | PackageSource::Rpm { .. } | PackageSource::Pkg { .. } => {
             return Err(PackageError::UnsupportedSource("deb/rpm/pkg"));
         }
@@ -344,6 +351,7 @@ impl Installation<'_> {
         &self,
         id: &str,
         version: Option<&str>,
+        source: Option<&str>,
         progress: &mut dyn FnMut(PackageStage),
     ) -> Outcome {
         progress(PackageStage::Installing);
@@ -359,7 +367,7 @@ impl Installation<'_> {
             missing = ?winget.missing,
             "winget trouvé"
         );
-        let line = match winget::command_line(&winget, id, version, &self.order.args) {
+        let line = match winget::command_line(&winget, id, version, source, &self.order.args) {
             Ok(line) => line,
             Err(error) => return Outcome::failed(error.to_string()),
         };

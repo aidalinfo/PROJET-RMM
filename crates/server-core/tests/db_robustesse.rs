@@ -60,6 +60,7 @@ async fn version(db: &Database, scope: &OrgScope, kind: PackageKind) -> PackageV
             timeout_secs: None,
             winget_id: winget.then(|| "7zip.7zip".to_owned()),
             winget_version: None,
+            winget_source: None,
         },
     )
     .await

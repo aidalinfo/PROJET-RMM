@@ -190,6 +190,7 @@ async fn un_paquet_windows_est_refuse_comme_non_pris_en_charge() {
     msi.source = PackageSource::Winget {
         id: "7zip.7zip".into(),
         version: None,
+        source: None,
     };
     let error = platform.deploy(msi).await.expect_err("refus");
     assert_eq!(

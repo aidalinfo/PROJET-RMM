@@ -166,6 +166,7 @@ async function retire() {
             <template v-if="v.kind === 'winget'">
               <dt class="text-(--text-2)">{{ $t('packages.version.wingetId') }}</dt><dd class="m-0 font-mono">{{ v.winget_id }}</dd>
               <dt class="text-(--text-2)">{{ $t('packages.version.wingetVersion') }}</dt><dd class="m-0 font-mono">{{ v.winget_version || $t('packages.detail.latest') }}</dd>
+              <dt class="text-(--text-2)">{{ $t('packages.version.wingetSource') }}</dt><dd class="m-0 font-mono" data-test="winget-source">{{ v.winget_source || $t('packages.detail.defaultSource') }}</dd>
             </template>
             <template v-else>
               <dt class="text-(--text-2)">{{ $t('packages.detail.file') }}</dt><dd class="m-0 font-mono">{{ v.file_name || '—' }}</dd>

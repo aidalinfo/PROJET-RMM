@@ -470,6 +470,7 @@ impl Scheduler {
                     PackageKind::Winget => PackageSource::Winget {
                         id: version.winget_id.clone().unwrap_or_default(),
                         version: version.winget_version.clone(),
+                        source: version.winget_source.clone(),
                     },
                     PackageKind::Msi | PackageKind::Exe | PackageKind::Deb | PackageKind::Rpm => {
                         let (Some(file), Some(base), Some(token)) = (

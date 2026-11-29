@@ -38,7 +38,7 @@ const SHA = 'ab'.repeat(32)
 
 const pkg = (extra: Record<string, unknown> = {}) => ({ id: PKG, name: '7-Zip', description: 'Archiveur', created_at: '2026-11-20T10:00:00Z', created_by: 'u1', retired_at: null, ...extra })
 function version(id: string, kind: string, extra: Record<string, unknown> = {}) {
-  return { id, package_id: PKG, kind, version: '24.08', install_args: [], success_exit_codes: [0, 3010], timeout_secs: 3600, ready: false, created_at: '2026-11-20T10:00:00Z', created_by: 'u1', retired_at: null, sha256: null, size_bytes: null, file_name: null, winget_id: null, winget_version: null, ...extra }
+  return { id, package_id: PKG, kind, version: '24.08', install_args: [], success_exit_codes: [0, 3010], timeout_secs: 3600, ready: false, created_at: '2026-11-20T10:00:00Z', created_by: 'u1', retired_at: null, sha256: null, size_bytes: null, file_name: null, winget_id: null, winget_version: null, winget_source: null, ...extra }
 }
 
 function deferred<T>() {
@@ -165,10 +165,11 @@ describe('Création d’un paquet', () => {
     await w.get('[data-test="name"]').setValue('7-Zip')
     await w.get('[data-test="version"]').setValue('24.08')
     await w.get('[data-test="winget-id"]').setValue('7zip.7zip')
+    await w.get('[data-test="winget-source"]').setValue('msstore')
     await w.get('form').trigger('submit')
     await waitFor(() => fake.callsTo('POST', '/packages/{id}/versions').length === 1)
     const body = fake.callsTo('POST', '/packages/{id}/versions')[0]?.options.body as Record<string, unknown>
-    expect(body).toMatchObject({ kind: 'winget', version: '24.08', winget_id: '7zip.7zip' })
+    expect(body).toMatchObject({ kind: 'winget', version: '24.08', winget_id: '7zip.7zip', winget_source: 'msstore' })
     expect(body.install_args).toBeUndefined()
     const router = useRouter()
     await waitFor(() => router.currentRoute.value.path === `/packages/${PKG}`)

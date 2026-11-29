@@ -214,6 +214,7 @@ pub(crate) async fn create_package_version(
                 timeout_secs: body.timeout_secs,
                 winget_id: body.winget_id,
                 winget_version: body.winget_version,
+                winget_source: body.winget_source,
             },
         )
         .await?;

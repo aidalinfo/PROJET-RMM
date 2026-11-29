@@ -125,6 +125,8 @@ pub struct PackageVersionDto {
     pub timeout_secs: u32,
     pub winget_id: Option<String>,
     pub winget_version: Option<String>,
+    /// Source winget précisée (ex. `msstore`) ; absente : l'agent passe `--source winget`.
+    pub winget_source: Option<String>,
     /// Nom d'origine du fichier déposé (MSI, EXE).
     pub file_name: Option<String>,
     /// SHA-256 du fichier, calculé par le serveur (hexadécimal).
@@ -154,6 +156,7 @@ impl From<PackageVersion> for PackageVersionDto {
             timeout_secs: v.timeout_secs,
             winget_id: v.winget_id,
             winget_version: v.winget_version,
+            winget_source: v.winget_source,
             file_name: v.file.as_ref().map(|f| f.file_name.clone()),
             sha256: v.file.as_ref().map(|f| sha256_hex(&f.sha256)),
             size_bytes: v.file.as_ref().map(|f| f.size),
@@ -199,7 +202,7 @@ pub struct PackagePatchDto {
 
 /// Nouvelle version. MSI, EXE, `.deb` et `.rpm` : le fichier se dépose ensuite
 /// (`PUT /package-versions/{id}/file`).
-/// winget : `winget_id` exact (ex. `7zip.7zip`), `winget_version` facultative.
+/// winget : `winget_id` exact (ex. `7zip.7zip`), `winget_version` et `winget_source` facultatives.
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct NewPackageVersionDto {
     pub version: String,
@@ -214,6 +217,9 @@ pub struct NewPackageVersionDto {
     pub timeout_secs: Option<u32>,
     pub winget_id: Option<String>,
     pub winget_version: Option<String>,
+    /// Source winget (`--source`), ex. `msstore` pour une application du Microsoft Store. Absente
+    /// ou vide : `winget`, le dépôt communautaire (ADR 0005).
+    pub winget_source: Option<String>,
 }
 
 /// Dépôt du fichier d'une version.

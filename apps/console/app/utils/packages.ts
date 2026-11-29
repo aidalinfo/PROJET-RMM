@@ -144,6 +144,12 @@ export const inRange = (value: unknown, min: number, max: number): boolean => ty
 /** Identifiant winget exact (`Éditeur.Produit`, sans espace). */
 export const isWingetId = (value: string): boolean => /^[A-Za-z0-9][A-Za-z0-9._+-]*\.[A-Za-z0-9._+-]+$/.test(value.trim())
 
+/** Source winget facultative (`--source`) : vide, ou un seul mot sans tiret initial (ex. `msstore`). */
+export const isWingetSource = (value: string): boolean => {
+  const source = value.trim()
+  return source === '' || (source.length <= 100 && /^[^\s"-][^\s"]*$/.test(source))
+}
+
 const FALLBACK_ZONES = ['UTC', 'Europe/Paris', 'Europe/Brussels', 'Europe/Zurich', 'Europe/Luxembourg', 'Europe/London', 'America/Montreal', 'America/New_York', 'Indian/Reunion', 'America/Martinique', 'Pacific/Noumea']
 
 /** Fuseaux horaires IANA proposés (ceux du navigateur, sinon une liste courte), `UTC` compris. */
@@ -209,16 +215,18 @@ export interface VersionDraft {
   args: string
   wingetId: string
   wingetVersion: string
+  /** Source winget ; vide : `winget`, le dépôt communautaire (ADR 0005), `msstore` pour le Microsoft Store. */
+  wingetSource: string
   /** Codes de succès ; vide : 0 et 3010 (valeur du serveur). */
   exitCodes: string
   timeoutSecs: number
 }
 
 export function emptyVersionDraft(kind: PackageKind = 'msi'): VersionDraft {
-  return { kind, version: '', args: '', wingetId: '', wingetVersion: '', exitCodes: '', timeoutSecs: LIMITS.timeout.default }
+  return { kind, version: '', args: '', wingetId: '', wingetVersion: '', wingetSource: '', exitCodes: '', timeoutSecs: LIMITS.timeout.default }
 }
 
-export type VersionProblem = 'version' | 'args' | 'wingetId' | 'exitCodes' | 'timeout'
+export type VersionProblem = 'version' | 'args' | 'wingetId' | 'wingetSource' | 'exitCodes' | 'timeout'
 
 /** Champs à corriger avant l'envoi. Un EXE doit recevoir ses arguments silencieux : l'agent tourne en
  *  SYSTEM, sans personne pour répondre à un assistant d'installation. Un `.deb` ou un `.rpm` s'installe
@@ -228,6 +236,7 @@ export function versionProblems(draft: VersionDraft): VersionProblem[] {
   if (!draft.version.trim()) problems.push('version')
   if (draft.kind === 'exe' && parseArgs(draft.args).length === 0) problems.push('args')
   if (draft.kind === 'winget' && !isWingetId(draft.wingetId)) problems.push('wingetId')
+  if (draft.kind === 'winget' && !isWingetSource(draft.wingetSource)) problems.push('wingetSource')
   if (parseExitCodes(draft.exitCodes) === null) problems.push('exitCodes')
   if (!inRange(draft.timeoutSecs, LIMITS.timeout.min, LIMITS.timeout.max)) problems.push('timeout')
   return problems
@@ -244,6 +253,7 @@ export function versionBody(draft: VersionDraft): Schemas['NewPackageVersionDto'
   if (draft.kind === 'winget') {
     body.winget_id = draft.wingetId.trim()
     if (draft.wingetVersion.trim()) body.winget_version = draft.wingetVersion.trim()
+    if (draft.wingetSource.trim()) body.winget_source = draft.wingetSource.trim()
   } else {
     body.install_args = parseArgs(draft.args)
   }

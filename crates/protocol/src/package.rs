@@ -25,11 +25,16 @@ pub enum PackageSource {
     Msi { artifact: Artifact },
     /// Installeur exécutable silencieux, lancé avec `args`.
     Exe { artifact: Artifact },
-    /// Paquet du gestionnaire `winget` (identifiant exact, version facultative).
+    /// Paquet du gestionnaire `winget` (identifiant exact, version et source facultatives).
     Winget {
         id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         version: Option<String>,
+        /// Source winget (`--source`), ex. `msstore` pour une application du Microsoft Store.
+        /// Absente : l'agent passe `--source winget` (ADR 0005, défaut X1). Ajout compatible : un
+        /// agent plus ancien ignore le champ, un serveur plus ancien ne l'émet pas.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source: Option<String>,
     },
     /// Paquet Debian (agent Linux).
     Deb { artifact: Artifact },
@@ -169,9 +174,30 @@ mod tests {
             order.source,
             PackageSource::Winget {
                 id: "7zip.7zip".into(),
-                version: None
+                version: None,
+                source: None
             }
         );
+    }
+
+    #[test]
+    fn la_source_winget_est_facultative_et_omise_quand_absente() {
+        let without = PackageSource::Winget {
+            id: "7zip.7zip".into(),
+            version: None,
+            source: None,
+        };
+        let json = serde_json::to_value(&without).expect("json");
+        assert!(json.get("source").is_none(), "pas de champ nul émis");
+        let store = PackageSource::Winget {
+            id: "9NBLGGH4NNS1".into(),
+            version: None,
+            source: Some("msstore".into()),
+        };
+        let json = serde_json::to_value(&store).expect("json");
+        assert_eq!(json["source"], "msstore");
+        let back: PackageSource = serde_json::from_value(json).expect("lecture");
+        assert_eq!(back, store);
     }
 
     #[test]

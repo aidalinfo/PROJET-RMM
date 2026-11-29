@@ -54,6 +54,7 @@ async fn running_deployment(db: &Database, scope: &OrgScope, machine: MachineId)
                 timeout_secs: None,
                 winget_id: None,
                 winget_version: None,
+                winget_source: None,
             },
         )
         .await
