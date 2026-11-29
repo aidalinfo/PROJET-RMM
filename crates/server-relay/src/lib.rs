@@ -28,7 +28,8 @@
 //! des images et dans les `pong`, que ses propres numéros. L'agent n'annonce le bureau Windows
 //! affiché (`desktop_changed` : bureau sécurisé de l'UAC, de l'écran de verrouillage…) qu'à son
 //! **changement** : le relais garde la dernière annonce de la session et la rejoue à chaque
-//! spectateur qui arrive, avant tout le reste (défaut X2 de la recette).
+//! spectateur qui arrive, avant tout le reste, et à celui qui repart d'une image clé après avoir
+//! pris du retard (défaut X2 de la recette).
 //!
 //! Audit (S8) : ouverture (`terminal.open`), arrivée de chaque spectateur (`terminal.join`), refus,
 //! et fin (`terminal.close`, avec la durée).
@@ -360,6 +361,11 @@ impl Session {
             }
             _ => None,
         }
+    }
+
+    /// Bureau : dernière annonce `desktop_changed` de l'agent, à rejouer à un spectateur.
+    fn desktop_shown(&self) -> Option<Bytes> {
+        lock(&self.desktop_shown).clone()
     }
 
     fn detach_viewer(&self) {
@@ -1135,8 +1141,7 @@ impl Relay {
             // Bureau affiché sur le poste, annoncé avant que ce spectateur ne soit arrivé : rejoué.
             // Lu **après** l'abonnement au flux (`attach_viewer`) : une annonce postérieure arrive
             // par le flux, derrière celle-ci, et le dernier état reçu est toujours le bon.
-            let shown = lock(&session.desktop_shown).clone();
-            if let Some(frame) = shown
+            if let Some(frame) = session.desktop_shown()
                 && socket.send(Outgoing::Binary(frame)).await.is_err()
             {
                 session.detach_viewer();
@@ -1191,6 +1196,13 @@ impl Relay {
                         // Les images en retard sont sautées : on repart de la prochaine image clé.
                         tracing::debug!(session_id = %session.id, "spectateur de bureau en retard");
                         awaiting_keyframe = true;
+                        // L'annonce du bureau affiché a pu faire partie des trames sautées : la
+                        // dernière est rejouée, une plus récente suivra par le flux.
+                        if let Some(frame) = session.desktop_shown()
+                            && socket.send(Outgoing::Binary(frame)).await.is_err()
+                        {
+                            break;
+                        }
                         request_keyframe(&session);
                     }
                     Err(FeedError::Lagged) => {

@@ -1235,6 +1235,86 @@ async fn un_spectateur_de_bureau_en_retard_repart_de_l_image_cle_suivante() {
     slow.abort();
 }
 
+/// Défaut X2 : un spectateur de bureau en retard saute des trames, parmi lesquelles peut se trouver
+/// l'annonce du bureau affiché (`desktop_changed`). Quand il repart de l'image clé, le relais lui
+/// rejoue la dernière annonce : il voit le bureau sécurisé comme les autres.
+#[tokio::test]
+async fn un_spectateur_de_bureau_en_retard_recoit_de_nouveau_le_bureau_affiche() {
+    use rmm_protocol::desktop::DesktopKind;
+
+    let fx = fixture_with(RelayConfig {
+        viewer_backlog: 4,
+        ..config()
+    });
+    let (id, grant, mut agent) = fx.desktop_with_agent().await;
+    let (socket, tx, mut slow_rx) = socket();
+    let relay = fx.relay.clone();
+    let scope = fx.scope.clone();
+    let gate = Arc::new(Gate::default());
+    let held = gate.clone();
+    let slow = tokio::spawn(async move {
+        let socket = Gated {
+            inner: socket,
+            gate: held,
+        };
+        relay.serve_viewer_leg(scope, id, socket).await;
+    });
+    let hello = RelayHello {
+        relay_protocol_version: RELAY_PROTOCOL_VERSION,
+        session_id: id,
+        role: LegRole::Viewer,
+        token: grant.token.expose().to_owned(),
+    };
+    tx.send(Incoming::Text(serde_json::to_string(&hello).expect("json")))
+        .expect("jambe");
+    fx.wait(id, |s| s.viewers == 1).await;
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::RequestKeyframe
+    );
+
+    // Navigateur bloqué : l'annonce du bureau sécurisé se perd dans les trames sautées.
+    agent.send(video(true, 1));
+    agent.desktop(&desktop_changed(DesktopKind::Secure));
+    for i in 2..30 {
+        agent.send(video(false, i));
+    }
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    gate.open();
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::RequestKeyframe,
+        "image clé redemandée après le retard"
+    );
+    agent.send(video(true, 101));
+    let mut announced = Vec::new();
+    let read = tokio::time::timeout(STEP, async {
+        while let Some(message) = slow_rx.recv().await {
+            let Outgoing::Binary(bytes) = message else {
+                continue;
+            };
+            match RelayFrame::decode(&bytes).expect("trame") {
+                RelayFrame::Control(json) => {
+                    announced.push(desktop_control(RelayFrame::Control(json)))
+                }
+                frame => {
+                    if stamp(frame) == 101 {
+                        break;
+                    }
+                }
+            }
+        }
+    })
+    .await;
+    assert!(read.is_ok(), "image clé reçue après le retard");
+    assert_eq!(
+        announced,
+        vec![desktop_changed(DesktopKind::Secure)],
+        "bureau sécurisé rejoué avant l'image clé de reprise"
+    );
+    slow.abort();
+}
+
 /// Un second technicien retrouve la session ouverte sur la machine (un seul encodage) ; une autre
 /// organisation ne la voit pas.
 #[tokio::test]

@@ -122,7 +122,8 @@ saute les images en retard, redemande une image clé et repart d'elle. Audit : `
 
 Bureau affiché (`desktop_changed`) : l'agent ne l'annonce qu'au **changement** de bureau Windows
 (bureau sécurisé de l'UAC, de l'écran de verrouillage, de Ctrl+Alt+Suppr). Le relais garde la
-dernière annonce de la session et la rejoue à chaque spectateur qui arrive, avant toute autre trame :
+dernière annonce de la session et la rejoue à chaque spectateur qui arrive, avant toute autre trame,
+ainsi qu'au spectateur en retard qui repart d'une image clé (l'annonce a pu faire partie des trames sautées) :
 celui qui ouvre ou rejoint la session pendant une invite UAC voit aussitôt le bandeau « Bureau
 sécurisé ». Sans annonce préalable, rien n'est rejoué. Rien ne change pour l'agent : un agent déjà
 déployé en bénéficie tel quel.
