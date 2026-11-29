@@ -1,6 +1,6 @@
 // Bureau distant piloté par une liste d'actions (lot 4, critères 3 et 7, presse-papiers) : ouvre ou
 // rejoint la session, joue les actions dans l'ordre, journalise les messages de contrôle (bureau
-// sécurisé, consentement, presse-papiers) et enregistre le flux H.264.
+// sécurisé, consentement, presse-papiers), l'arrivée de la première image, et enregistre le flux H.264.
 // Usage : RMM_JWT=$(./api.sh token) node desk-actions.mjs <machine> <dossier de sortie> <action>…
 // Variables : RMM_JWT (obligatoire, jamais en argument : S11), RMM_BASE_URL. Certificat : README.md.
 //
@@ -126,6 +126,8 @@ ws.onmessage = (e) => {
   const codec = dv.getUint8(1), key = dv.getUint8(2) & 1
   width = dv.getUint16(4, true); height = dv.getUint16(6, true)
   frames++
+  // Première image reçue (et son type) : situe les annonces de contrôle par rapport à l'image clé.
+  if (frames === 1) console.log(ts(), `première image : ${key ? 'clé' : 'non clé'}, ${width}x${height}, bureau ${desktop}`)
   perDesktop[desktop] = (perDesktop[desktop] || 0) + 1
   if (codec !== 1) return
   if (key) gop = []

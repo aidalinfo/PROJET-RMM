@@ -119,7 +119,7 @@ mesures ci-dessus sont prises avec `virtio-gpu`.
 
 | Essai | Résultat |
 |---|---|
-| **winget** Notepad++ (`Notepad++.Notepad++`) | **ÉCHEC** puis **OK avec contournement** — voir le défaut **X1** : `0x8A15005E`, la source `msstore` du winget livré avec cette image (App Installer 1.21) échoue sur son certificat et winget refuse de choisir. Avec `install_args: ["--source","winget"]` : installé (8.9.9.1, empreinte de l'installeur vérifiée par winget), 29 s du déploiement au résultat |
+| **winget** Notepad++ (`Notepad++.Notepad++`) | **ÉCHEC** puis **OK avec contournement** — voir le défaut **X1** : `0x8A15005E`, la source `msstore` du winget livré avec cette image (App Installer 1.21) échoue sur son certificat et winget refuse de choisir. Avec `install_args: ["--source","winget"]` : installé (8.9.9.1, empreinte de l'installeur vérifiée par winget), 29 s du déploiement au résultat. **Corrigé** (`bbb8601`) et revérifié : voir [la revérification](#revérification-des-défauts-x1-et-x2) |
 | **MSI** : agent invité QEMU (`qemu-ga-x86_64.msi`, tiré de l'ISO virtio-win) publié dans le dépôt du serveur | **OK** — empreinte rendue par le serveur identique à celle du fichier, `msiexec` code 0, service `QEMU-GA` démarré, 22 s du déploiement au résultat ; répertoire de travail de l'agent nettoyé |
 | **Correctif Windows** : relevé des correctifs en attente (5, dont le cumulatif KB5132061), installation de **KB5007651** (plateforme Windows Security) par un déploiement `windows_updates` | **OK** — `HRESULT 0x00000000`, pas de redémarrage requis, 11 s d'installation. Le service `wuauserv` a été remis en `Manual` le temps de l'essai, puis désactivé de nouveau |
 
@@ -162,12 +162,66 @@ Les versions d'essai (0.1.1-recette à 0.1.7) ont été retirées du catalogue �
 
 | Défaut | Constat | Suite |
 |---|---|---|
-| **X1** — winget : source non précisée | **Étapes** : Windows 11 Entreprise (évaluation) 26300 tel qu'installé depuis l'ISO de Microsoft (App Installer **1.21.10120**), déploiement d'une version `winget` `Notepad++.Notepad++` sans argument. **Attendu** : installation. **Observé** : `failed`, code `-1978335138` (`0x8A15005E`) en 7 s ; journal winget : « Failed when searching source: msstore … The server certificate did not match any of the expected values » puis « The following packages were found among the working sources. Please specify one of them using the --source option », source `winget`. **Cause** : la ligne de commande de l'agent (`crates/agent-windows/src/package/winget.rs`, `command_line`) n'a pas `--source winget` ; quand la source `msstore` est en erreur (épinglage de certificat périmé des anciennes versions d'App Installer), winget refuse de choisir seul. L'essai avait réussi sur la VM ARM64 (version d'App Installer non relevée). **Contournement** vérifié : `install_args: ["--source","winget"]` | **corrigé** (tâche Sève `t_mx1zsb79td9w`, ADR 0005 décision 4) : l'agent passe `--source winget` par défaut, ou la source précisée par la version (`msstore` pour le Microsoft Store), et rien si `install_args` en contient déjà une ; testé en CI, **à revérifier sur la VM x64** (déploiement sans argument, puis une application `msstore`) |
-| **X2** — bureau sécurisé non annoncé à un spectateur qui arrive | Un spectateur qui ouvre la visionneuse ou rejoint la session alors que le poste est **déjà** sur le bureau sécurisé ne reçoit pas `desktop_changed: secure` : `Pipeline::step` (`crates/desktop/src/pipeline.rs`) n'émet ce message qu'au **changement** de bureau, et l'annonce faite à l'arrivée d'un spectateur (image clé) ne contient que `screens` et `encoder` ; le relais ne garde pas l'état. Constaté une fois (spectateur arrivé pendant l'invite UAC, `desktop_changed: default` reçu seulement au retour) ; lecture du code concordante. Conséquence : le bandeau « Bureau sécurisé » de la console (`DesktopView.vue`) n'apparaît pas pour ce spectateur | **corrigé** (`98360f1`) dans le relais (`crates/server-relay`) : la dernière annonce `desktop_changed` de la session est gardée et rejouée à chaque spectateur qui arrive (agent inchangé, les agents déployés en bénéficient) ; testé en CI, à revérifier sur la VM x64 |
+| **X1** — winget : source non précisée | **Étapes** : Windows 11 Entreprise (évaluation) 26300 tel qu'installé depuis l'ISO de Microsoft (App Installer **1.21.10120**), déploiement d'une version `winget` `Notepad++.Notepad++` sans argument. **Attendu** : installation. **Observé** : `failed`, code `-1978335138` (`0x8A15005E`) en 7 s ; journal winget : « Failed when searching source: msstore … The server certificate did not match any of the expected values » puis « The following packages were found among the working sources. Please specify one of them using the --source option », source `winget`. **Cause** : la ligne de commande de l'agent (`crates/agent-windows/src/package/winget.rs`, `command_line`) n'a pas `--source winget` ; quand la source `msstore` est en erreur (épinglage de certificat périmé des anciennes versions d'App Installer), winget refuse de choisir seul. L'essai avait réussi sur la VM ARM64 (version d'App Installer non relevée). **Contournement** vérifié : `install_args: ["--source","winget"]` | **corrigé** (`bbb8601`, ADR 0005 décision 4) : l'agent passe `--source winget` par défaut, ou la source précisée par la version (`msstore` pour le Microsoft Store), et rien si `install_args` en contient déjà une ; testé en CI, **vérifié sur la VM x64** le 29/11/2026 ([revérification](#revérification-des-défauts-x1-et-x2)) |
+| **X2** — bureau sécurisé non annoncé à un spectateur qui arrive | Un spectateur qui ouvre la visionneuse ou rejoint la session alors que le poste est **déjà** sur le bureau sécurisé ne reçoit pas `desktop_changed: secure` : `Pipeline::step` (`crates/desktop/src/pipeline.rs`) n'émet ce message qu'au **changement** de bureau, et l'annonce faite à l'arrivée d'un spectateur (image clé) ne contient que `screens` et `encoder` ; le relais ne garde pas l'état. Constaté une fois (spectateur arrivé pendant l'invite UAC, `desktop_changed: default` reçu seulement au retour) ; lecture du code concordante. Conséquence : le bandeau « Bureau sécurisé » de la console (`DesktopView.vue`) n'apparaît pas pour ce spectateur | **corrigé** (`98360f1`) dans le relais (`crates/server-relay`) : la dernière annonce `desktop_changed` de la session est gardée et rejouée à chaque spectateur qui arrive (agent inchangé, les agents déployés en bénéficient), puis au spectateur en retard qui repart d'une image clé (`0c08954`) ; testé en CI, **vérifié sur la VM x64** le 29/11/2026 pour le spectateur qui arrive ([revérification](#revérification-des-défauts-x1-et-x2)) |
 
 Remarques (non bloquantes) : la boîte de consentement apparaît sans le focus clavier ; l'invite UAC
 d'un processus lancé en arrière-plan reste dans la barre des tâches tant qu'on ne clique pas dessus
 (comportement de Windows, pas de l'agent).
+
+## Revérification des défauts X1 et X2
+
+- **Date** : 2026-11-29, `main` = `bbb8601`.
+- **Serveur** : images amd64 `rmm-{server,console,caddy}:bbb860125659` (run `images` `r_fabjzrmwy4yyjonn`),
+  chargées par `docker load` sur la VM serveur après une sauvegarde `pg_dumpall` (fichier 600) ;
+  `RMM_*_IMAGE` du `.env` mis à jour, `docker compose up -d` (§ 10 de
+  [`installation.md`](../exploitation/installation.md#10-montée-de-version)). Migration **12**
+  (« paquets source winget ») appliquée au démarrage (colonne `winget_source` et contrainte
+  `package_versions_winget_source_kind` présentes) ; l'agent 0.1.0 en place s'est reconnecté **2 s**
+  après le démarrage de `rmm-server`.
+- **Agent** : `main` donne la version 0.1.0, celle déjà installée (une campagne vers 0.1.0 serait
+  `skipped`), et la version 0.1.0 du catalogue est l'ancien binaire (`ef97f182…5e26`, sans le correctif
+  X1). Comme pour la première recette, la version a été distinguée par le binaire de recette
+  `agent-windows-recette.yml` sur `main` (run `r_iv7fhehgq86k8fqo`) : **`0.1.1-recette.20261129162816`**,
+  même commit `bbb8601`, feature `recette` (inactive sans `RMM_RECETTE_SCM`), sha256 `53f00c91…69ab`.
+  Le binaire livré du même commit (`agent-windows.yml`, run `r_q8muq6m04vowibhw`, version 0.1.0, sha256
+  `e1f337c4…1979`) n'a pas été installé. Le poste reste en version de recette (avec le correctif X1).
+- **Mise à jour par campagne** (publication `PUT /api/v1/agent-releases`, campagne d'une machine,
+  `rollback_after_secs` 120) : **OK** — `pending` → `verified` en 11 s → `succeeded`, campagne
+  `completed` **79 s** après sa création, service sur `rmm-agent-0.1.1-recette….exe`, seul fichier de
+  `C:\Program Files\rmm\`. Téléchargement et vérification : 0,3 s. Les 60 s viennent de la relance par
+  le gestionnaire de services : c'était le **troisième** redémarrage volontaire du service en 24 h
+  (journal Système 7031 « s'est produit 3 fois », relance à 5 s, 30 s puis 60 s, remise à zéro après un
+  jour, comme le décrit [`binaires-agent.md`](../exploitation/binaires-agent.md)) ; la première recette,
+  au premier redémarrage, avait mis 14 s.
+- **App Installer du poste** : passé de 1.21.10120 (première recette) à **1.29.379** (winget 1.29.380,
+  installé à 14 h 17 UTC le jour même, après la première recette ; origine non établie, probablement la mise à jour automatique des applications du Store). Avec cette version, la source `msstore` répond : la panne
+  d'origine (certificat de `msstore`) ne se produit plus d'elle-même. Elle a été **reproduite** pour
+  l'essai : une ligne du fichier `hosts` du poste envoyait `storeedgefd.dsx.mp.microsoft.com` vers la
+  VM serveur (erreur TLS sur la source `msstore`), retirée ensuite.
+
+| Essai X1 (Notepad++ `Notepad++.Notepad++`, désinstallé avant chaque essai) | Résultat |
+|---|---|
+| **Contrôle** : ancien agent 0.1.0, version sans argument, `msstore` en panne | **ÉCHEC attendu** — `failed`, `0x8A15003B` en 3 s ; journal winget : « Failed when searching source: msstore … SSL Error … The following packages were found among the working sources. Please specify one of them using the --source option ». C'est le refus du défaut X1 (winget 1.29 rend le code de l'erreur de la source plutôt que `0x8A15005E`) |
+| Agent corrigé, version **sans argument**, `msstore` en panne | **OK** — `succeeded`, code 0, 8 s d'installation (16 s du déploiement au résultat), empreinte de l'installeur vérifiée par winget, aucune mention de `msstore` dans le journal |
+| Agent corrigé, version avec `install_args: ["--source","winget"]`, `msstore` en panne | **OK** — `succeeded`, code 0, 8 s (11 s au total) : la source donnée par la version est gardée, sans second `--source` (winget 1.29 refuse un `--source` doublé : `0x8A150002`, arguments invalides, essayé à la main) |
+| Agent corrigé, version sans argument, sources saines | **OK** — `succeeded`, code 0, 11 s au total |
+| Source **`msstore` déclarée** : paquet « Notepads App » (`9NHL4NSC67WM`), version créée par l'API avec `winget_source: "msstore"` (rendu tel quel par l'API) | **OK** — `succeeded`, code 0, 16 s au total ; application installée pour la machine (paquet provisionné). La limite attendue (certificat `msstore` du poste) ne s'est pas présentée avec App Installer 1.29 |
+| Nettoyage | Notepad++ désinstallé (`msiexec /x`, code 0), Notepads App retirée (`Remove-AppxProvisionedPackage`, `Remove-AppxPackage -AllUsers`), `hosts` restauré |
+
+| Essai X2 (client `desk-actions.mjs` sur le poste du développeur, groupe en consentement `none`) | Résultat |
+|---|---|
+| Spectateur 1 ouvre la session, puis `secure_attention` (Ctrl+Alt+Suppr par le service) | `desktop_changed: secure` reçu 0,8 s après l'ordre ; menu Ctrl+Alt+Suppr affiché (bureau Winlogon) |
+| Spectateur 2 rejoint la session (`joined: true`) **pendant** le bureau sécurisé, 5 s plus tard | **OK** — premier message reçu : `desktop_changed: secure`, puis `screens`, `encoder`, puis la **première image, clé**, sur le bureau sécurisé. Avant `98360f1`, ce spectateur ne recevait rien de tel |
+| Retour au bureau normal (Échap envoyé par le spectateur 1, 45 s plus tard) | **OK** — `desktop_changed: default` reçu par **les deux** spectateurs, au même instant |
+| Spectateur en retard qui repart d'une image clé (`0c08954`) | **non provoqué** : il faut que le canal du relais déborde (`Lagged`) pour ce spectateur ; un client Node qui lit tout ne prend pas de retard, et le provoquer demanderait un client qui cesse de lire, non disponible. Couvert par le test du relais en CI seulement |
+
+`desk-actions.mjs` journalise désormais l'arrivée de la première image (clé ou non, bureau courant)
+pour situer les annonces de contrôle par rapport à elle.
+
+Non vérifié lors de cette revérification : le champ « source winget » dans la **console** (formulaire de
+version, page du paquet), faute de navigateur connecté à cette instance (voir ci-dessous), et le
+bandeau « Bureau sécurisé » lui-même dans la visionneuse : seul le message qui l'allume a été constaté.
 
 ## Non vérifié, et pourquoi
 
