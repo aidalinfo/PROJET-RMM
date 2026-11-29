@@ -120,6 +120,13 @@ qu'à partir de la première image clé. Un spectateur de bureau en retard n'est
 saute les images en retard, redemande une image clé et repart d'elle. Audit : `desktop.open`,
 `desktop.join`, `desktop.close` (durée).
 
+Bureau affiché (`desktop_changed`) : l'agent ne l'annonce qu'au **changement** de bureau Windows
+(bureau sécurisé de l'UAC, de l'écran de verrouillage, de Ctrl+Alt+Suppr). Le relais garde la
+dernière annonce de la session et la rejoue à chaque spectateur qui arrive, avant toute autre trame :
+celui qui ouvre ou rejoint la session pendant une invite UAC voit aussitôt le bandeau « Bureau
+sécurisé ». Sans annonce préalable, rien n'est rejoué. Rien ne change pour l'agent : un agent déjà
+déployé en bénéficie tel quel.
+
 Numéros des entrées (`input_seq`) et des `ping` (`seq`) : chaque navigateur numérote les siens. Le
 relais les remplace, pour l'agent, par des numéros de session croissants (attribués avec la mise en
 file vers l'agent, donc dans l'ordre où l'agent les reçoit) et garde la correspondance par jambe

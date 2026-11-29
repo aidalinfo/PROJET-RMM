@@ -1004,6 +1004,121 @@ async fn chaque_spectateur_de_bureau_ne_recoit_que_l_echo_de_ses_propres_numeros
     }
 }
 
+fn desktop_changed(desktop: rmm_protocol::desktop::DesktopKind) -> DesktopControl {
+    DesktopControl::DesktopChanged { desktop }
+}
+
+impl Fixture {
+    /// Attend que le relais ait gardé une annonce de bureau pour la session.
+    async fn desktop_shown(&self, id: SessionId, expected: &DesktopControl) {
+        let kept = tokio::time::timeout(STEP, async {
+            loop {
+                let session = lock(&self.relay.inner.sessions).get(&id).cloned();
+                let shown = session.and_then(|session| lock(&session.desktop_shown).clone());
+                if let Some(bytes) = shown
+                    && desktop_control(RelayFrame::decode(&bytes).expect("trame")) == *expected
+                {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert!(kept.is_ok(), "annonce de bureau gardée par le relais");
+    }
+}
+
+/// Défaut X2 de la recette x86_64 : l'agent n'annonce le bureau affiché (`desktop_changed`) qu'au
+/// changement. Un spectateur qui ouvre la session alors que le poste est **déjà** sur le bureau
+/// sécurisé (annonce faite avant son arrivée, sans personne pour la recevoir), ou qui la rejoint
+/// ensuite, reçoit l'état courant en premier ; après le retour au bureau normal, c'est cet état qui
+/// est rejoué.
+#[tokio::test]
+async fn un_spectateur_qui_arrive_recoit_le_bureau_deja_affiche() {
+    use rmm_protocol::desktop::DesktopKind;
+
+    let fx = fixture();
+    let (id, grant, mut agent) = fx.desktop_with_agent().await;
+    // Ouverture sur l'invite UAC : l'agent l'annonce avant l'arrivée du premier spectateur.
+    agent.desktop(&desktop_changed(DesktopKind::Secure));
+    fx.desktop_shown(id, &desktop_changed(DesktopKind::Secure))
+        .await;
+
+    let mut first = fx.join(id, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 1).await;
+    assert_eq!(
+        desktop_control(first.frame().await),
+        desktop_changed(DesktopKind::Secure),
+        "bureau sécurisé annoncé au spectateur qui ouvre la session"
+    );
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::RequestKeyframe
+    );
+
+    // Un second technicien rejoint pendant l'invite.
+    let second_grant = fx.relay.grant_viewer(&fx.scope, id).expect("jeton");
+    let mut second = fx.join(id, second_grant.token.expose());
+    fx.wait(id, |s| s.viewers == 2).await;
+    assert_eq!(
+        desktop_control(second.frame().await),
+        desktop_changed(DesktopKind::Secure),
+        "bureau sécurisé annoncé au spectateur qui rejoint"
+    );
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::RequestKeyframe
+    );
+
+    // Retour au bureau normal : diffusé aux deux, puis rejoué au suivant.
+    agent.desktop(&desktop_changed(DesktopKind::Default));
+    agent.send(video(true, 1));
+    for viewer in [&mut first, &mut second] {
+        assert_eq!(
+            desktop_control(viewer.frame().await),
+            desktop_changed(DesktopKind::Default)
+        );
+        assert_eq!(stamp(viewer.frame().await), 1);
+    }
+    let third_grant = fx.relay.grant_viewer(&fx.scope, id).expect("jeton");
+    let mut third = fx.join(id, third_grant.token.expose());
+    fx.wait(id, |s| s.viewers == 3).await;
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::RequestKeyframe
+    );
+    agent.send(video(true, 2));
+    assert_eq!(
+        desktop_control(third.frame().await),
+        desktop_changed(DesktopKind::Default),
+        "seul le dernier état est rejoué"
+    );
+    assert_eq!(stamp(third.frame().await), 2);
+    for viewer in [&mut first, &mut second] {
+        assert_eq!(
+            stamp(viewer.frame().await),
+            2,
+            "rien n'est rejoué aux présents"
+        );
+    }
+}
+
+/// Session dont l'agent n'a jamais annoncé de changement de bureau : rien n'est rejoué, le
+/// spectateur commence à l'image clé.
+#[tokio::test]
+async fn sans_changement_de_bureau_rien_n_est_rejoue_au_spectateur() {
+    let fx = fixture();
+    let (id, grant, mut agent) = fx.desktop_with_agent().await;
+    let mut viewer = fx.join(id, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 1).await;
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::RequestKeyframe
+    );
+    agent.send(video(true, 1));
+    assert_eq!(stamp(viewer.frame().await), 1, "aucune annonce de bureau");
+}
+
 /// Une jambe ne peut pas émettre les messages de l'autre : un spectateur qui forge un message de
 /// l'agent ou envoie une image est coupé, et rien n'arrive à l'agent.
 #[tokio::test]

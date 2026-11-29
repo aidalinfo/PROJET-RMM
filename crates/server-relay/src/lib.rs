@@ -25,7 +25,10 @@
 //! n'est pas déconnecté : il saute les images en retard et repart de l'image clé suivante, qu'il
 //! demande. L'agent n'encode toujours qu'une fois. Les numéros des entrées et des `ping` sont
 //! rattachés à leur jambe spectateur ([`numbering`]) : chaque spectateur ne voit, dans l'en-tête
-//! des images et dans les `pong`, que ses propres numéros.
+//! des images et dans les `pong`, que ses propres numéros. L'agent n'annonce le bureau Windows
+//! affiché (`desktop_changed` : bureau sécurisé de l'UAC, de l'écran de verrouillage…) qu'à son
+//! **changement** : le relais garde la dernière annonce de la session et la rejoue à chaque
+//! spectateur qui arrive, avant tout le reste (défaut X2 de la recette).
 //!
 //! Audit (S8) : ouverture (`terminal.open`), arrivée de chaque spectateur (`terminal.join`), refus,
 //! et fin (`terminal.close`, avec la durée).
@@ -227,6 +230,9 @@ struct Session {
     /// Bureau : numéros de session des entrées et des `ping`, attribués sous ce verrou avec leur
     /// mise en file vers l'agent ([`numbering`]).
     input_order: Mutex<SessionSeq>,
+    /// Bureau : dernière trame `desktop_changed` de l'agent, rejouée à chaque spectateur qui
+    /// arrive (l'agent ne l'émet qu'au changement de bureau).
+    desktop_shown: Mutex<Option<Bytes>>,
     agent_inbox: Mutex<Option<mpsc::Receiver<Bytes>>>,
     state: Mutex<SessionState>,
     closed: CancellationToken,
@@ -561,6 +567,7 @@ impl Relay {
             transfer,
             to_agent,
             input_order: Mutex::new(SessionSeq::default()),
+            desktop_shown: Mutex::new(None),
             agent_inbox: Mutex::new(Some(agent_inbox)),
             state: Mutex::new(SessionState {
                 agent_grant: Some(agent_grant),
@@ -1005,8 +1012,17 @@ impl Relay {
                                     &[kind_name(session.kind), "agent_to_viewers"],
                                     bytes.len() as u64,
                                 );
-                                if let Some(state) = consent_given(session.kind, &bytes) {
-                                    self.audit_consent(&session, state).await;
+                                match agent_desktop_control(session.kind, &bytes) {
+                                    Some(DesktopControl::Consent {
+                                        state: state @ (ConsentState::Granted | ConsentState::Notified),
+                                    }) => self.audit_consent(&session, state).await,
+                                    Some(DesktopControl::DesktopChanged { .. }) => {
+                                        // Gardée **avant** la diffusion : un spectateur abonné
+                                        // après la diffusion la trouve ici (voir
+                                        // `serve_viewer_leg`).
+                                        *lock(&session.desktop_shown) = Some(bytes.clone());
+                                    }
+                                    _ => {}
                                 }
                                 if let Some(single) = &session.to_single_viewer {
                                     // Transfert : rien ne se perd, l'agent attend le spectateur.
@@ -1116,6 +1132,17 @@ impl Relay {
         let desktop = session.kind == ChannelKind::Desktop;
         let mut awaiting_keyframe = desktop;
         if desktop {
+            // Bureau affiché sur le poste, annoncé avant que ce spectateur ne soit arrivé : rejoué.
+            // Lu **après** l'abonnement au flux (`attach_viewer`) : une annonce postérieure arrive
+            // par le flux, derrière celle-ci, et le dernier état reçu est toujours le bon.
+            let shown = lock(&session.desktop_shown).clone();
+            if let Some(frame) = shown
+                && socket.send(Outgoing::Binary(frame)).await.is_err()
+            {
+                session.detach_viewer();
+                tracing::info!(session_id = %session.id, "spectateur parti");
+                return;
+            }
             request_keyframe(&session);
         }
         let transfer = session.transfer.is_some();
@@ -1317,22 +1344,18 @@ fn request_keyframe(session: &Session) {
     }
 }
 
-/// Issue d'un consentement redemandé, si la trame (déjà admise de la jambe agent) en porte une.
-fn consent_given(kind: ChannelKind, bytes: &[u8]) -> Option<ConsentState> {
-    // Les images (la quasi-totalité des trames) ne sont pas décodées : seul un contrôle peut porter
-    // le consentement, et l'étiquette de la trame le dit sans copie.
+/// Contrôle de bureau porté par une trame déjà admise de la jambe agent (consentement redemandé,
+/// changement de bureau…) ; `None` pour une image ou une autre nature de session.
+fn agent_desktop_control(kind: ChannelKind, bytes: &[u8]) -> Option<DesktopControl> {
+    // Les images (la quasi-totalité des trames) ne sont pas décodées : l'étiquette de la trame dit
+    // sans copie si c'est un contrôle.
     if kind != ChannelKind::Desktop || bytes.first() != Some(&CONTROL_TAG) {
         return None;
     }
     let Ok(RelayFrame::Control(json)) = RelayFrame::decode(bytes) else {
         return None;
     };
-    match DesktopControl::parse_from(&json, LegRole::Agent) {
-        Ok(DesktopControl::Consent {
-            state: state @ (ConsentState::Granted | ConsentState::Notified),
-        }) => Some(state),
-        _ => None,
-    }
+    DesktopControl::parse_from(&json, LegRole::Agent).ok()
 }
 
 /// Étiquette d'un refus de canal (voir [`refusal_reason`]).
