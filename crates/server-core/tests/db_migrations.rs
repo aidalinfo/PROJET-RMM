@@ -1,4 +1,4 @@
-//! Migrations réversibles (E2). Seul test de ce binaire : les binaires de test s'exécutent l'un
+//! Migrations réversibles (E2) et rattrapage de données de 0013. Seul test de ce binaire : les binaires de test s'exécutent l'un
 //! après l'autre, aucun autre test n'utilise la base pendant l'aller-retour.
 
 // Crate de test : les tests peuvent `expect` (lint `expect_used` du workspace).
@@ -6,8 +6,9 @@
 
 mod common;
 
-use common::database;
-use rmm_server_core::Database;
+use common::{database, owner, random_org};
+use rmm_server_core::repo::packages::{NewPackage, NewPackageVersion, PackageKind};
+use rmm_server_core::{Database, OrgScope, PackageVersionId};
 
 const TABLES: [&str; 21] = [
     "agent_releases",
@@ -39,12 +40,14 @@ async fn les_migrations_s_annulent_et_se_rejouent() {
     let db = database().await;
     assert_eq!(
         Database::embedded_migration_versions(),
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
     );
     assert_eq!(db.schema_tables().await.expect("tables"), TABLES);
 
     // Idempotent : rejouer au démarrage ne change rien.
     db.migrate().await.expect("migrations rejouées");
+
+    store_versions_are_backfilled(&db).await;
 
     // Retour arrière partiel, puis total.
     db.revert_migrations_to(2)
@@ -67,4 +70,72 @@ async fn les_migrations_s_annulent_et_se_rejouent() {
     // Et retour à l'état courant.
     db.migrate().await.expect("migrations réappliquées");
     assert_eq!(db.schema_tables().await.expect("tables"), TABLES);
+}
+
+/// Version winget créée sans source, comme avant le correctif X1.
+async fn winget_version(
+    db: &Database,
+    scope: &OrgScope,
+    winget_id: &str,
+    install_args: &[&str],
+) -> PackageVersionId {
+    let package = db
+        .create_package(
+            scope,
+            NewPackage {
+                name: format!("Paquet {winget_id} {}", install_args.len()),
+                description: String::new(),
+            },
+        )
+        .await
+        .expect("paquet");
+    db.create_package_version(
+        scope,
+        package.id,
+        NewPackageVersion {
+            version: "1.0".into(),
+            kind: PackageKind::Winget,
+            install_args: install_args.iter().map(|a| (*a).to_owned()).collect(),
+            success_exit_codes: Vec::new(),
+            timeout_secs: None,
+            winget_id: Some(winget_id.to_owned()),
+            winget_version: None,
+            winget_source: None,
+        },
+    )
+    .await
+    .expect("version")
+    .id
+}
+
+/// 0013 : une version du Store créée sans source (avant 0013) passe en `msstore` ; un identifiant
+/// `Éditeur.Produit` et une version qui précise déjà sa source dans ses arguments restent NULL.
+async fn store_versions_are_backfilled(db: &Database) {
+    db.revert_migrations_to(12)
+        .await
+        .expect("annulation de 0013");
+    let scope = owner(&random_org());
+    let store = winget_version(db, &scope, "9NBLGGH4NNS1", &[]).await;
+    let community = winget_version(db, &scope, "7zip.7zip", &[]).await;
+    let explicit = winget_version(db, &scope, "9WZDNCRFJ3TJ", &["--source", "winget"]).await;
+    let short = winget_version(db, &scope, "9WZDNCRFJ3PZ", &["-s", "msstore"]).await;
+    db.migrate().await.expect("0013 appliquée");
+
+    for (id, expected) in [
+        (store, Some("msstore")),
+        (community, None),
+        (explicit, None),
+        (short, None),
+    ] {
+        let version = db
+            .get_package_version(&scope, id)
+            .await
+            .expect("version relue");
+        assert_eq!(
+            version.winget_source.as_deref(),
+            expected,
+            "{:?}",
+            version.winget_id
+        );
+    }
 }

@@ -1418,7 +1418,7 @@
       "problems": {
         "version": "Enter the version.",
         "args": "An EXE needs its silent arguments.",
-        "wingetId": "Exact winget identifier expected, shaped Publisher.Product.",
+        "wingetId": "Exact winget identifier expected, shaped Publisher.Product (Microsoft Store identifier, e.g. 9NBLGGH4NNS1: with the msstore source).",
         "wingetSource": "A single word, without spaces or a leading dash (e.g. msstore).",
         "exitCodes": "Integers separated by commas.",
         "timeout": "Between 1 and 86,400 seconds."

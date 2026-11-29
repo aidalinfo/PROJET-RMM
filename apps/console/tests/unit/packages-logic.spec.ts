@@ -57,6 +57,20 @@ describe('saisie d’une version', () => {
     expect(isWingetSource('')).toBe(true)
   })
 
+  it('winget : identifiant du Microsoft Store (sans point) accepté avec une source autre que winget', () => {
+    const store = { ...emptyVersionDraft('winget'), version: '1', wingetId: '9NBLGGH4NNS1', wingetSource: 'msstore' }
+    expect(versionProblems(store)).toEqual([])
+    expect(versionBody(store)).toMatchObject({ winget_id: '9NBLGGH4NNS1', winget_source: 'msstore' })
+    expect(versionProblems({ ...store, wingetSource: '' })).toEqual(['wingetId'])
+    expect(versionProblems({ ...store, wingetSource: 'winget' })).toEqual(['wingetId'])
+    for (const bad of ['9NBL GGH4NNS1', '-9NBLGGH4NNS1', '9NBL"GGH4NNS1', '']) {
+      expect(versionProblems({ ...store, wingetId: bad })).toEqual(['wingetId'])
+    }
+    expect(isWingetId('9NBLGGH4NNS1', 'msstore')).toBe(true)
+    expect(isWingetId('9NBLGGH4NNS1')).toBe(false)
+    expect(isWingetId('7zip.7zip', 'msstore')).toBe(true)
+  })
+
   it('codes de retour et délai validés', () => {
     expect(parseExitCodes('')).toEqual([])
     expect(parseExitCodes('0;1641 -1')).toEqual([0, 1641, -1])

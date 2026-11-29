@@ -77,3 +77,8 @@ ses dépendances de framework de la même architecture, et les placer dans le `P
   winget sans `--source` (comportement d'avant, sujet à X1) ; un serveur antérieur ne l'émet pas et un
   agent à jour prend alors `winget`. Une application du Store se déclare avec la source `msstore` et
   reste soumise à l'état de cette source sur le poste (certificat, accès au Store en `SYSTEM`).
+  Rattrapage (migration 0013) : une version créée avant le correctif avec un identifiant du Store
+  (`^[0-9A-Z]{12}$`, ex. `9NBLGGH4NNS1`), sans source ni `--source`/`-s` dans ses arguments, prend
+  `msstore` (elle s'installait quand winget interrogeait toutes ses sources) ; la descente ne défait
+  rien, ces lignes ne se distinguant plus d'une source saisie. La console accepte un tel identifiant
+  (sans point) dès qu'une source autre que `winget` est renseignée.

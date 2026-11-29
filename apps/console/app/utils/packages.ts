@@ -141,13 +141,23 @@ export const isHourMinute = (value: string): boolean => /^([01]\d|2[0-3]):[0-5]\
 /** Entier compris entre deux bornes. */
 export const inRange = (value: unknown, min: number, max: number): boolean => typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
 
-/** Identifiant winget exact (`Éditeur.Produit`, sans espace). */
-export const isWingetId = (value: string): boolean => /^[A-Za-z0-9][A-Za-z0-9._+-]*\.[A-Za-z0-9._+-]+$/.test(value.trim())
+/** Un seul argument de winget : sans blanc, guillemet ni tiret initial (il deviendrait une option). */
+const isWingetToken = (value: string): boolean => /^[^\s"-][^\s"]*$/.test(value)
+
+/** Identifiant winget exact. Source `winget` (vide ou `winget`) : `Éditeur.Produit`, sans espace.
+ *  Autre source (ex. `msstore`, dont les identifiants n'ont pas de point : `9NBLGGH4NNS1`) : un seul
+ *  argument, comme le serveur et l'agent l'acceptent. */
+export const isWingetId = (value: string, source = ''): boolean => {
+  const id = value.trim()
+  const src = source.trim().toLowerCase()
+  if (src === '' || src === 'winget') return /^[A-Za-z0-9][A-Za-z0-9._+-]*\.[A-Za-z0-9._+-]+$/.test(id)
+  return id.length <= 200 && isWingetToken(id)
+}
 
 /** Source winget facultative (`--source`) : vide, ou un seul mot sans tiret initial (ex. `msstore`). */
 export const isWingetSource = (value: string): boolean => {
   const source = value.trim()
-  return source === '' || (source.length <= 100 && /^[^\s"-][^\s"]*$/.test(source))
+  return source === '' || (source.length <= 100 && isWingetToken(source))
 }
 
 const FALLBACK_ZONES = ['UTC', 'Europe/Paris', 'Europe/Brussels', 'Europe/Zurich', 'Europe/Luxembourg', 'Europe/London', 'America/Montreal', 'America/New_York', 'Indian/Reunion', 'America/Martinique', 'Pacific/Noumea']
@@ -235,7 +245,7 @@ export function versionProblems(draft: VersionDraft): VersionProblem[] {
   const problems: VersionProblem[] = []
   if (!draft.version.trim()) problems.push('version')
   if (draft.kind === 'exe' && parseArgs(draft.args).length === 0) problems.push('args')
-  if (draft.kind === 'winget' && !isWingetId(draft.wingetId)) problems.push('wingetId')
+  if (draft.kind === 'winget' && !isWingetId(draft.wingetId, draft.wingetSource)) problems.push('wingetId')
   if (draft.kind === 'winget' && !isWingetSource(draft.wingetSource)) problems.push('wingetSource')
   if (parseExitCodes(draft.exitCodes) === null) problems.push('exitCodes')
   if (!inRange(draft.timeoutSecs, LIMITS.timeout.min, LIMITS.timeout.max)) problems.push('timeout')

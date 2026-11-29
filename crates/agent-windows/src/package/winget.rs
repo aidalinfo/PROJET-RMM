@@ -253,10 +253,56 @@ pub fn validate_token(token: &str) -> Result<(), PackageError> {
 /// erreur (`0x8A15005E` quand la source `msstore` échoue sur son certificat, App Installer 1.21).
 pub const DEFAULT_SOURCE: &str = "winget";
 
+/// Options de `winget install` qui prennent une valeur dans l'argument suivant (`winget install
+/// --help`, App Installer 1.2x), hors `--source`/`-s`. La valeur qui les suit n'est jamais une option :
+/// `--override -s` passe `-s` à l'installeur, il ne choisit pas de source.
+const VALUE_OPTIONS: [&str; 30] = [
+    "-q",
+    "--query",
+    "-m",
+    "--manifest",
+    "--id",
+    "--name",
+    "--moniker",
+    "-v",
+    "--version",
+    "--scope",
+    "-a",
+    "--architecture",
+    "--installer-type",
+    "-o",
+    "--log",
+    "--custom",
+    "--override",
+    "-l",
+    "--location",
+    "--locale",
+    "--header",
+    "--authentication-mode",
+    "--authentication-account",
+    "-r",
+    "--rename",
+    "--dependency-source",
+    "--proxy",
+    "--tag",
+    "--cmd",
+    "--command",
+];
+
 /// Les arguments de l'installeur précisent-ils déjà une source (`--source`, `-s`, `--source=…`) ?
+/// Seulement en position d'option : la valeur d'une option à valeur ([`VALUE_OPTIONS`]) est sautée.
 fn args_name_source(args: &[String]) -> bool {
-    args.iter()
-        .any(|arg| arg == "--source" || arg == "-s" || arg.starts_with("--source="))
+    let mut tokens = args.iter();
+    while let Some(arg) = tokens.next() {
+        if arg == "--source" || arg == "-s" || arg.starts_with("--source=") {
+            return true;
+        }
+        if VALUE_OPTIONS.contains(&arg.as_str()) {
+            // Valeur de l'option, quelle qu'elle soit.
+            tokens.next();
+        }
+    }
+    false
 }
 
 /// `winget install --id <id> --exact [--source <source>] --scope machine --silent
@@ -573,6 +619,37 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn la_valeur_d_une_option_n_est_pas_prise_pour_une_source() {
+        for args in [
+            vec!["--override".to_owned(), "-s".to_owned()],
+            vec!["--custom".to_owned(), "--source".to_owned()],
+            vec!["-l".to_owned(), "--source=msstore".to_owned()],
+        ] {
+            let line = command_line(&install(), "7zip.7zip", None, None, &args).expect("ligne");
+            assert!(
+                line.command_line
+                    .contains(" --exact --source winget --scope machine "),
+                "{}",
+                line.command_line
+            );
+            assert!(
+                line.command_line.ends_with(&format!(" {}", args.join(" "))),
+                "{}",
+                line.command_line
+            );
+        }
+        assert!(!args_name_source(&["--override".into(), "-s".into()]));
+        assert!(args_name_source(&["-s".into(), "msstore".into()]));
+        assert!(args_name_source(&["--source=winget".into()]));
+        assert!(args_name_source(&[
+            "--override".into(),
+            "/S".into(),
+            "-s".into(),
+            "msstore".into()
+        ]));
     }
 
     #[test]

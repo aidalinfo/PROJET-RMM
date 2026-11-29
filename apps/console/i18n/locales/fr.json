@@ -1418,7 +1418,7 @@
       "problems": {
         "version": "Indiquez la version.",
         "args": "Un EXE doit recevoir ses arguments silencieux.",
-        "wingetId": "Identifiant winget exact attendu, de la forme Éditeur.Produit.",
+        "wingetId": "Identifiant winget exact attendu, de la forme Éditeur.Produit (identifiant du Microsoft Store, ex. 9NBLGGH4NNS1 : avec la source msstore).",
         "wingetSource": "Un seul mot, sans espace ni tiret initial (ex. msstore).",
         "exitCodes": "Des entiers séparés par des virgules.",
         "timeout": "Entre 1 et 86 400 secondes."

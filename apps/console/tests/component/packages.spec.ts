@@ -176,6 +176,25 @@ describe('Création d’un paquet', () => {
     expect(w.find('[data-test="upload-step"]').exists()).toBe(false)
   })
 
+  it('winget : identifiant du Microsoft Store refusé sans source, envoyé avec la source msstore', async () => {
+    const fake = creationApi()
+    h.client = fake.client
+    const w = await mount(NewPackagePage, { route: '/packages/new' })
+    await w.get('[data-kind="winget"]').trigger('click')
+    await w.get('[data-test="name"]').setValue('WhatsApp')
+    await w.get('[data-test="version"]').setValue('2.24')
+    await w.get('[data-test="winget-id"]').setValue('9NBLGGH4NNS1')
+    await w.get('form').trigger('submit')
+    await waitFor(() => w.text().includes('Identifiant winget exact attendu'))
+    expect(fake.callsTo('POST', '/packages')).toHaveLength(0)
+
+    await w.get('[data-test="winget-source"]').setValue('msstore')
+    await w.get('form').trigger('submit')
+    await waitFor(() => fake.callsTo('POST', '/packages/{id}/versions').length === 1)
+    const body = fake.callsTo('POST', '/packages/{id}/versions')[0]?.options.body as Record<string, unknown>
+    expect(body).toMatchObject({ kind: 'winget', version: '2.24', winget_id: '9NBLGGH4NNS1', winget_source: 'msstore' })
+  })
+
   it.each([
     ['deb', '.deb', 'apt-get install -y', 'agent_2.1-1_amd64.deb'],
     ['rpm', '.rpm', 'dnf install -y', 'agent-2.1-1.x86_64.rpm'],
