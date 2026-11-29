@@ -205,7 +205,6 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use ed25519_dalek::{Signer, SigningKey};
-    use rand_core::OsRng;
     use serde_json::{Value, json};
 
     use super::*;
@@ -220,7 +219,9 @@ mod tests {
     }
 
     fn new_key() -> SigningKey {
-        SigningKey::generate(&mut OsRng)
+        let mut seed = [0u8; 32];
+        getrandom::fill(&mut seed).expect("aléa");
+        SigningKey::from_bytes(&seed)
     }
 
     fn sign(key: &SigningKey, header: &Value, payload: &Value) -> String {

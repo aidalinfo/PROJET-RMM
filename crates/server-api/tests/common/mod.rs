@@ -24,7 +24,6 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ed25519_dalek::{Signer, SigningKey};
 use http_body_util::BodyExt;
-use rand_core::OsRng;
 use rmm_protocol::eventlog::{EventCursor, EventLevel, EventLogPage, EventRecord, MAX_PAGE_SIZE};
 use rmm_protocol::handshake::{AgentInfo, Arch, OsFamily};
 use rmm_protocol::ids::AgentId;
@@ -363,7 +362,9 @@ pub async fn app_with_proxy() -> TestApp {
 
 async fn app_with(trusted: TrustedProxies) -> TestApp {
     let db = database().await;
-    let key = SigningKey::generate(&mut OsRng);
+    let mut seed = [0u8; 32];
+    getrandom::fill(&mut seed).expect("aléa");
+    let key = SigningKey::from_bytes(&seed);
     let jwks = json!({
         "keys": [{
             "kty": "OKP",

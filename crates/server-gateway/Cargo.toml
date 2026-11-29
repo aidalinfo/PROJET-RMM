@@ -12,7 +12,7 @@ publish.workspace = true
 # Téléchargements du plan agent (HTTP simple, chemins rattachés) : même pile que le dépôt des
 # binaires de `rmm-server-tasks`.
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
-ed25519-dalek = "2"
+ed25519-dalek = "3"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 getrandom = "0.3"
 hex = "0.4"
