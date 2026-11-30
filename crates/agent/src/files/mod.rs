@@ -315,7 +315,12 @@ async fn run_transfer_with(
     tracing::info!(%transfer_id, %session_id, direction = ?order.direction, "transfert ouvert");
     let status = drive(prepared, &mut WsLeg(&mut ws), &cancel).await;
     tracing::info!(%transfer_id, status = ?status, "transfert terminé");
-    let closing = close_leg(&mut ws, session_id, "transfert terminé");
+    let reason = if context.origin.by_user() {
+        "transfert interrompu par l'utilisateur du poste"
+    } else {
+        "transfert terminé"
+    };
+    let closing = close_leg(&mut ws, session_id, reason);
     if tokio::time::timeout(CLOSE_WAIT, closing).await.is_err() {
         tracing::debug!(%transfer_id, %session_id, "jambe du transfert abandonnée sans fermeture");
     }

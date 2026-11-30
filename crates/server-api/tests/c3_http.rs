@@ -701,6 +701,7 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
                 expected: None,
                 resume_from: 0,
                 overwrite: false,
+                operator_name: "tech@exemple.fr".into(),
             },
         )
         .await

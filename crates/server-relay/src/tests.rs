@@ -293,6 +293,7 @@ fn terminal() -> ChannelParams {
         context: ExecContext::System,
         cols: 80,
         rows: 24,
+        operator_name: "tech@exemple.fr".into(),
     })
 }
 
@@ -1526,6 +1527,7 @@ fn transfer_spec(direction: rmm_protocol::files::TransferDirection) -> TransferS
         }),
         resume_from: 0,
         overwrite: false,
+        operator_name: "tech@exemple.fr".into(),
     }
 }
 

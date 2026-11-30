@@ -303,6 +303,11 @@ mod macos_cli {
                 rmm_agent_macos::desktop::helper::run_helper(std::io::stdin(), std::io::stdout())
                     .map_err(|error| error.to_string())
             }
+            // Icône de la barre des menus, dans la session de l'utilisateur (ADR 0021) : entrée et
+            // sortie standard réservées au démon, journal sur la sortie d'erreur.
+            Command::MenubarHelper => {
+                rmm_agent_macos::menubar::helper::run_helper(std::io::stdin(), std::io::stdout())
+            }
         };
         match result {
             Ok(()) => ExitCode::SUCCESS,
@@ -431,7 +436,18 @@ mod macos_cli {
                 tracing::info!("signal d'arrêt reçu");
                 signal_token.cancel();
             });
+            // Icône de la barre des menus (ADR 0021) : arrêtée avec l'agent, y compris avant un
+            // redémarrage sur une mise à jour.
+            let menubar_stop = shutdown.child_token();
+            let menubar = tokio::spawn(rmm_agent::macos_menubar::run(
+                agent.activity(),
+                menubar_stop.clone(),
+            ));
             agent.run(shutdown).await;
+            menubar_stop.cancel();
+            if let Err(error) = menubar.await {
+                tracing::debug!(%error, "icône de la barre des menus interrompue");
+            }
             Ok(restart.is_requested())
         });
         // Fils de fond éventuels (lectures bloquantes) : ne pas retarder le redémarrage.

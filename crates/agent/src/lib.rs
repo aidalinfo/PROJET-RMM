@@ -25,6 +25,7 @@
 // (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
 #![cfg_attr(test, allow(clippy::expect_used))]
 
+pub mod activity;
 pub mod agent;
 pub mod backoff;
 pub mod config;
@@ -46,6 +47,8 @@ pub mod linux_desktop;
 pub mod macos;
 #[cfg(target_os = "macos")]
 pub mod macos_desktop;
+#[cfg(target_os = "macos")]
+pub mod macos_menubar;
 pub mod platform;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod pty;
@@ -58,7 +61,9 @@ pub use config::AgentConfig;
 pub use dispatch::{Outbox, OutboxClosed};
 pub use handshake::ConnectError;
 pub use keystore::{FileKeyStore, KeyStore, KeyStoreError};
-pub use platform::{ChannelContext, CommandContext, Platform, PlatformError, SystemDescription};
+pub use platform::{
+    ChannelContext, CloseOrigin, CommandContext, Platform, PlatformError, SystemDescription,
+};
 
 /// Version de l'agent annoncée au serveur.
 pub const AGENT_VERSION: &str = env!("CARGO_PKG_VERSION");

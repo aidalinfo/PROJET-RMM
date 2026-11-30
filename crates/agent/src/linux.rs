@@ -670,6 +670,7 @@ mod tests {
                 .expect("connecteur"),
             cancel: CancellationToken::new(),
             outbox,
+            origin: crate::CloseOrigin::default(),
         };
         let params = ChannelParams::Desktop(DesktopParams {
             consent: ConsentMode::None,
@@ -712,6 +713,7 @@ mod tests {
                 .expect("connecteur"),
             cancel: CancellationToken::new(),
             outbox,
+            origin: crate::CloseOrigin::default(),
         };
         let params = DesktopParams {
             consent: ConsentMode::None,

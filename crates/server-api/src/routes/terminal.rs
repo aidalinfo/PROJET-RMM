@@ -123,6 +123,7 @@ pub(crate) async fn open_terminal_session(
         context: body.context.into(),
         cols: body.cols,
         rows: body.rows,
+        operator_name: ctx.email.clone(),
     });
     let grant = state
         .relay()

@@ -850,6 +850,7 @@ pub fn terminal_params() -> rmm_protocol::relay::ChannelParams {
         context: rmm_protocol::command::ExecContext::System,
         cols: 80,
         rows: 24,
+        operator_name: "tech@exemple.fr".into(),
     })
 }
 

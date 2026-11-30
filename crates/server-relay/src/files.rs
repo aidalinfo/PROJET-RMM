@@ -44,6 +44,8 @@ pub struct TransferSpec {
     pub expected: Option<FileDigest>,
     pub resume_from: u64,
     pub overwrite: bool,
+    /// Technicien qui demande le transfert, transmis à l'agent (affiché à l'utilisateur du poste).
+    pub operator_name: String,
 }
 
 impl TransferSpec {
@@ -57,6 +59,7 @@ impl TransferSpec {
             overwrite: self.overwrite,
             context: rmm_protocol::command::ExecContext::System,
             relay,
+            operator_name: self.operator_name.clone(),
         }
     }
 
@@ -239,6 +242,7 @@ mod tests {
             }),
             resume_from: 0,
             overwrite: false,
+            operator_name: "tech@exemple.fr".into(),
         }
     }
 

@@ -4,8 +4,9 @@
 //! (cache partagé de dyld), les classes et messages Objective-C par le runtime (`libobjc`, dans
 //! `/usr/lib`), les blocs sont construits à la main ([`block`]).
 //!
-//! **Tout le code `unsafe` du bureau distant macOS est dans ce module**, chaque bloc avec son
-//! commentaire `// SAFETY:`. Le reste du bureau distant n'appelle que des fonctions sûres.
+//! **Tout le code `unsafe` du bureau distant macOS et de l'icône de la barre des menus
+//! ([`statusbar`], ADR 0021) est dans ce module**, chaque bloc avec son commentaire `// SAFETY:`.
+//! Le reste n'appelle que des fonctions sûres.
 //!
 //! Le chargement passe par le trait [`Loader`] : [`DynamicLoader`] sur un Mac, un chargeur simulé
 //! dans les tests. Un framework, un symbole ou une classe absents (macOS trop ancien) donnent une
@@ -20,6 +21,7 @@ pub mod events;
 pub mod objc;
 pub mod pasteboard;
 pub mod screen;
+pub mod statusbar;
 pub mod tcc;
 
 use std::collections::HashMap;
@@ -40,7 +42,7 @@ pub enum Library {
     /// `AXIsProcessTrusted` (sous-framework HIServices).
     ApplicationServices,
     ScreenCaptureKit,
-    /// `NSPasteboard`.
+    /// `NSPasteboard`, `NSStatusBar`, `NSMenu`.
     AppKit,
 }
 

@@ -10,6 +10,9 @@
 //! `agent-windows` le remplace par un moteur à objets de travail en réutilisant
 //! [`crate::exec::OutputSink`] pour la numérotation et le plafond de sortie.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use async_trait::async_trait;
 use rmm_protocol::command::{CommandFinished, ExecContext, RunCommand};
 use rmm_protocol::eventlog::{EventLogPage, EventLogQuery};
@@ -88,10 +91,37 @@ pub struct CommandContext {
 pub struct ChannelContext {
     /// Connecteur WebSocket sortant avec le même certificat épinglé que le canal de contrôle.
     pub connector: PinnedConnector,
-    /// Annulé par `CloseChannel` ou à l'arrêt de l'agent.
+    /// Annulé par `CloseChannel`, à l'arrêt de l'agent, ou par l'utilisateur du poste.
     pub cancel: CancellationToken,
     /// Pour signaler un événement de session au serveur.
     pub outbox: Outbox,
+    /// Qui a annulé `cancel` : le motif de fin remis au relais (et audité) le dit.
+    pub origin: CloseOrigin,
+}
+
+/// Origine de l'annulation d'un canal : le serveur (par défaut), ou l'utilisateur du poste depuis
+/// l'icône de la barre des menus (ADR 0021).
+#[derive(Debug, Clone, Default)]
+pub struct CloseOrigin(Arc<AtomicBool>);
+
+impl CloseOrigin {
+    /// L'utilisateur du poste a mis fin à la session (à poser **avant** d'annuler le jeton).
+    pub fn set_by_user(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+
+    pub fn by_user(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+
+    /// Motif de fin d'un canal annulé, remis au relais (`fin côté agent : …` dans l'audit).
+    pub fn reason(&self) -> &'static str {
+        if self.by_user() {
+            "fermée par l'utilisateur du poste"
+        } else {
+            "fermée par le serveur"
+        }
+    }
 }
 
 /// Fonctions de l'agent propres à un système.

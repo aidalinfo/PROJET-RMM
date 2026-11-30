@@ -62,6 +62,9 @@ pub enum Command {
     /// Assistant de bureau distant, lancé par le démon dans la session de l'utilisateur (sortie
     /// standard réservée aux trames pour le démon).
     DesktopHelper,
+    /// Icône de la barre des menus, lancée par le démon dans la session de l'utilisateur (entrée
+    /// standard : sessions ouvertes ; sortie standard : demandes de fin, ADR 0021).
+    MenubarHelper,
     Help,
 }
 
@@ -205,7 +208,7 @@ impl Options {
                     .ok_or_else(|| usage("--sha256 est obligatoire"))?;
                 Ok(Command::InstallPackage { file, sha256 })
             }
-            "desktop-helper" => {
+            "desktop-helper" | "menubar-helper" => {
                 if install_options
                     || package_options
                     || self.config.is_some()
@@ -214,7 +217,11 @@ impl Options {
                 {
                     return Err(unexpected("option"));
                 }
-                Ok(Command::DesktopHelper)
+                if command == "desktop-helper" {
+                    Ok(Command::DesktopHelper)
+                } else {
+                    Ok(Command::MenubarHelper)
+                }
             }
             "run" | "uninstall" | "inventory" => {
                 if install_options || package_options || self.no_start {
@@ -677,6 +684,11 @@ mod tests {
             Ok(Command::DesktopHelper)
         );
         assert!(parse_args(args(&["desktop-helper", "--purge"])).is_err());
+        assert_eq!(
+            parse_args(args(&["menubar-helper"])),
+            Ok(Command::MenubarHelper)
+        );
+        assert!(parse_args(args(&["menubar-helper", "--config", "/x"])).is_err());
         assert!(parse_args(args(&["desktop-helper", "--config", "/x"])).is_err());
     }
 

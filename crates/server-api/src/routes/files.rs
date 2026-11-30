@@ -290,6 +290,7 @@ pub(crate) async fn open_file_transfer(
         expected,
         resume_from: body.resume_from,
         overwrite: body.overwrite,
+        operator_name: ctx.email.clone(),
     };
     let transfer_id = spec.transfer_id;
     let grant = state

@@ -275,6 +275,28 @@ impl Objc {
         /// Méthode sans argument qui rend une chaîne C (`UTF8String`).
         send_cstr() -> *const c_char
     );
+    sender!(
+        /// Méthode à un `NSInteger` qui rend un `BOOL` (`setActivationPolicy:`).
+        send_bool_isize(value: isize) -> i8
+    );
+    sender!(
+        /// Méthode à un `NSInteger` qui rend rien (`setIndentationLevel:`).
+        send_void_isize(value: isize)
+    );
+    sender!(
+        /// Méthode à un `CGFloat` qui rend un objet (`statusItemWithLength:`).
+        send_id_f64(value: f64) -> Id
+    );
+    sender!(
+        /// Méthode (objet, sélecteur, objet) qui rend un objet
+        /// (`initWithTitle:action:keyEquivalent:`).
+        send_id_id_sel_id(a: Id, b: Sel, c: Id) -> Id
+    );
+    sender!(
+        /// Méthode (sélecteur, objet, `BOOL`) qui rend rien
+        /// (`performSelectorOnMainThread:withObject:waitUntilDone:`).
+        send_void_sel_id_bool(a: Sel, b: Id, c: i8)
+    );
 }
 
 #[cfg(test)]

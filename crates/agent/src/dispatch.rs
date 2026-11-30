@@ -18,13 +18,16 @@ use rmm_protocol::ids::{JobId, SessionId};
 use rmm_protocol::messages::{
     AgentError, AgentErrorCode, AgentMessage, ChannelRefusal, Correlation, ServerMessage,
 };
+use rmm_protocol::relay::{ChannelKind, ChannelParams};
+use time::OffsetDateTime;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
+use crate::activity::{ActiveSession, Activity};
 use crate::config::CommandLimits;
 use crate::exec::OutputSink;
-use crate::platform::{ChannelContext, CommandContext, Platform, PlatformError};
+use crate::platform::{ChannelContext, CloseOrigin, CommandContext, Platform, PlatformError};
 use crate::tls::PinnedConnector;
 use crate::update::{PrepareError, Prepared, Updater};
 
@@ -83,6 +86,8 @@ pub(crate) struct Dispatcher {
     update: Option<UpdateHook>,
     jobs: Registry<JobId>,
     channels: Registry<SessionId>,
+    /// Sessions des techniciens, montrées à l'utilisateur du poste (ADR 0021).
+    activity: Activity,
     root: CancellationToken,
     tasks: TaskTracker,
 }
@@ -114,6 +119,7 @@ impl Dispatcher {
             update: None,
             jobs: Arc::default(),
             channels: Arc::default(),
+            activity: Activity::new(),
             root: CancellationToken::new(),
             tasks: TaskTracker::new(),
         }
@@ -129,6 +135,11 @@ impl Dispatcher {
         if let Some(hook) = &mut self.update {
             hook.on_probation = on_probation;
         }
+    }
+
+    /// Registre des sessions des techniciens ouvertes sur le poste.
+    pub fn activity(&self) -> Activity {
+        self.activity.clone()
     }
 
     /// Met un message dans la file d'envoi (transmis à la prochaine connexion au besoin).
@@ -417,13 +428,31 @@ impl Dispatcher {
         let platform = Arc::clone(&self.platform);
         let outbox = self.outbox.clone();
         let channels = Arc::clone(&self.channels);
+        let origin = CloseOrigin::default();
+        let operator = match &params {
+            ChannelParams::Terminal(terminal) => terminal.operator_name.clone(),
+            ChannelParams::Desktop(desktop) => desktop.operator_name.clone(),
+            ChannelParams::Files => String::new(),
+        };
+        let shown = self.activity.begin(
+            ActiveSession {
+                session_id,
+                kind: params.kind(),
+                operator,
+                started_at: OffsetDateTime::now_utc(),
+            },
+            cancel.clone(),
+            origin.clone(),
+        );
         let context = ChannelContext {
             connector: self.connector.clone(),
             cancel,
             outbox: outbox.clone(),
+            origin,
         };
         self.tasks.spawn(async move {
             let result = platform.open_channel(relay, params, context).await;
+            drop(shown);
             lock(&channels).remove(&session_id);
             if let Err(reason) = result {
                 send(&outbox, refused(session_id, reason));
@@ -456,16 +485,29 @@ impl Dispatcher {
         let platform = Arc::clone(&self.platform);
         let outbox = self.outbox.clone();
         let channels = Arc::clone(&self.channels);
+        let origin = CloseOrigin::default();
+        let shown = self.activity.begin(
+            ActiveSession {
+                session_id,
+                kind: ChannelKind::Files,
+                operator: order.operator_name.clone(),
+                started_at: OffsetDateTime::now_utc(),
+            },
+            cancel.clone(),
+            origin.clone(),
+        );
         let context = ChannelContext {
             connector: self.connector.clone(),
             cancel,
             outbox: outbox.clone(),
+            origin,
         };
         self.tasks.spawn(async move {
             let reply = match platform.file_transfer(order, context).await {
                 Ok(result) => AgentMessage::FileTransferResult(result),
                 Err(failure) => error_from(correlation, &failure),
             };
+            drop(shown);
             lock(&channels).remove(&session_id);
             send(&outbox, reply);
         });
@@ -588,5 +630,180 @@ mod tests {
         channels.remove(&first);
         let session = SessionId::new_random();
         assert_eq!(admit_channel(&mut channels, session, &cancel), Ok(()));
+    }
+
+    /// Plateforme dont les canaux et transferts durent jusqu'à leur annulation, puis rendent le
+    /// motif de fin qu'ils remettraient au relais.
+    struct UntilCancelled {
+        reasons: mpsc::UnboundedSender<&'static str>,
+    }
+
+    #[async_trait::async_trait]
+    impl Platform for UntilCancelled {
+        fn describe(&self) -> crate::platform::SystemDescription {
+            crate::platform::SystemDescription {
+                os: rmm_protocol::handshake::OsFamily::Linux,
+                arch: rmm_protocol::handshake::Arch::X86_64,
+                hostname: "poste".into(),
+                os_version: "test".into(),
+            }
+        }
+
+        async fn open_channel(
+            &self,
+            _relay: rmm_protocol::relay::RelayOpen,
+            _params: ChannelParams,
+            context: ChannelContext,
+        ) -> Result<(), ChannelRefusal> {
+            context.cancel.cancelled().await;
+            self.reasons
+                .send(context.origin.reason())
+                .expect("test vivant");
+            Ok(())
+        }
+
+        async fn file_transfer(
+            &self,
+            order: FileTransfer,
+            context: ChannelContext,
+        ) -> Result<rmm_protocol::files::FileTransferResult, PlatformError> {
+            context.cancel.cancelled().await;
+            self.reasons
+                .send(context.origin.reason())
+                .expect("test vivant");
+            Ok(rmm_protocol::files::FileTransferResult {
+                transfer_id: order.transfer_id,
+                session_id: Some(order.relay.session_id),
+                status: rmm_protocol::files::TransferStatus::Interrupted { received: 0 },
+            })
+        }
+    }
+
+    fn dispatcher() -> (Dispatcher, mpsc::UnboundedReceiver<&'static str>) {
+        let (reasons, received) = mpsc::unbounded_channel();
+        let (outbox, _messages) = Outbox::channel();
+        let dispatcher = Dispatcher::new(
+            Arc::new(UntilCancelled { reasons }),
+            outbox,
+            PinnedConnector::new([0; 32], Duration::from_secs(1)).expect("connecteur"),
+            "wss://serveur.invalid/agent".into(),
+            Limits {
+                command: CommandLimits::default(),
+                max_event_log_page_size: 100,
+            },
+        );
+        (dispatcher, received)
+    }
+
+    fn relay(kind: ChannelKind) -> rmm_protocol::relay::RelayOpen {
+        rmm_protocol::relay::RelayOpen {
+            session_id: SessionId::new_random(),
+            kind,
+            url: "wss://relais.invalid/agent".into(),
+            token: "jeton".into(),
+        }
+    }
+
+    /// Attend que le registre soit vide (fin de la tâche du canal).
+    async fn until_empty(activity: &Activity) {
+        let mut updates = activity.subscribe();
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            updates.wait_for(|sessions| sessions.is_empty()),
+        )
+        .await
+        .expect("session retirée à temps")
+        .expect("registre vivant");
+    }
+
+    #[tokio::test]
+    async fn un_terminal_est_montre_puis_ferme_par_l_utilisateur_du_poste() {
+        let (dispatcher, mut reasons) = dispatcher();
+        let activity = dispatcher.activity();
+        let relay = relay(ChannelKind::Terminal);
+        let session_id = relay.session_id;
+        let params = ChannelParams::Terminal(rmm_protocol::relay::TerminalParams {
+            shell: rmm_protocol::command::Shell::Bash,
+            context: rmm_protocol::command::ExecContext::System,
+            cols: 80,
+            rows: 24,
+            operator_name: "alice@exemple.fr".into(),
+        });
+        assert_eq!(
+            dispatcher.handle(ServerMessage::OpenChannel { relay, params }),
+            None
+        );
+
+        let sessions = activity.sessions();
+        assert_eq!(sessions.len(), 1);
+        assert_eq!(sessions[0].session_id, session_id);
+        assert_eq!(sessions[0].kind, ChannelKind::Terminal);
+        assert_eq!(sessions[0].operator, "alice@exemple.fr");
+
+        assert!(activity.close_by_user(session_id));
+        assert_eq!(
+            reasons.recv().await,
+            Some("fermée par l'utilisateur du poste")
+        );
+        until_empty(&activity).await;
+        // La place du canal est libérée.
+        assert!(lock(&dispatcher.channels).is_empty());
+    }
+
+    #[tokio::test]
+    async fn une_fermeture_par_le_serveur_garde_son_motif() {
+        let (dispatcher, mut reasons) = dispatcher();
+        let activity = dispatcher.activity();
+        let relay = relay(ChannelKind::Desktop);
+        let session_id = relay.session_id;
+        let params = ChannelParams::Desktop(rmm_protocol::relay::DesktopParams {
+            consent: rmm_protocol::relay::ConsentMode::None,
+            operator_name: "bob@exemple.fr".into(),
+        });
+        assert_eq!(
+            dispatcher.handle(ServerMessage::OpenChannel { relay, params }),
+            None
+        );
+        assert_eq!(activity.sessions()[0].operator, "bob@exemple.fr");
+        assert_eq!(
+            dispatcher.handle(ServerMessage::CloseChannel { session_id }),
+            None
+        );
+        assert_eq!(reasons.recv().await, Some("fermée par le serveur"));
+        until_empty(&activity).await;
+    }
+
+    #[tokio::test]
+    async fn un_transfert_est_montre_et_peut_etre_interrompu_par_l_utilisateur() {
+        let (dispatcher, mut reasons) = dispatcher();
+        let activity = dispatcher.activity();
+        let relay = relay(ChannelKind::Files);
+        let session_id = relay.session_id;
+        let order = FileTransfer {
+            transfer_id: rmm_protocol::ids::TransferId::new_random(),
+            direction: rmm_protocol::files::TransferDirection::FromAgent,
+            remote_path: "/tmp/rapport.pdf".into(),
+            expected: None,
+            resume_from: 0,
+            overwrite: false,
+            context: rmm_protocol::command::ExecContext::System,
+            relay,
+            operator_name: "carole@exemple.fr".into(),
+        };
+        assert_eq!(
+            dispatcher.handle(ServerMessage::StartFileTransfer(order)),
+            None
+        );
+        let sessions = activity.sessions();
+        assert_eq!(sessions.len(), 1);
+        assert_eq!(sessions[0].kind, ChannelKind::Files);
+        assert_eq!(sessions[0].operator, "carole@exemple.fr");
+
+        assert!(activity.close_by_user(session_id));
+        assert_eq!(
+            reasons.recv().await,
+            Some("fermée par l'utilisateur du poste")
+        );
+        until_empty(&activity).await;
     }
 }

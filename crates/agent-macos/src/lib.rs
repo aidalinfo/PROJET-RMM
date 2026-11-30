@@ -20,6 +20,8 @@
 //! `docs/exploitation/agent-macos.md` § 8).
 //! - [`desktop`] : bureau distant (phase 2) : assistant dans la session de l'utilisateur,
 //!   ScreenCaptureKit et CoreGraphics chargés à l'exécution, autorisations TCC, consentement.
+//! - [`menubar`] : icône de la barre des menus qui montre à l'utilisateur les sessions des
+//!   techniciens et lui permet d'y mettre fin (ADR 0021).
 //!
 //! Versions supportées : `docs/exploitation/agent-macos.md`.
 
@@ -34,6 +36,7 @@ pub mod install;
 pub mod inventory;
 pub mod launchd;
 pub mod logfile;
+pub mod menubar;
 pub mod package;
 pub mod session;
 

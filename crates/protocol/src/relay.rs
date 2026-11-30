@@ -63,6 +63,10 @@ pub struct TerminalParams {
     pub context: ExecContext,
     pub cols: u16,
     pub rows: u16,
+    /// Technicien qui ouvre le terminal, affiché à l'utilisateur du poste (icône de la barre des
+    /// menus macOS, ADR 0021). Ajout compatible : absent des ordres d'un serveur plus ancien.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub operator_name: String,
 }
 
 /// Consentement de l'utilisateur du poste avant une prise en main (S9, lot 4 critère 7).
@@ -240,16 +244,34 @@ mod tests {
             context: ExecContext::System,
             cols: 120,
             rows: 40,
+            operator_name: "tech@exemple.fr".into(),
         });
         assert_eq!(params.kind(), ChannelKind::Terminal);
         let json = serde_json::to_value(&params).expect("json");
         assert_eq!(json["kind"], "terminal");
         assert_eq!(json["context"], "system");
+        assert_eq!(json["operator_name"], "tech@exemple.fr");
         assert_eq!(
             serde_json::from_value::<ChannelParams>(json).expect("lecture"),
             params
         );
         assert_eq!(ChannelParams::Files.kind(), ChannelKind::Files);
+    }
+
+    #[test]
+    fn un_terminal_sans_technicien_reste_lisible() {
+        // Ordre d'un serveur antérieur au champ : nom vide, rien d'autre ne change.
+        let json = serde_json::json!({
+            "kind": "terminal", "shell": "bash", "context": "system", "cols": 80, "rows": 24
+        });
+        let ChannelParams::Terminal(params) =
+            serde_json::from_value::<ChannelParams>(json).expect("lecture")
+        else {
+            panic!("terminal attendu");
+        };
+        assert_eq!(params.operator_name, "");
+        let json = serde_json::to_value(ChannelParams::Terminal(params)).expect("json");
+        assert!(json.get("operator_name").is_none(), "{json}");
     }
 
     #[test]

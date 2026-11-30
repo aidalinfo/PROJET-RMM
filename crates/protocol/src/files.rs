@@ -80,6 +80,10 @@ pub struct FileTransfer {
     #[serde(default = "system_context")]
     pub context: ExecContext,
     pub relay: RelayOpen,
+    /// Technicien qui demande le transfert, affiché à l'utilisateur du poste (icône de la barre
+    /// des menus macOS, ADR 0021). Ajout compatible : absent des ordres d'un serveur plus ancien.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub operator_name: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -338,10 +342,12 @@ mod tests {
             overwrite: false,
             context: ExecContext::System,
             relay: relay(),
+            operator_name: "tech@exemple.fr".into(),
         };
         let json = serde_json::to_value(&order).expect("json");
         assert_eq!(json["relay"]["kind"], "files");
         assert_eq!(json["context"], "system");
+        assert_eq!(json["operator_name"], "tech@exemple.fr");
         assert_eq!(
             serde_json::from_value::<FileTransfer>(json).expect("lecture"),
             order
@@ -359,11 +365,14 @@ mod tests {
             overwrite: false,
             context: ExecContext::LoggedOnUser,
             relay: relay(),
+            operator_name: String::new(),
         })
         .expect("json");
+        assert!(json.get("operator_name").is_none(), "{json}");
         json.as_object_mut().expect("objet").remove("context");
         let order: FileTransfer = serde_json::from_value(json).expect("lecture");
         assert_eq!(order.context, ExecContext::System);
+        assert_eq!(order.operator_name, "");
     }
 
     #[test]

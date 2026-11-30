@@ -168,7 +168,7 @@ async fn pump(
 
     let reason = loop {
         tokio::select! {
-            () = context.cancel.cancelled() => break "fermée par le serveur",
+            () = context.cancel.cancelled() => break context.origin.reason(),
             chunk = process.output.recv() => match chunk {
                 Some(chunk) => {
                     if send_data(&mut ws, chunk, stats).await.is_err() {

@@ -72,7 +72,7 @@ async fn pump(
 
     let reason = loop {
         tokio::select! {
-            () = context.cancel.cancelled() => break "fermée par le serveur",
+            () = context.cancel.cancelled() => break context.origin.reason(),
             () = stream.stop.cancelled() => break "capture arrêtée",
             frame = stream.frames.recv() => match frame {
                 Some(frame) => {

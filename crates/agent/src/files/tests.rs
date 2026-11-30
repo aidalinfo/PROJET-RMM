@@ -136,6 +136,7 @@ fn order(direction: TransferDirection, path: &Path, expected: Option<FileDigest>
             url: "/relay".into(),
             token: "jeton".into(),
         },
+        operator_name: String::new(),
     }
 }
 

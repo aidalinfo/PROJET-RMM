@@ -230,6 +230,7 @@ async fn les_fichiers_passent_par_le_canal_de_controle() {
                 url: "wss://127.0.0.1:1/relay".into(),
                 token: "jeton-du-relais".into(),
             },
+            operator_name: "tech@exemple.fr".into(),
         }))
         .await;
     assert_eq!(

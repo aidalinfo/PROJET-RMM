@@ -215,6 +215,12 @@ impl Agent {
         self.restart.clone()
     }
 
+    /// Sessions des techniciens ouvertes sur le poste, pour les montrer à son utilisateur (icône
+    /// de la barre des menus macOS, ADR 0021).
+    pub fn activity(&self) -> crate::activity::Activity {
+        self.dispatcher.activity()
+    }
+
     pub fn agent_id(&self) -> AgentId {
         self.agent_id
     }
