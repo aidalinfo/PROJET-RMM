@@ -485,6 +485,96 @@ fn spawn(
     })
 }
 
+/// Assistant lancé dans la session de l'utilisateur (icône des sessions) : processus et nos
+/// extrémités de ses trois tubes.
+pub struct UserHelper {
+    pub process: OwnedHandle,
+    pub stdin: File,
+    pub stdout: File,
+    pub stderr: File,
+}
+
+/// Identité de la session interactive (SID de son utilisateur), `None` si personne n'est
+/// connecté : un changement relance l'assistant de l'icône.
+pub fn console_user_key() -> Option<String> {
+    UserSession::open().ok().map(|user| user.sid)
+}
+
+/// Lance `program` avec la ligne de commande `command_line` sous le compte de l'utilisateur de la
+/// session interactive, sur son bureau (`winsta0\default`), sans fenêtre de console, avec ses
+/// tubes standard (entrée comprise). Le processus démarre aussitôt.
+pub fn spawn_user_helper(program: &Path, command_line: &str) -> Result<UserHelper, SystemError> {
+    let user =
+        UserSession::open().map_err(|reason| SystemError::other("WTSQueryUserToken", reason))?;
+    let application = to_wide(&program.to_string_lossy());
+    let mut command_line = to_wide(command_line);
+    let mut desktop = to_wide(USER_DESKTOP);
+
+    let _guard = SPAWN_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let stdin = Pipe::new(true)?;
+    let stdout = Pipe::new(false)?;
+    let stderr = Pipe::new(false)?;
+    let startup = STARTUPINFOW {
+        cb: size_of::<STARTUPINFOW>() as u32,
+        dwFlags: STARTF_USESTDHANDLES,
+        hStdInput: HANDLE(stdin.read.as_raw_handle()),
+        hStdOutput: HANDLE(stdout.write.as_raw_handle()),
+        hStdError: HANDLE(stderr.write.as_raw_handle()),
+        lpDesktop: PWSTR::from_raw(desktop.as_mut_ptr()),
+        ..Default::default()
+    };
+    let mut info = PROCESS_INFORMATION::default();
+    // SAFETY : chaînes terminées par un zéro et vivantes pendant l'appel (ligne de commande
+    // modifiable) ; jeton et bloc d'environnement de l'utilisateur valides ; handles des tubes
+    // valides, seules leurs extrémités destinées à l'enfant sont héritables.
+    unsafe {
+        CreateProcessAsUserW(
+            Some(HANDLE(user.token.as_raw_handle())),
+            PCWSTR::from_raw(application.as_ptr()),
+            Some(PWSTR::from_raw(command_line.as_mut_ptr())),
+            None,
+            None,
+            true,
+            CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
+            Some(user.environment()),
+            PCWSTR::null(),
+            &startup,
+            &mut info,
+        )
+    }
+    .map_err(|error| SystemError::from_windows("CreateProcessAsUserW", &error))?;
+    // SAFETY : handles rendus par CreateProcessAsUserW, possédés par nous seuls.
+    let (process, thread) = unsafe {
+        (
+            OwnedHandle::from_raw_handle(info.hProcess.0),
+            OwnedHandle::from_raw_handle(info.hThread.0),
+        )
+    };
+    drop(thread);
+    // Les extrémités de l'enfant sont fermées ici : seul l'enfant les tient.
+    Ok(UserHelper {
+        process,
+        stdin: File::from(stdin.write),
+        stdout: File::from(stdout.read),
+        stderr: File::from(stderr.read),
+    })
+}
+
+/// Attend la fin de `process` (bloquant).
+pub fn wait_process(process: &OwnedHandle) {
+    // SAFETY : handle de processus valide pendant l'appel.
+    unsafe { WaitForSingleObject(HANDLE(process.as_raw_handle()), u32::MAX) };
+}
+
+/// Termine `process`.
+pub fn terminate_process(process: &OwnedHandle) -> Result<(), SystemError> {
+    // SAFETY : handle de processus valide (droit PROCESS_TERMINATE : créé par nous).
+    unsafe { TerminateProcess(HANDLE(process.as_raw_handle()), 1) }
+        .map_err(|error| SystemError::from_windows("TerminateProcess", &error))
+}
+
 /// Session de l'utilisateur connecté : jeton, SID et environnement.
 pub(crate) struct UserSession {
     pub(crate) token: OwnedHandle,

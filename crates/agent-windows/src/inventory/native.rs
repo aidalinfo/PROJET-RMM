@@ -266,7 +266,8 @@ fn disk(root: &str) -> Option<DiskInfo> {
     })
 }
 
-fn network() -> Result<Vec<NetworkInterface>, SystemError> {
+/// Interfaces réseau actives et leurs adresses.
+pub fn network() -> Result<Vec<NetworkInterface>, SystemError> {
     let flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
     let mut size = 16 * 1024u32;
     for _ in 0..4 {

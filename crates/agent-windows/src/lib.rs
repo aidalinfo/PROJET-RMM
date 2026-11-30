@@ -18,7 +18,9 @@
 //!   objet de travail) ;
 //! - [`windows_update`] : correctifs Windows en attente et leur installation par l'API COM de Windows
 //!   Update (lot 5) ;
-//! - [`protocol`] : traduction entre les types de ce crate et ceux de `rmm-protocol`.
+//! - [`protocol`] : traduction entre les types de ce crate et ceux de `rmm-protocol` ;
+//! - [`tray`] : icône des sessions de techniciens dans la zone de notification (flyout, états,
+//!   notifications), dessinée par un assistant dans la session de l'utilisateur.
 //!
 //! Tout ce qui se calcule sans appel au système (analyse, lignes de commande, traductions) compile et
 //! se teste sous Linux ; seuls les appels au système sont derrière `#[cfg(windows)]`. Ce crate reste
@@ -42,6 +44,7 @@ pub mod package;
 pub mod protocol;
 pub mod sddl;
 pub mod service;
+pub mod tray;
 pub mod update;
 pub mod windows_update;
 // Aides utilisées par le code Windows ; testées sous Linux.

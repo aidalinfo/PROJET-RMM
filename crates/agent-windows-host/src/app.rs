@@ -124,6 +124,23 @@ pub fn main() -> ExitCode {
                 }
             }
         }
+        // Icône des sessions, dans la session de l'utilisateur et sous son compte : journal sur la
+        // sortie d'erreur, relayé par le service dans le sien (le répertoire de l'agent n'est pas
+        // accessible à l'utilisateur).
+        Command::TrayHelper => {
+            tracing_subscriber::fmt()
+                .with_env_filter(env_filter())
+                .with_writer(std::io::stderr)
+                .with_ansi(false)
+                .init();
+            match rmm_agent_windows::tray::run_helper() {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    tracing::error!(%error, "icône des sessions en échec");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Command::Uninstall { purge } => {
             init_console_logging();
             match install::uninstall(purge) {
@@ -213,7 +230,19 @@ fn run_agent(config_path: PathBuf, stop: Stop, self_update: bool) -> Result<bool
                 });
             }
         }
+        // Icône des sessions dans la session de l'utilisateur (ADR 0024) : arrêtée avec l'agent.
+        let tray_stop = shutdown.child_token();
+        let tray = tokio::spawn(rmm_agent::tray::run(
+            Arc::new(crate::tray::WindowsTray),
+            agent.activity(),
+            agent.connection(),
+            tray_stop.clone(),
+        ));
         agent.run(shutdown).await;
+        tray_stop.cancel();
+        if let Err(error) = tray.await {
+            tracing::debug!(%error, "icône des sessions interrompue");
+        }
         Ok(restart.is_requested())
     })
 }

@@ -34,9 +34,11 @@ bytes = "1"
 ed25519-dalek = "3"
 rmm-agent = { path = "../agent" }
 rmm-agent-windows = { path = "../agent-windows" }
+# Protocole et contenu de l'icône des sessions (`tray`).
+rmm-desktop = { path = "../desktop" }
 rmm-protocol = { path = "../protocol" }
 time = { version = "0.3", features = ["std"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { version = "1", features = ["fs", "macros", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }

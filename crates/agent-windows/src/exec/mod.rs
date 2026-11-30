@@ -31,6 +31,10 @@ pub use native::run;
 pub(crate) use native::sessions;
 #[cfg(windows)]
 pub(crate) use native::{Job, USER_DESKTOP, UserSession, kill_tree, run_process, system_directory};
+#[cfg(windows)]
+pub use native::{
+    UserHelper, console_user_key, spawn_user_helper, terminate_process, wait_process,
+};
 
 /// Taille de lecture des tubes, donc taille maximale d'un morceau de sortie.
 pub const READ_CHUNK: usize = 8 * 1024;

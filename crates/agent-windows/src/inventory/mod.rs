@@ -29,7 +29,7 @@ use rmm_protocol::handshake::Arch;
 use time::OffsetDateTime;
 
 #[cfg(windows)]
-pub use native::{collect, describe, hostname};
+pub use native::{collect, describe, hostname, network};
 
 /// Premier build de Windows 11 : le registre y garde un `ProductName` « Windows 10 … ».
 const FIRST_WINDOWS_11_BUILD: u32 = 22_000;

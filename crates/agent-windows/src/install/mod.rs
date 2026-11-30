@@ -62,6 +62,9 @@ pub enum Command {
     DesktopHelper {
         pipe: String,
     },
+    /// Icône des sessions de techniciens, lancée par le service dans la session de l'utilisateur
+    /// et sous son compte (jamais à la main) : états sur l'entrée standard, demandes sur la sortie.
+    TrayHelper,
     Help,
 }
 
@@ -89,6 +92,7 @@ pub const USAGE: &str = "usage :
   rmm-agent service        (réservé au gestionnaire de services)
   rmm-agent recover        (réservé au gestionnaire de services : retour arrière après une mise à jour)
   rmm-agent desktop-helper --pipe <tube>   (réservé au service : bureau distant)
+  rmm-agent tray-helper    (réservé au service : icône des sessions dans la session de l'utilisateur)
 
 Le jeton d'enrôlement se lit dans un fichier ou sur l'entrée standard (-), jamais en argument.
 Il est obligatoire, sauf pour réinstaller un agent dont l'identité a été gardée (uninstall sans --purge).";
@@ -179,6 +183,17 @@ impl Options {
                 }
             }
             _ if self.pipe.is_some() => Err(unexpected("--pipe")),
+            "tray-helper" => {
+                if self.server_url.is_some()
+                    || self.pin.is_some()
+                    || self.token_file.is_some()
+                    || self.config.is_some()
+                    || self.purge
+                {
+                    return Err(unexpected("option"));
+                }
+                Ok(Command::TrayHelper)
+            }
             "service" | "run" | "uninstall" | "recover" => {
                 if self.server_url.is_some() || self.pin.is_some() || self.token_file.is_some() {
                     return Err(unexpected("options d'installation"));
@@ -518,6 +533,12 @@ mod tests {
             Command::DesktopHelper { pipe: pipe.into() }
         );
         assert!(parse_args(args(&["desktop-helper"])).is_err());
+        assert_eq!(
+            parse_args(args(&["tray-helper"])).expect("commande"),
+            Command::TrayHelper
+        );
+        assert!(parse_args(args(&["tray-helper", "--purge"])).is_err());
+        assert!(parse_args(args(&["tray-helper", "--pipe", pipe])).is_err());
         assert!(parse_args(args(&["desktop-helper", "--pipe", r"\\.\pipe\autre"])).is_err());
         assert!(parse_args(args(&["desktop-helper", "--pipe", pipe, "--purge"])).is_err());
         assert!(parse_args(args(&["run", "--pipe", pipe])).is_err());

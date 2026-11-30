@@ -6,6 +6,7 @@
 //! rmm-agent.exe run [--config <chemin>]
 //! rmm-agent.exe service
 //! rmm-agent.exe recover        (gardien du retour arrière après une mise à jour)
+//! rmm-agent.exe tray-helper    (icône des sessions, lancée par le service dans la session)
 //! ```
 //!
 //! Toute la logique est dans `rmm-agent` (protocole, connexion, répartition) et dans
@@ -25,6 +26,8 @@ mod platform;
 mod recette;
 #[cfg(windows)]
 mod recovery;
+#[cfg(windows)]
+mod tray;
 #[cfg(windows)]
 mod update;
 

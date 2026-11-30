@@ -2151,6 +2151,7 @@ dependencies = [
  "ed25519-dalek",
  "rmm-agent",
  "rmm-agent-windows",
+ "rmm-desktop",
  "rmm-protocol",
  "time",
  "tokio",
