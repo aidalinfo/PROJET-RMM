@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1.7
 #
 # Agent macOS (rmm-agent) : binaires x86_64 et arm64, binaire universel, archive .tar.gz avec
-# install.sh, manifeste. NON signé, NON notarisé (lot 8 reporté). Doc : docs/exploitation/agent-macos.md.
+# install.sh, manifeste. Signé par le certificat INTERNE quand les secrets de signature sont fournis
+# (ADR 0017 ; sinon non signé), jamais notarisé. Doc : docs/exploitation/agent-macos.md.
 #
 #   docker build -f build/agent-macos/Dockerfile --build-arg GIT_COMMIT=$(git rev-parse HEAD) \
 #                --output type=local,dest=dist .
@@ -23,14 +24,20 @@ FROM rust:1.99.1-slim-trixie@sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58
 ARG ZIG_VERSION=0.15.2
 ARG ZIG_SHA256=02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239
 ARG CARGO_ZIGBUILD_VERSION=0.23.4
+# rcodesign (apple-codesign) : signature Mach-O depuis Linux (ADR 0017). Archive vérifiée par le SHA-256
+# publié avec la version. Pas de préfixe RCODESIGN_ : rcodesign lit toute variable d'environnement
+# RCODESIGN_* comme réglage (et refuse une clé inconnue).
+ARG APPLE_CODESIGN_VERSION=0.29.0
+ARG APPLE_CODESIGN_SHA256=dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002
 
 # llvm : llvm-objdump (en-têtes Mach-O, bibliothèques liées) et llvm-lipo (architectures du binaire
-# universel ; Debian ne crée pas son lien sans numéro de version) ; shellcheck pour install.sh et
-# finalize.sh. Dépôts Debian en HTTPS (seul le port 443 sort des runners Sève).
+# universel ; Debian ne crée pas son lien sans numéro de version) ; shellcheck pour les scripts ;
+# openssl pour la signature (lecture du .p12, essai avec un certificat jetable). Dépôts Debian en
+# HTTPS (seul le port 443 sort des runners Sève).
 RUN set -eu; \
     sed -i 's|http://|https://|g' /etc/apt/sources.list.d/debian.sources; \
     apt-get update; \
-    apt-get install -y --no-install-recommends ca-certificates curl llvm shellcheck xz-utils; \
+    apt-get install -y --no-install-recommends ca-certificates curl llvm openssl shellcheck xz-utils; \
     rm -rf /var/lib/apt/lists/*; \
     ln -s "$(ls -d /usr/lib/llvm-*/bin/llvm-lipo | head -n 1)" /usr/local/bin/llvm-lipo; \
     llvm-objdump --version | head -n 2; \
@@ -47,6 +54,16 @@ RUN set -eu; \
 
 RUN cargo install --locked "cargo-zigbuild@${CARGO_ZIGBUILD_VERSION}"
 
+RUN set -eu; \
+    name="apple-codesign-${APPLE_CODESIGN_VERSION}-x86_64-unknown-linux-musl"; \
+    curl -fsSL -o /tmp/rcodesign.tar.gz \
+      "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F${APPLE_CODESIGN_VERSION}/${name}.tar.gz"; \
+    echo "${APPLE_CODESIGN_SHA256}  /tmp/rcodesign.tar.gz" | sha256sum -c -; \
+    tar -xzf /tmp/rcodesign.tar.gz -C /tmp; \
+    install -m 0755 "/tmp/${name}/rcodesign" /usr/local/bin/rcodesign; \
+    rm -rf /tmp/rcodesign.tar.gz "/tmp/${name}"; \
+    rcodesign --version
+
 WORKDIR /src
 # rust-toolchain.toml n'est PAS placé dans /src : il y déclencherait l'installation des cibles
 # Windows. On vérifie seulement que le Rust de l'image est bien la version qu'il fige.
@@ -59,7 +76,9 @@ RUN set -eu; \
     rustup target add x86_64-apple-darwin aarch64-apple-darwin
 
 COPY build/agent-macos ./build/agent-macos
-RUN shellcheck build/agent-macos/install.sh build/agent-macos/finalize.sh
+COPY tools/release/macos-signing-cert.sh ./tools/release/macos-signing-cert.sh
+RUN shellcheck build/agent-macos/install.sh build/agent-macos/finalize.sh build/agent-macos/sign.sh \
+      tools/release/macos-signing-cert.sh
 
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
@@ -70,6 +89,11 @@ RUN cargo fetch --locked
 # ancien, sans y être testé ni supporté.
 ARG DEPLOYMENT_TARGET=13.0
 ENV MACOSX_DEPLOYMENT_TARGET=${DEPLOYMENT_TARGET}
+# Place réservée après les commandes de chargement Mach-O : la tranche x86_64 sort de l'éditeur de liens
+# sans signature ni marge, et rcodesign doit y ajouter LC_CODE_SIGNATURE (« insufficient room to write
+# code signature load command » sans cette marge ; ADR 0017).
+ENV CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS="-C link-arg=-Wl,-headerpad,0x1000"
+ENV CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="-C link-arg=-Wl,-headerpad,0x1000"
 
 # Analyse du code macOS (cœur, colle, binaire, couche système et ses tests) pour les deux cibles.
 RUN set -eu; \
@@ -90,14 +114,52 @@ RUN set -eu; \
     mkdir -p /out/bin/universal-apple-darwin; \
     cp target/universal2-apple-darwin/release/rmm-agent /out/bin/universal-apple-darwin/rmm-agent
 
-# Signature Developer ID et notarisation (lot 8, reporté) : points d'accroche DÉSACTIVÉS par défaut.
-# SIGN_COMMAND reçoit le chemin du binaire universel en dernier argument (ex. « rcodesign sign
-# --p12-file … --code-signature-flags runtime ») ; NOTARIZE_COMMAND reçoit le binaire signé (ex.
-# « rcodesign notary-submit --api-key-file … --wait »). Le manifeste est calculé APRÈS.
+# Essai de la chaîne de signature à CHAQUE construction, avec un certificat JETABLE généré ici par
+# tools/release/macos-signing-cert.sh (jamais conservé : ni dans l'image finale, ni ailleurs) : le .p12
+# produit est lisible par rcodesign, l'identifiant est posé sur les deux tranches d'une COPIE du
+# binaire universel. Le binaire livré n'est signé que par le certificat de production (secrets).
+RUN set -eu; \
+    work=$(mktemp -d); \
+    printf '%s\n' "certificat-jetable-de-la-construction" > "$work/pass"; \
+    sh tools/release/macos-signing-cert.sh --out "$work/cert" --password-file "$work/pass" > "$work/gen.log"; \
+    mkdir "$work/secrets"; \
+    base64 < "$work/cert/rmm-agent-macos-signing.p12" | tr -d '\n' > "$work/secrets/macos_signing_p12"; \
+    cp "$work/pass" "$work/secrets/macos_signing_password"; \
+    sha1=$(openssl x509 -in "$work/cert/rmm-agent-macos-signing.crt" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g'); \
+    cp /out/bin/universal-apple-darwin/rmm-agent "$work/rmm-agent"; \
+    SIGNING_SECRETS_DIR="$work/secrets" SIGNING_CERT_SHA1="$sha1" sh build/agent-macos/sign.sh "$work/rmm-agent" > "$work/sign.log"; \
+    if ! count=$(grep -c 'fr.aidalinfo.rmm-agent' "$work/sign.log"); then count=0; fi; \
+    [ "$count" -ge 2 ] || { cat "$work/sign.log"; echo "essai de signature : identifiant absent d'une tranche" >&2; exit 1; }; \
+    ! cmp -s /out/bin/universal-apple-darwin/rmm-agent "$work/rmm-agent" || { echo "essai de signature : binaire inchangé" >&2; exit 1; }; \
+    SIGNING_SECRETS_DIR="$work/secrets" SIGNING_CERT_SHA1="0000000000000000000000000000000000000000" \
+      sh build/agent-macos/sign.sh "$work/rmm-agent" > /dev/null 2>&1 \
+      && { echo "essai de signature : un .p12 d'un autre certificat a été accepté" >&2; exit 1; }; \
+    echo "essai de signature avec un certificat jetable : OK ($count mentions de l'identifiant)"; \
+    rm -rf "$work"
+
+# Signature par le certificat INTERNE (ADR 0017) quand les secrets BuildKit macos_signing_p12 et
+# macos_signing_password sont fournis (runs de livraison : agent-macos.yml) ; sinon binaire non signé
+# et construction verte. SIGNING_CERT_SHA1 (empreinte publique du certificat) entre dans la clé de cache
+# de cette étape : BuildKit ignore le contenu des secrets, et une construction signée ne doit jamais
+# réutiliser une étape construite sans eux. SIGN_COMMAND explicite (autre outil) : prioritaire.
+# NOTARIZE_COMMAND reste un point d'accroche désactivé (pas de Developer ID). Le manifeste est calculé
+# APRÈS la signature.
 ARG SIGN_COMMAND=""
 ARG NOTARIZE_COMMAND=""
+ARG SIGNING_CERT_SHA1=""
 ARG GIT_COMMIT=unknown
-RUN SIGN_COMMAND="${SIGN_COMMAND}" NOTARIZE_COMMAND="${NOTARIZE_COMMAND}" GIT_COMMIT="${GIT_COMMIT}" \
+RUN --mount=type=secret,id=macos_signing_p12 --mount=type=secret,id=macos_signing_password \
+    set -eu; \
+    sign="${SIGN_COMMAND}"; signing=none; \
+    if [ -n "$sign" ]; then \
+      signing=custom; \
+    elif [ -s /run/secrets/macos_signing_p12 ] && [ -s /run/secrets/macos_signing_password ]; then \
+      sign="sh build/agent-macos/sign.sh"; signing=internal; \
+    else \
+      echo "secrets de signature absents : binaire NON signé (signature ad hoc de l'éditeur de liens sur arm64)"; \
+    fi; \
+    SIGN_COMMAND="$sign" SIGNING="$signing" SIGNING_CERT_SHA1="${SIGNING_CERT_SHA1}" \
+    NOTARIZE_COMMAND="${NOTARIZE_COMMAND}" GIT_COMMIT="${GIT_COMMIT}" \
     DEPLOYMENT_TARGET="${DEPLOYMENT_TARGET}" \
     sh build/agent-macos/finalize.sh /out Cargo.toml build/agent-macos/install.sh
 

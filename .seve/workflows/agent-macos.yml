@@ -1,6 +1,9 @@
 # Agent macOS : binaires x86_64 et arm64, binaire universel, archive .tar.gz avec install.sh et
 # manifest.json (image build/agent-macos/Dockerfile : compilation croisée par cargo-zigbuild, sans
-# SDK Apple), puis publication en artefact du run. NON signé, NON notarisé (lot 8 reporté). Pas
+# SDK Apple), puis publication en artefact du run. Signé par le certificat INTERNE quand le run reçoit
+# les secrets de livraison RMM_MACOS_SIGNING_* (ADR 0017 : `seve ci dispatch agent-macos.yml` sur
+# `main`) ; sinon (tag `v*`, nuit, secrets absents) NON signé, construction verte quand même ; jamais
+# notarisé. Le manifeste le dit (`signed`, `signing`). Pas
 # d'essai d'installation : aucun runner macOS (la vérification sur un Mac réel est manuelle, voir la
 # doc). Hors gate du land (trop long).
 # Quand (docs/exploitation/ci.md) : à la demande (recette), à la release (tag `v*`), et chaque nuit
@@ -25,15 +28,45 @@ jobs:
     runs-on: [linux, docker, amd64]
     timeout-minutes: 90
     steps:
-      - id: build
-        name: Construction (cargo-zigbuild ; x86_64, arm64, universel ; clippy macOS)
+      # Secrets de signature remis à ce run ? (runs de livraison seulement ; ailleurs, vides). Aucune
+      # valeur n'est affichée. `seve/docker-build` refuse un secret vide : deux constructions exclusives.
+      - id: signing
+        name: Secrets de signature macOS présents ?
+        env:
+          P12: ${{ secrets.RMM_MACOS_SIGNING_P12 }}
+          PASSWORD: ${{ secrets.RMM_MACOS_SIGNING_P12_PASSWORD }}
+          CERT_SHA1: ${{ secrets.RMM_MACOS_SIGNING_CERT_SHA1 }}
+        run: |
+          if [ -n "$P12" ] && [ -n "$PASSWORD" ] && [ -n "$CERT_SHA1" ]; then
+            echo "available=true" >> "$SEVE_OUTPUT"
+            echo "signature par le certificat interne : secrets présents"
+          else
+            echo "available=false" >> "$SEVE_OUTPUT"
+            echo "secrets de signature absents : binaire NON signé (ADR 0017)"
+          fi
+      - id: signed
+        name: Construction signée (cargo-zigbuild ; x86_64, arm64, universel ; clippy macOS ; certificat interne)
+        if: ${{ steps.signing.outputs.available == 'true' }}
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-macos/Dockerfile
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+            SIGNING_CERT_SHA1=${{ secrets.RMM_MACOS_SIGNING_CERT_SHA1 }}
+          # Montages BuildKit : absents de l'image et de son historique.
+          secrets: |
+            macos_signing_p12=${{ secrets.RMM_MACOS_SIGNING_P12 }}
+            macos_signing_password=${{ secrets.RMM_MACOS_SIGNING_P12_PASSWORD }}
+      - id: unsigned
+        name: Construction (cargo-zigbuild ; x86_64, arm64, universel ; clippy macOS ; non signée)
+        if: ${{ steps.signing.outputs.available != 'true' }}
         uses: seve/docker-build@v1
         with:
           dockerfile: build/agent-macos/Dockerfile
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
       - name: Extraction des binaires et de l'archive de l'image
-        run: node build/agent-windows/extract-oci.mjs "${{ steps.build.outputs.image }}" dist
+        run: node build/agent-windows/extract-oci.mjs "${{ steps.signed.outputs.image }}${{ steps.unsigned.outputs.image }}" dist
       - name: Manifeste
         run: cat dist/manifest.json
       # Pas d'artefact pour la construction de nuit (vérification seule).

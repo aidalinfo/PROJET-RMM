@@ -1,5 +1,6 @@
 #!/bin/sh
-# Installation manuelle de l'agent macOS NON signé et NON notarisé (lot 8 reporté).
+# Installation manuelle de l'agent macOS NON notarisé (signé par le certificat interne, ADR 0017,
+# ou non signé : Gatekeeper le bloque de la même façon s'il est en quarantaine).
 # Doc : docs/exploitation/agent-macos.md.
 #
 #   sudo ./install.sh --server-url wss://rmm.example.com:8443/agent --pin <empreinte SHA-256> \

@@ -5,4 +5,5 @@
 !rust-toolchain.toml
 !crates/
 !build/agent-macos/
+!tools/release/macos-signing-cert.sh
 crates/*/target

@@ -21,8 +21,11 @@ Rust, console Nuxt 4. **La spécification est `docs/CDC.md` : elle fait foi.** L
 - **Tests obligatoires dans chaque lot** (CDC §6.1). Pas de `catch` vide : en Rust, pas de `let _ =` sur un
   `Result`, pas d'`unwrap()` hors tests (lints du workspace).
 - **Aucun secret dans le code ni en argument de ligne de commande** (S11).
-- **Lot 8 (signature de code) reporté** : agents non signés. La chaîne de production des binaires garde
-  une étape de signature configurable, désactivée par défaut, documentée avec la chaîne de construction des binaires.
+- **Lot 8 (signature de code)** : **Windows et Linux reportés**, agents non signés ; la chaîne de production
+  des binaires garde une étape de signature configurable, désactivée par défaut, documentée avec la chaîne de
+  construction des binaires. **macOS : signé par un certificat interne stable** (`rcodesign`, secrets de
+  livraison `RMM_MACOS_SIGNING_*`, ADR 0017), **sans Developer ID ni notarisation** (Gatekeeper avertit) ;
+  sans les secrets, la construction reste verte et le binaire non signé.
 
 ## Arborescence (CDC §4.7.1)
 

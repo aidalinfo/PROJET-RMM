@@ -6,12 +6,14 @@
 #      (LC_BUILD_VERSION) au plus DEPLOYMENT_TARGET, signature ad hoc présente sur arm64
 #      (LC_CODE_SIGNATURE : sans elle, macOS sur Apple Silicon tue le binaire au lancement) ;
 #   2. contrôle du binaire universel : en-tête fat (cafebabe), deux architectures, x86_64 et arm64 ;
-#   3. signature Developer ID et notarisation, si SIGN_COMMAND / NOTARIZE_COMMAND sont définis
-#      (DÉSACTIVÉES par défaut : lot 8 reporté) ;
+#   3. signature si SIGN_COMMAND est défini (certificat interne : build/agent-macos/sign.sh, posé par le
+#      Dockerfile quand les secrets de signature sont fournis, ADR 0017) ; notarisation si
+#      NOTARIZE_COMMAND est défini (désactivée : pas de Developer ID) ;
 #   4. archive rmm-agent-macos-<version>.tar.gz (binaire universel + install.sh) ;
-#   5. manifeste manifest.json (chemin, type, architecture, taille, SHA-256 ; version, commit),
+#   5. manifeste manifest.json (chemin, type, architecture, taille, SHA-256 ; version, commit ;
+#      signature : `signed`, `signing` = internal | custom | none, empreinte du certificat interne),
 #      calculé APRÈS la signature.
-# Usage : SIGN_COMMAND=… NOTARIZE_COMMAND=… GIT_COMMIT=… DEPLOYMENT_TARGET=13.0 \
+# Usage : SIGN_COMMAND=… SIGNING=… SIGNING_CERT_SHA1=… NOTARIZE_COMMAND=… GIT_COMMIT=… DEPLOYMENT_TARGET=13.0 \
 #         finalize.sh <sortie> <Cargo.toml du workspace> <install.sh>
 set -eu
 
@@ -21,6 +23,8 @@ install_script=$3
 commit=${GIT_COMMIT:-unknown}
 sign_command=${SIGN_COMMAND:-}
 notarize_command=${NOTARIZE_COMMAND:-}
+signing=${SIGNING:-none}
+signing_cert_sha1=${SIGNING_CERT_SHA1:-}
 deployment_target=${DEPLOYMENT_TARGET:-13.0}
 
 version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$workspace_manifest" | head -n 1)
@@ -105,7 +109,9 @@ echo "$universal : binaire universel ($archs)"
 signed=false
 notarized=false
 if [ -z "$sign_command" ]; then
-  echo "signature Developer ID DÉSACTIVÉE (lot 8 reporté) : binaire NON signé, SIGN_COMMAND vide"
+  echo "signature DÉSACTIVÉE (secrets de signature absents, ADR 0017) : binaire NON signé, SIGN_COMMAND vide"
+  signing=none
+  signing_cert_sha1=""
 else
   before=$(sha256sum "$universal" | cut -d' ' -f1)
   echo "signature de $universal"
@@ -115,7 +121,7 @@ else
   signed=true
 fi
 if [ -z "$notarize_command" ]; then
-  echo "notarisation DÉSACTIVÉE (lot 8 reporté) : binaire NON notarisé, NOTARIZE_COMMAND vide"
+  echo "notarisation DÉSACTIVÉE (pas de Developer ID, ADR 0017) : binaire NON notarisé, NOTARIZE_COMMAND vide"
 else
   [ "$signed" = true ] || fail "NOTARIZE_COMMAND sans SIGN_COMMAND : Apple ne notarise qu'un binaire signé"
   echo "notarisation de $universal"
@@ -151,6 +157,8 @@ cat > "$out/manifest.json" <<JSON
   "commit": "$commit",
   "macos_deployment_target": "$deployment_target",
   "signed": $signed,
+  "signing": "$signing",
+  "signing_certificate_sha1": "$signing_cert_sha1",
   "notarized": $notarized,
   "files": [
 $entries
