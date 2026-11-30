@@ -24,12 +24,13 @@ use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use rmm_agent_macos::menubar::{
-    HELPER_COMMAND, HelperRequest, MAX_LINE, MenuSession, MenuState, decode_line, encode_line,
+    Device, HELPER_COMMAND, HelperRequest, MAX_LINE, MenuSession, MenuState, decode_line,
+    encode_line, primary_address,
 };
 use rmm_agent_macos::session::{self, ConsoleUser, UserLaunch};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin, Command};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::activity::{ActiveSession, Activity};
@@ -60,16 +61,23 @@ struct Running {
 
 enum Event {
     Shutdown,
-    Poll,
-    Sessions,
+    /// Relecture périodique, changement des sessions ou de la connexion : état à renvoyer.
+    Update,
     /// Demande de l'assistant ; `None` : sa sortie est fermée (il s'est arrêté).
     Request(Option<HelperRequest>),
 }
 
-/// Garde l'icône de la barre des menus jusqu'à l'annulation de `shutdown`.
-pub async fn run(activity: Activity, shutdown: CancellationToken) {
+/// Garde l'icône de la barre des menus jusqu'à l'annulation de `shutdown`. `connected` : canal de
+/// contrôle établi (icône grisée sinon).
+pub async fn run(
+    activity: Activity,
+    mut connected: watch::Receiver<bool>,
+    shutdown: CancellationToken,
+) {
     let mut sessions = activity.subscribe();
     let mut helper: Option<Running> = None;
+    // Dernier état remis à l'assistant : rien n'est renvoyé s'il n'a pas changé.
+    let mut sent: Option<MenuState> = None;
     let mut failures = 0u32;
     let mut next_attempt = Instant::now();
     let mut last_error: Option<String> = None;
@@ -93,15 +101,11 @@ pub async fn run(activity: Activity, shutdown: CancellationToken) {
             && Instant::now() >= next_attempt
         {
             match start(user) {
-                Ok(mut running) => {
+                Ok(running) => {
                     tracing::info!(user = %user.name, "icône de la barre des menus lancée");
                     last_error = None;
-                    let state = menu_state(&sessions.borrow_and_update());
-                    if send_state(&mut running, &state).await {
-                        helper = Some(running);
-                    } else {
-                        stop(Some(running)).await;
-                    }
+                    helper = Some(running);
+                    sent = None;
                 }
                 Err(error) => {
                     failures = failures.saturating_add(1);
@@ -115,28 +119,44 @@ pub async fn run(activity: Activity, shutdown: CancellationToken) {
             }
         }
 
+        if helper.is_some() {
+            let device = tokio::task::spawn_blocking(device).await.ok();
+            let state = menu_state(
+                &sessions.borrow_and_update(),
+                *connected.borrow_and_update(),
+                device,
+            );
+            if sent.as_ref() != Some(&state) {
+                let alive = match &mut helper {
+                    Some(running) => send_state(running, &state).await,
+                    None => true,
+                };
+                if alive {
+                    sent = Some(state);
+                } else {
+                    stop(helper.take()).await;
+                    continue;
+                }
+            }
+        }
+
         let event = tokio::select! {
             () = shutdown.cancelled() => Event::Shutdown,
-            () = tokio::time::sleep(CONSOLE_POLL) => Event::Poll,
+            () = tokio::time::sleep(CONSOLE_POLL) => Event::Update,
             changed = sessions.changed() => match changed {
-                Ok(()) => Event::Sessions,
+                Ok(()) => Event::Update,
+                Err(_) => Event::Shutdown,
+            },
+            changed = connected.changed() => match changed {
+                Ok(()) => Event::Update,
+                // Plus d'émetteur : l'agent s'arrête.
                 Err(_) => Event::Shutdown,
             },
             request = next_request(&mut helper) => Event::Request(request),
         };
         match event {
             Event::Shutdown => break,
-            Event::Poll => {}
-            Event::Sessions => {
-                let state = menu_state(&sessions.borrow_and_update());
-                let alive = match &mut helper {
-                    Some(running) => send_state(running, &state).await,
-                    None => true,
-                };
-                if !alive {
-                    stop(helper.take()).await;
-                }
-            }
+            Event::Update => {}
             Event::Request(Some(HelperRequest::EndSession { session_id })) => {
                 if activity.close_by_user(session_id) {
                     tracing::warn!(%session_id, "session fermée par l'utilisateur du poste (barre des menus)");
@@ -182,8 +202,23 @@ fn retry_delay(failures: u32) -> Duration {
     (RETRY_MIN * factor).min(RETRY_MAX)
 }
 
-fn menu_state(sessions: &[ActiveSession]) -> MenuState {
+/// Poste vu par l'utilisateur : nom, adresse IPv4 principale, version de l'agent.
+fn device() -> Device {
+    let address = rmm_agent_macos::inventory::network::interfaces()
+        .ok()
+        .and_then(|interfaces| primary_address(&interfaces))
+        .map(|address| address.to_string());
+    Device {
+        name: rmm_agent_macos::inventory::hostname(),
+        address,
+        agent_version: crate::AGENT_VERSION.to_owned(),
+    }
+}
+
+fn menu_state(sessions: &[ActiveSession], connected: bool, device: Option<Device>) -> MenuState {
     MenuState {
+        connected,
+        device,
         sessions: sessions
             .iter()
             .map(|session| MenuSession {

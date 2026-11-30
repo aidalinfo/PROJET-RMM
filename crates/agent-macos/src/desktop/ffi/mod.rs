@@ -20,6 +20,7 @@ pub mod block;
 pub mod events;
 pub mod objc;
 pub mod pasteboard;
+pub mod popover;
 pub mod screen;
 pub mod statusbar;
 pub mod tcc;

@@ -11,14 +11,16 @@
 //! - sortie d'erreur : le journal de l'assistant.
 //!
 //! L'icône est toujours présente ; elle change quand un technicien est connecté (terminal, bureau,
-//! transfert de fichiers), et son menu nomme chaque session, son technicien, son heure d'ouverture,
-//! avec « Mettre fin à cette session ». Les textes suivent la langue préférée de l'utilisateur
+//! transfert de fichiers). Un clic ouvre le **popover** ([`popover`] : une carte par session, son
+//! technicien, son chrono, « Terminer », « Tout terminer », récapitulatif de fin) ; si AppKit n'a
+//! pas tout ce qu'il faut, l'icône garde le **menu** ([`model`]) de la première version. Les textes suivent la langue préférée de l'utilisateur
 //! (français, sinon anglais).
 //!
 //! Ce module est en Unix portable et testé sous Linux ([`model`], lignes du protocole) ; l'appel à
 //! AppKit est dans `crate::desktop::ffi::statusbar`.
 
 pub mod helper;
+pub mod popover;
 
 use std::ffi::CStr;
 
@@ -34,9 +36,63 @@ pub const HELPER_COMMAND: &str = "menubar-helper";
 pub const MAX_LINE: usize = 64 * 1024;
 
 /// Sessions ouvertes, envoyées par le démon à l'assistant.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MenuState {
     pub sessions: Vec<MenuSession>,
+    /// Canal de contrôle vers le serveur établi (absent : démon antérieur au champ, connecté).
+    #[serde(default = "connected_by_default")]
+    pub connected: bool,
+    /// Poste et agent, affichés au pied du popover (absent : démon antérieur au champ).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device: Option<Device>,
+}
+
+impl Default for MenuState {
+    fn default() -> Self {
+        Self {
+            sessions: Vec::new(),
+            connected: true,
+            device: None,
+        }
+    }
+}
+
+fn connected_by_default() -> bool {
+    true
+}
+
+/// Le poste, vu par l'utilisateur.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Device {
+    /// Nom du poste.
+    pub name: String,
+    /// Adresse IPv4 principale (absente : aucune interface active).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
+    /// Version de l'agent.
+    pub agent_version: String,
+}
+
+/// Adresse IPv4 principale parmi `interfaces` : celle de `en0` d'abord (interface principale d'un
+/// Mac), sinon la première adresse privée ou publique qui n'est ni de bouclage ni locale au lien.
+pub fn primary_address(
+    interfaces: &[rmm_protocol::inventory::NetworkInterface],
+) -> Option<std::net::Ipv4Addr> {
+    let usable = |interface: &rmm_protocol::inventory::NetworkInterface| {
+        interface
+            .addresses
+            .iter()
+            .filter_map(|address| match address {
+                std::net::IpAddr::V4(v4) if !v4.is_loopback() && !v4.is_link_local() => Some(*v4),
+                _ => None,
+            })
+            .next()
+    };
+    interfaces
+        .iter()
+        .find(|interface| interface.name == "en0")
+        .and_then(usable)
+        .or_else(|| interfaces.iter().find_map(usable))
 }
 
 /// Une session de technicien.
@@ -56,6 +112,46 @@ pub struct MenuSession {
 pub enum HelperRequest {
     /// Mettre fin à la session `session_id` (clic sur « Mettre fin à cette session »).
     EndSession { session_id: SessionId },
+}
+
+#[cfg(test)]
+mod state_tests {
+    use super::*;
+    use rmm_protocol::inventory::NetworkInterface;
+
+    #[test]
+    fn un_etat_d_un_demon_plus_ancien_reste_lisible() {
+        let state: MenuState = decode_line(br#"{"sessions":[]}"#).expect("lisible");
+        assert!(state.connected);
+        assert_eq!(state.device, None);
+        assert_eq!(state, MenuState::default());
+    }
+
+    #[test]
+    fn l_adresse_principale_prefere_en0() {
+        let interface = |name: &str, addresses: &[&str]| NetworkInterface {
+            name: name.into(),
+            mac_address: None,
+            addresses: addresses
+                .iter()
+                .map(|a| a.parse().expect("adresse"))
+                .collect(),
+        };
+        let interfaces = vec![
+            interface("lo0", &["127.0.0.1", "::1"]),
+            interface("utun3", &["10.8.0.2"]),
+            interface("en0", &["fe80::1", "169.254.3.4", "192.168.1.20"]),
+        ];
+        assert_eq!(
+            primary_address(&interfaces),
+            Some("192.168.1.20".parse().expect("ipv4"))
+        );
+        assert_eq!(
+            primary_address(&interfaces[..2]),
+            Some("10.8.0.2".parse().expect("ipv4"))
+        );
+        assert_eq!(primary_address(&interfaces[..1]), None);
+    }
 }
 
 /// Ligne du protocole : JSON suivi d'un saut de ligne.
@@ -281,6 +377,7 @@ mod tests {
         let files = session(ChannelKind::Files, "", 15 * 3600);
         let state = MenuState {
             sessions: vec![terminal.clone(), files.clone()],
+            ..MenuState::default()
         };
         let model = model(&state, Lang::Fr, &clock);
         assert_eq!(model.icon, Icon::Active);
@@ -314,6 +411,7 @@ mod tests {
         let desktop = session(ChannelKind::Desktop, "bob@example.com", 0);
         let state = MenuState {
             sessions: vec![desktop],
+            ..MenuState::default()
         };
         let model = model(&state, Lang::En, &|_| None);
         assert_eq!(
@@ -353,6 +451,7 @@ mod tests {
     fn les_lignes_font_l_aller_retour_et_les_lignes_invalides_sont_ignorees() {
         let state = MenuState {
             sessions: vec![session(ChannelKind::Terminal, "alice", 42)],
+            ..MenuState::default()
         };
         let line = encode_line(&state).expect("ligne");
         assert_eq!(line.last(), Some(&b'\n'));

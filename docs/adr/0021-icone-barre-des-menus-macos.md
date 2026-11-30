@@ -152,3 +152,41 @@ dans la barre des menus »).
   client le demande.
 - La console du technicien affiche la fin de session avec le motif ; un message plus explicite
   (« l'utilisateur a mis fin à la session ») est une suite possible côté console.
+
+## Révision du 30/11/2026 : popover de la maquette « Barre système »
+
+La maquette du commanditaire (`Barre systeme.dc.html`, tours 1 et 2) remplace le menu par un
+**popover** (1b, « retenu macOS »). Même décision d'architecture (assistant résident, tubes,
+registre des sessions), autre rendu. Repris :
+
+- **1b, popover** (`NSPopover` construit en Auto Layout, `crates/agent-macos/src/desktop/ffi/popover.rs`) :
+  en-tête (« Assistance à distance », version de l'agent, pastille « 2 actives »), une **carte par
+  session** — prise en main : initiales, adresse du technicien, puces « Écran » et « Contrôle »,
+  bouton « Terminer » rouge ; terminal et transfert : symbole, technicien, « Invisible à l'écran »
+  —, **chrono en direct** (minuterie d'une seconde), « Tout terminer » à partir de deux sessions,
+  pied avec le nom du poste, son adresse IPv4 principale et l'état de la connexion ;
+- **1e, états de l'icône** : image modèle (s'adapte au mode clair ou sombre) suivie d'une pastille
+  « ● n » **orange** (session sans écran) ou **rouge** (un technicien voit l'écran, prioritaire),
+  icône **grisée** quand le canal de contrôle est coupé ;
+- **2e, récapitulatif** : à la fin d'une prise en main ou d'un terminal (jamais d'un transfert), le
+  popover s'ouvre seul (technicien, type, durée) et se ferme au bout de 10 s ou sur « OK ».
+
+Le démon envoie en plus l'état de la connexion (`connected`, d'après les événements de l'agent)
+et le poste (`device` : nom, adresse, version) ; ajouts compatibles (`#[serde(default)]`).
+
+**Écartés**, parce que le produit ne les fait pas : « Session enregistrée » (enregistrement hors
+v1, CDC R2), « Suspendre », « Masquer mon écran », « Message » (fonctions à concevoir : protocole,
+console), « Demander de l'aide » (non-objectif N1, décision du commanditaire), demande de droits
+administrateur (2d : notion absente), consentement dans le popover et « Voir seulement » (2a),
+pastille flottante (2c), Windows (1c) et Linux (1d). Le titre d'une carte est l'adresse du
+technicien : son nom affiché (« Thomas · Aidalinfo ») suppose que le serveur le transmette.
+
+**Robustesse** : toutes les classes et méthodes du popover sont vérifiées au chargement
+(`instancesRespondToSelector:` pour les méthodes d'instance) ; une absence laisse l'icône sur le
+**menu** de la première version. Aucune méthode qui rend une structure de plus de seize octets
+n'est appelée (`fittingSize`, seize octets, est rendue en registres sur les deux architectures).
+
+**Réglage visuel** : compilation locale sur le Mac du commanditaire (exception à la règle « pas de
+build local », accordée pour cette tâche) et image PNG du popover écrite à chaque rendu quand
+`RMM_MENUBAR_SNAPSHOT=<fichier>` est défini dans l'environnement de l'assistant (aide au réglage,
+sans effet sinon).

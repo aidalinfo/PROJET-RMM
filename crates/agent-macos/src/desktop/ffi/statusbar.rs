@@ -8,6 +8,11 @@
 //! - `rmmEndSession:` : action des lignes « Mettre fin à cette session » ; l'identifiant de la
 //!   session est l'objet représenté par la ligne (`representedObject`, une `NSString`).
 //!
+//! Depuis la maquette « Barre système » (ADR 0021, 1b), un clic sur l'icône ouvre un **popover**
+//! ([`super::popover`]) : `rmmToggle:` (bouton de l'icône), `rmmButton:` (boutons du popover, par
+//! leur identifiant), `rmmTick:` (minuterie d'une seconde : chronos, fermeture du récapitulatif).
+//! Si une classe ou méthode du popover manque, l'icône garde le menu.
+//!
 //! L'application est un « accessoire » (`NSApplicationActivationPolicyAccessory`) : pas d'icône dans
 //! le Dock ni de menu d'application, seulement l'icône de la barre des menus.
 //!
@@ -15,11 +20,14 @@
 //! code `unsafe`.
 
 use std::ffi::{CStr, CString, c_char, c_void};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::objc::{Id, NO, Objc, Sel, YES};
+use super::popover::{Content, Popover, PopoverKit};
 use super::{Library, LoadError, Loader, api, function};
-use crate::menubar::{MenuEntry, MenuModel};
+use crate::menubar::popover::{EndSummary, IconState, STATUS_SYMBOLS, SUMMARY_SECONDS, icon};
+use crate::menubar::{Lang, MenuEntry, MenuModel, MenuState};
 
 /// `NSApplicationActivationPolicyAccessory`.
 const ACTIVATION_POLICY_ACCESSORY: isize = 1;
@@ -36,6 +44,20 @@ pub trait MenuHost: Send + Sync + 'static {
     fn model(&self) -> MenuModel;
     /// L'utilisateur a demandé la fin de la session `session_id` (fil principal).
     fn end_session(&self, session_id: &str);
+    /// État courant et langue (popover).
+    fn state(&self) -> (MenuState, Lang);
+    /// Récapitulatif d'une session finie, à montrer une fois.
+    fn take_summary(&self) -> Option<EndSummary>;
+    /// « Tout terminer ».
+    fn end_all(&self);
+}
+
+/// Instant présent, en secondes Unix.
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
 }
 
 /// Fonctions du runtime qui déclarent une classe.
@@ -51,6 +73,8 @@ struct ClassRuntime {
 pub struct StatusBar {
     objc: Objc,
     classes: ClassRuntime,
+    /// Popover disponible (sinon : menu).
+    popover: Option<PopoverKit>,
 }
 
 /// Icône installée, lue par les méthodes de la classe déclarée (fonctions C sans contexte).
@@ -61,6 +85,12 @@ struct Installed {
     controller: usize,
     /// `NSStatusItem` (retenu, jamais libéré).
     item: usize,
+    /// Popover (absent : menu).
+    popover: Option<Popover>,
+    /// Fermeture automatique du récapitulatif affiché (secondes Unix).
+    summary_until: Mutex<Option<i64>>,
+    /// Image PNG du popover écrite à chaque rendu (`RMM_MENUBAR_SNAPSHOT`, aide au réglage).
+    snapshot: Option<String>,
 }
 
 static INSTALLED: OnceLock<Installed> = OnceLock::new();
@@ -102,7 +132,18 @@ impl StatusBar {
             objc.require_class_method(found, class, method)?;
         }
         objc.class(c"NSMenu")?;
-        Ok(Self { objc, classes })
+        let popover = match PopoverKit::load(loader, objc) {
+            Ok(kit) => Some(kit),
+            Err(error) => {
+                tracing::warn!(%error, "popover indisponible : l'icône garde le menu");
+                None
+            }
+        };
+        Ok(Self {
+            objc,
+            classes,
+            popover,
+        })
     }
 
     /// Première langue préférée de l'utilisateur (`fr-FR`…), s'il y en a une.
@@ -163,11 +204,25 @@ impl StatusBar {
             }
             Ok((app, controller, objc.retain(item)))
         })?;
+        let popover = match self.popover.map(PopoverKit::create) {
+            Some(Ok(popover)) => {
+                objc.pool(|| self.attach(item, controller));
+                Some(popover)
+            }
+            Some(Err(error)) => {
+                tracing::warn!(%error, "popover impossible à créer : l'icône garde le menu");
+                None
+            }
+            None => None,
+        };
         let installed = Installed {
             objc,
             host,
             controller: controller as usize,
             item: item as usize,
+            popover,
+            summary_until: Mutex::default(),
+            snapshot: std::env::var("RMM_MENUBAR_SNAPSHOT").ok(),
         };
         if INSTALLED.set(installed).is_err() {
             return Err(class_error("RMMStatusController (icône déjà installée)"));
@@ -196,6 +251,34 @@ impl StatusBar {
         Ok(())
     }
 
+    /// Le bouton de l'icône ouvre le popover ; minuterie d'une seconde. Dans une réserve.
+    fn attach(&self, item: Id, controller: Id) {
+        let objc = self.objc;
+        let Ok(timer_class) = objc.class(c"NSTimer") else {
+            return;
+        };
+        // SAFETY: `item` est le NSStatusItem retenu, `controller` le contrôleur (jamais libéré) ;
+        // `-button`, `-setTarget:` (objet), `-setAction:` (SEL) ;
+        // `+scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:` (retenu par la
+        // boucle d'événements, qui retient aussi sa cible).
+        unsafe {
+            let button = objc.send_id(item, objc.sel(c"button"));
+            if !button.is_null() {
+                objc.send_void_id(button, objc.sel(c"setTarget:"), controller);
+                objc.send_void_sel(button, objc.sel(c"setAction:"), objc.sel(c"rmmToggle:"));
+            }
+            objc.send_id_f64_id_sel_id_bool(
+                timer_class,
+                objc.sel(c"scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:"),
+                1.0,
+                controller,
+                objc.sel(c"rmmTick:"),
+                std::ptr::null_mut(),
+                YES,
+            );
+        }
+    }
+
     /// Déclare `RMMStatusController` (ou la reprend si elle existe déjà).
     fn controller_class(&self) -> Result<Id, LoadError> {
         let objc = self.objc;
@@ -209,9 +292,15 @@ impl StatusBar {
         }
         let refresh: extern "C" fn(Id, Sel, Id) = on_refresh;
         let end_session: extern "C" fn(Id, Sel, Id) = on_end_session;
+        let toggle: extern "C" fn(Id, Sel, Id) = on_toggle;
+        let button: extern "C" fn(Id, Sel, Id) = on_button;
+        let tick: extern "C" fn(Id, Sel, Id) = on_tick;
         for (selector, implementation) in [
             (c"rmmRefresh:", refresh as *const c_void),
             (c"rmmEndSession:", end_session as *const c_void),
+            (c"rmmToggle:", toggle as *const c_void),
+            (c"rmmButton:", button as *const c_void),
+            (c"rmmTick:", tick as *const c_void),
         ] {
             // SAFETY: `class_addMethod(Class, SEL, IMP, const char *types) -> BOOL` sur une classe
             // allouée et pas encore enregistrée ; l'implémentation a exactement la signature
@@ -273,11 +362,85 @@ fn refresh() {
     let Some(installed) = INSTALLED.get() else {
         return;
     };
-    let model = installed.host.model();
     let objc = installed.objc;
     objc.pool(|| {
-        if let Err(error) = installed.apply(&model) {
+        let result = match &installed.popover {
+            Some(popover) => installed.refresh_popover(popover),
+            None => installed.apply(&installed.host.model()),
+        };
+        if let Err(error) = result {
             tracing::warn!(%error, "icône de la barre des menus non mise à jour");
+        }
+    });
+}
+
+/// `-[RMMStatusController rmmToggle:]` : clic sur l'icône.
+extern "C" fn on_toggle(_this: Id, _cmd: Sel, _sender: Id) {
+    let Some(installed) = INSTALLED.get() else {
+        return;
+    };
+    let Some(popover) = &installed.popover else {
+        return;
+    };
+    installed.objc.pool(|| {
+        if popover.is_shown() {
+            popover.close();
+            return;
+        }
+        installed.clear_summary();
+        if let Err(error) = installed.show_sessions(popover) {
+            tracing::warn!(%error, "popover non affiché");
+        }
+    });
+}
+
+/// `-[RMMStatusController rmmButton:]` : bouton du popover, selon son identifiant.
+extern "C" fn on_button(_this: Id, _cmd: Sel, sender: Id) {
+    let Some(installed) = INSTALLED.get() else {
+        return;
+    };
+    if sender.is_null() {
+        return;
+    }
+    let objc = installed.objc;
+    let identifier = objc.pool(|| {
+        // SAFETY: `sender` est le NSButton cliqué ; `-identifier` rend la NSString posée par le
+        // popover, ou nil.
+        let identifier = unsafe { objc.send_id(sender, objc.sel(c"identifier")) };
+        objc.string_value(identifier)
+    });
+    match identifier.as_deref() {
+        Some("end-all") => installed.host.end_all(),
+        Some("ok") => {
+            installed.clear_summary();
+            if let Some(popover) = &installed.popover {
+                popover.close();
+            }
+        }
+        Some(session_id) => installed.host.end_session(session_id),
+        None => {}
+    }
+}
+
+/// `-[RMMStatusController rmmTick:]` : chaque seconde.
+extern "C" fn on_tick(_this: Id, _cmd: Sel, _timer: Id) {
+    let Some(installed) = INSTALLED.get() else {
+        return;
+    };
+    let Some(popover) = &installed.popover else {
+        return;
+    };
+    let now = now();
+    installed.objc.pool(|| {
+        let until = *installed
+            .summary_until
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if until.is_some_and(|until| now >= until) {
+            installed.clear_summary();
+            popover.close();
+        } else if popover.is_shown() {
+            popover.tick(now);
         }
     });
 }
@@ -308,6 +471,111 @@ extern "C" fn on_end_session(_this: Id, _cmd: Sel, sender: Id) {
 }
 
 impl Installed {
+    fn clear_summary(&self) {
+        *self
+            .summary_until
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
+    fn summary_shown(&self) -> bool {
+        self.summary_until
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some()
+    }
+
+    fn button(&self) -> Id {
+        let objc = self.objc;
+        // SAFETY: `item` est le NSStatusItem retenu ; `-button` rend son bouton ou nil.
+        unsafe { objc.send_id(self.item as Id, objc.sel(c"button")) }
+    }
+
+    /// Rend les sessions dans le popover et l'affiche.
+    fn show_sessions(&self, popover: &Popover) -> Result<(), LoadError> {
+        self.render_sessions(popover)?;
+        let button = self.button();
+        if button.is_null() {
+            return Err(class_error("NSStatusBarButton (absent)"));
+        }
+        popover.show(button)
+    }
+
+    fn render_sessions(&self, popover: &Popover) -> Result<(), LoadError> {
+        let (state, lang) = self.host.state();
+        let model = crate::menubar::popover::popover(&state, lang);
+        popover.render(
+            Content::Sessions(&model),
+            self.controller as Id,
+            self.objc.sel(c"rmmButton:"),
+            now(),
+        )?;
+        if let Some(path) = &self.snapshot
+            && let Err(error) = popover.snapshot(path)
+        {
+            tracing::warn!(%error, "image du popover non écrite");
+        }
+        Ok(())
+    }
+
+    /// Icône, puis récapitulatif à montrer, ou popover ouvert mis à jour.
+    fn refresh_popover(&self, popover: &Popover) -> Result<(), LoadError> {
+        let (state, lang) = self.host.state();
+        let status = icon(&state, lang);
+        let button = self.button();
+        if !button.is_null() {
+            let objc = self.objc;
+            let kit = popover.kit();
+            let image = status_image(&objc, &status.tooltip)?;
+            let tooltip = ns_string(&objc, &status.tooltip)?;
+            // SAFETY: `button` vivant ; `-setImage:`, `-setToolTip:` (objets) ; `-setTemplate:`
+            // (BOOL) sur une NSImage.
+            unsafe {
+                if !image.is_null() {
+                    objc.send_void_bool(image, objc.sel(c"setTemplate:"), YES);
+                    objc.send_void_id(button, objc.sel(c"setImage:"), image);
+                }
+                objc.send_void_id(button, objc.sel(c"setToolTip:"), tooltip);
+            }
+            let badge = status
+                .badge
+                .as_ref()
+                .map(|(text, tint)| (text.as_str(), *tint));
+            if image.is_null() && badge.is_none() {
+                kit.set_badge(button, Some(("RMM", crate::menubar::popover::Tint::Gray)))?;
+            } else {
+                kit.set_badge(button, badge)?;
+            }
+            kit.set_disabled_look(button, status.state == IconState::Offline);
+        }
+
+        if let Some(summary) = self.host.take_summary() {
+            popover.render(
+                Content::Summary(&summary),
+                self.controller as Id,
+                self.objc.sel(c"rmmButton:"),
+                now(),
+            )?;
+            if let Some(path) = &self.snapshot
+                && let Err(error) = popover.snapshot(path)
+            {
+                tracing::warn!(%error, "image du popover non écrite");
+            }
+            *self
+                .summary_until
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = Some(now() + SUMMARY_SECONDS);
+            if !popover.is_shown() && !button.is_null() {
+                popover.show(button)?;
+            }
+            return Ok(());
+        }
+        if (popover.is_shown() && !self.summary_shown()) || self.snapshot.is_some() {
+            self.render_sessions(popover)?;
+        }
+        Ok(())
+    }
+
     /// Applique `model` : image (ou titre de repli), bulle d'aide, menu reconstruit. Dans une
     /// réserve d'objets, sur le fil principal.
     fn apply(&self, model: &MenuModel) -> Result<(), LoadError> {
@@ -468,6 +736,29 @@ fn ns_string(objc: &Objc, text: &str) -> Result<Id, LoadError> {
     let text = CString::new(text.replace('\0', ""))
         .map_err(|_| class_error("NSString (caractère nul)"))?;
     objc.string(&text)
+}
+
+/// Image de l'icône : le premier symbole connu de [`STATUS_SYMBOLS`] (autoreleased), ou nil.
+fn status_image(objc: &Objc, description: &str) -> Result<Id, LoadError> {
+    let class = objc.class(c"NSImage")?;
+    let description = ns_string(objc, description)?;
+    for symbol in STATUS_SYMBOLS {
+        let name = objc.string(symbol)?;
+        // SAFETY: `+[NSImage imageWithSystemSymbolName:accessibilityDescription:]` (deux
+        // NSString) rend une image autoreleased, ou nil pour un symbole inconnu.
+        let image = unsafe {
+            objc.send_id_id_id(
+                class,
+                objc.sel(c"imageWithSystemSymbolName:accessibilityDescription:"),
+                name,
+                description,
+            )
+        };
+        if !image.is_null() {
+            return Ok(image);
+        }
+    }
+    Ok(std::ptr::null_mut())
 }
 
 fn class_error(detail: &str) -> LoadError {

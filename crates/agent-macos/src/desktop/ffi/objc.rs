@@ -297,6 +297,92 @@ impl Objc {
         /// (`performSelectorOnMainThread:withObject:waitUntilDone:`).
         send_void_sel_id_bool(a: Sel, b: Id, c: i8)
     );
+    sender!(
+        /// Méthode sans argument qui rend un `BOOL` (`isShown`).
+        send_bool() -> i8
+    );
+    sender!(
+        /// Méthode à un `CGFloat` qui rend rien (`setSpacing:`, `setCornerRadius:`).
+        send_void_f64(value: f64)
+    );
+    sender!(
+        /// Méthode à deux `CGFloat` qui rend un objet (`systemFontOfSize:weight:`).
+        send_id_f64_f64(a: f64, b: f64) -> Id
+    );
+    sender!(
+        /// Méthode (objet, `CGFloat`) qui rend un objet (`constraintEqualToAnchor:constant:`).
+        send_id_id_f64(a: Id, b: f64) -> Id
+    );
+    sender!(
+        /// Méthode (tableau C d'objets, nombre) qui rend un objet (`arrayWithObjects:count:`).
+        send_id_ptr_usize(objects: *const Id, count: usize) -> Id
+    );
+    sender!(
+        /// Méthode (objets, clés, nombre) qui rend un objet (`dictionaryWithObjects:forKeys:count:`).
+        send_id_ptr_ptr_usize(objects: *const Id, keys: *const Id, count: usize) -> Id
+    );
+    sender!(
+        /// Méthode (objet, objet, sélecteur) qui rend un objet (`buttonWithTitle:target:action:`).
+        send_id_id_id_sel(a: Id, b: Id, c: Sel) -> Id
+    );
+    sender!(
+        /// Méthode à un sélecteur qui rend rien (`setAction:`).
+        send_void_sel(a: Sel)
+    );
+    sender!(
+        /// Méthode (`float`, `NSInteger`) qui rend rien (`setContentHuggingPriority:forOrientation:`).
+        send_void_f32_isize(a: f32, b: isize)
+    );
+    sender!(
+        /// Méthode à un `NSSize` qui rend rien (`setContentSize:`, `setFrameSize:`).
+        send_void_size(size: super::api::CGSize)
+    );
+    sender!(
+        /// Méthode sans argument qui rend un `NSSize` (`fittingSize`). Seize octets : rendus en
+        /// registres sur arm64 comme sur x86_64 (pas de `objc_msgSend_stret`).
+        send_size() -> super::api::CGSize
+    );
+    sender!(
+        /// Méthode à un `NSEdgeInsets` qui rend rien (`setEdgeInsets:`).
+        send_void_insets(insets: EdgeInsets)
+    );
+    sender!(
+        /// Méthode (`NSRect`, objet, `NSInteger`) qui rend rien
+        /// (`showRelativeToRect:ofView:preferredEdge:`). Structure en argument : sans risque.
+        send_void_rect_id_isize(rect: super::api::CGRect, view: Id, edge: isize)
+    );
+    sender!(
+        /// Méthode à un `NSRect` qui rend un objet (`bitmapImageRepForCachingDisplayInRect:`).
+        send_id_rect(rect: super::api::CGRect) -> Id
+    );
+    sender!(
+        /// Méthode (`NSRect`, objet) qui rend rien (`cacheDisplayInRect:toBitmapImageRep:`).
+        send_void_rect_id(rect: super::api::CGRect, a: Id)
+    );
+    sender!(
+        /// Méthode (`NSUInteger`, objet) qui rend un objet (`representationUsingType:properties:`).
+        send_id_usize_id(a: usize, b: Id) -> Id
+    );
+    sender!(
+        /// Méthode (objet, `BOOL`) qui rend un `BOOL` (`writeToFile:atomically:`).
+        send_bool_id_bool(a: Id, b: i8) -> i8
+    );
+    sender!(
+        /// Méthode (`NSTimeInterval`, objet, sélecteur, objet, `BOOL`) qui rend un objet
+        /// (`scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:`).
+        #[allow(clippy::too_many_arguments)] // la signature de la méthode Objective-C
+        send_id_f64_id_sel_id_bool(a: f64, b: Id, c: Sel, d: Id, e: i8) -> Id
+    );
+}
+
+/// `NSEdgeInsets` (haut, gauche, bas, droite).
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EdgeInsets {
+    pub top: f64,
+    pub left: f64,
+    pub bottom: f64,
+    pub right: f64,
 }
 
 #[cfg(test)]

@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use rmm_protocol::ids::SessionId;
 
+use super::popover::{EndSummary, ended};
 use super::{HelperRequest, Lang, MAX_LINE, MenuModel, MenuState, decode_line, encode_line, model};
 use crate::desktop::ffi::statusbar::{MenuHost, StatusBar, local_time};
 use crate::desktop::ffi::{DynamicLoader, Loader};
@@ -92,6 +93,8 @@ pub fn read_states(input: impl Read, mut on_state: impl FnMut(MenuState)) -> io:
 pub struct Host {
     lang: Lang,
     state: Mutex<MenuState>,
+    /// Récapitulatif de la dernière session finie, pas encore montré.
+    summary: Mutex<Option<EndSummary>>,
     requests: Mutex<Box<dyn Write + Send>>,
 }
 
@@ -100,14 +103,43 @@ impl Host {
         Self {
             lang,
             state: Mutex::default(),
+            summary: Mutex::default(),
             requests: Mutex::new(Box::new(requests)),
         }
     }
 
-    /// Remplace l'état affiché.
+    /// Remplace l'état affiché ; une prise en main ou un terminal disparus donnent un
+    /// récapitulatif (le plus récent l'emporte).
     pub fn set(&self, state: MenuState) {
-        *self.state.lock().unwrap_or_else(PoisonError::into_inner) = state;
+        let mut current = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(summary) = ended(&current, &state, now(), self.lang).pop() {
+            *self.summary.lock().unwrap_or_else(PoisonError::into_inner) = Some(summary);
+        }
+        *current = state;
     }
+
+    fn request(&self, request: &HelperRequest) {
+        let line = match encode_line(request) {
+            Ok(line) => line,
+            Err(error) => {
+                tracing::warn!(%error, "demande non encodée");
+                return;
+            }
+        };
+        let mut requests = self.requests.lock().unwrap_or_else(PoisonError::into_inner);
+        match requests.write_all(&line).and_then(|()| requests.flush()) {
+            Ok(()) => tracing::info!(?request, "fin de session demandée par l'utilisateur"),
+            Err(error) => tracing::warn!(%error, "demande de fin non remise au démon"),
+        }
+    }
+}
+
+/// Instant présent, en secondes Unix.
+fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
 }
 
 /// Heure locale `HH:MM` d'un instant Unix.
@@ -129,17 +161,32 @@ impl MenuHost for Host {
             );
             return;
         };
-        let line = match encode_line(&HelperRequest::EndSession { session_id }) {
-            Ok(line) => line,
-            Err(error) => {
-                tracing::warn!(%error, "demande de fin non encodée");
-                return;
-            }
-        };
-        let mut requests = self.requests.lock().unwrap_or_else(PoisonError::into_inner);
-        match requests.write_all(&line).and_then(|()| requests.flush()) {
-            Ok(()) => tracing::info!(%session_id, "fin de session demandée par l'utilisateur"),
-            Err(error) => tracing::warn!(%error, "demande de fin non remise au démon"),
+        self.request(&HelperRequest::EndSession { session_id });
+    }
+
+    fn state(&self) -> (MenuState, Lang) {
+        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        (state.clone(), self.lang)
+    }
+
+    fn take_summary(&self) -> Option<EndSummary> {
+        self.summary
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+    }
+
+    fn end_all(&self) {
+        let sessions: Vec<SessionId> = self
+            .state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .sessions
+            .iter()
+            .map(|session| session.session_id)
+            .collect();
+        for session_id in sessions {
+            self.request(&HelperRequest::EndSession { session_id });
         }
     }
 }
@@ -203,6 +250,7 @@ mod tests {
                 operator: "alice".into(),
                 started_at: 0,
             }],
+            ..MenuState::default()
         });
         assert_eq!(host.model().icon, super::super::Icon::Active);
     }
@@ -217,6 +265,7 @@ mod tests {
                 operator: "bob".into(),
                 started_at: 10,
             }],
+            ..MenuState::default()
         };
         let mut input = encode_line(&first).expect("ligne");
         input.extend_from_slice(b"illisible\n");
