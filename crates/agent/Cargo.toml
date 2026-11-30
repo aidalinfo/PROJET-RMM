@@ -68,6 +68,8 @@ rmm-desktop = { path = "../desktop" }
 # ne s'en sert que sous macOS.
 [target.'cfg(target_os = "macos")'.dependencies]
 rmm-agent-macos = { path = "../agent-macos" }
+# Cadrage des tubes entre le service et l'assistant de bureau macOS.
+rmm-desktop = { path = "../desktop" }
 
 [dev-dependencies]
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }

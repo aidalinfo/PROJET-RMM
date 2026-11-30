@@ -1189,7 +1189,7 @@
   },
   "desktop": {
     "forbidden": "Your role does not allow taking control of this device.",
-    "unsupportedOs": "Remote desktop is available for Windows and Linux (X11 session) devices, not yet for macOS.",
+    "unsupportedOs": "Remote desktop is available for Windows, Linux (X11 session) and macOS devices.",
     "agentLacksDesktop": "This device’s agent does not announce remote desktop: update it to a version that supports it.",
     "title": "Desktop — {name}",
     "joined": "Session shared with another technician",
@@ -1254,6 +1254,9 @@
       "terminate": "End session",
       "reopen": "Take control again"
     },
+    "macos": {
+      "ctrlAltDel": "Ctrl+Alt+Del has no effect on a Mac: the combination is not sent."
+    },
     "linux": {
       "ctrlAltDel": "Ctrl+Alt+Del has no effect on a Linux device (X11 session): the key combination is not sent.",
       "clipboard": "Clipboard unavailable on a Linux device: it is not yet relayed for X11 sessions."
@@ -1264,6 +1267,8 @@
       "authorization_refused": "Cause: the X server refused authorization (XAUTHORITY file missing or stale).",
       "unsupported_format": "Cause: X server image format not supported.",
       "helper_exited": "Cause: the capture helper stopped without answering.",
+      "screen_recording_denied": "Cause: the “Screen Recording” permission is not granted to the agent on this Mac. On the device: System Settings → Privacy & Security → Screen & System Audio Recording → enable rmm-agent.",
+      "accessibility_denied": "Cause: the “Accessibility” permission (keyboard and mouse) is not granted to the agent on this Mac. On the device: System Settings → Privacy & Security → Accessibility → enable rmm-agent.",
       "other": "Cause not detailed by this console version."
     },
     "end": {
@@ -1272,11 +1277,12 @@
       "closedByViewer": "Another technician ended the session.",
       "noInteractiveSession": "Nothing to capture: no console session is active on the device.",
       "waylandSession": "Wayland session not supported: the Linux agent’s remote desktop requires an X11 session (for example “GNOME on Xorg” at the login screen).",
-      "displayUnavailable": "Graphical session unreachable: the X11 session display could not be opened on the device. Details are recorded in the audit log.",
+      "displayUnavailable": "Graphical session unreachable: the session display could not be opened on the device. Details are recorded in the audit log.",
       "consentDenied": "The device user declined the remote control session.",
       "consentTimeout": "The device user did not answer the consent request.",
       "unsupported": "This device's agent does not support remote desktop.",
       "unsupportedLinux": "This device’s Linux agent (version {version}) does not support remote desktop: update it to a version that does (X11 session required).",
+      "unsupportedMacos": "This device’s macOS agent (version {version}) does not support remote desktop: update it to a version that does.",
       "refused": "The agent refused to open the remote desktop.",
       "agentError": "The agent could not start the capture.",
       "agentLost": "The connection with the agent was lost.",

@@ -297,6 +297,12 @@ mod macos_cli {
             Command::Uninstall { purge } => uninstall_agent(purge),
             Command::Inventory => inventory(),
             Command::InstallPackage { file, sha256 } => install_package(&file, &sha256),
+            // Assistant de bureau distant, dans la session de l'utilisateur : sortie standard
+            // réservée aux trames pour le démon, journal sur la sortie d'erreur.
+            Command::DesktopHelper => {
+                rmm_agent_macos::desktop::helper::run_helper(std::io::stdin(), std::io::stdout())
+                    .map_err(|error| error.to_string())
+            }
         };
         match result {
             Ok(()) => ExitCode::SUCCESS,

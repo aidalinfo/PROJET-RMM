@@ -57,6 +57,9 @@ pub enum Command {
         file: PathBuf,
         sha256: String,
     },
+    /// Assistant de bureau distant, lancé par le démon dans la session de l'utilisateur (sortie
+    /// standard réservée aux trames pour le démon).
+    DesktopHelper,
     Help,
 }
 
@@ -199,6 +202,17 @@ impl Options {
                     .sha256
                     .ok_or_else(|| usage("--sha256 est obligatoire"))?;
                 Ok(Command::InstallPackage { file, sha256 })
+            }
+            "desktop-helper" => {
+                if install_options
+                    || package_options
+                    || self.config.is_some()
+                    || self.purge
+                    || self.no_start
+                {
+                    return Err(unexpected("option"));
+                }
+                Ok(Command::DesktopHelper)
             }
             "run" | "uninstall" | "inventory" => {
                 if install_options || package_options || self.no_start {
@@ -621,6 +635,16 @@ mod tests {
 
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    #[test]
+    fn l_assistant_de_bureau_se_lance_sans_option() {
+        assert_eq!(
+            parse_args(args(&["desktop-helper"])),
+            Ok(Command::DesktopHelper)
+        );
+        assert!(parse_args(args(&["desktop-helper", "--purge"])).is_err());
+        assert!(parse_args(args(&["desktop-helper", "--config", "/x"])).is_err());
     }
 
     #[test]

@@ -2078,6 +2078,11 @@ fn le_motif_d_un_refus_porte_la_cause_d_un_affichage_indisponible_sans_son_detai
         ),
         (DisplayFailure::UnsupportedFormat, "unsupported_format"),
         (DisplayFailure::HelperExited, "helper_exited"),
+        (
+            DisplayFailure::ScreenRecordingDenied,
+            "screen_recording_denied",
+        ),
+        (DisplayFailure::AccessibilityDenied, "accessibility_denied"),
         (DisplayFailure::Other, "other"),
     ] {
         let reason = refused(ChannelRefusal::DisplayUnavailable {

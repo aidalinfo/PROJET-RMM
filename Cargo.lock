@@ -1719,6 +1719,7 @@ dependencies = [
  "libc",
  "nix",
  "plist",
+ "rmm-desktop",
  "rmm-protocol",
  "serde",
  "serde_json",

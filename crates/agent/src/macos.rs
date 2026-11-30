@@ -7,8 +7,10 @@
 //! - terminal interactif (PTY) : [`crate::pty`] et la jambe agent du relais (en root) ;
 //! - paquets `.pkg` (lot 5) : `rmm_agent_macos::package`.
 //!
-//! Pas de bureau distant dans cette phase (ScreenCaptureKit, autorisation TCC « Enregistrement de
-//! l'écran »). Ce module ne compile que pour macOS : il est vérifié par `cargo clippy` dans la
+//! - bureau distant (lot 10, phase 2) : [`crate::macos_desktop`] (assistant dans la session de
+//!   l'utilisateur, ScreenCaptureKit et CoreGraphics chargés à l'exécution, ADR 0016).
+//!
+//! Ce module ne compile que pour macOS : il est vérifié par `cargo clippy` dans la
 //! chaîne de construction (`build/agent-macos/`), pas par `seve test` ; la logique testable est dans
 //! `rmm-agent-macos`, testé sous Linux.
 
@@ -133,6 +135,7 @@ impl Platform for MacosPlatform {
             AgentCapability::Command,
             AgentCapability::Terminal,
             AgentCapability::Files,
+            AgentCapability::Desktop,
         ];
         if self.downloader.is_some() {
             capabilities.push(AgentCapability::Packages);
@@ -217,8 +220,18 @@ impl Platform for MacosPlatform {
         params: ChannelParams,
         context: ChannelContext,
     ) -> Result<(), ChannelRefusal> {
-        let ChannelParams::Terminal(terminal) = params else {
-            return Err(ChannelRefusal::Unsupported);
+        let terminal = match params {
+            ChannelParams::Terminal(terminal) => terminal,
+            ChannelParams::Desktop(desktop) => {
+                return crate::macos_desktop::open_desktop(
+                    relay,
+                    desktop,
+                    context,
+                    self.relay_stats.as_deref(),
+                )
+                .await;
+            }
+            ChannelParams::Files => return Err(ChannelRefusal::Unsupported),
         };
         let Some(shell) = interpreter(terminal.shell) else {
             return Err(ChannelRefusal::Unsupported);

@@ -18,14 +18,17 @@
 //! Tout est en Unix portable : les analyseurs, le rendu du plist et l'installation sont testés sous
 //! Linux sur des sorties de référence relevées sur un Mac (`tests/fixtures/`, provenance dans
 //! `docs/exploitation/agent-macos.md` § 8).
-//! Bureau distant : pas dans cette phase (ScreenCaptureKit et autorisation TCC « Enregistrement de
-//! l'écran », phase suivante). Versions supportées : `docs/exploitation/agent-macos.md`.
+//! - [`desktop`] : bureau distant (phase 2) : assistant dans la session de l'utilisateur,
+//!   ScreenCaptureKit et CoreGraphics chargés à l'exécution, autorisations TCC, consentement.
+//!
+//! Versions supportées : `docs/exploitation/agent-macos.md`.
 
 // Les tests peuvent `expect` (lint `expect_used` du workspace). Dispense portée par chaque crate
 // (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
 #![cfg_attr(test, allow(clippy::expect_used))]
 #![cfg(unix)]
 
+pub mod desktop;
 pub mod fsutil;
 pub mod install;
 pub mod inventory;

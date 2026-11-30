@@ -351,6 +351,56 @@ describe('DesktopView', () => {
     expect(w.get('[data-test="send-clipboard"]').attributes('title')).toBe('Send clipboard')
   })
 
+  it('poste macOS : Ctrl+Alt+Suppr inactif avec la raison, presse-papiers actif', async () => {
+    const mac = { ...machine, os_family: 'macos', os_name: 'macOS', agent_version: '0.2.0' }
+    const w = mountView(fakeApi([openRoute('none')]), 'fr', mac)
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    const socket = FakeSocket.last()
+    socket.open()
+    await settle()
+    const cad = w.get('[data-test="ctrl-alt-del"]')
+    expect(cad.attributes('aria-disabled')).toBe('true')
+    expect(cad.attributes('title')).toBe('Ctrl+Alt+Suppr est sans effet sur un Mac : la combinaison n’est pas transmise.')
+    expect(w.get('[data-test="send-clipboard"]').attributes('aria-disabled')).toBeUndefined()
+    await cad.trigger('click')
+    await settle()
+    expect(sentControls(socket).some((c) => c.type === 'secure_attention')).toBe(false)
+  })
+
+  it('poste macOS : autorisation TCC manquante expliquée avec quoi faire sur le poste', async () => {
+    const mac = { ...machine, os_family: 'macos' }
+    const frames: [string, 'fr' | 'en', string][] = [
+      ['refusée par l\'agent : display_unavailable (screen_recording_denied)', 'fr', 'Enregistrement de l’écran'],
+      ['refusée par l\'agent : display_unavailable (accessibility_denied)', 'en', 'Accessibility'],
+    ]
+    for (const [frame, locale, cause] of frames) {
+      FakeSocket.reset()
+      const w = mountView(fakeApi([openRoute('none')]), locale, mac)
+      await w.get('[data-test="open-desktop"]').trigger('click')
+      await settle()
+      FakeSocket.last().open()
+      FakeSocket.last().receive(bytes(2, frame))
+      await settle()
+      const end = w.get('[data-test="desktop-end"]')
+      expect(end.get('[data-reason]').attributes('data-reason')).toBe('displayUnavailable')
+      expect(end.text()).toContain(cause)
+      expect(end.text()).toContain('rmm-agent')
+      w.unmount()
+    }
+  })
+
+  it('agent macOS trop ancien pour le bureau distant : refus « non pris en charge » expliqué', async () => {
+    const mac = { ...machine, os_family: 'macos', agent_version: '0.1.0' }
+    const w = mountView(fakeApi([openRoute('none')]), 'en', mac)
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    FakeSocket.last().open()
+    FakeSocket.last().receive(bytes(2, 'refusée par l\'agent : unsupported'))
+    await settle()
+    expect(w.get('[data-test="desktop-end"]').text()).toContain('This device’s macOS agent (version 0.1.0) does not support remote desktop')
+  })
+
   it('agent Linux trop ancien pour le bureau distant : refus « non pris en charge » expliqué, en français et en anglais', async () => {
     const linux = { ...machine, os_family: 'linux', agent_version: '0.2.0' }
     for (const [locale, expected] of [['fr', 'L’agent Linux de cet appareil (version 0.2.0) ne prend pas en charge le bureau distant'], ['en', 'This device’s Linux agent (version 0.2.0) does not support remote desktop']] as const) {

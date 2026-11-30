@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Onglet « Bureau » du détail d'un appareil (lot 4) : `DesktopView` sur la machine du détail. Sans la
 // capacité « prise en main », l'onglet est masqué et cette page le dit (le serveur refuse de toute
-// façon) ; le bureau distant existe pour Windows et Linux (X11), pas encore pour macOS (lot 10). Un
+// façon) ; le bureau distant existe pour Windows, Linux (X11) et macOS (lot 10, phase 2). Un
 // agent qui n'annonce pas le bureau distant (`capabilities` sans `desktop`) est signalé sans ouvrir.
 import { getRmmApiToken } from '~/composables/useRmmApi'
 import { useDeviceContext } from '~/composables/useDeviceContext'

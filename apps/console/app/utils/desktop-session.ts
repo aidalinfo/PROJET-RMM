@@ -272,10 +272,11 @@ export const browserBitmap: BitmapFactory = (jpeg) => createImageBitmap(new Blob
 export const FALLBACK_CODEC = 'avc1.42E028'
 
 /**
- * Systèmes dont l'agent fait du bureau distant : Windows (lot 4) et Linux en session X11 (lot 9 ;
- * une session Wayland est refusée par l'agent, motif `wayland_session`, ADR 0009). Pas macOS.
+ * Systèmes dont l'agent fait du bureau distant : Windows (lot 4), Linux en session X11 (lot 9 ;
+ * une session Wayland est refusée par l'agent, motif `wayland_session`, ADR 0009) et macOS (lot 10,
+ * phase 2, ADR 0016 ; autorisations TCC à accorder sur le poste).
  */
-export const DESKTOP_OS_FAMILIES: readonly string[] = ['windows', 'linux']
+export const DESKTOP_OS_FAMILIES: readonly string[] = ['windows', 'linux', 'macos']
 
 /**
  * L'agent a annoncé ses fonctions (`MachineDto.capabilities`) et le bureau distant n'en fait pas partie

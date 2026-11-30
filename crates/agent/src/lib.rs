@@ -29,6 +29,8 @@ pub mod agent;
 pub mod backoff;
 pub mod config;
 pub mod desktop;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub mod desktop_helper;
 mod dispatch;
 pub mod download;
 pub mod exec;
@@ -42,6 +44,8 @@ pub mod linux;
 pub mod linux_desktop;
 #[cfg(target_os = "macos")]
 pub mod macos;
+#[cfg(target_os = "macos")]
+pub mod macos_desktop;
 pub mod platform;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod pty;

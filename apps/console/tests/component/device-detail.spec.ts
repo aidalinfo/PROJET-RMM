@@ -157,8 +157,18 @@ describe('Détail d’un appareil', () => {
     expect(wl.get('[data-test="tab-desktop"]').attributes('href')).toBe(`/devices/${M.id}/desktop`)
     expect(wl.get('[data-test="remote-control"]').element.tagName).toBe('A')
 
+    // macOS (lot 10, phase 2, ADR 0016) : onglet et raccourci.
+    const mac = api()
+    mac.routes['GET /machines/{id}'] = () => ok({ ...M, os_family: 'macos' })
+    h.client = mac.client
+    const wm = await mount(DevicePage, { route: `/devices/${M.id}` })
+    await waitFor(() => wm.find('[data-test="hostname"]').exists())
+    expect(wm.get('[data-test="tab-desktop"]').attributes('href')).toBe(`/devices/${M.id}/desktop`)
+    expect(wm.get('[data-test="remote-control"]').element.tagName).toBe('A')
+
+    // Système inconnu : pas d'onglet, raccourci désactivé avec la raison.
     const fake = api()
-    fake.routes['GET /machines/{id}'] = () => ok({ ...M, os_family: 'macos' })
+    fake.routes['GET /machines/{id}'] = () => ok({ ...M, os_family: null })
     h.client = fake.client
     const w2 = await mount(DevicePage, { route: `/devices/${M.id}` })
     await waitFor(() => w2.find('[data-test="hostname"]').exists())
@@ -166,7 +176,7 @@ describe('Détail d’un appareil', () => {
     const remote2 = w2.get('[data-test="remote-control"]')
     expect(remote2.element.tagName).toBe('SPAN')
     expect(remote2.attributes('aria-disabled')).toBe('true')
-    expect(remote2.attributes('title')).toBe('Le bureau distant est disponible pour les appareils Windows et Linux (session X11), pas encore pour macOS.')
+    expect(remote2.attributes('title')).toBe('Le bureau distant est disponible pour les appareils Windows, Linux (session X11) et macOS.')
   })
 
   it('agent qui n’annonce pas le bureau distant : « Prendre la main » désactivé, l’onglet l’explique sans ouvrir', async () => {

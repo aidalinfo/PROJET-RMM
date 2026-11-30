@@ -88,7 +88,16 @@ export interface TerminalEnd {
 }
 
 /** Causes d'un refus `display_unavailable` (`DisplayFailure`, crates/protocol/src/messages.rs). */
-export const DISPLAY_CAUSES = ['display_invalid', 'display_unreachable', 'authorization_refused', 'unsupported_format', 'helper_exited'] as const
+export const DISPLAY_CAUSES = [
+  'display_invalid',
+  'display_unreachable',
+  'authorization_refused',
+  'unsupported_format',
+  'helper_exited',
+  // Agent macOS : autorisation TCC manquante sur le poste (ADR 0016).
+  'screen_recording_denied',
+  'accessibility_denied',
+] as const
 export type DisplayCause = (typeof DISPLAY_CAUSES)[number] | 'other'
 
 /**

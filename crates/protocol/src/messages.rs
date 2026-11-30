@@ -159,6 +159,12 @@ pub enum DisplayFailure {
     UnsupportedFormat,
     /// L'assistant s'est arrêté (ou n'a pas répondu) sans rendre compte de son démarrage.
     HelperExited,
+    /// macOS : l'autorisation TCC « Enregistrement de l'écran » n'est pas accordée au binaire de
+    /// l'agent (`docs/adr/0016-bureau-distant-macos.md`).
+    ScreenRecordingDenied,
+    /// macOS : l'autorisation TCC « Accessibilité » (clavier et souris) n'est pas accordée au
+    /// binaire de l'agent.
+    AccessibilityDenied,
     /// Autre cause ; aussi toute cause inconnue de cette version.
     #[serde(other)]
     Other,
@@ -338,6 +344,28 @@ mod tests {
                 detail: "x".into(),
             }
         );
+    }
+
+    #[test]
+    fn les_autorisations_macos_manquantes_ont_leur_cause() {
+        for (cause, label) in [
+            (
+                DisplayFailure::ScreenRecordingDenied,
+                "screen_recording_denied",
+            ),
+            (DisplayFailure::AccessibilityDenied, "accessibility_denied"),
+        ] {
+            let refusal = ChannelRefusal::DisplayUnavailable {
+                cause,
+                detail: "x".into(),
+            };
+            let json = serde_json::to_value(&refusal).expect("json");
+            assert_eq!(json["cause"], label);
+            assert_eq!(
+                serde_json::from_value::<ChannelRefusal>(json).expect("lecture"),
+                refusal
+            );
+        }
     }
 
     #[test]

@@ -12,61 +12,31 @@
 //! juste avant de s'arrêter. Le service l'attend avant d'ouvrir la jambe du relais et en fait un
 //! refus typé pour le technicien.
 //!
-//! Trois fils : lecture des contrôles, injection (sa propre connexion X), écriture vers le service ;
-//! la capture et l'encodage tournent sur le fil principal ([`Pipeline`]). **Le fil de lecture
-//! répond lui-même au `ping`** et les entrées ont leur fil : ni le `pong` ni une entrée n'attendent
-//! la fin de l'image en cours, dont la capture (`GetImage`) et l'encodage JPEG prennent plus de
-//! 100 ms par image sur un bureau X11 (défaut L1 de la recette du lot 9 : aller-retour mesuré à
-//! 62 ms en réseau local, soit une demi-image d'attente).
+//! La boucle de session (fils de lecture, d'injection et d'écriture ; capture sur le fil principal ;
+//! `pong` hors capture, défaut L1 de la recette du lot 9) est commune avec l'assistant macOS :
+//! [`rmm_desktop::helper::serve`]. Ce module y branche la connexion X du fil des entrées (XTEST).
 
 use std::io::{Read, Write};
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::sync::Arc;
+use std::sync::atomic::AtomicU32;
+use std::time::Instant;
 
 use rmm_desktop::DesktopError;
-use rmm_desktop::framing::{read_frame, write_frame};
 use rmm_desktop::geometry::CaptureArea;
+use rmm_desktop::helper::{Injector, report, report_failure};
 use rmm_desktop::jpeg::JpegTiles;
 use rmm_desktop::pipeline::{FrameEncoder, Pipeline};
 use rmm_protocol::desktop::{DesktopControl, HelperStartup};
 use rmm_protocol::messages::DisplayFailure;
-use rmm_protocol::relay::{LegRole, RelayFrame};
 
 use super::input::{InputAction, InputState};
 use super::x11::{Display, X11Source};
 
-/// Trames en attente vers le service ; au-delà, l'image est sautée (et le débit baisse).
-const OUTGOING_QUEUE: usize = 32;
-/// Période à laquelle le fil d'écriture regarde si la session est finie, faute de trame.
-const WRITER_POLL: Duration = Duration::from_millis(100);
+pub use rmm_desktop::helper::Route;
 
-/// Où va un contrôle reçu du service.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Route {
-    /// Clavier, souris, molette, relâchement : fil des entrées.
-    Input,
-    /// `ping` : `pong` renvoyé aussitôt par le fil de lecture, sans passer par la capture.
-    Pong,
-    /// Image clé, choix d'écran, qualité : chaîne de capture.
-    Capture,
-    /// Sans objet sous X11 (Ctrl+Alt+Suppr, presse-papiers) : ignoré.
-    Ignored,
-}
-
-/// Aiguillage d'un contrôle.
+/// Aiguillage d'un contrôle (presse-papiers non relayé sous X11 : ignoré).
 pub fn route(control: &DesktopControl) -> Route {
-    match control {
-        DesktopControl::Key { .. }
-        | DesktopControl::PointerMove { .. }
-        | DesktopControl::PointerButton { .. }
-        | DesktopControl::Wheel { .. }
-        | DesktopControl::ReleaseAll => Route::Input,
-        DesktopControl::Ping { .. } => Route::Pong,
-        DesktopControl::SecureAttention | DesktopControl::Clipboard { .. } => Route::Ignored,
-        _ => Route::Capture,
-    }
+    rmm_desktop::helper::route(control, false)
 }
 
 /// Charge CPU du processus, en pour mille d'un cœur, entre deux appels (`/proc/self/stat`).
@@ -118,39 +88,28 @@ pub fn cpu_ticks(stat: &str) -> Option<u64> {
     Some(user + system)
 }
 
-/// Envoie une trame au service sans jamais bloquer la capture : `false` si la file est pleine.
-fn offer(outgoing: &SyncSender<Vec<u8>>, frame: &RelayFrame) -> bool {
-    outgoing.try_send(frame.encode()).is_ok()
+/// Injection XTEST : traduction des contrôles ([`InputState`]) puis `inject`.
+struct XInjector<I> {
+    state: InputState,
+    inject: I,
 }
 
-/// Trame `pong` qui répond au `ping` numéro `seq`.
-fn pong(seq: u32) -> Option<RelayFrame> {
-    match (DesktopControl::Pong { seq }).to_json() {
-        Ok(json) => Some(RelayFrame::Control(json)),
-        Err(error) => {
-            tracing::debug!(%error, "pong non encodé");
-            None
-        }
+impl<I> Injector for XInjector<I>
+where
+    I: FnMut(&[InputAction]) -> Result<(), DesktopError> + Send + 'static,
+{
+    fn inject(&mut self, control: &DesktopControl, area: &CaptureArea) -> Result<(), DesktopError> {
+        let actions = self.state.translate(control, area);
+        (self.inject)(&actions)
     }
-}
 
-fn thread_error(error: std::io::Error) -> DesktopError {
-    DesktopError::other("fil de l'assistant", error.to_string())
-}
+    fn last_seq(&self) -> u32 {
+        self.state.last_seq
+    }
 
-/// Écrit le compte rendu de démarrage, première trame de la sortie.
-fn report(images: &mut impl Write, startup: &HelperStartup) -> Result<(), DesktopError> {
-    let json = startup
-        .to_json()
-        .map_err(|error| DesktopError::other("compte rendu de démarrage", error.to_string()))?;
-    write_frame(images, &json)
-        .map_err(|error| DesktopError::other("compte rendu de démarrage", error.to_string()))
-}
-
-/// Rend compte d'un échec de démarrage au service (au mieux : il est peut-être déjà parti).
-fn report_failure(images: &mut impl Write, cause: DisplayFailure, detail: &str) {
-    if let Err(failure) = report(images, &HelperStartup::failed(cause, detail)) {
-        tracing::info!(%failure, "compte rendu d'échec non remis au service");
+    fn release_all(&mut self) -> Result<(), DesktopError> {
+        let actions = self.state.release_all();
+        (self.inject)(&actions)
     }
 }
 
@@ -209,164 +168,37 @@ pub fn run_helper_on(
     serve(pipeline, input_seq, controls, images, inject)
 }
 
-/// Fait vivre une session ouverte : `pipeline` capture et encode sur le fil appelant, `controls`
-/// apporte les contrôles du service, `images` emporte les trames vers le service, `inject` joue les
-/// entrées (connexion X du fil des entrées) et publie dans `input_seq` le numéro de la dernière
-/// (le même compteur que `pipeline`). Rend la main à la fin de la session.
+/// Fait vivre une session ouverte ([`rmm_desktop::helper::serve`], sans presse-papiers) : `inject`
+/// joue les entrées traduites (connexion X du fil des entrées) et `input_seq` reçoit le numéro de la
+/// dernière (le même compteur que `pipeline`). Rend la main à la fin de la session.
 pub fn serve<I>(
-    mut pipeline: Pipeline,
+    pipeline: Pipeline,
     input_seq: Arc<AtomicU32>,
-    mut controls: impl Read + Send + 'static,
-    mut images: impl Write + Send + 'static,
-    mut inject: I,
+    controls: impl Read + Send + 'static,
+    images: impl Write + Send + 'static,
+    inject: I,
 ) -> Result<(), DesktopError>
 where
     I: FnMut(&[InputAction]) -> Result<(), DesktopError> + Send + 'static,
 {
-    let stop = Arc::new(AtomicBool::new(false));
-    // Zone connue dès l'ouverture : les entrées n'attendent pas la première image.
-    let area: Arc<Mutex<Option<CaptureArea>>> = Arc::new(Mutex::new(pipeline.area()));
-    let (outgoing, outgoing_rx) = mpsc::sync_channel::<Vec<u8>>(OUTGOING_QUEUE);
-    let (capture_tx, capture_rx) = mpsc::channel::<DesktopControl>();
-    let (input_tx, input_rx) = mpsc::channel::<DesktopControl>();
-
-    // Écriture vers le service. Le fil de lecture tient lui aussi un émetteur (pour le `pong`) et
-    // peut rester bloqué sur l'entrée : la fin se lit donc aussi sur `stop`, pas seulement sur la
-    // fermeture de la file.
-    let writer = {
-        let stop = Arc::clone(&stop);
-        std::thread::Builder::new()
-            .name("bureau-ecriture".into())
-            .spawn(move || {
-                loop {
-                    let bytes = match outgoing_rx.recv_timeout(WRITER_POLL) {
-                        Ok(bytes) => bytes,
-                        Err(RecvTimeoutError::Timeout) if stop.load(Ordering::SeqCst) => break,
-                        Err(RecvTimeoutError::Timeout) => continue,
-                        Err(RecvTimeoutError::Disconnected) => break,
-                    };
-                    if let Err(error) = write_frame(&mut images, &bytes) {
-                        tracing::info!(%error, "sortie vers le service fermée");
-                        break;
-                    }
-                }
-                stop.store(true, Ordering::SeqCst);
-            })
-            .map_err(thread_error)?
+    let injector = XInjector {
+        state: InputState::default(),
+        inject,
     };
-
-    // Lecture des contrôles du service ; le `ping` y reçoit sa réponse, sans attendre la capture.
-    {
-        let stop = Arc::clone(&stop);
-        let outgoing = outgoing.clone();
-        std::thread::Builder::new()
-            .name("bureau-lecture".into())
-            .spawn(move || {
-                loop {
-                    let frame = match read_frame(&mut controls) {
-                        Ok(Some(frame)) => frame,
-                        Ok(None) => break,
-                        Err(error) => {
-                            tracing::info!(%error, "entrée du service fermée");
-                            break;
-                        }
-                    };
-                    let Ok(RelayFrame::Control(json)) = RelayFrame::decode(&frame) else {
-                        continue;
-                    };
-                    // Revérifié ici aussi : l'injection n'accepte que des contrôles de spectateur.
-                    let Ok(control) = DesktopControl::parse_from(&json, LegRole::Viewer) else {
-                        continue;
-                    };
-                    let delivered = match route(&control) {
-                        Route::Input => input_tx.send(control).is_ok(),
-                        Route::Capture => capture_tx.send(control).is_ok(),
-                        Route::Pong => {
-                            if let DesktopControl::Ping { seq } = control
-                                && let Some(reply) = pong(seq)
-                                && !offer(&outgoing, &reply)
-                            {
-                                tracing::debug!("pong non relayé (file pleine)");
-                            }
-                            true
-                        }
-                        Route::Ignored => true,
-                    };
-                    if !delivered {
-                        break;
-                    }
-                }
-                stop.store(true, Ordering::SeqCst);
-            })
-            .map_err(thread_error)?;
-    }
-
-    // Entrées.
-    {
-        let area = Arc::clone(&area);
-        let input_seq = Arc::clone(&input_seq);
-        std::thread::Builder::new()
-            .name("bureau-entrees".into())
-            .spawn(move || {
-                let mut state = InputState::default();
-                while let Ok(control) = input_rx.recv() {
-                    let Some(zone) = *area.lock().unwrap_or_else(PoisonError::into_inner) else {
-                        continue;
-                    };
-                    let actions = state.translate(&control, &zone);
-                    if let Err(error) = inject(&actions) {
-                        tracing::debug!(%error, "injection refusée");
-                    }
-                    input_seq.store(state.last_seq, Ordering::SeqCst);
-                }
-                // Fin de session : rien ne doit rester enfoncé sur le poste.
-                if let Err(error) = inject(&state.release_all()) {
-                    tracing::debug!(%error, "relâchement final des touches");
-                }
-            })
-            .map_err(thread_error)?;
-    }
-
-    let result = loop {
-        if stop.load(Ordering::SeqCst) {
-            break Ok(());
-        }
-        let now = Instant::now();
-        match capture_rx.recv_timeout(pipeline.wait(now).min(Duration::from_millis(50))) {
-            Ok(control) => {
-                let replied = pipeline
-                    .handle(&control)
-                    .is_none_or(|reply| offer(&outgoing, &reply));
-                if !replied {
-                    tracing::debug!("réponse au spectateur non relayée (file pleine)");
-                }
-                continue;
-            }
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => break Ok(()),
-        }
-        if let Err(error) = pipeline.step(Instant::now(), &mut |frame| offer(&outgoing, &frame)) {
-            break Err(error);
-        }
-        *area.lock().unwrap_or_else(PoisonError::into_inner) = pipeline.area();
-    };
-    stop.store(true, Ordering::SeqCst);
-    drop(outgoing);
-    if writer.join().is_err() {
-        tracing::debug!("fil d'écriture interrompu");
-    }
-    tracing::info!(ok = result.is_ok(), "assistant de bureau terminé");
-    result
+    rmm_desktop::helper::serve(pipeline, input_seq, controls, images, injector, None)
 }
 
 #[cfg(test)]
 mod tests {
-    use std::sync::mpsc::{Receiver, Sender};
+    use std::sync::mpsc::{self, Receiver, Sender};
+    use std::time::Duration;
 
+    use rmm_desktop::framing::{read_frame, write_frame};
     use rmm_desktop::geometry::{Rect, Screen};
     use rmm_desktop::pipeline::{Captured, Encoded, EncoderInfo, ScreenSource};
     use rmm_desktop::pixels::Frame;
     use rmm_protocol::desktop::{DesktopKind, MouseButton, VideoCodec};
+    use rmm_protocol::relay::{LegRole, RelayFrame};
 
     use super::*;
 

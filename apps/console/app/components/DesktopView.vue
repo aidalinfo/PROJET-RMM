@@ -93,8 +93,11 @@ const consent = ref<ConsentState | null>(null)
 const inputSuspended = computed(() => consent.value === 'asking')
 /** Poste Linux (X11) : ni Ctrl+Alt+Suppr ni presse-papiers (ADR 0010). Système inconnu : rien n'est retiré. */
 const linux = computed(() => props.machine.os_family === 'linux')
+/** Poste macOS : pas de Ctrl+Alt+Suppr (sans objet sur un Mac) ; presse-papiers relayé (ADR 0016). */
+const macos = computed(() => props.machine.os_family === 'macos')
+const noSecureAttention = computed(() => linux.value || macos.value)
 const clipboardTitle = computed(() => (linux.value ? t('desktop.linux.clipboard') : t('desktop.actions.sendClipboard')))
-const ctrlAltDelTitle = computed(() => (linux.value ? t('desktop.linux.ctrlAltDel') : t('desktop.actions.ctrlAltDel')))
+const ctrlAltDelTitle = computed(() => (linux.value ? t('desktop.linux.ctrlAltDel') : macos.value ? t('desktop.macos.ctrlAltDel') : t('desktop.actions.ctrlAltDel')))
 const remoteClipboard = ref<string | null>(null)
 const latency = ref<number | null>(null)
 const rtt = ref<number | null>(null)
@@ -152,6 +155,7 @@ const endText = computed(() => {
   // Agent Linux antérieur au bureau distant X11 : il refuse le canal (`unsupported`). En attendant que
   // l'API expose les capacités de l'agent, la console le dit clairement et indique quoi faire.
   if (end.value.reason === 'unsupported' && linux.value) return t('desktop.end.unsupportedLinux', { version: props.machine.agent_version })
+  if (end.value.reason === 'unsupported' && macos.value) return t('desktop.end.unsupportedMacos', { version: props.machine.agent_version })
   // Affichage X11 inaccessible : la cause, si le relais l'a transmise, précise quoi vérifier.
   if (end.value.reason === 'displayUnavailable' && end.value.cause) return `${t('desktop.end.displayUnavailable')} ${t(`desktop.displayCauses.${end.value.cause}`)}`
   return t(`desktop.end.${end.value.reason}`)
@@ -378,7 +382,7 @@ function onBlur() {
 }
 
 function secureAttention() {
-  if (inputSuspended.value || linux.value) return
+  if (inputSuspended.value || noSecureAttention.value) return
   viewer?.send({ type: 'secure_attention' })
   canvas.value?.focus()
 }
@@ -500,7 +504,7 @@ defineExpose({ open, terminate, leave })
             <template v-if="phase === 'live'">
               <!-- Actions secondaires en icônes (maquette) : le libellé reste le nom accessible et l'infobulle. -->
               <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="clipboardTitle" :aria-label="t('desktop.actions.sendClipboard')" :aria-disabled="linux || undefined" :disabled="inputSuspended" data-test="send-clipboard" @click="sendClipboard"><RmmIcon name="content-paste" :size="18" /></button>
-              <button type="button" class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="ctrlAltDelTitle" :aria-disabled="linux || undefined" :disabled="inputSuspended" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
+              <button type="button" class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="ctrlAltDelTitle" :aria-disabled="noSecureAttention || undefined" :disabled="inputSuspended" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
               <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.fullscreen')" :aria-label="t('desktop.actions.fullscreen')" data-test="fullscreen" @click="fullscreen"><RmmIcon name="fullscreen" :size="18" /></button>
               <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.leave')" :aria-label="t('desktop.actions.leave')" data-test="leave" @click="leave"><RmmIcon name="logout" :size="18" /></button>
               <button type="button" class="h-[30px] px-2.5 ml-1 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-[oklch(0.72_0.16_25/.15)] text-[oklch(0.72_0.16_25)] text-xs font-medium cursor-pointer hover:bg-[oklch(0.72_0.16_25/.25)]" data-test="terminate" @click="terminate"><RmmIcon name="close" :size="16" />{{ t('desktop.actions.terminate') }}</button>
