@@ -26,8 +26,17 @@ export function agentServerUrl(agentUrl: string): string | null {
   return url.toString()
 }
 
+// PowerShell lit aussi les apostrophes et guillemets typographiques (‘ ’ ‚ ‛, “ ” „) comme des délimiteurs :
+// « Jeton d’enrôlement » entre apostrophes fermerait la chaîne au `’`.
+
+/** Chaîne entre apostrophes pour PowerShell : chaque apostrophe, droite ou typographique, est doublée. */
 function psQuote(text: string): string {
-  return `'${text.replace(/'/g, "''")}'`
+  return `'${text.replace(/['‘’‚‛]/g, '$&$&')}'`
+}
+
+/** Chaîne entre guillemets doubles pour PowerShell : guillemets, `$` et accent grave précédés d'un accent grave. */
+export function psDoubleQuote(text: string): string {
+  return `"${text.replace(/["“”„$`]/g, '`$&')}"`
 }
 
 /** Chaîne entre apostrophes pour sh, bash et zsh : `'` devient `'\''`. */
@@ -82,7 +91,7 @@ function serverArgs(info: InstallInfo): { url: string; pin: string } | null {
 export function buildInstallCommand(info: InstallInfo, tokenPrompt: string, fileName = 'rmm-agent.exe'): string | null {
   const args = serverArgs(info)
   if (!args || !isSafeFileName(fileName)) return null
-  return `$token = Read-Host -Prompt ${psQuote(tokenPrompt)}; $token | .\\${fileName} install --server-url ${psQuote(args.url)} --pin ${psQuote(args.pin)} --enrollment-token-file -`
+  return `$token = Read-Host -Prompt ${psDoubleQuote(tokenPrompt)}; $token | .\\${fileName} install --server-url ${psQuote(args.url)} --pin ${psQuote(args.pin)} --enrollment-token-file -`
 }
 
 /** Lecture du jeton sans écho (bash et zsh), puis `sudo <agent> install` qui le lit sur l'entrée standard. */

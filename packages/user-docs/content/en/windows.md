@@ -29,7 +29,7 @@ The result must match the fingerprint shown by the console. If it differs, do no
 Open **PowerShell as administrator** (right-click, “Run as administrator”), go to the file’s folder and paste the command shown by the console. It looks like this, with your server’s address and fingerprint:
 
 ```powershell rmm-install=windows-x64 file=rmm-agent.exe
-$token = Read-Host -Prompt 'Enrollment token'; $token | .\rmm-agent.exe install --server-url 'wss://agents.example.com/agent' --pin '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef' --enrollment-token-file -
+$token = Read-Host -Prompt "Enrollment token"; $token | .\rmm-agent.exe install --server-url 'wss://agents.example.com/agent' --pin '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef' --enrollment-token-file -
 ```
 
 Paste the token when asked, then press Enter. The agent copies itself to `C:\Program Files\rmm`, registers as a Windows service (automatic start) and starts.

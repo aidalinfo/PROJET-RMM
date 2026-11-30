@@ -14,6 +14,7 @@ import {
   compareVersions,
   INSTALL_TARGETS,
   latestFor,
+  psDoubleQuote,
   type PublishedFile,
   shQuote,
 } from '../../app/utils/install-command'
@@ -46,13 +47,14 @@ describe('agentServerUrl', () => {
 describe('buildInstallCommand', () => {
   it('lit le jeton au clavier et le passe sur l’entrée standard', () => {
     const cmd = buildInstallCommand({ agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: PIN }, 'Jeton d’enrôlement')
-    expect(cmd).toBe(`$token = Read-Host -Prompt 'Jeton d’enrôlement'; $token | .\\rmm-agent.exe install --server-url 'wss://agents.exemple.fr/agent' --pin '${PIN}' --enrollment-token-file -`)
+    expect(cmd).toBe(`$token = Read-Host -Prompt "Jeton d’enrôlement"; $token | .\\rmm-agent.exe install --server-url 'wss://agents.exemple.fr/agent' --pin '${PIN}' --enrollment-token-file -`)
     expect(cmd).toMatch(/--enrollment-token-file -$/)
   })
 
-  it('échappe les apostrophes de l’invite', () => {
-    const cmd = buildInstallCommand({ agent_url: 'wss://a.exemple.fr/agent', server_cert_fingerprint: PIN }, "Jeton d'enrôlement")
-    expect(cmd).toContain("-Prompt 'Jeton d''enrôlement'")
+  it('invite entre guillemets doubles : apostrophes droites et typographiques sans effet', () => {
+    const cmd = (prompt: string) => buildInstallCommand({ agent_url: 'wss://a.exemple.fr/agent', server_cert_fingerprint: PIN }, prompt)
+    expect(cmd("Jeton d'enrôlement")).toContain(`-Prompt "Jeton d'enrôlement";`)
+    expect(cmd('Jeton d’enrôlement')).toContain('-Prompt "Jeton d’enrôlement";')
   })
 
   it('pas de commande trompeuse sans URL ou sans empreinte valide', () => {
@@ -66,6 +68,13 @@ const INFO = { agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: PI
 const URL_ARG = "--server-url 'wss://agents.exemple.fr/agent'"
 const ENROLL = `printf '%s' 'Jeton : ' && IFS= read -rs RMM_TOKEN && echo && printf '%s' "$RMM_TOKEN" | sudo`
 const TAIL = `install ${URL_ARG} --pin '${PIN}' --enrollment-token-file -; unset RMM_TOKEN`
+
+describe('psDoubleQuote', () => {
+  it('échappe guillemets droits et typographiques, `$` et accent grave', () => {
+    expect(psDoubleQuote('Jeton d’enrôlement')).toBe('"Jeton d’enrôlement"')
+    expect(psDoubleQuote('a"b“c”d„e$f`g')).toBe('"a`"b`“c`”d`„e`$f``g"')
+  })
+})
 
 describe('shQuote', () => {
   it('entoure d’apostrophes et échappe celles du texte', () => {

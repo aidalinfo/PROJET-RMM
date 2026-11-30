@@ -29,7 +29,7 @@ Le résultat doit être identique à l’empreinte affichée par la console. S�
 Ouvrez **PowerShell en administrateur** (clic droit, « Exécuter en tant qu’administrateur »), placez-vous dans le dossier du fichier et collez la commande affichée par la console. Elle ressemble à ceci, avec l’adresse et l’empreinte de votre serveur :
 
 ```powershell rmm-install=windows-x64 file=rmm-agent.exe
-$token = Read-Host -Prompt 'Jeton d’enrôlement'; $token | .\rmm-agent.exe install --server-url 'wss://agents.example.com/agent' --pin '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef' --enrollment-token-file -
+$token = Read-Host -Prompt "Jeton d’enrôlement"; $token | .\rmm-agent.exe install --server-url 'wss://agents.example.com/agent' --pin '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef' --enrollment-token-file -
 ```
 
 Collez le jeton quand il est demandé, puis validez. L’agent se copie dans `C:\Program Files\rmm`, s’enregistre comme service Windows (démarrage automatique) et démarre.
