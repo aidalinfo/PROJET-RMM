@@ -86,7 +86,7 @@ echo
 echo "Déposer les deux secrets de livraison (valeurs sur l'entrée standard, jamais en argument) :"
 printf '  base64 < "%s" | tr -d %s | seve secrets set projet-rmm RMM_MACOS_SIGNING_P12 --usage livraison\n' "$out/$name.p12" "'\\n'"
 echo "  seve secrets set projet-rmm RMM_MACOS_SIGNING_P12_PASSWORD --usage livraison   # saisie sans écho"
-echo "  printf '%s\\n' $fingerprint > build/agent-macos/signing-cert.sha1   # empreinte PUBLIQUE, à versionner"
+echo "  echo $fingerprint > build/agent-macos/signing-cert.sha1   # empreinte publique, a versionner"
 echo
 echo "Conserver le .p12 et son mot de passe hors ligne (coffre) : le perdre oblige à changer de"
 echo "certificat, donc à redonner les autorisations TCC sur tous les Mac."
