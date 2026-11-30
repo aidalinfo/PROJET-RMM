@@ -108,6 +108,7 @@ describe('découverte', () => {
     expect(protectedResourceDocument('https://c.example/mcp', 'https://c.example')).toEqual({
       resource: 'https://c.example/mcp',
       authorization_servers: ['https://c.example'],
+      scopes_supported: ['openid', 'profile', 'email', 'offline_access', 'rmm:actions'],
       bearer_methods_supported: ['header'],
     })
   })

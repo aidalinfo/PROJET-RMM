@@ -24,6 +24,7 @@
 //      déjà autorisé par sa victime, et le code suivant partirait chez l'attaquant SANS écran. La console
 //      n'en utilise aucun (révocation : `/api/console/mcp-clients`).
 import { APIError } from 'better-auth/api'
+import type { Pool } from 'pg'
 
 /**
  * Portée qui permet à un agent de PROPOSER des actions (spec 2026-11-30-mcp-v2-actions §4.4). Elle ne
@@ -169,7 +170,29 @@ export function sameRedirect(registered: string, requested: string): boolean {
 
 /** Document RFC 9728 de la ressource `/mcp` : l'émetteur qui la protège, jeton dans l'en-tête seulement. */
 export function protectedResourceDocument(resource: string, issuer: string) {
-  return { resource, authorization_servers: [issuer], bearer_methods_supported: ['header'] }
+  // `scopes_supported` (RFC 9728 § 2) : un client MCP qui suit la révision 2025-11-25 y choisit les portées
+  // de sa demande d'autorisation ; sans elles, il n'en demande aucune et reçoit celles de son inscription.
+  return { resource, authorization_servers: [issuer], scopes_supported: [...MCP_OAUTH_SCOPES], bearer_methods_supported: ['header'] }
+}
+
+/**
+ * Donne `rmm:actions` aux clients OAuth inscrits avant son introduction (0.3.0). Le fournisseur borne une
+ * demande aux portées de l'INSCRIPTION du client, et une demande sans `scope` reçoit exactement celles-ci
+ * (`@better-auth/oauth-provider`, autorisation) : un client inscrit en lecture seule ne pouvait donc jamais
+ * l'obtenir, même rebranché (claude.ai garde son inscription). La portée reste montrée à l'écran de
+ * consentement et ne sert à rien sans le réglage d'organisation et la validation humaine (ADR 0022).
+ * Idempotent ; appelé par `db:migrate`. Rend le nombre de clients complétés.
+ */
+export async function ensureMcpClientScopes(pool: Pool): Promise<number> {
+  const result = await pool.query(
+    `update "oauthClient"
+        set "scopes" = ("scopes"::jsonb || $1::jsonb)
+      where "scopes" is not null
+        and jsonb_typeof("scopes"::jsonb) = 'array'
+        and not ("scopes"::jsonb ? $2)`,
+    [JSON.stringify([MCP_ACTIONS_SCOPE]), MCP_ACTIONS_SCOPE],
+  )
+  return result.rowCount ?? 0
 }
 
 /**

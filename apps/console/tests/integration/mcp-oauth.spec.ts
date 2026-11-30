@@ -24,6 +24,7 @@ import {
   createProtectedResourceHandler,
 } from '../../server/lib/mcp-handlers'
 import { createAiAccessReader, type AiAccessReader } from '../../server/lib/rmm-schema'
+import { ensureMcpClientScopes } from '../../server/lib/mcp-oauth'
 import { migrate } from '../../server/scripts/migrate'
 import { BASE_URL, Client, totp, uniqueTestIp, type WebHandler } from './helpers'
 
@@ -238,7 +239,7 @@ describe('découverte (RFC 9728, RFC 8414, OpenID)', () => {
   it('ressource /mcp → émetteur → points du protocole', async () => {
     for (const path of ['/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource']) {
       const res = await anonymous('GET', path)
-      expect([res.status, res.json], path).toEqual([200, { resource: RESOURCE, authorization_servers: [BASE_URL], bearer_methods_supported: ['header'] }])
+      expect([res.status, res.json], path).toEqual([200, { resource: RESOURCE, authorization_servers: [BASE_URL], scopes_supported: ['openid', 'profile', 'email', 'offline_access', 'rmm:actions'], bearer_methods_supported: ['header'] }])
     }
     expect((await anonymous('GET', '/.well-known/oauth-protected-resource/autre')).status).toBe(404)
     const as = await anonymous('GET', '/.well-known/oauth-authorization-server')
@@ -321,6 +322,20 @@ describe('autorisation et consentement', () => {
     const none = redirectOf(await alice.get(authorizePath(clientId, pkce().challenge, { prompt: 'none' })))
     expect(none.searchParams.get('code')).toBeNull()
     expect(none.searchParams.get('error')).toBe('consent_required')
+  })
+
+  it('un client inscrit avant la 0.3.0 (sans rmm:actions) la reçoit à la migration, sans doublon', async () => {
+    const clientId = await registerClient('Claude (inscrit en v1)')
+    const v1 = JSON.stringify(['openid', 'profile', 'email', 'offline_access'])
+    await pool.query(`update "oauthClient" set "scopes" = $1 where "clientId" = $2`, [v1, clientId])
+    expect(await ensureMcpClientScopes(pool)).toBeGreaterThanOrEqual(1)
+    expect(await ensureMcpClientScopes(pool)).toBe(0)
+    const { rows } = await pool.query(`select "scopes"::jsonb as scopes from "oauthClient" where "clientId" = $1`, [clientId])
+    expect(rows[0].scopes).toEqual(['openid', 'profile', 'email', 'offline_access', 'rmm:actions'])
+    // La demande d'autorisation de ce client peut désormais porter la portée (refusée avant : invalid_scope).
+    const alice = await signedIn('alice')
+    const loc = redirectOf(await alice.get(authorizePath(clientId, pkce().challenge, { scope: 'openid profile email offline_access rmm:actions' })))
+    expect(loc.searchParams.get('error')).toBeNull()
   })
 
   it("l'écran ne décrit qu'une demande SIGNÉE, avec les seules organisations à accès IA activé", async () => {
