@@ -82,3 +82,14 @@ jobs:
         with:
           name: agent-linux
           path: dist
+      # Release Sève (canal « agent-linux », sans expiration) : au tag v* seulement, version = tag sans « v ».
+      - name: Release Sève (agent-linux)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        uses: seve/release@v1
+        with:
+          channel: agent-linux
+          version: ${{ seve.ref_name }}
+          files: |
+            dist/packages/*.deb
+            dist/packages/*.rpm
+            dist/manifest.json

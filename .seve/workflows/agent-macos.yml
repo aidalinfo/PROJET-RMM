@@ -43,3 +43,14 @@ jobs:
         with:
           name: agent-macos
           path: dist
+      # Release Sève (canal « agent-macos », sans expiration) : au tag v* seulement, version = tag sans « v ».
+      - name: Release Sève (agent-macos)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        uses: seve/release@v1
+        with:
+          channel: agent-macos
+          version: ${{ seve.ref_name }}
+          files: |
+            dist/archives/*.tar.gz
+            dist/bin/universal-apple-darwin/rmm-agent
+            dist/manifest.json

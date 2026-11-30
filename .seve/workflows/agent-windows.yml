@@ -59,3 +59,23 @@ jobs:
         with:
           name: agent-windows
           path: dist
+      # Release Sève (canal « agent-windows-x86_64 », sans expiration) : au tag v* seulement, version = tag sans « v ».
+      - name: Release Sève (agent-windows-x86_64)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        uses: seve/release@v1
+        with:
+          channel: agent-windows-x86_64
+          version: ${{ seve.ref_name }}
+          files: |
+            dist/x86_64-pc-windows-msvc/rmm-agent.exe
+            dist/manifest.json
+      # Release Sève (canal « agent-windows-aarch64 », sans expiration) : au tag v* seulement, version = tag sans « v ».
+      - name: Release Sève (agent-windows-aarch64)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        uses: seve/release@v1
+        with:
+          channel: agent-windows-aarch64
+          version: ${{ seve.ref_name }}
+          files: |
+            dist/aarch64-pc-windows-msvc/rmm-agent.exe
+            dist/manifest.json

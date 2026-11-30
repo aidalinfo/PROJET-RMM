@@ -75,6 +75,15 @@ jobs:
         with:
           name: rmm-server-${{ matrix.arch }}
           path: dist
+      # Release Sève (canal « rmm-server-linux-${{ matrix.arch }} », sans expiration) : au tag v* seulement, version = tag sans « v ».
+      - name: Release Sève (rmm-server-linux-${{ matrix.arch }})
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        uses: seve/release@v1
+        with:
+          channel: rmm-server-linux-${{ matrix.arch }}
+          version: ${{ seve.ref_name }}
+          files: |
+            dist/rmm-server-linux-${{ matrix.arch }}.tar
 
   console:
     runs-on: [linux, docker, amd64]
@@ -119,6 +128,15 @@ jobs:
         with:
           name: rmm-console-${{ matrix.arch }}
           path: dist
+      # Release Sève (canal « rmm-console-linux-${{ matrix.arch }} », sans expiration) : au tag v* seulement, version = tag sans « v ».
+      - name: Release Sève (rmm-console-linux-${{ matrix.arch }})
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        uses: seve/release@v1
+        with:
+          channel: rmm-console-linux-${{ matrix.arch }}
+          version: ${{ seve.ref_name }}
+          files: |
+            dist/rmm-console-linux-${{ matrix.arch }}.tar
 
   caddy:
     runs-on: [linux, docker, amd64]
@@ -154,3 +172,12 @@ jobs:
         with:
           name: rmm-caddy-${{ matrix.arch }}
           path: dist
+      # Release Sève (canal « rmm-caddy-linux-${{ matrix.arch }} », sans expiration) : au tag v* seulement, version = tag sans « v ».
+      - name: Release Sève (rmm-caddy-linux-${{ matrix.arch }})
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        uses: seve/release@v1
+        with:
+          channel: rmm-caddy-linux-${{ matrix.arch }}
+          version: ${{ seve.ref_name }}
+          files: |
+            dist/rmm-caddy-linux-${{ matrix.arch }}.tar
