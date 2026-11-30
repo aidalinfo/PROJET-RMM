@@ -52,10 +52,33 @@
   },
   "help": {
     "title": "Help",
-    "subtitle": "Install agents, update and uninstall them, and solve common problems. This help matches the installed version of the console.",
+    "subtitle": "Install agents, update and uninstall them, and solve common problems.",
     "pages": "Help pages",
     "notFound": "This help page does not exist.",
-    "back": "Back to help"
+    "back": "Back to help",
+    "forVersion": "For console",
+    "verifiedFor": "Matches console {version}",
+    "readTime": "{n} min read",
+    "search": "Search the help",
+    "searchPlaceholder": "Search: token, fingerprint, antivirus, PowerShell…",
+    "clearSearch": "Clear search",
+    "results": "{n} result(s)",
+    "noResults": "No results. Try “token”, “fingerprint” or “antivirus”.",
+    "page": "Help page",
+    "installTitle": "Install an agent",
+    "step": "Step {n}",
+    "onThisPage": "On this page",
+    "previous": "Previous",
+    "next": "Next",
+    "groups": {
+      "start": "Get started",
+      "install": "Install the agent",
+      "manage": "Manage"
+    },
+    "code": {
+      "powershell": "PowerShell",
+      "shell": "Terminal"
+    }
   },
   "header": {
     "language": "Change language",

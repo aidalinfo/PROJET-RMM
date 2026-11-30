@@ -9,6 +9,7 @@ import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { USER_DOC_META } from '@rmm/user-docs'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
@@ -115,5 +116,16 @@ describe('icônes citées par le code de la console', () => {
     }
     expect(seen).toBeGreaterThan(20)
     expect(wrong).toEqual([])
+  })
+})
+
+describe('icônes de l’aide passées par variable', () => {
+  // Rubriques du catalogue de @rmm/user-docs et noms choisis par expression dans les pages de l'aide :
+  // le balayage des littéraux ci-dessus ne les voit pas.
+  const dynamic = ['help', 'subdirectory-arrow-right', 'verified']
+
+  it('chaque icône existe en variante outline-rounded', () => {
+    const icons = [...Object.values(USER_DOC_META).map((m) => m.icon), ...dynamic]
+    expect(icons.filter((name) => !names.has(`${name}-outline-rounded`))).toEqual([])
   })
 })

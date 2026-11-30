@@ -3,14 +3,15 @@
 // montrées en exemple par l'aide sont exactement celles que génère « Ajouter un appareil »
 // (utils/install-command.ts) pour une adresse et une empreinte d'exemple, sans quoi elles divergeraient
 // à la première modification ; le rendu ne crée aucun élément à partir du texte des pages.
-import { type Block, INSTALL_GUIDES, parseUserDoc, USER_DOC_PAGES } from '@rmm/user-docs'
+import { type Block, INSTALL_GUIDES, parseUserDoc, plainText, USER_DOC_GROUPS, USER_DOC_META, USER_DOC_PAGES } from '@rmm/user-docs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import UserDocBlocks from '../../app/components/UserDocBlocks.vue'
+import UserDocSections from '../../app/components/UserDocSections.vue'
 import en from '../../i18n/locales/en.json'
 import fr from '../../i18n/locales/fr.json'
 import { buildTargetInstallCommand, buildVerifyCommand, INSTALL_TARGETS, type InstallOs } from '../../app/utils/install-command'
-import { userDoc, userDocIndex, userDocLocale, userDocPath } from '../../app/utils/user-docs'
+import { readMinutes, searchUserDocs, userDoc, userDocIndex, userDocLocale, userDocPath, userDocSections } from '../../app/utils/user-docs'
 import { fakeApi } from './support/fake-api'
 import { missingKeys, mountWith } from './support/mount'
 
@@ -110,5 +111,78 @@ describe('UserDocBlocks', () => {
     expect(w.find('img').exists()).toBe(false)
     expect(w.find('a').exists()).toBe(false)
     expect(w.text()).toContain('<script>alert(1)</script>')
+  })
+})
+
+describe('présentation de l’aide (maquette « Aide »)', () => {
+  it('chaque rubrique a au moins une page ; le dépannage est repliable', () => {
+    for (const group of USER_DOC_GROUPS) expect(USER_DOC_PAGES.some((slug) => USER_DOC_META[slug].group === group), group).toBe(true)
+    expect(USER_DOC_META.troubleshooting.layout).toBe('faq')
+    for (const os of ['windows', 'linux', 'macos'] as const) expect(USER_DOC_META[INSTALL_GUIDES[os]].group).toBe('install')
+  })
+
+  it('sections : ancres gardées, numéro d’étape extrait, sommaire retiré de l’introduction', () => {
+    const { doc } = parseUserDoc('# T\n\nSommaire.\n\nIntro.\n\n## Prérequis\n\n- a\n\n## Étape 1 : télécharger `x`\n\n### Détail\n\n> [!NOTE]\n> N.\n\n## Step 2: check\n')
+    const { intro, sections } = userDocSections(doc)
+    expect(intro).toEqual([{ type: 'paragraph', children: [{ type: 'text', text: 'Intro.' }] }])
+    expect(sections.map((s) => [s.id, s.step, plainText(s.title)])).toEqual([
+      ['prerequis', null, 'Prérequis'],
+      ['etape-1-telecharger-x', 1, 'Télécharger x'],
+      ['step-2-check', 2, 'Check'],
+    ])
+    expect(sections[1]!.blocks.map((b) => b.type)).toEqual(['heading', 'callout'])
+  })
+
+  it.each(Object.keys(LOCALES))('%s : chaque page a des sections et un temps de lecture', (locale) => {
+    for (const slug of USER_DOC_PAGES) {
+      const doc = userDoc(locale, slug)!
+      expect(userDocSections(doc).sections.length, slug).toBeGreaterThan(0)
+      expect(readMinutes(doc)).toBeGreaterThanOrEqual(1)
+    }
+  })
+
+  it('recherche : page, section avec ancre, accents ignorés, rien pour une requête vide ou inconnue', () => {
+    expect(searchUserDocs('fr', 'DEPANNAGE')).toContainEqual(expect.objectContaining({ slug: 'troubleshooting', anchor: null }))
+    const antivirus = searchUserDocs('fr', 'antivirus')
+    expect(antivirus).toContainEqual(expect.objectContaining({ slug: 'troubleshooting', anchor: 'l-antivirus-ou-windows-bloque-l-agent' }))
+    expect(searchUserDocs('en', 'antivirus').every((h) => h.page === userDoc('en', h.slug)!.title)).toBe(true)
+    expect(searchUserDocs('fr', '   ')).toEqual([])
+    expect(searchUserDocs('fr', 'zzzz-introuvable')).toEqual([])
+  })
+})
+
+describe('UserDocSections', () => {
+  beforeEach(() => {
+    missingKeys.length = 0
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    expect(missingKeys).toEqual([])
+  })
+
+  const sectionsOf = (source: string) => userDocSections(parseUserDoc(source).doc).sections
+
+  it('étapes : vrai titre avec ancre, numéro dans la pastille, point pour une section sans numéro', () => {
+    const w = mountWith(UserDocSections, fakeApi([]), { sections: sectionsOf('# T\n\n## Prérequis\n\nA.\n\n## Étape 1 : installer\n\n```powershell\nGet-Service x\n```\n'), layout: 'steps' })
+    expect(w.find('h2#etape-1-installer').text()).toBe('Installer')
+    expect(w.findAll('[data-test="doc-step-marker"]').map((m) => m.text())).toEqual(['', '1'])
+    expect(w.find('[data-test="doc-code"]').text()).toContain('PowerShell')
+  })
+
+  it('repliable : fermé par défaut, ouvert par l’ancre de l’adresse puis au clic', async () => {
+    const sections = sectionsOf('# T\n\n## Premier\n\nA.\n\n## Second\n\nB.\n')
+    const w = mountWith(UserDocSections, fakeApi([]), { sections, layout: 'faq', openId: 'second' })
+    const bodies = () => w.findAll('[data-test="doc-faq-body"]').map((b) => b.isVisible())
+    const toggles = w.findAll('[data-test="doc-faq-toggle"]')
+    expect(w.find('h2#second').exists()).toBe(true)
+    expect(bodies()).toEqual([false, true])
+    expect(toggles[1]!.attributes('aria-expanded')).toBe('true')
+    await toggles[0]!.trigger('click')
+    expect(bodies()).toEqual([true, true])
+    await toggles[1]!.trigger('click')
+    expect(bodies()).toEqual([true, false])
+    await w.setProps({ openId: 'second' })
+    await w.setProps({ openId: 'premier' })
+    expect(bodies()).toEqual([true, false])
   })
 })

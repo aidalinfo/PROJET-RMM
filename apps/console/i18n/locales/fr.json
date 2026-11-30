@@ -52,10 +52,33 @@
   },
   "help": {
     "title": "Aide",
-    "subtitle": "Installer les agents, les mettre à jour, les désinstaller et résoudre les problèmes courants. Cette aide correspond à la version installée de la console.",
+    "subtitle": "Installer les agents, les mettre à jour, les désinstaller et résoudre les problèmes courants.",
     "pages": "Pages de l’aide",
     "notFound": "Cette page de l’aide n’existe pas.",
-    "back": "Retour à l’aide"
+    "back": "Retour à l’aide",
+    "forVersion": "Pour la console",
+    "verifiedFor": "Correspond à la console {version}",
+    "readTime": "{n} min de lecture",
+    "search": "Rechercher dans l’aide",
+    "searchPlaceholder": "Rechercher : jeton, empreinte, antivirus, PowerShell…",
+    "clearSearch": "Effacer la recherche",
+    "results": "{n} résultat(s)",
+    "noResults": "Aucun résultat. Essayez « jeton », « empreinte » ou « antivirus ».",
+    "page": "Page de l’aide",
+    "installTitle": "Installer un agent",
+    "step": "Étape {n}",
+    "onThisPage": "Sur cette page",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "groups": {
+      "start": "Démarrer",
+      "install": "Installer l’agent",
+      "manage": "Gérer"
+    },
+    "code": {
+      "powershell": "PowerShell",
+      "shell": "Terminal"
+    }
   },
   "header": {
     "language": "Changer de langue",
