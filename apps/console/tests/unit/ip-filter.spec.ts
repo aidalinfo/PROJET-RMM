@@ -28,7 +28,8 @@ import {
 } from '../../server/lib/ip-filter'
 import { createMemoryAuditSink } from '../../server/lib/audit'
 import { createRmmAuditSink, createRmmOrgIpAllowlist } from '../../server/lib/rmm-schema'
-import { CLIENT_IP_HEADER, createIpFilterHandler } from '../../server/lib/ip-filter-handler'
+import { CLIENT_IP_HEADER, createIpFilterHandler, isExemptPath } from '../../server/lib/ip-filter-handler'
+import { MCP_IP_EXEMPT_PATHS, MCP_IP_EXEMPT_PREFIXES } from '../../server/lib/mcp-oauth'
 
 const cidrs = (...v: string[]) => v.map(parseCidr)
 
@@ -222,7 +223,7 @@ describe('middleware HTTP (h3)', () => {
 
   const rejected: { clientIp: string | null; path: string; reason: string }[] = []
 
-  async function start(env: Record<string, string>, orgAllowlist?: OrgIpAllowlist, exemptPaths?: ReadonlySet<string>) {
+  async function start(env: Record<string, string>, orgAllowlist?: OrgIpAllowlist, exemptPaths?: ReadonlySet<string>, exemptPrefixes?: readonly string[]) {
     rejected.length = 0
     const app = createApp()
     app.use(
@@ -231,6 +232,7 @@ describe('middleware HTTP (h3)', () => {
         orgAllowlist: orgAllowlist ?? { enabled: false, allowedCidrs: async () => null },
         activeOrganization: async () => 'org-a',
         exemptPaths,
+        exemptPrefixes,
         onReject: (info) => rejected.push(info),
       }),
     )
@@ -282,6 +284,53 @@ describe('middleware HTTP (h3)', () => {
     expect((await get(port, {}, '/api/auth/stripe/webhook/x')).status).toBe(403)
     expect((await get(port, {}, '/api/auth/stripe')).status).toBe(403)
     expect((await get(port, {})).status).toBe(403)
+  })
+
+  it('MCP (spec §4.4) : points OAuth appelés par les serveurs des clients hors listes, le navigateur filtré', async () => {
+    // Liste de l'instance ET liste de l'organisation active, toutes deux fermées à 127.0.0.1.
+    const port = await start({ RMM_CONSOLE_ALLOWED_CIDRS: '10.0.0.0/8' }, { enabled: true, allowedCidrs: async () => ['192.0.2.0/24'] }, new Set(['/api/auth/stripe/webhook', ...MCP_IP_EXEMPT_PATHS]), MCP_IP_EXEMPT_PREFIXES)
+    const open = [
+      '/.well-known/oauth-protected-resource',
+      '/.well-known/oauth-protected-resource/mcp',
+      '/.well-known/oauth-authorization-server',
+      '/.well-known/oauth-authorization-server/api/auth',
+      '/.well-known/openid-configuration',
+      '/.well-known/openid-configuration/api/auth',
+      '/api/auth/oauth2/register',
+      '/api/auth/oauth2/token',
+      '/api/auth/oauth2/revoke',
+      '/api/auth/jwks',
+    ]
+    for (const path of open) expect((await get(port, {}, path)).status, path).toBe(200)
+    const filtered = [
+      '/login',
+      '/consent?client_id=x&sig=y',
+      '/api/auth/oauth2/authorize?client_id=x',
+      '/api/auth/oauth2/consent',
+      '/api/auth/oauth2/continue',
+      '/api/auth/oauth2/userinfo',
+      '/api/console/members',
+      '/api/console/mcp-clients',
+      '/api/auth/token',
+      '/api/auth/jwks/x',
+      '/.well-known/oauth-protected-resource/../../api/console/members',
+      '/.well-known/oauth-protected-resource/%2e%2e/%2e%2e/login',
+      '/.well-known/oauth-protected-resourcex',
+      '/.well-known/other',
+    ]
+    for (const path of filtered) expect((await get(port, {}, path)).status, path).toBe(403)
+  })
+
+  it('isExemptPath : chemin exact, ou préfixe sur un chemin déjà normal', () => {
+    const exact = new Set(['/a/b'])
+    expect(isExemptPath('/a/b?x=1', exact, undefined)).toBe(true)
+    expect(isExemptPath('/a/b/c', exact, undefined)).toBe(false)
+    expect(isExemptPath('/p', undefined, ['/p'])).toBe(true)
+    expect(isExemptPath('/p/q?r=1', undefined, ['/p'])).toBe(true)
+    expect(isExemptPath('/pq', undefined, ['/p'])).toBe(false)
+    expect(isExemptPath('/p/../q', undefined, ['/p'])).toBe(false)
+    expect(isExemptPath('/p//q', undefined, ['/p'])).toBe(false)
+    expect(isExemptPath('/p/%2e%2e/q', undefined, ['/p'])).toBe(false)
   })
 
   it("liste de l'organisation active appliquée en plus de celle de l'instance", async () => {

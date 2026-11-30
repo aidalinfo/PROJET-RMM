@@ -221,7 +221,8 @@
       "organization": "General",
       "policies": "Security policies",
       "roles": "Roles and permissions",
-      "billing": "Billing"
+      "billing": "Billing",
+      "aiAgents": "AI agents"
     },
     "profile": {
       "title": "Profile",
@@ -2070,6 +2071,79 @@
       "relay_busy": "Relay saturated: try again later.",
       "interrupted": "Transfer interrupted repeatedly: try again.",
       "generic": "The operation failed."
+    }
+  },
+  "mcp": {
+    "consent": {
+      "pageTitle": "Authorize an AI agent",
+      "title": "{name} is requesting access to your account",
+      "subtitle": "An AI agent wants to read your fleet with your permissions, through the console's MCP server.",
+      "client": "Application: {name}",
+      "host": "Sends access to: {host}",
+      "can": "What the agent will be able to do",
+      "abilities": {
+        "read": "Read the fleet: machines, inventory, software, updates, event logs, scripts, executions and deployments.",
+        "readOnly": "Change nothing: access is read-only.",
+        "role": "Act on your behalf, with your role in each organization; every denial stays in the audit log."
+      },
+      "organizations": "Readable organizations",
+      "noOrganizations": "None of your organizations has enabled AI agent access: the agent cannot read anything until an owner or an administrator enables it (Settings › Security policies).",
+      "revoke": "You can remove this access at any time in Settings › AI agents (account {email}).",
+      "approve": "Authorize",
+      "deny": "Deny",
+      "invalid": "Invalid or expired authorization request. Start the connection again from your AI agent.",
+      "failed": "Your decision could not be saved. Please try again."
+    },
+    "agents": {
+      "server": {
+        "title": "MCP server",
+        "description": "Connect Claude Code, claude.ai or any MCP client to the RMM. The connection goes through your account and a consent screen.",
+        "url": "MCP server address"
+      },
+      "claudeCode": {
+        "title": "Claude Code",
+        "help": "Then run /mcp in Claude Code: the console opens for sign-in and consent."
+      },
+      "claudeAi": {
+        "title": "claude.ai",
+        "steps": {
+          "open": "Open Settings › Connectors.",
+          "add": "Choose “Add custom connector”.",
+          "url": "Paste the MCP server address above.",
+          "connect": "Click “Connect”, then sign in to the console and authorize access."
+        }
+      },
+      "access": {
+        "organizations": "An agent only reads organizations where an owner or an administrator has enabled AI agent access (Settings › Security policies).",
+        "ipAllowlist": "The organization's IP allowlist does not apply to AI agents: they call from their vendor's servers.",
+        "readOnly": "Access is read-only; each token expires after 5 minutes and is renewed until the connection is revoked."
+      },
+      "connections": {
+        "title": "My connections",
+        "description": "Applications you have authorized to read the fleet on your behalf.",
+        "empty": "No authorized application.",
+        "meta": "{host} · authorized on {date}",
+        "revoke": "Revoke",
+        "loadError": "Could not load your connections."
+      },
+      "revoked": "Access for {name} revoked",
+      "revokeFailed": "Revocation failed. Please try again."
+    },
+    "login": {
+      "expired": "Your AI agent's sign-in request has expired. Start it again from the agent.",
+      "withoutRequest": "Sign in to the console without this request"
+    },
+    "policy": {
+      "title": "AI agent access",
+      "description": "Lets AI agents (Claude, ChatGPT…) connected by members read this organization's fleet, read-only, with each member's role.",
+      "label": "AI agent access",
+      "on": "Enabled: AI agents authorized by members can read the fleet.",
+      "off": "Disabled: no AI agent can read this organization, whatever its token.",
+      "readOnly": "Only an owner or an administrator of the organization can change this setting.",
+      "link": "Connect an AI agent (Settings › AI agents)",
+      "loadError": "Could not read the AI agent access setting.",
+      "enabledToast": "AI agent access enabled",
+      "disabledToast": "AI agent access disabled"
     }
   }
 }

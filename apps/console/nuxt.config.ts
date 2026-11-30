@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 
+/** En-têtes qui interdisent l'affichage d'une page dans un cadre (ancien et nouveau mécanismes). */
+const NO_FRAMING = { 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'" }
+
 // Console de la plateforme (CDC §4.6) : Nuxt 4, Nuxt UI 4, Better Auth dans Nitro.
 // Application derrière authentification : pas de rendu serveur (§4.6.1, « le SSR n'est pas l'argument »).
 
@@ -62,6 +65,13 @@ export default defineNuxtConfig({
       fallbackLocale: 'fr',
       redirectOn: 'root',
     },
+  },
+  // Écrans de connexion et de consentement (serveur d'autorisation du MCP) : jamais dans un cadre, pour
+  // qu'un site tiers ne puisse pas faire cliquer « Autoriser » à l'insu de la personne (clickjacking).
+  routeRules: {
+    '/consent': { headers: NO_FRAMING },
+    '/login': { headers: NO_FRAMING },
+    '/login/**': { headers: NO_FRAMING },
   },
   typescript: {
     strict: true,

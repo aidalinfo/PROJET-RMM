@@ -12,7 +12,7 @@
 
 import { createError, defineEventHandler, type H3Event } from 'h3'
 
-import { decide, decideOrganization, MalformedForwardedForError, pathForLog, resolveClientIp, type IpFilterConfig, type OrgIpAllowlist } from './ip-filter'
+import { decide, decideOrganization, MalformedForwardedForError, normalizeRequestPath, pathForLog, resolveClientIp, type IpFilterConfig, type OrgIpAllowlist } from './ip-filter'
 
 export const CLIENT_IP_HEADER = 'x-rmm-client-ip'
 
@@ -28,6 +28,19 @@ export interface IpFilterHandlerOptions {
    * adresses de Stripe et authentifié par la signature de chaque événement.
    */
   exemptPaths?: ReadonlySet<string>
+  /**
+   * Préfixes exemptés : le préfixe lui-même et tout chemin qui le prolonge par `/`. Seulement pour un
+   * chemin déjà normal (`raw === normalized`) : `<préfixe>/../../api/…` reste filtré.
+   */
+  exemptPrefixes?: readonly string[]
+}
+
+/** Le chemin brut de la requête est-il exempté de toute liste d'IP ? */
+export function isExemptPath(rawPath: string, exact: ReadonlySet<string> | undefined, prefixes: readonly string[] | undefined): boolean {
+  const raw = rawPath.split('?')[0] ?? ''
+  if (exact?.has(raw)) return true
+  if (!prefixes?.length || normalizeRequestPath(rawPath) !== raw) return false
+  return prefixes.some((p) => raw === p || raw.startsWith(`${p}/`))
 }
 
 function forbidden() {
@@ -51,7 +64,7 @@ export function createIpFilterHandler(options: IpFilterHandlerOptions) {
 
     req.headers[CLIENT_IP_HEADER] = clientIp ? clientIp.toString() : ''
 
-    if (options.exemptPaths?.has(event.path.split('?')[0] ?? '')) return
+    if (isExemptPath(event.path, options.exemptPaths, options.exemptPrefixes)) return
 
     const global = decide(clientIp, options.config.allowed)
     if (!global.allowed) {

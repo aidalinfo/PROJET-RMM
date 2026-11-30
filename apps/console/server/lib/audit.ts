@@ -113,6 +113,16 @@ export function describeAuthAction(path: string, body: Body, returned: unknown):
       return { action: 'user.password.change', targetType: 'user', targetId: null, organizationId: null, details: {} }
     case '/reset-password':
       return { action: 'user.password.reset', targetType: 'user', targetId: null, organizationId: null, details: {} }
+    // Serveur d'autorisation du MCP (spec MCP §4.1) : inscription dynamique d'un client (sans session :
+    // journal de l'instance) et décision de la personne sur l'écran de consentement. La révocation passe
+    // par la route de la console (`mcp_client.revoke`, mcp-handlers.ts).
+    case '/oauth2/register':
+      return { action: 'mcp_client.register', targetType: 'oauth_client', targetId: str(field(returned, 'client_id')), organizationId: null, details: { clientName: str(field(body, 'client_name')) } }
+    case '/oauth2/consent': {
+      // Client : renseigné par auth.ts (`recordAudit`) seulement si la demande signée est vérifiée.
+      const accept = field(body, 'accept')
+      return { action: 'mcp_client.consent', targetType: 'oauth_client', targetId: null, organizationId: null, details: { accepted: accept === true ? 'true' : accept === false ? 'false' : null } }
+    }
     case '/admin/set-role':
     case '/admin/create-user':
     case '/admin/ban-user':

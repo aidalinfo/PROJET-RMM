@@ -8,12 +8,16 @@
 //   `twoFactor` (TOTP et codes de secours, écran de la maquette) et `jwt` (couture vers les services
 //   Rust, contrat de l'ADR 0002). `@better-auth/stripe` (facturation par organisation, lot 12)
 //   seulement si Stripe est configuré : voir `billing.ts`.
+// - `oauthProvider` (`@better-auth/oauth-provider`) : serveur d'autorisation OAuth 2.1 du serveur MCP
+//   (spec 2026-11-30-mcp-design §4.1). Jeton d'accès JWT signé par le plugin `jwt` (mêmes clés), `aud` =
+//   `<baseUrl>/mcp`, 5 minutes ; gardes de l'inscription et des routes de gestion dans `mcp-oauth.ts`.
 // - Pas d'inscription libre : un compte se crée par invitation à une organisation (identifiant de
 //   l'invitation exigé), ou par l'amorçage.
 // - Une requête ne vise que l'organisation active (liste d'IP de l'organisation, S14).
 // - Toute action sensible produit une entrée d'audit (S8), réussite comme échec ; un échec visant une
 //   organisation dont l'acteur n'est pas membre va au journal de l'instance (C5).
 
+import { oauthProvider, verifyOAuthQueryParams } from '@better-auth/oauth-provider'
 import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api'
 import { admin, jwt, organization, twoFactor } from 'better-auth/plugins'
@@ -22,10 +26,13 @@ import type { Pool } from 'pg'
 import { ac, assignableRoles, CREATOR_ROLE, isInstanceAdmin, roles } from '../../shared/access'
 import { describeAuthAction, type AuditSink } from './audit'
 import { billingPlugins, billingSchemaPlugin, noteAuthLog, noteBillingFailure, runInWebhookScope, type BillingRuntime } from './billing'
-import type { ConsoleConfig } from './config'
+import { DEFAULT_MCP_REDIRECT_ORIGINS, mcpResourceUrl, type ConsoleConfig } from './config'
 import { CLIENT_IP_HEADER } from './ip-filter-handler'
 import { invitationMail, localeFromHeaders, resetPasswordMail, verifyEmailMail } from './mail-templates'
 import type { Mailer } from './mailer'
+import { revokeOAuthTokensOfUser } from './mcp-tokens'
+import { assertMcpRegistration, isOpenOAuthPath, MCP_ACCESS_TOKEN_TTL_SECONDS, MCP_OAUTH_SCOPES, MCP_RATE_LIMITS, MCP_REFRESH_TOKEN_TTL_SECONDS, normalizeMcpRegistration } from './mcp-oauth'
+import { createAiAccessReader, type AiAccessReader } from './rmm-schema'
 
 export const APP_NAME = 'RMM'
 /** Durée de validité d'une invitation : 7 jours. */
@@ -54,8 +61,10 @@ export const API_TOKEN_TTL_SECONDS = 5 * 60
 export const RATE_LIMIT = { enabled: true, storage: 'memory', window: 10, max: 100 } as const
 
 export interface AuthDeps {
-  config: Pick<ConsoleConfig, 'baseUrl' | 'secret' | 'jwtIssuer' | 'jwtAudience' | 'production'>
+  config: Pick<ConsoleConfig, 'baseUrl' | 'secret' | 'jwtIssuer' | 'jwtAudience' | 'production'> & Partial<Pick<ConsoleConfig, 'mcpRedirectOrigins'>>
   pool: Pool
+  /** Réglage « Accès des agents IA » (`rmm.org_ai_access`) ; un autre schéma n'est donné que par les tests. */
+  aiAccess?: AiAccessReader
   mailer: Mailer
   audit: AuditSink
   /** Facturation SaaS : absente (auto-hébergement) = aucune route ni écran de facturation. */
@@ -142,8 +151,38 @@ function requestedRoles(role: unknown): string[] {
   return []
 }
 
+/** Compte banni (plugin admin), bannissement non échu. */
+export function isBanned(user: { banned?: unknown; banExpires?: unknown }): boolean {
+  if (user.banned !== true) return false
+  if (user.banExpires == null) return true
+  const until = user.banExpires instanceof Date ? user.banExpires : new Date(String(user.banExpires))
+  return Number.isNaN(until.getTime()) || until > new Date()
+}
+
+/**
+ * Actions après lesquelles TOUS les accès OAuth (MCP) d'un compte sont coupés : un jeton de
+ * rafraîchissement (`offline_access`) n'est pas lié à la session et survivrait sinon au changement de
+ * mot de passe, au bannissement ou à la révocation des sessions. Valeur : où lire le compte visé.
+ */
+const OAUTH_REVOKING_PATHS: Record<string, 'body.userId' | 'session' | 'reset-token'> = {
+  '/reset-password': 'reset-token',
+  '/change-password': 'session',
+  '/admin/ban-user': 'body.userId',
+  '/admin/revoke-user-sessions': 'body.userId',
+  '/admin/remove-user': 'body.userId',
+  '/admin/set-user-password': 'body.userId',
+}
+
 export function buildAuthOptions(deps: AuthDeps) {
   const { config, pool, mailer, audit } = deps
+  const mcpResource = mcpResourceUrl(config.baseUrl)
+  const mcpRedirectOrigins = config.mcpRedirectOrigins ?? [...DEFAULT_MCP_REDIRECT_ORIGINS]
+  const aiAccess = deps.aiAccess ?? createAiAccessReader(pool)
+  /**
+   * Compte visé par une réinitialisation de mot de passe, lu AVANT (le jeton est consommé par l'endpoint),
+   * par jeton : repris par le crochet `after` pour couper ses accès OAuth.
+   */
+  const resetTargets = new Map<string, string>()
   // Le schéma de la facturation existe toujours (migration stable) ; ses routes, seulement si configurée.
   const billing = deps.billing
     ? billingPlugins({ billing: deps.billing, pool, audit, recordAudit: (ctx, returned) => recordAudit(ctx as HookCtx, returned) })
@@ -179,9 +218,27 @@ export function buildAuthOptions(deps: AuthDeps) {
     return [...ids]
   }
 
-  async function guard(ctx: HookCtx) {
+  async function guard(ctx: HookCtx): Promise<{ context: { body: Record<string, unknown> } } | undefined> {
     const body = (ctx.body && typeof ctx.body === 'object' ? ctx.body : {}) as Record<string, unknown>
     const query = (ctx.query && typeof ctx.query === 'object' ? ctx.query : {}) as Record<string, unknown>
+
+    // Réinitialisation du mot de passe : le compte visé, pour couper ses accès OAuth après (crochet `after`).
+    if (ctx.path === '/reset-password') {
+      const token = text(body.token) ?? text(query.token)
+      const verification = token ? await ctx.context.internalAdapter.findVerificationValue(`reset-password:${token}`) : null
+      if (token && verification && typeof verification.value === 'string') resetTargets.set(token, verification.value)
+      return undefined
+    }
+
+    // Fournisseur OAuth du MCP : seuls les points du protocole existent ; la gestion des clients
+    // (création, changement des URL de retour, secrets, `/admin/oauth2/*`) n'existe pas (404).
+    if (!isOpenOAuthPath(ctx.path ?? '')) throw new APIError('NOT_FOUND', { message: 'Not Found' })
+    // Inscription dynamique publique, bornée : URL de retour en boucle locale ou origine déclarée.
+    if (ctx.path === '/oauth2/register') {
+      assertMcpRegistration(ctx.body, mcpRedirectOrigins)
+      const normalized = normalizeMcpRegistration(ctx.body)
+      return normalized ? { context: { body: normalized } } : undefined
+    }
 
     // Pas d'inscription libre : seulement avec l'identifiant d'une invitation en attente, non expirée,
     // adressée à cette adresse (connaître l'adresse d'un invité ne suffit pas).
@@ -191,7 +248,7 @@ export function buildAuthOptions(deps: AuthDeps) {
       if (!email || !invitationId || !(await isValidSignUpInvitation(pool, invitationId, email))) {
         throw new APIError('FORBIDDEN', { code: 'SIGN_UP_REQUIRES_INVITATION', message: 'Sign-up requires a pending invitation' })
       }
-      return
+      return undefined
     }
 
     // Une requête n'agit que sur l'organisation ACTIVE (S14, C1) : la liste d'IP appliquée par le
@@ -217,7 +274,7 @@ export function buildAuthOptions(deps: AuthDeps) {
     // propriétaire (Better Auth laisse un administrateur attribuer n'importe quel rôle).
     if (ctx.path === '/organization/invite-member' || ctx.path === '/organization/update-member-role' || ctx.path === '/organization/remove-member') {
       const session = await sessionOf(ctx)
-      if (!session) return
+      if (!session) return undefined
       let organizationId = text(body.organizationId) ?? activeOrganizationOf(session)
       let targetRole: string | null = null
       if (ctx.path !== '/organization/invite-member') {
@@ -233,7 +290,7 @@ export function buildAuthOptions(deps: AuthDeps) {
           organizationId = organizationId ?? target.organizationId
         }
       }
-      if (!organizationId) return
+      if (!organizationId) return undefined
       const actorRole = await memberRole(pool, session.user.id, organizationId)
       const allowed = assignableRoles(actorRole)
       const wanted = requestedRoles(body.role)
@@ -242,6 +299,7 @@ export function buildAuthOptions(deps: AuthDeps) {
         throw new APIError('FORBIDDEN', { code: 'ONLY_OWNER_MANAGES_OWNERS', message: 'Only an owner can grant, change or remove the owner role' })
       }
     }
+    return undefined
   }
 
   /**
@@ -256,6 +314,12 @@ export function buildAuthOptions(deps: AuthDeps) {
     const error = isAPIError(returned) ? returned : null
     const description = describeAuthAction(ctx.path ?? '', body, error ? undefined : returned)
     if (!description) return
+    // Consentement : le client n'est cru que d'une demande dont la signature est vérifiée.
+    if (ctx.path === '/oauth2/consent') {
+      const oauthQuery = text(body?.oauth_query)
+      const verified = oauthQuery ? await verifyOAuthQueryParams(oauthQuery, ctx.context.secret).catch(() => false) : false
+      description.targetId = verified && oauthQuery ? new URLSearchParams(oauthQuery).get('client_id') : null
+    }
     const failed = error !== null || returned === undefined
     const session = await sessionOf(ctx)
     const returnedUser = !failed && returned && typeof returned === 'object' ? (returned as { user?: { id?: string; email?: string } }).user : undefined
@@ -293,6 +357,32 @@ export function buildAuthOptions(deps: AuthDeps) {
     } catch (error) {
       // L'action a eu lieu : l'échec d'écriture de l'audit doit se voir dans le journal du serveur.
       console.error('[audit] écriture impossible', description.action, error)
+    }
+  }
+
+  /**
+   * Coupe les accès OAuth du compte visé après une action RÉUSSIE de `OAUTH_REVOKING_PATHS`. Un changement
+   * de mot de passe ne coupe que si l'utilisateur déconnecte aussi ses autres sessions. Un échec de
+   * suppression est journalisé et remonte : l'action a eu lieu, mais l'appelant doit le voir.
+   */
+  async function revokeOAuthAfter(ctx: HookCtx, returned: unknown) {
+    const where = OAUTH_REVOKING_PATHS[ctx.path ?? '']
+    if (!where) return
+    const body = (ctx.body && typeof ctx.body === 'object' ? ctx.body : {}) as Record<string, unknown>
+    const token = text(body.token) ?? text((ctx.query as Record<string, unknown> | undefined)?.token)
+    const resetUser = where === 'reset-token' && token ? resetTargets.get(token) : undefined
+    if (token) resetTargets.delete(token)
+    if (returned === undefined || isAPIError(returned)) return
+    let userId: string | null = null
+    if (where === 'body.userId') userId = text(body.userId)
+    else if (where === 'reset-token') userId = resetUser ?? null
+    else if (body.revokeOtherSessions === true) userId = (await sessionOf(ctx))?.user.id ?? null
+    if (!userId) return
+    try {
+      await revokeOAuthTokensOfUser(pool, userId)
+    } catch (error) {
+      console.error('[auth] accès OAuth non coupés', ctx.path, userId, error)
+      throw error
     }
   }
 
@@ -370,7 +460,8 @@ export function buildAuthOptions(deps: AuthDeps) {
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         try {
-          await guard(ctx)
+          // Corps d'inscription normalisé (client natif) : rendu au fournisseur par le contexte.
+          return await guard(ctx)
         } catch (error) {
           // Un refus d'un crochet `before` court-circuite le crochet `after` (Better Auth) : audité ici.
           if (isAPIError(error)) await recordAudit(ctx, error)
@@ -382,6 +473,7 @@ export function buildAuthOptions(deps: AuthDeps) {
         // reprend ce code).
         noteBillingFailure(ctx.path, ctx.context.returned)
         await recordAudit(ctx, ctx.context.returned)
+        await revokeOAuthAfter(ctx, ctx.context.returned)
       }),
     },
     plugins: [
@@ -419,6 +511,40 @@ export function buildAuthOptions(deps: AuthDeps) {
               org_role: organizationId ? await memberRole(pool, user.id, organizationId) : null,
             }
           },
+        },
+      }),
+      // Serveur d'autorisation du MCP (spec MCP §4.1). La ressource est déclarée (table `oauthResource`,
+      // réécrite à chaque démarrage depuis la configuration) : sans elle, le fournisseur émettrait un jeton
+      // opaque, que rmm-server refuse. Une seule ressource : le lien client → ressource n'apporte rien
+      // (`enforcePerClientResources: false`, figé par tests/integration/mcp-oauth.spec.ts).
+      oauthProvider({
+        loginPage: '/login',
+        consentPage: '/consent',
+        scopes: [...MCP_OAUTH_SCOPES],
+        grantTypes: ['authorization_code', 'refresh_token'],
+        resources: [{ identifier: mcpResource, name: `${APP_NAME} MCP`, accessTokenTtl: MCP_ACCESS_TOKEN_TTL_SECONDS }],
+        resourceSeedMode: 'overwrite',
+        clientRegistrationDefaultResources: [mcpResource],
+        enforcePerClientResources: false,
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        accessTokenExpiresIn: MCP_ACCESS_TOKEN_TTL_SECONDS,
+        refreshTokenExpiresIn: MCP_REFRESH_TOKEN_TTL_SECONDS,
+        rateLimit: { ...MCP_RATE_LIMITS },
+        // Contrat avec rmm-server : `email`, `role` (rôle global du plugin admin) et `orgs`, les
+        // organisations de la personne dont l'accès des agents IA est activé, relues à chaque émission
+        // (rafraîchissement compris). rmm-server revérifie l'accès en base à chaque appel d'outil.
+        customAccessTokenClaims: async ({ user }) => {
+          if (!user) return { orgs: [] }
+          // Compte banni : aucun jeton, ni à l'échange du code ni au rafraîchissement (le fournisseur ne
+          // regarde pas `banned`). Erreur OAuth `invalid_grant` : le client doit refaire l'autorisation.
+          if (isBanned(user as { banned?: unknown; banExpires?: unknown })) throw new APIError('BAD_REQUEST', { error: 'invalid_grant', error_description: 'user is banned' })
+          const orgs = await aiAccess.enabledOrganizations(user.id)
+          return {
+            email: user.email,
+            role: (user as { role?: string | null }).role ?? null,
+            orgs: orgs.map((o) => ({ id: o.id, role: o.role })),
+          }
         },
       }),
       ...billing,

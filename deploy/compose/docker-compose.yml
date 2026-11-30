@@ -173,6 +173,9 @@ services:
       # Serveur MCP (ADR 0018) : origines admises des URL de retour à l'inscription d'un client OAuth
       # (en plus des adresses de bouclage des clients natifs), séparées par des virgules.
       RMM_MCP_REDIRECT_ORIGINS: ${RMM_MCP_REDIRECT_ORIGINS:-https://claude.ai,https://claude.com,https://chatgpt.com}
+      # Même interrupteur que rmm-server et Caddy : posée, la console exempte de ses listes d'IP les seuls
+      # points OAuth appelés par les serveurs des clients MCP ; vide, elle n'exempte rien.
+      RMM_MCP_RESOURCE: ${RMM_MCP_RESOURCE:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-}
       SMTP_USER: ${SMTP_USER:-}

@@ -22,8 +22,9 @@ Caddy en même temps que `RMM_MCP_RESOURCE` pour rmm-server.
 
 ## 2. Ouvrir l'organisation aux agents IA
 
-Désactivé par défaut. Un **owner** ou un **admin** l'active dans les réglages de l'organisation
-(« Accès des agents IA ») ; le changement est inscrit au journal d'audit (`ai_access.update`). Désactivé,
+Désactivé par défaut. Un **owner** ou un **admin** l'active dans Paramètres › Politiques de sécurité
+(carte « Accès des agents IA », capacité `manage_ai_access` ; les autres membres voient l'état sans pouvoir
+le changer) ; le changement est inscrit au journal d'audit (`ai_access.update`). Désactivé,
 l'organisation n'est plus lisible par aucun agent dès l'appel suivant.
 
 La liste d'IP de l'organisation **ne s'applique pas** aux agents IA : claude.ai et ChatGPT appellent depuis
@@ -38,9 +39,40 @@ Adresse du serveur : `https://console.<domaine>/mcp`.
   Claude Code pour se connecter.
 - **claude.ai** : Réglages → Connecteurs → Ajouter un connecteur personnalisé, avec la même adresse.
 
-Le client ouvre la page de connexion de la console puis l'écran de consentement : il ne lit que les
-organisations ouvertes aux agents IA, avec **vos** droits (un `viewer` ne lit ni les scripts ni l'audit).
-Les connexions autorisées se révoquent depuis l'écran « Agents IA » de votre compte.
+Le client ouvre la page de connexion de la console (double authentification comprise) puis l'**écran de
+consentement** (`/consent`) : nom de l'application, hôte qui recevra l'accès, ce que l'agent pourra faire et
+la liste des organisations qu'il pourra lire (celles où vous êtes membre et dont l'accès des agents IA est
+activé). « Refuser » renvoie `access_denied` au client. L'agent lit avec **vos** droits (un `viewer` ne lit
+ni les scripts ni l'audit). Une demande de connexion expire au bout de quelques minutes : la page de
+connexion le dit et propose de se connecter sans elle.
+
+### Révoquer
+
+Paramètres › **Agents IA** (`/settings/ai-agents`) : adresse du serveur, commande Claude Code, mode d'emploi
+claude.ai et **Mes connexions**. « Révoquer » supprime votre consentement, vos jetons de rafraîchissement
+et les codes d'autorisation en attente pour cette application (`mcp_client.revoke` au journal de
+l'instance) ; le prochain branchement repasse par l'écran de consentement. Un jeton d'accès déjà émis
+reste valable au plus 5 minutes.
+
+Sont aussi coupés, pour toutes les applications de la personne (jetons, pas les consentements) : mot de
+passe réinitialisé, changé avec « Déconnecter mes autres sessions », mot de passe posé par un
+administrateur, compte banni, sessions révoquées ou compte supprimé par un administrateur. Un compte banni
+n'obtient plus aucun jeton.
+
+### Jetons
+
+| Jeton | Durée | Forme |
+|---|---|---|
+| Accès | 5 minutes | JWT EdDSA signé par la console (`/api/auth/jwks`), `iss` = `RMM_JWT_ISSUER`, `aud` contient `RMM_MCP_RESOURCE`, `azp` = `client_id` = client OAuth, `orgs` = organisations lisibles |
+| Rafraîchissement | 14 jours glissants | opaque ; chaque rafraîchissement en émet un neuf et relit `orgs` ; inutilisé 14 jours, l'agent repasse par l'écran de consentement |
+
+### Inscription des clients et débits
+
+L'inscription dynamique est publique mais bornée : URL de retour en boucle locale (`http://127.0.0.1`,
+`localhost`, `[::1]`) ou d'une origine de `RMM_MCP_REDIRECT_ORIGINS` ; `jwks_uri` et
+`backchannel_logout_uri` refusés ; les routes de gestion des clients du fournisseur répondent 404.
+Débits par adresse (claude.ai et ChatGPT appellent depuis quelques adresses partagées) : `token` 600 par
+minute, `register` 30 par minute, `revoke` 120 par minute, `authorize` 30 par minute.
 
 ## 4. Ce que voit l'agent
 
@@ -70,6 +102,7 @@ de l'organisation avec `via: "mcp"` et l'identifiant du client OAuth. Le serveur
 | `RMM_MCP_ALLOWED_CIDRS` | vide (toute IP) | plages admises sur `/mcp` |
 | `RMM_MCP_ALLOWED_HOSTS` | hôte de `RMM_MCP_RESOURCE` | en-têtes `Host` admis |
 | `RMM_MCP_PUBLIC_PATHS` (Caddy) | posée par le compose si `RMM_MCP_RESOURCE` l'est ; sinon vide | chemins exemptés de la liste d'IP de l'instance |
+| `RMM_MCP_RESOURCE` (console) | vide | posée : la console exempte de ses listes d'IP les mêmes points OAuth que Caddy |
 | `RMM_MCP_REDIRECT_ORIGINS` (console) | `https://claude.ai,https://claude.com,https://chatgpt.com` | origines admises des URL de retour des clients OAuth |
 
 Caddy route `/mcp` vers l'écouteur opérateur et l'exempte de la liste d'IP de l'instance, avec les seuls

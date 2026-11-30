@@ -273,8 +273,9 @@ export async function migrate(databaseUrl: string, schemas: { target?: string; l
   const pool = createPool(databaseUrl, 2, target)
   try {
     const options = buildAuthOptions({
-      // Le schéma ne dépend ni de l'URL ni du secret : valeurs jetables, jamais utilisées pour signer.
-      config: { baseUrl: 'http://localhost', secret: randomBytes(32).toString('base64url'), jwtIssuer: 'migration', jwtAudience: 'migration', production: false },
+      // Le schéma ne dépend ni de l'URL ni du secret : valeurs jetables, jamais utilisées pour signer
+      // (l'émetteur doit seulement être une URL : le fournisseur OAuth la vérifie à l'initialisation).
+      config: { baseUrl: 'http://localhost', secret: randomBytes(32).toString('base64url'), jwtIssuer: 'http://localhost', jwtAudience: 'migration', production: false },
       pool,
       mailer: createMemoryMailer(),
       audit: createMemoryAuditSink(),

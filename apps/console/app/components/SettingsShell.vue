@@ -2,7 +2,8 @@
 // Paramètres (maquette §3.10) : sous-navigation « Mon compte » / « Organisation ». « Politiques de
 // sécurité » porte la liste d'IP de l'organisation (E19) ; le panneau non livré (rôles) est désactivé ; notifications et intégrations ne le sont pas
 // (hors périmètre, écarts E14 et E15). « Facturation » (lot 12, absente de la maquette : écart E21)
-// n'apparaît que si le serveur la propose : Stripe configuré ET droit `billing:manage`.
+// n'apparaît que si le serveur la propose : Stripe configuré ET droit `billing:manage`. « Agents IA »
+// (serveur MCP, absent de la maquette) : brancher un agent IA et retirer ses accès, propre au compte.
 const route = useRoute()
 const { state: billingState } = useBilling()
 
@@ -12,6 +13,7 @@ const groups = computed(() => [
     items: [
       { key: 'profile', icon: 'person', to: '/settings/profile' },
       { key: 'security', icon: 'shield-lock', to: '/settings/security' },
+      { key: 'aiAgents', icon: 'hub', to: '/settings/ai-agents' },
     ],
   },
   {

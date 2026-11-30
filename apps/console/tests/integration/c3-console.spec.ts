@@ -9,6 +9,10 @@
 // - chaque fichier de route de `server/api/**` est éprouvé ici, ou déclaré sans ressource d'organisation.
 // Un endpoint (nouveau plugin, montée de version) ou une route ajoutés sans y être classés font échouer
 // la suite.
+//
+// Serveur d'autorisation du MCP (`@better-auth/oauth-provider`) : consentements et jetons appartiennent à
+// une PERSONNE ; A ne liste ni ne révoque la connexion de B, et l'écran de consentement ne décrit que
+// les organisations de la session. Les routes de gestion des clients du fournisseur sont fermées (404).
 import { randomBytes } from 'node:crypto'
 import { readdirSync } from 'node:fs'
 import { relative } from 'node:path'
@@ -22,6 +26,9 @@ import { createMemoryAuditSink } from '../../server/lib/audit'
 import { createAuth, type Auth } from '../../server/lib/auth'
 import type { BillingPlan } from '../../server/lib/config'
 import { createInvitationHandler, createMembersHandler } from '../../server/lib/console-handlers'
+import { createMcpClientRevokeHandler, createMcpClientsListHandler, createMcpConsentHandler } from '../../server/lib/mcp-handlers'
+import { isOpenOAuthPath } from '../../server/lib/mcp-oauth'
+import { createAiAccessReader } from '../../server/lib/rmm-schema'
 import { createMemoryMailer } from '../../server/lib/mailer'
 import { createPool } from '../../server/lib/db'
 import { migrate } from '../../server/scripts/migrate'
@@ -42,7 +49,7 @@ let savedJwks: unknown[] = []
 const fake = createFakeStripe()
 const users: Record<string, string> = {}
 const orgs: Record<string, string> = {}
-const b = { slug: `c3-b-${RUN}`, name: `Organisation B ${RUN}`, memberId: '', invitationId: '', canceledInvitationId: '', subscriptionId: `sub-c3-${RUN}` }
+const b = { slug: `c3-b-${RUN}`, name: `Organisation B ${RUN}`, memberId: '', invitationId: '', canceledInvitationId: '', subscriptionId: `sub-c3-${RUN}`, mcpClientId: '' }
 const email = (key: string) => `${key}-${RUN}@c3.example`
 
 /** Endpoints Better Auth éprouvés (chemin) et fichiers de route `server/api/**` éprouvés. */
@@ -73,9 +80,9 @@ async function probe(client: Client, method: 'GET' | 'POST', path: string, body?
 }
 
 /** Appel à une route Nitro de la console, retenu pour le méta-test. */
-async function probeRoute(client: Client, routeFile: string, url: string): Promise<Resp> {
+async function probeRoute(client: Client, routeFile: string, url: string, method: 'GET' | 'DELETE' = 'GET'): Promise<Resp> {
   probedRoutes.add(routeFile)
-  const res = await client.send(nitro, 'GET', url)
+  const res = await client.send(nitro, method, url)
   assertNoDataOfB(`GET ${url}`, res)
   return res
 }
@@ -105,7 +112,9 @@ async function stateOfB() {
   const members = await pool.query(`select "id", "role" from "member" where "organizationId" = $1 order by "id"`, [orgs.b])
   const invitations = await pool.query(`select "id", "status", "role" from "invitation" where "organizationId" = $1 order by "id"`, [orgs.b])
   const subscriptions = await pool.query(`select "id", "plan", "status", "cancelAtPeriodEnd" from "subscription" where "referenceId" = $1`, [orgs.b])
-  return { org: org.rows, members: members.rows, invitations: invitations.rows, subscriptions: subscriptions.rows }
+  const mcpConsents = await pool.query(`select "id", "clientId" from "oauthConsent" where "userId" = $1 order by "id"`, [users['owner-b']])
+  const mcpClients = await pool.query(`select "clientId", "name", "redirectUris" from "oauthClient" where "clientId" = $1`, [b.mcpClientId])
+  return { org: org.rows, members: members.rows, invitations: invitations.rows, subscriptions: subscriptions.rows, mcpConsents: mcpConsents.rows, mcpClients: mcpClients.rows }
 }
 
 beforeAll(async () => {
@@ -123,6 +132,9 @@ beforeAll(async () => {
   const router = createRouter()
   router.get('/api/console/members', createMembersHandler({ auth: () => auth, pool: () => pool }))
   router.get('/api/console/invitations/:id', createInvitationHandler({ pool: () => pool }))
+  router.get('/api/console/mcp-clients', createMcpClientsListHandler({ auth: () => auth, pool: () => pool }))
+  router.delete('/api/console/mcp-clients/:clientId', createMcpClientRevokeHandler({ auth: () => auth, pool: () => pool, audit: () => createMemoryAuditSink() }))
+  router.get('/api/console/mcp-consent', createMcpConsentHandler({ auth: () => auth, aiAccess: () => createAiAccessReader(pool) }))
   const app = createApp()
   app.use(router)
   const web = toWebHandler(app)
@@ -149,6 +161,20 @@ beforeAll(async () => {
   b.canceledInvitationId = canceled.json.id
   expect((await ownerB.post('/organization/cancel-invitation', { invitationId: b.canceledInvitationId })).status).toBe(200)
 
+  // Client MCP autorisé par le propriétaire de B (consentement posé par l'adaptateur ; le parcours complet
+  // est couvert par mcp-oauth.spec.ts). Son nom cite B : aucune réponse faite à A ne doit le contenir.
+  const registered = await auth.handler(
+    new Request(`${BASE_URL}/api/auth/oauth2/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-rmm-client-ip': '198.19.0.1' },
+      body: JSON.stringify({ client_name: `Client MCP de ${b.name}`, redirect_uris: ['http://127.0.0.1:53682/callback'], token_endpoint_auth_method: 'none' }),
+    }),
+  )
+  if (registered.status >= 300) throw new Error(`client MCP de B : ${registered.status} ${await registered.text()}`)
+  b.mcpClientId = ((await registered.json()) as { client_id: string }).client_id
+  const now = new Date()
+  await (await auth.$context).adapter.create({ model: 'oauthConsent', data: { clientId: b.mcpClientId, userId: users['owner-b'], scopes: ['openid', 'offline_access'], createdAt: now, updatedAt: now } })
+
   // Abonnement actif de B, posé en base (le parcours Stripe complet est couvert par billing.spec.ts).
   await pool.query(
     `insert into "subscription" ("id", "plan", "referenceId", "stripeCustomerId", "stripeSubscriptionId", "status", "seats", "cancelAtPeriodEnd")
@@ -163,6 +189,9 @@ afterAll(async () => {
   if (pool) {
     const orgIds = Object.values(orgs)
     const userIds = Object.values(users)
+    await pool.query(`delete from "oauthConsent" where "clientId" = $1 or "userId" = any($2)`, [b.mcpClientId, userIds])
+    await pool.query(`delete from "oauthClientResource" where "clientId" = $1`, [b.mcpClientId])
+    await pool.query(`delete from "oauthClient" where "clientId" = $1`, [b.mcpClientId])
     await pool.query(`delete from "subscription" where "referenceId" = any($1)`, [orgIds])
     await pool.query(`delete from "invitation" where "organizationId" = any($1)`, [orgIds])
     await pool.query(`delete from "member" where "organizationId" = any($1) or "userId" = any($2)`, [orgIds, userIds])
@@ -185,6 +214,8 @@ describe("C3 console : l'organisation A n'atteint aucune ressource de B", () => 
     expect(before.members).toHaveLength(2)
     expect(before.invitations.map((i: { status: string }) => i.status).sort()).toEqual(['canceled', 'pending'])
     expect(before.subscriptions).toHaveLength(1)
+    expect(before.mcpConsents).toHaveLength(1)
+    expect(before.mcpClients).toHaveLength(1)
     alice = await signedIn('owner-a')
     // Session de A : organisation active A (première organisation de l'utilisateur).
     expect((await alice.get('/get-session')).json.session.activeOrganizationId).toBe(orgs.a)
@@ -292,6 +323,42 @@ describe("C3 console : l'organisation A n'atteint aucune ressource de B", () => 
     }
   })
 
+  it('MCP : connexion de B ni listée ni révoquée, écran de consentement sans B, gestion des clients fermée', async () => {
+    // Connexions : celles de la PERSONNE de la session seulement (aucune pour A).
+    for (const url of ['/api/console/mcp-clients', `/api/console/mcp-clients?userId=${users['owner-b']}`, `/api/console/mcp-clients?organizationId=${orgs.b}`]) {
+      const res = await probeRoute(alice, 'console/mcp-clients/index.get.ts', url)
+      expect([res.status, res.json], url).toEqual([200, []])
+    }
+    // Révoquer la connexion de B par l'identifiant de son client : rien de A à révoquer, 404.
+    for (const id of [b.mcpClientId, '..%2F..%2Fx', 'x'.repeat(200)]) {
+      const res = await probeRoute(alice, 'console/mcp-clients/[clientId].delete.ts', `/api/console/mcp-clients/${id}`, 'DELETE')
+      expect([res.status, res.json?.data?.code], id).toEqual([404, 'CONNECTION_NOT_FOUND'])
+    }
+    // Écran de consentement : une demande non signée (ou fabriquée pour le client de B) est introuvable.
+    const forged = new URLSearchParams({ client_id: b.mcpClientId, redirect_uri: 'http://127.0.0.1:53682/callback', sig: 'faux', exp: '9999999999' }).toString()
+    for (const q of [forged, '', 'client_id=x']) {
+      const res = await probeRoute(alice, 'console/mcp-consent.get.ts', `/api/console/mcp-consent?${new URLSearchParams({ oauth_query: q })}`)
+      expect([res.status, res.json?.data?.code], q).toEqual([404, 'REQUEST_NOT_FOUND'])
+    }
+    // Routes de gestion du fournisseur (clients, consentements, ressources) : 404 pour tout appelant.
+    const closed = Object.values(auth.api as Record<string, { path?: unknown; options?: { method?: unknown } }>).filter(
+      (e) => typeof e?.path === 'string' && !isOpenOAuthPath(e.path),
+    )
+    expect(closed.length).toBeGreaterThan(10)
+    for (const endpoint of closed) {
+      const path = (endpoint.path as string).replace(/:identifier/g, encodeURIComponent(`${BASE_URL}/mcp`)).replace(/:client_id/g, b.mcpClientId)
+      const declared = endpoint.options?.method
+      const method = (Array.isArray(declared) ? declared[0] : declared) === 'GET' ? 'GET' : 'POST'
+      const res = await probe(alice, method, method === 'GET' ? `${path}?client_id=${b.mcpClientId}` : path, { client_id: b.mcpClientId, update: { redirect_uris: ['https://evil.example/cb'] } })
+      // Le méta-test compare les chemins DÉCLARÉS (`:identifier`), pas le chemin concret appelé.
+      if (path !== endpoint.path) probedEndpoints.delete(path)
+      probedEndpoints.add(endpoint.path as string)
+      // 415 : point qui n'accepte qu'un corps de formulaire (`/oauth2/end-session/confirm`), refusé avant
+      // même la garde ; tout autre point fermé répond 404 (garde `isOpenOAuthPath`).
+      expect([404, 415], `${method} ${endpoint.path} : ${res.status}`).toContain(res.status)
+    }
+  })
+
   it("B est intact après toutes les tentatives de A", async () => {
     expect(await stateOfB()).toEqual(before)
   })
@@ -330,6 +397,15 @@ const ENDPOINTS_WITHOUT_ORG_RESOURCE: Record<string, string> = {
   // Webhook Stripe : signé par Stripe, sans session (billing.spec.ts).
   '/stripe/webhook': 'signature Stripe',
   '/ok': 'sonde', '/error': "page d'erreur",
+  // Serveur d'autorisation du MCP : points du PROTOCOLE OAuth, propres à une personne (consentement,
+  // jetons) ou publics (découverte, inscription dynamique bornée) ; les organisations d'un jeton sont
+  // celles dont la personne est membre ET dont l'accès des agents IA est activé (mcp-oauth.spec.ts).
+  // Les routes de gestion (clients, consentements, ressources) sont éprouvées fermées ci-dessus.
+  '/.well-known/oauth-authorization-server': 'découverte publique', '/.well-known/openid-configuration': 'découverte publique',
+  '/oauth2/authorize': 'compte (consentement)', '/oauth2/consent': 'compte (consentement)', '/oauth2/continue': 'compte (consentement)',
+  '/oauth2/token': 'jeton du client', '/oauth2/register': 'inscription dynamique bornée', '/oauth2/revoke': 'jeton du client',
+  '/oauth2/introspect': 'jeton du client', '/oauth2/userinfo': 'compte',
+  '/oauth2/public-client': 'client public (nom, logo)', '/oauth2/public-client-prelogin': 'client public (nom, logo)',
 }
 
 /** Fichiers de `server/api/**` : éprouvés ci-dessus, ou sans ressource d'organisation (raison). */
@@ -339,6 +415,10 @@ const ROUTES: Record<string, { probed: true } | { withoutOrgResource: string }> 
   // Lien à capacité : lisible sans session par le destinataire d'une invitation EN ATTENTE ; les cas
   // close, inconnue et mal formée sont éprouvés ci-dessus.
   'console/invitations/[id].get.ts': { probed: true },
+  // Serveur d'autorisation du MCP : connexions et écran de consentement de la PERSONNE de la session.
+  'console/mcp-clients/index.get.ts': { probed: true },
+  'console/mcp-clients/[clientId].delete.ts': { probed: true },
+  'console/mcp-consent.get.ts': { probed: true },
 }
 
 function routeFiles(dir: string): string[] {

@@ -139,3 +139,40 @@ export function createRmmOrgIpAllowlist(pool: Pool, schema = 'rmm'): OrgIpAllowl
     },
   }
 }
+
+/** Organisation lisible par un agent IA : la personne en est membre ET l'accès des agents IA y est activé. */
+export interface AiAccessOrganization {
+  id: string
+  name: string
+  /** Rôle de la personne dans l'organisation (`member.role`). */
+  role: string
+}
+
+/**
+ * Réglage « Accès des agents IA » par organisation (spec MCP §4.1), table `rmm.org_ai_access` des services
+ * Rust : une ligne `enabled` = accès activé ; aucune ligne = désactivé (défaut). Tant que la table n'existe
+ * pas (rmm-server pas encore migré), AUCUNE organisation n'est lisible. Une erreur de base remonte : le
+ * jeton n'est alors pas émis (échec fermé). rmm-server revérifie l'accès à chaque appel d'outil.
+ */
+export function createAiAccessReader(pool: Pool, schema = 'rmm') {
+  const table = `${checkSchema(schema)}.org_ai_access`
+  const present = presenceProbe(pool, table)
+  return {
+    /** Organisations de `userId` dont l'accès des agents IA est activé, dans l'ordre d'adhésion. */
+    async enabledOrganizations(userId: string): Promise<AiAccessOrganization[]> {
+      if (!(await present())) return []
+      const res = await pool.query<AiAccessOrganization>(
+        `select m."organizationId" as "id", o."name", m."role"
+           from "member" m
+           join "organization" o on o."id" = m."organizationId"
+           join ${table} a on a.org_id = m."organizationId" and a.enabled
+          where m."userId" = $1
+          order by m."createdAt" asc, m."organizationId" asc`,
+        [userId],
+      )
+      return res.rows
+    },
+  }
+}
+
+export type AiAccessReader = ReturnType<typeof createAiAccessReader>

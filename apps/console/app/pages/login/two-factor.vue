@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { authClient } from '~/utils/auth-client'
+// Second facteur. Pendant une autorisation OAuth du serveur MCP, la demande signée est dans l'adresse
+// (`?…&sig=…`) : le client Better Auth la joint à la vérification, et la page suit l'URL rendue.
+import { authClient, isOAuthSignatureError, oauthRedirectUrl, oauthRequestExpired } from '~/utils/auth-client'
 import { authErrorKey } from '~/utils/auth-errors'
 
 definePageMeta({ layout: 'auth' })
@@ -11,6 +13,9 @@ const trustDevice = ref(false)
 const useBackup = ref(false)
 const pending = ref(false)
 const error = ref<string | null>(null)
+// Demande d'autorisation d'un agent IA expirée (ou refusée par le fournisseur) : message dédié et lien
+// pour se connecter à la console sans elle.
+const oauthExpired = ref(oauthRequestExpired())
 
 useHead({ title: () => t('auth.twoFactor.title') })
 
@@ -19,11 +24,20 @@ async function submit() {
   pending.value = true
   try {
     const value = code.value.trim()
-    const { error: err } = useBackup.value
+    const { data, error: err } = useBackup.value
       ? await authClient.twoFactor.verifyBackupCode({ code: value, trustDevice: trustDevice.value })
       : await authClient.twoFactor.verifyTotp({ code: value.replace(/\D/g, ''), trustDevice: trustDevice.value })
     if (err) {
+      if (isOAuthSignatureError(err)) {
+        oauthExpired.value = true
+        return
+      }
       error.value = t(authErrorKey(err))
+      return
+    }
+    const next = oauthRedirectUrl(data)
+    if (next) {
+      await navigateTo(next, { external: true })
       return
     }
     const r = route.query.redirect
@@ -43,6 +57,10 @@ function toggleBackup() {
 <template>
   <BackButton to="/login" />
   <AuthHeading :title="$t('auth.twoFactor.title')" :subtitle="useBackup ? $t('auth.twoFactor.backupSubtitle') : $t('auth.twoFactor.subtitle')" />
+  <div v-if="oauthExpired" role="alert" class="flex flex-col gap-1.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="oauth-expired">
+    <span>{{ $t('mcp.login.expired') }}</span>
+    <a href="/login" class="self-start" data-test="oauth-expired-login">{{ $t('mcp.login.withoutRequest') }}</a>
+  </div>
   <form class="flex flex-col gap-7" @submit.prevent="submit">
     <input
       v-if="!useBackup"

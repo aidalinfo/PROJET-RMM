@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { authClient } from '~/utils/auth-client'
+// Connexion. Ouverte par le fournisseur OAuth du serveur MCP (`/login?…&sig=…`, agent IA sans session),
+// elle reprend l'autorisation : le client Better Auth joint la demande signée à la connexion, le serveur
+// rend l'URL suivante (écran de consentement, ou retour au client) et la page la suit.
+import { authClient, isOAuthSignatureError, oauthRedirectUrl, oauthRequestExpired, oauthSearch } from '~/utils/auth-client'
 import { authErrorKey } from '~/utils/auth-errors'
 
 definePageMeta({ layout: 'auth' })
@@ -10,6 +13,9 @@ const email = ref('')
 const password = ref('')
 const pending = ref(false)
 const error = ref<string | null>(null)
+// Demande d'autorisation d'un agent IA expirée (ou refusée par le fournisseur) : message dédié et lien
+// pour se connecter à la console sans elle.
+const oauthExpired = ref(oauthRequestExpired())
 
 useHead({ title: () => t('auth.login.title') })
 
@@ -24,14 +30,21 @@ async function submit() {
   try {
     const { data, error: err } = await authClient.signIn.email({ email: email.value.trim(), password: password.value })
     if (err) {
+      if (isOAuthSignatureError(err)) {
+        oauthExpired.value = true
+        return
+      }
       error.value = t(authErrorKey(err))
       return
     }
     if (data && 'twoFactorRedirect' in data && data.twoFactorRedirect) {
-      await navigateTo({ path: '/login/two-factor', query: { redirect: redirectTarget() } })
+      // La demande OAuth signée suit telle quelle (sa signature porte sur la chaîne brute).
+      const search = oauthSearch()
+      await navigateTo(search ? `/login/two-factor${search}` : { path: '/login/two-factor', query: { redirect: redirectTarget() } })
       return
     }
-    await navigateTo(redirectTarget())
+    const next = oauthRedirectUrl(data)
+    await navigateTo(next ?? redirectTarget(), next ? { external: true } : undefined)
   } finally {
     pending.value = false
   }
@@ -40,6 +53,10 @@ async function submit() {
 
 <template>
   <AuthHeading :title="$t('auth.login.title')" :subtitle="$t('auth.login.subtitle')" />
+  <div v-if="oauthExpired" role="alert" class="flex flex-col gap-1.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="oauth-expired">
+    <span>{{ $t('mcp.login.expired') }}</span>
+    <a href="/login" class="self-start" data-test="oauth-expired-login">{{ $t('mcp.login.withoutRequest') }}</a>
+  </div>
   <form class="flex flex-col gap-4" @submit.prevent="submit">
     <label class="flex flex-col gap-1.5">
       <span class="rmm-label">{{ $t('auth.fields.email') }}</span>

@@ -116,8 +116,9 @@ afterAll(async () => {
 })
 
 describe('tables Better Auth', () => {
-  it('la liste couvre les plugins de la console (organisation, 2FA, jwks, facturation)', () => {
-    for (const t of ['user', 'session', 'account', 'verification', 'organization', 'member', 'invitation', 'twoFactor', 'jwks', 'subscription', 'billingEvent']) {
+  it('la liste couvre les plugins de la console (organisation, 2FA, jwks, facturation, fournisseur OAuth du MCP)', () => {
+    const oauthProvider = ['oauthClient', 'oauthAccessToken', 'oauthRefreshToken', 'oauthConsent', 'oauthResource', 'oauthClientResource', 'oauthClientAssertion']
+    for (const t of ['user', 'session', 'account', 'verification', 'organization', 'member', 'invitation', 'twoFactor', 'jwks', 'subscription', 'billingEvent', ...oauthProvider]) {
       expect(tables).toContain(t)
     }
   })

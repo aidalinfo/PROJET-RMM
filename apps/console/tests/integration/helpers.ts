@@ -33,7 +33,7 @@ export class Client {
   }
 
   /** Requête vers `handler` avec les cookies et l'adresse de ce client ; `url` commence par `/api/`. */
-  async send(handler: WebHandler, method: 'GET' | 'POST', url: string, body?: unknown): Promise<{ status: number; json: any; headers: Headers }> {
+  async send(handler: WebHandler, method: 'GET' | 'POST' | 'DELETE', url: string, body?: unknown): Promise<{ status: number; json: any; headers: Headers }> {
     const headers = new Headers({ origin: BASE_URL, 'x-rmm-client-ip': this.ip })
     if (this.jar.size) headers.set('cookie', [...this.jar].map(([k, v]) => `${k}=${v}`).join('; '))
     if (body !== undefined) headers.set('content-type', 'application/json')

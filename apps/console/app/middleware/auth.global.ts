@@ -11,7 +11,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (!data && !isPublic) {
     return navigateTo({ path: '/login', query: to.fullPath !== '/' ? { redirect: to.fullPath } : {} })
   }
-  if (data && (to.path === '/login' || to.path === '/forgot-password')) {
+  // Une connexion demandée par le fournisseur OAuth (`prompt=login`, demande signée dans l'adresse) reste
+  // affichée même avec une session : elle reprend l'autorisation après la connexion.
+  if (data && (to.path === '/login' || to.path === '/forgot-password') && !('sig' in to.query)) {
     return navigateTo('/')
   }
 })

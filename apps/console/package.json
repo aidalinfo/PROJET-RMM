@@ -15,6 +15,7 @@
     "cli": "tsx server/scripts/cli.ts"
   },
   "dependencies": {
+    "@better-auth/oauth-provider": "1.7.28",
     "@better-auth/stripe": "1.7.28",
     "@iconify-json/material-symbols": "^1.2.40",
     "@nuxt/ui": "^4.13.1",

@@ -221,7 +221,8 @@
       "organization": "Général",
       "policies": "Politiques de sécurité",
       "roles": "Rôles et permissions",
-      "billing": "Facturation"
+      "billing": "Facturation",
+      "aiAgents": "Agents IA"
     },
     "profile": {
       "title": "Profil",
@@ -2070,6 +2071,79 @@
       "relay_busy": "Relais saturé : réessayez plus tard.",
       "interrupted": "Transfert interrompu à plusieurs reprises : réessayez.",
       "generic": "L’opération a échoué."
+    }
+  },
+  "mcp": {
+    "consent": {
+      "pageTitle": "Autoriser un agent IA",
+      "title": "{name} demande l'accès à votre compte",
+      "subtitle": "Un agent IA veut lire le parc avec vos droits, par le serveur MCP de la console.",
+      "client": "Application : {name}",
+      "host": "Renvoie l'accès vers : {host}",
+      "can": "Ce que l'agent pourra faire",
+      "abilities": {
+        "read": "Lire le parc : machines, inventaire, logiciels, mises à jour, journaux d'événements, scripts, exécutions et déploiements.",
+        "readOnly": "Rien modifier : l'accès est en lecture seule.",
+        "role": "Agir en votre nom, avec votre rôle dans chaque organisation ; chaque refus reste dans le journal d'audit."
+      },
+      "organizations": "Organisations lisibles",
+      "noOrganizations": "Aucune de vos organisations n'a activé l'accès des agents IA : l'agent ne pourra rien lire tant qu'un propriétaire ou un administrateur ne l'aura pas activé (Paramètres › Politiques de sécurité).",
+      "revoke": "Vous pourrez retirer cet accès à tout moment dans Paramètres › Agents IA (compte {email}).",
+      "approve": "Autoriser",
+      "deny": "Refuser",
+      "invalid": "Demande d'autorisation invalide ou expirée. Relancez la connexion depuis votre agent IA.",
+      "failed": "La décision n'a pas pu être enregistrée. Réessayez."
+    },
+    "agents": {
+      "server": {
+        "title": "Serveur MCP",
+        "description": "Branchez Claude Code, claude.ai ou tout client MCP sur le RMM. La connexion passe par votre compte et un écran de consentement.",
+        "url": "Adresse du serveur MCP"
+      },
+      "claudeCode": {
+        "title": "Claude Code",
+        "help": "Puis lancez /mcp dans Claude Code : la console s'ouvre pour la connexion et le consentement."
+      },
+      "claudeAi": {
+        "title": "claude.ai",
+        "steps": {
+          "open": "Ouvrez Paramètres › Connecteurs.",
+          "add": "Choisissez « Ajouter un connecteur personnalisé ».",
+          "url": "Collez l'adresse du serveur MCP ci-dessus.",
+          "connect": "Cliquez sur « Connecter », puis connectez-vous à la console et autorisez l'accès."
+        }
+      },
+      "access": {
+        "organizations": "Un agent ne lit que les organisations dont l'accès des agents IA est activé par un propriétaire ou un administrateur (Paramètres › Politiques de sécurité).",
+        "ipAllowlist": "La liste d'IP de l'organisation ne s'applique pas aux agents IA : ils appellent depuis les serveurs de leur éditeur.",
+        "readOnly": "L'accès est en lecture seule ; chaque jeton expire après 5 minutes et se renouvelle tant que la connexion n'est pas révoquée."
+      },
+      "connections": {
+        "title": "Mes connexions",
+        "description": "Applications que vous avez autorisées à lire le parc en votre nom.",
+        "empty": "Aucune application autorisée.",
+        "meta": "{host} · autorisée le {date}",
+        "revoke": "Révoquer",
+        "loadError": "Impossible de charger vos connexions."
+      },
+      "revoked": "Accès de {name} révoqué",
+      "revokeFailed": "La révocation a échoué. Réessayez."
+    },
+    "login": {
+      "expired": "La demande de connexion de votre agent IA a expiré. Relancez-la depuis l'agent.",
+      "withoutRequest": "Se connecter à la console sans cette demande"
+    },
+    "policy": {
+      "title": "Accès des agents IA",
+      "description": "Autorise les agents IA (Claude, ChatGPT…) branchés par les membres à lire le parc de cette organisation, en lecture seule, avec le rôle de chaque membre.",
+      "label": "Accès des agents IA",
+      "on": "Activé : les agents IA autorisés par les membres peuvent lire le parc.",
+      "off": "Désactivé : aucun agent IA ne lit cette organisation, quel que soit son jeton.",
+      "readOnly": "Seuls un propriétaire ou un administrateur de l'organisation peuvent modifier ce réglage.",
+      "link": "Brancher un agent IA (Paramètres › Agents IA)",
+      "loadError": "Impossible de lire le réglage d'accès des agents IA.",
+      "enabledToast": "Accès des agents IA activé",
+      "disabledToast": "Accès des agents IA désactivé"
     }
   }
 }

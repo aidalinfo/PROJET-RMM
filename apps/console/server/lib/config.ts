@@ -46,6 +46,13 @@ export interface ConsoleConfig {
   secret: string
   jwtIssuer: string
   jwtAudience: string
+  /** Ressource du serveur MCP (RFC 8707) : `<baseUrl>/mcp`, servie par rmm-server. */
+  mcpResource: string
+  /**
+   * Origines HTTPS acceptées comme URL de retour à l'inscription dynamique d'un client MCP, en plus de la
+   * boucle locale (`RMM_MCP_REDIRECT_ORIGINS`, séparées par des virgules).
+   */
+  mcpRedirectOrigins: string[]
   mailFrom: string
   smtp: SmtpConfig | null
   billing: BillingConfig | null
@@ -92,11 +99,43 @@ export function loadConfig(env: Env = process.env): ConsoleConfig {
     secret,
     jwtIssuer: env.RMM_JWT_ISSUER?.trim() || baseUrl,
     jwtAudience: env.RMM_JWT_AUDIENCE?.trim() || 'rmm-server',
+    mcpResource: mcpResourceUrl(baseUrl),
+    mcpRedirectOrigins: parseMcpRedirectOrigins(env.RMM_MCP_REDIRECT_ORIGINS),
     mailFrom: env.SMTP_FROM?.trim() || `RMM <no-reply@${new URL(baseUrl).hostname}>`,
     smtp,
     billing: loadBillingConfig(env),
     production: env.NODE_ENV === 'production',
   }
+}
+
+/** Ressource du serveur MCP pour une console servie à `baseUrl` (sans barre finale). */
+export function mcpResourceUrl(baseUrl: string): string {
+  return `${baseUrl.replace(/\/+$/, '')}/mcp`
+}
+
+/** Clients MCP connus par défaut : claude.ai (et son domaine claude.com), ChatGPT. */
+export const DEFAULT_MCP_REDIRECT_ORIGINS = ['https://claude.ai', 'https://claude.com', 'https://chatgpt.com'] as const
+
+/**
+ * Origines de `RMM_MCP_REDIRECT_ORIGINS` (absente : `DEFAULT_MCP_REDIRECT_ORIGINS` ; vide : aucune, la
+ * boucle locale seule). Chaque valeur doit être une origine HTTPS exacte (ni chemin, ni barre finale) :
+ * une valeur mal écrite empêche le démarrage plutôt que d'ouvrir ou de fermer en silence.
+ */
+export function parseMcpRedirectOrigins(raw: string | undefined): string[] {
+  if (raw === undefined) return [...DEFAULT_MCP_REDIRECT_ORIGINS]
+  const values = raw.split(',').map((v) => v.trim()).filter(Boolean)
+  for (const value of values) {
+    let origin: string
+    try {
+      origin = new URL(value).origin
+    } catch {
+      throw new ConfigError(`RMM_MCP_REDIRECT_ORIGINS : « ${value} » n'est pas une URL`)
+    }
+    if (origin !== value || !value.startsWith('https://')) {
+      throw new ConfigError(`RMM_MCP_REDIRECT_ORIGINS : « ${value} » doit être une origine HTTPS exacte (ex. https://claude.ai)`)
+    }
+  }
+  return [...new Set(values)]
 }
 
 /** Variables de la facturation : toutes présentes, ou aucune. */

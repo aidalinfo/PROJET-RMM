@@ -5,6 +5,7 @@ import { getRequestHeaders } from 'h3'
 
 import { createIpFilterHandler } from '../lib/ip-filter-handler'
 import { loadIpFilterConfig, organizationCheckApplies, type OrgIpAllowlist } from '../lib/ip-filter'
+import { mcpIpExemptions } from '../lib/mcp-oauth'
 import { serverAuth, serverOrgIpAllowlist } from '../utils/auth'
 
 // Routes laissées hors de la liste de l'organisation active : elles ne lisent aucune donnée de
@@ -19,11 +20,19 @@ function lazyOrgAllowlist(): OrgIpAllowlist {
 // Webhook Stripe (facturation, lot 12) : envoyé depuis les adresses de Stripe, il ne peut pas être
 // soumis à la liste d'IP de l'instance ; chaque événement est authentifié par sa signature (sans
 // facturation configurée, la route n'existe pas : 404). Même exemption dans le Caddyfile.
-const EXEMPT_PATHS = new Set(['/api/auth/stripe/webhook'])
+//
+// Serveur d'autorisation du MCP (spec MCP §4.4, décision du commanditaire du 2026-11-30) : les points
+// qu'appellent les SERVEURS des clients MCP (claude.ai, ChatGPT) — découverte, inscription, jeton,
+// révocation, JWKS — sont hors listes d'IP, de l'instance comme de l'organisation. Connexion,
+// consentement et `authorize` restent filtrés. Liste dans `mcp-oauth.ts`, même exemption dans le Caddyfile ;
+// seulement quand le MCP est servi (`RMM_MCP_RESOURCE`, comme `RMM_MCP_PUBLIC_PATHS` pour Caddy).
+const MCP = mcpIpExemptions()
+const EXEMPT_PATHS = new Set(['/api/auth/stripe/webhook', ...MCP.paths])
 
 export default createIpFilterHandler({
   config: loadIpFilterConfig(),
   exemptPaths: EXEMPT_PATHS,
+  exemptPrefixes: MCP.prefixes,
   // Listes par organisation : table `rmm.ip_allowlist_entries` des services Rust, lue dès qu'elle existe.
   orgAllowlist: lazyOrgAllowlist(),
   activeOrganization: async (event) => {
