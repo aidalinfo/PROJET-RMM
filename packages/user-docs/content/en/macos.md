@@ -1,6 +1,6 @@
 # Install on macOS
 
-Install the agent on a Mac from the console, then grant it Full Disk Access by hand. The agent is not signed by Apple yet: installation is done Mac by Mac.
+Install the agent on a Mac from the console, then grant it Full Disk Access by hand. The agent is signed with an internal certificate, but not by Apple yet: installation is done Mac by Mac.
 
 ## Prerequisites
 
@@ -9,7 +9,7 @@ Install the agent on a Mac from the console, then grant it Full Disk Access by h
 - One of the two latest major versions of macOS, on an Apple Silicon or Intel Mac.
 
 > [!WARNING]
-> The macOS agent is neither signed nor notarized. Without a Mac management tool (MDM), each Mac needs a hands-on step: removing the quarantine (the console command does it) and granting permissions by hand (step 4).
+> The macOS agent is signed with an internal certificate, without an Apple Developer ID or notarization. Without a Mac management tool (MDM), each Mac needs a hands-on step: removing the quarantine (the console command does it) and granting permissions by hand (step 4).
 
 ## Step 1: download the agent
 
@@ -47,7 +47,7 @@ Without this permission, commands and terminals started from the console get “
 3. Add the file and turn the switch on.
 
 > [!WARNING]
-> As long as the agent is not signed, this permission is tied to the file: remove it and grant it again after each agent update.
+> The agent is signed with a stable internal certificate (since version 0.1.3): this permission is kept across its updates. An older, unsigned agent loses it on each update: remove it and grant it again.
 
 ## Step 5: check
 

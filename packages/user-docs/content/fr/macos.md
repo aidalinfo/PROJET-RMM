@@ -1,6 +1,6 @@
 # Installer sur macOS
 
-Installer l’agent sur un Mac depuis la console, puis lui accorder à la main l’accès complet au disque. L’agent n’est pas encore signé par Apple : l’installation se fait poste par poste.
+Installer l’agent sur un Mac depuis la console, puis lui accorder à la main l’accès complet au disque. L’agent est signé par un certificat interne, mais pas encore par Apple : l’installation se fait poste par poste.
 
 ## Prérequis
 
@@ -9,7 +9,7 @@ Installer l’agent sur un Mac depuis la console, puis lui accorder à la main l
 - Une des deux dernières versions majeures de macOS, sur Mac Apple Silicon ou Intel.
 
 > [!WARNING]
-> L’agent macOS n’est ni signé ni notarisé. Sans outil de gestion des Mac (MDM), il faut intervenir sur chaque poste : retirer la quarantaine (la commande de la console le fait) et accorder les autorisations à la main (étape 4).
+> L’agent macOS est signé par un certificat interne, sans Developer ID ni notarisation Apple. Sans outil de gestion des Mac (MDM), il faut intervenir sur chaque poste : retirer la quarantaine (la commande de la console le fait) et accorder les autorisations à la main (étape 4).
 
 ## Étape 1 : télécharger l’agent
 
@@ -47,7 +47,7 @@ Sans cette autorisation, les commandes et le terminal lancés depuis la console 
 3. Ajoutez le fichier et activez l’interrupteur.
 
 > [!WARNING]
-> Tant que l’agent n’est pas signé, cette autorisation est liée au fichier : elle est à retirer et à redonner après chaque mise à jour de l’agent.
+> L’agent est signé par un certificat interne stable (depuis la version 0.1.3) : cette autorisation reste acquise après ses mises à jour. Un agent plus ancien, non signé, la perd à chaque mise à jour : il faut alors la retirer et la redonner.
 
 ## Étape 5 : vérifier
 
