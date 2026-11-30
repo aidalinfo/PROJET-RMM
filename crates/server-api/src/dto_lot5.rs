@@ -222,6 +222,24 @@ pub struct NewPackageVersionDto {
     pub winget_source: Option<String>,
 }
 
+/// Correction d'une version : tous les champs sont remplacés (un champ absent est vidé). Le type ne
+/// change pas, ni le fichier déposé. Refusée (`409`) tant qu'un déploiement actif l'utilise.
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct PackageVersionUpdateDto {
+    pub version: String,
+    /// Arguments de l'installeur (EXE silencieux : par exemple `/S`).
+    #[serde(default)]
+    pub install_args: Vec<String>,
+    /// Vide : 0 et 3010.
+    #[serde(default)]
+    pub success_exit_codes: Vec<i32>,
+    /// Délai d'installation en secondes (3600 par défaut).
+    pub timeout_secs: Option<u32>,
+    pub winget_id: Option<String>,
+    pub winget_version: Option<String>,
+    pub winget_source: Option<String>,
+}
+
 /// Dépôt du fichier d'une version.
 #[derive(Debug, Clone, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]

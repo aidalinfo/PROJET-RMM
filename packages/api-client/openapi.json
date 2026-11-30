@@ -4135,6 +4135,76 @@
           }
         }
       },
+      "put": {
+        "tags": [
+          "packages"
+        ],
+        "summary": "Corrige une version encore au dépôt : arguments, codes de succès, délai, libellé, identifiant\nwinget (audité). Type et fichier inchangés. Refusé (`409`) tant qu'un déploiement actif\nl'utilise.",
+        "operationId": "update_package_version",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackageVersionUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageVersionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "tags": [
           "packages"
@@ -8451,6 +8521,60 @@
               "null"
             ],
             "description": "Source winget précisée (ex. `msstore`) ; absente : l'agent passe `--source winget`."
+          },
+          "winget_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PackageVersionUpdateDto": {
+        "type": "object",
+        "description": "Correction d'une version : tous les champs sont remplacés (un champ absent est vidé). Le type ne\nchange pas, ni le fichier déposé. Refusée (`409`) tant qu'un déploiement actif l'utilise.",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "install_args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments de l'installeur (EXE silencieux : par exemple `/S`)."
+          },
+          "success_exit_codes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Vide : 0 et 3010."
+          },
+          "timeout_secs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Délai d'installation en secondes (3600 par défaut).",
+            "minimum": 0
+          },
+          "version": {
+            "type": "string"
+          },
+          "winget_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "winget_source": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "winget_version": {
             "type": [

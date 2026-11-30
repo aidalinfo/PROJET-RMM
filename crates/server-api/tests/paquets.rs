@@ -634,3 +634,132 @@ async fn lot_9_deb_et_rpm_vont_aux_machines_linux_compatibles_seulement() {
         .await
         .expect(StatusCode::CONFLICT);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_version_se_corrige_sauf_pendant_un_deploiement_actif() {
+    let app = app().await;
+    let fleet = fleet(&app, "PC-CORRECTION").await;
+    let token = app.token(&fleet.org, &random_user(), "technician");
+    let (_, version_id) = msi_version(&app, &token, "Éditeur").await;
+    let uri = format!("/package-versions/{version_id}");
+
+    // Libellé, arguments, codes et délai remplacés ; type inchangé.
+    let fixed = app
+        .call(
+            Method::PUT,
+            &uri,
+            &token,
+            Some(json!({
+                "version": " 1.0.1 ",
+                "install_args": ["ALLUSERS=1", "REBOOT=ReallySuppress"],
+                "success_exit_codes": [0, 1641],
+                "timeout_secs": 900
+            })),
+        )
+        .await;
+    fixed.expect(StatusCode::OK);
+    let body = fixed.json();
+    assert_eq!(body["version"], "1.0.1");
+    assert_eq!(body["kind"], "msi");
+    assert_eq!(
+        body["install_args"],
+        json!(["ALLUSERS=1", "REBOOT=ReallySuppress"])
+    );
+    assert_eq!(body["success_exit_codes"], json!([0, 1641]));
+    assert_eq!(body["timeout_secs"], 900);
+    // Codes vides : 0 et 3010, comme à la création.
+    let defaults = app
+        .call(
+            Method::PUT,
+            &uri,
+            &token,
+            Some(json!({ "version": "1.0.1" })),
+        )
+        .await;
+    defaults.expect(StatusCode::OK);
+    assert_eq!(defaults.json()["success_exit_codes"], json!([0, 3010]));
+    assert_eq!(defaults.json()["install_args"], json!([]));
+
+    // Mêmes règles qu'à la création : pas d'identifiant winget sur un MSI, libellé requis.
+    app.call(
+        Method::PUT,
+        &uri,
+        &token,
+        Some(json!({ "version": "1.0.1", "winget_id": "7zip.7zip" })),
+    )
+    .await
+    .expect(StatusCode::BAD_REQUEST);
+    app.call(Method::PUT, &uri, &token, Some(json!({ "version": "  " })))
+        .await
+        .expect(StatusCode::BAD_REQUEST);
+
+    // Un lecteur ne corrige rien.
+    let viewer = app.token(&fleet.org, &random_user(), "viewer");
+    app.call(Method::PUT, &uri, &viewer, Some(json!({ "version": "9" })))
+        .await
+        .expect(StatusCode::FORBIDDEN);
+
+    // Pendant un déploiement actif : refusé, l'installation ne change pas en route.
+    app.call_raw(
+        Method::PUT,
+        &format!("{uri}/file?file_name=editeur.msi"),
+        &token,
+        vec![3; 1_000],
+    )
+    .await
+    .expect(StatusCode::OK);
+    let created = app
+        .post(
+            "/deployments",
+            &token,
+            json!({
+                "name": "Éditeur partout",
+                "package_version_id": version_id,
+                "group_id": fleet.group.id,
+                "max_concurrency": 5
+            }),
+        )
+        .await;
+    created.expect(StatusCode::CREATED);
+    let deployment_id = created.json()["id"].as_str().expect("id").to_owned();
+    let busy = app
+        .call(
+            Method::PUT,
+            &uri,
+            &token,
+            Some(json!({ "version": "1.0.2", "install_args": ["/pirate"] })),
+        )
+        .await;
+    busy.expect(StatusCode::CONFLICT);
+    app.post(
+        &format!("/deployments/{deployment_id}/cancel"),
+        &token,
+        json!({}),
+    )
+    .await
+    .expect(StatusCode::OK);
+    let after = app
+        .call(
+            Method::PUT,
+            &uri,
+            &token,
+            Some(json!({ "version": "1.0.2", "install_args": ["ALLUSERS=1"] })),
+        )
+        .await;
+    after.expect(StatusCode::OK);
+    assert_eq!(after.json()["ready"], true, "le fichier reste");
+
+    // Retirée : introuvable.
+    app.call(Method::DELETE, &uri, &token, None)
+        .await
+        .expect(StatusCode::NO_CONTENT);
+    app.call(
+        Method::PUT,
+        &uri,
+        &token,
+        Some(json!({ "version": "1.0.3" })),
+    )
+    .await
+    .expect(StatusCode::NOT_FOUND);
+}

@@ -10,7 +10,7 @@ use axum::body::Body;
 use axum::http::StatusCode;
 use futures_util::StreamExt;
 use rmm_server_core::repo::packages::{
-    NewPackage, NewPackageVersion, PackageUpdate, clean_file_name,
+    NewPackage, NewPackageVersion, PackageUpdate, PackageVersionUpdate, clean_file_name,
 };
 use rmm_server_core::store::{StoreError, sha256_hex};
 use rmm_server_core::{PackageId, PackageVersionId};
@@ -21,6 +21,7 @@ use crate::dto::page_request;
 use crate::dto_lot5::{
     NewPackageDto, NewPackageVersionDto, PackageDetailDto, PackageDto, PackageFileBody,
     PackageFileQuery, PackageListQuery, PackagePageDto, PackagePatchDto, PackageVersionDto,
+    PackageVersionUpdateDto,
 };
 use crate::error::{ApiError, ErrorBody};
 use crate::state::ApiState;
@@ -237,6 +238,47 @@ pub(crate) async fn get_package_version(
     let version = state
         .db()
         .get_package_version(&ctx.scope, PackageVersionId(id))
+        .await?;
+    Ok(Json(version.into()))
+}
+
+/// Corrige une version encore au dépôt : arguments, codes de succès, délai, libellé, identifiant
+/// winget (audité). Type et fichier inchangés. Refusé (`409`) tant qu'un déploiement actif
+/// l'utilise.
+#[utoipa::path(
+    put,
+    path = "/package-versions/{id}",
+    tag = "packages",
+    params(("id" = Uuid, Path)),
+    request_body = PackageVersionUpdateDto,
+    responses(
+        (status = 200, body = PackageVersionDto),
+        (status = 400, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+        (status = 409, body = ErrorBody)
+    )
+)]
+pub(crate) async fn update_package_version(
+    Need(ctx, _): Need<need::ManagePackages>,
+    state: State,
+    ApiPath(id): ApiPath<Uuid>,
+    ApiJson(body): ApiJson<PackageVersionUpdateDto>,
+) -> Result<Json<PackageVersionDto>, ApiError> {
+    let version = state
+        .db()
+        .update_package_version(
+            &ctx.scope,
+            PackageVersionId(id),
+            PackageVersionUpdate {
+                version: body.version,
+                install_args: body.install_args,
+                success_exit_codes: body.success_exit_codes,
+                timeout_secs: body.timeout_secs,
+                winget_id: body.winget_id,
+                winget_version: body.winget_version,
+                winget_source: body.winget_source,
+            },
+        )
         .await?;
     Ok(Json(version.into()))
 }

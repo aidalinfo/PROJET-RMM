@@ -323,6 +323,12 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
         Some(ViewMachines),
     ),
     (
+        "PUT",
+        "/package-versions/{id}",
+        "/package-versions/{id}",
+        Some(ManagePackages),
+    ),
+    (
         "DELETE",
         "/package-versions/{id}",
         "/package-versions/{id}",
@@ -513,6 +519,7 @@ fn body_for(method: &str, template: &str) -> Option<Value> {
             "kind": "winget",
             "winget_id": "7zip.7zip"
         })),
+        ("PUT", "/package-versions/{id}") => Some(json!({ "version": "2.0" })),
         ("POST", "/maintenance-windows") => Some(json!({
             "name": unique,
             "timezone": "Europe/Paris",

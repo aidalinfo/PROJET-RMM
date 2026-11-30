@@ -1,4 +1,5 @@
-// Dépôt de paquets (lots 5 et 9) : création de chaque type (MSI, EXE silencieux, winget, .deb, .rpm), dépôt du fichier
+// Dépôt de paquets (lots 5 et 9) : création en assistant (étapes paquet, type, paramètres, fichier) de
+// chaque type (MSI, EXE silencieux, winget, .deb, .rpm), correction d'une version et du paquet, dépôt du fichier
 // avec progression puis taille et SHA-256 rendues par le serveur, refus 413 et 409 traduits, retrait
 // (critère 6 : l'historique est gardé ; 409 si un déploiement actif s'en sert), fenêtres de
 // maintenance avec fuseau horaire explicite, actions masquées sans `manage_packages`.
@@ -71,6 +72,16 @@ async function pickFile(w: Awaited<ReturnType<typeof mount>>, file: File) {
   await input.trigger('change')
 }
 
+/** Assistant de création : nom (étape 1), type (étape 2), jusqu'aux paramètres (étape 3). */
+async function toSettings(w: Awaited<ReturnType<typeof mount>>, name: string, kind = 'msi') {
+  await w.get('[data-test="name"]').setValue(name)
+  await w.get('form').trigger('submit')
+  await waitFor(() => w.find(`[data-kind="${kind}"]`).exists())
+  await w.get(`[data-kind="${kind}"]`).trigger('click')
+  await w.get('form').trigger('submit')
+  await waitFor(() => w.find('[data-test="version"]').exists())
+}
+
 function creationApi() {
   return createFakeClient({
     'POST /packages': (opts) => ok(pkg({ name: (opts.body as { name: string }).name }), 201),
@@ -99,11 +110,13 @@ describe('Création d’un paquet', () => {
       return pending.promise
     }
     const w = await mount(NewPackagePage, { route: '/packages/new' })
-    await w.get('[data-test="name"]').setValue('7-Zip')
+    await toSettings(w, '7-Zip')
     await w.get('[data-test="version"]').setValue('24.08')
     await w.get('[data-test="args"]').setValue('ALLUSERS=1')
     await w.get('form').trigger('submit')
     await waitFor(() => w.find('[data-test="upload-step"]').exists())
+    expect(w.get('[data-step="3"]').attributes('data-state')).toBe('current')
+    expect(w.get('[data-step="0"]').attributes('disabled')).toBeDefined()
     expect(fake.callsTo('POST', '/packages')[0]?.options.body).toEqual({ name: '7-Zip', description: '' })
     expect(fake.callsTo('POST', '/packages/{id}/versions')[0]?.options).toMatchObject({ params: { path: { id: PKG } }, body: { kind: 'msi', version: '24.08', install_args: ['ALLUSERS=1'] } })
 
@@ -128,7 +141,7 @@ describe('Création d’un paquet', () => {
     h.client = creationApi().client
     h.uploader = async () => ({ ok: false, status, code })
     const w = await mount(NewPackagePage, { route: '/packages/new' })
-    await w.get('[data-test="name"]').setValue('7-Zip')
+    await toSettings(w, '7-Zip')
     await w.get('[data-test="version"]').setValue('24.08')
     await w.get('form').trigger('submit')
     await waitFor(() => w.find('[data-test="file-input"]').exists())
@@ -143,8 +156,7 @@ describe('Création d’un paquet', () => {
     const fake = creationApi()
     h.client = fake.client
     const w = await mount(NewPackagePage, { route: '/packages/new' })
-    await w.get('[data-kind="exe"]').trigger('click')
-    await w.get('[data-test="name"]').setValue('Notepad++')
+    await toSettings(w, 'Notepad++', 'exe')
     await w.get('[data-test="version"]').setValue('8.7')
     await w.get('form').trigger('submit')
     await waitFor(() => w.text().includes('Un EXE doit recevoir ses arguments silencieux.'))
@@ -160,9 +172,9 @@ describe('Création d’un paquet', () => {
     const fake = creationApi()
     h.client = fake.client
     const w = await mount(NewPackagePage, { route: '/packages/new' })
-    await w.get('[data-kind="winget"]').trigger('click')
+    await toSettings(w, '7-Zip', 'winget')
     expect(w.find('[data-test="args"]').exists()).toBe(false)
-    await w.get('[data-test="name"]').setValue('7-Zip')
+    expect(w.findAll('[data-test="stepper"] li')).toHaveLength(3)
     await w.get('[data-test="version"]').setValue('24.08')
     await w.get('[data-test="winget-id"]').setValue('7zip.7zip')
     await w.get('[data-test="winget-source"]').setValue('msstore')
@@ -180,8 +192,7 @@ describe('Création d’un paquet', () => {
     const fake = creationApi()
     h.client = fake.client
     const w = await mount(NewPackagePage, { route: '/packages/new' })
-    await w.get('[data-kind="winget"]').trigger('click')
-    await w.get('[data-test="name"]').setValue('WhatsApp')
+    await toSettings(w, 'WhatsApp', 'winget')
     await w.get('[data-test="version"]').setValue('2.24')
     await w.get('[data-test="winget-id"]').setValue('9NBLGGH4NNS1')
     await w.get('form').trigger('submit')
@@ -207,10 +218,14 @@ describe('Création d’un paquet', () => {
       return { ok: true, version: version(V_MSI, kind, { ready: true, sha256: SHA, size_bytes: 2000, file_name: file.name }) as never }
     }
     const w = await mount(NewPackagePage, { route: '/packages/new' })
+    await w.get('[data-test="name"]').setValue('Agent de sauvegarde')
+    await w.get('form').trigger('submit')
+    await waitFor(() => w.find(`[data-kind="${kind}"]`).exists())
     await w.get(`[data-kind="${kind}"]`).trigger('click')
     expect(w.get(`[data-kind="${kind}"]`).attributes('aria-checked')).toBe('true')
+    await w.get('form').trigger('submit')
+    await waitFor(() => w.find('[data-test="version"]').exists())
     expect(w.get('[data-test="args-help"]').text()).toContain(help)
-    await w.get('[data-test="name"]').setValue('Agent de sauvegarde')
     await w.get('[data-test="version"]').setValue('2.1-1')
     await w.get('form').trigger('submit')
     await waitFor(() => w.find('[data-test="file-input"]').exists())
@@ -223,6 +238,31 @@ describe('Création d’un paquet', () => {
     await waitFor(() => w.find('[data-test="upload-done"]').exists())
     expect(calls).toEqual([fileName])
     expect(w.get('[data-test="upload-sha"]').text()).toBe(SHA)
+  })
+
+  it('assistant : nom exigé avant de passer, retour en arrière sans perdre la saisie', async () => {
+    const fake = creationApi()
+    h.client = fake.client
+    const w = await mount(NewPackagePage, { route: '/packages/new' })
+    expect(w.get('[data-step="0"]').attributes('data-state')).toBe('current')
+    await w.get('form').trigger('submit')
+    await waitFor(() => w.text().includes('Donnez un nom au paquet.'))
+    expect(w.find('[data-kind="msi"]').exists()).toBe(false)
+
+    await toSettings(w, 'Notepad++', 'exe')
+    await w.get('[data-test="version"]').setValue('8.7')
+    // Retour au type par le bouton, puis au paquet par l'étape 1 du fil.
+    await w.get('[data-test="previous"]').trigger('click')
+    await waitFor(() => w.find('[data-kind="exe"]').exists())
+    expect(w.get('[data-kind="exe"]').attributes('aria-checked')).toBe('true')
+    await w.get('[data-step="0"]').trigger('click')
+    await waitFor(() => w.find('[data-test="name"]').exists())
+    expect((w.get('[data-test="name"]').element as HTMLInputElement).value).toBe('Notepad++')
+    // Les étapes franchies se rouvrent d'un clic : les paramètres saisis sont toujours là.
+    await w.get('[data-step="2"]').trigger('click')
+    await waitFor(() => w.find('[data-test="version"]').exists())
+    expect((w.get('[data-test="version"]').element as HTMLInputElement).value).toBe('8.7')
+    expect(fake.callsTo('POST', '/packages')).toHaveLength(0)
   })
 
   it('sans manage_packages : formulaire refusé, bouton « Nouveau paquet » masqué', async () => {
@@ -238,11 +278,12 @@ describe('Création d’un paquet', () => {
 })
 
 describe('Détail d’un paquet', () => {
-  function detailApi(retire: () => ReturnType<typeof ok>) {
+  function detailApi(retire: () => ReturnType<typeof ok>, extra: Parameters<typeof createFakeClient>[0] = {}) {
     return createFakeClient({
       'GET /packages/{id}': () => ok({ package: pkg(), versions: [version(V_READY, 'msi', { ready: true, sha256: SHA, size_bytes: 2048, file_name: '7z.msi' }), version(V_MSI, 'exe', { version: '24.09', created_at: '2026-11-21T10:00:00Z', install_args: ['/S'] })] }),
       'DELETE /packages/{id}': retire,
       'DELETE /package-versions/{id}': () => ok(undefined, 204),
+      ...extra,
     })
   }
 
@@ -270,12 +311,62 @@ describe('Détail d’un paquet', () => {
     expect(dialogOf('[data-test="history-kept"]').querySelector('[role="alert"]')?.textContent).toContain('Un déploiement actif utilise ce paquet')
   })
 
+  it('correction d’une version : saisie préremplie, type gardé, version mise à jour', async () => {
+    const fake = detailApi(() => ok(undefined, 204), {
+      'PUT /package-versions/{id}': (opts) => ok(version(V_MSI, 'exe', { ...(opts.body as object) })),
+    })
+    h.client = fake.client
+    const w = await mount(PackagePage, { route: `/packages/${PKG}` })
+    await waitFor(() => w.find(`[data-version="${V_MSI}"] [data-test="edit-version"]`).exists())
+    await w.get(`[data-version="${V_MSI}"] [data-test="edit-version"]`).trigger('click')
+    await waitFor(() => !!document.body.querySelector('[role="dialog"] [data-test="args"]'))
+    const dialog = dialogOf('[data-test="args"]')
+    expect(dialog.querySelector('[data-kind]')).toBeNull()
+    expect((dialog.querySelector('[data-test="args"]') as HTMLTextAreaElement).value).toBe('/S')
+    expect((dialog.querySelector('[data-test="version"]') as HTMLInputElement).value).toBe('24.09')
+    setBodyValue('[role="dialog"] [data-test="args"]', '/S\n/D=C:\\Outils')
+    buttonIn(dialog, 'Enregistrer').click()
+    await waitFor(() => fake.callsTo('PUT', '/package-versions/{id}').length === 1)
+    const call = fake.callsTo('PUT', '/package-versions/{id}')[0]?.options as { params: unknown; body: Record<string, unknown> }
+    expect(call.params).toEqual({ path: { id: V_MSI } })
+    expect(call.body).toMatchObject({ version: '24.09', install_args: ['/S', '/D=C:\\Outils'], success_exit_codes: [0, 3010], timeout_secs: 3600 })
+    expect('kind' in call.body).toBe(false)
+    await waitFor(() => w.get(`[data-version="${V_MSI}"]`).text().includes('/S /D=C:\\Outils'))
+  })
+
+  it('correction refusée (409, déploiement actif) : message traduit, boîte gardée ouverte', async () => {
+    h.client = detailApi(() => ok(undefined, 204), { 'PUT /package-versions/{id}': () => fail(409, 'conflict') }).client
+    const w = await mount(PackagePage, { route: `/packages/${PKG}` })
+    await waitFor(() => w.find(`[data-version="${V_READY}"] [data-test="edit-version"]`).exists())
+    await w.get(`[data-version="${V_READY}"] [data-test="edit-version"]`).trigger('click')
+    await waitFor(() => !!document.body.querySelector('[role="dialog"] [data-test="version"]'))
+    buttonIn(dialogOf('[data-test="version"]'), 'Enregistrer').click()
+    await waitFor(() => !!dialogOf('[data-test="version"]').querySelector('[role="alert"]'))
+    expect(dialogOf('[data-test="version"]').querySelector('[role="alert"]')?.textContent).toContain('avant de la modifier')
+  })
+
+  it('modification du paquet : nom et description envoyés, en-tête mis à jour', async () => {
+    const fake = detailApi(() => ok(undefined, 204), {
+      'PATCH /packages/{id}': (opts) => ok(pkg(opts.body as Record<string, unknown>)),
+    })
+    h.client = fake.client
+    const w = await mount(PackagePage, { route: `/packages/${PKG}` })
+    await waitFor(() => w.find('[data-test="edit-package"]').exists())
+    await w.get('[data-test="edit-package"]').trigger('click')
+    await waitFor(() => !!document.body.querySelector('[data-test="edit-package-name"]'))
+    setBodyValue('[data-test="edit-package-name"]', ' 7-Zip x64 ')
+    buttonIn(dialogOf('[data-test="edit-package-name"]'), 'Enregistrer').click()
+    await waitFor(() => fake.callsTo('PATCH', '/packages/{id}').length === 1)
+    expect(fake.callsTo('PATCH', '/packages/{id}')[0]?.options.body).toEqual({ name: '7-Zip x64', description: 'Archiveur' })
+    await waitFor(() => w.get('[data-test="package-name"]').text() === '7-Zip x64')
+  })
+
   it('sans manage_packages : ni ajout, ni retrait, ni dépôt', async () => {
     h.capabilities.value = ['view_machines']
     h.client = detailApi(() => ok(undefined, 204)).client
     const w = await mount(PackagePage, { route: `/packages/${PKG}` })
     await waitFor(() => w.find('[data-test="package-name"]').exists())
-    for (const sel of ['add-version', 'retire-package', 'retire-version', 'file-upload', 'deploy-version']) {
+    for (const sel of ['add-version', 'edit-package', 'edit-version', 'retire-package', 'retire-version', 'file-upload', 'deploy-version']) {
       expect(w.find(`[data-test="${sel}"]`).exists()).toBe(false)
     }
   })

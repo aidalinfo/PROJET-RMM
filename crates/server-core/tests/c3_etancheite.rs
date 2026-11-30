@@ -36,7 +36,9 @@ use rmm_server_core::repo::machines::{MachineFilter, MachineStatus};
 use rmm_server_core::repo::maintenance::{
     MaintenanceWindowUpdate, NewMaintenanceWindow, WindowRule,
 };
-use rmm_server_core::repo::packages::{NewPackage, NewPackageVersion, PackageKind, PackageUpdate};
+use rmm_server_core::repo::packages::{
+    NewPackage, NewPackageVersion, PackageKind, PackageUpdate, PackageVersionUpdate,
+};
 use rmm_server_core::repo::scripts::{NewScript, ScriptUpdate};
 use rmm_server_core::store::StoredFile;
 use rmm_server_core::{
@@ -1114,6 +1116,23 @@ async fn lot5_a_reaches_nothing_of_b(
         )
         .await,
         "attach_package_file",
+    );
+    assert_not_found(
+        db.update_package_version(
+            a,
+            b.version,
+            PackageVersionUpdate {
+                version: "6.6.6".into(),
+                install_args: vec!["/pirate".into()],
+                success_exit_codes: Vec::new(),
+                timeout_secs: None,
+                winget_id: None,
+                winget_version: None,
+                winget_source: None,
+            },
+        )
+        .await,
+        "update_package_version",
     );
     assert_not_found(
         db.retire_package_version(a, b.version).await,

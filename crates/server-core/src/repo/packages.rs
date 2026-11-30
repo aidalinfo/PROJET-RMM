@@ -183,6 +183,20 @@ pub struct NewPackageVersion {
     pub winget_source: Option<String>,
 }
 
+/// Correction d'une version (arguments, codes de succès, délai, libellé, identifiant winget) : tous
+/// les champs sont remplacés. Le type ne change pas : un autre type, c'est une autre version.
+#[derive(Debug, Clone)]
+pub struct PackageVersionUpdate {
+    pub version: String,
+    pub install_args: Vec<String>,
+    /// Vide : 0 et 3010 (succès, redémarrage requis).
+    pub success_exit_codes: Vec<i32>,
+    pub timeout_secs: Option<u32>,
+    pub winget_id: Option<String>,
+    pub winget_version: Option<String>,
+    pub winget_source: Option<String>,
+}
+
 #[derive(sqlx::FromRow)]
 struct PackageRow {
     id: Uuid,
@@ -610,6 +624,81 @@ impl Database {
                 .target("package_version", version.id)
                 .details(json!({
                     "package_id": package,
+                    "version": version.version,
+                    "kind": version.kind.as_str(),
+                    "winget_id": version.winget_id,
+                    "winget_source": version.winget_source,
+                })),
+        )
+        .await?;
+        Ok(version)
+    }
+
+    /// Corrige une version encore au dépôt (mêmes règles qu'à la création ; type et fichier
+    /// inchangés). Refusé tant qu'un déploiement actif l'utilise : le planificateur lit arguments et
+    /// codes de succès à chaque envoi, une installation en cours ne doit pas changer en route.
+    pub async fn update_package_version(
+        &self,
+        scope: &OrgScope,
+        id: PackageVersionId,
+        update: PackageVersionUpdate,
+    ) -> Result<PackageVersion> {
+        let mut tx = self.begin_write(scope).await?;
+        let kind: Option<String> = sqlx::query_scalar(
+            "SELECT kind FROM rmm.package_versions WHERE organization_id = $1 AND id = $2 \
+             AND retired_at IS NULL FOR UPDATE",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(id.0)
+        .fetch_optional(tx.conn())
+        .await?;
+        let kind = PackageKind::parse(&kind.ok_or(Error::NotFound)?)?;
+        let request = check_version_request(&NewPackageVersion {
+            version: update.version,
+            kind,
+            install_args: update.install_args,
+            success_exit_codes: update.success_exit_codes,
+            timeout_secs: update.timeout_secs,
+            winget_id: update.winget_id,
+            winget_version: update.winget_version,
+            winget_source: update.winget_source,
+        })?;
+        let active: Option<i32> = sqlx::query_scalar(
+            "SELECT 1 FROM rmm.deployments WHERE organization_id = $1 \
+             AND package_version_id = $2 AND status IN ('scheduled', 'running') LIMIT 1",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(id.0)
+        .fetch_optional(tx.conn())
+        .await?;
+        if active.is_some() {
+            return Err(Error::Conflict(
+                "un déploiement actif utilise cette version : annulez-le d'abord",
+            ));
+        }
+        let row: VersionRow = sqlx::query_as(&format!(
+            "UPDATE rmm.package_versions SET version = $3, install_args = $4, \
+             success_exit_codes = $5, timeout_secs = $6, winget_id = $7, winget_version = $8, \
+             winget_source = $9 WHERE organization_id = $1 AND id = $2 \
+             RETURNING {VERSION_COLUMNS}"
+        ))
+        .bind(scope.org_id().as_str())
+        .bind(id.0)
+        .bind(&request.version)
+        .bind(&request.install_args)
+        .bind(&request.success_exit_codes)
+        .bind(i32::try_from(request.timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS)).unwrap_or(1))
+        .bind(request.winget_id.as_deref())
+        .bind(request.winget_version.as_deref())
+        .bind(request.winget_source.as_deref())
+        .fetch_one(tx.conn())
+        .await?;
+        let version = PackageVersion::try_from(row)?;
+        tx.commit(
+            AuditEvent::new("package_version.update")
+                .target("package_version", version.id)
+                .details(json!({
+                    "package_id": version.package_id,
                     "version": version.version,
                     "kind": version.kind.as_str(),
                     "winget_id": version.winget_id,

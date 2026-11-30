@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // Détail d'un paquet : versions (fichier, taille, empreinte SHA-256 calculée par le serveur, ou
-// identifiant winget), dépôt du fichier d'une version MSI ou EXE, ajout et retrait de versions, retrait
-// du paquet. Retirer est une suppression logique (lot 5 critère 6) : l'historique des déploiements garde
+// identifiant winget), dépôt du fichier d'une version MSI ou EXE, ajout, correction et retrait de
+// versions, modification et retrait du paquet. Corriger une version (arguments, codes, délai, libellé)
+// garde son type et son fichier ; le serveur refuse (409) tant qu'un déploiement actif s'en sert. Retirer est une suppression logique (lot 5 critère 6) : l'historique des déploiements garde
 // nom, version et empreinte ; le serveur refuse (409) tant qu'un déploiement actif s'en sert.
 import type { Schemas } from '@rmm/api-client'
 
 import { apiErrorKey } from '~/utils/api-errors'
 import { formatBytes, formatDateTime } from '~/utils/parc-format'
-import { deploymentLink, emptyVersionDraft, inUseErrorKey, needsFile, versionBody, versionProblems, type VersionDraft } from '~/utils/packages'
+import { deploymentLink, draftFromVersion, emptyVersionDraft, inUseErrorKey, needsFile, versionBody, versionProblems, versionUpdateBody, type VersionDraft } from '~/utils/packages'
 
 const { t, locale } = useI18n()
 const api = useRmmClient()
@@ -79,6 +80,76 @@ async function addVersion() {
   }
 }
 
+// Correction d'une version.
+const editTarget = ref<Schemas['PackageVersionDto'] | null>(null)
+const editOpen = computed({ get: () => editTarget.value !== null, set: (v) => { if (!v) editTarget.value = null } })
+const editDraft = ref<VersionDraft>(emptyVersionDraft('msi'))
+const editProblems = ref(false)
+const editPending = ref(false)
+const editError = ref<string | null>(null)
+function openEdit(version: Schemas['PackageVersionDto']) {
+  editDraft.value = draftFromVersion(version)
+  editProblems.value = false
+  editError.value = null
+  editTarget.value = version
+}
+async function saveVersion() {
+  const target = editTarget.value
+  editProblems.value = true
+  if (!target || versionProblems(editDraft.value).length || editPending.value) return
+  editPending.value = true
+  editError.value = null
+  try {
+    const { data, error } = await api.PUT('/package-versions/{id}', { params: { path: { id: target.id } }, body: versionUpdateBody(editDraft.value) })
+    if (error || !data) {
+      editError.value = t(inUseErrorKey(error, 'packages.edit.inUseVersion'))
+      return
+    }
+    versions.value = versions.value.map((v) => (v.id === data.id ? data : v))
+    editTarget.value = null
+    toast.add({ title: t('packages.edit.versionSaved', { version: data.version }), icon: 'i-material-symbols-check-circle-outline-rounded' })
+  } catch (e) {
+    editError.value = t(apiErrorKey(e))
+  } finally {
+    editPending.value = false
+  }
+}
+
+// Modification du paquet (nom, description).
+const packageEditOpen = ref(false)
+const packageName = ref('')
+const packageDescription = ref('')
+const packageProblems = ref(false)
+const packagePending = ref(false)
+const packageError = ref<string | null>(null)
+function openPackageEdit() {
+  packageName.value = pkg.value?.name ?? ''
+  packageDescription.value = pkg.value?.description ?? ''
+  packageProblems.value = false
+  packageError.value = null
+  packageEditOpen.value = true
+}
+async function savePackage() {
+  packageProblems.value = true
+  if (!pkg.value || !packageName.value.trim() || packagePending.value) return
+  packagePending.value = true
+  packageError.value = null
+  try {
+    const { data, error } = await api.PATCH('/packages/{id}', { params: { path: { id: pkg.value.id } }, body: { name: packageName.value.trim(), description: packageDescription.value.trim() } })
+    if (error || !data) {
+      packageError.value = t(apiErrorKey(error))
+      return
+    }
+    pkg.value = data
+    packageEditOpen.value = false
+    toast.add({ title: t('packages.edit.packageSaved', { name: data.name }), icon: 'i-material-symbols-check-circle-outline-rounded' })
+  } catch (e) {
+    packageError.value = t(apiErrorKey(e))
+  } finally {
+    packagePending.value = false
+  }
+}
+
 function onUploaded(version: Schemas['PackageVersionDto']) {
   versions.value = versions.value.map((v) => (v.id === version.id ? version : v))
 }
@@ -135,6 +206,7 @@ async function retire() {
           <span class="text-xs text-(--text-3)">{{ $t('packages.detail.createdAt', { date: formatDateTime(pkg.created_at, locale) }) }}</span>
         </div>
         <div v-if="manage" class="flex gap-2.5 flex-wrap">
+          <button type="button" class="rmm-btn" data-test="edit-package" @click="openPackageEdit"><RmmIcon name="edit" :size="18" />{{ $t('packages.edit.package') }}</button>
           <button type="button" class="rmm-btn" data-test="add-version" @click="openAdd"><RmmIcon name="add" :size="18" />{{ $t('packages.detail.addVersion') }}</button>
           <button type="button" class="rmm-btn rmm-btn--danger" data-test="retire-package" @click="askRetire({ kind: 'package' })"><RmmIcon name="delete" :size="18" />{{ $t('packages.retire.package') }}</button>
         </div>
@@ -160,6 +232,7 @@ async function retire() {
             <NuxtLink v-if="v.ready && can('manage_packages')" :to="deploymentLink([], { versionId: v.id })" class="rmm-btn rmm-btn--primary h-8! no-underline hover:no-underline" data-test="deploy-version">
               <RmmIcon name="play-arrow" :size="18" />{{ $t('packages.detail.deploy') }}
             </NuxtLink>
+            <button v-if="manage && !v.retired_at" type="button" class="rmm-btn h-8!" data-test="edit-version" @click="openEdit(v)"><RmmIcon name="edit" :size="16" />{{ $t('packages.edit.version') }}</button>
             <button v-if="manage && !v.retired_at" type="button" class="rmm-btn h-8!" data-test="retire-version" @click="askRetire({ kind: 'version', version: v })">{{ $t('packages.retire.version') }}</button>
           </div>
           <dl class="grid grid-cols-[160px_1fr] gap-x-4 gap-y-1.5 m-0 text-[13px]">
@@ -200,6 +273,41 @@ async function retire() {
     >
       <PackageVersionForm v-model="draft" :show-problems="addProblems" />
       <FormError :message="addError" />
+    </RmmModal>
+
+    <RmmModal
+      v-model:open="editOpen"
+      icon="edit"
+      width="580px"
+      :title="$t('packages.edit.versionTitle', { version: editTarget?.version ?? '' })"
+      :description="$t('packages.edit.versionDescription', { kind: editTarget ? $t(`packages.kinds.${editTarget.kind}`) : '' })"
+      :primary-label="$t('common.save')"
+      :primary-disabled="editPending"
+      @primary="saveVersion"
+    >
+      <PackageVersionForm v-model="editDraft" part="fields" :show-problems="editProblems" />
+      <FormError :message="editError" />
+    </RmmModal>
+
+    <RmmModal
+      v-model:open="packageEditOpen"
+      icon="edit"
+      width="520px"
+      :title="$t('packages.edit.packageTitle')"
+      :primary-label="$t('common.save')"
+      :primary-disabled="packagePending"
+      @primary="savePackage"
+    >
+      <label class="flex flex-col gap-1.5">
+        <span class="rmm-label">{{ $t('packages.fields.name') }}</span>
+        <input v-model="packageName" class="rmm-input" autocomplete="off" data-test="edit-package-name">
+        <span v-if="packageProblems && !packageName.trim()" class="text-xs text-(--err)">{{ $t('packages.fields.nameRequired') }}</span>
+      </label>
+      <label class="flex flex-col gap-1.5">
+        <span class="rmm-label">{{ $t('packages.fields.description') }}</span>
+        <input v-model="packageDescription" class="rmm-input" autocomplete="off" data-test="edit-package-description">
+      </label>
+      <FormError :message="packageError" />
     </RmmModal>
 
     <RmmModal

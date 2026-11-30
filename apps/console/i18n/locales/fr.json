@@ -1403,8 +1403,23 @@
     "title": "Paquets",
     "subtitle": "Logiciels à déployer : fichiers MSI ou EXE déposés sur le serveur, ou paquets winget.",
     "new": "Nouveau paquet",
-    "newSubtitle": "Décrivez le paquet et sa première version. Un MSI ou un EXE se dépose juste après.",
+    "newSubtitle": "Un assistant en quelques étapes : le paquet, son type d’installation, puis sa première version.",
     "create": "Créer le paquet",
+    "wizard": {
+      "steps": {
+        "package": "Paquet",
+        "kind": "Installation",
+        "settings": "Paramètres",
+        "file": "Fichier"
+      },
+      "help": {
+        "package": "Le nom sous lequel le paquet apparaît dans le dépôt et les déploiements.",
+        "kind": "Comment le poste obtient et installe le logiciel.",
+        "settings": "Première version du paquet : libellé, arguments, codes de retour et délai. Tout se corrige ensuite depuis la page du paquet."
+      },
+      "previous": "Précédent",
+      "next": "Suivant"
+    },
     "created": "Paquet « {name} » créé.",
     "forbidden": "Votre rôle ne permet pas de gérer le dépôt de paquets.",
     "loadError": "Impossible de charger les paquets.",
@@ -1504,6 +1519,16 @@
       "description": "La version est créée mais pas encore installable : elle le devient dès que le serveur a reçu et haché le fichier.",
       "open": "Voir le paquet"
     },
+    "edit": {
+      "package": "Modifier",
+      "packageTitle": "Modifier le paquet",
+      "packageSaved": "Paquet « {name} » enregistré.",
+      "version": "Modifier",
+      "versionTitle": "Modifier la version {version}",
+      "versionDescription": "{kind} : le type et le fichier déposé ne changent pas. Pour un autre fichier, ajoutez une nouvelle version.",
+      "versionSaved": "Version {version} enregistrée.",
+      "inUseVersion": "Un déploiement actif utilise cette version : annulez-le ou attendez sa fin avant de la modifier."
+    },
     "detail": {
       "title": "Paquet",
       "notFound": "Ce paquet n’existe pas ou n’appartient pas à l’organisation active.",
@@ -1518,7 +1543,7 @@
       "args": "Arguments",
       "deploy": "Déployer",
       "addVersion": "Ajouter une version",
-      "addVersionDescription": "Une version publiée ne se modifie pas : pour changer de fichier ou d’arguments, ajoutez-en une nouvelle.",
+      "addVersionDescription": "Pour changer de fichier, ajoutez une nouvelle version ; arguments, codes de retour et délai d’une version existante se corrigent avec « Modifier ».",
       "addVersionSubmit": "Ajouter",
       "versionAdded": "Version {version} ajoutée.",
       "retiredBanner": "Paquet retiré du dépôt le {date}. Il reste affiché ici parce que l’historique des déploiements le cite."

@@ -270,6 +270,34 @@ export function versionBody(draft: VersionDraft): Schemas['NewPackageVersionDto'
   return body
 }
 
+/** Saisie préremplie d'une version existante (correction). */
+export function draftFromVersion(version: Schemas['PackageVersionDto']): VersionDraft {
+  return {
+    kind: version.kind,
+    version: version.version,
+    args: version.install_args.join('\n'),
+    wingetId: version.winget_id ?? '',
+    wingetVersion: version.winget_version ?? '',
+    wingetSource: version.winget_source ?? '',
+    exitCodes: version.success_exit_codes.join(', '),
+    timeoutSecs: version.timeout_secs,
+  }
+}
+
+/** Corps de `PUT /package-versions/{id}` (saisie supposée valide) : tous les champs, sans le type. */
+export function versionUpdateBody(draft: VersionDraft): Schemas['PackageVersionUpdateDto'] {
+  const body = versionBody(draft)
+  return {
+    version: body.version,
+    install_args: body.install_args,
+    success_exit_codes: body.success_exit_codes,
+    timeout_secs: body.timeout_secs,
+    winget_id: body.winget_id,
+    winget_version: body.winget_version,
+    winget_source: body.winget_source,
+  }
+}
+
 /** Heure de fermeture d'une fenêtre (`HH:MM`, peut passer minuit) et nombre de jours franchis. */
 export function windowEnd(start: string, durationMinutes: number): { time: string; nextDay: boolean } {
   const [h, m] = start.split(':').map(Number)

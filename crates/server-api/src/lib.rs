@@ -147,6 +147,7 @@ fn api_router() -> OpenApiRouter<ApiState> {
         .routes(routes!(packages::create_package_version))
         .routes(routes!(
             packages::get_package_version,
+            packages::update_package_version,
             packages::retire_package_version
         ))
         .routes(routes!(packages::upload_package_file))

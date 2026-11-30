@@ -1119,6 +1119,14 @@ async fn lot5_routes(probe: &mut Probe<'_>, a: &Fleet, b: &Fleet, lot5: &Lot5OfB
         .await;
     probe
         .not_found(
+            Method::PUT,
+            "/package-versions/{id}",
+            &format!("/package-versions/{vb}"),
+            Some(json!({ "version": "6.6.6", "install_args": ["/pirate"] })),
+        )
+        .await;
+    probe
+        .not_found(
             Method::DELETE,
             "/package-versions/{id}",
             &format!("/package-versions/{vb}"),

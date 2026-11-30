@@ -47,6 +47,8 @@ const keys = [
   ...['tooLarge', 'quota', 'alreadyUploaded', 'unavailable', 'invalid', 'network'].map((e) => `packages.upload.errors.${e}`),
   'packages.retire.inUsePackage',
   'packages.retire.inUseVersion',
+  'packages.edit.inUseVersion',
+  ...['package', 'kind', 'settings'].map((k) => `packages.wizard.help.${k}`),
   'maintenance.inUse',
   'updates.errors.agent',
   'deployments.retry.windowDeleted',

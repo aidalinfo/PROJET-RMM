@@ -967,7 +967,12 @@ export interface paths {
         };
         /** Détail d'une version. */
         get: operations["get_package_version"];
-        put?: never;
+        /**
+         * Corrige une version encore au dépôt : arguments, codes de succès, délai, libellé, identifiant
+         *     winget (audité). Type et fichier inchangés. Refusé (`409`) tant qu'un déploiement actif
+         *     l'utilise.
+         */
+        put: operations["update_package_version"];
         post?: never;
         /** Retire une version (suppression logique ; `409` si un déploiement actif l'utilise). */
         delete: operations["retire_package_version"];
@@ -2309,6 +2314,25 @@ export interface components {
             version: string;
             winget_id?: string | null;
             /** @description Source winget précisée (ex. `msstore`) ; absente : l'agent passe `--source winget`. */
+            winget_source?: string | null;
+            winget_version?: string | null;
+        };
+        /**
+         * @description Correction d'une version : tous les champs sont remplacés (un champ absent est vidé). Le type ne
+         *     change pas, ni le fichier déposé. Refusée (`409`) tant qu'un déploiement actif l'utilise.
+         */
+        PackageVersionUpdateDto: {
+            /** @description Arguments de l'installeur (EXE silencieux : par exemple `/S`). */
+            install_args?: string[];
+            /** @description Vide : 0 et 3010. */
+            success_exit_codes?: number[];
+            /**
+             * Format: int32
+             * @description Délai d'installation en secondes (3600 par défaut).
+             */
+            timeout_secs?: number | null;
+            version: string;
+            winget_id?: string | null;
             winget_source?: string | null;
             winget_version?: string | null;
         };
@@ -5176,6 +5200,55 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_package_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageVersionUpdateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageVersionDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

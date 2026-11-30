@@ -1403,8 +1403,23 @@
     "title": "Packages",
     "subtitle": "Software to deploy: MSI or EXE files stored on the server, or winget packages.",
     "new": "New package",
-    "newSubtitle": "Describe the package and its first version. An MSI or EXE file is uploaded right after.",
+    "newSubtitle": "A short wizard: the package, its installation type, then its first version.",
     "create": "Create package",
+    "wizard": {
+      "steps": {
+        "package": "Package",
+        "kind": "Installation",
+        "settings": "Settings",
+        "file": "File"
+      },
+      "help": {
+        "package": "The name shown in the repository and in deployments.",
+        "kind": "How the device gets and installs the software.",
+        "settings": "First version of the package: label, arguments, exit codes and timeout. Everything can be corrected later from the package page."
+      },
+      "previous": "Previous",
+      "next": "Next"
+    },
     "created": "Package “{name}” created.",
     "forbidden": "Your role does not allow managing the package repository.",
     "loadError": "Could not load packages.",
@@ -1504,6 +1519,16 @@
       "description": "The version exists but cannot be installed yet: it can as soon as the server has received and hashed the file.",
       "open": "Open package"
     },
+    "edit": {
+      "package": "Edit",
+      "packageTitle": "Edit package",
+      "packageSaved": "Package “{name}” saved.",
+      "version": "Edit",
+      "versionTitle": "Edit version {version}",
+      "versionDescription": "{kind}: the type and the uploaded file do not change. For another file, add a new version.",
+      "versionSaved": "Version {version} saved.",
+      "inUseVersion": "An active deployment uses this version: cancel it or wait for it to finish before editing it."
+    },
     "detail": {
       "title": "Package",
       "notFound": "This package does not exist or does not belong to the active organization.",
@@ -1518,7 +1543,7 @@
       "args": "Arguments",
       "deploy": "Deploy",
       "addVersion": "Add a version",
-      "addVersionDescription": "A published version cannot be edited: to change the file or arguments, add a new one.",
+      "addVersionDescription": "To change the file, add a new version; the arguments, exit codes and timeout of an existing version can be corrected with “Edit”.",
       "addVersionSubmit": "Add",
       "versionAdded": "Version {version} added.",
       "retiredBanner": "Package retired from the repository on {date}. It is still shown here because the deployment history refers to it."

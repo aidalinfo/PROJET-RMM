@@ -1,10 +1,12 @@
 // Règles des écrans du lot 5 sans interface : saisie d'une version selon son type (MSI, EXE silencieux,
 // winget), traduction des refus du dépôt de fichier, relance (critère 2), fenêtres qui passent minuit,
 // liens depuis la liste des appareils.
+import type { Schemas } from '@rmm/api-client'
 import { describe, expect, it } from 'vitest'
 
 import {
   deploymentLink,
+  draftFromVersion,
   emptyVersionDraft,
   isHourMinute,
   isWingetId,
@@ -19,11 +21,24 @@ import {
   uploadErrorKey,
   versionBody,
   versionProblems,
+  versionUpdateBody,
   windowEnd,
   windowDeleted,
 } from '../../app/utils/packages'
 
 describe('saisie d’une version', () => {
+  it('correction : la saisie reprend la version, le corps garde tout sauf le type', () => {
+    const exe: Schemas['PackageVersionDto'] = { id: 'v1', package_id: 'p1', kind: 'exe', version: '26.06', install_args: ['/s', '/D=C:\\7z'], success_exit_codes: [0, 3010], timeout_secs: 3600, winget_id: null, winget_version: null, winget_source: null, file_name: '7z.exe', sha256: null, size_bytes: null, uploaded_at: null, ready: true, created_by: 'u1', created_at: '2026-11-30T10:00:00Z', retired_at: null }
+    const draft = draftFromVersion(exe)
+    expect(draft).toMatchObject({ kind: 'exe', version: '26.06', args: '/s\n/D=C:\\7z', exitCodes: '0, 3010', timeoutSecs: 3600 })
+    expect(versionProblems(draft)).toEqual([])
+    const body = versionUpdateBody({ ...draft, args: '/S' })
+    expect(body).toEqual({ version: '26.06', install_args: ['/S'], success_exit_codes: [0, 3010], timeout_secs: 3600 })
+    expect('kind' in body).toBe(false)
+    const winget = draftFromVersion({ ...exe, kind: 'winget', install_args: [], winget_id: '9NBLGGH4NNS1', winget_source: 'msstore' })
+    expect(versionUpdateBody(winget)).toEqual({ version: '26.06', winget_id: '9NBLGGH4NNS1', winget_source: 'msstore', success_exit_codes: [0, 3010], timeout_secs: 3600 })
+  })
+
   it('MSI : arguments facultatifs, un par ligne', () => {
     const draft = { ...emptyVersionDraft('msi'), version: ' 24.08 ', args: 'ALLUSERS=1\n\n  REBOOT=ReallySuppress  ' }
     expect(versionProblems(draft)).toEqual([])
