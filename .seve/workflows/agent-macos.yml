@@ -35,9 +35,12 @@ jobs:
         env:
           P12: ${{ secrets.RMM_MACOS_SIGNING_P12 }}
           PASSWORD: ${{ secrets.RMM_MACOS_SIGNING_P12_PASSWORD }}
-          CERT_SHA1: ${{ secrets.RMM_MACOS_SIGNING_CERT_SHA1 }}
         run: |
-          if [ -n "$P12" ] && [ -n "$PASSWORD" ] && [ -n "$CERT_SHA1" ]; then
+          # Empreinte SHA-1 PUBLIQUE du certificat attendu, versionnée (build/agent-macos/signing-cert.sha1) :
+          # elle entre dans la clé de cache et sign.sh refuse un .p12 d'un autre certificat. Seve interdit
+          # tout secret dans `build-args`, d'où ce fichier plutôt qu'un secret.
+          echo "cert_sha1=$(tr -d '[:space:]' < build/agent-macos/signing-cert.sha1)" >> "$SEVE_OUTPUT"
+          if [ -n "$P12" ] && [ -n "$PASSWORD" ]; then
             echo "available=true" >> "$SEVE_OUTPUT"
             echo "signature par le certificat interne : secrets présents"
           else
@@ -52,7 +55,7 @@ jobs:
           dockerfile: build/agent-macos/Dockerfile
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
-            SIGNING_CERT_SHA1=${{ secrets.RMM_MACOS_SIGNING_CERT_SHA1 }}
+            SIGNING_CERT_SHA1=${{ steps.signing.outputs.cert_sha1 }}
           # Montages BuildKit : absents de l'image et de son historique.
           secrets: |
             macos_signing_p12=${{ secrets.RMM_MACOS_SIGNING_P12 }}

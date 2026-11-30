@@ -83,10 +83,10 @@ fingerprint=$(openssl x509 -in "$out/$name.crt" -noout -fingerprint -sha1 | sed 
 echo "certificat : $out/$name.crt (SHA-1 $fingerprint, valable 10 ans)"
 echo "clé et certificat chiffrés : $out/$name.p12 (0600)"
 echo
-echo "Déposer les trois secrets de livraison (valeurs sur l'entrée standard, jamais en argument) :"
+echo "Déposer les deux secrets de livraison (valeurs sur l'entrée standard, jamais en argument) :"
 printf '  base64 < "%s" | tr -d %s | seve secrets set projet-rmm RMM_MACOS_SIGNING_P12 --usage livraison\n' "$out/$name.p12" "'\\n'"
 echo "  seve secrets set projet-rmm RMM_MACOS_SIGNING_P12_PASSWORD --usage livraison   # saisie sans écho"
-echo "  echo $fingerprint | seve secrets set projet-rmm RMM_MACOS_SIGNING_CERT_SHA1 --usage livraison   # public"
+echo "  printf '%s\\n' $fingerprint > build/agent-macos/signing-cert.sha1   # empreinte PUBLIQUE, à versionner"
 echo
 echo "Conserver le .p12 et son mot de passe hors ligne (coffre) : le perdre oblige à changer de"
 echo "certificat, donc à redonner les autorisations TCC sur tous les Mac."

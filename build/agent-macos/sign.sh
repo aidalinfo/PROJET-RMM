@@ -32,7 +32,7 @@ expected=$(printf '%s' "${SIGNING_CERT_SHA1:-}" | tr -d ': ' | tr 'abcdef' 'ABCD
 [ -s "$secrets/macos_signing_p12" ] || { echo "sign.sh : secret macos_signing_p12 absent" >&2; exit 1; }
 [ -s "$secrets/macos_signing_password" ] || { echo "sign.sh : secret macos_signing_password absent" >&2; exit 1; }
 [ -n "$expected" ] || {
-  echo "sign.sh : SIGNING_CERT_SHA1 vide : empreinte du certificat interne attendue (secret RMM_MACOS_SIGNING_CERT_SHA1)" >&2
+  echo "sign.sh : SIGNING_CERT_SHA1 vide : empreinte du certificat interne attendue (build/agent-macos/signing-cert.sha1)" >&2
   exit 1
 }
 

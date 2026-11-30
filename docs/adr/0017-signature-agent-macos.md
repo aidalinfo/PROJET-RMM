@@ -35,9 +35,10 @@ publié), comme zig.
    ou sur l'entrée standard, jamais en argument) ; le `.p12` et son mot de passe sont gardés hors
    ligne. **Le même certificat sert à toutes les versions** : le renouveler (ou le perdre) fait perdre
    les autorisations TCC sur tous les Mac.
-2. **Les secrets** : trois secrets Sève du dépôt, d'usage `livraison` : `RMM_MACOS_SIGNING_P12` (le
-   `.p12` en base64, une ligne), `RMM_MACOS_SIGNING_P12_PASSWORD` et `RMM_MACOS_SIGNING_CERT_SHA1`
-   (empreinte du certificat, publique). Valeurs déposées par l'humain sur l'entrée standard de `seve
+2. **Les secrets** : deux secrets Sève du dépôt, d'usage `livraison` : `RMM_MACOS_SIGNING_P12` (le
+   `.p12` en base64, une ligne) et `RMM_MACOS_SIGNING_P12_PASSWORD`. L'empreinte SHA-1 du certificat,
+   publique, est versionnée (`build/agent-macos/signing-cert.sha1`) : Sève refuse tout secret dans
+   `build-args` (correction du 2026-11-30, première construction signée). Valeurs déposées par l'humain sur l'entrée standard de `seve
    secrets set`. Ils ne sont remis qu'aux runs de livraison (`seve ci dispatch agent-macos.yml` sur
    `main`) ; un tag `v*` et la construction de nuit n'en reçoivent pas : binaire non signé.
 3. **La signature** : `agent-macos.yml` passe le `.p12` et son mot de passe à `seve/docker-build`
