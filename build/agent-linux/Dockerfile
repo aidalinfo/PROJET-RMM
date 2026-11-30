@@ -108,11 +108,18 @@ RUN set -eu; \
     apt-get update; \
     apt-get install -y --no-install-recommends xvfb; \
     rm -rf /var/lib/apt/lists/*
+# Écran choisi par Xvfb (`-displayfd`) et non imposé : en plus de /tmp/.X11-unix, Xvfb écoute sur une
+# socket abstraite, qui vit dans l'espace réseau et non dans le système de fichiers du conteneur. Deux
+# constructions simultanées sur le même runner se disputaient `:99` (« server already running »,
+# run r_bzjopkqlj3iuqwgp de v0.2.0). Xvfb prend le premier écran libre et écrit son numéro sur le
+# descripteur 3.
 RUN set -eu; \
-    Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/tmp/xvfb.log 2>&1 & \
-    for i in $(seq 100); do [ -S /tmp/.X11-unix/X99 ] && break; sleep 0.1; done; \
-    [ -S /tmp/.X11-unix/X99 ] || { cat /tmp/xvfb.log; echo "Xvfb n'a pas démarré" >&2; exit 1; }; \
-    DISPLAY=:99 cargo test --locked -p rmm-agent-linux --test x11 -- --ignored --nocapture; \
+    Xvfb -displayfd 3 -screen 0 1280x800x24 -nolisten tcp 3>/tmp/xvfb.display >/tmp/xvfb.log 2>&1 & \
+    for i in $(seq 300); do [ -s /tmp/xvfb.display ] && break; sleep 0.1; done; \
+    [ -s /tmp/xvfb.display ] || { cat /tmp/xvfb.log; echo "Xvfb n'a pas démarré" >&2; exit 1; }; \
+    display=":$(tr -d '[:space:]' < /tmp/xvfb.display)"; \
+    echo "Xvfb sur l'écran $display"; \
+    DISPLAY="$display" cargo test --locked -p rmm-agent-linux --test x11 -- --ignored --nocapture; \
     [ "$(id -u)" = 0 ]; \
     cargo test --locked -p rmm-agent --lib -- exec::unix pty --nocapture
 
