@@ -172,6 +172,8 @@ jobs:
             - 'deploy/compose/caddy/Caddyfile'
             - 'deploy/compose/amorcage.example.yml'
             - 'apps/console/public/fonts/**'
+            # Pages de l'aide, chargées par `import.meta.glob` (utils/user-docs.ts) : invisibles au suivi des imports.
+            - 'packages/user-docs/**'
             - '.gitignore'
       # Specs mises de côté par le lanceur (elles parcourent des dossiers) : une unité ordinaire, refaite
       # dès que la console change.
@@ -191,6 +193,8 @@ jobs:
         run: pnpm --filter @rmm/shared test
       - name: Tests · api-client
         run: pnpm --filter @rmm/api-client test
+      - name: Tests · user-docs
+        run: pnpm --filter @rmm/user-docs test
 
   # Console : Better Auth réel sur PostgreSQL (connexion, organisations, droits, jeton, audit, C3 de la
   # console). Job à part, à services ; lit les migrations de crates/server-core (schéma `rmm`).

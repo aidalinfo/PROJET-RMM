@@ -1,0 +1,56 @@
+# Dépannage
+
+Que faire quand un poste n’apparaît pas dans la console, ou quand l’installation échoue.
+
+## Le poste n’apparaît pas dans la console
+
+Regardez d’abord le journal de l’agent sur le poste : il dit pourquoi la connexion échoue.
+
+- Windows : `Get-Content C:\ProgramData\rmm\logs\agent.log -Tail 50`
+- Linux : `journalctl -u rmm-agent -n 50`
+- macOS : `tail -n 50 "/Library/Logs/rmm-agent/agent.log"`
+
+Puis vérifiez, dans l’ordre :
+
+1. **Le service tourne** : `Get-Service rmm-agent` (Windows), `systemctl status rmm-agent` (Linux), `sudo launchctl print system/fr.aidalinfo.rmm-agent` (macOS).
+2. **Le réseau** : le poste doit joindre l’adresse des agents de la commande d’installation, en général sur le port 443. Un pare-feu, un proxy ou une inspection TLS sur ce flux empêchent la connexion.
+3. **Le groupe** : le poste rejoint le groupe choisi à la création du jeton. Vérifiez le filtre de groupe dans **Appareils**.
+
+## Le jeton est refusé
+
+Un jeton est refusé quand il a expiré, quand tous ses usages sont consommés, ou quand il a été révoqué. Son état se lit dans **Appareils › Jetons d’enrôlement**. Créez un nouveau jeton et relancez l’installation.
+
+Une seconde installation est refusée tant que l’agent est déjà installé sur le poste : désinstallez-le d’abord (voir [Mettre à jour et désinstaller](./update-uninstall.md#desinstaller-l-agent)).
+
+## Le certificat du serveur est refusé
+
+L’agent vérifie l’empreinte du certificat du serveur donnée par la commande d’installation (`--pin`). Si elle ne correspond plus, l’agent refuse de se connecter. Copiez de nouveau la commande depuis la console ; si l’erreur persiste, prévenez l’administrateur du serveur : le certificat des agents a peut-être changé.
+
+## Aucune version de l’agent n’est proposée
+
+La fenêtre **Ajouter un appareil** n’offre de téléchargement que pour les versions publiées par l’administrateur de l’instance. S’il n’y en a aucune pour votre système, demandez-lui de la publier.
+
+## La commande d’installation n’est pas affichée
+
+Le serveur ne connaît pas encore son adresse publique pour les agents ou l’empreinte de son certificat. C’est un réglage du serveur : prévenez son administrateur.
+
+## L’antivirus ou Windows bloque l’agent
+
+L’agent n’est pas encore signé, et un outil de prise en main à distance ressemble, pour un antivirus, à un logiciel malveillant : Windows SmartScreen ou l’antivirus peuvent le bloquer. Vérifiez d’abord son empreinte (voir [Installer sur Windows](./windows.md#etape-2-verifier-l-empreinte-sur-le-poste)). Si le fichier est conforme, débloquez-le avant l’installation :
+
+```powershell
+Unblock-File -Path .\rmm-agent.exe
+```
+
+Avec Microsoft Defender, posez ces exclusions dans PowerShell en administrateur, avant l’installation :
+
+```powershell
+Add-MpPreference -ExclusionPath 'C:\ProgramData\rmm','C:\Program Files\rmm'
+Add-MpPreference -ExclusionProcess 'C:\Program Files\rmm\*'
+```
+
+Sur un parc géré, posez-les plutôt par GPO ou par Intune. Avec un autre antivirus, posez les mêmes exclusions (les deux dossiers et les processus du dossier de l’agent) dans sa console d’administration.
+
+## macOS refuse d’ouvrir l’agent
+
+Le message « Apple n’a pas pu confirmer… » vient de la quarantaine posée par le navigateur. La commande de la console la retire ; si vous lancez l’agent autrement, retirez-la sur le seul fichier vérifié : `xattr -d com.apple.quarantine ./rmm-agent`. Ne désactivez pas Gatekeeper.

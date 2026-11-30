@@ -3,10 +3,15 @@
 // du système → téléchargement de la dernière version publiée pour ce système (empreinte SHA-256
 // affichée et vérifiée dans le navigateur avant l'enregistrement) et commande d'installation propre
 // au système. Le jeton n'est jamais dans la commande : elle le lit au clavier (utils/install-command.ts).
+// Le guide pas à pas du système (aide, ADR 0016) s'ouvre dans un nouvel onglet : la boîte, qui montre le
+// jeton une seule fois, reste ouverte.
+import { INSTALL_GUIDES } from '@rmm/user-docs'
+
 import { useReleaseDownloader } from '~/composables/useReleaseDownloader'
 import { saveBlob } from '~/utils/event-log-query'
 import { buildTargetInstallCommand, buildVerifyCommand, INSTALL_TARGETS, type InstallInfo, latestFor, type PublishedFile } from '~/utils/install-command'
 import { formatBytes } from '~/utils/parc-format'
+import { userDocPath } from '~/utils/user-docs'
 
 const props = defineProps<{ install: InstallInfo }>()
 
@@ -126,5 +131,9 @@ async function copy(kind: 'command' | 'verify') {
         <button type="button" class="rmm-btn" data-test="copy-verify" @click="copy('verify')"><RmmIcon :name="copied === 'verify' ? 'check' : 'content-copy'" :size="18" /></button>
       </div>
     </div>
+
+    <NuxtLink :to="userDocPath(INSTALL_GUIDES[target.os])" target="_blank" rel="noopener" class="self-start inline-flex items-center gap-1.5 text-[13px]" data-test="install-guide">
+      <RmmIcon name="open-in-new" :size="16" />{{ $t('enrollment.install.guide') }}
+    </NuxtLink>
   </div>
 </template>

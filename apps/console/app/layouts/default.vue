@@ -39,6 +39,7 @@ const nav: NavItem[] = [
   { key: 'users', icon: 'group', to: '/users' },
   { key: 'server', icon: 'dns' },
   { key: 'settings', icon: 'settings', to: '/settings/profile' },
+  { key: 'help', icon: 'help', to: '/help' },
 ]
 
 function isActive(item: NavItem): boolean {

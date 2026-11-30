@@ -46,7 +46,15 @@
     "packages": "Packages",
     "deployments": "Deployments",
     "maintenance": "Maintenance windows",
-    "agentUpdates": "Agent updates"
+    "agentUpdates": "Agent updates",
+    "help": "Help"
+  },
+  "help": {
+    "title": "Help",
+    "subtitle": "Install agents, update and uninstall them, and solve common problems. This help matches the installed version of the console.",
+    "pages": "Help pages",
+    "notFound": "This help page does not exist.",
+    "back": "Back to help"
   },
   "header": {
     "language": "Change language",
@@ -923,8 +931,9 @@
         "windows": "Run the command in the folder of the downloaded file, then paste the token when asked. It goes through standard input: never as an argument, nor in the history.",
         "linux": "Run the command in the folder of the downloaded package: it installs the package, then asks for the token (hidden input) and passes it to the agent on standard input, never as an argument.",
         "linuxNoPackage": "Install the agent package first, then run this command: it asks for the token (hidden input) and passes it to the agent on standard input, never as an argument.",
-        "macos": "Run the command in the folder of the downloaded file: it removes the quarantine attribute (unsigned agent), then asks for the token (hidden input) and passes it to the agent on standard input. Permissions to grant afterwards: see the macOS agent documentation."
+        "macos": "Run the command in the folder of the downloaded file: it removes the quarantine attribute (unsigned agent), then asks for the token (hidden input) and passes it to the agent on standard input. Permissions to grant afterwards: see the macOS install guide."
       },
+      "guide": "Step-by-step install guide",
       "verify": "Check the fingerprint on the device (must print the fingerprint above)",
       "missing": "The server has no public agent address or certificate fingerprint (RMM_AGENT_PUBLIC_URL): ask the server administrator before installing an agent."
     }

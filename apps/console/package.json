@@ -20,6 +20,7 @@
     "@nuxt/ui": "^4.13.1",
     "@nuxtjs/i18n": "^10.7.0",
     "@rmm/api-client": "workspace:*",
+    "@rmm/user-docs": "workspace:*",
     "@xterm/addon-fit": "^0.10.0",
     "@xterm/xterm": "^5.5.0",
     "better-auth": "1.7.28",

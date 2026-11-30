@@ -46,7 +46,15 @@
     "packages": "Paquets",
     "deployments": "Déploiements",
     "maintenance": "Fenêtres de maintenance",
-    "agentUpdates": "Mises à jour de l’agent"
+    "agentUpdates": "Mises à jour de l’agent",
+    "help": "Aide"
+  },
+  "help": {
+    "title": "Aide",
+    "subtitle": "Installer les agents, les mettre à jour, les désinstaller et résoudre les problèmes courants. Cette aide correspond à la version installée de la console.",
+    "pages": "Pages de l’aide",
+    "notFound": "Cette page de l’aide n’existe pas.",
+    "back": "Retour à l’aide"
   },
   "header": {
     "language": "Changer de langue",
@@ -923,8 +931,9 @@
         "windows": "Lancez la commande dans le dossier du fichier téléchargé, puis collez le jeton quand il est demandé. Il passe par l’entrée standard : jamais en argument, ni dans l’historique.",
         "linux": "Lancez la commande dans le dossier du paquet téléchargé : elle installe le paquet, puis demande le jeton (saisie masquée) et le passe à l’agent par l’entrée standard, jamais en argument.",
         "linuxNoPackage": "Installez d’abord le paquet de l’agent, puis lancez cette commande : elle demande le jeton (saisie masquée) et le passe à l’agent par l’entrée standard, jamais en argument.",
-        "macos": "Lancez la commande dans le dossier du fichier téléchargé : elle retire l’attribut de quarantaine (agent non signé), puis demande le jeton (saisie masquée) et le passe à l’agent par l’entrée standard. Autorisations à accorder ensuite : voir la documentation de l’agent macOS."
+        "macos": "Lancez la commande dans le dossier du fichier téléchargé : elle retire l’attribut de quarantaine (agent non signé), puis demande le jeton (saisie masquée) et le passe à l’agent par l’entrée standard. Autorisations à accorder ensuite : voir le guide d’installation macOS."
       },
+      "guide": "Guide d’installation pas à pas",
       "verify": "Vérifier l’empreinte sur le poste (doit afficher l’empreinte ci-dessus)",
       "missing": "Le serveur n’a pas d’adresse publique du plan agent ou d’empreinte de certificat (RMM_AGENT_PUBLIC_URL) : demandez-les à l’administrateur du serveur avant d’installer un agent."
     }
