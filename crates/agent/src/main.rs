@@ -91,6 +91,11 @@ mod linux_cli {
                 rmm_agent_linux::desktop::helper::run_helper(std::io::stdin(), std::io::stdout())
                     .map_err(|error| error.to_string())
             }
+            // Icône des sessions, sous le compte de l'utilisateur (ADR 0023) : entrée et sortie
+            // standard réservées au service, journal sur la sortie d'erreur.
+            Command::TrayHelper => {
+                rmm_agent_linux::tray::helper::run_helper(std::io::stdin(), std::io::stdout())
+            }
         };
         match result {
             Ok(()) => ExitCode::SUCCESS,
@@ -191,7 +196,20 @@ mod linux_cli {
                 tracing::info!("signal d'arrêt reçu");
                 signal_token.cancel();
             });
+            // Icône des sessions (ADR 0023) : arrêtée avec l'agent, y compris avant un redémarrage
+            // sur une mise à jour.
+            let tray_stop = shutdown.child_token();
+            let tray = tokio::spawn(rmm_agent::tray::run(
+                Arc::new(rmm_agent::linux_tray::LinuxTray::new()),
+                agent.activity(),
+                agent.connection(),
+                tray_stop.clone(),
+            ));
             agent.run(shutdown).await;
+            tray_stop.cancel();
+            if let Err(error) = tray.await {
+                tracing::debug!(%error, "icône des sessions interrompue");
+            }
             Ok(restart.is_requested())
         });
         // Fils de fond éventuels (lectures bloquantes) : ne pas retarder le redémarrage.

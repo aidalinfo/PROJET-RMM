@@ -13,6 +13,8 @@
 //! - [`session`] : utilisateur connecté à la console (session active de `seat0` selon
 //!   `systemd-logind`), son compte, ses groupes et l'environnement de sa session (contexte
 //!   `LoggedOnUser` des commandes et du terminal) ;
+//! - [`tray`] : icône des sessions de techniciens dans la zone de notification
+//!   (StatusNotifierItem, assistant sous le compte de l'utilisateur) ;
 //! - [`fsutil`] : répertoires privés à root et écritures atomiques 0600 (clé de l'agent sous
 //!   [`STATE_DIR`]).
 //!
@@ -30,6 +32,7 @@ pub mod inventory;
 pub mod os_release;
 pub mod package;
 pub mod session;
+pub mod tray;
 
 /// Répertoire de la configuration (0700, root).
 pub const CONFIG_DIR: &str = "/etc/rmm-agent";

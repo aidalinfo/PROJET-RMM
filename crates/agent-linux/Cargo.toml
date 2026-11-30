@@ -29,6 +29,9 @@ rmm-desktop = { path = "../desktop" }
 # Protocole X11 en Rust pur (sans Xlib ni bibliothèque C) : capture (`GetImage`, RandR) et
 # injection (XTEST) du bureau distant X11.
 x11rb = { version = "0.13.1", features = ["randr", "xtest"] }
+# Icône des sessions (StatusNotifierItem et dbusmenu sur le bus de session) : Rust pur sur zbus,
+# licence Unlicense ; API bloquante (son propre fil et son moteur tokio). ADR 0023.
+ksni = { version = "0.3.8", features = ["blocking"] }
 # `getifaddrs` (interfaces), `statvfs` (disques), `killpg` (groupe de l'installeur), `geteuid`.
 nix = { version = "0.30.1", features = ["fs", "net", "process", "signal", "user"] }
 

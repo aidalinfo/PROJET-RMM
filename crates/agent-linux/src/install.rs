@@ -56,6 +56,9 @@ pub enum Command {
     /// Assistant de bureau distant X11, lancé par le service sous le compte de l'utilisateur
     /// connecté (usage interne : tubes standard).
     DesktopHelper,
+    /// Icône des sessions de techniciens dans la zone de notification, lancée par le service sous
+    /// le compte de l'utilisateur connecté (entrée standard : états ; sortie standard : demandes).
+    TrayHelper,
     Help,
 }
 
@@ -199,7 +202,7 @@ impl Options {
                     .ok_or_else(|| usage("--sha256 est obligatoire"))?;
                 Ok(Command::InstallPackage { file, sha256 })
             }
-            "desktop-helper" => {
+            "desktop-helper" | "tray-helper" => {
                 if install_options
                     || package_options
                     || self.config.is_some()
@@ -208,7 +211,11 @@ impl Options {
                 {
                     return Err(unexpected("option"));
                 }
-                Ok(Command::DesktopHelper)
+                if command == "desktop-helper" {
+                    Ok(Command::DesktopHelper)
+                } else {
+                    Ok(Command::TrayHelper)
+                }
             }
             "run" | "uninstall" | "inventory" => {
                 if install_options || package_options || self.no_start {
@@ -636,6 +643,16 @@ mod tests {
 
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    #[test]
+    fn les_assistants_se_lancent_sans_option() {
+        assert_eq!(
+            parse_args(args(&["desktop-helper"])),
+            Ok(Command::DesktopHelper)
+        );
+        assert_eq!(parse_args(args(&["tray-helper"])), Ok(Command::TrayHelper));
+        assert!(parse_args(args(&["tray-helper", "--purge"])).is_err());
     }
 
     #[test]

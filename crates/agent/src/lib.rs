@@ -43,6 +43,8 @@ pub mod keystore;
 pub mod linux;
 #[cfg(target_os = "linux")]
 pub mod linux_desktop;
+#[cfg(target_os = "linux")]
+pub mod linux_tray;
 #[cfg(target_os = "macos")]
 pub mod macos;
 #[cfg(target_os = "macos")]
