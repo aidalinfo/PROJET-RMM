@@ -29,7 +29,9 @@ use std::sync::{Mutex, PoisonError};
 use time::OffsetDateTime;
 
 pub use download::{ArtifactService, artifact_router};
-pub use scheduler::{Scheduler, SchedulerConfig, TickReport};
+pub use scheduler::{
+    RETENTION_PURGE_PERIOD, RetentionReport, Scheduler, SchedulerConfig, TickReport,
+};
 pub use throttle::Throttle;
 
 /// Horloge du planificateur : injectable, pour que les tests fixent « 14 h » ou « 22 h 30 ».

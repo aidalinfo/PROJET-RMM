@@ -180,7 +180,7 @@ impl Actor {
         }
     }
 
-    pub(crate) fn id(&self) -> String {
+    pub fn id(&self) -> String {
         match self {
             Self::User(user) => user.as_str().to_owned(),
             Self::System(reason) => format!("system:{reason}"),

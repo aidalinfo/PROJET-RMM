@@ -53,6 +53,7 @@ pub mod machines;
 pub mod maintenance;
 pub mod packages;
 pub mod scripts;
+pub mod terminal_recordings;
 pub mod updates;
 
 use rmm_protocol::command::{ExecContext, Shell};

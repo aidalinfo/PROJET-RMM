@@ -1182,7 +1182,8 @@
       "script": "Scripts",
       "eventlog": "Journaux Windows",
       "authz": "Refus de droits",
-      "operator_ip": "IP refusées"
+      "operator_ip": "IP refusées",
+      "terminal": "Terminaux"
     },
     "outcome": {
       "success": "Réussi",
@@ -1201,7 +1202,8 @@
       "script": "Script",
       "command_job": "Exécution",
       "relay_session": "Session de prise en main",
-      "ai_action_request": "Demande d’action d’un agent IA"
+      "ai_action_request": "Demande d’action d’un agent IA",
+      "terminal_recording": "Enregistrement de terminal"
     },
     "actions": {
       "machine": {
@@ -1269,12 +1271,30 @@
       },
       "ai_access": {
         "update": "Accès des agents IA modifié"
+      },
+      "terminal": {
+        "open": "Terminal ouvert",
+        "join": "Technicien connecté au terminal",
+        "close": "Terminal fermé",
+        "recording": {
+          "read": "Enregistrement de terminal relu",
+          "degraded": "Enregistrement de terminal incomplet"
+        }
+      },
+      "terminal_recording": {
+        "update": "Enregistrement des terminaux modifié"
       }
     },
     "via": {
       "mcp": "Agents IA"
     },
-    "script": "Script intégral"
+    "script": "Script intégral",
+    "tabs": {
+      "label": "Rubriques des événements",
+      "journal": "Journal",
+      "terminalSessions": "Sessions terminal"
+    },
+    "replay": "Revoir la session"
   },
   "terminal": {
     "forbidden": "Votre rôle ne permet pas d’ouvrir un terminal sur cet appareil.",
@@ -1352,7 +1372,8 @@
       "busy": "Trop de sessions ouvertes sur le serveur : réessayez dans un instant.",
       "invalid": "Demande refusée par le serveur (taille du terminal ou interpréteur invalide).",
       "generic": "Impossible d’ouvrir le terminal. Réessayez."
-    }
+    },
+    "recorded": "Session enregistrée : ce qui s’affiche et ce qui est tapé (mots de passe compris) est conservé et peut être relu par les propriétaires et administrateurs de l’organisation."
   },
   "desktop": {
     "forbidden": "Votre rôle ne permet pas de prendre la main sur cet appareil.",
@@ -2464,5 +2485,81 @@
     "verified": "Recalculée par votre navigateur sur le texte affiché : conforme.",
     "mismatch": "L’empreinte annoncée ne correspond pas au texte affiché : ne validez pas, prévenez l’administrateur.",
     "hiddenChars": "Le script contient des caractères invisibles ou de contrôle (signalés par ⟦U+…⟧) : ils peuvent masquer ce qui sera réellement exécuté."
+  },
+  "terminalRecording": {
+    "policy": {
+      "title": "Enregistrement des sessions terminal",
+      "description": "Conserve le contenu de chaque session terminal (PowerShell, cmd, shell) : ce qui s’affiche, ce qui est tapé et par qui, et les redimensionnements.",
+      "label": "Enregistrer le contenu des sessions terminal",
+      "on": "Activé : chaque nouvelle session terminal est enregistrée ; les techniciens voient un bandeau « Session enregistrée ».",
+      "off": "Désactivé : seules l’ouverture, les connexions et la fin des sessions sont journalisées, pas leur contenu.",
+      "details": "Les saisies sont capturées telles quelles, mots de passe compris (même quand l’écho est masqué). Seuls les propriétaires et administrateurs peuvent relire un enregistrement, et chaque relecture est journalisée. Les enregistrements sont conservés aussi longtemps que le journal d’audit.",
+      "readOnly": "Seuls un propriétaire ou un administrateur de l’organisation peuvent modifier ce réglage.",
+      "loadError": "Impossible de lire le réglage d’enregistrement des sessions terminal.",
+      "enabledToast": "Enregistrement des sessions terminal activé",
+      "disabledToast": "Enregistrement des sessions terminal désactivé",
+      "help": "Ce qui est enregistré et qui peut le relire"
+    }
+  },
+  "terminalRecordings": {
+    "title": "Sessions terminal",
+    "subtitle": "Enregistrements du contenu des sessions terminal : ce qui s’est affiché et ce qui a été tapé, par qui et quand.",
+    "loadError": "Impossible de charger les enregistrements.",
+    "empty": "Aucun enregistrement ne correspond à ce filtre.",
+    "filters": {
+      "machine": "Identifiant de l’appareil",
+      "user": "Ouverte par",
+      "anyUser": "Tous les membres",
+      "since": "Du",
+      "until": "Au"
+    },
+    "columns": {
+      "openedAt": "Ouverture",
+      "machine": "Appareil",
+      "user": "Ouverte par",
+      "shell": "Interpréteur",
+      "duration": "Durée",
+      "size": "Contenu"
+    },
+    "ongoing": "En cours",
+    "truncated": "Incomplet",
+    "size": "{shown} affichés · {typed} tapés",
+    "replay": {
+      "back": "Retour aux sessions terminal",
+      "title": "Session terminal sur {name}",
+      "loadError": "Impossible de charger l’enregistrement.",
+      "notFound": "Cet enregistrement n’existe pas ou n’est plus conservé.",
+      "audited": "Cette relecture est consignée dans le journal d’audit.",
+      "openedBy": "Ouverte par",
+      "openedAt": "Ouverture",
+      "closedAt": "Fin",
+      "context": "Contexte",
+      "tabs": {
+        "replay": "Relecture",
+        "inputs": "Saisies"
+      },
+      "play": "Lecture",
+      "pause": "Pause",
+      "restart": "Revenir au début",
+      "toEnd": "Aller à la fin",
+      "speed": "Vitesse",
+      "position": "{current} / {total}",
+      "truncated": "Enregistrement incomplet : une partie du contenu manque (plafond de taille atteint, ou serveur saturé pendant la session).",
+      "markers": {
+        "output_limit": "{time} : plafond de taille atteint, la sortie n’est plus enregistrée (les saisies, si).",
+        "dropped": "{time} : une partie du contenu a été perdue (serveur saturé).",
+        "other": "{time} : repère {marker}."
+      },
+      "exited": "Le processus s’est terminé (code {code}).",
+      "exitedNoCode": "Le processus s’est terminé.",
+      "inputs": {
+        "empty": "Aucune saisie dans cette session.",
+        "note": "Chaque ligne montre les touches frappées jusqu’à Entrée, dans l’ordre : les effacements (⌫), flèches et autres touches spéciales sont affichés, pas appliqués. Les mots de passe tapés y figurent en clair.",
+        "user": "Membre",
+        "anyUser": "Tous les membres",
+        "time": "Heure",
+        "text": "Saisie"
+      }
+    }
   }
 }

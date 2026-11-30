@@ -36,7 +36,11 @@
 //! JPEG) pour les captures et envoie les entrées traduites de l'agent IA.
 //!
 //! Audit (S8) : ouverture (`terminal.open`), arrivée de chaque spectateur (`terminal.join`), refus,
-//! et fin (`terminal.close`, avec la durée).
+//! et fin (`terminal.close`, avec la durée et l'enregistrement).
+//!
+//! Enregistrement (ADR 0024) : le contenu de chaque session terminal (sortie, entrées et leurs
+//! auteurs, redimensionnements) est enregistré par lots ([`recording`]) si le réglage de
+//! l'organisation est actif (activé par défaut), sans jamais ralentir la session.
 //!
 //! Usage côté navigateur : `README.md` de ce crate.
 
@@ -50,6 +54,7 @@ mod files;
 mod leg;
 mod limit;
 mod numbering;
+pub mod recording;
 pub mod token;
 mod transport;
 
@@ -80,15 +85,17 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 pub use ai_viewer::{AiViewer, AiViewerError, Screens};
-pub use config::{AGENT_LEG_PATH, ConfigError, RelayConfig, VIEWER_SUBPROTOCOL};
+pub use config::{AGENT_LEG_PATH, ConfigError, RecordingLimits, RelayConfig, VIEWER_SUBPROTOCOL};
 pub use files::TransferSpec;
 pub use leg::{Incoming, Outgoing, close_code};
+pub use recording::RecordingStore;
 pub use token::{LegSecret, RandomUnavailable};
 
 use crate::files::{TransferOutcome, TransferState};
 use crate::leg::{Refusal, Verdict};
 use crate::limit::TokenBucket;
 use crate::numbering::{SessionSeq, ViewerSeq};
+use crate::recording::{Recorder, RecordingContext, Source};
 use crate::token::Grant;
 
 /// Étiquette d'une trame de contrôle (premier octet d'une [`RelayFrame`] encodée).
@@ -148,6 +155,8 @@ pub struct ViewerGrant {
     pub token: LegSecret,
     /// Le jeton doit être présenté avant ce délai.
     pub expires_in: Duration,
+    /// Le contenu de la session est enregistré (terminal, ADR 0024).
+    pub recorded: bool,
 }
 
 /// Ce que l'ouverture d'une session demande à l'agent.
@@ -190,6 +199,8 @@ pub struct SessionStatus {
     pub machine: MachineId,
     pub agent_attached: bool,
     pub viewers: usize,
+    /// Le contenu de la session est enregistré (terminal, ADR 0024).
+    pub recorded: bool,
 }
 
 /// Le relais. Clonable à faible coût.
@@ -209,6 +220,7 @@ impl std::fmt::Debug for Relay {
 
 struct Inner {
     audit: Arc<dyn AuditSink>,
+    recordings: Arc<dyn recording::RecordingStore>,
     hub: Arc<dyn AgentHub>,
     config: RelayConfig,
     sessions: Mutex<HashMap<SessionId, Arc<Session>>>,
@@ -241,6 +253,8 @@ struct Session {
     /// arrive (l'agent ne l'émet qu'au changement de bureau).
     desktop_shown: Mutex<Option<Bytes>>,
     agent_inbox: Mutex<Option<mpsc::Receiver<Bytes>>>,
+    /// Terminal : enregistrement du contenu (ADR 0024), si le réglage de l'organisation est actif.
+    recording: Option<Recorder>,
     state: Mutex<SessionState>,
     closed: CancellationToken,
 }
@@ -351,6 +365,7 @@ impl Session {
             machine: self.machine,
             agent_attached: state.agent_attached,
             viewers: state.viewers,
+            recorded: self.recording.is_some(),
         }
     }
 
@@ -422,6 +437,7 @@ fn kind_name(kind: ChannelKind) -> &'static str {
 impl Relay {
     pub fn new(
         audit: Arc<dyn AuditSink>,
+        recordings: Arc<dyn RecordingStore>,
         hub: Arc<dyn AgentHub>,
         config: RelayConfig,
     ) -> Result<Self, ConfigError> {
@@ -429,6 +445,7 @@ impl Relay {
         Ok(Self {
             inner: Arc::new(Inner {
                 audit,
+                recordings,
                 hub,
                 config,
                 sessions: Mutex::new(HashMap::new()),
@@ -438,10 +455,15 @@ impl Relay {
 
     /// Relais aux réglages par défaut (valides par construction : voir les tests de
     /// [`RelayConfig`]).
-    pub fn with_default_config(audit: Arc<dyn AuditSink>, hub: Arc<dyn AgentHub>) -> Self {
+    pub fn with_default_config(
+        audit: Arc<dyn AuditSink>,
+        recordings: Arc<dyn RecordingStore>,
+        hub: Arc<dyn AgentHub>,
+    ) -> Self {
         Self {
             inner: Arc::new(Inner {
                 audit,
+                recordings,
                 hub,
                 config: RelayConfig::default(),
                 sessions: Mutex::new(HashMap::new()),
@@ -543,6 +565,23 @@ impl Relay {
             return Err(RelayError::Offline);
         }
 
+        // Terminal : enregistrement du contenu si le réglage de l'organisation est actif. Réglage
+        // illisible : la valeur par défaut (activé) s'applique (ADR 0024).
+        let terminal_params = match &opening {
+            Opening::Channel(ChannelParams::Terminal(params)) => Some(params.clone()),
+            Opening::Channel(_) | Opening::Transfer(_) => None,
+        };
+        let record = match &terminal_params {
+            Some(_) => match self.inner.recordings.recording_enabled(scope).await {
+                Ok(enabled) => enabled,
+                Err(error) => {
+                    tracing::warn!(%error, "réglage d'enregistrement illisible : enregistrement actif");
+                    true
+                }
+            },
+            None => false,
+        };
+
         let config = &self.inner.config;
         let now = Instant::now();
         let (agent_grant, agent_secret) = Grant::issue(now + config.token_ttl)?;
@@ -581,6 +620,7 @@ impl Relay {
             input_order: Mutex::new(SessionSeq::default()),
             desktop_shown: Mutex::new(None),
             agent_inbox: Mutex::new(Some(agent_inbox)),
+            recording: record.then(|| Recorder::new(&config.recording, now)),
             state: Mutex::new(SessionState {
                 agent_grant: Some(agent_grant),
                 viewer_grants: vec![viewer_grant],
@@ -612,6 +652,7 @@ impl Relay {
                     session_id: open.id,
                     token: join_secret,
                     expires_in: config.token_ttl,
+                    recorded: open.recording.is_some(),
                 }));
             }
             if sessions.len() >= config.max_sessions {
@@ -664,6 +705,9 @@ impl Relay {
 
         let mut opened = details;
         opened["session_id"] = json!(session_id);
+        if terminal_params.is_some() {
+            opened["recorded"] = json!(record);
+        }
         let event = target(AuditEvent::new(actions.open)).details(opened);
         if let Err(error) = self.audit(scope, event).await {
             // Pas d'action sans trace : la session est refermée tout de suite.
@@ -673,11 +717,25 @@ impl Relay {
         }
         tracing::info!(%session_id, %machine, kind = kind_name(kind), "session du relais ouverte");
         metrics::RELAY_SESSIONS_OPENED.inc(&[kind_name(kind)]);
+        if let (Some(recorder), Some(params)) = (&session.recording, terminal_params) {
+            recorder.spawn(RecordingContext {
+                session_id,
+                machine,
+                opener: scope.clone(),
+                opened_at: session.opened_at,
+                params,
+                limits: config.recording.clone(),
+                store: Arc::clone(&self.inner.recordings),
+                audit: Arc::clone(&self.inner.audit),
+            });
+        }
+        let recorded = session.recording.is_some();
         self.spawn_watch(session, events);
         Ok(Opened::New(ViewerGrant {
             session_id,
             token: viewer_secret,
             expires_in: config.token_ttl,
+            recorded,
         }))
     }
 
@@ -695,6 +753,7 @@ impl Relay {
             session_id,
             token: secret,
             expires_in: ttl,
+            recorded: session.recording.is_some(),
         })
     }
 
@@ -842,6 +901,16 @@ impl Relay {
             (state.agent_attached, state.viewers_total)
         };
         let duration = session.started.elapsed();
+        // Enregistrement : dernier lot écrit et enregistrement clos avant la trace de fin.
+        let recording_id = match &session.recording {
+            Some(recorder) if recorder.is_running() => {
+                recorder
+                    .finish(self.inner.config.recording.close_timeout)
+                    .await;
+                Some(session.id)
+            }
+            _ => None,
+        };
         let mut details = json!({
             "session_id": session.id,
             "machine_id": session.machine,
@@ -852,6 +921,9 @@ impl Relay {
             "viewers_total": viewers_total,
             "reason": reason,
         });
+        if let Some(recording_id) = recording_id {
+            details["recording_id"] = json!(recording_id);
+        }
         let event = match &session.transfer {
             // Un transfert = un événement : chemin, taille, empreinte, statut, durée.
             Some(transfer) => {
@@ -1036,6 +1108,10 @@ impl Relay {
                                     &[kind_name(session.kind), "agent_to_viewers"],
                                     bytes.len() as u64,
                                 );
+                                // Enregistrée même sans spectateur : ce qui s'affiche a eu lieu.
+                                if let Some(recorder) = &session.recording {
+                                    recorder.capture(Source::Agent, &bytes);
+                                }
                                 match agent_desktop_control(session.kind, &bytes) {
                                     Some(DesktopControl::Consent {
                                         state: state @ (ConsentState::Granted | ConsentState::Notified),
@@ -1175,6 +1251,8 @@ impl Relay {
             config.viewer_bytes_per_sec
         });
         let mut frames_limit = TokenBucket::new(config.viewer_frames_per_sec);
+        // Auteur des entrées de ce spectateur, dans l'enregistrement.
+        let viewer_user: Arc<str> = Arc::from(scope.actor().id());
         // Bureau : numéros de ce spectateur (voir `numbering`).
         let mut numbers = desktop.then(ViewerSeq::default);
         loop {
@@ -1239,6 +1317,9 @@ impl Relay {
                                     &[kind_name(session.kind), "viewers_to_agent"],
                                     bytes.len() as u64,
                                 );
+                                if let Some(recorder) = &session.recording {
+                                    recorder.capture(Source::Viewer(Arc::clone(&viewer_user)), &bytes);
+                                }
                                 if !to_agent(&session, numbers.as_mut(), bytes).await {
                                     break;
                                 }

@@ -707,6 +707,93 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
         "la session de B est intacte"
     );
 
+    // --- Enregistrement des terminaux (ADR 0024) : A ne lit ni ne change le réglage de B, ne liste,
+    // ne lit ni ne relit l'enregistrement de B.
+    app.db
+        .set_terminal_recording_enabled(&b.scope, false)
+        .await
+        .expect("réglage de B");
+    let own = probe
+        .hit(
+            Method::GET,
+            "/terminal-recording",
+            "/terminal-recording",
+            None,
+        )
+        .await;
+    own.expect(StatusCode::OK);
+    assert_eq!(own.json()["enabled"], true, "A lit le réglage de B");
+    probe
+        .hit(
+            Method::PUT,
+            "/terminal-recording",
+            "/terminal-recording",
+            Some(json!({ "enabled": true })),
+        )
+        .await
+        .expect(StatusCode::OK);
+    assert!(
+        !app.db
+            .terminal_recording_enabled(&b.scope)
+            .await
+            .expect("réglage de B"),
+        "A a changé le réglage de B"
+    );
+    let recording_b = uuid::Uuid::new_v4();
+    app.db
+        .create_terminal_recording(
+            &b.scope,
+            &rmm_server_core::repo::terminal_recordings::NewTerminalRecording {
+                id: recording_b,
+                machine_id: mb,
+                opened_at: OffsetDateTime::now_utc(),
+                shell: rmm_protocol::command::Shell::PowerShell,
+                context: rmm_protocol::command::ExecContext::System,
+                cols: 80,
+                rows: 24,
+            },
+        )
+        .await
+        .expect("enregistrement B");
+    app.db
+        .append_terminal_recording_chunk(
+            &b.scope,
+            recording_b,
+            0,
+            b"[0,\"o\",\"U2Vjb25kLUJyYXZv\"]\n",
+            rmm_server_core::repo::terminal_recordings::RecordingProgress::default(),
+        )
+        .await
+        .expect("lot B");
+    probe.markers.push(recording_b.to_string());
+    probe.markers.push("U2Vjb25kLUJyYXZv".into());
+    probe
+        .list("/terminal-recordings", "/terminal-recordings", &[])
+        .await;
+    probe
+        .list(
+            "/terminal-recordings",
+            &format!("/terminal-recordings?machine_id={mb}"),
+            &[],
+        )
+        .await;
+    probe
+        .not_found(
+            Method::GET,
+            "/terminal-recordings/{id}",
+            &format!("/terminal-recordings/{recording_b}"),
+            None,
+        )
+        .await;
+    probe
+        .not_found(
+            Method::GET,
+            "/terminal-recordings/{id}/events",
+            &format!("/terminal-recordings/{recording_b}/events"),
+            None,
+        )
+        .await;
+
     // --- Bureau distant (lot 4) : la session de B est introuvable pour A, par chaque route, et
     // A ne la rejoint pas en ouvrant un bureau sur la machine de B.
     let desktop_b = app

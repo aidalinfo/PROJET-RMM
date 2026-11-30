@@ -8,10 +8,13 @@
 // MCP v2 (spec 2026-11-30-mcp-v2-actions §9) : filtre « Agents IA » (`via=mcp`, combinable avec une
 // catégorie) et, dans le détail d'un événement, le script intégral (`details.script`) en chasse fixe,
 // tel qu'il a été proposé ou exécuté.
+//
+// Sessions terminal (ADR 0024) : onglet « Sessions terminal » (AuditTabs) et, sur `terminal.open`,
+// `terminal.close` et `terminal.recording.*`, un lien « Revoir la session » vers l'enregistrement.
 import type { Schemas } from '@rmm/api-client'
 
 import { apiErrorKey } from '~/utils/api-errors'
-import { AUDIT_FAMILIES, AUDIT_OUTCOMES, AUDIT_TARGET_KINDS, auditFamily, parseAuditQuery, toAuditApiQuery, toAuditRouteQuery, type AuditFilters } from '~/utils/audit-query'
+import { AUDIT_FAMILIES, AUDIT_OUTCOMES, AUDIT_TARGET_KINDS, auditFamily, auditRecordingId, parseAuditQuery, toAuditApiQuery, toAuditRouteQuery, type AuditFilters } from '~/utils/audit-query'
 import { formatDate, formatTime } from '~/utils/parc-format'
 
 type Entry = Schemas['AuditEntryDto']
@@ -105,6 +108,8 @@ const FAMILY_ICONS: Record<string, string> = {
   ai_action: 'hub',
   ai_access: 'hub',
   mcp: 'hub',
+  terminal: 'terminal',
+  terminal_recording: 'terminal',
 }
 function iconFor(action: string): string {
   return FAMILY_ICONS[auditFamily(action)] ?? 'history'
@@ -153,6 +158,8 @@ function hasDetails(e: Entry): boolean {
       <h1 class="rmm-h1">{{ $t('audit.title') }}</h1>
       <p class="m-0 text-(--text-2)">{{ $t('audit.subtitle') }}</p>
     </div>
+
+    <AuditTabs active="journal" />
 
     <div class="flex items-center gap-2 flex-wrap">
       <div class="contents" role="radiogroup" :aria-label="$t('audit.filters.family')">
@@ -243,6 +250,14 @@ function hasDetails(e: Entry): boolean {
                 </template>
                 <template v-if="e.source_ip"><span>·</span><span class="font-mono text-xs">{{ e.source_ip }}</span></template>
               </span>
+              <NuxtLink
+                v-if="auditRecordingId(e.action, e.details) && can('view_audit')"
+                :to="`/terminal-recordings/${auditRecordingId(e.action, e.details)}`"
+                class="self-start text-[13px]"
+                data-test="audit-replay"
+              >
+                {{ $t('audit.replay') }}
+              </NuxtLink>
               <details v-if="hasDetails(e)" class="text-xs text-(--text-2)">
                 <summary class="cursor-pointer">{{ $t('audit.details') }}</summary>
                 <template v-if="scriptOf(e) !== null">

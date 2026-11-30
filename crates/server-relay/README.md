@@ -44,7 +44,17 @@ rejoué, expiré, d'une autre session ou d'un autre rôle est refusé (fermeture
 - Une session sans agent après 30 s, ou sans aucun spectateur pendant 60 s, est fermée.
 - Journal d'audit : `terminal.open` (qui, machine, shell, contexte, taille, IP), `terminal.join`
   (chaque spectateur), `relay.denied` (jeton refusé), `terminal.close` (durée `duration_ms`,
-  `opened_at`, `closed_at`, motif, nombre de spectateurs).
+  `opened_at`, `closed_at`, motif, nombre de spectateurs, `recording_id` si la session est
+  enregistrée).
+
+## Enregistrement du contenu (ADR 0024)
+
+Si le réglage de l'organisation est actif (activé par défaut), le relais enregistre la sortie, chaque
+saisie avec son auteur, les redimensionnements et la fin du processus (`recording.rs`). La jambe ne
+fait qu'un `try_send` dans une file bornée ; une tâche par session écrit des lots (2 s ou 64 Kio) dans
+`rmm.terminal_recording_chunks`. File pleine, base en échec : l'enregistrement est marqué tronqué et
+`terminal.recording.degraded` journalisé, la session continue. Plafond : 20 Mio de sortie par session.
+La réponse d'ouverture et chaque accès spectateur portent `recorded` (bandeau de la console).
 
 ## Usage côté navigateur (console)
 

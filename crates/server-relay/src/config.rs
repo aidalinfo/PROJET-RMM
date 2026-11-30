@@ -52,6 +52,41 @@ pub struct RelayConfig {
     /// jambe agent pour une récupération), en octets par seconde : bien plus haut que celui d'un
     /// terminal, mais borné (ADR 0008).
     pub transfer_bytes_per_sec: u32,
+    /// Enregistrement du contenu des sessions terminal (ADR 0024).
+    pub recording: RecordingLimits,
+}
+
+/// Bornes de l'enregistrement des sessions terminal (ADR 0024). L'enregistrement ne ralentit
+/// jamais une session : au-delà de ces bornes, du contenu est perdu et l'enregistrement est marqué
+/// tronqué.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecordingLimits {
+    /// Un lot part au plus tard après ce délai…
+    pub flush_interval: Duration,
+    /// … ou dès qu'il atteint cette taille encodée, en octets.
+    pub flush_bytes: usize,
+    /// Plafond de sortie enregistrée par session, en octets bruts ; au-delà, la sortie n'est plus
+    /// enregistrée (les entrées, si).
+    pub max_output_bytes: u64,
+    /// Trames en attente d'écriture, au plus.
+    pub queue_frames: usize,
+    /// Octets en attente d'écriture, au plus (au moins une trame de taille maximale).
+    pub queue_bytes: usize,
+    /// Délai accordé au dernier lot et à la clôture de l'enregistrement en fin de session.
+    pub close_timeout: Duration,
+}
+
+impl Default for RecordingLimits {
+    fn default() -> Self {
+        Self {
+            flush_interval: Duration::from_secs(2),
+            flush_bytes: 64 * 1024,
+            max_output_bytes: 20 * 1024 * 1024,
+            queue_frames: 4096,
+            queue_bytes: 16 * 1024 * 1024,
+            close_timeout: Duration::from_secs(10),
+        }
+    }
 }
 
 impl Default for RelayConfig {
@@ -70,6 +105,7 @@ impl Default for RelayConfig {
             agent_bytes_per_sec: 8 * 1024 * 1024,
             viewer_backlog: 1024,
             transfer_bytes_per_sec: 64 * 1024 * 1024,
+            recording: RecordingLimits::default(),
         }
     }
 }
@@ -132,6 +168,35 @@ impl RelayConfig {
                 });
             }
         }
+        self.recording.validate()
+    }
+}
+
+impl RecordingLimits {
+    fn validate(&self) -> Result<(), ConfigError> {
+        for (name, value) in [
+            ("recording.flush_interval", self.flush_interval),
+            ("recording.close_timeout", self.close_timeout),
+        ] {
+            if value.is_zero() || value > Duration::from_secs(600) {
+                return Err(ConfigError {
+                    name,
+                    reason: "de 1 ms à 10 min",
+                });
+            }
+        }
+        if self.flush_bytes == 0 || self.queue_frames == 0 || self.max_output_bytes == 0 {
+            return Err(ConfigError {
+                name: "recording",
+                reason: "bornes strictement positives",
+            });
+        }
+        if self.queue_bytes < rmm_protocol::MAX_RELAY_FRAME_BYTES {
+            return Err(ConfigError {
+                name: "recording.queue_bytes",
+                reason: "au moins une trame de taille maximale",
+            });
+        }
         Ok(())
     }
 }
@@ -172,6 +237,20 @@ mod tests {
             RelayConfig {
                 max_sessions: 16,
                 max_sessions_per_org: 17,
+                ..base.clone()
+            },
+            RelayConfig {
+                recording: RecordingLimits {
+                    flush_interval: Duration::ZERO,
+                    ..RecordingLimits::default()
+                },
+                ..base.clone()
+            },
+            RelayConfig {
+                recording: RecordingLimits {
+                    queue_bytes: 1024,
+                    ..RecordingLimits::default()
+                },
                 ..base.clone()
             },
         ];

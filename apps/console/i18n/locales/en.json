@@ -1182,7 +1182,8 @@
       "script": "Scripts",
       "eventlog": "Windows logs",
       "authz": "Permission denials",
-      "operator_ip": "Refused IPs"
+      "operator_ip": "Refused IPs",
+      "terminal": "Terminals"
     },
     "outcome": {
       "success": "Succeeded",
@@ -1201,7 +1202,8 @@
       "script": "Script",
       "command_job": "Execution",
       "relay_session": "Remote session",
-      "ai_action_request": "AI agent action request"
+      "ai_action_request": "AI agent action request",
+      "terminal_recording": "Terminal recording"
     },
     "actions": {
       "machine": {
@@ -1269,12 +1271,30 @@
       },
       "ai_access": {
         "update": "AI agent access changed"
+      },
+      "terminal": {
+        "open": "Terminal opened",
+        "join": "Technician joined the terminal",
+        "close": "Terminal closed",
+        "recording": {
+          "read": "Terminal recording viewed",
+          "degraded": "Terminal recording incomplete"
+        }
+      },
+      "terminal_recording": {
+        "update": "Terminal recording setting changed"
       }
     },
     "via": {
       "mcp": "AI agents"
     },
-    "script": "Full script"
+    "script": "Full script",
+    "tabs": {
+      "label": "Event sections",
+      "journal": "Log",
+      "terminalSessions": "Terminal sessions"
+    },
+    "replay": "Replay the session"
   },
   "terminal": {
     "forbidden": "Your role does not allow opening a terminal on this device.",
@@ -1352,7 +1372,8 @@
       "busy": "Too many sessions open on the server: try again in a moment.",
       "invalid": "Request refused by the server (invalid terminal size or shell).",
       "generic": "Could not open the terminal. Please try again."
-    }
+    },
+    "recorded": "Recorded session: what is displayed and what is typed (passwords included) is kept and can be replayed by the organization’s owners and administrators."
   },
   "desktop": {
     "forbidden": "Your role does not allow taking control of this device.",
@@ -2464,5 +2485,81 @@
     "verified": "Recomputed by your browser on the displayed text: it matches.",
     "mismatch": "The announced fingerprint does not match the displayed text: do not approve, alert the administrator.",
     "hiddenChars": "The script contains invisible or control characters (shown as ⟦U+…⟧): they can hide what will actually run."
+  },
+  "terminalRecording": {
+    "policy": {
+      "title": "Terminal session recording",
+      "description": "Keeps the content of every terminal session (PowerShell, cmd, shell): what is displayed, what is typed and by whom, and resizes.",
+      "label": "Record the content of terminal sessions",
+      "on": "On: every new terminal session is recorded; technicians see a “Recorded session” banner.",
+      "off": "Off: only the opening, connections and end of sessions are logged, not their content.",
+      "details": "Keystrokes are captured as typed, passwords included (even when echo is hidden). Only owners and administrators can replay a recording, and every replay is logged. Recordings are kept as long as the audit log.",
+      "readOnly": "Only an owner or an administrator of the organization can change this setting.",
+      "loadError": "Unable to read the terminal session recording setting.",
+      "enabledToast": "Terminal session recording turned on",
+      "disabledToast": "Terminal session recording turned off",
+      "help": "What is recorded and who can replay it"
+    }
+  },
+  "terminalRecordings": {
+    "title": "Terminal sessions",
+    "subtitle": "Recordings of terminal session content: what was displayed and what was typed, by whom and when.",
+    "loadError": "Unable to load the recordings.",
+    "empty": "No recording matches this filter.",
+    "filters": {
+      "machine": "Device identifier",
+      "user": "Opened by",
+      "anyUser": "All members",
+      "since": "From",
+      "until": "To"
+    },
+    "columns": {
+      "openedAt": "Opened",
+      "machine": "Device",
+      "user": "Opened by",
+      "shell": "Shell",
+      "duration": "Duration",
+      "size": "Content"
+    },
+    "ongoing": "In progress",
+    "truncated": "Incomplete",
+    "size": "{shown} displayed · {typed} typed",
+    "replay": {
+      "back": "Back to terminal sessions",
+      "title": "Terminal session on {name}",
+      "loadError": "Unable to load the recording.",
+      "notFound": "This recording does not exist or is no longer kept.",
+      "audited": "This replay is recorded in the audit log.",
+      "openedBy": "Opened by",
+      "openedAt": "Opened",
+      "closedAt": "Ended",
+      "context": "Context",
+      "tabs": {
+        "replay": "Replay",
+        "inputs": "Keystrokes"
+      },
+      "play": "Play",
+      "pause": "Pause",
+      "restart": "Back to start",
+      "toEnd": "Jump to end",
+      "speed": "Speed",
+      "position": "{current} / {total}",
+      "truncated": "Incomplete recording: part of the content is missing (size cap reached, or server overloaded during the session).",
+      "markers": {
+        "output_limit": "{time}: size cap reached, output is no longer recorded (keystrokes still are).",
+        "dropped": "{time}: part of the content was lost (server overloaded).",
+        "other": "{time}: marker {marker}."
+      },
+      "exited": "The process ended (code {code}).",
+      "exitedNoCode": "The process ended.",
+      "inputs": {
+        "empty": "No keystrokes in this session.",
+        "note": "Each line shows the keys typed up to Enter, in order: erasures (⌫), arrows and other special keys are shown, not applied. Typed passwords appear in clear text.",
+        "user": "Member",
+        "anyUser": "All members",
+        "time": "Time",
+        "text": "Input"
+      }
+    }
   }
 }

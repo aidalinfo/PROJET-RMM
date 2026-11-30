@@ -146,6 +146,7 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
     // que les agents épinglent déjà.
     let relay = Relay::new(
         Arc::new(db.clone()),
+        Arc::new(db.clone()),
         gateway.hub(),
         RelayConfig {
             agent_leg_url: config.relay_public_url.clone(),
@@ -263,12 +264,16 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
 
     // Planificateur des déploiements et dépôt des binaires (lot 5).
     let clock = Arc::new(SystemClock);
-    let scheduler = Arc::new(Scheduler::new(
-        db.clone(),
-        gateway.hub(),
-        clock.clone(),
-        config.scheduler.clone(),
-    ));
+    let scheduler = Arc::new(
+        Scheduler::new(
+            db.clone(),
+            gateway.hub(),
+            clock.clone(),
+            config.scheduler.clone(),
+        )
+        // Rétention des journaux d'audit et des enregistrements des terminaux (ADR 0011, 0024).
+        .with_retention_days(config.core.audit_retention_days),
+    );
     let scheduler_task = tokio::spawn(Arc::clone(&scheduler).run(shutdown.clone()));
     // Dépôt des binaires : servi par l'écouteur agents, même nom, même port, même certificat
     // épinglé que le canal de contrôle (préfixe des routes de `artifact_router`).

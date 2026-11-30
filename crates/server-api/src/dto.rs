@@ -117,6 +117,7 @@ pub enum CapabilityDto {
     ManageMembers,
     ManageBilling,
     ManageAiAccess,
+    ManageTerminalRecording,
 }
 
 impl From<Capability> for CapabilityDto {
@@ -139,6 +140,7 @@ impl From<Capability> for CapabilityDto {
             Capability::ManageMembers => Self::ManageMembers,
             Capability::ManageBilling => Self::ManageBilling,
             Capability::ManageAiAccess => Self::ManageAiAccess,
+            Capability::ManageTerminalRecording => Self::ManageTerminalRecording,
         }
     }
 }
@@ -1400,6 +1402,10 @@ pub struct ViewerAccessDto {
     /// Sous-protocole WebSocket à offrir (`rmm.relay.v1`).
     pub subprotocol: String,
     pub relay_protocol_version: u16,
+    /// Terminal : le contenu de la session est enregistré (ADR 0024) ; la console l'annonce par un
+    /// bandeau. Absent pour les autres natures de session.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recorded: Option<bool>,
 }
 
 /// Session de terminal ouverte : l'ordre d'ouverture est parti vers l'agent.
@@ -1410,6 +1416,8 @@ pub struct TerminalSessionDto {
     pub shell: ShellDto,
     pub context: ExecContextDto,
     pub viewer: ViewerAccessDto,
+    /// Le contenu de la session est enregistré (réglage de l'organisation, ADR 0024).
+    pub recorded: bool,
 }
 
 // ---------------------------------------------------------------- bureau distant
@@ -1442,7 +1450,7 @@ mod tests {
                     .to_owned()
             })
             .collect();
-        assert_eq!(names.len(), 17);
+        assert_eq!(names.len(), 18);
         assert!(names.contains(&"read_security_log".to_owned()));
         let mut unique = names.clone();
         unique.sort();

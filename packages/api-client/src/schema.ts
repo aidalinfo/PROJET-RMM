@@ -1236,6 +1236,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/terminal-recording": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Réglage d'enregistrement des sessions terminal de l'organisation (activé par défaut). */
+        get: operations["get_terminal_recording_settings"];
+        /**
+         * Active ou coupe l'enregistrement des sessions terminal de l'organisation (audité). S'applique
+         *     aux sessions ouvertes ensuite.
+         */
+        put: operations["set_terminal_recording_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terminal-recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Enregistrements des sessions terminal, du plus récent au plus ancien. */
+        get: operations["list_terminal_recordings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terminal-recordings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Métadonnées d'un enregistrement. */
+        get: operations["get_terminal_recording"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terminal-recordings/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contenu complet d'un enregistrement, en lignes JSON : une ligne d'en-tête (taille initiale,
+         *     unité de temps, encodage), puis les événements dans l'ordre (`[t_ms, "o"|"i"|"r"|"x"|"m", …]`,
+         *     format de l'ADR 0024). Chaque lecture est journalisée (`terminal.recording.read`).
+         */
+        get: operations["terminal_recording_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/terminal-sessions/{id}/viewer": {
         parameters: {
             query?: never;
@@ -1646,7 +1722,7 @@ export interface components {
          *     serveur décide seul.
          * @enum {string}
          */
-        CapabilityDto: "view_machines" | "manage_machines" | "run_commands" | "open_terminal" | "read_event_logs" | "read_security_log" | "remote_control" | "manage_packages" | "install_patches" | "transfer_files" | "manage_scripts" | "manage_enrollment" | "manage_ip_allowlist" | "view_audit" | "manage_members" | "manage_billing" | "manage_ai_access";
+        CapabilityDto: "view_machines" | "manage_machines" | "run_commands" | "open_terminal" | "read_event_logs" | "read_security_log" | "remote_control" | "manage_packages" | "install_patches" | "transfer_files" | "manage_scripts" | "manage_enrollment" | "manage_ip_allowlist" | "view_audit" | "manage_members" | "manage_billing" | "manage_ai_access" | "manage_terminal_recording";
         /**
          * @description Consentement de l'utilisateur du poste avant une prise en main (S9).
          * @enum {string}
@@ -2893,11 +2969,68 @@ export interface components {
          * @enum {string}
          */
         TargetStatusDto: "pending" | "running" | "succeeded" | "succeeded_reboot_required" | "failed" | "offline" | "cancelled" | "not_applicable";
+        /** @description Métadonnées d'un enregistrement de session terminal (son identifiant est celui de la session). */
+        TerminalRecordingDto: {
+            /**
+             * Format: int64
+             * @description Octets d'entrée enregistrés (ce qui a été tapé).
+             */
+            bytes_in: number;
+            /**
+             * Format: int64
+             * @description Octets de sortie enregistrés (ce qui s'est affiché).
+             */
+            bytes_out: number;
+            /**
+             * Format: date-time
+             * @description Absente tant que la session est ouverte (ou si sa fin n'a pas pu être écrite).
+             */
+            closed_at?: string | null;
+            /**
+             * Format: int32
+             * @description Taille du terminal à l'ouverture.
+             */
+            cols: number;
+            context: components["schemas"]["ExecContextDto"];
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            machine_id: string;
+            /** @description Nom de la machine, si elle est encore connue de l'organisation. */
+            machine_name?: string | null;
+            /** Format: date-time */
+            opened_at: string;
+            /** @description Utilisateur qui a ouvert la session. */
+            opened_by: string;
+            /** Format: int32 */
+            rows: number;
+            shell: components["schemas"]["ShellDto"];
+            /** @description Une partie du contenu manque : plafond de sortie atteint, file ou base saturée. */
+            truncated: boolean;
+        };
+        /** @description Page d'enregistrements : `next_offset` est présent s'il reste des éléments. */
+        TerminalRecordingPageDto: {
+            items: components["schemas"]["TerminalRecordingDto"][];
+            /**
+             * Format: int64
+             * @description Décalage de la page suivante, absent sur la dernière page.
+             */
+            next_offset?: number | null;
+        };
+        /**
+         * @description Réglage « Enregistrer le contenu des sessions terminal » de l'organisation, activé par défaut.
+         *     Réponse de `GET /terminal-recording` et de `PUT /terminal-recording`.
+         */
+        TerminalRecordingSettingsDto: {
+            enabled: boolean;
+        };
         /** @description Session de terminal ouverte : l'ordre d'ouverture est parti vers l'agent. */
         TerminalSessionDto: {
             context: components["schemas"]["ExecContextDto"];
             /** Format: uuid */
             machine_id: string;
+            /** @description Le contenu de la session est enregistré (réglage de l'organisation, ADR 0024). */
+            recorded: boolean;
             /** Format: uuid */
             session_id: string;
             shell: components["schemas"]["ShellDto"];
@@ -2925,6 +3058,11 @@ export interface components {
             expires_in_secs: number;
             /** @description Chemin du WebSocket de la jambe spectateur, sous l'origine de l'API. */
             path: string;
+            /**
+             * @description Terminal : le contenu de la session est enregistré (ADR 0024) ; la console l'annonce par un
+             *     bandeau. Absent pour les autres natures de session.
+             */
+            recorded?: boolean | null;
             /** Format: int32 */
             relay_protocol_version: number;
             /** Format: uuid */
@@ -6458,6 +6596,194 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_terminal_recording_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalRecordingSettingsDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_terminal_recording_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalRecordingSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalRecordingSettingsDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_terminal_recordings: {
+        parameters: {
+            query?: {
+                machine_id?: string;
+                /** @description Utilisateur qui a ouvert la session. */
+                user_id?: string;
+                /** @description Ouverte à partir de (RFC 3339, inclus). */
+                since?: string;
+                /** @description Ouverte avant (RFC 3339, exclu). */
+                until?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalRecordingPageDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_terminal_recording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Enregistrement (identifiant de la session) */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalRecordingDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    terminal_recording_events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Enregistrement (identifiant de la session) */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description En-tête puis événements, une ligne JSON chacun */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-ndjson": string;
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

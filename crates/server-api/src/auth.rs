@@ -129,6 +129,7 @@ pub mod need {
         InstallPatches => Some(Capability::InstallPatches);
         TransferFiles => Some(Capability::TransferFiles);
         ManageAiAccess => Some(Capability::ManageAiAccess);
+        ManageTerminalRecording => Some(Capability::ManageTerminalRecording);
     }
 }
 

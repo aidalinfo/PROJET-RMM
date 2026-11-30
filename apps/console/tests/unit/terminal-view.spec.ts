@@ -308,6 +308,33 @@ describe('TerminalView', () => {
     expect(FakeSocket.instances).toHaveLength(0)
   })
 
+  it('session enregistrée (ADR 0024) : bandeau « Session enregistrée » à l’ouverture', async () => {
+    const recordedRoute = route('POST', `/machines/${MACHINE_ID}/terminal-sessions`, async (request) => {
+      const body = (await request.json()) as { shell: string; context: string }
+      return json({ session_id: SESSION, machine_id: MACHINE_ID, shell: body.shell, context: body.context, viewer: { ...viewerAccess(), recorded: true }, recorded: true }, 201)
+    })
+    const w = mountView(fakeApi([recordedRoute]))
+    await settle()
+    expect(w.find('[data-test="terminal-recorded"]').exists()).toBe(false)
+    await openSession(w)
+    expect(w.get('[data-test="terminal-recorded"]').text()).toContain('Session enregistrée')
+    expect(w.get('[data-test="terminal-recorded"]').text()).toContain('mots de passe compris')
+  })
+
+  it('session non enregistrée : pas de bandeau', async () => {
+    const w = mountView(fakeApi([openRoute()]))
+    await settle()
+    await openSession(w)
+    expect(w.find('[data-test="terminal-recorded"]').exists()).toBe(false)
+  })
+
+  it('technicien invité : bandeau d’après le jeton de spectateur, en anglais aussi', async () => {
+    const api = fakeApi([route('POST', `/terminal-sessions/${SESSION}/viewers`, () => json({ ...viewerAccess('jeton-invite'), recorded: true }, 201))])
+    const w = mountView(api, { joinSessionId: SESSION }, 'en')
+    await settle()
+    expect(w.get('[data-test="terminal-recorded"]').text()).toContain('Recorded session')
+  })
+
   it('quitter la page ferme la jambe sans terminer la session', async () => {
     const w = mountView(fakeApi([openRoute()]))
     await settle()

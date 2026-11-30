@@ -24,6 +24,7 @@ pub mod dto_ai_actions;
 pub mod dto_files;
 pub mod dto_instance;
 pub mod dto_lot5;
+pub mod dto_terminal_recordings;
 pub mod error;
 pub mod mcp;
 mod routes;
@@ -77,7 +78,7 @@ impl Modify for BearerAuth {
 fn api_router() -> OpenApiRouter<ApiState> {
     use routes::{
         agent_updates, ai_access, ai_actions, deployments, desktop, files, instance, maintenance,
-        packages, scripts, software, terminal, windows_updates,
+        packages, scripts, software, terminal, terminal_recordings, windows_updates,
     };
     use routes::{audit, enrollment, eventlogs, executions, groups, ip_allowlist, machines, me};
     OpenApiRouter::with_openapi(ApiDoc::openapi())
@@ -119,6 +120,14 @@ fn api_router() -> OpenApiRouter<ApiState> {
         .routes(routes!(terminal::open_terminal_session))
         .routes(routes!(terminal::add_terminal_viewer))
         .routes(routes!(terminal::terminal_viewer))
+        // Enregistrement du contenu des sessions terminal (ADR 0024).
+        .routes(routes!(
+            terminal_recordings::get_terminal_recording_settings,
+            terminal_recordings::set_terminal_recording_settings
+        ))
+        .routes(routes!(terminal_recordings::list_terminal_recordings))
+        .routes(routes!(terminal_recordings::get_terminal_recording))
+        .routes(routes!(terminal_recordings::terminal_recording_events))
         // Lot 4 : bureau distant.
         .routes(routes!(desktop::open_desktop_session))
         .routes(routes!(desktop::add_desktop_viewer))

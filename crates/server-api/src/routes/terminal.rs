@@ -39,6 +39,8 @@ const MAX_TERMINAL_DIMENSION: u16 = 1000;
 /// Accès d'un spectateur ; `resource` est le segment de la ressource dans le chemin
 /// (`terminal-sessions`, `desktop-sessions`).
 pub(crate) fn viewer_access(grant: ViewerGrant, resource: &str) -> ViewerAccessDto {
+    // L'enregistrement ne concerne que le terminal (ADR 0024).
+    let recorded = (resource == "terminal-sessions").then_some(grant.recorded);
     ViewerAccessDto {
         session_id: grant.session_id.0,
         token: grant.token.expose().to_owned(),
@@ -46,6 +48,7 @@ pub(crate) fn viewer_access(grant: ViewerGrant, resource: &str) -> ViewerAccessD
         path: format!("/api/v1/{resource}/{}/viewer", grant.session_id.0),
         subprotocol: VIEWER_SUBPROTOCOL.to_owned(),
         relay_protocol_version: RELAY_PROTOCOL_VERSION,
+        recorded,
     }
 }
 
@@ -130,7 +133,9 @@ pub(crate) async fn open_terminal_session(
         .open_session(&ctx.scope, machine.id, machine.agent_id, params)
         .await
         .map_err(relay_error)?;
+    let recorded = grant.recorded;
     let session = TerminalSessionDto {
+        recorded,
         session_id: grant.session_id.0,
         machine_id: machine.id.0,
         shell: body.shell,

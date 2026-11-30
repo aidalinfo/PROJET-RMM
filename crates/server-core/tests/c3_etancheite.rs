@@ -44,6 +44,9 @@ use rmm_server_core::repo::packages::{
     NewPackage, NewPackageVersion, PackageKind, PackageUpdate, PackageVersionUpdate,
 };
 use rmm_server_core::repo::scripts::{NewScript, ScriptUpdate};
+use rmm_server_core::repo::terminal_recordings::{
+    NewTerminalRecording, RecordingProgress, TerminalRecordingFilter,
+};
 use rmm_server_core::store::StoredFile;
 use rmm_server_core::{
     AuditEvent, Database, GroupId, MachineId, MaintenanceWindowId, OrgRole, OrgScope, PackageId,
@@ -53,7 +56,7 @@ use time::{Duration, OffsetDateTime};
 
 /// Tables couvertes par le test C3. Le méta-test exige que ce soit exactement les tables du schéma
 /// `rmm` qui portent `organization_id`.
-const C3_TABLES: [&str; 21] = [
+const C3_TABLES: [&str; 24] = [
     "agent_update_campaigns",
     "agent_update_targets",
     "ai_action_request",
@@ -72,9 +75,12 @@ const C3_TABLES: [&str; 21] = [
     "machines",
     "maintenance_windows",
     "org_ai_access",
+    "org_terminal_recording",
     "package_versions",
     "packages",
     "scripts",
+    "terminal_recording_chunks",
+    "terminal_recordings",
 ];
 
 /// Tables du schéma `rmm` sans `organization_id`, par construction : ressources de l'instance.
@@ -693,6 +699,103 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
     assert_eq!(intact.status, AiActionStatus::Pending);
     assert!(intact.decided_by.is_none());
     covered.insert("ai_action_request");
+
+    // --- org_terminal_recording : le réglage de B ne se lit ni ne s'écrit avec la portée de A.
+    db.set_terminal_recording_enabled(&b, false)
+        .await
+        .expect("réglage de B");
+    assert!(
+        db.terminal_recording_enabled(&a)
+            .await
+            .expect("réglage de A"),
+        "A lit le réglage d'enregistrement de B"
+    );
+    db.set_terminal_recording_enabled(&a, true)
+        .await
+        .expect("réglage de A");
+    assert!(
+        !db.terminal_recording_enabled(&b)
+            .await
+            .expect("réglage de B")
+    );
+    covered.insert("org_terminal_recording");
+
+    // --- terminal_recordings, terminal_recording_chunks : l'enregistrement de B (et son contenu) ne
+    // se lit, ne se liste, ne s'étend ni ne se clôt avec la portée de A.
+    let recording_b = uuid::Uuid::new_v4();
+    db.create_terminal_recording(
+        &b,
+        &NewTerminalRecording {
+            id: recording_b,
+            machine_id: machine_b,
+            opened_at: OffsetDateTime::now_utc(),
+            shell: Shell::PowerShell,
+            context: ExecContext::System,
+            cols: 120,
+            rows: 30,
+        },
+    )
+    .await
+    .expect("enregistrement B");
+    let progress_b = RecordingProgress {
+        bytes_out: 6,
+        bytes_in: 0,
+        truncated: false,
+    };
+    db.append_terminal_recording_chunk(&b, recording_b, 0, b"secret-B\n", progress_b)
+        .await
+        .expect("lot B");
+    assert_not_found(
+        db.get_terminal_recording(&a, recording_b).await,
+        "get_terminal_recording",
+    );
+    assert_not_found(
+        db.terminal_recording_chunks(&a, recording_b).await,
+        "terminal_recording_chunks",
+    );
+    assert_not_found(
+        db.append_terminal_recording_chunk(
+            &a,
+            recording_b,
+            1,
+            b"injection-A\n",
+            RecordingProgress::default(),
+        )
+        .await,
+        "append_terminal_recording_chunk",
+    );
+    assert_not_found(
+        db.close_terminal_recording(&a, recording_b, RecordingProgress::default())
+            .await,
+        "close_terminal_recording",
+    );
+    for filter in [
+        TerminalRecordingFilter::default(),
+        TerminalRecordingFilter {
+            machine_id: Some(machine_b),
+            ..TerminalRecordingFilter::default()
+        },
+    ] {
+        let listed = db
+            .list_terminal_recordings(&a, &filter, page())
+            .await
+            .expect("list_terminal_recordings");
+        assert!(listed.items.is_empty(), "A liste un enregistrement de B");
+    }
+    let intact = db
+        .get_terminal_recording(&b, recording_b)
+        .await
+        .expect("enregistrement B intact");
+    assert!(intact.closed_at.is_none());
+    assert_eq!(intact.bytes_out, 6);
+    assert_eq!(
+        db.terminal_recording_chunks(&b, recording_b)
+            .await
+            .expect("lots B"),
+        vec![b"secret-B\n".to_vec()]
+    );
+    covered.insert("terminal_recordings");
+    covered.insert("terminal_recording_chunks");
 
     // Un utilisateur de A, quel que soit son rôle, n'a pas plus d'accès : le cloisonnement ne dépend
     // pas des droits.

@@ -10,7 +10,7 @@ use common::{database, owner, random_org};
 use rmm_server_core::repo::packages::{NewPackage, NewPackageVersion, PackageKind};
 use rmm_server_core::{Database, OrgScope, PackageVersionId};
 
-const TABLES: [&str; 23] = [
+const TABLES: [&str; 26] = [
     "agent_releases",
     "agent_update_campaigns",
     "agent_update_targets",
@@ -31,9 +31,12 @@ const TABLES: [&str; 23] = [
     "machines",
     "maintenance_windows",
     "org_ai_access",
+    "org_terminal_recording",
     "package_versions",
     "packages",
     "scripts",
+    "terminal_recording_chunks",
+    "terminal_recordings",
 ];
 
 #[tokio::test(flavor = "multi_thread")]
@@ -42,7 +45,7 @@ async fn les_migrations_s_annulent_et_se_rejouent() {
     let db = database().await;
     assert_eq!(
         Database::embedded_migration_versions(),
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
     );
     assert_eq!(db.schema_tables().await.expect("tables"), TABLES);
 

@@ -8,6 +8,8 @@
 // - Inviter un second technicien : un lien vers cette page avec l'identifiant de la session (pas de
 //   jeton) ; la console de l'invité demande son propre jeton de spectateur.
 // - Quitter la page ferme seulement cette jambe ; « Terminer la session » arrête le processus pour tous.
+// - Session enregistrée (ADR 0024, réglage de l'organisation) : bandeau « Session enregistrée », d'après
+//   `recorded` de la session ouverte ou du jeton de spectateur obtenu pour la rejoindre.
 import type { Schemas } from '@rmm/api-client'
 import type { FitAddon } from '@xterm/addon-fit'
 import type { Terminal } from '@xterm/xterm'
@@ -65,6 +67,8 @@ const exitCode = ref<number | null | undefined>(undefined)
 const notice = ref<string | null>(null)
 const inviteOpen = ref(false)
 const confirmTerminate = ref(false)
+/** Le contenu de la session est enregistré (annoncé par le serveur à l'ouverture ou à la jonction). */
+const recorded = ref(false)
 
 const host = ref<HTMLElement | null>(null)
 const term = shallowRef<Terminal | null>(null)
@@ -213,6 +217,7 @@ async function open() {
       return
     }
     session.value = { id: data.session_id, shell: data.shell, context: data.context }
+    recorded.value = data.recorded === true
     await connect(data.viewer)
   } catch {
     setupError.value = t('terminal.errors.generic')
@@ -238,6 +243,7 @@ async function join(sessionId: string) {
       phase.value = 'setup'
       return
     }
+    recorded.value = data.recorded === true
     await connect(data)
   } catch {
     setupError.value = t('terminal.errors.generic')
@@ -250,6 +256,7 @@ function newSession() {
   viewer?.leave()
   viewer = null
   session.value = null
+  recorded.value = false
   resetTerminal()
   phase.value = 'setup'
 }
@@ -371,6 +378,10 @@ defineExpose({ open, join, terminate })
     </div>
 
     <div v-show="phase !== 'setup'" class="flex flex-col gap-2.5">
+      <div v-if="recorded" role="status" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="terminal-recorded">
+        <RmmIcon name="info" :size="18" class="text-(--warn)" />
+        <span>{{ t('terminal.recorded') }}</span>
+      </div>
       <div class="rounded-(--radius) overflow-hidden bg-(--term-bg) border border-(--border)">
         <div class="flex items-center gap-2.5 flex-wrap pl-4 pr-2.5 py-2 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-[13px]">
           <RmmIcon name="terminal" :size="18" />

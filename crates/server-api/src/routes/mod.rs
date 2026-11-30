@@ -21,4 +21,5 @@ pub(crate) mod packages;
 pub(crate) mod scripts;
 pub(crate) mod software;
 pub(crate) mod terminal;
+pub(crate) mod terminal_recordings;
 pub(crate) mod windows_updates;

@@ -1,7 +1,7 @@
 // Filtres du journal d'audit portés par l'URL et traduits en paramètres de GET /audit.
 import { describe, expect, it } from 'vitest'
 
-import { parseAuditQuery, toAuditApiQuery, toAuditRouteQuery } from '../../app/utils/audit-query'
+import { auditRecordingId, parseAuditQuery, toAuditApiQuery, toAuditRouteQuery } from '../../app/utils/audit-query'
 
 describe('journal d’audit : filtres', () => {
   it('famille → préfixe d’action, dates locales → RFC 3339, fin exclue au lendemain', () => {
@@ -26,5 +26,18 @@ describe('journal d’audit : filtres', () => {
     const query = { family: 'ip_allowlist', outcome: 'success', since: '2026-11-01' }
     expect(toAuditRouteQuery(parseAuditQuery(query))).toEqual(query)
     expect(toAuditApiQuery(parseAuditQuery({}))).toEqual({ limit: 50, offset: 0 })
+  })
+})
+
+describe('journal d’audit : enregistrement de terminal cité', () => {
+  it('terminal.close et terminal.recording.* : recording_id ; terminal.open : session_id si enregistrée', () => {
+    expect(auditRecordingId('terminal.close', { session_id: 's1', recording_id: 's1' })).toBe('s1')
+    expect(auditRecordingId('terminal.close', { session_id: 's1' })).toBeNull()
+    expect(auditRecordingId('terminal.open', { session_id: 's1', recorded: true })).toBe('s1')
+    expect(auditRecordingId('terminal.open', { session_id: 's1', recorded: false })).toBeNull()
+    expect(auditRecordingId('terminal.open', { session_id: 's1' })).toBeNull()
+    expect(auditRecordingId('terminal.recording.read', { recording_id: 'r1' })).toBe('r1')
+    expect(auditRecordingId('desktop.close', { recording_id: 'r1' })).toBeNull()
+    expect(auditRecordingId('terminal.close', null)).toBeNull()
   })
 })

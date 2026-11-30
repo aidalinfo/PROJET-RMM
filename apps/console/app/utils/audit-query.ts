@@ -5,9 +5,9 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 
 export const AUDIT_PAGE_SIZE = 50
-export const AUDIT_FAMILIES = ['machine', 'agent', 'group', 'enrollment_token', 'ip_allowlist', 'command', 'script', 'eventlog', 'authz', 'operator_ip'] as const
+export const AUDIT_FAMILIES = ['machine', 'agent', 'group', 'enrollment_token', 'ip_allowlist', 'command', 'script', 'terminal', 'eventlog', 'authz', 'operator_ip'] as const
 export const AUDIT_OUTCOMES = ['success', 'failure', 'denied'] as const
-export const AUDIT_TARGET_KINDS = ['machine', 'group', 'enrollment_token', 'ip_entry', 'script', 'command_job', 'relay_session'] as const
+export const AUDIT_TARGET_KINDS = ['machine', 'group', 'enrollment_token', 'ip_entry', 'script', 'command_job', 'relay_session', 'terminal_recording'] as const
 /** Origines filtrables (`GET /audit?via=`) : `mcp` = actions faites par un agent IA. */
 export const AUDIT_VIAS = ['mcp'] as const
 
@@ -109,4 +109,18 @@ export function toAuditApiQuery(f: AuditFilters): AuditApiQuery {
     q.until = new Date(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + 1).toISOString()
   }
   return q
+}
+
+/**
+ * Enregistrement de terminal (ADR 0024) cité par un événement d'audit, ou `null` : `terminal.close` porte
+ * `recording_id` quand la session a été enregistrée ; `terminal.open` porte `session_id` (identifiant de
+ * l'enregistrement) sauf si `recorded` vaut `false` ; `terminal.recording.*` portent `recording_id`.
+ */
+export function auditRecordingId(action: string, details: unknown): string | null {
+  if (!details || typeof details !== 'object') return null
+  const d = details as Record<string, unknown>
+  const id = (v: unknown) => (typeof v === 'string' && v ? v : null)
+  if (action === 'terminal.close' || action.startsWith('terminal.recording.')) return id(d.recording_id)
+  if (action === 'terminal.open') return d.recorded === true ? id(d.session_id) : null
+  return null
 }

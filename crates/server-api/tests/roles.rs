@@ -288,6 +288,38 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
     // Accès des agents IA (serveur MCP, ADR 0018) : lu par tous, changé par owner et admin.
     ("GET", "/ai-access", "/ai-access", Some(ViewMachines)),
     ("PUT", "/ai-access", "/ai-access", Some(ManageAiAccess)),
+    // Enregistrement des terminaux (ADR 0024) : réglage lu par tous, changé par owner et admin ;
+    // enregistrements lus avec le droit de lire l'audit.
+    (
+        "GET",
+        "/terminal-recording",
+        "/terminal-recording",
+        Some(ViewMachines),
+    ),
+    (
+        "PUT",
+        "/terminal-recording",
+        "/terminal-recording",
+        Some(ManageTerminalRecording),
+    ),
+    (
+        "GET",
+        "/terminal-recordings",
+        "/terminal-recordings",
+        Some(ViewAudit),
+    ),
+    (
+        "GET",
+        "/terminal-recordings/{id}",
+        "/terminal-recordings/{id}",
+        Some(ViewAudit),
+    ),
+    (
+        "GET",
+        "/terminal-recordings/{id}/events",
+        "/terminal-recordings/{id}/events",
+        Some(ViewAudit),
+    ),
     // Actions des agents IA (ADR 0022) : lues, validées et refusées avec le droit d'exécuter.
     ("GET", "/ai-actions", "/ai-actions", Some(RunCommands)),
     (
@@ -541,6 +573,7 @@ fn body_for(method: &str, template: &str) -> Option<Value> {
         ("POST", "/ip-allowlist") => Some(json!({ "cidr": "203.0.113.0/24", "label": "test" })),
         ("PATCH", "/ip-allowlist/{id}") => Some(json!({ "label": "maj" })),
         ("PUT", "/ai-access") => Some(json!({ "enabled": false })),
+        ("PUT", "/terminal-recording") => Some(json!({ "enabled": true })),
         ("POST", "/ai-actions/{id}/refuse") => Some(json!({ "note": "non" })),
         ("POST", "/packages") => Some(json!({ "name": unique })),
         ("PATCH", "/packages/{id}") => Some(json!({ "description": "maj" })),

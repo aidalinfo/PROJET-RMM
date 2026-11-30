@@ -36,7 +36,7 @@ interface NavItem {
 
 const nav: NavItem[] = [
   { key: 'devices', icon: 'devices', to: '/devices' },
-  { key: 'events', icon: 'history', to: '/audit' },
+  { key: 'events', icon: 'history', to: '/audit', also: ['/terminal-recordings'] },
   { key: 'executions', icon: 'code', to: '/executions', also: ['/scripts'] },
   { key: 'aiActions', icon: 'hub', to: '/ai-actions' },
   { key: 'eventLogs', icon: 'receipt-long', to: '/event-logs' },

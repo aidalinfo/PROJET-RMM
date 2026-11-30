@@ -35,6 +35,7 @@ const AUDIT_ACTIONS = [
   'ip_allowlist.add', 'ip_allowlist.update', 'ip_allowlist.delete',
   'command.run', 'command.cancel', 'command.undeliverable', 'script.create', 'script.update', 'script.delete',
   'eventlog.export', 'eventlog.security.read', 'authz.denied', 'operator_ip.denied', 'channel.refused',
+  'terminal.open', 'terminal.join', 'terminal.close', 'terminal.recording.read', 'terminal.recording.degraded', 'terminal_recording.update',
 ]
 
 const dynamic = [

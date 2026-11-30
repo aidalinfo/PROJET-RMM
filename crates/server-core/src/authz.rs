@@ -42,10 +42,12 @@ pub enum Capability {
     ManageBilling,
     /// Ouvrir ou fermer l'organisation aux agents IA (serveur MCP, ADR 0018).
     ManageAiAccess,
+    /// Activer ou couper l'enregistrement du contenu des sessions terminal (ADR 0024).
+    ManageTerminalRecording,
 }
 
 impl Capability {
-    pub const ALL: [Capability; 17] = [
+    pub const ALL: [Capability; 18] = [
         Self::ViewMachines,
         Self::ManageMachines,
         Self::RunCommands,
@@ -63,6 +65,7 @@ impl Capability {
         Self::ManageMembers,
         Self::ManageBilling,
         Self::ManageAiAccess,
+        Self::ManageTerminalRecording,
     ];
 }
 
@@ -85,10 +88,23 @@ pub fn decide(role: OrgRole, capability: Capability) -> Decision {
         OrgRole::Owner => true,
         OrgRole::Admin => match capability {
             ManageBilling => false,
-            ViewMachines | ManageMachines | RunCommands | OpenTerminal | ReadEventLogs
-            | ReadSecurityLog | RemoteControl | ManagePackages | InstallPatches | TransferFiles
-            | ManageScripts | ManageEnrollment | ManageIpAllowlist | ViewAudit | ManageMembers
-            | ManageAiAccess => true,
+            ViewMachines
+            | ManageMachines
+            | RunCommands
+            | OpenTerminal
+            | ReadEventLogs
+            | ReadSecurityLog
+            | RemoteControl
+            | ManagePackages
+            | InstallPatches
+            | TransferFiles
+            | ManageScripts
+            | ManageEnrollment
+            | ManageIpAllowlist
+            | ViewAudit
+            | ManageMembers
+            | ManageAiAccess
+            | ManageTerminalRecording => true,
         },
         // Moindre privilège (S10) : ni les droits, ni la liste d'IP, ni l'audit, ni le journal
         // Security, ni la structure du parc.
@@ -96,15 +112,33 @@ pub fn decide(role: OrgRole, capability: Capability) -> Decision {
             ViewMachines | RunCommands | OpenTerminal | ReadEventLogs | RemoteControl
             | ManagePackages | InstallPatches | TransferFiles | ManageScripts
             | ManageEnrollment => true,
-            ManageMachines | ReadSecurityLog | ManageIpAllowlist | ViewAudit | ManageMembers
-            | ManageBilling | ManageAiAccess => false,
+            ManageMachines
+            | ReadSecurityLog
+            | ManageIpAllowlist
+            | ViewAudit
+            | ManageMembers
+            | ManageBilling
+            | ManageAiAccess
+            | ManageTerminalRecording => false,
         },
         OrgRole::Viewer => match capability {
             ViewMachines | ReadEventLogs => true,
-            ManageMachines | RunCommands | OpenTerminal | ReadSecurityLog | RemoteControl
-            | ManagePackages | InstallPatches | TransferFiles | ManageScripts
-            | ManageEnrollment | ManageIpAllowlist | ViewAudit | ManageMembers | ManageBilling
-            | ManageAiAccess => false,
+            ManageMachines
+            | RunCommands
+            | OpenTerminal
+            | ReadSecurityLog
+            | RemoteControl
+            | ManagePackages
+            | InstallPatches
+            | TransferFiles
+            | ManageScripts
+            | ManageEnrollment
+            | ManageIpAllowlist
+            | ViewAudit
+            | ManageMembers
+            | ManageBilling
+            | ManageAiAccess
+            | ManageTerminalRecording => false,
         },
     };
     if allowed {
@@ -122,7 +156,7 @@ mod tests {
     const N: bool = false;
 
     /// Table attendue, écrite en clair. Colonnes : owner, admin, technician, viewer.
-    const EXPECTED: [(Capability, [bool; 4]); 17] = [
+    const EXPECTED: [(Capability, [bool; 4]); 18] = [
         (Capability::ViewMachines, [O, O, O, O]),
         (Capability::ManageMachines, [O, O, N, N]),
         (Capability::RunCommands, [O, O, O, N]),
@@ -140,6 +174,7 @@ mod tests {
         (Capability::ManageMembers, [O, O, N, N]),
         (Capability::ManageBilling, [O, N, N, N]),
         (Capability::ManageAiAccess, [O, O, N, N]),
+        (Capability::ManageTerminalRecording, [O, O, N, N]),
     ];
 
     const ROLES: [OrgRole; 4] = [

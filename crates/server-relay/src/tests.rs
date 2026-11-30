@@ -11,6 +11,7 @@ use rmm_protocol::command::{ExecContext, Shell};
 use rmm_protocol::messages::ChannelRefusal;
 use rmm_protocol::relay::{RELAY_PROTOCOL_VERSION, RelayFrame, TerminalControl, TerminalParams};
 use rmm_server_core::hub::ReplyFuture;
+use rmm_server_core::repo::terminal_recordings::{NewTerminalRecording, RecordingProgress};
 use rmm_server_core::{AuditEvent, UserId};
 
 use super::*;
@@ -49,6 +50,115 @@ impl AuditSink for MemoryAudit {
     ) -> Pin<Box<dyn Future<Output = rmm_server_core::Result<()>> + Send + 'a>> {
         let actor = format!("{:?}", scope.actor());
         lock(&self.events).push((scope.org_id().clone(), actor, event));
+        Box::pin(async { Ok(()) })
+    }
+}
+
+/// Stockage des enregistrements en mémoire. Réglage coupé par organisation (`disabled`), lots lents
+/// (`append_delay`) ou en échec (`fail_appends`) pour les tests de dégradation.
+/// Lot écrit : session, numéro, contenu, compteurs.
+type StoredChunk = (SessionId, u32, Vec<u8>, RecordingProgress);
+
+#[derive(Default)]
+struct MemoryRecordings {
+    disabled: Mutex<HashSet<String>>,
+    append_delay: Mutex<Option<Duration>>,
+    fail_appends: std::sync::atomic::AtomicBool,
+    created: Mutex<Vec<(OrgId, String, NewTerminalRecording)>>,
+    chunks: Mutex<Vec<StoredChunk>>,
+    closed: Mutex<Vec<(SessionId, RecordingProgress)>>,
+}
+
+impl MemoryRecordings {
+    fn disable(&self, org: &str) {
+        lock(&self.disabled).insert(org.to_owned());
+    }
+
+    fn chunks_of(&self, id: SessionId) -> Vec<(u32, Vec<u8>, RecordingProgress)> {
+        lock(&self.chunks)
+            .iter()
+            .filter(|(session, ..)| *session == id)
+            .map(|(_, seq, data, progress)| (*seq, data.clone(), *progress))
+            .collect()
+    }
+
+    /// Événements de l'enregistrement, lots concaténés dans l'ordre.
+    fn events(&self, id: SessionId) -> Vec<serde_json::Value> {
+        let mut chunks = self.chunks_of(id);
+        chunks.sort_by_key(|(seq, ..)| *seq);
+        chunks
+            .iter()
+            .flat_map(|(_, data, _)| data.split(|b| *b == b'\n').filter(|l| !l.is_empty()))
+            .map(|line| serde_json::from_slice(line).expect("ligne JSON"))
+            .collect()
+    }
+
+    fn closed(&self, id: SessionId) -> Option<RecordingProgress> {
+        lock(&self.closed)
+            .iter()
+            .find(|(session, _)| *session == id)
+            .map(|(_, progress)| *progress)
+    }
+}
+
+/// Octets d'un événement `o` ou `i` (base64).
+fn event_bytes(event: &serde_json::Value) -> Vec<u8> {
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD
+        .decode(event[2].as_str().expect("base64"))
+        .expect("base64 valide")
+}
+
+impl RecordingStore for MemoryRecordings {
+    fn recording_enabled<'a>(
+        &'a self,
+        scope: &'a OrgScope,
+    ) -> Pin<Box<dyn Future<Output = rmm_server_core::Result<bool>> + Send + 'a>> {
+        let enabled = !lock(&self.disabled).contains(scope.org_id().as_str());
+        Box::pin(async move { Ok(enabled) })
+    }
+
+    fn create_recording<'a>(
+        &'a self,
+        scope: &'a OrgScope,
+        recording: &'a NewTerminalRecording,
+    ) -> Pin<Box<dyn Future<Output = rmm_server_core::Result<()>> + Send + 'a>> {
+        lock(&self.created).push((
+            scope.org_id().clone(),
+            scope.actor().id(),
+            recording.clone(),
+        ));
+        Box::pin(async { Ok(()) })
+    }
+
+    fn append_chunk<'a>(
+        &'a self,
+        _scope: &'a OrgScope,
+        id: SessionId,
+        seq: u32,
+        data: &'a [u8],
+        progress: RecordingProgress,
+    ) -> Pin<Box<dyn Future<Output = rmm_server_core::Result<()>> + Send + 'a>> {
+        let delay = *lock(&self.append_delay);
+        Box::pin(async move {
+            if let Some(delay) = delay {
+                tokio::time::sleep(delay).await;
+            }
+            if self.fail_appends.load(std::sync::atomic::Ordering::Acquire) {
+                return Err(rmm_server_core::Error::Invalid("base indisponible".into()));
+            }
+            lock(&self.chunks).push((id, seq, data.to_vec(), progress));
+            Ok(())
+        })
+    }
+
+    fn close_recording<'a>(
+        &'a self,
+        _scope: &'a OrgScope,
+        id: SessionId,
+        progress: RecordingProgress,
+    ) -> Pin<Box<dyn Future<Output = rmm_server_core::Result<()>> + Send + 'a>> {
+        lock(&self.closed).push((id, progress));
         Box::pin(async { Ok(()) })
     }
 }
@@ -239,6 +349,7 @@ struct Fixture {
     relay: Relay,
     hub: Arc<FakeHub>,
     audit: Arc<MemoryAudit>,
+    recordings: Arc<MemoryRecordings>,
     agent: AgentId,
     machine: MachineId,
     scope: OrgScope,
@@ -266,15 +377,20 @@ fn technician(org: &OrgId, user: &str) -> OrgScope {
 }
 
 fn fixture_with(config: RelayConfig) -> Fixture {
+    fixture_recording(config, Arc::new(MemoryRecordings::default()))
+}
+
+fn fixture_recording(config: RelayConfig, recordings: Arc<MemoryRecordings>) -> Fixture {
     let hub = FakeHub::new();
     let audit = Arc::new(MemoryAudit::default());
-    let relay = Relay::new(audit.clone(), hub.clone(), config).expect("relais");
+    let relay = Relay::new(audit.clone(), recordings.clone(), hub.clone(), config).expect("relais");
     let agent = AgentId::from_public_key(&[7; 32]);
     lock(&hub.online).insert(agent);
     Fixture {
         relay,
         hub,
         audit,
+        recordings,
         agent,
         machine: "6f9619ff-8b86-d011-b42d-00c04fc964ff"
             .parse()
@@ -1397,7 +1513,8 @@ async fn deux_techniciens_simultanes_obtiennent_une_seule_session_de_bureau() {
         calls: std::sync::atomic::AtomicUsize::new(0),
     });
     let audit = Arc::new(MemoryAudit::default());
-    let relay = Relay::new(audit, hub, config()).expect("relais");
+    let recordings = Arc::new(MemoryRecordings::default());
+    let relay = Relay::new(audit, recordings, hub, config()).expect("relais");
     let machine: MachineId = "6f9619ff-8b86-d011-b42d-00c04fc964ff"
         .parse()
         .expect("machine");
@@ -2338,4 +2455,328 @@ async fn le_spectateur_interne_peut_terminer_la_session_pour_tous() {
     }
     fx.desktop_gone().await;
     assert!(viewer.closed().is_some());
+}
+
+// ---------------------------------------------------------------- enregistrement (ADR 0024)
+
+/// Réglages des tests d'enregistrement : lots au fil de l'eau, fin de session rapide.
+fn recording_config(limits: RecordingLimits) -> RelayConfig {
+    RelayConfig {
+        recording: limits,
+        ..config()
+    }
+}
+
+fn kinds(events: &[serde_json::Value]) -> Vec<String> {
+    events
+        .iter()
+        .map(|e| e[1].as_str().expect("code").to_owned())
+        .collect()
+}
+
+/// Ferme la session côté agent et attend sa fin (enregistrement clos avant `terminal.close`).
+async fn end_session(fx: &Fixture, id: SessionId, agent: Peer, mut viewer: Peer) {
+    agent.send(RelayFrame::Close("fin".into()));
+    viewer.closed().await;
+    fx.gone(id).await;
+    agent.ends().await;
+    viewer.ends().await;
+}
+
+#[tokio::test]
+async fn une_session_terminal_est_enregistree_sorties_entrees_et_redimensionnements() {
+    let fx = fixture();
+    let (id, mut agent, mut viewer) = fx.connected().await;
+
+    agent.send(RelayFrame::Data(b"PS C:\\> ".to_vec()));
+    assert_eq!(data(viewer.frame().await), b"PS C:\\> ");
+    viewer.send(RelayFrame::Data(b"Get-Date\r".to_vec()));
+    assert_eq!(data(agent.frame().await), b"Get-Date\r");
+    viewer.control(&TerminalControl::Resize {
+        cols: 132,
+        rows: 50,
+    });
+    agent.frame().await;
+    agent.control(&TerminalControl::Exited { exit_code: Some(0) });
+    viewer.frame().await;
+    end_session(&fx, id, agent, viewer).await;
+
+    // Ouvert au nom de l'ouvreur, avec le shell, le contexte et la taille initiale.
+    let created = lock(&fx.recordings.created).clone();
+    assert_eq!(created.len(), 1);
+    let (org, actor, recording) = &created[0];
+    assert_eq!(org.as_str(), "org_a");
+    assert_eq!(actor, "usr_a");
+    assert_eq!(recording.id, id.0);
+    assert_eq!(recording.machine_id, fx.machine);
+    assert_eq!((recording.cols, recording.rows), (80, 24));
+    assert_eq!(recording.shell, Shell::Bash);
+
+    let events = fx.recordings.events(id);
+    assert_eq!(kinds(&events), ["o", "i", "r", "x"], "{events:?}");
+    assert_eq!(event_bytes(&events[0]), b"PS C:\\> ");
+    assert_eq!(event_bytes(&events[1]), b"Get-Date\r");
+    assert_eq!(events[1][3], "usr_a", "auteur de la saisie");
+    assert_eq!(events[2][2], "132x50");
+    assert_eq!(events[3][2], 0);
+    // Horodatage en millisecondes depuis l'ouverture, croissant.
+    let times: Vec<u64> = events.iter().map(|e| e[0].as_u64().expect("ms")).collect();
+    assert!(times.windows(2).all(|w| w[0] <= w[1]), "{times:?}");
+
+    let closed = fx.recordings.closed(id).expect("enregistrement clos");
+    assert_eq!(closed.bytes_out, 8);
+    assert_eq!(closed.bytes_in, 9);
+    assert!(!closed.truncated);
+
+    let open = fx.audit.find("terminal.open").remove(0).2;
+    assert_eq!(open.details["recorded"], true);
+    let close = fx.audit.find("terminal.close").remove(0).2;
+    assert_eq!(close.details["recording_id"], id.0.to_string());
+    assert!(fx.audit.find("terminal.recording.degraded").is_empty());
+}
+
+#[tokio::test]
+async fn chaque_saisie_porte_l_utilisateur_qui_l_a_tapee() {
+    let fx = fixture();
+    let (id, mut agent, first) = fx.connected().await;
+    let grant = fx.relay.grant_viewer(&fx.scope, id).expect("second jeton");
+    assert!(
+        grant.recorded,
+        "le second spectateur sait que la session est enregistrée"
+    );
+    let other = technician(fx.scope.org_id(), "usr_b");
+    let second = fx.viewer_leg(&other, id);
+    second.hello(id, LegRole::Viewer, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 2 && s.recorded).await;
+
+    first.send(RelayFrame::Data(b"whoami\r".to_vec()));
+    agent.frame().await;
+    second.send(RelayFrame::Data(b"exit\r".to_vec()));
+    agent.frame().await;
+    second.tx.send(Incoming::Close).expect("jambe");
+    second.ends().await;
+    end_session(&fx, id, agent, first).await;
+
+    let inputs: Vec<(Vec<u8>, String)> = fx
+        .recordings
+        .events(id)
+        .iter()
+        .filter(|e| e[1] == "i")
+        .map(|e| (event_bytes(e), e[3].as_str().expect("auteur").to_owned()))
+        .collect();
+    assert_eq!(
+        inputs,
+        [
+            (b"whoami\r".to_vec(), "usr_a".to_owned()),
+            (b"exit\r".to_vec(), "usr_b".to_owned())
+        ]
+    );
+}
+
+#[tokio::test]
+async fn les_lots_partent_au_delai_puis_a_la_taille() {
+    // Au délai : un événement isolé est écrit pendant la session, sans attendre la fin.
+    let fx = fixture_with(recording_config(RecordingLimits {
+        flush_interval: Duration::from_millis(50),
+        flush_bytes: 1024 * 1024,
+        ..RecordingLimits::default()
+    }));
+    let (id, agent, mut viewer) = fx.connected().await;
+    agent.send(RelayFrame::Data(b"bonjour".to_vec()));
+    viewer.frame().await;
+    let waited = tokio::time::timeout(STEP, async {
+        while fx.recordings.chunks_of(id).is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(waited.is_ok(), "lot écrit au délai, session ouverte");
+    assert!(fx.relay.status(fx.scope.org_id(), id).is_some());
+    end_session(&fx, id, agent, viewer).await;
+
+    // À la taille : un long délai, de petits lots.
+    let fx = fixture_with(recording_config(RecordingLimits {
+        flush_interval: Duration::from_secs(600),
+        flush_bytes: 200,
+        ..RecordingLimits::default()
+    }));
+    let (id, agent, mut viewer) = fx.connected().await;
+    for i in 0..20 {
+        agent.send(RelayFrame::Data(
+            format!("ligne {i:02} de sortie\r\n").into_bytes(),
+        ));
+        viewer.frame().await;
+    }
+    let waited = tokio::time::timeout(STEP, async {
+        while fx.recordings.chunks_of(id).len() < 2 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(waited.is_ok(), "plusieurs lots avant la fin, à la taille");
+    end_session(&fx, id, agent, viewer).await;
+    let chunks = fx.recordings.chunks_of(id);
+    let seqs: Vec<u32> = chunks.iter().map(|(seq, ..)| *seq).collect();
+    assert_eq!(
+        seqs,
+        (0..u32::try_from(seqs.len()).expect("nombre")).collect::<Vec<_>>()
+    );
+    // Compteurs croissants, portés par chaque lot.
+    assert!(
+        chunks
+            .windows(2)
+            .all(|w| w[0].2.bytes_out <= w[1].2.bytes_out)
+    );
+    let outputs: Vec<u8> = fx
+        .recordings
+        .events(id)
+        .iter()
+        .filter(|e| e[1] == "o")
+        .flat_map(event_bytes)
+        .collect();
+    let expected: Vec<u8> = (0..20)
+        .flat_map(|i| format!("ligne {i:02} de sortie\r\n").into_bytes())
+        .collect();
+    assert_eq!(outputs, expected, "rien de perdu ni de réordonné");
+}
+
+#[tokio::test]
+async fn au_dela_du_plafond_la_sortie_n_est_plus_enregistree_mais_les_saisies_si() {
+    let fx = fixture_with(recording_config(RecordingLimits {
+        max_output_bytes: 10,
+        ..RecordingLimits::default()
+    }));
+    let (id, mut agent, mut viewer) = fx.connected().await;
+    agent.send(RelayFrame::Data(b"123456".to_vec()));
+    agent.send(RelayFrame::Data(b"abcdef".to_vec()));
+    // La session, elle, n'est pas touchée.
+    assert_eq!(data(viewer.frame().await), b"123456");
+    assert_eq!(data(viewer.frame().await), b"abcdef");
+    viewer.send(RelayFrame::Data(b"ls\r".to_vec()));
+    agent.frame().await;
+    agent.send(RelayFrame::Data(b"encore".to_vec()));
+    viewer.frame().await;
+    end_session(&fx, id, agent, viewer).await;
+
+    let events = fx.recordings.events(id);
+    assert_eq!(kinds(&events), ["o", "o", "m", "i"], "{events:?}");
+    assert_eq!(event_bytes(&events[1]), b"abcd");
+    assert_eq!(events[2][2], "output_limit");
+    assert_eq!(event_bytes(&events[3]), b"ls\r");
+    let closed = fx.recordings.closed(id).expect("clos");
+    assert_eq!(closed.bytes_out, 10);
+    assert_eq!(closed.bytes_in, 3);
+    assert!(closed.truncated);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn file_saturee_la_session_n_attend_pas_et_l_enregistrement_est_tronque() {
+    let recordings = Arc::new(MemoryRecordings::default());
+    // Base lente : chaque lot met 300 ms ; file de deux trames.
+    *lock(&recordings.append_delay) = Some(Duration::from_millis(300));
+    let fx = fixture_recording(
+        recording_config(RecordingLimits {
+            flush_bytes: 1,
+            queue_frames: 2,
+            ..RecordingLimits::default()
+        }),
+        recordings,
+    );
+    let (id, agent, mut viewer) = fx.connected().await;
+    let started = Instant::now();
+    for i in 0..50u8 {
+        agent.send(RelayFrame::Data(vec![b'a' + i % 26; 32]));
+    }
+    for _ in 0..50 {
+        assert_eq!(data(viewer.frame().await).len(), 32);
+    }
+    // 50 lots de 300 ms auraient pris 15 s : le spectateur a tout reçu bien avant.
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "la session a attendu l'enregistrement"
+    );
+    let waited = tokio::time::timeout(STEP, async {
+        while fx.audit.find("terminal.recording.degraded").is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(waited.is_ok(), "dégradation journalisée pendant la session");
+    end_session(&fx, id, agent, viewer).await;
+
+    let degraded = fx.audit.find("terminal.recording.degraded");
+    assert_eq!(degraded.len(), 1, "journalisée une fois");
+    let (org, _, event) = &degraded[0];
+    assert_eq!(org.as_str(), "org_a");
+    assert_eq!(event.details["reason"], "queue_full");
+    assert_eq!(event.outcome, Outcome::Failure);
+    let closed = fx.recordings.closed(id).expect("clos");
+    assert!(closed.truncated);
+    assert!(closed.bytes_out < 50 * 32, "des trames ont été perdues");
+    let events = fx.recordings.events(id);
+    assert!(events.iter().any(|e| e[1] == "m" && e[2] == "dropped"));
+}
+
+#[tokio::test]
+async fn base_en_echec_la_session_continue_et_l_enregistrement_est_tronque() {
+    let recordings = Arc::new(MemoryRecordings::default());
+    recordings
+        .fail_appends
+        .store(true, std::sync::atomic::Ordering::Release);
+    let fx = fixture_recording(
+        recording_config(RecordingLimits {
+            flush_bytes: 1,
+            ..RecordingLimits::default()
+        }),
+        recordings,
+    );
+    let (id, mut agent, mut viewer) = fx.connected().await;
+    agent.send(RelayFrame::Data(b"sortie".to_vec()));
+    assert_eq!(data(viewer.frame().await), b"sortie");
+    viewer.send(RelayFrame::Data(b"x".to_vec()));
+    assert_eq!(data(agent.frame().await), b"x");
+    end_session(&fx, id, agent, viewer).await;
+
+    let degraded = fx.audit.find("terminal.recording.degraded");
+    assert_eq!(degraded.len(), 1);
+    assert_eq!(degraded[0].2.details["reason"], "database_error");
+    assert!(fx.recordings.closed(id).expect("clos").truncated);
+}
+
+#[tokio::test]
+async fn reglage_coupe_rien_n_est_enregistre() {
+    let recordings = Arc::new(MemoryRecordings::default());
+    recordings.disable("org_a");
+    let fx = fixture_recording(config(), recordings);
+    let grant = fx.open().await;
+    assert!(!grant.recorded);
+    let id = grant.session_id;
+    let order = fx.hub.open_order(id);
+    let mut agent = fx.agent_leg();
+    agent.hello(id, LegRole::Agent, &order.token);
+    let mut viewer = fx.viewer_leg(&fx.scope, id);
+    viewer.hello(id, LegRole::Viewer, grant.token.expose());
+    fx.wait(id, |s| s.agent_attached && s.viewers == 1 && !s.recorded)
+        .await;
+    agent.send(RelayFrame::Data(b"secret".to_vec()));
+    viewer.frame().await;
+    viewer.send(RelayFrame::Data(b"motdepasse\r".to_vec()));
+    agent.frame().await;
+    end_session(&fx, id, agent, viewer).await;
+
+    assert!(lock(&fx.recordings.created).is_empty());
+    assert!(lock(&fx.recordings.chunks).is_empty());
+    assert!(fx.recordings.closed(id).is_none());
+    let open = fx.audit.find("terminal.open").remove(0).2;
+    assert_eq!(open.details["recorded"], false);
+    let close = fx.audit.find("terminal.close").remove(0).2;
+    assert!(close.details.get("recording_id").is_none());
+}
+
+#[tokio::test]
+async fn le_bureau_distant_n_est_pas_enregistre() {
+    let fx = fixture();
+    let grant = fx.open_desktop().await;
+    assert!(!grant.recorded);
+    assert!(lock(&fx.recordings.created).is_empty());
 }

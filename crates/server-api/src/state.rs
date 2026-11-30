@@ -135,7 +135,11 @@ impl ApiState {
     ) -> Self {
         // Relais par défaut (jambe agent servie par l'écouteur agents) ; le binaire donne le sien
         // par `with_relay`, partagé avec l'écouteur de la jambe agent.
-        let relay = Relay::with_default_config(Arc::new(db.clone()), Arc::clone(&hub));
+        let relay = Relay::with_default_config(
+            Arc::new(db.clone()),
+            Arc::new(db.clone()),
+            Arc::clone(&hub),
+        );
         Self {
             inner: Arc::new(Inner {
                 db,

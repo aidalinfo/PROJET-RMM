@@ -5354,6 +5354,291 @@
         }
       }
     },
+    "/terminal-recording": {
+      "get": {
+        "tags": [
+          "enregistrement des terminaux"
+        ],
+        "summary": "Réglage d'enregistrement des sessions terminal de l'organisation (activé par défaut).",
+        "operationId": "get_terminal_recording_settings",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalRecordingSettingsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "enregistrement des terminaux"
+        ],
+        "summary": "Active ou coupe l'enregistrement des sessions terminal de l'organisation (audité). S'applique\naux sessions ouvertes ensuite.",
+        "operationId": "set_terminal_recording_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminalRecordingSettingsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalRecordingSettingsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terminal-recordings": {
+      "get": {
+        "tags": [
+          "enregistrement des terminaux"
+        ],
+        "summary": "Enregistrements des sessions terminal, du plus récent au plus ancien.",
+        "operationId": "list_terminal_recordings",
+        "parameters": [
+          {
+            "name": "machine_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "description": "Utilisateur qui a ouvert la session.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "description": "Ouverte à partir de (RFC 3339, inclus).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "description": "Ouverte avant (RFC 3339, exclu).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalRecordingPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terminal-recordings/{id}": {
+      "get": {
+        "tags": [
+          "enregistrement des terminaux"
+        ],
+        "summary": "Métadonnées d'un enregistrement.",
+        "operationId": "get_terminal_recording",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Enregistrement (identifiant de la session)",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalRecordingDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terminal-recordings/{id}/events": {
+      "get": {
+        "tags": [
+          "enregistrement des terminaux"
+        ],
+        "summary": "Contenu complet d'un enregistrement, en lignes JSON : une ligne d'en-tête (taille initiale,\nunité de temps, encodage), puis les événements dans l'ordre (`[t_ms, \"o\"|\"i\"|\"r\"|\"x\"|\"m\", …]`,\nformat de l'ADR 0024). Chaque lecture est journalisée (`terminal.recording.read`).",
+        "operationId": "terminal_recording_events",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Enregistrement (identifiant de la session)",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "En-tête puis événements, une ligne JSON chacun",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/terminal-sessions/{id}/viewer": {
       "get": {
         "tags": [
@@ -6481,7 +6766,8 @@
           "view_audit",
           "manage_members",
           "manage_billing",
-          "manage_ai_access"
+          "manage_ai_access",
+          "manage_terminal_recording"
         ]
       },
       "ConsentModeDto": {
@@ -10138,6 +10424,125 @@
           "not_applicable"
         ]
       },
+      "TerminalRecordingDto": {
+        "type": "object",
+        "description": "Métadonnées d'un enregistrement de session terminal (son identifiant est celui de la session).",
+        "required": [
+          "id",
+          "machine_id",
+          "opened_by",
+          "opened_at",
+          "shell",
+          "context",
+          "cols",
+          "rows",
+          "bytes_out",
+          "bytes_in",
+          "truncated"
+        ],
+        "properties": {
+          "bytes_in": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Octets d'entrée enregistrés (ce qui a été tapé).",
+            "minimum": 0
+          },
+          "bytes_out": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Octets de sortie enregistrés (ce qui s'est affiché).",
+            "minimum": 0
+          },
+          "closed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Absente tant que la session est ouverte (ou si sa fin n'a pas pu être écrite)."
+          },
+          "cols": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Taille du terminal à l'ouverture.",
+            "minimum": 0
+          },
+          "context": {
+            "$ref": "#/components/schemas/ExecContextDto"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "machine_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "machine_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nom de la machine, si elle est encore connue de l'organisation."
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "opened_by": {
+            "type": "string",
+            "description": "Utilisateur qui a ouvert la session."
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "shell": {
+            "$ref": "#/components/schemas/ShellDto"
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Une partie du contenu manque : plafond de sortie atteint, file ou base saturée."
+          }
+        }
+      },
+      "TerminalRecordingPageDto": {
+        "type": "object",
+        "description": "Page d'enregistrements : `next_offset` est présent s'il reste des éléments.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TerminalRecordingDto"
+            }
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Décalage de la page suivante, absent sur la dernière page.",
+            "minimum": 0
+          }
+        }
+      },
+      "TerminalRecordingSettingsDto": {
+        "type": "object",
+        "description": "Réglage « Enregistrer le contenu des sessions terminal » de l'organisation, activé par défaut.\nRéponse de `GET /terminal-recording` et de `PUT /terminal-recording`.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "TerminalSessionDto": {
         "type": "object",
         "description": "Session de terminal ouverte : l'ordre d'ouverture est parti vers l'agent.",
@@ -10146,7 +10551,8 @@
           "machine_id",
           "shell",
           "context",
-          "viewer"
+          "viewer",
+          "recorded"
         ],
         "properties": {
           "context": {
@@ -10155,6 +10561,10 @@
           "machine_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "recorded": {
+            "type": "boolean",
+            "description": "Le contenu de la session est enregistré (réglage de l'organisation, ADR 0024)."
           },
           "session_id": {
             "type": "string",
@@ -10221,6 +10631,13 @@
           "path": {
             "type": "string",
             "description": "Chemin du WebSocket de la jambe spectateur, sous l'origine de l'API."
+          },
+          "recorded": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Terminal : le contenu de la session est enregistré (ADR 0024) ; la console l'annonce par un\nbandeau. Absent pour les autres natures de session."
           },
           "relay_protocol_version": {
             "type": "integer",

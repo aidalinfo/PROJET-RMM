@@ -100,12 +100,27 @@ pub struct TickReport {
     pub ai_actions_expired: u32,
 }
 
+/// Période de la purge de rétention (journaux d'audit, enregistrements des terminaux).
+pub const RETENTION_PURGE_PERIOD: Duration = Duration::from_secs(3600);
+
+/// Bilan d'une purge de rétention.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RetentionReport {
+    /// Entrées des journaux d'audit (organisations et instance) supprimées.
+    pub audit_entries: u64,
+    /// Enregistrements de sessions terminal supprimés, avec leurs lots (ADR 0024).
+    pub terminal_recordings: u64,
+}
+
 /// Le planificateur.
 pub struct Scheduler {
     db: Database,
     hub: Arc<dyn AgentHub>,
     clock: Arc<dyn Clock>,
     config: SchedulerConfig,
+    /// Rétention des journaux d'audit et des enregistrements des terminaux, en jours
+    /// (`RMM_AUDIT_RETENTION_DAYS`) ; absente, rien n'est purgé.
+    retention_days: Option<u32>,
 }
 
 impl std::fmt::Debug for Scheduler {
@@ -177,7 +192,28 @@ impl Scheduler {
             hub,
             clock,
             config,
+            retention_days: None,
         }
+    }
+
+    /// Purge, au démarrage puis toutes les heures ([`RETENTION_PURGE_PERIOD`]), ce qui dépasse la
+    /// rétention : journaux d'audit et enregistrements des sessions terminal (ADR 0011, 0024).
+    pub fn with_retention_days(mut self, days: u32) -> Self {
+        self.retention_days = Some(days);
+        self
+    }
+
+    /// Purge de rétention (maintenance système, toutes organisations). Sans rétention réglée : rien.
+    pub async fn purge_retention(&self) -> Result<RetentionReport, Error> {
+        let Some(days) = self.retention_days else {
+            return Ok(RetentionReport::default());
+        };
+        let terminal_recordings = self.db.purge_terminal_recordings_older_than(days).await?;
+        let audit_entries = self.db.purge_audit_older_than(days).await?;
+        Ok(RetentionReport {
+            audit_entries,
+            terminal_recordings,
+        })
     }
 
     pub fn config(&self) -> &SchedulerConfig {
@@ -582,6 +618,8 @@ impl Scheduler {
         let mut events_open = true;
         let mut interval = tokio::time::interval(self.config.tick);
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut retention = tokio::time::interval(RETENTION_PURGE_PERIOD);
+        retention.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         tracing::info!(
             tick_secs = self.config.tick.as_secs(),
             max_running = self.config.max_running,
@@ -616,6 +654,11 @@ impl Scheduler {
                     }
                 },
                 _ = interval.tick() => self.tick_logged().await,
+                _ = retention.tick(), if self.retention_days.is_some() => {
+                    if let Err(error) = self.purge_retention().await {
+                        tracing::warn!(%error, "purge de rétention en échec");
+                    }
+                }
             }
         }
         tracing::info!("planificateur des déploiements arrêté");
