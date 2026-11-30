@@ -11,6 +11,7 @@ use rmm_server_core::ip::TrustedProxies;
 use rmm_server_core::store::PackageStore;
 use rmm_server_core::{AgentHub, Database};
 use rmm_server_relay::Relay;
+use time::OffsetDateTime;
 
 /// Vérification d'un jeton Better Auth, en objet (le vérificateur de `rmm-server-auth` est générique
 /// sur sa source de JWKS).
@@ -62,6 +63,21 @@ pub struct ApiConfig {
     /// Taille maximale d'un fichier transféré (lot 6), en octets. L'agent a son propre plafond
     /// (`rmm_protocol::files::MAX_TRANSFER_BYTES`), plus haut.
     pub max_file_transfer_bytes: u64,
+    /// Démarrage du processus (écran « Serveur » : disponibilité).
+    pub started_at: Option<std::time::SystemTime>,
+    /// Validité du certificat du plan agent, si elle se lit.
+    pub server_cert_validity: Option<CertificateValidity>,
+    /// Certificat du plan agent fourni par l'exploitant (`RMM_AGENT_TLS_CERT`) plutôt que généré.
+    pub server_cert_provided: bool,
+    /// Écouteur des métriques Prometheus activé (`RMM_METRICS_LISTEN`).
+    pub metrics_enabled: bool,
+}
+
+/// Période de validité d'un certificat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CertificateValidity {
+    pub not_before: OffsetDateTime,
+    pub not_after: OffsetDateTime,
 }
 
 impl Default for ApiConfig {
@@ -72,6 +88,10 @@ impl Default for ApiConfig {
             agent_request_timeout: Duration::from_secs(30),
             export_max_records: 10_000,
             max_file_transfer_bytes: 2 * 1024 * 1024 * 1024,
+            started_at: None,
+            server_cert_validity: None,
+            server_cert_provided: false,
+            metrics_enabled: false,
         }
     }
 }

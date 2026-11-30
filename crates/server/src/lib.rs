@@ -37,7 +37,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
-use rmm_server_api::{ApiConfig, ApiState, McpConfig, PackageRepository};
+use rmm_server_api::{ApiConfig, ApiState, CertificateValidity, McpConfig, PackageRepository};
 use rmm_server_auth::{HttpJwksFetcher, JwksVerifier, VerifierConfig};
 use rmm_server_core::Database;
 use rmm_server_core::store::PackageStore;
@@ -129,8 +129,13 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
         "états de connexion d'avant le démarrage effacés"
     );
 
+    let started_at = std::time::SystemTime::now();
     let identity = Arc::new(ServerIdentity::load_or_create(&config.identity)?);
     let fingerprint = identity.certificate_fingerprint_hex();
+    let cert_validity = identity.certificate_validity();
+    if cert_validity.is_none() {
+        tracing::warn!("validité du certificat de l'écouteur agents illisible");
+    }
     tracing::info!(
         certificate_sha256 = %fingerprint,
         "empreinte du certificat de l'écouteur agents (à donner aux installeurs)"
@@ -170,6 +175,13 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
             let api_config = ApiConfig {
                 agent_url: settings.agent_public_url.clone(),
                 server_cert_fingerprint: Some(fingerprint),
+                started_at: Some(started_at),
+                server_cert_validity: cert_validity.map(|v| CertificateValidity {
+                    not_before: v.not_before,
+                    not_after: v.not_after,
+                }),
+                server_cert_provided: identity.certificate_provided(),
+                metrics_enabled: config.metrics_listen.is_some(),
                 ..ApiConfig::default()
             };
             tracing::info!("API de la console montée sous /api/v1");

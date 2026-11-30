@@ -23,6 +23,7 @@
 // (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
 #![cfg_attr(test, allow(clippy::expect_used))]
 
+mod cert_validity;
 mod config;
 mod gateway;
 mod handshake;
@@ -31,6 +32,7 @@ mod identity;
 mod rewind;
 mod session;
 
+pub use cert_validity::{Validity, certificate_validity};
 pub use config::{ConfigError, GatewayConfig};
 pub use gateway::{AGENT_PATH, Gateway, GatewayError, RELAY_PATH, bind_listener};
 pub use hub::Hub;

@@ -244,6 +244,21 @@ verify_manifest "$work" > /dev/null
 mv "$work" "$final"
 log "sauvegarde terminée : $final"
 log "empreinte du certificat agents : $cert_sha"
+# Déclaration au serveur (écran « Serveur » de la console, journal de l'instance) : meilleur effort.
+# La sauvegarde est déjà complète : un serveur arrêté ou un refus ne change pas le code de sortie.
+size_kib=$(du -sk "$final" 2>/dev/null | cut -f1) || size_kib=""
+case $size_kib in
+  '' | *[!0-9]*) size_args="" ;;
+  *) size_args="--size-bytes $((size_kib * 1024))" ;;
+esac
+# shellcheck disable=SC2086 # size_args : vide, ou option et valeur numérique
+if [ -n "$(dc ps --status running -q rmm-server)" ] \
+  && dc exec -T rmm-server /usr/local/bin/rmm-server record-backup --name "${final##*/}" \
+    --packages "$packages_count" $size_args > /dev/null; then
+  log "sauvegarde déclarée au serveur (écran « Serveur » de la console)"
+else
+  warn "sauvegarde non déclarée au serveur (rmm-server arrêté ou refus) : la console ne l'affichera pas"
+fi
 rotate_backups "$dest" "$keep"
 log "à faire : copier $final HORS du serveur ; tester la restauration (verifier.sh --identite …)."
 exit "$EXIT_OK"

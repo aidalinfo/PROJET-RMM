@@ -50,6 +50,126 @@
     "agentUpdates": "Mises à jour de l’agent",
     "help": "Aide"
   },
+  "server": {
+    "title": "Serveur",
+    "subtitle": "État de l’instance",
+    "forbidden": "Cet écran est réservé à l’administrateur de l’instance.",
+    "loadError": "L’état du serveur n’a pas pu être lu.",
+    "consoleError": "Les informations de la console (comptes, certificat public) n’ont pas pu être lues : elles manquent ci-dessous.",
+    "refresh": "Actualiser",
+    "generatedAt": "Relevé le {date}",
+    "osUnknown": "Système inconnu",
+    "footnote": "Photographie à la demande, sans historique ni alerte : la collecte continue passe par les métriques Prometheus du serveur.",
+    "units": {
+      "d": "{n} j",
+      "h": "{n} h",
+      "m": "{n} min"
+    },
+    "kpi": {
+      "agents": "Agents connectés",
+      "agentsSub": "sur {total} machines",
+      "sessions": "Sessions actives",
+      "sessionsSub": "{terminal} terminal · {desktop} bureau · {files} fichiers",
+      "uptime": "Disponibilité",
+      "uptimeSub": "depuis le {date}",
+      "version": "Version",
+      "versionSub": "console {version}"
+    },
+    "fleet": {
+      "title": "Parc",
+      "subtitle": "Machines par système, toutes organisations confondues",
+      "empty": "Aucune machine enrôlée.",
+      "osValue": "{online} en ligne / {total}"
+    },
+    "facts": {
+      "organizations": "Organisations",
+      "organizationsSub": "{count} avec des machines",
+      "users": "Comptes",
+      "usersSub": "{admins} admin. de l’instance · {banned} bloqués",
+      "sessions": "Sessions de la console",
+      "sessionsSub": "{count} connexions sur 24 h",
+      "machines": "Machines",
+      "machinesSub": "{disabled} désactivées · {enrolled} enrôlées et {seen} vues sur 24 h",
+      "activity": "En cours",
+      "activitySub": "{deployments} déploiements · {campaigns} campagnes · {executions} exécutions sur 24 h",
+      "storage": "Dépôt des binaires",
+      "storageSub": "{packages} paquets · {releases} versions d’agent · quota {quota} par organisation",
+      "storageOff": "Dépôt non configuré"
+    },
+    "resources": {
+      "title": "Ressources",
+      "online": "Machines en ligne",
+      "pool": "Connexions à la base utilisées",
+      "twoFactor": "Comptes avec double authentification",
+      "upToDate": "Agents à jour",
+      "dbSize": "Taille de la base",
+      "lastMigration": "Dernière migration",
+      "maxFile": "Fichier maximal du dépôt",
+      "agentUrl": "Adresse des agents"
+    },
+    "services": {
+      "title": "Services",
+      "database": "Base de données",
+      "databaseDetail": "PostgreSQL {version} · {size} · migrations {applied}/{embedded}",
+      "relay": "Relais de connexion",
+      "relayDetail": "{sessions} sessions ouvertes · {viewers} spectateurs",
+      "consoleTls": "Certificat TLS de la console",
+      "agentTls": "Certificat du plan agent",
+      "untrusted": "chaîne non reconnue",
+      "certProvided": "Fourni par l’exploitant",
+      "certGenerated": "Auto-signé, épinglé par les agents",
+      "tlsError": {
+        "not_https": "{host} : console servie sans HTTPS",
+        "unreachable": "{host} : certificat illisible depuis la console"
+      },
+      "backup": "Sauvegarde",
+      "backupDetail": "Dernière le {date} · {count} sur 30 jours",
+      "backupNone": "Aucune sauvegarde déclarée par le script de sauvegarde",
+      "smtp": "Serveur SMTP",
+      "smtpOn": "Les courriels de la console sont envoyés",
+      "smtpOff": "Les courriels (invitations, mots de passe) ne partent pas",
+      "outdated": "Agents obsolètes",
+      "outdatedDetail": "{count} machines sur une autre version que la dernière publiée",
+      "noRelease": "Aucune version d’agent publiée",
+      "metrics": "Métriques Prometheus",
+      "metricsOn": "Servies sur l’écouteur interne",
+      "metricsOff": "Écouteur des métriques désactivé",
+      "mcp": "Serveur MCP",
+      "mcpDetail": "Agents IA branchés sur le parc",
+      "billing": "Facturation",
+      "billingDetail": "Abonnements Stripe des organisations"
+    },
+    "state": {
+      "operational": "Opérationnel",
+      "migrationsPending": "Migrations en attente",
+      "unknown": "Inconnu",
+      "configured": "Configuré",
+      "notConfigured": "Non configuré",
+      "enabled": "Activé",
+      "disabled": "Désactivé",
+      "upToDate": "À jour",
+      "toUpdate": "{count} à mettre à jour"
+    },
+    "cert": {
+      "never": "Sans échéance",
+      "expired": "Expiré le {date}",
+      "valid": "Jusqu’au {date} ({days} j)"
+    },
+    "backupState": {
+      "none": "Aucune",
+      "recent": "À jour",
+      "late": "En retard",
+      "stale": "Trop ancienne"
+    },
+    "versions": {
+      "title": "Versions de l’agent",
+      "subtitle": "Les plus répandues dans le parc",
+      "version": "Version",
+      "machines": "Machines",
+      "online": "En ligne",
+      "latest": "Dernières versions publiées"
+    }
+  },
   "help": {
     "title": "Aide",
     "subtitle": "Installer les agents, les mettre à jour, les désinstaller et résoudre les problèmes courants.",

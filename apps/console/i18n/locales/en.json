@@ -50,6 +50,126 @@
     "agentUpdates": "Agent updates",
     "help": "Help"
   },
+  "server": {
+    "title": "Server",
+    "subtitle": "Instance status",
+    "forbidden": "This screen is reserved for the instance administrator.",
+    "loadError": "The server status could not be read.",
+    "consoleError": "Console information (accounts, public certificate) could not be read: it is missing below.",
+    "refresh": "Refresh",
+    "generatedAt": "Taken on {date}",
+    "osUnknown": "Unknown system",
+    "footnote": "On-demand snapshot, with no history or alerting: continuous collection goes through the server’s Prometheus metrics.",
+    "units": {
+      "d": "{n} d",
+      "h": "{n} h",
+      "m": "{n} min"
+    },
+    "kpi": {
+      "agents": "Connected agents",
+      "agentsSub": "out of {total} machines",
+      "sessions": "Active sessions",
+      "sessionsSub": "{terminal} terminal · {desktop} desktop · {files} files",
+      "uptime": "Uptime",
+      "uptimeSub": "since {date}",
+      "version": "Version",
+      "versionSub": "console {version}"
+    },
+    "fleet": {
+      "title": "Fleet",
+      "subtitle": "Machines by operating system, across all organizations",
+      "empty": "No enrolled machine.",
+      "osValue": "{online} online / {total}"
+    },
+    "facts": {
+      "organizations": "Organizations",
+      "organizationsSub": "{count} with machines",
+      "users": "Accounts",
+      "usersSub": "{admins} instance admins · {banned} banned",
+      "sessions": "Console sessions",
+      "sessionsSub": "{count} sign-ins in 24 h",
+      "machines": "Machines",
+      "machinesSub": "{disabled} disabled · {enrolled} enrolled and {seen} seen in 24 h",
+      "activity": "In progress",
+      "activitySub": "{deployments} deployments · {campaigns} campaigns · {executions} executions in 24 h",
+      "storage": "Binary repository",
+      "storageSub": "{packages} packages · {releases} agent versions · {quota} quota per organization",
+      "storageOff": "Repository not configured"
+    },
+    "resources": {
+      "title": "Resources",
+      "online": "Machines online",
+      "pool": "Database connections in use",
+      "twoFactor": "Accounts with two-factor authentication",
+      "upToDate": "Up-to-date agents",
+      "dbSize": "Database size",
+      "lastMigration": "Latest migration",
+      "maxFile": "Largest repository file",
+      "agentUrl": "Agent address"
+    },
+    "services": {
+      "title": "Services",
+      "database": "Database",
+      "databaseDetail": "PostgreSQL {version} · {size} · migrations {applied}/{embedded}",
+      "relay": "Connection relay",
+      "relayDetail": "{sessions} open sessions · {viewers} viewers",
+      "consoleTls": "Console TLS certificate",
+      "agentTls": "Agent plane certificate",
+      "untrusted": "untrusted chain",
+      "certProvided": "Provided by the operator",
+      "certGenerated": "Self-signed, pinned by agents",
+      "tlsError": {
+        "not_https": "{host}: console served without HTTPS",
+        "unreachable": "{host}: certificate unreadable from the console"
+      },
+      "backup": "Backup",
+      "backupDetail": "Latest on {date} · {count} in 30 days",
+      "backupNone": "No backup reported by the backup script",
+      "smtp": "SMTP server",
+      "smtpOn": "Console emails are sent",
+      "smtpOff": "Emails (invitations, passwords) are not sent",
+      "outdated": "Outdated agents",
+      "outdatedDetail": "{count} machines on a version other than the latest published",
+      "noRelease": "No agent version published",
+      "metrics": "Prometheus metrics",
+      "metricsOn": "Served on the internal listener",
+      "metricsOff": "Metrics listener disabled",
+      "mcp": "MCP server",
+      "mcpDetail": "AI agents connected to the fleet",
+      "billing": "Billing",
+      "billingDetail": "Stripe subscriptions of organizations"
+    },
+    "state": {
+      "operational": "Operational",
+      "migrationsPending": "Pending migrations",
+      "unknown": "Unknown",
+      "configured": "Configured",
+      "notConfigured": "Not configured",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "upToDate": "Up to date",
+      "toUpdate": "{count} to update"
+    },
+    "cert": {
+      "never": "No expiry",
+      "expired": "Expired on {date}",
+      "valid": "Until {date} ({days} d)"
+    },
+    "backupState": {
+      "none": "None",
+      "recent": "Up to date",
+      "late": "Late",
+      "stale": "Too old"
+    },
+    "versions": {
+      "title": "Agent versions",
+      "subtitle": "Most widespread in the fleet",
+      "version": "Version",
+      "machines": "Machines",
+      "online": "Online",
+      "latest": "Latest published versions"
+    }
+  },
   "help": {
     "title": "Help",
     "subtitle": "Install agents, update and uninstall them, and solve common problems.",

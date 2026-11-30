@@ -20,6 +20,7 @@ pub mod auth;
 pub mod dto;
 pub mod dto_agent_updates;
 pub mod dto_files;
+pub mod dto_instance;
 pub mod dto_lot5;
 pub mod error;
 pub mod mcp;
@@ -35,7 +36,9 @@ use utoipa_axum::routes;
 pub use error::{ApiError, ErrorBody};
 pub use mcp::{MCP_PATH, McpConfig, McpSetupError, mcp_router};
 pub use rmm_server_relay as relay;
-pub use state::{ApiConfig, ApiState, McpTokenVerifier, PackageRepository, TokenVerifier};
+pub use state::{
+    ApiConfig, ApiState, CertificateValidity, McpTokenVerifier, PackageRepository, TokenVerifier,
+};
 
 #[derive(OpenApi)]
 #[openapi(
@@ -71,8 +74,8 @@ impl Modify for BearerAuth {
 
 fn api_router() -> OpenApiRouter<ApiState> {
     use routes::{
-        agent_updates, ai_access, deployments, desktop, files, maintenance, packages, scripts,
-        software, terminal, windows_updates,
+        agent_updates, ai_access, deployments, desktop, files, instance, maintenance, packages,
+        scripts, software, terminal, windows_updates,
     };
     use routes::{audit, enrollment, eventlogs, executions, groups, ip_allowlist, machines, me};
     OpenApiRouter::with_openapi(ApiDoc::openapi())
@@ -126,6 +129,8 @@ fn api_router() -> OpenApiRouter<ApiState> {
         .routes(routes!(files::file_transfer_viewer))
         .routes(routes!(audit::list_audit))
         .routes(routes!(audit::list_instance_audit))
+        // Écran « Serveur » de la console (lot 11) : état de l'instance, administrateur seul.
+        .routes(routes!(instance::get_instance_status))
         .routes(routes!(
             ip_allowlist::list_ip_entries,
             ip_allowlist::create_ip_entry

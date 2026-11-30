@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Coque de l'application (maquette §2) : barre latérale sombre de 248 px, en-tête collant de 64 px.
-// « Événements » mène au journal d'audit (`/audit`, maquette §3.7) ; l'entrée « Serveur » (lot 11) reste
-// désactivée ; la recherche (⌘K) et les notifications ne sont pas livrées (écarts E14, E29, docs/console).
+// « Événements » mène au journal d'audit (`/audit`, maquette §3.7) ; « Serveur » (`/server`, lot 11) n'est
+// affiché qu'à l'administrateur de l'instance ; la recherche (⌘K) et les notifications ne sont pas livrées
+// (écarts E14, E29, docs/console).
 import type { SidebarNavEntry } from '~/components/SidebarNav.vue'
 import { ACTIVE_ORGANIZATION } from '~/composables/useCapabilities'
 
@@ -9,7 +10,7 @@ const { t, locale, locales, setLocale } = useI18n()
 const colorMode = useColorMode()
 const route = useRoute()
 const crumbs = useBreadcrumbs()
-const { user, role, refreshRole, activeOrganizationId, signOut } = useConsole()
+const { user, role, refreshRole, activeOrganizationId, isInstanceAdmin, signOut } = useConsole()
 // Capacités des composants (`useCapabilities`) rechargées quand l'organisation active devient connue ou change.
 provide(ACTIVE_ORGANIZATION, activeOrganizationId)
 
@@ -24,6 +25,8 @@ interface NavItem {
   also?: string[]
   /** Sous-entrées affichées sous l'entrée quand sa rubrique est ouverte (ex. « Paquets »). */
   children?: { key: string; to: string }[]
+  /** Réservée à l'administrateur de l'instance (absente pour les autres). */
+  instanceAdmin?: boolean
 }
 
 const nav: NavItem[] = [
@@ -37,7 +40,7 @@ const nav: NavItem[] = [
     { key: 'agentUpdates', to: '/agent-updates' },
   ] },
   { key: 'users', icon: 'group', to: '/users' },
-  { key: 'server', icon: 'dns' },
+  { key: 'server', icon: 'dns', to: '/server', instanceAdmin: true },
   { key: 'settings', icon: 'settings', to: '/settings/profile' },
   { key: 'help', icon: 'help', to: '/help' },
 ]
@@ -54,16 +57,18 @@ function isActive(item: NavItem): boolean {
 
 // Entrées passées à `SidebarNav` avec leur état actif (le composant ne lit pas la route).
 const navEntries = computed<SidebarNavEntry[]>(() =>
-  nav.map((item) => {
-    const active = isActive(item)
-    return {
-      key: item.key,
-      icon: item.icon,
-      to: item.to,
-      active,
-      children: item.children?.map((child) => ({ ...child, active: route.path.startsWith(child.to) })),
-    }
-  }),
+  nav
+    .filter((item) => !item.instanceAdmin || isInstanceAdmin.value)
+    .map((item) => {
+      const active = isActive(item)
+      return {
+        key: item.key,
+        icon: item.icon,
+        to: item.to,
+        active,
+        children: item.children?.map((child) => ({ ...child, active: route.path.startsWith(child.to) })),
+      }
+    }),
 )
 
 const isDark = computed(() => colorMode.value === 'dark')

@@ -471,6 +471,8 @@ const INSTANCE_ADMIN_ROUTES: &[(&str, &str, &str)] = &[
     ("DELETE", "/agent-releases/{id}", "/agent-releases/{id}"),
     // Journal des actions de compte et d'instance (ADR 0011).
     ("GET", "/instance/audit", "/instance/audit"),
+    // État de l'instance (écran « Serveur » de la console).
+    ("GET", "/instance/status", "/instance/status"),
 ];
 
 /// Corps valide pour la route : un rôle accordé ne doit pas échouer sur le corps.

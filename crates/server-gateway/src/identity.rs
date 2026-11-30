@@ -20,6 +20,8 @@ use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use zeroize::Zeroizing;
 
+use crate::cert_validity::{Validity, certificate_validity};
+
 /// Clé d'identité Ed25519 du serveur : les 32 octets bruts de la graine.
 pub const SERVER_KEY_FILE: &str = "server-identity.key";
 /// Certificat TLS généré de l'écouteur agents (PEM).
@@ -72,6 +74,7 @@ pub struct ServerIdentity {
     certificate_chain: Vec<CertificateDer<'static>>,
     tls_key: PrivateKeyDer<'static>,
     certificate_sha256: [u8; 32],
+    certificate_provided: bool,
     signing_key: SigningKey,
 }
 
@@ -115,6 +118,7 @@ impl ServerIdentity {
             certificate_chain,
             tls_key,
             certificate_sha256,
+            certificate_provided: files.provided_tls.is_some(),
             signing_key,
         };
         // Vérifie tout de suite que la clé correspond au certificat.
@@ -130,6 +134,17 @@ impl ServerIdentity {
     /// Empreinte en hexadécimal minuscule, au format de `server_certificate_sha256` de l'agent.
     pub fn certificate_fingerprint_hex(&self) -> String {
         hex::encode(self.certificate_sha256)
+    }
+
+    /// Validité du certificat (la feuille), si elle se lit. Celui généré au premier démarrage court
+    /// jusqu'en 4096 : l'échéance n'a de sens que pour un certificat fourni.
+    pub fn certificate_validity(&self) -> Option<Validity> {
+        certificate_validity(self.certificate_chain.first()?.as_ref())
+    }
+
+    /// Le certificat est-il fourni par l'exploitant (`RMM_AGENT_TLS_CERT`) plutôt que généré ?
+    pub fn certificate_provided(&self) -> bool {
+        self.certificate_provided
     }
 
     /// Clé publique d'identité du serveur.
@@ -315,6 +330,10 @@ mod tests {
         assert_eq!(first.certificate_sha256(), second.certificate_sha256());
         assert_eq!(first.server_public_key(), second.server_public_key());
         assert_eq!(first.certificate_fingerprint_hex().len(), 64);
+        // Certificat généré : non fourni, validité lisible et identique à la relecture.
+        assert!(!first.certificate_provided());
+        let validity = first.certificate_validity().expect("validité");
+        assert_eq!(second.certificate_validity(), Some(validity));
 
         let other = tempfile::tempdir().expect("répertoire");
         let third = ServerIdentity::load_or_create(&files(other.path())).expect("création");

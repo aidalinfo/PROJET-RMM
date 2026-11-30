@@ -249,6 +249,13 @@ impl Gauge {
         self.0.read(labels, |v| *v).unwrap_or(0)
     }
 
+    /// Somme de toutes les séries (écran « Serveur » de la console).
+    pub fn total(&self) -> i64 {
+        lock(&self.0.series)
+            .iter()
+            .fold(0i64, |sum, s| sum.saturating_add(s.value))
+    }
+
     pub fn name(&self) -> &'static str {
         self.0.name
     }
@@ -568,6 +575,17 @@ mod tests {
         &["result"],
         &[0.1, 1.0],
     );
+
+    #[test]
+    fn la_somme_d_une_jauge_couvre_toutes_ses_series() {
+        static TEST_GAUGE: Gauge = Gauge::new("test_gauge", "Jauge de test.", &["os", "version"]);
+        assert_eq!(TEST_GAUGE.total(), 0);
+        TEST_GAUGE.inc(&["windows", "0.2.0"]);
+        TEST_GAUGE.inc(&["windows", "0.2.0"]);
+        TEST_GAUGE.inc(&["linux", "0.1.0"]);
+        TEST_GAUGE.dec(&["windows", "0.2.0"]);
+        assert_eq!(TEST_GAUGE.total(), 2);
+    }
 
     #[test]
     fn la_cardinalite_est_bornee_meme_avec_des_valeurs_hostiles() {

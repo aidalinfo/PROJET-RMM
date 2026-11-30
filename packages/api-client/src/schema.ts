@@ -564,6 +564,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/instance/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * État de l'instance : version et disponibilité du serveur, certificat du plan agent, parc,
+         *     sessions, activité, dépôt des binaires, base de données et dernière sauvegarde.
+         */
+        get: operations["get_instance_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ip-allowlist": {
         parameters: {
             query?: never;
@@ -1187,11 +1207,47 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Travail en cours sur le parc. */
+        ActivityDto: {
+            /** Format: int64 */
+            campaigns_running: number;
+            /** Format: int64 */
+            deployments_active: number;
+            /** Format: int64 */
+            executions_last_24h: number;
+            /** Format: int64 */
+            executions_running: number;
+            /**
+             * Format: int64
+             * @description Installations de paquets en cours (ordre envoyé, résultat attendu).
+             */
+            installs_running: number;
+        };
         /**
          * @description Fonction que l'agent annonce savoir rendre sur ce poste (poignée de main).
          * @enum {string}
          */
         AgentCapabilityDto: "inventory" | "command" | "terminal" | "event_log" | "packages" | "windows_update" | "files" | "desktop" | "self_update";
+        /** @description Plan agent : adresse publique et certificat épinglé par les agents (S3). */
+        AgentPlaneDto: {
+            /**
+             * Format: int64
+             * @description Sessions d'agent établies sur ce processus.
+             */
+            agents_connected: number;
+            /**
+             * Format: date-time
+             * @description Échéance du certificat. Celui généré au premier démarrage court jusqu'en 4096.
+             */
+            certificate_not_after?: string | null;
+            /** Format: date-time */
+            certificate_not_before?: string | null;
+            /** @description Certificat fourni par l'exploitant (`RMM_AGENT_TLS_CERT`) plutôt que généré. */
+            certificate_provided: boolean;
+            /** @description Empreinte SHA-256 du certificat (hexadécimal). */
+            certificate_sha256?: string | null;
+            url?: string | null;
+        };
         /** @description Version d'agent publiée pour un système, une architecture et un type de fichier. */
         AgentReleaseDto: {
             arch: components["schemas"]["ArchDto"];
@@ -1221,6 +1277,14 @@ export interface components {
         AgentReleaseFileBody: string;
         AgentReleaseListDto: {
             items: components["schemas"]["AgentReleaseDto"][];
+        };
+        /** @description Machines d'une version d'agent. */
+        AgentVersionCountDto: {
+            /** Format: int64 */
+            online: number;
+            /** Format: int64 */
+            total: number;
+            version: string;
         };
         /**
          * @description Accès des agents IA (serveur MCP) à l'organisation : désactivé par défaut. Corps de `PUT` et
@@ -1254,6 +1318,12 @@ export interface components {
              * @description Décalage de la page suivante, absent sur la dernière page.
              */
             next_offset?: number | null;
+        };
+        /** @description Sauvegardes déclarées par le script de sauvegarde (`rmm-server record-backup`). */
+        BackupDto: {
+            last?: null | components["schemas"]["LastBackupDto"];
+            /** Format: int64 */
+            last_30_days: number;
         };
         /** @description Décompte des machines d'une campagne. */
         CampaignCountsDto: {
@@ -1388,6 +1458,29 @@ export interface components {
             dispatched: string[];
             execution: components["schemas"]["ExecutionDto"];
             offline: string[];
+        };
+        /** @description Base PostgreSQL et pool de connexions. */
+        DatabaseDto: {
+            /** Format: date-time */
+            last_migration_at?: string | null;
+            /** Format: int64 */
+            last_migration_version?: number | null;
+            /** Format: int64 */
+            migrations_applied: number;
+            /**
+             * Format: int64
+             * @description Migrations embarquées dans ce binaire.
+             */
+            migrations_embedded: number;
+            /** Format: int64 */
+            pool_idle: number;
+            /** Format: int64 */
+            pool_max: number;
+            /** Format: int64 */
+            pool_open: number;
+            server_version: string;
+            /** Format: int64 */
+            size_bytes: number;
         };
         /** @description Paquet déployé, tel qu'il était à la création (gardé même s'il est retiré du dépôt). */
         DeployedPackageDto: {
@@ -1817,6 +1910,34 @@ export interface components {
             /** @description Empreinte SHA-256 du certificat du plan agent, épinglée par l'agent. */
             server_cert_fingerprint?: string | null;
         };
+        /** @description État de l'instance, photographié à la demande. */
+        InstanceStatusDto: {
+            activity: components["schemas"]["ActivityDto"];
+            agent_plane: components["schemas"]["AgentPlaneDto"];
+            /** @description Versions d'agent du parc, les plus répandues d'abord (20 au plus). */
+            agent_versions: components["schemas"]["AgentVersionCountDto"][];
+            backup: components["schemas"]["BackupDto"];
+            database: components["schemas"]["DatabaseDto"];
+            /**
+             * Format: date-time
+             * @description Heure de la photographie (horloge du serveur).
+             */
+            generated_at: string;
+            /** @description Dernière version d'agent publiée par système et architecture (binaires actifs). */
+            latest_agent_releases: components["schemas"]["LatestAgentReleaseDto"][];
+            machines: components["schemas"]["MachineCountsDto"];
+            /** @description Machines par famille de système, les plus nombreuses d'abord. */
+            machines_by_os: components["schemas"]["OsCountDto"][];
+            /**
+             * Format: int64
+             * @description Machines dont la version d'agent diffère de la dernière publiée pour leur système et leur
+             *     architecture.
+             */
+            outdated_agents: number;
+            server: components["schemas"]["ServerInfoDto"];
+            sessions: components["schemas"]["SessionsDto"];
+            storage: components["schemas"]["StorageDto"];
+        };
         /**
          * @description Dernier inventaire complet d'une machine. Les logiciels sont servis à part, paginés
          *     (`/machines/{id}/software`).
@@ -1878,6 +1999,47 @@ export interface components {
             /** Format: date-time */
             expires_at?: string | null;
             label?: string | null;
+        };
+        /** @description Dernière sauvegarde enregistrée. */
+        LastBackupDto: {
+            /** Format: date-time */
+            completed_at: string;
+            name?: string | null;
+            /**
+             * Format: int64
+             * @description Fichiers du dépôt de paquets sauvegardés.
+             */
+            packages?: number | null;
+            /** @description Version du serveur au moment de la sauvegarde. */
+            server_version?: string | null;
+            /** Format: int64 */
+            size_bytes?: number | null;
+        };
+        /** @description Dernière version publiée pour un système et une architecture. */
+        LatestAgentReleaseDto: {
+            arch: string;
+            os_family: string;
+            /** Format: date-time */
+            published_at: string;
+            version: string;
+        };
+        /** @description Comptes des machines du parc, toutes organisations confondues (machines retirées exclues). */
+        MachineCountsDto: {
+            /** Format: int64 */
+            disabled: number;
+            /** Format: int64 */
+            enrolled_last_24h: number;
+            /** Format: int64 */
+            online: number;
+            /**
+             * Format: int64
+             * @description Organisations qui ont au moins une machine.
+             */
+            organizations: number;
+            /** Format: int64 */
+            seen_last_24h: number;
+            /** Format: int64 */
+            total: number;
         };
         /** @description Machine du parc. */
         MachineDto: {
@@ -2229,6 +2391,14 @@ export interface components {
             timeout_secs?: number | null;
             update_ids?: string[];
         };
+        /** @description Machines d'une famille de système (`null` : pas encore annoncée par l'agent). */
+        OsCountDto: {
+            /** Format: int64 */
+            online: number;
+            os_family?: string | null;
+            /** Format: int64 */
+            total: number;
+        };
         /** @enum {string} */
         OsFamilyDto: "windows" | "linux" | "macos";
         OsInfoDto: {
@@ -2396,6 +2566,33 @@ export interface components {
             name?: string | null;
             shell?: null | components["schemas"]["ShellDto"];
         };
+        /** @description Processus `rmm-server`. */
+        ServerInfoDto: {
+            /** @description Écouteur des métriques Prometheus activé (`RMM_METRICS_LISTEN`). */
+            metrics_enabled: boolean;
+            /** Format: date-time */
+            started_at?: string | null;
+            /**
+             * Format: int64
+             * @description Secondes écoulées depuis le démarrage.
+             */
+            uptime_seconds?: number | null;
+            version: string;
+        };
+        /** @description Sessions interactives ouvertes sur le relais. */
+        SessionsDto: {
+            /** Format: int64 */
+            desktop: number;
+            /** Format: int64 */
+            files: number;
+            /** Format: int64 */
+            terminal: number;
+            /**
+             * Format: int64
+             * @description Spectateurs joints, tous types confondus.
+             */
+            viewers: number;
+        };
         /** @enum {string} */
         ShellDto: "powershell" | "cmd" | "sh" | "bash";
         /** @description Logiciel installé sur une machine. */
@@ -2428,6 +2625,29 @@ export interface components {
              * @description Décalage de la page suivante, absent sur la dernière page.
              */
             next_offset?: number | null;
+        };
+        /** @description Dépôt des binaires (paquets et versions d'agent). */
+        StorageDto: {
+            /** Format: int64 */
+            agent_release_bytes: number;
+            /** Format: int64 */
+            agent_release_files: number;
+            /** @description Dépôt branché sur ce serveur. */
+            configured: boolean;
+            /** Format: int64 */
+            max_file_bytes?: number | null;
+            /**
+             * Format: int64
+             * @description Quota par organisation.
+             */
+            org_quota_bytes?: number | null;
+            /**
+             * Format: int64
+             * @description Taille déclarée des versions de paquets actives.
+             */
+            package_bytes: number;
+            /** Format: int64 */
+            package_files: number;
         };
         /** @description Machines par état. */
         TargetCountsDto: {
@@ -3925,6 +4145,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditPageDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_instance_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceStatusDto"];
                 };
             };
             403: {

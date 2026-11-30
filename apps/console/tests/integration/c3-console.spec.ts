@@ -26,6 +26,7 @@ import { createMemoryAuditSink } from '../../server/lib/audit'
 import { createAuth, type Auth } from '../../server/lib/auth'
 import type { BillingPlan } from '../../server/lib/config'
 import { createInvitationHandler, createMembersHandler } from '../../server/lib/console-handlers'
+import { createInstanceInfoHandler } from '../../server/lib/instance-info'
 import { createMcpClientRevokeHandler, createMcpClientsListHandler, createMcpConsentHandler } from '../../server/lib/mcp-handlers'
 import { isOpenOAuthPath } from '../../server/lib/mcp-oauth'
 import { createAiAccessReader } from '../../server/lib/rmm-schema'
@@ -135,6 +136,15 @@ beforeAll(async () => {
   router.get('/api/console/mcp-clients', createMcpClientsListHandler({ auth: () => auth, pool: () => pool }))
   router.delete('/api/console/mcp-clients/:clientId', createMcpClientRevokeHandler({ auth: () => auth, pool: () => pool, audit: () => createMemoryAuditSink() }))
   router.get('/api/console/mcp-consent', createMcpConsentHandler({ auth: () => auth, aiAccess: () => createAiAccessReader(pool) }))
+  router.get(
+    '/api/console/instance',
+    createInstanceInfoHandler({
+      auth: () => auth,
+      pool: () => pool,
+      info: () => ({ version: 'test', production: false, smtpConfigured: false, billingConfigured: true, mcpEnabled: false }),
+      tls: async () => ({ host: 'localhost', validTo: null, validFrom: null, issuer: null, trusted: null, error: 'not_https' as const }),
+    }),
+  )
   const app = createApp()
   app.use(router)
   const web = toWebHandler(app)
@@ -323,6 +333,29 @@ describe("C3 console : l'organisation A n'atteint aucune ressource de B", () => 
     }
   })
 
+  it("état de l'instance : refusé au propriétaire de A, agrégats sans donnée de B pour l'administrateur", async () => {
+    // Propriétaire d'une organisation : 403 (rôle d'organisation, pas rôle global) ; sans session : 401.
+    expect((await probeRoute(alice, 'console/instance.get.ts', '/api/console/instance')).status).toBe(403)
+    expect((await probeRoute(new Client(auth), 'console/instance.get.ts', '/api/console/instance')).status).toBe(401)
+    // Administrateur de l'instance (rôle global `admin`) : comptes agrégés, aucun nom, courriel ni slug.
+    await pool.query(`update "user" set "role" = 'admin' where "id" = $1`, [users['owner-a']])
+    try {
+      const admin = await signedIn('owner-a')
+      const res = await probeRoute(admin, 'console/instance.get.ts', '/api/console/instance')
+      expect(res.status, JSON.stringify(res.json)).toBe(200)
+      expect(res.json.accounts.organizations).toBeGreaterThanOrEqual(2)
+      expect(res.json.accounts.users).toBeGreaterThanOrEqual(3)
+      expect(res.json.accounts.instanceAdmins).toBeGreaterThanOrEqual(1)
+      expect(res.json.tls.error).toBe('not_https')
+      const text = JSON.stringify(res.json)
+      for (const marker of [email('owner-a'), orgs.a as string, orgs.b as string, users['owner-b'] as string]) {
+        expect(text.includes(marker), `« ${marker} » dans l'état de l'instance`).toBe(false)
+      }
+    } finally {
+      await pool.query(`update "user" set "role" = 'user' where "id" = $1`, [users['owner-a']])
+    }
+  })
+
   it('MCP : connexion de B ni listée ni révoquée, écran de consentement sans B, gestion des clients fermée', async () => {
     // Connexions : celles de la PERSONNE de la session seulement (aucune pour A).
     for (const url of ['/api/console/mcp-clients', `/api/console/mcp-clients?userId=${users['owner-b']}`, `/api/console/mcp-clients?organizationId=${orgs.b}`]) {
@@ -419,6 +452,8 @@ const ROUTES: Record<string, { probed: true } | { withoutOrgResource: string }> 
   'console/mcp-clients/index.get.ts': { probed: true },
   'console/mcp-clients/[clientId].delete.ts': { probed: true },
   'console/mcp-consent.get.ts': { probed: true },
+  // État de l'instance (écran « Serveur ») : administrateur de l'instance seulement, agrégats sans nom.
+  'console/instance.get.ts': { probed: true },
 }
 
 function routeFiles(dir: string): string[] {

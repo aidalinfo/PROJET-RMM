@@ -235,6 +235,18 @@ activée ».
 
 ### 3.9 Serveur — `/server` · lot 11 (observabilité)
 
+**Livré** (écart E22) : réservé à l'administrateur de l'instance (entrée absente de la barre latérale pour
+les autres), en lecture seule. Indicateurs (agents connectés, sessions actives, disponibilité, versions),
+parc par système, ressources (machines en ligne, connexions à la base, double authentification, agents à
+jour), services (base, relais, certificat TLS de la console, certificat du plan agent, sauvegarde, SMTP,
+agents obsolètes, métriques, MCP, facturation) et versions de l'agent. Sources : `GET /api/v1/instance/status`
+(rmm-server) et `GET /api/console/instance` (console : comptes, certificat public). Écartés : la courbe sur
+24 heures, les ressources de l'hôte et le journal du serveur (N1 : historique et collecte restent à
+Prometheus), « Sauvegarder maintenant » et « Rechercher des mises à jour » (gestes faits sur l'hôte, par
+script).
+
+Maquette d'origine :
+
 Sous-titre « myit.aidalinfo.fr · Ubuntu 24.04 LTS · Node.js 22 » ; « Sauvegarder maintenant »,
 « Rechercher des mises à jour » ; indicateurs Agents connectés, Sessions actives, Disponibilité, Version ;
 courbe « Agents connectés · 24 dernières heures » ; « Ressources du serveur » ; « Services » (Base de
@@ -295,7 +307,7 @@ Contenu :
 | Paramètres › Sécurité | `/settings/security` | partiel | mot de passe, 2FA, codes de secours |
 | Paramètres › Organisation › Général | `/settings/organization` | partiel | nom de l'organisation, création, suppression |
 | Recherche et palette ⌘K | — | non | écart E29 |
-| Appareils, détail, Événements, Serveur, autres paramètres | — | non | entrées de navigation désactivées : écrans des tâches suivantes |
+| Serveur | `/server` | partiel | administrateur de l'instance seulement, lecture seule ; écarts : E22 |
 
 ## 5. Écarts
 
@@ -338,7 +350,7 @@ CDC exige ce que la maquette ne montre pas ; **C** = la maquette et le CDC se co
 | E19 | B | **Listes d'IP par organisation** (lot 1 : interface et CLI, validation des CIDR, audit) et **proxy de confiance** (§7.6) : la maquette n'a qu'un interrupteur « Restreindre par adresse IP ». | Éditeur de CIDR à concevoir (tâche du lot 1 qui portera la table `rmm`). Le filtrage applicatif est en place (liste globale d'instance). |
 | E20 | B | **Jetons d'enrôlement** (lot 7, S5 : durée, nombre d'usages, révocation) : la boîte « Ajouter un appareil » montre une clé fixe dans l'URL, sans durée ni révocation. | À concevoir avec le lot 7. |
 | E21 | B | **Facturation** (lot 12, abonnement par organisation) : aucun écran. | À concevoir avec le lot 12. |
-| E22 | C | Écran Serveur : « Base de données MongoDB 7.0 », « Node.js 22 » ; le CDC retient PostgreSQL et des services Rust (§4.5, N4). Résidu de MeshCentral. | À reprendre pour le lot 11 (métriques Prometheus, sauvegarde vérifiée). |
+| E22 | C | Écran Serveur : « Base de données MongoDB 7.0 », « Node.js 22 » ; le CDC retient PostgreSQL et des services Rust (§4.5, N4). Résidu de MeshCentral. Courbe « Agents connectés · 24 dernières heures », « Ressources du serveur » (processeur, mémoire, disque) et « Journal du serveur » relèvent de la supervision (N1). « Sauvegarder maintenant » et « Rechercher des mises à jour » lanceraient depuis la console des opérations faites sur l'hôte. | Livré (décision du commanditaire, 2026-11-30) : écran en lecture seule réservé à l'administrateur de l'instance, PostgreSQL et versions réelles ; ni courbe, ni ressources de l'hôte, ni journal, ni bouton d'action. La dernière sauvegarde est celle que déclare `sauvegarder.sh` (`rmm-server record-backup`). |
 | E23 | A | Wake-on-LAN (« Réveiller ») et enregistrement vidéo des sessions : non prévus par le CDC. | À trancher avec les lots 2 et 4. |
 | E24 | C | Consentement : la maquette le règle par politique d'organisation et par groupe (« Toujours demander », « Ne jamais demander ») ; le CDC exige trois modes **par groupe** : demande, notification, aucun (S9, lot 4 critère 7). Le mode « notification » manque. | À corriger dans l'écran du lot 4. |
 | E25 | A | « Supprimer l'organisation » annonce que « les agents seront désinstallés » : comportement non spécifié par le CDC. | La suppression livrée ne touche qu'aux données Better Auth ; conséquence sur le parc à spécifier avec le service Rust. |

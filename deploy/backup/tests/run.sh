@@ -148,6 +148,15 @@ done
 ok "aucun secret en clair dans la sauvegarde ni dans la sortie"
 for f in "$work/sauvegardes"/.rmm-*.partiel; do [ ! -e "$f" ] || fail "répertoire partiel laissé"; done
 ok "aucun répertoire partiel laissé"
+# Déclaration au serveur (écran « Serveur » de la console) : nom du répertoire, nombre de paquets et
+# taille, une fois la sauvegarde publiée.
+declared=$(grep 'rmm-server record-backup' "$FAUX_ETAT/journal" | tail -n 1)
+case $declared in
+  *"--name ${backup##*/} --packages 2 --size-bytes "[0-9]*) ;;
+  *) fail "déclaration au serveur : « $declared »" ;;
+esac
+grep -q 'sauvegarde déclarée au serveur' "$work/sortie" || fail "déclaration non annoncée"
+ok "sauvegarde déclarée au serveur (record-backup : nom, paquets, taille)"
 
 # --- Vérification ---------------------------------------------------------------------------------------
 expect_code 0 "vérification sans clé" sh "$backup_dir/verifier.sh" "$backup"
@@ -279,7 +288,12 @@ mkdir "$work/sauvegardes/a-garder"
 
 # --- Rotation -------------------------------------------------------------------------------------------
 sleep 1; save --conserver 2 > /dev/null
-sleep 1; save --conserver 2 > /dev/null
+# Refus du serveur à la déclaration : la sauvegarde reste réussie, avec un avertissement.
+export FAUX_RECORD_ECHEC=1
+sleep 1
+expect_code 0 "déclaration refusée par le serveur : sauvegarde quand même réussie" save --conserver 2
+unset FAUX_RECORD_ECHEC
+grep -q 'sauvegarde non déclarée au serveur' "$work/sortie" || fail "refus de déclaration non signalé"
 [ "$(ls -d "$work/sauvegardes"/rmm-*Z | wc -l)" = 2 ] || fail "rotation : 2 sauvegardes attendues"
 [ -d "$work/sauvegardes/a-garder" ] || fail "rotation : un répertoire étranger a été supprimé"
 [ ! -d "$backup" ] || fail "rotation : la plus ancienne aurait dû partir"

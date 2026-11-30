@@ -45,6 +45,7 @@ pub mod commands;
 pub mod deployments;
 pub mod enrollment;
 pub mod groups;
+pub mod instance;
 pub mod inventory;
 pub mod ip_allowlist;
 pub mod machines;

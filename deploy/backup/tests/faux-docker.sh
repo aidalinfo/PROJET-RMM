@@ -8,7 +8,8 @@
 # Comme le vrai rmm-server (crates/server-gateway/src/identity.rs), un démarrage ou un
 # `cert-fingerprint` sur un volume sans clé d'identité GÉNÈRE une nouvelle identité.
 # Variables : FAUX_PG_DUMP_ECHEC=1 (pg_dump échoue), FAUX_TABLES=<n> (tables déjà en base),
-# FAUX_IMAGES="<image> …" (seules images présentes pour `image inspect` ; absente : toutes présentes).
+# FAUX_IMAGES="<image> …" (seules images présentes pour `image inspect` ; absente : toutes présentes),
+# FAUX_RECORD_ECHEC=1 (`rmm-server record-backup` refusé).
 set -eu
 
 etat=${FAUX_ETAT:?FAUX_ETAT manquant}
@@ -66,6 +67,12 @@ if [ "${1:-}" = compose ]; then
     "exec -T rmm-server /usr/local/bin/rmm-server cert-fingerprint")
       serveur_demarre
       empreinte "$volumes/rmm_server-data/agent-tls.crt"
+      ;;
+    "exec -T rmm-server /usr/local/bin/rmm-server record-backup "*)
+      # Déclaration d'une sauvegarde : journalisée (arguments vérifiés par le test) ;
+      # FAUX_RECORD_ECHEC=1 simule un refus du serveur.
+      [ "${FAUX_RECORD_ECHEC:-0}" = 0 ] || { echo "refus simulé" >&2; exit 1; }
+      echo "sauvegarde enregistrée"
       ;;
     "logs"*) ;;
     *) echo "faux docker compose : appel non prévu : $*" >&2; exit 99 ;;

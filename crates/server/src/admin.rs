@@ -6,9 +6,15 @@
 //!   l'expose : elle exige d'agir dans deux organisations à la fois, ce qu'aucun jeton de la
 //!   console ne porte (une organisation active par jeton, C1).
 //!
+//! - `record-backup` : déclare une sauvegarde réussie au journal de l'instance
+//!   ([`Database::record_backup`], action `instance.backup`), d'où l'écran « Serveur » de la
+//!   console lit la dernière. Appelée par `deploy/backup/sauvegarder.sh` (meilleur effort : un échec
+//!   n'invalide pas la sauvegarde).
+//!
 //! Les arguments ne portent que des identifiants, jamais de secret (S11) : la base est désignée par
 //! `DATABASE_URL`, comme pour le serveur.
 
+use rmm_server_core::repo::instance::BackupRecord;
 use rmm_server_core::{Database, GroupId, MachineId, OrgId, OrgScope};
 use uuid::Uuid;
 
@@ -24,6 +30,15 @@ pub const TRANSFER_USAGE: &str = "usage : rmm-server transfer-machine --machine 
   désactivée dans le groupe <uuid> de l'organisation cible, où elle se réactive depuis la console.
   L'opération est inscrite au journal d'audit des deux organisations (machine.transfer_out,
   machine.transfer_in), acteur system:cli. Base : DATABASE_URL.
+";
+
+/// Aide de la sous-commande `record-backup`.
+pub const BACKUP_USAGE: &str = "usage : rmm-server record-backup --name <rmm-AAAAMMJJThhmmssZ> \
+[--size-bytes <octets>] [--packages <nombre>]
+
+  Déclare une sauvegarde réussie au journal de l'instance (instance.backup, acteur system:backup) :
+  l'écran « Serveur » de la console en affiche la date. Appelée par deploy/backup/sauvegarder.sh
+  une fois la sauvegarde complète. Base : DATABASE_URL.
 ";
 
 /// Transfert demandé.
@@ -100,6 +115,39 @@ pub fn parse_transfer_args(args: &[String]) -> Result<TransferRequest, AdminErro
     Ok(request)
 }
 
+/// Lit les arguments de `record-backup` (ceux qui suivent le nom de la sous-commande).
+pub fn parse_backup_args(args: &[String]) -> Result<BackupRecord, AdminError> {
+    let (mut name, mut size, mut packages) = (None, None, None);
+    let mut rest = args.iter();
+    while let Some(flag) = rest.next() {
+        let slot = match flag.as_str() {
+            "--name" => &mut name,
+            "--size-bytes" => &mut size,
+            "--packages" => &mut packages,
+            other => return Err(AdminError::Usage(format!("argument inconnu : {other}"))),
+        };
+        let Some(value) = rest.next() else {
+            return Err(AdminError::Usage(format!("valeur attendue après {flag}")));
+        };
+        if slot.replace(value.as_str()).is_some() {
+            return Err(AdminError::Usage(format!("{flag} donné deux fois")));
+        }
+    }
+    let record = BackupRecord {
+        name: required(name, "--name")?.to_owned(),
+        size_bytes: size.map(|v| count(v, "--size-bytes")).transpose()?,
+        packages: packages.map(|v| count(v, "--packages")).transpose()?,
+    };
+    record.validate()?;
+    Ok(record)
+}
+
+fn count(value: &str, flag: &str) -> Result<u64, AdminError> {
+    value
+        .parse()
+        .map_err(|_| AdminError::Usage(format!("{flag} : entier positif attendu")))
+}
+
 fn required<'a>(value: Option<&'a str>, flag: &str) -> Result<&'a str, AdminError> {
     value.ok_or_else(|| AdminError::Usage(format!("{flag} obligatoire")))
 }
@@ -129,6 +177,13 @@ pub async fn transfer_machine(db: &Database, request: &TransferRequest) -> Resul
         to = %request.to,
         "machine changée d'organisation"
     );
+    Ok(())
+}
+
+/// Enregistre la sauvegarde au journal de l'instance.
+pub async fn record_backup(db: &Database, record: &BackupRecord) -> Result<(), AdminError> {
+    db.record_backup(record, env!("CARGO_PKG_VERSION")).await?;
+    tracing::info!(name = %record.name, "sauvegarde enregistrée au journal de l'instance");
     Ok(())
 }
 
@@ -203,5 +258,42 @@ mod tests {
         same[5] = same[3];
         let error = parse_transfer_args(&args(&same)).expect_err("même organisation");
         assert!(error.to_string().contains("même organisation"), "{error}");
+    }
+
+    #[test]
+    fn les_arguments_d_une_sauvegarde_se_lisent_et_se_controlent() {
+        let record = parse_backup_args(&args(&[
+            "--packages",
+            "12",
+            "--name",
+            "rmm-20261130T142058Z",
+            "--size-bytes",
+            "1048576",
+        ]))
+        .expect("arguments");
+        assert_eq!(
+            record,
+            BackupRecord {
+                name: "rmm-20261130T142058Z".into(),
+                size_bytes: Some(1_048_576),
+                packages: Some(12),
+            }
+        );
+        let minimal = parse_backup_args(&args(&["--name", "rmm-x"])).expect("nom seul");
+        assert_eq!((minimal.size_bytes, minimal.packages), (None, None));
+        for bad in [
+            &["--size-bytes", "1"][..],
+            &["--name", "rmm-x", "--name", "rmm-y"],
+            &["--name", "rmm-x", "--size-bytes", "-1"],
+            &["--name", "rmm-x", "--packages", "beaucoup"],
+            &["--name", "../rmm x"],
+            &["--name", "rmm-x", "--force"],
+            &["--name"],
+        ] {
+            assert!(
+                matches!(parse_backup_args(&args(bad)), Err(AdminError::Usage(_))),
+                "{bad:?}"
+            );
+        }
     }
 }

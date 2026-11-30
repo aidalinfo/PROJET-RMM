@@ -4,6 +4,7 @@
 //! rmm-server [serve]          démarre le serveur (configuration par variables d'environnement)
 //! rmm-server cert-fingerprint affiche l'empreinte SHA-256 du certificat de l'écouteur agents
 //! rmm-server transfer-machine change une machine d'organisation (C4), voir `rmm_server::admin`
+//! rmm-server record-backup    déclare une sauvegarde réussie (écran « Serveur » de la console)
 //! ```
 
 // Les tests peuvent `expect` (lint `expect_used` du workspace). Dispense portée par chaque crate
@@ -19,12 +20,15 @@ use rmm_server_gateway::ServerIdentity;
 use tokio_util::sync::CancellationToken;
 use tracing_subscriber::util::SubscriberInitExt;
 
-const USAGE: &str = "usage : rmm-server [serve | cert-fingerprint | transfer-machine …]
+const USAGE: &str =
+    "usage : rmm-server [serve | cert-fingerprint | transfer-machine … | record-backup …]
 
   serve             démarre le serveur (défaut) ; configuration par variables d'environnement
   cert-fingerprint  affiche l'empreinte SHA-256 du certificat de l'écouteur agents, à donner aux
                     installeurs (le certificat et la clé d'identité sont créés s'ils manquent)
   transfer-machine  change une machine d'organisation (C4) ; `rmm-server transfer-machine --help`
+  record-backup     déclare une sauvegarde réussie (appelée par le script de sauvegarde) ;
+                    `rmm-server record-backup --help`
 ";
 
 fn main() -> ExitCode {
@@ -33,6 +37,7 @@ fn main() -> ExitCode {
         None | Some("serve") => serve(),
         Some("cert-fingerprint") => cert_fingerprint(),
         Some("transfer-machine") => transfer_machine(&args[1..]),
+        Some("record-backup") => record_backup(&args[1..]),
         Some("-h" | "--help" | "help") => {
             print!("{USAGE}");
             ExitCode::SUCCESS
@@ -116,6 +121,55 @@ fn transfer_machine(args: &[String]) -> ExitCode {
         }
         Err(error) => {
             eprintln!("transfert refusé : {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `record-backup` : déclare une sauvegarde réussie au journal de l'instance.
+fn record_backup(args: &[String]) -> ExitCode {
+    if args
+        .iter()
+        .any(|arg| matches!(arg.as_str(), "-h" | "--help"))
+    {
+        print!("{}", admin::BACKUP_USAGE);
+        return ExitCode::SUCCESS;
+    }
+    let record = match admin::parse_backup_args(args) {
+        Ok(record) => record,
+        Err(error) => {
+            eprintln!("{error}\n\n{}", admin::BACKUP_USAGE);
+            return ExitCode::from(2);
+        }
+    };
+    let core = match ServerConfig::from_env() {
+        Ok(core) => core,
+        Err(error) => {
+            eprintln!("configuration invalide : {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let runtime = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("démarrage du moteur asynchrone impossible : {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let outcome = runtime.block_on(async {
+        let db = Database::connect(&core.database).await?;
+        admin::record_backup(&db, &record).await
+    });
+    match outcome {
+        Ok(()) => {
+            println!("sauvegarde {} enregistrée", record.name);
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            eprintln!("enregistrement de la sauvegarde refusé : {error}");
             ExitCode::FAILURE
         }
     }

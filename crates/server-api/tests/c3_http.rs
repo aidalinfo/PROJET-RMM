@@ -1395,6 +1395,12 @@ async fn agent_update_routes(
         .hit(Method::GET, "/instance/audit", "/instance/audit", None)
         .await
         .expect(StatusCode::FORBIDDEN);
+    // État de l'instance (agrégats de toutes les organisations) : administrateur de l'instance
+    // seulement, 403 pour le propriétaire de A.
+    probe
+        .hit(Method::GET, "/instance/status", "/instance/status", None)
+        .await
+        .expect(StatusCode::FORBIDDEN);
 
     // Campagnes : celles de A seulement ; celle de B introuvable.
     probe

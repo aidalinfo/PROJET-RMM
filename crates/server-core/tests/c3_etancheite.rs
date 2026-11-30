@@ -78,7 +78,13 @@ const C3_TABLES: [&str; 20] = [
 /// - `instance_audit_log` : journal des actions de compte et d'instance, sans organisation
 ///   (ADR 0011) ; aucune lecture par une portée d'organisation (`Database::list_instance_audit`
 ///   exige un `InstanceAuditor`), lecture HTTP réservée à l'administrateur de l'instance
-///   (`GET /instance/audit` : `crates/server-api/tests/roles.rs` et `c3_http.rs`).
+///   (`GET /instance/audit` : `crates/server-api/tests/roles.rs` et `c3_http.rs`). Il porte aussi
+///   les sauvegardes déclarées (`instance.backup`).
+///
+/// Lecture transverse aux organisations : `Database::instance_snapshot` (écran « Serveur ») exige un
+/// `InstanceAuditor` et ne rend que des agrégats ; `GET /instance/status` est réservé à
+/// l'administrateur de l'instance (mêmes tests de droits, et `crates/server-api/tests/instance.rs`
+/// pour l'absence de nom ou d'identifiant dans la réponse).
 const INSTANCE_TABLES: [&str; 2] = ["agent_releases", "instance_audit_log"];
 
 fn page() -> PageRequest {

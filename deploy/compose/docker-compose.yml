@@ -170,6 +170,9 @@ services:
       RMM_CONSOLE_ALLOWED_CIDRS: ${RMM_CONSOLE_ALLOWED_CIDRS:+${RMM_CONSOLE_ALLOWED_CIDRS} ${RMM_NETWORK_PREFIX:-172.30.0}.30/32}
       # API Rust à la même origine : Caddy route console.<domaine>/api/v1 vers l'écouteur opérateur.
       NUXT_PUBLIC_RMM_API_BASE: ""
+      # Écran « Serveur » : échéance du certificat public de la console, lue en ouvrant une poignée de main
+      # TLS vers Caddy sur le réseau interne (SNI = nom de la console), sans passer par le DNS public.
+      RMM_CONSOLE_TLS_PROBE: caddy:443
       # Serveur MCP (ADR 0018) : origines admises des URL de retour à l'inscription d'un client OAuth
       # (en plus des adresses de bouclage des clients natifs), séparées par des virgules.
       RMM_MCP_REDIRECT_ORIGINS: ${RMM_MCP_REDIRECT_ORIGINS:-https://claude.ai,https://claude.com,https://chatgpt.com}

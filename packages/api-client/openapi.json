@@ -2184,6 +2184,37 @@
         }
       }
     },
+    "/instance/status": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "État de l'instance : version et disponibilité du serveur, certificat du plan agent, parc,\nsessions, activité, dépôt des binaires, base de données et dernière sauvegarde.",
+        "operationId": "get_instance_status",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceStatusDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/ip-allowlist": {
       "get": {
         "tags": [
@@ -5159,6 +5190,40 @@
   },
   "components": {
     "schemas": {
+      "ActivityDto": {
+        "type": "object",
+        "description": "Travail en cours sur le parc.",
+        "required": [
+          "deployments_active",
+          "installs_running",
+          "campaigns_running",
+          "executions_running",
+          "executions_last_24h"
+        ],
+        "properties": {
+          "campaigns_running": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deployments_active": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "executions_last_24h": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "executions_running": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "installs_running": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Installations de paquets en cours (ordre envoyé, résultat attendu)."
+          }
+        }
+      },
       "AgentCapabilityDto": {
         "type": "string",
         "description": "Fonction que l'agent annonce savoir rendre sur ce poste (poignée de main).",
@@ -5173,6 +5238,53 @@
           "desktop",
           "self_update"
         ]
+      },
+      "AgentPlaneDto": {
+        "type": "object",
+        "description": "Plan agent : adresse publique et certificat épinglé par les agents (S3).",
+        "required": [
+          "certificate_provided",
+          "agents_connected"
+        ],
+        "properties": {
+          "agents_connected": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Sessions d'agent établies sur ce processus."
+          },
+          "certificate_not_after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Échéance du certificat. Celui généré au premier démarrage court jusqu'en 4096."
+          },
+          "certificate_not_before": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "certificate_provided": {
+            "type": "boolean",
+            "description": "Certificat fourni par l'exploitant (`RMM_AGENT_TLS_CERT`) plutôt que généré."
+          },
+          "certificate_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Empreinte SHA-256 du certificat (hexadécimal)."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       },
       "AgentReleaseDto": {
         "type": "object",
@@ -5250,6 +5362,28 @@
             "items": {
               "$ref": "#/components/schemas/AgentReleaseDto"
             }
+          }
+        }
+      },
+      "AgentVersionCountDto": {
+        "type": "object",
+        "description": "Machines d'une version d'agent.",
+        "required": [
+          "version",
+          "total",
+          "online"
+        ],
+        "properties": {
+          "online": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "version": {
+            "type": "string"
           }
         }
       },
@@ -5349,6 +5483,30 @@
             "format": "int64",
             "description": "Décalage de la page suivante, absent sur la dernière page.",
             "minimum": 0
+          }
+        }
+      },
+      "BackupDto": {
+        "type": "object",
+        "description": "Sauvegardes déclarées par le script de sauvegarde (`rmm-server record-backup`).",
+        "required": [
+          "last_30_days"
+        ],
+        "properties": {
+          "last": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LastBackupDto",
+                "description": "`null` : aucune sauvegarde enregistrée."
+              }
+            ]
+          },
+          "last_30_days": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -5745,6 +5903,63 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "DatabaseDto": {
+        "type": "object",
+        "description": "Base PostgreSQL et pool de connexions.",
+        "required": [
+          "server_version",
+          "size_bytes",
+          "migrations_applied",
+          "migrations_embedded",
+          "pool_open",
+          "pool_idle",
+          "pool_max"
+        ],
+        "properties": {
+          "last_migration_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_migration_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "migrations_applied": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "migrations_embedded": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Migrations embarquées dans ce binaire."
+          },
+          "pool_idle": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pool_max": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pool_open": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "server_version": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -7125,6 +7340,82 @@
           }
         }
       },
+      "InstanceStatusDto": {
+        "type": "object",
+        "description": "État de l'instance, photographié à la demande.",
+        "required": [
+          "generated_at",
+          "server",
+          "agent_plane",
+          "machines",
+          "machines_by_os",
+          "agent_versions",
+          "latest_agent_releases",
+          "outdated_agents",
+          "sessions",
+          "activity",
+          "storage",
+          "database",
+          "backup"
+        ],
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/ActivityDto"
+          },
+          "agent_plane": {
+            "$ref": "#/components/schemas/AgentPlaneDto"
+          },
+          "agent_versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentVersionCountDto"
+            },
+            "description": "Versions d'agent du parc, les plus répandues d'abord (20 au plus)."
+          },
+          "backup": {
+            "$ref": "#/components/schemas/BackupDto"
+          },
+          "database": {
+            "$ref": "#/components/schemas/DatabaseDto"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Heure de la photographie (horloge du serveur)."
+          },
+          "latest_agent_releases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LatestAgentReleaseDto"
+            },
+            "description": "Dernière version d'agent publiée par système et architecture (binaires actifs)."
+          },
+          "machines": {
+            "$ref": "#/components/schemas/MachineCountsDto"
+          },
+          "machines_by_os": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OsCountDto"
+            },
+            "description": "Machines par famille de système, les plus nombreuses d'abord."
+          },
+          "outdated_agents": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Machines dont la version d'agent diffère de la dernière publiée pour leur système et leur\narchitecture."
+          },
+          "server": {
+            "$ref": "#/components/schemas/ServerInfoDto"
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/SessionsDto"
+          },
+          "storage": {
+            "$ref": "#/components/schemas/StorageDto"
+          }
+        }
+      },
       "InventoryDto": {
         "type": "object",
         "description": "Dernier inventaire complet d'une machine. Les logiciels sont servis à part, paginés\n(`/machines/{id}/software`).",
@@ -7307,6 +7598,113 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "LastBackupDto": {
+        "type": "object",
+        "description": "Dernière sauvegarde enregistrée.",
+        "required": [
+          "completed_at"
+        ],
+        "properties": {
+          "completed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "packages": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Fichiers du dépôt de paquets sauvegardés.",
+            "minimum": 0
+          },
+          "server_version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Version du serveur au moment de la sauvegarde."
+          },
+          "size_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "LatestAgentReleaseDto": {
+        "type": "object",
+        "description": "Dernière version publiée pour un système et une architecture.",
+        "required": [
+          "os_family",
+          "arch",
+          "version",
+          "published_at"
+        ],
+        "properties": {
+          "arch": {
+            "type": "string"
+          },
+          "os_family": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "MachineCountsDto": {
+        "type": "object",
+        "description": "Comptes des machines du parc, toutes organisations confondues (machines retirées exclues).",
+        "required": [
+          "total",
+          "online",
+          "disabled",
+          "enrolled_last_24h",
+          "seen_last_24h",
+          "organizations"
+        ],
+        "properties": {
+          "disabled": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "enrolled_last_24h": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "online": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "organizations": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Organisations qui ont au moins une machine."
+          },
+          "seen_last_24h": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -8251,6 +8649,30 @@
           }
         }
       },
+      "OsCountDto": {
+        "type": "object",
+        "description": "Machines d'une famille de système (`null` : pas encore annoncée par l'agent).",
+        "required": [
+          "total",
+          "online"
+        ],
+        "properties": {
+          "online": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "os_family": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "OsFamilyDto": {
         "type": "string",
         "enum": [
@@ -8761,6 +9183,67 @@
           }
         }
       },
+      "ServerInfoDto": {
+        "type": "object",
+        "description": "Processus `rmm-server`.",
+        "required": [
+          "version",
+          "metrics_enabled"
+        ],
+        "properties": {
+          "metrics_enabled": {
+            "type": "boolean",
+            "description": "Écouteur des métriques Prometheus activé (`RMM_METRICS_LISTEN`)."
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "uptime_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Secondes écoulées depuis le démarrage."
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "SessionsDto": {
+        "type": "object",
+        "description": "Sessions interactives ouvertes sur le relais.",
+        "required": [
+          "terminal",
+          "desktop",
+          "files",
+          "viewers"
+        ],
+        "properties": {
+          "desktop": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "terminal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "viewers": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Spectateurs joints, tous types confondus."
+          }
+        }
+      },
       "ShellDto": {
         "type": "string",
         "enum": [
@@ -8870,6 +9353,57 @@
             "format": "int64",
             "description": "Décalage de la page suivante, absent sur la dernière page.",
             "minimum": 0
+          }
+        }
+      },
+      "StorageDto": {
+        "type": "object",
+        "description": "Dépôt des binaires (paquets et versions d'agent).",
+        "required": [
+          "configured",
+          "package_files",
+          "package_bytes",
+          "agent_release_files",
+          "agent_release_bytes"
+        ],
+        "properties": {
+          "agent_release_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "agent_release_files": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "configured": {
+            "type": "boolean",
+            "description": "Dépôt branché sur ce serveur."
+          },
+          "max_file_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "org_quota_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Quota par organisation.",
+            "minimum": 0
+          },
+          "package_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Taille déclarée des versions de paquets actives."
+          },
+          "package_files": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },

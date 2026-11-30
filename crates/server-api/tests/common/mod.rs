@@ -398,6 +398,8 @@ async fn app_with(trusted: TrustedProxies) -> TestApp {
         agent_request_timeout: Duration::from_secs(5),
         export_max_records: 2_500,
         max_file_transfer_bytes: 1024 * 1024,
+        started_at: Some(std::time::SystemTime::now()),
+        ..ApiConfig::default()
     };
     let store = PackageStore::open(
         std::env::temp_dir().join(format!("rmm-api-paquets-{}", Uuid::new_v4().simple())),
