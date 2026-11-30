@@ -30,7 +30,7 @@ use rmm_protocol::ids::AgentId;
 use rmm_protocol::inventory::Inventory;
 use rmm_protocol::messages::{AgentError, AgentMessage, ServerMessage};
 use rmm_protocol::package::WindowsUpdate;
-use rmm_server_api::{ApiConfig, ApiState, PackageRepository};
+use rmm_server_api::{ApiConfig, ApiState, McpConfig, PackageRepository};
 use rmm_server_auth::{JwksVerifier, StaticJwks, VerifierConfig};
 use rmm_server_core::hub::ReplyFuture;
 use rmm_server_core::ip::TrustedProxies;
@@ -50,6 +50,15 @@ use uuid::Uuid;
 pub const DB: &str = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)";
 pub const ISS: &str = "https://console.rmm.test";
 pub const AUD: &str = "rmm-server";
+/// Ressource MCP (audience des jetons d'accès OAuth) et hôte admis sur `/mcp`.
+pub const MCP_RESOURCE: &str = "https://console.rmm.test/mcp";
+pub const MCP_HOST: &str = "console.rmm.test";
+/// Document de la ressource protégée cité par `WWW-Authenticate`.
+pub const MCP_METADATA: &str = "https://console.rmm.test/.well-known/oauth-protected-resource/mcp";
+/// Client OAuth des jetons MCP de test.
+pub const MCP_CLIENT: &str = "client-de-test";
+/// Révision du protocole MCP sans état.
+pub const MCP_VERSION: &str = "2026-07-28";
 /// IP des requêtes de test (pair TCP direct).
 pub const PEER: &str = "203.0.113.10";
 /// Proxy inverse déclaré de confiance dans [`app_with_proxy`].
@@ -311,6 +320,8 @@ pub fn event_record(record_id: u64, level: EventLevel, message: &str) -> EventRe
 
 pub struct TestApp {
     pub router: Router,
+    /// Serveur MCP (`POST /mcp`), sur la même base et la même passerelle simulée.
+    pub mcp: Router,
     pub db: Database,
     pub hub: Arc<FakeHub>,
     /// Relais de l'API (sessions de terminal ouvertes directement par les tests).
@@ -375,7 +386,11 @@ async fn app_with(trusted: TrustedProxies) -> TestApp {
         }]
     })
     .to_string();
-    let verifier = JwksVerifier::new(StaticJwks::new(jwks), VerifierConfig::new(ISS, AUD));
+    let verifier = JwksVerifier::new(StaticJwks::new(jwks.clone()), VerifierConfig::new(ISS, AUD));
+    let mcp_verifier = JwksVerifier::new(
+        StaticJwks::new(jwks),
+        VerifierConfig::new(ISS, MCP_RESOURCE),
+    );
     let hub = FakeHub::new();
     let config = ApiConfig {
         agent_url: Some("wss://agents.rmm.test".into()),
@@ -395,8 +410,20 @@ async fn app_with(trusted: TrustedProxies) -> TestApp {
             quota_bytes: PACKAGE_QUOTA,
         });
     let relay = state.relay().clone();
+    let mcp = rmm_server_api::mcp_router(
+        state.clone(),
+        McpConfig {
+            resource: MCP_RESOURCE.into(),
+            metadata_url: MCP_METADATA.into(),
+            verifier: Arc::new(mcp_verifier),
+            allowed_cidrs: Vec::new(),
+            allowed_hosts: vec![MCP_HOST.into()],
+        },
+    )
+    .expect("serveur MCP");
     TestApp {
         router: rmm_server_api::router(state),
+        mcp,
         db,
         hub,
         relay,
@@ -408,7 +435,11 @@ async fn app_with(trusted: TrustedProxies) -> TestApp {
 impl TestApp {
     /// Jeton signé avec la charge utile donnée.
     pub fn sign(&self, payload: &Value) -> String {
-        let header = json!({ "alg": "EdDSA", "kid": "test" });
+        self.sign_with_header(&json!({ "alg": "EdDSA", "kid": "test" }), payload)
+    }
+
+    /// Jeton signé avec l'en-tête et la charge utile donnés.
+    pub fn sign_with_header(&self, header: &Value, payload: &Value) -> String {
         let input = format!(
             "{}.{}",
             URL_SAFE_NO_PAD.encode(header.to_string()),
@@ -436,6 +467,130 @@ impl TestApp {
     /// Jeton d'un utilisateur `user`, de rôle `role` dans `org`.
     pub fn token(&self, org: &OrgId, user: &str, role: &str) -> String {
         self.sign(&Self::payload(Some(org), user, Some(role)))
+    }
+
+    /// Charge utile d'un jeton d'accès MCP, forme exacte de `@better-auth/oauth-provider` 1.7.28
+    /// mesurée par la console : `aud` en tableau (ressource MCP puis `userinfo`), `client_id` et
+    /// `azp` identiques, `sid`, `jti` ; organisations lisibles `orgs` (`(organisation, rôle)`).
+    pub fn mcp_payload(user: &str, orgs: &[(&OrgId, &str)]) -> Value {
+        let now = OffsetDateTime::now_utc().unix_timestamp();
+        let orgs: Vec<Value> = orgs
+            .iter()
+            .map(|(org, role)| json!({ "id": org.as_str(), "role": role }))
+            .collect();
+        json!({
+            "sub": user,
+            "email": format!("{user}@rmm.test"),
+            "role": "user",
+            "orgs": orgs,
+            "client_id": MCP_CLIENT,
+            "azp": MCP_CLIENT,
+            "scope": "openid profile email offline_access",
+            "sid": "session-de-test",
+            "iss": ISS,
+            "aud": [MCP_RESOURCE, format!("{ISS}/api/auth/oauth2/userinfo")],
+            "iat": now,
+            "exp": now + 300,
+            "jti": Uuid::new_v4().to_string(),
+        })
+    }
+
+    /// Jeton d'accès MCP de `user`, lisant les organisations `orgs`.
+    pub fn mcp_token(&self, user: &str, orgs: &[(&OrgId, &str)]) -> String {
+        self.mcp_sign(&Self::mcp_payload(user, orgs))
+    }
+
+    /// Jeton d'accès MCP signé avec l'en-tête du fournisseur OAuth (`typ: at+jwt`).
+    pub fn mcp_sign(&self, payload: &Value) -> String {
+        let header = json!({ "typ": "at+jwt", "alg": "EdDSA", "kid": "test" });
+        self.sign_with_header(&header, payload)
+    }
+
+    /// Requête JSON-RPC brute vers `POST /mcp`, depuis `peer`, avec les en-têtes donnés.
+    pub async fn mcp_raw(
+        &self,
+        peer: IpAddr,
+        token: Option<&str>,
+        headers: &[(&str, &str)],
+        body: &Value,
+    ) -> Resp {
+        let mut builder = Request::builder()
+            .method(Method::POST)
+            .uri("/mcp")
+            .header("host", MCP_HOST)
+            .header("content-type", "application/json")
+            .header("accept", "application/json, text/event-stream");
+        if let Some(token) = token {
+            builder = builder.header("authorization", format!("Bearer {token}"));
+        }
+        for (name, value) in headers {
+            builder = builder.header(*name, *value);
+        }
+        let mut request = builder.body(Body::from(body.to_string())).expect("requête");
+        request
+            .extensions_mut()
+            .insert(ConnectInfo(SocketAddr::new(peer, 40_000)));
+        let response = self
+            .mcp
+            .clone()
+            .oneshot(request)
+            .await
+            .expect("le routeur répond toujours");
+        let status = response.status();
+        let headers = response.headers().clone();
+        let body = tokio::time::timeout(Duration::from_secs(20), response.into_body().collect())
+            .await
+            .expect("corps de réponse dans le délai")
+            .expect("corps de réponse")
+            .to_bytes();
+        Resp {
+            status,
+            headers,
+            body,
+        }
+    }
+
+    /// Requête MCP de la révision sans état (2026-07-28) : en-têtes standard (`Mcp-Method`,
+    /// `Mcp-Name`) et métadonnées par requête (`_meta`).
+    pub async fn mcp_request(&self, token: Option<&str>, method: &str, params: Value) -> Resp {
+        let mut params = params;
+        params["_meta"] = json!({
+            "io.modelcontextprotocol/protocolVersion": MCP_VERSION,
+            "io.modelcontextprotocol/clientInfo": { "name": "test", "version": "1.0.0" },
+            "io.modelcontextprotocol/clientCapabilities": {},
+        });
+        let name = params
+            .get("name")
+            .or_else(|| params.get("uri"))
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        let mut headers = vec![
+            ("mcp-protocol-version", MCP_VERSION),
+            ("mcp-method", method),
+        ];
+        if let Some(name) = name.as_deref() {
+            headers.push(("mcp-name", name));
+        }
+        let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
+        self.mcp_raw(ip(PEER), token, &headers, &body).await
+    }
+
+    /// Appel d'outil MCP : rend `result` (dont `isError` et `structuredContent`).
+    pub async fn mcp_tool(&self, token: &str, name: &str, arguments: Value) -> Value {
+        let resp = self
+            .mcp_request(
+                Some(token),
+                "tools/call",
+                json!({ "name": name, "arguments": arguments }),
+            )
+            .await;
+        resp.expect(StatusCode::OK);
+        let json = resp.json();
+        assert!(
+            json.get("error").is_none(),
+            "{name} : erreur de protocole {json}"
+        );
+        json["result"].clone()
     }
 
     /// Jeton d'un administrateur de l'instance (rôle global `admin`), de rôle `role` dans `org`.

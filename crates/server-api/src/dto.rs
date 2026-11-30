@@ -116,6 +116,7 @@ pub enum CapabilityDto {
     ViewAudit,
     ManageMembers,
     ManageBilling,
+    ManageAiAccess,
 }
 
 impl From<Capability> for CapabilityDto {
@@ -137,6 +138,7 @@ impl From<Capability> for CapabilityDto {
             Capability::ViewAudit => Self::ViewAudit,
             Capability::ManageMembers => Self::ManageMembers,
             Capability::ManageBilling => Self::ManageBilling,
+            Capability::ManageAiAccess => Self::ManageAiAccess,
         }
     }
 }
@@ -1265,6 +1267,15 @@ pub struct AuditQuery {
     pub offset: Option<u64>,
 }
 
+// ---------------------------------------------------------------- accès des agents IA
+
+/// Accès des agents IA (serveur MCP) à l'organisation : désactivé par défaut. Corps de `PUT` et
+/// réponse de `GET /ai-access`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct AiAccessDto {
+    pub enabled: bool,
+}
+
 // ---------------------------------------------------------------- listes d'IP
 
 /// Entrée de la liste d'IP de l'organisation.
@@ -1406,7 +1417,7 @@ mod tests {
                     .to_owned()
             })
             .collect();
-        assert_eq!(names.len(), 16);
+        assert_eq!(names.len(), 17);
         assert!(names.contains(&"read_security_log".to_owned()));
         let mut unique = names.clone();
         unique.sort();

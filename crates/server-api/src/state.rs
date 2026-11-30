@@ -6,7 +6,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use rmm_server_auth::{AuthError, Claims, JwksFetcher, JwksVerifier};
+use rmm_server_auth::{AuthError, Claims, JwksFetcher, JwksVerifier, McpClaims};
 use rmm_server_core::ip::TrustedProxies;
 use rmm_server_core::store::PackageStore;
 use rmm_server_core::{AgentHub, Database};
@@ -27,6 +27,24 @@ impl<F: JwksFetcher + 'static> TokenVerifier for JwksVerifier<F> {
         token: &'a str,
     ) -> Pin<Box<dyn Future<Output = Result<Claims, AuthError>> + Send + 'a>> {
         Box::pin(JwksVerifier::verify(self, token))
+    }
+}
+
+/// Vérification d'un jeton d'accès du serveur MCP (ADR 0018), en objet. Le vérificateur est un
+/// second `JwksVerifier` sur le même JWKS, configuré avec l'émetteur OAuth et la ressource MCP.
+pub trait McpTokenVerifier: Send + Sync + 'static {
+    fn verify_mcp<'a>(
+        &'a self,
+        token: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<McpClaims, AuthError>> + Send + 'a>>;
+}
+
+impl<F: JwksFetcher + 'static> McpTokenVerifier for JwksVerifier<F> {
+    fn verify_mcp<'a>(
+        &'a self,
+        token: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<McpClaims, AuthError>> + Send + 'a>> {
+        Box::pin(JwksVerifier::verify_mcp(self, token))
     }
 }
 

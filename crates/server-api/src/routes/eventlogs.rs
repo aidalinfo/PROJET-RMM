@@ -98,6 +98,23 @@ fn security_sensitive(log: &EventLogName) -> bool {
     }
 }
 
+/// La requête vise-t-elle *Security* ou `ForwardedEvents` (nom standard ou canal libre, mêmes
+/// règles que la route) ? Le serveur MCP ne lit jamais ces journaux (ADR 0018).
+pub(crate) fn reads_security_log(params: &EventLogParams) -> bool {
+    let selection = Selection {
+        log: params.log,
+        channel: params.channel.as_deref(),
+        levels: None,
+        providers: None,
+        event_ids: None,
+        since: None,
+        until: None,
+    };
+    selection
+        .log_name()
+        .is_ok_and(|log| security_sensitive(&log))
+}
+
 impl Selection<'_> {
     fn log_name(&self) -> Result<EventLogName, ApiError> {
         let channel = self.channel.map(str::trim).filter(|c| !c.is_empty());

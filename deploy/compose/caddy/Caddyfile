@@ -5,8 +5,8 @@
 #                      Rust (S3). Aiguillage sur le nom demandé dans la poignée de main TLS (SNI), par le
 #                      module layer4 (caddy-l4) placé AVANT le déchiffrement HTTP.
 #   console.<domaine>  RESTREINT par la liste d'IP de l'instance (S14, première application). TLS terminé
-#                      ici (ACME, ou autorité interne de Caddy pour *.localhost). /api/v1 va à l'écouteur
-#                      opérateur de rmm-server, tout le reste à la console Nuxt.
+#                      ici (ACME, ou autorité interne de Caddy pour *.localhost). /api/v1 et /mcp vont à
+#                      l'écouteur opérateur de rmm-server, tout le reste à la console Nuxt.
 #
 # Ce ne sont pas deux préfixes de chemin d'un même site : l'hôte console n'a AUCUNE route vers
 # l'écouteur agents, et l'hôte agents n'atteint jamais le serveur HTTP de Caddy.
@@ -16,6 +16,8 @@
 #   RMM_AGENTS_HOST        ex. agents.example.com
 #   RMM_PROXY_ALLOWED_IPS  plages autorisées sur la console, SÉPARÉES PAR DES ESPACES
 #                          (`0.0.0.0/0 ::/0` quand la liste de l'instance est vide = non restreint)
+#   RMM_MCP_PUBLIC_PATHS   chemins du serveur MCP et des points OAuth exemptés de cette liste, SÉPARÉS
+#                          PAR DES ESPACES ; vide ou absente (MCP coupé) : aucune exemption (ADR 0018)
 #   RMM_SERVER_UPSTREAM    nom du service rmm-server (défaut rmm-server)
 #   RMM_CONSOLE_UPSTREAM   nom:port de la console (défaut console:3000)
 {
@@ -39,14 +41,35 @@
 {$RMM_CONSOLE_HOST} {
 	# S14, première application : liste d'IP de l'instance, sur l'adresse de la socket (Caddy est le
 	# premier saut : il ne fait confiance à aucun X-Forwarded-For entrant).
-	# Seule exception : le webhook Stripe de la facturation SaaS (lot 12), envoyé depuis les adresses de
-	# Stripe et authentifié par la signature de chaque événement (chemin exact ; 404 sans facturation).
+	# Exceptions :
+	# - le webhook Stripe de la facturation SaaS (lot 12), envoyé depuis les adresses de Stripe et
+	#   authentifié par la signature de chaque événement (chemin exact ; 404 sans facturation) ;
+	# - le serveur MCP et les points du protocole OAuth qu'appellent les SERVEURS des clients MCP
+	#   (claude.ai, ChatGPT : adresses de leur éditeur), décision du commanditaire (ADR 0018). Chacun exige
+	#   un jeton signé ou un client OAuth ; RMM_MCP_ALLOWED_CIDRS peut restreindre /mcp. Restent filtrés
+	#   les écrans ouverts dans le navigateur de la personne (/login, /consent,
+	#   /api/auth/oauth2/authorize, /api/auth/oauth2/consent) et toute l'API /api/v1. La liste vient de
+	#   RMM_MCP_PUBLIC_PATHS, posée par le compose seulement quand le MCP est servi : MCP coupé, rien
+	#   n'échappe à la liste. `/.rmm-mcp-coupe` (ne correspond à rien) garde le matcher non vide.
 	@denied {
 		not remote_ip {$RMM_PROXY_ALLOWED_IPS}
 		not path /api/auth/stripe/webhook
+		not path /.rmm-mcp-coupe {$RMM_MCP_PUBLIC_PATHS}
 	}
 	handle @denied {
 		respond "Forbidden" 403
+	}
+
+	# Serveur MCP (ADR 0018) : écouteur OPÉRATEUR de rmm-server, comme /api/v1. Chemin exact.
+	@mcp path /mcp
+	handle @mcp {
+		reverse_proxy {$RMM_SERVER_UPSTREAM:rmm-server}:8080 {
+			header_up X-Forwarded-For {remote_host}
+			# Même règle que /api/v1 : abandonner une connexion inactive avant l'écouteur (30 s).
+			transport http {
+				keepalive 20s
+			}
+		}
 	}
 
 	# API de la console : écouteur OPÉRATEUR de rmm-server (jamais l'écouteur agents).

@@ -119,6 +119,38 @@ impl Audience {
     }
 }
 
+/// Revendications enregistrées (RFC 7519) contrôlées pour tout jeton.
+pub(crate) struct Registered<'a> {
+    pub iss: &'a str,
+    pub aud: &'a Audience,
+    pub exp: i64,
+    pub nbf: Option<i64>,
+}
+
+/// Contrôle émetteur, audience et dates ; `now` en secondes Unix, `leeway` en secondes.
+pub(crate) fn check_registered(
+    claims: &Registered<'_>,
+    issuer: &str,
+    audience: &str,
+    now: i64,
+    leeway: i64,
+) -> Result<(), AuthError> {
+    if claims.iss != issuer {
+        return Err(AuthError::InvalidIssuer);
+    }
+    if !claims.aud.contains(audience) {
+        return Err(AuthError::InvalidAudience);
+    }
+    if claims.exp.saturating_add(leeway) <= now {
+        return Err(AuthError::Expired);
+    }
+    let nbf = claims.nbf.unwrap_or(i64::MIN);
+    if nbf.saturating_sub(leeway) > now {
+        return Err(AuthError::NotYetValid);
+    }
+    Ok(())
+}
+
 impl RawClaims {
     /// Contrôle émetteur, audience et dates ; `now` en secondes Unix, `leeway` en secondes.
     pub fn validate(
@@ -128,19 +160,18 @@ impl RawClaims {
         now: i64,
         leeway: i64,
     ) -> Result<Claims, AuthError> {
-        if self.iss != issuer {
-            return Err(AuthError::InvalidIssuer);
-        }
-        if !self.aud.contains(audience) {
-            return Err(AuthError::InvalidAudience);
-        }
-        if self.exp.saturating_add(leeway) <= now {
-            return Err(AuthError::Expired);
-        }
-        let nbf = self.nbf.unwrap_or(i64::MIN);
-        if nbf.saturating_sub(leeway) > now {
-            return Err(AuthError::NotYetValid);
-        }
+        check_registered(
+            &Registered {
+                iss: &self.iss,
+                aud: &self.aud,
+                exp: self.exp,
+                nbf: self.nbf,
+            },
+            issuer,
+            audience,
+            now,
+            leeway,
+        )?;
         if self.sub.is_empty() {
             return Err(AuthError::InvalidClaims("sub vide".to_owned()));
         }

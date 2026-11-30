@@ -44,4 +44,4 @@ pub use ids::{
     PackageId, PackageVersionId, ScriptId, UpdateCampaignId,
 };
 pub use page::{Page, PageRequest};
-pub use scope::{Actor, GlobalRole, OrgId, OrgRole, OrgScope, UserId};
+pub use scope::{Actor, Channel, GlobalRole, OrgId, OrgRole, OrgScope, UserId};

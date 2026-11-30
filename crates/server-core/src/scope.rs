@@ -189,6 +189,22 @@ impl Actor {
     }
 }
 
+/// Canal par lequel arrive une requête d'utilisateur. Recopié dans le journal d'audit : une lecture
+/// ou un refus par un agent IA (serveur MCP) ne se confond pas avec une action faite dans la console.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Channel {
+    /// Console (API `/api/v1`), ou opération sans canal particulier.
+    #[default]
+    Console,
+    /// Serveur MCP (ADR 0018), au nom d'un client OAuth.
+    Mcp {
+        /// Client OAuth du jeton (`azp` ou `client_id`).
+        client_id: String,
+        /// Nom du client, s'il est connu.
+        client_name: Option<String>,
+    },
+}
+
 /// Portée d'organisation exigée par toute fonction qui touche une ressource d'organisation.
 #[derive(Debug, Clone)]
 pub struct OrgScope {
@@ -196,6 +212,7 @@ pub struct OrgScope {
     actor: Actor,
     role: Option<OrgRole>,
     source_ip: Option<IpAddr>,
+    channel: Channel,
 }
 
 impl OrgScope {
@@ -207,6 +224,7 @@ impl OrgScope {
             actor: Actor::User(user),
             role: Some(role),
             source_ip: None,
+            channel: Channel::Console,
         }
     }
 
@@ -219,6 +237,7 @@ impl OrgScope {
             actor: Actor::System(reason),
             role: None,
             source_ip: None,
+            channel: Channel::Console,
         }
     }
 
@@ -231,6 +250,7 @@ impl OrgScope {
             actor: Actor::Agent(agent),
             role: None,
             source_ip: None,
+            channel: Channel::Console,
         }
     }
 
@@ -238,6 +258,16 @@ impl OrgScope {
     pub fn with_source_ip(mut self, ip: IpAddr) -> Self {
         self.source_ip = Some(ip);
         self
+    }
+
+    /// Canal de la requête ([`Channel::Console`] par défaut), recopié dans le journal d'audit.
+    pub fn with_channel(mut self, channel: Channel) -> Self {
+        self.channel = channel;
+        self
+    }
+
+    pub fn channel(&self) -> &Channel {
+        &self.channel
     }
 
     pub fn org_id(&self) -> &OrgId {

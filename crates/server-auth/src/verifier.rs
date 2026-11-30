@@ -12,6 +12,7 @@ use tokio::sync::Mutex;
 use crate::claims::{Claims, RawClaims};
 use crate::error::AuthError;
 use crate::jwks::{JwksFetcher, parse_jwks};
+use crate::mcp::{McpClaims, RawMcpClaims};
 
 /// Seul algorithme accepté : celui qu'émet le plugin `jwt` de Better Auth par défaut (Ed25519).
 const ALLOWED_ALG: &str = "EdDSA";
@@ -65,9 +66,26 @@ pub struct JwksVerifier<F> {
 struct Header {
     alg: String,
     #[serde(default)]
+    typ: Option<String>,
+    #[serde(default)]
     kid: Option<String>,
     #[serde(default)]
     crit: Option<serde_json::Value>,
+}
+
+/// Type de jeton attendu par la vérification.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TokenType {
+    /// Jeton de l'API de la console (plugin `jwt`) : tout `typ` sauf `at+jwt`.
+    Api,
+    /// Jeton d'accès OAuth (RFC 9068) : `typ` = `at+jwt` exigé.
+    OAuthAccess,
+}
+
+/// `typ` d'un jeton d'accès OAuth (RFC 9068 §2.1) : `at+jwt`, ou `application/at+jwt`, sans casse.
+fn is_access_token_type(typ: &str) -> bool {
+    let typ = typ.to_ascii_lowercase();
+    typ == "at+jwt" || typ == "application/at+jwt"
 }
 
 /// Segments d'un JWS compact.
@@ -116,6 +134,39 @@ impl<F: JwksFetcher> JwksVerifier<F> {
     /// Le refus d'une requête sans organisation active (C1) reste à l'appelant, via
     /// [`Claims::require_org`].
     pub async fn verify(&self, token: &str) -> Result<Claims, AuthError> {
+        let payload = self.verified_payload(token, TokenType::Api).await?;
+        let raw: RawClaims = serde_json::from_slice(&payload)
+            .map_err(|e| AuthError::InvalidClaims(e.to_string()))?;
+        raw.validate(
+            &self.config.issuer,
+            &self.config.audience,
+            unix_now(),
+            self.leeway_secs(),
+        )
+    }
+
+    /// Vérifie un jeton d'accès du serveur MCP (ADR 0018) : même contrôle de signature, d'émetteur,
+    /// d'audience et de dates que [`JwksVerifier::verify`] — l'audience attendue est celle de la
+    /// configuration, c'est-à-dire la ressource MCP —, puis rend les revendications propres au MCP.
+    pub async fn verify_mcp(&self, token: &str) -> Result<McpClaims, AuthError> {
+        let payload = self.verified_payload(token, TokenType::OAuthAccess).await?;
+        let raw: RawMcpClaims = serde_json::from_slice(&payload)
+            .map_err(|e| AuthError::InvalidClaims(e.to_string()))?;
+        raw.validate(
+            &self.config.issuer,
+            &self.config.audience,
+            unix_now(),
+            self.leeway_secs(),
+        )
+    }
+
+    fn leeway_secs(&self) -> i64 {
+        i64::try_from(self.config.leeway.as_secs()).unwrap_or(i64::MAX)
+    }
+
+    /// Charge utile d'un JWS compact dont l'en-tête et la signature ont été vérifiés (algorithme,
+    /// `kid`, clé du JWKS). Les revendications restent à contrôler par l'appelant.
+    async fn verified_payload(&self, token: &str, kind: TokenType) -> Result<Vec<u8>, AuthError> {
         let jws = split_jws(token)?;
         let header = URL_SAFE_NO_PAD
             .decode(jws.header)
@@ -128,6 +179,13 @@ impl<F: JwksFetcher> JwksVerifier<F> {
         if header.crit.is_some() {
             return Err(AuthError::UnsupportedCritical);
         }
+        // RFC 9068 : un jeton d'accès OAuth porte `typ: at+jwt`, et seul lui est accepté par le
+        // serveur MCP ; l'API de la console refuse ce type (pas de confusion entre les deux jetons,
+        // en plus de l'audience).
+        let access_token = header.typ.as_deref().is_some_and(is_access_token_type);
+        if access_token != (kind == TokenType::OAuthAccess) {
+            return Err(AuthError::InvalidType);
+        }
         let kid = header.kid.ok_or(AuthError::MissingKid)?;
         let signature = URL_SAFE_NO_PAD
             .decode(jws.signature)
@@ -139,19 +197,9 @@ impl<F: JwksFetcher> JwksVerifier<F> {
         key.verify_strict(jws.signing_input.as_bytes(), &signature)
             .map_err(|_| AuthError::InvalidSignature)?;
 
-        let payload = URL_SAFE_NO_PAD
+        URL_SAFE_NO_PAD
             .decode(jws.payload)
-            .map_err(|_| AuthError::Malformed("charge utile non base64url"))?;
-        let raw: RawClaims = serde_json::from_slice(&payload)
-            .map_err(|e| AuthError::InvalidClaims(e.to_string()))?;
-        let leeway = self.config.leeway.as_secs();
-        let leeway = i64::try_from(leeway).unwrap_or(i64::MAX);
-        raw.validate(
-            &self.config.issuer,
-            &self.config.audience,
-            unix_now(),
-            leeway,
-        )
+            .map_err(|_| AuthError::Malformed("charge utile non base64url"))
     }
 
     /// Clé désignée par `kid` : cache, rafraîchissement à expiration, puis un rafraîchissement forcé
@@ -306,6 +354,99 @@ mod tests {
         assert_eq!(claims.org_role.as_deref(), Some("owner"));
         let org = claims.require_org().expect("organisation active");
         assert_eq!(org.org_id.as_str(), "o1");
+    }
+
+    #[tokio::test]
+    async fn jeton_mcp_verifie_contre_la_ressource_mcp() {
+        const RESOURCE: &str = "https://console.rmm.test/mcp";
+        let key = new_key();
+        let mcp = JwksVerifier::new(
+            StaticJwks::new(jwks(&[("k1", &key)])),
+            VerifierConfig::new(ISS, RESOURCE),
+        );
+        // Forme émise par `@better-auth/oauth-provider` 1.7.28 : `typ: at+jwt`, `aud` en tableau.
+        let mcp_payload = with(
+            payload(),
+            "aud",
+            json!([
+                RESOURCE,
+                "https://console.rmm.test/api/auth/oauth2/userinfo"
+            ]),
+        );
+        let mcp_payload = with(
+            mcp_payload,
+            "orgs",
+            json!([{ "id": "o1", "role": "owner" }]),
+        );
+        let mcp_payload = with(mcp_payload, "azp", json!("client-claude"));
+        let mcp_payload = with(mcp_payload, "client_id", json!("client-claude"));
+        let mcp_payload = with(mcp_payload, "sid", json!("s1"));
+        let mcp_payload = with(mcp_payload, "jti", json!("j1"));
+        let at_jwt = |payload: &Value| {
+            sign(
+                &key,
+                &json!({ "typ": "at+jwt", "alg": "EdDSA", "kid": "k1" }),
+                payload,
+            )
+        };
+        let claims = mcp
+            .verify_mcp(&at_jwt(&mcp_payload))
+            .await
+            .expect("jeton MCP valide");
+        assert_eq!(claims.orgs.len(), 1);
+        assert_eq!(claims.orgs[0].id, OrgId::new("o1"));
+        assert_eq!(claims.client_id.as_deref(), Some("client-claude"));
+
+        // Jeton de l'API de la console (aud = rmm-server) présenté au serveur MCP : refusé (type,
+        // puis audience).
+        let console = mcp.verify_mcp(&token(&key, "k1", &payload())).await;
+        assert_eq!(console, Err(AuthError::InvalidType));
+        let console_typed = mcp.verify_mcp(&at_jwt(&payload())).await;
+        assert_eq!(console_typed, Err(AuthError::InvalidAudience));
+        // Jeton MCP présenté à l'API de la console : refusé (type, puis audience).
+        let api = verifier(jwks(&[("k1", &key)]))
+            .verify(&at_jwt(&mcp_payload))
+            .await;
+        assert_eq!(api, Err(AuthError::InvalidType));
+        let untyped = verifier(jwks(&[("k1", &key)]))
+            .verify(&token(&key, "k1", &mcp_payload))
+            .await;
+        assert_eq!(untyped, Err(AuthError::InvalidAudience));
+        // Jeton MCP sans `typ: at+jwt` : refusé, même bien signé et d'audience correcte.
+        let without_type = mcp.verify_mcp(&token(&key, "k1", &mcp_payload)).await;
+        assert_eq!(without_type, Err(AuthError::InvalidType));
+        let jwt_type = sign(
+            &key,
+            &json!({ "typ": "JWT", "alg": "EdDSA", "kid": "k1" }),
+            &mcp_payload,
+        );
+        assert_eq!(mcp.verify_mcp(&jwt_type).await, Err(AuthError::InvalidType));
+        // Forme longue du type (RFC 9068) acceptée, et `typ: JWT` accepté par l'API.
+        let long = sign(
+            &key,
+            &json!({ "typ": "application/at+jwt", "alg": "EdDSA", "kid": "k1" }),
+            &mcp_payload,
+        );
+        assert!(mcp.verify_mcp(&long).await.is_ok());
+        let api_jwt = sign(
+            &key,
+            &json!({ "typ": "JWT", "alg": "EdDSA", "kid": "k1" }),
+            &payload(),
+        );
+        assert!(
+            verifier(jwks(&[("k1", &key)]))
+                .verify(&api_jwt)
+                .await
+                .is_ok()
+        );
+        // Signature d'une autre clé : refusée comme pour l'API.
+        let forged = sign(
+            &new_key(),
+            &json!({ "typ": "at+jwt", "alg": "EdDSA", "kid": "k1" }),
+            &mcp_payload,
+        );
+        let forged = mcp.verify_mcp(&forged).await;
+        assert_eq!(forged, Err(AuthError::InvalidSignature));
     }
 
     #[tokio::test]

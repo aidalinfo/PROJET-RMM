@@ -10,6 +10,10 @@ pub enum AuthError {
     /// session opaque de Better Auth.
     #[error("jeton mal formé : {0}")]
     Malformed(&'static str),
+    /// `typ` de l'en-tête inattendu : un jeton d'accès OAuth (`at+jwt`, RFC 9068) présenté à l'API de
+    /// la console, ou un autre jeton présenté au serveur MCP.
+    #[error("type de jeton inattendu")]
+    InvalidType,
     /// Algorithme absent de la liste autorisée (dont `none`).
     #[error("algorithme de signature refusé : {0}")]
     UnsupportedAlgorithm(String),
@@ -58,4 +62,31 @@ pub enum AuthError {
     /// Organisation active sans rôle associé : jeton incohérent, refusé.
     #[error("organisation active sans rôle")]
     MissingOrgRole,
+}
+
+impl AuthError {
+    /// Nom stable de la variante, sans aucune donnée de l'appelant (`kid`, algorithme, message de
+    /// lecture) : ce qui peut être journalisé d'un jeton refusé.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Malformed(_) => "malformed",
+            Self::InvalidType => "invalid_type",
+            Self::UnsupportedAlgorithm(_) => "unsupported_algorithm",
+            Self::MissingKid => "missing_kid",
+            Self::UnsupportedCritical => "unsupported_critical",
+            Self::UnknownKid(_) => "unknown_kid",
+            Self::InvalidSignature => "invalid_signature",
+            Self::Expired => "expired",
+            Self::NotYetValid => "not_yet_valid",
+            Self::InvalidIssuer => "invalid_issuer",
+            Self::InvalidAudience => "invalid_audience",
+            Self::InvalidClaims(_) => "invalid_claims",
+            Self::EmptyJwks => "empty_jwks",
+            Self::JwksFetch(_) => "jwks_fetch",
+            Self::JwksUrl(_) => "jwks_url",
+            Self::JwksParse(_) => "jwks_parse",
+            Self::NoActiveOrganization => "no_active_organization",
+            Self::MissingOrgRole => "missing_org_role",
+        }
+    }
 }

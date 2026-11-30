@@ -40,6 +40,7 @@
 //! [`Database::delete_machine`]: crate::Database::delete_machine
 
 pub mod agent_updates;
+pub mod ai_access;
 pub mod commands;
 pub mod deployments;
 pub mod enrollment;

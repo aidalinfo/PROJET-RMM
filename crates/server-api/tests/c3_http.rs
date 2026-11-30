@@ -571,6 +571,32 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
         .await
         .expect(StatusCode::CREATED);
 
+    // --- Accès des agents IA : A ne lit ni ne change le réglage de B.
+    app.db
+        .set_ai_access(&b.scope, true)
+        .await
+        .expect("accès IA de B");
+    let own = probe
+        .hit(Method::GET, "/ai-access", "/ai-access", None)
+        .await;
+    own.expect(StatusCode::OK);
+    assert_eq!(own.json()["enabled"], false, "A lit le réglage de B");
+    for enabled in [true, false] {
+        probe
+            .hit(
+                Method::PUT,
+                "/ai-access",
+                "/ai-access",
+                Some(json!({ "enabled": enabled })),
+            )
+            .await
+            .expect(StatusCode::OK);
+    }
+    assert!(
+        app.db.ai_access(&b.scope).await.expect("accès IA de B"),
+        "A a changé le réglage de B"
+    );
+
     // --- Terminal : une session ouverte dans B est introuvable pour A, par chaque route.
     let session_b = app
         .relay

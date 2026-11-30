@@ -20,7 +20,7 @@ use time::OffsetDateTime;
 use crate::db::Database;
 use crate::error::{Result, unexpected};
 use crate::page::{Page, PageRequest};
-use crate::scope::{Actor, GlobalRole, OrgId, OrgScope};
+use crate::scope::{Actor, Channel, GlobalRole, OrgId, OrgScope};
 
 /// Issue d'une action journalisée.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,11 +159,39 @@ impl TryFrom<AuditRow> for AuditEntry {
     }
 }
 
+/// Détails écrits dans le journal : ceux de l'événement, plus le canal de la portée quand ce n'est
+/// pas la console (`via`, `client_id`, `client_name`). Les entrées de la console sont inchangées.
+fn details_with_channel(channel: &Channel, details: &Value) -> Value {
+    let Channel::Mcp {
+        client_id,
+        client_name,
+    } = channel
+    else {
+        return details.clone();
+    };
+    let mut map = match details {
+        Value::Object(map) => map.clone(),
+        Value::Null => serde_json::Map::new(),
+        other => {
+            let mut map = serde_json::Map::new();
+            map.insert("value".to_owned(), other.clone());
+            map
+        }
+    };
+    map.insert("via".to_owned(), Value::from("mcp"));
+    map.insert("client_id".to_owned(), Value::from(client_id.as_str()));
+    if let Some(name) = client_name {
+        map.insert("client_name".to_owned(), Value::from(name.as_str()));
+    }
+    Value::Object(map)
+}
+
 pub(crate) async fn insert(
     conn: &mut PgConnection,
     scope: &OrgScope,
     event: &AuditEvent,
 ) -> Result<()> {
+    let details = details_with_channel(scope.channel(), &event.details);
     sqlx::query(
         "INSERT INTO rmm.audit_log \
          (organization_id, actor_kind, actor_id, action, target_kind, target_id, outcome, \
@@ -178,7 +206,7 @@ pub(crate) async fn insert(
     .bind(event.target_id.as_deref())
     .bind(event.outcome.as_str())
     .bind(scope.source_ip().map(|ip| ip.to_string()))
-    .bind(&event.details)
+    .bind(&details)
     .execute(conn)
     .await?;
     Ok(())
@@ -414,5 +442,40 @@ impl TryFrom<InstanceAuditRow> for InstanceAuditEntry {
             source_ip,
             details: row.details,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn une_entree_du_serveur_mcp_porte_son_canal_et_son_client() {
+        let mcp = Channel::Mcp {
+            client_id: "client-claude".to_owned(),
+            client_name: None,
+        };
+        assert_eq!(
+            details_with_channel(&mcp, &json!({ "capability": "view_audit" })),
+            json!({ "capability": "view_audit", "via": "mcp", "client_id": "client-claude" })
+        );
+        let named = Channel::Mcp {
+            client_id: "c1".to_owned(),
+            client_name: Some("Claude".to_owned()),
+        };
+        assert_eq!(
+            details_with_channel(&named, &Value::Null),
+            json!({ "via": "mcp", "client_id": "c1", "client_name": "Claude" })
+        );
+    }
+
+    #[test]
+    fn une_entree_de_la_console_est_inchangee() {
+        let details = json!({ "enabled": true });
+        let written = details_with_channel(&Channel::Console, &details);
+        assert_eq!(written, details);
+        assert!(written.get("via").is_none());
     }
 }

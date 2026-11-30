@@ -22,6 +22,7 @@ pub mod dto_agent_updates;
 pub mod dto_files;
 pub mod dto_lot5;
 pub mod error;
+pub mod mcp;
 mod routes;
 pub mod state;
 
@@ -32,8 +33,9 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 pub use error::{ApiError, ErrorBody};
+pub use mcp::{MCP_PATH, McpConfig, McpSetupError, mcp_router};
 pub use rmm_server_relay as relay;
-pub use state::{ApiConfig, ApiState, PackageRepository, TokenVerifier};
+pub use state::{ApiConfig, ApiState, McpTokenVerifier, PackageRepository, TokenVerifier};
 
 #[derive(OpenApi)]
 #[openapi(
@@ -69,8 +71,8 @@ impl Modify for BearerAuth {
 
 fn api_router() -> OpenApiRouter<ApiState> {
     use routes::{
-        agent_updates, deployments, desktop, files, maintenance, packages, scripts, software,
-        terminal, windows_updates,
+        agent_updates, ai_access, deployments, desktop, files, maintenance, packages, scripts,
+        software, terminal, windows_updates,
     };
     use routes::{audit, enrollment, eventlogs, executions, groups, ip_allowlist, machines, me};
     OpenApiRouter::with_openapi(ApiDoc::openapi())
@@ -133,6 +135,8 @@ fn api_router() -> OpenApiRouter<ApiState> {
             ip_allowlist::update_ip_entry,
             ip_allowlist::delete_ip_entry
         ))
+        // Accès des agents IA (serveur MCP, ADR 0018).
+        .routes(routes!(ai_access::get_ai_access, ai_access::set_ai_access))
         // Lot 5 : dépôt de paquets, fenêtres, déploiements, correctifs Windows.
         .routes(routes!(packages::list_packages, packages::create_package))
         .routes(routes!(

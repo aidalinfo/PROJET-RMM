@@ -285,6 +285,9 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
         "/ip-allowlist/{id}",
         Some(ManageIpAllowlist),
     ),
+    // Accès des agents IA (serveur MCP, ADR 0018) : lu par tous, changé par owner et admin.
+    ("GET", "/ai-access", "/ai-access", Some(ViewMachines)),
+    ("PUT", "/ai-access", "/ai-access", Some(ManageAiAccess)),
     // Lot 5 : dépôt de paquets, fenêtres, déploiements, correctifs Windows. Relance et annulation
     // exigent le droit du type du déploiement (ManagePackages et InstallPatches ont la même table).
     ("GET", "/packages", "/packages", Some(ViewMachines)),
@@ -502,6 +505,7 @@ fn body_for(method: &str, template: &str) -> Option<Value> {
         // Couvre l'IP de test : l'organisation reste joignable après l'ajout.
         ("POST", "/ip-allowlist") => Some(json!({ "cidr": "203.0.113.0/24", "label": "test" })),
         ("PATCH", "/ip-allowlist/{id}") => Some(json!({ "label": "maj" })),
+        ("PUT", "/ai-access") => Some(json!({ "enabled": false })),
         ("POST", "/packages") => Some(json!({ "name": unique })),
         ("PATCH", "/packages/{id}") => Some(json!({ "description": "maj" })),
         ("POST", "/packages/{id}/versions") => Some(json!({

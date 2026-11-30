@@ -2,6 +2,7 @@
 //! de l'annexe C.7 et capacité exigée), puis ses paramètres et son corps.
 
 pub(crate) mod agent_updates;
+pub(crate) mod ai_access;
 pub(crate) mod audit;
 pub(crate) mod deployments;
 pub(crate) mod desktop;

@@ -66,6 +66,16 @@ services:
       RMM_AGENT_PUBLIC_URL: ${RMM_AGENT_PUBLIC_URL:-wss://agents.${RMM_DOMAIN:?RMM_DOMAIN manquant}/agent}
       RMM_AUDIT_RETENTION_DAYS: ${RMM_AUDIT_RETENTION_DAYS:-365}
       RMM_LOG: ${RMM_LOG:-info}
+      # Serveur MCP (ADR 0018, POST /mcp sur l'écouteur opérateur, routé par Caddy) : lecture du parc par
+      # un agent IA (Claude, ChatGPT…), jetons d'accès OAuth émis par la console. Chaque organisation
+      # reste fermée aux agents IA tant qu'un owner ou un admin ne l'a pas ouverte (« Accès des agents
+      # IA »). COUPÉ par défaut : RMM_MCP_RESOURCE (dans .env) est l'interrupteur unique, qui allume aussi
+      # les exemptions de Caddy (RMM_MCP_PUBLIC_PATHS). Les autres variables, vides, prennent leur défaut
+      # (émetteur = RMM_JWT_ISSUER, toute IP, hôte de RMM_MCP_RESOURCE).
+      RMM_MCP_RESOURCE: ${RMM_MCP_RESOURCE:-}
+      RMM_MCP_ISSUER: ${RMM_MCP_ISSUER:-}
+      RMM_MCP_ALLOWED_CIDRS: ${RMM_MCP_ALLOWED_CIDRS:-}
+      RMM_MCP_ALLOWED_HOSTS: ${RMM_MCP_ALLOWED_HOSTS:-}
       # Métriques Prometheus (E3, GET /metrics) sur l'adresse INTERNE du conteneur : ni `ports:`, ni
       # route Caddy, jamais sur l'écouteur agents ni sur l'écouteur opérateur (§7.6). Un Prometheus
       # rattaché au réseau interne les lit (exemple facultatif : prometheus/prometheus.example.yml).
@@ -160,6 +170,9 @@ services:
       RMM_CONSOLE_ALLOWED_CIDRS: ${RMM_CONSOLE_ALLOWED_CIDRS:+${RMM_CONSOLE_ALLOWED_CIDRS} ${RMM_NETWORK_PREFIX:-172.30.0}.30/32}
       # API Rust à la même origine : Caddy route console.<domaine>/api/v1 vers l'écouteur opérateur.
       NUXT_PUBLIC_RMM_API_BASE: ""
+      # Serveur MCP (ADR 0018) : origines admises des URL de retour à l'inscription d'un client OAuth
+      # (en plus des adresses de bouclage des clients natifs), séparées par des virgules.
+      RMM_MCP_REDIRECT_ORIGINS: ${RMM_MCP_REDIRECT_ORIGINS:-https://claude.ai,https://claude.com,https://chatgpt.com}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-}
       SMTP_USER: ${SMTP_USER:-}
@@ -191,6 +204,9 @@ services:
       RMM_AGENTS_HOST: agents.${RMM_DOMAIN:?RMM_DOMAIN manquant}
       # S14, première application. Liste vide = non restreint (comme la console).
       RMM_PROXY_ALLOWED_IPS: ${RMM_CONSOLE_ALLOWED_CIDRS:-0.0.0.0/0 ::/0}
+      # Serveur MCP servi (RMM_MCP_RESOURCE posé) : /mcp et les points OAuth appelés par les serveurs
+      # des clients MCP échappent à la liste ci-dessus (ADR 0018). MCP coupé : vide, aucune exemption.
+      RMM_MCP_PUBLIC_PATHS: ${RMM_MCP_RESOURCE:+/mcp /.well-known/oauth-protected-resource* /.well-known/oauth-authorization-server* /.well-known/openid-configuration* /api/auth/oauth2/register /api/auth/oauth2/token /api/auth/oauth2/revoke /api/auth/jwks}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       # Certificats ACME (ou autorité interne) et état de Caddy.

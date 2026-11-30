@@ -17,9 +17,9 @@ use std::marker::PhantomData;
 use std::net::{IpAddr, SocketAddr};
 
 use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Request};
-use axum::http::StatusCode;
 use axum::http::header::{AUTHORIZATION, SEC_WEBSOCKET_PROTOCOL, UPGRADE};
 use axum::http::request::Parts;
+use axum::http::{Extensions, HeaderMap, StatusCode};
 use rmm_server_core::ip::client_ip;
 use rmm_server_core::{
     AuditEvent, Capability, GlobalRole, OrgId, OrgRole, OrgScope, Outcome, UserId,
@@ -125,30 +125,51 @@ pub mod need {
         ManagePackages => Some(Capability::ManagePackages);
         InstallPatches => Some(Capability::InstallPatches);
         TransferFiles => Some(Capability::TransferFiles);
+        ManageAiAccess => Some(Capability::ManageAiAccess);
     }
 }
 
 /// Extracteur : requête authentifiée qui a la capacité exigée par `R`.
+///
+/// Les gestionnaires le déstructurent (`Need(ctx, _)`), mais nul ne peut en fabriquer un hors de ce
+/// module : le second champ, [`Checked`], n'a pas de constructeur public. Les seuls chemins sont
+/// l'extracteur et [`Need::checked`], qui exigent tous deux la capacité de `R`.
 #[derive(Debug)]
-pub struct Need<R>(pub Ctx, pub PhantomData<R>);
+pub struct Need<R>(pub Ctx, pub Checked<R>);
+
+/// Preuve que la capacité de `R` a été exigée. Champ privé : ne se construit que dans ce module.
+#[derive(Debug)]
+pub struct Checked<R>(PhantomData<R>);
+
+impl<R: Requirement> Need<R> {
+    /// Exige la capacité de `R` pour un contexte déjà établi (serveur MCP), puis rend le `Need` à
+    /// passer au gestionnaire. Un refus est audité (`authz.denied`), comme dans l'extracteur.
+    pub(crate) async fn checked(ctx: Ctx, state: &ApiState) -> Result<Self, ApiError> {
+        if let Some(capability) = R::CAPABILITY {
+            ctx.require(state, capability).await?;
+        }
+        Ok(Self(ctx, Checked(PhantomData)))
+    }
+}
 
 impl<R: Requirement> FromRequestParts<ApiState> for Need<R> {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &ApiState) -> Result<Self, ApiError> {
         let ctx = authenticate(parts, state).await?;
-        if let Some(capability) = R::CAPABILITY {
-            ctx.require(state, capability).await?;
-        }
-        Ok(Self(ctx, PhantomData))
+        Self::checked(ctx, state).await
     }
 }
 
-async fn authenticate(parts: &Parts, state: &ApiState) -> Result<Ctx, ApiError> {
-    // 1. IP du client. Sans adresse du pair (serveur lancé sans `ConnectInfo`), on refuse : la
-    //    liste d'IP ne peut pas être appliquée.
-    let peer = parts
-        .extensions
+/// IP du client (étape 1 de la chaîne) : l'adresse du pair, ou `X-Forwarded-For` derrière un proxy
+/// déclaré de confiance. Sans adresse du pair (serveur lancé sans `ConnectInfo`), la requête est
+/// refusée : la liste d'IP ne peut pas être appliquée. Partagée avec le serveur MCP.
+pub(crate) fn request_ip(
+    extensions: &Extensions,
+    headers: &HeaderMap,
+    state: &ApiState,
+) -> Result<IpAddr, ApiError> {
+    let peer = extensions
         .get::<ConnectInfo<SocketAddr>>()
         .map(|ConnectInfo(addr)| addr.ip())
         .ok_or_else(|| {
@@ -157,20 +178,45 @@ async fn authenticate(parts: &Parts, state: &ApiState) -> Result<Ctx, ApiError> 
             );
             ApiError::internal()
         })?;
-    let forwarded: Vec<&str> = parts
-        .headers
+    let forwarded: Vec<&str> = headers
         .get_all("x-forwarded-for")
         .iter()
         .map(|value| value.to_str())
         .collect::<Result<_, _>>()
         .map_err(|_| ApiError::invalid("en-tête X-Forwarded-For illisible"))?;
-    let ip = client_ip(peer, &forwarded, state.trusted_proxies())
-        .map_err(|_| ApiError::invalid("en-tête X-Forwarded-For illisible"))?;
+    client_ip(peer, &forwarded, state.trusted_proxies())
+        .map_err(|_| ApiError::invalid("en-tête X-Forwarded-For illisible"))
+}
+
+/// Portée d'un membre (étapes 3 et 4 de la chaîne), à partir de revendications **déjà vérifiées** :
+/// rôle connu (403 `unknown_role` sinon), identifiants valides. Partagée avec le serveur MCP.
+pub(crate) fn member_scope(
+    org_id: &str,
+    user_id: &str,
+    org_role: &str,
+    ip: IpAddr,
+) -> Result<(OrgScope, OrgRole), ApiError> {
+    let role = OrgRole::from_better_auth(org_role).map_err(|_| {
+        ApiError::new(
+            StatusCode::FORBIDDEN,
+            "unknown_role",
+            "rôle d'organisation inconnu",
+        )
+    })?;
+    let org_id = OrgId::new(org_id).map_err(|_| ApiError::unauthenticated())?;
+    let user = UserId::new(user_id).map_err(|_| ApiError::unauthenticated())?;
+    let scope = OrgScope::from_verified_claims(org_id, user, role).with_source_ip(ip);
+    Ok((scope, role))
+}
+
+async fn authenticate(parts: &Parts, state: &ApiState) -> Result<Ctx, ApiError> {
+    // 1. IP du client.
+    let ip = request_ip(&parts.extensions, &parts.headers, state)?;
 
     // 2. Jeton.
     let token = bearer_token(parts).ok_or_else(ApiError::unauthenticated)?;
     let claims = state.verifier().verify(&token).await.map_err(|error| {
-        tracing::debug!(%error, "jeton refusé");
+        tracing::debug!(reason = error.kind(), "jeton refusé");
         ApiError::unauthenticated()
     })?;
 
@@ -182,18 +228,9 @@ async fn authenticate(parts: &Parts, state: &ApiState) -> Result<Ctx, ApiError> 
             "aucune organisation active : choisissez une organisation",
         )
     })?;
-    let role = OrgRole::from_better_auth(&org.org_role).map_err(|_| {
-        ApiError::new(
-            StatusCode::FORBIDDEN,
-            "unknown_role",
-            "rôle d'organisation inconnu",
-        )
-    })?;
-    let org_id = OrgId::new(org.org_id.as_str()).map_err(|_| ApiError::unauthenticated())?;
-    let user = UserId::new(org.user_id).map_err(|_| ApiError::unauthenticated())?;
 
     // 4. Portée.
-    let scope = OrgScope::from_verified_claims(org_id, user, role).with_source_ip(ip);
+    let (scope, role) = member_scope(org.org_id.as_str(), &org.user_id, &org.org_role, ip)?;
 
     // 5. Liste d'IP de l'organisation (S14).
     if !state.db().check_operator_ip(&scope, ip).await?.permits() {
@@ -227,16 +264,8 @@ pub const BEARER_SUBPROTOCOL_PREFIX: &str = "rmm.bearer.";
 /// `Authorization` sur un WebSocket). Le jeton n'est jamais lu dans l'URL : elle finit dans les
 /// journaux des proxys.
 fn bearer_token(parts: &Parts) -> Option<String> {
-    let non_empty = |token: &str| {
-        let token = token.trim();
-        (!token.is_empty()).then(|| token.to_owned())
-    };
-    if let Some(value) = parts.headers.get(AUTHORIZATION) {
-        return value
-            .to_str()
-            .ok()
-            .and_then(|value| value.strip_prefix("Bearer "))
-            .and_then(non_empty);
+    if parts.headers.contains_key(AUTHORIZATION) {
+        return authorization_bearer(&parts.headers);
     }
     let upgrade = parts
         .headers
@@ -253,6 +282,21 @@ fn bearer_token(parts: &Parts) -> Option<String> {
         .filter_map(|value| value.to_str().ok())
         .flat_map(|value| value.split(','))
         .find_map(|protocol| protocol.trim().strip_prefix(BEARER_SUBPROTOCOL_PREFIX))
+        .and_then(non_empty)
+}
+
+fn non_empty(token: &str) -> Option<String> {
+    let token = token.trim();
+    (!token.is_empty()).then(|| token.to_owned())
+}
+
+/// Jeton de l'en-tête `Authorization: Bearer` seul (le serveur MCP n'en accepte pas d'autre).
+pub(crate) fn authorization_bearer(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get(AUTHORIZATION)?
+        .to_str()
+        .ok()
+        .and_then(|value| value.strip_prefix("Bearer "))
         .and_then(non_empty)
 }
 

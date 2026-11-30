@@ -130,6 +130,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** L'organisation est-elle ouverte aux agents IA (serveur MCP) ? */
+        get: operations["get_ai_access"];
+        /**
+         * Ouvre ou ferme l'organisation aux agents IA (audité). Fermée, elle n'est plus lisible par le
+         *     serveur MCP dès l'appel suivant, quels que soient les jetons déjà émis.
+         */
+        put: operations["set_ai_access"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit": {
         parameters: {
             query?: never;
@@ -1196,6 +1217,13 @@ export interface components {
         AgentReleaseListDto: {
             items: components["schemas"]["AgentReleaseDto"][];
         };
+        /**
+         * @description Accès des agents IA (serveur MCP) à l'organisation : désactivé par défaut. Corps de `PUT` et
+         *     réponse de `GET /ai-access`.
+         */
+        AiAccessDto: {
+            enabled: boolean;
+        };
         /** @enum {string} */
         ArchDto: "x86_64" | "aarch64";
         /** @description Entrée du journal d'audit. */
@@ -1335,7 +1363,7 @@ export interface components {
          *     serveur décide seul.
          * @enum {string}
          */
-        CapabilityDto: "view_machines" | "manage_machines" | "run_commands" | "open_terminal" | "read_event_logs" | "read_security_log" | "remote_control" | "manage_packages" | "install_patches" | "transfer_files" | "manage_scripts" | "manage_enrollment" | "manage_ip_allowlist" | "view_audit" | "manage_members" | "manage_billing";
+        CapabilityDto: "view_machines" | "manage_machines" | "run_commands" | "open_terminal" | "read_event_logs" | "read_security_log" | "remote_control" | "manage_packages" | "install_patches" | "transfer_files" | "manage_scripts" | "manage_enrollment" | "manage_ip_allowlist" | "view_audit" | "manage_members" | "manage_billing" | "manage_ai_access";
         /**
          * @description Consentement de l'utilisateur du poste avant une prise en main (S9).
          * @enum {string}
@@ -2813,6 +2841,72 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_ai_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAccessDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_ai_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiAccessDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAccessDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

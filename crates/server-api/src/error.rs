@@ -46,6 +46,11 @@ impl ApiError {
         self.code
     }
 
+    /// Explication lisible, sans donnée interne.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
     pub fn unauthenticated() -> Self {
         Self::new(
             StatusCode::UNAUTHORIZED,

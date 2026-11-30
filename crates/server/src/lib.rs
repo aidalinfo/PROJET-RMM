@@ -7,7 +7,9 @@
 //! - **Écouteur opérateur** (`RMM_OPERATOR_LISTEN`) : sondes de vivacité et de disponibilité (E5),
 //!   et l'API de la console sous `/api/v1` ([`operator_router`]), **jambe spectateur du relais
 //!   comprise** (terminal interactif). Placé derrière le proxy inverse qui applique la liste d'IP
-//!   (S14) ; l'API l'applique une seconde fois. Il n'expose aucun point d'entrée agent.
+//!   (S14) ; l'API l'applique une seconde fois. Il n'expose aucun point d'entrée agent. Le serveur
+//!   MCP (`POST /mcp`, ADR 0018) y est aussi servi quand `RMM_MCP_RESOURCE` est posé, hors listes
+//!   d'IP (décision du commanditaire).
 //! - **Écouteur des métriques** (`RMM_METRICS_LISTEN`, désactivé par défaut) : `GET /metrics` au
 //!   format Prometheus (E3), seul, sur une adresse interne ([`telemetry`]). Ni l'écouteur agents ni
 //!   l'écouteur opérateur ne servent les métriques.
@@ -35,7 +37,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
-use rmm_server_api::{ApiConfig, ApiState, PackageRepository};
+use rmm_server_api::{ApiConfig, ApiState, McpConfig, PackageRepository};
 use rmm_server_auth::{HttpJwksFetcher, JwksVerifier, VerifierConfig};
 use rmm_server_core::Database;
 use rmm_server_core::store::PackageStore;
@@ -71,6 +73,8 @@ pub enum RunError {
     OperatorTask,
     #[error("JWKS de la console : {0}")]
     Jwks(#[from] rmm_server_auth::AuthError),
+    #[error("serveur MCP : {0}")]
+    Mcp(#[from] rmm_server_api::McpSetupError),
     #[error("relais : {0}")]
     Relay(#[from] rmm_server_relay::ConfigError),
     #[error("dépôt des paquets ({path}) : {source}")]
@@ -95,12 +99,18 @@ pub enum RunError {
 /// À servir par [`operator::serve`] (ou `into_make_service_with_connect_info::<SocketAddr>()`) :
 /// l'API lit l'adresse du pair pour appliquer la liste d'IP de l'organisation (S14) et refuse toute
 /// requête sans elle.
-pub fn operator_router(probes: &Probes, api: Option<ApiState>) -> Router {
+///
+/// `mcp` : routeur du serveur MCP ([`rmm_server_api::mcp_router`], `POST /mcp`), s'il est configuré.
+pub fn operator_router(probes: &Probes, api: Option<ApiState>, mcp: Option<Router>) -> Router {
     let router = match api {
         Some(state) => probes
             .router()
             .nest("/api/v1", rmm_server_api::router(state)),
         None => probes.router(),
+    };
+    let router = match mcp {
+        Some(mcp) => router.merge(mcp),
+        None => router,
     };
     let request_timeout = operator::OperatorLimits::default().request_timeout;
     operator::with_request_timeout(router, request_timeout)
@@ -145,6 +155,7 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
             source,
         })?;
 
+    let mut mcp = None;
     let api = match &config.api {
         Some(settings) => {
             let fetcher = HttpJwksFetcher::new(
@@ -162,21 +173,47 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
                 ..ApiConfig::default()
             };
             tracing::info!("API de la console montée sous /api/v1");
-            Some(
-                ApiState::new(
-                    db.clone(),
-                    Arc::new(verifier),
-                    gateway.hub(),
-                    config.core.trusted_proxies.clone(),
-                    api_config,
-                )
-                .with_relay(relay.clone())
-                .with_packages(PackageRepository {
-                    store: store.clone(),
-                    max_file_bytes: config.packages.max_file_bytes,
-                    quota_bytes: config.packages.quota_bytes,
-                }),
+            let state = ApiState::new(
+                db.clone(),
+                Arc::new(verifier),
+                gateway.hub(),
+                config.core.trusted_proxies.clone(),
+                api_config,
             )
+            .with_relay(relay.clone())
+            .with_packages(PackageRepository {
+                store: store.clone(),
+                max_file_bytes: config.packages.max_file_bytes,
+                quota_bytes: config.packages.quota_bytes,
+            });
+            if let Some(mcp_settings) = &settings.mcp {
+                // Second vérificateur sur le même JWKS : émetteur OAuth, audience = ressource MCP.
+                let fetcher = HttpJwksFetcher::new(
+                    &settings.jwks_url,
+                    Duration::from_secs(10),
+                    settings.jwks_allow_http,
+                )?;
+                let verifier = JwksVerifier::new(
+                    fetcher,
+                    VerifierConfig::new(&mcp_settings.issuer, &mcp_settings.resource),
+                );
+                mcp = Some(rmm_server_api::mcp_router(
+                    state.clone(),
+                    McpConfig {
+                        resource: mcp_settings.resource.clone(),
+                        metadata_url: mcp_settings.metadata_url.clone(),
+                        verifier: Arc::new(verifier),
+                        allowed_cidrs: mcp_settings.allowed_cidrs.clone(),
+                        allowed_hosts: mcp_settings.allowed_hosts.clone(),
+                    },
+                )?);
+                tracing::info!(
+                    resource = %mcp_settings.resource,
+                    restricted = !mcp_settings.allowed_cidrs.is_empty(),
+                    "serveur MCP monté sous /mcp"
+                );
+            }
+            Some(state)
         }
         None => {
             tracing::warn!("RMM_CONSOLE_API_DISABLED=true : API de la console non montée");
@@ -240,7 +277,7 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
     });
 
     let probes = Probes::new(db);
-    let router = operator_router(&probes, api);
+    let router = operator_router(&probes, api, mcp);
     let operator = tokio::spawn(operator::serve(
         operator_listener,
         router,

@@ -33,6 +33,8 @@ Le cahier des charges est en **version 0.3, brouillon pour relecture**. Le monor
 - [`docs/CDC.md`](docs/CDC.md) — cahier des charges complet
 - [`docs/CDC.pdf`](docs/CDC.pdf) — même contenu
 - [`maquette/`](maquette/) — maquette de la console, qui fait foi pour l'interface
+- [`docs/console/mcp.md`](docs/console/mcp.md) — brancher un agent IA (Claude, ChatGPT) sur le parc, en
+  lecture seule, par le serveur MCP (ADR 0018)
 
 Avant tout engagement, voir la **section 15 du CDC** : 30 points à confirmer, dont 3 bloquants
 pour le jalon 0 (`EvtQuery` dans le crate `windows`, forme du jeton Better Auth, maturité de

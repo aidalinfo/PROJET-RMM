@@ -533,6 +533,86 @@
         }
       }
     },
+    "/ai-access": {
+      "get": {
+        "tags": [
+          "accès des agents IA"
+        ],
+        "summary": "L'organisation est-elle ouverte aux agents IA (serveur MCP) ?",
+        "operationId": "get_ai_access",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiAccessDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "accès des agents IA"
+        ],
+        "summary": "Ouvre ou ferme l'organisation aux agents IA (audité). Fermée, elle n'est plus lisible par le\nserveur MCP dès l'appel suivant, quels que soient les jetons déjà émis.",
+        "operationId": "set_ai_access",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiAccessDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiAccessDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/audit": {
       "get": {
         "tags": [
@@ -5103,6 +5183,18 @@
           }
         }
       },
+      "AiAccessDto": {
+        "type": "object",
+        "description": "Accès des agents IA (serveur MCP) à l'organisation : désactivé par défaut. Corps de `PUT` et\nréponse de `GET /ai-access`.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "ArchDto": {
         "type": "string",
         "enum": [
@@ -5525,7 +5617,8 @@
           "manage_ip_allowlist",
           "view_audit",
           "manage_members",
-          "manage_billing"
+          "manage_billing",
+          "manage_ai_access"
         ]
       },
       "ConsentModeDto": {

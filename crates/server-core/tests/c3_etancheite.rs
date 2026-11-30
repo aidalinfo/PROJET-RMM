@@ -47,7 +47,7 @@ use time::{Duration, OffsetDateTime};
 
 /// Tables couvertes par le test C3. Le méta-test exige que ce soit exactement les tables du schéma
 /// `rmm` qui portent `organization_id`.
-const C3_TABLES: [&str; 19] = [
+const C3_TABLES: [&str; 20] = [
     "agent_update_campaigns",
     "agent_update_targets",
     "audit_log",
@@ -64,6 +64,7 @@ const C3_TABLES: [&str; 19] = [
     "machine_software",
     "machines",
     "maintenance_windows",
+    "org_ai_access",
     "package_versions",
     "packages",
     "scripts",
@@ -546,6 +547,18 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
     assert!(results.items[0].stdout.is_empty());
     assert_eq!(results.items[0].status, ResultStatus::Pending);
     assert!(results.items[0].failure_reason.is_none());
+
+    // --- org_ai_access : le réglage de B ne se lit ni ne s'écrit avec la portée de A.
+    db.set_ai_access(&b, true).await.expect("accès IA de B");
+    assert!(
+        !db.ai_access(&a).await.expect("accès IA de A"),
+        "A lit le réglage d'accès des agents IA de B"
+    );
+    db.set_ai_access(&a, true).await.expect("accès IA de A");
+    db.set_ai_access(&a, false).await.expect("accès IA de A");
+    assert!(db.ai_access(&b).await.expect("accès IA de B"));
+    assert!(!db.ai_access(&a).await.expect("accès IA de A"));
+    covered.insert("org_ai_access");
 
     // Un utilisateur de A, quel que soit son rôle, n'a pas plus d'accès : le cloisonnement ne dépend
     // pas des droits.

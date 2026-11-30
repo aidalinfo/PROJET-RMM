@@ -40,10 +40,12 @@ pub enum Capability {
     ManageMembers,
     /// Gérer l'abonnement (lot 12).
     ManageBilling,
+    /// Ouvrir ou fermer l'organisation aux agents IA (serveur MCP, ADR 0018).
+    ManageAiAccess,
 }
 
 impl Capability {
-    pub const ALL: [Capability; 16] = [
+    pub const ALL: [Capability; 17] = [
         Self::ViewMachines,
         Self::ManageMachines,
         Self::RunCommands,
@@ -60,6 +62,7 @@ impl Capability {
         Self::ViewAudit,
         Self::ManageMembers,
         Self::ManageBilling,
+        Self::ManageAiAccess,
     ];
 }
 
@@ -78,33 +81,32 @@ pub enum Decision {
 #[allow(clippy::match_like_matches_macro)]
 pub fn decide(role: OrgRole, capability: Capability) -> Decision {
     use Capability::*;
-    let allowed =
-        match role {
-            OrgRole::Owner => true,
-            OrgRole::Admin => match capability {
-                ManageBilling => false,
-                ViewMachines | ManageMachines | RunCommands | OpenTerminal | ReadEventLogs
-                | ReadSecurityLog | RemoteControl | ManagePackages | InstallPatches
-                | TransferFiles | ManageScripts | ManageEnrollment | ManageIpAllowlist
-                | ViewAudit | ManageMembers => true,
-            },
-            // Moindre privilège (S10) : ni les droits, ni la liste d'IP, ni l'audit, ni le journal
-            // Security, ni la structure du parc.
-            OrgRole::Technician => match capability {
-                ViewMachines | RunCommands | OpenTerminal | ReadEventLogs | RemoteControl
-                | ManagePackages | InstallPatches | TransferFiles | ManageScripts
-                | ManageEnrollment => true,
-                ManageMachines | ReadSecurityLog | ManageIpAllowlist | ViewAudit
-                | ManageMembers | ManageBilling => false,
-            },
-            OrgRole::Viewer => match capability {
-                ViewMachines | ReadEventLogs => true,
-                ManageMachines | RunCommands | OpenTerminal | ReadSecurityLog | RemoteControl
-                | ManagePackages | InstallPatches | TransferFiles | ManageScripts
-                | ManageEnrollment | ManageIpAllowlist | ViewAudit | ManageMembers
-                | ManageBilling => false,
-            },
-        };
+    let allowed = match role {
+        OrgRole::Owner => true,
+        OrgRole::Admin => match capability {
+            ManageBilling => false,
+            ViewMachines | ManageMachines | RunCommands | OpenTerminal | ReadEventLogs
+            | ReadSecurityLog | RemoteControl | ManagePackages | InstallPatches | TransferFiles
+            | ManageScripts | ManageEnrollment | ManageIpAllowlist | ViewAudit | ManageMembers
+            | ManageAiAccess => true,
+        },
+        // Moindre privilège (S10) : ni les droits, ni la liste d'IP, ni l'audit, ni le journal
+        // Security, ni la structure du parc.
+        OrgRole::Technician => match capability {
+            ViewMachines | RunCommands | OpenTerminal | ReadEventLogs | RemoteControl
+            | ManagePackages | InstallPatches | TransferFiles | ManageScripts
+            | ManageEnrollment => true,
+            ManageMachines | ReadSecurityLog | ManageIpAllowlist | ViewAudit | ManageMembers
+            | ManageBilling | ManageAiAccess => false,
+        },
+        OrgRole::Viewer => match capability {
+            ViewMachines | ReadEventLogs => true,
+            ManageMachines | RunCommands | OpenTerminal | ReadSecurityLog | RemoteControl
+            | ManagePackages | InstallPatches | TransferFiles | ManageScripts
+            | ManageEnrollment | ManageIpAllowlist | ViewAudit | ManageMembers | ManageBilling
+            | ManageAiAccess => false,
+        },
+    };
     if allowed {
         Decision::Allow
     } else {
@@ -120,7 +122,7 @@ mod tests {
     const N: bool = false;
 
     /// Table attendue, écrite en clair. Colonnes : owner, admin, technician, viewer.
-    const EXPECTED: [(Capability, [bool; 4]); 16] = [
+    const EXPECTED: [(Capability, [bool; 4]); 17] = [
         (Capability::ViewMachines, [O, O, O, O]),
         (Capability::ManageMachines, [O, O, N, N]),
         (Capability::RunCommands, [O, O, O, N]),
@@ -137,6 +139,7 @@ mod tests {
         (Capability::ViewAudit, [O, O, N, N]),
         (Capability::ManageMembers, [O, O, N, N]),
         (Capability::ManageBilling, [O, N, N, N]),
+        (Capability::ManageAiAccess, [O, O, N, N]),
     ];
 
     const ROLES: [OrgRole; 4] = [

@@ -18,6 +18,10 @@
 //! | `RMM_CONSOLE_API_DISABLED` | `false` | `true` : API de la console volontairement non montée (instance sans console) ; exclut `RMM_CONSOLE_JWKS_URL` |
 //! | `RMM_JWT_ISSUER` | obligatoire avec le JWKS | `iss` attendu, égal au `jwt.issuer` de la console |
 //! | `RMM_JWT_AUDIENCE` | `rmm-server` | `aud` attendu, égal au `jwt.audience` de la console |
+//! | `RMM_MCP_RESOURCE` | vide (serveur MCP non monté) | URL publique du serveur MCP (`https://console.<domaine>/mcp`, ADR 0018) : audience des jetons d'accès OAuth émis par la console. Posée, `POST /mcp` est servi par l'écouteur opérateur |
+//! | `RMM_MCP_ISSUER` | `RMM_JWT_ISSUER` | `iss` attendu des jetons d'accès MCP (émetteur OAuth de la console) |
+//! | `RMM_MCP_ALLOWED_CIDRS` | vide (toute IP) | plages admises sur `/mcp`, séparées par des virgules ou des espaces. Ni la liste d'IP de l'instance ni celle des organisations ne s'appliquent au MCP (claude.ai et ChatGPT appellent depuis les serveurs de leur éditeur) |
+//! | `RMM_MCP_ALLOWED_HOSTS` | hôte de `RMM_MCP_RESOURCE` | en-têtes `Host` admis sur `/mcp` (protection contre le rebinding DNS), séparés par des virgules |
 //! | `RMM_AGENT_PUBLIC_URL` | vide | URL du plan agent donnée à l'installation (ex. `wss://agents.exemple.fr`) |
 //! | `RMM_RELAY_PUBLIC_URL` | `/relay` | URL de la jambe agent du relais donnée aux agents. Par défaut le chemin `/relay`, que l'agent résout contre l'adresse de son canal de contrôle : la jambe agent passe par l'écouteur agents (`RMM_AGENT_LISTEN`), comme tout le plan agent. Une URL `wss://…` absolue ne sert que si le plan agent est publié sous un autre nom |
 //! | `RMM_RELAY_MAX_SESSIONS_PER_ORG` | `32` | sessions du relais (terminal, bureau, fichiers) ouvertes en même temps par une organisation, au plus (1 à 256, plafond global du relais) : au-delà, `503 relay_busy` |
@@ -36,6 +40,7 @@ use std::time::Duration;
 
 use rmm_server_auth::{JWKS_ALLOW_PUBLIC_HTTP_ENV, check_jwks_url};
 use rmm_server_core::ServerConfig;
+use rmm_server_core::ip::{IpNet, parse_cidr};
 use rmm_server_gateway::{GatewayConfig, IdentityFiles};
 use rmm_server_tasks::SchedulerConfig;
 
@@ -100,6 +105,126 @@ pub struct ApiSettings {
     pub issuer: String,
     pub audience: String,
     pub agent_public_url: Option<String>,
+    /// Serveur MCP (ADR 0018) ; absent sans `RMM_MCP_RESOURCE`.
+    pub mcp: Option<McpSettings>,
+}
+
+/// Réglages du serveur MCP (ADR 0018).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct McpSettings {
+    /// URL publique de la ressource, audience des jetons d'accès (`https://console.<domaine>/mcp`).
+    pub resource: String,
+    /// Émetteur attendu des jetons d'accès.
+    pub issuer: String,
+    /// Document de la ressource protégée (RFC 9728) : origine de la ressource, puis
+    /// `/.well-known/oauth-protected-resource`, puis son chemin.
+    pub metadata_url: String,
+    /// Plages admises sur `/mcp` ; vide : toute IP.
+    pub allowed_cidrs: Vec<IpNet>,
+    /// En-têtes `Host` admis.
+    pub allowed_hosts: Vec<String>,
+}
+
+/// Origine (`https://hôte[:port]`), autorité et chemin d'une URL de ressource MCP.
+fn split_resource(url: &str) -> Option<(&str, &str, &str)> {
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))?;
+    let scheme_len = url.len() - rest.len();
+    let slash = rest.find('/')?;
+    let (authority, path) = rest.split_at(slash);
+    let valid_authority = !authority.is_empty()
+        && !authority.contains('@')
+        && authority
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '[' | ']'));
+    let valid_path = path.len() > 1
+        && !path.ends_with('/')
+        && !path.contains(['?', '#', '"', ' ', '\\'])
+        && path.is_ascii();
+    (valid_authority && valid_path).then(|| (&url[..scheme_len + slash], authority, path))
+}
+
+/// Hôte d'une autorité `hôte[:port]` ou `[ipv6][:port]`.
+fn authority_host(authority: &str) -> &str {
+    if let Some(end) = authority.find(']') {
+        return &authority[..=end];
+    }
+    authority.split(':').next().unwrap_or(authority)
+}
+
+/// Réglages du serveur MCP. Sans `RMM_MCP_RESOURCE`, il n'est pas monté ; ses autres variables
+/// sont alors refusées (configuration contradictoire).
+fn mcp_from_lookup(
+    lookup: &impl Fn(&str) -> Option<String>,
+    api_issuer: &str,
+) -> Result<Option<McpSettings>, AppConfigError> {
+    let Some(resource) = value(lookup, "RMM_MCP_RESOURCE") else {
+        for name in [
+            "RMM_MCP_ISSUER",
+            "RMM_MCP_ALLOWED_CIDRS",
+            "RMM_MCP_ALLOWED_HOSTS",
+        ] {
+            if value(lookup, name).is_some() {
+                return Err(AppConfigError::Invalid {
+                    name: "RMM_MCP_RESOURCE",
+                    reason: format!("obligatoire avec {name}"),
+                });
+            }
+        }
+        return Ok(None);
+    };
+    let invalid_resource = || AppConfigError::Invalid {
+        name: "RMM_MCP_RESOURCE",
+        reason: "URL https:// avec un chemin attendue (ex. https://console.exemple.fr/mcp) ; \
+                 http:// seulement vers localhost"
+            .into(),
+    };
+    let (origin, authority, path) = split_resource(&resource).ok_or_else(invalid_resource)?;
+    let host = authority_host(authority);
+    let loopback = matches!(host, "localhost" | "127.0.0.1" | "[::1]");
+    if resource.starts_with("http://") && !loopback {
+        return Err(invalid_resource());
+    }
+    let metadata_url = format!("{origin}/.well-known/oauth-protected-resource{path}");
+    let allowed_cidrs = value(lookup, "RMM_MCP_ALLOWED_CIDRS")
+        .map(|list| {
+            list.split([',', ' '])
+                .map(str::trim)
+                .filter(|cidr| !cidr.is_empty())
+                .map(|cidr| {
+                    parse_cidr(cidr).map_err(|error| AppConfigError::Invalid {
+                        name: "RMM_MCP_ALLOWED_CIDRS",
+                        reason: error.to_string(),
+                    })
+                })
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .transpose()?
+        .unwrap_or_default();
+    let allowed_hosts: Vec<String> = match value(lookup, "RMM_MCP_ALLOWED_HOSTS") {
+        Some(list) => list
+            .split(',')
+            .map(str::trim)
+            .filter(|host| !host.is_empty())
+            .map(str::to_owned)
+            .collect(),
+        None => vec![authority.to_owned()],
+    };
+    if allowed_hosts.is_empty() {
+        return Err(AppConfigError::Invalid {
+            name: "RMM_MCP_ALLOWED_HOSTS",
+            reason: "au moins un hôte attendu".into(),
+        });
+    }
+    let issuer = value(lookup, "RMM_MCP_ISSUER").unwrap_or_else(|| api_issuer.to_owned());
+    Ok(Some(McpSettings {
+        resource,
+        issuer,
+        metadata_url,
+        allowed_cidrs,
+        allowed_hosts,
+    }))
 }
 
 /// Motif du refus de démarrer sans JWKS : il dit quoi faire.
@@ -160,12 +285,14 @@ fn api_from_lookup(
         name: "RMM_JWT_ISSUER",
         reason: "obligatoire avec RMM_CONSOLE_JWKS_URL".into(),
     })?;
+    let mcp = mcp_from_lookup(lookup, &issuer)?;
     Ok(Some(ApiSettings {
         jwks_url,
         jwks_allow_http,
         issuer,
         audience: value(lookup, "RMM_JWT_AUDIENCE").unwrap_or_else(|| "rmm-server".to_owned()),
         agent_public_url: value(lookup, "RMM_AGENT_PUBLIC_URL"),
+        mcp,
     }))
 }
 
@@ -600,6 +727,110 @@ mod tests {
             ("RMM_JWT_ISSUER", "https://console.example"),
         ]);
         assert!(bad_url.is_err());
+    }
+
+    fn mcp_config(vars: &[(&str, &str)]) -> Result<Option<McpSettings>, AppConfigError> {
+        let mut all = vec![
+            ("DATABASE_URL", URL),
+            ("RMM_CONSOLE_JWKS_URL", "http://console:3000/api/auth/jwks"),
+            ("RMM_JWT_ISSUER", "https://console.example"),
+        ];
+        all.extend_from_slice(vars);
+        config(&all).map(|cfg| cfg.api.and_then(|api| api.mcp))
+    }
+
+    #[test]
+    fn sans_ressource_le_serveur_mcp_n_est_pas_monte() {
+        assert_eq!(mcp_config(&[]).expect("config"), None);
+        let contradictory = mcp_config(&[("RMM_MCP_ALLOWED_CIDRS", "10.0.0.0/8")]);
+        assert!(
+            matches!(
+                contradictory,
+                Err(AppConfigError::Invalid {
+                    name: "RMM_MCP_RESOURCE",
+                    ..
+                })
+            ),
+            "{contradictory:?}"
+        );
+    }
+
+    #[test]
+    fn le_serveur_mcp_se_configure() {
+        let mcp = mcp_config(&[("RMM_MCP_RESOURCE", "https://console.example/mcp")])
+            .expect("config")
+            .expect("MCP");
+        assert_eq!(mcp.resource, "https://console.example/mcp");
+        assert_eq!(mcp.issuer, "https://console.example");
+        assert_eq!(
+            mcp.metadata_url,
+            "https://console.example/.well-known/oauth-protected-resource/mcp"
+        );
+        assert!(mcp.allowed_cidrs.is_empty());
+        assert_eq!(mcp.allowed_hosts, ["console.example"]);
+
+        let mcp = mcp_config(&[
+            ("RMM_MCP_RESOURCE", "https://console.example:8443/mcp"),
+            ("RMM_MCP_ISSUER", "https://console.example/api/auth"),
+            ("RMM_MCP_ALLOWED_CIDRS", "160.79.104.0/23, 2600:1f00::/24"),
+            ("RMM_MCP_ALLOWED_HOSTS", "console.example, rmm.example"),
+        ])
+        .expect("config")
+        .expect("MCP");
+        assert_eq!(mcp.issuer, "https://console.example/api/auth");
+        assert_eq!(
+            mcp.metadata_url,
+            "https://console.example:8443/.well-known/oauth-protected-resource/mcp"
+        );
+        assert_eq!(mcp.allowed_cidrs.len(), 2);
+        assert_eq!(mcp.allowed_hosts, ["console.example", "rmm.example"]);
+
+        let local = mcp_config(&[("RMM_MCP_RESOURCE", "http://localhost:3000/mcp")])
+            .expect("config")
+            .expect("MCP");
+        assert_eq!(local.allowed_hosts, ["localhost:3000"]);
+    }
+
+    #[test]
+    fn une_configuration_mcp_invalide_refuse_le_demarrage() {
+        for (name, vars) in [
+            (
+                "RMM_MCP_ALLOWED_CIDRS",
+                vec![
+                    ("RMM_MCP_RESOURCE", "https://console.example/mcp"),
+                    ("RMM_MCP_ALLOWED_CIDRS", "10.0.0.1/8"),
+                ],
+            ),
+            (
+                "RMM_MCP_ALLOWED_CIDRS",
+                vec![
+                    ("RMM_MCP_RESOURCE", "https://console.example/mcp"),
+                    ("RMM_MCP_ALLOWED_CIDRS", "pas-une-plage"),
+                ],
+            ),
+            (
+                "RMM_MCP_RESOURCE",
+                vec![("RMM_MCP_RESOURCE", "http://console.example/mcp")],
+            ),
+            (
+                "RMM_MCP_RESOURCE",
+                vec![("RMM_MCP_RESOURCE", "https://console.example")],
+            ),
+            (
+                "RMM_MCP_RESOURCE",
+                vec![("RMM_MCP_RESOURCE", "https://console.example/mcp?x=1")],
+            ),
+            (
+                "RMM_MCP_RESOURCE",
+                vec![("RMM_MCP_RESOURCE", "console.example/mcp")],
+            ),
+        ] {
+            let result = mcp_config(&vars);
+            assert!(
+                matches!(&result, Err(AppConfigError::Invalid { name: n, .. }) if *n == name),
+                "{vars:?} : {result:?}"
+            );
+        }
     }
 
     #[test]

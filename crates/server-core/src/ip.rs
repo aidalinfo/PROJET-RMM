@@ -21,7 +21,7 @@
 use std::net::IpAddr;
 use std::str::FromStr;
 
-use ipnet::IpNet;
+pub use ipnet::IpNet;
 use time::OffsetDateTime;
 
 /// Proxys inverses déclarés de confiance (configuration `RMM_TRUSTED_PROXIES`).

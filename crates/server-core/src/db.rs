@@ -107,11 +107,13 @@ impl Database {
         versions
     }
 
-    /// Tables du schéma `rmm` qui portent une colonne `organization_id` (méta-test C3).
+    /// Tables du schéma `rmm` qui portent une colonne d'organisation (méta-test C3) :
+    /// `organization_id`, ou `org_id` pour `org_ai_access`, dont le nom de colonne est fixé par le
+    /// contrat avec la console (migration 0015).
     pub async fn organization_scoped_tables(&self) -> Result<Vec<String>> {
         let tables = sqlx::query_scalar(
-            "SELECT table_name::text FROM information_schema.columns \
-             WHERE table_schema = $1 AND column_name = 'organization_id' ORDER BY 1",
+            "SELECT DISTINCT table_name::text FROM information_schema.columns \
+             WHERE table_schema = $1 AND column_name IN ('organization_id', 'org_id') ORDER BY 1",
         )
         .bind(SCHEMA)
         .fetch_all(&self.pool)
