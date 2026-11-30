@@ -1,7 +1,8 @@
 {
   "app": {
     "name": "RMM",
-    "tagline": "Administration du parc"
+    "tagline": "Administration du parc",
+    "version": "Version {version}"
   },
   "common": {
     "back": "Retour",
@@ -80,7 +81,6 @@
     }
   },
   "auth": {
-    "version": "Version {version}",
     "hero": {
       "status": "{host} · Console d’administration du parc",
       "title": "Tous vos postes et serveurs, à distance.",

@@ -1,7 +1,8 @@
 {
   "app": {
     "name": "RMM",
-    "tagline": "Fleet administration"
+    "tagline": "Fleet administration",
+    "version": "Version {version}"
   },
   "common": {
     "back": "Back",
@@ -80,7 +81,6 @@
     }
   },
   "auth": {
-    "version": "Version {version}",
     "hero": {
       "status": "{host} · Fleet administration console",
       "title": "All your workstations and servers, remotely.",

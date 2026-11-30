@@ -79,6 +79,9 @@ const languageItems = computed(() =>
   })),
 )
 
+// Version de la console (package.json), affichée sous le profil pour savoir d'un coup d'œil ce qui tourne.
+const version = useRuntimeConfig().public.appVersion
+
 useHead({ titleTemplate: (title) => (title ? `${title} · ${t('app.name')}` : t('app.name')) })
 </script>
 
@@ -99,6 +102,7 @@ useHead({ titleTemplate: (title) => (title ? `${title} · ${t('app.name')}` : t(
           <RmmIcon name="logout" :size="19" />
         </button>
       </div>
+      <div class="-mt-4 px-2 font-mono text-[11px] text-(--side-text-2)" data-test="app-version">{{ $t('app.version', { version }) }}</div>
     </aside>
 
     <main class="flex-1 min-w-0 flex flex-col">

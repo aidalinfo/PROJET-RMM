@@ -15,7 +15,7 @@ const version = useRuntimeConfig().public.appVersion
       </div>
       <div class="flex justify-between text-xs text-(--text-3)">
         <span>{{ host }}</span>
-        <span>{{ $t('auth.version', { version }) }}</span>
+        <span>{{ $t('app.version', { version }) }}</span>
       </div>
     </div>
     <div class="relative overflow-hidden min-h-[460px] flex flex-col justify-between gap-4 px-14 pt-11 pb-14 bg-(--side-bg) text-(--side-text) border-l border-(--side-border)">
