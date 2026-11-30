@@ -17,8 +17,10 @@ FROM --platform=$BUILDPLATFORM rust:1.99.1-slim-trixie@sha256:f6c4a35d21dbb3c89d
 ARG TARGETARCH
 ARG BUILDARCH
 
-# Compilateur C de la cible : `ring` (TLS des agents, de sqlx) compile du C et de l'assembleur.
-# Natif si la cible est l'hôte, sinon gcc croisé Debian et la libc de la cible.
+# Compilateurs C et C++ de la cible : `ring` (TLS des agents, de sqlx) compile du C et de
+# l'assembleur ; `openh264` (décodage H.264 du dépannage visuel des agents IA, ADR 0022) compile la
+# source C++ d'OpenH264 (assembleur `nasm` facultatif, absent ici : repli en C++).
+# Natif si la cible est l'hôte, sinon gcc/g++ croisés Debian et la libc de la cible.
 # Dépôts Debian en HTTPS (seul le port 443 sort des runners Sève).
 RUN set -eu; \
     sed -i 's|http://|https://|g' /etc/apt/sources.list.d/debian.sources; \
@@ -27,16 +29,17 @@ RUN set -eu; \
       arm64) triple=aarch64-unknown-linux-gnu; gnu=aarch64-linux-gnu; deb=arm64 ;; \
       *) echo "architecture non prise en charge : ${TARGETARCH}" >&2; exit 1 ;; \
     esac; \
-    packages="gcc libc6-dev"; \
+    packages="gcc g++ libc6-dev"; \
     if [ "${TARGETARCH}" != "${BUILDARCH}" ]; then \
-      packages="gcc-$(echo "${gnu}" | tr _ -) libc6-dev-${deb}-cross"; \
+      packages="gcc-$(echo "${gnu}" | tr _ -) g++-$(echo "${gnu}" | tr _ -) libc6-dev-${deb}-cross"; \
     fi; \
     apt-get update; \
     apt-get install -y --no-install-recommends ${packages}; \
     rm -rf /var/lib/apt/lists/*; \
     rustup target add "${triple}"; \
     echo "${triple}" > /etc/rmm-target; \
-    if [ "${TARGETARCH}" != "${BUILDARCH}" ]; then echo "${gnu}-gcc" > /etc/rmm-cc; else echo gcc > /etc/rmm-cc; fi
+    if [ "${TARGETARCH}" != "${BUILDARCH}" ]; then echo "${gnu}-gcc" > /etc/rmm-cc; else echo gcc > /etc/rmm-cc; fi; \
+    if [ "${TARGETARCH}" != "${BUILDARCH}" ]; then echo "${gnu}-g++" > /etc/rmm-cxx; else echo g++ > /etc/rmm-cxx; fi
 
 WORKDIR /src
 # rust-toolchain.toml n'est PAS placé dans /src : il y déclencherait l'installation des cibles Windows.
@@ -57,9 +60,10 @@ RUN cargo fetch --locked
 RUN set -eu; \
     triple=$(cat /etc/rmm-target); \
     cc=$(cat /etc/rmm-cc); \
+    cxx=$(cat /etc/rmm-cxx); \
     upper=$(echo "${triple}" | tr 'a-z-' 'A-Z_'); \
     lower=$(echo "${triple}" | tr '-' '_'); \
-    export "CARGO_TARGET_${upper}_LINKER=${cc}" "CC_${lower}=${cc}"; \
+    export "CARGO_TARGET_${upper}_LINKER=${cc}" "CC_${lower}=${cc}" "CXX_${lower}=${cxx}"; \
     start=$(date +%s); \
     cargo build --release --locked -p rmm-server --target "${triple}"; \
     echo "compilation ${triple} : $(( $(date +%s) - start )) s"; \
@@ -70,7 +74,8 @@ RUN set -eu; \
     chmod 0700 /rootfs/var/lib/rmm-server /rootfs/var/lib/rmm-packages; \
     ls -l /rootfs/usr/local/bin/rmm-server
 
-# Étape finale : glibc de Debian 13 (celle du builder), compte « nonroot » (65532).
+# Étape finale : glibc de Debian 13 (celle du builder), compte « nonroot » (65532). L'image « cc »
+# fournit aussi libstdc++ (OpenH264) ; la cible `smoke` le vérifie en lançant le binaire.
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2 AS runtime
 
 ARG GIT_COMMIT=unknown

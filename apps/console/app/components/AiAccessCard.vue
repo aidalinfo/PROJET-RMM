@@ -7,8 +7,10 @@
 //
 // MCP v2 (spec 2026-11-30-mcp-v2-actions §4.2) : second interrupteur « proposer des actions », qui
 // dépend du premier : grisé tant que la lecture est coupée, et couper la lecture coupe aussi les actions
-// (le serveur le fait ; l'écran affiche ce qu'il renvoie). `desktop_enabled` (dépannage visuel, lot B)
-// n'est pas montré.
+// (le serveur le fait ; l'écran affiche ce qu'il renvoie).
+//
+// Dépannage visuel (spec §10, ADR 0022) : troisième interrupteur, grisé tant que les actions sont
+// coupées ; couper les actions (ou la lecture) le coupe aussi, et ferme les sessions ouvertes.
 import { apiErrorKey } from '~/utils/api-errors'
 
 const { t } = useI18n()
@@ -18,6 +20,7 @@ const { can, status: meStatus } = useRmmMe()
 
 const enabled = ref(false)
 const actionsEnabled = ref(false)
+const desktopEnabled = ref(false)
 const state = ref<'pending' | 'success' | 'error'>('pending')
 const saving = ref(false)
 const canManage = computed(() => meStatus.value === 'success' && can('manage_ai_access'))
@@ -29,8 +32,7 @@ async function load() {
       state.value = 'error'
       return
     }
-    enabled.value = data.enabled
-    actionsEnabled.value = data.enabled && (data.actions_enabled ?? false)
+    apply(data)
     state.value = 'success'
   } catch {
     state.value = 'error'
@@ -38,28 +40,40 @@ async function load() {
 }
 void load()
 
-type Body = { enabled: boolean; actions_enabled?: boolean }
+type Settings = { enabled: boolean; actions_enabled?: boolean | null; desktop_enabled?: boolean | null }
+type Body = { enabled: boolean; actions_enabled?: boolean; desktop_enabled?: boolean }
+type Shown = { enabled: boolean; actions: boolean; desktop: boolean }
 
-/** Envoie le réglage ; l'écran reprend ce que le serveur renvoie (il coupe les actions avec la lecture). */
-async function save(body: Body, toastKey: (state: { enabled: boolean; actions: boolean }) => string) {
+/** Réglages tels que le serveur les rend, emboîtés : bureau ⇒ actions ⇒ lecture. */
+function apply(data: Settings) {
+  enabled.value = data.enabled
+  actionsEnabled.value = data.enabled && (data.actions_enabled ?? false)
+  desktopEnabled.value = actionsEnabled.value && (data.desktop_enabled ?? false)
+}
+
+/** Envoie le réglage ; l'écran reprend ce que le serveur renvoie (il coupe les réglages dépendants). */
+async function save(body: Body, toastKey: (state: Shown) => string) {
   saving.value = true
-  const previous = { enabled: enabled.value, actions: actionsEnabled.value }
-  enabled.value = body.enabled
-  actionsEnabled.value = body.enabled ? (body.actions_enabled ?? previous.actions) : false
+  const previous: Settings = { enabled: enabled.value, actions_enabled: actionsEnabled.value, desktop_enabled: desktopEnabled.value }
+  apply({
+    enabled: body.enabled,
+    actions_enabled: body.actions_enabled ?? previous.actions_enabled,
+    desktop_enabled: body.desktop_enabled ?? previous.desktop_enabled,
+  })
   try {
     const { data, error } = await api.PUT('/ai-access', { body })
     if (error || !data) {
-      enabled.value = previous.enabled
-      actionsEnabled.value = previous.actions
+      apply(previous)
       toast.add({ title: t(apiErrorKey(error)), color: 'error' })
       return
     }
-    enabled.value = data.enabled
-    actionsEnabled.value = data.enabled && (data.actions_enabled ?? false)
-    toast.add({ title: t(toastKey({ enabled: enabled.value, actions: actionsEnabled.value })), icon: 'i-material-symbols-check-circle-outline-rounded' })
+    apply(data)
+    toast.add({
+      title: t(toastKey({ enabled: enabled.value, actions: actionsEnabled.value, desktop: desktopEnabled.value })),
+      icon: 'i-material-symbols-check-circle-outline-rounded',
+    })
   } catch (e) {
-    enabled.value = previous.enabled
-    actionsEnabled.value = previous.actions
+    apply(previous)
     toast.add({ title: t(apiErrorKey(e)), color: 'error' })
   } finally {
     saving.value = false
@@ -75,6 +89,18 @@ async function changeActions(value: boolean) {
   if (!canManage.value || saving.value || !enabled.value || value === actionsEnabled.value) return
   await save({ enabled: true, actions_enabled: value }, (s) => (s.actions ? 'mcp.policy.actionsEnabledToast' : 'mcp.policy.actionsDisabledToast'))
 }
+
+async function changeDesktop(value: boolean) {
+  if (!canManage.value || saving.value || !actionsEnabled.value || value === desktopEnabled.value) return
+  await save({ enabled: true, actions_enabled: true, desktop_enabled: value }, (s) =>
+    s.desktop ? 'mcp.policy.desktopEnabledToast' : 'mcp.policy.desktopDisabledToast',
+  )
+}
+
+const desktopDescription = computed(() => {
+  if (!actionsEnabled.value) return t('mcp.policy.desktopNeedsActions')
+  return desktopEnabled.value ? t('mcp.policy.desktopOn') : t('mcp.policy.desktopOff')
+})
 
 const actionsDescription = computed(() => {
   if (!enabled.value) return t('mcp.policy.actionsNeedsRead')
@@ -106,6 +132,15 @@ const actionsDescription = computed(() => {
           :aria-label="$t('mcp.policy.actionsLabel')"
           data-test="ai-actions-switch"
           @update:model-value="changeActions"
+        />
+      </SettingsRow>
+      <SettingsRow icon="desktop-windows" :label="$t('mcp.policy.desktopLabel')" :description="desktopDescription" data-test="ai-desktop-row">
+        <USwitch
+          :model-value="desktopEnabled"
+          :disabled="!canManage || saving || !actionsEnabled"
+          :aria-label="$t('mcp.policy.desktopLabel')"
+          data-test="ai-desktop-switch"
+          @update:model-value="changeDesktop"
         />
       </SettingsRow>
       <div class="flex flex-col gap-2 pb-4 text-[13px] text-(--text-2)">

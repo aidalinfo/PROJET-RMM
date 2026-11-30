@@ -42,6 +42,13 @@ pub const MAX_REASON_CHARS: usize = 2_000;
 pub const MAX_NOTE_CHARS: usize = 500;
 /// Texte d'un script proposé par un agent, en octets (plus bas que la bibliothèque : 256 Kio).
 pub const MAX_PROPOSED_SCRIPT_BYTES: usize = 64 * 1024;
+/// Durée d'une session de dépannage visuel, en minutes : bornes et valeur par défaut.
+pub const MIN_SESSION_MINUTES: u32 = 5;
+pub const MAX_SESSION_MINUTES: u32 = 30;
+pub const DEFAULT_SESSION_MINUTES: u32 = 15;
+/// Une validation restée `approving` plus longtemps a été interrompue (arrêt brutal du serveur) :
+/// le planificateur la passe `refused` (`interrupted`).
+pub const APPROVING_TIMEOUT: time::Duration = time::Duration::minutes(2);
 
 /// Nature de la demande.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,6 +135,17 @@ pub struct NewAiActionRequest {
     pub targets: AiActionTargets,
 }
 
+/// Proposition d'une session de dépannage visuel (spec MCP v2 §10) : une machine, une durée.
+#[derive(Debug, Clone)]
+pub struct NewAiDesktopRequest {
+    /// Client OAuth du jeton (`azp`).
+    pub client_id: String,
+    pub reason: String,
+    pub machine: MachineId,
+    /// De [`MIN_SESSION_MINUTES`] à [`MAX_SESSION_MINUTES`].
+    pub duration_minutes: u32,
+}
+
 /// Demande d'action, telle que stockée.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AiActionRequest {
@@ -145,6 +163,8 @@ pub struct AiActionRequest {
     pub script_sha256: Option<String>,
     pub machine_ids: Vec<MachineId>,
     pub duration_minutes: Option<u32>,
+    /// Fin de la session de dépannage visuel ouverte à la validation.
+    pub session_closed_at: Option<OffsetDateTime>,
     /// État **effectif** : une demande `pending` échue se lit `expired`.
     pub status: AiActionStatus,
     pub created_at: OffsetDateTime,
@@ -180,6 +200,8 @@ pub struct AiActionMachine {
 pub enum AiActionOutcome {
     /// Exécution créée.
     Approved { execution_id: Uuid },
+    /// Session de dépannage visuel ouverte (relais `session_id`).
+    SessionOpened { session_id: Uuid },
     /// Validation impossible (réglage coupé, machines changées…) : jamais de retour à `pending`.
     Refused { code: &'static str, note: String },
 }
@@ -199,6 +221,7 @@ struct RequestRow {
     script_sha256: Option<String>,
     machine_ids: Vec<Uuid>,
     duration_minutes: Option<i32>,
+    session_closed_at: Option<OffsetDateTime>,
     status: String,
     created_at: OffsetDateTime,
     expires_at: OffsetDateTime,
@@ -226,6 +249,7 @@ impl TryFrom<RequestRow> for AiActionRequest {
             script_sha256: row.script_sha256,
             machine_ids: row.machine_ids.into_iter().map(MachineId).collect(),
             duration_minutes: row.duration_minutes.and_then(|d| u32::try_from(d).ok()),
+            session_closed_at: row.session_closed_at,
             status: AiActionStatus::parse(&row.status)?,
             created_at: row.created_at,
             expires_at: row.expires_at,
@@ -237,6 +261,21 @@ impl TryFrom<RequestRow> for AiActionRequest {
     }
 }
 
+/// Session close : machines, durée prévue, ouverture (validation), fermeture.
+type ClosedSessionRow = (
+    Vec<Uuid>,
+    Option<i32>,
+    Option<OffsetDateTime>,
+    OffsetDateTime,
+);
+
+/// Demandes que le planificateur doit reprendre (`$1` : maintenant, `$2` : délai d'une validation
+/// en secondes) : en attente échues, validations interrompues, sessions visuelles orphelines.
+const SWEPT: &str = "(status = 'pending' AND expires_at <= $1) \
+     OR (status = 'approving' AND decided_at <= $1 - make_interval(secs => $2)) \
+     OR (kind = 'desktop_session' AND status = 'approved' AND session_closed_at IS NULL \
+         AND decided_at + make_interval(mins => duration_minutes + 1) <= $1)";
+
 /// État effectif : une demande `pending` échue se lit `expired`.
 const EFFECTIVE_STATUS: &str =
     "CASE WHEN status = 'pending' AND expires_at <= now() THEN 'expired' ELSE status END";
@@ -244,7 +283,8 @@ const EFFECTIVE_STATUS: &str =
 fn columns() -> String {
     format!(
         "id, requested_by, client_id, kind, reason, shell, context, timeout_secs, script_id, \
-         script_body, script_sha256, machine_ids, duration_minutes, {EFFECTIVE_STATUS} AS status, \
+         script_body, script_sha256, machine_ids, duration_minutes, session_closed_at, \
+         {EFFECTIVE_STATUS} AS status, \
          created_at, expires_at, decided_by, decided_at, decision_note, execution_id"
     )
 }
@@ -326,6 +366,40 @@ async fn resolve_machines(
     Ok(machines)
 }
 
+/// Sérialise les propositions d'une même personne dans l'organisation (verrou consultatif de la
+/// transaction) et vérifie la borne des demandes en attente : elle tient sous la concurrence.
+async fn check_pending_bound(
+    conn: &mut PgConnection,
+    scope: &OrgScope,
+    requested_by: &str,
+) -> Result<()> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!(
+            "ai_action_request:{}:{requested_by}",
+            scope.org_id().as_str()
+        ))
+        .execute(&mut *conn)
+        .await?;
+    let pending: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM rmm.ai_action_request WHERE organization_id = $1 \
+         AND requested_by = $2 AND status = 'pending' AND expires_at > now()",
+    )
+    .bind(scope.org_id().as_str())
+    .bind(requested_by)
+    .fetch_one(&mut *conn)
+    .await?;
+    if pending >= MAX_PENDING_PER_USER {
+        return Err(rejected(
+            "too_many_pending",
+            format!(
+                "{MAX_PENDING_PER_USER} demandes déjà en attente de validation : attendez \
+                 qu'elles soient validées, refusées ou expirées, ou retirez-en (action_cancel)"
+            ),
+        ));
+    }
+    Ok(())
+}
+
 impl Database {
     /// Enregistre la proposition d'un agent IA, au nom de la personne de la portée (audit
     /// `ai_action.proposed`, script intégral compris). Machines de l'organisation et non retirées
@@ -350,32 +424,7 @@ impl Database {
         }
         let requested_by = scope.actor().id();
         let mut tx = self.begin_write(scope).await?;
-        // Sérialise les propositions d'une même personne dans l'organisation : la borne des demandes
-        // en attente tient sous la concurrence.
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-            .bind(format!(
-                "ai_action_request:{}:{requested_by}",
-                scope.org_id().as_str()
-            ))
-            .execute(tx.conn())
-            .await?;
-        let pending: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM rmm.ai_action_request WHERE organization_id = $1 \
-             AND requested_by = $2 AND status = 'pending' AND expires_at > now()",
-        )
-        .bind(scope.org_id().as_str())
-        .bind(&requested_by)
-        .fetch_one(tx.conn())
-        .await?;
-        if pending >= MAX_PENDING_PER_USER {
-            return Err(rejected(
-                "too_many_pending",
-                format!(
-                    "{MAX_PENDING_PER_USER} demandes déjà en attente de validation : attendez \
-                     qu'elles soient validées, refusées ou expirées, ou retirez-en (action_cancel)"
-                ),
-            ));
-        }
+        check_pending_bound(tx.conn(), scope, &requested_by).await?;
         if let Some(script) = request.script_id {
             let known: Option<i32> = sqlx::query_scalar(
                 "SELECT 1 FROM rmm.scripts WHERE organization_id = $1 AND id = $2",
@@ -432,6 +481,106 @@ impl Database {
         )
         .await?;
         Ok(created)
+    }
+
+    /// Enregistre la proposition d'une **session de dépannage visuel** (spec MCP v2 §10), au nom
+    /// de la personne de la portée : une machine de l'organisation, non retirée (sinon
+    /// [`Error::NotFound`]), une durée de 5 à 30 minutes. Même borne des demandes en attente que les
+    /// exécutions ; audit `ai_action.proposed`.
+    pub async fn create_ai_desktop_request(
+        &self,
+        scope: &OrgScope,
+        request: NewAiDesktopRequest,
+    ) -> Result<AiActionRequest> {
+        let reason = clean_text("justification", &request.reason, MAX_REASON_CHARS)?;
+        if !(MIN_SESSION_MINUTES..=MAX_SESSION_MINUTES).contains(&request.duration_minutes) {
+            return Err(Error::Invalid(format!(
+                "durée de la session : de {MIN_SESSION_MINUTES} à {MAX_SESSION_MINUTES} minutes"
+            )));
+        }
+        let requested_by = scope.actor().id();
+        let mut tx = self.begin_write(scope).await?;
+        check_pending_bound(tx.conn(), scope, &requested_by).await?;
+        let machines = resolve_machines(
+            tx.conn(),
+            scope.org_id(),
+            &AiActionTargets::Machines(vec![request.machine]),
+        )
+        .await?;
+        let row: RequestRow = sqlx::query_as(&format!(
+            "INSERT INTO rmm.ai_action_request (id, organization_id, requested_by, client_id, \
+             kind, reason, machine_ids, duration_minutes, expires_at) \
+             VALUES ($1, $2, $3, $4, 'desktop_session', $5, $6, $7, \
+             now() + make_interval(secs => $8)) RETURNING {}",
+            columns()
+        ))
+        .bind(Uuid::new_v4())
+        .bind(scope.org_id().as_str())
+        .bind(&requested_by)
+        .bind(&request.client_id)
+        .bind(&reason)
+        .bind(&machines)
+        .bind(i32::try_from(request.duration_minutes).unwrap_or(i32::MAX))
+        .bind(REQUEST_TTL.as_seconds_f64())
+        .fetch_one(tx.conn())
+        .await?;
+        let created = AiActionRequest::try_from(row)?;
+        tx.commit(
+            AuditEvent::new("ai_action.proposed")
+                .target("ai_action_request", created.id)
+                .details(json!({
+                    "request_id": created.id,
+                    "kind": created.kind.as_str(),
+                    "machine_ids": machines,
+                    "duration_minutes": request.duration_minutes,
+                    "reason": reason,
+                })),
+        )
+        .await?;
+        Ok(created)
+    }
+
+    /// Fin d'une session de dépannage visuel ouverte à la validation (`session_closed_at`), audit
+    /// `desktop.ai_session.close` au nom de la portée : motif, durée réelle, nombre d'actions de
+    /// l'agent. Rend `false` si elle était déjà close (rien n'est écrit).
+    pub async fn close_ai_desktop_session(
+        &self,
+        scope: &OrgScope,
+        id: Uuid,
+        reason: &str,
+        actions: u32,
+    ) -> Result<bool> {
+        let mut tx = self.begin_write(scope).await?;
+        let row: Option<ClosedSessionRow> = sqlx::query_as(
+            "UPDATE rmm.ai_action_request SET session_closed_at = now() \
+                 WHERE organization_id = $1 AND id = $2 AND kind = 'desktop_session' \
+                 AND status = 'approved' AND session_closed_at IS NULL \
+                 RETURNING machine_ids, duration_minutes, decided_at, session_closed_at",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(id)
+        .fetch_optional(tx.conn())
+        .await?;
+        let Some((machines, duration, opened_at, closed_at)) = row else {
+            return Ok(false);
+        };
+        let lasted = opened_at
+            .map(|opened| (closed_at - opened).whole_seconds().max(0))
+            .unwrap_or(0);
+        tx.commit(
+            AuditEvent::new("desktop.ai_session.close")
+                .target("ai_action_request", id)
+                .details(json!({
+                    "request_id": id,
+                    "machine_id": machines.first(),
+                    "duration_minutes": duration,
+                    "duration_secs": lasted,
+                    "reason": reason,
+                    "actions": actions,
+                })),
+        )
+        .await?;
+        Ok(true)
     }
 
     /// Une demande de l'organisation de la portée.
@@ -540,12 +689,15 @@ impl Database {
         outcome: AiActionOutcome,
     ) -> Result<AiActionRequest> {
         let mut tx = self.begin_write(scope).await?;
-        let (status, execution_id, note, code) = match &outcome {
+        let (status, execution_id, note, code, session_id) = match &outcome {
             AiActionOutcome::Approved { execution_id } => {
-                ("approved", Some(*execution_id), None, None)
+                ("approved", Some(*execution_id), None, None, None)
+            }
+            AiActionOutcome::SessionOpened { session_id } => {
+                ("approved", None, None, None, Some(*session_id))
             }
             AiActionOutcome::Refused { code, note } => {
-                ("refused", None, Some(note.as_str()), Some(*code))
+                ("refused", None, Some(note.as_str()), Some(*code), None)
             }
         };
         let row: RequestRow = sqlx::query_as(&format!(
@@ -564,19 +716,27 @@ impl Database {
         .ok_or(Error::NotFound)?;
         let finished = AiActionRequest::try_from(row)?;
         let action = match outcome {
-            AiActionOutcome::Approved { .. } => "ai_action.approved",
+            AiActionOutcome::Approved { .. } | AiActionOutcome::SessionOpened { .. } => {
+                "ai_action.approved"
+            }
             AiActionOutcome::Refused { .. } => "ai_action.refused",
         };
+        let mut details = json!({
+            "request_id": id,
+            "kind": finished.kind.as_str(),
+            "decided_by": finished.decided_by,
+            "decision_note": finished.decision_note,
+            "refusal_code": code,
+            "execution_id": finished.execution_id,
+        });
+        if let Some(session_id) = session_id {
+            details["session_id"] = json!(session_id);
+            details["duration_minutes"] = json!(finished.duration_minutes);
+        }
         tx.commit(
             AuditEvent::new(action)
                 .target("ai_action_request", id)
-                .details(json!({
-                    "request_id": id,
-                    "decided_by": finished.decided_by,
-                    "decision_note": finished.decision_note,
-                    "refusal_code": code,
-                    "execution_id": finished.execution_id,
-                })),
+                .details(details),
         )
         .await?;
         Ok(finished)
@@ -688,18 +848,28 @@ impl Database {
         &self,
         now: OffsetDateTime,
     ) -> Result<Vec<OrgId>> {
-        let orgs: Vec<String> = sqlx::query_scalar(
-            "SELECT DISTINCT organization_id FROM rmm.ai_action_request \
-             WHERE status = 'pending' AND expires_at <= $1 ORDER BY organization_id",
-        )
+        let orgs: Vec<String> = sqlx::query_scalar(&format!(
+            "SELECT DISTINCT organization_id FROM rmm.ai_action_request WHERE {SWEPT} \
+             ORDER BY organization_id"
+        ))
         .bind(now)
+        .bind(APPROVING_TIMEOUT.as_seconds_f64())
         .fetch_all(self.pool())
         .await?;
         orgs.into_iter().map(OrgId::new).collect()
     }
 
-    /// Passe `expired` les demandes `pending` de l'organisation échues à `now` (audit
-    /// `ai_action.expired` par demande). Rend leur nombre.
+    /// Balayage du planificateur dans l'organisation de la portée, à `now` :
+    /// - demandes `pending` échues → `expired` (audit `ai_action.expired`) ;
+    /// - validations restées `approving` plus de [`APPROVING_TIMEOUT`] (arrêt brutal du serveur
+    ///   entre la réservation et la fin de la validation) → `refused`, motif `interrupted` (audit
+    ///   `ai_action.refused`) : elles ne restent jamais bloquées ; l'exécution a pu partir, l'audit
+    ///   `command.run` le dirait ;
+    /// - sessions de dépannage visuel validées dont l'échéance est passée d'une minute sans fin
+    ///   enregistrée (serveur redémarré pendant la session) → closes (audit
+    ///   `desktop.ai_session.close`, motif `interrupted`).
+    ///
+    /// Rend le nombre de demandes expirées.
     pub async fn expire_ai_action_requests(
         &self,
         scope: &OrgScope,
@@ -715,19 +885,62 @@ impl Database {
         .bind(now)
         .fetch_all(tx.conn())
         .await?;
-        let Some((last, others)) = expired.split_last() else {
-            // Rien d'échu : la transaction est annulée sans écrire.
+        let interrupted: Vec<Uuid> = sqlx::query_scalar(
+            "UPDATE rmm.ai_action_request SET status = 'refused', \
+             decision_note = 'validation interrompue (arrêt du serveur) : reproposez l''action' \
+             WHERE organization_id = $1 AND status = 'approving' \
+             AND decided_at <= $2 - make_interval(secs => $3) RETURNING id",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(now)
+        .bind(APPROVING_TIMEOUT.as_seconds_f64())
+        .fetch_all(tx.conn())
+        .await?;
+        let orphans: Vec<(Uuid, Vec<Uuid>)> = sqlx::query_as(
+            "UPDATE rmm.ai_action_request SET session_closed_at = $2 \
+             WHERE organization_id = $1 AND kind = 'desktop_session' AND status = 'approved' \
+             AND session_closed_at IS NULL \
+             AND decided_at + make_interval(mins => duration_minutes + 1) <= $2 \
+             RETURNING id, machine_ids",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(now)
+        .fetch_all(tx.conn())
+        .await?;
+        let mut events: Vec<AuditEvent> = expired
+            .iter()
+            .map(|id| {
+                AuditEvent::new("ai_action.expired")
+                    .target("ai_action_request", id)
+                    .details(json!({ "request_id": id }))
+            })
+            .collect();
+        events.extend(interrupted.iter().map(|id| {
+            AuditEvent::new("ai_action.refused")
+                .target("ai_action_request", id)
+                .details(json!({
+                    "request_id": id,
+                    "refusal_code": "interrupted",
+                    "decision_note": "validation interrompue (arrêt du serveur)",
+                }))
+        }));
+        events.extend(orphans.iter().map(|(id, machines)| {
+            AuditEvent::new("desktop.ai_session.close")
+                .target("ai_action_request", id)
+                .details(json!({
+                    "request_id": id,
+                    "machine_id": machines.first(),
+                    "reason": "interrupted",
+                }))
+        }));
+        let Some(last) = events.pop() else {
+            // Rien à écrire : la transaction est annulée sans écrire.
             return Ok(0);
         };
-        let event = |id: &Uuid| {
-            AuditEvent::new("ai_action.expired")
-                .target("ai_action_request", id)
-                .details(json!({ "request_id": id }))
-        };
-        for id in others {
-            tx.audit_also(scope, &event(id)).await?;
+        for event in &events {
+            tx.audit_also(scope, event).await?;
         }
-        tx.commit(event(last)).await?;
+        tx.commit(last).await?;
         Ok(u32::try_from(expired.len()).unwrap_or(u32::MAX))
     }
 }

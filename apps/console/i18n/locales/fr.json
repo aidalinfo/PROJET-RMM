@@ -2277,7 +2277,7 @@
         "read": "Lire le parc : machines, inventaire, logiciels, mises à jour, journaux d'événements, scripts, exécutions et déploiements.",
         "readOnly": "Rien modifier : l'accès est en lecture seule.",
         "role": "Agir en votre nom, avec votre rôle dans chaque organisation ; chaque refus reste dans le journal d'audit.",
-        "actions": "Proposer des actions sur les machines (chaque action sera validée par vous dans la console).",
+        "actions": "Proposer des actions sur les machines, dont des sessions où l'agent voit l'écran et utilise la souris et le clavier (chaque action et chaque session sera validée par vous dans la console).",
         "noDirectAction": "Rien exécuter sans vous : une action proposée attend votre validation dans la console."
       },
       "organizations": "Organisations lisibles",
@@ -2343,7 +2343,13 @@
       "actionsOff": "Désactivé : les agents ne peuvent que lire.",
       "actionsNeedsRead": "Activez d'abord l'accès des agents IA en lecture.",
       "actionsEnabledToast": "Propositions d'actions des agents IA activées",
-      "actionsDisabledToast": "Propositions d'actions des agents IA désactivées"
+      "actionsDisabledToast": "Propositions d'actions des agents IA désactivées",
+      "desktopLabel": "Dépannage visuel : voir l'écran et utiliser la souris et le clavier",
+      "desktopOn": "Activé : un agent peut proposer une session de dépannage sur un appareil ; elle s'ouvre seulement si la personne pour qui il agit la valide, puis selon le consentement du groupe. Chaque capture et chaque action sont journalisées.",
+      "desktopOff": "Désactivé : aucun agent IA ne voit l'écran des appareils. Désactiver ferme aussitôt les sessions ouvertes.",
+      "desktopNeedsActions": "Activez d'abord les propositions d'actions des agents IA.",
+      "desktopEnabledToast": "Dépannage visuel par les agents IA activé",
+      "desktopDisabledToast": "Dépannage visuel par les agents IA désactivé"
     }
   },
   "aiActions": {
@@ -2421,7 +2427,16 @@
       "reauthButton": "Se reconnecter pour valider",
       "approvedToast": "Demande validée : exécution lancée",
       "refusedToast": "Demande refusée",
-      "help": "Comment lire cet écran"
+      "help": "Comment lire cet écran",
+      "approveDesktop": "Valider et ouvrir la session",
+      "consentNote": "Selon le mode de consentement du groupe, l’utilisateur de l’appareil verra une demande de prise en main au nom de « Agent IA (votre adresse) ».",
+      "notAllowedDesktop": "Votre rôle ne permet pas la prise en main à distance : vous ne pouvez pas valider cette session.",
+      "sessionLive": "Session de l’agent en cours, jusqu’à {time}.",
+      "sessionClosed": "Session terminée le {date}.",
+      "stopSession": "Arrêter la session de l’agent",
+      "stoppedToast": "Session de l’agent arrêtée",
+      "watchTitle": "Ce que voit et fait l’agent",
+      "watchHint": "Vous rejoignez la même session que l’agent : vous voyez en direct ce qu’il fait. S’il faut un mot de passe, tapez-le vous-même ici : l’agent ne doit jamais le taper."
     },
     "errors": {
       "already_decided": "Cette demande a déjà été tranchée.",
@@ -2431,8 +2446,16 @@
       "forbidden": "Vous ne pouvez pas trancher cette demande.",
       "not_found": "Cette demande est introuvable.",
       "invalid": "Le serveur a refusé cette décision (motif trop long ?).",
-      "generic": "L’action n’a pas abouti. Réessayez."
-    }
+      "generic": "L’action n’a pas abouti. Réessayez.",
+      "desktop_busy": "Une session de bureau est déjà ouverte sur cet appareil : fermez-la, puis validez de nouveau. La demande reste en attente.",
+      "machine_offline": "L’appareil est hors ligne : la session ne peut pas s’ouvrir. La demande reste en attente.",
+      "too_many_sessions": "Trop de sessions de dépannage d’agents IA sont déjà ouvertes pour vous : arrêtez-en une.",
+      "ai_desktop_disabled": "Le dépannage visuel par les agents IA a été désactivé pour cette organisation : la demande est refusée.",
+      "session_not_open": "Aucune session de l’agent n’est ouverte pour cette demande.",
+      "open_failed": "La session n’a pas pu s’ouvrir : la demande est refusée."
+    },
+    "stop": "Arrêter la session",
+    "sessionLive": "Session en cours"
   },
   "scriptViewer": {
     "label": "Texte du script, ligne par ligne",

@@ -76,6 +76,15 @@ pub(crate) async fn set_ai_access(
         .db()
         .set_ai_access_settings(&ctx.scope, settings)
         .await?;
+    if !settings.desktop_enabled {
+        // Dépannage visuel coupé : les sessions d'agent IA ouvertes se ferment aussitôt.
+        crate::ai_desktop::close_org(
+            &state,
+            ctx.scope.org_id(),
+            "dépannage visuel désactivé pour l'organisation",
+        )
+        .await;
+    }
     Ok(Json(settings.into()))
 }
 

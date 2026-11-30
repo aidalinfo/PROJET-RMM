@@ -6,8 +6,8 @@
 - **Points du CDC :** §7.5 (cloisonnement, C3), S8 (audit), S10 (droits), S11 (aucun secret en argument),
   S14 (listes d'IP), N9 (aucun moteur de script dans l'agent) ; ADR 0002 (jeton de la console), ADR 0018
   (serveur MCP)
-- **Conception :** `docs/superpowers/specs/2026-11-30-mcp-v2-actions-design.md` (§1 à §9 ; le dépannage
-  visuel du §10 fera l'objet d'un complément)
+- **Conception :** `docs/superpowers/specs/2026-11-30-mcp-v2-actions-design.md` (§1 à §9 ; dépannage
+  visuel du §10 : complément ci-dessous, tâche Sève `t_mx3h1vtfmhml`)
 
 ## Contexte
 
@@ -135,7 +135,7 @@ Exécutés à chaque CI (job `rust-db`, PostgreSQL) :
   exécution créée sans provenance ; origine sur l'exécution et dans l'audit ;
 - `crates/server-api/tests/c3_http.rs`, `roles.rs` : les quatre routes, 404 depuis une autre
   organisation, `RunCommands` exigé (viewer refusé) ;
-- `crates/server-api/tests/mcp.rs` : 26 outils ; C3 du MCP sur chaque outil d'action ; sans portée →
+- `crates/server-api/tests/mcp.rs` : 26 outils (35 avec le lot B) ; C3 du MCP sur chaque outil d'action ; sans portée →
   `insufficient_scope`, lecture inchangée ; réglage coupé → `ai_actions_disabled` ; viewer →
   `forbidden` ; proposition → demande en attente, lien correct, aucune exécution ; demande d'un autre
   membre → `not_found` ; validation dans la console puis lecture par l'agent ; `execution_cancel` refusé
@@ -149,10 +149,112 @@ Windows et une machine Linux) reste à jouer sur l'instance de recette.
 
 - Aucune mise à jour des agents des postes : la v2 réutilise `RunCommand` (N9 inchangé).
 - Une demande restée `approving` après un arrêt brutal du serveur entre la réservation et la fin de la
-  validation n'est pas reprise automatiquement (elle n'est plus validable, l'exécution a pu partir) : cas
-  à surveiller, rare (fenêtre de quelques millisecondes).
-- Le dépannage visuel (spec §10) réutilisera la demande (`kind = desktop_session`, `duration_minutes`,
-  `session_closed_at`, réglage `desktop_enabled`, déjà en base) ; tant qu'il n'est pas livré, une telle
-  demande n'est ni proposable ni validable (`unsupported`).
+  validation est passée `refused` (motif `interrupted`, audit `ai_action.refused`) par le balayage du
+  planificateur au bout de 2 minutes (lot B) : elle ne reste jamais bloquée. L'exécution a pu partir ;
+  l'audit `command.run` le dirait.
+- Le dépannage visuel (spec §10) réutilise la demande : complément ci-dessous.
 - Pistes ouvertes, hors de cette décision : validation par un second membre (« quatre yeux »), extension
   aux déploiements de paquets et aux correctifs, notification d'une demande en attente.
+
+## Complément (lot B) : dépannage visuel par session validée
+
+### Contexte
+
+Spec §10 : « que Claude/ChatGPT puissent dépanner et voir l'UI, cliquer, changer l'écran ». Valider
+chaque clic serait impraticable : l'agent obtient une **session bornée accordée par un humain**, sur le
+modèle d'une prise en main par un technicien.
+
+### Options
+
+1. **Nouvelle fonction dans l'agent du poste** (captures PNG à la demande, injection d'entrées
+   dédiée). Écartée : mise à jour de tous les agents, second chemin d'entrées à sécuriser, et rien que
+   le technicien puisse regarder en même temps.
+2. **Décodage dans un navigateur sans tête côté serveur.** Écartée : une pile Chromium dans
+   l'image du serveur, pour décoder une image.
+3. **Spectateur interne au serveur (retenu).** Une jambe `viewer` ordinaire du relais, reliée en
+   mémoire au lieu d'un WebSocket (`crates/server-relay/src/ai_viewer`), reçoit le flux comme un
+   navigateur : même jeton à usage unique, image clé à l'arrivée, numérotation des entrées, bornes,
+   audit `desktop.join`. Le serveur décode l'image et traduit les actions en `DesktopControl`. **Aucune
+   mise à jour des agents des postes.**
+
+### Décision
+
+- **Réglage** `desktop_enabled` (troisième interrupteur, exige les actions) ; portée `rmm:actions` ;
+  capacité `RemoteControl` de la personne, vérifiée à la proposition, **avant** la réservation de la
+  validation (un refus laisse la demande en attente) et à chaque appel d'outil. Réglage coupé : les
+  sessions de l'organisation se ferment aussitôt (`PUT /ai-access`) et, au plus tard, à l'appel suivant.
+- **Demande** `kind = desktop_session` : une machine, `duration_minutes` 5 à 30 (15 par défaut), même
+  borne des demandes en attente, même écran et mêmes règles de validation (personne, connexion de
+  moins de 15 minutes). Avant la réservation : machine en ligne, aucune session de bureau déjà ouverte
+  sur la machine, une session d'agent IA par machine et trois par personne (409, la demande reste en
+  attente) ; ces bornes sont revérifiées sous un verrou à l'ouverture.
+- **Ouverture** (`ai_desktop.rs`) : session de bureau du relais avec le consentement du **groupe**
+  (inchangé) ; le nom présenté au poste est « Agent IA / AI agent (<adresse de la personne>) » dans le
+  champ existant `operator_name` (aucun nouveau champ de protocole : les agents déjà déployés
+  l'affichent tels quels). Ouverture, entrées et fin sont journalisées au nom de la personne avec le
+  canal `mcp` du client de la demande. La demande passe `approved` (sans exécution).
+- **Fin** : échéance, `desktop_session_end`, `POST /ai-actions/{id}/stop` (tout membre qui lit les
+  demandes : arrêter ne fait que réduire l'effet), réglage coupé, refus de consentement ou fin de la
+  session du relais. `session_closed_at` est écrit, audit `desktop.ai_session.close` (motif, durée,
+  nombre d'actions). La session du relais ouverte pour l'agent est terminée avec elle. Registre en
+  mémoire (instance unique, N4) : après un redémarrage, le planificateur clôt la demande une minute
+  après son échéance (motif `interrupted`).
+- **Outils** : `desktop_session_propose`, `desktop_screenshot` (contenu MCP `image`, `image/png`, à
+  côté du JSON), `desktop_click`, `desktop_move`, `desktop_scroll`, `desktop_type`, `desktop_key`,
+  `desktop_select_screen`, `desktop_session_end`. Coordonnées : celles de la **dernière capture**
+  remise ; refus `screenshot_required` sans capture, `screen_changed` si l'image a changé d'écran ou de
+  taille depuis. Chaque action rend une capture prise ~500 ms après. Jamais `SecureAttention` ni
+  `Clipboard` (refusés par nom, et filtrés par le spectateur interne).
+- **Traduction** (`ai_viewer/input.rs`) : capture → pixels de l'image reçue (l'agent du poste les
+  rapporte lui-même à l'écran affiché, multi-écrans compris : image assemblée) ; combinaisons
+  (`ctrl+shift+esc`) en touches `KeyboardEvent.code` ; texte en suite de touches pour la disposition
+  **du poste** passée en paramètre, `us` (QWERTY) ou `fr` (AZERTY Windows/Linux), parce que l'agent du
+  poste injecte des codes de balayage : un caractère que la disposition ne produit pas d'une touche
+  (accent d'une touche morte, emoji) est refusé, rien n'est envoyé.
+- **Journal** : `desktop.ai_session.open` / `close` / `stop`, `desktop.ai_input` (action, coordonnées de
+  la capture et de l'image, touche, **texte tapé intégral**, empreinte de la capture de référence),
+  `desktop.ai_screenshot` (empreinte SHA-256, dimensions ; l'image n'est jamais conservée).
+
+### Décodage côté serveur et OpenH264
+
+- `FrameStore` (`ai_viewer/frame.rs`) tient l'image courante : H.264 Annex B décodé unité par unité par
+  **OpenH264** (crate `openh264` 0.9, source C++ de Cisco compilée par `openh264-sys2`, BSD-2-Clause,
+  consigné dans `NOTICE`), ou tuiles JPEG décodées en Rust pur (`image`, `zune-jpeg`) et posées dans
+  l'image. Rien avant la première image clé ; une erreur de décodage redemande une image clé. Capture
+  réduite à 1 568 px de grand côté (ratio gardé), encodée en PNG, empreinte SHA-256. Image bornée à
+  80 millions de pixels. Le décodage tourne sur un fil bloquant (`spawn_blocking`).
+- Placé dans `rmm-server-relay` (module `ai_viewer`) plutôt que dans un crate à part : seul le serveur
+  en dépend, et le spectateur interne a besoin des internes du relais.
+- Construction : `openh264-sys2` compile du C++ ; l'image `build/server/Dockerfile` installe `g++` (et
+  `g++-aarch64-linux-gnu` en croisé) et passe `CXX_<cible>`. `nasm` est facultatif (sans lui, repli
+  en C++, moins rapide). L'image finale `distroless/cc` fournit `libstdc++` ; la cible `smoke` le
+  vérifie en lançant le binaire.
+- **Brevets** : la licence de brevets H.264 que Cisco accorde couvre ses binaires pré-compilés, pas
+  une compilation depuis la source. Décodage côté serveur seulement, dans un produit sous AGPL :
+  point signalé au commanditaire, à examiner avant une distribution commerciale (alternative :
+  charger le binaire de Cisco à l'exécution, fonction `libloading` du crate).
+
+### Test réel (lot B)
+
+- `crates/server-relay/src/ai_viewer/frame.rs` : séquence H.264 de référence **produite par
+  l'encodeur OpenH264 dans le test** (image clé puis deux images delta, carré qui se déplace) décodée
+  aux bonnes dimensions et aux bons pixels ; rien avant l'image clé ; perte → attente d'une image clé ;
+  tuiles JPEG de l'encodeur de repli des agents assemblées ; réduction à 1 568 px ; image démesurée
+  refusée. Pas de fichier binaire engagé : la séquence est régénérée à chaque test, par le même
+  OpenH264 que celui du décodeur.
+- `ai_viewer/input.rs` : capture 1 568 → image 3 840 (deux écrans), combinaisons, refus de
+  Ctrl+Alt+Suppr et des caractères non tapables, codes valides du protocole pour `us` et `fr`.
+- `crates/server-relay/src/tests.rs` : spectateur interne sur un relais en mémoire (image clé demandée,
+  capture, clic reçu par l'agent aux bonnes coordonnées, refus du presse-papiers et de
+  Ctrl+Alt+Suppr, refus de consentement vu avec son motif, autre organisation refusée, fin pour tous).
+- `crates/server-api/tests/ai_desktop.rs` (PostgreSQL) : proposition → validation → capture PNG en
+  contenu `image` → double clic et frappe reçus par l'agent simulé → journal de chaque capture et
+  action (texte intégral) → arrêt par la personne ; réglage, portée, rôle, durée, machine hors ligne ;
+  réglage coupé en cours → session fermée ; refus de consentement → session close et auditée ; C3 sur
+  chaque outil et sur `stop` / `approve`.
+- `crates/server-core/src/repo/ai_actions.rs` : balayage `approving` → `interrupted`.
+
+Non testé ici, à jouer en recette sur de vrais postes : flux H.264 réels de Media Foundation (Windows,
+profil Baseline) et des agents macOS/Linux, texte du dialogue de consentement à l'écran du poste,
+saisie AZERTY réelle, image arm64 (construite seulement par `images.yml`).
+

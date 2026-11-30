@@ -1,7 +1,8 @@
 // Actions des agents IA (MCP v2, spec 2026-11-30-mcp-v2-actions §4.6 et §4.8) : écran de validation
 // (script intégral numéroté et empreinte, contexte SYSTEM en évidence, justification étiquetée, appareils
 // hors ligne, ré-authentification, bascule d'organisation par `?org=`, refus avec motif, lecture seule
-// pour un autre membre), liste sans validation groupée, compteur du menu, origine d'une exécution.
+// pour un autre membre), liste sans validation groupée, compteur du menu, origine d'une exécution ;
+// session de dépannage visuel (prise en main exigée, consentement du poste, arrêt par la personne).
 import { mockNuxtImport, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h as hyper, nextTick } from 'vue'
@@ -469,6 +470,68 @@ describe('compteur du menu', () => {
     await settle()
     expect(w.get('[data-test="count"]').text()).toBe('0')
     expect(fake.callsTo('GET', '/ai-actions')).toHaveLength(0)
+  })
+})
+
+describe('session de dépannage visuel (spec §10)', () => {
+  const desktop = (extra: Record<string, unknown> = {}) =>
+    action({ kind: 'desktop_session', shell: null, context: null, timeout_secs: null, script_body: null, script_sha256: null, duration_minutes: 15, ...extra })
+
+  it('en attente : ce que l’agent pourra faire, consentement du poste, « Valider et ouvrir la session »', async () => {
+    h.capabilities.value = ['view_machines', 'run_commands', 'remote_control']
+    h.client = api(desktop()).client
+    const w = await mount(AiActionPage, { route: at() })
+    await waitFor(() => w.find('[data-test="approve"]').exists())
+    expect(w.get('[data-test="desktop-scope"]').text()).toContain('L’agent verra l’écran de PC-COMPTA-01')
+    expect(w.get('[data-test="desktop-scope"]').text()).toContain('15 min')
+    expect(w.get('[data-test="desktop-consent"]').text()).toContain('Agent IA')
+    expect(w.get('[data-test="approve"]').text()).toBe('Valider et ouvrir la session')
+    expect(w.find('[data-test="context"]').exists()).toBe(false)
+  })
+
+  it('sans la prise en main à distance : pas de validation, explication', async () => {
+    h.capabilities.value = ['view_machines', 'run_commands']
+    h.client = api(desktop()).client
+    const w = await mount(AiActionPage, { route: at() })
+    await waitFor(() => w.find('[data-test="not-allowed"]').exists())
+    expect(w.get('[data-test="not-allowed"]').text()).toContain('prise en main à distance')
+    expect(w.find('[data-test="approve"]').exists()).toBe(false)
+  })
+
+  it('session ouverte : « Arrêter la session de l’agent » l’arrête', async () => {
+    const ends = new Date(Date.now() + 10 * 60_000).toISOString()
+    const open = desktop({ status: 'approved', decided_by: ME, decided_at: new Date().toISOString(), session_open: true, session_id: EXEC, session_ends_at: ends })
+    const fake = api(open, {
+      'POST /ai-actions/{id}/stop': () => ok({ ...open, session_open: false, session_id: null, session_ends_at: null, session_closed_at: new Date().toISOString() }),
+    })
+    h.client = fake.client
+    const w = await mount(AiActionPage, { route: at() })
+    await waitFor(() => w.find('[data-test="stop-session"]').exists())
+    expect(w.get('[data-test="session-live"]').text()).toContain('Session de l’agent en cours')
+    expect(w.get('[data-test="stop-session"]').text()).toContain('Arrêter la session de l’agent')
+    await w.get('[data-test="stop-session"]').trigger('click')
+    await waitFor(() => w.find('[data-test="session-closed"]').exists())
+    const calls = fake.callsTo('POST', '/ai-actions/{id}/stop')
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.options.params?.path).toEqual({ id: REQ })
+    expect(w.find('[data-test="stop-session"]').exists()).toBe(false)
+  })
+
+  it('liste : une session ouverte s’arrête depuis la liste', async () => {
+    const open = desktop({ status: 'approved', session_open: true })
+    const fake = createFakeClient({
+      'GET /ai-actions': (opts) => {
+        const query = (opts.params as { query?: { status?: string } } | undefined)?.query
+        return ok({ items: query?.status === 'pending' ? [] : [open], next_offset: null })
+      },
+      'POST /ai-actions/{id}/stop': () => ok({ ...open, session_open: false }),
+    })
+    h.client = fake.client
+    const w = await mount(AiActionsPage, { route: '/ai-actions' })
+    await waitFor(() => w.find('[data-test="stop-session"]').exists())
+    await w.get('[data-test="stop-session"]').trigger('click')
+    await waitFor(() => fake.callsTo('POST', '/ai-actions/{id}/stop').length === 1)
+    await waitFor(() => !w.find('[data-test="stop-session"]').exists())
   })
 })
 

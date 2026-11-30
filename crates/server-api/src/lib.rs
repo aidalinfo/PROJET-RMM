@@ -16,6 +16,7 @@
 // (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
 #![cfg_attr(test, allow(clippy::expect_used))]
 
+mod ai_desktop;
 pub mod auth;
 pub mod dto;
 pub mod dto_agent_updates;
@@ -148,6 +149,7 @@ fn api_router() -> OpenApiRouter<ApiState> {
         .routes(routes!(ai_actions::get_ai_action))
         .routes(routes!(ai_actions::approve_ai_action))
         .routes(routes!(ai_actions::refuse_ai_action))
+        .routes(routes!(ai_actions::stop_ai_action))
         // Lot 5 : dépôt de paquets, fenêtres, déploiements, correctifs Windows.
         .routes(routes!(packages::list_packages, packages::create_package))
         .routes(routes!(

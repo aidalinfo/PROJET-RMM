@@ -121,6 +121,8 @@ struct Inner {
     config: ApiConfig,
     relay: Relay,
     packages: Option<PackageRepository>,
+    /// Sessions de dépannage visuel des agents IA ouvertes (ADR 0022).
+    ai_desktop: Arc<crate::ai_desktop::AiDesktopSessions>,
 }
 
 impl ApiState {
@@ -143,6 +145,7 @@ impl ApiState {
                 config,
                 relay,
                 packages: None,
+                ai_desktop: Arc::default(),
             }),
         }
     }
@@ -173,6 +176,11 @@ impl ApiState {
     /// Relais des sessions interactives.
     pub fn relay(&self) -> &Relay {
         &self.inner.relay
+    }
+
+    /// Sessions de dépannage visuel des agents IA ouvertes.
+    pub(crate) fn ai_desktop(&self) -> &crate::ai_desktop::AiDesktopSessions {
+        &self.inner.ai_desktop
     }
 
     pub fn db(&self) -> &Database {

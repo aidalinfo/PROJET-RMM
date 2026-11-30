@@ -226,6 +226,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai-actions/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Arrête la session de dépannage visuel ouverte d'une demande (tout membre qui peut lire les
+         *     demandes : arrêter réduit l'effet d'une session déjà validée). L'agent IA perd aussitôt l'écran.
+         */
+        post: operations["stop_ai_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit": {
         parameters: {
             query?: never;
@@ -1400,7 +1420,7 @@ export interface components {
             decision_note?: string | null;
             /**
              * Format: int32
-             * @description Durée d'une session de dépannage visuel (réservé).
+             * @description Durée d'une session de dépannage visuel, en minutes.
              */
             duration_minutes?: number | null;
             /**
@@ -1429,6 +1449,23 @@ export interface components {
             script_id?: string | null;
             /** @description Empreinte SHA-256 (hexadécimal) de `script_body`. */
             script_sha256?: string | null;
+            /**
+             * Format: date-time
+             * @description Fin de la session de dépannage visuel.
+             */
+            session_closed_at?: string | null;
+            /**
+             * Format: date-time
+             * @description Échéance de la session ouverte.
+             */
+            session_ends_at?: string | null;
+            /**
+             * Format: uuid
+             * @description Session du relais (bureau) de la session ouverte : la visionneuse de la console la rejoint.
+             */
+            session_id?: string | null;
+            /** @description Session de dépannage visuel ouverte en ce moment (validée, ni échue ni arrêtée). */
+            session_open: boolean;
             shell?: null | components["schemas"]["ShellDto"];
             status: components["schemas"]["AiActionStatusDto"];
             /** Format: int32 */
@@ -3496,6 +3533,52 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    stop_ai_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiActionDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description pas une session ouverte (`session_not_open`) */
             409: {
                 headers: {
                     [name: string]: unknown;

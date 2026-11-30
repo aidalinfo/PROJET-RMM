@@ -15,7 +15,14 @@
 // - `?org=` différent de l'organisation active : bascule si la personne en est membre, sinon
 //   « introuvable » expliqué. Jamais d'erreur muette.
 // - Aucun appareil en ligne : « Valider » désactivé ; certains hors ligne : avertissement.
+// - Session de dépannage visuel (spec §10) : validée par la capacité « prise en main » ; une fois
+//   ouverte, la visionneuse existante (`DesktopView`) rejoint la MÊME session du relais que l'agent
+//   (la personne voit ce qu'il fait), et « Arrêter la session de l'agent » la coupe
+//   (`POST /ai-actions/{id}/stop`).
 import type { Schemas } from '@rmm/api-client'
+
+import { getRmmApiToken } from '~/composables/useRmmApi'
+import { apiBaseUrl } from '~/utils/rmm-client'
 
 import { authClient } from '~/utils/auth-client'
 import { formatDateTime } from '~/utils/parc-format'
@@ -27,7 +34,7 @@ type AiAction = Schemas['AiActionDto']
 /** Appareils montrés avant de replier la liste (dépliable). */
 const MACHINES_FOLDED = 20
 /** Refus de validation après lesquels la demande a changé d'état côté serveur : on la relit. */
-const RELOAD_ON = new Set(['already_decided', 'expired', 'ai_actions_disabled', 'machines_changed'])
+const RELOAD_ON = new Set(['already_decided', 'expired', 'ai_actions_disabled', 'ai_desktop_disabled', 'machines_changed', 'open_failed'])
 
 const { t, te, locale } = useI18n()
 const route = useRoute()
@@ -136,7 +143,10 @@ const onlineCount = computed(() => machines.value.filter((m) => m.available && m
 const offlineCount = computed(() => machines.value.length - onlineCount.value)
 
 const isPending = computed(() => action.value?.status === 'pending' && remainingSeconds.value > 0)
-const canRun = computed(() => meStatus.value === 'success' && can('run_commands'))
+const isDesktop = computed(() => action.value?.kind === 'desktop_session')
+const canRun = computed(
+  () => meStatus.value === 'success' && can('run_commands') && (!isDesktop.value || can('remote_control')),
+)
 /** La personne connectée peut trancher : c'est sa demande, son rôle le permet, elle est en attente. */
 const canDecide = computed(() => !!action.value?.mine && canRun.value && isPending.value)
 
@@ -185,6 +195,53 @@ async function approve() {
     decisionError.value = errorText(undefined)
   } finally {
     busy.value = null
+  }
+}
+
+// ---------------------------------------------------------------- session de dépannage visuel
+
+type Machine = Schemas['MachineDto']
+const desktopMachine = ref<Machine | null>(null)
+const apiBase = apiBaseUrl(String(useRuntimeConfig().public.rmmApiBase ?? ''), window.location.origin)
+const sessionOpen = computed(() => !!action.value?.session_open)
+const stopping = ref(false)
+
+/** Appareil de la session ouverte, pour la visionneuse (lu une fois la session ouverte). */
+async function loadDesktopMachine() {
+  const machineId = action.value?.machines[0]?.id
+  if (!sessionOpen.value || !machineId || desktopMachine.value?.id === machineId) return
+  try {
+    const { data } = await api.GET('/machines/{id}', { params: { path: { id: machineId } } })
+    desktopMachine.value = data ?? null
+  } catch {
+    desktopMachine.value = null
+  }
+}
+watch(sessionOpen, () => void loadDesktopMachine(), { immediate: true })
+
+/** L'échéance de la session passée, l'état est relu (le serveur l'a close). */
+watch(now, () => {
+  const ends = action.value?.session_ends_at
+  if (sessionOpen.value && ends && new Date(ends).getTime() <= now.value) void reloadAction()
+})
+
+async function stopSession() {
+  if (stopping.value) return
+  stopping.value = true
+  decisionError.value = null
+  try {
+    const { data, error } = await api.POST('/ai-actions/{id}/stop', { params: { path: { id: id.value } } })
+    if (data) {
+      action.value = data
+      toast.add({ title: t('aiActions.detail.stoppedToast'), icon: 'i-material-symbols-check-circle-outline-rounded' })
+      return
+    }
+    decisionError.value = errorText(errorCode(error))
+    await reloadAction()
+  } catch {
+    decisionError.value = errorText(undefined)
+  } finally {
+    stopping.value = false
   }
 }
 
@@ -313,7 +370,10 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
       <!-- Session de dépannage visuel (lot B) : ce que l'agent pourra faire. -->
       <div v-if="action.kind === 'desktop_session'" role="note" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="desktop-scope">
         <RmmIcon name="desktop-windows" :size="18" class="text-(--warn)" />
-        <span>{{ $t('aiActions.detail.desktop', { machine: machines[0]?.hostname ?? machines[0]?.id ?? '', minutes: action.duration_minutes ?? 0 }) }}</span>
+        <span class="flex flex-col gap-1">
+          <span>{{ $t('aiActions.detail.desktop', { machine: machines[0]?.hostname ?? machines[0]?.id ?? '', minutes: action.duration_minutes ?? 0 }) }}</span>
+          <span class="text-(--text-2)" data-test="desktop-consent">{{ $t('aiActions.detail.consentNote') }}</span>
+        </span>
       </div>
 
       <!-- Appareils. -->
@@ -348,6 +408,15 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
       <section class="rmm-card p-5 flex flex-col gap-4" data-test="decision">
         <template v-if="action.status === 'approved'">
           <p class="m-0 flex items-center gap-2" data-test="approved"><RmmIcon name="check-circle" :size="18" class="text-(--ok)" />{{ $t('aiActions.detail.approved', { name: labels.person(action.decided_by), date: dateOf(action.decided_at) }) }}</p>
+          <template v-if="isDesktop">
+            <div v-if="sessionOpen" class="flex items-center gap-3 flex-wrap" data-test="session-live">
+              <span class="flex-1 min-w-[200px] flex items-center gap-2 font-semibold"><RmmIcon name="desktop-windows" :size="18" class="text-(--warn)" />{{ $t('aiActions.detail.sessionLive', { time: dateOf(action.session_ends_at) }) }}</span>
+              <button type="button" class="rmm-btn rmm-btn--danger" :disabled="stopping" data-test="stop-session" @click="stopSession">
+                <RmmIcon name="stop-circle" :size="18" />{{ $t('aiActions.detail.stopSession') }}
+              </button>
+            </div>
+            <p v-else-if="action.session_closed_at" class="m-0 text-(--text-2)" data-test="session-closed">{{ $t('aiActions.detail.sessionClosed', { date: dateOf(action.session_closed_at) }) }}</p>
+          </template>
           <NuxtLink v-if="action.execution_id" :to="`/executions/${action.execution_id}`" class="rmm-btn rmm-btn--primary self-start no-underline hover:no-underline" data-test="open-execution">
             <RmmIcon name="open-in-new" :size="18" />{{ $t('aiActions.detail.openExecution') }}
           </NuxtLink>
@@ -361,7 +430,7 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
         <p v-else-if="action.status === 'approving'" class="m-0" data-test="approving">{{ $t('aiActions.detail.approving') }}</p>
         <template v-else>
           <p v-if="!action.mine" role="note" class="m-0 text-(--text-2)" data-test="not-mine">{{ $t('aiActions.detail.notMine', { name: labels.person(action.requested_by) }) }}</p>
-          <p v-else-if="meStatus === 'success' && !canRun" role="note" class="m-0 text-(--text-2)" data-test="not-allowed">{{ $t('aiActions.detail.notAllowed') }}</p>
+          <p v-else-if="meStatus === 'success' && !canRun" role="note" class="m-0 text-(--text-2)" data-test="not-allowed">{{ isDesktop ? $t('aiActions.detail.notAllowedDesktop') : $t('aiActions.detail.notAllowed') }}</p>
           <template v-else>
             <div v-if="onlineCount === 0" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-[13px]" data-test="none-online">
               <RmmIcon name="cloud-off" :size="18" class="text-(--err)" />
@@ -399,13 +468,20 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
                   <RmmIcon name="block" :size="18" />{{ $t('aiActions.detail.refuse') }}
                 </button>
                 <button type="button" class="rmm-btn rmm-btn--primary" :disabled="busy !== null || !canDecide || onlineCount === 0" data-test="approve" @click="approve">
-                  <RmmIcon name="play-arrow" :size="18" />{{ $t('aiActions.detail.approve') }}
+                  <RmmIcon name="play-arrow" :size="18" />{{ isDesktop ? $t('aiActions.detail.approveDesktop') : $t('aiActions.detail.approve') }}
                 </button>
               </template>
             </div>
           </template>
         </template>
         <FormError v-if="action.status !== 'pending'" :message="decisionError" />
+      </section>
+
+      <!-- Session ouverte : la personne regarde la même session que l'agent, et peut l'arrêter. -->
+      <section v-if="isDesktop && sessionOpen && desktopMachine && can('remote_control')" class="flex flex-col gap-2.5" data-test="session-viewer">
+        <span class="rmm-section-title">{{ $t('aiActions.detail.watchTitle') }}</span>
+        <p class="m-0 text-[13px] text-(--text-2)">{{ $t('aiActions.detail.watchHint') }}</p>
+        <DesktopView :key="desktopMachine.id" :machine="desktopMachine" :api-base="apiBase" :get-token="getRmmApiToken" />
       </section>
 
       <NuxtLink :to="userDocPath('ai-actions')" class="self-start text-[13px]" data-test="help-link">{{ $t('aiActions.detail.help') }}</NuxtLink>

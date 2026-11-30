@@ -16,13 +16,21 @@
 //!    `machines_changed`) et rien n'est exécuté ;
 //! 4. exécution créée **et envoyée** par le chemin de `POST /executions`, avec le texte figé, la
 //!    personne pour auteur et la demande pour origine ; la demande passe `approved`.
+//!
+//! Session de dépannage visuel (`desktop_session`, spec §10) : capacité `RemoteControl` en plus,
+//! et, avant la réservation, machine en ligne, aucune session de bureau ouverte, bornes (une par
+//! machine, trois par personne) — un échec laisse la demande en attente (409). Puis réglages relus
+//! (lecture, actions **et** bureau), machine revérifiée, et ouverture de la session avec le
+//! consentement du groupe ([`crate::ai_desktop`]). `POST /ai-actions/{id}/stop` l'arrête.
 
 use axum::Json;
-use rmm_server_core::OrgScope;
+use rmm_protocol::relay::ChannelKind;
 use rmm_server_core::repo::ai_actions::{
-    AiActionFilter, AiActionKind, AiActionOutcome, AiActionRequest,
+    AiActionFilter, AiActionKind, AiActionOutcome, AiActionRequest, AiActionStatus,
 };
 use rmm_server_core::repo::commands::{MAX_STORED_OUTPUT_BYTES, NewCommandJob};
+use rmm_server_core::{AuditEvent, Capability, Channel, OrgScope};
+use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -52,7 +60,14 @@ pub(crate) async fn ai_action_dto(
         .db()
         .ai_action_machines(scope, &request.machine_ids)
         .await?;
-    Ok(AiActionDto::new(request, &machines, scope))
+    let session = state.ai_desktop().get(scope.org_id(), request.id);
+    let mut dto = AiActionDto::new(request, &machines, scope);
+    if let Some(session) = session {
+        dto.session_open = true;
+        dto.session_id = Some(session.session_id().0);
+        dto.session_ends_at = Some(session.deadline);
+    }
+    Ok(dto)
 }
 
 /// La connexion de la session est-elle assez récente pour valider ?
@@ -231,6 +246,10 @@ pub(crate) async fn approve_ai_action(
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<Json<AiActionDto>, ApiError> {
     require_fresh_login(&ctx)?;
+    let current = state.db().get_ai_action_request(&ctx.scope, id).await?;
+    if current.kind == AiActionKind::DesktopSession {
+        return approve_desktop(&state, &ctx, &current).await;
+    }
     let reserved = state.db().reserve_ai_action_request(&ctx.scope, id).await?;
     // Réservée : elle ne revient jamais en attente, elle finit approuvée ou refusée.
     let outcome = match execute_reserved(&state, &ctx.scope, &reserved).await {
@@ -259,6 +278,206 @@ pub(crate) async fn approve_ai_action(
         .finish_ai_action_request(&ctx.scope, id, outcome)
         .await?;
     Ok(Json(ai_action_dto(&state, &ctx.scope, finished).await?))
+}
+
+fn conflict(code: &'static str, message: impl Into<String>) -> ApiError {
+    ApiError::new(axum::http::StatusCode::CONFLICT, code, message)
+}
+
+/// Vérifications d'une session de dépannage **avant** la réservation : machine en ligne, aucune
+/// session de bureau déjà ouverte, bornes. Un refus ici laisse la demande en attente (409) : la
+/// personne peut fermer l'autre session, ou attendre que le poste revienne, puis valider.
+async fn desktop_prechecks(
+    state: &ApiState,
+    ctx: &Ctx,
+    request: &AiActionRequest,
+) -> Result<(), ApiError> {
+    let pending_mine = request.status == AiActionStatus::Pending
+        && Some(request.requested_by.as_str()) == scope_user(&ctx.scope);
+    let Some(machine_id) = request.machine_ids.first().copied() else {
+        return Ok(());
+    };
+    if !pending_mine {
+        // La réservation dira pourquoi (autre personne, déjà décidée, expirée).
+        return Ok(());
+    }
+    let machine = match state.db().get_machine(&ctx.scope, machine_id).await {
+        Ok(machine) => machine,
+        // Machine retirée : la réservation puis l'ouverture refuseront la demande.
+        Err(rmm_server_core::Error::NotFound) => return Ok(()),
+        Err(error) => return Err(error.into()),
+    };
+    if !state.hub().is_online(&machine.agent_id) {
+        return Err(conflict(
+            "machine_offline",
+            "la machine est hors ligne : la session ne peut pas s'ouvrir (la demande reste en \
+             attente)",
+        ));
+    }
+    if state
+        .relay()
+        .find_open_session(ctx.scope.org_id(), machine.id, ChannelKind::Desktop)
+        .is_some()
+    {
+        return Err(conflict(
+            "desktop_busy",
+            "une session de bureau est déjà ouverte sur cette machine : fermez-la avant de \
+             valider (la demande reste en attente)",
+        ));
+    }
+    state
+        .ai_desktop()
+        .check_limits(ctx.scope.org_id(), machine.id, &request.requested_by)
+        .map_err(|refusal| conflict(refusal.code, refusal.message))
+}
+
+/// Étapes 3 et 4 pour une session de dépannage visuel réservée : réglages relus (lecture, actions,
+/// bureau), machine revérifiée, session ouverte (consentement du groupe).
+async fn open_reserved_desktop(
+    state: &ApiState,
+    ctx: &Ctx,
+    request: &AiActionRequest,
+) -> Result<Uuid, Refusal> {
+    let internal = |error: rmm_server_core::Error| {
+        Refusal::new("open_failed", ApiError::from(error).message().to_owned())
+    };
+    let settings = state
+        .db()
+        .ai_access_settings(&ctx.scope)
+        .await
+        .map_err(internal)?;
+    if !settings.enabled || !settings.actions_enabled {
+        return Err(Refusal::new(
+            "ai_actions_disabled",
+            "les actions des agents IA sont désactivées pour cette organisation",
+        ));
+    }
+    if !settings.desktop_enabled {
+        return Err(Refusal::new(
+            "ai_desktop_disabled",
+            "le dépannage visuel par les agents IA est désactivé pour cette organisation",
+        ));
+    }
+    let changed = || {
+        Refusal::new(
+            "machines_changed",
+            "la machine a été retirée du parc, désactivée ou a quitté l'organisation",
+        )
+    };
+    let machine_id = request.machine_ids.first().copied().ok_or_else(changed)?;
+    let machine = match state.db().get_machine(&ctx.scope, machine_id).await {
+        Ok(machine) => machine,
+        Err(rmm_server_core::Error::NotFound) => return Err(changed()),
+        Err(error) => return Err(internal(error)),
+    };
+    if machine.disabled_at.is_some() {
+        return Err(changed());
+    }
+    // Entrées et captures journalisées au nom de la personne, canal du client de la demande.
+    let scope = ctx.scope.clone().with_channel(Channel::Mcp {
+        client_id: request.client_id.clone(),
+        client_name: None,
+    });
+    crate::ai_desktop::open(state, scope, request, &machine, &ctx.email)
+        .await
+        .map(|session| session.0)
+        .map_err(|refusal| Refusal::new(refusal.code, refusal.message))
+}
+
+/// Validation d'une session de dépannage visuel : capacité `RemoteControl` et vérifications
+/// préalables (la demande reste en attente si elles échouent), réservation, puis ouverture.
+async fn approve_desktop(
+    state: &ApiState,
+    ctx: &Ctx,
+    current: &AiActionRequest,
+) -> Result<Json<AiActionDto>, ApiError> {
+    ctx.require(state, Capability::RemoteControl).await?;
+    desktop_prechecks(state, ctx, current).await?;
+    let id = current.id;
+    let reserved = state.db().reserve_ai_action_request(&ctx.scope, id).await?;
+    let outcome = match open_reserved_desktop(state, ctx, &reserved).await {
+        Ok(session_id) => AiActionOutcome::SessionOpened { session_id },
+        Err(refusal) => {
+            state
+                .db()
+                .finish_ai_action_request(
+                    &ctx.scope,
+                    id,
+                    AiActionOutcome::Refused {
+                        code: refusal.code,
+                        note: refusal.message.clone(),
+                    },
+                )
+                .await?;
+            return Err(conflict(refusal.code, refusal.message));
+        }
+    };
+    let finished = match state
+        .db()
+        .finish_ai_action_request(&ctx.scope, id, outcome)
+        .await
+    {
+        Ok(finished) => finished,
+        Err(error) => {
+            // Demande non marquée validée : la session ne reste pas ouverte.
+            if let Some(session) = state.ai_desktop().get(ctx.scope.org_id(), id) {
+                crate::ai_desktop::finish(state, &session, "validation non enregistrée").await;
+            }
+            return Err(error.into());
+        }
+    };
+    Ok(Json(ai_action_dto(state, &ctx.scope, finished).await?))
+}
+
+/// Arrête la session de dépannage visuel ouverte d'une demande (tout membre qui peut lire les
+/// demandes : arrêter réduit l'effet d'une session déjà validée). L'agent IA perd aussitôt l'écran.
+#[utoipa::path(
+    post,
+    path = "/ai-actions/{id}/stop",
+    tag = "actions des agents IA",
+    params(("id" = Uuid, Path)),
+    responses(
+        (status = 200, body = AiActionDto),
+        (status = 403, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+        (status = 409, body = ErrorBody, description = "pas une session ouverte (`session_not_open`)")
+    )
+)]
+pub(crate) async fn stop_ai_action(
+    Need(ctx, _): Need<need::RunCommands>,
+    state: State,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<AiActionDto>, ApiError> {
+    let request = state.db().get_ai_action_request(&ctx.scope, id).await?;
+    let not_open = || {
+        conflict(
+            "session_not_open",
+            "aucune session de dépannage visuel ouverte pour cette demande",
+        )
+    };
+    if request.kind != AiActionKind::DesktopSession {
+        return Err(not_open());
+    }
+    let reason = format!("arrêtée depuis la console par {}", ctx.email);
+    match state.ai_desktop().get(ctx.scope.org_id(), id) {
+        Some(session) => crate::ai_desktop::finish(&state, &session, &reason).await,
+        None if request.status == AiActionStatus::Approved
+            && request.session_closed_at.is_none() =>
+        {
+            // Session perdue (serveur redémarré) : la demande est close.
+            state
+                .db()
+                .close_ai_desktop_session(&ctx.scope, id, &reason, 0)
+                .await?;
+        }
+        None => return Err(not_open()),
+    }
+    let event = AuditEvent::new("desktop.ai_session.stop")
+        .target("ai_action_request", id)
+        .details(json!({ "request_id": id, "machine_id": request.machine_ids.first() }));
+    state.db().record_audit(&ctx.scope, event).await?;
+    let current = state.db().get_ai_action_request(&ctx.scope, id).await?;
+    Ok(Json(ai_action_dto(&state, &ctx.scope, current).await?))
 }
 
 /// Refuse une demande (personne pour qui l'agent agit), avec un motif facultatif rendu à l'agent.

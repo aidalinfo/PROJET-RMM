@@ -870,6 +870,68 @@
         }
       }
     },
+    "/ai-actions/{id}/stop": {
+      "post": {
+        "tags": [
+          "actions des agents IA"
+        ],
+        "summary": "Arrête la session de dépannage visuel ouverte d'une demande (tout membre qui peut lire les\ndemandes : arrêter réduit l'effet d'une session déjà validée). L'agent IA perd aussitôt l'écran.",
+        "operationId": "stop_ai_action",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiActionDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "pas une session ouverte (`session_not_open`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/audit": {
       "get": {
         "tags": [
@@ -5720,6 +5782,7 @@
           "client_id",
           "reason",
           "machines",
+          "session_open",
           "created_at",
           "expires_at",
           "mine"
@@ -5769,7 +5832,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Durée d'une session de dépannage visuel (réservé).",
+            "description": "Durée d'une session de dépannage visuel, en minutes.",
             "minimum": 0
           },
           "execution_id": {
@@ -5830,6 +5893,34 @@
               "null"
             ],
             "description": "Empreinte SHA-256 (hexadécimal) de `script_body`."
+          },
+          "session_closed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Fin de la session de dépannage visuel."
+          },
+          "session_ends_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Échéance de la session ouverte."
+          },
+          "session_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Session du relais (bureau) de la session ouverte : la visionneuse de la console la rejoint."
+          },
+          "session_open": {
+            "type": "boolean",
+            "description": "Session de dépannage visuel ouverte en ce moment (validée, ni échue ni arrêtée)."
           },
           "shell": {
             "oneOf": [

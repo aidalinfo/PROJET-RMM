@@ -17,7 +17,8 @@ use crate::dto::{ExecContextDto, MachineStatusDto, OsFamilyDto, ShellDto};
 pub enum AiActionKindDto {
     /// Exécution d'un script sur des machines.
     Execution,
-    /// Session de dépannage visuel (réservée).
+    /// Session de dépannage visuel : l'agent voit l'écran d'une machine et utilise sa souris et
+    /// son clavier pendant une durée bornée.
     DesktopSession,
 }
 
@@ -134,8 +135,18 @@ pub struct AiActionDto {
     /// Empreinte SHA-256 (hexadécimal) de `script_body`.
     pub script_sha256: Option<String>,
     pub machines: Vec<AiActionMachineDto>,
-    /// Durée d'une session de dépannage visuel (réservé).
+    /// Durée d'une session de dépannage visuel, en minutes.
     pub duration_minutes: Option<u32>,
+    /// Session de dépannage visuel ouverte en ce moment (validée, ni échue ni arrêtée).
+    pub session_open: bool,
+    /// Session du relais (bureau) de la session ouverte : la visionneuse de la console la rejoint.
+    pub session_id: Option<Uuid>,
+    /// Échéance de la session ouverte.
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub session_ends_at: Option<OffsetDateTime>,
+    /// Fin de la session de dépannage visuel.
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub session_closed_at: Option<OffsetDateTime>,
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
     #[serde(with = "time::serde::rfc3339")]
@@ -181,6 +192,10 @@ impl AiActionDto {
             script_body: request.script_body,
             script_sha256: request.script_sha256,
             duration_minutes: request.duration_minutes,
+            session_open: false,
+            session_id: None,
+            session_ends_at: None,
+            session_closed_at: request.session_closed_at,
             created_at: request.created_at,
             expires_at: request.expires_at,
             decided_by: request.decided_by,

@@ -9,6 +9,8 @@ publish.workspace = true
 
 # Serveur seulement (Linux) : ce crate n'est pas vérifié pour les cibles Windows.
 [dependencies]
+# Captures d'écran rendues en contenu MCP `image` (dépannage visuel, ADR 0022).
+base64 = "0.22"
 rmm-protocol = { path = "../protocol" }
 rmm-server-auth = { path = "../server-auth" }
 rmm-server-core = { path = "../server-core" }
@@ -41,7 +43,9 @@ utoipa-axum = "0.2"
 uuid = { version = "1", features = ["v4", "serde"] }
 
 [dev-dependencies]
-base64 = "0.22"
+bytes = "1"
+# Images de test du dépannage visuel : tuiles JPEG de l'encodeur de repli des agents.
+rmm-desktop = { path = "../desktop" }
 ed25519-dalek = "3"
 getrandom = "0.3"
 http-body-util = "0.1"

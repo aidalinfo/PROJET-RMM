@@ -308,6 +308,13 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
         "/ai-actions/{id}/refuse",
         Some(RunCommands),
     ),
+    // Arrêt d'une session de dépannage visuel (lot B) : tout membre qui lit les demandes.
+    (
+        "POST",
+        "/ai-actions/{id}/stop",
+        "/ai-actions/{id}/stop",
+        Some(RunCommands),
+    ),
     // Lot 5 : dépôt de paquets, fenêtres, déploiements, correctifs Windows. Relance et annulation
     // exigent le droit du type du déploiement (ManagePackages et InstallPatches ont la même table).
     ("GET", "/packages", "/packages", Some(ViewMachines)),

@@ -41,3 +41,19 @@ To approve, you must have signed in less than 15 minutes ago: a tab left open is
 Action proposals are disabled by default. An owner or an administrator enables them in **Settings › Security policies**, after AI agent read access. The agent must also have received your consent to propose actions.
 
 Everything is recorded in **Events**: the **AI agents** filter shows every agent call, every proposal with its full script, and every decision.
+
+## Visual troubleshooting session
+
+An agent can also propose a **visual troubleshooting session** on a device: it will see the screen and use the mouse and keyboard for a bounded time (5 to 30 minutes, 15 by default). The request screen says so plainly, with the device and the duration.
+
+- **Approve and open the session** also requires the remote control permission. Approval is not possible while the device is offline or a desktop session is already open on it: the request then stays pending.
+- Depending on the group's consent mode, the device user sees a remote control request on behalf of “AI agent (your address)”. If they refuse, the session closes.
+- Once the session is open, the request page shows the viewer: you watch live what the agent does, on the same session. **Stop the agent's session** cuts it at once, from the page or from the list.
+- The session also closes at its deadline, when the agent ends it, or if visual troubleshooting is disabled for the organization.
+
+> [!WARNING]
+> Everything the agent types is logged in clear in **Events**. If a password is needed, type it yourself in the viewer: the agent must never type it.
+
+The agent can neither send Ctrl+Alt+Del nor use the clipboard. Each screenshot given to the agent is logged by its fingerprint (the image is not kept), each click and keystroke with its coordinates or text.
+
+Visual troubleshooting is enabled in **Settings › Security policies**, after action proposals.

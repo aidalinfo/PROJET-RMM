@@ -125,7 +125,7 @@ jobs:
         run: cargo test -p rmm-server-tasks --locked -- --ignored --test-threads=1 --nocapture
       # API de la console : C3 au niveau HTTP, S14, matrice des droits, lots 2 et 3, audit, P4.
       - name: Tests base de données (server-api)
-        inputs: ['target/**', 'crates/server-api/**', 'crates/server-auth/**', 'crates/server-relay/**', 'crates/server-core/**', 'crates/protocol/**', 'packages/api-client/openapi.json', 'packages/better-auth-fixture/**', 'Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml', 'rust-toolchain.toml']
+        inputs: ['target/**', 'crates/server-api/**', 'crates/server-auth/**', 'crates/server-relay/**', 'crates/server-core/**', 'crates/desktop/**', 'crates/protocol/**', 'packages/api-client/openapi.json', 'packages/better-auth-fixture/**', 'Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml', 'rust-toolchain.toml']
         outputs-files: ['target']
         run: cargo test -p rmm-server-api --locked -- --ignored
       # Passerelle des agents avec le vrai agent Linux, agents simulés en charge (P1, P6), sondes du

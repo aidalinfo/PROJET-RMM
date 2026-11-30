@@ -126,6 +126,41 @@ Outils d'action : `execution_propose`, `action_get`, `actions_list`, `action_can
 en attente), `execution_cancel` (interrompt une exécution issue d'une de vos demandes validées). Refus
 propres : `ai_actions_disabled`, `insufficient_scope`, `too_many_pending`, `forbidden`, `not_found`.
 
+## 5 bis. Dépannage visuel : l'agent voit l'écran, clique et tape
+
+**Réglage.** Troisième interrupteur de la carte « Accès des agents IA » : « Dépannage visuel : voir
+l'écran et utiliser la souris et le clavier », désactivé par défaut, grisé tant que les actions sont
+coupées. Le couper ferme aussitôt les sessions ouvertes de l'organisation. Même portée `rmm:actions`.
+
+**Déroulé.**
+
+1. L'agent appelle `desktop_session_propose` : une machine, une durée de 5 à 30 minutes (15 par
+   défaut), une justification. Rien n'est visible avant la validation.
+2. Vous ouvrez le lien : l'écran dit « l'agent verra l'écran de <machine> et pourra utiliser la souris
+   et le clavier pendant <durée> ». **Valider et ouvrir la session** exige, en plus des règles du §5, le
+   droit de prise en main à distance ; l'appareil doit être en ligne et sans session de bureau ouverte
+   (sinon la demande reste en attente, 409). Une session d'agent IA par machine, trois par personne.
+3. Le consentement du poste suit le mode du groupe (`prompt`, `notify`, `none`) : la demande de prise
+   en main est affichée au nom de « Agent IA / AI agent (<votre adresse>) ». Un refus ferme la
+   session.
+4. L'agent prend des captures (`desktop_screenshot` : PNG de 1 568 px de grand côté au plus) et agit
+   (`desktop_click`, `desktop_move`, `desktop_scroll`, `desktop_type`, `desktop_key`,
+   `desktop_select_screen`) ; chaque action rend une capture prise ~500 ms après. Ni Ctrl+Alt+Suppr ni
+   presse-papiers. `desktop_type` tape touche par touche : la disposition du clavier du poste décide
+   des caractères (`layout` `us` ou `fr`).
+5. Sur la page de la demande, la visionneuse rejoint la **même** session : vous voyez ce que fait
+   l'agent. **Arrêter la session de l'agent** (page ou liste) la coupe. Elle se ferme aussi à
+   l'échéance ou par `desktop_session_end`.
+
+Le serveur décode lui-même le flux du poste (H.264 par OpenH264, ou tuiles JPEG) : aucune mise à jour
+des agents des postes. L'image n'est jamais conservée, seulement son empreinte.
+
+Outils : `desktop_session_propose`, `desktop_screenshot`, `desktop_click`, `desktop_move`,
+`desktop_scroll`, `desktop_type`, `desktop_key`, `desktop_select_screen`, `desktop_session_end`. Refus
+propres : `ai_desktop_disabled`, `desktop_busy`, `too_many_sessions`, `session_not_open`,
+`session_closed`, `session_expired`, `screenshot_required`, `screen_changed`, `no_image`,
+`untypable`. Route de la console : `POST /api/v1/ai-actions/{id}/stop`.
+
 ## 6. Traçabilité (journalisation)
 
 Tout ce que fait un agent IA est inscrit au journal d'audit de l'organisation avec `via: "mcp"` et
@@ -139,6 +174,10 @@ l'identifiant du client OAuth ; la page Audit le filtre (« Agents IA ») :
 | `ai_action.approved` / `refused` / `expired` / `cancelled` | décision ou fin d'une demande |
 | `command.run` / `command.cancel` | exécution et interruption, avec `ai_action_request_id` ; `command.run` porte le texte intégral du script pour **toutes** les exécutions, console comprise |
 | `ai_access.update` | réglage changé (ancien et nouveau `enabled`, `actions_enabled`, `desktop_enabled`) |
+| `desktop.ai_session.open` / `close` / `stop` | session de dépannage : ouverture (machine, durée, consentement), fin (motif, durée, nombre d'actions), arrêt depuis la console |
+| `desktop.ai_input` | chaque action de l'agent : action, coordonnées (capture et image), touche, **texte tapé intégral**, empreinte de la capture de référence |
+| `desktop.ai_screenshot` | chaque capture remise à l'agent : écran, dimensions, empreinte SHA-256 (jamais l'image) |
+| `ai_action.refused` (`interrupted`) | validation interrompue par un arrêt brutal du serveur, reprise par le planificateur au bout de 2 minutes |
 
 Les appels sans organisation (`orgs_list`, `skill_read`, refus `org_required`, `org_not_allowed`,
 `rate_limited`) restent dans le journal du serveur, qui garde une ligne par appel (outil, utilisateur,

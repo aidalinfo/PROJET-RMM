@@ -2277,7 +2277,7 @@
         "read": "Read the fleet: machines, inventory, software, updates, event logs, scripts, executions and deployments.",
         "readOnly": "Change nothing: access is read-only.",
         "role": "Act on your behalf, with your role in each organization; every denial stays in the audit log.",
-        "actions": "Propose actions on machines (you will approve each action in the console).",
+        "actions": "Propose actions on machines, including sessions where the agent sees the screen and uses the mouse and keyboard (you will approve each action and each session in the console).",
         "noDirectAction": "Run nothing without you: a proposed action waits for your approval in the console."
       },
       "organizations": "Readable organizations",
@@ -2343,7 +2343,13 @@
       "actionsOff": "Disabled: agents can only read.",
       "actionsNeedsRead": "First enable AI agent read access.",
       "actionsEnabledToast": "AI agent action proposals enabled",
-      "actionsDisabledToast": "AI agent action proposals disabled"
+      "actionsDisabledToast": "AI agent action proposals disabled",
+      "desktopLabel": "Visual troubleshooting: see the screen and use the mouse and keyboard",
+      "desktopOn": "Enabled: an agent can propose a troubleshooting session on a device; it opens only if the person it acts for approves it, then according to the group's consent mode. Every screenshot and every action is logged.",
+      "desktopOff": "Disabled: no AI agent sees device screens. Disabling closes open sessions at once.",
+      "desktopNeedsActions": "First enable AI agent action proposals.",
+      "desktopEnabledToast": "Visual troubleshooting by AI agents enabled",
+      "desktopDisabledToast": "Visual troubleshooting by AI agents disabled"
     }
   },
   "aiActions": {
@@ -2421,7 +2427,16 @@
       "reauthButton": "Sign in again to approve",
       "approvedToast": "Request approved: run started",
       "refusedToast": "Request refused",
-      "help": "How to read this screen"
+      "help": "How to read this screen",
+      "approveDesktop": "Approve and open the session",
+      "consentNote": "Depending on the group's consent mode, the device user will see a remote control request on behalf of “AI agent (your address)”.",
+      "notAllowedDesktop": "Your role does not allow remote control: you cannot approve this session.",
+      "sessionLive": "Agent session in progress, until {time}.",
+      "sessionClosed": "Session ended on {date}.",
+      "stopSession": "Stop the agent's session",
+      "stoppedToast": "Agent session stopped",
+      "watchTitle": "What the agent sees and does",
+      "watchHint": "You join the same session as the agent: you see live what it does. If a password is needed, type it yourself here: the agent must never type it."
     },
     "errors": {
       "already_decided": "This request has already been decided.",
@@ -2431,8 +2446,16 @@
       "forbidden": "You cannot decide this request.",
       "not_found": "This request cannot be found.",
       "invalid": "The server rejected this decision (reason too long?).",
-      "generic": "The action did not complete. Please try again."
-    }
+      "generic": "The action did not complete. Please try again.",
+      "desktop_busy": "A desktop session is already open on this device: close it, then approve again. The request stays pending.",
+      "machine_offline": "The device is offline: the session cannot open. The request stays pending.",
+      "too_many_sessions": "Too many AI agent troubleshooting sessions are already open for you: stop one.",
+      "ai_desktop_disabled": "Visual troubleshooting by AI agents was disabled for this organization: the request is refused.",
+      "session_not_open": "No agent session is open for this request.",
+      "open_failed": "The session could not open: the request is refused."
+    },
+    "stop": "Stop the session",
+    "sessionLive": "Session in progress"
   },
   "scriptViewer": {
     "label": "Script text, line by line",

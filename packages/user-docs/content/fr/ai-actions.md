@@ -41,3 +41,19 @@ Pour valider, votre connexion doit dater de moins de 15 minutes : un onglet rest
 Les propositions d’actions sont désactivées par défaut. Un propriétaire ou un administrateur les active dans **Paramètres › Politiques de sécurité**, après l’accès des agents IA en lecture. L’agent doit aussi avoir reçu votre consentement pour proposer des actions.
 
 Tout est consigné dans **Événements** : le filtre **Agents IA** montre chaque appel de l’agent, chaque proposition avec son script intégral, et chaque décision.
+
+## Session de dépannage visuel
+
+Un agent peut aussi proposer une **session de dépannage visuel** sur un appareil : il verra l’écran et utilisera la souris et le clavier pendant une durée bornée (5 à 30 minutes, 15 par défaut). L’écran de la demande le dit en clair, avec l’appareil et la durée.
+
+- **Valider et ouvrir la session** exige, en plus, le droit de prise en main à distance. La validation est impossible tant que l’appareil est hors ligne ou qu’une session de bureau y est déjà ouverte : la demande reste alors en attente.
+- Selon le mode de consentement du groupe, l’utilisateur de l’appareil voit une demande de prise en main au nom de « Agent IA (votre adresse) ». S’il refuse, la session se ferme.
+- Une fois la session ouverte, la page de la demande montre la visionneuse : vous voyez en direct ce que fait l’agent, sur la même session. **Arrêter la session de l’agent** la coupe aussitôt, depuis la page ou depuis la liste.
+- La session se ferme aussi à l’échéance, quand l’agent la termine, ou si le dépannage visuel est désactivé pour l’organisation.
+
+> [!WARNING]
+> Tout ce que l’agent tape est consigné en clair dans **Événements**. S’il faut un mot de passe, tapez-le vous-même dans la visionneuse : l’agent ne doit jamais le taper.
+
+L’agent ne peut ni envoyer Ctrl+Alt+Suppr ni utiliser le presse-papiers. Chaque capture d’écran remise à l’agent est consignée par son empreinte (l’image n’est pas conservée), chaque clic et chaque frappe avec ses coordonnées ou son texte.
+
+Le dépannage visuel s’active dans **Paramètres › Politiques de sécurité**, après les propositions d’actions.

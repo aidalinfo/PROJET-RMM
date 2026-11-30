@@ -10,8 +10,8 @@ use common::*;
 use rmm_protocol::command::{ExecContext, Shell};
 use rmm_server_core::repo::ai_access::AiAccessSettings;
 use rmm_server_core::repo::ai_actions::{
-    AiActionFilter, AiActionOutcome, AiActionStatus, AiActionTargets, MAX_PENDING_PER_USER,
-    NewAiActionRequest,
+    AiActionFilter, AiActionKind, AiActionOutcome, AiActionStatus, AiActionTargets,
+    MAX_PENDING_PER_USER, NewAiActionRequest, NewAiDesktopRequest,
 };
 use rmm_server_core::repo::commands::NewCommandJob;
 use rmm_server_core::repo::scripts::NewScript;
@@ -392,6 +392,224 @@ async fn une_demande_echue_expire_et_le_planificateur_l_ecrit() {
             .iter()
             .any(|(action, details)| action == "ai_action.expired"
                 && details["request_id"] == request.id.to_string())
+    );
+}
+
+/// Lot B : une validation restée `approving` (arrêt brutal entre la réservation et la fin) est
+/// passée `refused` (`interrupted`) par le planificateur au bout de 2 minutes, et auditée.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_validation_interrompue_est_refusee_par_le_planificateur() {
+    let db = database().await;
+    let org = random_org();
+    let admin = owner(&org);
+    let g = group(&db, &admin, "Siège").await;
+    let machine = enrolled_machine(&db, &admin, &g, "PC-01").await.machine.id;
+    let tech = user_scope(&org, OrgRole::Technician);
+    let request = db
+        .create_ai_action_request(&tech, proposal(AiActionTargets::Machines(vec![machine])))
+        .await
+        .expect("proposition");
+    db.reserve_ai_action_request(&tech, request.id)
+        .await
+        .expect("réservée");
+    let system = OrgScope::system_for(org.clone(), "scheduler");
+    // Moins de 2 minutes : la validation est peut-être en cours, rien ne bouge.
+    db.expire_ai_action_requests(&system, OffsetDateTime::now_utc() + Duration::seconds(60))
+        .await
+        .expect("passage");
+    assert_eq!(
+        db.get_ai_action_request(&tech, request.id)
+            .await
+            .expect("lecture")
+            .status,
+        AiActionStatus::Approving
+    );
+    let later = OffsetDateTime::now_utc() + Duration::minutes(3);
+    assert!(
+        db.scheduler_expired_ai_action_orgs(later)
+            .await
+            .expect("organisations")
+            .contains(&org)
+    );
+    db.expire_ai_action_requests(&system, later)
+        .await
+        .expect("passage");
+    let refused = db
+        .get_ai_action_request(&tech, request.id)
+        .await
+        .expect("lecture");
+    assert_eq!(refused.status, AiActionStatus::Refused);
+    assert!(
+        refused
+            .decision_note
+            .as_deref()
+            .is_some_and(|note| note.contains("interrompue"))
+    );
+    assert!(
+        audit(&db, &org)
+            .await
+            .iter()
+            .any(|(action, details)| action == "ai_action.refused"
+                && details["request_id"] == request.id.to_string()
+                && details["refusal_code"] == "interrupted")
+    );
+    // Plus rien à reprendre ensuite.
+    assert!(
+        !db.scheduler_expired_ai_action_orgs(later)
+            .await
+            .expect("organisations")
+            .contains(&org)
+    );
+}
+
+/// Lot B : une session de dépannage visuel se propose sur une machine de l'organisation, de 5 à 30
+/// minutes, et sa fin s'enregistre une seule fois.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_session_de_depannage_se_propose_et_se_clot_une_fois() {
+    let db = database().await;
+    let org = random_org();
+    let admin = owner(&org);
+    let g = group(&db, &admin, "Siège").await;
+    let machine = enrolled_machine(&db, &admin, &g, "PC-01").await.machine.id;
+    let tech = user_scope(&org, OrgRole::Technician);
+    let desktop = |minutes: u32| NewAiDesktopRequest {
+        client_id: "client-de-test".into(),
+        reason: "Voir la fenêtre d'erreur".into(),
+        machine,
+        duration_minutes: minutes,
+    };
+    for minutes in [4, 31] {
+        assert_eq!(
+            code(db.create_ai_desktop_request(&tech, desktop(minutes)).await),
+            "invalid"
+        );
+    }
+    let request = db
+        .create_ai_desktop_request(&tech, desktop(5))
+        .await
+        .expect("proposition");
+    assert_eq!(request.kind, AiActionKind::DesktopSession);
+    assert_eq!(request.duration_minutes, Some(5));
+    assert_eq!(request.machine_ids, vec![machine]);
+    assert_eq!(request.script_body, None);
+    // Pas encore validée : rien à clore.
+    assert!(
+        !db.close_ai_desktop_session(&tech, request.id, "fin", 0)
+            .await
+            .expect("clôture")
+    );
+    db.reserve_ai_action_request(&tech, request.id)
+        .await
+        .expect("réservée");
+    let approved = db
+        .finish_ai_action_request(
+            &tech,
+            request.id,
+            AiActionOutcome::SessionOpened {
+                session_id: Uuid::new_v4(),
+            },
+        )
+        .await
+        .expect("validée");
+    assert_eq!(approved.status, AiActionStatus::Approved);
+    assert_eq!(approved.execution_id, None);
+    assert!(
+        db.close_ai_desktop_session(&tech, request.id, "échéance", 4)
+            .await
+            .expect("clôture")
+    );
+    assert!(
+        !db.close_ai_desktop_session(&tech, request.id, "encore", 0)
+            .await
+            .expect("clôture unique")
+    );
+    let closed = db
+        .get_ai_action_request(&tech, request.id)
+        .await
+        .expect("lecture");
+    assert!(closed.session_closed_at.is_some());
+    let entries = audit(&db, &org).await;
+    let closes: Vec<_> = entries
+        .iter()
+        .filter(|(action, _)| action == "desktop.ai_session.close")
+        .collect();
+    assert_eq!(closes.len(), 1);
+    assert_eq!(closes[0].1["actions"], 4);
+    assert_eq!(closes[0].1["reason"], "échéance");
+    // Une autre organisation ne la voit pas et ne la clôt pas.
+    let other = user_scope(&random_org(), OrgRole::Technician);
+    assert_eq!(
+        code(db.get_ai_action_request(&other, request.id).await),
+        "not_found"
+    );
+}
+
+/// Lot B : une session validée dont le serveur a perdu la trace (redémarrage) est close par le
+/// planificateur une minute après son échéance, motif `interrupted`.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_session_orpheline_est_close_par_le_planificateur() {
+    let db = database().await;
+    let org = random_org();
+    let admin = owner(&org);
+    let g = group(&db, &admin, "Siège").await;
+    let machine = enrolled_machine(&db, &admin, &g, "PC-01").await.machine.id;
+    let tech = user_scope(&org, OrgRole::Technician);
+    let request = db
+        .create_ai_desktop_request(
+            &tech,
+            NewAiDesktopRequest {
+                client_id: "client-de-test".into(),
+                reason: "Voir la fenêtre d'erreur".into(),
+                machine,
+                duration_minutes: 5,
+            },
+        )
+        .await
+        .expect("proposition");
+    db.reserve_ai_action_request(&tech, request.id)
+        .await
+        .expect("réservée");
+    db.finish_ai_action_request(
+        &tech,
+        request.id,
+        AiActionOutcome::SessionOpened {
+            session_id: Uuid::new_v4(),
+        },
+    )
+    .await
+    .expect("validée");
+    let system = OrgScope::system_for(org.clone(), "scheduler");
+    // Pendant la session : rien.
+    db.expire_ai_action_requests(&system, OffsetDateTime::now_utc() + Duration::minutes(3))
+        .await
+        .expect("passage");
+    assert!(
+        db.get_ai_action_request(&tech, request.id)
+            .await
+            .expect("lecture")
+            .session_closed_at
+            .is_none()
+    );
+    db.expire_ai_action_requests(&system, OffsetDateTime::now_utc() + Duration::minutes(7))
+        .await
+        .expect("passage");
+    assert!(
+        db.get_ai_action_request(&tech, request.id)
+            .await
+            .expect("lecture")
+            .session_closed_at
+            .is_some()
+    );
+    assert!(
+        audit(&db, &org)
+            .await
+            .iter()
+            .any(|(action, details)| action == "desktop.ai_session.close"
+                && details["request_id"] == request.id.to_string()
+                && details["reason"] == "interrupted")
     );
 }
 

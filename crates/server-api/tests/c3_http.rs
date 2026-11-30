@@ -649,6 +649,14 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
             Some(json!({ "note": "non" })),
         )
         .await;
+    probe
+        .not_found(
+            Method::POST,
+            "/ai-actions/{id}/stop",
+            &format!("/ai-actions/{request_b}/stop"),
+            None,
+        )
+        .await;
     let intact = app
         .db
         .get_ai_action_request(&b.scope, request_b)

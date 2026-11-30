@@ -101,7 +101,7 @@ describe('écran de consentement', () => {
     at(`/consent?${SIGNED}`)
     const w = await mount(ConsentPage, { route: `/consent?${SIGNED}` })
     await waitFor(() => w.find('[data-test="consent"]').exists())
-    expect(w.get('[data-test="consent-ability-actions"]').text()).toBe('Proposer des actions sur les machines (chaque action sera validée par vous dans la console).')
+    expect(w.get('[data-test="consent-ability-actions"]').text()).toBe('Proposer des actions sur les machines, dont des sessions où l\'agent voit l\'écran et utilise la souris et le clavier (chaque action et chaque session sera validée par vous dans la console).')
     expect(w.get('[data-test="consent-ability-noDirectAction"]').text()).toContain('attend votre validation')
     expect(w.find('[data-test="consent-ability-readOnly"]').exists()).toBe(false)
     expect(w.text()).not.toContain('lecture seule')
@@ -115,7 +115,7 @@ describe('écran de consentement', () => {
     at(`/consent?${SIGNED}`)
     const w = await mount(ConsentPage, { route: `/consent?${SIGNED}` })
     await waitFor(() => w.find('[data-test="consent"]').exists())
-    expect(w.get('[data-test="consent-ability-actions"]').text()).toBe('Propose actions on machines (you will approve each action in the console).')
+    expect(w.get('[data-test="consent-ability-actions"]').text()).toBe('Propose actions on machines, including sessions where the agent sees the screen and uses the mouse and keyboard (you will approve each action and each session in the console).')
   })
 
   it('« Autoriser » envoie la demande signée au fournisseur et suit l’URL rendue', async () => {

@@ -2,6 +2,7 @@
 // Actions des agents IA (MCP v2, spec 2026-11-30-mcp-v2-actions §4.6) : demandes en attente de
 // l'organisation active, puis l'historique. Chaque demande s'ouvre sur sa propre page, où elle se lit en
 // entier et se tranche : volontairement, aucune validation groupée (« tout valider ») ici (§5).
+// Une session de dépannage visuel ouverte (spec §10) s'arrête aussi d'ici (« Arrêter la session »).
 import type { Schemas } from '@rmm/api-client'
 
 import { apiErrorKey } from '~/utils/api-errors'
@@ -80,6 +81,29 @@ watch(activeOrganizationId, (org) => {
   if (org) void load()
 }, { immediate: true })
 
+const toast = useToast()
+const stopping = ref<string | null>(null)
+
+/** Arrête la session de dépannage visuel ouverte d'une demande, sans quitter la liste. */
+async function stopSession(a: AiAction) {
+  if (stopping.value) return
+  stopping.value = a.id
+  try {
+    const { data, error } = await api.POST('/ai-actions/{id}/stop', { params: { path: { id: a.id } } })
+    if (data) {
+      history.value = history.value.map((item) => (item.id === data.id ? data : item))
+      toast.add({ title: t('aiActions.detail.stoppedToast'), icon: 'i-material-symbols-check-circle-outline-rounded' })
+      return
+    }
+    toast.add({ title: t(apiErrorKey(error)), color: 'error' })
+    await load()
+  } catch (e) {
+    toast.add({ title: t(apiErrorKey(e)), color: 'error' })
+  } finally {
+    stopping.value = null
+  }
+}
+
 const forbidden = computed(() => meStatus.value === 'success' && !can('run_commands'))
 
 const STATUS_TONE: Record<AiAction['status'], string> = {
@@ -133,6 +157,12 @@ const sections = computed(() => [
               <span class="text-[13px] text-(--text-2) truncate">{{ $t('aiActions.detail.clientAgent', { name: labels.client(a.client_id) }) }} · {{ labels.person(a.requested_by) }}</span>
               <span class="text-xs text-(--text-3)">{{ $t('aiActions.summary', { machines: a.machines.length, when: formatRelative(a.created_at, locale) }) }}</span>
             </span>
+            <template v-if="a.session_open">
+              <span class="rmm-pill bg-(--warn-soft) text-(--warn)" data-test="session-live">{{ $t('aiActions.sessionLive') }}</span>
+              <button type="button" class="rmm-btn rmm-btn--danger" :disabled="stopping !== null" data-test="stop-session" @click.prevent.stop="stopSession(a)">
+                <RmmIcon name="stop-circle" :size="18" />{{ $t('aiActions.stop') }}
+              </button>
+            </template>
             <span class="rmm-pill" :class="STATUS_TONE[a.status]" data-test="status">{{ $t(`aiActions.status.${a.status}`) }}</span>
             <RmmIcon name="chevron-right" :size="18" class="text-(--text-3)" />
           </NuxtLink>

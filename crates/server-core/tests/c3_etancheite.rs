@@ -26,6 +26,7 @@ use rmm_server_core::repo::agent_updates::{
 };
 use rmm_server_core::repo::ai_actions::{
     AiActionFilter, AiActionOutcome, AiActionStatus, AiActionTargets, NewAiActionRequest,
+    NewAiDesktopRequest,
 };
 use rmm_server_core::repo::commands::{NewCommandJob, ResultStatus};
 use rmm_server_core::repo::deployments::{
@@ -664,6 +665,26 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         )
         .await,
         "create_ai_action_request (script de B)",
+    );
+    // Lot B : session de dépannage visuel. A ne propose rien sur une machine de B et ne clôt pas la
+    // session d'une demande de B.
+    assert_not_found(
+        db.create_ai_desktop_request(
+            &a,
+            NewAiDesktopRequest {
+                client_id: "client-a".into(),
+                reason: "voir l'écran de B".into(),
+                machine: machine_b,
+                duration_minutes: 15,
+            },
+        )
+        .await,
+        "create_ai_desktop_request (machine de B)",
+    );
+    assert!(
+        !db.close_ai_desktop_session(&a, request_b, "fin", 0)
+            .await
+            .expect("close_ai_desktop_session depuis A")
     );
     let intact = db
         .get_ai_action_request(&b, request_b)

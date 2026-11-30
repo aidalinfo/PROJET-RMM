@@ -30,3 +30,23 @@ Ressources tierces distribuées
   Copyright (c) 2023 Vercel, in collaboration with basement.studio.
   Polices de la console, fichiers woff2 non modifiés tirés du paquet npm `geist` 1.9.2 et renommés
   `<Famille>-<graisse>.woff2` : apps/console/public/fonts/ (texte de la licence : OFL-Geist.txt).
+
+- OpenH264 — https://github.com/cisco/openh264 — licence BSD à 2 clauses (BSD-2-Clause)
+  Copyright (c) 2013, Cisco Systems. All rights reserved.
+  Décodeur H.264 compilé depuis ses sources et lié au binaire rmm-server (crates `openh264` et
+  `openh264-sys2` 0.9, de Ralf Biedert, BSD-2-Clause) : décodage côté serveur du flux de bureau pour
+  le dépannage visuel des agents IA (docs/adr/0022-actions-des-agents-ia.md). Compilé depuis la
+  source, il ne bénéficie pas de la licence de brevets H.264 que Cisco accorde à ses binaires
+  pré-compilés : point consigné dans l'ADR 0022, à examiner avant une distribution commerciale.
+  Redistribution permise sous réserve de conserver cet avis, la liste des conditions et l'avertissement
+  suivants :
+  Redistribution and use in source and binary forms, with or without modification, are permitted
+  provided that the following conditions are met: 1. Redistributions of source code must retain the
+  above copyright notice, this list of conditions and the following disclaimer. 2. Redistributions in
+  binary form must reproduce the above copyright notice, this list of conditions and the following
+  disclaimer in the documentation and/or other materials provided with the distribution. THIS
+  SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+  WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+  A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+  LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES ARISING IN
+  ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

@@ -307,7 +307,7 @@ async fn les_outils_et_le_skill_sont_servis() {
         .iter()
         .filter_map(|tool| tool["name"].as_str())
         .collect();
-    assert_eq!(names.len(), 26, "{names:?}");
+    assert_eq!(names.len(), 35, "{names:?}");
     for name in [
         "orgs_list",
         "machines_list",
@@ -784,6 +784,41 @@ async fn c3_mcp_un_jeton_de_a_n_atteint_aucune_ressource_de_b() {
         ),
     ];
     for (tool, args) in action_by_id {
+        let result = call(tool, args).await;
+        assert_eq!(tool_error(&result).as_deref(), Some("not_found"), "{tool}");
+    }
+
+    // Dépannage visuel (lot B) : A l'ouvre aussi ; aucune machine ni demande de B n'est atteinte.
+    app.db
+        .set_ai_access_settings(
+            &OrgScope::system_for(a.org.clone(), "test"),
+            rmm_server_core::repo::ai_access::AiAccessSettings {
+                enabled: true,
+                actions_enabled: true,
+                desktop_enabled: true,
+            },
+        )
+        .await
+        .expect("dépannage visuel de A");
+    let rb = request_b.id.to_string();
+    let desktop_by_id: [(&'static str, Value); 9] = [
+        (
+            "desktop_session_propose",
+            json!({ "machine_id": mb, "reason": "voir l'écran de B" }),
+        ),
+        ("desktop_screenshot", json!({ "id": rb })),
+        ("desktop_click", json!({ "id": rb, "x": 1, "y": 1 })),
+        ("desktop_move", json!({ "id": rb, "x": 1, "y": 1 })),
+        (
+            "desktop_scroll",
+            json!({ "id": rb, "x": 1, "y": 1, "dy": 1 }),
+        ),
+        ("desktop_type", json!({ "id": rb, "text": "a" })),
+        ("desktop_key", json!({ "id": rb, "keys": "enter" })),
+        ("desktop_select_screen", json!({ "id": rb, "screen": null })),
+        ("desktop_session_end", json!({ "id": rb })),
+    ];
+    for (tool, args) in desktop_by_id {
         let result = call(tool, args).await;
         assert_eq!(tool_error(&result).as_deref(), Some("not_found"), "{tool}");
     }

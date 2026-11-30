@@ -13,6 +13,12 @@ base64 = "0.22"
 bytes = "1"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 getrandom = "0.3"
+# Spectateur interne du dépannage visuel (ADR 0022) : images JPEG des tuiles (décodeur Rust pur) et
+# captures PNG rendues à l'agent IA. Sans les formats par défaut (avif, rayon…).
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+# Décodage H.264 du flux de bureau côté serveur : OpenH264 de Cisco (BSD-2), compilé depuis ses
+# sources (C++, `g++` requis ; assembleur `nasm` facultatif). Voir NOTICE et ADR 0022.
+openh264 = "0.9"
 rmm-protocol = { path = "../protocol" }
 rmm-server-core = { path = "../server-core" }
 serde_json = "1"
@@ -26,6 +32,8 @@ tokio-util = { version = "0.7", features = ["rt"] }
 tracing = "0.1"
 
 [dev-dependencies]
+# Tuiles JPEG de référence, produites par l'encodeur de repli des agents.
+rmm-desktop = { path = "../desktop" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }
 
 [lints]

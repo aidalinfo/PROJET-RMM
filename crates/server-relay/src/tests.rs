@@ -2114,3 +2114,228 @@ fn le_motif_d_un_refus_porte_la_cause_d_un_affichage_indisponible_sans_son_detai
         "refus d'une autre session"
     );
 }
+
+// ---------------------------------------------------------------- spectateur interne (ADR 0022)
+
+/// Image clé JPEG (tuiles du repli des agents) d'une couleur unie.
+fn jpeg_keyframe(width: u16, height: u16, rgb: [u8; 3]) -> RelayFrame {
+    use rmm_desktop::pipeline::FrameEncoder;
+    use rmm_protocol::desktop::{VideoCodec, VideoFrame, VideoFrameHeader};
+    let mut frame = rmm_desktop::pixels::Frame::new(u32::from(width), u32::from(height));
+    for px in frame.data.as_chunks_mut::<4>().0 {
+        px.copy_from_slice(&[rgb[2], rgb[1], rgb[0], 255]);
+    }
+    let mut encoder: Box<dyn FrameEncoder> = Box::new(rmm_desktop::jpeg::JpegTiles::new());
+    let encoded = encoder
+        .encode(&frame, true, 20_000, 30)
+        .expect("encodage")
+        .expect("image");
+    RelayFrame::Data(
+        VideoFrame {
+            header: VideoFrameHeader {
+                codec: VideoCodec::JpegTiles,
+                keyframe: true,
+                screen: rmm_protocol::desktop::ALL_SCREENS,
+                width,
+                height,
+                timestamp_us: 1,
+                input_seq: 0,
+            },
+            body: encoded.data,
+        }
+        .encode(),
+    )
+}
+
+impl Fixture {
+    /// Session de bureau retirée du relais, fin journalisée.
+    async fn desktop_gone(&self) {
+        let waited = tokio::time::timeout(STEP, async {
+            while self.relay.session_count() > 0 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert!(waited.is_ok(), "session retirée");
+        self.audited("desktop.close").await;
+    }
+}
+
+impl Peer {
+    /// Prochain contrôle de bureau reçu, en sautant les autres trames.
+    async fn next_desktop_control(
+        &mut self,
+        wanted: impl Fn(&DesktopControl) -> bool,
+    ) -> DesktopControl {
+        loop {
+            if let RelayFrame::Control(json) = self.frame().await {
+                let control: DesktopControl = serde_json::from_slice(&json).expect("contrôle");
+                if wanted(&control) {
+                    return control;
+                }
+            }
+        }
+    }
+}
+
+/// Spec MCP v2 §10 : le spectateur interne est une jambe spectateur ordinaire (jeton, image clé à
+/// l'arrivée, `desktop.join`) ; il reconstitue l'image et rend une capture réduite ; ses entrées
+/// arrivent à l'agent comme celles d'un navigateur.
+#[tokio::test(flavor = "multi_thread")]
+async fn le_spectateur_interne_rend_une_capture_et_envoie_les_entrees_de_l_agent_ia() {
+    use crate::ai_viewer::input::{Basis, InputCounter, key_combo};
+    use rmm_protocol::desktop::{MouseButton, ScreenInfo};
+
+    let fx = fixture();
+    let (id, _grant, mut agent) = fx.desktop_with_agent().await;
+    let viewer = fx
+        .relay
+        .attach_ai_viewer(fx.scope.clone(), id)
+        .expect("spectateur interne");
+    fx.wait(id, |s| s.viewers == 1).await;
+    fx.audited("desktop.join").await;
+    // Comme pour un navigateur : une image clé est demandée à l'arrivée.
+    agent
+        .next_desktop_control(|c| *c == DesktopControl::RequestKeyframe)
+        .await;
+    let screens = vec![ScreenInfo {
+        index: 0,
+        name: "Écran 1".into(),
+        x: 0,
+        y: 0,
+        width: 3200,
+        height: 900,
+        primary: true,
+    }];
+    agent.desktop(&DesktopControl::Screens {
+        screens: screens.clone(),
+        selected: None,
+    });
+    agent.send(jpeg_keyframe(3200, 900, [10, 120, 200]));
+    let shot = viewer.screenshot(1568, STEP).await.expect("capture");
+    assert_eq!((shot.width, shot.height), (1568, 441));
+    assert_eq!((shot.frame.width, shot.frame.height), (3200, 900));
+    assert!(shot.png.starts_with(&[0x89, b'P', b'N', b'G']));
+    assert_eq!(
+        viewer.screens().map(|s| s.screens),
+        Some(screens),
+        "écrans annoncés par l'agent"
+    );
+
+    // Clic au centre de la capture → centre de l'image reçue.
+    let basis = Basis {
+        shot_width: shot.width,
+        shot_height: shot.height,
+        frame_width: shot.frame.width,
+        frame_height: shot.frame.height,
+    };
+    let at = basis.to_frame(784, 220).expect("coordonnées");
+    assert_eq!(at, (1601, 450));
+    let mut counter = InputCounter::default();
+    viewer
+        .send(&counter.click(at, MouseButton::Left, false))
+        .await
+        .expect("clic");
+    let moved = agent
+        .next_desktop_control(|c| matches!(c, DesktopControl::PointerMove { .. }))
+        .await;
+    assert!(matches!(
+        moved,
+        DesktopControl::PointerMove {
+            x: 1601,
+            y: 450,
+            ..
+        }
+    ));
+    for down in [true, false] {
+        let button = agent
+            .next_desktop_control(|c| matches!(c, DesktopControl::PointerButton { .. }))
+            .await;
+        assert!(
+            matches!(button, DesktopControl::PointerButton { button: MouseButton::Left, down: d, x: 1601, y: 450, .. } if d == down),
+            "{button:?}"
+        );
+    }
+    viewer
+        .send(&counter.keys(&key_combo("ctrl+c").expect("combinaison")))
+        .await
+        .expect("touches");
+    let key = agent
+        .next_desktop_control(|c| matches!(c, DesktopControl::Key { .. }))
+        .await;
+    assert!(
+        matches!(key, DesktopControl::Key { ref code, down: true, .. } if code == "ControlLeft")
+    );
+    // Jamais de Ctrl+Alt+Suppr ni de presse-papiers, même demandé directement.
+    for forbidden in [
+        DesktopControl::SecureAttention,
+        DesktopControl::Clipboard { text: "x".into() },
+    ] {
+        assert!(viewer.send(&[forbidden]).await.is_err());
+    }
+
+    // Une capture « après l'action » attend l'image suivante.
+    let before = viewer.frames_applied();
+    agent.send(jpeg_keyframe(3200, 900, [200, 20, 20]));
+    assert!(viewer.wait_frame_after(before, STEP).await);
+    let after = viewer.screenshot(1568, STEP).await.expect("capture");
+    assert_ne!(after.sha256, shot.sha256);
+
+    // Quitter sans terminer : la session reste pour les techniciens qui regardent.
+    viewer.leave(false, "fin de la session de l'agent IA").await;
+    fx.wait(id, |s| s.viewers == 0).await;
+    assert!(fx.relay.status(fx.scope.org_id(), id).is_some());
+}
+
+/// Un refus de consentement (ou toute fin de session) est vu par le spectateur interne, avec son
+/// motif ; une session d'une autre organisation n'accepte pas de spectateur interne.
+#[tokio::test(flavor = "multi_thread")]
+async fn le_spectateur_interne_voit_la_fin_et_ne_traverse_pas_les_organisations() {
+    let fx = fixture();
+    let (id, _grant, _agent) = fx.desktop_with_agent().await;
+    let other = technician(&org("org_b"), "usr_b");
+    assert!(matches!(
+        fx.relay.attach_ai_viewer(other, id),
+        Err(AiViewerError::Relay(RelayError::NotFound))
+    ));
+    let viewer = fx
+        .relay
+        .attach_ai_viewer(fx.scope.clone(), id)
+        .expect("spectateur interne");
+    fx.wait(id, |s| s.viewers == 1).await;
+    fx.emit(AgentMessage::ChannelRefused {
+        session_id: id,
+        reason: ChannelRefusal::ConsentDenied,
+    });
+    let reason = tokio::time::timeout(STEP, viewer.wait_closed())
+        .await
+        .expect("fin vue dans le délai");
+    assert!(reason.contains("consent_denied"), "{reason}");
+    assert!(matches!(
+        viewer.screenshot(1568, STEP).await,
+        Err(AiViewerError::Closed(_))
+    ));
+    fx.desktop_gone().await;
+}
+
+/// Terminer la session de l'agent IA la termine pour tous (trame de fin du relais).
+#[tokio::test(flavor = "multi_thread")]
+async fn le_spectateur_interne_peut_terminer_la_session_pour_tous() {
+    let fx = fixture();
+    let (id, grant, _agent) = fx.desktop_with_agent().await;
+    let mut human = fx.join(id, grant.token.expose());
+    let viewer = fx
+        .relay
+        .attach_ai_viewer(fx.scope.clone(), id)
+        .expect("spectateur interne");
+    fx.wait(id, |s| s.viewers == 2).await;
+    viewer.leave(true, "session de l'agent IA arrêtée").await;
+    loop {
+        if let RelayFrame::Close(reason) = human.frame().await {
+            assert!(reason.contains("spectateur"), "{reason}");
+            break;
+        }
+    }
+    fx.desktop_gone().await;
+    assert!(viewer.closed().is_some());
+}

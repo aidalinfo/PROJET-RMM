@@ -1,0 +1,687 @@
+//! Dépannage visuel par un agent IA (ADR 0022, spec MCP v2 §10) : proposition par l'outil MCP,
+//! validation dans la console qui ouvre la session de bureau (consentement du groupe), captures et
+//! entrées par les outils `desktop_*`, journal de chaque capture et de chaque action, fin par la
+//! personne, par l'agent, par le réglage coupé ou par un refus de consentement ; cloisonnement C3.
+//!
+//! L'agent du poste est simulé : sa jambe du relais est un canal en mémoire
+//! ([`rmm_server_api::relay::Relay::serve_agent_socket`]) qui envoie des images en tuiles JPEG.
+
+// Crate de test : les tests peuvent `expect` (lint `expect_used` du workspace).
+#![allow(clippy::expect_used)]
+
+mod common;
+
+use std::pin::Pin;
+use std::task::{Context, Poll};
+use std::time::Duration;
+
+use axum::http::StatusCode;
+use bytes::Bytes;
+use common::*;
+use futures_util::{Sink, Stream};
+use rmm_protocol::desktop::{
+    ALL_SCREENS, DesktopControl, MouseButton, VideoCodec, VideoFrame, VideoFrameHeader,
+};
+use rmm_protocol::ids::SessionId;
+use rmm_protocol::messages::{AgentMessage, ChannelRefusal, ServerMessage};
+use rmm_protocol::relay::{
+    ChannelParams, LegRole, RELAY_PROTOCOL_VERSION, RelayFrame, RelayHello, RelayOpen,
+};
+use rmm_server_api::relay::{Incoming, Outgoing};
+use rmm_server_core::repo::ai_access::AiAccessSettings;
+use rmm_server_core::{AgentEvent, OrgId, OrgScope};
+use serde_json::{Value, json};
+use tokio::sync::mpsc;
+use uuid::Uuid;
+
+const STEP: Duration = Duration::from_secs(10);
+
+async fn enable_desktop(app: &TestApp, org: &OrgId) {
+    app.db
+        .set_ai_access_settings(
+            &OrgScope::system_for(org.clone(), "test"),
+            AiAccessSettings {
+                enabled: true,
+                actions_enabled: true,
+                desktop_enabled: true,
+            },
+        )
+        .await
+        .expect("dépannage visuel activé");
+}
+
+// ---------------------------------------------------------------- agent du poste simulé
+
+struct AgentSocket {
+    rx: mpsc::UnboundedReceiver<Incoming>,
+    tx: mpsc::UnboundedSender<Outgoing>,
+}
+
+impl Stream for AgentSocket {
+    type Item = Result<Incoming, String>;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        self.rx.poll_recv(cx).map(|message| message.map(Ok))
+    }
+}
+
+impl Sink<Outgoing> for AgentSocket {
+    type Error = String;
+
+    fn poll_ready(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Result<(), String>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn start_send(self: Pin<&mut Self>, item: Outgoing) -> Result<(), String> {
+        self.tx.send(item).map_err(|_| "jambe fermée".to_owned())
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Result<(), String>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn poll_close(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Result<(), String>> {
+        Poll::Ready(Ok(()))
+    }
+}
+
+/// Jambe agent simulée d'une session de bureau.
+struct Agent {
+    tx: mpsc::UnboundedSender<Incoming>,
+    rx: mpsc::UnboundedReceiver<Outgoing>,
+}
+
+impl Agent {
+    fn attach(app: &TestApp, open: &RelayOpen) -> Self {
+        let (in_tx, in_rx) = mpsc::unbounded_channel();
+        let (out_tx, out_rx) = mpsc::unbounded_channel();
+        let relay = app.relay.clone();
+        tokio::spawn(async move {
+            relay
+                .serve_agent_socket(
+                    AgentSocket {
+                        rx: in_rx,
+                        tx: out_tx,
+                    },
+                    ip("198.51.100.7"),
+                )
+                .await;
+        });
+        let hello = RelayHello {
+            relay_protocol_version: RELAY_PROTOCOL_VERSION,
+            session_id: open.session_id,
+            role: LegRole::Agent,
+            token: open.token.clone(),
+        };
+        in_tx
+            .send(Incoming::Text(serde_json::to_string(&hello).expect("json")))
+            .expect("jambe");
+        Self {
+            tx: in_tx,
+            rx: out_rx,
+        }
+    }
+
+    fn send(&self, frame: RelayFrame) {
+        self.tx
+            .send(Incoming::Binary(Bytes::from(frame.encode())))
+            .expect("jambe agent ouverte");
+    }
+
+    /// Image clé d'une couleur unie (tuiles JPEG du repli des agents).
+    fn keyframe(&self, width: u16, height: u16, rgb: [u8; 3]) {
+        use rmm_desktop::pipeline::FrameEncoder;
+        let mut frame = rmm_desktop::pixels::Frame::new(u32::from(width), u32::from(height));
+        for px in frame.data.as_chunks_mut::<4>().0 {
+            px.copy_from_slice(&[rgb[2], rgb[1], rgb[0], 255]);
+        }
+        let mut encoder: Box<dyn FrameEncoder> = Box::new(rmm_desktop::jpeg::JpegTiles::new());
+        let encoded = encoder
+            .encode(&frame, true, 20_000, 30)
+            .expect("encodage")
+            .expect("image");
+        self.send(RelayFrame::Data(
+            VideoFrame {
+                header: VideoFrameHeader {
+                    codec: VideoCodec::JpegTiles,
+                    keyframe: true,
+                    screen: ALL_SCREENS,
+                    width,
+                    height,
+                    timestamp_us: 1,
+                    input_seq: 0,
+                },
+                body: encoded.data,
+            }
+            .encode(),
+        ));
+    }
+
+    /// Prochain contrôle de bureau reçu qui satisfait `wanted`.
+    async fn next(&mut self, wanted: impl Fn(&DesktopControl) -> bool) -> DesktopControl {
+        tokio::time::timeout(STEP, async {
+            loop {
+                let Some(Outgoing::Binary(bytes)) = self.rx.recv().await else {
+                    continue;
+                };
+                if let Ok(RelayFrame::Control(json)) = RelayFrame::decode(&bytes)
+                    && let Ok(control) = serde_json::from_slice::<DesktopControl>(&json)
+                    && wanted(&control)
+                {
+                    return control;
+                }
+            }
+        })
+        .await
+        .expect("contrôle reçu dans le délai")
+    }
+}
+
+// ---------------------------------------------------------------- outils
+
+fn structured(result: &Value) -> &Value {
+    &result["structuredContent"]
+}
+
+#[track_caller]
+fn refused(result: &Value, code: &str) {
+    assert_eq!(result["isError"], true, "{result}");
+    assert_eq!(structured(result)["error"], code, "{result}");
+}
+
+#[track_caller]
+fn ok(result: &Value) -> &Value {
+    assert_ne!(result["isError"], true, "{result}");
+    structured(result)
+}
+
+/// Bloc `image` PNG d'un résultat d'outil.
+fn image_block(result: &Value) -> Option<Vec<u8>> {
+    use base64::Engine;
+    result["content"]
+        .as_array()?
+        .iter()
+        .find(|block| block["type"] == "image")
+        .and_then(|block| {
+            assert_eq!(block["mimeType"], "image/png");
+            base64::engine::general_purpose::STANDARD
+                .decode(block["data"].as_str()?)
+                .ok()
+        })
+}
+
+/// Ordre d'ouverture du bureau envoyé à l'agent.
+fn desktop_open(app: &TestApp, f: &Fleet) -> Option<(RelayOpen, String)> {
+    app.hub
+        .sent_to(&f.agent())
+        .into_iter()
+        .rev()
+        .find_map(|message| match message {
+            ServerMessage::OpenChannel {
+                relay,
+                params: ChannelParams::Desktop(params),
+            } => Some((relay, params.operator_name)),
+            _ => None,
+        })
+}
+
+/// Événements d'audit `action` de l'organisation, détails compris.
+async fn audited(app: &TestApp, org: &OrgId, action: &str) -> Vec<Value> {
+    app.db
+        .list_audit(
+            &OrgScope::system_for(org.clone(), "test"),
+            rmm_server_core::PageRequest::first(200),
+        )
+        .await
+        .expect("audit")
+        .items
+        .into_iter()
+        .filter(|entry| entry.action == action)
+        .map(|entry| entry.details)
+        .collect()
+}
+
+/// Propose une session par l'outil MCP, la valide dans la console, raccorde l'agent du poste.
+async fn opened_session(app: &TestApp, f: &Fleet, user: &str) -> (Uuid, String, Agent, SessionId) {
+    let mcp = app.mcp_actions_token(user, &[(&f.org, "technician")]);
+    let proposed = app
+        .mcp_tool(
+            &mcp,
+            "desktop_session_propose",
+            json!({
+                "machine_id": f.machine.id,
+                "duration_minutes": 10,
+                "reason": "L'imprimante n'apparaît pas dans la boîte de dialogue",
+            }),
+        )
+        .await;
+    let proposed = ok(&proposed).clone();
+    assert_eq!(proposed["status"], "pending");
+    assert_eq!(proposed["kind"], "desktop_session");
+    assert_eq!(proposed["duration_minutes"], 10);
+    let id: Uuid = proposed["request_id"]
+        .as_str()
+        .expect("demande")
+        .parse()
+        .expect("uuid");
+    assert!(
+        desktop_open(app, f).is_none(),
+        "rien n'est ouvert avant la validation"
+    );
+
+    let token = app.token(&f.org, user, "technician");
+    let approved = app
+        .post(&format!("/ai-actions/{id}/approve"), &token, json!({}))
+        .await;
+    approved.expect(StatusCode::OK);
+    let approved = approved.json();
+    assert_eq!(approved["status"], "approved");
+    assert_eq!(approved["session_open"], true);
+    let (open, operator) = desktop_open(app, f).expect("ordre d'ouverture du bureau");
+    assert!(operator.starts_with("Agent IA"), "{operator}");
+    assert!(operator.contains(&format!("{user}@rmm.test")), "{operator}");
+    assert_eq!(approved["session_id"], open.session_id.0.to_string());
+    let agent = Agent::attach(app, &open);
+    (id, mcp, agent, open.session_id)
+}
+
+// ---------------------------------------------------------------- scénarios
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn session_validee_capture_clic_frappe_puis_arret_par_la_personne() {
+    let app = app().await;
+    let f = fleet(&app, "PC-ACCUEIL").await;
+    enable_desktop(&app, &f.org).await;
+    let user = random_user();
+    let (id, mcp, mut agent, session) = opened_session(&app, &f, &user).await;
+    let token = app.token(&f.org, &user, "technician");
+
+    // Avant toute capture, un clic est refusé : l'agent doit d'abord regarder.
+    let blind = app
+        .mcp_tool(&mcp, "desktop_click", json!({ "id": id, "x": 1, "y": 1 }))
+        .await;
+    refused(&blind, "screenshot_required");
+
+    agent.keyframe(3200, 900, [10, 120, 200]);
+    let shot = app
+        .mcp_tool(&mcp, "desktop_screenshot", json!({ "id": id }))
+        .await;
+    let meta = ok(&shot).clone();
+    assert_eq!(
+        (meta["width"].as_u64(), meta["height"].as_u64()),
+        (Some(1568), Some(441))
+    );
+    let png = image_block(&shot).expect("capture PNG en contenu image");
+    assert!(png.starts_with(&[0x89, b'P', b'N', b'G']));
+    let sha = meta["sha256"].as_str().expect("empreinte").to_owned();
+
+    // Clic au centre de la capture → centre de l'image reçue par le poste.
+    let clicked = app
+        .mcp_tool(
+            &mcp,
+            "desktop_click",
+            json!({ "id": id, "x": 784, "y": 220, "double": true }),
+        )
+        .await;
+    let clicked = ok(&clicked).clone();
+    assert_eq!(clicked["action"]["action"], "double_click");
+    let moved = agent
+        .next(|c| matches!(c, DesktopControl::PointerMove { .. }))
+        .await;
+    assert!(
+        matches!(
+            moved,
+            DesktopControl::PointerMove {
+                x: 1601,
+                y: 450,
+                ..
+            }
+        ),
+        "{moved:?}"
+    );
+    let button = agent
+        .next(|c| matches!(c, DesktopControl::PointerButton { .. }))
+        .await;
+    assert!(matches!(
+        button,
+        DesktopControl::PointerButton {
+            button: MouseButton::Left,
+            down: true,
+            ..
+        }
+    ));
+
+    // Texte tapé : touches physiques, Maj pour les majuscules ; journalisé en entier.
+    let typed = app
+        .mcp_tool(
+            &mcp,
+            "desktop_type",
+            json!({ "id": id, "text": "Imprimante 2", "layout": "us" }),
+        )
+        .await;
+    ok(&typed);
+    let shift = agent
+        .next(|c| matches!(c, DesktopControl::Key { .. }))
+        .await;
+    assert!(
+        matches!(shift, DesktopControl::Key { ref code, down: true, .. } if code == "ShiftLeft")
+    );
+    let refused_text = app
+        .mcp_tool(&mcp, "desktop_type", json!({ "id": id, "text": "é" }))
+        .await;
+    refused(&refused_text, "untypable");
+    let sas = app
+        .mcp_tool(
+            &mcp,
+            "desktop_key",
+            json!({ "id": id, "keys": "ctrl+alt+del" }),
+        )
+        .await;
+    refused(&sas, "forbidden");
+    ok(&app
+        .mcp_tool(&mcp, "desktop_key", json!({ "id": id, "keys": "enter" }))
+        .await);
+
+    // Journal : chaque capture (empreinte, jamais l'image) et chaque action (texte intégral).
+    let shots = audited(&app, &f.org, "desktop.ai_screenshot").await;
+    assert!(
+        shots.iter().any(|d| d["sha256"] == sha.as_str()),
+        "{shots:?}"
+    );
+    assert!(
+        shots
+            .iter()
+            .all(|d| d.get("png").is_none() && d["via"] == "mcp")
+    );
+    let inputs = audited(&app, &f.org, "desktop.ai_input").await;
+    for action in ["double_click", "type", "key"] {
+        assert!(
+            inputs
+                .iter()
+                .any(|d| d["action"] == action && d["request_id"] == id.to_string()),
+            "{action} : {inputs:?}"
+        );
+    }
+    let typed_entry = inputs
+        .iter()
+        .find(|d| d["action"] == "type")
+        .expect("frappe journalisée");
+    assert_eq!(typed_entry["text"], "Imprimante 2");
+    assert_eq!(typed_entry["via"], "mcp");
+    assert_eq!(typed_entry["client_id"], MCP_CLIENT);
+    let click_entry = inputs
+        .iter()
+        .find(|d| d["action"] == "double_click")
+        .expect("clic journalisé");
+    assert_eq!(click_entry["screenshot_sha256"], sha.as_str());
+    assert_eq!(click_entry["frame_x"], 1601);
+    assert_eq!(
+        audited(&app, &f.org, "desktop.ai_session.open").await.len(),
+        1
+    );
+
+    // La personne arrête la session depuis la console : l'agent IA perd aussitôt l'écran.
+    let stopped = app
+        .post(&format!("/ai-actions/{id}/stop"), &token, json!({}))
+        .await;
+    stopped.expect(StatusCode::OK);
+    assert_eq!(stopped.json()["session_open"], false);
+    assert!(stopped.json()["session_closed_at"].is_string());
+    let after = app
+        .mcp_tool(&mcp, "desktop_screenshot", json!({ "id": id }))
+        .await;
+    refused(&after, "session_closed");
+    let closes = audited(&app, &f.org, "desktop.ai_session.close").await;
+    assert_eq!(closes.len(), 1, "{closes:?}");
+    assert!(closes[0]["actions"].as_u64() >= Some(3), "{closes:?}");
+    assert_eq!(
+        audited(&app, &f.org, "desktop.ai_session.stop").await.len(),
+        1
+    );
+    // La session du relais ouverte pour l'agent IA est terminée avec elle.
+    let gone = tokio::time::timeout(STEP, async {
+        while app.relay.status(&f.org, session).is_some() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await;
+    assert!(gone.is_ok(), "session du relais terminée");
+    // Arrêter de nouveau : plus rien d'ouvert.
+    app.post(&format!("/ai-actions/{id}/stop"), &token, json!({}))
+        .await
+        .expect(StatusCode::CONFLICT);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn sans_validation_sans_portee_ou_sans_reglage_rien_ne_s_ouvre() {
+    let app = app().await;
+    let f = fleet(&app, "PC-REFUS").await;
+    let user = random_user();
+    let without_scope = app.mcp_token(&user, &[(&f.org, "technician")]);
+    let mcp = app.mcp_actions_token(&user, &[(&f.org, "technician")]);
+    let args = json!({ "machine_id": f.machine.id, "reason": "voir l'écran" });
+
+    // Lecture seule activée : le dépannage visuel reste fermé.
+    app.db
+        .set_ai_access_settings(
+            &f.scope,
+            AiAccessSettings {
+                enabled: true,
+                actions_enabled: true,
+                desktop_enabled: false,
+            },
+        )
+        .await
+        .expect("réglages");
+    refused(
+        &app.mcp_tool(&mcp, "desktop_session_propose", args.clone())
+            .await,
+        "ai_desktop_disabled",
+    );
+    enable_desktop(&app, &f.org).await;
+    refused(
+        &app.mcp_tool(&without_scope, "desktop_session_propose", args.clone())
+            .await,
+        "insufficient_scope",
+    );
+    // Un viewer n'a pas la prise en main.
+    let viewer = app.mcp_actions_token(&random_user(), &[(&f.org, "viewer")]);
+    refused(
+        &app.mcp_tool(&viewer, "desktop_session_propose", args.clone())
+            .await,
+        "forbidden",
+    );
+    // Durée hors bornes.
+    let long = json!({ "machine_id": f.machine.id, "reason": "x", "duration_minutes": 31 });
+    assert_eq!(
+        app.mcp_tool(&mcp, "desktop_session_propose", long).await["isError"],
+        true
+    );
+
+    let proposed = app.mcp_tool(&mcp, "desktop_session_propose", args).await;
+    let id = ok(&proposed)["request_id"].as_str().expect("id").to_owned();
+    // Pas encore validée : aucun outil d'écran.
+    refused(
+        &app.mcp_tool(&mcp, "desktop_screenshot", json!({ "id": id }))
+            .await,
+        "session_not_open",
+    );
+    // Un autre membre ne valide pas à la place de la personne ; un viewer non plus.
+    let other = app.token(&f.org, &random_user(), "technician");
+    app.post(&format!("/ai-actions/{id}/approve"), &other, json!({}))
+        .await
+        .expect(StatusCode::FORBIDDEN);
+    // Machine hors ligne : refus explicite, la demande reste en attente.
+    app.hub.set_online(f.agent(), false);
+    let token = app.token(&f.org, &user, "technician");
+    let offline = app
+        .post(&format!("/ai-actions/{id}/approve"), &token, json!({}))
+        .await;
+    offline.expect(StatusCode::CONFLICT);
+    assert_eq!(offline.code(), "machine_offline");
+    let still = app.get(&format!("/ai-actions/{id}"), &token).await;
+    assert_eq!(still.json()["status"], "pending");
+    assert!(desktop_open(&app, &f).is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn le_reglage_coupe_ferme_la_session_et_une_seconde_session_sur_la_machine_est_refusee() {
+    let app = app().await;
+    let f = fleet(&app, "PC-REGLAGE").await;
+    enable_desktop(&app, &f.org).await;
+    let user = random_user();
+    let (id, mcp, agent, _) = opened_session(&app, &f, &user).await;
+    agent.keyframe(640, 360, [50, 50, 50]);
+    ok(&app
+        .mcp_tool(&mcp, "desktop_screenshot", json!({ "id": id }))
+        .await);
+    // Une seule session d'agent IA par machine.
+    let second = app
+        .mcp_tool(
+            &mcp,
+            "desktop_session_propose",
+            json!({ "machine_id": f.machine.id, "reason": "encore" }),
+        )
+        .await;
+    refused(&second, "desktop_busy");
+
+    // Un admin coupe le dépannage visuel : la session se ferme aussitôt.
+    let admin = app.token(&f.org, &random_user(), "admin");
+    app.call(
+        axum::http::Method::PUT,
+        "/ai-access",
+        &admin,
+        Some(json!({ "enabled": true, "actions_enabled": true, "desktop_enabled": false })),
+    )
+    .await
+    .expect(StatusCode::OK);
+    refused(
+        &app.mcp_tool(&mcp, "desktop_screenshot", json!({ "id": id }))
+            .await,
+        "ai_desktop_disabled",
+    );
+    let token = app.token(&f.org, &user, "technician");
+    let read = app.get(&format!("/ai-actions/{id}"), &token).await;
+    assert_eq!(read.json()["session_open"], false);
+    assert!(read.json()["session_closed_at"].is_string());
+    let closes = audited(&app, &f.org, "desktop.ai_session.close").await;
+    assert_eq!(closes.len(), 1);
+    assert!(
+        closes[0]["reason"]
+            .as_str()
+            .is_some_and(|r| r.contains("désactivé")),
+        "{closes:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_refus_de_consentement_ferme_la_session_et_l_agent_le_lit() {
+    let app = app().await;
+    let f = fleet(&app, "PC-CONSENT-IA").await;
+    enable_desktop(&app, &f.org).await;
+    let user = random_user();
+    let (id, mcp, _agent, session) = opened_session(&app, &f, &user).await;
+    app.hub.emit(AgentEvent {
+        org: f.org.clone(),
+        machine: f.machine.id,
+        agent: f.agent(),
+        message: AgentMessage::ChannelRefused {
+            session_id: session,
+            reason: ChannelRefusal::ConsentDenied,
+        },
+    });
+    let closed = tokio::time::timeout(STEP, async {
+        loop {
+            let read = app
+                .get(
+                    &format!("/ai-actions/{id}"),
+                    &app.token(&f.org, &user, "technician"),
+                )
+                .await;
+            if read.json()["session_closed_at"].is_string() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await;
+    assert!(closed.is_ok(), "session close après le refus");
+    refused(
+        &app.mcp_tool(&mcp, "desktop_screenshot", json!({ "id": id }))
+            .await,
+        "session_closed",
+    );
+    let closes = audited(&app, &f.org, "desktop.ai_session.close").await;
+    assert!(
+        closes[0]["reason"]
+            .as_str()
+            .is_some_and(|r| r.contains("consent_denied")),
+        "{closes:?}"
+    );
+}
+
+/// C3 : une session, une demande ou une machine d'une autre organisation est introuvable, par
+/// chaque outil du dépannage visuel et par la route d'arrêt.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn c3_une_session_d_une_autre_organisation_est_introuvable() {
+    let app = app().await;
+    let a = fleet(&app, "PC-A").await;
+    let b = fleet(&app, "PC-B").await;
+    enable_desktop(&app, &a.org).await;
+    enable_desktop(&app, &b.org).await;
+    let user_b = random_user();
+    let (id_b, _, agent_b, _) = opened_session(&app, &b, &user_b).await;
+    agent_b.keyframe(320, 200, [1, 2, 3]);
+
+    // La même personne, membre de A seulement, avec un jeton qui n'ouvre que A.
+    let mcp_a = app.mcp_actions_token(&user_b, &[(&a.org, "technician")]);
+    refused(
+        &app.mcp_tool(
+            &mcp_a,
+            "desktop_session_propose",
+            json!({ "machine_id": b.machine.id, "reason": "machine de B" }),
+        )
+        .await,
+        "not_found",
+    );
+    for (tool, extra) in [
+        ("desktop_screenshot", json!({})),
+        ("desktop_click", json!({ "x": 1, "y": 1 })),
+        ("desktop_move", json!({ "x": 1, "y": 1 })),
+        ("desktop_scroll", json!({ "x": 1, "y": 1, "dy": 1 })),
+        ("desktop_type", json!({ "text": "a" })),
+        ("desktop_key", json!({ "keys": "enter" })),
+        ("desktop_select_screen", json!({ "screen": null })),
+        ("desktop_session_end", json!({})),
+    ] {
+        let mut args = extra;
+        args["id"] = json!(id_b);
+        refused(&app.mcp_tool(&mcp_a, tool, args).await, "not_found");
+    }
+    let token_a = app.token(&a.org, &user_b, "admin");
+    app.post(&format!("/ai-actions/{id_b}/stop"), &token_a, json!({}))
+        .await
+        .expect(StatusCode::NOT_FOUND);
+    app.post(&format!("/ai-actions/{id_b}/approve"), &token_a, json!({}))
+        .await
+        .expect(StatusCode::NOT_FOUND);
+    // Rien de B n'a fuité dans le journal de A.
+    let journal_a = audited(&app, &a.org, "desktop.ai_input").await;
+    assert!(journal_a.is_empty());
+    let read_b = app
+        .get(
+            &format!("/ai-actions/{id_b}"),
+            &app.token(&b.org, &user_b, "technician"),
+        )
+        .await;
+    assert_eq!(
+        read_b.json()["session_open"],
+        true,
+        "la session de B continue"
+    );
+}

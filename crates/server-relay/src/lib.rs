@@ -31,6 +31,10 @@
 //! spectateur qui arrive, avant tout le reste, et à celui qui repart d'une image clé après avoir
 //! pris du retard (défaut X2 de la recette).
 //!
+//! Dépannage visuel par un agent IA (ADR 0022) : un **spectateur interne** ([`ai_viewer`]), jambe
+//! spectateur ordinaire reliée en mémoire, reconstitue l'image (H.264 décodé par OpenH264, tuiles
+//! JPEG) pour les captures et envoie les entrées traduites de l'agent IA.
+//!
 //! Audit (S8) : ouverture (`terminal.open`), arrivée de chaque spectateur (`terminal.join`), refus,
 //! et fin (`terminal.close`, avec la durée).
 //!
@@ -40,6 +44,7 @@
 // (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
 #![cfg_attr(test, allow(clippy::expect_used))]
 
+pub mod ai_viewer;
 mod config;
 mod files;
 mod leg;
@@ -74,6 +79,7 @@ use tokio::sync::{broadcast, mpsc};
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
+pub use ai_viewer::{AiViewer, AiViewerError, Screens};
 pub use config::{AGENT_LEG_PATH, ConfigError, RelayConfig, VIEWER_SUBPROTOCOL};
 pub use files::TransferSpec;
 pub use leg::{Incoming, Outgoing, close_code};
@@ -964,6 +970,18 @@ impl Relay {
         let agent_ended = state.agent_ended.clone();
         drop(state);
         Ok((session, feed, agent_ended))
+    }
+
+    /// Jambe agent sur un transport déjà établi et abstrait (messages [`Incoming`] et
+    /// [`Outgoing`]) : la passerelle passe par [`Relay::serve_agent_leg`] (WebSocket) ; les tests
+    /// d'autres crates y branchent un agent simulé en mémoire.
+    pub async fn serve_agent_socket<S, E>(&self, socket: S, peer: IpAddr)
+    where
+        S: Stream<Item = Result<Incoming, E>> + Sink<Outgoing> + Unpin + Send,
+        E: Display,
+        <S as Sink<Outgoing>>::Error: Display,
+    {
+        self.run_agent_leg(socket, peer).await;
     }
 
     /// Jambe agent, une fois le WebSocket établi.
