@@ -18,7 +18,7 @@ use std::sync::Mutex;
 use super::api::{CGRect, CGSize};
 use super::objc::{EdgeInsets, Id, NO, Objc, Sel, YES};
 use super::{Library, LoadError, Loader, api, data};
-use crate::menubar::popover::{Avatar, Card, EndSummary, PopoverModel, Tint, elapsed};
+use crate::menubar::popover::{Avatar, Card, EndSummary, Glyph, PopoverModel, Tint, elapsed};
 
 /// Largeur du popover (maquette : 360 points).
 const WIDTH: f64 = 360.0;
@@ -616,8 +616,12 @@ impl Builder<'_> {
                 let fill = self.kit.faded(self.kit.tint(Tint::Blue)?, 0.15);
                 self.badge_view(label, fill, 32.0, 16.0)
             }
-            Avatar::Symbol(name) => {
-                let symbol = self.symbol(name, 14.0, self.kit.color(c"windowBackgroundColor")?)?;
+            Avatar::Symbol(glyph) => {
+                let symbol = self.symbol(
+                    sf_symbol(*glyph),
+                    14.0,
+                    self.kit.color(c"windowBackgroundColor")?,
+                )?;
                 let fill = self.kit.color(c"labelColor")?;
                 self.badge_view(symbol, fill, 32.0, 16.0)
             }
@@ -765,7 +769,8 @@ impl Builder<'_> {
             let head = self.stack(HORIZONTAL, 10.0, ALIGN_CENTER_Y, &[avatar, titles, chrono])?;
             let mut chips = Vec::new();
             for chip in &card.chips {
-                let icon = self.symbol(chip.symbol, 11.0, self.kit.color(c"labelColor")?)?;
+                let icon =
+                    self.symbol(sf_symbol(chip.glyph), 11.0, self.kit.color(c"labelColor")?)?;
                 let label = self.label(&chip.label, 11.0, REGULAR, c"labelColor", false)?;
                 let row = self.stack(HORIZONTAL, 4.0, ALIGN_CENTER_Y, &[icon, label])?;
                 let fill = self.kit.color(c"controlBackgroundColor")?;
@@ -789,7 +794,7 @@ impl Builder<'_> {
 
     fn header(&self, model: &PopoverModel) -> Result<Id, LoadError> {
         let white = self.kit.color(c"whiteColor")?;
-        let symbol = self.symbol(c"lifepreserver", 16.0, white)?;
+        let symbol = self.symbol(sf_symbol(Glyph::Support), 16.0, white)?;
         let icon = self.badge_view(symbol, self.kit.tint(Tint::Blue)?, 30.0, 8.0)?;
         let titles = self.titles(&model.title, &model.subtitle, None, 14.0)?;
         let mut row = vec![icon, titles];
@@ -836,7 +841,7 @@ impl Builder<'_> {
     /// Récapitulatif de fin (2e).
     fn summary(&self, summary: &EndSummary) -> Result<Id, LoadError> {
         let white = self.kit.color(c"whiteColor")?;
-        let check = self.symbol(c"checkmark", 14.0, white)?;
+        let check = self.symbol(sf_symbol(Glyph::Check), 14.0, white)?;
         let icon = self.badge_view(check, self.kit.tint(Tint::Green)?, 30.0, 15.0)?;
         let titles = self.titles(
             &summary.title,
@@ -877,6 +882,18 @@ enum ButtonStyle {
     Plain,
     RedText,
     RedFill,
+}
+
+/// Symbole SF Symbols d'un pictogramme.
+pub(crate) fn sf_symbol(glyph: Glyph) -> &'static CStr {
+    match glyph {
+        Glyph::Support => c"lifepreserver",
+        Glyph::Terminal => c"terminal",
+        Glyph::Files => c"doc.on.doc",
+        Glyph::Screen => c"display",
+        Glyph::Mouse => c"computermouse",
+        Glyph::Check => c"checkmark",
+    }
 }
 
 fn tint_name(tint: Tint) -> &'static CStr {

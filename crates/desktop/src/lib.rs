@@ -7,7 +7,8 @@
 //! - [`jpeg`] : encodeur par tuiles JPEG (Rust pur) ;
 //! - [`pipeline`] : capture → encodage → trame du relais, contrôles des spectateurs, mesures ;
 //! - [`framing`] : trames préfixées par leur longueur entre le service et son processus assistant ;
-//! - [`helper`] : boucle commune des assistants Unix (X11, macOS) reliés au service par leurs tubes.
+//! - [`helper`] : boucle commune des assistants Unix (X11, macOS) reliés au service par leurs tubes ;
+//! - [`tray`] : icône des sessions de techniciens (protocole service ⇄ assistant, contenu affiché).
 //!
 //! La capture ([`pipeline::ScreenSource`]) et les encodeurs ([`pipeline::FrameEncoder`]) sont des
 //! traits génériques sur le type d'erreur de la plateforme : `SystemError` sous Windows,
@@ -25,6 +26,7 @@ pub mod jpeg;
 pub mod pipeline;
 pub mod pixels;
 pub mod rate;
+pub mod tray;
 
 /// Échec de la chaîne de capture (hors appel au système).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

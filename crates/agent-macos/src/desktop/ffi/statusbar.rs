@@ -26,7 +26,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use super::objc::{Id, NO, Objc, Sel, YES};
 use super::popover::{Content, Popover, PopoverKit};
 use super::{Library, LoadError, Loader, api, function};
-use crate::menubar::popover::{EndSummary, IconState, STATUS_SYMBOLS, SUMMARY_SECONDS, icon};
+use crate::menubar::popover::{EndSummary, IconState, Machine, SUMMARY_SECONDS, icon};
 use crate::menubar::{Lang, MenuEntry, MenuModel, MenuState};
 
 /// `NSApplicationActivationPolicyAccessory`.
@@ -503,7 +503,7 @@ impl Installed {
 
     fn render_sessions(&self, popover: &Popover) -> Result<(), LoadError> {
         let (state, lang) = self.host.state();
-        let model = crate::menubar::popover::popover(&state, lang);
+        let model = crate::menubar::popover::popover(&state, lang, Machine::Mac);
         popover.render(
             Content::Sessions(&model),
             self.controller as Id,
@@ -737,6 +737,9 @@ fn ns_string(objc: &Objc, text: &str) -> Result<Id, LoadError> {
         .map_err(|_| class_error("NSString (caractère nul)"))?;
     objc.string(&text)
 }
+
+/// Symboles SF Symbols de l'icône, du préféré au repli.
+const STATUS_SYMBOLS: [&CStr; 2] = [c"lifepreserver", c"desktopcomputer"];
 
 /// Image de l'icône : le premier symbole connu de [`STATUS_SYMBOLS`] (autoreleased), ou nil.
 fn status_image(objc: &Objc, description: &str) -> Result<Id, LoadError> {

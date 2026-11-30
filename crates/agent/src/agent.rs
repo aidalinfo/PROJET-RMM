@@ -129,6 +129,8 @@ pub struct Agent {
     dispatcher: Dispatcher,
     outbox_rx: mpsc::UnboundedReceiver<AgentMessage>,
     events: Option<mpsc::UnboundedSender<AgentEvent>>,
+    /// Canal de contrôle établi ou non (icône des sessions grisée hors ligne).
+    connected: tokio::sync::watch::Sender<bool>,
     updater: Option<Arc<Updater>>,
     update_tx: mpsc::UnboundedSender<Prepared>,
     update_rx: mpsc::UnboundedReceiver<Prepared>,
@@ -178,6 +180,7 @@ impl Agent {
             dispatcher,
             outbox_rx,
             events: None,
+            connected: tokio::sync::watch::channel(false).0,
             updater: None,
             update_tx,
             update_rx,
@@ -215,6 +218,11 @@ impl Agent {
         self.restart.clone()
     }
 
+    /// Canal de contrôle établi (`true`) ou non, suivi en continu.
+    pub fn connection(&self) -> tokio::sync::watch::Receiver<bool> {
+        self.connected.subscribe()
+    }
+
     /// Sessions des techniciens ouvertes sur le poste, pour les montrer à son utilisateur (icône
     /// de la barre des menus macOS, ADR 0021).
     pub fn activity(&self) -> crate::activity::Activity {
@@ -238,6 +246,15 @@ impl Agent {
     }
 
     fn emit(&self, event: AgentEvent) {
+        match &event {
+            AgentEvent::Connected { .. } => {
+                self.connected.send_replace(true);
+            }
+            AgentEvent::Disconnected(_) | AgentEvent::ConnectFailed(_) | AgentEvent::Stopped => {
+                self.connected.send_replace(false);
+            }
+            _ => {}
+        }
         if let Some(events) = &self.events
             && events.send(event).is_err()
         {

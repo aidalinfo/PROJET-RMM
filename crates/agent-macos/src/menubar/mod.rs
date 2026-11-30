@@ -20,173 +20,20 @@
 //! AppKit est dans `crate::desktop::ffi::statusbar`.
 
 pub mod helper;
-pub mod popover;
 
 use std::ffi::CStr;
 
 use rmm_protocol::ids::SessionId;
 use rmm_protocol::relay::ChannelKind;
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
+
+pub use rmm_desktop::tray::view as popover;
+pub use rmm_desktop::tray::{
+    Device, HelperRequest, Lang, MAX_LINE, MenuSession, MenuState, decode_line, encode_line,
+    primary_address,
+};
 
 /// Sous-commande du binaire qui lance l'assistant de la barre des menus.
 pub const HELPER_COMMAND: &str = "menubar-helper";
-/// Longueur maximale d'une ligne du protocole, dans un sens comme dans l'autre (au-delà : ligne
-/// refusée). Une ligne d'état tient seize sessions (plafond des canaux de l'agent) bien en deçà.
-pub const MAX_LINE: usize = 64 * 1024;
-
-/// Sessions ouvertes, envoyées par le démon à l'assistant.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct MenuState {
-    pub sessions: Vec<MenuSession>,
-    /// Canal de contrôle vers le serveur établi (absent : démon antérieur au champ, connecté).
-    #[serde(default = "connected_by_default")]
-    pub connected: bool,
-    /// Poste et agent, affichés au pied du popover (absent : démon antérieur au champ).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub device: Option<Device>,
-}
-
-impl Default for MenuState {
-    fn default() -> Self {
-        Self {
-            sessions: Vec::new(),
-            connected: true,
-            device: None,
-        }
-    }
-}
-
-fn connected_by_default() -> bool {
-    true
-}
-
-/// Le poste, vu par l'utilisateur.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Device {
-    /// Nom du poste.
-    pub name: String,
-    /// Adresse IPv4 principale (absente : aucune interface active).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub address: Option<String>,
-    /// Version de l'agent.
-    pub agent_version: String,
-}
-
-/// Adresse IPv4 principale parmi `interfaces` : celle de `en0` d'abord (interface principale d'un
-/// Mac), sinon la première adresse privée ou publique qui n'est ni de bouclage ni locale au lien.
-pub fn primary_address(
-    interfaces: &[rmm_protocol::inventory::NetworkInterface],
-) -> Option<std::net::Ipv4Addr> {
-    let usable = |interface: &rmm_protocol::inventory::NetworkInterface| {
-        interface
-            .addresses
-            .iter()
-            .filter_map(|address| match address {
-                std::net::IpAddr::V4(v4) if !v4.is_loopback() && !v4.is_link_local() => Some(*v4),
-                _ => None,
-            })
-            .next()
-    };
-    interfaces
-        .iter()
-        .find(|interface| interface.name == "en0")
-        .and_then(usable)
-        .or_else(|| interfaces.iter().find_map(usable))
-}
-
-/// Une session de technicien.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct MenuSession {
-    pub session_id: SessionId,
-    pub kind: ChannelKind,
-    /// Technicien (vide : inconnu).
-    pub operator: String,
-    /// Heure d'ouverture, en secondes Unix.
-    pub started_at: i64,
-}
-
-/// Demande de l'utilisateur, envoyée par l'assistant au démon.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum HelperRequest {
-    /// Mettre fin à la session `session_id` (clic sur « Mettre fin à cette session »).
-    EndSession { session_id: SessionId },
-}
-
-#[cfg(test)]
-mod state_tests {
-    use super::*;
-    use rmm_protocol::inventory::NetworkInterface;
-
-    #[test]
-    fn un_etat_d_un_demon_plus_ancien_reste_lisible() {
-        let state: MenuState = decode_line(br#"{"sessions":[]}"#).expect("lisible");
-        assert!(state.connected);
-        assert_eq!(state.device, None);
-        assert_eq!(state, MenuState::default());
-    }
-
-    #[test]
-    fn l_adresse_principale_prefere_en0() {
-        let interface = |name: &str, addresses: &[&str]| NetworkInterface {
-            name: name.into(),
-            mac_address: None,
-            addresses: addresses
-                .iter()
-                .map(|a| a.parse().expect("adresse"))
-                .collect(),
-        };
-        let interfaces = vec![
-            interface("lo0", &["127.0.0.1", "::1"]),
-            interface("utun3", &["10.8.0.2"]),
-            interface("en0", &["fe80::1", "169.254.3.4", "192.168.1.20"]),
-        ];
-        assert_eq!(
-            primary_address(&interfaces),
-            Some("192.168.1.20".parse().expect("ipv4"))
-        );
-        assert_eq!(
-            primary_address(&interfaces[..2]),
-            Some("10.8.0.2".parse().expect("ipv4"))
-        );
-        assert_eq!(primary_address(&interfaces[..1]), None);
-    }
-}
-
-/// Ligne du protocole : JSON suivi d'un saut de ligne.
-pub fn encode_line<T: Serialize>(value: &T) -> Result<Vec<u8>, serde_json::Error> {
-    let mut line = serde_json::to_vec(value)?;
-    line.push(b'\n');
-    Ok(line)
-}
-
-/// Lit une ligne du protocole ; `None` : trop longue ou illisible (ignorée par l'appelant).
-pub fn decode_line<T: DeserializeOwned>(line: &[u8]) -> Option<T> {
-    if line.len() > MAX_LINE {
-        return None;
-    }
-    serde_json::from_slice(line.trim_ascii()).ok()
-}
-
-/// Langue des textes de l'icône.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Lang {
-    Fr,
-    En,
-}
-
-impl Lang {
-    /// Langue préférée de l'utilisateur (`fr`, `fr-FR`, `fr_CA`… → français ; le reste, ou rien,
-    /// → anglais).
-    pub fn from_tag(tag: Option<&str>) -> Self {
-        match tag {
-            Some(tag) if tag.get(..2).is_some_and(|p| p.eq_ignore_ascii_case("fr")) => Self::Fr,
-            _ => Self::En,
-        }
-    }
-}
-
 /// Aspect de l'icône.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Icon {

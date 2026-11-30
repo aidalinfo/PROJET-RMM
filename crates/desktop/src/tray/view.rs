@@ -1,5 +1,6 @@
-//! Contenu du popover de l'icône (maquette « Barre système », 1b, 1e et 2e ; ADR 0021) : ce qui est
-//! affiché, sans rien d'AppKit. Le rendu est dans `crate::desktop::ffi::popover`.
+//! Contenu affiché par l'icône (maquette « Barre système » : 1b popover macOS, 1c flyout Windows,
+//! 1d menu Linux, 1e états, 2e récapitulatif ; ADR 0021), sans rien d'un système : chaque agent le
+//! rend avec ses moyens (AppKit, Win32, StatusNotifierItem) et traduit les [`Glyph`].
 //!
 //! - icône : au repos, pastille **orange** pour une session sans écran (terminal, fichiers),
 //!   **rouge** dès qu'un technicien voit l'écran (prioritaire), grisée hors ligne ;
@@ -12,12 +13,43 @@
 //! Ce que la maquette montre et que le produit ne fait pas n'est pas affiché : enregistrement de
 //! session (hors v1, CDC R2), suspension du contrôle, messagerie, demande d'assistance (N1).
 
-use std::ffi::CStr;
-
 use rmm_protocol::ids::SessionId;
 use rmm_protocol::relay::ChannelKind;
 
 use super::{Lang, MenuSession, MenuState};
+
+/// Système du poste : il nomme la machine dans les textes (« ce Mac », « ce PC »).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Machine {
+    Mac,
+    Windows,
+    Linux,
+}
+
+impl Machine {
+    fn this(self, lang: Lang) -> &'static str {
+        match (self, lang) {
+            (Self::Mac, Lang::Fr) => "ce Mac",
+            (Self::Mac, Lang::En) => "this Mac",
+            (Self::Windows, Lang::Fr) => "ce PC",
+            (Self::Windows, Lang::En) => "this PC",
+            (Self::Linux, Lang::Fr) => "ce poste",
+            (Self::Linux, Lang::En) => "this computer",
+        }
+    }
+}
+
+/// Pictogramme, traduit par chaque système (SF Symbols, glyphes Segoe, noms d'icônes freedesktop).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Glyph {
+    /// Assistance à distance (icône de l'agent).
+    Support,
+    Terminal,
+    Files,
+    Screen,
+    Mouse,
+    Check,
+}
 
 /// État de l'icône (1e), du plus prioritaire au moins prioritaire.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,22 +83,19 @@ pub struct StatusIcon {
     pub tooltip: String,
 }
 
-/// Symbole de l'icône (SF Symbols), avec un repli si macOS ne le connaît pas.
-pub const STATUS_SYMBOLS: [&CStr; 2] = [c"lifepreserver", c"desktopcomputer"];
-
 /// Avatar d'une carte.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Avatar {
     /// Initiales sur un rond teinté (prise en main).
     Initials(String),
-    /// Symbole sur un rond sombre (terminal, fichiers).
-    Symbol(&'static CStr),
+    /// Pictogramme sur un rond sombre (terminal, fichiers).
+    Symbol(Glyph),
 }
 
 /// Puce de droits (« Écran », « Contrôle »).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Chip {
-    pub symbol: &'static CStr,
+    pub glyph: Glyph,
     pub label: String,
 }
 
@@ -267,11 +296,11 @@ fn card(session: &MenuSession, lang: Lang) -> Card {
             note: None,
             chips: vec![
                 Chip {
-                    symbol: c"display",
+                    glyph: Glyph::Screen,
                     label: screen.to_owned(),
                 },
                 Chip {
-                    symbol: c"computermouse",
+                    glyph: Glyph::Mouse,
                     label: control.to_owned(),
                 },
             ],
@@ -280,8 +309,8 @@ fn card(session: &MenuSession, lang: Lang) -> Card {
         };
     }
     let symbol = match session.kind {
-        ChannelKind::Files => c"doc.on.doc",
-        ChannelKind::Terminal | ChannelKind::Desktop => c"terminal",
+        ChannelKind::Files => Glyph::Files,
+        ChannelKind::Terminal | ChannelKind::Desktop => Glyph::Terminal,
     };
     let hidden = match lang {
         Lang::Fr => "Invisible à l'écran",
@@ -300,17 +329,15 @@ fn card(session: &MenuSession, lang: Lang) -> Card {
 }
 
 /// Contenu du popover pour `state`.
-pub fn popover(state: &MenuState, lang: Lang) -> PopoverModel {
+pub fn popover(state: &MenuState, lang: Lang, machine: Machine) -> PopoverModel {
+    let this = machine.this(lang);
+    let this_capitalized = capitalize(this);
     let count = state.sessions.len();
     let subtitle = match &state.device {
         Some(device) if !device.agent_version.is_empty() => match lang {
-            Lang::Fr => format!("Agent {} · ce Mac", device.agent_version),
-            Lang::En => format!("Agent {} · this Mac", device.agent_version),
+            Lang::Fr | Lang::En => format!("Agent {} · {this}", device.agent_version),
         },
-        _ => match lang {
-            Lang::Fr => "Ce Mac".to_owned(),
-            Lang::En => "This Mac".to_owned(),
-        },
+        _ => this_capitalized.clone(),
     };
     let badge = (count > 0).then(|| {
         let tint = if state.sessions.iter().any(sees_screen) {
@@ -328,11 +355,11 @@ pub fn popover(state: &MenuState, lang: Lang) -> PopoverModel {
     let empty = (count == 0).then(|| match lang {
         Lang::Fr => (
             "Aucun technicien connecté".to_owned(),
-            "Personne n'a accès à ce Mac en ce moment.".to_owned(),
+            format!("Personne n'a accès à {this} en ce moment."),
         ),
         Lang::En => (
             "No technician connected".to_owned(),
-            "Nobody has access to this Mac right now.".to_owned(),
+            format!("Nobody has access to {this} right now."),
         ),
     });
     let end_all = (count >= 2).then(|| {
@@ -348,13 +375,7 @@ pub fn popover(state: &MenuState, lang: Lang) -> PopoverModel {
         .as_ref()
         .map(|device| device.name.clone())
         .filter(|name| !name.is_empty());
-    let mut footer = device_name.unwrap_or_else(|| {
-        match lang {
-            Lang::Fr => "Ce Mac",
-            Lang::En => "This Mac",
-        }
-        .to_owned()
-    });
+    let mut footer = device_name.unwrap_or(this_capitalized);
     if let Some(address) = state.device.as_ref().and_then(|d| d.address.as_ref()) {
         footer.push_str(&format!(" · {address}"));
     }
@@ -380,6 +401,14 @@ pub fn popover(state: &MenuState, lang: Lang) -> PopoverModel {
             .collect(),
         end_all,
         footer: (footer, tint),
+    }
+}
+
+fn capitalize(text: &str) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
     }
 }
 
@@ -489,14 +518,18 @@ mod tests {
     fn une_prise_en_main_a_ses_puces_et_un_terminal_est_dit_invisible() {
         let desktop = session(ChannelKind::Desktop, "thomas.martin@aidalinfo.fr", 100);
         let terminal = session(ChannelKind::Terminal, "dev@pulsemyit.fr", 50);
-        let model = popover(&state(vec![terminal.clone(), desktop.clone()]), Lang::Fr);
+        let model = popover(
+            &state(vec![terminal.clone(), desktop.clone()]),
+            Lang::Fr,
+            Machine::Mac,
+        );
         assert_eq!(model.badge, Some(("2 actives".into(), Tint::Red)));
         assert_eq!(model.end_all.as_deref(), Some("Tout terminer"));
         assert_eq!(model.empty, None);
 
         let first = &model.cards[0];
         assert_eq!(first.session_id, terminal.session_id);
-        assert_eq!(first.avatar, Avatar::Symbol(c"terminal"));
+        assert_eq!(first.avatar, Avatar::Symbol(Glyph::Terminal));
         assert_eq!(first.title, "Terminal");
         assert_eq!(first.subtitle, "dev@pulsemyit.fr");
         assert_eq!(first.note.as_deref(), Some("Invisible à l'écran"));
@@ -521,7 +554,7 @@ mod tests {
         let mut quiet = state(vec![]);
         quiet.connected = false;
         quiet.device = None;
-        let model = popover(&quiet, Lang::En);
+        let model = popover(&quiet, Lang::En, Machine::Mac);
         assert_eq!(model.badge, None);
         assert_eq!(model.end_all, None);
         assert_eq!(
@@ -535,11 +568,30 @@ mod tests {
         assert_eq!(model.subtitle, "This Mac");
 
         // Une seule session : pas de « Tout terminer », pastille orange pour un transfert.
-        let files = popover(&state(vec![session(ChannelKind::Files, "", 0)]), Lang::Fr);
+        let files = popover(
+            &state(vec![session(ChannelKind::Files, "", 0)]),
+            Lang::Fr,
+            Machine::Windows,
+        );
         assert_eq!(files.end_all, None);
         assert_eq!(files.badge, Some(("1 active".into(), Tint::Orange)));
-        assert_eq!(files.cards[0].avatar, Avatar::Symbol(c"doc.on.doc"));
+        assert_eq!(files.cards[0].avatar, Avatar::Symbol(Glyph::Files));
         assert_eq!(files.cards[0].subtitle, "Un technicien");
+    }
+
+    #[test]
+    fn chaque_systeme_nomme_sa_machine() {
+        let mut quiet = state(vec![]);
+        quiet.device = None;
+        let windows = popover(&quiet, Lang::Fr, Machine::Windows);
+        assert_eq!(windows.subtitle, "Ce PC");
+        assert_eq!(
+            windows.empty.expect("vide").1,
+            "Personne n'a accès à ce PC en ce moment."
+        );
+        assert_eq!(windows.footer.0, "Ce PC");
+        let linux = popover(&quiet, Lang::En, Machine::Linux);
+        assert_eq!(linux.subtitle, "This computer");
     }
 
     #[test]

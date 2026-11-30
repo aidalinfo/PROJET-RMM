@@ -54,6 +54,7 @@ pub mod platform;
 pub mod pty;
 pub mod relay;
 pub mod tls;
+pub mod tray;
 pub mod update;
 
 pub use agent::{Agent, AgentError, AgentEvent, Connection, RestartFlag, SessionEnd};

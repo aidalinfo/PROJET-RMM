@@ -35,6 +35,9 @@ http-body-util = "0.1"
 hyper = { version = "1", default-features = false, features = ["client", "http1"] }
 hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
 rmm-protocol = { path = "../protocol" }
+# Rust pur : cadrage des tubes des assistants de bureau, protocole et contenu de l'icône des
+# sessions (`tray`), pour les trois systèmes.
+rmm-desktop = { path = "../desktop" }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -60,16 +63,12 @@ nix = { version = "0.30", features = ["net", "process", "signal", "term"] }
 # `rmm-agent` l'assemblent avec le cœur. Pas de cycle : `rmm-agent-linux` ne dépend pas de ce crate.
 [target.'cfg(target_os = "linux")'.dependencies]
 rmm-agent-linux = { path = "../agent-linux" }
-# Cadrage des tubes entre le service et l'assistant de bureau X11.
-rmm-desktop = { path = "../desktop" }
 
 # Couche système macOS (lot 10) : la plateforme `macos` et le binaire `rmm-agent` de macOS
 # l'assemblent avec le cœur. Ce crate compile aussi sous Linux (ses tests y tournent), mais le cœur
 # ne s'en sert que sous macOS.
 [target.'cfg(target_os = "macos")'.dependencies]
 rmm-agent-macos = { path = "../agent-macos" }
-# Cadrage des tubes entre le service et l'assistant de bureau macOS.
-rmm-desktop = { path = "../desktop" }
 
 [dev-dependencies]
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }

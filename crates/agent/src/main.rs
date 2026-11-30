@@ -423,7 +423,7 @@ mod macos_cli {
             // Auto-mise à jour (mécanisme 7) : bascule à côté du binaire lancé par launchd.
             let updater =
                 update::unix_updater(state_dir, &config_path, downloader, boot.to_owned());
-            let mut agent = Agent::new(config_path, config, key_store, Arc::new(platform))
+            let agent = Agent::new(config_path, config, key_store, Arc::new(platform))
                 .map_err(|error| error.to_string())?
                 .with_probation_marker(update::probation_marker_from_env())
                 .with_updater(updater);
@@ -438,27 +438,11 @@ mod macos_cli {
             });
             // Icône de la barre des menus (ADR 0021) : arrêtée avec l'agent, y compris avant un
             // redémarrage sur une mise à jour.
-            // État de la connexion au serveur, pour l'icône (grisée hors ligne).
-            let mut events = agent.subscribe();
-            let (connected_tx, connected) = tokio::sync::watch::channel(false);
-            tokio::spawn(async move {
-                while let Some(event) = events.recv().await {
-                    match event {
-                        rmm_agent::AgentEvent::Connected { .. } => {
-                            connected_tx.send_replace(true);
-                        }
-                        rmm_agent::AgentEvent::Disconnected(_)
-                        | rmm_agent::AgentEvent::ConnectFailed(_) => {
-                            connected_tx.send_replace(false);
-                        }
-                        _ => {}
-                    }
-                }
-            });
             let menubar_stop = shutdown.child_token();
-            let menubar = tokio::spawn(rmm_agent::macos_menubar::run(
+            let menubar = tokio::spawn(rmm_agent::tray::run(
+                Arc::new(rmm_agent::macos_menubar::MacosTray),
                 agent.activity(),
-                connected,
+                agent.connection(),
                 menubar_stop.clone(),
             ));
             agent.run(shutdown).await;
