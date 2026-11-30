@@ -1,0 +1,167 @@
+# ADR 0020 — Prise en main des smartphones : Android en assistance accompagnée, iOS en vue seule à part
+
+- **Statut** : **proposé — attend la décision du commanditaire** (Aidalinfo / Pulse myIT, CDC §1.1).
+  Cet ADR **rouvre un non-objectif** (N8, CDC §2.2 : « Pas de support mobile (Android/iOS) côté
+  agent ») : rien n'est développé tant que le commanditaire n'a pas tranché, et l'acceptation reste
+  conditionnée au test réel décrit plus bas.
+- **Date** : 2026-11-30
+- **Lot** : aucun lot du CDC. S'il est accepté, il ouvre un lot nouveau, placé **après le bureau
+  distant macOS** (ordre de travail N10 : Windows, Linux, macOS, puis mobile).
+- **Liens** : bureau distant Windows (ADR 0006), X11 (ADR 0010), macOS (ADR 0019) ; signature des
+  binaires (lot 8, ADR 0017) ; cloisonnement (ADR 0004, test C3).
+
+## Question
+
+Peut-on, depuis la console, **voir et piloter l'écran d'un smartphone** d'un client, comme on le
+fait pour un poste Windows, Linux ou macOS ? Si oui, sur quel système, avec quelles limites, et à
+quel coût pour le produit ?
+
+## Contexte
+
+- N8 a été posé parce que le besoin du MSP porte sur des parcs Windows. La demande actuelle vient de
+  l'usage : des utilisateurs du parc appellent aussi pour leur téléphone professionnel.
+- L'agent actuel est un **service système** (SYSTEM sous Windows, root sous Linux et macOS) écrit en
+  Rust, qui ouvre un WebSocket TLS 1.3 vers la passerelle (`crates/protocol/src/lib.rs`) et un second
+  vers le relais pour les flux interactifs. Le bureau distant transporte des tuiles JPEG
+  (`rmm-desktop`) ou une vidéo, et des entrées souris et clavier (`DesktopControl`,
+  `crates/protocol/src/desktop.rs`).
+- Un smartphone n'offre **rien de cela** : pas de service privilégié, pas de shell, pas
+  d'installation silencieuse de paquets. Ce qui suit est donc un **produit différent**, pas un
+  portage de l'agent.
+
+## Ce que les systèmes permettent (relevés du 30/11/2026)
+
+### iOS / iPadOS : voir oui, piloter non
+
+1. **Aucune API publique ne permet à une application tierce d'injecter des touchers ou des touches**
+   dans le système ou dans une autre application. Le bac à sable d'iOS l'interdit ; les API privées
+   qui le feraient sont refusées par la revue de l'App Store ou exigent un appareil débridé.
+2. **La prise de contrôle existe, mais Apple se la réserve.** Depuis iOS 18, FaceTime permet de
+   demander le contrôle de l'écran partagé par l'interlocuteur (« SharePlay remote control »,
+   support.apple.com, guide de l'iPhone, « Request or give remote control in a FaceTime call »).
+   C'est une fonction de FaceTime, entre comptes Apple, qu'aucune application tierce ne peut
+   appeler. Cela montre que la limite est une **règle de la plateforme**, pas une limite technique.
+3. **Ce qu'un tiers peut faire : diffuser l'écran.** ReplayKit (*Broadcast Upload Extension*) capte
+   tout l'écran, mais l'utilisateur doit lancer la diffusion **lui-même à chaque session** (Centre de
+   contrôle ou sélecteur dans l'app). L'extension a un plafond mémoire serré, **50 Mo** selon les
+   forums développeurs Apple et la documentation d'éditeurs (Twilio, Zego), sans page Apple qui le
+   confirme : sur iPad, il faut réduire l'image et encoder en H.264 matériel pour tenir.
+4. **Le MDM Apple ne débloque rien.** La liste des commandes MDM ne contient de commande de bureau à
+   distance que pour macOS (*Enable Remote Desktop*). Pour iOS, la commande la plus proche est
+   *Request Mirroring* (recopie AirPlay, avec l'accord de l'utilisateur) : une vue, pas un contrôle.
+5. **Constat chez les éditeurs** : TeamViewer documente qu'iOS ne permet pas la prise de contrôle et
+   propose seulement le partage d'écran avec annotations (« Visual Guidance »).
+6. **Distribution** : App Store (ou TestFlight) sous un compte Apple Developer Program, 99 $ par an
+   (CDC §814, relevé du 26/11/2026), avec la revue d'Apple.
+
+### Android : voir et piloter, avec l'accord de l'utilisateur à chaque session
+
+1. **Capture** : `MediaProjection`. Le guide officiel (developer.android.com, « Media projection »)
+   impose un **consentement avant chaque session** (une session = un `createVirtualDisplay()`), avec
+   un jeton à usage unique. Depuis Android 14, la capture tourne dans un service de premier plan de
+   type `mediaProjection` (notification visible).
+2. **Entrées** : un `AccessibilityService` peut simuler des gestes (`dispatchGesture` : toucher,
+   glisser, appui long) et des actions globales (`performGlobalAction` : Retour, Accueil, Applications
+   récentes, volet des notifications). Il n'existe pas d'injection clavier générale : la saisie de
+   texte passe par le champ qui a le focus.
+3. **Installation hors store (Android 13+)** : les « paramètres restreints » empêchent d'activer le
+   service d'accessibilité d'une application installée depuis un fichier APK, tant que l'utilisateur
+   ne l'a pas autorisé à la main (fiche de l'application → menu → « Autoriser les paramètres
+   restreints »). Les installations par un store (API d'installation par session) n'y sont pas
+   soumises.
+4. **Google Play** : une application qui utilise l'API d'accessibilité sans être un outil pour
+   personnes handicapées doit afficher une **divulgation explicite**, recueillir le consentement et
+   remplir une **déclaration dans la Play Console**. Google la refuse ou l'accepte après examen.
+   Aucun texte officiel ne traite le cas de la prise en main à distance : **l'acceptation n'est pas
+   garantie**. Il faut la tester par une vraie soumission.
+5. **Accès sans présence de l'utilisateur** : impossible en usage normal, puisque le consentement de
+   `MediaProjection` est demandé à chaque session. Seuls certains constructeurs (SDK propriétaires)
+   ou un appareil en mode *device owner* changent la donne : hors périmètre.
+
+## Ce que cela change pour le produit
+
+- **Assistance accompagnée seulement.** Le mode de consentement du groupe (`ask`, `notify`, `none`,
+  ADR 0006) est **remplacé par celui du système** : sur un téléphone, c'est toujours `ask`, et
+  l'utilisateur doit être devant l'appareil. La console doit le dire au lieu de proposer `none`.
+- **Fonctions réduites.** Ni commande, ni terminal, ni paquets, ni journaux d'événements, ni
+  Windows Update. L'inventaire se limite à ce que l'application peut lire (modèle, version d'Android,
+  batterie, stockage). Capacités annoncées : `desktop` et un inventaire réduit.
+- **Pas de service résident privilégié.** L'application se connecte quand l'utilisateur l'ouvre (ou
+  sur une notification), pas en permanence : la machine apparaît hors ligne le reste du temps.
+
+## Options
+
+| Option | Verdict |
+|---|---|
+| **A. Statu quo (N8 maintenu)** | Coût nul. Les demandes sur téléphone restent traitées par d'autres moyens (FaceTime entre utilisateurs, outil tiers). |
+| **B. Android seul, assistance accompagnée** (recommandée si N8 est rouvert) | Vue et contrôle réels. Application Android dédiée, consentement à chaque session, distribution par APK signé, Google Play en option après déclaration. |
+| **C. B + iOS en vue seule** (ReplayKit) | Le technicien voit l'écran et guide à la voix (pointeur ou annotations éventuellement). Il faut une application Swift en plus, une extension sous le plafond mémoire, un compte Apple Developer et la revue de l'App Store. **À décider séparément**, une fois B en service : la valeur d'une vue sans contrôle n'est pas démontrée. |
+| **D. iOS piloté par un accessoire matériel** (souris Bluetooth émulée + AssistiveTouch) | **Écarté** : il faut un boîtier près du téléphone, c'est fragile et ça ne fonctionne pas à distance. |
+| **E. Intégrer un produit tiers** | **Écarté** : contraire au produit libre et autonome (O2, O3, N7) et sans gain sur iOS. |
+
+## Esquisse technique de l'option B (à confirmer par le test réel)
+
+- **Application** : interface Kotlin (consentement, enrôlement, service de premier plan) et **cœur en
+  Rust** (O4) chargé par JNI : `rmm-protocol` (poignée de main signée, enveloppes, canaux du relais),
+  tuiles JPEG de `rmm-desktop`. Les trames et la sécurité de la connexion restent **celles des
+  autres agents**, déjà testées. À vérifier : le NDK Android dans l'image de construction (les
+  runners ne téléchargent rien).
+- **Enrôlement** : la console affiche un QR code qui contient l'URL du serveur et un jeton
+  d'enrôlement à usage unique et à courte durée (comme les jetons actuels). Le jeton n'apparaît ni
+  dans le code ni dans une ligne de commande (S11).
+- **Protocole** :
+  - `OsFamily` et `AgentCapability` n'ont pas de variante de repli (`#[serde(other)]`), à la
+    différence de `DisplayFailure` (ADR 0019). Ajouter `Android` **n'est pas un ajout compatible**
+    pour un serveur plus ancien. Il faut d'abord ajouter la variante de repli, livrer le serveur, puis
+    seulement l'agent Android.
+  - Entrées : toucher et glisser se déduisent des événements souris existants. Retour, Accueil et
+    Applications récentes n'ont pas de touche équivalente : il faut un contrôle nouveau (ajout
+    compatible).
+- **Cloisonnement (C3)** : un téléphone est une ligne de `machines` de son organisation, donc pas de
+  nouveau type de ressource. Toute table nouvelle (codes d'enrôlement par QR, sessions mobiles)
+  **entre dans le test C3 dans le même lot**, faute de quoi le lot est bloqué.
+- **Signature (lot 8)** : Android exige un APK signé, même avec une clé auto-signée. La clé est un
+  secret de livraison (`RMM_ANDROID_SIGNING_*`, sur le modèle de `RMM_MACOS_SIGNING_*`). Sans ce
+  secret, la construction reste verte et produit un APK de débogage.
+- **Étude préalable (N2, CDC §4.2)** : RustDesk a un client Android qui utilise la même combinaison
+  (`MediaProjection` + service d'accessibilité). Avant d'écrire du code, une note
+  `docs/reference/` en documente le mécanisme avec ses sources `fichier:ligne`, relevées dans l'arbre
+  de RustDesk et non supposées. On n'en reprend aucun code.
+
+## Test réel (préalable à l'acceptation, non joué)
+
+Prototype sur au moins **deux téléphones réels** (un Pixel sous la dernière version d'Android, un
+Samsung sous One UI), installé par APK :
+
+1. Parcours complet : enrôlement par QR, consentement `MediaProjection`, activation du service
+   d'accessibilité **avec le blocage des paramètres restreints** (temps et nombre d'écrans relevés,
+   pour juger si un utilisateur non technicien y arrive au téléphone).
+2. Injection : toucher, glisser, appui long, Retour, Accueil, Récents, saisie dans un champ.
+3. Mesures : images par seconde, latence ressentie, CPU et batterie sur 15 minutes de session.
+4. Écran verrouillé, appel entrant, mise en veille : comportement de la capture et du service.
+5. Une **soumission réelle sur Google Play** (piste de test interne) avec la déclaration
+   d'accessibilité, pour connaître la réponse de Google au lieu de la supposer.
+
+L'ADR passe à « accepté » si les points 1 à 4 sont concluants. Le point 5 décide seulement du canal
+de distribution.
+
+## Décision proposée
+
+1. Rouvrir N8 **pour Android seulement**, en assistance accompagnée (option B), sur décision explicite
+   du commanditaire.
+2. iOS : le contrôle est **impossible** pour une application tierce (règle d'Apple). La vue seule
+   (option C) fera l'objet d'une décision distincte, après la mise en service de B.
+3. Une fois l'ADR accepté, et pas avant : modifier le CDC (N8 au §2.2, liste des exclusions,
+   historique des modifications) et ouvrir le lot.
+
+## Sources (relevées le 30/11/2026)
+
+- Android : developer.android.com/media/grow/media-projection ;
+  developer.android.com/guide/components/fg-service-types ;
+  support.google.com/googleplay/android-developer/answer/10964491 (API d'accessibilité) ; paramètres
+  restreints d'Android 13 : esper.io, « Android 13 sideloading restriction », et
+  9to5google.com/2022/05/06/android-13-sideloaded-accessibility.
+- iOS : support.apple.com/guide/iphone/iph5d70f34a3 (contrôle à distance dans FaceTime, iOS 18) ;
+  developer.apple.com/documentation/devicemanagement/commands-and-queries et
+  enable-remote-desktop-command (MDM) ; forums développeurs Apple, fils 651367 et 689128 (plafond
+  mémoire des extensions de diffusion) ; teamviewer.com, « Share the screen on your iPad/iPhone ».
