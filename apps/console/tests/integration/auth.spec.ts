@@ -6,7 +6,7 @@ import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { createMemoryAuditSink } from '../../server/lib/audit'
-import { API_TOKEN_TTL_SECONDS, createAuth, type Auth } from '../../server/lib/auth'
+import { API_TOKEN_TTL_SECONDS, authTimeOf, createAuth, type Auth } from '../../server/lib/auth'
 import { findPendingInvitation, listOrganizationMembers, NotAMemberError } from '../../server/lib/console-queries'
 import { createMemoryMailer } from '../../server/lib/mailer'
 import { createPool } from '../../server/lib/db'
@@ -106,6 +106,7 @@ describe('connexion', () => {
 describe('jeton de la couture (ADR 0002)', () => {
   it('/token : JWT EdDSA vérifiable avec /jwks, charge utile email/role/org_id/org_role', async () => {
     const admin = new Client(auth)
+    const signedInAt = Math.floor(Date.now() / 1000)
     await admin.signIn('admin@rmm.test', PASSWORD)
     await admin.post('/organization/set-active', { organizationId: orgs['cabinet-morel'] })
     const token = (await admin.get('/token')).json.token as string
@@ -115,6 +116,13 @@ describe('jeton de la couture (ADR 0002)', () => {
     // 5 minutes (API_TOKEN_TTL_SECONDS) : fenêtre de révocation des droits côté API, ADR 0002.
     expect(payload.exp - payload.iat).toBe(300)
     expect(API_TOKEN_TTL_SECONDS).toBe(300)
+    // `auth_time` (MCP v2) : création de la session (cette connexion), en secondes.
+    expect(Number.isInteger(payload.auth_time)).toBe(true)
+    expect(payload.auth_time).toBeGreaterThanOrEqual(signedInAt)
+    expect(payload.auth_time).toBeLessThanOrEqual(payload.iat)
+    // Un nouveau jeton de la même session ne rajeunit pas la connexion.
+    const again = decodeJwt((await admin.get('/token')).json.token as string).payload
+    expect(again.auth_time).toBe(payload.auth_time)
 
     const jwks = (await admin.get('/jwks')).json as { keys: { kid: string }[] }
     const jwk = jwks.keys.find((k) => k.kid === header.kid)
@@ -122,6 +130,16 @@ describe('jeton de la couture (ADR 0002)', () => {
     const [h, p, sig] = token.split('.')
     const ok = verify(null, Buffer.from(`${h}.${p}`), createPublicKey({ key: jwk as never, format: 'jwk' }), Buffer.from(sig ?? '', 'base64url'))
     expect(ok).toBe(true)
+  })
+})
+
+describe('âge de la connexion (auth_time, MCP v2)', () => {
+  it('secondes UNIX de la création de la session ; Date ou chaîne ISO ; illisible → null', () => {
+    expect(authTimeOf(new Date('2026-11-30T10:00:00.900Z'))).toBe(Date.UTC(2026, 10, 30, 10) / 1000)
+    expect(authTimeOf('2026-11-30T10:00:00.000Z')).toBe(Date.UTC(2026, 10, 30, 10) / 1000)
+    expect(authTimeOf(Date.UTC(2026, 10, 30, 10))).toBe(Date.UTC(2026, 10, 30, 10) / 1000)
+    expect(authTimeOf(undefined)).toBeNull()
+    expect(authTimeOf('pas une date')).toBeNull()
   })
 })
 

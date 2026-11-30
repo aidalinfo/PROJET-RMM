@@ -861,6 +861,9 @@ pub struct ExecutionDto {
     pub max_output_bytes: u64,
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
+    /// Demande d'action d'un agent IA, validée par un humain, dont l'exécution est issue
+    /// (`GET /ai-actions/{id}`) ; absente pour une exécution lancée depuis la console.
+    pub ai_action_request_id: Option<Uuid>,
 }
 
 impl From<CommandJob> for ExecutionDto {
@@ -875,6 +878,7 @@ impl From<CommandJob> for ExecutionDto {
             timeout_secs: j.timeout_secs,
             max_output_bytes: j.max_output_bytes,
             created_at: j.created_at,
+            ai_action_request_id: j.ai_action_request_id,
         }
     }
 }
@@ -1263,17 +1267,38 @@ pub struct AuditQuery {
     pub since: Option<String>,
     /// Fin (RFC 3339, exclue).
     pub until: Option<String>,
+    /// Canal : `mcp` pour les seules entrées des agents IA (`details.via`). Sans effet sur le
+    /// journal de l'instance.
+    pub via: Option<String>,
     pub limit: Option<u32>,
     pub offset: Option<u64>,
 }
 
 // ---------------------------------------------------------------- accès des agents IA
 
-/// Accès des agents IA (serveur MCP) à l'organisation : désactivé par défaut. Corps de `PUT` et
-/// réponse de `GET /ai-access`.
+/// Accès des agents IA (serveur MCP) à l'organisation : tout désactivé par défaut. Réponse de
+/// `GET /ai-access` et de `PUT /ai-access`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct AiAccessDto {
+    /// Lecture du parc par le serveur MCP.
     pub enabled: bool,
+    /// Propositions d'actions par les agents, chacune validée par un humain dans la console
+    /// (exige `enabled`).
+    pub actions_enabled: bool,
+    /// Dépannage visuel (réservé, exige `actions_enabled`).
+    pub desktop_enabled: bool,
+}
+
+/// Changement des réglages d'accès des agents IA. Un réglage absent garde sa valeur, sauf qu'une
+/// lecture coupée coupe les actions, et des actions coupées le dépannage visuel ; une combinaison
+/// explicite incohérente est refusée (400).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ToSchema)]
+pub struct AiAccessUpdateDto {
+    pub enabled: bool,
+    #[serde(default)]
+    pub actions_enabled: Option<bool>,
+    #[serde(default)]
+    pub desktop_enabled: Option<bool>,
 }
 
 // ---------------------------------------------------------------- listes d'IP

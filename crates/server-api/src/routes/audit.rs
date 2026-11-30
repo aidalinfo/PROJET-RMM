@@ -66,5 +66,6 @@ fn audit_filter(query: &AuditQuery) -> Result<AuditFilter, ApiError> {
         outcome: query.outcome.map(Into::into),
         since: parse_time("since", query.since.as_deref())?,
         until: parse_time("until", query.until.as_deref())?,
+        via: query.via.clone().filter(|v| !v.is_empty()),
     })
 }

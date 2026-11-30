@@ -25,8 +25,20 @@
 //      n'en utilise aucun (révocation : `/api/console/mcp-clients`).
 import { APIError } from 'better-auth/api'
 
-/** Portées du fournisseur, en UN exemplaire. */
-export const MCP_OAUTH_SCOPES = ['openid', 'profile', 'email', 'offline_access'] as const
+/**
+ * Portée qui permet à un agent de PROPOSER des actions (spec 2026-11-30-mcp-v2-actions §4.4). Elle ne
+ * donne aucun pouvoir d'exécution : chaque demande attend la validation d'un humain dans la console
+ * (`/api/v1/ai-actions/{id}/approve`, jeton de session). rmm-server refuse les outils d'action sans elle.
+ */
+export const MCP_ACTIONS_SCOPE = 'rmm:actions'
+
+/** Portées du fournisseur, en UN exemplaire (aussi `scopes_supported` des métadonnées de l'émetteur). */
+export const MCP_OAUTH_SCOPES = ['openid', 'profile', 'email', 'offline_access', MCP_ACTIONS_SCOPE] as const
+
+/** Portées d'une demande d'autorisation (`scope`, séparées par des espaces), sans doublon. */
+export function requestedScopes(scope: string | null | undefined): string[] {
+  return [...new Set((scope ?? '').split(/\s+/).filter(Boolean))]
+}
 
 /** Durée de vie du jeton d'accès MCP : 5 minutes, même fenêtre résiduelle que l'ADR 0002. */
 export const MCP_ACCESS_TOKEN_TTL_SECONDS = 300

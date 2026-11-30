@@ -27,5 +27,5 @@ pub use error::AuthError;
 pub use jwks::{
     HttpJwksFetcher, JWKS_ALLOW_PUBLIC_HTTP_ENV, JwksFetcher, StaticJwks, check_jwks_url,
 };
-pub use mcp::{McpClaims, McpOrg};
+pub use mcp::{McpClaims, McpOrg, SCOPE_ACTIONS};
 pub use verifier::{JwksVerifier, VerifierConfig};

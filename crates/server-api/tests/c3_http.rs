@@ -30,6 +30,7 @@ use rmm_server_core::AgentEvent;
 use rmm_server_core::repo::agent_updates::{
     CampaignStatus, CampaignTargets, NewAgentRelease, NewCampaign,
 };
+use rmm_server_core::repo::ai_actions::{AiActionTargets, NewAiActionRequest};
 use rmm_server_core::repo::commands::NewCommandJob;
 use rmm_server_core::repo::deployments::{DeploymentPayload, DeploymentTargets, NewDeployment};
 use rmm_server_core::repo::enrollment::NewEnrollmentToken;
@@ -595,6 +596,67 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
     assert!(
         app.db.ai_access(&b.scope).await.expect("accès IA de B"),
         "A a changé le réglage de B"
+    );
+
+    // --- Actions des agents IA : une demande de B ne se lit, ne se liste, ne se valide ni ne se
+    // refuse depuis A.
+    let request_b = app
+        .db
+        .create_ai_action_request(
+            &b.scope,
+            NewAiActionRequest {
+                client_id: "client-bravo".into(),
+                reason: "Justification Bravo".into(),
+                shell: Shell::PowerShell,
+                context: ExecContext::System,
+                timeout_secs: 60,
+                script_id: None,
+                script_body: "Script-Bravo".into(),
+                targets: AiActionTargets::Machines(vec![b.machine.id]),
+            },
+        )
+        .await
+        .expect("demande B")
+        .id;
+    probe.markers.push(request_b.to_string());
+    probe.markers.push("Justification Bravo".into());
+    probe.markers.push("Script-Bravo".into());
+    probe.list("/ai-actions", "/ai-actions", &[]).await;
+    probe
+        .list("/ai-actions", "/ai-actions?mine=true&status=pending", &[])
+        .await;
+    probe
+        .not_found(
+            Method::GET,
+            "/ai-actions/{id}",
+            &format!("/ai-actions/{request_b}"),
+            None,
+        )
+        .await;
+    probe
+        .not_found(
+            Method::POST,
+            "/ai-actions/{id}/approve",
+            &format!("/ai-actions/{request_b}/approve"),
+            None,
+        )
+        .await;
+    probe
+        .not_found(
+            Method::POST,
+            "/ai-actions/{id}/refuse",
+            &format!("/ai-actions/{request_b}/refuse"),
+            Some(json!({ "note": "non" })),
+        )
+        .await;
+    let intact = app
+        .db
+        .get_ai_action_request(&b.scope, request_b)
+        .await
+        .expect("demande B");
+    assert_eq!(
+        intact.status,
+        rmm_server_core::repo::ai_actions::AiActionStatus::Pending
     );
 
     // --- Terminal : une session ouverte dans B est introuvable pour A, par chaque route.

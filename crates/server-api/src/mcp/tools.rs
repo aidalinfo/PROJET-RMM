@@ -1,4 +1,5 @@
-//! Outils du serveur MCP : lecture seule du parc (ADR 0018).
+//! Outils du serveur MCP : lecture du parc (ADR 0018) et propositions d'actions validées par un
+//! humain dans la console (ADR 0022).
 //!
 //! Chaque outil qui lit une ressource d'organisation **appelle le gestionnaire de la route de
 //! l'API** comme une fonction : mêmes requêtes, même cloisonnement (couche d'accès aux données),
@@ -14,23 +15,44 @@
 //! et le canal `mcp`, accès des agents IA **relu en base** (refus audité `mcp.denied`), capacité de
 //! la route, puis le gestionnaire. La liste d'IP de l'organisation ne s'applique pas (décision du
 //! commanditaire, ADR 0018).
+//!
+//! Outils d'action ([`ACTION_TOOLS`]) : en plus, portée OAuth `rmm:actions` pour ceux qui créent ou
+//! retirent ([`SCOPED_TOOLS`], `insufficient_scope` sinon), réglage « actions des agents IA » relu en
+//! base (`ai_actions_disabled`), capacité `RunCommands`. Aucun n'exécute : `execution_propose` crée
+//! une demande que seule la personne valide, dans la console (`POST /ai-actions/{id}/approve`, jeton
+//! de session). Une demande n'est visible par l'agent que si elle est celle de la personne.
+//!
+//! Journal : chaque appel d'outil dans une organisation écrit `mcp.tool_call` (outil, statut, durée,
+//! et, pour un appel réussi seulement, les identifiants visés), jamais les arguments libres ni les
+//! résultats. Un appel refusé ne cite aucun identifiant : celui d'une ressource d'une autre
+//! organisation n'entre jamais dans le journal de celle-ci.
+
+use std::time::Instant;
 
 use axum::Json;
 use axum::extract::State;
 use rmcp::ErrorData;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
-use rmm_server_auth::{McpClaims, McpOrg};
-use rmm_server_core::{AuditEvent, Capability, GlobalRole, Outcome};
-use serde::Serialize;
+use rmm_protocol::ids::JobId;
+use rmm_server_auth::{McpClaims, McpOrg, SCOPE_ACTIONS};
+use rmm_server_core::repo::ai_actions::{
+    AiActionFilter, AiActionTargets, MAX_MACHINES_PER_REQUEST, MAX_REASON_CHARS, NewAiActionRequest,
+};
+use rmm_server_core::{
+    AuditEvent, Capability, GlobalRole, GroupId, MachineId, OrgRole, OrgScope, Outcome,
+};
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 use super::McpCaller;
 use super::skills::{SkillCatalog, skill_uri};
 use crate::auth::{ApiPath, ApiQuery, Ctx, Need, Requirement, audit_denial, member_scope};
-use crate::dto::CapabilityDto;
+use crate::dto::{CapabilityDto, ExecContextDto, ShellDto, page_request};
+use crate::dto_ai_actions::{AiActionDto, AiActionStatusDto, scope_user};
 use crate::error::ApiError;
+use crate::routes::ai_actions::ai_action_dto;
 use crate::state::ApiState;
 
 /// Description d'un outil : nom, description, route de l'API appelée (méthode, chemin du contrat).
@@ -171,7 +193,52 @@ const TOOLS: &[ToolSpec] = &[
          `outcome`, `since`, `until`.",
         Some(("get", "/audit")),
     ),
+    tool(
+        "execution_propose",
+        "Propose l'exécution d'un script sur des machines. RIEN ne s'exécute sans la validation de \
+         la personne dans la console : donnez-lui le lien `approval_url` rendu. `machine_ids` (50 au \
+         plus) ou `group_id` ; `script_id` (bibliothèque, à préférer) ou `script` + `shell` ; \
+         `context` (`system` ou `logged_on_user`) ; `timeout_secs` ; `reason` : pourquoi, et ce qui \
+         est attendu. Exige la portée `rmm:actions`.",
+        None,
+    ),
+    tool(
+        "action_get",
+        "État d'une de vos demandes (`id` = `request_id`) : `pending`, `approved` (avec \
+         `execution_id` : résultat par execution_results), `refused` (motif dans `decision_note`), \
+         `expired`, `cancelled`. Au plus un appel toutes les 10 secondes.",
+        None,
+    ),
+    tool(
+        "actions_list",
+        "Vos demandes d'action dans l'organisation, les plus récentes d'abord ; filtre `status`.",
+        None,
+    ),
+    tool(
+        "action_cancel",
+        "Retire une de vos demandes encore en attente (`id`). N'interrompt aucune exécution. Exige \
+         la portée `rmm:actions`.",
+        None,
+    ),
+    tool(
+        "execution_cancel",
+        "Interrompt une exécution (`id`) issue d'une de vos demandes validées ; refusé sur toute \
+         autre exécution. Exige la portée `rmm:actions`.",
+        None,
+    ),
 ];
+
+/// Outils d'action (ADR 0022) : aucun n'exécute sans la validation de la personne dans la console.
+const ACTION_TOOLS: [&str; 5] = [
+    "execution_propose",
+    "action_get",
+    "actions_list",
+    "action_cancel",
+    "execution_cancel",
+];
+
+/// Outils d'action qui créent ou retirent quelque chose : portée OAuth `rmm:actions` exigée.
+const SCOPED_TOOLS: [&str; 3] = ["execution_propose", "action_cancel", "execution_cancel"];
 
 /// Échec d'un appel d'outil.
 #[derive(Debug)]
@@ -327,30 +394,133 @@ fn route_schema(spec: &Value, method: &str, path: &str) -> Result<JsonObject, St
     Ok(object_schema(properties, required))
 }
 
+fn uuid_property(description: &str) -> Value {
+    json!({ "type": "string", "format": "uuid", "description": description })
+}
+
 fn custom_schema(name: &str) -> JsonObject {
     let mut properties = Map::new();
-    if name == "skill_read" {
-        properties.insert(
-            "skill".to_owned(),
-            json!({ "type": "string", "description": "Nom du skill : rmm (par défaut)" }),
-        );
-        properties.insert(
-            "path".to_owned(),
-            json!({ "type": "string", "description": "Fichier du skill : SKILL.md (par défaut)" }),
-        );
+    let mut required = Vec::new();
+    match name {
+        "skill_read" => {
+            properties.insert(
+                "skill".to_owned(),
+                json!({ "type": "string", "description": "Nom du skill : rmm (par défaut)" }),
+            );
+            properties.insert(
+                "path".to_owned(),
+                json!({ "type": "string", "description": "Fichier du skill : SKILL.md (par défaut)" }),
+            );
+        }
+        "execution_propose" => {
+            properties.insert(
+                "machine_ids".to_owned(),
+                json!({
+                    "type": "array",
+                    "items": { "type": "string", "format": "uuid" },
+                    "minItems": 1,
+                    "maxItems": MAX_MACHINES_PER_REQUEST,
+                    "description": "Machines visées (machines_list) ; exclusif de group_id"
+                }),
+            );
+            properties.insert(
+                "group_id".to_owned(),
+                uuid_property(
+                    "Groupe visé (groups_list), déplié à la proposition ; exclusif de machine_ids",
+                ),
+            );
+            properties.insert(
+                "script_id".to_owned(),
+                uuid_property("Script de la bibliothèque (scripts_list) ; exclusif de script"),
+            );
+            properties.insert(
+                "script".to_owned(),
+                json!({ "type": "string", "description": "Script en clair (64 Kio au plus), avec shell" }),
+            );
+            properties.insert(
+                "shell".to_owned(),
+                json!({ "type": "string", "enum": ["powershell", "cmd", "sh", "bash"] }),
+            );
+            properties.insert(
+                "context".to_owned(),
+                json!({
+                    "type": "string",
+                    "enum": ["system", "logged_on_user"],
+                    "description": "system : compte du service de l'agent (SYSTEM, root) ; \
+                                    logged_on_user : utilisateur connecté"
+                }),
+            );
+            properties.insert(
+                "timeout_secs".to_owned(),
+                json!({ "type": "integer", "minimum": 1, "maximum": 86_400 }),
+            );
+            properties.insert(
+                "reason".to_owned(),
+                json!({
+                    "type": "string",
+                    "maxLength": MAX_REASON_CHARS,
+                    "description": "Pourquoi, et ce qui est attendu : affiché à la personne qui valide"
+                }),
+            );
+            required.extend(["context", "timeout_secs", "reason"].map(str::to_owned));
+        }
+        "action_get" | "action_cancel" => {
+            properties.insert(
+                "id".to_owned(),
+                uuid_property("Identifiant de la demande (request_id)"),
+            );
+            required.push("id".to_owned());
+        }
+        "execution_cancel" => {
+            properties.insert(
+                "id".to_owned(),
+                uuid_property("Identifiant de l'exécution (execution_id de la demande)"),
+            );
+            required.push("id".to_owned());
+        }
+        "actions_list" => {
+            properties.insert(
+                "status".to_owned(),
+                json!({
+                    "type": "string",
+                    "enum": ["pending", "approving", "approved", "refused", "expired", "cancelled"]
+                }),
+            );
+            properties.insert(
+                "limit".to_owned(),
+                json!({ "type": "integer", "minimum": 1, "maximum": 200 }),
+            );
+            properties.insert(
+                "offset".to_owned(),
+                json!({ "type": "integer", "minimum": 0 }),
+            );
+        }
+        _ => {}
     }
-    object_schema(properties, Vec::new())
+    if ACTION_TOOLS.contains(&name) {
+        properties.insert("org".to_owned(), org_property());
+    }
+    object_schema(properties, required)
 }
 
 /// Définitions des outils, schémas d'entrée tirés du contrat OpenAPI. Échoue si une route citée
 /// n'existe plus dans le contrat.
 pub(crate) fn catalog() -> Result<Vec<Tool>, String> {
     let spec = serde_json::to_value(crate::openapi()).map_err(|error| error.to_string())?;
-    let annotations = ToolAnnotations::new()
+    let read = ToolAnnotations::new()
         .read_only(true)
         .destructive(false)
         .idempotent(true)
         .open_world(false);
+    // Les outils d'action ne sont pas en lecture seule ; ceux qui mènent à une exécution ou
+    // l'interrompent sont déclarés destructeurs (le client peut demander confirmation).
+    let action = |destructive: bool| {
+        ToolAnnotations::new()
+            .read_only(false)
+            .destructive(destructive)
+            .idempotent(false)
+            .open_world(false)
+    };
     TOOLS
         .iter()
         .map(|spec_tool| {
@@ -359,8 +529,16 @@ pub(crate) fn catalog() -> Result<Vec<Tool>, String> {
                     .map_err(|error| format!("{} : {error}", spec_tool.name))?,
                 None => custom_schema(spec_tool.name),
             };
+            let annotations = if ACTION_TOOLS.contains(&spec_tool.name) {
+                action(matches!(
+                    spec_tool.name,
+                    "execution_propose" | "execution_cancel"
+                ))
+            } else {
+                read.clone()
+            };
             Ok(Tool::new(spec_tool.name, spec_tool.description, schema)
-                .with_annotations(annotations.clone()))
+                .with_annotations(annotations))
         })
         .collect()
 }
@@ -440,17 +618,26 @@ fn choose_org<'a>(claims: &'a McpClaims, args: &JsonObject) -> Result<&'a McpOrg
     }
 }
 
-/// Contexte d'un appel dans une organisation : rôle, portée (IP, canal `mcp`), accès des agents IA
-/// relu en base.
+/// Portée d'un appel dans une organisation du jeton : rôle connu, IP du client, canal `mcp`.
+fn org_scope(caller: &McpCaller, org: &McpOrg) -> Result<(OrgScope, OrgRole), ToolFailure> {
+    let (scope, role) = member_scope(
+        org.id.as_str(),
+        &caller.claims.user_id,
+        &org.role,
+        caller.ip,
+    )?;
+    Ok((scope.with_channel(caller.channel()), role))
+}
+
+/// Contexte d'un appel dans une organisation : accès des agents IA relu en base.
 async fn member_ctx(
     state: &ApiState,
     caller: &McpCaller,
-    org: &McpOrg,
+    scope: OrgScope,
+    role: OrgRole,
     tool: &str,
 ) -> Result<Ctx, ToolFailure> {
     let claims = &caller.claims;
-    let (scope, role) = member_scope(org.id.as_str(), &claims.user_id, &org.role, caller.ip)?;
-    let scope = scope.with_channel(caller.channel());
     if !state.db().ai_access(&scope).await? {
         audit_denial(
             state,
@@ -473,6 +660,7 @@ async fn member_ctx(
         global_role: GlobalRole::from_better_auth(claims.user_role.as_deref()),
         email: claims.email.clone(),
         client_ip: caller.ip,
+        auth_time: None,
     })
 }
 
@@ -588,6 +776,261 @@ async fn call_route(
     }
 }
 
+// ---------------------------------------------------------------- actions (ADR 0022)
+
+/// Arguments de `execution_propose` (les clés inconnues, dont `org`, sont ignorées).
+#[derive(Debug, Deserialize)]
+struct ProposeArgs {
+    machine_ids: Option<Vec<Uuid>>,
+    group_id: Option<Uuid>,
+    script_id: Option<Uuid>,
+    script: Option<String>,
+    shell: Option<ShellDto>,
+    context: ExecContextDto,
+    timeout_secs: u32,
+    reason: String,
+}
+
+/// Arguments de `actions_list`.
+#[derive(Debug, Default, Deserialize)]
+struct ListArgs {
+    status: Option<AiActionStatusDto>,
+    limit: Option<u32>,
+    offset: Option<u64>,
+}
+
+fn args_as<T: DeserializeOwned>(args: &JsonObject) -> Result<T, ToolFailure> {
+    serde_json::from_value(Value::Object(args.clone()))
+        .map_err(|error| ToolFailure::invalid(format!("arguments invalides : {error}")))
+}
+
+/// Encode une valeur de paramètre d'URL (caractères non réservés de la RFC 3986 laissés tels quels).
+fn url_encode(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            out.push(char::from(byte));
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+/// Lien de l'écran de validation d'une demande dans la console, avec son organisation (la console
+/// y bascule l'organisation active).
+pub(crate) fn approval_url(console: &str, scope: &OrgScope, request: Uuid) -> String {
+    format!(
+        "{console}/ai-actions/{request}?org={}",
+        url_encode(scope.org_id().as_str())
+    )
+}
+
+/// Demande vue par l'agent : le DTO de la console, plus le lien de validation.
+fn agent_view(dto: AiActionDto, console: &str, scope: &OrgScope) -> Result<Value, ToolFailure> {
+    let url = approval_url(console, scope, dto.id);
+    let mut value = serde_json::to_value(dto).map_err(|error| {
+        tracing::error!(%error, "demande non sérialisable");
+        ToolFailure::from(ApiError::internal())
+    })?;
+    if let Value::Object(map) = &mut value {
+        map.insert("approval_url".to_owned(), json!(url));
+    }
+    Ok(value)
+}
+
+/// Une demande de la personne : celle d'un autre membre est introuvable pour l'agent.
+async fn own_request(
+    state: &ApiState,
+    scope: &OrgScope,
+    id: Uuid,
+) -> Result<rmm_server_core::repo::ai_actions::AiActionRequest, ToolFailure> {
+    let request = state.db().get_ai_action_request(scope, id).await?;
+    if Some(request.requested_by.as_str()) != scope_user(scope) {
+        return Err(ApiError::not_found().into());
+    }
+    Ok(request)
+}
+
+fn id_arg(args: &JsonObject) -> Result<Uuid, ToolFailure> {
+    path_id(args).map(|ApiPath(id)| id)
+}
+
+/// Outils d'action : portée OAuth, réglage relu en base, capacité `RunCommands`, puis l'outil.
+/// Rend le résultat et les identifiants visés (journal).
+async fn call_action(
+    state: &ApiState,
+    ctx: Ctx,
+    caller: &McpCaller,
+    console: &str,
+    name: &str,
+    args: &JsonObject,
+) -> Result<(Value, Targets), ToolFailure> {
+    if SCOPED_TOOLS.contains(&name) && !caller.claims.has_scope(SCOPE_ACTIONS) {
+        return Err(ToolFailure::refused(
+            "insufficient_scope",
+            "ce client n'a pas la portée rmm:actions : la personne doit le reconnecter en \
+             autorisant les actions (chaque action reste validée par elle dans la console)",
+            Some(json!({ "required_scope": SCOPE_ACTIONS })),
+        ));
+    }
+    let settings = state.db().ai_access_settings(&ctx.scope).await?;
+    if !settings.actions_enabled {
+        audit_denial(
+            state,
+            &ctx.scope,
+            AuditEvent::new("mcp.denied")
+                .outcome(Outcome::Denied)
+                .details(json!({ "reason": "ai_actions_disabled", "tool": name })),
+        )
+        .await;
+        return Err(ToolFailure::refused(
+            "ai_actions_disabled",
+            "les actions des agents IA sont désactivées pour cette organisation (réglage des owner \
+             et admin dans la console)",
+            None,
+        ));
+    }
+    let checked = need::<crate::auth::need::RunCommands>(ctx, state).await?;
+    let scope = checked.0.scope.clone();
+    let mut targets = Targets::new();
+    let value = match name {
+        "execution_propose" => {
+            let args: ProposeArgs = args_as(args)?;
+            let targets_arg = match (args.machine_ids, args.group_id) {
+                (Some(ids), None) => {
+                    targets.insert("machine_ids".to_owned(), json!(ids));
+                    AiActionTargets::Machines(ids.into_iter().map(MachineId).collect())
+                }
+                (None, Some(group)) => {
+                    targets.insert("group_id".to_owned(), json!(group));
+                    AiActionTargets::Group(GroupId(group))
+                }
+                _ => {
+                    return Err(ToolFailure::invalid(
+                        "machine_ids ou group_id attendu (l'un ou l'autre)",
+                    ));
+                }
+            };
+            let (shell, script, script_id) = crate::routes::executions::resolve_script(
+                state,
+                &scope,
+                args.shell,
+                args.script,
+                args.script_id,
+            )
+            .await?;
+            let request = state
+                .db()
+                .create_ai_action_request(
+                    &scope,
+                    NewAiActionRequest {
+                        client_id: caller
+                            .claims
+                            .client_id
+                            .clone()
+                            .unwrap_or_else(|| "inconnu".to_owned()),
+                        reason: args.reason,
+                        shell,
+                        context: args.context.into(),
+                        timeout_secs: args.timeout_secs,
+                        script_id,
+                        script_body: script,
+                        targets: targets_arg,
+                    },
+                )
+                .await?;
+            targets.insert("request_id".to_owned(), json!(request.id));
+            if let Some(script_id) = request.script_id {
+                targets.insert("script_id".to_owned(), json!(script_id));
+            }
+            let dto = ai_action_dto(state, &scope, request).await?;
+            let mut value = agent_view(dto, console, &scope)?;
+            if let Value::Object(map) = &mut value {
+                let id = map.get("id").cloned().unwrap_or_default();
+                map.insert("request_id".to_owned(), id);
+                map.insert(
+                    "message".to_owned(),
+                    json!(
+                        "Demande en attente : rien ne s'exécute avant sa validation par la \
+                         personne. Donnez-lui le lien approval_url, puis suivez la demande avec \
+                         action_get (au plus une fois toutes les 10 secondes ; elle expire au bout \
+                         de 15 minutes)."
+                    ),
+                );
+            }
+            value
+        }
+        "action_get" => {
+            let id = id_arg(args)?;
+            let request = own_request(state, &scope, id).await?;
+            targets.insert("request_id".to_owned(), json!(id));
+            let dto = ai_action_dto(state, &scope, request).await?;
+            agent_view(dto, console, &scope)?
+        }
+        "actions_list" => {
+            let args: ListArgs = args_as(args)?;
+            let filter = AiActionFilter {
+                requested_by: Some(scope_user(&scope).unwrap_or_default().to_owned()),
+                status: args.status.map(Into::into),
+            };
+            let page = state
+                .db()
+                .list_ai_action_requests(&scope, &filter, page_request(args.limit, args.offset))
+                .await?;
+            let mut items = Vec::with_capacity(page.items.len());
+            for request in page.items {
+                let dto = ai_action_dto(state, &scope, request).await?;
+                items.push(agent_view(dto, console, &scope)?);
+            }
+            json!({ "items": items, "next_offset": page.next_offset })
+        }
+        "action_cancel" => {
+            let id = id_arg(args)?;
+            let cancelled = state.db().cancel_ai_action_request(&scope, id).await?;
+            targets.insert("request_id".to_owned(), json!(id));
+            let dto = ai_action_dto(state, &scope, cancelled).await?;
+            agent_view(dto, console, &scope)?
+        }
+        "execution_cancel" => {
+            let id = id_arg(args)?;
+            let job = state.db().get_command_job(&scope, JobId(id)).await?;
+            let not_yours = || {
+                ToolFailure::refused(
+                    "forbidden",
+                    "cette exécution n'est pas issue d'une de vos demandes validées : seule la \
+                     console peut l'interrompre",
+                    None,
+                )
+            };
+            let origin = job.ai_action_request_id.ok_or_else(not_yours)?;
+            let request = state.db().get_ai_action_request(&scope, origin).await?;
+            if Some(request.requested_by.as_str()) != scope_user(&scope) {
+                return Err(not_yours());
+            }
+            targets.insert("execution_id".to_owned(), json!(id));
+            targets.insert("request_id".to_owned(), json!(origin));
+            let (_, Json(body)) = crate::routes::executions::cancel_execution(
+                checked,
+                State(state.clone()),
+                ApiPath(id),
+            )
+            .await?;
+            serde_json::to_value(body).map_err(|error| {
+                tracing::error!(%error, "réponse d'outil non sérialisable");
+                ToolFailure::from(ApiError::internal())
+            })?
+        }
+        other => {
+            return Err(ToolFailure::Protocol(ErrorData::invalid_params(
+                format!("outil inconnu : {other}"),
+                None,
+            )));
+        }
+    };
+    Ok((value, targets))
+}
+
 /// `orgs_list` : organisations du jeton, rôle, capacités et accès des agents IA (relu en base).
 async fn orgs_list(state: &ApiState, caller: &McpCaller) -> Result<Value, ToolFailure> {
     let mut items = Vec::new();
@@ -657,11 +1100,68 @@ fn skill_read(skills: &SkillCatalog, args: &JsonObject) -> Result<Value, ToolFai
     }))
 }
 
-/// Exécute l'outil `name` pour l'appelant authentifié.
+/// Identifiants visés par un appel réussi, inscrits au journal : `id` de l'outil, sous un nom qui
+/// dit ce qu'il désigne.
+type Targets = Map<String, Value>;
+
+fn read_targets(tool: &str, args: &JsonObject) -> Targets {
+    let mut targets = Targets::new();
+    let key = match tool {
+        t if t.starts_with("machine_") => "machine_id",
+        t if t.starts_with("script_") => "script_id",
+        t if t.starts_with("execution_") => "execution_id",
+        t if t.starts_with("deployment_") => "deployment_id",
+        _ => "id",
+    };
+    if let Some(id) = args.get("id").and_then(Value::as_str) {
+        targets.insert(key.to_owned(), json!(id));
+    }
+    targets
+}
+
+/// Inscrit l'appel au journal de l'organisation (`mcp.tool_call`) : outil, statut, durée et, s'il a
+/// réussi, les identifiants visés ; jamais les arguments libres ni le résultat. Un échec d'écriture
+/// est journalisé côté serveur et ne change pas la réponse.
+async fn record_tool_call(
+    state: &ApiState,
+    scope: &OrgScope,
+    tool: &str,
+    outcome: &Result<(Value, Targets), ToolFailure>,
+    started: Instant,
+) {
+    let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    let (status, mut details, result) = match outcome {
+        Ok((_, targets)) => ("ok", targets.clone(), Outcome::Success),
+        Err(failure) => {
+            let code = failure.code();
+            let result = match code {
+                "forbidden"
+                | "ai_access_disabled"
+                | "ai_actions_disabled"
+                | "insufficient_scope" => Outcome::Denied,
+                _ => Outcome::Failure,
+            };
+            (code, Targets::new(), result)
+        }
+    };
+    details.insert("tool".to_owned(), json!(tool));
+    details.insert("status".to_owned(), json!(status));
+    details.insert("duration_ms".to_owned(), json!(duration_ms));
+    let event = AuditEvent::new("mcp.tool_call")
+        .outcome(result)
+        .details(Value::Object(details));
+    if let Err(error) = state.db().record_audit(scope, event).await {
+        tracing::error!(target: "mcp", ?error, tool, "appel d'outil non inscrit au journal d'audit");
+    }
+}
+
+/// Exécute l'outil `name` pour l'appelant authentifié. `console` : origine de la console, pour le
+/// lien de validation d'une demande.
 pub(crate) async fn call(
     state: &ApiState,
     skills: &SkillCatalog,
     caller: &McpCaller,
+    console: &str,
     name: &str,
     args: &JsonObject,
 ) -> ToolCall {
@@ -684,13 +1184,29 @@ pub(crate) async fn call(
                     };
                 }
             };
-            let outcome = match member_ctx(state, caller, org, name).await {
-                Ok(ctx) => call_route(state, ctx, name, args).await,
+            let started = Instant::now();
+            let (scope, role) = match org_scope(caller, org) {
+                Ok(scope) => scope,
+                Err(failure) => {
+                    return ToolCall {
+                        org: Some(org.id.as_str().to_owned()),
+                        outcome: Err(failure),
+                    };
+                }
+            };
+            let outcome = match member_ctx(state, caller, scope.clone(), role, name).await {
+                Ok(ctx) if ACTION_TOOLS.contains(&name) => {
+                    call_action(state, ctx, caller, console, name, args).await
+                }
+                Ok(ctx) => call_route(state, ctx, name, args)
+                    .await
+                    .map(|value| (value, read_targets(name, args))),
                 Err(failure) => Err(failure),
             };
+            record_tool_call(state, &scope, name, &outcome, started).await;
             ToolCall {
                 org: Some(org.id.as_str().to_owned()),
-                outcome,
+                outcome: outcome.map(|(value, _)| value),
             }
         }
     }
@@ -701,7 +1217,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn le_catalogue_a_les_21_outils_et_chaque_route_existe_dans_le_contrat() {
+    fn le_catalogue_a_les_26_outils_et_chaque_route_existe_dans_le_contrat() {
         let tools = catalog().expect("catalogue");
         let names: Vec<&str> = tools.iter().map(|tool| tool.name.as_ref()).collect();
         assert_eq!(
@@ -728,11 +1244,26 @@ mod tests {
                 "maintenance_windows_list",
                 "packages_list",
                 "audit_list",
+                "execution_propose",
+                "action_get",
+                "actions_list",
+                "action_cancel",
+                "execution_cancel",
             ]
         );
         for tool in &tools {
             let annotations = tool.annotations.as_ref().expect("annotations");
-            assert_eq!(annotations.read_only_hint, Some(true), "{}", tool.name);
+            let action = ACTION_TOOLS.contains(&tool.name.as_ref());
+            assert_eq!(annotations.read_only_hint, Some(!action), "{}", tool.name);
+            assert_eq!(
+                annotations.destructive_hint,
+                Some(matches!(
+                    tool.name.as_ref(),
+                    "execution_propose" | "execution_cancel"
+                )),
+                "{}",
+                tool.name
+            );
             let properties = tool.input_schema["properties"]
                 .as_object()
                 .expect("properties");
@@ -825,6 +1356,36 @@ mod tests {
             panic!("org_required doit lister les organisations");
         };
         assert_eq!(data["orgs"].as_array().map(Vec::len), Some(2));
+    }
+
+    #[test]
+    fn le_schema_de_la_proposition_exige_la_justification_et_le_contexte() {
+        let tools = catalog().expect("catalogue");
+        let propose = tools
+            .iter()
+            .find(|tool| tool.name == "execution_propose")
+            .map(|tool| Value::Object((*tool.input_schema).clone()))
+            .expect("execution_propose");
+        let required: Vec<&str> = propose["required"]
+            .as_array()
+            .expect("required")
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert_eq!(required, ["context", "timeout_secs", "reason"]);
+        assert!(propose["properties"].get("org").is_some());
+        assert_eq!(propose["properties"]["machine_ids"]["maxItems"], 50);
+    }
+
+    #[test]
+    fn le_lien_de_validation_porte_l_organisation_encodee() {
+        let scope =
+            OrgScope::system_for(rmm_server_core::OrgId::new("org a&b").expect("org"), "test");
+        let id = Uuid::nil();
+        assert_eq!(
+            approval_url("https://console.rmm.test", &scope, id),
+            format!("https://console.rmm.test/ai-actions/{id}?org=org%20a%26b")
+        );
     }
 
     #[test]

@@ -24,6 +24,9 @@ use rmm_server_core::ip::IpDecision;
 use rmm_server_core::repo::agent_updates::{
     CampaignStatus, CampaignTargets, NewAgentRelease, NewCampaign, UpdateTargetStatus,
 };
+use rmm_server_core::repo::ai_actions::{
+    AiActionFilter, AiActionOutcome, AiActionStatus, AiActionTargets, NewAiActionRequest,
+};
 use rmm_server_core::repo::commands::{NewCommandJob, ResultStatus};
 use rmm_server_core::repo::deployments::{
     DeploymentPayload, DeploymentTargets, NewDeployment, TargetClaim, TargetOutcome, TargetStatus,
@@ -49,9 +52,10 @@ use time::{Duration, OffsetDateTime};
 
 /// Tables couvertes par le test C3. Le méta-test exige que ce soit exactement les tables du schéma
 /// `rmm` qui portent `organization_id`.
-const C3_TABLES: [&str; 20] = [
+const C3_TABLES: [&str; 21] = [
     "agent_update_campaigns",
     "agent_update_targets",
+    "ai_action_request",
     "audit_log",
     "command_jobs",
     "command_results",
@@ -567,6 +571,107 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
     assert!(db.ai_access(&b).await.expect("accès IA de B"));
     assert!(!db.ai_access(&a).await.expect("accès IA de A"));
     covered.insert("org_ai_access");
+
+    // --- ai_action_request : une demande d'agent IA de B ne se lit, ne se liste, ne se valide, ne
+    // se refuse, ne se retire ni n'expire avec la portée de A ; A ne propose rien sur une machine,
+    // un groupe ou un script de B.
+    let request_b = db
+        .create_ai_action_request(
+            &b,
+            NewAiActionRequest {
+                client_id: "client-b".into(),
+                reason: "Redémarrer le spouleur de B".into(),
+                shell: Shell::PowerShell,
+                context: ExecContext::System,
+                timeout_secs: 60,
+                script_id: Some(script_b.id),
+                script_body: "Restart-Service Spooler".into(),
+                targets: AiActionTargets::Machines(vec![machine_b]),
+            },
+        )
+        .await
+        .expect("demande B")
+        .id;
+    assert_not_found(
+        db.get_ai_action_request(&a, request_b).await,
+        "get_ai_action_request",
+    );
+    assert_not_found(
+        db.reserve_ai_action_request(&a, request_b).await,
+        "reserve_ai_action_request",
+    );
+    assert_not_found(
+        db.refuse_ai_action_request(&a, request_b, Some("non"))
+            .await,
+        "refuse_ai_action_request",
+    );
+    assert_not_found(
+        db.cancel_ai_action_request(&a, request_b).await,
+        "cancel_ai_action_request",
+    );
+    assert_not_found(
+        db.finish_ai_action_request(
+            &a,
+            request_b,
+            AiActionOutcome::Approved {
+                execution_id: job_b.id.0,
+            },
+        )
+        .await,
+        "finish_ai_action_request",
+    );
+    let listed = db
+        .list_ai_action_requests(&a, &AiActionFilter::default(), page())
+        .await
+        .expect("list_ai_action_requests");
+    assert!(listed.items.is_empty());
+    assert_eq!(
+        db.expire_ai_action_requests(&a, OffsetDateTime::now_utc() + Duration::hours(1))
+            .await
+            .expect("expire A"),
+        0
+    );
+    let propose_in_a = |targets: AiActionTargets, script_id| NewAiActionRequest {
+        client_id: "client-a".into(),
+        reason: "viser B".into(),
+        shell: Shell::PowerShell,
+        context: ExecContext::System,
+        timeout_secs: 60,
+        script_id,
+        script_body: "Get-Date".into(),
+        targets,
+    };
+    assert_not_found(
+        db.create_ai_action_request(
+            &a,
+            propose_in_a(AiActionTargets::Machines(vec![machine_b]), None),
+        )
+        .await,
+        "create_ai_action_request (machine de B)",
+    );
+    assert_not_found(
+        db.create_ai_action_request(&a, propose_in_a(AiActionTargets::Group(group_b.id), None))
+            .await,
+        "create_ai_action_request (groupe de B)",
+    );
+    assert_not_found(
+        db.create_ai_action_request(
+            &a,
+            propose_in_a(
+                AiActionTargets::Machines(vec![machine_a]),
+                Some(script_b.id),
+            ),
+        )
+        .await,
+        "create_ai_action_request (script de B)",
+    );
+    let intact = db
+        .get_ai_action_request(&b, request_b)
+        .await
+        .expect("demande B intacte");
+    assert_eq!(intact.status, AiActionStatus::Pending);
+    assert!(intact.decided_by.is_none());
+    covered.insert("ai_action_request");
 
     // Un utilisateur de A, quel que soit son rôle, n'a pas plus d'accès : le cloisonnement ne dépend
     // pas des droits.

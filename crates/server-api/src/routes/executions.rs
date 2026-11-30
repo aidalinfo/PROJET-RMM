@@ -30,7 +30,7 @@ use crate::auth::{ApiJson, ApiPath, ApiQuery, Need, need};
 use crate::dto::{
     CancelledExecutionDto, CreatedExecutionDto, ExecutionDto, ExecutionEventDto,
     ExecutionListQuery, ExecutionPageDto, ExecutionResultDto, ExecutionResultPageDto,
-    NewExecutionDto, PageQuery, ResultStatusDto, page_request,
+    NewExecutionDto, PageQuery, ResultStatusDto, ShellDto, page_request,
 };
 use crate::error::{ApiError, ErrorBody};
 use crate::state::ApiState;
@@ -80,28 +80,8 @@ pub(crate) async fn create_execution(
     state: State,
     ApiJson(body): ApiJson<NewExecutionDto>,
 ) -> Result<(StatusCode, Json<CreatedExecutionDto>), ApiError> {
-    let (shell, script, script_id) = match (body.script_id, body.script) {
-        (Some(_), Some(_)) => {
-            return Err(ApiError::invalid("script et script_id sont exclusifs"));
-        }
-        (None, None) => return Err(ApiError::invalid("script ou script_id attendu")),
-        (None, Some(script)) => {
-            let shell = body
-                .shell
-                .ok_or_else(|| ApiError::invalid("shell attendu avec un script en clair"))?;
-            (shell.into(), script, None)
-        }
-        (Some(id), None) => {
-            let stored = state.db().get_script(&ctx.scope, ScriptId(id)).await?;
-            if body
-                .shell
-                .is_some_and(|shell| stored.shell != Shell::from(shell))
-            {
-                return Err(ApiError::invalid("shell différent de celui du script"));
-            }
-            (stored.shell, stored.body, Some(stored.id))
-        }
-    };
+    let (shell, script, script_id) =
+        resolve_script(&state, &ctx.scope, body.shell, body.script, body.script_id).await?;
     let request = NewCommandJob {
         shell,
         context: body.context.into(),
@@ -111,13 +91,59 @@ pub(crate) async fn create_execution(
         max_output_bytes: body.max_output_bytes.unwrap_or(MAX_STORED_OUTPUT_BYTES),
         machines: body.machine_ids.into_iter().map(MachineId).collect(),
     };
-    let created = state.db().create_command_job(&ctx.scope, request).await?;
+    let created = launch_execution(&state, &ctx.scope, request, None).await?;
+    Ok((StatusCode::CREATED, Json(created)))
+}
+
+/// Script d'une exécution demandée, partagé par `POST /executions` et la proposition d'un agent IA
+/// (`execution_propose`) : en clair (`script` + `shell`), ou pris dans la bibliothèque
+/// (`script_id` ; `shell`, s'il est donné, doit être celui du script). Rend le shell, le texte à
+/// exécuter et sa provenance.
+pub(crate) async fn resolve_script(
+    state: &ApiState,
+    scope: &OrgScope,
+    shell: Option<ShellDto>,
+    script: Option<String>,
+    script_id: Option<Uuid>,
+) -> Result<(Shell, String, Option<ScriptId>), ApiError> {
+    match (script_id, script) {
+        (Some(_), Some(_)) => Err(ApiError::invalid("script et script_id sont exclusifs")),
+        (None, None) => Err(ApiError::invalid("script ou script_id attendu")),
+        (None, Some(script)) => {
+            let shell =
+                shell.ok_or_else(|| ApiError::invalid("shell attendu avec un script en clair"))?;
+            Ok((shell.into(), script, None))
+        }
+        (Some(id), None) => {
+            let stored = state.db().get_script(scope, ScriptId(id)).await?;
+            if shell.is_some_and(|shell| stored.shell != Shell::from(shell)) {
+                return Err(ApiError::invalid("shell différent de celui du script"));
+            }
+            Ok((stored.shell, stored.body, Some(stored.id)))
+        }
+    }
+}
+
+/// Crée l'exécution **et l'envoie** aux agents : ordre `RunCommand` aux machines en ligne,
+/// machines devenues injoignables marquées hors ligne (audit `command.undeliverable`). Chemin
+/// unique de `POST /executions` et de la validation d'une demande d'agent IA (`origin` : la
+/// demande, enregistrée sur l'exécution et dans l'audit `command.run`).
+pub(crate) async fn launch_execution(
+    state: &ApiState,
+    scope: &OrgScope,
+    request: NewCommandJob,
+    origin: Option<Uuid>,
+) -> Result<CreatedExecutionDto, ApiError> {
+    let created = state
+        .db()
+        .create_command_job_from(scope, request, origin)
+        .await?;
     let job = created.job;
     let mut dispatched = Vec::new();
     let mut offline = created.offline;
     let mut undeliverable = Vec::new();
     for machine_id in created.dispatch {
-        let machine = state.db().get_machine(&ctx.scope, machine_id).await?;
+        let machine = state.db().get_machine(scope, machine_id).await?;
         let order = ServerMessage::RunCommand(RunCommand {
             job_id: job.id,
             shell: job.shell,
@@ -133,7 +159,7 @@ pub(crate) async fn create_execution(
                 tracing::info!(%machine_id, %error, "ordre non remis");
                 state
                     .db()
-                    .mark_command_offline(&ctx.scope, job.id, machine_id)
+                    .mark_command_offline(scope, job.id, machine_id)
                     .await?;
                 undeliverable.push(machine_id);
             }
@@ -143,7 +169,7 @@ pub(crate) async fn create_execution(
         state
             .db()
             .record_audit(
-                &ctx.scope,
+                scope,
                 AuditEvent::new("command.undeliverable")
                     .target("command_job", job.id)
                     .outcome(Outcome::Failure)
@@ -153,12 +179,11 @@ pub(crate) async fn create_execution(
         offline.extend(undeliverable);
         offline.sort();
     }
-    let created = CreatedExecutionDto {
+    Ok(CreatedExecutionDto {
         execution: job.into(),
         dispatched: dispatched.into_iter().map(|m| m.0).collect(),
         offline: offline.into_iter().map(|m| m.0).collect(),
-    };
-    Ok((StatusCode::CREATED, Json(created)))
+    })
 }
 
 /// Détail d'une exécution (auteur, shell, contexte, script).
@@ -405,7 +430,11 @@ pub(crate) async fn cancel_execution(
             &ctx.scope,
             AuditEvent::new("command.cancel")
                 .target("command_job", job.id)
-                .details(json!({ "notified": notified, "unreachable": unreachable })),
+                .details(json!({
+                    "notified": notified,
+                    "unreachable": unreachable,
+                    "ai_action_request_id": job.ai_action_request_id,
+                })),
         )
         .await?;
     let body = CancelledExecutionDto {

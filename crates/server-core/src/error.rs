@@ -18,6 +18,10 @@ pub enum Error {
     /// Windows sur Linux, `.rpm` sur Debian…) : le message les nomme.
     #[error("machines incompatibles : {0}")]
     IncompatibleTargets(String),
+    /// L'état de la ressource interdit l'opération (demande déjà décidée, expirée, limite
+    /// atteinte…) : `code` est l'identifiant stable rendu à l'appelant, `message` l'explique.
+    #[error("refusé ({code}) : {message}")]
+    Rejected { code: &'static str, message: String },
     /// Le rôle de l'acteur ne donne pas la capacité demandée (point de décision unique : [`crate::authz::decide`]).
     #[error("action refusée : capacité {0:?} non accordée")]
     Forbidden(Capability),
@@ -59,6 +63,14 @@ impl From<sqlx::Error> for Error {
 }
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
+
+/// [`Error::Rejected`] de code `code`.
+pub fn rejected(code: &'static str, message: impl Into<String>) -> Error {
+    Error::Rejected {
+        code,
+        message: message.into(),
+    }
+}
 
 /// Valeur lue en base qui ne correspond à aucune variante connue : la base et le code divergent.
 pub(crate) fn unexpected(column: &str, value: &str) -> Error {

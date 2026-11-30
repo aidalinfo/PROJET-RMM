@@ -4,6 +4,10 @@
 // l'URL (`/audit?target_kind=machine&target_id=…` pour l'historique d'un appareil).
 //
 // Route `/audit` et non `/events` : « événements » désigne aussi les journaux Windows (lot 3, E17).
+//
+// MCP v2 (spec 2026-11-30-mcp-v2-actions §9) : filtre « Agents IA » (`via=mcp`, combinable avec une
+// catégorie) et, dans le détail d'un événement, le script intégral (`details.script`) en chasse fixe,
+// tel qu'il a été proposé ou exécuté.
 import type { Schemas } from '@rmm/api-client'
 
 import { apiErrorKey } from '~/utils/api-errors'
@@ -98,6 +102,9 @@ const FAMILY_ICONS: Record<string, string> = {
   eventlog: 'receipt-long',
   authz: 'shield',
   operator_ip: 'block',
+  ai_action: 'hub',
+  ai_access: 'hub',
+  mcp: 'hub',
 }
 function iconFor(action: string): string {
   return FAMILY_ICONS[auditFamily(action)] ?? 'history'
@@ -119,8 +126,24 @@ const days = computed(() => {
   return groups
 })
 
+function detailsOf(e: Entry): Record<string, unknown> {
+  return e.details && typeof e.details === 'object' ? (e.details as Record<string, unknown>) : {}
+}
+
+/** Script intégral consigné (`command.run`, `ai_action.proposed`), affiché à part. */
+function scriptOf(e: Entry): string | null {
+  const script = detailsOf(e).script
+  return typeof script === 'string' ? script : null
+}
+
+/** Autres détails, sans le script (déjà affiché en entier au-dessus). */
+function otherDetails(e: Entry): Record<string, unknown> | null {
+  const rest = Object.fromEntries(Object.entries(detailsOf(e)).filter(([k]) => !(k === 'script' && scriptOf(e) !== null)))
+  return Object.keys(rest).length > 0 ? rest : null
+}
+
 function hasDetails(e: Entry): boolean {
-  return !!e.details && typeof e.details === 'object' && Object.keys(e.details).length > 0
+  return Object.keys(detailsOf(e)).length > 0
 }
 </script>
 
@@ -131,19 +154,33 @@ function hasDetails(e: Entry): boolean {
       <p class="m-0 text-(--text-2)">{{ $t('audit.subtitle') }}</p>
     </div>
 
-    <div class="flex items-center gap-2 flex-wrap" role="radiogroup" :aria-label="$t('audit.filters.family')">
+    <div class="flex items-center gap-2 flex-wrap">
+      <div class="contents" role="radiogroup" :aria-label="$t('audit.filters.family')">
+        <button
+          v-for="f in familyOptions"
+          :key="f"
+          type="button"
+          role="radio"
+          :aria-checked="filters.family === f"
+          class="inline-flex items-center h-[34px] px-3.5 rounded-full border font-medium cursor-pointer whitespace-nowrap"
+          :class="filters.family === f ? 'border-(--text) bg-(--text) text-(--bg)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
+          :data-test="`family-${f || 'all'}`"
+          @click="update({ family: f })"
+        >
+          {{ $t(`audit.families.${f || 'all'}`) }}
+        </button>
+      </div>
+      <span class="w-px h-6 bg-(--border) mx-1" aria-hidden="true" />
       <button
-        v-for="f in familyOptions"
-        :key="f"
         type="button"
-        role="radio"
-        :aria-checked="filters.family === f"
-        class="inline-flex items-center h-[34px] px-3.5 rounded-full border font-medium cursor-pointer whitespace-nowrap"
-        :class="filters.family === f ? 'border-(--text) bg-(--text) text-(--bg)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
-        :data-test="`family-${f || 'all'}`"
-        @click="update({ family: f })"
+        :aria-pressed="filters.via === 'mcp'"
+        :title="$t('audit.filters.via')"
+        class="inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-full border font-medium cursor-pointer whitespace-nowrap"
+        :class="filters.via === 'mcp' ? 'border-(--accent) bg-(--accent-soft) text-(--accent)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
+        data-test="via-mcp"
+        @click="update({ via: filters.via === 'mcp' ? '' : 'mcp' })"
       >
-        {{ $t(`audit.families.${f || 'all'}`) }}
+        <RmmIcon name="hub" :size="16" />{{ $t('audit.via.mcp') }}
       </button>
     </div>
 
@@ -208,7 +245,11 @@ function hasDetails(e: Entry): boolean {
               </span>
               <details v-if="hasDetails(e)" class="text-xs text-(--text-2)">
                 <summary class="cursor-pointer">{{ $t('audit.details') }}</summary>
-                <pre class="m-0 mt-1.5 p-2.5 rounded-(--radius-sm) bg-(--surface-2) font-mono whitespace-pre-wrap break-all">{{ JSON.stringify(e.details, null, 2) }}</pre>
+                <template v-if="scriptOf(e) !== null">
+                  <span class="block mt-1.5 rmm-label">{{ $t('audit.script') }}</span>
+                  <pre class="m-0 mt-1 max-h-[360px] overflow-auto px-3 py-2.5 rounded-(--radius-sm) bg-(--term-bg) text-[oklch(0.9_0.01_260)] font-mono text-xs leading-[1.6] whitespace-pre" data-test="audit-script">{{ scriptOf(e) }}</pre>
+                </template>
+                <pre v-if="otherDetails(e)" class="m-0 mt-1.5 p-2.5 rounded-(--radius-sm) bg-(--surface-2) font-mono whitespace-pre-wrap break-all" data-test="audit-details">{{ JSON.stringify(otherDetails(e), null, 2) }}</pre>
               </details>
             </div>
             <span class="rmm-pill" :class="OUTCOME_TONE[e.outcome]">{{ $t(`audit.outcome.${e.outcome}`) }}</span>

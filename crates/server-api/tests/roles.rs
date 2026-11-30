@@ -288,6 +288,26 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
     // Accès des agents IA (serveur MCP, ADR 0018) : lu par tous, changé par owner et admin.
     ("GET", "/ai-access", "/ai-access", Some(ViewMachines)),
     ("PUT", "/ai-access", "/ai-access", Some(ManageAiAccess)),
+    // Actions des agents IA (ADR 0022) : lues, validées et refusées avec le droit d'exécuter.
+    ("GET", "/ai-actions", "/ai-actions", Some(RunCommands)),
+    (
+        "GET",
+        "/ai-actions/{id}",
+        "/ai-actions/{id}",
+        Some(RunCommands),
+    ),
+    (
+        "POST",
+        "/ai-actions/{id}/approve",
+        "/ai-actions/{id}/approve",
+        Some(RunCommands),
+    ),
+    (
+        "POST",
+        "/ai-actions/{id}/refuse",
+        "/ai-actions/{id}/refuse",
+        Some(RunCommands),
+    ),
     // Lot 5 : dépôt de paquets, fenêtres, déploiements, correctifs Windows. Relance et annulation
     // exigent le droit du type du déploiement (ManagePackages et InstallPatches ont la même table).
     ("GET", "/packages", "/packages", Some(ViewMachines)),
@@ -514,6 +534,7 @@ fn body_for(method: &str, template: &str) -> Option<Value> {
         ("POST", "/ip-allowlist") => Some(json!({ "cidr": "203.0.113.0/24", "label": "test" })),
         ("PATCH", "/ip-allowlist/{id}") => Some(json!({ "label": "maj" })),
         ("PUT", "/ai-access") => Some(json!({ "enabled": false })),
+        ("POST", "/ai-actions/{id}/refuse") => Some(json!({ "note": "non" })),
         ("POST", "/packages") => Some(json!({ "name": unique })),
         ("PATCH", "/packages/{id}") => Some(json!({ "description": "maj" })),
         ("POST", "/packages/{id}/versions") => Some(json!({

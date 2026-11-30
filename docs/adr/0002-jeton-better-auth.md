@@ -204,3 +204,17 @@ droits côté API jusqu'à environ 15 min 30 s.
 Révocation immédiate (liste de jetons révoqués, ou relecture de `member` par les services Rust) : non
 retenue à ce stade, à rouvrir si un besoin apparaît.
 
+## Révision du 30 novembre 2026 : âge de la connexion (`auth_time`)
+
+**Besoin.** La validation d'une action proposée par un agent IA (ADR 0022) exige une connexion de moins
+de 15 minutes : un onglet resté ouvert ne doit pas suffire. Le navigateur appelle rmm-server
+directement ; seul rmm-server peut donc garantir cette fraîcheur.
+
+**Décision.** Revendication **supplémentaire** `auth_time` (secondes Unix) dans le jeton de la console,
+égale à la création de la session Better Auth (`session.createdAt`, rejouée par chaque connexion, mot
+de passe et second facteur compris), posée par `definePayload` (`apps/console/server/lib/auth.ts`). Lue
+par `rmm-server-auth` (`Claims::auth_time`, facultative : absente des jetons émis avant ce changement)
+et exigée par `POST /api/v1/ai-actions/{id}/approve` (403 `reauth_required` au-delà de 15 minutes).
+Ajout compatible : les autres revendications ne changent pas. Le cache du jeton côté console est sans
+effet sur la mesure : `auth_time` ne bouge pas pendant la session.
+

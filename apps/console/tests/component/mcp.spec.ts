@@ -87,6 +87,37 @@ describe('écran de consentement', () => {
     expect(w.text()).toContain('claire@exemple.fr')
   })
 
+  it('sans la portée rmm:actions : aucune ligne « Proposer des actions », lecture seule annoncée', async () => {
+    h.consentInfo = { clientName: 'Claude Code', redirectHost: '127.0.0.1:53682', organizations: [], scopes: ['openid', 'offline_access'] }
+    at(`/consent?${SIGNED}`)
+    const w = await mount(ConsentPage, { route: `/consent?${SIGNED}` })
+    await waitFor(() => w.find('[data-test="consent"]').exists())
+    expect(w.find('[data-test="consent-ability-actions"]').exists()).toBe(false)
+    expect(w.get('[data-test="consent-ability-readOnly"]').text()).toContain('lecture seule')
+  })
+
+  it('portée rmm:actions demandée : la ligne des actions validées par la personne, plus « lecture seule »', async () => {
+    h.consentInfo = { clientName: 'Claude Code', redirectHost: '127.0.0.1:53682', organizations: [], scopes: ['openid', 'offline_access', 'rmm:actions'] }
+    at(`/consent?${SIGNED}`)
+    const w = await mount(ConsentPage, { route: `/consent?${SIGNED}` })
+    await waitFor(() => w.find('[data-test="consent"]').exists())
+    expect(w.get('[data-test="consent-ability-actions"]').text()).toBe('Proposer des actions sur les machines (chaque action sera validée par vous dans la console).')
+    expect(w.get('[data-test="consent-ability-noDirectAction"]').text()).toContain('attend votre validation')
+    expect(w.find('[data-test="consent-ability-readOnly"]').exists()).toBe(false)
+    expect(w.text()).not.toContain('lecture seule')
+  })
+
+  it('portée rmm:actions demandée, en anglais', async () => {
+    const i18n = useNuxtApp().$i18n as unknown as { setLocaleMessage: (code: string, messages: unknown) => void; locale: { value: string } }
+    i18n.setLocaleMessage('en', en)
+    i18n.locale.value = 'en'
+    h.consentInfo = { clientName: 'Claude Code', redirectHost: '127.0.0.1:53682', organizations: [], scopes: ['rmm:actions'] }
+    at(`/consent?${SIGNED}`)
+    const w = await mount(ConsentPage, { route: `/consent?${SIGNED}` })
+    await waitFor(() => w.find('[data-test="consent"]').exists())
+    expect(w.get('[data-test="consent-ability-actions"]').text()).toBe('Propose actions on machines (you will approve each action in the console).')
+  })
+
   it('« Autoriser » envoie la demande signée au fournisseur et suit l’URL rendue', async () => {
     at(`/consent?${SIGNED}`)
     const w = await mount(ConsentPage, { route: `/consent?${SIGNED}` })

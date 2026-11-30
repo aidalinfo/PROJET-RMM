@@ -40,6 +40,9 @@ pub struct Ctx {
     pub global_role: GlobalRole,
     pub email: String,
     pub client_ip: IpAddr,
+    /// Connexion de la session de la console, secondes Unix (revendication `auth_time`). Toujours
+    /// absente pour un appel du serveur MCP : un jeton MCP ne peut pas valider une action.
+    pub auth_time: Option<i64>,
 }
 
 impl Ctx {
@@ -253,6 +256,7 @@ async fn authenticate(parts: &Parts, state: &ApiState) -> Result<Ctx, ApiError> 
         global_role: GlobalRole::from_better_auth(claims.user_role.as_deref()),
         email: claims.email,
         client_ip: ip,
+        auth_time: claims.auth_time,
     })
 }
 

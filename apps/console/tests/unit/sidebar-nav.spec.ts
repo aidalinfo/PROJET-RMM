@@ -73,6 +73,19 @@ describe('SidebarNav', () => {
     expect(open.findAll('[data-test="nav-soon"]')).toHaveLength(1)
   })
 
+  it('compteur : pastille avec son libellé si au moins une demande, rien à zéro', () => {
+    const items = (count: number): SidebarNavEntry[] => [
+      { key: 'aiActions', icon: 'hub', to: '/ai-actions', active: false, badge: { count, label: `${count} demande(s) en attente de votre validation` } },
+    ]
+    const some = mountWith(SidebarNav, fakeApi([]), { items: items(3) })
+    const badge = some.get('[data-test="nav-aiActions-badge"]')
+    expect(badge.text()).toBe('3')
+    expect(badge.attributes('aria-label')).toBe('3 demande(s) en attente de votre validation')
+    expect(some.get('[data-test="nav-aiActions"]').text()).toContain('Actions des agents IA')
+    const none = mountWith(SidebarNav, fakeApi([]), { items: items(0) })
+    expect(none.find('[data-test="nav-aiActions-badge"]').exists()).toBe(false)
+  })
+
   it('en anglais', () => {
     const w = mountWith(SidebarNav, fakeApi([]), { items: entries(false) }, 'en')
     expect(w.get('[data-test="nav-soon"]').text()).toBe('Soon')

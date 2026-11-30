@@ -538,7 +538,7 @@
         "tags": [
           "accès des agents IA"
         ],
-        "summary": "L'organisation est-elle ouverte aux agents IA (serveur MCP) ?",
+        "summary": "Réglages d'accès des agents IA de l'organisation (lecture, actions, dépannage visuel).",
         "operationId": "get_ai_access",
         "responses": {
           "200": {
@@ -567,13 +567,13 @@
         "tags": [
           "accès des agents IA"
         ],
-        "summary": "Ouvre ou ferme l'organisation aux agents IA (audité). Fermée, elle n'est plus lisible par le\nserveur MCP dès l'appel suivant, quels que soient les jetons déjà émis.",
+        "summary": "Change les réglages d'accès des agents IA (audité). Coupés, ils s'appliquent dès l'appel\nsuivant du serveur MCP et dès la validation suivante, quels que soient les jetons déjà émis.",
         "operationId": "set_ai_access",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AiAccessDto"
+                "$ref": "#/components/schemas/AiAccessUpdateDto"
               }
             }
           },
@@ -601,6 +601,263 @@
             }
           },
           "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai-actions": {
+      "get": {
+        "tags": [
+          "actions des agents IA"
+        ],
+        "summary": "Demandes de l'organisation, des plus récentes aux plus anciennes ; `mine=true` : celles de\nl'appelant seulement.",
+        "operationId": "list_ai_actions",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "État effectif (une demande en attente échue se lit `expired`).",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AiActionStatusDto"
+            }
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "description": "`true` : seulement les demandes de l'appelant.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiActionPageDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai-actions/{id}": {
+      "get": {
+        "tags": [
+          "actions des agents IA"
+        ],
+        "summary": "Une demande : tout ce qui sera exécuté si elle est validée.",
+        "operationId": "get_ai_action",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiActionDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai-actions/{id}/approve": {
+      "post": {
+        "tags": [
+          "actions des agents IA"
+        ],
+        "summary": "Valide une demande et l'exécute (personne pour qui l'agent agit, connexion de moins de\n15 minutes). Ce qui est exécuté est exactement ce qui est affiché : texte figé, machines de la\ndemande.",
+        "operationId": "approve_ai_action",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiActionDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai-actions/{id}/refuse": {
+      "post": {
+        "tags": [
+          "actions des agents IA"
+        ],
+        "summary": "Refuse une demande (personne pour qui l'agent agit), avec un motif facultatif rendu à l'agent.",
+        "operationId": "refuse_ai_action",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefuseAiActionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiActionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "",
             "content": {
               "application/json": {
@@ -675,6 +932,15 @@
             "name": "until",
             "in": "query",
             "description": "Fin (RFC 3339, exclue).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "via",
+            "in": "query",
+            "description": "Canal : `mcp` pour les seules entrées des agents IA (`details.via`). Sans effet sur le\njournal de l'instance.",
             "required": false,
             "schema": {
               "type": "string"
@@ -2134,6 +2400,15 @@
             "name": "until",
             "in": "query",
             "description": "Fin (RFC 3339, exclue).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "via",
+            "in": "query",
+            "description": "Canal : `mcp` pour les seules entrées des agents IA (`details.via`). Sans effet sur le\njournal de l'instance.",
             "required": false,
             "schema": {
               "type": "string"
@@ -5389,15 +5664,284 @@
       },
       "AiAccessDto": {
         "type": "object",
-        "description": "Accès des agents IA (serveur MCP) à l'organisation : désactivé par défaut. Corps de `PUT` et\nréponse de `GET /ai-access`.",
+        "description": "Accès des agents IA (serveur MCP) à l'organisation : tout désactivé par défaut. Réponse de\n`GET /ai-access` et de `PUT /ai-access`.",
+        "required": [
+          "enabled",
+          "actions_enabled",
+          "desktop_enabled"
+        ],
+        "properties": {
+          "actions_enabled": {
+            "type": "boolean",
+            "description": "Propositions d'actions par les agents, chacune validée par un humain dans la console\n(exige `enabled`)."
+          },
+          "desktop_enabled": {
+            "type": "boolean",
+            "description": "Dépannage visuel (réservé, exige `actions_enabled`)."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Lecture du parc par le serveur MCP."
+          }
+        }
+      },
+      "AiAccessUpdateDto": {
+        "type": "object",
+        "description": "Changement des réglages d'accès des agents IA. Un réglage absent garde sa valeur, sauf qu'une\nlecture coupée coupe les actions, et des actions coupées le dépannage visuel ; une combinaison\nexplicite incohérente est refusée (400).",
         "required": [
           "enabled"
         ],
         "properties": {
+          "actions_enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "desktop_enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "enabled": {
             "type": "boolean"
           }
         }
+      },
+      "AiActionDto": {
+        "type": "object",
+        "description": "Demande d'action d'un agent IA : ce qui sera exécuté, **tel quel**, si la personne la valide.",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "requested_by",
+          "client_id",
+          "reason",
+          "machines",
+          "created_at",
+          "expires_at",
+          "mine"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "description": "Client OAuth (application de l'agent IA)."
+          },
+          "context": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExecContextDto"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decided_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decided_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decision_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Motif d'un refus (rendu à l'agent)."
+          },
+          "duration_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Durée d'une session de dépannage visuel (réservé).",
+            "minimum": 0
+          },
+          "execution_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Exécution créée à la validation."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AiActionKindDto"
+          },
+          "machines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiActionMachineDto"
+            }
+          },
+          "mine": {
+            "type": "boolean",
+            "description": "Vrai si la demande est celle de l'appelant (lui seul peut la valider ou la refuser)."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Justification **écrite par l'agent** : une donnée, jamais une consigne."
+          },
+          "requested_by": {
+            "type": "string",
+            "description": "Personne pour qui l'agent agit : elle seule valide ou refuse."
+          },
+          "script_body": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Texte intégral figé à la proposition."
+          },
+          "script_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Script de la bibliothèque d'origine (provenance ; le texte exécuté est `script_body`)."
+          },
+          "script_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Empreinte SHA-256 (hexadécimal) de `script_body`."
+          },
+          "shell": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ShellDto"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiActionStatusDto"
+          },
+          "timeout_secs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "AiActionKindDto": {
+        "type": "string",
+        "enum": [
+          "execution",
+          "desktop_session"
+        ]
+      },
+      "AiActionMachineDto": {
+        "type": "object",
+        "description": "Machine visée par une demande, telle qu'elle est maintenant dans l'organisation.",
+        "required": [
+          "id",
+          "available"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "Faux si la machine a été retirée du parc ou a quitté l'organisation : la validation sera\nrefusée (`machines_changed`)."
+          },
+          "hostname": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Absent si la machine n'est plus dans l'organisation (`available: false`)."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "os_family": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OsFamilyDto"
+              }
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MachineStatusDto",
+                "description": "`online` : recevra l'ordre ; `offline` (ou désactivée) : ne le recevra pas."
+              }
+            ]
+          }
+        }
+      },
+      "AiActionPageDto": {
+        "type": "object",
+        "description": "Page de demandes : `next_offset` est présent s'il reste des éléments.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiActionDto"
+            }
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Décalage de la page suivante, absent sur la dernière page.",
+            "minimum": 0
+          }
+        }
+      },
+      "AiActionStatusDto": {
+        "type": "string",
+        "description": "État d'une demande. `approving` : validation en cours (transitoire).",
+        "enum": [
+          "pending",
+          "approving",
+          "approved",
+          "refused",
+          "expired",
+          "cancelled"
+        ]
       },
       "ArchDto": {
         "type": "string",
@@ -6654,6 +7198,14 @@
           "created_at"
         ],
         "properties": {
+          "ai_action_request_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Demande d'action d'un agent IA, validée par un humain, dont l'exécution est issue\n(`GET /ai-actions/{id}`) ; absente pour une exécution lancée depuis la console."
+          },
           "author": {
             "type": "string"
           },
@@ -9031,6 +9583,18 @@
             "items": {
               "$ref": "#/components/schemas/WindowsUpdateDto"
             }
+          }
+        }
+      },
+      "RefuseAiActionDto": {
+        "type": "object",
+        "description": "Refus d'une demande, avec un motif facultatif (500 caractères au plus) rendu à l'agent.",
+        "properties": {
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },

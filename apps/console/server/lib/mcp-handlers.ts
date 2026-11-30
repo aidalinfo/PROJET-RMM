@@ -21,7 +21,7 @@ import type { Pool } from 'pg'
 import type { AuditSink } from './audit'
 import type { Auth } from './auth'
 import { CLIENT_IP_HEADER } from './ip-filter-handler'
-import { issuerPathSegment, protectedResourceDocument, sameRedirect } from './mcp-oauth'
+import { issuerPathSegment, protectedResourceDocument, requestedScopes, sameRedirect } from './mcp-oauth'
 import { hostOf, listMcpConnections, revokeMcpConnection, stringList } from './mcp-tokens'
 import type { AiAccessOrganization, AiAccessReader } from './rmm-schema'
 
@@ -99,6 +99,11 @@ export interface ConsentDescription {
   redirectHost: string
   /** Organisations que l'agent pourra lire : celles de la personne dont l'accès des agents IA est activé. */
   organizations: AiAccessOrganization[]
+  /**
+   * Portées demandées (`scope` de la demande SIGNÉE) : l'écran annonce les propositions d'actions
+   * seulement si `rmm:actions` en fait partie (spec 2026-11-30-mcp-v2-actions §4.4).
+   */
+  scopes: string[]
 }
 
 /**
@@ -127,6 +132,7 @@ export function createMcpConsentHandler(deps: Pick<McpHandlerDeps, 'auth'> & { a
       clientName: client.name || clientId,
       redirectHost,
       organizations: await deps.aiAccess().enabledOrganizations(session.user.id),
+      scopes: requestedScopes(params.get('scope')),
     }
   })
 }

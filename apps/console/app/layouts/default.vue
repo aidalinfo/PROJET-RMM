@@ -3,6 +3,8 @@
 // « Événements » mène au journal d'audit (`/audit`, maquette §3.7) ; « Serveur » (`/server`, lot 11) n'est
 // affiché qu'à l'administrateur de l'instance ; la recherche (⌘K) et les notifications ne sont pas livrées
 // (écarts E14, E29, docs/console).
+// « Actions des agents IA » (MCP v2) : visible avec la capacité `run_commands`, avec le compteur des
+// demandes en attente de la personne dans l'organisation active.
 import type { SidebarNavEntry } from '~/components/SidebarNav.vue'
 import { ACTIVE_ORGANIZATION } from '~/composables/useCapabilities'
 
@@ -16,6 +18,9 @@ provide(ACTIVE_ORGANIZATION, activeOrganizationId)
 
 await refreshRole()
 watch(activeOrganizationId, () => refreshRole())
+
+const { can } = useRmmMe()
+const pendingAiActions = watchPendingAiActions()
 
 interface NavItem {
   key: string
@@ -33,6 +38,7 @@ const nav: NavItem[] = [
   { key: 'devices', icon: 'devices', to: '/devices' },
   { key: 'events', icon: 'history', to: '/audit' },
   { key: 'executions', icon: 'code', to: '/executions', also: ['/scripts'] },
+  { key: 'aiActions', icon: 'hub', to: '/ai-actions' },
   { key: 'eventLogs', icon: 'receipt-long', to: '/event-logs' },
   { key: 'packages', icon: 'deployed-code', to: '/packages', also: ['/deployments', '/maintenance-windows', '/agent-updates'], children: [
     { key: 'deployments', to: '/deployments' },
@@ -59,13 +65,16 @@ function isActive(item: NavItem): boolean {
 const navEntries = computed<SidebarNavEntry[]>(() =>
   nav
     .filter((item) => !item.instanceAdmin || isInstanceAdmin.value)
+    .filter((item) => item.key !== 'aiActions' || can('run_commands'))
     .map((item) => {
       const active = isActive(item)
+      const count = pendingAiActions.count.value
       return {
         key: item.key,
         icon: item.icon,
         to: item.to,
         active,
+        badge: item.key === 'aiActions' ? { count, label: t('nav.aiActionsBadge', { count }) } : undefined,
         children: item.children?.map((child) => ({ ...child, active: route.path.startsWith(child.to) })),
       }
     }),

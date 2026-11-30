@@ -12,6 +12,15 @@ describe('journal d’audit : filtres', () => {
     expect(new Date(q.until as string).getTime()).toBe(new Date(2026, 10, 3).getTime())
   })
 
+  it('origine « Agents IA » : via=mcp, combinable avec une famille ; toute autre valeur ignorée', () => {
+    const f = parseAuditQuery({ via: 'mcp', family: 'command' })
+    expect(f.via).toBe('mcp')
+    expect(toAuditApiQuery(f)).toEqual({ via: 'mcp', action: 'command.', limit: 50, offset: 0 })
+    expect(toAuditRouteQuery(f)).toEqual({ via: 'mcp', family: 'command' })
+    expect(parseAuditQuery({ via: 'console' }).via).toBe('')
+    expect(toAuditApiQuery(parseAuditQuery({ via: 'console' }))).toEqual({ limit: 50, offset: 0 })
+  })
+
   it('valeurs invalides ignorées, aller-retour de l’URL', () => {
     expect(parseAuditQuery({ family: 'tout', outcome: 'ok', since: 'hier' })).toMatchObject({ family: '', outcome: '', since: '' })
     const query = { family: 'ip_allowlist', outcome: 'success', since: '2026-11-01' }

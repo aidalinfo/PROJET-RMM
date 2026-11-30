@@ -1,19 +1,24 @@
 // Filtres du journal d'audit (`GET /audit`) portés par l'URL. Les familles d'action correspondent aux
 // préfixes des noms d'action stables du serveur (`machine.disable` → famille `machine`, filtre
-// `action=machine.`).
+// `action=machine.`). L'origine (`via=mcp`, « Agents IA », MCP v2) est un filtre à part, combinable avec
+// une famille : elle retient les entrées dont `details.via = "mcp"`.
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 
 export const AUDIT_PAGE_SIZE = 50
 export const AUDIT_FAMILIES = ['machine', 'agent', 'group', 'enrollment_token', 'ip_allowlist', 'command', 'script', 'eventlog', 'authz', 'operator_ip'] as const
 export const AUDIT_OUTCOMES = ['success', 'failure', 'denied'] as const
 export const AUDIT_TARGET_KINDS = ['machine', 'group', 'enrollment_token', 'ip_entry', 'script', 'command_job', 'relay_session'] as const
+/** Origines filtrables (`GET /audit?via=`) : `mcp` = actions faites par un agent IA. */
+export const AUDIT_VIAS = ['mcp'] as const
 
 export type AuditFamily = (typeof AUDIT_FAMILIES)[number]
 export type AuditOutcome = (typeof AUDIT_OUTCOMES)[number]
+export type AuditVia = (typeof AUDIT_VIAS)[number]
 
 export interface AuditFilters {
   family: AuditFamily | ''
   outcome: AuditOutcome | ''
+  via: AuditVia | ''
   actor: string
   targetKind: string
   targetId: string
@@ -38,12 +43,14 @@ export function auditFamily(action: string): string {
 export function parseAuditQuery(query: LocationQuery): AuditFilters {
   const family = one(query.family)
   const outcome = one(query.outcome)
+  const via = one(query.via)
   const offset = Number.parseInt(one(query.offset), 10)
   const since = one(query.since)
   const until = one(query.until)
   return {
     family: (AUDIT_FAMILIES as readonly string[]).includes(family) ? (family as AuditFamily) : '',
     outcome: (AUDIT_OUTCOMES as readonly string[]).includes(outcome) ? (outcome as AuditOutcome) : '',
+    via: (AUDIT_VIAS as readonly string[]).includes(via) ? (via as AuditVia) : '',
     actor: one(query.actor).slice(0, 100),
     targetKind: one(query.target_kind).slice(0, 50),
     targetId: one(query.target_id).slice(0, 100),
@@ -58,6 +65,7 @@ export function toAuditRouteQuery(f: AuditFilters): LocationQueryRaw {
   const q: LocationQueryRaw = {}
   if (f.family) q.family = f.family
   if (f.outcome) q.outcome = f.outcome
+  if (f.via) q.via = f.via
   if (f.actor) q.actor = f.actor
   if (f.targetKind) q.target_kind = f.targetKind
   if (f.targetId) q.target_id = f.targetId
@@ -79,6 +87,7 @@ export interface AuditApiQuery {
   target_kind?: string
   target_id?: string
   outcome?: AuditOutcome
+  via?: AuditVia
   since?: string
   until?: string
   limit: number
@@ -90,6 +99,7 @@ export function toAuditApiQuery(f: AuditFilters): AuditApiQuery {
   const q: AuditApiQuery = { limit: f.limit, offset: f.offset }
   if (f.family) q.action = `${f.family}.`
   if (f.outcome) q.outcome = f.outcome
+  if (f.via) q.via = f.via
   if (f.actor) q.actor_id = f.actor
   if (f.targetKind) q.target_kind = f.targetKind
   if (f.targetId) q.target_id = f.targetId

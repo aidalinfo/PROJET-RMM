@@ -101,6 +101,9 @@ pub struct AuditFilter {
     pub outcome: Option<Outcome>,
     pub since: Option<OffsetDateTime>,
     pub until: Option<OffsetDateTime>,
+    /// Canal de la requête (`mcp` : entrées des agents IA, `details.via`). Journal des
+    /// organisations seulement : le journal de l'instance n'a pas de canal.
+    pub via: Option<String>,
 }
 
 /// Entrée lue dans le journal.
@@ -254,6 +257,7 @@ impl Database {
              AND ($7::text IS NULL OR outcome = $7) \
              AND ($8::timestamptz IS NULL OR occurred_at >= $8) \
              AND ($9::timestamptz IS NULL OR occurred_at < $9) \
+             AND ($12::text IS NULL OR details->>'via' = $12) \
              ORDER BY occurred_at DESC, id DESC LIMIT $10 OFFSET $11",
         )
         .bind(scope.org_id().as_str())
@@ -267,6 +271,7 @@ impl Database {
         .bind(filter.until)
         .bind(page.sql_limit())
         .bind(page.sql_offset())
+        .bind(filter.via.as_deref())
         .fetch_all(self.pool())
         .await?;
         let entries = rows

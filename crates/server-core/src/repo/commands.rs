@@ -96,6 +96,8 @@ pub struct CommandJob {
     pub timeout_secs: u32,
     pub max_output_bytes: u64,
     pub created_at: OffsetDateTime,
+    /// Demande d'action d'un agent IA, validée par un humain, dont l'ordre est issu (ADR 0022).
+    pub ai_action_request_id: Option<Uuid>,
 }
 
 /// Ordre créé : les machines à qui l'envoyer, et celles signalées hors ligne.
@@ -136,6 +138,7 @@ struct JobRow {
     timeout_secs: i32,
     max_output_bytes: i64,
     created_at: OffsetDateTime,
+    ai_action_request_id: Option<Uuid>,
 }
 
 impl TryFrom<JobRow> for CommandJob {
@@ -152,6 +155,7 @@ impl TryFrom<JobRow> for CommandJob {
             timeout_secs: u32::try_from(row.timeout_secs).unwrap_or(0),
             max_output_bytes: u64::try_from(row.max_output_bytes).unwrap_or(0),
             created_at: row.created_at,
+            ai_action_request_id: row.ai_action_request_id,
         })
     }
 }
@@ -195,8 +199,8 @@ impl TryFrom<ResultRow> for CommandResult {
     }
 }
 
-const JOB_COLUMNS: &str =
-    "id, author, shell, context, script, script_id, timeout_secs, max_output_bytes, created_at";
+const JOB_COLUMNS: &str = "id, author, shell, context, script, script_id, timeout_secs, \
+     max_output_bytes, created_at, ai_action_request_id";
 const RESULT_COLUMNS: &str = "job_id, machine_id, \
      (SELECT m.hostname FROM rmm.machines m \
       WHERE m.organization_id = command_results.organization_id \
@@ -237,6 +241,18 @@ impl Database {
         scope: &OrgScope,
         request: NewCommandJob,
     ) -> Result<CreatedJob> {
+        self.create_command_job_from(scope, request, None).await
+    }
+
+    /// [`Database::create_command_job`], avec l'origine de l'ordre : la demande d'action d'un agent
+    /// IA validée dont il est issu (`None` : lancé depuis la console). L'origine est enregistrée sur
+    /// l'ordre et dans l'audit `command.run`.
+    pub async fn create_command_job_from(
+        &self,
+        scope: &OrgScope,
+        request: NewCommandJob,
+        ai_action_request_id: Option<Uuid>,
+    ) -> Result<CreatedJob> {
         check_script_body(&request.script)?;
         let mut machines: Vec<Uuid> = request.machines.iter().map(|m| m.0).collect();
         machines.sort_unstable();
@@ -267,8 +283,8 @@ impl Database {
         }
         let row: JobRow = sqlx::query_as(&format!(
             "INSERT INTO rmm.command_jobs (id, organization_id, author, shell, context, script, \
-             script_id, timeout_secs, max_output_bytes) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING {JOB_COLUMNS}"
+             script_id, timeout_secs, max_output_bytes, ai_action_request_id) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING {JOB_COLUMNS}"
         ))
         .bind(JobId::new_random().0)
         .bind(scope.org_id().as_str())
@@ -279,6 +295,7 @@ impl Database {
         .bind(request.script_id.map(|s| s.0))
         .bind(i32::try_from(request.timeout_secs).unwrap_or(i32::MAX))
         .bind(i64::try_from(max_output).unwrap_or(i64::MAX))
+        .bind(ai_action_request_id)
         .fetch_one(tx.conn())
         .await?;
         let job = CommandJob::try_from(row)?;
@@ -317,9 +334,13 @@ impl Database {
                     "shell": shell_str(job.shell),
                     "context": context_str(job.context),
                     "script_sha256": body_digest(&job.script),
+                    // Texte intégral : le journal dit ce qui a été exécuté, quelle qu'en soit
+                    // l'origine (console ou agent IA, spec MCP v2 §9).
+                    "script": job.script,
                     "script_id": job.script_id,
                     "machines": dispatch.len() + offline.len(),
                     "offline": offline,
+                    "ai_action_request_id": job.ai_action_request_id,
                 })),
         )
         .await?;

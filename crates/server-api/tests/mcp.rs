@@ -12,6 +12,8 @@ mod common;
 use axum::http::{Method, StatusCode};
 use common::*;
 use rmm_protocol::command::{ExecContext, Shell};
+use rmm_server_core::repo::ai_access::AiAccessSettings;
+use rmm_server_core::repo::ai_actions::{AiActionTargets, NewAiActionRequest};
 use rmm_server_core::repo::commands::NewCommandJob;
 use rmm_server_core::repo::deployments::{DeploymentPayload, DeploymentTargets, NewDeployment};
 use rmm_server_core::repo::maintenance::{NewMaintenanceWindow, WindowRule};
@@ -55,6 +57,20 @@ async fn audit_details(app: &TestApp, org: &OrgId) -> Vec<(String, Value)> {
         .collect()
 }
 
+async fn enable_ai_actions(app: &TestApp, org: &OrgId) {
+    app.db
+        .set_ai_access_settings(
+            &OrgScope::system_for(org.clone(), "test"),
+            AiAccessSettings {
+                enabled: true,
+                actions_enabled: true,
+                desktop_enabled: false,
+            },
+        )
+        .await
+        .expect("actions des agents IA activées");
+}
+
 async fn enable_ai_access(app: &TestApp, org: &OrgId) {
     app.db
         .set_ai_access(&OrgScope::system_for(org.clone(), "test"), true)
@@ -74,7 +90,10 @@ async fn le_reglage_d_acces_des_agents_ia_se_lit_et_se_change_par_l_api() {
     // Désactivé par défaut.
     let read = app.get("/ai-access", &viewer).await;
     read.expect(StatusCode::OK);
-    assert_eq!(read.json(), json!({ "enabled": false }));
+    assert_eq!(
+        read.json(),
+        json!({ "enabled": false, "actions_enabled": false, "desktop_enabled": false })
+    );
 
     // Un technicien ne le change pas (refus audité).
     let refused = app
@@ -98,9 +117,53 @@ async fn le_reglage_d_acces_des_agents_ia_se_lit_et_se_change_par_l_api() {
         )
         .await;
     changed.expect(StatusCode::OK);
-    assert_eq!(changed.json(), json!({ "enabled": true }));
+    let enabled_only =
+        json!({ "enabled": true, "actions_enabled": false, "desktop_enabled": false });
+    assert_eq!(changed.json(), enabled_only);
     let read = app.get("/ai-access", &viewer).await;
-    assert_eq!(read.json(), json!({ "enabled": true }));
+    assert_eq!(read.json(), enabled_only);
+    // Les actions exigent la lecture : incohérent, refusé.
+    let incoherent = app
+        .call(
+            Method::PUT,
+            "/ai-access",
+            &admin,
+            Some(json!({ "enabled": false, "actions_enabled": true })),
+        )
+        .await;
+    incoherent.expect(StatusCode::BAD_REQUEST);
+    // Actions activées, puis lecture coupée sans les nommer : tout est coupé.
+    let actions = app
+        .call(
+            Method::PUT,
+            "/ai-access",
+            &admin,
+            Some(json!({ "enabled": true, "actions_enabled": true })),
+        )
+        .await;
+    actions.expect(StatusCode::OK);
+    assert_eq!(actions.json()["actions_enabled"], true);
+    let off = app
+        .call(
+            Method::PUT,
+            "/ai-access",
+            &admin,
+            Some(json!({ "enabled": false })),
+        )
+        .await;
+    off.expect(StatusCode::OK);
+    assert_eq!(
+        off.json(),
+        json!({ "enabled": false, "actions_enabled": false, "desktop_enabled": false })
+    );
+    app.call(
+        Method::PUT,
+        "/ai-access",
+        &admin,
+        Some(json!({ "enabled": true })),
+    )
+    .await
+    .expect(StatusCode::OK);
     let invalid = app
         .call(
             Method::PUT,
@@ -244,7 +307,7 @@ async fn les_outils_et_le_skill_sont_servis() {
         .iter()
         .filter_map(|tool| tool["name"].as_str())
         .collect();
-    assert_eq!(names.len(), 21, "{names:?}");
+    assert_eq!(names.len(), 26, "{names:?}");
     for name in [
         "orgs_list",
         "machines_list",
@@ -597,9 +660,32 @@ async fn c3_mcp_un_jeton_de_a_n_atteint_aucune_ressource_de_b() {
         .await
         .expect("déploiement B");
 
+    let request_b = app
+        .db
+        .create_ai_action_request(
+            &b.scope,
+            NewAiActionRequest {
+                client_id: "client-bravo".into(),
+                reason: "Justification Bravo MCP".into(),
+                shell: Shell::PowerShell,
+                context: ExecContext::System,
+                timeout_secs: 60,
+                script_id: None,
+                script_body: "Script-Bravo-MCP".into(),
+                targets: AiActionTargets::Machines(vec![b.machine.id]),
+            },
+        )
+        .await
+        .expect("demande B");
+    // A ouvre aussi les actions : les outils d'action vont jusqu'à la couche d'accès aux données.
+    enable_ai_actions(&app, &a.org).await;
+
     let user = random_user();
-    let token = app.mcp_token(&user, &[(&a.org, "owner")]);
+    let token = app.mcp_actions_token(&user, &[(&a.org, "owner")]);
     let markers = [
+        request_b.id.to_string(),
+        "Justification Bravo MCP".to_owned(),
+        "Script-Bravo-MCP".to_owned(),
         b.org.as_str().to_owned(),
         b.machine.id.to_string(),
         b.machine.hostname.clone(),
@@ -673,6 +759,51 @@ async fn c3_mcp_un_jeton_de_a_n_atteint_aucune_ressource_de_b() {
         assert_eq!(tool_error(&result).as_deref(), Some("not_found"), "{tool}");
     }
 
+    // Outils d'action : rien de B ne se lit, ne se retire, ne s'interrompt ni ne se vise.
+    let ma = a.machine.id.to_string();
+    let action_by_id: [(&'static str, Value); 6] = [
+        ("action_get", json!({ "id": request_b.id.to_string() })),
+        ("action_cancel", json!({ "id": request_b.id.to_string() })),
+        ("execution_cancel", json!({ "id": job_b.id.to_string() })),
+        (
+            "execution_propose",
+            json!({ "machine_ids": [mb], "context": "system", "shell": "powershell",
+                    "script": "Get-Date", "timeout_secs": 60, "reason": "viser B" }),
+        ),
+        (
+            "execution_propose",
+            json!({ "group_id": b.group.id.to_string(), "context": "system",
+                    "shell": "powershell", "script": "Get-Date", "timeout_secs": 60,
+                    "reason": "viser le groupe de B" }),
+        ),
+        (
+            "execution_propose",
+            json!({ "machine_ids": [ma], "context": "system",
+                    "script_id": script_b.id.to_string(), "timeout_secs": 60,
+                    "reason": "script de B" }),
+        ),
+    ];
+    for (tool, args) in action_by_id {
+        let result = call(tool, args).await;
+        assert_eq!(tool_error(&result).as_deref(), Some("not_found"), "{tool}");
+    }
+    let listed = call("actions_list", json!({})).await;
+    assert!(
+        expect_ok(&listed)["items"]
+            .as_array()
+            .expect("items")
+            .is_empty()
+    );
+    let intact = app
+        .db
+        .get_ai_action_request(&b.scope, request_b.id)
+        .await
+        .expect("demande B");
+    assert_eq!(
+        intact.status,
+        rmm_server_core::repo::ai_actions::AiActionStatus::Pending
+    );
+
     // Listes et recherches de A : rien de B (marqueurs vérifiés par `call`).
     for (tool, args) in [
         ("machines_list", json!({ "include_disabled": true })),
@@ -735,4 +866,226 @@ async fn c3_mcp_un_jeton_de_a_n_atteint_aucune_ressource_de_b() {
         .mcp_tool(&both, "machines_list", json!({ "org": b.org.as_str() }))
         .await;
     assert_eq!(tool_error(&result).as_deref(), Some("ai_access_disabled"));
+}
+
+/// Actions des agents IA (ADR 0022) : l'agent propose, rien ne s'exécute sans la validation de la
+/// personne dans la console ; portée `rmm:actions`, réglage, rôle et propriété de la demande
+/// vérifiés ; chaque appel d'outil est inscrit au journal sans ses arguments.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn l_agent_propose_et_seule_la_personne_valide_dans_la_console() {
+    let app = app().await;
+    let a = fleet(&app, "PC-COMPTA-02").await;
+    enable_ai_access(&app, &a.org).await;
+    let user = random_user();
+    let machine = a.machine.id.to_string();
+    let propose_args = json!({
+        "machine_ids": [machine],
+        "context": "system",
+        "shell": "powershell",
+        "script": "Restart-Service Spooler -Force",
+        "timeout_secs": 60,
+        "reason": "Le spouleur est planté sur PC-COMPTA-02",
+    });
+
+    // Lecture seule activée, actions coupées : refus explicite.
+    let token = app.mcp_actions_token(&user, &[(&a.org, "technician")]);
+    let refused = app
+        .mcp_tool(&token, "execution_propose", propose_args.clone())
+        .await;
+    assert_eq!(tool_error(&refused).as_deref(), Some("ai_actions_disabled"));
+    enable_ai_actions(&app, &a.org).await;
+
+    // Sans la portée rmm:actions : les outils qui créent ou retirent sont refusés, la lecture non.
+    let read_only = app.mcp_token(&user, &[(&a.org, "technician")]);
+    for (tool, args) in [
+        ("execution_propose", propose_args.clone()),
+        (
+            "action_cancel",
+            json!({ "id": uuid::Uuid::new_v4().to_string() }),
+        ),
+        (
+            "execution_cancel",
+            json!({ "id": uuid::Uuid::new_v4().to_string() }),
+        ),
+    ] {
+        let result = app.mcp_tool(&read_only, tool, args).await;
+        assert_eq!(
+            tool_error(&result).as_deref(),
+            Some("insufficient_scope"),
+            "{tool}"
+        );
+        assert_eq!(result["structuredContent"]["required_scope"], "rmm:actions");
+    }
+    expect_ok(&app.mcp_tool(&read_only, "actions_list", json!({})).await);
+    expect_ok(&app.mcp_tool(&read_only, "machines_list", json!({})).await);
+
+    // Un viewer ne propose rien.
+    let viewer = app.mcp_actions_token(&random_user(), &[(&a.org, "viewer")]);
+    let refused = app
+        .mcp_tool(&viewer, "execution_propose", propose_args.clone())
+        .await;
+    assert_eq!(tool_error(&refused).as_deref(), Some("forbidden"));
+
+    // Proposition : demande en attente, lien de validation, AUCUNE exécution.
+    let proposed = app
+        .mcp_tool(&token, "execution_propose", propose_args.clone())
+        .await;
+    let proposed = expect_ok(&proposed).clone();
+    let id = proposed["request_id"]
+        .as_str()
+        .expect("request_id")
+        .to_owned();
+    assert_eq!(proposed["status"], "pending");
+    assert_eq!(
+        proposed["approval_url"],
+        format!(
+            "https://console.rmm.test/ai-actions/{id}?org={}",
+            a.org.as_str()
+        )
+    );
+    assert_eq!(proposed["machines"][0]["hostname"], "PC-COMPTA-02");
+    assert_eq!(proposed["machines"][0]["status"], "online");
+    assert_eq!(app.hub.sent_count(), 0, "rien ne doit partir vers l'agent");
+    let executions = app.mcp_tool(&token, "executions_list", json!({})).await;
+    assert!(
+        expect_ok(&executions)["items"]
+            .as_array()
+            .expect("items")
+            .is_empty()
+    );
+
+    // Un autre membre ne voit pas la demande par son agent.
+    let other = app.mcp_actions_token(&random_user(), &[(&a.org, "owner")]);
+    let hidden = app
+        .mcp_tool(&other, "action_get", json!({ "id": id }))
+        .await;
+    assert_eq!(tool_error(&hidden).as_deref(), Some("not_found"));
+    let others = app.mcp_tool(&other, "actions_list", json!({})).await;
+    assert!(
+        expect_ok(&others)["items"]
+            .as_array()
+            .expect("items")
+            .is_empty()
+    );
+
+    // Le jeton MCP ne valide pas (audience) ; la personne valide dans la console.
+    app.post(&format!("/ai-actions/{id}/approve"), &token, json!({}))
+        .await
+        .expect(StatusCode::UNAUTHORIZED);
+    let console = app.token(&a.org, &user, "technician");
+    app.post(&format!("/ai-actions/{id}/approve"), &console, json!({}))
+        .await
+        .expect(StatusCode::OK);
+    let state = app
+        .mcp_tool(&token, "action_get", json!({ "id": id }))
+        .await;
+    let state = expect_ok(&state).clone();
+    assert_eq!(state["status"], "approved");
+    let execution = state["execution_id"]
+        .as_str()
+        .expect("exécution")
+        .to_owned();
+    let job = app
+        .mcp_tool(&token, "execution_get", json!({ "id": execution }))
+        .await;
+    assert_eq!(expect_ok(&job)["ai_action_request_id"], id.as_str());
+    assert_eq!(app.hub.sent_count(), 1);
+
+    // Interrompre : permis sur l'exécution issue de sa demande, refusé sur une autre.
+    let stopped = app
+        .mcp_tool(&token, "execution_cancel", json!({ "id": execution }))
+        .await;
+    expect_ok(&stopped);
+    let console_job = app
+        .post(
+            "/executions",
+            &console,
+            json!({
+                "machine_ids": [machine],
+                "context": "logged_on_user",
+                "shell": "powershell",
+                "script": "Get-Date",
+                "timeout_secs": 60
+            }),
+        )
+        .await;
+    console_job.expect(StatusCode::CREATED);
+    let console_job = console_job.json()["execution"]["id"]
+        .as_str()
+        .expect("exécution")
+        .to_owned();
+    let refused = app
+        .mcp_tool(&token, "execution_cancel", json!({ "id": console_job }))
+        .await;
+    assert_eq!(tool_error(&refused).as_deref(), Some("forbidden"));
+
+    // Retrait d'une demande en attente.
+    let second = app
+        .mcp_tool(&token, "execution_propose", propose_args.clone())
+        .await;
+    let second = expect_ok(&second)["request_id"]
+        .as_str()
+        .expect("request_id")
+        .to_owned();
+    let cancelled = app
+        .mcp_tool(&token, "action_cancel", json!({ "id": second }))
+        .await;
+    assert_eq!(expect_ok(&cancelled)["status"], "cancelled");
+    let again = app
+        .mcp_tool(&token, "action_cancel", json!({ "id": second }))
+        .await;
+    assert_eq!(tool_error(&again).as_deref(), Some("already_decided"));
+
+    // Journal : proposition avec le script intégral et l'origine MCP ; chaque appel d'outil, sans
+    // ses arguments libres.
+    let secret = "terme-de-recherche-confidentiel";
+    expect_ok(
+        &app.mcp_tool(&token, "machines_list", json!({ "q": secret }))
+            .await,
+    );
+    let audit = audit_details(&app, &a.org).await;
+    let proposal = audit
+        .iter()
+        .find(|(action, details)| action == "ai_action.proposed" && details["request_id"] == id)
+        .map(|(_, details)| details.clone())
+        .expect("ai_action.proposed");
+    assert_eq!(proposal["via"], "mcp");
+    assert_eq!(proposal["client_id"], MCP_CLIENT);
+    assert_eq!(proposal["script"], "Restart-Service Spooler -Force");
+    assert_eq!(
+        proposal["reason"],
+        "Le spouleur est planté sur PC-COMPTA-02"
+    );
+    let calls: Vec<&Value> = audit
+        .iter()
+        .filter(|(action, _)| action == "mcp.tool_call")
+        .map(|(_, details)| details)
+        .collect();
+    let list_call = calls
+        .iter()
+        .find(|details| details["tool"] == "machines_list")
+        .expect("mcp.tool_call de machines_list");
+    assert_eq!(list_call["status"], "ok");
+    assert_eq!(list_call["via"], "mcp");
+    assert!(list_call["duration_ms"].is_u64());
+    assert!(
+        !calls
+            .iter()
+            .any(|details| details.to_string().contains(secret)),
+        "un appel d'outil ne doit pas journaliser ses arguments libres"
+    );
+    assert!(
+        calls
+            .iter()
+            .any(|details| details["tool"] == "execution_propose"
+                && details["status"] == "ok"
+                && details["request_id"] == id)
+    );
+    assert!(
+        calls
+            .iter()
+            .any(|details| details["tool"] == "execution_propose"
+                && details["status"] == "insufficient_scope")
+    );
 }

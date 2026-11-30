@@ -463,6 +463,9 @@ impl TestApp {
             "aud": AUD,
             "iat": now,
             "exp": now + 900,
+            // Connexion de la session (`session.createdAt`) : récente, la validation d'une action
+            // d'agent IA l'exige (ADR 0022).
+            "auth_time": now,
         })
     }
 
@@ -500,6 +503,13 @@ impl TestApp {
     /// Jeton d'accès MCP de `user`, lisant les organisations `orgs`.
     pub fn mcp_token(&self, user: &str, orgs: &[(&OrgId, &str)]) -> String {
         self.mcp_sign(&Self::mcp_payload(user, orgs))
+    }
+
+    /// Jeton d'accès MCP de `user` dont le client a aussi reçu la portée `rmm:actions` (ADR 0022).
+    pub fn mcp_actions_token(&self, user: &str, orgs: &[(&OrgId, &str)]) -> String {
+        let mut payload = Self::mcp_payload(user, orgs);
+        payload["scope"] = json!("openid profile email offline_access rmm:actions");
+        self.mcp_sign(&payload)
     }
 
     /// Jeton d'accès MCP signé avec l'en-tête du fournisseur OAuth (`typ: at+jwt`).

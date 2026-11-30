@@ -4,6 +4,8 @@ export interface SidebarNavEntry {
   icon: string
   to?: string
   active: boolean
+  /** Pastille de compteur (ex. demandes des agents IA en attente) : affichée si `count` > 0. */
+  badge?: { count: number; label: string }
   /** Sous-entrées, affichées seulement quand l'entrée est active. */
   children?: { key: string; to: string; active: boolean }[]
 }
@@ -36,6 +38,13 @@ const { t } = useI18n()
         >
           <RmmIcon :name="item.icon" />
           <span class="flex-1">{{ t(`nav.${item.key}`) }}</span>
+          <span
+            v-if="item.badge && item.badge.count > 0"
+            class="min-w-5 h-5 px-1.5 grid place-items-center rounded-full bg-(--accent) text-white text-[11px] font-semibold"
+            :title="item.badge.label"
+            :aria-label="item.badge.label"
+            :data-test="`nav-${item.key}-badge`"
+          >{{ item.badge.count }}</span>
         </NuxtLink>
         <template v-if="item.children && item.active">
           <NuxtLink

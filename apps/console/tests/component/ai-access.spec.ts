@@ -1,6 +1,8 @@
 // Réglage « Accès des agents IA » de la page Politiques (serveur MCP, ADR 0018) : état lu pour tout
 // membre, bascule par owner/admin (`manage_ai_access`), lecture seule expliquée pour les autres, liste
-// d'IP de l'organisation dite inapplicable aux agents IA, lien vers l'écran Agents IA.
+// d'IP de l'organisation dite inapplicable aux agents IA, lien vers l'écran Agents IA. MCP v2 : second
+// interrupteur « proposer des actions », grisé tant que la lecture est coupée, coupé avec elle ; aucun
+// interrupteur pour le dépannage visuel (lot B).
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -19,13 +21,17 @@ mockNuxtImport('useRmmMe', () => () => ({ me: { value: { client_ip: '203.0.113.7
 mockNuxtImport('useConsole', () => () => ({ activeOrganizationId: { value: 'org00000000000000000000000000001' }, allowed: () => true }))
 vi.mock('~/utils/auth-client', () => ({ authClient: { getSession: async () => ({ data: { user: { id: 'u1' }, session: {} } }) } }))
 
-function api(initial: boolean) {
+function api(initial: boolean, initialActions = false) {
   let enabled = initial
+  let actions = initial && initialActions
   return createFakeClient({
-    'GET /ai-access': () => ok({ enabled }),
+    'GET /ai-access': () => ok({ enabled, actions_enabled: actions, desktop_enabled: false }),
+    // Comme rmm-server : couper la lecture coupe les actions ; `actions_enabled` absent = inchangé.
     'PUT /ai-access': (opts) => {
-      enabled = (opts.body as { enabled: boolean }).enabled
-      return ok({ enabled })
+      const body = opts.body as { enabled: boolean; actions_enabled?: boolean }
+      enabled = body.enabled
+      actions = enabled && (body.actions_enabled ?? actions)
+      return ok({ enabled, actions_enabled: actions, desktop_enabled: false })
     },
     'GET /ip-allowlist': () => ok({ items: [], next_offset: null, restricted: false, client_ip: '203.0.113.7' }),
   })
@@ -72,6 +78,52 @@ describe('Accès des agents IA', () => {
     expect(w.get('[data-test="ai-access-readonly"]').text()).toContain('propriétaire ou un administrateur')
     expect(w.get('[data-test="ai-access-switch"]').attributes('disabled')).toBeDefined()
     await w.get('[data-test="ai-access-switch"]').trigger('click')
+    expect(fake.callsTo('PUT', '/ai-access')).toHaveLength(0)
+  })
+
+  it('actions : grisé tant que la lecture est coupée, rien envoyé', async () => {
+    h.capabilities.value = ['manage_ai_access']
+    const fake = api(false)
+    h.client = fake.client
+    const w = await mount(AiAccessCard)
+    await waitFor(() => w.find('[data-test="ai-actions-switch"]').exists())
+    expect(w.get('[data-test="ai-actions-switch"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-test="ai-actions-row"]').text()).toContain('Activez d\'abord l\'accès des agents IA en lecture')
+    await w.get('[data-test="ai-actions-switch"]').trigger('click')
+    expect(fake.callsTo('PUT', '/ai-access')).toHaveLength(0)
+    // Aucun troisième interrupteur (dépannage visuel, lot B).
+    expect(w.findAll('[role="switch"]')).toHaveLength(2)
+  })
+
+  it('actions : activées par owner/admin, lecture allumée ; couper la lecture les coupe', async () => {
+    h.capabilities.value = ['manage_ai_access']
+    const fake = api(true)
+    h.client = fake.client
+    const w = await mount(AiAccessCard)
+    await waitFor(() => w.find('[data-test="ai-actions-switch"]').exists())
+    expect(w.get('[data-test="ai-actions-switch"]').attributes('disabled')).toBeUndefined()
+    expect(w.get('[data-test="ai-actions-row"]').text()).toContain('Autoriser les agents à proposer des actions (validées par un humain)')
+    await w.get('[data-test="ai-actions-switch"]').trigger('click')
+    await waitFor(() => fake.callsTo('PUT', '/ai-access').length === 1)
+    expect(fake.callsTo('PUT', '/ai-access')[0]?.options.body).toEqual({ enabled: true, actions_enabled: true })
+    await waitFor(() => w.get('[data-test="ai-actions-row"]').text().includes('Activé : les agents peuvent proposer des exécutions'))
+
+    await w.get('[data-test="ai-access-switch"]').trigger('click')
+    await waitFor(() => fake.callsTo('PUT', '/ai-access').length === 2)
+    expect(fake.callsTo('PUT', '/ai-access')[1]?.options.body).toEqual({ enabled: false })
+    await waitFor(() => w.get('[data-test="ai-actions-switch"]').attributes('disabled') !== undefined)
+    expect(w.get('[data-test="ai-actions-switch"]').attributes('aria-checked')).toBe('false')
+  })
+
+  it('technicien : les deux interrupteurs en lecture seule', async () => {
+    h.capabilities.value = ['view_machines', 'run_commands']
+    const fake = api(true, true)
+    h.client = fake.client
+    const w = await mount(AiAccessCard)
+    await waitFor(() => w.find('[data-test="ai-actions-switch"]').exists())
+    expect(w.get('[data-test="ai-actions-switch"]').attributes('aria-checked')).toBe('true')
+    expect(w.get('[data-test="ai-actions-switch"]').attributes('disabled')).toBeDefined()
+    await w.get('[data-test="ai-actions-switch"]').trigger('click')
     expect(fake.callsTo('PUT', '/ai-access')).toHaveLength(0)
   })
 

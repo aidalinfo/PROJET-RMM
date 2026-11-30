@@ -1,6 +1,9 @@
 # Serveur MCP v2 : actions sur les postes proposées par l'agent, validées par un humain
 
-Statut : design, à valider par le commanditaire. Prolonge la v1 (lecture seule) :
+Statut : **validé** par le commanditaire le 2026-11-30 (« rédige la spec et passe à l'implémentation »),
+choix de conception compris ; complété le même jour par la journalisation (§9) et le dépannage visuel
+(§10, demande du commanditaire : « que Claude/ChatGPT puissent dépanner et voir l'UI, cliquer, changer
+l'écran »). Prolonge la v1 (lecture seule) :
 `docs/superpowers/specs/2026-11-30-mcp-design.md`, ADR 0018. Les choix marqués **[choix de
 conception]** ont été faits par l'auteur sans question au commanditaire (« pas de question ») ; ils
 sont à relire en priorité.
@@ -44,7 +47,7 @@ client OAuth), qui a validé, quoi, où.
 
 **Non-objectifs (v2)** — refusés, réexaminables plus tard avec le même mécanisme de validation :
 
-- terminal interactif, bureau à distance, transfert de fichiers par l'agent ;
+- terminal interactif et transfert de fichiers par l'agent (le bureau à distance est traité au §10) ;
 - déploiements de paquets, installation de correctifs, fenêtres de maintenance, gestion des machines,
   des groupes, des membres ou de la bibliothèque de scripts (écriture) ;
 - règles d'**auto-validation** (« toujours autoriser ce script ») ;
@@ -298,3 +301,94 @@ l'écran de validation, skill `rmm`.
 - Pistes ouvertes, hors v2 : validation par un second membre (politique d'organisation « quatre yeux
   pour les actions des agents ») ; extension du même mécanisme aux déploiements de paquets et aux
   correctifs ; notification (courriel ou Hub 360) d'une demande en attente.
+
+## 9. Journalisation (exigence du commanditaire : « que tout soit log »)
+
+Tout ce que fait un agent IA est inscrit au **journal d'audit de l'organisation** (`rmm.audit_log`,
+lecture `ViewAudit`, rétention `RMM_AUDIT_RETENTION_DAYS`), avec dans les détails `via: "mcp"`,
+`client_id` et l'utilisateur pour qui l'agent agit (acteur). Inventaire normatif — un test vérifie
+chaque ligne :
+
+| Événement | Quand | Détails (en plus de `via`, `client_id`) |
+|---|---|---|
+| `mcp.tool_call` | **chaque** appel d'outil, lecture comprise, réussi ou refusé | `tool`, cibles par identifiant (`machine_id`, `execution_id`, `script_id`, `request_id`…), `status` (`ok` ou code de refus), `duration_ms`. **Jamais** les arguments libres ni les résultats (sauf ce que les lignes suivantes prévoient). |
+| `ai_action.proposed` | proposition d'exécution ou de session de dépannage | `request_id`, `kind`, `shell`, `context`, `script_sha256`, **`script` (texte intégral)**, `script_id`, `machine_ids`, `reason` |
+| `ai_action.approved` / `refused` / `expired` / `cancelled` | décision ou fin d'une demande | `request_id`, `decided_by`, `decision_note`, `execution_id` |
+| `command.run` / `command.cancel` | exécution issue d'une demande | les détails actuels + `ai_action_request_id` ; **le texte intégral du script** est ajouté aux détails de `command.run` pour **toutes** les exécutions (console comprise), pas seulement celles des agents |
+| `ai_access.update` | réglage changé | ancien et nouveau `{enabled, actions_enabled, desktop_enabled}` |
+| `desktop.ai_session.open` / `close` | session de dépannage (§10) | `request_id`, `machine_id`, durée, raison de fin, nombre d'actions |
+| `desktop.ai_input` | **chaque** action de l'agent pendant la session (§10) | `action` (`click`, `double_click`, `type`, `key`, `scroll`, `move`, `select_screen`), coordonnées, touche, **texte tapé**, empreinte SHA-256 de la capture sur laquelle l'agent s'est fondé |
+| `desktop.ai_screenshot` | chaque capture remise à l'agent | `machine_id`, écran, dimensions, empreinte SHA-256 (l'image elle-même n'est pas conservée) |
+
+Côté humains, l'existant reste : `terminal.open/join/close`, `desktop.*`, `files.*`, `file.*`,
+`command.*`, `script.*`. Le journal du serveur (traçage) garde en plus une ligne par appel (outil,
+utilisateur, organisation, client, statut, durée).
+
+Hors de cette livraison, signalé au commanditaire : l'**enregistrement du contenu** des sessions de
+terminal ouvertes par des humains (ce qui est tapé et affiché) — stockage, secrets tapés et
+surveillance des salariés à instruire à part.
+
+La console : la page Audit filtre par `via = mcp` (« Agents IA ») et affiche le script intégral et
+le texte tapé dans le détail d'un événement.
+
+## 10. Dépannage visuel : l'agent voit l'écran, clique et tape — par session validée
+
+**Intention** : « que Claude/ChatGPT puissent dépanner et voir l'UI, cliquer, changer l'écran ». Une
+validation par clic est impraticable ; le modèle est donc une **session bornée accordée par un
+humain**, sur le modèle d'une prise en main par un technicien.
+
+**Réglage** : troisième interrupteur par organisation, `desktop_enabled` (colonne sur
+`rmm.org_ai_access`, défaut `false`, `ManageAiAccess`), qui exige `actions_enabled`.
+Portée OAuth : `rmm:actions` (la même ; l'écran de consentement mentionne l'écran et la souris).
+Capacité de la personne : `RemoteControl` (technicien et plus).
+
+**Déroulé**
+
+1. `desktop_session_propose` — `org`, `machine_id`, `duration_minutes` (5 à 30, défaut 15),
+   `reason`. Crée une demande `kind = desktop_session` (§4.3 ; `machine_ids` à un élément,
+   `script_*` nuls, durée stockée). Audit `ai_action.proposed`.
+2. Validation dans la console, même écran et mêmes règles que §4.6–4.7 (validateur = la personne,
+   connexion récente), avec en évidence : « l'agent verra l'écran de <machine> et pourra utiliser la
+   souris et le clavier pendant <durée> ». À la validation : `approved`, ouverture de la session.
+3. **Consentement de l'utilisateur du poste** : inchangé, selon le mode du groupe (`ask` / `notify` /
+   `none`, ADR 0006/0010/0019). Le texte affiché sur le poste dit qu'il s'agit d'un **agent IA agissant
+   pour <technicien>** (champ ajouté au message d'ouverture si l'agent du poste le prend en charge ;
+   sinon le texte actuel, et la console l'indique). Refus ou silence : session refusée, rendue à l'agent.
+4. Pendant la session, outils (refusés hors d'une session ouverte de la même personne, ou après
+   l'échéance) :
+   - `desktop_screenshot` — rend une **image PNG** (contenu `image` MCP) de l'écran courant, réduite à
+     1 568 px de grand côté au plus, avec ses dimensions et la liste des écrans ;
+   - `desktop_click` (`x`, `y` dans les coordonnées de la dernière capture, `button`, `double`),
+     `desktop_move`, `desktop_scroll`, `desktop_type` (texte, 2 000 caractères au plus par appel),
+     `desktop_key` (touche ou combinaison, ex. `ctrl+c`, `enter`, `win`), `desktop_select_screen` ;
+     chaque action rend une capture prise ~500 ms après, pour que l'agent voie l'effet ;
+   - `desktop_session_end` — ferme la session.
+   Ctrl+Alt+Suppr (`SecureAttention`) et le presse-papiers sont **exclus** pour l'agent.
+5. Fin : échéance, `desktop_session_end`, fermeture par la personne depuis la console (bouton « Arrêter
+   la session de l'agent » sur la page de la demande et dans la liste), refus de consentement,
+   déconnexion du poste. Audit `desktop.ai_session.close`.
+
+**Observation par l'humain** : la page de la demande ouvre la **visionneuse existante** en spectateur
+de la même session (multiplexage du relais) : la personne voit en direct ce que fait l'agent et peut
+arrêter.
+
+**Architecture (décidée)** : un **spectateur interne** au processus rmm-server (jambe `Viewer` sans
+WebSocket, attachée à la session du relais) reçoit le flux comme un navigateur ; il tient la dernière
+image : décodage **H.264 côté serveur** (crate `openh264`, source Cisco compilée, BSD-2 — à consigner
+dans `NOTICE` et dans l'ADR) et assemblage des **tuiles JPEG** du repli ; il traduit les actions de
+l'agent en `DesktopControl` (`PointerMove`, `PointerButton`, `Key`, `Wheel`, `SelectScreen`) avec la
+même numérotation des entrées que pour un navigateur. **Aucune mise à jour des agents des postes**
+n'est requise. Le relais applique ses contrôles existants (jambe, bornes). Une seule session d'agent IA
+par machine à la fois ; 3 par personne.
+
+**Sécurité** : comme §5, plus — une session ne s'ouvre jamais sans validation humaine **et**
+consentement du poste selon le groupe ; durée bornée ; l'image n'est pas conservée (empreinte
+seulement) ; le texte tapé est journalisé intégralement (avertissement dans le skill : l'agent ne tape
+jamais de mot de passe ; s'il en faut un, il le demande à l'humain, qui le tape lui-même dans la
+visionneuse).
+
+**Tests** : C3 (session d'une autre organisation : propose, capture, clic → `not_found`) ; outil hors
+session, après échéance, après arrêt par l'humain → refus ; décodage H.264 d'une séquence de référence
+engagée dans les tests et assemblage de tuiles JPEG ; traduction des actions (coordonnées de capture
+réduite → coordonnées d'écran, touches combinées) ; audit `desktop.ai_input` pour chaque action ;
+consentement refusé → session refusée et auditée.

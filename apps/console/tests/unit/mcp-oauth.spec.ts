@@ -11,8 +11,11 @@ import {
   isAllowedRedirect,
   isOpenOAuthPath,
   issuerPathSegment,
+  MCP_ACTIONS_SCOPE,
+  MCP_OAUTH_SCOPES,
   normalizeMcpRegistration,
   protectedResourceDocument,
+  requestedScopes,
   sameRedirect,
 } from '../../server/lib/mcp-oauth'
 
@@ -27,6 +30,19 @@ function errorOf(fn: () => void): { status: unknown; body: unknown } | null {
     return { status: error.status, body: error.body }
   }
 }
+
+describe('portées (MCP v2, spec 2026-11-30-mcp-v2-actions §4.4)', () => {
+  it('`rmm:actions` est une portée du fournisseur, à côté des portées OpenID', () => {
+    expect(MCP_ACTIONS_SCOPE).toBe('rmm:actions')
+    expect([...MCP_OAUTH_SCOPES]).toEqual(['openid', 'profile', 'email', 'offline_access', 'rmm:actions'])
+  })
+  it('portées d’une demande : séparées par des espaces, sans doublon ni vide', () => {
+    expect(requestedScopes('openid  profile rmm:actions openid')).toEqual(['openid', 'profile', 'rmm:actions'])
+    expect(requestedScopes('')).toEqual([])
+    expect(requestedScopes(null)).toEqual([])
+    expect(requestedScopes(undefined)).toEqual([])
+  })
+})
 
 describe('isOpenOAuthPath', () => {
   it('points du protocole ouverts, gestion des clients fermée', () => {

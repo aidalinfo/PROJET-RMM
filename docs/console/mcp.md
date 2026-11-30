@@ -1,9 +1,11 @@
 # Brancher un agent IA sur le parc (serveur MCP)
 
-Le RMM sert un **serveur MCP** en lecture seule : un agent IA (Claude Code, claude.ai, ChatGPT, tout client
-MCP) peut lire le parc des organisations où vous l'avez autorisé — machines, inventaire, logiciels,
-correctifs Windows, journaux d'événements, scripts, exécutions, déploiements, audit. Il ne peut **rien
-modifier**. Décision et sécurité : ADR 0018 (`docs/adr/0018-serveur-mcp.md`).
+Le RMM sert un **serveur MCP** : un agent IA (Claude Code, claude.ai, ChatGPT, tout client MCP) peut lire
+le parc des organisations où vous l'avez autorisé — machines, inventaire, logiciels, correctifs Windows,
+journaux d'événements, scripts, exécutions, déploiements, audit — et, si l'organisation l'autorise,
+**proposer** l'exécution d'un script, que vous **validez vous-même dans la console** (section 5). Aucun
+outil n'agit sans cette validation. Décision et sécurité : ADR 0018 (`docs/adr/0018-serveur-mcp.md`) et
+ADR 0022 (`docs/adr/0022-actions-des-agents-ia.md`).
 
 ## 1. Allumer le serveur MCP (exploitant)
 
@@ -81,19 +83,68 @@ minute, `register` 30 par minute, `revoke` 120 par minute, `authorize` 30 par mi
 - Outils : `machines_list`, `machine_get`, `machine_inventory`, `machine_software`, `software_search`,
   `machine_windows_updates`, `machine_event_log`, `groups_list`, `scripts_list`, `script_get`,
   `executions_list`, `execution_get`, `execution_results`, `deployments_list`, `deployment_get`,
-  `deployment_targets`, `maintenance_windows_list`, `packages_list`, `audit_list`.
+  `deployment_targets`, `maintenance_windows_list`, `packages_list`, `audit_list` ; et les outils
+  d'action de la section 5.
 - Refus rendus comme résultats d'outil : `ai_access_disabled`, `org_required`, `org_not_allowed`,
   `forbidden`, `not_found`, `invalid`, `machine_offline`, `rate_limited` (120 appels d'outil par minute et
   par personne au plus).
 - Les journaux *Security* et *ForwardedEvents* ne sont jamais lisibles par un agent IA.
 
-## 5. Traçabilité
+## 5. Actions : l'agent propose, vous validez
 
-Chaque refus (et chaque lecture du journal *Security*) fait par un agent IA est inscrit au journal d'audit
-de l'organisation avec `via: "mcp"` et l'identifiant du client OAuth. Le serveur journalise chaque appel
-(outil, utilisateur, organisation, client, statut, durée), jamais les arguments ni les résultats.
+**Réglage.** Désactivé par défaut. Dans Paramètres › Politiques de sécurité, carte « Accès des agents
+IA », un owner ou un admin coche « Autoriser les agents à proposer des actions (validées par un
+humain) » ; il exige l'accès en lecture, et couper la lecture coupe les actions. Le réglage est relu à
+chaque appel et à chaque validation : le couper rend aussitôt les demandes en attente non validables.
 
-## 6. Exploitation
+**Portée.** Le client doit avoir reçu la portée `rmm:actions` à l'écran de consentement (ligne
+« Proposer des actions sur les machines (chaque action sera validée par vous dans la console) »). Un
+client connecté avant cette version doit être reconnecté (Paramètres › Agents IA › Révoquer, puis
+rebrancher).
+
+**Déroulé.**
+
+1. L'agent appelle `execution_propose` : machines (50 au plus) ou groupe, script de la bibliothèque ou
+   script en clair (64 Kio au plus) avec son shell, contexte (`system` ou `logged_on_user`), délai et
+   justification. Rien ne part vers les postes ; la demande est en attente 15 minutes au plus, 10 au
+   plus par personne et par organisation.
+2. Il vous donne le lien `https://console.<domaine>/ai-actions/<id>?org=<organisation>` (la console
+   bascule sur cette organisation). L'écran montre l'application cliente, la justification **écrite par
+   l'agent**, les machines et leur état, le shell, le **contexte d'exécution**, le délai et le **texte
+   intégral** du script, numéroté, avec son empreinte SHA-256. Menu « Actions des agents IA » : vos
+   demandes en attente, puis l'historique.
+3. **Vous seul** (la personne pour qui l'agent agit), avec le droit d'exécuter des commandes et une
+   **connexion de moins de 15 minutes** (sinon « Se reconnecter pour valider »), validez ou refusez
+   (motif facultatif, rendu à l'agent). Ce qui s'exécute est exactement ce qui est affiché, même si le
+   script de la bibliothèque a changé depuis. Une machine retirée entre-temps ou le réglage coupé :
+   la demande est refusée, rien n'est exécuté.
+4. L'agent suit la demande (`action_get`), puis lit le résultat (`execution_get`,
+   `execution_results`). L'exécution affiche « Proposée par <application> (agent IA), validée par
+   <personne> ».
+
+Outils d'action : `execution_propose`, `action_get`, `actions_list`, `action_cancel` (retire une demande
+en attente), `execution_cancel` (interrompt une exécution issue d'une de vos demandes validées). Refus
+propres : `ai_actions_disabled`, `insufficient_scope`, `too_many_pending`, `forbidden`, `not_found`.
+
+## 6. Traçabilité (journalisation)
+
+Tout ce que fait un agent IA est inscrit au journal d'audit de l'organisation avec `via: "mcp"` et
+l'identifiant du client OAuth ; la page Audit le filtre (« Agents IA ») :
+
+| Événement | Quand |
+|---|---|
+| `mcp.tool_call` | chaque appel d'outil dans une organisation, lecture comprise : outil, statut, durée, identifiants visés (appel réussi seulement), jamais les arguments libres ni les résultats |
+| `mcp.denied`, `authz.denied` | refus (accès ou actions désactivés, rôle) |
+| `ai_action.proposed` | proposition : script intégral, justification, machines, empreinte |
+| `ai_action.approved` / `refused` / `expired` / `cancelled` | décision ou fin d'une demande |
+| `command.run` / `command.cancel` | exécution et interruption, avec `ai_action_request_id` ; `command.run` porte le texte intégral du script pour **toutes** les exécutions, console comprise |
+| `ai_access.update` | réglage changé (ancien et nouveau `enabled`, `actions_enabled`, `desktop_enabled`) |
+
+Les appels sans organisation (`orgs_list`, `skill_read`, refus `org_required`, `org_not_allowed`,
+`rate_limited`) restent dans le journal du serveur, qui garde une ligne par appel (outil, utilisateur,
+organisation, client, statut, durée).
+
+## 7. Exploitation
 
 | Variable | Défaut | Rôle |
 |---|---|---|

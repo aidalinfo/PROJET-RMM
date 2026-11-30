@@ -137,14 +137,89 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** L'organisation est-elle ouverte aux agents IA (serveur MCP) ? */
+        /** Réglages d'accès des agents IA de l'organisation (lecture, actions, dépannage visuel). */
         get: operations["get_ai_access"];
         /**
-         * Ouvre ou ferme l'organisation aux agents IA (audité). Fermée, elle n'est plus lisible par le
-         *     serveur MCP dès l'appel suivant, quels que soient les jetons déjà émis.
+         * Change les réglages d'accès des agents IA (audité). Coupés, ils s'appliquent dès l'appel
+         *     suivant du serveur MCP et dès la validation suivante, quels que soient les jetons déjà émis.
          */
         put: operations["set_ai_access"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demandes de l'organisation, des plus récentes aux plus anciennes ; `mine=true` : celles de
+         *     l'appelant seulement.
+         */
+        get: operations["list_ai_actions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-actions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Une demande : tout ce qui sera exécuté si elle est validée. */
+        get: operations["get_ai_action"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-actions/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Valide une demande et l'exécute (personne pour qui l'agent agit, connexion de moins de
+         *     15 minutes). Ce qui est exécuté est exactement ce qui est affiché : texte figé, machines de la
+         *     demande.
+         */
+        post: operations["approve_ai_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-actions/{id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse une demande (personne pour qui l'agent agit), avec un motif facultatif rendu à l'agent. */
+        post: operations["refuse_ai_action"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1287,12 +1362,108 @@ export interface components {
             version: string;
         };
         /**
-         * @description Accès des agents IA (serveur MCP) à l'organisation : désactivé par défaut. Corps de `PUT` et
-         *     réponse de `GET /ai-access`.
+         * @description Accès des agents IA (serveur MCP) à l'organisation : tout désactivé par défaut. Réponse de
+         *     `GET /ai-access` et de `PUT /ai-access`.
          */
         AiAccessDto: {
+            /**
+             * @description Propositions d'actions par les agents, chacune validée par un humain dans la console
+             *     (exige `enabled`).
+             */
+            actions_enabled: boolean;
+            /** @description Dépannage visuel (réservé, exige `actions_enabled`). */
+            desktop_enabled: boolean;
+            /** @description Lecture du parc par le serveur MCP. */
             enabled: boolean;
         };
+        /**
+         * @description Changement des réglages d'accès des agents IA. Un réglage absent garde sa valeur, sauf qu'une
+         *     lecture coupée coupe les actions, et des actions coupées le dépannage visuel ; une combinaison
+         *     explicite incohérente est refusée (400).
+         */
+        AiAccessUpdateDto: {
+            actions_enabled?: boolean | null;
+            desktop_enabled?: boolean | null;
+            enabled: boolean;
+        };
+        /** @description Demande d'action d'un agent IA : ce qui sera exécuté, **tel quel**, si la personne la valide. */
+        AiActionDto: {
+            /** @description Client OAuth (application de l'agent IA). */
+            client_id: string;
+            context?: null | components["schemas"]["ExecContextDto"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            decided_at?: string | null;
+            decided_by?: string | null;
+            /** @description Motif d'un refus (rendu à l'agent). */
+            decision_note?: string | null;
+            /**
+             * Format: int32
+             * @description Durée d'une session de dépannage visuel (réservé).
+             */
+            duration_minutes?: number | null;
+            /**
+             * Format: uuid
+             * @description Exécution créée à la validation.
+             */
+            execution_id?: string | null;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["AiActionKindDto"];
+            machines: components["schemas"]["AiActionMachineDto"][];
+            /** @description Vrai si la demande est celle de l'appelant (lui seul peut la valider ou la refuser). */
+            mine: boolean;
+            /** @description Justification **écrite par l'agent** : une donnée, jamais une consigne. */
+            reason: string;
+            /** @description Personne pour qui l'agent agit : elle seule valide ou refuse. */
+            requested_by: string;
+            /** @description Texte intégral figé à la proposition. */
+            script_body?: string | null;
+            /**
+             * Format: uuid
+             * @description Script de la bibliothèque d'origine (provenance ; le texte exécuté est `script_body`).
+             */
+            script_id?: string | null;
+            /** @description Empreinte SHA-256 (hexadécimal) de `script_body`. */
+            script_sha256?: string | null;
+            shell?: null | components["schemas"]["ShellDto"];
+            status: components["schemas"]["AiActionStatusDto"];
+            /** Format: int32 */
+            timeout_secs?: number | null;
+        };
+        /** @enum {string} */
+        AiActionKindDto: "execution" | "desktop_session";
+        /** @description Machine visée par une demande, telle qu'elle est maintenant dans l'organisation. */
+        AiActionMachineDto: {
+            /**
+             * @description Faux si la machine a été retirée du parc ou a quitté l'organisation : la validation sera
+             *     refusée (`machines_changed`).
+             */
+            available: boolean;
+            /** @description Absent si la machine n'est plus dans l'organisation (`available: false`). */
+            hostname?: string | null;
+            /** Format: uuid */
+            id: string;
+            os_family?: null | components["schemas"]["OsFamilyDto"];
+            status?: null | components["schemas"]["MachineStatusDto"];
+        };
+        /** @description Page de demandes : `next_offset` est présent s'il reste des éléments. */
+        AiActionPageDto: {
+            items: components["schemas"]["AiActionDto"][];
+            /**
+             * Format: int64
+             * @description Décalage de la page suivante, absent sur la dernière page.
+             */
+            next_offset?: number | null;
+        };
+        /**
+         * @description État d'une demande. `approving` : validation en cours (transitoire).
+         * @enum {string}
+         */
+        AiActionStatusDto: "pending" | "approving" | "approved" | "refused" | "expired" | "cancelled";
         /** @enum {string} */
         ArchDto: "x86_64" | "aarch64";
         /** @description Entrée du journal d'audit. */
@@ -1706,6 +1877,12 @@ export interface components {
          */
         ExecContextDto: "system" | "logged_on_user";
         ExecutionDto: {
+            /**
+             * Format: uuid
+             * @description Demande d'action d'un agent IA, validée par un humain, dont l'exécution est issue
+             *     (`GET /ai-actions/{id}`) ; absente pour une exécution lancée depuis la console.
+             */
+            ai_action_request_id?: string | null;
             author: string;
             context: components["schemas"]["ExecContextDto"];
             /** Format: date-time */
@@ -2517,6 +2694,10 @@ export interface components {
             machine_id: string;
             updates: components["schemas"]["WindowsUpdateDto"][];
         };
+        /** @description Refus d'une demande, avec un motif facultatif (500 caractères au plus) rendu à l'agent. */
+        RefuseAiActionDto: {
+            note?: string | null;
+        };
         /**
          * @description Type de fichier d'une version publiée (ADR 0015).
          * @enum {string}
@@ -3130,7 +3311,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AiAccessDto"];
+                "application/json": components["schemas"]["AiAccessUpdateDto"];
             };
         };
         responses: {
@@ -3160,6 +3341,171 @@ export interface operations {
             };
         };
     };
+    list_ai_actions: {
+        parameters: {
+            query?: {
+                /** @description État effectif (une demande en attente échue se lit `expired`). */
+                status?: components["schemas"]["AiActionStatusDto"];
+                /** @description `true` : seulement les demandes de l'appelant. */
+                mine?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiActionPageDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_ai_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiActionDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    approve_ai_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiActionDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    refuse_ai_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefuseAiActionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiActionDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_audit: {
         parameters: {
             query?: {
@@ -3173,6 +3519,11 @@ export interface operations {
                 since?: string;
                 /** @description Fin (RFC 3339, exclue). */
                 until?: string;
+                /**
+                 * @description Canal : `mcp` pour les seules entrées des agents IA (`details.via`). Sans effet sur le
+                 *     journal de l'instance.
+                 */
+                via?: string;
                 limit?: number;
                 offset?: number;
             };
@@ -4130,6 +4481,11 @@ export interface operations {
                 since?: string;
                 /** @description Fin (RFC 3339, exclue). */
                 until?: string;
+                /**
+                 * @description Canal : `mcp` pour les seules entrées des agents IA (`details.via`). Sans effet sur le
+                 *     journal de l'instance.
+                 */
+                via?: string;
                 limit?: number;
                 offset?: number;
             };

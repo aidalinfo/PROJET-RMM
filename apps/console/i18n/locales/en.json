@@ -48,7 +48,9 @@
     "deployments": "Deployments",
     "maintenance": "Maintenance windows",
     "agentUpdates": "Agent updates",
-    "help": "Help"
+    "help": "Help",
+    "aiActions": "AI agent actions",
+    "aiActionsBadge": "{count} request(s) awaiting your approval"
   },
   "server": {
     "title": "Server",
@@ -589,7 +591,9 @@
       "subtitle": "Started on {date} by {author}",
       "timeout": "{n} s",
       "source": "Script origin",
-      "script": "Script run"
+      "script": "Script run",
+      "aiOrigin": "Proposed by {client} (AI agent), approved by {person}",
+      "aiOriginLink": "View the request"
     },
     "errors": {
       "invalid": "The request was rejected: check the script, the shell and the timeout.",
@@ -1164,7 +1168,8 @@
       "actor": "Actor identifier",
       "idPlaceholder": "Exact identifier",
       "since": "From",
-      "until": "To"
+      "until": "To",
+      "via": "Origin"
     },
     "families": {
       "all": "All",
@@ -1195,7 +1200,8 @@
       "ip_entry": "IP allowlist entry",
       "script": "Script",
       "command_job": "Execution",
-      "relay_session": "Remote session"
+      "relay_session": "Remote session",
+      "ai_action_request": "AI agent action request"
     },
     "actions": {
       "machine": {
@@ -1250,8 +1256,25 @@
       },
       "channel": {
         "refused": "Channel refused"
+      },
+      "ai_action": {
+        "proposed": "Action proposed by an AI agent",
+        "approved": "AI agent action approved",
+        "refused": "AI agent action refused",
+        "expired": "AI agent action expired",
+        "cancelled": "AI agent action withdrawn"
+      },
+      "mcp": {
+        "tool_call": "Tool call by an AI agent"
+      },
+      "ai_access": {
+        "update": "AI agent access changed"
       }
-    }
+    },
+    "via": {
+      "mcp": "AI agents"
+    },
+    "script": "Full script"
   },
   "terminal": {
     "forbidden": "Your role does not allow opening a terminal on this device.",
@@ -2253,7 +2276,9 @@
       "abilities": {
         "read": "Read the fleet: machines, inventory, software, updates, event logs, scripts, executions and deployments.",
         "readOnly": "Change nothing: access is read-only.",
-        "role": "Act on your behalf, with your role in each organization; every denial stays in the audit log."
+        "role": "Act on your behalf, with your role in each organization; every denial stays in the audit log.",
+        "actions": "Propose actions on machines (you will approve each action in the console).",
+        "noDirectAction": "Run nothing without you: a proposed action waits for your approval in the console."
       },
       "organizations": "Readable organizations",
       "noOrganizations": "None of your organizations has enabled AI agent access: the agent cannot read anything until an owner or an administrator enables it (Settings › Security policies).",
@@ -2285,7 +2310,7 @@
       "access": {
         "organizations": "An agent only reads organizations where an owner or an administrator has enabled AI agent access (Settings › Security policies).",
         "ipAllowlist": "The organization's IP allowlist does not apply to AI agents: they call from their vendor's servers.",
-        "readOnly": "Access is read-only; each token expires after 5 minutes and is renewed until the connection is revoked."
+        "readOnly": "The agent reads the fleet. If the organization allows it, it can also propose actions, which you approve one by one in the console (AI agent actions); it runs nothing on its own. Each token expires after 5 minutes and is renewed until the connection is revoked."
       },
       "connections": {
         "title": "My connections",
@@ -2304,7 +2329,7 @@
     },
     "policy": {
       "title": "AI agent access",
-      "description": "Lets AI agents (Claude, ChatGPT…) connected by members read this organization's fleet, read-only, with each member's role.",
+      "description": "Lets AI agents (Claude, ChatGPT…) connected by members read this organization's fleet, with each member's role.",
       "label": "AI agent access",
       "on": "Enabled: AI agents authorized by members can read the fleet.",
       "off": "Disabled: no AI agent can read this organization, whatever its token.",
@@ -2312,7 +2337,109 @@
       "link": "Connect an AI agent (Settings › AI agents)",
       "loadError": "Could not read the AI agent access setting.",
       "enabledToast": "AI agent access enabled",
-      "disabledToast": "AI agent access disabled"
+      "disabledToast": "AI agent access disabled",
+      "actionsLabel": "Allow agents to propose actions (approved by a human)",
+      "actionsOn": "Enabled: agents can propose runs; each one waits for approval, in the console, by the person the agent acts for.",
+      "actionsOff": "Disabled: agents can only read.",
+      "actionsNeedsRead": "First enable AI agent read access.",
+      "actionsEnabledToast": "AI agent action proposals enabled",
+      "actionsDisabledToast": "AI agent action proposals disabled"
     }
+  },
+  "aiActions": {
+    "title": "AI agent actions",
+    "subtitle": "Runs proposed by the AI agents that members have connected. Each one waits for approval by the person the agent acts for.",
+    "pending": "Awaiting approval",
+    "history": "History",
+    "emptyPending": "No pending request.",
+    "emptyHistory": "No decided request yet.",
+    "loadError": "Could not load the requests.",
+    "more": "Show more",
+    "mine": "For you",
+    "oneByOne": "Each request is read in full and decided on its own page: there is no bulk approval.",
+    "forbidden": "Your role does not allow running scripts: AI agent requests do not concern you.",
+    "summary": "{machines} device(s) · proposed {when}",
+    "status": {
+      "pending": "Pending",
+      "approving": "Being approved",
+      "approved": "Approved",
+      "refused": "Refused",
+      "expired": "Expired",
+      "cancelled": "Withdrawn by the agent"
+    },
+    "kind": {
+      "execution": "Script run",
+      "desktop_session": "Visual troubleshooting session"
+    },
+    "detail": {
+      "crumb": "Request",
+      "title": "AI agent action request",
+      "subtitle": "Proposed on {date}",
+      "notFound": "This request cannot be found in the active organization: it does not exist, or it belongs to another organization.",
+      "notMember": "This request belongs to an organization you are not a member of: it cannot be shown.",
+      "orgError": "Could not check your organizations. Please try again.",
+      "client": "Application",
+      "clientAgent": "{name} (AI agent)",
+      "requester": "On behalf of",
+      "you": "{name} (you)",
+      "reasonLabel": "Justification written by the agent",
+      "reasonHint": "Text written by the AI agent: it may be wrong or may have been manipulated. Rely on the script and devices below, not on this text.",
+      "context": "Execution context",
+      "contextSystem": "Runs as SYSTEM: full rights on the device (root on Linux and macOS).",
+      "contextUser": "Runs in the logged-on user's session, with their rights.",
+      "shell": "Shell",
+      "timeout": "Timeout",
+      "timeoutValue": "{n} s",
+      "timeoutDefault": "Default timeout",
+      "expiry": "Can still be approved for",
+      "expiredShort": "Time is up",
+      "machines": "Devices ({count})",
+      "machineRemoved": "Removed from the organization",
+      "showAll": "Show the {count} other devices",
+      "showLess": "Collapse the list",
+      "offlineWarning": "{count} offline device(s) will not receive the order: nothing will be queued for them.",
+      "noneOnline": "No device is online: approval is impossible, nothing would run.",
+      "script": "Full script",
+      "library": "Frozen copy of the library script “{name}”, taken when it was proposed: later changes to the library have no effect on what will run.",
+      "inline": "Script written by the agent (no library script).",
+      "desktop": "The agent will see the screen of {machine} and may use the mouse and keyboard for {minutes} min.",
+      "approve": "Approve and run",
+      "refuse": "Refuse",
+      "refuseNote": "Reason (optional, sent back to the agent)",
+      "refuseNotePlaceholder": "E.g. not on this machine, check with the user first",
+      "refuseConfirm": "Confirm refusal",
+      "notMine": "Only the person the agent acts for ({name}) can approve or refuse this request. You can read it, not decide it.",
+      "notAllowed": "Your role does not allow running scripts: you cannot approve this request.",
+      "approving": "Being approved…",
+      "approved": "Approved by {name} on {date}.",
+      "openExecution": "Open the run",
+      "refused": "Refused by {name} on {date}.",
+      "refusedNote": "Reason: {note}",
+      "expired": "This request expired without a decision: nothing ran.",
+      "cancelled": "The agent withdrew this request: nothing ran.",
+      "reauth": "To approve, sign in again: you signed in more than 15 minutes ago. You will come back to this page.",
+      "reauthButton": "Sign in again to approve",
+      "approvedToast": "Request approved: run started",
+      "refusedToast": "Request refused",
+      "help": "How to read this screen"
+    },
+    "errors": {
+      "already_decided": "This request has already been decided.",
+      "expired": "This request has expired: nothing ran.",
+      "ai_actions_disabled": "AI agent actions have been disabled for this organization: the request is refused, nothing ran.",
+      "machines_changed": "Some devices left the organization since the proposal: the request is refused, nothing ran.",
+      "forbidden": "You cannot decide this request.",
+      "not_found": "This request cannot be found.",
+      "invalid": "The server rejected this decision (reason too long?).",
+      "generic": "The action did not complete. Please try again."
+    }
+  },
+  "scriptViewer": {
+    "label": "Script text, line by line",
+    "lines": "{count} line(s)",
+    "sha256": "SHA-256 fingerprint",
+    "verified": "Recomputed by your browser on the displayed text: it matches.",
+    "mismatch": "The announced fingerprint does not match the displayed text: do not approve, alert the administrator.",
+    "hiddenChars": "The script contains invisible or control characters (shown as ⟦U+…⟧): they can hide what will actually run."
   }
 }

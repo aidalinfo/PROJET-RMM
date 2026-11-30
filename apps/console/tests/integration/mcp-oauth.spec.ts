@@ -205,9 +205,9 @@ const refresh = (clientId: string, refreshToken: string) =>
   anonymous('POST', '/api/auth/oauth2/token', new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken, client_id: clientId, resource: RESOURCE }))
 
 /** Autorisation complète pour `client` (session) : écran, « Autoriser », code, jeton. */
-async function authorizeAndExchange(client: Client, clientId: string) {
+async function authorizeAndExchange(client: Client, clientId: string, extra: Record<string, string> = {}) {
   const { verifier, challenge } = pkce()
-  let loc = redirectOf(await client.get(authorizePath(clientId, challenge)))
+  let loc = redirectOf(await client.get(authorizePath(clientId, challenge, extra)))
   if (loc.pathname === '/consent') {
     const decided = await client.post('/oauth2/consent', { accept: true, oauth_query: loc.search.slice(1) })
     expect(decided.status, JSON.stringify(decided.json)).toBe(200)
@@ -248,6 +248,8 @@ describe('découverte (RFC 9728, RFC 8414, OpenID)', () => {
     expect(as.json.token_endpoint).toBe(`${BASE_URL}/api/auth/oauth2/token`)
     expect(as.json.authorization_endpoint).toBe(`${BASE_URL}/api/auth/oauth2/authorize`)
     expect(as.json.code_challenge_methods_supported).toContain('S256')
+    // MCP v2 : la portée des propositions d'actions est annoncée (spec 2026-11-30-mcp-v2-actions §4.4).
+    expect(as.json.scopes_supported).toContain('rmm:actions')
     // Émetteur à la racine : aucune forme à chemin inséré.
     expect((await anonymous('GET', '/.well-known/oauth-authorization-server/api/auth')).status).toBe(404)
     const oidc = await anonymous('GET', '/.well-known/openid-configuration')
@@ -327,7 +329,12 @@ describe('autorisation et consentement', () => {
     const loc = redirectOf(await alice.get(authorizePath(clientId, pkce().challenge)))
     const ok = await alice.send(server, 'GET', `/api/console/mcp-consent?${new URLSearchParams({ oauth_query: loc.search.slice(1) })}`)
     expect(ok.status, JSON.stringify(ok.json)).toBe(200)
-    expect(ok.json).toEqual({ clientName: 'Claude (écran)', redirectHost: '127.0.0.1:53682', organizations: [{ id: orgs.a, name: `MCP a ${RUN}`, role: 'owner' }] })
+    expect(ok.json).toEqual({
+      clientName: 'Claude (écran)',
+      redirectHost: '127.0.0.1:53682',
+      organizations: [{ id: orgs.a, name: `MCP a ${RUN}`, role: 'owner' }],
+      scopes: ['openid', 'profile', 'email', 'offline_access'],
+    })
     const forged = loc.search.slice(1).replace(encodeURIComponent(REDIRECT), encodeURIComponent('http://127.0.0.1:9/evil'))
     expect((await alice.send(server, 'GET', `/api/console/mcp-consent?${new URLSearchParams({ oauth_query: forged })}`)).status).toBe(404)
     expect((await alice.send(server, 'GET', '/api/console/mcp-consent')).status).toBe(404)
@@ -390,6 +397,30 @@ describe('jeton d’accès : contrat avec rmm-server', () => {
     } finally {
       await pool.query(`delete from ${AI_SCHEMA}.org_ai_access where org_id = $1`, [orgs.c])
     }
+  })
+
+  it('portée rmm:actions : décrite à l’écran, portée par le jeton ; un consentement en lecture seule ne la couvre pas', async () => {
+    const clientId = await registerClient('Claude (actions)')
+    const alice = await signedIn('alice')
+    // Consentement en lecture seule d'abord.
+    await authorizeAndExchange(alice, clientId)
+    const withActions = { scope: 'openid profile email offline_access rmm:actions' }
+    // La portée d'action n'est pas couverte : nouvel écran, qui l'annonce.
+    const loc = redirectOf(await alice.get(authorizePath(clientId, pkce().challenge, withActions)))
+    expect(loc.pathname).toBe('/consent')
+    const screen = await alice.send(server, 'GET', `/api/console/mcp-consent?${new URLSearchParams({ oauth_query: loc.search.slice(1) })}`)
+    expect(screen.status, JSON.stringify(screen.json)).toBe(200)
+    expect(screen.json.scopes).toContain('rmm:actions')
+
+    const tokens = await authorizeAndExchange(alice, clientId, withActions)
+    const { payload } = decodeJwt(tokens.access_token)
+    console.info('[mesure] JWT d’accès MCP avec rmm:actions :', JSON.stringify({ scope: payload.scope, token_scope: tokens.scope }))
+    // rmm-server lit `scope` (chaîne séparée par des espaces) pour autoriser les outils d'action.
+    expect(String(payload.scope ?? '').split(' ')).toContain('rmm:actions')
+
+    // Mesure (sans assertion) : portée d'un jeton demandé ensuite SANS `rmm:actions`, consentement acquis.
+    const readOnly = await authorizeAndExchange(alice, clientId)
+    console.info('[mesure] JWT d’accès MCP redemandé sans rmm:actions :', JSON.stringify({ scope: decodeJwt(readOnly.access_token).payload.scope }))
   })
 
   it('mauvais code_verifier refusé ; consentement acquis : seconde autorisation sans écran', async () => {

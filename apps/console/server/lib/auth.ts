@@ -151,6 +151,21 @@ function requestedRoles(role: unknown): string[] {
   return []
 }
 
+/**
+ * Revendication `auth_time` du jeton de la couture (spec 2026-11-30-mcp-v2-actions §4.6) : secondes UNIX
+ * de la CRÉATION de la session Better Auth, c'est-à-dire du dernier passage par le mot de passe (et le
+ * second facteur). rmm-server exige une connexion de moins de 15 minutes pour valider une action d'un
+ * agent IA ; un jeton gardé en cache ne la rajeunit pas (la session, elle, ne change pas). `Date` de
+ * l'adaptateur, ou chaîne ISO d'une session relue d'un cache : les deux sont acceptées. Valeur
+ * illisible : `null`, et rmm-server refuse la validation (`reauth_required`).
+ */
+export function authTimeOf(createdAt: unknown): number | null {
+  if (createdAt == null) return null
+  const date = createdAt instanceof Date ? createdAt : new Date(typeof createdAt === 'number' ? createdAt : String(createdAt))
+  const ms = date.getTime()
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : null
+}
+
 /** Compte banni (plugin admin), bannissement non échu. */
 export function isBanned(user: { banned?: unknown; banExpires?: unknown }): boolean {
   if (user.banned !== true) return false
@@ -501,7 +516,9 @@ export function buildAuthOptions(deps: AuthDeps) {
           audience: config.jwtAudience,
           expirationTime: `${API_TOKEN_TTL_SECONDS}s`,
           // Contrat de l'ADR 0002 : `sub` (ajouté par le plugin), `email`, `role` (rôle global du plugin
-          // admin), `org_id` (organisation active) et `org_role` (rôle dans cette organisation).
+          // admin), `org_id` (organisation active) et `org_role` (rôle dans cette organisation) ; plus
+          // `auth_time` (MCP v2, ajout compatible) : âge de la connexion, exigé par rmm-server pour
+          // valider une action d'un agent IA.
           definePayload: async ({ user, session }) => {
             const organizationId = (session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null
             return {
@@ -509,6 +526,7 @@ export function buildAuthOptions(deps: AuthDeps) {
               role: (user as { role?: string | null }).role ?? null,
               org_id: organizationId,
               org_role: organizationId ? await memberRole(pool, user.id, organizationId) : null,
+              auth_time: authTimeOf((session as { createdAt?: unknown }).createdAt),
             }
           },
         },

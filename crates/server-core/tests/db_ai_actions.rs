@@ -1,0 +1,464 @@
+//! Demandes d'action des agents IA (MCP v2, ADR 0022) : bornes, réservation concurrente, refus,
+//! retrait, expiration, audit (script intégral), origine des exécutions, réglages emboîtés.
+
+// Crate de test : les tests peuvent `expect` (lint `expect_used` du workspace).
+#![allow(clippy::expect_used)]
+
+mod common;
+
+use common::*;
+use rmm_protocol::command::{ExecContext, Shell};
+use rmm_server_core::repo::ai_access::AiAccessSettings;
+use rmm_server_core::repo::ai_actions::{
+    AiActionFilter, AiActionOutcome, AiActionStatus, AiActionTargets, MAX_PENDING_PER_USER,
+    NewAiActionRequest,
+};
+use rmm_server_core::repo::commands::NewCommandJob;
+use rmm_server_core::repo::scripts::NewScript;
+use rmm_server_core::{Error, MachineId, OrgRole, OrgScope, PageRequest};
+use time::{Duration, OffsetDateTime};
+use uuid::Uuid;
+
+fn proposal(targets: AiActionTargets) -> NewAiActionRequest {
+    NewAiActionRequest {
+        client_id: "client-de-test".into(),
+        reason: "Le spouleur est planté : le redémarrer".into(),
+        shell: Shell::PowerShell,
+        context: ExecContext::System,
+        timeout_secs: 60,
+        script_id: None,
+        script_body: "Restart-Service Spooler -Force".into(),
+        targets,
+    }
+}
+
+fn code<T: std::fmt::Debug>(result: Result<T, Error>) -> String {
+    match result {
+        Err(Error::Rejected { code, .. }) => code.to_owned(),
+        Err(Error::Invalid(_)) => "invalid".to_owned(),
+        Err(Error::NotFound) => "not_found".to_owned(),
+        Err(Error::Forbidden(_)) => "forbidden".to_owned(),
+        other => format!("{other:?}"),
+    }
+}
+
+async fn audit(
+    db: &rmm_server_core::Database,
+    org: &rmm_server_core::OrgId,
+) -> Vec<(String, serde_json::Value)> {
+    db.list_audit(
+        &OrgScope::system_for(org.clone(), "test"),
+        PageRequest::first(200),
+    )
+    .await
+    .expect("audit")
+    .items
+    .into_iter()
+    .map(|e| (e.action, e.details))
+    .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_proposition_est_bornee_figee_et_auditee() {
+    let db = database().await;
+    let org = random_org();
+    let admin = owner(&org);
+    let g = group(&db, &admin, "Compta").await;
+    let machine = enrolled_machine(&db, &admin, &g, "PC-COMPTA-02")
+        .await
+        .machine
+        .id;
+    let tech = user_scope(&org, OrgRole::Technician);
+
+    // 51 machines : refusé avant toute lecture.
+    let many: Vec<MachineId> = (0..51).map(|_| MachineId(Uuid::new_v4())).collect();
+    assert_eq!(
+        code(
+            db.create_ai_action_request(&tech, proposal(AiActionTargets::Machines(many)))
+                .await
+        ),
+        "invalid"
+    );
+    // Justification vide ou trop longue, script trop long : refusés.
+    let mut empty = proposal(AiActionTargets::Machines(vec![machine]));
+    empty.reason = "   ".into();
+    assert_eq!(
+        code(db.create_ai_action_request(&tech, empty).await),
+        "invalid"
+    );
+    let mut long = proposal(AiActionTargets::Machines(vec![machine]));
+    long.reason = "x".repeat(2_001);
+    assert_eq!(
+        code(db.create_ai_action_request(&tech, long).await),
+        "invalid"
+    );
+    let mut big = proposal(AiActionTargets::Machines(vec![machine]));
+    big.script_body = "x".repeat(64 * 1024 + 1);
+    assert_eq!(
+        code(db.create_ai_action_request(&tech, big).await),
+        "invalid"
+    );
+
+    // Groupe : déplié à la proposition.
+    let by_group = db
+        .create_ai_action_request(&tech, proposal(AiActionTargets::Group(g.id)))
+        .await
+        .expect("proposition par groupe");
+    assert_eq!(by_group.machine_ids, vec![machine]);
+    assert_eq!(by_group.status, AiActionStatus::Pending);
+    assert!(by_group.expires_at > OffsetDateTime::now_utc() + Duration::minutes(14));
+    assert_eq!(
+        by_group.script_sha256.as_deref().map(str::len),
+        Some(64),
+        "empreinte SHA-256 en hexadécimal"
+    );
+
+    // Audit : script intégral, justification, machines.
+    let entries = audit(&db, &org).await;
+    let proposed = entries
+        .iter()
+        .find(|(action, _)| action == "ai_action.proposed")
+        .map(|(_, details)| details.clone())
+        .expect("ai_action.proposed");
+    assert_eq!(proposed["script"], "Restart-Service Spooler -Force");
+    assert_eq!(proposed["reason"], "Le spouleur est planté : le redémarrer");
+    assert_eq!(proposed["request_id"], by_group.id.to_string());
+    assert_eq!(proposed["machine_ids"][0], machine.0.to_string());
+
+    // 10 en attente au plus par personne et par organisation : la 11e est refusée.
+    for _ in 1..MAX_PENDING_PER_USER {
+        db.create_ai_action_request(&tech, proposal(AiActionTargets::Machines(vec![machine])))
+            .await
+            .expect("proposition");
+    }
+    assert_eq!(
+        code(
+            db.create_ai_action_request(&tech, proposal(AiActionTargets::Machines(vec![machine])))
+                .await
+        ),
+        "too_many_pending"
+    );
+    // Une autre personne a sa propre borne.
+    let other = user_scope(&org, OrgRole::Technician);
+    db.create_ai_action_request(&other, proposal(AiActionTargets::Machines(vec![machine])))
+        .await
+        .expect("autre personne");
+    // Retirer une demande libère une place.
+    db.cancel_ai_action_request(&tech, by_group.id)
+        .await
+        .expect("retrait");
+    db.create_ai_action_request(&tech, proposal(AiActionTargets::Machines(vec![machine])))
+        .await
+        .expect("place libérée");
+
+    let mine = db
+        .list_ai_action_requests(
+            &tech,
+            &AiActionFilter {
+                requested_by: Some(by_group.requested_by.clone()),
+                status: Some(AiActionStatus::Pending),
+            },
+            PageRequest::first(200),
+        )
+        .await
+        .expect("liste");
+    assert_eq!(mine.items.len(), 10);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn deux_validations_concurrentes_une_seule_reserve() {
+    let db = database().await;
+    let org = random_org();
+    let admin = owner(&org);
+    let g = group(&db, &admin, "Siège").await;
+    let machine = enrolled_machine(&db, &admin, &g, "PC-01").await.machine.id;
+    let tech = user_scope(&org, OrgRole::Technician);
+    for _ in 0..5 {
+        let request = db
+            .create_ai_action_request(&tech, proposal(AiActionTargets::Machines(vec![machine])))
+            .await
+            .expect("proposition");
+        let (first, second) = tokio::join!(
+            db.reserve_ai_action_request(&tech, request.id),
+            db.reserve_ai_action_request(&tech, request.id)
+        );
+        let wins = [first.is_ok(), second.is_ok()]
+            .iter()
+            .filter(|ok| **ok)
+            .count();
+        assert_eq!(wins, 1, "une seule réservation doit gagner");
+        let loser = if first.is_ok() { second } else { first };
+        assert_eq!(code(loser), "already_decided");
+        db.finish_ai_action_request(
+            &tech,
+            request.id,
+            AiActionOutcome::Refused {
+                code: "machines_changed",
+                note: "test".into(),
+            },
+        )
+        .await
+        .expect("fin");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn seule_la_personne_pour_qui_l_agent_agit_tranche() {
+    let db = database().await;
+    let org = random_org();
+    let admin = owner(&org);
+    let g = group(&db, &admin, "Siège").await;
+    let machine = enrolled_machine(&db, &admin, &g, "PC-01").await.machine.id;
+    let tech = user_scope(&org, OrgRole::Technician);
+    let request = db
+        .create_ai_action_request(&tech, proposal(AiActionTargets::Machines(vec![machine])))
+        .await
+        .expect("proposition");
+
+    // Un autre membre, même propriétaire : ni validation ni refus (interdit), ni retrait
+    // (introuvable) ; la demande reste en attente.
+    assert_eq!(
+        code(db.reserve_ai_action_request(&admin, request.id).await),
+        "forbidden"
+    );
+    assert_eq!(
+        code(db.refuse_ai_action_request(&admin, request.id, None).await),
+        "forbidden"
+    );
+    assert_eq!(
+        code(db.cancel_ai_action_request(&admin, request.id).await),
+        "not_found"
+    );
+    let still = db
+        .get_ai_action_request(&admin, request.id)
+        .await
+        .expect("lecture");
+    assert_eq!(still.status, AiActionStatus::Pending);
+
+    // La personne refuse, avec un motif rendu à l'agent ; ensuite, plus rien ne change.
+    let refused = db
+        .refuse_ai_action_request(&tech, request.id, Some("Pas sur ce poste"))
+        .await
+        .expect("refus");
+    assert_eq!(refused.status, AiActionStatus::Refused);
+    assert_eq!(refused.decision_note.as_deref(), Some("Pas sur ce poste"));
+    assert_eq!(
+        code(db.reserve_ai_action_request(&tech, request.id).await),
+        "already_decided"
+    );
+    assert_eq!(
+        code(db.cancel_ai_action_request(&tech, request.id).await),
+        "already_decided"
+    );
+    assert!(
+        audit(&db, &org)
+            .await
+            .iter()
+            .any(|(action, details)| action == "ai_action.refused"
+                && details["decision_note"] == "Pas sur ce poste")
+    );
+
+    // Validation : réservée puis approuvée avec l'exécution créée, dont l'origine est la demande et
+    // dont l'audit porte le script intégral.
+    let request = db
+        .create_ai_action_request(&tech, proposal(AiActionTargets::Machines(vec![machine])))
+        .await
+        .expect("proposition");
+    let reserved = db
+        .reserve_ai_action_request(&tech, request.id)
+        .await
+        .expect("réservation");
+    assert_eq!(reserved.status, AiActionStatus::Approving);
+    let created = db
+        .create_command_job_from(
+            &tech,
+            NewCommandJob {
+                shell: Shell::PowerShell,
+                context: ExecContext::System,
+                script: reserved.script_body.clone().expect("script"),
+                script_id: None,
+                timeout_secs: 60,
+                max_output_bytes: 1024,
+                machines: reserved.machine_ids.clone(),
+            },
+            Some(request.id),
+        )
+        .await
+        .expect("exécution");
+    assert_eq!(created.job.ai_action_request_id, Some(request.id));
+    let approved = db
+        .finish_ai_action_request(
+            &tech,
+            request.id,
+            AiActionOutcome::Approved {
+                execution_id: created.job.id.0,
+            },
+        )
+        .await
+        .expect("approuvée");
+    assert_eq!(approved.status, AiActionStatus::Approved);
+    assert_eq!(approved.execution_id, Some(created.job.id.0));
+    let entries = audit(&db, &org).await;
+    let run = entries
+        .iter()
+        .find(|(action, _)| action == "command.run")
+        .map(|(_, details)| details.clone())
+        .expect("command.run");
+    assert_eq!(run["script"], "Restart-Service Spooler -Force");
+    assert_eq!(run["ai_action_request_id"], request.id.to_string());
+    assert!(
+        entries
+            .iter()
+            .any(|(action, _)| action == "ai_action.approved")
+    );
+
+    // Une exécution de la console porte aussi son script intégral, sans origine.
+    let console = db
+        .create_command_job(
+            &tech,
+            NewCommandJob {
+                shell: Shell::PowerShell,
+                context: ExecContext::LoggedOnUser,
+                script: "Get-Date".into(),
+                script_id: None,
+                timeout_secs: 60,
+                max_output_bytes: 1024,
+                machines: vec![machine],
+            },
+        )
+        .await
+        .expect("exécution console");
+    assert_eq!(console.job.ai_action_request_id, None);
+    let entries = audit(&db, &org).await;
+    assert!(
+        entries
+            .iter()
+            .any(|(action, details)| action == "command.run"
+                && details["script"] == "Get-Date"
+                && details["ai_action_request_id"].is_null())
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_demande_echue_expire_et_le_planificateur_l_ecrit() {
+    let db = database().await;
+    let org = random_org();
+    let admin = owner(&org);
+    let g = group(&db, &admin, "Siège").await;
+    let machine = enrolled_machine(&db, &admin, &g, "PC-01").await.machine.id;
+    let tech = user_scope(&org, OrgRole::Technician);
+    let request = db
+        .create_ai_action_request(&tech, proposal(AiActionTargets::Machines(vec![machine])))
+        .await
+        .expect("proposition");
+    let system = OrgScope::system_for(org.clone(), "scheduler");
+
+    // Avant l'échéance : rien.
+    assert_eq!(
+        db.expire_ai_action_requests(&system, OffsetDateTime::now_utc())
+            .await
+            .expect("passage"),
+        0
+    );
+    let later = OffsetDateTime::now_utc() + Duration::minutes(16);
+    assert!(
+        db.scheduler_expired_ai_action_orgs(later)
+            .await
+            .expect("organisations")
+            .contains(&org)
+    );
+    assert_eq!(
+        db.expire_ai_action_requests(&system, later)
+            .await
+            .expect("passage"),
+        1
+    );
+    let expired = db
+        .get_ai_action_request(&tech, request.id)
+        .await
+        .expect("lecture");
+    assert_eq!(expired.status, AiActionStatus::Expired);
+    assert_eq!(
+        code(db.reserve_ai_action_request(&tech, request.id).await),
+        "expired"
+    );
+    assert!(
+        audit(&db, &org)
+            .await
+            .iter()
+            .any(|(action, details)| action == "ai_action.expired"
+                && details["request_id"] == request.id.to_string())
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn les_reglages_d_acces_sont_emboites_et_audites() {
+    let db = database().await;
+    let org = random_org();
+    let admin = owner(&org);
+    assert_eq!(
+        db.ai_access_settings(&admin).await.expect("réglages"),
+        AiAccessSettings::default()
+    );
+    let refused = db
+        .set_ai_access_settings(
+            &admin,
+            AiAccessSettings {
+                enabled: true,
+                actions_enabled: false,
+                desktop_enabled: true,
+            },
+        )
+        .await;
+    assert_eq!(code(refused), "invalid");
+    let all = AiAccessSettings {
+        enabled: true,
+        actions_enabled: true,
+        desktop_enabled: true,
+    };
+    db.set_ai_access_settings(&admin, all).await.expect("tout");
+    assert_eq!(db.ai_access_settings(&admin).await.expect("réglages"), all);
+    // Couper la lecture coupe le reste.
+    db.set_ai_access(&admin, false)
+        .await
+        .expect("lecture coupée");
+    assert_eq!(
+        db.ai_access_settings(&admin).await.expect("réglages"),
+        AiAccessSettings::default()
+    );
+    let entries = audit(&db, &org).await;
+    assert!(
+        entries
+            .iter()
+            .any(|(action, details)| action == "ai_access.update"
+                && details["settings"]["actions_enabled"] == false
+                && details["previous_settings"]["actions_enabled"] == true)
+    );
+    // Le script de la bibliothèque d'une proposition doit exister dans l'organisation.
+    let g = group(&db, &admin, "Siège").await;
+    let machine = enrolled_machine(&db, &admin, &g, "PC-01").await.machine.id;
+    let script = db
+        .create_script(
+            &admin,
+            NewScript {
+                name: "Spouleur".into(),
+                description: String::new(),
+                shell: Shell::PowerShell,
+                body: "Restart-Service Spooler".into(),
+            },
+        )
+        .await
+        .expect("script");
+    let mut from_library = proposal(AiActionTargets::Machines(vec![machine]));
+    from_library.script_id = Some(script.id);
+    let request = db
+        .create_ai_action_request(&admin, from_library)
+        .await
+        .expect("proposition");
+    assert_eq!(request.script_id, Some(script.id));
+}

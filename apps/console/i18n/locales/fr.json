@@ -48,7 +48,9 @@
     "deployments": "Déploiements",
     "maintenance": "Fenêtres de maintenance",
     "agentUpdates": "Mises à jour de l’agent",
-    "help": "Aide"
+    "help": "Aide",
+    "aiActions": "Actions des agents IA",
+    "aiActionsBadge": "{count} demande(s) en attente de votre validation"
   },
   "server": {
     "title": "Serveur",
@@ -589,7 +591,9 @@
       "subtitle": "Lancée le {date} par {author}",
       "timeout": "{n} s",
       "source": "Origine du script",
-      "script": "Script exécuté"
+      "script": "Script exécuté",
+      "aiOrigin": "Proposée par {client} (agent IA), validée par {person}",
+      "aiOriginLink": "Voir la demande"
     },
     "errors": {
       "invalid": "La demande a été refusée : vérifiez le script, l'interpréteur et le délai.",
@@ -1164,7 +1168,8 @@
       "actor": "Identifiant de l’acteur",
       "idPlaceholder": "Identifiant exact",
       "since": "Du",
-      "until": "Au"
+      "until": "Au",
+      "via": "Origine"
     },
     "families": {
       "all": "Tout",
@@ -1195,7 +1200,8 @@
       "ip_entry": "Entrée de la liste d’IP",
       "script": "Script",
       "command_job": "Exécution",
-      "relay_session": "Session de prise en main"
+      "relay_session": "Session de prise en main",
+      "ai_action_request": "Demande d’action d’un agent IA"
     },
     "actions": {
       "machine": {
@@ -1250,8 +1256,25 @@
       },
       "channel": {
         "refused": "Canal refusé"
+      },
+      "ai_action": {
+        "proposed": "Action proposée par un agent IA",
+        "approved": "Action d’un agent IA validée",
+        "refused": "Action d’un agent IA refusée",
+        "expired": "Action d’un agent IA expirée",
+        "cancelled": "Action d’un agent IA retirée"
+      },
+      "mcp": {
+        "tool_call": "Appel d’outil par un agent IA"
+      },
+      "ai_access": {
+        "update": "Accès des agents IA modifié"
       }
-    }
+    },
+    "via": {
+      "mcp": "Agents IA"
+    },
+    "script": "Script intégral"
   },
   "terminal": {
     "forbidden": "Votre rôle ne permet pas d’ouvrir un terminal sur cet appareil.",
@@ -2253,7 +2276,9 @@
       "abilities": {
         "read": "Lire le parc : machines, inventaire, logiciels, mises à jour, journaux d'événements, scripts, exécutions et déploiements.",
         "readOnly": "Rien modifier : l'accès est en lecture seule.",
-        "role": "Agir en votre nom, avec votre rôle dans chaque organisation ; chaque refus reste dans le journal d'audit."
+        "role": "Agir en votre nom, avec votre rôle dans chaque organisation ; chaque refus reste dans le journal d'audit.",
+        "actions": "Proposer des actions sur les machines (chaque action sera validée par vous dans la console).",
+        "noDirectAction": "Rien exécuter sans vous : une action proposée attend votre validation dans la console."
       },
       "organizations": "Organisations lisibles",
       "noOrganizations": "Aucune de vos organisations n'a activé l'accès des agents IA : l'agent ne pourra rien lire tant qu'un propriétaire ou un administrateur ne l'aura pas activé (Paramètres › Politiques de sécurité).",
@@ -2285,7 +2310,7 @@
       "access": {
         "organizations": "Un agent ne lit que les organisations dont l'accès des agents IA est activé par un propriétaire ou un administrateur (Paramètres › Politiques de sécurité).",
         "ipAllowlist": "La liste d'IP de l'organisation ne s'applique pas aux agents IA : ils appellent depuis les serveurs de leur éditeur.",
-        "readOnly": "L'accès est en lecture seule ; chaque jeton expire après 5 minutes et se renouvelle tant que la connexion n'est pas révoquée."
+        "readOnly": "L'agent lit le parc. Si l'organisation l'autorise, il peut aussi proposer des actions, que vous validez une à une dans la console (Actions des agents IA) ; il n'exécute rien seul. Chaque jeton expire après 5 minutes et se renouvelle tant que la connexion n'est pas révoquée."
       },
       "connections": {
         "title": "Mes connexions",
@@ -2304,7 +2329,7 @@
     },
     "policy": {
       "title": "Accès des agents IA",
-      "description": "Autorise les agents IA (Claude, ChatGPT…) branchés par les membres à lire le parc de cette organisation, en lecture seule, avec le rôle de chaque membre.",
+      "description": "Autorise les agents IA (Claude, ChatGPT…) branchés par les membres à lire le parc de cette organisation, avec le rôle de chaque membre.",
       "label": "Accès des agents IA",
       "on": "Activé : les agents IA autorisés par les membres peuvent lire le parc.",
       "off": "Désactivé : aucun agent IA ne lit cette organisation, quel que soit son jeton.",
@@ -2312,7 +2337,109 @@
       "link": "Brancher un agent IA (Paramètres › Agents IA)",
       "loadError": "Impossible de lire le réglage d'accès des agents IA.",
       "enabledToast": "Accès des agents IA activé",
-      "disabledToast": "Accès des agents IA désactivé"
+      "disabledToast": "Accès des agents IA désactivé",
+      "actionsLabel": "Autoriser les agents à proposer des actions (validées par un humain)",
+      "actionsOn": "Activé : les agents peuvent proposer des exécutions ; chacune attend la validation, dans la console, de la personne pour qui l'agent agit.",
+      "actionsOff": "Désactivé : les agents ne peuvent que lire.",
+      "actionsNeedsRead": "Activez d'abord l'accès des agents IA en lecture.",
+      "actionsEnabledToast": "Propositions d'actions des agents IA activées",
+      "actionsDisabledToast": "Propositions d'actions des agents IA désactivées"
     }
+  },
+  "aiActions": {
+    "title": "Actions des agents IA",
+    "subtitle": "Exécutions proposées par les agents IA branchés par les membres. Chacune attend la validation de la personne pour qui l’agent agit.",
+    "pending": "En attente de validation",
+    "history": "Historique",
+    "emptyPending": "Aucune demande en attente.",
+    "emptyHistory": "Aucune demande traitée pour l’instant.",
+    "loadError": "Impossible de charger les demandes.",
+    "more": "Afficher plus",
+    "mine": "Pour vous",
+    "oneByOne": "Chaque demande se lit en entier et se tranche sur sa propre page : il n’y a pas de validation groupée.",
+    "forbidden": "Votre rôle ne permet pas d’exécuter des scripts : les demandes des agents IA ne vous concernent pas.",
+    "summary": "{machines} appareil(s) · proposée {when}",
+    "status": {
+      "pending": "En attente",
+      "approving": "Validation en cours",
+      "approved": "Validée",
+      "refused": "Refusée",
+      "expired": "Expirée",
+      "cancelled": "Retirée par l’agent"
+    },
+    "kind": {
+      "execution": "Exécution de script",
+      "desktop_session": "Session de dépannage visuel"
+    },
+    "detail": {
+      "crumb": "Demande",
+      "title": "Demande d’action d’un agent IA",
+      "subtitle": "Proposée le {date}",
+      "notFound": "Cette demande est introuvable dans l’organisation active : elle n’existe pas, ou elle appartient à une autre organisation.",
+      "notMember": "Cette demande appartient à une organisation dont vous n’êtes pas membre : elle ne peut pas être affichée.",
+      "orgError": "Impossible de vérifier vos organisations. Réessayez.",
+      "client": "Application",
+      "clientAgent": "{name} (agent IA)",
+      "requester": "Pour le compte de",
+      "you": "{name} (vous)",
+      "reasonLabel": "Justification écrite par l’agent",
+      "reasonHint": "Texte rédigé par l’agent IA : il peut se tromper ou avoir été manipulé. Fiez-vous au script et aux appareils ci-dessous, pas à ce texte.",
+      "context": "Contexte d’exécution",
+      "contextSystem": "Exécuté en tant que SYSTEM : tous les droits sur l’appareil (root sous Linux et macOS).",
+      "contextUser": "Exécuté dans la session de l’utilisateur connecté, avec ses droits.",
+      "shell": "Interpréteur",
+      "timeout": "Délai",
+      "timeoutValue": "{n} s",
+      "timeoutDefault": "Délai par défaut",
+      "expiry": "Validation possible encore",
+      "expiredShort": "Délai dépassé",
+      "machines": "Appareils ({count})",
+      "machineRemoved": "Retiré de l’organisation",
+      "showAll": "Afficher les {count} autres appareils",
+      "showLess": "Replier la liste",
+      "offlineWarning": "{count} appareil(s) hors ligne ne recevront pas l’ordre : rien ne leur sera mis en file d’attente.",
+      "noneOnline": "Aucun appareil n’est en ligne : la validation est impossible, rien ne serait exécuté.",
+      "script": "Script intégral",
+      "library": "Copie figée du script de la bibliothèque « {name} », prise au moment de la proposition : une modification ultérieure de la bibliothèque n’a aucun effet sur ce qui sera exécuté.",
+      "inline": "Script écrit par l’agent (aucun script de la bibliothèque).",
+      "desktop": "L’agent verra l’écran de {machine} et pourra utiliser la souris et le clavier pendant {minutes} min.",
+      "approve": "Valider et exécuter",
+      "refuse": "Refuser",
+      "refuseNote": "Motif (facultatif, transmis à l’agent)",
+      "refuseNotePlaceholder": "Ex. : pas sur ce poste, voir d’abord avec l’utilisateur",
+      "refuseConfirm": "Confirmer le refus",
+      "notMine": "Seule la personne pour qui l’agent agit ({name}) peut valider ou refuser cette demande. Vous pouvez la lire, pas la trancher.",
+      "notAllowed": "Votre rôle ne permet pas d’exécuter des scripts : vous ne pouvez pas valider cette demande.",
+      "approving": "Validation en cours…",
+      "approved": "Validée par {name} le {date}.",
+      "openExecution": "Ouvrir l’exécution",
+      "refused": "Refusée par {name} le {date}.",
+      "refusedNote": "Motif : {note}",
+      "expired": "Cette demande a expiré sans décision : rien n’a été exécuté.",
+      "cancelled": "L’agent a retiré cette demande : rien n’a été exécuté.",
+      "reauth": "Pour valider, reconnectez-vous : votre connexion date de plus de 15 minutes. Vous reviendrez sur cette page.",
+      "reauthButton": "Se reconnecter pour valider",
+      "approvedToast": "Demande validée : exécution lancée",
+      "refusedToast": "Demande refusée",
+      "help": "Comment lire cet écran"
+    },
+    "errors": {
+      "already_decided": "Cette demande a déjà été tranchée.",
+      "expired": "Cette demande a expiré : rien n’a été exécuté.",
+      "ai_actions_disabled": "Les actions des agents IA ont été désactivées pour cette organisation : la demande est refusée, rien n’a été exécuté.",
+      "machines_changed": "Des appareils ont quitté l’organisation depuis la proposition : la demande est refusée, rien n’a été exécuté.",
+      "forbidden": "Vous ne pouvez pas trancher cette demande.",
+      "not_found": "Cette demande est introuvable.",
+      "invalid": "Le serveur a refusé cette décision (motif trop long ?).",
+      "generic": "L’action n’a pas abouti. Réessayez."
+    }
+  },
+  "scriptViewer": {
+    "label": "Texte du script, ligne par ligne",
+    "lines": "{count} ligne(s)",
+    "sha256": "Empreinte SHA-256",
+    "verified": "Recalculée par votre navigateur sur le texte affiché : conforme.",
+    "mismatch": "L’empreinte annoncée ne correspond pas au texte affiché : ne validez pas, prévenez l’administrateur.",
+    "hiddenChars": "Le script contient des caractères invisibles ou de contrôle (signalés par ⟦U+…⟧) : ils peuvent masquer ce qui sera réellement exécuté."
   }
 }

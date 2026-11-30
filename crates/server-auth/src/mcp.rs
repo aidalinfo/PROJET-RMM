@@ -16,6 +16,11 @@ use serde::Deserialize;
 use crate::claims::{Audience, OrgId, Registered, check_registered};
 use crate::error::AuthError;
 
+/// Portée OAuth qui permet à un client de **proposer** des actions (ADR 0022) : chaque action reste
+/// validée par la personne dans la console. Sans elle, les outils d'action sont refusés
+/// (`insufficient_scope`) ; la lecture ne l'exige pas.
+pub const SCOPE_ACTIONS: &str = "rmm:actions";
+
 /// Une organisation lisible par le jeton, avec le rôle de la personne (valeur `member.role`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct McpOrg {
@@ -48,6 +53,11 @@ impl McpClaims {
     /// L'organisation `id` figure-t-elle dans le jeton ? Rend son rôle.
     pub fn org(&self, id: &str) -> Option<&McpOrg> {
         self.orgs.iter().find(|org| org.id.as_str() == id)
+    }
+
+    /// La portée `scope` a-t-elle été accordée au client ?
+    pub fn has_scope(&self, scope: &str) -> bool {
+        self.scopes.iter().any(|granted| granted == scope)
     }
 }
 
@@ -190,6 +200,8 @@ mod tests {
         assert!(claims.org("o3").is_none());
         assert_eq!(claims.client_id.as_deref(), Some("client-claude"));
         assert_eq!(claims.scopes, ["openid", "profile", "rmm:read"]);
+        assert!(claims.has_scope("rmm:read"));
+        assert!(!claims.has_scope(SCOPE_ACTIONS));
         assert_eq!(claims.expires_at, NOW + 300);
     }
 

@@ -1,5 +1,6 @@
 // Journal d'audit : rendu des entrées (action traduite, acteur, cible, résultat), filtres envoyés à
-// l'API, masquage sans la capacité view_audit.
+// l'API, masquage sans la capacité view_audit. MCP v2 : filtre « Agents IA » (`via=mcp`) et script
+// intégral dans le détail d'un événement.
 import { mockNuxtImport, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -57,6 +58,49 @@ describe('Journal d’audit', () => {
     await w.get('[data-test="filter-outcome"]').setValue('failure')
     await waitFor(() => fake.callsTo('GET', '/audit').some((c) => c.options.params?.query?.outcome === 'failure'))
     expect(fake.callsTo('GET', '/audit').at(-1)?.options.params?.query).toMatchObject({ action: 'ip_allowlist.', outcome: 'failure', target_kind: 'machine', target_id: 'm1', limit: 50, offset: 0 })
+  })
+
+  it('filtre « Agents IA » : via=mcp envoyé, combiné à la catégorie, retiré au second clic', async () => {
+    const fake = createFakeClient({ 'GET /audit': () => ok({ items: [], next_offset: null }) })
+    h.client = fake.client
+    const w = await mount(AuditPage, { route: '/audit?family=command' })
+    await waitFor(() => w.find('[data-test="empty"]').exists())
+    expect(w.get('[data-test="via-mcp"]').text()).toBe('Agents IA')
+    expect(w.get('[data-test="via-mcp"]').attributes('aria-pressed')).toBe('false')
+    await w.get('[data-test="via-mcp"]').trigger('click')
+    await waitFor(() => fake.callsTo('GET', '/audit').some((c) => c.options.params?.query?.via === 'mcp'))
+    expect(fake.callsTo('GET', '/audit').at(-1)?.options.params?.query).toMatchObject({ via: 'mcp', action: 'command.' })
+    await waitFor(() => w.get('[data-test="via-mcp"]').attributes('aria-pressed') === 'true')
+    await w.get('[data-test="via-mcp"]').trigger('click')
+    await waitFor(() => fake.callsTo('GET', '/audit').at(-1)?.options.params?.query?.via === undefined)
+  })
+
+  it('détail : le script intégral en chasse fixe, séparé des autres détails', async () => {
+    const script = 'Restart-Service Spooler -Force\nGet-Service Spooler'
+    const entry = {
+      id: 3,
+      occurred_at: '2026-11-30T10:00:00Z',
+      actor_kind: 'user',
+      actor_id: 'user0000000000000000000000000001',
+      action: 'ai_action.proposed',
+      outcome: 'success',
+      details: { via: 'mcp', client_id: 'cli-1', request_id: 'r1', script, script_sha256: 'ab'.repeat(32) },
+      source_ip: null,
+      target_kind: 'ai_action_request',
+      target_id: 'r1',
+    }
+    h.client = createFakeClient({ 'GET /audit': () => ok({ items: [entry], next_offset: null }) }).client
+    const w = await mount(AuditPage, { route: '/audit?via=mcp' })
+    await waitFor(() => w.findAll('[data-test="audit-row"]').length === 1)
+    const row = w.get('[data-test="audit-row"]')
+    expect(row.text()).toContain('Action proposée par un agent IA')
+    const pre = row.get('[data-test="audit-script"]')
+    expect(pre.element.tagName).toBe('PRE')
+    expect(pre.element.textContent).toBe(script)
+    expect(pre.classes()).toContain('font-mono')
+    const others = row.get('[data-test="audit-details"]').text()
+    expect(others).toContain('"client_id": "cli-1"')
+    expect(others).not.toContain('Restart-Service')
   })
 
   it('sans la capacité view_audit : écran refusé', async () => {

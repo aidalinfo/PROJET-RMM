@@ -7,13 +7,20 @@
 // client (code ou `access_denied`).
 //
 // L'écran dit quelles organisations l'agent pourra lire : celles de la personne dont l'accès des agents
-// IA est activé (rmm-server le revérifie à chaque appel). Lecture seule en v1.
+// IA est activé (rmm-server le revérifie à chaque appel). Lecture seule, sauf si le client demande la
+// portée `rmm:actions` (MCP v2) : l'écran l'annonce alors, en disant que chaque action proposée attendra
+// la validation de la personne dans la console.
 
 interface ConsentInfo {
   clientName: string
   redirectHost: string
   organizations: { id: string; name: string; role: string }[]
+  /** Portées demandées ; absent d'un serveur antérieur à la v2 (lecture seule). */
+  scopes?: string[]
 }
+
+/** Même valeur que `MCP_ACTIONS_SCOPE` (server/lib/mcp-oauth.ts). */
+const ACTIONS_SCOPE = 'rmm:actions'
 
 definePageMeta({ layout: 'auth' })
 
@@ -35,6 +42,12 @@ const info = ref<ConsentInfo | null>(null)
 const state = ref<'pending' | 'ready' | 'invalid'>(hasRequest ? 'pending' : 'invalid')
 const busy = ref(false)
 const failed = ref(false)
+
+// Ce que l'écran annonce : la ligne « Proposer des actions » seulement si la portée est demandée, et
+// alors plus « lecture seule » (ce serait faux), mais « rien sans votre validation ».
+const abilities = computed(() =>
+  info.value?.scopes?.includes(ACTIONS_SCOPE) ? ['read', 'actions', 'noDirectAction', 'role'] : ['read', 'readOnly', 'role'],
+)
 
 async function load() {
   if (!hasRequest) return
@@ -80,7 +93,7 @@ async function decide(accept: boolean) {
 
     <div class="flex flex-col gap-2">
       <span class="rmm-label">{{ $t('mcp.consent.can') }}</span>
-      <span v-for="k in ['read', 'readOnly', 'role']" :key="k" class="flex items-start gap-2 text-[13px] text-(--text-2)">
+      <span v-for="k in abilities" :key="k" class="flex items-start gap-2 text-[13px] text-(--text-2)" :data-test="`consent-ability-${k}`">
         <RmmIcon name="check-circle" :size="17" class="text-(--accent) mt-px" />{{ $t(`mcp.consent.abilities.${k}`) }}
       </span>
     </div>

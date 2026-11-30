@@ -96,6 +96,8 @@ pub struct TickReport {
     pub campaigns_stopped: u32,
     /// Campagnes de mise à jour arrivées à échéance (machines non terminées closes).
     pub campaigns_expired: u32,
+    /// Demandes d'action d'agents IA passées `expired` à leur échéance (ADR 0022).
+    pub ai_actions_expired: u32,
 }
 
 /// Le planificateur.
@@ -203,6 +205,7 @@ impl Scheduler {
             }
         }
         self.expire_commands(now, &mut report).await;
+        self.expire_ai_actions(now, &mut report).await;
         // Campagnes de mise à jour des agents (mécanisme 7) : même passage, même horloge.
         match crate::campaigns::tick(
             &self.db,
@@ -232,6 +235,7 @@ impl Scheduler {
             || report.overdue > 0
             || report.expired > 0
             || report.commands_expired > 0
+            || report.ai_actions_expired > 0
         {
             tracing::info!(?report, "passage du planificateur");
         }
@@ -264,6 +268,29 @@ impl Scheduler {
                 Ok(closed) => report.commands_expired += closed,
                 Err(error) => {
                     tracing::warn!(%error, "exécutions sans fin non closes");
+                    report.errors += 1;
+                }
+            }
+        }
+    }
+
+    /// Écrit `expired` (audité) sur les demandes d'action d'agents IA en attente échues, dans
+    /// chaque organisation concernée. Elles se lisent déjà expirées avant ce passage.
+    async fn expire_ai_actions(&self, now: OffsetDateTime, report: &mut TickReport) {
+        let orgs = match self.db.scheduler_expired_ai_action_orgs(now).await {
+            Ok(orgs) => orgs,
+            Err(error) => {
+                tracing::warn!(%error, "demandes d'agents IA échues non recherchées");
+                report.errors += 1;
+                return;
+            }
+        };
+        for org in orgs {
+            let scope = OrgScope::system_for(org, "scheduler");
+            match self.db.expire_ai_action_requests(&scope, now).await {
+                Ok(expired) => report.ai_actions_expired += expired,
+                Err(error) => {
+                    tracing::warn!(%error, "demandes d'agents IA échues non closes");
                     report.errors += 1;
                 }
             }

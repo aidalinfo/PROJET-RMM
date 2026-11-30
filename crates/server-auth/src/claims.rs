@@ -49,6 +49,10 @@ pub struct Claims {
     pub org_role: Option<String>,
     /// Émission, secondes Unix (`iat`).
     pub issued_at: Option<i64>,
+    /// Connexion de la session de la console, secondes Unix (`auth_time`, = `session.createdAt`
+    /// de Better Auth) : âge de la connexion, exigé récent pour valider une action d'agent IA
+    /// (ADR 0022). Absent des jetons émis avant son ajout.
+    pub auth_time: Option<i64>,
     /// Expiration, secondes Unix (`exp`).
     pub expires_at: i64,
 }
@@ -100,6 +104,8 @@ pub(crate) struct RawClaims {
     pub nbf: Option<i64>,
     #[serde(default)]
     pub iat: Option<i64>,
+    #[serde(default)]
+    pub auth_time: Option<i64>,
 }
 
 /// `aud` : une chaîne ou une liste de chaînes (RFC 7519 §4.1.3).
@@ -182,6 +188,7 @@ impl RawClaims {
             org_id: self.org_id.filter(|id| !id.0.is_empty()),
             org_role: self.org_role,
             issued_at: self.iat,
+            auth_time: self.auth_time,
             expires_at: self.exp,
         })
     }
@@ -199,6 +206,7 @@ mod tests {
             org_id: org_id.map(OrgId::new),
             org_role: org_role.map(str::to_owned),
             issued_at: None,
+            auth_time: None,
             expires_at: 0,
         }
     }
