@@ -181,6 +181,10 @@ jobs:
         working-directory: apps/console
         inputs: ['apps/console/**', '.gitignore', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']
         run: pnpm exec tsx scripts/vitest-files.ts --code-walkers --config=vitest.config.ts tests/unit
+      # Courriels (Maizzle) : le HTML engagé dans server/lib/email/compiled.generated.ts correspond aux
+      # gabarits d'apps/console/emails. Compare sans écrire.
+      - name: Courriels compilés à jour · console
+        run: pnpm --filter @rmm/console email:check
       # Composants et pages dans l'application Nuxt réelle (environnement `nuxt`) : chaque spec dépend de
       # toute l'application, une unité pour le paquet suffit. Écrit `.nuxt/` (nuxt prepare).
       - name: Tests de composants · console

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createMemoryAuditSink, describeAuthAction } from '../../server/lib/audit'
 import { ConfigError, loadConfig } from '../../server/lib/config'
-import { invitationMail, localeFromHeaders, resetPasswordMail } from '../../server/lib/mail-templates'
+import { invitationMail, localeFromHeaders, resetPasswordMail, verifyEmailMail } from '../../server/lib/mail-templates'
 import { createMailer } from '../../server/lib/mailer'
 
 const base = { DATABASE_URL: 'postgres://x', BETTER_AUTH_URL: 'https://console.example.test/', BETTER_AUTH_SECRET: 'x'.repeat(32) }
@@ -62,6 +62,24 @@ describe('gabarits de courriel', () => {
     expect(m.subject).toContain('Cabinet Morel')
     expect(m.text).toContain('Technicien')
     expect(m.html).not.toContain('<script>')
+    expect(m.html).toContain('Julien &lt;script&gt;')
+  })
+  it('HTML compilé par Maizzle : document complet, lien et textes injectés, aucun jeton résiduel', () => {
+    const url = 'https://console.example.test/reset?token=a&b=c'
+    for (const m of [
+      resetPasswordMail('fr', 'a@b.test', 'Alice', url),
+      verifyEmailMail('en', 'a@b.test', 'Alice', url),
+      invitationMail('en', 'a@b.test', 'Julien', 'Cabinet Morel', 'admin', url),
+    ]) {
+      expect(m.html).toMatch(/^<!DOCTYPE html>/i)
+      expect(m.html).not.toMatch(/\[\[\w+\]\]/)
+      expect(m.html).toContain('href="https://console.example.test/reset?token=a&amp;b=c"')
+      expect(m.html).toContain('console.example.test</a>')
+    }
+    expect(resetPasswordMail('fr', 'a@b.test', 'Alice', url).html).toContain('Bonjour Alice,')
+    const invitation = invitationMail('en', 'a@b.test', 'Julien', 'Cabinet Morel', 'admin', url)
+    expect(invitation.html).toContain('Join Cabinet Morel')
+    expect(invitation.html).toContain('Administrator')
   })
 })
 

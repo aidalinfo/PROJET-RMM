@@ -1,0 +1,22 @@
+{
+  // tsconfig autonome du projet Maizzle (emails/), volontairement séparé de Nuxt.
+  //
+  // POURQUOI CE FICHIER EST OBLIGATOIRE :
+  // Le tsconfig de l'app exclut `emails` (isolation Nuxt). Mais au BUILD,
+  // @maizzle/framework `render()` compile les SFC via @vitejs/plugin-vue, qui exige
+  // un tsconfig applicable à chaque `.vue` ayant <script setup lang="ts">. Sans
+  // tsconfig couvrant emails/, le build casse (souvent SEULEMENT en build Docker
+  // propre, alors qu'il « passe » en local) avec :
+  //   [TSCONFIG_ERROR] Failed to load tsconfig for 'components/<X>.vue': Tsconfig not found
+  // Ce fichier fournit ce tsconfig. Il est résolu en premier car build.ts fait
+  // process.chdir() dans emails/ — et il garde les emails hors du typecheck Nuxt.
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "verbatimModuleSyntax": true,
+    "types": []
+  },
+  "include": ["**/*.ts", "**/*.vue"]
+}

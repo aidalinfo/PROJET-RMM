@@ -12,7 +12,9 @@
     "test:integration": "nuxt prepare && vitest run --config vitest.integration.config.ts",
     "db:migrate": "tsx server/scripts/migrate.ts",
     "db:seed": "tsx server/scripts/seed.ts",
-    "cli": "tsx server/scripts/cli.ts"
+    "cli": "tsx server/scripts/cli.ts",
+    "email:build": "tsx emails/build.ts",
+    "email:check": "tsx emails/build.ts --check"
   },
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.28",
@@ -40,6 +42,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
+    "@maizzle/framework": "^6.4.1",
     "@nuxt/test-utils": "^4.4.0",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.23.1",

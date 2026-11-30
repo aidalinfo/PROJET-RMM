@@ -14,7 +14,7 @@ Nuxt 4, Nuxt UI 4 et Better Auth dans Nitro (CDC §4.6). L'interface suit la maq
 | Appels à l'API Rust (CDC C.4) | `app/composables/useRmmApi.ts`, `app/utils/token-cache.ts` |
 | Filtrage par IP source (S14) | `server/middleware/00.ip-filter.ts`, `server/lib/ip-filter*.ts` |
 | Journal d'audit (S8) | `server/lib/audit.ts` (crochet `after` de Better Auth) |
-| Courriels (réinitialisation, vérification, invitation), FR/EN | `server/lib/mailer.ts`, `server/lib/mail-templates.ts` |
+| Courriels (réinitialisation, vérification, invitation), FR/EN | `server/lib/mailer.ts`, `server/lib/mail-templates.ts` (textes), gabarits Maizzle `emails/` compilés dans `server/lib/email/compiled.generated.ts` |
 | i18n FR/EN | `i18n/locales/fr.json`, `i18n/locales/en.json` |
 
 Écrans : connexion, vérification en deux étapes, mot de passe oublié, « vérifiez votre boîte mail »,
@@ -48,7 +48,14 @@ pnpm dev               # serveur de développement (port $PORT, 3000 par défaut
 pnpm typecheck         # nuxt typecheck
 pnpm test              # tests unitaires (sans base)
 pnpm test:integration  # Better Auth réel sur PostgreSQL (DATABASE_URL obligatoire)
+pnpm email:build       # recompile les gabarits Maizzle (emails/) dans server/lib/email/compiled.generated.ts
+pnpm email:check       # échoue si le fichier compilé engagé n'est plus à jour (CI)
 ```
+
+Courriels : la mise en page s'écrit en Vue + Maizzle dans `emails/` (coque `EmailShell`, un `.vue` par
+courriel), les textes FR/EN et les liens sont des jetons `[[clef]]` remplis par `server/lib/mail-templates.ts`.
+Maizzle ne tourne qu'à la compilation : le HTML est engagé, le serveur et l'image (construite sans réseau)
+n'en dépendent pas. Après une modification d'un gabarit : `pnpm email:build`, puis engager le fichier généré.
 
 On n'exécute rien en local : tout passe par Sève (`seve test`, `seve run`), voir `CLAUDE.md`.
 

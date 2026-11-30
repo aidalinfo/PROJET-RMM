@@ -13,6 +13,8 @@ export default defineNuxtConfig({
   ssr: false,
   devtools: { enabled: false },
   telemetry: false,
+  // Projet Maizzle des courriels, compilé à part (`pnpm email:build`) : hors du build et du typecheck Nuxt.
+  ignore: ['emails/**'],
   modules: ['@nuxt/ui', '@nuxtjs/i18n'],
   css: ['~/assets/css/main.css'],
   app: {
