@@ -157,7 +157,7 @@ describe('Détail d’un appareil', () => {
     expect(wl.get('[data-test="tab-desktop"]').attributes('href')).toBe(`/devices/${M.id}/desktop`)
     expect(wl.get('[data-test="remote-control"]').element.tagName).toBe('A')
 
-    // macOS (lot 10, phase 2, ADR 0016) : onglet et raccourci.
+    // macOS (lot 10, phase 2, ADR 0019) : onglet et raccourci.
     const mac = api()
     mac.routes['GET /machines/{id}'] = () => ok({ ...M, os_family: 'macos' })
     h.client = mac.client

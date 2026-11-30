@@ -1267,7 +1267,8 @@
       "display_unreachable": "Cause : serveur X injoignable (session fermée ou écran verrouillé par un autre serveur).",
       "authorization_refused": "Cause : le serveur X a refusé l’autorisation (fichier XAUTHORITY absent ou périmé).",
       "unsupported_format": "Cause : format d’image du serveur X non pris en charge.",
-      "helper_exited": "Cause : l’assistant de capture s’est arrêté sans répondre.",
+      "helper_exited": "Cause : l’assistant de capture s’est arrêté sans répondre. Sur un Mac avec un agent 0.2.0 ou antérieur, voir Aide → Dépannage (« Prendre la main échoue sur un Mac »).",
+      "helper_launch_failed": "Cause : l’agent n’a pas pu lancer l’assistant de capture sous le compte de l’utilisateur du poste : le binaire rmm-agent, ou un répertoire au-dessus, ne lui est pas accessible. L’agent corrige ces droits à son démarrage : redémarrez le service de l’agent sur le poste ; voir Aide → Dépannage.",
       "screen_recording_denied": "Cause : l’autorisation « Enregistrement de l’écran » n’est pas accordée à l’agent sur ce Mac. Sur le poste : Réglages Système → Confidentialité et sécurité → Enregistrement de l’écran et de l’audio du système → activer rmm-agent.",
       "accessibility_denied": "Cause : l’autorisation « Accessibilité » (clavier et souris) n’est pas accordée à l’agent sur ce Mac. Sur le poste : Réglages Système → Confidentialité et sécurité → Accessibilité → activer rmm-agent.",
       "other": "Cause non détaillée par cette version de la console."

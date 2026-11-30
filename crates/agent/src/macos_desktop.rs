@@ -1,11 +1,14 @@
 //! Bureau distant de l'agent macOS, côté démon (lot 10, phase 2 ; décisions :
-//! `docs/adr/0016-bureau-distant-macos.md`).
+//! `docs/adr/0019-bureau-distant-macos.md`).
 //!
 //! 1. Utilisateur de la console (`scutil`) : personne ou fenêtre de connexion →
 //!    `no_interactive_session` (pas de capture de la fenêtre de connexion dans cette phase).
 //! 2. Consentement du groupe (`ask`, `notify`, `none`) : dialogue `osascript` dans la session de
 //!    l'utilisateur ([`rmm_agent_macos::desktop::consent`]).
-//! 3. Assistant `rmm-agent desktop-helper` lancé dans cette session et sous ce compte (`launchctl
+//! 3. Avant tout (consentement compris), le binaire doit être exécutable par ce compte : un
+//!    répertoire fermé au-dessus de lui donne `helper_launch_failed`
+//!    ([`rmm_agent_macos::session::launch_blocker`]), pas un assistant qui s'arrête sans rien dire.
+//!    Assistant `rmm-agent desktop-helper` lancé dans cette session et sous ce compte (`launchctl
 //!    asuser <uid> sudo -n -H -u <nom>`, comme les commandes `LoggedOnUser`), relié par ses tubes
 //!    standard ([`crate::desktop_helper`], commun avec Linux). Son compte rendu de démarrage dit si
 //!    une autorisation TCC manque (`screen_recording_denied`, `accessibility_denied`).
@@ -22,11 +25,11 @@ use std::time::Duration;
 
 use rmm_agent_macos::desktop::{HELPER_COMMAND, consent};
 use rmm_agent_macos::session::{self, ConsoleUser, UserLaunch};
-use rmm_protocol::messages::ChannelRefusal;
+use rmm_protocol::messages::{ChannelRefusal, DisplayFailure};
 use rmm_protocol::relay::{DesktopParams, RelayOpen};
 use tokio::process::Command;
 
-use crate::desktop_helper::{self, ConsoleWatch, HELPER_STARTUP, failed};
+use crate::desktop_helper::{self, ConsoleWatch, HELPER_STARTUP, display_unavailable, failed};
 use crate::platform::ChannelContext;
 use crate::relay::RelayStats;
 
@@ -101,13 +104,19 @@ pub async fn open_desktop(
         .await
         .map_err(|error| failed("lecture de la console", error))?
         .ok_or(ChannelRefusal::NoInteractiveSession)?;
+    // Binaire inaccessible à l'utilisateur : refus clair, sans lui demander un consentement voué à
+    // l'échec.
+    let program = current_binary();
+    if let Some(blocker) = session::launch_blocker(&program, &user) {
+        tracing::warn!(%session_id, %blocker, "bureau distant macOS : assistant impossible à lancer");
+        return Err(display_unavailable(
+            DisplayFailure::HelperLaunchFailed,
+            blocker.to_string(),
+        ));
+    }
     apply_consent(&params, &user).await?;
 
-    let command = user_command(
-        &user,
-        &current_binary(),
-        &[std::ffi::OsString::from(HELPER_COMMAND)],
-    );
+    let command = user_command(&user, &program, &[std::ffi::OsString::from(HELPER_COMMAND)]);
     let mut launched = desktop_helper::spawn(command)?;
     let images =
         match desktop_helper::await_startup(launched.images, &mut launched.child, HELPER_STARTUP)

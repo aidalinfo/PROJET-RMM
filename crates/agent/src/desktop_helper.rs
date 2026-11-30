@@ -1,4 +1,4 @@
-//! Côté service, l'assistant de bureau d'un poste Unix (Linux X11 : ADR 0010 ; macOS : ADR 0016) :
+//! Côté service, l'assistant de bureau d'un poste Unix (Linux X11 : ADR 0010 ; macOS : ADR 0019) :
 //! processus lancé **sous le compte de l'utilisateur de la session**, relié au service par ses
 //! tubes standard (tubes anonymes créés ici, que personne d'autre ne tient), trames préfixées par
 //! leur longueur ([`rmm_desktop::framing`]).

@@ -116,7 +116,7 @@ pub fn run_helper_with(
         }
     };
 
-    // 3. Chaîne de capture (tuiles JPEG : pas d'encodeur H.264 sans SDK, ADR 0016).
+    // 3. Chaîne de capture (tuiles JPEG : pas d'encodeur H.264 sans SDK, ADR 0019).
     let input_seq = Arc::new(AtomicU32::new(0));
     let encoders: Vec<Box<dyn FrameEncoder>> = vec![Box::new(JpegTiles::new())];
     let mut cpu = CpuMeter::default();

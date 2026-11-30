@@ -402,6 +402,7 @@ mod macos_cli {
             let state_dir = config.state_dir();
             rmm_agent_macos::fsutil::ensure_owned_dir(&state_dir, 0o700)
                 .map_err(|error| error.to_string())?;
+            repair_helper_access();
             let key_store = Arc::new(FileKeyStore::new(state_dir.clone()));
             // Paquets du lot 5 : téléchargés avec le même certificat épinglé que le canal de
             // contrôle.
@@ -436,6 +437,30 @@ mod macos_cli {
         // Fils de fond éventuels (lectures bloquantes) : ne pas retarder le redémarrage.
         runtime.shutdown_timeout(RUNTIME_SHUTDOWN);
         result
+    }
+
+    /// Postes installés en 0.2.0 et avant (recette M2) : le répertoire de l'agent et `bin/` étaient
+    /// en 0700, l'assistant de bureau (compte de l'utilisateur) ne pouvait pas exécuter le binaire.
+    /// Le démon (root) ajoute les bits manquants à chaque démarrage, donc aussi après une mise à
+    /// jour (qui redémarre par `run`), et le journalise quand il change quelque chose. Jamais
+    /// bloquant : seul le bureau distant en dépend.
+    fn repair_helper_access() {
+        match Layout::system().repair_helper_access() {
+            Ok(widened) => {
+                for change in widened {
+                    tracing::info!(
+                        path = %change.path.display(),
+                        before = %format!("{:04o}", change.before),
+                        after = %format!("{:04o}", change.after),
+                        "droits corrigés : binaire de l'agent exécutable par l'utilisateur de la console (assistant de bureau)"
+                    );
+                }
+            }
+            Err(error) => tracing::warn!(
+                %error,
+                "droits du répertoire de l'agent non corrigés : le bureau distant sera refusé (helper_launch_failed)"
+            ),
+        }
     }
 
     fn inventory() -> Result<(), String> {

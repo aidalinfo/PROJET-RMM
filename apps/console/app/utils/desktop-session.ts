@@ -274,7 +274,7 @@ export const FALLBACK_CODEC = 'avc1.42E028'
 /**
  * Systèmes dont l'agent fait du bureau distant : Windows (lot 4), Linux en session X11 (lot 9 ;
  * une session Wayland est refusée par l'agent, motif `wayland_session`, ADR 0009) et macOS (lot 10,
- * phase 2, ADR 0016 ; autorisations TCC à accorder sur le poste).
+ * phase 2, ADR 0019 ; autorisations TCC à accorder sur le poste).
  */
 export const DESKTOP_OS_FAMILIES: readonly string[] = ['windows', 'linux', 'macos']
 

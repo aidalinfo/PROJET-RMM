@@ -93,7 +93,7 @@ const consent = ref<ConsentState | null>(null)
 const inputSuspended = computed(() => consent.value === 'asking')
 /** Poste Linux (X11) : ni Ctrl+Alt+Suppr ni presse-papiers (ADR 0010). Système inconnu : rien n'est retiré. */
 const linux = computed(() => props.machine.os_family === 'linux')
-/** Poste macOS : pas de Ctrl+Alt+Suppr (sans objet sur un Mac) ; presse-papiers relayé (ADR 0016). */
+/** Poste macOS : pas de Ctrl+Alt+Suppr (sans objet sur un Mac) ; presse-papiers relayé (ADR 0019). */
 const macos = computed(() => props.machine.os_family === 'macos')
 const noSecureAttention = computed(() => linux.value || macos.value)
 const clipboardTitle = computed(() => (linux.value ? t('desktop.linux.clipboard') : t('desktop.actions.sendClipboard')))

@@ -14,8 +14,9 @@
 //! `-`. Une option qui le passerait en clair est refusée avec un message explicite.
 //!
 //! Il n'y a pas de gestionnaire de paquets sous macOS : `install` fait tout. Il copie le binaire en
-//! cours vers [`crate::BINARY_PATH`], écrit [`crate::CONFIG_PATH`] (0600, dans
-//! [`crate::AGENT_DIR`], 0700 à root), crée [`crate::STATE_DIR`] (0700), écrit le plist du démon
+//! cours vers [`crate::BINARY_PATH`] (0755, dans `bin/` 0755), écrit [`crate::CONFIG_PATH`] (0600,
+//! dans [`crate::AGENT_DIR`], 0711 à root : traversable par l'assistant de bureau, qui tourne sous
+//! le compte de l'utilisateur, mais pas listable), crée [`crate::STATE_DIR`] (0700), écrit le plist du démon
 //! ([`crate::LAUNCHD_PLIST_PATH`], 0644) puis le charge (`launchctl bootstrap system`). Avec
 //! `--no-start`, rien n'est chargé. `uninstall` défait tout cela, et garde l'identité de l'agent
 //! sauf avec `--purge`.
@@ -29,14 +30,15 @@ use std::time::Duration;
 
 use zeroize::Zeroizing;
 
+use crate::fsutil::Widened;
 use crate::fsutil::{self, FsError};
 use crate::launchd::{self, DaemonDefinition, ServiceManager};
 use crate::package::{
     ArtifactError, ArtifactFile, CancelFlag, EXTENSION, InstallOutcome, Installer, run_installer,
 };
 use crate::{
-    AGENT_DIR, BINARY_PATH, CONFIG_PATH, LAUNCHD_LABEL, LAUNCHD_PLIST_PATH, LOG_DIR,
-    PACKAGE_CACHE_DIR, STATE_DIR,
+    AGENT_DIR, AGENT_DIR_MODE, BINARY_DIR_MODE, BINARY_PATH, CONFIG_PATH, LAUNCHD_LABEL,
+    LAUNCHD_PLIST_PATH, LOG_DIR, PACKAGE_CACHE_DIR, STATE_DIR,
 };
 
 /// Commande demandée.
@@ -364,7 +366,7 @@ pub fn render_agent_config(
 /// Emplacements de l'agent sur le poste (modifiables pour les tests).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layout {
-    /// Répertoire de l'agent (0700) : contient la configuration, l'identité, les paquets et le
+    /// Répertoire de l'agent (0711) : contient la configuration, l'identité, les paquets et le
     /// binaire.
     pub agent_dir: PathBuf,
     pub config_path: PathBuf,
@@ -388,6 +390,34 @@ impl Layout {
             log_dir: PathBuf::from(LOG_DIR),
             label: LAUNCHD_LABEL.to_owned(),
         }
+    }
+
+    /// Postes installés avant la correction M2 (répertoire de l'agent et `bin/` en 0700) : ajoute
+    /// les bits qui permettent à l'utilisateur de la console d'exécuter le binaire (traversée du
+    /// répertoire de l'agent, lecture et exécution de `bin/` et du binaire). N'en retire jamais et
+    /// ne touche ni à la configuration, ni à l'identité, ni aux paquets. Un chemin absent est
+    /// ignoré ; un lien symbolique ou un autre propriétaire est refusé. Rend ce qui a changé (vide
+    /// si tout était déjà en ordre), pour le journaliser une fois.
+    pub fn repair_helper_access(&self) -> Result<Vec<Widened>, FsError> {
+        let mut targets = vec![(self.agent_dir.as_path(), AGENT_DIR_MODE & 0o077, true)];
+        if let Some(bin_dir) = self.binary_dir() {
+            targets.push((bin_dir, BINARY_DIR_MODE & 0o077, true));
+        }
+        targets.push((self.binary_path.as_path(), BINARY_DIR_MODE & 0o077, false));
+        let mut widened = Vec::new();
+        for (path, bits, dir) in targets {
+            if let Some(change) = fsutil::grant_mode_bits(path, bits, dir)? {
+                widened.push(change);
+            }
+        }
+        Ok(widened)
+    }
+
+    /// Répertoire du binaire (`bin/`), s'il est distinct du répertoire de l'agent.
+    fn binary_dir(&self) -> Option<&Path> {
+        self.binary_path
+            .parent()
+            .filter(|dir| !dir.as_os_str().is_empty() && *dir != self.agent_dir)
     }
 
     fn definition(&self) -> DaemonDefinition<'_> {
@@ -477,8 +507,10 @@ pub fn install(
     if layout.config_path.exists() {
         return Err(InstallError::AlreadyInstalled(layout.config_path.clone()));
     }
-    fsutil::ensure_owned_dir(&layout.agent_dir, 0o700)?;
-    if let Some(config_dir) = layout.config_path.parent() {
+    fsutil::ensure_owned_dir(&layout.agent_dir, AGENT_DIR_MODE)?;
+    if let Some(config_dir) = layout.config_path.parent()
+        && config_dir != layout.agent_dir
+    {
         fsutil::ensure_owned_dir(config_dir, 0o700)?;
     }
     install_binary(current_exe, &layout.binary_path)?;
@@ -499,7 +531,8 @@ pub fn install(
     Ok(ServiceState::Started)
 }
 
-/// Copie `source` vers `target` (0755, répertoire 0700 à root), sauf si c'est déjà lui.
+/// Copie `source` vers `target` (0755, répertoire 0755 à root : l'assistant de bureau l'exécute
+/// sous le compte de l'utilisateur), sauf si c'est déjà lui.
 fn install_binary(source: &Path, target: &Path) -> Result<(), InstallError> {
     let error = |message: String| InstallError::Binary(target.to_owned(), message);
     let same = match (std::fs::canonicalize(source), std::fs::canonicalize(target)) {
@@ -510,7 +543,7 @@ fn install_binary(source: &Path, target: &Path) -> Result<(), InstallError> {
         return Ok(());
     }
     if let Some(dir) = target.parent() {
-        fsutil::ensure_owned_dir(dir, 0o700)?;
+        fsutil::ensure_owned_dir(dir, BINARY_DIR_MODE)?;
     }
     let bytes = std::fs::read(source).map_err(|e| error(format!("lecture : {e}")))?;
     fsutil::write_atomic(target, &bytes, 0o755)?;
@@ -821,6 +854,10 @@ mod tests {
             & 0o7777
     }
 
+    fn set_mode(path: &Path, mode: u32) {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).expect("droits");
+    }
+
     /// Emplacements du poste, sous un répertoire de test.
     fn layout(root: &Path) -> Layout {
         let agent_dir = root.join("Library/Application Support/rmm-agent");
@@ -866,10 +903,20 @@ mod tests {
             *launchd.calls.borrow(),
             ["bootstrap fr.aidalinfo.rmm-agent"]
         );
-        assert_eq!(mode(&layout.agent_dir), 0o700);
+        // Répertoire traversable (pas listable), `bin/` et binaire exécutables par l'utilisateur
+        // de la console (assistant de bureau) ; configuration et identité fermées.
+        assert_eq!(mode(&layout.agent_dir), 0o711);
+        assert_eq!(mode(layout.binary_path.parent().expect("bin")), 0o755);
         assert_eq!(mode(&layout.config_path), 0o600);
         assert_eq!(mode(&layout.state_dir), 0o700);
         assert_eq!(mode(&layout.binary_path), 0o755);
+        assert!(
+            layout
+                .repair_helper_access()
+                .expect("réparation")
+                .is_empty(),
+            "une installation neuve n'a rien à réparer"
+        );
         assert_eq!(mode(&layout.plist_path), 0o644);
         assert_eq!(
             std::fs::read(&layout.binary_path).expect("binaire"),
@@ -951,6 +998,103 @@ mod tests {
         assert!(second.plist_path.exists());
         assert!(launchd.calls.borrow().is_empty());
         assert!(no_launchd.calls.borrow().is_empty());
+    }
+
+    #[test]
+    fn un_repertoire_de_l_agent_preexistant_ferme_est_accepte_et_ouvert_a_la_traversee() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let layout = layout(dir.path());
+        std::fs::create_dir_all(layout.plist_path.parent().expect("parent")).expect("dossier");
+        let bin_dir = layout.binary_path.parent().expect("bin");
+        std::fs::create_dir_all(bin_dir).expect("bin");
+        for path in [layout.agent_dir.as_path(), bin_dir] {
+            set_mode(path, 0o700);
+        }
+        let token_file = dir.path().join("jeton");
+        std::fs::write(&token_file, "j").expect("jeton");
+        let exe = dir.path().join("rmm-agent");
+        std::fs::write(&exe, b"x").expect("binaire");
+        let state = install(&options(token_file), &layout, &exe, &FakeLaunchd::default())
+            .expect("installation");
+        assert_eq!(state, ServiceState::NoLaunchd);
+        assert_eq!(mode(&layout.agent_dir), 0o711);
+        assert_eq!(mode(bin_dir), 0o755);
+        assert_eq!(mode(&layout.config_path), 0o600);
+    }
+
+    #[test]
+    fn un_poste_installe_en_0700_est_repare_sans_rien_ouvrir_d_autre() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let layout = layout(dir.path());
+        let bin_dir = layout.binary_path.parent().expect("bin").to_path_buf();
+        // Arborescence d'un agent 0.1.3 : tout fermé.
+        std::fs::create_dir_all(&bin_dir).expect("bin");
+        std::fs::create_dir_all(&layout.state_dir).expect("state");
+        std::fs::create_dir_all(&layout.package_dir).expect("paquets");
+        std::fs::write(&layout.binary_path, b"x").expect("binaire");
+        std::fs::write(&layout.config_path, b"server_url = 1").expect("config");
+        set_mode(&layout.binary_path, 0o755);
+        set_mode(&layout.config_path, 0o600);
+        for path in [
+            &layout.agent_dir,
+            &bin_dir,
+            &layout.state_dir,
+            &layout.package_dir,
+        ] {
+            set_mode(path, 0o700);
+        }
+
+        let widened = layout.repair_helper_access().expect("réparation");
+        let changed: Vec<_> = widened
+            .iter()
+            .map(|change| (change.path.clone(), change.before, change.after))
+            .collect();
+        assert_eq!(
+            changed,
+            [
+                (layout.agent_dir.clone(), 0o700, 0o711),
+                (bin_dir.clone(), 0o700, 0o755),
+            ]
+        );
+        assert_eq!(mode(&layout.agent_dir), 0o711);
+        assert_eq!(mode(&bin_dir), 0o755);
+        assert_eq!(mode(&layout.binary_path), 0o755);
+        // Jamais l'inverse : configuration, identité et paquets restent fermés.
+        assert_eq!(mode(&layout.config_path), 0o600);
+        assert_eq!(mode(&layout.state_dir), 0o700);
+        assert_eq!(mode(&layout.package_dir), 0o700);
+        // Une seule fois : le démarrage suivant n'a rien à corriger.
+        assert!(layout.repair_helper_access().expect("seconde").is_empty());
+
+        // Un binaire 0700 est rendu exécutable ; des droits plus larges ne sont pas retirés.
+        set_mode(&layout.binary_path, 0o700);
+        set_mode(&layout.agent_dir, 0o755);
+        let widened = layout.repair_helper_access().expect("binaire");
+        assert_eq!(widened.len(), 1);
+        assert_eq!(mode(&layout.binary_path), 0o755);
+        assert_eq!(mode(&layout.agent_dir), 0o755);
+    }
+
+    #[test]
+    fn la_reparation_ignore_un_poste_sans_agent_et_refuse_un_lien() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let layout = layout(dir.path());
+        assert!(layout.repair_helper_access().expect("absent").is_empty());
+        let elsewhere = dir.path().join("ailleurs");
+        std::fs::create_dir_all(&elsewhere).expect("cible");
+        std::fs::set_permissions(&elsewhere, std::fs::Permissions::from_mode(0o700))
+            .expect("droits");
+        std::fs::create_dir_all(layout.agent_dir.parent().expect("parent")).expect("dossier");
+        std::os::unix::fs::symlink(&elsewhere, &layout.agent_dir).expect("lien");
+        assert!(matches!(
+            layout.repair_helper_access(),
+            Err(FsError::NotADirectory(_))
+        ));
+        assert_eq!(
+            mode(&elsewhere),
+            0o700,
+            "rien n'est modifié à travers le lien"
+        );
     }
 
     #[test]

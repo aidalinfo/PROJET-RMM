@@ -159,8 +159,12 @@ pub enum DisplayFailure {
     UnsupportedFormat,
     /// L'assistant s'est arrêté (ou n'a pas répondu) sans rendre compte de son démarrage.
     HelperExited,
+    /// L'assistant ne peut pas être lancé sous le compte de l'utilisateur de la session : son
+    /// binaire, ou un répertoire au-dessus, ne lui est pas accessible (macOS : répertoire de
+    /// l'agent en 0700, recette M2). Vérifié par le service avant le lancement.
+    HelperLaunchFailed,
     /// macOS : l'autorisation TCC « Enregistrement de l'écran » n'est pas accordée au binaire de
-    /// l'agent (`docs/adr/0016-bureau-distant-macos.md`).
+    /// l'agent (`docs/adr/0019-bureau-distant-macos.md`).
     ScreenRecordingDenied,
     /// macOS : l'autorisation TCC « Accessibilité » (clavier et souris) n'est pas accordée au
     /// binaire de l'agent.
@@ -354,6 +358,7 @@ mod tests {
                 "screen_recording_denied",
             ),
             (DisplayFailure::AccessibilityDenied, "accessibility_denied"),
+            (DisplayFailure::HelperLaunchFailed, "helper_launch_failed"),
         ] {
             let refusal = ChannelRefusal::DisplayUnavailable {
                 cause,

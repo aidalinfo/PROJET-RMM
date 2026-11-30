@@ -368,11 +368,14 @@ describe('DesktopView', () => {
     expect(sentControls(socket).some((c) => c.type === 'secure_attention')).toBe(false)
   })
 
-  it('poste macOS : autorisation TCC manquante expliquée avec quoi faire sur le poste', async () => {
+  it('poste macOS : autorisation TCC manquante ou assistant impossible à lancer, expliqués avec quoi faire sur le poste', async () => {
     const mac = { ...machine, os_family: 'macos' }
     const frames: [string, 'fr' | 'en', string][] = [
       ['refusée par l\'agent : display_unavailable (screen_recording_denied)', 'fr', 'Enregistrement de l’écran'],
       ['refusée par l\'agent : display_unavailable (accessibility_denied)', 'en', 'Accessibility'],
+      // Assistant impossible à lancer sous le compte de l'utilisateur (droits du binaire, recette M2).
+      ['refusée par l\'agent : display_unavailable (helper_launch_failed)', 'fr', 'n’a pas pu lancer l’assistant de capture'],
+      ['refusée par l\'agent : display_unavailable (helper_launch_failed)', 'en', 'could not start the capture helper'],
     ]
     for (const [frame, locale, cause] of frames) {
       FakeSocket.reset()

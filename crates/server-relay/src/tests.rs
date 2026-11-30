@@ -2078,6 +2078,7 @@ fn le_motif_d_un_refus_porte_la_cause_d_un_affichage_indisponible_sans_son_detai
         ),
         (DisplayFailure::UnsupportedFormat, "unsupported_format"),
         (DisplayFailure::HelperExited, "helper_exited"),
+        (DisplayFailure::HelperLaunchFailed, "helper_launch_failed"),
         (
             DisplayFailure::ScreenRecordingDenied,
             "screen_recording_denied",

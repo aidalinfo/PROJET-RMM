@@ -54,3 +54,21 @@ Sur un parc géré, posez-les plutôt par GPO ou par Intune. Avec un autre antiv
 ## macOS refuse d’ouvrir l’agent
 
 Le message « Apple n’a pas pu confirmer… » vient de la quarantaine posée par le navigateur. La commande de la console la retire ; si vous lancez l’agent autrement, retirez-la sur le seul fichier vérifié : `xattr -d com.apple.quarantine ./rmm-agent`. Ne désactivez pas Gatekeeper.
+
+## Prendre la main échoue sur un Mac
+
+La console affiche la cause du refus :
+
+- **« Enregistrement de l’écran » n’est pas accordée** (`screen_recording_denied`) ou **« Accessibilité » n’est pas accordée** (`accessibility_denied`) : accordez l’autorisation à `rmm-agent` sur le Mac, puis relancez (voir [Installer sur macOS](./macos.md#prise-en-main-a-distance)).
+- **L’agent n’a pas pu lancer l’assistant de capture** (`helper_launch_failed`) : le fichier de l’agent, ou un dossier au-dessus, n’est pas accessible au compte de l’utilisateur du Mac. L’agent corrige ces droits à son démarrage : redémarrez-le (`sudo launchctl kickstart -k system/fr.aidalinfo.rmm-agent`) et relancez. Le journal de l’agent dit ce qui bloque.
+- **L’assistant de capture s’est arrêté sans répondre** (`helper_exited`) : regardez `/Library/Logs/rmm-agent/launchd-stderr.log` et le journal de l’agent.
+
+Avec un agent **0.2.0 ou antérieur**, la prise en main échoue avec `helper_exited`, et `launchd-stderr.log` contient `sudo: unable to execute … Permission denied` : le dossier de l’agent est fermé à l’utilisateur du Mac. Mettez l’agent à jour (la nouvelle version corrige les droits seule), ou, en attendant, sur le Mac :
+
+```sh
+sudo chmod 711 "/Library/Application Support/rmm-agent"
+sudo chmod 755 "/Library/Application Support/rmm-agent/bin"
+```
+
+> [!NOTE]
+> Ce contournement ne sert qu’aux agents 0.2.0 et antérieurs : il disparaîtra de cette page quand tous les postes auront une version corrigée. Il ne rend lisible ni la configuration ni l’identité de l’agent, qui restent réservées à root.

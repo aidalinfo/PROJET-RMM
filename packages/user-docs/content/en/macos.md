@@ -58,6 +58,28 @@ sudo launchctl print system/fr.aidalinfo.rmm-agent | head -20
 tail -f "/Library/Logs/rmm-agent/agent.log"
 ```
 
+## Remote control
+
+“Take control” shows and drives the screen of the user signed in on the Mac. You need:
+
+- a session open on the Mac (not just the login window);
+- two macOS permissions granted to the file `/Library/Application Support/rmm-agent/bin/rmm-agent`: **Screen & System Audio Recording** (see the screen) and **Accessibility** (keyboard and mouse).
+
+To grant them, on the Mac, as the session user:
+
+1. From the console, click **Take control**. The first attempt fails: the console shows the missing permission, and `rmm-agent` appears in the matching list of **System Settings › Privacy & Security** (macOS may also show a prompt).
+2. In that list, turn on the switch for `rmm-agent`.
+3. Click **Take control** again in the console.
+
+Each attempt reports only one missing permission: screen recording first, then accessibility on the next attempt. Expect two attempts before the first successful session.
+
+If `rmm-agent` is not in the list, add it by hand: click **+**, press `⇧⌘G`, type `/Library/Application Support/rmm-agent/bin/rmm-agent`, add the file, then turn on its switch.
+
+> [!NOTE]
+> The agent is signed with a stable internal certificate: these permissions are kept across its updates. It is not notarized by Apple: Gatekeeper still warns on first open (see step 3).
+
+If remote control still fails, see [Troubleshooting](./troubleshooting.md#remote-control-fails-on-a-mac).
+
 ## What is specific to Windows
 
 Event log reading and patch installation are Windows features: they are not offered on Macs. Commands, the terminal, inventory and file transfer work.

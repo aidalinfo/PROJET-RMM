@@ -1,4 +1,4 @@
-//! Frameworks d'Apple chargés **à l'exécution** (ADR 0016) : la chaîne de construction compile
+//! Frameworks d'Apple chargés **à l'exécution** (ADR 0019) : la chaîne de construction compile
 //! depuis Linux sans SDK et refuse tout binaire qui lie un framework (`finalize.sh`). Les fonctions
 //! C sont résolues par `dlopen` + `dlsym` dans les frameworks de `/System/Library/Frameworks`
 //! (cache partagé de dyld), les classes et messages Objective-C par le runtime (`libobjc`, dans

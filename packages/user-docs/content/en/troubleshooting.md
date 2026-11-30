@@ -54,3 +54,21 @@ On a managed fleet, set them through GPO or Intune instead. With another antivir
 ## macOS refuses to open the agent
 
 The “Apple could not verify…” message comes from the quarantine set by the browser. The console command removes it; if you run the agent another way, remove it from the one file you checked: `xattr -d com.apple.quarantine ./rmm-agent`. Do not disable Gatekeeper.
+
+## Remote control fails on a Mac
+
+The console shows the cause of the refusal:
+
+- **“Screen Recording” is not granted** (`screen_recording_denied`) or **“Accessibility” is not granted** (`accessibility_denied`): grant the permission to `rmm-agent` on the Mac, then try again (see [Install on macOS](./macos.md#remote-control)).
+- **The agent could not start the capture helper** (`helper_launch_failed`): the agent file, or a folder above it, is not accessible to the Mac user’s account. The agent fixes these permissions when it starts: restart it (`sudo launchctl kickstart -k system/fr.aidalinfo.rmm-agent`) and try again. The agent log says what is blocking.
+- **The capture helper stopped without answering** (`helper_exited`): check `/Library/Logs/rmm-agent/launchd-stderr.log` and the agent log.
+
+With agent **0.2.0 or earlier**, remote control fails with `helper_exited`, and `launchd-stderr.log` contains `sudo: unable to execute … Permission denied`: the agent folder is closed to the Mac user. Update the agent (the new version fixes the permissions by itself), or, in the meantime, on the Mac:
+
+```sh
+sudo chmod 711 "/Library/Application Support/rmm-agent"
+sudo chmod 755 "/Library/Application Support/rmm-agent/bin"
+```
+
+> [!NOTE]
+> This workaround is only for agents 0.2.0 and earlier: it will be removed from this page once every device runs a fixed version. It makes neither the agent configuration nor its identity readable: they stay reserved to root.

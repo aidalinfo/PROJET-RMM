@@ -37,8 +37,17 @@ pub mod logfile;
 pub mod package;
 pub mod session;
 
-/// Répertoire de l'agent (0700, root) : configuration et, en dessous, identité et paquets.
+/// Répertoire de l'agent (root, [`AGENT_DIR_MODE`]) : configuration et, en dessous, identité,
+/// paquets et binaire.
 pub const AGENT_DIR: &str = "/Library/Application Support/rmm-agent";
+/// Droits de [`AGENT_DIR`] : 0711, **traversée seule** pour les autres comptes (pas de listage).
+/// L'assistant de bureau tourne sous le compte de l'utilisateur de la console et exécute
+/// [`BINARY_PATH`] : sans le bit `x`, `sudo -u` échoue (« Permission denied », recette M2). Ce
+/// qu'il contient reste fermé : `agent.toml` 0600, `state/` et `packages/` 0700.
+pub const AGENT_DIR_MODE: u32 = 0o711;
+/// Droits du répertoire du binaire (`bin/`, root) et du binaire lui-même : 0755, lisibles et
+/// exécutables par tous, modifiables par root seul.
+pub const BINARY_DIR_MODE: u32 = 0o755;
 /// Configuration écrite par `rmm-agent install` (0600, root).
 pub const CONFIG_PATH: &str = "/Library/Application Support/rmm-agent/agent.toml";
 /// Identité de l'agent : clé Ed25519 (`agent.key`, 0600) et clé publique du serveur (0700, root).
@@ -46,9 +55,11 @@ pub const STATE_DIR: &str = "/Library/Application Support/rmm-agent/state";
 /// Paquets téléchargés en attente d'installation (0700, root : `installer` tourne en root). Chaque
 /// fichier est supprimé après l'installation.
 pub const PACKAGE_CACHE_DIR: &str = "/Library/Application Support/rmm-agent/packages";
-/// Binaire installé (copié là par `rmm-agent install`). Dans le répertoire de l'agent, réservé à
-/// root : pas sous `/usr/local/bin`, que Homebrew (Intel) laisse au compte de l'administrateur, qui
-/// pourrait alors remplacer un binaire exécuté en root.
+/// Binaire installé (copié là par `rmm-agent install`, 0755 root, dans `bin/` 0755). Dans le
+/// répertoire de l'agent, modifiable par root seul : pas sous `/usr/local/bin` ni
+/// `/usr/local/libexec`, que Homebrew (Intel) laisse au compte de l'administrateur, qui pourrait
+/// alors remplacer un binaire exécuté en root. Les autorisations TCC (Enregistrement de l'écran,
+/// Accessibilité) sont attachées à ce chemin : il ne change pas d'une version à l'autre.
 pub const BINARY_PATH: &str = "/Library/Application Support/rmm-agent/bin/rmm-agent";
 /// Étiquette du démon launchd.
 pub const LAUNCHD_LABEL: &str = "fr.aidalinfo.rmm-agent";

@@ -1,9 +1,10 @@
 //! Répertoires réservés au compte du service (root) et écritures atomiques.
 //!
 //! La clé de l'agent vit dans [`crate::STATE_DIR`] (0700) en fichier 0600 (S4) ; la configuration,
-//! qui porte le jeton d'enrôlement jusqu'au premier enrôlement, dans [`crate::AGENT_DIR`] (0700) en
-//! fichier 0600. Un répertoire existant qui appartient à un autre compte, ou qui est un lien
-//! symbolique, est **refusé** : sinon un compte local pourrait préparer l'emplacement de la clé.
+//! qui porte le jeton d'enrôlement jusqu'au premier enrôlement, dans [`crate::AGENT_DIR`] (0711 :
+//! traversable, non listable) en fichier 0600. Un répertoire existant qui appartient à un autre
+//! compte, ou qui est un lien symbolique, est **refusé** : sinon un compte local pourrait préparer
+//! l'emplacement de la clé.
 //!
 //! Même code que `rmm-agent-linux` (module `fsutil`), réservé à Linux là-bas : les deux crates
 //! système n'ont pas de code commun.
@@ -27,6 +28,16 @@ pub enum FsError {
     WrongOwner(PathBuf, u32),
     #[error("{0} n'est pas un répertoire (lien symbolique ?) : refusé")]
     NotADirectory(PathBuf),
+    #[error("{0} n'est pas un fichier ordinaire (lien symbolique ?) : refusé")]
+    NotAFile(PathBuf),
+}
+
+/// Droits élargis par [`grant_mode_bits`] : chemin, droits avant et après.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Widened {
+    pub path: PathBuf,
+    pub before: u32,
+    pub after: u32,
 }
 
 fn io_error(what: &'static str, path: &Path) -> impl FnOnce(io::Error) -> FsError {
@@ -51,6 +62,48 @@ pub fn ensure_owned_dir(path: &Path, mode: u32) -> Result<(), FsError> {
             .map_err(io_error("droits du répertoire", path))?;
     }
     Ok(())
+}
+
+/// Ajoute les bits `bits` aux droits de `path` s'il en manque, **sans jamais en retirer ni en
+/// ajouter d'autres** (réparation des postes installés avec des droits trop fermés). `dir` dit si
+/// `path` doit être un répertoire ou un fichier ordinaire. Absent : rien à faire (`None`). Lien
+/// symbolique, autre type, ou propriétaire autre que le compte courant : refusé, comme
+/// [`ensure_owned_dir`].
+pub fn grant_mode_bits(path: &Path, bits: u32, dir: bool) -> Result<Option<Widened>, FsError> {
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(source) => {
+            return Err(FsError::Io {
+                what: "lecture des droits",
+                path: path.to_owned(),
+                source,
+            });
+        }
+    };
+    let file_type = metadata.file_type();
+    if dir && !file_type.is_dir() {
+        return Err(FsError::NotADirectory(path.to_owned()));
+    }
+    if !dir && !file_type.is_file() {
+        return Err(FsError::NotAFile(path.to_owned()));
+    }
+    let euid = nix::unistd::geteuid().as_raw();
+    if metadata.uid() != euid {
+        return Err(FsError::WrongOwner(path.to_owned(), metadata.uid()));
+    }
+    let before = metadata.permissions().mode() & 0o7777;
+    if before & bits == bits {
+        return Ok(None);
+    }
+    let after = before | bits;
+    fs::set_permissions(path, fs::Permissions::from_mode(after))
+        .map_err(io_error("droits", path))?;
+    Ok(Some(Widened {
+        path: path.to_owned(),
+        before,
+        after,
+    }))
 }
 
 /// Écrit `contents` dans `path` de façon atomique (fichier temporaire voisin créé en exclusivité
@@ -149,6 +202,45 @@ mod tests {
         assert!(matches!(
             ensure_owned_dir(&link, 0o700),
             Err(FsError::NotADirectory(_))
+        ));
+    }
+
+    #[test]
+    fn les_bits_manquants_sont_ajoutes_sans_rien_retirer() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let agent = dir.path().join("rmm-agent");
+        fs::create_dir(&agent).expect("création");
+        fs::set_permissions(&agent, fs::Permissions::from_mode(0o700)).expect("droits");
+        let widened = grant_mode_bits(&agent, 0o011, true)
+            .expect("réparation")
+            .expect("élargi");
+        assert_eq!((widened.before, widened.after), (0o700, 0o711));
+        assert_eq!(mode(&agent), 0o711);
+        // Déjà bon : rien à faire, rien de retiré.
+        fs::set_permissions(&agent, fs::Permissions::from_mode(0o755)).expect("droits");
+        assert_eq!(grant_mode_bits(&agent, 0o011, true).expect("rien"), None);
+        assert_eq!(mode(&agent), 0o755);
+        // Absent : rien à faire.
+        assert_eq!(
+            grant_mode_bits(&dir.path().join("absent"), 0o011, true).expect("absent"),
+            None
+        );
+        // Mauvais type : refusé.
+        let file = dir.path().join("fichier");
+        fs::write(&file, b"x").expect("fichier");
+        assert!(matches!(
+            grant_mode_bits(&file, 0o011, true),
+            Err(FsError::NotADirectory(_))
+        ));
+        assert!(matches!(
+            grant_mode_bits(&agent, 0o055, false),
+            Err(FsError::NotAFile(_))
+        ));
+        let link = dir.path().join("lien");
+        std::os::unix::fs::symlink(&file, &link).expect("lien");
+        assert!(matches!(
+            grant_mode_bits(&link, 0o055, false),
+            Err(FsError::NotAFile(_))
         ));
     }
 

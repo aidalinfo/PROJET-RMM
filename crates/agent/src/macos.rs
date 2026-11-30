@@ -8,7 +8,7 @@
 //! - paquets `.pkg` (lot 5) : `rmm_agent_macos::package`.
 //!
 //! - bureau distant (lot 10, phase 2) : [`crate::macos_desktop`] (assistant dans la session de
-//!   l'utilisateur, ScreenCaptureKit et CoreGraphics chargés à l'exécution, ADR 0016).
+//!   l'utilisateur, ScreenCaptureKit et CoreGraphics chargés à l'exécution, ADR 0019).
 //!
 //! Ce module ne compile que pour macOS : il est vérifié par `cargo clippy` dans la
 //! chaîne de construction (`build/agent-macos/`), pas par `seve test` ; la logique testable est dans

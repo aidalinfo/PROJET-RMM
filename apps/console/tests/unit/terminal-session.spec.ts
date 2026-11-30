@@ -219,6 +219,7 @@ describe('motifs et erreurs', () => {
     expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable')).toBeNull()
     expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable (display_unreachable)')).toBe('display_unreachable')
     expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable : helper_exited : DISPLAY=:0')).toBe('helper_exited')
+    expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable (helper_launch_failed)')).toBe('helper_launch_failed')
     expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable/unsupported_format')).toBe('unsupported_format')
     expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable (cause_de_demain)')).toBe('other')
     expect(displayCauseFromCloseFrame('refusée par l\'agent : consent_denied')).toBeNull()

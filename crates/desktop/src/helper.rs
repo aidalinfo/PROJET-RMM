@@ -1,4 +1,4 @@
-//! Boucle commune des assistants de bureau Unix (X11 : ADR 0010 ; macOS : ADR 0016), lancés par le
+//! Boucle commune des assistants de bureau Unix (X11 : ADR 0010 ; macOS : ADR 0019), lancés par le
 //! service sous le compte de l'utilisateur de la session et reliés à lui par leurs tubes standard.
 //!
 //! Entrée : les contrôles des spectateurs (trames du relais, préfixées par leur longueur,

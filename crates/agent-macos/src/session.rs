@@ -15,6 +15,7 @@
 //! La ligne obtenue est `launchctl asuser <uid> sudo -n -H -u <nom> -- <interpréteur> <script>`.
 
 use std::ffi::OsString;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -139,6 +140,70 @@ impl UserLaunch {
     }
 }
 
+/// Ce qui empêche `user` d'exécuter un programme : un répertoire qu'il ne peut pas traverser, ou
+/// le fichier lui-même qu'il ne peut pas exécuter (`sudo -u` échouerait sur « Permission denied »,
+/// recette M2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LaunchBlocker {
+    pub path: PathBuf,
+    pub mode: u32,
+    pub user: String,
+}
+
+impl std::fmt::Display for LaunchBlocker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} (droits {:04o}) n'est pas accessible au compte {} : l'assistant de bureau ne peut \
+             pas être lancé (le démon corrige les droits au démarrage ; sinon \
+             docs/exploitation/agent-macos.md § 6)",
+            self.path.display(),
+            self.mode,
+            self.user
+        )
+    }
+}
+
+/// Le bit `x` qui s'applique à `user` est-il posé ? Propriétaire : bit du propriétaire ; groupe
+/// principal : bit du groupe ; sinon bit des autres, **ou** bit du groupe (l'utilisateur peut en
+/// être membre secondaire, ce qu'on ne lit pas ici). Ce contrôle ne refuse donc que ce qui est
+/// certainement fermé.
+fn may_execute(metadata: &std::fs::Metadata, user: &ConsoleUser) -> bool {
+    let mode = metadata.permissions().mode();
+    if metadata.uid() == user.uid {
+        mode & 0o100 != 0
+    } else if metadata.gid() == user.gid {
+        mode & 0o010 != 0
+    } else {
+        mode & 0o011 != 0
+    }
+}
+
+/// Premier obstacle (répertoire parent non traversable, ou programme non exécutable) qui empêche
+/// `user` de lancer `program`, vérifié par le démon avant de lancer l'assistant : un refus clair
+/// (`helper_launch_failed`) plutôt qu'un assistant qui s'arrête sans rien dire. `None` : rien de
+/// certainement bloquant (un chemin illisible est laissé au lancement, qui dira son erreur).
+pub fn launch_blocker(program: &Path, user: &ConsoleUser) -> Option<LaunchBlocker> {
+    let mut chain: Vec<&Path> = program.ancestors().collect();
+    chain.reverse();
+    for path in chain {
+        if path.as_os_str().is_empty() {
+            continue;
+        }
+        let Ok(metadata) = std::fs::metadata(path) else {
+            return None;
+        };
+        if !may_execute(&metadata, user) {
+            return Some(LaunchBlocker {
+                path: path.to_owned(),
+                mode: metadata.permissions().mode() & 0o7777,
+                user: user.name.clone(),
+            });
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -177,6 +242,73 @@ mod tests {
         let user = parse_console_user(&fixture("scutil-console-fast-switch.txt")).expect("user");
         assert_eq!(user.name, "bob");
         assert_eq!(user.uid, 502);
+    }
+
+    #[test]
+    fn un_repertoire_non_traversable_bloque_le_lancement_de_l_assistant() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let agent = dir.path().join("rmm-agent");
+        let bin = agent.join("bin");
+        std::fs::create_dir_all(&bin).expect("bin");
+        let program = bin.join("rmm-agent");
+        std::fs::write(&program, b"x").expect("binaire");
+        let set = |path: &Path, mode: u32| {
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).expect("droits");
+        };
+        set(&program, 0o755);
+        set(&bin, 0o755);
+        set(&agent, 0o700);
+        // `tempdir` crée son répertoire en 0700 : on l'ouvre pour ne tester que ce qui est dessous.
+        set(dir.path(), 0o755);
+        let owner = std::fs::metadata(&agent).expect("métadonnées");
+        // Un autre compte, d'un autre groupe : l'utilisateur de la console face à root.
+        let alice = ConsoleUser {
+            name: "alice".into(),
+            uid: owner.uid().wrapping_add(1),
+            gid: owner.gid().wrapping_add(1),
+        };
+        if let Some(above) = launch_blocker(dir.path(), &alice) {
+            // Répertoire temporaire du runner sous un parent fermé : rien de vérifiable ici.
+            eprintln!("test sans objet : {above}");
+            return;
+        }
+
+        let blocker = launch_blocker(&program, &alice).expect("bloqué");
+        assert_eq!(blocker.path, agent);
+        assert_eq!(blocker.mode, 0o700);
+        let text = blocker.to_string();
+        assert!(text.contains("0700") && text.contains("alice"), "{text}");
+
+        // Droits de la correction M2 : traversée seule, puis bin/ et binaire 0755.
+        set(&agent, 0o711);
+        assert_eq!(launch_blocker(&program, &alice), None);
+
+        set(&bin, 0o700);
+        assert_eq!(launch_blocker(&program, &alice).expect("bin").path, bin);
+        set(&bin, 0o755);
+        set(&program, 0o700);
+        assert_eq!(
+            launch_blocker(&program, &alice).expect("binaire").path,
+            program
+        );
+
+        // Le propriétaire lui-même n'est pas bloqué par un 0700.
+        set(&program, 0o755);
+        set(&agent, 0o700);
+        let me = ConsoleUser {
+            uid: owner.uid(),
+            ..alice.clone()
+        };
+        assert_eq!(launch_blocker(&program, &me), None);
+        // Groupe : bit du groupe posé, bit des autres non (membre secondaire possible) : pas de
+        // refus certain.
+        set(&agent, 0o710);
+        assert_eq!(launch_blocker(&program, &alice), None);
+        // Chemin absent : laissé au lancement.
+        assert_eq!(
+            launch_blocker(&dir.path().join("absent/rmm-agent"), &alice),
+            None
+        );
     }
 
     #[test]

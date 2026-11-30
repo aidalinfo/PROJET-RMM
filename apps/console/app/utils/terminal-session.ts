@@ -94,7 +94,9 @@ export const DISPLAY_CAUSES = [
   'authorization_refused',
   'unsupported_format',
   'helper_exited',
-  // Agent macOS : autorisation TCC manquante sur le poste (ADR 0016).
+  // Le service n'a pas pu lancer l'assistant sous le compte de l'utilisateur (droits du binaire).
+  'helper_launch_failed',
+  // Agent macOS : autorisation TCC manquante sur le poste (ADR 0019).
   'screen_recording_denied',
   'accessibility_denied',
 ] as const

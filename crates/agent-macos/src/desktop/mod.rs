@@ -1,5 +1,5 @@
 //! Bureau distant macOS (lot 10, phase 2 ; CDC §4.3 mécanisme 5, §7.1 S8 et S9 ; décisions :
-//! `docs/adr/0016-bureau-distant-macos.md`).
+//! `docs/adr/0019-bureau-distant-macos.md`).
 //!
 //! Le démon (root, domaine `system` de launchd) ne peut pas capturer la session graphique (Aqua)
 //! de l'utilisateur. Il reçoit l'ouverture d'un bureau, lit l'utilisateur de la console

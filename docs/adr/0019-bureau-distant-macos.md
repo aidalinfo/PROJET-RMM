@@ -1,4 +1,4 @@
-# ADR 0016 — Bureau distant macOS : assistant dans la session de l'utilisateur, frameworks chargés à l'exécution
+# ADR 0019 — Bureau distant macOS : assistant dans la session de l'utilisateur, frameworks chargés à l'exécution
 
 - **Statut** : accepté (vérifié en CI, y compris l'analyse clippy et la compilation pour les deux
   cibles Apple ; **recette réelle sur un Mac à jouer**, voir « Ce qui reste à prouver »)
@@ -135,6 +135,18 @@ par Apple pour `launchctl asuser` et **doit être vérifié en recette** (`launc
 responsable du domaine `system`, d'où la procédure manuelle documentée. Si l'autorisation n'est pas
 prise en compte, la solution de repli est le LaunchAgent (tableau ci-dessus), dont l'assistant est
 son propre responsable.
+
+**Droits du binaire (note après la recette M2, 30/11/2026).** L'assistant tourne sous le compte de
+l'utilisateur : ce compte doit traverser le répertoire de l'agent et exécuter le binaire. Installé
+en 0700 jusqu'à la 0.2.0, le répertoire bloquait `sudo -u` (« unable to execute … Permission
+denied », vu `helper_exited`) et empêchait aussi le sélecteur « + » des Réglages d'atteindre le
+binaire. Décision : répertoire de l'agent **0711** (traversée seule, pas de listage), `bin/` et
+binaire **0755** root ; `agent.toml` 0600, `state/` et `packages/` 0700 inchangés. Le démon ajoute
+les bits manquants à chaque démarrage (postes déjà installés, mises à jour), sans jamais en retirer,
+et vérifie avant le consentement que le binaire est exécutable par l'utilisateur : sinon, refus
+typé `display_unavailable (helper_launch_failed)` (ajout compatible, comme les causes TCC). Le
+binaire reste à son emplacement (autorisations TCC et auto-mise à jour attachées à ce chemin ;
+alternatives écartées : `docs/exploitation/agent-macos.md` § 6).
 
 ### Chargement à l'exécution : comment, et ce qui protège d'un plantage
 
