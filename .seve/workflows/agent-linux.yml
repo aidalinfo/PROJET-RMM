@@ -93,3 +93,23 @@ jobs:
             dist/packages/*.deb
             dist/packages/*.rpm
             dist/manifest.json
+      # Binaire nu (auto-mise à jour) : un canal par architecture, les deux fichiers portent le même nom.
+      - name: Release Sève (agent-linux-bin-x86_64)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        uses: seve/release@v1
+        with:
+          channel: agent-linux-bin-x86_64
+          version: ${{ seve.ref_name }}
+          files: |
+            dist/bin/x86_64-unknown-linux-gnu/rmm-agent
+            dist/manifest.json
+      # Binaire nu (auto-mise à jour) : un canal par architecture, les deux fichiers portent le même nom.
+      - name: Release Sève (agent-linux-bin-aarch64)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        uses: seve/release@v1
+        with:
+          channel: agent-linux-bin-aarch64
+          version: ${{ seve.ref_name }}
+          files: |
+            dist/bin/aarch64-unknown-linux-gnu/rmm-agent
+            dist/manifest.json
