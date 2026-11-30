@@ -173,6 +173,7 @@ fn api_router() -> OpenApiRouter<ApiState> {
             agent_updates::publish_agent_release
         ))
         .routes(routes!(agent_updates::retire_agent_release))
+        .routes(routes!(agent_updates::download_agent_release))
         .routes(routes!(
             agent_updates::list_campaigns,
             agent_updates::create_campaign

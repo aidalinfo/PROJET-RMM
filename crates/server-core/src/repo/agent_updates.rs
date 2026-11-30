@@ -83,6 +83,37 @@ pub fn check_version(value: &str) -> Result<String> {
     Ok(value.to_owned())
 }
 
+/// Type de fichier d'une version publiée (ADR 0015).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ReleaseKind {
+    /// Binaire nu : celui de l'auto-mise à jour, et l'installeur sous Windows et macOS
+    /// (`rmm-agent install` se copie lui-même).
+    Binary,
+    /// Paquet Debian/Ubuntu (Linux seulement). Jamais choisi par une campagne.
+    Deb,
+    /// Paquet Rocky/AlmaLinux (Linux seulement). Jamais choisi par une campagne.
+    Rpm,
+}
+
+impl ReleaseKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Binary => "binary",
+            Self::Deb => "deb",
+            Self::Rpm => "rpm",
+        }
+    }
+
+    fn parse(value: &str) -> Result<Self> {
+        match value {
+            "binary" => Ok(Self::Binary),
+            "deb" => Ok(Self::Deb),
+            "rpm" => Ok(Self::Rpm),
+            other => Err(unexpected("agent_releases.kind", other)),
+        }
+    }
+}
+
 /// Version d'agent publiée.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentRelease {
@@ -90,6 +121,7 @@ pub struct AgentRelease {
     pub version: String,
     pub os_family: OsFamily,
     pub arch: Arch,
+    pub kind: ReleaseKind,
     pub file_name: String,
     pub sha256: [u8; 32],
     pub size: u64,
@@ -105,6 +137,7 @@ pub struct NewAgentRelease {
     pub version: String,
     pub os_family: OsFamily,
     pub arch: Arch,
+    pub kind: ReleaseKind,
     pub file_name: String,
     pub notes: String,
 }
@@ -350,7 +383,7 @@ pub struct ReleaseGrant {
     pub file_name: String,
 }
 
-const RELEASE_COLUMNS: &str = "id, version, os_family, arch, file_name, sha256, size_bytes, \
+const RELEASE_COLUMNS: &str = "id, version, os_family, arch, kind, file_name, sha256, size_bytes, \
      notes, published_by, published_at, retired_at";
 
 #[derive(sqlx::FromRow)]
@@ -359,6 +392,7 @@ struct ReleaseRow {
     version: String,
     os_family: String,
     arch: String,
+    kind: String,
     file_name: String,
     sha256: Vec<u8>,
     size_bytes: i64,
@@ -377,6 +411,7 @@ impl TryFrom<ReleaseRow> for AgentRelease {
             version: row.version,
             os_family: parse_os_family(&row.os_family)?,
             arch: parse_arch(&row.arch)?,
+            kind: ReleaseKind::parse(&row.kind)?,
             file_name: row.file_name,
             sha256: sha256_from_db("agent_releases.sha256", &row.sha256)?,
             size: u64::try_from(row.size_bytes).unwrap_or(0),
@@ -703,18 +738,25 @@ impl Database {
         if notes.chars().count() > 2000 {
             return Err(Error::Invalid("notes : 2000 caractères au plus".into()));
         }
+        if request.kind != ReleaseKind::Binary && request.os_family != OsFamily::Linux {
+            return Err(Error::Invalid(
+                "type : les paquets deb et rpm sont réservés à Linux".into(),
+            ));
+        }
         let mut tx = self.begin_write(scope).await?;
         // Une suppression d'orphelin concurrente du même contenu attend cette publication.
         lock_package_file(tx.conn(), &file.sha256).await?;
         let row: ReleaseRow = sqlx::query_as(&format!(
-            "INSERT INTO rmm.agent_releases (id, version, os_family, arch, file_name, sha256, \
-             size_bytes, notes, published_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) \
+            "INSERT INTO rmm.agent_releases (id, version, os_family, arch, kind, file_name, \
+             sha256, size_bytes, notes, published_by) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) \
              RETURNING {RELEASE_COLUMNS}"
         ))
         .bind(AgentReleaseId::new_random().0)
         .bind(&version)
         .bind(os_family_str(request.os_family))
         .bind(arch_str(request.arch))
+        .bind(request.kind.as_str())
         .bind(&file_name)
         .bind(file.sha256.as_slice())
         .bind(i64::try_from(file.size).unwrap_or(i64::MAX))
@@ -724,7 +766,7 @@ impl Database {
         .await
         .map_err(|error| match Error::from(error) {
             Error::Conflict(_) => Error::Conflict(
-                "cette version est déjà publiée pour ce système et cette architecture",
+                "cette version est déjà publiée pour ce système, cette architecture et ce type",
             ),
             other => other,
         })?;
@@ -736,6 +778,7 @@ impl Database {
                     "version": release.version,
                     "os_family": os_family_str(release.os_family),
                     "arch": arch_str(release.arch),
+                    "kind": release.kind.as_str(),
                     "file_name": release.file_name,
                     "sha256": sha256_hex(&release.sha256),
                     "size": release.size,
@@ -757,6 +800,20 @@ impl Database {
         .fetch_all(self.pool())
         .await?;
         rows.into_iter().map(AgentRelease::try_from).collect()
+    }
+
+    /// Une version publiée **non retirée** (téléchargement de l'installeur depuis la console,
+    /// ADR 0015) : `NotFound` si elle n'existe pas ou a été retirée. Le catalogue est celui de
+    /// l'instance : pas de filtre d'organisation (exception C3 déclarée).
+    pub async fn get_active_agent_release(&self, id: AgentReleaseId) -> Result<AgentRelease> {
+        let row: Option<ReleaseRow> = sqlx::query_as(&format!(
+            "SELECT {RELEASE_COLUMNS} FROM rmm.agent_releases \
+             WHERE id = $1 AND retired_at IS NULL"
+        ))
+        .bind(id.0)
+        .fetch_optional(self.pool())
+        .await?;
+        row.ok_or(Error::NotFound).and_then(AgentRelease::try_from)
     }
 
     /// Retire une version (suppression logique). **Toujours possible** : c'est le retrait
@@ -891,7 +948,8 @@ impl Database {
         let org = scope.org_id().as_str();
         let mut tx = self.begin_write(scope).await?;
         let published: Option<i32> = sqlx::query_scalar(
-            "SELECT 1 FROM rmm.agent_releases WHERE version = $1 AND retired_at IS NULL LIMIT 1",
+            "SELECT 1 FROM rmm.agent_releases WHERE version = $1 AND kind = 'binary' \
+             AND retired_at IS NULL LIMIT 1",
         )
         .bind(&version)
         .fetch_optional(tx.conn())
@@ -983,7 +1041,8 @@ impl Database {
                 (Some(os), Some(arch)) => {
                     sqlx::query_scalar(
                         "SELECT id FROM rmm.agent_releases WHERE version = $1 \
-                         AND os_family = $2 AND arch = $3 AND retired_at IS NULL",
+                         AND os_family = $2 AND arch = $3 AND kind = 'binary' \
+                         AND retired_at IS NULL",
                     )
                     .bind(&version)
                     .bind(os)
@@ -1387,6 +1446,7 @@ impl Database {
                  FROM rmm.agent_releases r \
                  WHERE t.organization_id = $1 AND t.campaign_id = $2 AND t.machine_id = $3 \
                  AND t.status = 'pending' AND r.id = t.release_id AND r.retired_at IS NULL \
+                 AND r.kind = 'binary' \
                  RETURNING r.sha256, r.size_bytes",
             )
             .bind(org)
@@ -1618,7 +1678,8 @@ impl Database {
              JOIN rmm.agent_releases r ON r.id = t.release_id \
              WHERE t.download_token_hash = $3 AND t.campaign_id = $1 AND t.machine_id = $2 \
              AND t.status IN ('sent', 'downloading', 'verified') \
-             AND t.download_token_expires_at > $4 AND r.retired_at IS NULL",
+             AND t.download_token_expires_at > $4 AND r.retired_at IS NULL \
+             AND r.kind = 'binary'",
         )
         .bind(campaign.0)
         .bind(machine.0)

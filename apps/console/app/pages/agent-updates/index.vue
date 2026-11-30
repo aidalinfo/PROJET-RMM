@@ -7,7 +7,7 @@
 import type { Schemas } from '@rmm/api-client'
 
 import { apiErrorKey } from '~/utils/api-errors'
-import { type AgentRelease, isValidVersion, publishErrorKey, RELEASE_ARCH, RELEASE_OS, type ReleaseArch, type ReleaseOs, shortSha } from '~/utils/agent-updates'
+import { type AgentRelease, isValidVersion, kindsFor, publishErrorKey, RELEASE_ARCH, RELEASE_OS, type ReleaseArch, type ReleaseKind, type ReleaseOs, shortSha } from '~/utils/agent-updates'
 import { formatBytes, formatDateTime } from '~/utils/parc-format'
 
 const PAGE = 50
@@ -70,13 +70,18 @@ const failed = (c: Schemas['CampaignCountsDto']) => c.rejected + c.rolled_back +
 
 // Publication (administrateur de l'instance).
 const publishOpen = ref(false)
-const form = reactive({ version: '', os_family: 'windows' as ReleaseOs, arch: 'x86_64' as ReleaseArch, notes: '' })
+const form = reactive({ version: '', os_family: 'windows' as ReleaseOs, arch: 'x86_64' as ReleaseArch, kind: 'binary' as ReleaseKind, notes: '' })
 const file = ref<File | null>(null)
 const progress = ref(0)
 const publishing = ref(false)
 const publishError = ref<string | null>(null)
 const osOptions = computed(() => RELEASE_OS.map((os) => ({ value: os, label: t(`agentUpdates.os.${os}`) })))
 const archOptions = computed(() => RELEASE_ARCH.map((arch) => ({ value: arch, label: t(`agentUpdates.arch.${arch}`) })))
+// Paquets deb et rpm : Linux seulement (installeurs, jamais choisis par une campagne ; ADR 0015).
+const kindOptions = computed(() => kindsFor(form.os_family).map((kind) => ({ value: kind, label: t(`agentUpdates.kind.${kind}`) })))
+watch(() => form.os_family, (os) => {
+  if (!kindsFor(os).includes(form.kind)) form.kind = 'binary'
+})
 
 function openPublish() {
   form.version = ''
@@ -235,7 +240,7 @@ const releaseCols = 'grid-cols-[minmax(120px,1fr)_110px_100px_100px_minmax(140px
             <div v-else-if="!releases.length" class="px-5 py-10 text-center text-(--text-2)" data-test="releases-empty">{{ $t('agentUpdates.releases.empty') }}</div>
             <div v-for="r in releases" :key="r.id" class="grid gap-4 items-center px-5 py-3 border-b border-(--border) text-[13px]" :class="releaseCols" data-test="release-row">
               <span class="font-mono font-medium truncate">{{ r.version }}</span>
-              <span>{{ $t(`agentUpdates.os.${r.os_family}`) }}</span>
+              <span>{{ $t(`agentUpdates.os.${r.os_family}`) }}<span v-if="r.kind !== 'binary'" class="text-(--text-2)" data-test="release-kind"> · {{ $t(`agentUpdates.kind.${r.kind}`) }}</span></span>
               <span class="font-mono">{{ $t(`agentUpdates.arch.${r.arch}`) }}</span>
               <span>{{ formatBytes(r.size_bytes, locale) }}</span>
               <span class="font-mono text-(--text-2) truncate" :title="r.sha256">{{ shortSha(r.sha256) }}</span>
@@ -265,7 +270,7 @@ const releaseCols = 'grid-cols-[minmax(120px,1fr)_110px_100px_100px_minmax(140px
           <input v-model="form.version" class="rmm-input font-mono" autocomplete="off" data-test="publish-version">
           <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.publish.versionHelp') }}</span>
         </label>
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-3 gap-4">
           <label class="flex flex-col gap-1.5">
             <span class="rmm-label">{{ $t('agentUpdates.releases.os') }}</span>
             <select v-model="form.os_family" class="rmm-input cursor-pointer" data-test="publish-os">
@@ -278,7 +283,14 @@ const releaseCols = 'grid-cols-[minmax(120px,1fr)_110px_100px_100px_minmax(140px
               <option v-for="o in archOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
             </select>
           </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="rmm-label">{{ $t('agentUpdates.releases.kind') }}</span>
+            <select v-model="form.kind" class="rmm-input cursor-pointer" data-test="publish-kind">
+              <option v-for="o in kindOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+            </select>
+          </label>
         </div>
+        <span class="text-xs text-(--text-2) -mt-2">{{ $t('agentUpdates.publish.kindHelp') }}</span>
         <label class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('agentUpdates.publish.notes') }}</span>
           <textarea v-model="form.notes" rows="3" class="rmm-input py-2" data-test="publish-notes" />

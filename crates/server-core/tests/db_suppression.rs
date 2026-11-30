@@ -89,6 +89,7 @@ async fn published_version(db: &Database, scope: &OrgScope) -> String {
             version: version.clone(),
             os_family: OsFamily::Windows,
             arch: Arch::X86_64,
+            kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
             file_name: "rmm-agent.exe".into(),
             notes: String::new(),
         },

@@ -1,7 +1,8 @@
 // « Ajouter un appareil » : le secret du jeton n'est montré qu'une fois, la commande d'installation ne
-// le contient jamais (il passe par l'entrée standard), et il est oublié à la fermeture.
+// le contient jamais (il passe par l'entrée standard), et il est oublié à la fermeture. Choix du système
+// (ADR 0015) : dernière version publiée, empreinte affichée, téléchargement et commande propre au système.
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 
 import { useNuxtApp } from '#imports'
 import EnrollmentCreateModal from '~/components/EnrollmentCreateModal.vue'
@@ -11,12 +12,19 @@ import { createFakeClient, GROUP_A, GROUPS, mount, ok, resetApp, waitFor } from 
 
 const h = await vi.hoisted(async () => {
   const { ref } = await import('vue')
-  return { client: null as unknown, capabilities: ref<string[]>([]), meStatus: ref('success'), org: ref<string | null>('org00000000000000000000000000001') }
+  return {
+    client: null as unknown,
+    capabilities: ref<string[]>([]),
+    meStatus: ref('success'),
+    org: ref<string | null>('org00000000000000000000000000001'),
+    download: null as unknown as Mock,
+  }
 })
 
 mockNuxtImport('useRmmClient', () => () => h.client)
 mockNuxtImport('useRmmMe', () => () => ({ me: null, status: h.meStatus, can: (c: string) => h.capabilities.value.includes(c), reload: async () => {}, ready: async () => {} }))
 mockNuxtImport('useConsole', () => () => ({ activeOrganizationId: h.org, allowed: () => true }))
+vi.mock('~/composables/useReleaseDownloader', () => ({ useReleaseDownloader: () => h.download }))
 vi.mock('~/utils/auth-client', () => ({ authClient: { getSession: async () => ({ data: { user: { id: 'u1' }, session: {} } }) } }))
 
 const SECRET = 'rmm_enr_S3cr3t-Value-0123456789abcdef'
@@ -26,9 +34,24 @@ function token(state = 'active') {
   return { id: '5d1c0000-0000-4000-8000-000000000001', group_id: GROUP_A, label: 'Agence Paris', created_by: 'u1', created_at: '2026-11-27T10:00:00Z', expires_at: '2026-11-28T10:00:00Z', max_uses: 5, use_count: 1, state, revoked_at: null }
 }
 
-function api(install: { agent_url: string | null; server_cert_fingerprint: string | null }) {
+const SHA = 'ef'.repeat(32)
+
+function release(version: string, os_family: string, arch: string, kind: string, file_name: string) {
+  return { id: `rel-${version}-${os_family}-${arch}-${kind}`, version, os_family, arch, kind, file_name, sha256: SHA, size_bytes: 4_200_000, notes: '', published_at: '2026-11-27T10:00:00Z', retired_at: null }
+}
+
+const RELEASES = [
+  release('0.2.0', 'windows', 'x86_64', 'binary', 'rmm-agent.exe'),
+  release('0.2.0', 'linux', 'x86_64', 'binary', 'rmm-agent'),
+  release('0.1.0', 'linux', 'x86_64', 'deb', 'rmm-agent_0.1.0-1_amd64.deb'),
+  release('0.2.0', 'linux', 'x86_64', 'deb', 'rmm-agent_0.2.0-1_amd64.deb'),
+  release('0.2.0', 'macos', 'aarch64', 'binary', 'rmm-agent'),
+]
+
+function api(install: { agent_url: string | null; server_cert_fingerprint: string | null }, releases: unknown[] = []) {
   return createFakeClient({
     'GET /groups': () => ok({ items: GROUPS, next_offset: null }),
+    'GET /agent-releases': () => ok({ items: releases }),
     'POST /enrollment-tokens': () => ok({ token: token(), secret: SECRET, install }, 201),
     'GET /enrollment-tokens': () => ok({ items: [token(), token('revoked')], next_offset: null }),
     'POST /enrollment-tokens/{id}/revoke': () => ok(token('revoked')),
@@ -37,9 +60,11 @@ function api(install: { agent_url: string | null; server_cert_fingerprint: strin
 
 beforeEach(async () => {
   h.capabilities.value = ['view_machines', 'manage_enrollment']
+  h.download = vi.fn(async () => ({ ok: true, blob: new Blob(['x']) }))
   await resetApp()
 })
 afterEach(async () => {
+  vi.restoreAllMocks()
   await resetApp()
 })
 
@@ -91,6 +116,80 @@ describe('Ajouter un appareil', () => {
     await createToken(w)
     expect(document.body.querySelector('[data-test="install-command"]')).toBeNull()
     expect(document.body.querySelector('[data-test="install-missing"]')?.textContent).toContain('RMM_AGENT_PUBLIC_URL')
+  })
+})
+
+function chooseSystem(key: string) {
+  const select = document.body.querySelector<HTMLSelectElement>('[data-test="install-target"]')!
+  select.value = key
+  select.dispatchEvent(new Event('change'))
+}
+const text = (test: string) => document.body.querySelector(`[data-test="${test}"]`)?.textContent ?? ''
+
+describe('Installer l’agent selon le système', () => {
+  it('Debian : dernier paquet publié, empreinte, apt-get puis jeton lu au clavier', async () => {
+    h.client = api({ agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: PIN }, RELEASES).client
+    const w = await mount(EnrollmentCreateModal, { props: { open: false } })
+    await createToken(w)
+    await waitFor(() => text('install-file') === 'rmm-agent.exe')
+
+    chooseSystem('debian-amd64')
+    await waitFor(() => text('install-file') === 'rmm-agent_0.2.0-1_amd64.deb')
+    expect(text('install-sha256')).toBe(SHA)
+    const command = text('install-command')
+    expect(command).toMatch(/^sudo apt-get install -y \.\/rmm-agent_0\.2\.0-1_amd64\.deb && /)
+    expect(command).toContain('IFS= read -rs RMM_TOKEN')
+    expect(command).toContain("sudo rmm-agent install --server-url 'wss://agents.exemple.fr/agent'")
+    expect(command).toContain(`--pin '${PIN}' --enrollment-token-file -`)
+    expect(command).not.toContain(SECRET)
+    expect(text('install-verify')).toBe('sha256sum ./rmm-agent_0.2.0-1_amd64.deb')
+  })
+
+  it('macOS : retrait de la quarantaine et installation du binaire téléchargé', async () => {
+    h.client = api({ agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: PIN }, RELEASES).client
+    const w = await mount(EnrollmentCreateModal, { props: { open: false } })
+    await createToken(w)
+    chooseSystem('macos-arm64')
+    await waitFor(() => text('install-command').startsWith('xattr'))
+    const command = text('install-command')
+    expect(command).toContain('chmod +x ./rmm-agent')
+    expect(command).toContain('sudo ./rmm-agent install')
+    expect(command).not.toContain(SECRET)
+  })
+
+  it('télécharge la version choisie par le client authentifié', async () => {
+    h.client = api({ agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: PIN }, RELEASES).client
+    // Enregistrement simulé : ni lien objet réel, ni navigation du document de test.
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:agent')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const w = await mount(EnrollmentCreateModal, { props: { open: false } })
+    await createToken(w)
+    await waitFor(() => !!document.body.querySelector('[data-test="install-download"]'))
+    document.body.querySelector<HTMLButtonElement>('[data-test="install-download"]')!.click()
+    await waitFor(() => createObjectURL.mock.calls.length === 1)
+    expect(h.download).toHaveBeenCalledWith(expect.objectContaining({ id: 'rel-0.2.0-windows-x86_64-binary', sha256: SHA }))
+  })
+
+  it('empreinte refusée : message, rien d’enregistré', async () => {
+    h.client = api({ agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: PIN }, RELEASES).client
+    h.download = vi.fn(async () => ({ ok: false, reason: 'integrity' }))
+    const w = await mount(EnrollmentCreateModal, { props: { open: false } })
+    await createToken(w)
+    await waitFor(() => !!document.body.querySelector('[data-test="install-download"]'))
+    document.body.querySelector<HTMLButtonElement>('[data-test="install-download"]')!.click()
+    await waitFor(() => document.body.textContent?.includes('ne correspond pas à l’empreinte publiée') ?? false)
+  })
+
+  it('aucune version publiée pour le système : avertissement', async () => {
+    h.client = api({ agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: PIN }, RELEASES).client
+    const w = await mount(EnrollmentCreateModal, { props: { open: false } })
+    await createToken(w)
+    chooseSystem('rhel-aarch64')
+    await waitFor(() => !!document.body.querySelector('[data-test="install-no-release"]'))
+    expect(document.body.querySelector('[data-test="install-download"]')).toBeNull()
+    // L'enrôlement seul reste proposé, une fois le paquet installé.
+    expect(text('install-command')).toMatch(/^printf /)
   })
 })
 

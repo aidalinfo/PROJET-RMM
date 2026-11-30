@@ -148,6 +148,7 @@ async fn campaign(db: &Database, scope: &OrgScope, machines: Vec<MachineId>) -> 
             version: version.clone(),
             os_family: OsFamily::Windows,
             arch: Arch::X86_64,
+            kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
             file_name: "rmm-agent.exe".into(),
             notes: String::new(),
         },

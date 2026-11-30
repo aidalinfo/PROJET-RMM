@@ -12,7 +12,7 @@ use rmm_protocol::handshake::{Arch, OsFamily};
 use rmm_protocol::update::{UpdateState, UpdateStatus};
 use rmm_server_core::repo::agent_updates::{
     AgentRelease, Campaign, CampaignStatus, CampaignTargets, DEFAULT_DEADLINE_HOURS,
-    NewAgentRelease, NewCampaign, UpdateTargetStatus,
+    NewAgentRelease, NewCampaign, ReleaseKind, UpdateTargetStatus,
 };
 use rmm_server_core::repo::machines::MachineStatus;
 use rmm_server_core::store::StoredFile;
@@ -33,6 +33,7 @@ async fn publish(db: &Database, scope: &OrgScope, version: &str, sha256: [u8; 32
             version: version.to_owned(),
             os_family: OsFamily::Windows,
             arch: Arch::X86_64,
+            kind: ReleaseKind::Binary,
             file_name: "rmm-agent.exe".into(),
             notes: String::new(),
         },
@@ -477,4 +478,143 @@ async fn une_version_retiree_n_est_plus_servie_meme_avec_un_jeton_valable() {
             .await,
         "version retirée",
     );
+}
+
+/// Publie un fichier d'un type donné (ADR 0015 : paquets Linux à côté du binaire nu).
+async fn publish_kind(
+    db: &Database,
+    scope: &OrgScope,
+    version: &str,
+    os_family: OsFamily,
+    kind: ReleaseKind,
+    sha256: [u8; 32],
+) -> Result<AgentRelease, Error> {
+    db.publish_agent_release(
+        scope,
+        NewAgentRelease {
+            version: version.to_owned(),
+            os_family,
+            arch: Arch::X86_64,
+            kind,
+            file_name: format!("rmm-agent.{}", kind.as_str()),
+            notes: String::new(),
+        },
+        StoredFile { sha256, size: 10 },
+    )
+    .await
+}
+
+/// Installeurs (ADR 0015) : un `.deb` et un `.rpm` se publient à côté du binaire de la même version,
+/// système et architecture ; un paquet Linux est refusé pour un autre système ; une version publiée
+/// **seulement** en paquet n'est pas une cible de campagne ; une version retirée n'est plus
+/// téléchargeable.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn les_paquets_linux_cotoient_le_binaire_sans_servir_aux_campagnes() {
+    let db = database().await;
+    let org = random_org();
+    let scope = owner(&org);
+    let group = group(&db, &scope, "Postes").await;
+    let machine = enrolled_machine(&db, &scope, &group, "PC-1")
+        .await
+        .machine
+        .id;
+
+    let version = unique_version("9.5.0-paquets");
+    let binary = publish_kind(
+        &db,
+        &scope,
+        &version,
+        OsFamily::Linux,
+        ReleaseKind::Binary,
+        [0xf1; 32],
+    )
+    .await
+    .expect("binaire");
+    let deb = publish_kind(
+        &db,
+        &scope,
+        &version,
+        OsFamily::Linux,
+        ReleaseKind::Deb,
+        [0xf2; 32],
+    )
+    .await
+    .expect("paquet deb à côté du binaire");
+    publish_kind(
+        &db,
+        &scope,
+        &version,
+        OsFamily::Linux,
+        ReleaseKind::Rpm,
+        [0xf3; 32],
+    )
+    .await
+    .expect("paquet rpm à côté du binaire");
+    assert_eq!(binary.kind, ReleaseKind::Binary);
+    assert_eq!(deb.kind, ReleaseKind::Deb);
+    assert!(
+        matches!(
+            publish_kind(
+                &db,
+                &scope,
+                &version,
+                OsFamily::Linux,
+                ReleaseKind::Deb,
+                [0xf4; 32]
+            )
+            .await,
+            Err(Error::Conflict(_))
+        ),
+        "un seul deb par version, système et architecture"
+    );
+    assert!(
+        matches!(
+            publish_kind(
+                &db,
+                &scope,
+                &version,
+                OsFamily::Windows,
+                ReleaseKind::Deb,
+                [0xf5; 32]
+            )
+            .await,
+            Err(Error::Invalid(_))
+        ),
+        "paquet deb refusé pour Windows"
+    );
+
+    // Lecture d'une version active (téléchargement de l'installeur).
+    let read = db
+        .get_active_agent_release(deb.id)
+        .await
+        .expect("version active");
+    assert_eq!(read, deb);
+
+    // Une version publiée seulement en paquet n'est pas une version de campagne.
+    let only_packages = unique_version("9.5.1-paquets");
+    publish_kind(
+        &db,
+        &scope,
+        &only_packages,
+        OsFamily::Linux,
+        ReleaseKind::Deb,
+        [0xf6; 32],
+    )
+    .await
+    .expect("paquet seul");
+    assert!(
+        matches!(
+            db.create_agent_update_campaign(&scope, campaign_for(&only_packages, machine, None))
+                .await,
+            Err(Error::Invalid(_))
+        ),
+        "campagne refusée : aucun binaire publié pour cette version"
+    );
+
+    // Retirée : introuvable pour le téléchargement.
+    db.retire_agent_release(&scope, deb.id)
+        .await
+        .expect("retrait");
+    assert_not_found(db.get_active_agent_release(deb.id).await, "paquet retiré");
 }

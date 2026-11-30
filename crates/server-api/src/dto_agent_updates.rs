@@ -2,7 +2,8 @@
 //! publiées (catalogue de l'instance), campagnes et état par machine.
 
 use rmm_server_core::repo::agent_updates::{
-    AgentRelease, Campaign, CampaignCounts, CampaignStatus, CampaignTarget, UpdateTargetStatus,
+    AgentRelease, Campaign, CampaignCounts, CampaignStatus, CampaignTarget, ReleaseKind,
+    UpdateTargetStatus,
 };
 use rmm_server_core::store::sha256_hex;
 use serde::{Deserialize, Serialize};
@@ -12,13 +13,48 @@ use uuid::Uuid;
 
 use crate::dto::{ArchDto, OsFamilyDto};
 
-/// Version d'agent publiée pour un système et une architecture.
+/// Type de fichier d'une version publiée (ADR 0015).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ReleaseKindDto {
+    /// Binaire nu (`rmm-agent.exe`, `rmm-agent`) : auto-mise à jour, et installeur sous Windows et
+    /// macOS.
+    #[default]
+    Binary,
+    /// Paquet Debian/Ubuntu (Linux) : installeur seulement.
+    Deb,
+    /// Paquet Rocky/AlmaLinux (Linux) : installeur seulement.
+    Rpm,
+}
+
+impl From<ReleaseKind> for ReleaseKindDto {
+    fn from(kind: ReleaseKind) -> Self {
+        match kind {
+            ReleaseKind::Binary => Self::Binary,
+            ReleaseKind::Deb => Self::Deb,
+            ReleaseKind::Rpm => Self::Rpm,
+        }
+    }
+}
+
+impl From<ReleaseKindDto> for ReleaseKind {
+    fn from(kind: ReleaseKindDto) -> Self {
+        match kind {
+            ReleaseKindDto::Binary => Self::Binary,
+            ReleaseKindDto::Deb => Self::Deb,
+            ReleaseKindDto::Rpm => Self::Rpm,
+        }
+    }
+}
+
+/// Version d'agent publiée pour un système, une architecture et un type de fichier.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct AgentReleaseDto {
     pub id: Uuid,
     pub version: String,
     pub os_family: OsFamilyDto,
     pub arch: ArchDto,
+    pub kind: ReleaseKindDto,
     pub file_name: String,
     /// SHA-256 du binaire, calculé par le serveur (hexadécimal) : l'agent le vérifie avant toute
     /// bascule.
@@ -40,6 +76,7 @@ impl From<AgentRelease> for AgentReleaseDto {
             version: r.version,
             os_family: r.os_family.into(),
             arch: r.arch.into(),
+            kind: r.kind.into(),
             file_name: r.file_name,
             sha256: sha256_hex(&r.sha256),
             size_bytes: r.size,
@@ -71,7 +108,10 @@ pub struct PublishAgentReleaseQuery {
     pub version: String,
     pub os_family: OsFamilyDto,
     pub arch: ArchDto,
-    /// Nom d'origine du fichier (`rmm-agent.exe`, `rmm-agent`).
+    /// Type de fichier : `binary` par défaut ; `deb` et `rpm` pour Linux seulement.
+    #[serde(default)]
+    pub kind: ReleaseKindDto,
+    /// Nom d'origine du fichier (`rmm-agent.exe`, `rmm-agent`, `rmm-agent_<version>-1_amd64.deb`).
     pub file_name: String,
     /// Notes de version (2000 caractères au plus).
     #[serde(default)]

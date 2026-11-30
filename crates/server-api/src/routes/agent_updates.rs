@@ -4,16 +4,28 @@
 //!   les publier et les retirer est réservé à l'**administrateur de l'instance** (rôle global
 //!   `admin` de Better Auth, `403` audité sinon). Le binaire est envoyé en flux ; le serveur en
 //!   calcule taille et SHA-256, que l'agent vérifiera avant toute bascule.
+//! - **Téléchargement d'un installeur** (ADR 0015) : toute version active, pour quiconque peut
+//!   enrôler des machines (`manage_enrollment`) ; audité dans son organisation
+//!   (`agent_release.download`). Pas de lien anonyme : la requête porte le jeton de la console.
 //! - **Campagnes** : par organisation. Les voir : `view_machines` ; les créer et les annuler :
 //!   `manage_machines`. Une campagne d'une autre organisation est introuvable (`404`).
 
+use std::io;
+
 use axum::Json;
-use axum::body::Body;
-use axum::http::StatusCode;
-use futures_util::StreamExt;
+use axum::body::{Body, Bytes};
+use axum::http::header::{
+    CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_TYPE, ETAG, X_CONTENT_TYPE_OPTIONS,
+};
+use axum::http::{HeaderValue, StatusCode};
+use axum::response::Response;
+use futures_util::{Stream, StreamExt};
+use rmm_server_core::AuditEvent;
 use rmm_server_core::repo::agent_updates::{CampaignTargets, NewAgentRelease, NewCampaign};
 use rmm_server_core::store::{StoreError, sha256_hex};
 use rmm_server_core::{AgentReleaseId, GroupId, MachineId, UpdateCampaignId};
+use serde_json::json;
+use tokio::io::AsyncReadExt;
 use uuid::Uuid;
 
 use crate::auth::{ApiJson, ApiPath, ApiQuery, Need, need};
@@ -132,6 +144,7 @@ pub(crate) async fn publish_agent_release(
                 version: query.version,
                 os_family: query.os_family.into(),
                 arch: query.arch.into(),
+                kind: query.kind.into(),
                 file_name: query.file_name,
                 notes: query.notes,
             },
@@ -143,6 +156,127 @@ pub(crate) async fn publish_agent_release(
         return Err(ApiError::internal());
     }
     Ok((StatusCode::CREATED, Json(release.into())))
+}
+
+/// Taille des morceaux lus et envoyés.
+const CHUNK: usize = 64 * 1024;
+
+/// Nom de fichier sûr pour `Content-Disposition` : lettres, chiffres, `.`, `-`, `_`, `+` ; un nom
+/// qui en perdrait tout devient `rmm-agent`.
+fn attachment_name(file_name: &str) -> String {
+    let cleaned: String = file_name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '+') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if cleaned.chars().any(|c| c.is_ascii_alphanumeric()) {
+        cleaned
+    } else {
+        "rmm-agent".to_owned()
+    }
+}
+
+/// Lit `size` octets de `file`, par morceaux. Un fichier plus court que prévu est une erreur (le
+/// téléchargement est coupé, jamais complété par un contenu tronqué).
+fn file_stream(file: tokio::fs::File, size: u64) -> impl Stream<Item = io::Result<Bytes>> {
+    futures_util::stream::try_unfold((file, size), |(mut file, remaining)| async move {
+        if remaining == 0 {
+            return Ok(None);
+        }
+        let want = usize::try_from(remaining).map_or(CHUNK, |r| r.min(CHUNK));
+        let mut buffer = vec![0_u8; want];
+        let read = file.read(&mut buffer).await?;
+        if read == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "fichier du dépôt plus court que prévu",
+            ));
+        }
+        buffer.truncate(read);
+        let left = remaining.saturating_sub(u64::try_from(read).unwrap_or(remaining));
+        Ok(Some((Bytes::from(buffer), (file, left))))
+    })
+}
+
+/// Télécharge le fichier d'une version publiée **active** : l'installeur de l'agent (ADR 0015).
+/// Réservé à qui peut enrôler des machines (`manage_enrollment`), audité dans son organisation
+/// (`agent_release.download`). `404` si la version n'existe pas ou a été retirée. Le corps est le
+/// fichier tel que publié ; son SHA-256 est celui de la liste des versions (et l'`ETag`).
+#[utoipa::path(
+    get,
+    path = "/agent-releases/{id}/file",
+    tag = "agent-updates",
+    params(("id" = Uuid, Path)),
+    responses(
+        (status = 200, content_type = "application/octet-stream", body = AgentReleaseFileBody),
+        (status = 401, body = ErrorBody),
+        (status = 403, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+        (status = 503, body = ErrorBody)
+    )
+)]
+pub(crate) async fn download_agent_release(
+    Need(ctx, _): Need<need::ManageEnrollment>,
+    state: State,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Response, ApiError> {
+    let repository = state.packages().ok_or_else(repository_unavailable)?;
+    let release = state
+        .db()
+        .get_active_agent_release(AgentReleaseId(id))
+        .await?;
+    let path = repository.store.path_of(&release.sha256);
+    let file = tokio::fs::File::open(&path).await.map_err(|error| {
+        tracing::error!(%error, release = %release.id, "binaire d'agent absent du dépôt");
+        ApiError::internal()
+    })?;
+    match file.metadata().await {
+        Ok(meta) if meta.len() == release.size => {}
+        Ok(_) | Err(_) => {
+            tracing::error!(release = %release.id, "binaire d'agent altéré dans le dépôt (taille)");
+            return Err(ApiError::internal());
+        }
+    }
+    let sha256 = sha256_hex(&release.sha256);
+    state
+        .db()
+        .record_audit(
+            &ctx.scope,
+            AuditEvent::new("agent_release.download")
+                .target("agent_release", release.id)
+                .details(json!({
+                    "version": release.version,
+                    "os_family": crate::dto::OsFamilyDto::from(release.os_family),
+                    "arch": crate::dto::ArchDto::from(release.arch),
+                    "kind": release.kind.as_str(),
+                    "file_name": release.file_name,
+                    "sha256": sha256,
+                })),
+        )
+        .await?;
+    let disposition = HeaderValue::from_str(&format!(
+        "attachment; filename=\"{}\"",
+        attachment_name(&release.file_name)
+    ))
+    .map_err(|_| ApiError::internal())?;
+    let etag = HeaderValue::from_str(&format!("\"{sha256}\"")).map_err(|_| ApiError::internal())?;
+    let mut response = Response::new(Body::from_stream(file_stream(file, release.size)));
+    let headers = response.headers_mut();
+    headers.insert(
+        CONTENT_TYPE,
+        HeaderValue::from_static("application/octet-stream"),
+    );
+    headers.insert(CONTENT_DISPOSITION, disposition);
+    headers.insert(CONTENT_LENGTH, HeaderValue::from(release.size));
+    headers.insert(ETAG, etag);
+    headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    Ok(response)
 }
 
 /// Retire une version (administrateur de l'instance, audité : `agent_release.retire`). **Toujours
@@ -305,4 +439,20 @@ pub(crate) async fn cancel_campaign(
         .cancel_agent_update_campaign(&ctx.scope, UpdateCampaignId(id))
         .await?;
     Ok(Json(campaign.into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::attachment_name;
+
+    #[test]
+    fn le_nom_du_fichier_telecharge_est_sur() {
+        assert_eq!(
+            attachment_name("rmm-agent_0.2.0-1_amd64.deb"),
+            "rmm-agent_0.2.0-1_amd64.deb"
+        );
+        assert_eq!(attachment_name("rmm-agent.exe"), "rmm-agent.exe");
+        assert_eq!(attachment_name("a\"b;c.exe"), "a_b_c.exe");
+        assert_eq!(attachment_name("ééé"), "rmm-agent");
+    }
 }

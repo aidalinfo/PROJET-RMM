@@ -11,6 +11,7 @@ import {
   CAMPAIGN_STATUSES,
   createReleasePublisher,
   isValidVersion,
+  kindsFor,
   publishedVersions,
   publishErrorKey,
   publishUrl,
@@ -60,10 +61,13 @@ const release = { version: '0.3.0', os_family: 'windows' as const, arch: 'x86_64
 describe('publication d’une version d’agent', () => {
   it('URL : paramètres de la version en requête, notes rognées, absentes si vides', () => {
     expect(publishUrl('https://c.test/api/v1/', release, 'rmm-agent.exe')).toBe(
-      'https://c.test/api/v1/agent-releases?version=0.3.0&os_family=windows&arch=x86_64&file_name=rmm-agent.exe&notes=Correctifs',
+      'https://c.test/api/v1/agent-releases?version=0.3.0&os_family=windows&arch=x86_64&kind=binary&file_name=rmm-agent.exe&notes=Correctifs',
     )
     expect(publishUrl('https://c.test/api/v1', { ...release, notes: '  ' }, 'a b')).toBe(
-      'https://c.test/api/v1/agent-releases?version=0.3.0&os_family=windows&arch=x86_64&file_name=a+b',
+      'https://c.test/api/v1/agent-releases?version=0.3.0&os_family=windows&arch=x86_64&kind=binary&file_name=a+b',
+    )
+    expect(publishUrl('https://c.test/api/v1', { ...release, os_family: 'linux', kind: 'deb', notes: '' }, 'rmm-agent_0.3.0-1_amd64.deb')).toBe(
+      'https://c.test/api/v1/agent-releases?version=0.3.0&os_family=linux&arch=x86_64&kind=deb&file_name=rmm-agent_0.3.0-1_amd64.deb',
     )
   })
 
@@ -126,14 +130,22 @@ describe('règles d’affichage', () => {
     expect(CAMPAIGN_STATUSES).toContain('expired')
   })
 
-  it('versions publiées distinctes, la plus récente d’abord, retirées exclues', () => {
-    const r = (version: string, published_at: string, retired_at: string | null = null) => ({ version, published_at, retired_at }) as AgentRelease
+  it('versions publiées distinctes, la plus récente d’abord, retirées et paquets seuls exclus', () => {
+    const r = (version: string, published_at: string, retired_at: string | null = null, kind = 'binary') => ({ version, published_at, retired_at, kind }) as AgentRelease
     expect(publishedVersions([
       r('0.2.0', '2026-01-01T00:00:00Z'),
       r('0.3.0', '2026-02-01T00:00:00Z'),
       r('0.3.0', '2026-02-02T00:00:00Z'),
       r('0.4.0', '2026-03-01T00:00:00Z', '2026-03-02T00:00:00Z'),
+      // Un paquet .deb seul n'est pas une version de campagne (ADR 0015).
+      r('0.5.0', '2026-04-01T00:00:00Z', null, 'deb'),
     ])).toEqual(['0.3.0', '0.2.0'])
+  })
+
+  it('paquets deb et rpm : Linux seulement', () => {
+    expect(kindsFor('linux')).toEqual(['binary', 'deb', 'rpm'])
+    expect(kindsFor('windows')).toEqual(['binary'])
+    expect(kindsFor('macos')).toEqual(['binary'])
     expect(shortSha('ab'.repeat(32))).toBe('abababababab…')
   })
 })
@@ -156,6 +168,9 @@ const keys = [
   ...UPDATE_TARGET_STATUSES.map((s) => `agentUpdates.targetStatus.${s}`),
   ...RELEASE_OS.map((o) => `agentUpdates.os.${o}`),
   ...RELEASE_ARCH.map((a) => `agentUpdates.arch.${a}`),
+  ...(['binary', 'deb', 'rpm'] as const).map((k) => `agentUpdates.kind.${k}`),
+  'agentUpdates.releases.kind',
+  'agentUpdates.publish.kindHelp',
   ...[0, 400, 403, 409, 413, 503, 500].map((status) => publishErrorKey({ status })),
   'agentUpdates.form.deadline',
   'agentUpdates.form.deadlineHelp',

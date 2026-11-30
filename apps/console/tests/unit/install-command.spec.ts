@@ -1,7 +1,22 @@
-// Commande d'installation de l'agent : le jeton ne figure jamais dans la commande (S11).
+// Commandes d'installation de l'agent par système : le jeton ne figure jamais dans la commande (S11),
+// il est lu au clavier puis passé sur l'entrée standard ; URL et empreinte viennent du serveur.
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
-import { agentServerUrl, buildInstallCommand } from '../../app/utils/install-command'
+import {
+  agentServerUrl,
+  buildInstallCommand,
+  buildLinuxInstallCommand,
+  buildMacosInstallCommand,
+  buildTargetInstallCommand,
+  buildVerifyCommand,
+  compareVersions,
+  INSTALL_TARGETS,
+  latestFor,
+  type PublishedFile,
+  shQuote,
+} from '../../app/utils/install-command'
 
 const PIN = 'ab'.repeat(32)
 
@@ -44,5 +59,116 @@ describe('buildInstallCommand', () => {
     expect(buildInstallCommand({ agent_url: null, server_cert_fingerprint: PIN }, 'x')).toBeNull()
     expect(buildInstallCommand({ agent_url: 'wss://a.exemple.fr', server_cert_fingerprint: null }, 'x')).toBeNull()
     expect(buildInstallCommand({ agent_url: 'wss://a.exemple.fr', server_cert_fingerprint: "ab'; rm" }, 'x')).toBeNull()
+  })
+})
+
+const INFO = { agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: PIN }
+const URL_ARG = "--server-url 'wss://agents.exemple.fr/agent'"
+const ENROLL = `printf '%s' 'Jeton : ' && IFS= read -rs RMM_TOKEN && echo && printf '%s' "$RMM_TOKEN" | sudo`
+const TAIL = `install ${URL_ARG} --pin '${PIN}' --enrollment-token-file -; unset RMM_TOKEN`
+
+describe('shQuote', () => {
+  it('entoure d’apostrophes et échappe celles du texte', () => {
+    expect(shQuote('abc')).toBe("'abc'")
+    expect(shQuote("Jeton d'enrôlement")).toBe(`'Jeton d'\\''enrôlement'`)
+  })
+})
+
+describe('buildLinuxInstallCommand', () => {
+  it('.deb : apt-get installe le paquet, puis l’agent lit le jeton sur l’entrée standard', () => {
+    expect(buildLinuxInstallCommand(INFO, 'deb', 'rmm-agent_0.2.0-1_amd64.deb', 'Jeton')).toBe(
+      `sudo apt-get install -y ./rmm-agent_0.2.0-1_amd64.deb && ${ENROLL} rmm-agent ${TAIL}`,
+    )
+  })
+
+  it('.rpm : dnf', () => {
+    expect(buildLinuxInstallCommand(INFO, 'rpm', 'rmm-agent-0.2.0-1.x86_64.rpm', 'Jeton')).toBe(
+      `sudo dnf install -y ./rmm-agent-0.2.0-1.x86_64.rpm && ${ENROLL} rmm-agent ${TAIL}`,
+    )
+  })
+
+  it('sans paquet publié : l’enrôlement seul', () => {
+    expect(buildLinuxInstallCommand(INFO, 'deb', null, 'Jeton')).toBe(`${ENROLL} rmm-agent ${TAIL}`)
+  })
+
+  it('refuse un nom de fichier à échapper et l’absence d’URL ou d’empreinte', () => {
+    expect(buildLinuxInstallCommand(INFO, 'deb', 'a b.deb', 'Jeton')).toBeNull()
+    expect(buildLinuxInstallCommand(INFO, 'deb', '$(rm -rf).deb', 'Jeton')).toBeNull()
+    expect(buildLinuxInstallCommand({ agent_url: null, server_cert_fingerprint: PIN }, 'deb', 'a.deb', 'Jeton')).toBeNull()
+  })
+})
+
+describe('buildMacosInstallCommand', () => {
+  it('retire la quarantaine, rend exécutable, puis installe avec le jeton sur l’entrée standard', () => {
+    expect(buildMacosInstallCommand(INFO, 'rmm-agent', 'Jeton')).toBe(
+      `xattr -d com.apple.quarantine ./rmm-agent 2>/dev/null; chmod +x ./rmm-agent && ${ENROLL} ./rmm-agent ${TAIL}`,
+    )
+  })
+})
+
+describe('buildTargetInstallCommand', () => {
+  it.each(INSTALL_TARGETS.map((t) => [t.key, t] as const))('%s : une ligne, jeton jamais en argument', (_, target) => {
+    const name = target.kind === 'deb' ? 'rmm-agent_1.0.0-1_amd64.deb' : target.kind === 'rpm' ? 'rmm-agent-1.0.0-1.x86_64.rpm' : target.defaultFileName
+    const cmd = buildTargetInstallCommand(INFO, target, name, 'Jeton')
+    expect(cmd).not.toBeNull()
+    expect(cmd).not.toContain('\n')
+    expect(cmd).toContain("'wss://agents.exemple.fr/agent'")
+    expect(cmd).toContain(`'${PIN}'`)
+    expect(cmd).toMatch(/--enrollment-token-file -(; unset RMM_TOKEN)?$/)
+    expect(cmd).not.toMatch(/--enrollment-token(?!-file -)/)
+  })
+
+  it('Windows garde la commande PowerShell historique', () => {
+    expect(buildTargetInstallCommand(INFO, INSTALL_TARGETS[0]!, null, 'Jeton')).toBe(buildInstallCommand(INFO, 'Jeton'))
+  })
+})
+
+describe('buildVerifyCommand', () => {
+  it('affiche le SHA-256 avec l’outil du système', () => {
+    expect(buildVerifyCommand('windows', 'rmm-agent.exe')).toBe('(Get-FileHash .\\rmm-agent.exe -Algorithm SHA256).Hash.ToLower()')
+    expect(buildVerifyCommand('linux', 'a.deb')).toBe('sha256sum ./a.deb')
+    expect(buildVerifyCommand('macos', 'rmm-agent')).toBe('shasum -a 256 ./rmm-agent')
+    expect(buildVerifyCommand('linux', 'a;b')).toBeNull()
+  })
+})
+
+describe('dernière version publiée', () => {
+  it('ordre SemVer, pré-versions avant la version finale', () => {
+    expect(compareVersions('0.10.0', '0.9.0')).toBeGreaterThan(0)
+    expect(compareVersions('1.0.0', '1.0.0-rc.2')).toBeGreaterThan(0)
+    expect(compareVersions('1.0.0-rc.10', '1.0.0-rc.2')).toBeGreaterThan(0)
+    expect(compareVersions('1.0.0', '1.0.0')).toBe(0)
+  })
+
+  it('choisit la plus haute version active du bon système, architecture et type', () => {
+    const f = (version: string, extra: Partial<PublishedFile> = {}): PublishedFile => ({
+      id: version, version, os_family: 'linux', arch: 'x86_64', kind: 'deb', file_name: `${version}.deb`, sha256: 'ab', size_bytes: 1, retired_at: null, ...extra,
+    })
+    const debAmd64 = INSTALL_TARGETS.find((t) => t.key === 'debian-amd64')!
+    const releases = [
+      f('0.9.0'),
+      f('0.10.0'),
+      f('0.11.0', { retired_at: '2026-01-01T00:00:00Z' }),
+      f('0.12.0', { kind: 'rpm' }),
+      f('0.13.0', { arch: 'aarch64' }),
+      f('0.14.0', { kind: 'binary' }),
+    ]
+    expect(latestFor(releases, debAmd64)?.version).toBe('0.10.0')
+    expect(latestFor([], debAmd64)).toBeNull()
+  })
+})
+
+describe('libellés des systèmes', () => {
+  it.each(['fr', 'en'])('%s', (code) => {
+    const tree = JSON.parse(readFileSync(new URL(`../../i18n/locales/${code}.json`, import.meta.url), 'utf8'))
+    const install = tree.enrollment.install
+    for (const t of INSTALL_TARGETS) expect(typeof install.targets[t.key]).toBe('string')
+    for (const os of ['windows', 'linux', 'macos']) {
+      expect(typeof install.title[os]).toBe('string')
+      expect(typeof install.help[os]).toBe('string')
+    }
+    for (const reason of ['network', 'forbidden', 'not_found', 'unavailable', 'integrity', 'generic']) {
+      expect(typeof install.download.errors[reason]).toBe('string')
+    }
   })
 })

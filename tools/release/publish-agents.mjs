@@ -1,0 +1,162 @@
+#!/usr/bin/env node
+// Publie les binaires et installeurs d'agents d'une release dans les « Versions publiées » d'une
+// instance (ADR 0015, docs/exploitation/release.md § 2). Lancé par l'ADMINISTRATEUR DE L'INSTANCE sur
+// son poste, après `seve ci download` des artefacts du tag : jamais dans un workflow (aucun secret de
+// production en CI).
+//
+//   RMM_JWT=… node tools/release/publish-agents.mjs --api https://console.exemple.fr/api/v1 \
+//     --windows out/agent-windows --linux out/agent-linux --macos out/agent-macos [--dry-run]
+//
+// Chaque dossier est celui qui contient le `manifest.json` de l'artefact (`dist/` de `seve ci download`).
+// Le jeton de l'API (JWT de la console d'un administrateur de l'instance, `tools/recette/api.sh token`)
+// se lit dans RMM_JWT, JAMAIS en argument (S11 : la ligne de commande est visible de tous les comptes).
+//
+// Ce qui est publié, par version × système × architecture × type :
+//   - Windows : `rmm-agent.exe` x86_64 et aarch64 (binaire = installeur) ;
+//   - Linux : binaire nu (auto-mise à jour), paquets `.deb` et `.rpm`, amd64/x86_64 et arm64/aarch64 ;
+//   - macOS : le binaire UNIVERSEL, publié pour x86_64 et pour aarch64 (même fichier). L'archive
+//     `.tar.gz` et les binaires fins ne sont pas publiés : `rmm-agent install` se copie lui-même.
+// Avant tout envoi : SHA-256 local de chaque fichier = celui du manifeste, une seule version pour tous.
+// Idempotent : un fichier déjà publié avec la même empreinte est sauté ; avec une autre, c'est une erreur
+// (le serveur refuse de remplacer une version publiée : monter la version).
+import { createHash } from 'node:crypto'
+import { createReadStream, openAsBlob, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+export class PublishError extends Error {}
+
+/** Lit `<dir>/manifest.json`. */
+export function readManifest (dir) {
+  try {
+    return JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'))
+  } catch (error) {
+    throw new PublishError(`${dir}/manifest.json illisible : ${error.message}`)
+  }
+}
+
+const ARCHES = new Set(['x86_64', 'aarch64'])
+
+/**
+ * Plan de publication à partir des manifestes `{ windows?, linux?, macos? }` (chacun `{ dir, manifest }`).
+ * Rend `{ version, items: [{ os_family, arch, kind, file_name, path, sha256, size }] }`.
+ */
+export function plan (sources) {
+  const items = []
+  const versions = new Set()
+  const add = (dir, entry, os_family, arch, kind) => {
+    if (!ARCHES.has(arch)) throw new PublishError(`${entry.path} : architecture inconnue ${arch}`)
+    if (!/^[0-9a-f]{64}$/.test(entry.sha256 ?? '')) throw new PublishError(`${entry.path} : SHA-256 absent du manifeste`)
+    items.push({ os_family, arch, kind, file_name: entry.name, path: join(dir, entry.path), sha256: entry.sha256, size: entry.size })
+  }
+  for (const [os, source] of Object.entries(sources)) {
+    if (!source) continue
+    const { dir, manifest } = source
+    if (!manifest?.version || !Array.isArray(manifest.files)) throw new PublishError(`${dir} : manifeste sans version ni fichiers`)
+    versions.add(manifest.version)
+    for (const entry of manifest.files) {
+      if (os === 'windows') {
+        add(dir, entry, 'windows', String(entry.target ?? '').split('-')[0], 'binary')
+      } else if (os === 'linux') {
+        if (!['binary', 'deb', 'rpm'].includes(entry.kind)) continue
+        add(dir, entry, 'linux', entry.arch, entry.kind)
+      } else if (os === 'macos') {
+        if (entry.kind !== 'binary' || entry.arch !== 'universal') continue
+        add(dir, entry, 'macos', 'x86_64', 'binary')
+        add(dir, entry, 'macos', 'aarch64', 'binary')
+      } else {
+        throw new PublishError(`système inconnu : ${os}`)
+      }
+    }
+  }
+  if (versions.size !== 1) throw new PublishError(`une seule version attendue dans les manifestes, trouvé : ${[...versions].join(', ') || 'aucune'}`)
+  if (!items.length) throw new PublishError('rien à publier')
+  return { version: [...versions][0], items }
+}
+
+/** SHA-256 hexadécimal d'un fichier, en flux. */
+export function sha256File (path) {
+  return new Promise((resolve, reject) => {
+    const hash = createHash('sha256')
+    createReadStream(path).on('data', (chunk) => hash.update(chunk)).on('error', reject).on('end', () => resolve(hash.digest('hex')))
+  })
+}
+
+const key = (r) => `${r.version}|${r.os_family}|${r.arch}|${r.kind ?? 'binary'}`
+
+/** Publie le plan ; `log` reçoit une ligne par fichier. Rend `{ published, skipped }`. */
+export async function publish ({ api, token, plan: { version, items }, dryRun = false, fetch: doFetch = fetch, log = console.log }) {
+  for (const item of items) {
+    const actual = await sha256File(item.path)
+    if (actual !== item.sha256) throw new PublishError(`${item.path} : SHA-256 ${actual}, le manifeste annonce ${item.sha256}`)
+  }
+  const base = api.replace(/\/+$/, '')
+  if (dryRun) {
+    for (const item of items) log(`à publier : ${version} ${item.os_family}/${item.arch}/${item.kind} ${item.file_name} ${item.sha256}`)
+    return { published: 0, skipped: 0 }
+  }
+  if (!token) throw new PublishError('RMM_JWT absent : jeton d’API d’un administrateur de l’instance (tools/recette/api.sh token)')
+  const headers = { Authorization: `Bearer ${token}` }
+  const listed = await doFetch(`${base}/agent-releases`, { headers })
+  if (!listed.ok) throw new PublishError(`liste des versions publiées : HTTP ${listed.status}`)
+  const existing = new Map(((await listed.json()).items ?? []).map((r) => [key(r), r]))
+  let published = 0
+  let skipped = 0
+  for (const item of items) {
+    const already = existing.get(key({ version, ...item }))
+    if (already) {
+      if (already.sha256 !== item.sha256) throw new PublishError(`${version} ${item.os_family}/${item.arch}/${item.kind} déjà publiée avec une autre empreinte (${already.sha256}) : monter la version`)
+      log(`déjà publié : ${version} ${item.os_family}/${item.arch}/${item.kind} ${item.file_name}`)
+      skipped++
+      continue
+    }
+    const query = new URLSearchParams({ version, os_family: item.os_family, arch: item.arch, kind: item.kind, file_name: item.file_name })
+    const response = await doFetch(`${base}/agent-releases?${query}`, {
+      method: 'PUT',
+      headers: { ...headers, 'Content-Type': 'application/octet-stream' },
+      body: await openAsBlob(item.path),
+    })
+    if (response.status !== 201) {
+      const text = await response.text()
+      throw new PublishError(`${item.file_name} (${item.os_family}/${item.arch}/${item.kind}) : HTTP ${response.status} ${text}`)
+    }
+    const release = await response.json()
+    if (release.sha256 !== item.sha256) throw new PublishError(`${item.file_name} : le serveur a calculé ${release.sha256}, attendu ${item.sha256}`)
+    log(`publié : ${version} ${item.os_family}/${item.arch}/${item.kind} ${item.file_name}`)
+    published++
+  }
+  return { published, skipped }
+}
+
+function parseArgs (argv) {
+  const options = { dryRun: false }
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    if (arg === '--dry-run') options.dryRun = true
+    else if (['--api', '--windows', '--linux', '--macos'].includes(arg)) {
+      const value = argv[++i]
+      if (!value) throw new PublishError(`${arg} : valeur manquante`)
+      options[arg.slice(2)] = value
+    } else throw new PublishError(`option inconnue : ${arg}`)
+  }
+  if (!options.api) throw new PublishError('--api <https://…/api/v1> requis')
+  if (!options.windows && !options.linux && !options.macos) throw new PublishError('au moins un de --windows, --linux, --macos')
+  return options
+}
+
+async function main () {
+  try {
+    const options = parseArgs(process.argv.slice(2))
+    const sources = {}
+    for (const os of ['windows', 'linux', 'macos']) {
+      if (options[os]) sources[os] = { dir: options[os], manifest: readManifest(options[os]) }
+    }
+    const result = await publish({ api: options.api, token: process.env.RMM_JWT, plan: plan(sources), dryRun: options.dryRun })
+    if (!options.dryRun) console.log(`${result.published} publié(s), ${result.skipped} déjà présent(s)`)
+  } catch (error) {
+    console.error(error instanceof PublishError ? error.message : error)
+    process.exit(1)
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main()

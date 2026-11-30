@@ -90,6 +90,7 @@ impl Setup {
                 version: version.clone(),
                 os_family: OsFamily::Linux,
                 arch: Arch::X86_64,
+                kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
                 file_name: "rmm-agent".into(),
                 notes: String::new(),
             },

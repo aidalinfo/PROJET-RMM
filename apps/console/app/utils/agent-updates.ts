@@ -12,6 +12,7 @@ export type UpdateTargetStatus = Schemas['UpdateTargetStatusDto']
 export type AgentRelease = Schemas['AgentReleaseDto']
 export type ReleaseOs = Schemas['OsFamilyDto']
 export type ReleaseArch = Schemas['ArchDto']
+export type ReleaseKind = Schemas['ReleaseKindDto']
 
 export const CAMPAIGN_STATUSES: readonly CampaignStatus[] = ['running', 'stopped', 'completed', 'cancelled', 'expired']
 export const UPDATE_TARGET_STATUSES: readonly UpdateTargetStatus[] = [
@@ -19,6 +20,11 @@ export const UPDATE_TARGET_STATUSES: readonly UpdateTargetStatus[] = [
 ]
 export const RELEASE_OS: readonly ReleaseOs[] = ['windows', 'linux', 'macos']
 export const RELEASE_ARCH: readonly ReleaseArch[] = ['x86_64', 'aarch64']
+
+/** Types de fichier publiables pour un système : le binaire nu partout, les paquets deb et rpm sous Linux (ADR 0015). */
+export function kindsFor(os: ReleaseOs): readonly ReleaseKind[] {
+  return os === 'linux' ? ['binary', 'deb', 'rpm'] : ['binary']
+}
 
 /** Bornes du formulaire (celles du serveur). */
 export const CAMPAIGN_LIMITS = {
@@ -47,11 +53,14 @@ export function targetTone(status: UpdateTargetStatus): 'ok' | 'err' | 'active' 
   return 'neutral'
 }
 
-/** Versions publiées distinctes (non retirées), de la plus récente à la plus ancienne. */
+/**
+ * Versions publiées distinctes (non retirées) qu'une campagne peut viser, de la plus récente à la plus
+ * ancienne : celles qui ont un binaire (un paquet deb ou rpm seul ne sert qu'à l'installation).
+ */
 export function publishedVersions(releases: readonly AgentRelease[]): string[] {
   const seen = new Map<string, string>()
   for (const r of releases) {
-    if (r.retired_at) continue
+    if (r.retired_at || r.kind !== 'binary') continue
     const prev = seen.get(r.version)
     if (!prev || r.published_at > prev) seen.set(r.version, r.published_at)
   }
@@ -65,6 +74,8 @@ export interface ReleaseToPublish {
   version: string
   os_family: ReleaseOs
   arch: ReleaseArch
+  /** `binary` par défaut. */
+  kind?: ReleaseKind
   notes: string
 }
 
@@ -74,6 +85,7 @@ export function publishUrl(baseUrl: string, release: ReleaseToPublish, fileName:
     version: release.version,
     os_family: release.os_family,
     arch: release.arch,
+    kind: release.kind ?? 'binary',
     file_name: fileName,
   })
   if (release.notes.trim()) query.set('notes', release.notes.trim())

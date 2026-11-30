@@ -886,9 +886,46 @@
       "expires": "Valable jusqu’au {date}"
     },
     "install": {
-      "title": "Commande d’installation (PowerShell administrateur)",
+      "system": "Système du poste",
+      "targets": {
+        "windows-x64": "Windows 10/11, Windows Server (x64)",
+        "windows-arm64": "Windows 11 (ARM64)",
+        "debian-amd64": "Debian, Ubuntu (amd64, .deb)",
+        "debian-arm64": "Debian, Ubuntu (arm64, .deb)",
+        "rhel-x86_64": "Rocky, AlmaLinux (x86_64, .rpm)",
+        "rhel-aarch64": "Rocky, AlmaLinux (aarch64, .rpm)",
+        "macos-arm64": "macOS, Apple Silicon",
+        "macos-x64": "macOS, Intel"
+      },
+      "download": {
+        "action": "Télécharger",
+        "pending": "Téléchargement…",
+        "meta": "Version {version} · {size}",
+        "sha256": "Empreinte SHA-256 (vérifiée par la console avant l’enregistrement)",
+        "none": "Aucune version de l’agent n’est publiée pour ce système. L’administrateur de l’instance la publie dans Mises à jour d’agent › Versions publiées.",
+        "loadError": "Impossible de charger les versions publiées de l’agent.",
+        "errors": {
+          "network": "Téléchargement interrompu : vérifiez la connexion et réessayez.",
+          "forbidden": "Votre rôle ne permet pas de télécharger l’agent.",
+          "not_found": "Cette version a été retirée entre-temps : rouvrez la fenêtre.",
+          "unavailable": "Le dépôt des binaires n’est pas configuré sur ce serveur.",
+          "integrity": "Le fichier reçu ne correspond pas à l’empreinte publiée : il n’a pas été enregistré.",
+          "generic": "Téléchargement impossible."
+        }
+      },
+      "title": {
+        "windows": "Commande d’installation (PowerShell administrateur)",
+        "linux": "Commande d’installation (terminal, compte avec sudo)",
+        "macos": "Commande d’installation (Terminal, compte administrateur)"
+      },
       "tokenPrompt": "Jeton d’enrôlement",
-      "help": "Lancez la commande dans le dossier de rmm-agent.exe, puis collez le jeton quand il est demandé. Il passe par l’entrée standard : jamais en argument, ni dans l’historique.",
+      "help": {
+        "windows": "Lancez la commande dans le dossier du fichier téléchargé, puis collez le jeton quand il est demandé. Il passe par l’entrée standard : jamais en argument, ni dans l’historique.",
+        "linux": "Lancez la commande dans le dossier du paquet téléchargé : elle installe le paquet, puis demande le jeton (saisie masquée) et le passe à l’agent par l’entrée standard, jamais en argument.",
+        "linuxNoPackage": "Installez d’abord le paquet de l’agent, puis lancez cette commande : elle demande le jeton (saisie masquée) et le passe à l’agent par l’entrée standard, jamais en argument.",
+        "macos": "Lancez la commande dans le dossier du fichier téléchargé : elle retire l’attribut de quarantaine (agent non signé), puis demande le jeton (saisie masquée) et le passe à l’agent par l’entrée standard. Autorisations à accorder ensuite : voir la documentation de l’agent macOS."
+      },
+      "verify": "Vérifier l’empreinte sur le poste (doit afficher l’empreinte ci-dessus)",
       "missing": "Le serveur n’a pas d’adresse publique du plan agent ou d’empreinte de certificat (RMM_AGENT_PUBLIC_URL) : demandez-les à l’administrateur du serveur avant d’installer un agent."
     }
   },
@@ -1820,12 +1857,18 @@
       "x86_64": "x86_64",
       "aarch64": "aarch64 (ARM64)"
     },
+    "kind": {
+      "binary": "Binaire",
+      "deb": "Paquet .deb",
+      "rpm": "Paquet .rpm"
+    },
     "releases": {
       "title": "Versions d’agent publiées",
       "subtitle": "Catalogue de l’instance : les mêmes binaires pour toutes les organisations. Taille et empreinte SHA-256 vérifiées par l’agent avant toute bascule.",
       "version": "Version",
       "os": "Système",
       "arch": "Architecture",
+      "kind": "Type",
       "size": "Taille",
       "sha256": "SHA-256",
       "published": "Publiée le",
@@ -1854,7 +1897,8 @@
         "unavailable": "Dépôt des binaires non configuré sur ce serveur.",
         "invalid": "Publication refusée : paramètres ou fichier invalides.",
         "generic": "Publication impossible."
-      }
+      },
+      "kindHelp": "Binaire : auto-mise à jour, et installeur Windows et macOS. Paquets .deb et .rpm (Linux) : installeurs proposés dans « Ajouter un appareil », jamais envoyés par une campagne."
     },
     "retire": {
       "action": "Retirer",

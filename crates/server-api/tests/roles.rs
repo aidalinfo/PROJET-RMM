@@ -418,6 +418,13 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
         "/agent-releases",
         Some(ViewMachines),
     ),
+    // ADR 0015 : téléchargement d'un installeur (catalogue de l'instance), pour qui enrôle.
+    (
+        "GET",
+        "/agent-releases/{id}/file",
+        "/agent-releases/{id}/file",
+        Some(ManageEnrollment),
+    ),
     (
         "GET",
         "/agent-update-campaigns",

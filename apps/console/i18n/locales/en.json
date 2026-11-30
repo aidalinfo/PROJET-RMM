@@ -886,9 +886,46 @@
       "expires": "Valid until {date}"
     },
     "install": {
-      "title": "Installation command (administrator PowerShell)",
+      "system": "Device operating system",
+      "targets": {
+        "windows-x64": "Windows 10/11, Windows Server (x64)",
+        "windows-arm64": "Windows 11 (ARM64)",
+        "debian-amd64": "Debian, Ubuntu (amd64, .deb)",
+        "debian-arm64": "Debian, Ubuntu (arm64, .deb)",
+        "rhel-x86_64": "Rocky, AlmaLinux (x86_64, .rpm)",
+        "rhel-aarch64": "Rocky, AlmaLinux (aarch64, .rpm)",
+        "macos-arm64": "macOS, Apple Silicon",
+        "macos-x64": "macOS, Intel"
+      },
+      "download": {
+        "action": "Download",
+        "pending": "Downloading…",
+        "meta": "Version {version} · {size}",
+        "sha256": "SHA-256 fingerprint (checked by the console before saving)",
+        "none": "No agent version is published for this system. The instance administrator publishes it in Agent updates › Published versions.",
+        "loadError": "Could not load the published agent versions.",
+        "errors": {
+          "network": "Download interrupted: check the connection and try again.",
+          "forbidden": "Your role does not allow downloading the agent.",
+          "not_found": "This version has been retired meanwhile: reopen the dialog.",
+          "unavailable": "The binary repository is not configured on this server.",
+          "integrity": "The received file does not match the published fingerprint: it was not saved.",
+          "generic": "Download failed."
+        }
+      },
+      "title": {
+        "windows": "Installation command (administrator PowerShell)",
+        "linux": "Installation command (terminal, account with sudo)",
+        "macos": "Installation command (Terminal, administrator account)"
+      },
       "tokenPrompt": "Enrollment token",
-      "help": "Run the command in the folder of rmm-agent.exe, then paste the token when asked. It goes through standard input: never as an argument, nor in the history.",
+      "help": {
+        "windows": "Run the command in the folder of the downloaded file, then paste the token when asked. It goes through standard input: never as an argument, nor in the history.",
+        "linux": "Run the command in the folder of the downloaded package: it installs the package, then asks for the token (hidden input) and passes it to the agent on standard input, never as an argument.",
+        "linuxNoPackage": "Install the agent package first, then run this command: it asks for the token (hidden input) and passes it to the agent on standard input, never as an argument.",
+        "macos": "Run the command in the folder of the downloaded file: it removes the quarantine attribute (unsigned agent), then asks for the token (hidden input) and passes it to the agent on standard input. Permissions to grant afterwards: see the macOS agent documentation."
+      },
+      "verify": "Check the fingerprint on the device (must print the fingerprint above)",
       "missing": "The server has no public agent address or certificate fingerprint (RMM_AGENT_PUBLIC_URL): ask the server administrator before installing an agent."
     }
   },
@@ -1820,12 +1857,18 @@
       "x86_64": "x86_64",
       "aarch64": "aarch64 (ARM64)"
     },
+    "kind": {
+      "binary": "Binary",
+      "deb": ".deb package",
+      "rpm": ".rpm package"
+    },
     "releases": {
       "title": "Published agent versions",
       "subtitle": "Instance catalogue: the same binaries for every organisation. Size and SHA-256 are checked by the agent before any switch.",
       "version": "Version",
       "os": "System",
       "arch": "Architecture",
+      "kind": "Type",
       "size": "Size",
       "sha256": "SHA-256",
       "published": "Published",
@@ -1854,7 +1897,8 @@
         "unavailable": "Binary repository not configured on this server.",
         "invalid": "Publication refused: invalid parameters or file.",
         "generic": "Publication failed."
-      }
+      },
+      "kindHelp": "Binary: auto-update, and the Windows and macOS installer. .deb and .rpm packages (Linux): installers offered in “Add a device”, never sent by a campaign."
     },
     "retire": {
       "action": "Retire",

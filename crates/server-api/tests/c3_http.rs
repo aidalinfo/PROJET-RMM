@@ -1278,6 +1278,7 @@ async fn agent_update_campaign_of_b(
                 version: version.clone(),
                 os_family: OsFamily::Windows,
                 arch: Arch::X86_64,
+                kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
                 file_name: "rmm-agent.exe".into(),
                 notes: String::new(),
             },
@@ -1344,6 +1345,16 @@ async fn agent_update_routes(
         )
         .await
         .expect(StatusCode::FORBIDDEN);
+    // Téléchargement d'un installeur (ADR 0015) : le catalogue est celui de l'instance, sans
+    // organisation ; une version inconnue est introuvable, sans rien citer de B.
+    probe
+        .not_found(
+            Method::GET,
+            "/agent-releases/{id}/file",
+            &format!("/agent-releases/{}/file", uuid::Uuid::new_v4()),
+            None,
+        )
+        .await;
     // Journal de l'instance (actions de compte, hors organisation) : réservé à l'administrateur
     // de l'instance, 403 pour le propriétaire de A.
     probe

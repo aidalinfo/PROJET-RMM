@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // « Ajouter un appareil » (maquette §3.5, écart E20 ; CDC S5, lot 7) : création d'un jeton
 // d'enrôlement à durée et nombre d'usages limités, rattaché à un groupe. Le secret n'est rendu
-// qu'une fois par l'API : il est affiché une seule fois ici, avec la commande d'installation Windows,
-// et oublié à la fermeture de la boîte (jamais dans l'URL, un toast ou un état partagé).
+// qu'une fois par l'API : il est affiché une seule fois ici, avec le téléchargement de l'agent et la
+// commande d'installation du système choisi (AgentInstallPanel, ADR 0015), et oublié à la fermeture
+// de la boîte (jamais dans l'URL, un toast ou un état partagé).
 import { useMachineGroups } from '~/composables/useMachineGroups'
 import { apiErrorKey } from '~/utils/api-errors'
-import { buildInstallCommand } from '~/utils/install-command'
+import type { InstallInfo } from '~/utils/install-command'
 import { formatDateTime } from '~/utils/parc-format'
 
 const open = defineModel<boolean>('open', { default: false })
@@ -33,9 +34,9 @@ const error = ref<string | null>(null)
 
 // Résultat de la création : vit seulement le temps de la boîte.
 const secret = ref<string | null>(null)
-const command = ref<string | null>(null)
+const install = ref<InstallInfo | null>(null)
 const expiresAt = ref<string | null>(null)
-const copied = ref<'secret' | 'command' | null>(null)
+const copied = ref(false)
 
 function reset() {
   label.value = ''
@@ -44,9 +45,9 @@ function reset() {
   maxUses.value = 1
   error.value = null
   secret.value = null
-  command.value = null
+  install.value = null
   expiresAt.value = null
-  copied.value = null
+  copied.value = false
 }
 
 watch(open, (v) => {
@@ -72,7 +73,7 @@ async function create() {
     }
     secret.value = data.secret
     expiresAt.value = data.token.expires_at
-    command.value = buildInstallCommand(data.install, t('enrollment.install.tokenPrompt'))
+    install.value = data.install
     emit('created')
   } catch (e) {
     error.value = t(apiErrorKey(e))
@@ -81,14 +82,13 @@ async function create() {
   }
 }
 
-async function copy(kind: 'secret' | 'command') {
-  const text = kind === 'secret' ? secret.value : command.value
-  if (!text) return
+async function copySecret() {
+  if (!secret.value) return
   try {
-    await navigator.clipboard.writeText(text)
-    copied.value = kind
+    await navigator.clipboard.writeText(secret.value)
+    copied.value = true
   } catch {
-    copied.value = null
+    copied.value = false
   }
 }
 </script>
@@ -144,25 +144,10 @@ async function copy(kind: 'secret' | 'command') {
         <span class="rmm-label">{{ $t('enrollment.create.secret') }}</span>
         <div class="flex gap-2">
           <code class="flex-1 min-w-0 px-3 py-2.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-[13px] break-all select-all" data-test="secret">{{ secret }}</code>
-          <button type="button" class="rmm-btn" data-test="copy-secret" @click="copy('secret')"><RmmIcon :name="copied === 'secret' ? 'check' : 'content-copy'" :size="18" />{{ copied === 'secret' ? $t('parc.copied') : $t('parc.copy') }}</button>
+          <button type="button" class="rmm-btn" data-test="copy-secret" @click="copySecret"><RmmIcon :name="copied ? 'check' : 'content-copy'" :size="18" />{{ copied ? $t('parc.copied') : $t('parc.copy') }}</button>
         </div>
       </div>
-      <div class="flex flex-col gap-1.5">
-        <span class="rmm-label">{{ $t('enrollment.install.title') }}</span>
-        <template v-if="command">
-          <div class="relative rounded-(--radius-sm) bg-(--term-bg) text-[oklch(0.92_0.01_260)]">
-            <pre class="m-0 px-3.5 py-3 pr-12 font-mono text-[12.5px] whitespace-pre-wrap break-all" data-test="install-command">{{ command }}</pre>
-            <button type="button" class="absolute top-2 right-2 size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-inherit cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="$t('parc.copy')" data-test="copy-command" @click="copy('command')">
-              <RmmIcon :name="copied === 'command' ? 'check' : 'content-copy'" :size="18" />
-            </button>
-          </div>
-          <span class="text-xs text-(--text-3)">{{ $t('enrollment.install.help') }}</span>
-        </template>
-        <div v-else role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-[13px]" data-test="install-missing">
-          <RmmIcon name="error" :size="18" class="text-(--err)" />
-          <span>{{ $t('enrollment.install.missing') }}</span>
-        </div>
-      </div>
+      <AgentInstallPanel :install="install ?? {}" />
     </template>
   </RmmModal>
 </template>

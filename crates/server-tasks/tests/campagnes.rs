@@ -51,6 +51,7 @@ async fn publish(
             version: version.to_owned(),
             os_family: rmm_protocol::handshake::OsFamily::Windows,
             arch: rmm_protocol::handshake::Arch::X86_64,
+            kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
             file_name: "rmm-agent.exe".into(),
             notes: String::new(),
         },

@@ -88,9 +88,18 @@
             }
           },
           {
+            "name": "kind",
+            "in": "query",
+            "description": "Type de fichier : `binary` par défaut ; `deb` et `rpm` pour Linux seulement.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ReleaseKindDto"
+            }
+          },
+          {
             "name": "file_name",
             "in": "query",
-            "description": "Nom d'origine du fichier (`rmm-agent.exe`, `rmm-agent`).",
+            "description": "Nom d'origine du fichier (`rmm-agent.exe`, `rmm-agent`, `rmm-agent_<version>-1_amd64.deb`).",
             "required": true,
             "schema": {
               "type": "string"
@@ -213,6 +222,78 @@
             }
           },
           "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent-releases/{id}/file": {
+      "get": {
+        "tags": [
+          "agent-updates"
+        ],
+        "summary": "Télécharge le fichier d'une version publiée **active** : l'installeur de l'agent (ADR 0015).\nRéservé à qui peut enrôler des machines (`manage_enrollment`), audité dans son organisation\n(`agent_release.download`). `404` si la version n'existe pas ou a été retirée. Le corps est le\nfichier tel que publié ; son SHA-256 est celui de la liste des versions (et l'`ETag`).",
+        "operationId": "download_agent_release",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentReleaseFileBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
             "description": "",
             "content": {
               "application/json": {
@@ -4945,12 +5026,13 @@
       },
       "AgentReleaseDto": {
         "type": "object",
-        "description": "Version d'agent publiée pour un système et une architecture.",
+        "description": "Version d'agent publiée pour un système, une architecture et un type de fichier.",
         "required": [
           "id",
           "version",
           "os_family",
           "arch",
+          "kind",
           "file_name",
           "sha256",
           "size_bytes",
@@ -4967,6 +5049,9 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReleaseKindDto"
           },
           "notes": {
             "type": "string"
@@ -8309,6 +8394,15 @@
             }
           }
         }
+      },
+      "ReleaseKindDto": {
+        "type": "string",
+        "description": "Type de fichier d'une version publiée (ADR 0015).",
+        "enum": [
+          "binary",
+          "deb",
+          "rpm"
+        ]
       },
       "ResultStatusDto": {
         "type": "string",

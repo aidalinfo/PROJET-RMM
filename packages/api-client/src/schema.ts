@@ -48,6 +48,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent-releases/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Télécharge le fichier d'une version publiée **active** : l'installeur de l'agent (ADR 0015).
+         *     Réservé à qui peut enrôler des machines (`manage_enrollment`), audité dans son organisation
+         *     (`agent_release.download`). `404` si la version n'existe pas ou a été retirée. Le corps est le
+         *     fichier tel que publié ; son SHA-256 est celui de la liste des versions (et l'`ETag`).
+         */
+        get: operations["download_agent_release"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent-update-campaigns": {
         parameters: {
             query?: never;
@@ -1144,12 +1166,13 @@ export interface components {
          * @enum {string}
          */
         AgentCapabilityDto: "inventory" | "command" | "terminal" | "event_log" | "packages" | "windows_update" | "files" | "desktop" | "self_update";
-        /** @description Version d'agent publiée pour un système et une architecture. */
+        /** @description Version d'agent publiée pour un système, une architecture et un type de fichier. */
         AgentReleaseDto: {
             arch: components["schemas"]["ArchDto"];
             file_name: string;
             /** Format: uuid */
             id: string;
+            kind: components["schemas"]["ReleaseKindDto"];
             notes: string;
             os_family: components["schemas"]["OsFamilyDto"];
             /** Format: date-time */
@@ -2272,6 +2295,11 @@ export interface components {
             machine_id: string;
             updates: components["schemas"]["WindowsUpdateDto"][];
         };
+        /**
+         * @description Type de fichier d'une version publiée (ADR 0015).
+         * @enum {string}
+         */
+        ReleaseKindDto: "binary" | "deb" | "rpm";
         /** @enum {string} */
         ResultStatusDto: "pending" | "running" | "completed" | "timed_out" | "cancelled" | "failed" | "offline";
         /** @description Résultat d'une relance. */
@@ -2479,7 +2507,9 @@ export interface operations {
                 version: string;
                 os_family: components["schemas"]["OsFamilyDto"];
                 arch: components["schemas"]["ArchDto"];
-                /** @description Nom d'origine du fichier (`rmm-agent.exe`, `rmm-agent`). */
+                /** @description Type de fichier : `binary` par défaut ; `deb` et `rpm` pour Linux seulement. */
+                kind?: components["schemas"]["ReleaseKindDto"];
+                /** @description Nom d'origine du fichier (`rmm-agent.exe`, `rmm-agent`, `rmm-agent_<version>-1_amd64.deb`). */
                 file_name: string;
                 /** @description Notes de version (2000 caractères au plus). */
                 notes?: string;
@@ -2570,6 +2600,59 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    download_agent_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": components["schemas"]["AgentReleaseFileBody"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
