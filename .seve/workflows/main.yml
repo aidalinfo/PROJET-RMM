@@ -1,0 +1,124 @@
+# Livraison des images serveur au registre Scaleway de l'organisation, pour le cluster Kubernetes
+# (Traefik, PostgreSQL managé). Images pour l'auto-hébergement `docker compose` (artefacts + docker load,
+# sans registre) : voir images.yml. Procédure de release : docs/exploitation/release.md.
+#
+# Modèle maison (mypulse-journal-deplacements/.seve/workflows/main.yml), avec ces écarts :
+#   - deux images, rmm-server et rmm-console ; PAS de rmm-caddy : sur le cluster, l'entrée (TLS, routage)
+#     est faite par Traefik ; Caddy ne sert qu'à l'installation compose (images.yml) ;
+#   - linux/amd64 seulement : les nœuds du cluster sont des Scaleway GP1-XS (x86_64), cf.
+#     infra-k8s-aidalinfo-ecoprod (RIGHT-SIZING-7D-2026-10-02.md, `kubernetes.io/arch: amd64`) ;
+#   - la version vient de apps/console/package.json (source unique, tools/release/version.mjs) ; elle est
+#     revérifiée contre Cargo.toml avant toute publication : le tag ne peut pas mentir sur la version
+#     que rmm-server rapporte ;
+#   - Dockerfiles, build-args et essais de fumée repris d'images.yml.
+#
+# Quand : sur push `main` (branche de livraison : seul ce run reçoit les secrets de livraison), si la
+# version de apps/console/package.json a changé (`bumped`) ; ou à la main (`seve ci dispatch main.yml`,
+# qui publie la version courante). Un tag `v*` poussé n'est pas une branche de livraison (run `untrusted`,
+# sans secret) : il ne publie jamais ici.
+#
+# Ce fichier ne porte AUCUN déclencheur `snapshot:` ni `land:` : il ne remplace ni la gate ni `seve test`.
+name: main
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-images
+  cancel-in-progress: false
+
+jobs:
+  rmm-server:
+    # Rien n'est publié sans bump de version ; `workflow_dispatch` force la publication.
+    if: ${{ seve.event_name == 'workflow_dispatch' || bumped('apps/console/package.json') }}
+    # amd64 + docker : runners capables de construire l'image de la cible du cluster sans émulation.
+    runs-on: [linux, docker, amd64]
+    environment: prod
+    timeout-minutes: 60
+    steps:
+      # Garde-fou de version (même contrôle que la gate), puis le tag.
+      - id: version
+        name: Version
+        run: |
+          node tools/release/version.mjs --check
+          echo "tag=v$(node -p "require('./apps/console/package.json').version")" >> "$SEVE_OUTPUT"
+
+      - id: build
+        name: Construction de rmm-server
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/server/Dockerfile
+          platforms: linux/amd64
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+
+      # Essai de fumée DANS l'image finale (cible `smoke` du Dockerfile).
+      - name: Essai de fumée
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/server/Dockerfile
+          target: smoke
+          platforms: linux/amd64
+
+      # Informatif : le scan ne bloque pas la livraison.
+      - name: Trivy (non bloquant)
+        uses: seve/trivy@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          exit-code: '0'
+
+      # `immutable: true` : un tag déjà publié fait échouer l'étape plutôt que d'écraser une image en
+      # production. C'est voulu — il faut alors monter la version.
+      - name: Publication
+        uses: seve/docker-push@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          to: rg.fr-par.scw.cloud/aidalinfo-prod/rmm-server:${{ steps.version.outputs.tag }}
+          immutable: true
+          registry-username: nologin
+          registry-password: ${{ secrets.SCW_SCRT_TK_PROD }}
+
+  rmm-console:
+    if: ${{ seve.event_name == 'workflow_dispatch' || bumped('apps/console/package.json') }}
+    runs-on: [linux, docker, amd64]
+    environment: prod
+    timeout-minutes: 60
+    steps:
+      - id: version
+        name: Version
+        run: |
+          node tools/release/version.mjs --check
+          echo "tag=v$(node -p "require('./apps/console/package.json').version")" >> "$SEVE_OUTPUT"
+
+      - id: build
+        name: Construction de rmm-console
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/console/Dockerfile
+          platforms: linux/amd64
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+
+      - name: Essai de fumée
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/console/Dockerfile
+          target: smoke
+          platforms: linux/amd64
+
+      - name: Trivy (non bloquant)
+        uses: seve/trivy@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          exit-code: '0'
+
+      - name: Publication
+        uses: seve/docker-push@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          to: rg.fr-par.scw.cloud/aidalinfo-prod/rmm-console:${{ steps.version.outputs.tag }}
+          immutable: true
+          registry-username: nologin
+          registry-password: ${{ secrets.SCW_SCRT_TK_PROD }}

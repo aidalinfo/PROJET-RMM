@@ -1,3 +1,6 @@
+# Images pour l'auto-hébergement compose (artefacts, sans registre). Publication au registre Scaleway pour
+# le cluster Kubernetes (rmm-server, rmm-console, au bump de version sur main) : voir main.yml.
+#
 # Images conteneur de l'instance auto-hébergée (deploy/compose) : rmm-server, rmm-console et rmm-caddy
 # (Caddy + layer4), chacune pour linux/amd64 et linux/arm64 (compilation croisée, sans émulation).
 # Pas de registre pour l'instance : AUCUN secret. Chaque image est publiée en ARTEFACT du run, en archive

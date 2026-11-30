@@ -227,6 +227,21 @@ jobs:
         inputs: ['build/agent-windows/**', 'Cargo.toml', 'Cargo.lock']
         run: sh build/agent-windows/tests/ci.sh
 
+  # Version du produit (docs/exploitation/release.md) : tests de tools/release/version.mjs, puis cohérence
+  # de la version dans tous les fichiers qui la portent (source apps/console/package.json, lue par
+  # `bumped()` de main.yml). Un bump oublié d'un côté est refusé ici, avec la commande à lancer.
+  # `inputs:` borné aux fichiers versionnés : l'unité reste prouvée tant qu'aucun ne change.
+  version:
+    runs-on: [linux]
+    timeout-minutes: 5
+    steps:
+      - name: Script de version (tests)
+        inputs: ['tools/release/**', 'apps/*/package.json', 'packages/*/package.json', 'packages/api-client/openapi.json', 'Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml']
+        run: node --test tools/release/version.test.mjs
+      - name: Version cohérente partout
+        inputs: ['tools/release/**', 'apps/*/package.json', 'packages/*/package.json', 'packages/api-client/openapi.json', 'Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml']
+        run: node tools/release/version.mjs --check
+
   # Scripts de l'installation, à chaque intégration (étaient dans images.yml, qui ne tourne plus qu'à la
   # demande, à la release et la nuit) :
   #   - scripts de la console empaquetés pour l'image (db:migrate, db:seed, CLI d'amorçage) contre un vrai
