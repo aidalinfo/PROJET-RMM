@@ -97,7 +97,8 @@ useHead({ titleTemplate: (title) => (title ? `${title} · ${t('app.name')}` : t(
       <OrgSwitcher />
       <SidebarNav :items="navEntries" />
       <SidebarGroups />
-      <div class="mt-auto flex items-center gap-2.5 pt-3 pb-1 px-2 border-t border-(--side-border)">
+      <div class="mt-auto px-2 font-mono text-[11px] text-(--side-text-2)" data-test="app-version">{{ $t('app.version', { version }) }}</div>
+      <div class="-mt-4 flex items-center gap-2.5 pt-3 pb-1 px-2 border-t border-(--side-border)">
         <div class="size-[34px] flex-none rounded-full bg-(--accent-soft) text-(--accent) grid place-items-center font-semibold text-[13px]">{{ initials(user?.name) }}</div>
         <NuxtLink to="/settings/profile" class="flex-1 min-w-0 flex flex-col leading-[1.25] text-(--side-text) no-underline hover:no-underline" :title="$t('nav.profile')">
           <span class="font-semibold text-[13px] truncate">{{ user?.name }}</span>
@@ -107,7 +108,6 @@ useHead({ titleTemplate: (title) => (title ? `${title} · ${t('app.name')}` : t(
           <RmmIcon name="logout" :size="19" />
         </button>
       </div>
-      <div class="-mt-4 px-2 font-mono text-[11px] text-(--side-text-2)" data-test="app-version">{{ $t('app.version', { version }) }}</div>
     </aside>
 
     <main class="flex-1 min-w-0 flex flex-col">
