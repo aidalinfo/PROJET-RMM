@@ -112,8 +112,12 @@ quel coût pour le produit ?
 - **Protocole** :
   - `OsFamily` et `AgentCapability` n'ont pas de variante de repli (`#[serde(other)]`), à la
     différence de `DisplayFailure` (ADR 0019). Ajouter `Android` **n'est pas un ajout compatible**
-    pour un serveur plus ancien. Il faut d'abord ajouter la variante de repli, livrer le serveur, puis
-    seulement l'agent Android.
+    pour un serveur plus ancien. Il faut donc d'abord livrer un serveur qui tolère un agent plus
+    récent, puis seulement l'agent Android. *Retenu à la réalisation (01/12/2026)* : pas de variante
+    `Unknown` dans `OsFamily`, qui obligerait chaque requête et la base à traiter une famille
+    inconnue. La passerelle **refuse explicitement** (`unsupported_version`) une annonce qu'elle ne
+    sait pas lire, au lieu de couper sans motif ; les **capacités inconnues sont ignorées** à la
+    lecture.
   - Entrées : toucher et glisser se déduisent des événements souris existants. Retour, Accueil et
     Applications récentes n'ont pas de touche équivalente : il faut un contrôle nouveau (ajout
     compatible).

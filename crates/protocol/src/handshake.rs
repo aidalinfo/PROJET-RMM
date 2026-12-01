@@ -115,6 +115,9 @@ pub struct AgentInfo {
     pub arch: Arch,
     pub hostname: String,
     pub os_version: String,
+    /// Les capacités inconnues de cette version (agent plus récent) sont ignorées : le serveur
+    /// n'envoie pas d'ordre pour une fonction qu'il ne connaît pas.
+    #[serde(deserialize_with = "known_capabilities")]
     pub capabilities: Vec<AgentCapability>,
     /// Candidat d'une auto-mise à jour **en période d'essai** (ADR 0007, étape 4) : lancé par
     /// l'ancien agent, pas par le gestionnaire de services. Sa version n'est pas la version
@@ -155,6 +158,27 @@ pub enum AgentCapability {
     Files,
     Desktop,
     SelfUpdate,
+}
+
+/// Lit la liste des capacités en écartant celles que cette version ne connaît pas.
+fn known_capabilities<'de, D>(deserializer: D) -> Result<Vec<AgentCapability>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Entry {
+        Known(AgentCapability),
+        Unknown(serde::de::IgnoredAny),
+    }
+    let entries = Vec::<Entry>::deserialize(deserializer)?;
+    Ok(entries
+        .into_iter()
+        .filter_map(|entry| match entry {
+            Entry::Known(capability) => Some(capability),
+            Entry::Unknown(_) => None,
+        })
+        .collect())
 }
 
 /// Transcription signée par les deux parties : empreinte SHA-256 de tout ce qui a été échangé.
@@ -396,6 +420,37 @@ mod tests {
                 crate::PROTOCOL_VERSION + 1
             ))
         );
+    }
+
+    #[test]
+    fn une_capacite_inconnue_est_ignoree() {
+        let info = serde_json::json!({
+            "agent_version": "9.0.0",
+            "os": "linux",
+            "arch": "x86_64",
+            "hostname": "pc",
+            "os_version": "12",
+            "capabilities": ["inventory", "touch_input", "desktop"],
+        });
+        let info: AgentInfo = serde_json::from_value(info).expect("lecture");
+        assert_eq!(
+            info.capabilities,
+            vec![AgentCapability::Inventory, AgentCapability::Desktop]
+        );
+    }
+
+    #[test]
+    fn une_famille_de_systeme_inconnue_reste_illisible() {
+        // Le serveur refuse alors l'agent explicitement (passerelle) au lieu de l'enregistrer.
+        let info = serde_json::json!({
+            "agent_version": "9.0.0",
+            "os": "android",
+            "arch": "aarch64",
+            "hostname": "tel",
+            "os_version": "15",
+            "capabilities": [],
+        });
+        assert!(serde_json::from_value::<AgentInfo>(info).is_err());
     }
 
     #[test]

@@ -539,7 +539,7 @@ Décision du commanditaire du 01/12/2026 (ADR 0020, option B). Le téléphone es
 **Distribution : APK servi par le serveur du produit**, sans Google Play. La console pousse les mises à jour ; Android demande une confirmation à l'utilisateur pour les installer, au moins la première fois (ADR 0020, « Décision du commanditaire »). Une seule clé de signature, stable pour toute la vie du produit (`RMM_ANDROID_SIGNING_*`).
 
 **Ordre de travail :**
-1. **Protocole, variante de repli** : `OsFamily` et `AgentCapability` acceptent une valeur inconnue. Livrée seule, et déployée sur les serveurs **avant** tout agent Android.
+1. **Protocole, tolérance** : la passerelle refuse explicitement un agent plus récent qu'elle ne sait pas lire, et ignore les capacités inconnues. Livrée seule, et déployée sur les serveurs **avant** tout agent Android.
 2. **Protocole, Android** : famille `android`, capacités mobiles, contrôles tactiles (toucher, glisser, appui long, Retour, Accueil, Récents, texte du champ actif), demande de session avec accord, refus et vue seule.
 3. **Serveur et console** : enrôlement par QR code, fiche d'un téléphone (modèle, version d'Android, batterie, stockage, réseau, correctif de sécurité), visualiseur tactile, signal « demande d'aide », publication de l'APK et suivi des mises à jour par appareil. Chaque table nouvelle entre dans le test C3.
 4. **Note d'étude** `docs/reference/` sur le client Android de RustDesk, avant tout code de l'agent (§4.2).

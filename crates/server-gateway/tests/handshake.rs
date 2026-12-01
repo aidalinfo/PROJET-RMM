@@ -313,6 +313,78 @@ async fn tampered_handshake(gateway: &TestGateway, wrong_certificate: bool) -> S
     }
 }
 
+/// Poignée de main correctement signée, dont l'annonce est retouchée en JSON avant l'envoi : un
+/// agent plus récent que le serveur.
+async fn handshake_with_info(gateway: &TestGateway, info: serde_json::Value) -> ServerAuth {
+    let connector =
+        PinnedConnector::new(gateway.fingerprint, Duration::from_secs(10)).expect("connecteur");
+    let (mut ws, seen) = connector.connect(&gateway.url()).await.expect("connexion");
+    let key = random_signing_key();
+    let agent_nonce = [9u8; 32];
+    let hello = AgentHello {
+        protocol_version: PROTOCOL_VERSION,
+        server_certificate_sha256: seen,
+        agent_nonce,
+    };
+    ws.send(Message::text(codec::encode(&hello).expect("encodage")))
+        .await
+        .expect("envoi");
+    let challenge: ServerChallenge = loop {
+        match ws.next().await.expect("réponse").expect("trame") {
+            Message::Text(text) => break codec::decode(text.as_str()).expect("défi"),
+            _ => continue,
+        }
+    };
+    let public = key.verifying_key().to_bytes();
+    let transcript = Transcript::new(
+        PROTOCOL_VERSION,
+        &seen,
+        &agent_nonce,
+        &challenge.server_nonce,
+        &public,
+    );
+    let auth = AgentAuth {
+        agent_public_key: public,
+        signature: transcript.sign_as_agent(&key),
+        info: agent_info("PC-RECENT"),
+        enrollment_token: None,
+    };
+    let mut frame: serde_json::Value =
+        serde_json::from_str(&codec::encode(&auth).expect("encodage")).expect("trame JSON");
+    frame["msg"]["info"] = info;
+    ws.send(Message::text(frame.to_string()))
+        .await
+        .expect("envoi");
+    loop {
+        match ws.next().await.expect("réponse").expect("trame") {
+            Message::Text(text) => return codec::decode(text.as_str()).expect("réponse"),
+            _ => continue,
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_agent_d_un_systeme_inconnu_est_refuse_explicitement() {
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(dir.path(), None).await;
+    let info = serde_json::json!({
+        "agent_version": "9.0.0",
+        "os": "android",
+        "arch": "aarch64",
+        "hostname": "tel",
+        "os_version": "15",
+        "capabilities": ["inventory"],
+    });
+    assert_eq!(
+        handshake_with_info(&gateway, info).await,
+        ServerAuth::Rejected {
+            reason: RejectReason::UnsupportedVersion
+        }
+    );
+    gateway.stop().await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
 async fn signature_invalide_interception_et_chemin_inconnu_refuses() {

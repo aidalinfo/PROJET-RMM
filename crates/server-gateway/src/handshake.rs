@@ -109,7 +109,16 @@ where
     )
     .await?;
 
-    let auth: AgentAuth = receive(ws).await?;
+    let auth: AgentAuth = match receive(ws).await {
+        // Annonce illisible : le plus souvent un agent plus récent que le serveur (famille de
+        // système ou architecture inconnue). Un refus explicite, plutôt qu'une coupure muette que
+        // l'agent prendrait pour une panne réseau et retenterait sans fin.
+        Err(HandshakeFailure::Codec(CodecError::Json(error))) => {
+            tracing::warn!(peer = %ctx.peer, %error, "annonce de l'agent illisible");
+            return reject(ws, RejectReason::UnsupportedVersion).await;
+        }
+        other => other?,
+    };
     if hello.server_certificate_sha256 != certificate {
         tracing::warn!(
             peer = %ctx.peer,
