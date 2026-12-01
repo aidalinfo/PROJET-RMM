@@ -1,12 +1,12 @@
 # ADR 0020 — Prise en main des smartphones : Android en assistance accompagnée, iOS en vue seule à part
 
-- **Statut** : **proposé — attend la décision du commanditaire** (Aidalinfo / Pulse myIT, CDC §1.1).
-  Cet ADR **rouvre un non-objectif** (N8, CDC §2.2 : « Pas de support mobile (Android/iOS) côté
-  agent ») : rien n'est développé tant que le commanditaire n'a pas tranché, et l'acceptation reste
-  conditionnée au test réel décrit plus bas.
-- **Date** : 2026-11-30
-- **Lot** : aucun lot du CDC. S'il est accepté, il ouvre un lot nouveau, placé **après le bureau
-  distant macOS** (ordre de travail N10 : Windows, Linux, macOS, puis mobile).
+- **Statut** : **accepté** par le commanditaire le 01/12/2026, **option B** (Android seul), avec
+  distribution par **APK servi par le serveur du produit** (voir « Décision du commanditaire »).
+  Cet ADR **rouvre le non-objectif N8** (CDC §2.2) pour Android seulement. Le test réel sur
+  téléphones n'a pas été joué avant l'acceptation : il devient un critère du lot 13.
+- **Date** : 2026-11-30 (proposé), 2026-12-01 (accepté)
+- **Lot** : **lot 13 — Agent Android** (CDC §6.2), placé **après le bureau distant macOS** (ordre de
+  travail N10 : Windows, Linux, macOS, puis mobile).
 - **Liens** : bureau distant Windows (ADR 0006), X11 (ADR 0010), macOS (ADR 0019) ; signature des
   binaires (lot 8, ADR 0017) ; cloisonnement (ADR 0004, test C3).
 
@@ -153,6 +153,28 @@ de distribution.
    (option C) fera l'objet d'une décision distincte, après la mise en service de B.
 3. Une fois l'ADR accepté, et pas avant : modifier le CDC (N8 au §2.2, liste des exclusions,
    historique des modifications) et ouvrir le lot.
+
+## Décision du commanditaire (01/12/2026)
+
+1. **N8 est rouvert pour Android**, en assistance accompagnée (option B). iOS reste hors périmètre ;
+   la vue seule (option C) reste une décision distincte.
+2. **Le téléphone est un agent comme les autres** : il est enrôlé dans une organisation, relié en
+   permanence au relais, et géré depuis la console (fiche, inventaire, prise en main, mises à jour
+   de l'agent). Pas de code de session à saisir : la console sait à quel appareil parler.
+3. **Distribution : APK servi par le serveur du produit**, sans Google Play. Conséquences acceptées :
+   - première installation par fichier : applis inconnues, Play Protect, puis « Allow restricted
+     settings » avant l'accessibilité (relevé sur émulateur, à mesurer sur téléphones réels) ;
+   - **mise à jour poussée par la console**, mais installée par `PackageInstaller` : Android demande
+     une confirmation à l'utilisateur. Si l'agent devient l'installateur de référence après sa
+     première mise à jour, Android 12+ permet peut-être les suivantes sans confirmation
+     (`setRequireUserAction`). Un test réel doit le confirmer ; tant qu'il n'est pas joué, la console
+     affiche une mise à jour « en attente de l'utilisateur » ;
+   - **une seule clé de signature, stable**, pour toute la vie du produit : Android refuse une mise à
+     jour signée par une autre clé. Un APK signé par la clé de débogage ne peut donc pas être mis à
+     jour par un APK de production ; la construction sans secret reste verte, mais l'APK n'est pas
+     publié par le serveur.
+4. Le test réel (points 1 à 4 ci-dessus) devient un **critère d'acceptation du lot 13** : aucun APK
+   n'est publié par le serveur tant qu'il n'est pas joué. Le point 5 (Google Play) est sans objet.
 
 ## Sources (relevées le 30/11/2026)
 

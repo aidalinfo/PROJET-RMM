@@ -78,7 +78,7 @@ Cette section est la plus importante du document pour la maîtrise du projet. To
 | N5 | **Pas d'application de bureau pour le technicien.** La console est une application web. | Cohérence avec la pile maison. Voir §9.1 pour la levée d'ambiguïté sur « un build pour Windows/macOS/Linux ». |
 | N6 | **Pas d'open-core, pas d'édition entreprise, pas de fonction payante.** | Décision du commanditaire : on ne vend que l'hébergement (section 10). |
 | N7 | **Pas de dépendance obligatoire à Pulse myIT.** Le produit doit fonctionner seul. | Un produit libre dont l'installation suppose le SSO d'un éditeur n'est pas réellement auto-hébergeable (section 12). |
-| N8 | **Pas de support mobile (Android/iOS) côté agent.** | Hors du besoin MSP sur parc Windows. |
+| N8 | **Pas de support iOS côté agent.** *Rouvert pour Android le 01/12/2026 (ADR 0020, lot 13).* | iOS n'offre aucune API de contrôle à une application tierce (ADR 0020). Android : décision du commanditaire du 01/12/2026, assistance accompagnée. |
 | N9 | **Pas de moteur de script embarqué dans l'agent en v1.** | MeshCentral embarque un interpréteur JavaScript dans son agent (§4.3, mécanisme 9). C'est puissant et c'est une surface d'attaque majeure sur un processus `SYSTEM`. Nos fonctions sont compilées. À réexaminer après la v1, pas avant. |
 | N10 | **Pas de développement simultané des trois systèmes d'exploitation.** Windows d'abord, Linux ensuite, macOS en dernier. Les trois sont dans le périmètre v1 : c'est un **ordre de travail**, pas une exclusion. | Séquence argumentée en §9.4. |
 
@@ -532,9 +532,31 @@ Plugin Stripe de Better Auth, abonnement **par organisation**. Voir §11.3, et n
 
 **Charge indicative : 2 à 4 semaines-personne.**
 
+### Lot 13 — Agent Android · *livraison séparée, après le lot 10*
+
+Décision du commanditaire du 01/12/2026 (ADR 0020, option B). Le téléphone est **un agent comme les autres** : enrôlé dans une organisation, relié en permanence au relais, géré depuis la console. La prise en main est **accompagnée** : l'utilisateur l'accepte à chaque session (dialogue système `MediaProjection`), et le contrôle passe par un service d'accessibilité. iOS reste hors périmètre (N8).
+
+**Distribution : APK servi par le serveur du produit**, sans Google Play. La console pousse les mises à jour ; Android demande une confirmation à l'utilisateur pour les installer, au moins la première fois (ADR 0020, « Décision du commanditaire »). Une seule clé de signature, stable pour toute la vie du produit (`RMM_ANDROID_SIGNING_*`).
+
+**Ordre de travail :**
+1. **Protocole, variante de repli** : `OsFamily` et `AgentCapability` acceptent une valeur inconnue. Livrée seule, et déployée sur les serveurs **avant** tout agent Android.
+2. **Protocole, Android** : famille `android`, capacités mobiles, contrôles tactiles (toucher, glisser, appui long, Retour, Accueil, Récents, texte du champ actif), demande de session avec accord, refus et vue seule.
+3. **Serveur et console** : enrôlement par QR code, fiche d'un téléphone (modèle, version d'Android, batterie, stockage, réseau, correctif de sécurité), visualiseur tactile, signal « demande d'aide », publication de l'APK et suivi des mises à jour par appareil. Chaque table nouvelle entre dans le test C3.
+4. **Note d'étude** `docs/reference/` sur le client Android de RustDesk, avant tout code de l'agent (§4.2).
+5. **Agent Android** : interface Kotlin, cœur Rust chargé par JNI (`rmm-protocol`), NDK dans l'image de construction.
+
+**Critères d'acceptation :**
+1. Un téléphone enrôlé par QR code apparaît dans la console de son organisation, et dans aucune autre (C3).
+2. Une prise en main demandée depuis la console s'affiche sur le téléphone, même verrouillé ; refusée ou sans réponse, rien n'est capturé.
+3. Toucher, glisser, appui long, Retour, Accueil, Récents et saisie de texte fonctionnent ; en vue seule, toute commande est refusée.
+4. Une nouvelle version publiée par le serveur arrive sur le téléphone ; la console montre l'état de chaque appareil (à jour, en attente de l'utilisateur, en échec).
+5. **Le test réel de l'ADR 0020 est joué** sur un Pixel et un Samsung (parcours d'installation par fichier, injection, mesures sur 15 minutes, verrouillage et appel entrant). Aucun APK n'est publié par le serveur avant.
+
+**Charge indicative : 8 à 16 semaines-personne**, hors la variante de repli du protocole (quelques jours).
+
 ### Hors v1 — *Won't*
 
-Intel AMT / vPro ; fédération inter-serveurs ; système de plugins ; agents mobiles ; ticketing, CMDB, supervision, antivirus managé ; moteur de script embarqué dans l'agent ; application de bureau pour le technicien.
+Intel AMT / vPro ; fédération inter-serveurs ; système de plugins ; agent iOS ; ticketing, CMDB, supervision, antivirus managé ; moteur de script embarqué dans l'agent ; application de bureau pour le technicien.
 
 ## 6.3 Récapitulatif
 
@@ -553,6 +575,7 @@ Intel AMT / vPro ; fédération inter-serveurs ; système de plugins ; agents mo
 | 10 — Agent macOS | Must | 6 – 12 |
 | 11 — Observabilité | Must | 3 – 5 |
 | 12 — Facturation SaaS | Must | 2 – 4 |
+| 13 — Agent Android | *livraison séparée* | *8 – 16* |
 | *Sous-total Windows (jalons 0 à 3), pour mémoire* | | *37 – 74* |
 | **Total engagé dans cette livraison** | | **57 – 113** |
 
@@ -1329,6 +1352,10 @@ grep -ci "externalsignjob" meshcentral-config-schema.json   # 0
 \newpage
 
 # Annexe B — Journal des modifications
+
+## 1er décembre 2026 — N8 rouvert pour Android
+
+**Agent Android (lot 13)**, par décision du commanditaire (ADR 0020, option B) : assistance accompagnée, distribution par APK servi par le serveur du produit, mises à jour poussées par la console. N8 ne vise plus que iOS. Le lot 13 est une livraison séparée, après le lot 10, et sort des totaux comme le lot 8.
 
 ## v0.3 — 26 novembre 2026
 
