@@ -241,7 +241,7 @@ fn refused(detail: impl Into<String>) -> StartFailure {
 fn not_allowed(interface: &str) -> StartFailure {
     refused(format!(
         "KWin n'annonce pas {interface} à l'agent : fichier {DESKTOP_FILE} absent ou pas encore \
-         pris en compte (relancer la session)"
+         pris en compte (sinon, rouvrir la session)"
     ))
 }
 

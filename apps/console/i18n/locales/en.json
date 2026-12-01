@@ -1518,7 +1518,7 @@
       "helper_launch_failed": "Cause: the agent could not start the capture helper under the device user’s account: the rmm-agent binary, or a directory above it, is not accessible to that account. The agent fixes these permissions when it starts: restart the agent service on the device; see Help → Troubleshooting.",
       "screen_recording_denied": "Cause: the “Screen Recording” permission is not granted to the agent on this Mac. On the device: System Settings → Privacy & Security → Screen & System Audio Recording → enable rmm-agent.",
       "accessibility_denied": "Cause: the “Accessibility” permission (keyboard and mouse) is not granted to the agent on this Mac. On the device: System Settings → Privacy & Security → Accessibility → enable rmm-agent.",
-      "compositor_refused": "Cause: the device’s Wayland desktop (GNOME or KDE Plasma) refused access to the screen or to the keyboard and mouse. On KDE Plasma 5.27 to 6.7, the agent’s authorization (rmm-agent package) only applies after the user logs in again; see Help → Troubleshooting.",
+      "compositor_refused": "Cause: the device’s Wayland desktop (GNOME or KDE Plasma) refused access to the screen or to the keyboard and mouse. On KDE Plasma 5.27 to 6.7, check that the agent’s authorization (rmm-agent package) is installed; right after the first installation, logging in again may be needed. See Help → Troubleshooting.",
       "pipewire_unavailable": "Cause: PipeWire, which carries the screen image under Wayland, is missing or unreachable in the user’s session.",
       "session_locked": "Cause: the GNOME session is locked; GNOME forbids screen sharing while it is. The user must unlock their session.",
       "other": "Cause not detailed by this console version."

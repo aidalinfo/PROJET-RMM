@@ -121,10 +121,11 @@ Recette de bout en bout (console, relais, modes de consentement, plusieurs écra
   40 à 51 ; un contrôle d'appelant futur fermerait la voie (veille §4.8 à chaque version de GNOME).
   KDE annonce aller vers le *security context* : une restriction des clients non confinés reste
   possible. Dans les deux cas, le repli serait le portail (consentement une première fois).
-- **KDE Plasma 5.27 à 6.7** : le `.desktop` est lu par KWin via l'index KSycoca, construit à
-  l'ouverture de session ; après la **première** installation de l'agent pendant une session ouverte,
-  la prise en main peut être refusée (`compositor_refused`) jusqu'à la prochaine ouverture de session
-  (dépannage utilisateur). Plasma 6.8 et suivants ne sont pas concernés.
+- **KDE Plasma 5.27 à 6.7** : le `.desktop` est lu par KWin via l'index KSycoca, que la session met
+  à jour quand le fichier apparaît (moins de 30 s en recette sur Plasma 5.27, session ouverte) ; à
+  défaut, une nouvelle ouverture de session le reconstruit (dépannage utilisateur). Sans lui, KWin
+  5.27 refuse bien l'agent (`compositor_refused`, recette). Plasma 6.8 et suivants ne sont pas
+  concernés.
 - Coût CPU : sans DMA-BUF, le compositeur recopie l'image GPU en mémoire à chaque trame ; acceptable
   pour l'assistance (même ordre que `GetImage` sous X11), à mesurer sur machine réelle (lot 4).
 - Pas de prise en main de l'écran de connexion (GDM, SDDM) sous Wayland : `no_interactive_session`,
