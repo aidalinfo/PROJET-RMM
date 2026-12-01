@@ -35,7 +35,14 @@ case "$kind" in
     package=$(ls /dist/packages/rmm-agent-*.x86_64.rpm)
     test_package=$(ls /test-packages/rmm-test-paquet-*.x86_64.rpm)
     # Pas de miroir : dnf ne doit rien télécharger (l'agent lance « dnf install -y <fichier> »).
-    sed -i 's/^enabled=1/enabled=0/' /etc/yum.repos.d/*.repo
+    # Dépôts dans /etc/yum.repos.d (Rocky, AlmaLinux, Fedora 44) ou dans /usr/share/dnf5/repos.d ;
+    # l'image Fedora 45 n'en a aucun dans /etc/yum.repos.d.
+    for repo in /etc/yum.repos.d/*.repo /usr/share/dnf5/repos.d/*.repo; do
+      if [ -f "$repo" ]; then
+        sed -i 's/^enabled=1/enabled=0/' "$repo"
+        echo "dépôt désactivé : $repo"
+      fi
+    done
     pkg_install() { dnf install -y "$1"; }
     pkg_remove() { dnf remove -y rmm-agent; }
     pkg_purge() { dnf remove -y "$1"; }
