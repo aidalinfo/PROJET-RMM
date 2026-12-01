@@ -1364,7 +1364,7 @@
       "terminated": "Vous avez terminé la session.",
       "closedByViewer": "Un autre technicien a terminé la session.",
       "noInteractiveSession": "Aucun utilisateur n’a de session ouverte sur l’appareil : choisissez le contexte SYSTEM ou réessayez quand un utilisateur sera connecté.",
-      "waylandSession": "Session Wayland sur l’appareil : non prise en charge.",
+      "waylandSession": "Session Wayland d’un bureau non pris en charge sur l’appareil (GNOME et KDE Plasma le sont).",
       "displayUnavailable": "L’agent n’a pas pu ouvrir l’affichage de la session.",
       "consentDenied": "L’utilisateur de l’appareil a refusé la session.",
       "consentTimeout": "L’utilisateur de l’appareil n’a pas répondu à la demande de consentement.",
@@ -1397,7 +1397,7 @@
   },
   "desktop": {
     "forbidden": "Votre rôle ne permet pas de prendre la main sur cet appareil.",
-    "unsupportedOs": "Le bureau distant est disponible pour les appareils Windows, Linux (session X11), macOS et Android.",
+    "unsupportedOs": "Le bureau distant est disponible pour les appareils Windows, Linux (session X11, ou Wayland sous GNOME ou KDE Plasma), macOS et Android.",
     "agentLacksDesktop": "L’agent de cet appareil n’annonce pas le bureau distant : mettez-le à jour vers une version qui le prend en charge.",
     "title": "Bureau — {name}",
     "joined": "Session partagée avec un autre technicien",
@@ -1466,8 +1466,8 @@
       "ctrlAltDel": "Ctrl+Alt+Suppr est sans effet sur un Mac : la combinaison n’est pas transmise."
     },
     "linux": {
-      "ctrlAltDel": "Ctrl+Alt+Suppr est sans effet sur un poste Linux (session X11) : la combinaison n’est pas transmise.",
-      "clipboard": "Presse-papiers non disponible sur un poste Linux : il n’est pas encore relayé pour les sessions X11."
+      "ctrlAltDel": "Ctrl+Alt+Suppr est sans effet sur un poste Linux : la combinaison n’est pas transmise.",
+      "clipboard": "Presse-papiers non disponible sur un poste Linux : il n’est pas encore relayé pour les sessions Linux."
     },
     "displayCauses": {
       "display_invalid": "Cause : variable DISPLAY absente ou illisible dans la session de l’utilisateur.",
@@ -1478,6 +1478,9 @@
       "helper_launch_failed": "Cause : l’agent n’a pas pu lancer l’assistant de capture sous le compte de l’utilisateur du poste : le binaire rmm-agent, ou un répertoire au-dessus, ne lui est pas accessible. L’agent corrige ces droits à son démarrage : redémarrez le service de l’agent sur le poste ; voir Aide → Dépannage.",
       "screen_recording_denied": "Cause : l’autorisation « Enregistrement de l’écran » n’est pas accordée à l’agent sur ce Mac. Sur le poste : Réglages Système → Confidentialité et sécurité → Enregistrement de l’écran et de l’audio du système → activer rmm-agent.",
       "accessibility_denied": "Cause : l’autorisation « Accessibilité » (clavier et souris) n’est pas accordée à l’agent sur ce Mac. Sur le poste : Réglages Système → Confidentialité et sécurité → Accessibilité → activer rmm-agent.",
+      "compositor_refused": "Cause : le bureau Wayland du poste (GNOME ou KDE Plasma) a refusé l’accès à l’écran ou au clavier et à la souris. Sous KDE Plasma 5.27 à 6.7, l’autorisation de l’agent (paquet rmm-agent) n’est prise en compte qu’après une nouvelle ouverture de session ; voir Aide → Dépannage.",
+      "pipewire_unavailable": "Cause : PipeWire, qui transmet l’image de l’écran sous Wayland, est absent ou injoignable dans la session de l’utilisateur.",
+      "session_locked": "Cause : la session GNOME est verrouillée ; GNOME interdit le partage de l’écran tant qu’elle l’est. L’utilisateur doit déverrouiller sa session.",
       "other": "Cause non détaillée par cette version de la console."
     },
     "end": {
@@ -1485,12 +1488,12 @@
       "terminated": "Vous avez terminé la session.",
       "closedByViewer": "Un autre technicien a terminé la session.",
       "noInteractiveSession": "Aucun écran à capturer : aucune session console n’est active sur l’appareil.",
-      "waylandSession": "Session Wayland non prise en charge : le bureau distant de l’agent Linux exige une session X11 (par exemple « GNOME sur Xorg » à l’écran de connexion).",
+      "waylandSession": "Session Wayland non prise en charge : sous Wayland, le bureau distant de l’agent Linux fonctionne avec GNOME et KDE Plasma (agent 0.4 ou suivant) ; pour un autre bureau, ou un agent plus ancien, une session X11 est requise (par exemple « GNOME sur Xorg » à l’écran de connexion).",
       "displayUnavailable": "Session graphique inaccessible : l’écran de la session n’a pas pu être ouvert sur l’appareil. Le détail est consigné dans le journal d’audit.",
       "consentDenied": "L’utilisateur de l’appareil a refusé la prise en main.",
       "consentTimeout": "L’utilisateur de l’appareil n’a pas répondu à la demande de consentement.",
       "unsupported": "L’agent de cet appareil ne prend pas en charge le bureau distant.",
-      "unsupportedLinux": "L’agent Linux de cet appareil (version {version}) ne prend pas en charge le bureau distant : mettez-le à jour vers une version qui le propose (session X11 requise).",
+      "unsupportedLinux": "L’agent Linux de cet appareil (version {version}) ne prend pas en charge le bureau distant : mettez-le à jour vers une version qui le propose.",
       "unsupportedMacos": "L’agent macOS de cet appareil (version {version}) ne prend pas en charge le bureau distant : mettez-le à jour vers une version qui le propose.",
       "refused": "L’agent a refusé d’ouvrir le bureau distant.",
       "agentError": "L’agent n’a pas pu démarrer la capture.",

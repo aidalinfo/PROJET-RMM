@@ -199,7 +199,7 @@ describe('fin de session', () => {
 describe('motifs et erreurs', () => {
   it('motifs de fin du relais', () => {
     expect(reasonFromCloseFrame('refusée par l\'agent : consent_denied')).toBe('consentDenied')
-    // Agent Linux : session Wayland refusée (ADR 0009), motif `wayland_session`.
+    // Agent Linux : session Wayland d'un bureau autre que GNOME ou KDE Plasma (ADR 0025), motif `wayland_session`.
     expect(reasonFromCloseFrame('refusée par l\'agent : wayland_session')).toBe('waylandSession')
     // Agent Linux : affichage X11 inaccessible à l'assistant (`display_unavailable`).
     expect(reasonFromCloseFrame('refusée par l\'agent : display_unavailable')).toBe('displayUnavailable')
@@ -221,6 +221,10 @@ describe('motifs et erreurs', () => {
     expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable : helper_exited : DISPLAY=:0')).toBe('helper_exited')
     expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable (helper_launch_failed)')).toBe('helper_launch_failed')
     expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable/unsupported_format')).toBe('unsupported_format')
+    // Agent Linux sous Wayland (ADR 0025) : compositeur qui refuse, PipeWire absent, GNOME verrouillé.
+    expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable (compositor_refused)')).toBe('compositor_refused')
+    expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable (pipewire_unavailable)')).toBe('pipewire_unavailable')
+    expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable (session_locked)')).toBe('session_locked')
     expect(displayCauseFromCloseFrame('refusée par l\'agent : display_unavailable (cause_de_demain)')).toBe('other')
     expect(displayCauseFromCloseFrame('refusée par l\'agent : consent_denied')).toBeNull()
     // La cause `unsupported_format` ne fait pas passer le refus pour un agent sans bureau distant.

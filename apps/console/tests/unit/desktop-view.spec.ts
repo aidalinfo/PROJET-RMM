@@ -426,8 +426,8 @@ describe('DesktopView', () => {
     const clip = w.get('[data-test="send-clipboard"]')
     expect(cad.attributes('aria-disabled')).toBe('true')
     expect(clip.attributes('aria-disabled')).toBe('true')
-    expect(cad.attributes('title')).toBe('Ctrl+Alt+Suppr est sans effet sur un poste Linux (session X11) : la combinaison n’est pas transmise.')
-    expect(clip.attributes('title')).toBe('Presse-papiers non disponible sur un poste Linux : il n’est pas encore relayé pour les sessions X11.')
+    expect(cad.attributes('title')).toBe('Ctrl+Alt+Suppr est sans effet sur un poste Linux : la combinaison n’est pas transmise.')
+    expect(clip.attributes('title')).toBe('Presse-papiers non disponible sur un poste Linux : il n’est pas encore relayé pour les sessions Linux.')
     // Nom accessible inchangé : le bouton reste reconnaissable, l'infobulle explique.
     expect(cad.text()).toBe('Ctrl+Alt+Suppr')
     expect(clip.attributes('aria-label')).toBe('Envoyer le presse-papiers')
@@ -535,10 +535,13 @@ describe('DesktopView', () => {
     expect(win.get('[data-test="desktop-end"]').text()).toContain('L’agent de cet appareil ne prend pas en charge le bureau distant.')
   })
 
-  it('affichage X11 inaccessible : message utile, cause précisée si transmise, repli sinon', async () => {
+  it('affichage X11 ou Wayland inaccessible : message utile, cause précisée si transmise, repli sinon', async () => {
     const linux = { ...machine, os_family: 'linux' }
     const frames: [string, string, string | null][] = [
       ['refusée par l\'agent : display_unavailable (authorization_refused)', 'fr', 'XAUTHORITY'],
+      ['refusée par l\'agent : display_unavailable (session_locked)', 'fr', 'session GNOME est verrouillée'],
+      ['refusée par l\'agent : display_unavailable (compositor_refused)', 'en', 'refused access to the screen'],
+      ['refusée par l\'agent : display_unavailable (pipewire_unavailable)', 'fr', 'PipeWire'],
       ['refusée par l\'agent : display_unavailable (cause_de_demain)', 'en', 'Cause not detailed'],
       ['refusée par l\'agent : display_unavailable', 'fr', null],
     ]

@@ -99,6 +99,10 @@ export const DISPLAY_CAUSES = [
   // Agent macOS : autorisation TCC manquante sur le poste (ADR 0019).
   'screen_recording_denied',
   'accessibility_denied',
+  // Agent Linux, Wayland GNOME / KDE Plasma (ADR 0025).
+  'compositor_refused',
+  'pipewire_unavailable',
+  'session_locked',
 ] as const
 export type DisplayCause = (typeof DISPLAY_CAUSES)[number] | 'other'
 
@@ -120,7 +124,7 @@ export function reasonFromCloseFrame(reason: string): EndReason {
   const r = reason.toLowerCase()
   if (r.includes('no_interactive_session')) return 'noInteractiveSession'
   if (r.includes('wayland_session')) return 'waylandSession'
-  // Agent Linux : l'assistant n'a pas pu ouvrir l'affichage X11 (`ChannelRefusal::DisplayUnavailable`).
+  // Agent Linux : l'assistant n'a pas pu ouvrir l'affichage X11 ou Wayland (`ChannelRefusal::DisplayUnavailable`).
   if (r.includes('display_unavailable')) return 'displayUnavailable'
   if (r.includes('consent_denied')) return 'consentDenied'
   if (r.includes('consent_timeout')) return 'consentTimeout'

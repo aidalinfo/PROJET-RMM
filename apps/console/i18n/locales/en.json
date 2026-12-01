@@ -1364,7 +1364,7 @@
       "terminated": "You ended the session.",
       "closedByViewer": "Another technician ended the session.",
       "noInteractiveSession": "No user is signed in on the device: choose the SYSTEM context or try again once a user is signed in.",
-      "waylandSession": "Wayland session on the device: not supported.",
+      "waylandSession": "Wayland session of an unsupported desktop on the device (GNOME and KDE Plasma are supported).",
       "displayUnavailable": "The agent could not open the session display.",
       "consentDenied": "The device user declined the session.",
       "consentTimeout": "The device user did not answer the consent request.",
@@ -1397,7 +1397,7 @@
   },
   "desktop": {
     "forbidden": "Your role does not allow taking control of this device.",
-    "unsupportedOs": "Remote desktop is available for Windows, Linux (X11 session), macOS and Android devices.",
+    "unsupportedOs": "Remote desktop is available for Windows, Linux (X11 session, or Wayland with GNOME or KDE Plasma), macOS and Android devices.",
     "agentLacksDesktop": "This device’s agent does not announce remote desktop: update it to a version that supports it.",
     "title": "Desktop — {name}",
     "joined": "Session shared with another technician",
@@ -1466,8 +1466,8 @@
       "ctrlAltDel": "Ctrl+Alt+Del has no effect on a Mac: the combination is not sent."
     },
     "linux": {
-      "ctrlAltDel": "Ctrl+Alt+Del has no effect on a Linux device (X11 session): the key combination is not sent.",
-      "clipboard": "Clipboard unavailable on a Linux device: it is not yet relayed for X11 sessions."
+      "ctrlAltDel": "Ctrl+Alt+Del has no effect on a Linux device: the key combination is not sent.",
+      "clipboard": "Clipboard unavailable on a Linux device: it is not yet relayed for Linux sessions."
     },
     "displayCauses": {
       "display_invalid": "Cause: DISPLAY variable missing or unreadable in the user’s session.",
@@ -1478,6 +1478,9 @@
       "helper_launch_failed": "Cause: the agent could not start the capture helper under the device user’s account: the rmm-agent binary, or a directory above it, is not accessible to that account. The agent fixes these permissions when it starts: restart the agent service on the device; see Help → Troubleshooting.",
       "screen_recording_denied": "Cause: the “Screen Recording” permission is not granted to the agent on this Mac. On the device: System Settings → Privacy & Security → Screen & System Audio Recording → enable rmm-agent.",
       "accessibility_denied": "Cause: the “Accessibility” permission (keyboard and mouse) is not granted to the agent on this Mac. On the device: System Settings → Privacy & Security → Accessibility → enable rmm-agent.",
+      "compositor_refused": "Cause: the device’s Wayland desktop (GNOME or KDE Plasma) refused access to the screen or to the keyboard and mouse. On KDE Plasma 5.27 to 6.7, the agent’s authorization (rmm-agent package) only applies after the user logs in again; see Help → Troubleshooting.",
+      "pipewire_unavailable": "Cause: PipeWire, which carries the screen image under Wayland, is missing or unreachable in the user’s session.",
+      "session_locked": "Cause: the GNOME session is locked; GNOME forbids screen sharing while it is. The user must unlock their session.",
       "other": "Cause not detailed by this console version."
     },
     "end": {
@@ -1485,12 +1488,12 @@
       "terminated": "You ended the session.",
       "closedByViewer": "Another technician ended the session.",
       "noInteractiveSession": "Nothing to capture: no console session is active on the device.",
-      "waylandSession": "Wayland session not supported: the Linux agent’s remote desktop requires an X11 session (for example “GNOME on Xorg” at the login screen).",
+      "waylandSession": "Wayland session not supported: under Wayland, the Linux agent’s remote desktop works with GNOME and KDE Plasma (agent 0.4 or later); for another desktop, or an older agent, an X11 session is required (for example “GNOME on Xorg” at the login screen).",
       "displayUnavailable": "Graphical session unreachable: the session display could not be opened on the device. Details are recorded in the audit log.",
       "consentDenied": "The device user declined the remote control session.",
       "consentTimeout": "The device user did not answer the consent request.",
       "unsupported": "This device's agent does not support remote desktop.",
-      "unsupportedLinux": "This device’s Linux agent (version {version}) does not support remote desktop: update it to a version that does (X11 session required).",
+      "unsupportedLinux": "This device’s Linux agent (version {version}) does not support remote desktop: update it to a version that does.",
       "unsupportedMacos": "This device’s macOS agent (version {version}) does not support remote desktop: update it to a version that does.",
       "refused": "The agent refused to open the remote desktop.",
       "agentError": "The agent could not start the capture.",

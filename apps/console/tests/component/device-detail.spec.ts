@@ -148,7 +148,7 @@ describe('Détail d’un appareil', () => {
     expect(remote.attributes('aria-disabled')).toBeUndefined()
     expect(remote.text()).toBe('Prendre la main')
 
-    // Linux (session X11 ; une session Wayland est refusée par l'agent) : onglet et raccourci.
+    // Linux (session X11, ou Wayland GNOME / KDE Plasma ; un autre bureau Wayland est refusé par l'agent) : onglet et raccourci.
     const linux = api()
     linux.routes['GET /machines/{id}'] = () => ok({ ...M, os_family: 'linux' })
     h.client = linux.client
@@ -176,7 +176,7 @@ describe('Détail d’un appareil', () => {
     const remote2 = w2.get('[data-test="remote-control"]')
     expect(remote2.element.tagName).toBe('SPAN')
     expect(remote2.attributes('aria-disabled')).toBe('true')
-    expect(remote2.attributes('title')).toBe('Le bureau distant est disponible pour les appareils Windows, Linux (session X11), macOS et Android.')
+    expect(remote2.attributes('title')).toBe('Le bureau distant est disponible pour les appareils Windows, Linux (session X11, ou Wayland sous GNOME ou KDE Plasma), macOS et Android.')
   })
 
   it('téléphone Android : onglet Bureau et raccourci ; ni terminal, ni fichiers, ni scripts, ni événements', async () => {

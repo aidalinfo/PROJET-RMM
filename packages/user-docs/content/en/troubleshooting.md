@@ -72,3 +72,12 @@ sudo chmod 755 "/Library/Application Support/rmm-agent/bin"
 
 > [!NOTE]
 > This workaround is only for agents 0.2.0 and earlier: it will be removed from this page once every device runs a fixed version. It makes neither the agent configuration nor its identity readable: they stay reserved to root.
+
+## Remote control fails on a Linux device
+
+The console shows the cause of the refusal:
+
+- **Wayland session not supported** (`wayland_session`): under Wayland, remote control works with **GNOME** and **KDE Plasma**, from agent 0.4 on. For another desktop (Sway, Hyprland…), or with an older agent, pick an X11 session at the login screen, or update the agent.
+- **The GNOME session is locked** (`session_locked`): GNOME forbids any screen sharing while the session is locked. The user must unlock it; the agent does not do it for them.
+- **The Wayland desktop refused access** (`compositor_refused`): on KDE Plasma 5.27 to 6.7, the agent is authorized by the file `/usr/share/applications/rmm-agent-desktop.desktop` from the `rmm-agent` package, which takes effect at the **next login**: after the first installation, the user must log out and back in once. Check that the file exists; the agent log (`journalctl -u rmm-agent`) gives the details.
+- **PipeWire is missing or unreachable** (`pipewire_unavailable`): under Wayland, the screen image goes through PipeWire, normally installed with GNOME and KDE Plasma (packages `pipewire` and `libpipewire-0.3`). Check that it runs in the user’s session: `systemctl --user status pipewire` (as the user).

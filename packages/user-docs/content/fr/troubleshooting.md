@@ -72,3 +72,12 @@ sudo chmod 755 "/Library/Application Support/rmm-agent/bin"
 
 > [!NOTE]
 > Ce contournement ne sert qu’aux agents 0.2.0 et antérieurs : il disparaîtra de cette page quand tous les postes auront une version corrigée. Il ne rend lisible ni la configuration ni l’identité de l’agent, qui restent réservées à root.
+
+## Prendre la main échoue sur un poste Linux
+
+La console affiche la cause du refus :
+
+- **Session Wayland non prise en charge** (`wayland_session`) : sous Wayland, la prise en main fonctionne avec **GNOME** et **KDE Plasma**, à partir de l’agent 0.4. Pour un autre bureau (Sway, Hyprland…), ou avec un agent plus ancien, choisissez une session X11 à l’écran de connexion, ou mettez l’agent à jour.
+- **La session GNOME est verrouillée** (`session_locked`) : GNOME interdit tout partage de l’écran tant que la session est verrouillée. L’utilisateur doit la déverrouiller ; l’agent ne le fait pas à sa place.
+- **Le bureau Wayland a refusé l’accès** (`compositor_refused`) : sous KDE Plasma 5.27 à 6.7, l’agent est autorisé par le fichier `/usr/share/applications/rmm-agent-desktop.desktop` du paquet `rmm-agent`, pris en compte à la **prochaine ouverture de session** : après la première installation, l’utilisateur doit fermer puis rouvrir sa session une fois. Vérifiez que ce fichier existe ; le journal de l’agent (`journalctl -u rmm-agent`) donne le détail.
+- **PipeWire est absent ou injoignable** (`pipewire_unavailable`) : sous Wayland, l’image de l’écran passe par PipeWire, normalement installé avec GNOME et KDE Plasma (paquets `pipewire` et `libpipewire-0.3`). Vérifiez que le service tourne dans la session de l’utilisateur : `systemctl --user status pipewire` (sous le compte de l’utilisateur).
