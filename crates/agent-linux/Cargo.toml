@@ -32,6 +32,19 @@ x11rb = { version = "0.13.1", features = ["randr", "xtest"] }
 # Icône des sessions (StatusNotifierItem et dbusmenu sur le bus de session) : Rust pur sur zbus,
 # licence Unlicense ; API bloquante (son propre fil et son moteur tokio). ADR 0023.
 ksni = { version = "0.3.8", features = ["blocking"] }
+# Bureau distant Wayland (ADR 0025). GNOME : D-Bus de Mutter par zbus (Rust pur, déjà tiré par
+# `ksni`), sur un moteur tokio propre à l'assistant.
+zbus = { version = "5.19.0", default-features = false, features = ["tokio"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }
+futures-util = "0.3"
+serde = "1"
+# KDE Plasma : protocoles Wayland de KWin (zkde_screencast, fake_input) et xdg-output, client Wayland
+# en Rust pur (sans libwayland-client), licences MIT.
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
+wayland-protocols-plasma = { version = "0.3", features = ["client"] }
+# Images des écrans : libpipewire chargée à l'exécution (dlopen), jamais liée ; licence ISC.
+libloading = "0.8"
 # `getifaddrs` (interfaces), `statvfs` (disques), `killpg` (groupe de l'installeur), `geteuid`.
 nix = { version = "0.30.1", features = ["fs", "net", "process", "signal", "user"] }
 

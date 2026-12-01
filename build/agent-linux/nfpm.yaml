@@ -31,6 +31,13 @@ contents:
       mode: 0755
       owner: root
       group: root
+  # KDE Plasma sous Wayland (5.27 à 6.7) : autorise l'assistant de bureau auprès de KWin (ADR 0025).
+  - src: build/agent-linux/rmm-agent-desktop.desktop
+    dst: /usr/share/applications/rmm-agent-desktop.desktop
+    file_info:
+      mode: 0644
+      owner: root
+      group: root
   - src: build/agent-linux/rmm-agent.service
     dst: /usr/lib/systemd/system/rmm-agent.service
     file_info:

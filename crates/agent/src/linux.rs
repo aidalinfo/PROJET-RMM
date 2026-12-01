@@ -6,7 +6,7 @@
 //!   (`LoggedOnUser` : `rmm_agent_linux::session`, changement d'identité par [`RunAs`]) ;
 //! - terminal interactif (PTY) : [`crate::pty`] et la jambe agent du relais, dans les deux
 //!   contextes ;
-//! - bureau distant des sessions X11 (Wayland refusé) : [`crate::linux_desktop`] ;
+//! - bureau distant des sessions X11 et Wayland (GNOME, KDE Plasma) : [`crate::linux_desktop`] ;
 //! - paquets `.deb` et `.rpm` (lot 5) : `rmm_agent_linux::package`.
 //!
 //! Les tests de bout en bout du cœur, de la passerelle et du serveur utilisent cette plateforme
@@ -224,7 +224,8 @@ impl Platform for LinuxPlatform {
             AgentCapability::Command,
             AgentCapability::Terminal,
             AgentCapability::Files,
-            // Sessions X11 ; une session Wayland est refusée à l'ouverture (`wayland_session`).
+            // Sessions X11 et Wayland GNOME / KDE Plasma ; une session Wayland d'un autre
+            // compositeur est refusée à l'ouverture (`wayland_session`).
             AgentCapability::Desktop,
         ];
         if self.downloader.is_some() {
@@ -681,7 +682,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn le_bureau_d_une_session_wayland_est_refuse_explicitement() {
+    async fn le_bureau_d_une_session_wayland_d_un_autre_compositeur_est_refuse_explicitement() {
+        // Environnement factice sans `XDG_CURRENT_DESKTOP` : ni GNOME ni KDE Plasma.
         let (dir, paths) = fake_logind(true);
         let session = dir.path().join("systemd/sessions/2");
         let text = std::fs::read_to_string(&session).expect("session");

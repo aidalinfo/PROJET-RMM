@@ -60,6 +60,8 @@ rmm-agent --help | tee /tmp/help.txt
 grep -q 'rmm-agent install' /tmp/help.txt || fail "aide incomplète"
 [ "$(mode_owner /usr/bin/rmm-agent)" = "755 root" ] || fail "/usr/bin/rmm-agent : $(mode_owner /usr/bin/rmm-agent)"
 [ -f /usr/lib/systemd/system/rmm-agent.service ] || fail "unité systemd absente"
+grep -q '^X-KDE-Wayland-Interfaces=.*org_kde_kwin_fake_input' /usr/share/applications/rmm-agent-desktop.desktop \
+  || fail "autorisation KWin absente (rmm-agent-desktop.desktop)"
 [ "$(mode_owner /var/lib/rmm-agent)" = "700 root" ] || fail "/var/lib/rmm-agent : $(mode_owner /var/lib/rmm-agent)"
 [ "$(mode_owner /etc/rmm-agent)" = "700 root" ] || fail "/etc/rmm-agent : $(mode_owner /etc/rmm-agent)"
 
@@ -125,6 +127,7 @@ for leftover in /usr/bin/rmm-agent.new /usr/bin/rmm-agent.previous; do
   [ ! -e "$leftover" ] || fail "$leftover restant après suppression du paquet"
 done
 [ ! -e /usr/lib/systemd/system/rmm-agent.service ] || fail "unité restante"
+[ ! -e /usr/share/applications/rmm-agent-desktop.desktop ] || fail "autorisation KWin restante"
 case "$kind" in
   deb)
     [ -f /var/lib/rmm-agent/agent.key ] || fail "« apt-get remove » ne doit pas supprimer l'identité"

@@ -1,5 +1,6 @@
-//! Assistant de bureau X11 (`rmm-agent desktop-helper`), lancé par le service **sous le compte de
-//! l'utilisateur de la console**, avec l'environnement de sa session.
+//! Assistant de bureau (`rmm-agent desktop-helper`), lancé par le service **sous le compte de
+//! l'utilisateur de la console**, avec l'environnement de sa session : X11 ici, Wayland (GNOME, KDE
+//! Plasma) dans [`super::wayland`].
 //!
 //! Il parle au service par ses entrée et sortie standard (tubes anonymes créés par le service, que
 //! personne d'autre ne tient) : trames préfixées par leur longueur ([`rmm_desktop::framing`]),
@@ -41,13 +42,13 @@ pub fn route(control: &DesktopControl) -> Route {
 
 /// Charge CPU du processus, en pour mille d'un cœur, entre deux appels (`/proc/self/stat`).
 #[derive(Debug)]
-struct CpuMeter {
+pub(super) struct CpuMeter {
     last: Option<(Instant, u64)>,
     ticks_per_second: u64,
 }
 
 impl CpuMeter {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         // SAFETY : `sysconf` n'a pas de précondition.
         let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
         Self {
@@ -56,7 +57,7 @@ impl CpuMeter {
         }
     }
 
-    fn permille(&mut self) -> u32 {
+    pub(super) fn permille(&mut self) -> u32 {
         let Some(ticks) = std::fs::read_to_string("/proc/self/stat")
             .ok()
             .and_then(|stat| cpu_ticks(&stat))
@@ -115,10 +116,21 @@ where
 
 /// Point d'entrée de l'assistant : `controls` (entrée standard), `images` (sortie standard). Rend
 /// la main à la fin de la session (entrée fermée par le service, ou sortie fermée).
+///
+/// Session Wayland (`XDG_SESSION_TYPE`, donné par le service d'après logind) : GNOME ou KDE Plasma
+/// ([`super::wayland`]) ; sinon X11.
 pub fn run_helper(
     controls: impl Read + Send + 'static,
-    images: impl Write + Send + 'static,
+    mut images: impl Write + Send + 'static,
 ) -> Result<(), DesktopError> {
+    if std::env::var("XDG_SESSION_TYPE").as_deref() == Ok("wayland") {
+        let Some(compositor) = super::wayland::compositor(|name| std::env::var(name).ok()) else {
+            let detail = "compositeur Wayland non pris en charge (GNOME et KDE Plasma seulement)";
+            report_failure(&mut images, DisplayFailure::CompositorRefused, detail);
+            return Err(DesktopError::other("bureau Wayland", detail));
+        };
+        return super::wayland::run_helper(compositor, controls, images);
+    }
     run_helper_on(None, controls, images)
 }
 

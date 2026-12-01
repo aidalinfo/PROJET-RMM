@@ -47,7 +47,8 @@ pur dans la mesure du possible ?
    contexte `LoggedOnUser`) :
    - personne, écran de connexion (`CLASS=greeter`), console texte → `no_interactive_session` ;
    - **`TYPE=wayland` → `wayland_session`** (ADR 0009 : non pris en charge, message explicite dans la
-     console) ;
+     console) ; depuis l'ADR 0025, GNOME et KDE Plasma sous Wayland sont pris en charge, seuls les
+     autres compositeurs sont refusés ;
    - `TYPE=x11` → suite. La présence de `DISPLAY` ne suffit jamais (Xwayland).
 2. **Consentement** (modes du groupe, S9 ; mêmes états que sous Windows) : dialogue affiché **sous le
    compte de l'utilisateur** par un outil standard du bureau — `ask` : `zenity --question` (20 s),

@@ -1,25 +1,28 @@
 //! Bureau distant de l'agent Linux, côté service (lot 9 ; décisions :
-//! `docs/adr/0010-bureau-distant-x11.md`, `docs/adr/0009-wayland-agent-linux.md`).
+//! `docs/adr/0010-bureau-distant-x11.md`, `docs/adr/0025-bureau-distant-wayland.md`).
 //!
 //! 1. Session de la console (logind) : personne, écran de connexion ou console texte →
-//!    `no_interactive_session` ; **Wayland → `wayland_session`** (non pris en charge) ; X11 → suite.
+//!    `no_interactive_session` ; X11, ou Wayland de GNOME ou de KDE Plasma → suite ; **Wayland d'un
+//!    autre compositeur → `wayland_session`** (non pris en charge).
 //! 2. Consentement du groupe (`ask`, `notify`, `none`), affiché sous le compte de l'utilisateur
 //!    ([`rmm_agent_linux::desktop::consent`]).
 //! 3. Assistant `rmm-agent desktop-helper` lancé **sous le compte de l'utilisateur**, avec
 //!    l'environnement de sa session ([`RunAs`]) : il capture, encode et injecte. Le service relaie
 //!    ses tubes standard vers la jambe agent du relais ([`crate::desktop_helper`], commun avec
 //!    macOS). La jambe ne s'ouvre qu'après son compte rendu de démarrage : un affichage
-//!    indisponible (`DISPLAY` injoignable, cookie X refusé…) est refusé avec sa cause
+//!    indisponible (`DISPLAY` injoignable, cookie X refusé, compositeur qui refuse, PipeWire
+//!    absent, session GNOME verrouillée…) est refusé avec sa cause
 //!    (`display_unavailable`), au lieu d'une capture qui s'arrête sans motif.
 //! 4. Tant que la session dure, la console est observée : si la session active change (fin de
 //!    session, changement d'utilisateur), le bureau se ferme (`no_interactive_session`).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 
-use rmm_agent_linux::desktop::{HELPER_COMMAND, consent};
+use rmm_agent_linux::desktop::{HELPER_COMMAND, consent, wayland};
 use rmm_agent_linux::session::{self, SessionPaths, SessionType, UserContext};
 use rmm_protocol::messages::ChannelRefusal;
 use rmm_protocol::relay::{DesktopParams, RelayOpen};
@@ -33,11 +36,19 @@ use crate::relay::RelayStats;
 /// Attente d'un programme de notification (il rend la main aussitôt d'ordinaire).
 const NOTIFY_WAIT: Duration = Duration::from_secs(5);
 
-/// La session de la console permet-elle un bureau distant ?
-pub fn desktop_target(kind: &SessionType) -> Result<(), ChannelRefusal> {
+/// La session de la console permet-elle un bureau distant ? `env` : environnement de la session
+/// (compositeur Wayland : `XDG_CURRENT_DESKTOP`…).
+pub fn desktop_target(
+    kind: &SessionType,
+    env: &BTreeMap<String, String>,
+) -> Result<(), ChannelRefusal> {
     match kind {
         SessionType::X11 => Ok(()),
-        SessionType::Wayland => Err(ChannelRefusal::WaylandSession),
+        // GNOME et KDE Plasma ; les autres compositeurs n'ouvrent ni capture ni injection sans
+        // dialogue (ADR 0025).
+        SessionType::Wayland => wayland::compositor(|name| env.get(name).cloned())
+            .map(|_| ())
+            .ok_or(ChannelRefusal::WaylandSession),
         // Console texte, ou type inconnu : pas d'écran X à capturer.
         SessionType::Tty | SessionType::Other(_) => Err(ChannelRefusal::NoInteractiveSession),
     }
@@ -130,7 +141,7 @@ async fn apply_consent(
     }
 }
 
-/// Ouvre un bureau distant X11 : consentement, assistant sous le compte de l'utilisateur, relais.
+/// Ouvre un bureau distant (X11, Wayland GNOME ou KDE) : consentement, assistant sous le compte de l'utilisateur, relais.
 pub async fn open_desktop(
     relay: RelayOpen,
     params: DesktopParams,
@@ -147,7 +158,7 @@ pub async fn open_desktop(
         .map_err(|error| failed("lecture des sessions", error))?
         .map_err(|error| failed("lecture des sessions", error))?
         .ok_or(ChannelRefusal::NoInteractiveSession)?;
-    if let Err(refusal) = desktop_target(&user.session.kind) {
+    if let Err(refusal) = desktop_target(&user.session.kind, &user.env) {
         tracing::info!(%session_id, kind = user.session.kind.as_str(), ?refusal, "bureau distant refusé");
         return Err(refusal);
     }
@@ -160,21 +171,25 @@ pub async fn open_desktop(
         .apply(&mut command)
         .map_err(|error| failed("assistant de bureau", error))?;
     let mut launched = desktop_helper::spawn(command)?;
-    let images =
-        match desktop_helper::await_startup(launched.images, &mut launched.child, HELPER_STARTUP)
-            .await
-        {
-            Ok(images) => images,
-            Err(refusal) => {
-                tracing::warn!(%session_id, ?refusal, "bureau distant X11 : assistant en échec");
-                return Err(refusal);
-            }
-        };
+    let images = match desktop_helper::await_startup(
+        launched.images,
+        &mut launched.child,
+        HELPER_STARTUP,
+    )
+    .await
+    {
+        Ok(images) => images,
+        Err(refusal) => {
+            tracing::warn!(%session_id, kind = user.session.kind.as_str(), ?refusal, "bureau distant : assistant en échec");
+            return Err(refusal);
+        }
+    };
     tracing::info!(
         %session_id,
         user = %user.account.name,
         session = %user.session.id,
-        "bureau distant X11 : assistant lancé"
+        kind = user.session.kind.as_str(),
+        "bureau distant : assistant lancé"
     );
 
     let initial = user.session.id.clone();
@@ -205,19 +220,45 @@ pub fn current_binary() -> PathBuf {
 mod tests {
     use super::*;
 
+    fn env(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+        pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect()
+    }
+
     #[test]
-    fn seule_une_session_x11_ouvre_un_bureau() {
-        assert_eq!(desktop_target(&SessionType::X11), Ok(()));
+    fn x11_et_wayland_gnome_ou_kde_ouvrent_un_bureau() {
+        let none = BTreeMap::new();
+        assert_eq!(desktop_target(&SessionType::X11, &none), Ok(()));
+        for desktop in ["GNOME", "ubuntu:GNOME", "KDE"] {
+            assert_eq!(
+                desktop_target(
+                    &SessionType::Wayland,
+                    &env(&[("XDG_CURRENT_DESKTOP", desktop)])
+                ),
+                Ok(()),
+                "{desktop}"
+            );
+        }
+        // Autre compositeur, ou compositeur inconnu : refus explicite.
         assert_eq!(
-            desktop_target(&SessionType::Wayland),
+            desktop_target(
+                &SessionType::Wayland,
+                &env(&[("XDG_CURRENT_DESKTOP", "sway")])
+            ),
             Err(ChannelRefusal::WaylandSession)
         );
         assert_eq!(
-            desktop_target(&SessionType::Tty),
+            desktop_target(&SessionType::Wayland, &none),
+            Err(ChannelRefusal::WaylandSession)
+        );
+        assert_eq!(
+            desktop_target(&SessionType::Tty, &none),
             Err(ChannelRefusal::NoInteractiveSession)
         );
         assert_eq!(
-            desktop_target(&SessionType::Other("mir".into())),
+            desktop_target(&SessionType::Other("mir".into()), &none),
             Err(ChannelRefusal::NoInteractiveSession)
         );
     }

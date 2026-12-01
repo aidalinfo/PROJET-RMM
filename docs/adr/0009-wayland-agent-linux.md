@@ -1,7 +1,9 @@
 # ADR 0009 — Bureau distant Linux : Wayland non supporté en v1, session X11 requise
 
-- **Statut** : accepté (décision documentaire ; aucun test réel de compositeur possible en CI, voir
-  « Test réel »)
+- **Statut** : **remplacé** par l'[ADR 0025](0025-bureau-distant-wayland.md) (2026-12-01 : GNOME et
+  KDE Plasma pris en charge sous Wayland, sans dialogue, par les interfaces de Mutter et de KWin ;
+  les autres compositeurs restent refusés). Décision d'origine : accepté (décision documentaire ;
+  aucun test réel de compositeur possible en CI, voir « Test réel »)
 - **Date** : 2026-11-27
 - **Exigences** : CDC lot 9 (« le support Wayland fait l'objet d'une décision explicite, dite
   publiquement »), §4.5 réserve 2, §9.3 point 3, §9.4 ; risque R3 (§13 : « décider publiquement », annoncer « bureau distant Linux (X11) »).

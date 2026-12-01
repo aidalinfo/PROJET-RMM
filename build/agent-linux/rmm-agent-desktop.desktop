@@ -1,0 +1,12 @@
+# Autorisation de l'agent auprès de KWin (KDE Plasma 5.27 à 6.7, sessions Wayland) : KWin n'annonce
+# ses protocoles privilégiés qu'à un exécutable déclaré ici (chemin comparé au premier mot d'Exec=,
+# clé X-KDE-Wayland-Interfaces). Assistant de bureau distant, jamais lancé par l'utilisateur
+# (NoDisplay). Plasma 6.8 et suivants ne le lisent plus. ADR 0025.
+[Desktop Entry]
+Type=Application
+Name=RMM agent remote desktop helper
+Name[fr]=Assistant de prise en main de l'agent RMM
+Exec=/usr/bin/rmm-agent desktop-helper
+NoDisplay=true
+Terminal=false
+X-KDE-Wayland-Interfaces=zkde_screencast_unstable_v1,org_kde_kwin_fake_input
