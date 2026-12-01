@@ -26,7 +26,7 @@ use rmm_desktop::DesktopError;
 use rmm_desktop::geometry::CaptureArea;
 use rmm_desktop::helper::{Injector, report, report_failure};
 use rmm_desktop::jpeg::JpegTiles;
-use rmm_desktop::pipeline::{FrameEncoder, Pipeline};
+use rmm_desktop::pipeline::{FrameEncoder, Pipeline, ScreenSource};
 use rmm_protocol::desktop::{DesktopControl, HelperStartup};
 use rmm_protocol::messages::DisplayFailure;
 
@@ -42,13 +42,13 @@ pub fn route(control: &DesktopControl) -> Route {
 
 /// Charge CPU du processus, en pour mille d'un cœur, entre deux appels (`/proc/self/stat`).
 #[derive(Debug)]
-pub(super) struct CpuMeter {
+struct CpuMeter {
     last: Option<(Instant, u64)>,
     ticks_per_second: u64,
 }
 
 impl CpuMeter {
-    pub(super) fn new() -> Self {
+    fn new() -> Self {
         // SAFETY : `sysconf` n'a pas de précondition.
         let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
         Self {
@@ -57,7 +57,7 @@ impl CpuMeter {
         }
     }
 
-    pub(super) fn permille(&mut self) -> u32 {
+    fn permille(&mut self) -> u32 {
         let Some(ticks) = std::fs::read_to_string("/proc/self/stat")
             .ok()
             .and_then(|stat| cpu_ticks(&stat))
@@ -154,14 +154,31 @@ pub fn run_helper_on(
         tracing::warn!("extension XTEST absente : l'écran est visible, sans clavier ni souris");
     }
     tracing::info!("assistant de bureau X11 connecté au serveur X");
+    let inject = move |actions: &[InputAction]| input_display.inject(actions);
+    start(
+        Box::new(X11Source::new(capture_display)),
+        controls,
+        images,
+        inject,
+    )
+}
 
+/// Monte la chaîne de capture sur `source` (tuiles JPEG : pas d'encodeur H.264 en Rust pur), rend
+/// compte du démarrage (`ready`) puis fait vivre la session ([`serve`]). Commun à X11 et Wayland.
+pub(super) fn start<I>(
+    source: Box<dyn ScreenSource>,
+    controls: impl Read + Send + 'static,
+    mut images: impl Write + Send + 'static,
+    inject: I,
+) -> Result<(), DesktopError>
+where
+    I: FnMut(&[InputAction]) -> Result<(), DesktopError> + Send + 'static,
+{
     let input_seq = Arc::new(AtomicU32::new(0));
-
-    // Capture et encodage (tuiles JPEG : pas d'encodeur H.264 en Rust pur).
     let encoders: Vec<Box<dyn FrameEncoder>> = vec![Box::new(JpegTiles::new())];
     let mut cpu = CpuMeter::new();
     let pipeline = Pipeline::new(
-        Box::new(X11Source::new(capture_display)),
+        source,
         encoders,
         Box::new(move || cpu.permille()),
         Arc::clone(&input_seq),
@@ -175,8 +192,6 @@ pub fn run_helper_on(
         }
     };
     report(&mut images, &HelperStartup::Ready)?;
-
-    let inject = move |actions: &[InputAction]| input_display.inject(actions);
     serve(pipeline, input_seq, controls, images, inject)
 }
 

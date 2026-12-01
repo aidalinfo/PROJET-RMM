@@ -128,9 +128,12 @@ Recette de bout en bout (console, relais, modes de consentement, plusieurs écra
 - Presse-papiers non relayé (Mutter `SelectionRead`/`SelectionWrite` le permettrait : suite possible).
 - Écrans branchés ou retirés pendant une session : non suivis (écrans fixés à l'ouverture) ; un écran
   dont le flux s'arrête termine la session.
-- Plusieurs écrans d'échelles différentes : la position du pointeur est convertie écran par écran
-  (taille de l'image → taille logique) ; l'assemblage « tous les écrans » place chaque image à sa
-  position logique, exact à l'échelle 1.
+- Plusieurs écrans d'échelles différentes : l'assemblage « tous les écrans » place chaque image à sa
+  position logique multipliée par la plus grande échelle, sans recouvrement (un écran d'échelle plus
+  petite laisse une marge noire). Le pointeur part en pixels du flux vers Mutter (qui applique
+  l'échelle), en position logique vers KWin (conversion par écran).
+- Cadence demandée au compositeur : 30 images/s au plus ; les entrées GNOME partent sans attendre
+  la réponse de Mutter (comme gnome-remote-desktop).
 
 ## Vérification en CI (`seve test`, sans compositeur)
 

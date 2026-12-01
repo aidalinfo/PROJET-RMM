@@ -261,12 +261,12 @@ impl Seat for KwinSeat {
         self.flush("keyboard_key")
     }
 
-    fn motion(&self, output: usize, x: f64, y: f64) -> Result<(), DesktopError> {
+    fn motion(&self, output: usize, x: f64, y: f64, size: (u32, u32)) -> Result<(), DesktopError> {
         let Some(rect) = self.logical.get(output) else {
             return Ok(());
         };
-        self.input
-            .pointer_motion_absolute(f64::from(rect.x) + x, f64::from(rect.y) + y);
+        let (x, y) = to_logical(rect, x, y, size);
+        self.input.pointer_motion_absolute(x, y);
         self.flush("pointer_motion_absolute")
     }
 
@@ -283,6 +283,19 @@ impl Seat for KwinSeat {
         );
         self.flush("axis")
     }
+}
+
+/// Position `(x, y)` en pixels de l'image d'un écran (`size` pixels) → position dans la disposition
+/// logique de KWin (`rect` : place logique de l'écran ; images plus grandes que leur place à une
+/// échelle supérieure à 1).
+pub fn to_logical(rect: &Rect, x: f64, y: f64, size: (u32, u32)) -> (f64, f64) {
+    let axis = |pos: f64, origin: i32, logical: u32, pixels: u32| -> f64 {
+        f64::from(origin) + pos * f64::from(logical) / f64::from(pixels.max(1))
+    };
+    (
+        axis(x, rect.x, rect.width, size.0),
+        axis(y, rect.y, rect.height, size.1),
+    )
 }
 
 /// Ouvre la session KDE de l'assistant : un flux par écran, entrées par `fake_input`.
@@ -447,6 +460,19 @@ mod tests {
         output.logical_size = Some((1706, 960));
         assert_eq!(output.logical(), Some(Rect::new(1920, 10, 1706, 960)));
         assert_eq!(OutputState::default().logical(), None);
+    }
+
+    #[test]
+    fn une_position_de_l_image_devient_une_position_logique_de_kwin() {
+        // Écran à l'échelle 2 placé à droite d'un autre : 2560×1440 pixels, 1280×720 logiques.
+        let rect = Rect::new(1920, 0, 1280, 720);
+        assert_eq!(
+            to_logical(&rect, 1000.0, 400.0, (2560, 1440)),
+            (2420.0, 200.0)
+        );
+        // Échelle 1 : simple décalage.
+        let rect = Rect::new(0, 0, 800, 600);
+        assert_eq!(to_logical(&rect, 10.0, 20.0, (800, 600)), (10.0, 20.0));
     }
 
     #[test]

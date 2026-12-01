@@ -17,27 +17,25 @@
 //! positions du bureau → position dans un écran).
 
 use std::io::{Read, Write};
-use std::sync::Arc;
-use std::sync::atomic::AtomicU32;
 use std::time::{Duration, Instant};
 
 use rmm_desktop::DesktopError;
 use rmm_desktop::geometry::{CaptureArea, Rect, Screen, number_screens};
-use rmm_desktop::helper::{report, report_failure};
-use rmm_desktop::jpeg::JpegTiles;
-use rmm_desktop::pipeline::{Captured, FrameEncoder, Pipeline, ScreenSource};
+use rmm_desktop::helper::report_failure;
+use rmm_desktop::pipeline::{Captured, ScreenSource};
 use rmm_desktop::pixels::Frame;
-use rmm_protocol::desktop::{DesktopKind, HelperStartup};
+use rmm_protocol::desktop::DesktopKind;
 use rmm_protocol::messages::DisplayFailure;
 
 use super::input::InputAction;
 use super::keymap::X_KEYCODE_OFFSET;
 use super::pipewire::{Stream, StreamError};
 
-/// Attente de la première image de chaque écran.
-const FIRST_IMAGE: Duration = Duration::from_secs(5);
-/// Attente de l'ouverture de la session du compositeur.
-const COMPOSITOR_START: Duration = Duration::from_secs(10);
+/// Attente de la première image de tous les écrans (flux connectés ensemble).
+const FIRST_IMAGE: Duration = Duration::from_secs(6);
+/// Attente de l'ouverture de la session du compositeur. Avec [`FIRST_IMAGE`], sous le délai de
+/// démarrage de l'assistant fixé par le service (20 s).
+const COMPOSITOR_START: Duration = Duration::from_secs(8);
 
 /// Compositeur Wayland pris en charge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,13 +55,19 @@ impl Compositor {
     }
 }
 
-/// Compositeur d'une session, d'après son environnement : `XDG_CURRENT_DESKTOP` (liste séparée
-/// par `:`, `ubuntu:GNOME`, `KDE`…), sinon `XDG_SESSION_DESKTOP` ou `DESKTOP_SESSION` (`gnome`,
-/// `plasma`…). `None` : autre compositeur (wlroots, Hyprland…), non pris en charge.
+/// Compositeur d'une session, d'après son environnement : **premier** nom de `XDG_CURRENT_DESKTOP`
+/// (`GNOME`, `ubuntu:GNOME`, `KDE`…), sinon `XDG_SESSION_DESKTOP` ou `DESKTOP_SESSION` (`gnome`,
+/// `plasma`…). Les noms suivants de la liste ne comptent pas : un bureau qui ajoute `GNOME` par
+/// compatibilité (`Budgie:GNOME`) n'a pas Mutter. `None` : autre compositeur (wlroots, Hyprland,
+/// Budgie…), non pris en charge.
 pub fn compositor(env: impl Fn(&str) -> Option<String>) -> Option<Compositor> {
     let named = |name: &str| -> Option<Compositor> {
         let name = name.trim().to_ascii_lowercase();
-        if name == "gnome" || name.starts_with("gnome-") || name == "ubuntu" {
+        if name == "gnome"
+            || name.starts_with("gnome-")
+            || name == "ubuntu"
+            || name.starts_with("ubuntu-")
+        {
             Some(Compositor::Gnome)
         } else if name == "kde" || name.starts_with("plasma") {
             Some(Compositor::Kde)
@@ -72,7 +76,7 @@ pub fn compositor(env: impl Fn(&str) -> Option<String>) -> Option<Compositor> {
         }
     };
     if let Some(current) = env("XDG_CURRENT_DESKTOP").filter(|v| !v.trim().is_empty()) {
-        return current.split(':').find_map(named);
+        return current.split(':').next().and_then(named);
     }
     ["XDG_SESSION_DESKTOP", "DESKTOP_SESSION"]
         .into_iter()
@@ -90,12 +94,13 @@ pub struct Output {
     pub node: u32,
 }
 
-/// Entrées d'un compositeur (codes `evdev`, positions logiques dans un écran).
+/// Entrées d'un compositeur (codes `evdev`, positions dans un écran).
 pub trait Seat: Send {
     fn key(&self, evdev: u32, down: bool) -> Result<(), DesktopError>;
-    /// Pointeur en `(x, y)`, coordonnées logiques **dans** l'écran `output` (indice de
-    /// [`Output`]).
-    fn motion(&self, output: usize, x: f64, y: f64) -> Result<(), DesktopError>;
+    /// Pointeur en `(x, y)`, en **pixels de l'image** de l'écran `output` (indice de [`Output`]),
+    /// image de `size` pixels : Mutter attend les coordonnées du flux, KWin les convertit dans la
+    /// disposition logique.
+    fn motion(&self, output: usize, x: f64, y: f64, size: (u32, u32)) -> Result<(), DesktopError>;
     /// Bouton `BTN_*`.
     fn button(&self, button: u32, down: bool) -> Result<(), DesktopError>;
     /// `steps` crans (positif : vers le bas, ou vers la droite).
@@ -144,10 +149,32 @@ pub fn pointer_action(x_button: u8) -> Option<PointerAction> {
     })
 }
 
-/// Écran qui contient `(x, y)` (repère de l'image) et position logique dans cet écran.
-/// `screens[i]` : `(rectangle dans l'image, rectangle logique)`. Hors de tout écran : le plus
-/// proche, position ramenée dans ses bords.
-pub fn locate(screens: &[(Rect, Rect)], x: i32, y: i32) -> Option<(usize, f64, f64)> {
+/// Place de chaque écran dans l'image du bureau : sa position logique multipliée par la plus grande
+/// échelle des écrans (taille de l'image reçue / taille logique), et la taille de son image. À
+/// l'échelle 1 partout, c'est la disposition logique ; avec des échelles différentes, aucun écran
+/// n'en recouvre un autre (un écran d'échelle plus petite laisse une marge noire).
+pub fn image_layout(outputs: &[(Rect, (u32, u32))]) -> Vec<Rect> {
+    let scale = outputs
+        .iter()
+        .filter(|(logical, _)| logical.width > 0)
+        .map(|(logical, (width, _))| f64::from(*width) / f64::from(logical.width))
+        .fold(1.0_f64, f64::max);
+    let place = |v: i32| -> i32 {
+        let scaled = (f64::from(v) * scale).round();
+        scaled.clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32
+    };
+    outputs
+        .iter()
+        .map(|(logical, (width, height))| {
+            Rect::new(place(logical.x), place(logical.y), *width, *height)
+        })
+        .collect()
+}
+
+/// Écran qui contient `(x, y)` (repère de l'image) et position dans l'image de cet écran.
+/// `screens[i]` : rectangle de l'écran dans l'image. Hors de tout écran : le plus proche, position
+/// ramenée dans ses bords.
+pub fn locate(screens: &[Rect], x: i32, y: i32) -> Option<(usize, f64, f64)> {
     let distance = |rect: &Rect| -> i64 {
         let dx = (i64::from(rect.x) - i64::from(x))
             .max(i64::from(x) - (rect.right() - 1))
@@ -157,31 +184,30 @@ pub fn locate(screens: &[(Rect, Rect)], x: i32, y: i32) -> Option<(usize, f64, f
             .max(0);
         dx * dx + dy * dy
     };
-    let (index, (image, logical)) = screens
+    let (index, image) = screens
         .iter()
         .enumerate()
-        .filter(|(_, (image, _))| !image.is_empty())
-        .min_by_key(|(_, (image, _))| distance(image))?;
-    let axis = |pos: i32, origin: i32, extent: u32, logical: u32| -> f64 {
-        let local = (i64::from(pos) - i64::from(origin)).clamp(0, i64::from(extent) - 1);
-        local as f64 * f64::from(logical) / f64::from(extent)
+        .filter(|(_, image)| !image.is_empty())
+        .min_by_key(|(_, image)| distance(image))?;
+    let axis = |pos: i32, origin: i32, extent: u32| -> f64 {
+        (i64::from(pos) - i64::from(origin)).clamp(0, i64::from(extent) - 1) as f64
     };
     Some((
         index,
-        axis(x, image.x, image.width, logical.width),
-        axis(y, image.y, image.height, logical.height),
+        axis(x, image.x, image.width),
+        axis(y, image.y, image.height),
     ))
 }
 
 /// Rejoue les actions de [`super::input`] sur un [`Seat`].
 pub struct WaylandInjector<S> {
     seat: S,
-    /// `(rectangle dans l'image, rectangle logique)` de chaque écran, dans l'ordre des [`Output`].
-    screens: Vec<(Rect, Rect)>,
+    /// Rectangle de chaque écran dans l'image, dans l'ordre des [`Output`].
+    screens: Vec<Rect>,
 }
 
 impl<S: Seat> WaylandInjector<S> {
-    pub fn new(seat: S, screens: Vec<(Rect, Rect)>) -> Self {
+    pub fn new(seat: S, screens: Vec<Rect>) -> Self {
         Self { seat, screens }
     }
 
@@ -197,7 +223,8 @@ impl<S: Seat> WaylandInjector<S> {
                 InputAction::Move { x, y } => {
                     if let Some((output, x, y)) = locate(&self.screens, i32::from(x), i32::from(y))
                     {
-                        self.seat.motion(output, x, y)?;
+                        let rect = self.screens[output];
+                        self.seat.motion(output, x, y, (rect.width, rect.height))?;
                     }
                 }
                 InputAction::Button { button, down } => match pointer_action(button) {
@@ -228,21 +255,23 @@ pub struct WaylandSource {
 }
 
 impl WaylandSource {
-    /// Écrans dans le repère de l'image : position logique, taille des images reçues.
+    /// Écrans placés dans l'image par [`image_layout`].
     pub fn new(outputs: Vec<(Output, Stream)>) -> Self {
+        let sizes: Vec<(Rect, (u32, u32))> = outputs
+            .iter()
+            .map(|(output, stream)| (output.logical, stream.size()))
+            .collect();
         let outputs = outputs
             .into_iter()
-            .map(|(output, stream)| {
-                let (width, height) = stream.size();
-                CapturedOutput {
-                    screen: Screen {
-                        index: 0,
-                        name: output.name,
-                        rect: Rect::new(output.logical.x, output.logical.y, width, height),
-                        primary: output.primary,
-                    },
-                    stream,
-                }
+            .zip(image_layout(&sizes))
+            .map(|((output, stream), rect)| CapturedOutput {
+                screen: Screen {
+                    index: 0,
+                    name: output.name,
+                    rect,
+                    primary: output.primary,
+                },
+                stream,
             })
             .collect();
         Self {
@@ -330,8 +359,8 @@ impl Seat for Box<dyn Seat> {
     fn key(&self, evdev: u32, down: bool) -> Result<(), DesktopError> {
         (**self).key(evdev, down)
     }
-    fn motion(&self, output: usize, x: f64, y: f64) -> Result<(), DesktopError> {
-        (**self).motion(output, x, y)
+    fn motion(&self, output: usize, x: f64, y: f64, size: (u32, u32)) -> Result<(), DesktopError> {
+        (**self).motion(output, x, y, size)
     }
     fn button(&self, button: u32, down: bool) -> Result<(), DesktopError> {
         (**self).button(button, down)
@@ -356,11 +385,18 @@ pub fn run_helper(
     mut images: impl Write + Send + 'static,
 ) -> Result<(), DesktopError> {
     let started = open(compositor).and_then(|opened| {
-        let streams = opened
+        // Tous les flux se connectent d'abord, puis la première image de chacun est attendue dans
+        // un même délai : le démarrage reste sous celui du service (`HELPER_STARTUP`, 20 s) quel
+        // que soit le nombre d'écrans.
+        let mut streams = opened
             .outputs
             .iter()
-            .map(|output| Stream::open(output.node, FIRST_IMAGE))
+            .map(|output| Stream::connect(output.node))
             .collect::<Result<Vec<_>, _>>()?;
+        let deadline = Instant::now() + FIRST_IMAGE;
+        for stream in &mut streams {
+            stream.wait_first(deadline)?;
+        }
         Ok((opened, streams))
     });
     let (opened, streams) = match started {
@@ -371,36 +407,16 @@ pub fn run_helper(
             return Err(DesktopError::other("bureau Wayland", failure.detail));
         }
     };
-    let logical: Vec<Rect> = opened.outputs.iter().map(|o| o.logical).collect();
     let source = WaylandSource::new(opened.outputs.into_iter().zip(streams).collect());
-    let screens: Vec<(Rect, Rect)> = source.image_rects().into_iter().zip(logical).collect();
+    let screens = source.image_rects();
     tracing::info!(
         compositor = compositor.as_str(),
         ?screens,
         "bureau Wayland ouvert"
     );
-
-    let input_seq = Arc::new(AtomicU32::new(0));
-    let encoders: Vec<Box<dyn FrameEncoder>> = vec![Box::new(JpegTiles::new())];
-    let mut cpu = super::helper::CpuMeter::new();
-    let pipeline = match Pipeline::new(
-        Box::new(source),
-        encoders,
-        Box::new(move || cpu.permille()),
-        Arc::clone(&input_seq),
-        Instant::now(),
-    ) {
-        Ok(pipeline) => pipeline,
-        Err(error) => {
-            report_failure(&mut images, DisplayFailure::Other, &error.to_string());
-            return Err(error);
-        }
-    };
-    report(&mut images, &HelperStartup::Ready)?;
     let injector = WaylandInjector::new(opened.seat, screens);
-    super::helper::serve(
-        pipeline,
-        input_seq,
+    super::helper::start(
+        Box::new(source),
         controls,
         images,
         move |actions: &[InputAction]| injector.inject(actions),
@@ -409,7 +425,7 @@ pub fn run_helper(
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
+    use std::sync::{Arc, Mutex};
 
     use super::*;
 
@@ -443,6 +459,12 @@ mod tests {
                     ("DESKTOP_SESSION", "gnome"),
                 ],
                 None,
+            ),
+            // Budgie (labwc) se déclare compatible GNOME, sans Mutter.
+            (&[("XDG_CURRENT_DESKTOP", "Budgie:GNOME")], None),
+            (
+                &[("XDG_CURRENT_DESKTOP", "ubuntu-wayland:GNOME")],
+                Some(Compositor::Gnome),
             ),
             (&[("XDG_SESSION_DESKTOP", "plasma")], Some(Compositor::Kde)),
             (
@@ -481,19 +503,41 @@ mod tests {
     }
 
     #[test]
-    fn une_position_de_l_image_devient_une_position_logique_dans_un_ecran() {
-        // Écran 0 : 1920×1080 à l'échelle 1 ; écran 1 : 2560×1440 pixels, 1280×720 logiques.
-        let screens = vec![
-            (Rect::new(0, 0, 1920, 1080), Rect::new(0, 0, 1920, 1080)),
-            (
-                Rect::new(1920, 0, 2560, 1440),
-                Rect::new(1920, 0, 1280, 720),
-            ),
-        ];
+    fn les_ecrans_sont_places_sans_se_recouvrir_quelle_que_soit_leur_echelle() {
+        // Échelle 1 partout : la disposition logique.
+        assert_eq!(
+            image_layout(&[
+                (Rect::new(0, 0, 1280, 800), (1280, 800)),
+                (Rect::new(1280, 0, 1024, 768), (1024, 768)),
+            ]),
+            vec![Rect::new(0, 0, 1280, 800), Rect::new(1280, 0, 1024, 768)]
+        );
+        // Portable à l'échelle 2 (1280×720 logiques, image 2560×1440) et écran externe à
+        // l'échelle 1 à droite : l'écran externe commence après l'image du portable.
+        let layout = image_layout(&[
+            (Rect::new(0, 0, 1280, 720), (2560, 1440)),
+            (Rect::new(1280, 0, 1920, 1080), (1920, 1080)),
+        ]);
+        assert_eq!(
+            layout,
+            vec![Rect::new(0, 0, 2560, 1440), Rect::new(2560, 0, 1920, 1080)]
+        );
+        assert!(layout[0].right() <= i64::from(layout[1].x));
+        // Écran à gauche de l'origine : position négative conservée.
+        assert_eq!(
+            image_layout(&[(Rect::new(-1920, 0, 1920, 1080), (1920, 1080))]),
+            vec![Rect::new(-1920, 0, 1920, 1080)]
+        );
+        assert_eq!(image_layout(&[]), Vec::<Rect>::new());
+    }
+
+    #[test]
+    fn une_position_de_l_image_devient_une_position_dans_l_image_d_un_ecran() {
+        let screens = vec![Rect::new(0, 0, 2560, 1440), Rect::new(2560, 0, 1920, 1080)];
         assert_eq!(locate(&screens, 100, 50), Some((0, 100.0, 50.0)));
-        assert_eq!(locate(&screens, 1920 + 1000, 400), Some((1, 500.0, 200.0)));
-        // Hors des écrans (sous l'écran 0) : ramené dans le plus proche.
-        assert_eq!(locate(&screens, 10, 1300), Some((0, 10.0, 1079.0)));
+        assert_eq!(locate(&screens, 2560 + 1000, 400), Some((1, 1000.0, 400.0)));
+        // Hors des écrans (sous l'écran 1, plus court) : ramené dans le plus proche.
+        assert_eq!(locate(&screens, 3000, 1300), Some((1, 440.0, 1079.0)));
         assert_eq!(locate(&[], 0, 0), None);
     }
 
@@ -508,11 +552,17 @@ mod tests {
                 .push(format!("key {evdev} {down}"));
             Ok(())
         }
-        fn motion(&self, output: usize, x: f64, y: f64) -> Result<(), DesktopError> {
+        fn motion(
+            &self,
+            output: usize,
+            x: f64,
+            y: f64,
+            size: (u32, u32),
+        ) -> Result<(), DesktopError> {
             self.0
                 .lock()
                 .expect("relevé")
-                .push(format!("motion {output} {x} {y}"));
+                .push(format!("motion {output} {x} {y} {}x{}", size.0, size.1));
             Ok(())
         }
         fn button(&self, button: u32, down: bool) -> Result<(), DesktopError> {
@@ -534,10 +584,7 @@ mod tests {
     #[test]
     fn les_actions_x11_sont_rejouees_sur_le_compositeur() {
         let recorded = Arc::new(Recorded::default());
-        let injector = WaylandInjector::new(
-            Arc::clone(&recorded),
-            vec![(Rect::new(0, 0, 800, 600), Rect::new(0, 0, 800, 600))],
-        );
+        let injector = WaylandInjector::new(Arc::clone(&recorded), vec![Rect::new(0, 0, 800, 600)]);
         injector
             .inject(&[
                 InputAction::Key {
@@ -567,7 +614,7 @@ mod tests {
             *recorded.0.lock().expect("relevé"),
             vec![
                 "key 30 true",
-                "motion 0 10 20",
+                "motion 0 10 20 800x600",
                 "button 0x110 true",
                 "scroll true 1",
             ]

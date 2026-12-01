@@ -74,7 +74,7 @@ impl Seat for MutterSeat {
         self.0.key(evdev, down)
     }
 
-    fn motion(&self, output: usize, x: f64, y: f64) -> Result<(), DesktopError> {
+    fn motion(&self, output: usize, x: f64, y: f64, _: (u32, u32)) -> Result<(), DesktopError> {
         match self.0.monitors.get(output) {
             Some(monitor) => self.0.motion(monitor, x, y),
             None => Ok(()),
@@ -224,17 +224,18 @@ impl MutterSession {
         method: &'static str,
         body: &(impl serde::Serialize + zbus::zvariant::DynamicType),
     ) -> Result<(), DesktopError> {
-        let call = self.connection.call_method(
-            Some(REMOTE_DESKTOP),
-            &self.session,
-            Some("org.gnome.Mutter.RemoteDesktop.Session"),
-            method,
-            body,
-        );
+        // Sans attendre la réponse (comme gnome-remote-desktop) : un mouvement de souris ne coûte
+        // pas un aller-retour sur le bus ; l'ordre des appels est celui de l'envoi.
+        let message = zbus::Message::method_call(self.session.as_str(), method)
+            .and_then(|builder| builder.destination(REMOTE_DESKTOP))
+            .and_then(|builder| builder.interface("org.gnome.Mutter.RemoteDesktop.Session"))
+            .and_then(|builder| builder.with_flags(zbus::message::Flags::NoReplyExpected))
+            .and_then(|builder| builder.build(body))
+            .map_err(|e| DesktopError::other(method, e.to_string()))?;
+        let send = self.connection.send(&message);
         self.runtime
-            .block_on(async { tokio::time::timeout(CALL_TIMEOUT, call).await })
-            .map_err(|_| DesktopError::other(method, "Mutter ne répond pas"))?
-            .map(|_| ())
+            .block_on(async { tokio::time::timeout(CALL_TIMEOUT, send).await })
+            .map_err(|_| DesktopError::other(method, "bus de session saturé"))?
             .map_err(|e| DesktopError::other(method, e.to_string()))
     }
 
@@ -243,7 +244,8 @@ impl MutterSession {
         self.notify("NotifyKeyboardKeycode", &(evdev, down))
     }
 
-    /// Pointeur en `(x, y)`, coordonnées logiques **dans** l'écran `monitor`.
+    /// Pointeur en `(x, y)`, en pixels **du flux** de l'écran `monitor` : Mutter les ramène lui-même
+    /// à la disposition logique (division par l'échelle de l'écran quand elle s'applique).
     pub fn motion(&self, monitor: &MonitorStream, x: f64, y: f64) -> Result<(), DesktopError> {
         self.notify(
             "NotifyPointerMotionAbsolute",
@@ -418,6 +420,13 @@ async fn open() -> Result<(zbus::Connection, OwnedObjectPath, Vec<MonitorStream>
         let message = message.map_err(protocol)?;
         let header = message.header();
         let Some(path) = header.path() else { continue };
+        // Signal diffusé : un autre partage d'écran (portail, gnome-remote-desktop) a les siens.
+        if !streams
+            .iter()
+            .any(|(_, _, stream)| stream.as_str() == path.as_str())
+        {
+            continue;
+        }
         let (node,): (u32,) = message.body().deserialize().map_err(protocol)?;
         nodes.insert(path.to_string(), node);
     }

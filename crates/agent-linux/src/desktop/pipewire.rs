@@ -103,6 +103,8 @@ pub mod pod {
     /// `SPA_PARAM_BUFFERS_dataType`.
     const BUFFERS_DATA_TYPE: u32 = 6;
 
+    /// Cadence la plus haute demandée au compositeur (celle de la chaîne de capture, au plus).
+    pub const MAX_FPS: u32 = 30;
     /// Plus grande image acceptée (côté de 16 384 pixels, comme les compositeurs).
     const MAX_SIDE: u32 = 16_384;
 
@@ -193,7 +195,8 @@ pub mod pod {
         out.extend_from_slice(&0u32.to_ne_bytes());
     }
 
-    /// `EnumFormat` : vidéo brute, formats [`PixelFormat::OFFERED`], toute taille, toute cadence.
+    /// `EnumFormat` : vidéo brute, formats [`PixelFormat::OFFERED`], toute taille, cadence de
+    /// [`MAX_FPS`] images par seconde au plus (au-delà, des copies que la capture ne lirait pas).
     pub fn enum_format() -> Pod {
         object(OBJECT_FORMAT, PARAM_ENUM_FORMAT, |out| {
             prop(out, FORMAT_MEDIA_TYPE);
@@ -220,7 +223,7 @@ pub mod pod {
                 out,
                 CHOICE_RANGE,
                 TYPE_FRACTION,
-                &[&pair(30, 1), &pair(0, 1), &pair(1000, 1)],
+                &[&pair(MAX_FPS, 1), &pair(0, 1), &pair(MAX_FPS, 1)],
             );
         })
     }
@@ -674,6 +677,13 @@ impl Stream {
     /// Se connecte au nœud `node` du démon PipeWire de la session (`XDG_RUNTIME_DIR`) et attend la
     /// première image (au plus `patience`).
     pub fn open(node: u32, patience: Duration) -> Result<Self, StreamError> {
+        let mut stream = Self::connect(node)?;
+        stream.wait_first(Instant::now() + patience)?;
+        Ok(stream)
+    }
+
+    /// Se connecte au nœud `node`, sans attendre d'image ([`Stream::wait_first`]).
+    pub fn connect(node: u32) -> Result<Self, StreamError> {
         let api = Arc::new(Api::load().map_err(StreamError::Library)?);
         INIT.call_once(|| {
             // SAFETY : initialisation de libpipewire sans arguments, une fois par processus.
@@ -706,8 +716,7 @@ impl Stream {
                 }),
                 seen: 0,
             };
-            stream.connect(node)?;
-            stream.wait_first(patience)?;
+            stream.start(node)?;
             Ok(stream)
         }
     }
@@ -717,7 +726,7 @@ impl Stream {
     /// # Safety
     ///
     /// Appelé une fois, juste après la création de la boucle.
-    unsafe fn connect(&mut self, node: u32) -> Result<(), StreamError> {
+    unsafe fn start(&mut self, node: u32) -> Result<(), StreamError> {
         let api = Arc::clone(&self.api);
         // SAFETY : voir `open` ; la boucle n'est pas encore démarrée, rien ne court en parallèle.
         unsafe {
@@ -781,8 +790,8 @@ impl Stream {
         Ok(())
     }
 
-    fn wait_first(&self, patience: Duration) -> Result<(), StreamError> {
-        let deadline = Instant::now() + patience;
+    /// Attend la première image jusqu'à `deadline`.
+    pub fn wait_first(&mut self, deadline: Instant) -> Result<(), StreamError> {
         let mut latest = self.shared.lock();
         loop {
             if let Some(reason) = &latest.ended {
@@ -793,10 +802,9 @@ impl Stream {
             }
             let now = Instant::now();
             if now >= deadline {
-                return Err(StreamError::NoImage(format!(
-                    "aucune image en {} s",
-                    patience.as_secs()
-                )));
+                return Err(StreamError::NoImage(
+                    "aucune image dans le délai de démarrage".into(),
+                ));
             }
             latest = self
                 .shared
