@@ -40,8 +40,8 @@ pub use db::Database;
 pub use error::{Error, Result};
 pub use hub::{AgentEvent, AgentHub, DispatchError};
 pub use ids::{
-    AgentReleaseId, EnrollmentTokenId, GroupId, IpEntryId, MachineId, MaintenanceWindowId,
-    PackageId, PackageVersionId, ScriptId, UpdateCampaignId,
+    AgentDownloadLinkId, AgentReleaseId, EnrollmentTokenId, GroupId, IpEntryId, MachineId,
+    MaintenanceWindowId, PackageId, PackageVersionId, ScriptId, UpdateCampaignId,
 };
 pub use page::{Page, PageRequest};
 pub use scope::{Actor, Channel, GlobalRole, OrgId, OrgRole, OrgScope, UserId};

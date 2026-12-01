@@ -493,6 +493,20 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
         "/agent-releases/{id}/file",
         Some(ManageEnrollment),
     ),
+    // Lot 13 : lien sans compte de l'APK, créé par qui enrôle ; le téléchargement par le lien ne
+    // demande aucun droit (le secret du lien est l'autorisation) : 404 pour un secret inconnu.
+    (
+        "POST",
+        "/agent-releases/{id}/download-links",
+        "/agent-releases/{id}/download-links",
+        Some(ManageEnrollment),
+    ),
+    (
+        "GET",
+        "/agent-downloads/{token}",
+        "/agent-downloads/rmm_apk_inconnu",
+        None,
+    ),
     (
         "GET",
         "/agent-update-campaigns",
@@ -600,6 +614,7 @@ fn body_for(method: &str, template: &str) -> Option<Value> {
             "name": "correctifs",
             "machine_ids": [Uuid::new_v4()]
         })),
+        ("POST", "/agent-releases/{id}/download-links") => Some(json!({})),
         ("POST", "/agent-update-campaigns") => Some(json!({
             "name": "campagne",
             "version": "0.0.0-roles",

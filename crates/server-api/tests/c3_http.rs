@@ -1548,6 +1548,24 @@ async fn agent_update_routes(
             None,
         )
         .await;
+    // Lien sans compte de l'APK (lot 13) : version inconnue introuvable ; un secret inconnu
+    // introuvable, sans rien citer de B.
+    probe
+        .not_found(
+            Method::POST,
+            "/agent-releases/{id}/download-links",
+            &format!("/agent-releases/{}/download-links", uuid::Uuid::new_v4()),
+            Some(json!({})),
+        )
+        .await;
+    probe
+        .not_found(
+            Method::GET,
+            "/agent-downloads/{token}",
+            &format!("/agent-downloads/rmm_apk_{}", "B".repeat(43)),
+            None,
+        )
+        .await;
     // Journal de l'instance (actions de compte, hors organisation) : réservé à l'administrateur
     // de l'instance, 403 pour le propriétaire de A.
     probe

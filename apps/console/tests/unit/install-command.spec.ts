@@ -6,6 +6,9 @@ import { describe, expect, it } from 'vitest'
 
 import {
   agentServerUrl,
+  ANDROID_ENROLL_SCHEME,
+  apkDownloadUrl,
+  buildAndroidEnrollmentUri,
   buildInstallCommand,
   buildLinuxInstallCommand,
   buildMacosInstallCommand,
@@ -13,7 +16,9 @@ import {
   buildVerifyCommand,
   compareVersions,
   INSTALL_TARGETS,
+  latestAndroidApk,
   latestFor,
+  normalizeFingerprint,
   psDoubleQuote,
   type PublishedFile,
   shQuote,
@@ -179,5 +184,41 @@ describe('libellés des systèmes', () => {
     for (const reason of ['network', 'forbidden', 'not_found', 'unavailable', 'integrity', 'generic']) {
       expect(typeof install.download.errors[reason]).toBe('string')
     }
+  })
+})
+
+describe('enrôlement d’un téléphone Android par QR code (ADR 0020)', () => {
+  const FP = 'AB:CD:' + 'ef'.repeat(30)
+  const info = { agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: FP }
+
+  it('contenu `rmm-enroll:v1?url=…&fp=…&token=…`, valeurs encodées, empreinte normalisée', () => {
+    const uri = buildAndroidEnrollmentUri(info, 'rmm_enr_Abc-_9')
+    expect(ANDROID_ENROLL_SCHEME).toBe('rmm-enroll:v1')
+    expect(uri).toBe(`rmm-enroll:v1?url=${encodeURIComponent('wss://agents.exemple.fr/agent')}&fp=abcd${'ef'.repeat(30)}&token=rmm_enr_Abc-_9`)
+    // Lu comme une URL par l'agent : chaque paramètre se relit tel quel.
+    const parsed = new URL(uri!.replace('rmm-enroll:v1', 'https://x/'))
+    expect(parsed.searchParams.get('url')).toBe('wss://agents.exemple.fr/agent')
+    expect(parsed.searchParams.get('fp')).toHaveLength(64)
+    expect(parsed.searchParams.get('token')).toBe('rmm_enr_Abc-_9')
+    // Un caractère réservé dans le jeton est encodé.
+    expect(buildAndroidEnrollmentUri(info, 'a&b=c')).toContain('token=a%26b%3Dc')
+  })
+
+  it('jamais de QR code trompeur : URL, empreinte ou jeton manquants ou invalides', () => {
+    expect(buildAndroidEnrollmentUri({ ...info, agent_url: null }, 'rmm_enr_x')).toBeNull()
+    expect(buildAndroidEnrollmentUri({ ...info, agent_url: 'https://agents.exemple.fr' }, 'rmm_enr_x')).toBeNull()
+    expect(buildAndroidEnrollmentUri({ ...info, server_cert_fingerprint: 'abcd' }, 'rmm_enr_x')).toBeNull()
+    expect(buildAndroidEnrollmentUri(info, '  ')).toBeNull()
+    expect(normalizeFingerprint('zz'.repeat(32))).toBeNull()
+    expect(normalizeFingerprint(` ${'AA'.repeat(32)} `)).toBe('aa'.repeat(32))
+  })
+
+  it('dernier APK publié (SemVer, retirés exclus) et URL absolue du lien sans compte', () => {
+    const apk = (version: string, extra: Partial<PublishedFile> = {}) => ({ id: version, version, os_family: 'android', arch: 'aarch64', kind: 'binary', file_name: 'rmm-agent.apk', sha256: '', size_bytes: 1, ...extra }) as unknown as PublishedFile
+    const releases = [apk('0.4.0'), apk('0.10.0'), apk('0.11.0', { retired_at: '2026-12-01T00:00:00Z' }), { ...apk('9.0.0'), os_family: 'windows' } as PublishedFile]
+    expect(latestAndroidApk(releases)?.version).toBe('0.10.0')
+    expect(latestAndroidApk([])).toBeNull()
+    expect(apkDownloadUrl('https://console.exemple.fr/api/v1', '/api/v1/agent-downloads/rmm_apk_x')).toBe('https://console.exemple.fr/api/v1/agent-downloads/rmm_apk_x')
+    expect(apkDownloadUrl('https://console.exemple.fr/api/v1', 'javascript:alert(1)')).toBeNull()
   })
 })

@@ -66,6 +66,8 @@ pub const LONG_ROUTES: &[(Option<Method>, &str)] = &[
     // Téléversements en flux.
     (Some(Method::PUT), "/api/v1/package-versions/{id}/file"),
     (Some(Method::PUT), "/api/v1/agent-releases"),
+    // Téléchargement de l'APK par un téléphone (lot 13), sur un réseau mobile parfois lent.
+    (Some(Method::GET), "/api/v1/agent-downloads/{token}"),
     // Recherche Windows Update : jusqu'à 5 minutes, bornée par son propre délai.
     (None, "/api/v1/machines/{id}/windows-updates/refresh"),
 ];

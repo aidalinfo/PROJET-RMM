@@ -132,3 +132,146 @@ async fn l_installeur_se_telecharge_authentifie_et_audite() {
         .await
         .expect(StatusCode::NOT_FOUND);
 }
+
+/// Lot 13 (ADR 0020) : l'APK Android se publie (`.apk` exigé), puis se télécharge **sans compte**
+/// depuis le téléphone par un lien à durée limitée créé par qui enrôle ; type MIME de l'APK, audit
+/// dans l'organisation du lien (avec l'adresse du téléphone). Un lien inconnu, d'une autre version
+/// que l'APK, ou d'une version retirée est refusé.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn l_apk_android_se_telecharge_sans_compte_par_un_lien_limite() {
+    let app = app().await;
+    let org = random_org();
+    let admin = app.instance_admin_token(&org, &random_user(), "owner");
+    let version = unique_version();
+
+    // Android : un fichier qui n'est pas un APK est refusé à la publication.
+    app.call_raw(
+        Method::PUT,
+        &format!(
+            "/agent-releases?version={version}&os_family=android&arch=aarch64&file_name=rmm-agent"
+        ),
+        &admin,
+        b"x".to_vec(),
+    )
+    .await
+    .expect(StatusCode::BAD_REQUEST);
+    let apk_bytes = b"PK\x03\x04 apk de l'agent".to_vec();
+    let apk = publish(
+        &app,
+        &admin,
+        &version,
+        "os_family=android&arch=aarch64&file_name=rmm-agent.apk",
+        &apk_bytes,
+    )
+    .await;
+    let apk_id = apk["id"].as_str().expect("id").to_owned();
+    let windows = publish(
+        &app,
+        &admin,
+        &version,
+        "os_family=windows&arch=x86_64&file_name=rmm-agent.exe",
+        b"exe",
+    )
+    .await;
+
+    // Le lecteur ne crée pas de lien ; le technicien (manage_enrollment), si.
+    let links = format!("/agent-releases/{apk_id}/download-links");
+    let viewer = app.token(&org, &random_user(), "viewer");
+    app.call(Method::POST, &links, &viewer, Some(serde_json::json!({})))
+        .await
+        .expect(StatusCode::FORBIDDEN);
+    let technician = app.token(&org, &random_user(), "technician");
+    // Un installeur d'un autre système reste réservé à la console ; au-delà de 7 jours, refusé.
+    app.call(
+        Method::POST,
+        &format!(
+            "/agent-releases/{}/download-links",
+            windows["id"].as_str().expect("id")
+        ),
+        &technician,
+        Some(serde_json::json!({})),
+    )
+    .await
+    .expect(StatusCode::BAD_REQUEST);
+    app.call(
+        Method::POST,
+        &links,
+        &technician,
+        Some(serde_json::json!({ "valid_for_secs": 8 * 86400 })),
+    )
+    .await
+    .expect(StatusCode::BAD_REQUEST);
+    let created = app
+        .call(
+            Method::POST,
+            &links,
+            &technician,
+            Some(serde_json::json!({})),
+        )
+        .await;
+    created.expect(StatusCode::CREATED);
+    let created = created.json();
+    let path = created["path"].as_str().expect("chemin").to_owned();
+    assert!(
+        path.starts_with("/api/v1/agent-downloads/rmm_apk_"),
+        "{path}"
+    );
+    let uri = path.strip_prefix("/api/v1").expect("préfixe").to_owned();
+
+    // Le téléphone télécharge sans aucun jeton, depuis une adresse quelconque.
+    let phone: std::net::IpAddr = "198.51.100.7".parse().expect("ip");
+    let resp = app
+        .call_from(phone, &[], Method::GET, &uri, None, None)
+        .await;
+    resp.expect(StatusCode::OK);
+    assert_eq!(resp.body.as_ref(), apk_bytes.as_slice());
+    assert_eq!(
+        resp.headers
+            .get(axum::http::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok()),
+        Some("application/vnd.android.package-archive")
+    );
+    assert_eq!(
+        resp.headers
+            .get(CONTENT_DISPOSITION)
+            .and_then(|v| v.to_str().ok()),
+        Some("attachment; filename=\"rmm-agent.apk\"")
+    );
+    // Audit dans l'organisation du lien : création et téléchargement, avec l'adresse du téléphone.
+    let audit = audit_actions(&app, &OrgScope::system_for(org.clone(), "test")).await;
+    assert!(
+        audit
+            .iter()
+            .any(|(action, _, _)| action == "agent_release.link")
+    );
+    assert!(
+        audit
+            .iter()
+            .any(|(action, _, ip)| action == "agent_release.download"
+                && ip.as_deref() == Some("198.51.100.7")),
+        "{audit:?}"
+    );
+
+    // Lien inconnu ou mal formé : 404, sans dire pourquoi.
+    for bogus in [
+        "/agent-downloads/rmm_apk_inconnu".to_owned(),
+        format!("/agent-downloads/rmm_apk_{}", "A".repeat(43)),
+    ] {
+        app.call_from(phone, &[], Method::GET, &bogus, None, None)
+            .await
+            .expect(StatusCode::NOT_FOUND);
+    }
+    // Version retirée : le lien ne sert plus rien.
+    app.call(
+        Method::DELETE,
+        &format!("/agent-releases/{apk_id}"),
+        &admin,
+        None,
+    )
+    .await
+    .expect(StatusCode::NO_CONTENT);
+    app.call_from(phone, &[], Method::GET, &uri, None, None)
+        .await
+        .expect(StatusCode::NOT_FOUND);
+}

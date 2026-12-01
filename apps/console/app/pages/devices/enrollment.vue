@@ -52,6 +52,7 @@ const stateTone: Record<Token['state'], string> = {
 }
 
 const addOpen = ref(false)
+const addAndroidOpen = ref(false)
 const revoking = ref<Token | null>(null)
 const revokeOpen = computed({
   get: () => revoking.value !== null,
@@ -91,7 +92,10 @@ const columns = 'grid-cols-[minmax(200px,2fr)_minmax(140px,1.2fr)_110px_90px_170
         <h1 class="rmm-h1">{{ $t('enrollment.title') }}</h1>
         <p class="m-0 text-(--text-2)">{{ $t('enrollment.subtitle') }}</p>
       </div>
-      <button v-if="can('manage_enrollment')" type="button" class="rmm-btn rmm-btn--primary" data-test="add-device" @click="addOpen = true"><RmmIcon name="add" :size="18" />{{ $t('enrollment.addDevice') }}</button>
+      <div v-if="can('manage_enrollment')" class="flex gap-2.5 flex-wrap">
+        <button type="button" class="rmm-btn" data-test="add-android" @click="addAndroidOpen = true"><RmmIcon name="mobile-2" :size="18" />{{ $t('enrollment.android.add') }}</button>
+        <button type="button" class="rmm-btn rmm-btn--primary" data-test="add-device" @click="addOpen = true"><RmmIcon name="add" :size="18" />{{ $t('enrollment.addDevice') }}</button>
+      </div>
     </div>
 
     <div v-if="meStatus === 'success' && !can('manage_enrollment')" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ $t('parc.forbidden') }}</div>
@@ -140,6 +144,7 @@ const columns = 'grid-cols-[minmax(200px,2fr)_minmax(140px,1.2fr)_110px_90px_170
     </div>
 
     <EnrollmentCreateModal v-model:open="addOpen" @created="load" />
+    <EnrollmentCreateModal v-model:open="addAndroidOpen" android @created="load" />
 
     <RmmModal
       v-model:open="revokeOpen"

@@ -56,7 +56,8 @@ use time::{Duration, OffsetDateTime};
 
 /// Tables couvertes par le test C3. Le méta-test exige que ce soit exactement les tables du schéma
 /// `rmm` qui portent `organization_id`.
-const C3_TABLES: [&str; 24] = [
+const C3_TABLES: [&str; 25] = [
+    "agent_download_links",
     "agent_update_campaigns",
     "agent_update_targets",
     "ai_action_request",
@@ -497,6 +498,68 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         &mut covered,
     )
     .await;
+
+    // --- agent_download_links (lot 13) : le lien de B (sur une version de l'instance) n'apparaît
+    // pas dans les liens de A sur la même version ; présenté, il se rattache à B, jamais à A.
+    let apk_b = db
+        .publish_agent_release(
+            &b,
+            NewAgentRelease {
+                version: format!("{version_b}-apk"),
+                os_family: OsFamily::Android,
+                arch: Arch::Aarch64,
+                kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
+                file_name: "rmm-agent.apk".into(),
+                notes: String::new(),
+            },
+            StoredFile {
+                sha256: [0xa5; 32],
+                size: 10,
+            },
+        )
+        .await
+        .expect("APK publié");
+    let (link_b, link_secret_b) = db
+        .create_agent_download_link(&b, apk_b.id, Duration::hours(1))
+        .await
+        .expect("lien de B");
+    assert!(
+        db.list_agent_download_links(&a, apk_b.id)
+            .await
+            .expect("liens de A")
+            .is_empty(),
+        "A ne voit pas le lien de B"
+    );
+    assert_eq!(
+        db.list_agent_download_links(&b, apk_b.id)
+            .await
+            .expect("liens de B")
+            .iter()
+            .map(|(link, _)| link.id)
+            .collect::<Vec<_>>(),
+        vec![link_b.id]
+    );
+    let resolved = db
+        .resolve_agent_download_link(link_secret_b.expose())
+        .await
+        .expect("lien de B présenté");
+    assert_eq!(resolved.org, b.org_id().clone());
+    assert_eq!(resolved.id, link_b.id);
+    covered.insert("agent_download_links");
+    // La version Android ne doit pas survivre au test : `db_migrations` (même base, binaire suivant)
+    // annule 0018, qui refuse une ligne `android`.
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let pool = sqlx::PgPool::connect(&url).await.expect("connexion");
+    sqlx::query("DELETE FROM rmm.agent_download_links WHERE release_id = $1")
+        .bind(apk_b.id.0)
+        .execute(&pool)
+        .await
+        .expect("liens retirés");
+    sqlx::query("DELETE FROM rmm.agent_releases WHERE id = $1")
+        .bind(apk_b.id.0)
+        .execute(&pool)
+        .await
+        .expect("version Android retirée");
 
     // --- audit_log (C5) : A ne voit aucune entrée de B, même celles qui citent ses ressources.
     db.record_audit(&b, AuditEvent::new("test.b_only"))

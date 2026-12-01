@@ -555,11 +555,17 @@ describe('Suivi d’une campagne de mise à jour de l’agent', () => {
           targets: [
             campaignTarget(M1, 'succeeded', { current_version: '0.2.0' }),
             campaignTarget(M2, 'cancelled', { machine_deleted: true, reason: 'machine retirée du parc', finished_at: '2026-11-27T08:30:00Z' }),
+            // Téléphone Android : APK téléchargé, installation à confirmer par l'utilisateur.
+            campaignTarget(M3, 'awaiting_user', { os_family: 'android' }),
           ],
         }),
     }).client
     const w = await mount(CampaignPage, { route: `/agent-updates/${CAMPAIGN}` })
-    await waitFor(() => w.findAll('[data-target]').length === 2)
+    await waitFor(() => w.findAll('[data-target]').length === 3)
+    const phone = w.get(`[data-target="${M3.id}"]`)
+    expect(phone.get('[data-test="target-awaiting-user"]').text()).toContain('confirmer l’installation sur le téléphone')
+    expect(phone.get('[data-status="awaiting_user"]').attributes('title')).toContain('confirmer l’installation')
+    expect(w.get(`[data-target="${M1.id}"]`).find('[data-test="target-awaiting-user"]').exists()).toBe(false)
     const gone = w.get(`[data-target="${M2.id}"]`)
     expect(gone.text()).toContain(M2.hostname)
     expect(gone.get('[data-test="machine-deleted"]').text()).toBe('Supprimé')

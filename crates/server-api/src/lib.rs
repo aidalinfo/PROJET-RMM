@@ -201,6 +201,9 @@ fn api_router() -> OpenApiRouter<ApiState> {
         ))
         .routes(routes!(agent_updates::retire_agent_release))
         .routes(routes!(agent_updates::download_agent_release))
+        // Lot 13 : lien de téléchargement sans compte de l'APK Android.
+        .routes(routes!(agent_updates::create_download_link))
+        .routes(routes!(agent_updates::download_by_link))
         .routes(routes!(
             agent_updates::list_campaigns,
             agent_updates::create_campaign

@@ -75,3 +75,7 @@ resource_id!(
     /// Campagne de mise à jour des agents d'une organisation.
     UpdateCampaignId
 );
+resource_id!(
+    /// Lien de téléchargement sans compte de l'APK Android (lot 13), propre à une organisation.
+    AgentDownloadLinkId
+);

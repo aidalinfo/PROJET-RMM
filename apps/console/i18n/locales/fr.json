@@ -1104,6 +1104,26 @@
       "guide": "Guide d’installation pas à pas",
       "verify": "Vérifier l’empreinte sur le poste (doit afficher l’empreinte ci-dessus)",
       "missing": "Le serveur n’a pas d’adresse publique du plan agent ou d’empreinte de certificat (RMM_AGENT_PUBLIC_URL) : demandez-les à l’administrateur du serveur avant d’installer un agent."
+    },
+    "android": {
+      "add": "Ajouter un téléphone Android",
+      "title": "Ajouter un téléphone Android",
+      "description": "Créez un jeton d’enrôlement pour le groupe du téléphone. Deux QR codes s’afficheront : l’un pour télécharger l’application, l’autre pour l’enrôler.",
+      "doneDescription": "Jeton créé. Depuis le téléphone, scannez le premier QR code pour installer l’application, puis le second depuis l’application.",
+      "download": {
+        "title": "1. Télécharger l’application",
+        "help": "Scannez ce QR code avec l’appareil photo du téléphone : le navigateur télécharge l’application (sans compte).",
+        "meta": "{file} · version {version} · {size}",
+        "expires": "Lien valable jusqu’au {date}.",
+        "sideload": "À l’installation, Android demande d’autoriser les applications de cette source ; pour activer ensuite le service d’accessibilité, ouvrez la fiche de l’application et choisissez « Autoriser les paramètres restreints ».",
+        "none": "Aucune version Android n’est publiée sur ce serveur : l’administrateur doit d’abord publier l’APK (Mises à jour de l’agent).",
+        "error": "Lien de téléchargement indisponible."
+      },
+      "enroll": {
+        "title": "2. Enrôler le téléphone",
+        "help": "Dans l’application, choisissez « Scanner le QR code » : elle lit l’adresse du serveur, l’empreinte de son certificat et le jeton, puis se connecte.",
+        "fingerprint": "Empreinte SHA-256 du certificat du serveur (affichée aussi par l’application) :"
+      }
     }
   },
   "ipAllowlist": {
@@ -2254,6 +2274,9 @@
       "title": "Annuler la campagne ?",
       "description": "Les machines en attente ne seront pas mises à jour ; celles en cours iront à leur terme.",
       "done": "Campagne annulée"
+    },
+    "targetHelp": {
+      "awaiting_user": "L’application est téléchargée et vérifiée : l’utilisateur doit confirmer l’installation sur le téléphone (Android l’exige)."
     }
   },
   "files": {

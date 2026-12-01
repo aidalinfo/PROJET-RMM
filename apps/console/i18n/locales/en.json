@@ -1104,6 +1104,26 @@
       "guide": "Step-by-step install guide",
       "verify": "Check the fingerprint on the device (must print the fingerprint above)",
       "missing": "The server has no public agent address or certificate fingerprint (RMM_AGENT_PUBLIC_URL): ask the server administrator before installing an agent."
+    },
+    "android": {
+      "add": "Add an Android phone",
+      "title": "Add an Android phone",
+      "description": "Create an enrollment token for the phone’s group. Two QR codes will be shown: one to download the app, the other to enroll it.",
+      "doneDescription": "Token created. From the phone, scan the first QR code to install the app, then the second one from the app.",
+      "download": {
+        "title": "1. Download the app",
+        "help": "Scan this QR code with the phone’s camera: the browser downloads the app (no account needed).",
+        "meta": "{file} · version {version} · {size}",
+        "expires": "Link valid until {date}.",
+        "sideload": "During installation, Android asks to allow apps from this source; to then turn on the accessibility service, open the app info and choose “Allow restricted settings”.",
+        "none": "No Android version is published on this server: the administrator must first publish the APK (Agent updates).",
+        "error": "Download link unavailable."
+      },
+      "enroll": {
+        "title": "2. Enroll the phone",
+        "help": "In the app, choose “Scan QR code”: it reads the server address, its certificate fingerprint and the token, then connects.",
+        "fingerprint": "SHA-256 fingerprint of the server certificate (also shown by the app):"
+      }
     }
   },
   "ipAllowlist": {
@@ -2254,6 +2274,9 @@
       "title": "Cancel the campaign?",
       "description": "Pending machines will not be updated; those in progress will finish.",
       "done": "Campaign cancelled"
+    },
+    "targetHelp": {
+      "awaiting_user": "The app is downloaded and verified: the user must confirm the installation on the phone (Android requires it)."
     }
   },
   "files": {

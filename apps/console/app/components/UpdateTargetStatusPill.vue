@@ -33,7 +33,7 @@ const tone = computed(() => {
 </script>
 
 <template>
-  <span class="rmm-pill" :class="tone.cls" :data-status="status">
+  <span class="rmm-pill" :class="tone.cls" :data-status="status" :title="status === 'awaiting_user' ? $t('agentUpdates.targetHelp.awaiting_user') : undefined">
     <RmmIcon :name="tone.icon" :size="14" :class="status === 'verified' ? 'animate-spin' : ''" />{{ $t(`agentUpdates.targetStatus.${status}`) }}
   </span>
 </template>

@@ -2,6 +2,29 @@
 // Régénérer : pnpm --filter @rmm/api-client generate
 
 export interface paths {
+    "/agent-downloads/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Télécharge l'APK par un lien **sans compte** (lot 13, ADR 0020) : pas de jeton de la console,
+         *     pas de liste d'IP (le téléphone n'est pas sur le réseau des techniciens) ; le secret du lien est
+         *     la seule autorisation. Audité dans l'organisation du lien (`agent_release.download`, avec
+         *     `link_id` et l'adresse du téléphone). `404` si le lien est inconnu, expiré, ou sa version
+         *     retirée, sans dire pourquoi.
+         */
+        get: operations["download_by_link"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent-releases": {
         parameters: {
             query?: never;
@@ -43,6 +66,28 @@ export interface paths {
          *     basculer : sa version annoncée fait foi.
          */
         delete: operations["retire_agent_release"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent-releases/{id}/download-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crée un lien de téléchargement **sans compte** de l'APK d'une version Android active (lot 13,
+         *     ADR 0020), valable 24 heures par défaut (7 jours au plus). Réservé à qui peut enrôler des
+         *     machines (`manage_enrollment`), audité (`agent_release.link`). `400` si la version n'est pas un
+         *     APK Android ; `404` si elle n'existe pas ou a été retirée. Le secret n'est rendu qu'ici.
+         */
+        post: operations["create_download_link"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1399,6 +1444,20 @@ export interface components {
          * @enum {string}
          */
         AgentCapabilityDto: "inventory" | "command" | "terminal" | "event_log" | "packages" | "windows_update" | "files" | "desktop" | "self_update";
+        /**
+         * @description Lien créé. Le secret est dans `path` : il n'est rendu **qu'ici**, la base n'en garde que
+         *     l'empreinte. À ouvrir tel quel depuis le téléphone (même origine que l'API).
+         */
+        AgentDownloadLinkDto: {
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            id: string;
+            /** @description Chemin absolu du téléchargement (`/api/v1/agent-downloads/rmm_apk_…`), sans compte. */
+            path: string;
+            /** Format: uuid */
+            release_id: string;
+        };
         /** @description Plan agent : adresse publique et certificat épinglé par les agents (S3). */
         AgentPlaneDto: {
             /**
@@ -2468,6 +2527,14 @@ export interface components {
             mac_address?: string | null;
             name: string;
         };
+        /** @description Demande d'un lien de téléchargement sans compte de l'APK Android. */
+        NewAgentDownloadLinkDto: {
+            /**
+             * Format: int32
+             * @description Durée de validité, en secondes (de 1 s à 7 jours ; 24 heures par défaut).
+             */
+            valid_for_secs?: number | null;
+        };
         /** @description Nouvelle campagne : une version publiée, sur des machines ou un groupe. */
         NewCampaignDto: {
             /**
@@ -3124,6 +3191,44 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    download_by_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Secret du lien (`rmm_apk_…`) */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.android.package-archive": components["schemas"]["AgentReleaseFileBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_agent_releases: {
         parameters: {
             query?: {
@@ -3243,6 +3348,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_download_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAgentDownloadLinkDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentDownloadLinkDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             403: {
                 headers: {

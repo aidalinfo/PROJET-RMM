@@ -205,6 +205,42 @@ de distribution.
   caméra de l'application (un lecteur de QR ouvre le lien), publication de l'APK par le serveur
   (après le test réel), test réel Pixel et Samsung.
 
+## Enrôlement par QR code et téléchargement de l'APK (réalisation, 01/12/2026)
+
+**Contenu du QR code d'enrôlement**, lu par l'agent Android (contrat entre la console et l'agent) :
+
+```
+rmm-enroll:v1?url=<URL>&fp=<EMPREINTE>&token=<JETON>
+```
+
+- `rmm-enroll:v1` : schéma et version du format ; un agent refuse une autre version.
+- `url` : URL WebSocket du plan agent, `/agent` compris (`wss://agents.exemple.fr/agent`), encodée
+  par `encodeURIComponent`. Toujours `wss://`.
+- `fp` : empreinte SHA-256 du certificat de la passerelle, **64 caractères hexadécimaux minuscules,
+  sans `:`**, épinglée par l'agent (S3) comme `--pin` sur les autres systèmes.
+- `token` : jeton d'enrôlement de groupe (`rmm_enr_…`), le même mécanisme que pour les autres
+  systèmes (usages et durée limités), encodé par `encodeURIComponent`.
+
+Pour le lire, l'agent peut remplacer `rmm-enroll:v1` par une URL quelconque et lire les paramètres de
+requête. La console ne montre ce QR code que si l'URL du plan agent et l'empreinte sont connues, une
+seule fois, comme le jeton (`apps/console/app/utils/install-command.ts`,
+`buildAndroidEnrollmentUri`).
+
+**Téléchargement de l'APK sans compte.** Le téléphone n'a ni session de la console ni agent quand il
+télécharge l'application : qui peut enrôler (`manage_enrollment`) crée un lien à durée limitée
+(24 heures par défaut, 7 jours au plus) sur la dernière version Android publiée,
+`POST /api/v1/agent-releases/{id}/download-links` (audit `agent_release.link`). Le lien,
+`https://<console>/api/v1/agent-downloads/rmm_apk_<256 bits en base64url>`, est affiché en QR code
+à côté du QR code d'enrôlement ; il sert l'APK (`application/vnd.android.package-archive`) sans jeton
+de la console et hors liste d'IP de l'organisation (le téléphone n'est pas sur le réseau des
+techniciens) : son secret est la seule autorisation. La base n'en garde que l'empreinte
+(table `agent_download_links`, cloisonnée par organisation et couverte par le test C3) ; chaque
+téléchargement est audité dans l'organisation du lien, avec l'adresse du téléphone. Un lien inconnu,
+expiré ou d'une version retirée donne `404`. Seul un APK Android se télécharge ainsi ; les
+installeurs des autres systèmes restent téléchargés par la console. Le secret étant dans l'URL, il
+peut apparaître dans le journal d'un proxy inverse : c'est le prix d'un lien ouvert par l'appareil
+photo, borné par sa durée et par ce qu'il sert (un fichier public du produit).
+
 ## Sources (relevées le 30/11/2026)
 
 - Android : developer.android.com/media/grow/media-projection ;

@@ -4,13 +4,15 @@
 // qu'une fois par l'API : il est affiché une seule fois ici, avec le téléchargement de l'agent et la
 // commande d'installation du système choisi (AgentInstallPanel, ADR 0015), et oublié à la fermeture
 // de la boîte (jamais dans l'URL, un toast ou un état partagé).
+// `android` : « Ajouter un téléphone Android » (lot 13, ADR 0020) ; même jeton, puis les QR codes du
+// téléchargement de l'application et de l'enrôlement (AndroidEnrollPanel) à la place de la commande.
 import { useMachineGroups } from '~/composables/useMachineGroups'
 import { apiErrorKey } from '~/utils/api-errors'
 import type { InstallInfo } from '~/utils/install-command'
 import { formatDateTime } from '~/utils/parc-format'
 
 const open = defineModel<boolean>('open', { default: false })
-const props = defineProps<{ defaultGroup?: string }>()
+const props = defineProps<{ defaultGroup?: string; android?: boolean }>()
 const emit = defineEmits<{ created: [] }>()
 
 const { t, locale } = useI18n()
@@ -96,10 +98,10 @@ async function copySecret() {
 <template>
   <RmmModal
     v-model:open="open"
-    icon="add-to-queue"
+    :icon="android ? 'mobile-2' : 'add-to-queue'"
     width="580px"
-    :title="$t('enrollment.create.title')"
-    :description="secret ? $t('enrollment.create.doneDescription') : $t('enrollment.create.description')"
+    :title="android ? $t('enrollment.android.title') : $t('enrollment.create.title')"
+    :description="secret ? (android ? $t('enrollment.android.doneDescription') : $t('enrollment.create.doneDescription')) : (android ? $t('enrollment.android.description') : $t('enrollment.create.description'))"
     :primary-label="secret ? $t('enrollment.create.close') : $t('enrollment.create.submit')"
     :primary-disabled="!secret && (!valid || pending)"
     :hide-cancel="!!secret"
@@ -147,7 +149,8 @@ async function copySecret() {
           <button type="button" class="rmm-btn" data-test="copy-secret" @click="copySecret"><RmmIcon :name="copied ? 'check' : 'content-copy'" :size="18" />{{ copied ? $t('parc.copied') : $t('parc.copy') }}</button>
         </div>
       </div>
-      <AgentInstallPanel :install="install ?? {}" />
+      <AndroidEnrollPanel v-if="android" :install="install ?? {}" :secret="secret" />
+      <AgentInstallPanel v-else :install="install ?? {}" />
     </template>
   </RmmModal>
 </template>

@@ -348,3 +348,24 @@ pub struct NewCampaignDto {
     /// campagne expire.
     pub deadline_hours: Option<u32>,
 }
+
+// ---------------------------------------------------------------- liens APK (lot 13)
+
+/// Demande d'un lien de téléchargement sans compte de l'APK Android.
+#[derive(Debug, Clone, Default, Deserialize, ToSchema)]
+pub struct NewAgentDownloadLinkDto {
+    /// Durée de validité, en secondes (de 1 s à 7 jours ; 24 heures par défaut).
+    pub valid_for_secs: Option<u32>,
+}
+
+/// Lien créé. Le secret est dans `path` : il n'est rendu **qu'ici**, la base n'en garde que
+/// l'empreinte. À ouvrir tel quel depuis le téléphone (même origine que l'API).
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct AgentDownloadLinkDto {
+    pub id: Uuid,
+    pub release_id: Uuid,
+    /// Chemin absolu du téléchargement (`/api/v1/agent-downloads/rmm_apk_…`), sans compte.
+    pub path: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub expires_at: OffsetDateTime,
+}

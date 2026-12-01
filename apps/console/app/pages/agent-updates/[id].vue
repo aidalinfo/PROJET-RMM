@@ -183,6 +183,7 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_110px_minmax(110px,0.8fr)_minmax(11
                 <span><UpdateTargetStatusPill :status="tg.status" /></span>
                 <span class="text-(--text-2)">{{ formatDateTime(targetDate(tg), locale) || '—' }}</span>
               </div>
+              <span v-if="tg.status === 'awaiting_user'" class="px-5 pb-3 -mt-1 text-xs text-(--text-2)" data-test="target-awaiting-user">{{ $t('agentUpdates.targetHelp.awaiting_user') }}</span>
               <span v-if="tg.reason" class="px-5 pb-3 -mt-1 text-xs" :class="tg.status === 'rejected' || tg.status === 'rolled_back' || tg.status === 'failed' ? 'text-(--err)' : 'text-(--text-2)'" data-test="target-reason">{{ translateReason(tg.reason, t) }}</span>
             </div>
           </div>

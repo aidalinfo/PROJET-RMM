@@ -204,3 +204,49 @@ export function latestFor<T extends PublishedFile>(releases: readonly T[], targe
   }
   return best
 }
+
+// ---------------------------------------------------------------- téléphone Android (lot 13)
+
+/** Schéma et version du contenu du QR code d'enrôlement lu par l'agent Android (ADR 0020). */
+export const ANDROID_ENROLL_SCHEME = 'rmm-enroll:v1'
+
+/** Empreinte SHA-256 normalisée : 64 caractères hexadécimaux minuscules, sans `:` ; `null` sinon. */
+export function normalizeFingerprint(fingerprint: string | null | undefined): string | null {
+  const hex = (fingerprint ?? '').trim().replace(/:/g, '').toLowerCase()
+  return /^[0-9a-f]{64}$/.test(hex) ? hex : null
+}
+
+/**
+ * Contenu du QR code d'enrôlement d'un téléphone Android (ADR 0020, « Enrôlement par QR code ») :
+ * `rmm-enroll:v1?url=<URL wss de la passerelle, /agent compris>&fp=<SHA-256 du certificat, 64 hexa
+ * minuscules>&token=<jeton d'enrôlement>`, chaque valeur encodée par `encodeURIComponent`. `null` si
+ * le serveur n'a pas l'URL du plan agent ou l'empreinte, ou si le jeton est vide : jamais de QR code
+ * trompeur. Le jeton n'apparaît que dans ce QR code, montré une seule fois (S11).
+ */
+export function buildAndroidEnrollmentUri(info: InstallInfo, token: string): string | null {
+  const url = info.agent_url ? agentServerUrl(info.agent_url) : null
+  const fp = normalizeFingerprint(info.server_cert_fingerprint)
+  const secret = token.trim()
+  if (!url || !fp || !secret) return null
+  return `${ANDROID_ENROLL_SCHEME}?url=${encodeURIComponent(url)}&fp=${fp}&token=${encodeURIComponent(secret)}`
+}
+
+/** Dernière version Android active publiée (l'APK, quelle que soit l'architecture annoncée). */
+export function latestAndroidApk<T extends PublishedFile>(releases: readonly T[]): T | null {
+  let best: T | null = null
+  for (const r of releases) {
+    if (r.retired_at || (r.os_family as string) !== 'android' || r.kind !== 'binary') continue
+    if (!best || compareVersions(r.version, best.version) > 0) best = r
+  }
+  return best
+}
+
+/** URL absolue du téléchargement de l'APK sans compte : `path` (`/api/v1/agent-downloads/…`) sur l'origine de l'API. */
+export function apkDownloadUrl(apiBase: string, path: string): string | null {
+  try {
+    const url = new URL(path, apiBase)
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null
+  } catch {
+    return null
+  }
+}

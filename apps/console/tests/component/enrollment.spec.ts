@@ -119,6 +119,47 @@ describe('Ajouter un appareil', () => {
   })
 })
 
+describe('Ajouter un téléphone Android (lot 13)', () => {
+  const APK = { ...release('0.4.0', 'android', 'aarch64', 'binary', 'rmm-agent.apk') }
+  const LINK_PATH = '/api/v1/agent-downloads/rmm_apk_LienSansCompte0123456789abcdefghijklmnopq'
+
+  function androidApi(install: { agent_url: string | null; server_cert_fingerprint: string | null }, releases: unknown[]) {
+    const fake = api(install, releases)
+    fake.routes['POST /agent-releases/{id}/download-links'] = () => ok({ id: 'l1', release_id: APK.id, path: LINK_PATH, expires_at: '2026-12-02T10:00:00Z' }, 201)
+    return fake
+  }
+
+  it('QR code de téléchargement (lien sans compte de la dernière version) et QR code d’enrôlement', async () => {
+    const fake = androidApi({ agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: PIN }, [...RELEASES, APK, release('0.3.0', 'android', 'aarch64', 'binary', 'old.apk')])
+    h.client = fake.client
+    const w = await mount(EnrollmentCreateModal, { props: { open: false, android: true } })
+    await createToken(w)
+    await waitFor(() => !!document.body.querySelector('[data-test="android-download-url"]'))
+    // Lien créé pour la dernière version Android publiée.
+    const link = fake.callsTo('POST', '/agent-releases/{id}/download-links')[0]
+    expect((link?.options.params as { path: { id: string } }).path.id).toBe(APK.id)
+    expect(text('android-download-url')).toBe(`${window.location.origin}${LINK_PATH}`)
+    expect(text('android-apk')).toContain('rmm-agent.apk')
+    expect(document.body.querySelector('[data-test="android-download-qr"] svg')).not.toBeNull()
+    expect(document.body.querySelector('[data-test="android-enroll-qr"] svg')).not.toBeNull()
+    expect(text('android-fingerprint')).toBe(PIN)
+    // Pas de commande d'installation : le téléphone s'enrôle par l'application.
+    expect(document.body.querySelector('[data-test="install-command"]')).toBeNull()
+    // Le secret disparaît à la fermeture, QR codes compris.
+    await w.setProps({ open: false })
+    await waitFor(() => !document.body.querySelector('[data-test="android-enroll-qr"]'))
+  })
+
+  it('sans APK publié, ou sans URL du plan agent : avertissements, pas de QR code trompeur', async () => {
+    h.client = androidApi({ agent_url: null, server_cert_fingerprint: null }, RELEASES).client
+    const w = await mount(EnrollmentCreateModal, { props: { open: false, android: true } })
+    await createToken(w)
+    await waitFor(() => !!document.body.querySelector('[data-test="android-no-apk"]'))
+    expect(document.body.querySelector('[data-test="android-enroll-qr"]')).toBeNull()
+    expect(text('android-enroll-missing')).toContain('RMM_AGENT_PUBLIC_URL')
+  })
+})
+
 function chooseSystem(key: string) {
   const select = document.body.querySelector<HTMLSelectElement>('[data-test="install-target"]')!
   select.value = key
