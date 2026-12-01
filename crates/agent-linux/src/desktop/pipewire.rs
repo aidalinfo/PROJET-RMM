@@ -25,8 +25,9 @@ pub const LIBRARY: &str = "libpipewire-0.3.so.0";
 
 /// `SPA_DIRECTION_INPUT` : le flux reçoit des images.
 const DIRECTION_INPUT: u32 = 0;
-/// `PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS`.
-const STREAM_FLAGS: u32 = (1 << 0) | (1 << 2);
+/// `PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS | PW_STREAM_FLAG_DONT_RECONNECT` : le
+/// nœud retiré par le compositeur arrête le flux au lieu de le laisser en attente d'un autre.
+const STREAM_FLAGS: u32 = (1 << 0) | (1 << 2) | (1 << 7);
 /// `PW_VERSION_STREAM_EVENTS`.
 const STREAM_EVENTS_VERSION: u32 = 2;
 /// `SPA_DATA_MemPtr`, `SPA_DATA_MemFd`, `SPA_DATA_DmaBuf`.

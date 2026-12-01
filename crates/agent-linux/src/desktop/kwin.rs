@@ -14,6 +14,7 @@
 //! La connexion Wayland est lue par un fil dédié tant que la session dure (événements des écrans et
 //! des flux) ; les entrées partent du fil des entrées de l'assistant.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -83,6 +84,8 @@ struct State {
 struct Shared {
     state: Mutex<State>,
     changed: Condvar,
+    /// Un flux a été fermé par KWin ([`Opened::closed`]).
+    closed: Arc<AtomicBool>,
 }
 
 impl Shared {
@@ -205,6 +208,9 @@ impl Dispatch<ZkdeScreencastStreamUnstableV1, usize> for Handler {
             _ => return,
         };
         tracing::info!(index, ?node, "flux d'écran de KWin");
+        if node.is_err() {
+            handler.0.closed.store(true, Ordering::Relaxed);
+        }
         if let Some(output) = handler.0.lock().outputs.get_mut(*index) {
             output.node = Some(node);
         }
@@ -434,6 +440,7 @@ pub fn open_seat(patience: Duration) -> Result<Opened, StartFailure> {
     }
     let logical = result.iter().map(|o| o.logical).collect();
     Ok(Opened {
+        closed: Arc::clone(&shared.closed),
         outputs: result,
         seat: Box::new(KwinSeat {
             connection,

@@ -94,7 +94,11 @@ Recette de bout en bout (console, relais, modes de consentement, plusieurs écra
      le repère commun (`rmm-desktop`) : choix d'un écran ou de tous, tuiles JPEG, mesures, `ping`.
 4. **Écran verrouillé, GNOME** : gnome-shell ferme et refuse tout partage d'écran tant que la session
    est verrouillée (note §1.3). L'assistant interroge `org.gnome.ScreenSaver.GetActive` et refuse avec
-   la cause **`session_locked`**. **L'agent ne déverrouille pas la session** (root le pourrait par
+   la cause **`session_locked`**. Si la session se verrouille **pendant** une prise en main (ou si
+   l'utilisateur arrête le partage depuis l'indicateur), Mutter ferme la session (signal `Closed`) :
+   l'assistant le voit et la prise en main se termine, au lieu d'une image figée (le flux PipeWire,
+   sans reconnexion, s'arrête aussi). Sous KDE, KWin continue de partager l'écran de verrouillage
+   (comme X11) ; un flux fermé par KWin termine de même la session. **L'agent ne déverrouille pas la session** (root le pourrait par
    `loginctl unlock-session`) : ce serait ouvrir la session de l'utilisateur à quiconque passe devant
    le poste ; décision réservée au commanditaire.
 5. **Paquets** : `/usr/share/applications/rmm-agent-desktop.desktop` (`NoDisplay=true`,

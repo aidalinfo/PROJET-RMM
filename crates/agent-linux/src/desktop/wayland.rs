@@ -17,6 +17,8 @@
 //! positions du bureau → position dans un écran).
 
 use std::io::{Read, Write};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use rmm_desktop::DesktopError;
@@ -250,13 +252,16 @@ struct CapturedOutput {
 /// Source des images : un flux PipeWire par écran, assemblés à leur position.
 pub struct WaylandSource {
     outputs: Vec<CapturedOutput>,
+    /// Le compositeur a fermé le partage ([`Opened::closed`]).
+    closed: Arc<AtomicBool>,
     /// Zone et taille de l'image de la dernière capture : tout est recopié quand elles changent.
     last: Option<(CaptureArea, (u32, u32))>,
 }
 
 impl WaylandSource {
-    /// Écrans placés dans l'image par [`image_layout`].
-    pub fn new(outputs: Vec<(Output, Stream)>) -> Self {
+    /// Écrans placés dans l'image par [`image_layout`] ; `closed` : fin du partage annoncée par le
+    /// compositeur.
+    pub fn new(outputs: Vec<(Output, Stream)>, closed: Arc<AtomicBool>) -> Self {
         let sizes: Vec<(Rect, (u32, u32))> = outputs
             .iter()
             .map(|(output, stream)| (output.logical, stream.size()))
@@ -276,6 +281,7 @@ impl WaylandSource {
             .collect();
         Self {
             outputs,
+            closed,
             last: None,
         }
     }
@@ -294,6 +300,15 @@ impl ScreenSource for WaylandSource {
     }
 
     fn capture(&mut self, area: &CaptureArea, frame: &mut Frame) -> Result<Captured, DesktopError> {
+        // Session verrouillée (GNOME), partage arrêté par l'utilisateur, écran retiré : le flux ne
+        // dit rien (il attend un nœud qui ne revient pas) ; la session se termine au lieu de
+        // montrer une image figée.
+        if self.closed.load(Ordering::Relaxed) {
+            return Err(DesktopError::other(
+                "bureau Wayland",
+                "le compositeur a fermé le partage (session verrouillée ou partage arrêté)",
+            ));
+        }
         let current = (*area, (frame.width, frame.height));
         let force = self.last != Some(current);
         if force {
@@ -353,6 +368,9 @@ impl From<StreamError> for StartFailure {
 pub struct Opened {
     pub outputs: Vec<Output>,
     pub seat: Box<dyn Seat>,
+    /// Passe à `true` quand le compositeur ferme le partage (Mutter : signal `Closed` de la session ;
+    /// KWin : événement `closed` d'un flux).
+    pub closed: Arc<AtomicBool>,
 }
 
 impl Seat for Box<dyn Seat> {
@@ -407,7 +425,10 @@ pub fn run_helper(
             return Err(DesktopError::other("bureau Wayland", failure.detail));
         }
     };
-    let source = WaylandSource::new(opened.outputs.into_iter().zip(streams).collect());
+    let source = WaylandSource::new(
+        opened.outputs.into_iter().zip(streams).collect(),
+        opened.closed,
+    );
     let screens = source.image_rects();
     tracing::info!(
         compositor = compositor.as_str(),
@@ -539,6 +560,24 @@ mod tests {
         // Hors des écrans (sous l'écran 1, plus court) : ramené dans le plus proche.
         assert_eq!(locate(&screens, 3000, 1300), Some((1, 440.0, 1079.0)));
         assert_eq!(locate(&[], 0, 0), None);
+    }
+
+    #[test]
+    fn un_partage_ferme_par_le_compositeur_termine_la_capture() {
+        let closed = Arc::new(AtomicBool::new(false));
+        let mut source = WaylandSource::new(Vec::new(), Arc::clone(&closed));
+        let area = CaptureArea {
+            screen: None,
+            rect: Rect::new(0, 0, 2, 2),
+            scale: 1,
+        };
+        let mut frame = Frame::new(2, 2);
+        assert!(source.capture(&area, &mut frame).is_ok());
+        closed.store(true, Ordering::Relaxed);
+        let Err(error) = source.capture(&area, &mut frame) else {
+            panic!("capture poursuivie après la fermeture du partage");
+        };
+        assert!(error.to_string().contains("fermé le partage"), "{error}");
     }
 
     #[derive(Default)]

@@ -13,6 +13,8 @@
 //! en crans.
 
 use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use futures_util::StreamExt;
@@ -105,9 +107,11 @@ pub fn open_seat(patience: Duration) -> Result<Opened, StartFailure> {
             node: monitor.node,
         })
         .collect();
+    let closed = Arc::clone(&session.closed);
     Ok(Opened {
         outputs,
         seat: Box::new(MutterSeat(session)),
+        closed,
     })
 }
 
@@ -194,6 +198,9 @@ pub struct MutterSession {
     connection: zbus::Connection,
     session: OwnedObjectPath,
     pub monitors: Vec<MonitorStream>,
+    /// Session fermée par Mutter (signal `Closed` : écran verrouillé, partage arrêté depuis
+    /// l'indicateur de GNOME).
+    pub closed: Arc<AtomicBool>,
 }
 
 impl MutterSession {
@@ -206,16 +213,27 @@ impl MutterSession {
             .enable_all()
             .build()
             .map_err(|e| MutterError::Bus(e.to_string()))?;
-        let (connection, session, monitors) = runtime.block_on(async {
+        let (connection, session, monitors, mut closing) = runtime.block_on(async {
             tokio::time::timeout(patience, open()).await.map_err(|_| {
                 MutterError::Protocol(format!("session non démarrée en {} s", patience.as_secs()))
             })?
         })?;
+        let closed = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&closed);
+        runtime.spawn(async move {
+            if closing.next().await.is_some() {
+                tracing::info!(
+                    "session Mutter fermée par GNOME (verrouillage ou arrêt du partage)"
+                );
+                flag.store(true, Ordering::Relaxed);
+            }
+        });
         Ok(Self {
             runtime,
             connection,
             session,
             monitors,
+            closed,
         })
     }
 
@@ -291,7 +309,15 @@ where
         .await
 }
 
-async fn open() -> Result<(zbus::Connection, OwnedObjectPath, Vec<MonitorStream>), MutterError> {
+/// Session ouverte : connexion, objet de la session, écrans, et abonnement à son signal `Closed`.
+type OpenSession = (
+    zbus::Connection,
+    OwnedObjectPath,
+    Vec<MonitorStream>,
+    zbus::MessageStream,
+);
+
+async fn open() -> Result<OpenSession, MutterError> {
     let connection = zbus::Connection::session()
         .await
         .map_err(|e| MutterError::Bus(e.to_string()))?;
@@ -401,6 +427,20 @@ async fn open() -> Result<(zbus::Connection, OwnedObjectPath, Vec<MonitorStream>
     let mut added = zbus::MessageStream::for_match_rule(rule, &connection, Some(16))
         .await
         .map_err(refused)?;
+    let rule = zbus::MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .sender(REMOTE_DESKTOP)
+        .map_err(protocol)?
+        .path(session.as_str())
+        .map_err(protocol)?
+        .interface("org.gnome.Mutter.RemoteDesktop.Session")
+        .map_err(protocol)?
+        .member("Closed")
+        .map_err(protocol)?
+        .build();
+    let closing = zbus::MessageStream::for_match_rule(rule, &connection, Some(4))
+        .await
+        .map_err(refused)?;
     call(
         &connection,
         REMOTE_DESKTOP,
@@ -459,7 +499,7 @@ async fn open() -> Result<(zbus::Connection, OwnedObjectPath, Vec<MonitorStream>
             logical,
         });
     }
-    Ok((connection, session, monitors))
+    Ok((connection, session, monitors, closing))
 }
 
 #[cfg(test)]
