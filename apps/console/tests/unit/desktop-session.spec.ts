@@ -30,7 +30,7 @@ const access = {
 const SPS_IDR = [0, 0, 0, 1, 0x67, 0x42, 0xe0, 0x28, 0xab, 0, 0, 0, 1, 0x68, 0xce, 0, 0, 0, 1, 0x65, 0x88]
 const header = (extra: Partial<VideoFrameHeader> = {}): VideoFrameHeader => ({ codec: 'h264', keyframe: false, screen: 0, width: 1920, height: 1080, timestampUs: 1, inputSeq: 0, ...extra })
 
-function connect() {
+function connect(viewOnly = false) {
   const videos: [VideoFrameHeader, number[]][] = []
   const controls: AgentControl[] = []
   const ends: DesktopEnd[] = []
@@ -41,6 +41,7 @@ function connect() {
     jwt: 'jwt-better-auth',
     createSocket: FakeSocket.create,
     initialSeq: 0,
+    viewOnly,
     handlers: {
       onOpen: () => opened++,
       onVideo: (h, body) => videos.push([h, [...body]]),
@@ -126,6 +127,59 @@ describe('jambe spectateur du bureau', () => {
     socket.receive(bytes(1, JSON.stringify({ type: 'inconnu' })))
     expect(videos).toEqual([[header({ keyframe: true, inputSeq: 5 }), [1, 2, 3]]])
     expect(controls).toEqual([{ type: 'encoder', codec: 'jpeg_tiles', hardware: false, name: 'repli JPEG' }])
+  })
+
+  it('téléphone Android : actions système, texte et message numérotés et bornés en octets', () => {
+    const { viewer, socket } = connect()
+    socket.open()
+    viewer.mobileAction('back')
+    viewer.mobileAction('notifications')
+    expect(viewer.typeText('Bonjour é')).toBe(true)
+    // Bornes en octets UTF-8 : 2048 « é » font 4096 octets (accepté), un de plus est refusé.
+    expect(viewer.typeText('é'.repeat(2048))).toBe(true)
+    expect(viewer.typeText('é'.repeat(2049))).toBe(false)
+    expect(viewer.typeText('')).toBe(false)
+    expect(viewer.operatorMessage('Je prends la main')).toBe(true)
+    expect(viewer.operatorMessage('   ')).toBe(false)
+    expect(viewer.operatorMessage('a'.repeat(501))).toBe(false)
+    const sent = sentControls(socket)
+    expect(sent.slice(0, 3)).toEqual([
+      { type: 'mobile_action', action: 'back', input_seq: 1 },
+      { type: 'mobile_action', action: 'notifications', input_seq: 2 },
+      { type: 'type_text', text: 'Bonjour é', input_seq: 3 },
+    ])
+    expect(sent.at(-1)).toEqual({ type: 'operator_message', text: 'Je prends la main' })
+    expect(sent).toHaveLength(5)
+  })
+
+  it('pause demandée sur le téléphone, puis vue seule : aucune entrée, le message passe toujours', () => {
+    const { viewer, socket, controls } = connect()
+    socket.open()
+    socket.receive(bytes(1, JSON.stringify({ type: 'control_paused', paused: true })))
+    expect(controls).toEqual([{ type: 'control_paused', paused: true }])
+    expect(viewer.paused).toBe(true)
+    expect(viewer.inputSuspended).toBe(true)
+    viewer.pointerButton('left', true, 1, 2)
+    viewer.mobileAction('home')
+    expect(viewer.typeText('a')).toBe(false)
+    expect(sentControls(socket)).toEqual([])
+    expect(viewer.operatorMessage('Dites-moi quand reprendre')).toBe(true)
+    socket.receive(bytes(1, JSON.stringify({ type: 'control_paused', paused: false })))
+    expect(viewer.inputSuspended).toBe(false)
+    viewer.mobileAction('home')
+    expect(sentControls(socket).at(-1)).toEqual({ type: 'mobile_action', action: 'home', input_seq: 1 })
+
+    const watch = connect(true)
+    watch.socket.open()
+    expect(watch.viewer.inputSuspended).toBe(true)
+    watch.viewer.key('KeyA', true)
+    watch.viewer.pointerMove(1, 2)
+    watch.viewer.send({ type: 'secure_attention' })
+    watch.viewer.send({ type: 'clipboard', text: 'x' })
+    expect(watch.viewer.typeText('a')).toBe(false)
+    expect(watch.viewer.operatorMessage('Je regarde seulement')).toBe(true)
+    watch.viewer.send({ type: 'ping', seq: 3 })
+    expect(sentControls(watch.socket)).toEqual([{ type: 'operator_message', text: 'Je regarde seulement' }, { type: 'ping', seq: 3 }])
   })
 
   it('consentement redemandé : l’état est exposé et aucune entrée ne part pendant la consultation', () => {

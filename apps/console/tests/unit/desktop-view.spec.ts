@@ -56,9 +56,11 @@ class FakeDecoder implements DecoderLike {
   }
 }
 
-function openRoute(consent = 'prompt', joined = false) {
-  return route('POST', `/machines/${MACHINE_ID}/desktop-sessions`, () => json({ session_id: SESSION, machine_id: MACHINE_ID, consent_mode: consent, joined, viewer: viewerAccess }, 201))
+function openRoute(consent = 'prompt', joined = false, viewOnly = false) {
+  return route('POST', `/machines/${MACHINE_ID}/desktop-sessions`, (_request, url) => json({ session_id: SESSION, machine_id: MACHINE_ID, consent_mode: consent, joined, view_only: viewOnly || url.searchParams.get('view_only') === 'true', viewer: viewerAccess }, 201))
 }
+
+const phone = { ...machine, hostname: 'PIXEL-ALICE', os_family: 'android' }
 
 function mountView(api: FakeApi, locale: 'fr' | 'en' = 'fr', target: Record<string, unknown> = machine) {
   return mountWith(DesktopView, api, {
@@ -305,6 +307,108 @@ describe('DesktopView', () => {
     expect(w.get('[data-test="desktop-end"] [data-reason]').attributes('data-reason')).toBe('consentDenied')
     expect(w.get('[data-test="desktop-end"]').text()).toContain('a refusé la prise en main')
     expect(w.find('[data-test="desktop-reopen"]').exists()).toBe(true)
+  })
+
+  it('téléphone Android : toucher, actions système, saisie de texte et message ; ni clavier ni Ctrl+Alt+Suppr', async () => {
+    const api = fakeApi([openRoute('prompt')])
+    const w = mountView(api, 'fr', phone)
+    expect(w.get('[data-test="setup-consent"]').text()).toContain('accepte toujours')
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    expect(new URL(api.calls('POST', `/machines/${MACHINE_ID}/desktop-sessions`)[0]!.url).searchParams.has('view_only')).toBe(false)
+    const socket = FakeSocket.last()
+    socket.open()
+    socket.receive(encodeVideoFrame(header({ width: 1080, height: 2400 }), Uint8Array.from(SPS_IDR)))
+    await settle()
+    expect(w.find('[data-test="ctrl-alt-del"]').exists()).toBe(false)
+    expect(w.find('[data-test="send-clipboard"]').exists()).toBe(false)
+    expect(w.get('[data-test="mobile-back"]').attributes('aria-label')).toBe('Retour')
+
+    const canvas = w.get('[data-test="desktop-canvas"]')
+    ;(canvas.element as HTMLCanvasElement).getBoundingClientRect = () => ({ left: 0, top: 0, width: 540, height: 1200, right: 540, bottom: 1200, x: 0, y: 0, toJSON: () => ({}) })
+    await canvas.trigger('keydown', { code: 'KeyA' })
+    await canvas.trigger('pointerdown', { button: 2, clientX: 10, clientY: 10 })
+    await canvas.trigger('pointerdown', { button: 0, clientX: 270, clientY: 600 })
+    await canvas.trigger('pointerup', { button: 0, clientX: 270, clientY: 600 })
+    for (const action of ['back', 'home', 'recents', 'notifications']) await w.get(`[data-test="mobile-${action}"]`).trigger('click')
+    await w.get('[data-test="type-text"]').setValue('Bonjour')
+    await w.get('[data-test="type-text-form"]').trigger('submit')
+    await w.get('[data-test="operator-message"]').setValue('Je prends la main')
+    await w.get('[data-test="message-form"]').trigger('submit')
+    await settle()
+
+    const sent = sentControls(socket).filter((c) => c.type !== 'quality' && c.type !== 'ping')
+    const first = sent[0]?.input_seq as number
+    const seq = (n: number) => (first + n) >>> 0
+    expect(sent).toEqual([
+      { type: 'pointer_button', button: 'left', down: true, x: 540, y: 1200, input_seq: seq(0) },
+      { type: 'pointer_button', button: 'left', down: false, x: 540, y: 1200, input_seq: seq(1) },
+      { type: 'mobile_action', action: 'back', input_seq: seq(2) },
+      { type: 'mobile_action', action: 'home', input_seq: seq(3) },
+      { type: 'mobile_action', action: 'recents', input_seq: seq(4) },
+      { type: 'mobile_action', action: 'notifications', input_seq: seq(5) },
+      { type: 'type_text', text: 'Bonjour', input_seq: seq(6) },
+      { type: 'operator_message', text: 'Je prends la main' },
+    ])
+    expect((w.get('[data-test="type-text"]').element as HTMLInputElement).value).toBe('')
+    // Texte trop long en octets : bouton inactif.
+    await w.get('[data-test="type-text"]').setValue('é'.repeat(2049))
+    expect(w.get('[data-test="send-text"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('téléphone Android : pause demandée par l’utilisateur, puis refus et silence expliqués', async () => {
+    const api = fakeApi([openRoute('prompt')])
+    const w = mountView(api, 'fr', phone)
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    const socket = FakeSocket.last()
+    socket.open()
+    socket.receive(control({ type: 'control_paused', paused: true }))
+    await settle()
+    expect(w.get('[data-test="control-paused"]').text()).toContain('mis le contrôle en pause')
+    expect(w.get('[data-test="mobile-home"]').attributes('disabled')).toBeDefined()
+    await w.get('[data-test="mobile-home"]').trigger('click')
+    expect(sentControls(socket).some((c) => c.type === 'mobile_action')).toBe(false)
+    socket.receive(control({ type: 'control_paused', paused: false }))
+    await settle()
+    expect(w.find('[data-test="control-paused"]').exists()).toBe(false)
+
+    socket.receive(bytes(2, 'refusée par l\'agent : consent_denied'))
+    await settle()
+    expect(w.get('[data-test="desktop-end"]').text()).toContain('a refusé le partage de son écran')
+
+    await w.get('[data-test="desktop-reopen"]').trigger('click')
+    await settle()
+    const again = FakeSocket.last()
+    again.open()
+    again.receive(bytes(2, 'refusée par l\'agent : consent_timeout'))
+    await settle()
+    expect(w.get('[data-test="desktop-end"] [data-reason]').attributes('data-reason')).toBe('consentTimeout')
+    expect(w.get('[data-test="desktop-end"]').text()).toContain('devant l’appareil')
+  })
+
+  it('voir seulement : demandé à l’ouverture, badge affiché, aucune entrée ne part', async () => {
+    const api = fakeApi([openRoute('prompt')])
+    const w = mountView(api, 'en', phone)
+    await w.get('[data-test="view-only"]').setValue(true)
+    expect(w.get('[data-test="open-desktop"]').text()).toContain('View screen')
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    const call = api.calls('POST', `/machines/${MACHINE_ID}/desktop-sessions`)[0]!
+    expect(new URL(call.url).searchParams.get('view_only')).toBe('true')
+    const socket = FakeSocket.last()
+    socket.open()
+    socket.receive(encodeVideoFrame(header(), Uint8Array.from(SPS_IDR)))
+    await settle()
+    expect(w.get('[data-test="desktop-view-only"]').text()).toContain('View only')
+    const canvas = w.get('[data-test="desktop-canvas"]')
+    ;(canvas.element as HTMLCanvasElement).getBoundingClientRect = () => ({ left: 0, top: 0, width: 960, height: 540, right: 960, bottom: 540, x: 0, y: 0, toJSON: () => ({}) })
+    await canvas.trigger('pointerdown', { button: 0, clientX: 10, clientY: 10 })
+    await w.get('[data-test="mobile-back"]').trigger('click')
+    await w.get('[data-test="operator-message"]').setValue('Just watching')
+    await w.get('[data-test="message-form"]').trigger('submit')
+    const sent = sentControls(socket).filter((c) => c.type !== 'quality' && c.type !== 'ping')
+    expect(sent).toEqual([{ type: 'operator_message', text: 'Just watching' }])
   })
 
   it('poste Linux (X11) : Ctrl+Alt+Suppr et presse-papiers inactifs, avec la raison en infobulle', async () => {

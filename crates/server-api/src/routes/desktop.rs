@@ -8,6 +8,11 @@
 //!   (S9) est celui du **groupe** de la machine et part avec l'ordre d'ouverture, avec le nom du
 //!   technicien affiché à l'utilisateur. Machine hors ligne : 409 `machine_offline`, rien en file
 //!   d'attente. Relais saturé, ou plafond de sessions de l'organisation atteint : 503 `relay_busy`.
+//!   **Vue seule** (`?view_only=true`, ADR 0020) : même droit (`remote_control` ; la vue seule
+//!   restreint la prise en main, elle n'ajoute rien) ; l'ordre part avec `view_only`, l'ouverture
+//!   l'enregistre dans le détail de `desktop.open`, et le relais écarte toute entrée des
+//!   spectateurs. **Téléphone Android** : le consentement est toujours demandé (`ask`), quel que
+//!   soit le mode du groupe (le système l'impose à chaque session).
 //! - `POST /desktop-sessions/{id}/viewers` : un jeton pour un spectateur de plus.
 //! - `GET /desktop-sessions/{id}/viewer` : **jambe spectateur** du relais (WebSocket), derrière la
 //!   même chaîne que le reste de l'API : jeton, organisation, liste d'IP de l'organisation (S14),
@@ -23,6 +28,7 @@ use axum::extract::ws::WebSocketUpgrade;
 use axum::extract::ws::rejection::WebSocketUpgradeRejection;
 use axum::http::StatusCode;
 use axum::response::Response;
+use rmm_protocol::handshake::OsFamily;
 use rmm_protocol::ids::SessionId;
 use rmm_protocol::relay::{ChannelKind, ChannelParams, ConsentMode, DesktopParams};
 use rmm_server_core::MachineId;
@@ -31,8 +37,8 @@ use rmm_server_relay::Opened;
 use uuid::Uuid;
 
 use super::terminal::{relay_error, require_session, serve_viewer, viewer_access};
-use crate::auth::{ApiPath, Need, need};
-use crate::dto::{DesktopSessionDto, ViewerAccessDto};
+use crate::auth::{ApiPath, ApiQuery, Need, need};
+use crate::dto::{ConsentModeDto, DesktopSessionDto, OpenDesktopQuery, ViewerAccessDto};
 use crate::error::{ApiError, ErrorBody};
 use crate::routes::machines::require_enabled;
 use crate::state::ApiState;
@@ -50,12 +56,21 @@ pub(crate) fn consent_for_agent(mode: GroupConsent) -> ConsentMode {
     }
 }
 
+/// Consentement demandé pour une machine : celui du groupe, sauf sur un téléphone Android où il est
+/// toujours demandé (ADR 0020 : le système impose l'accord de l'utilisateur à chaque session).
+pub(crate) fn desktop_consent(os: Option<OsFamily>, group: GroupConsent) -> GroupConsent {
+    match os {
+        Some(OsFamily::Android) => GroupConsent::Prompt,
+        Some(OsFamily::Windows | OsFamily::Linux | OsFamily::Macos) | None => group,
+    }
+}
+
 /// Ouvre (ou rejoint) la session de bureau distant d'une machine.
 #[utoipa::path(
     post,
     path = "/machines/{id}/desktop-sessions",
     tag = "desktop",
-    params(("id" = Uuid, Path, description = "Machine")),
+    params(("id" = Uuid, Path, description = "Machine"), OpenDesktopQuery),
     responses(
         (status = 201, body = DesktopSessionDto),
         (status = 403, body = ErrorBody),
@@ -68,15 +83,16 @@ pub(crate) async fn open_desktop_session(
     Need(ctx, _): Need<need::RemoteControl>,
     state: State,
     ApiPath(id): ApiPath<Uuid>,
+    ApiQuery(query): ApiQuery<OpenDesktopQuery>,
 ) -> Result<(StatusCode, Json<DesktopSessionDto>), ApiError> {
     let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
     require_enabled(&machine)?;
     let group = state.db().get_group(&ctx.scope, machine.group_id).await?;
+    let consent = desktop_consent(machine.os_family, group.consent_mode);
     let params = ChannelParams::Desktop(DesktopParams {
-        consent: consent_for_agent(group.consent_mode),
+        consent: consent_for_agent(consent),
         operator_name: ctx.email.clone(),
-        // « Voir seulement » : pas encore proposé par la console (lot 13, étape 3).
-        view_only: false,
+        view_only: query.view_only.unwrap_or(false),
     });
     let opened = state
         .relay()
@@ -87,11 +103,13 @@ pub(crate) async fn open_desktop_session(
         Opened::New(grant) => (grant, false),
         Opened::Joined(grant) => (grant, true),
     };
+    let view_only = grant.view_only;
     let session = DesktopSessionDto {
         session_id: grant.session_id.0,
         machine_id: machine.id.0,
-        consent_mode: group.consent_mode.into(),
+        consent_mode: ConsentModeDto::from(consent),
         joined,
+        view_only,
         viewer: viewer_access(grant, RESOURCE),
     };
     Ok((StatusCode::CREATED, Json(session)))
@@ -158,5 +176,21 @@ mod tests {
         assert_eq!(consent_for_agent(GroupConsent::Prompt), ConsentMode::Ask);
         assert_eq!(consent_for_agent(GroupConsent::Notify), ConsentMode::Notify);
         assert_eq!(consent_for_agent(GroupConsent::None), ConsentMode::None);
+    }
+
+    #[test]
+    fn un_telephone_android_demande_toujours_le_consentement() {
+        for group in [
+            GroupConsent::Prompt,
+            GroupConsent::Notify,
+            GroupConsent::None,
+        ] {
+            assert_eq!(
+                desktop_consent(Some(OsFamily::Android), group),
+                GroupConsent::Prompt
+            );
+            assert_eq!(desktop_consent(Some(OsFamily::Windows), group), group);
+            assert_eq!(desktop_consent(None, group), group);
+        }
     }
 }

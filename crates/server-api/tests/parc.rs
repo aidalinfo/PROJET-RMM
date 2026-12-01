@@ -131,6 +131,10 @@ async fn detail_inventaire_logiciels_et_recherche_par_logiciel() {
     assert_eq!(inventory["hardware"]["cpu_cores"], 4);
     assert_eq!(inventory["network"][0]["addresses"][0], "192.168.1.20");
     assert_eq!(inventory["software_count"], 2);
+    assert!(
+        inventory["mobile"].is_null(),
+        "pas de fiche mobile pour un poste"
+    );
 
     let software = app.get(&format!("/machines/{id}/software"), &token).await;
     let names: Vec<&str> = software.json()["items"]
@@ -360,4 +364,44 @@ async fn chaque_action_sensible_est_auditee_avec_acteur_cible_et_ip() {
     // Un technicien ne lit pas l'audit (S10).
     let tech = app.token(&f.org, &random_user(), "technician");
     app.get("/audit", &tech).await.expect(StatusCode::FORBIDDEN);
+}
+
+/// Lot 13 (ADR 0020) : l'état d'un téléphone remonté par l'agent Android (batterie, réseau,
+/// correctif de sécurité, nom de l'appareil) est conservé avec l'inventaire et servi à la console.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn l_inventaire_d_un_telephone_garde_son_etat_mobile() {
+    let app = app().await;
+    let f = fleet(&app, "PIXEL-ALICE").await;
+    let mut phone = inventory("PIXEL-ALICE", &[]);
+    phone.os.family = rmm_protocol::handshake::OsFamily::Android;
+    phone.os.name = "Android".into();
+    phone.os.version = "15".into();
+    phone.hardware = None;
+    phone.mobile = Some(rmm_protocol::inventory::MobileInfo {
+        battery_percent: Some(42),
+        charging: Some(true),
+        security_patch: Some("2026-11-01".into()),
+        network: Some("wifi".into()),
+        device_name: Some("Pixel d'Alice".into()),
+    });
+    app.db
+        .store_inventory(&f.scope, f.machine.id, &phone)
+        .await
+        .expect("inventaire");
+    let token = app.token(&f.org, &random_user(), "viewer");
+    let id = f.machine.id;
+
+    let detail = app.get(&format!("/machines/{id}"), &token).await;
+    assert_eq!(detail.json()["os_family"], "android");
+    let inventory = app.get(&format!("/machines/{id}/inventory"), &token).await;
+    inventory.expect(StatusCode::OK);
+    let inventory = inventory.json();
+    assert!(inventory["hardware"].is_null());
+    let mobile = &inventory["mobile"];
+    assert_eq!(mobile["battery_percent"], 42);
+    assert_eq!(mobile["charging"], true);
+    assert_eq!(mobile["security_patch"], "2026-11-01");
+    assert_eq!(mobile["network"], "wifi");
+    assert_eq!(mobile["device_name"], "Pixel d'Alice");
 }

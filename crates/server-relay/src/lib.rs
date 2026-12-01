@@ -157,6 +157,9 @@ pub struct ViewerGrant {
     pub expires_in: Duration,
     /// Le contenu de la session est enregistré (terminal, ADR 0024).
     pub recorded: bool,
+    /// Bureau en **vue seule** (ADR 0020) : le relais ne transmet à l'agent aucune entrée d'un
+    /// spectateur. Une session rejointe garde le mode choisi à son ouverture.
+    pub view_only: bool,
 }
 
 /// Ce que l'ouverture d'une session demande à l'agent.
@@ -255,6 +258,8 @@ struct Session {
     agent_inbox: Mutex<Option<mpsc::Receiver<Bytes>>>,
     /// Terminal : enregistrement du contenu (ADR 0024), si le réglage de l'organisation est actif.
     recording: Option<Recorder>,
+    /// Bureau ouvert en vue seule (ADR 0020) : les entrées des spectateurs ne partent pas.
+    view_only: bool,
     state: Mutex<SessionState>,
     closed: CancellationToken,
 }
@@ -599,6 +604,10 @@ impl Relay {
             }
             ChannelKind::Terminal | ChannelKind::Desktop => (None, None),
         };
+        let view_only = matches!(
+            &opening,
+            Opening::Channel(ChannelParams::Desktop(params)) if params.view_only
+        );
         let transfer = match &opening {
             Opening::Channel(_) => None,
             Opening::Transfer(spec) => Some(TransferState::new(spec.clone())),
@@ -621,6 +630,7 @@ impl Relay {
             desktop_shown: Mutex::new(None),
             agent_inbox: Mutex::new(Some(agent_inbox)),
             recording: record.then(|| Recorder::new(&config.recording, now)),
+            view_only,
             state: Mutex::new(SessionState {
                 agent_grant: Some(agent_grant),
                 viewer_grants: vec![viewer_grant],
@@ -653,6 +663,7 @@ impl Relay {
                     token: join_secret,
                     expires_in: config.token_ttl,
                     recorded: open.recording.is_some(),
+                    view_only: open.view_only,
                 }));
             }
             if sessions.len() >= config.max_sessions {
@@ -736,6 +747,7 @@ impl Relay {
             token: viewer_secret,
             expires_in: config.token_ttl,
             recorded,
+            view_only,
         }))
     }
 
@@ -754,6 +766,7 @@ impl Relay {
             token: secret,
             expires_in: ttl,
             recorded: session.recording.is_some(),
+            view_only: session.view_only,
         })
     }
 
@@ -1312,6 +1325,11 @@ impl Relay {
                         frames_limit.acquire(1).await;
                         bytes_limit.acquire(bytes.len() as u64).await;
                         match leg::check_frame(session.kind, session.direction(), LegRole::Viewer, &bytes) {
+                            Ok(Verdict::Forward) if session.view_only && acts_on_machine(&bytes) => {
+                                // Vue seule (ADR 0020) : l'entrée est écartée sans couper la jambe
+                                // (un navigateur peut encore envoyer un mouvement en transit).
+                                tracing::debug!(session_id = %session.id, "entrée écartée : session en vue seule");
+                            }
                             Ok(Verdict::Forward) => {
                                 metrics::RELAY_BYTES.add(
                                     &[kind_name(session.kind), "viewers_to_agent"],
@@ -1387,6 +1405,45 @@ async fn to_agent(session: &Session, numbers: Option<&mut ViewerSeq>, bytes: Byt
         }
     }
     true
+}
+
+/// Contrôle de bureau d'un spectateur qui **agit sur le poste** (clavier, pointeur, molette, actions
+/// et texte d'un téléphone, Ctrl+Alt+Suppr, presse-papiers) : refusé en vue seule (ADR 0020). Le
+/// choix de l'écran, la qualité, l'image clé, le `ping` et le message à l'utilisateur restent permis.
+/// Trame déjà admise par [`leg::check_frame`] ; une trame illisible ici n'est pas une entrée.
+fn acts_on_machine(bytes: &[u8]) -> bool {
+    if bytes.first() != Some(&CONTROL_TAG) {
+        return false;
+    }
+    let Ok(RelayFrame::Control(json)) = RelayFrame::decode(bytes) else {
+        return false;
+    };
+    let Ok(control) = DesktopControl::parse_from(&json, LegRole::Viewer) else {
+        return false;
+    };
+    match control {
+        DesktopControl::Key { .. }
+        | DesktopControl::PointerMove { .. }
+        | DesktopControl::PointerButton { .. }
+        | DesktopControl::Wheel { .. }
+        | DesktopControl::ReleaseAll
+        | DesktopControl::SecureAttention
+        | DesktopControl::MobileAction { .. }
+        | DesktopControl::TypeText { .. }
+        | DesktopControl::Clipboard { .. } => true,
+        DesktopControl::SelectScreen { .. }
+        | DesktopControl::Quality { .. }
+        | DesktopControl::RequestKeyframe
+        | DesktopControl::Ping { .. }
+        | DesktopControl::OperatorMessage { .. }
+        | DesktopControl::Screens { .. }
+        | DesktopControl::Encoder { .. }
+        | DesktopControl::DesktopChanged { .. }
+        | DesktopControl::Stats { .. }
+        | DesktopControl::Pong { .. }
+        | DesktopControl::Consent { .. }
+        | DesktopControl::ControlPaused { .. } => false,
+    }
 }
 
 /// Contrôle de bureau porteur d'un numéro (entrée, `ping`), lu d'une trame déjà admise.

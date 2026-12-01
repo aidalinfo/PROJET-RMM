@@ -1122,6 +1122,112 @@ async fn chaque_spectateur_de_bureau_ne_recoit_que_l_echo_de_ses_propres_numeros
     }
 }
 
+/// ADR 0020, lot 13 critère 3 : en vue seule, aucune entrée d'un spectateur n'atteint le poste
+/// (clavier, pointeur, molette, actions et texte d'un téléphone, Ctrl+Alt+Suppr, presse-papiers),
+/// sans couper la jambe ; `ping` et message à l'utilisateur passent. Un second technicien qui
+/// rejoint la session hérite de la vue seule, même s'il demandait la main.
+#[tokio::test]
+async fn en_vue_seule_le_relais_ne_transmet_aucune_entree() {
+    use rmm_protocol::desktop::MobileAction;
+
+    let fx = fixture();
+    let view_only = ChannelParams::Desktop(rmm_protocol::relay::DesktopParams {
+        consent: rmm_protocol::relay::ConsentMode::Ask,
+        operator_name: "tech@exemple.fr".into(),
+        view_only: true,
+    });
+    let grant = match fx
+        .relay
+        .open_or_join_session(&fx.scope, fx.machine, fx.agent, view_only)
+        .await
+        .expect("session ouverte")
+    {
+        Opened::New(grant) => grant,
+        Opened::Joined(_) => panic!("nouvelle session attendue"),
+    };
+    assert!(grant.view_only);
+    let id = grant.session_id;
+    let order = fx.hub.open_order(id);
+    let mut agent = fx.agent_leg();
+    agent.hello(id, LegRole::Agent, &order.token);
+    fx.wait(id, |s| s.agent_attached).await;
+
+    // Un second technicien qui demande la main rejoint la session telle qu'elle est.
+    match fx
+        .relay
+        .open_or_join_session(&fx.scope, fx.machine, fx.agent, desktop_params())
+        .await
+        .expect("session rejointe")
+    {
+        Opened::Joined(joined) => assert!(joined.view_only, "la vue seule s'impose au second"),
+        Opened::New(_) => panic!("la session ouverte doit être rejointe"),
+    }
+    assert!(
+        fx.relay
+            .grant_viewer(&fx.scope, id)
+            .expect("jeton")
+            .view_only
+    );
+
+    let viewer = fx.join(id, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 1).await;
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::RequestKeyframe
+    );
+    for input in [
+        pointer(1),
+        DesktopControl::PointerButton {
+            button: rmm_protocol::desktop::MouseButton::Left,
+            down: true,
+            x: 1,
+            y: 2,
+            input_seq: 2,
+        },
+        DesktopControl::Key {
+            code: "KeyA".into(),
+            down: true,
+            input_seq: 3,
+        },
+        DesktopControl::Wheel {
+            dx: 0,
+            dy: 120,
+            input_seq: 4,
+        },
+        DesktopControl::MobileAction {
+            action: MobileAction::Home,
+            input_seq: 5,
+        },
+        DesktopControl::TypeText {
+            text: "secret".into(),
+            input_seq: 6,
+        },
+        DesktopControl::SecureAttention,
+        DesktopControl::ReleaseAll,
+        DesktopControl::Clipboard {
+            text: "presse-papiers".into(),
+        },
+    ] {
+        viewer.desktop(&input);
+    }
+    // Le `ping` qui suit est le premier contrôle reçu par l'agent : rien de ce qui précède n'est passé.
+    viewer.desktop(&DesktopControl::Ping { seq: 9 });
+    assert!(matches!(
+        desktop_control(agent.frame().await),
+        DesktopControl::Ping { .. }
+    ));
+    let message = DesktopControl::OperatorMessage {
+        text: "Je regarde votre écran".into(),
+    };
+    viewer.desktop(&message);
+    assert_eq!(desktop_control(agent.frame().await), message);
+    // La jambe du spectateur est toujours là.
+    assert_eq!(
+        fx.relay.status(fx.scope.org_id(), id).map(|s| s.viewers),
+        Some(1)
+    );
+}
+
 fn desktop_changed(desktop: rmm_protocol::desktop::DesktopKind) -> DesktopControl {
     DesktopControl::DesktopChanged { desktop }
 }

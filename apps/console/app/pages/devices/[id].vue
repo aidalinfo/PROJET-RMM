@@ -60,15 +60,17 @@ const osText = computed(() => {
 // Onglets : une page enfant par onglet ; un onglet sans page est affiché désactivé. Un onglet que le rôle
 // ne permet pas (capacité absente) ou qui ne vaut pas pour le système de la machine est masqué.
 type Capability = Parameters<typeof can>[0]
-const TABS: readonly { key: string; icon: string; sub: string; capability?: Capability; osFamilies?: readonly string[] }[] = [
+// `notOn` : systèmes où l'onglet n'a pas d'objet (téléphone Android : ni terminal, ni fichiers, ni
+// scripts, ADR 0020).
+const TABS: readonly { key: string; icon: string; sub: string; capability?: Capability; osFamilies?: readonly string[]; notOn?: readonly string[] }[] = [
   { key: 'general', icon: 'info', sub: '' },
   { key: 'software', icon: 'apps', sub: 'software' },
   // Bureau distant (lots 4 et 9) : Windows, et Linux en session X11 (une session Wayland est refusée par
   // l'agent avec un motif dédié) ; capacité « prise en main ».
   { key: 'desktop', icon: 'desktop-windows', sub: 'desktop', capability: 'remote_control', osFamilies: DESKTOP_OS_FAMILIES },
-  { key: 'terminal', icon: 'terminal', sub: 'terminal', capability: 'open_terminal' },
-  { key: 'files', icon: 'folder', sub: 'files', capability: 'transfer_files' },
-  { key: 'scripts', icon: 'code', sub: 'scripts', capability: 'run_commands' },
+  { key: 'terminal', icon: 'terminal', sub: 'terminal', capability: 'open_terminal', notOn: ['android'] },
+  { key: 'files', icon: 'folder', sub: 'files', capability: 'transfer_files', notOn: ['android'] },
+  { key: 'scripts', icon: 'code', sub: 'scripts', capability: 'run_commands', notOn: ['android'] },
   { key: 'events', icon: 'receipt-long', sub: 'events', capability: 'read_event_logs', osFamilies: ['windows'] },
   // Correctifs Windows (lot 5) : la liste ne demande que la consultation du parc ; rafraîchir et
   // installer exigent `install_patches` (masqués dans l'onglet).
@@ -76,7 +78,7 @@ const TABS: readonly { key: string; icon: string; sub: string; capability?: Capa
 ]
 
 const tabs = computed(() =>
-  TABS.filter((tab) => (!tab.capability || can(tab.capability)) && (!tab.osFamilies || tab.osFamilies.includes(machine.value?.os_family ?? ''))).map((tab) => {
+  TABS.filter((tab) => (!tab.capability || can(tab.capability)) && (!tab.osFamilies || tab.osFamilies.includes(machine.value?.os_family ?? '')) && !tab.notOn?.includes(machine.value?.os_family ?? '')).map((tab) => {
     const to = tab.sub ? `/devices/${id.value}/${tab.sub}` : `/devices/${id.value}`
     const resolved = router.resolve(to)
     const leaf = resolved.matched[resolved.matched.length - 1]

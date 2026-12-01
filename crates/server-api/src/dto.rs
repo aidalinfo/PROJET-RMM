@@ -7,7 +7,7 @@ use std::net::IpAddr;
 use rmm_protocol::command::{ExecContext, OutputStream, Shell};
 use rmm_protocol::eventlog::{EventLevel, EventRecord};
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
-use rmm_protocol::inventory::{DiskInfo, HardwareInfo, NetworkInterface, OsInfo};
+use rmm_protocol::inventory::{DiskInfo, HardwareInfo, MobileInfo, NetworkInterface, OsInfo};
 use rmm_server_core::repo::commands::{CommandJob, CommandResult, ResultStatus};
 use rmm_server_core::repo::enrollment::EnrollmentToken;
 use rmm_server_core::repo::groups::{ConsentMode, MachineGroup};
@@ -474,6 +474,34 @@ impl From<NetworkInterface> for NetworkInterfaceDto {
     }
 }
 
+/// État d'un téléphone ou d'une tablette (agent Android, ADR 0020), tel que l'agent le lit. Chaque
+/// champ peut manquer : le système peut en refuser la lecture.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct MobileDto {
+    /// Charge de la batterie, de 0 à 100.
+    pub battery_percent: Option<u8>,
+    /// Batterie en charge.
+    pub charging: Option<bool>,
+    /// Niveau du correctif de sécurité Android, ex. « 2026-11-01 ».
+    pub security_patch: Option<String>,
+    /// Réseau utilisé, ex. « wifi », « cellular ».
+    pub network: Option<String>,
+    /// Nom de l'appareil donné par l'utilisateur.
+    pub device_name: Option<String>,
+}
+
+impl From<MobileInfo> for MobileDto {
+    fn from(m: MobileInfo) -> Self {
+        Self {
+            battery_percent: m.battery_percent,
+            charging: m.charging,
+            security_patch: m.security_patch,
+            network: m.network,
+            device_name: m.device_name,
+        }
+    }
+}
+
 /// Dernier inventaire complet d'une machine. Les logiciels sont servis à part, paginés
 /// (`/machines/{id}/software`).
 #[derive(Debug, Clone, Serialize, ToSchema)]
@@ -493,6 +521,8 @@ pub struct InventoryDto {
     #[serde(with = "time::serde::rfc3339::option")]
     pub boot_time: Option<OffsetDateTime>,
     pub software_count: u64,
+    /// Téléphone ou tablette (Android) : batterie, réseau, correctif de sécurité… ; absent sinon.
+    pub mobile: Option<MobileDto>,
 }
 
 impl From<InventorySnapshot> for InventoryDto {
@@ -511,6 +541,7 @@ impl From<InventorySnapshot> for InventoryDto {
             logged_on_users: inv.logged_on_users,
             boot_time: inv.boot_time,
             software_count: u64::try_from(inv.software.len()).unwrap_or(u64::MAX),
+            mobile: inv.mobile.map(Into::into),
         }
     }
 }
@@ -1434,7 +1465,19 @@ pub struct DesktopSessionDto {
     pub consent_mode: ConsentModeDto,
     /// Vrai si la session était déjà ouverte par un autre technicien : ce spectateur la rejoint.
     pub joined: bool,
+    /// Session en **vue seule** (ADR 0020) : aucune entrée ne part vers le poste. Une session
+    /// rejointe garde le mode choisi par celui qui l'a ouverte.
+    pub view_only: bool,
     pub viewer: ViewerAccessDto,
+}
+
+/// Ouverture d'une session de bureau.
+#[derive(Debug, Clone, Default, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct OpenDesktopQuery {
+    /// `true` : **voir seulement** (ADR 0020). L'agent n'applique aucune entrée et l'annonce à
+    /// l'utilisateur ; le relais n'en transmet aucune. Défaut : prise en main.
+    pub view_only: Option<bool>,
 }
 
 #[cfg(test)]

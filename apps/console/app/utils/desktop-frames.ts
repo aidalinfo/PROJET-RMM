@@ -171,6 +171,15 @@ export type ViewerControl =
   | { type: 'request_keyframe' }
   | { type: 'ping'; seq: number }
   | { type: 'clipboard'; text: string }
+  // Téléphone Android (ADR 0020) : actions système sans touche, texte du champ actif, message à
+  // l'utilisateur.
+  | { type: 'mobile_action'; action: MobileAction; input_seq: number }
+  | { type: 'type_text'; text: string; input_seq: number }
+  | { type: 'operator_message'; text: string }
+
+/** Action système d'un téléphone (`MobileAction` côté Rust). */
+export type MobileAction = 'back' | 'home' | 'recents' | 'notifications'
+export const MOBILE_ACTIONS: readonly MobileAction[] = ['back', 'home', 'recents', 'notifications']
 
 /** Messages de l'agent vers le navigateur (les autres sont ignorés). */
 export type AgentControl =
@@ -181,9 +190,31 @@ export type AgentControl =
   | { type: 'pong'; seq: number }
   | { type: 'clipboard'; text: string }
   | { type: 'consent'; state: ConsentState }
+  /** L'utilisateur du téléphone a mis le contrôle en pause (ou l'a repris) depuis la bulle de l'agent. */
+  | { type: 'control_paused'; paused: boolean }
 
 /** Taille maximale du presse-papiers relayé (octets UTF-8), comme côté Rust. */
 export const MAX_CLIPBOARD_BYTES = 128 * 1024
+/** Texte saisi d'un coup dans le champ actif d'un téléphone (octets UTF-8, `MAX_TYPED_TEXT_BYTES`). */
+export const MAX_TYPED_TEXT_BYTES = 4096
+/** Message du technicien affiché à l'utilisateur (octets UTF-8, `MAX_OPERATOR_MESSAGE_BYTES`). */
+export const MAX_OPERATOR_MESSAGE_BYTES = 500
+
+/** Longueur en octets UTF-8 (les bornes du relais se comptent ainsi, pas en caractères). */
+export function utf8Length(text: string): number {
+  return new TextEncoder().encode(text).length
+}
+
+/** Texte à saisir sur le téléphone : non vide et dans la borne (sinon le relais coupe la jambe). */
+export function validTypedText(text: string): boolean {
+  const n = utf8Length(text)
+  return n >= 1 && n <= MAX_TYPED_TEXT_BYTES
+}
+
+/** Message à l'utilisateur : pas seulement des blancs, et dans la borne. */
+export function validOperatorMessage(text: string): boolean {
+  return text.trim() !== '' && utf8Length(text) <= MAX_OPERATOR_MESSAGE_BYTES
+}
 
 const encoder = new TextEncoder()
 
@@ -228,6 +259,8 @@ export function parseAgentControl(payload: Uint8Array): AgentControl | null {
       return typeof v.text === 'string' ? { type: 'clipboard', text: v.text } : null
     case 'consent':
       return v.state === 'asking' || v.state === 'granted' || v.state === 'notified' ? { type: 'consent', state: v.state } : null
+    case 'control_paused':
+      return typeof v.paused === 'boolean' ? { type: 'control_paused', paused: v.paused } : null
     default:
       return null
   }

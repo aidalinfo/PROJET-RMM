@@ -117,6 +117,13 @@ agent quel que soit le nombre de techniciens. Le consentement (S9) est celui du 
 même chaîne (jeton, organisation, liste d'IP, capacité). Les routes du terminal ignorent une session
 de bureau et inversement (404).
 
+**Vue seule** (`?view_only=true`, ADR 0020) : l'ordre d'ouverture porte `view_only`, que l'audit
+`desktop.open` reprend. Le relais garde le mode de la session et **écarte** toute entrée d'un
+spectateur (clavier, pointeur, molette, `release_all`, Ctrl+Alt+Suppr, presse-papiers, `mobile_action`,
+`type_text`) sans couper sa jambe ; écran, qualité, image clé, `ping` et `operator_message` passent.
+Une session rejointe garde son mode (`view_only` de la réponse). Téléphone Android : le consentement
+est toujours `ask`, quel que soit le groupe.
+
 Trames (`rmm_protocol::desktop`) :
 
 | Octet | Trame | Sens |

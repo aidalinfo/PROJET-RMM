@@ -2,6 +2,9 @@
 // Onglet « Général » du détail (maquette §3.6, lot 1) : dernier inventaire complet (système, matériel,
 // disques, réseau, utilisateurs connectés) et carte « Agent ». Les jauges processeur et mémoire de la
 // maquette supposent une supervision en temps réel (N1) : seules les jauges des disques sont montrées.
+// Téléphone Android (lot 13, ADR 0020) : tuiles de l'appareil (modèle, version d'Android, correctif de
+// sécurité, batterie, réseau, nom donné par l'utilisateur), lues dans `inventory.mobile` ; le stockage
+// reste dans les jauges des disques.
 import type { Schemas } from '@rmm/api-client'
 
 import { useDeviceContext } from '~/composables/useDeviceContext'
@@ -83,6 +86,44 @@ const disks = computed(() =>
   }),
 )
 
+interface Tile {
+  key: string
+  icon: string
+  label: string
+  value: string
+  sub?: string
+  /** Jauge (0 à 1), pour la batterie. */
+  ratio?: number
+}
+
+const android = computed(() => machine.value?.os_family === 'android')
+const NETWORKS = new Set(['wifi', 'cellular', 'ethernet', 'none'])
+
+const mobileTiles = computed<Tile[]>(() => {
+  const inv = inventory.value
+  if (!inv || !android.value) return []
+  const m = inv.mobile
+  const unknown = t('devices.mobile.unknown')
+  const model = [inv.hardware?.manufacturer, inv.hardware?.model].filter(Boolean).join(' ')
+  const battery = m?.battery_percent
+  const network = m?.network?.trim()
+  const tiles: Tile[] = [
+    { key: 'model', icon: 'mobile-2', label: t('devices.mobile.model'), value: model || unknown, sub: m?.device_name ? t('devices.mobile.deviceName', { name: m.device_name }) : undefined },
+    { key: 'android', icon: 'android', label: t('devices.mobile.android'), value: inv.os.version ? t('devices.mobile.androidValue', { version: inv.os.version }) : unknown, sub: inv.os.build || undefined },
+    { key: 'patch', icon: 'security', label: t('devices.mobile.securityPatch'), value: m?.security_patch || unknown },
+    {
+      key: 'battery',
+      icon: m?.charging ? 'battery-charging-full' : 'battery-full',
+      label: t('devices.mobile.battery'),
+      value: battery === undefined || battery === null ? unknown : formatPercent(battery / 100, locale.value),
+      sub: m?.charging === undefined || m?.charging === null ? undefined : m.charging ? t('devices.mobile.charging') : t('devices.mobile.notCharging'),
+      ratio: battery === undefined || battery === null ? undefined : Math.min(1, Math.max(0, battery / 100)),
+    },
+    { key: 'network', icon: 'wifi', label: t('devices.mobile.network'), value: network ? (NETWORKS.has(network) ? t(`devices.mobile.networks.${network}`) : network) : unknown },
+  ]
+  return tiles
+})
+
 const agentRows = computed<Row[]>(() => {
   const m = machine.value
   if (!m) return []
@@ -111,6 +152,17 @@ const agentRows = computed<Row[]>(() => {
         <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
       </div>
       <template v-else-if="inventory">
+        <section v-if="android" class="rmm-card p-6 flex flex-col gap-5" data-test="mobile">
+          <h2 class="rmm-h2">{{ $t('devices.mobile.title') }}</h2>
+          <div class="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
+            <div v-for="tile in mobileTiles" :key="tile.key" class="flex flex-col gap-2 p-4 rounded-(--radius-sm) bg-(--surface-2)" :data-test="`mobile-${tile.key}`">
+              <div class="flex items-center gap-1.5 text-[13px] text-(--text-2)"><RmmIcon :name="tile.icon" :size="16" /><span class="truncate">{{ tile.label }}</span></div>
+              <div class="text-[15px] font-semibold break-words">{{ tile.value }}</div>
+              <div v-if="tile.ratio !== undefined" class="h-1.5 rounded-[3px] bg-(--border) overflow-hidden"><div class="h-full rounded-[3px]" :class="tile.ratio <= 0.15 ? 'bg-(--err)' : tile.ratio <= 0.3 ? 'bg-(--warn)' : 'bg-(--ok)'" :style="{ width: `${Math.round(tile.ratio * 100)}%` }" /></div>
+              <div v-if="tile.sub" class="text-xs text-(--text-3) break-words">{{ tile.sub }}</div>
+            </div>
+          </div>
+        </section>
         <section class="rmm-card p-6 flex flex-col gap-5">
           <h2 class="rmm-h2">{{ $t('devices.general.system') }}</h2>
           <div v-if="disks.length" class="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3" data-test="disks">

@@ -1886,6 +1886,11 @@ export interface components {
             machine_id: string;
             /** Format: uuid */
             session_id: string;
+            /**
+             * @description Session en **vue seule** (ADR 0020) : aucune entrée ne part vers le poste. Une session
+             *     rejointe garde le mode choisi par celui qui l'a ouverte.
+             */
+            view_only: boolean;
             viewer: components["schemas"]["ViewerAccessDto"];
         };
         /** @description Contenu d'un répertoire du poste. */
@@ -2244,6 +2249,7 @@ export interface components {
             logged_on_users: string[];
             /** Format: uuid */
             machine_id: string;
+            mobile?: null | components["schemas"]["MobileDto"];
             network: components["schemas"]["NetworkInterfaceDto"][];
             os: components["schemas"]["OsInfoDto"];
             /** Format: date-time */
@@ -2432,6 +2438,25 @@ export interface components {
             organization_id: string;
             role: components["schemas"]["RoleDto"];
             user_id: string;
+        };
+        /**
+         * @description État d'un téléphone ou d'une tablette (agent Android, ADR 0020), tel que l'agent le lit. Chaque
+         *     champ peut manquer : le système peut en refuser la lecture.
+         */
+        MobileDto: {
+            /**
+             * Format: int32
+             * @description Charge de la batterie, de 0 à 100.
+             */
+            battery_percent?: number | null;
+            /** @description Batterie en charge. */
+            charging?: boolean | null;
+            /** @description Nom de l'appareil donné par l'utilisateur. */
+            device_name?: string | null;
+            /** @description Réseau utilisé, ex. « wifi », « cellular ». */
+            network?: string | null;
+            /** @description Niveau du correctif de sécurité Android, ex. « 2026-11-01 ». */
+            security_patch?: string | null;
         };
         /** @description Nouveau groupe d'une machine. */
         MoveMachineDto: {
@@ -5033,7 +5058,13 @@ export interface operations {
     };
     open_desktop_session: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description `true` : **voir seulement** (ADR 0020). L'agent n'applique aucune entrée et l'annonce à
+                 *     l'utilisateur ; le relais n'en transmet aucune. Défaut : prise en main.
+                 */
+                view_only?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Machine */

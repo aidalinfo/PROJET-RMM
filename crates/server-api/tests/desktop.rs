@@ -266,3 +266,84 @@ async fn s14_la_jambe_spectateur_du_bureau_est_filtree_par_ip() {
     resp.expect(StatusCode::BAD_REQUEST);
     assert_eq!(resp.code(), "websocket_required");
 }
+
+/// Lot 13 (ADR 0020) : `?view_only=true` part dans l'ordre d'ouverture et dans l'audit
+/// `desktop.open` ; un second technicien qui rejoint hérite de la vue seule. Sur un téléphone
+/// Android, le consentement est toujours demandé, même si le groupe ne le demande pas.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn vue_seule_et_consentement_toujours_demande_sur_android() {
+    let app = app().await;
+    let fleet = fleet(&app, "PIXEL-VUE").await;
+    let admin = app.token(&fleet.org, &random_user(), "admin");
+    app.call(
+        Method::PATCH,
+        &format!("/groups/{}", fleet.group.id),
+        &admin,
+        Some(json!({ "consent_mode": "none" })),
+    )
+    .await
+    .expect(StatusCode::OK);
+    let mut phone = inventory("PIXEL-VUE", &[]);
+    phone.os.family = rmm_protocol::handshake::OsFamily::Android;
+    app.db
+        .store_inventory(&fleet.scope, fleet.machine.id, &phone)
+        .await
+        .expect("inventaire");
+
+    let tech = app.token(&fleet.org, &random_user(), "technician");
+    let uri = format!("/machines/{}/desktop-sessions", fleet.machine.id);
+    let resp = app
+        .call(Method::POST, &format!("{uri}?view_only=true"), &tech, None)
+        .await;
+    resp.expect(StatusCode::CREATED);
+    let body = resp.json();
+    assert_eq!(body["view_only"], true);
+    assert_eq!(body["consent_mode"], "prompt", "Android : toujours demandé");
+    let order = app
+        .hub
+        .sent_to(&fleet.agent())
+        .into_iter()
+        .find_map(|message| match message {
+            ServerMessage::OpenChannel {
+                params: ChannelParams::Desktop(params),
+                ..
+            } => Some(params),
+            _ => None,
+        })
+        .expect("ordre d'ouverture");
+    assert!(order.view_only);
+    assert_eq!(order.consent, ConsentMode::Ask);
+
+    // Le second technicien demande la main : il rejoint la session en vue seule.
+    let other = app.token(&fleet.org, &random_user(), "technician");
+    let resp = app.call(Method::POST, &uri, &other, None).await;
+    resp.expect(StatusCode::CREATED);
+    assert_eq!(resp.json()["joined"], true);
+    assert_eq!(resp.json()["view_only"], true);
+
+    let opened = app
+        .db
+        .list_audit(&fleet.scope, rmm_server_core::PageRequest::first(50))
+        .await
+        .expect("audit")
+        .items
+        .into_iter()
+        .find(|e| e.action == "desktop.open")
+        .expect("desktop.open");
+    assert_eq!(
+        opened.details["params"]["view_only"], true,
+        "{:?}",
+        opened.details
+    );
+
+    // Valeur illisible : 400.
+    app.call(
+        Method::POST,
+        &format!("{uri}?view_only=peut-etre"),
+        &tech,
+        None,
+    )
+    .await
+    .expect(StatusCode::BAD_REQUEST);
+}

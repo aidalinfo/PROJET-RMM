@@ -176,7 +176,21 @@ describe('Détail d’un appareil', () => {
     const remote2 = w2.get('[data-test="remote-control"]')
     expect(remote2.element.tagName).toBe('SPAN')
     expect(remote2.attributes('aria-disabled')).toBe('true')
-    expect(remote2.attributes('title')).toBe('Le bureau distant est disponible pour les appareils Windows, Linux (session X11) et macOS.')
+    expect(remote2.attributes('title')).toBe('Le bureau distant est disponible pour les appareils Windows, Linux (session X11), macOS et Android.')
+  })
+
+  it('téléphone Android : onglet Bureau et raccourci ; ni terminal, ni fichiers, ni scripts, ni événements', async () => {
+    h.capabilities.value = ['view_machines', 'remote_control', 'open_terminal', 'run_commands', 'read_event_logs', 'transfer_files']
+    const fake = api()
+    fake.routes['GET /machines/{id}'] = () => ok({ ...M, os_family: 'android' })
+    h.client = fake.client
+    const w = await mount(DevicePage, { route: `/devices/${M.id}` })
+    await waitFor(() => w.find('[data-test="hostname"]').exists())
+    expect(w.get('[data-test="tab-desktop"]').attributes('href')).toBe(`/devices/${M.id}/desktop`)
+    expect(w.get('[data-test="remote-control"]').element.tagName).toBe('A')
+    for (const tab of ['terminal', 'files', 'scripts', 'events', 'updates']) {
+      expect(w.find(`[data-test="tab-${tab}"]`).exists()).toBe(false)
+    }
   })
 
   it('agent qui n’annonce pas le bureau distant : « Prendre la main » désactivé, l’onglet l’explique sans ouvrir', async () => {
@@ -370,6 +384,40 @@ describe('Détail d’un appareil', () => {
     expect(w.get('[data-test="network"]').text()).toContain('10.0.0.12/24')
     expect(w.get('[data-test="logged-on"]').text()).toContain('CORP\\claire.morel')
     expect(text).toContain(M.agent_id)
+  })
+
+  it('onglet Général d’un téléphone Android : modèle, version, correctif, batterie, réseau ; valeurs absentes signalées', async () => {
+    const phone = { ...M, os_family: 'android' }
+    const fake = api()
+    fake.routes['GET /machines/{id}/inventory'] = () => ok({
+      ...INVENTORY,
+      domain: null,
+      os: { family: 'android', name: 'Android', version: '15', build: 'AP4A.250105.002', arch: 'aarch64' },
+      hardware: null,
+      disks: [{ mount_point: '/data', total_bytes: 128 * 1024 ** 3, free_bytes: 64 * 1024 ** 3, file_system: null }],
+      logged_on_users: [],
+      software_count: 0,
+      mobile: { battery_percent: 12, charging: true, security_patch: '2026-11-01', network: 'wifi', device_name: 'Pixel d’Alice' },
+    })
+    h.client = fake.client
+    const w = await mount(GeneralTab, { route: `/devices/${M.id}`, global: { provide: { [DEVICE_CONTEXT as symbol]: { machine: ref(phone), reload: async () => {} } } } })
+    await waitFor(() => w.find('[data-test="mobile"]').exists())
+    expect(w.get('[data-test="mobile-android"]').text()).toContain('Android 15')
+    expect(w.get('[data-test="mobile-patch"]').text()).toContain('2026-11-01')
+    expect(w.get('[data-test="mobile-battery"]').text()).toMatch(/12\s%/)
+    expect(w.get('[data-test="mobile-battery"]').text()).toContain('En charge')
+    expect(w.get('[data-test="mobile-network"]').text()).toContain('Wi-Fi')
+    // Sans matériel remonté : modèle « non communiqué », mais le nom donné par l'utilisateur.
+    expect(w.get('[data-test="mobile-model"]').text()).toContain('Non communiqué')
+    expect(w.get('[data-test="mobile-model"]').text()).toContain('Pixel d’Alice')
+    // Stockage : jauge du disque.
+    expect(w.get('[data-test="disks"]').text()).toContain('/data')
+
+    // Poste Windows : pas de tuiles mobiles.
+    h.client = api().client
+    const w2 = await mount(GeneralTab, { route: `/devices/${M.id}`, ...context() })
+    await waitFor(() => w2.find('[data-test="disks"]').exists())
+    expect(w2.find('[data-test="mobile"]').exists()).toBe(false)
   })
 
   it('onglet Général : inventaire pas encore reçu', async () => {

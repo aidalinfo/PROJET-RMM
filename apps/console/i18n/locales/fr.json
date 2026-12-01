@@ -931,7 +931,26 @@
       "forbidden": "Votre rôle ne permet pas de lire les journaux d’événements.",
       "windowsOnly": "Les journaux d’événements ne concernent que les appareils Windows."
     },
-    "deletedHint": "Retiré du parc : son nom d’hôte et son historique sont conservés."
+    "deletedHint": "Retiré du parc : son nom d’hôte et son historique sont conservés.",
+    "mobile": {
+      "title": "Téléphone",
+      "unknown": "Non communiqué",
+      "model": "Modèle",
+      "deviceName": "Nommé « {name} »",
+      "android": "Système",
+      "androidValue": "Android {version}",
+      "securityPatch": "Correctif de sécurité",
+      "battery": "Batterie",
+      "charging": "En charge",
+      "notCharging": "Sur batterie",
+      "network": "Réseau",
+      "networks": {
+        "wifi": "Wi-Fi",
+        "cellular": "Réseau mobile",
+        "ethernet": "Ethernet",
+        "none": "Aucun"
+      }
+    }
   },
   "software": {
     "action": "Rechercher un logiciel",
@@ -1378,7 +1397,7 @@
   },
   "desktop": {
     "forbidden": "Votre rôle ne permet pas de prendre la main sur cet appareil.",
-    "unsupportedOs": "Le bureau distant est disponible pour les appareils Windows, Linux (session X11) et macOS.",
+    "unsupportedOs": "Le bureau distant est disponible pour les appareils Windows, Linux (session X11), macOS et Android.",
     "agentLacksDesktop": "L’agent de cet appareil n’annonce pas le bureau distant : mettez-le à jour vers une version qui le prend en charge.",
     "title": "Bureau — {name}",
     "joined": "Session partagée avec un autre technicien",
@@ -1496,6 +1515,43 @@
       "busy": "Trop de sessions ouvertes sur le serveur : réessayez dans un instant.",
       "invalid": "Demande refusée par le serveur.",
       "generic": "Impossible d’ouvrir le bureau distant. Réessayez."
+    },
+    "viewOnly": {
+      "label": "Voir seulement",
+      "hint": "Vous voyez l’écran sans pouvoir agir : aucune entrée n’est transmise, le serveur les écarte aussi. Un technicien qui rejoint la session reste en vue seule.",
+      "open": "Voir l’écran",
+      "badge": "Vue seule"
+    },
+    "android": {
+      "setup": {
+        "consent": "Sur un téléphone Android, l’utilisateur accepte toujours le partage de son écran, à chaque session : il doit être devant l’appareil."
+      },
+      "canvas": "Écran de {name} : cliquez pour toucher, maintenez et faites glisser pour balayer",
+      "paused": "L’utilisateur du téléphone a mis le contrôle en pause : l’écran reste visible, vos actions ne sont plus transmises jusqu’à ce qu’il le reprenne.",
+      "actions": {
+        "back": "Retour",
+        "home": "Accueil",
+        "recents": "Applications récentes",
+        "notifications": "Volet des notifications"
+      },
+      "text": {
+        "label": "Saisir du texte dans le champ actif",
+        "placeholder": "Texte à insérer sur le téléphone",
+        "send": "Saisir",
+        "hint": "{bytes} / {max} octets",
+        "sent": "Texte envoyé au champ actif du téléphone."
+      },
+      "message": {
+        "label": "Message à l’utilisateur",
+        "placeholder": "Affiché sur le téléphone, par exemple « Je prends la main »",
+        "send": "Envoyer",
+        "hint": "{bytes} / {max} octets",
+        "sent": "Message affiché sur le téléphone."
+      },
+      "end": {
+        "consentDenied": "L’utilisateur du téléphone a refusé le partage de son écran.",
+        "consentTimeout": "L’utilisateur du téléphone n’a pas répondu à la demande de partage d’écran : il doit être devant l’appareil et accepter."
+      }
     }
   },
   "billing": {

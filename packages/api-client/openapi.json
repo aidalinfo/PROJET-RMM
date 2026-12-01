@@ -2997,6 +2997,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "view_only",
+            "in": "query",
+            "description": "`true` : **voir seulement** (ADR 0020). L'agent n'applique aucune entrée et l'annonce à\nl'utilisateur ; le relais n'en transmet aucune. Défaut : prise en main.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -7240,6 +7249,7 @@
           "machine_id",
           "consent_mode",
           "joined",
+          "view_only",
           "viewer"
         ],
         "properties": {
@@ -7258,6 +7268,10 @@
           "session_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "view_only": {
+            "type": "boolean",
+            "description": "Session en **vue seule** (ADR 0020) : aucune entrée ne part vers le poste. Une session\nrejointe garde le mode choisi par celui qui l'a ouverte."
           },
           "viewer": {
             "$ref": "#/components/schemas/ViewerAccessDto"
@@ -8406,6 +8420,17 @@
             "type": "string",
             "format": "uuid"
           },
+          "mobile": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MobileDto",
+                "description": "Téléphone ou tablette (Android) : batterie, réseau, correctif de sécurité… ; absent sinon."
+              }
+            ]
+          },
           "network": {
             "type": "array",
             "items": {
@@ -8964,6 +8989,49 @@
           },
           "user_id": {
             "type": "string"
+          }
+        }
+      },
+      "MobileDto": {
+        "type": "object",
+        "description": "État d'un téléphone ou d'une tablette (agent Android, ADR 0020), tel que l'agent le lit. Chaque\nchamp peut manquer : le système peut en refuser la lecture.",
+        "properties": {
+          "battery_percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Charge de la batterie, de 0 à 100.",
+            "minimum": 0
+          },
+          "charging": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Batterie en charge."
+          },
+          "device_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nom de l'appareil donné par l'utilisateur."
+          },
+          "network": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Réseau utilisé, ex. « wifi », « cellular »."
+          },
+          "security_patch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Niveau du correctif de sécurité Android, ex. « 2026-11-01 »."
           }
         }
       },

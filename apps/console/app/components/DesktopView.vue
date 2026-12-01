@@ -17,6 +17,14 @@
 // - Poste Linux (ADR 0010) : Ctrl+Alt+Suppr est ignoré sous X11 et le presse-papiers n'est pas relayé ;
 //   les deux boutons restent à leur place mais inactifs (`aria-disabled`, pour que l'infobulle reste
 //   lisible au survol et au focus), avec une infobulle qui dit pourquoi.
+// - Téléphone Android (lot 13, ADR 0020) : le toucher et le glisser passent par les événements pointeur
+//   (bouton principal seulement) ; ni clavier physique, ni Ctrl+Alt+Suppr, ni presse-papiers. À la
+//   place : Retour, Accueil, Récents, Notifications (`mobile_action`), un champ dont le texte est
+//   inséré dans le champ actif (`type_text`) et un message affiché à l'utilisateur
+//   (`operator_message`). L'utilisateur accepte toujours la session, et peut mettre le contrôle en
+//   pause depuis la bulle de l'agent (`control_paused`) : un bandeau le dit.
+// - « Voir seulement » (`?view_only=true`) : aucune entrée ne part ; le relais les écarte aussi. Une
+//   session rejointe garde le mode choisi par celui qui l'a ouverte.
 import type { Schemas } from '@rmm/api-client'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -29,6 +37,10 @@ import {
   LatencyTracker,
   mapPointer,
   MAX_CLIPBOARD_BYTES,
+  MAX_OPERATOR_MESSAGE_BYTES,
+  MAX_TYPED_TEXT_BYTES,
+  MOBILE_ACTIONS,
+  type MobileAction,
   mouseButton,
   nextSeq,
   QUALITY_PRESETS,
@@ -36,6 +48,9 @@ import {
   randomSeq,
   type ScreenInfo,
   validKeyCode,
+  utf8Length,
+  validOperatorMessage,
+  validTypedText,
   type VideoFrameHeader,
   wheelDelta,
 } from '~/utils/desktop-frames'
@@ -76,7 +91,10 @@ const client = useRmmClient()
 
 type Phase = 'setup' | 'opening' | 'live' | 'ended'
 const phase = ref<Phase>('setup')
-const session = ref<{ id: string; consent: ConsentMode; joined: boolean } | null>(null)
+const session = ref<{ id: string; consent: ConsentMode; joined: boolean; viewOnly: boolean } | null>(null)
+/** Choix « voir seulement » avant l'ouverture. */
+const viewOnlyChoice = ref(false)
+const viewOnly = computed(() => session.value?.viewOnly === true)
 const setupError = ref<string | null>(null)
 const end = ref<DesktopEnd | null>(null)
 const notice = ref<string | null>(null)
@@ -90,7 +108,18 @@ const stats = ref<{ fps: number; kbps: number; cpu: number } | null>(null)
 const secureDesktop = ref(false)
 /** Consentement redemandé en cours de session ; `granted` ne s'affiche que `CONSENT_GRANTED_MS`. */
 const consent = ref<ConsentState | null>(null)
-const inputSuspended = computed(() => consent.value === 'asking')
+/** Contrôle mis en pause par l'utilisateur du téléphone (`control_paused`). */
+const paused = ref(false)
+const inputSuspended = computed(() => consent.value === 'asking' || paused.value || viewOnly.value)
+/** Téléphone Android (ADR 0020) : écran tactile, actions système, saisie de texte, message. */
+const android = computed(() => props.machine.os_family === 'android')
+const typedText = ref('')
+const operatorText = ref('')
+const typedValid = computed(() => validTypedText(typedText.value))
+const operatorValid = computed(() => validOperatorMessage(operatorText.value))
+const typedBytes = computed(() => utf8Length(typedText.value))
+const operatorBytes = computed(() => utf8Length(operatorText.value))
+const MOBILE_ICONS: Record<MobileAction, string> = { back: 'arrow-back', home: 'circle', recents: 'crop-square', notifications: 'notifications' }
 /** Poste Linux (X11) : ni Ctrl+Alt+Suppr ni presse-papiers (ADR 0010). Système inconnu : rien n'est retiré. */
 const linux = computed(() => props.machine.os_family === 'linux')
 /** Poste macOS : pas de Ctrl+Alt+Suppr (sans objet sur un Mac) ; presse-papiers relayé (ADR 0019). */
@@ -140,7 +169,7 @@ function onConsent(state: ConsentState) {
 
 const statusText = computed(() => {
   if (phase.value === 'opening' && session.value?.consent === 'prompt') return t('desktop.status.consent')
-  if (phase.value === 'live' && inputSuspended.value) return t('desktop.status.consent')
+  if (phase.value === 'live' && consent.value === 'asking') return t('desktop.status.consent')
   if (phase.value === 'live' && !firstImage.value) return t('desktop.status.waitingImage')
   return t(`desktop.status.${phase.value === 'setup' ? 'opening' : phase.value}`)
 })
@@ -158,6 +187,8 @@ const endText = computed(() => {
   if (end.value.reason === 'unsupported' && macos.value) return t('desktop.end.unsupportedMacos', { version: props.machine.agent_version })
   // Affichage X11 inaccessible : la cause, si le relais l'a transmise, précise quoi vérifier.
   if (end.value.reason === 'displayUnavailable' && end.value.cause) return `${t('desktop.end.displayUnavailable')} ${t(`desktop.displayCauses.${end.value.cause}`)}`
+  // Téléphone : l'utilisateur répond au dialogue de partage d'écran d'Android.
+  if (android.value && (end.value.reason === 'consentDenied' || end.value.reason === 'consentTimeout')) return t(`desktop.android.end.${end.value.reason}`)
   return t(`desktop.end.${end.value.reason}`)
 })
 const endIsError = computed(() => !!end.value && !['terminated', 'closedByViewer', 'exited'].includes(end.value.reason))
@@ -178,6 +209,7 @@ function resetLive() {
   secureDesktop.value = false
   clearConsentTimer()
   consent.value = null
+  paused.value = false
   remoteClipboard.value = null
   latency.value = null
   rtt.value = null
@@ -210,6 +242,9 @@ function onControl(control: AgentControl) {
     case 'consent':
       onConsent(control.state)
       break
+    case 'control_paused':
+      paused.value = control.paused
+      break
   }
 }
 
@@ -235,12 +270,13 @@ function closeLive() {
   clearConsentTimer()
   // Session finie : les bandeaux du consentement n'ont plus d'objet (la fin s'explique seule).
   consent.value = null
+  paused.value = false
   renderer?.close()
   renderer = null
   viewer = null
 }
 
-async function connect(access: ViewerAccess) {
+async function connect(access: ViewerAccess, viewOnlySession: boolean) {
   let jwt: string
   try {
     jwt = await props.getToken()
@@ -266,6 +302,7 @@ async function connect(access: ViewerAccess) {
     viewer: access,
     jwt,
     createSocket: props.createSocket,
+    viewOnly: viewOnlySession,
     handlers: {
       onOpen: () => {
         phase.value = 'live'
@@ -293,14 +330,15 @@ async function open() {
   resetLive()
   phase.value = 'opening'
   try {
-    const { data, error, response } = await client.POST('/machines/{id}/desktop-sessions', { params: { path: { id: props.machine.id } } })
+    const query = viewOnlyChoice.value ? { view_only: true } : {}
+    const { data, error, response } = await client.POST('/machines/{id}/desktop-sessions', { params: { path: { id: props.machine.id }, query } })
     if (!data) {
       setupError.value = t(`desktop.errors.${openErrorKey(response?.status, errorCode(error))}`)
       phase.value = 'setup'
       return
     }
-    session.value = { id: data.session_id, consent: data.consent_mode, joined: data.joined }
-    await connect(data.viewer)
+    session.value = { id: data.session_id, consent: data.consent_mode, joined: data.joined, viewOnly: data.view_only }
+    await connect(data.viewer, data.view_only)
   } catch {
     setupError.value = t('desktop.errors.generic')
     phase.value = 'setup'
@@ -352,6 +390,8 @@ function onPointerMove(event: PointerEvent) {
 }
 
 function onPointerButton(event: PointerEvent, down: boolean) {
+  // Écran tactile : seul le bouton principal fait un toucher (appui, glisser, appui long).
+  if (android.value && event.button !== 0) return
   const button = mouseButton(event.button)
   const at = position(event)
   if (!button || !at || inputSuspended.value) return
@@ -369,6 +409,8 @@ function onWheel(event: WheelEvent) {
 }
 
 function onKey(event: KeyboardEvent, down: boolean) {
+  // Téléphone : pas de codes de touches physiques (le texte passe par le champ de saisie).
+  if (android.value) return
   // Utilisateur du poste consulté : la touche reste au navigateur, rien ne part.
   if (!viewer?.isOpen || viewer.inputSuspended || !validKeyCode(event.code)) return
   // Toutes les touches vont au poste, y compris Tab et les raccourcis du navigateur qui le permettent.
@@ -379,6 +421,27 @@ function onKey(event: KeyboardEvent, down: boolean) {
 function onBlur() {
   // Touches restées enfoncées sur le poste quand le navigateur perd le focus : relâchées.
   viewer?.send({ type: 'release_all' })
+}
+
+function mobileAction(action: MobileAction) {
+  if (inputSuspended.value) return
+  viewer?.mobileAction(action)
+}
+
+function sendTypedText() {
+  if (!typedValid.value || inputSuspended.value) return
+  if (viewer?.typeText(typedText.value)) {
+    typedText.value = ''
+    notice.value = t('desktop.android.text.sent')
+  }
+}
+
+function sendOperatorMessage() {
+  if (!operatorValid.value) return
+  if (viewer?.operatorMessage(operatorText.value)) {
+    operatorText.value = ''
+    notice.value = t('desktop.android.message.sent')
+  }
 }
 
 function secureAttention() {
@@ -400,7 +463,7 @@ function selectQuality(value: string) {
 }
 
 async function sendClipboard() {
-  if (inputSuspended.value || linux.value) return
+  if (inputSuspended.value || linux.value || android.value) return
   let text: string
   try {
     text = await navigator.clipboard.readText()
@@ -457,11 +520,18 @@ defineExpose({ open, terminate, leave })
         <RmmIcon name="cloud-off" :size="18" class="text-(--warn)" />
         <span>{{ t('desktop.setup.offline', { name: machine.hostname }) }}</span>
       </div>
-      <p class="m-0 text-(--text-2) text-[13px]">{{ t('desktop.setup.consent') }}</p>
+      <p class="m-0 text-(--text-2) text-[13px]" data-test="setup-consent">{{ android ? t('desktop.android.setup.consent') : t('desktop.setup.consent') }}</p>
+      <label class="flex items-start gap-2.5 text-[13px] cursor-pointer">
+        <input v-model="viewOnlyChoice" type="checkbox" class="mt-0.5" data-test="view-only">
+        <span class="flex flex-col gap-0.5">
+          <span class="font-medium">{{ t('desktop.viewOnly.label') }}</span>
+          <span class="text-(--text-3)">{{ t('desktop.viewOnly.hint') }}</span>
+        </span>
+      </label>
       <FormError :message="setupError" />
       <div class="flex items-center gap-3 flex-wrap">
         <button type="button" class="rmm-btn rmm-btn--primary" data-test="open-desktop" @click="open">
-          <RmmIcon name="desktop-windows" :size="18" />{{ t('desktop.setup.open') }}
+          <RmmIcon :name="android ? 'mobile-2' : 'desktop-windows'" :size="18" />{{ viewOnlyChoice ? t('desktop.viewOnly.open') : t('desktop.setup.open') }}
         </button>
         <span class="text-xs text-(--text-3)">{{ t('desktop.setup.audited') }}</span>
       </div>
@@ -472,10 +542,13 @@ defineExpose({ open, terminate, leave })
         <!-- Barre d'outils sur une ligne à partir de 1280 px : le titre se tronque plutôt que de faire
              passer les actions à la ligne ; la télémétrie (encodeur, débit, latence) a sa propre bande. -->
         <div class="flex items-center gap-2.5 flex-wrap xl:flex-nowrap pl-4 pr-2.5 py-2 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-[13px]" data-test="desktop-toolbar">
-          <RmmIcon name="desktop-windows" :size="18" />
+          <RmmIcon :name="android ? 'mobile-2' : 'desktop-windows'" :size="18" />
           <span class="min-w-0 truncate" data-test="desktop-title">{{ t('desktop.title', { name: machine.hostname }) }}</span>
           <span v-if="session?.joined" class="flex-none inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[oklch(1_0_0/.08)] text-xs whitespace-nowrap" data-test="desktop-joined">
             <RmmIcon name="group" :size="14" />{{ t('desktop.joined') }}
+          </span>
+          <span v-if="viewOnly" class="flex-none inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[oklch(1_0_0/.08)] text-xs whitespace-nowrap" data-test="desktop-view-only">
+            <RmmIcon name="visibility" :size="14" />{{ t('desktop.viewOnly.badge') }}
           </span>
           <span class="flex-none text-xs text-[oklch(0.62_0.01_260)] whitespace-nowrap" data-test="desktop-status">{{ statusText }}</span>
           <div class="flex-1" />
@@ -502,9 +575,25 @@ defineExpose({ open, terminate, leave })
               <option v-for="q in (['low', 'balanced', 'high'] as const)" :key="q" :value="q">{{ t(`desktop.quality.${q}`) }}</option>
             </select>
             <template v-if="phase === 'live'">
+              <!-- Téléphone : actions système d'Android à la place du clavier physique (ADR 0020). -->
+              <template v-if="android">
+                <button
+                  v-for="action in MOBILE_ACTIONS"
+                  :key="action"
+                  type="button"
+                  class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default"
+                  :title="t(`desktop.android.actions.${action}`)"
+                  :aria-label="t(`desktop.android.actions.${action}`)"
+                  :disabled="inputSuspended"
+                  :data-test="`mobile-${action}`"
+                  @click="mobileAction(action)"
+                ><RmmIcon :name="MOBILE_ICONS[action]" :size="18" /></button>
+              </template>
               <!-- Actions secondaires en icônes (maquette) : le libellé reste le nom accessible et l'infobulle. -->
-              <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="clipboardTitle" :aria-label="t('desktop.actions.sendClipboard')" :aria-disabled="linux || undefined" :disabled="inputSuspended" data-test="send-clipboard" @click="sendClipboard"><RmmIcon name="content-paste" :size="18" /></button>
-              <button type="button" class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="ctrlAltDelTitle" :aria-disabled="noSecureAttention || undefined" :disabled="inputSuspended" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
+              <template v-else>
+                <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="clipboardTitle" :aria-label="t('desktop.actions.sendClipboard')" :aria-disabled="linux || undefined" :disabled="inputSuspended" data-test="send-clipboard" @click="sendClipboard"><RmmIcon name="content-paste" :size="18" /></button>
+                <button type="button" class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="ctrlAltDelTitle" :aria-disabled="noSecureAttention || undefined" :disabled="inputSuspended" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
+              </template>
               <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.fullscreen')" :aria-label="t('desktop.actions.fullscreen')" data-test="fullscreen" @click="fullscreen"><RmmIcon name="fullscreen" :size="18" /></button>
               <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.leave')" :aria-label="t('desktop.actions.leave')" data-test="leave" @click="leave"><RmmIcon name="logout" :size="18" /></button>
               <button type="button" class="h-[30px] px-2.5 ml-1 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-[oklch(0.72_0.16_25/.15)] text-[oklch(0.72_0.16_25)] text-xs font-medium cursor-pointer hover:bg-[oklch(0.72_0.16_25/.25)]" data-test="terminate" @click="terminate"><RmmIcon name="close" :size="16" />{{ t('desktop.actions.terminate') }}</button>
@@ -525,12 +614,13 @@ defineExpose({ open, terminate, leave })
         <div v-if="consent === 'asking'" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-asking">{{ t('desktop.consent.asking') }}</div>
         <div v-else-if="consent === 'granted'" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-granted">{{ t('desktop.consent.granted') }}</div>
         <div v-else-if="consent === 'notified'" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-notified">{{ t('desktop.consent.notified') }}</div>
+        <div v-if="paused" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="control-paused">{{ t('desktop.android.paused') }}</div>
         <div v-if="unsupported" role="alert" class="px-4 py-2 text-xs bg-(--err-soft)" data-test="desktop-unsupported">{{ t('desktop.unsupported') }}</div>
         <canvas
           ref="canvas"
           tabindex="0"
           class="block w-full h-[70vh] object-contain outline-none cursor-default bg-black"
-          :aria-label="t('desktop.canvas', { name: machine.hostname })"
+          :aria-label="android ? t('desktop.android.canvas', { name: machine.hostname }) : t('desktop.canvas', { name: machine.hostname })"
           data-test="desktop-canvas"
           @pointermove="onPointerMove"
           @pointerdown="onPointerButton($event, true)"
@@ -541,6 +631,26 @@ defineExpose({ open, terminate, leave })
           @blur="onBlur"
           @contextmenu.prevent
         />
+      </div>
+
+      <!-- Téléphone : texte inséré dans le champ actif, et message affiché à l'utilisateur. -->
+      <div v-if="android && phase === 'live'" class="grid gap-3 md:grid-cols-2" data-test="mobile-panel">
+        <form class="flex flex-col gap-1.5" data-test="type-text-form" @submit.prevent="sendTypedText">
+          <label class="rmm-label" for="desktop-type-text">{{ t('desktop.android.text.label') }}</label>
+          <div class="flex gap-2">
+            <input id="desktop-type-text" v-model="typedText" class="rmm-input flex-1 min-w-0" autocomplete="off" :disabled="inputSuspended" :placeholder="t('desktop.android.text.placeholder')" data-test="type-text">
+            <button type="submit" class="rmm-btn" :disabled="!typedValid || inputSuspended" data-test="send-text"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.android.text.send') }}</button>
+          </div>
+          <span class="text-xs" :class="typedBytes > MAX_TYPED_TEXT_BYTES ? 'text-(--err)' : 'text-(--text-3)'">{{ t('desktop.android.text.hint', { bytes: typedBytes, max: MAX_TYPED_TEXT_BYTES }) }}</span>
+        </form>
+        <form class="flex flex-col gap-1.5" data-test="message-form" @submit.prevent="sendOperatorMessage">
+          <label class="rmm-label" for="desktop-operator-message">{{ t('desktop.android.message.label') }}</label>
+          <div class="flex gap-2">
+            <input id="desktop-operator-message" v-model="operatorText" class="rmm-input flex-1 min-w-0" autocomplete="off" :placeholder="t('desktop.android.message.placeholder')" data-test="operator-message">
+            <button type="submit" class="rmm-btn" :disabled="!operatorValid" data-test="send-message"><RmmIcon name="chat" :size="18" />{{ t('desktop.android.message.send') }}</button>
+          </div>
+          <span class="text-xs" :class="operatorBytes > MAX_OPERATOR_MESSAGE_BYTES ? 'text-(--err)' : 'text-(--text-3)'">{{ t('desktop.android.message.hint', { bytes: operatorBytes, max: MAX_OPERATOR_MESSAGE_BYTES }) }}</span>
+        </form>
       </div>
 
       <div v-if="remoteClipboard !== null" role="status" class="flex items-center gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--surface-2) text-[13px]" data-test="remote-clipboard">

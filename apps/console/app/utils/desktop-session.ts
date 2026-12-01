@@ -17,10 +17,13 @@ import {
   decodeTiles,
   decodeVideoHeader,
   encodeDesktopControl,
+  type MobileAction,
   type MouseButton,
   nextSeq,
   parseAgentControl,
   randomSeq,
+  validOperatorMessage,
+  validTypedText,
   type VideoFrameHeader,
   type ViewerControl,
   VIDEO_HEADER_LEN,
@@ -47,8 +50,11 @@ export type DesktopEnd = TerminalEnd
 const OPEN = 1
 const TERMINATE_REASON = 'fermée par le technicien'
 const REJOINABLE: ReadonlySet<EndReason> = new Set<EndReason>(['slowViewer', 'disconnected', 'tooLarge', 'protocol'])
-/** Contrôles qui agissent sur le poste : retenus tant que l'utilisateur est consulté. */
-const SUSPENDED_WHILE_ASKING: ReadonlySet<ViewerControl['type']> = new Set<ViewerControl['type']>(['key', 'pointer_move', 'pointer_button', 'wheel', 'clipboard', 'secure_attention'])
+/**
+ * Contrôles qui agissent sur le poste : retenus tant que l'utilisateur est consulté, que le contrôle
+ * est en pause sur le téléphone, ou en vue seule (ADR 0020 ; le relais les écarte aussi).
+ */
+export const INPUT_CONTROLS: ReadonlySet<ViewerControl['type']> = new Set<ViewerControl['type']>(['key', 'pointer_move', 'pointer_button', 'wheel', 'clipboard', 'secure_attention', 'mobile_action', 'type_text'])
 
 export interface DesktopHandlers {
   onOpen?: () => void
@@ -65,6 +71,8 @@ export interface DesktopConnectOptions {
   handlers: DesktopHandlers
   /** Numéro de départ des entrées (la première porte le suivant) ; aléatoire par défaut (`randomSeq`). */
   initialSeq?: number
+  /** Session en vue seule (ADR 0020) : aucune entrée ne part. */
+  viewOnly?: boolean
 }
 
 /** Jambe spectateur d'une session de bureau. */
@@ -75,6 +83,8 @@ export class DesktopViewer {
   private seq: number
   /** Dernier état du consentement redemandé en cours de session (`null` : jamais redemandé). */
   private consentState: ConsentState | null = null
+  /** Contrôle mis en pause par l'utilisateur du téléphone (`control_paused`). */
+  private pausedByUser = false
   /** Entrées envoyées : numéro → instant (mesure de latence par l'appelant). */
   onInputSent: ((seq: number) => void) | null = null
 
@@ -100,9 +110,17 @@ export class DesktopViewer {
     return this.consentState
   }
 
-  /** L'utilisateur du poste est consulté : clavier, souris, presse-papiers et Ctrl+Alt+Suppr retenus. */
+  /** L'utilisateur du téléphone a mis le contrôle en pause depuis la bulle de l'agent. */
+  get paused(): boolean {
+    return this.pausedByUser
+  }
+
+  /**
+   * Aucune entrée ne part : utilisateur du poste consulté, contrôle en pause sur le téléphone, ou
+   * session en vue seule.
+   */
   get inputSuspended(): boolean {
-    return this.consentState === 'asking'
+    return this.consentState === 'asking' || this.pausedByUser || this.options.viewOnly === true
   }
 
   /** Une entrée peut partir : session ouverte, utilisateur du poste pas en train d'être consulté. */
@@ -113,7 +131,7 @@ export class DesktopViewer {
   /** Envoie un contrôle (ignoré hors connexion, et pour les entrées pendant la consultation). */
   send(control: ViewerControl): void {
     if (this.state !== 'open' || this.socket.readyState !== OPEN) return
-    if (this.inputSuspended && SUSPENDED_WHILE_ASKING.has(control.type)) return
+    if (this.inputSuspended && INPUT_CONTROLS.has(control.type)) return
     this.socket.send(encodeDesktopControl(control))
   }
 
@@ -141,6 +159,26 @@ export class DesktopViewer {
   wheel(dx: number, dy: number): void {
     if (!this.acceptsInput || (dx === 0 && dy === 0)) return
     this.send({ type: 'wheel', dx, dy, input_seq: this.nextSeq() })
+  }
+
+  /** Action système d'un téléphone (retour, accueil, applications récentes, notifications). */
+  mobileAction(action: MobileAction): void {
+    if (!this.acceptsInput) return
+    this.send({ type: 'mobile_action', action, input_seq: this.nextSeq() })
+  }
+
+  /** Texte inséré dans le champ actif du téléphone ; `false` s'il n'est pas parti (borne, état). */
+  typeText(text: string): boolean {
+    if (!this.acceptsInput || !validTypedText(text)) return false
+    this.send({ type: 'type_text', text, input_seq: this.nextSeq() })
+    return true
+  }
+
+  /** Message affiché à l'utilisateur du poste (permis en vue seule et pendant une pause). */
+  operatorMessage(text: string): boolean {
+    if (!this.isOpen || !validOperatorMessage(text)) return false
+    this.send({ type: 'operator_message', text })
+    return true
   }
 
   /** Termine la session pour tous les techniciens (la capture s'arrête sur le poste). */
@@ -191,6 +229,7 @@ export class DesktopViewer {
         const control = parseAgentControl(raw.subarray(1))
         if (!control) break
         if (control.type === 'consent') this.consentState = control.state
+        if (control.type === 'control_paused') this.pausedByUser = control.paused
         this.options.handlers.onControl?.(control)
         break
       }
@@ -274,9 +313,10 @@ export const FALLBACK_CODEC = 'avc1.42E028'
 /**
  * Systèmes dont l'agent fait du bureau distant : Windows (lot 4), Linux en session X11 (lot 9 ;
  * une session Wayland est refusée par l'agent, motif `wayland_session`, ADR 0009) et macOS (lot 10,
- * phase 2, ADR 0019 ; autorisations TCC à accorder sur le poste).
+ * phase 2, ADR 0019 ; autorisations TCC à accorder sur le poste) et Android (lot 13, ADR 0020 :
+ * écran tactile, consentement de l'utilisateur à chaque session).
  */
-export const DESKTOP_OS_FAMILIES: readonly string[] = ['windows', 'linux', 'macos']
+export const DESKTOP_OS_FAMILIES: readonly string[] = ['windows', 'linux', 'macos', 'android']
 
 /**
  * L'agent a annoncé ses fonctions (`MachineDto.capabilities`) et le bureau distant n'en fait pas partie

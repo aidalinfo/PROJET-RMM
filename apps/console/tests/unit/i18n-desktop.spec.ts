@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { QUALITY_PRESETS } from '../../app/utils/desktop-frames'
+import { MOBILE_ACTIONS, QUALITY_PRESETS } from '../../app/utils/desktop-frames'
 import { DISPLAY_CAUSES, END_REASONS, OPEN_ERROR_KEYS } from '../../app/utils/terminal-session'
 
 type Tree = { [key: string]: string | Tree }
@@ -25,6 +25,9 @@ const keys = [
   ...['opening', 'consent', 'waitingImage', 'live', 'ended'].map((s) => `desktop.status.${s}`),
   ...['h264Hardware', 'h264Software', 'jpeg'].map((k) => `desktop.encoder.${k}`),
   ...Object.keys(QUALITY_PRESETS).map((q) => `desktop.quality.${q}`),
+  ...MOBILE_ACTIONS.map((a) => `desktop.android.actions.${a}`),
+  ...['consentDenied', 'consentTimeout'].map((r) => `desktop.android.end.${r}`),
+  ...['wifi', 'cellular', 'ethernet', 'none'].map((n) => `devices.mobile.networks.${n}`),
 ]
 
 describe('clés construites du bureau distant', () => {

@@ -31,7 +31,7 @@ use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::routes::desktop::consent_for_agent;
+use crate::routes::desktop::{consent_for_agent, desktop_consent};
 use crate::routes::terminal::relay_error;
 use crate::state::ApiState;
 
@@ -188,7 +188,7 @@ pub(crate) async fn open(
         .await
         .map_err(|error| OpenRefusal::new("open_failed", error.to_string()))?;
     let params = ChannelParams::Desktop(DesktopParams {
-        consent: consent_for_agent(group.consent_mode),
+        consent: consent_for_agent(desktop_consent(machine.os_family, group.consent_mode)),
         operator_name: consent_name(email),
         view_only: false,
     });

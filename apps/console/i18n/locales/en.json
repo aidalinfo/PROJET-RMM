@@ -931,7 +931,26 @@
       "forbidden": "Your role does not allow reading event logs.",
       "windowsOnly": "Event logs only apply to Windows devices."
     },
-    "deletedHint": "Removed from the fleet: its hostname and history are kept."
+    "deletedHint": "Removed from the fleet: its hostname and history are kept.",
+    "mobile": {
+      "title": "Phone",
+      "unknown": "Not reported",
+      "model": "Model",
+      "deviceName": "Named “{name}”",
+      "android": "System",
+      "androidValue": "Android {version}",
+      "securityPatch": "Security patch",
+      "battery": "Battery",
+      "charging": "Charging",
+      "notCharging": "On battery",
+      "network": "Network",
+      "networks": {
+        "wifi": "Wi-Fi",
+        "cellular": "Mobile network",
+        "ethernet": "Ethernet",
+        "none": "None"
+      }
+    }
   },
   "software": {
     "action": "Find software",
@@ -1378,7 +1397,7 @@
   },
   "desktop": {
     "forbidden": "Your role does not allow taking control of this device.",
-    "unsupportedOs": "Remote desktop is available for Windows, Linux (X11 session) and macOS devices.",
+    "unsupportedOs": "Remote desktop is available for Windows, Linux (X11 session), macOS and Android devices.",
     "agentLacksDesktop": "This device’s agent does not announce remote desktop: update it to a version that supports it.",
     "title": "Desktop — {name}",
     "joined": "Session shared with another technician",
@@ -1496,6 +1515,43 @@
       "busy": "Too many sessions open on the server: try again in a moment.",
       "invalid": "Request refused by the server.",
       "generic": "Cannot open the remote desktop. Try again."
+    },
+    "viewOnly": {
+      "label": "View only",
+      "hint": "You see the screen without acting on it: no input is sent, and the server discards any. A technician who joins the session stays in view only.",
+      "open": "View screen",
+      "badge": "View only"
+    },
+    "android": {
+      "setup": {
+        "consent": "On an Android phone, the user always accepts screen sharing, at every session: they must be in front of the device."
+      },
+      "canvas": "Screen of {name}: click to tap, hold and drag to swipe",
+      "paused": "The phone user paused control: the screen stays visible, your actions are no longer sent until they resume it.",
+      "actions": {
+        "back": "Back",
+        "home": "Home",
+        "recents": "Recent apps",
+        "notifications": "Notification shade"
+      },
+      "text": {
+        "label": "Type text into the focused field",
+        "placeholder": "Text to insert on the phone",
+        "send": "Type",
+        "hint": "{bytes} / {max} bytes",
+        "sent": "Text sent to the phone’s focused field."
+      },
+      "message": {
+        "label": "Message to the user",
+        "placeholder": "Shown on the phone, for example “I’m taking control”",
+        "send": "Send",
+        "hint": "{bytes} / {max} bytes",
+        "sent": "Message shown on the phone."
+      },
+      "end": {
+        "consentDenied": "The phone user declined to share their screen.",
+        "consentTimeout": "The phone user did not answer the screen sharing request: they must be in front of the device and accept."
+      }
     }
   },
   "billing": {
