@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RMM spike</string>
+    <string name="a11y_label">RMM spike : prise en main</string>
+    <string name="a11y_description">Permet au technicien de toucher l\'écran et d\'appuyer sur Retour, Accueil et Récents pendant une session de prise en main que vous avez acceptée.</string>
+</resources>
