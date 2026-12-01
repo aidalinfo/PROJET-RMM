@@ -74,7 +74,7 @@ jobs:
         run: cargo clippy --all-targets --locked --target aarch64-pc-windows-msvc -p rmm-protocol -p rmm-agent-windows -- -D warnings
 
   # Tests Rust sans base, en deux étapes à `inputs:` bornés :
-  #   - les crates de l'agent (protocole, bureau, agents Linux, macOS, Windows), qui ne dépendent d'aucune
+  #   - les crates de l'agent (protocole, bureau, agents Linux, macOS, Windows, Android), qui ne dépendent d'aucune
   #     crate serveur : prouvées quand seul le serveur change ;
   #   - tout le reste du workspace (`--exclude` des précédentes : une crate ajoutée y entre d'office).
   # Dossier `target/` partagé : la seconde consomme ce qu'a compilé la première, son empreinte porte la
@@ -86,13 +86,13 @@ jobs:
     steps:
       - uses: seve/setup-rust@v1
       - name: Tests Rust · agent
-        inputs: ['crates/protocol/**', 'crates/desktop/**', 'crates/agent-linux/**', 'crates/agent-macos/**', 'crates/agent-windows/**', 'crates/agent/**', 'crates/agent-windows-host/**', 'Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml', 'rust-toolchain.toml']
+        inputs: ['crates/protocol/**', 'crates/desktop/**', 'crates/agent-linux/**', 'crates/agent-macos/**', 'crates/agent-windows/**', 'crates/agent/**', 'crates/agent-windows-host/**', 'crates/agent-android/**', 'Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml', 'rust-toolchain.toml']
         outputs-files: ['target']
-        run: cargo test --locked -p rmm-protocol -p rmm-desktop -p rmm-agent-linux -p rmm-agent-macos -p rmm-agent-windows -p rmm-agent -p rmm-agent-windows-host
+        run: cargo test --locked -p rmm-protocol -p rmm-desktop -p rmm-agent-linux -p rmm-agent-macos -p rmm-agent-windows -p rmm-agent -p rmm-agent-windows-host -p rmm-agent-android
       - name: Tests Rust · serveur et reste du workspace
         inputs: ['target/**', 'crates/**', 'packages/api-client/openapi.json', 'packages/better-auth-fixture/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml']
         outputs-files: ['target']
-        run: cargo test --workspace --locked --exclude rmm-protocol --exclude rmm-desktop --exclude rmm-agent-linux --exclude rmm-agent-macos --exclude rmm-agent-windows --exclude rmm-agent --exclude rmm-agent-windows-host
+        run: cargo test --workspace --locked --exclude rmm-protocol --exclude rmm-desktop --exclude rmm-agent-linux --exclude rmm-agent-macos --exclude rmm-agent-windows --exclude rmm-agent --exclude rmm-agent-windows-host --exclude rmm-agent-android
 
   # Tests contre PostgreSQL (rmm-server-core : C3, migrations, dépôts ; rmm-server-gateway et
   # rmm-server : passerelle des agents, charge, sondes ; rmm-server-api : C3 au niveau HTTP ;

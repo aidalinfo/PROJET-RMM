@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Agent Android (lot 13, ADR 0020). Nom de paquet fr.aidalinfo.rmm.agent : IRRÉVERSIBLE, comme la clé
+  de signature (une mise à jour doit porter le même nom et la même signature).
+  versionCode et versionName sont posés par build.sh d'après la version du workspace Cargo.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="fr.aidalinfo.rmm.agent">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Service permanent relié à la passerelle (aucun type standard ne convient). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Ajouté au service seulement pendant une capture acceptée. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- Demande de prise en main affichée comme un appel, même verrouillé. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Relance du service au démarrage du téléphone. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Mises à jour poussées par la console, installées par PackageInstaller avec confirmation. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@drawable/ic_agent"
+        android:allowBackup="false"
+        android:extractNativeLibs="true"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <!-- 3a enrôlement et autorisations, 3b accueil. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Lien d'enrôlement ouvert depuis un lecteur de QR code : pré-remplit, ne relie rien seul. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="rmm-enroll" />
+            </intent-filter>
+        </activity>
+
+        <!-- 3c demande de prise en main : plein écran, même sur l'écran verrouillé. -->
+        <activity
+            android:name=".RequestActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:taskAffinity=".request"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <!-- 3f fin de session. -->
+        <activity
+            android:name=".EndActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=".end"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Service de premier plan : héberge le cœur Rust, relié en permanence à la passerelle
+             (specialUse) ; mediaProjection seulement pendant la capture. -->
+        <service
+            android:name=".AgentService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse|mediaProjection">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="@string/fgs_special_use" />
+        </service>
+
+        <!-- Gestes, actions système, saisie et superpositions de la session. -->
+        <service
+            android:name=".ControlService"
+            android:exported="true"
+            android:label="@string/a11y_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service" />
+        </service>
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".InstallReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

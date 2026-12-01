@@ -1,0 +1,73 @@
+# Agent Android (lot 13, ADR 0020) : bibliothèque Rust pour arm64-v8a et x86_64 (cargo-ndk), clippy
+# Android, application Java assemblée sans Gradle, APK signé et manifest.json (image
+# build/agent-android/Dockerfile), puis publication en artefact du run. Signé par la clé de PRODUCTION
+# quand le run reçoit les secrets de livraison RMM_ANDROID_SIGNING_* ; sinon APK de DÉBOGAGE (clé
+# jetable, nom « -debug-NON-PUBLIABLE », manifeste `publishable: false`), construction verte quand
+# même. Pas d'étape de release : aucun APK n'est publié par le serveur avant le test réel sur Pixel et
+# Samsung (ADR 0020, critère 5 du lot 13). Hors gate du land (trop long).
+#
+#   seve ci dispatch agent-android.yml [--ref <branche>]
+#   seve ci download <run> -n agent-android -D dist
+#
+# Doc : docs/exploitation/agent-android.md.
+name: agent-android
+on:
+  workflow_dispatch:
+concurrency:
+  group: agent-android-${{ seve.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: [linux, docker, amd64]
+    timeout-minutes: 90
+    steps:
+      # Secrets de signature remis à ce run ? Aucune valeur n'est affichée. `seve/docker-build` refuse
+      # un secret vide : deux constructions exclusives.
+      - id: signing
+        name: Secrets de signature Android présents ?
+        env:
+          KEYSTORE: ${{ secrets.RMM_ANDROID_SIGNING_KEYSTORE }}
+          PASSWORD: ${{ secrets.RMM_ANDROID_SIGNING_PASSWORD }}
+        run: |
+          # Empreinte SHA-256 PUBLIQUE du certificat attendu, versionnée (lignes non commentées de
+          # build/agent-android/signing-cert.sha256) : elle entre dans la clé de cache, et package.sh
+          # refuse un magasin d'une autre clé. Seve interdit tout secret dans `build-args`.
+          echo "cert_sha256=$(grep -v '^#' build/agent-android/signing-cert.sha256 | tr -d '[:space:]')" >> "$SEVE_OUTPUT"
+          if [ -n "$KEYSTORE" ] && [ -n "$PASSWORD" ]; then
+            echo "available=true" >> "$SEVE_OUTPUT"
+            echo "signature par la clé de production : secrets présents"
+          else
+            echo "available=false" >> "$SEVE_OUTPUT"
+            echo "secrets de signature absents : APK de DÉBOGAGE, jamais publié (ADR 0020)"
+          fi
+      - id: signed
+        name: Construction signée (cargo-ndk, clippy Android, APK sans Gradle ; clé de production)
+        if: ${{ steps.signing.outputs.available == 'true' }}
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-android/Dockerfile
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+            SIGNING=release
+            SIGNING_CERT_SHA256=${{ steps.signing.outputs.cert_sha256 }}
+          # Montages BuildKit : absents de l'image et de son historique.
+          secrets: |
+            android_signing_keystore=${{ secrets.RMM_ANDROID_SIGNING_KEYSTORE }}
+            android_signing_password=${{ secrets.RMM_ANDROID_SIGNING_PASSWORD }}
+      - id: debug
+        name: Construction (cargo-ndk, clippy Android, APK sans Gradle ; débogage, non publiable)
+        if: ${{ steps.signing.outputs.available != 'true' }}
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-android/Dockerfile
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+      - name: Extraction de l'APK et du manifeste de l'image
+        run: node build/agent-windows/extract-oci.mjs "${{ steps.signed.outputs.image }}${{ steps.debug.outputs.image }}" dist
+      - name: Manifeste
+        run: cat dist/manifest.json
+      - name: Publication en artefact
+        uses: seve/upload-artifact@v1
+        with:
+          name: agent-android
+          path: dist

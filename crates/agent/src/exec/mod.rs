@@ -4,7 +4,9 @@
 //! décodage UTF-8 qui ne coupe pas un caractère entre deux morceaux. Le moteur de processus Unix
 //! ([`unix`]) s'appuie dessus ; le moteur Windows (objets de travail, `agent-windows`) aussi.
 
-#[cfg(unix)]
+// Pas sous Android : l'agent Android n'exécute pas de commandes (ADR 0020), et `setgroups`, `fchown`…
+// n'y ont pas le sens d'un service root.
+#[cfg(all(unix, not(target_os = "android")))]
 pub mod unix;
 
 use rmm_protocol::command::{

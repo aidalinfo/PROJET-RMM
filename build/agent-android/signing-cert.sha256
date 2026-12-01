@@ -1,0 +1,3 @@
+# Empreinte SHA-256 PUBLIQUE du certificat de la clé de signature de PRODUCTION de l'APK (ADR 0020),
+# une ligne de 64 caractères hexadécimaux sous ces commentaires. Vide tant que la clé n'est pas créée
+# (tools/release/android-signing-key.sh) : la construction signée prévient alors sans refuser.

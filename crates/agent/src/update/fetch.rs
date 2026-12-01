@@ -97,8 +97,9 @@ async fn create(path: &Path) -> io::Result<tokio::fs::File> {
 }
 
 /// Télécharge `artifact` dans `path` et vérifie taille et empreinte. En cas d'échec, l'appelant
-/// supprime `path`.
-pub(crate) async fn download_verified(
+/// supprime `path`. Public pour l'agent Android (`rmm-agent-android`), qui vérifie ainsi l'APK de
+/// sa mise à jour avant de le remettre à l'installateur du système.
+pub async fn download_verified(
     downloader: &Downloader,
     artifact: &Artifact,
     path: &Path,

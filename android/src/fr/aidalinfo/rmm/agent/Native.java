@@ -1,0 +1,73 @@
+package fr.aidalinfo.rmm.agent;
+
+import android.os.Handler;
+import android.os.Looper;
+import java.nio.ByteBuffer;
+
+/**
+ * Pont avec le cœur Rust ({@code librmm_agent_android.so}, crate {@code crates/agent-android},
+ * module {@code bridge}). Les méthodes natives ne lèvent pas d'exception : une erreur est rendue en
+ * texte (vide = réussite) ou journalisée dans logcat sous l'étiquette {@code RmmAgent}.
+ */
+final class Native {
+    static {
+        System.loadLibrary("rmm_agent_android");
+    }
+
+    /** Réponses à la demande de prise en main. */
+    static final int ANSWER_REFUSE = 0;
+    static final int ANSWER_ALLOW = 1;
+    static final int ANSWER_VIEW_ONLY = 2;
+
+    /** Issues d'une installation de mise à jour. */
+    static final int INSTALL_REFUSED = 1;
+    static final int INSTALL_FAILED = 2;
+
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    private Native() {}
+
+    static native String start(String filesDir, String cacheDir);
+
+    static native void stop();
+
+    /** {@code url} peut contenir le lien complet du QR code ({@code rmm-enroll:v1?…}). */
+    static native String enroll(String filesDir, String url, String fingerprint, String token);
+
+    static native boolean isConfigured(String filesDir);
+
+    static native boolean isEnrolled(String filesDir);
+
+    static native String forget(String filesDir);
+
+    static native String version();
+
+    static native void setDeviceInfo(String json);
+
+    static native void answer(long request, int answer);
+
+    static native void captureStarted(int width, int height);
+
+    static native void captureRefused();
+
+    static native void captureStopped();
+
+    /** {@code rgba} : tampon direct du plan 0 d'une {@code Image} RGBA_8888. */
+    static native void pushFrame(ByteBuffer rgba, int width, int height, int rowStride);
+
+    static native void setPaused(boolean paused);
+
+    static native void endSession();
+
+    static native void installResult(String version, int status, String message);
+
+    /** Appelé par le cœur Rust (n'importe quel fil) : l'événement est traité sur le fil principal. */
+    static void onEvent(final String json) {
+        MAIN.post(() -> {
+            AgentService service = AgentService.instance;
+            if (service != null) {
+                service.dispatch(json);
+            }
+        });
+    }
+}

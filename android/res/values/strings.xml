@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textes de l'agent Android, en français (langue par défaut). Anglais : values-en/strings.xml. -->
+<resources>
+    <string name="app_name">myIT Agent</string>
+    <string name="a11y_label">myIT Agent : prise en main</string>
+    <string name="a11y_description">Permet au technicien de toucher l\'écran, de saisir du texte et d\'appuyer sur Retour, Accueil et Récents, seulement pendant une prise en main que vous avez acceptée.</string>
+    <string name="fgs_special_use">Garde le téléphone joignable par le service informatique de son organisation, sans rien capturer avant l\'accord de l\'utilisateur.</string>
+
+    <string name="channel_service">Agent relié</string>
+    <string name="channel_request">Demandes de prise en main</string>
+    <string name="channel_update">Mises à jour de l\'application</string>
+    <string name="notif_sharing">Écran partagé avec %1$s</string>
+    <string name="notif_view_only">Vue seule</string>
+    <string name="notif_control">Contrôle autorisé</string>
+    <string name="stop">Arrêter</string>
+
+    <string name="link_online">Relié au service informatique</string>
+    <string name="link_connecting">Connexion au serveur…</string>
+    <string name="link_offline">Hors ligne, nouvelle tentative bientôt</string>
+    <string name="link_failed">Agent arrêté sur une erreur</string>
+    <string name="link_stopped">Agent arrêté</string>
+
+    <string name="request_title_control">%1$s souhaite prendre la main</string>
+    <string name="request_title_view">%1$s souhaite voir votre écran</string>
+    <string name="request_touch">Touchez pour répondre</string>
+    <string name="request_subtitle">Demande du service informatique de votre organisation</string>
+    <string name="request_right_see">Voir votre écran</string>
+    <string name="request_right_touch">Toucher et saisir à votre place</string>
+    <string name="request_no_accessibility">Contrôle impossible : service d\'accessibilité désactivé. Le technicien pourra seulement voir.</string>
+    <string name="allow">Autoriser</string>
+    <string name="view_only">Voir seulement</string>
+    <string name="refuse">Refuser</string>
+    <string name="request_countdown">Refus auto %1$d s</string>
+    <string name="hint_capture_start">Écran imposé par Android. Touchez « Démarrer » pour que %1$s puisse vous aider.</string>
+    <string name="hint_capture_entire">Choisissez « Tout l\'écran » puis « Démarrer » pour que %1$s puisse vous aider.</string>
+
+    <string name="bubble_open">Ouvrir la bulle de la session</string>
+    <string name="bubble_controls">%1$s contrôle l\'appareil</string>
+    <string name="bubble_sees">%1$s voit votre écran</string>
+    <string name="bubble_paused">%1$s · contrôle en pause</string>
+    <string name="bubble_since">depuis %1$s · non enregistrée</string>
+    <string name="bubble_pause">Ⅱ\nPause contrôle</string>
+    <string name="bubble_resume">▶\nReprendre</string>
+    <string name="bubble_fold">▾\nReplier</string>
+
+    <string name="end_title">Session terminée</string>
+    <string name="end_summary">%1$s · %2$d min · %3$s</string>
+    <string name="end_by_technician">fin par le technicien</string>
+    <string name="end_by_system">partage arrêté par Android</string>
+    <string name="end_by_you">fin par vous</string>
+    <string name="end_view_only">Vue seule : aucune action sur l\'appareil</string>
+    <plurals name="end_gestures">
+        <item quantity="one">%1$d geste du technicien</item>
+        <item quantity="other">%1$d gestes du technicien</item>
+    </plurals>
+    <plurals name="end_texts">
+        <item quantity="one">%1$d texte saisi</item>
+        <item quantity="other">%1$d textes saisis</item>
+    </plurals>
+    <string name="end_access_cut">Accès coupés : partage d\'écran arrêté, contrôle refusé</string>
+    <string name="end_question">Votre problème est-il résolu ?</string>
+    <string name="end_yes">Oui, merci</string>
+    <string name="end_not_yet">Pas encore</string>
+
+    <string name="update_ready">Mise à jour %1$s prête</string>
+    <string name="update_touch">Touchez pour l\'installer</string>
+
+    <string name="enroll_title">Relier cet appareil</string>
+    <string name="enroll_subtitle">Scannez le QR code affiché par la console avec l\'appareil photo du téléphone, ou collez le lien d\'enrôlement.</string>
+    <string name="enroll_link_hint">rmm-enroll:v1?url=…&amp;fp=…&amp;token=…</string>
+    <string name="enroll_paste">Coller</string>
+    <string name="enroll_manual">Saisie détaillée</string>
+    <string name="enroll_link_mode">Saisir un lien</string>
+    <string name="enroll_url_hint">Adresse du serveur (wss://…)</string>
+    <string name="enroll_fp_hint">Empreinte du certificat (SHA-256)</string>
+    <string name="enroll_token_hint">Jeton d\'enrôlement</string>
+    <string name="enroll_note">Le jeton ne sert qu\'une fois. Aucune prise en main ne se fait sans votre accord.</string>
+    <string name="enroll_button">Relier</string>
+    <string name="enroll_already">Cet appareil est déjà relié. Déliez-le d\'abord depuis les réglages.</string>
+
+    <string name="setup_title">Autorisations</string>
+    <string name="setup_all_granted">Toutes les autorisations nécessaires sont accordées</string>
+    <plurals name="setup_missing">
+        <item quantity="one">%1$d autorisation à accorder</item>
+        <item quantity="other">%1$d autorisations à accorder</item>
+    </plurals>
+    <string name="perm_notifications">Notifications</string>
+    <string name="perm_notifications_detail">Pour vous prévenir d\'une demande</string>
+    <string name="perm_fullscreen">Demandes en plein écran</string>
+    <string name="perm_fullscreen_detail">Comme un appel, même verrouillé</string>
+    <string name="perm_accessibility">Service d\'accessibilité</string>
+    <string name="perm_accessibility_detail">Permet au technicien de toucher et saisir</string>
+    <string name="perm_restricted">Android indique « paramètre restreint » ? Touchez ici, puis ⋮ › « Autoriser les paramètres restreints », et revenez activer le service.</string>
+    <string name="perm_battery">Fonctionnement en arrière-plan</string>
+    <string name="perm_battery_detail">Pour rester joignable écran éteint</string>
+    <string name="perm_updates">Mises à jour de l\'application</string>
+    <string name="perm_updates_detail">Installées après votre confirmation</string>
+    <string name="setup_note">Aucune prise en main sans votre accord. Le partage d\'écran est redemandé à chaque session.</string>
+    <string name="setup_continue">Continuer</string>
+    <string name="setup_forget">Délier cet appareil</string>
+    <string name="settings_unavailable">Réglage indisponible sur ce téléphone</string>
+    <string name="forget_title">Délier cet appareil ?</string>
+    <string name="forget_message">Le téléphone ne sera plus joignable par le service informatique. Il faudra un nouveau QR code pour le relier.</string>
+    <string name="forget_confirm">Délier</string>
+    <string name="cancel">Annuler</string>
+    <string name="enable">Activer</string>
+
+    <string name="settings">Réglages</string>
+    <string name="state_session">Session en cours avec %1$s</string>
+    <string name="state_ready">Prêt · aucune session</string>
+    <string name="tile_battery">Batterie</string>
+    <string name="tile_storage">Stockage</string>
+    <string name="tile_network">Réseau</string>
+    <string name="tile_patch">Correctif de sécurité</string>
+    <string name="storage_value">%1$.0f / %2$.0f Go</string>
+    <string name="unknown">inconnue</string>
+    <string name="charging">en charge</string>
+    <string name="network_offline">Hors ligne</string>
+    <string name="network_wifi">Wi-Fi</string>
+    <string name="network_cellular">Données mobiles</string>
+    <string name="network_ethernet">Ethernet</string>
+    <string name="network_other">Connecté</string>
+    <string name="help_title">Demander de l\'aide</string>
+    <string name="help_subtitle">Comment joindre votre support</string>
+    <string name="help_message">L\'envoi d\'une demande d\'aide depuis le téléphone arrive dans une prochaine version. En attendant, contactez votre support : votre téléphone est relié, le technicien peut vous proposer une prise en main.</string>
+    <string name="history_title">Dernières sessions</string>
+    <string name="history_empty">Aucune session pour l\'instant</string>
+    <string name="history_control">contrôle</string>
+    <string name="history_view">vue seule</string>
+    <string name="history_when">%1$s · %2$d min</string>
+    <string name="footer_version">myIT Agent %1$s</string>
+    <string name="footer_debug">version de débogage, non publiable</string>
+</resources>

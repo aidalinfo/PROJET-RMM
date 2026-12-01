@@ -1,0 +1,10 @@
+# Contexte de construction de l'agent Android : seulement ce qui sert à compiler et empaqueter.
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!crates/
+!android/
+!build/agent-android/
+crates/*/target
+android/build

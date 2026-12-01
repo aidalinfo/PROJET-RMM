@@ -180,6 +180,31 @@ de distribution.
 4. Le test réel (points 1 à 4 ci-dessus) devient un **critère d'acceptation du lot 13** : aucun APK
    n'est publié par le serveur tant qu'il n'est pas joué. Le point 5 (Google Play) est sans objet.
 
+## Agent Android, construction (lot 13 étape 5, 01/12/2026)
+
+- **Code** : cœur Rust `crates/agent-android` (`cdylib`, chargé par JNI) au-dessus de `rmm-agent`
+  (même poignée de main, même certificat épinglé, même relais, tuiles JPEG de `rmm-desktop`) ;
+  application **Java sans Gradle** dans `android/` (et non sous `crates/`, pour ne pas relancer la CI
+  Rust à chaque retouche d'écran). Pas de Kotlin : le prototype validé était en Java, et aapt2, javac
+  et d8 suffisent. Tout le Rust, pont JNI compris, se teste sous Linux.
+- **Nom de paquet `fr.aidalinfo.rmm.agent`** : irréversible, comme la clé.
+- **Clé de l'agent** : fichier du répertoire privé de l'application (isolé par UID, chiffré au repos),
+  pas l'Android Keystore, qui ne garde pas de clé Ed25519 utilisable par le cœur.
+- **Liaison** : service de premier plan `specialUse` permanent, `mediaProjection` ajouté seulement
+  pendant une capture acceptée ; relance au démarrage et après mise à jour (`MY_PACKAGE_REPLACED`).
+- **Consentement** : toujours demandé, quel que soit le mode du groupe ; refus `consent_denied`, sans
+  réponse en 30 s `consent_timeout` ; « Voir seulement » possible ; pause signalée (`control_paused`).
+- **Mise à jour** : APK vérifié comme un binaire d'agent (certificat épinglé, taille, SHA-256), puis
+  signataire et version vérifiés par Java, installé par `PackageInstaller` avec
+  `USER_ACTION_REQUIRED` ; `awaiting_user`, puis `rejected` si l'utilisateur refuse.
+- **Construction** : `build/agent-android/Dockerfile` (JDK 17, build-tools 34, plateforme 34, NDK r28c,
+  cargo-ndk ; archives vérifiées par SHA-256), workflow `agent-android.yml` à la demande. Secrets
+  `RMM_ANDROID_SIGNING_KEYSTORE` et `RMM_ANDROID_SIGNING_PASSWORD` ; sans eux, APK de débogage à clé
+  jetable, nommé `-debug-NON-PUBLIABLE`, `publishable: false`. Doc : `docs/exploitation/agent-android.md`.
+- **Reste ouvert** : « demander de l'aide » sans message protocole (local), lecture du QR par la
+  caméra de l'application (un lecteur de QR ouvre le lien), publication de l'APK par le serveur
+  (après le test réel), test réel Pixel et Samsung.
+
 ## Sources (relevées le 30/11/2026)
 
 - Android : developer.android.com/media/grow/media-projection ;
