@@ -71,6 +71,16 @@ jobs:
         with:
           dockerfile: build/agent-linux/Dockerfile
           target: test-alma9
+      - name: Essai d'installation Fedora 44
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-fedora44
+      - name: Essai d'installation Fedora 45
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-fedora45
       - name: Extraction des binaires et paquets de l'image
         run: node build/agent-windows/extract-oci.mjs "${{ steps.build.outputs.image }}" dist
       - name: Manifeste

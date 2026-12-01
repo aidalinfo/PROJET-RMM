@@ -14,12 +14,14 @@ pub struct OsRelease {
 }
 
 /// Distributions supportées : identifiant `ID` et versions (`VERSION_ID`, ou son numéro majeur pour
-/// les familles Red Hat, dont `VERSION_ID` vaut par exemple `9.6`).
+/// les familles Red Hat, dont `VERSION_ID` vaut par exemple `9.6`). Fedora : les deux versions
+/// maintenues par le projet Fedora (environ 13 mois chacune), à suivre à chaque version publiée.
 pub const SUPPORTED: &[(&str, &[&str])] = &[
     ("debian", &["12", "13"]),
     ("ubuntu", &["24.04", "26.04"]),
     ("rocky", &["9"]),
     ("almalinux", &["9"]),
+    ("fedora", &["44", "45"]),
 ];
 
 impl OsRelease {
@@ -124,6 +126,8 @@ mod tests {
             "ID=ubuntu\nVERSION_ID=\"26.04\"",
             "ID=\"rocky\"\nID_LIKE=\"rhel centos fedora\"\nVERSION_ID=\"9.6\"",
             "ID=\"almalinux\"\nVERSION_ID=\"9.5\"",
+            "ID=fedora\nVERSION_ID=44",
+            "ID=fedora\nVERSION_ID=45",
         ];
         for text in supported {
             assert!(OsRelease::parse(text).is_supported(), "{text}");
@@ -134,7 +138,8 @@ mod tests {
             "ID=ubuntu\nVERSION_ID=\"25.10\"",
             "ID=rocky\nVERSION_ID=\"8.10\"",
             "ID=rocky\nVERSION_ID=\"10.0\"",
-            "ID=fedora\nVERSION_ID=41",
+            "ID=fedora\nVERSION_ID=43",
+            "ID=fedora\nVERSION_ID=46",
             "ID=debian",
         ];
         for text in unsupported {

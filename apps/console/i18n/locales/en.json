@@ -1048,8 +1048,8 @@
         "windows-arm64": "Windows 11 (ARM64)",
         "debian-amd64": "Debian, Ubuntu (amd64, .deb)",
         "debian-arm64": "Debian, Ubuntu (arm64, .deb)",
-        "rhel-x86_64": "Rocky, AlmaLinux (x86_64, .rpm)",
-        "rhel-aarch64": "Rocky, AlmaLinux (aarch64, .rpm)",
+        "rhel-x86_64": "Rocky, AlmaLinux, Fedora (x86_64, .rpm)",
+        "rhel-aarch64": "Rocky, AlmaLinux, Fedora (aarch64, .rpm)",
         "macos-arm64": "macOS, Apple Silicon",
         "macos-x64": "macOS, Intel"
       },
@@ -1646,7 +1646,7 @@
       "exe": ".exe file stored on the server, run with its silent arguments.",
       "winget": "Downloaded by the device from the winget source, by exact identifier.",
       "deb": "Linux, Debian family (Debian, Ubuntu): .deb file uploaded to the server, installed non-interactively by apt-get.",
-      "rpm": "Linux, RPM family (Rocky Linux, AlmaLinux): .rpm file uploaded to the server, installed non-interactively by dnf."
+      "rpm": "Linux, RPM family (Rocky Linux, AlmaLinux, Fedora): .rpm file uploaded to the server, installed non-interactively by dnf."
     },
     "version": {
       "kind": "Installation type",
@@ -1668,7 +1668,7 @@
       "argsExeHelp": "One per line. The agent runs as SYSTEM with nobody to answer a wizard: the installation must be silent.",
       "argsLinux": "apt-get or dnf options (optional)",
       "argsLinuxPlaceholder": "E.g. --no-install-recommends",
-      "argsLinuxHelp": "One per line, added before the file: apt-get install -y … (Debian, Ubuntu) or dnf install -y … (Rocky Linux, AlmaLinux).",
+      "argsLinuxHelp": "One per line, added before the file: apt-get install -y … (Debian, Ubuntu) or dnf install -y … (Rocky Linux, AlmaLinux, Fedora).",
       "exitCodes": "Success exit codes",
       "exitCodesPlaceholder": "0, 3010",
       "exitCodesHelp": "Empty: 0 and 3010 (success, reboot required).",
@@ -1833,7 +1833,7 @@
       "notWindowsUpdates": "Windows updates: the machine does not run Windows",
       "notWindowsPackage": "Windows package: the machine does not run Windows",
       "notLinuxPackage": "Linux package: the machine does not run Linux",
-      "debOnRpm": ".deb package: RPM-family distribution (Rocky Linux, AlmaLinux)",
+      "debOnRpm": ".deb package: RPM-family distribution (Rocky Linux, AlmaLinux, Fedora)",
       "rpmOnDeb": ".rpm package: Debian-family distribution (Debian, Ubuntu)",
       "agentRefused": "refused by the agent ({code}): {message}",
       "machineDeleted": "machine removed from the fleet"
@@ -1871,7 +1871,7 @@
       "requirements": {
         "windows": "running Windows",
         "deb": "running a Debian-family Linux (Debian, Ubuntu)",
-        "rpm": "running an RPM-family Linux (Rocky Linux, AlmaLinux)"
+        "rpm": "running an RPM-family Linux (Rocky Linux, AlmaLinux, Fedora)"
       },
       "onlyCompatible": "Only devices {system} can receive this content: the others are not offered.",
       "groupNotApplicable": "In a group, devices whose system does not match are marked “Not applicable”: nothing is sent to them.",

@@ -1048,8 +1048,8 @@
         "windows-arm64": "Windows 11 (ARM64)",
         "debian-amd64": "Debian, Ubuntu (amd64, .deb)",
         "debian-arm64": "Debian, Ubuntu (arm64, .deb)",
-        "rhel-x86_64": "Rocky, AlmaLinux (x86_64, .rpm)",
-        "rhel-aarch64": "Rocky, AlmaLinux (aarch64, .rpm)",
+        "rhel-x86_64": "Rocky, AlmaLinux, Fedora (x86_64, .rpm)",
+        "rhel-aarch64": "Rocky, AlmaLinux, Fedora (aarch64, .rpm)",
         "macos-arm64": "macOS, Apple Silicon",
         "macos-x64": "macOS, Intel"
       },
@@ -1646,7 +1646,7 @@
       "exe": "Fichier .exe déposé sur le serveur, lancé avec ses arguments silencieux.",
       "winget": "Téléchargé par le poste depuis la source winget, par identifiant exact.",
       "deb": "Linux, famille Debian (Debian, Ubuntu) : fichier .deb déposé sur le serveur, installé par apt-get sans interaction.",
-      "rpm": "Linux, famille RPM (Rocky Linux, AlmaLinux) : fichier .rpm déposé sur le serveur, installé par dnf sans interaction."
+      "rpm": "Linux, famille RPM (Rocky Linux, AlmaLinux, Fedora) : fichier .rpm déposé sur le serveur, installé par dnf sans interaction."
     },
     "version": {
       "kind": "Type d’installation",
@@ -1668,7 +1668,7 @@
       "argsExeHelp": "Un par ligne. L’agent tourne en SYSTEM, sans personne pour répondre à un assistant : l’installation doit être silencieuse.",
       "argsLinux": "Options d’apt-get ou de dnf (facultatives)",
       "argsLinuxPlaceholder": "Ex. : --no-install-recommends",
-      "argsLinuxHelp": "Une par ligne, ajoutées avant le fichier : apt-get install -y … (Debian, Ubuntu) ou dnf install -y … (Rocky Linux, AlmaLinux).",
+      "argsLinuxHelp": "Une par ligne, ajoutées avant le fichier : apt-get install -y … (Debian, Ubuntu) ou dnf install -y … (Rocky Linux, AlmaLinux, Fedora).",
       "exitCodes": "Codes de retour de succès",
       "exitCodesPlaceholder": "0, 3010",
       "exitCodesHelp": "Vide : 0 et 3010 (succès, redémarrage requis).",
@@ -1833,7 +1833,7 @@
       "notWindowsUpdates": "correctifs Windows : la machine n’est pas sous Windows",
       "notWindowsPackage": "paquet Windows : la machine n’est pas sous Windows",
       "notLinuxPackage": "paquet Linux : la machine n’est pas sous Linux",
-      "debOnRpm": "paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux)",
+      "debOnRpm": "paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux, Fedora)",
       "rpmOnDeb": "paquet .rpm : distribution de la famille Debian (Debian, Ubuntu)",
       "agentRefused": "refus de l’agent ({code}) : {message}",
       "machineDeleted": "machine retirée du parc"
@@ -1871,7 +1871,7 @@
       "requirements": {
         "windows": "sous Windows",
         "deb": "sous Linux de la famille Debian (Debian, Ubuntu)",
-        "rpm": "sous Linux de la famille RPM (Rocky Linux, AlmaLinux)"
+        "rpm": "sous Linux de la famille RPM (Rocky Linux, AlmaLinux, Fedora)"
       },
       "onlyCompatible": "Seules les machines {system} peuvent recevoir ce contenu : les autres ne sont pas proposées.",
       "groupNotApplicable": "Dans un groupe, les machines dont le système ne convient pas sont marquées « Non applicable » : rien ne leur est envoyé.",

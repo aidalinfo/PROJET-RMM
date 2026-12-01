@@ -23,7 +23,7 @@ pub enum ReleaseKindDto {
     Binary,
     /// Paquet Debian/Ubuntu (Linux) : installeur seulement.
     Deb,
-    /// Paquet Rocky/AlmaLinux (Linux) : installeur seulement.
+    /// Paquet Rocky/AlmaLinux/Fedora (Linux) : installeur seulement.
     Rpm,
 }
 

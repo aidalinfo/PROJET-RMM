@@ -91,8 +91,8 @@ pub(crate) async fn list_deployments(
 
 /// Déploie une version de paquet sur des machines ou un groupe (audité). Le planificateur le
 /// démarre à `start_at`, dans la fenêtre de maintenance s'il en a une. Système incompatible (paquet
-/// Windows sur Linux, `.deb`/`.rpm` sur Windows, `.rpm` sur Debian ou Ubuntu, `.deb` sur Rocky ou
-/// AlmaLinux) : machine désignée, `400 incompatible_targets` ; machine d'un groupe, `not_applicable`.
+/// Windows sur Linux, `.deb`/`.rpm` sur Windows, `.rpm` sur Debian ou Ubuntu, `.deb` sur Rocky,
+/// AlmaLinux ou Fedora) : machine désignée, `400 incompatible_targets` ; machine d'un groupe, `not_applicable`.
 #[utoipa::path(
     post,
     path = "/deployments",

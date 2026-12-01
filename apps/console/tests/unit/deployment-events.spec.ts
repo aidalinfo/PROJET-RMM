@@ -107,6 +107,14 @@ describe('motifs d’échec des machines', () => {
     expect(missing).toEqual([])
   })
 
+  it('paquet .deb sur la famille RPM : motif actuel (Fedora comprise) et motif des versions antérieures', () => {
+    const { t, missing } = translator('en')
+    const expected = '.deb package: RPM-family distribution (Rocky Linux, AlmaLinux, Fedora)'
+    expect(translateReason('paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux, Fedora)', t)).toBe(expected)
+    expect(translateReason('paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux)', t)).toBe(expected)
+    expect(missing).toEqual([])
+  })
+
   it('motif rédigé par l’agent : affiché tel quel', () => {
     const { t } = translator('en')
     expect(translateReason('code de retour non reconnu comme un succès', t)).toBe('code de retour non reconnu comme un succès')

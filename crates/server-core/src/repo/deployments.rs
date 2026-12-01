@@ -966,12 +966,12 @@ pub fn download_token_hash(token: &str) -> [u8; 32] {
 
 /// Famille de paquets d'une distribution Linux, d'après le nom remonté par l'inventaire (`NAME` de
 /// `os-release`). Seules les distributions supportées par l'agent Linux sont reconnues (Debian,
-/// Ubuntu ; Rocky Linux, AlmaLinux) ; toute autre est inconnue et n'est refusée sur ce critère.
+/// Ubuntu ; Rocky Linux, AlmaLinux, Fedora) ; toute autre est inconnue et n'est refusée sur ce critère.
 pub fn linux_package_family(os_name: &str) -> Option<PackageKind> {
     let name = os_name.to_lowercase();
     if name.contains("debian") || name.contains("ubuntu") {
         Some(PackageKind::Deb)
-    } else if name.contains("rocky") || name.contains("almalinux") {
+    } else if name.contains("rocky") || name.contains("almalinux") || name.contains("fedora") {
         Some(PackageKind::Rpm)
     } else {
         None
@@ -999,9 +999,9 @@ pub fn incompatibility(
             Some("paquet Linux : la machine n'est pas sous Linux")
         }
         OsFamily::Linux => match (kind, os_name.and_then(linux_package_family)) {
-            (PackageKind::Deb, Some(PackageKind::Rpm)) => {
-                Some("paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux)")
-            }
+            (PackageKind::Deb, Some(PackageKind::Rpm)) => Some(
+                "paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux, Fedora)",
+            ),
             (PackageKind::Rpm, Some(PackageKind::Deb)) => {
                 Some("paquet .rpm : distribution de la famille Debian (Debian, Ubuntu)")
             }
@@ -2218,7 +2218,7 @@ mod tests {
             assert_eq!(incompatibility(Some(Deb), linux, Some(name)), None);
             assert!(incompatibility(Some(Rpm), linux, Some(name)).is_some());
         }
-        for name in ["Rocky Linux", "AlmaLinux"] {
+        for name in ["Rocky Linux", "AlmaLinux", "Fedora Linux"] {
             assert_eq!(incompatibility(Some(Rpm), linux, Some(name)), None);
             assert!(incompatibility(Some(Deb), linux, Some(name)).is_some());
         }
@@ -2234,6 +2234,7 @@ mod tests {
         assert_eq!(linux_package_family("Rocky Linux"), Some(PackageKind::Rpm));
         assert_eq!(linux_package_family("AlmaLinux"), Some(PackageKind::Rpm));
         assert_eq!(linux_package_family("Linux"), None);
-        assert_eq!(linux_package_family("Fedora Linux"), None);
+        assert_eq!(linux_package_family("Fedora Linux"), Some(PackageKind::Rpm));
+        assert_eq!(linux_package_family("openSUSE Leap"), None);
     }
 }

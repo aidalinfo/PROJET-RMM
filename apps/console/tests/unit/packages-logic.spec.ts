@@ -11,6 +11,7 @@ import {
   isHourMinute,
   isWingetId,
   isWingetSource,
+  linuxPackageFamily,
   localInputToIso,
   parseArgs,
   parseExitCodes,
@@ -171,5 +172,17 @@ describe('relance d’un déploiement dont la fenêtre a été supprimée', () =
   it('les autres erreurs suivent la traduction commune', () => {
     expect(retryErrorKey({ code: 'forbidden', message: 'x' }, { status: 'completed', windowDeleted: true })).toBe('parc.errors.forbidden')
     expect(retryErrorKey(new TypeError('fetch failed'), { status: 'completed', windowDeleted: true })).toBe('parc.errors.generic')
+  })
+})
+
+describe('famille de paquets d’une distribution Linux', () => {
+  it('Debian et Ubuntu en .deb ; Rocky, AlmaLinux et Fedora en .rpm ; les autres inconnues', () => {
+    expect(linuxPackageFamily('Debian GNU/Linux')).toBe('deb')
+    expect(linuxPackageFamily('Ubuntu')).toBe('deb')
+    expect(linuxPackageFamily('Rocky Linux')).toBe('rpm')
+    expect(linuxPackageFamily('AlmaLinux')).toBe('rpm')
+    expect(linuxPackageFamily('Fedora Linux')).toBe('rpm')
+    expect(linuxPackageFamily('openSUSE Leap')).toBeNull()
+    expect(linuxPackageFamily(null)).toBeNull()
   })
 })

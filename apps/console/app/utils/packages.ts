@@ -63,7 +63,7 @@ export const requiredOs = (content: DeployedContent): TargetOs => (requirementOf
 export function linuxPackageFamily(osName: string | null | undefined): 'deb' | 'rpm' | null {
   const name = (osName ?? '').toLowerCase()
   if (name.includes('debian') || name.includes('ubuntu')) return 'deb'
-  if (name.includes('rocky') || name.includes('almalinux')) return 'rpm'
+  if (name.includes('rocky') || name.includes('almalinux') || name.includes('fedora')) return 'rpm'
   return null
 }
 

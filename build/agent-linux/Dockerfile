@@ -160,6 +160,19 @@ COPY --from=builder /test-packages/ /test-packages/
 COPY build/agent-linux/test-install.sh /usr/local/bin/test-install.sh
 RUN sh /usr/local/bin/test-install.sh rpm almalinux
 
+# Fedora : les deux versions maintenues (dnf5). Le même .rpm que Rocky/AlmaLinux 9.
+FROM fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e AS test-fedora44
+COPY --from=builder /out/ /dist/
+COPY --from=builder /test-packages/ /test-packages/
+COPY build/agent-linux/test-install.sh /usr/local/bin/test-install.sh
+RUN sh /usr/local/bin/test-install.sh rpm fedora
+
+FROM fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c AS test-fedora45
+COPY --from=builder /out/ /dist/
+COPY --from=builder /test-packages/ /test-packages/
+COPY build/agent-linux/test-install.sh /usr/local/bin/test-install.sh
+RUN sh /usr/local/bin/test-install.sh rpm fedora
+
 # Étape finale : binaires, paquets et manifeste, rien d'autre.
 FROM scratch
 COPY --from=builder /out/ /

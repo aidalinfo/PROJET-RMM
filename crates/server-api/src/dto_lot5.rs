@@ -57,7 +57,7 @@ pub enum PackageKindDto {
     Winget,
     /// Paquet Debian (`apt-get install`) : Debian, Ubuntu.
     Deb,
-    /// Paquet RPM (`dnf install`) : Rocky Linux, AlmaLinux.
+    /// Paquet RPM (`dnf install`) : Rocky Linux, AlmaLinux, Fedora.
     Rpm,
 }
 

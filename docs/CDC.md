@@ -847,7 +847,7 @@ Trois coûts, dont le troisième est une **dépendance externe**, pas une tâche
 Pas de signature au sens Authenticode, mais trois coûts bien réels :
 
 1. **Empaquetage `.deb` et `.rpm`**, plus une unité systemd. Et, si l'on publie un dépôt de paquets, sa **signature GPG** et son hébergement.
-2. **Nommer les distributions et versions réellement supportées.** « Linux » n'est pas une cible. Proposition de départ, à arbitrer : Debian 12 et 13, Ubuntu LTS 24.04 et 26.04, Rocky/AlmaLinux 9. Tout le reste est « non supporté », et c'est dit publiquement.
+2. **Nommer les distributions et versions réellement supportées.** « Linux » n'est pas une cible. Proposition de départ, à arbitrer : Debian 12 et 13, Ubuntu LTS 24.04 et 26.04, Rocky/AlmaLinux 9. Ajout du 2026-12-01 : Fedora, ses deux versions maintenues (44 et 45 à cette date ; `docs/exploitation/agent-linux.md` § 1). Tout le reste est « non supporté », et c'est dit publiquement.
 3. **Wayland.** Voir §4.5, réserve 2 : l'écosystème Rust de capture d'écran sous Wayland est immature (les crates spécifiques comptent quelques milliers de téléchargements). **X11 et Wayland sont deux chantiers distincts**, et le support Wayland doit faire l'objet d'une décision explicite plutôt que d'une promesse implicite.
 
 ## 9.4 Séquence de travail — à arbitrer par le commanditaire

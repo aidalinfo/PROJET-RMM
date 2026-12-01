@@ -57,6 +57,8 @@ const FIXED_REASONS: Readonly<Record<string, string>> = {
   "correctifs Windows : la machine n'est pas sous Windows": 'notWindowsUpdates',
   "paquet Windows : la machine n'est pas sous Windows": 'notWindowsPackage',
   "paquet Linux : la machine n'est pas sous Linux": 'notLinuxPackage',
+  'paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux, Fedora)': 'debOnRpm',
+  // Motif écrit avant la prise en charge de Fedora (0.3.3 et avant), encore présent dans les journaux.
   'paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux)': 'debOnRpm',
   'paquet .rpm : distribution de la famille Debian (Debian, Ubuntu)': 'rpmOnDeb',
   [MACHINE_DELETED_REASON]: 'machineDeleted',

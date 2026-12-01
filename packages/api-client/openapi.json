@@ -1110,7 +1110,7 @@
         "tags": [
           "deployments"
         ],
-        "summary": "Déploie une version de paquet sur des machines ou un groupe (audité). Le planificateur le\ndémarre à `start_at`, dans la fenêtre de maintenance s'il en a une. Système incompatible (paquet\nWindows sur Linux, `.deb`/`.rpm` sur Windows, `.rpm` sur Debian ou Ubuntu, `.deb` sur Rocky ou\nAlmaLinux) : machine désignée, `400 incompatible_targets` ; machine d'un groupe, `not_applicable`.",
+        "summary": "Déploie une version de paquet sur des machines ou un groupe (audité). Le planificateur le\ndémarre à `start_at`, dans la fenêtre de maintenance s'il en a une. Système incompatible (paquet\nWindows sur Linux, `.deb`/`.rpm` sur Windows, `.rpm` sur Debian ou Ubuntu, `.deb` sur Rocky,\nAlmaLinux ou Fedora) : machine désignée, `400 incompatible_targets` ; machine d'un groupe, `not_applicable`.",
         "operationId": "create_deployment",
         "requestBody": {
           "content": {
