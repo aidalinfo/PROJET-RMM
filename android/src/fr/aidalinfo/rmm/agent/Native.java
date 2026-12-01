@@ -23,6 +23,10 @@ final class Native {
     static final int INSTALL_REFUSED = 1;
     static final int INSTALL_FAILED = 2;
 
+    /** Origines d'une demande d'aide : accueil (3b), « Pas encore » en fin de session (3f). */
+    static final int HELP_FROM_HOME = 0;
+    static final int HELP_FROM_SESSION_END = 1;
+
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private Native() {}
@@ -60,6 +64,13 @@ final class Native {
     static native void endSession();
 
     static native void installResult(String version, int status, String message);
+
+    /**
+     * Demande d'aide de l'utilisateur ({@code text} facultatif). Rend {@code ""} si elle est partie,
+     * sinon {@code not_running}, {@code offline} ou {@code invalid}. Rien n'est mis en file hors
+     * connexion.
+     */
+    static native String requestHelp(int origin, String text);
 
     /** Appelé par le cœur Rust (n'importe quel fil) : l'événement est traité sur le fil principal. */
     static void onEvent(final String json) {

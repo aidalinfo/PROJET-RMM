@@ -1,15 +1,17 @@
-//! Machines : liste filtrée (P4), détail, inventaire, logiciels, désactivation, groupe.
+//! Machines : liste filtrée (P4), détail, inventaire, logiciels, désactivation, groupe, demande
+//! d'aide de l'utilisateur du poste (lot 13).
 
 use axum::Json;
 use axum::http::StatusCode;
+use rmm_server_core::repo::help_requests::{HelpCloseReason, HelpRequestRecord};
 use rmm_server_core::repo::machines::{Machine, MachineFilter};
 use rmm_server_core::{GroupId, MachineId};
 use uuid::Uuid;
 
 use crate::auth::{ApiJson, ApiPath, ApiQuery, Need, need};
 use crate::dto::{
-    InventoryDto, MachineDto, MachinePageDto, MachineQuery, MoveMachineDto, PageQuery,
-    SoftwarePageDto, page_request,
+    HelpRequestDto, InventoryDto, MachineDto, MachinePageDto, MachineQuery, MoveMachineDto,
+    PageQuery, SoftwarePageDto, page_request,
 };
 use crate::error::{ApiError, ErrorBody};
 use crate::state::ApiState;
@@ -46,14 +48,24 @@ pub(crate) async fn list_machines(
         os_family: query.os.map(Into::into),
         agent_version: query.agent_version,
         include_disabled: query.include_disabled.unwrap_or(false),
+        help_requested: query.help_requested.unwrap_or(false),
     };
     let page = state
         .db()
         .list_machines(&ctx.scope, &filter, page_request(query.limit, query.offset))
         .await?;
     let total = state.db().count_machines(&ctx.scope, &filter).await?;
+    let ids: Vec<MachineId> = page.items.iter().map(|m| m.id).collect();
+    let mut help = state.db().open_help_requests(&ctx.scope, &ids).await?;
     Ok(Json(MachinePageDto {
-        items: page.items.into_iter().map(MachineDto::from).collect(),
+        items: page
+            .items
+            .into_iter()
+            .map(|machine| {
+                let request = help.remove(&machine.id);
+                with_help(machine, request)
+            })
+            .collect(),
         next_offset: page.next_offset,
         total,
     }))
@@ -73,7 +85,41 @@ pub(crate) async fn get_machine(
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<Json<MachineDto>, ApiError> {
     let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
-    Ok(Json(machine.into()))
+    let request = state
+        .db()
+        .open_help_requests(&ctx.scope, &[machine.id])
+        .await?
+        .remove(&machine.id);
+    Ok(Json(with_help(machine, request)))
+}
+
+/// Fiche de la machine avec sa demande d'aide ouverte.
+fn with_help(machine: Machine, request: Option<HelpRequestRecord>) -> MachineDto {
+    let mut dto = MachineDto::from(machine);
+    dto.help_request = request.map(HelpRequestDto::from);
+    dto
+}
+
+/// Clôt la demande d'aide ouverte de l'utilisateur du poste (audité). L'ouverture d'une prise en
+/// main sur la machine la clôt aussi. `404` si aucune demande n'est ouverte.
+#[utoipa::path(
+    post,
+    path = "/machines/{id}/help-request/close",
+    tag = "machines",
+    params(("id" = Uuid, Path)),
+    responses((status = 204), (status = 403, body = ErrorBody), (status = 404, body = ErrorBody))
+)]
+pub(crate) async fn close_help_request(
+    Need(ctx, _): Need<need::RemoteControl>,
+    state: State,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<StatusCode, ApiError> {
+    let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
+    state
+        .db()
+        .close_help_request(&ctx.scope, machine.id, HelpCloseReason::Operator)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Retire la machine du parc (audité) : suppression logique. Elle disparaît des listes et des

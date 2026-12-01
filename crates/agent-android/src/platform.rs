@@ -1,9 +1,10 @@
 //! Plateforme Android de l'agent : ce que le cœur (`rmm-agent`) appelle, au-dessus de l'application
 //! Java (`crate::host::Host`) et de l'état partagé avec le pont JNI ([`Shared`]).
 //!
-//! Capacités annoncées : inventaire réduit, bureau distant (prise en main accompagnée) et mise à
-//! jour de l'application. Ni commandes, ni terminal, ni fichiers, ni paquets, ni journaux
-//! (ADR 0020) : ces ordres reçoivent « non pris en charge » du cœur.
+//! Capacités annoncées : inventaire réduit, bureau distant (prise en main accompagnée), mise à
+//! jour de l'application et demande d'aide de l'utilisateur ([`crate::help`]). Ni commandes, ni
+//! terminal, ni fichiers, ni paquets, ni journaux (ADR 0020) : ces ordres reçoivent « non pris en
+//! charge » du cœur.
 //!
 //! Déroulé d'une prise en main ([`AndroidPlatform::desktop`]) :
 //!
@@ -45,6 +46,7 @@ use tokio_util::sync::CancellationToken;
 use crate::capture::{FrameSlot, SlotSource, cpu_meter};
 use crate::device::DeviceInfo;
 use crate::gesture::GestureBuilder;
+use crate::help::HelpLink;
 use crate::host::{EndReason, Host, HostEvent};
 use crate::session::{Answer, Busy, Outcome, Phase, SessionMachine};
 use crate::update::{INSTALL_WAIT, InstallOutcome, Installs, apk_path, check_order};
@@ -104,6 +106,8 @@ pub struct Shared {
     device: Arc<Mutex<DeviceInfo>>,
     hub: Mutex<Hub>,
     pub installs: Installs,
+    /// File d'envoi et liaison de l'agent, pour la demande d'aide de l'utilisateur.
+    pub help: HelpLink,
     host: Arc<dyn Host>,
 }
 
@@ -124,6 +128,7 @@ impl Shared {
             device,
             hub: Mutex::new(Hub::default()),
             installs: Installs::default(),
+            help: HelpLink::default(),
             host,
         }
     }
@@ -556,6 +561,7 @@ impl Platform for AndroidPlatform {
             AgentCapability::Inventory,
             AgentCapability::Desktop,
             AgentCapability::SelfUpdate,
+            AgentCapability::HelpRequest,
         ]
     }
 
@@ -1050,6 +1056,7 @@ mod tests {
         let capabilities = platform.capabilities();
         assert!(capabilities.contains(&AgentCapability::Desktop));
         assert!(capabilities.contains(&AgentCapability::SelfUpdate));
+        assert!(capabilities.contains(&AgentCapability::HelpRequest));
         assert!(!capabilities.contains(&AgentCapability::Command));
         assert!(!capabilities.contains(&AgentCapability::Terminal));
     }

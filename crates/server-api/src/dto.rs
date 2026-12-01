@@ -7,10 +7,12 @@ use std::net::IpAddr;
 use rmm_protocol::command::{ExecContext, OutputStream, Shell};
 use rmm_protocol::eventlog::{EventLevel, EventRecord};
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
+use rmm_protocol::help::HelpOrigin;
 use rmm_protocol::inventory::{DiskInfo, HardwareInfo, MobileInfo, NetworkInterface, OsInfo};
 use rmm_server_core::repo::commands::{CommandJob, CommandResult, ResultStatus};
 use rmm_server_core::repo::enrollment::EnrollmentToken;
 use rmm_server_core::repo::groups::{ConsentMode, MachineGroup};
+use rmm_server_core::repo::help_requests::HelpRequestRecord;
 use rmm_server_core::repo::inventory::{InventorySnapshot, SoftwareEntry, SoftwareMatch};
 use rmm_server_core::repo::ip_allowlist::IpEntry;
 use rmm_server_core::repo::machines::{Machine, MachineStatus};
@@ -258,6 +260,8 @@ pub enum AgentCapabilityDto {
     /// Bureau distant.
     Desktop,
     SelfUpdate,
+    /// L'utilisateur du poste peut demander de l'aide depuis l'agent (Android, lot 13).
+    HelpRequest,
 }
 
 impl From<AgentCapability> for AgentCapabilityDto {
@@ -272,6 +276,7 @@ impl From<AgentCapability> for AgentCapabilityDto {
             AgentCapability::Files => Self::Files,
             AgentCapability::Desktop => Self::Desktop,
             AgentCapability::SelfUpdate => Self::SelfUpdate,
+            AgentCapability::HelpRequest => Self::HelpRequest,
         }
     }
 }
@@ -309,6 +314,53 @@ pub struct MachineDto {
     pub logged_on_users: Vec<String>,
     /// Adresses IP des interfaces du poste (hors boucle locale), d'après le dernier inventaire.
     pub ip_addresses: Vec<String>,
+    /// Demande d'aide ouverte par l'utilisateur du poste (lot 13). Renseignée par la liste
+    /// (`GET /machines`) et la fiche (`GET /machines/{id}`) ; `null` ailleurs et sans demande.
+    pub help_request: Option<HelpRequestDto>,
+}
+
+/// Écran d'où l'utilisateur du poste a demandé de l'aide.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HelpOriginDto {
+    /// Bouton « Demander de l'aide » de l'accueil de l'application.
+    Home,
+    /// « Pas encore » à la fin d'une prise en main : le problème n'est pas réglé.
+    SessionEnd,
+    Other,
+}
+
+impl From<HelpOrigin> for HelpOriginDto {
+    fn from(origin: HelpOrigin) -> Self {
+        match origin {
+            HelpOrigin::Home => Self::Home,
+            HelpOrigin::SessionEnd => Self::SessionEnd,
+            HelpOrigin::Other => Self::Other,
+        }
+    }
+}
+
+/// Demande d'aide ouverte de l'utilisateur d'un poste.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct HelpRequestDto {
+    pub id: Uuid,
+    /// Réception par le serveur.
+    #[serde(with = "time::serde::rfc3339")]
+    pub requested_at: OffsetDateTime,
+    pub origin: HelpOriginDto,
+    /// Texte libre de l'utilisateur (500 octets au plus).
+    pub message: Option<String>,
+}
+
+impl From<HelpRequestRecord> for HelpRequestDto {
+    fn from(record: HelpRequestRecord) -> Self {
+        Self {
+            id: record.id,
+            requested_at: record.requested_at,
+            origin: record.origin.into(),
+            message: record.message,
+        }
+    }
 }
 
 impl From<Machine> for MachineDto {
@@ -335,6 +387,7 @@ impl From<Machine> for MachineDto {
                 .map(|list| list.into_iter().map(Into::into).collect()),
             logged_on_users: m.logged_on_users,
             ip_addresses: m.ip_addresses,
+            help_request: None,
         }
     }
 }
@@ -360,6 +413,8 @@ pub struct MachineQuery {
     pub agent_version: Option<String>,
     /// Inclure les machines désactivées (exclues par défaut).
     pub include_disabled: Option<bool>,
+    /// Seulement les machines avec une demande d'aide ouverte.
+    pub help_requested: Option<bool>,
     pub limit: Option<u32>,
     pub offset: Option<u64>,
 }

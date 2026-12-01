@@ -2988,6 +2988,15 @@
             }
           },
           {
+            "name": "help_requested",
+            "in": "query",
+            "description": "Seulement les machines avec une demande d'aide ouverte.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -3980,6 +3989,51 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MachineDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/machines/{id}/help-request/close": {
+      "post": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Clôt la demande d'aide ouverte de l'utilisateur du poste (audité). L'ouverture d'une prise en\nmain sur la machine la clôt aussi. `404` si aucune demande n'est ouverte.",
+        "operationId": "close_help_request",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5994,7 +6048,8 @@
           "windows_update",
           "files",
           "desktop",
-          "self_update"
+          "self_update",
+          "help_request"
         ]
       },
       "AgentDownloadLinkDto": {
@@ -8418,6 +8473,45 @@
           }
         }
       },
+      "HelpOriginDto": {
+        "type": "string",
+        "description": "Écran d'où l'utilisateur du poste a demandé de l'aide.",
+        "enum": [
+          "home",
+          "session_end",
+          "other"
+        ]
+      },
+      "HelpRequestDto": {
+        "type": "object",
+        "description": "Demande d'aide ouverte de l'utilisateur d'un poste.",
+        "required": [
+          "id",
+          "requested_at",
+          "origin"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Texte libre de l'utilisateur (500 octets au plus)."
+          },
+          "origin": {
+            "$ref": "#/components/schemas/HelpOriginDto"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Réception par le serveur."
+          }
+        }
+      },
       "InstallInfoDto": {
         "type": "object",
         "description": "Ce qu'il faut à l'installation d'un agent (valeurs configurées sur le serveur).",
@@ -8880,6 +8974,17 @@
           "group_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "help_request": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HelpRequestDto",
+                "description": "Demande d'aide ouverte par l'utilisateur du poste (lot 13). Renseignée par la liste\n(`GET /machines`) et la fiche (`GET /machines/{id}`) ; `null` ailleurs et sans demande."
+              }
+            ]
           },
           "hostname": {
             "type": "string"

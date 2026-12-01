@@ -2,8 +2,10 @@
 // actions masquées selon les capacités de /me, et le critère 5 du lot 1 (100 machines < 2 s).
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h as hyper } from 'vue'
 
 import { useRouter } from '#imports'
+import { watchHelpRequests } from '~/composables/useHelpRequests'
 import DevicesPage from '~/pages/devices/index.vue'
 
 import { createFakeClient, fail, GROUP_A, GROUPS, machine, mount, ok, resetApp, waitFor } from './helpers'
@@ -45,6 +47,7 @@ function serve(all: ReturnType<typeof fleet>) {
       let rows = all
       if (q.q) rows = rows.filter((m) => m.hostname.toLowerCase().includes(String(q.q).toLowerCase()))
       if (q.status) rows = rows.filter((m) => m.status === q.status)
+      if (q.help_requested) rows = rows.filter((m) => 'help_request' in m && m.help_request)
       const offset = Number(q.offset ?? 0)
       const limit = Number(q.limit ?? 50)
       const items = rows.slice(offset, offset + limit)
@@ -94,8 +97,27 @@ describe('Appareils', () => {
     await waitFor(() => w.findAll('[data-test="device-row"]').length === 10)
     await w.get('[data-test="status-online"]').trigger('click')
     await waitFor(() => w.findAll('[data-test="device-row"]').length === 5)
-    const last = api.callsTo('GET', '/machines').at(-3)
+    // Page, compteurs en ligne et hors ligne, compteur des demandes d'aide : la page est la 4e avant la fin.
+    const last = api.callsTo('GET', '/machines').at(-4)
     expect(last?.options.params?.query).toMatchObject({ status: 'online', limit: 25, offset: 0 })
+  })
+
+  it('lot 13 : pastille « Demande d’aide », compteur et filtre appliqué par le serveur', async () => {
+    const all = fleet(6)
+    all[2] = machine(3, { help_request: { id: 'h1', requested_at: new Date(Date.now() - 5 * 60_000).toISOString(), origin: 'home', message: null } })
+    const api = serve(all)
+    h.client = api.client
+    const w = await mount(DevicesPage, { route: '/devices' })
+    await waitFor(() => w.findAll('[data-test="device-row"]').length === 6)
+    const badges = w.findAll('[data-test="help-badge"]')
+    expect(badges).toHaveLength(1)
+    expect(badges[0]?.text()).toBe('Demande d’aide')
+    expect(badges[0]?.attributes('title')).toBe('L’utilisateur a demandé de l’aide il y a 5 minutes')
+    expect(w.get('[data-test="help-count"]').text()).toBe('1')
+    await w.get('[data-test="filter-help"]').trigger('click')
+    await waitFor(() => w.findAll('[data-test="device-row"]').length === 1)
+    expect(w.get('[data-test="filter-help"]').attributes('aria-pressed')).toBe('true')
+    expect(api.callsTo('GET', '/machines').at(-4)?.options.params?.query).toMatchObject({ help_requested: true, limit: 25, offset: 0 })
   })
 
   it('lot 1 critère 5 : 100 machines s’affichent puis se filtrent en moins de 2 s', async () => {
@@ -141,5 +163,33 @@ describe('Appareils', () => {
     expect(w.find('[data-test="bulk-move"]').exists()).toBe(true)
     // La sélection passe à l'écran d'exécution (autre tâche) par `?machines=`.
     expect(w.get('[data-test="bulk-run"]').attributes('href')).toBe(`/executions/new?machines=${machine(1).id}`)
+  })
+})
+
+describe('compteur du menu « Appareils » (lot 13)', () => {
+  const Counter = defineComponent({
+    setup() {
+      const { count } = watchHelpRequests()
+      return () => hyper('span', { 'data-test': 'count' }, String(count.value))
+    },
+  })
+
+  it('appareils dont l’utilisateur demande de l’aide, lus avec `help_requested`', async () => {
+    const all = fleet(4).map((m, i) => (i < 2 ? { ...m, help_request: { id: `h${i}`, requested_at: '2026-12-01T09:00:00Z', origin: 'home', message: null } } : m))
+    const api = serve(all)
+    h.client = api.client
+    const w = await mount(Counter)
+    await waitFor(() => w.get('[data-test="count"]').text() === '2')
+    expect(api.callsTo('GET', '/machines')[0]?.options.params?.query).toEqual({ help_requested: true, limit: 1 })
+  })
+
+  it('sans la capacité view_machines : rien demandé', async () => {
+    h.capabilities.value = []
+    const api = serve(fleet(2))
+    h.client = api.client
+    const w = await mount(Counter)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(w.get('[data-test="count"]').text()).toBe('0')
+    expect(api.callsTo('GET', '/machines')).toHaveLength(0)
   })
 })

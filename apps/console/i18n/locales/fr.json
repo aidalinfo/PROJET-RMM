@@ -50,7 +50,8 @@
     "agentUpdates": "Mises à jour de l’agent",
     "help": "Aide",
     "aiActions": "Actions des agents IA",
-    "aiActionsBadge": "{count} demande(s) en attente de votre validation"
+    "aiActionsBadge": "{count} demande(s) en attente de votre validation",
+    "devicesBadge": "{count} appareil(s) dont l’utilisateur demande de l’aide"
   },
   "server": {
     "title": "Serveur",
@@ -950,6 +951,23 @@
         "ethernet": "Ethernet",
         "none": "Aucun"
       }
+    },
+    "help": {
+      "badge": "Demande d’aide",
+      "badgeTitle": "L’utilisateur a demandé de l’aide {ago}",
+      "filter": "Demandes d’aide",
+      "banner": "Demande d’aide {ago}",
+      "origin": {
+        "home": "Depuis l’application de l’appareil.",
+        "session_end": "À la fin d’une prise en main : son problème n’est pas réglé.",
+        "other": "Depuis l’agent de l’appareil."
+      },
+      "message": "Son message",
+      "take": "Prendre la main",
+      "takeHint": "Ouvrir une prise en main clôt la demande.",
+      "close": "Clore",
+      "closed": "Demande d’aide close",
+      "alreadyClosed": "Cette demande d’aide était déjà close."
     }
   },
   "software": {
@@ -1253,7 +1271,9 @@
         "delete": "Appareil supprimé",
         "move_group": "Appareil changé de groupe",
         "transfer_in": "Appareil reçu d’une autre organisation",
-        "transfer_out": "Appareil transféré vers une autre organisation"
+        "transfer_out": "Appareil transféré vers une autre organisation",
+        "help_request": "Demande d’aide de l’utilisateur",
+        "help_request_close": "Demande d’aide close"
       },
       "agent": {
         "connect": "Connexion d’un agent",

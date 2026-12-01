@@ -11,6 +11,7 @@
 //! - [`gesture`] : entrées du technicien → gestes du service d'accessibilité ;
 //! - [`capture`] : images de `MediaProjection` → chaîne de capture de `rmm-desktop` ;
 //! - [`device`] : description du téléphone et inventaire réduit ;
+//! - [`help`] : demande d'aide de l'utilisateur (accueil, fin de session) ;
 //! - [`update`] : mise à jour de l'application (APK vérifié, installation confirmée par
 //!   l'utilisateur) ;
 //! - [`platform`] : la [`rmm_agent::Platform`] Android ;
@@ -25,6 +26,7 @@ pub mod capture;
 pub mod device;
 pub mod enroll;
 pub mod gesture;
+pub mod help;
 pub mod host;
 pub mod logcat;
 pub mod platform;

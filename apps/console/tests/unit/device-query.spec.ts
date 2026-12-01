@@ -8,12 +8,12 @@ const B = '0b6f2a52-6a0e-4c43-9a83-1f1a4d0c0002'
 
 describe('parseDeviceQuery / toDeviceQuery', () => {
   it('valeurs par défaut', () => {
-    expect(parseDeviceQuery({})).toEqual({ q: '', status: 'all', os: '', group: '', version: '', disabled: false, page: 1, view: 'list', selected: [] })
+    expect(parseDeviceQuery({})).toEqual({ q: '', status: 'all', os: '', group: '', version: '', disabled: false, help: false, page: 1, view: 'list', selected: [] })
     expect(toDeviceQuery(parseDeviceQuery({}))).toEqual({})
   })
 
   it('aller-retour sans perte', () => {
-    const query = { q: 'pc-', status: 'online', os: 'windows', group: A, version: '0.1.0', disabled: '1', page: '3', view: 'grid', selected: `${A},${B}` }
+    const query = { q: 'pc-', status: 'online', os: 'windows', group: A, version: '0.1.0', disabled: '1', help: '1', page: '3', view: 'grid', selected: `${A},${B}` }
     expect(toDeviceQuery(parseDeviceQuery(query))).toEqual(query)
   })
 
@@ -40,6 +40,13 @@ describe('toMachineQuery', () => {
   it('compteurs : même filtre, autre état, une seule ligne', () => {
     const f = parseDeviceQuery({ status: 'offline', page: '4' })
     expect(toMachineQuery(f, { status: 'online', limit: 1, offset: 0 })).toEqual({ status: 'online', limit: 1, offset: 0 })
+  })
+
+  it('demandes d’aide : `help=1` devient `help_requested=true`', () => {
+    const f = parseDeviceQuery({ help: '1' })
+    expect(f.help).toBe(true)
+    expect(toMachineQuery(f)).toEqual({ help_requested: true, limit: 25, offset: 0 })
+    expect(parseDeviceQuery({ help: 'oui' }).help).toBe(false)
   })
 })
 

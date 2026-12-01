@@ -90,6 +90,7 @@ fn api_router() -> OpenApiRouter<ApiState> {
         .routes(routes!(machines::disable_machine))
         .routes(routes!(machines::enable_machine))
         .routes(routes!(machines::move_machine))
+        .routes(routes!(machines::close_help_request))
         .routes(routes!(eventlogs::read_event_log))
         .routes(routes!(eventlogs::export_event_log))
         .routes(routes!(software::search_software))

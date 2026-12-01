@@ -212,6 +212,13 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
         "/machines/{id}/desktop-sessions",
         Some(RemoteControl),
     ),
+    // Demande d'aide de l'utilisateur (lot 13) : se clôt avec le droit de prendre la main.
+    (
+        "POST",
+        "/machines/{id}/help-request/close",
+        "/machines/{id}/help-request/close",
+        Some(RemoteControl),
+    ),
     (
         "POST",
         "/desktop-sessions/{id}/viewers",

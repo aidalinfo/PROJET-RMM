@@ -24,6 +24,7 @@ mod encoding;
 pub mod eventlog;
 pub mod files;
 pub mod handshake;
+pub mod help;
 pub mod ids;
 pub mod inventory;
 pub mod messages;

@@ -6,6 +6,9 @@
 // « Exécuter un script » ouvre l'écran d'exécution avec la sélection (`/executions/new?machines=…`) ;
 // « Déployer un paquet » et « Installer les correctifs », la création d'un déploiement (lot 5).
 //
+// Demandes d'aide (lot 13) : pastille sur l'appareil dont l'utilisateur demande de l'aide, et filtre
+// « Demandes d'aide » (`?help=1`) avec leur nombre.
+//
 // Écarts (docs/console/maquette.md) : pas de filtre « Alertes » (N1, E14), ni « Réveiller » /
 // « Redémarrer » (E23) ; l'API ne donne ni l'adresse IP ni l'utilisateur connecté dans la liste (ils sont
 // dans l'inventaire de chaque machine) : les colonnes sont remplacées par la version de l'agent.
@@ -62,6 +65,8 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 const machines = ref<Machine[]>([])
 const total = ref(0)
 const counts = ref<{ online: number; offline: number } | null>(null)
+/** Appareils dont l'utilisateur demande de l'aide, avec les autres filtres (lot 13). */
+const helpCount = ref<number | null>(null)
 const loadState = ref<'pending' | 'success' | 'error'>('pending')
 const loadError = ref<string | null>(null)
 const seenVersions = ref<string[]>([])
@@ -73,10 +78,11 @@ async function load() {
   loadError.value = null
   const f = filters.value
   try {
-    const [page, online, offline] = await Promise.all([
+    const [page, online, offline, asking] = await Promise.all([
       api.GET('/machines', { params: { query: toMachineQuery(f) } }),
       api.GET('/machines', { params: { query: toMachineQuery(f, { status: 'online', limit: 1, offset: 0 }) } }),
       api.GET('/machines', { params: { query: toMachineQuery(f, { status: 'offline', limit: 1, offset: 0 }) } }),
+      api.GET('/machines', { params: { query: toMachineQuery(f, { help_requested: true, limit: 1, offset: 0 }) } }),
     ])
     if (seq !== requestSeq) return
     if (page.error || !page.data) {
@@ -87,6 +93,7 @@ async function load() {
     machines.value = page.data.items
     total.value = page.data.total
     counts.value = online.data && offline.data ? { online: online.data.total, offline: offline.data.total } : null
+    helpCount.value = asking?.data ? asking.data.total : null
     seenVersions.value = [...new Set([...seenVersions.value, ...page.data.items.map((m) => m.agent_version)])].sort()
     loadState.value = 'success'
   } catch (e) {
@@ -218,7 +225,7 @@ function openDevice(m: Machine) {
 }
 
 const addOpen = ref(false)
-const hasFilters = computed(() => !!(filters.value.q || filters.value.status !== 'all' || filters.value.os || filters.value.version))
+const hasFilters = computed(() => !!(filters.value.q || filters.value.status !== 'all' || filters.value.os || filters.value.version || filters.value.help))
 const emptyText = computed(() => (currentGroup.value && !hasFilters.value ? t('devices.emptyGroup') : hasFilters.value ? t('devices.emptyFiltered') : t('devices.empty')))
 const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(160px,1.3fr)_110px_130px_minmax(130px,1fr)]'
 </script>
@@ -263,6 +270,17 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
           <span v-if="o.count !== null" class="font-mono text-xs text-(--text-3)">{{ o.count }}</span>
         </button>
       </div>
+      <button
+        type="button"
+        :aria-pressed="filters.help"
+        class="flex items-center gap-2 h-[38px] px-3 rounded-(--radius-sm) border font-medium cursor-pointer whitespace-nowrap"
+        :class="filters.help ? 'border-(--accent) bg-(--accent-soft) text-(--accent)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
+        data-test="filter-help"
+        @click="update({ help: !filters.help })"
+      >
+        <RmmIcon name="help" :size="18" />{{ $t('devices.help.filter') }}
+        <span v-if="helpCount !== null" class="font-mono text-xs" :class="helpCount > 0 ? 'text-(--accent)' : 'text-(--text-3)'" data-test="help-count">{{ helpCount }}</span>
+      </button>
       <div class="flex-1" />
       <label class="flex items-center gap-2 w-[240px] h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
         <RmmIcon name="filter-list" :size="18" />
@@ -339,7 +357,10 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
             <div class="flex items-center gap-3 min-w-0">
               <DeviceIcon :os="m.os_family" :online="m.status === 'online'" :disabled="!!m.disabled_at" />
               <div class="min-w-0">
-                <NuxtLink :to="`/devices/${m.id}`" class="block font-semibold truncate text-(--text) no-underline hover:underline" @click.stop>{{ m.hostname }}</NuxtLink>
+                <div class="flex items-center gap-2 min-w-0">
+                  <NuxtLink :to="`/devices/${m.id}`" class="block font-semibold truncate text-(--text) no-underline hover:underline" @click.stop>{{ m.hostname }}</NuxtLink>
+                  <HelpRequestBadge v-if="m.help_request" :requested-at="m.help_request.requested_at" />
+                </div>
                 <div class="text-[13px] text-(--text-2) truncate">{{ m.domain || $t('devices.noDomain') }}</div>
               </div>
             </div>
@@ -371,7 +392,7 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
           </div>
           <div class="min-w-0"><NuxtLink :to="`/devices/${m.id}`" class="block font-semibold truncate text-(--text) no-underline hover:underline" @click.stop>{{ m.hostname }}</NuxtLink><div class="text-[13px] text-(--text-2) truncate">{{ groupName(m.group_id) }}</div></div>
           <div class="flex flex-col gap-1 text-[13px] text-(--text-2)"><span class="truncate">{{ osLabel(m) }}</span><span class="font-mono">{{ m.agent_version }}</span></div>
-          <span class="self-start"><DeviceStatusPill :status="m.status" :disabled="!!m.disabled_at" /></span>
+          <span class="self-start flex items-center gap-2 flex-wrap"><DeviceStatusPill :status="m.status" :disabled="!!m.disabled_at" /><HelpRequestBadge v-if="m.help_request" :requested-at="m.help_request.requested_at" /></span>
         </div>
       </div>
       <div v-if="loadState === 'success' && machines.length === 0" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ emptyText }}</div>

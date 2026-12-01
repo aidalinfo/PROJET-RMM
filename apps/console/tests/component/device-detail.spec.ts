@@ -220,6 +220,59 @@ describe('Détail d’un appareil', () => {
     }
   })
 
+  it('lot 13 : demande d’aide de l’utilisateur, « Prendre la main » et « Clore »', async () => {
+    h.capabilities.value = ['view_machines', 'remote_control']
+    const asking = {
+      ...M,
+      help_request: { id: 'h1', requested_at: new Date(Date.now() - 12 * 60_000).toISOString(), origin: 'session_end', message: 'Toujours pas de son' },
+    }
+    let open = true
+    let reloadedAfterClose = false
+    const fake = api()
+    fake.routes['GET /machines/{id}'] = () => {
+      if (!open) reloadedAfterClose = true
+      return ok(open ? asking : { ...M, help_request: null })
+    }
+    fake.routes['POST /machines/{id}/help-request/close'] = () => {
+      open = false
+      return ok(undefined, 204)
+    }
+    h.client = fake.client
+    const w = await mount(DevicePage, { route: `/devices/${M.id}` })
+    await waitFor(() => w.find('[data-test="help-banner"]').exists())
+    expect(w.get('[data-test="help-age"]').text()).toBe('Demande d’aide il y a 12 minutes')
+    expect(w.get('[data-test="help-banner"]').text()).toContain('À la fin d’une prise en main : son problème n’est pas réglé.')
+    expect(w.get('[data-test="help-message"]').text()).toContain('Toujours pas de son')
+    expect(w.get('[data-test="help-take"]').attributes('href')).toBe(`/devices/${M.id}/desktop`)
+    await w.get('[data-test="help-close"]').trigger('click')
+    await waitFor(() => fake.callsTo('POST', '/machines/{id}/help-request/close').length === 1)
+    expect(fake.callsTo('POST', '/machines/{id}/help-request/close')[0]?.options.params?.path).toEqual({ id: M.id })
+    // La fiche est relue après la clôture (le bandeau suit la fiche relue).
+    await waitFor(() => reloadedAfterClose)
+    expect(w.findComponent({ name: 'HelpRequestBanner' }).emitted('closed')).toHaveLength(1)
+  })
+
+  it('lot 13 : le bandeau disparaît quand la fiche n’a plus de demande ouverte', async () => {
+    h.capabilities.value = ['view_machines', 'remote_control']
+    const fake = api()
+    fake.routes['GET /machines/{id}'] = () => ok({ ...M, help_request: null })
+    h.client = fake.client
+    const w = await mount(DevicePage, { route: `/devices/${M.id}` })
+    await waitFor(() => w.find('[data-test="hostname"]').exists())
+    expect(w.find('[data-test="help-banner"]').exists()).toBe(false)
+  })
+
+  it('lot 13 : sans la capacité « prise en main », la demande se lit mais ne se clôt pas', async () => {
+    const fake = api()
+    fake.routes['GET /machines/{id}'] = () => ok({ ...M, help_request: { id: 'h1', requested_at: new Date().toISOString(), origin: 'home', message: null } })
+    h.client = fake.client
+    const w = await mount(DevicePage, { route: `/devices/${M.id}` })
+    await waitFor(() => w.find('[data-test="help-banner"]').exists())
+    expect(w.find('[data-test="help-close"]').exists()).toBe(false)
+    expect(w.find('[data-test="help-take"]').exists()).toBe(false)
+    expect(w.find('[data-test="help-message"]').exists()).toBe(false)
+  })
+
   it('« Prendre la main » désactivé quand l’appareil est hors ligne, avec la raison', async () => {
     h.capabilities.value = ['view_machines', 'remote_control']
     const fake = api()

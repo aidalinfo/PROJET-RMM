@@ -223,6 +223,13 @@ impl Agent {
         self.connected.subscribe()
     }
 
+    /// File d'envoi vers le serveur, pour un message spontané de l'hôte (demande d'aide de
+    /// l'utilisateur d'un téléphone). Un message mis en file hors connexion part à la connexion
+    /// suivante : à l'hôte de consulter [`Agent::connection`] avant d'envoyer.
+    pub fn outbox(&self) -> Outbox {
+        self.dispatcher.outbox()
+    }
+
     /// Sessions des techniciens ouvertes sur le poste, pour les montrer à son utilisateur (icône
     /// de la barre des menus macOS, ADR 0021).
     pub fn activity(&self) -> crate::activity::Activity {

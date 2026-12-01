@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::command::{CommandFinished, CommandOutput, ExecContext, RunCommand};
 use crate::eventlog::{EventLogPage, EventLogQuery};
 use crate::files::{FileTransfer, FileTransferResult, FilesRequest, FilesResponse};
+use crate::help::HelpRequest;
 use crate::ids::{DeploymentId, JobId, RequestId, SessionId, TransferId};
 use crate::inventory::Inventory;
 use crate::package::{
@@ -105,6 +106,9 @@ pub enum AgentMessage {
         reason: ChannelRefusal,
     },
     UpdateStatus(UpdateStatus),
+    /// L'utilisateur du poste demande de l'aide (lot 13, envoi spontané ; [`crate::help`]). Un
+    /// serveur antérieur le lit comme [`AgentMessage::Unknown`] et l'ignore.
+    HelpRequest(HelpRequest),
     /// Erreur sur une demande identifiée, ou ordre inconnu de cet agent.
     Error {
         correlation: Correlation,

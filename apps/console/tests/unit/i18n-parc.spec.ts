@@ -30,6 +30,7 @@ const TABS = ['general', 'software', 'desktop', 'terminal', 'files', 'events']
 // Actions d'audit écrites par les services Rust (crates/server-*, AuditEvent::new).
 const AUDIT_ACTIONS = [
   'machine.enroll', 'machine.disable', 'machine.enable', 'machine.delete', 'machine.move_group', 'machine.transfer_in', 'machine.transfer_out',
+  'machine.help_request', 'machine.help_request_close',
   'agent.connect', 'agent.update_status', 'group.create', 'group.update', 'group.delete',
   'enrollment_token.create', 'enrollment_token.revoke', 'enrollment_token.delete',
   'ip_allowlist.add', 'ip_allowlist.update', 'ip_allowlist.delete',
@@ -45,6 +46,8 @@ const dynamic = [
   ...['all', 'online', 'offline'].map((s) => `devices.filters.${s}`),
   ...OS_FAMILIES.map((o) => `devices.os.${o}`),
   ...TABS.map((t) => `devices.tabs.${t}`),
+  // Origine d'une demande d'aide (HelpOriginDto, lot 13).
+  ...['home', 'session_end', 'other'].map((o) => `devices.help.origin.${o}`),
   ...['hostname', 'group', 'os', 'agentVersion', 'status', 'lastSeen', 'enrolled'].map((k) => `devices.csv.${k}`),
   ...CONSENT.flatMap((m) => [`groups.consent.${m}`, `groups.consent.help.${m}`, `groups.consent.short.${m}`]),
   ...TOKEN_STATES.map((s) => `enrollment.state.${s}`),

@@ -94,10 +94,11 @@ impl Running {
         let shutdown = CancellationToken::new();
         let (done_tx, done) = std::sync::mpsc::channel();
         let token = shutdown.clone();
+        let linked = Arc::clone(&shared);
         let thread = std::thread::Builder::new()
             .name("rmm-agent".to_owned())
             .spawn(move || {
-                run(paths.config, config, platform, host, token);
+                run(paths.config, config, platform, host, &linked, token);
                 if done_tx.send(()).is_err() {
                     tracing::debug!("arrêt de l'agent sans observateur");
                 }
@@ -136,6 +137,7 @@ fn run(
     config: AgentConfig,
     platform: AndroidPlatform,
     host: Arc<dyn Host>,
+    shared: &Shared,
     shutdown: CancellationToken,
 ) {
     let runtime = match tokio::runtime::Builder::new_multi_thread()
@@ -160,6 +162,8 @@ fn run(
                 return;
             }
         };
+        // Demande d'aide : envoyée par la file de l'agent, seulement s'il est relié.
+        shared.help.attach(agent.outbox(), agent.connection());
         let mut events = agent.subscribe();
         let forward = tokio::spawn(async move {
             while let Some(event) = events.recv().await {

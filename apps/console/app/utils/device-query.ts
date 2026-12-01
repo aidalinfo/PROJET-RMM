@@ -19,6 +19,8 @@ export interface DeviceFilters {
   group: string
   version: string
   disabled: boolean
+  /** Seulement les appareils dont l'utilisateur demande de l'aide (lot 13). */
+  help: boolean
   page: number
   view: 'list' | 'grid'
   selected: string[]
@@ -55,6 +57,7 @@ export function parseDeviceQuery(query: LocationQuery): DeviceFilters {
     group: UUID_RE.test(group) ? group.toLowerCase() : '',
     version: one(query.version).slice(0, 100),
     disabled: one(query.disabled) === '1',
+    help: one(query.help) === '1',
     page: Number.isFinite(page) && page > 0 ? page : 1,
     view: one(query.view) === 'grid' ? 'grid' : 'list',
     selected: parseSelection(query[DEVICE_SELECTION_PARAM]),
@@ -70,6 +73,7 @@ export function toDeviceQuery(f: DeviceFilters): LocationQueryRaw {
   if (f.group) q.group = f.group
   if (f.version) q.version = f.version
   if (f.disabled) q.disabled = '1'
+  if (f.help) q.help = '1'
   if (f.page > 1) q.page = String(f.page)
   if (f.view === 'grid') q.view = 'grid'
   return { ...q, ...selectionQuery(f.selected) }
@@ -82,6 +86,7 @@ export interface MachineListQuery {
   group_id?: string
   agent_version?: string
   include_disabled?: boolean
+  help_requested?: boolean
   limit: number
   offset: number
 }
@@ -95,6 +100,7 @@ export function toMachineQuery(f: DeviceFilters, overrides: Partial<MachineListQ
   if (f.group) q.group_id = f.group
   if (f.version.trim()) q.agent_version = f.version.trim()
   if (f.disabled) q.include_disabled = true
+  if (f.help) q.help_requested = true
   return { ...q, ...overrides }
 }
 

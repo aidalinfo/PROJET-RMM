@@ -161,6 +161,9 @@ pub enum AgentCapability {
     Files,
     Desktop,
     SelfUpdate,
+    /// L'utilisateur du poste peut demander de l'aide depuis l'agent
+    /// ([`crate::messages::AgentMessage::HelpRequest`] ; agent Android, lot 13).
+    HelpRequest,
 }
 
 /// Lit la liste des capacités en écartant celles que cette version ne connaît pas.

@@ -13,7 +13,8 @@ use crate::error::{Error, Result, unexpected};
 use crate::ids::{GroupId, MachineId};
 use crate::page::{Page, PageRequest};
 use crate::repo::{
-    agent_key, agent_updates, deployments, os_family_str, parse_arch, parse_os_family,
+    agent_key, agent_updates, deployments, help_requests, os_family_str, parse_arch,
+    parse_os_family,
 };
 use crate::scope::OrgScope;
 
@@ -160,9 +161,11 @@ pub struct MachineFilter {
     pub agent_version: Option<String>,
     /// Inclure les machines désactivées (exclues par défaut).
     pub include_disabled: bool,
+    /// Seulement les machines dont l'utilisateur a une demande d'aide ouverte (lot 13).
+    pub help_requested: bool,
 }
 
-/// Conditions SQL de [`MachineFilter`], paramètres `$2` à `$7` (`$1` : l'organisation). Les
+/// Conditions SQL de [`MachineFilter`], paramètres `$2` à `$8` (`$1` : l'organisation). Les
 /// machines retirées du parc n'y figurent jamais.
 const MACHINE_FILTER_SQL: &str = "deleted_at IS NULL \
      AND ($2::uuid IS NULL OR group_id = $2) \
@@ -170,7 +173,9 @@ const MACHINE_FILTER_SQL: &str = "deleted_at IS NULL \
      AND ($4::text IS NULL OR os_family = $4) \
      AND ($5::text IS NULL OR lower(hostname) LIKE $5 ESCAPE '\\') \
      AND ($6 OR disabled_at IS NULL) \
-     AND ($7::text IS NULL OR agent_version = $7)";
+     AND ($7::text IS NULL OR agent_version = $7) \
+     AND (NOT $8 OR EXISTS (SELECT 1 FROM rmm.machine_help_requests h \
+          WHERE h.organization_id = $1 AND h.machine_id = machines.id AND h.closed_at IS NULL))";
 
 /// Échappe `%`, `_` et `\` pour un motif `LIKE … ESCAPE '\'`.
 pub(crate) fn like_escape(text: &str) -> String {
@@ -212,7 +217,7 @@ impl Database {
     ) -> Result<Page<Machine>> {
         let rows: Vec<MachineRow> = sqlx::query_as(&format!(
             "SELECT {MACHINE_COLUMNS} FROM rmm.machines WHERE organization_id = $1 \
-             AND {MACHINE_FILTER_SQL} ORDER BY lower(hostname), id LIMIT $8 OFFSET $9"
+             AND {MACHINE_FILTER_SQL} ORDER BY lower(hostname), id LIMIT $9 OFFSET $10"
         ))
         .bind(scope.org_id().as_str())
         .bind(filter.group_id.map(|g| g.0))
@@ -221,6 +226,7 @@ impl Database {
         .bind(filter.hostname_contains.as_deref().map(like_pattern))
         .bind(filter.include_disabled)
         .bind(filter.agent_version.as_deref())
+        .bind(filter.help_requested)
         .bind(page.sql_limit())
         .bind(page.sql_offset())
         .fetch_all(self.pool())
@@ -244,6 +250,7 @@ impl Database {
         .bind(filter.hostname_contains.as_deref().map(like_pattern))
         .bind(filter.include_disabled)
         .bind(filter.agent_version.as_deref())
+        .bind(filter.help_requested)
         .fetch_one(self.pool())
         .await?;
         Ok(u64::try_from(count).unwrap_or(0))
@@ -419,6 +426,7 @@ impl Database {
             .execute(tx.conn())
             .await?;
         }
+        help_requests::close_open_for_removed_machine(tx.conn(), org, id).await?;
         let now = OffsetDateTime::now_utc();
         let commands = sqlx::query(
             "UPDATE rmm.command_results SET status = 'cancelled', failure_reason = $3, \
@@ -509,6 +517,10 @@ impl Database {
         if done.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
+        // La demande d'aide ouverte reste à l'organisation d'origine, close : la nouvelle ne voit
+        // pas ce que l'utilisateur avait écrit à l'ancienne.
+        help_requests::close_open_for_removed_machine(tx.conn(), from.org_id().as_str(), id)
+            .await?;
         let details = json!({
             "from_organization": from.org_id().as_str(),
             "to_organization": to.org_id().as_str(),

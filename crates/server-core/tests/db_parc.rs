@@ -873,3 +873,101 @@ async fn audit_has(db: &rmm_server_core::Database, scope: &OrgScope, action: &st
         .iter()
         .any(|e| e.action == action)
 }
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_demande_d_aide_est_unique_tant_qu_elle_est_ouverte_puis_close() {
+    use rmm_protocol::help::HelpOrigin;
+    use rmm_server_core::repo::help_requests::HelpCloseReason;
+
+    let db = database().await;
+    let scope = owner(&random_org());
+    let atelier = group(&db, &scope, "Atelier").await;
+    let agent = enrolled_machine(&db, &scope, &atelier, "TEL-1").await;
+    let machine = agent.machine.id;
+    let asking = MachineFilter {
+        help_requested: true,
+        ..MachineFilter::default()
+    };
+
+    // Première demande : ouverte, auditée ; la machine passe dans le filtre.
+    let first = db
+        .record_help_request(&agent.scope, machine, HelpOrigin::Home, Some("  Wi-Fi  "))
+        .await
+        .expect("demande")
+        .expect("ouverte");
+    assert_eq!(first.message.as_deref(), Some("Wi-Fi"));
+    assert_eq!(first.origin, HelpOrigin::Home);
+    assert!(first.closed_at.is_none());
+    assert_eq!(db.count_machines(&scope, &asking).await.expect("compte"), 1);
+
+    // Anti-rafale : une répétition pendant qu'elle est ouverte ne crée rien.
+    assert_eq!(
+        db.record_help_request(&agent.scope, machine, HelpOrigin::SessionEnd, None)
+            .await
+            .expect("répétition"),
+        None
+    );
+    assert_eq!(
+        db.list_help_requests(&scope, machine)
+            .await
+            .expect("historique")
+            .len(),
+        1
+    );
+
+    // Texte hors borne : refusé.
+    let too_long = "x".repeat(rmm_protocol::help::MAX_HELP_MESSAGE_BYTES + 1);
+    assert!(matches!(
+        db.record_help_request(&agent.scope, machine, HelpOrigin::Home, Some(&too_long))
+            .await,
+        Err(Error::Invalid(_))
+    ));
+
+    // Close par un technicien : auditée, plus dans le filtre ; une seconde clôture ne trouve rien.
+    let closed = db
+        .close_help_request(&scope, machine, HelpCloseReason::Operator)
+        .await
+        .expect("clôture");
+    assert_eq!(closed.id, first.id);
+    assert_eq!(closed.close_reason, Some(HelpCloseReason::Operator));
+    assert_eq!(closed.closed_by, Some(scope.actor().id()));
+    assert_eq!(db.count_machines(&scope, &asking).await.expect("compte"), 0);
+    assert!(matches!(
+        db.close_help_request(&scope, machine, HelpCloseReason::Operator)
+            .await,
+        Err(Error::NotFound)
+    ));
+    let audit = db
+        .list_audit(&scope, PageRequest::first(50))
+        .await
+        .expect("audit");
+    let actions: Vec<&str> = audit.items.iter().map(|e| e.action.as_str()).collect();
+    assert!(actions.contains(&"machine.help_request"), "{actions:?}");
+    assert!(
+        actions.contains(&"machine.help_request_close"),
+        "{actions:?}"
+    );
+
+    // Une nouvelle demande peut s'ouvrir ; le retrait de la machine la clôt.
+    let second = db
+        .record_help_request(&agent.scope, machine, HelpOrigin::SessionEnd, None)
+        .await
+        .expect("nouvelle demande")
+        .expect("ouverte");
+    assert_ne!(second.id, first.id);
+    db.delete_machine(&scope, machine).await.expect("retrait");
+    let history = db
+        .list_help_requests(&scope, machine)
+        .await
+        .expect("historique");
+    assert_eq!(history.len(), 2);
+    assert!(history.iter().all(|r| r.closed_at.is_some()));
+    assert_eq!(
+        history
+            .iter()
+            .find(|r| r.id == second.id)
+            .and_then(|r| r.close_reason),
+        Some(HelpCloseReason::MachineRemoved)
+    );
+}

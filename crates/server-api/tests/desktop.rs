@@ -347,3 +347,93 @@ async fn vue_seule_et_consentement_toujours_demande_sur_android() {
     .await
     .expect(StatusCode::BAD_REQUEST);
 }
+
+/// Demande d'aide de l'utilisateur du poste (lot 13) : visible sur la fiche et dans la liste
+/// filtrée, close par un technicien (pas par un lecteur), et prise en charge par l'ouverture d'une
+/// prise en main.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_demande_d_aide_se_voit_se_clot_et_est_prise_en_charge_par_la_session() {
+    use rmm_protocol::help::HelpOrigin;
+
+    let app = app().await;
+    let fleet = fleet(&app, "TEL-AIDE").await;
+    let machine = fleet.machine.id;
+    let viewer = app.token(&fleet.org, &random_user(), "viewer");
+    let technician = app.token(&fleet.org, &random_user(), "technician");
+    let open = |origin| {
+        let db = &app.db;
+        let scope = &fleet.scope;
+        async move {
+            db.record_help_request(scope, machine, origin, Some("Plus de son"))
+                .await
+                .expect("demande")
+                .expect("ouverte")
+        }
+    };
+
+    let request = open(HelpOrigin::Home).await;
+    let resp = app.get(&format!("/machines/{machine}"), &viewer).await;
+    resp.expect(StatusCode::OK);
+    let help = &resp.json()["help_request"];
+    assert_eq!(help["id"], request.id.to_string());
+    assert_eq!(help["origin"], "home");
+    assert_eq!(help["message"], "Plus de son");
+    let asking = app.get("/machines?help_requested=true", &viewer).await;
+    asking.expect(StatusCode::OK);
+    assert_eq!(asking.json()["total"], 1);
+    assert_eq!(
+        asking.json()["items"][0]["help_request"]["id"],
+        request.id.to_string()
+    );
+
+    // Un lecteur ne clôt pas ; un technicien oui, une fois.
+    let close = format!("/machines/{machine}/help-request/close");
+    app.call(Method::POST, &close, &viewer, None)
+        .await
+        .expect(StatusCode::FORBIDDEN);
+    app.call(Method::POST, &close, &technician, None)
+        .await
+        .expect(StatusCode::NO_CONTENT);
+    app.call(Method::POST, &close, &technician, None)
+        .await
+        .expect(StatusCode::NOT_FOUND);
+    let resp = app.get(&format!("/machines/{machine}"), &viewer).await;
+    assert!(resp.json()["help_request"].is_null());
+    assert_eq!(
+        app.get("/machines?help_requested=true", &viewer)
+            .await
+            .json()["total"],
+        0
+    );
+
+    // Une nouvelle demande est prise en charge par l'ouverture d'une prise en main.
+    open(HelpOrigin::SessionEnd).await;
+    app.call(
+        Method::POST,
+        &format!("/machines/{machine}/desktop-sessions"),
+        &technician,
+        None,
+    )
+    .await
+    .expect(StatusCode::CREATED);
+    let resp = app.get(&format!("/machines/{machine}"), &viewer).await;
+    assert!(resp.json()["help_request"].is_null());
+    let history = app
+        .db
+        .list_help_requests(&fleet.scope, machine)
+        .await
+        .expect("historique");
+    assert_eq!(history.len(), 2);
+    assert_eq!(
+        history[0].close_reason,
+        Some(rmm_server_core::repo::help_requests::HelpCloseReason::Session)
+    );
+    let audit = audit_actions(&app, &fleet.scope).await;
+    assert!(
+        audit
+            .iter()
+            .any(|(action, _, _)| action == "machine.help_request_close"),
+        "{audit:?}"
+    );
+}

@@ -16,6 +16,7 @@ use common::*;
 use rmm_agent::linux::LinuxPlatform;
 use rmm_agent::{Agent, AgentConfig, AgentEvent, FileKeyStore};
 use rmm_protocol::command::{ExecContext, RunCommand, Shell};
+use rmm_protocol::help::{HelpOrigin, HelpRequest};
 use rmm_protocol::ids::RequestId;
 use rmm_protocol::messages::{AgentMessage, ServerMessage};
 use rmm_server_core::repo::commands::{NewCommandJob, ResultStatus};
@@ -42,6 +43,8 @@ fn agent_config(dir: &Path, url: &str, pin: [u8; 32], token: &str) -> PathBuf {
 
 struct RunningAgent {
     agent_id: rmm_protocol::ids::AgentId,
+    /// File d'envoi de l'agent : message spontané de l'hôte (demande d'aide).
+    outbox: rmm_agent::Outbox,
     events: mpsc::UnboundedReceiver<AgentEvent>,
     shutdown: CancellationToken,
     handle: JoinHandle<()>,
@@ -59,10 +62,12 @@ impl RunningAgent {
         .expect("agent");
         let events = agent.subscribe();
         let agent_id = agent.agent_id();
+        let outbox = agent.outbox();
         let shutdown = CancellationToken::new();
         let handle = tokio::spawn(agent.run(shutdown.clone()));
         Self {
             agent_id,
+            outbox,
             events,
             shutdown,
             handle,
@@ -287,6 +292,37 @@ async fn lot0_agent_reel_enrole_inventorie_execute_puis_hors_ligne() {
 
     // Le serveur envoie ses Ping : l'agent (3 battements manqués tolérés) garde sa session.
     agent.stays_connected(Duration::from_secs(4)).await;
+
+    // Demande d'aide de l'utilisateur (lot 13) : enregistrée une seule fois tant qu'elle est
+    // ouverte, la répétition est ignorée sans couper la session.
+    for origin in [HelpOrigin::Home, HelpOrigin::SessionEnd] {
+        let request = HelpRequest::new(
+            origin,
+            Some("Plus de réseau"),
+            time::OffsetDateTime::now_utc(),
+        )
+        .expect("demande");
+        agent
+            .outbox
+            .send(AgentMessage::HelpRequest(request))
+            .expect("file de l'agent");
+    }
+    eventually("demande d'aide enregistrée", move || async move {
+        !db_ref
+            .open_help_requests(scope_ref, &[machine_id])
+            .await
+            .expect("demandes ouvertes")
+            .is_empty()
+    })
+    .await;
+    agent.stays_connected(Duration::from_millis(500)).await;
+    let help = db
+        .list_help_requests(&scope, machine.id)
+        .await
+        .expect("demandes");
+    assert_eq!(help.len(), 1, "une seule demande ouverte à la fois");
+    assert_eq!(help[0].origin, HelpOrigin::Home);
+    assert_eq!(help[0].message.as_deref(), Some("Plus de réseau"));
 
     // RunCommand (sh) envoyé par AgentHub::send : sortie et code de retour enregistrés.
     let mut events = gateway.hub.subscribe();

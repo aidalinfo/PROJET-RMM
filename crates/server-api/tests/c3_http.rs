@@ -24,6 +24,7 @@ use rmm_protocol::command::{
     CommandFinished, CommandOutput, CommandStatus, ExecContext, OutputStream, Shell,
 };
 use rmm_protocol::handshake::{Arch, OsFamily};
+use rmm_protocol::help::HelpOrigin;
 use rmm_protocol::ids::JobId;
 use rmm_protocol::messages::AgentMessage;
 use rmm_server_core::AgentEvent;
@@ -176,6 +177,12 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
         .await
         .expect("exécution B")
         .job;
+    let help_b = app
+        .db
+        .record_help_request(&b.scope, b.machine.id, HelpOrigin::Home, Some("Aide Bravo"))
+        .await
+        .expect("demande d'aide B")
+        .expect("demande d'aide B ouverte");
 
     let user_a = random_user();
     let mut probe = Probe {
@@ -194,6 +201,8 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
             "198.51.100.0".into(),
             job_b.id.to_string(),
             "Logiciel Bravo".into(),
+            "Aide Bravo".into(),
+            help_b.id.to_string(),
         ],
         covered: HashSet::new(),
     };
@@ -222,6 +231,32 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
         .await;
     assert_eq!(by_group["total"], 0);
     probe.list("/machines", "/machines?q=bravo", &[]).await;
+    let asking = probe
+        .list(
+            "/machines",
+            "/machines?help_requested=true&include_disabled=true",
+            &[],
+        )
+        .await;
+    assert_eq!(asking["total"], 0);
+    probe
+        .not_found(
+            Method::POST,
+            "/machines/{id}/help-request/close",
+            &format!("/machines/{mb}/help-request/close"),
+            None,
+        )
+        .await;
+    // La demande de B est restée ouverte.
+    assert_eq!(
+        app.db
+            .open_help_requests(&b.scope, &[mb])
+            .await
+            .expect("demandes de B")
+            .get(&mb)
+            .map(|r| r.id),
+        Some(help_b.id)
+    );
     probe
         .not_found(
             Method::GET,

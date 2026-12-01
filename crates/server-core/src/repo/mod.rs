@@ -47,6 +47,7 @@ pub mod deployments;
 pub mod download_links;
 pub mod enrollment;
 pub mod groups;
+pub mod help_requests;
 pub mod instance;
 pub mod inventory;
 pub mod ip_allowlist;

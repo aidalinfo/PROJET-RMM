@@ -7,6 +7,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /**
  * Fin de session (maquette 3f) : récapitulatif en feuille basse. L'agent ne sait pas ce que le
@@ -86,8 +87,11 @@ public class EndActivity extends Activity {
         TextView notYet = Ui.pill(this, getString(R.string.end_not_yet), Color.WHITE, Ui.INK, Ui.BTN_LINE, 44);
         notYet.setTextSize(14);
         notYet.setOnClickListener(v -> {
-            // Pas encore de message « demande d'aide » dans le protocole : signal local (accueil).
-            SessionState.helpRequested = true;
+            // Le problème n'est pas réglé : demande d'aide vers la console du technicien (lot 13).
+            String failure = Help.send(this, Native.HELP_FROM_SESSION_END, null);
+            Toast.makeText(getApplicationContext(),
+                    failure == null ? getString(R.string.help_sent) : failure,
+                    Toast.LENGTH_LONG).show();
             finish();
         });
         buttons.addView(notYet, Ui.weight(this, 44));

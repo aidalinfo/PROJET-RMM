@@ -94,6 +94,41 @@ public class MainActivity extends Activity {
         return Native.isConfigured(getFilesDir().getPath());
     }
 
+    /** Dialogue de la demande d'aide : texte facultatif, envoi, puis confirmation ou motif de l'échec. */
+    private void askForHelp() {
+        EditText text = new EditText(this);
+        text.setHint(R.string.help_hint);
+        text.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        text.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(Help.MAX_CHARS)});
+        text.setMaxLines(4);
+        LinearLayout box = Ui.column(this, 0);
+        box.setPadding(dp(20), dp(4), dp(20), 0);
+        box.addView(text, Ui.fill(this, 0));
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.help_title)
+                .setMessage(R.string.help_prompt)
+                .setView(box)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.help_send, (dialog, which) -> {
+                    String failure = Help.send(this, Native.HELP_FROM_HOME, text.getText().toString());
+                    if (failure == null) {
+                        new AlertDialog.Builder(this)
+                                .setTitle(R.string.help_sent)
+                                .setMessage(R.string.help_sent_detail)
+                                .setPositiveButton(android.R.string.ok, null)
+                                .show();
+                    } else {
+                        new AlertDialog.Builder(this)
+                                .setTitle(R.string.help_failed_title)
+                                .setMessage(failure)
+                                .setPositiveButton(android.R.string.ok, null)
+                                .show();
+                    }
+                })
+                .show();
+    }
+
     private int dp(float v) {
         return Ui.dp(this, v);
     }
@@ -395,8 +430,8 @@ public class MainActivity extends Activity {
         card.addView(grid2, Ui.fill(this, 0));
         body.addView(card, Ui.fill(this, 0));
 
-        // « Demander de l'aide » : pas encore de message dans le protocole (lot 13, étape 3) ;
-        // l'application le dit au lieu de prétendre prévenir le technicien.
+        // « Demander de l'aide » : la demande part vers la console du technicien (lot 13) ; hors
+        // connexion, l'application dit qu'elle n'est pas partie.
         LinearLayout help = Ui.row(this, 12);
         help.setBackground(Ui.round(this, Ui.PRIMARY, 16));
         help.setPadding(dp(16), 0, dp(16), 0);
@@ -406,11 +441,7 @@ public class MainActivity extends Activity {
         helpText.addView(Ui.text(this, getString(R.string.help_subtitle), 12, Color.parseColor("#D9FFFFFF"), false));
         help.addView(helpText, new LinearLayout.LayoutParams(0, -2, 1f));
         help.addView(Ui.text(this, "›", 22, Color.WHITE, false));
-        help.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setTitle(R.string.help_title)
-                .setMessage(R.string.help_message)
-                .setPositiveButton(android.R.string.ok, null)
-                .show());
+        help.setOnClickListener(v -> askForHelp());
         body.addView(help, Ui.fill(this, 56));
 
         LinearLayout recent = Ui.column(this, 2);

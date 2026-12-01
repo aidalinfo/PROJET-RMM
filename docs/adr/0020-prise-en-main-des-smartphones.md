@@ -201,9 +201,9 @@ de distribution.
   cargo-ndk ; archives vérifiées par SHA-256), workflow `agent-android.yml` à la demande. Secrets
   `RMM_ANDROID_SIGNING_KEYSTORE` et `RMM_ANDROID_SIGNING_PASSWORD` ; sans eux, APK de débogage à clé
   jetable, nommé `-debug-NON-PUBLIABLE`, `publishable: false`. Doc : `docs/exploitation/agent-android.md`.
-- **Reste ouvert** : « demander de l'aide » sans message protocole (local), lecture du QR par la
-  caméra de l'application (un lecteur de QR ouvre le lien), publication de l'APK par le serveur
-  (après le test réel), test réel Pixel et Samsung.
+- **Reste ouvert** : lecture du QR par la caméra de l'application (un lecteur de QR ouvre le lien),
+  publication de l'APK par le serveur (après le test réel), test réel Pixel et Samsung. La demande
+  d'aide est livrée (section suivante).
 
 ## Enrôlement par QR code et téléchargement de l'APK (réalisation, 01/12/2026)
 
@@ -240,6 +240,30 @@ expiré ou d'une version retirée donne `404`. Seul un APK Android se téléchar
 installeurs des autres systèmes restent téléchargés par la console. Le secret étant dans l'URL, il
 peut apparaître dans le journal d'un proxy inverse : c'est le prix d'un lien ouvert par l'appareil
 photo, borné par sa durée et par ce qu'il sert (un fichier public du produit).
+
+## Demande d'aide de l'utilisateur (réalisation, 01/12/2026)
+
+L'utilisateur du téléphone demande de l'aide depuis l'accueil (3b, texte facultatif) ou par « Pas
+encore » à la fin d'une session (3f). Un **signal**, pas un ticket (N-objectifs du CDC) :
+
+- **Protocole** (`crates/protocol/src/help.rs`) : message spontané de l'agent
+  `{"type": "help_request", "requested_at": "<RFC 3339>", "origin": "home" | "session_end", "message"?: "…"}`,
+  texte de 500 octets au plus, sans caractère de contrôle autre que le saut de ligne (vérifié par
+  l'agent et par la passerelle). Capacité annoncée `help_request`. Ajout compatible : un serveur
+  antérieur lit le message comme `Unknown` et l'ignore, la session continue ; une origine future est
+  lue `other`.
+- **Agent** : hors connexion, rien n'est mis en file (la file de l'agent ne partirait qu'à la
+  connexion suivante) ; l'application dit que la demande n'est pas partie et pourquoi (`offline`,
+  `not_running`). Sinon : « Demande envoyée à votre technicien ».
+- **Serveur** : table `machine_help_requests` (migration 0020, cloisonnée par organisation, test C3).
+  Une seule demande **ouverte** par machine (index unique partiel) : une répétition pendant qu'elle
+  l'est ne crée rien. La date retenue est celle de réception. Audit `machine.help_request` et
+  `machine.help_request_close`. Elle se clôt depuis la console (`POST /machines/{id}/help-request/close`,
+  capacité `remote_control`), à l'ouverture d'une prise en main sur la machine (motif `session`), et au
+  retrait ou au transfert de la machine.
+- **Console** : bandeau « Demande d'aide il y a N min » sur la fiche (origine, message, « Prendre la
+  main », « Clore »), pastille et filtre « Demandes d'aide » dans la liste (`GET /machines?help_requested=true`),
+  compteur sur l'entrée « Appareils » du menu (relu chaque minute : pas de notification poussée).
 
 ## Sources (relevées le 30/11/2026)
 

@@ -142,6 +142,11 @@ impl Dispatcher {
         self.activity.clone()
     }
 
+    /// File d'envoi vers le serveur, pour un envoi spontané d'une plateforme.
+    pub fn outbox(&self) -> Outbox {
+        self.outbox.clone()
+    }
+
     /// Met un message dans la file d'envoi (transmis à la prochaine connexion au besoin).
     pub fn send(&self, message: AgentMessage) {
         send(&self.outbox, message);

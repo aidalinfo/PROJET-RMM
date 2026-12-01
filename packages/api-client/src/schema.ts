@@ -973,6 +973,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/machines/{id}/help-request/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clôt la demande d'aide ouverte de l'utilisateur du poste (audité). L'ouverture d'une prise en
+         *     main sur la machine la clôt aussi. `404` si aucune demande n'est ouverte.
+         */
+        post: operations["close_help_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/machines/{id}/inventory": {
         parameters: {
             query?: never;
@@ -1443,7 +1463,7 @@ export interface components {
          * @description Fonction que l'agent annonce savoir rendre sur ce poste (poignée de main).
          * @enum {string}
          */
-        AgentCapabilityDto: "inventory" | "command" | "terminal" | "event_log" | "packages" | "windows_update" | "files" | "desktop" | "self_update";
+        AgentCapabilityDto: "inventory" | "command" | "terminal" | "event_log" | "packages" | "windows_update" | "files" | "desktop" | "self_update" | "help_request";
         /**
          * @description Lien créé. Le secret est dans `path` : il n'est rendu **qu'ici**, la base n'en garde que
          *     l'empreinte. À ouvrir tel quel depuis le téléphone (même origine que l'API).
@@ -2257,6 +2277,24 @@ export interface components {
             model?: string | null;
             serial_number?: string | null;
         };
+        /**
+         * @description Écran d'où l'utilisateur du poste a demandé de l'aide.
+         * @enum {string}
+         */
+        HelpOriginDto: "home" | "session_end" | "other";
+        /** @description Demande d'aide ouverte de l'utilisateur d'un poste. */
+        HelpRequestDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description Texte libre de l'utilisateur (500 octets au plus). */
+            message?: string | null;
+            origin: components["schemas"]["HelpOriginDto"];
+            /**
+             * Format: date-time
+             * @description Réception par le serveur.
+             */
+            requested_at: string;
+        };
         /** @description Ce qu'il faut à l'installation d'un agent (valeurs configurées sur le serveur). */
         InstallInfoDto: {
             /** @description URL du plan agent, ex. `wss://agents.exemple.fr`. */
@@ -2418,6 +2456,7 @@ export interface components {
             enrolled_at: string;
             /** Format: uuid */
             group_id: string;
+            help_request?: null | components["schemas"]["HelpRequestDto"];
             hostname: string;
             /** Format: uuid */
             id: string;
@@ -5127,6 +5166,8 @@ export interface operations {
                 agent_version?: string;
                 /** @description Inclure les machines désactivées (exclues par défaut). */
                 include_disabled?: boolean;
+                /** @description Seulement les machines avec une demande d'aide ouverte. */
+                help_requested?: boolean;
                 limit?: number;
                 offset?: number;
             };
@@ -5755,6 +5796,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MachineDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    close_help_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             404: {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Détail d'un appareil (maquette §3.6) : en-tête (identité, état, groupe, système, agent), actions
-// (changer de groupe, désactiver ou réactiver, supprimer) et onglets. Chaque onglet est une page
+// (changer de groupe, désactiver ou réactiver, supprimer), demande d'aide de l'utilisateur (lot 13) et
+// onglets. Chaque onglet est une page
 // enfant (`pages/devices/[id]/<onglet>.vue`) : un onglet des autres lots (bureau, fichiers) s'active de
 // lui-même dès que sa page existe ; sinon il est affiché désactivé. Terminal, Scripts et Événements
 // (journaux Windows) sont masqués sans leur capacité ; Événements et Correctifs, hors Windows.
@@ -100,6 +101,13 @@ const remoteBlocker = computed<string | null>(() => {
   if (agentLacksDesktop(m)) return 'desktop.agentLacksDesktop'
   if (m?.status !== 'online') return 'desktop.errors.offline'
   return null
+})
+
+// Demande d'aide de l'utilisateur (lot 13) : bandeau masqué sur l'onglet Bureau, où la prise en main la
+// clôt ; la fiche est relue en le quittant.
+const onDesktopTab = computed(() => route.path.startsWith(`/devices/${id.value}/desktop`))
+watch(onDesktopTab, (now, before) => {
+  if (before && !now) void load()
 })
 
 // Actions.
@@ -266,6 +274,8 @@ async function remove() {
         <span class="flex-1">{{ $t('devices.detail.disabledBanner') }}</span>
         <button v-if="can('manage_machines')" type="button" class="rmm-btn h-8!" :disabled="actionPending" data-test="enable" @click="enable">{{ $t('devices.detail.enable') }}</button>
       </div>
+
+      <HelpRequestBanner v-if="!onDesktopTab" :machine="machine" :remote-blocker="remoteBlocker" @closed="load" />
 
       <nav class="flex gap-1 border-b border-(--border) overflow-x-auto" :aria-label="$t('devices.detail.tabs')">
         <template v-for="tab in tabs" :key="tab.key">

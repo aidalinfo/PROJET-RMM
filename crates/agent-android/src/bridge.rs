@@ -20,6 +20,7 @@ use jni::sys::{JNI_FALSE, JNI_TRUE, jboolean, jint, jlong, jstring};
 
 use crate::device::DeviceInfo;
 use crate::enroll::{Enrollment, Paths};
+use crate::help::{HelpError, origin_from_code};
 use crate::host::{Host, HostEvent};
 use crate::logcat;
 use crate::platform::Shared;
@@ -409,4 +410,30 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_installResult<'local>(
     if let Some(shared) = shared() {
         shared.install_result(&version, outcome);
     }
+}
+
+/// `static native String requestHelp(int origin, String text)` : demande d'aide de l'utilisateur
+/// (0 accueil, 1 fin de session ; `text` facultatif, 500 octets au plus). Rend `""` si elle est
+/// partie, sinon le motif : `not_running`, `offline` ou `invalid` ([`HelpError::code`]).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_requestHelp<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    origin: jint,
+    text: JString<'local>,
+) -> jstring {
+    let text = string(&mut env, &text);
+    let outcome = match (origin_from_code(origin), shared()) {
+        (None, _) => Err(HelpError::Invalid),
+        (Some(_), None) => Err(HelpError::NotRunning),
+        (Some(origin), Some(shared)) => shared.help.request(origin, Some(&text)),
+    };
+    let code = match outcome {
+        Ok(()) => "",
+        Err(error) => {
+            tracing::info!(%error, "demande d'aide non envoyée");
+            error.code()
+        }
+    };
+    to_java(&mut env, code)
 }

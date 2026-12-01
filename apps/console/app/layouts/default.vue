@@ -5,6 +5,7 @@
 // (écarts E14, E29, docs/console).
 // « Actions des agents IA » (MCP v2) : visible avec la capacité `run_commands`, avec le compteur des
 // demandes en attente de la personne dans l'organisation active.
+// « Appareils » : compteur des appareils dont l'utilisateur demande de l'aide (lot 13).
 import type { SidebarNavEntry } from '~/components/SidebarNav.vue'
 import { ACTIVE_ORGANIZATION } from '~/composables/useCapabilities'
 
@@ -21,6 +22,7 @@ watch(activeOrganizationId, () => refreshRole())
 
 const { can } = useRmmMe()
 const pendingAiActions = watchPendingAiActions()
+const helpRequests = watchHelpRequests()
 
 interface NavItem {
   key: string
@@ -69,12 +71,18 @@ const navEntries = computed<SidebarNavEntry[]>(() =>
     .map((item) => {
       const active = isActive(item)
       const count = pendingAiActions.count.value
+      const asking = helpRequests.count.value
+      const badge = item.key === 'aiActions'
+        ? { count, label: t('nav.aiActionsBadge', { count }) }
+        : item.key === 'devices'
+          ? { count: asking, label: t('nav.devicesBadge', { count: asking }) }
+          : undefined
       return {
         key: item.key,
         icon: item.icon,
         to: item.to,
         active,
-        badge: item.key === 'aiActions' ? { count, label: t('nav.aiActionsBadge', { count }) } : undefined,
+        badge,
         children: item.children?.map((child) => ({ ...child, active: route.path.startsWith(child.to) })),
       }
     }),

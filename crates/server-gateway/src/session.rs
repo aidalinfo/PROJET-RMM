@@ -25,6 +25,7 @@ use std::time::Duration;
 use futures_util::{SinkExt, StreamExt};
 use rmm_protocol::codec;
 use rmm_protocol::handshake::{AgentCapability, AgentInfo, OsFamily};
+use rmm_protocol::help::clean_help_message;
 use rmm_protocol::ids::AgentId;
 use rmm_protocol::messages::{AgentMessage, Correlation, ServerMessage};
 use rmm_protocol::update::UpdateState;
@@ -615,6 +616,38 @@ impl Session<'_> {
                     ),
                     _ => return,
                 }
+            }
+            AgentMessage::HelpRequest(request) => {
+                // Le texte de l'utilisateur n'est jamais journalisé. Un texte hors borne (agent
+                // défaillant) est écarté ; la demande reste enregistrée.
+                let message = match clean_help_message(request.message.as_deref()) {
+                    Ok(message) => message,
+                    Err(error) => {
+                        tracing::warn!(agent_id = %self.agent, %error, "texte de demande d'aide écarté");
+                        None
+                    }
+                };
+                let result = db
+                    .record_help_request(
+                        &self.scope,
+                        self.machine,
+                        request.origin,
+                        message.as_deref(),
+                    )
+                    .await;
+                match &result {
+                    Ok(Some(record)) => tracing::info!(
+                        agent_id = %self.agent,
+                        help_request_id = %record.id,
+                        "demande d'aide enregistrée"
+                    ),
+                    Ok(None) => tracing::debug!(
+                        agent_id = %self.agent,
+                        "demande d'aide déjà ouverte : répétition ignorée"
+                    ),
+                    Err(_) => {}
+                }
+                ("demande d'aide", result.map(|_| ()))
             }
             AgentMessage::Unknown => {
                 tracing::debug!(agent_id = %self.agent, "message d'agent inconnu ignoré");

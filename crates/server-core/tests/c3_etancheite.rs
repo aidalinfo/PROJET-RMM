@@ -16,6 +16,7 @@ use std::net::IpAddr;
 use common::*;
 use rmm_protocol::command::{CommandFinished, CommandStatus, ExecContext, OutputStream, Shell};
 use rmm_protocol::handshake::{Arch, OsFamily};
+use rmm_protocol::help::HelpOrigin;
 use rmm_protocol::ids::{AgentId, DeploymentId};
 use rmm_protocol::messages::AgentMessage;
 use rmm_protocol::package::{InstallStatus, PackageResult, WindowsUpdate};
@@ -34,6 +35,7 @@ use rmm_server_core::repo::deployments::{
 };
 use rmm_server_core::repo::enrollment::NewEnrollmentToken;
 use rmm_server_core::repo::groups::{ConsentMode, GroupUpdate};
+use rmm_server_core::repo::help_requests::HelpCloseReason;
 use rmm_server_core::repo::inventory::SoftwareNameMatch;
 use rmm_server_core::repo::ip_allowlist::{IpEntryUpdate, NewIpEntry};
 use rmm_server_core::repo::machines::{MachineFilter, MachineStatus};
@@ -56,7 +58,7 @@ use time::{Duration, OffsetDateTime};
 
 /// Tables couvertes par le test C3. Le méta-test exige que ce soit exactement les tables du schéma
 /// `rmm` qui portent `organization_id`.
-const C3_TABLES: [&str; 25] = [
+const C3_TABLES: [&str; 26] = [
     "agent_download_links",
     "agent_update_campaigns",
     "agent_update_targets",
@@ -70,6 +72,7 @@ const C3_TABLES: [&str; 25] = [
     "enrollment_tokens",
     "ip_allowlist_entries",
     "machine_groups",
+    "machine_help_requests",
     "machine_inventories",
     "machine_pending_updates",
     "machine_software",
@@ -560,6 +563,79 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         .execute(&pool)
         .await
         .expect("version Android retirée");
+
+    // --- machine_help_requests (lot 13) : la demande d'aide de l'utilisateur de B n'est ni lue,
+    // ni filtrée, ni close par A ; ni l'agent de A ni un membre de A n'en crée pour la machine de B.
+    let help_b = db
+        .record_help_request(
+            &agent_b.scope,
+            machine_b,
+            HelpOrigin::Home,
+            Some("écran noir chez B"),
+        )
+        .await
+        .expect("demande de B")
+        .expect("demande de B ouverte");
+    assert_not_found(
+        db.record_help_request(&agent_a.scope, machine_b, HelpOrigin::Home, None)
+            .await,
+        "record_help_request (agent de A)",
+    );
+    assert_not_found(
+        db.record_help_request(&a, machine_b, HelpOrigin::SessionEnd, None)
+            .await,
+        "record_help_request (membre de A)",
+    );
+    assert!(
+        db.open_help_requests(&a, &[machine_b, machine_a])
+            .await
+            .expect("demandes ouvertes de A")
+            .is_empty()
+    );
+    assert!(
+        db.list_help_requests(&a, machine_b)
+            .await
+            .expect("historique vu de A")
+            .is_empty()
+    );
+    assert_not_found(
+        db.close_help_request(&a, machine_b, HelpCloseReason::Operator)
+            .await,
+        "close_help_request",
+    );
+    let asking = MachineFilter {
+        include_disabled: true,
+        help_requested: true,
+        ..MachineFilter::default()
+    };
+    assert!(
+        db.list_machines(&a, &asking, page())
+            .await
+            .expect("filtre de A")
+            .items
+            .is_empty()
+    );
+    assert_eq!(db.count_machines(&a, &asking).await.expect("compte A"), 0);
+    assert_eq!(
+        db.list_machines(&b, &asking, page())
+            .await
+            .expect("filtre de B")
+            .items
+            .iter()
+            .map(|m| m.id)
+            .collect::<Vec<_>>(),
+        vec![machine_b]
+    );
+    let open_b = db
+        .open_help_requests(&b, &[machine_b])
+        .await
+        .expect("demandes ouvertes de B");
+    assert_eq!(open_b.get(&machine_b).map(|r| r.id), Some(help_b.id));
+    assert_eq!(
+        open_b.get(&machine_b).and_then(|r| r.message.clone()),
+        Some("écran noir chez B".into())
+    );
+    covered.insert("machine_help_requests");
 
     // --- audit_log (C5) : A ne voit aucune entrée de B, même celles qui citent ses ressources.
     db.record_audit(&b, AuditEvent::new("test.b_only"))

@@ -31,7 +31,6 @@ final class SessionState {
     static volatile long timeoutMs = 30_000L;
     static volatile long startedAt;
     static volatile String message;
-    static volatile boolean helpRequested;
     static volatile int gestures;
     static volatile int texts;
 

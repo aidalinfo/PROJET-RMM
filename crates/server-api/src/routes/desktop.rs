@@ -31,8 +31,9 @@ use axum::response::Response;
 use rmm_protocol::handshake::OsFamily;
 use rmm_protocol::ids::SessionId;
 use rmm_protocol::relay::{ChannelKind, ChannelParams, ConsentMode, DesktopParams};
-use rmm_server_core::MachineId;
 use rmm_server_core::repo::groups::ConsentMode as GroupConsent;
+use rmm_server_core::repo::help_requests::HelpCloseReason;
+use rmm_server_core::{MachineId, OrgScope};
 use rmm_server_relay::Opened;
 use uuid::Uuid;
 
@@ -103,6 +104,7 @@ pub(crate) async fn open_desktop_session(
         Opened::New(grant) => (grant, false),
         Opened::Joined(grant) => (grant, true),
     };
+    take_help_request(&ctx.scope, &state, machine.id).await;
     let view_only = grant.view_only;
     let session = DesktopSessionDto {
         session_id: grant.session_id.0,
@@ -113,6 +115,22 @@ pub(crate) async fn open_desktop_session(
         viewer: viewer_access(grant, RESOURCE),
     };
     Ok((StatusCode::CREATED, Json(session)))
+}
+
+/// Une prise en main s'ouvre : la demande d'aide ouverte de l'utilisateur du poste est prise en
+/// charge (close, motif `session`, auditée). Sans demande, rien ; une erreur de la base ne fait
+/// pas échouer l'ouverture de la session.
+async fn take_help_request(scope: &OrgScope, state: &ApiState, machine: MachineId) {
+    match state
+        .db()
+        .close_help_request(scope, machine, HelpCloseReason::Session)
+        .await
+    {
+        Ok(_) | Err(rmm_server_core::Error::NotFound) => {}
+        Err(error) => {
+            tracing::warn!(%machine, %error, "demande d'aide non close à l'ouverture de la session");
+        }
+    }
 }
 
 /// Jeton pour un spectateur de plus sur une session de bureau ouverte.

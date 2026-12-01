@@ -50,7 +50,8 @@
     "agentUpdates": "Agent updates",
     "help": "Help",
     "aiActions": "AI agent actions",
-    "aiActionsBadge": "{count} request(s) awaiting your approval"
+    "aiActionsBadge": "{count} request(s) awaiting your approval",
+    "devicesBadge": "{count} device(s) whose user is asking for help"
   },
   "server": {
     "title": "Server",
@@ -950,6 +951,23 @@
         "ethernet": "Ethernet",
         "none": "None"
       }
+    },
+    "help": {
+      "badge": "Help request",
+      "badgeTitle": "The user asked for help {ago}",
+      "filter": "Help requests",
+      "banner": "Help requested {ago}",
+      "origin": {
+        "home": "From the device’s app.",
+        "session_end": "At the end of a remote session: their problem is not solved.",
+        "other": "From the device’s agent."
+      },
+      "message": "Their message",
+      "take": "Remote control",
+      "takeHint": "Opening a remote session closes the request.",
+      "close": "Close",
+      "closed": "Help request closed",
+      "alreadyClosed": "This help request was already closed."
     }
   },
   "software": {
@@ -1253,7 +1271,9 @@
         "delete": "Device deleted",
         "move_group": "Device moved to another group",
         "transfer_in": "Device received from another organization",
-        "transfer_out": "Device transferred to another organization"
+        "transfer_out": "Device transferred to another organization",
+        "help_request": "Help request from the user",
+        "help_request_close": "Help request closed"
       },
       "agent": {
         "connect": "Agent connected",
