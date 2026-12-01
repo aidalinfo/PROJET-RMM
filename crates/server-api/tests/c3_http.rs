@@ -805,6 +805,7 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
             rmm_protocol::relay::ChannelParams::Desktop(rmm_protocol::relay::DesktopParams {
                 consent: rmm_protocol::relay::ConsentMode::None,
                 operator_name: "b@rmm.test".into(),
+                view_only: false,
             }),
         )
         .await

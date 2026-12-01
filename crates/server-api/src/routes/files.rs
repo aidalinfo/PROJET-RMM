@@ -54,6 +54,8 @@ const RESOURCE: &str = "file-transfers";
 fn flavor(machine: &Machine) -> PathFlavor {
     match machine.os_family {
         Some(OsFamily::Windows) => PathFlavor::Windows,
+        // Linux, macOS ; Android aussi (chemins Unix), bien que son agent n'annonce pas la
+        // capacité `files` et refuse ce canal (ADR 0020).
         _ => PathFlavor::Unix,
     }
 }

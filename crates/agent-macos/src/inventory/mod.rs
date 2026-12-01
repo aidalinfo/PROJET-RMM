@@ -135,6 +135,7 @@ pub fn collect_from(sources: &Sources<'_>, arch: Arch) -> Result<Inventory, Inve
             .map(String::as_str)
             .and_then(hardware::parse_boot_time),
         software,
+        mobile: None,
     })
 }
 

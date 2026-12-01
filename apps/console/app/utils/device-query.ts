@@ -8,7 +8,7 @@ export const DEVICE_PAGE_SIZE = 25
 export const DEVICE_SELECTION_PARAM = 'selected'
 export const MAX_SELECTION = 500
 
-export const OS_FAMILIES = ['windows', 'linux', 'macos'] as const
+export const OS_FAMILIES = ['windows', 'linux', 'macos', 'android'] as const
 export type OsFamily = (typeof OS_FAMILIES)[number]
 export type StatusFilter = 'all' | 'online' | 'offline'
 

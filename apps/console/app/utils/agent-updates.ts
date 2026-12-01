@@ -16,9 +16,9 @@ export type ReleaseKind = Schemas['ReleaseKindDto']
 
 export const CAMPAIGN_STATUSES: readonly CampaignStatus[] = ['running', 'stopped', 'completed', 'cancelled', 'expired']
 export const UPDATE_TARGET_STATUSES: readonly UpdateTargetStatus[] = [
-  'pending', 'sent', 'downloading', 'verified', 'succeeded', 'rejected', 'rolled_back', 'unsupported', 'failed', 'skipped', 'cancelled',
+  'pending', 'sent', 'downloading', 'verified', 'awaiting_user', 'succeeded', 'rejected', 'rolled_back', 'unsupported', 'failed', 'skipped', 'cancelled',
 ]
-export const RELEASE_OS: readonly ReleaseOs[] = ['windows', 'linux', 'macos']
+export const RELEASE_OS: readonly ReleaseOs[] = ['windows', 'linux', 'macos', 'android']
 export const RELEASE_ARCH: readonly ReleaseArch[] = ['x86_64', 'aarch64']
 
 /** Types de fichier publiables pour un système : le binaire nu partout, les paquets deb et rpm sous Linux (ADR 0015). */
@@ -40,8 +40,11 @@ export const isValidVersion = (value: string): boolean => /^[0-9A-Za-z][0-9A-Za-
 
 export const isRunningCampaign = (status: CampaignStatus): boolean => status === 'running'
 
-/** Machines où la mise à jour est en cours (ordre envoyé, téléchargement, période d'essai). */
-export const IN_FLIGHT: readonly UpdateTargetStatus[] = ['sent', 'downloading', 'verified']
+/**
+ * Machines où la mise à jour est en cours (ordre envoyé, téléchargement, période d'essai, installation
+ * à confirmer par l'utilisateur d'un téléphone Android).
+ */
+export const IN_FLIGHT: readonly UpdateTargetStatus[] = ['sent', 'downloading', 'verified', 'awaiting_user']
 /** Échecs de la nouvelle version (comptés pour l'arrêt automatique de la campagne). */
 export const FAILURES: readonly UpdateTargetStatus[] = ['rejected', 'rolled_back', 'failed']
 

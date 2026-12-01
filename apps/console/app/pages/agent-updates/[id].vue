@@ -6,7 +6,7 @@
 // page se rafraîchit toutes les quelques secondes tant que la campagne est en cours.
 import type { Schemas } from '@rmm/api-client'
 
-import { isRunningCampaign, UPDATE_TARGET_STATUSES } from '~/utils/agent-updates'
+import { IN_FLIGHT, isRunningCampaign, UPDATE_TARGET_STATUSES } from '~/utils/agent-updates'
 import { apiErrorKey } from '~/utils/api-errors'
 import { translateReason } from '~/utils/deployment-events'
 import { formatDateTime } from '~/utils/parc-format'
@@ -59,11 +59,11 @@ const canCancel = computed(() => !!campaign.value && can('manage_machines') && i
 const countOf = (status: Schemas['UpdateTargetStatusDto']): number => {
   const c = campaign.value?.counts
   if (!c) return 0
-  if (status === 'sent' || status === 'downloading' || status === 'verified') return 0
+  if ((IN_FLIGHT as readonly string[]).includes(status)) return 0
   return (c as unknown as Record<string, number>)[status] ?? 0
 }
-// Décompte affiché : les machines en cours (envoi, téléchargement, essai) sont regroupées.
-const COUNT_KEYS = UPDATE_TARGET_STATUSES.filter((s) => s !== 'sent' && s !== 'downloading' && s !== 'verified')
+// Décompte affiché : les machines en cours (envoi, téléchargement, essai, attente de l'utilisateur) sont regroupées.
+const COUNT_KEYS = UPDATE_TARGET_STATUSES.filter((s) => !(IN_FLIGHT as readonly string[]).includes(s))
 const targetDate = (tg: Schemas['CampaignTargetDto']) => tg.finished_at ?? tg.updated_at ?? tg.dispatched_at ?? null
 
 const cancelOpen = ref(false)

@@ -29,6 +29,10 @@ pub enum UpdateState {
     Downloading,
     /// Taille et empreinte vérifiées ; bascule imminente.
     Verified,
+    /// Paquet vérifié, installation demandée à l'utilisateur du poste (Android : le système exige
+    /// sa confirmation, ADR 0020). La mise à jour reste en vol : la reconnexion avec la nouvelle
+    /// version la conclut, l'absence de résultat dans le délai la fait échouer.
+    AwaitingUser,
     /// Refusé avant toute bascule (empreinte, taille, signature) : l'ancien binaire reste en place.
     Rejected {
         reason: String,
@@ -86,6 +90,36 @@ mod tests {
             serde_json::from_value::<UpdateStatus>(json).expect("lecture"),
             with_reason
         );
+    }
+
+    #[test]
+    fn l_attente_de_l_utilisateur_fait_l_aller_retour() {
+        let status = UpdateStatus {
+            version: "0.4.0".into(),
+            state: UpdateState::AwaitingUser,
+        };
+        let json = serde_json::to_value(&status).expect("json");
+        assert_eq!(
+            json,
+            serde_json::json!({"version": "0.4.0", "state": "awaiting_user"})
+        );
+        assert_eq!(
+            serde_json::from_value::<UpdateStatus>(json).expect("lecture"),
+            status
+        );
+        // Les états d'un agent antérieur se lisent toujours.
+        for (state, expected) in [
+            ("downloading", UpdateState::Downloading),
+            ("verified", UpdateState::Verified),
+        ] {
+            let json = serde_json::json!({"version": "0.3.0", "state": state});
+            assert_eq!(
+                serde_json::from_value::<UpdateStatus>(json)
+                    .expect("lecture")
+                    .state,
+                expected
+            );
+        }
     }
 
     #[test]

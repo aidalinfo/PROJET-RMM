@@ -2222,6 +2222,20 @@ mod tests {
             assert_eq!(incompatibility(Some(Rpm), linux, Some(name)), None);
             assert!(incompatibility(Some(Deb), linux, Some(name)).is_some());
         }
+        // Android (lot 13) : ni correctif Windows ni paquet ne s'y applique.
+        for kind in [
+            None,
+            Some(Msi),
+            Some(Exe),
+            Some(Winget),
+            Some(Deb),
+            Some(Rpm),
+        ] {
+            assert!(
+                incompatibility(kind, Some("android"), Some("Android")).is_some(),
+                "{kind:?}"
+            );
+        }
     }
 
     #[test]

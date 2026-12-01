@@ -618,3 +618,173 @@ async fn les_paquets_linux_cotoient_le_binaire_sans_servir_aux_campagnes() {
         .expect("retrait");
     assert_not_found(db.get_active_agent_release(deb.id).await, "paquet retiré");
 }
+
+/// Téléphone Android (lot 13, ADR 0020) : la base accepte la famille `android`, seul le binaire
+/// (l'APK) se publie pour elle, et l'attente de la confirmation de l'utilisateur (`awaiting_user`)
+/// est un état **en vol** : le jeton de téléchargement reste valable, la campagne ne se clôt pas ;
+/// la reconnexion avec la version cible la conclut (`succeeded`), l'absence de résultat dans le
+/// délai la fait échouer (`failed`).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_telephone_attend_la_confirmation_de_son_utilisateur_en_vol() {
+    use rmm_protocol::handshake::AgentInfo;
+    use rmm_server_core::repo::enrollment::NewEnrollmentToken;
+
+    let db = database().await;
+    let org = random_org();
+    let scope = owner(&org);
+    let system = OrgScope::system_for(org.clone(), "test");
+    let group = group(&db, &scope, "Téléphones").await;
+    let (_, secret) = db
+        .create_enrollment_token(
+            &scope,
+            NewEnrollmentToken {
+                group_id: group.id,
+                label: "jeton téléphone".into(),
+                valid_for: Duration::hours(1),
+                max_uses: 1,
+            },
+        )
+        .await
+        .expect("jeton");
+    let info = AgentInfo {
+        os: OsFamily::Android,
+        arch: Arch::Aarch64,
+        os_version: "15".into(),
+        ..agent_info("pixel-8")
+    };
+    let agent = db
+        .enroll_agent(secret.expose(), &random_key(), &info)
+        .await
+        .expect("enrôlement d'un téléphone");
+    let machine = agent.machine.id;
+    assert_eq!(agent.machine.os_family, Some(OsFamily::Android));
+    db.set_machine_status(&scope, machine, MachineStatus::Online, None)
+        .await
+        .expect("en ligne");
+
+    // Seul le binaire (l'APK) se publie pour Android.
+    let publish_apk = |version: String, sha256: [u8; 32]| {
+        let db = db.clone();
+        let scope = scope.clone();
+        async move {
+            db.publish_agent_release(
+                &scope,
+                NewAgentRelease {
+                    version,
+                    os_family: OsFamily::Android,
+                    arch: Arch::Aarch64,
+                    kind: ReleaseKind::Binary,
+                    file_name: "rmm-agent.apk".into(),
+                    notes: String::new(),
+                },
+                StoredFile { sha256, size: 10 },
+            )
+            .await
+        }
+    };
+    let version = unique_version("9.6.0-android");
+    publish_apk(version.clone(), [0xa1; 32])
+        .await
+        .expect("APK publié");
+    assert!(
+        matches!(
+            publish_kind(
+                &db,
+                &scope,
+                &version,
+                OsFamily::Android,
+                ReleaseKind::Deb,
+                [0xa2; 32]
+            )
+            .await,
+            Err(Error::Invalid(_))
+        ),
+        "paquet deb refusé pour Android"
+    );
+
+    // Ordre parti, APK vérifié, installation demandée à l'utilisateur.
+    let campaign = db
+        .create_agent_update_campaign(&scope, campaign_for(&version, machine, None))
+        .await
+        .expect("campagne");
+    let start = OffsetDateTime::now_utc();
+    claim(&db, &system, &campaign, machine, [0x0a; 32], start).await;
+    for state in [
+        UpdateState::Downloading,
+        UpdateState::Verified,
+        UpdateState::AwaitingUser,
+    ] {
+        let status = UpdateStatus {
+            version: version.clone(),
+            state,
+        };
+        assert!(
+            db.record_agent_update_status(&agent.scope, machine, &status, start)
+                .await
+                .expect("avancement")
+        );
+    }
+    assert_eq!(
+        target_status(&db, &scope, campaign.id).await,
+        UpdateTargetStatus::AwaitingUser
+    );
+    assert!(
+        db.release_grant(campaign.id, machine, &[0x0a; 32], start)
+            .await
+            .is_ok(),
+        "en vol : le jeton de téléchargement reste valable"
+    );
+    let evaluated = db
+        .evaluate_campaign(&system, campaign.id, start)
+        .await
+        .expect("évaluation");
+    assert_eq!(evaluated.status, CampaignStatus::Running);
+    assert_eq!(evaluated.counts.in_flight, 1);
+
+    // L'utilisateur a confirmé : le téléphone se reconnecte avec la version cible.
+    db.set_machine_status(&system, machine, MachineStatus::Online, Some(&version))
+        .await
+        .expect("reconnexion");
+    db.close_campaign_targets(&system, campaign.id, start, start - Duration::hours(1))
+        .await
+        .expect("clôture");
+    assert_eq!(
+        target_status(&db, &scope, campaign.id).await,
+        UpdateTargetStatus::Succeeded
+    );
+    let closed = db
+        .evaluate_campaign(&system, campaign.id, start)
+        .await
+        .expect("évaluation");
+    assert_eq!(closed.status, CampaignStatus::Completed);
+
+    // Sans confirmation dans le délai : échec, comme sur les autres systèmes.
+    let next = unique_version("9.6.1-android");
+    publish_apk(next.clone(), [0xa3; 32])
+        .await
+        .expect("APK suivant");
+    let second = db
+        .create_agent_update_campaign(&scope, campaign_for(&next, machine, None))
+        .await
+        .expect("campagne 2");
+    let later = start + Duration::seconds(10);
+    claim(&db, &system, &second, machine, [0x0b; 32], later).await;
+    let awaiting = UpdateStatus {
+        version: next.clone(),
+        state: UpdateState::AwaitingUser,
+    };
+    assert!(
+        db.record_agent_update_status(&agent.scope, machine, &awaiting, later)
+            .await
+            .expect("attente de l'utilisateur")
+    );
+    let deadline = later + Duration::hours(2);
+    db.close_campaign_targets(&system, second.id, deadline, deadline - Duration::hours(1))
+        .await
+        .expect("clôture");
+    assert_eq!(
+        target_status(&db, &scope, second.id).await,
+        UpdateTargetStatus::Failed
+    );
+}

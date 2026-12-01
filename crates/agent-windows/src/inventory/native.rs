@@ -73,6 +73,7 @@ pub fn collect() -> Result<Inventory, SystemError> {
         logged_on_users: logged_on_users(),
         boot_time: boot_time(now, uptime),
         software: software(),
+        mobile: None,
     })
 }
 

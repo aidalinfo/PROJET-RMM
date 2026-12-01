@@ -9,6 +9,7 @@
 import type { Schemas } from '@rmm/api-client'
 
 import { apiErrorKey } from '~/utils/api-errors'
+import { OS_FAMILIES } from '~/utils/device-query'
 import { formatBytes, formatDate, formatDateTime, intlLocale } from '~/utils/parc-format'
 import { backupState, certificateState, durationParts, share, toneClass, type ServiceTone } from '~/utils/server-status'
 
@@ -60,7 +61,7 @@ const duration = (seconds: number) =>
   durationParts(seconds)
     .map((p) => t(`server.units.${p.unit}`, { n: p.value }))
     .join(' ')
-const osLabel = (os: string | null | undefined) => (os && ['windows', 'linux', 'macos'].includes(os) ? t(`devices.os.${os}`) : t('server.osUnknown'))
+const osLabel = (os: string | null | undefined) => (os && (OS_FAMILIES as readonly string[]).includes(os) ? t(`devices.os.${os}`) : t('server.osUnknown'))
 const archLabel = (arch: string) => (['x86_64', 'aarch64'].includes(arch) ? t(`agentUpdates.arch.${arch}`) : arch)
 
 const now = computed(() => (status.value ? new Date(status.value.generated_at) : new Date()))

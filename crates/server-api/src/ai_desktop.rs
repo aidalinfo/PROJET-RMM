@@ -190,6 +190,7 @@ pub(crate) async fn open(
     let params = ChannelParams::Desktop(DesktopParams {
         consent: consent_for_agent(group.consent_mode),
         operator_name: consent_name(email),
+        view_only: false,
     });
     let opened = state
         .relay()

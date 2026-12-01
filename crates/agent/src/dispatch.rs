@@ -759,6 +759,7 @@ mod tests {
         let params = ChannelParams::Desktop(rmm_protocol::relay::DesktopParams {
             consent: rmm_protocol::relay::ConsentMode::None,
             operator_name: "bob@exemple.fr".into(),
+            view_only: false,
         });
         assert_eq!(
             dispatcher.handle(ServerMessage::OpenChannel { relay, params }),

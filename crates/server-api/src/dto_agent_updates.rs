@@ -154,6 +154,8 @@ pub enum UpdateTargetStatusDto {
     Sent,
     Downloading,
     Verified,
+    /// Paquet vérifié, installation demandée à l'utilisateur du téléphone (Android).
+    AwaitingUser,
     Succeeded,
     /// Binaire refusé par l'agent (taille, empreinte) : ancien agent intact.
     Rejected,
@@ -175,6 +177,7 @@ impl From<UpdateTargetStatus> for UpdateTargetStatusDto {
             UpdateTargetStatus::Sent => Self::Sent,
             UpdateTargetStatus::Downloading => Self::Downloading,
             UpdateTargetStatus::Verified => Self::Verified,
+            UpdateTargetStatus::AwaitingUser => Self::AwaitingUser,
             UpdateTargetStatus::Succeeded => Self::Succeeded,
             UpdateTargetStatus::Rejected => Self::Rejected,
             UpdateTargetStatus::RolledBack => Self::RolledBack,

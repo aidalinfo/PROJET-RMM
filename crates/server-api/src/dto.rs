@@ -169,6 +169,7 @@ pub enum OsFamilyDto {
     Windows,
     Linux,
     Macos,
+    Android,
 }
 
 impl From<OsFamily> for OsFamilyDto {
@@ -177,6 +178,7 @@ impl From<OsFamily> for OsFamilyDto {
             OsFamily::Windows => Self::Windows,
             OsFamily::Linux => Self::Linux,
             OsFamily::Macos => Self::Macos,
+            OsFamily::Android => Self::Android,
         }
     }
 }
@@ -187,6 +189,7 @@ impl From<OsFamilyDto> for OsFamily {
             OsFamilyDto::Windows => Self::Windows,
             OsFamilyDto::Linux => Self::Linux,
             OsFamilyDto::Macos => Self::Macos,
+            OsFamilyDto::Android => Self::Android,
         }
     }
 }

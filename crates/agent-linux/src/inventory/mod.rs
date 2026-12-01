@@ -64,6 +64,7 @@ pub fn collect(arch: Arch) -> Result<Inventory, InventoryError> {
         logged_on_users: users::logged_on(),
         boot_time: boot_time(),
         software,
+        mobile: None,
     })
 }
 

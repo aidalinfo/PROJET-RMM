@@ -204,6 +204,9 @@ pub enum UpdateTargetStatus {
     Sent,
     Downloading,
     Verified,
+    /// Paquet vérifié, installation demandée à l'utilisateur du poste (Android : le système exige
+    /// sa confirmation). En vol, comme `Verified`.
+    AwaitingUser,
     /// Reconnectée avec la version cible.
     Succeeded,
     /// Binaire refusé par l'agent (taille, empreinte) : ancien agent intact.
@@ -220,11 +223,12 @@ pub enum UpdateTargetStatus {
 }
 
 impl UpdateTargetStatus {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Pending,
         Self::Sent,
         Self::Downloading,
         Self::Verified,
+        Self::AwaitingUser,
         Self::Succeeded,
         Self::Rejected,
         Self::RolledBack,
@@ -240,6 +244,7 @@ impl UpdateTargetStatus {
             Self::Sent => "sent",
             Self::Downloading => "downloading",
             Self::Verified => "verified",
+            Self::AwaitingUser => "awaiting_user",
             Self::Succeeded => "succeeded",
             Self::Rejected => "rejected",
             Self::RolledBack => "rolled_back",
@@ -259,7 +264,10 @@ impl UpdateTargetStatus {
 
     /// Ordre envoyé, issue attendue.
     pub fn is_in_flight(self) -> bool {
-        matches!(self, Self::Sent | Self::Downloading | Self::Verified)
+        matches!(
+            self,
+            Self::Sent | Self::Downloading | Self::Verified | Self::AwaitingUser
+        )
     }
 }
 
@@ -428,8 +436,8 @@ const CAMPAIGN_SELECT: &str = "SELECT c.id, c.name, c.version, c.target_group_id
      c.failure_threshold_percent, c.rollback_after_secs, c.status, c.stop_reason, c.created_by, \
      c.created_at, c.deadline_at, c.finished_at, \
      COUNT(t.machine_id) FILTER (WHERE t.status = 'pending') AS pending, \
-     COUNT(t.machine_id) FILTER (WHERE t.status IN ('sent', 'downloading', 'verified')) \
-       AS in_flight, \
+     COUNT(t.machine_id) FILTER \
+       (WHERE t.status IN ('sent', 'downloading', 'verified', 'awaiting_user')) AS in_flight, \
      COUNT(t.machine_id) FILTER (WHERE t.status = 'succeeded') AS succeeded, \
      COUNT(t.machine_id) FILTER (WHERE t.status = 'rejected') AS rejected, \
      COUNT(t.machine_id) FILTER (WHERE t.status = 'rolled_back') AS rolled_back, \
@@ -602,7 +610,7 @@ pub(crate) async fn lock_campaigns_of_machine(
         "SELECT c.id FROM rmm.agent_update_campaigns c \
          WHERE c.organization_id = $1 AND c.id IN (SELECT t.campaign_id \
            FROM rmm.agent_update_targets t WHERE t.organization_id = $1 AND t.machine_id = $2 \
-           AND t.status IN ('pending', 'sent', 'downloading', 'verified')) \
+           AND t.status IN ('pending', 'sent', 'downloading', 'verified', 'awaiting_user')) \
          ORDER BY c.id FOR UPDATE",
     )
     .bind(org.as_str())
@@ -627,7 +635,7 @@ pub(crate) async fn cancel_targets_of_deleted_machine(
          finished_at = $4, updated_at = $4, download_token_hash = NULL, \
          download_token_expires_at = NULL \
          WHERE organization_id = $1 AND machine_id = $2 AND campaign_id = ANY($5) \
-         AND status IN ('pending', 'sent', 'downloading', 'verified') \
+         AND status IN ('pending', 'sent', 'downloading', 'verified', 'awaiting_user') \
          RETURNING campaign_id",
     )
     .bind(org.as_str())
@@ -655,7 +663,7 @@ async fn complete_if_done(
          WHERE organization_id = $1 AND id = $2 AND status = 'running' \
          AND NOT EXISTS (SELECT 1 FROM rmm.agent_update_targets t \
            WHERE t.organization_id = $1 AND t.campaign_id = $2 \
-           AND t.status IN ('pending', 'sent', 'downloading', 'verified'))",
+           AND t.status IN ('pending', 'sent', 'downloading', 'verified', 'awaiting_user'))",
     )
     .bind(org.as_str())
     .bind(id.0)
@@ -852,7 +860,8 @@ impl Database {
              reason = 'version retirée par l''administrateur de l''instance', \
              finished_at = now(), updated_at = now(), download_token_hash = NULL, \
              download_token_expires_at = NULL \
-             WHERE release_id = $1 AND status IN ('pending', 'sent', 'downloading', 'verified') \
+             WHERE release_id = $1 \
+             AND status IN ('pending', 'sent', 'downloading', 'verified', 'awaiting_user') \
              RETURNING organization_id",
         )
         .bind(id.0)
@@ -866,7 +875,7 @@ impl Database {
                AND t.release_id = $1) \
              AND NOT EXISTS (SELECT 1 FROM rmm.agent_update_targets t \
                WHERE t.organization_id = c.organization_id AND t.campaign_id = c.id \
-               AND t.status IN ('pending', 'sent', 'downloading', 'verified'))",
+               AND t.status IN ('pending', 'sent', 'downloading', 'verified', 'awaiting_user'))",
         )
         .bind(id.0)
         .execute(tx.conn())
@@ -1260,7 +1269,7 @@ impl Database {
              download_token_expires_at = NULL \
              FROM rmm.machines m, rmm.agent_update_campaigns c \
              WHERE t.organization_id = $1 AND t.campaign_id = $2 \
-             AND t.status IN ('sent', 'downloading', 'verified') \
+             AND t.status IN ('sent', 'downloading', 'verified', 'awaiting_user') \
              AND m.organization_id = t.organization_id AND m.id = t.machine_id \
              AND c.organization_id = t.organization_id AND c.id = t.campaign_id \
              AND m.agent_version = c.version",
@@ -1276,7 +1285,8 @@ impl Database {
              reason = 'aucun résultat de l''agent dans le délai', finished_at = $3, \
              updated_at = $3, download_token_hash = NULL, download_token_expires_at = NULL \
              WHERE organization_id = $1 AND campaign_id = $2 \
-             AND status IN ('sent', 'downloading', 'verified') AND dispatched_at < $4",
+             AND status IN ('sent', 'downloading', 'verified', 'awaiting_user') \
+             AND dispatched_at < $4",
         )
         .bind(org)
         .bind(id.0)
@@ -1319,7 +1329,7 @@ impl Database {
                  reason = 'échéance de la campagne atteinte', finished_at = $3, updated_at = $3, \
                  download_token_hash = NULL, download_token_expires_at = NULL \
                  WHERE organization_id = $1 AND campaign_id = $2 \
-                 AND status IN ('pending', 'sent', 'downloading', 'verified')",
+                 AND status IN ('pending', 'sent', 'downloading', 'verified', 'awaiting_user')",
             )
             .bind(scope.org_id().as_str())
             .bind(id.0)
@@ -1426,7 +1436,8 @@ impl Database {
         }
         let in_flight: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM rmm.agent_update_targets WHERE organization_id = $1 \
-             AND campaign_id = $2 AND status IN ('sent', 'downloading', 'verified')",
+             AND campaign_id = $2 \
+             AND status IN ('sent', 'downloading', 'verified', 'awaiting_user')",
         )
         .bind(org)
         .bind(id.0)
@@ -1511,6 +1522,15 @@ impl Database {
         let (status, reason, terminal, from) = match &update.state {
             UpdateState::Downloading => ("downloading", None, false, "('sent')"),
             UpdateState::Verified => ("verified", None, false, "('sent', 'downloading')"),
+            // Android : le paquet est vérifié, l'utilisateur doit confirmer l'installation. La
+            // cible reste en vol : la reconnexion avec la version cible la conclut, l'absence de
+            // résultat dans le délai la fait échouer, comme pour les autres systèmes.
+            UpdateState::AwaitingUser => (
+                "awaiting_user",
+                None,
+                false,
+                "('sent', 'downloading', 'verified')",
+            ),
             UpdateState::Rejected { reason } => (
                 "rejected",
                 Some(clip_reason(reason)),
@@ -1519,7 +1539,7 @@ impl Database {
                 // pendant l'essai (sa version a été tenue pour installée), puis la bascule a
                 // échoué ; l'ancien binaire est resté. Un candidat qui annonce son essai ne
                 // clôt plus la cible : elle est encore en vol.
-                "('sent', 'downloading', 'verified', 'failed', 'succeeded')",
+                "('sent', 'downloading', 'verified', 'awaiting_user', 'failed', 'succeeded')",
             ),
             UpdateState::RolledBack { reason, .. } => (
                 "rolled_back",
@@ -1527,7 +1547,7 @@ impl Database {
                     "le nouvel agent ne s'est pas connecté : ancien binaire remis",
                 ))),
                 true,
-                "('sent', 'downloading', 'verified', 'failed', 'succeeded')",
+                "('sent', 'downloading', 'verified', 'awaiting_user', 'failed', 'succeeded')",
             ),
         };
         self.update_target_from_agent(
@@ -1569,7 +1589,7 @@ impl Database {
             status,
             Some(clip_reason(&error.message)),
             true,
-            "('sent', 'downloading', 'verified')",
+            "('sent', 'downloading', 'verified', 'awaiting_user')",
             now,
         )
         .await
@@ -1677,7 +1697,7 @@ impl Database {
              FROM rmm.agent_update_targets t \
              JOIN rmm.agent_releases r ON r.id = t.release_id \
              WHERE t.download_token_hash = $3 AND t.campaign_id = $1 AND t.machine_id = $2 \
-             AND t.status IN ('sent', 'downloading', 'verified') \
+             AND t.status IN ('sent', 'downloading', 'verified', 'awaiting_user') \
              AND t.download_token_expires_at > $4 AND r.retired_at IS NULL \
              AND r.kind = 'binary'",
         )
@@ -1761,6 +1781,7 @@ mod tests {
         }
         assert!(UpdateTargetStatus::parse("inconnu").is_err());
         assert!(UpdateTargetStatus::Verified.is_in_flight());
+        assert!(UpdateTargetStatus::AwaitingUser.is_in_flight());
         assert!(!UpdateTargetStatus::Succeeded.is_in_flight());
         for status in ["running", "stopped", "completed", "cancelled", "expired"] {
             assert_eq!(

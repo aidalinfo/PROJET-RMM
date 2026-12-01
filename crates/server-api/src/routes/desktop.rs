@@ -75,6 +75,8 @@ pub(crate) async fn open_desktop_session(
     let params = ChannelParams::Desktop(DesktopParams {
         consent: consent_for_agent(group.consent_mode),
         operator_name: ctx.email.clone(),
+        // « Voir seulement » : pas encore proposé par la console (lot 13, étape 3).
+        view_only: false,
     });
     let opened = state
         .relay()

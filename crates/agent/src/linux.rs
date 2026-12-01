@@ -675,6 +675,7 @@ mod tests {
         let params = ChannelParams::Desktop(DesktopParams {
             consent: ConsentMode::None,
             operator_name: "Alice".into(),
+            view_only: false,
         });
         platform.open_channel(relay, params, context).await
     }
@@ -718,6 +719,7 @@ mod tests {
         let params = DesktopParams {
             consent: ConsentMode::None,
             operator_name: "Alice".into(),
+            view_only: false,
         };
         // « /bin/cat desktop-helper » : fichier absent, sortie en erreur sans compte rendu, comme
         // un assistant qui meurt au démarrage. Le refus arrive sans contact avec le relais.

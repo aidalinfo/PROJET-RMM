@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // État d'une machine dans une campagne de mise à jour de l'agent (mécanisme 7) : en attente, ordre
-// envoyé, téléchargement, période d'essai, réussie ; refusée (binaire non conforme), retour arrière,
+// envoyé, téléchargement, période d'essai, installation à confirmer sur le téléphone (Android), réussie ; refusée (binaire non conforme), retour arrière,
 // échec ; hors champ (pas de binaire pour ce système, déjà à jour, annulée).
 import { type UpdateTargetStatus, targetTone } from '~/utils/agent-updates'
 
@@ -11,6 +11,7 @@ const ICONS: Record<UpdateTargetStatus, string> = {
   sent: 'upload',
   downloading: 'download',
   verified: 'progress-activity',
+  awaiting_user: 'pending-actions',
   succeeded: 'check-circle',
   rejected: 'shield-lock',
   rolled_back: 'restart-alt',

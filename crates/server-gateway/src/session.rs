@@ -182,6 +182,7 @@ impl ConnectedGauge {
             OsFamily::Windows => "windows",
             OsFamily::Linux => "linux",
             OsFamily::Macos => "macos",
+            OsFamily::Android => "android",
         };
         metrics::AGENTS_CONNECTED.inc(&[os, version]);
         Self {
@@ -552,7 +553,11 @@ impl Session<'_> {
                     UpdateState::Rejected { .. } | UpdateState::RolledBack { .. } => {
                         Outcome::Failure
                     }
-                    UpdateState::Downloading | UpdateState::Verified => Outcome::Success,
+                    // `awaiting_user` : paquet vérifié, l'utilisateur du téléphone doit confirmer
+                    // l'installation ; une étape franchie, pas encore l'issue.
+                    UpdateState::Downloading
+                    | UpdateState::Verified
+                    | UpdateState::AwaitingUser => Outcome::Success,
                 };
                 let event = AuditEvent::new("agent.update_status")
                     .target("machine", self.machine)

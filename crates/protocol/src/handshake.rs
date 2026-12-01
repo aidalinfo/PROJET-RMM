@@ -135,6 +135,9 @@ pub enum OsFamily {
     Windows,
     Linux,
     Macos,
+    /// Téléphone ou tablette Android (lot 13, ADR 0020) : agent en application, sans service
+    /// système ; ses capacités annoncées disent ce qu'il sait faire (pas de terminal ni de fichiers).
+    Android,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -442,15 +445,19 @@ mod tests {
     #[test]
     fn une_famille_de_systeme_inconnue_reste_illisible() {
         // Le serveur refuse alors l'agent explicitement (passerelle) au lieu de l'enregistrer.
-        let info = serde_json::json!({
+        let mut info = serde_json::json!({
             "agent_version": "9.0.0",
-            "os": "android",
+            "os": "fuchsia",
             "arch": "aarch64",
             "hostname": "tel",
             "os_version": "15",
             "capabilities": [],
         });
-        assert!(serde_json::from_value::<AgentInfo>(info).is_err());
+        assert!(serde_json::from_value::<AgentInfo>(info.clone()).is_err());
+        // Android est connu depuis le lot 13 (ADR 0020).
+        info["os"] = "android".into();
+        let android: AgentInfo = serde_json::from_value(info).expect("lecture");
+        assert_eq!(android.os, OsFamily::Android);
     }
 
     #[test]

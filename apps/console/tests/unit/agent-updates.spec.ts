@@ -121,7 +121,7 @@ describe('règles d’affichage', () => {
   it('chaque état a un ton : succès, échec, en cours ou neutre', () => {
     expect(targetTone('succeeded')).toBe('ok')
     for (const s of ['rejected', 'rolled_back', 'failed'] as const) expect(targetTone(s)).toBe('err')
-    for (const s of ['sent', 'downloading', 'verified'] as const) expect(targetTone(s)).toBe('active')
+    for (const s of ['sent', 'downloading', 'verified', 'awaiting_user'] as const) expect(targetTone(s)).toBe('active')
     for (const s of ['pending', 'unsupported', 'skipped', 'cancelled'] as const) expect(targetTone(s)).toBe('neutral')
   })
 
@@ -146,6 +146,8 @@ describe('règles d’affichage', () => {
     expect(kindsFor('linux')).toEqual(['binary', 'deb', 'rpm'])
     expect(kindsFor('windows')).toEqual(['binary'])
     expect(kindsFor('macos')).toEqual(['binary'])
+    // Android : l'APK seulement (lot 13, ADR 0020).
+    expect(kindsFor('android')).toEqual(['binary'])
     expect(shortSha('ab'.repeat(32))).toBe('abababababab…')
   })
 })

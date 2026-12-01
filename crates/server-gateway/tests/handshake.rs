@@ -370,7 +370,7 @@ async fn un_agent_d_un_systeme_inconnu_est_refuse_explicitement() {
     let gateway = TestGateway::start(dir.path(), None).await;
     let info = serde_json::json!({
         "agent_version": "9.0.0",
-        "os": "android",
+        "os": "fuchsia",
         "arch": "aarch64",
         "hostname": "tel",
         "os_version": "15",

@@ -67,6 +67,7 @@ pub(crate) fn os_family_str(os: OsFamily) -> &'static str {
         OsFamily::Windows => "windows",
         OsFamily::Linux => "linux",
         OsFamily::Macos => "macos",
+        OsFamily::Android => "android",
     }
 }
 
@@ -75,6 +76,7 @@ pub(crate) fn parse_os_family(value: &str) -> Result<OsFamily> {
         "windows" => Ok(OsFamily::Windows),
         "linux" => Ok(OsFamily::Linux),
         "macos" => Ok(OsFamily::Macos),
+        "android" => Ok(OsFamily::Android),
         other => Err(unexpected("os_family", other)),
     }
 }

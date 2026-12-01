@@ -9607,7 +9607,8 @@
         "enum": [
           "windows",
           "linux",
-          "macos"
+          "macos",
+          "android"
         ]
       },
       "OsInfoDto": {
@@ -10601,6 +10602,7 @@
           "sent",
           "downloading",
           "verified",
+          "awaiting_user",
           "succeeded",
           "rejected",
           "rolled_back",

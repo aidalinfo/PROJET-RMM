@@ -87,6 +87,11 @@ pub struct DesktopParams {
     pub consent: ConsentMode,
     /// Nom du technicien affiché à l'utilisateur lors du consentement.
     pub operator_name: String,
+    /// Le technicien demande à **voir seulement** (ADR 0020) : l'agent n'injecte aucune entrée et
+    /// l'annonce à l'utilisateur. Absent des serveurs antérieurs : lu comme faux ; non écrit quand
+    /// il est faux, l'ordre d'ouverture d'une session ordinaire ne change pas.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub view_only: bool,
 }
 
 /// Paramètres propres au canal, envoyés par le serveur avec l'ordre d'ouverture.
@@ -256,6 +261,35 @@ mod tests {
             params
         );
         assert_eq!(ChannelParams::Files.kind(), ChannelKind::Files);
+    }
+
+    #[test]
+    fn la_vue_seule_est_un_ajout_compatible() {
+        // Ordre d'un serveur antérieur au champ : session ordinaire, avec la main.
+        let json = serde_json::json!({
+            "kind": "desktop", "consent": "ask", "operator_name": "tech@exemple.fr"
+        });
+        let ChannelParams::Desktop(params) =
+            serde_json::from_value::<ChannelParams>(json.clone()).expect("lecture")
+        else {
+            panic!("paramètres de bureau attendus");
+        };
+        assert!(!params.view_only);
+        // Une session ordinaire s'écrit comme avant : un agent antérieur la lit.
+        assert_eq!(
+            serde_json::to_value(ChannelParams::Desktop(params.clone())).expect("json"),
+            json
+        );
+        let view_only = ChannelParams::Desktop(DesktopParams {
+            view_only: true,
+            ..params
+        });
+        let json = serde_json::to_value(&view_only).expect("json");
+        assert_eq!(json["view_only"], true);
+        assert_eq!(
+            serde_json::from_value::<ChannelParams>(json).expect("lecture"),
+            view_only
+        );
     }
 
     #[test]

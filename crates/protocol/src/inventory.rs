@@ -29,6 +29,31 @@ pub struct Inventory {
     pub boot_time: Option<OffsetDateTime>,
     #[serde(default)]
     pub software: Vec<InstalledSoftware>,
+    /// Informations propres aux téléphones et tablettes (Android, ADR 0020). Absent des autres
+    /// systèmes et des agents antérieurs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mobile: Option<MobileInfo>,
+}
+
+/// État d'un téléphone ou d'une tablette, tel que l'agent le lit. Chaque champ est facultatif :
+/// le système peut en refuser la lecture.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MobileInfo {
+    /// Charge de la batterie, de 0 à 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub battery_percent: Option<u8>,
+    /// Batterie en charge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub charging: Option<bool>,
+    /// Niveau du correctif de sécurité Android, ex. « 2026-11-01 ».
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub security_patch: Option<String>,
+    /// Réseau utilisé, ex. « wifi », « cellular ».
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub network: Option<String>,
+    /// Nom de l'appareil donné par l'utilisateur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -115,6 +140,62 @@ mod tests {
         assert_eq!(
             serde_json::from_value::<Inventory>(again).expect("relecture"),
             inventory
+        );
+        assert_eq!(inventory.mobile, None);
+        // Sans état de téléphone, l'inventaire s'écrit comme avant.
+        let written = serde_json::to_value(&inventory).expect("json");
+        assert!(written.get("mobile").is_none());
+    }
+
+    #[test]
+    fn un_inventaire_android_porte_l_etat_du_telephone() {
+        let json = serde_json::json!({
+            "collected_at": "2026-12-01T10:00:00Z",
+            "hostname": "pixel-8",
+            "os": {
+                "family": "android",
+                "name": "Android",
+                "version": "15",
+                "build": "AP4A.250105.002",
+                "arch": "aarch64"
+            },
+            "mobile": {
+                "battery_percent": 82,
+                "charging": false,
+                "security_patch": "2026-11-01",
+                "network": "wifi",
+                "device_name": "Téléphone de Lucie"
+            }
+        });
+        let inventory: Inventory = serde_json::from_value(json.clone()).expect("lecture");
+        assert_eq!(inventory.os.family, OsFamily::Android);
+        let mobile = inventory.mobile.clone().expect("état du téléphone");
+        assert_eq!(mobile.battery_percent, Some(82));
+        assert_eq!(mobile.charging, Some(false));
+        assert_eq!(mobile.security_patch.as_deref(), Some("2026-11-01"));
+        let written = serde_json::to_value(&inventory).expect("json");
+        assert_eq!(written["mobile"], json["mobile"]);
+        assert_eq!(written["os"]["family"], "android");
+        assert_eq!(
+            serde_json::from_value::<Inventory>(written).expect("relecture"),
+            inventory
+        );
+        assert_eq!(
+            serde_json::to_value(OsFamily::Android).expect("json"),
+            "android"
+        );
+
+        // Tous les champs sont facultatifs : un téléphone qui ne dit rien donne un objet vide.
+        let empty: MobileInfo = serde_json::from_value(serde_json::json!({})).expect("lecture");
+        assert_eq!(empty, MobileInfo::default());
+        assert_eq!(
+            serde_json::to_value(&empty).expect("json"),
+            serde_json::json!({})
+        );
+        // Une charge hors de l'octet est illisible.
+        assert!(
+            serde_json::from_value::<MobileInfo>(serde_json::json!({"battery_percent": 300}))
+                .is_err()
         );
     }
 }

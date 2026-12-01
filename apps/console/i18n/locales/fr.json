@@ -780,7 +780,8 @@
     "os": {
       "windows": "Windows",
       "linux": "Linux",
-      "macos": "macOS"
+      "macos": "macOS",
+      "android": "Android"
     },
     "filters": {
       "status": "État",
@@ -2069,6 +2070,7 @@
       "sent": "Ordre envoyé",
       "downloading": "Téléchargement",
       "verified": "En essai",
+      "awaiting_user": "En attente de l’utilisateur",
       "succeeded": "Réussie",
       "rejected": "Refusée",
       "rolled_back": "Retour arrière",
@@ -2080,7 +2082,8 @@
     "os": {
       "windows": "Windows",
       "linux": "Linux",
-      "macos": "macOS"
+      "macos": "macOS",
+      "android": "Android"
     },
     "arch": {
       "x86_64": "x86_64",

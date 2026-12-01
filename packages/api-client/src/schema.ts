@@ -2690,7 +2690,7 @@ export interface components {
             total: number;
         };
         /** @enum {string} */
-        OsFamilyDto: "windows" | "linux" | "macos";
+        OsFamilyDto: "windows" | "linux" | "macos" | "android";
         OsInfoDto: {
             arch: components["schemas"]["ArchDto"];
             build: string;
@@ -3041,7 +3041,7 @@ export interface components {
         /** @enum {string} */
         TransferDirectionDto: "to_agent" | "from_agent";
         /** @enum {string} */
-        UpdateTargetStatusDto: "pending" | "sent" | "downloading" | "verified" | "succeeded" | "rejected" | "rolled_back" | "unsupported" | "failed" | "skipped" | "cancelled";
+        UpdateTargetStatusDto: "pending" | "sent" | "downloading" | "verified" | "awaiting_user" | "succeeded" | "rejected" | "rolled_back" | "unsupported" | "failed" | "skipped" | "cancelled";
         /**
          * @description Accès d'un spectateur à une session : de quoi ouvrir la jambe spectateur du relais.
          *

@@ -859,6 +859,7 @@ fn desktop_params() -> ChannelParams {
     ChannelParams::Desktop(rmm_protocol::relay::DesktopParams {
         consent: rmm_protocol::relay::ConsentMode::Ask,
         operator_name: "tech@exemple.fr".into(),
+        view_only: false,
     })
 }
 

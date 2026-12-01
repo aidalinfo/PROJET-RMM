@@ -68,6 +68,27 @@ pub const MAX_FPS: u8 = 60;
 /// Nombre maximal d'écrans décrits.
 pub const MAX_SCREENS: usize = 16;
 
+/// Taille maximale du texte saisi d'un coup dans le champ actif (`type_text`), en octets UTF-8.
+pub const MAX_TYPED_TEXT_BYTES: usize = 4096;
+
+/// Taille maximale d'un message du technicien affiché à l'utilisateur (`operator_message`), en
+/// octets UTF-8.
+pub const MAX_OPERATOR_MESSAGE_BYTES: usize = 500;
+
+/// Action système d'un téléphone ou d'une tablette (Android, ADR 0020), sans équivalent clavier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MobileAction {
+    /// Retour.
+    Back,
+    /// Écran d'accueil.
+    Home,
+    /// Applications récentes.
+    Recents,
+    /// Volet des notifications.
+    Notifications,
+}
+
 /// Codec d'une trame vidéo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -395,6 +416,12 @@ pub enum ConsentState {
 ///
 /// Coordonnées des entrées : pixels de l'image reçue (largeur et hauteur de l'en-tête vidéo) ;
 /// l'agent les rapporte à l'écran affiché.
+///
+/// Écran tactile (Android, ADR 0020) : le toucher, l'appui long et le glisser passent par les
+/// événements pointeur ordinaires (`pointer_button` bouton gauche enfoncé, `pointer_move`,
+/// `pointer_button` relâché) ; l'agent en fait des gestes. Seules les actions sans équivalent
+/// (retour, accueil…) et la saisie de texte ont leurs messages. Un agent antérieur à ces messages
+/// les ignore.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum DesktopControl {
@@ -446,6 +473,22 @@ pub enum DesktopControl {
     Ping {
         seq: u32,
     },
+    /// Action système d'un téléphone (retour, accueil, applications récentes, notifications).
+    MobileAction {
+        action: MobileAction,
+        input_seq: u32,
+    },
+    /// Texte à insérer dans le champ actif du poste ([`MAX_TYPED_TEXT_BYTES`] au plus) : le
+    /// clavier d'un téléphone n'a pas de codes de touches physiques à rejouer.
+    TypeText {
+        text: String,
+        input_seq: u32,
+    },
+    /// Message du technicien affiché à l'utilisateur du poste ([`MAX_OPERATOR_MESSAGE_BYTES`] au
+    /// plus), par exemple dans la bulle de l'agent Android.
+    OperatorMessage {
+        text: String,
+    },
 
     // ---------------------------------------------------------------- les deux sens
     /// Texte du presse-papiers (navigateur → poste, ou copie faite sur le poste).
@@ -484,6 +527,11 @@ pub enum DesktopControl {
     Consent {
         state: ConsentState,
     },
+    /// L'utilisateur a mis le contrôle en pause (`true`) ou l'a repris (`false`) depuis la bulle
+    /// de l'agent : pendant la pause, l'agent n'applique aucune entrée et le navigateur l'indique.
+    ControlPaused {
+        paused: bool,
+    },
 }
 
 /// Numérotation que porte un message du navigateur.
@@ -503,7 +551,9 @@ impl DesktopControl {
             Self::Key { input_seq, .. }
             | Self::PointerMove { input_seq, .. }
             | Self::PointerButton { input_seq, .. }
-            | Self::Wheel { input_seq, .. } => Some((Numbered::Input, input_seq)),
+            | Self::Wheel { input_seq, .. }
+            | Self::MobileAction { input_seq, .. }
+            | Self::TypeText { input_seq, .. } => Some((Numbered::Input, input_seq)),
             Self::Ping { seq } => Some((Numbered::Ping, seq)),
             _ => None,
         }
@@ -534,14 +584,18 @@ impl DesktopControl {
             | Self::SecureAttention
             | Self::Quality { .. }
             | Self::RequestKeyframe
-            | Self::Ping { .. } => role == LegRole::Viewer,
+            | Self::Ping { .. }
+            | Self::MobileAction { .. }
+            | Self::TypeText { .. }
+            | Self::OperatorMessage { .. } => role == LegRole::Viewer,
             Self::Clipboard { .. } => true,
             Self::Screens { .. }
             | Self::Encoder { .. }
             | Self::DesktopChanged { .. }
             | Self::Stats { .. }
             | Self::Pong { .. }
-            | Self::Consent { .. } => role == LegRole::Agent,
+            | Self::Consent { .. }
+            | Self::ControlPaused { .. } => role == LegRole::Agent,
         }
     }
 
@@ -558,6 +612,14 @@ impl DesktopControl {
             }
             Self::Clipboard { text } if text.len() > MAX_CLIPBOARD_BYTES => {
                 return Err(DesktopControlError::OutOfBounds("presse-papiers"));
+            }
+            Self::TypeText { text, .. } if !(1..=MAX_TYPED_TEXT_BYTES).contains(&text.len()) => {
+                return Err(DesktopControlError::OutOfBounds("texte saisi"));
+            }
+            Self::OperatorMessage { text }
+                if text.trim().is_empty() || text.len() > MAX_OPERATOR_MESSAGE_BYTES =>
+            {
+                return Err(DesktopControlError::OutOfBounds("message du technicien"));
             }
             Self::Quality { max_kbps, max_fps } => {
                 if !(MIN_BITRATE_KBPS..=MAX_BITRATE_KBPS).contains(max_kbps) {
@@ -1090,6 +1152,170 @@ mod tests {
             DesktopControl::SelectScreen { screen: Some(0) },
             DesktopControl::Clipboard {
                 text: "x".repeat(MAX_CLIPBOARD_BYTES),
+            },
+        ];
+        for control in accepted {
+            assert_eq!(control.validate(), Ok(()), "{control:?}");
+        }
+    }
+
+    #[test]
+    fn les_controles_mobiles_font_l_aller_retour_en_json() {
+        let cases = [
+            (
+                DesktopControl::MobileAction {
+                    action: MobileAction::Back,
+                    input_seq: 3,
+                },
+                serde_json::json!({"type": "mobile_action", "action": "back", "input_seq": 3}),
+            ),
+            (
+                DesktopControl::MobileAction {
+                    action: MobileAction::Notifications,
+                    input_seq: 4,
+                },
+                serde_json::json!({
+                    "type": "mobile_action", "action": "notifications", "input_seq": 4
+                }),
+            ),
+            (
+                DesktopControl::TypeText {
+                    text: "Bonjour é".into(),
+                    input_seq: 5,
+                },
+                serde_json::json!({"type": "type_text", "text": "Bonjour é", "input_seq": 5}),
+            ),
+            (
+                DesktopControl::OperatorMessage {
+                    text: "Je prends la main".into(),
+                },
+                serde_json::json!({"type": "operator_message", "text": "Je prends la main"}),
+            ),
+            (
+                DesktopControl::ControlPaused { paused: true },
+                serde_json::json!({"type": "control_paused", "paused": true}),
+            ),
+        ];
+        for (control, json) in cases {
+            assert_eq!(serde_json::to_value(&control).expect("json"), json);
+            assert_eq!(
+                serde_json::from_value::<DesktopControl>(json).expect("lecture"),
+                control
+            );
+        }
+        for (action, name) in [
+            (MobileAction::Back, "back"),
+            (MobileAction::Home, "home"),
+            (MobileAction::Recents, "recents"),
+            (MobileAction::Notifications, "notifications"),
+        ] {
+            assert_eq!(serde_json::to_value(action).expect("json"), name);
+        }
+        // Action inconnue (agent ou navigateur plus récent) : message illisible, refusé.
+        assert_eq!(
+            DesktopControl::parse_from(
+                br#"{"type":"mobile_action","action":"power","input_seq":1}"#,
+                LegRole::Viewer
+            ),
+            Err(DesktopControlError::Unreadable)
+        );
+    }
+
+    #[test]
+    fn les_controles_mobiles_viennent_de_la_bonne_jambe() {
+        for control in [
+            DesktopControl::MobileAction {
+                action: MobileAction::Home,
+                input_seq: 1,
+            },
+            DesktopControl::TypeText {
+                text: "a".into(),
+                input_seq: 2,
+            },
+            DesktopControl::OperatorMessage {
+                text: "Bonjour".into(),
+            },
+        ] {
+            let json = control.to_json().expect("json");
+            assert_eq!(
+                DesktopControl::parse_from(&json, LegRole::Viewer),
+                Ok(control)
+            );
+            assert_eq!(
+                DesktopControl::parse_from(&json, LegRole::Agent),
+                Err(DesktopControlError::WrongLeg)
+            );
+        }
+        let paused = DesktopControl::ControlPaused { paused: false };
+        let json = paused.to_json().expect("json");
+        assert_eq!(
+            DesktopControl::parse_from(&json, LegRole::Agent),
+            Ok(paused)
+        );
+        assert_eq!(
+            DesktopControl::parse_from(&json, LegRole::Viewer),
+            Err(DesktopControlError::WrongLeg)
+        );
+    }
+
+    #[test]
+    fn les_entrees_mobiles_sont_numerotees_le_message_du_technicien_non() {
+        let mut action = DesktopControl::MobileAction {
+            action: MobileAction::Recents,
+            input_seq: 7,
+        };
+        let Some((Numbered::Input, seq)) = action.seq_mut() else {
+            panic!("entrée numérotée attendue");
+        };
+        *seq = 70;
+        assert_eq!(
+            action,
+            DesktopControl::MobileAction {
+                action: MobileAction::Recents,
+                input_seq: 70,
+            }
+        );
+        let mut text = DesktopControl::TypeText {
+            text: "x".into(),
+            input_seq: 8,
+        };
+        assert!(matches!(text.seq_mut(), Some((Numbered::Input, 8))));
+        let mut message = DesktopControl::OperatorMessage { text: "x".into() };
+        assert!(message.seq_mut().is_none());
+        let mut paused = DesktopControl::ControlPaused { paused: true };
+        assert!(paused.seq_mut().is_none());
+    }
+
+    #[test]
+    fn le_texte_saisi_et_le_message_du_technicien_sont_bornes() {
+        let refused = [
+            DesktopControl::TypeText {
+                text: String::new(),
+                input_seq: 1,
+            },
+            DesktopControl::TypeText {
+                text: "x".repeat(MAX_TYPED_TEXT_BYTES + 1),
+                input_seq: 1,
+            },
+            DesktopControl::OperatorMessage { text: "  ".into() },
+            DesktopControl::OperatorMessage {
+                text: "x".repeat(MAX_OPERATOR_MESSAGE_BYTES + 1),
+            },
+            // La borne est en octets : 251 « é » font 502 octets.
+            DesktopControl::OperatorMessage {
+                text: "é".repeat(251),
+            },
+        ];
+        for control in refused {
+            assert!(control.validate().is_err(), "{control:?}");
+        }
+        let accepted = [
+            DesktopControl::TypeText {
+                text: "x".repeat(MAX_TYPED_TEXT_BYTES),
+                input_seq: 1,
+            },
+            DesktopControl::OperatorMessage {
+                text: "x".repeat(MAX_OPERATOR_MESSAGE_BYTES),
             },
         ];
         for control in accepted {
