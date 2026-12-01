@@ -2310,6 +2310,9 @@ fn le_motif_d_un_refus_porte_la_cause_d_un_affichage_indisponible_sans_son_detai
             "screen_recording_denied",
         ),
         (DisplayFailure::AccessibilityDenied, "accessibility_denied"),
+        (DisplayFailure::CompositorRefused, "compositor_refused"),
+        (DisplayFailure::PipewireUnavailable, "pipewire_unavailable"),
+        (DisplayFailure::SessionLocked, "session_locked"),
         (DisplayFailure::Other, "other"),
     ] {
         let reason = refused(ChannelRefusal::DisplayUnavailable {

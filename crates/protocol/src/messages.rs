@@ -128,14 +128,16 @@ pub enum ChannelRefusal {
     ConsentDenied,
     ConsentTimeout,
     NoInteractiveSession,
-    /// Bureau distant demandé sur une session Wayland : non pris en charge, session X11 requise
-    /// (agent Linux, `docs/adr/0009-wayland-agent-linux.md`).
+    /// Bureau distant demandé sur une session Wayland d'un compositeur non pris en charge (agent
+    /// Linux) : seuls GNOME (Mutter) et KDE Plasma (KWin) le sont
+    /// (`docs/adr/0025-bureau-distant-wayland.md`) ; ailleurs, une session X11 est requise.
+    /// Un agent 0.3 refuse ainsi toute session Wayland (ADR 0009, remplacé).
     WaylandSession,
     Unsupported,
-    /// L'assistant de bureau n'a pas pu ouvrir l'affichage de la session (agent Linux, X11) :
-    /// `DISPLAY` absent ou injoignable, autorisation X refusée, format d'image non pris en charge,
-    /// assistant sorti sans compte rendu. `detail` : explication lisible, sans secret (jamais le
-    /// cookie X).
+    /// L'assistant de bureau n'a pas pu ouvrir l'affichage de la session (agent Linux, X11 ou
+    /// Wayland ; agent macOS) : `DISPLAY` absent ou injoignable, autorisation X refusée, format
+    /// d'image non pris en charge, compositeur Wayland qui refuse, PipeWire absent, session verrouillée, assistant sorti
+    /// sans compte rendu. `detail` : explication lisible, sans secret (jamais le cookie X).
     DisplayUnavailable {
         cause: DisplayFailure,
         detail: String,
@@ -169,6 +171,16 @@ pub enum DisplayFailure {
     /// macOS : l'autorisation TCC « Accessibilité » (clavier et souris) n'est pas accordée au
     /// binaire de l'agent.
     AccessibilityDenied,
+    /// Linux, Wayland : le compositeur (Mutter, KWin) a refusé d'ouvrir la capture ou l'injection,
+    /// ou ne répond pas sur le bus de session (KDE : autorisation de l'agent absente, paquet
+    /// incomplet ; `docs/adr/0025-bureau-distant-wayland.md`).
+    CompositorRefused,
+    /// Linux, Wayland : l'image de l'écran arrive par PipeWire, absent du poste (bibliothèque
+    /// `libpipewire-0.3`) ou injoignable dans la session.
+    PipewireUnavailable,
+    /// Linux, Wayland (GNOME) : la session est verrouillée ; GNOME interdit tout partage d'écran
+    /// tant qu'elle l'est. L'agent ne la déverrouille pas.
+    SessionLocked,
     /// Autre cause ; aussi toute cause inconnue de cette version.
     #[serde(other)]
     Other,
@@ -351,7 +363,7 @@ mod tests {
     }
 
     #[test]
-    fn les_autorisations_macos_manquantes_ont_leur_cause() {
+    fn les_causes_propres_a_macos_et_a_wayland_ont_leur_libelle() {
         for (cause, label) in [
             (
                 DisplayFailure::ScreenRecordingDenied,
@@ -359,6 +371,9 @@ mod tests {
             ),
             (DisplayFailure::AccessibilityDenied, "accessibility_denied"),
             (DisplayFailure::HelperLaunchFailed, "helper_launch_failed"),
+            (DisplayFailure::CompositorRefused, "compositor_refused"),
+            (DisplayFailure::PipewireUnavailable, "pipewire_unavailable"),
+            (DisplayFailure::SessionLocked, "session_locked"),
         ] {
             let refusal = ChannelRefusal::DisplayUnavailable {
                 cause,
