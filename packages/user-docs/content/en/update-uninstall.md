@@ -44,6 +44,14 @@ On Windows, the running agent file is only deleted at the next restart: the comm
 
 The kept identity is tied to the original server: another server rejects it. Uninstall with `--purge`, then install with a token from the new server.
 
+## Android phones
+
+**Update.** The campaign is started the same way, in **Packages › Agent updates**, once the new Android version is published. The phone downloads the app, checks the file and its signer, then Android asks the user to confirm the installation: either the system dialog opens, or an “Update … ready” notification appears (“Tap to install it”). Without confirmation, nothing is installed; if the user declines, the console shows that the update was refused. Once the app is replaced, it restarts on its own and reconnecting with the new version completes the update.
+
+The **App updates** permission must be granted in the app: see [Install on Android](./android.md#step-5-grant-the-permissions).
+
+**Uninstall.** In the app, open **Settings**, then **Disconnect this device** and confirm: the phone can no longer be reached from the console, and a new enrollment QR code will be needed to connect it again. Then uninstall the app like any other: **Settings › Apps › myIT Agent › Uninstall**.
+
 ## Remove the device from the console
 
 Uninstalling the agent does not remove the device from the console: it stays there, offline. To remove it, open the device in **Devices**, then the **Delete device** menu. Its inventory is erased; its history (executions, deployments, audit log) remains available.

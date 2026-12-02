@@ -118,7 +118,7 @@ describe('présentation de l’aide (maquette « Aide »)', () => {
   it('chaque rubrique a au moins une page ; le dépannage est repliable', () => {
     for (const group of USER_DOC_GROUPS) expect(USER_DOC_PAGES.some((slug) => USER_DOC_META[slug].group === group), group).toBe(true)
     expect(USER_DOC_META.troubleshooting.layout).toBe('faq')
-    for (const os of ['windows', 'linux', 'macos'] as const) expect(USER_DOC_META[INSTALL_GUIDES[os]].group).toBe('install')
+    for (const os of ['windows', 'linux', 'macos', 'android'] as const) expect(USER_DOC_META[INSTALL_GUIDES[os]].group).toBe('install')
   })
 
   it('sections : ancres gardées, numéro d’étape extrait, sommaire retiré de l’introduction', () => {

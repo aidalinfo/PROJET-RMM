@@ -81,3 +81,25 @@ La console affiche la cause du refus :
 - **La session GNOME est verrouillée** (`session_locked`) : GNOME interdit tout partage de l’écran tant que la session est verrouillée. L’utilisateur doit la déverrouiller ; l’agent ne le fait pas à sa place.
 - **Le bureau Wayland a refusé l’accès** (`compositor_refused`) : sous KDE Plasma 5.27 à 6.7, l’agent est autorisé par le fichier `/usr/share/applications/rmm-agent-desktop.desktop` du paquet `rmm-agent`, pris en compte par la session quelques secondes après l’installation. Si le refus persiste juste après la première installation, l’utilisateur ferme puis rouvre sa session. Vérifiez que ce fichier existe ; le journal de l’agent (`journalctl -u rmm-agent`) donne le détail.
 - **PipeWire est absent ou injoignable** (`pipewire_unavailable`) : sous Wayland, l’image de l’écran passe par PipeWire, normalement installé avec GNOME et KDE Plasma (paquets `pipewire` et `libpipewire-0.3`). Vérifiez que le service tourne dans la session de l’utilisateur : `systemctl --user status pipewire` (sous le compte de l’utilisateur).
+
+## La page de téléchargement Android ne s’ouvre pas
+
+- **« Cette page n’existe pas ou n’est plus active »** : la page a été désactivée, ou son lien a été régénéré. Vérifiez le réglage dans **Paramètres › Politiques de sécurité** et envoyez le lien actuel.
+- **« Trop d’essais »** : 10 mots de passe faux en 15 minutes bloquent la page un quart d’heure. Attendez, puis donnez de nouveau le mot de passe à l’utilisateur.
+- **« Aucune version de l’application n’est disponible »** : aucune version Android n’est publiée sur le serveur. Demandez à l’administrateur de l’instance de la publier.
+
+## Android bloque l’installation ou l’accessibilité
+
+L’application s’installe hors du Play Store : Android demande d’autoriser la source du fichier, Play Protect peut afficher un avertissement, et le service d’accessibilité reste grisé (« Paramètre restreint ») tant que l’utilisateur n’a pas choisi **⋮ › Autoriser les paramètres restreints** sur la fiche de l’application. Voir [Installer sur Android](./android.md#etape-3-autoriser-les-parametres-restreints).
+
+## Le téléphone Android reste hors ligne
+
+- **Le jeton est refusé** : voir [Le jeton est refusé](#le-jeton-est-refuse). Créez un nouveau jeton et scannez le nouveau QR code d’enrôlement.
+- **L’application affiche « Hors ligne, nouvelle tentative bientôt »** : le téléphone n’atteint pas le serveur. Vérifiez le Wi-Fi ou les données mobiles.
+- **Le téléphone décroche écran éteint** : accordez l’autorisation **Fonctionnement en arrière-plan** dans l’application (voir [Installer sur Android](./android.md#etape-5-accorder-les-autorisations)).
+
+## Prendre la main échoue sur un téléphone Android
+
+- **L’utilisateur a refusé, ou n’a pas répondu** : la console l’indique. La demande est refusée d’office au bout de 30 secondes : l’utilisateur doit être devant le téléphone et accepter, à chaque session.
+- **Le technicien voit l’écran mais ne peut pas agir** : l’utilisateur a choisi **Voir seulement**, a mis le contrôle en pause, ou le service d’accessibilité est désactivé (la demande l’annonce alors : « Contrôle impossible »). Activez-le dans l’écran des autorisations de l’application.
+- **La session s’arrête aussitôt** : l’utilisateur a refusé le dialogue de partage d’écran d’Android, ou Android a arrêté le partage. Relancez et faites choisir **Tout l’écran**, puis **Démarrer**.

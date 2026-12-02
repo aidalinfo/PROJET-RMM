@@ -17,6 +17,7 @@ Pour installer un agent, il faut pouvoir créer des jetons d’enrôlement : rô
 - **Windows** : Windows 10 et 11, Windows Server, en x64 ; Windows 11 en ARM64. Voir [Installer sur Windows](./windows.md).
 - **Linux** : Debian 12 et 13, Ubuntu 24.04 et 26.04 (paquet `.deb`), Rocky Linux 9 et AlmaLinux 9 (paquet `.rpm`), en x86\_64 ou aarch64. Voir [Installer sur Linux](./linux.md).
 - **macOS** : les deux dernières versions majeures, sur Mac Apple Silicon ou Intel. Voir [Installer sur macOS](./macos.md).
+- **Android** : téléphones et tablettes sous Android 10 ou plus récent, en assistance accompagnée (prise en main avec l’accord de l’utilisateur). Voir [Installer sur Android](./android.md). iOS et iPadOS ne sont pas pris en charge.
 
 Sur un autre système ou une autre version, l’agent peut démarrer, mais rien n’y est testé ni garanti.
 

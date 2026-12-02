@@ -44,6 +44,14 @@ Sous Windows, le fichier de l’agent en cours d’exécution n’est supprimé 
 
 L’identité gardée est liée au serveur d’origine : un autre serveur la refuse. Désinstallez avec `--purge`, puis installez avec un jeton du nouveau serveur.
 
+## Téléphones Android
+
+**Mise à jour.** La campagne se lance de la même façon, dans **Paquets › Mises à jour de l’agent**, une fois la nouvelle version Android publiée. Le téléphone télécharge l’application, vérifie le fichier et son signataire, puis Android demande à l’utilisateur de confirmer l’installation : soit le dialogue du système s’ouvre, soit une notification « Mise à jour … prête » s’affiche (« Touchez pour l’installer »). Sans confirmation, rien n’est installé ; si l’utilisateur refuse, la console indique que la mise à jour a été refusée. Une fois l’application remplacée, elle redémarre seule et la reconnexion avec la nouvelle version termine la mise à jour.
+
+L’autorisation **Mises à jour de l’application** doit être accordée dans l’application : voir [Installer sur Android](./android.md#etape-5-accorder-les-autorisations).
+
+**Désinstallation.** Dans l’application, ouvrez **Réglages**, puis **Délier cet appareil** et confirmez : le téléphone n’est plus joignable par la console, et il faudra un nouveau QR code d’enrôlement pour le relier. Désinstallez ensuite l’application comme toute autre : **Paramètres › Applications › myIT Agent › Désinstaller**.
+
 ## Retirer le poste de la console
 
 Désinstaller l’agent ne retire pas le poste de la console : il y reste, hors ligne. Pour le retirer, ouvrez l’appareil dans **Appareils**, puis le menu **Supprimer l’appareil**. Son inventaire est effacé ; son historique (exécutions, déploiements, journal d’audit) reste consultable.

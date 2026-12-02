@@ -17,6 +17,7 @@ To install an agent you must be able to create enrollment tokens: the **Owner**,
 - **Windows**: Windows 10 and 11, Windows Server, on x64; Windows 11 on ARM64. See [Install on Windows](./windows.md).
 - **Linux**: Debian 12 and 13, Ubuntu 24.04 and 26.04 (`.deb` package), Rocky Linux 9 and AlmaLinux 9 (`.rpm` package), on x86\_64 or aarch64. See [Install on Linux](./linux.md).
 - **macOS**: the two latest major versions, on Apple Silicon or Intel Macs. See [Install on macOS](./macos.md).
+- **Android**: phones and tablets running Android 10 or later, for attended support (remote control with the user’s consent). See [Install on Android](./android.md). iOS and iPadOS are not supported.
 
 On any other system or version the agent may start, but nothing is tested or guaranteed there.
 

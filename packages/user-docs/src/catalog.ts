@@ -4,16 +4,17 @@
 export const USER_DOC_LOCALES = ['fr', 'en'] as const
 export type UserDocLocale = (typeof USER_DOC_LOCALES)[number]
 
-export const USER_DOC_PAGES = ['getting-started', 'windows', 'linux', 'macos', 'update-uninstall', 'troubleshooting', 'ai-actions', 'terminal-sessions'] as const
+export const USER_DOC_PAGES = ['getting-started', 'windows', 'linux', 'macos', 'android', 'update-uninstall', 'troubleshooting', 'ai-actions', 'terminal-sessions'] as const
 export type UserDocSlug = (typeof USER_DOC_PAGES)[number]
 
 export const isUserDocSlug = (value: string): value is UserDocSlug => (USER_DOC_PAGES as readonly string[]).includes(value)
 
 /** Guide d'installation de chaque système (lien depuis « Ajouter un appareil »). */
-export const INSTALL_GUIDES: Record<'windows' | 'linux' | 'macos', UserDocSlug> = {
+export const INSTALL_GUIDES: Record<'windows' | 'linux' | 'macos' | 'android', UserDocSlug> = {
   windows: 'windows',
   linux: 'linux',
   macos: 'macos',
+  android: 'android',
 }
 
 export type UserDocGroup = 'start' | 'install' | 'manage'
@@ -29,6 +30,7 @@ export const USER_DOC_META: Record<UserDocSlug, { group: UserDocGroup; icon: str
   windows: { group: 'install', icon: 'desktop-windows', layout: 'steps', tags: ['.exe', 'PowerShell'] },
   linux: { group: 'install', icon: 'terminal', layout: 'steps', tags: ['.deb', '.rpm'] },
   macos: { group: 'install', icon: 'laptop-mac', layout: 'steps', tags: ['Terminal'] },
+  android: { group: 'install', icon: 'mobile-2', layout: 'steps', tags: ['.apk'] },
   'update-uninstall': { group: 'manage', icon: 'sync', layout: 'steps' },
   troubleshooting: { group: 'manage', icon: 'build', layout: 'faq' },
   'ai-actions': { group: 'manage', icon: 'hub', layout: 'steps' },

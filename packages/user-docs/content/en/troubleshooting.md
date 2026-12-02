@@ -81,3 +81,25 @@ The console shows the cause of the refusal:
 - **The GNOME session is locked** (`session_locked`): GNOME forbids any screen sharing while the session is locked. The user must unlock it; the agent does not do it for them.
 - **The Wayland desktop refused access** (`compositor_refused`): on KDE Plasma 5.27 to 6.7, the agent is authorized by the file `/usr/share/applications/rmm-agent-desktop.desktop` from the `rmm-agent` package, which the session picks up a few seconds after installation. If the refusal persists right after the first installation, the user logs out and back in. Check that the file exists; the agent log (`journalctl -u rmm-agent`) gives the details.
 - **PipeWire is missing or unreachable** (`pipewire_unavailable`): under Wayland, the screen image goes through PipeWire, normally installed with GNOME and KDE Plasma (packages `pipewire` and `libpipewire-0.3`). Check that it runs in the user’s session: `systemctl --user status pipewire` (as the user).
+
+## The Android download page does not open
+
+- **“This page does not exist or is no longer active”**: the page was disabled, or its link was regenerated. Check the setting in **Settings › Security policies** and send the current link.
+- **“Too many attempts”**: 10 wrong passwords within 15 minutes lock the page for a quarter of an hour. Wait, then give the password to the user again.
+- **“No version of the app is available yet”**: no Android version is published on the server. Ask the instance administrator to publish it.
+
+## Android blocks the installation or accessibility
+
+The app is installed outside the Play Store: Android asks to allow the file’s source, Play Protect may show a warning, and the accessibility service stays greyed out (“Restricted setting”) until the user chooses **⋮ › Allow restricted settings** on the app’s info page. See [Install on Android](./android.md#step-3-allow-restricted-settings).
+
+## The Android phone stays offline
+
+- **The token is rejected**: see [The token is rejected](#the-token-is-rejected). Create a new token and scan the new enrollment QR code.
+- **The app shows “Offline, retrying soon”**: the phone cannot reach the server. Check Wi-Fi or mobile data.
+- **The phone drops off with the screen off**: grant the **Background operation** permission in the app (see [Install on Android](./android.md#step-5-grant-the-permissions)).
+
+## Remote control fails on an Android phone
+
+- **The user declined, or did not answer**: the console says so. The request is declined automatically after 30 seconds: the user must be in front of the phone and accept, at every session.
+- **The technician sees the screen but cannot act**: the user chose **View only**, paused control, or the accessibility service is off (the request then says “Control unavailable”). Turn it on in the app’s permissions screen.
+- **The session stops right away**: the user declined Android’s screen sharing dialog, or Android stopped sharing. Try again and have the user choose **Entire screen**, then **Start**.
