@@ -61,9 +61,12 @@ Dans la console :
 > [!WARNING]
 > Le QR code d’enrôlement contient le jeton : il n’est affiché qu’une seule fois. Montrez-le au téléphone avant de fermer la fenêtre, et ne le diffusez pas.
 
-Sur le téléphone, scannez le QR code d’enrôlement avec l’**appareil photo** : le lien ouvre myIT Agent sur l’écran « Relier cet appareil », déjà rempli. Touchez **Relier**.
+Sur le téléphone, ouvrez myIT Agent : l’écran « Relier cet appareil » s’affiche. Touchez **Scanner le QR code**, autorisez l’accès à la caméra, puis cadrez le QR code d’enrôlement. Le lien lu remplit l’écran : vérifiez-le, puis touchez **Relier**. Rien n’est relié sans ce geste.
 
-Sans appareil photo, ou si le QR code ne peut pas être scanné :
+> [!NOTE]
+> Scannez ce QR code **depuis l’application**, pas avec l’appareil photo du téléphone : l’appareil photo ne sait pas ouvrir un lien d’enrôlement. Les images de la caméra restent sur le téléphone : elles ne sont ni enregistrées ni envoyées.
+
+Sans caméra, si vous refusez son accès, ou si le QR code ne peut pas être scanné :
 
 - **Coller** : collez le lien d’enrôlement (`rmm-enroll:v1?url=…&fp=…&token=…`) s’il vous a été transmis ;
 - **Saisie détaillée** : saisissez l’adresse du serveur (`wss://…`), l’empreinte du certificat (SHA-256) et le jeton d’enrôlement.

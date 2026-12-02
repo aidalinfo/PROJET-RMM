@@ -28,11 +28,17 @@ import android.widget.Toast;
  * Écran de l'utilisateur : enrôlement (lien du QR code ou saisie), autorisations (maquette 3a),
  * puis accueil de l'agent (3b).
  *
- * <p>Le QR code de la console contient un lien {@code rmm-enroll:v1?url=…&fp=…&token=…} : un lecteur
- * de QR code (appareil photo) ouvre l'application avec ce lien, qui pré-remplit le champ ; rien
- * n'est relié sans que l'utilisateur touche « Relier ». Le jeton n'est jamais journalisé.
+ * <p>Le QR code de la console contient un lien {@code rmm-enroll:v1?url=…&fp=…&token=…} : le bouton
+ * « Scanner le QR code » le lit avec la caméra ({@link ScanActivity}, ADR 0028), et un lien ouvert par
+ * intent (lecteur de QR code tiers) est accepté aussi ; dans les deux cas il pré-remplit le champ, et
+ * rien n'est relié sans que l'utilisateur touche « Relier ». Le jeton n'est jamais journalisé.
  */
 public class MainActivity extends Activity {
+    /** Demande de la permission de la caméra, au moment du scan. */
+    private static final int REQUEST_CAMERA = 1;
+    /** Retour de {@link ScanActivity}. */
+    private static final int REQUEST_SCAN = 2;
+
     private boolean showSetup;
     private boolean detailed;
     private String pendingLink;
@@ -99,6 +105,50 @@ public class MainActivity extends Activity {
         }
         pendingLink = data.toString();
         detailed = false;
+    }
+
+    /** Scan du QR code : la permission de la caméra n'est demandée qu'ici. */
+    private void startScan() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            startActivityForResult(new Intent(this, ScanActivity.class), REQUEST_SCAN);
+        } else {
+            requestPermissions(new String[] {Manifest.permission.CAMERA}, REQUEST_CAMERA);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQUEST_CAMERA) {
+            return;
+        }
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startActivityForResult(new Intent(this, ScanActivity.class), REQUEST_SCAN);
+        } else {
+            // Refus : on reste sur l'écran, le lien peut toujours être collé.
+            Toast.makeText(this, R.string.scan_denied, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Lien lu par {@link ScanActivity} : même chemin qu'un lien ouvert par intent. */
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_SCAN) {
+            return;
+        }
+        if (resultCode == ScanActivity.RESULT_UNAVAILABLE) {
+            Toast.makeText(this, R.string.scan_unavailable, Toast.LENGTH_LONG).show();
+            return;
+        }
+        String link = resultCode == RESULT_OK && data != null ? data.getStringExtra(ScanActivity.EXTRA_LINK) : null;
+        if (link == null || configured()) {
+            return;
+        }
+        pendingLink = link;
+        detailed = false;
+        enrollError = null;
+        render();
     }
 
     private SharedPreferences prefs() {
@@ -194,6 +244,11 @@ public class MainActivity extends Activity {
         String keptLink = pendingLink != null ? pendingLink : text(linkField);
         pendingLink = null;
         if (!detailed) {
+            if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+                TextView scan = Ui.pill(this, getString(R.string.enroll_scan), Ui.PRIMARY_SOFT, Ui.PRIMARY_TEXT, 0, 44);
+                scan.setOnClickListener(v -> startScan());
+                root.addView(scan, Ui.fill(this, 44));
+            }
             linkField = field(getString(R.string.enroll_link_hint), keptLink, false);
             linkField.setMinLines(3);
             linkField.setGravity(Gravity.TOP | Gravity.START);

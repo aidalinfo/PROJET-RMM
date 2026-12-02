@@ -66,7 +66,7 @@
     <string name="update_touch">Touchez pour l\'installer</string>
 
     <string name="enroll_title">Relier cet appareil</string>
-    <string name="enroll_subtitle">Scannez le QR code affiché par la console avec l\'appareil photo du téléphone, ou collez le lien d\'enrôlement.</string>
+    <string name="enroll_subtitle">Touchez « Scanner le QR code » et cadrez le QR code affiché par la console, ou collez le lien d\'enrôlement.</string>
     <string name="enroll_link_hint">rmm-enroll:v1?url=…&amp;fp=…&amp;token=…</string>
     <string name="enroll_paste">Coller</string>
     <string name="enroll_manual">Saisie détaillée</string>
@@ -77,6 +77,12 @@
     <string name="enroll_note">Le jeton ne sert qu\'une fois. Aucune prise en main ne se fait sans votre accord.</string>
     <string name="enroll_button">Relier</string>
     <string name="enroll_already">Cet appareil est déjà relié. Déliez-le d\'abord depuis les réglages.</string>
+    <string name="enroll_scan">Scanner le QR code</string>
+    <string name="scan_title">Scannez le QR code d\'enrôlement</string>
+    <string name="scan_hint">Cadrez le QR code affiché par la console. Les images restent sur l\'appareil : elles ne sont ni enregistrées ni envoyées.</string>
+    <string name="scan_rejected">Ce QR code n\'est pas un lien d\'enrôlement. Scannez celui de la fenêtre « Ajouter un téléphone Android » de la console.</string>
+    <string name="scan_denied">Sans accès à la caméra, copiez le lien d\'enrôlement puis touchez « Coller ».</string>
+    <string name="scan_unavailable">Caméra indisponible. Copiez le lien d\'enrôlement puis touchez « Coller ».</string>
 
     <string name="setup_title">Autorisations</string>
     <string name="setup_all_granted">Toutes les autorisations nécessaires sont accordées</string>

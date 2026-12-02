@@ -1141,7 +1141,7 @@
       },
       "enroll": {
         "title": "2. Enroll the phone",
-        "help": "In the app, choose “Scan QR code”: it reads the server address, its certificate fingerprint and the token, then connects.",
+        "help": "In the app, tap “Scan the QR code” and frame this one: the app reads the server address, its certificate fingerprint and the token, then tap “Connect”.",
         "fingerprint": "SHA-256 fingerprint of the server certificate (also shown by the app):"
       }
     }

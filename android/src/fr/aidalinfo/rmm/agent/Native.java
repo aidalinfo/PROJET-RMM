@@ -38,6 +38,13 @@ final class Native {
     /** {@code url} peut contenir le lien complet du QR code ({@code rmm-enroll:v1?…}). */
     static native String enroll(String filesDir, String url, String fingerprint, String token);
 
+    /**
+     * Cherche le lien d'enrôlement dans le plan Y d'une image de la caméra (tampon direct). Rend
+     * {@code ""} (aucun QR code), {@code link:<lien>} ou {@code error:<motif>} (QR code qui n'est pas
+     * un lien d'enrôlement). L'image n'est ni gardée ni envoyée.
+     */
+    static native String scanQr(ByteBuffer luma, int width, int height, int rowStride);
+
     static native boolean isConfigured(String filesDir);
 
     static native boolean isEnrolled(String filesDir);

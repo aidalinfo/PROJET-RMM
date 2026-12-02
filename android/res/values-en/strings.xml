@@ -66,7 +66,7 @@
     <string name="update_touch">Tap to install it</string>
 
     <string name="enroll_title">Connect this device</string>
-    <string name="enroll_subtitle">Scan the QR code shown by the console with the phone\'s camera, or paste the enrollment link.</string>
+    <string name="enroll_subtitle">Tap “Scan the QR code” and frame the QR code shown by the console, or paste the enrollment link.</string>
     <string name="enroll_link_hint">rmm-enroll:v1?url=…&amp;fp=…&amp;token=…</string>
     <string name="enroll_paste">Paste</string>
     <string name="enroll_manual">Enter details</string>
@@ -77,6 +77,12 @@
     <string name="enroll_note">The token can be used only once. No remote session happens without your consent.</string>
     <string name="enroll_button">Connect</string>
     <string name="enroll_already">This device is already connected. Disconnect it first from the settings.</string>
+    <string name="enroll_scan">Scan the QR code</string>
+    <string name="scan_title">Scan the enrollment QR code</string>
+    <string name="scan_hint">Frame the QR code shown by the console. Images stay on the device: they are neither saved nor sent.</string>
+    <string name="scan_rejected">This QR code is not an enrollment link. Scan the one in the console\'s “Add an Android phone” window.</string>
+    <string name="scan_denied">Without camera access, copy the enrollment link, then tap “Paste”.</string>
+    <string name="scan_unavailable">Camera unavailable. Copy the enrollment link, then tap “Paste”.</string>
 
     <string name="setup_title">Permissions</string>
     <string name="setup_all_granted">All required permissions are granted</string>

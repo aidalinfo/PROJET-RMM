@@ -255,7 +255,7 @@ Rien de cela ne remplace l'essai sur téléphones réels (points 1 à 5).
   cargo-ndk ; archives vérifiées par SHA-256), workflow `agent-android.yml` à la demande. Secrets
   `RMM_ANDROID_SIGNING_KEYSTORE` et `RMM_ANDROID_SIGNING_PASSWORD` ; sans eux, APK de débogage à clé
   jetable, nommé `-debug-NON-PUBLIABLE`, `publishable: false`. Doc : `docs/exploitation/agent-android.md`.
-- **Reste ouvert** : lecture du QR par la caméra de l'application (un lecteur de QR ouvre le lien),
+- **Reste ouvert** : ~~lecture du QR par la caméra de l'application~~ (livrée, ADR 0028),
   publication de l'APK par le serveur (après le test réel), test réel Pixel et Samsung. La demande
   d'aide est livrée (section suivante).
 

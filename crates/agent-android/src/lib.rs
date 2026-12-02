@@ -7,6 +7,7 @@
 //! la liaison, et Android impose l'accord de l'utilisateur à chaque prise en main.
 //!
 //! - [`enroll`] : lien du QR code d'enrôlement (`rmm-enroll:v1?…`) et saisie manuelle ;
+//! - [`qr`] : lecture de ce QR code dans les images de la caméra (scan dans l'application) ;
 //! - [`session`] : machine à états de la prise en main (demande, accord, vue seule, pause) ;
 //! - [`gesture`] : entrées du technicien → gestes du service d'accessibilité ;
 //! - [`capture`] : images de `MediaProjection` → chaîne de capture de `rmm-desktop` ;
@@ -30,6 +31,7 @@ pub mod help;
 pub mod host;
 pub mod logcat;
 pub mod platform;
+pub mod qr;
 pub mod runtime;
 pub mod session;
 pub mod update;

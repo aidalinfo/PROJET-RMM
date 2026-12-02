@@ -1141,7 +1141,7 @@
       },
       "enroll": {
         "title": "2. Enrôler le téléphone",
-        "help": "Dans l’application, choisissez « Scanner le QR code » : elle lit l’adresse du serveur, l’empreinte de son certificat et le jeton, puis se connecte.",
+        "help": "Dans l’application, touchez « Scanner le QR code » et cadrez celui-ci : l’application lit l’adresse du serveur, l’empreinte de son certificat et le jeton, puis touchez « Relier ».",
         "fingerprint": "Empreinte SHA-256 du certificat du serveur (affichée aussi par l’application) :"
       }
     }

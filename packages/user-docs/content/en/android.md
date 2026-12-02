@@ -61,9 +61,12 @@ In the console:
 > [!WARNING]
 > The enrollment QR code contains the token: it is shown only once. Show it to the phone before closing the window, and do not share it.
 
-On the phone, scan the enrollment QR code with the **camera**: the link opens myIT Agent on the “Connect this device” screen, already filled in. Tap **Connect**.
+On the phone, open myIT Agent: the “Connect this device” screen appears. Tap **Scan the QR code**, allow camera access, then frame the enrollment QR code. The link it reads fills in the screen: check it, then tap **Connect**. Nothing is connected without this tap.
 
-Without a camera, or if the QR code cannot be scanned:
+> [!NOTE]
+> Scan this QR code **from the app**, not with the phone’s camera app: the camera app cannot open an enrollment link. Camera images stay on the phone: they are neither saved nor sent.
+
+Without a camera, if you refuse camera access, or if the QR code cannot be scanned:
 
 - **Paste**: paste the enrollment link (`rmm-enroll:v1?url=…&fp=…&token=…`) if it was sent to you;
 - **Enter details**: enter the server address (`wss://…`), the certificate fingerprint (SHA-256) and the enrollment token.

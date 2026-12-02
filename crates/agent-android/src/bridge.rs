@@ -376,6 +376,43 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_pushFrame<'local>(
     }
 }
 
+/// `static native String scanQr(ByteBuffer luma, int width, int height, int rowStride)` : cherche le
+/// lien d'enrôlement dans le plan Y d'une image de la caméra (tampon **direct**). Rend `""` (aucun
+/// QR code), `link:<lien>` ou `error:<motif>` ([`crate::qr::answer`]). Indépendant de l'agent :
+/// l'image n'est ni gardée ni envoyée.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_scanQr<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    buffer: JByteBuffer<'local>,
+    width: jint,
+    height: jint,
+    row_stride: jint,
+) -> jstring {
+    let (Ok(width), Ok(height), Ok(row_stride)) = (
+        usize::try_from(width),
+        usize::try_from(height),
+        usize::try_from(row_stride),
+    ) else {
+        return to_java(&mut env, "");
+    };
+    let (address, capacity) = match (
+        env.get_direct_buffer_address(&buffer),
+        env.get_direct_buffer_capacity(&buffer),
+    ) {
+        (Ok(address), Ok(capacity)) if !address.is_null() => (address, capacity),
+        _ => {
+            tracing::debug!("image de la caméra ignorée : tampon non direct");
+            return to_java(&mut env, "");
+        }
+    };
+    // SAFETY : tampon direct de `capacity` octets, vivant pendant cet appel (le plan de l'`Image`
+    // n'est fermé par Java qu'au retour) ; lu seulement.
+    let luma = unsafe { std::slice::from_raw_parts(address.cast_const(), capacity) };
+    let answer = crate::qr::answer(crate::qr::scan_luma(luma, width, height, row_stride));
+    to_java(&mut env, &answer)
+}
+
 /// `static native void setPaused(boolean paused)` : pause ou reprise du contrôle (bulle).
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_setPaused<'local>(
