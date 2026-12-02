@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Installer l'agent sur un poste (ADR 0015), affiché après la création d'un jeton d'enrôlement : choix
-// du système → téléchargement de la dernière version publiée pour ce système (empreinte SHA-256
+// Installer l'agent sur un poste (ADR 0015), affiché après la création d'un jeton d'enrôlement : système
+// choisi dans la fenêtre (liste « Système du poste », qui propose aussi Android) → téléchargement de la dernière version publiée pour ce système (empreinte SHA-256
 // affichée et vérifiée dans le navigateur avant l'enregistrement) et commande d'installation propre
 // au système. Le jeton n'est jamais dans la commande : elle le lit au clavier (utils/install-command.ts).
 // Le guide pas à pas du système (aide, ADR 0016) s'ouvre dans un nouvel onglet : la boîte, qui montre le
@@ -13,14 +13,13 @@ import { buildTargetInstallCommand, buildVerifyCommand, INSTALL_TARGETS, type In
 import { formatBytes } from '~/utils/parc-format'
 import { userDocPath } from '~/utils/user-docs'
 
-const props = defineProps<{ install: InstallInfo }>()
+const props = defineProps<{ install: InstallInfo; targetKey: string }>()
 
 const { t, locale } = useI18n()
 const api = useRmmClient()
 const downloader = useReleaseDownloader()
 
-const targetKey = ref<string>(INSTALL_TARGETS[0]!.key)
-const target = computed(() => INSTALL_TARGETS.find((x) => x.key === targetKey.value) ?? INSTALL_TARGETS[0]!)
+const target = computed(() => INSTALL_TARGETS.find((x) => x.key === props.targetKey) ?? INSTALL_TARGETS[0]!)
 
 const releases = ref<PublishedFile[]>([])
 const releasesState = ref<'pending' | 'success' | 'error'>('pending')
@@ -42,7 +41,7 @@ const verify = computed(() => (release.value ? buildVerifyCommand(target.value.o
 const downloading = ref(false)
 const downloadError = ref<string | null>(null)
 const copied = ref<'command' | 'verify' | null>(null)
-watch(targetKey, () => {
+watch(() => props.targetKey, () => {
   downloadError.value = null
   copied.value = null
 })
@@ -79,13 +78,6 @@ async function copy(kind: 'command' | 'verify') {
 
 <template>
   <div class="flex flex-col gap-3" data-test="agent-install">
-    <label class="flex flex-col gap-1.5">
-      <span class="rmm-label">{{ $t('enrollment.install.system') }}</span>
-      <select v-model="targetKey" class="rmm-input cursor-pointer" data-test="install-target">
-        <option v-for="x in INSTALL_TARGETS" :key="x.key" :value="x.key">{{ $t(`enrollment.install.targets.${x.key}`) }}</option>
-      </select>
-    </label>
-
     <div v-if="release" class="flex flex-col gap-2 px-3.5 py-3 rounded-(--radius-sm) bg-(--surface-2) text-[13px]" data-test="install-release">
       <div class="flex items-center gap-3">
         <div class="flex-1 min-w-0">

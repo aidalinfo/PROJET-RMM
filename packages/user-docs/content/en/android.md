@@ -54,7 +54,7 @@ The app’s permissions screen guides you to that page: tap the message “Andro
 
 In the console:
 
-1. Open **Devices › Enrollment tokens**, then **Add an Android phone**.
+1. Open **Devices › Enrollment tokens**, then **Add an Android phone**. You can also start from **Add a device** (device list or enrollment tokens) and choose **Android (phone, tablet)** in the **Device operating system** list once the token is created: the window then shows the same QR codes.
 2. Choose the destination group, the validity period and the number of uses, then create the token.
 3. The window shows two QR codes: **1. Download the app** and **2. Enroll the phone**, with the SHA-256 fingerprint of the server certificate.
 

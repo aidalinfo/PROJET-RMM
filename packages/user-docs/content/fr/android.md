@@ -54,7 +54,7 @@ L’écran des autorisations de l’application guide jusqu’à cette fiche : t
 
 Dans la console :
 
-1. Ouvrez **Appareils › Jetons d’enrôlement**, puis **Ajouter un téléphone Android**.
+1. Ouvrez **Appareils › Jetons d’enrôlement**, puis **Ajouter un téléphone Android**. Vous pouvez aussi partir de **Ajouter un appareil** (liste du parc ou jetons d’enrôlement) et choisir **Android (téléphone, tablette)** dans la liste **Système du poste**, une fois le jeton créé : la fenêtre affiche alors les mêmes QR codes.
 2. Choisissez le groupe de destination, la durée de validité et le nombre d’usages, puis créez le jeton.
 3. La fenêtre affiche deux QR codes : **1. Télécharger l’application** et **2. Enrôler le téléphone**, avec l’empreinte SHA-256 du certificat du serveur.
 

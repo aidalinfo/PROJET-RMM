@@ -1090,7 +1090,8 @@
         "rhel-x86_64": "Rocky, AlmaLinux, Fedora (x86_64, .rpm)",
         "rhel-aarch64": "Rocky, AlmaLinux, Fedora (aarch64, .rpm)",
         "macos-arm64": "macOS, Apple Silicon",
-        "macos-x64": "macOS, Intel"
+        "macos-x64": "macOS, Intel",
+        "android": "Android (phone, tablet)"
       },
       "download": {
         "action": "Download",

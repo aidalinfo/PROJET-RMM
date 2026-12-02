@@ -158,6 +158,41 @@ describe('Ajouter un téléphone Android (lot 13)', () => {
     expect(document.body.querySelector('[data-test="android-enroll-qr"]')).toBeNull()
     expect(text('android-enroll-missing')).toContain('RMM_AGENT_PUBLIC_URL')
   })
+
+  it('« Ajouter un appareil » : Android est un système de la liste, avec le même jeton', async () => {
+    const fake = androidApi({ agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: PIN }, [...RELEASES, APK])
+    h.client = fake.client
+    const w = await mount(EnrollmentCreateModal, { props: { open: false } })
+    await createToken(w)
+    await waitFor(() => text('install-file') === 'rmm-agent.exe')
+    const options = [...document.body.querySelectorAll<HTMLOptionElement>('[data-test="install-target"] option')]
+    expect(options.map((o) => o.value)).toEqual(['windows-x64', 'windows-arm64', 'debian-amd64', 'debian-arm64', 'rhel-x86_64', 'rhel-aarch64', 'macos-arm64', 'macos-x64', 'android'])
+    expect(options.at(-1)?.textContent).toBe('Android (téléphone, tablette)')
+
+    chooseSystem('android')
+    await waitFor(() => !!document.body.querySelector('[data-test="android-enroll-qr"] svg'))
+    expect(document.body.querySelector('[data-test="android-enroll"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-test="agent-install"]')).toBeNull()
+    expect(document.body.querySelector('[data-test="install-command"]')).toBeNull()
+    expect(document.body.textContent).toContain('Ajouter un téléphone Android')
+    // Un seul jeton, celui déjà créé : le secret affiché ne change pas.
+    expect(fake.callsTo('POST', '/enrollment-tokens')).toHaveLength(1)
+    expect(text('secret')).toBe(SECRET)
+
+    // Retour à un poste : la commande d'installation revient, inchangée.
+    chooseSystem('debian-amd64')
+    await waitFor(() => text('install-file') === 'rmm-agent_0.2.0-1_amd64.deb')
+    expect(document.body.querySelector('[data-test="android-enroll"]')).toBeNull()
+    expect(text('install-command')).toMatch(/^sudo apt-get install -y /)
+  })
+
+  it('« Ajouter un téléphone Android » : la liste est déjà sur Android', async () => {
+    h.client = androidApi({ agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: PIN }, [...RELEASES, APK]).client
+    const w = await mount(EnrollmentCreateModal, { props: { open: false, android: true } })
+    await createToken(w)
+    expect(document.body.querySelector<HTMLSelectElement>('[data-test="install-target"]')?.value).toBe('android')
+    expect(document.body.querySelector('[data-test="android-enroll"]')).not.toBeNull()
+  })
 })
 
 function chooseSystem(key: string) {

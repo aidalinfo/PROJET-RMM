@@ -4,11 +4,12 @@
 // qu'une fois par l'API : il est affiché une seule fois ici, avec le téléchargement de l'agent et la
 // commande d'installation du système choisi (AgentInstallPanel, ADR 0015), et oublié à la fermeture
 // de la boîte (jamais dans l'URL, un toast ou un état partagé).
-// `android` : « Ajouter un téléphone Android » (lot 13, ADR 0020) ; même jeton, puis les QR codes du
-// téléchargement de l'application et de l'enrôlement (AndroidEnrollPanel) à la place de la commande.
+// Android (lot 13, ADR 0020) est un système de la liste « Système du poste » : même jeton, puis les QR
+// codes du téléchargement de l'application et de l'enrôlement (AndroidEnrollPanel) à la place de la
+// commande. La prop `android` (« Ajouter un téléphone Android ») ouvre la fenêtre déjà sur Android.
 import { useMachineGroups } from '~/composables/useMachineGroups'
 import { apiErrorKey } from '~/utils/api-errors'
-import type { InstallInfo } from '~/utils/install-command'
+import { INSTALL_TARGETS, type InstallInfo } from '~/utils/install-command'
 import { formatDateTime } from '~/utils/parc-format'
 
 const open = defineModel<boolean>('open', { default: false })
@@ -18,6 +19,10 @@ const emit = defineEmits<{ created: [] }>()
 const { t, locale } = useI18n()
 const api = useRmmClient()
 const { groups } = useMachineGroups()
+
+/** Entrée Android de la liste des systèmes, à côté des cibles de l'agent (INSTALL_TARGETS). */
+const ANDROID = 'android'
+const SYSTEMS = [...INSTALL_TARGETS.map((x) => x.key), ANDROID]
 
 /** Durées proposées (au plus 30 jours côté serveur). */
 const VALIDITY = [
@@ -33,6 +38,8 @@ const validity = ref<number>(86400)
 const maxUses = ref<number>(1)
 const pending = ref(false)
 const error = ref<string | null>(null)
+const system = ref<string>(INSTALL_TARGETS[0]!.key)
+const isAndroid = computed(() => system.value === ANDROID)
 
 // Résultat de la création : vit seulement le temps de la boîte.
 const secret = ref<string | null>(null)
@@ -46,6 +53,7 @@ function reset() {
   validity.value = 86400
   maxUses.value = 1
   error.value = null
+  system.value = props.android ? ANDROID : INSTALL_TARGETS[0]!.key
   secret.value = null
   install.value = null
   expiresAt.value = null
@@ -98,10 +106,10 @@ async function copySecret() {
 <template>
   <RmmModal
     v-model:open="open"
-    :icon="android ? 'mobile-2' : 'add-to-queue'"
+    :icon="isAndroid ? 'mobile-2' : 'add-to-queue'"
     width="580px"
-    :title="android ? $t('enrollment.android.title') : $t('enrollment.create.title')"
-    :description="secret ? (android ? $t('enrollment.android.doneDescription') : $t('enrollment.create.doneDescription')) : (android ? $t('enrollment.android.description') : $t('enrollment.create.description'))"
+    :title="isAndroid ? $t('enrollment.android.title') : $t('enrollment.create.title')"
+    :description="secret ? (isAndroid ? $t('enrollment.android.doneDescription') : $t('enrollment.create.doneDescription')) : (isAndroid ? $t('enrollment.android.description') : $t('enrollment.create.description'))"
     :primary-label="secret ? $t('enrollment.create.close') : $t('enrollment.create.submit')"
     :primary-disabled="!secret && (!valid || pending)"
     :hide-cancel="!!secret"
@@ -149,8 +157,14 @@ async function copySecret() {
           <button type="button" class="rmm-btn" data-test="copy-secret" @click="copySecret"><RmmIcon :name="copied ? 'check' : 'content-copy'" :size="18" />{{ copied ? $t('parc.copied') : $t('parc.copy') }}</button>
         </div>
       </div>
-      <AndroidEnrollPanel v-if="android" :install="install ?? {}" :secret="secret" />
-      <AgentInstallPanel v-else :install="install ?? {}" />
+      <label class="flex flex-col gap-1.5">
+        <span class="rmm-label">{{ $t('enrollment.install.system') }}</span>
+        <select v-model="system" class="rmm-input cursor-pointer" data-test="install-target">
+          <option v-for="key in SYSTEMS" :key="key" :value="key">{{ $t(`enrollment.install.targets.${key}`) }}</option>
+        </select>
+      </label>
+      <AndroidEnrollPanel v-if="isAndroid" :install="install ?? {}" :secret="secret" />
+      <AgentInstallPanel v-else :install="install ?? {}" :target-key="system" />
     </template>
   </RmmModal>
 </template>
