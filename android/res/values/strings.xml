@@ -152,8 +152,8 @@
     <string name="a11y_why">Pour que le technicien puisse toucher l\'écran et appuyer sur Retour, Accueil ou Récents, Android demande d\'activer le service d\'accessibilité de l\'application.</string>
     <string name="a11y_step_service">Touchez « Ouvrir le réglage », activez « myIT Agent : prise en main », puis confirmez. Revenez ensuite ici.</string>
     <string name="a11y_step_try">Touchez « Ouvrir le réglage », puis le bouton du service. Si Android affiche « Paramètre restreint », touchez OK et revenez ici : l\'application vous montrera comment le débloquer.</string>
-    <string name="a11y_step_restricted">Android bloque ce réglage pour une application installée hors du Play Store. Touchez « Ouvrir la fiche de l\'application », puis ⋮ (en haut à droite) et « Autoriser les paramètres restreints », puis revenez ici.</string>
-    <string name="a11y_still_restricted">Les paramètres restreints sont encore bloqués. Dans la fiche de l\'application, touchez ⋮ (en haut à droite) puis « Autoriser les paramètres restreints ». Si l\'entrée n\'apparaît pas, ouvrez d\'abord le réglage du service et touchez-le une fois.</string>
+    <string name="a11y_step_restricted">Android bloque ce réglage pour une application installée hors du Play Store. Touchez « Ouvrir la fiche de l\'application », puis ⋮ (en haut à droite) et « Autoriser les paramètres restreints », puis revenez ici. Sur certains appareils, la fiche n\'a pas de menu ⋮ : demandez alors à votre technicien de lever le blocage depuis un ordinateur.</string>
+    <string name="a11y_still_restricted">Les paramètres restreints sont encore bloqués. Dans la fiche de l\'application, touchez ⋮ (en haut à droite) puis « Autoriser les paramètres restreints ». Si l\'entrée n\'apparaît pas, ouvrez d\'abord le réglage du service et touchez-le une fois. Toujours pas de menu ⋮ (certaines tablettes Samsung) : votre technicien peut lever le blocage en branchant l\'appareil à un ordinateur (adb).</string>
     <string name="a11y_open_service">Ouvrir le réglage</string>
     <string name="a11y_open_app">Ouvrir la fiche de l\'application</string>
     <string name="a11y_later">Plus tard</string>

@@ -50,6 +50,14 @@ You do not have to look for that page: as long as remote control is not turned o
 > [!TIP]
 > If the ⋮ menu does not offer this option, first try to turn on the accessibility service (step 5): on some phones, the option only appears after Android has refused once.
 
+On some devices, the app info page has **no ⋮ menu at all**, even after that refusal (seen on a Galaxy Tab A8, Android 14, One UI 6, Settings shown in two panes), and searching Settings does not find the option. The technician then lifts the block from a computer: developer options and **USB debugging** turned on on the device, device connected over USB, then:
+
+```sh
+adb shell cmd appops set fr.aidalinfo.rmm.agent ACCESS_RESTRICTED_SETTINGS allow
+```
+
+Then turn on the accessibility service (step 5). Do not set this permission back to `ignore`: Android immediately turns off the accessibility service that was already on.
+
 ## Step 4: connect the phone to the console
 
 In the console:

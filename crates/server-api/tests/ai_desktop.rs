@@ -20,7 +20,8 @@ use bytes::Bytes;
 use common::*;
 use futures_util::{Sink, Stream};
 use rmm_protocol::desktop::{
-    ALL_SCREENS, DesktopControl, MouseButton, VideoCodec, VideoFrame, VideoFrameHeader,
+    ALL_SCREENS, DesktopControl, MobileAction, MouseButton, VideoCodec, VideoFrame,
+    VideoFrameHeader,
 };
 use rmm_protocol::ids::SessionId;
 use rmm_protocol::messages::{AgentMessage, ChannelRefusal, ServerMessage};
@@ -451,6 +452,95 @@ async fn session_validee_capture_clic_frappe_puis_arret_par_la_personne() {
     app.post(&format!("/ai-actions/{id}/stop"), &token, json!({}))
         .await
         .expect(StatusCode::CONFLICT);
+}
+
+/// Téléphone Android (ADR 0020) : pas de clavier physique. Le texte part d'un bloc (`type_text`),
+/// sans disposition ; Échap devient Retour, `home` Accueil ; les touches d'édition passent ; une
+/// combinaison est refusée sans rien envoyer.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn sur_android_texte_d_un_bloc_et_echap_devient_retour() {
+    let app = app().await;
+    let f = fleet(&app, "TAB-A8").await;
+    let mut phone = inventory("TAB-A8", &[]);
+    phone.os.family = rmm_protocol::handshake::OsFamily::Android;
+    app.db
+        .store_inventory(&f.scope, f.machine.id, &phone)
+        .await
+        .expect("inventaire");
+    enable_desktop(&app, &f.org).await;
+    let user = random_user();
+    let (id, mcp, mut agent, _session) = opened_session(&app, &f, &user).await;
+    agent.keyframe(800, 1280, [240, 240, 240]);
+    ok(&app
+        .mcp_tool(&mcp, "desktop_screenshot", json!({ "id": id }))
+        .await);
+
+    // Accents permis, disposition ignorée : le texte arrive tel quel.
+    ok(&app
+        .mcp_tool(
+            &mcp,
+            "desktop_type",
+            json!({ "id": id, "text": "restreint é", "layout": "fr" }),
+        )
+        .await);
+    let typed = agent
+        .next(|c| {
+            matches!(
+                c,
+                DesktopControl::TypeText { .. } | DesktopControl::Key { .. }
+            )
+        })
+        .await;
+    assert!(
+        matches!(typed, DesktopControl::TypeText { ref text, .. } if text == "restreint é"),
+        "{typed:?}"
+    );
+
+    for (keys, wanted) in [("esc", MobileAction::Back), ("home", MobileAction::Home)] {
+        ok(&app
+            .mcp_tool(&mcp, "desktop_key", json!({ "id": id, "keys": keys }))
+            .await);
+        let action = agent
+            .next(|c| {
+                matches!(
+                    c,
+                    DesktopControl::MobileAction { .. } | DesktopControl::Key { .. }
+                )
+            })
+            .await;
+        assert!(
+            matches!(action, DesktopControl::MobileAction { action, .. } if action == wanted),
+            "{keys} : {action:?}"
+        );
+    }
+
+    ok(&app
+        .mcp_tool(
+            &mcp,
+            "desktop_key",
+            json!({ "id": id, "keys": "backspace" }),
+        )
+        .await);
+    let edit = agent
+        .next(|c| matches!(c, DesktopControl::Key { .. }))
+        .await;
+    assert!(
+        matches!(edit, DesktopControl::Key { ref code, down: true, .. } if code == "Backspace"),
+        "{edit:?}"
+    );
+
+    let combo = app
+        .mcp_tool(&mcp, "desktop_key", json!({ "id": id, "keys": "ctrl+c" }))
+        .await;
+    refused(&combo, "invalid");
+
+    let inputs = audited(&app, &f.org, "desktop.ai_input").await;
+    let typed_entry = inputs
+        .iter()
+        .find(|d| d["action"] == "type")
+        .expect("frappe journalisée");
+    assert_eq!(typed_entry["text"], "restreint é");
 }
 
 #[tokio::test(flavor = "multi_thread")]

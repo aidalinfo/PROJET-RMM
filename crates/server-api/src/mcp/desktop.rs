@@ -28,7 +28,7 @@ use rmm_server_core::{AuditEvent, MachineId, OrgScope, Outcome};
 use rmm_server_relay::AiViewerError;
 use rmm_server_relay::ai_viewer::frame::Snapshot;
 use rmm_server_relay::ai_viewer::input::{
-    Basis, InputError, Layout, MAX_TYPE_CHARS, key_combo, type_text,
+    Basis, InputError, Layout, MAX_TYPE_CHARS, key_combo, mobile_key, mobile_text, type_text,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -168,7 +168,9 @@ pub(crate) fn schema(name: &str) -> (Map<String, Value>, Vec<String>) {
                     "type": "string",
                     "enum": ["us", "fr"],
                     "description": "Disposition du clavier DU POSTE : us (QWERTY, défaut) ou fr \
-                                    (AZERTY français). Vérifiez le résultat sur la capture."
+                                    (AZERTY français). Ignorée sur un téléphone Android (texte \
+                                    inséré tel quel dans le champ actif). Vérifiez le résultat \
+                                    sur la capture."
                 }),
             );
             required.push("text".to_owned());
@@ -179,7 +181,10 @@ pub(crate) fn schema(name: &str) -> (Map<String, Value>, Vec<String>) {
                 json!({
                     "type": "string",
                     "description": "Touche ou combinaison : enter, esc, tab, win, f5, ctrl+c, \
-                                    alt+f4, ctrl+shift+esc… (Ctrl+Alt+Suppr refusé)"
+                                    alt+f4, ctrl+shift+esc… (Ctrl+Alt+Suppr refusé). Téléphone \
+                                    Android : une seule touche, esc (ou back) = Retour, home, \
+                                    recents, notifications, enter, backspace, delete, tab, \
+                                    flèches"
                 }),
             );
             required.push("keys".to_owned());
@@ -242,7 +247,7 @@ fn input_failure(error: InputError) -> ToolFailure {
         InputError::SecureAttention => "forbidden",
         InputError::Untypable(..) => "untypable",
         InputError::OutOfCapture { .. } => "out_of_capture",
-        InputError::UnknownKey(_) | InputError::TextLength => "invalid",
+        InputError::UnknownKey(_) | InputError::TextLength | InputError::MobileKey(_) => "invalid",
     };
     refused(code, error.to_string())
 }
@@ -588,6 +593,27 @@ async fn act(
                     counter.scroll(at, dx, dy)
                 }
             }
+        }
+        // Téléphone Android : ni clavier physique ni disposition (ADR 0020).
+        "desktop_type" if session.is_android() => {
+            let typed: TypeArgs = args_as(args)?;
+            let chunks = mobile_text(&typed.text).map_err(input_failure)?;
+            details.insert("action".to_owned(), json!("type"));
+            details.insert("text".to_owned(), json!(typed.text));
+            if let Some(basis) = ai_desktop::lock(&session.basis).as_ref() {
+                details.insert("screenshot_sha256".to_owned(), json!(basis.sha256));
+            }
+            counter.type_text(chunks)
+        }
+        "desktop_key" if session.is_android() => {
+            let key: KeyArgs = args_as(args)?;
+            let mobile = mobile_key(&key.keys).map_err(input_failure)?;
+            details.insert("action".to_owned(), json!("key"));
+            details.insert("key".to_owned(), json!(key.keys));
+            if let Some(basis) = ai_desktop::lock(&session.basis).as_ref() {
+                details.insert("screenshot_sha256".to_owned(), json!(basis.sha256));
+            }
+            counter.mobile_key(mobile)
         }
         "desktop_type" => {
             let typed: TypeArgs = args_as(args)?;

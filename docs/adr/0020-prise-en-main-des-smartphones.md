@@ -319,6 +319,35 @@ encore » à la fin d'une session (3f). Un **signal**, pas un ticket (N-objectif
   main », « Clore »), pastille et filtre « Demandes d'aide » dans la liste (`GET /machines?help_requested=true`),
   compteur sur l'entrée « Appareils » du menu (relu chaque minute : pas de notification poussée).
 
+## Recette sur Galaxy Tab A8 : saisie, touches et paramètres restreints (02/12/2026)
+
+Recette du 02/12/2026 sur une Samsung Galaxy Tab A8 (SM-X200, Android 14 / API 34, One UI 6), agent
+0.6.0, session de prise en main ouverte par un agent IA (outils MCP `desktop_*`, ADR 0022).
+
+- **Texte et touches de l'agent IA** : `desktop_type` ne tapait rien, `desktop_key esc` n'agissait
+  pas. Cause : le serveur traduisait texte et touches en codes de touches physiques (`key`, selon la
+  disposition du poste), que l'agent Android ignore (il n'a pas de clavier à rejouer). Correction :
+  pour une machine Android, le serveur envoie le texte d'un bloc (`type_text`, sans disposition) et
+  une touche sous sa forme mobile : `esc`/`back` → Retour, `home`/`win` → Accueil, `recents`,
+  `notifications` (`mobile_action`) ; `enter`, `backspace`, `delete`, `tab` et flèches restent des
+  `key`, que l'agent rejoue désormais dans le champ actif (il traduit aussi une touche Échap reçue en
+  Retour). Le reste (combinaisons, touches de fonction) est refusé avec la liste des touches
+  possibles. Aucun message nouveau dans le protocole.
+- **Saisie dans le champ actif** : le champ focalisé est cherché dans toutes les fenêtres (clavier
+  affiché, la fenêtre active peut être celle du clavier) et modifié par `ACTION_SET_TEXT`, dont le
+  système dit s'il l'a appliqué ; l'IME d'accessibilité (Android 13+) ne sert plus qu'en repli :
+  `commitText` ne renvoie rien et ne permet pas de savoir si le texte est arrivé.
+- **Paramètres restreints sans menu ⋮** : AppOps `ACCESS_RESTRICTED_SETTINGS` à `ignore` (refus déjà
+  vu, détection correcte), dialogue « Paramètre restreint » affiché, mais la fiche de l'application
+  (Paramètres en deux volets) n'a **aucun menu ⋮**, et la recherche des Paramètres ne trouve pas
+  l'option. La fiche indique « Appli. téléch. depuis myIT Agent » : l'application s'est installée
+  elle-même lors de sa mise à jour (`PackageInstaller`). Pistes **non vérifiées** : l'auto-installation
+  par `PackageInstaller`, ou l'affichage en deux volets de One UI sur tablette, qui masquerait l'entrée.
+  Seul déblocage trouvé, par le technicien, appareil branché en USB (débogage USB activé) :
+  `adb shell cmd appops set fr.aidalinfo.rmm.agent ACCESS_RESTRICTED_SETTINGS allow`. **Repasser l'opération à `ignore` coupe le service
+  d'accessibilité déjà actif** (constaté). L'application, la page publique de téléchargement et la
+  documentation utilisateur le disent désormais.
+
 ## Sources (relevées le 30/11/2026)
 
 - Android : developer.android.com/media/grow/media-projection ;

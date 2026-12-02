@@ -11,7 +11,12 @@
 //! - bouton droit → appui long au point visé ;
 //! - bouton « précédent » de la souris → Retour ; bouton du milieu → Accueil ;
 //! - molette → court balayage vertical ;
-//! - `mobile_action` (Retour, Accueil, Récents, Notifications) et `type_text` passent tels quels.
+//! - `mobile_action` (Retour, Accueil, Récents, Notifications) et `type_text` passent tels quels ;
+//! - touches (outil `desktop_key` d'un agent IA ; la visionneuse de la console n'en envoie pas pour
+//!   un téléphone) : Échap → Retour, comme un clavier physique branché au téléphone ; Entrée,
+//!   Retour arrière, Suppr, Tab et flèches → touche d'édition rejouée dans le champ actif
+//!   ([`EditKey`]) ; les autres (lettres, modificateurs) sont ignorées : le texte passe par
+//!   `type_text`.
 //!
 //! Le geste est envoyé au relâchement : un trait unique, que toutes les versions d'Android rejouent
 //! (pas de trait continu `continueStroke`). Le technicien voit donc l'effet d'un glisser à la fin
@@ -58,12 +63,44 @@ pub struct Gesture {
     pub duration: Duration,
 }
 
+/// Touche d'édition rejouée dans le champ actif.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EditKey {
+    Enter,
+    Backspace,
+    Delete,
+    Tab,
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
 /// Ce que le service d'accessibilité doit faire.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
     Gesture(Gesture),
     Global(MobileAction),
     Text(String),
+    Key(EditKey),
+}
+
+/// Touche enfoncée (`KeyboardEvent.code`) → action, s'il y en a une.
+fn key_action(code: &str) -> Option<Action> {
+    let edit = match code {
+        "Escape" | "BrowserBack" => return Some(Action::Global(MobileAction::Back)),
+        "Enter" | "NumpadEnter" => EditKey::Enter,
+        "Backspace" => EditKey::Backspace,
+        "Delete" => EditKey::Delete,
+        "Tab" => EditKey::Tab,
+        "ArrowUp" => EditKey::Up,
+        "ArrowDown" => EditKey::Down,
+        "ArrowLeft" => EditKey::Left,
+        "ArrowRight" => EditKey::Right,
+        _ => return None,
+    };
+    Some(Action::Key(edit))
 }
 
 /// Trait en cours (bouton gauche enfoncé).
@@ -130,6 +167,10 @@ impl GestureBuilder {
             DesktopControl::Wheel { dy, .. } => self.wheel(*dy),
             DesktopControl::MobileAction { action, .. } => Some(Action::Global(*action)),
             DesktopControl::TypeText { text, .. } => Some(Action::Text(text.clone())),
+            // Une touche agit quand elle est enfoncée ; le relâchement ne fait rien.
+            DesktopControl::Key {
+                code, down: true, ..
+            } => key_action(code),
             DesktopControl::ReleaseAll => {
                 self.stroke = None;
                 None
@@ -458,18 +499,48 @@ mod tests {
             ),
             Some(Action::Text("bonjour".into()))
         );
-        assert_eq!(
+    }
+
+    #[test]
+    fn echap_est_retour_et_les_touches_d_edition_vont_au_champ_actif() {
+        let mut builder = GestureBuilder::new();
+        let t0 = Instant::now();
+        let mut key = |code: &str, down: bool| {
             builder.handle(
                 &DesktopControl::Key {
-                    code: "KeyA".into(),
-                    down: true,
-                    input_seq: 5
+                    code: code.into(),
+                    down,
+                    input_seq: 5,
                 },
                 IMAGE,
-                t0
-            ),
-            None,
-            "pas de clavier physique à rejouer"
+                t0,
+            )
+        };
+        assert_eq!(
+            key("Escape", true),
+            Some(Action::Global(MobileAction::Back))
         );
+        assert_eq!(key("Escape", false), None, "le relâchement ne fait rien");
+        for (code, edit) in [
+            ("Enter", EditKey::Enter),
+            ("NumpadEnter", EditKey::Enter),
+            ("Backspace", EditKey::Backspace),
+            ("Delete", EditKey::Delete),
+            ("Tab", EditKey::Tab),
+            ("ArrowUp", EditKey::Up),
+            ("ArrowDown", EditKey::Down),
+            ("ArrowLeft", EditKey::Left),
+            ("ArrowRight", EditKey::Right),
+        ] {
+            assert_eq!(key(code, true), Some(Action::Key(edit)), "{code}");
+            assert_eq!(key(code, false), None, "{code}");
+        }
+        for ignored in ["KeyA", "ShiftLeft", "ControlLeft", "MetaLeft", "F5", "Home"] {
+            assert_eq!(
+                key(ignored, true),
+                None,
+                "{ignored} : le texte passe par type_text"
+            );
+        }
     }
 }

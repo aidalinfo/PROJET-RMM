@@ -20,6 +20,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use rmm_protocol::handshake::OsFamily;
 use rmm_protocol::ids::SessionId;
 use rmm_protocol::relay::{ChannelParams, DesktopParams};
 use rmm_server_core::repo::ai_actions::AiActionRequest;
@@ -72,6 +73,9 @@ pub(crate) struct AiDesktopSession {
     pub request_id: Uuid,
     pub org: OrgId,
     pub machine: MachineId,
+    /// Système de la machine à l'ouverture : un téléphone Android reçoit texte et touches sous
+    /// leur forme mobile.
+    pub os_family: Option<OsFamily>,
     pub requested_by: String,
     /// Portée de la personne, canal `mcp` du client de la demande : ouverture, fin et entrées du
     /// relais sont journalisées à son nom, avec `via: "mcp"`.
@@ -94,6 +98,10 @@ impl AiDesktopSession {
 
     pub(crate) fn expired(&self, now: OffsetDateTime) -> bool {
         now >= self.deadline
+    }
+
+    pub(crate) fn is_android(&self) -> bool {
+        self.os_family == Some(OsFamily::Android)
     }
 }
 
@@ -213,6 +221,7 @@ pub(crate) async fn open(
         request_id: request.id,
         org: scope.org_id().clone(),
         machine: machine.id,
+        os_family: machine.os_family,
         requested_by: request.requested_by.clone(),
         scope: scope.clone(),
         deadline: OffsetDateTime::now_utc() + time::Duration::minutes(minutes),

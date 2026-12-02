@@ -10,7 +10,7 @@
 use rmm_protocol::desktop::MobileAction;
 use serde::Serialize;
 
-use crate::gesture::{Action, Gesture};
+use crate::gesture::{Action, EditKey, Gesture};
 
 /// État de la liaison avec le serveur, affiché sur l'écran d'accueil (3b).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -72,6 +72,8 @@ pub enum HostEvent {
     Global { action: MobileAction },
     /// Texte à insérer dans le champ qui a le focus.
     Text { text: String },
+    /// Touche d'édition à rejouer dans le champ qui a le focus.
+    Key { key: EditKey },
     /// Message du technicien, affiché dans la bulle.
     OperatorMessage { text: String },
     /// Le technicien demande l'activation du service d'accessibilité : afficher l'écran qui y mène.
@@ -90,6 +92,7 @@ impl HostEvent {
             },
             Action::Global(action) => Self::Global { action },
             Action::Text(text) => Self::Text { text },
+            Action::Key(key) => Self::Key { key },
         }
     }
 
@@ -137,6 +140,10 @@ mod tests {
                 MobileAction::Recents
             ))),
             serde_json::json!({"type": "global", "action": "recents"})
+        );
+        assert_eq!(
+            json(HostEvent::from_action(Action::Key(EditKey::Backspace))),
+            serde_json::json!({"type": "key", "key": "backspace"})
         );
         assert_eq!(
             json(HostEvent::Status {

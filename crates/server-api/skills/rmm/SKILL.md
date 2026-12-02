@@ -96,6 +96,10 @@ d'une machine pendant une durée bornée. Il faut le réglage « dépannage visu
 4. `desktop_type` tape du texte touche par touche : la **disposition du clavier du poste** décide des
    caractères. Passez `layout: "fr"` sur un poste en AZERTY français, `us` sinon, et vérifiez le
    résultat sur la capture. Un caractère non tapable (`untypable`) est refusé sans rien envoyer.
+   **Téléphone ou tablette Android** : touchez d'abord le champ, puis `desktop_type` insère le texte
+   tel quel dans le champ actif (`layout` ignoré, accents permis). `desktop_key` n'y prend qu'une
+   touche : `esc` (ou `back`) = Retour, `home`, `recents`, `notifications`, et dans un champ `enter`,
+   `backspace`, `delete`, `tab`, flèches ; un clic droit est un appui long.
 5. **Ne tapez jamais de mot de passe ni de secret** : tout ce que vous tapez est journalisé en entier.
    S'il en faut un, demandez à la personne de le taper elle-même dans la visionneuse de la console.
 6. `desktop_session_end` dès que vous avez fini. La personne peut arrêter la session à tout moment ;

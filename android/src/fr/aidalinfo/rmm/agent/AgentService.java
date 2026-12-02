@@ -255,6 +255,10 @@ public class AgentService extends Service {
                         c.typeText(text);
                     });
                     break;
+                case "key":
+                    String key = event.getString("key");
+                    withControl(c -> c.key(key));
+                    break;
                 case "operator_message":
                     SessionState.message = event.getString("text");
                     withControl(ControlService::showMessage);

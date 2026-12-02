@@ -13,9 +13,14 @@
 //!   disposition ne produit pas d'une touche (accent d'une touche morte, emoji…) est refusé avec un
 //!   message clair, sans rien envoyer.
 //!
+//! - **Téléphone Android** (ADR 0020) : ni clavier physique ni disposition. Le texte part d'un bloc
+//!   (`type_text`, inséré dans le champ actif) ; une touche est une action système (Échap = Retour,
+//!   Accueil, Récents, Notifications) ou une touche d'édition que l'agent Android rejoue dans le
+//!   champ actif ([`mobile_key`]). Le reste (combinaisons, touches de fonction) est refusé.
+//!
 //! Jamais émis pour un agent IA : `SecureAttention` (Ctrl+Alt+Suppr) et `Clipboard`.
 
-use rmm_protocol::desktop::{DesktopControl, MouseButton};
+use rmm_protocol::desktop::{DesktopControl, MAX_TYPED_TEXT_BYTES, MobileAction, MouseButton};
 
 /// Texte tapé en une fois, en caractères.
 pub const MAX_TYPE_CHARS: usize = 2_000;
@@ -42,6 +47,10 @@ pub enum InputError {
     Untypable(char, &'static str),
     #[error("texte vide ou de plus de {MAX_TYPE_CHARS} caractères")]
     TextLength,
+    #[error(
+        "touche « {0} » sans équivalent sur Android : esc (ou back), home, recents, notifications, enter, backspace, delete, tab, up, down, left, right"
+    )]
+    MobileKey(String),
 }
 
 /// Capture sur laquelle l'agent IA s'est fondé : ses dimensions et celles de l'image d'origine.
@@ -101,6 +110,28 @@ impl InputCounter {
 
     pub fn keys(&mut self, strokes: &[Stroke]) -> Vec<DesktopControl> {
         strokes.iter().map(|stroke| self.key(*stroke)).collect()
+    }
+
+    /// Touche d'un téléphone : action système, ou touche d'édition enfoncée puis relâchée.
+    pub fn mobile_key(&mut self, key: MobileKey) -> Vec<DesktopControl> {
+        match key {
+            MobileKey::Action(action) => vec![DesktopControl::MobileAction {
+                action,
+                input_seq: self.next_seq(),
+            }],
+            MobileKey::Edit(code) => self.keys(&[(code, true), (code, false)]),
+        }
+    }
+
+    /// Texte inséré tel quel dans le champ actif d'un téléphone ([`mobile_text`]).
+    pub fn type_text(&mut self, chunks: Vec<String>) -> Vec<DesktopControl> {
+        chunks
+            .into_iter()
+            .map(|text| DesktopControl::TypeText {
+                text,
+                input_seq: self.next_seq(),
+            })
+            .collect()
     }
 
     pub fn move_to(&mut self, (x, y): (u16, u16)) -> DesktopControl {
@@ -482,9 +513,144 @@ pub fn type_text(text: &str, layout: Layout) -> Result<Vec<Stroke>, InputError> 
     Ok(strokes)
 }
 
+/// Touche d'un téléphone Android.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MobileKey {
+    /// Action système (`performGlobalAction`).
+    Action(MobileAction),
+    /// Touche d'édition rejouée dans le champ actif : `Enter`, `Backspace`, `Delete`, `Tab`,
+    /// flèches.
+    Edit(&'static str),
+}
+
+/// Touche nommée → touche d'un téléphone Android : `esc` (ou `back`) = Retour, comme un clavier
+/// physique branché au téléphone ; `home` (ou `win`) = Accueil ; `recents`, `notifications` ;
+/// touches d'édition. Pas de combinaison.
+pub fn mobile_key(name: &str) -> Result<MobileKey, InputError> {
+    let trimmed = name.trim();
+    let action = match trimmed.to_ascii_lowercase().as_str() {
+        "back" | "esc" | "escape" => Some(MobileAction::Back),
+        "home" | "win" | "windows" | "meta" | "super" => Some(MobileAction::Home),
+        "recents" | "recent" | "overview" | "apps" => Some(MobileAction::Recents),
+        "notifications" | "notification" => Some(MobileAction::Notifications),
+        _ => None,
+    };
+    if let Some(action) = action {
+        return Ok(MobileKey::Action(action));
+    }
+    match named_key(trimmed) {
+        Some(
+            code @ ("Enter" | "Backspace" | "Delete" | "Tab" | "ArrowUp" | "ArrowDown"
+            | "ArrowLeft" | "ArrowRight"),
+        ) => Ok(MobileKey::Edit(code)),
+        _ => Err(InputError::MobileKey(trimmed.to_owned())),
+    }
+}
+
+/// Texte pour un téléphone : inséré tel quel (aucune disposition), en morceaux d'au plus
+/// [`MAX_TYPED_TEXT_BYTES`] octets coupés entre deux caractères.
+pub fn mobile_text(text: &str) -> Result<Vec<String>, InputError> {
+    let count = text.chars().count();
+    if count == 0 || count > MAX_TYPE_CHARS {
+        return Err(InputError::TextLength);
+    }
+    let text = text.replace("\r\n", "\n");
+    let mut chunks = Vec::new();
+    let mut current = String::new();
+    for c in text.chars() {
+        if current.len() + c.len_utf8() > MAX_TYPED_TEXT_BYTES {
+            chunks.push(std::mem::take(&mut current));
+        }
+        current.push(c);
+    }
+    chunks.push(current);
+    Ok(chunks)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sur_android_echap_est_retour_et_les_touches_d_edition_passent() {
+        assert_eq!(mobile_key("esc"), Ok(MobileKey::Action(MobileAction::Back)));
+        assert_eq!(
+            mobile_key("Escape"),
+            Ok(MobileKey::Action(MobileAction::Back))
+        );
+        assert_eq!(
+            mobile_key("back"),
+            Ok(MobileKey::Action(MobileAction::Back))
+        );
+        assert_eq!(
+            mobile_key("home"),
+            Ok(MobileKey::Action(MobileAction::Home))
+        );
+        assert_eq!(mobile_key("win"), Ok(MobileKey::Action(MobileAction::Home)));
+        assert_eq!(
+            mobile_key("recents"),
+            Ok(MobileKey::Action(MobileAction::Recents))
+        );
+        assert_eq!(
+            mobile_key("notifications"),
+            Ok(MobileKey::Action(MobileAction::Notifications))
+        );
+        for (name, code) in [
+            ("enter", "Enter"),
+            ("backspace", "Backspace"),
+            ("del", "Delete"),
+            ("tab", "Tab"),
+            ("left", "ArrowLeft"),
+            ("down", "ArrowDown"),
+        ] {
+            assert_eq!(mobile_key(name), Ok(MobileKey::Edit(code)), "{name}");
+        }
+        for refused in ["ctrl+c", "f5", "a", "alt+f4", "pageup", ""] {
+            assert!(
+                matches!(mobile_key(refused), Err(InputError::MobileKey(_))),
+                "{refused}"
+            );
+        }
+        let mut counter = InputCounter::default();
+        let back = counter.mobile_key(MobileKey::Action(MobileAction::Back));
+        assert!(matches!(
+            back.as_slice(),
+            [DesktopControl::MobileAction {
+                action: MobileAction::Back,
+                ..
+            }]
+        ));
+        let enter = counter.mobile_key(MobileKey::Edit("Enter"));
+        assert!(matches!(
+            enter.as_slice(),
+            [
+                DesktopControl::Key { code: a, down: true, .. },
+                DesktopControl::Key { code: b, down: false, .. },
+            ] if a == "Enter" && b == "Enter"
+        ));
+    }
+
+    #[test]
+    fn sur_android_le_texte_part_tel_quel_sans_disposition() {
+        assert_eq!(mobile_text("restreint"), Ok(vec!["restreint".to_owned()]));
+        // Accents et emoji : pas de disposition à respecter, tout passe.
+        assert_eq!(mobile_text("é€😀"), Ok(vec!["é€😀".to_owned()]));
+        assert_eq!(mobile_text("a\r\nb"), Ok(vec!["a\nb".to_owned()]));
+        assert_eq!(mobile_text(""), Err(InputError::TextLength));
+        // 2 000 caractères de 3 octets : au-delà de la borne du protocole, découpés.
+        let long = "€".repeat(MAX_TYPE_CHARS);
+        let chunks = mobile_text(&long).expect("découpé");
+        assert!(chunks.len() > 1);
+        assert!(chunks.iter().all(|c| c.len() <= MAX_TYPED_TEXT_BYTES));
+        assert_eq!(chunks.concat(), long);
+        let mut counter = InputCounter::default();
+        let controls = counter.type_text(chunks);
+        assert!(
+            controls
+                .iter()
+                .all(|c| matches!(c, DesktopControl::TypeText { .. }) && c.validate().is_ok())
+        );
+    }
 
     #[test]
     fn un_clic_dans_la_capture_reduite_tombe_au_bon_pixel_de_l_image() {

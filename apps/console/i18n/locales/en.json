@@ -2885,7 +2885,7 @@
       "steps": {
         "unknownApps": "Open the downloaded file. Android asks you to allow installing apps from the browser: tap “Settings”, turn on “Allow from this source”, then go back.",
         "playProtect": "If Play Protect shows a warning, tap “More details”, then “Install anyway”.",
-        "restricted": "Before turning on the accessibility service: open the app’s info page (Settings › Apps), tap ⋮ at the top right, then “Allow restricted settings”. The app guides you to that page.",
+        "restricted": "Before turning on the accessibility service: open the app’s info page (Settings › Apps), tap ⋮ at the top right, then “Allow restricted settings”. The app guides you to that page. If the page has no ⋮ menu (some Samsung tablets), your technician can lift the block from a computer connected over USB: adb shell cmd appops set fr.aidalinfo.rmm.agent ACCESS_RESTRICTED_SETTINGS allow",
         "enroll": "Open the app and scan the enrollment QR code your technician gives you."
       },
       "integrity": "The SHA-256 fingerprint lets your technician check that the file is the one published by your server."

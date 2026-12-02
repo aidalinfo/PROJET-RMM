@@ -2885,7 +2885,7 @@
       "steps": {
         "unknownApps": "Ouvrez le fichier téléchargé. Android demande d’autoriser l’installation d’applications depuis le navigateur : touchez « Paramètres », activez « Autoriser depuis cette source », puis revenez en arrière.",
         "playProtect": "Si Play Protect affiche un avertissement, touchez « Plus de détails », puis « Installer quand même ».",
-        "restricted": "Avant d’activer le service d’accessibilité : ouvrez la fiche de l’application (Paramètres › Applications), touchez ⋮ en haut à droite, puis « Autoriser les paramètres restreints ». L’application vous guide jusqu’à cette fiche.",
+        "restricted": "Avant d’activer le service d’accessibilité : ouvrez la fiche de l’application (Paramètres › Applications), touchez ⋮ en haut à droite, puis « Autoriser les paramètres restreints ». L’application vous guide jusqu’à cette fiche. Si la fiche n’a pas de menu ⋮ (certaines tablettes Samsung), votre technicien peut lever le blocage depuis un ordinateur relié en USB : adb shell cmd appops set fr.aidalinfo.rmm.agent ACCESS_RESTRICTED_SETTINGS allow",
         "enroll": "Ouvrez l’application et scannez le QR code d’enrôlement que vous donne votre technicien."
       },
       "integrity": "L’empreinte SHA-256 permet à votre technicien de vérifier que le fichier est bien celui publié par votre serveur."
