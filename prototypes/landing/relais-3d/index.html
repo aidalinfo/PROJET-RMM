@@ -1,0 +1,1067 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administration et prise en main à distance du parc</title>
+<meta name="description" content="Plateforme libre d'administration et de prise en main à distance du parc. Agent et serveur en Rust, aucun port entrant chez le client, code publié sous AGPL-3.0, auto-hébergeable ou hébergée par l'éditeur.">
+<meta name="theme-color" content="#156cdd">
+<link rel="icon" href="icone-petite.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+  /* Nom de travail du produit (CDC §5) : le seul endroit où il est écrit. */
+  var PRODUCT_NAME = 'Lucarne';
+  window.PRODUCT_NAME = PRODUCT_NAME;
+  /* Mode de rendu : scène 3D si WebGL 2 est là et que le mouvement n'est pas réduit, images fixes sinon. */
+  (function () {
+    var d = document.documentElement;
+    d.setAttribute('data-product-name', PRODUCT_NAME);
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var forced = /[?&]statique\b/.test(location.search);
+    var gl = false;
+    try { gl = !!document.createElement('canvas').getContext('webgl2'); } catch (err) { gl = false; }
+    d.classList.add(gl && !reduce && !forced ? 'is-3d' : 'is-static');
+    if (/[?&]still=/.test(location.search)) d.classList.add('is-still');
+  })();
+</script>
+<style>
+:root {
+  --blue: #156cdd;
+  --blue-press: #0f58b8;
+  --blue-on-dark: #7fb2ff;
+  --night: #0a0f17;
+  --night-2: #111824;
+  --night-3: #1b2432;
+  --ink: #13161c;
+  --paper: #ffffff;
+  --paper-2: #f2f4f7;
+  --line: #dfe3e9;
+  --line-dark: #273142;
+  --text: #13161c;
+  --text-2: #4a5260;
+  --on-dark: #eef2f7;
+  --on-dark-2: #aab4c3;
+  --ok: #1d7f47;
+  --ok-on-dark: #5fd896;
+  --warn-on-dark: #ffc25c;
+  --err: #bf2f1c;
+  --err-on-dark: #ff8a7a;
+
+  --f-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --f-text: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --gutter: clamp(16px, 4.2vw, 64px);
+  --maxw: 1440px;
+  --header-h: 64px;
+  --ease: cubic-bezier(.2, .7, .1, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--header-h) + 8px); background: var(--night); }
+body {
+  margin: 0;
+  background: var(--night);
+  color: var(--on-dark);
+  font-family: var(--f-text);
+  font-size: 17px;
+  line-height: 1.58;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+img, svg, canvas { display: block; max-width: 100%; }
+a { color: inherit; }
+p { margin: 0 0 1em; }
+h1, h2, h3 { margin: 0; font-family: var(--f-display); font-weight: 800; font-stretch: 78%; letter-spacing: -0.01em; }
+code, kbd, pre { font-family: var(--f-mono); }
+:focus-visible { outline: 3px solid var(--blue-on-dark); outline-offset: 3px; border-radius: 4px; }
+.solid--light :focus-visible { outline-color: var(--blue); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.skip { position: absolute; left: 12px; top: -60px; z-index: 50; background: #fff; color: var(--ink); padding: 10px 14px; border-radius: 8px; font-weight: 600; text-decoration: none; }
+.skip:focus { top: 12px; }
+
+/* ---------- En-tête ---------- */
+.top {
+  position: fixed; inset: 0 0 auto 0; z-index: 30; height: var(--header-h);
+  display: flex; align-items: center; gap: 24px; padding: 0 var(--gutter);
+  color: #fff; transition: background-color .35s var(--ease), box-shadow .35s var(--ease);
+}
+.top.is-solid { background: rgba(10, 15, 23, .94); box-shadow: 0 1px 0 rgba(255,255,255,.08); }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--f-display); font-weight: 800; font-stretch: 100%; font-size: 21px; letter-spacing: -0.01em; }
+.brand svg { width: 30px; height: 30px; }
+.by { margin-left: 14px; padding-left: 14px; border-left: 1px solid currentColor; border-color: rgba(255,255,255,.28); font: 500 12.5px/1.2 var(--f-mono); letter-spacing: .04em; color: inherit; opacity: .8; text-decoration: none; white-space: nowrap; }
+.by b { font-weight: 600; }
+.by:hover { opacity: 1; }
+@media (max-width: 560px) { .by { display: none; } }
+.top nav { margin-left: auto; }
+.top nav ul { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.top nav a { display: block; padding: 8px 11px; font-size: 14.5px; font-weight: 500; text-decoration: none; color: rgba(255,255,255,.86); border-radius: 6px; }
+.top nav a:hover { color: #fff; background: rgba(255,255,255,.1); }
+.btn {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 20px;
+  font: 600 15.5px/1 var(--f-text); text-decoration: none; border-radius: 8px; border: 1.5px solid transparent;
+  transition: transform .2s var(--ease), background-color .2s var(--ease), border-color .2s var(--ease), color .2s;
+}
+.btn svg { width: 16px; height: 16px; transition: transform .25s var(--ease); }
+.btn:hover svg { transform: translateX(3px); }
+.btn--white { background: #fff; color: var(--blue); }
+.btn--white:hover { background: #eaf2fd; }
+.btn--line { border-color: rgba(255,255,255,.7); color: #fff; }
+.btn--line:hover { background: rgba(255,255,255,.12); border-color: #fff; }
+.btn--blue { background: var(--blue); color: #fff; }
+.btn--blue:hover { background: var(--blue-press); }
+.btn--ink-line { border-color: var(--text); color: var(--text); }
+.btn--ink-line:hover { background: var(--text); color: #fff; }
+.top .btn { min-height: 38px; padding: 0 14px; font-size: 14px; }
+@media (max-width: 1080px) { .top nav { display: none; } .top .btn { margin-left: auto; } }
+
+/* ---------- Scène fixe ---------- */
+.stage { position: fixed; inset: 0; height: 100vh; height: 100lvh; z-index: 0; background: var(--blue); }
+.stage canvas { width: 100%; height: 100%; }
+.stage.is-ready { background: var(--night); }
+.scrim {
+  position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; will-change: opacity;
+  background: linear-gradient(90deg, rgba(10,15,23,.95) 0, rgba(10,15,23,.86) 26%, rgba(10,15,23,.35) 44%, rgba(10,15,23,0) 58%);
+}
+.labels { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.lbl {
+  position: absolute; left: 0; top: 0; translate: -50% -100%;
+  font: 500 12.5px/1 var(--f-mono); letter-spacing: .02em; white-space: nowrap;
+  color: #dfe9f7; background: rgba(10,15,23,.82); border: 1px solid rgba(127,178,255,.35);
+  padding: 6px 8px; border-radius: 5px; opacity: 0; transition: opacity .35s var(--ease);
+}
+.lbl.is-on { opacity: 1; }
+.lbl--org { font: 700 13px/1 var(--f-text); letter-spacing: .06em; text-transform: uppercase; color: #fff; background: rgba(21,108,221,.92); border-color: transparent; }
+.lbl--err { color: #ffd2cb; border-color: rgba(255,120,100,.6); }
+.lbl--tech { color: #fff; }
+html:not(.is-3d) .stage, html:not(.is-3d) .scrim, html:not(.is-3d) .labels { display: none; }
+html.is-3d .still { display: none; }
+
+main { position: relative; z-index: 2; }
+
+/* ---------- Typographie commune ---------- */
+.eyebrow { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; font: 500 13px/1.2 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--blue-on-dark); }
+.eyebrow::before { content: ""; width: 26px; height: 2px; background: currentColor; }
+.h2 { font-size: clamp(40px, 5.2vw, 84px); line-height: .94; margin-bottom: 26px; text-wrap: balance; }
+.h3 { font-size: clamp(28px, 2.6vw, 40px); line-height: 1; margin-bottom: 16px; }
+.lead { font-size: clamp(17px, 1.35vw, 20px); color: var(--on-dark-2); max-width: 36em; }
+.dim { color: var(--on-dark-2); }
+.note { font-size: 13.5px; color: var(--on-dark-2); }
+.mono { font-family: var(--f-mono); }
+
+/* ---------- Ouverture ---------- */
+.hero { position: relative; background: var(--blue); color: #fff; }
+.hero__inner { position: relative; min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); align-items: center; gap: 40px; padding: calc(var(--header-h) + 40px) var(--gutter) 80px; max-width: var(--maxw); margin: 0 auto; }
+.hero h1 { font-size: clamp(54px, 8.4vw, 150px); line-height: .86; font-stretch: 74%; letter-spacing: -0.02em; margin-bottom: 30px; text-wrap: balance; }
+.hero .kicker { font: 500 13.5px/1.3 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; margin: 0 0 26px; color: #eaf2fd; }
+.hero .lead { color: #f2f7fe; max-width: 34em; margin-bottom: 34px; }
+.ctas { display: flex; flex-wrap: wrap; gap: 12px; }
+.cue { position: absolute; left: var(--gutter); bottom: 26px; display: flex; align-items: center; gap: 12px; margin: 0; font: 500 13px/1.2 var(--f-mono); letter-spacing: .04em; color: #eaf2fd; }
+.cue span { width: 1.5px; height: 34px; background: rgba(255,255,255,.4); position: relative; overflow: hidden; }
+.cue span::after { content: ""; position: absolute; left: 0; top: -40%; width: 100%; height: 40%; background: #fff; animation: cue 1.8s var(--ease) infinite; }
+@keyframes cue { to { top: 100%; } }
+.still--hero img { width: 100%; height: auto; border-radius: 18px; }
+
+html.is-3d .hero { background: transparent; height: 120vh; }
+html.is-3d .hero__inner { position: sticky; top: 0; height: 100vh; min-height: 0; will-change: opacity, transform; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); }
+html.is-3d .hero__inner[data-gone] { visibility: hidden; }
+
+/* ---------- Chapitres sur la scène ---------- */
+/* La scène est fixe : les textes défilent par-dessus, la caméra suit les repères [data-cam]. */
+.cam { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; }
+.chap { position: relative; }
+.beat { position: relative; }
+.beat__in { position: relative; padding: 88px var(--gutter); max-width: var(--maxw); margin: 0 auto; }
+.panel { max-width: 560px; }
+.panel p { color: var(--on-dark-2); }
+.panel p strong { color: var(--on-dark); font-weight: 600; }
+.sub { display: block; font: 500 13px/1.2 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--blue-on-dark); margin: 0 0 12px; }
+
+html.is-3d .beat__in { max-width: none; min-height: var(--h, 90vh); display: flex; align-items: center; padding-top: calc(var(--header-h) + 20px); padding-bottom: 40px; }
+html.is-3d .panel { width: min(560px, 40vw); }
+
+/* Repli : chaque passage est un plan sombre avec son image fixe */
+html:not(.is-3d) .chap { background: var(--night); border-top: 1px solid var(--line-dark); }
+html:not(.is-3d) .beat__in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(24px, 4vw, 64px); align-items: center; }
+html:not(.is-3d) .beat + .beat .beat__in { padding-top: 0; }
+.still { margin: 0; }
+.still img { width: 100%; height: auto; border-radius: 14px; background: var(--night-2); box-shadow: 0 30px 60px -30px rgba(0,0,0,.6); }
+.still figcaption { margin-top: 10px; font-size: 13px; color: var(--on-dark-2); }
+
+/* Faits */
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 28px; margin: 26px 0 0; }
+.facts div { border-top: 1px solid rgba(127,178,255,.35); padding-top: 10px; }
+.facts dt { font: 500 12.5px/1.3 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--blue-on-dark); margin-bottom: 6px; }
+.facts dd { margin: 0; font-size: 15px; line-height: 1.5; color: var(--on-dark-2); }
+
+.rules { list-style: none; margin: 20px 0 0; padding: 0; counter-reset: r; }
+.rules li { position: relative; padding: 11px 0 11px 44px; border-top: 1px solid rgba(255,255,255,.1); font-size: 15.5px; color: var(--on-dark-2); }
+.rules li::before { counter-increment: r; content: counter(r, decimal-leading-zero); position: absolute; left: 0; top: 13px; font: 500 13px/1 var(--f-mono); color: var(--blue-on-dark); }
+.rules code { color: var(--on-dark); font-size: .92em; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 18px; font: 500 13px/1.3 var(--f-mono); color: var(--on-dark-2); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { width: 22px; height: 3px; border-radius: 2px; background: var(--blue-on-dark); box-shadow: 0 0 10px rgba(79,149,255,.9); }
+.legend i.r { background: #ff6a58; box-shadow: 0 0 10px rgba(255,90,70,.8); }
+.legend i.w { background: #e6efff; box-shadow: 0 0 10px rgba(200,225,255,.9); }
+.legend b { width: 10px; height: 10px; border-radius: 50%; font-weight: 400; }
+
+/* ---------- Fonctions : un seul écran, huit onglets ---------- */
+.fns { position: relative; }
+.fns__stick { position: relative; padding: 88px var(--gutter); max-width: var(--maxw); margin: 0 auto; }
+.fns .h2 { font-size: clamp(36px, 4vw, 64px); margin-bottom: 18px; }
+.fn-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; padding: 0; }
+.fn-tab {
+  min-height: 36px; padding: 0 11px; border: 1px solid rgba(127,178,255,.38); border-radius: 6px;
+  background: rgba(12,17,25,.72); color: #d7e5fb; font: 500 13px/1 var(--f-mono); cursor: pointer; white-space: nowrap;
+  transition: background-color .2s var(--ease), border-color .2s var(--ease), color .2s;
+}
+.fn-tab:hover { border-color: var(--blue-on-dark); color: #fff; }
+.fn-tab[aria-selected="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+.fnp { min-height: 13.5em; }
+.fnp[hidden] { display: none; }
+.fnp h3 { font-size: clamp(28px, 2.7vw, 42px); line-height: .98; margin-bottom: 12px; }
+.fn__n { display: block; font: 500 13px/1 var(--f-mono); color: var(--blue-on-dark); margin-bottom: 10px; letter-spacing: .06em; }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; padding: 0; list-style: none; }
+.tags li { font: 500 12.5px/1 var(--f-mono); padding: 7px 9px; border: 1px solid rgba(127,178,255,.4); color: #cfe0fa; border-radius: 5px; }
+.fn-bar { height: 2px; margin-top: 18px; background: rgba(255,255,255,.12); border-radius: 1px; overflow: hidden; }
+.fn-bar i { display: block; height: 100%; width: 12.5%; background: var(--blue-on-dark); transform-origin: 0 0; }
+.fn-figure { display: none; }
+.beat__in > *, .fns__stick > * { min-width: 0; }
+
+html.is-3d .fns__track { height: 230vh; position: relative; }
+html.is-3d .fns__stick { position: sticky; top: 0; height: 100vh; max-width: none; display: flex; align-items: center; padding-top: calc(var(--header-h) + 16px); padding-bottom: 24px; }
+html.is-3d .fns .panel { width: min(540px, 40vw); }
+html:not(.is-3d) .fn-bar { display: none; }
+
+/* Repli : écran 2D à droite du texte */
+html:not(.is-3d) .fns { background: var(--night); border-top: 1px solid var(--line-dark); }
+html:not(.is-3d) .fns__stick { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(24px, 4vw, 64px); align-items: center; }
+html:not(.is-3d) .fn-figure { display: block; margin: 0; }
+.monitor { position: relative; padding: 2.2% 2.2% 2.6%; background: linear-gradient(#1d2128, #121418); border-radius: 18px; box-shadow: 0 0 0 1px rgba(255,255,255,.06) inset, 0 40px 80px -40px rgba(0,0,0,.8); }
+.monitor__screen { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 4px; background: #f5f6f8; }
+.monitor__screen img, .monitor__screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.monitor__stand { width: 18%; height: 34px; margin: 0 auto; background: linear-gradient(90deg, #8f97a2, #cfd5dc 40%, #9aa2ad); clip-path: polygon(22% 0, 78% 0, 100% 100%, 0 100%); }
+.fn-figure figcaption { margin-top: 14px; font-size: 13px; color: var(--on-dark-2); }
+
+/* ---------- Cloisonnement ---------- */
+.code {
+  margin: 22px 0 0; padding: 16px 18px; background: #0c1119; border: 1px solid var(--line-dark); border-radius: 10px;
+  font: 400 13.5px/1.65 var(--f-mono); color: #d5deea; overflow-x: auto; white-space: pre;
+}
+.code .c { color: #7f8ba0; }
+.code .k { color: #7fb2ff; }
+.code .e { color: #ff9b8c; }
+.tests { margin: 20px 0 0; padding: 14px 16px; background: #0c1119; border: 1px solid var(--line-dark); border-radius: 10px; font: 400 13px/1.5 var(--f-mono); color: #cdd6e3; list-style: none; }
+.tests li { display: flex; gap: 10px; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed rgba(255,255,255,.08); opacity: .35; transition: opacity .3s; }
+.tests li:last-child { border-bottom: 0; }
+.tests li.is-done { opacity: 1; }
+.tests li span:first-child { overflow-wrap: anywhere; }
+.tests li span:last-child { color: var(--ok-on-dark); flex: none; }
+.switches { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.switch {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px;
+  background: #0c1119; border: 1px solid var(--line-dark); border-radius: 8px; color: var(--on-dark); font: 500 14.5px/1.2 var(--f-text); cursor: pointer; text-align: left;
+}
+.switch:hover { border-color: #3b4a61; }
+.switch i { position: relative; flex: none; width: 38px; height: 22px; border-radius: 11px; background: var(--blue); transition: background .25s; }
+.switch i::after { content: ""; position: absolute; top: 3px; left: 19px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .25s var(--ease); }
+.switch[aria-checked="false"] { color: var(--on-dark-2); }
+.switch[aria-checked="false"] i { background: #3a4558; }
+.switch[aria-checked="false"] i::after { left: 3px; }
+.switch-status { min-height: 3em; margin-top: 12px; font-size: 14.5px; }
+
+/* ---------- Journal ---------- */
+.journal { margin: 22px 0 0; background: #0c1119; border: 1px solid var(--line-dark); border-radius: 10px; overflow: hidden; }
+.journal__head { display: flex; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line-dark); font: 500 12.5px/1.3 var(--f-mono); color: var(--on-dark-2); }
+.journal ol { list-style: none; margin: 0; padding: 0; }
+.journal li { display: grid; grid-template-columns: 68px 74px 1fr; gap: 4px 10px; padding: 9px 14px; border-bottom: 1px solid rgba(255,255,255,.06); font: 400 13px/1.4 var(--f-mono); color: #cdd6e3; animation: in .5s var(--ease); }
+.journal li:last-child { border-bottom: 0; }
+.journal time { color: var(--on-dark-2); }
+.journal .act { color: var(--blue-on-dark); }
+.journal .tgt { grid-column: 3; color: var(--on-dark-2); font-family: var(--f-text); font-size: 13px; }
+@keyframes in { from { opacity: 0; transform: translateY(-6px); } }
+
+/* ---------- Mises à jour ---------- */
+.seg { display: inline-flex; margin: 18px 0 6px; padding: 3px; background: #0c1119; border: 1px solid var(--line-dark); border-radius: 9px; }
+.seg button { border: 0; background: transparent; color: var(--on-dark-2); font: 600 14px/1 var(--f-text); padding: 10px 13px; border-radius: 7px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--blue); color: #fff; }
+.seq { list-style: none; margin: 12px 0 0; padding: 0; }
+.seq li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid rgba(255,255,255,.08); font-size: 14.5px; line-height: 1.5; color: var(--on-dark-2); }
+.seq li b { font: 500 13px/1.6 var(--f-mono); color: var(--blue-on-dark); }
+.seq li.fail b { color: var(--warn-on-dark); }
+.seq li.is-hidden { display: none; }
+.leds { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; font-size: 13.5px; color: var(--on-dark-2); }
+.leds span { display: inline-flex; align-items: center; gap: 7px; }
+.leds i { width: 9px; height: 9px; border-radius: 50%; }
+
+/* ---------- Sections pleines ---------- */
+.solid { position: relative; z-index: 2; }
+.solid .wrap { max-width: var(--maxw); margin: 0 auto; padding: clamp(64px, 8vw, 112px) var(--gutter); }
+.solid--ink { background: var(--ink); color: var(--on-dark); }
+.solid--blue { background: var(--blue); color: #fff; }
+.solid--blue .eyebrow { color: #fff; }
+
+.sec-grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: clamp(32px, 5vw, 80px); align-items: start; }
+.srules { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+.srules li { display: grid; grid-template-columns: 44px 1fr; gap: 4px 12px; padding: 16px 0; border-top: 1px solid rgba(255,255,255,.14); }
+.srules b { font: 500 13.5px/1.5 var(--f-mono); color: var(--blue-on-dark); }
+.srules h3 { font-family: var(--f-text); font-stretch: 100%; font-weight: 600; font-size: 17px; line-height: 1.3; letter-spacing: 0; margin: 0 0 4px; }
+.srules p { margin: 0; color: var(--on-dark-2); font-size: 15px; line-height: 1.5; }
+
+.plat-block { margin-top: clamp(48px, 6vw, 80px); padding-top: 32px; border-top: 2px solid rgba(255,255,255,.8); }
+.plat { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 15.5px; }
+.plat th, .plat td { text-align: left; padding: 13px 16px 13px 0; border-bottom: 1px solid rgba(255,255,255,.12); vertical-align: top; }
+.plat thead th { font: 500 12.5px/1.2 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--on-dark-2); }
+.plat tbody th { font-family: var(--f-display); font-weight: 800; font-stretch: 80%; font-size: 22px; line-height: 1.1; }
+.plat td.y { font-family: var(--f-mono); font-size: 14px; color: var(--ok-on-dark); white-space: nowrap; }
+.plat td.n { font-family: var(--f-mono); font-size: 14px; color: var(--on-dark-2); }
+.plat td:last-child { color: var(--on-dark-2); }
+.plat-note { margin: 18px 0 0; max-width: 60em; font-size: 15px; color: var(--on-dark-2); }
+
+.agpl { font-family: var(--f-display); font-weight: 900; font-stretch: 66%; white-space: nowrap; font-size: clamp(76px, 11.5vw, 190px); line-height: .8; letter-spacing: -0.03em; margin: 0 0 28px; }
+.lic-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: clamp(32px, 5vw, 80px); align-items: end; }
+.solid--blue p { color: #f2f7fe; font-size: 17.5px; }
+.tree { margin: 0; padding: 20px 22px; background: #0f58b8; border-radius: 12px; font: 400 13.5px/1.7 var(--f-mono); color: #eaf2fd; overflow-x: auto; }
+.tree b { color: #fff; font-weight: 500; }
+.tree span { color: #c4dbfb; }
+
+.offer { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-top: clamp(40px, 5vw, 64px); border: 2px solid var(--ink); border-radius: 16px; overflow: hidden; }
+.offer > div { padding: clamp(22px, 3vw, 40px); background: #fff; color: var(--text); }
+.offer > div p { color: var(--text-2); font-size: 16px; }
+.offer > div + div { border-left: 2px solid var(--ink); background: var(--ink); color: #fff; }
+.offer > div + div p { color: var(--on-dark-2); }
+.offer .tag { font: 500 12.5px/1.2 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--blue); margin: 0 0 14px; }
+.offer > div + div .tag { color: var(--blue-on-dark); }
+.offer h3 { font-size: clamp(30px, 3vw, 46px); line-height: .95; margin-bottom: 14px; }
+.offer .btn { margin-top: 6px; }
+.offer .btn--white { color: var(--blue); }
+.nots { margin: 28px 0 0; max-width: 60em; font-size: 15.5px; }
+
+.fin .wrap { padding-top: clamp(56px, 7vw, 96px); padding-bottom: clamp(56px, 7vw, 96px); }
+.fin .h2 { font-size: clamp(44px, 6.4vw, 108px); max-width: 12em; }
+
+.foot { background: var(--night); color: var(--on-dark-2); position: relative; z-index: 2; border-top: 1px solid var(--line-dark); }
+.foot .wrap { max-width: var(--maxw); margin: 0 auto; padding: 48px var(--gutter) 40px; display: grid; grid-template-columns: 1.2fr 2fr; gap: 32px; }
+.foot ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.foot a { text-decoration: none; color: var(--on-dark); font-size: 15px; }
+.foot a:hover { text-decoration: underline; }
+.foot p { font-size: 13.5px; margin: 16px 0 0; }
+
+/* ---------- Téléphone ---------- */
+@media (max-width: 820px) {
+  body { font-size: 16px; }
+  .hero__inner { grid-template-columns: 1fr; align-content: start; gap: 28px; padding-top: calc(var(--header-h) + 28px); }
+  .hero h1 { font-size: clamp(46px, 13.5vw, 72px); margin-bottom: 20px; }
+  .hero .lead { margin-bottom: 24px; font-size: 16.5px; }
+  .hero .kicker { margin-bottom: 18px; font-size: 12.5px; }
+  html.is-3d .hero__inner { grid-template-columns: 1fr; align-content: start; }
+  .cue { display: none; }
+  .hero .btn { min-height: 42px; padding: 0 16px; font-size: 14.5px; }
+  .facts { grid-template-columns: 1fr; gap: 12px; }
+  .switches { grid-template-columns: 1fr 1fr; }
+  .switch { font-size: 13.5px; padding: 10px; }
+  .switch i { width: 34px; height: 20px; }
+  .switch i::after { width: 14px; height: 14px; left: 17px; }
+  html:not(.is-3d) .beat__in, html:not(.is-3d) .fns__stick { grid-template-columns: 1fr; padding-top: 56px; padding-bottom: 56px; }
+  html.is-3d .scrim { background: linear-gradient(0deg, rgba(10,15,23,.96) 0, rgba(10,15,23,.85) 45%, rgba(10,15,23,0) 66%); }
+  /* les textes passent en cartes, la scène reste visible au-dessus */
+  html.is-3d .beat__in { min-height: var(--hm, 70vh); align-items: flex-end; padding: 28vh 12px 4vh; }
+  html.is-3d .panel { width: 100%; max-width: none; background: rgba(10,15,23,.9); border: 1px solid var(--line-dark); border-top: 2px solid var(--blue); border-radius: 12px; padding: 20px 18px; }
+  html.is-3d .fns__track { height: 240vh; }
+  html.is-3d .fns__stick { align-items: flex-end; padding: calc(var(--header-h) + 8px) 12px 12px; }
+  html.is-3d .fns .panel { width: 100%; max-height: 56vh; overflow: auto; }
+  .fns .h2 { font-size: 28px; margin-bottom: 12px; }
+  .fn-tabs { flex-wrap: nowrap; overflow-x: auto; margin-left: -4px; margin-right: -4px; padding: 2px 4px 4px; scrollbar-width: none; }
+  .fn-tabs::-webkit-scrollbar { display: none; }
+  .fnp { min-height: 0; }
+  .fnp h3 { font-size: 26px; }
+  html.is-3d .fns .note { display: none; }
+  .h2 { font-size: clamp(34px, 10vw, 52px); margin-bottom: 16px; }
+  .h3 { font-size: 28px; }
+  html.is-3d .panel .lead, html.is-3d .panel p { font-size: 15.5px; }
+  .journal li { grid-template-columns: 62px 1fr; }
+  .journal .who { grid-column: 2; }
+  .journal .act { grid-column: 2; }
+  .journal .tgt { grid-column: 2; }
+  .monitor__stand { display: none; }
+  .sec-grid, .lic-grid, .offer, .srules { grid-template-columns: 1fr; }
+  .offer > div + div { border-left: 0; border-top: 2px solid var(--ink); }
+  .plat thead { display: none; }
+  .plat, .plat tbody, .plat tr, .plat th, .plat td { display: block; }
+  .plat tr { padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,.12); }
+  .plat th, .plat td { border: 0; padding: 3px 0; }
+  .plat td.y, .plat td.n { display: inline-block; margin-right: 16px; }
+  .plat td.y::before, .plat td.n::before { content: attr(data-l) " : "; color: var(--on-dark-2); }
+  .foot .wrap { grid-template-columns: 1fr; }
+}
+
+/* Mouvement réduit : rien n'anime */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+html.is-still .top, html.is-still main, html.is-still .foot, html.is-still .scrim, html.is-still .labels { display: none !important; }
+</style>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+
+<header class="top" id="top">
+  <a class="brand" href="#ouverture" aria-label="Accueil">
+    <svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M40 134.259 C40 82.201 82.201 40 134.259 40 L322.778 40 C374.836 40 417.037 82.201 417.037 134.259 L417.037 247.992 L358.125 223.991 L358.125 134.259 C358.125 114.737 342.299 98.912 322.778 98.912 L134.259 98.912 C114.737 98.912 98.912 114.737 98.912 134.259 L98.912 322.778 C98.912 342.299 114.737 358.125 134.259 358.125 L223.991 358.125 L247.992 417.037 L134.259 417.037 C82.201 417.037 40 374.836 40 322.778 Z"/><path fill="currentColor" d="M213.491 200.053 L444.549 294.188 C448.613 295.844 451.183 299.891 450.954 304.273 C450.726 308.656 447.748 312.413 443.533 313.636 L342.863 342.863 L313.636 443.533 C312.413 447.748 308.656 450.726 304.273 450.954 C299.891 451.183 295.844 448.613 294.188 444.549 L200.053 213.491 C198.488 209.649 199.378 205.244 202.311 202.311 C205.244 199.378 209.649 198.488 213.491 200.053 Z"/></svg>
+    <span data-name>Lucarne</span>
+  </a>
+  <a class="by" href="#" data-todo="Site de Pulse myIT">par <b>Pulse myIT</b></a>
+  <nav aria-label="Sections">
+    <ul>
+      <li><a href="#connexion">Connexion</a></li>
+      <li><a href="#fonctions">Fonctions</a></li>
+      <li><a href="#cloisonnement">Organisations</a></li>
+      <li><a href="#journal">Journal</a></li>
+      <li><a href="#securite">Sécurité</a></li>
+      <li><a href="#licence">Licence</a></li>
+      <li><a href="#offre">Offre</a></li>
+    </ul>
+  </nav>
+  <a class="btn btn--line" href="#" data-todo="Dépôt public du code source">Code source</a>
+</header>
+
+<div class="stage" id="stage" aria-hidden="true"><canvas id="scene"></canvas></div>
+<div class="scrim" aria-hidden="true"></div>
+<div class="labels" id="labels"></div>
+
+<main id="contenu">
+
+  <!-- Ouverture : le pointeur entre dans le cadre, la caméra traverse le cadre -->
+  <section class="hero" id="ouverture" aria-labelledby="titre">
+    <span class="cam" data-cam="0" data-at="0" style="top:0"></span>
+    <span class="cam" data-cam="1" data-at="0" style="top:26vh"></span>
+    <span class="cam" data-cam="2" data-at="0" style="top:62vh"></span>
+    <div class="hero__inner">
+      <div>
+        <p class="kicker">Administration et prise en main à distance · AGPL-3.0</p>
+        <h1 id="titre">Prenez la main sur tout le parc.</h1>
+        <p class="lead"><span data-name>Lucarne</span> administre et dépanne les postes de vos clients depuis une console web : bureau distant, paquets et correctifs, PowerShell, journaux d'événements Windows. L'agent et le serveur sont écrits en Rust, et tout le code est publié sous licence AGPL-3.0.</p>
+        <div class="ctas">
+          <a class="btn btn--white" href="#" data-todo="Documentation d'installation">Installer sur votre serveur <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
+          <a class="btn btn--line" href="#" data-todo="Dépôt public du code source">Lire le code source</a>
+        </div>
+      </div>
+      <figure class="still still--hero">
+        <img src="stills/ouverture.webp" width="1600" height="1000" alt="Le symbole en relief, blanc sur un mur bleu : un cadre d'écran dans lequel entre un pointeur. Par l'ouverture du cadre, on aperçoit le parc dans la pénombre." loading="lazy">
+      </figure>
+      <p class="cue"><span></span>Faites défiler : le pointeur entre dans le cadre</p>
+    </div>
+  </section>
+
+  <div id="chapitres">
+
+  <!-- 01 Connexion : le parc, les deux portes du serveur, la session, en une trajectoire -->
+  <section class="chap" id="connexion" aria-labelledby="t-connexion">
+    <div class="beat" style="--h:95vh">
+      <span class="cam" data-cam="3" data-at="0" style="top:-18vh"></span>
+      <span class="cam" data-cam="4" data-at="0" style="top:22vh"></span>
+      <div class="beat__in">
+        <div class="panel">
+          <p class="eyebrow">01 · Connexion</p>
+          <h2 class="h2" id="t-connexion">Aucun port entrant chez le client.</h2>
+          <p class="lead">Chaque poste appelle, aucun n'écoute. L'agent ouvre lui-même une connexion sortante vers votre serveur, traverse le NAT du client et garde la liaison ouverte. Sur le pare-feu du client, il n'y a rien à ouvrir.</p>
+          <dl class="facts">
+            <div><dt>Transport</dt><dd>TLS 1.3, certificat du serveur épinglé par l'agent. Un proxy qui intercepte le trafic fait échouer la connexion.</dd></div>
+            <div><dt>Identité du poste</dt><dd>Clé privée générée sur le poste, qui ne le quitte jamais. Enrôlement par jeton de groupe limité et révocable.</dd></div>
+          </dl>
+          <div class="legend" aria-hidden="true"><span><i></i>connexion sortante d'un agent</span></div>
+        </div>
+        <figure class="still"><img src="stills/parc.webp" width="1600" height="1000" loading="lazy" alt="Maquette du parc vue de haut : trois organisations sur des îlots séparés par des cloisons, chacune avec ses bureaux et ses postes. De chaque poste part un flux bleu qui rejoint le serveur, au fond."></figure>
+      </div>
+    </div>
+    <div class="beat" style="--h:75vh">
+      <span class="cam" data-cam="5" data-at="0" style="top:-12vh"></span>
+      <div class="beat__in">
+        <div class="panel">
+          <h3 class="h3"><span class="sub">Exposition réseau</span>Deux portes, deux règles.</h3>
+          <p>Les agents arrivent sur <code>agents.&lt;domaine&gt;</code>, ouvert à toute adresse : un poste vit derrière une IP qu'on ne connaît pas. Les techniciens arrivent sur <code>console.&lt;domaine&gt;</code>, qui n'accepte que les adresses listées pour leur organisation.</p>
+          <ul class="rules">
+            <li>La liste est appliquée au proxy inverse, puis dans l'application, qui ne lit l'adresse du client qu'à travers un proxy déclaré de confiance.</li>
+            <li>Une requête hors liste avec un en-tête <code>X-Forwarded-For</code> forgé est refusée. Un test le vérifie à chaque intégration continue.</li>
+          </ul>
+          <div class="legend" aria-hidden="true"><span><i></i>jambe agent</span><span><i class="r"></i>tentative refusée</span></div>
+        </div>
+        <figure class="still"><img src="stills/reseau.webp" width="1600" height="1000" loading="lazy" alt="Le serveur et ses deux écouteurs, des modules réseau posés sur son socle : à l'avant celui des agents, sur le côté celui de la console. Le poste du technicien s'y connecte ; une tentative rouge venue d'une adresse hors liste s'arrête sur l'écouteur de la console."></figure>
+      </div>
+    </div>
+    <div class="beat" style="--h:80vh">
+      <span class="cam" data-cam="6" data-at="0" style="top:-14vh"></span>
+      <span class="cam" data-cam="7" data-at="0" style="top:50vh"></span>
+      <div class="beat__in">
+        <div class="panel">
+          <h3 class="h3"><span class="sub">Session</span>Le relais joint les deux jambes.</h3>
+          <p>Le technicien ouvre la session depuis la console. Le relais du serveur relie la connexion de son navigateur à celle que l'agent tient déjà ouverte. Selon le réglage du groupe, l'utilisateur du poste accepte la session, en est prévenu ou n'est pas sollicité, et tout entre au journal d'audit.</p>
+          <div class="legend" aria-hidden="true"><span><i class="w"></i>session du technicien</span><span><i></i>connexions des agents</span></div>
+        </div>
+        <figure class="still"><img src="stills/session.webp" width="1600" height="1000" loading="lazy" alt="Un flux clair part du poste du technicien, entre par l'écouteur de la console, traverse le relais au-dessus du serveur et rejoint un poste de l'accueil du cabinet comptable."></figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 Fonctions : la caméra entre dans l'écran du poste ; huit onglets, choisis au défilement ou au clavier -->
+  <section class="fns" id="fonctions" aria-labelledby="t-fonctions">
+    <div class="fns__track" id="fns-track">
+      <span class="cam" data-cam="8" data-at="0" style="top:0"></span>
+      <span class="cam" data-cam="8" data-at="0" style="top:130vh"></span>
+      <div class="fns__stick">
+        <div class="panel">
+          <p class="eyebrow">02 · Fonctions</p>
+          <h2 class="h2" id="t-fonctions">Tout ce qu'on fait sur un poste, depuis la console.</h2>
+          <div class="fn-tabs" role="tablist" aria-label="Fonctions">
+            <button class="fn-tab" role="tab" type="button" id="tab-bureau" aria-controls="fn-bureau" aria-selected="true" data-fn="bureau">Bureau distant</button>
+            <button class="fn-tab" role="tab" type="button" id="tab-paquets" aria-controls="fn-paquets" aria-selected="false" tabindex="-1" data-fn="paquets">Paquets</button>
+            <button class="fn-tab" role="tab" type="button" id="tab-powershell" aria-controls="fn-powershell" aria-selected="false" tabindex="-1" data-fn="powershell">PowerShell</button>
+            <button class="fn-tab" role="tab" type="button" id="tab-journaux" aria-controls="fn-journaux" aria-selected="false" tabindex="-1" data-fn="journaux">Journaux</button>
+            <button class="fn-tab" role="tab" type="button" id="tab-terminal" aria-controls="fn-terminal" aria-selected="false" tabindex="-1" data-fn="terminal">Terminal</button>
+            <button class="fn-tab" role="tab" type="button" id="tab-fichiers" aria-controls="fn-fichiers" aria-selected="false" tabindex="-1" data-fn="fichiers">Fichiers</button>
+            <button class="fn-tab" role="tab" type="button" id="tab-maj" aria-controls="fn-maj" aria-selected="false" tabindex="-1" data-fn="maj">Mises à jour</button>
+            <button class="fn-tab" role="tab" type="button" id="tab-ia" aria-controls="fn-ia" aria-selected="false" tabindex="-1" data-fn="ia">Agent IA</button>
+          </div>
+          <div class="fnp" role="tabpanel" id="fn-bureau" aria-labelledby="tab-bureau" tabindex="0">
+            <span class="fn__n">01 / 08</span>
+            <h3>Bureau distant</h3>
+            <p>Le technicien voit et pilote l'écran du poste depuis son navigateur, sous Windows, sous Linux (X11 et Wayland) et sous macOS. Les raccourcis et combinaisons de touches passent par la barre de session.</p>
+            <ul class="tags"><li>Windows</li><li>Linux X11 et Wayland</li><li>macOS</li></ul>
+          </div>
+          <div class="fnp" role="tabpanel" id="fn-paquets" aria-labelledby="tab-paquets" tabindex="0" hidden>
+            <span class="fn__n">02 / 08</span>
+            <h3>Paquets et correctifs</h3>
+            <p>Un logiciel ou un correctif part vers un groupe de postes par winget, présent sur Windows dès l'installation. La console garde ce qui a été installé où, et les déploiements attendent la fenêtre de maintenance du groupe.</p>
+            <ul class="tags"><li>winget</li><li>fenêtres de maintenance</li></ul>
+          </div>
+          <div class="fnp" role="tabpanel" id="fn-powershell" aria-labelledby="tab-powershell" tabindex="0" hidden>
+            <span class="fn__n">03 / 08</span>
+            <h3>PowerShell à distance</h3>
+            <p>Une commande ou un script s'exécute sur un poste ou sur un groupe. Chaque sortie revient poste par poste avec son code de retour, et le script exécuté est conservé en entier dans le journal.</p>
+            <ul class="tags"><li>bibliothèque de scripts</li><li>sortie par poste</li></ul>
+          </div>
+          <div class="fnp" role="tabpanel" id="fn-journaux" aria-labelledby="tab-journaux" tabindex="0" hidden>
+            <span class="fn__n">04 / 08</span>
+            <h3>Journaux d'événements Windows</h3>
+            <p>L'Observateur d'événements se lit depuis la console, filtré par journal et par niveau, sans prendre la main sur le poste. La lecture du journal Security est un droit à part, et chaque lecture est tracée.</p>
+            <ul class="tags"><li>System</li><li>Application</li><li>Security</li></ul>
+          </div>
+          <div class="fnp" role="tabpanel" id="fn-terminal" aria-labelledby="tab-terminal" tabindex="0" hidden>
+            <span class="fn__n">05 / 08</span>
+            <h3>Terminal et enregistrement</h3>
+            <p>PowerShell, cmd, sh ou bash dans le navigateur. Le contenu des sessions est enregistré par le serveur, hors de portée de l'agent, et se relit depuis la console. La relecture est elle-même journalisée.</p>
+            <ul class="tags"><li>relecture des sessions</li></ul>
+          </div>
+          <div class="fnp" role="tabpanel" id="fn-fichiers" aria-labelledby="tab-fichiers" tabindex="0" hidden>
+            <span class="fn__n">06 / 08</span>
+            <h3>Transfert de fichiers</h3>
+            <p>L'arborescence du poste se parcourt depuis la console. Un fichier déposé n'apparaît à son emplacement qu'une fois complet, et chaque transfert figure au journal d'audit avec sa taille et son empreinte.</p>
+            <ul class="tags"><li>dépôt</li><li>récupération</li></ul>
+          </div>
+          <div class="fnp" role="tabpanel" id="fn-maj" aria-labelledby="tab-maj" tabindex="0" hidden>
+            <span class="fn__n">07 / 08</span>
+            <h3>Mise à jour des agents</h3>
+            <p>Une nouvelle version de l'agent se déploie par campagne. L'agent vérifie l'empreinte du binaire, bascule, et revient seul à la version précédente si la nouvelle ne se reconnecte pas.</p>
+            <ul class="tags"><li>retour arrière automatique</li></ul>
+          </div>
+          <div class="fnp" role="tabpanel" id="fn-ia" aria-labelledby="tab-ia" tabindex="0" hidden>
+            <span class="fn__n">08 / 08</span>
+            <h3>Un agent IA branché sur le parc</h3>
+            <p>Le serveur MCP donne à un agent IA un accès en lecture au parc de l'organisation. Une commande qu'il propose ne s'exécute qu'après la validation d'un technicien dans la console, et chaque appel d'outil entre au journal.</p>
+            <ul class="tags"><li>MCP</li><li>validation humaine</li></ul>
+          </div>
+          <div class="fn-bar" aria-hidden="true"><i id="fn-bar"></i></div>
+          <p class="note" style="margin-top:12px">Écrans dessinés pour la page, d'après la console. Noms de postes et de personnes : des exemples.</p>
+        </div>
+        <figure class="fn-figure" aria-hidden="true">
+          <div class="monitor"><div class="monitor__screen"><img src="stills/fonction-bureau.webp" width="1600" height="1000" alt="" loading="lazy"><canvas id="fn-canvas"></canvas></div></div>
+          <div class="monitor__stand"></div>
+          <figcaption>Interface dessinée pour la page, d'après la console. <span id="fn-count">01 / 08</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 Cloisonnement -->
+  <section class="chap" id="cloisonnement" aria-labelledby="t-cloison">
+    <div class="beat" style="--h:110vh">
+      <span class="cam" data-cam="9" data-at="0" style="top:-40vh"></span>
+      <span class="cam" data-cam="10" data-at="0" style="top:45vh"></span>
+      <div class="beat__in">
+        <div class="panel">
+          <p class="eyebrow">03 · Multi-organisations</p>
+          <h2 class="h2" id="t-cloison">Une organisation ne voit jamais sa voisine.</h2>
+          <p>Le filtre vit dans la couche d'accès aux données : toute fonction qui lit ou écrit une ressource exige une portée d'organisation. Une ressource d'une autre organisation n'existe pas : la réponse est « introuvable », jamais « interdit ».</p>
+<pre class="code" aria-label="Extrait de code Rust"><span class="k">let</span> scope = OrgScope::from_verified_claims(org, user, role);
+<span class="k">let</span> machine = machines.get_machine(&amp;scope, id).<span class="k">await</span>?;
+<span class="e">machines.get_machine(id)</span>  <span class="c">// sans portée : ne compile pas</span></pre>
+          <p style="margin-top:18px">Le test d'étanchéité tourne à chaque intégration continue : l'organisation A tente d'atteindre chaque type de ressource de B. Une table ajoutée sans entrer dans ce test fait échouer le second.</p>
+          <ol class="tests" id="tests" aria-label="Tests d'étanchéité (noms réels, sortie abrégée)">
+            <li><span>c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b</span><span>ok</span></li>
+            <li><span>c3_meta_toute_table_avec_organization_id_est_couverte_par_le_test</span><span>ok</span></li>
+            <li><span>c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b</span><span>ok</span></li>
+            <li><span>c3_mcp_un_jeton_de_a_n_atteint_aucune_ressource_de_b</span><span>ok</span></li>
+          </ol>
+          <p style="margin-top:18px">Chaque organisation coupe aussi les fonctions qu'elle refuse : plus aucun rôle ne les ouvre chez elle, administrateur compris.</p>
+          <ul class="switches" aria-label="Fonctionnalités de l'organisation Mairie (démonstration)">
+            <li><button class="switch" role="switch" aria-checked="true" type="button">Prise en main<i></i></button></li>
+            <li><button class="switch" role="switch" aria-checked="true" type="button">Terminal<i></i></button></li>
+            <li><button class="switch" role="switch" aria-checked="true" type="button">Scripts et commandes<i></i></button></li>
+            <li><button class="switch" role="switch" aria-checked="true" type="button">Fichiers<i></i></button></li>
+          </ul>
+          <p class="switch-status note" id="switch-status" aria-live="polite">Démonstration pour l'organisation Mairie : touchez un interrupteur.</p>
+        </div>
+        <figure class="still"><img src="stills/cloison.webp" width="1600" height="1000" loading="lazy" alt="La cloison entre deux organisations, vue au ras des bureaux : des tentatives rouges parties du cabinet comptable s'arrêtent contre la paroi."></figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 Journal d'audit -->
+  <section class="chap" id="journal" aria-labelledby="t-journal">
+    <div class="beat" style="--h:85vh">
+      <span class="cam" data-cam="11" data-at="0" style="top:-30vh"></span>
+      <div class="beat__in">
+        <div class="panel">
+          <p class="eyebrow">04 · Journal d'audit</p>
+          <h2 class="h2" id="t-journal">Qui a pris la main, sur quel poste, combien de temps.</h2>
+          <p>Chaque action sensible est horodatée et attribuée à une personne ou à un agent IA. Le journal est cloisonné par organisation, et sa rétention se règle.</p>
+          <div class="journal">
+            <div class="journal__head"><span>journal d'audit</span><span>exemple d'entrées</span></div>
+            <ol id="journal-list" aria-live="off"></ol>
+          </div>
+          <p class="note" style="margin-top:10px">Noms d'actions du produit ; personnes et postes sont des exemples.</p>
+        </div>
+        <figure class="still"><img src="stills/journal.webp" width="1600" height="1000" loading="lazy" alt="Le parc vu de haut, un poste du cabinet comptable cerclé de lumière au moment où une action le concerne."></figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 Mises à jour -->
+  <section class="chap" id="mises-a-jour" aria-labelledby="t-maj">
+    <div class="beat" style="--h:95vh">
+      <span class="cam" data-cam="12" data-at="0" style="top:-30vh"></span>
+      <span class="cam" data-cam="13" data-at="0" style="top:55vh"></span>
+      <div class="beat__in">
+        <div class="panel">
+          <p class="eyebrow">05 · Mise à jour des agents</p>
+          <h2 class="h2" id="t-maj">Un agent qui sait revenir en arrière.</h2>
+          <p>La nouvelle version fait ses preuves sous la surveillance de l'ancienne avant de prendre sa place.</p>
+          <div class="seg" role="group" aria-label="Scénario">
+            <button type="button" aria-pressed="true" data-scenario="ok">Le candidat se connecte</button>
+            <button type="button" aria-pressed="false" data-scenario="ko">Le candidat échoue</button>
+          </div>
+          <ol class="seq" id="seq">
+            <li><b>1</b><span>L'agent en place télécharge le binaire, contrôle sa taille et son empreinte, puis le lance comme processus enfant.</span></li>
+            <li data-s="ok"><b>2</b><span>Le candidat réussit sa poignée de main avec la passerelle et écrit un témoin.</span></li>
+            <li data-s="ok"><b>3</b><span>Bascule atomique, redémarrage sur le nouveau binaire, confirmation au serveur.</span></li>
+            <li data-s="ko" class="fail is-hidden"><b>2</b><span>Le candidat plante, ou ne se connecte pas dans le délai : l'agent en place l'arrête et le supprime.</span></li>
+            <li data-s="ko" class="fail is-hidden"><b>3</b><span>L'agent en place se reconnecte et rapporte le retour arrière, avec la version refusée et la raison.</span></li>
+          </ol>
+          <div class="leds" aria-label="Sur la maquette">
+            <span><i style="background:#4f95ff"></i>en service</span>
+            <span><i style="background:#ffb02e"></i>bascule</span>
+            <span><i style="background:#35d07f"></i>reconnecté</span>
+            <span><i style="background:#ff4a3a"></i>retour arrière</span>
+          </div>
+        </div>
+        <figure class="still"><img src="stills/maj.webp" width="1600" height="1000" loading="lazy" alt="Le parc pendant une campagne de mise à jour : les témoins des postes passent du bleu à l'ambre puis au vert, l'un d'eux en rouge revient à sa version."></figure>
+      </div>
+    </div>
+  </section>
+
+  </div><!-- /chapitres -->
+
+  <!-- 06 Sécurité et plateformes -->
+  <section class="solid solid--ink" id="securite" aria-labelledby="t-secu">
+    <div class="wrap">
+      <div class="sec-grid">
+        <div>
+          <p class="eyebrow">06 · Sécurité</p>
+          <h2 class="h2" id="t-secu">L'agent tourne en SYSTEM. Son code se lit.</h2>
+          <p class="lead">Un agent d'administration est le composant le plus privilégié du parc. Ce que fait le binaire installé sur vos postes se lit dans le dépôt, ligne par ligne. Ces règles viennent du cahier des charges, chacune avec sa vérification.</p>
+        </div>
+        <ol class="srules">
+          <li><b>S1</b><div><h3>Aucun port d'écoute sur le poste</h3><p>Toute connexion est sortante et initiée par l'agent.</p></div></li>
+          <li><b>S2</b><div><h3>Pas de moteur de script dans l'agent</h3><p>Les scripts passent par l'interpréteur du système et sont journalisés en entier.</p></div></li>
+          <li><b>S3</b><div><h3>Transport chiffré et épinglé</h3><p>TLS 1.3 et certificat épinglé : une interception échoue.</p></div></li>
+          <li><b>S4</b><div><h3>Identité non transférable</h3><p>La clé de l'agent naît sur le poste et n'en sort pas.</p></div></li>
+          <li><b>S10</b><div><h3>Moindre privilège</h3><p>Le rôle de technicien par défaut ne modifie pas les droits.</p></div></li>
+          <li><b>S14</b><div><h3>Console restreinte par IP</h3><p>Liste par organisation, au proxy et dans l'application.</p></div></li>
+        </ol>
+      </div>
+      <div class="plat-block" id="plateformes">
+        <h3 class="h3">Le même agent sur tout le parc.</h3>
+        <table class="plat">
+          <caption class="sr-only">Systèmes et architectures pris en charge par l'agent</caption>
+          <thead><tr><th scope="col">Système</th><th scope="col">x86-64</th><th scope="col">ARM64</th><th scope="col">Sur le poste</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Windows</th><td class="y" data-l="x86-64">oui</td><td class="y" data-l="ARM64">oui</td><td>Bureau distant, terminal, PowerShell, journaux d'événements, winget et correctifs, fichiers.</td></tr>
+            <tr><th scope="row">Linux</th><td class="y" data-l="x86-64">oui</td><td class="y" data-l="ARM64">oui</td><td>Bureau distant sous X11 et Wayland, terminal, fichiers. Service systemd.</td></tr>
+            <tr><th scope="row">macOS</th><td class="y" data-l="x86-64">oui</td><td class="y" data-l="ARM64">oui</td><td>Bureau distant, terminal, fichiers. Service launchd.</td></tr>
+            <tr><th scope="row">Android</th><td class="n" data-l="x86-64">non</td><td class="y" data-l="ARM64">oui</td><td>Assistance accompagnée : l'utilisateur accepte chaque session.</td></tr>
+          </tbody>
+        </table>
+        <p class="plat-note">Cible d'une instance : une centaine de postes, un serveur, une base PostgreSQL. L'agent macOS est signé par un certificat interne, sans notarisation ; les agents Windows et Linux ne sont pas signés à ce jour.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 07 Licence et exploitation -->
+  <section class="solid solid--blue" id="licence" aria-labelledby="t-lic">
+    <div class="wrap">
+      <div class="lic-grid">
+        <div>
+          <p class="eyebrow">07 · Licence</p>
+          <h2 class="agpl" id="t-lic">AGPL-3.0</h2>
+          <p>Tout le code est publié : l'agent, les services serveur et la console. Aucune fonction n'est réservée à une offre payante. Quiconque propose le logiciel comme service en réseau doit publier ses modifications à ses utilisateurs.</p>
+        </div>
+<pre class="tree" aria-label="Extrait de l'arborescence du dépôt"><b>crates/</b>              <span>Rust</span>
+  agent              <span>service du poste</span>
+  agent-windows      <span>capture, journaux, winget</span>
+  agent-linux        <span>X11, Wayland, systemd</span>
+  agent-macos        <span>capture d'écran, launchd</span>
+  agent-android      <span>assistance accompagnée</span>
+  server-gateway     <span>écouteur des agents</span>
+  server-relay       <span>relais des sessions</span>
+  server-api         <span>console, serveur MCP</span>
+<b>apps/console/</b>        <span>Nuxt 4, Better Auth</span>
+<b>docs/adr/</b>            <span>décisions d'architecture</span></pre>
+      </div>
+      <div class="offer" id="offre">
+        <h2 class="sr-only" id="t-offre">Chez vous, ou chez nous. Le même logiciel.</h2>
+        <div>
+          <p class="tag">Auto-hébergé · gratuit</p>
+          <h3>Sur votre serveur</h3>
+          <p>Le produit complet, sans fonction retenue. Une image de conteneur, configurée par variables d'environnement ; vous gardez le serveur, la base, les clés et les journaux.</p>
+          <a class="btn btn--blue" href="#" data-todo="Documentation d'installation">Lire la documentation d'installation</a>
+        </div>
+        <div>
+          <p class="tag">Hébergé par l'éditeur · payant</p>
+          <h3>Hébergé pour vous</h3>
+          <p>L'éditeur exploite l'instance : serveur, base, sauvegardes de l'instance, montées de version. Même code, même console ; c'est la seule chose qu'il vend.</p>
+          <a class="btn btn--white" href="#" data-todo="Contact pour l'offre hébergée">Demander l'offre hébergée</a>
+        </div>
+      </div>
+      <p class="nots"><strong>Ce que le produit ne fait pas.</strong> Ni tickets, ni supervision ou alertes, ni inventaire de type CMDB, ni antivirus. Il administre et prend en main le parc, à côté des outils que vous avez déjà.</p>
+    </div>
+  </section>
+
+  <!-- Fin -->
+  <section class="solid solid--ink fin" aria-labelledby="t-fin">
+    <div class="wrap">
+      <h2 class="h2" id="t-fin">Lisez le code avant de l'installer.</h2>
+      <p class="lead">Le dépôt contient l'agent, le serveur, la console, les décisions d'architecture et les tests d'étanchéité. Tout ce que cette page affirme s'y vérifie.</p>
+      <div class="ctas" style="margin-top:28px">
+        <a class="btn btn--white" href="#" data-todo="Dépôt public du code source">Ouvrir le dépôt <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
+        <a class="btn btn--line" href="#" data-todo="Documentation d'installation">Installer</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div>
+      <a class="brand" href="#ouverture" style="color:#fff">
+        <svg viewBox="0 0 512 512" aria-hidden="true"><path fill="#156cdd" d="M40 134.259 C40 82.201 82.201 40 134.259 40 L322.778 40 C374.836 40 417.037 82.201 417.037 134.259 L417.037 247.992 L358.125 223.991 L358.125 134.259 C358.125 114.737 342.299 98.912 322.778 98.912 L134.259 98.912 C114.737 98.912 98.912 114.737 98.912 134.259 L98.912 322.778 C98.912 342.299 114.737 358.125 134.259 358.125 L223.991 358.125 L247.992 417.037 L134.259 417.037 C82.201 417.037 40 374.836 40 322.778 Z"/><path fill="#156cdd" d="M213.491 200.053 L444.549 294.188 C448.613 295.844 451.183 299.891 450.954 304.273 C450.726 308.656 447.748 312.413 443.533 313.636 L342.863 342.863 L313.636 443.533 C312.413 447.748 308.656 450.726 304.273 450.954 C299.891 451.183 295.844 448.613 294.188 444.549 L200.053 213.491 C198.488 209.649 199.378 205.244 202.311 202.311 C205.244 199.378 209.649 198.488 213.491 200.053 Z"/></svg>
+        <span data-name>Lucarne</span>
+      </a>
+      <p><span data-name>Lucarne</span> est un nom de travail. Logiciel libre sous AGPL-3.0, édité par <a href="#" data-todo="Site de Pulse myIT">Pulse myIT</a>.</p>
+    </div>
+    <div>
+      <ul>
+        <li><a href="#" data-todo="Dépôt public du code source">Code source</a></li>
+        <li><a href="#" data-todo="Documentation d'installation">Installation</a></li>
+        <li><a href="#" data-todo="Documentation d'exploitation">Documentation</a></li>
+        <li><a href="#" data-todo="Texte de la licence AGPL-3.0 dans le dépôt">Licence AGPL-3.0</a></li>
+        <li><a href="#" data-todo="Contact pour l'offre hébergée">Offre hébergée</a></li>
+      </ul>
+      <p>Les noms de postes, d'organisations et de personnes de cette page sont des exemples. Les écrans et la maquette du parc sont des dessins.</p>
+    </div>
+  </div>
+</footer>
+
+<script src="ecrans.js"></script>
+<script src="scene.js"></script>
+<script>
+(function () {
+  'use strict';
+  var d = document.documentElement;
+  var is3d = d.classList.contains('is-3d');
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var still = /[?&]still=([\d.]+)/.exec(location.search);
+
+  /* Nom du produit, injecté partout */
+  document.querySelectorAll('[data-name]').forEach(function (el) { el.textContent = PRODUCT_NAME; });
+  document.title = PRODUCT_NAME + ' · Administration et prise en main à distance du parc';
+  document.querySelectorAll('a[href="#"][data-todo]').forEach(function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); });
+  });
+
+  /* En-tête : plein dès qu'on quitte l'ouverture */
+  var top = document.getElementById('top');
+  var hero = document.getElementById('ouverture');
+  function headerState() { top.classList.toggle('is-solid', window.scrollY > hero.offsetHeight * (is3d ? 0.62 : 0.85)); }
+  window.addEventListener('scroll', headerState, { passive: true });
+  headerState();
+
+  /* ---------- Fonctions : huit onglets, un seul écran ---------- */
+  /* En 3D, le défilement dans la piste collante choisit la fonction ; un onglet cliqué fait défiler
+     jusqu'à sa position. En repli, les onglets basculent seulement l'écran 2D. */
+  var api = null;
+  var fnCanvas = document.getElementById('fn-canvas');
+  var fnCount = document.getElementById('fn-count');
+  var fnBar = document.getElementById('fn-bar');
+  var fnTrack = document.getElementById('fns-track');
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.fn-tab'));
+  var FN_N = tabs.length;
+  var currentFn = 'bureau';
+  function draw2d() {
+    if (is3d || !fnCanvas || !window.Ecrans) return;
+    var r = fnCanvas.getBoundingClientRect();
+    if (!r.width) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    fnCanvas.width = Math.round(r.width * dpr); fnCanvas.height = Math.round(r.height * dpr);
+    var g = fnCanvas.getContext('2d');
+    g.setTransform(fnCanvas.width / 1600, 0, 0, fnCanvas.height / 1000, 0, 0);
+    Ecrans.drawFunction(g, currentFn, 1600, 1000);
+    fnCanvas.previousElementSibling.style.visibility = 'hidden';
+  }
+  function setFn(key) {
+    if (key === currentFn) return;
+    currentFn = key;
+    var i = Ecrans.ORDER.indexOf(key);
+    if (fnCount) fnCount.textContent = String(i + 1).padStart(2, '0') + ' / 08';
+    tabs.forEach(function (t) {
+      var on = t.getAttribute('data-fn') === key;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+      if (on && t.parentNode.scrollWidth > t.parentNode.clientWidth) {
+        t.parentNode.scrollLeft = t.offsetLeft - (t.parentNode.clientWidth - t.offsetWidth) / 2;
+      }
+    });
+    if (api) api.setFunction(key); else draw2d();
+  }
+  function trackRange() {
+    var r = fnTrack.getBoundingClientRect();
+    var top = r.top + window.scrollY;
+    return { top: top, len: Math.max(1, fnTrack.offsetHeight - window.innerHeight) };
+  }
+  var fnTick = false;
+  function pickFn() {
+    fnTick = false;
+    if (!is3d) return;
+    var tr = trackRange();
+    var p = Math.min(0.9999, Math.max(0, (window.scrollY - tr.top) / tr.len));
+    if (fnBar) fnBar.style.transform = 'translateX(' + (Math.floor(p * FN_N) * 100) + '%)';
+    setFn(tabs[Math.floor(p * FN_N)].getAttribute('data-fn'));
+  }
+  window.addEventListener('scroll', function () { if (!fnTick) { fnTick = true; requestAnimationFrame(pickFn); } }, { passive: true });
+  function chooseTab(t, focus) {
+    var i = tabs.indexOf(t);
+    if (focus) t.focus({ preventScroll: true });
+    if (is3d) {
+      var tr = trackRange();
+      /* saut direct : un défilement animé ferait passer l'écran par chaque onglet intermédiaire */
+      window.scrollTo({ top: Math.round(tr.top + tr.len * (i + 0.5) / FN_N), behavior: 'instant' });
+    }
+    setFn(t.getAttribute('data-fn'));
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { chooseTab(t, false); });
+    t.addEventListener('keydown', function (e) {
+      var j = null;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') j = (i + 1) % FN_N;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') j = (i - 1 + FN_N) % FN_N;
+      else if (e.key === 'Home') j = 0;
+      else if (e.key === 'End') j = FN_N - 1;
+      if (j === null) return;
+      e.preventDefault();
+      chooseTab(tabs[j], true);
+    });
+  });
+
+  /* ---------- Interrupteurs par organisation (démonstration) ---------- */
+  var status = document.getElementById('switch-status');
+  document.querySelectorAll('.switch').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var on = b.getAttribute('aria-checked') !== 'true';
+      b.setAttribute('aria-checked', String(on));
+      var name = b.firstChild.textContent.trim();
+      status.textContent = on
+        ? name + ' rétabli pour la Mairie.'
+        : name + ' coupé pour la Mairie : aucun rôle ne l’ouvre chez elle, administrateur compris. Le reste fonctionne.';
+    });
+  });
+
+  /* ---------- Test d'étanchéité : les lignes passent une à une ---------- */
+  var tests = document.querySelectorAll('#tests li');
+  if (reduce || !('IntersectionObserver' in window)) tests.forEach(function (li) { li.classList.add('is-done'); });
+  else {
+    var tio = new IntersectionObserver(function (entries) {
+      if (!entries[0].isIntersecting) return;
+      tio.disconnect();
+      tests.forEach(function (li, i) { setTimeout(function () { li.classList.add('is-done'); }, 280 + i * 330); });
+    }, { threshold: 0.4 });
+    tio.observe(document.getElementById('tests'));
+  }
+
+  /* ---------- Journal d'audit ---------- */
+  var ENTRIES = [
+    ['09:41:07', 'a.martin', 'desktop.open', 'PC-ACCUEIL-01', 'consentement : notification'],
+    ['09:41:52', 'a.martin', 'command.run', 'PC-COMPTA-02', 'script conservé en entier'],
+    ['09:42:10', 'agent IA', 'mcp.tool_call', 'PC-COMPTA-02', 'machine_event_log, lecture'],
+    ['09:43:31', 'l.petit', 'eventlog.security.read', 'MAI-PC01', 'journal Security'],
+    ['09:44:05', 'l.petit', 'file.upload', 'PC-DIRECTION', '48,2 Mo, empreinte vérifiée'],
+    ['09:45:47', 's.roux', 'terminal.close', 'srv-fichiers', 'session enregistrée'],
+    ['09:46:20', 's.roux', 'deployment.create', 'ATL-PC01', '7zip.7zip, winget'],
+    ['09:47:02', 'a.martin', 'desktop.close', 'PC-ACCUEIL-01', 'durée 00:05:55'],
+    ['09:48:15', 'admin', 'org_features.update', 'Mairie', 'terminal coupé'],
+    ['09:49:40', 'l.petit', 'terminal.recording.read', 'srv-fichiers', 'relecture de la session']
+  ];
+  var list = document.getElementById('journal-list');
+  var jIndex = 0, jTimer = null;
+  function pushEntry(e, quiet) {
+    var li = document.createElement('li');
+    li.innerHTML = '<time></time><span class="who"></span><span class="act"></span><span class="tgt"></span>';
+    li.children[0].textContent = e[0];
+    li.children[1].textContent = e[1];
+    li.children[2].textContent = e[2];
+    li.children[3].textContent = e[3] + ' · ' + e[4];
+    list.insertBefore(li, list.firstChild);
+    while (list.children.length > 5) list.removeChild(list.lastChild);
+    if (!quiet && api) api.pulsePoste(e[3]);
+  }
+  for (; jIndex < 4; jIndex++) pushEntry(ENTRIES[jIndex], true);
+  function startJournal() {
+    if (jTimer || reduce) return;
+    jTimer = setInterval(function () { pushEntry(ENTRIES[jIndex % ENTRIES.length]); jIndex++; }, 2600);
+  }
+  function stopJournal() { clearInterval(jTimer); jTimer = null; }
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      if (entries[0].isIntersecting) startJournal(); else stopJournal();
+    }, { threshold: 0.2 }).observe(list);
+  }
+
+  /* ---------- Mise à jour : scénario ---------- */
+  document.querySelectorAll('[data-scenario]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var s = b.getAttribute('data-scenario');
+      document.querySelectorAll('[data-scenario]').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+      document.querySelectorAll('#seq li[data-s]').forEach(function (li) { li.classList.toggle('is-hidden', li.getAttribute('data-s') !== s); });
+    });
+  });
+
+  /* ---------- Repli 2D ---------- */
+  function goStatic(reason) {
+    if (reason && window.console) console.warn('Scène 3D indisponible, images fixes :', reason);
+    d.classList.remove('is-3d'); d.classList.add('is-static');
+    is3d = false;
+    api = null;
+    headerState();
+    if (window.Ecrans) Ecrans.fontsReady().then(draw2d);
+  }
+  if (!is3d) {
+    if (window.Ecrans) Ecrans.fontsReady().then(draw2d);
+    var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(draw2d, 150); });
+  }
+
+  /* ---------- Démarrage de la scène 3D (appelé par le module) ---------- */
+  var stage = document.getElementById('stage');
+  var heroInner = document.querySelector('.hero__inner');
+  var scrimEl = document.querySelector('.scrim');
+  function start3d(THREE, A) {
+    var stillOpts = null;
+    if (still) {
+      var q = new URLSearchParams(location.search);
+      stillOpts = { w: +q.get('w') || 1600, h: +q.get('h') || 1000 };
+    }
+    var lastOut = -1, lastScrim = -1;
+    return Ecrans.fontsReady().then(function () {
+      api = LucarneScene.start(THREE, A, {
+        canvas: document.getElementById('scene'),
+        labels: document.getElementById('labels'),
+        still: stillOpts,
+        onFrame: function (ci) {
+          var out = Math.min(1, Math.max(0, (ci - 0.95) / 0.6));
+          var scrim = Math.min(1, Math.max(0, (ci - 2.3) / 0.7)) * (1 - Math.min(1, Math.max(0, (ci - 12.6) / 0.5)) * 0.4);
+          if (Math.abs(out - lastOut) > 0.002 || (out !== lastOut && (out === 0 || out === 1))) {
+            heroInner.style.opacity = (1 - out).toFixed(3);
+            heroInner.style.transform = 'translateY(' + (-40 * out).toFixed(1) + 'px)';
+            heroInner.toggleAttribute('data-gone', out >= 0.999); lastOut = out;
+          }
+          if (Math.abs(scrim - lastScrim) > 0.002 || (scrim !== lastScrim && (scrim === 0 || scrim === 1))) { scrimEl.style.opacity = scrim.toFixed(3); lastScrim = scrim; }
+        }
+      });
+      stage.classList.add('is-ready');
+      window.__lucarne = api;
+      if (stillOpts) {
+        var q2 = new URLSearchParams(location.search);
+        stage.style.width = stillOpts.w + 'px'; stage.style.height = stillOpts.h + 'px';
+        api.renderStill(parseFloat(still[1]), q2.get('fn'), q2.get('pulse'));
+        window.__stillReady = true;
+        return;
+      }
+      api.setFunction(currentFn, true);
+      /* pause quand les chapitres 3D ne sont plus à l'écran, et onglet caché */
+      var seen = new Map();
+      function sync() {
+        var inView = false;
+        seen.forEach(function (v) { inView = inView || v; });
+        api.setActive(inView && !document.hidden);
+      }
+      if ('IntersectionObserver' in window) {
+        var vio = new IntersectionObserver(function (entries) {
+          entries.forEach(function (e) { seen.set(e.target, e.isIntersecting); });
+          sync();
+        });
+        vio.observe(hero);
+        vio.observe(document.getElementById('chapitres'));
+      }
+      document.addEventListener('visibilitychange', sync);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { api.remeasure(); });
+    });
+  }
+
+  window.Lucarne = { start3d: start3d, fallback: goStatic };
+})();
+</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+  /* three.js 0.170.0, épinglé. Si le chargement échoue, la page passe aux images fixes. */
+  if (document.documentElement.classList.contains('is-3d')) {
+    try {
+      const [THREE, rb, bgu, sp, ec, rp, ub, op] = await Promise.all([
+        import('three'),
+        import('three/addons/geometries/RoundedBoxGeometry.js'),
+        import('three/addons/utils/BufferGeometryUtils.js'),
+        import('three/addons/postprocessing/ShaderPass.js'),
+        import('three/addons/postprocessing/EffectComposer.js'),
+        import('three/addons/postprocessing/RenderPass.js'),
+        import('three/addons/postprocessing/UnrealBloomPass.js'),
+        import('three/addons/postprocessing/OutputPass.js')
+      ]);
+      await window.Lucarne.start3d(THREE, {
+        RoundedBoxGeometry: rb.RoundedBoxGeometry, mergeGeometries: bgu.mergeGeometries,
+        ShaderPass: sp.ShaderPass, EffectComposer: ec.EffectComposer, RenderPass: rp.RenderPass,
+        UnrealBloomPass: ub.UnrealBloomPass, OutputPass: op.OutputPass
+      });
+    } catch (err) {
+      window.Lucarne.fallback(err);
+    }
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,197 @@
+# Landing « relais-3d »
+
+Fusion des propositions Signal et Parc, en scène 3D temps réel. Ouvrir `index.html` en `file://` ou
+par un serveur statique ; aucun build.
+
+## Direction
+
+L'énergie de Signal porte l'ouverture : un mur bleu `#156cdd` en aplat, le titre en Archivo condensé,
+le symbole du logo extrudé en relief. Au défilement, le pointeur entre dans le cadre, « clique », et la
+caméra traverse l'ouverture du cadre. Derrière, la matière de Parc : le parc en maquette, de nuit.
+
+La scène reste fixe et les textes défilent par-dessus, en HTML, à gauche (en cartes en bas sur
+téléphone) ; la caméra suit des repères posés dans les textes, avec un lissage. Un seul passage est
+collant : l'écran des fonctions.
+
+| Chapitre | Ce que fait la scène |
+|---|---|
+| Ouverture (120vh) | Le pointeur entre dans le cadre, « clique », la caméra traverse l'ouverture. |
+| 01 Connexion (§7.6) | Une trajectoire continue en trois temps : vue rasante puis vue d'ensemble (trois organisations, 16 postes, un flux bleu sortant de chaque poste), les deux écouteurs du serveur (`agents.<domaine>`, `console.<domaine>`) avec la tentative rouge d'une IP hors liste, puis la session du technicien à travers le relais jusqu'à un poste de l'accueil. |
+| 02 Fonctions | La caméra entre dans l'écran de ce poste et s'y arrête. Huit onglets (clavier : flèches, Début, Fin) ; au défilement, les huit fonctions se succèdent sur l'écran, chacune s'ouvrant en cercle depuis le pointeur. Un onglet cliqué fait défiler jusqu'à sa position. |
+| 03 Multi-organisations (§7.5) | La caméra longe la cloison ; tentatives rouges arrêtées. Extrait `OrgScope`, quatre tests C3 (noms réels), interrupteurs par organisation, en un seul passage. |
+| 04 Journal d'audit | Entrées avec les vrais noms d'actions ; chaque nouvelle entrée cercle de lumière le poste visé. |
+| 05 Mise à jour des agents | Vague de témoins bleu, ambre, vert ; un poste en rouge revient à sa version. |
+
+Viennent ensuite trois plans pleins, sans 3D : sécurité et plateformes (règles S du CDC, tableau des
+systèmes), licence et exploitation (AGPL-3.0 en aplat bleu, arborescence réelle du dépôt, les deux
+offres, ce que le produit ne fait pas), appel final.
+
+## Longueur
+
+Mesurée par `document.scrollHeight / innerHeight` (Chromium, 2026-12-02), la version précédente
+faisait environ 31 hauteurs d'écran :
+
+| Mode | 1440 × 900 | 390 × 844 |
+|---|---|---|
+| Scène 3D | 12,3 | 15,3 |
+| Repli (images fixes, mouvement réduit) | 9,9 | 13,7 |
+
+Sur téléphone, les textes passent en cartes pleine largeur et prennent plus de hauteur, d'où l'écart.
+
+## Choix
+
+- **three.js 0.170.0**, épinglé sur jsDelivr (module ES et `importmap`) : `RoundedBoxGeometry`,
+  `BufferGeometryUtils`, `EffectComposer`, `RenderPass`, `UnrealBloomPass`, `OutputPass`, `ShaderPass`.
+  Aucun modèle 3D, aucune texture ni HDRI tiers : tout est construit dans `scene.js`.
+- **Modèles** : écrans avec dalle, menton, dos bombé, plaque VESA, charnière, bras et pied ; claviers
+  à touches individuelles (environ 60 par clavier, en instances), souris, tapis ; bureaux à piètement
+  en T, poutre, voile de fond, goulotte et passe-câble ; câbles courbes (tubes Catmull-Rom) de l'écran
+  au sol ; chaises à cinq branches et roulettes, vérin, dossier galbé, accoudoirs ; tasses, carnets,
+  pots à crayons, notes adhésives, lampes de bureau ; par organisation un rangement bas avec classeurs,
+  une imprimante, une grande plante en feuilles. Cloisons en montants aluminium, soubassement en feutre
+  et vitrage dépoli. Baies du serveur équipées (1U, 2U, commutateurs, obturateurs, onduleur, dessinés
+  en atlas), plusieurs centaines de témoins qui clignotent, cordons de brassage, grille de toit, dalles perforées.
+- **Matières procédurales** (canvas, bruit périodique calculé au chargement) : cartes de relief pour
+  le grain du plastique, l'aluminium brossé, le tissu ; moquette de teinte propre à chaque
+  organisation ; stratifié des plateaux ; sol laqué sombre. Verre des écrans avec un reflet qui glisse
+  selon le point de vue.
+- **Lumière** : environnement de studio construit dans la page (dégradé et quatre sources, filtré par
+  `PMREMGenerator`) au lieu de `RoomEnvironment` ; ombres douces calculées une fois ; ombres de contact
+  sous chaque objet ; lumière des écrans et des lampes sur les plateaux ; poussière en suspension.
+- **Reflets du sol** (niveau haut) : rendu miroir au tiers de la définition, flouté par mipmaps, avec un effet
+  de Fresnel. Sans eux, le sol reste mat et sombre.
+- **Serveur et écouteurs** : socle à arêtes lumineuses ; baies à porte vitrée, cadre, poignée et
+  bandeau d'état. Les deux écouteurs (agents et console) sont des modules réseau bas posés sur le
+  socle, en métal anodisé sombre, avec une fente lumineuse (liseré et voile animé, plus intense quand
+  le trafic entre) où arrivent les connexions. Les connexions des postes convergent en faisceau vers
+  la fente des agents, puis deux troncs mènent aux baies. Anneaux du relais affinés.
+- **Ouverture** : le symbole s'incline vers le pointeur ; un halo sort du cadre ; des pistes
+  lumineuses gravées dans le mur bleu portent des impulsions qui convergent vers le cadre ; des
+  poussières flottent devant le mur. Tout s'efface côté texte (à gauche en paysage, au-dessus en
+  portrait), et le halo est tramé pour éviter les paliers.
+- **Ciel** : dôme en dégradé très sombre qui suit la caméra, brouillard au loin ; il se voit à peine
+  par l'ouverture du cadre au premier plan.
+- **Éditeur** : « par Pulse myIT » dans l'en-tête (masqué sous 560 px), « édité par Pulse myIT » au
+  pied de page, et dans la scène un totem à côté du serveur qui porte le logo vectoriel
+  (`pulse-myit.svg`, inclus dans `scene.js` et dessiné en texture, ce qui fonctionne aussi en `file://`).
+- **Flux** : paquets lumineux avec traînée sur chaque connexion sortante, paquets dans les deux sens
+  sur la session, colonne de lumière du relais. Le refus de l'IP hors liste : le paquet rouge
+  accélère, frappe l'écouteur de la console (onde rouge sur le voile), retombe en étincelles. Les
+  tentatives vers l'organisation voisine laissent une traînée et s'écrasent sur la cloison.
+- **Écran des fonctions** : canvas 2048 × 1280, deux toiles et deux textures qui alternent. Un
+  changement d'onglet peint la nouvelle toile une fois et l'envoie une fois au GPU ; l'ouverture en
+  cercle se fait dans le shader de l'écran. Au défilement rapide, seul le dernier onglet atteint est
+  peint (au plus un toutes les 120 ms), et un clic sur un onglet saute directement à sa position au
+  lieu de faire défiler les autres (mesuré : 10 à 15 ms pour l'image du changement, GPU intégré
+  Intel, niveau moyen) ; au niveau moyen et haut, les zones vivantes (minuteur
+  de session, curseur, barres de progression, curseur de saisie, ligne de journal) sont redessinées
+  toutes les 90 ms et seules ces zones sont recopiées sur la texture.
+- **Caméra** : interpolation de Hermite (Catmull-Rom) entre les images clés sur la cible, la distance
+  (en logarithme), les angles, le décalage du sujet, la focale et la netteté ; arrêt franc sur
+  l'ouverture, l'écran des fonctions et la vue finale. Focale propre à chaque plan, parallaxe au
+  pointeur plus marquée sur les vues larges. À l'ouverture, le pointeur clique puis s'écarte, et la
+  caméra traverse le cadre avec un flou radial et une légère aberration chromatique.
+- **Post-traitement** (une passe finale) : profondeur de champ hors du sujet, flou radial des
+  traversées, étalonnage (courbe en S, ombres vers le bleu de la marque), vignettage, grain ;
+  l'étalonnage est coupé sur le mur bleu pour garder `#156cdd` exact. Halo réservé aux sources
+  lumineuses, coupé sur le symbole à l'ouverture.
+- **Pas de fond quadrillé** : mur bleu, nuit, sol laqué.
+- **Typographie** : Archivo (largeur 74 à 80 %, graisse 800 à 900), IBM Plex Sans, IBM Plex Mono.
+- **Texte toujours en HTML** par-dessus la scène, étiquettes 3D (organisations, écouteurs) en HTML
+  projeté, 12,5 px minimum, masquées quand elles passeraient sous la colonne de texte.
+- **Nom** : `PRODUCT_NAME = 'Lucarne'` en tête du `<head>`, injecté partout (page, titre, console
+  dessinée dans les écrans).
+- **Liens** : `href="#"` avec `data-todo`.
+- **Fichiers** : `index.html` (page, styles, script de page), `scene.js` (scène), `ecrans.js` (interfaces
+  en canvas, servent aussi au repli), `stills/` (images fixes produites depuis la scène), copies du
+  symbole, logo de l'éditeur. Les deux scripts sont classiques (pas des modules) pour rester chargeables en `file://`.
+
+## Niveaux de qualité
+
+| | bas | moyen | haut |
+|---|---|---|---|
+| Pixel ratio plafond | 1 | 1,25 | 1,5 |
+| MSAA | aucun (FXAA simplifié) | 2× | 4× |
+| Halo | quart de définition | demi | demi |
+| Reflets du sol | non | non | oui (tiers de définition) |
+| Profondeur de champ | non | oui | oui |
+| Poussière | non | 180 points | 420 points |
+| Touches de clavier | texture | instances | instances |
+| Écran des fonctions animé | non | oui | oui |
+| Petits écrans du parc | 512 px | 768 px | 1024 px |
+
+Choix au chargement, d'après le nom du GPU (`WEBGL_debug_renderer_info`) : carte NVIDIA ou Radeon
+dédiée → haut ; rendu logiciel → bas ; téléphone → bas (moyen pour les GPU Apple et Adreno récents) ;
+le reste (Intel, GPU Apple des Mac) → moyen. Ensuite, toutes les 45 images, si la moyenne dépasse
+18,5 ms ou si une image sur quatre dépasse 21 ms, la page retire un réglage, dans l'ordre : les
+reflets, de la définition (par 0,25), la profondeur de champ, la poussière, l'animation de l'écran des
+fonctions, l'anticrénelage, le halo, puis encore de la définition. Une machine lente descend ainsi en
+quelques secondes jusqu'à ce qu'elle tienne 60 i/s. `?q=bas`, `?q=moyen` ou `?q=haut` force un niveau
+et coupe l'adaptation.
+
+Au chargement, tous les shaders sont compilés et un rendu complet est fait hors écran (cibles des
+reflets et du halo allouées, textures envoyées) : aucun effet ne fige l'animation la première fois
+qu'il apparaît au défilement. Mesure à froid sur tout le parcours (390 images, RTX 5080, niveau haut) :
+image la plus longue 12,5 ms, contre 104 ms avant la précompilation.
+
+## Repli
+
+Sans WebGL 2, avec `prefers-reduced-motion`, sans JavaScript, si jsDelivr ne répond pas, ou avec
+`?statique` dans l'adresse : la scène n'est pas chargée. Chaque passage affiche une image fixe de la
+scène (`stills/*.webp`, 1600 × 1000, rendues en double définition au niveau haut, 500 Ko en tout) et les fonctions
+s'affichent sur un écran 2D dessiné par `ecrans.js`, à côté des mêmes huit onglets. Rien ne bouge en mouvement réduit.
+
+Pour régénérer une image fixe : `index.html?still=<image clé>&w=1600&h=1000&dpr=2` (voir `KEYS` dans
+`scene.js`), puis capture de la fenêtre.
+
+## Performances
+
+- **Poids** : page 70 Ko (19 Ko gzip), `scene.js` 112 Ko (33 Ko), `ecrans.js` 34 Ko (11 Ko) ;
+  three.js 690 Ko (172 Ko gzip) plus sept modules complémentaires ; polices Google Fonts. Aucune image
+  ni texture téléchargée par la scène. Les images fixes (500 Ko en tout) ne se chargent qu'en mode
+  repli.
+- **Scène** : environ 100 appels de dessin et 370 000 triangles (vue d'ensemble, niveau haut), dont
+  une bonne part pour les touches et les feuillages ; géométrie statique fusionnée par matériau.
+- **Garde-fous** : niveaux et baisse automatique ci-dessus ; rendu arrêté quand les chapitres 3D sont
+  hors écran et quand l'onglet est caché ; reflets rendus seulement sur les plans du parc.
+- **Mesures** (Chromium, 2026-12-02 ; travail complet d'une image : défilement, mise à jour, rendu
+  synchronisé avec le GPU ; 260 images sur 65 positions réparties sur tout le parcours 3D ; niveau
+  forcé par `?q=`) :
+
+| GPU | Niveau | Définition | Moyenne | Médiane | p95 |
+|---|---|---|---|---|---|
+| NVIDIA RTX 5080 | bas | 1440 × 900 | 1,2 ms | 1,0 ms | 1,9 ms |
+| NVIDIA RTX 5080 | moyen | 1440 × 900 | 1,5 ms | 1,4 ms | 2,1 ms |
+| NVIDIA RTX 5080 | haut | 1440 × 900 | 2,0 ms | 2,1 ms | 2,7 ms |
+| NVIDIA RTX 5080 | moyen | 1800 × 1125 (1440 Retina) | 1,8 ms | 1,6 ms | 3,8 ms |
+| NVIDIA RTX 5080 | haut | 2520 × 1575 (1440 Retina) | 3,2 ms | 3,1 ms | 4,3 ms |
+| Intel Graphics (Arrow Lake, intégré) | bas | 1440 × 900 | 5,6 ms | 5,5 ms | 6,5 ms |
+| Intel Graphics (Arrow Lake, intégré) | moyen | 1440 × 900 | 8,5 ms | 8,6 ms | 9,4 ms |
+| Intel Graphics (Arrow Lake, intégré) | haut | 1440 × 900 | 11,1 ms | 11,6 ms | 12,6 ms |
+| Intel Graphics (Arrow Lake, intégré) | moyen | 1800 × 1125 (1440 Retina) | 11,1 ms | 11,2 ms | 12,3 ms |
+| Intel Graphics (Arrow Lake, intégré) | haut | 2520 × 1575 (1440 Retina) | 22,3 ms | 22,9 ms | 25,6 ms |
+
+  Le GPU intégré, qui reçoit le niveau moyen, tient 60 i/s en 1440 × 900 et en Retina. Forcé au
+  niveau haut en Retina, il dépasse le budget ; la baisse automatique retire alors les reflets puis
+  de la définition. Les fréquences d'images n'ont pas pu être relevées directement : Chromium sans
+  interface bride `requestAnimationFrame`, d'où la mesure du travail par image. Le GPU Intel a été
+  piloté par ANGLE sur Vulkan (Mesa).
+- **Vérifié** en Chromium à 1440, 1920 et 390 px (plusieurs positions par chapitre, dont la traversée
+  du cadre), en mouvement réduit et en repli forcé : aucune erreur JavaScript, pas de défilement
+  horizontal, longueurs inchangées.
+
+## Limites
+
+- Safari et Firefox non vérifiés (`importmap`, `position: sticky`, propriété CSS `translate`).
+- Aucun téléphone réel mesuré : la mise en page 390 px est vérifiée, pas la fluidité sur un GPU mobile.
+- La scène dépend de jsDelivr ; pour une page sans tiers, servir three.js depuis le même domaine.
+- Les textes dessinés dans les écrans 3D ne sont pas accessibles en eux-mêmes ; leur contenu est dit
+  en HTML à côté, et la page signale que ce sont des dessins.
+- Le choix du niveau se fonde sur le nom du GPU ; un navigateur qui le masque reçoit le niveau
+  moyen, puis la baisse automatique s'applique.
+- Les reflets du sol ne sont qu'au niveau haut ; aux autres niveaux, le sol est mat.
+- `window.__lucarne` et `window.__lucarnePerf` restent exposés pour refaire les mesures.
+- Le dérivé du symbole (cadre extrudé, pistes lumineuses du mur) reste à valider par l'identité.
+- `pulse-myit.svg` est le logo de l'éditeur, repris d'une maquette interne Pulse myIT (texte passé
+  en clair pour le fond sombre) ; il n'est pas sous licence libre comme le reste de la page.
+- Nom du produit, cibles des liens (`data-todo`) et version anglaise à décider.
