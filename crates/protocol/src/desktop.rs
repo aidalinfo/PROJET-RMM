@@ -489,6 +489,10 @@ pub enum DesktopControl {
     OperatorMessage {
         text: String,
     },
+    /// Le technicien demande à l'utilisateur du téléphone d'activer le service d'accessibilité
+    /// (contrôle indisponible, voir `control_available`) : l'agent Android affiche l'écran qui y
+    /// mène. Un agent antérieur à ce message l'ignore.
+    RequestAccessibility,
 
     // ---------------------------------------------------------------- les deux sens
     /// Texte du presse-papiers (navigateur → poste, ou copie faite sur le poste).
@@ -531,6 +535,14 @@ pub enum DesktopControl {
     /// de l'agent : pendant la pause, l'agent n'applique aucune entrée et le navigateur l'indique.
     ControlPaused {
         paused: bool,
+    },
+    /// Le poste peut-il appliquer les entrées du technicien ? `false` sur un téléphone Android dont
+    /// le service d'accessibilité n'est pas activé : la vue marche, les gestes et les actions
+    /// système sont sans effet, et le navigateur le dit au lieu de boutons qui ne font rien. Envoyé
+    /// à l'ouverture si le contrôle manque, à chaque changement et à l'arrivée d'un spectateur
+    /// (`request_keyframe`) ; sans ce message, le contrôle est réputé disponible.
+    ControlAvailable {
+        available: bool,
     },
 }
 
@@ -587,7 +599,8 @@ impl DesktopControl {
             | Self::Ping { .. }
             | Self::MobileAction { .. }
             | Self::TypeText { .. }
-            | Self::OperatorMessage { .. } => role == LegRole::Viewer,
+            | Self::OperatorMessage { .. }
+            | Self::RequestAccessibility => role == LegRole::Viewer,
             Self::Clipboard { .. } => true,
             Self::Screens { .. }
             | Self::Encoder { .. }
@@ -595,7 +608,8 @@ impl DesktopControl {
             | Self::Stats { .. }
             | Self::Pong { .. }
             | Self::Consent { .. }
-            | Self::ControlPaused { .. } => role == LegRole::Agent,
+            | Self::ControlPaused { .. }
+            | Self::ControlAvailable { .. } => role == LegRole::Agent,
         }
     }
 
@@ -1195,6 +1209,14 @@ mod tests {
                 DesktopControl::ControlPaused { paused: true },
                 serde_json::json!({"type": "control_paused", "paused": true}),
             ),
+            (
+                DesktopControl::RequestAccessibility,
+                serde_json::json!({"type": "request_accessibility"}),
+            ),
+            (
+                DesktopControl::ControlAvailable { available: false },
+                serde_json::json!({"type": "control_available", "available": false}),
+            ),
         ];
         for (control, json) in cases {
             assert_eq!(serde_json::to_value(&control).expect("json"), json);
@@ -1235,6 +1257,7 @@ mod tests {
             DesktopControl::OperatorMessage {
                 text: "Bonjour".into(),
             },
+            DesktopControl::RequestAccessibility,
         ] {
             let json = control.to_json().expect("json");
             assert_eq!(
@@ -1246,16 +1269,20 @@ mod tests {
                 Err(DesktopControlError::WrongLeg)
             );
         }
-        let paused = DesktopControl::ControlPaused { paused: false };
-        let json = paused.to_json().expect("json");
-        assert_eq!(
-            DesktopControl::parse_from(&json, LegRole::Agent),
-            Ok(paused)
-        );
-        assert_eq!(
-            DesktopControl::parse_from(&json, LegRole::Viewer),
-            Err(DesktopControlError::WrongLeg)
-        );
+        for control in [
+            DesktopControl::ControlPaused { paused: false },
+            DesktopControl::ControlAvailable { available: false },
+        ] {
+            let json = control.to_json().expect("json");
+            assert_eq!(
+                DesktopControl::parse_from(&json, LegRole::Agent),
+                Ok(control)
+            );
+            assert_eq!(
+                DesktopControl::parse_from(&json, LegRole::Viewer),
+                Err(DesktopControlError::WrongLeg)
+            );
+        }
     }
 
     #[test]
@@ -1284,6 +1311,7 @@ mod tests {
         assert!(message.seq_mut().is_none());
         let mut paused = DesktopControl::ControlPaused { paused: true };
         assert!(paused.seq_mut().is_none());
+        assert!(DesktopControl::RequestAccessibility.seq_mut().is_none());
     }
 
     #[test]

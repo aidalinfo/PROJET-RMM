@@ -26,7 +26,7 @@
     <string name="request_subtitle">Demande du service informatique de votre organisation</string>
     <string name="request_right_see">Voir votre écran</string>
     <string name="request_right_touch">Toucher et saisir à votre place</string>
-    <string name="request_no_accessibility">Contrôle impossible : service d\'accessibilité désactivé. Le technicien pourra seulement voir.</string>
+    <string name="request_no_accessibility">Le contrôle demande d\'activer l\'accessibilité : après « Autoriser », l\'application vous mène au bon réglage.</string>
     <string name="allow">Autoriser</string>
     <string name="view_only">Voir seulement</string>
     <string name="refuse">Refuser</string>
@@ -90,7 +90,6 @@
     <string name="perm_fullscreen_detail">Comme un appel, même verrouillé</string>
     <string name="perm_accessibility">Service d\'accessibilité</string>
     <string name="perm_accessibility_detail">Permet au technicien de toucher et saisir</string>
-    <string name="perm_restricted">Android indique « paramètre restreint » ? Touchez ici, puis ⋮ › « Autoriser les paramètres restreints », et revenez activer le service.</string>
     <string name="perm_battery">Fonctionnement en arrière-plan</string>
     <string name="perm_battery_detail">Pour rester joignable écran éteint</string>
     <string name="perm_updates">Mises à jour de l\'application</string>
@@ -138,4 +137,21 @@
     <string name="history_when">%1$s · %2$d min</string>
     <string name="footer_version">myIT Agent %1$s</string>
     <string name="footer_debug">version de débogage, non publiable</string>
+    <string name="a11y_channel">Contrôle à distance</string>
+    <string name="a11y_notif_title">Activer le contrôle à distance</string>
+    <string name="a11y_notif_text">Sans l\'accessibilité, le technicien voit votre écran mais ne peut pas le toucher. Touchez pour l\'activer.</string>
+    <string name="a11y_requested_title">Le technicien demande le contrôle à distance</string>
+    <string name="a11y_requested_text">Touchez pour activer l\'accessibilité.</string>
+    <string name="a11y_title">Activer le contrôle à distance</string>
+    <string name="a11y_why">Pour que le technicien puisse toucher l\'écran et appuyer sur Retour, Accueil ou Récents, Android demande d\'activer le service d\'accessibilité de l\'application.</string>
+    <string name="a11y_step_service">Touchez « Ouvrir le réglage », activez « myIT Agent : prise en main », puis confirmez. Revenez ensuite ici.</string>
+    <string name="a11y_step_try">Touchez « Ouvrir le réglage », puis le bouton du service. Si Android affiche « Paramètre restreint », touchez OK et revenez ici : l\'application vous montrera comment le débloquer.</string>
+    <string name="a11y_step_restricted">Android bloque ce réglage pour une application installée hors du Play Store. Touchez « Ouvrir la fiche de l\'application », puis ⋮ (en haut à droite) et « Autoriser les paramètres restreints », puis revenez ici.</string>
+    <string name="a11y_still_restricted">Les paramètres restreints sont encore bloqués. Dans la fiche de l\'application, touchez ⋮ (en haut à droite) puis « Autoriser les paramètres restreints ». Si l\'entrée n\'apparaît pas, ouvrez d\'abord le réglage du service et touchez-le une fois.</string>
+    <string name="a11y_open_service">Ouvrir le réglage</string>
+    <string name="a11y_open_app">Ouvrir la fiche de l\'application</string>
+    <string name="a11y_later">Plus tard</string>
+    <string name="a11y_enabled">Contrôle à distance activé</string>
+    <string name="a11y_banner_title">Contrôle à distance désactivé</string>
+    <string name="a11y_banner_text">Le technicien pourra voir votre écran, pas le toucher.</string>
 </resources>

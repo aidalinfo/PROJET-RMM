@@ -85,6 +85,8 @@ export class DesktopViewer {
   private consentState: ConsentState | null = null
   /** Contrôle mis en pause par l'utilisateur du téléphone (`control_paused`). */
   private pausedByUser = false
+  /** Contrôle impossible sur le poste (`control_available` à `false` : accessibilité désactivée). */
+  private controlMissing = false
   /** Entrées envoyées : numéro → instant (mesure de latence par l'appelant). */
   onInputSent: ((seq: number) => void) | null = null
 
@@ -115,12 +117,17 @@ export class DesktopViewer {
     return this.pausedByUser
   }
 
+  /** Le téléphone ne peut pas appliquer les entrées (service d'accessibilité désactivé). */
+  get controlUnavailable(): boolean {
+    return this.controlMissing
+  }
+
   /**
-   * Aucune entrée ne part : utilisateur du poste consulté, contrôle en pause sur le téléphone, ou
-   * session en vue seule.
+   * Aucune entrée ne part : utilisateur du poste consulté, contrôle en pause ou impossible sur le
+   * téléphone, ou session en vue seule.
    */
   get inputSuspended(): boolean {
-    return this.consentState === 'asking' || this.pausedByUser || this.options.viewOnly === true
+    return this.consentState === 'asking' || this.pausedByUser || this.controlMissing || this.options.viewOnly === true
   }
 
   /** Une entrée peut partir : session ouverte, utilisateur du poste pas en train d'être consulté. */
@@ -181,6 +188,16 @@ export class DesktopViewer {
     return true
   }
 
+  /**
+   * Demande à l'utilisateur du téléphone d'activer l'accessibilité : l'agent affiche l'écran qui y
+   * mène. Sans objet en vue seule ; `false` si la demande n'est pas partie.
+   */
+  requestAccessibility(): boolean {
+    if (!this.isOpen || this.options.viewOnly === true) return false
+    this.send({ type: 'request_accessibility' })
+    return true
+  }
+
   /** Termine la session pour tous les techniciens (la capture s'arrête sur le poste). */
   terminate(): void {
     if (this.state === 'ended') return
@@ -230,6 +247,7 @@ export class DesktopViewer {
         if (!control) break
         if (control.type === 'consent') this.consentState = control.state
         if (control.type === 'control_paused') this.pausedByUser = control.paused
+        if (control.type === 'control_available') this.controlMissing = !control.available
         this.options.handlers.onControl?.(control)
         break
       }

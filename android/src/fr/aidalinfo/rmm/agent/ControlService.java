@@ -37,6 +37,7 @@ public class ControlService extends AccessibilityService {
         if (SessionState.active()) {
             overlay.showSession();
         }
+        Accessibility.publish(this);
         SessionState.changed();
     }
 
@@ -57,6 +58,7 @@ public class ControlService extends AccessibilityService {
         if (overlay != null) {
             overlay.hideAll();
         }
+        Accessibility.publish(this);
         SessionState.changed();
     }
 

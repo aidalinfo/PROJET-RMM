@@ -74,6 +74,8 @@ pub enum HostEvent {
     Text { text: String },
     /// Message du technicien, affiché dans la bulle.
     OperatorMessage { text: String },
+    /// Le technicien demande l'activation du service d'accessibilité : afficher l'écran qui y mène.
+    AccessibilityRequested,
     /// APK vérifié à installer par `PackageInstaller` (confirmation de l'utilisateur).
     Install { version: String, path: String },
 }
@@ -149,6 +151,10 @@ mod tests {
                 reason: EndReason::Capture
             }),
             serde_json::json!({"type": "session_ended", "request": 1, "reason": "capture"})
+        );
+        assert_eq!(
+            json(HostEvent::AccessibilityRequested),
+            serde_json::json!({"type": "accessibility_requested"})
         );
     }
 }

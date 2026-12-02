@@ -1698,6 +1698,11 @@
       },
       "canvas": "Écran de {name} : cliquez pour toucher, maintenez et faites glisser pour balayer",
       "paused": "L’utilisateur du téléphone a mis le contrôle en pause : l’écran reste visible, vos actions ne sont plus transmises jusqu’à ce qu’il le reprenne.",
+      "accessibility": {
+        "unavailable": "Contrôle indisponible : l’accessibilité n’est pas activée sur le téléphone.",
+        "request": "Demander l’activation",
+        "requested": "Demande envoyée : le téléphone affiche l’écran qui mène au réglage. Les commandes reviendront dès que l’utilisateur l’aura activé."
+      },
       "actions": {
         "back": "Retour",
         "home": "Accueil",

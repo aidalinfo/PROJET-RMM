@@ -387,6 +387,39 @@ describe('DesktopView', () => {
     expect(w.get('[data-test="desktop-end"]').text()).toContain('devant l’appareil')
   })
 
+  it.each([
+    ['fr', 'Contrôle indisponible : l’accessibilité n’est pas activée sur le téléphone.', 'Demander l’activation'],
+    ['en', 'Control unavailable: accessibility is not turned on on the phone.', 'Ask to turn it on'],
+  ] as const)('téléphone Android sans accessibilité (%s) : bandeau, commandes inactives, demande d’activation', async (locale, unavailable, request) => {
+    const api = fakeApi([openRoute('prompt')])
+    const w = mountView(api, locale, phone)
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    const socket = FakeSocket.last()
+    socket.open()
+    await settle()
+    expect(w.find('[data-test="control-unavailable"]').exists()).toBe(false)
+    socket.receive(control({ type: 'control_available', available: false }))
+    await settle()
+    const banner = w.get('[data-test="control-unavailable"]')
+    expect(banner.text()).toContain(unavailable)
+    expect(banner.get('[data-test="request-accessibility"]').text()).toBe(request)
+    expect(w.get('[data-test="mobile-home"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-test="type-text"]').attributes('disabled')).toBeDefined()
+    await w.get('[data-test="mobile-home"]').trigger('click')
+    await w.get('[data-test="request-accessibility"]').trigger('click')
+    await settle()
+    const sent = sentControls(socket).filter((c) => c.type !== 'quality' && c.type !== 'ping')
+    expect(sent).toEqual([{ type: 'request_accessibility' }])
+    expect(w.get('[data-test="desktop-notice"]').exists()).toBe(true)
+
+    socket.receive(control({ type: 'control_available', available: true }))
+    await settle()
+    expect(w.find('[data-test="control-unavailable"]').exists()).toBe(false)
+    expect(w.find('[data-test="desktop-notice"]').exists()).toBe(false)
+    expect(w.get('[data-test="mobile-home"]').attributes('disabled')).toBeUndefined()
+  })
+
   it('voir seulement : demandé à l’ouverture, badge affiché, aucune entrée ne part', async () => {
     const api = fakeApi([openRoute('prompt')])
     const w = mountView(api, 'en', phone)

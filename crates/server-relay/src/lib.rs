@@ -1463,13 +1463,15 @@ fn acts_on_machine(bytes: &[u8]) -> bool {
         | DesktopControl::RequestKeyframe
         | DesktopControl::Ping { .. }
         | DesktopControl::OperatorMessage { .. }
+        | DesktopControl::RequestAccessibility
         | DesktopControl::Screens { .. }
         | DesktopControl::Encoder { .. }
         | DesktopControl::DesktopChanged { .. }
         | DesktopControl::Stats { .. }
         | DesktopControl::Pong { .. }
         | DesktopControl::Consent { .. }
-        | DesktopControl::ControlPaused { .. } => false,
+        | DesktopControl::ControlPaused { .. }
+        | DesktopControl::ControlAvailable { .. } => false,
     }
 }
 

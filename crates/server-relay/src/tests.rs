@@ -1221,6 +1221,12 @@ async fn en_vue_seule_le_relais_ne_transmet_aucune_entree() {
     };
     viewer.desktop(&message);
     assert_eq!(desktop_control(agent.frame().await), message);
+    // La demande d'activation de l'accessibilité n'agit pas sur le poste : elle passe aussi.
+    viewer.desktop(&DesktopControl::RequestAccessibility);
+    assert_eq!(
+        desktop_control(agent.frame().await),
+        DesktopControl::RequestAccessibility
+    );
     // La jambe du spectateur est toujours là.
     assert_eq!(
         fx.relay.status(fx.scope.org_id(), id).map(|s| s.viewers),

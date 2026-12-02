@@ -26,7 +26,7 @@
     <string name="request_subtitle">Request from your organization\'s IT department</string>
     <string name="request_right_see">See your screen</string>
     <string name="request_right_touch">Touch and type for you</string>
-    <string name="request_no_accessibility">Control unavailable: accessibility service turned off. The technician will only see.</string>
+    <string name="request_no_accessibility">Control needs accessibility turned on: after “Allow”, the app takes you to the right setting.</string>
     <string name="allow">Allow</string>
     <string name="view_only">View only</string>
     <string name="refuse">Decline</string>
@@ -90,7 +90,6 @@
     <string name="perm_fullscreen_detail">Like a call, even when locked</string>
     <string name="perm_accessibility">Accessibility service</string>
     <string name="perm_accessibility_detail">Lets the technician touch and type</string>
-    <string name="perm_restricted">Android says “restricted setting”? Tap here, then ⋮ › “Allow restricted settings”, and come back to turn on the service.</string>
     <string name="perm_battery">Background operation</string>
     <string name="perm_battery_detail">To stay reachable with the screen off</string>
     <string name="perm_updates">App updates</string>
@@ -138,4 +137,21 @@
     <string name="history_when">%1$s · %2$d min</string>
     <string name="footer_version">myIT Agent %1$s</string>
     <string name="footer_debug">debug build, not for release</string>
+    <string name="a11y_channel">Remote control</string>
+    <string name="a11y_notif_title">Turn on remote control</string>
+    <string name="a11y_notif_text">Without accessibility, the technician sees your screen but cannot touch it. Tap to turn it on.</string>
+    <string name="a11y_requested_title">The technician asks for remote control</string>
+    <string name="a11y_requested_text">Tap to turn on accessibility.</string>
+    <string name="a11y_title">Turn on remote control</string>
+    <string name="a11y_why">For the technician to touch the screen and press Back, Home or Recents, Android requires the app\'s accessibility service to be turned on.</string>
+    <string name="a11y_step_service">Tap “Open setting”, turn on “myIT Agent: remote assistance”, then confirm. Then come back here.</string>
+    <string name="a11y_step_try">Tap “Open setting”, then the service switch. If Android shows “Restricted setting”, tap OK and come back here: the app will show you how to unblock it.</string>
+    <string name="a11y_step_restricted">Android blocks this setting for an app installed outside the Play Store. Tap “Open app info”, then ⋮ (top right) and “Allow restricted settings”, then come back here.</string>
+    <string name="a11y_still_restricted">Restricted settings are still blocked. In the app info, tap ⋮ (top right), then “Allow restricted settings”. If the entry is missing, first open the service setting and tap it once.</string>
+    <string name="a11y_open_service">Open setting</string>
+    <string name="a11y_open_app">Open app info</string>
+    <string name="a11y_later">Later</string>
+    <string name="a11y_enabled">Remote control turned on</string>
+    <string name="a11y_banner_title">Remote control turned off</string>
+    <string name="a11y_banner_text">The technician will see your screen but not touch it.</string>
 </resources>

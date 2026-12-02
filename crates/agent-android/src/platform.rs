@@ -83,6 +83,20 @@ struct Live {
     capture_lost: Arc<AtomicBool>,
 }
 
+impl Live {
+    /// Signale au navigateur si le contrôle est possible (`control_available`).
+    fn announce_control(&self, available: bool) {
+        match (DesktopControl::ControlAvailable { available }).to_json() {
+            Ok(json) => {
+                if self.frames.try_send(RelayFrame::Control(json)).is_err() {
+                    tracing::warn!("file vers le relais pleine : état du contrôle non signalé");
+                }
+            }
+            Err(error) => tracing::warn!(%error, "état du contrôle non encodé"),
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 struct Hub {
     machine: SessionMachine,
@@ -108,6 +122,8 @@ pub struct Shared {
     pub installs: Installs,
     /// File d'envoi et liaison de l'agent, pour la demande d'aide de l'utilisateur.
     pub help: HelpLink,
+    /// Service d'accessibilité actif : sans lui, les entrées du technicien sont sans effet.
+    control_available: AtomicBool,
     host: Arc<dyn Host>,
 }
 
@@ -129,6 +145,7 @@ impl Shared {
             hub: Mutex::new(Hub::default()),
             installs: Installs::default(),
             help: HelpLink::default(),
+            control_available: AtomicBool::new(true),
             host,
         }
     }
@@ -158,7 +175,29 @@ impl Shared {
     }
 
     fn go_live(&self, live: Live) {
-        lock(&self.hub).live = Some(live);
+        let mut hub = lock(&self.hub);
+        // Contrôle demandé mais impossible : le navigateur le dit dès l'ouverture.
+        if !hub.machine.view_only() && !self.control_available() {
+            live.announce_control(false);
+        }
+        hub.live = Some(live);
+    }
+
+    /// Service d'accessibilité actif (dernier état signalé par Java).
+    pub fn control_available(&self) -> bool {
+        self.control_available.load(Ordering::SeqCst)
+    }
+
+    /// Rappelle au navigateur que le contrôle est impossible (spectateur arrivé en cours de
+    /// session) ; rien si le contrôle est possible ou la session en vue seule.
+    fn remind_control_unavailable(&self) {
+        let hub = lock(&self.hub);
+        if let Some(live) = &hub.live
+            && !hub.machine.view_only()
+            && !self.control_available()
+        {
+            live.announce_control(false);
+        }
     }
 
     /// Fin de la session `request`, quelle qu'en soit l'issue.
@@ -245,6 +284,22 @@ impl Shared {
             live.origin.set_by_user();
             live.cancel.cancel();
             live.stop.cancel();
+        }
+    }
+
+    /// Le service d'accessibilité vient d'être activé ou désactivé : le navigateur d'une session
+    /// avec la main en est prévenu (bandeau, boutons).
+    pub fn set_control_available(&self, available: bool) {
+        let before = self.control_available.swap(available, Ordering::SeqCst);
+        if before == available {
+            return;
+        }
+        tracing::info!(available, "service d'accessibilité");
+        let hub = lock(&self.hub);
+        if let Some(live) = &hub.live
+            && !hub.machine.view_only()
+        {
+            live.announce_control(available);
         }
     }
 
@@ -602,7 +657,8 @@ fn input_seq_of(control: &DesktopControl) -> Option<u32> {
 }
 
 /// Contrôles des spectateurs : ceux de la capture vont à la chaîne, les entrées deviennent des
-/// gestes (si la main est donnée et hors pause), les messages du technicien vont à la bulle.
+/// gestes (si la main est donnée et hors pause), les messages du technicien vont à la bulle, et la
+/// demande d'activation de l'accessibilité à l'application.
 async fn route_controls(
     mut controls: mpsc::Receiver<DesktopControl>,
     pipeline: std::sync::mpsc::Sender<DesktopControl>,
@@ -620,8 +676,14 @@ async fn route_controls(
             },
         };
         match control {
+            DesktopControl::RequestKeyframe => {
+                // Spectateur qui arrive : il apprend aussi que le contrôle manque.
+                shared.remind_control_unavailable();
+                if pipeline.send(control).is_err() {
+                    break;
+                }
+            }
             DesktopControl::Ping { .. }
-            | DesktopControl::RequestKeyframe
             | DesktopControl::Quality { .. }
             | DesktopControl::SelectScreen { .. } => {
                 if pipeline.send(control).is_err() {
@@ -630,6 +692,9 @@ async fn route_controls(
             }
             DesktopControl::OperatorMessage { text } => {
                 shared.host().send(HostEvent::OperatorMessage { text });
+            }
+            DesktopControl::RequestAccessibility => {
+                shared.host().send(HostEvent::AccessibilityRequested);
             }
             other => {
                 let (width, height) = shared.frames.size();
@@ -994,6 +1059,89 @@ mod tests {
         shared.capture_stopped();
         assert!(stop.is_cancelled());
         assert!(lost.load(Ordering::SeqCst));
+    }
+
+    /// Session ouverte et branchée sur une file vers le relais.
+    fn live(shared: &Shared, answer: Answer) -> mpsc::Receiver<RelayFrame> {
+        let request = open(shared, answer);
+        let (frames_tx, frames_rx) = mpsc::channel(8);
+        shared.go_live(Live {
+            request,
+            frames: frames_tx,
+            stop: CancellationToken::new(),
+            cancel: CancellationToken::new(),
+            origin: CloseOrigin::default(),
+            capture_lost: Arc::new(AtomicBool::new(false)),
+        });
+        frames_rx
+    }
+
+    fn control_available(frame: Option<RelayFrame>) -> serde_json::Value {
+        let Some(RelayFrame::Control(json)) = frame else {
+            panic!("contrôle attendu");
+        };
+        serde_json::from_slice(&json).expect("json")
+    }
+
+    #[tokio::test]
+    async fn sans_accessibilite_le_navigateur_est_prevenu_puis_rassure() {
+        let (shared, _host) = shared();
+        shared.set_control_available(false);
+        let mut frames = live(&shared, Answer::Allow);
+        assert_eq!(
+            control_available(frames.try_recv().ok()),
+            serde_json::json!({"type": "control_available", "available": false}),
+            "annoncé dès l'ouverture"
+        );
+        // Spectateur qui arrive : rappel.
+        shared.remind_control_unavailable();
+        assert_eq!(
+            control_available(frames.try_recv().ok()),
+            serde_json::json!({"type": "control_available", "available": false})
+        );
+        shared.set_control_available(false); // inchangé : rien
+        assert!(frames.try_recv().is_err());
+        // L'utilisateur active le service pendant la session.
+        shared.set_control_available(true);
+        assert_eq!(
+            control_available(frames.try_recv().ok()),
+            serde_json::json!({"type": "control_available", "available": true})
+        );
+        shared.remind_control_unavailable();
+        assert!(frames.try_recv().is_err(), "plus rien à rappeler");
+    }
+
+    #[tokio::test]
+    async fn avec_accessibilite_ou_en_vue_seule_rien_n_est_annonce() {
+        let (with_control, _host) = shared();
+        let mut frames = live(&with_control, Answer::Allow);
+        assert!(frames.try_recv().is_err(), "contrôle possible : silence");
+
+        let (view_only, _host) = shared();
+        view_only.set_control_available(false);
+        let mut frames = live(&view_only, Answer::ViewOnly);
+        assert!(frames.try_recv().is_err(), "vue seule : sans objet");
+        view_only.set_control_available(true);
+        view_only.remind_control_unavailable();
+        assert!(frames.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn la_demande_d_activation_va_a_l_application() {
+        let (shared, host) = shared();
+        shared.set_control_available(false);
+        open(&shared, Answer::Allow);
+        host.take();
+        let (to_pipeline, _) = route(
+            &shared,
+            vec![
+                DesktopControl::RequestAccessibility,
+                DesktopControl::RequestKeyframe,
+            ],
+        )
+        .await;
+        assert_eq!(to_pipeline, vec![DesktopControl::RequestKeyframe]);
+        assert_eq!(host.take(), vec![HostEvent::AccessibilityRequested]);
     }
 
     #[test]

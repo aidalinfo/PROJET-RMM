@@ -245,6 +245,9 @@ Rien de cela ne remplace l'essai sur téléphones réels (points 1 à 5).
   pendant une capture acceptée ; relance au démarrage et après mise à jour (`MY_PACKAGE_REPLACED`).
 - **Consentement** : toujours demandé, quel que soit le mode du groupe ; refus `consent_denied`, sans
   réponse en 30 s `consent_timeout` ; « Voir seulement » possible ; pause signalée (`control_paused`).
+  Accessibilité absente : la session garde la main, l'agent l'annonce (`control_available`) et le
+  technicien peut faire afficher l'écran d'activation (`request_accessibility`) ; un agent ou un
+  navigateur antérieurs ignorent ces messages (`docs/exploitation/agent-android.md` § 5.1).
 - **Mise à jour** : APK vérifié comme un binaire d'agent (certificat épinglé, taille, SHA-256), puis
   signataire et version vérifiés par Java, installé par `PackageInstaller` avec
   `USER_ACTION_REQUIRED` ; `awaiting_user`, puis `rejected` si l'utilisateur refuse.

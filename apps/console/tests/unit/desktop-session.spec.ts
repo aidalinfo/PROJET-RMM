@@ -182,6 +182,32 @@ describe('jambe spectateur du bureau', () => {
     expect(sentControls(watch.socket)).toEqual([{ type: 'operator_message', text: 'Je regarde seulement' }, { type: 'ping', seq: 3 }])
   })
 
+  it('accessibilité désactivée sur le téléphone : aucune entrée, la demande d’activation part', () => {
+    const { viewer, socket, controls } = connect()
+    socket.open()
+    expect(viewer.controlUnavailable).toBe(false)
+    socket.receive(bytes(1, JSON.stringify({ type: 'control_available', available: false })))
+    expect(controls).toEqual([{ type: 'control_available', available: false }])
+    expect(viewer.controlUnavailable).toBe(true)
+    expect(viewer.inputSuspended).toBe(true)
+    viewer.pointerButton('left', true, 1, 2)
+    viewer.mobileAction('back')
+    expect(viewer.typeText('a')).toBe(false)
+    expect(viewer.requestAccessibility()).toBe(true)
+    expect(sentControls(socket)).toEqual([{ type: 'request_accessibility' }])
+    // L'utilisateur active le service : les commandes reviennent.
+    socket.receive(bytes(1, JSON.stringify({ type: 'control_available', available: true })))
+    expect(viewer.inputSuspended).toBe(false)
+    viewer.mobileAction('back')
+    expect(sentControls(socket).at(-1)).toMatchObject({ type: 'mobile_action', action: 'back' })
+
+    // Vue seule : la demande est sans objet.
+    const watch = connect(true)
+    watch.socket.open()
+    expect(watch.viewer.requestAccessibility()).toBe(false)
+    expect(sentControls(watch.socket)).toEqual([])
+  })
+
   it('consentement redemandé : l’état est exposé et aucune entrée ne part pendant la consultation', () => {
     const { viewer, socket, controls } = connect()
     socket.open()

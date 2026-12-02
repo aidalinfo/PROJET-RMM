@@ -45,7 +45,7 @@ An app installed from a file cannot turn on an accessibility service until the u
 1. Open the app’s info page: **Settings › Apps › myIT Agent**.
 2. Tap **⋮** at the top right, then **Allow restricted settings**, and confirm.
 
-The app’s permissions screen guides you to that page: tap the message “Android says ‘restricted setting’?”.
+You do not have to look for that page: as long as remote control is not turned on, the app shows the **Turn on remote control** screen, whose button opens the right setting (the app info page if Android blocks it, otherwise the accessibility service). Then come back to the app: it checks by itself and moves on.
 
 > [!TIP]
 > If the ⋮ menu does not offer this option, first try to turn on the accessibility service (step 5): on some phones, the option only appears after Android has refused once.
@@ -76,7 +76,10 @@ The app’s **Permissions** screen lists what remains to be granted. Tap **Turn 
 
 1. **Notifications**: to alert the user of a remote session request.
 2. **Full-screen requests**: the request shows like a call, even when the phone is locked.
-3. **Accessibility service**: lets the technician touch the screen and type text. Without it, the technician can only **see** the screen. If it is greyed out, see step 3.
+3. **Accessibility service**: lets the technician touch the screen and type text. Without it, the technician can only **see** the screen. **Enable** opens the **Turn on remote control** screen, which leads to the right setting. If it is greyed out, see step 3.
+
+> [!NOTE]
+> An app cannot grant itself accessibility: only the phone’s user can turn it on. As long as it is missing, the app reminds them: **Turn on remote control** screen when the app opens, a banner on the home screen and a persistent notification.
 4. **Background operation**: keeps the phone reachable with the screen off (Android stops optimizing battery for the app).
 5. **App updates**: lets the app install updates sent by the console, always after the user confirms.
 
@@ -94,6 +97,8 @@ On the phone:
 4. At the end, the app shows a summary (duration, technician gestures, typed texts) and asks “Is your problem solved?”. **Not yet** sends a help request to the technician.
 
 In the console, the technician touches the screen with the mouse (click to tap, hold and drag to swipe), has the **Back**, **Home**, **Recent apps** and **Notification shade** buttons, can **type text** into the phone’s focused field and **send a message** shown in the bubble. If the user pauses control, the screen stays visible but actions are no longer sent.
+
+If accessibility is not turned on on the phone, the console bar shows **Control unavailable: accessibility is not turned on on the phone** and the buttons are disabled: the screen stays visible. Click **Ask to turn it on**: the phone shows the **Turn on remote control** screen (or a notification to tap). As soon as the user has turned the service on, the controls come back, without reopening the session. On the phone, after **Allow**, that screen also opens by itself when accessibility is missing.
 
 ## Ask for help from the phone
 

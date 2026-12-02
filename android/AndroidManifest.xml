@@ -105,5 +105,12 @@
         <receiver
             android:name=".InstallReceiver"
             android:exported="false" />
+
+        <!-- « Activer le contrôle à distance » : mène au service d'accessibilité (ou à la fiche de
+             l'application si les paramètres restreints bloquent). -->
+        <activity
+            android:name=".AccessibilityActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
     </application>
 </manifest>

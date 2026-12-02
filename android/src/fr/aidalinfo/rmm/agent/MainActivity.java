@@ -41,6 +41,8 @@ public class MainActivity extends Activity {
     private EditText urlField;
     private EditText fpField;
     private EditText tokenField;
+    /** Lancement de l'écran : l'accessibilité manquante est demandée une fois (accueil). */
+    private boolean askAccessibility;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,6 +50,7 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(Ui.BG_HOME);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         showSetup = !prefs().getBoolean("onboarded", false);
+        askAccessibility = savedInstanceState == null;
         readLink(getIntent());
         AgentService.start(this);
     }
@@ -63,7 +66,19 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         SessionState.listener = () -> runOnUiThread(this::render);
+        if (configured()) {
+            Accessibility.publish(this);
+        }
         render();
+        if (askAccessibility && configured() && !showSetup && !Accessibility.active()) {
+            askAccessibility = false;
+            askForAccessibility();
+        }
+    }
+
+    /** Écran « Activer le contrôle à distance » (le bouton mène au bon réglage d'Android). */
+    private void askForAccessibility() {
+        startActivity(new Intent(this, AccessibilityActivity.class));
     }
 
     @Override
@@ -291,17 +306,9 @@ public class MainActivity extends Activity {
                 () -> open(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
                         Uri.parse("package:" + getPackageName())))));
         list.addView(separator());
+        // L'écran dédié mène au service, ou d'abord aux paramètres restreints s'ils bloquent.
         list.addView(permission(R.string.perm_accessibility, R.string.perm_accessibility_detail, accessibility,
-                () -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
-        if (!accessibility && Build.VERSION.SDK_INT >= 33) {
-            // Installation par fichier : Android bloque l'accessibilité tant que l'utilisateur n'a pas
-            // « autorisé les paramètres restreints » depuis la fiche de l'application.
-            TextView restricted = Ui.text(this, getString(R.string.perm_restricted), 12, Ui.INFO_TEXT, false);
-            restricted.setPadding(dp(48), 0, dp(14), dp(10));
-            restricted.setOnClickListener(v -> open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:" + getPackageName()))));
-            list.addView(restricted);
-        }
+                this::askForAccessibility));
         list.addView(separator());
         list.addView(permission(R.string.perm_battery, R.string.perm_battery_detail, battery,
                 () -> open(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
@@ -320,6 +327,9 @@ public class MainActivity extends Activity {
             prefs().edit().putBoolean("onboarded", true).apply();
             showSetup = false;
             render();
+            if (!Accessibility.active()) {
+                askForAccessibility();
+            }
         });
         root.addView(next, Ui.fill(this, 48));
         TextView forget = Ui.pill(this, getString(R.string.setup_forget), Color.TRANSPARENT, Ui.RED, Ui.BTN_LINE, 40);
@@ -430,6 +440,10 @@ public class MainActivity extends Activity {
         card.addView(grid2, Ui.fill(this, 0));
         body.addView(card, Ui.fill(this, 0));
 
+        if (!Accessibility.active()) {
+            body.addView(accessibilityBanner(), Ui.fill(this, 0));
+        }
+
         // « Demander de l'aide » : la demande part vers la console du technicien (lot 13) ; hors
         // connexion, l'application dit qu'elle n'est pas partie.
         LinearLayout help = Ui.row(this, 12);
@@ -467,6 +481,25 @@ public class MainActivity extends Activity {
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         return root;
+    }
+
+    /** Contrôle à distance impossible : bandeau qui mène à l'écran d'activation. */
+    private View accessibilityBanner() {
+        LinearLayout banner = Ui.row(this, 12);
+        banner.setBackground(Ui.round(this, Ui.WARN_BG, 16));
+        banner.setPadding(dp(16), dp(12), dp(12), dp(12));
+        banner.addView(Ui.text(this, "☝", 20, Ui.WARN_TEXT, false));
+        LinearLayout text = Ui.column(this, 1);
+        text.addView(Ui.text(this, getString(R.string.a11y_banner_title), 14, Ui.WARN_TEXT, true));
+        text.addView(Ui.text(this, getString(R.string.a11y_banner_text), 12, Ui.WARN_LABEL, false));
+        banner.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView enable = Ui.pill(this, getString(R.string.enable), Ui.PRIMARY, Color.WHITE, 0, 32);
+        enable.setTextSize(12);
+        enable.setPadding(dp(12), 0, dp(12), 0);
+        banner.addView(enable);
+        banner.setOnClickListener(v -> askForAccessibility());
+        enable.setOnClickListener(v -> askForAccessibility());
+        return banner;
     }
 
     /** Point d'état et texte : session en cours, ou état de la liaison. */

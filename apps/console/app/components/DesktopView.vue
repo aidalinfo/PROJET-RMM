@@ -134,7 +134,9 @@ const secureDesktop = ref(false)
 const consent = ref<ConsentState | null>(null)
 /** Contrôle mis en pause par l'utilisateur du téléphone (`control_paused`). */
 const paused = ref(false)
-const inputSuspended = computed(() => consent.value === 'asking' || paused.value || viewOnly.value)
+/** Téléphone sans service d'accessibilité (`control_available` à `false`) : vue sans contrôle. */
+const controlUnavailable = ref(false)
+const inputSuspended = computed(() => consent.value === 'asking' || paused.value || controlUnavailable.value || viewOnly.value)
 /** Téléphone Android (ADR 0020) : écran tactile, actions système, saisie de texte, message. */
 const android = computed(() => props.machine.os_family === 'android')
 const typedText = ref('')
@@ -253,6 +255,7 @@ function resetLive() {
   clearConsentTimer()
   consent.value = null
   paused.value = false
+  controlUnavailable.value = false
   remoteClipboard.value = null
   held.value = []
   keyboardOpen.value = false
@@ -290,6 +293,10 @@ function onControl(control: AgentControl) {
     case 'control_paused':
       paused.value = control.paused
       break
+    case 'control_available':
+      controlUnavailable.value = !control.available
+      if (control.available && notice.value === t('desktop.android.accessibility.requested')) notice.value = null
+      break
   }
 }
 
@@ -316,6 +323,7 @@ function closeLive() {
   // Session finie : les bandeaux du consentement n'ont plus d'objet (la fin s'explique seule).
   consent.value = null
   paused.value = false
+  controlUnavailable.value = false
   held.value = []
   keyboardOpen.value = false
   renderer?.close()
@@ -556,6 +564,11 @@ function sendTypedText() {
     typedText.value = ''
     notice.value = t('desktop.android.text.sent')
   }
+}
+
+/** Fait afficher sur le téléphone l'écran qui mène au réglage de l'accessibilité. */
+function requestAccessibility() {
+  if (viewer?.requestAccessibility()) notice.value = t('desktop.android.accessibility.requested')
 }
 
 function sendOperatorMessage() {
@@ -826,6 +839,12 @@ defineExpose({ open, terminate, leave })
         <div v-else-if="consent === 'granted'" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-granted">{{ t('desktop.consent.granted') }}</div>
         <div v-else-if="consent === 'notified'" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-notified">{{ t('desktop.consent.notified') }}</div>
         <div v-if="paused" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="control-paused">{{ t('desktop.android.paused') }}</div>
+        <!-- Téléphone sans service d'accessibilité : le dire, et proposer de faire afficher l'écran d'activation. -->
+        <div v-if="controlUnavailable && !viewOnly && phase === 'live'" role="status" class="flex items-center gap-2.5 flex-wrap px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="control-unavailable">
+          <RmmIcon name="touch-app" :size="16" />
+          <span class="flex-1 min-w-0">{{ t('desktop.android.accessibility.unavailable') }}</span>
+          <button type="button" class="h-7 px-2.5 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-[oklch(0.82_0.14_80/.25)] text-[oklch(0.9_0.1_80)] text-xs font-medium cursor-pointer hover:bg-[oklch(0.82_0.14_80/.35)]" data-test="request-accessibility" @click="requestAccessibility">{{ t('desktop.android.accessibility.request') }}</button>
+        </div>
         <div v-if="unsupported" role="alert" class="px-4 py-2 text-xs bg-(--err-soft)" data-test="desktop-unsupported">{{ t('desktop.unsupported') }}</div>
         <canvas
           ref="canvas"

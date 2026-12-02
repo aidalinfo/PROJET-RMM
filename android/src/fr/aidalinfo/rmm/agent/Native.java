@@ -61,6 +61,9 @@ final class Native {
 
     static native void setPaused(boolean paused);
 
+    /** Service d'accessibilité actif ou non (le cœur le signale à la console pendant une session). */
+    static native void setControlAvailable(boolean available);
+
     static native void endSession();
 
     static native void installResult(String version, int status, String message);

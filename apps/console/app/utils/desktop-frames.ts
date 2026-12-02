@@ -176,6 +176,8 @@ export type ViewerControl =
   | { type: 'mobile_action'; action: MobileAction; input_seq: number }
   | { type: 'type_text'; text: string; input_seq: number }
   | { type: 'operator_message'; text: string }
+  /** Demande à l'utilisateur du téléphone d'activer le service d'accessibilité (contrôle indisponible). */
+  | { type: 'request_accessibility' }
 
 /** Action système d'un téléphone (`MobileAction` côté Rust). */
 export type MobileAction = 'back' | 'home' | 'recents' | 'notifications'
@@ -192,6 +194,11 @@ export type AgentControl =
   | { type: 'consent'; state: ConsentState }
   /** L'utilisateur du téléphone a mis le contrôle en pause (ou l'a repris) depuis la bulle de l'agent. */
   | { type: 'control_paused'; paused: boolean }
+  /**
+   * Le poste peut-il appliquer les entrées ? `false` : téléphone Android sans service d'accessibilité
+   * (la vue marche, les gestes non). Sans ce message, le contrôle est réputé disponible.
+   */
+  | { type: 'control_available'; available: boolean }
 
 /** Taille maximale du presse-papiers relayé (octets UTF-8), comme côté Rust. */
 export const MAX_CLIPBOARD_BYTES = 128 * 1024
@@ -261,6 +268,8 @@ export function parseAgentControl(payload: Uint8Array): AgentControl | null {
       return v.state === 'asking' || v.state === 'granted' || v.state === 'notified' ? { type: 'consent', state: v.state } : null
     case 'control_paused':
       return typeof v.paused === 'boolean' ? { type: 'control_paused', paused: v.paused } : null
+    case 'control_available':
+      return typeof v.available === 'boolean' ? { type: 'control_available', available: v.available } : null
     default:
       return null
   }

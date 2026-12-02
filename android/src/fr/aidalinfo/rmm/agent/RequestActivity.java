@@ -54,10 +54,8 @@ public class RequestActivity extends Activity {
         return Ui.dp(this, v);
     }
 
-    /** Le contrôle exige le service d'accessibilité ; sans lui, seule la vue est possible. */
-    private boolean controlPossible() {
-        return !SessionState.viewOnlyRequested && ControlService.instance != null;
-    }
+    /** La main est accordée ; sans service d'accessibilité, l'écran qui y mène suit la capture. */
+    private boolean withControl;
 
     private View build() {
         boolean viewOnly = SessionState.viewOnlyRequested;
@@ -87,21 +85,22 @@ public class RequestActivity extends Activity {
         rights.setBackground(Ui.round(this, Ui.DARK_CARD, 14));
         rights.setPadding(dp(14), dp(6), dp(14), dp(6));
         rights.addView(right("◉   " + getString(R.string.request_right_see)));
-        if (controlPossible()) {
+        if (!viewOnly) {
             rights.addView(right("☝   " + getString(R.string.request_right_touch)));
-        } else if (!viewOnly) {
-            rights.addView(right("⚠   " + getString(R.string.request_no_accessibility)));
+            if (!Accessibility.active()) {
+                rights.addView(right("⚠   " + getString(R.string.request_no_accessibility)));
+            }
         }
         root.addView(rights, Ui.fill(this, 0));
 
         root.addView(Ui.grow(this));
 
         TextView allow = Ui.pill(this, getString(R.string.allow), Ui.PRIMARY_BRIGHT, Color.WHITE, 0, 50);
-        allow.setOnClickListener(v -> accept(!controlPossible()));
+        allow.setOnClickListener(v -> accept(viewOnly));
         root.addView(allow, Ui.fill(this, 50));
 
         LinearLayout pair = Ui.row(this, 8);
-        if (controlPossible()) {
+        if (!viewOnly) {
             TextView view = Ui.pill(this, getString(R.string.view_only), Color.TRANSPARENT, Color.WHITE,
                     Ui.DARK_LINE, 46);
             view.setTextSize(14);
@@ -197,6 +196,7 @@ public class RequestActivity extends Activity {
             return;
         }
         Native.answer(request, viewOnly ? Native.ANSWER_VIEW_ONLY : Native.ANSWER_ALLOW);
+        withControl = !viewOnly && !SessionState.viewOnlyRequested;
         SessionState.mode = SessionState.Mode.STARTING;
         getSystemService(NotificationManager.class).cancel(AgentService.NOTIFICATION_REQUEST);
         ControlService control = ControlService.instance;
@@ -234,6 +234,11 @@ public class RequestActivity extends Activity {
             return;
         }
         service.startCapture(resultCode, data);
+        if (withControl && !Accessibility.active()) {
+            // Main accordée sans service d'accessibilité : le technicien voit déjà l'écran, on mène
+            // l'utilisateur au réglage (la console affiche « Contrôle indisponible » en attendant).
+            startActivity(new Intent(this, AccessibilityActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
         finish();
     }
 }

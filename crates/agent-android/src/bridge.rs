@@ -11,6 +11,7 @@
 //! l'application.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use jni::JNIEnv;
@@ -34,6 +35,9 @@ static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
 static DEVICE: OnceLock<Arc<Mutex<DeviceInfo>>> = OnceLock::new();
 /// Lien vers Java, créé au premier démarrage.
 static HOST: OnceLock<Arc<JniHost>> = OnceLock::new();
+/// Dernier état du service d'accessibilité signalé par Java (avant ou pendant l'exécution) ; réputé
+/// actif tant que Java n'a rien dit.
+static CONTROL_AVAILABLE: AtomicBool = AtomicBool::new(true);
 
 fn running() -> MutexGuard<'static, Option<Running>> {
     RUNNING.lock().unwrap_or_else(PoisonError::into_inner)
@@ -150,6 +154,9 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_start<'local>(
         }
         let started = Running::start(&files_dir, &cache_dir, host as Arc<dyn Host>, device())
             .map_err(|error| error.to_string())?;
+        started
+            .shared()
+            .set_control_available(CONTROL_AVAILABLE.load(Ordering::SeqCst));
         tracing::info!(version = rmm_agent::AGENT_VERSION, "agent Android démarré");
         *running = Some(started);
         Ok(())
@@ -378,6 +385,21 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_setPaused<'local>(
 ) {
     if let Some(shared) = shared() {
         shared.set_paused(paused != JNI_FALSE);
+    }
+}
+
+/// `static native void setControlAvailable(boolean available)` : le service d'accessibilité est
+/// actif (gestes, actions système et saisie possibles) ou ne l'est pas.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_setControlAvailable<'local>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    available: jboolean,
+) {
+    let available = available != JNI_FALSE;
+    CONTROL_AVAILABLE.store(available, Ordering::SeqCst);
+    if let Some(shared) = shared() {
+        shared.set_control_available(available);
     }
 }
 

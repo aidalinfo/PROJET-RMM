@@ -102,6 +102,7 @@ public class AgentService extends Service {
             SessionState.linkDetail = error;
             SessionState.changed();
         }
+        Accessibility.publish(this);
         main.postDelayed(refreshDevice, DEVICE_REFRESH_MS);
     }
 
@@ -119,6 +120,10 @@ public class AgentService extends Service {
         main.removeCallbacks(refreshDevice);
         stopCapture();
         Native.stop();
+        // Téléphone oublié ou agent arrêté : plus rien à activer (reposée au redémarrage).
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        nm.cancel(Accessibility.NOTIFICATION_MISSING);
+        nm.cancel(Accessibility.NOTIFICATION_REQUESTED);
         SessionState.link = "stopped";
         SessionState.idle();
         super.onDestroy();
@@ -139,6 +144,7 @@ public class AgentService extends Service {
                 context.getString(R.string.channel_request), NotificationManager.IMPORTANCE_HIGH));
         nm.createNotificationChannel(new NotificationChannel(CHANNEL_UPDATE,
                 context.getString(R.string.channel_update), NotificationManager.IMPORTANCE_DEFAULT));
+        Accessibility.createChannel(context);
     }
 
     private Notification notification() {
@@ -242,13 +248,19 @@ public class AgentService extends Service {
                     withControl(c -> c.global(event.optString("action")));
                     break;
                 case "text":
-                    SessionState.texts++;
                     String text = event.getString("text");
-                    withControl(c -> c.typeText(text));
+                    // Compté seulement s'il est appliqué (récapitulatif 3f) : sans accessibilité, rien ne l'est.
+                    withControl(c -> {
+                        SessionState.texts++;
+                        c.typeText(text);
+                    });
                     break;
                 case "operator_message":
                     SessionState.message = event.getString("text");
                     withControl(ControlService::showMessage);
+                    break;
+                case "accessibility_requested":
+                    Accessibility.requested(this);
                     break;
                 case "install":
                     Updater.install(this, event.getString("version"), event.getString("path"));
@@ -282,8 +294,10 @@ public class AgentService extends Service {
         if (xy.length == 0) {
             return;
         }
-        SessionState.gestures++;
-        withControl(c -> c.gesture(xy, durationMs));
+        withControl(c -> {
+            SessionState.gestures++;
+            c.gesture(xy, durationMs);
+        });
     }
 
     /** Écran 3c : lancé depuis le service d'accessibilité (exempté des limites de lancement en

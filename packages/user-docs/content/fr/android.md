@@ -45,7 +45,7 @@ Une application installée depuis un fichier ne peut pas activer de service d’
 1. Ouvrez la fiche de l’application : **Paramètres › Applications › myIT Agent**.
 2. Touchez **⋮** en haut à droite, puis **Autoriser les paramètres restreints**, et confirmez.
 
-L’écran des autorisations de l’application guide jusqu’à cette fiche : touchez le message « Android indique “paramètre restreint” ? ».
+Vous n’avez pas à chercher cette fiche : tant que le contrôle à distance n’est pas activé, l’application affiche l’écran **Activer le contrôle à distance**, dont le bouton ouvre le bon réglage (la fiche de l’application si Android bloque, sinon le service d’accessibilité). Revenez ensuite dans l’application : elle vérifie d’elle-même et passe à la suite.
 
 > [!TIP]
 > Si le menu ⋮ ne propose pas cette option, essayez d’abord d’activer le service d’accessibilité (étape 5) : sur certains téléphones, l’option n’apparaît qu’après ce premier refus d’Android.
@@ -76,7 +76,10 @@ L’écran **Autorisations** de l’application liste ce qu’il reste à accord
 
 1. **Notifications** : pour prévenir l’utilisateur d’une demande de prise en main.
 2. **Demandes en plein écran** : la demande s’affiche comme un appel, même téléphone verrouillé.
-3. **Service d’accessibilité** : permet au technicien de toucher l’écran et de saisir du texte. Sans lui, le technicien peut seulement **voir** l’écran. S’il est grisé, voir l’étape 3.
+3. **Service d’accessibilité** : permet au technicien de toucher l’écran et de saisir du texte. Sans lui, le technicien peut seulement **voir** l’écran. **Activer** ouvre l’écran **Activer le contrôle à distance**, qui mène au bon réglage. S’il est grisé, voir l’étape 3.
+
+> [!NOTE]
+> Une application ne peut pas s’accorder elle-même l’accessibilité : seul l’utilisateur du téléphone peut l’activer. Tant qu’elle manque, l’application le rappelle : écran **Activer le contrôle à distance** à l’ouverture, bandeau sur l’accueil et notification persistante.
 4. **Fonctionnement en arrière-plan** : garde le téléphone joignable écran éteint (Android cesse d’optimiser la batterie pour l’application).
 5. **Mises à jour de l’application** : permet d’installer les mises à jour envoyées par la console, toujours après confirmation de l’utilisateur.
 
@@ -94,6 +97,8 @@ Sur le téléphone :
 4. À la fin, l’application affiche un récapitulatif (durée, gestes du technicien, textes saisis) et demande « Votre problème est-il résolu ? ». **Pas encore** envoie une demande d’aide au technicien.
 
 Dans la console, le technicien touche l’écran à la souris (cliquer pour toucher, maintenir et faire glisser pour balayer), dispose des boutons **Retour**, **Accueil**, **Applications récentes** et **Volet des notifications**, peut **saisir du texte** dans le champ actif du téléphone et **envoyer un message** affiché dans la bulle. Si l’utilisateur met le contrôle en pause, l’écran reste visible mais les actions ne sont plus transmises.
+
+Si l’accessibilité n’est pas activée sur le téléphone, la barre de la console affiche **Contrôle indisponible : l’accessibilité n’est pas activée sur le téléphone** et les boutons sont désactivés : l’écran reste visible. Cliquez sur **Demander l’activation** : le téléphone affiche l’écran **Activer le contrôle à distance** (ou une notification à toucher). Dès que l’utilisateur a activé le service, les commandes reviennent, sans rouvrir la session. Côté téléphone, après **Autoriser**, cet écran s’ouvre aussi de lui-même quand l’accessibilité manque.
 
 ## Demander de l’aide depuis le téléphone
 

@@ -1698,6 +1698,11 @@
       },
       "canvas": "Screen of {name}: click to tap, hold and drag to swipe",
       "paused": "The phone user paused control: the screen stays visible, your actions are no longer sent until they resume it.",
+      "accessibility": {
+        "unavailable": "Control unavailable: accessibility is not turned on on the phone.",
+        "request": "Ask to turn it on",
+        "requested": "Request sent: the phone shows the screen that leads to the setting. Controls come back as soon as the user turns it on."
+      },
       "actions": {
         "back": "Back",
         "home": "Home",
