@@ -79,3 +79,17 @@ Noms de paquets Rust : `rmm-<dossier>` (nom de code tant que le nom du produit n
 - i18n FR/EN pour toute chaîne de la console, sans chaîne en dur.
 - Commentaires et documentation en français ; identifiants de code en anglais.
 - Une décision structurante = un ADR dans `docs/adr/NNNN-titre.md` (contexte, options, test réel, décision).
+
+## Release (docs/exploitation/release.md)
+
+- **Saut de version SemVer**, déduit des Conventional Commits intégrés depuis le dernier tag `v*` :
+  changement incompatible (`!` ou `BREAKING CHANGE`) → majeure ; au moins un `feat` → mineure
+  (`0.3.3` → `0.4.0`) ; seulement `fix`, `perf`, `docs`, `chore`… → correctif (`0.4.0` → `0.4.1`). Tant
+  que la version est en `0.x`, un changement incompatible monte la mineure, sauf décision contraire du
+  commanditaire. Une seule version pour tout le produit (`node tools/release/version.mjs <version>`).
+- **Agents mis à jour dès que leur code change.** Si un commit depuis le dernier tag touche `crates/agent*`
+  ou `crates/protocol`, la release ne s'arrête pas aux images : pousser le tag `v<version>` sur le commit
+  intégré (construit les agents Windows, Linux, macOS), puis rappeler à l'humain la publication des
+  binaires (`tools/release/publish-agents.mjs`, jeton d'administrateur) et les campagnes de mise à jour.
+- **Serveur d'abord, agents ensuite** : la passerelle refuse un agent plus récent qu'elle. Ne lancer les
+  campagnes de mise à jour des agents qu'une fois les images de la version déployées.
