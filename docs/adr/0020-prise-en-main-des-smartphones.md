@@ -149,6 +149,55 @@ Samsung sous One UI), installé par APK :
 L'ADR passe à « accepté » si les points 1 à 4 sont concluants. Le point 5 décide seulement du canal
 de distribution.
 
+### Premier essai sur émulateur (30/11/2026)
+
+Prototype jetable `prototypes/android-spike/` (Java, sans Gradle, sans le protocole du produit),
+joué sur un émulateur Android 15 (API 35, arm64). Le détail des résultats est dans son README. Ce
+qui en ressort pour la décision :
+
+- **La faisabilité est confirmée** : capture de l'écran entier, toucher, balayage, appui long,
+  Retour, Accueil et texte du champ actif fonctionnent depuis un navigateur.
+- **Le parcours de l'utilisateur est le vrai risque.** Installé depuis le gestionnaire de fichiers,
+  l'APK passe par trois obstacles : autoriser les applis inconnues pour la source, l'invite de Play
+  Protect, puis le **refus de l'accessibilité** (« App was denied access »), levé seulement par
+  fiche de l'app → ⋮ → « Allow restricted settings ». Installé par `adb`, rien de tout cela.
+- Le dialogue de capture propose **une seule application par défaut** : l'utilisateur doit choisir
+  « Entire screen », ou l'application doit l'imposer (`MediaProjectionConfig`, à essayer).
+- Cadence de 6 à 12 images/s avec un encodage JPEG logiciel ; les mesures de CPU et de batterie
+  n'ont de valeur que sur un téléphone réel.
+
+Les points 1 à 5 restent à jouer sur Pixel et Samsung réels.
+
+### Parcours de la maquette sur émulateur (01/12/2026)
+
+Le parcours de la maquette « Agent Android » (Claude Design, projet
+`e6b058eb-9d51-4d21-aa27-926b8e0a04e7`, écrans 3a à 3f) a été repris dans le même prototype, puis
+joué sur le même émulateur, avec un code de verrouillage. Ce qui en ressort pour la décision :
+
+- **Un seul composant résident suffit** : le service d'accessibilité reçoit la demande avant toute
+  capture, sans notification de premier plan. Il lance l'écran de demande depuis l'arrière-plan
+  (journal système : `BAL_ALLOW_PERMISSION`) et affiche la bordure, la bulle et le point de toucher
+  sans la permission « affichage par-dessus » (`TYPE_ACCESSIBILITY_OVERLAY`). La ligne
+  « Affichage par-dessus » de la maquette ne correspond donc à aucune autorisation réelle.
+- **La demande passe l'écran verrouillé** : elle allume l'écran et s'affiche par-dessus. « Autoriser »
+  fait saisir le code de déverrouillage, puis le dialogue de capture s'ouvre. Pendant le
+  déverrouillage, le technicien ne voit qu'un écran noir : le clavier du code est protégé.
+- **`MediaProjectionConfig.createConfigForDefaultDisplay()` impose l'écran entier** (API 34+) :
+  le choix « Une seule appli » est grisé (« RMM spike has disabled this option »). L'aide contextuelle
+  de 3d se pose bien sous le dialogue système ; il ne reste qu'à faire toucher « Démarrer ».
+- **La session survit au verrouillage.** Le technicien voit alors l'écran verrouillé, avec ses
+  notifications et l'adresse du compte Google. Le produit doit choisir : couper la session au
+  verrouillage, ou la mettre en pause.
+- **Les superpositions sont capturées** : le technicien voit la bordure et la bulle dans son flux.
+- **Pas de code de session** (3b) : le téléphone enrôlé est relié au relais, la demande du
+  technicien lui parvient sans code.
+- La maquette suppose des données que le prototype n'a pas : organisation, code d'enrôlement,
+  enregistrement de la session, actions nommées dans le récapitulatif. Le prototype les remplace par
+  des valeurs réelles (modèle, batterie, stockage, réseau, correctif de sécurité, gestes comptés), ou
+  par la mention « Prototype · non enrôlé ».
+
+Rien de cela ne remplace l'essai sur téléphones réels (points 1 à 5).
+
 ## Décision proposée
 
 1. Rouvrir N8 **pour Android seulement**, en assistance accompagnée (option B), sur décision explicite

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype prise en main Android</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; background: #111; color: #eee; }
+  #screen { max-height: 80vh; min-width: 240px; min-height: 400px; border: 1px solid #444; cursor: crosshair; user-select: none; -webkit-user-drag: none; }
+  button, input { font-size: 14px; margin: 2px; }
+  #stats, #last, #state { font-family: ui-monospace, monospace; font-size: 12px; color: #aaa; }
+  .row { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  fieldset { border: 1px solid #444; border-radius: 8px; margin: 0 0 12px; }
+  #help { display: none; padding: 8px 12px; border-radius: 8px; background: #7a4702; color: #fff; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<div class="row">
+  <img id="screen" alt="Écran du téléphone (en attente de la session)" draggable="false">
+  <div>
+    <div id="help">L'utilisateur demande de l'aide depuis le téléphone.</div>
+    <fieldset>
+      <legend>Demande de prise en main</legend>
+      <p><input id="tech" placeholder="Votre nom" value="Technicien"></p>
+      <p><label><input type="checkbox" id="viewonly"> Vue seule</label>
+         <button id="ask">Demander</button> <button id="end">Terminer la session</button></p>
+      <p id="state"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Contrôle</legend>
+      <p>Clic = toucher, clic maintenu 0,5 s = appui long, glisser = balayage.</p>
+      <button data-g="back">Retour</button>
+      <button data-g="home">Accueil</button>
+      <button data-g="recents">Récents</button>
+      <button data-g="notifications">Notifications</button>
+      <p><input id="text" placeholder="Texte du champ actif"> <button id="send">Écrire</button></p>
+      <p><input id="msg" placeholder="Message à l'utilisateur" size="32"> <button id="say">Envoyer</button></p>
+      <p id="last"></p>
+    </fieldset>
+    <pre id="stats"></pre>
+  </div>
+</div>
+<script>
+const img = document.getElementById('screen');
+const last = document.getElementById('last');
+const LIVE = ['control', 'view', 'paused'];
+let down = null;
+let mode = 'idle';
+
+function pos(e) {
+  const r = img.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+}
+
+async function call(path, params) {
+  const t0 = performance.now();
+  const res = await fetch(path + '?' + new URLSearchParams(params));
+  last.textContent = path + ' ' + (params.type || '') + ' → ' + (await res.text()) + ' (' + Math.round(performance.now() - t0) + ' ms)';
+}
+
+const send = params => call('/input', params);
+
+img.addEventListener('mousedown', e => { e.preventDefault(); down = { ...pos(e), t: performance.now() }; });
+img.addEventListener('mouseup', e => {
+  if (!down) return;
+  const p = pos(e), ms = performance.now() - down.t;
+  const moved = Math.hypot(p.x - down.x, p.y - down.y) > 0.02;
+  if (moved) send({ type: 'swipe', x1: down.x, y1: down.y, x2: p.x, y2: p.y, ms: Math.round(Math.min(Math.max(ms, 100), 1000)) });
+  else send({ type: ms > 500 ? 'long' : 'tap', x: p.x, y: p.y });
+  down = null;
+});
+document.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => send({ type: 'global', action: b.dataset.g })));
+document.getElementById('send').addEventListener('click', () => send({ type: 'text', value: document.getElementById('text').value }));
+document.getElementById('say').addEventListener('click', () => call('/message', { text: document.getElementById('msg').value }));
+document.getElementById('ask').addEventListener('click', () => call('/request', {
+  tech: document.getElementById('tech').value,
+  mode: document.getElementById('viewonly').checked ? 'view' : 'control',
+}));
+document.getElementById('end').addEventListener('click', () => call('/end', {}));
+
+setInterval(async () => {
+  try {
+    const s = await (await fetch('/session')).json();
+    document.getElementById('help').style.display = s.help_requested ? 'block' : 'none';
+    document.getElementById('state').textContent = 'session : ' + s.mode
+      + (s.mode === 'idle' ? '' : ' · ' + s.technician + ' · ' + s.gestures + ' gestes, ' + s.texts + ' textes');
+    const live = LIVE.includes(s.mode);
+    if (live && !LIVE.includes(mode)) img.src = '/stream?' + Date.now();
+    if (!live && LIVE.includes(mode)) img.removeAttribute('src');
+    mode = s.mode;
+    document.getElementById('stats').textContent = JSON.stringify(await (await fetch('/stats')).json(), null, 1);
+  } catch (e) {
+    document.getElementById('state').textContent = 'téléphone injoignable';
+  }
+}, 1000);
+</script>
+</body>
+</html>
