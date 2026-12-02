@@ -207,10 +207,12 @@ echo "          rmm_apk_… et les fichiers de l'interface) passe ; voisins et c
 stop_proxy
 
 # --- MCP coupé : aucune exemption MCP/OAuth ---------------------------------------------------------
+# `/.rmm-mcp-coupe` n'est pas testé : chemin factice qui garde le matcher non vide, exempté par
+# construction (il ne correspond à aucune route de la console).
 start_proxy "203.0.113.0/24 2001:db8::/32" ""
 for path in /mcp /.well-known/oauth-protected-resource/mcp /.well-known/oauth-authorization-server/api/auth \
   /.well-known/openid-configuration /api/auth/oauth2/register /api/auth/oauth2/token \
-  /api/auth/oauth2/revoke /api/auth/jwks /.rmm-mcp-coupe; do
+  /api/auth/oauth2/revoke /api/auth/jwks; do
   code=$(curl -sk --resolve console.rmm.localhost:443:127.0.0.1 -o /dev/null -w '%{http_code}' "https://console.rmm.localhost$path")
   [ "$code" = 403 ] || fail "MCP coupé, hors liste, $path : code $code au lieu de 403"
 done
