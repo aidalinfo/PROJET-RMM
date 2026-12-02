@@ -17,7 +17,7 @@
 // - Aucun appareil en ligne : « Valider » désactivé ; certains hors ligne : avertissement.
 // - Session de dépannage visuel (spec §10) : validée par la capacité « prise en main » ; une fois
 //   ouverte, la visionneuse existante (`DesktopView`) rejoint la MÊME session du relais que l'agent
-//   (la personne voit ce qu'il fait), et « Arrêter la session de l'agent » la coupe
+//   dès l'affichage, sans clic (la personne voit ce qu'il fait et peut reprendre la souris), et « Arrêter la session de l'agent » la coupe
 //   (`POST /ai-actions/{id}/stop`).
 import type { Schemas } from '@rmm/api-client'
 
@@ -481,7 +481,7 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
       <section v-if="isDesktop && sessionOpen && desktopMachine && can('remote_control')" class="flex flex-col gap-2.5" data-test="session-viewer">
         <span class="rmm-section-title">{{ $t('aiActions.detail.watchTitle') }}</span>
         <p class="m-0 text-[13px] text-(--text-2)">{{ $t('aiActions.detail.watchHint') }}</p>
-        <DesktopView :key="desktopMachine.id" :machine="desktopMachine" :api-base="apiBase" :get-token="getRmmApiToken" />
+        <DesktopView :key="desktopMachine.id" :machine="desktopMachine" :api-base="apiBase" :get-token="getRmmApiToken" auto-join />
       </section>
 
       <NuxtLink :to="userDocPath('ai-actions')" class="self-start text-[13px]" data-test="help-link">{{ $t('aiActions.detail.help') }}</NuxtLink>

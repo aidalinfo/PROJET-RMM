@@ -420,6 +420,44 @@ describe('DesktopView', () => {
     expect(w.get('[data-test="mobile-home"]').attributes('disabled')).toBeUndefined()
   })
 
+  it('rejoindre d’office (session d’un agent IA) : pas de carte d’ouverture, session rejointe au montage', async () => {
+    const api = fakeApi([openRoute('none', true)])
+    const w = mountWith(DesktopView, api, {
+      machine: phone,
+      apiBase: 'https://console.exemple.fr/api/v1',
+      getToken: async () => 'jwt-better-auth',
+      createSocket: FakeSocket.create,
+      createDecoder: (init: DecoderInit) => new FakeDecoder(init),
+      createChunk: (init: unknown) => init,
+      autoJoin: true,
+    }, 'fr')
+    expect(w.find('[data-test="desktop-setup"]').exists()).toBe(false)
+    await settle()
+    const calls = api.calls('POST', `/machines/${MACHINE_ID}/desktop-sessions`)
+    expect(calls).toHaveLength(1)
+    // Contrôle partagé par défaut : la personne peut reprendre la main.
+    expect(new URL(calls[0]!.url).searchParams.get('view_only')).toBeNull()
+    FakeSocket.last().open()
+    await settle()
+    expect(w.find('[data-test="desktop-setup"]').exists()).toBe(false)
+    expect(w.get('[data-test="desktop-joined"]').exists()).toBe(true)
+    expect(w.find('[data-test="desktop-view-only"]').exists()).toBe(false)
+  })
+
+  it('rejoindre d’office : un échec d’ouverture rend la carte avec l’erreur, pour réessayer', async () => {
+    const api = fakeApi([route('POST', `/machines/${MACHINE_ID}/desktop-sessions`, () => errorBody(409, 'machine_offline'))])
+    const w = mountWith(DesktopView, api, {
+      machine,
+      apiBase: 'https://console.exemple.fr/api/v1',
+      getToken: async () => 'jwt-better-auth',
+      createSocket: FakeSocket.create,
+      autoJoin: true,
+    }, 'fr')
+    await settle()
+    expect(w.find('[data-test="desktop-setup"]').exists()).toBe(true)
+    expect(w.find('[data-test="open-desktop"]').exists()).toBe(true)
+  })
+
   it('voir seulement : demandé à l’ouverture, badge affiché, aucune entrée ne part', async () => {
     const api = fakeApi([openRoute('prompt')])
     const w = mountView(api, 'en', phone)

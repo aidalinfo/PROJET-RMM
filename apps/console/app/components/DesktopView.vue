@@ -32,6 +32,8 @@
 //   pause depuis la bulle de l'agent (`control_paused`) : un bandeau le dit.
 // - « Voir seulement » (`?view_only=true`) : aucune entrée ne part ; le relais les écarte aussi. Une
 //   session rejointe garde le mode choisi par celui qui l'a ouverte.
+// - `autoJoin` : la session est ouverte (ou rejointe) dès le montage, sans passer par la carte
+//   « Prendre la main » ; elle ne réapparaît qu'en cas d'échec ou après « Quitter ».
 import type { Schemas } from '@rmm/api-client'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -106,8 +108,10 @@ const props = withDefaults(
     createDecoder?: DecoderFactory | null
     createChunk?: ChunkFactory
     createBitmap?: BitmapFactory
+    /** Rejoint la session dès le montage (session déjà ouverte par un agent IA, par exemple). */
+    autoJoin?: boolean
   }>(),
-  { createSocket: undefined, createDecoder: undefined, createChunk: undefined, createBitmap: undefined },
+  { createSocket: undefined, createDecoder: undefined, createChunk: undefined, createBitmap: undefined, autoJoin: false },
 )
 
 const { t } = useI18n()
@@ -118,6 +122,8 @@ const phase = ref<Phase>('setup')
 const session = ref<{ id: string; consent: ConsentMode; joined: boolean; viewOnly: boolean } | null>(null)
 /** Choix « voir seulement » avant l'ouverture. */
 const viewOnlyChoice = ref(false)
+/** Ouverture automatique pas encore lancée : la carte d'ouverture reste masquée d'ici là. */
+const autoPending = ref(props.autoJoin)
 const viewOnly = computed(() => session.value?.viewOnly === true)
 const setupError = ref<string | null>(null)
 const end = ref<DesktopEnd | null>(null)
@@ -380,6 +386,7 @@ async function connect(access: ViewerAccess, viewOnlySession: boolean) {
 
 /** Ouvre la session de bureau de la machine, ou rejoint celle qui est déjà ouverte. */
 async function open() {
+  autoPending.value = false
   if (phase.value === 'opening' || phase.value === 'live') return
   setupError.value = null
   resetLive()
@@ -543,6 +550,7 @@ function onPanelKey(event: KeyboardEvent) {
 
 onMounted(async () => {
   document.addEventListener('pointerdown', onDocumentPointerDown)
+  if (props.autoJoin) void open()
   // Disposition du technicien, quand le navigateur l'expose (Chromium) : point de départ du choix.
   const kb = (navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise<{ get(code: string): string | undefined }> } }).keyboard
   if (!kb?.getLayoutMap) return
@@ -647,7 +655,7 @@ defineExpose({ open, terminate, leave })
 
 <template>
   <div class="flex flex-col gap-4">
-    <div v-if="phase === 'setup'" class="rmm-card p-6 flex flex-col gap-5" data-test="desktop-setup">
+    <div v-if="phase === 'setup' && !autoPending" class="rmm-card p-6 flex flex-col gap-5" data-test="desktop-setup">
       <div class="flex flex-col gap-1">
         <h2 class="rmm-h2">{{ t('desktop.setup.title') }}</h2>
         <p class="m-0 text-(--text-2) text-[13px]">{{ t('desktop.setup.description', { name: machine.hostname }) }}</p>
