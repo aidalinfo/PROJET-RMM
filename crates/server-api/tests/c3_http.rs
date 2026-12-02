@@ -34,6 +34,7 @@ use rmm_server_core::repo::agent_updates::{
 use rmm_server_core::repo::ai_actions::{AiActionTargets, NewAiActionRequest};
 use rmm_server_core::repo::commands::NewCommandJob;
 use rmm_server_core::repo::deployments::{DeploymentPayload, DeploymentTargets, NewDeployment};
+use rmm_server_core::repo::download_pages::PasswordChange;
 use rmm_server_core::repo::enrollment::NewEnrollmentToken;
 use rmm_server_core::repo::ip_allowlist::NewIpEntry;
 use rmm_server_core::repo::maintenance::{NewMaintenanceWindow, WindowRule};
@@ -632,6 +633,61 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
         app.db.ai_access(&b.scope).await.expect("accès IA de B"),
         "A a changé le réglage de B"
     );
+
+    // --- Page de téléchargement (ADR 0027) : A ne lit, ne règle ni ne régénère celle de B, et
+    // aucune réponse ne cite son identifiant ; un identifiant inconnu est introuvable côté public.
+    let page_b = app
+        .db
+        .update_download_page(&b.scope, true, PasswordChange::Keep)
+        .await
+        .expect("page de B");
+    probe
+        .markers
+        .push(page_b.slug.clone().expect("identifiant de B"));
+    let own = probe
+        .hit(Method::GET, "/download-page", "/download-page", None)
+        .await;
+    own.expect(StatusCode::OK);
+    assert!(own.json()["path"].is_null(), "A lit la page de B");
+    probe
+        .hit(
+            Method::PUT,
+            "/download-page",
+            "/download-page",
+            Some(json!({ "enabled": false })),
+        )
+        .await
+        .expect(StatusCode::OK);
+    probe
+        .hit(
+            Method::POST,
+            "/download-page/regenerate",
+            "/download-page/regenerate",
+            None,
+        )
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(
+        app.db.download_page(&b.scope).await.expect("page de B"),
+        page_b,
+        "A a changé la page de B"
+    );
+    probe
+        .not_found(
+            Method::GET,
+            "/download-pages/{slug}",
+            &format!("/download-pages/{}", "B".repeat(32)),
+            None,
+        )
+        .await;
+    probe
+        .not_found(
+            Method::POST,
+            "/download-pages/{slug}/link",
+            &format!("/download-pages/{}/link", "B".repeat(32)),
+            Some(json!({})),
+        )
+        .await;
 
     // --- Actions des agents IA : une demande de B ne se lit, ne se liste, ne se valide ni ne se
     // refuse depuis A.

@@ -22,6 +22,13 @@ unwrap_used = "warn"
 # racine de chaque crate, `#![allow]` dans chaque crate de test (`tests/*.rs`).
 expect_used = "warn"
 
+# scrypt (mot de passe des pages de téléchargement, ADR 0027) : 32 Mio par calcul, lent sans
+# optimisation ; les tests le calculent plusieurs fois.
+[profile.dev.package.scrypt]
+opt-level = 3
+[profile.dev.package.salsa20]
+opt-level = 3
+
 [profile.release]
 lto = "thin"
 codegen-units = 1

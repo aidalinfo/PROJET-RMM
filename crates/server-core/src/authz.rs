@@ -44,10 +44,12 @@ pub enum Capability {
     ManageAiAccess,
     /// Activer ou couper l'enregistrement du contenu des sessions terminal (ADR 0024).
     ManageTerminalRecording,
+    /// Régler la page publique de téléchargement de l'agent Android (ADR 0027).
+    ManageDownloadPage,
 }
 
 impl Capability {
-    pub const ALL: [Capability; 18] = [
+    pub const ALL: [Capability; 19] = [
         Self::ViewMachines,
         Self::ManageMachines,
         Self::RunCommands,
@@ -66,6 +68,7 @@ impl Capability {
         Self::ManageBilling,
         Self::ManageAiAccess,
         Self::ManageTerminalRecording,
+        Self::ManageDownloadPage,
     ];
 }
 
@@ -104,7 +107,8 @@ pub fn decide(role: OrgRole, capability: Capability) -> Decision {
             | ViewAudit
             | ManageMembers
             | ManageAiAccess
-            | ManageTerminalRecording => true,
+            | ManageTerminalRecording
+            | ManageDownloadPage => true,
         },
         // Moindre privilège (S10) : ni les droits, ni la liste d'IP, ni l'audit, ni le journal
         // Security, ni la structure du parc.
@@ -119,7 +123,8 @@ pub fn decide(role: OrgRole, capability: Capability) -> Decision {
             | ManageMembers
             | ManageBilling
             | ManageAiAccess
-            | ManageTerminalRecording => false,
+            | ManageTerminalRecording
+            | ManageDownloadPage => false,
         },
         OrgRole::Viewer => match capability {
             ViewMachines | ReadEventLogs => true,
@@ -138,7 +143,8 @@ pub fn decide(role: OrgRole, capability: Capability) -> Decision {
             | ManageMembers
             | ManageBilling
             | ManageAiAccess
-            | ManageTerminalRecording => false,
+            | ManageTerminalRecording
+            | ManageDownloadPage => false,
         },
     };
     if allowed {
@@ -156,7 +162,7 @@ mod tests {
     const N: bool = false;
 
     /// Table attendue, écrite en clair. Colonnes : owner, admin, technician, viewer.
-    const EXPECTED: [(Capability, [bool; 4]); 18] = [
+    const EXPECTED: [(Capability, [bool; 4]); 19] = [
         (Capability::ViewMachines, [O, O, O, O]),
         (Capability::ManageMachines, [O, O, N, N]),
         (Capability::RunCommands, [O, O, O, N]),
@@ -175,6 +181,7 @@ mod tests {
         (Capability::ManageBilling, [O, N, N, N]),
         (Capability::ManageAiAccess, [O, O, N, N]),
         (Capability::ManageTerminalRecording, [O, O, N, N]),
+        (Capability::ManageDownloadPage, [O, O, N, N]),
     ];
 
     const ROLES: [OrgRole; 4] = [

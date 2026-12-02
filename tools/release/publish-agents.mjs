@@ -5,7 +5,8 @@
 // production en CI).
 //
 //   RMM_JWT=… node tools/release/publish-agents.mjs --api https://console.exemple.fr/api/v1 \
-//     --windows out/agent-windows --linux out/agent-linux --macos out/agent-macos [--dry-run]
+//     --windows out/agent-windows --linux out/agent-linux --macos out/agent-macos \
+//     [--android out/agent-android] [--dry-run]
 //
 // Chaque dossier est celui qui contient le `manifest.json` de l'artefact (`dist/` de `seve ci download`).
 // Le jeton de l'API (JWT de la console d'un administrateur de l'instance, `tools/recette/api.sh token`)
@@ -15,7 +16,12 @@
 //   - Windows : `rmm-agent.exe` x86_64 et aarch64 (binaire = installeur) ;
 //   - Linux : binaire nu (auto-mise à jour), paquets `.deb` et `.rpm`, amd64/x86_64 et arm64/aarch64 ;
 //   - macOS : le binaire UNIVERSEL, publié pour x86_64 et pour aarch64 (même fichier). L'archive
-//     `.tar.gz` et les binaires fins ne sont pas publiés : `rmm-agent install` se copie lui-même.
+//     `.tar.gz` et les binaires fins ne sont pas publiés : `rmm-agent install` se copie lui-même ;
+//   - Android : l'APK universel (arm64-v8a et x86_64), publié en `binary` pour aarch64 et x86_64 (même
+//     fichier), SEULEMENT s'il est signé par la clé de production : manifeste `publishable: true` et
+//     `signing: "release"`, sinon tout est refusé avant le moindre envoi (ADR 0020 : un APK de
+//     débogage ne pourrait jamais être mis à jour par un APK de production). Activer cette publication
+//     sur une instance de production attend la décision du commanditaire (ADR 0027).
 // Avant tout envoi : SHA-256 local de chaque fichier = celui du manifeste, une seule version pour tous.
 // Idempotent : un fichier déjà publié avec la même empreinte est sauté ; avec une autre, c'est une erreur
 // (le serveur refuse de remplacer une version publiée : monter la version).
@@ -37,8 +43,16 @@ export function readManifest (dir) {
 
 const ARCHES = new Set(['x86_64', 'aarch64'])
 
+/** Refuse un artefact Android qui n'est pas signé par la clé de production. */
+function checkAndroidPublishable (dir, manifest) {
+  if (manifest.product !== 'rmm-agent-android') throw new PublishError(`${dir} : manifeste qui n'est pas celui de l'agent Android (${manifest.product})`)
+  if (manifest.publishable !== true || manifest.signing !== 'release') {
+    throw new PublishError(`${dir} : APK non publiable (publishable: ${manifest.publishable}, signing: ${manifest.signing}) : seul un APK signé par la clé de production se publie`)
+  }
+}
+
 /**
- * Plan de publication à partir des manifestes `{ windows?, linux?, macos? }` (chacun `{ dir, manifest }`).
+ * Plan de publication à partir des manifestes `{ windows?, linux?, macos?, android? }` (chacun `{ dir, manifest }`).
  * Rend `{ version, items: [{ os_family, arch, kind, file_name, path, sha256, size }] }`.
  */
 export function plan (sources) {
@@ -53,6 +67,7 @@ export function plan (sources) {
     if (!source) continue
     const { dir, manifest } = source
     if (!manifest?.version || !Array.isArray(manifest.files)) throw new PublishError(`${dir} : manifeste sans version ni fichiers`)
+    if (os === 'android') checkAndroidPublishable(dir, manifest)
     versions.add(manifest.version)
     for (const entry of manifest.files) {
       if (os === 'windows') {
@@ -64,6 +79,13 @@ export function plan (sources) {
         if (entry.kind !== 'binary' || entry.arch !== 'universal') continue
         add(dir, entry, 'macos', 'x86_64', 'binary')
         add(dir, entry, 'macos', 'aarch64', 'binary')
+      } else if (os === 'android') {
+        if (entry.kind !== 'apk') continue
+        if (entry.signing !== 'release' || !String(entry.name ?? '').endsWith('.apk')) {
+          throw new PublishError(`${entry.path} : APK non publiable (signing: ${entry.signing})`)
+        }
+        add(dir, entry, 'android', 'aarch64', 'binary')
+        add(dir, entry, 'android', 'x86_64', 'binary')
       } else {
         throw new PublishError(`système inconnu : ${os}`)
       }
@@ -133,14 +155,14 @@ function parseArgs (argv) {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === '--dry-run') options.dryRun = true
-    else if (['--api', '--windows', '--linux', '--macos'].includes(arg)) {
+    else if (['--api', '--windows', '--linux', '--macos', '--android'].includes(arg)) {
       const value = argv[++i]
       if (!value) throw new PublishError(`${arg} : valeur manquante`)
       options[arg.slice(2)] = value
     } else throw new PublishError(`option inconnue : ${arg}`)
   }
   if (!options.api) throw new PublishError('--api <https://…/api/v1> requis')
-  if (!options.windows && !options.linux && !options.macos) throw new PublishError('au moins un de --windows, --linux, --macos')
+  if (!options.windows && !options.linux && !options.macos && !options.android) throw new PublishError('au moins un de --windows, --linux, --macos, --android')
   return options
 }
 
@@ -148,7 +170,7 @@ async function main () {
   try {
     const options = parseArgs(process.argv.slice(2))
     const sources = {}
-    for (const os of ['windows', 'linux', 'macos']) {
+    for (const os of ['windows', 'linux', 'macos', 'android']) {
       if (options[os]) sources[os] = { dir: options[os], manifest: readManifest(options[os]) }
     }
     const result = await publish({ api: options.api, token: process.env.RMM_JWT, plan: plan(sources), dryRun: options.dryRun })

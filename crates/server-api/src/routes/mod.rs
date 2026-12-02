@@ -7,6 +7,7 @@ pub(crate) mod ai_actions;
 pub(crate) mod audit;
 pub(crate) mod deployments;
 pub(crate) mod desktop;
+pub(crate) mod download_pages;
 pub(crate) mod enrollment;
 pub(crate) mod eventlogs;
 pub(crate) mod executions;

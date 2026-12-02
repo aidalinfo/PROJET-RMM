@@ -459,6 +459,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/download-page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Réglage de la page de téléchargement de l'organisation. */
+        get: operations["get_download_page"];
+        /**
+         * Active ou désactive la page, et définit, garde ou retire son mot de passe (audité
+         *     `download_page.update`, sans le mot de passe). La première fois, l'identifiant du lien est tiré
+         *     au sort.
+         */
+        put: operations["set_download_page"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/download-page/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tire au sort un nouvel identifiant de lien : l'ancien ne mène plus nulle part (audité
+         *     `download_page.regenerate`).
+         */
+        post: operations["regenerate_download_page"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/download-pages/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Page publique, **sans compte** : l'APK proposé, ou seulement qu'un mot de passe est demandé.
+         *     `404` si la page est inconnue ou désactivée, sans dire pourquoi.
+         */
+        get: operations["get_public_download_page"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/download-pages/{slug}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Téléchargement depuis la page publique, **sans compte** : vérifie le mot de passe si la page en
+         *     a un, puis crée un lien de 10 minutes sur l'APK courant (`/agent-downloads/…`, audité
+         *     `agent_release.link` dans l'organisation de la page). `401` sans mot de passe, `403` s'il est
+         *     faux (essai compté et audité), `429` quand les essais sont épuisés ; `404` si la page est
+         *     inconnue ou désactivée (`not_found`) ou si aucun APK n'est publié (`no_apk`).
+         */
+        post: operations["create_public_download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/enrollment-tokens": {
         parameters: {
             query?: never;
@@ -1801,7 +1886,7 @@ export interface components {
          *     serveur décide seul.
          * @enum {string}
          */
-        CapabilityDto: "view_machines" | "manage_machines" | "run_commands" | "open_terminal" | "read_event_logs" | "read_security_log" | "remote_control" | "manage_packages" | "install_patches" | "transfer_files" | "manage_scripts" | "manage_enrollment" | "manage_ip_allowlist" | "view_audit" | "manage_members" | "manage_billing" | "manage_ai_access" | "manage_terminal_recording";
+        CapabilityDto: "view_machines" | "manage_machines" | "run_commands" | "open_terminal" | "read_event_logs" | "read_security_log" | "remote_control" | "manage_packages" | "install_patches" | "transfer_files" | "manage_scripts" | "manage_enrollment" | "manage_ip_allowlist" | "view_audit" | "manage_members" | "manage_billing" | "manage_ai_access" | "manage_terminal_recording" | "manage_download_page";
         /**
          * @description Consentement de l'utilisateur du poste avant une prise en main (S9).
          * @enum {string}
@@ -1994,6 +2079,34 @@ export interface components {
             mount_point: string;
             /** Format: int64 */
             total_bytes: number;
+        };
+        /**
+         * @description Réglage de la page de téléchargement de l'organisation. Le mot de passe n'est jamais rendu :
+         *     seulement s'il est défini.
+         */
+        DownloadPageDto: {
+            /** @description La page répond-elle aux visiteurs ? */
+            enabled: boolean;
+            /** @description Un mot de passe protège-t-il la page ? */
+            password_set: boolean;
+            /**
+             * @description Chemin de la page sur la console (`/d/<identifiant>`) ; absent tant qu'elle n'a jamais été
+             *     réglée.
+             */
+            path?: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** @description Auteur du dernier changement (identifiant d'utilisateur). */
+            updated_by?: string | null;
+        };
+        /**
+         * @description Changement du réglage. `password` définit (ou remplace) le mot de passe, de 8 à 128 caractères ;
+         *     `remove_password` le retire ; les deux absents : il ne change pas. Les deux ensemble : `400`.
+         */
+        DownloadPageUpdateDto: {
+            enabled: boolean;
+            password?: string | null;
+            remove_password?: boolean;
         };
         /** @description Jeton d'enrôlement, sans son secret. */
         EnrollmentTokenDto: {
@@ -2937,6 +3050,35 @@ export interface components {
             /** Format: uuid */
             machine_id: string;
             updates: components["schemas"]["WindowsUpdateDto"][];
+        };
+        /** @description APK proposé par la page : la plus haute version Android publiée et active de l'instance. */
+        PublicApkDto: {
+            file_name: string;
+            /** @description SHA-256 du fichier, en hexadécimal. */
+            sha256: string;
+            /** Format: int64 */
+            size_bytes: number;
+            version: string;
+        };
+        /** @description Téléchargement accordé : l'APK et un lien à durée limitée qui le sert sans compte. */
+        PublicDownloadDto: {
+            apk: components["schemas"]["PublicApkDto"];
+            /** Format: date-time */
+            expires_at: string;
+            /** @description Chemin absolu du téléchargement (`/api/v1/agent-downloads/rmm_apk_…`). */
+            path: string;
+        };
+        /**
+         * @description Page vue par un visiteur sans compte. Protégée par un mot de passe, elle ne dit rien de l'APK
+         *     avant qu'il soit donné.
+         */
+        PublicDownloadPageDto: {
+            apk?: null | components["schemas"]["PublicApkDto"];
+            password_required: boolean;
+        };
+        /** @description Demande de téléchargement depuis la page : le mot de passe si elle est protégée. */
+        PublicDownloadRequestDto: {
+            password?: string | null;
         };
         /** @description Refus d'une demande, avec un motif facultatif (500 caractères au plus) rendu à l'agent. */
         RefuseAiActionDto: {
@@ -4322,6 +4464,187 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_download_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadPageDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_download_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadPageUpdateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadPageDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    regenerate_download_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadPageDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_public_download_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de la page */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicDownloadPageDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_public_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de la page */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicDownloadRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicDownloadDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

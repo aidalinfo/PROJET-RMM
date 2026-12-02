@@ -1343,6 +1343,11 @@
       },
       "terminal_recording": {
         "update": "Enregistrement des terminaux modifié"
+      },
+      "download_page": {
+        "update": "Page de téléchargement Android modifiée",
+        "regenerate": "Lien de la page de téléchargement Android régénéré",
+        "unlock_failed": "Mot de passe faux sur la page de téléchargement Android"
       }
     },
     "via": {
@@ -2665,6 +2670,62 @@
         "time": "Heure",
         "text": "Saisie"
       }
+    }
+  },
+  "downloadPage": {
+    "settings": {
+      "title": "Page de téléchargement de l’application Android",
+      "description": "Un lien permanent que vous donnez aux utilisateurs des téléphones de l’organisation pour installer l’application, sans compte. La page propose seulement la dernière version publiée de l’application (APK).",
+      "label": "Activer la page de téléchargement",
+      "on": "Activée : quiconque a le lien (et le mot de passe, s’il y en a un) peut télécharger l’application.",
+      "off": "Désactivée : le lien ne mène nulle part.",
+      "link": "Lien de la page",
+      "noApk": "Aucune version Android n’est publiée sur ce serveur : la page indiquera qu’aucune version n’est disponible.",
+      "regenerate": "Régénérer le lien",
+      "regenerateConfirm": "Confirmer : remplacer le lien",
+      "regenerateHelp": "L’ancien lien cessera aussitôt de fonctionner ; les essais de mot de passe repartent de zéro.",
+      "passwordLabel": "Mot de passe de la page",
+      "passwordOn": "Protégée : le mot de passe est demandé avant le téléchargement.",
+      "passwordOff": "Sans mot de passe : le lien suffit.",
+      "passwordPlaceholder": "Nouveau mot de passe (8 caractères au moins)",
+      "passwordSet": "Définir",
+      "passwordChange": "Remplacer",
+      "passwordRemove": "Retirer le mot de passe",
+      "scope": "La page ne donne que le fichier de l’application, jamais de jeton d’enrôlement : le téléphone se relie ensuite avec le QR code d’enrôlement que vous lui donnez à part. Après 10 mots de passe faux en 15 minutes, la page refuse les essais pendant un quart d’heure. Chaque changement de ce réglage, chaque téléchargement et chaque mot de passe faux est inscrit au journal d’audit.",
+      "ipNote": "La liste d’IP de l’organisation ne s’applique pas à cette page : le téléphone n’est pas sur le réseau des techniciens.",
+      "loadError": "Impossible de lire le réglage de la page de téléchargement.",
+      "enabledToast": "Page de téléchargement activée",
+      "disabledToast": "Page de téléchargement désactivée",
+      "passwordSetToast": "Mot de passe de la page enregistré",
+      "passwordRemovedToast": "Mot de passe de la page retiré",
+      "regeneratedToast": "Nouveau lien créé : l’ancien ne fonctionne plus"
+    },
+    "public": {
+      "title": "Télécharger l’application",
+      "heading": "Installer l’application de prise en main",
+      "intro": "Téléchargez l’application sur ce téléphone, puis suivez les étapes ci-dessous. Votre technicien vous donnera ensuite un QR code pour relier le téléphone.",
+      "language": "Langue",
+      "version": "Version",
+      "size": "Taille",
+      "sha256": "SHA-256",
+      "password": "Mot de passe",
+      "passwordHelp": "Demandez-le à votre technicien.",
+      "download": "Télécharger l’application",
+      "started": "Téléchargement lancé. S’il ne démarre pas :",
+      "again": "relancer le téléchargement",
+      "invalidPassword": "Mot de passe incorrect.",
+      "locked": "Trop d’essais : réessayez dans {minutes} min.",
+      "noApk": "Aucune version de l’application n’est disponible pour l’instant. Prévenez votre technicien.",
+      "notFound": "Cette page n’existe pas ou n’est plus active. Demandez un nouveau lien à votre technicien.",
+      "error": "Le serveur ne répond pas. Réessayez dans un instant.",
+      "stepsTitle": "Installer hors du Play Store",
+      "steps": {
+        "unknownApps": "Ouvrez le fichier téléchargé. Android demande d’autoriser l’installation d’applications depuis le navigateur : touchez « Paramètres », activez « Autoriser depuis cette source », puis revenez en arrière.",
+        "playProtect": "Si Play Protect affiche un avertissement, touchez « Plus de détails », puis « Installer quand même ».",
+        "restricted": "Avant d’activer le service d’accessibilité : ouvrez la fiche de l’application (Paramètres › Applications), touchez ⋮ en haut à droite, puis « Autoriser les paramètres restreints ». L’application vous guide jusqu’à cette fiche.",
+        "enroll": "Ouvrez l’application et scannez le QR code d’enrôlement que vous donne votre technicien."
+      },
+      "integrity": "L’empreinte SHA-256 permet à votre technicien de vérifier que le fichier est bien celui publié par votre serveur."
     }
   }
 }

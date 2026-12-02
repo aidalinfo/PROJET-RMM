@@ -21,6 +21,7 @@ pub mod auth;
 pub mod dto;
 pub mod dto_agent_updates;
 pub mod dto_ai_actions;
+pub mod dto_download_pages;
 pub mod dto_files;
 pub mod dto_instance;
 pub mod dto_lot5;
@@ -77,8 +78,9 @@ impl Modify for BearerAuth {
 
 fn api_router() -> OpenApiRouter<ApiState> {
     use routes::{
-        agent_updates, ai_access, ai_actions, deployments, desktop, files, instance, maintenance,
-        packages, scripts, software, terminal, terminal_recordings, windows_updates,
+        agent_updates, ai_access, ai_actions, deployments, desktop, download_pages, files,
+        instance, maintenance, packages, scripts, software, terminal, terminal_recordings,
+        windows_updates,
     };
     use routes::{audit, enrollment, eventlogs, executions, groups, ip_allowlist, machines, me};
     OpenApiRouter::with_openapi(ApiDoc::openapi())
@@ -205,6 +207,14 @@ fn api_router() -> OpenApiRouter<ApiState> {
         // Lot 13 : lien de téléchargement sans compte de l'APK Android.
         .routes(routes!(agent_updates::create_download_link))
         .routes(routes!(agent_updates::download_by_link))
+        // Page publique de téléchargement de l'APK, une par organisation (ADR 0027).
+        .routes(routes!(
+            download_pages::get_download_page,
+            download_pages::set_download_page
+        ))
+        .routes(routes!(download_pages::regenerate_download_page))
+        .routes(routes!(download_pages::get_public_download_page))
+        .routes(routes!(download_pages::create_public_download))
         .routes(routes!(
             agent_updates::list_campaigns,
             agent_updates::create_campaign

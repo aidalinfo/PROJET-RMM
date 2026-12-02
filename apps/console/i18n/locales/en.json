@@ -1343,6 +1343,11 @@
       },
       "terminal_recording": {
         "update": "Terminal recording setting changed"
+      },
+      "download_page": {
+        "update": "Android download page changed",
+        "regenerate": "Android download page link regenerated",
+        "unlock_failed": "Wrong password on the Android download page"
       }
     },
     "via": {
@@ -2665,6 +2670,62 @@
         "time": "Time",
         "text": "Input"
       }
+    }
+  },
+  "downloadPage": {
+    "settings": {
+      "title": "Android app download page",
+      "description": "A permanent link you give to the users of the organization’s phones so they can install the app, without an account. The page only offers the latest published version of the app (APK).",
+      "label": "Enable the download page",
+      "on": "Enabled: anyone with the link (and the password, if there is one) can download the app.",
+      "off": "Disabled: the link leads nowhere.",
+      "link": "Page link",
+      "noApk": "No Android version is published on this server: the page will say that no version is available.",
+      "regenerate": "Regenerate the link",
+      "regenerateConfirm": "Confirm: replace the link",
+      "regenerateHelp": "The old link stops working immediately; password attempts start again from zero.",
+      "passwordLabel": "Page password",
+      "passwordOn": "Protected: the password is asked before downloading.",
+      "passwordOff": "No password: the link is enough.",
+      "passwordPlaceholder": "New password (at least 8 characters)",
+      "passwordSet": "Set",
+      "passwordChange": "Replace",
+      "passwordRemove": "Remove the password",
+      "scope": "The page only gives the app file, never an enrollment token: the phone is then linked with the enrollment QR code you give it separately. After 10 wrong passwords within 15 minutes, the page refuses attempts for a quarter of an hour. Every change to this setting, every download and every wrong password is written to the audit log.",
+      "ipNote": "The organization’s IP allowlist does not apply to this page: the phone is not on the technicians’ network.",
+      "loadError": "Unable to read the download page setting.",
+      "enabledToast": "Download page enabled",
+      "disabledToast": "Download page disabled",
+      "passwordSetToast": "Page password saved",
+      "passwordRemovedToast": "Page password removed",
+      "regeneratedToast": "New link created: the old one no longer works"
+    },
+    "public": {
+      "title": "Download the app",
+      "heading": "Install the remote support app",
+      "intro": "Download the app on this phone, then follow the steps below. Your technician will then give you a QR code to link the phone.",
+      "language": "Language",
+      "version": "Version",
+      "size": "Size",
+      "sha256": "SHA-256",
+      "password": "Password",
+      "passwordHelp": "Ask your technician for it.",
+      "download": "Download the app",
+      "started": "Download started. If it does not begin:",
+      "again": "download again",
+      "invalidPassword": "Wrong password.",
+      "locked": "Too many attempts: try again in {minutes} min.",
+      "noApk": "No version of the app is available yet. Let your technician know.",
+      "notFound": "This page does not exist or is no longer active. Ask your technician for a new link.",
+      "error": "The server is not responding. Try again in a moment.",
+      "stepsTitle": "Install outside the Play Store",
+      "steps": {
+        "unknownApps": "Open the downloaded file. Android asks you to allow installing apps from the browser: tap “Settings”, turn on “Allow from this source”, then go back.",
+        "playProtect": "If Play Protect shows a warning, tap “More details”, then “Install anyway”.",
+        "restricted": "Before turning on the accessibility service: open the app’s info page (Settings › Apps), tap ⋮ at the top right, then “Allow restricted settings”. The app guides you to that page.",
+        "enroll": "Open the app and scan the enrollment QR code your technician gives you."
+      },
+      "integrity": "The SHA-256 fingerprint lets your technician check that the file is the one published by your server."
     }
   }
 }

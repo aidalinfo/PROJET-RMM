@@ -33,6 +33,7 @@ use rmm_server_core::repo::commands::{NewCommandJob, ResultStatus};
 use rmm_server_core::repo::deployments::{
     DeploymentPayload, DeploymentTargets, NewDeployment, TargetClaim, TargetOutcome, TargetStatus,
 };
+use rmm_server_core::repo::download_pages::PasswordChange;
 use rmm_server_core::repo::enrollment::NewEnrollmentToken;
 use rmm_server_core::repo::groups::{ConsentMode, GroupUpdate};
 use rmm_server_core::repo::help_requests::HelpCloseReason;
@@ -58,8 +59,9 @@ use time::{Duration, OffsetDateTime};
 
 /// Tables couvertes par le test C3. Le méta-test exige que ce soit exactement les tables du schéma
 /// `rmm` qui portent `organization_id`.
-const C3_TABLES: [&str; 26] = [
+const C3_TABLES: [&str; 27] = [
     "agent_download_links",
+    "agent_download_pages",
     "agent_update_campaigns",
     "agent_update_targets",
     "ai_action_request",
@@ -717,6 +719,44 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
     assert!(db.ai_access(&b).await.expect("accès IA de B"));
     assert!(!db.ai_access(&a).await.expect("accès IA de A"));
     covered.insert("org_ai_access");
+
+    // --- agent_download_pages (ADR 0027) : la page de B ne se lit, ne se règle ni ne se régénère
+    // avec la portée de A ; présentée, elle se rattache à B, jamais à A.
+    let page_b = db
+        .update_download_page(&b, true, PasswordChange::Keep)
+        .await
+        .expect("page de B");
+    let slug_b = page_b.slug.clone().expect("identifiant de B");
+    let page_a = db.download_page(&a).await.expect("page de A");
+    assert!(
+        page_a.slug.is_none() && !page_a.enabled,
+        "A lit la page de B"
+    );
+    let page_a = db
+        .update_download_page(&a, false, PasswordChange::Remove)
+        .await
+        .expect("page de A");
+    assert_ne!(page_a.slug.as_deref(), Some(slug_b.as_str()));
+    db.regenerate_download_page(&a)
+        .await
+        .expect("régénération de A");
+    assert_eq!(
+        db.download_page(&b).await.expect("page de B"),
+        page_b,
+        "A a changé la page de B"
+    );
+    let found = db
+        .find_public_download_page(&slug_b)
+        .await
+        .expect("page de B présentée");
+    assert_eq!(found.org, b.org_id().clone());
+    assert!(!found.protected);
+    assert_not_found(
+        db.find_public_download_page(page_a.slug.as_deref().expect("identifiant de A"))
+            .await,
+        "page désactivée de A",
+    );
+    covered.insert("agent_download_pages");
 
     // --- ai_action_request : une demande d'agent IA de B ne se lit, ne se liste, ne se valide, ne
     // se refuse, ne se retire ni n'expire avec la portée de A ; A ne propose rien sur une machine,

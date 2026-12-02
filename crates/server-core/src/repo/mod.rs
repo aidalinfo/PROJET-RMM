@@ -45,6 +45,7 @@ pub mod ai_actions;
 pub mod commands;
 pub mod deployments;
 pub mod download_links;
+pub mod download_pages;
 pub mod enrollment;
 pub mod groups;
 pub mod help_requests;

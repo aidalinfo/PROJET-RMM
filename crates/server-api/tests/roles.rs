@@ -514,6 +514,38 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
         "/agent-downloads/rmm_apk_inconnu",
         None,
     ),
+    // Page publique de téléchargement (ADR 0027) : réglée par owner et admin ; la page elle-même
+    // ne demande aucun droit (son identifiant est la clé) : 404 pour un identifiant inconnu.
+    (
+        "GET",
+        "/download-page",
+        "/download-page",
+        Some(ManageDownloadPage),
+    ),
+    (
+        "PUT",
+        "/download-page",
+        "/download-page",
+        Some(ManageDownloadPage),
+    ),
+    (
+        "POST",
+        "/download-page/regenerate",
+        "/download-page/regenerate",
+        Some(ManageDownloadPage),
+    ),
+    (
+        "GET",
+        "/download-pages/{slug}",
+        "/download-pages/inconnu",
+        None,
+    ),
+    (
+        "POST",
+        "/download-pages/{slug}/link",
+        "/download-pages/inconnu/link",
+        None,
+    ),
     (
         "GET",
         "/agent-update-campaigns",
@@ -622,6 +654,8 @@ fn body_for(method: &str, template: &str) -> Option<Value> {
             "machine_ids": [Uuid::new_v4()]
         })),
         ("POST", "/agent-releases/{id}/download-links") => Some(json!({})),
+        ("PUT", "/download-page") => Some(json!({ "enabled": false })),
+        ("POST", "/download-pages/{slug}/link") => Some(json!({})),
         ("POST", "/agent-update-campaigns") => Some(json!({
             "name": "campagne",
             "version": "0.0.0-roles",

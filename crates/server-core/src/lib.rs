@@ -24,6 +24,7 @@ pub mod ids;
 pub mod ip;
 pub mod metrics;
 pub mod page;
+pub mod password;
 pub mod repo;
 pub mod scope;
 pub mod store;

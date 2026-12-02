@@ -118,3 +118,43 @@ test('sans jeton : refus clair ; à blanc : aucun appel', async (t) => {
   assert.equal(lines.length, 7)
   assert.equal(calls.length, 0)
 })
+
+/** Artefact de l'agent Android (`build/agent-android/package.sh`), signé par la clé de production ou non. */
+function androidArtifact (t, { version = '0.2.0', signing = 'release', publishable = signing === 'release' } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'rmm-publish-android-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const name = signing === 'release' ? `rmm-agent-${version}.apk` : `rmm-agent-${version}-debug-NON-PUBLIABLE.apk`
+  const source = artifact(root, 'a', version, [{ name, path: `apk/${name}`, kind: 'apk', arch: 'universal', signing, content: `apk-${signing}` }])
+  Object.assign(source.manifest, { product: 'rmm-agent-android', signing, publishable })
+  return source
+}
+
+test('plan : l’APK de production est publié en binaire Android pour les deux architectures', (t) => {
+  const { version, items } = plan({ ...fixture(t), android: androidArtifact(t) })
+  assert.equal(version, '0.2.0')
+  const android = items.filter((i) => i.os_family === 'android')
+  assert.deepEqual(android.map((i) => `${i.arch}/${i.kind}/${i.file_name}`), [
+    'aarch64/binary/rmm-agent-0.2.0.apk',
+    'x86_64/binary/rmm-agent-0.2.0.apk',
+  ])
+  assert.ok(android.every((i) => i.sha256 === sha('apk-release')))
+})
+
+test('plan : un APK non publiable est refusé, avant tout envoi', (t) => {
+  assert.throws(() => plan({ android: androidArtifact(t, { signing: 'debug' }) }), /non publiable/)
+  // Manifeste qui se dit publiable mais dont l'APK n'est pas signé par la clé de production.
+  const forged = androidArtifact(t)
+  forged.manifest.files[0].signing = 'debug'
+  assert.throws(() => plan({ android: forged }), /non publiable/)
+  // `publishable` absent ou d'un autre type que le booléen vrai.
+  const missing = androidArtifact(t)
+  delete missing.manifest.publishable
+  assert.throws(() => plan({ android: missing }), /non publiable/)
+  const text = androidArtifact(t)
+  text.manifest.publishable = 'true'
+  assert.throws(() => plan({ android: text }), /non publiable/)
+  // Un manifeste d'un autre produit passé pour Android.
+  const other = androidArtifact(t)
+  other.manifest.product = 'rmm-agent'
+  assert.throws(() => plan({ android: other }), /agent Android/)
+})

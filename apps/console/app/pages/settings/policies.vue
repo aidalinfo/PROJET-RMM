@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Paramètres › Politiques de sécurité : accès des agents IA (AiAccessCard, tout membre le voit),
-// enregistrement des sessions terminal (TerminalRecordingCard, ADR 0024) et liste
+// enregistrement des sessions terminal (TerminalRecordingCard, ADR 0024), page publique de
+// téléchargement de l'agent Android (DownloadPageCard, ADR 0027) et liste
 // d'IP de l'organisation (CDC S14, §7.6, R11 ; écart E19 :
 // un éditeur de CIDR au lieu de l'interrupteur « Restreindre par adresse IP » de la maquette).
 //
@@ -255,6 +256,9 @@ const warnings = computed(() => {
     <!-- Enregistrement du contenu des sessions terminal (ADR 0024) : lisible par tout membre, modifiable
          par owner/admin (TerminalRecordingCard). -->
     <TerminalRecordingCard />
+    <!-- Page publique de téléchargement de l'agent Android (ADR 0027) : owner/admin seulement
+         (DownloadPageCard, absente pour les autres rôles). -->
+    <DownloadPageCard />
     <div v-if="meStatus === 'success' && !can('manage_ip_allowlist')" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="forbidden">{{ $t('parc.forbidden') }}</div>
     <template v-else>
       <SettingsCard :title="$t('ipAllowlist.title')" :description="$t('ipAllowlist.description')">

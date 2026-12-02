@@ -130,6 +130,7 @@ pub mod need {
         TransferFiles => Some(Capability::TransferFiles);
         ManageAiAccess => Some(Capability::ManageAiAccess);
         ManageTerminalRecording => Some(Capability::ManageTerminalRecording);
+        ManageDownloadPage => Some(Capability::ManageDownloadPage);
     }
 }
 
