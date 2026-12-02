@@ -20,8 +20,8 @@
 //   - Android : l'APK universel (arm64-v8a et x86_64), publié en `binary` pour aarch64 et x86_64 (même
 //     fichier), SEULEMENT s'il est signé par la clé de production : manifeste `publishable: true` et
 //     `signing: "release"`, sinon tout est refusé avant le moindre envoi (ADR 0020 : un APK de
-//     débogage ne pourrait jamais être mis à jour par un APK de production). Activer cette publication
-//     sur une instance de production attend la décision du commanditaire (ADR 0027).
+//     débogage ne pourrait jamais être mis à jour par un APK de production). Publication en
+//     production décidée par le commanditaire le 2 décembre 2026 (ADR 0027, point 1).
 // Avant tout envoi : SHA-256 local de chaque fichier = celui du manifeste, une seule version pour tous.
 // Idempotent : un fichier déjà publié avec la même empreinte est sauté ; avec une autre, c'est une erreur
 // (le serveur refuse de remplacer une version publiée : monter la version).

@@ -228,6 +228,8 @@ Rien de cela ne remplace l'essai sur téléphones réels (points 1 à 5).
      publié par le serveur.
 4. Le test réel (points 1 à 4 ci-dessus) devient un **critère d'acceptation du lot 13** : aucun APK
    n'est publié par le serveur tant qu'il n'est pas joué. Le point 5 (Google Play) est sans objet.
+   *Décision du commanditaire du 2 décembre 2026* : l'APK de production est publiable sans attendre
+   l'essai sur Pixel (Samsung Galaxy Tab A8 validée le 01/12/2026) ; voir ADR 0027, point 1.
 
 ## Agent Android, construction (lot 13 étape 5, 01/12/2026)
 

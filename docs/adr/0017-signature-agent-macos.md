@@ -41,6 +41,8 @@ publié), comme zig.
    `build-args` (correction du 2026-11-30, première construction signée). Valeurs déposées par l'humain sur l'entrée standard de `seve
    secrets set`. Ils ne sont remis qu'aux runs de livraison (`seve ci dispatch agent-macos.yml` sur
    `main`) ; un tag `v*` et la construction de nuit n'en reçoivent pas : binaire non signé.
+   *Correction du 2026-12-02* : les runs du tag et de la nuit les reçoivent (secrets réservés à aucun
+   environnement ; constaté aux tags `v0.3.3`, `v0.4.0` et aux nuits de décembre 2026) : leur binaire est signé.
 3. **La signature** : `agent-macos.yml` passe le `.p12` et son mot de passe à `seve/docker-build`
    (montages BuildKit `RUN --mount=type=secret`, absents de l'image et de son historique) et
    l'empreinte comme argument de construction `SIGNING_CERT_SHA1` : BuildKit **ignore le contenu des

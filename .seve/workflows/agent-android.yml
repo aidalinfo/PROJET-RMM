@@ -3,8 +3,11 @@
 # build/agent-android/Dockerfile), puis publication en artefact du run. Signé par la clé de PRODUCTION
 # quand le run reçoit les secrets de livraison RMM_ANDROID_SIGNING_* ; sinon APK de DÉBOGAGE (clé
 # jetable, nom « -debug-NON-PUBLIABLE », manifeste `publishable: false`), construction verte quand
-# même. Pas d'étape de release : aucun APK n'est publié par le serveur avant le test réel sur Pixel et
-# Samsung (ADR 0020, critère 5 du lot 13). Hors gate du land (trop long).
+# même, SAUF au tag : un APK de débogage ne se publie jamais, le run du tag échoue sans les secrets.
+# Quand : à la demande (recette) et à la release (tag `v*`, avec les autres agents). Au tag, l'APK
+# signé va en artefact et en release Sève (canal « agent-android ») ; l'administrateur le publie sur
+# l'instance avec `publish-agents.mjs --android` (docs/exploitation/release.md § 2, étape 7). Pas de
+# construction de nuit ni à chaque intégration : trop long (NDK). Hors gate du land.
 #
 #   seve ci dispatch agent-android.yml [--ref <branche>]
 #   seve ci download <run> -n agent-android -D dist
@@ -12,6 +15,8 @@
 # Doc : docs/exploitation/agent-android.md.
 name: agent-android
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
 concurrency:
   group: agent-android-${{ seve.ref }}
@@ -28,6 +33,7 @@ jobs:
         env:
           KEYSTORE: ${{ secrets.RMM_ANDROID_SIGNING_KEYSTORE }}
           PASSWORD: ${{ secrets.RMM_ANDROID_SIGNING_PASSWORD }}
+          REF: ${{ seve.ref }}
         run: |
           # Empreinte SHA-256 PUBLIQUE du certificat attendu, versionnée (lignes non commentées de
           # build/agent-android/signing-cert.sha256) : elle entre dans la clé de cache, et package.sh
@@ -39,6 +45,10 @@ jobs:
           else
             echo "available=false" >> "$SEVE_OUTPUT"
             echo "secrets de signature absents : APK de DÉBOGAGE, jamais publié (ADR 0020)"
+            # Au tag, seul un APK de production a un sens : il est destiné à la publication.
+            case "$REF" in
+              refs/tags/*) echo "tag $REF sans secrets de signature : APK de production impossible" >&2; exit 1 ;;
+            esac
           fi
       - id: signed
         name: Construction signée (cargo-ndk, clippy Android, APK sans Gradle ; clé de production)
@@ -71,3 +81,14 @@ jobs:
         with:
           name: agent-android
           path: dist
+      # Release Sève (canal « agent-android », sans expiration) : au tag v* seulement, version = tag sans
+      # « v ». Toujours l'APK de production : le run du tag échoue plus haut sans les secrets.
+      - name: Release Sève (agent-android)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        uses: seve/release@v1
+        with:
+          channel: agent-android
+          version: ${{ seve.ref_name }}
+          files: |
+            dist/apk/*.apk
+            dist/manifest.json

@@ -1,7 +1,7 @@
 # ADR 0027 — Page publique de téléchargement de l'agent Android, une par organisation
 
-- **Statut :** acceptée pour la construction ; **activation en production suspendue** à l'accord du
-  commanditaire (voir « Points à trancher »)
+- **Statut :** acceptée ; publication de l'APK en production décidée le 2 décembre 2026 (point 1 des
+  « Points à trancher ») ; la liste d'IP de l'instance (point 2) reste à trancher
 - **Date :** 2 décembre 2026
 - **Tâche Sève :** `t_mx5rnp1w2x9o` (ouverte par la tâche `t_mx3esc796wtd`, ADR 0020)
 - **Points du CDC :** §7.5 et C3 (cloisonnement), S8 (audit), S10 (droits), S11 (aucun secret en ligne
@@ -136,8 +136,13 @@ débogage ne pourrait jamais être mis à jour par un APK de production (ADR 002
    « Aucun APK n'est publié par le serveur tant que le test réel de l'ADR 0020 n'a pas été joué sur un
    Pixel et un Samsung. » Le Samsung est fait (Galaxy Tab A8, 01/12/2026), **le Pixel non**. La
    fonctionnalité est construite et testée ; la publication de l'APK de production (`--android`) et
-   l'activation des pages sur une instance de production attendent l'accord explicite du
+   l'activation des pages sur une instance de production attendaient l'accord explicite du
    commanditaire : soit après le test sur Pixel, soit en levant cette condition.
+   **Tranché le 2 décembre 2026 : condition levée.** L'APK de production est publiable sans attendre
+   l'essai sur Pixel ; il est construit et signé au tag `v*` avec les autres agents
+   (`agent-android.yml`) et publié par l'administrateur avec `publish-agents.mjs --android`
+   (`docs/exploitation/release.md` § 2, étape 7). Les pages peuvent être activées en production par
+   chaque organisation, sous réserve du point 2.
 2. **Liste d'IP de l'instance.** Le proxy (`deploy/compose/caddy/Caddyfile`, `@denied`) et le filtre
    de la console (`00.ip-filter.ts`) appliquent la liste d'IP de l'**instance** à tout l'hôte console,
    donc à `/d/…`, à `/api/v1/download-pages/…` et à `/api/v1/agent-downloads/…` (le lien de l'ADR 0020
