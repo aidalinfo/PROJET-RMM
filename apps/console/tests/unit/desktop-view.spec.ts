@@ -582,3 +582,113 @@ describe('DesktopView', () => {
     expect(ip.text()).toContain('Your IP address is not allowed')
   })
 })
+
+describe('DesktopView — menu « Clavier »', () => {
+  async function live(target: Record<string, unknown> = machine, locale: 'fr' | 'en' = 'fr', consent = 'none') {
+    const w = mountView(fakeApi([openRoute(consent)]), locale, target)
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    const socket = FakeSocket.last()
+    socket.open()
+    await settle()
+    return { w, socket }
+  }
+  const keys = (socket: FakeSocket) => sentControls(socket).filter((c) => c.type === 'key' || c.type === 'release_all').map((c) => (c.type === 'key' ? `${String(c.code)}${c.down ? '↓' : '↑'}` : 'release_all'))
+
+  it('envoie un raccourci du système du poste, lettre résolue selon la disposition, puis referme le menu', async () => {
+    const { w, socket } = await live()
+    await w.get('[data-test="keyboard-toggle"]').trigger('click')
+    expect(w.get('[data-test="keyboard-toggle"]').attributes('aria-expanded')).toBe('true')
+    const panel = w.get('[data-test="keyboard-panel"]')
+    expect(panel.get('[data-test="shortcut-run"]').text()).toContain('Win + R')
+    expect(panel.get('[data-test="shortcut-taskManager"]').text()).toContain('Ctrl + Maj + Échap')
+    await panel.get('[data-test="keyboard-layout"]').setValue('azerty')
+    await panel.get('[data-test="shortcut-undo"]').trigger('click')
+    await settle()
+    // AZERTY : le Z est à la place du W d'un clavier QWERTY.
+    expect(keys(socket)).toEqual(['ControlLeft↓', 'KeyW↓', 'KeyW↑', 'ControlLeft↑'])
+    expect(w.find('[data-test="keyboard-panel"]').exists()).toBe(false)
+
+    await w.get('[data-test="keyboard-toggle"]').trigger('click')
+    await w.get('[data-test="shortcut-start"]').trigger('click')
+    await settle()
+    expect(keys(socket).slice(4)).toEqual(['MetaLeft↓', 'MetaLeft↑'])
+  })
+
+  it('compose une combinaison personnalisée', async () => {
+    const { w, socket } = await live()
+    await w.get('[data-test="keyboard-toggle"]').trigger('click')
+    expect(w.get('[data-test="custom-send"]').attributes('disabled')).toBeDefined()
+    await w.get('[data-test="custom-mod-shift"]').trigger('click')
+    await w.get('[data-test="custom-mod-ctrl"]').trigger('click')
+    await w.get('[data-test="custom-key"]').setValue('code:F10')
+    expect(w.get('[data-test="custom-preview"]').text()).toBe('Envoie Ctrl + Maj + F10')
+    await w.get('[data-test="keyboard-custom"]').trigger('submit')
+    await settle()
+    expect(keys(socket)).toEqual(['ControlLeft↓', 'ShiftLeft↓', 'F10↓', 'F10↑', 'ShiftLeft↑', 'ControlLeft↑'])
+  })
+
+  it('maintient un modificateur sur le poste : renfoncé après la perte du focus, ignoré au clavier, relâché au second clic', async () => {
+    const { w, socket } = await live()
+    await w.get('[data-test="keyboard-toggle"]').trigger('click')
+    await w.get('[data-test="keyboard-held-alt"]').trigger('click')
+    expect(w.get('[data-test="keyboard-held-alt"]').attributes('aria-pressed')).toBe('true')
+    expect(w.find('[data-test="keyboard-held-dot"]').exists()).toBe(true)
+    const canvas = w.get('[data-test="desktop-canvas"]')
+    await canvas.trigger('blur')
+    await canvas.trigger('keydown', { code: 'AltLeft' })
+    await canvas.trigger('keyup', { code: 'AltLeft' })
+    await canvas.trigger('keydown', { code: 'Tab' })
+    await canvas.trigger('keyup', { code: 'Tab' })
+    // Un raccourci qui contient le modificateur maintenu ne le relâche pas.
+    await w.get('[data-test="shortcut-closeWindow"]').trigger('click')
+    await w.get('[data-test="keyboard-toggle"]').trigger('click')
+    await w.get('[data-test="keyboard-held-alt"]').trigger('click')
+    await settle()
+    expect(keys(socket)).toEqual(['AltLeft↓', 'release_all', 'AltLeft↓', 'Tab↓', 'Tab↑', 'F4↓', 'F4↑', 'AltLeft↑'])
+  })
+
+  it('consentement redemandé : les modificateurs maintenus sont relâchés et le menu fermé', async () => {
+    const { w, socket } = await live()
+    await w.get('[data-test="keyboard-toggle"]').trigger('click')
+    await w.get('[data-test="keyboard-held-ctrl"]').trigger('click')
+    socket.receive(control({ type: 'consent', state: 'asking' }))
+    await settle()
+    expect(keys(socket)).toEqual(['ControlLeft↓', 'release_all'])
+    expect(w.find('[data-test="keyboard-panel"]').exists()).toBe(false)
+    expect(w.get('[data-test="keyboard-toggle"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('raccourcis propres au Mac (Cmd) et à Linux (Super), en anglais', async () => {
+    const mac = await live({ ...machine, os_family: 'macos' }, 'en')
+    await mac.w.get('[data-test="keyboard-toggle"]').trigger('click')
+    expect(mac.w.get('[data-test="shortcut-spotlight"]').text()).toContain('Cmd + Space')
+    expect(mac.w.get('[data-test="shortcut-forceQuit"]').text()).toContain('Option + Cmd + Esc')
+    expect(mac.w.find('[data-test="shortcut-start"]').exists()).toBe(false)
+    await mac.w.get('[data-test="keyboard-layout"]').setValue('qwerty')
+    await mac.w.get('[data-test="shortcut-copy"]').trigger('click')
+    await settle()
+    expect(keys(mac.socket)).toEqual(['MetaLeft↓', 'KeyC↓', 'KeyC↑', 'MetaLeft↑'])
+    mac.w.unmount()
+
+    const linux = await live({ ...machine, os_family: 'linux' }, 'en')
+    await linux.w.get('[data-test="keyboard-toggle"]').trigger('click')
+    expect(linux.w.get('[data-test="shortcut-terminal"]').text()).toContain('Ctrl + Alt + T')
+    expect(linux.w.get('[data-test="shortcut-overview"]').text()).toContain('Super')
+  })
+
+  it('Échap ou un clic à côté referme le menu ; absent sur un téléphone', async () => {
+    const { w } = await live()
+    await w.get('[data-test="keyboard-toggle"]').trigger('click')
+    await w.get('[data-test="keyboard-panel"]').trigger('keydown', { key: 'Escape' })
+    expect(w.find('[data-test="keyboard-panel"]').exists()).toBe(false)
+    await w.get('[data-test="keyboard-toggle"]').trigger('click')
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await settle()
+    expect(w.find('[data-test="keyboard-panel"]').exists()).toBe(false)
+    w.unmount()
+
+    const android = await live(phone)
+    expect(android.w.find('[data-test="keyboard-toggle"]').exists()).toBe(false)
+  })
+})

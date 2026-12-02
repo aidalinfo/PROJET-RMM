@@ -1507,6 +1507,123 @@
       "terminate": "Terminer la session",
       "reopen": "Reprendre la main"
     },
+    "keyboard": {
+      "button": "Clavier",
+      "open": "Raccourcis et combinaisons clavier",
+      "title": "Raccourcis clavier",
+      "layout": {
+        "label": "Clavier du poste",
+        "azerty": "AZERTY",
+        "qwerty": "QWERTY",
+        "qwertz": "QWERTZ"
+      },
+      "held": {
+        "title": "Touches maintenues",
+        "hint": "Restent enfoncées sur l’appareil jusqu’à un nouveau clic : Ctrl + clic pour une sélection multiple, Alt maintenu puis Tab pour passer d’une fenêtre à l’autre."
+      },
+      "groups": {
+        "system": "Système",
+        "windows": "Fenêtres",
+        "editing": "Édition"
+      },
+      "custom": {
+        "title": "Combinaison personnalisée",
+        "key": "Touche",
+        "noKey": "Aucune touche",
+        "send": "Envoyer",
+        "hint": "Choisissez des modificateurs et une touche.",
+        "preview": "Envoie {combo}"
+      },
+      "modifiers": {
+        "windows": {
+          "ctrl": "Ctrl",
+          "alt": "Alt",
+          "shift": "Maj",
+          "meta": "Win"
+        },
+        "macos": {
+          "ctrl": "Ctrl",
+          "alt": "Option",
+          "shift": "Maj",
+          "meta": "Cmd"
+        },
+        "linux": {
+          "ctrl": "Ctrl",
+          "alt": "Alt",
+          "shift": "Maj",
+          "meta": "Super"
+        }
+      },
+      "keys": {
+        "Escape": "Échap",
+        "Tab": "Tab",
+        "Enter": "Entrée",
+        "Space": "Espace",
+        "Backspace": "Retour arrière",
+        "Delete": "Suppr",
+        "Insert": "Inser",
+        "Home": "Début",
+        "End": "Fin",
+        "PageUp": "Page préc.",
+        "PageDown": "Page suiv.",
+        "ArrowUp": "Haut",
+        "ArrowDown": "Bas",
+        "ArrowLeft": "Gauche",
+        "ArrowRight": "Droite",
+        "PrintScreen": "Impr. écran",
+        "Pause": "Pause",
+        "ScrollLock": "Arrêt défil.",
+        "NumLock": "Verr. num.",
+        "CapsLock": "Verr. maj.",
+        "ContextMenu": "Menu contextuel",
+        "AudioVolumeMute": "Couper le son",
+        "AudioVolumeDown": "Volume -",
+        "AudioVolumeUp": "Volume +",
+        "MediaPlayPause": "Lecture/pause",
+        "MediaTrackPrevious": "Piste précédente",
+        "MediaTrackNext": "Piste suivante"
+      },
+      "shortcuts": {
+        "start": "Menu Démarrer",
+        "run": "Exécuter",
+        "explorer": "Explorateur de fichiers",
+        "settings": "Paramètres",
+        "quickLink": "Menu Lien rapide",
+        "taskManager": "Gestionnaire des tâches",
+        "lock": "Verrouiller la session",
+        "screenshotTool": "Outil Capture d’écran",
+        "printScreen": "Impr. écran",
+        "switchWindow": "Changer de fenêtre",
+        "taskView": "Vue des tâches",
+        "showDesktop": "Afficher le bureau",
+        "closeWindow": "Fermer la fenêtre",
+        "maximize": "Agrandir la fenêtre",
+        "minimize": "Réduire la fenêtre",
+        "snapLeft": "Ancrer à gauche",
+        "snapRight": "Ancrer à droite",
+        "spotlight": "Spotlight",
+        "forceQuit": "Forcer à quitter",
+        "missionControl": "Mission Control",
+        "screenshot": "Capture de l’écran",
+        "screenshotArea": "Capture d’une zone",
+        "switchApp": "Changer d’application",
+        "quitApp": "Quitter l’application",
+        "hideApp": "Masquer l’application",
+        "fullscreenApp": "Plein écran de l’application",
+        "overview": "Vue d’ensemble / menu",
+        "runCommand": "Lancer une commande",
+        "terminal": "Terminal",
+        "copy": "Copier",
+        "paste": "Coller",
+        "cut": "Couper",
+        "undo": "Annuler",
+        "redo": "Rétablir",
+        "selectAll": "Tout sélectionner",
+        "find": "Rechercher",
+        "save": "Enregistrer",
+        "refresh": "Actualiser"
+      }
+    },
     "macos": {
       "ctrlAltDel": "Ctrl+Alt+Suppr est sans effet sur un Mac : la combinaison n’est pas transmise."
     },

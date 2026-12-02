@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { MOBILE_ACTIONS, QUALITY_PRESETS } from '../../app/utils/desktop-frames'
+import { allShortcutIds, KEYBOARD_LAYOUTS, MODIFIERS, NAMED_KEYS, SHORTCUT_GROUPS } from '../../app/utils/desktop-shortcuts'
 import { DISPLAY_CAUSES, END_REASONS, OPEN_ERROR_KEYS } from '../../app/utils/terminal-session'
 
 type Tree = { [key: string]: string | Tree }
@@ -26,6 +27,11 @@ const keys = [
   ...['h264Hardware', 'h264Software', 'jpeg'].map((k) => `desktop.encoder.${k}`),
   ...Object.keys(QUALITY_PRESETS).map((q) => `desktop.quality.${q}`),
   ...MOBILE_ACTIONS.map((a) => `desktop.android.actions.${a}`),
+  ...allShortcutIds().map((id) => `desktop.keyboard.shortcuts.${id}`),
+  ...SHORTCUT_GROUPS.map((g) => `desktop.keyboard.groups.${g}`),
+  ...NAMED_KEYS.map((k) => `desktop.keyboard.keys.${k}`),
+  ...KEYBOARD_LAYOUTS.map((l) => `desktop.keyboard.layout.${l}`),
+  ...['windows', 'macos', 'linux'].flatMap((os) => MODIFIERS.map((m) => `desktop.keyboard.modifiers.${os}.${m}`)),
   ...['consentDenied', 'consentTimeout'].map((r) => `desktop.android.end.${r}`),
   ...['wifi', 'cellular', 'ethernet', 'none'].map((n) => `devices.mobile.networks.${n}`),
 ]

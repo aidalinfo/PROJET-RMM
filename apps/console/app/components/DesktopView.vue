@@ -10,6 +10,13 @@
 //   et la latence mesurée (entrée envoyée → image qui la contient affichée).
 // - Clavier (`KeyboardEvent.code`, position physique), souris, molette, Ctrl+Alt+Suppr, choix de
 //   l'écran ou de tous les écrans, presse-papiers texte dans les deux sens, qualité.
+// - Menu « Clavier » (utils/desktop-shortcuts.ts) : raccourcis que le navigateur ou le système du
+//   technicien intercepte (touche Windows/Cmd/Super, Alt+Tab, Alt+F4, Ctrl+Maj+Échap…), propres au
+//   système du poste ; combinaison libre (modificateurs + touche) ; modificateurs maintenus sur le
+//   poste jusqu'à un nouveau clic (Ctrl + clic, Alt maintenu puis Tab). Les lettres sont résolues
+//   selon la disposition du clavier du poste (AZERTY, QWERTY, QWERTZ). Quand le visualiseur perd le
+//   focus, `release_all` relâche tout sur le poste puis les modificateurs maintenus sont renfoncés ;
+//   une suspension des entrées (consultation, pause, fin) les relâche.
 // - Quitter la page ferme seulement cette jambe ; « Terminer la session » l'arrête pour tous.
 // - Consentement redemandé en cours de session (un utilisateur ouvre sa session sur le poste) :
 //   bandeau « consulté » pendant lequel clavier, souris, presse-papiers et Ctrl+Alt+Suppr ne partent
@@ -26,7 +33,7 @@
 // - « Voir seulement » (`?view_only=true`) : aucune entrée ne part ; le relais les écarte aussi. Une
 //   session rejointe garde le mode choisi par celui qui l'a ouverte.
 import type { Schemas } from '@rmm/api-client'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import FormError from '~/components/FormError.vue'
@@ -54,6 +61,23 @@ import {
   type VideoFrameHeader,
   wheelDelta,
 } from '~/utils/desktop-frames'
+import {
+  type Combo,
+  comboLabel,
+  comboSteps,
+  CUSTOM_KEYS,
+  detectLayout,
+  KEYBOARD_LAYOUTS,
+  type KeyboardLayout,
+  keyboardOs,
+  keyLabel,
+  type Modifier,
+  MODIFIER_CODES,
+  modifierLabel,
+  MODIFIERS,
+  parseCustomKey,
+  shortcutsFor,
+} from '~/utils/desktop-shortcuts'
 import {
   type BitmapFactory,
   browserDecoder,
@@ -128,6 +152,25 @@ const noSecureAttention = computed(() => linux.value || macos.value)
 const clipboardTitle = computed(() => (linux.value ? t('desktop.linux.clipboard') : t('desktop.actions.sendClipboard')))
 const ctrlAltDelTitle = computed(() => (linux.value ? t('desktop.linux.ctrlAltDel') : macos.value ? t('desktop.macos.ctrlAltDel') : t('desktop.actions.ctrlAltDel')))
 const remoteClipboard = ref<string | null>(null)
+/** Menu « Clavier » : raccourcis du système du poste, combinaison libre, modificateurs maintenus. */
+const kbOs = computed(() => keyboardOs(props.machine.os_family))
+const keyboardOpen = ref(false)
+const keyboardPanel = ref<HTMLElement | null>(null)
+const keyboardToggle = ref<HTMLElement | null>(null)
+const layout = ref<KeyboardLayout>(detectLayout(null, typeof navigator !== 'undefined' ? navigator.language : undefined))
+/** Modificateurs enfoncés sur le poste depuis le menu, jusqu'à un nouveau clic. */
+const held = ref<Modifier[]>([])
+const customModifiers = ref<Modifier[]>([])
+const customKey = ref('')
+const translate = (key: string) => t(key)
+const shortcutGroups = computed(() => shortcutsFor(kbOs.value).map((g) => ({ group: g.group, items: g.items.map((s) => ({ id: s.id, combo: s.combo, label: comboLabel(s.combo, kbOs.value, translate) })) })))
+const customKeyOptions = computed(() => CUSTOM_KEYS.map((value) => ({ value, label: keyLabel(parseCustomKey(value) as NonNullable<ReturnType<typeof parseCustomKey>>, translate) })))
+const customCombo = computed<Combo | null>(() => {
+  const key = parseCustomKey(customKey.value)
+  if (!key && customModifiers.value.length === 0) return null
+  return { modifiers: customModifiers.value, ...(key ? { key } : {}) }
+})
+const customLabel = computed(() => (customCombo.value ? comboLabel(customCombo.value, kbOs.value, translate) : ''))
 const latency = ref<number | null>(null)
 const rtt = ref<number | null>(null)
 const quality = ref<QualityPreset>('balanced')
@@ -211,6 +254,8 @@ function resetLive() {
   consent.value = null
   paused.value = false
   remoteClipboard.value = null
+  held.value = []
+  keyboardOpen.value = false
   latency.value = null
   rtt.value = null
 }
@@ -271,6 +316,8 @@ function closeLive() {
   // Session finie : les bandeaux du consentement n'ont plus d'objet (la fin s'explique seule).
   consent.value = null
   paused.value = false
+  held.value = []
+  keyboardOpen.value = false
   renderer?.close()
   renderer = null
   viewer = null
@@ -413,15 +460,90 @@ function onKey(event: KeyboardEvent, down: boolean) {
   if (android.value) return
   // Utilisateur du poste consulté : la touche reste au navigateur, rien ne part.
   if (!viewer?.isOpen || viewer.inputSuspended || !validKeyCode(event.code)) return
+  // Modificateur maintenu depuis le menu : la touche physique ne le relâche pas sur le poste.
+  if (held.value.some((m) => MODIFIER_CODES[m] === event.code)) {
+    event.preventDefault()
+    return
+  }
   // Toutes les touches vont au poste, y compris Tab et les raccourcis du navigateur qui le permettent.
   event.preventDefault()
   viewer.key(event.code, down)
 }
 
 function onBlur() {
-  // Touches restées enfoncées sur le poste quand le navigateur perd le focus : relâchées.
+  // Touches restées enfoncées sur le poste quand le navigateur perd le focus : relâchées, sauf les
+  // modificateurs maintenus depuis le menu, renfoncés aussitôt.
+  viewer?.send({ type: 'release_all' })
+  for (const m of held.value) viewer?.key(MODIFIER_CODES[m], true)
+}
+
+// ---------------------------------------------------------------- menu « Clavier »
+
+function sendCombo(combo: Combo) {
+  if (inputSuspended.value || !viewer) return
+  for (const step of comboSteps(combo, layout.value, new Set(held.value))) viewer.key(step.code, step.down)
+}
+
+function sendShortcut(combo: Combo) {
+  sendCombo(combo)
+  keyboardOpen.value = false
+  canvas.value?.focus()
+}
+
+function sendCustom() {
+  if (!customCombo.value) return
+  sendShortcut(customCombo.value)
+}
+
+function toggleCustomModifier(m: Modifier) {
+  customModifiers.value = customModifiers.value.includes(m) ? customModifiers.value.filter((x) => x !== m) : [...customModifiers.value, m]
+}
+
+function toggleHeld(m: Modifier) {
+  if (inputSuspended.value || !viewer) return
+  const down = !held.value.includes(m)
+  viewer.key(MODIFIER_CODES[m], down)
+  held.value = down ? [...held.value, m] : held.value.filter((x) => x !== m)
+}
+
+function releaseHeld() {
+  if (held.value.length === 0) return
+  held.value = []
   viewer?.send({ type: 'release_all' })
 }
+
+// Entrées suspendues (consultation, pause, vue seule) : plus rien ne doit rester enfoncé sur le poste.
+watch(inputSuspended, (suspended) => {
+  if (suspended) {
+    releaseHeld()
+    keyboardOpen.value = false
+  }
+})
+
+function onDocumentPointerDown(event: PointerEvent) {
+  if (!keyboardOpen.value) return
+  const target = event.target as Node | null
+  if (target && (keyboardPanel.value?.contains(target) || keyboardToggle.value?.contains(target))) return
+  keyboardOpen.value = false
+}
+
+function onPanelKey(event: KeyboardEvent) {
+  if (event.key !== 'Escape') return
+  keyboardOpen.value = false
+  keyboardToggle.value?.focus()
+}
+
+onMounted(async () => {
+  document.addEventListener('pointerdown', onDocumentPointerDown)
+  // Disposition du technicien, quand le navigateur l'expose (Chromium) : point de départ du choix.
+  const kb = (navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise<{ get(code: string): string | undefined }> } }).keyboard
+  if (!kb?.getLayoutMap) return
+  try {
+    layout.value = detectLayout(await kb.getLayoutMap(), navigator.language)
+  } catch {
+    // Lecture refusée (cadre, permissions) : la langue du navigateur suffit.
+  }
+})
 
 function mobileAction(action: MobileAction) {
   if (inputSuspended.value) return
@@ -500,6 +622,7 @@ async function fullscreen() {
 
 onBeforeUnmount(() => {
   unmounted = true
+  document.removeEventListener('pointerdown', onDocumentPointerDown)
   clearConsentTimer()
   // Quitter la page ne coupe pas les autres techniciens : la jambe seule est fermée.
   viewer?.leave()
@@ -538,7 +661,7 @@ defineExpose({ open, terminate, leave })
     </div>
 
     <div v-show="phase !== 'setup'" class="flex flex-col gap-2.5">
-      <div class="rounded-(--radius) overflow-hidden bg-(--term-bg) border border-(--border)">
+      <div class="relative rounded-(--radius) overflow-hidden bg-(--term-bg) border border-(--border)">
         <!-- Barre d'outils sur une ligne à partir de 1280 px : le titre se tronque plutôt que de faire
              passer les actions à la ligne ; la télémétrie (encodeur, débit, latence) a sa propre bande. -->
         <div class="flex items-center gap-2.5 flex-wrap xl:flex-nowrap pl-4 pr-2.5 py-2 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-[13px]" data-test="desktop-toolbar">
@@ -593,12 +716,100 @@ defineExpose({ open, terminate, leave })
               <template v-else>
                 <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="clipboardTitle" :aria-label="t('desktop.actions.sendClipboard')" :aria-disabled="linux || undefined" :disabled="inputSuspended" data-test="send-clipboard" @click="sendClipboard"><RmmIcon name="content-paste" :size="18" /></button>
                 <button type="button" class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="ctrlAltDelTitle" :aria-disabled="noSecureAttention || undefined" :disabled="inputSuspended" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
+                <button
+                  ref="keyboardToggle"
+                  type="button"
+                  class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default"
+                  :class="keyboardOpen || held.length > 0 ? 'bg-[oklch(1_0_0/.12)]' : 'bg-transparent'"
+                  :title="t('desktop.keyboard.open')"
+                  aria-haspopup="dialog"
+                  :aria-expanded="keyboardOpen"
+                  :disabled="inputSuspended"
+                  data-test="keyboard-toggle"
+                  @click="keyboardOpen = !keyboardOpen"
+                ><RmmIcon name="keyboard-keys" :size="18" />{{ t('desktop.keyboard.button') }}<span v-if="held.length > 0" class="size-1.5 rounded-full bg-[oklch(0.82_0.14_80)]" data-test="keyboard-held-dot" /></button>
               </template>
               <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.fullscreen')" :aria-label="t('desktop.actions.fullscreen')" data-test="fullscreen" @click="fullscreen"><RmmIcon name="fullscreen" :size="18" /></button>
               <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.leave')" :aria-label="t('desktop.actions.leave')" data-test="leave" @click="leave"><RmmIcon name="logout" :size="18" /></button>
               <button type="button" class="h-[30px] px-2.5 ml-1 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-[oklch(0.72_0.16_25/.15)] text-[oklch(0.72_0.16_25)] text-xs font-medium cursor-pointer hover:bg-[oklch(0.72_0.16_25/.25)]" data-test="terminate" @click="terminate"><RmmIcon name="close" :size="16" />{{ t('desktop.actions.terminate') }}</button>
             </template>
           </div>
+        </div>
+        <div
+          v-if="keyboardOpen && phase === 'live' && !android"
+          ref="keyboardPanel"
+          role="dialog"
+          :aria-label="t('desktop.keyboard.title')"
+          class="absolute z-10 right-2.5 top-12 w-[min(560px,calc(100%-20px))] max-h-[calc(70vh-12px)] overflow-y-auto flex flex-col gap-4 p-4 rounded-(--radius-sm) bg-(--surface) text-(--text) border border-(--border) shadow-lg text-[13px]"
+          data-test="keyboard-panel"
+          @keydown="onPanelKey"
+        >
+          <div class="flex items-center gap-3 flex-wrap">
+            <span class="font-semibold flex-1">{{ t('desktop.keyboard.title') }}</span>
+            <label class="flex items-center gap-2 text-xs text-(--text-2)">
+              {{ t('desktop.keyboard.layout.label') }}
+              <select v-model="layout" class="rmm-input h-8! py-0! text-xs" data-test="keyboard-layout">
+                <option v-for="l in KEYBOARD_LAYOUTS" :key="l" :value="l">{{ t(`desktop.keyboard.layout.${l}`) }}</option>
+              </select>
+            </label>
+          </div>
+
+          <section class="flex flex-col gap-1.5">
+            <h3 class="m-0 text-xs font-semibold uppercase tracking-wide text-(--text-3)">{{ t('desktop.keyboard.held.title') }}</h3>
+            <div class="flex gap-1.5 flex-wrap">
+              <button
+                v-for="m in MODIFIERS"
+                :key="m"
+                type="button"
+                class="rmm-btn h-8!"
+                :class="held.includes(m) ? 'rmm-btn--primary' : ''"
+                :aria-pressed="held.includes(m)"
+                :data-test="`keyboard-held-${m}`"
+                @click="toggleHeld(m)"
+              >{{ modifierLabel(m, kbOs, translate) }}</button>
+            </div>
+            <span class="text-xs text-(--text-3)">{{ t('desktop.keyboard.held.hint') }}</span>
+          </section>
+
+          <section v-for="g in shortcutGroups" :key="g.group" class="flex flex-col gap-1.5">
+            <h3 class="m-0 text-xs font-semibold uppercase tracking-wide text-(--text-3)">{{ t(`desktop.keyboard.groups.${g.group}`) }}</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1">
+              <button
+                v-for="s in g.items"
+                :key="s.id"
+                type="button"
+                class="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-(--radius-sm) border-none bg-transparent text-left text-(--text) cursor-pointer hover:bg-(--surface-2)"
+                :data-test="`shortcut-${s.id}`"
+                @click="sendShortcut(s.combo)"
+              >
+                <span class="min-w-0 truncate">{{ t(`desktop.keyboard.shortcuts.${s.id}`) }}</span>
+                <kbd class="flex-none font-mono text-[11px] text-(--text-2) whitespace-nowrap">{{ s.label }}</kbd>
+              </button>
+            </div>
+          </section>
+
+          <form class="flex flex-col gap-1.5" data-test="keyboard-custom" @submit.prevent="sendCustom">
+            <h3 class="m-0 text-xs font-semibold uppercase tracking-wide text-(--text-3)">{{ t('desktop.keyboard.custom.title') }}</h3>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button
+                v-for="m in MODIFIERS"
+                :key="m"
+                type="button"
+                class="rmm-btn h-8!"
+                :class="customModifiers.includes(m) ? 'rmm-btn--primary' : ''"
+                :aria-pressed="customModifiers.includes(m)"
+                :data-test="`custom-mod-${m}`"
+                @click="toggleCustomModifier(m)"
+              >{{ modifierLabel(m, kbOs, translate) }}</button>
+              <span class="text-(--text-3)">+</span>
+              <select v-model="customKey" class="rmm-input h-8! py-0! w-auto!" :aria-label="t('desktop.keyboard.custom.key')" data-test="custom-key">
+                <option value="">{{ t('desktop.keyboard.custom.noKey') }}</option>
+                <option v-for="o in customKeyOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+              </select>
+              <button type="submit" class="rmm-btn rmm-btn--primary h-8!" :disabled="!customCombo" data-test="custom-send">{{ t('desktop.keyboard.custom.send') }}</button>
+            </div>
+            <span class="text-xs text-(--text-3)" data-test="custom-preview">{{ customCombo ? t('desktop.keyboard.custom.preview', { combo: customLabel }) : t('desktop.keyboard.custom.hint') }}</span>
+          </form>
         </div>
         <div
           v-if="encoderText || stats || latency !== null || rtt !== null"

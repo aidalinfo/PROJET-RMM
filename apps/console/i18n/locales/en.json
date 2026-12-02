@@ -1507,6 +1507,123 @@
       "terminate": "End session",
       "reopen": "Take control again"
     },
+    "keyboard": {
+      "button": "Keyboard",
+      "open": "Keyboard shortcuts and combinations",
+      "title": "Keyboard shortcuts",
+      "layout": {
+        "label": "Device keyboard",
+        "azerty": "AZERTY",
+        "qwerty": "QWERTY",
+        "qwertz": "QWERTZ"
+      },
+      "held": {
+        "title": "Held keys",
+        "hint": "Stay pressed on the device until clicked again: Ctrl + click for a multiple selection, Alt held then Tab to move between windows."
+      },
+      "groups": {
+        "system": "System",
+        "windows": "Windows",
+        "editing": "Editing"
+      },
+      "custom": {
+        "title": "Custom combination",
+        "key": "Key",
+        "noKey": "No key",
+        "send": "Send",
+        "hint": "Pick modifiers and a key.",
+        "preview": "Sends {combo}"
+      },
+      "modifiers": {
+        "windows": {
+          "ctrl": "Ctrl",
+          "alt": "Alt",
+          "shift": "Shift",
+          "meta": "Win"
+        },
+        "macos": {
+          "ctrl": "Ctrl",
+          "alt": "Option",
+          "shift": "Shift",
+          "meta": "Cmd"
+        },
+        "linux": {
+          "ctrl": "Ctrl",
+          "alt": "Alt",
+          "shift": "Shift",
+          "meta": "Super"
+        }
+      },
+      "keys": {
+        "Escape": "Esc",
+        "Tab": "Tab",
+        "Enter": "Enter",
+        "Space": "Space",
+        "Backspace": "Backspace",
+        "Delete": "Del",
+        "Insert": "Ins",
+        "Home": "Home",
+        "End": "End",
+        "PageUp": "Page Up",
+        "PageDown": "Page Down",
+        "ArrowUp": "Up",
+        "ArrowDown": "Down",
+        "ArrowLeft": "Left",
+        "ArrowRight": "Right",
+        "PrintScreen": "Print Screen",
+        "Pause": "Pause",
+        "ScrollLock": "Scroll Lock",
+        "NumLock": "Num Lock",
+        "CapsLock": "Caps Lock",
+        "ContextMenu": "Context menu",
+        "AudioVolumeMute": "Mute",
+        "AudioVolumeDown": "Volume down",
+        "AudioVolumeUp": "Volume up",
+        "MediaPlayPause": "Play/pause",
+        "MediaTrackPrevious": "Previous track",
+        "MediaTrackNext": "Next track"
+      },
+      "shortcuts": {
+        "start": "Start menu",
+        "run": "Run",
+        "explorer": "File Explorer",
+        "settings": "Settings",
+        "quickLink": "Quick Link menu",
+        "taskManager": "Task Manager",
+        "lock": "Lock the session",
+        "screenshotTool": "Snipping Tool",
+        "printScreen": "Print Screen",
+        "switchWindow": "Switch window",
+        "taskView": "Task view",
+        "showDesktop": "Show desktop",
+        "closeWindow": "Close window",
+        "maximize": "Maximize window",
+        "minimize": "Minimize window",
+        "snapLeft": "Snap left",
+        "snapRight": "Snap right",
+        "spotlight": "Spotlight",
+        "forceQuit": "Force quit",
+        "missionControl": "Mission Control",
+        "screenshot": "Screenshot",
+        "screenshotArea": "Screenshot of an area",
+        "switchApp": "Switch app",
+        "quitApp": "Quit app",
+        "hideApp": "Hide app",
+        "fullscreenApp": "App full screen",
+        "overview": "Overview / menu",
+        "runCommand": "Run a command",
+        "terminal": "Terminal",
+        "copy": "Copy",
+        "paste": "Paste",
+        "cut": "Cut",
+        "undo": "Undo",
+        "redo": "Redo",
+        "selectAll": "Select all",
+        "find": "Find",
+        "save": "Save",
+        "refresh": "Refresh"
+      }
+    },
     "macos": {
       "ctrlAltDel": "Ctrl+Alt+Del has no effect on a Mac: the combination is not sent."
     },
