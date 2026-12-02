@@ -46,10 +46,12 @@ pub enum Capability {
     ManageTerminalRecording,
     /// Régler la page publique de téléchargement de l'agent Android (ADR 0027).
     ManageDownloadPage,
+    /// Activer ou couper les fonctionnalités de l'organisation (ADR 0026).
+    ManageFeatures,
 }
 
 impl Capability {
-    pub const ALL: [Capability; 19] = [
+    pub const ALL: [Capability; 20] = [
         Self::ViewMachines,
         Self::ManageMachines,
         Self::RunCommands,
@@ -69,6 +71,7 @@ impl Capability {
         Self::ManageAiAccess,
         Self::ManageTerminalRecording,
         Self::ManageDownloadPage,
+        Self::ManageFeatures,
     ];
 }
 
@@ -108,7 +111,8 @@ pub fn decide(role: OrgRole, capability: Capability) -> Decision {
             | ManageMembers
             | ManageAiAccess
             | ManageTerminalRecording
-            | ManageDownloadPage => true,
+            | ManageDownloadPage
+            | ManageFeatures => true,
         },
         // Moindre privilège (S10) : ni les droits, ni la liste d'IP, ni l'audit, ni le journal
         // Security, ni la structure du parc.
@@ -124,7 +128,8 @@ pub fn decide(role: OrgRole, capability: Capability) -> Decision {
             | ManageBilling
             | ManageAiAccess
             | ManageTerminalRecording
-            | ManageDownloadPage => false,
+            | ManageDownloadPage
+            | ManageFeatures => false,
         },
         OrgRole::Viewer => match capability {
             ViewMachines | ReadEventLogs => true,
@@ -144,7 +149,8 @@ pub fn decide(role: OrgRole, capability: Capability) -> Decision {
             | ManageBilling
             | ManageAiAccess
             | ManageTerminalRecording
-            | ManageDownloadPage => false,
+            | ManageDownloadPage
+            | ManageFeatures => false,
         },
     };
     if allowed {
@@ -162,7 +168,7 @@ mod tests {
     const N: bool = false;
 
     /// Table attendue, écrite en clair. Colonnes : owner, admin, technician, viewer.
-    const EXPECTED: [(Capability, [bool; 4]); 19] = [
+    const EXPECTED: [(Capability, [bool; 4]); 20] = [
         (Capability::ViewMachines, [O, O, O, O]),
         (Capability::ManageMachines, [O, O, N, N]),
         (Capability::RunCommands, [O, O, O, N]),
@@ -182,6 +188,7 @@ mod tests {
         (Capability::ManageAiAccess, [O, O, N, N]),
         (Capability::ManageTerminalRecording, [O, O, N, N]),
         (Capability::ManageDownloadPage, [O, O, N, N]),
+        (Capability::ManageFeatures, [O, O, N, N]),
     ];
 
     const ROLES: [OrgRole; 4] = [

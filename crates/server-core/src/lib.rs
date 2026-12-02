@@ -19,6 +19,7 @@ pub mod authz;
 pub mod config;
 pub mod db;
 pub mod error;
+pub mod features;
 pub mod hub;
 pub mod ids;
 pub mod ip;
@@ -39,6 +40,7 @@ pub use authz::{Capability, Decision, decide};
 pub use config::{ConfigError, DatabaseConfig, ServerConfig};
 pub use db::Database;
 pub use error::{Error, Result};
+pub use features::{OrgFeature, OrgFeatures};
 pub use hub::{AgentEvent, AgentHub, DispatchError};
 pub use ids::{
     AgentDownloadLinkId, AgentReleaseId, EnrollmentTokenId, GroupId, IpEntryId, MachineId,

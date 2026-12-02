@@ -52,14 +52,14 @@ use rmm_server_core::repo::terminal_recordings::{
 };
 use rmm_server_core::store::StoredFile;
 use rmm_server_core::{
-    AuditEvent, Database, GroupId, MachineId, MaintenanceWindowId, OrgRole, OrgScope, PackageId,
-    PackageVersionId, PageRequest, UpdateCampaignId,
+    AuditEvent, Database, GroupId, MachineId, MaintenanceWindowId, OrgFeatures, OrgRole, OrgScope,
+    PackageId, PackageVersionId, PageRequest, UpdateCampaignId,
 };
 use time::{Duration, OffsetDateTime};
 
 /// Tables couvertes par le test C3. Le méta-test exige que ce soit exactement les tables du schéma
 /// `rmm` qui portent `organization_id`.
-const C3_TABLES: [&str; 27] = [
+const C3_TABLES: [&str; 28] = [
     "agent_download_links",
     "agent_download_pages",
     "agent_update_campaigns",
@@ -81,6 +81,7 @@ const C3_TABLES: [&str; 27] = [
     "machines",
     "maintenance_windows",
     "org_ai_access",
+    "org_features",
     "org_terminal_recording",
     "package_versions",
     "packages",
@@ -898,6 +899,36 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
             .expect("réglage de B")
     );
     covered.insert("org_terminal_recording");
+
+    // --- org_features : les interrupteurs de B ne se lisent ni ne s'écrivent avec la portée de A.
+    let b_off = OrgFeatures {
+        remote_control: false,
+        files: false,
+        ..OrgFeatures::default()
+    };
+    db.set_org_features(&b, b_off)
+        .await
+        .expect("interrupteurs de B");
+    assert_eq!(
+        db.org_features(&a).await.expect("interrupteurs de A"),
+        OrgFeatures::default(),
+        "A lit les interrupteurs de B"
+    );
+    db.set_org_features(
+        &a,
+        OrgFeatures {
+            terminal: false,
+            ..OrgFeatures::default()
+        },
+    )
+    .await
+    .expect("interrupteurs de A");
+    assert_eq!(
+        db.org_features(&b).await.expect("interrupteurs de B"),
+        b_off,
+        "A a changé les interrupteurs de B"
+    );
+    covered.insert("org_features");
 
     // --- terminal_recordings, terminal_recording_chunks : l'enregistrement de B (et son contenu) ne
     // se lit, ne se liste, ne s'étend ni ne se clôt avec la portée de A.

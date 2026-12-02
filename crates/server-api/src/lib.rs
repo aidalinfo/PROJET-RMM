@@ -22,6 +22,7 @@ pub mod dto;
 pub mod dto_agent_updates;
 pub mod dto_ai_actions;
 pub mod dto_download_pages;
+pub mod dto_features;
 pub mod dto_files;
 pub mod dto_instance;
 pub mod dto_lot5;
@@ -78,8 +79,8 @@ impl Modify for BearerAuth {
 
 fn api_router() -> OpenApiRouter<ApiState> {
     use routes::{
-        agent_updates, ai_access, ai_actions, deployments, desktop, download_pages, files,
-        instance, maintenance, packages, scripts, software, terminal, terminal_recordings,
+        agent_updates, ai_access, ai_actions, deployments, desktop, download_pages, features,
+        files, instance, maintenance, packages, scripts, software, terminal, terminal_recordings,
         windows_updates,
     };
     use routes::{audit, enrollment, eventlogs, executions, groups, ip_allowlist, machines, me};
@@ -156,6 +157,8 @@ fn api_router() -> OpenApiRouter<ApiState> {
         ))
         // Accès des agents IA (serveur MCP, ADR 0018).
         .routes(routes!(ai_access::get_ai_access, ai_access::set_ai_access))
+        // Interrupteurs des fonctionnalités de l'organisation (ADR 0026).
+        .routes(routes!(features::get_features, features::set_features))
         // Actions des agents IA validées par un humain (ADR 0022).
         .routes(routes!(ai_actions::list_ai_actions))
         .routes(routes!(ai_actions::get_ai_action))

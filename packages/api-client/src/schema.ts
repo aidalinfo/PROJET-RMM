@@ -710,6 +710,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Interrupteurs des fonctionnalités de l'organisation (tous activés par défaut). */
+        get: operations["get_features"];
+        /**
+         * Active ou coupe les fonctionnalités de l'organisation (audité). Une fonctionnalité coupée est
+         *     refusée à tous les rôles dès la requête suivante, et ses sessions ouvertes sont fermées.
+         */
+        put: operations["set_features"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/file-transfers/{id}/viewer": {
         parameters: {
             query?: never;
@@ -1886,7 +1907,7 @@ export interface components {
          *     serveur décide seul.
          * @enum {string}
          */
-        CapabilityDto: "view_machines" | "manage_machines" | "run_commands" | "open_terminal" | "read_event_logs" | "read_security_log" | "remote_control" | "manage_packages" | "install_patches" | "transfer_files" | "manage_scripts" | "manage_enrollment" | "manage_ip_allowlist" | "view_audit" | "manage_members" | "manage_billing" | "manage_ai_access" | "manage_terminal_recording" | "manage_download_page";
+        CapabilityDto: "view_machines" | "manage_machines" | "run_commands" | "open_terminal" | "read_event_logs" | "read_security_log" | "remote_control" | "manage_packages" | "install_patches" | "transfer_files" | "manage_scripts" | "manage_enrollment" | "manage_ip_allowlist" | "view_audit" | "manage_members" | "manage_billing" | "manage_ai_access" | "manage_terminal_recording" | "manage_download_page" | "manage_features";
         /**
          * @description Consentement de l'utilisateur du poste avant une prise en main (S9).
          * @enum {string}
@@ -2924,6 +2945,25 @@ export interface components {
             /** Format: int32 */
             timeout_secs?: number | null;
             update_ids?: string[];
+        };
+        /**
+         * @description Interrupteurs de l'organisation, tous activés par défaut. Une fonctionnalité coupée est retirée
+         *     à tous les rôles, owner compris. Réponse de `GET /features` et de `PUT /features`, corps de
+         *     `PUT /features` (tous les champs exigés).
+         */
+        OrgFeaturesDto: {
+            /** @description Journaux d'événements, *Security* compris (`read_event_logs`, `read_security_log`). */
+            event_logs: boolean;
+            /** @description Transfert de fichiers (`transfer_files`). */
+            files: boolean;
+            /** @description Paquets et correctifs (`manage_packages`, `install_patches`). */
+            packages: boolean;
+            /** @description Prise en main du bureau, dépannage visuel des agents IA compris (`remote_control`). */
+            remote_control: boolean;
+            /** @description Commandes ponctuelles et bibliothèque de scripts (`run_commands`, `manage_scripts`). */
+            scripts: boolean;
+            /** @description Terminal interactif (`open_terminal`). */
+            terminal: boolean;
         };
         /** @description Machines d'une famille de système (`null` : pas encore annoncée par l'agent). */
         OsCountDto: {
@@ -5000,6 +5040,72 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_features: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgFeaturesDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_features: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgFeaturesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgFeaturesDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

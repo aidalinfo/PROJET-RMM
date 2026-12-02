@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// Paramètres › Politiques de sécurité : accès des agents IA (AiAccessCard, tout membre le voit),
-// enregistrement des sessions terminal (TerminalRecordingCard, ADR 0024), page publique de
-// téléchargement de l'agent Android (DownloadPageCard, ADR 0027) et liste
+// Paramètres › Politiques de sécurité : fonctionnalités de l'organisation (FeaturesCard, ADR 0026),
+// accès des agents IA (AiAccessCard, tout membre le voit), enregistrement des sessions terminal
+// (TerminalRecordingCard, ADR 0024), page publique de téléchargement de l'agent Android
+// (DownloadPageCard, ADR 0027) et liste
 // d'IP de l'organisation (CDC S14, §7.6, R11 ; écart E19 :
 // un éditeur de CIDR au lieu de l'interrupteur « Restreindre par adresse IP » de la maquette).
 //
@@ -251,6 +252,9 @@ const warnings = computed(() => {
 
 <template>
   <SettingsShell>
+    <!-- Fonctionnalités de l'organisation (ADR 0026) : lisibles par tout membre, modifiables par
+         owner/admin (FeaturesCard). -->
+    <FeaturesCard />
     <!-- Accès des agents IA : lisible par tout membre, modifiable par owner/admin (AiAccessCard). -->
     <AiAccessCard />
     <!-- Enregistrement du contenu des sessions terminal (ADR 0024) : lisible par tout membre, modifiable

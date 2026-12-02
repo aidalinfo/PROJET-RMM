@@ -21,6 +21,13 @@ describe('erreurs de l’API', () => {
     expect(parcError('fr', 'machine_disabled')).not.toBe(parcError('fr', 'machine_offline'))
   })
 
+  it('403 `feature_disabled` (fonctionnalité coupée pour l’organisation, ADR 0026) : message distinct d’un refus du rôle', () => {
+    expect(apiErrorKey({ code: 'feature_disabled', message: 'x' })).toBe('parc.errors.feature_disabled')
+    expect(parcError('fr', 'feature_disabled')).toContain('désactivée pour l’organisation')
+    expect(parcError('en', 'feature_disabled')).toContain('disabled for the organization')
+    expect(parcError('fr', 'feature_disabled')).not.toBe(parcError('fr', 'forbidden'))
+  })
+
   it('code inconnu ou exception réseau : message générique', () => {
     expect(apiErrorKey({ code: 'nouveau_code' })).toBe('parc.errors.generic')
     expect(apiErrorKey(new TypeError('fetch failed'))).toBe('parc.errors.generic')

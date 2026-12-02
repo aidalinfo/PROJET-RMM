@@ -30,6 +30,7 @@ use rmm_protocol::ids::AgentId;
 
 use crate::authz::{Capability, Decision, decide};
 use crate::error::{Error, Result};
+use crate::features::{OrgFeature, OrgFeatures};
 
 const MAX_EXTERNAL_ID_LEN: usize = 255;
 
@@ -213,6 +214,9 @@ pub struct OrgScope {
     role: Option<OrgRole>,
     source_ip: Option<IpAddr>,
     channel: Channel,
+    /// Interrupteurs de l'organisation (ADR 0026), lus en base par la couche API. Tout activé tant
+    /// qu'ils ne sont pas posés.
+    features: OrgFeatures,
 }
 
 impl OrgScope {
@@ -225,6 +229,7 @@ impl OrgScope {
             role: Some(role),
             source_ip: None,
             channel: Channel::Console,
+            features: OrgFeatures::default(),
         }
     }
 
@@ -238,6 +243,7 @@ impl OrgScope {
             role: None,
             source_ip: None,
             channel: Channel::Console,
+            features: OrgFeatures::default(),
         }
     }
 
@@ -251,6 +257,7 @@ impl OrgScope {
             role: None,
             source_ip: None,
             channel: Channel::Console,
+            features: OrgFeatures::default(),
         }
     }
 
@@ -258,6 +265,16 @@ impl OrgScope {
     pub fn with_source_ip(mut self, ip: IpAddr) -> Self {
         self.source_ip = Some(ip);
         self
+    }
+
+    /// Interrupteurs de l'organisation (ADR 0026), tels que lus en base pour cette requête.
+    pub fn with_features(mut self, features: OrgFeatures) -> Self {
+        self.features = features;
+        self
+    }
+
+    pub fn features(&self) -> &OrgFeatures {
+        &self.features
     }
 
     /// Canal de la requête ([`Channel::Console`] par défaut), recopié dans le journal d'audit.
@@ -286,13 +303,27 @@ impl OrgScope {
         self.source_ip
     }
 
-    /// L'acteur a-t-il cette capacité ? Utilisateur : [`decide`] ; système : oui ; agent : non (un
-    /// agent n'agit que sur sa propre machine, par des fonctions dédiées).
+    /// L'acteur a-t-il cette capacité ? Utilisateur : [`decide`] **et** l'interrupteur de
+    /// l'organisation ([`OrgFeatures::allows`]) ; système : oui ; agent : non (un agent n'agit que
+    /// sur sa propre machine, par des fonctions dédiées).
     pub fn can(&self, capability: Capability) -> bool {
         match (&self.actor, self.role) {
             (Actor::System(_), _) => true,
-            (Actor::User(_), Some(role)) => decide(role, capability) == Decision::Allow,
+            (Actor::User(_), Some(role)) => {
+                decide(role, capability) == Decision::Allow && self.features.allows(capability)
+            }
             (Actor::User(_), None) | (Actor::Agent(_), _) => false,
+        }
+    }
+
+    /// Fonctionnalité coupée par l'organisation qui retire cette capacité à l'utilisateur, alors
+    /// que son rôle la lui donne : la couche API le dit dans son refus (`feature_disabled`).
+    pub fn disabled_feature(&self, capability: Capability) -> Option<OrgFeature> {
+        match (&self.actor, self.role) {
+            (Actor::User(_), Some(role)) if decide(role, capability) == Decision::Allow => {
+                self.features.blocking(capability)
+            }
+            _ => None,
         }
     }
 
@@ -363,5 +394,40 @@ mod tests {
             viewer.require(Capability::RunCommands),
             Err(Error::Forbidden(Capability::RunCommands))
         ));
+    }
+
+    #[test]
+    fn un_interrupteur_coupe_retire_la_capacite_meme_a_l_owner_mais_pas_au_systeme() {
+        let org = OrgId::new("org").expect("org");
+        let off = OrgFeatures {
+            terminal: false,
+            ..OrgFeatures::default()
+        };
+        let owner = OrgScope::from_verified_claims(
+            org.clone(),
+            UserId::new("u").expect("user"),
+            OrgRole::Owner,
+        )
+        .with_features(off);
+        assert!(!owner.can(Capability::OpenTerminal));
+        assert_eq!(
+            owner.disabled_feature(Capability::OpenTerminal),
+            Some(OrgFeature::Terminal)
+        );
+        assert!(owner.can(Capability::RunCommands));
+        assert!(owner.can(Capability::ManageFeatures));
+        assert_eq!(owner.disabled_feature(Capability::RunCommands), None);
+
+        // Refus du rôle : ce n'est pas l'interrupteur qui refuse.
+        let viewer = OrgScope::from_verified_claims(
+            org.clone(),
+            UserId::new("v").expect("user"),
+            OrgRole::Viewer,
+        )
+        .with_features(off);
+        assert_eq!(viewer.disabled_feature(Capability::OpenTerminal), None);
+
+        let system = OrgScope::system_for(org, "test").with_features(off);
+        assert!(system.can(Capability::OpenTerminal));
     }
 }

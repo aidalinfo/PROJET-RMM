@@ -38,6 +38,7 @@ const AUDIT_ACTIONS = [
   'eventlog.export', 'eventlog.security.read', 'authz.denied', 'operator_ip.denied', 'channel.refused',
   'terminal.open', 'terminal.join', 'terminal.close', 'terminal.recording.read', 'terminal.recording.degraded', 'terminal_recording.update',
   'download_page.update', 'download_page.regenerate', 'download_page.unlock_failed',
+  'org_features.update',
 ]
 
 const dynamic = [

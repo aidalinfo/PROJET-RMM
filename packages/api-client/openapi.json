@@ -2464,6 +2464,86 @@
         }
       }
     },
+    "/features": {
+      "get": {
+        "tags": [
+          "fonctionnalités de l'organisation"
+        ],
+        "summary": "Interrupteurs des fonctionnalités de l'organisation (tous activés par défaut).",
+        "operationId": "get_features",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgFeaturesDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "fonctionnalités de l'organisation"
+        ],
+        "summary": "Active ou coupe les fonctionnalités de l'organisation (audité). Une fonctionnalité coupée est\nrefusée à tous les rôles dès la requête suivante, et ses sessions ouvertes sont fermées.",
+        "operationId": "set_features",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgFeaturesDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgFeaturesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/file-transfers/{id}/viewer": {
       "get": {
         "tags": [
@@ -7228,7 +7308,8 @@
           "manage_billing",
           "manage_ai_access",
           "manage_terminal_recording",
-          "manage_download_page"
+          "manage_download_page",
+          "manage_features"
         ]
       },
       "ConsentModeDto": {
@@ -10222,6 +10303,45 @@
             }
           }
         }
+      },
+      "OrgFeaturesDto": {
+        "type": "object",
+        "description": "Interrupteurs de l'organisation, tous activés par défaut. Une fonctionnalité coupée est retirée\nà tous les rôles, owner compris. Réponse de `GET /features` et de `PUT /features`, corps de\n`PUT /features` (tous les champs exigés).",
+        "required": [
+          "remote_control",
+          "terminal",
+          "scripts",
+          "files",
+          "packages",
+          "event_logs"
+        ],
+        "properties": {
+          "event_logs": {
+            "type": "boolean",
+            "description": "Journaux d'événements, *Security* compris (`read_event_logs`, `read_security_log`)."
+          },
+          "files": {
+            "type": "boolean",
+            "description": "Transfert de fichiers (`transfer_files`)."
+          },
+          "packages": {
+            "type": "boolean",
+            "description": "Paquets et correctifs (`manage_packages`, `install_patches`)."
+          },
+          "remote_control": {
+            "type": "boolean",
+            "description": "Prise en main du bureau, dépannage visuel des agents IA compris (`remote_control`)."
+          },
+          "scripts": {
+            "type": "boolean",
+            "description": "Commandes ponctuelles et bibliothèque de scripts (`run_commands`, `manage_scripts`)."
+          },
+          "terminal": {
+            "type": "boolean",
+            "description": "Terminal interactif (`open_terminal`)."
+          }
+        },
+        "additionalProperties": false
       },
       "OsCountDto": {
         "type": "object",

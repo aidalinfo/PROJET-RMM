@@ -831,6 +831,33 @@ impl Relay {
         sessions.len()
     }
 
+    /// Ferme les sessions de nature `kind` de l'organisation `org`, toutes machines confondues :
+    /// fonctionnalité coupée pour l'organisation (ADR 0026). Chaque jambe reçoit une fin propre
+    /// portant `reason`, et la fin de chaque session est journalisée. Rend le nombre de sessions
+    /// fermées.
+    pub fn close_org_sessions(&self, org: &OrgId, kind: ChannelKind, reason: &str) -> usize {
+        let sessions: Vec<Arc<Session>> = lock(&self.inner.sessions)
+            .values()
+            .filter(|session| {
+                session.org == *org && session.kind == kind && !session.closed.is_cancelled()
+            })
+            .cloned()
+            .collect();
+        for session in &sessions {
+            session.close(reason);
+        }
+        if !sessions.is_empty() {
+            tracing::info!(
+                org = org.as_str(),
+                ?kind,
+                count = sessions.len(),
+                reason,
+                "sessions de l'organisation fermées"
+            );
+        }
+        sessions.len()
+    }
+
     fn find(&self, org: &OrgId, session_id: SessionId) -> Result<Arc<Session>, RelayError> {
         let session = lock(&self.inner.sessions)
             .get(&session_id)

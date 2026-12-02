@@ -295,6 +295,8 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
     // Accès des agents IA (serveur MCP, ADR 0018) : lu par tous, changé par owner et admin.
     ("GET", "/ai-access", "/ai-access", Some(ViewMachines)),
     ("PUT", "/ai-access", "/ai-access", Some(ManageAiAccess)),
+    ("GET", "/features", "/features", Some(ViewMachines)),
+    ("PUT", "/features", "/features", Some(ManageFeatures)),
     // Enregistrement des terminaux (ADR 0024) : réglage lu par tous, changé par owner et admin ;
     // enregistrements lus avec le droit de lire l'audit.
     (
@@ -627,6 +629,14 @@ fn body_for(method: &str, template: &str) -> Option<Value> {
         ("PATCH", "/ip-allowlist/{id}") => Some(json!({ "label": "maj" })),
         ("PUT", "/ai-access") => Some(json!({ "enabled": false })),
         ("PUT", "/terminal-recording") => Some(json!({ "enabled": true })),
+        ("PUT", "/features") => Some(json!({
+            "remote_control": true,
+            "terminal": true,
+            "scripts": true,
+            "files": true,
+            "packages": true,
+            "event_logs": true,
+        })),
         ("POST", "/ai-actions/{id}/refuse") => Some(json!({ "note": "non" })),
         ("POST", "/packages") => Some(json!({ "name": unique })),
         ("PATCH", "/packages/{id}") => Some(json!({ "description": "maj" })),

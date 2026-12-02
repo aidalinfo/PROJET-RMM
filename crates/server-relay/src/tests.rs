@@ -2229,6 +2229,65 @@ async fn fermer_les_sessions_d_une_machine_coupe_terminal_bureau_et_fichiers_et_
     desktop_agent.ends().await;
 }
 
+/// Fonctionnalité coupée pour l'organisation (ADR 0026) : ses sessions de cette nature sont fermées
+/// sur toutes ses machines, avec le motif ; les autres natures et les autres organisations restent.
+#[tokio::test]
+async fn fermer_les_sessions_d_une_nature_dans_l_organisation_ne_touche_rien_d_autre() {
+    let fx = fixture();
+    let (terminal_id, mut terminal_agent, mut terminal_viewer) = fx.connected().await;
+    let (desktop_id, _grant, _desktop_agent) = fx.desktop_with_agent().await;
+    let other_machine: MachineId = "0e3c5a52-34f4-4f53-9c2e-3b9a2b5ad1c7"
+        .parse()
+        .expect("machine");
+    let other = fx
+        .relay
+        .open_session(&fx.scope, other_machine, fx.agent, terminal())
+        .await
+        .expect("terminal d'une autre machine");
+    let foreign_scope = technician(&org("org_b"), "usr_b");
+    let foreign = fx
+        .relay
+        .open_session(&foreign_scope, fx.machine, fx.agent, terminal())
+        .await
+        .expect("autre organisation");
+
+    let closed = fx.relay.close_org_sessions(
+        fx.scope.org_id(),
+        ChannelKind::Terminal,
+        "terminal désactivé pour l'organisation",
+    );
+    assert_eq!(closed, 2, "les deux terminaux de l'organisation");
+
+    for peer in [&mut terminal_viewer, &mut terminal_agent] {
+        let (code, reason) = peer.closed().await;
+        assert_eq!(code, close_code::NORMAL);
+        assert_eq!(reason, "terminal désactivé pour l'organisation");
+    }
+    let waited = tokio::time::timeout(STEP, async {
+        while fx.relay.status(fx.scope.org_id(), terminal_id).is_some()
+            || fx
+                .relay
+                .status(fx.scope.org_id(), other.session_id)
+                .is_some()
+        {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(waited.is_ok(), "terminaux de l'organisation retirés");
+    assert!(fx.relay.status(fx.scope.org_id(), desktop_id).is_some());
+    assert!(
+        fx.relay
+            .status(foreign_scope.org_id(), foreign.session_id)
+            .is_some()
+    );
+    let terminal_close = fx.audited("terminal.close").await;
+    assert_eq!(
+        terminal_close.details["reason"],
+        "terminal désactivé pour l'organisation"
+    );
+}
+
 /// ADR 0006 point 7 : l'acceptation d'un consentement redemandé en cours de session de bureau est
 /// journalisée (`desktop.consent`, au nom de l'agent qui rapporte la décision de l'utilisateur),
 /// comme l'annonce en mode `notify` ; la question (`asking`) ne l'est pas, et le contrôle parvient

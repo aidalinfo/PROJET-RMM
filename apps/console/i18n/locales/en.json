@@ -756,7 +756,8 @@
       "machine_offline": "The device is offline: nothing was queued.",
       "machine_disabled": "The device is disabled: no order is sent to it. Re-enable it first.",
       "agent_timeout": "The agent did not answer in time.",
-      "agent_disconnected": "The agent disconnected before answering."
+      "agent_disconnected": "The agent disconnected before answering.",
+      "feature_disabled": "This feature is disabled for the organization. An owner or an administrator can turn it back on in Settings › Policies."
     }
   },
   "devices": {
@@ -1348,6 +1349,9 @@
         "update": "Android download page changed",
         "regenerate": "Android download page link regenerated",
         "unlock_failed": "Wrong password on the Android download page"
+      },
+      "org_features": {
+        "update": "Organization features changed"
       }
     },
     "via": {
@@ -2712,6 +2716,42 @@
     "verified": "Recomputed by your browser on the displayed text: it matches.",
     "mismatch": "The announced fingerprint does not match the displayed text: do not approve, alert the administrator.",
     "hiddenChars": "The script contains invisible or control characters (shown as ⟦U+…⟧): they can hide what will actually run."
+  },
+  "features": {
+    "title": "Organization features",
+    "description": "Turn each feature on or off for the whole organization. A disabled feature is no longer offered to any member, owners included.",
+    "off": "Disabled: denied to every member; its ongoing sessions were closed.",
+    "details": "Turning a feature off immediately closes its open sessions (desktop, terminal, transfers) and hides its actions in the console. History (runs, recordings, audit log) stays available. Every change is logged.",
+    "readOnly": "Only an owner or an administrator of the organization can change these settings.",
+    "loadError": "Unable to read the organization's features.",
+    "enabledToast": "{feature}: enabled",
+    "disabledToast": "{feature}: disabled",
+    "items": {
+      "remote_control": {
+        "label": "Remote control",
+        "on": "Enabled: remote desktop, including visual troubleshooting by AI agents."
+      },
+      "terminal": {
+        "label": "Terminal",
+        "on": "Enabled: interactive shell on devices (PowerShell, cmd, shell)."
+      },
+      "scripts": {
+        "label": "Scripts and commands",
+        "on": "Enabled: one-off commands and the script library."
+      },
+      "files": {
+        "label": "Files",
+        "on": "Enabled: browsing and transferring files with devices."
+      },
+      "packages": {
+        "label": "Packages and patches",
+        "on": "Enabled: software deployment and update installation."
+      },
+      "event_logs": {
+        "label": "Event logs",
+        "on": "Enabled: reading device logs, including the Security log depending on role."
+      }
+    }
   },
   "terminalRecording": {
     "policy": {

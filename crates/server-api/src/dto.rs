@@ -121,6 +121,7 @@ pub enum CapabilityDto {
     ManageAiAccess,
     ManageTerminalRecording,
     ManageDownloadPage,
+    ManageFeatures,
 }
 
 impl From<Capability> for CapabilityDto {
@@ -145,6 +146,7 @@ impl From<Capability> for CapabilityDto {
             Capability::ManageAiAccess => Self::ManageAiAccess,
             Capability::ManageTerminalRecording => Self::ManageTerminalRecording,
             Capability::ManageDownloadPage => Self::ManageDownloadPage,
+            Capability::ManageFeatures => Self::ManageFeatures,
         }
     }
 }
@@ -1553,9 +1555,10 @@ mod tests {
                     .to_owned()
             })
             .collect();
-        assert_eq!(names.len(), 19);
+        assert_eq!(names.len(), 20);
         assert!(names.contains(&"read_security_log".to_owned()));
         assert!(names.contains(&"manage_download_page".to_owned()));
+        assert!(names.contains(&"manage_features".to_owned()));
         let mut unique = names.clone();
         unique.sort();
         unique.dedup();

@@ -11,6 +11,7 @@ pub(crate) mod download_pages;
 pub(crate) mod enrollment;
 pub(crate) mod eventlogs;
 pub(crate) mod executions;
+pub(crate) mod features;
 pub(crate) mod files;
 pub(crate) mod groups;
 pub(crate) mod instance;

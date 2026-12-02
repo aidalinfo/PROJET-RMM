@@ -41,7 +41,7 @@ use rmm_server_core::repo::maintenance::{NewMaintenanceWindow, WindowRule};
 use rmm_server_core::repo::packages::{NewPackage, NewPackageVersion, PackageKind};
 use rmm_server_core::repo::scripts::NewScript;
 use rmm_server_core::store::StoredFile;
-use rmm_server_core::{OrgScope, UpdateCampaignId};
+use rmm_server_core::{OrgFeatures, OrgScope, UpdateCampaignId};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
@@ -688,6 +688,47 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
             Some(json!({})),
         )
         .await;
+
+    // --- Interrupteurs des fonctionnalités (ADR 0026) : A ne lit ni ne change ceux de B.
+    let b_features = OrgFeatures {
+        remote_control: false,
+        ..OrgFeatures::default()
+    };
+    app.db
+        .set_org_features(&b.scope, b_features)
+        .await
+        .expect("interrupteurs de B");
+    let own = probe.hit(Method::GET, "/features", "/features", None).await;
+    own.expect(StatusCode::OK);
+    assert_eq!(
+        own.json()["remote_control"],
+        true,
+        "A lit les interrupteurs de B"
+    );
+    probe
+        .hit(
+            Method::PUT,
+            "/features",
+            "/features",
+            Some(json!({
+                "remote_control": true,
+                "terminal": true,
+                "scripts": true,
+                "files": true,
+                "packages": true,
+                "event_logs": true,
+            })),
+        )
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(
+        app.db
+            .org_features(&b.scope)
+            .await
+            .expect("interrupteurs de B"),
+        b_features,
+        "A a changé les interrupteurs de B"
+    );
 
     // --- Actions des agents IA : une demande de B ne se lit, ne se liste, ne se valide ni ne se
     // refuse depuis A.

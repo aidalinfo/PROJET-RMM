@@ -756,7 +756,8 @@
       "machine_offline": "La machine est hors ligne : rien n’a été mis en file d’attente.",
       "machine_disabled": "L’appareil est désactivé : aucun ordre ne lui est envoyé. Réactivez-le d’abord.",
       "agent_timeout": "L’agent n’a pas répondu dans le délai.",
-      "agent_disconnected": "L’agent s’est déconnecté avant de répondre."
+      "agent_disconnected": "L’agent s’est déconnecté avant de répondre.",
+      "feature_disabled": "Cette fonctionnalité est désactivée pour l’organisation. Un propriétaire ou un administrateur peut la réactiver dans Paramètres › Politiques."
     }
   },
   "devices": {
@@ -1348,6 +1349,9 @@
         "update": "Page de téléchargement Android modifiée",
         "regenerate": "Lien de la page de téléchargement Android régénéré",
         "unlock_failed": "Mot de passe faux sur la page de téléchargement Android"
+      },
+      "org_features": {
+        "update": "Fonctionnalités de l’organisation modifiées"
       }
     },
     "via": {
@@ -2712,6 +2716,42 @@
     "verified": "Recalculée par votre navigateur sur le texte affiché : conforme.",
     "mismatch": "L’empreinte annoncée ne correspond pas au texte affiché : ne validez pas, prévenez l’administrateur.",
     "hiddenChars": "Le script contient des caractères invisibles ou de contrôle (signalés par ⟦U+…⟧) : ils peuvent masquer ce qui sera réellement exécuté."
+  },
+  "features": {
+    "title": "Fonctionnalités de l’organisation",
+    "description": "Active ou coupe chaque fonctionnalité pour toute l’organisation. Une fonctionnalité coupée n’est plus proposée à aucun membre, propriétaire compris.",
+    "off": "Désactivée : refusée à tous les membres ; ses sessions en cours ont été fermées.",
+    "details": "Couper une fonctionnalité ferme aussitôt ses sessions ouvertes (bureau, terminal, transferts) et masque ses actions dans la console. Les historiques (exécutions, enregistrements, journal d’audit) restent consultables. Chaque modification est journalisée.",
+    "readOnly": "Seuls un propriétaire ou un administrateur de l’organisation peuvent modifier ces réglages.",
+    "loadError": "Impossible de lire les fonctionnalités de l’organisation.",
+    "enabledToast": "{feature} : activée",
+    "disabledToast": "{feature} : désactivée",
+    "items": {
+      "remote_control": {
+        "label": "Prise en main à distance",
+        "on": "Activée : bureau à distance, dépannage visuel des agents IA compris."
+      },
+      "terminal": {
+        "label": "Terminal",
+        "on": "Activé : shell interactif sur les appareils (PowerShell, cmd, shell)."
+      },
+      "scripts": {
+        "label": "Scripts et commandes",
+        "on": "Activés : commandes ponctuelles et bibliothèque de scripts."
+      },
+      "files": {
+        "label": "Fichiers",
+        "on": "Activés : navigation et transfert de fichiers avec les appareils."
+      },
+      "packages": {
+        "label": "Paquets et correctifs",
+        "on": "Activés : déploiement de logiciels et installation des mises à jour."
+      },
+      "event_logs": {
+        "label": "Journaux d’événements",
+        "on": "Activés : lecture des journaux des appareils, journal Security compris selon le rôle."
+      }
+    }
   },
   "terminalRecording": {
     "policy": {

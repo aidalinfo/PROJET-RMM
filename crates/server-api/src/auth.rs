@@ -7,9 +7,11 @@
 //!    sous-protocole offert `rmm.bearer.<jeton>` (seulement sur une demande `Upgrade: websocket`) ;
 //! 3. organisation active exigée (C1, 403 sinon) et rôle connu ;
 //! 4. [`OrgScope::from_verified_claims`], avec l'IP source (journalisée par l'audit) ;
-//! 5. liste d'IP de l'organisation (S14, 403 `ip_not_allowed`, refus audité) ;
-//! 6. capacité exigée par la route ([`Need`], 403 `forbidden`, refus audité) — **avant** la lecture
-//!    du corps, pour qu'un rôle refusé reçoive 403 quel que soit ce qu'il envoie ;
+//! 5. liste d'IP de l'organisation (S14, 403 `ip_not_allowed`, refus audité), puis interrupteurs des
+//!    fonctionnalités de l'organisation, posés sur la portée (ADR 0026) ;
+//! 6. capacité exigée par la route ([`Need`], 403 `forbidden`, ou 403 `feature_disabled` si le rôle
+//!    la donne mais que l'organisation a coupé la fonctionnalité ; refus audité) — **avant** la
+//!    lecture du corps, pour qu'un rôle refusé reçoive 403 quel que soit ce qu'il envoie ;
 //! 7. couche d'accès aux données, qui filtre par l'organisation de la portée (404 pour une ressource
 //!    d'une autre organisation, jamais 403).
 
@@ -46,20 +48,29 @@ pub struct Ctx {
 }
 
 impl Ctx {
-    /// Exige une capacité ; un refus est audité.
+    /// Exige une capacité ; un refus est audité. Refusée par un interrupteur de l'organisation, la
+    /// capacité donne `feature_disabled` (la console le dit autrement qu'un refus du rôle).
     pub async fn require(&self, state: &ApiState, capability: Capability) -> Result<(), ApiError> {
         if self.scope.can(capability) {
             return Ok(());
+        }
+        let feature = self.scope.disabled_feature(capability);
+        let mut details = json!({ "capability": crate::dto::CapabilityDto::from(capability) });
+        if let Some(feature) = feature {
+            details["feature"] = json!(feature.as_str());
         }
         audit_denial(
             state,
             &self.scope,
             AuditEvent::new("authz.denied")
                 .outcome(Outcome::Denied)
-                .details(json!({ "capability": crate::dto::CapabilityDto::from(capability) })),
+                .details(details),
         )
         .await;
-        Err(ApiError::forbidden())
+        Err(match feature {
+            Some(_) => ApiError::feature_disabled(),
+            None => ApiError::forbidden(),
+        })
     }
 
     /// Exige l'administration de l'instance (ressources hors organisation : versions d'agent
@@ -131,6 +142,7 @@ pub mod need {
         ManageAiAccess => Some(Capability::ManageAiAccess);
         ManageTerminalRecording => Some(Capability::ManageTerminalRecording);
         ManageDownloadPage => Some(Capability::ManageDownloadPage);
+        ManageFeatures => Some(Capability::ManageFeatures);
     }
 }
 
@@ -193,6 +205,16 @@ pub(crate) fn request_ip(
         .map_err(|_| ApiError::invalid("en-tête X-Forwarded-For illisible"))
 }
 
+/// Pose sur la portée les interrupteurs de son organisation, relus en base (ADR 0026). Partagée avec
+/// le serveur MCP.
+pub(crate) async fn with_org_features(
+    state: &ApiState,
+    scope: OrgScope,
+) -> Result<OrgScope, rmm_server_core::Error> {
+    let features = state.db().org_features(&scope).await?;
+    Ok(scope.with_features(features))
+}
+
 /// Portée d'un membre (étapes 3 et 4 de la chaîne), à partir de revendications **déjà vérifiées** :
 /// rôle connu (403 `unknown_role` sinon), identifiants valides. Partagée avec le serveur MCP.
 pub(crate) fn member_scope(
@@ -251,6 +273,7 @@ async fn authenticate(parts: &Parts, state: &ApiState) -> Result<Ctx, ApiError> 
             "adresse IP non autorisée pour cette organisation",
         ));
     }
+    let scope = with_org_features(state, scope).await?;
 
     Ok(Ctx {
         scope,

@@ -49,7 +49,9 @@ use uuid::Uuid;
 use super::McpCaller;
 use super::desktop::DESKTOP_TOOLS;
 use super::skills::{SkillCatalog, skill_uri};
-use crate::auth::{ApiPath, ApiQuery, Ctx, Need, Requirement, audit_denial, member_scope};
+use crate::auth::{
+    ApiPath, ApiQuery, Ctx, Need, Requirement, audit_denial, member_scope, with_org_features,
+};
 use crate::dto::{CapabilityDto, ExecContextDto, ShellDto, page_request};
 use crate::dto_ai_actions::{AiActionDto, AiActionStatusDto, scope_user};
 use crate::error::ApiError;
@@ -744,6 +746,7 @@ async fn member_ctx(
             None,
         ));
     }
+    let scope = with_org_features(state, scope).await?;
     Ok(Ctx {
         scope,
         role,
@@ -1136,6 +1139,7 @@ async fn orgs_list(state: &ApiState, caller: &McpCaller) -> Result<Value, ToolFa
             caller.ip,
         ) {
             Ok((scope, _)) => {
+                let scope = with_org_features(state, scope).await?;
                 let capabilities: Vec<CapabilityDto> = Capability::ALL
                     .into_iter()
                     .filter(|capability| scope.can(*capability))

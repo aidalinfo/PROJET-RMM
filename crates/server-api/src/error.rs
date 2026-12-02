@@ -67,6 +67,15 @@ impl ApiError {
         )
     }
 
+    /// Le rôle donne la capacité, mais l'organisation a coupé la fonctionnalité (ADR 0026).
+    pub fn feature_disabled() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            "feature_disabled",
+            "fonctionnalité désactivée pour cette organisation",
+        )
+    }
+
     pub fn not_found() -> Self {
         Self::new(StatusCode::NOT_FOUND, "not_found", "ressource introuvable")
     }
