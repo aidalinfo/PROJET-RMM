@@ -50,11 +50,22 @@
 	#   les écrans ouverts dans le navigateur de la personne (/login, /consent,
 	#   /api/auth/oauth2/authorize, /api/auth/oauth2/consent) et toute l'API /api/v1. La liste vient de
 	#   RMM_MCP_PUBLIC_PATHS, posée par le compose seulement quand le MCP est servi : MCP coupé, rien
-	#   n'échappe à la liste. `/.rmm-mcp-coupe` (ne correspond à rien) garde le matcher non vide.
+	#   n'échappe à la liste. `/.rmm-mcp-coupe` (ne correspond à rien) garde le matcher non vide ;
+	# - la page publique de téléchargement de l'agent Android (ADR 0027, décision du commanditaire du
+	#   2026-12-02), ouverte depuis un téléphone sur réseau mobile : la page /d/<identifiant>, ses deux
+	#   appels à l'API (/api/v1/download-pages/<identifiant>[/link]), le lien de 10 minutes
+	#   (/api/v1/agent-downloads/rmm_apk_…) et les fichiers qu'elle charge (/_nuxt, /fonts, /favicon.svg,
+	#   icônes /api/_nuxt_icon). Formes exactes (identifiant de 32 caractères base64url, jeton de 43) ;
+	#   /api/v1/download-page et /download-page/regenerate (membres) restent filtrés. Même liste dans
+	#   apps/console/server/lib/download-page-exemptions.ts.
+	# Les matchers de chemin de Caddy testent le chemin décodé et nettoyé (`//`, `..`) : `/_nuxt/../login`
+	# n'est pas exempté (test-proxy.sh).
 	@denied {
 		not remote_ip {$RMM_PROXY_ALLOWED_IPS}
 		not path /api/auth/stripe/webhook
 		not path /.rmm-mcp-coupe {$RMM_MCP_PUBLIC_PATHS}
+		not path /favicon.svg /_nuxt/* /fonts/* /api/_nuxt_icon/*
+		not path_regexp ^/(d/[A-Za-z0-9_-]{32}|api/v1/download-pages/[A-Za-z0-9_-]{32}(/link)?|api/v1/agent-downloads/rmm_apk_[A-Za-z0-9_-]{43})$
 	}
 	handle @denied {
 		respond "Forbidden" 403

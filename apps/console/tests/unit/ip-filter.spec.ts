@@ -30,6 +30,7 @@ import { createMemoryAuditSink } from '../../server/lib/audit'
 import { createRmmAuditSink, createRmmOrgIpAllowlist } from '../../server/lib/rmm-schema'
 import { CLIENT_IP_HEADER, createIpFilterHandler, isExemptPath } from '../../server/lib/ip-filter-handler'
 import { MCP_IP_EXEMPT_PATHS, MCP_IP_EXEMPT_PREFIXES } from '../../server/lib/mcp-oauth'
+import { DOWNLOAD_PAGE_IP_EXEMPT_PATHS, DOWNLOAD_PAGE_IP_EXEMPT_PATTERNS, DOWNLOAD_PAGE_IP_EXEMPT_PREFIXES } from '../../server/lib/download-page-exemptions'
 
 const cidrs = (...v: string[]) => v.map(parseCidr)
 
@@ -223,7 +224,7 @@ describe('middleware HTTP (h3)', () => {
 
   const rejected: { clientIp: string | null; path: string; reason: string }[] = []
 
-  async function start(env: Record<string, string>, orgAllowlist?: OrgIpAllowlist, exemptPaths?: ReadonlySet<string>, exemptPrefixes?: readonly string[]) {
+  async function start(env: Record<string, string>, orgAllowlist?: OrgIpAllowlist, exemptPaths?: ReadonlySet<string>, exemptPrefixes?: readonly string[], exemptPatterns?: readonly RegExp[]) {
     rejected.length = 0
     const app = createApp()
     app.use(
@@ -233,6 +234,7 @@ describe('middleware HTTP (h3)', () => {
         activeOrganization: async () => 'org-a',
         exemptPaths,
         exemptPrefixes,
+        exemptPatterns,
         onReject: (info) => rejected.push(info),
       }),
     )
@@ -319,6 +321,76 @@ describe('middleware HTTP (h3)', () => {
       '/.well-known/other',
     ]
     for (const path of filtered) expect((await get(port, {}, path)).status, path).toBe(403)
+  })
+
+  it('page de téléchargement Android (ADR 0027) : page, appels publics, lien et fichiers hors listes ; le reste filtré', async () => {
+    // Liste de l'instance ET liste de l'organisation active, toutes deux fermées à 127.0.0.1.
+    const port = await start(
+      { RMM_CONSOLE_ALLOWED_CIDRS: '10.0.0.0/8' },
+      { enabled: true, allowedCidrs: async () => ['192.0.2.0/24'] },
+      new Set(['/api/auth/stripe/webhook', ...DOWNLOAD_PAGE_IP_EXEMPT_PATHS]),
+      DOWNLOAD_PAGE_IP_EXEMPT_PREFIXES,
+      DOWNLOAD_PAGE_IP_EXEMPT_PATTERNS,
+    )
+    const slug = 'AbCdEfGhIjKlMnOpQrStUvWxYz012-_9'
+    const token = `rmm_apk_${'a'.repeat(40)}-_Z`
+    const open = [
+      `/d/${slug}`,
+      `/d/${slug}?lang=en`,
+      `/api/v1/download-pages/${slug}`,
+      `/api/v1/download-pages/${slug}/link`,
+      `/api/v1/agent-downloads/${token}`,
+      '/_nuxt/entry.Bx1.js',
+      '/_nuxt/builds/latest.json?1764633600000',
+      '/_nuxt/builds/meta/6fa1fe32-4ce9-4933-8c08-87131a009075.json',
+      '/fonts/Geist-400.woff2',
+      '/favicon.svg',
+      '/api/_nuxt_icon/material-symbols.json?icons=download',
+    ]
+    for (const path of open) expect((await get(port, {}, path)).status, path).toBe(200)
+    const filtered = [
+      '/login',
+      '/',
+      '/api/auth/get-session',
+      '/api/v1/machines',
+      '/api/v1/download-page',
+      '/api/v1/download-page/regenerate',
+      '/api/v1/download-pages',
+      `/api/v1/download-pages/${slug}/x`,
+      `/api/v1/download-pages/${slug}/link/x`,
+      `/api/v1/download-pages/${slug.slice(1)}`,
+      `/api/v1/download-pages/${slug}A`,
+      `/api/v1/agent-downloads/${token.slice(1)}`,
+      `/api/v1/agent-downloads/rmm_pkg_${'a'.repeat(43)}`,
+      `/d/${slug}/x`,
+      `/d/${slug.slice(1)}`,
+      `/D/${slug}`,
+      '/d/',
+      // Contournements : décodage, `//`, `..` (chemin normalisé avant le test). `/%64/<identifiant>`
+      // n'en est pas un : h3 décode les caractères non réservés avant le filtre, et la requête désigne
+      // la même page exemptée (vérifié plus bas) ; `isExemptPath` seul le refuse (test suivant).
+      `//d/${slug}`,
+      `/d/${slug}/../../api/console/members`,
+      `/d/${slug}/%2e%2e/%2e%2e/login`,
+      `/api/v1/download-pages/${slug}/../../machines`,
+      '/_nuxt/../api/console/members',
+      '/_nuxt/%2e%2e/login',
+      '/fonts/..%2flogin',
+      '/_nuxtx/a.js',
+      '/favicon.svg/x',
+    ]
+    for (const path of filtered) expect((await get(port, {}, path)).status, path).toBe(403)
+    expect((await get(port, {}, `/%64/${slug}`)).status).toBe(200)
+    expect((await get(port, {}, '/%64/../login')).status).toBe(403)
+  })
+
+  it('isExemptPath : motifs ancrés sur un chemin déjà normal', () => {
+    const patterns = [/^\/d\/[a-z]{3}$/]
+    expect(isExemptPath('/d/abc?x=1', undefined, undefined, patterns)).toBe(true)
+    expect(isExemptPath('/d/abcd', undefined, undefined, patterns)).toBe(false)
+    expect(isExemptPath('//d/abc', undefined, undefined, patterns)).toBe(false)
+    expect(isExemptPath('/%64/abc', undefined, undefined, patterns)).toBe(false)
+    expect(isExemptPath('/d/x/../abc', undefined, undefined, patterns)).toBe(false)
   })
 
   it('isExemptPath : chemin exact, ou préfixe sur un chemin déjà normal', () => {

@@ -33,14 +33,19 @@ export interface IpFilterHandlerOptions {
    * chemin déjà normal (`raw === normalized`) : `<préfixe>/../../api/…` reste filtré.
    */
   exemptPrefixes?: readonly string[]
+  /**
+   * Motifs exemptés (expressions ancrées) : chemins à segment variable, comme la page publique de
+   * téléchargement `/d/<identifiant>`. Même règle que les préfixes : chemin déjà normal seulement.
+   */
+  exemptPatterns?: readonly RegExp[]
 }
 
 /** Le chemin brut de la requête est-il exempté de toute liste d'IP ? */
-export function isExemptPath(rawPath: string, exact: ReadonlySet<string> | undefined, prefixes: readonly string[] | undefined): boolean {
+export function isExemptPath(rawPath: string, exact: ReadonlySet<string> | undefined, prefixes: readonly string[] | undefined, patterns?: readonly RegExp[]): boolean {
   const raw = rawPath.split('?')[0] ?? ''
   if (exact?.has(raw)) return true
-  if (!prefixes?.length || normalizeRequestPath(rawPath) !== raw) return false
-  return prefixes.some((p) => raw === p || raw.startsWith(`${p}/`))
+  if ((!prefixes?.length && !patterns?.length) || normalizeRequestPath(rawPath) !== raw) return false
+  return (prefixes ?? []).some((p) => raw === p || raw.startsWith(`${p}/`)) || (patterns ?? []).some((re) => re.test(raw))
 }
 
 function forbidden() {
@@ -64,7 +69,7 @@ export function createIpFilterHandler(options: IpFilterHandlerOptions) {
 
     req.headers[CLIENT_IP_HEADER] = clientIp ? clientIp.toString() : ''
 
-    if (isExemptPath(event.path, options.exemptPaths, options.exemptPrefixes)) return
+    if (isExemptPath(event.path, options.exemptPaths, options.exemptPrefixes, options.exemptPatterns)) return
 
     const global = decide(clientIp, options.config.allowed)
     if (!global.allowed) {

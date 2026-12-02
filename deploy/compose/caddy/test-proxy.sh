@@ -14,6 +14,8 @@
 #      appelés par les serveurs des clients MCP (chemins exacts ou préfixes .well-known) échappent à la
 #      liste de la console ; /login, /consent, authorize, consent et /api/v1 restent filtrés (ADR 0018) ;
 #      MCP coupé (RMM_MCP_PUBLIC_PATHS vide), aucun de ces chemins n'échappe à la liste ;
+#      la page publique de téléchargement Android (ADR 0027) échappe aussi à la liste, à ses formes
+#      exactes près : /login, /api/v1/machines, /api/v1/download-page et les contournements restent 403 ;
 #   6. le journal d'accès ne contient ni le jeton (`Sec-WebSocket-Protocol: rmm.bearer.<jwt>`,
 #      `Authorization`), ni le cookie de session, ni les jetons portés par l'URI (réinitialisation,
 #      vérification d'adresse, invitation) ou par `Referer`, mais journalise bien la requête.
@@ -168,6 +170,40 @@ for path in /login /consent /api/auth/oauth2/authorize /api/auth/oauth2/consent 
 done
 echo "5 bis. hors liste : /mcp (écouteur opérateur) et les points OAuth des clients MCP passent ;"
 echo "       /login, /consent, authorize, consent et /api/v1 restent refusés"
+download_page_open() {
+  # Page publique de téléchargement Android (ADR 0027) : page, appels publics (écouteur opérateur),
+  # lien de 10 minutes et fichiers de l'interface atteignent leur service hors liste.
+  for path in "/d/$SLUG" /favicon.svg /_nuxt/entry.js /_nuxt/builds/latest.json /fonts/Geist-400.woff2 \
+    /api/_nuxt_icon/material-symbols.json; do
+    body=$(get "$path")
+    case "$body" in "console xff=127.0.0.1 path=$path 200") ;; *) fail "$path hors liste : « $body »" ;; esac
+  done
+  for path in "/api/v1/download-pages/$SLUG" "/api/v1/download-pages/$SLUG/link" "/api/v1/agent-downloads/$APK"; do
+    body=$(get "$path")
+    case "$body" in "operateur xff=127.0.0.1 path=$path 200") ;; *) fail "$path hors liste : « $body »" ;; esac
+  done
+  code=$(curl -sk --resolve console.rmm.localhost:443:127.0.0.1 -o /dev/null -w '%{http_code}' -X POST \
+    "https://console.rmm.localhost/api/v1/download-pages/$SLUG/link")
+  [ "$code" = 200 ] || fail "POST /api/v1/download-pages/<identifiant>/link hors liste : code $code"
+  # Voisins et contournements (`..`, `//`, encodage) : refusés. `--path-as-is` : curl envoie `..` tel quel.
+  for path in /login / /api/v1/machines /api/v1/download-page /api/v1/download-page/regenerate \
+    /api/v1/download-pages "/api/v1/download-pages/$SLUG/x" "/api/v1/download-pages/${SLUG}A" \
+    "/api/v1/download-pages/x$SLUG" "/api/v1/agent-downloads/x$APK" "/api/v1/agent-downloads/rmm_pkg_$TAIL" \
+    "/d/$SLUG/x" "/D/$SLUG" "/d/x$SLUG" /d/ /api/auth/get-session /favicon.svgx /_nuxtx/a.js \
+    "/d/$SLUG/../../login" "/d/$SLUG/..%2F..%2Fapi%2Fv1%2Fmachines" "/api/v1/download-pages/$SLUG/../../machines" \
+    /_nuxt/../api/v1/machines /_nuxt/..%2Flogin /fonts/%2e%2e/api/v1/machines "//_nuxt/../login" \
+    "/api/v1/agent-downloads/$APK/../../machines"; do
+    code=$(curl -sk --path-as-is --resolve console.rmm.localhost:443:127.0.0.1 -o /dev/null -w '%{http_code}' \
+      "https://console.rmm.localhost$path")
+    [ "$code" = 403 ] || fail "hors liste, $path : code $code au lieu de 403 (exemption de la page de téléchargement trop large)"
+  done
+}
+TAIL=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-_Z
+SLUG=AbCdEfGhIjKlMnOpQrStUvWxYz012-_9
+APK=rmm_apk_$TAIL
+download_page_open
+echo "5 quater. hors liste : la page de téléchargement Android (/d/<identifiant>, ses appels, le lien"
+echo "          rmm_apk_… et les fichiers de l'interface) passe ; voisins et contournements refusés"
 stop_proxy
 
 # --- MCP coupé : aucune exemption MCP/OAuth ---------------------------------------------------------
@@ -180,7 +216,9 @@ for path in /mcp /.well-known/oauth-protected-resource/mcp /.well-known/oauth-au
 done
 body=$(get /api/auth/stripe/webhook)
 case "$body" in "console xff=127.0.0.1 path=/api/auth/stripe/webhook 200") ;; *) fail "webhook Stripe, MCP coupé : « $body »" ;; esac
-echo "5 ter. MCP coupé : /mcp et les points OAuth des clients MCP sont refusés hors liste"
+download_page_open
+echo "5 ter. MCP coupé : /mcp et les points OAuth des clients MCP sont refusés hors liste ; la page de"
+echo "       téléchargement Android reste ouverte"
 stop_proxy
 
 echo "Caddyfile : comportement OK"

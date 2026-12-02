@@ -1,7 +1,7 @@
 # ADR 0027 — Page publique de téléchargement de l'agent Android, une par organisation
 
-- **Statut :** acceptée ; publication de l'APK en production décidée le 2 décembre 2026 (point 1 des
-  « Points à trancher ») ; la liste d'IP de l'instance (point 2) reste à trancher
+- **Statut :** acceptée ; les deux « Points à trancher » l'ont été le 2 décembre 2026 : publication de
+  l'APK en production (point 1) et exemption de la page de la liste d'IP de l'instance (point 2)
 - **Date :** 2 décembre 2026
 - **Tâche Sève :** `t_mx5rnp1w2x9o` (ouverte par la tâche `t_mx3esc796wtd`, ADR 0020)
 - **Points du CDC :** §7.5 et C3 (cloisonnement), S8 (audit), S10 (droits), S11 (aucun secret en ligne
@@ -151,6 +151,29 @@ débogage ne pourrait jamais être mis à jour par un APK de production (ADR 002
    de l'application `/_nuxt/…` dont la page a besoin) est une décision de posture, de même nature que
    l'exemption du serveur MCP (ADR 0018), à prendre par le commanditaire. Sans liste d'instance (cas par
    défaut), la page fonctionne.
+   **Tranché le 2 décembre 2026 : « Exempter la page ».** Constat en production (0.5.0) : la page
+   marchait depuis une adresse autorisée (VPN), un téléphone hors VPN recevait « Forbidden ». Sont
+   désormais hors liste d'IP de l'instance **et** de celle de l'organisation, à leurs formes exactes
+   seulement (tâche Sève `t_mx621vnrb8cr`) :
+   - la page `/d/<identifiant>` (identifiant de 32 caractères base64url) ;
+   - `GET /api/v1/download-pages/<identifiant>` et `POST /api/v1/download-pages/<identifiant>/link` ;
+   - le lien `/api/v1/agent-downloads/rmm_apk_<43 caractères>` (y compris celui que crée un technicien
+     depuis la console, ADR 0020 : il s'ouvre lui aussi depuis un réseau mobile) ;
+   - les fichiers que charge la page, relevés sur le build de production et non supposés : `/_nuxt/…`
+     (dont `builds/latest.json` et `builds/meta/…`), `/fonts/…`, `/favicon.svg` et les icônes servies
+     par Nitro (`/api/_nuxt_icon/…`). La console est une SPA : pas de `_payload.json`, messages i18n
+     dans le bundle. La garde de navigation n'appelle plus `/api/auth/get-session` sur `/d/…`.
+
+   Restent filtrés : `/api/v1/download-page` et `/api/v1/download-page/regenerate` (réservés aux
+   membres), `/api/auth/get-session`, `/login` et tout le reste. Le chemin est normalisé avant le test
+   (décodage, `//`, `..`) : la console n'exempte qu'un chemin déjà normal, Caddy teste le chemin nettoyé.
+   Même liste aux deux endroits : `apps/console/server/lib/download-page-exemptions.ts` (filtre de la
+   console) et `@denied` du Caddyfile, vérifiés par `tests/unit/ip-filter.spec.ts`,
+   `tests/unit/download-page-exemptions.spec.ts` et `deploy/compose/caddy/test-proxy.sh`. Une entrée
+   d'un autre type (Traefik du cluster de production) doit recevoir la même exemption
+   (`installation.md` § 11). Ce qui reste exposé : l'APK courant (public de toute façon), derrière un
+   identifiant de 192 bits, un mot de passe facultatif aux essais limités et un lien de 10 minutes ;
+   le code de l'interface (`/_nuxt`), qui ne contient aucune donnée.
 
 ## Conséquences
 

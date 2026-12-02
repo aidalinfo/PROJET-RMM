@@ -6,6 +6,10 @@ import { authClient } from '~/utils/auth-client'
 const PUBLIC_PREFIXES = ['/login', '/forgot-password', '/reset-password', '/invitation/', '/d/']
 
 export default defineNuxtRouteMiddleware(async (to) => {
+  // Page de téléchargement : ouverte depuis un téléphone hors de la liste d'IP de l'instance, dont elle est
+  // exemptée (server/lib/download-page-exemptions.ts) ; la session n'y sert à rien et `get-session`, filtré,
+  // y répondrait 403.
+  if (to.path.startsWith('/d/')) return
   const isPublic = PUBLIC_PREFIXES.some((p) => to.path === p || to.path.startsWith(p.endsWith('/') ? p : `${p}/`))
   const { data } = await authClient.getSession()
   if (!data && !isPublic) {

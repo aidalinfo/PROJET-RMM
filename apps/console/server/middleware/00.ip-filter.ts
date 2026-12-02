@@ -3,6 +3,7 @@
 // de l'instance, vide = non restreint). Une plage invalide empêche le démarrage (échec fermé).
 import { getRequestHeaders } from 'h3'
 
+import { DOWNLOAD_PAGE_IP_EXEMPT_PATHS, DOWNLOAD_PAGE_IP_EXEMPT_PATTERNS, DOWNLOAD_PAGE_IP_EXEMPT_PREFIXES } from '../lib/download-page-exemptions'
 import { createIpFilterHandler } from '../lib/ip-filter-handler'
 import { loadIpFilterConfig, organizationCheckApplies, type OrgIpAllowlist } from '../lib/ip-filter'
 import { mcpIpExemptions } from '../lib/mcp-oauth'
@@ -26,13 +27,18 @@ function lazyOrgAllowlist(): OrgIpAllowlist {
 // révocation, JWKS — sont hors listes d'IP, de l'instance comme de l'organisation. Connexion,
 // consentement et `authorize` restent filtrés. Liste dans `mcp-oauth.ts`, même exemption dans le Caddyfile ;
 // seulement quand le MCP est servi (`RMM_MCP_RESOURCE`, comme `RMM_MCP_PUBLIC_PATHS` pour Caddy).
+//
+// Page publique de téléchargement de l'agent Android (ADR 0027, décision du commanditaire du
+// 2026-12-02) : la page `/d/<identifiant>`, ses appels publics et ses fichiers statiques, hors listes de
+// l'instance et de l'organisation. Liste dans `download-page-exemptions.ts`, même exemption dans le Caddyfile.
 const MCP = mcpIpExemptions()
-const EXEMPT_PATHS = new Set(['/api/auth/stripe/webhook', ...MCP.paths])
+const EXEMPT_PATHS = new Set(['/api/auth/stripe/webhook', ...MCP.paths, ...DOWNLOAD_PAGE_IP_EXEMPT_PATHS])
 
 export default createIpFilterHandler({
   config: loadIpFilterConfig(),
   exemptPaths: EXEMPT_PATHS,
-  exemptPrefixes: MCP.prefixes,
+  exemptPrefixes: [...MCP.prefixes, ...DOWNLOAD_PAGE_IP_EXEMPT_PREFIXES],
+  exemptPatterns: DOWNLOAD_PAGE_IP_EXEMPT_PATTERNS,
   // Listes par organisation : table `rmm.ip_allowlist_entries` des services Rust, lue dès qu'elle existe.
   orgAllowlist: lazyOrgAllowlist(),
   activeOrganization: async (event) => {
