@@ -8,30 +8,10 @@ allowBuilds:
   esbuild: true
   vue-demi: true
 
-# Exceptions de l'audit npm (CDC S12, docs/exploitation/audit-dependances.md § 3). Justifiées et datées.
-auditConfig:
-  ignoreGhsas:
-    # 2026-12-02 — `tar` 7.5.23, 17 avis high (extraction : liens symboliques, chemins, UnpackSync).
-    # Chaîne : nuxt / @nuxt/ui > nitropack > @vercel/nft > @mapbox/node-pre-gyp > tar. C'est de
-    # l'outillage de construction : l'image de la console ne copie que `.output`, où `tar` est absent
-    # (`nuxt build` puis recherche dans .output, job Sève j_mx5rlb8edl0e). Aucune 7.x corrigée ; la 8.0.0
-    # date du 2026-11-28 (moins de deux semaines) et node-pre-gyp 2.0.3 déclare `tar ^7.4.0`.
-    # À lever dès que `tar` change dans pnpm-lock.yaml : passer en 8.x à partir du 2026-12-12 si
-    # node-pre-gyp et @vercel/nft la suivent, sinon par `overrides` après essai de `nuxt build`.
-    - GHSA-25mm-r35j-6hgm
-    - GHSA-3wwj-8j6r-q339
-    - GHSA-4pf9-5fpx-xmr6
-    - GHSA-6wwr-g865-f46r
-    - GHSA-72fp-85cc-g945
-    - GHSA-7c32-79xj-j3jp
-    - GHSA-98v3-7xjr-fg83
-    - GHSA-ffhw-4r4q-5cwv
-    - GHSA-gvrf-jx37-rjv5
-    - GHSA-hqgx-p3r3-2cfg
-    - GHSA-jmj2-9c5q-vw73
-    - GHSA-mhqm-9wj8-w7r4
-    - GHSA-mpg7-vg3p-wc3m
-    - GHSA-ph3c-p786-j4rp
-    - GHSA-qv2w-fc3h-pm27
-    - GHSA-rgjp-p5j7-w36x
-    - GHSA-wpwg-r92p-fjjh
+# Versions imposées aux dépendances transitives (docs/exploitation/audit-dependances.md § 2).
+overrides:
+  # tar < 8.0.2 : 18 avis du 2026-12-01/02 (GHSA-7c32-79xj-j3jp et voisins), dont 17 sans correctif en 7.x.
+  # Seul consommateur : @mapbox/node-pre-gyp 2.0.3 (déclare ^7.4.0), via @vercel/nft de nitropack. tar 8
+  # garde l'entrée CommonJS et `extract`/`create` ; node-pre-gyp ne charge tar que dans ses commandes
+  # install/package, que @vercel/nft n'appelle pas. À retirer quand node-pre-gyp déclarera tar ^8.
+  tar: ^8.0.2
