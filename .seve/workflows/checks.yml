@@ -199,6 +199,8 @@ jobs:
         run: pnpm --filter @rmm/api-client test
       - name: Tests · user-docs
         run: pnpm --filter @rmm/user-docs test
+      - name: Tests · landing
+        run: pnpm --filter @rmm/landing test
 
   # Console : Better Auth réel sur PostgreSQL (connexion, organisations, droits, jeton, audit, C3 de la
   # console). Job à part, à services ; lit les migrations de crates/server-core (schéma `rmm`).

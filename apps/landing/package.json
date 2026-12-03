@@ -1,0 +1,11 @@
+{
+  "name": "@rmm/landing",
+  "version": "0.9.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "node serve.mjs",
+    "test": "node --test"
+  }
+}
