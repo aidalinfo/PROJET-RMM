@@ -27,8 +27,11 @@ Plateforme libre d'administration et de prise en main à distance du parc.
 
 ## État
 
-Le cahier des charges est en **version 0.3, brouillon pour relecture**. Le monorepo est amorcé
-(espace pnpm + espace Cargo, CI Sève : `.seve/`) ; les conventions de travail sont dans `CLAUDE.md`.
+Le produit est en développement actif (versions `0.x`, voir
+[`docs/exploitation/release.md`](docs/exploitation/release.md)). Les conventions de travail sont dans
+`CLAUDE.md`.
+
+- [`docs/exploitation/installation.md`](docs/exploitation/installation.md) — installer une instance
 
 - [`docs/CDC.md`](docs/CDC.md) — cahier des charges complet
 - [`docs/CDC.pdf`](docs/CDC.pdf) — même contenu
@@ -36,6 +39,18 @@ Le cahier des charges est en **version 0.3, brouillon pour relecture**. Le monor
 - [`docs/console/mcp.md`](docs/console/mcp.md) — brancher un agent IA (Claude, ChatGPT) sur le parc, en
   lecture seule, par le serveur MCP (ADR 0018)
 
-Avant tout engagement, voir la **section 15 du CDC** : 30 points à confirmer, dont 3 bloquants
-pour le jalon 0 (`EvtQuery` dans le crate `windows`, forme du jeton Better Auth, maturité de
-`xcap` pour la capture vidéo continue).
+## Contribuer
+
+Les contributions sont les bienvenues : lisez [`CONTRIBUTING.md`](CONTRIBUTING.md) et le
+[code de conduite](CODE_OF_CONDUCT.md). Une vulnérabilité se signale en privé, jamais dans une issue
+publique : voir [`SECURITY.md`](SECURITY.md).
+
+## Licence
+
+Copyright (C) 2026 Aidalinfo / Pulse myIT.
+
+Ce programme est un logiciel libre : vous pouvez le redistribuer et le modifier selon les termes de la
+[GNU Affero General Public License version 3](LICENSE). Quiconque le met à disposition comme service
+en réseau doit en fournir le code source correspondant, modifications comprises, à ses utilisateurs.
+Les ressources tierces et les implémentations de référence étudiées sont listées dans
+[`NOTICE`](NOTICE).
