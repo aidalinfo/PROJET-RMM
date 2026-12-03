@@ -30,7 +30,10 @@ const h = await vi.hoisted(async () => {
     capabilities: ref<string[]>(['view_machines', 'run_commands']),
     meStatus: ref('success'),
     org: ref<string | null>('org00000000000000000000000000001'),
-    user: ref<{ id: string; email: string } | null>({ id: 'user0000000000000000000000000001', email: 'claire@exemple.fr' }),
+    user: ref<{ id: string; email: string; twoFactorEnabled?: boolean } | null>({ id: 'user0000000000000000000000000001', email: 'claire@exemple.fr' }),
+    /** Codes TOTP reçus par `twoFactor.verifyTotp`, et sa réponse. */
+    totpCodes: [] as string[],
+    totpResult: { data: { token: 't' }, error: null } as { data: unknown; error: { code?: string; status?: number } | null },
     orgs: [] as { id: string; name: string }[],
     /** Organisation active de la session côté serveur (lue avant que la coque ne la connaisse). */
     sessionOrg: 'org00000000000000000000000000001' as string | null,
@@ -63,6 +66,12 @@ vi.mock('~/utils/auth-client', () => ({
       return { data: { success: true }, error: null }
     },
     organization: { list: async () => ({ data: h.orgs, error: null }) },
+    twoFactor: {
+      verifyTotp: async ({ code }: { code: string }) => {
+        h.totpCodes.push(code)
+        return h.totpResult
+      },
+    },
   },
 }))
 
@@ -139,6 +148,8 @@ beforeEach(async () => {
   h.events.length = 0
   h.navigations.length = 0
   h.signOuts = 0
+  h.totpCodes.length = 0
+  h.totpResult = { data: { token: 't' }, error: null }
   await resetApp()
 })
 afterEach(async () => {
@@ -260,7 +271,7 @@ describe('écran de validation', () => {
     expect(w.find('[data-test="approve"]').exists()).toBe(false)
   })
 
-  it('connexion trop ancienne (reauth_required) : « Se reconnecter pour valider » → déconnexion, connexion, retour ici', async () => {
+  it('connexion trop ancienne (reauth_required), sans double authentification : « Se reconnecter pour valider » → déconnexion, connexion, retour ici', async () => {
     const fake = api(action(), { 'POST /ai-actions/{id}/approve': () => fail(403, 'reauth_required') })
     h.client = fake.client
     const w = await mount(AiActionPage, { route: at() })
@@ -270,6 +281,69 @@ describe('écran de validation', () => {
     expect(w.get('[data-test="reauth"]').text()).toContain('votre connexion date de plus de 15 minutes')
     expect(w.get('[data-test="reauth-button"]').text()).toBe('Se reconnecter pour valider')
     await w.get('[data-test="reauth-button"]').trigger('click')
+    await waitFor(() => h.navigations.length > 0)
+    expect(h.signOuts).toBe(1)
+    expect(h.navigations.at(-1)?.to).toEqual({ path: '/login', query: { redirect: at() } })
+  })
+
+  it('connexion trop ancienne, double authentification active : code TOTP dans une boîte, puis validation sans reconnexion', async () => {
+    h.user.value = { id: ME, email: 'claire@exemple.fr', twoFactorEnabled: true }
+    let approvals = 0
+    const fake = api(action(), {
+      'POST /ai-actions/{id}/approve': () => {
+        approvals++
+        return approvals === 1 ? fail(403, 'reauth_required') : ok(action({ status: 'approved', decided_by: ME, decided_at: new Date().toISOString(), execution_id: EXEC }))
+      },
+    })
+    h.client = fake.client
+    const w = await mount(AiActionPage, { route: at() })
+    await waitFor(() => w.find('[data-test="approve"]').exists())
+    await w.get('[data-test="approve"]').trigger('click')
+    await waitFor(() => !!document.body.querySelector('[data-test="step-up-code"]'))
+    expect(w.find('[data-test="reauth"]').exists()).toBe(false)
+    const dialog = document.body.querySelector('[data-test="step-up-code"]')?.closest('[role="dialog"]') as HTMLElement
+    expect(dialog.textContent).toContain('Confirmez votre identité')
+    const confirm = [...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Confirmer et valider') as HTMLButtonElement
+
+    // Code faux : message, la boîte reste ouverte, rien n'est revalidé.
+    h.totpResult = { data: null, error: { code: 'INVALID_CODE', status: 401 } }
+    const input = document.body.querySelector<HTMLInputElement>('[data-test="step-up-code"]') as HTMLInputElement
+    input.value = '000000'
+    input.dispatchEvent(new Event('input'))
+    await settle()
+    confirm.click()
+    await waitFor(() => h.totpCodes.length === 1)
+    await settle()
+    expect(approvals).toBe(1)
+    expect(document.body.querySelector('[data-test="step-up-code"]')).not.toBeNull()
+
+    // Code juste : la validation repart d'elle-même.
+    h.totpResult = { data: { token: 't' }, error: null }
+    input.value = '123 456'
+    input.dispatchEvent(new Event('input'))
+    await settle()
+    confirm.click()
+    await waitFor(() => approvals === 2)
+    expect(h.totpCodes.at(-1)).toBe('123456')
+    await waitFor(() => w.find('[data-test="open-execution"]').exists())
+    expect(h.signOuts).toBe(0)
+    expect(h.navigations).toHaveLength(0)
+  })
+
+  it('« mode sudo » : session fermée après trop de codes faux → reconnexion', async () => {
+    h.user.value = { id: ME, email: 'claire@exemple.fr', twoFactorEnabled: true }
+    h.client = api(action(), { 'POST /ai-actions/{id}/approve': () => fail(403, 'reauth_required') }).client
+    const w = await mount(AiActionPage, { route: at() })
+    await waitFor(() => w.find('[data-test="approve"]').exists())
+    await w.get('[data-test="approve"]').trigger('click')
+    await waitFor(() => !!document.body.querySelector('[data-test="step-up-code"]'))
+    h.totpResult = { data: null, error: { code: 'INVALID_TWO_FACTOR_COOKIE', status: 401 } }
+    const input = document.body.querySelector<HTMLInputElement>('[data-test="step-up-code"]') as HTMLInputElement
+    input.value = '000000'
+    input.dispatchEvent(new Event('input'))
+    await settle()
+    const dialog = input.closest('[role="dialog"]') as HTMLElement
+    ;([...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Confirmer et valider') as HTMLButtonElement).click()
     await waitFor(() => h.navigations.length > 0)
     expect(h.signOuts).toBe(1)
     expect(h.navigations.at(-1)?.to).toEqual({ path: '/login', query: { redirect: at() } })

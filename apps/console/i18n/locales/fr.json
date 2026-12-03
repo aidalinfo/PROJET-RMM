@@ -2683,6 +2683,12 @@
       "cancelled": "L’agent a retiré cette demande : rien n’a été exécuté.",
       "reauth": "Pour valider, reconnectez-vous : votre connexion date de plus de 15 minutes. Vous reviendrez sur cette page.",
       "reauthButton": "Se reconnecter pour valider",
+      "stepUp": {
+        "title": "Confirmez votre identité",
+        "description": "Votre connexion date de plus de 15 minutes. Saisissez le code de votre application d’authentification pour valider cette action, sans vous reconnecter.",
+        "confirm": "Confirmer et valider",
+        "reconnect": "Je n’ai pas mon application : me reconnecter"
+      },
       "approvedToast": "Demande validée : exécution lancée",
       "refusedToast": "Demande refusée",
       "help": "Comment lire cet écran",

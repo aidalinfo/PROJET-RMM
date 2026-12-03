@@ -32,9 +32,12 @@ If the request names a library script, the text shown is a frozen copy taken whe
 
 If no device is online, approval is impossible: nothing would run and nothing is queued. If some are offline, the console says how many will not receive the order.
 
-## Sign in again to approve
+## Confirm your identity to approve
 
-To approve, you must have signed in less than 15 minutes ago: a tab left open is not enough. Otherwise, the console offers **Sign in again to approve**: you sign in with your password and second factor, then come back to the request.
+To approve, you must have signed in less than 15 minutes ago: a tab left open is not enough. Otherwise:
+
+- **two-factor authentication on**: the console asks for the 6-digit code from your authenticator app, then approves the request, without signing in again. Your confirmation lasts 15 minutes. After 5 wrong codes, you are signed out;
+- **without two-factor authentication**: the console offers **Sign in again to approve**: you sign in with your password, then come back to the request. Turn on two-factor authentication in **Settings › Security** to stop having to sign in again.
 
 ## Enable AI agent actions
 

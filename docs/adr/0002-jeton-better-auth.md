@@ -218,3 +218,8 @@ et exigée par `POST /api/v1/ai-actions/{id}/approve` (403 `reauth_required` au-
 Ajout compatible : les autres revendications ne changent pas. Le cache du jeton côté console est sans
 effet sur la mesure : `auth_time` ne bouge pas pendant la session.
 
+*Révision du 3 décembre 2026 (ADR 0022)* : `auth_time` est la plus récente de la création de la session
+et de sa dernière confirmation par un code TOTP (`session.stepUpAt`, posée quand
+`/two-factor/verify-totp` réussit sur une session ouverte). Un jeton déjà en cache garde l'ancienne
+valeur : la console le renouvelle après la confirmation.
+

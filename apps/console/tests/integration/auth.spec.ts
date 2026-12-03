@@ -6,13 +6,13 @@ import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { createMemoryAuditSink } from '../../server/lib/audit'
-import { API_TOKEN_TTL_SECONDS, authTimeOf, createAuth, type Auth } from '../../server/lib/auth'
+import { API_TOKEN_TTL_SECONDS, authTimeOf, createAuth, sessionAuthTime, STEP_UP_MAX_FAILURES, type Auth } from '../../server/lib/auth'
 import { findPendingInvitation, listOrganizationMembers, NotAMemberError } from '../../server/lib/console-queries'
 import { createMemoryMailer } from '../../server/lib/mailer'
 import { createPool } from '../../server/lib/db'
 import { migrate } from '../../server/scripts/migrate'
 import { seed } from '../../server/scripts/seed'
-import { BASE_URL, Client, totp } from './helpers'
+import { BASE_URL, Client, totp, uniqueTestIp } from './helpers'
 
 const PASSWORD = `Dev-${randomBytes(9).toString('base64url')}!9`
 const ISSUER = 'https://console.rmm.test'
@@ -140,6 +140,16 @@ describe('âge de la connexion (auth_time, MCP v2)', () => {
     expect(authTimeOf(Date.UTC(2026, 10, 30, 10))).toBe(Date.UTC(2026, 10, 30, 10) / 1000)
     expect(authTimeOf(undefined)).toBeNull()
     expect(authTimeOf('pas une date')).toBeNull()
+  })
+
+  it('la plus récente de la création de la session et de sa confirmation par TOTP (stepUpAt)', () => {
+    const created = new Date('2026-11-30T10:00:00Z')
+    const confirmed = new Date('2026-11-30T11:00:00Z')
+    expect(sessionAuthTime({ createdAt: created })).toBe(created.getTime() / 1000)
+    expect(sessionAuthTime({ createdAt: created, stepUpAt: null })).toBe(created.getTime() / 1000)
+    expect(sessionAuthTime({ createdAt: created, stepUpAt: confirmed })).toBe(confirmed.getTime() / 1000)
+    expect(sessionAuthTime({ createdAt: confirmed, stepUpAt: created.toISOString() })).toBe(confirmed.getTime() / 1000)
+    expect(sessionAuthTime({})).toBeNull()
   })
 })
 
@@ -411,5 +421,32 @@ describe('mot de passe oublié et double authentification', () => {
     expect(second.status).toBe(200)
     expect((await next.get('/get-session')).json.user.email).toBe('tech@rmm.test')
     expect(lastAudit('auth.two-factor')).toMatchObject({ result: 'success' })
+
+    // « Mode sudo » : sur une session ouverte depuis 20 minutes, un code TOTP rajeunit `auth_time` sans
+    // reconnexion ; un code faux ne change rien.
+    const sessionToken = (await next.get('/get-session')).json.session.token as string
+    await pool.query(`update "session" set "createdAt" = now() - interval '20 minutes' where "token" = $1`, [sessionToken])
+    const stale = decodeJwt((await next.get('/token')).json.token as string).payload.auth_time as number
+    expect(stale).toBeLessThanOrEqual(Math.floor(Date.now() / 1000) - 19 * 60)
+    next.ip = uniqueTestIp() // limitation de Better Auth : 3 requêtes /two-factor/* par 10 s et par adresse
+    expect((await next.post('/two-factor/verify-totp', { code: '000000' })).status).toBe(401)
+    expect(decodeJwt((await next.get('/token')).json.token as string).payload.auth_time).toBe(stale)
+    const before = Math.floor(Date.now() / 1000)
+    expect((await next.post('/two-factor/verify-totp', { code: totp(secret) })).status).toBe(200)
+    expect((await next.get('/get-session')).json.session.token).toBe(sessionToken) // même session
+    expect(decodeJwt((await next.get('/token')).json.token as string).payload.auth_time).toBeGreaterThanOrEqual(before)
+    expect(lastAudit('auth.two-factor')).toMatchObject({ result: 'success' })
+
+    // Codes faux en série sur une session ouverte : fermée au STEP_UP_MAX_FAILURES-ième.
+    const third = new Client(auth)
+    await third.post('/sign-in/email', { email: 'tech@rmm.test', password: PASSWORD })
+    expect((await third.post('/two-factor/verify-totp', { code: totp(secret) })).status).toBe(200)
+    for (let i = 1; i <= STEP_UP_MAX_FAILURES; i++) {
+      third.ip = uniqueTestIp()
+      expect((await third.post('/two-factor/verify-totp', { code: '000000' })).status).toBe(401)
+      if (i < STEP_UP_MAX_FAILURES) expect((await third.get('/get-session')).json?.user.email).toBe('tech@rmm.test')
+    }
+    expect((await third.get('/get-session')).json).toBeNull()
+    expect((await next.get('/get-session')).json.user.email).toBe('tech@rmm.test') // les autres sessions restent
   })
 })

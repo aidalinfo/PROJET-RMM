@@ -114,7 +114,9 @@ rebrancher).
    intégral** du script, numéroté, avec son empreinte SHA-256. Menu « Actions des agents IA » : vos
    demandes en attente, puis l'historique.
 3. **Vous seul** (la personne pour qui l'agent agit), avec le droit d'exécuter des commandes et une
-   **connexion de moins de 15 minutes** (sinon « Se reconnecter pour valider »), validez ou refusez
+   **connexion de moins de 15 minutes** (sinon, avec la double authentification active, la console
+   demande le code de votre application d'authentification ; sans elle, « Se reconnecter pour
+   valider »), validez ou refusez
    (motif facultatif, rendu à l'agent). Ce qui s'exécute est exactement ce qui est affiché, même si le
    script de la bibliothèque a changé depuis. Une machine retirée entre-temps ou le réglage coupé :
    la demande est refusée, rien n'est exécuté.

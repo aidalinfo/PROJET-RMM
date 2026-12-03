@@ -152,12 +152,8 @@ function requestedRoles(role: unknown): string[] {
 }
 
 /**
- * Revendication `auth_time` du jeton de la couture (spec 2026-11-30-mcp-v2-actions §4.6) : secondes UNIX
- * de la CRÉATION de la session Better Auth, c'est-à-dire du dernier passage par le mot de passe (et le
- * second facteur). rmm-server exige une connexion de moins de 15 minutes pour valider une action d'un
- * agent IA ; un jeton gardé en cache ne la rajeunit pas (la session, elle, ne change pas). `Date` de
- * l'adaptateur, ou chaîne ISO d'une session relue d'un cache : les deux sont acceptées. Valeur
- * illisible : `null`, et rmm-server refuse la validation (`reauth_required`).
+ * Secondes UNIX d'un instant de la session (`createdAt`, `stepUpAt`) : `Date` de l'adaptateur, ou chaîne
+ * ISO d'une session relue d'un cache : les deux sont acceptées. Valeur illisible : `null`.
  */
 export function authTimeOf(createdAt: unknown): number | null {
   if (createdAt == null) return null
@@ -165,6 +161,26 @@ export function authTimeOf(createdAt: unknown): number | null {
   const ms = date.getTime()
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : null
 }
+
+/**
+ * Revendication `auth_time` du jeton de la couture (spec 2026-11-30-mcp-v2-actions §4.6) : secondes UNIX
+ * de la dernière preuve d'identité de la session, c'est-à-dire sa CRÉATION (mot de passe et second
+ * facteur) ou, plus récente, sa dernière confirmation par un code TOTP (`stepUpAt`, « mode sudo » :
+ * `/two-factor/verify-totp` sur une session ouverte). rmm-server exige une preuve de moins de 15 minutes
+ * pour valider une action d'un agent IA ; un jeton gardé en cache ne la rajeunit pas. Aucune valeur
+ * lisible : `null`, et rmm-server refuse la validation (`reauth_required`).
+ */
+export function sessionAuthTime(session: { createdAt?: unknown; stepUpAt?: unknown }): number | null {
+  const times = [authTimeOf(session.createdAt), authTimeOf(session.stepUpAt)].filter((t): t is number => t !== null)
+  return times.length ? Math.max(...times) : null
+}
+
+/**
+ * Codes TOTP faux tolérés sur une même session ouverte avant de la fermer. Better Auth ne verrouille le
+ * second facteur qu'à la connexion ; sans ce plafond, un cookie de session volé permettrait d'essayer
+ * des codes sans fin (3 par 10 s) jusqu'à rouvrir la validation des actions d'agent IA.
+ */
+export const STEP_UP_MAX_FAILURES = 5
 
 /** Compte banni (plugin admin), bannissement non échu. */
 export function isBanned(user: { banned?: unknown; banExpires?: unknown }): boolean {
@@ -401,6 +417,37 @@ export function buildAuthOptions(deps: AuthDeps) {
     }
   }
 
+  /** Codes TOTP faux par session ouverte (mémoire du processus, une seule instance : voir `RATE_LIMIT`). */
+  const stepUpFailures = new Map<string, number>()
+
+  /**
+   * « Mode sudo » : un code TOTP vérifié sur une session OUVERTE (pas l'étape de connexion) la reconfirme
+   * (`stepUpAt`, repris par `auth_time`). Seulement pour un compte dont la double authentification est
+   * déjà active : à l'activation, Better Auth remplace la session. Au `STEP_UP_MAX_FAILURES`-ième code
+   * faux, la session est fermée : il faut se reconnecter.
+   */
+  async function stepUpAfter(ctx: HookCtx, returned: unknown) {
+    if (ctx.path !== '/two-factor/verify-totp' || returned === undefined) return
+    const session = await sessionOf(ctx)
+    if (!session || (session.user as { twoFactorEnabled?: unknown }).twoFactorEnabled !== true) return
+    const id = text(session.session.id)
+    const token = text(session.session.token)
+    if (!id || !token) return
+    if (!isAPIError(returned)) {
+      stepUpFailures.delete(id)
+      await ctx.context.internalAdapter.updateSession(token, { stepUpAt: new Date() })
+      return
+    }
+    if ((returned.body as { code?: unknown } | undefined)?.code !== 'INVALID_CODE') return
+    const failures = (stepUpFailures.get(id) ?? 0) + 1
+    if (failures < STEP_UP_MAX_FAILURES) {
+      stepUpFailures.set(id, failures)
+      return
+    }
+    stepUpFailures.delete(id)
+    await ctx.context.internalAdapter.deleteSession(token)
+  }
+
   return {
     appName: APP_NAME,
     baseURL: config.baseUrl,
@@ -444,6 +491,10 @@ export function buildAuthOptions(deps: AuthDeps) {
       sendVerificationEmail: async ({ user, url }, request) => {
         await mailer.send(verifyEmailMail(localeFromHeaders(request?.headers), user.email, user.name, url))
       },
+    },
+    session: {
+      // Dernière confirmation de la session par un code TOTP (`stepUpAfter`) ; jamais saisie par le client.
+      additionalFields: { stepUpAt: { type: 'date', required: false, input: false } },
     },
     databaseHooks: {
       user: {
@@ -489,6 +540,7 @@ export function buildAuthOptions(deps: AuthDeps) {
         noteBillingFailure(ctx.path, ctx.context.returned)
         await recordAudit(ctx, ctx.context.returned)
         await revokeOAuthAfter(ctx, ctx.context.returned)
+        await stepUpAfter(ctx, ctx.context.returned)
       }),
     },
     plugins: [
@@ -526,7 +578,7 @@ export function buildAuthOptions(deps: AuthDeps) {
               role: (user as { role?: string | null }).role ?? null,
               org_id: organizationId,
               org_role: organizationId ? await memberRole(pool, user.id, organizationId) : null,
-              auth_time: authTimeOf((session as { createdAt?: unknown }).createdAt),
+              auth_time: sessionAuthTime(session as { createdAt?: unknown; stepUpAt?: unknown }),
             }
           },
         },

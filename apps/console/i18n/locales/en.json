@@ -2683,6 +2683,12 @@
       "cancelled": "The agent withdrew this request: nothing ran.",
       "reauth": "To approve, sign in again: you signed in more than 15 minutes ago. You will come back to this page.",
       "reauthButton": "Sign in again to approve",
+      "stepUp": {
+        "title": "Confirm your identity",
+        "description": "You signed in more than 15 minutes ago. Enter the code from your authenticator app to approve this action, without signing in again.",
+        "confirm": "Confirm and approve",
+        "reconnect": "I don’t have my app: sign in again"
+      },
       "approvedToast": "Request approved: run started",
       "refusedToast": "Request refused",
       "help": "How to read this screen",

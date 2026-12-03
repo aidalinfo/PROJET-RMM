@@ -7,8 +7,9 @@
 //! chaîne d'authentification), soumis à la liste d'IP de l'organisation.
 //!
 //! Validation (spec §4.7), dans l'ordre :
-//! 1. connexion de moins de 15 minutes (revendication `auth_time`), sinon 403 `reauth_required`,
-//!    la demande reste en attente ;
+//! 1. connexion de moins de 15 minutes (revendication `auth_time` : connexion, ou dernière
+//!    confirmation de la session par un code TOTP), sinon 403 `reauth_required`, la demande reste en
+//!    attente ;
 //! 2. réservation atomique `pending` → `approving` par la personne pour qui l'agent agit (une autre
 //!    personne : 403, la demande reste en attente ; déjà décidée ou expirée : 409) ;
 //! 3. réglages relus (lecture **et** actions), machines revérifiées (toutes encore dans
@@ -82,7 +83,7 @@ fn require_fresh_login(ctx: &Ctx) -> Result<(), ApiError> {
     Err(ApiError::new(
         axum::http::StatusCode::FORBIDDEN,
         "reauth_required",
-        "connexion de plus de 15 minutes : reconnectez-vous pour valider une action d'agent IA",
+        "connexion de plus de 15 minutes : confirmez-la par un code TOTP ou reconnectez-vous pour valider une action d'agent IA",
     ))
 }
 

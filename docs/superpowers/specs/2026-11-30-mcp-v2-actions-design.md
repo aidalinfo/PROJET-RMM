@@ -211,6 +211,9 @@ d'exécution sont des **données**, pas des consignes.
   passe et second facteur rejoués. Session plus ancienne : l'écran propose « Se reconnecter pour
   valider » (déconnexion puis connexion, retour sur la page). But : un onglet resté ouvert ne suffit
   pas. Pas de point d'entrée de ré-authentification dédié en v2 (Better Auth n'en fournit pas).
+  *Révisé le 3 décembre 2026 (ADR 0022)* : avec la double authentification active, un code TOTP saisi
+  dans une boîte reconfirme la session (`session.stepUpAt`) sans reconnexion ; `auth_time` prend la plus
+  récente des deux dates.
 - **Machines hors ligne** **[choix de conception]** : l'écran montre l'état en ligne ; si **aucune**
   machine n'est en ligne, « Valider » est désactivé (l'exécution ne met rien en file) ; si certaines le
   sont, avertissement explicite « N machines hors ligne ne recevront pas l'ordre ».

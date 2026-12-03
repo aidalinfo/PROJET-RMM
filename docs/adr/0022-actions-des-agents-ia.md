@@ -82,9 +82,10 @@ capacité `RunCommands`, jeton de session seulement (un jeton MCP est refusé en
 Validation, dans l'ordre :
 
 1. **connexion de moins de 15 minutes** : nouvelle revendication `auth_time` du jeton de la console
-   (secondes, `session.createdAt` de Better Auth, posée par `definePayload`), contrôlée par rmm-server
-   et non seulement par l'écran ; absente ou trop ancienne : 403 `reauth_required`, la demande reste en
-   attente ;
+   (secondes, `session.createdAt` de Better Auth ou, plus récente, la dernière confirmation de la session
+   par un code TOTP, `session.stepUpAt` ; posée par `definePayload`), contrôlée par rmm-server et non
+   seulement par l'écran ; absente ou trop ancienne : 403 `reauth_required`, la demande reste en
+   attente (révision du 3 décembre 2026 ci-dessous) ;
 2. **réservation atomique** `pending` → `approving` par une mise à jour conditionnelle (état, échéance
    **et** `requested_by` = appelant) : deux validations concurrentes, une seule gagne ; un autre membre
    reçoit 403 sans faire échouer la demande (écart assumé à l'ordre de la spec §4.7, qui vérifiait la
@@ -258,3 +259,21 @@ Non testé ici, à jouer en recette sur de vrais postes : flux H.264 réels de M
 profil Baseline) et des agents macOS/Linux, texte du dialogue de consentement à l'écran du poste,
 saisie AZERTY réelle, image arm64 (construite seulement par `images.yml`).
 
+## Révision du 3 décembre 2026 : confirmation par code TOTP (« mode sudo »)
+
+**Constat.** Se déconnecter puis se reconnecter toutes les 15 minutes pour valider une demande est un
+frein réel à l'usage (retour du commanditaire), sans gain par rapport à une preuve du second facteur.
+
+**Décision.** Avec la double authentification active, `reauth_required` ouvre une boîte qui demande le
+code TOTP. `POST /api/auth/two-factor/verify-totp` sur la session **ouverte** (endpoint de Better Auth,
+sans effet de bord pour un compte déjà enrôlé) pose `session.stepUpAt` (crochet `after`, `auth.ts`) ;
+`auth_time` devient la plus récente de `createdAt` et `stepUpAt`. La règle de rmm-server (15 minutes,
+`reauth_required`) ne change pas. Sans double authentification : reconnexion, comme avant (le mot de
+passe seul ne reconfirme pas la session). Better Auth ne verrouille le second facteur qu'à la
+connexion : la console ferme la session au 5ᵉ code faux (`STEP_UP_MAX_FAILURES`), en plus de sa
+limitation à 3 requêtes `/two-factor/*` par 10 s. Un cookie de session volé ne rouvre donc la validation
+qu'avec le second facteur, comme une connexion.
+
+**Test réel.** `tests/integration/auth.spec.ts` (session vieillie de 20 minutes, code faux sans effet,
+code juste → `auth_time` rajeuni sur la même session, session fermée au 5ᵉ code faux) et
+`tests/component/ai-actions.spec.ts` (boîte, puis validation sans reconnexion).

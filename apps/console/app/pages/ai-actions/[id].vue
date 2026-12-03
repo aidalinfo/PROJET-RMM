@@ -10,8 +10,10 @@
 //
 // - Seule la personne pour qui l'agent agit (`mine`) tranche ; les autres membres lisent, avec
 //   l'explication. rmm-server revérifie tout (personne, rôle, réglage, appareils, âge de la connexion).
-// - Connexion de plus de 15 minutes : rmm-server répond `reauth_required` ; l'écran propose de se
-//   reconnecter (déconnexion, connexion, retour ici, `?org=` compris).
+// - Connexion de plus de 15 minutes : rmm-server répond `reauth_required`. Double authentification
+//   active : une boîte demande le code TOTP (« mode sudo », la session est reconfirmée sans reconnexion),
+//   puis la validation repart. Sinon, ou en repli dans la boîte : se reconnecter (déconnexion,
+//   connexion, retour ici, `?org=` compris).
 // - `?org=` différent de l'organisation active : bascule si la personne en est membre, sinon
 //   « introuvable » expliqué. Jamais d'erreur muette.
 // - Aucun appareil en ligne : « Valider » désactivé ; certains hors ligne : avertissement.
@@ -25,6 +27,7 @@ import { getRmmApiToken } from '~/composables/useRmmApi'
 import { apiBaseUrl } from '~/utils/rmm-client'
 
 import { authClient } from '~/utils/auth-client'
+import { authErrorKey } from '~/utils/auth-errors'
 import { formatDateTime } from '~/utils/parc-format'
 import { errorCode } from '~/utils/rmm-client'
 import { userDocPath } from '~/utils/user-docs'
@@ -183,7 +186,8 @@ async function approve() {
     }
     const code = errorCode(error)
     if (code === 'reauth_required') {
-      reauth.value = true
+      if (twoFactorEnabled.value) openStepUp()
+      else reauth.value = true
       return
     }
     decisionError.value = errorText(code)
@@ -273,6 +277,46 @@ async function refuse() {
  * Connexion trop ancienne pour valider : déconnexion, puis connexion avec retour sur CETTE page
  * (`?org=` compris : à la reconnexion, l'organisation active redevient la première de la personne).
  */
+// ---------------------------------------------------------------- « mode sudo » : code TOTP
+
+const twoFactorEnabled = computed(() => (user.value as { twoFactorEnabled?: boolean | null } | null)?.twoFactorEnabled === true)
+const stepUpOpen = ref(false)
+const stepUpCode = ref('')
+const stepUpError = ref<string | null>(null)
+const stepUpBusy = ref(false)
+const stepUpDigits = computed(() => stepUpCode.value.replace(/\D/g, ''))
+
+function openStepUp() {
+  stepUpCode.value = ''
+  stepUpError.value = null
+  stepUpOpen.value = true
+}
+
+/** Code juste : session reconfirmée, nouveau jeton (il porte `auth_time`), puis la validation repart. */
+async function confirmStepUp() {
+  if (stepUpDigits.value.length !== 6 || stepUpBusy.value) return
+  stepUpBusy.value = true
+  stepUpError.value = null
+  try {
+    const { error } = await authClient.twoFactor.verifyTotp({ code: stepUpDigits.value })
+    if (error) {
+      // Session fermée après trop de codes faux (ou expirée) : seule la reconnexion reste.
+      if (error.code !== 'INVALID_CODE' && error.status !== 429) {
+        await reconnect()
+        return
+      }
+      stepUpError.value = t(authErrorKey(error))
+      stepUpCode.value = ''
+      return
+    }
+    stepUpOpen.value = false
+    resetRmmApiToken()
+  } finally {
+    stepUpBusy.value = false
+  }
+  await approve()
+}
+
 async function reconnect() {
   await authClient.signOut()
   resetRmmApiToken()
@@ -486,5 +530,23 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
 
       <NuxtLink :to="userDocPath('ai-actions')" class="self-start text-[13px]" data-test="help-link">{{ $t('aiActions.detail.help') }}</NuxtLink>
     </template>
+
+    <RmmModal
+      v-model:open="stepUpOpen"
+      icon="phonelink-lock"
+      width="460px"
+      :title="$t('aiActions.detail.stepUp.title')"
+      :description="$t('aiActions.detail.stepUp.description')"
+      :primary-label="$t('aiActions.detail.stepUp.confirm')"
+      :primary-disabled="stepUpBusy || stepUpDigits.length !== 6"
+      @primary="confirmStepUp"
+    >
+      <label class="flex flex-col gap-1.5">
+        <span class="rmm-label">{{ $t('auth.twoFactor.codeLabel') }}</span>
+        <input v-model="stepUpCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" autofocus :placeholder="$t('auth.twoFactor.codePlaceholder')" class="rmm-input font-mono" data-test="step-up-code">
+      </label>
+      <FormError :message="stepUpError" />
+      <button type="button" class="self-start bg-transparent border-0 p-0 text-[13px] text-(--accent) cursor-pointer hover:underline" data-test="step-up-reconnect" @click="reconnect">{{ $t('aiActions.detail.stepUp.reconnect') }}</button>
+    </RmmModal>
   </div>
 </template>

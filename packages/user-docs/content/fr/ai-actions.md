@@ -32,9 +32,12 @@ Si la demande cite un script de la bibliothèque, le texte affiché en est une c
 
 Si aucun appareil n’est en ligne, la validation est impossible : rien ne serait exécuté, rien n’est mis en file d’attente. Si certains sont hors ligne, la console dit combien ne recevront pas l’ordre.
 
-## Se reconnecter pour valider
+## Confirmer son identité pour valider
 
-Pour valider, votre connexion doit dater de moins de 15 minutes : un onglet resté ouvert ne suffit pas. Sinon, la console propose **Se reconnecter pour valider** : vous vous reconnectez avec votre mot de passe et votre second facteur, puis vous revenez sur la demande.
+Pour valider, votre connexion doit dater de moins de 15 minutes : un onglet resté ouvert ne suffit pas. Sinon :
+
+- **double authentification active** : la console vous demande le code à 6 chiffres de votre application d'authentification, puis valide la demande, sans vous reconnecter. Votre confirmation vaut 15 minutes. Après 5 codes faux, vous êtes déconnecté ;
+- **sans double authentification** : la console propose **Se reconnecter pour valider** : vous vous reconnectez avec votre mot de passe, puis vous revenez sur la demande. Activez la double authentification dans **Paramètres › Sécurité** pour ne plus avoir à vous reconnecter.
 
 ## Activer les actions des agents IA
 
