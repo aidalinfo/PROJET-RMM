@@ -1,0 +1,49 @@
+# Play App Signing, « utiliser ma clé existante » (ADR 0020, 03/12/2026) : la clé de production Android
+# (secrets de livraison RMM_ANDROID_SIGNING_*) chiffrée pour Google par PEPK, dans l'image
+# build/agent-android/pepk.Dockerfile, sans quitter Sève. Sortie en artefact : pulse-rmm-pepk.zip,
+# chiffré par la clé publique de Google (build/agent-android/play-encryption-public-key.pem), lisible
+# par Google seul ; l'humain le téléverse dans la Play Console. Une seule fois pour la vie de
+# l'application. Échoue sans les secrets ou sans la clé publique de Google.
+#
+#   seve ci dispatch play-signing-key.yml
+#   seve ci download <run> -n play-signing-key -D pepk
+#
+# Doc : docs/exploitation/agent-android.md § 8.3.
+name: play-signing-key
+on:
+  workflow_dispatch:
+jobs:
+  pepk:
+    runs-on: [linux, docker, amd64]
+    timeout-minutes: 30
+    steps:
+      - id: signing
+        name: Secrets et empreinte attendue
+        env:
+          KEYSTORE: ${{ secrets.RMM_ANDROID_SIGNING_KEYSTORE }}
+          PASSWORD: ${{ secrets.RMM_ANDROID_SIGNING_PASSWORD }}
+        run: |
+          echo "cert_sha256=$(grep -v '^#' build/agent-android/signing-cert.sha256 | tr -d '[:space:]')" >> "$SEVE_OUTPUT"
+          [ -n "$KEYSTORE" ] && [ -n "$PASSWORD" ] || { echo "secrets RMM_ANDROID_SIGNING_* absents" >&2; exit 1; }
+          grep -q 'BEGIN PUBLIC KEY' build/agent-android/play-encryption-public-key.pem \
+            || { echo "build/agent-android/play-encryption-public-key.pem absent (Play Console)" >&2; exit 1; }
+      - id: pepk
+        name: Clé chiffrée par PEPK
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-android/pepk.Dockerfile
+          build-args: |
+            SIGNING=release
+            SIGNING_CERT_SHA256=${{ steps.signing.outputs.cert_sha256 }}
+          secrets: |
+            android_signing_keystore=${{ secrets.RMM_ANDROID_SIGNING_KEYSTORE }}
+            android_signing_password=${{ secrets.RMM_ANDROID_SIGNING_PASSWORD }}
+      - name: Extraction
+        run: node build/agent-windows/extract-oci.mjs "${{ steps.pepk.outputs.image }}" pepk
+      - name: Résumé
+        run: cat pepk/pepk.json
+      - name: Publication en artefact
+        uses: seve/upload-artifact@v1
+        with:
+          name: play-signing-key
+          path: pepk
