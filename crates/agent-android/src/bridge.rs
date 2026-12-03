@@ -1,7 +1,7 @@
-//! Pont JNI avec la classe Java `fr.aidalinfo.rmm.agent.Native` (`android/`).
+//! Pont JNI avec la classe Java `fr.pulsemyit.rmm.Native` (`android/`).
 //!
 //! - **Java → Rust** : les méthodes `static native` de `Native`, exportées ici sous leur nom JNI
-//!   (`Java_fr_aidalinfo_rmm_agent_Native_<méthode>`). Elles ne paniquent pas (profil de livraison en
+//!   (`Java_fr_pulsemyit_rmm_Native_<méthode>`). Elles ne paniquent pas (profil de livraison en
 //!   `panic = "abort"` : une panique tuerait l'application) ; une erreur est journalisée ou rendue en
 //!   texte.
 //! - **Rust → Java** : [`JniHost`] appelle `Native.onEvent(String)` avec le JSON d'un
@@ -137,7 +137,7 @@ fn host(env: &mut JNIEnv, class: &JClass) -> Result<Arc<JniHost>, String> {
 /// `static native String start(String filesDir, String cacheDir)` : démarre l'agent ; rend `""`,
 /// ou le motif de l'échec.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_start<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_start<'local>(
     mut env: JNIEnv<'local>,
     class: JClass<'local>,
     files_dir: JString<'local>,
@@ -167,7 +167,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_start<'local>(
 
 /// `static native void stop()` : arrête l'agent (sans effet s'il ne tourne pas).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_stop<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_stop<'local>(
     _env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) {
@@ -182,7 +182,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_stop<'local>(
 /// écrit la configuration d'enrôlement (le champ `url` peut contenir le lien complet du QR) ; rend
 /// `""`, ou le motif du refus (sans le jeton).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_enroll<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_enroll<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     files_dir: JString<'local>,
@@ -209,7 +209,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_enroll<'local>(
 
 /// `static native boolean isConfigured(String filesDir)` : une configuration est en place.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_isConfigured<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_isConfigured<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     files_dir: JString<'local>,
@@ -224,7 +224,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_isConfigured<'local>(
 
 /// `static native boolean isEnrolled(String filesDir)` : l'enrôlement a réussi.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_isEnrolled<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_isEnrolled<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     files_dir: JString<'local>,
@@ -239,7 +239,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_isEnrolled<'local>(
 
 /// `static native String forget(String filesDir)` : oublie l'enrôlement (agent arrêté d'abord).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_forget<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_forget<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     files_dir: JString<'local>,
@@ -258,7 +258,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_forget<'local>(
 
 /// `static native String version()` : version de l'agent (celle annoncée au serveur).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_version<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_version<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) -> jstring {
@@ -267,7 +267,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_version<'local>(
 
 /// `static native void setDeviceInfo(String json)` : description du téléphone.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_setDeviceInfo<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_setDeviceInfo<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     json: JString<'local>,
@@ -284,7 +284,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_setDeviceInfo<'local>(
 /// `static native void answer(long request, int answer)` : réponse à l'écran de demande (0 refus,
 /// 1 autoriser, 2 vue seule).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_answer<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_answer<'local>(
     _env: JNIEnv<'local>,
     _class: JClass<'local>,
     request: jlong,
@@ -301,7 +301,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_answer<'local>(
 
 /// `static native void captureStarted(int width, int height)` : capture démarrée (ou tournée).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_captureStarted<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_captureStarted<'local>(
     _env: JNIEnv<'local>,
     _class: JClass<'local>,
     width: jint,
@@ -317,7 +317,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_captureStarted<'local>
 
 /// `static native void captureRefused()` : dialogue système de capture refusé.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_captureRefused<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_captureRefused<'local>(
     _env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) {
@@ -328,7 +328,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_captureRefused<'local>
 
 /// `static native void captureStopped()` : Android a arrêté la capture.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_captureStopped<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_captureStopped<'local>(
     _env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) {
@@ -340,7 +340,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_captureStopped<'local>
 /// `static native void pushFrame(ByteBuffer rgba, int width, int height, int rowStride)` : image
 /// de l'`ImageReader`, dans un tampon **direct**.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_pushFrame<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_pushFrame<'local>(
     env: JNIEnv<'local>,
     _class: JClass<'local>,
     buffer: JByteBuffer<'local>,
@@ -381,7 +381,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_pushFrame<'local>(
 /// QR code), `link:<lien>` ou `error:<motif>` ([`crate::qr::answer`]). Indépendant de l'agent :
 /// l'image n'est ni gardée ni envoyée.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_scanQr<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_scanQr<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     buffer: JByteBuffer<'local>,
@@ -415,7 +415,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_scanQr<'local>(
 
 /// `static native void setPaused(boolean paused)` : pause ou reprise du contrôle (bulle).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_setPaused<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_setPaused<'local>(
     _env: JNIEnv<'local>,
     _class: JClass<'local>,
     paused: jboolean,
@@ -428,7 +428,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_setPaused<'local>(
 /// `static native void setControlAvailable(boolean available)` : le service d'accessibilité est
 /// actif (gestes, actions système et saisie possibles) ou ne l'est pas.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_setControlAvailable<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_setControlAvailable<'local>(
     _env: JNIEnv<'local>,
     _class: JClass<'local>,
     available: jboolean,
@@ -442,7 +442,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_setControlAvailable<'l
 
 /// `static native void endSession()` : l'utilisateur arrête la session.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_endSession<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_endSession<'local>(
     _env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) {
@@ -454,7 +454,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_endSession<'local>(
 /// `static native void installResult(String version, int status, String message)` : issue de
 /// l'installation d'une mise à jour (1 refus de l'utilisateur, 2 échec).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_installResult<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_installResult<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     version: JString<'local>,
@@ -475,7 +475,7 @@ pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_installResult<'local>(
 /// (0 accueil, 1 fin de session ; `text` facultatif, 500 octets au plus). Rend `""` si elle est
 /// partie, sinon le motif : `not_running`, `offline` ou `invalid` ([`HelpError::code`]).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_fr_aidalinfo_rmm_agent_Native_requestHelp<'local>(
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_requestHelp<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     origin: jint,

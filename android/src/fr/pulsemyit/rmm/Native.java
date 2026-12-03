@@ -1,4 +1,4 @@
-package fr.aidalinfo.rmm.agent;
+package fr.pulsemyit.rmm;
 
 import android.os.Handler;
 import android.os.Looper;

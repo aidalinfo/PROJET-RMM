@@ -1,4 +1,5 @@
 # Empreinte SHA-256 PUBLIQUE du certificat de la clé de signature de PRODUCTION de l'APK (ADR 0020),
-# « CN=myIT Agent, O=Pulse myIT », créée le 01/12/2026 (docs/exploitation/agent-android.md § 4).
+# magasin « pulse-rmm-release.jks », alias « pulse-rmm », inscrite chez Google avec le nom de paquet
+# fr.pulsemyit.rmm le 03/12/2026 (docs/exploitation/agent-android.md § 4).
 # package.sh refuse un APK signé par une autre clé. Elle ne change jamais.
-6cd65f33cff06dd874afb99f251decdef9d903adaa7bd8e3828e9cd1c46daa30
+d789683794f3c12720ed204066562972474ae0bd177130ce730626fa2f8d9e63

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Agent Android (lot 13, ADR 0020). Nom de paquet fr.aidalinfo.rmm.agent : IRRÉVERSIBLE, comme la clé
+  Agent Android (lot 13, ADR 0020). Nom de paquet fr.pulsemyit.rmm : IRRÉVERSIBLE, comme la clé
   de signature (une mise à jour doit porter le même nom et la même signature).
   versionCode et versionName sont posés par build.sh d'après la version du workspace Cargo.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="fr.aidalinfo.rmm.agent">
+    package="fr.pulsemyit.rmm">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

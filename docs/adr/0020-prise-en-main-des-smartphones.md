@@ -238,7 +238,8 @@ Rien de cela ne remplace l'essai sur téléphones réels (points 1 à 5).
   application **Java sans Gradle** dans `android/` (et non sous `crates/`, pour ne pas relancer la CI
   Rust à chaque retouche d'écran). Pas de Kotlin : le prototype validé était en Java, et aapt2, javac
   et d8 suffisent. Tout le Rust, pont JNI compris, se teste sous Linux.
-- **Nom de paquet `fr.aidalinfo.rmm.agent`** : irréversible, comme la clé.
+- **Nom de paquet** : irréversible, comme la clé ; `fr.aidalinfo.rmm.agent` à l'origine, remplacé le
+  03/12/2026 par `fr.pulsemyit.rmm` (section « Nom de paquet et clé enregistrés chez Google »).
 - **Clé de l'agent** : fichier du répertoire privé de l'application (isolé par UID, chiffré au repos),
   pas l'Android Keystore, qui ne garde pas de clé Ed25519 utilisable par le cœur.
 - **Liaison** : service de premier plan `specialUse` permanent, `mediaProjection` ajouté seulement
@@ -344,9 +345,25 @@ Recette du 02/12/2026 sur une Samsung Galaxy Tab A8 (SM-X200, Android 14 / API 3
   elle-même lors de sa mise à jour (`PackageInstaller`). Pistes **non vérifiées** : l'auto-installation
   par `PackageInstaller`, ou l'affichage en deux volets de One UI sur tablette, qui masquerait l'entrée.
   Seul déblocage trouvé, par le technicien, appareil branché en USB (débogage USB activé) :
-  `adb shell cmd appops set fr.aidalinfo.rmm.agent ACCESS_RESTRICTED_SETTINGS allow`. **Repasser l'opération à `ignore` coupe le service
+  `adb shell cmd appops set fr.pulsemyit.rmm ACCESS_RESTRICTED_SETTINGS allow`. **Repasser l'opération à `ignore` coupe le service
   d'accessibilité déjà actif** (constaté). L'application, la page publique de téléchargement et la
   documentation utilisateur le disent désormais.
+
+## Nom de paquet et clé enregistrés chez Google (03/12/2026)
+
+Android impose désormais aux applications installées hors Play Store, sur les appareils certifiés,
+un nom de paquet inscrit par un développeur vérifié, avec l'empreinte de la clé qui les signe. Le
+commanditaire a inscrit **`fr.pulsemyit.rmm`** (application « Pulse RMM ») avec une nouvelle clé de
+production, `pulse-rmm-release.jks` (alias `pulse-rmm`) ; Google a validé l'inscription le 03/12/2026.
+
+- **Décision du commanditaire** : l'APK prend ce nom de paquet et cette clé. L'ancien couple
+  (`fr.aidalinfo.rmm.agent`, clé « CN=myIT Agent » d'empreinte `6cd65f33…`) est abandonné.
+- **Conséquence** : Android voit une autre application. Un appareil relié avec l'ancienne la
+  désinstalle, installe la nouvelle et se relie de nouveau ; la console le voit comme un nouvel
+  agent. La mise à jour poussée ne peut pas faire ce passage.
+- **Code** : classes Java dans `fr.pulsemyit.rmm`, fonctions JNI `Java_fr_pulsemyit_rmm_Native_*`,
+  empreinte attendue dans `build/agent-android/signing-cert.sha256`, secrets
+  `RMM_ANDROID_SIGNING_*` redéposés avec le nouveau magasin (`docs/exploitation/agent-android.md` § 4).
 
 ## Sources (relevées le 30/11/2026)
 

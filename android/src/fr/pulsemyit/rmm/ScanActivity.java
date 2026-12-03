@@ -1,4 +1,4 @@
-package fr.aidalinfo.rmm.agent;
+package fr.pulsemyit.rmm;
 
 import android.Manifest;
 import android.app.Activity;

@@ -1,4 +1,4 @@
-package fr.aidalinfo.rmm.agent;
+package fr.pulsemyit.rmm;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -48,7 +48,7 @@ public class AgentService extends Service {
     static final int NOTIFICATION_SERVICE = 1;
     static final int NOTIFICATION_REQUEST = 2;
     static final int NOTIFICATION_UPDATE = 3;
-    static final String ACTION_END_SESSION = "fr.aidalinfo.rmm.agent.END_SESSION";
+    static final String ACTION_END_SESSION = "fr.pulsemyit.rmm.END_SESSION";
 
     private static final String TAG = "RmmAgent";
     /** Au-delà, la capture est faite en demi-définition (1080×2400 → 540×1200). */

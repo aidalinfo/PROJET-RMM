@@ -1,4 +1,4 @@
-package fr.aidalinfo.rmm.agent;
+package fr.pulsemyit.rmm;
 
 import android.app.AppOpsManager;
 import android.app.Notification;

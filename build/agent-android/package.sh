@@ -23,7 +23,7 @@ jni=$3
 commit=${GIT_COMMIT:-unknown}
 secrets=${SIGNING_SECRETS_DIR:-/run/secrets}
 expected=$(printf '%s' "${SIGNING_CERT_SHA256:-}" | tr -d ': \n' | tr 'A-F' 'a-f')
-package_name=fr.aidalinfo.rmm.agent
+package_name=fr.pulsemyit.rmm
 abis="arm64-v8a x86_64"
 : "${ANDROID_JAR:?}" "${BUILD_TOOLS:?}" "${READELF:?}"
 

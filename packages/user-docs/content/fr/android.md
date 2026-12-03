@@ -53,7 +53,7 @@ Vous n’avez pas à chercher cette fiche : tant que le contrôle à distance n�
 Sur certains appareils, la fiche de l’application n’a **aucun menu ⋮**, même après ce refus (constaté sur une Galaxy Tab A8, Android 14, One UI 6, affichage des Paramètres en deux volets), et la recherche des Paramètres ne trouve pas l’option. Le technicien lève alors le blocage depuis un ordinateur : options pour les développeurs et **débogage USB** activés sur l’appareil, appareil branché en USB, puis :
 
 ```sh
-adb shell cmd appops set fr.aidalinfo.rmm.agent ACCESS_RESTRICTED_SETTINGS allow
+adb shell cmd appops set fr.pulsemyit.rmm ACCESS_RESTRICTED_SETTINGS allow
 ```
 
 Activez ensuite le service d’accessibilité (étape 5). Ne repassez pas cette autorisation à `ignore` : Android coupe aussitôt le service d’accessibilité déjà activé.
