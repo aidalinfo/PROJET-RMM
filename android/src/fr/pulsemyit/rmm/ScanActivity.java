@@ -88,7 +88,7 @@ public class ScanActivity extends Activity {
             unavailable();
             return;
         }
-        setContentView(layout(sensor));
+        setContentView(Ui.fitSystemBars(layout(sensor)));
     }
 
     /** Choisit la caméra arrière (à défaut la première) et la taille d'analyse ; rend l'orientation du capteur, -1 sans caméra. */

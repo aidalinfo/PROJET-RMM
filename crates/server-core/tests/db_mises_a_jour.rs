@@ -788,3 +788,82 @@ async fn un_telephone_attend_la_confirmation_de_son_utilisateur_en_vol() {
         UpdateTargetStatus::Failed
     );
 }
+
+/// Version Google Play de l'agent Android (ADR 0020, 03/12/2026) : connectée sans annoncer
+/// `self_update`, elle est écartée de la campagne (`unsupported`, motif dédié) ; l'APK servi par le
+/// serveur (qui l'annonce) et une machine jamais connectée (capacités inconnues) restent visés.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_agent_sans_auto_mise_a_jour_est_ecarte_de_la_campagne() {
+    use rmm_protocol::handshake::AgentCapability;
+    use rmm_server_core::repo::agent_updates::SELF_UPDATE_DECLINED;
+
+    let db = database().await;
+    let org = random_org();
+    let scope = owner(&org);
+    let group = group(&db, &scope, "Postes").await;
+    let play = enrolled_machine(&db, &scope, &group, "PLAY-1")
+        .await
+        .machine
+        .id;
+    let served = enrolled_machine(&db, &scope, &group, "APK-1")
+        .await
+        .machine
+        .id;
+    let silent = enrolled_machine(&db, &scope, &group, "JAMAIS-1")
+        .await
+        .machine
+        .id;
+    db.set_machine_connected(
+        &scope,
+        play,
+        "0.1.0",
+        &[
+            AgentCapability::Inventory,
+            AgentCapability::Desktop,
+            AgentCapability::HelpRequest,
+        ],
+    )
+    .await
+    .expect("connexion de la version Google Play");
+    db.set_machine_connected(
+        &scope,
+        served,
+        "0.1.0",
+        &[AgentCapability::Inventory, AgentCapability::SelfUpdate],
+    )
+    .await
+    .expect("connexion de la version serveur");
+
+    let version = unique_version("9.7.0-play");
+    publish(&db, &scope, &version, [0xb1; 32]).await;
+    let campaign = db
+        .create_agent_update_campaign(
+            &scope,
+            NewCampaign {
+                targets: CampaignTargets::Machines(vec![play, served, silent]),
+                ..campaign_for(&version, play, None)
+            },
+        )
+        .await
+        .expect("campagne");
+    assert_eq!(campaign.counts.unsupported, 1);
+    let targets = db
+        .list_agent_update_targets(&scope, campaign.id)
+        .await
+        .expect("cibles");
+    assert_eq!(targets.len(), 3);
+    for target in &targets {
+        if target.machine_id == play {
+            assert_eq!(target.status, UpdateTargetStatus::Unsupported);
+            assert_eq!(target.reason.as_deref(), Some(SELF_UPDATE_DECLINED));
+        } else {
+            assert_eq!(
+                target.status,
+                UpdateTargetStatus::Pending,
+                "{:?}",
+                target.machine_id
+            );
+        }
+    }
+}

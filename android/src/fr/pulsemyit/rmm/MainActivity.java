@@ -207,7 +207,7 @@ public class MainActivity extends Activity {
         } else {
             screen = home();
         }
-        setContentView(screen);
+        setContentView(Ui.fitSystemBars(screen));
     }
 
     // --- Enrôlement ----------------------------------------------------------------------------
@@ -342,7 +342,8 @@ public class MainActivity extends Activity {
         boolean fullScreen = Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent();
         PowerManager power = getSystemService(PowerManager.class);
         boolean battery = power != null && power.isIgnoringBatteryOptimizations(getPackageName());
-        boolean installs = getPackageManager().canRequestPackageInstalls();
+        boolean selfUpdate = Updater.enabled(this);
+        boolean installs = !selfUpdate || getPackageManager().canRequestPackageInstalls();
         int missing = (notifications ? 0 : 1) + (accessibility ? 0 : 1) + (fullScreen ? 0 : 1);
 
         LinearLayout heading = Ui.column(this, 4);
@@ -368,10 +369,13 @@ public class MainActivity extends Activity {
         list.addView(permission(R.string.perm_battery, R.string.perm_battery_detail, battery,
                 () -> open(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                         Uri.parse("package:" + getPackageName())))));
-        list.addView(separator());
-        list.addView(permission(R.string.perm_updates, R.string.perm_updates_detail, installs,
-                () -> open(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + getPackageName())))));
+        if (selfUpdate) {
+            // Voie Google Play : le Play Store met l'application à jour, rien à autoriser.
+            list.addView(separator());
+            list.addView(permission(R.string.perm_updates, R.string.perm_updates_detail, installs,
+                    () -> open(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + getPackageName())))));
+        }
         root.addView(list, Ui.fill(this, 0));
 
         root.addView(note(getString(R.string.setup_note)), Ui.fill(this, 0));

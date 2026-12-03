@@ -87,12 +87,12 @@ The app’s **Permissions** screen lists what remains to be granted. Tap **Turn 
 
 1. **Notifications**: to alert the user of a remote session request.
 2. **Full-screen requests**: the request shows like a call, even when the phone is locked.
-3. **Accessibility service**: lets the technician touch the screen and type text. Without it, the technician can only **see** the screen. **Enable** opens the **Turn on remote control** screen, which leads to the right setting. If it is greyed out, see step 3.
+3. **Accessibility service**: lets the technician touch the screen and type text. Without it, the technician can only **see** the screen. **Enable** opens the **Turn on remote control** screen: it explains what the accessibility service does (and does not do), then **Accept and open setting** leads to the right setting; **Decline** closes the screen. If it is greyed out, see step 3.
 
 > [!NOTE]
 > An app cannot grant itself accessibility: only the phone’s user can turn it on. As long as it is missing, the app reminds them: **Turn on remote control** screen when the app opens, a banner on the home screen and a persistent notification.
 4. **Background operation**: keeps the phone reachable with the screen off (Android stops optimizing battery for the app).
-5. **App updates**: lets the app install updates sent by the console, always after the user confirms.
+5. **App updates**: lets the app install updates sent by the console, always after the user confirms. This line does not exist in the Google Play version of the app, which the Play Store updates.
 
 When everything is granted, the screen shows “All required permissions are granted”. Tap **Continue**: the home screen shows “Connected to IT”.
 
@@ -121,7 +121,7 @@ If the phone is not connected to the server, the app shows “Request not sent�
 
 ## Update and uninstall
 
-App updates are started from the console, as for the other agents; Android always asks for a confirmation on the phone. To remove the app, the user first disconnects the phone. See [Update and uninstall](./update-uninstall.md#android-phones).
+App updates are started from the console, as for the other agents; Android always asks for a confirmation on the phone. If the app was installed from **Google Play** (once your publisher has published it there), the Play Store updates it: a console campaign then shows this phone as “Unsupported”. To remove the app, the user first disconnects the phone. See [Update and uninstall](./update-uninstall.md#android-phones).
 
 ## Limitations
 

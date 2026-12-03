@@ -536,7 +536,7 @@ Plugin Stripe de Better Auth, abonnement **par organisation**. Voir §11.3, et n
 
 Décision du commanditaire du 01/12/2026 (ADR 0020, option B). Le téléphone est **un agent comme les autres** : enrôlé dans une organisation, relié en permanence au relais, géré depuis la console. La prise en main est **accompagnée** : l'utilisateur l'accepte à chaque session (dialogue système `MediaProjection`), et le contrôle passe par un service d'accessibilité. iOS reste hors périmètre (N8).
 
-**Distribution : APK servi par le serveur du produit**, sans Google Play. La console pousse les mises à jour ; Android demande une confirmation à l'utilisateur pour les installer, au moins la première fois (ADR 0020, « Décision du commanditaire »). Une seule clé de signature, stable pour toute la vie du produit (`RMM_ANDROID_SIGNING_*`).
+**Distribution : APK servi par le serveur du produit**. La console pousse les mises à jour ; Android demande une confirmation à l'utilisateur pour les installer, au moins la première fois (ADR 0020, « Décision du commanditaire »). **En plus, une version Google Play** (AAB, même nom de paquet et même clé), mise à jour par le Play Store et non par la console (ADR 0020, « Seconde voie : Google Play », 03/12/2026). Une seule clé de signature, stable pour toute la vie du produit (`RMM_ANDROID_SIGNING_*`).
 
 **Ordre de travail :**
 1. **Protocole, tolérance** : la passerelle refuse explicitement un agent plus récent qu'elle ne sait pas lire, et ignore les capacités inconnues. Livrée seule, et déployée sur les serveurs **avant** tout agent Android.

@@ -99,7 +99,7 @@ public class EndActivity extends Activity {
         sheet.addView(ask);
 
         root.addView(sheet, Ui.fill(this, 0));
-        setContentView(root);
+        setContentView(Ui.fitSystemBars(root));
     }
 
     private TextView line(String label, int color) {

@@ -95,7 +95,7 @@ public class AgentService extends Service {
         createChannels(this);
         goForeground(false);
         Device.publish(this);
-        String error = Native.start(getFilesDir().getPath(), getCacheDir().getPath());
+        String error = Native.start(getFilesDir().getPath(), getCacheDir().getPath(), Updater.enabled(this));
         if (error != null && !error.isEmpty()) {
             Log.w(TAG, "agent non démarré : " + error);
             SessionState.link = "failed";

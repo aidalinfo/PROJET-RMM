@@ -134,14 +134,15 @@ fn host(env: &mut JNIEnv, class: &JClass) -> Result<Arc<JniHost>, String> {
     ))
 }
 
-/// `static native String start(String filesDir, String cacheDir)` : démarre l'agent ; rend `""`,
-/// ou le motif de l'échec.
+/// `static native String start(String filesDir, String cacheDir, boolean selfUpdate)` : démarre
+/// l'agent ; rend `""`, ou le motif de l'échec. `selfUpdate` faux : version Google Play.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_fr_pulsemyit_rmm_Native_start<'local>(
     mut env: JNIEnv<'local>,
     class: JClass<'local>,
     files_dir: JString<'local>,
     cache_dir: JString<'local>,
+    self_update: jboolean,
 ) -> jstring {
     logcat::init();
     let files_dir = PathBuf::from(string(&mut env, &files_dir));
@@ -152,8 +153,14 @@ pub extern "system" fn Java_fr_pulsemyit_rmm_Native_start<'local>(
         if running.is_some() {
             return Ok(());
         }
-        let started = Running::start(&files_dir, &cache_dir, host as Arc<dyn Host>, device())
-            .map_err(|error| error.to_string())?;
+        let started = Running::start(
+            &files_dir,
+            &cache_dir,
+            host as Arc<dyn Host>,
+            device(),
+            self_update != JNI_FALSE,
+        )
+        .map_err(|error| error.to_string())?;
         started
             .shared()
             .set_control_available(CONTROL_AVAILABLE.load(Ordering::SeqCst));

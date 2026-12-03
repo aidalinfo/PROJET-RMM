@@ -3,6 +3,8 @@
   Agent Android (lot 13, ADR 0020). Nom de paquet fr.pulsemyit.rmm : IRRÉVERSIBLE, comme la clé
   de signature (une mise à jour doit porter le même nom et la même signature).
   versionCode et versionName sont posés par build.sh d'après la version du workspace Cargo.
+  Les blocs « distribution-serveur » (auto-mise à jour par la console) sont retirés par build.sh
+  de la version Google Play (DISTRIBUTION=play, ADR 0020 du 03/12/2026).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="fr.pulsemyit.rmm">
@@ -19,8 +21,10 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- Relance du service au démarrage du téléphone. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- distribution-serveur -->
     <!-- Mises à jour poussées par la console, installées par PackageInstaller avec confirmation. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- /distribution-serveur -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Scan du QR code d'enrôlement dans l'application (ADR 0028), demandée au moment du scan. -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -112,9 +116,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- distribution-serveur -->
         <receiver
             android:name=".InstallReceiver"
             android:exported="false" />
+        <!-- /distribution-serveur -->
 
         <!-- « Activer le contrôle à distance » : mène au service d'accessibilité (ou à la fiche de
              l'application si les paramètres restreints bloquent). -->

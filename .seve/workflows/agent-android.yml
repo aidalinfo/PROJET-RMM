@@ -1,6 +1,8 @@
 # Agent Android (lot 13, ADR 0020) : bibliothèque Rust pour arm64-v8a et x86_64 (cargo-ndk), clippy
-# Android, application Java assemblée sans Gradle, APK signé et manifest.json (image
-# build/agent-android/Dockerfile), puis publication en artefact du run. Signé par la clé de PRODUCTION
+# Android, application Java assemblée sans Gradle, APK signé (voie « serveur »), AAB signé (voie
+# Google Play, sans auto-mise à jour : ADR 0020 du 03/12/2026) et manifest.json (image
+# build/agent-android/Dockerfile), puis publication en artefact du run. L'AAB n'est jamais publié
+# automatiquement : l'humain le téléverse dans la Play Console (docs/exploitation/agent-android.md § 8). Signé par la clé de PRODUCTION
 # quand le run reçoit les secrets de livraison RMM_ANDROID_SIGNING_* ; sinon APK de DÉBOGAGE (clé
 # jetable, nom « -debug-NON-PUBLIABLE », manifeste `publishable: false`), construction verte quand
 # même, SAUF au tag : un APK de débogage ne se publie jamais, le run du tag échoue sans les secrets.

@@ -12,8 +12,10 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * « Activer le contrôle à distance » : écran plein qui explique en une phrase pourquoi le service
- * d'accessibilité est nécessaire et emmène l'utilisateur au bon réglage d'Android.
+ * « Activer le contrôle à distance » : écran plein qui explique pourquoi le service d'accessibilité
+ * est nécessaire, affiche l'avertissement exigé par Google Play (usage, données, accord explicite
+ * par « Accepter et ouvrir… » ou « Refuser ») et emmène l'utilisateur au bon réglage d'Android. Tous
+ * les chemins vers le réglage (écran 3a, accueil, notification, demande du technicien) passent ici.
  *
  * <p>Le bouton suit l'état des paramètres restreints ({@link Accessibility#restriction}) :
  * <ul>
@@ -77,7 +79,7 @@ public class AccessibilityActivity extends Activity {
             open(Step.SERVICE);
             return;
         }
-        setContentView(build(restriction, back == Step.APP));
+        setContentView(Ui.fitSystemBars(build(restriction, back == Step.APP)));
     }
 
     private int dp(float v) {
@@ -126,6 +128,18 @@ public class AccessibilityActivity extends Activity {
         heading.addView(Ui.text(this, getString(R.string.a11y_title), 22, Ui.INK, true));
         heading.addView(Ui.text(this, getString(R.string.a11y_why), 14, Ui.MUTED, false));
         root.addView(heading, Ui.fill(this, 0));
+
+        // Avertissement visible exigé par Google Play (AccessibilityService) : ce que fait le service,
+        // pourquoi, et ce qu'il ne fait pas, avant tout envoi vers le réglage. Le bouton principal
+        // vaut accord, « Refuser » ferme l'écran sans rien ouvrir.
+        LinearLayout disclosure = Ui.column(this, 8);
+        disclosure.setBackground(Ui.outlined(this, Color.WHITE, Ui.LINE, 12));
+        disclosure.setPadding(dp(14), dp(12), dp(14), dp(12));
+        disclosure.addView(Ui.text(this, getString(R.string.a11y_disclosure_title), 14, Ui.INK, true));
+        disclosure.addView(Ui.text(this, getString(R.string.a11y_disclosure), 13, Ui.MUTED, false));
+        disclosure.addView(Ui.text(this, getString(R.string.a11y_disclosure_uses), 13, Ui.MUTED, false));
+        disclosure.addView(Ui.text(this, getString(R.string.a11y_disclosure_data), 13, Ui.MUTED, false));
+        root.addView(disclosure, Ui.fill(this, 0));
 
         LinearLayout step = Ui.row(this, 10);
         step.setGravity(Gravity.TOP);

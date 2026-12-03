@@ -68,12 +68,14 @@ impl std::fmt::Debug for Running {
 }
 
 impl Running {
-    /// Démarre l'agent avec la configuration de `files_dir`.
+    /// Démarre l'agent avec la configuration de `files_dir`. `self_update` : faux dans la version
+    /// Google Play (mises à jour par le Play Store, pas par la console).
     pub fn start(
         files_dir: &Path,
         cache_dir: &Path,
         host: Arc<dyn Host>,
         device: Arc<Mutex<DeviceInfo>>,
+        self_update: bool,
     ) -> Result<Self, StartError> {
         let paths = Paths::new(files_dir);
         let config = AgentConfig::load(&paths.config)
@@ -91,6 +93,11 @@ impl Running {
             cache_dir.to_path_buf(),
             AGENT_VERSION,
         );
+        let platform = if self_update {
+            platform
+        } else {
+            platform.without_self_update()
+        };
         let shutdown = CancellationToken::new();
         let (done_tx, done) = std::sync::mpsc::channel();
         let token = shutdown.clone();
@@ -234,6 +241,7 @@ mod tests {
             dir.path(),
             Arc::new(FakeHost::default()),
             Arc::new(Mutex::new(DeviceInfo::default())),
+            true,
         )
         .expect_err("non enrôlé");
         assert!(matches!(error, StartError::NotConfigured(_)));
@@ -254,6 +262,7 @@ mod tests {
             dir.path(),
             Arc::clone(&host) as Arc<dyn Host>,
             Arc::new(Mutex::new(DeviceInfo::default())),
+            true,
         )
         .expect("démarrage");
         let deadline = std::time::Instant::now() + Duration::from_secs(10);

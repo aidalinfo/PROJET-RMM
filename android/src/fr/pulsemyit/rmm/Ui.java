@@ -2,11 +2,14 @@ package fr.pulsemyit.rmm;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -48,6 +51,29 @@ final class Ui {
     static final int HANDLE = Color.parseColor("#CCCED1");
 
     private Ui() {}
+
+    /**
+     * Android 15+ dessine l'application sous les barres système (bord à bord imposé à partir de
+     * targetSdk 35) : la racine de l'écran reçoit leur hauteur (et celle du clavier) en marge
+     * intérieure, en plus de la sienne ; son fond passe sous les barres. Avant Android 15, Android
+     * réserve lui-même la place : rien à faire.
+     */
+    static View fitSystemBars(View root) {
+        if (Build.VERSION.SDK_INT < 35) {
+            return root;
+        }
+        int left = root.getPaddingLeft();
+        int top = root.getPaddingTop();
+        int right = root.getPaddingRight();
+        int bottom = root.getPaddingBottom();
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            view.setPadding(left + bars.left, top + bars.top, right + bars.right, bottom + bars.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        return root;
+    }
 
     static int dp(Context c, float value) {
         return Math.round(TypedValue.applyDimension(

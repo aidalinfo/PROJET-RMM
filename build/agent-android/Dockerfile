@@ -2,7 +2,8 @@
 #
 # Agent Android (lot 13, ADR 0020) : bibliothèque Rust `rmm-agent-android` pour arm64-v8a et x86_64
 # (cargo-ndk), application Java assemblée SANS Gradle (android/build.sh : aapt2, javac, d8,
-# zipalign, apksigner), APK signé et manifeste. Doc : docs/exploitation/agent-android.md.
+# zipalign, apksigner), APK signé (voie « serveur »), AAB signé (voie Google Play : bundletool,
+# jarsigner) et manifeste. Doc : docs/exploitation/agent-android.md.
 #
 #   docker build -f build/agent-android/Dockerfile --build-arg GIT_COMMIT=$(git rev-parse HEAD) \
 #                --output type=local,dest=dist .
@@ -26,10 +27,15 @@ FROM rust:1.99.1-slim-trixie@sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58
 # JDK 17 (Temurin) : javac, d8 et apksigner.
 ARG JDK_URL=https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_linux_hotspot_17.0.21.1_2.tar.gz
 ARG JDK_SHA256=0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4
-# SDK Android : build-tools 34.0.0 et plateforme 34 (android.jar), NDK r28c (pages de 16 Ko par défaut).
-ARG BUILD_TOOLS_VERSION=34.0.0
-ARG BUILD_TOOLS_SHA256=e858c4b60069d0431051b225d384413b1643e1289b00a4825aed347f25bd510f
-ARG PLATFORM_SHA256=16fdb74c55e59ae3ef52def135aec713508467bd56d7dabcd8c9be31fa8b20f3
+# SDK Android : build-tools 36.0.0 et plateforme 36 (android.jar ; targetSdk 36 exigé par Google Play
+# depuis le 31/08/2026), NDK r28c (pages de 16 Ko par défaut). Empreintes de build-tools et de la
+# plateforme relevées le 03/12/2026 (SHA-1 du catalogue concordant).
+ARG BUILD_TOOLS_VERSION=36.0.0
+ARG BUILD_TOOLS_SHA256=5d9ac77fb6ff43d9da518a337b4fcf8f9097113df531d99ccefe80ef7ce8250b
+ARG PLATFORM_SHA256=37607369a28c5b640b3a7998868d45898ebcb777565a0e85f9acf36f29631d2e
+# bundletool (AAB de la voie Google Play) : SHA-256 publié par la release GitHub, relevé le 03/12/2026.
+ARG BUNDLETOOL_VERSION=1.18.3
+ARG BUNDLETOOL_SHA256=a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
 ARG NDK_VERSION=28.2.13676358
 ARG NDK_SHA256=dfb20d396df28ca02a8c708314b814a4d961dc9074f9a161932746f815aa552f
 ARG CARGO_NDK_VERSION=4.1.2
@@ -64,19 +70,26 @@ RUN set -eu; \
       unzip -q "$1" -d /tmp/unpack; rm "$1"; \
       mv /tmp/unpack/* "$2"; rm -rf /tmp/unpack; \
     }; \
-    fetch-verified "https://dl.google.com/android/repository/build-tools_r34-linux.zip" /tmp/bt.zip "$BUILD_TOOLS_SHA256"; \
+    fetch-verified "https://dl.google.com/android/repository/build-tools_r36_linux.zip" /tmp/bt.zip "$BUILD_TOOLS_SHA256"; \
     unpack /tmp/bt.zip "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION"; \
-    fetch-verified "https://dl.google.com/android/repository/platform-34-ext7_r03.zip" /tmp/platform.zip "$PLATFORM_SHA256"; \
-    unpack /tmp/platform.zip "$ANDROID_HOME/platforms/android-34"; \
+    fetch-verified "https://dl.google.com/android/repository/platform-36_r02.zip" /tmp/platform.zip "$PLATFORM_SHA256"; \
+    unpack /tmp/platform.zip "$ANDROID_HOME/platforms/android-36"; \
     fetch-verified "https://dl.google.com/android/repository/android-ndk-r28c-linux.zip" /tmp/ndk.zip "$NDK_SHA256"; \
     unpack /tmp/ndk.zip "$ANDROID_NDK_HOME"; \
-    test -f "$ANDROID_HOME/platforms/android-34/android.jar"; \
+    test -f "$ANDROID_HOME/platforms/android-36/android.jar"; \
     "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt2" version; \
     "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner" --version; \
     grep -q "Pkg.Revision = ${NDK_VERSION}" "$ANDROID_NDK_HOME/source.properties"
-ENV ANDROID_JAR=/opt/android-sdk/platforms/android-34/android.jar
+ENV ANDROID_JAR=/opt/android-sdk/platforms/android-36/android.jar
 ENV BUILD_TOOLS=/opt/android-sdk/build-tools/${BUILD_TOOLS_VERSION}
 ENV READELF=/opt/android-sdk/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf
+
+RUN set -eu; \
+    mkdir -p /opt/bundletool; \
+    fetch-verified "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar" \
+      /opt/bundletool/bundletool.jar "$BUNDLETOOL_SHA256"; \
+    java -jar /opt/bundletool/bundletool.jar version
+ENV BUNDLETOOL=/opt/bundletool/bundletool.jar
 
 RUN cargo install --locked "cargo-ndk@${CARGO_NDK_VERSION}"
 
@@ -114,7 +127,7 @@ RUN set -eu; \
     echo "compilation Android : $(( $(date +%s) - start )) s"; \
     ls -l /work/jniLibs/*/
 
-# APK signé et manifeste. SIGNING (« release » dans les runs qui reçoivent les secrets) et
+# APK et AAB signés, manifeste. SIGNING (« release » dans les runs qui reçoivent les secrets) et
 # SIGNING_CERT_SHA256 (empreinte publique attendue) entrent dans la clé de cache de cette étape :
 # BuildKit ignore le contenu des secrets, et une construction signée ne doit jamais réutiliser une
 # étape construite sans eux.
@@ -131,6 +144,6 @@ RUN --mount=type=secret,id=android_signing_keystore --mount=type=secret,id=andro
         || { echo "construction signée demandée, mais secrets absents ou vides" >&2; exit 1; }; \
     fi
 
-# Étape finale : APK et manifeste, rien d'autre.
+# Étape finale : APK, AAB et manifeste, rien d'autre.
 FROM scratch
 COPY --from=builder /out/ /

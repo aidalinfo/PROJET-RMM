@@ -18,6 +18,7 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.window.OnBackInvokedDispatcher;
 
 /**
  * Demande de prise en main (maquette 3c) : plein écran façon appel entrant, affichée même sur
@@ -46,7 +47,12 @@ public class RequestActivity extends Activity {
             return;
         }
         request = SessionState.request;
-        setContentView(build());
+        setContentView(Ui.fitSystemBars(build()));
+        if (Build.VERSION.SDK_INT >= 33) {
+            // targetSdk 36 : retour prédictif, onBackPressed n'est plus appelé. Retour = refuser.
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::refuse);
+        }
         tick();
     }
 
@@ -163,6 +169,7 @@ public class RequestActivity extends Activity {
         finish();
     }
 
+    /** Android 12 et avant (retour classique) ; ensuite, rappel enregistré dans {@link #onCreate}. */
     @Override
     public void onBackPressed() {
         refuse();

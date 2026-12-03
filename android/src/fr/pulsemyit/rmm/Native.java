@@ -31,7 +31,8 @@ final class Native {
 
     private Native() {}
 
-    static native String start(String filesDir, String cacheDir);
+    /** {@code selfUpdate} : faux dans la voie Google Play (le Play Store met l'application à jour). */
+    static native String start(String filesDir, String cacheDir, boolean selfUpdate);
 
     static native void stop();
 

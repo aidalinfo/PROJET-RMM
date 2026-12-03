@@ -7,7 +7,10 @@
 //!   binaires ([`crate::store::PackageStore`]), adressé par son SHA-256.
 //! - **Campagnes** ([`Campaign`]) : une version cible, sur des machines figées à la création. Pour
 //!   chaque machine, le binaire retenu est celui de son système et de son architecture ; une machine
-//!   déjà à la version cible est `skipped`, une machine sans binaire publié `unsupported`.
+//!   déjà à la version cible est `skipped`, une machine sans binaire publié `unsupported`, comme
+//!   une machine dont l'agent n'annonce pas l'auto-mise à jour (`self_update`) : version Google Play
+//!   de l'agent Android (mise à jour par le Play Store, ADR 0020 du 03/12/2026), agent Windows lancé
+//!   hors service. Une machine qui ne s'est jamais connectée (capacités inconnues) reste visée.
 //! - **Déploiement progressif** : le planificateur envoie l'ordre à au plus `batch_size` machines à
 //!   la fois ; il **arrête** la campagne ([`Database::evaluate_campaign`]) quand la part d'échecs
 //!   (refus, retours arrière, absences de résultat) dépasse le seuil.
@@ -23,7 +26,7 @@
 
 use std::collections::BTreeMap;
 
-use rmm_protocol::handshake::{Arch, OsFamily};
+use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
 use rmm_protocol::ids::AgentId;
 use rmm_protocol::messages::{AgentError, AgentErrorCode};
 use rmm_protocol::update::{UpdateState, UpdateStatus};
@@ -38,6 +41,7 @@ use crate::error::{Error, Result, unexpected};
 use crate::ids::{AgentReleaseId, GroupId, MachineId, UpdateCampaignId};
 use crate::page::{Page, PageRequest};
 use crate::repo::deployments::MAX_MACHINES_PER_DEPLOYMENT;
+use crate::repo::machines::capability_name;
 use crate::repo::packages::{clean_file_name, lock_package_file, sha256_from_db};
 use crate::repo::{arch_str, clean_name, os_family_str, parse_arch, parse_os_family};
 use crate::scope::{OrgId, OrgScope};
@@ -557,6 +561,10 @@ impl TryFrom<TargetRow> for CampaignTarget {
     }
 }
 
+/// Motif d'une machine écartée parce que son agent n'annonce pas l'auto-mise à jour.
+pub const SELF_UPDATE_DECLINED: &str =
+    "l'agent ne se met pas à jour par la console (installé depuis Google Play, ou hors service)";
+
 /// Machine visée lue à la création d'une campagne.
 #[derive(sqlx::FromRow)]
 struct MachineRow {
@@ -564,6 +572,19 @@ struct MachineRow {
     os_family: Option<String>,
     arch: Option<String>,
     agent_version: String,
+    /// Capacités annoncées à la dernière connexion ; `None` : jamais connectée.
+    capabilities: Option<Vec<String>>,
+}
+
+impl MachineRow {
+    /// L'agent a annoncé ses capacités, sans l'auto-mise à jour : un ordre `UpdateAgent` serait
+    /// refusé (version Google Play de l'agent Android, agent hors service).
+    fn declines_self_update(&self) -> bool {
+        let wanted = capability_name(AgentCapability::SelfUpdate);
+        self.capabilities
+            .as_ref()
+            .is_some_and(|names| !names.iter().any(|name| Some(name) == wanted.as_ref()))
+    }
 }
 
 /// Cause bornée, sans caractère de contrôle.
@@ -979,7 +1000,7 @@ impl Database {
                     )));
                 }
                 let found: Vec<MachineRow> = sqlx::query_as(
-                    "SELECT id, os_family, arch, agent_version FROM rmm.machines \
+                    "SELECT id, os_family, arch, agent_version, capabilities FROM rmm.machines \
                      WHERE organization_id = $1 AND id = ANY($2) AND deleted_at IS NULL \
                      ORDER BY id",
                 )
@@ -1004,7 +1025,7 @@ impl Database {
                     return Err(Error::NotFound);
                 }
                 let found: Vec<MachineRow> = sqlx::query_as(
-                    "SELECT id, os_family, arch, agent_version FROM rmm.machines \
+                    "SELECT id, os_family, arch, agent_version, capabilities FROM rmm.machines \
                      WHERE organization_id = $1 AND group_id = $2 AND disabled_at IS NULL \
                      AND deleted_at IS NULL ORDER BY id LIMIT $3",
                 )
@@ -1063,6 +1084,8 @@ impl Database {
             };
             let (status, reason) = if machine.agent_version == version {
                 ("skipped", Some("déjà à la version cible"))
+            } else if machine.declines_self_update() {
+                ("unsupported", Some(SELF_UPDATE_DECLINED))
             } else if release.is_none() {
                 (
                     "unsupported",

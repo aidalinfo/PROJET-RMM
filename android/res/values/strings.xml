@@ -150,13 +150,19 @@
     <string name="a11y_requested_text">Touchez pour activer l\'accessibilité.</string>
     <string name="a11y_title">Activer le contrôle à distance</string>
     <string name="a11y_why">Pour que le technicien puisse toucher l\'écran et appuyer sur Retour, Accueil ou Récents, Android demande d\'activer le service d\'accessibilité de l\'application.</string>
-    <string name="a11y_step_service">Touchez « Ouvrir le réglage », activez « myIT Agent : prise en main », puis confirmez. Revenez ensuite ici.</string>
-    <string name="a11y_step_try">Touchez « Ouvrir le réglage », puis le bouton du service. Si Android affiche « Paramètre restreint », touchez OK et revenez ici : l\'application vous montrera comment le débloquer.</string>
-    <string name="a11y_step_restricted">Android bloque ce réglage pour une application installée hors du Play Store. Touchez « Ouvrir la fiche de l\'application », puis ⋮ (en haut à droite) et « Autoriser les paramètres restreints », puis revenez ici. Sur certains appareils, la fiche n\'a pas de menu ⋮ : demandez alors à votre technicien de lever le blocage depuis un ordinateur.</string>
+    <string name="a11y_step_service">Touchez « Accepter et ouvrir le réglage », activez « myIT Agent : prise en main », puis confirmez. Revenez ensuite ici.</string>
+    <string name="a11y_step_try">Touchez « Accepter et ouvrir le réglage », puis le bouton du service. Si Android affiche « Paramètre restreint », touchez OK et revenez ici : l\'application vous montrera comment le débloquer.</string>
+    <string name="a11y_step_restricted">Android bloque ce réglage pour une application installée hors du Play Store. Touchez « Accepter et ouvrir la fiche », puis ⋮ (en haut à droite) et « Autoriser les paramètres restreints », puis revenez ici. Sur certains appareils, la fiche n\'a pas de menu ⋮ : demandez alors à votre technicien de lever le blocage depuis un ordinateur.</string>
     <string name="a11y_still_restricted">Les paramètres restreints sont encore bloqués. Dans la fiche de l\'application, touchez ⋮ (en haut à droite) puis « Autoriser les paramètres restreints ». Si l\'entrée n\'apparaît pas, ouvrez d\'abord le réglage du service et touchez-le une fois. Toujours pas de menu ⋮ (certaines tablettes Samsung) : votre technicien peut lever le blocage en branchant l\'appareil à un ordinateur (adb).</string>
-    <string name="a11y_open_service">Ouvrir le réglage</string>
-    <string name="a11y_open_app">Ouvrir la fiche de l\'application</string>
-    <string name="a11y_later">Plus tard</string>
+    <string name="a11y_open_service">Accepter et ouvrir le réglage</string>
+    <string name="a11y_open_app">Accepter et ouvrir la fiche</string>
+    <string name="a11y_later">Refuser</string>
+    <!-- Avertissement visible (politique AccessibilityService de Google Play) : affiché avant tout
+         envoi vers le réglage ; l'accord est le bouton « Accepter et ouvrir… ». -->
+    <string name="a11y_disclosure_title">Utilisation du service d\'accessibilité</string>
+    <string name="a11y_disclosure">myIT Agent utilise l\'API d\'accessibilité d\'Android (AccessibilityService) pour la prise en main à distance par le service informatique de votre organisation, et seulement pendant une session que vous avez acceptée. Ce n\'est pas un outil d\'aide aux personnes handicapées.</string>
+    <string name="a11y_disclosure_uses">Elle sert à :\n• toucher, appuyer longuement et faire glisser sur l\'écran à la place du technicien ;\n• appuyer sur Retour, Accueil, Récents et ouvrir les notifications ;\n• saisir le texte du technicien dans le champ actif (le champ est lu pour y insérer le texte) ;\n• afficher la bordure et la bulle de la session.</string>
+    <string name="a11y_disclosure_data">Hors session, le service n\'agit pas. Il ne collecte, n\'enregistre et ne transmet rien de ce qui est affiché ; l\'image de l\'écran n\'est partagée qu\'après votre accord et le dialogue de capture d\'Android. Vous pouvez désactiver le service à tout moment dans les réglages d\'accessibilité.</string>
     <string name="a11y_enabled">Contrôle à distance activé</string>
     <string name="a11y_banner_title">Contrôle à distance désactivé</string>
     <string name="a11y_banner_text">Le technicien pourra voir votre écran, pas le toucher.</string>

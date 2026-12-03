@@ -352,16 +352,30 @@ async fn wait_signal(
     }
 }
 
+/// Motif du refus d'une mise à jour poussée à la version Google Play.
+pub const STORE_MANAGED: &str = "application mise à jour par Google Play, pas par la console";
+
 /// La plateforme Android.
 pub struct AndroidPlatform {
     shared: Arc<Shared>,
     downloader: Downloader,
     cache_dir: PathBuf,
     version: String,
+    /// Mises à jour par la console (voie « serveur »). Faux dans la version Google Play : le Play
+    /// Store met l'application à jour, l'agent n'annonce pas `SelfUpdate` et refuse `UpdateAgent`
+    /// (ADR 0020, 03/12/2026).
+    self_update: bool,
 }
 
 impl AndroidPlatform {
     /// `connector` : même certificat épinglé que le canal de contrôle (téléchargement de l'APK).
+    /// Version Google Play : sans mise à jour par la console.
+    #[must_use]
+    pub fn without_self_update(mut self) -> Self {
+        self.self_update = false;
+        self
+    }
+
     pub fn new(
         shared: Arc<Shared>,
         connector: PinnedConnector,
@@ -374,6 +388,7 @@ impl AndroidPlatform {
             downloader: Downloader::new(connector, server_url),
             cache_dir,
             version: version.to_owned(),
+            self_update: true,
         }
     }
 
@@ -612,12 +627,12 @@ impl Platform for AndroidPlatform {
     }
 
     fn capabilities(&self) -> Vec<AgentCapability> {
-        vec![
-            AgentCapability::Inventory,
-            AgentCapability::Desktop,
-            AgentCapability::SelfUpdate,
-            AgentCapability::HelpRequest,
-        ]
+        let mut capabilities = vec![AgentCapability::Inventory, AgentCapability::Desktop];
+        if self.self_update {
+            capabilities.push(AgentCapability::SelfUpdate);
+        }
+        capabilities.push(AgentCapability::HelpRequest);
+        capabilities
     }
 
     async fn inventory(&self) -> Result<Inventory, PlatformError> {
@@ -637,6 +652,18 @@ impl Platform for AndroidPlatform {
     }
 
     async fn update_agent(&self, order: AgentUpdate, outbox: Outbox) -> Result<(), PlatformError> {
+        if !self.self_update {
+            // Un serveur qui ignorerait l'absence de `SelfUpdate` : refus net, rien n'est téléchargé.
+            tracing::warn!(version = %order.version, "mise à jour par la console refusée (Google Play)");
+            report(
+                &outbox,
+                &order.version,
+                UpdateState::Rejected {
+                    reason: STORE_MANAGED.to_owned(),
+                },
+            );
+            return Ok(());
+        }
         let Some(_slot) = self.shared.installs.begin() else {
             return Err(PlatformError::new(
                 AgentErrorCode::Busy,
@@ -1241,5 +1268,64 @@ mod tests {
         // La place est libérée : une autre proposition est traitée.
         platform.update_agent(order, outbox).await.expect("traité");
         assert!(rx.recv().await.is_some());
+    }
+
+    fn play_platform(shared: &Arc<Shared>) -> AndroidPlatform {
+        AndroidPlatform::new(
+            Arc::clone(shared),
+            PinnedConnector::new([0; 32], Duration::from_secs(1)).expect("connecteur"),
+            "wss://h/agent",
+            PathBuf::from("/tmp"),
+            "0.3.3",
+        )
+        .without_self_update()
+    }
+
+    #[test]
+    fn la_version_google_play_n_annonce_pas_l_auto_mise_a_jour() {
+        let (shared, _host) = shared();
+        let capabilities = play_platform(&shared).capabilities();
+        assert!(!capabilities.contains(&AgentCapability::SelfUpdate));
+        // Le reste ne change pas.
+        assert!(capabilities.contains(&AgentCapability::Inventory));
+        assert!(capabilities.contains(&AgentCapability::Desktop));
+        assert!(capabilities.contains(&AgentCapability::HelpRequest));
+    }
+
+    #[tokio::test]
+    async fn la_version_google_play_refuse_une_mise_a_jour_valide() {
+        let (shared, host) = shared();
+        let platform = play_platform(&shared);
+        let (outbox, mut rx) = Outbox::channel();
+        // Ordre recevable par la voie serveur (version plus récente) : refusé quand même.
+        let order = AgentUpdate {
+            version: "0.4.0".into(),
+            artifact: rmm_protocol::package::Artifact {
+                url: "/a.apk".into(),
+                size: 4096,
+                sha256: [0; 32],
+            },
+            signature: None,
+            rollback_after_secs: 60,
+        };
+        platform.update_agent(order, outbox).await.expect("traité");
+        let Some(AgentMessage::UpdateStatus(status)) = rx.recv().await else {
+            panic!("état attendu");
+        };
+        assert_eq!(status.version, "0.4.0");
+        assert_eq!(
+            status.state,
+            UpdateState::Rejected {
+                reason: STORE_MANAGED.to_owned()
+            }
+        );
+        // Ni téléchargement annoncé, ni installation demandée à l'application.
+        assert!(rx.try_recv().is_err());
+        assert!(
+            !host
+                .take()
+                .iter()
+                .any(|event| matches!(event, HostEvent::Install { .. }))
+        );
     }
 }

@@ -87,12 +87,12 @@ L’écran **Autorisations** de l’application liste ce qu’il reste à accord
 
 1. **Notifications** : pour prévenir l’utilisateur d’une demande de prise en main.
 2. **Demandes en plein écran** : la demande s’affiche comme un appel, même téléphone verrouillé.
-3. **Service d’accessibilité** : permet au technicien de toucher l’écran et de saisir du texte. Sans lui, le technicien peut seulement **voir** l’écran. **Activer** ouvre l’écran **Activer le contrôle à distance**, qui mène au bon réglage. S’il est grisé, voir l’étape 3.
+3. **Service d’accessibilité** : permet au technicien de toucher l’écran et de saisir du texte. Sans lui, le technicien peut seulement **voir** l’écran. **Activer** ouvre l’écran **Activer le contrôle à distance** : il explique ce que fait le service d’accessibilité (et ce qu’il ne fait pas), puis **Accepter et ouvrir le réglage** mène au bon réglage ; **Refuser** ferme l’écran. S’il est grisé, voir l’étape 3.
 
 > [!NOTE]
 > Une application ne peut pas s’accorder elle-même l’accessibilité : seul l’utilisateur du téléphone peut l’activer. Tant qu’elle manque, l’application le rappelle : écran **Activer le contrôle à distance** à l’ouverture, bandeau sur l’accueil et notification persistante.
 4. **Fonctionnement en arrière-plan** : garde le téléphone joignable écran éteint (Android cesse d’optimiser la batterie pour l’application).
-5. **Mises à jour de l’application** : permet d’installer les mises à jour envoyées par la console, toujours après confirmation de l’utilisateur.
+5. **Mises à jour de l’application** : permet d’installer les mises à jour envoyées par la console, toujours après confirmation de l’utilisateur. Cette ligne n’existe pas dans la version Google Play de l’application, mise à jour par le Play Store.
 
 Quand tout est accordé, l’écran affiche « Toutes les autorisations nécessaires sont accordées ». Touchez **Continuer** : l’accueil indique « Relié au service informatique ».
 
@@ -121,7 +121,7 @@ Si le téléphone n’est pas relié au serveur, l’application affiche « Dema
 
 ## Mettre à jour et désinstaller
 
-Les mises à jour de l’application partent de la console, comme pour les autres agents ; Android demande toujours une confirmation sur le téléphone. Pour retirer l’application, l’utilisateur délie d’abord le téléphone. Voir [Mettre à jour et désinstaller](./update-uninstall.md#telephones-android).
+Les mises à jour de l’application partent de la console, comme pour les autres agents ; Android demande toujours une confirmation sur le téléphone. Si l’application a été installée depuis **Google Play** (une fois publiée sur le Play Store par votre éditeur), c’est le Play Store qui la met à jour : une campagne de la console indique alors ce téléphone comme « Non prise en charge ». Pour retirer l’application, l’utilisateur délie d’abord le téléphone. Voir [Mettre à jour et désinstaller](./update-uninstall.md#telephones-android).
 
 ## Limites
 

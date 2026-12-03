@@ -36,9 +36,19 @@ final class Updater {
 
     private Updater() {}
 
+    /**
+     * Mises à jour par la console : seulement dans la voie « serveur ». Distribuée par Google Play,
+     * l'application est mise à jour par le Play Store (politique « Device and Network Abuse ») : le
+     * cœur n'annonce pas l'auto-mise à jour et refuse l'ordre (ADR 0020, 03/12/2026).
+     */
+    static boolean enabled(Context context) {
+        return "server".equals(context.getString(R.string.build_distribution));
+    }
+
     static void install(Context context, String version, String path) {
         File apk = new File(path);
-        String problem = verify(context, apk);
+        String problem = enabled(context) ? verify(context, apk)
+                : "mise à jour par Google Play, pas par la console";
         if (problem != null) {
             Log.w(TAG, "mise à jour " + version + " refusée : " + problem);
             Native.installResult(version, Native.INSTALL_FAILED, problem);

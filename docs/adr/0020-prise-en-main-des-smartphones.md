@@ -227,7 +227,8 @@ Rien de cela ne remplace l'essai sur téléphones réels (points 1 à 5).
      jour par un APK de production ; la construction sans secret reste verte, mais l'APK n'est pas
      publié par le serveur.
 4. Le test réel (points 1 à 4 ci-dessus) devient un **critère d'acceptation du lot 13** : aucun APK
-   n'est publié par le serveur tant qu'il n'est pas joué. Le point 5 (Google Play) est sans objet.
+   n'est publié par le serveur tant qu'il n'est pas joué. Le point 5 (Google Play) est sans objet
+   *(revu le 03/12/2026 : Google Play devient une seconde voie, voir « Seconde voie : Google Play »)*.
    *Décision du commanditaire du 2 décembre 2026* : l'APK de production est publiable sans attendre
    l'essai sur Pixel (Samsung Galaxy Tab A8 validée le 01/12/2026) ; voir ADR 0027, point 1.
 
@@ -364,6 +365,48 @@ production, `pulse-rmm-release.jks` (alias `pulse-rmm`) ; Google a validé l'ins
 - **Code** : classes Java dans `fr.pulsemyit.rmm`, fonctions JNI `Java_fr_pulsemyit_rmm_Native_*`,
   empreinte attendue dans `build/agent-android/signing-cert.sha256`, secrets
   `RMM_ANDROID_SIGNING_*` redéposés avec le nouveau magasin (`docs/exploitation/agent-android.md` § 4).
+
+## Seconde voie : Google Play (décision du commanditaire, 03/12/2026)
+
+**Question** : publier aussi l'agent sur Google Play ? **Décision** : « Oui, en plus de l'APK ». La
+voie « serveur » (APK servi par le produit, mises à jour poussées par la console, point 3 ci-dessus et
+ADR 0027) est **gardée telle quelle** ; une version Google Play s'y **ajoute**. Cela revient sur « Le
+point 5 (Google Play) est sans objet ». Comptes, fiche, politique de confidentialité, « Sécurité des
+données » et classification relèvent du commanditaire.
+
+**Options écartées** : remplacer l'APK par Google Play (perd les parcs sans compte Google et la mise
+à jour par la console) ; une seule application pour les deux voies avec auto-mise à jour (refusée par
+la politique « Device and Network Abuse » : une application de Google Play ne se met pas à jour
+elle-même et ne doit pas demander `REQUEST_INSTALL_PACKAGES` pour cela) ; un autre nom de paquet pour
+Google Play (deux applications, deux enrôlements, pas de passage de l'une à l'autre).
+
+**Réalisation** (`docs/exploitation/agent-android.md` § 8) :
+
+1. **Même application, deux constructions** : même nom de paquet, **même clé** (Play App Signing en
+   « utiliser ma clé existante », PEPK), même versionCode. `android/build.sh` prend
+   `DISTRIBUTION=server|play` ; la voie Play retire du manifeste `REQUEST_INSTALL_PACKAGES` et
+   `InstallReceiver`, masque la ligne « Mises à jour » de l'écran 3a, et le cœur n'annonce pas
+   `self_update` et refuse `UpdateAgent`.
+2. **Protocole inchangé** : l'absence de `self_update` suffit (même cas que l'agent Windows hors
+   service). Le serveur classe `unsupported` à la création d'une campagne toute machine dont les
+   capacités connues n'incluent pas `self_update` (changement de comportement aussi pour l'agent
+   Windows hors service, qui recevait un ordre voué à l'échec). Machine jamais connectée : visée.
+3. **AAB** sans Gradle : aapt2 `--proto-format`, bundletool 1.18.3 `build-bundle` (bibliothèques
+   compressées et extraites, comme dans l'APK), signature jarsigner ; contrôlé par `bundletool
+   validate` et par l'APK universel qu'en tire `build-apks`. En artefact du run seulement.
+4. **targetSdk 34 → 36**, pour les deux voies (exigence de Google Play depuis le 31/08/2026) :
+   affichage bord à bord sur Android 15+ (marges des barres système sur chaque écran) et retour
+   prédictif (`OnBackInvokedCallback` pour le refus de l'écran de demande). L'APK servi par le
+   serveur change donc aussi de comportement sur Android 15 et 16.
+5. **Avertissement visible** (politique AccessibilityService) dans les deux voies : usage, actions,
+   données, accord explicite (« Accepter et ouvrir le réglage » / « Refuser ») avant tout envoi vers
+   le réglage, par l'écran unique `AccessibilityActivity`.
+
+**Test réel** : la construction prouve l'AAB (validation bundletool, signataire, manifeste sans
+auto-mise à jour, APK universel à deux ABI). Restent au commanditaire : le téléversement sur la piste
+de test interne, le rapport de pré-lancement, l'examen de la déclaration d'accessibilité par Google
+(**l'acceptation n'est pas garantie**, point 4 des constats), la vidéo de démonstration ; et, sur
+téléphone, l'affichage bord à bord et le Retour sur Android 15/16.
 
 ## Sources (relevées le 30/11/2026)
 
