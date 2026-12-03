@@ -401,7 +401,7 @@ defineExpose({ open, join, terminate })
           <button v-if="phase === 'live' && session" type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="terminal-invite" @click="inviteOpen = true">{{ t('terminal.actions.invite') }}</button>
           <button v-if="phase === 'live'" type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.72_0.16_25)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="terminal-terminate" @click="confirmTerminate = true">{{ t('terminal.actions.terminate') }}</button>
         </div>
-        <div ref="host" class="h-[460px] px-3 py-2.5" data-test="terminal-host" />
+        <div ref="host" class="fb-block h-[460px] px-3 py-2.5" data-test="terminal-host" />
       </div>
 
       <div v-if="phase === 'ended' && end" role="status" class="flex items-center gap-2.5 flex-wrap px-3.5 py-3 rounded-(--radius-sm) text-[13px]" :class="endIsError ? 'bg-(--err-soft)' : 'bg-(--surface-2)'" data-test="terminal-end">

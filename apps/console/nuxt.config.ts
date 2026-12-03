@@ -29,6 +29,9 @@ export default defineNuxtConfig({
       // console.<domaine>/api/v1 vers le service Rust. Surchargée par NUXT_PUBLIC_RMM_API_BASE.
       rmmApiBase: '',
       appVersion: pkg.version,
+      // Feedback Hub, facultatif (app/utils/feedback.ts, docs/exploitation/feedback.md) : vide = désactivé.
+      // NUXT_PUBLIC_FEEDBACK_ENDPOINT, _PROJECT_KEY, _SCRIPT_URL et _ACTIVATION (`query` par défaut).
+      feedback: { endpoint: '', projectKey: '', scriptUrl: '', activation: '' },
     },
   },
   colorMode: {

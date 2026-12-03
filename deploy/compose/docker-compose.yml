@@ -189,6 +189,11 @@ services:
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       RMM_BILLING_PLANS: ${RMM_BILLING_PLANS:-}
+      # Feedback Hub, facultatif : vide = aucun script chargé, rien ne sort (docs/exploitation/feedback.md).
+      NUXT_PUBLIC_FEEDBACK_ENDPOINT: ${RMM_FEEDBACK_ENDPOINT:-}
+      NUXT_PUBLIC_FEEDBACK_PROJECT_KEY: ${RMM_FEEDBACK_PROJECT_KEY:-}
+      NUXT_PUBLIC_FEEDBACK_SCRIPT_URL: ${RMM_FEEDBACK_SCRIPT_URL:-}
+      NUXT_PUBLIC_FEEDBACK_ACTIVATION: ${RMM_FEEDBACK_ACTIVATION:-}
     networks:
       rmm:
         ipv4_address: ${RMM_NETWORK_PREFIX:-172.30.0}.40

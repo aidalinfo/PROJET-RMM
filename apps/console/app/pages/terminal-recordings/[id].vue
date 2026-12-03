@@ -292,7 +292,7 @@ const machineName = computed(() => recording.value?.machine_name ?? recording.va
             <span class="font-mono text-xs" data-test="replay-position">{{ $t('terminalRecordings.replay.position', { current: formatClock(position), total: formatClock(duration) }) }}</span>
           </div>
           <div class="overflow-auto px-3 py-2.5">
-            <div ref="host" class="min-h-[420px]" data-test="replay-host" />
+            <div ref="host" class="fb-block min-h-[420px]" data-test="replay-host" />
           </div>
         </div>
         <p v-if="exit && finished" class="m-0 text-(--text-3) text-[13px]" data-test="replay-exited">

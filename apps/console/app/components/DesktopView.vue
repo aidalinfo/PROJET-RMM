@@ -857,7 +857,7 @@ defineExpose({ open, terminate, leave })
         <canvas
           ref="canvas"
           tabindex="0"
-          class="block w-full h-[70vh] object-contain outline-none cursor-default bg-black"
+          class="fb-block block w-full h-[70vh] object-contain outline-none cursor-default bg-black"
           :aria-label="android ? t('desktop.android.canvas', { name: machine.hostname }) : t('desktop.canvas', { name: machine.hostname })"
           data-test="desktop-canvas"
           @pointermove="onPointerMove"
