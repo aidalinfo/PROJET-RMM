@@ -1,0 +1,1348 @@
+{
+  "schema_version": "1.0",
+  "document_id": "RMM-CSPN-MANIFEST-001",
+  "document_revision": "0.1",
+  "prepared_on": "2026-12-04",
+  "date_context_timezone": "Europe/Paris",
+  "status": "preparatory_not_approved_not_an_evaluation_result",
+  "project": {
+    "repository": "https://github.com/aidalinfo/PROJET-RMM",
+    "provisional_name": "PROJET-RMM",
+    "declared_license": "AGPL-3.0-only",
+    "legal_developer_identity": "to_confirm",
+    "sponsor_legal_identity": "to_confirm"
+  },
+  "source_baseline": {
+    "commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077",
+    "declared_workspace_version": "0.9.0",
+    "declared_console_version": "0.9.0",
+    "source_review_method": "static_targeted_review",
+    "full_line_by_line_review": false,
+    "runtime_source_modified_by_this_preparation": false
+  },
+  "candidate": {
+    "scope_status": "proposal_pending_CESTI_and_CCN",
+    "deployment_proposal": "self_hosted",
+    "components_proposed": [
+      "console_Nuxt_Better_Auth",
+      "Rust_server_API_gateway_relay_scheduler",
+      "Windows_x86_64_agent",
+      "delivered_proxy_database_configuration_and_dependencies"
+    ],
+    "server_platform_proposal": "Linux_amd64",
+    "agent_platform_proposal": "Windows_x86_64",
+    "version": null,
+    "tag": null,
+    "source_commit": null,
+    "freeze_date": null,
+    "artifacts": [],
+    "artifacts_status": "not_built_or_received_for_this_evaluation",
+    "excluded_functions_proposal": [
+      "MCP_OAuth_AI_actions",
+      "Stripe_billing",
+      "Feedback_Hub",
+      "Android_public_downloads"
+    ],
+    "exclusion_is_implemented_and_verified": false,
+    "other_platforms_status": "Linux_macOS_Android_present_in_repository_scope_to_decide",
+    "scope_issues": [
+      62,
+      63,
+      65
+    ]
+  },
+  "documents": [
+    {
+      "path": "docs/certification/cspn/00-synthese-audit.md",
+      "sha256": "eb13a529cd0f416b23451269484b8d62ea9bb81fab064dcda0abad3546890541",
+      "bytes": 14613,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/01-referentiel-et-livrables.md",
+      "sha256": "481c24140088bb40e3a8176be8dc20e668dfa6b6c67c180c73d9cd9fe0b8687e",
+      "bytes": 20302,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/02-cible-de-securite.md",
+      "sha256": "38adca6c7457db1678227c9f1a668ada3a48649a317e05209551b974dc5d84f9",
+      "bytes": 26352,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/03-architecture-et-flux.md",
+      "sha256": "ef8b93d3bcb90028f7e96199b2181cceaa770a7988ef763433a9bad2cffcd2a5",
+      "bytes": 26557,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/04-mecanismes-cryptographiques.md",
+      "sha256": "4fa63f511ab68e9af3ae0c5558109341a9596b1a9ed517d97dbafdcfe730628a",
+      "bytes": 25849,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/05-menaces-et-risques.md",
+      "sha256": "3214dc3a51428841c3727ea4f2d51d4e274b409934c2ae9a22271e7d8b758ea6",
+      "bytes": 7845,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/06-installation-securisee.md",
+      "sha256": "c3d84bf1c27fbeb546c38a8ebb96c975bf4f5b3e8f0fe537fa51664d603803ad",
+      "bytes": 10454,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/07-administration-utilisation.md",
+      "sha256": "047af0c06dbaeff475f772b44042611a28615572c68fceb8498f8b1a9fe2a3dc",
+      "bytes": 9457,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/08-plan-evaluation-et-recette.md",
+      "sha256": "c3df0eb67804c4d5bbe86eb8fd119d4076f3963a0e8a9f56f2aed516ea4a86b4",
+      "bytes": 14066,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/09-matrice-exigences-preuves.md",
+      "sha256": "cb38b2180c4277b0af13fde4c30bdbca72de3eb53936971d41ec4fb17b7ddaf5",
+      "bytes": 32168,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/10-configuration-et-livraison.md",
+      "sha256": "3d3509e997b6512d201e63d1a7e85a9fcde1f9a0985aa798838a715f5130d7f5",
+      "bytes": 8257,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/11-vulnerabilites-et-maintenance.md",
+      "sha256": "1fdf8859a777751f721c1d29aa54802d2e053a7e2e738daddc080c00a756773d",
+      "bytes": 17046,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/12-dossier-administratif.md",
+      "sha256": "7b336e5a55a633b9978ea9bb21d5c58ac1f1d5186c18ffec49870b8ddeb5baf2",
+      "bytes": 20324,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/14-registre-issues.md",
+      "sha256": "c66490c5c04b33f3d2727cb16a9b49ad1321cc0060ea6ce7ec90ff8514b1506c",
+      "bytes": 31874,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/15-suivi-evaluation.md",
+      "sha256": "2c2acc041084ee61a5b86f6e5cb698c19afefeae9df8c460dd13ddb9fc4e01c5",
+      "bytes": 10854,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/README.md",
+      "sha256": "668f2b563c6a6d8704a1b53830e061e4abf4750eabc081bd304531103296d6e4",
+      "bytes": 7937,
+      "status": "draft_not_approved"
+    }
+  ],
+  "document_hash_policy": {
+    "algorithm": "SHA-256",
+    "path_base": "repository_root",
+    "manifest_self_hash_excluded": true,
+    "meaning": "hashes_identify_current_document_bytes_not_authenticity_or_approval",
+    "refresh_rule": "recompute_each_listed_document_hash_after_any_document_change"
+  },
+  "source_files": [
+    {
+      "path": ".cargo/audit.toml",
+      "sha256": "57913789f0eeb31973eb5036b9c31a0f15679d94a7b2bea2f8f632d0a58e02b6",
+      "bytes": 1018,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": ".seve/config.yml",
+      "sha256": "f3bf30441571974a2cc90c2deb2f694ce07f8339d92c454fc1936064b104bad0",
+      "bytes": 1658,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": ".seve/workflows/agent-android.yml",
+      "sha256": "c168f4ee9cd8580012312df4cf04c92c0715ab0418d14f082e3b9354845513b4",
+      "bytes": 5017,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": ".seve/workflows/agent-linux.yml",
+      "sha256": "9e67e2e968b3ec1bffa7eb4515cdfe7015ee2deb904a958b014d664d62321f3c",
+      "bytes": 4888,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": ".seve/workflows/agent-macos.yml",
+      "sha256": "d45efe14d9948c92389b7dfb0c23030a3a5dc5c860b0e845787792988548e67a",
+      "bytes": 4512,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": ".seve/workflows/agent-windows.yml",
+      "sha256": "07950f85f2a37d878f1de09addb1eecbe7fb2e026e35a652512227b368d10bfc",
+      "bytes": 3858,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": ".seve/workflows/checks.yml",
+      "sha256": "1d80c079e4c1f0e45592997f57ed46e82a335112f7ce6f6232174a77ce8be084",
+      "bytes": 20224,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": ".seve/workflows/main.yml",
+      "sha256": "53ac62dbae8e975456ef8f389ef7325b71677b392615a77b5029e10515c95b2e",
+      "bytes": 4948,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "CLAUDE.md",
+      "sha256": "83cda525db266a04a74a2ce282d402566d4cd9a9038b612df5f463a84bf26fed",
+      "bytes": 6907,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "Cargo.lock",
+      "sha256": "e5f367c6835fbcea4172b08e67e4f9cd477daee31cefe33a6fc08ea24bc78f63",
+      "bytes": 112278,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "Cargo.toml",
+      "sha256": "a7391df0bbfdbccb7e2ef8da4fb7038b9636d9493b301533fc55ab64f5ff9665",
+      "bytes": 1099,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "8d56b405468aad11f87ab5763f901e276e08d9646ff5c8481b1762b6b789e9ed",
+      "bytes": 34524,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "NOTICE",
+      "sha256": "104bb646e705bba2bf766dcb07f0d00e82c51c699de8fd812f4a8f630705ea99",
+      "bytes": 3470,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "SECURITY.md",
+      "sha256": "18fe4fff711b9c21a661abdb384da22402812832b606d7e66dc63a63eedbcb47",
+      "bytes": 1542,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "android/src/fr/pulsemyit/rmm/Updater.java",
+      "sha256": "62c1ffaaeaee63ad2255cf20f0f5f12e3f892af5066f0cf5a9da7eb7ce41806a",
+      "bytes": 5875,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "apps/console/app/plugins/feedback.client.ts",
+      "sha256": "e6896506b4e4fda402caeb4108eed15dd78d01590ab133dffeb0435868f3818c",
+      "bytes": 1712,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "apps/console/nuxt.config.ts",
+      "sha256": "5251a09712f4da1b6a5e4179b2c8ff896b8c56b8b91fd488deb80202c5ed2abf",
+      "bytes": 3503,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "apps/console/package.json",
+      "sha256": "e300b8223a0786c016aad79f84d646369a545a568201c6bd0601ec0cb002295f",
+      "bytes": 1845,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "apps/console/server/lib/audit.ts",
+      "sha256": "6baabbfad2b1dbbd6b9fd25be696d3ea164c77ac5bb620f5bbc7510984dd56fc",
+      "bytes": 8492,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "apps/console/server/lib/auth.ts",
+      "sha256": "605af4f91010ab06a27ddc7079ab6c876bbed9bd5deb254dcfca863d3651145d",
+      "bytes": 33949,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "apps/console/server/lib/config.ts",
+      "sha256": "9129cebb22be2e861c6edad01e8cffcf404f860cf46d58f62335a7be2b9d01ef",
+      "bytes": 9234,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "apps/console/tests/integration/auth.spec.ts",
+      "sha256": "3667d2433b06927f45d44ce38d8123d8a31a736881dba28ad193fca8e993e220",
+      "bytes": 28803,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "build/agent-linux/rmm-agent-desktop.desktop",
+      "sha256": "9cbba6dc8b7a5dbda7715c2cdf051924fc4a9661c81d66c42ada3da2efe74d0b",
+      "bytes": 638,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "build/agent-macos/Dockerfile",
+      "sha256": "e60b507d91d7d09830b91ad16d56329b81c40791c474453aeeb0840d65a30c23",
+      "bytes": 10121,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "build/agent-macos/finalize.sh",
+      "sha256": "6dc676842e612045ec0acfa7ccb0fd0fe4657b6a29482ba843b105c57b3d11d8",
+      "bytes": 7693,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "build/agent-macos/sign.sh",
+      "sha256": "6f37a4248d9aae2723096b749060c4f9a4c1fc4a2b6c471ce72f0cadf66a140e",
+      "bytes": 3477,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "build/agent-windows/Dockerfile",
+      "sha256": "945632d7687c81e0f7cd5a05df44d3d196614d8f5a80165b0ee0641e26081732",
+      "bytes": 4989,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "build/console/Dockerfile",
+      "sha256": "a66f180a010b803933ae4c955cc9b988b6bf625b8f7fedfd81a64a4c956279d2",
+      "bytes": 4107,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "build/server/Dockerfile",
+      "sha256": "ccf9d3f4283218f28d0941c09526be6856e4e51f3d645699388a5b119c967be6",
+      "bytes": 5948,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/agent-linux/src/desktop/helper.rs",
+      "sha256": "36d8b232b4ba3b63a31c2e2d5bb8f7cbd9c8e6c1e8dc874ad85143abc7160cf9",
+      "bytes": 20878,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/agent-windows-host/src/update.rs",
+      "sha256": "ee1e71d4b199f76b817cd01fff6da8c3606eb09aaf2e583ecc7e6f56c5354186",
+      "bytes": 3859,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/agent-windows/src/install/native.rs",
+      "sha256": "8ee76f725ab26852ec597ab69e7234c79f919dc6f6fe137bac34527bb76e551b",
+      "bytes": 13840,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/agent-windows/src/lib.rs",
+      "sha256": "394687aed0eed4aee76460020f7f36045e2d591bd3f4f0d4f52c079d252e579a",
+      "bytes": 2986,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/agent-windows/src/update/mod.rs",
+      "sha256": "1757d9a3567992da2cdba560e3b043793cbe9497e5a81c3ec8c54646d9b5de50",
+      "bytes": 27450,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/agent/src/desktop_helper.rs",
+      "sha256": "12cd35b44ce8cb4f19983b351440d32e888ba4f7686d8bc34e457a4c80e4b901",
+      "bytes": 18835,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/agent/src/exec/unix.rs",
+      "sha256": "20e853b5a07e0e968fce56070b9ada7e366ab3613eaa0efe8164892a63efcf13",
+      "bytes": 22194,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/agent/src/files/disk.rs",
+      "sha256": "fcd6547bf247bb7f54533de425d0435f128d6bcde328012ce112fb4dce613224",
+      "bytes": 28885,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/agent/src/handshake.rs",
+      "sha256": "bcd59cbf8bc012b833245d8ce123e35abf96a383504d388659bb7cc879649d30",
+      "bytes": 6844,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/agent/src/macos_desktop.rs",
+      "sha256": "0f0cda8db5240196f87fdc4a7389be5d307353cfc99a9b059c56c35c4d4f8e70",
+      "bytes": 6846,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/agent/src/main.rs",
+      "sha256": "8fe5a1bd28d439b3d650ab3f4fc8f8a5bfdf3442ba7c6c5bc5f40ed3b2c2d7f4",
+      "bytes": 23996,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/agent/src/pty.rs",
+      "sha256": "7635d44dcf91aeddf893dab7254c3226c2f011fa27b98008a97b3fe5bf91871f",
+      "bytes": 17930,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/agent/src/tls.rs",
+      "sha256": "eaeccb6d03734a470883ff0839a683e8c4e572fc65064197ca5c53a729e64290",
+      "bytes": 8855,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/agent/src/update/mod.rs",
+      "sha256": "0cb439dc017f81412f02a75755e2f8cfb17772be7759ee76d26048e20f41330c",
+      "bytes": 22871,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/protocol/src/handshake.rs",
+      "sha256": "46a3b3d18d572f7b1df6c5d8839cd5d7fe5f5a3d8868ade34297b88d1fe34df9",
+      "bytes": 19537,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-api/src/auth.rs",
+      "sha256": "daad3171c1305bd005becc540a96135ea7490ae349abf626e7980c8fec87e481",
+      "bytes": 16734,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-api/src/mcp/desktop.rs",
+      "sha256": "386391277065ecdec8d7580fa8a29228186f0d24b5b200992bf2f2bf26c7fd17",
+      "bytes": 28205,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-api/src/mcp/tools.rs",
+      "sha256": "8269b872a78ec0d7a54af32f5ca52375a1058a92f669c618fb378b35163cfa85",
+      "bytes": 57812,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-api/src/routes/agent_updates.rs",
+      "sha256": "d246aa3d10db81c36c4a6bea786cf0e5fc872112ce56baae4f1465bebfd15f87",
+      "bytes": 23604,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-api/src/routes/ai_actions.rs",
+      "sha256": "76d9ab9db3dc4474c5b718096e5c08ed2d2f031445235f27b752add614d743e1",
+      "bytes": 20303,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-api/src/routes/download_pages.rs",
+      "sha256": "d54987231d22da4714c89bad9a189a28ea6adc8e9ee2a6c7379e4c5639c363c6",
+      "bytes": 10462,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-api/src/routes/features.rs",
+      "sha256": "da2e8a503e291e1b5159baa18915e119ba85815963e28f02ec05221ae54e96a5",
+      "bytes": 3467,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-api/src/routes/files.rs",
+      "sha256": "82b25e2c25d1ea36459a0eebfc984f475b7588f9308644f960a7ff8c7deb0b60",
+      "bytes": 14130,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-api/tests/c3_http.rs",
+      "sha256": "72dd49310d82ad93bd95fae7927bc2f781a9ba9aa57058f640bc02559b18bb71",
+      "bytes": 54221,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-auth/src/jwks.rs",
+      "sha256": "434184e3afbb7dfd6ea18c55417bc5719338506181fd1bb2571f9f1f7e863c6b",
+      "bytes": 10684,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-auth/src/verifier.rs",
+      "sha256": "0364aa0eb1700ab7efd2d12c85b8297939ee28e93382a66299e054d9d36f1186",
+      "bytes": 25207,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-core/src/audit.rs",
+      "sha256": "8aecc562e1c34f0c4a7b87dce13139ef74d8aa50a8d7f1c700a21cf610a39389",
+      "bytes": 16966,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-core/src/repo/agent_updates.rs",
+      "sha256": "20dc1e818eccfaf12b09a7450ecc0db7de56680f2bc3b30cd9230beb1b655a96",
+      "bytes": 72643,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-core/src/repo/ai_actions.rs",
+      "sha256": "b8779f35c9da06c4875fa16eff7d13407f225cdc3b16564a9a5938b4d32acf44",
+      "bytes": 37092,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-core/src/repo/deployments.rs",
+      "sha256": "3200c7a436b576eb39cb261563cff00acbc555447f16306be287f68a1d551c7f",
+      "bytes": 86588,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-core/src/repo/download_links.rs",
+      "sha256": "34c93f9b8aa7901056b01bb1d02197ba187a6aaca8a88fdc283b792c4d0e950e",
+      "bytes": 8931,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-core/src/repo/machines.rs",
+      "sha256": "eb99075b0e9ab51c6917d69ce0716ede36575d3cde24f47e8505714bfd4837fc",
+      "bytes": 21115,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-core/src/repo/packages.rs",
+      "sha256": "aa761dcc8f276dff6bc3b1da772bbc12f957212e50cb3157a5a6d1598aa6a420",
+      "bytes": 39761,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-core/src/repo/terminal_recordings.rs",
+      "sha256": "a7197c95efa75315b12dc355851223921889038cd3c99f55ac935ec0fce0f12a",
+      "bytes": 13629,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-core/tests/c3_etancheite.rs",
+      "sha256": "18a45c1bacee98bd30a202c5a2b7807780f0760061ee9fa1031776e771b214af",
+      "bytes": 66097,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-gateway/src/gateway.rs",
+      "sha256": "5ad39b07576131bb3ded9ab6754582f3937bcd4be783f04292cacdb8133f5111",
+      "bytes": 20114,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-gateway/src/handshake.rs",
+      "sha256": "46d0159788b8b9d1c2d301f8ee8efd23086c88db819c7ff1ff24ff8b19ea224d",
+      "bytes": 10642,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-gateway/src/identity.rs",
+      "sha256": "df61e9e1a20297e085ef20468d5a87cfb30c22faf8c6aca43630a11d84f351d9",
+      "bytes": 16628,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-gateway/src/session.rs",
+      "sha256": "af3f419325b8e7c728cf3484faf2c61bd1bcff59b91ad1fcc69cddf83df93bce",
+      "bytes": 32253,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-relay/src/config.rs",
+      "sha256": "9536a71a99a8d965cdd822e82c3b4a58df70f9d0f26b144c9b16cf49571a7339",
+      "bytes": 9752,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-relay/src/lib.rs",
+      "sha256": "bd5a9e25eb49eafeb0a5779fa57acbf46ec4f549fa8491c63061b3f9ebc1938a",
+      "bytes": 69017,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-relay/src/recording.rs",
+      "sha256": "bc9708c609a695cb52b1a470b443219ceb1bf7b51753df61bb513a240601210e",
+      "bytes": 19339,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server-tasks/src/scheduler.rs",
+      "sha256": "393a42f7124643644d6759e9679edbd07ef752c1b1dcee4f2dae6d9824ce976d",
+      "bytes": 32074,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "crates/server/src/lib.rs",
+      "sha256": "4c88ba5ee4640431f8a90a30d59829223d40359a9c16d272238d169ecb320672",
+      "bytes": 13722,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "deploy/backup/restaurer.sh",
+      "sha256": "c02a47740cea06f0da799b304c767ade1c01fe20c12a65edb4900b4172f57da7",
+      "bytes": 20924,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "deploy/backup/sauvegarder.sh",
+      "sha256": "1cc114afd39059deb674f320de53a6015a1302948700e7968fb622d94e2b9841",
+      "bytes": 13160,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "deploy/backup/verifier.sh",
+      "sha256": "14bc1bcca1e3c3c4abf99ac003ae047294f8aecd3d4ad3e98ed514667b239ae3",
+      "bytes": 4056,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "deploy/compose/caddy/Caddyfile",
+      "sha256": "68ea7979b9320449dcba903b553efc7e272fb41fa803aa00c70fb34934ce5e3c",
+      "bytes": 7140,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "deploy/compose/caddy/Dockerfile",
+      "sha256": "e1c64cba86cc20bc3244b0cf942b5a2de0d5c984e88738959d01b1d1e1c1df0e",
+      "bytes": 7451,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "deploy/compose/caddy/Dockerfile.dockerignore",
+      "sha256": "2f889d83a25a6cdb45ae86c95ed30c110ed12a06c589a4f1e2ac292bcc38ac30",
+      "bytes": 138,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "deploy/compose/docker-compose.yml",
+      "sha256": "e51b6515722dbd49df63d362b0146e6f70b6945017b0662e02d1b911edd69d08",
+      "bytes": 12559,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "deploy/compose/postgres/10-rmm-role.sh",
+      "sha256": "4cc1c162959c482e52f98e484ce2996cc2ba203b747c76f733c0066f60a4f9be",
+      "bytes": 684,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "docs/CDC.md",
+      "sha256": "f3c3ec7d588b0e32d7e7acbe70223d0aa7160bd5ab234da326d066f0a4bb0c73",
+      "bytes": 154641,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "docs/adr/0007-auto-mise-a-jour.md",
+      "sha256": "6fa5488298f7a15a249b1e95cce4950dc9545f9d373d03f5c3abc0e353355fd0",
+      "bytes": 32161,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "docs/adr/0022-actions-des-agents-ia.md",
+      "sha256": "ac25b92d7d956cf1741fe209b3d5b51b3516dc79a7052a41ccfc00feda73f38d",
+      "bytes": 20723,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "docs/exploitation/ci.md",
+      "sha256": "d940f9396dd45e98116c771cca202b0260cf24f87b8d65ac4ccba65664ae071b",
+      "bytes": 20547,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "docs/exploitation/installation.md",
+      "sha256": "d18112d7692badd5f9e450c6e72cc1dd064de0e4fd18689377ca061716fdd772",
+      "bytes": 50438,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "docs/exploitation/release.md",
+      "sha256": "8e8a89d8332ec28420a18de8574ba81d87cb2001b8c4e7662e8cad0db08f516e",
+      "bytes": 11314,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "docs/exploitation/sauvegarde.md",
+      "sha256": "d57a6127113e4f56df0b603251e30191fc1c8ebbbd8e19ba51677fdf046f358f",
+      "bytes": 35287,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "package.json",
+      "sha256": "1f9fd329afd702ecc6bd14ea1b424370ec7d8ebcd95155de131bb971dafaec5d",
+      "bytes": 261,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "sha256": "3475aa9d4514f04ac1c3318988d2b074adb1e16a2d9caedc748c4f2ca67e1769",
+      "bytes": 432739,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "pnpm-workspace.yaml",
+      "sha256": "d78364b39d5dc25ec68461868e5fba683895dd2a23b498135bad752c8d37b419",
+      "bytes": 824,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "rust-toolchain.toml",
+      "sha256": "7d7db46b90f2eedf4dcbb17fb1d7f976299dcf2175bdb30139c26a6338315c36",
+      "bytes": 365,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "tools/audit-dependances.sh",
+      "sha256": "addf25633481c145e6bc53619709727b60145e3b11bdbb2299478cc78af7698c",
+      "bytes": 4644,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "tools/release/macos-signing-cert.sh",
+      "sha256": "553a76baadb6173079ecd52509f604a92e8f1759990b3811bc896cf0338d5433",
+      "bytes": 4776,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    },
+    {
+      "path": "tools/release/publish-agents.mjs",
+      "sha256": "9dc7aca4324be5ea4b67a911db4910f7648bd280270f4a2d616b7779ebd82b7c",
+      "bytes": 9936,
+      "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
+    }
+  ],
+  "source_inventory_limit": "selected_source_and_configuration_files_at_baseline_commit_not_complete_SBOM",
+  "dependency_evidence": {
+    "cargo_lock_package_records": 446,
+    "sample_of_locked_Rust_versions_and_declared_console_constraints": [
+      {
+        "ecosystem": "cargo",
+        "name": "ed25519-dalek",
+        "version": "3.0.0",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
+      },
+      {
+        "ecosystem": "cargo",
+        "name": "getrandom",
+        "version": "0.2.17",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "ff2abc00be7fca6ebc474524697ae276ad847ad0a6b3faa4bcb027e9a4614ad0"
+      },
+      {
+        "ecosystem": "cargo",
+        "name": "getrandom",
+        "version": "0.3.4",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "899def5c37c4fd7b2664648c28120ecec138e4d395b459e5ca34f9cce2dd77fd"
+      },
+      {
+        "ecosystem": "cargo",
+        "name": "getrandom",
+        "version": "0.4.3",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099"
+      },
+      {
+        "ecosystem": "cargo",
+        "name": "rcgen",
+        "version": "0.13.2",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "75e669e5202259b5314d1ea5397316ad400819437857b90861765f24c4cf80a2"
+      },
+      {
+        "ecosystem": "cargo",
+        "name": "ring",
+        "version": "0.17.14",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7"
+      },
+      {
+        "ecosystem": "cargo",
+        "name": "rustls",
+        "version": "0.23.46",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
+      },
+      {
+        "ecosystem": "cargo",
+        "name": "scrypt",
+        "version": "0.11.0",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "0516a385866c09368f0b5bcd1caff3366aace790fcd46e2bb032697bb172fd1f"
+      },
+      {
+        "ecosystem": "cargo",
+        "name": "sha2",
+        "version": "0.10.9",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283"
+      },
+      {
+        "ecosystem": "cargo",
+        "name": "sha2",
+        "version": "0.11.2",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27"
+      },
+      {
+        "ecosystem": "cargo",
+        "name": "sqlx",
+        "version": "0.8.6",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "1fefb893899429669dcdd979aff487bd78f4064e5e7907e4269081e0ef7d97dc"
+      },
+      {
+        "ecosystem": "cargo",
+        "name": "zeroize",
+        "version": "1.9.2",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
+      },
+      {
+        "ecosystem": "pnpm",
+        "name": "better-auth",
+        "declared_constraint": "1.7.28",
+        "resolved_inventory_status": "extract_from_pnpm_lock_and_candidate_build"
+      },
+      {
+        "ecosystem": "pnpm",
+        "name": "nuxt",
+        "declared_constraint": "^4.7.0",
+        "resolved_inventory_status": "extract_from_pnpm_lock_and_candidate_build"
+      },
+      {
+        "ecosystem": "pnpm",
+        "name": "vue",
+        "declared_constraint": "^3.5.46",
+        "resolved_inventory_status": "extract_from_pnpm_lock_and_candidate_build"
+      }
+    ],
+    "rust_toolchain_declared": {
+      "channel": "1.99.1",
+      "profile": "minimal",
+      "components": [
+        "clippy",
+        "rustfmt"
+      ],
+      "targets": [
+        "x86_64-pc-windows-msvc",
+        "aarch64-pc-windows-msvc"
+      ]
+    },
+    "pnpm_declared": "pnpm@11.1.2",
+    "candidate_sbom": null,
+    "candidate_compiled_features": null,
+    "current_vulnerability_scan_performed": false,
+    "followup_issue": 74
+  },
+  "observed_external_ci_status": {
+    "source": "GitHub_combined_commit_status",
+    "source_url": "https://api.github.com/repos/aidalinfo/PROJET-RMM/commits/1bdb78cfc7ba27d708d3f8c014b803f89af57077/status",
+    "context": "seve/gate",
+    "state": "success",
+    "reported_at_utc": "2026-12-04T10:59:32Z",
+    "target_url": "https://seve.pulsemyit.fr/ui/proof?repo=projet-rmm&sha=1bdb78cfc7ba27d708d3f8c014b803f89af57077",
+    "detailed_logs_acquired": false,
+    "new_test_execution_by_this_preparation": false,
+    "inference_limit": "does_not_establish_pass_of_the_46_new_cases"
+  },
+  "evaluation_tests": {
+    "plan_path": "docs/certification/cspn/08-plan-evaluation-et-recette.md",
+    "cases": [
+      {
+        "id": "TEST-01",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-02",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-03",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-04",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-05",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-06",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-07",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-08",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-09",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-10",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-11",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-12",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-13",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-14",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-15",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-16",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-17",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-18",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-19",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-20",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-21",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-22",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-23",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-24",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-25",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-26",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-27",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-28",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-29",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-30",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-31",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-32",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-33",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-34",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-35",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-36",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-37",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-38",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-39",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-40",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-41",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-42",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-43",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-44",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-45",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      },
+      {
+        "id": "TEST-46",
+        "status": "not_executed_in_this_preparation",
+        "evidence": []
+      }
+    ],
+    "product_tests_must_use": "Seve_and_authorized_OS_recipes_per_CLAUDE_md",
+    "official_CESTI_evaluation_started": false
+  },
+  "issues": {
+    "epic": 61,
+    "new_issue_count_including_epic": 23,
+    "new_children": [
+      {
+        "key": "DOS-01",
+        "number": 62,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/62",
+        "priority": "P0"
+      },
+      {
+        "key": "DOS-02",
+        "number": 63,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/63",
+        "priority": "P0"
+      },
+      {
+        "key": "DOS-03",
+        "number": 64,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/64",
+        "priority": "P1"
+      },
+      {
+        "key": "DOS-17",
+        "number": 65,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/65",
+        "priority": "P0"
+      },
+      {
+        "key": "CS-01",
+        "number": 66,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/66",
+        "priority": "P1"
+      },
+      {
+        "key": "CS-02",
+        "number": 67,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/67",
+        "priority": "P1"
+      },
+      {
+        "key": "CS-03",
+        "number": 68,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/68",
+        "priority": "P1"
+      },
+      {
+        "key": "CS-04",
+        "number": 69,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/69",
+        "priority": "P2"
+      },
+      {
+        "key": "AG-CRYPTO-01",
+        "number": 70,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/70",
+        "priority": "P1"
+      },
+      {
+        "key": "DOS-04",
+        "number": 71,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/71",
+        "priority": "P1"
+      },
+      {
+        "key": "DOS-05",
+        "number": 72,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/72",
+        "priority": "P1"
+      },
+      {
+        "key": "DOS-07",
+        "number": 73,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/73",
+        "priority": "P1"
+      },
+      {
+        "key": "DOS-09",
+        "number": 74,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/74",
+        "priority": "P1"
+      },
+      {
+        "key": "DOS-10",
+        "number": 75,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/75",
+        "priority": "P0"
+      },
+      {
+        "key": "DOS-13",
+        "number": 76,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/76",
+        "priority": "P1"
+      },
+      {
+        "key": "DOS-15",
+        "number": 77,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/77",
+        "priority": "P1"
+      },
+      {
+        "key": "DOS-06",
+        "number": 78,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/78",
+        "priority": "P0"
+      },
+      {
+        "key": "DOS-08",
+        "number": 79,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/79",
+        "priority": "P1"
+      },
+      {
+        "key": "DOS-11",
+        "number": 80,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/80",
+        "priority": "P1"
+      },
+      {
+        "key": "DOS-12",
+        "number": 81,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/81",
+        "priority": "P1"
+      },
+      {
+        "key": "DOS-14",
+        "number": 82,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/82",
+        "priority": "P0"
+      },
+      {
+        "key": "DOS-16",
+        "number": 83,
+        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/83",
+        "priority": "P1"
+      }
+    ],
+    "existing_issue_count_at_start_excluding_PRs": 58,
+    "existing_issues_with_dated_review_appendix": [
+      2,
+      3,
+      6,
+      7,
+      8,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      49,
+      50,
+      51,
+      52,
+      53,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60
+    ],
+    "updated_existing_count": 45,
+    "issues_closed_by_this_preparation": [],
+    "priorities_are_not_CVSS": true
+  },
+  "official_references": {
+    "catalog_url": "https://cyber.gouv.fr/offre-de-service/solutions-certifiees-et-qualifiees/comprendre-levaluation-de-securite/certification-de-produits/referentiel-dexigences-pour-la-certification/documents-applicables-certification-de-securite-de-premier-niveau/",
+    "applicability_status": "to_confirm_with_CESTI_and_CCN",
+    "references": [
+      {
+        "id": "ANSSI-CSPN-CER-P-01",
+        "version": "7.0",
+        "body_read": false
+      },
+      {
+        "id": "ANSSI-CSPN-CER-P-02",
+        "version": "5.0",
+        "body_read": true
+      },
+      {
+        "id": "ANSSI-CSPN-NOTE-09",
+        "version": "1.0",
+        "body_read": true
+      },
+      {
+        "id": "ANSSI-CSPN-CER-F-01",
+        "version": "14.8",
+        "body_read": false
+      },
+      {
+        "id": "ANSSI-CC-CRY-P-01",
+        "version": "5.0",
+        "body_read": false
+      },
+      {
+        "id": "ANSSI-PG-083",
+        "version": "3.00",
+        "body_read": true
+      }
+    ],
+    "complete_reference_register_path": "docs/certification/cspn/01-referentiel-et-livrables.md",
+    "official_application_form_completed_or_signed": false
+  },
+  "third_party_deliverables": {
+    "CESTI_selected": false,
+    "CESTI_quote_received": false,
+    "contract_signed": false,
+    "CCN_eligibility_decision": null,
+    "official_RTE": null,
+    "certification_decision": null,
+    "certificate": null,
+    "funding_approval": null
+  },
+  "confidentiality": {
+    "contains_production_secrets": false,
+    "test_data_required": "synthetic",
+    "sensitive_findings_channel": "SECURITY.md",
+    "public_issue_policy": "remediation_requirements_source_references_and_redacted_evidence_no_new_exploit_recipe"
+  },
+  "open_decisions_path": "docs/certification/cspn/15-suivi-evaluation.md"
+}
