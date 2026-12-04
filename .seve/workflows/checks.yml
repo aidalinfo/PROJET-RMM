@@ -252,6 +252,21 @@ jobs:
         inputs: ['tools/release/**', 'apps/*/package.json', 'packages/*/package.json', 'packages/api-client/openapi.json', 'Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml']
         run: node tools/release/version.mjs --check
 
+  # Dossier préparatoire CSPN (docs/certification/cspn, issue #61) : manifeste, empreintes des documents,
+  # liens relatifs (vers le code compris), cas d'essai du plan et chantiers du registre. Contrôle du DOSSIER,
+  # pas preuve de sécurité du produit. La seconde étape est sans `inputs:` : les liens visent tout le dépôt
+  # (un fichier de code déplacé doit casser ici), son empreinte est donc l'arbre entier ; elle dure moins
+  # d'une seconde. Après une modification du dossier : `node tools/cspn/dossier.mjs --write`.
+  dossier-cspn:
+    runs-on: [linux]
+    timeout-minutes: 5
+    steps:
+      - name: Dossier CSPN (tests du contrôle)
+        inputs: ['tools/cspn/**', 'docs/certification/cspn/**']
+        run: node --test tools/cspn/dossier.test.mjs
+      - name: Dossier CSPN cohérent
+        run: node tools/cspn/dossier.mjs --check
+
   # Scripts de l'installation, à chaque intégration (étaient dans images.yml, qui ne tourne plus qu'à la
   # demande, à la release et la nuit) :
   #   - scripts de la console empaquetés pour l'image (db:migrate, db:seed, CLI d'amorçage) contre un vrai

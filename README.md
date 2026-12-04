@@ -41,6 +41,13 @@ Le produit est en développement actif (versions `0.x`, voir
 - [`docs/console/mcp.md`](docs/console/mcp.md) — brancher un agent IA (Claude, ChatGPT) sur le parc, en
   lecture seule, par le serveur MCP (ADR 0018)
 
+## Préparation CSPN
+
+Le [dossier préparatoire CSPN](docs/certification/cspn/README.md) rassemble la revue statique du
+4 décembre 2026, le projet de cible de sécurité, les guides, le plan de preuves et les issues de suivi.
+Le périmètre, les corrections et les essais restent à finaliser avec un laboratoire compétent.
+Cette préparation ne constitue pas une certification ANSSI.
+
 ## Contribuer
 
 Les contributions sont les bienvenues : lisez [`CONTRIBUTING.md`](CONTRIBUTING.md) et le
