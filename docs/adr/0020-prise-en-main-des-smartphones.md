@@ -366,6 +366,29 @@ production, `pulse-rmm-release.jks` (alias `pulse-rmm`) ; Google a validé l'ins
   empreinte attendue dans `build/agent-android/signing-cert.sha256`, secrets
   `RMM_ANDROID_SIGNING_*` redéposés avec le nouveau magasin (`docs/exploitation/agent-android.md` § 4).
 
+## Clé de production RSA (décision du commanditaire, 04/12/2026)
+
+**Contexte** : la clé du 03/12/2026 (`pulse-rmm-release.jks`, empreinte `d7896837…`) est une clé
+**EC P-384**. Play App Signing ne l'a pas acceptée : deux imports PEPK conformes (bon certificat,
+commande de Google) se sont soldés par « Une erreur inattendue s'est produite », et l'aide de la Play
+Console décrit l'import PEPK pour une clé RSA d'au moins 2048 bits. Les essais de `pepk.sh` sans
+secrets passaient, car leurs clés jetables étaient RSA.
+
+**Options** : garder pour Google Play la clé générée par Google (plus de bascule APK ⇄ Play Store,
+contraire au point 1 de la section suivante) ; **remplacer la clé de production par une clé RSA**
+(une seule clé pour les deux voies, au prix d'un nouveau changement de clé).
+
+**Décision** : nouvelle clé de production **RSA 4096** (`SHA256withRSA`, 10 000 jours), même magasin
+`pulse-rmm-release.jks`, même alias `pulse-rmm`, empreinte
+`96fb938932026eaa767ce4f8348d5bac59e107e0b711fa81ac434b729636605e`. L'ancienne est gardée hors
+ligne, abandonnée.
+
+**Conséquences** : `fr.pulsemyit.rmm` est réinscrit chez Google avec la nouvelle empreinte ; secrets
+`RMM_ANDROID_SIGNING_*` redéposés (version 3) ; un téléphone qui a l'APK signé par la clé EC le
+désinstalle (`adb uninstall fr.pulsemyit.rmm`), installe le nouveau et se relie de nouveau. La
+section « Nom de paquet et clé enregistrés chez Google » reste vraie pour le nom de paquet ; pour la
+clé, c'est celle-ci qui vaut.
+
 ## Seconde voie : Google Play (décision du commanditaire, 03/12/2026)
 
 **Question** : publier aussi l'agent sur Google Play ? **Décision** : « Oui, en plus de l'APK ». La
