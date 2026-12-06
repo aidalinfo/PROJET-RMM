@@ -1,0 +1,47 @@
+# Préparation d'une évaluation CSPN — PROJET-RMM
+
+**État au 4 décembre 2026 : dossier préparatoire de l'éditeur, révision 0.1.** Ce dossier repose sur la version déclarée **0.9.0**, commit [`1bdb78cfc7ba27d708d3f8c014b803f89af57077`](https://github.com/aidalinfo/PROJET-RMM/commit/1bdb78cfc7ba27d708d3f8c014b803f89af57077). La version candidate et son périmètre restent à approuver avec un CESTI et le Centre de certification national de l'ANSSI.
+
+Il apporte une analyse statique des frontières de sécurité, un projet de cible, les documents de préparation, un plan de 46 tests et leur suivi dans GitHub. Il ne constitue ni une évaluation indépendante, ni un certificat, ni une déclaration de conformité. Les corrections de code, les essais du candidat et les pièces de tiers restent à produire.
+
+**Pilotage : [issue #61](https://github.com/aidalinfo/PROJET-RMM/issues/61).** Le [registre](14-registre-issues.md) rapproche les 58 issues préexistantes, cette issue centrale et les 22 nouveaux travaux #62–#83. Le [suivi d'évaluation](15-suivi-evaluation.md) précise les décisions et les conditions de passage entre étapes.
+
+## Lire le dossier
+
+Pour décider du projet, commencer par **00, 01, 02 et 15**. Pour réaliser les corrections et rassembler les preuves, utiliser **03 à 11 et 14**. Pour consulter un laboratoire et préparer la remise, utiliser **12 et 13**, en conservant toutes les réserves de version et de périmètre.
+
+| Document | Usage | Nature / état |
+| --- | --- | --- |
+| [00 — Synthèse de la revue](00-synthese-audit.md) | Constats, méthode, limites et ordre de travail | Analyse statique préparatoire |
+| [01 — Référentiel et livrables](01-referentiel-et-livrables.md) | Textes applicables, versions, responsabilités | Sources officielles repérées ; textes non obtenus signalés |
+| [02 — Cible de sécurité](02-cible-de-securite.md) | Produit, biens, acteurs, menaces, fonctions et interfaces | Projet de fourniture d'évaluation, à approuver |
+| [03 — Architecture et flux](03-architecture-et-flux.md) | Frontières, autorisations, composants et données | Description du code étudié, à figer sur le candidat |
+| [04 — Mécanismes cryptographiques](04-mecanismes-cryptographiques.md) | Primitives, protocoles, clés, stockage et cycle de vie | Base de fourniture cryptographique, paramètres effectifs à joindre |
+| [05 — Menaces et risques](05-menaces-et-risques.md) | Scénarios, mesures, écarts et arbitrages | Analyse éditeur, sans atelier EBIOS revendiqué |
+| [06 — Installation sécurisée](06-installation-securisee.md) | Profil proposé et recette de mise en service | Projet de guide, certaines mesures restent à implémenter |
+| [07 — Administration et utilisation](07-administration-utilisation.md) | Habilitations, opérations, audit, secours et mises à jour | Projet de guide, à éprouver par un tiers |
+| [08 — Évaluation préparatoire et recette](08-plan-evaluation-et-recette.md) | 46 cas, banc, résultats attendus et fiche de preuve | Plan ; nouvelles campagnes non exécutées |
+| [09 — Matrice exigences/preuves](09-matrice-exigences-preuves.md) | Référentiel, CDC, menaces, fonctions, tests et issues | Traçabilité ; preuves dynamiques à produire |
+| [10 — Configuration et livraison](10-configuration-et-livraison.md) | Versions, provenance, dépendances, signatures et gel | Processus proposé, artefacts candidats non construits |
+| [11 — Vulnérabilités et maintenance](11-vulnerabilites-et-maintenance.md) | Signalement, correction, support, incidents et continuité | Politique existante décrite ; engagements nouveaux à approuver |
+| [12 — Dossier administratif](12-dossier-administratif.md) | Parties, questions CESTI, devis, fournitures, contact | Préparation ; formulaire officiel, contrats et signatures non finalisés |
+| [13 — Manifeste d'évaluation](13-manifeste-evaluation.json) | Source de référence, empreintes documentaires et statut des preuves | Inventaire préparatoire ; aucun binaire ni certificat inventé |
+| [14 — Registre des issues](14-registre-issues.md) | 81 lignes de suivi, état de revue et preuve de clôture | Photographie du 4 décembre, à actualiser |
+| [15 — Suivi de l'évaluation](15-suivi-evaluation.md) | Décisions, rôles à affecter, étapes, échanges et remise | Tableau de pilotage initial |
+
+La numérotation est un classement interne. Elle ne prétend pas être la liste officielle de formulaires ANSSI. Le document 01 distingue les fournitures de l'éditeur, les documents d'appui, le rapport du CESTI et la décision de certification. Le formulaire CER-F-01 devra être renseigné dans sa version officielle applicable ; le document 12 en prépare les données sans le remplacer.
+
+## Décisions prioritaires
+
+1. **Cadrer le produit entier et l'IA** : auto-hébergement proposé, console/serveur/agent, dépendances, OS et fonctions retenus. Le profil initial Windows x86_64 et l'exclusion de l'IA sont des propositions, non des décisions acquises. Voir [#62](https://github.com/aidalinfo/PROJET-RMM/issues/62), [#63](https://github.com/aidalinfo/PROJET-RMM/issues/63) et [#65](https://github.com/aidalinfo/PROJET-RMM/issues/65).
+2. **Traiter les frontières prioritaires** : transfert de machines [#2](https://github.com/aidalinfo/PROJET-RMM/issues/2), authenticité des mises à jour [#39](https://github.com/aidalinfo/PROJET-RMM/issues/39), révocation [#67](https://github.com/aidalinfo/PROJET-RMM/issues/67), authentification privilégiée [#68](https://github.com/aidalinfo/PROJET-RMM/issues/68) et autorisations IA [#66](https://github.com/aidalinfo/PROJET-RMM/issues/66).
+3. **Figer et éprouver une livraison** : nomenclature [#74](https://github.com/aidalinfo/PROJET-RMM/issues/74), provenance [#75](https://github.com/aidalinfo/PROJET-RMM/issues/75), preuves Sève/OS [#78](https://github.com/aidalinfo/PROJET-RMM/issues/78), recette externe [#79](https://github.com/aidalinfo/PROJET-RMM/issues/79) et révalidation du passif [#82](https://github.com/aidalinfo/PROJET-RMM/issues/82).
+4. **Organiser l'évaluation indépendante** : dossier administratif et devis [#81](https://github.com/aidalinfo/PROJET-RMM/issues/81), remise contrôlée [#83](https://github.com/aidalinfo/PROJET-RMM/issues/83). Aucun budget ferme ni délai de certification n'est établi sans périmètre et offre du laboratoire.
+
+## Règles de preuve et de mise à jour
+
+Chaque constat conserve le SHA étudié. Une branche mouvante ou une capture sans version ne suffit pas à démontrer la correction. Chaque réussite revendiquée doit renvoyer à un résultat, une configuration et des artefacts identifiables. Les preuves historiques et les tests seulement présents dans le dépôt sont signalés comme tels.
+
+Conformément à `CLAUDE.md`, les tests produit passent par Sève. La préparation n'a exécuté aucun de ces 46 nouveaux cas et n'a pas récupéré les journaux détaillés de la gate historique. Les contrôles effectués pour cette livraison documentaire portent sur les fichiers, identifiants, liens et empreintes ; ils ne valent pas tests de sécurité du produit.
+
+Ne pas recopier des secrets, données de clients ou détails d'exploitation non publiés dans les issues. Suivre [SECURITY.md](../../../SECURITY.md) pour les informations sensibles et convenir du canal de remise avec le CESTI. Les champs non connus restent explicitement à renseigner. Après chaque modification de cette préparation, recalculer les empreintes des documents dans le manifeste avec `node tools/cspn/dossier.mjs --write` ; le manifeste s'exclut de sa propre liste d'empreintes. Le job `dossier-cspn` de la CI (`seve test` et gate du land) refuse un dossier dont les empreintes, les liens relatifs, les cas d'essai du plan ou les chantiers du registre ne concordent plus avec le manifeste. Ce contrôle porte sur le dossier, pas sur la sécurité du produit.
