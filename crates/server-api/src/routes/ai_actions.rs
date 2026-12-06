@@ -106,6 +106,8 @@ pub(crate) async fn list_ai_actions(
             .mine
             .unwrap_or(false)
             .then(|| scope_user(&ctx.scope).unwrap_or_default().to_owned()),
+        // La console voit les demandes de tous les clients OAuth.
+        client_id: None,
         status: query.status.map(Into::into),
     };
     let page = state

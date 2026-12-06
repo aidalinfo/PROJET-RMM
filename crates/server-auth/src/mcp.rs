@@ -8,8 +8,14 @@
 //! dans cette liste et revérifie le réglage en base.
 //!
 //! Charge utile attendue : `sub`, `email`, `role` (rôle global, facultatif), `orgs`
-//! (`[{ "id", "role" }]`, absente = vide), `azp` ou `client_id` (client OAuth), `scope` (chaîne
-//! séparée par des espaces), `iss`, `aud`, `exp`, `iat`, `nbf` facultatif.
+//! (`[{ "id", "role" }]`, absente = vide), `azp` et/ou `client_id` (client OAuth, **obligatoire** :
+//! identiques s'ils figurent tous les deux), `scope` (chaîne séparée par des espaces), `iss`, `aud`,
+//! `exp`, `iat`, `nbf` facultatif.
+//!
+//! Le client OAuth est une partie de l'identité de l'appelant : une demande d'action IA lui est
+//! rattachée et aucun autre client ne peut la lire, la lister ni l'annuler (issue #66, ADR 0022).
+//! Un jeton sans client, ou dont `azp` et `client_id` divergent, est refusé : aucune valeur de
+//! secours.
 
 use serde::Deserialize;
 
@@ -39,8 +45,8 @@ pub struct McpClaims {
     pub user_role: Option<String>,
     /// Organisations lisibles (`orgs`), dans l'ordre du jeton.
     pub orgs: Vec<McpOrg>,
-    /// Client OAuth (`azp`, sinon `client_id`).
-    pub client_id: Option<String>,
+    /// Client OAuth (`azp`, sinon `client_id`) : toujours présent et non vide.
+    pub client_id: String,
     /// Portées accordées (`scope`).
     pub scopes: Vec<String>,
     /// Émission, secondes Unix (`iat`).
@@ -135,10 +141,22 @@ impl RawMcpClaims {
                 role: org.role,
             });
         }
-        let client_id = self
-            .azp
-            .filter(|id| !id.is_empty())
-            .or(self.client_id.filter(|id| !id.is_empty()));
+        let client_id = match (
+            self.azp.filter(|id| !id.is_empty()),
+            self.client_id.filter(|id| !id.is_empty()),
+        ) {
+            (Some(azp), Some(client_id)) if azp != client_id => {
+                return Err(AuthError::InvalidClaims(
+                    "azp et client_id désignent deux clients différents".to_owned(),
+                ));
+            }
+            (Some(id), _) | (None, Some(id)) => id,
+            (None, None) => {
+                return Err(AuthError::InvalidClaims(
+                    "client OAuth absent (azp ou client_id)".to_owned(),
+                ));
+            }
+        };
         let scopes = self
             .scope
             .unwrap_or_default()
@@ -198,7 +216,7 @@ mod tests {
         assert_eq!(claims.orgs.len(), 2);
         assert_eq!(claims.org("o1").map(|o| o.role.as_str()), Some("admin"));
         assert!(claims.org("o3").is_none());
-        assert_eq!(claims.client_id.as_deref(), Some("client-claude"));
+        assert_eq!(claims.client_id, "client-claude");
         assert_eq!(claims.scopes, ["openid", "profile", "rmm:read"]);
         assert!(claims.has_scope("rmm:read"));
         assert!(!claims.has_scope(SCOPE_ACTIONS));
@@ -216,9 +234,36 @@ mod tests {
         object.insert("client_id".into(), json!("client-2"));
         let claims = validate(payload).expect("jeton valide");
         assert!(claims.orgs.is_empty());
-        assert_eq!(claims.client_id.as_deref(), Some("client-2"));
+        assert_eq!(claims.client_id, "client-2");
         assert_eq!(claims.user_role, None);
         assert!(claims.scopes.is_empty());
+    }
+
+    #[test]
+    fn client_oauth_absent_vide_ou_incoherent_refuse() {
+        // Ni `azp` ni `client_id`.
+        let mut absent = payload();
+        absent.as_object_mut().expect("objet").remove("azp");
+        assert!(matches!(validate(absent), Err(AuthError::InvalidClaims(_))));
+        // Valeurs vides : comme absentes.
+        let mut empty = payload();
+        empty["azp"] = json!("");
+        empty["client_id"] = json!("");
+        assert!(matches!(validate(empty), Err(AuthError::InvalidClaims(_))));
+        // Deux clients différents : l'identité n'est pas cohérente.
+        let mut divergent = payload();
+        divergent["client_id"] = json!("client-autre");
+        assert!(matches!(
+            validate(divergent),
+            Err(AuthError::InvalidClaims(_))
+        ));
+        // Identiques : admis (forme du fournisseur OAuth de la console).
+        let mut both = payload();
+        both["client_id"] = json!("client-claude");
+        assert_eq!(
+            validate(both).expect("jeton valide").client_id,
+            "client-claude"
+        );
     }
 
     #[test]

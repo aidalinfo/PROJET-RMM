@@ -70,7 +70,8 @@ redéplie pas le groupe.
 organisation du jeton, lecture activée, portée (outils qui créent ou retirent), actions activées
 (`ai_actions_disabled`), capacité `RunCommands` (un `viewer` reçoit `forbidden`). La proposition
 partage avec `POST /executions` la résolution du script (`routes::executions::resolve_script`). Une
-demande n'est visible par l'agent que si elle est celle de la personne (sinon `not_found`).
+demande n'est visible par l'agent que si elle est celle de la personne **et du client OAuth qui l'a
+proposée** (sinon `not_found` ; révision du 4 décembre 2026 ci-dessous).
 `execution_cancel` n'interrompt qu'une exécution issue d'une demande validée de la personne, par le
 gestionnaire de `POST /executions/{id}/cancel` ; annuler ne lance rien, d'où l'absence de validation.
 Le lien rendu est `<console>/ai-actions/<id>?org=<organisation>` (origine tirée de `RMM_MCP_RESOURCE`).
@@ -277,3 +278,71 @@ qu'avec le second facteur, comme une connexion.
 **Test réel.** `tests/integration/auth.spec.ts` (session vieillie de 20 minutes, code faux sans effet,
 code juste → `auth_time` rajeuni sur la même session, session fermée au 5ᵉ code faux) et
 `tests/component/ai-actions.spec.ts` (boîte, puis validation sans reconnexion).
+
+## Révision du 4 décembre 2026 : rattachement au client OAuth (issue #66, CS-01)
+
+**Constat** (revue statique de préparation CSPN, version 0.9.0). Le client OAuth (`azp`) était stocké
+avec la demande mais jamais relu : `action_get`, `actions_list`, `action_cancel`, `execution_cancel` et
+les outils `desktop_*` ne comparaient que la personne (`requested_by`). Un second client connecté par la
+même personne, avec la portée `rmm:actions`, lisait et retirait les demandes du premier et pilotait la
+session de dépannage validée pour lui. Un jeton sans `azp` ni `client_id` était admis et ses demandes
+rattachées à un client `inconnu`, partagé.
+
+**Décision** (commanditaire, 4 décembre 2026).
+
+- **Quadruplet.** L'autorisation d'une action IA est rattachée à l'organisation, à la personne, au client
+  OAuth et à la demande. Aucune exception de partage entre clients, pas même en lecture.
+- **Contrôle commun.** Tout outil MCP qui consomme une demande ou sa session passe par
+  `mcp::tools::agent_request` : lecture filtrée dans la requête
+  (`Database::get_agent_ai_action_request` : organisation, demande, `requested_by`, `client_id`).
+  `actions_list` filtre aussi sur le client (`AiActionFilter::client_id`), `action_cancel` retire sous la
+  même condition dans la requête de mise à jour, et le registre des sessions de bureau ne rend une
+  session à l'agent que pour ce couple personne et client (`AiDesktopSessions::get_for_agent`).
+- **Réponse à l'agent.** `not_found`, sans distinguer une demande inexistante de celle d'une autre
+  personne ou d'un autre client ; `execution_cancel` garde `forbidden` (l'exécution elle-même se lit par
+  les outils de lecture : le refus n'apprend rien de plus).
+- **Trace.** Si la demande existe dans l'organisation : `mcp.denied`, motif
+  `foreign_ai_action_request`, `mismatch` (`other_client` ou `other_user`), outil, demande, client
+  demandeur (`requesting_client_id`) et client appelant (`calling_client_id`).
+- **Identité client obligatoire.** `McpClaims::client_id` n'est plus facultatif : un jeton sans `azp` ni
+  `client_id`, ou dont les deux diffèrent, est refusé dès la vérification (`401`), pour tous les outils,
+  lecture comprise. La valeur de secours `inconnu` disparaît. Un rafraîchissement du jeton garde le même
+  client : il ne change rien.
+- **Console inchangée.** Validation, refus et arrêt (`/ai-actions/{id}/…`) restent ceux de la personne,
+  quel que soit le client : l'arrêt d'une session ne dépend pas de l'application qui l'a proposée.
+
+**Révocation d'un client : décidée, prévue pour un second lot** (commanditaire, 4 décembre 2026 ; ce
+lot-ci se limite au rattachement). Aujourd'hui, la révocation (« Mes connexions ») supprime jetons et
+consentement côté console ; rmm-server ne la voit pas (ADR 0013) : un jeton d'accès déjà émis reste
+valable jusqu'à son échéance (5 minutes), une demande en attente reste validable et une session ouverte
+vit jusqu'à la sienne (30 minutes au plus), la personne gardant l'arrêt dans la console.
+
+- **Propagation (option retenue parmi trois).** Avant de supprimer jetons et consentement, la console
+  appelle une **nouvelle route de rmm-server**, avec la session de la personne (audience
+  `rmm-server`). Cette route :
+  - annule les demandes en attente de ce client pour cette personne, **dans toutes ses organisations**
+    (une entrée d'audit par organisation, motif de révocation) ;
+  - ferme aussitôt ses sessions de dépannage visuel (seul rmm-server les tient, en mémoire) ;
+  - **date la révocation** du couple personne et client, pour refuser tout jeton de ce client émis
+    avant (`iat` antérieur). Un consentement redonné ensuite produit des jetons plus récents : admis,
+    sans rouvrir une ancienne demande ni recréer une session close.
+
+  Écartées : la lecture par Rust du consentement Better Auth à chaque appel (couplage au schéma `auth`,
+  contraire à l'ADR 0013, session coupée seulement à l'appel suivant) ; l'écriture par la console d'une
+  table `rmm` relue par Rust (sessions coupées seulement à l'appel suivant ou par un balayage).
+  **Exception C3 à justifier** dans ce lot : l'enregistrement de la révocation porte sur une personne
+  et un client, pas sur une organisation ; il devra être déclaré et couvert par le test d'étanchéité
+  (ou justifié comme table hors organisation).
+- **Exécutions déjà validées : inchangées.** Elles ont été validées par la personne et restent
+  arrêtables depuis la console ; l'audit de la révocation les liste.
+
+**Test réel.** `crates/server-auth/src/mcp.rs` (client absent, vide ou incohérent refusé) ;
+`crates/server-core/tests/db_ai_actions.rs` (`une_demande_n_est_visible_que_du_client_oauth_qui_l_a_proposee`) ;
+`crates/server-core/tests/c3_etancheite.rs` (lecture de l'agent et liste par client, autre
+organisation) ; `crates/server-api/tests/mcp.rs`
+(`une_demande_d_action_est_liee_au_client_oauth_qui_l_a_proposee` : deux clients, deux organisations,
+autre personne, jeton rafraîchi, jeton sans client ou incohérent, aucun ordre remis à l'agent, refus
+tracés) ; `crates/server-api/tests/ai_desktop.rs`
+(`une_session_validee_n_est_pilotee_que_par_le_client_oauth_qui_l_a_proposee` : capture, clic,
+déplacement, molette, frappe, touche, écran et fin refusés à B, rien au journal des entrées, A garde la
+main).

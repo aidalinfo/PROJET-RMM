@@ -115,11 +115,7 @@ impl McpCaller {
     /// Canal recopié dans le journal d'audit.
     pub(crate) fn channel(&self) -> Channel {
         Channel::Mcp {
-            client_id: self
-                .claims
-                .client_id
-                .clone()
-                .unwrap_or_else(|| "inconnu".to_owned()),
+            client_id: self.claims.client_id.clone(),
             client_name: None,
         }
     }
@@ -333,7 +329,7 @@ impl ServerHandler for RmmMcp {
                 target: "mcp",
                 tool = name,
                 user = %caller.claims.user_id,
-                client = caller.claims.client_id.as_deref().unwrap_or("-"),
+                client = %caller.claims.client_id,
                 "appel d'outil MCP refusé : limite de débit"
             );
             let body = json!({
@@ -364,7 +360,7 @@ impl ServerHandler for RmmMcp {
             tool = name,
             user = %caller.claims.user_id,
             org = call.org.as_deref().unwrap_or("-"),
-            client = caller.claims.client_id.as_deref().unwrap_or("-"),
+            client = %caller.claims.client_id,
             status,
             ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
             "appel d'outil MCP"

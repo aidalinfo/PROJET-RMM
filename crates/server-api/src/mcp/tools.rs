@@ -36,7 +36,8 @@ use rmcp::model::{JsonObject, Tool, ToolAnnotations};
 use rmm_protocol::ids::JobId;
 use rmm_server_auth::{McpClaims, McpOrg, SCOPE_ACTIONS};
 use rmm_server_core::repo::ai_actions::{
-    AiActionFilter, AiActionTargets, MAX_MACHINES_PER_REQUEST, MAX_REASON_CHARS, NewAiActionRequest,
+    AiActionFilter, AiActionRequest, AiActionTargets, MAX_MACHINES_PER_REQUEST, MAX_REASON_CHARS,
+    NewAiActionRequest,
 };
 use rmm_server_core::{
     AuditEvent, Capability, GlobalRole, GroupId, MachineId, OrgRole, OrgScope, Outcome,
@@ -936,17 +937,75 @@ pub(crate) fn agent_view(
     Ok(value)
 }
 
-/// Une demande de la personne : celle d'un autre membre est introuvable pour l'agent.
-pub(crate) async fn own_request(
+/// **Contrôle commun** des outils MCP qui consomment une demande d'action (lecture, retrait,
+/// interruption de son exécution, dépannage visuel ; issue #66, ADR 0022) : la demande `id` doit
+/// être celle du quadruplet organisation de l'appel, personne du jeton, **client OAuth du jeton** et
+/// demande. Le filtre est dans la requête ([`rmm_server_core::Database::get_agent_ai_action_request`]).
+///
+/// Sinon : `not_found` pour l'agent, sans distinguer une demande inexistante de celle d'une autre
+/// personne ou d'un autre client ; et, si la demande existe dans l'organisation, un refus
+/// `mcp.denied` (`foreign_ai_action_request`) au journal, avec le client qui l'a proposée et celui
+/// qui appelle.
+pub(crate) async fn agent_request(
     state: &ApiState,
     scope: &OrgScope,
+    caller: &McpCaller,
     id: Uuid,
-) -> Result<rmm_server_core::repo::ai_actions::AiActionRequest, ToolFailure> {
-    let request = state.db().get_ai_action_request(scope, id).await?;
-    if Some(request.requested_by.as_str()) != scope_user(scope) {
-        return Err(ApiError::not_found().into());
+    tool: &str,
+) -> Result<AiActionRequest, ToolFailure> {
+    let client = caller.claims.client_id.as_str();
+    match state
+        .db()
+        .get_agent_ai_action_request(scope, id, client)
+        .await
+    {
+        Ok(request) => Ok(request),
+        Err(rmm_server_core::Error::NotFound) => {
+            deny_foreign_request(state, scope, caller, id, tool).await;
+            Err(ApiError::not_found().into())
+        }
+        Err(error) => Err(error.into()),
     }
-    Ok(request)
+}
+
+/// Trace le refus d'une demande qui existe dans l'organisation mais n'est pas celle de l'appelant
+/// (autre personne ou autre client OAuth). Rien si elle n'existe pas : il n'y a rien à protéger.
+async fn deny_foreign_request(
+    state: &ApiState,
+    scope: &OrgScope,
+    caller: &McpCaller,
+    id: Uuid,
+    tool: &str,
+) {
+    let request = match state.db().get_ai_action_request(scope, id).await {
+        Ok(request) => request,
+        Err(rmm_server_core::Error::NotFound) => return,
+        Err(error) => {
+            tracing::error!(target: "mcp", ?error, tool, "demande refusée non relue pour l'audit");
+            return;
+        }
+    };
+    let reason = if Some(request.requested_by.as_str()) == scope_user(scope) {
+        "other_client"
+    } else {
+        "other_user"
+    };
+    audit_denial(
+        state,
+        scope,
+        AuditEvent::new("mcp.denied")
+            .outcome(Outcome::Denied)
+            .target("ai_action_request", id)
+            .details(json!({
+                "reason": "foreign_ai_action_request",
+                "mismatch": reason,
+                "tool": tool,
+                "request_id": id,
+                "requesting_client_id": request.client_id,
+                "calling_client_id": caller.claims.client_id,
+            })),
+    )
+    .await;
 }
 
 pub(crate) fn id_arg(args: &JsonObject) -> Result<Uuid, ToolFailure> {
@@ -1022,11 +1081,7 @@ async fn call_action(
                 .create_ai_action_request(
                     &scope,
                     NewAiActionRequest {
-                        client_id: caller
-                            .claims
-                            .client_id
-                            .clone()
-                            .unwrap_or_else(|| "inconnu".to_owned()),
+                        client_id: caller.claims.client_id.clone(),
                         reason: args.reason,
                         shell,
                         context: args.context.into(),
@@ -1060,15 +1115,17 @@ async fn call_action(
         }
         "action_get" => {
             let id = id_arg(args)?;
-            let request = own_request(state, &scope, id).await?;
+            let request = agent_request(state, &scope, caller, id, name).await?;
             targets.insert("request_id".to_owned(), json!(id));
             let dto = ai_action_dto(state, &scope, request).await?;
             agent_view(dto, console, &scope)?
         }
         "actions_list" => {
             let args: ListArgs = args_as(args)?;
+            // Demandes de la personne **et** du client OAuth du jeton (issue #66).
             let filter = AiActionFilter {
                 requested_by: Some(scope_user(&scope).unwrap_or_default().to_owned()),
+                client_id: Some(caller.claims.client_id.clone()),
                 status: args.status.map(Into::into),
             };
             let page = state
@@ -1084,7 +1141,13 @@ async fn call_action(
         }
         "action_cancel" => {
             let id = id_arg(args)?;
-            let cancelled = state.db().cancel_ai_action_request(&scope, id).await?;
+            // Contrôle commun d'abord (refus tracé), puis retrait filtré sur le même couple
+            // personne et client dans la requête de mise à jour.
+            agent_request(state, &scope, caller, id, name).await?;
+            let cancelled = state
+                .db()
+                .cancel_ai_action_request(&scope, id, &caller.claims.client_id)
+                .await?;
             targets.insert("request_id".to_owned(), json!(id));
             let dto = ai_action_dto(state, &scope, cancelled).await?;
             agent_view(dto, console, &scope)?
@@ -1101,10 +1164,14 @@ async fn call_action(
                 )
             };
             let origin = job.ai_action_request_id.ok_or_else(not_yours)?;
-            let request = state.db().get_ai_action_request(&scope, origin).await?;
-            if Some(request.requested_by.as_str()) != scope_user(&scope) {
-                return Err(not_yours());
-            }
+            // La demande d'origine doit être celle de la personne et du client du jeton. L'exécution
+            // elle-même se lit par les outils de lecture : le refus ne dit rien de plus qu'elle.
+            agent_request(state, &scope, caller, origin, name)
+                .await
+                .map_err(|failure| match failure.code() {
+                    "not_found" => not_yours(),
+                    _ => failure,
+                })?;
             targets.insert("execution_id".to_owned(), json!(id));
             targets.insert("request_id".to_owned(), json!(origin));
             let (_, Json(body)) = crate::routes::executions::cancel_execution(
@@ -1435,7 +1502,7 @@ mod tests {
                     role: (*role).to_owned(),
                 })
                 .collect(),
-            client_id: Some("c".into()),
+            client_id: "c".into(),
             scopes: Vec::new(),
             issued_at: None,
             expires_at: 0,

@@ -395,7 +395,7 @@ mod tests {
             .expect("jeton MCP valide");
         assert_eq!(claims.orgs.len(), 1);
         assert_eq!(claims.orgs[0].id, OrgId::new("o1"));
-        assert_eq!(claims.client_id.as_deref(), Some("client-claude"));
+        assert_eq!(claims.client_id, "client-claude");
 
         // Jeton de l'API de la console (aud = rmm-server) présenté au serveur MCP : refusé (type,
         // puis audience).

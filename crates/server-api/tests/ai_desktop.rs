@@ -775,3 +775,83 @@ async fn c3_une_session_d_une_autre_organisation_est_introuvable() {
         "la session de B continue"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_session_validee_n_est_pilotee_que_par_le_client_oauth_qui_l_a_proposee() {
+    // Issue #66 (CS-01) : la session validée pour le client A ne se pilote, ne se capture ni ne se
+    // ferme par le client B de la même personne, avec les mêmes portées.
+    let app = app().await;
+    let f = fleet(&app, "PC-ACCUEIL").await;
+    enable_desktop(&app, &f.org).await;
+    let user = random_user();
+    let (id, mcp_a, agent, _) = opened_session(&app, &f, &user).await;
+    agent.keyframe(320, 200, [10, 120, 200]);
+    // A regarde d'abord : une capture de référence existe, un clic de B aboutirait sans contrôle.
+    ok(&app
+        .mcp_tool(&mcp_a, "desktop_screenshot", json!({ "id": id }))
+        .await);
+
+    let mut payload = TestApp::mcp_payload(&user, &[(&f.org, "technician")]);
+    payload["client_id"] = json!("client-b");
+    payload["azp"] = json!("client-b");
+    payload["scope"] = json!("openid profile email offline_access rmm:actions");
+    let mcp_b = app.mcp_sign(&payload);
+    let tools = [
+        ("action_get", json!({})),
+        ("desktop_screenshot", json!({})),
+        ("desktop_click", json!({ "x": 10, "y": 10 })),
+        ("desktop_move", json!({ "x": 10, "y": 10 })),
+        ("desktop_scroll", json!({ "x": 10, "y": 10, "dy": 1 })),
+        ("desktop_type", json!({ "text": "secret" })),
+        ("desktop_key", json!({ "keys": "enter" })),
+        ("desktop_select_screen", json!({ "screen": null })),
+        ("desktop_session_end", json!({})),
+    ];
+    for (tool, extra) in &tools {
+        let mut args = extra.clone();
+        args["id"] = json!(id);
+        refused(&app.mcp_tool(&mcp_b, tool, args).await, "not_found");
+    }
+
+    // Rien n'a été remis au poste ni capturé pour B ; la session de A continue.
+    assert!(audited(&app, &f.org, "desktop.ai_input").await.is_empty());
+    assert_eq!(
+        audited(&app, &f.org, "desktop.ai_screenshot").await.len(),
+        1,
+        "seule la capture de A"
+    );
+    assert!(
+        audited(&app, &f.org, "desktop.ai_session.close")
+            .await
+            .is_empty()
+    );
+    let console = app.token(&f.org, &user, "technician");
+    let read = app.get(&format!("/ai-actions/{id}"), &console).await;
+    assert_eq!(read.json()["session_open"], true);
+
+    // Chaque refus est tracé avec le client demandeur et le client appelant.
+    let denied = audited(&app, &f.org, "mcp.denied").await;
+    for (tool, _) in &tools {
+        let entry = denied
+            .iter()
+            .find(|details| {
+                details["reason"] == "foreign_ai_action_request" && details["tool"] == *tool
+            })
+            .unwrap_or_else(|| panic!("refus de {tool} tracé : {denied:?}"));
+        assert_eq!(entry["requesting_client_id"], MCP_CLIENT);
+        assert_eq!(entry["calling_client_id"], "client-b");
+        assert_eq!(entry["mismatch"], "other_client");
+    }
+
+    // A, avec un jeton rafraîchi du même client, garde la main ; aucune action n'a compté.
+    let refreshed = app.mcp_actions_token(&user, &[(&f.org, "technician")]);
+    ok(&app
+        .mcp_tool(&refreshed, "desktop_screenshot", json!({ "id": id }))
+        .await);
+    let ended = app
+        .mcp_tool(&refreshed, "desktop_session_end", json!({ "id": id }))
+        .await;
+    assert_eq!(ok(&ended)["closed"], true);
+    assert_eq!(ok(&ended)["actions"], 0);
+}

@@ -64,7 +64,9 @@ l'autorisant), et que la personne ait le droit d'exécuter des commandes (techni
    attendu**, en une ou deux phrases. Au plus 50 machines, 64 Kio de script, 10 demandes en attente.
 3. **Donnez le lien `approval_url` à la personne** et attendez : elle lit le script intégral et le
    valide ou le refuse. La demande expire au bout de 15 minutes. Suivez-la avec `action_get`, **au plus
-   une fois toutes les 10 secondes** ; `actions_list` liste vos demandes.
+   une fois toutes les 10 secondes** ; `actions_list` liste vos demandes. Une demande appartient au
+   client (l'application) qui l'a proposée : depuis un autre client de la même personne, elle est
+   `not_found`.
 4. Validée (`approved`) : lisez le résultat avec `execution_get` et `execution_results`
    (`execution_id` de la demande), et rapportez la sortie et le code de retour.
 5. Refusée (`refused`, avec un motif éventuel) : **ne la reproposez jamais sous une autre forme** ;

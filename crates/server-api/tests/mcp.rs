@@ -1124,3 +1124,176 @@ async fn l_agent_propose_et_seule_la_personne_valide_dans_la_console() {
                 && details["status"] == "insufficient_scope")
     );
 }
+
+/// Jeton d'accès MCP de `user` émis pour le client OAuth `client`, portée `rmm:actions` comprise
+/// (même forme que celle du fournisseur : `azp` et `client_id` identiques).
+fn client_token(app: &TestApp, user: &str, orgs: &[(&OrgId, &str)], client: &str) -> String {
+    let mut payload = TestApp::mcp_payload(user, orgs);
+    payload["client_id"] = json!(client);
+    payload["azp"] = json!(client);
+    payload["scope"] = json!("openid profile email offline_access rmm:actions");
+    app.mcp_sign(&payload)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_demande_d_action_est_liee_au_client_oauth_qui_l_a_proposee() {
+    // Issue #66 (CS-01) : quadruplet organisation, personne, client OAuth et demande. Deux clients
+    // A et B de la même personne, mêmes portées, deux organisations.
+    let app = app().await;
+    let a = fleet(&app, "PC-COMPTA-02").await;
+    let b = fleet(&app, "PC-SIEGE-01").await;
+    for org in [&a.org, &b.org] {
+        enable_ai_actions(&app, org).await;
+    }
+    let user = random_user();
+    let orgs = [(&a.org, "technician"), (&b.org, "technician")];
+    let client_a = client_token(&app, &user, &orgs, "client-a");
+    let client_b = client_token(&app, &user, &orgs, "client-b");
+    let propose_args = json!({
+        "org": a.org.as_str(),
+        "machine_ids": [a.machine.id.to_string()],
+        "context": "system",
+        "shell": "powershell",
+        "script": "Restart-Service Spooler -Force",
+        "timeout_secs": 60,
+        "reason": "Le spouleur est planté sur PC-COMPTA-02",
+    });
+    let in_a = |id: &str| json!({ "org": a.org.as_str(), "id": id });
+
+    // A propose deux demandes dans l'organisation A.
+    let mut ids = Vec::new();
+    for _ in 0..2 {
+        let proposed = app
+            .mcp_tool(&client_a, "execution_propose", propose_args.clone())
+            .await;
+        ids.push(
+            expect_ok(&proposed)["request_id"]
+                .as_str()
+                .expect("request_id")
+                .to_owned(),
+        );
+    }
+    let [first, second] = <[String; 2]>::try_from(ids).expect("deux demandes");
+    let proposal = expect_ok(&app.mcp_tool(&client_a, "action_get", in_a(&first)).await).clone();
+    assert_eq!(proposal["client_id"], "client-a");
+
+    // B ne lit, ne liste ni ne retire les demandes de A : introuvables, et elles restent en
+    // attente.
+    for tool in ["action_get", "action_cancel"] {
+        let refused = app.mcp_tool(&client_b, tool, in_a(&first)).await;
+        assert_eq!(tool_error(&refused).as_deref(), Some("not_found"), "{tool}");
+    }
+    let listed_b = app
+        .mcp_tool(&client_b, "actions_list", json!({ "org": a.org.as_str() }))
+        .await;
+    assert!(
+        expect_ok(&listed_b)["items"]
+            .as_array()
+            .expect("items")
+            .is_empty()
+    );
+    let listed_a = app
+        .mcp_tool(&client_a, "actions_list", json!({ "org": a.org.as_str() }))
+        .await;
+    assert_eq!(
+        expect_ok(&listed_a)["items"]
+            .as_array()
+            .expect("items")
+            .len(),
+        2
+    );
+    let still = app.mcp_tool(&client_a, "action_get", in_a(&first)).await;
+    assert_eq!(expect_ok(&still)["status"], "pending");
+
+    // Le bon client, mais une autre organisation du jeton, ou une autre personne : introuvable.
+    let elsewhere = app
+        .mcp_tool(
+            &client_a,
+            "action_get",
+            json!({ "org": b.org.as_str(), "id": first }),
+        )
+        .await;
+    assert_eq!(tool_error(&elsewhere).as_deref(), Some("not_found"));
+    let colleague = client_token(&app, &random_user(), &orgs, "client-a");
+    let refused = app.mcp_tool(&colleague, "action_get", in_a(&first)).await;
+    assert_eq!(tool_error(&refused).as_deref(), Some("not_found"));
+
+    // La personne valide dans la console (quel que soit le client) ; l'ordre part une fois.
+    let console = app.token(&a.org, &user, "technician");
+    app.post(&format!("/ai-actions/{first}/approve"), &console, json!({}))
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(app.hub.sent_count(), 1);
+    let approved = expect_ok(&app.mcp_tool(&client_a, "action_get", in_a(&first)).await).clone();
+    let execution = approved["execution_id"]
+        .as_str()
+        .expect("exécution")
+        .to_owned();
+
+    // B n'interrompt pas l'exécution issue de la demande de A : rien ne part vers l'agent.
+    let refused = app
+        .mcp_tool(&client_b, "execution_cancel", in_a(&execution))
+        .await;
+    assert_eq!(tool_error(&refused).as_deref(), Some("forbidden"));
+    assert_eq!(app.hub.sent_count(), 1, "aucun ordre remis à l'agent");
+
+    // A, avec un jeton rafraîchi (nouvel `iat`, nouveau `jti`, même client), la lit et l'interrompt.
+    let refreshed = client_token(&app, &user, &orgs, "client-a");
+    assert_ne!(refreshed, client_a);
+    expect_ok(
+        &app.mcp_tool(&refreshed, "execution_cancel", in_a(&execution))
+            .await,
+    );
+    let cancelled = app
+        .mcp_tool(&refreshed, "action_cancel", in_a(&second))
+        .await;
+    assert_eq!(expect_ok(&cancelled)["status"], "cancelled");
+
+    // Jeton sans client OAuth, ou dont `azp` et `client_id` divergent : refusé dès la
+    // vérification (401), pour tous les outils, lecture comprise.
+    let mut without = TestApp::mcp_payload(&user, &orgs);
+    let object = without.as_object_mut().expect("objet");
+    object.remove("azp");
+    object.remove("client_id");
+    let mut divergent = TestApp::mcp_payload(&user, &orgs);
+    divergent["client_id"] = json!("client-b");
+    divergent["azp"] = json!("client-a");
+    for payload in [without, divergent] {
+        let token = app.mcp_sign(&payload);
+        app.mcp_request(
+            Some(&token),
+            "tools/call",
+            json!({ "name": "machines_list", "arguments": { "org": a.org.as_str() } }),
+        )
+        .await
+        .expect(StatusCode::UNAUTHORIZED);
+    }
+
+    // Refus tracés dans l'organisation A : client demandeur, client appelant, outil.
+    let audit = audit_details(&app, &a.org).await;
+    let denied: Vec<&Value> = audit
+        .iter()
+        .filter(|(action, details)| {
+            action == "mcp.denied" && details["reason"] == "foreign_ai_action_request"
+        })
+        .map(|(_, details)| details)
+        .collect();
+    for tool in ["action_get", "action_cancel", "execution_cancel"] {
+        let entry = denied
+            .iter()
+            .find(|details| details["tool"] == tool && details["calling_client_id"] == "client-b")
+            .unwrap_or_else(|| panic!("refus de {tool} tracé : {denied:?}"));
+        assert_eq!(entry["requesting_client_id"], "client-a");
+        assert_eq!(entry["mismatch"], "other_client");
+        assert_eq!(entry["request_id"], first.as_str());
+        assert_eq!(entry["via"], "mcp");
+    }
+    assert!(
+        denied
+            .iter()
+            .any(|details| details["mismatch"] == "other_user"
+                && details["calling_client_id"] == "client-a"),
+        "refus d'une autre personne tracé : {denied:?}"
+    );
+}

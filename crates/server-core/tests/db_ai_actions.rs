@@ -19,9 +19,12 @@ use rmm_server_core::{Error, MachineId, OrgRole, OrgScope, PageRequest};
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
+/// Client OAuth des propositions de ces tests.
+const CLIENT: &str = "client-de-test";
+
 fn proposal(targets: AiActionTargets) -> NewAiActionRequest {
     NewAiActionRequest {
-        client_id: "client-de-test".into(),
+        client_id: CLIENT.into(),
         reason: "Le spouleur est planté : le redémarrer".into(),
         shell: Shell::PowerShell,
         context: ExecContext::System,
@@ -145,7 +148,7 @@ async fn une_proposition_est_bornee_figee_et_auditee() {
         .await
         .expect("autre personne");
     // Retirer une demande libère une place.
-    db.cancel_ai_action_request(&tech, by_group.id)
+    db.cancel_ai_action_request(&tech, by_group.id, CLIENT)
         .await
         .expect("retrait");
     db.create_ai_action_request(&tech, proposal(AiActionTargets::Machines(vec![machine])))
@@ -157,6 +160,7 @@ async fn une_proposition_est_bornee_figee_et_auditee() {
             &tech,
             &AiActionFilter {
                 requested_by: Some(by_group.requested_by.clone()),
+                client_id: None,
                 status: Some(AiActionStatus::Pending),
             },
             PageRequest::first(200),
@@ -206,6 +210,112 @@ async fn deux_validations_concurrentes_une_seule_reserve() {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_demande_n_est_visible_que_du_client_oauth_qui_l_a_proposee() {
+    // Issue #66 : même personne, deux clients OAuth A et B.
+    let db = database().await;
+    let org = random_org();
+    let admin = owner(&org);
+    let g = group(&db, &admin, "Siège").await;
+    let machine = enrolled_machine(&db, &admin, &g, "PC-01").await.machine.id;
+    let tech = user_scope(&org, OrgRole::Technician);
+    let mut by_a = proposal(AiActionTargets::Machines(vec![machine]));
+    by_a.client_id = "client-a".into();
+    let request_a = db
+        .create_ai_action_request(&tech, by_a)
+        .await
+        .expect("proposition de A");
+    let mut by_b = proposal(AiActionTargets::Machines(vec![machine]));
+    by_b.client_id = "client-b".into();
+    let request_b = db
+        .create_ai_action_request(&tech, by_b)
+        .await
+        .expect("proposition de B");
+
+    // Lecture : seul le client qui a proposé la retrouve.
+    assert_eq!(
+        db.get_agent_ai_action_request(&tech, request_a.id, "client-a")
+            .await
+            .expect("A lit sa demande")
+            .id,
+        request_a.id
+    );
+    assert_eq!(
+        code(
+            db.get_agent_ai_action_request(&tech, request_a.id, "client-b")
+                .await
+        ),
+        "not_found"
+    );
+    // Une autre personne avec le bon client : introuvable aussi.
+    assert_eq!(
+        code(
+            db.get_agent_ai_action_request(&admin, request_a.id, "client-a")
+                .await
+        ),
+        "not_found"
+    );
+
+    // Liste : la personne et le client.
+    for (client, expected) in [
+        ("client-a", vec![request_a.id]),
+        ("client-b", vec![request_b.id]),
+        ("client-c", vec![]),
+    ] {
+        let listed: Vec<Uuid> = db
+            .list_ai_action_requests(
+                &tech,
+                &AiActionFilter {
+                    requested_by: Some(request_a.requested_by.clone()),
+                    client_id: Some(client.into()),
+                    status: None,
+                },
+                PageRequest::first(200),
+            )
+            .await
+            .expect("liste")
+            .items
+            .into_iter()
+            .map(|request| request.id)
+            .collect();
+        assert_eq!(listed, expected, "{client}");
+    }
+
+    // Retrait par B de la demande de A : introuvable, et elle reste en attente.
+    assert_eq!(
+        code(
+            db.cancel_ai_action_request(&tech, request_a.id, "client-b")
+                .await
+        ),
+        "not_found"
+    );
+    assert_eq!(
+        db.get_ai_action_request(&tech, request_a.id)
+            .await
+            .expect("lecture")
+            .status,
+        AiActionStatus::Pending
+    );
+    // A la retire.
+    assert_eq!(
+        db.cancel_ai_action_request(&tech, request_a.id, "client-a")
+            .await
+            .expect("retrait par A")
+            .status,
+        AiActionStatus::Cancelled
+    );
+
+    // La console (la personne) refuse la demande de B, quel que soit le client.
+    assert_eq!(
+        db.refuse_ai_action_request(&tech, request_b.id, None)
+            .await
+            .expect("refus dans la console")
+            .status,
+        AiActionStatus::Refused
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
 async fn seule_la_personne_pour_qui_l_agent_agit_tranche() {
     let db = database().await;
     let org = random_org();
@@ -229,7 +339,10 @@ async fn seule_la_personne_pour_qui_l_agent_agit_tranche() {
         "forbidden"
     );
     assert_eq!(
-        code(db.cancel_ai_action_request(&admin, request.id).await),
+        code(
+            db.cancel_ai_action_request(&admin, request.id, CLIENT)
+                .await
+        ),
         "not_found"
     );
     let still = db
@@ -250,7 +363,7 @@ async fn seule_la_personne_pour_qui_l_agent_agit_tranche() {
         "already_decided"
     );
     assert_eq!(
-        code(db.cancel_ai_action_request(&tech, request.id).await),
+        code(db.cancel_ai_action_request(&tech, request.id, CLIENT).await),
         "already_decided"
     );
     assert!(
@@ -475,7 +588,7 @@ async fn une_session_de_depannage_se_propose_et_se_clot_une_fois() {
     let machine = enrolled_machine(&db, &admin, &g, "PC-01").await.machine.id;
     let tech = user_scope(&org, OrgRole::Technician);
     let desktop = |minutes: u32| NewAiDesktopRequest {
-        client_id: "client-de-test".into(),
+        client_id: CLIENT.into(),
         reason: "Voir la fenêtre d'erreur".into(),
         machine,
         duration_minutes: minutes,
@@ -561,7 +674,7 @@ async fn une_session_orpheline_est_close_par_le_planificateur() {
         .create_ai_desktop_request(
             &tech,
             NewAiDesktopRequest {
-                client_id: "client-de-test".into(),
+                client_id: CLIENT.into(),
                 reason: "Voir la fenêtre d'erreur".into(),
                 machine,
                 duration_minutes: 5,

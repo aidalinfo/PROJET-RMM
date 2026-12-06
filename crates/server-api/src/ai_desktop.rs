@@ -77,6 +77,9 @@ pub(crate) struct AiDesktopSession {
     /// leur forme mobile.
     pub os_family: Option<OsFamily>,
     pub requested_by: String,
+    /// Client OAuth qui a proposé la demande : seul l'agent IA de ce client pilote la session
+    /// (issue #66).
+    pub client_id: String,
     /// Portée de la personne, canal `mcp` du client de la demande : ouverture, fin et entrées du
     /// relais sont journalisées à son nom, avec `via: "mcp"`.
     pub scope: OrgScope,
@@ -120,6 +123,20 @@ impl AiDesktopSessions {
             .get(&request)
             .filter(|session| session.org == *org)
             .cloned()
+    }
+
+    /// Session ouverte d'une demande, **pour l'agent IA** qui l'a proposée : la personne `user` et
+    /// le client OAuth `client_id` (issue #66). La console passe par [`Self::get`] : la personne y
+    /// garde l'arrêt quel que soit le client.
+    pub(crate) fn get_for_agent(
+        &self,
+        org: &OrgId,
+        request: Uuid,
+        user: &str,
+        client_id: &str,
+    ) -> Option<Arc<AiDesktopSession>> {
+        self.get(org, request)
+            .filter(|session| session.requested_by == user && session.client_id == client_id)
     }
 
     /// Une session d'agent IA est-elle ouverte sur la machine ?
@@ -223,6 +240,7 @@ pub(crate) async fn open(
         machine: machine.id,
         os_family: machine.os_family,
         requested_by: request.requested_by.clone(),
+        client_id: request.client_id.clone(),
         scope: scope.clone(),
         deadline: OffsetDateTime::now_utc() + time::Duration::minutes(minutes),
         viewer,

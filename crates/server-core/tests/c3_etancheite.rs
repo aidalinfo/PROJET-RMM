@@ -783,6 +783,12 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         db.get_ai_action_request(&a, request_b).await,
         "get_ai_action_request",
     );
+    // Lecture de l'agent IA (issue #66), même avec le client OAuth de la demande de B.
+    assert_not_found(
+        db.get_agent_ai_action_request(&a, request_b, "client-b")
+            .await,
+        "get_agent_ai_action_request",
+    );
     assert_not_found(
         db.reserve_ai_action_request(&a, request_b).await,
         "reserve_ai_action_request",
@@ -793,7 +799,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         "refuse_ai_action_request",
     );
     assert_not_found(
-        db.cancel_ai_action_request(&a, request_b).await,
+        db.cancel_ai_action_request(&a, request_b, "client-b").await,
         "cancel_ai_action_request",
     );
     assert_not_found(
@@ -811,6 +817,18 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         .list_ai_action_requests(&a, &AiActionFilter::default(), page())
         .await
         .expect("list_ai_action_requests");
+    assert!(listed.items.is_empty());
+    let listed = db
+        .list_ai_action_requests(
+            &a,
+            &AiActionFilter {
+                client_id: Some("client-b".into()),
+                ..AiActionFilter::default()
+            },
+            page(),
+        )
+        .await
+        .expect("list_ai_action_requests (client de B)");
     assert!(listed.items.is_empty());
     assert_eq!(
         db.expire_ai_action_requests(&a, OffsetDateTime::now_utc() + Duration::hours(1))

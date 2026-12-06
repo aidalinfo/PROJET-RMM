@@ -65,7 +65,7 @@ n'obtient plus aucun jeton.
 
 | Jeton | Durée | Forme |
 |---|---|---|
-| Accès | 5 minutes | JWT EdDSA signé par la console (`/api/auth/jwks`), `iss` = `RMM_JWT_ISSUER`, `aud` contient `RMM_MCP_RESOURCE`, `azp` = `client_id` = client OAuth, `orgs` = organisations lisibles |
+| Accès | 5 minutes | JWT EdDSA signé par la console (`/api/auth/jwks`), `iss` = `RMM_JWT_ISSUER`, `aud` contient `RMM_MCP_RESOURCE`, `azp` = `client_id` = client OAuth (**obligatoire** : sans lui, ou si les deux diffèrent, `401`), `orgs` = organisations lisibles |
 | Rafraîchissement | 14 jours glissants | opaque ; chaque rafraîchissement en émet un neuf et relit `orgs` ; inutilisé 14 jours, l'agent repasse par l'écran de consentement |
 
 ### Inscription des clients et débits
@@ -127,6 +127,12 @@ rebrancher).
 Outils d'action : `execution_propose`, `action_get`, `actions_list`, `action_cancel` (retire une demande
 en attente), `execution_cancel` (interrompt une exécution issue d'une de vos demandes validées). Refus
 propres : `ai_actions_disabled`, `insufficient_scope`, `too_many_pending`, `forbidden`, `not_found`.
+
+Une demande appartient à la personne **et au client OAuth** (l'application) qui l'a proposée : un autre
+client de la même personne ne la lit, ne la liste, ne la retire ni n'en pilote la session de dépannage
+(`not_found`, ou `forbidden` pour `execution_cancel`). Chaque refus est inscrit au journal
+(`mcp.denied`, motif `foreign_ai_action_request`, client demandeur et client appelant). La console n'est
+pas concernée : la personne valide, refuse et arrête quelle que soit l'application (ADR 0022, issue #66).
 
 ## 5 bis. Dépannage visuel : l'agent voit l'écran, clique et tape
 

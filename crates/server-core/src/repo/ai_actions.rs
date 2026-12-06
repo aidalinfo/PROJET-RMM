@@ -11,6 +11,13 @@
 //!
 //! Cloisonnement : chaque fonction exige une [`OrgScope`] et filtre par son organisation (C3) ; une
 //! demande d'une autre organisation est introuvable.
+//!
+//! Rattachement au client OAuth (issue #66) : une demande appartient au couple personne
+//! (`requested_by`) et client OAuth (`client_id`) qui l'a proposée. Les fonctions de l'agent IA
+//! ([`Database::get_agent_ai_action_request`], [`AiActionFilter::client_id`],
+//! [`Database::cancel_ai_action_request`]) filtrent sur ce couple dans la requête même : la demande
+//! d'un autre client de la même personne est introuvable. La console (validation, refus, arrêt)
+//! n'est pas concernée : la personne y garde tous ses gestes, quel que soit le client.
 
 use rmm_protocol::command::{ExecContext, Shell};
 use rmm_protocol::handshake::OsFamily;
@@ -180,6 +187,8 @@ pub struct AiActionRequest {
 pub struct AiActionFilter {
     /// Demandes de cette personne seulement.
     pub requested_by: Option<String>,
+    /// Demandes de ce client OAuth seulement (liste de l'agent IA : avec `requested_by`).
+    pub client_id: Option<String>,
     /// État effectif.
     pub status: Option<AiActionStatus>,
 }
@@ -258,6 +267,26 @@ impl TryFrom<RequestRow> for AiActionRequest {
             decision_note: row.decision_note,
             execution_id: row.execution_id,
         })
+    }
+}
+
+/// Qui change l'état d'une demande `pending`, et ce qu'il voit d'une demande qui n'est pas la sienne.
+#[derive(Debug, Clone, Copy)]
+enum Closer<'a> {
+    /// La personne dans la console : la demande d'une autre personne est interdite (`Forbidden`).
+    Person,
+    /// L'agent IA du client OAuth donné : la demande d'une autre personne ou d'un autre client est
+    /// introuvable.
+    Agent { client_id: &'a str },
+}
+
+impl<'a> Closer<'a> {
+    /// Client OAuth auquel la demande doit être rattachée (agent IA seulement).
+    fn client_id(self) -> Option<&'a str> {
+        match self {
+            Self::Person => None,
+            Self::Agent { client_id } => Some(client_id),
+        }
     }
 }
 
@@ -583,6 +612,30 @@ impl Database {
         Ok(true)
     }
 
+    /// Une demande de la personne de la portée **proposée par le client OAuth `client_id`** : ce
+    /// que l'agent IA peut lire. Celle d'une autre personne, d'un autre client ou d'une autre
+    /// organisation est introuvable ([`Error::NotFound`]).
+    pub async fn get_agent_ai_action_request(
+        &self,
+        scope: &OrgScope,
+        id: Uuid,
+        client_id: &str,
+    ) -> Result<AiActionRequest> {
+        let row: RequestRow = sqlx::query_as(&format!(
+            "SELECT {} FROM rmm.ai_action_request WHERE organization_id = $1 AND id = $2 \
+             AND requested_by = $3 AND client_id = $4",
+            columns()
+        ))
+        .bind(scope.org_id().as_str())
+        .bind(id)
+        .bind(scope.actor().id())
+        .bind(client_id)
+        .fetch_optional(self.pool())
+        .await?
+        .ok_or(Error::NotFound)?;
+        row.try_into()
+    }
+
     /// Une demande de l'organisation de la portée.
     pub async fn get_ai_action_request(
         &self,
@@ -612,6 +665,7 @@ impl Database {
             "SELECT {} FROM rmm.ai_action_request WHERE organization_id = $1 \
              AND ($2::text IS NULL OR requested_by = $2) \
              AND ($3::text IS NULL OR {EFFECTIVE_STATUS} = $3) \
+             AND ($6::text IS NULL OR client_id = $6) \
              ORDER BY created_at DESC, id LIMIT $4 OFFSET $5",
             columns()
         ))
@@ -620,6 +674,7 @@ impl Database {
         .bind(filter.status.map(AiActionStatus::as_str))
         .bind(page.sql_limit())
         .bind(page.sql_offset())
+        .bind(filter.client_id.as_deref())
         .fetch_all(self.pool())
         .await?;
         let items = rows
@@ -630,18 +685,21 @@ impl Database {
     }
 
     /// Pourquoi une demande `pending` de la personne de la portée n'a pas pu changer d'état :
-    /// introuvable, pas la sienne (`Forbidden` si `forbid_others`, sinon introuvable), déjà
-    /// décidée, ou expirée.
-    async fn explain_not_pending(&self, scope: &OrgScope, id: Uuid, forbid_others: bool) -> Error {
+    /// introuvable, pas la sienne (`Forbidden` pour la personne dans la console ; introuvable pour
+    /// l'agent IA, comme celle d'un autre client OAuth), déjà décidée, ou expirée.
+    async fn explain_not_pending(&self, scope: &OrgScope, id: Uuid, closer: Closer<'_>) -> Error {
         let current = match self.get_ai_action_request(scope, id).await {
             Ok(current) => current,
             Err(error) => return error,
         };
-        if current.requested_by != scope.actor().id() {
-            return if forbid_others {
-                Error::Forbidden(Capability::RunCommands)
-            } else {
-                Error::NotFound
+        let not_theirs = current.requested_by != scope.actor().id()
+            || closer
+                .client_id()
+                .is_some_and(|client| client != current.client_id);
+        if not_theirs {
+            return match closer {
+                Closer::Person => Error::Forbidden(Capability::RunCommands),
+                Closer::Agent { .. } => Error::NotFound,
             };
         }
         match current.status {
@@ -676,7 +734,7 @@ impl Database {
         .await?;
         match row {
             Some(row) => row.try_into(),
-            None => Err(self.explain_not_pending(scope, id, true).await),
+            None => Err(self.explain_not_pending(scope, id, Closer::Person).await),
         }
     }
 
@@ -755,20 +813,36 @@ impl Database {
             .filter(|n| !n.is_empty())
             .map(|n| clean_text("motif", n, MAX_NOTE_CHARS))
             .transpose()?;
-        self.close_pending(scope, id, "refused", note, "ai_action.refused", true)
-            .await
+        self.close_pending(
+            scope,
+            id,
+            "refused",
+            note,
+            "ai_action.refused",
+            Closer::Person,
+        )
+        .await
     }
 
-    /// Retrait d'une demande `pending` par la personne pour qui l'agent agit (outil
-    /// `action_cancel` ; audit `ai_action.cancelled`). Ne touche à aucune exécution. La demande
-    /// d'une autre personne est introuvable.
+    /// Retrait d'une demande `pending` par l'agent IA qui l'a proposée (outil `action_cancel` ;
+    /// audit `ai_action.cancelled`) : la personne de la portée et le client OAuth `client_id`. Ne
+    /// touche à aucune exécution. La demande d'une autre personne ou d'un autre client est
+    /// introuvable.
     pub async fn cancel_ai_action_request(
         &self,
         scope: &OrgScope,
         id: Uuid,
+        client_id: &str,
     ) -> Result<AiActionRequest> {
-        self.close_pending(scope, id, "cancelled", None, "ai_action.cancelled", false)
-            .await
+        self.close_pending(
+            scope,
+            id,
+            "cancelled",
+            None,
+            "ai_action.cancelled",
+            Closer::Agent { client_id },
+        )
+        .await
     }
 
     async fn close_pending(
@@ -778,13 +852,14 @@ impl Database {
         status: &'static str,
         note: Option<String>,
         action: &'static str,
-        forbid_others: bool,
+        closer: Closer<'_>,
     ) -> Result<AiActionRequest> {
         let mut tx = self.begin_write(scope).await?;
         let row: Option<RequestRow> = sqlx::query_as(&format!(
             "UPDATE rmm.ai_action_request SET status = $4, decided_by = $3, decided_at = now(), \
              decision_note = $5 \
              WHERE organization_id = $1 AND id = $2 AND requested_by = $3 \
+             AND ($6::text IS NULL OR client_id = $6) \
              AND status = 'pending' AND expires_at > now() RETURNING {}",
             columns()
         ))
@@ -793,11 +868,12 @@ impl Database {
         .bind(scope.actor().id())
         .bind(status)
         .bind(note.as_deref())
+        .bind(closer.client_id())
         .fetch_optional(tx.conn())
         .await?;
         let Some(row) = row else {
             drop(tx);
-            return Err(self.explain_not_pending(scope, id, forbid_others).await);
+            return Err(self.explain_not_pending(scope, id, closer).await);
         };
         let closed = AiActionRequest::try_from(row)?;
         tx.commit(

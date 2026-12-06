@@ -6,8 +6,9 @@
 //! Chaîne de chaque appel, en plus de celle de tous les outils (organisation du jeton, accès des
 //! agents IA) : portée OAuth `rmm:actions`, réglages « actions » **et** « dépannage visuel » relus en
 //! base (coupé : la session ouverte de la demande se ferme), capacité `RemoteControl`, demande de la
-//! personne elle-même (sinon `not_found`, y compris d'une autre organisation), session ouverte et non
-//! échue.
+//! personne elle-même **proposée par le même client OAuth** (contrôle commun
+//! [`agent_request`] : sinon `not_found` et refus tracé, y compris d'une autre organisation),
+//! session ouverte et non échue, retrouvée dans le registre pour ce même couple personne et client.
 //!
 //! Journal : `desktop.ai_screenshot` pour chaque capture remise (empreinte, dimensions, jamais
 //! l'image) ; `desktop.ai_input` pour chaque action (action, coordonnées de la capture et de
@@ -36,7 +37,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::McpCaller;
-use super::tools::{Reply, Targets, ToolFailure, agent_view, args_as, id_arg, own_request};
+use super::tools::{Reply, Targets, ToolFailure, agent_request, agent_view, args_as, id_arg};
 use crate::ai_desktop::{self, AiDesktopSession, ShotBasis};
 use crate::auth::{Ctx, Need, audit_denial};
 use crate::dto_ai_actions::scope_user;
@@ -296,7 +297,12 @@ pub(crate) async fn call(
         };
         // Réglage coupé pendant une session : elle se ferme à cet appel au plus tard.
         if let Ok(id) = id_arg(args)
-            && let Some(session) = state.ai_desktop().get(ctx.scope.org_id(), id)
+            && let Some(session) = state.ai_desktop().get_for_agent(
+                ctx.scope.org_id(),
+                id,
+                scope_user(&ctx.scope).unwrap_or_default(),
+                &caller.claims.client_id,
+            )
         {
             ai_desktop::finish(state, &session, "dépannage visuel désactivé").await;
         }
@@ -321,7 +327,7 @@ pub(crate) async fn call(
         return propose(state, &ctx, caller, console, args, targets).await;
     }
     let id = id_arg(args)?;
-    let request = own_request(state, &scope, id).await?;
+    let request = agent_request(state, &scope, caller, id, name).await?;
     targets.insert("request_id".to_owned(), json!(id));
     if let Some(machine) = request.machine_ids.first() {
         targets.insert("machine_id".to_owned(), json!(machine));
@@ -341,7 +347,12 @@ pub(crate) async fn call(
             ),
         ));
     }
-    let Some(session) = state.ai_desktop().get(scope.org_id(), id) else {
+    let Some(session) = state.ai_desktop().get_for_agent(
+        scope.org_id(),
+        id,
+        &request.requested_by,
+        &caller.claims.client_id,
+    ) else {
         return Err(refused(
             "session_closed",
             "la session de dépannage est terminée (échéance, arrêt par la personne, refus de \
@@ -398,11 +409,7 @@ async fn propose(
         .create_ai_desktop_request(
             scope,
             NewAiDesktopRequest {
-                client_id: caller
-                    .claims
-                    .client_id
-                    .clone()
-                    .unwrap_or_else(|| "inconnu".to_owned()),
+                client_id: caller.claims.client_id.clone(),
                 reason: args.reason,
                 machine: machine.id,
                 duration_minutes: args.duration_minutes.unwrap_or(DEFAULT_SESSION_MINUTES),
