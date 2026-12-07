@@ -103,6 +103,9 @@ pub(crate) enum HandshakeFailure {
     Busy,
     #[error("base de données : {0}")]
     Database(rmm_server_core::Error),
+    /// Proxy de confiance sans en-tête PROXY v2 valable (#33) : connexion refusée.
+    #[error("en-tête PROXY v2 absent ou invalide")]
+    ProxyHeader,
 }
 
 /// Ce dont la poignée de main a besoin.

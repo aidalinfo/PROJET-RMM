@@ -141,6 +141,9 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
         "empreinte du certificat de l'écouteur agents (à donner aux installeurs)"
     );
     let gateway = Gateway::new(db.clone(), Arc::clone(&identity), config.gateway)?;
+    // Mêmes proxys de confiance que le plan opérateur : devant l'écouteur agents, ils relaient le TCP
+    // et annoncent l'adresse de l'agent par un en-tête PROXY v2 (#33, ADR 0030).
+    gateway.trust_proxies(config.core.trusted_proxies.clone())?;
 
     // Relais : sa jambe agent arrive sur l'écouteur agents (chemin `/relay`), avec le certificat
     // que les agents épinglent déjà.

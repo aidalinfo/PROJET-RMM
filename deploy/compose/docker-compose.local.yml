@@ -24,7 +24,9 @@ services:
       RMM_AGENT_TLS_HOSTNAMES: agents.${RMM_DOMAIN:-rmm.localhost},10.0.2.2,localhost
       RMM_LOG: ${RMM_LOG:-info,rmm_server_gateway=debug}
     ports:
-      # Écouteur agents en direct (accès 2 ci-dessus). Jamais l'écouteur opérateur.
+      # Écouteur agents en direct (accès 2 ci-dessus). Jamais l'écouteur opérateur. Ces connexions
+      # arrivent de la passerelle du réseau Docker, pas de l'adresse de Caddy (seul proxy de
+      # confiance) : aucun en-tête PROXY n'est attendu d'elles (ADR 0030).
       - "${RMM_AGENT_DIRECT_PORT:-8443}:8443/tcp"
 
   console-seed:

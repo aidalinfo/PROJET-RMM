@@ -135,7 +135,7 @@ impl Server {
         let vars: Vec<(&str, String)> = vec![
             ("DATABASE_URL", url),
             ("RMM_DB_MAX_CONNECTIONS", "5".into()),
-            ("RMM_TRUSTED_PROXIES", "127.0.0.1".into()),
+            ("RMM_TRUSTED_PROXIES", "127.0.0.2".into()),
             ("RMM_AGENT_LISTEN", format!("127.0.0.1:{agent_port}")),
             ("RMM_OPERATOR_LISTEN", format!("127.0.0.1:{operator_port}")),
             ("RMM_DATA_DIR", data.path().display().to_string()),
@@ -277,6 +277,17 @@ impl Server {
     }
 }
 
+/// Adresse du proxy de confiance simulé (`RMM_TRUSTED_PROXIES`). Ce n'est pas 127.0.0.1, d'où se
+/// connectent les agents : un pair de confiance doit ouvrir chaque connexion de l'écouteur agents
+/// par un en-tête PROXY v2 (#33), ce que l'agent ne fait pas.
+const TRUSTED_PROXY_IP: [u8; 4] = [127, 0, 0, 2];
+
+/// Connexion à l'écouteur opérateur depuis l'adresse du proxy de confiance simulé.
+async fn connect_from_proxy(addr: SocketAddr) -> std::io::Result<TcpStream> {
+    let socket = tokio::net::TcpSocket::new_v4()?;
+    socket.bind(SocketAddr::from((TRUSTED_PROXY_IP, 0)))?;
+    socket.connect(addr).await
+}
 /// Requête HTTP/1.1 brute vers l'écouteur opérateur, par le proxy de confiance.
 async fn http(
     addr: SocketAddr,
@@ -285,7 +296,7 @@ async fn http(
     token: Option<&str>,
     body: Option<(&str, Vec<u8>)>,
 ) -> std::io::Result<(u16, Vec<u8>)> {
-    let mut stream = TcpStream::connect(addr).await?;
+    let mut stream = connect_from_proxy(addr).await?;
     let (content_type, body) = body.unwrap_or(("application/json", Vec::new()));
     let mut request = format!(
         "{method} {path} HTTP/1.1\r\nHost: console\r\nConnection: close\r\n\

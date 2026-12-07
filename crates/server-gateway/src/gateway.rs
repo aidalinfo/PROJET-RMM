@@ -16,7 +16,15 @@
 //! pas plus de [`PREAUTH_READ_BUDGET`] octets. Les permis de poignée de main
 //! ([`GatewayConfig::max_concurrent_handshakes`]) ne couvrent plus que la vérification de la
 //! signature et l'admission en base : un pair muet n'en prend jamais, `/relay` et `/packages`
-//! non plus. Une limite par adresse source attend l'adresse réelle des agents (#33).
+//! non plus.
+//!
+//! Adresse source (#33, ADR 0030) : derrière un proxy en passage TCP (Caddy layer4, Traefik), le
+//! pair TCP est le proxy. Si ce pair est un proxy déclaré de confiance ([`Gateway::trust_proxies`],
+//! `RMM_TRUSTED_PROXIES`), la passerelle exige **avant le TLS** un en-tête PROXY v2 et retient
+//! l'adresse source qu'il porte, pour les journaux, l'audit et le relais ; sans en-tête valable, la
+//! connexion est refusée (échec fermé : on ne devine pas l'adresse de l'agent). D'un pair qui n'est
+//! pas de confiance, aucun en-tête n'est lu : son adresse est celle de la connexion, et un en-tête
+//! qu'il enverrait fait échouer le TLS.
 
 use std::io;
 use std::net::{IpAddr, SocketAddr};
@@ -27,6 +35,7 @@ use axum::Router;
 use hyper_util::rt::{TokioIo, TokioTimer};
 use hyper_util::service::TowerToHyperService;
 use rmm_protocol::handshake::RejectReason;
+use rmm_server_core::ip::TrustedProxies;
 use rmm_server_core::{Database, metrics};
 use rmm_server_relay::{AGENT_LEG_PATH, Relay};
 use tokio::io::AsyncWriteExt;
@@ -46,6 +55,7 @@ use crate::handshake::{self, Admitted, HandshakeContext, HandshakeFailure, Refus
 use crate::hub::Hub;
 use crate::identity::{IdentityError, ServerIdentity};
 use crate::limits::{Metered, PREAUTH_READ_BUDGET, ReadBudget};
+use crate::proxy_protocol::{self, Source};
 use crate::rewind::{self, Rewind};
 use crate::session::{self, SessionContext};
 
@@ -84,6 +94,8 @@ pub enum GatewayError {
     RelayAlreadyAttached,
     #[error("des chemins HTTP sont déjà rattachés à la passerelle")]
     HttpAlreadyAttached,
+    #[error("les proxys de confiance de la passerelle sont déjà déclarés")]
+    ProxiesAlreadyTrusted,
     #[error("préfixe HTTP invalide : {0} (de la forme /nom/, distinct de /agent et /relay)")]
     InvalidHttpPrefix(&'static str),
 }
@@ -113,6 +125,8 @@ struct Shared {
     refusals: Refusals,
     relay: OnceLock<RelayRoute>,
     http: OnceLock<HttpRoute>,
+    /// Proxys de confiance : leurs connexions commencent par un en-tête PROXY v2 (#33).
+    trusted_proxies: OnceLock<TrustedProxies>,
 }
 
 /// Chemins servis en HTTP simple sur l'écouteur agents (téléchargements du plan agent).
@@ -183,6 +197,7 @@ impl Gateway {
                 refusals: Refusals::new(),
                 relay: OnceLock::new(),
                 http: OnceLock::new(),
+                trusted_proxies: OnceLock::new(),
             }),
         })
     }
@@ -220,6 +235,17 @@ impl Gateway {
                 connections: Arc::new(Semaphore::new(MAX_HTTP_CONNECTIONS)),
             })
             .map_err(|_| GatewayError::HttpAlreadyAttached)
+    }
+
+    /// Déclare les proxys de confiance placés devant l'écouteur agents en passage TCP
+    /// (`RMM_TRUSTED_PROXIES`). Une connexion dont le pair TCP en fait partie doit commencer par un
+    /// en-tête PROXY v2, dont l'adresse source devient celle de l'agent ; sans en-tête valable, elle
+    /// est refusée. À appeler avant [`Gateway::serve`] ; sans appel, aucun pair n'est de confiance.
+    pub fn trust_proxies(&self, proxies: TrustedProxies) -> Result<(), GatewayError> {
+        self.shared
+            .trusted_proxies
+            .set(proxies)
+            .map_err(|_| GatewayError::ProxiesAlreadyTrusted)
     }
 
     /// Registre des agents connectés : l'[`rmm_server_core::AgentHub`] à donner aux autres services.
@@ -302,16 +328,22 @@ async fn connection(
     pending: OwnedSemaphorePermit,
     shutdown: CancellationToken,
 ) {
-    let peer = peer.ip().to_canonical();
+    let tcp_peer = peer.ip().to_canonical();
     if let Err(error) = tcp.set_nodelay(true) {
-        tracing::debug!(%peer, %error, "TCP_NODELAY non appliqué");
+        tracing::debug!(peer = %tcp_peer, %error, "TCP_NODELAY non appliqué");
     }
     let budget = ReadBudget::new(PREAUTH_READ_BUDGET);
-    let tcp = Metered::new(tcp, budget.clone());
+    let mut tcp = Metered::new(tcp, budget.clone());
     let timeout = shared.config.handshake_timeout;
+    // Adresse de l'agent : celle du pair TCP, ou celle de l'en-tête PROXY v2 d'un proxy de confiance.
+    // Elle sert ensuite partout : journaux, audit, relais.
+    let mut peer = tcp_peer;
     let established = tokio::select! {
         () = shutdown.cancelled() => return,
-        established = tokio::time::timeout(timeout, establish(&shared, tcp, peer, &budget)) => established,
+        established = tokio::time::timeout(timeout, async {
+            peer = source_address(&shared, &mut tcp, tcp_peer).await?;
+            establish(&shared, tcp, peer, &budget).await
+        }) => established,
     };
     // Admis, confié au relais ou au serveur HTTP, ou refusé : la place est rendue.
     drop(pending);
@@ -352,6 +384,40 @@ async fn connection(
         relay: shared.relay.get().map(|route| route.relay.clone()),
     };
     session::run(ws, admitted, &ctx).await;
+}
+
+/// Adresse source de la connexion. Un pair qui n'est pas un proxy de confiance est l'agent lui-même :
+/// rien n'est lu. D'un proxy de confiance, l'en-tête PROXY v2 est exigé, dans le délai d'une étape et
+/// sous le budget de lecture d'un pair anonyme ; seul l'en-tête est consommé, le TLS suit intact.
+async fn source_address(
+    shared: &Shared,
+    tcp: &mut Metered<TcpStream>,
+    peer: IpAddr,
+) -> Result<IpAddr, HandshakeFailure> {
+    let trusted = shared
+        .trusted_proxies
+        .get()
+        .is_some_and(|proxies| proxies.contains(peer));
+    if !trusted {
+        return Ok(peer);
+    }
+    let step = shared.config.step_timeout();
+    match tokio::time::timeout(step, proxy_protocol::read_header(tcp)).await {
+        Err(_) => Err(HandshakeFailure::TimedOut),
+        Ok(Err(error)) => {
+            tracing::warn!(
+                proxy = %peer,
+                %error,
+                "proxy de confiance sans en-tête PROXY v2 valable : connexion refusée"
+            );
+            Err(HandshakeFailure::ProxyHeader)
+        }
+        Ok(Ok(Source::Connection)) => Ok(peer),
+        Ok(Ok(Source::Address(source))) => {
+            tracing::trace!(proxy = %peer, peer = %source, "adresse source lue de l'en-tête PROXY v2");
+            Ok(source.to_canonical())
+        }
+    }
 }
 
 /// Fait vivre une jambe agent du relais jusqu'à sa fin ou à l'arrêt du serveur.
@@ -543,8 +609,8 @@ async fn open(
 
 fn log_failure(peer: IpAddr, failure: &HandshakeFailure) {
     match failure {
-        // Déjà journalisé avec son détail par la poignée de main.
-        HandshakeFailure::Rejected(_) => {}
+        // Déjà journalisé avec son détail (poignée de main, lecture de l'en-tête PROXY).
+        HandshakeFailure::Rejected(_) | HandshakeFailure::ProxyHeader => {}
         HandshakeFailure::Database(error) => {
             tracing::error!(%peer, %error, "poignée de main interrompue : base de données");
         }
@@ -571,6 +637,7 @@ fn failure_labels(failure: &HandshakeFailure) -> [&'static str; 2] {
         HandshakeFailure::Random => ["failed", "internal"],
         HandshakeFailure::TimedOut => ["failed", "timeout"],
         HandshakeFailure::Busy => ["failed", "busy"],
+        HandshakeFailure::ProxyHeader => ["failed", "proxy_protocol"],
         HandshakeFailure::WebSocket(_)
         | HandshakeFailure::Codec(_)
         | HandshakeFailure::UnexpectedFrame => ["failed", "protocol"],

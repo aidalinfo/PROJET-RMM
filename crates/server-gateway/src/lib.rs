@@ -30,6 +30,7 @@ mod handshake;
 mod hub;
 mod identity;
 mod limits;
+mod proxy_protocol;
 mod rewind;
 mod session;
 

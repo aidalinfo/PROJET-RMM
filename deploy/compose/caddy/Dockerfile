@@ -54,6 +54,7 @@ RUN set -eu; \
       caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile --pretty > /tmp/caddy.json; \
     grep -q '"layer4"' /tmp/caddy.json; \
     grep -q 'tcp/rmm-server:8443' /tmp/caddy.json; \
+    grep -q '"proxy_protocol": "v2"' /tmp/caddy.json; \
     [ "$(grep -c '"idle_timeout"' /tmp/caddy.json)" = 3 ] \
       || { echo "keepalive amont absent d'un reverse_proxy" >&2; exit 1; }; \
     echo ok > /caddy-ok

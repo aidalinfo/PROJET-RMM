@@ -6,6 +6,8 @@
 #
 # Vérifie (CDC §7.6, S3, S14) :
 #   1. agents.<domaine> : passage TCP SANS terminaison, le client voit le certificat du serveur simulé ;
+#      chaque connexion arrive au serveur précédée d'un en-tête PROXY v2 (#33, ADR 0030) : le faux
+#      rmm-server n'accepte que les connexions qui commencent par sa signature ;
 #   2. console.<domaine> : / va à la console, /api/v1 à l'écouteur opérateur ;
 #   3. X-Forwarded-For est POSÉ par le proxy (la valeur envoyée par le client est écrasée) ;
 #   4. liste d'IP de l'instance : une adresse hors liste reçoit 403 sur la console, /api/v1 compris,
@@ -29,19 +31,35 @@ cleanup() { for pid in $pids; do kill "$pid" 2>/dev/null || true; done; }
 trap cleanup EXIT
 fail() { echo "ÉCHEC : $*" >&2; exit 1; }
 
-# Serveur TLS simulé de l'écouteur agents (certificat auto-signé reconnaissable).
+# Serveur TLS simulé de l'écouteur agents (certificat auto-signé reconnaissable), sur 8444 : le faux
+# rmm-server de 8443 (Caddy des services simulés, ci-dessous) exige l'en-tête PROXY v2, le lit, puis
+# relaie le TLS jusqu'ici.
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
   -subj "/CN=rmm-server-simule" -keyout "$work/agent.key" -out "$work/agent.crt" 2>/dev/null
 expected=$(openssl x509 -in "$work/agent.crt" -noout -fingerprint -sha256)
-openssl s_server -quiet -accept 127.0.0.1:8443 -cert "$work/agent.crt" -key "$work/agent.key" \
+openssl s_server -quiet -accept 127.0.0.1:8444 -cert "$work/agent.crt" -key "$work/agent.key" \
   -www >/dev/null 2>&1 &
 pids="$pids $!"
 
 # Console et écouteur opérateur simulés : ils renvoient ce qu'ils reçoivent.
+# Faux écouteur agents sur 8443 : une connexion qui ne commence pas par la signature PROXY v2
+# (matcher `proxy_protocol` de caddy-l4) ne correspond à aucune route et est fermée ; l'en-tête est
+# ensuite analysé (gestionnaire `proxy_protocol`, venant de 127.0.0.1 seulement) avant le relais.
 cat > "$work/backends" <<'EOF'
 {
 	admin off
 	auto_https off
+	layer4 {
+		127.0.0.1:8443 {
+			@proxied proxy_protocol
+			route @proxied {
+				proxy_protocol {
+					allow 127.0.0.1/32
+				}
+				proxy 127.0.0.1:8444
+			}
+		}
+	}
 }
 :3000 {
 	# Comme Better Auth : le lien du courriel redirige vers la page avec le jeton en requête (#102).
@@ -89,7 +107,12 @@ start_proxy "0.0.0.0/0 ::/0" "$MCP_PATHS"
 seen=$(openssl s_client -connect 127.0.0.1:443 -servername agents.rmm.localhost </dev/null 2>/dev/null \
   | openssl x509 -noout -fingerprint -sha256)
 [ "$seen" = "$expected" ] || fail "agents : certificat vu ($seen) au lieu de celui du serveur ($expected)"
-echo "1. agents.rmm.localhost : passage TCP, certificat du serveur ($expected)"
+# Témoin : sans en-tête PROXY (connexion directe au faux rmm-server), pas de TLS. La réussite
+# ci-dessus prouve donc que Caddy a bien envoyé l'en-tête.
+direct=$(openssl s_client -connect 127.0.0.1:8443 -servername agents.rmm.localhost </dev/null 2>/dev/null \
+  | openssl x509 -noout -fingerprint -sha256 2>/dev/null || true)
+[ -z "$direct" ] || fail "le faux rmm-server accepte une connexion sans en-tête PROXY : le témoin ne prouve rien"
+echo "1. agents.rmm.localhost : passage TCP avec en-tête PROXY v2, certificat du serveur ($expected)"
 
 console_cert=$(openssl s_client -connect 127.0.0.1:443 -servername console.rmm.localhost </dev/null 2>/dev/null \
   | openssl x509 -noout -fingerprint -sha256)

@@ -28,8 +28,15 @@
 			layer4 {
 				@agents tls sni {$RMM_AGENTS_HOST}
 				route @agents {
-					# Passage TCP : les octets TLS de l'agent arrivent tels quels à rmm-server.
-					proxy tcp/{$RMM_SERVER_UPSTREAM:rmm-server}:8443
+					# Passage TCP : les octets TLS de l'agent arrivent tels quels à rmm-server, précédés
+					# d'un en-tête PROXY v2 qui porte l'adresse de l'agent (#33, ADR 0030). rmm-server
+					# l'exige de l'adresse de Caddy (RMM_TRUSTED_PROXIES) : retirer cette ligne fait
+					# refuser tous les agents. Option `proxy_protocol` du gestionnaire `proxy` de caddy-l4
+					# v0.1.3 (modules/l4proxy/proxy.go, UnmarshalCaddyfile : v1 ou v2).
+					proxy {
+						proxy_protocol v2
+						upstream tcp/{$RMM_SERVER_UPSTREAM:rmm-server}:8443
+					}
 				}
 			}
 			# Tout le reste (dont console.<domaine>) est déchiffré par le serveur HTTP de Caddy.

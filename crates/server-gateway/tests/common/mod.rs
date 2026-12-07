@@ -21,6 +21,7 @@ use rmm_protocol::codec;
 use rmm_protocol::handshake::{AgentCapability, AgentInfo, Arch, OsFamily};
 use rmm_protocol::ids::AgentId;
 use rmm_protocol::messages::{AgentMessage, ServerMessage};
+use rmm_server_core::ip::TrustedProxies;
 use rmm_server_core::repo::enrollment::{AgentLookup, NewEnrollmentToken};
 use rmm_server_core::repo::groups::{ConsentMode, MachineGroup};
 use rmm_server_core::{Database, DatabaseConfig, EnrollmentTokenId, OrgId, OrgScope};
@@ -148,6 +149,16 @@ impl TestGateway {
         addr: Option<SocketAddr>,
         config: GatewayConfig,
     ) -> Self {
+        Self::start_trusting(data_dir, addr, config, None).await
+    }
+
+    /// Comme [`TestGateway::start_with`], avec des proxys de confiance (en-tête PROXY v2 exigé).
+    pub async fn start_trusting(
+        data_dir: &Path,
+        addr: Option<SocketAddr>,
+        config: GatewayConfig,
+        trusted_proxies: Option<TrustedProxies>,
+    ) -> Self {
         let db = database(GATEWAY_DB_CONNECTIONS).await;
         let identity = ServerIdentity::load_or_create(&IdentityFiles {
             data_dir: data_dir.to_owned(),
@@ -157,6 +168,9 @@ impl TestGateway {
         .expect("matériel cryptographique");
         let fingerprint = identity.certificate_sha256();
         let gateway = Gateway::new(db, Arc::new(identity), config).expect("passerelle");
+        if let Some(proxies) = trusted_proxies {
+            gateway.trust_proxies(proxies).expect("proxys de confiance");
+        }
         let listener =
             bind_listener(addr.unwrap_or_else(|| "127.0.0.1:0".parse().expect("adresse")))
                 .expect("écouteur");

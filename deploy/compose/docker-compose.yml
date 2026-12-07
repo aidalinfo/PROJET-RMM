@@ -100,7 +100,8 @@ services:
     environment:
       # Rôle rmm_server : schéma rmm seulement, aucun accès aux comptes de la console (issue #22).
       DATABASE_URL: *server-database-url
-      # Seul Caddy est un proxy de confiance : X-Forwarded-For n'est lu que venant de lui.
+      # Seul Caddy est un proxy de confiance : X-Forwarded-For n'est lu que venant de lui, et sur
+      # l'écouteur agents l'en-tête PROXY v2 (adresse de l'agent) y est exigé de lui (#33, ADR 0030).
       RMM_TRUSTED_PROXIES: ${RMM_NETWORK_PREFIX:-172.30.0}.10/32
       # Noms inscrits dans le certificat GÉNÉRÉ de l'écouteur agents (informatifs : l'agent ne vérifie que
       # l'empreinte du certificat, S3).

@@ -137,7 +137,7 @@ impl Server {
         let vars: Vec<(&str, String)> = vec![
             ("DATABASE_URL", url),
             ("RMM_DB_MAX_CONNECTIONS", "5".into()),
-            ("RMM_TRUSTED_PROXIES", "127.0.0.1".into()),
+            ("RMM_TRUSTED_PROXIES", "127.0.0.2".into()),
             ("RMM_AGENT_LISTEN", format!("127.0.0.1:{agent_port}")),
             ("RMM_OPERATOR_LISTEN", format!("127.0.0.1:{operator_port}")),
             ("RMM_DATA_DIR", data.path().display().to_string()),
@@ -253,6 +253,17 @@ impl Server {
     }
 }
 
+/// Adresse du proxy de confiance simulé (`RMM_TRUSTED_PROXIES`). Ce n'est pas 127.0.0.1, d'où se
+/// connectent les agents : un pair de confiance doit ouvrir chaque connexion de l'écouteur agents
+/// par un en-tête PROXY v2 (#33), ce que l'agent ne fait pas.
+const TRUSTED_PROXY_IP: [u8; 4] = [127, 0, 0, 2];
+
+/// Connexion à l'écouteur opérateur depuis l'adresse du proxy de confiance simulé.
+async fn connect_from_proxy(addr: SocketAddr) -> std::io::Result<TcpStream> {
+    let socket = tokio::net::TcpSocket::new_v4()?;
+    socket.bind(SocketAddr::from((TRUSTED_PROXY_IP, 0)))?;
+    socket.connect(addr).await
+}
 /// Requête HTTP/1.1 brute (pas de client HTTP en dépendance pour si peu).
 async fn http_raw(
     addr: SocketAddr,
@@ -262,7 +273,7 @@ async fn http_raw(
     forwarded_for: &[&str],
     body: Option<Value>,
 ) -> std::io::Result<(u16, Vec<u8>)> {
-    let mut stream = TcpStream::connect(addr).await?;
+    let mut stream = connect_from_proxy(addr).await?;
     let body = body.map(|b| b.to_string()).unwrap_or_default();
     let mut request = format!(
         "{method} {path} HTTP/1.1\r\nHost: console\r\nConnection: close\r\n\
@@ -437,7 +448,7 @@ async fn open_viewer(
         "x-forwarded-for",
         HeaderValue::from_str(forwarded_for).expect("en-tête"),
     );
-    let tcp = TcpStream::connect(server.operator)
+    let tcp = connect_from_proxy(server.operator)
         .await
         .map_err(WsError::Io)?;
     let (ws, response) = tokio_tungstenite::client_async(request, tcp).await?;
