@@ -12,6 +12,8 @@
     <string name="notif_sharing">Screen shared with %1$s</string>
     <string name="notif_view_only">View only</string>
     <string name="notif_control">Control allowed</string>
+    <string name="channel_session">Remote assistance in progress</string>
+    <string name="notif_session_no_overlay">Border and bubble unavailable without accessibility. Tap “Stop” to end the session.</string>
     <string name="stop">Stop</string>
 
     <string name="link_online">Connected to IT</string>
@@ -47,6 +49,7 @@
     <string name="end_summary">%1$s · %2$d min · %3$s</string>
     <string name="end_by_technician">ended by the technician</string>
     <string name="end_by_system">sharing stopped by Android</string>
+    <string name="end_by_lock">ended when the phone was locked</string>
     <string name="end_by_you">ended by you</string>
     <string name="end_view_only">View only: no action on the device</string>
     <plurals name="end_gestures">

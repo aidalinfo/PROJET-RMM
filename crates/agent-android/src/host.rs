@@ -34,8 +34,10 @@ pub enum EndReason {
     Technician,
     /// L'utilisateur a arrêté depuis la bulle ou la notification.
     User,
-    /// Android a arrêté le partage d'écran (icône de diffusion, verrouillage…).
+    /// Android a arrêté le partage d'écran (icône de diffusion, projection révoquée…).
     Capture,
+    /// Le téléphone a été verrouillé (ou son écran éteint) : la session est coupée (ADR 0020).
+    Locked,
 }
 
 /// Événement remis à l'application Java.
@@ -158,6 +160,13 @@ mod tests {
                 reason: EndReason::Capture
             }),
             serde_json::json!({"type": "session_ended", "request": 1, "reason": "capture"})
+        );
+        assert_eq!(
+            json(HostEvent::SessionEnded {
+                request: 2,
+                reason: EndReason::Locked
+            }),
+            serde_json::json!({"type": "session_ended", "request": 2, "reason": "locked"})
         );
         assert_eq!(
             json(HostEvent::AccessibilityRequested),

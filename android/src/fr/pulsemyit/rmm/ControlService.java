@@ -40,6 +40,8 @@ public class ControlService extends AccessibilityService {
             overlay.showSession();
         }
         Accessibility.publish(this);
+        // Bordure et bulle de retour : la notification de session qui les remplaçait est retirée.
+        AgentService.accessibilityChanged();
         SessionState.changed();
     }
 
@@ -61,6 +63,8 @@ public class ControlService extends AccessibilityService {
             overlay.hideAll();
         }
         Accessibility.publish(this);
+        // Plus de bordure ni de bulle : la session garde un signal visible et un bouton d'arrêt.
+        AgentService.accessibilityChanged();
         SessionState.changed();
     }
 

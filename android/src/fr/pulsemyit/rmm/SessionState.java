@@ -14,7 +14,7 @@ final class SessionState {
     enum Mode { IDLE, PENDING, STARTING, CONTROL, VIEW, PAUSED }
 
     /** Qui a mis fin à la session (récapitulatif 3f). */
-    enum EndReason { USER, TECHNICIAN, CAPTURE }
+    enum EndReason { USER, TECHNICIAN, CAPTURE, LOCKED }
 
     private static final String PREFS = "sessions";
     private static final int HISTORY = 5;

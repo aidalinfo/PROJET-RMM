@@ -115,6 +115,9 @@ public class EndActivity extends Activity {
         if ("CAPTURE".equals(reason)) {
             return R.string.end_by_system;
         }
+        if ("LOCKED".equals(reason)) {
+            return R.string.end_by_lock;
+        }
         return R.string.end_by_you;
     }
 

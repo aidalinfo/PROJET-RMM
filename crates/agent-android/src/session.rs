@@ -14,6 +14,8 @@
 //!   s'applique pas à un téléphone, ADR 0020) ; l'utilisateur peut n'accorder que la vue seule.
 //! - Les entrées du technicien ne passent qu'en session ouverte, **avec la main** (pas en vue seule)
 //!   et **hors pause**.
+//! - **Le verrouillage du téléphone met fin à la session** (ADR 0020, décision du 07/12/2026) :
+//!   dès le signal, plus aucune entrée n'est admise, et la session se ferme.
 
 /// Réponse de l'utilisateur à l'écran de demande (3c).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,6 +58,8 @@ pub enum Phase {
         request: u64,
         view_only: bool,
         paused: bool,
+        /// Le téléphone a été verrouillé : la session se ferme, plus rien n'est admis.
+        locked: bool,
     },
 }
 
@@ -141,8 +145,24 @@ impl SessionMachine {
             request,
             view_only,
             paused: false,
+            locked: false,
         };
         true
+    }
+
+    /// Le téléphone a été verrouillé (ou son écran éteint) pendant la session : plus aucune entrée
+    /// n'est admise jusqu'à la fin. Rend le numéro de la session ouverte, s'il y en a une, la première
+    /// fois seulement. Avant la capture (déverrouillage demandé par l'écran 3c), rien ne change.
+    pub fn lock_screen(&mut self) -> Option<u64> {
+        match &mut self.phase {
+            Phase::Live {
+                request, locked, ..
+            } if !*locked => {
+                *locked = true;
+                Some(*request)
+            }
+            _ => None,
+        }
     }
 
     /// Pause (ou reprise) du contrôle par l'utilisateur. Rend le nouvel état s'il a changé ; sans
@@ -152,6 +172,7 @@ impl SessionMachine {
             Phase::Live {
                 view_only: false,
                 paused: current,
+                locked: false,
                 ..
             } if *current != paused => {
                 *current = paused;
@@ -168,9 +189,15 @@ impl SessionMachine {
             Phase::Live {
                 view_only: false,
                 paused: false,
+                locked: false,
                 ..
             }
         )
+    }
+
+    /// Vrai si le téléphone a été verrouillé pendant la session en cours.
+    pub fn locked(&self) -> bool {
+        matches!(self.phase, Phase::Live { locked: true, .. })
     }
 
     /// Vrai si la session en cours est en vue seule.
@@ -303,6 +330,33 @@ mod tests {
         assert_eq!(machine.set_paused(true), None, "déjà en pause");
         assert_eq!(machine.set_paused(false), Some(false));
         assert!(machine.input_allowed());
+    }
+
+    #[test]
+    fn le_verrouillage_bloque_toute_entree_jusqu_a_la_fin() {
+        let mut machine = SessionMachine::default();
+        let request = machine.request(false).expect("demande");
+        machine.answer(request, Answer::Allow);
+        // Verrouillé avant la capture (l'écran 3c fait déverrouiller) : rien ne change.
+        assert_eq!(machine.lock_screen(), None);
+        assert!(machine.capture_started());
+        assert!(machine.input_allowed());
+        assert_eq!(machine.lock_screen(), Some(request));
+        assert!(
+            !machine.input_allowed(),
+            "aucun geste sur l'écran verrouillé"
+        );
+        assert_eq!(machine.lock_screen(), None, "signalé une seule fois");
+        assert_eq!(
+            machine.set_paused(true),
+            None,
+            "la reprise ne rend pas la main"
+        );
+        assert_eq!(machine.set_paused(false), None);
+        assert!(!machine.input_allowed());
+        machine.end(request);
+        assert_eq!(machine.phase(), Phase::Idle);
+        assert_eq!(machine.lock_screen(), None, "hors session");
     }
 
     #[test]

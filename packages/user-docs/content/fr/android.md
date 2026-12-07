@@ -104,8 +104,9 @@ Sur le téléphone :
 
 1. La demande s’affiche en plein écran, comme un appel : « … souhaite prendre la main ». L’utilisateur choisit **Autoriser**, **Voir seulement** (le technicien voit sans pouvoir agir) ou **Refuser**. Sans réponse, la demande est refusée au bout de 30 secondes.
 2. Android affiche ensuite son propre dialogue de partage d’écran. Si le téléphone propose de partager une seule application, choisir **Tout l’écran** (ou « Écran entier », selon le téléphone), puis **Démarrer**. Sinon, toucher simplement **Démarrer**.
-3. Pendant la session, une bordure et une bulle rappellent que l’écran est partagé. La bulle permet de mettre le contrôle en pause (**Pause contrôle**, puis **Reprendre**) ; la notification permet d’**Arrêter** la session à tout moment.
-4. À la fin, l’application affiche un récapitulatif (durée, gestes du technicien, textes saisis) et demande « Votre problème est-il résolu ? ». **Pas encore** envoie une demande d’aide au technicien.
+3. Pendant la session, une bordure et une bulle rappellent que l’écran est partagé. La bulle permet de mettre le contrôle en pause (**Pause contrôle**, puis **Reprendre**) ; la notification permet d’**Arrêter** la session à tout moment. Sans l’accessibilité (en **Voir seulement**, par exemple), la bordure et la bulle ne peuvent pas s’afficher : une notification « Écran partagé avec … » s’affiche alors en haut de l’écran et reste dans le volet, avec **Arrêter**.
+4. **Verrouiller le téléphone met fin à la session** : le technicien ne voit pas l’écran verrouillé et ne peut plus agir. Pour reprendre, il refait une demande, que l’utilisateur accepte de nouveau.
+5. À la fin, l’application affiche un récapitulatif (durée, gestes du technicien, textes saisis) et demande « Votre problème est-il résolu ? ». **Pas encore** envoie une demande d’aide au technicien.
 
 Dans la console, le technicien touche l’écran à la souris (cliquer pour toucher, maintenir et faire glisser pour balayer), dispose des boutons **Retour**, **Accueil**, **Applications récentes** et **Volet des notifications**, peut **saisir du texte** dans le champ actif du téléphone et **envoyer un message** affiché dans la bulle. Si l’utilisateur met le contrôle en pause, l’écran reste visible mais les actions ne sont plus transmises.
 

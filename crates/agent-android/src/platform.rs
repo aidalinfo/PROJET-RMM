@@ -17,7 +17,8 @@
 //!    `rmm-desktop` (tuiles JPEG) sur un fil dédié, entrées du technicien converties en gestes
 //!    ([`crate::gesture`]) et refusées en vue seule ou pendant une pause de l'utilisateur ;
 //! 4. fin par le technicien, par l'utilisateur (bulle, notification : motif « fermée par
-//!    l'utilisateur du poste ») ou par Android (partage arrêté).
+//!    l'utilisateur du poste »), par Android (partage arrêté) ou **au verrouillage du téléphone**
+//!    ([`Shared::screen_locked`], ADR 0020) : dès ce signal, plus aucun geste ni aucune image.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -81,6 +82,16 @@ struct Live {
     origin: CloseOrigin,
     /// Android a arrêté le partage d'écran.
     capture_lost: Arc<AtomicBool>,
+    /// Le téléphone a été verrouillé.
+    screen_locked: Arc<AtomicBool>,
+}
+
+impl Live {
+    /// Coupe la session parce que le téléphone est verrouillé.
+    fn end_locked(&self) {
+        self.screen_locked.store(true, Ordering::SeqCst);
+        self.stop.cancel();
+    }
 }
 
 impl Live {
@@ -180,6 +191,10 @@ impl Shared {
         if !hub.machine.view_only() && !self.control_available() {
             live.announce_control(false);
         }
+        // Verrouillé entre le début de la capture et l'ouverture de la session.
+        if hub.machine.locked() {
+            live.end_locked();
+        }
         hub.live = Some(live);
     }
 
@@ -254,6 +269,20 @@ impl Shared {
             }
             (None, Phase::Starting { .. }) => hub.signal(Signal::CaptureRefused),
             _ => {}
+        }
+    }
+
+    /// Le téléphone vient d'être verrouillé (ou son écran éteint) : la session ouverte est coupée.
+    /// Les entrées sont refusées dès cet appel ; la capture et la jambe du relais s'arrêtent.
+    /// Avant la capture, rien ne change : l'écran 3c fait lui-même déverrouiller.
+    pub fn screen_locked(&self) {
+        let mut hub = lock(&self.hub);
+        let Some(request) = hub.machine.lock_screen() else {
+            return;
+        };
+        tracing::info!(request, "téléphone verrouillé : prise en main coupée");
+        if let Some(live) = &hub.live {
+            live.end_locked();
         }
     }
 
@@ -475,6 +504,7 @@ impl AndroidPlatform {
         let (controls_tx, controls_rx) = mpsc::channel(CONTROL_QUEUE);
         let stop = CancellationToken::new();
         let capture_lost = Arc::new(AtomicBool::new(false));
+        let screen_locked = Arc::new(AtomicBool::new(false));
         let origin = context.origin.clone();
         let input_seq = Arc::new(AtomicU32::new(0));
         let (pipe_tx, pipe_rx) = std::sync::mpsc::channel();
@@ -496,6 +526,7 @@ impl AndroidPlatform {
             cancel: context.cancel.clone(),
             origin: origin.clone(),
             capture_lost: Arc::clone(&capture_lost),
+            screen_locked: Arc::clone(&screen_locked),
         });
         tracing::info!(session_id = %relay.session_id, request, view_only, "prise en main ouverte");
         self.host()
@@ -520,6 +551,8 @@ impl AndroidPlatform {
         }
         let reason = if origin.by_user() {
             EndReason::User
+        } else if screen_locked.load(Ordering::SeqCst) {
+            EndReason::Locked
         } else if capture_lost.load(Ordering::SeqCst) {
             EndReason::Capture
         } else {
@@ -779,7 +812,8 @@ fn run_pipeline(
             return;
         }
     };
-    let mut sink = |frame: RelayFrame| frames.try_send(frame).is_ok();
+    // Rien ne part après l'arrêt (verrouillage, fin de session), même au milieu d'un pas.
+    let mut sink = |frame: RelayFrame| !stop.is_cancelled() && frames.try_send(frame).is_ok();
     while !stop.is_cancelled() {
         loop {
             match controls.try_recv() {
@@ -1053,6 +1087,7 @@ mod tests {
             cancel: cancel.clone(),
             origin: origin.clone(),
             capture_lost: Arc::new(AtomicBool::new(false)),
+            screen_locked: Arc::new(AtomicBool::new(false)),
         });
         shared.set_paused(true);
         let Some(RelayFrame::Control(json)) = frames_rx.recv().await else {
@@ -1082,10 +1117,77 @@ mod tests {
             cancel: CancellationToken::new(),
             origin: CloseOrigin::default(),
             capture_lost: Arc::clone(&lost),
+            screen_locked: Arc::new(AtomicBool::new(false)),
         });
         shared.capture_stopped();
         assert!(stop.is_cancelled());
         assert!(lost.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn le_verrouillage_coupe_la_session_et_refuse_les_gestes() {
+        let (shared, host) = shared();
+        let request = open(&shared, Answer::Allow);
+        host.take();
+        let (frames_tx, _frames_rx) = mpsc::channel(4);
+        let stop = CancellationToken::new();
+        let cancel = CancellationToken::new();
+        let locked = Arc::new(AtomicBool::new(false));
+        let lost = Arc::new(AtomicBool::new(false));
+        shared.go_live(Live {
+            request,
+            frames: frames_tx,
+            stop: stop.clone(),
+            cancel: cancel.clone(),
+            origin: CloseOrigin::default(),
+            capture_lost: Arc::clone(&lost),
+            screen_locked: Arc::clone(&locked),
+        });
+        assert!(shared.input_allowed());
+        shared.screen_locked();
+        assert!(stop.is_cancelled(), "capture et relais arrêtés");
+        assert!(locked.load(Ordering::SeqCst), "motif : verrouillage");
+        assert!(!lost.load(Ordering::SeqCst));
+        assert!(!shared.input_allowed());
+        // Un geste arrivé après le verrouillage n'est pas rejoué, même après une « reprise ».
+        shared.set_paused(false);
+        let (_, seq) = route(&shared, tap(10, 10, 1)).await;
+        assert_eq!(seq, 0);
+        assert!(host.take().is_empty(), "aucun geste envoyé à Java");
+    }
+
+    #[test]
+    fn verrouille_avant_l_ouverture_la_session_est_coupee_des_le_depart() {
+        let (shared, _host) = shared();
+        let request = open(&shared, Answer::ViewOnly);
+        shared.screen_locked(); // capture démarrée, session pas encore branchée
+        let stop = CancellationToken::new();
+        let locked = Arc::new(AtomicBool::new(false));
+        let (frames_tx, _frames_rx) = mpsc::channel(4);
+        shared.go_live(Live {
+            request,
+            frames: frames_tx,
+            stop: stop.clone(),
+            cancel: CancellationToken::new(),
+            origin: CloseOrigin::default(),
+            capture_lost: Arc::new(AtomicBool::new(false)),
+            screen_locked: Arc::clone(&locked),
+        });
+        assert!(stop.is_cancelled());
+        assert!(locked.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn le_verrouillage_avant_la_capture_ne_coupe_rien() {
+        // L'écran 3c fait déverrouiller avant le dialogue de capture : ce n'est pas une fin.
+        let (shared, _host) = shared();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let request = shared.begin(false, tx).expect("demande");
+        shared.answer(request, Answer::Allow);
+        shared.screen_locked();
+        assert!(matches!(shared.phase(), Phase::Starting { .. }));
+        shared.capture_started(540, 1200);
+        assert!(shared.input_allowed());
     }
 
     /// Session ouverte et branchée sur une file vers le relais.
@@ -1099,6 +1201,7 @@ mod tests {
             cancel: CancellationToken::new(),
             origin: CloseOrigin::default(),
             capture_lost: Arc::new(AtomicBool::new(false)),
+            screen_locked: Arc::new(AtomicBool::new(false)),
         });
         frames_rx
     }

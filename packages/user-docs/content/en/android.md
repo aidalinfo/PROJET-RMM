@@ -104,8 +104,9 @@ On the phone:
 
 1. The request shows full screen, like a call: “… wants to take control”. The user chooses **Allow**, **View only** (the technician sees but cannot act) or **Decline**. Without an answer, the request is declined after 30 seconds.
 2. Android then shows its own screen sharing dialog. If the phone offers to share a single app, choose **Entire screen**, then **Start**. Otherwise, just tap **Start**.
-3. During the session, a border and a bubble remind the user that the screen is shared. The bubble lets them pause control (**Pause control**, then **Resume**); the notification lets them **Stop** the session at any time.
-4. At the end, the app shows a summary (duration, technician gestures, typed texts) and asks “Is your problem solved?”. **Not yet** sends a help request to the technician.
+3. During the session, a border and a bubble remind the user that the screen is shared. The bubble lets them pause control (**Pause control**, then **Resume**); the notification lets them **Stop** the session at any time. Without accessibility (in **View only**, for example), the border and the bubble cannot be shown: a “Screen shared with …” notification then appears at the top of the screen and stays in the shade, with **Stop**.
+4. **Locking the phone ends the session**: the technician does not see the lock screen and can no longer act. To resume, they send a new request, which the user accepts again.
+5. At the end, the app shows a summary (duration, technician gestures, typed texts) and asks “Is your problem solved?”. **Not yet** sends a help request to the technician.
 
 In the console, the technician touches the screen with the mouse (click to tap, hold and drag to swipe), has the **Back**, **Home**, **Recent apps** and **Notification shade** buttons, can **type text** into the phone’s focused field and **send a message** shown in the bubble. If the user pauses control, the screen stays visible but actions are no longer sent.
 

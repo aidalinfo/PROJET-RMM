@@ -64,6 +64,9 @@ final class Native {
 
     static native void captureStopped();
 
+    /** Téléphone verrouillé (ou écran éteint) pendant la capture : le cœur coupe la session. */
+    static native void screenLocked();
+
     /** {@code rgba} : tampon direct du plan 0 d'une {@code Image} RGBA_8888. */
     static native void pushFrame(ByteBuffer rgba, int width, int height, int rowStride);
 

@@ -344,6 +344,17 @@ pub extern "system" fn Java_fr_pulsemyit_rmm_Native_captureStopped<'local>(
     }
 }
 
+/// `static native void screenLocked()` : téléphone verrouillé ou écran éteint pendant la capture.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_fr_pulsemyit_rmm_Native_screenLocked<'local>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+) {
+    if let Some(shared) = shared() {
+        shared.screen_locked();
+    }
+}
+
 /// `static native void pushFrame(ByteBuffer rgba, int width, int height, int rowStride)` : image
 /// de l'`ImageReader`, dans un tampon **direct**.
 #[unsafe(no_mangle)]

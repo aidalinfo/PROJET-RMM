@@ -86,7 +86,7 @@ jobs:
     steps:
       - uses: seve/setup-rust@v1
       - name: Tests Rust · agent
-        inputs: ['crates/protocol/**', 'crates/desktop/**', 'crates/agent-linux/**', 'crates/agent-macos/**', 'crates/agent-windows/**', 'crates/agent/**', 'crates/agent-windows-host/**', 'crates/agent-android/**', 'Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml', 'rust-toolchain.toml']
+        inputs: ['crates/protocol/**', 'crates/desktop/**', 'crates/agent-linux/**', 'crates/agent-macos/**', 'crates/agent-windows/**', 'crates/agent/**', 'crates/agent-windows-host/**', 'crates/agent-android/**', 'android/src/**', 'android/res/**', 'Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml', 'rust-toolchain.toml']
         outputs-files: ['target']
         run: cargo test --locked -p rmm-protocol -p rmm-desktop -p rmm-agent-linux -p rmm-agent-macos -p rmm-agent-windows -p rmm-agent -p rmm-agent-windows-host -p rmm-agent-android
       - name: Tests Rust · serveur et reste du workspace

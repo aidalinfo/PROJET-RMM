@@ -12,6 +12,8 @@
     <string name="notif_sharing">Écran partagé avec %1$s</string>
     <string name="notif_view_only">Vue seule</string>
     <string name="notif_control">Contrôle autorisé</string>
+    <string name="channel_session">Session de prise en main en cours</string>
+    <string name="notif_session_no_overlay">Bordure et bulle indisponibles sans l\'accessibilité. Touchez « Arrêter » pour couper la session.</string>
     <string name="stop">Arrêter</string>
 
     <string name="link_online">Relié au service informatique</string>
@@ -47,6 +49,7 @@
     <string name="end_summary">%1$s · %2$d min · %3$s</string>
     <string name="end_by_technician">fin par le technicien</string>
     <string name="end_by_system">partage arrêté par Android</string>
+    <string name="end_by_lock">fin au verrouillage du téléphone</string>
     <string name="end_by_you">fin par vous</string>
     <string name="end_view_only">Vue seule : aucune action sur l\'appareil</string>
     <plurals name="end_gestures">

@@ -5,8 +5,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.content.res.Configuration;
 import android.graphics.PixelFormat;
@@ -21,6 +23,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Display;
@@ -36,6 +39,11 @@ import org.json.JSONObject;
  * {@link ImageReader} RGBA_8888 en demi-définition, dont chaque image est remise au cœur par un
  * tampon direct ({@link Native#pushFrame}).
  *
+ * <p>Pendant la capture, l'extinction de l'écran (verrouillage, bouton marche) coupe la session
+ * ({@link Native#screenLocked}, ADR 0020) : rien n'est capturé ni rejoué sur un téléphone verrouillé.
+ * Sans service d'accessibilité, ni bordure ni bulle ne peuvent s'afficher : une notification de
+ * session de haute importance, avec « Arrêter », les remplace ({@link #refreshSessionSignal}).
+ *
  * <p>Il reçoit aussi les événements du cœur ({@link Native#onEvent}) et les répartit : écran de
  * demande, superpositions, gestes, mise à jour.
  */
@@ -45,9 +53,12 @@ public class AgentService extends Service {
     static final String CHANNEL_SERVICE = "agent";
     static final String CHANNEL_REQUEST = "request";
     static final String CHANNEL_UPDATE = "update";
+    /** Session en cours sans bordure ni bulle (service d'accessibilité absent ou coupé). */
+    static final String CHANNEL_SESSION = "session";
     static final int NOTIFICATION_SERVICE = 1;
     static final int NOTIFICATION_REQUEST = 2;
     static final int NOTIFICATION_UPDATE = 3;
+    static final int NOTIFICATION_SESSION = 4;
     static final String ACTION_END_SESSION = "fr.pulsemyit.rmm.END_SESSION";
 
     private static final String TAG = "RmmAgent";
@@ -75,6 +86,16 @@ public class AgentService extends Service {
     private int captureWidth;
     private int captureHeight;
     private boolean capturing;
+    /** Extinction de l'écran pendant la capture : la session est coupée. */
+    private final BroadcastReceiver screenOff = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                onScreenLocked();
+            }
+        }
+    };
+    private boolean screenOffRegistered;
 
     /** Démarre le service si le téléphone est enrôlé (ou en cours d'enrôlement). */
     static void start(Context context) {
@@ -144,6 +165,8 @@ public class AgentService extends Service {
                 context.getString(R.string.channel_request), NotificationManager.IMPORTANCE_HIGH));
         nm.createNotificationChannel(new NotificationChannel(CHANNEL_UPDATE,
                 context.getString(R.string.channel_update), NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL_SESSION,
+                context.getString(R.string.channel_session), NotificationManager.IMPORTANCE_HIGH));
         Accessibility.createChannel(context);
     }
 
@@ -158,15 +181,54 @@ public class AgentService extends Service {
             builder.setContentTitle(getString(R.string.notif_sharing, SessionState.technician))
                     .setContentText(getString(SessionState.mode == SessionState.Mode.VIEW
                             ? R.string.notif_view_only : R.string.notif_control))
-                    .addAction(new Notification.Action.Builder(null, getString(R.string.stop),
-                            PendingIntent.getService(this, 1,
-                                    new Intent(this, AgentService.class).setAction(ACTION_END_SESSION),
-                                    PendingIntent.FLAG_IMMUTABLE)).build());
+                    .addAction(stopAction());
         } else {
             builder.setContentTitle(getString(R.string.app_name))
                     .setContentText(getString(linkLabel(SessionState.link)));
         }
         return builder.build();
+    }
+
+    private Notification.Action stopAction() {
+        return new Notification.Action.Builder(null, getString(R.string.stop),
+                PendingIntent.getService(this, 1,
+                        new Intent(this, AgentService.class).setAction(ACTION_END_SESSION),
+                        PendingIntent.FLAG_IMMUTABLE)).build();
+    }
+
+    /**
+     * Signal de session sans superposition : une session ouverte a toujours un signal visible et un
+     * bouton d'arrêt. Sans service d'accessibilité (vue seule, ou service coupé en cours de
+     * session), ni bordure ni bulle ne peuvent s'afficher : une notification de haute importance
+     * (bandeau, persistante) les remplace. Retirée quand les superpositions reviennent ou à la fin.
+     */
+    void refreshSessionSignal() {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (!SessionState.active() || ControlService.instance != null) {
+            nm.cancel(NOTIFICATION_SESSION);
+            return;
+        }
+        PendingIntent open = PendingIntent.getActivity(this, 0,
+                new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        Notification n = new Notification.Builder(this, CHANNEL_SESSION)
+                .setSmallIcon(android.R.drawable.ic_menu_view)
+                .setContentTitle(getString(R.string.notif_sharing, SessionState.technician))
+                .setContentText(getString(R.string.notif_session_no_overlay))
+                .setCategory(Notification.CATEGORY_STATUS)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setContentIntent(open)
+                .addAction(stopAction())
+                .build();
+        nm.notify(NOTIFICATION_SESSION, n);
+    }
+
+    /** Appelé par le service d'accessibilité quand il démarre ou s'arrête (fil principal). */
+    static void accessibilityChanged() {
+        AgentService service = instance;
+        if (service != null) {
+            service.refreshSessionSignal();
+        }
     }
 
     static int linkLabel(String link) {
@@ -352,6 +414,7 @@ public class AgentService extends Service {
             c.showSession();
         });
         refreshNotification();
+        refreshSessionSignal();
         SessionState.changed();
     }
 
@@ -364,12 +427,14 @@ public class AgentService extends Service {
         getSystemService(NotificationManager.class).cancel(NOTIFICATION_REQUEST);
         SessionState.idle();
         refreshNotification();
+        refreshSessionSignal();
         if (!wasActive) {
             return;
         }
         SessionState.remember(this, viewOnly, duration);
         SessionState.EndReason why = "user".equals(reason) ? SessionState.EndReason.USER
                 : "capture".equals(reason) ? SessionState.EndReason.CAPTURE
+                : "locked".equals(reason) ? SessionState.EndReason.LOCKED
                 : SessionState.EndReason.TECHNICIAN;
         Context launcher = ControlService.instance != null ? ControlService.instance : this;
         try {
@@ -437,6 +502,32 @@ public class AgentService extends Service {
         capturing = true;
         Log.i(TAG, "capture " + size[0] + "x" + size[1]);
         Native.captureStarted(size[0], size[1]);
+        // Diffusion du système : reçue même non exportée (exigé sur Android 14+ pour un récepteur
+        // déclaré à l'exécution).
+        IntentFilter off = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(screenOff, off, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(screenOff, off);
+        }
+        screenOffRegistered = true;
+        // Éteint entre le consentement et ici : la session est coupée tout de suite.
+        if (!getSystemService(PowerManager.class).isInteractive()) {
+            onScreenLocked();
+        }
+    }
+
+    /**
+     * Écran éteint (verrouillage) pendant la capture : le cœur coupe la session (plus aucun geste
+     * admis, motif « verrouillage »), puis la capture s'arrête, sans attendre Android.
+     */
+    private void onScreenLocked() {
+        if (!capturing) {
+            return;
+        }
+        Log.i(TAG, "écran éteint : prise en main coupée");
+        Native.screenLocked();
+        stopCapture();
     }
 
     /** Taille capturée : moitié de l'écran au-delà de {@link #HALF_ABOVE}, dimensions paires. */
@@ -505,6 +596,10 @@ public class AgentService extends Service {
     void stopCapture() {
         boolean was = capturing || projection != null;
         capturing = false;
+        if (screenOffRegistered) {
+            unregisterReceiver(screenOff);
+            screenOffRegistered = false;
+        }
         if (display != null) {
             display.release();
             display = null;

@@ -439,6 +439,32 @@ de test interne, le rapport de pré-lancement, l'examen de la déclaration d'acc
 (**l'acceptation n'est pas garantie**, point 4 des constats), la vidéo de démonstration ; et, sur
 téléphone, l'affichage bord à bord et le Retour sur Android 15/16.
 
+## Verrouillage en session et signal sans accessibilité (décision du commanditaire, 07/12/2026)
+
+Deux points laissés ouverts par le parcours sur émulateur (01/12/2026), relevés par l'audit de
+sécurité du 04/12/2026 (issues #86 et #87).
+
+1. **Le verrouillage coupe la session.** Le choix « couper ou mettre en pause » est tranché : couper.
+   Pendant la capture, l'application écoute l'extinction de l'écran (`ACTION_SCREEN_OFF`, et l'écran
+   déjà éteint au démarrage de la capture) : le cœur passe la session en « verrouillée » (plus aucun
+   geste admis, la reprise de la pause ne rend pas la main), arrête la chaîne de capture et la jambe
+   du relais, puis Java arrête la projection sans attendre Android. Le récapitulatif dit « fin au
+   verrouillage du téléphone ». Pour reprendre, le technicien refait une demande et l'utilisateur
+   redonne son accord : l'assistance reste accompagnée, rien n'est vu ni rejoué sur un téléphone
+   laissé verrouillé. Le verrouillage pendant le déverrouillage demandé par l'écran 3c (avant la
+   capture) n'est pas une fin. La pause n'a pas été retenue : elle aurait gardé une session ouverte
+   sur un téléphone sans surveillance, et demandé une seconde pause qui coupe aussi les images.
+2. **Signal de session sans accessibilité.** La bordure et la bulle (3e) sont des superpositions du
+   service d'accessibilité : sans lui (vue seule, refus, service coupé en cours de session), elles
+   n'existent pas. L'application publie alors une **notification de session persistante sur un canal
+   de haute importance** (bandeau), avec le nom du technicien et « Arrêter » ; elle est republiée si
+   le service s'arrête en session et retirée quand la bordure et la bulle reviennent ou à la fin. La
+   notification discrète du service de premier plan et l'indicateur de diffusion d'Android restent.
+
+**Test réel** : tests du cœur sous Linux (machine à états, plateforme, garde-fous sur les sources
+Java) ; recette sur téléphone réel à faire (verrouillage par le bouton marche et par délai, avec et
+sans accessibilité, Android 14 et 15/16).
+
 ## Sources (relevées le 30/11/2026)
 
 - Android : developer.android.com/media/grow/media-projection ;
