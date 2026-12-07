@@ -19,6 +19,7 @@ export const TYPES = {
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
   '.png': 'image/png',
+  '.woff2': 'font/woff2',
   '.md': 'text/markdown; charset=utf-8'
 }
 
@@ -33,16 +34,16 @@ export function inlineScriptHashes (html) {
 
 /**
  * Politique de contenu de la landing (issue #103) : seul le code servi par l'image s'exécute (three.js est
- * dans vendor/three, plus de CDN), avec les empreintes des scripts en ligne de la page. Les polices
- * restent chez Google Fonts (feuille de style et fichiers) ; les styles en ligne restent permis, la page
- * en use (`style=`) et la scène écrit dans les styles.
+ * dans vendor/three, plus de CDN), avec les empreintes des scripts en ligne de la page. Polices et feuilles
+ * de style viennent aussi de l'image (vendor/fonts, plus de Google Fonts) : aucune origine tierce. Les
+ * styles en ligne restent permis, la page en use (`<style>`, `style=`) et la scène écrit dans les styles.
  */
 export function contentSecurityPolicy (html = '') {
   return [
     "default-src 'self'",
     ["script-src 'self'", ...inlineScriptHashes(html)].join(' '),
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
     "img-src 'self' data: blob:",
     "connect-src 'self'",
     "object-src 'none'",

@@ -37,6 +37,19 @@ Ressources tierces distribuées
   (`build/three.module.min.js` et les modules de `examples/jsm/` utilisés) : apps/landing/vendor/three/
   (texte de la licence : LICENSE ; empreintes : integrity.json).
 
+- Archivo — https://github.com/Omnibus-Type/Archivo — SIL Open Font License 1.1
+  Copyright 2020 The Archivo Project Authors.
+  Police de titre de la landing (variable, graisse et chasse), fichier woff2 non modifié tiré du paquet
+  npm `@fontsource-variable/archivo` 5.3.1 (sous-ensemble latin) : apps/landing/vendor/fonts/archivo/
+  (texte de la licence : LICENSE ; empreintes : integrity.json).
+
+- IBM Plex Sans et IBM Plex Mono — https://github.com/IBM/plex — SIL Open Font License 1.1
+  Copyright 2017, 2019 IBM Corp. All rights reserved.
+  Polices de texte et de code de la landing, fichiers woff2 non modifiés tirés des paquets npm
+  `@fontsource/ibm-plex-sans` 5.3.1 (graisses 400, 500, 600) et `@fontsource/ibm-plex-mono` 5.3.2
+  (graisses 400, 500), sous-ensemble latin : apps/landing/vendor/fonts/ibm-plex-sans/ et
+  apps/landing/vendor/fonts/ibm-plex-mono/ (texte de la licence : LICENSE ; empreintes : integrity.json).
+
 - OpenH264 — https://github.com/cisco/openh264 — licence BSD à 2 clauses (BSD-2-Clause)
   Copyright (c) 2013, Cisco Systems. All rights reserved.
   Décodeur H.264 compilé depuis ses sources et lié au binaire rmm-server (crates `openh264` et

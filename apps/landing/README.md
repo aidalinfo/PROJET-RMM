@@ -80,6 +80,12 @@ Sur téléphone, les textes passent en cartes pleine largeur et prennent plus de
   `importmap` à chemins relatifs, aucun CDN) : `RoundedBoxGeometry`,
   `BufferGeometryUtils`, `EffectComposer`, `RenderPass`, `UnrealBloomPass`, `OutputPass`, `ShaderPass`.
   Aucun modèle 3D, aucune texture ni HDRI tiers : tout est construit dans `scene.js`.
+- **Polices** servies par la landing elle-même depuis `vendor/fonts/` (plus de Google Fonts) : Archivo
+  variable (titres, graisse et chasse), IBM Plex Sans 400, 500, 600 (texte) et IBM Plex Mono 400, 500
+  (code), sous-ensemble latin, woff2 non modifiés des paquets npm Fontsource (licence SIL OFL 1.1,
+  empreintes dans `vendor/fonts/*/integrity.json`). Les règles `@font-face` sont en tête du `<style>` de
+  `index.html` ; Archivo et IBM Plex Sans 400 sont préchargées. Un caractère hors du sous-ensemble latin
+  s'affiche dans la police de repli du système.
 - **Modèles** : écrans avec dalle, menton, dos bombé, plaque VESA, charnière, bras et pied ; claviers
   à touches individuelles (environ 60 par clavier, en instances), souris, tapis ; bureaux à piètement
   en T, poutre, voile de fond, goulotte et passe-câble ; câbles courbes (tubes Catmull-Rom) de l'écran
@@ -182,7 +188,7 @@ Pour régénérer une image fixe : `index.html?still=<image clé>&w=1600&h=1000&
 ## Performances
 
 - **Poids** : page 70 Ko (19 Ko gzip), `scene.js` 112 Ko (33 Ko), `ecrans.js` 19 Ko ;
-  three.js 690 Ko (172 Ko gzip) plus sept modules complémentaires ; polices Google Fonts. La scène ne télécharge
+  three.js 690 Ko (172 Ko gzip) plus sept modules complémentaires ; polices 190 Ko (woff2). La scène ne télécharge
   que les huit captures de la console (650 Ko en tout, WebP). Les images fixes (580 Ko en tout) ne se chargent qu'en mode
   repli.
 - **Scène** : environ 100 appels de dessin et 370 000 triangles (vue d'ensemble, niveau haut), dont
@@ -223,8 +229,9 @@ Pour régénérer une image fixe : `index.html?still=<image clé>&w=1600&h=1000&
 
 - Safari et Firefox non vérifiés (`importmap`, `position: sticky`, propriété CSS `translate`).
 - Aucun téléphone réel mesuré : la mise en page 390 px est vérifiée, pas la fluidité sur un GPU mobile.
-- Seules les polices viennent d'un tiers (Google Fonts). Le serveur (`serve.mjs`) pose une politique de
-  contenu (`script-src 'self'` plus les empreintes des scripts en ligne, calculées à chaque réponse) et
+- La page ne charge rien d'un tiers, polices comprises. Le serveur (`serve.mjs`) pose une politique de
+  contenu (`script-src 'self'` plus les empreintes des scripts en ligne, calculées à chaque réponse ;
+  `font-src 'self'` ; `style-src 'self' 'unsafe-inline'`, la page ayant des styles en ligne) et
   les en-têtes `X-Frame-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy`.
   Un nouveau module de `three/addons` se copie dans `vendor/three/` avec ses dépendances, et son
   empreinte s'ajoute à `integrity.json`.

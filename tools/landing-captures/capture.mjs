@@ -10,7 +10,7 @@
 //
 // Variables : RMM_SEED_PASSWORD (mot de passe des comptes de db:seed), PLAYWRIGHT_CORE (chemin du paquet
 // playwright-core installé hors du dépôt par le workflow).
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -74,10 +74,15 @@ const user = await page.evaluate(async () => (await (await fetch('/api/auth/get-
 console.log(`connecté : ${user.email}, organisation ${org.name} (${org.id})`)
 
 // Image du poste distant pour la vue de bureau : le bureau fictif que dessine déjà la landing
-// (Ecrans.remoteDesktop d'apps/landing/ecrans.js), en JPEG, au format de la zone de la console.
+// (Ecrans.remoteDesktop d'apps/landing/ecrans.js), en JPEG, au format de la zone de la console. Polices de
+// la landing elle-même (apps/landing/vendor/fonts), en ligne : rien n'est demandé à Google Fonts.
 const desktop = await (async () => {
   const draw = await context.newPage()
-  await draw.setContent('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"><canvas></canvas>')
+  const plexSans = await Promise.all([400, 500, 600].map(async (weight) => {
+    const file = new URL(`../../apps/landing/vendor/fonts/ibm-plex-sans/files/ibm-plex-sans-latin-${weight}-normal.woff2`, import.meta.url)
+    return `@font-face { font-family: "IBM Plex Sans"; font-weight: ${weight}; src: url(data:font/woff2;base64,${(await readFile(file)).toString('base64')}) format("woff2"); }`
+  }))
+  await draw.setContent(`<style>${plexSans.join('\n')}</style><canvas></canvas>`)
   await draw.addScriptTag({ path: fileURLToPath(new URL('../../apps/landing/ecrans.js', import.meta.url)) })
   const dataUrl = await draw.evaluate(async ([width, height]) => {
     await Promise.race([document.fonts.load('500 16px "IBM Plex Sans"'), new Promise((r) => setTimeout(r, 3000))])

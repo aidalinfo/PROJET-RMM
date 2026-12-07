@@ -62,27 +62,102 @@ test("l'importmap ne pointe que vers des fichiers du dépôt (vendor/three)", ()
   for (const a of addons) assert.ok(existsSync(join(ROOT, imports['three/addons/'], a)), `three/addons/${a} introuvable`)
 })
 
-test('aucune ressource tierce hors des polices Google Fonts', () => {
+// Issue #103 : polices comprises, la page ne charge rien d'un tiers (plus de Google Fonts).
+test('aucune ressource tierce : ni URL absolue chargée, ni CDN, ni Google Fonts', () => {
   for (const f of textFiles().filter((x) => /\.(html|m?js)$/.test(x) && !x.includes(`${join('tests', '')}`))) {
     const code = readFileSync(f, 'utf8')
-    for (const [, url] of code.matchAll(/\b(?:src|href)\s*=\s*["'](https?:\/\/[^"']+)["']/g)) {
-      assert.match(url, /^https:\/\/fonts\.(?:googleapis|gstatic)\.com(?:\/|$)/, `${relative(ROOT, f)} charge ${url}`)
+    for (const [, url] of code.matchAll(/\b(?:src|href)\s*=\s*["']((?:https?:)?\/\/[^"']+)["']/g)) {
+      assert.fail(`${relative(ROOT, f)} charge ${url}`)
     }
+    for (const [, url] of code.matchAll(/\burl\(\s*["']?((?:https?:)?\/\/[^"')]+)/g)) {
+      assert.fail(`${relative(ROOT, f)} charge ${url} depuis une feuille de style`)
+    }
+    assert.ok(!/@import\b/.test(code), `${relative(ROOT, f)} importe une feuille de style`)
+    assert.ok(!/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(code), `${relative(ROOT, f)} référence Google Fonts`)
     assert.ok(!/cdn\.jsdelivr\.net|unpkg\.com|cdnjs\./.test(code), `${relative(ROOT, f)} référence un CDN`)
   }
 })
 
-test('les fichiers de vendor/three sont ceux du paquet npm déclaré (empreintes)', () => {
-  const dir = join(ROOT, 'vendor/three')
-  const manifest = JSON.parse(readFileSync(join(dir, 'integrity.json'), 'utf8'))
-  assert.equal(manifest.package, 'three')
-  assert.match(manifest.version, /^\d+\.\d+\.\d+$/)
-  const listed = Object.keys(manifest.files).sort()
-  const walk = (d) => readdirSync(d).flatMap((n) => statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [relative(dir, join(d, n))])
-  const present = walk(dir).filter((f) => f !== 'integrity.json').map((f) => f.split('\\').join('/')).sort()
-  assert.deepEqual(present, listed, 'fichiers de vendor/three différents de integrity.json')
-  for (const [file, sha] of Object.entries(manifest.files)) {
-    assert.equal(createHash('sha256').update(readFileSync(join(dir, file))).digest('hex'), sha, `${file} modifié`)
+/** Fichiers sous `dir`, chemins relatifs à `dir` avec des `/`. */
+function walk (dir, d = dir) {
+  return readdirSync(d).flatMap((n) => statSync(join(d, n)).isDirectory() ? walk(dir, join(d, n)) : [relative(dir, join(d, n)).split('\\').join('/')])
+}
+
+// vendor/<paquet>/integrity.json décrit un paquet npm copié sans modification : three.js et les polices.
+const VENDORED = {
+  three: 'three',
+  'fonts/archivo': '@fontsource-variable/archivo',
+  'fonts/ibm-plex-sans': '@fontsource/ibm-plex-sans',
+  'fonts/ibm-plex-mono': '@fontsource/ibm-plex-mono'
+}
+
+test('chaque fichier de vendor/ vient du paquet npm déclaré (empreintes)', () => {
+  const vendor = join(ROOT, 'vendor')
+  const declared = walk(vendor).filter((f) => f.endsWith('/integrity.json')).map((f) => f.slice(0, -'/integrity.json'.length)).sort()
+  assert.deepEqual(declared, Object.keys(VENDORED).sort(), 'paquets de vendor/ différents de la liste attendue')
+  for (const unowned of walk(vendor).filter((f) => !declared.some((d) => f.startsWith(`${d}/`)))) {
+    assert.fail(`vendor/${unowned} n'appartient à aucun paquet déclaré`)
+  }
+  for (const [sub, name] of Object.entries(VENDORED)) {
+    const dir = join(vendor, sub)
+    const manifest = JSON.parse(readFileSync(join(dir, 'integrity.json'), 'utf8'))
+    assert.equal(manifest.package, name)
+    assert.match(manifest.version, /^\d+\.\d+\.\d+$/)
+    assert.match(manifest.tarballIntegrity, /^sha512-/)
+    assert.ok(manifest.files.LICENSE, `vendor/${sub} : licence absente`)
+    if (sub.startsWith('fonts/')) assert.equal(manifest.license, 'OFL-1.1', `vendor/${sub} : licence ${manifest.license}`)
+    const present = walk(dir).filter((f) => f !== 'integrity.json').sort()
+    assert.deepEqual(present, Object.keys(manifest.files).sort(), `fichiers de vendor/${sub} différents de integrity.json`)
+    for (const [file, sha] of Object.entries(manifest.files)) {
+      assert.equal(createHash('sha256').update(readFileSync(join(dir, file))).digest('hex'), sha, `vendor/${sub}/${file} modifié`)
+    }
+  }
+})
+
+/** Règles @font-face de la page : famille, graisses [min, max] et fichier. */
+function fontFaces () {
+  return [...html.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, body]) => {
+    const family = body.match(/font-family:\s*"([^"]+)"/)?.[1]
+    const weight = body.match(/font-weight:\s*(\d+)(?:\s+(\d+))?/)
+    const src = [...body.matchAll(/url\("?([^")]+)"?\)\s*format\("([^"]+)"\)/g)].map((m) => ({ url: m[1], format: m[2] }))
+    return { family, weights: weight ? [Number(weight[1]), Number(weight[2] ?? weight[1])] : null, src }
+  })
+}
+
+test('les polices sont déclarées en local et servies depuis vendor/fonts', () => {
+  const faces = fontFaces()
+  assert.deepEqual([...new Set(faces.map((f) => f.family))].sort(), ['Archivo', 'IBM Plex Mono', 'IBM Plex Sans'])
+  const used = new Set()
+  for (const face of faces) {
+    assert.ok(face.weights, `${face.family} : graisse absente`)
+    assert.equal(face.src.length, 1, `${face.family} : une seule source attendue`)
+    const { url, format } = face.src[0]
+    assert.equal(format, 'woff2')
+    assert.match(url, /^vendor\/fonts\/[^/]+\/files\/[^/]+\.woff2$/, `${face.family} : ${url}`)
+    assert.ok(existsSync(join(ROOT, url)), `${url} introuvable`)
+    assert.equal(readFileSync(join(ROOT, url)).subarray(0, 4).toString('latin1'), 'wOF2', `${url} n'est pas un woff2`)
+    used.add(url)
+  }
+  const shipped = walk(join(ROOT, 'vendor/fonts')).filter((f) => f.endsWith('.woff2')).map((f) => `vendor/fonts/${f}`)
+  assert.deepEqual(shipped.sort(), [...used].sort(), 'polices copiées et polices déclarées différentes')
+  // familles des variables CSS de la page, et graisses que les écrans dessinés attendent (ecrans.js)
+  for (const v of ['--f-display', '--f-text', '--f-mono']) {
+    const family = html.match(new RegExp(`${v}:\\s*"([^"]+)"`))?.[1]
+    assert.ok(faces.some((f) => f.family === family), `${v} : ${family} sans @font-face`)
+  }
+  const ecrans = readFileSync(join(ROOT, 'ecrans.js'), 'utf8')
+  const loads = [...ecrans.matchAll(/document\.fonts\.load\('(\d+) \d+px "([^"]+)"'\)/g)]
+  assert.ok(loads.length > 0, 'ecrans.js ne charge plus de police')
+  for (const [, weight, family] of loads) {
+    const w = Number(weight)
+    assert.ok(faces.some((f) => f.family === family && f.weights[0] <= w && w <= f.weights[1]), `${family} ${w} : aucune règle @font-face`)
+  }
+  // préchargements : des polices déclarées, avec crossorigin (sinon téléchargées deux fois)
+  const preloads = [...html.matchAll(/<link rel="preload"[^>]*>/g)].map((m) => m[0])
+  assert.ok(preloads.length > 0, 'aucune police préchargée')
+  for (const link of preloads) {
+    assert.ok(used.has(link.match(/href="([^"]+)"/)[1]), link)
+    assert.match(link, /as="font" type="font\/woff2" crossorigin/, link)
   }
 })
 
@@ -97,6 +172,10 @@ test('la politique de contenu autorise les seuls scripts du même domaine et les
   for (const d of ["default-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"]) {
     assert.ok(csp.split('; ').includes(d), `${d} absent`)
   }
+  // polices et feuilles de style de la seule image (plus de Google Fonts) : aucune origine tierce
+  assert.ok(csp.split('; ').includes("font-src 'self'"), csp)
+  assert.ok(csp.split('; ').includes("style-src 'self' 'unsafe-inline'"), csp)
+  assert.ok(!/https?:|googleapis|gstatic/.test(csp), csp)
   // empreinte telle que le navigateur la calcule : texte exact entre les balises
   const importmap = html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]
   assert.ok(hashes.includes(`'sha256-${createHash('sha256').update(importmap).digest('base64')}'`))
@@ -174,6 +253,10 @@ test('le serveur pose la politique de contenu et les en-têtes de sécurité (is
   assert.match(three.headers.get('content-type'), /^text\/javascript/)
   assert.equal(three.headers.get('x-content-type-options'), 'nosniff')
   await three.arrayBuffer()
+  const font = await fetch(`${base}/vendor/fonts/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2`)
+  assert.equal(font.status, 200)
+  assert.equal(font.headers.get('content-type'), 'font/woff2')
+  assert.equal(Buffer.from(await font.arrayBuffer()).subarray(0, 4).toString('latin1'), 'wOF2')
   const missing = await fetch(`${base}/absent.html`)
   assert.equal(missing.status, 404)
   assert.equal(missing.headers.get('x-frame-options'), 'DENY')
@@ -181,15 +264,20 @@ test('le serveur pose la politique de contenu et les en-têtes de sécurité (is
 })
 
 // build/landing/Dockerfile ne copie dans l'image que index.html, les *.js et *.svg de la racine,
-// stills/, captures/ et vendor/ : une page qui référencerait un autre fichier serait cassée en production seulement.
+// stills/, captures/ et vendor/ (three.js et polices) : une page qui référencerait un autre fichier serait
+// cassée en production seulement.
 test("chaque fichier relatif référencé par la page est copié dans l'image de production", () => {
   const dockerfile = readFileSync(join(ROOT, '../../build/landing/Dockerfile'), 'utf8')
   for (const copied of ['index.html', '*.js', '*.svg', 'stills', 'captures', 'vendor']) {
     assert.ok(dockerfile.includes(`apps/landing/${copied}`), `le Dockerfile ne copie plus apps/landing/${copied}`)
   }
-  const refs = [...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]).filter(isRelative)
+  const refs = [
+    ...[...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]),
+    ...[...html.matchAll(/\burl\("?([^")]+)"?\)/g)].map((m) => m[1])
+  ].filter(isRelative)
+  assert.ok(refs.some((r) => r.startsWith('vendor/fonts/')), 'aucune police de vendor/fonts référencée')
   for (const ref of refs.map((r) => r.split(/[?#]/)[0].replace(/^\.\//, ''))) {
-    assert.match(ref, /^(?:index\.html|[^/]+\.(?:js|svg)|(?:stills|captures)\/[^/]+)$/, `${ref} ne serait pas dans l'image`)
+    assert.match(ref, /^(?:index\.html|[^/]+\.(?:js|svg)|(?:stills|captures)\/[^/]+|vendor\/[^?#]+)$/, `${ref} ne serait pas dans l'image`)
   }
 })
 
