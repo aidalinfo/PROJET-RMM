@@ -560,3 +560,76 @@ async fn l_arret_propre_ferme_les_sessions_et_marque_les_machines_hors_ligne() {
         MachineStatus::Offline
     );
 }
+
+/// #4 : une machine désactivée qui rejoue sa poignée de main en boucle, avec un nom d'hôte
+/// démesuré, n'écrit qu'une entrée d'audit par fenêtre, au nom d'hôte borné. Avant : une entrée
+/// par tentative, avec le nom d'hôte tel que reçu.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_machine_desactivee_qui_insiste_n_est_auditee_qu_une_fois() {
+    let db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(dir.path(), None).await;
+    let org = random_org();
+    let scope = system(&org);
+    let group = group(&db, &scope).await;
+    let secret = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+    let agent = SimAgent::new("PC-INSISTANT");
+    let (ws, _) = agent
+        .connect(&gateway.url(), gateway.fingerprint, Some(&secret))
+        .await
+        .expect("enrôlement");
+    drop(ws);
+    let machine = machine_of(&db, agent.agent_id()).await;
+    db.set_machine_disabled(&scope, machine.id, true)
+        .await
+        .expect("désactivation");
+
+    let huge = format!("PC\n{}", "H".repeat(30_000));
+    for _ in 0..20 {
+        let result = agent
+            .connect_with(&gateway.url(), gateway.fingerprint, None, agent_info(&huge))
+            .await;
+        assert_eq!(refused(result), RejectReason::AgentDisabled);
+    }
+    let entries = audit(&db, &scope).await;
+    let denied: Vec<&AuditEntry> = entries
+        .iter()
+        .filter(|e| e.action == "agent.connect" && e.outcome == Outcome::Denied)
+        .collect();
+    assert_eq!(denied.len(), 1, "une entrée par fenêtre : {}", denied.len());
+    let hostname = denied[0].details["hostname"].as_str().expect("nom d'hôte");
+    assert_eq!(hostname.chars().count(), 255);
+    assert!(!hostname.contains('\n'));
+    gateway.stop().await;
+}
+
+/// #4 : un jeton d'enrôlement mort présenté en boucle (une clé neuve à chaque fois) n'écrit
+/// qu'une entrée d'audit par fenêtre. Avant : une entrée par tentative.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_jeton_mort_presente_en_boucle_n_est_audite_qu_une_fois() {
+    let db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(dir.path(), None).await;
+    let scope = system(&random_org());
+    let group = group(&db, &scope).await;
+    let (revoked_id, revoked) =
+        token_and_id(&db, &scope, &group, 5, time::Duration::hours(1)).await;
+    db.revoke_enrollment_token(&scope, revoked_id)
+        .await
+        .expect("révocation");
+    for i in 0..10 {
+        let result = SimAgent::new(&format!("PC-{i}"))
+            .connect(&gateway.url(), gateway.fingerprint, Some(&revoked))
+            .await;
+        assert_eq!(refused(result), RejectReason::EnrollmentRefused);
+    }
+    let entries = audit(&db, &scope).await;
+    let denied = entries
+        .iter()
+        .filter(|e| e.action == "machine.enroll" && e.outcome == Outcome::Denied)
+        .count();
+    assert_eq!(denied, 1);
+    gateway.stop().await;
+}

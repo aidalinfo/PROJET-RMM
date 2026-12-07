@@ -17,21 +17,40 @@
 //! sans cela, plus aucun `Ping` ne partait pendant l'écriture et l'agent tenait la connexion pour
 //! morte. File pleine : la boucle cesse de lire les trames de l'agent (contre-pression TCP) mais
 //! continue d'envoyer ses `Ping`, et ce temps ne compte pas comme un silence de l'agent.
+//!
+//! Bornes d'une session (#4, #5, #94) :
+//! - débit : seau à jetons des messages et des octets reçus ; au-delà, la boucle cesse de lire
+//!   le temps de rembourser la dette (contre-pression TCP), sans compter ce temps comme un
+//!   silence de l'agent ;
+//! - trames illisibles : au-delà de [`MAX_INVALID_FRAMES`], la session est coupée ;
+//! - textes de l'agent nettoyés avant enregistrement, audit et diffusion
+//!   ([`limits::clean_message`]) ;
+//! - audit d'origine agent (`channel.refused`, `agent.update_status`) : seau par session, et un
+//!   refus de canal n'est audité que s'il vise une session du relais ouverte pour cette machine ;
+//! - inventaire : une réponse à une demande du serveur est toujours enregistrée, un envoi spontané
+//!   au plus une fois par [`MIN_INVENTORY_INTERVAL`] ; l'inventaire n'est pas diffusé (aucun abonné
+//!   n'en a besoin, la réponse attendue est remise directement).
+//!
+//! Admission confirmée après l'inscription au registre (#17) : l'état de la machine est relu une
+//! fois la session inscrite, avant l'envoi de l'acceptation. Une désactivation ou un retrait
+//! survenu pendant la poignée de main est donc vu ici, ou bien coupe la session déjà inscrite.
 
 use std::net::IpAddr;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use rmm_protocol::codec;
-use rmm_protocol::handshake::{AgentCapability, AgentInfo, OsFamily};
+use rmm_protocol::handshake::{AgentCapability, AgentInfo, OsFamily, RejectReason, ServerAuth};
 use rmm_protocol::help::clean_help_message;
 use rmm_protocol::ids::AgentId;
 use rmm_protocol::messages::{AgentMessage, Correlation, ServerMessage};
 use rmm_protocol::update::UpdateState;
 use rmm_server_core::metrics;
+use rmm_server_core::repo::enrollment::AgentLookup;
 use rmm_server_core::repo::machines::MachineStatus;
 use rmm_server_core::{AgentEvent, AgentHub, AuditEvent, Database, MachineId, OrgScope, Outcome};
+use rmm_server_relay::Relay;
 use serde_json::json;
 use time::OffsetDateTime;
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -44,6 +63,7 @@ use tokio_util::sync::CancellationToken;
 use crate::config::GatewayConfig;
 use crate::handshake::Admitted;
 use crate::hub::{self, Hub, Registration};
+use crate::limits::{self, TokenBucket};
 
 /// Délai maximal d'écriture d'une trame : au-delà, la connexion est tenue pour morte.
 const SEND_TIMEOUT: Duration = Duration::from_secs(30);
@@ -53,6 +73,23 @@ const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 const LAST_SEEN_REFRESH: Duration = Duration::from_secs(60);
 /// Écritures en attente de l'enregistreur, par session.
 const WRITE_QUEUE: usize = 64;
+/// Messages reçus d'un agent : rafale tolérée, puis débit soutenu par seconde.
+const MESSAGE_BURST: f64 = 256.0;
+const MESSAGE_RATE: f64 = 64.0;
+/// Octets reçus d'un agent : rafale tolérée (deux trames pleines), puis débit soutenu par seconde.
+const BYTE_BURST: f64 = 8.0 * 1024.0 * 1024.0;
+const BYTE_RATE: f64 = 1024.0 * 1024.0;
+/// Entrées d'audit qu'un agent fait écrire : rafale tolérée, puis une toutes les 10 s.
+const AUDIT_BURST: f64 = 30.0;
+const AUDIT_RATE: f64 = 0.1;
+/// Trames illisibles (JSON invalide, binaire) tolérées par session ; au-delà, la session est
+/// coupée. Un agent plus récent envoie des messages inconnus, pas des trames illisibles.
+const MAX_INVALID_FRAMES: u32 = 32;
+/// Trames illisibles journalisées une à une ; les suivantes ne le sont plus.
+const LOGGED_INVALID_FRAMES: u32 = 4;
+/// Intervalle minimal entre deux inventaires non demandés enregistrés (l'agent n'en envoie qu'un,
+/// à la connexion).
+const MIN_INVENTORY_INTERVAL: Duration = Duration::from_secs(300);
 
 /// Écriture confiée à l'enregistreur de la session.
 #[derive(Debug)]
@@ -83,6 +120,8 @@ enum SessionEnd {
     ConnectionLost(String),
     /// Aucune trame de l'agent depuis plusieurs battements.
     HeartbeatTimeout,
+    /// Trop de trames illisibles.
+    ProtocolViolation,
 }
 
 /// Ce que la session partage avec la passerelle.
@@ -92,6 +131,8 @@ pub(crate) struct SessionContext {
     pub(crate) config: GatewayConfig,
     pub(crate) peer: IpAddr,
     pub(crate) shutdown: CancellationToken,
+    /// Relais rattaché : un refus de canal n'est audité que pour une de ses sessions.
+    pub(crate) relay: Option<Relay>,
 }
 
 /// Retire la session du registre quand la tâche se termine, même interrompue.
@@ -209,6 +250,7 @@ impl SessionEnd {
             Self::ClosedByAgent => "closed_by_agent",
             Self::ConnectionLost(_) => "connection_lost",
             Self::HeartbeatTimeout => "heartbeat_timeout",
+            Self::ProtocolViolation => "protocol_violation",
         }
     }
 }
@@ -236,6 +278,31 @@ struct Session<'a> {
     agent: AgentId,
     machine: MachineId,
     scope: OrgScope,
+    /// Entrées d'audit que l'agent peut encore faire écrire.
+    audit: Mutex<TokenBucket>,
+    /// Instant du dernier inventaire enregistré.
+    last_inventory: Mutex<Option<Instant>>,
+}
+
+/// Relit l'état de la machine une fois la session inscrite (#17) : rend le refus à envoyer si
+/// elle a été désactivée ou retirée entre-temps, `Err(None)` si la base ne répond pas.
+async fn confirm_admission(
+    db: &Database,
+    agent: AgentId,
+    machine: MachineId,
+) -> Result<(), Option<RejectReason>> {
+    match db.lookup_agent(agent).await {
+        Ok(AgentLookup::Active(session)) if session.machine.id == machine => Ok(()),
+        Ok(AgentLookup::Disabled(_)) => Err(Some(RejectReason::AgentDisabled)),
+        // Retirée du parc (et peut-être réenrôlée ailleurs) : refusée comme un inconnu.
+        Ok(AgentLookup::Active(_) | AgentLookup::Unknown) => {
+            Err(Some(RejectReason::EnrollmentRefused))
+        }
+        Err(error) => {
+            tracing::warn!(%agent, %error, "état de la machine non relu : session abandonnée");
+            Err(None)
+        }
+    }
 }
 
 /// Fait vivre la session d'un agent admis jusqu'à sa fin.
@@ -254,6 +321,8 @@ where
         agent: agent_id,
         machine: session.machine.id,
         scope: session.scope.with_source_ip(ctx.peer),
+        audit: Mutex::new(TokenBucket::new(AUDIT_BURST, AUDIT_RATE, Instant::now())),
+        last_inventory: Mutex::new(None),
     };
     let registration = ctx
         .hub
@@ -263,6 +332,33 @@ where
         registration,
         released: false,
     };
+    // La session est inscrite : une désactivation qui la suit la coupera. Celle qui l'a précédée,
+    // pendant la poignée de main, se voit ici.
+    if let Err(refusal) = confirm_admission(&ctx.db, agent_id, session.machine).await {
+        if let Some(reason) = refusal {
+            tracing::warn!(
+                agent_id = %agent_id,
+                machine = %session.machine,
+                ?reason,
+                "machine désactivée ou retirée pendant la poignée de main : agent refusé"
+            );
+            match codec::encode(&ServerAuth::Rejected { reason }) {
+                Ok(text) => {
+                    if let Err(end) = send_text(&mut ws, text).await {
+                        tracing::debug!(agent_id = %agent_id, ?end, "refus non remis");
+                    }
+                }
+                Err(error) => tracing::warn!(%error, "refus non encodable"),
+            }
+        }
+        match tokio::time::timeout(CLOSE_TIMEOUT, ws.close(None)).await {
+            Ok(Ok(())) | Err(_) => {}
+            Ok(Err(error)) => tracing::debug!(%error, "fermeture WebSocket incomplète"),
+        }
+        metrics::AGENT_SESSIONS_CLOSED.inc(&[SessionEnd::Revoked.label()]);
+        session.finish(&mut guard, &SessionEnd::Revoked).await;
+        return;
+    }
     // L'acceptation part seulement maintenant : un agent qui se sait accepté est déjà inscrit au
     // registre, donc en ligne pour l'API et joignable par les ordres.
     if let Err(end) = send_text(&mut ws, accepted).await {
@@ -359,6 +455,12 @@ impl Session<'_> {
         let mut last_frame = Instant::now();
         let mut last_refresh = Instant::now();
         let mut slot = None;
+        let mut messages = TokenBucket::new(MESSAGE_BURST, MESSAGE_RATE, last_frame);
+        let mut bytes = TokenBucket::new(BYTE_BURST, BYTE_RATE, last_frame);
+        // Lecture suspendue jusqu'à cet instant : l'agent a dépassé son débit.
+        let mut resume_at: Option<Instant> = None;
+        let mut throttled: u64 = 0;
+        let mut invalid: u32 = 0;
         loop {
             let dead_at = last_frame + config.dead_after();
             tokio::select! {
@@ -375,7 +477,12 @@ impl Session<'_> {
                     // pas un silence de l'agent. Sans attente, c'est l'instant de la trame lue.
                     last_frame = Instant::now();
                 }
-                () = tokio::time::sleep_until(dead_at), if slot.is_some() => {
+                () = tokio::time::sleep_until(resume_at.unwrap_or(dead_at)), if resume_at.is_some() => {
+                    resume_at = None;
+                    // Le temps passé sans lire n'est pas un silence de l'agent.
+                    last_frame = Instant::now();
+                }
+                () = tokio::time::sleep_until(dead_at), if slot.is_some() && resume_at.is_none() => {
                     tracing::warn!(
                         agent_id = %self.agent,
                         silence_secs = config.dead_after().as_secs(),
@@ -398,13 +505,35 @@ impl Session<'_> {
                         return end;
                     }
                 }
-                frame = ws.next(), if slot.is_some() => {
+                frame = ws.next(), if slot.is_some() && resume_at.is_none() => {
                     let frame = match frame {
                         None => return SessionEnd::ConnectionLost("fin du flux".into()),
                         Some(Err(error)) => return SessionEnd::ConnectionLost(error.to_string()),
                         Some(Ok(frame)) => frame,
                     };
                     last_frame = Instant::now();
+                    // Débit de l'agent : au-delà, la lecture attend le remboursement de la dette.
+                    let size = frame.len() as f64;
+                    let wait = messages
+                        .take(1.0, last_frame)
+                        .max(bytes.take(size, last_frame));
+                    if !wait.is_zero() {
+                        resume_at = Some(last_frame + wait);
+                        throttled += 1;
+                        if throttled == 1 {
+                            tracing::warn!(
+                                agent_id = %self.agent,
+                                "débit de l'agent dépassé : lecture ralentie"
+                            );
+                        }
+                    }
+                    let mut invalid_frame = |what: &str| {
+                        invalid += 1;
+                        if invalid <= LOGGED_INVALID_FRAMES {
+                            tracing::warn!(agent_id = %self.agent, what, "trame d'agent ignorée");
+                        }
+                        invalid > MAX_INVALID_FRAMES
+                    };
                     match frame {
                         Message::Text(text) => match codec::decode::<AgentMessage>(text.as_str()) {
                             Ok(AgentMessage::Pong { .. }) => {
@@ -421,12 +550,19 @@ impl Session<'_> {
                                 }
                             }
                             Err(error) => {
-                                tracing::warn!(agent_id = %self.agent, %error, "trame d'agent illisible ignorée");
+                                tracing::debug!(agent_id = %self.agent, %error, "trame d'agent illisible");
+                                if invalid_frame("trame illisible") {
+                                    tracing::warn!(agent_id = %self.agent, "trop de trames illisibles : session coupée");
+                                    return SessionEnd::ProtocolViolation;
+                                }
                             }
                         },
                         Message::Close(_) => return SessionEnd::ClosedByAgent,
                         Message::Binary(_) => {
-                            tracing::warn!(agent_id = %self.agent, "trame binaire inattendue ignorée");
+                            if invalid_frame("trame binaire inattendue") {
+                                tracing::warn!(agent_id = %self.agent, "trop de trames illisibles : session coupée");
+                                return SessionEnd::ProtocolViolation;
+                            }
                         }
                         Message::Ping(_) | Message::Pong(_) | Message::Frame(_) => {}
                     }
@@ -502,7 +638,19 @@ impl Session<'_> {
     }
 
     /// Enregistre ce qui doit survivre, remet une réponse attendue, puis diffuse.
-    async fn on_message(&self, message: AgentMessage, pending: &hub::PendingMap) {
+    async fn on_message(&self, mut message: AgentMessage, pending: &hub::PendingMap) {
+        limits::clean_message(&mut message);
+        if let AgentMessage::Inventory { .. } = message {
+            // Ni diffusé ni, s'il n'est pas attendu, enregistré plus d'une fois par intervalle.
+            let awaited = hub::is_awaited(pending, &message);
+            if awaited || self.inventory_due() {
+                self.persist(&message).await;
+            } else {
+                tracing::debug!(agent_id = %self.agent, "inventaire non demandé trop rapproché : écarté");
+            }
+            hub::deliver_reply(pending, &message);
+            return;
+        }
         self.persist(&message).await;
         hub::deliver_reply(pending, &message);
         self.ctx.hub.publish(AgentEvent {
@@ -513,14 +661,44 @@ impl Session<'_> {
         });
     }
 
+    /// Un inventaire non demandé peut-il être enregistré maintenant ? Le premier de la session
+    /// l'est toujours.
+    fn inventory_due(&self) -> bool {
+        let last = *self
+            .last_inventory
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        last.is_none_or(|at| at.elapsed() >= MIN_INVENTORY_INTERVAL)
+    }
+
+    /// L'agent peut-il encore faire écrire une entrée d'audit ? Au-delà de son seau, l'entrée est
+    /// écartée (le journal du serveur garde le message).
+    fn audit_allowed(&self, action: &str) -> bool {
+        let allowed = self
+            .audit
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .try_take(1.0, Instant::now());
+        if !allowed {
+            tracing::debug!(agent_id = %self.agent, action, "débit d'audit de l'agent dépassé : entrée écartée");
+        }
+        allowed
+    }
+
     async fn persist(&self, message: &AgentMessage) {
         let db = &self.ctx.db;
         let (what, result) = match message {
-            AgentMessage::Inventory { inventory, .. } => (
-                "inventaire",
-                db.store_inventory(&self.scope, self.machine, inventory)
-                    .await,
-            ),
+            AgentMessage::Inventory { inventory, .. } => {
+                *self
+                    .last_inventory
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+                (
+                    "inventaire",
+                    db.store_inventory(&self.scope, self.machine, inventory)
+                        .await,
+                )
+            }
             AgentMessage::CommandOutput(output) => {
                 let result = db
                     .append_command_output(
@@ -542,6 +720,17 @@ impl Session<'_> {
             ),
             AgentMessage::ChannelRefused { session_id, reason } => {
                 tracing::info!(agent_id = %self.agent, %session_id, ?reason, "canal refusé par l'agent");
+                // Audité seulement pour une session du relais ouverte pour cette machine.
+                let known = self.ctx.relay.as_ref().is_some_and(|relay| {
+                    relay.has_session(*session_id, self.scope.org_id(), self.machine)
+                });
+                if !known {
+                    tracing::debug!(agent_id = %self.agent, %session_id, "refus d'une session inconnue : non audité");
+                    return;
+                }
+                if !self.audit_allowed("channel.refused") {
+                    return;
+                }
                 let event = AuditEvent::new("channel.refused")
                     .target("relay_session", session_id)
                     .outcome(Outcome::Failure)
@@ -560,12 +749,14 @@ impl Session<'_> {
                     | UpdateState::Verified
                     | UpdateState::AwaitingUser => Outcome::Success,
                 };
-                let event = AuditEvent::new("agent.update_status")
-                    .target("machine", self.machine)
-                    .outcome(outcome)
-                    .details(serde_json::to_value(status).unwrap_or_default());
-                if let Err(error) = db.record_audit(&self.scope, event).await {
-                    tracing::warn!(agent_id = %self.agent, %error, "état de mise à jour non audité");
+                if self.audit_allowed("agent.update_status") {
+                    let event = AuditEvent::new("agent.update_status")
+                        .target("machine", self.machine)
+                        .outcome(outcome)
+                        .details(serde_json::to_value(status).unwrap_or_default());
+                    if let Err(error) = db.record_audit(&self.scope, event).await {
+                        tracing::warn!(agent_id = %self.agent, %error, "état de mise à jour non audité");
+                    }
                 }
                 // Campagne de mise à jour (mécanisme 7) : avant la diffusion, comme les
                 // résultats de déploiement.
@@ -712,6 +903,113 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
+
+    /// #17 : la machine est désactivée **après** son admission par la poignée de main et **avant**
+    /// l'inscription de la session au registre (la fenêtre de la course, rejouée sans crochet :
+    /// l'admission est faite à la main, puis la désactivation). Avant : la session était inscrite,
+    /// l'acceptation envoyée, et la machine restait en ligne avec un canal de contrôle.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+    async fn une_desactivation_pendant_la_poignee_de_main_refuse_la_session() {
+        use rmm_protocol::handshake::{Arch, ServerAuth};
+        use rmm_server_core::repo::enrollment::NewEnrollmentToken;
+        use rmm_server_core::repo::groups::ConsentMode;
+        use rmm_server_core::{DatabaseConfig, OrgId};
+        use tokio_tungstenite::tungstenite::protocol::Role;
+
+        let url = std::env::var("DATABASE_URL").expect("DATABASE_URL (job rust-db)");
+        let config = DatabaseConfig::new(url, 4).expect("DATABASE_URL valide");
+        let db = Database::connect(&config).await.expect("base");
+        let org = OrgId::new(format!("org_{}", uuid::Uuid::new_v4().simple())).expect("org");
+        let scope = OrgScope::system_for(org, "test");
+        let group = db
+            .create_group(&scope, "Postes", ConsentMode::Prompt)
+            .await
+            .expect("groupe");
+        let (_, secret) = db
+            .create_enrollment_token(
+                &scope,
+                NewEnrollmentToken {
+                    group_id: group.id,
+                    label: "jeton de test".into(),
+                    valid_for: time::Duration::hours(1),
+                    max_uses: 1,
+                },
+            )
+            .await
+            .expect("jeton");
+        let mut seed = [0u8; 32];
+        getrandom::fill(&mut seed).expect("aléa");
+        let public = ed25519_dalek::SigningKey::from_bytes(&seed)
+            .verifying_key()
+            .to_bytes();
+        let agent_id = AgentId::from_public_key(&public);
+        let info = AgentInfo {
+            agent_version: "0.1.0".into(),
+            os: OsFamily::Linux,
+            arch: Arch::X86_64,
+            hostname: "PC-COURSE".into(),
+            os_version: "12".into(),
+            capabilities: Vec::new(),
+            on_probation: false,
+        };
+        // Admission par la poignée de main…
+        let admitted_session = db
+            .enroll_agent_from(secret.expose(), &public, &info, None)
+            .await
+            .expect("enrôlement");
+        let machine = admitted_session.machine.id;
+        // … puis désactivation par l'API avant l'inscription au registre : `disconnect` ne trouve
+        // encore aucune session à couper.
+        db.set_machine_disabled(&scope, machine, true)
+            .await
+            .expect("désactivation");
+        let hub = Arc::new(Hub::new(16));
+        assert!(!hub.disconnect(&agent_id));
+
+        let (client, server) = tokio::io::duplex(64 * 1024);
+        let server = WebSocketStream::from_raw_socket(server, Role::Server, None).await;
+        let mut client = WebSocketStream::from_raw_socket(client, Role::Client, None).await;
+        let ctx = SessionContext {
+            db: db.clone(),
+            hub: Arc::clone(&hub),
+            config: GatewayConfig::default(),
+            peer: IpAddr::from([127, 0, 0, 1]),
+            shutdown: CancellationToken::new(),
+            relay: None,
+        };
+        let admitted = Admitted {
+            agent_id,
+            session: admitted_session,
+            info,
+            accepted: codec::encode(&ServerMessage::Ping { seq: 0 }).expect("encodage"),
+        };
+        let first = async {
+            loop {
+                match client.next().await {
+                    Some(Ok(Message::Text(text))) => return Some(text.to_string()),
+                    Some(Ok(Message::Close(_)) | Err(_)) | None => return None,
+                    Some(Ok(_)) => {}
+                }
+            }
+        };
+        let ((), first) = tokio::time::timeout(Duration::from_secs(20), async {
+            tokio::join!(run(server, admitted, &ctx), first)
+        })
+        .await
+        .expect("session restée ouverte pour une machine désactivée");
+        let first = first.expect("refus envoyé à l'agent");
+        let answer: ServerAuth = codec::decode(&first).expect("refus attendu, pas l'acceptation");
+        assert!(matches!(
+            answer,
+            ServerAuth::Rejected {
+                reason: RejectReason::AgentDisabled
+            }
+        ));
+        assert!(!hub.is_online(&agent_id));
+        let stored = db.get_machine(&scope, machine).await.expect("machine");
+        assert_eq!(stored.status, MachineStatus::Offline);
+    }
 
     #[test]
     fn un_candidat_en_essai_n_enregistre_pas_sa_version() {

@@ -7,6 +7,16 @@
 //!   HTTP/1.1 simple, servi par le routeur donné.
 //!
 //! Tout autre chemin reçoit `404` : en particulier, aucune route de la console.
+//!
+//! Admission (#3) : un pair anonyme ne retient une ressource partagée que brièvement. Chaque
+//! connexion prend une place parmi [`GatewayConfig::max_pending_connections`] **avant** qu'une
+//! tâche lui soit créée (sinon elle est fermée tout de suite) et la garde jusqu'à son admission ;
+//! TLS, en-tête et ouverture WebSocket tiennent dans [`GatewayConfig::preauth_timeout`], puis
+//! chaque trame de la poignée de main dans le même délai ; avant l'admission, le serveur ne lit
+//! pas plus de [`PREAUTH_READ_BUDGET`] octets. Les permis de poignée de main
+//! ([`GatewayConfig::max_concurrent_handshakes`]) ne couvrent plus que la vérification de la
+//! signature et l'admission en base : un pair muet n'en prend jamais, `/relay` et `/packages`
+//! non plus. Une limite par adresse source attend l'adresse réelle des agents (#33).
 
 use std::io;
 use std::net::{IpAddr, SocketAddr};
@@ -21,7 +31,7 @@ use rmm_server_core::{Database, metrics};
 use rmm_server_relay::{AGENT_LEG_PATH, Relay};
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinSet;
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::server::TlsStream;
@@ -32,9 +42,10 @@ use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_util::sync::CancellationToken;
 
 use crate::config::{ConfigError, GatewayConfig};
-use crate::handshake::{self, Admitted, HandshakeContext, HandshakeFailure};
+use crate::handshake::{self, Admitted, HandshakeContext, HandshakeFailure, Refusals};
 use crate::hub::Hub;
 use crate::identity::{IdentityError, ServerIdentity};
+use crate::limits::{Metered, PREAUTH_READ_BUDGET, ReadBudget};
 use crate::rewind::{self, Rewind};
 use crate::session::{self, SessionContext};
 
@@ -59,7 +70,7 @@ const REJECT_CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
 const ACCEPT_ERROR_PAUSE: Duration = Duration::from_millis(100);
 
 /// Flux TLS d'une connexion, l'en-tête de la requête déjà lu remis en tête.
-type PlanStream = Rewind<TlsStream<TcpStream>>;
+type PlanStream = Rewind<TlsStream<Metered<TcpStream>>>;
 type AgentStream = WebSocketStream<PlanStream>;
 
 /// Construction de la passerelle impossible.
@@ -94,7 +105,12 @@ struct Shared {
     config: GatewayConfig,
     hub: Arc<Hub>,
     acceptor: TlsAcceptor,
-    handshakes: Arc<Semaphore>,
+    /// Connexions pas encore admises.
+    pending: Arc<Semaphore>,
+    /// Vérifications de signature et admissions en base en cours.
+    handshakes: Semaphore,
+    /// Refus récents (machine désactivée, jeton mort) : ni réaudités ni recalculés.
+    refusals: Refusals,
     relay: OnceLock<RelayRoute>,
     http: OnceLock<HttpRoute>,
 }
@@ -162,7 +178,9 @@ impl Gateway {
                 config,
                 hub: Arc::new(Hub::new(config.outgoing_queue)),
                 acceptor,
-                handshakes: Arc::new(Semaphore::new(config.max_concurrent_handshakes)),
+                pending: Arc::new(Semaphore::new(config.max_pending_connections)),
+                handshakes: Semaphore::new(config.max_concurrent_handshakes),
+                refusals: Refusals::new(),
                 relay: OnceLock::new(),
                 http: OnceLock::new(),
             }),
@@ -239,7 +257,16 @@ impl Gateway {
                 }
                 accepted = listener.accept() => match accepted {
                     Ok((tcp, peer)) => {
-                        tasks.spawn(connection(Arc::clone(&self.shared), tcp, peer, shutdown.clone()));
+                        // La place est prise avant de créer la tâche : au-delà du plafond, la
+                        // connexion est fermée sans tâche, sans TLS et sans lecture.
+                        if let Ok(slot) = Arc::clone(&self.shared.pending).try_acquire_owned() {
+                            let shared = Arc::clone(&self.shared);
+                            tasks.spawn(connection(shared, tcp, peer, slot, shutdown.clone()));
+                        } else {
+                            tracing::debug!(%peer, "trop de connexions en cours d'admission : fermée");
+                            metrics::AGENT_HANDSHAKES.inc(&["failed", "busy"]);
+                            drop(tcp);
+                        }
                     }
                     Err(error) => {
                         tracing::warn!(%error, "connexion d'agent non acceptée");
@@ -272,29 +299,22 @@ async fn connection(
     shared: Arc<Shared>,
     tcp: TcpStream,
     peer: SocketAddr,
+    pending: OwnedSemaphorePermit,
     shutdown: CancellationToken,
 ) {
     let peer = peer.ip().to_canonical();
     if let Err(error) = tcp.set_nodelay(true) {
         tracing::debug!(%peer, %error, "TCP_NODELAY non appliqué");
     }
+    let budget = ReadBudget::new(PREAUTH_READ_BUDGET);
+    let tcp = Metered::new(tcp, budget.clone());
     let timeout = shared.config.handshake_timeout;
-    // Les poignées de main sont bornées en parallèle (P6) : au-delà, la connexion attend son tour,
-    // dans la limite du même délai.
-    let permit = tokio::select! {
-        () = shutdown.cancelled() => return,
-        permit = tokio::time::timeout(timeout, Arc::clone(&shared.handshakes).acquire_owned()) => permit,
-    };
-    let Ok(Ok(permit)) = permit else {
-        tracing::warn!(%peer, "trop de poignées de main en cours : connexion abandonnée");
-        metrics::AGENT_HANDSHAKES.inc(&["failed", "busy"]);
-        return;
-    };
     let established = tokio::select! {
         () = shutdown.cancelled() => return,
-        established = tokio::time::timeout(timeout, establish(&shared, tcp, peer)) => established,
+        established = tokio::time::timeout(timeout, establish(&shared, tcp, peer, &budget)) => established,
     };
-    drop(permit);
+    // Admis, confié au relais ou au serveur HTTP, ou refusé : la place est rendue.
+    drop(pending);
     let (ws, admitted) = match established {
         Ok(Ok(Established::WebSocket(ws, Leg::Control(admitted)))) => {
             metrics::AGENT_HANDSHAKES.inc(&["accepted", "none"]);
@@ -329,6 +349,7 @@ async fn connection(
         config: shared.config,
         peer,
         shutdown,
+        relay: shared.relay.get().map(|route| route.relay.clone()),
     };
     session::run(ws, admitted, &ctx).await;
 }
@@ -393,13 +414,75 @@ async fn http_connection(
     drop(slot);
 }
 
-/// TLS, lecture de l'en-tête de la requête, puis : WebSocket sur `/agent` (et poignée de main
-/// applicative) ou sur `/relay` ; HTTP simple sur un chemin rattaché ; `404` sinon.
+/// Ce qu'une connexion devient une fois ouverte (TLS, en-tête, WebSocket), avant la poignée de
+/// main applicative.
+enum Opened {
+    Agent(Box<AgentStream>),
+    Relay(Box<AgentStream>),
+    Http(Box<PlanStream>),
+    NotFound,
+}
+
+/// Ouverture, dans le délai d'une étape, puis poignée de main applicative pour `/agent`. Le budget
+/// de lecture est levé dès que la connexion est admise ou confiée à un service qui a ses propres
+/// bornes (relais, téléchargements).
 async fn establish(
     shared: &Shared,
-    tcp: TcpStream,
+    tcp: Metered<TcpStream>,
     peer: IpAddr,
+    budget: &ReadBudget,
 ) -> Result<Established, HandshakeFailure> {
+    let step = shared.config.step_timeout();
+    let opened = tokio::time::timeout(step, open(shared, tcp, peer))
+        .await
+        .map_err(|_| HandshakeFailure::TimedOut)??;
+    let mut ws = match opened {
+        Opened::Agent(ws) => *ws,
+        Opened::Relay(ws) => {
+            // Le relais authentifie la jambe lui-même (`RelayHello` et jeton à usage unique).
+            budget.lift();
+            return Ok(Established::WebSocket(ws, Leg::Relay));
+        }
+        Opened::Http(stream) => {
+            budget.lift();
+            return Ok(Established::Http(stream));
+        }
+        Opened::NotFound => return Ok(Established::NotFound),
+    };
+    let ctx = HandshakeContext {
+        identity: &shared.identity,
+        db: &shared.db,
+        peer,
+        heartbeat_secs: shared.config.heartbeat_secs(),
+        step_timeout: step,
+        permits: &shared.handshakes,
+        refusals: &shared.refusals,
+    };
+    match handshake::perform(&mut ws, &ctx).await {
+        Ok(admitted) => {
+            budget.lift();
+            Ok(Established::WebSocket(
+                Box::new(ws),
+                Leg::Control(Box::new(admitted)),
+            ))
+        }
+        Err(failure) => {
+            match tokio::time::timeout(REJECT_CLOSE_TIMEOUT, ws.close(None)).await {
+                Ok(Ok(())) | Err(_) => {}
+                Ok(Err(error)) => tracing::debug!(%peer, %error, "fermeture incomplète"),
+            }
+            Err(failure)
+        }
+    }
+}
+
+/// TLS, lecture de l'en-tête de la requête, puis : WebSocket sur `/agent` ou sur `/relay` ; HTTP
+/// simple sur un chemin rattaché ; `404` sinon.
+async fn open(
+    shared: &Shared,
+    tcp: Metered<TcpStream>,
+    peer: IpAddr,
+) -> Result<Opened, HandshakeFailure> {
     let mut tls = shared.acceptor.accept(tcp).await.map_err(|error| {
         tracing::debug!(%peer, %error, "poignée de main TLS refusée");
         HandshakeFailure::Closed
@@ -416,7 +499,7 @@ async fn establish(
         .get()
         .is_some_and(|route| path.starts_with(route.prefix));
     if http {
-        return Ok(Established::Http(Box::new(Rewind::new(head, tls))));
+        return Ok(Opened::Http(Box::new(Rewind::new(head, tls))));
     }
     if !websocket {
         match tokio::time::timeout(REJECT_CLOSE_TIMEOUT, async {
@@ -428,7 +511,7 @@ async fn establish(
             Ok(Ok(())) | Err(_) => {}
             Ok(Err(error)) => tracing::debug!(%peer, %error, "réponse 404 incomplète"),
         }
-        return Ok(Established::NotFound);
+        return Ok(Opened::NotFound);
     }
     let tls = Rewind::new(head, tls);
     let mut to_relay = false;
@@ -448,32 +531,14 @@ async fn establish(
         }
     };
     let config = Some(websocket_config());
-    let mut ws = tokio_tungstenite::accept_hdr_async_with_config(tls, check_path, config)
+    let ws = tokio_tungstenite::accept_hdr_async_with_config(tls, check_path, config)
         .await
         .map_err(|error| HandshakeFailure::WebSocket(Box::new(error)))?;
-    if to_relay {
-        // Le relais authentifie la jambe lui-même (`RelayHello` et jeton à usage unique).
-        return Ok(Established::WebSocket(Box::new(ws), Leg::Relay));
-    }
-    let ctx = HandshakeContext {
-        identity: &shared.identity,
-        db: &shared.db,
-        peer,
-        heartbeat_secs: shared.config.heartbeat_secs(),
-    };
-    match handshake::perform(&mut ws, &ctx).await {
-        Ok(admitted) => Ok(Established::WebSocket(
-            Box::new(ws),
-            Leg::Control(Box::new(admitted)),
-        )),
-        Err(failure) => {
-            match tokio::time::timeout(REJECT_CLOSE_TIMEOUT, ws.close(None)).await {
-                Ok(Ok(())) | Err(_) => {}
-                Ok(Err(error)) => tracing::debug!(%peer, %error, "fermeture incomplète"),
-            }
-            Err(failure)
-        }
-    }
+    Ok(if to_relay {
+        Opened::Relay(Box::new(ws))
+    } else {
+        Opened::Agent(Box::new(ws))
+    })
 }
 
 fn log_failure(peer: IpAddr, failure: &HandshakeFailure) {
@@ -504,6 +569,8 @@ fn failure_labels(failure: &HandshakeFailure) -> [&'static str; 2] {
         // TLS refusé ou connexion fermée avant l'aiguillage (tous chemins confondus).
         HandshakeFailure::Closed => ["failed", "closed"],
         HandshakeFailure::Random => ["failed", "internal"],
+        HandshakeFailure::TimedOut => ["failed", "timeout"],
+        HandshakeFailure::Busy => ["failed", "busy"],
         HandshakeFailure::WebSocket(_)
         | HandshakeFailure::Codec(_)
         | HandshakeFailure::UnexpectedFrame => ["failed", "protocol"],

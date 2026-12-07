@@ -796,6 +796,15 @@ impl Relay {
             .map(|session| session.id)
     }
 
+    /// La session `session_id` existe-t-elle (ouverte ou en attente de ses jambes), pour la machine
+    /// `machine` de l'organisation `org` ? La passerelle n'audite qu'à cette condition le refus de
+    /// canal d'un agent (#4) : un agent ne fait pas écrire au journal des sessions inventées.
+    pub fn has_session(&self, session_id: SessionId, org: &OrgId, machine: MachineId) -> bool {
+        lock(&self.inner.sessions)
+            .get(&session_id)
+            .is_some_and(|session| session.org == *org && session.machine == machine)
+    }
+
     /// Nombre de sessions ouvertes.
     pub fn session_count(&self) -> usize {
         lock(&self.inner.sessions).len()

@@ -37,6 +37,7 @@ use rmm_server_core::repo::packages::{PackageKind, PackageVersion};
 use rmm_server_core::{AgentEvent, AgentHub, Database, Error, MachineId, OrgScope, metrics};
 use time::OffsetDateTime;
 use tokio::sync::broadcast::error::RecvError;
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use crate::Clock;
@@ -98,6 +99,42 @@ pub struct TickReport {
     pub campaigns_expired: u32,
     /// Demandes d'action d'agents IA passées `expired` à leur échéance (ADR 0022).
     pub ai_actions_expired: u32,
+}
+
+/// Écart minimal entre deux passages déclenchés par des messages d'agents (#5) : une rafale de
+/// résultats, d'erreurs de déploiement ou d'états de mise à jour ne provoque qu'un passage par
+/// écart, quel que soit le nombre de messages ou d'agents.
+pub const EVENT_TICK_SPACING: Duration = Duration::from_secs(1);
+
+/// Passage à refaire après des messages d'agents : un drapeau plutôt qu'un passage par message.
+/// Le premier message après un temps calme est servi tout de suite ; les suivants attendent
+/// [`EVENT_TICK_SPACING`] après le dernier passage, et un seul passage les sert tous.
+#[derive(Debug, Default)]
+struct Rerun {
+    due: Option<Instant>,
+    last: Option<Instant>,
+}
+
+impl Rerun {
+    /// Un message demande un passage.
+    fn request(&mut self, now: Instant) {
+        if self.due.is_none() {
+            let earliest = self
+                .last
+                .map_or(now, |last| (last + EVENT_TICK_SPACING).max(now));
+            self.due = Some(earliest);
+        }
+    }
+
+    /// Un passage (quel qu'en soit le déclencheur) vient de finir : il a servi les demandes.
+    fn ran(&mut self, now: Instant) {
+        self.due = None;
+        self.last = Some(now);
+    }
+
+    fn due(&self) -> Option<Instant> {
+        self.due
+    }
 }
 
 /// Période de la purge de rétention (journaux d'audit, enregistrements des terminaux).
@@ -612,12 +649,13 @@ impl Scheduler {
     }
 
     /// Fait tourner le planificateur jusqu'à l'annulation de `shutdown` : un passage à chaque
-    /// intervalle et après chaque résultat d'agent.
+    /// intervalle et après les résultats d'agents, regroupés ([`Rerun`]).
     pub async fn run(self: Arc<Self>, shutdown: CancellationToken) {
         let mut events = self.hub.subscribe();
         let mut events_open = true;
         let mut interval = tokio::time::interval(self.config.tick);
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut rerun = Rerun::default();
         let mut retention = tokio::time::interval(RETENTION_PURGE_PERIOD);
         retention.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         tracing::info!(
@@ -636,7 +674,7 @@ impl Scheduler {
                                 || is_deployment_result(&event.message)
                                 || is_update_report(&event.message)
                             {
-                                self.tick_logged().await;
+                                rerun.request(Instant::now());
                             }
                         }
                         Err(error) => {
@@ -646,14 +684,21 @@ impl Scheduler {
                     Err(RecvError::Lagged(lost)) => {
                         // Les résultats sont déjà en base (passerelle) : un passage suffit.
                         tracing::warn!(lost, "messages d'agents manqués par le planificateur");
-                        self.tick_logged().await;
+                        rerun.request(Instant::now());
                     }
                     Err(RecvError::Closed) => {
                         tracing::warn!("flux des messages d'agents fermé");
                         events_open = false;
                     }
                 },
-                _ = interval.tick() => self.tick_logged().await,
+                () = tokio::time::sleep_until(rerun.due().unwrap_or_else(Instant::now)), if rerun.due().is_some() => {
+                    self.tick_logged().await;
+                    rerun.ran(Instant::now());
+                }
+                _ = interval.tick() => {
+                    self.tick_logged().await;
+                    rerun.ran(Instant::now());
+                }
                 _ = retention.tick(), if self.retention_days.is_some() => {
                     if let Err(error) = self.purge_retention().await {
                         tracing::warn!(%error, "purge de rétention en échec");
@@ -672,6 +717,47 @@ mod tests {
     };
 
     use super::*;
+
+    #[test]
+    fn une_rafale_de_messages_ne_demande_qu_un_passage_par_ecart() {
+        // Avant (#5) : un passage complet par message ; mille messages, mille passages.
+        let start = Instant::now();
+        let mut rerun = Rerun::default();
+        rerun.request(start);
+        assert_eq!(rerun.due(), Some(start), "premier message : tout de suite");
+        rerun.ran(start);
+        let mut ticks = 1;
+        let mut now = start;
+        for i in 0..1000u64 {
+            now = start + Duration::from_millis(i);
+            rerun.request(now);
+            if let Some(due) = rerun.due()
+                && due <= now
+            {
+                rerun.ran(now);
+                ticks += 1;
+            }
+        }
+        // Une seconde de messages : le passage suivant est dû une seconde après le premier.
+        assert_eq!(ticks, 1);
+        assert_eq!(rerun.due(), Some(start + EVENT_TICK_SPACING));
+        assert!(now < start + EVENT_TICK_SPACING);
+    }
+
+    #[test]
+    fn un_passage_d_intervalle_sert_les_demandes_en_attente() {
+        let start = Instant::now();
+        let mut rerun = Rerun::default();
+        rerun.ran(start);
+        rerun.request(start + Duration::from_millis(10));
+        assert!(rerun.due().is_some());
+        rerun.ran(start + Duration::from_millis(20));
+        assert_eq!(rerun.due(), None);
+        // Après un temps calme, un message est servi sans attendre.
+        let later = start + Duration::from_secs(5);
+        rerun.request(later);
+        assert_eq!(rerun.due(), Some(later));
+    }
 
     fn result(status: InstallStatus, exit_code: Option<i32>) -> PackageResult {
         PackageResult {

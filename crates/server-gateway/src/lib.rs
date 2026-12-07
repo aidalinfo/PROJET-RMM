@@ -29,6 +29,7 @@ mod gateway;
 mod handshake;
 mod hub;
 mod identity;
+mod limits;
 mod rewind;
 mod session;
 

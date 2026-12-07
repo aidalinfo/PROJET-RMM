@@ -207,6 +207,15 @@ pub(crate) fn deliver_reply(pending: &PendingMap, message: &AgentMessage) -> boo
     }
 }
 
+/// Une requête de la session attend-elle ce message ? (Sans le retirer de la table.)
+pub(crate) fn is_awaited(pending: &PendingMap, message: &AgentMessage) -> bool {
+    reply_request_id(message).is_some_and(|id| {
+        lock(pending)
+            .as_ref()
+            .is_some_and(|map| map.contains_key(&id))
+    })
+}
+
 /// Ferme la table des réponses attendues : les demandeurs reçoivent `Disconnected`.
 pub(crate) fn close_pending(pending: &PendingMap) {
     lock(pending).take();

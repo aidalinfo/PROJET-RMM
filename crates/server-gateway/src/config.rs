@@ -21,8 +21,16 @@ pub struct GatewayConfig {
     pub missed_heartbeats: u32,
     /// Délai maximal de TLS, de l'ouverture WebSocket et de la poignée de main applicative réunis.
     pub handshake_timeout: Duration,
-    /// Nombre de poignées de main menées en parallèle ; les suivantes attendent (P6 : pas
-    /// d'effondrement quand tout le parc revient en même temps).
+    /// Délai de chaque étape d'un pair encore anonyme : TLS, en-tête HTTP et ouverture WebSocket
+    /// réunis, puis chaque trame de la poignée de main. Une connexion muette est fermée au bout de
+    /// ce délai (#3).
+    pub preauth_timeout: Duration,
+    /// Connexions pas encore admises (TLS, en-tête, poignée de main) tenues en même temps ; au-delà,
+    /// une nouvelle connexion TCP est fermée tout de suite, sans tâche ni lecture (#3).
+    pub max_pending_connections: usize,
+    /// Vérifications de signature et admissions en base menées en parallèle ; les suivantes
+    /// attendent (P6 : pas d'effondrement quand tout le parc revient en même temps). Seul un pair
+    /// qui a déjà envoyé `AgentHello` et `AgentAuth` en prend une : un pair muet n'en retient pas.
     pub max_concurrent_handshakes: usize,
     /// Ordres en attente d'écriture par session ; au-delà, l'envoi échoue au lieu de grossir sans fin.
     pub outgoing_queue: usize,
@@ -34,6 +42,8 @@ impl Default for GatewayConfig {
             heartbeat: Duration::from_secs(30),
             missed_heartbeats: 3,
             handshake_timeout: Duration::from_secs(15),
+            preauth_timeout: Duration::from_secs(5),
+            max_pending_connections: 1024,
             max_concurrent_handshakes: 32,
             outgoing_queue: 1024,
         }
@@ -62,6 +72,18 @@ impl GatewayConfig {
                 reason: "de 1 ms à 300 s",
             });
         }
+        if self.preauth_timeout.is_zero() || self.preauth_timeout > Duration::from_secs(300) {
+            return Err(ConfigError::Invalid {
+                name: "preauth_timeout",
+                reason: "de 1 ms à 300 s",
+            });
+        }
+        if !(1..=65_536).contains(&self.max_pending_connections) {
+            return Err(ConfigError::Invalid {
+                name: "max_pending_connections",
+                reason: "de 1 à 65536",
+            });
+        }
         if !(1..=4096).contains(&self.max_concurrent_handshakes) {
             return Err(ConfigError::Invalid {
                 name: "max_concurrent_handshakes",
@@ -80,6 +102,11 @@ impl GatewayConfig {
     /// Intervalle annoncé à l'agent, en secondes.
     pub(crate) fn heartbeat_secs(&self) -> u32 {
         u32::try_from(self.heartbeat.as_secs()).unwrap_or(u32::MAX)
+    }
+
+    /// Délai d'une étape d'un pair anonyme, jamais plus long que celui de toute la poignée de main.
+    pub(crate) fn step_timeout(&self) -> Duration {
+        self.preauth_timeout.min(self.handshake_timeout)
     }
 
     /// Silence au-delà duquel la connexion est tenue pour morte.
@@ -122,6 +149,18 @@ mod tests {
             },
             GatewayConfig {
                 max_concurrent_handshakes: 0,
+                ..base
+            },
+            GatewayConfig {
+                preauth_timeout: Duration::ZERO,
+                ..base
+            },
+            GatewayConfig {
+                preauth_timeout: Duration::from_secs(301),
+                ..base
+            },
+            GatewayConfig {
+                max_pending_connections: 0,
                 ..base
             },
             GatewayConfig {
