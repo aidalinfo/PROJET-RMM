@@ -11,7 +11,8 @@ use std::time::Duration;
 use common::{AgentFiles, FakeServer, RunningAgent, ServerConn, is_connected};
 use rmm_agent::exec::unix::process_is_gone;
 use rmm_protocol::command::{
-    CommandFinished, CommandOutput, CommandStatus, ExecContext, OutputStream, RunCommand, Shell,
+    CommandFinished, CommandOutput, CommandStatus, ExecContext, OutputStream, ParameterValue,
+    RunCommand, ScriptParameter, Shell,
 };
 use rmm_protocol::eventlog::{EventLogFilter, EventLogName, EventLogQuery};
 use rmm_protocol::files::{
@@ -65,6 +66,7 @@ fn order(shell: Shell, script: &str, timeout_secs: u32) -> RunCommand {
         script: script.to_owned(),
         timeout_secs,
         max_output_bytes: 1 << 20,
+        parameters: Vec::new(),
     }
 }
 
@@ -306,6 +308,44 @@ async fn une_commande_bash_s_execute_aussi() {
     let (outputs, finished) = collect(&mut bench.conn, job_id).await;
     assert_eq!(text(&outputs, OutputStream::Stdout), "bash\n");
     assert_eq!(finished.status, CommandStatus::Completed { exit_code: 0 });
+    bench.stop().await;
+}
+
+fn parameter(name: &str, value: &str) -> ScriptParameter {
+    ScriptParameter {
+        name: name.to_owned(),
+        value: ParameterValue::new(value),
+    }
+}
+
+#[tokio::test]
+async fn les_parametres_sont_lus_en_variables_d_environnement() {
+    let mut bench = Bench::start("").await;
+    let mut run = order(Shell::Bash, "echo \"$# $DRY_RUN $RESEAU\"", 30);
+    run.parameters = vec![parameter("DRY_RUN", "1"), parameter("RESEAU", "Bureau 2")];
+    let job_id = run.job_id;
+    bench.conn.send(&ServerMessage::RunCommand(run)).await;
+    let (outputs, finished) = collect(&mut bench.conn, job_id).await;
+    assert_eq!(text(&outputs, OutputStream::Stdout), "0 1 Bureau 2\n");
+    assert_eq!(finished.status, CommandStatus::Completed { exit_code: 0 });
+    bench.stop().await;
+}
+
+#[tokio::test]
+async fn un_parametre_au_nom_reserve_est_refuse_sans_executer() {
+    let mut bench = Bench::start("").await;
+    let mut run = order(Shell::Sh, "echo ne doit pas tourner", 30);
+    run.parameters = vec![parameter("LD_PRELOAD", "/tmp/x.so")];
+    let job_id = run.job_id;
+    bench.conn.send(&ServerMessage::RunCommand(run)).await;
+    match bench.conn.recv().await {
+        AgentMessage::Error { correlation, error } => {
+            assert_eq!(correlation, Correlation::Job(job_id));
+            assert_eq!(error.code, AgentErrorCode::InvalidRequest);
+            assert!(error.message.contains("LD_PRELOAD"), "{}", error.message);
+        }
+        other => panic!("erreur attendue : {other:?}"),
+    }
     bench.stop().await;
 }
 

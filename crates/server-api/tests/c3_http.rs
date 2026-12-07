@@ -133,6 +133,7 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
                 description: String::new(),
                 shell: Shell::PowerShell,
                 body: "Get-Date".into(),
+                parameters: Vec::new(),
             },
         )
         .await
@@ -170,6 +171,7 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
                 shell: Shell::PowerShell,
                 context: ExecContext::System,
                 script: "Get-Date".into(),
+                parameters: Vec::new(),
                 script_id: None,
                 timeout_secs: 60,
                 max_output_bytes: 1024,
@@ -850,6 +852,7 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
                 timeout_secs: 60,
                 script_id: None,
                 script_body: "Script-Bravo".into(),
+                parameters: Vec::new(),
                 targets: AiActionTargets::Machines(vec![b.machine.id]),
             },
         )

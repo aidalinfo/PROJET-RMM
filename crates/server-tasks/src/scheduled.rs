@@ -21,7 +21,7 @@
 
 use std::collections::HashMap;
 
-use rmm_protocol::command::RunCommand;
+use rmm_protocol::command::{ParameterValue, RunCommand, ScriptParameter};
 use rmm_protocol::messages::ServerMessage;
 use rmm_server_core::repo::scheduled_tasks::{FireOutcome, QueuedCommand};
 use rmm_server_core::{AgentHub, Database, Error, MaintenanceWindowId, OrgScope};
@@ -43,6 +43,8 @@ pub struct ScheduledReport {
     pub send_failed: u32,
     /// Attentes closes hors ligne à la fin du délai de rattrapage.
     pub expired: u32,
+    /// Passages paramétrés refusés à un agent qui ne sait pas recevoir de paramètres (#97).
+    pub unsupported: u32,
     /// Tâches ou organisations dont le passage a échoué (journalisé).
     pub errors: u32,
 }
@@ -104,6 +106,7 @@ async fn dispatch_org(
         agent_id,
         disabled,
         maintenance_window_id,
+        supports_parameters,
     } in queued
     {
         if disabled || !hub.is_online(&agent_id) {
@@ -138,11 +141,33 @@ async fn dispatch_org(
                     script: job.script,
                     timeout_secs: job.timeout_secs,
                     max_output_bytes: job.max_output_bytes,
+                    // Valeurs par défaut du script, jamais secrètes (#97).
+                    parameters: job
+                        .parameters
+                        .into_iter()
+                        .filter_map(|parameter| {
+                            parameter.value.map(|value| ScriptParameter {
+                                name: parameter.name,
+                                value: ParameterValue::new(value),
+                            })
+                        })
+                        .collect(),
                 };
                 orders.insert(job_id, order.clone());
                 order
             }
         };
+        // Un agent qui ignorerait les paramètres ne reçoit pas l'ordre (#97) : résultat en échec.
+        if !order.parameters.is_empty() && !supports_parameters {
+            if db
+                .fail_queued_command_unsupported(scope, job_id, machine_id, now)
+                .await?
+            {
+                tracing::info!(%machine_id, "passage paramétré refusé : agent trop ancien");
+                report.unsupported += 1;
+            }
+            continue;
+        }
         if !db
             .claim_queued_command(scope, job_id, machine_id, now)
             .await?

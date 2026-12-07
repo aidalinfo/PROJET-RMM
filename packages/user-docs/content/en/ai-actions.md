@@ -25,6 +25,8 @@ Read everything, in this order:
 
 If the request names a library script, the text shown is a frozen copy taken when it was proposed: later changes to the library do not change what will run.
 
+The script’s **parameters** (environment variables it reads) are frozen too and shown below the script, with their values: check them as carefully as the script. An AI agent never passes a secret value: a script that declares a secret parameter (Wi-Fi key, token) is run from the console.
+
 ## Approve or refuse
 
 - **Approve and run** starts the run, as from **Scripts**. A link then leads to its progress; the agent reads the result on its side.

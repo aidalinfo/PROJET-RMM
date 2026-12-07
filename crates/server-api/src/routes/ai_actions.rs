@@ -25,11 +25,12 @@
 //! consentement du groupe ([`crate::ai_desktop`]). `POST /ai-actions/{id}/stop` l'arrête.
 
 use axum::Json;
+use rmm_protocol::command::ParameterValue;
 use rmm_protocol::relay::ChannelKind;
 use rmm_server_core::repo::ai_actions::{
     AiActionFilter, AiActionKind, AiActionOutcome, AiActionRequest, AiActionStatus,
 };
-use rmm_server_core::repo::commands::{MAX_STORED_OUTPUT_BYTES, NewCommandJob};
+use rmm_server_core::repo::commands::{MAX_STORED_OUTPUT_BYTES, NewCommandJob, ParameterInput};
 use rmm_server_core::{AuditEvent, Capability, Channel, OrgScope};
 use serde_json::json;
 use time::OffsetDateTime;
@@ -213,6 +214,16 @@ async fn execute_reserved(
         shell,
         context,
         script,
+        // Paramètres figés à la proposition, jamais secrets : la valeur est conservée.
+        parameters: request
+            .parameters
+            .iter()
+            .map(|parameter| ParameterInput {
+                name: parameter.name.clone(),
+                value: ParameterValue::new(parameter.value.clone().unwrap_or_default()),
+                secret: false,
+            })
+            .collect(),
         script_id,
         timeout_secs: timeout,
         max_output_bytes: MAX_STORED_OUTPUT_BYTES,

@@ -15,6 +15,7 @@
 //! Ce module décrit ce qui se calcule sans le système (lignes de commande, encodage du script,
 //! descendance d'un processus) ; `native` (Windows seulement) exécute.
 
+pub mod environment;
 #[cfg(windows)]
 mod native;
 
@@ -22,7 +23,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-pub use rmm_protocol::command::{CommandStatus, ExecContext, OutputStream, Shell};
+pub use rmm_protocol::command::{CommandStatus, ExecContext, OutputStream, ScriptParameter, Shell};
 use time::OffsetDateTime;
 
 #[cfg(windows)]
@@ -66,6 +67,8 @@ pub struct ExecRequest<'a> {
     pub timeout: Duration,
     /// Étiquette de l'exécution (identifiant de tâche), reprise dans le nom du fichier temporaire.
     pub label: &'a str,
+    /// Paramètres, ajoutés à l'environnement de l'interpréteur ([`environment`]).
+    pub parameters: &'a [ScriptParameter],
 }
 
 /// Fin d'une exécution.

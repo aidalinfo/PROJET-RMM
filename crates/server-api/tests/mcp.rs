@@ -592,6 +592,7 @@ async fn c3_mcp_un_jeton_de_a_n_atteint_aucune_ressource_de_b() {
                 description: String::new(),
                 shell: Shell::PowerShell,
                 body: "Get-Date".into(),
+                parameters: Vec::new(),
             },
         )
         .await
@@ -604,6 +605,7 @@ async fn c3_mcp_un_jeton_de_a_n_atteint_aucune_ressource_de_b() {
                 shell: Shell::PowerShell,
                 context: ExecContext::System,
                 script: "Get-Date".into(),
+                parameters: Vec::new(),
                 script_id: Some(script_b.id),
                 timeout_secs: 60,
                 max_output_bytes: 1024,
@@ -672,6 +674,7 @@ async fn c3_mcp_un_jeton_de_a_n_atteint_aucune_ressource_de_b() {
                 timeout_secs: 60,
                 script_id: None,
                 script_body: "Script-Bravo-MCP".into(),
+                parameters: Vec::new(),
                 targets: AiActionTargets::Machines(vec![b.machine.id]),
             },
         )
@@ -1296,4 +1299,118 @@ async fn une_demande_d_action_est_liee_au_client_oauth_qui_l_a_proposee() {
                 && details["calling_client_id"] == "client-a"),
         "refus d'une autre personne tracé : {denied:?}"
     );
+}
+
+/// #97 : un agent IA passe les paramètres non secrets d'un script de la bibliothèque ; ils sont
+/// figés dans la demande, montrés à la personne qui valide, puis envoyés tels quels. Un script à
+/// paramètre secret ne se propose pas.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn l_agent_propose_des_parametres_non_secrets_figes_jusqu_a_la_validation() {
+    use rmm_protocol::handshake::AgentCapability;
+    use rmm_protocol::messages::ServerMessage;
+
+    let app = app().await;
+    let a = fleet(&app, "PC-PARAM-01").await;
+    app.db
+        .set_machine_connected(
+            &a.scope,
+            a.machine.id,
+            "0.9.0",
+            &[AgentCapability::Command, AgentCapability::CommandParameters],
+        )
+        .await
+        .expect("capacités");
+    enable_ai_access(&app, &a.org).await;
+    enable_ai_actions(&app, &a.org).await;
+    let user = random_user();
+    let console = app.token(&a.org, &user, "technician");
+    let token = app.mcp_actions_token(&user, &[(&a.org, "technician")]);
+    let create = |name: &str, parameters: Value| {
+        json!({ "name": name, "shell": "powershell", "body": "Write-Output $env:DRY_RUN",
+                "parameters": parameters })
+    };
+    let plain = app
+        .post(
+            "/scripts",
+            &console,
+            create(
+                "Nettoyage",
+                json!([{ "name": "DRY_RUN", "default": "1" }, { "name": "CIBLE" }]),
+            ),
+        )
+        .await;
+    plain.expect(StatusCode::CREATED);
+    let plain = plain.json()["id"].as_str().expect("id").to_owned();
+    let secret = app
+        .post(
+            "/scripts",
+            &console,
+            create("Wi-Fi", json!([{ "name": "WIFI_KEY", "secret": true }])),
+        )
+        .await;
+    secret.expect(StatusCode::CREATED);
+    let secret = secret.json()["id"].as_str().expect("id").to_owned();
+    let propose = |script_id: &str, parameters: Value| {
+        json!({
+            "machine_ids": [a.machine.id],
+            "context": "system",
+            "script_id": script_id,
+            "timeout_secs": 60,
+            "reason": "Nettoyage du disque",
+            "parameters": parameters
+        })
+    };
+
+    // Paramètre secret : ni avec une valeur, ni sans.
+    for parameters in [json!({ "WIFI_KEY": "clair" }), json!({})] {
+        let refused = app
+            .mcp_tool(&token, "execution_propose", propose(&secret, parameters))
+            .await;
+        assert!(tool_error(&refused).is_some(), "{refused}");
+    }
+    // Paramètre inconnu : refusé.
+    let refused = app
+        .mcp_tool(
+            &token,
+            "execution_propose",
+            propose(&plain, json!({ "CIBLE": "C:", "AUTRE": "1" })),
+        )
+        .await;
+    assert!(tool_error(&refused).is_some(), "{refused}");
+
+    let proposed = app
+        .mcp_tool(
+            &token,
+            "execution_propose",
+            propose(&plain, json!({ "CIBLE": "D:\\Temp" })),
+        )
+        .await;
+    let proposed = expect_ok(&proposed).clone();
+    assert_eq!(
+        proposed["parameters"],
+        json!([
+            { "name": "DRY_RUN", "value": "1", "secret": false },
+            { "name": "CIBLE", "value": "D:\\Temp", "secret": false }
+        ])
+    );
+    let id = proposed["request_id"].as_str().expect("id").to_owned();
+    assert_eq!(app.hub.sent_count(), 0);
+    app.post(&format!("/ai-actions/{id}/approve"), &console, json!({}))
+        .await
+        .expect(StatusCode::OK);
+    let sent = app.hub.sent_to(&a.agent());
+    let order = sent
+        .iter()
+        .find_map(|m| match m {
+            ServerMessage::RunCommand(order) => Some(order),
+            _ => None,
+        })
+        .expect("ordre");
+    let received: Vec<(&str, &str)> = order
+        .parameters
+        .iter()
+        .map(|p| (p.name.as_str(), p.value.expose()))
+        .collect();
+    assert_eq!(received, [("DRY_RUN", "1"), ("CIBLE", "D:\\Temp")]);
 }

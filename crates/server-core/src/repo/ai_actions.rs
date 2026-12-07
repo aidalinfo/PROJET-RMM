@@ -19,7 +19,9 @@
 //! d'un autre client de la même personne est introuvable. La console (validation, refus, arrêt)
 //! n'est pas concernée : la personne y garde tous ses gestes, quel que soit le client.
 
-use rmm_protocol::command::{ExecContext, Shell};
+use rmm_protocol::command::{
+    ExecContext, ParameterValue, ScriptParameter, Shell, check_parameters,
+};
 use rmm_protocol::handshake::OsFamily;
 use serde_json::json;
 use sqlx::PgConnection;
@@ -32,7 +34,7 @@ use crate::db::Database;
 use crate::error::{Error, Result, rejected, unexpected};
 use crate::ids::{GroupId, MachineId, ScriptId};
 use crate::page::{Page, PageRequest};
-use crate::repo::commands::MAX_TIMEOUT_SECS;
+use crate::repo::commands::{JobParameter, MAX_TIMEOUT_SECS};
 use crate::repo::scripts::{body_digest, check_script_body};
 use crate::repo::{context_str, parse_context, parse_os_family, parse_shell, shell_str};
 use crate::scope::{OrgId, OrgScope};
@@ -142,6 +144,9 @@ pub struct NewAiActionRequest {
     pub timeout_secs: u32,
     pub script_id: Option<ScriptId>,
     pub script_body: String,
+    /// Paramètres figés à la proposition, jamais secrets (ce que la personne valide est ce qui
+    /// s'exécute).
+    pub parameters: Vec<JobParameter>,
     pub targets: AiActionTargets,
 }
 
@@ -171,6 +176,8 @@ pub struct AiActionRequest {
     pub script_id: Option<ScriptId>,
     pub script_body: Option<String>,
     pub script_sha256: Option<String>,
+    /// Paramètres de l'exécution proposée (jamais secrets).
+    pub parameters: Vec<JobParameter>,
     pub machine_ids: Vec<MachineId>,
     pub duration_minutes: Option<u32>,
     /// Fin de la session de dépannage visuel ouverte à la validation.
@@ -231,6 +238,7 @@ struct RequestRow {
     script_id: Option<Uuid>,
     script_body: Option<String>,
     script_sha256: Option<String>,
+    parameters: sqlx::types::Json<Vec<JobParameter>>,
     machine_ids: Vec<Uuid>,
     duration_minutes: Option<i32>,
     session_closed_at: Option<OffsetDateTime>,
@@ -259,6 +267,7 @@ impl TryFrom<RequestRow> for AiActionRequest {
             script_id: row.script_id.map(ScriptId),
             script_body: row.script_body,
             script_sha256: row.script_sha256,
+            parameters: row.parameters.0,
             machine_ids: row.machine_ids.into_iter().map(MachineId).collect(),
             duration_minutes: row.duration_minutes.and_then(|d| u32::try_from(d).ok()),
             session_closed_at: row.session_closed_at,
@@ -315,7 +324,7 @@ const EFFECTIVE_STATUS: &str =
 fn columns() -> String {
     format!(
         "id, requested_by, client_id, kind, reason, shell, context, timeout_secs, script_id, \
-         script_body, script_sha256, machine_ids, duration_minutes, session_closed_at, \
+         script_body, script_sha256, parameters, machine_ids, duration_minutes, session_closed_at, \
          {EFFECTIVE_STATUS} AS status, \
          created_at, expires_at, decided_by, decided_at, decision_note, execution_id"
     )
@@ -452,6 +461,26 @@ async fn check_pending_bound(
     Ok(())
 }
 
+/// Paramètres d'une proposition d'agent IA : jamais secrets (leur valeur ne serait pas conservée
+/// jusqu'à la validation), chacun avec sa valeur, noms et valeurs valides.
+fn check_ai_parameters(parameters: &[JobParameter]) -> Result<()> {
+    let mut wire = Vec::with_capacity(parameters.len());
+    for parameter in parameters {
+        let Some(value) = parameter.value.as_ref().filter(|_| !parameter.secret) else {
+            return Err(Error::Invalid(format!(
+                "paramètre « {} » : un agent IA ne passe pas de valeur secrète, lancez ce script \
+                 depuis la console",
+                parameter.name
+            )));
+        };
+        wire.push(ScriptParameter {
+            name: parameter.name.clone(),
+            value: ParameterValue::new(value.as_str()),
+        });
+    }
+    check_parameters(&wire).map_err(|error| Error::Invalid(error.to_string()))
+}
+
 impl Database {
     /// Enregistre la proposition d'un agent IA, au nom de la personne de la portée (audit
     /// `ai_action.proposed`, script intégral compris). Machines de l'organisation et non retirées
@@ -475,6 +504,7 @@ impl Database {
                 "délai : de 1 à {MAX_TIMEOUT_SECS} secondes"
             )));
         }
+        check_ai_parameters(&request.parameters)?;
         let requested_by = scope.actor().id();
         let mut tx = self.begin_write(scope).await?;
         check_pending_bound(tx.conn(), scope, &requested_by).await?;
@@ -495,9 +525,9 @@ impl Database {
         let row: RequestRow = sqlx::query_as(&format!(
             "INSERT INTO rmm.ai_action_request (id, organization_id, requested_by, client_id, \
              kind, reason, shell, context, timeout_secs, script_id, script_body, script_sha256, \
-             machine_ids, expires_at) \
+             machine_ids, expires_at, parameters) \
              VALUES ($1, $2, $3, $4, 'execution', $5, $6, $7, $8, $9, $10, $11, $12, \
-             now() + make_interval(secs => $13)) RETURNING {}",
+             now() + make_interval(secs => $13), $14) RETURNING {}",
             columns()
         ))
         .bind(Uuid::new_v4())
@@ -513,6 +543,7 @@ impl Database {
         .bind(&digest)
         .bind(&machines)
         .bind(REQUEST_TTL.as_seconds_f64())
+        .bind(sqlx::types::Json(&request.parameters))
         .fetch_one(tx.conn())
         .await?;
         let created = AiActionRequest::try_from(row)?;
@@ -528,6 +559,7 @@ impl Database {
                     "script_sha256": digest,
                     "script": request.script_body,
                     "script_id": request.script_id,
+                    "parameters": request.parameters,
                     "machine_ids": machines,
                     "reason": reason,
                 })),

@@ -10,7 +10,7 @@ use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
-use crate::dto::{ExecContextDto, MachineStatusDto, OsFamilyDto, ShellDto};
+use crate::dto::{ExecContextDto, JobParameterDto, MachineStatusDto, OsFamilyDto, ShellDto};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -134,6 +134,8 @@ pub struct AiActionDto {
     pub script_body: Option<String>,
     /// Empreinte SHA-256 (hexadécimal) de `script_body`.
     pub script_sha256: Option<String>,
+    /// Paramètres de l'exécution proposée (jamais secrets), affichés à la personne qui valide.
+    pub parameters: Vec<JobParameterDto>,
     pub machines: Vec<AiActionMachineDto>,
     /// Durée d'une session de dépannage visuel, en minutes.
     pub duration_minutes: Option<u32>,
@@ -191,6 +193,7 @@ impl AiActionDto {
             script_id: request.script_id.map(|s| s.0),
             script_body: request.script_body,
             script_sha256: request.script_sha256,
+            parameters: request.parameters.into_iter().map(Into::into).collect(),
             duration_minutes: request.duration_minutes,
             session_open: false,
             session_id: None,

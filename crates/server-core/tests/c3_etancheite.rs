@@ -152,6 +152,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
                 description: String::new(),
                 shell: Shell::PowerShell,
                 body: "Get-Process".into(),
+                parameters: Vec::new(),
             },
         )
         .await
@@ -163,6 +164,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
                 shell: Shell::PowerShell,
                 context: ExecContext::System,
                 script: "Get-Process".into(),
+                parameters: Vec::new(),
                 script_id: Some(script_b.id),
                 timeout_secs: 60,
                 max_output_bytes: 1024,
@@ -381,6 +383,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         shell: Shell::PowerShell,
         context: ExecContext::System,
         script: "whoami".into(),
+        parameters: Vec::new(),
         script_id,
         timeout_secs: 60,
         max_output_bytes: 1024,
@@ -883,6 +886,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
                 timeout_secs: 60,
                 script_id: Some(script_b.id),
                 script_body: "Restart-Service Spooler".into(),
+                parameters: Vec::new(),
                 targets: AiActionTargets::Machines(vec![machine_b]),
             },
         )
@@ -954,6 +958,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         timeout_secs: 60,
         script_id,
         script_body: "Get-Date".into(),
+        parameters: Vec::new(),
         targets,
     };
     assert_not_found(
@@ -1021,6 +1026,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
                 shell: Shell::PowerShell,
                 context: ExecContext::System,
                 script: "whoami".into(),
+                parameters: Vec::new(),
                 script_id: None,
                 timeout_secs: 60,
                 max_output_bytes: 1024,
@@ -1408,6 +1414,7 @@ async fn c3_une_machine_retiree_de_b_et_reenrolee_dans_a_laisse_son_historique_a
                 shell: Shell::PowerShell,
                 context: ExecContext::System,
                 script: "hostname".into(),
+                parameters: Vec::new(),
                 script_id: None,
                 timeout_secs: 60,
                 max_output_bytes: 1024,
@@ -1638,6 +1645,7 @@ async fn c3_une_machine_transferee_ne_recoit_plus_rien_de_son_ancienne_organisat
                 shell: Shell::PowerShell,
                 context: ExecContext::System,
                 script: "hostname".into(),
+                parameters: Vec::new(),
                 script_id: None,
                 timeout_secs: 60,
                 max_output_bytes: 1024,
@@ -2519,6 +2527,7 @@ async fn scheduled_tasks_a_reach_nothing_of_b(
                 description: String::new(),
                 shell: Shell::PowerShell,
                 body: "Get-Date".into(),
+                parameters: Vec::new(),
             },
         )
         .await

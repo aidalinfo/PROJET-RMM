@@ -1650,6 +1650,7 @@ async fn un_passage_clot_les_executions_de_commandes_restees_sans_fin() {
                 shell: Shell::PowerShell,
                 context: ExecContext::System,
                 script: "Start-Sleep 30".into(),
+                parameters: Vec::new(),
                 script_id: None,
                 timeout_secs: 60,
                 max_output_bytes: 1024,

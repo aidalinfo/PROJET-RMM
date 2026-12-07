@@ -105,6 +105,7 @@ impl Platform for WindowsPlatform {
         vec![
             AgentCapability::Inventory,
             AgentCapability::Command,
+            AgentCapability::CommandParameters,
             AgentCapability::EventLog,
             AgentCapability::Terminal,
             AgentCapability::Desktop,
@@ -146,6 +147,7 @@ impl Platform for WindowsPlatform {
                 script: &order.script,
                 timeout: std::time::Duration::from_secs(u64::from(order.timeout_secs)),
                 label: &label,
+                parameters: &order.parameters,
             };
             let outcome = exec::run(&request, &flag, &mut |stream, bytes| {
                 output.push(stream, bytes)

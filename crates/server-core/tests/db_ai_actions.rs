@@ -31,6 +31,7 @@ fn proposal(targets: AiActionTargets) -> NewAiActionRequest {
         timeout_secs: 60,
         script_id: None,
         script_body: "Restart-Service Spooler -Force".into(),
+        parameters: Vec::new(),
         targets,
     }
 }
@@ -392,6 +393,7 @@ async fn seule_la_personne_pour_qui_l_agent_agit_tranche() {
                 shell: Shell::PowerShell,
                 context: ExecContext::System,
                 script: reserved.script_body.clone().expect("script"),
+                parameters: Vec::new(),
                 script_id: None,
                 timeout_secs: 60,
                 max_output_bytes: 1024,
@@ -436,6 +438,7 @@ async fn seule_la_personne_pour_qui_l_agent_agit_tranche() {
                 shell: Shell::PowerShell,
                 context: ExecContext::LoggedOnUser,
                 script: "Get-Date".into(),
+                parameters: Vec::new(),
                 script_id: None,
                 timeout_secs: 60,
                 max_output_bytes: 1024,
@@ -781,6 +784,7 @@ async fn les_reglages_d_acces_sont_emboites_et_audites() {
                 description: String::new(),
                 shell: Shell::PowerShell,
                 body: "Restart-Service Spooler".into(),
+                parameters: Vec::new(),
             },
         )
         .await

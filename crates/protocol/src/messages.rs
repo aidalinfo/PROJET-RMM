@@ -253,6 +253,7 @@ mod tests {
             script: "Get-Date".into(),
             timeout_secs: 30,
             max_output_bytes: 65_536,
+            parameters: Vec::new(),
         });
         let json = serde_json::to_value(&order).expect("json");
         assert_eq!(json["type"], "run_command");

@@ -366,6 +366,13 @@ impl Dispatcher {
                 "délai d'exécution nul",
             ));
         }
+        if let Err(refusal) = rmm_protocol::command::check_parameters(&order.parameters) {
+            return Some(error(
+                Correlation::Job(job_id),
+                AgentErrorCode::InvalidRequest,
+                &refusal.to_string(),
+            ));
+        }
         order.timeout_secs = order.timeout_secs.min(self.limits.command.max_timeout_secs);
         order.max_output_bytes = order
             .max_output_bytes
@@ -388,6 +395,8 @@ impl Dispatcher {
             shell = ?order.shell,
             context = ?order.context,
             timeout_secs = order.timeout_secs,
+            // Noms seulement : une valeur peut être secrète.
+            parameters = ?order.parameters.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(),
             "exécution reçue"
         );
 

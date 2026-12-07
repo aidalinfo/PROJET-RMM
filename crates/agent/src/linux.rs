@@ -222,6 +222,7 @@ impl Platform for LinuxPlatform {
         let mut capabilities = vec![
             AgentCapability::Inventory,
             AgentCapability::Command,
+            AgentCapability::CommandParameters,
             AgentCapability::Terminal,
             AgentCapability::Files,
             // Sessions X11 et Wayland GNOME / KDE Plasma ; une session Wayland d'un autre
@@ -586,6 +587,7 @@ mod tests {
             script: script.into(),
             timeout_secs: 30,
             max_output_bytes: 64 * 1024,
+            parameters: Vec::new(),
         };
         let (outbox, mut messages) = crate::Outbox::channel();
         let context = CommandContext {
@@ -692,6 +694,11 @@ mod tests {
             .expect("plateforme")
             .with_session_paths(paths);
         assert!(platform.capabilities().contains(&AgentCapability::Desktop));
+        assert!(
+            platform
+                .capabilities()
+                .contains(&AgentCapability::CommandParameters)
+        );
         assert_eq!(
             open_desktop(&platform).await,
             Err(ChannelRefusal::WaylandSession)

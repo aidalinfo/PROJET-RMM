@@ -647,6 +647,27 @@
       "invalid": "The script was rejected: check its name and content.",
       "forbidden": "Your role does not allow managing the library.",
       "generic": "Saving did not complete. Try again."
+    },
+    "parameters": {
+      "title": "Parameters",
+      "help": "Environment variables read by the script ($NAME in sh/bash, $env:NAME in PowerShell, %NAME% in cmd). Never on the command line.",
+      "add": "Add a parameter",
+      "remove": "Remove the parameter",
+      "name": "PARAMETER_NAME",
+      "description": "Description",
+      "default": "Default value (empty: required)",
+      "defaultValue": "Default: {value}",
+      "noSecretDefault": "No default value for a secret",
+      "value": "Value",
+      "secret": "Secret",
+      "required": "Required",
+      "secretHelp": "A secret value is sent to the device then forgotten: it is never stored, logged or shown again.",
+      "masked": "secret, not stored",
+      "problems": {
+        "invalid": "Letters, digits and _ only, not starting with a digit (64 characters at most).",
+        "reserved": "Name reserved for the system or the interpreter (PATH, LD_…).",
+        "duplicate": "Name already used (case does not matter)."
+      }
     }
   },
   "events": {
@@ -2084,7 +2105,8 @@
       "debOnRpm": ".deb package: RPM-family distribution (Rocky Linux, AlmaLinux, Fedora)",
       "rpmOnDeb": ".rpm package: Debian-family distribution (Debian, Ubuntu)",
       "agentRefused": "refused by the agent ({code}): {message}",
-      "machineDeleted": "machine removed from the fleet"
+      "machineDeleted": "machine removed from the fleet",
+      "parametersUnsupported": "agent too old to receive parameters: update it, the script was not run"
     },
     "agentErrors": {
       "Unsupported": "not supported by this agent",
@@ -2717,7 +2739,8 @@
       "stopSession": "Stop the agent's session",
       "stoppedToast": "Agent session stopped",
       "watchTitle": "What the agent sees and does",
-      "watchHint": "You join the same session as the agent: you see live what it does. If a password is needed, type it yourself here: the agent must never type it."
+      "watchHint": "You join the same session as the agent: you see live what it does. If a password is needed, type it yourself here: the agent must never type it.",
+      "parameters": "Parameters"
     },
     "errors": {
       "already_decided": "This request has already been decided.",

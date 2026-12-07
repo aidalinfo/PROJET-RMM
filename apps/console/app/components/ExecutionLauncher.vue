@@ -4,6 +4,8 @@
 //   explicitement et affiché en clair avant l'envoi (lot 2 critère 4, CDC C.6).
 // - Une machine hors ligne est signalée comme telle et rien n'est mis en file d'attente (critère 5,
 //   écart E16) : le serveur la marque `offline` et l'audite ; la console l'annonce avant et après.
+// - Paramètres (#97) : variables d'environnement du script ; une valeur secrète est saisie masquée et
+//   n'est jamais conservée.
 import type { Schemas } from '@rmm/api-client'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -15,6 +17,7 @@ import { useCapabilities } from '~/composables/useCapabilities'
 import { type Machine, useMachines } from '~/composables/useMachines'
 import { CONTEXTS, SHELLS } from '~/utils/execution-state'
 import { errorCode, useRmmClient } from '~/utils/rmm-client'
+import { type InlineParameter, MAX_PARAMETERS, initialValues, inlineParameters, libraryParameters, nameProblem } from '~/utils/script-parameters'
 
 type Shell = Schemas['ShellDto']
 type Context = Schemas['ExecContextDto']
@@ -76,6 +79,24 @@ onMounted(() => Promise.all([loadSelection(), loadScripts()]))
 watch(() => [props.fixedMachineId, props.initialMachineIds.join(',')], loadSelection)
 
 const libraryScript = computed(() => scripts.value.find((s) => s.id === scriptId.value) ?? null)
+
+// Paramètres : valeurs des paramètres déclarés (bibliothèque), lignes libres (script en clair).
+const values = ref<Record<string, string>>({})
+const inlineRows = ref<InlineParameter[]>([])
+watch(libraryScript, (script) => {
+  values.value = initialValues(script?.parameters ?? [])
+}, { immediate: true })
+const parameters = computed(() =>
+  source.value === 'library' ? libraryParameters(libraryScript.value?.parameters ?? [], values.value) : inlineParameters(inlineRows.value),
+)
+function inlineProblem(index: number): string | null {
+  const names = inlineRows.value.map((r) => r.name.trim())
+  const problem = nameProblem(names[index] ?? '', names.filter((_, j) => j !== index))
+  return problem ? t(`scripts.parameters.problems.${problem}`) : null
+}
+function addInlineRow() {
+  if (inlineRows.value.length < MAX_PARAMETERS) inlineRows.value.push({ name: '', value: '', secret: false })
+}
 const effectiveShell = computed<Shell>(() => (source.value === 'library' ? (libraryScript.value?.shell ?? shell.value) : shell.value))
 
 /** Copie le script de la bibliothèque dans l'éditeur : l'exécution ne citera plus la bibliothèque. */
@@ -83,6 +104,8 @@ function editCopy() {
   if (!libraryScript.value) return
   shell.value = libraryScript.value.shell
   body.value = libraryScript.value.body
+  // Les paramètres déclarés deviennent des lignes libres (les secrets restent à saisir).
+  inlineRows.value = (libraryScript.value.parameters ?? []).map((p) => ({ name: p.name, value: values.value[p.name] ?? '', secret: p.secret ?? false }))
   scriptId.value = null
   source.value = 'inline'
 }
@@ -91,7 +114,9 @@ const offlineSelected = computed(() => selected.value.filter((m) => m.status !==
 const timeoutValid = computed(() => Number.isInteger(timeoutSecs.value) && timeoutSecs.value >= 1 && timeoutSecs.value <= MAX_TIMEOUT)
 const scriptValid = computed(() => (source.value === 'library' ? !!libraryScript.value : body.value.trim().length > 0))
 const canRun = computed(() => has('run_commands'))
-const ready = computed(() => canRun.value && selected.value.length > 0 && context.value !== null && scriptValid.value && timeoutValid.value && !pending.value)
+const ready = computed(
+  () => canRun.value && selected.value.length > 0 && context.value !== null && scriptValid.value && parameters.value !== null && timeoutValid.value && !pending.value,
+)
 
 const contextNotice = computed(() => {
   if (!context.value) return t('executions.context.required')
@@ -125,6 +150,7 @@ async function submit() {
     context: context.value,
     timeout_secs: timeoutSecs.value,
   }
+  if (parameters.value?.length) request.parameters = parameters.value
   if (source.value === 'library' && libraryScript.value) request.script_id = libraryScript.value.id
   else {
     request.shell = shell.value
@@ -136,6 +162,9 @@ async function submit() {
       error.value = t(launchErrorKey(errorCode(err)))
       return
     }
+    // Les valeurs secrètes ne restent pas dans le formulaire.
+    if (source.value === 'library') values.value = initialValues(libraryScript.value?.parameters ?? [])
+    inlineRows.value = inlineRows.value.map((r) => (r.secret ? { ...r, value: '' } : r))
     emit('started', data)
   } catch {
     error.value = t('executions.errors.generic')
@@ -207,6 +236,27 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
           data-test="script-body"
         />
       </label>
+      <div class="flex flex-col gap-2" data-test="inline-parameters">
+        <div class="flex items-center gap-2">
+          <span class="rmm-label flex-1">{{ t('scripts.parameters.title') }}</span>
+          <button type="button" class="rmm-btn rmm-btn--ghost h-8!" :disabled="inlineRows.length >= MAX_PARAMETERS" data-test="add-inline-parameter" @click="addInlineRow">
+            <RmmIcon name="add" :size="16" />{{ t('scripts.parameters.add') }}
+          </button>
+        </div>
+        <div v-for="(row, i) in inlineRows" :key="i" class="flex flex-col gap-1">
+          <div class="flex gap-2 items-center">
+            <input v-model="row.name" class="rmm-input font-mono w-[180px] min-w-0" :placeholder="t('scripts.parameters.name')" :aria-label="t('scripts.parameters.name')" maxlength="64" data-test="inline-parameter-name">
+            <input v-model="row.value" class="rmm-input flex-1 min-w-0" :type="row.secret ? 'password' : 'text'" autocomplete="new-password" :placeholder="t('scripts.parameters.value')" :aria-label="t('scripts.parameters.value')" data-test="inline-parameter-value">
+            <label class="flex items-center gap-1.5 text-[13px] whitespace-nowrap">
+              <input v-model="row.secret" type="checkbox" data-test="inline-parameter-secret">{{ t('scripts.parameters.secret') }}
+            </label>
+            <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :title="t('scripts.parameters.remove')" @click="inlineRows.splice(i, 1)">
+              <RmmIcon name="delete" :size="16" />
+            </button>
+          </div>
+          <span v-if="row.name.trim() && inlineProblem(i)" class="text-xs text-(--err)">{{ inlineProblem(i) }}</span>
+        </div>
+      </div>
     </template>
 
     <template v-else>
@@ -227,6 +277,26 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
           </button>
         </div>
         <pre class="m-0 max-h-[170px] overflow-auto px-3 py-2.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-[13px] leading-[1.55] whitespace-pre-wrap">{{ libraryScript.body }}</pre>
+      </div>
+      <div v-if="libraryScript?.parameters?.length" class="flex flex-col gap-2.5" data-test="library-parameters">
+        <span class="rmm-label">{{ t('scripts.parameters.title') }}</span>
+        <label v-for="p in libraryScript.parameters" :key="p.name" class="flex flex-col gap-1" :data-parameter="p.name">
+          <span class="flex items-center gap-2 text-[13px]">
+            <span class="font-mono font-semibold">{{ p.name }}</span>
+            <span v-if="p.secret" class="rmm-pill bg-(--warn-soft) text-(--warn)">{{ t('scripts.parameters.secret') }}</span>
+            <span v-else-if="p.default == null" class="text-xs text-(--text-2)">{{ t('scripts.parameters.required') }}</span>
+            <span class="flex-1 truncate text-(--text-2)">{{ p.description }}</span>
+          </span>
+          <input
+            v-model="values[p.name]"
+            class="rmm-input"
+            :type="p.secret ? 'password' : 'text'"
+            autocomplete="new-password"
+            :placeholder="p.default != null ? t('scripts.parameters.defaultValue', { value: p.default }) : ''"
+            data-test="parameter-value"
+          >
+        </label>
+        <span v-if="libraryScript.parameters.some((p) => p.secret)" class="text-xs text-(--text-2)">{{ t('scripts.parameters.secretHelp') }}</span>
       </div>
     </template>
 

@@ -7,8 +7,13 @@
 //! attendent (`Queued`) le retour d'une machine, dans leur délai de rattrapage
 //! ([`crate::repo::scheduled_tasks`]).
 
-use rmm_protocol::command::{CommandFinished, CommandStatus, ExecContext, OutputStream, Shell};
+use rmm_protocol::command::{
+    CommandFinished, CommandStatus, ExecContext, OutputStream, ParameterValue, ScriptParameter,
+    Shell, check_parameters,
+};
+use rmm_protocol::handshake::AgentCapability;
 use rmm_protocol::ids::JobId;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -18,6 +23,7 @@ use crate::db::Database;
 use crate::error::{Error, Result, unexpected};
 use crate::ids::{MachineId, ScheduledTaskId, ScriptId};
 use crate::page::{Page, PageRequest};
+use crate::repo::machines::capability_name;
 use crate::repo::scripts::{body_digest, check_script_body};
 use crate::repo::{agent_key, context_str, parse_context, parse_shell, shell_str};
 use crate::scope::{OrgId, OrgScope};
@@ -36,6 +42,9 @@ pub const MAX_TIMEOUT_SECS: u32 = 24 * 3600;
 /// Motif d'une exécution close parce que la session de l'agent s'est terminée avant sa fin.
 pub const SESSION_LOST_REASON: &str =
     "session de l'agent terminée avant la fin de l'exécution : résultat inconnu";
+/// Motif d'une exécution refusée à une machine dont l'agent ne sait pas recevoir de paramètres : il
+/// les ignorerait et lancerait le script sans eux (un `DRY_RUN` perdu agirait pour de bon).
+pub const PARAMETERS_UNSUPPORTED_REASON: &str = "agent trop ancien pour recevoir des paramètres : mettez-le à jour, le script n'a pas été lancé";
 /// Motif d'une exécution close parce qu'aucune fin n'est venue dans le délai, marge comprise.
 pub const NO_RESULT_REASON: &str =
     "aucune fin d'exécution rapportée par l'agent dans le délai (marge comprise)";
@@ -84,11 +93,52 @@ impl ResultStatus {
     }
 }
 
+/// Paramètre d'un ordre à créer, avec sa valeur (#97, ADR 0029).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParameterInput {
+    pub name: String,
+    pub value: ParameterValue,
+    /// Valeur secrète : envoyée aux agents, jamais conservée ni journalisée.
+    pub secret: bool,
+}
+
+impl ParameterInput {
+    /// Paramètre tel que conservé sur l'ordre : sans valeur s'il est secret.
+    pub fn stored(&self) -> JobParameter {
+        JobParameter {
+            name: self.name.clone(),
+            value: (!self.secret).then(|| self.value.expose().to_owned()),
+            secret: self.secret,
+        }
+    }
+
+    /// Paramètre tel qu'envoyé à l'agent.
+    pub fn to_protocol(&self) -> ScriptParameter {
+        ScriptParameter {
+            name: self.name.clone(),
+            value: self.value.clone(),
+        }
+    }
+}
+
+/// Paramètre d'un ordre, tel que conservé et journalisé : nom, et valeur seulement s'il n'est pas
+/// secret.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JobParameter {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+    #[serde(default)]
+    pub secret: bool,
+}
+
 #[derive(Debug, Clone)]
 pub struct NewCommandJob {
     pub shell: Shell,
     pub context: ExecContext,
     pub script: String,
+    /// Paramètres (variables d'environnement du script).
+    pub parameters: Vec<ParameterInput>,
     /// Script de la bibliothèque d'où vient `script` (provenance).
     pub script_id: Option<ScriptId>,
     pub timeout_secs: u32,
@@ -104,6 +154,8 @@ pub struct CommandJob {
     pub shell: Shell,
     pub context: ExecContext,
     pub script: String,
+    /// Paramètres de l'ordre ; ceux qui sont secrets sans leur valeur.
+    pub parameters: Vec<JobParameter>,
     pub script_id: Option<ScriptId>,
     pub timeout_secs: u32,
     pub max_output_bytes: u64,
@@ -114,12 +166,14 @@ pub struct CommandJob {
     pub scheduled_task_id: Option<ScheduledTaskId>,
 }
 
-/// Ordre créé : les machines à qui l'envoyer, et celles signalées hors ligne.
+/// Ordre créé : les machines à qui l'envoyer, celles signalées hors ligne, et celles dont l'agent ne
+/// sait pas recevoir les paramètres de l'ordre (résultat en échec, [`PARAMETERS_UNSUPPORTED_REASON`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CreatedJob {
     pub job: CommandJob,
     pub dispatch: Vec<MachineId>,
     pub offline: Vec<MachineId>,
+    pub unsupported: Vec<MachineId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -148,6 +202,7 @@ struct JobRow {
     shell: String,
     context: String,
     script: String,
+    parameters: sqlx::types::Json<Vec<JobParameter>>,
     script_id: Option<Uuid>,
     timeout_secs: i32,
     max_output_bytes: i64,
@@ -166,6 +221,7 @@ impl TryFrom<JobRow> for CommandJob {
             shell: parse_shell(&row.shell)?,
             context: parse_context(&row.context)?,
             script: row.script,
+            parameters: row.parameters.0,
             script_id: row.script_id.map(ScriptId),
             timeout_secs: u32::try_from(row.timeout_secs).unwrap_or(0),
             max_output_bytes: u64::try_from(row.max_output_bytes).unwrap_or(0),
@@ -215,8 +271,8 @@ impl TryFrom<ResultRow> for CommandResult {
     }
 }
 
-const JOB_COLUMNS: &str = "id, author, shell, context, script, script_id, timeout_secs, \
-     max_output_bytes, created_at, ai_action_request_id, scheduled_task_id";
+const JOB_COLUMNS: &str = "id, author, shell, context, script, parameters, script_id, \
+     timeout_secs, max_output_bytes, created_at, ai_action_request_id, scheduled_task_id";
 const RESULT_COLUMNS: &str = "job_id, machine_id, \
      (SELECT m.hostname FROM rmm.machines m \
       WHERE m.organization_id = command_results.organization_id \
@@ -302,6 +358,17 @@ impl Database {
         ai_action_request_id: Option<Uuid>,
     ) -> Result<CreatedJob> {
         check_script_body(&request.script)?;
+        let wire: Vec<ScriptParameter> = request
+            .parameters
+            .iter()
+            .map(ParameterInput::to_protocol)
+            .collect();
+        check_parameters(&wire).map_err(|error| Error::Invalid(error.to_string()))?;
+        let parameters: Vec<JobParameter> = request
+            .parameters
+            .iter()
+            .map(ParameterInput::stored)
+            .collect();
         let mut machines: Vec<Uuid> = request.machines.iter().map(|m| m.0).collect();
         machines.sort_unstable();
         machines.dedup();
@@ -345,8 +412,8 @@ impl Database {
         }
         let row: JobRow = sqlx::query_as(&format!(
             "INSERT INTO rmm.command_jobs (id, organization_id, author, shell, context, script, \
-             script_id, timeout_secs, max_output_bytes, ai_action_request_id) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING {JOB_COLUMNS}"
+             script_id, timeout_secs, max_output_bytes, ai_action_request_id, parameters) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING {JOB_COLUMNS}"
         ))
         .bind(JobId::new_random().0)
         .bind(scope.org_id().as_str())
@@ -358,21 +425,35 @@ impl Database {
         .bind(i32::try_from(request.timeout_secs).unwrap_or(i32::MAX))
         .bind(i64::try_from(max_output).unwrap_or(i64::MAX))
         .bind(ai_action_request_id)
+        .bind(sqlx::types::Json(&parameters))
         .fetch_one(tx.conn())
         .await?;
         let job = CommandJob::try_from(row)?;
+        // Un ordre paramétré n'est jamais envoyé à un agent qui n'annonce pas la capacité : il
+        // ignorerait les paramètres et lancerait le script sans eux.
+        let required = (!parameters.is_empty())
+            .then(|| capability_name(AgentCapability::CommandParameters))
+            .flatten();
         let targets: Vec<(Uuid, String)> = sqlx::query_as(
-            "INSERT INTO rmm.command_results (job_id, machine_id, organization_id, status) \
-             SELECT $1, m.id, m.organization_id, \
-                    CASE WHEN m.status = 'online' AND m.disabled_at IS NULL \
-                         THEN 'pending' ELSE 'offline' END \
-             FROM rmm.machines m WHERE m.organization_id = $2 AND m.id = ANY($3) \
-             AND m.deleted_at IS NULL \
+            "INSERT INTO rmm.command_results (job_id, machine_id, organization_id, status, \
+                                              failure_reason, finished_at) \
+             SELECT $1, m.id, m.organization_id, t.status, \
+                    CASE WHEN t.status = 'failed' THEN $5 END, \
+                    CASE WHEN t.status = 'failed' THEN now() END \
+             FROM rmm.machines m \
+             CROSS JOIN LATERAL (SELECT CASE \
+                 WHEN m.status <> 'online' OR m.disabled_at IS NOT NULL THEN 'offline' \
+                 WHEN $4::text IS NOT NULL \
+                      AND NOT ($4::text = ANY(coalesce(m.capabilities, '{}'))) THEN 'failed' \
+                 ELSE 'pending' END AS status) t \
+             WHERE m.organization_id = $2 AND m.id = ANY($3) AND m.deleted_at IS NULL \
              RETURNING machine_id, status",
         )
         .bind(job.id.0)
         .bind(scope.org_id().as_str())
         .bind(&machines)
+        .bind(required)
+        .bind(PARAMETERS_UNSUPPORTED_REASON)
         .fetch_all(tx.conn())
         .await?;
         if targets.len() != machines.len() {
@@ -380,15 +461,17 @@ impl Database {
         }
         let mut dispatch = Vec::new();
         let mut offline = Vec::new();
+        let mut unsupported = Vec::new();
         for (machine, status) in targets {
-            if status == "pending" {
-                dispatch.push(MachineId(machine));
-            } else {
-                offline.push(MachineId(machine));
+            match status.as_str() {
+                "pending" => dispatch.push(MachineId(machine)),
+                "failed" => unsupported.push(MachineId(machine)),
+                _ => offline.push(MachineId(machine)),
             }
         }
         dispatch.sort();
         offline.sort();
+        unsupported.sort();
         tx.commit(
             AuditEvent::new("command.run")
                 .target("command_job", job.id)
@@ -400,8 +483,11 @@ impl Database {
                     // l'origine (console ou agent IA, spec MCP v2 §9).
                     "script": job.script,
                     "script_id": job.script_id,
-                    "machines": dispatch.len() + offline.len(),
+                    // Noms, et valeurs des seuls paramètres non secrets.
+                    "parameters": job.parameters,
+                    "machines": dispatch.len() + offline.len() + unsupported.len(),
                     "offline": offline,
+                    "parameters_unsupported": unsupported,
                     "ai_action_request_id": job.ai_action_request_id,
                 })),
         )
@@ -410,6 +496,7 @@ impl Database {
             job,
             dispatch,
             offline,
+            unsupported,
         })
     }
 
@@ -799,7 +886,32 @@ impl Database {
 
 #[cfg(test)]
 mod tests {
-    use super::prefix_within;
+    use super::*;
+
+    #[test]
+    fn un_parametre_secret_est_conserve_sans_sa_valeur() {
+        let secret = ParameterInput {
+            name: "WIFI_KEY".into(),
+            value: ParameterValue::new("s3cr3t"),
+            secret: true,
+        };
+        let public = ParameterInput {
+            name: "DRY_RUN".into(),
+            value: ParameterValue::new("1"),
+            secret: false,
+        };
+        let stored = serde_json::to_value([secret.stored(), public.stored()]).expect("json");
+        assert_eq!(
+            stored,
+            json!([
+                {"name": "WIFI_KEY", "secret": true},
+                {"name": "DRY_RUN", "value": "1", "secret": false}
+            ])
+        );
+        assert!(!stored.to_string().contains("s3cr3t"));
+        assert_eq!(secret.to_protocol().value.expose(), "s3cr3t");
+        assert!(!format!("{secret:?}").contains("s3cr3t"));
+    }
 
     #[test]
     fn la_troncature_respecte_les_caracteres() {

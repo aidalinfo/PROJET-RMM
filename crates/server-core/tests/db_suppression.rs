@@ -44,6 +44,7 @@ fn command(machines: Vec<MachineId>) -> NewCommandJob {
         shell: Shell::PowerShell,
         context: ExecContext::System,
         script: "hostname".into(),
+        parameters: Vec::new(),
         script_id: None,
         timeout_secs: 60,
         max_output_bytes: 1024,

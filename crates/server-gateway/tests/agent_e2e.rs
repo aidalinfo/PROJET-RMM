@@ -333,6 +333,7 @@ async fn lot0_agent_reel_enrole_inventorie_execute_puis_hors_ligne() {
                 shell: Shell::Sh,
                 context: ExecContext::System,
                 script: "echo bonjour; echo attention >&2; exit 3".into(),
+                parameters: Vec::new(),
                 script_id: None,
                 timeout_secs: 30,
                 max_output_bytes: 65_536,
@@ -354,6 +355,7 @@ async fn lot0_agent_reel_enrole_inventorie_execute_puis_hors_ligne() {
                 script: job.script.clone(),
                 timeout_secs: job.timeout_secs,
                 max_output_bytes: job.max_output_bytes,
+                parameters: Vec::new(),
             }),
         )
         .expect("envoi");

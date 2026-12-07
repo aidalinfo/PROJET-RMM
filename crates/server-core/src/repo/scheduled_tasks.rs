@@ -29,8 +29,10 @@ use crate::db::Database;
 use crate::error::{Error, Result, unexpected};
 use crate::ids::{GroupId, MachineId, MaintenanceWindowId, ScheduledTaskId, ScriptId};
 use crate::page::{Page, PageRequest};
-use crate::repo::commands::{MAX_MACHINES_PER_JOB, MAX_STORED_OUTPUT_BYTES, MAX_TIMEOUT_SECS};
-use crate::repo::scripts::body_digest;
+use crate::repo::commands::{
+    MAX_MACHINES_PER_JOB, MAX_STORED_OUTPUT_BYTES, MAX_TIMEOUT_SECS, PARAMETERS_UNSUPPORTED_REASON,
+};
+use crate::repo::scripts::{ParameterSpec, body_digest, scheduled_parameters};
 use crate::repo::{clean_name, context_str, parse_context};
 use crate::scope::{OrgId, OrgScope};
 
@@ -128,11 +130,20 @@ pub struct QueuedCommand {
     pub disabled: bool,
     /// Fenêtre de maintenance de la tâche (si elle existe encore).
     pub maintenance_window_id: Option<MaintenanceWindowId>,
+    /// L'agent annonce `command_parameters` (#97) : il peut recevoir un ordre paramétré.
+    pub supports_parameters: bool,
 }
 
 /// Passage en attente lu en base : exécution, machine, clé publique de l'agent, désactivation,
-/// fenêtre de la tâche.
-type QueuedRow = (Uuid, Uuid, Vec<u8>, Option<OffsetDateTime>, Option<Uuid>);
+/// fenêtre de la tâche, capacité `command_parameters` de l'agent.
+type QueuedRow = (
+    Uuid,
+    Uuid,
+    Vec<u8>,
+    Option<OffsetDateTime>,
+    Option<Uuid>,
+    bool,
+);
 
 #[derive(sqlx::FromRow)]
 struct TaskRow {
@@ -269,15 +280,17 @@ impl Database {
         machines: &[Uuid],
     ) -> Result<()> {
         let org = scope.org_id().as_str();
-        let script: Option<i32> =
-            sqlx::query_scalar("SELECT 1 FROM rmm.scripts WHERE organization_id = $1 AND id = $2")
-                .bind(org)
-                .bind(task.script_id.0)
-                .fetch_optional(&mut *tx)
-                .await?;
-        if script.is_none() {
+        let script: Option<sqlx::types::Json<Vec<ParameterSpec>>> = sqlx::query_scalar(
+            "SELECT parameters FROM rmm.scripts WHERE organization_id = $1 AND id = $2",
+        )
+        .bind(org)
+        .bind(task.script_id.0)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let Some(parameters) = script else {
             return Err(Error::NotFound);
-        }
+        };
+        scheduled_parameters(&parameters.0).map_err(|reason| Error::Invalid(reason.to_owned()))?;
         if let ScheduledTargets::Group(group) = &task.targets {
             let found: Option<i32> = sqlx::query_scalar(
                 "SELECT 1 FROM rmm.machine_groups WHERE organization_id = $1 AND id = $2",
@@ -631,22 +644,34 @@ impl Database {
             return Ok(Some(FireOutcome::Skipped(reason)));
         }
 
-        let (shell, body): (String, String) = sqlx::query_as(
-            "SELECT shell, body FROM rmm.scripts WHERE organization_id = $1 AND id = $2",
-        )
-        .bind(scope.org_id().as_str())
-        .bind(task.script_id.0)
-        .fetch_optional(tx.conn())
-        .await?
-        .ok_or(Error::NotFound)?;
+        let (shell, body, declared): (String, String, sqlx::types::Json<Vec<ParameterSpec>>) =
+            sqlx::query_as(
+                "SELECT shell, body, parameters FROM rmm.scripts \
+                 WHERE organization_id = $1 AND id = $2",
+            )
+            .bind(scope.org_id().as_str())
+            .bind(task.script_id.0)
+            .fetch_optional(tx.conn())
+            .await?
+            .ok_or(Error::NotFound)?;
+        // Le script a pu changer depuis la planification (#97) : un secret ou un paramètre
+        // obligatoire sans défaut fait sauter le passage.
+        let parameters = match scheduled_parameters(&declared.0) {
+            Ok(parameters) => parameters,
+            Err(reason) => {
+                tx.commit(skip(reason)).await?;
+                return Ok(Some(FireOutcome::Skipped(reason)));
+            }
+        };
         // Compté depuis le déclenchement (au plus quelques minutes après le passage nominal) : un
         // délai nul sert encore, dans ce même tour, les machines en ligne.
         let catchup_until = now + time::Duration::minutes(i64::from(task.catchup_minutes));
         let job_id = JobId::new_random();
         sqlx::query(
             "INSERT INTO rmm.command_jobs (id, organization_id, author, shell, context, script, \
-             script_id, timeout_secs, max_output_bytes, scheduled_task_id, catchup_until) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+             script_id, timeout_secs, max_output_bytes, scheduled_task_id, catchup_until, \
+             parameters) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
         )
         .bind(job_id.0)
         .bind(scope.org_id().as_str())
@@ -659,6 +684,7 @@ impl Database {
         .bind(i64::try_from(MAX_STORED_OUTPUT_BYTES).unwrap_or(i64::MAX))
         .bind(id.0)
         .bind(catchup_until)
+        .bind(sqlx::types::Json(&parameters))
         .execute(tx.conn())
         .await?;
         let active: Vec<Uuid> = machines.iter().filter(|m| !m.1).map(|m| m.0).collect();
@@ -699,6 +725,7 @@ impl Database {
                     "script_sha256": body_digest(&body),
                     // Texte intégral, comme `command.run` : le journal dit ce qui a été exécuté.
                     "script": body,
+                    "parameters": parameters,
                     "machines": machines.len(),
                     "queued": queued,
                     "disabled": disabled,
@@ -728,7 +755,8 @@ impl Database {
     ) -> Result<Vec<QueuedCommand>> {
         let rows: Vec<QueuedRow> = sqlx::query_as(
             "SELECT r.job_id, r.machine_id, m.public_key, m.disabled_at, \
-                 t.maintenance_window_id \
+                 t.maintenance_window_id, \
+                 'command_parameters' = ANY(coalesce(m.capabilities, '{}')) \
                  FROM rmm.command_results r \
                  JOIN rmm.command_jobs j ON j.organization_id = r.organization_id \
                       AND j.id = r.job_id \
@@ -744,19 +772,22 @@ impl Database {
         .fetch_all(self.pool())
         .await?;
         rows.into_iter()
-            .map(|(job, machine, key, disabled_at, window)| {
-                let key: [u8; 32] = key
-                    .as_slice()
-                    .try_into()
-                    .map_err(|_| unexpected("machines.public_key", "longueur ≠ 32"))?;
-                Ok(QueuedCommand {
-                    job_id: JobId(job),
-                    machine_id: MachineId(machine),
-                    agent_id: AgentId::from_public_key(&key),
-                    disabled: disabled_at.is_some(),
-                    maintenance_window_id: window.map(MaintenanceWindowId),
-                })
-            })
+            .map(
+                |(job, machine, key, disabled_at, window, supports_parameters)| {
+                    let key: [u8; 32] = key
+                        .as_slice()
+                        .try_into()
+                        .map_err(|_| unexpected("machines.public_key", "longueur ≠ 32"))?;
+                    Ok(QueuedCommand {
+                        job_id: JobId(job),
+                        machine_id: MachineId(machine),
+                        agent_id: AgentId::from_public_key(&key),
+                        disabled: disabled_at.is_some(),
+                        maintenance_window_id: window.map(MaintenanceWindowId),
+                        supports_parameters,
+                    })
+                },
+            )
             .collect()
     }
 
@@ -780,6 +811,31 @@ impl Database {
         .bind(scope.org_id().as_str())
         .bind(job.0)
         .bind(machine.0)
+        .bind(now)
+        .execute(self.pool())
+        .await?;
+        Ok(done.rows_affected() == 1)
+    }
+
+    /// Le passage paramétré ne peut pas partir vers cet agent, qui ignorerait les paramètres (#97) :
+    /// résultat en échec ([`PARAMETERS_UNSUPPORTED_REASON`]) au lieu de l'envoyer. Rend `false` si
+    /// le passage n'était plus en attente.
+    pub async fn fail_queued_command_unsupported(
+        &self,
+        scope: &OrgScope,
+        job: JobId,
+        machine: MachineId,
+        now: OffsetDateTime,
+    ) -> Result<bool> {
+        let done = sqlx::query(
+            "UPDATE rmm.command_results SET status = 'failed', failure_reason = $4, \
+             finished_at = $5 \
+             WHERE organization_id = $1 AND job_id = $2 AND machine_id = $3 AND status = 'queued'",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(job.0)
+        .bind(machine.0)
+        .bind(PARAMETERS_UNSUPPORTED_REASON)
         .bind(now)
         .execute(self.pool())
         .await?;

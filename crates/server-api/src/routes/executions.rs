@@ -14,10 +14,13 @@ use axum::Json;
 use axum::http::StatusCode;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
-use rmm_protocol::command::{CommandStatus, RunCommand, Shell};
+use rmm_protocol::command::{CommandStatus, ParameterValue, RunCommand, ScriptParameter, Shell};
 use rmm_protocol::ids::JobId;
 use rmm_protocol::messages::{AgentMessage, ServerMessage};
-use rmm_server_core::repo::commands::{MAX_STORED_OUTPUT_BYTES, NewCommandJob, ResultStatus};
+use rmm_server_core::repo::commands::{
+    MAX_STORED_OUTPUT_BYTES, NewCommandJob, ParameterInput, ResultStatus,
+};
+use rmm_server_core::repo::scripts::ParameterSpec;
 use rmm_server_core::{
     AgentEvent, AuditEvent, MachineId, OrgId, OrgScope, Outcome, ScheduledTaskId, ScriptId,
 };
@@ -29,8 +32,8 @@ use uuid::Uuid;
 use crate::auth::{ApiJson, ApiPath, ApiQuery, Need, need};
 use crate::dto::{
     CancelledExecutionDto, CreatedExecutionDto, ExecutionDto, ExecutionEventDto,
-    ExecutionListQuery, ExecutionPageDto, ExecutionResultDto, ExecutionResultPageDto,
-    NewExecutionDto, PageQuery, ResultStatusDto, ShellDto, page_request,
+    ExecutionListQuery, ExecutionPageDto, ExecutionParameterDto, ExecutionResultDto,
+    ExecutionResultPageDto, NewExecutionDto, PageQuery, ResultStatusDto, ShellDto, page_request,
 };
 use crate::error::{ApiError, ErrorBody};
 use crate::state::ApiState;
@@ -83,13 +86,15 @@ pub(crate) async fn create_execution(
 ) -> Result<(StatusCode, Json<CreatedExecutionDto>), ApiError> {
     // Issue #49 : pas d'action depuis la console pendant qu'un agent IA tient un poste.
     crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None)?;
-    let (shell, script, script_id) =
+    let resolved =
         resolve_script(&state, &ctx.scope, body.shell, body.script, body.script_id).await?;
+    let parameters = resolve_parameters(&resolved, body.parameters)?;
     let request = NewCommandJob {
-        shell,
+        shell: resolved.shell,
         context: body.context.into(),
-        script,
-        script_id,
+        script: resolved.body,
+        parameters,
+        script_id: resolved.script_id,
         timeout_secs: body.timeout_secs,
         max_output_bytes: body.max_output_bytes.unwrap_or(MAX_STORED_OUTPUT_BYTES),
         machines: body.machine_ids.into_iter().map(MachineId).collect(),
@@ -98,33 +103,124 @@ pub(crate) async fn create_execution(
     Ok((StatusCode::CREATED, Json(created)))
 }
 
+/// Script résolu d'une exécution demandée.
+#[derive(Debug, Clone)]
+pub(crate) struct ResolvedScript {
+    pub shell: Shell,
+    /// Texte à exécuter.
+    pub body: String,
+    /// Provenance : script de la bibliothèque.
+    pub script_id: Option<ScriptId>,
+    /// Paramètres déclarés par le script de la bibliothèque (aucun pour un script en clair).
+    pub declared: Vec<ParameterSpec>,
+}
+
 /// Script d'une exécution demandée, partagé par `POST /executions` et la proposition d'un agent IA
 /// (`execution_propose`) : en clair (`script` + `shell`), ou pris dans la bibliothèque
-/// (`script_id` ; `shell`, s'il est donné, doit être celui du script). Rend le shell, le texte à
-/// exécuter et sa provenance.
+/// (`script_id` ; `shell`, s'il est donné, doit être celui du script).
 pub(crate) async fn resolve_script(
     state: &ApiState,
     scope: &OrgScope,
     shell: Option<ShellDto>,
     script: Option<String>,
     script_id: Option<Uuid>,
-) -> Result<(Shell, String, Option<ScriptId>), ApiError> {
+) -> Result<ResolvedScript, ApiError> {
     match (script_id, script) {
         (Some(_), Some(_)) => Err(ApiError::invalid("script et script_id sont exclusifs")),
         (None, None) => Err(ApiError::invalid("script ou script_id attendu")),
         (None, Some(script)) => {
             let shell =
                 shell.ok_or_else(|| ApiError::invalid("shell attendu avec un script en clair"))?;
-            Ok((shell.into(), script, None))
+            Ok(ResolvedScript {
+                shell: shell.into(),
+                body: script,
+                script_id: None,
+                declared: Vec::new(),
+            })
         }
         (Some(id), None) => {
             let stored = state.db().get_script(scope, ScriptId(id)).await?;
             if shell.is_some_and(|shell| stored.shell != Shell::from(shell)) {
                 return Err(ApiError::invalid("shell différent de celui du script"));
             }
-            Ok((stored.shell, stored.body, Some(stored.id)))
+            Ok(ResolvedScript {
+                shell: stored.shell,
+                body: stored.body,
+                script_id: Some(stored.id),
+                declared: stored.parameters,
+            })
         }
     }
+}
+
+/// Paramètres d'une exécution (#97, ADR 0029).
+///
+/// - Script de la bibliothèque : seuls ses paramètres déclarés sont admis ; un paramètre absent
+///   prend sa valeur par défaut, et sans elle la demande est refusée. Le caractère secret vient de
+///   la déclaration (ou de la demande).
+/// - Script en clair : les paramètres donnés, secrets si la demande le dit.
+///
+/// Noms et valeurs sont vérifiés à la création de l'ordre (règles du protocole).
+pub(crate) fn resolve_parameters(
+    script: &ResolvedScript,
+    given: Vec<ExecutionParameterDto>,
+) -> Result<Vec<ParameterInput>, ApiError> {
+    let mut seen = HashSet::new();
+    for parameter in &given {
+        if !seen.insert(parameter.name.as_str()) {
+            return Err(ApiError::invalid(format!(
+                "paramètre « {} » donné deux fois",
+                parameter.name
+            )));
+        }
+    }
+    if script.script_id.is_none() {
+        return Ok(given
+            .into_iter()
+            .map(|parameter| ParameterInput {
+                name: parameter.name,
+                value: ParameterValue::new(parameter.value),
+                secret: parameter.secret,
+            })
+            .collect());
+    }
+    if let Some(unknown) = given.iter().find(|parameter| {
+        !script
+            .declared
+            .iter()
+            .any(|spec| spec.name == parameter.name)
+    }) {
+        return Err(ApiError::invalid(format!(
+            "paramètre « {} » inconnu de ce script",
+            unknown.name
+        )));
+    }
+    let mut given = given;
+    script
+        .declared
+        .iter()
+        .map(|spec| {
+            let supplied = given
+                .iter()
+                .position(|parameter| parameter.name == spec.name)
+                .map(|at| given.swap_remove(at));
+            let (value, secret) = match (supplied, &spec.default) {
+                (Some(parameter), _) => (parameter.value, spec.secret || parameter.secret),
+                (None, Some(default)) => (default.clone(), spec.secret),
+                (None, None) => {
+                    return Err(ApiError::invalid(format!(
+                        "paramètre « {} » obligatoire",
+                        spec.name
+                    )));
+                }
+            };
+            Ok(ParameterInput {
+                name: spec.name.clone(),
+                value: ParameterValue::new(value),
+                secret,
+            })
+        })
+        .collect()
 }
 
 /// Crée l'exécution **et l'envoie** aux agents : ordre `RunCommand` aux machines en ligne,
@@ -137,11 +233,14 @@ pub(crate) async fn launch_execution(
     request: NewCommandJob,
     origin: Option<Uuid>,
 ) -> Result<CreatedExecutionDto, ApiError> {
+    let parameters = request.parameters.clone();
     let created = state
         .db()
         .create_command_job_from(scope, request, origin)
         .await?;
     let job = created.job;
+    // Valeurs en clair, secrets compris : elles ne vivent qu'ici, le temps de l'envoi.
+    let wire: Vec<ScriptParameter> = parameters.iter().map(ParameterInput::to_protocol).collect();
     let mut dispatched = Vec::new();
     let mut offline = created.offline;
     let mut undeliverable = Vec::new();
@@ -154,6 +253,7 @@ pub(crate) async fn launch_execution(
             script: job.script.clone(),
             timeout_secs: job.timeout_secs,
             max_output_bytes: job.max_output_bytes,
+            parameters: wire.clone(),
         });
         match state.hub().send(&machine.agent_id, order) {
             Ok(()) => dispatched.push(machine_id),
@@ -186,6 +286,7 @@ pub(crate) async fn launch_execution(
         execution: job.into(),
         dispatched: dispatched.into_iter().map(|m| m.0).collect(),
         offline: offline.into_iter().map(|m| m.0).collect(),
+        unsupported: created.unsupported.into_iter().map(|m| m.0).collect(),
     })
 }
 

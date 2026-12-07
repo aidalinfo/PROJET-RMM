@@ -25,7 +25,22 @@ const machine = (id: string, hostname: string, status: 'online' | 'offline') => 
   os_name: 'Windows 11 Pro',
 })
 const MACHINES = { [ON]: machine(ON, 'PC-COMPTA-01', 'online'), [OFF]: machine(OFF, 'PC-ATELIER-07', 'offline') }
-const script = { id: SCRIPT, name: 'Espace disque', description: 'Espace libre par volume', shell: 'powershell', body: 'Get-PSDrive', created_by: 'u1', created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-02T10:00:00Z' }
+const WIFI = 'ffffffff-ffff-4fff-8fff-ffffffffffff'
+const wifi = {
+  id: WIFI,
+  name: 'Wi-Fi',
+  description: 'Connexion au réseau',
+  shell: 'powershell',
+  body: 'netsh wlan connect name=$env:RESEAU',
+  parameters: [
+    { name: 'RESEAU', description: 'Nom du réseau', default: 'Bureau', secret: false },
+    { name: 'WIFI_KEY', description: 'Clé', secret: true },
+  ],
+  created_by: 'u1',
+  created_at: '2026-11-01T10:00:00Z',
+  updated_at: '2026-11-02T10:00:00Z',
+}
+const script = { id: SCRIPT, name: 'Espace disque', description: 'Espace libre par volume', shell: 'powershell', body: 'Get-PSDrive', parameters: [], created_by: 'u1', created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-02T10:00:00Z' }
 
 function api(capabilities = ['view_machines', 'run_commands']) {
   const posted: unknown[] = []
@@ -36,7 +51,7 @@ function api(capabilities = ['view_machines', 'run_commands']) {
       const m = MACHINES[url.pathname.split('/').pop() as string]
       return m ? json(m) : json({ code: 'not_found', message: '' }, 404)
     }),
-    route('GET', '/scripts', () => json({ items: [script], next_offset: null })),
+    route('GET', '/scripts', () => json({ items: [script, wifi], next_offset: null })),
     route('POST', '/executions', async (request) => {
       const body = (await request.json()) as { machine_ids: string[] }
       posted.push(body)
@@ -53,6 +68,57 @@ afterEach(() => {
 })
 
 describe('ExecutionLauncher', () => {
+  it('demande les paramètres du script, masque le secret et l’oublie après l’envoi', async () => {
+    const fake = api()
+    const w = mountWith(ExecutionLauncher, fake, { initialMachineIds: [ON], initialScriptId: WIFI })
+    await settle()
+    await w.find('[data-context=system]').trigger('click')
+    const inputs = w.findAll('[data-test=parameter-value]')
+    expect(inputs).toHaveLength(2)
+    expect(inputs[0]!.attributes('type')).toBe('text')
+    expect((inputs[0]!.element as HTMLInputElement).value).toBe('Bureau')
+    expect(inputs[1]!.attributes('type')).toBe('password')
+    // Secret obligatoire : pas d'envoi sans lui.
+    expect(w.find('[data-test=run]').attributes('disabled')).toBeDefined()
+    await inputs[1]!.setValue('s3cr3t')
+    expect(w.find('[data-test=run]').attributes('disabled')).toBeUndefined()
+    await w.find('form').trigger('submit')
+    await settle()
+    expect(fake.posted).toEqual([
+      {
+        machine_ids: [ON],
+        context: 'system',
+        timeout_secs: 300,
+        script_id: WIFI,
+        parameters: [
+          { name: 'RESEAU', value: 'Bureau', secret: false },
+          { name: 'WIFI_KEY', value: 's3cr3t', secret: true },
+        ],
+      },
+    ])
+    expect((w.findAll('[data-test=parameter-value]')[1]!.element as HTMLInputElement).value).toBe('')
+  })
+
+  it('refuse un paramètre au nom réservé dans un script en clair', async () => {
+    const fake = api()
+    const w = mountWith(ExecutionLauncher, fake, { initialMachineIds: [ON] })
+    await settle()
+    await w.find('[data-context=system]').trigger('click')
+    await w.find('[data-test=script-body]').setValue('echo $JETON')
+    await w.find('[data-test=add-inline-parameter]').trigger('click')
+    await w.find('[data-test=inline-parameter-name]').setValue('LD_PRELOAD')
+    expect(w.find('[data-test=run]').attributes('disabled')).toBeDefined()
+    await w.find('[data-test=inline-parameter-name]').setValue('JETON')
+    await w.find('[data-test=inline-parameter-value]').setValue('abc')
+    await w.find('[data-test=inline-parameter-secret]').setValue(true)
+    expect(w.find('[data-test=inline-parameter-value]').attributes('type')).toBe('password')
+    await w.find('form').trigger('submit')
+    await settle()
+    expect(fake.posted).toEqual([
+      { machine_ids: [ON], context: 'system', timeout_secs: 300, parameters: [{ name: 'JETON', value: 'abc', secret: true }], shell: 'powershell', script: 'echo $JETON' },
+    ])
+  })
+
   it('exige un contexte d’exécution explicite, puis l’affiche en clair', async () => {
     const fake = api()
     const w = mountWith(ExecutionLauncher, fake, { initialMachineIds: [ON] })

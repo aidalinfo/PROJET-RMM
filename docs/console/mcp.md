@@ -110,8 +110,11 @@ rebrancher).
 
 1. L'agent appelle `execution_propose` : machines (50 au plus) ou groupe, script de la bibliothèque ou
    script en clair (64 Kio au plus) avec son shell, contexte (`system` ou `logged_on_user`), délai et
-   justification. Rien ne part vers les postes ; la demande est en attente 15 minutes au plus, 10 au
-   plus par personne et par organisation.
+   justification, et `parameters` (nom → valeur) : les paramètres du script, passés en variables
+   d'environnement (ADR 0029) — pour un script de la bibliothèque, ses paramètres déclarés seulement,
+   défaut pris pour un absent. Jamais de valeur secrète : un script qui déclare un paramètre secret se
+   lance depuis la console. Rien ne part vers les postes ; la demande est en attente 15 minutes au plus,
+   10 au plus par personne et par organisation.
 2. Il vous donne le lien `https://console.<domaine>/ai-actions/<id>?org=<organisation>` (la console
    bascule sur cette organisation). L'écran montre l'application cliente, la justification **écrite par
    l'agent**, les machines et leur état, le shell, le **contexte d'exécution**, le délai et le **texte

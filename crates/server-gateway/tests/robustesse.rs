@@ -119,6 +119,7 @@ async fn command_in_flight(db: &Database, scope: &OrgScope, machine: MachineId) 
                 shell: Shell::Sh,
                 context: ExecContext::System,
                 script: "sleep 600".into(),
+                parameters: Vec::new(),
                 script_id: None,
                 timeout_secs: 3600,
                 max_output_bytes: 1024,

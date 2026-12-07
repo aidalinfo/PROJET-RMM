@@ -25,6 +25,8 @@ Lisez tout, dans cet ordre :
 
 Si la demande cite un script de la bibliothèque, le texte affiché en est une copie figée au moment de la proposition : une modification ultérieure de la bibliothèque ne change pas ce qui sera exécuté.
 
+Les **paramètres** du script (variables d’environnement qu’il lit) sont figés eux aussi et affichés sous le script, avec leurs valeurs : vérifiez-les autant que le script. Un agent IA ne passe jamais de valeur secrète : un script qui déclare un paramètre secret (clé Wi-Fi, jeton) se lance depuis la console.
+
 ## Valider ou refuser
 
 - **Valider et exécuter** lance l’exécution, comme depuis **Scripts**. Un lien mène ensuite à son suivi ; l’agent lit le résultat de son côté.

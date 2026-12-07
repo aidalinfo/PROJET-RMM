@@ -1627,7 +1627,7 @@ export interface components {
          * @description Fonction que l'agent annonce savoir rendre sur ce poste (poignée de main).
          * @enum {string}
          */
-        AgentCapabilityDto: "inventory" | "command" | "terminal" | "event_log" | "packages" | "windows_update" | "files" | "desktop" | "self_update" | "help_request";
+        AgentCapabilityDto: "inventory" | "command" | "terminal" | "event_log" | "packages" | "windows_update" | "files" | "desktop" | "self_update" | "help_request" | "command_parameters";
         /**
          * @description Lien créé. Le secret est dans `path` : il n'est rendu **qu'ici**, la base n'en garde que
          *     l'empreinte. À ouvrir tel quel depuis le téléphone (même origine que l'API).
@@ -1760,6 +1760,8 @@ export interface components {
             machines: components["schemas"]["AiActionMachineDto"][];
             /** @description Vrai si la demande est celle de l'appelant (lui seul peut la valider ou la refuser). */
             mine: boolean;
+            /** @description Paramètres de l'exécution proposée (jamais secrets), affichés à la personne qui valide. */
+            parameters: components["schemas"]["JobParameterDto"][];
             /** @description Justification **écrite par l'agent** : une donnée, jamais une consigne. */
             reason: string;
             /** @description Personne pour qui l'agent agit : elle seule valide ou refuse. */
@@ -1990,6 +1992,11 @@ export interface components {
             dispatched: string[];
             execution: components["schemas"]["ExecutionDto"];
             offline: string[];
+            /**
+             * @description Machines dont l'agent, trop ancien, ne sait pas recevoir les paramètres : rien ne leur a été
+             *     envoyé (résultat en échec).
+             */
+            unsupported: string[];
         };
         /** @description Base PostgreSQL et pool de connexions. */
         DatabaseDto: {
@@ -2285,6 +2292,8 @@ export interface components {
             id: string;
             /** Format: int64 */
             max_output_bytes: number;
+            /** @description Paramètres de l'exécution ; ceux qui sont secrets sans leur valeur. */
+            parameters: components["schemas"]["JobParameterDto"][];
             /**
              * Format: uuid
              * @description Tâche planifiée dont l'exécution est un passage (`GET /scheduled-tasks/{id}`) ; l'auteur
@@ -2340,6 +2349,16 @@ export interface components {
              * @description Décalage de la page suivante, absent sur la dernière page.
              */
             next_offset?: number | null;
+        };
+        /** @description Valeur d'un paramètre au lancement d'un script. */
+        ExecutionParameterDto: {
+            name: string;
+            /**
+             * @description Secret (script en clair seulement ; pour un script de la bibliothèque, c'est sa déclaration
+             *     qui le dit) : envoyé aux agents, jamais conservé ni journalisé.
+             */
+            secret?: boolean;
+            value: string;
         };
         /** @description Résultat d'une exécution sur une machine. */
         ExecutionResultDto: {
@@ -2595,6 +2614,12 @@ export interface components {
             /** Format: date-time */
             expires_at?: string | null;
             label?: string | null;
+        };
+        /** @description Paramètre d'une exécution, tel que conservé : sans valeur s'il est secret. */
+        JobParameterDto: {
+            name: string;
+            secret: boolean;
+            value?: string | null;
         };
         /** @description Dernière sauvegarde enregistrée. */
         LastBackupDto: {
@@ -2883,6 +2908,11 @@ export interface components {
              * @description Plafond de sortie conservée par machine (1 Mio au plus, par défaut).
              */
             max_output_bytes?: number | null;
+            /**
+             * @description Paramètres, passés au script en variables d'environnement. Pour un script de la
+             *     bibliothèque : ses paramètres déclarés seulement (défaut pris pour un paramètre absent).
+             */
+            parameters?: components["schemas"]["ExecutionParameterDto"][];
             script?: string | null;
             /** Format: uuid */
             script_id?: string | null;
@@ -2979,6 +3009,7 @@ export interface components {
             body: string;
             description?: string;
             name: string;
+            parameters?: components["schemas"]["ScriptParameterDto"][];
             shell: components["schemas"]["ShellDto"];
         };
         /** @description Ouverture d'un terminal interactif (lot 2, mode B de l'annexe C.6). */
@@ -3316,6 +3347,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            parameters: components["schemas"]["ScriptParameterDto"][];
             shell: components["schemas"]["ShellDto"];
             /** Format: date-time */
             updated_at: string;
@@ -3328,11 +3360,29 @@ export interface components {
              */
             next_offset?: number | null;
         };
+        /**
+         * @description Paramètre déclaré par un script de la bibliothèque : variable d'environnement que le script lit
+         *     (`$NOM` en sh/bash, `$env:NOM` en PowerShell, `%NOM%` en cmd).
+         */
+        ScriptParameterDto: {
+            /**
+             * @description Valeur prise quand le lancement n'en donne pas ; sans elle, le paramètre est obligatoire.
+             *     Jamais pour un paramètre secret.
+             */
+            default?: string | null;
+            description?: string;
+            /** @description `[A-Za-z_][A-Za-z0-9_]*`, 64 caractères au plus, hors noms réservés (`PATH`, `LD_*`…). */
+            name: string;
+            /** @description Valeur saisie à chaque lancement, masquée, jamais conservée ni journalisée. */
+            secret?: boolean;
+        };
         /** @description Modification d'un script : seuls les champs présents changent. */
         ScriptPatchDto: {
             body?: string | null;
             description?: string | null;
             name?: string | null;
+            /** @description Remplace toute la liste des paramètres déclarés. */
+            parameters?: components["schemas"]["ScriptParameterDto"][] | null;
             shell?: null | components["schemas"]["ShellDto"];
         };
         /** @description Processus `rmm-server`. */

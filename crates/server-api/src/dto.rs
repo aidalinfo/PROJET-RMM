@@ -9,14 +9,14 @@ use rmm_protocol::eventlog::{EventLevel, EventRecord};
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
 use rmm_protocol::help::HelpOrigin;
 use rmm_protocol::inventory::{DiskInfo, HardwareInfo, MobileInfo, NetworkInterface, OsInfo};
-use rmm_server_core::repo::commands::{CommandJob, CommandResult, ResultStatus};
+use rmm_server_core::repo::commands::{CommandJob, CommandResult, JobParameter, ResultStatus};
 use rmm_server_core::repo::enrollment::EnrollmentToken;
 use rmm_server_core::repo::groups::{ConsentMode, MachineGroup};
 use rmm_server_core::repo::help_requests::HelpRequestRecord;
 use rmm_server_core::repo::inventory::{InventorySnapshot, SoftwareEntry, SoftwareMatch};
 use rmm_server_core::repo::ip_allowlist::IpEntry;
 use rmm_server_core::repo::machines::{Machine, MachineStatus};
-use rmm_server_core::repo::scripts::Script;
+use rmm_server_core::repo::scripts::{ParameterSpec, Script};
 use rmm_server_core::{AuditEntry, Capability, InstanceAuditEntry, OrgRole, Outcome};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -266,6 +266,8 @@ pub enum AgentCapabilityDto {
     SelfUpdate,
     /// L'utilisateur du poste peut demander de l'aide depuis l'agent (Android, lot 13).
     HelpRequest,
+    /// L'agent passe des paramètres (variables d'environnement) aux scripts exécutés.
+    CommandParameters,
 }
 
 impl From<AgentCapability> for AgentCapabilityDto {
@@ -281,6 +283,7 @@ impl From<AgentCapability> for AgentCapabilityDto {
             AgentCapability::Desktop => Self::Desktop,
             AgentCapability::SelfUpdate => Self::SelfUpdate,
             AgentCapability::HelpRequest => Self::HelpRequest,
+            AgentCapability::CommandParameters => Self::CommandParameters,
         }
     }
 }
@@ -879,6 +882,45 @@ impl From<ExecContextDto> for ExecContext {
     }
 }
 
+/// Paramètre déclaré par un script de la bibliothèque : variable d'environnement que le script lit
+/// (`$NOM` en sh/bash, `$env:NOM` en PowerShell, `%NOM%` en cmd).
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct ScriptParameterDto {
+    /// `[A-Za-z_][A-Za-z0-9_]*`, 64 caractères au plus, hors noms réservés (`PATH`, `LD_*`…).
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    /// Valeur prise quand le lancement n'en donne pas ; sans elle, le paramètre est obligatoire.
+    /// Jamais pour un paramètre secret.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<String>,
+    /// Valeur saisie à chaque lancement, masquée, jamais conservée ni journalisée.
+    #[serde(default)]
+    pub secret: bool,
+}
+
+impl From<ParameterSpec> for ScriptParameterDto {
+    fn from(spec: ParameterSpec) -> Self {
+        Self {
+            name: spec.name,
+            description: spec.description,
+            default: spec.default,
+            secret: spec.secret,
+        }
+    }
+}
+
+impl From<ScriptParameterDto> for ParameterSpec {
+    fn from(dto: ScriptParameterDto) -> Self {
+        Self {
+            name: dto.name,
+            description: dto.description,
+            default: dto.default,
+            secret: dto.secret,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct ScriptDto {
     pub id: Uuid,
@@ -886,6 +928,7 @@ pub struct ScriptDto {
     pub description: String,
     pub shell: ShellDto,
     pub body: String,
+    pub parameters: Vec<ScriptParameterDto>,
     pub created_by: String,
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
@@ -901,6 +944,7 @@ impl From<Script> for ScriptDto {
             description: s.description,
             shell: s.shell.into(),
             body: s.body,
+            parameters: s.parameters.into_iter().map(Into::into).collect(),
             created_by: s.created_by,
             created_at: s.created_at,
             updated_at: s.updated_at,
@@ -917,6 +961,8 @@ pub struct NewScriptDto {
     pub description: String,
     pub shell: ShellDto,
     pub body: String,
+    #[serde(default)]
+    pub parameters: Vec<ScriptParameterDto>,
 }
 
 /// Modification d'un script : seuls les champs présents changent.
@@ -926,6 +972,47 @@ pub struct ScriptPatchDto {
     pub description: Option<String>,
     pub shell: Option<ShellDto>,
     pub body: Option<String>,
+    /// Remplace toute la liste des paramètres déclarés.
+    pub parameters: Option<Vec<ScriptParameterDto>>,
+}
+
+/// Valeur d'un paramètre au lancement d'un script.
+#[derive(Clone, Deserialize, ToSchema)]
+pub struct ExecutionParameterDto {
+    pub name: String,
+    pub value: String,
+    /// Secret (script en clair seulement ; pour un script de la bibliothèque, c'est sa déclaration
+    /// qui le dit) : envoyé aux agents, jamais conservé ni journalisé.
+    #[serde(default)]
+    pub secret: bool,
+}
+
+impl std::fmt::Debug for ExecutionParameterDto {
+    // La valeur peut être secrète : jamais affichée.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ExecutionParameterDto")
+            .field("name", &self.name)
+            .field("secret", &self.secret)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Paramètre d'une exécution, tel que conservé : sans valeur s'il est secret.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct JobParameterDto {
+    pub name: String,
+    pub value: Option<String>,
+    pub secret: bool,
+}
+
+impl From<JobParameter> for JobParameterDto {
+    fn from(parameter: JobParameter) -> Self {
+        Self {
+            name: parameter.name,
+            value: parameter.value.filter(|_| !parameter.secret),
+            secret: parameter.secret,
+        }
+    }
 }
 
 /// Lancement d'un script sur une sélection de machines.
@@ -944,6 +1031,10 @@ pub struct NewExecutionDto {
     pub timeout_secs: u32,
     /// Plafond de sortie conservée par machine (1 Mio au plus, par défaut).
     pub max_output_bytes: Option<u64>,
+    /// Paramètres, passés au script en variables d'environnement. Pour un script de la
+    /// bibliothèque : ses paramètres déclarés seulement (défaut pris pour un paramètre absent).
+    #[serde(default)]
+    pub parameters: Vec<ExecutionParameterDto>,
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
@@ -953,6 +1044,8 @@ pub struct ExecutionDto {
     pub shell: ShellDto,
     pub context: ExecContextDto,
     pub script: String,
+    /// Paramètres de l'exécution ; ceux qui sont secrets sans leur valeur.
+    pub parameters: Vec<JobParameterDto>,
     pub script_id: Option<Uuid>,
     pub timeout_secs: u32,
     pub max_output_bytes: u64,
@@ -974,6 +1067,7 @@ impl From<CommandJob> for ExecutionDto {
             shell: j.shell.into(),
             context: j.context.into(),
             script: j.script,
+            parameters: j.parameters.into_iter().map(Into::into).collect(),
             script_id: j.script_id.map(|s| s.0),
             timeout_secs: j.timeout_secs,
             max_output_bytes: j.max_output_bytes,
@@ -993,6 +1087,9 @@ pub struct CreatedExecutionDto {
     pub execution: ExecutionDto,
     pub dispatched: Vec<Uuid>,
     pub offline: Vec<Uuid>,
+    /// Machines dont l'agent, trop ancien, ne sait pas recevoir les paramètres : rien ne leur a été
+    /// envoyé (résultat en échec).
+    pub unsupported: Vec<Uuid>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

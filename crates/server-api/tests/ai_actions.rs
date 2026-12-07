@@ -60,6 +60,7 @@ async fn propose(
                 timeout_secs: 60,
                 script_id,
                 script_body: body.into(),
+                parameters: Vec::new(),
                 targets: AiActionTargets::Machines(vec![f.machine.id]),
             },
         )
@@ -109,6 +110,7 @@ async fn la_personne_valide_et_l_execution_porte_le_texte_fige_et_son_origine() 
                 description: String::new(),
                 shell: Shell::PowerShell,
                 body: "Restart-Service Spooler -Force".into(),
+                parameters: Vec::new(),
             },
         )
         .await
@@ -329,6 +331,7 @@ async fn un_changement_entre_proposition_et_validation_refuse_sans_rien_executer
                 description: String::new(),
                 shell: Shell::PowerShell,
                 body: "Get-Service Spooler".into(),
+                parameters: Vec::new(),
             },
         )
         .await

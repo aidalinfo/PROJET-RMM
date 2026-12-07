@@ -62,6 +62,8 @@ const FIXED_REASONS: Readonly<Record<string, string>> = {
   'paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux)': 'debOnRpm',
   'paquet .rpm : distribution de la famille Debian (Debian, Ubuntu)': 'rpmOnDeb',
   [MACHINE_DELETED_REASON]: 'machineDeleted',
+  // Exécution paramétrée refusée à un agent qui ne sait pas recevoir de paramètres (#97).
+  "agent trop ancien pour recevoir des paramètres : mettez-le à jour, le script n'a pas été lancé": 'parametersUnsupported',
 }
 
 /** Clés de traduction des motifs fixes (vérifiées dans les deux langues). */

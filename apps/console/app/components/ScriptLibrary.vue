@@ -12,6 +12,7 @@ import RmmModal from '~/components/RmmModal.vue'
 import { useCapabilities } from '~/composables/useCapabilities'
 import { SHELLS, type Shell } from '~/utils/execution-state'
 import { errorCode, useRmmClient } from '~/utils/rmm-client'
+import { MAX_PARAMETERS, type ParameterSpec, declaredParameters, nameProblem, sameParameters } from '~/utils/script-parameters'
 
 type Script = Schemas['ScriptDto']
 
@@ -58,20 +59,48 @@ const dateFmt = computed(() => new Intl.DateTimeFormat(locale.value === 'en' ? '
 // Boîte d'ajout et de modification.
 const editorOpen = ref(false)
 const editing = ref<Script | null>(null)
-const form = ref<{ name: string; description: string; shell: Shell; body: string }>({ name: '', description: '', shell: 'powershell', body: '' })
+interface ParameterRow {
+  name: string
+  description: string
+  default: string
+  secret: boolean
+}
+const form = ref<{ name: string; description: string; shell: Shell; body: string; parameters: ParameterRow[] }>({
+  name: '',
+  description: '',
+  shell: 'powershell',
+  body: '',
+  parameters: [],
+})
 const saving = ref(false)
 const formError = ref<string | null>(null)
-const formValid = computed(() => form.value.name.trim().length > 0 && form.value.body.trim().length > 0)
+// Paramètres déclarés (#97) : variables d'environnement que le script lit.
+const declared = computed(() =>
+  declaredParameters(form.value.parameters.map((p) => ({ name: p.name, description: p.description, default: p.default, secret: p.secret }))),
+)
+const formValid = computed(() => form.value.name.trim().length > 0 && form.value.body.trim().length > 0 && declared.value !== null)
+
+function rowProblem(index: number): string | null {
+  const names = form.value.parameters.map((p) => p.name.trim())
+  const problem = nameProblem(names[index] ?? '', names.filter((_, j) => j !== index))
+  return problem ? t(`scripts.parameters.problems.${problem}`) : null
+}
+function addParameter() {
+  if (form.value.parameters.length < MAX_PARAMETERS) form.value.parameters.push({ name: '', description: '', default: '', secret: false })
+}
+function rows(specs: ParameterSpec[]): ParameterRow[] {
+  return specs.map((p) => ({ name: p.name, description: p.description ?? '', default: p.default ?? '', secret: p.secret ?? false }))
+}
 
 function openNew() {
   editing.value = null
-  form.value = { name: '', description: '', shell: 'powershell', body: '' }
+  form.value = { name: '', description: '', shell: 'powershell', body: '', parameters: [] }
   formError.value = null
   editorOpen.value = true
 }
 function openEdit(script: Script) {
   editing.value = script
-  form.value = { name: script.name, description: script.description, shell: script.shell, body: script.body }
+  form.value = { name: script.name, description: script.description, shell: script.shell, body: script.body, parameters: rows(script.parameters ?? []) }
   formError.value = null
   editorOpen.value = true
 }
@@ -87,7 +116,13 @@ async function save() {
   if (!formValid.value || saving.value) return
   saving.value = true
   formError.value = null
-  const value = { name: form.value.name.trim(), description: form.value.description.trim(), shell: form.value.shell, body: form.value.body }
+  const value = {
+    name: form.value.name.trim(),
+    description: form.value.description.trim(),
+    shell: form.value.shell,
+    body: form.value.body,
+    parameters: declared.value ?? [],
+  }
   try {
     if (editing.value) {
       const before = editing.value
@@ -96,6 +131,7 @@ async function save() {
       if (value.description !== before.description) patch.description = value.description
       if (value.shell !== before.shell) patch.shell = value.shell
       if (value.body !== before.body) patch.body = value.body
+      if (!sameParameters(value.parameters, before.parameters ?? [])) patch.parameters = value.parameters
       const { data, error } = await client.PATCH('/scripts/{id}', { params: { path: { id: before.id } }, body: patch })
       if (!data) {
         formError.value = t(saveErrorKey(errorCode(error)))
@@ -227,6 +263,31 @@ const cols = 'grid-cols-[minmax(260px,2fr)_120px_140px_auto]'
           data-test="script-body"
         />
       </label>
+      <div class="flex flex-col gap-2" data-test="script-parameters">
+        <div class="flex items-center gap-2">
+          <span class="rmm-label flex-1">{{ t('scripts.parameters.title') }}</span>
+          <button v-if="canManage" type="button" class="rmm-btn rmm-btn--ghost h-8!" :disabled="form.parameters.length >= MAX_PARAMETERS" data-test="add-parameter" @click="addParameter">
+            <RmmIcon name="add" :size="16" />{{ t('scripts.parameters.add') }}
+          </button>
+        </div>
+        <span class="text-xs text-(--text-2)">{{ t('scripts.parameters.help') }}</span>
+        <div v-for="(p, i) in form.parameters" :key="i" class="flex flex-col gap-1.5 p-2.5 rounded-(--radius-sm) border border-(--border)" :data-parameter="i">
+          <div class="flex gap-2 items-center">
+            <input v-model="p.name" class="rmm-input font-mono flex-1 min-w-0" :readonly="!canManage" :placeholder="t('scripts.parameters.name')" :aria-label="t('scripts.parameters.name')" maxlength="64" data-test="parameter-name">
+            <label class="flex items-center gap-1.5 text-[13px] whitespace-nowrap">
+              <input v-model="p.secret" type="checkbox" :disabled="!canManage" data-test="parameter-secret" @change="p.secret && (p.default = '')">{{ t('scripts.parameters.secret') }}
+            </label>
+            <button v-if="canManage" type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :title="t('scripts.parameters.remove')" data-test="remove-parameter" @click="form.parameters.splice(i, 1)">
+              <RmmIcon name="delete" :size="16" />
+            </button>
+          </div>
+          <span v-if="p.name.trim() && rowProblem(i)" class="text-xs text-(--err)" data-test="parameter-problem">{{ rowProblem(i) }}</span>
+          <div class="flex gap-2">
+            <input v-model="p.description" class="rmm-input flex-1 min-w-0" :readonly="!canManage" :placeholder="t('scripts.parameters.description')" :aria-label="t('scripts.parameters.description')" maxlength="500" data-test="parameter-description">
+            <input v-model="p.default" class="rmm-input flex-1 min-w-0" :readonly="!canManage || p.secret" :disabled="p.secret" :placeholder="p.secret ? t('scripts.parameters.noSecretDefault') : t('scripts.parameters.default')" :aria-label="t('scripts.parameters.default')" data-test="parameter-default">
+          </div>
+        </div>
+      </div>
       <FormError :message="formError" />
     </RmmModal>
 

@@ -59,6 +59,7 @@ pub(crate) async fn create_script(
                 description: body.description,
                 shell: body.shell.into(),
                 body: body.body,
+                parameters: body.parameters.into_iter().map(Into::into).collect(),
             },
         )
         .await?;
@@ -102,6 +103,9 @@ pub(crate) async fn update_script(
         description: body.description,
         shell: body.shell.map(Into::into),
         body: body.body,
+        parameters: body
+            .parameters
+            .map(|parameters| parameters.into_iter().map(Into::into).collect()),
     };
     let script = state
         .db()

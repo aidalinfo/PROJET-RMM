@@ -133,6 +133,7 @@ impl Platform for MacosPlatform {
         let mut capabilities = vec![
             AgentCapability::Inventory,
             AgentCapability::Command,
+            AgentCapability::CommandParameters,
             AgentCapability::Terminal,
             AgentCapability::Files,
             AgentCapability::Desktop,
@@ -180,7 +181,9 @@ impl Platform for MacosPlatform {
             ));
         };
         tracing::info!(job_id = %order.job_id, user = %user.name, "commande dans la session de la console");
-        let launch = UserLaunch::new(&user, interpreter);
+        // `sudo` repart d'un environnement neuf : les paramètres le traversent par leur nom.
+        let names: Vec<&str> = order.parameters.iter().map(|p| p.name.as_str()).collect();
+        let launch = UserLaunch::new(&user, interpreter).preserving_env(&names);
         let launcher = Launcher {
             program: launch.program,
             args: launch.args,

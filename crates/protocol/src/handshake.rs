@@ -164,6 +164,10 @@ pub enum AgentCapability {
     /// L'utilisateur du poste peut demander de l'aide depuis l'agent
     /// ([`crate::messages::AgentMessage::HelpRequest`] ; agent Android, lot 13).
     HelpRequest,
+    /// L'agent passe les paramètres d'un [`crate::command::RunCommand`] à l'interpréteur, en
+    /// variables d'environnement. Un agent qui ne l'annonce pas ignorerait le champ : le serveur
+    /// ne lui envoie pas d'ordre paramétré.
+    CommandParameters,
 }
 
 /// Lit la liste des capacités en écartant celles que cette version ne connaît pas.

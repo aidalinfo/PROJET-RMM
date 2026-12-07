@@ -196,6 +196,14 @@ pub async fn run_script_with(
         let reason = format!("changement de compte impossible : {error}");
         return finish(output, CommandStatus::Failed { reason });
     }
+    // Paramètres : après l'environnement du compte cible (qui l'efface et le remplace), pour
+    // qu'ils s'y ajoutent ; leurs noms réservés (`PATH`…) sont refusés en amont.
+    command.envs(
+        order
+            .parameters
+            .iter()
+            .map(|parameter| (&parameter.name, parameter.value.expose())),
+    );
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(error) => {
@@ -417,6 +425,7 @@ mod tests {
             script: "echo \"$ENVELOPPE : script lu par $(id -u)\"".into(),
             timeout_secs: 30,
             max_output_bytes: 4096,
+            parameters: Vec::new(),
         };
         // Compte courant, lu sur un fichier qu'on vient de créer (le fichier du script lui est
         // donné : sans droits de root, seul ce compte-là est permis).
@@ -468,6 +477,7 @@ mod tests {
             script: "id -u".into(),
             timeout_secs: 30,
             max_output_bytes: 4096,
+            parameters: Vec::new(),
         };
         let script = ScriptFile::create(&order, Some((uid, gid))).expect("script");
         assert_eq!(script.path().parent(), Some(dir.as_path()));
@@ -496,6 +506,7 @@ mod tests {
             script: script.into(),
             timeout_secs: 30,
             max_output_bytes: 4096,
+            parameters: Vec::new(),
         };
         let (outbox, mut messages) = crate::Outbox::channel();
         let context = CommandContext {
@@ -576,6 +587,74 @@ mod tests {
                 "{reason}"
             );
             assert!(text.is_empty(), "rien n'a tourné : {text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn les_parametres_arrivent_en_variables_d_environnement_hors_ligne_de_commande() {
+        use rmm_protocol::command::{ExecContext, ParameterValue, ScriptParameter, Shell};
+        use rmm_protocol::ids::JobId;
+        use rmm_protocol::messages::AgentMessage;
+
+        let (uid, gid) = current_ids();
+        let cwd = tempfile::tempdir().expect("répertoire");
+        let run_as = RunAs {
+            uid,
+            gid,
+            groups: vec![gid],
+            env: vec![("PATH".into(), "/usr/bin:/bin".into())],
+            cwd: cwd.path().to_owned(),
+        };
+        let parameter = |name: &str, value: &str| ScriptParameter {
+            name: name.into(),
+            value: ParameterValue::new(value),
+        };
+        for launcher in [
+            Launcher::interpreter(Path::new("/bin/sh")),
+            Launcher::as_user(Path::new("/bin/sh"), run_as.clone()),
+        ] {
+            let order = RunCommand {
+                job_id: JobId::new_random(),
+                shell: Shell::Sh,
+                context: ExecContext::System,
+                // `$#` : aucun argument ; `$0` : le fichier du script, pas les valeurs.
+                script: "printf '%s|%s|%s|%s' \"$#\" \"$DRY_RUN\" \"$WIFI_KEY\" \"$PATH\"; \
+                         case \"$(cat /proc/$$/cmdline 2>/dev/null | tr '\\0' ' ')\" in \
+                         *s3cr3t*) echo ' visible' ;; *) echo ' cache' ;; esac"
+                    .into(),
+                timeout_secs: 30,
+                max_output_bytes: 4096,
+                parameters: vec![
+                    parameter("DRY_RUN", "1"),
+                    parameter("WIFI_KEY", "s3cr3t 'avec' \"guillemets\" $et; espaces"),
+                ],
+            };
+            let (outbox, mut messages) = crate::Outbox::channel();
+            let context = CommandContext {
+                output: crate::exec::OutputSink::new(outbox, order.job_id, order.max_output_bytes),
+                cancel: tokio_util::sync::CancellationToken::new(),
+            };
+            let finished = run_script_with(&order, &launcher, context).await;
+            let mut text = String::new();
+            while let Ok(message) = messages.try_recv() {
+                if let AgentMessage::CommandOutput(chunk) = message {
+                    text.push_str(&chunk.data);
+                }
+            }
+            assert_eq!(
+                finished.status,
+                CommandStatus::Completed { exit_code: 0 },
+                "{text}"
+            );
+            let path = if launcher.run_as.is_some() {
+                "/usr/bin:/bin".to_owned()
+            } else {
+                std::env::var("PATH").unwrap_or_default()
+            };
+            assert_eq!(
+                text,
+                format!("0|1|s3cr3t 'avec' \"guillemets\" $et; espaces|{path} cache\n")
+            );
         }
     }
 

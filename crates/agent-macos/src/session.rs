@@ -138,6 +138,26 @@ impl UserLaunch {
             args,
         }
     }
+
+    /// Garde les variables `names` de l'environnement du lanceur à travers `sudo`, qui repart
+    /// sinon d'un environnement neuf (`env_reset`) : `--preserve-env=<noms>`. Seuls les noms
+    /// figurent dans la ligne de commande, jamais les valeurs (S11). Permis à root par la règle
+    /// `root ALL = (ALL) ALL` du `sudoers` de macOS (`ALL` implique `SETENV`).
+    #[must_use]
+    pub fn preserving_env(mut self, names: &[&str]) -> Self {
+        if names.is_empty() {
+            return self;
+        }
+        let flag = OsString::from(format!("--preserve-env={}", names.join(",")));
+        // Avant `-u <nom> -- <programme>` : options de `sudo`, pas arguments du programme.
+        let at = self
+            .args
+            .iter()
+            .position(|arg| arg == "-u")
+            .unwrap_or(self.args.len());
+        self.args.insert(at, flag);
+        self
+    }
 }
 
 /// Ce qui empêche `user` d'exécuter un programme : un répertoire qu'il ne peut pas traverser, ou
@@ -333,6 +353,38 @@ mod tests {
                 "/usr/bin/sudo",
                 "-n",
                 "-H",
+                "-u",
+                "alice",
+                "--",
+                "/bin/zsh"
+            ]
+        );
+    }
+
+    #[test]
+    fn les_variables_des_parametres_traversent_sudo_par_leur_nom() {
+        let user = ConsoleUser {
+            name: "alice".into(),
+            uid: 501,
+            gid: 20,
+        };
+        let launch = UserLaunch::new(&user, Path::new("/bin/zsh"));
+        assert_eq!(launch.clone().preserving_env(&[]), launch);
+        let args: Vec<_> = launch
+            .preserving_env(&["DRY_RUN", "WIFI_KEY"])
+            .args
+            .iter()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            args,
+            [
+                "asuser",
+                "501",
+                "/usr/bin/sudo",
+                "-n",
+                "-H",
+                "--preserve-env=DRY_RUN,WIFI_KEY",
                 "-u",
                 "alice",
                 "--",

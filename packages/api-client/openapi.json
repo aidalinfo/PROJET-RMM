@@ -6683,7 +6683,8 @@
           "files",
           "desktop",
           "self_update",
-          "help_request"
+          "help_request",
+          "command_parameters"
         ]
       },
       "AgentDownloadLinkDto": {
@@ -6926,6 +6927,7 @@
           "requested_by",
           "client_id",
           "reason",
+          "parameters",
           "machines",
           "session_open",
           "created_at",
@@ -7008,6 +7010,13 @@
           "mine": {
             "type": "boolean",
             "description": "Vrai si la demande est celle de l'appelant (lui seul peut la valider ou la refuser)."
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobParameterDto"
+            },
+            "description": "Paramètres de l'exécution proposée (jamais secrets), affichés à la personne qui valide."
           },
           "reason": {
             "type": "string",
@@ -7667,7 +7676,8 @@
         "required": [
           "execution",
           "dispatched",
-          "offline"
+          "offline",
+          "unsupported"
         ],
         "properties": {
           "dispatched": {
@@ -7686,6 +7696,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "unsupported": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Machines dont l'agent, trop ancien, ne sait pas recevoir les paramètres : rien ne leur a été\nenvoyé (résultat en échec)."
           }
         }
       },
@@ -8497,6 +8515,7 @@
           "shell",
           "context",
           "script",
+          "parameters",
           "timeout_secs",
           "max_output_bytes",
           "created_at"
@@ -8528,6 +8547,13 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobParameterDto"
+            },
+            "description": "Paramètres de l'exécution ; ceux qui sont secrets sans leur valeur."
           },
           "scheduled_task_id": {
             "type": [
@@ -8721,6 +8747,26 @@
             "format": "int64",
             "description": "Décalage de la page suivante, absent sur la dernière page.",
             "minimum": 0
+          }
+        }
+      },
+      "ExecutionParameterDto": {
+        "type": "object",
+        "description": "Valeur d'un paramètre au lancement d'un script.",
+        "required": [
+          "name",
+          "value"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "secret": {
+            "type": "boolean",
+            "description": "Secret (script en clair seulement ; pour un script de la bibliothèque, c'est sa déclaration\nqui le dit) : envoyé aux agents, jamais conservé ni journalisé."
+          },
+          "value": {
+            "type": "string"
           }
         }
       },
@@ -9515,6 +9561,28 @@
           }
         }
       },
+      "JobParameterDto": {
+        "type": "object",
+        "description": "Paramètre d'une exécution, tel que conservé : sans valeur s'il est secret.",
+        "required": [
+          "name",
+          "secret"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "secret": {
+            "type": "boolean"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "LastBackupDto": {
         "type": "object",
         "description": "Dernière sauvegarde enregistrée.",
@@ -10280,6 +10348,13 @@
             "description": "Plafond de sortie conservée par machine (1 Mio au plus, par défaut).",
             "minimum": 0
           },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExecutionParameterDto"
+            },
+            "description": "Paramètres, passés au script en variables d'environnement. Pour un script de la\nbibliothèque : ses paramètres déclarés seulement (défaut pris pour un paramètre absent)."
+          },
           "script": {
             "type": [
               "string",
@@ -10523,6 +10598,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScriptParameterDto"
+            }
           },
           "shell": {
             "$ref": "#/components/schemas/ShellDto"
@@ -11428,6 +11509,7 @@
           "description",
           "shell",
           "body",
+          "parameters",
           "created_by",
           "created_at",
           "updated_at"
@@ -11452,6 +11534,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScriptParameterDto"
+            }
           },
           "shell": {
             "$ref": "#/components/schemas/ShellDto"
@@ -11485,6 +11573,33 @@
           }
         }
       },
+      "ScriptParameterDto": {
+        "type": "object",
+        "description": "Paramètre déclaré par un script de la bibliothèque : variable d'environnement que le script lit\n(`$NOM` en sh/bash, `$env:NOM` en PowerShell, `%NOM%` en cmd).",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "default": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Valeur prise quand le lancement n'en donne pas ; sans elle, le paramètre est obligatoire.\nJamais pour un paramètre secret."
+          },
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "`[A-Za-z_][A-Za-z0-9_]*`, 64 caractères au plus, hors noms réservés (`PATH`, `LD_*`…)."
+          },
+          "secret": {
+            "type": "boolean",
+            "description": "Valeur saisie à chaque lancement, masquée, jamais conservée ni journalisée."
+          }
+        }
+      },
       "ScriptPatchDto": {
         "type": "object",
         "description": "Modification d'un script : seuls les champs présents changent.",
@@ -11506,6 +11621,16 @@
               "string",
               "null"
             ]
+          },
+          "parameters": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ScriptParameterDto"
+            },
+            "description": "Remplace toute la liste des paramètres déclarés."
           },
           "shell": {
             "oneOf": [

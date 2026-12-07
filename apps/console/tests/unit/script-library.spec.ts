@@ -8,7 +8,7 @@ import { fakeApi, json, me, route } from './support/fake-api'
 import { missingKeys, mountWith, settle } from './support/mount'
 
 const S = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
-const script = { id: S, name: 'Espace disque', description: 'Espace libre', shell: 'powershell', body: 'Get-PSDrive', created_by: 'u1', created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-02T10:00:00Z' }
+const script = { id: S, name: 'Espace disque', description: 'Espace libre', shell: 'powershell', body: 'Get-PSDrive', parameters: [], created_by: 'u1', created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-02T10:00:00Z' }
 
 function setup(capabilities: string[]) {
   const bodies: { method: string; body: unknown }[] = []
@@ -47,7 +47,7 @@ describe('ScriptLibrary', () => {
     await w.find('[data-test=script-body]').setValue('net stop spooler && net start spooler')
     await w.find('[data-test=modal-primary]').trigger('click')
     await settle()
-    expect(bodies).toEqual([{ method: 'POST', body: { name: 'Redémarrer le spouleur', description: '', shell: 'cmd', body: 'net stop spooler && net start spooler' } }])
+    expect(bodies).toEqual([{ method: 'POST', body: { name: 'Redémarrer le spouleur', description: '', shell: 'cmd', body: 'net stop spooler && net start spooler', parameters: [] } }])
     expect(w.find('[role=status]').text()).toContain('Redémarrer le spouleur')
   })
 
@@ -66,6 +66,44 @@ describe('ScriptLibrary', () => {
     await w.find('[data-test=modal-primary]').trigger('click')
     await settle()
     expect(fake.calls('DELETE', `/scripts/${S}`)).toHaveLength(1)
+  })
+
+  it('déclare des paramètres, sans valeur par défaut pour un secret, et refuse un nom réservé', async () => {
+    const { fake, bodies } = setup(['manage_scripts'])
+    const w = mountWith(ScriptLibrary, fake)
+    await settle()
+    await w.find('[data-test=new-script]').trigger('click')
+    await w.find('[data-test=script-name]').setValue('Wi-Fi')
+    await w.find('[data-test=script-body]').setValue('netsh wlan connect name=$env:RESEAU')
+    await w.find('[data-test=add-parameter]').trigger('click')
+    await w.find('[data-test=add-parameter]').trigger('click')
+    const names = w.findAll('[data-test=parameter-name]')
+    await names[0]!.setValue('PATH')
+    expect(w.find('[data-test=parameter-problem]').exists()).toBe(true)
+    expect(w.find('[data-test=modal-primary]').attributes('disabled')).toBeDefined()
+    await names[0]!.setValue('RESEAU')
+    await w.findAll('[data-test=parameter-default]')[0]!.setValue('Bureau')
+    await names[1]!.setValue('WIFI_KEY')
+    await w.findAll('[data-test=parameter-default]')[1]!.setValue('ne-doit-pas-partir')
+    await w.findAll('[data-test=parameter-secret]')[1]!.setValue(true)
+    expect(w.findAll('[data-test=parameter-default]')[1]!.attributes('disabled')).toBeDefined()
+    await w.find('[data-test=modal-primary]').trigger('click')
+    await settle()
+    expect(bodies).toEqual([
+      {
+        method: 'POST',
+        body: {
+          name: 'Wi-Fi',
+          description: '',
+          shell: 'powershell',
+          body: 'netsh wlan connect name=$env:RESEAU',
+          parameters: [
+            { name: 'RESEAU', description: '', secret: false, default: 'Bureau' },
+            { name: 'WIFI_KEY', description: '', secret: true },
+          ],
+        },
+      },
+    ])
   })
 
   it('lance un script et masque la gestion sans la capacité dédiée', async () => {

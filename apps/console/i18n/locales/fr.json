@@ -644,9 +644,30 @@
     },
     "errors": {
       "conflict": "Un script porte déjà ce nom.",
-      "invalid": "Le script a été refusé : vérifiez son nom et son contenu.",
+      "invalid": "Le script a été refusé : vérifiez son nom, son contenu et ses paramètres.",
       "forbidden": "Votre rôle ne permet pas de gérer la bibliothèque.",
       "generic": "L'enregistrement n'a pas abouti. Réessayez."
+    },
+    "parameters": {
+      "title": "Paramètres",
+      "help": "Variables d'environnement lues par le script ($NOM en sh/bash, $env:NOM en PowerShell, %NOM% en cmd). Jamais dans la ligne de commande.",
+      "add": "Ajouter un paramètre",
+      "remove": "Retirer le paramètre",
+      "name": "NOM_DU_PARAMETRE",
+      "description": "Description",
+      "default": "Valeur par défaut (vide : obligatoire)",
+      "defaultValue": "Par défaut : {value}",
+      "noSecretDefault": "Pas de valeur par défaut pour un secret",
+      "value": "Valeur",
+      "secret": "Secret",
+      "required": "Obligatoire",
+      "secretHelp": "Une valeur secrète est envoyée à l'appareil puis oubliée : elle n'est ni conservée, ni journalisée, ni réaffichée.",
+      "masked": "secret, non conservé",
+      "problems": {
+        "invalid": "Lettres, chiffres et _ seulement, sans chiffre en tête (64 caractères au plus).",
+        "reserved": "Nom réservé au système ou à l'interpréteur (PATH, LD_…).",
+        "duplicate": "Nom déjà utilisé (la casse ne compte pas)."
+      }
     }
   },
   "events": {
@@ -2084,7 +2105,8 @@
       "debOnRpm": "paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux, Fedora)",
       "rpmOnDeb": "paquet .rpm : distribution de la famille Debian (Debian, Ubuntu)",
       "agentRefused": "refus de l’agent ({code}) : {message}",
-      "machineDeleted": "machine retirée du parc"
+      "machineDeleted": "machine retirée du parc",
+      "parametersUnsupported": "agent trop ancien pour recevoir des paramètres : mettez-le à jour, le script n'a pas été lancé"
     },
     "agentErrors": {
       "Unsupported": "non pris en charge par cet agent",
@@ -2717,7 +2739,8 @@
       "stopSession": "Arrêter la session de l’agent",
       "stoppedToast": "Session de l’agent arrêtée",
       "watchTitle": "Ce que voit et fait l’agent",
-      "watchHint": "Vous rejoignez la même session que l’agent : vous voyez en direct ce qu’il fait. S’il faut un mot de passe, tapez-le vous-même ici : l’agent ne doit jamais le taper."
+      "watchHint": "Vous rejoignez la même session que l’agent : vous voyez en direct ce qu’il fait. S’il faut un mot de passe, tapez-le vous-même ici : l’agent ne doit jamais le taper.",
+      "parameters": "Paramètres"
     },
     "errors": {
       "already_decided": "Cette demande a déjà été tranchée.",

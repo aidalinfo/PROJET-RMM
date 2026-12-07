@@ -438,3 +438,252 @@ async fn l_annulation_est_envoyee_aux_machines_qui_n_ont_pas_fini_et_auditee() {
     let list = app.get("/executions", &viewer).await;
     assert_eq!(list.json()["items"][0]["id"], job.as_str());
 }
+
+/// #97 : paramètres d'un script (variables d'environnement), secrets jamais conservés ni
+/// journalisés, ordre paramétré jamais envoyé à un agent qui ne sait pas les recevoir.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn les_parametres_d_un_script_partent_en_variables_et_les_secrets_ne_sont_jamais_conserves() {
+    use rmm_protocol::handshake::AgentCapability;
+
+    const SECRET: &str = "s3cr3t-wifi-NE-PAS-CONSERVER";
+    let app = app().await;
+    let f = fleet(&app, "PC-RECENT").await;
+    let old = enroll(&app, &f.scope, &f.group, &["PC-ANCIEN".to_owned()])
+        .await
+        .pop()
+        .expect("machine");
+    app.db
+        .set_machine_connected(
+            &f.scope,
+            f.machine.id,
+            "0.9.0",
+            &[AgentCapability::Command, AgentCapability::CommandParameters],
+        )
+        .await
+        .expect("capacités");
+    app.db
+        .set_machine_connected(&f.scope, old.id, "0.1.0", &[AgentCapability::Command])
+        .await
+        .expect("capacités");
+    let token = app.token(&f.org, &random_user(), "technician");
+
+    // Un secret avec une valeur par défaut la conserverait en clair : refusé.
+    app.post(
+        "/scripts",
+        &token,
+        json!({
+            "name": "Wi-Fi refusé",
+            "shell": "bash",
+            "body": "nmcli",
+            "parameters": [{ "name": "WIFI_KEY", "secret": true, "default": "clair" }]
+        }),
+    )
+    .await
+    .expect(StatusCode::BAD_REQUEST);
+    for bad in ["PATH", "LD_PRELOAD", "1X", "A-B"] {
+        app.post(
+            "/scripts",
+            &token,
+            json!({
+                "name": format!("Nom {bad}"),
+                "shell": "bash",
+                "body": "true",
+                "parameters": [{ "name": bad }]
+            }),
+        )
+        .await
+        .expect(StatusCode::BAD_REQUEST);
+    }
+
+    let script = app
+        .post(
+            "/scripts",
+            &token,
+            json!({
+                "name": "Wi-Fi",
+                "shell": "bash",
+                "body": "nmcli dev wifi connect \"$RESEAU\" password \"$WIFI_KEY\"",
+                "parameters": [
+                    { "name": "DRY_RUN", "description": "Simulation", "default": "1" },
+                    { "name": "RESEAU" },
+                    { "name": "WIFI_KEY", "secret": true }
+                ]
+            }),
+        )
+        .await;
+    script.expect(StatusCode::CREATED);
+    let script = script.json();
+    assert_eq!(
+        script["parameters"],
+        json!([
+            { "name": "DRY_RUN", "description": "Simulation", "default": "1", "secret": false },
+            { "name": "RESEAU", "description": "", "secret": false },
+            { "name": "WIFI_KEY", "description": "", "secret": true }
+        ])
+    );
+    let script_id = script["id"].as_str().expect("id").to_owned();
+    let launch = |parameters: Value| {
+        json!({
+            "machine_ids": [f.machine.id, old.id],
+            "context": "system",
+            "script_id": script_id,
+            "timeout_secs": 60,
+            "parameters": parameters
+        })
+    };
+
+    // Inconnu, obligatoire manquant, doublon : refusés, rien envoyé.
+    for bad in [
+        json!([{ "name": "RESEAU", "value": "x" }, { "name": "WIFI_KEY", "value": "k" },
+               { "name": "AUTRE", "value": "1" }]),
+        json!([{ "name": "WIFI_KEY", "value": "k" }]),
+        json!([{ "name": "RESEAU", "value": "a" }, { "name": "RESEAU", "value": "b" },
+               { "name": "WIFI_KEY", "value": "k" }]),
+    ] {
+        app.post("/executions", &token, launch(bad))
+            .await
+            .expect(StatusCode::BAD_REQUEST);
+    }
+    assert_eq!(app.hub.sent_count(), 0);
+
+    let resp = app
+        .post(
+            "/executions",
+            &token,
+            launch(json!([
+                { "name": "RESEAU", "value": "Bureau 2" },
+                { "name": "WIFI_KEY", "value": SECRET }
+            ])),
+        )
+        .await;
+    resp.expect(StatusCode::CREATED);
+    let created = resp.json();
+    assert!(!created.to_string().contains(SECRET), "{created}");
+    assert_eq!(created["dispatched"], json!([f.machine.id]));
+    assert_eq!(created["unsupported"], json!([old.id]));
+    assert_eq!(
+        created["execution"]["parameters"],
+        json!([
+            { "name": "DRY_RUN", "value": "1", "secret": false },
+            { "name": "RESEAU", "value": "Bureau 2", "secret": false },
+            { "name": "WIFI_KEY", "value": null, "secret": true }
+        ])
+    );
+
+    // L'agent récent reçoit les valeurs, secret compris ; l'ancien ne reçoit rien.
+    let sent = app.hub.sent_to(&f.agent());
+    let orders = run_orders(&sent);
+    assert_eq!(orders.len(), 1);
+    let received: Vec<(&str, &str)> = orders[0]
+        .parameters
+        .iter()
+        .map(|p| (p.name.as_str(), p.value.expose()))
+        .collect();
+    assert_eq!(
+        received,
+        [
+            ("DRY_RUN", "1"),
+            ("RESEAU", "Bureau 2"),
+            ("WIFI_KEY", SECRET)
+        ]
+    );
+    assert!(app.hub.sent_to(&old.agent_id).is_empty());
+
+    // Le résultat de l'ancien agent dit pourquoi ; le secret n'est nulle part à la relecture.
+    let job = created["execution"]["id"].as_str().expect("id");
+    let results = app.get(&format!("/executions/{job}/results"), &token).await;
+    results.expect(StatusCode::OK);
+    let results = results.json();
+    let old_result = results["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .find(|r| r["machine_id"] == json!(old.id))
+        .expect("résultat de l'ancien agent")
+        .clone();
+    assert_eq!(old_result["status"], "failed");
+    assert!(
+        old_result["failure_reason"]
+            .as_str()
+            .is_some_and(|r| r.contains("trop ancien")),
+        "{old_result}"
+    );
+    let detail = app.get(&format!("/executions/{job}"), &token).await;
+    detail.expect(StatusCode::OK);
+    assert!(!detail.text().contains(SECRET));
+    let list = app.get("/executions", &token).await;
+    assert!(!list.text().contains(SECRET));
+
+    // Journal d'audit : noms et valeurs non secrètes, jamais la valeur secrète.
+    let entries = app
+        .db
+        .list_audit(&f.scope, rmm_server_core::PageRequest::first(200))
+        .await
+        .expect("audit")
+        .items;
+    let run = entries
+        .iter()
+        .find(|e| e.action == "command.run" && e.target_id.as_deref() == Some(job))
+        .expect("audit command.run");
+    assert_eq!(
+        run.details["parameters"],
+        json!([
+            { "name": "DRY_RUN", "value": "1", "secret": false },
+            { "name": "RESEAU", "value": "Bureau 2", "secret": false },
+            { "name": "WIFI_KEY", "secret": true }
+        ])
+    );
+    assert_eq!(run.details["parameters_unsupported"], json!([old.id]));
+    assert!(!format!("{entries:?}").contains(SECRET));
+
+    // Script en clair : un paramètre est secret si la demande le dit ; nom réservé refusé.
+    app.post(
+        "/executions",
+        &token,
+        json!({
+            "machine_ids": [f.machine.id],
+            "context": "system",
+            "shell": "sh",
+            "script": "echo",
+            "timeout_secs": 10,
+            "parameters": [{ "name": "PATH", "value": "/tmp" }]
+        }),
+    )
+    .await
+    .expect(StatusCode::BAD_REQUEST);
+    let adhoc = app
+        .post(
+            "/executions",
+            &token,
+            json!({
+                "machine_ids": [f.machine.id],
+                "context": "system",
+                "shell": "sh",
+                "script": "echo \"$JETON\"",
+                "timeout_secs": 10,
+                "parameters": [{ "name": "JETON", "value": SECRET, "secret": true }]
+            }),
+        )
+        .await;
+    adhoc.expect(StatusCode::CREATED);
+    assert!(!adhoc.text().contains(SECRET));
+
+    // Sans paramètre, l'ancien agent reçoit l'ordre comme avant.
+    let plain = app
+        .post(
+            "/executions",
+            &token,
+            json!({
+                "machine_ids": [old.id],
+                "context": "system",
+                "shell": "sh",
+                "script": "id",
+                "timeout_secs": 10
+            }),
+        )
+        .await;
+    plain.expect(StatusCode::CREATED);
+    assert_eq!(plain.json()["dispatched"], json!([old.id]));
+    assert_eq!(plain.json()["unsupported"], json!([]));
+}

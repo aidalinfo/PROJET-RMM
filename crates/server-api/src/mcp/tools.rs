@@ -39,6 +39,7 @@ use rmm_server_core::repo::ai_actions::{
     AiActionFilter, AiActionRequest, AiActionTargets, MAX_MACHINES_PER_REQUEST, MAX_REASON_CHARS,
     NewAiActionRequest,
 };
+use rmm_server_core::repo::commands::ParameterInput;
 use rmm_server_core::{
     AuditEvent, Capability, GlobalRole, GroupId, MachineId, OrgRole, OrgScope, Outcome,
 };
@@ -53,7 +54,7 @@ use super::skills::{SkillCatalog, skill_uri};
 use crate::auth::{
     ApiPath, ApiQuery, Ctx, Need, Requirement, audit_denial, member_scope, with_org_features,
 };
-use crate::dto::{CapabilityDto, ExecContextDto, ShellDto, page_request};
+use crate::dto::{CapabilityDto, ExecContextDto, ExecutionParameterDto, ShellDto, page_request};
 use crate::dto_ai_actions::{AiActionDto, AiActionStatusDto, scope_user};
 use crate::error::ApiError;
 use crate::routes::ai_actions::ai_action_dto;
@@ -203,7 +204,8 @@ const TOOLS: &[ToolSpec] = &[
          la personne dans la console : donnez-lui le lien `approval_url` rendu. `machine_ids` (50 au \
          plus) ou `group_id` ; `script_id` (bibliothèque, à préférer) ou `script` + `shell` ; \
          `context` (`system` ou `logged_on_user`) ; `timeout_secs` ; `reason` : pourquoi, et ce qui \
-         est attendu. Exige la portée `rmm:actions`.",
+         est attendu ; `parameters` : valeurs des paramètres déclarés par le script (scripts_list), \
+         jamais secrets. Exige la portée `rmm:actions`.",
         None,
     ),
     tool(
@@ -551,6 +553,18 @@ fn custom_schema(name: &str) -> JsonObject {
                     "description": "Pourquoi, et ce qui est attendu : affiché à la personne qui valide"
                 }),
             );
+            properties.insert(
+                "parameters".to_owned(),
+                json!({
+                    "type": "object",
+                    "additionalProperties": { "type": "string" },
+                    "description": "Paramètres du script, nom → valeur, passés en variables \
+                                    d'environnement. Script de la bibliothèque : ses paramètres \
+                                    déclarés (scripts_list), défaut pris pour un absent. Jamais de \
+                                    valeur secrète : un script à paramètre secret se lance depuis \
+                                    la console."
+                }),
+            );
             required.extend(["context", "timeout_secs", "reason"].map(str::to_owned));
         }
         "action_get" | "action_cancel" => {
@@ -883,6 +897,8 @@ struct ProposeArgs {
     context: ExecContextDto,
     timeout_secs: u32,
     reason: String,
+    #[serde(default)]
+    parameters: std::collections::BTreeMap<String, String>,
 }
 
 /// Arguments de `actions_list`.
@@ -1068,7 +1084,7 @@ async fn call_action(
                     ));
                 }
             };
-            let (shell, script, script_id) = crate::routes::executions::resolve_script(
+            let resolved = crate::routes::executions::resolve_script(
                 state,
                 &scope,
                 args.shell,
@@ -1076,6 +1092,20 @@ async fn call_action(
                 args.script_id,
             )
             .await?;
+            let given = args
+                .parameters
+                .into_iter()
+                .map(|(name, value)| ExecutionParameterDto {
+                    name,
+                    value,
+                    secret: false,
+                })
+                .collect();
+            // Un paramètre secret ressort sans valeur : la proposition est alors refusée.
+            let parameters = crate::routes::executions::resolve_parameters(&resolved, given)?
+                .iter()
+                .map(ParameterInput::stored)
+                .collect();
             let request = state
                 .db()
                 .create_ai_action_request(
@@ -1083,11 +1113,12 @@ async fn call_action(
                     NewAiActionRequest {
                         client_id: caller.claims.client_id.clone(),
                         reason: args.reason,
-                        shell,
+                        shell: resolved.shell,
                         context: args.context.into(),
                         timeout_secs: args.timeout_secs,
-                        script_id,
-                        script_body: script,
+                        script_id: resolved.script_id,
+                        script_body: resolved.body,
+                        parameters,
                         targets: targets_arg,
                     },
                 )

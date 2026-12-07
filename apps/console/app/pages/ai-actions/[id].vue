@@ -448,6 +448,17 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
         <ScriptViewer :script="action.script_body" :sha256="action.script_sha256" />
       </section>
 
+      <!-- Paramètres figés (variables d'environnement du script), jamais secrets. -->
+      <section v-if="action.parameters?.length" class="flex flex-col gap-2.5" data-test="parameters">
+        <span class="rmm-section-title">{{ $t('aiActions.detail.parameters') }}</span>
+        <dl class="m-0 grid grid-cols-[minmax(120px,auto)_1fr] gap-x-4 gap-y-1.5 text-[13px]">
+          <template v-for="p in action.parameters" :key="p.name">
+            <dt class="font-mono font-semibold">{{ p.name }}</dt>
+            <dd class="m-0 font-mono break-all">{{ p.secret ? $t('scripts.parameters.masked') : p.value }}</dd>
+          </template>
+        </dl>
+      </section>
+
       <!-- Décision. -->
       <section class="rmm-card p-5 flex flex-col gap-4" data-test="decision">
         <template v-if="action.status === 'approved'">

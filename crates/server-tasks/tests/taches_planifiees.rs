@@ -5,7 +5,9 @@
 //!   délai d'exécution court depuis l'envoi ; au-delà du rattrapage, elle est close hors ligne ;
 //! - la fenêtre de maintenance de la tâche retient les envois ;
 //! - le groupe est résolu à chaque passage ; un passage remplace les attentes du précédent ;
-//! - fonctionnalité « scripts » coupée ou serveur arrêté au-delà du rattrapage : passage sauté.
+//! - fonctionnalité « scripts » coupée ou serveur arrêté au-delà du rattrapage : passage sauté ;
+//! - paramètres (#97) : défauts non secrets envoyés, secret ou obligatoire refusé, agent trop ancien
+//!   en échec.
 //!
 //! Exécutés l'un après l'autre (`--test-threads=1` dans le job `rust-db`) : un passage parcourt les
 //! tâches de toutes les organisations.
@@ -26,7 +28,7 @@ use rmm_server_core::repo::scheduled_tasks::{
     CATCHUP_EXPIRED_REASON, FireOutcome, NewScheduledTask, SUPERSEDED_REASON, ScheduledTargets,
     ScheduledTask, ScheduledTaskUpdate,
 };
-use rmm_server_core::repo::scripts::{NewScript, Script};
+use rmm_server_core::repo::scripts::{NewScript, ParameterSpec, Script, ScriptUpdate};
 use rmm_server_core::{Database, Error, MachineId, OrgFeatures, PageRequest};
 use rmm_server_tasks::scheduled::tick;
 use rmm_server_tasks::scheduler::COMMAND_RESULT_GRACE_SECS;
@@ -45,6 +47,7 @@ async fn script(db: &Database, fleet: &Fleet) -> Script {
             description: String::new(),
             shell: Shell::PowerShell,
             body: "Get-Date".into(),
+            parameters: Vec::new(),
         },
     )
     .await
@@ -589,4 +592,118 @@ async fn une_saisie_invalide_est_refusee() {
             "{label}"
         );
     }
+}
+
+fn spec(name: &str, default: Option<&str>, secret: bool) -> ParameterSpec {
+    ParameterSpec {
+        name: name.into(),
+        description: String::new(),
+        default: default.map(Into::into),
+        secret,
+    }
+}
+
+/// #97 : un passage planifié porte les valeurs par défaut du script ; un script à paramètre secret
+/// ou obligatoire ne se planifie pas (et un passage dont le script l'est devenu est sauté) ; un
+/// agent qui ne sait pas recevoir de paramètres n'en reçoit pas l'ordre.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn les_parametres_par_defaut_sont_envoyes_et_les_secrets_refuses() {
+    use rmm_protocol::handshake::AgentCapability;
+
+    let db = database().await;
+    let hub = FakeHub::new();
+    let fleet = fleet(&db, &hub, 2).await;
+    db.set_machine_connected(
+        &fleet.scope,
+        fleet.machines[0].id,
+        "0.9.0",
+        &[AgentCapability::Command, AgentCapability::CommandParameters],
+    )
+    .await
+    .expect("capacités");
+    db.set_machine_connected(
+        &fleet.scope,
+        fleet.machines[1].id,
+        "0.1.0",
+        &[AgentCapability::Command],
+    )
+    .await
+    .expect("capacités");
+    let script = script(&db, &fleet).await;
+    let with = |parameters: Vec<ParameterSpec>| ScriptUpdate {
+        parameters: Some(parameters),
+        ..ScriptUpdate::default()
+    };
+
+    // Secret ou obligatoire sans défaut : la planification est refusée.
+    for parameters in [
+        vec![spec("WIFI_KEY", None, true)],
+        vec![spec("CIBLE", None, false)],
+    ] {
+        let bad = db
+            .update_script(&fleet.scope, script.id, with(parameters))
+            .await
+            .expect("script");
+        let refused = db
+            .create_scheduled_task(&fleet.scope, daily(&bad, machines(&fleet, &[0])), CREATED)
+            .await;
+        assert!(matches!(refused, Err(Error::Invalid(_))), "{refused:?}");
+    }
+
+    let script = db
+        .update_script(
+            &fleet.scope,
+            script.id,
+            with(vec![spec("DRY_RUN", Some("1"), false)]),
+        )
+        .await
+        .expect("script");
+    let task = create(&db, &fleet, daily(&script, machines(&fleet, &[0, 1]))).await;
+    let report = tick(&db, hub.as_ref(), OCCURRENCE + time::Duration::seconds(5))
+        .await
+        .expect("passage");
+    assert_eq!(report.unsupported, 1);
+    let jobs = runs(&db, &fleet, &task).await;
+    assert_eq!(jobs.len(), 1);
+    let job = db
+        .get_command_job(&fleet.scope, jobs[0])
+        .await
+        .expect("exécution");
+    assert_eq!(job.parameters.len(), 1);
+    assert_eq!(job.parameters[0].name, "DRY_RUN");
+    assert_eq!(job.parameters[0].value.as_deref(), Some("1"));
+    let order = hub
+        .sent_to(&fleet.agent(0))
+        .into_iter()
+        .find_map(|message| match message {
+            ServerMessage::RunCommand(order) => Some(order),
+            _ => None,
+        })
+        .expect("ordre");
+    assert_eq!(order.parameters.len(), 1);
+    assert_eq!(order.parameters[0].value.expose(), "1");
+    assert!(run_orders(&hub, &fleet, 1).is_empty(), "agent trop ancien");
+    assert_eq!(
+        status(&db, &fleet, job.id, fleet.machines[1].id).await,
+        ResultStatus::Failed
+    );
+
+    // Le script devient secret après la planification : le passage suivant est sauté.
+    db.update_script(
+        &fleet.scope,
+        script.id,
+        with(vec![spec("WIFI_KEY", None, true)]),
+    )
+    .await
+    .expect("script");
+    let report = tick(
+        &db,
+        hub.as_ref(),
+        OCCURRENCE + time::Duration::days(1) + time::Duration::seconds(5),
+    )
+    .await
+    .expect("passage");
+    assert!(report.skipped >= 1);
+    assert_eq!(runs(&db, &fleet, &task).await.len(), 1);
 }

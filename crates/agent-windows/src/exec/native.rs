@@ -5,6 +5,7 @@
 
 use std::fs::File;
 use std::io::Read;
+use std::os::windows::ffi::OsStrExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -42,7 +43,7 @@ use windows::core::{BOOL, Owned, PCWSTR, PWSTR};
 
 use super::{
     CancelFlag, CommandLine, CommandStatus, ExecContext, ExecOutcome, ExecRequest, Interpreter,
-    OutputStream, ProcessEnd, READ_CHUNK, descendants, exit_code, script_file_name,
+    OutputStream, ProcessEnd, READ_CHUNK, descendants, environment, exit_code, script_file_name,
 };
 use crate::wide::{from_wide, to_wide};
 use crate::{SystemError, acl, sddl};
@@ -105,10 +106,25 @@ fn execute(
         .command_line(&system_dir, &script.path.to_string_lossy())
         .map_err(|error| error.to_string())?;
 
+    // Paramètres : environnement du compte qui exécute, complété (sinon celui-ci, inchangé).
+    let environment = (!request.parameters.is_empty()).then(|| {
+        let base = match &user {
+            Some(user) => user.environment.entries(),
+            None => std::env::vars_os()
+                .map(|(name, value)| {
+                    let mut entry = name;
+                    entry.push("=");
+                    entry.push(value);
+                    entry.encode_wide().collect()
+                })
+                .collect(),
+        };
+        environment::merge_block(base, request.parameters)
+    });
     let end = run_process(
         &line,
         user.as_ref(),
-        None,
+        environment.as_deref(),
         start + request.timeout,
         cancel,
         on_output,
@@ -130,7 +146,7 @@ fn execute(
 /// Lance `line` dans un objet de travail et le suit jusqu'à sa fin, au plus tard jusqu'à `deadline`
 /// ou à l'annulation : dans ces deux cas, le processus **et ses descendants** sont terminés. La
 /// sortie est passée à `on_output` au fil de l'eau. `environment` : bloc d'environnement UTF-16
-/// (`CREATE_UNICODE_ENVIRONMENT`) d'un processus `SYSTEM`, à la place de celui du service.
+/// (`CREATE_UNICODE_ENVIRONMENT`), à la place de celui du service ou de l'utilisateur.
 pub(crate) fn run_process(
     line: &CommandLine,
     user: Option<&UserSession>,
@@ -448,7 +464,9 @@ fn spawn(
                     None,
                     true,
                     flags,
-                    Some(user.environment.as_ptr()),
+                    Some(environment.map_or(user.environment.as_ptr(), |block| {
+                        block.as_ptr().cast::<core::ffi::c_void>()
+                    })),
                     PCWSTR::null(),
                     &startup,
                     &mut info,
@@ -720,6 +738,21 @@ impl EnvironmentBlock {
 
     fn as_ptr(&self) -> *const core::ffi::c_void {
         self.0.cast_const()
+    }
+
+    /// Entrées `nom=valeur` du bloc.
+    fn entries(&self) -> Vec<Vec<u16>> {
+        let start = self.0.cast::<u16>().cast_const();
+        let mut len = 0usize;
+        // SAFETY : bloc rendu par CreateEnvironmentBlock, vivant tant que `self` : une suite de
+        // chaînes UTF-16 terminées par un zéro, close par une chaîne vide (deux zéros de suite).
+        // On ne lit que jusqu'à ces deux zéros.
+        unsafe {
+            while !(*start.add(len) == 0 && (len == 0 || *start.add(len - 1) == 0)) {
+                len += 1;
+            }
+            environment::split_block(std::slice::from_raw_parts(start, len + 1))
+        }
     }
 }
 
