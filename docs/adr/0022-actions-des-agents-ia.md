@@ -224,7 +224,9 @@ modèle d'une prise en main par un technicien.
   consigné dans `NOTICE`), ou tuiles JPEG décodées en Rust pur (`image`, `zune-jpeg`) et posées dans
   l'image. Rien avant la première image clé ; une erreur de décodage redemande une image clé. Capture
   réduite à 1 568 px de grand côté (ratio gardé), encodée en PNG, empreinte SHA-256. Image bornée à
-  80 millions de pixels. Le décodage tourne sur un fil bloquant (`spawn_blocking`).
+  80 millions de pixels. Chaque tuile JPEG est vérifiée sur son en-tête **avant** décodage (dimensions
+  égales au rectangle annoncé), puis décodée avec des `Limits` de `image` bornées à ces dimensions
+  (#54). Le décodage tourne sur un fil bloquant (`spawn_blocking`).
 - Placé dans `rmm-server-relay` (module `ai_viewer`) plutôt que dans un crate à part : seul le serveur
   en dépend, et le spectateur interne a besoin des internes du relais.
 - Construction : `openh264-sys2` compile du C++ ; l'image `build/server/Dockerfile` installe `g++` (et

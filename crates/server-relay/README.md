@@ -43,9 +43,10 @@ rejoué, expiré, d'une autre session ou d'un autre rôle est refusé (fermeture
   compris) ; un spectateur qui ferme simplement son WebSocket s'en va seul.
 - Une session sans agent après 30 s, ou sans aucun spectateur pendant 60 s, est fermée.
 - Journal d'audit : `terminal.open` (qui, machine, shell, contexte, taille, IP), `terminal.join`
-  (chaque spectateur), `relay.denied` (jeton refusé), `terminal.close` (durée `duration_ms`,
-  `opened_at`, `closed_at`, motif, nombre de spectateurs, `recording_id` si la session est
-  enregistrée).
+  (chaque spectateur, en échec fermé : journal indisponible, la jambe est refusée),
+  `terminal.leave` (chaque départ, avec sa durée `duration_ms`), `relay.denied` (jeton refusé),
+  `terminal.close` (durée `duration_ms`, `opened_at`, `closed_at`, motif, nombre de spectateurs,
+  `recording_id` et `recording_truncated` si la session est enregistrée).
 
 ## Enregistrement du contenu (ADR 0024)
 
@@ -53,7 +54,10 @@ Si le réglage de l'organisation est actif (activé par défaut), le relais enre
 saisie avec son auteur, les redimensionnements et la fin du processus (`recording.rs`). La jambe ne
 fait qu'un `try_send` dans une file bornée ; une tâche par session écrit des lots (2 s ou 64 Kio) dans
 `rmm.terminal_recording_chunks`. File pleine, base en échec : l'enregistrement est marqué tronqué et
-`terminal.recording.degraded` journalisé, la session continue. Plafond : 20 Mio de sortie par session.
+`terminal.recording.degraded` journalisé, la session continue. Plafonds par session : 20 Mio de
+sortie (au-delà, la sortie n'est plus enregistrée, `reason: output_limit` journalisé) et 4 Mio de
+saisies encodées (la saisie qui le dépasserait n'est pas transmise, la session est fermée,
+`reason: input_limit` journalisé). La relecture sert les lots un à un.
 La réponse d'ouverture et chaque accès spectateur portent `recorded` (bandeau de la console).
 
 ## Usage côté navigateur (console)
@@ -135,7 +139,7 @@ Trames (`rmm_protocol::desktop`) :
 À l'arrivée d'un spectateur, le relais envoie `request_keyframe` à l'agent et ne sert ce spectateur
 qu'à partir de la première image clé. Un spectateur de bureau en retard n'est pas déconnecté : il
 saute les images en retard, redemande une image clé et repart d'elle. Audit : `desktop.open`,
-`desktop.join`, `desktop.close` (durée).
+`desktop.join` (en échec fermé), `desktop.leave` (durée de présence), `desktop.close` (durée).
 
 Bureau affiché (`desktop_changed`) : l'agent ne l'annonce qu'au **changement** de bureau Windows
 (bureau sécurisé de l'UAC, de l'écran de verrouillage, de Ctrl+Alt+Suppr). Le relais garde la

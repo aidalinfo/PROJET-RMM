@@ -36,6 +36,8 @@ pub mod close_code {
     pub const PROTOCOL: u16 = 1002;
     pub const POLICY: u16 = 1008;
     pub const TOO_BIG: u16 = 1009;
+    /// Erreur du serveur (journal d'audit indisponible…).
+    pub const INTERNAL: u16 = 1011;
 }
 
 /// Taille maximale d'un `RelayHello`.

@@ -13,7 +13,12 @@
 //!   ([`RecordingLimits`]). Base en échec : le lot est perdu, l'enregistrement marqué tronqué, la
 //!   session continue ;
 //! - plafond de sortie par session (20 Mio par défaut) : au-delà, la sortie n'est plus enregistrée
-//!   (marquée tronquée), les entrées continuent de l'être.
+//!   (repère `output_limit`, marquée tronquée), les entrées continuent de l'être, et
+//!   `terminal.recording.degraded` (`reason: output_limit`) est journalisé (#55) ;
+//! - plafond des saisies par session (4 Mio encodés par défaut, compté sur le chemin chaud) : la
+//!   saisie qui le dépasserait n'est ni enregistrée ni transmise à l'agent, la session est fermée
+//!   (personne ne tape sans trace), avec le repère `input_limit` et
+//!   `terminal.recording.degraded` (`reason: input_limit`) (#51).
 //!
 //! # Format d'un lot
 //!
@@ -28,14 +33,14 @@
 //! | `i`  | `[t, "i", "<base64>", "<utilisateur>"]` | entrée tapée par un spectateur |
 //! | `r`  | `[t, "r", "<colonnes>x<lignes>"]` | redimensionnement demandé par un spectateur |
 //! | `x`  | `[t, "x", <code de sortie ou null>]` | fin du processus du terminal |
-//! | `m`  | `[t, "m", "<motif>"]` | repère : `output_limit` (plafond atteint), `dropped` (contenu perdu) |
+//! | `m`  | `[t, "m", "<motif>"]` | repère : `output_limit`, `input_limit` (plafond atteint), `dropped` (contenu perdu) |
 //!
-//! La lecture (`GET /terminal-recordings/{id}/events`) concatène les lots dans l'ordre, derrière
-//! une ligne d'en-tête.
+//! La lecture (`GET /terminal-recordings/{id}/events`) sert les lots dans l'ordre, un à la fois,
+//! derrière une ligne d'en-tête.
 
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use base64::Engine;
@@ -154,6 +159,13 @@ pub(crate) struct Recorder {
     degraded: Arc<AtomicBool>,
     /// De quoi journaliser la dégradation ; présent une fois la tâche lancée.
     alarm: Mutex<Option<Alarm>>,
+    /// Saisies admises, en taille encodée estimée ([`input_cost`]) : compté sur le chemin chaud.
+    input_bytes: AtomicU64,
+    max_input_bytes: u64,
+    /// Plafond des saisies atteint : lu par la tâche d'écriture (repère, audit).
+    input_capped: Arc<AtomicBool>,
+    /// L'enregistrement est tronqué : tenu à jour par la tâche d'écriture.
+    truncated: Arc<AtomicBool>,
 }
 
 /// Journalisation de `terminal.recording.degraded`.
@@ -209,7 +221,42 @@ impl Recorder {
             done: Mutex::new(None),
             degraded: Arc::new(AtomicBool::new(false)),
             alarm: Mutex::new(None),
+            input_bytes: AtomicU64::new(0),
+            max_input_bytes: limits.max_input_bytes,
+            input_capped: Arc::new(AtomicBool::new(false)),
+            truncated: Arc::new(AtomicBool::new(false)),
         }
+    }
+
+    /// Chemin chaud d'une trame d'un spectateur (saisie, redimensionnement) : rend `false`, sans
+    /// rien mettre en file, si elle ferait dépasser le plafond des saisies de la session. La jambe
+    /// ne la transmet alors pas à l'agent et ferme la session : aucune saisie sans trace (#51).
+    pub(crate) fn capture_input(&self, user: &Arc<str>, frame: &Bytes) -> bool {
+        if self.stop.is_cancelled() {
+            return true;
+        }
+        if self.input_capped.load(Ordering::Acquire) {
+            return false;
+        }
+        let cost = input_cost(frame.len(), user.len());
+        let admitted = self
+            .input_bytes
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+                used.checked_add(cost)
+                    .filter(|total| *total <= self.max_input_bytes)
+            })
+            .is_ok();
+        if !admitted {
+            self.input_capped.store(true, Ordering::Release);
+            return false;
+        }
+        self.capture(Source::Viewer(Arc::clone(user)), frame);
+        true
+    }
+
+    /// L'enregistrement est-il tronqué ? Exact une fois [`Recorder::finish`] revenu dans le délai.
+    pub(crate) fn truncated(&self) -> bool {
+        self.truncated.load(Ordering::Acquire)
     }
 
     /// Chemin chaud : met la trame en file sans jamais attendre. File pleine (en trames ou en
@@ -283,6 +330,11 @@ impl Recorder {
             seq: 0,
             progress: RecordingProgress::default(),
             output_capped: false,
+            output_audited: false,
+            input_capped: Arc::clone(&self.input_capped),
+            input_marked: false,
+            input_audited: false,
+            truncated: Arc::clone(&self.truncated),
             dropped_marked: false,
             created: false,
         };
@@ -328,6 +380,15 @@ struct Writer {
     seq: u32,
     progress: RecordingProgress,
     output_capped: bool,
+    /// `output_limit` journalisé (indépendant du verrou `degraded` : une autre dégradation ne le
+    /// masque pas).
+    output_audited: bool,
+    /// Partagé avec le chemin chaud : plafond des saisies atteint.
+    input_capped: Arc<AtomicBool>,
+    input_marked: bool,
+    input_audited: bool,
+    /// Partagé avec la session : l'enregistrement est tronqué.
+    truncated: Arc<AtomicBool>,
     dropped_marked: bool,
     /// L'enregistrement existe en base.
     created: bool,
@@ -380,6 +441,8 @@ impl Writer {
             self.take(captured);
         }
         self.flush().await;
+        self.truncated
+            .store(self.progress.truncated, Ordering::Release);
         if self.created
             && let Err(error) = self
                 .context
@@ -400,6 +463,7 @@ impl Writer {
         self.queued_bytes
             .fetch_sub(captured.frame.len(), Ordering::AcqRel);
         self.mark_dropped();
+        self.mark_input_capped();
         let Captured {
             at_ms,
             source,
@@ -454,6 +518,16 @@ impl Writer {
         }
     }
 
+    /// Repère `input_limit` une fois le plafond des saisies atteint (la session se ferme).
+    fn mark_input_capped(&mut self) {
+        if !self.input_marked && self.input_capped.load(Ordering::Acquire) {
+            self.input_marked = true;
+            self.progress.truncated = true;
+            let at = self.now_ms();
+            self.push(&json!([at, "m", "input_limit"]));
+        }
+    }
+
     /// Repère `dropped` à la première perte de contenu (file pleine).
     fn mark_dropped(&mut self) {
         if !self.dropped_marked && self.dropped.load(Ordering::Acquire) {
@@ -475,9 +549,22 @@ impl Writer {
     /// fois) ; un échec de la base aussi, et le lot est abandonné.
     async fn flush(&mut self) {
         self.mark_dropped();
+        self.mark_input_capped();
         if self.dropped_marked {
             self.degrade("queue_full").await;
         }
+        // Plafonds atteints : toute perte de contenu laisse une trace dans le journal d'audit,
+        // une fois par plafond, même après une autre dégradation (#55, #51).
+        if self.output_capped && !self.output_audited {
+            self.output_audited = true;
+            self.alarm.raise("output_limit").await;
+        }
+        if self.input_marked && !self.input_audited {
+            self.input_audited = true;
+            self.alarm.raise("input_limit").await;
+        }
+        self.truncated
+            .store(self.progress.truncated, Ordering::Release);
         if self.buffer.is_empty() || !self.created {
             self.buffer.clear();
             return;
@@ -514,6 +601,20 @@ impl Writer {
 
 const FRAME_DATA: u8 = 0;
 const FRAME_CONTROL: u8 = 1;
+
+/// Taille encodée estimée d'une saisie enregistrée, comptée contre le plafond des saisies : base64
+/// de la trame, plus l'enveloppe de la ligne (temps, code, auteur). Majore la ligne réelle, de sorte
+/// que le plafond borne ce qui est écrit en base.
+pub(crate) fn input_cost(frame_len: usize, user_len: usize) -> u64 {
+    let base64 = frame_len.div_ceil(3).saturating_mul(4);
+    let total = base64
+        .saturating_add(user_len)
+        .saturating_add(INPUT_LINE_OVERHEAD);
+    u64::try_from(total).unwrap_or(u64::MAX)
+}
+
+/// `[<t sur 20 chiffres au plus>,"i","…","…"]\n` : crochets, virgules, guillemets, code, temps.
+const INPUT_LINE_OVERHEAD: usize = 40;
 
 fn len64(bytes: &[u8]) -> u64 {
     u64::try_from(bytes.len()).unwrap_or(u64::MAX)

@@ -10,11 +10,13 @@
 //! Un enregistrement d'une autre organisation est introuvable (404), jamais interdit (C3).
 
 use axum::Json;
+use axum::body::{Body, Bytes};
 use axum::http::HeaderValue;
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use axum::response::{IntoResponse, Response};
-use rmm_server_core::AuditEvent;
+use futures_util::StreamExt;
 use rmm_server_core::repo::terminal_recordings::{TerminalRecording, TerminalRecordingFilter};
+use rmm_server_core::{AuditEvent, Database, OrgScope};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -166,19 +168,43 @@ pub(crate) async fn terminal_recording_events(
                 })),
         )
         .await?;
-    let chunks = state.db().terminal_recording_chunks(&ctx.scope, id).await?;
-    let mut body = header_line(&recording)?;
-    for chunk in chunks {
-        body.extend_from_slice(&chunk);
-    }
+    // Servi en flux, un lot à la fois : la relecture ne tient jamais l'enregistrement entier en
+    // mémoire (#51). Le délai de requête de 60 s ne couvre que la préparation de la réponse, pas
+    // l'envoi du corps ; la taille d'un enregistrement est bornée par le relais (ADR 0024).
+    let header = header_line(&recording)?;
+    let chunks = chunk_stream(state.db().clone(), ctx.scope.clone(), id);
+    let body = futures_util::stream::iter([Ok(Bytes::from(header))]).chain(chunks);
     Ok((
         [
             (CONTENT_TYPE, HeaderValue::from_static(EVENTS_CONTENT_TYPE)),
             (CACHE_CONTROL, HeaderValue::from_static("no-store")),
         ],
-        body,
+        Body::from_stream(body),
     )
         .into_response())
+}
+
+/// Lots de l'enregistrement `id`, lus un à un dans l'ordre. Une erreur de base en cours de route
+/// interrompt le corps (le client voit une réponse incomplète) et reste dans le journal du serveur.
+fn chunk_stream(
+    db: Database,
+    scope: OrgScope,
+    id: Uuid,
+) -> impl futures_util::Stream<Item = std::io::Result<Bytes>> {
+    futures_util::stream::try_unfold(None, move |after: Option<u32>| {
+        let db = db.clone();
+        let scope = scope.clone();
+        async move {
+            match db.next_terminal_recording_chunk(&scope, id, after).await {
+                Ok(Some((seq, data))) => Ok(Some((Bytes::from(data), Some(seq)))),
+                Ok(None) => Ok(None),
+                Err(error) => {
+                    tracing::error!(recording_id = %id, %error, "lot de l'enregistrement non lu");
+                    Err(std::io::Error::other("lot de l'enregistrement non lu"))
+                }
+            }
+        }
+    })
 }
 
 /// Première ligne du flux : de quoi rejouer (taille initiale, unité de temps, encodage).

@@ -4,7 +4,7 @@
 // Format (lignes JSON, une par ligne) : un en-tête `{format:"rmm-terminal-recording",version:1,time_unit:"ms",
 // data_encoding:"base64",width,height,opened_at,…}`, puis des événements `[t_ms, code, …]` :
 // `o` sortie (base64), `i` saisie (base64 + utilisateur), `r` redimensionnement (`COLSxROWS`), `x` fin du
-// processus (code ou null), `m` repère de troncature (`output_limit`, `dropped`).
+// processus (code ou null), `m` repère de troncature (`output_limit`, `input_limit`, `dropped`).
 
 export interface RecordingHeader {
   format: string

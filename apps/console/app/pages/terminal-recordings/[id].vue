@@ -190,6 +190,7 @@ const exit = computed(() => events.value.find((e): e is Extract<RecordingEvent, 
 function markerText(m: Extract<RecordingEvent, { kind: 'm' }>): string {
   const time = formatClock(m.t)
   if (m.marker === 'output_limit') return t('terminalRecordings.replay.markers.output_limit', { time })
+  if (m.marker === 'input_limit') return t('terminalRecordings.replay.markers.input_limit', { time })
   if (m.marker === 'dropped') return t('terminalRecordings.replay.markers.dropped', { time })
   return t('terminalRecordings.replay.markers.other', { time, marker: m.marker })
 }

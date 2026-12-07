@@ -1337,6 +1337,7 @@
       "terminal": {
         "open": "Terminal opened",
         "join": "Technician joined the terminal",
+        "leave": "Technician left the terminal",
         "close": "Terminal closed",
         "recording": {
           "read": "Terminal recording viewed",
@@ -2826,6 +2827,7 @@
       "truncated": "Incomplete recording: part of the content is missing (size cap reached, or server overloaded during the session).",
       "markers": {
         "output_limit": "{time}: size cap reached, output is no longer recorded (keystrokes still are).",
+        "input_limit": "{time}: keystroke cap reached, the session was closed.",
         "dropped": "{time}: part of the content was lost (server overloaded).",
         "other": "{time}: marker {marker}."
       },

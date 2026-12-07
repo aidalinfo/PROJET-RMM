@@ -34,6 +34,21 @@ async fn sqlx_pool() -> sqlx::PgPool {
     sqlx::PgPool::connect(&url).await.expect("connexion")
 }
 
+/// Tous les lots d'un enregistrement, lus un à un comme la relecture de l'API.
+async fn all_chunks(db: &Database, scope: &OrgScope, id: Uuid) -> Vec<Vec<u8>> {
+    let mut chunks = Vec::new();
+    let mut after = None;
+    while let Some((seq, data)) = db
+        .next_terminal_recording_chunk(scope, id, after)
+        .await
+        .expect("lot suivant")
+    {
+        chunks.push(data);
+        after = Some(seq);
+    }
+    chunks
+}
+
 async fn audit_actions(db: &Database, org: &OrgId) -> Vec<(String, serde_json::Value)> {
     db.list_audit(
         &OrgScope::system_for(org.clone(), "test"),
@@ -120,11 +135,27 @@ async fn un_enregistrement_s_ecrit_par_lots_se_clot_et_se_relit_dans_l_ordre() {
         .await
         .expect("lot 0");
     assert_eq!(
-        db.terminal_recording_chunks(&scope, new.id)
-            .await
-            .expect("lots"),
+        all_chunks(&db, &scope, new.id).await,
         vec![b"un\n".to_vec(), b"deux\n".to_vec()]
     );
+    // Lecture lot par lot : après le dernier, plus rien ; après le premier, le second seul.
+    assert_eq!(
+        db.next_terminal_recording_chunk(&scope, new.id, Some(0))
+            .await
+            .expect("lot après 0"),
+        Some((1, b"deux\n".to_vec()))
+    );
+    assert_eq!(
+        db.next_terminal_recording_chunk(&scope, new.id, Some(1))
+            .await
+            .expect("après le dernier"),
+        None
+    );
+    assert!(matches!(
+        db.next_terminal_recording_chunk(&scope, Uuid::new_v4(), None)
+            .await,
+        Err(rmm_server_core::Error::NotFound)
+    ));
     // Un même numéro de lot ne s'écrit pas deux fois.
     assert!(
         db.append_terminal_recording_chunk(&technician, new.id, 1, b"bis\n", progress(9, 2))
@@ -320,11 +351,5 @@ async fn la_purge_supprime_les_enregistrements_hors_retention_et_leurs_lots() {
     .await
     .expect("comptage");
     assert_eq!(orphan_chunks, 0, "les lots partent avec l'enregistrement");
-    assert_eq!(
-        db.terminal_recording_chunks(&scope, kept.id)
-            .await
-            .expect("conservé")
-            .len(),
-        1
-    );
+    assert_eq!(all_chunks(&db, &scope, kept.id).await.len(), 1);
 }

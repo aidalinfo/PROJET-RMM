@@ -23,6 +23,8 @@ const STEP: Duration = Duration::from_secs(5);
 #[derive(Default)]
 struct MemoryAudit {
     events: Mutex<Vec<(OrgId, String, AuditEvent)>>,
+    /// Actions dont l'écriture échoue (journal indisponible).
+    failing: Mutex<HashSet<String>>,
 }
 
 impl MemoryAudit {
@@ -48,6 +50,13 @@ impl AuditSink for MemoryAudit {
         scope: &'a OrgScope,
         event: AuditEvent,
     ) -> Pin<Box<dyn Future<Output = rmm_server_core::Result<()>> + Send + 'a>> {
+        if lock(&self.failing).contains(event.action) {
+            return Box::pin(async {
+                Err(rmm_server_core::Error::Invalid(
+                    "journal indisponible".into(),
+                ))
+            });
+        }
         let actor = format!("{:?}", scope.actor());
         lock(&self.events).push((scope.org_id().clone(), actor, event));
         Box::pin(async { Ok(()) })
@@ -541,9 +550,17 @@ async fn une_session_relaie_dans_les_deux_sens_puis_se_termine_proprement() {
     agent.ends().await;
     viewer.ends().await;
 
+    // Le départ du spectateur et la fin de session se croisent : l'ordre entre eux n'est pas fixé.
+    let mut actions = fx.audit.actions();
+    actions.sort();
     assert_eq!(
-        fx.audit.actions(),
-        ["terminal.open", "terminal.join", "terminal.close"]
+        actions,
+        [
+            "terminal.close",
+            "terminal.join",
+            "terminal.leave",
+            "terminal.open"
+        ]
     );
     let (org, actor, close) = fx.audit.find("terminal.close").remove(0);
     assert_eq!(org.as_str(), "org_a");
@@ -2842,6 +2859,178 @@ async fn au_dela_du_plafond_la_sortie_n_est_plus_enregistree_mais_les_saisies_si
     assert_eq!(closed.bytes_out, 10);
     assert_eq!(closed.bytes_in, 3);
     assert!(closed.truncated);
+    // #55 : le plafond atteint laisse une trace dans le journal d'audit, et la fin le dit.
+    let degraded = fx.audit.find("terminal.recording.degraded");
+    assert_eq!(degraded.len(), 1, "{degraded:?}");
+    assert_eq!(degraded[0].2.details["reason"], "output_limit");
+    assert_eq!(degraded[0].2.outcome, Outcome::Failure);
+    let close = fx.audit.find("terminal.close").remove(0).2;
+    assert_eq!(close.details["recording_truncated"], true);
+}
+
+/// #55 : une première dégradation (base en échec) ne masque pas le plafond de sortie atteint
+/// ensuite.
+#[tokio::test]
+async fn le_plafond_de_sortie_est_journalise_meme_apres_une_autre_degradation() {
+    let recordings = Arc::new(MemoryRecordings::default());
+    recordings
+        .fail_appends
+        .store(true, std::sync::atomic::Ordering::Release);
+    let fx = fixture_recording(
+        recording_config(RecordingLimits {
+            flush_bytes: 1,
+            max_output_bytes: 10,
+            ..RecordingLimits::default()
+        }),
+        recordings,
+    );
+    let (id, agent, mut viewer) = fx.connected().await;
+    agent.send(RelayFrame::Data(b"12345".to_vec()));
+    viewer.frame().await;
+    let waited = tokio::time::timeout(STEP, async {
+        while fx.audit.find("terminal.recording.degraded").is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(waited.is_ok(), "base en échec journalisée");
+    agent.send(RelayFrame::Data(b"abcdefghij".to_vec()));
+    viewer.frame().await;
+    end_session(&fx, id, agent, viewer).await;
+
+    let mut reasons: Vec<String> = fx
+        .audit
+        .find("terminal.recording.degraded")
+        .iter()
+        .map(|(_, _, event)| event.details["reason"].as_str().expect("motif").to_owned())
+        .collect();
+    reasons.sort();
+    assert_eq!(reasons, ["database_error", "output_limit"]);
+}
+
+/// #51 : les saisies enregistrées ont un plafond. Celle qui le dépasserait n'atteint pas l'agent,
+/// la session est fermée, l'enregistrement porte le repère `input_limit` et la perte est auditée.
+#[tokio::test]
+async fn au_plafond_des_saisies_la_session_est_fermee_et_rien_ne_passe_sans_trace() {
+    // Deux saisies d'un octet tiennent, pas une troisième.
+    let one = crate::recording::input_cost(2, "usr_a".len());
+    let fx = fixture_with(recording_config(RecordingLimits {
+        max_input_bytes: 2 * one + one / 2,
+        ..RecordingLimits::default()
+    }));
+    let (id, mut agent, mut viewer) = fx.connected().await;
+    viewer.send(RelayFrame::Data(b"a".to_vec()));
+    assert_eq!(data(agent.frame().await), b"a");
+    viewer.send(RelayFrame::Data(b"b".to_vec()));
+    assert_eq!(data(agent.frame().await), b"b");
+    viewer.send(RelayFrame::Data(b"c".to_vec()));
+    // L'agent ne reçoit pas `c` : seulement la fin de la session.
+    match agent.frame().await {
+        RelayFrame::Close(_) => {}
+        other => panic!("fin de session attendue, reçu {other:?}"),
+    }
+    loop {
+        if let RelayFrame::Close(reason) = viewer.frame().await {
+            assert!(reason.contains("plafond des saisies"), "{reason}");
+            break;
+        }
+    }
+    fx.gone(id).await;
+    viewer.ends().await;
+
+    let events = fx.recordings.events(id);
+    assert_eq!(kinds(&events), ["i", "i", "m"], "{events:?}");
+    assert_eq!(events[2][2], "input_limit");
+    let closed = fx.recordings.closed(id).expect("clos");
+    assert_eq!(closed.bytes_in, 2);
+    assert!(closed.truncated);
+    let degraded = fx.audit.find("terminal.recording.degraded");
+    assert_eq!(degraded.len(), 1, "{degraded:?}");
+    assert_eq!(degraded[0].2.details["reason"], "input_limit");
+    let close = fx.audit.find("terminal.close").remove(0).2;
+    assert!(
+        close.details["reason"]
+            .as_str()
+            .is_some_and(|r| r.contains("plafond des saisies"))
+    );
+    assert_eq!(close.details["recording_truncated"], true);
+}
+
+/// #51 : plafond par défaut, débit soutenu d'un spectateur : ce qui est enregistré reste sous le
+/// plafond, quelle que soit la quantité envoyée.
+#[tokio::test(flavor = "multi_thread")]
+async fn un_spectateur_ne_depasse_jamais_le_plafond_des_saisies() {
+    let fx = fixture_with(recording_config(RecordingLimits {
+        max_input_bytes: 64 * 1024,
+        ..RecordingLimits::default()
+    }));
+    let (id, _agent, viewer) = fx.connected().await;
+    // 256 Kio envoyés en trames de 4 Kio : quatre fois le plafond.
+    for _ in 0..64 {
+        if viewer
+            .tx
+            .send(Incoming::Binary(Bytes::from(
+                RelayFrame::Data(vec![b'x'; 4096]).encode(),
+            )))
+            .is_err()
+        {
+            break;
+        }
+    }
+    fx.gone(id).await;
+    viewer.ends().await;
+    let closed = fx.recordings.closed(id).expect("clos");
+    assert!(closed.truncated);
+    assert!(closed.bytes_in > 0);
+    assert!(closed.bytes_in <= 64 * 1024, "{}", closed.bytes_in);
+    let written: usize = fx
+        .recordings
+        .chunks_of(id)
+        .iter()
+        .map(|(_, data, _)| data.len())
+        .sum();
+    assert!(written <= 64 * 1024 + 1024, "{written} octets écrits");
+}
+
+/// #28 : l'arrivée d'un spectateur est en échec fermé (journal indisponible : jambe refusée, rien
+/// ne lui est servi) ; son départ est journalisé à son nom avec sa durée.
+#[tokio::test]
+async fn arrivee_refusee_sans_trace_et_depart_journalise_avec_sa_duree() {
+    let fx = fixture();
+    let (id, _agent, first) = fx.connected().await;
+
+    // Journal indisponible pour les arrivées : le second spectateur est refusé.
+    lock(&fx.audit.failing).insert("terminal.join".to_owned());
+    let grant = fx.relay.grant_viewer(&fx.scope, id).expect("second jeton");
+    let other = technician(fx.scope.org_id(), "usr_b");
+    let mut second = fx.viewer_leg(&other, id);
+    second.hello(id, LegRole::Viewer, grant.token.expose());
+    let (code, _) = second.closed().await;
+    assert_eq!(code, close_code::INTERNAL);
+    second.ends().await;
+    fx.wait(id, |s| s.viewers == 1).await;
+    lock(&fx.audit.failing).clear();
+
+    // Départ du premier : `terminal.leave` à son nom, avec sa durée.
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    first.tx.send(Incoming::Close).expect("jambe");
+    first.ends().await;
+    let leaves = fx.audit.find("terminal.leave");
+    assert_eq!(
+        leaves.len(),
+        1,
+        "seul le spectateur admis part : {leaves:?}"
+    );
+    let (org, actor, leave) = &leaves[0];
+    assert_eq!(org.as_str(), "org_a");
+    assert!(actor.contains("usr_a"), "{actor}");
+    assert_eq!(
+        leave.target_id.as_deref(),
+        Some(fx.machine.to_string().as_str())
+    );
+    assert_eq!(leave.details["session_id"], id.0.to_string());
+    assert!(leave.details["duration_ms"].as_u64().expect("durée") >= 30);
+    assert_eq!(fx.audit.find("terminal.join").len(), 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]

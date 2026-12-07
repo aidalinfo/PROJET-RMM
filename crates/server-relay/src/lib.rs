@@ -35,8 +35,9 @@
 //! spectateur ordinaire reliée en mémoire, reconstitue l'image (H.264 décodé par OpenH264, tuiles
 //! JPEG) pour les captures et envoie les entrées traduites de l'agent IA.
 //!
-//! Audit (S8) : ouverture (`terminal.open`), arrivée de chaque spectateur (`terminal.join`), refus,
-//! et fin (`terminal.close`, avec la durée et l'enregistrement).
+//! Audit (S8) : ouverture (`terminal.open`), arrivée de chaque spectateur (`terminal.join`, en
+//! échec fermé : sans trace, la jambe est refusée), départ de chaque spectateur (`terminal.leave`,
+//! avec sa durée), refus, et fin (`terminal.close`, avec la durée et l'enregistrement).
 //!
 //! Enregistrement (ADR 0024) : le contenu de chaque session terminal (sortie, entrées et leurs
 //! auteurs, redimensionnements) est enregistré par lots ([`recording`]) si le réglage de
@@ -408,6 +409,7 @@ impl Session {
 struct AuditActions {
     open: &'static str,
     join: &'static str,
+    leave: &'static str,
     close: &'static str,
 }
 
@@ -416,16 +418,19 @@ fn audit_actions(kind: ChannelKind) -> AuditActions {
         ChannelKind::Terminal => AuditActions {
             open: "terminal.open",
             join: "terminal.join",
+            leave: "terminal.leave",
             close: "terminal.close",
         },
         ChannelKind::Desktop => AuditActions {
             open: "desktop.open",
             join: "desktop.join",
+            leave: "desktop.leave",
             close: "desktop.close",
         },
         ChannelKind::Files => AuditActions {
             open: "files.open",
             join: "files.join",
+            leave: "files.leave",
             close: "files.close",
         },
     }
@@ -951,12 +956,12 @@ impl Relay {
         };
         let duration = session.started.elapsed();
         // Enregistrement : dernier lot écrit et enregistrement clos avant la trace de fin.
-        let recording_id = match &session.recording {
+        let recording = match &session.recording {
             Some(recorder) if recorder.is_running() => {
                 recorder
                     .finish(self.inner.config.recording.close_timeout)
                     .await;
-                Some(session.id)
+                Some((session.id, recorder.truncated()))
             }
             _ => None,
         };
@@ -970,8 +975,11 @@ impl Relay {
             "viewers_total": viewers_total,
             "reason": reason,
         });
-        if let Some(recording_id) = recording_id {
+        if let Some((recording_id, truncated)) = recording {
             details["recording_id"] = json!(recording_id);
+            // Enregistrement incomplet (plafond, file saturée, base en échec) : dit dans la trace
+            // de fin, pas seulement à qui ouvre la console (#55).
+            details["recording_truncated"] = json!(truncated);
         }
         let event = match &session.transfer {
             // Un transfert = un événement : chemin, taille, empreinte, statut, durée.
@@ -1258,7 +1266,20 @@ impl Relay {
         let join = AuditEvent::new(audit_actions(session.kind).join)
             .target("machine", session.machine)
             .details(json!({ "session_id": session.id, "machine_id": session.machine }));
-        self.audit_logged(&scope, join).await;
+        // Échec fermé, comme l'ouverture : pas de spectateur sans trace à son nom (#28).
+        if let Err(error) = self.audit(&scope, join).await {
+            tracing::error!(session_id = %session.id, ?error, "arrivée du spectateur non journalisée : jambe refusée");
+            metrics::RELAY_LEGS_REFUSED.inc(&["viewer"]);
+            session.detach_viewer();
+            leg::close(
+                &mut socket,
+                close_code::INTERNAL,
+                "journal d'audit indisponible",
+            )
+            .await;
+            return;
+        }
+        let joined = Instant::now();
         tracing::info!(session_id = %session.id, "spectateur joint");
 
         if let Some(reason) = agent_ended {
@@ -1271,9 +1292,8 @@ impl Relay {
                 }
             }
             leg::end(&mut socket, close_code::NORMAL, &reason).await;
-            session.detach_viewer();
+            self.viewer_left(&scope, &session, joined).await;
             session.close(reason);
-            tracing::info!(session_id = %session.id, "spectateur parti");
             return;
         }
 
@@ -1287,8 +1307,7 @@ impl Relay {
             if let Some(frame) = session.desktop_shown()
                 && socket.send(Outgoing::Binary(frame)).await.is_err()
             {
-                session.detach_viewer();
-                tracing::info!(session_id = %session.id, "spectateur parti");
+                self.viewer_left(&scope, &session, joined).await;
                 return;
             }
             request_keyframe(&session);
@@ -1371,8 +1390,14 @@ impl Relay {
                                     &[kind_name(session.kind), "viewers_to_agent"],
                                     bytes.len() as u64,
                                 );
-                                if let Some(recorder) = &session.recording {
-                                    recorder.capture(Source::Viewer(Arc::clone(&viewer_user)), &bytes);
+                                if let Some(recorder) = &session.recording
+                                    && !recorder.capture_input(&viewer_user, &bytes)
+                                {
+                                    // Plafond des saisies enregistrées : cette saisie ne part pas,
+                                    // la session se ferme (#51).
+                                    tracing::warn!(session_id = %session.id, "plafond des saisies enregistrées atteint : session fermée");
+                                    session.close(INPUT_LIMIT_REASON);
+                                    continue;
                                 }
                                 if !to_agent(&session, numbers.as_mut(), bytes).await {
                                     break;
@@ -1395,15 +1420,33 @@ impl Relay {
                 },
             }
         }
-        session.detach_viewer();
+        self.viewer_left(&scope, &session, joined).await;
         if transfer {
             // Sans son spectateur, un transfert n'a plus de destination ni de source : l'agent est
             // interrompu (il garde son fichier temporaire pour une reprise).
             session.close("spectateur parti");
         }
-        tracing::info!(session_id = %session.id, "spectateur parti");
+    }
+
+    /// Départ d'un spectateur : compté, puis journalisé à son nom avec la durée de sa présence
+    /// (`*.leave`, #28). Au mieux : un départ a eu lieu, l'audit ne peut plus l'empêcher.
+    async fn viewer_left(&self, scope: &OrgScope, session: &Session, joined: Instant) {
+        session.detach_viewer();
+        let duration_ms = u64::try_from(joined.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let leave = AuditEvent::new(audit_actions(session.kind).leave)
+            .target("machine", session.machine)
+            .details(json!({
+                "session_id": session.id,
+                "machine_id": session.machine,
+                "duration_ms": duration_ms,
+            }));
+        self.audit_logged(scope, leave).await;
+        tracing::info!(session_id = %session.id, duration_ms, "spectateur parti");
     }
 }
+
+/// Motif de fermeture d'une session terminal dont les saisies enregistrées ont atteint leur plafond.
+const INPUT_LIMIT_REASON: &str = "plafond des saisies enregistrées atteint";
 
 /// Met en file vers l'agent une trame admise d'un spectateur ; `false` si l'agent n'est plus là.
 ///

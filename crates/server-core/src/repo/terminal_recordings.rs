@@ -313,33 +313,39 @@ impl Database {
         row.try_into()
     }
 
-    /// Lots d'un enregistrement de l'organisation de la portée, dans l'ordre. Enregistrement
-    /// inconnu dans l'organisation : [`Error::NotFound`] (un enregistrement sans lot rend une liste
-    /// vide).
-    pub async fn terminal_recording_chunks(
+    /// Lot qui suit `after` (le premier si `None`) dans l'enregistrement `id` de l'organisation de
+    /// la portée : `(seq, données)`, ou `None` après le dernier. La relecture lit ainsi un lot à la
+    /// fois et ne tient jamais l'enregistrement entier en mémoire (#51). Enregistrement inconnu dans
+    /// l'organisation : [`Error::NotFound`] (un enregistrement sans lot rend `None`).
+    pub async fn next_terminal_recording_chunk(
         &self,
         scope: &OrgScope,
         id: Uuid,
-    ) -> Result<Vec<Vec<u8>>> {
-        let exists: Option<i32> = sqlx::query_scalar(
-            "SELECT 1 FROM rmm.terminal_recordings WHERE organization_id = $1 AND id = $2",
+        after: Option<u32>,
+    ) -> Result<Option<(u32, Vec<u8>)>> {
+        let after = after.map_or(-1, i64::from);
+        let row: Option<(Option<i32>, Option<Vec<u8>>)> = sqlx::query_as(
+            "SELECT c.seq, c.data FROM rmm.terminal_recordings r \
+             LEFT JOIN LATERAL (SELECT seq, data FROM rmm.terminal_recording_chunks \
+                 WHERE organization_id = r.organization_id AND recording_id = r.id AND seq > $3 \
+                 ORDER BY seq LIMIT 1) c ON true \
+             WHERE r.organization_id = $1 AND r.id = $2",
         )
         .bind(scope.org_id().as_str())
         .bind(id)
+        .bind(after)
         .fetch_optional(self.pool())
         .await?;
-        if exists.is_none() {
-            return Err(Error::NotFound);
+        match row {
+            None => Err(Error::NotFound),
+            Some((Some(seq), Some(data))) => {
+                let seq = u32::try_from(seq).map_err(|_| {
+                    Error::Invalid(format!("numéro de lot négatif dans l'enregistrement {id}"))
+                })?;
+                Ok(Some((seq, data)))
+            }
+            Some(_) => Ok(None),
         }
-        let chunks = sqlx::query_scalar(
-            "SELECT data FROM rmm.terminal_recording_chunks \
-             WHERE organization_id = $1 AND recording_id = $2 ORDER BY seq",
-        )
-        .bind(scope.org_id().as_str())
-        .bind(id)
-        .fetch_all(self.pool())
-        .await?;
-        Ok(chunks)
     }
 
     /// Supprime, toutes organisations confondues, les enregistrements ouverts avant la rétention

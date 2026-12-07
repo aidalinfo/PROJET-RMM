@@ -53,11 +53,13 @@ octets tels quels).
 | `i`  | `[t, "i", "<base64>", "<utilisateur>"]` | entrée tapée par un spectateur |
 | `r`  | `[t, "r", "<colonnes>x<lignes>"]` | redimensionnement |
 | `x`  | `[t, "x", <code de sortie ou null>]` | fin du processus |
-| `m`  | `[t, "m", "output_limit" ou "dropped"]` | repère de troncature |
+| `m`  | `[t, "m", "output_limit", "input_limit" ou "dropped"]` | repère de troncature |
 
 `GET /terminal-recordings/{id}/events` rend une ligne d'en-tête (`format`, `version`, `time_unit`,
 `data_encoding`, taille initiale `width`/`height`, shell, contexte, auteur, dates, `truncated`), puis les
-lots concaténés dans l'ordre (`application/x-ndjson`).
+lots dans l'ordre (`application/x-ndjson`), **servis en flux, un lot à la fois** (#51) : la relecture
+ne tient jamais l'enregistrement entier en mémoire. Le délai de requête de 60 s couvre la préparation
+de la réponse (droits, audit de la lecture, en-tête), pas l'envoi du corps.
 
 ### Écriture : jamais au détriment de la session
 
@@ -70,9 +72,17 @@ lots concaténés dans l'ordre (`application/x-ndjson`).
   `terminal.recording.degraded` (`reason: database_error`) est journalisé, la session continue.
   Ouverture impossible : `reason: create_failed`, rien n'est écrit, la session continue.
 - Plafond de **20 Mio de sortie** par session : au-delà, la sortie n'est plus enregistrée (repère
-  `output_limit`, `truncated`), les entrées continuent de l'être.
+  `output_limit`, `truncated`), les entrées continuent de l'être, et `terminal.recording.degraded`
+  (`reason: output_limit`) est journalisé une fois, même après une autre dégradation (#55).
+- Plafond de **4 Mio de saisies** par session (#51, décision du commanditaire du 7 décembre 2026),
+  compté sur le chemin chaud en taille encodée estimée (base64 et enveloppe de la ligne, auteur
+  compris) : la saisie qui le dépasserait n'est **ni enregistrée ni transmise à l'agent**, et la
+  session est **fermée** (motif « plafond des saisies enregistrées atteint »). La saisie est la trace
+  principale : personne ne tape sans elle. Repère `input_limit`, `truncated`,
+  `terminal.recording.degraded` (`reason: input_limit`). Avec les deux plafonds, la taille d'un
+  enregistrement est bornée (environ 35 Mio encodés au plus).
 - À la fin de la session, le dernier lot et la clôture (heure de fin, compteurs) sont attendus au plus
-  10 s avant `terminal.close`, qui porte alors `recording_id`. `terminal.open` porte `recorded`.
+  10 s avant `terminal.close`, qui porte alors `recording_id` et `recording_truncated`. `terminal.open` porte `recorded`.
 
 Bornes : `RecordingLimits` de `RelayConfig`.
 
@@ -125,6 +135,10 @@ d'audit** : la purge de l'ADR 0011 existait (`purge_audit_older_than`) sans êtr
 
 ## Test réel
 
+- `crates/server-relay/src/tests.rs` (complément #51, #55) : plafond des saisies (session fermée,
+  saisie de trop non transmise, repère `input_limit`, audit), débit soutenu d'un spectateur sous le
+  plafond, plafond de sortie audité même après une dégradation, `recording_truncated` dans
+  `terminal.close`. `crates/server-api/tests/terminal_recordings.rs` : relecture en flux de N lots.
 - `crates/server-relay/src/tests.rs` : session simulée (sortie, saisie, redimensionnement, fin),
   auteur de chaque saisie avec deux spectateurs, lots au délai et à la taille, plafond, file saturée
   (base lente : le spectateur reçoit tout sans attendre, `truncated`, une seule dégradation journalisée),
@@ -146,5 +160,8 @@ d'audit** : la purge de l'ADR 0011 existait (`purge_audit_older_than`) sans êtr
   d'ouvrir la session (le changement est lui-même journalisé).
 - La vue « Saisies » de la console regroupe les touches tapées en lignes par utilisateur ; l'édition de
   ligne (retour arrière, flèches, complétion) n'y est pas rejouée : la relecture de l'écran fait foi.
-- Volume : au plus 20 Mio de sortie par session, plus les entrées ; à surveiller avec la rétention
-  choisie.
+- Volume : au plus 20 Mio de sortie et 4 Mio de saisies encodées par session. Le nombre de sessions
+  simultanées est borné par organisation (32), mais pas le cumul dans le temps : pas de quota par
+  organisation ni d'espace disque global en v1, à surveiller avec la rétention choisie.
+- Une session terminal dont les saisies atteignent leur plafond est fermée : le technicien en ouvre une
+  nouvelle (enregistrée à part).

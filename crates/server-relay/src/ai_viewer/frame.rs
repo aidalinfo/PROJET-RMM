@@ -85,6 +85,43 @@ fn check_size(width: u32, height: u32) -> Result<(), FrameError> {
     Ok(())
 }
 
+/// Décode une tuile JPEG annoncée `width × height`. Les dimensions de l'en-tête JPEG sont lues et
+/// comparées **avant** tout décodage, puis le décodage est borné à ces dimensions : une tuile qui
+/// annonce une image démesurée est refusée sans rien allouer (#54).
+fn decode_tile(jpeg: &[u8], width: u16, height: u16) -> Result<RgbImage, FrameError> {
+    let (w, h) = (u32::from(width), u32::from(height));
+    let announced = image::ImageReader::with_format(Cursor::new(jpeg), ImageFormat::Jpeg)
+        .into_dimensions()
+        .map_err(|error| FrameError::Tiles(error.to_string()))?;
+    if announced != (w, h) {
+        return Err(FrameError::Tiles("tuile aux dimensions inattendues".into()));
+    }
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(w);
+    limits.max_image_height = Some(h);
+    // Trois octets par pixel (RVB), plus une marge pour les tampons du décodeur comptés par `image`.
+    limits.max_alloc = Some(
+        u64::from(w)
+            .saturating_mul(u64::from(h))
+            .saturating_mul(3)
+            .saturating_add(TILE_ALLOC_MARGIN),
+    );
+    let mut reader = image::ImageReader::with_format(Cursor::new(jpeg), ImageFormat::Jpeg);
+    reader.limits(limits);
+    let decoded = reader
+        .decode()
+        .map_err(|error| FrameError::Tiles(error.to_string()))?;
+    // Niveaux de gris : converti en RVB à la taille de la tuile, déjà vérifiée.
+    let rgb = decoded.into_rgb8();
+    if rgb.dimensions() != (w, h) {
+        return Err(FrameError::Tiles("tuile aux dimensions inattendues".into()));
+    }
+    Ok(rgb)
+}
+
+/// Marge d'allocation accordée au décodage d'une tuile, au-delà de son image RVB.
+const TILE_ALLOC_MARGIN: u64 = 1024 * 1024;
+
 /// Image courante d'une session de bureau.
 #[derive(Default)]
 pub struct FrameStore {
@@ -229,12 +266,7 @@ impl FrameStore {
             _ => RgbImage::new(w, h),
         };
         for tile in &tiles {
-            let decoded = image::load_from_memory_with_format(&tile.jpeg, ImageFormat::Jpeg)
-                .map_err(|error| FrameError::Tiles(error.to_string()))?
-                .to_rgb8();
-            if decoded.dimensions() != (u32::from(tile.width), u32::from(tile.height)) {
-                return Err(FrameError::Tiles("tuile aux dimensions inattendues".into()));
-            }
+            let decoded = decode_tile(&tile.jpeg, tile.width, tile.height)?;
             image::imageops::replace(&mut canvas, &decoded, i64::from(tile.x), i64::from(tile.y));
         }
         self.image = Some(canvas);
@@ -512,6 +544,99 @@ mod tests {
             .to_rgb8();
         assert_eq!(decoded.dimensions(), (200, 50));
         near(decoded.get_pixel(100, 25).0, [200, 10, 10]);
+    }
+
+    /// JPEG de référence `width × height`, en niveaux de gris ou en RVB.
+    fn jpeg(width: u32, height: u32, gray: bool) -> Vec<u8> {
+        let mut out = Vec::new();
+        let image = if gray {
+            image::DynamicImage::ImageLuma8(image::GrayImage::from_pixel(
+                width,
+                height,
+                image::Luma([200]),
+            ))
+        } else {
+            image::DynamicImage::ImageRgb8(RgbImage::from_pixel(
+                width,
+                height,
+                image::Rgb([200, 10, 10]),
+            ))
+        };
+        image
+            .write_to(&mut Cursor::new(&mut out), ImageFormat::Jpeg)
+            .expect("jpeg");
+        out
+    }
+
+    /// Réécrit les dimensions de l'en-tête SOF d'un JPEG (sans toucher aux données).
+    fn with_header_dimensions(mut jpeg: Vec<u8>, width: u16, height: u16) -> Vec<u8> {
+        let mut at = 2;
+        while at + 9 < jpeg.len() {
+            assert_eq!(jpeg[at], 0xFF, "segment JPEG");
+            let marker = jpeg[at + 1];
+            let len = usize::from(u16::from_be_bytes([jpeg[at + 2], jpeg[at + 3]]));
+            if (0xC0..=0xC2).contains(&marker) {
+                jpeg[at + 5..at + 7].copy_from_slice(&height.to_be_bytes());
+                jpeg[at + 7..at + 9].copy_from_slice(&width.to_be_bytes());
+                return jpeg;
+            }
+            at += 2 + len;
+        }
+        panic!("en-tête SOF introuvable");
+    }
+
+    fn tiles_frame(jpeg: Vec<u8>, width: u16, height: u16) -> VideoFrame {
+        let tile = rmm_protocol::desktop::JpegTile {
+            x: 0,
+            y: 0,
+            width,
+            height,
+            jpeg,
+        };
+        VideoFrame {
+            header: header(VideoCodec::JpegTiles, true, width, height),
+            body: rmm_protocol::desktop::encode_tiles(&[tile]).expect("tuiles"),
+        }
+    }
+
+    /// #54 : une tuile 16 × 16 dont le JPEG annonce 20 000 × 20 000 est refusée sur son en-tête,
+    /// sans décodage (le décoder allouerait 1,2 Gio).
+    #[test]
+    fn une_tuile_au_jpeg_demesure_est_refusee_avant_decodage() {
+        let forged = with_header_dimensions(jpeg(16, 16, false), 20_000, 20_000);
+        assert_eq!(
+            image::ImageReader::with_format(Cursor::new(&forged), ImageFormat::Jpeg)
+                .into_dimensions()
+                .expect("en-tête"),
+            (20_000, 20_000)
+        );
+        let started = std::time::Instant::now();
+        let error = decode_tile(&forged, 16, 16).expect_err("refusée");
+        assert!(
+            matches!(&error, FrameError::Tiles(reason) if reason.contains("dimensions inattendues")),
+            "{error:?}"
+        );
+        assert!(started.elapsed() < std::time::Duration::from_secs(1));
+        let mut store = FrameStore::new();
+        assert!(store.push(&tiles_frame(forged, 16, 16)).is_err());
+        assert!(store.awaiting_keyframe());
+        // Niveaux de gris aussi.
+        let gray = with_header_dimensions(jpeg(16, 16, true), 20_000, 20_000);
+        assert!(decode_tile(&gray, 16, 16).is_err());
+    }
+
+    /// Une tuile en niveaux de gris aux bonnes dimensions est décodée et convertie en RVB.
+    #[test]
+    fn une_tuile_en_niveaux_de_gris_est_rendue_en_rvb() {
+        let mut store = FrameStore::new();
+        assert!(
+            store
+                .push(&tiles_frame(jpeg(24, 16, true), 24, 16))
+                .expect("tuile")
+        );
+        near(pixel(&store, 10, 10), [200, 200, 200]);
+        let rgb = decode_tile(&jpeg(24, 16, false), 24, 16).expect("rvb");
+        near(rgb.get_pixel(5, 5).0, [200, 10, 10]);
     }
 
     #[test]

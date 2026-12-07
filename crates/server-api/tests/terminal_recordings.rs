@@ -189,6 +189,64 @@ async fn une_session_est_enregistree_et_relue_par_l_admin_chaque_lecture_auditee
     resp.expect(StatusCode::NOT_FOUND);
 }
 
+/// #51 : la relecture sert les lots un par un, dans l'ordre, derrière l'en-tête (le serveur ne
+/// recopie plus l'enregistrement entier dans un tampon).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn la_relecture_sert_chaque_lot_dans_l_ordre() {
+    use rmm_protocol::command::{ExecContext, Shell};
+    use rmm_server_core::repo::terminal_recordings::NewTerminalRecording;
+
+    let app = app().await;
+    let fleet = fleet(&app, "PC-REC-LOTS").await;
+    let id = Uuid::new_v4();
+    app.db
+        .create_terminal_recording(
+            &fleet.scope,
+            &NewTerminalRecording {
+                id,
+                machine_id: fleet.machine.id,
+                opened_at: time::OffsetDateTime::now_utc(),
+                shell: Shell::Bash,
+                context: ExecContext::System,
+                cols: 80,
+                rows: 24,
+            },
+        )
+        .await
+        .expect("enregistrement");
+    // Écrits dans le désordre : la lecture suit `seq`.
+    for seq in [2_u32, 0, 4, 1, 3] {
+        let line = format!("[{seq},\"o\",\"\"]\n");
+        app.db
+            .append_terminal_recording_chunk(
+                &fleet.scope,
+                id,
+                seq,
+                line.as_bytes(),
+                RecordingProgress::default(),
+            )
+            .await
+            .expect("lot");
+    }
+    let admin_token = app.token(&fleet.org, &random_user(), "admin");
+    let resp = app
+        .get(&format!("/terminal-recordings/{id}/events"), &admin_token)
+        .await;
+    resp.expect(StatusCode::OK);
+    let text = resp.text();
+    let mut lines = text.lines();
+    let header: Value = serde_json::from_str(lines.next().expect("en-tête")).expect("json");
+    assert_eq!(header["id"], id.to_string());
+    let times: Vec<u64> = lines
+        .map(|line| {
+            let event: Value = serde_json::from_str(line).expect("événement");
+            event[0].as_u64().expect("temps")
+        })
+        .collect();
+    assert_eq!(times, [0, 1, 2, 3, 4]);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
 async fn reglage_coupe_par_l_admin_les_sessions_suivantes_ne_sont_pas_enregistrees() {

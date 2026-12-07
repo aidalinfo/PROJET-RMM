@@ -1337,6 +1337,7 @@
       "terminal": {
         "open": "Terminal ouvert",
         "join": "Technicien connecté au terminal",
+        "leave": "Technicien parti du terminal",
         "close": "Terminal fermé",
         "recording": {
           "read": "Enregistrement de terminal relu",
@@ -2826,6 +2827,7 @@
       "truncated": "Enregistrement incomplet : une partie du contenu manque (plafond de taille atteint, ou serveur saturé pendant la session).",
       "markers": {
         "output_limit": "{time} : plafond de taille atteint, la sortie n’est plus enregistrée (les saisies, si).",
+        "input_limit": "{time} : plafond des saisies atteint, la session a été fermée.",
         "dropped": "{time} : une partie du contenu a été perdue (serveur saturé).",
         "other": "{time} : repère {marker}."
       },

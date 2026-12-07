@@ -68,6 +68,11 @@ pub struct RecordingLimits {
     /// Plafond de sortie enregistrée par session, en octets bruts ; au-delà, la sortie n'est plus
     /// enregistrée (les entrées, si).
     pub max_output_bytes: u64,
+    /// Plafond des saisies enregistrées par session (trames des spectateurs), en octets encodés
+    /// estimés (base64 et enveloppe de la ligne, voir `recording::input_cost`). La saisie qui le
+    /// dépasserait n'est pas transmise et **la session est fermée** : la saisie est la trace
+    /// principale, personne ne tape sans elle (#51).
+    pub max_input_bytes: u64,
     /// Trames en attente d'écriture, au plus.
     pub queue_frames: usize,
     /// Octets en attente d'écriture, au plus (au moins une trame de taille maximale).
@@ -82,6 +87,7 @@ impl Default for RecordingLimits {
             flush_interval: Duration::from_secs(2),
             flush_bytes: 64 * 1024,
             max_output_bytes: 20 * 1024 * 1024,
+            max_input_bytes: 4 * 1024 * 1024,
             queue_frames: 4096,
             queue_bytes: 16 * 1024 * 1024,
             close_timeout: Duration::from_secs(10),
@@ -185,7 +191,11 @@ impl RecordingLimits {
                 });
             }
         }
-        if self.flush_bytes == 0 || self.queue_frames == 0 || self.max_output_bytes == 0 {
+        if self.flush_bytes == 0
+            || self.queue_frames == 0
+            || self.max_output_bytes == 0
+            || self.max_input_bytes == 0
+        {
             return Err(ConfigError {
                 name: "recording",
                 reason: "bornes strictement positives",
@@ -242,6 +252,13 @@ mod tests {
             RelayConfig {
                 recording: RecordingLimits {
                     flush_interval: Duration::ZERO,
+                    ..RecordingLimits::default()
+                },
+                ..base.clone()
+            },
+            RelayConfig {
+                recording: RecordingLimits {
+                    max_input_bytes: 0,
                     ..RecordingLimits::default()
                 },
                 ..base.clone()

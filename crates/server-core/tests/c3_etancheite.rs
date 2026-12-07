@@ -977,10 +977,13 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         db.get_terminal_recording(&a, recording_b).await,
         "get_terminal_recording",
     );
-    assert_not_found(
-        db.terminal_recording_chunks(&a, recording_b).await,
-        "terminal_recording_chunks",
-    );
+    for after in [None, Some(0)] {
+        assert_not_found(
+            db.next_terminal_recording_chunk(&a, recording_b, after)
+                .await,
+            "next_terminal_recording_chunk",
+        );
+    }
     assert_not_found(
         db.append_terminal_recording_chunk(
             &a,
@@ -1017,10 +1020,10 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
     assert!(intact.closed_at.is_none());
     assert_eq!(intact.bytes_out, 6);
     assert_eq!(
-        db.terminal_recording_chunks(&b, recording_b)
+        db.next_terminal_recording_chunk(&b, recording_b, None)
             .await
-            .expect("lots B"),
-        vec![b"secret-B\n".to_vec()]
+            .expect("lot B"),
+        Some((0, b"secret-B\n".to_vec()))
     );
     covered.insert("terminal_recordings");
     covered.insert("terminal_recording_chunks");
