@@ -4,6 +4,7 @@
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
 use rmm_protocol::ids::AgentId;
 use serde_json::json;
+use sqlx::PgConnection;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -16,7 +17,7 @@ use crate::repo::{
     agent_key, agent_updates, deployments, help_requests, os_family_str, parse_arch,
     parse_os_family,
 };
-use crate::scope::OrgScope;
+use crate::scope::{OrgId, OrgScope};
 
 /// État de connexion de l'agent, tel que le voit la passerelle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -427,58 +428,17 @@ impl Database {
             .await?;
         }
         help_requests::close_open_for_removed_machine(tx.conn(), org, id).await?;
-        let now = OffsetDateTime::now_utc();
-        let commands = sqlx::query(
-            "UPDATE rmm.command_results SET status = 'cancelled', failure_reason = $3, \
-             finished_at = $4 \
-             WHERE organization_id = $1 AND machine_id = $2 AND status IN ('queued', 'pending', 'running')",
+        let closed = close_work_of_departing_machine(
+            tx.conn(),
+            scope.org_id(),
+            id,
+            deployments::MACHINE_DELETED_REASON,
         )
-        .bind(org)
-        .bind(id.0)
-        .bind(deployments::MACHINE_DELETED_REASON)
-        .bind(now)
-        .execute(tx.conn())
-        .await?
-        .rows_affected();
-        // Ordre des verrous du module [`crate::repo`] : tous les parents (déploiements, puis
-        // campagnes, par `id` croissant) avant la première cible, comme le planificateur et les
-        // rapports d'agents. Un tour de plus ne sert que si une cible est apparue entre-temps (un
-        // déploiement ou une campagne créé pendant le retrait) : son parent est verrouillé à son
-        // tour, jamais une cible écrite sans le sien.
-        let (mut deployments, mut campaigns) = (0, 0);
-        loop {
-            let locked_deployments =
-                deployments::lock_deployments_of_machine(tx.conn(), scope.org_id(), id).await?;
-            let locked_campaigns =
-                agent_updates::lock_campaigns_of_machine(tx.conn(), scope.org_id(), id).await?;
-            if locked_deployments.is_empty() && locked_campaigns.is_empty() {
-                break;
-            }
-            deployments += deployments::cancel_targets_of_deleted_machine(
-                tx.conn(),
-                scope.org_id(),
-                id,
-                &locked_deployments,
-                now,
-            )
-            .await?;
-            campaigns += agent_updates::cancel_targets_of_deleted_machine(
-                tx.conn(),
-                scope.org_id(),
-                id,
-                &locked_campaigns,
-                now,
-            )
-            .await?;
-        }
+        .await?;
         tx.commit(
             AuditEvent::new("machine.delete")
                 .target("machine", id)
-                .details(json!({
-                    "cancelled_command_results": commands,
-                    "cancelled_deployment_targets": deployments,
-                    "cancelled_agent_update_targets": campaigns,
-                })),
+                .details(closed.to_json()),
         )
         .await
     }
@@ -487,8 +447,11 @@ impl Database {
     /// **chacune** des deux organisations, et qui est auditée dans les deux, dans la même transaction.
     ///
     /// L'inventaire suit la machine ; les résultats d'exécutions passées restent à l'organisation
-    /// d'origine (c'est son historique). La couche API vérifie le droit de gérer les machines dans
-    /// les deux organisations avant d'appeler.
+    /// d'origine (c'est son historique, ADR 0004). Le travail encore attendu de la machine dans
+    /// l'organisation d'origine (exécutions, cibles de déploiement et de campagne en attente ou en
+    /// cours) est clos `cancelled` dans la même transaction : aucune cible non terminale ne désigne
+    /// une machine d'une autre organisation. La couche API vérifie le droit de gérer les machines
+    /// dans les deux organisations avant d'appeler.
     pub async fn transfer_machine(
         &self,
         from: &OrgScope,
@@ -521,6 +484,13 @@ impl Database {
         // pas ce que l'utilisateur avait écrit à l'ancienne.
         help_requests::close_open_for_removed_machine(tx.conn(), from.org_id().as_str(), id)
             .await?;
+        let closed = close_work_of_departing_machine(
+            tx.conn(),
+            from.org_id(),
+            id,
+            deployments::MACHINE_TRANSFERRED_REASON,
+        )
+        .await?;
         let details = json!({
             "from_organization": from.org_id().as_str(),
             "to_organization": to.org_id().as_str(),
@@ -530,16 +500,102 @@ impl Database {
             to,
             &AuditEvent::new("machine.transfer_in")
                 .target("machine", id)
-                .details(details.clone()),
+                .details(details),
         )
         .await?;
+        // Ce que l'organisation d'origine a clos n'est écrit que dans son propre journal.
         tx.commit(
             AuditEvent::new("machine.transfer_out")
                 .target("machine", id)
-                .details(details),
+                .details(json!({
+                    "from_organization": from.org_id().as_str(),
+                    "to_organization": to.org_id().as_str(),
+                    "target_group": target_group,
+                    "cancelled_command_results": closed.commands,
+                    "cancelled_deployment_targets": closed.deployments,
+                    "cancelled_agent_update_targets": closed.campaigns,
+                })),
         )
         .await
     }
+}
+
+/// Travail clos quand une machine quitte une organisation (retrait ou transfert).
+struct ClosedWork {
+    commands: u64,
+    deployments: u64,
+    campaigns: u64,
+}
+
+impl ClosedWork {
+    fn to_json(&self) -> serde_json::Value {
+        json!({
+            "cancelled_command_results": self.commands,
+            "cancelled_deployment_targets": self.deployments,
+            "cancelled_agent_update_targets": self.campaigns,
+        })
+    }
+}
+
+/// Clôt `cancelled`, dans la transaction de l'appelant, tout ce que l'organisation `org` attend
+/// encore de la machine qui la quitte : résultats d'exécution, cibles de déploiement et de campagne
+/// en attente ou en cours. Elles restent à `org` (son historique), avec le motif `reason`.
+async fn close_work_of_departing_machine(
+    conn: &mut PgConnection,
+    org: &OrgId,
+    id: MachineId,
+    reason: &str,
+) -> Result<ClosedWork> {
+    let now = OffsetDateTime::now_utc();
+    let commands = sqlx::query(
+        "UPDATE rmm.command_results SET status = 'cancelled', failure_reason = $3, \
+         finished_at = $4 \
+         WHERE organization_id = $1 AND machine_id = $2 \
+         AND status IN ('queued', 'pending', 'running')",
+    )
+    .bind(org.as_str())
+    .bind(id.0)
+    .bind(reason)
+    .bind(now)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
+    // Ordre des verrous du module [`crate::repo`] : tous les parents (déploiements, puis
+    // campagnes, par `id` croissant) avant la première cible, comme le planificateur et les
+    // rapports d'agents. Un tour de plus ne sert que si une cible est apparue entre-temps (un
+    // déploiement ou une campagne créé pendant le retrait) : son parent est verrouillé à son
+    // tour, jamais une cible écrite sans le sien.
+    let (mut deployments, mut campaigns) = (0, 0);
+    loop {
+        let locked_deployments = deployments::lock_deployments_of_machine(conn, org, id).await?;
+        let locked_campaigns = agent_updates::lock_campaigns_of_machine(conn, org, id).await?;
+        if locked_deployments.is_empty() && locked_campaigns.is_empty() {
+            break;
+        }
+        deployments += deployments::cancel_targets_of_removed_machine(
+            conn,
+            org,
+            id,
+            &locked_deployments,
+            now,
+            reason,
+        )
+        .await?;
+        campaigns += agent_updates::cancel_targets_of_removed_machine(
+            conn,
+            org,
+            id,
+            &locked_campaigns,
+            now,
+            reason,
+        )
+        .await?;
+    }
+    Ok(ClosedWork {
+        commands,
+        deployments,
+        campaigns,
+    })
 }
 
 #[cfg(test)]

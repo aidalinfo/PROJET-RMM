@@ -1,6 +1,7 @@
 //! Robustesse de l'état serveur (PostgreSQL) : résultats de déploiement rattachés à leur
 //! tentative et enregistrés une seule fois, cible relâchée d'un déploiement annulé, exécutions de
-//! commandes orphelines closes, verrou consultatif du contenu des paquets.
+//! commandes orphelines closes, verrou consultatif du contenu des paquets, traçabilité des
+//! arguments d'installation corrigés (S8).
 //!
 //! Marqués `#[ignore = "…"]` : exécutés dans le job `rust-db` (`cargo test -- --ignored`).
 
@@ -26,7 +27,7 @@ use rmm_server_core::repo::deployments::{
 };
 use rmm_server_core::repo::enrollment::AgentSession;
 use rmm_server_core::repo::packages::{
-    NewPackage, NewPackageVersion, PackageKind, package_file_lock_key,
+    NewPackage, NewPackageVersion, PackageKind, PackageVersionUpdate, package_file_lock_key,
 };
 use rmm_server_core::store::{PackageStore, StoredFile};
 use rmm_server_core::{Database, MachineId, OrgScope, PackageVersionId, PageRequest};
@@ -705,4 +706,212 @@ async fn m12_le_depot_d_un_fichier_prend_le_verrou_de_son_contenu() {
         .expect("ROLLBACK");
     let version = attach.await.expect("tâche").expect("dépôt");
     assert_eq!(version.file.expect("fichier").sha256, sha256);
+}
+
+/// Issue #58 (S8) : corriger les arguments d'une version déjà déployée écrit dans l'audit les
+/// paramètres d'exécution avant et après, et la relance d'un déploiement terminé dit lesquels
+/// partiront : le journal permet toujours de savoir ce qui a été exécuté.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn s8_les_arguments_d_une_version_corrigee_puis_relancee_sont_audites() {
+    let db = database().await;
+    let (scope, agent, id, now) = deployment(&db, 1).await;
+    let machine = agent.machine.id;
+    let version = db
+        .get_deployment(&scope, id)
+        .await
+        .expect("déploiement")
+        .package_version_id
+        .expect("version du déploiement");
+    claim(&db, &scope, id, machine).await;
+    assert_eq!(
+        db.record_target_outcome(
+            &scope,
+            id,
+            machine,
+            None,
+            TargetOutcome::failure("échec"),
+            now
+        )
+        .await
+        .expect("issue"),
+        TargetStatus::Failed
+    );
+
+    db.update_package_version(
+        &scope,
+        version,
+        PackageVersionUpdate {
+            version: "1.0".into(),
+            install_args: vec!["--override".into(), "/quiet /autre".into()],
+            success_exit_codes: vec![0, 42],
+            timeout_secs: Some(900),
+            winget_id: Some("7zip.7zip".into()),
+            winget_version: Some("24.08".into()),
+            winget_source: None,
+        },
+    )
+    .await
+    .expect("correction de la version");
+    db.retry_deployment(&scope, id, None, OffsetDateTime::now_utc())
+        .await
+        .expect("relance");
+
+    let audit = db.list_audit(&scope, page()).await.expect("audit");
+    let entry = |action: &str| {
+        audit
+            .items
+            .iter()
+            .find(|e| e.action == action)
+            .map(|e| e.details.clone())
+            .expect("entrée d'audit attendue")
+    };
+    let created = entry("package_version.create");
+    assert_eq!(created["install_args"], serde_json::json!([]));
+    assert_eq!(created["timeout_secs"], serde_json::json!(3600));
+    let updated = entry("package_version.update");
+    assert_eq!(
+        updated["install_args"],
+        serde_json::json!(["--override", "/quiet /autre"])
+    );
+    assert_eq!(updated["success_exit_codes"], serde_json::json!([0, 42]));
+    assert_eq!(updated["timeout_secs"], serde_json::json!(900));
+    assert_eq!(updated["winget_version"], serde_json::json!("24.08"));
+    assert_eq!(updated["previous"]["install_args"], serde_json::json!([]));
+    assert_eq!(
+        updated["previous"]["winget_version"],
+        serde_json::Value::Null
+    );
+    let retried = entry("deployment.retry");
+    assert_eq!(
+        retried["package_version"]["install_args"],
+        serde_json::json!(["--override", "/quiet /autre"])
+    );
+    assert_eq!(
+        retried["package_version"]["timeout_secs"],
+        serde_json::json!(900)
+    );
+}
+
+/// Issue #92 : l'historique d'exécution a une rétention. Passé le délai, une exécution terminée
+/// (script, résultats et sorties) et un déploiement achevé (cibles, journal) sont supprimés ; une
+/// exécution encore en attente et l'historique récent restent. L'audit garde l'empreinte du script.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn e3_l_historique_d_execution_est_purge_a_la_retention() {
+    let db = database().await;
+    let (scope, agent, old_deployment, now) = deployment(&db, 1).await;
+    let machine = agent.machine.id;
+    claim(&db, &scope, old_deployment, machine).await;
+    assert_eq!(
+        db.record_target_outcome(
+            &scope,
+            old_deployment,
+            machine,
+            None,
+            TargetOutcome::failure("échec"),
+            now
+        )
+        .await
+        .expect("issue"),
+        TargetStatus::Failed
+    );
+    let order = || NewCommandJob {
+        shell: Shell::PowerShell,
+        context: ExecContext::System,
+        script: "Get-Date".into(),
+        script_id: None,
+        timeout_secs: 60,
+        max_output_bytes: 1024,
+        machines: vec![machine],
+    };
+    let old_done = db
+        .create_command_job(&scope, order())
+        .await
+        .expect("ordre")
+        .job
+        .id;
+    db.mark_command_offline(&scope, old_done, machine)
+        .await
+        .expect("hors ligne");
+    let old_pending = db
+        .create_command_job(&scope, order())
+        .await
+        .expect("ordre")
+        .job
+        .id;
+    let recent = db
+        .create_command_job(&scope, order())
+        .await
+        .expect("ordre")
+        .job
+        .id;
+    db.mark_command_offline(&scope, recent, machine)
+        .await
+        .expect("hors ligne");
+    let mut conn = raw_connection().await;
+    // Vieillit l'exécution terminée, l'exécution en attente et le déploiement achevé.
+    for job in [old_done, old_pending] {
+        sqlx::query(
+            "UPDATE rmm.command_jobs SET created_at = now() - interval '400 days' WHERE id = $1",
+        )
+        .bind(job.0)
+        .execute(&mut conn)
+        .await
+        .expect("exécution vieillie");
+    }
+    sqlx::query(
+        "UPDATE rmm.deployments SET created_at = now() - interval '401 days', \
+         finished_at = now() - interval '400 days' WHERE id = $1",
+    )
+    .bind(old_deployment.0)
+    .execute(&mut conn)
+    .await
+    .expect("déploiement vieilli");
+
+    let purged = db.purge_history_older_than(365).await.expect("purge");
+    assert!(
+        purged.command_jobs >= 1 && purged.deployments >= 1,
+        "{purged:?}"
+    );
+
+    assert_not_found(
+        db.get_command_job(&scope, old_done).await,
+        "exécution purgée",
+    );
+    assert!(
+        db.list_command_results(&scope, old_done, page())
+            .await
+            .expect("résultats")
+            .items
+            .is_empty()
+    );
+    db.get_command_job(&scope, old_pending)
+        .await
+        .expect("exécution encore en attente");
+    db.get_command_job(&scope, recent)
+        .await
+        .expect("exécution récente");
+    assert_not_found(
+        db.get_deployment(&scope, old_deployment).await,
+        "déploiement purgé",
+    );
+    let left: i64 = sqlx::query_scalar(
+        "SELECT (SELECT COUNT(*) FROM rmm.deployment_targets WHERE deployment_id = $1) \
+         + (SELECT COUNT(*) FROM rmm.deployment_events WHERE deployment_id = $1)",
+    )
+    .bind(old_deployment.0)
+    .fetch_one(&mut conn)
+    .await
+    .expect("cibles et journal");
+    assert_eq!(left, 0);
+    // L'audit (purgé à sa propre échéance) garde l'empreinte du script exécuté.
+    let audit = db.list_audit(&scope, page()).await.expect("audit");
+    let run = audit
+        .items
+        .iter()
+        .find(|e| e.target_id.as_deref() == Some(old_done.to_string().as_str()))
+        .expect("audit command.run");
+    assert_eq!(run.action, "command.run");
+    assert!(run.details["script_sha256"].is_string());
 }

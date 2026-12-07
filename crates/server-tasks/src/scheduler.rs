@@ -146,7 +146,8 @@ impl Rerun {
     }
 }
 
-/// Période de la purge de rétention (journaux d'audit, enregistrements des terminaux).
+/// Période de la purge de rétention (journaux d'audit, enregistrements des terminaux, historique
+/// des exécutions et des déploiements).
 pub const RETENTION_PURGE_PERIOD: Duration = Duration::from_secs(3600);
 
 /// Bilan d'une purge de rétention.
@@ -160,6 +161,10 @@ pub struct RetentionReport {
     pub ai_action_requests: u64,
     /// Liens de téléchargement de l'APK expirés depuis plus que la rétention (#59).
     pub download_links: u64,
+    /// Exécutions terminées supprimées, avec leurs résultats (issue #92).
+    pub command_jobs: u64,
+    /// Déploiements terminés supprimés, avec leurs cibles et leur journal (issue #92).
+    pub deployments: u64,
 }
 
 /// Le planificateur.
@@ -168,7 +173,8 @@ pub struct Scheduler {
     hub: Arc<dyn AgentHub>,
     clock: Arc<dyn Clock>,
     config: SchedulerConfig,
-    /// Rétention des journaux d'audit et des enregistrements des terminaux, en jours
+    /// Rétention des journaux d'audit, des enregistrements des terminaux et de l'historique des
+    /// exécutions et des déploiements, en jours
     /// (`RMM_AUDIT_RETENTION_DAYS`) ; absente, rien n'est purgé.
     retention_days: Option<u32>,
 }
@@ -247,7 +253,8 @@ impl Scheduler {
     }
 
     /// Purge, au démarrage puis toutes les heures ([`RETENTION_PURGE_PERIOD`]), ce qui dépasse la
-    /// rétention : journaux d'audit et enregistrements des sessions terminal (ADR 0011, 0024).
+    /// rétention : journaux d'audit, enregistrements des sessions terminal (ADR 0011, 0024), et
+    /// exécutions et déploiements terminés (issue #92).
     pub fn with_retention_days(mut self, days: u32) -> Self {
         self.retention_days = Some(days);
         self
@@ -259,6 +266,7 @@ impl Scheduler {
             return Ok(RetentionReport::default());
         };
         let terminal_recordings = self.db.purge_terminal_recordings_older_than(days).await?;
+        let history = self.db.purge_history_older_than(days).await?;
         let audit_entries = self.db.purge_audit_older_than(days).await?;
         let ai_action_requests = self.db.purge_ai_action_requests_older_than(days).await?;
         let download_links = self
@@ -270,6 +278,8 @@ impl Scheduler {
             terminal_recordings,
             ai_action_requests,
             download_links,
+            command_jobs: history.command_jobs,
+            deployments: history.deployments,
         })
     }
 

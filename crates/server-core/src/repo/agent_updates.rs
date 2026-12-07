@@ -640,16 +640,18 @@ pub(crate) async fn lock_campaigns_of_machine(
     .await?)
 }
 
-/// Clôt `cancelled` les cibles en attente ou en vol d'une machine qu'on retire du parc (ADR 0012),
-/// dans la transaction de l'appelant, pour les seules campagnes `locked` que l'appelant a
-/// verrouillées ([`lock_campaigns_of_machine`]) ; chaque campagne concernée s'achève s'il ne lui
-/// reste rien à faire. Rend le nombre de cibles closes.
-pub(crate) async fn cancel_targets_of_deleted_machine(
+/// Clôt `cancelled` les cibles en attente ou en vol d'une machine qui quitte l'organisation
+/// (retrait du parc, ADR 0012, ou transfert), dans la transaction de l'appelant, pour les seules
+/// campagnes `locked` que l'appelant a verrouillées ([`lock_campaigns_of_machine`]), avec le motif
+/// `reason` ; chaque campagne concernée s'achève s'il ne lui reste rien à faire. Rend le nombre de
+/// cibles closes.
+pub(crate) async fn cancel_targets_of_removed_machine(
     conn: &mut PgConnection,
     org: &OrgId,
     machine: MachineId,
     locked: &[Uuid],
     now: OffsetDateTime,
+    reason: &str,
 ) -> Result<u64> {
     let closed: Vec<Uuid> = sqlx::query_scalar(
         "UPDATE rmm.agent_update_targets SET status = 'cancelled', reason = $3, \
@@ -661,7 +663,7 @@ pub(crate) async fn cancel_targets_of_deleted_machine(
     )
     .bind(org.as_str())
     .bind(machine.0)
-    .bind(crate::repo::deployments::MACHINE_DELETED_REASON)
+    .bind(reason)
     .bind(now)
     .bind(locked)
     .fetch_all(&mut *conn)
@@ -1178,12 +1180,17 @@ impl Database {
             return Err(Error::NotFound);
         }
         let rows: Vec<TargetRow> = sqlx::query_as(
-            "SELECT t.machine_id, m.hostname, m.deleted_at IS NOT NULL AS machine_deleted, \
+            // Jointure à gauche, sur l'organisation de la cible : la cible d'une machine transférée
+            // depuis reste à la campagne (historique, ADR 0004), sans rien de ce qu'est devenue la
+            // machine dans sa nouvelle organisation.
+            "SELECT t.machine_id, coalesce(m.hostname, '') AS hostname, \
+             coalesce(m.deleted_at IS NOT NULL, false) AS machine_deleted, \
              m.os_family, m.arch, t.from_version, \
-             m.agent_version AS current_version, t.release_id, t.status, t.reason, \
+             coalesce(m.agent_version, '') AS current_version, t.release_id, t.status, t.reason, \
              t.dispatched_at, t.updated_at, t.finished_at \
              FROM rmm.agent_update_targets t \
-             JOIN rmm.machines m ON m.organization_id = t.organization_id AND m.id = t.machine_id \
+             LEFT JOIN rmm.machines m ON m.organization_id = t.organization_id \
+               AND m.id = t.machine_id \
              WHERE t.organization_id = $1 AND t.campaign_id = $2 \
              ORDER BY lower(m.hostname), t.machine_id",
         )
@@ -1481,6 +1488,8 @@ impl Database {
                  WHERE t.organization_id = $1 AND t.campaign_id = $2 AND t.machine_id = $3 \
                  AND t.status = 'pending' AND r.id = t.release_id AND r.retired_at IS NULL \
                  AND r.kind = 'binary' \
+                 AND EXISTS (SELECT 1 FROM rmm.machines m WHERE m.organization_id = $1 \
+                   AND m.id = $3 AND m.deleted_at IS NULL) \
                  RETURNING r.sha256, r.size_bytes",
             )
             .bind(org)
@@ -1719,6 +1728,8 @@ impl Database {
             "SELECT t.organization_id, r.sha256, r.size_bytes, r.file_name \
              FROM rmm.agent_update_targets t \
              JOIN rmm.agent_releases r ON r.id = t.release_id \
+             JOIN rmm.machines m ON m.organization_id = t.organization_id AND m.id = t.machine_id \
+               AND m.deleted_at IS NULL \
              WHERE t.download_token_hash = $3 AND t.campaign_id = $1 AND t.machine_id = $2 \
              AND t.status IN ('sent', 'downloading', 'verified', 'awaiting_user') \
              AND t.download_token_expires_at > $4 AND r.retired_at IS NULL \

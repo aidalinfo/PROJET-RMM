@@ -329,6 +329,20 @@ impl Database {
                 return Err(Error::NotFound);
             }
         }
+        // L'origine (colonne sans clé étrangère) est une demande de la même organisation : un ordre
+        // de A ne se rattache pas à une demande de B (C2).
+        if let Some(request) = ai_action_request_id {
+            let known: Option<i32> = sqlx::query_scalar(
+                "SELECT 1 FROM rmm.ai_action_request WHERE organization_id = $1 AND id = $2",
+            )
+            .bind(scope.org_id().as_str())
+            .bind(request)
+            .fetch_optional(tx.conn())
+            .await?;
+            if known.is_none() {
+                return Err(Error::NotFound);
+            }
+        }
         let row: JobRow = sqlx::query_as(&format!(
             "INSERT INTO rmm.command_jobs (id, organization_id, author, shell, context, script, \
              script_id, timeout_secs, max_output_bytes, ai_action_request_id) \

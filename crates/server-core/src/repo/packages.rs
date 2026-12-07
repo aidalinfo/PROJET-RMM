@@ -16,7 +16,7 @@ use crate::error::{Error, Result, unexpected};
 use crate::ids::{PackageId, PackageVersionId};
 use crate::page::{Page, PageRequest};
 use crate::repo::clean_name;
-use crate::scope::OrgScope;
+use crate::scope::{OrgId, OrgScope};
 use crate::store::{PackageStore, StoreError, StoredFile, sha256_hex};
 
 /// Espace des verrous consultatifs Postgres des fichiers de paquets (« RMMF ») : premier des deux
@@ -151,6 +151,21 @@ pub struct PackageVersion {
 }
 
 impl PackageVersion {
+    /// Paramètres d'exécution de la version, tels que l'agent les recevra (S8) : écrits dans
+    /// l'audit à la création, avant et après chaque correction, et à chaque relance d'un
+    /// déploiement, pour qu'on sache toujours ce qui a été exécuté.
+    pub(crate) fn execution_settings(&self) -> serde_json::Value {
+        json!({
+            "version": self.version,
+            "install_args": self.install_args,
+            "success_exit_codes": self.success_exit_codes,
+            "timeout_secs": self.timeout_secs,
+            "winget_id": self.winget_id,
+            "winget_version": self.winget_version,
+            "winget_source": self.winget_source,
+        })
+    }
+
     /// La version est-elle installable (fichier déposé si son type en demande un, non retirée) ?
     pub fn is_ready(&self) -> bool {
         self.retired_at.is_none() && (!self.kind.needs_file() || self.file.is_some())
@@ -622,13 +637,10 @@ impl Database {
         tx.commit(
             AuditEvent::new("package_version.create")
                 .target("package_version", version.id)
-                .details(json!({
-                    "package_id": package,
-                    "version": version.version,
-                    "kind": version.kind.as_str(),
-                    "winget_id": version.winget_id,
-                    "winget_source": version.winget_source,
-                })),
+                .details(with_settings(
+                    json!({ "package_id": package, "kind": version.kind.as_str() }),
+                    &version,
+                )),
         )
         .await?;
         Ok(version)
@@ -644,18 +656,18 @@ impl Database {
         update: PackageVersionUpdate,
     ) -> Result<PackageVersion> {
         let mut tx = self.begin_write(scope).await?;
-        let kind: Option<String> = sqlx::query_scalar(
-            "SELECT kind FROM rmm.package_versions WHERE organization_id = $1 AND id = $2 \
-             AND retired_at IS NULL FOR UPDATE",
-        )
+        let previous: Option<VersionRow> = sqlx::query_as(&format!(
+            "SELECT {VERSION_COLUMNS} FROM rmm.package_versions \
+             WHERE organization_id = $1 AND id = $2 AND retired_at IS NULL FOR UPDATE"
+        ))
         .bind(scope.org_id().as_str())
         .bind(id.0)
         .fetch_optional(tx.conn())
         .await?;
-        let kind = PackageKind::parse(&kind.ok_or(Error::NotFound)?)?;
+        let previous = PackageVersion::try_from(previous.ok_or(Error::NotFound)?)?;
         let request = check_version_request(&NewPackageVersion {
             version: update.version,
-            kind,
+            kind: previous.kind,
             install_args: update.install_args,
             success_exit_codes: update.success_exit_codes,
             timeout_secs: update.timeout_secs,
@@ -697,13 +709,14 @@ impl Database {
         tx.commit(
             AuditEvent::new("package_version.update")
                 .target("package_version", version.id)
-                .details(json!({
-                    "package_id": version.package_id,
-                    "version": version.version,
-                    "kind": version.kind.as_str(),
-                    "winget_id": version.winget_id,
-                    "winget_source": version.winget_source,
-                })),
+                .details(with_settings(
+                    json!({
+                        "package_id": version.package_id,
+                        "kind": version.kind.as_str(),
+                        "previous": previous.execution_settings(),
+                    }),
+                    &version,
+                )),
         )
         .await?;
         Ok(version)
@@ -936,6 +949,34 @@ async fn file_in_use(conn: &mut sqlx::PgConnection, sha256: &[u8; 32]) -> Result
     .fetch_one(conn)
     .await?;
     Ok(used)
+}
+
+/// Paramètres d'exécution actuels de la version `id` de l'organisation, dans la transaction de
+/// l'appelant ([`PackageVersion::execution_settings`]) ; `None` si elle n'existe pas.
+pub(crate) async fn execution_settings_of(
+    conn: &mut sqlx::PgConnection,
+    org: &OrgId,
+    id: PackageVersionId,
+) -> Result<Option<serde_json::Value>> {
+    let row: Option<VersionRow> = sqlx::query_as(&format!(
+        "SELECT {VERSION_COLUMNS} FROM rmm.package_versions WHERE organization_id = $1 AND id = $2"
+    ))
+    .bind(org.as_str())
+    .bind(id.0)
+    .fetch_optional(conn)
+    .await?;
+    row.map(|row| PackageVersion::try_from(row).map(|v| v.execution_settings()))
+        .transpose()
+}
+
+/// `details` complété des paramètres d'exécution de `version` (clés au premier niveau).
+fn with_settings(mut details: serde_json::Value, version: &PackageVersion) -> serde_json::Value {
+    if let (Some(details), serde_json::Value::Object(settings)) =
+        (details.as_object_mut(), version.execution_settings())
+    {
+        details.extend(settings);
+    }
+    details
 }
 
 #[cfg(test)]

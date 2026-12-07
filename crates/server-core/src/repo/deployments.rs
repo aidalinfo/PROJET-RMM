@@ -727,6 +727,11 @@ async fn log_event(
 /// Motif écrit sur les cibles closes parce que leur machine a été retirée du parc (ADR 0012).
 pub(crate) const MACHINE_DELETED_REASON: &str = "machine retirée du parc";
 
+/// Motif de clôture des cibles d'une machine transférée vers une autre organisation (C4) : la
+/// cible reste à l'organisation d'origine, comme son historique (ADR 0004), mais rien ne part plus.
+pub(crate) const MACHINE_TRANSFERRED_REASON: &str =
+    "machine transférée vers une autre organisation";
+
 /// Verrouille le déploiement avant d'écrire ses cibles : ordre des verrous du module
 /// [`crate::repo`]. Rend `false` s'il n'existe pas dans l'organisation.
 async fn lock_deployment(conn: &mut PgConnection, org: &OrgId, id: DeploymentId) -> Result<bool> {
@@ -761,16 +766,18 @@ pub(crate) async fn lock_deployments_of_machine(
     .await?)
 }
 
-/// Clôt `cancelled` les cibles en attente ou en cours d'une machine qu'on retire du parc, dans la
-/// transaction de l'appelant, pour les seuls déploiements `locked` que l'appelant a verrouillés
-/// ([`lock_deployments_of_machine`]) : chaque déploiement concerné le consigne à son journal et
-/// recalcule son état (il peut s'achever). Rend le nombre de cibles closes.
-pub(crate) async fn cancel_targets_of_deleted_machine(
+/// Clôt `cancelled` les cibles en attente ou en cours d'une machine qui quitte l'organisation
+/// (retrait du parc ou transfert), dans la transaction de l'appelant, pour les seuls déploiements
+/// `locked` que l'appelant a verrouillés ([`lock_deployments_of_machine`]) : chaque déploiement
+/// concerné le consigne à son journal avec `reason` et recalcule son état (il peut s'achever). Rend
+/// le nombre de cibles closes.
+pub(crate) async fn cancel_targets_of_removed_machine(
     conn: &mut PgConnection,
     org: &OrgId,
     machine: MachineId,
     locked: &[Uuid],
     now: OffsetDateTime,
+    reason: &str,
 ) -> Result<u64> {
     let closed: Vec<Uuid> = sqlx::query_scalar(
         "UPDATE rmm.deployment_targets SET status = 'cancelled', stage = NULL, \
@@ -782,7 +789,7 @@ pub(crate) async fn cancel_targets_of_deleted_machine(
     )
     .bind(org.as_str())
     .bind(machine.0)
-    .bind(MACHINE_DELETED_REASON)
+    .bind(reason)
     .bind(now)
     .bind(locked)
     .fetch_all(&mut *conn)
@@ -796,7 +803,7 @@ pub(crate) async fn cancel_targets_of_deleted_machine(
             Some(machine),
             now,
             "cancelled",
-            MACHINE_DELETED_REASON,
+            reason,
         )
         .await?;
         refresh_status(conn, org, deployment, now).await?;
@@ -1467,15 +1474,15 @@ impl Database {
     ) -> Result<u32> {
         let mut tx = self.begin_write(scope).await?;
         let org = scope.org_id().as_str();
-        let row: Option<(String, OffsetDateTime, OffsetDateTime)> = sqlx::query_as(
-            "SELECT status, start_at, expires_at FROM rmm.deployments \
+        let row: Option<(String, OffsetDateTime, OffsetDateTime, Option<Uuid>)> = sqlx::query_as(
+            "SELECT status, start_at, expires_at, package_version_id FROM rmm.deployments \
              WHERE organization_id = $1 AND id = $2 FOR UPDATE",
         )
         .bind(org)
         .bind(id.0)
         .fetch_optional(tx.conn())
         .await?;
-        let (status, start_at, current_expiry) = row.ok_or(Error::NotFound)?;
+        let (status, start_at, current_expiry, package_version) = row.ok_or(Error::NotFound)?;
         if DeploymentStatus::parse(&status)? == DeploymentStatus::Cancelled {
             return Err(Error::Conflict("déploiement annulé : créez-en un nouveau"));
         }
@@ -1509,6 +1516,8 @@ impl Database {
              exit_code = NULL, failure_reason = NULL, log_tail = '', update_results = NULL, \
              dispatched_at = NULL, deadline_at = NULL, started_at = NULL, finished_at = NULL \
              WHERE organization_id = $1 AND deployment_id = $2 AND status IN ('failed', 'offline') \
+             AND EXISTS (SELECT 1 FROM rmm.machines m WHERE m.organization_id = $1 \
+               AND m.id = machine_id AND m.deleted_at IS NULL) \
              RETURNING machine_id",
         )
         .bind(org)
@@ -1542,10 +1551,27 @@ impl Database {
         .await?;
         refresh_status(tx.conn(), scope.org_id(), id, now).await?;
         let retried_count = count(i64::try_from(retried.len()).unwrap_or(i64::MAX));
+        // Les arguments ont pu être corrigés depuis la création (`package_version.update`) : la
+        // relance dit lesquels partiront (S8).
+        let package_settings = match package_version {
+            Some(version) => {
+                crate::repo::packages::execution_settings_of(
+                    tx.conn(),
+                    scope.org_id(),
+                    PackageVersionId(version),
+                )
+                .await?
+            }
+            None => None,
+        };
         tx.commit(
             AuditEvent::new("deployment.retry")
                 .target("deployment", id)
-                .details(json!({ "machines": retried, "expires_at": new_expiry.unix_timestamp() })),
+                .details(json!({
+                    "machines": retried,
+                    "expires_at": new_expiry.unix_timestamp(),
+                    "package_version": package_settings,
+                })),
         )
         .await?;
         Ok(retried_count)
@@ -1660,7 +1686,7 @@ impl Database {
         let rows: Vec<CandidateRow> = sqlx::query_as(
             "SELECT t.machine_id, m.public_key, m.disabled_at, m.os_family \
              FROM rmm.deployment_targets t JOIN rmm.machines m ON m.id = t.machine_id \
-             AND m.deleted_at IS NULL \
+             AND m.organization_id = t.organization_id AND m.deleted_at IS NULL \
              WHERE t.organization_id = $1 AND t.deployment_id = $2 AND t.status = 'pending' \
              ORDER BY t.machine_id LIMIT $3",
         )
@@ -1735,7 +1761,10 @@ impl Database {
                  dispatched_at = $4, deadline_at = $5, download_token_hash = $6, \
                  download_token_expires_at = CASE WHEN $6::bytea IS NULL THEN NULL ELSE $5 END \
                  WHERE organization_id = $1 AND deployment_id = $2 AND machine_id = $3 \
-                 AND status = 'pending' RETURNING attempts",
+                 AND status = 'pending' \
+                 AND EXISTS (SELECT 1 FROM rmm.machines m WHERE m.organization_id = $1 \
+                   AND m.id = $3 AND m.deleted_at IS NULL) \
+                 RETURNING attempts",
             )
             .bind(org)
             .bind(id.0)
@@ -2139,6 +2168,8 @@ impl Database {
                AND d.id = t.deployment_id \
              JOIN rmm.package_versions v ON v.organization_id = d.organization_id \
                AND v.id = d.package_version_id \
+             JOIN rmm.machines m ON m.organization_id = t.organization_id AND m.id = t.machine_id \
+               AND m.deleted_at IS NULL \
              WHERE t.download_token_hash = $3 AND t.deployment_id = $1 AND t.machine_id = $2 \
              AND t.status = 'running' AND t.download_token_expires_at > $4 \
              AND v.sha256 IS NOT NULL AND v.sha256 = d.package_sha256",

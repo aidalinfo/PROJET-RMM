@@ -22,8 +22,9 @@
 //! [`Database::release_target`]), la console ([`Database::cancel_agent_update_campaign`],
 //! [`Database::cancel_deployment`], [`Database::retry_deployment`]), les rapports d'agents
 //! ([`Database::record_agent_update_status`], [`Database::record_target_outcome`]) et le retrait
-//! d'une machine ([`Database::delete_machine`]). Une écriture qui ne touche qu'une cible, sans son
-//! parent, ne prend qu'un verrou et n'y est pas tenue. Preuve :
+//! d'une machine ([`Database::delete_machine`]) ou son transfert
+//! ([`Database::transfer_machine`]). Une écriture qui ne touche qu'une cible, sans son parent, ne
+//! prend qu'un verrou et n'y est pas tenue. Preuve :
 //! `crates/server-core/tests/db_ordre_des_verrous.rs`.
 //!
 //! [`Database::evaluate_campaign`]: crate::Database::evaluate_campaign
@@ -38,6 +39,7 @@
 //! [`Database::record_agent_update_status`]: crate::Database::record_agent_update_status
 //! [`Database::record_target_outcome`]: crate::Database::record_target_outcome
 //! [`Database::delete_machine`]: crate::Database::delete_machine
+//! [`Database::transfer_machine`]: crate::Database::transfer_machine
 
 pub mod agent_updates;
 pub mod ai_access;
@@ -56,6 +58,7 @@ pub mod ip_allowlist;
 pub mod machines;
 pub mod maintenance;
 pub mod packages;
+pub mod retention;
 pub mod scheduled_tasks;
 pub mod scripts;
 pub mod terminal_recordings;

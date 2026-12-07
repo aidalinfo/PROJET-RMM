@@ -18,7 +18,7 @@ use rmm_protocol::command::{CommandFinished, CommandStatus, ExecContext, OutputS
 use rmm_protocol::handshake::{Arch, OsFamily};
 use rmm_protocol::help::HelpOrigin;
 use rmm_protocol::ids::{AgentId, DeploymentId};
-use rmm_protocol::messages::AgentMessage;
+use rmm_protocol::messages::{AgentError, AgentErrorCode, AgentMessage};
 use rmm_protocol::package::{InstallStatus, PackageResult, WindowsUpdate};
 use rmm_protocol::update::{UpdateState, UpdateStatus};
 use rmm_server_core::ip::IpDecision;
@@ -55,8 +55,8 @@ use rmm_server_core::repo::terminal_recordings::{
 };
 use rmm_server_core::store::StoredFile;
 use rmm_server_core::{
-    AuditEvent, Database, GroupId, MachineId, MaintenanceWindowId, OrgFeatures, OrgRole, OrgScope,
-    PackageId, PackageVersionId, PageRequest, UpdateCampaignId,
+    AuditEvent, AuditFilter, Database, GroupId, MachineId, MaintenanceWindowId, OrgFeatures,
+    OrgRole, OrgScope, PackageId, PackageVersionId, PageRequest, UpdateCampaignId,
 };
 use time::{Duration, OffsetDateTime};
 
@@ -268,6 +268,13 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         db.transfer_machine(&a, &other, machine_a, group_b.id).await,
         "transfer_machine (groupe de B)",
     );
+    for scope in [&a, &agent_a.scope] {
+        assert_not_found(
+            db.set_machine_connected(scope, machine_b, "9.9.9-pirate", &[])
+                .await,
+            "set_machine_connected",
+        );
+    }
     covered.insert("machines");
 
     // --- machine_inventories
@@ -394,6 +401,14 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
             .await,
         "create_command_job avec un script de B",
     );
+    assert!(
+        db.list_command_jobs_for(&a, Some(machine_b), page())
+            .await
+            .expect("jobs de la machine de B")
+            .items
+            .is_empty(),
+        "list_command_jobs_for"
+    );
     covered.insert("command_jobs");
 
     // --- command_results (côté opérateur et côté agent)
@@ -443,6 +458,10 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         assert_not_found(
             db.finish_command(scope, machine_b, &finished).await,
             "finish_command",
+        );
+        assert_not_found(
+            db.mark_command_offline(scope, job_b.id, machine_b).await,
+            "mark_command_offline",
         );
         // Fin de session d'un agent de A : rien de B n'est clos.
         assert_eq!(
@@ -520,6 +539,20 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         &mut covered,
     )
     .await;
+    // Témoin : la cible de B est toujours en vol et son jeton sert toujours.
+    let targets_b = db
+        .list_agent_update_targets(&b, campaign_b)
+        .await
+        .expect("cibles B");
+    assert_eq!(targets_b[0].status, UpdateTargetStatus::Sent);
+    db.release_grant(
+        campaign_b,
+        machine_b,
+        &CAMPAIGN_TOKEN_B,
+        OffsetDateTime::now_utc(),
+    )
+    .await
+    .expect("téléchargement de B intact");
 
     // --- agent_download_links (lot 13) : le lien de B (sur une version de l'instance) n'apparaît
     // pas dans les liens de A sur la même version ; présenté, il se rattache à B, jamais à A.
@@ -703,6 +736,33 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
             .all(|e| e.target_id.as_ref().is_none_or(|t| !b_targets.contains(t))),
         "une entrée d'audit de A cite une ressource de B"
     );
+    for filter in [
+        AuditFilter {
+            action: Some("test.b_only".into()),
+            ..AuditFilter::default()
+        },
+        AuditFilter {
+            target_id: Some(machine_b.to_string()),
+            ..AuditFilter::default()
+        },
+    ] {
+        assert!(
+            db.list_audit_filtered(&a, &filter, page())
+                .await
+                .expect("audit A filtré")
+                .items
+                .is_empty(),
+            "list_audit_filtered {filter:?}"
+        );
+        assert!(
+            !db.list_audit_filtered(&b, &filter, page())
+                .await
+                .expect("audit B filtré")
+                .items
+                .is_empty(),
+            "list_audit_filtered (témoin B) {filter:?}"
+        );
+    }
     covered.insert("audit_log");
 
     // --- B est intact : aucune tentative de A ne l'a modifié.
@@ -713,6 +773,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
     assert_eq!(machine.group_id, group_b.id);
     assert_eq!(machine.status, MachineStatus::Online);
     assert!(machine.disabled_at.is_none());
+    assert_ne!(machine.agent_version, "9.9.9-pirate");
     assert_eq!(
         db.get_inventory(&b, machine_b)
             .await
@@ -939,6 +1000,37 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
             .await
             .expect("close_ai_desktop_session depuis A")
     );
+    assert!(
+        db.ai_action_machines(&a, &[machine_b])
+            .await
+            .expect("ai_action_machines")
+            .is_empty(),
+        "ai_action_machines"
+    );
+    assert_eq!(
+        db.ai_action_machines(&b, &[machine_b])
+            .await
+            .expect("ai_action_machines (témoin B)")
+            .len(),
+        1
+    );
+    assert_not_found(
+        db.create_command_job_from(
+            &a,
+            NewCommandJob {
+                shell: Shell::PowerShell,
+                context: ExecContext::System,
+                script: "whoami".into(),
+                script_id: None,
+                timeout_secs: 60,
+                max_output_bytes: 1024,
+                machines: vec![machine_a],
+            },
+            Some(request_b),
+        )
+        .await,
+        "create_command_job_from (demande de B)",
+    );
     let intact = db
         .get_ai_action_request(&b, request_b)
         .await
@@ -1102,7 +1194,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         .await
         .expect("cibles B");
     assert_eq!(targets.len(), 1);
-    assert_eq!(targets[0].status, UpdateTargetStatus::Pending);
+    assert_eq!(targets[0].status, UpdateTargetStatus::Sent);
     let admin_a = user_scope(&org_a, OrgRole::Admin);
     assert_not_found(
         db.get_machine(&admin_a, machine_b).await,
@@ -1413,6 +1505,286 @@ async fn c3_une_machine_retiree_de_b_et_reenrolee_dans_a_laisse_son_historique_a
     );
 }
 
+/// Transfert d'une machine de A vers B (C4, issue #2) : ce que A attendait encore d'elle
+/// (exécution, cibles de déploiement en attente ou en cours, cible de campagne) est clos dans la
+/// même transaction et reste à A ; rien de A ne peut plus lui être envoyé ni servi, ni relancé. Le
+/// transfert d'une machine visée par une campagne reste possible (clé étrangère de 0027).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn c3_une_machine_transferee_ne_recoit_plus_rien_de_son_ancienne_organisation() {
+    const REASON: &str = "machine transférée vers une autre organisation";
+    let db = database().await;
+    let (org_a, org_b) = (random_org(), random_org());
+    let (a, b) = (owner(&org_a), owner(&org_b));
+    let group_a = group(&db, &a, "Siège").await;
+    let group_b = group(&db, &b, "Filiale").await;
+    let session = enrolled_machine(&db, &a, &group_a, "PC-TRANSFERT").await;
+    let machine = session.machine.id;
+    let now = OffsetDateTime::now_utc();
+
+    // Paquet de A, avec son fichier.
+    let package = db
+        .create_package(
+            &a,
+            NewPackage {
+                name: "Paquet Alpha".into(),
+                description: String::new(),
+            },
+        )
+        .await
+        .expect("paquet A");
+    let version = db
+        .create_package_version(
+            &a,
+            package.id,
+            NewPackageVersion {
+                version: "1.0".into(),
+                kind: PackageKind::Msi,
+                install_args: Vec::new(),
+                success_exit_codes: Vec::new(),
+                timeout_secs: None,
+                winget_id: None,
+                winget_version: None,
+                winget_source: None,
+            },
+        )
+        .await
+        .expect("version A");
+    db.attach_package_file(
+        &a,
+        version.id,
+        "alpha.msi",
+        StoredFile {
+            sha256: [0xa1; 32],
+            size: 10,
+        },
+        1 << 30,
+    )
+    .await
+    .expect("fichier A");
+
+    // Déploiement en attente.
+    let pending = db
+        .create_deployment(&a, package_deployment(version.id, vec![machine], None), now)
+        .await
+        .expect("déploiement en attente");
+    // Déploiement en cours, avec un jeton de téléchargement valable.
+    let token_hash = [0x7e; 32];
+    let running = db
+        .create_deployment(&a, package_deployment(version.id, vec![machine], None), now)
+        .await
+        .expect("déploiement en cours");
+    let claimed = db
+        .claim_targets(
+            &a,
+            running.id,
+            &[TargetClaim {
+                machine_id: machine,
+                download_token_hash: Some(token_hash),
+            }],
+            10,
+            now,
+            now + Duration::hours(1),
+        )
+        .await
+        .expect("réservation");
+    assert_eq!(claimed.len(), 1);
+    db.artifact_grant(running.id, machine, &token_hash, now)
+        .await
+        .expect("téléchargement autorisé avant le transfert");
+    // Déploiement terminé en échec (une seule tentative) : relançable avant le transfert.
+    let failed = db
+        .create_deployment(
+            &a,
+            NewDeployment {
+                max_attempts: Some(1),
+                ..package_deployment(version.id, vec![machine], None)
+            },
+            now,
+        )
+        .await
+        .expect("déploiement en échec");
+    db.claim_targets(
+        &a,
+        failed.id,
+        &[TargetClaim {
+            machine_id: machine,
+            download_token_hash: None,
+        }],
+        10,
+        now,
+        now + Duration::hours(1),
+    )
+    .await
+    .expect("réservation");
+    assert_eq!(
+        db.record_target_outcome(
+            &a,
+            failed.id,
+            machine,
+            Some(session.machine.agent_id),
+            TargetOutcome::failure("échec"),
+            now,
+        )
+        .await
+        .expect("issue"),
+        TargetStatus::Failed
+    );
+    // Exécution en attente et campagne de mise à jour.
+    let job = db
+        .create_command_job(
+            &a,
+            NewCommandJob {
+                shell: Shell::PowerShell,
+                context: ExecContext::System,
+                script: "hostname".into(),
+                script_id: None,
+                timeout_secs: 60,
+                max_output_bytes: 1024,
+                machines: vec![machine],
+            },
+        )
+        .await
+        .expect("ordre A")
+        .job;
+    let release = format!(
+        "9.3.0-transfert.{}",
+        &uuid::Uuid::new_v4().simple().to_string()[..8]
+    );
+    db.publish_agent_release(
+        &a,
+        NewAgentRelease {
+            version: release.clone(),
+            os_family: OsFamily::Windows,
+            arch: Arch::X86_64,
+            kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
+            file_name: "rmm-agent.exe".into(),
+            notes: String::new(),
+        },
+        StoredFile {
+            sha256: [0x7a; 32],
+            size: 10,
+        },
+    )
+    .await
+    .expect("version publiée");
+    let campaign = db
+        .create_agent_update_campaign(
+            &a,
+            NewCampaign {
+                name: "Campagne Alpha".into(),
+                version: release,
+                targets: CampaignTargets::Machines(vec![machine]),
+                batch_size: None,
+                failure_threshold_percent: None,
+                rollback_after_secs: None,
+                deadline_hours: None,
+            },
+        )
+        .await
+        .expect("campagne A");
+
+    // Transfert : possible malgré la campagne.
+    db.transfer_machine(&a, &b, machine, group_b.id)
+        .await
+        .expect("transfert d'une machine visée par une campagne");
+
+    // Planificateur de A : plus aucun candidat, plus rien à réserver ni à servir.
+    assert!(
+        db.deployment_candidates(&a, pending.id)
+            .await
+            .expect("candidats")
+            .is_empty(),
+        "deployment_candidates"
+    );
+    assert!(
+        db.claim_targets(
+            &a,
+            pending.id,
+            &[TargetClaim {
+                machine_id: machine,
+                download_token_hash: None,
+            }],
+            10,
+            now,
+            now + Duration::hours(1),
+        )
+        .await
+        .expect("réservation")
+        .is_empty(),
+        "claim_targets"
+    );
+    assert_not_found(
+        db.artifact_grant(running.id, machine, &token_hash, now)
+            .await,
+        "artifact_grant après transfert",
+    );
+    assert!(
+        db.campaign_candidates(&a, campaign.id)
+            .await
+            .expect("candidats de campagne")
+            .is_empty(),
+        "campaign_candidates"
+    );
+    // Relance par A : la cible en échec désigne une machine qui n'est plus à A.
+    assert!(
+        matches!(
+            db.retry_deployment(&a, failed.id, None, now).await,
+            Err(rmm_server_core::Error::Conflict(_))
+        ),
+        "retry_deployment"
+    );
+
+    // Historique de A : cibles closes, sous le motif du transfert ; l'échec reste un échec.
+    for deployment in [pending.id, running.id] {
+        let targets = db
+            .list_deployment_targets(&a, deployment, page())
+            .await
+            .expect("cibles de A");
+        assert_eq!(targets.items.len(), 1);
+        assert_eq!(targets.items[0].status, TargetStatus::Cancelled);
+        assert_eq!(targets.items[0].failure_reason.as_deref(), Some(REASON));
+    }
+    let targets = db
+        .list_deployment_targets(&a, failed.id, page())
+        .await
+        .expect("cibles de A");
+    assert_eq!(targets.items[0].status, TargetStatus::Failed);
+    let result = db
+        .get_command_result(&a, job.id, machine)
+        .await
+        .expect("résultat de A");
+    assert_eq!(result.status, ResultStatus::Cancelled);
+    assert_eq!(result.failure_reason.as_deref(), Some(REASON));
+    let campaign_targets = db
+        .list_agent_update_targets(&a, campaign.id)
+        .await
+        .expect("cibles de campagne de A");
+    assert_eq!(campaign_targets.len(), 1);
+    assert_eq!(campaign_targets[0].status, UpdateTargetStatus::Cancelled);
+    assert_eq!(campaign_targets[0].reason.as_deref(), Some(REASON));
+    // Rien de ce qu'est devenue la machine dans B.
+    assert_eq!(campaign_targets[0].hostname, "");
+    assert_eq!(
+        db.get_agent_update_campaign(&a, campaign.id)
+            .await
+            .expect("campagne")
+            .status,
+        CampaignStatus::Completed
+    );
+
+    // B : la machine, sans rien du travail de A.
+    db.get_machine(&b, machine).await.expect("machine dans B");
+    assert_not_found(
+        db.list_deployment_targets(&b, pending.id, page()).await,
+        "cibles de A vues par B",
+    );
+    assert_not_found(
+        db.get_command_result(&b, job.id, machine).await,
+        "résultat de A vu par B",
+    );
+}
+
 /// Secret d'un jeton d'enrôlement à usage unique.
 async fn single_use_token(db: &Database, scope: &OrgScope, group: GroupId) -> String {
     db.create_enrollment_token(
@@ -1544,7 +1916,7 @@ async fn lot5_resources_of_b(db: &Database, b: &OrgScope, machine_b: MachineId) 
             deployment.id,
             &[TargetClaim {
                 machine_id: machine_b,
-                download_token_hash: None,
+                download_token_hash: Some(DEPLOYMENT_TOKEN_B),
             }],
             10,
             now,
@@ -1789,6 +2161,30 @@ async fn lot5_a_reaches_nothing_of_b(
             .await,
         "expire_pending_targets",
     );
+    assert_not_found(
+        db.refresh_deployment_status(a, b.deployment, now).await,
+        "refresh_deployment_status",
+    );
+    // Dépôt des paquets (écouteur agents, sans portée) : le jeton de B ne sert ni avec un
+    // déploiement de A, ni pour la machine de A.
+    let own_deployment = db
+        .create_deployment(
+            a,
+            package_deployment(own_version.id, vec![machine_a], None),
+            now,
+        )
+        .await
+        .expect("déploiement A");
+    assert_not_found(
+        db.artifact_grant(own_deployment.id, machine_b, &DEPLOYMENT_TOKEN_B, now)
+            .await,
+        "artifact_grant (jeton de B, déploiement de A)",
+    );
+    assert_not_found(
+        db.artifact_grant(b.deployment, machine_a, &DEPLOYMENT_TOKEN_B, now)
+            .await,
+        "artifact_grant (jeton de B, machine de A)",
+    );
     covered.insert("deployments");
 
     // --- deployment_targets (opérateur, et agent de A qui rapporterait pour B)
@@ -1904,6 +2300,17 @@ async fn lot5_b_is_intact(db: &Database, b: &OrgScope, machine_b: MachineId, res
     assert_eq!(target.attempts, 1);
     assert!(target.stage.is_none());
     assert!(target.failure_reason.is_none());
+    // Témoin du dépôt des paquets : le jeton de B sert toujours, pour B.
+    let grant = db
+        .artifact_grant(
+            res.deployment,
+            machine_b,
+            &DEPLOYMENT_TOKEN_B,
+            OffsetDateTime::now_utc(),
+        )
+        .await
+        .expect("téléchargement de B intact");
+    assert_eq!(&grant.org, b.org_id());
     let updates = db
         .pending_updates(b, machine_b)
         .await
@@ -1961,8 +2368,28 @@ async fn agent_update_campaign_of_b(
         )
         .await
         .expect("campagne B");
+    // La cible de B est en vol, avec un vrai jeton : sans cela, les rapports d'agent et le
+    // téléchargement refusés à A le seraient pour une autre raison que le filtre d'organisation.
+    let system_b = OrgScope::system_for(b.org_id().clone(), "c3");
+    let now = OffsetDateTime::now_utc();
+    let claimed = db
+        .claim_update_targets(
+            &system_b,
+            campaign.id,
+            &[(machine_b, CAMPAIGN_TOKEN_B)],
+            now,
+            now + Duration::hours(1),
+        )
+        .await
+        .expect("réservation B");
+    assert_eq!(claimed.len(), 1);
     (campaign.id, version)
 }
+
+/// Jeton de téléchargement (haché) de la cible de campagne de B.
+const CAMPAIGN_TOKEN_B: [u8; 32] = [0xb8; 32];
+/// Jeton de téléchargement (haché) de la cible de déploiement de B.
+const DEPLOYMENT_TOKEN_B: [u8; 32] = [0xb7; 32];
 
 /// Avec la portée de A (propriétaire, agent, système du planificateur), aucune lecture, liste,
 /// écriture ni réservation n'atteint la campagne de B ou ses cibles.
@@ -2048,9 +2475,24 @@ async fn agent_updates_a_reach_nothing_of_b(
             .await
             .expect("état")
     );
+    let failure = AgentError {
+        code: AgentErrorCode::Internal,
+        message: "piraté".into(),
+    };
+    assert!(
+        !db.record_agent_update_error(agent_a, machine_b, version_b, &failure, now)
+            .await
+            .expect("erreur d'agent"),
+        "record_agent_update_error"
+    );
     assert_not_found(
         db.release_grant(campaign_b, machine_b, &[7; 32], now).await,
         "release_grant (jeton inconnu)",
+    );
+    assert_not_found(
+        db.release_grant(campaign_b, machine_a, &CAMPAIGN_TOKEN_B, now)
+            .await,
+        "release_grant (jeton de B, machine de A)",
     );
     covered.insert("agent_update_targets");
 }
