@@ -301,6 +301,12 @@ describe("C3 console : l'organisation A n'atteint aucune ressource de B", () => 
     expectRefused('subscription/cancel', await probe(alice, 'POST', '/subscription/cancel', { ...ref, returnUrl: RETURN, disableRedirect: true }), 'ORGANIZATION_NOT_ACTIVE')
     expectRefused('subscription/restore', await probe(alice, 'POST', '/subscription/restore', ref), 'ORGANIZATION_NOT_ACTIVE')
     expectRefused('subscription/billing-portal', await probe(alice, 'POST', '/subscription/billing-portal', { ...ref, returnUrl: RETURN, disableRedirect: true }), 'ORGANIZATION_NOT_ACTIVE')
+    // B dans l'URL, `referenceId` vide dans le corps (le plugin lit `body || query`) : refusé (issue #100).
+    for (const path of ['/subscription/upgrade', '/subscription/cancel', '/subscription/restore', '/subscription/billing-portal']) {
+      const res = await probe(alice, 'POST', `${path}?referenceId=${orgs.b}`, { customerType: 'organization', referenceId: '', plan: 'standard', successUrl: RETURN, cancelUrl: RETURN, returnUrl: RETURN, disableRedirect: true })
+      expectRefused(`${path} (referenceId vide, B dans l'URL)`, res, 'BILLING_REFERENCE_AMBIGUOUS')
+      expectRefused(`${path} (B dans l'URL seule)`, await probe(alice, 'POST', `${path}?customerType=organization&referenceId=${orgs.b}`, { returnUrl: RETURN, disableRedirect: true }), 'ORGANIZATION_NOT_ACTIVE')
+    }
     // L'abonnement de B désigné depuis l'organisation A : introuvable pour A.
     const hijack = await probe(alice, 'POST', '/subscription/upgrade', { customerType: 'organization', referenceId: orgs.a, subscriptionId: `sub_stripe_c3_${RUN}`, plan: 'standard', successUrl: RETURN, cancelUrl: RETURN, disableRedirect: true })
     expectRefused('subscription/upgrade (abonnement de B depuis A)', hijack)

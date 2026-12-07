@@ -24,6 +24,14 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, BETTER_AUTH_SECRET: 'court' })).toThrow(ConfigError)
     expect(() => loadConfig({ BETTER_AUTH_URL: base.BETTER_AUTH_URL })).toThrow(ConfigError)
   })
+  it('refuse une URL publique en http:// hors boucle locale (cookies sans Secure, issue #23)', () => {
+    for (const url of ['http://console.example.test', 'http://10.0.0.5:3000', 'http://localhost.example.test', 'ftp://console.example.test']) {
+      expect(() => loadConfig({ ...base, BETTER_AUTH_URL: url }), url).toThrow(/https:\/\//)
+    }
+    for (const url of ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://[::1]:3000', 'http://console.rmm.localhost']) {
+      expect(loadConfig({ ...base, BETTER_AUTH_URL: url }).baseUrl, url).toBe(url)
+    }
+  })
 })
 
 describe('mailer', () => {

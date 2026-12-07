@@ -39,6 +39,18 @@
 }
 
 {$RMM_CONSOLE_HOST} {
+	# En-têtes de sécurité de toute la console et de son API (issue #23) ; mêmes valeurs que
+	# apps/console/nuxt.config.ts (SECURITY_HEADERS), plus HSTS, qui n'a de sens que derrière TLS.
+	# `defer` : appliqués à la réponse finale, ils remplacent ceux de l'amont au lieu de s'y ajouter.
+	header {
+		defer
+		Strict-Transport-Security "max-age=31536000"
+		X-Frame-Options "DENY"
+		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
 	# S14, première application : liste d'IP de l'instance, sur l'adresse de la socket (Caddy est le
 	# premier saut : il ne fait confiance à aucun X-Forwarded-For entrant).
 	# Exceptions :

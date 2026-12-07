@@ -98,6 +98,18 @@ body=$(get /api/v1)
 case "$body" in "operateur xff=127.0.0.1 path=/api/v1 200") ;; *) fail "console /api/v1 (exact) : « $body »" ;; esac
 body=$(get /api/v10)
 case "$body" in "console "*) ;; *) fail "/api/v10 ne doit pas aller à l'écouteur opérateur : « $body »" ;; esac
+
+# En-têtes de sécurité (issue #23) : posés sur la console ET sur l'API, en un seul exemplaire.
+for path in / /login /api/v1/machines; do
+  headers=$(curl -sk --resolve console.rmm.localhost:443:127.0.0.1 -o /dev/null -D - "https://console.rmm.localhost$path" | tr -d '\r')
+  for expected_header in 'strict-transport-security: max-age=31536000' 'x-frame-options: DENY' \
+    "content-security-policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'" \
+    'x-content-type-options: nosniff' 'referrer-policy: strict-origin-when-cross-origin'; do
+    count=$(printf '%s\n' "$headers" | grep -ciF "$expected_header" || true)
+    [ "$count" = 1 ] || fail "$path : en-tête « $expected_header » vu $count fois"
+  done
+done
+echo "   en-têtes de sécurité posés sur la console et l'API (HSTS, cadre interdit, nosniff, Referrer-Policy)"
 body=$(get /mcp)
 case "$body" in "operateur xff=127.0.0.1 path=/mcp 200") ;; *) fail "console /mcp : « $body »" ;; esac
 for path in /mcpx /mcp/x; do

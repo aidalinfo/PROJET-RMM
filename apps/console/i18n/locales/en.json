@@ -1853,6 +1853,7 @@
       "UNABLE_TO_CREATE_BILLING_PORTAL": "The Stripe customer portal is unavailable. Try again.",
       "SUBSCRIPTION_PLAN_NOT_FOUND": "This plan no longer exists.",
       "SCHEDULED_PLAN_CHANGE_UNSUPPORTED": "A change to or from a per-seat plan applies immediately.",
+      "SUBSCRIPTION_UPDATED_AT_STRIPE_NOT_RECORDED": "The plan change was applied by Stripe but could not be recorded. It will appear here after the next synchronization; do not repeat it.",
       "STRIPE_PORTAL_CONFIGURATION": "The Stripe customer portal configuration prevents this operation. The hosting provider must adjust it (see the billing operations documentation)."
     }
   },

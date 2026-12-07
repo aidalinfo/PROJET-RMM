@@ -138,6 +138,7 @@ services:
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       RMM_BILLING_PLANS: ${RMM_BILLING_PLANS:-}
+      RMM_BILLING_STRIPE_MODE: ${RMM_BILLING_STRIPE_MODE:-}
     volumes:
       # Syntaxe longue SANS création du dossier : en syntaxe courte, un ./amorcage absent était créé par
       # le démon Docker à root (0755), et la CLI, lancée sous le compte de l'exploitant, ne pouvait plus
@@ -189,6 +190,7 @@ services:
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       RMM_BILLING_PLANS: ${RMM_BILLING_PLANS:-}
+      RMM_BILLING_STRIPE_MODE: ${RMM_BILLING_STRIPE_MODE:-}
       # Feedback Hub, facultatif : vide = aucun script chargé, rien ne sort (docs/exploitation/feedback.md).
       NUXT_PUBLIC_FEEDBACK_ENDPOINT: ${RMM_FEEDBACK_ENDPOINT:-}
       NUXT_PUBLIC_FEEDBACK_PROJECT_KEY: ${RMM_FEEDBACK_PROJECT_KEY:-}

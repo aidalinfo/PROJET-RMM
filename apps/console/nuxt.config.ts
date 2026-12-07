@@ -2,8 +2,22 @@ import { readFileSync } from 'node:fs'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 
-/** En-têtes qui interdisent l'affichage d'une page dans un cadre (ancien et nouveau mécanismes). */
-const NO_FRAMING = { 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'" }
+/**
+ * En-têtes de sécurité de TOUTE la console (issue #23), repris par Caddy (deploy/compose/caddy/Caddyfile,
+ * qui ajoute HSTS) :
+ * - jamais dans un cadre (ancien et nouveau mécanismes) : un site tiers ne peut pas faire cliquer
+ *   « Autoriser » sur l'écran de consentement du MCP, ni une action de la console (clickjacking) ;
+ * - CSP limitée à ce qui ne dépend pas du contenu servi (`object-src`, `base-uri`) : une politique de
+ *   scripts demanderait l'inventaire des besoins de Nuxt et du widget de retours, à part ;
+ * - `nosniff` et une `Referrer-Policy` qui ne transmet que l'origine hors de la console.
+ */
+const CONTENT_SECURITY_POLICY = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+const SECURITY_HEADERS = {
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+}
 
 // Console de la plateforme (CDC §4.6) : Nuxt 4, Nuxt UI 4, Better Auth dans Nitro.
 // Application derrière authentification : pas de rendu serveur (§4.6.1, « le SSR n'est pas l'argument »).
@@ -71,12 +85,9 @@ export default defineNuxtConfig({
       redirectOn: 'root',
     },
   },
-  // Écrans de connexion et de consentement (serveur d'autorisation du MCP) : jamais dans un cadre, pour
-  // qu'un site tiers ne puisse pas faire cliquer « Autoriser » à l'insu de la personne (clickjacking).
+  // Toutes les réponses (pages, API de Nitro, fichiers) : écrans de connexion et de consentement compris.
   routeRules: {
-    '/consent': { headers: NO_FRAMING },
-    '/login': { headers: NO_FRAMING },
-    '/login/**': { headers: NO_FRAMING },
+    '/**': { headers: SECURITY_HEADERS },
   },
   typescript: {
     strict: true,

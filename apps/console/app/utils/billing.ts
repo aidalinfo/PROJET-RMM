@@ -22,6 +22,8 @@ export const BILLING_ERROR_CODES = [
   'UNABLE_TO_CREATE_BILLING_PORTAL',
   'SUBSCRIPTION_PLAN_NOT_FOUND',
   'SCHEDULED_PLAN_CHANGE_UNSUPPORTED',
+  // Offre changée chez Stripe, enregistrement en base impossible (issue #26) : resynchronisée au webhook.
+  'SUBSCRIPTION_UPDATED_AT_STRIPE_NOT_RECORDED',
   PORTAL_CONFIGURATION_ERROR,
 ] as const
 

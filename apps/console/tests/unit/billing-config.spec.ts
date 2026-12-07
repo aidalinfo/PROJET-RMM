@@ -9,7 +9,7 @@ import { ConfigError, loadBillingConfig, loadConfig, parseBillingPlans } from '.
 const base = { DATABASE_URL: 'postgres://x', BETTER_AUTH_URL: 'https://console.example.test/', BETTER_AUTH_SECRET: 'x'.repeat(32) }
 // Valeurs factices : aucune clé Stripe, même de test, dans le dépôt.
 const billingEnv = {
-  STRIPE_SECRET_KEY: 'factice-cle',
+  STRIPE_SECRET_KEY: 'rk_test_factice',
   STRIPE_WEBHOOK_SECRET: 'factice-secret',
   RMM_BILLING_PLANS: JSON.stringify([{ name: 'standard', label: 'Standard', priceId: 'prix-standard', seatPriceId: 'prix-siege', trialDays: 14 }]),
 }
@@ -24,10 +24,36 @@ describe('configuration de la facturation', () => {
   it('complète : offres lues depuis la configuration', () => {
     const billing = loadConfig({ ...base, ...billingEnv }).billing
     expect(billing).toEqual({
-      stripeSecretKey: 'factice-cle',
+      stripeMode: 'test',
+      stripeSecretKey: 'rk_test_factice',
       stripeWebhookSecret: 'factice-secret',
       plans: [{ name: 'standard', label: 'Standard', priceId: 'prix-standard', seatPriceId: 'prix-siege', trialDays: 14 }],
     })
+  })
+
+  it('mode Stripe : une clé de test en production ou une clé réelle hors production est refusée (issue #27)', () => {
+    const prod = { ...billingEnv, NODE_ENV: 'production' }
+    // Production sans mode déclaré : `live` par défaut, une clé de test est refusée, sans citer la clé.
+    expect(() => loadBillingConfig(prod)).toThrow(/clé de test alors que le mode Stripe est « live »/)
+    expect(() => loadBillingConfig({ ...prod, STRIPE_SECRET_KEY: 'sk_test_factice' })).toThrow(ConfigError)
+    try {
+      loadBillingConfig(prod)
+    } catch (error) {
+      expect(String(error)).not.toContain('rk_test_factice')
+    }
+    expect(loadBillingConfig({ ...prod, STRIPE_SECRET_KEY: 'rk_live_factice' })?.stripeMode).toBe('live')
+    expect(loadBillingConfig({ ...prod, STRIPE_SECRET_KEY: 'sk_live_factice' })?.stripeMode).toBe('live')
+    // Préproduction (image en production) : mode déclaré.
+    expect(loadBillingConfig({ ...prod, RMM_BILLING_STRIPE_MODE: 'test' })?.stripeMode).toBe('test')
+    expect(() => loadBillingConfig({ ...prod, RMM_BILLING_STRIPE_MODE: 'test', STRIPE_SECRET_KEY: 'sk_live_factice' })).toThrow(ConfigError)
+    // Hors production : `test` par défaut, une clé réelle n'est admise que déclarée.
+    expect(() => loadBillingConfig({ ...billingEnv, STRIPE_SECRET_KEY: 'sk_live_factice' })).toThrow(/clé de production alors que le mode Stripe est « test »/)
+    expect(loadBillingConfig({ ...billingEnv, STRIPE_SECRET_KEY: 'sk_live_factice', RMM_BILLING_STRIPE_MODE: 'live' })?.stripeMode).toBe('live')
+    // Mode inconnu, clé sans préfixe Stripe (clé publiable comprise) : refusés.
+    expect(() => loadBillingConfig({ ...billingEnv, RMM_BILLING_STRIPE_MODE: 'prod' })).toThrow(/live ou test/)
+    for (const key of ['factice-cle', 'pk_test_factice', 'whsec_factice']) {
+      expect(() => loadBillingConfig({ ...billingEnv, STRIPE_SECRET_KEY: key }), key).toThrow(/sk_live_/)
+    }
   })
 
   it('partielle : refusée (jamais désactivée en silence)', () => {

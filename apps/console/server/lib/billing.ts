@@ -63,6 +63,35 @@ const ORGANIZATION_SCOPED_PATHS = new Set([
   '/subscription/billing-portal',
 ])
 
+/** Champs d'une requête de facturation que le plugin lit dans le corps OU dans la chaîne de requête. */
+const BILLING_REFERENCE_FIELDS = ['referenceId', 'customerType'] as const
+
+/**
+ * Lit `referenceId` et `customerType` d'une requête de facturation EXACTEMENT comme le plugin Stripe
+ * (`body.x || query.x`), ou refuse la requête (issue #100). Le plugin laisse une chaîne vide du corps
+ * céder la place à la chaîne de requête : une garde qui fusionne autrement (`{ ...query, ...body }`)
+ * verrait une autre organisation que celle sur laquelle le plugin agit. Sont donc refusées : une valeur
+ * vide ou qui n'est pas une chaîne, et une valeur présente à la fois dans le corps et dans la chaîne de
+ * requête avec deux valeurs différentes. Ce qui passe se lit sans ambiguïté.
+ */
+export function billingReference(body: unknown, query: unknown): { referenceId: string | null; customerType: string | null } {
+  const sources = [body, query].map((s) => (s && typeof s === 'object' ? (s as Record<string, unknown>) : {}))
+  const out: Record<string, string | null> = {}
+  for (const field of BILLING_REFERENCE_FIELDS) {
+    const values = sources.filter((s) => s[field] !== undefined).map((s) => s[field])
+    if (values.some((v) => typeof v !== 'string' || v.length === 0) || new Set(values).size > 1) {
+      throw new APIError('BAD_REQUEST', { code: 'BILLING_REFERENCE_AMBIGUOUS', message: `${field} must be a non-empty string, given once (body or query)` })
+    }
+    out[field] = (values[0] as string | undefined) ?? null
+  }
+  return { referenceId: out.referenceId ?? null, customerType: out.customerType ?? null }
+}
+
+/** Le chemin est-il une route de facturation d'une organisation (plugin Stripe) ? */
+export function isOrganizationBillingPath(path: string | undefined): boolean {
+  return ORGANIZATION_SCOPED_PATHS.has(path ?? '')
+}
+
 /** Client Stripe réel (serveur Nitro, CLI) ; les tests passent un client simulé. */
 export function createBillingRuntime(config: BillingConfig | null): BillingRuntime | null {
   if (!config) return null
@@ -79,19 +108,42 @@ interface OrganizationRow {
   internal: boolean
 }
 
-/** Organisation interne : `metadata.rmm.kind = internal` ou `metadata.rmm.billing = free`. */
-export function isInternalOrganization(metadata: unknown): boolean {
+/** Partie `rmm` des métadonnées d'une organisation (objet ou JSON stocké), `undefined` si absente ou illisible. */
+function rmmMetadataOf(metadata: unknown): unknown {
   let parsed: unknown = metadata
   if (typeof metadata === 'string') {
-    if (!metadata) return false
+    if (!metadata) return undefined
     try {
       parsed = JSON.parse(metadata)
     } catch {
-      return false
+      return undefined
     }
   }
-  const rmm = parsed && typeof parsed === 'object' ? (parsed as { rmm?: { kind?: unknown; billing?: unknown } }).rmm : undefined
-  return rmm?.kind === 'internal' || rmm?.billing === 'free'
+  return parsed && typeof parsed === 'object' ? (parsed as { rmm?: unknown }).rmm : undefined
+}
+
+/** Forme canonique (clés triées) d'une valeur JSON, pour comparer deux marqueurs. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined)
+    return `{${entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`
+  }
+  return JSON.stringify(value ?? null)
+}
+
+/**
+ * Les deux métadonnées portent-elles le même marqueur `rmm` (organisation interne ou cliente) ? Le
+ * marqueur est posé par la CLI d'amorçage et ne change jamais par l'API (issue #25).
+ */
+export function sameRmmMarker(current: unknown, next: unknown): boolean {
+  return canonicalJson(rmmMetadataOf(current)) === canonicalJson(rmmMetadataOf(next))
+}
+
+/** Organisation interne : `metadata.rmm.kind = internal` ou `metadata.rmm.billing = free`. */
+export function isInternalOrganization(metadata: unknown): boolean {
+  const rmm = rmmMetadataOf(metadata) as { kind?: unknown; billing?: unknown } | undefined
+  return !!rmm && typeof rmm === 'object' && (rmm.kind === 'internal' || rmm.billing === 'free')
 }
 
 async function findOrganization(pool: Pool, organizationId: string): Promise<OrganizationRow | null> {
@@ -236,6 +288,12 @@ function toPluginPlan(plan: BillingPlan): StripePlan {
   }
 }
 
+/**
+ * Code de l'échec « offre changée chez Stripe, écriture en base impossible » (issue #26) : l'audit
+ * (`details.error`) dit ainsi que Stripe a été modifié.
+ */
+export const SUBSCRIPTION_RECORD_FAILED = 'SUBSCRIPTION_UPDATED_AT_STRIPE_NOT_RECORDED'
+
 function forbidden(code: string, message: string): APIError {
   return new APIError('FORBIDDEN', { code, message })
 }
@@ -258,12 +316,27 @@ export function noteBillingFailure(path: string | undefined, returned: unknown):
   if (isPortalConfigurationMessage(body.message)) body.code = PORTAL_CONFIGURATION_ERROR
   const message = typeof body.message === 'string' ? body.message.slice(0, 500) : null
   console.error(JSON.stringify({ billing: { requestFailed: true, path, status: returned.statusCode, stripeCode: code, code: body.code ?? null, message } }))
+  // Le message de Stripe reste dans le journal du serveur, jamais dans la réponse (issue #27) : il peut
+  // décrire la clé de l'hébergeur (« Invalid API Key provided: sk_live_… », clé restreinte sans droit).
+  // L'écran ne s'appuie que sur le code.
+  body.message = STRIPE_FAILURE_MESSAGE
 }
 
-/** Erreur de l'API Stripe relayée au client (même forme que celles du plugin). */
-function stripeFailure(error: unknown): APIError {
-  const { message, code } = (error ?? {}) as { message?: unknown; code?: unknown }
-  return new APIError('BAD_REQUEST', { message: typeof message === 'string' ? message : 'Stripe request failed', ...(typeof code === 'string' ? { code } : {}) })
+/** Message unique rendu au navigateur pour un refus de Stripe (le détail est journalisé). */
+export const STRIPE_FAILURE_MESSAGE = 'Stripe request failed'
+
+/**
+ * Erreur de l'API Stripe sur le chemin propre à la console : journalisée avec le message de Stripe,
+ * rendue au client avec un message générique et le seul code de Stripe (issue #27).
+ */
+function stripeFailure(path: string | undefined, error: unknown): APIError {
+  const { message, code, type } = (error ?? {}) as { message?: unknown; code?: unknown; type?: unknown }
+  console.error(
+    JSON.stringify({
+      billing: { requestFailed: true, path, stripeType: typeof type === 'string' ? type : null, stripeCode: typeof code === 'string' ? code : null, message: typeof message === 'string' ? message.slice(0, 500) : null },
+    }),
+  )
+  return new APIError('BAD_REQUEST', { message: STRIPE_FAILURE_MESSAGE, ...(typeof code === 'string' ? { code } : {}) })
 }
 
 /** Chemin de retour dans la console (jamais une autre origine). */
@@ -512,14 +585,17 @@ export function billingPlugins(deps: BillingPluginDeps) {
    */
   async function organizationScoped(ctx: MiddlewareCtx) {
     const body = (ctx.body ?? {}) as Record<string, unknown>
-    const input = { ...((ctx.query ?? {}) as Record<string, unknown>), ...body }
-    if (input.customerType !== 'organization') {
+    // Offre, sièges, retour… : le plugin ne les lit que dans le corps (schéma de `/subscription/upgrade`).
+    const input = body
+    // Même lecture que le plugin, ou refus (issue #100) : jamais une autre organisation que la sienne.
+    const reference = billingReference(ctx.body, ctx.query)
+    if (reference.customerType !== 'organization') {
       throw new APIError('BAD_REQUEST', { code: 'BILLING_REQUIRES_ORGANIZATION', message: 'Billing is per organization: customerType must be "organization"' })
     }
     if (ctx.path !== '/subscription/upgrade') return
     const session = await getSessionFromCtx(ctx)
     if (!session) return
-    const referenceId = typeof input.referenceId === 'string' ? input.referenceId : (session.session as { activeOrganizationId?: string | null }).activeOrganizationId
+    const referenceId = reference.referenceId ?? (session.session as { activeOrganizationId?: string | null }).activeOrganizationId
     if (!referenceId) return
     // Seul un membre apprend que l'organisation est interne ; les autres reçoivent le refus du plugin.
     const org = await findOrganization(pool, referenceId)
@@ -542,18 +618,26 @@ export function billingPlugins(deps: BillingPluginDeps) {
       }
       const annual = input.annual === true
       const stripeSub = await billing.stripeClient.subscriptions.retrieve(current.stripeSubscriptionId).catch((e: unknown) => {
-        throw stripeFailure(e)
+        throw stripeFailure(ctx.path, e)
       })
       const items = planChangeItems(stripeSub.items.data.map((i) => ({ id: i.id, price: i.price.id })), oldPlan, target, memberCount, annual)
       await billing.stripeClient.subscriptions.update(stripeSub.id, { items, proration_behavior: 'create_prorations' }).catch((e: unknown) => {
-        throw stripeFailure(e)
+        throw stripeFailure(ctx.path, e)
       })
-      await pool.query(`update "subscription" set "plan" = $1, "seats" = $2 where "id" = $3`, [target.name, target.seatPriceId ? memberCount : 1, current.id])
+      // Stripe a déjà changé l'offre (avec prorata) : si l'écriture en base échoue, l'échec est audité au
+      // nom du propriétaire avec un code qui le dit (issue #26, S8) ; le webhook suivant resynchronise.
+      try {
+        await pool.query(`update "subscription" set "plan" = $1, "seats" = $2 where "id" = $3`, [target.name, target.seatPriceId ? memberCount : 1, current.id])
+      } catch (error) {
+        console.error(JSON.stringify({ billing: { recordFailed: true, stripeUpdated: true, path: ctx.path, organizationId: referenceId, stripeSubscription: stripeSub.id, plan: target.name } }), error)
+        throw new APIError('INTERNAL_SERVER_ERROR', { code: SUBSCRIPTION_RECORD_FAILED, message: 'The plan was changed at Stripe but could not be recorded; it will be synchronized by the next Stripe event' })
+      }
       const response = { url: `${new URL(ctx.context.baseURL).origin}${consolePath(input.returnUrl)}`, redirect: input.disableRedirect !== true }
       await recordAudit(ctx, response)
       return ctx.json(response)
     }
-    return { context: { body: { ...body, seats: target.seatPriceId ? memberCount : 1 } } }
+    // L'organisation résolue est écrite dans le corps : le plugin agit sur celle que la console a vérifiée.
+    return { context: { body: { ...body, referenceId, seats: target.seatPriceId ? memberCount : 1 } } }
   }
 
   const rules = {

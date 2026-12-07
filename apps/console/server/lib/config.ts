@@ -33,7 +33,12 @@ export interface BillingPlan {
 }
 
 /** Facturation SaaS : présente seulement si Stripe est configuré (O3, O6 : rien par défaut). */
+/** Mode du compte Stripe : clés réelles (`live`) ou de test (`test`). */
+export type StripeMode = 'live' | 'test'
+
 export interface BillingConfig {
+  /** Mode déclaré (`RMM_BILLING_STRIPE_MODE`, `live` par défaut en production), vérifié sur la clé. */
+  stripeMode: StripeMode
   stripeSecretKey: string
   stripeWebhookSecret: string
   plans: BillingPlan[]
@@ -72,13 +77,26 @@ function required(env: Env, name: string): string {
   return value
 }
 
+/** Hôte de boucle locale : `localhost`, `*.localhost`, `127.0.0.0/8`, `::1`. */
+export function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  return host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127(?:\.\d{1,3}){3}$/.test(host)
+}
+
 /** Lit la configuration ; lève `ConfigError` si une valeur obligatoire manque ou est invalide. */
 export function loadConfig(env: Env = process.env): ConsoleConfig {
   const baseUrl = required(env, 'BETTER_AUTH_URL').replace(/\/+$/, '')
+  let parsedBaseUrl: URL
   try {
-    new URL(baseUrl)
+    parsedBaseUrl = new URL(baseUrl)
   } catch {
     throw new ConfigError('BETTER_AUTH_URL doit être une URL absolue')
+  }
+  // URL publique de la console : HTTPS, sauf en boucle locale (développement, aperçu). En `http://`, les
+  // cookies de session perdraient `Secure` (auth.ts, `useSecureCookies`) et circuleraient en clair
+  // (issue #23). Le transport interne (console → API Rust) a sa propre variable et n'est pas concerné.
+  if (parsedBaseUrl.protocol !== 'https:' && !(parsedBaseUrl.protocol === 'http:' && isLoopbackHost(parsedBaseUrl.hostname))) {
+    throw new ConfigError('BETTER_AUTH_URL doit être en https:// (http:// seulement pour localhost)')
   }
   const secret = required(env, 'BETTER_AUTH_SECRET')
   if (secret.length < 32) throw new ConfigError('BETTER_AUTH_SECRET doit compter au moins 32 caractères')
@@ -203,6 +221,30 @@ export function parseBillingPlans(raw: string): BillingPlan[] {
 }
 
 /**
+ * Mode Stripe de l'instance, vérifié sur le préfixe de la clé (issue #27) : une clé de test en production
+ * accepterait des abonnements « payés » sans encaissement, une clé réelle sur un poste de développement
+ * facturerait de vrais clients. Mode déclaré par `RMM_BILLING_STRIPE_MODE` ; sans lui, `live` en
+ * production (`NODE_ENV=production`, valeur de l'image) et `test` ailleurs. La préproduction, qui tourne
+ * avec l'image, déclare donc `RMM_BILLING_STRIPE_MODE=test` (décision du commanditaire, 2026-12-07).
+ * Le message d'erreur ne cite jamais la clé.
+ */
+function stripeModeOf(env: Env, key: string): StripeMode {
+  const declared = env.RMM_BILLING_STRIPE_MODE?.trim()
+  if (declared && declared !== 'live' && declared !== 'test') throw new ConfigError('RMM_BILLING_STRIPE_MODE doit valoir live ou test')
+  const mode: StripeMode = (declared as StripeMode | undefined) || (env.NODE_ENV === 'production' ? 'live' : 'test')
+  const keyMode = /^(?:sk|rk)_live_/.test(key) ? 'live' : /^(?:sk|rk)_test_/.test(key) ? 'test' : null
+  if (!keyMode) throw new ConfigError('STRIPE_SECRET_KEY doit être une clé secrète ou restreinte Stripe (sk_live_, rk_live_, sk_test_ ou rk_test_)')
+  if (keyMode !== mode) {
+    throw new ConfigError(
+      `STRIPE_SECRET_KEY est une clé de ${keyMode === 'test' ? 'test' : 'production'} alors que le mode Stripe est « ${mode} »` +
+        (declared ? '' : ` (défaut ${env.NODE_ENV === 'production' ? 'en production' : 'hors production'})`) +
+        ' : corriger la clé ou poser RMM_BILLING_STRIPE_MODE',
+    )
+  }
+  return mode
+}
+
+/**
  * Facturation SaaS (lot 12) : `null` sans aucune variable Stripe — l'auto-hébergement fonctionne alors
  * complètement, sans route ni écran de facturation. Une configuration partielle est une erreur : une
  * clé sans secret de webhook ne doit pas désactiver la facturation en silence.
@@ -212,8 +254,11 @@ export function loadBillingConfig(env: Env = process.env): BillingConfig | null 
   if (present.length === 0) return null
   const missing = BILLING_ENV.filter((name) => !env[name]?.trim())
   if (missing.length) throw new ConfigError(`facturation partiellement configurée : ${missing.join(', ')} manquante(s)`)
+  const stripeSecretKey = (env.STRIPE_SECRET_KEY as string).trim()
+  const stripeMode = stripeModeOf(env, stripeSecretKey)
   return {
-    stripeSecretKey: (env.STRIPE_SECRET_KEY as string).trim(),
+    stripeMode,
+    stripeSecretKey,
     stripeWebhookSecret: (env.STRIPE_WEBHOOK_SECRET as string).trim(),
     plans: parseBillingPlans(env.RMM_BILLING_PLANS as string),
   }

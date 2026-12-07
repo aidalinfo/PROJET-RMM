@@ -1853,6 +1853,7 @@
       "UNABLE_TO_CREATE_BILLING_PORTAL": "Le portail client Stripe est indisponible. Réessayez.",
       "SUBSCRIPTION_PLAN_NOT_FOUND": "Cette offre n'existe plus.",
       "SCHEDULED_PLAN_CHANGE_UNSUPPORTED": "Un changement vers ou depuis une offre au siège s'applique immédiatement.",
+      "SUBSCRIPTION_UPDATED_AT_STRIPE_NOT_RECORDED": "Le changement d'offre a été pris en compte par Stripe mais n'a pas pu être enregistré. Il apparaîtra ici après la prochaine synchronisation ; ne le relancez pas.",
       "STRIPE_PORTAL_CONFIGURATION": "La configuration du portail client Stripe empêche cette opération. L'hébergeur doit l'ajuster (voir la documentation d'exploitation de la facturation)."
     }
   },

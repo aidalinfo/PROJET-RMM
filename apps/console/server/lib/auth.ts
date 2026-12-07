@@ -25,7 +25,7 @@ import type { Pool } from 'pg'
 
 import { ac, assignableRoles, CREATOR_ROLE, isInstanceAdmin, roles } from '../../shared/access'
 import { describeAuthAction, isAuditedAdminAction, type AuditResult, type AuditSink } from './audit'
-import { billingPlugins, billingSchemaPlugin, noteAuthLog, noteBillingFailure, runInWebhookScope, type BillingRuntime } from './billing'
+import { billingPlugins, billingReference, billingSchemaPlugin, isOrganizationBillingPath, noteAuthLog, noteBillingFailure, runInWebhookScope, sameRmmMarker, type BillingRuntime } from './billing'
 import { DEFAULT_MCP_REDIRECT_ORIGINS, mcpResourceUrl, type ConsoleConfig } from './config'
 import { invitationKey, isInvitationKey } from './invitation-key'
 import { CLIENT_IP_HEADER } from './ip-filter-handler'
@@ -122,6 +122,12 @@ async function memberByEmail(pool: Pool, organizationId: string, email: string):
 async function organizationIdBySlug(pool: Pool, slug: string): Promise<string | null> {
   const res = await pool.query<{ id: string }>(`select "id" from "organization" where "slug" = $1 limit 1`, [slug])
   return res.rows[0]?.id ?? null
+}
+
+/** Métadonnées enregistrées d'une organisation (JSON stocké), `null` si absente. */
+async function organizationMetadata(pool: Pool, organizationId: string): Promise<string | null> {
+  const res = await pool.query<{ metadata: string | null }>(`select "metadata" from "organization" where "id" = $1 limit 1`, [organizationId])
+  return res.rows[0]?.metadata ?? null
 }
 
 async function invitationOrganization(pool: Pool, invitationId: string): Promise<string | null> {
@@ -302,8 +308,9 @@ export function buildAuthOptions(deps: AuthDeps) {
     const slug = text(input.organizationSlug)
     // Un identifiant introuvable n'est égal à aucune organisation active : refusé plus bas.
     if (slug) ids.add((await organizationIdBySlug(pool, slug)) ?? `slug:${slug}`)
-    // Facturation (lot 12) : l'organisation est le `referenceId`.
-    const reference = ctx.path?.startsWith('/subscription/') ? text(input.referenceId) : null
+    // Facturation (lot 12) : l'organisation est le `referenceId`, lu comme le lit le plugin Stripe (corps,
+    // sinon chaîne de requête) ; vide ou divergent entre les deux : refusé (issue #100).
+    const reference = isOrganizationBillingPath(ctx.path) ? billingReference(ctx.body, ctx.query).referenceId : null
     if (reference) ids.add(reference)
     // Annuler une invitation agit sur l'organisation de l'invitation.
     const invitationId = ctx.path === '/organization/cancel-invitation' ? text(input.invitationId) : null
@@ -395,6 +402,22 @@ export function buildAuthOptions(deps: AuthDeps) {
         const remaining = await orgRemnants.remnants(organizationId)
         if (remaining.length > 0) {
           throw new APIError('CONFLICT', { code: 'ORGANIZATION_NOT_EMPTY', message: 'Empty the fleet of this organization before deleting it', remaining })
+        }
+      }
+    }
+
+    // Le marqueur « organisation interne » (`metadata.rmm`, posé par la CLI d'amorçage) ne change jamais
+    // par l'API : Better Auth laisse tout rôle ayant `organization:update` réécrire `metadata`, ce qui
+    // permettrait à un client de se déclarer interne (non facturé) ou à l'organisation interne de perdre
+    // son marqueur (issue #25). Les autres clés de `metadata` restent libres.
+    if (ctx.path === '/organization/update') {
+      const data = body.data && typeof body.data === 'object' ? (body.data as Record<string, unknown>) : null
+      if (data && data.metadata !== undefined) {
+        const session = await sessionOf(ctx)
+        const organizationId = text(body.organizationId) ?? activeOrganizationOf(session)
+        const current = organizationId ? await organizationMetadata(pool, organizationId) : null
+        if (!sameRmmMarker(current, data.metadata)) {
+          throw new APIError('FORBIDDEN', { code: 'ORGANIZATION_MARKER_READ_ONLY', message: 'The rmm metadata of an organization is set by the instance and cannot be changed' })
         }
       }
     }

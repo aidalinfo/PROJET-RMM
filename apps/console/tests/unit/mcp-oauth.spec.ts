@@ -158,13 +158,12 @@ describe('audit du serveur d’autorisation', () => {
 })
 
 describe('écrans de connexion et de consentement', () => {
-  it('jamais affichés dans un cadre (nuxt.config.ts, routeRules)', async () => {
+  it('jamais affichés dans un cadre (nuxt.config.ts, routeRules de toute la console)', async () => {
     const { readFileSync } = await import('node:fs')
     const config = readFileSync(new URL('../../nuxt.config.ts', import.meta.url), 'utf8')
-    expect(config).toContain(`const NO_FRAMING = { 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'" }`)
-    for (const route of ["'/consent': { headers: NO_FRAMING }", "'/login': { headers: NO_FRAMING }", "'/login/**': { headers: NO_FRAMING }"]) {
-      expect(config).toContain(route)
-    }
+    expect(config).toContain(`'X-Frame-Options': 'DENY'`)
+    expect(config).toContain(`const CONTENT_SECURITY_POLICY = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"`)
+    expect(config).toContain(`'/**': { headers: SECURITY_HEADERS }`)
   })
 })
 

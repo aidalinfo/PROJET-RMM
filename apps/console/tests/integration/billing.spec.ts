@@ -18,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { createMemoryAuditSink } from '../../server/lib/audit'
 import { createAuth, type Auth } from '../../server/lib/auth'
-import { authorizeBillingReference, claimStripeEvent, markStripeEventProcessed } from '../../server/lib/billing'
+import { authorizeBillingReference, claimStripeEvent, markStripeEventProcessed, STRIPE_FAILURE_MESSAGE, SUBSCRIPTION_RECORD_FAILED } from '../../server/lib/billing'
 import type { BillingPlan } from '../../server/lib/config'
 import { createMemoryMailer } from '../../server/lib/mailer'
 import { createPool } from '../../server/lib/db'
@@ -313,6 +313,33 @@ describe('organisation interne', () => {
     const other = await signedIn('owner-b')
     const refused = await other.post('/subscription/upgrade', { plan: 'standard', customerType: 'organization', referenceId: orgs.i, successUrl: RETURN, cancelUrl: RETURN, disableRedirect: true })
     expect([refused.status, refused.json.code]).toEqual([403, 'ORGANIZATION_NOT_ACTIVE'])
+  })
+
+  it('le marqueur `metadata.rmm` ne change jamais par l’API, dans un sens comme dans l’autre (issue #25)', async () => {
+    const markerOf = async (id: string) => (await pool.query<{ metadata: string }>(`select "metadata" from "organization" where "id" = $1`, [id])).rows[0]?.metadata
+    // Un administrateur d'une organisation cliente (`organization:update`) ne la déclare pas interne.
+    const admin = await signedIn('admin-a')
+    const before = await markerOf(orgs.a as string)
+    for (const rmm of [{ billing: 'free' }, { kind: 'internal' }, { kind: 'client', billing: 'free' }]) {
+      const res = await admin.post('/organization/update', { organizationId: orgs.a, data: { metadata: { rmm } } })
+      expect([res.status, res.json.code], JSON.stringify(rmm)).toEqual([403, 'ORGANIZATION_MARKER_READ_ONLY'])
+    }
+    // Le propriétaire non plus, ni sans le marqueur (métadonnées remplacées en entier).
+    const ownerA = await signedIn('owner-a')
+    expect((await ownerA.post('/organization/update', { data: { metadata: { note: 'x' } } })).json.code).toBe('ORGANIZATION_MARKER_READ_ONLY')
+    expect(await markerOf(orgs.a as string)).toBe(before)
+    expect((await (await signedIn('owner-a')).get(`/billing/overview?organizationId=${orgs.a}`)).json.internal).toBe(false)
+    // L'organisation interne ne perd pas son marqueur.
+    const ownerI = await signedIn('owner-i')
+    const dropped = await ownerI.post('/organization/update', { data: { metadata: { rmm: { kind: 'client' } } } })
+    expect([dropped.status, dropped.json.code]).toEqual([403, 'ORGANIZATION_MARKER_READ_ONLY'])
+    expect((await ownerI.post('/organization/update', { data: { metadata: {} } })).status).toBe(403)
+    // Les autres clés restent libres tant que le marqueur est recopié tel quel (ordre des clés indifférent).
+    const kept = await ownerI.post('/organization/update', { data: { metadata: { rmm: { billing: 'free', kind: 'internal' }, note: 'ok' } } })
+    expect(kept.status, JSON.stringify(kept.json)).toBe(200)
+    expect((await ownerI.get(`/billing/overview?organizationId=${orgs.i}`)).json.internal).toBe(true)
+    // Le refus est audité au nom de l'acteur.
+    expect(audit.entries.some((e) => e.action === 'organization.update' && e.result === 'denied' && e.actor.userId === users['admin-a'] && e.details.error === 'ORGANIZATION_MARKER_READ_ONLY')).toBe(true)
   })
 })
 
@@ -609,6 +636,98 @@ describe('recette Stripe : un échec est audité comme un échec (S8)', () => {
     }
     expect(entriesFor('billing.subscription.cancel').some((e) => e.result === 'success')).toBe(false)
     expect(entriesFor('billing.subscription.restore').some((e) => e.result === 'success')).toBe(false)
+  })
+})
+
+describe('organisation désignée : la console lit `referenceId` comme le plugin (issue #100)', () => {
+  const RETURNS = { successUrl: RETURN, cancelUrl: RETURN, returnUrl: RETURN, disableRedirect: true }
+
+  it('vide dans le corps, réel dans l’URL : refusé, sans appel à Stripe, audité', async () => {
+    const owner = await signedIn('owner-c')
+    const calls = () => fake.calls.length
+    const before = calls()
+    for (const path of ['/subscription/upgrade', '/subscription/cancel', '/subscription/restore', '/subscription/billing-portal']) {
+      // Même organisation que l'active : les règles de sièges étaient évitées.
+      const own = await owner.post(`${path}?referenceId=${orgs.c}`, { customerType: 'organization', referenceId: '', plan: 'siege', seats: 1, ...RETURNS })
+      expect([own.status, own.json.code], path).toEqual([400, 'BILLING_REFERENCE_AMBIGUOUS'])
+      // Une autre organisation dans l'URL : la garde de l'organisation active était évitée.
+      const other = await owner.post(`${path}?referenceId=${orgs.a}`, { customerType: 'organization', referenceId: '', plan: 'siege', ...RETURNS })
+      expect([other.status, other.json.code], path).toEqual([400, 'BILLING_REFERENCE_AMBIGUOUS'])
+      // Corps et URL en désaccord, ou `customerType` vide dans le corps : refusés.
+      const split = await owner.post(`${path}?referenceId=${orgs.a}`, { customerType: 'organization', referenceId: orgs.c, plan: 'siege', ...RETURNS })
+      expect([split.status, split.json.code], path).toEqual([400, 'BILLING_REFERENCE_AMBIGUOUS'])
+      const type = await owner.post(`${path}?customerType=organization&referenceId=${orgs.c}`, { customerType: '', plan: 'siege', ...RETURNS })
+      expect([type.status, type.json.code], path).toEqual([400, 'BILLING_REFERENCE_AMBIGUOUS'])
+    }
+    expect(calls()).toBe(before)
+    expect(audit.entries.filter((e) => e.action === 'billing.subscription.cancel' && e.details.error === 'BILLING_REFERENCE_AMBIGUOUS').length).toBeGreaterThan(0)
+    expect(await activeRows(orgs.c as string)).toMatchObject([{ plan: 'forfait', seats: 1 }])
+  })
+
+  it('seulement dans l’URL et égal à l’organisation active : les règles de la console s’appliquent', async () => {
+    const owner = await signedIn('owner-c')
+    // Organisation désignée par l'URL seule : l'organisation active passe, une autre est refusée.
+    const other = await owner.post(`/subscription/restore?customerType=organization&referenceId=${orgs.a}`, {})
+    expect([other.status, other.json.code]).toEqual([403, 'ORGANIZATION_NOT_ACTIVE'])
+    // Souscription par l'URL : les sièges restent imposés par la console (quantité = membres).
+    const sub = await owner.post(`/subscription/upgrade?customerType=organization&referenceId=${orgs.c}`, { plan: 'forfait', seats: 9, ...RETURNS })
+    expect(sub.status).toBeLessThan(500)
+    expect(sub.json?.code ?? null).not.toBe('BILLING_REFERENCE_AMBIGUOUS')
+    expect(fake.callsTo('checkout.sessions.create').filter((c) => (c.args[0] as { line_items: { quantity: number }[] }).line_items.some((l) => l.quantity === 9))).toHaveLength(0)
+  })
+})
+
+describe('échecs après Stripe : jamais sans trace, jamais le message de Stripe au navigateur (issues #26, #27)', () => {
+  const ref = () => ({ customerType: 'organization', referenceId: orgs.c, successUrl: RETURN, cancelUrl: RETURN, returnUrl: RETURN, disableRedirect: true })
+
+  it('message de Stripe (clé refusée…) journalisé, jamais rendu au client', async () => {
+    const owner = await signedIn('owner-c')
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      // Chemin du plugin (résiliation par le portail client, message de Stripe relayé par le plugin) et
+      // chemin propre à la console (changement vers le siège).
+      fake.rejectNext('billingPortal.sessions.create', 'Invalid API Key provided: sk_live_****cle1')
+      const portal = await owner.post('/subscription/cancel', ref())
+      expect(portal.status).toBe(400)
+      expect(portal.json.message).toBe(STRIPE_FAILURE_MESSAGE)
+      fake.rejectNext('subscriptions.retrieve', "The provided key 'rk_live_****cle2' does not have the required permissions")
+      const upgrade = await owner.post('/subscription/upgrade', { ...ref(), plan: 'siege' })
+      expect(upgrade.status).toBe(400)
+      for (const res of [portal, upgrade]) {
+        expect(JSON.stringify(res.json)).not.toMatch(/live_|API Key|provided key/)
+      }
+      expect(upgrade.json.message).toBe(STRIPE_FAILURE_MESSAGE)
+      const lines = logged.mock.calls.map((c) => String(c[0])).join('\n')
+      expect(lines).toContain('cle1')
+      expect(lines).toContain('cle2')
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
+  it('offre changée chez Stripe, écriture en base refusée : échec audité au nom du propriétaire, code dédié', async () => {
+    const owner = await signedIn('owner-c')
+    const [current] = await activeRows(orgs.c as string)
+    const updates = fake.callsTo('subscriptions.update').length
+    const query = pool.query.bind(pool) as (...args: unknown[]) => Promise<unknown>
+    const spy = vi.spyOn(pool, 'query').mockImplementation(((text: unknown, ...rest: unknown[]) => {
+      if (typeof text === 'string' && text.startsWith('update "subscription" set "plan"')) return Promise.reject(new Error('panne simulée de la base'))
+      return query(text, ...rest)
+    }) as typeof pool.query)
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let res: { status: number; json: any }
+    try {
+      res = await owner.post('/subscription/upgrade', { ...ref(), plan: 'siege' })
+    } finally {
+      spy.mockRestore()
+      logged.mockRestore()
+    }
+    expect([res.status, res.json.code]).toEqual([500, SUBSCRIPTION_RECORD_FAILED])
+    // Stripe a bien été modifié, la base non : l'échec le dit, au nom du propriétaire, dans le journal de C.
+    expect(fake.callsTo('subscriptions.update')).toHaveLength(updates + 1)
+    expect(await activeRows(orgs.c as string)).toMatchObject([{ id: current?.id, plan: 'forfait' }])
+    const entry = audit.entries.filter((e) => e.action === 'billing.subscription.upgrade' && e.organizationId === orgs.c).at(-1)
+    expect(entry).toMatchObject({ result: 'failure', actor: { userId: users['owner-c'] }, details: { plan: 'siege', error: SUBSCRIPTION_RECORD_FAILED } })
   })
 })
 
