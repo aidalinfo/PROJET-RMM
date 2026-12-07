@@ -1,0 +1,8 @@
+# Contexte de l'image de la landing : ses fichiers et l'essai de fumée.
+*
+!apps/landing/
+!build/landing/
+apps/landing/tests
+apps/landing/README.md
+apps/landing/package.json
+**/node_modules

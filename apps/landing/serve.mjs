@@ -1,5 +1,7 @@
-// Serveur statique de développement de la landing, en Node pur (aucune dépendance).
-// Usage : `pnpm --filter @rmm/landing dev` (port 3000 par défaut, `PORT` pour en changer).
+// Serveur statique de la landing, en Node pur (aucune dépendance).
+// Développement : `pnpm --filter @rmm/landing dev` (port 3000 par défaut, `PORT` pour en changer).
+// Production : image build/landing/Dockerfile, qui sert le seul dossier public (`LANDING_ROOT`) avec un
+// cache court (`LANDING_CACHE_CONTROL`).
 import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize, resolve, sep } from 'node:path'
@@ -20,7 +22,7 @@ export const TYPES = {
 }
 
 /** Crée le serveur (sans l'écouter) qui sert le dossier `root`. */
-export function landingServer (root = ROOT) {
+export function landingServer (root = ROOT, { cacheControl = 'no-store' } = {}) {
   const base = resolve(root)
   return createServer(async (req, res) => {
     try {
@@ -33,10 +35,14 @@ export function landingServer (root = ROOT) {
       }
       if ((await stat(file).catch(() => null))?.isDirectory()) file = join(file, 'index.html')
       const body = await readFile(file)
-      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' })
+      res.writeHead(200, {
+        'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
+        'Cache-Control': cacheControl,
+        'X-Content-Type-Options': 'nosniff'
+      })
       res.end(req.method === 'HEAD' ? undefined : body)
     } catch (err) {
-      const missing = err && err.code === 'ENOENT'
+      const missing = err && (err.code === 'ENOENT' || err.code === 'EISDIR')
       res.writeHead(missing ? 404 : 500, { 'Content-Type': 'text/plain; charset=utf-8' })
       res.end(missing ? 'Introuvable' : 'Erreur du serveur')
       if (!missing) console.error(err)
@@ -46,5 +52,10 @@ export function landingServer (root = ROOT) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT) || 3000
-  landingServer().listen(port, () => console.log(`Landing servie sur http://localhost:${port}/`))
+  const root = process.env.LANDING_ROOT || ROOT
+  const cacheControl = process.env.LANDING_CACHE_CONTROL || 'no-store'
+  const server = landingServer(root, { cacheControl })
+  server.listen(port, () => console.log(`Landing servie sur http://localhost:${port}/`))
+  // Arrêt propre sous Kubernetes (SIGTERM) : Node, PID 1 du conteneur, n'a pas de gestionnaire par défaut.
+  for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => server.close(() => process.exit(0)))
 }

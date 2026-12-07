@@ -14,6 +14,16 @@ pnpm --filter @rmm/landing test     # liens, importmap, nom, images de repli, se
 `serve.mjs` est un serveur statique en Node pur (`node:http`). La page s'ouvre aussi directement en
 `file://`. Les tests (`tests/`, `node:test`) tournent dans la CI (`.seve/workflows/checks.yml`).
 
+## Déploiement
+
+Servie sur `https://rmm.pulsemyit.fr` par le cluster ecoprod (namespace `rmm`, dépôt
+`infra-k8s-aidalinfo-ecoprod`, `clusters/INFRA-k8s-aidalinfo-ecoprod/rmm/landing.yml`). L'image
+`rg.fr-par.scw.cloud/aidalinfo-prod/rmm-landing:vX.Y.Z` (`build/landing/Dockerfile`) ne contient que les
+fichiers publics et `serve.mjs` (compte 65532, port 8080, cache de 5 min). Elle est publiée par
+`.seve/workflows/main.yml` **avec la release du produit** (même tag que rmm-server et rmm-console,
+`docs/exploitation/release.md`) ; Flux la déploie. Une retouche de la landing part donc en production à
+la release suivante.
+
 ## Direction
 
 L'énergie de Signal porte l'ouverture : le titre en Archivo condensé, le bleu `#156cdd`. Derrière,

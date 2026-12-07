@@ -102,3 +102,26 @@ test('le serveur de développement sert la page et les scripts avec le bon type'
   assert.notEqual(outside.status, 200)
   await outside.text()
 })
+
+test("le serveur applique l'en-tête de cache demandé (image de production)", async (t) => {
+  const server = landingServer(ROOT, { cacheControl: 'public, max-age=300' })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const page = await fetch(`http://127.0.0.1:${server.address().port}/`)
+  assert.equal(page.headers.get('cache-control'), 'public, max-age=300')
+  assert.equal(page.headers.get('x-content-type-options'), 'nosniff')
+  await page.text()
+})
+
+// build/landing/Dockerfile ne copie dans l'image que index.html, les *.js et *.svg de la racine et
+// stills/ : une page qui référencerait un autre fichier serait cassée en production seulement.
+test("chaque fichier relatif référencé par la page est copié dans l'image de production", () => {
+  const dockerfile = readFileSync(join(ROOT, '../../build/landing/Dockerfile'), 'utf8')
+  for (const copied of ['index.html', '*.js', '*.svg', 'stills']) {
+    assert.ok(dockerfile.includes(`apps/landing/${copied}`), `le Dockerfile ne copie plus apps/landing/${copied}`)
+  }
+  const refs = [...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]).filter(isRelative)
+  for (const ref of refs.map((r) => r.split(/[?#]/)[0].replace(/^\.\//, ''))) {
+    assert.match(ref, /^(?:index\.html|[^/]+\.(?:js|svg)|stills\/[^/]+)$/, `${ref} ne serait pas dans l'image`)
+  }
+})

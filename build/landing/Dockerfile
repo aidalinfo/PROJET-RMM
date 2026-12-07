@@ -1,0 +1,42 @@
+# syntax=docker/dockerfile:1.7
+#
+# Image de la landing (apps/landing) : fichiers statiques servis par apps/landing/serve.mjs (Node pur, sans
+# dépendance), compte non root 65532, port 8080. Publiée au registre Scaleway par .seve/workflows/main.yml
+# avec la release du produit (même tag vX.Y.Z que rmm-server et rmm-console), déployée sur le cluster
+# ecoprod (rmm.pulsemyit.fr). Ne fait pas partie de l'installation auto-hébergée (deploy/compose).
+#
+#   docker buildx build -f build/landing/Dockerfile --platform linux/amd64 -t rmm-landing .
+#
+# Aucune construction : seuls les fichiers publics sont copiés (ni README, ni tests, ni package.json).
+# tests/landing.test.mjs vérifie que la page ne référence rien d'autre.
+
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS runtime
+
+ARG GIT_COMMIT=unknown
+LABEL org.opencontainers.image.title="rmm-landing" \
+      org.opencontainers.image.description="Landing de Pulse RMM (fichiers statiques)" \
+      org.opencontainers.image.licenses="AGPL-3.0-only" \
+      org.opencontainers.image.source="https://github.com/aidalinfo/PROJET-RMM" \
+      org.opencontainers.image.revision="${GIT_COMMIT}"
+
+ENV NODE_ENV=production \
+    PORT=8080 \
+    LANDING_ROOT=/app/public \
+    LANDING_CACHE_CONTROL="public, max-age=300"
+WORKDIR /app
+# Fichiers à root, en lecture seule pour le compte du service.
+COPY apps/landing/serve.mjs /app/serve.mjs
+COPY apps/landing/index.html apps/landing/*.js apps/landing/*.svg /app/public/
+COPY apps/landing/stills /app/public/stills
+USER 65532:65532
+EXPOSE 8080
+ENTRYPOINT ["/nodejs/bin/node", "/app/serve.mjs"]
+
+# Essai de fumée (cible `smoke`, construite par .seve/workflows/main.yml avant la publication) : la page,
+# un script et une image servis avec le bon type, et rien hors du dossier public.
+FROM runtime AS smoke
+COPY build/landing/smoke.mjs /tmp/smoke.mjs
+RUN ["/nodejs/bin/node", "/tmp/smoke.mjs"]
+
+# Image par défaut (dernière étape).
+FROM runtime

@@ -3,7 +3,8 @@
 # sans registre) : voir images.yml. Procédure de release : docs/exploitation/release.md.
 #
 # Modèle maison (mypulse-journal-deplacements/.seve/workflows/main.yml), avec ces écarts :
-#   - deux images, rmm-server et rmm-console ; PAS de rmm-caddy : sur le cluster, l'entrée (TLS, routage)
+#   - trois images, rmm-server, rmm-console et rmm-landing (la landing, rmm.pulsemyit.fr, qui n'existe que
+#     sur le cluster) ; PAS de rmm-caddy : sur le cluster, l'entrée (TLS, routage)
 #     est faite par Traefik ; Caddy ne sert qu'à l'installation compose (images.yml) ;
 #   - linux/amd64 seulement : les nœuds du cluster sont des Scaleway GP1-XS (x86_64), cf.
 #     infra-k8s-aidalinfo-ecoprod (RIGHT-SIZING-7D-2026-10-02.md, `kubernetes.io/arch: amd64`) ;
@@ -119,6 +120,51 @@ jobs:
         with:
           image: ${{ steps.build.outputs.image }}
           to: rg.fr-par.scw.cloud/aidalinfo-prod/rmm-console:${{ steps.version.outputs.tag }}
+          immutable: true
+          registry-username: nologin
+          registry-password: ${{ secrets.SCW_SCRT_TK_PROD }}
+
+  # Landing de Pulse RMM (apps/landing, rmm.pulsemyit.fr) : même version et même déclencheur que les deux
+  # images serveur ; apps/landing/package.json suit la version du produit (tools/release/version.mjs).
+  rmm-landing:
+    if: ${{ seve.event_name == 'workflow_dispatch' || bumped('apps/console/package.json') }}
+    runs-on: [linux, docker, amd64]
+    environment: prod
+    timeout-minutes: 30
+    steps:
+      - id: version
+        name: Version
+        run: |
+          node tools/release/version.mjs --check
+          echo "tag=v$(node -p "require('./apps/console/package.json').version")" >> "$SEVE_OUTPUT"
+
+      - id: build
+        name: Construction de rmm-landing
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/landing/Dockerfile
+          platforms: linux/amd64
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+
+      - name: Essai de fumée
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/landing/Dockerfile
+          target: smoke
+          platforms: linux/amd64
+
+      - name: Trivy (non bloquant)
+        uses: seve/trivy@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          exit-code: '0'
+
+      - name: Publication
+        uses: seve/docker-push@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          to: rg.fr-par.scw.cloud/aidalinfo-prod/rmm-landing:${{ steps.version.outputs.tag }}
           immutable: true
           registry-username: nologin
           registry-password: ${{ secrets.SCW_SCRT_TK_PROD }}
