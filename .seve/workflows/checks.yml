@@ -72,6 +72,12 @@ jobs:
           CARGO_TARGET_DIR: target-windows
         outputs-files: ['target-windows']
         run: cargo clippy --all-targets --locked --target aarch64-pc-windows-msvc -p rmm-protocol -p rmm-agent-windows -- -D warnings
+      # Garde des exceptions de .cargo/audit.toml (issue #41) : chaque crate d'un avis ignoré reste hors
+      # du graphe résolu par Cargo (toutes cibles, toutes sortes de dépendances), témoin compris. Ici et
+      # non dans le job `audit` : il faut cargo. Ne dépend que des manifestes et du verrou, d'où le cache.
+      - name: Garde des exceptions d'audit (graphe résolu)
+        inputs: ['Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml', 'rust-toolchain.toml', '.cargo/audit.toml', 'tools/audit-dependances.sh', 'tools/telecharger.sh', 'tools/exceptions.mjs']
+        run: sh tools/audit-dependances.sh graphe
 
   # Tests Rust sans base, en deux étapes à `inputs:` bornés :
   #   - les crates de l'agent (protocole, bureau, agents Linux, macOS, Windows, Android), qui ne dépendent d'aucune
@@ -229,14 +235,15 @@ jobs:
         inputs: ['deploy/**']
         run: sh deploy/backup/tests/ci.sh
 
-  # Scripts de construction de l'agent Windows : version du binaire de recette (recette-version.sh) et
-  # garde des binaires extraits (check-dist.sh), sur des copies temporaires et de faux binaires.
+  # Scripts de construction de l'agent Windows : version du binaire de recette (recette-version.sh),
+  # garde des binaires extraits (check-dist.sh) et étape de signature des finalize.sh Windows, Linux et
+  # macOS (issue #39), sur des copies temporaires et de faux binaires.
   agent-build-scripts:
     runs-on: [linux]
     timeout-minutes: 5
     steps:
       - name: Scripts de construction de l'agent Windows (tests)
-        inputs: ['build/agent-windows/**', 'Cargo.toml', 'Cargo.lock']
+        inputs: ['build/agent-windows/**', 'build/agent-linux/finalize.sh', 'build/agent-linux/Dockerfile', 'build/agent-macos/finalize.sh', 'build/agent-macos/Dockerfile', 'Cargo.toml', 'Cargo.lock']
         run: sh build/agent-windows/tests/ci.sh
 
   # Version du produit (docs/exploitation/release.md) : tests de tools/release/version.mjs, puis cohérence
@@ -310,19 +317,42 @@ jobs:
           [ "$(stat -c %a "$work/.env")" = 600 ] || { echo ".env doit être en 0600" >&2; exit 1; }
           echo "generate-secrets.sh : OK"
 
-  # Audit des dépendances (CDC S12) : Cargo.lock contre la base RustSec (cargo-audit précompilé, SHA-256
+  # Audit des dépendances (CDC S12) : échéances des exceptions, puis Cargo.lock contre la base RustSec (cargo-audit précompilé, SHA-256
   # figé, sans chaîne Rust) et dépendances npm de production au niveau high. Exceptions versionnées :
   # .cargo/audit.toml, `auditConfig` de pnpm-workspace.yaml (docs/exploitation/audit-dependances.md).
   # `cache: false` VOULU : le résultat dépend de la base d'avis du jour, pas seulement des verrous. Une
   # unité prouvée ne serait plus rejouée tant que le verrou ne change pas, et un avis publié demain
-  # resterait invisible. Ne pas « optimiser ».
+  # resterait invisible, et une exception échue ne ferait pas échouer. Ne pas « optimiser ».
+  # Rejoué chaque nuit hors de tout commit par audit-quotidien.yml (issue #41).
   audit:
     runs-on: [linux]
     timeout-minutes: 10
     steps:
+      # Contrôle des échéances des exceptions (.cargo/audit.toml, pnpm-workspace.yaml, .gitleaks.toml) :
+      # tests du contrôle lui-même. Les échéances réelles sont vérifiées par les étapes `cache: false`.
+      - name: Échéances des exceptions (tests)
+        inputs: ['tools/exceptions.mjs', 'tools/exceptions.test.mjs', '.cargo/audit.toml', '.gitleaks.toml']
+        run: node --test tools/exceptions.test.mjs
+      # Entrées de la chaîne de construction figées par empreinte (issue #40) : contrôle statique.
+      - name: Entrées de construction figées
+        inputs: ['tools/**', 'build/**', 'deploy/**', 'package.json']
+        run: node --test tools/entrees-figees.test.mjs
       - name: Audit des dépendances Rust (RustSec)
         cache: false
         run: sh tools/audit-dependances.sh rust
       - name: Audit des dépendances npm (production, high)
         cache: false
         run: sh tools/audit-dependances.sh npm
+
+  # Analyse de secrets (CDC S11, issue #38) : gitleaks (binaire précompilé, SHA-256 figé) sur l'arbre du
+  # dépôt, après un témoin `sk_live_…` tiré au hasard qui doit être détecté sans que sa valeur s'affiche.
+  # Exceptions : .gitleaks.toml, fichier et valeur précis, datées (docs/exploitation/analyse-secrets.md).
+  # Sans `inputs:` : l'empreinte est l'arbre entier, tout fichier ajouté ou modifié relance l'analyse.
+  # `cache: false` : les échéances des exceptions dépendent du jour, pas seulement de l'arbre.
+  secrets:
+    runs-on: [linux]
+    timeout-minutes: 10
+    steps:
+      - name: Analyse de secrets (gitleaks)
+        cache: false
+        run: sh tools/analyse-secrets.sh

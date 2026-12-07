@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 #
 # Image de la landing (apps/landing) : fichiers statiques servis par apps/landing/serve.mjs (Node pur, sans
 # dépendance), compte non root 65532, port 8080. Publiée au registre Scaleway par .seve/workflows/main.yml

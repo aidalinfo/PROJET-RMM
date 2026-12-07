@@ -1,0 +1,20 @@
+# Analyse de secrets (CDC S11), lue par gitleaks dans tools/analyse-secrets.sh (job `secrets` de
+# .seve/workflows/checks.yml). Doc : docs/exploitation/analyse-secrets.md.
+#
+# Règles par défaut de gitleaks, plus des exceptions versionnées pour les seules valeurs FACTICES.
+# Chaque exception :
+#   - vise un fichier précis ET une valeur précise (`condition = "AND"`) : jamais un dossier entier ;
+#   - porte dans `description` sa date de réexamen, « réexamen avant le AAAA-MM-JJ ». Passé ce jour, le
+#     job échoue (tools/exceptions.mjs) : on revoit l'exception, on repousse la date ou on la retire.
+# Une vraie fuite ne s'ajoute JAMAIS ici : elle se révoque (docs/exploitation/analyse-secrets.md § 3).
+
+title = "Pulse RMM"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Jeton témoin des tests du masquage des journaux (Caddyfile, filtre d'IP) ; examiné le 2026-12-07 ; réexamen avant le 2027-12-07"
+condition = "AND"
+paths = ['''^apps/console/tests/unit/(caddyfile-log|ip-filter)\.spec\.ts$''']
+regexes = ['''^jeton-temoin-5f3a9c$''']

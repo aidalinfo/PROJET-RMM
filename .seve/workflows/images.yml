@@ -4,7 +4,8 @@
 # Images conteneur de l'instance auto-hébergée (deploy/compose) : rmm-server, rmm-console et rmm-caddy
 # (Caddy + layer4), chacune pour linux/amd64 et linux/arm64 (compilation croisée, sans émulation).
 # Pas de registre pour l'instance : AUCUN secret. Chaque image est publiée en ARTEFACT du run, en archive
-# OCI nommée pour `docker load`. Scan Trivy non bloquant. Hors gate du land (trop long).
+# OCI nommée pour `docker load`. Scan Trivy informatif, bloquant sur CRITICAL au tag v* seulement (#41).
+# Hors gate du land (trop long).
 #
 # Quand (règle du 2026-11-28, docs/exploitation/ci.md) : les artefacts sont gardés 30 jours et la CLI ne
 # sait pas les supprimer. Ils ne sont donc produits QUE lorsqu'on en a besoin :
@@ -61,6 +62,16 @@ jobs:
         with:
           image: ${{ steps.build.outputs.image }}
           exit-code: '0'
+      # Au tag v* seulement (issue #41) : une vulnérabilité CRITICAL dans l'image fait échouer la release.
+      # La nuit et à la demande, le scan reste informatif (étape précédente). seve/trivy@v1 n'a pas de
+      # filtre « corrigé seulement » : une CRITICAL sans correctif bloque aussi (release.md § Trivy).
+      - name: Trivy (bloquant sur CRITICAL au tag)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        uses: seve/trivy@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          severity: CRITICAL
+          exit-code: '1'
       # Archive et artefact : pas pour la construction de nuit (vérification seule, aucun artefact).
       - name: Archive pour docker load
         if: ${{ seve.event_name != 'schedule' }}
@@ -114,6 +125,16 @@ jobs:
         with:
           image: ${{ steps.build.outputs.image }}
           exit-code: '0'
+      # Au tag v* seulement (issue #41) : une vulnérabilité CRITICAL dans l'image fait échouer la release.
+      # La nuit et à la demande, le scan reste informatif (étape précédente). seve/trivy@v1 n'a pas de
+      # filtre « corrigé seulement » : une CRITICAL sans correctif bloque aussi (release.md § Trivy).
+      - name: Trivy (bloquant sur CRITICAL au tag)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        uses: seve/trivy@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          severity: CRITICAL
+          exit-code: '1'
       # Archive et artefact : pas pour la construction de nuit (vérification seule, aucun artefact).
       - name: Archive pour docker load
         if: ${{ seve.event_name != 'schedule' }}
@@ -158,6 +179,16 @@ jobs:
         with:
           image: ${{ steps.build.outputs.image }}
           exit-code: '0'
+      # Au tag v* seulement (issue #41) : une vulnérabilité CRITICAL dans l'image fait échouer la release.
+      # La nuit et à la demande, le scan reste informatif (étape précédente). seve/trivy@v1 n'a pas de
+      # filtre « corrigé seulement » : une CRITICAL sans correctif bloque aussi (release.md § Trivy).
+      - name: Trivy (bloquant sur CRITICAL au tag)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        uses: seve/trivy@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          severity: CRITICAL
+          exit-code: '1'
       # Archive et artefact : pas pour la construction de nuit (vérification seule, aucun artefact).
       - name: Archive pour docker load
         if: ${{ seve.event_name != 'schedule' }}

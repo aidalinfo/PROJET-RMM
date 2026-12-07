@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 #
 # Construction croisée de l'agent Windows (rmm-agent.exe) depuis Linux, pour
 # x86_64-pc-windows-msvc (cible n°1) et aarch64-pc-windows-msvc (CDC §9.2).
@@ -36,10 +36,17 @@ RUN cargo install --locked "cargo-xwin@${CARGO_XWIN_VERSION}"
 # Build Tools et du Windows SDK (https://go.microsoft.com/fwlink/?LinkId=2086102), condition de
 # leur téléchargement par xwin. Ces fichiers ne restent que dans l'étape de construction : ils ne
 # sont ni dans l'image finale ni redistribués.
+#
+# Versions FIGÉES (issue #40) : manifeste Visual Studio 17, Windows SDK 10.0.26100 et CRT MSVC 14.44.17.14
+# (les plus récents du manifeste au 2026-12-07). Sans elles, xwin prend les plus récents du jour et la
+# construction change sans commit. Le contenu de chaque paquet est vérifié par xwin contre le SHA-256 du
+# manifeste de Microsoft. Mise à jour : docs/exploitation/binaires-agent.md § 1.
 ENV XWIN_ACCEPT_LICENSE=1 \
     XWIN_CACHE_DIR=/opt/xwin \
     XWIN_ARCH=x86_64,aarch64 \
     XWIN_VERSION=17 \
+    XWIN_SDK_VERSION=10.0.26100 \
+    XWIN_CRT_VERSION=14.44.17.14 \
     XWIN_CROSS_COMPILER=clang-cl
 RUN cargo xwin cache xwin && du -sh /opt/xwin && find /opt/xwin -maxdepth 3 -type d | head -20
 
@@ -81,13 +88,28 @@ RUN set -eu; \
       cp "${exe}" "/out/${target}/rmm-agent.exe"; \
     done
 
-# Signature (lot 8, reportée) : point d'accroche, DÉSACTIVÉ par défaut. SIGN_COMMAND reçoit le
-# chemin de chaque binaire en dernier argument et doit REMPLACER toute signature existante
-# (jsign --replace, ou osslsigncode remove-signature d'abord). Le manifeste est calculé APRÈS.
-ARG SIGN_COMMAND=""
+# Signature (lot 8, reportée) : point d'accroche, DÉSACTIVÉ par défaut. Jamais par un argument de
+# construction (il resterait dans l'historique de l'image, issue #39) : le secret BuildKit `signing`,
+# monté le temps de cette seule étape, est un fragment shell qui définit SIGN_COMMAND et VERIFY_COMMAND
+# (et ce dont elles ont besoin). SIGN_COMMAND reçoit le chemin de chaque binaire en dernier argument et
+# doit REMPLACER toute signature existante (jsign --replace, ou osslsigncode remove-signature d'abord) ;
+# VERIFY_COMMAND, obligatoire avec elle, vérifie la signature posée. SIGNING_ID (public : empreinte du
+# certificat) est exigé avec le secret : il entre dans la clé de cache, car BuildKit ignore le contenu
+# des secrets et une construction signée ne doit jamais reprendre une étape construite sans eux.
+# Le manifeste est calculé APRÈS. Doc : docs/exploitation/binaires-agent.md § 3.
+ARG SIGNING_ID=""
 ARG GIT_COMMIT=unknown
 COPY build/agent-windows/finalize.sh /usr/local/bin/finalize.sh
-RUN SIGN_COMMAND="${SIGN_COMMAND}" GIT_COMMIT="${GIT_COMMIT}" sh /usr/local/bin/finalize.sh /out /src/Cargo.toml
+RUN --mount=type=secret,id=signing \
+    set -eu; \
+    SIGN_COMMAND=""; VERIFY_COMMAND=""; \
+    if [ -s /run/secrets/signing ]; then \
+      [ -n "${SIGNING_ID}" ] || { echo "secret signing sans SIGNING_ID : refusé (cache de BuildKit)" >&2; exit 1; }; \
+      . /run/secrets/signing; \
+      echo "signature activée (SIGNING_ID ${SIGNING_ID})"; \
+    fi; \
+    SIGN_COMMAND="${SIGN_COMMAND}" VERIFY_COMMAND="${VERIFY_COMMAND}" GIT_COMMIT="${GIT_COMMIT}" \
+    sh /usr/local/bin/finalize.sh /out /src/Cargo.toml
 
 # Étape finale : les binaires et le manifeste, rien d'autre.
 FROM scratch

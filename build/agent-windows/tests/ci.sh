@@ -1,6 +1,7 @@
 #!/bin/sh
 # Tests des scripts de construction de l'agent Windows (job agent-build-scripts de checks.yml) :
-# version de recette (recette-version.sh) et contrôle des binaires extraits (check-dist.sh), sur des
+# version de recette (recette-version.sh), contrôle des binaires extraits (check-dist.sh) et étape de
+# signature des finalize.sh Windows, Linux et macOS (issue #39), sur des
 # copies temporaires du Cargo.toml et du Cargo.lock du dépôt et de faux binaires.
 #
 #   sh build/agent-windows/tests/ci.sh
@@ -80,6 +81,51 @@ check "binaire de recette à la version livrée refusé" \
   '! sh "$scripts/check-dist.sh" recette "$work/livre-pollue" "$current" 2> /dev/null'
 rm "$work/recette/aarch64-pc-windows-msvc/rmm-agent.exe"
 check "cible manquante refusée" '! sh "$scripts/check-dist.sh" recette "$work/recette" "$expected" > /dev/null 2>&1'
+
+# --- Signature (issue #39) : finalize.sh des trois systèmes -------------------------------------
+# Faux binaire PE : en-tête MZ, e_lfanew = 64 (octet 0x3C), « PE\0\0 », Machine (u16 petit-boutiste).
+fake_pe() { # <fichier> <machine : 8664|aa64>
+  mkdir -p "$(dirname "$1")"
+  { printf 'MZ'; head -c 58 /dev/zero; printf '\100\000\000\000'
+    printf 'PE\000\000'
+    case "$2" in 8664) printf '\144\206' ;; aa64) printf '\144\252' ;; esac
+    head -c 64 /dev/zero; } > "$1"
+}
+win_dist() { # <dossier>
+  rm -rf "$1"
+  fake_pe "$1/x86_64-pc-windows-msvc/rmm-agent.exe" 8664
+  fake_pe "$1/aarch64-pc-windows-msvc/rmm-agent.exe" aa64
+}
+finalize_win() { sh "$scripts/finalize.sh" "$1" "$root/Cargo.toml" > "$work/finalize.log" 2>&1; }
+manifest_field() { node -e 'const m=require(process.argv[1]); console.log(process.argv[2]==="files" ? m.files.map((f)=>f.signed).join(",") : m[process.argv[2]])' "$1/manifest.json" "$2"; }
+
+win_dist "$work/win-nu"
+check "Windows sans signature : manifeste et fichiers signed: false" \
+  'finalize_win "$work/win-nu" && [ "$(manifest_field "$work/win-nu" signed)" = false ] && [ "$(manifest_field "$work/win-nu" files)" = false,false ]'
+# Fausse signature : un marqueur ajouté en fin de fichier ; fausse vérification : le marqueur est là.
+printf '%s\n' 'for f do :; done; printf signe >> "$f"' > "$work/sign.sh"
+printf '%s\n' 'for f do :; done; [ "$(tail -c 5 "$f")" = signe ]' > "$work/verify.sh"
+win_dist "$work/win-sans-verif"
+check "Windows : SIGN_COMMAND sans VERIFY_COMMAND refusé, aucun manifeste" \
+  '! SIGN_COMMAND="sh $work/sign.sh" finalize_win "$work/win-sans-verif" && [ ! -e "$work/win-sans-verif/manifest.json" ]'
+win_dist "$work/win-verif-ko"
+check "Windows : signature refusée par VERIFY_COMMAND, aucun manifeste" \
+  '! SIGN_COMMAND="sh $work/sign.sh" VERIFY_COMMAND=false finalize_win "$work/win-verif-ko" && [ ! -e "$work/win-verif-ko/manifest.json" ]'
+win_dist "$work/win-signe"
+check "Windows : signé puis vérifié, manifeste et fichiers signed: true" \
+  'SIGN_COMMAND="sh $work/sign.sh" VERIFY_COMMAND="sh $work/verify.sh" finalize_win "$work/win-signe" && [ "$(manifest_field "$work/win-signe" signed)" = true ] && [ "$(manifest_field "$work/win-signe" files)" = true,true ]'
+check "Linux : SIGN_COMMAND sans VERIFY_COMMAND refusé" \
+  '! SIGN_COMMAND=true sh "$root/build/agent-linux/finalize.sh" "$work/linux-vide" "$root/Cargo.toml" 2> "$work/linux.err" && grep -q VERIFY_COMMAND "$work/linux.err"'
+# Linux : la signature couvre les binaires de mise à jour ET les paquets (l'ancienne étape ne signait
+# que les paquets). Contrôle du script : les deux listes passent dans la même boucle de signature.
+check "Linux : binaires de mise à jour et paquets signés par la même boucle" \
+  'grep -q "for file in \$binaries \$packages; do" "$root/build/agent-linux/finalize.sh"'
+check "macOS : SIGN_COMMAND sans VERIFY_COMMAND refusé" \
+  '! SIGN_COMMAND=true sh "$root/build/agent-macos/finalize.sh" "$work/mac-vide" "$root/Cargo.toml" /dev/null 2> "$work/mac.err" && grep -q VERIFY_COMMAND "$work/mac.err"'
+for dockerfile in agent-windows agent-linux agent-macos; do
+  check "$dockerfile : aucune commande de signature en argument de construction" \
+    '! grep -Eq "^ARG (SIGN|VERIFY)_COMMAND" "$root/build/$dockerfile/Dockerfile"'
+done
 
 [ "$failures" = 0 ] || { echo "$failures échec(s)" >&2; exit 1; }
 echo "scripts de construction de l'agent Windows : tout est vert"

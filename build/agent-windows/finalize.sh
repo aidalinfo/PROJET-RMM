@@ -1,11 +1,16 @@
 #!/bin/sh
 # Dernière étape de la construction des binaires Windows (Dockerfile) :
-#   1. signature, si SIGN_COMMAND est défini (lot 8, désactivée par défaut) ;
+#   1. signature, si SIGN_COMMAND est défini (lot 8, désactivée par défaut), puis VÉRIFICATION de chaque
+#      binaire par VERIFY_COMMAND, obligatoire dès que SIGN_COMMAND l'est (issue #39) : `signed: true`
+#      n'est écrit qu'après une vérification réussie, jamais sur un simple changement d'empreinte ;
 #   2. contrôle de l'en-tête PE de chaque binaire (machine attendue pour sa cible) ;
 #   3. manifeste manifest.json (nom, cible, taille, SHA-256, machine PE ; version, commit),
 #      calculé APRÈS la signature (CDC §4.3 mécanisme 8).
 #
-# Usage : SIGN_COMMAND=… GIT_COMMIT=… finalize.sh <répertoire de sortie> <Cargo.toml du workspace>
+# Usage : SIGN_COMMAND=… VERIFY_COMMAND=… GIT_COMMIT=… finalize.sh <sortie> <Cargo.toml du workspace>
+# Les deux commandes reçoivent le chemin du binaire en dernier argument ; VERIFY_COMMAND sort en erreur si
+# la signature est absente, invalide ou d'un autre signataire. Dans l'image, elles viennent du secret
+# BuildKit `signing`, jamais d'un argument de construction (Dockerfile).
 # Le répertoire contient <cible>/rmm-agent.exe.
 set -eu
 
@@ -13,6 +18,12 @@ out=$1
 workspace_manifest=$2
 commit=${GIT_COMMIT:-unknown}
 sign_command=${SIGN_COMMAND:-}
+verify_command=${VERIFY_COMMAND:-}
+
+if [ -n "$sign_command" ] && [ -z "$verify_command" ]; then
+  echo "SIGN_COMMAND sans VERIFY_COMMAND : une signature non vérifiée n'est jamais déclarée (issue #39)" >&2
+  exit 1
+fi
 
 version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$workspace_manifest" | head -n 1)
 [ -n "$version" ] || { echo "version introuvable dans $workspace_manifest" >&2; exit 1; }
@@ -43,7 +54,6 @@ signed=false
 if [ -z "$sign_command" ]; then
   echo "signature DÉSACTIVÉE (lot 8 reporté) : binaires NON signés, SIGN_COMMAND vide"
 else
-  signed=true
   for file in $files; do
     before=$(sha256sum "$file" | cut -d' ' -f1)
     echo "signature de $file"
@@ -52,7 +62,12 @@ else
     sh -c "$sign_command \"\$1\"" sign "$file"
     after=$(sha256sum "$file" | cut -d' ' -f1)
     [ "$before" != "$after" ] || { echo "$file : SIGN_COMMAND n'a pas modifié le binaire" >&2; exit 1; }
+    echo "vérification de la signature de $file"
+    sh -c "$verify_command \"\$1\"" verify "$file" \
+      || { echo "$file : VERIFY_COMMAND a refusé la signature" >&2; exit 1; }
   done
+  # Tous les binaires sont signés ET vérifiés : jamais de manifeste partiellement signé.
+  signed=true
 fi
 
 entries=""

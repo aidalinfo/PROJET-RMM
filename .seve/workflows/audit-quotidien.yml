@@ -1,0 +1,35 @@
+# Veille quotidienne, indépendante des commits (issue #41) : l'audit des dépendances et l'analyse de
+# secrets de checks.yml, rejoués chaque nuit sur `main`. Un avis RustSec ou npm publié après le dernier
+# land, ou une exception arrivée à échéance, fait échouer ce run le lendemain au plus tard, même si
+# personne n'intègre rien. Mêmes scripts que les jobs `audit` et `secrets` de checks.yml : les tenir
+# alignés. Rien de plus lourd ici (pas de chaîne Rust : la garde du graphe ne dépend que des verrous,
+# elle tourne à chaque CI dans `rust-lint`).
+#
+# Un run rouge se traite comme une gate rouge : docs/exploitation/audit-dependances.md § 2 (avis) et
+# docs/exploitation/analyse-secrets.md § 3 (secret). Suivi : `seve ci runs --workflow audit-quotidien.yml`.
+name: audit-quotidien
+on:
+  schedule:
+    - cron: '40 4 * * *'
+  workflow_dispatch:
+concurrency:
+  group: audit-quotidien
+  cancel-in-progress: true
+jobs:
+  audit:
+    runs-on: [linux]
+    timeout-minutes: 10
+    steps:
+      - name: Audit des dépendances Rust (RustSec)
+        cache: false
+        run: sh tools/audit-dependances.sh rust
+      - name: Audit des dépendances npm (production, high)
+        cache: false
+        run: sh tools/audit-dependances.sh npm
+  secrets:
+    runs-on: [linux]
+    timeout-minutes: 10
+    steps:
+      - name: Analyse de secrets (gitleaks)
+        cache: false
+        run: sh tools/analyse-secrets.sh

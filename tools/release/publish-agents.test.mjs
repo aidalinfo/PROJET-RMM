@@ -14,14 +14,14 @@ import { PublishError, plan, publish } from './publish-agents.mjs'
 const sha = (text) => createHash('sha256').update(text).digest('hex')
 
 /** Écrit un artefact (fichiers + manifest.json) ; rend `{ dir, manifest }`. */
-function artifact (root, name, version, files) {
+function artifact (root, name, version, files, signed = false) {
   const dir = join(root, name)
   const entries = files.map(({ path, content, ...rest }) => {
     mkdirSync(dirname(join(dir, path)), { recursive: true })
     writeFileSync(join(dir, path), content)
-    return { path, size: content.length, sha256: sha(content), ...rest }
+    return { path, size: content.length, sha256: sha(content), signed, ...rest }
   })
-  const manifest = { product: 'rmm-agent', version, files: entries }
+  const manifest = { product: 'rmm-agent', version, signed, files: entries }
   writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest))
   return { dir, manifest }
 }
@@ -60,6 +60,30 @@ test('plan : binaires Windows, binaire et paquets Linux, binaire universel macOS
     'macos/aarch64/binary/rmm-agent',
   ])
   assert.equal(items[5].sha256, sha('universal'))
+})
+
+test('plan : signature cohérente par système, systèmes différents admis (macOS signé, Windows non)', (t) => {
+  const sources = fixture(t)
+  sources.macos.manifest.signed = true
+  for (const entry of sources.macos.manifest.files) entry.signed = entry.arch === 'universal'
+  assert.equal(plan(sources).items.length, 7)
+})
+
+test('plan : manifeste partiellement signé refusé avant tout envoi (issue #39)', (t) => {
+  const sources = fixture(t)
+  // Paquets signés, binaire de mise à jour non : le cas que l'ancien finalize.sh Linux produisait.
+  sources.linux.manifest.signed = true
+  for (const entry of sources.linux.manifest.files) entry.signed = entry.kind !== 'binary'
+  assert.throws(() => plan(sources), /signature partielle.*bin\/x86_64-unknown-linux-gnu\/rmm-agent signed: false/)
+  const windows = fixture(t)
+  windows.windows.manifest.files[1].signed = true
+  assert.throws(() => plan(windows), /signature partielle/)
+})
+
+test('plan : manifeste sans champ « signed » refusé', (t) => {
+  const sources = fixture(t)
+  delete sources.windows.manifest.signed
+  assert.throws(() => plan(sources), /sans champ « signed »/)
 })
 
 test('plan : versions différentes refusées', (t) => {

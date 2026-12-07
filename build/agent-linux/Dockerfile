@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 #
 # Agent Linux (rmm-agent) : binaires x86_64 et aarch64, paquets .deb et .rpm, manifeste.
 # Doc : docs/exploitation/agent-linux.md.
@@ -77,14 +77,26 @@ RUN set -eu; \
 COPY build/agent-linux ./build/agent-linux
 RUN sh build/agent-linux/package.sh Cargo.toml
 
-# Signature des paquets (lot 8, reportée ; pas de dépôt publié, donc pas de signature de dépôt) :
-# point d'accroche DÉSACTIVÉ par défaut. SIGN_COMMAND reçoit le chemin de chaque .deb et .rpm en
-# dernier argument (ex. « rpmsign --addsign », « dpkg-sig --sign builder »). Le manifeste est
-# calculé APRÈS.
-ARG SIGN_COMMAND=""
+# Signature (lot 8, reportée ; pas de dépôt publié, donc pas de signature de dépôt) : point d'accroche
+# DÉSACTIVÉ par défaut. Jamais par un argument de construction (il resterait dans l'historique de
+# l'image, issue #39) : le secret BuildKit `signing`, monté le temps de cette seule étape, est un
+# fragment shell qui définit SIGN_COMMAND et VERIFY_COMMAND (obligatoire avec elle). Les deux reçoivent
+# le chemin de CHAQUE fichier distribué, binaires de mise à jour (bin/) et paquets, en dernier argument :
+# tout est signé et vérifié, ou rien. SIGNING_ID (public : empreinte de la clé) est exigé avec le
+# secret : il entre dans la clé de cache, car BuildKit ignore le contenu des secrets. Le manifeste est
+# calculé APRÈS. Doc : docs/exploitation/agent-linux.md (« Signature »).
+ARG SIGNING_ID=""
 ARG GIT_COMMIT=unknown
-RUN SIGN_COMMAND="${SIGN_COMMAND}" GIT_COMMIT="${GIT_COMMIT}" GLIBC_MAX="${GLIBC_MAX}" \
-    sh build/agent-linux/finalize.sh /out Cargo.toml
+RUN --mount=type=secret,id=signing \
+    set -eu; \
+    SIGN_COMMAND=""; VERIFY_COMMAND=""; \
+    if [ -s /run/secrets/signing ]; then \
+      [ -n "${SIGNING_ID}" ] || { echo "secret signing sans SIGNING_ID : refusé (cache de BuildKit)" >&2; exit 1; }; \
+      . /run/secrets/signing; \
+      echo "signature activée (SIGNING_ID ${SIGNING_ID})"; \
+    fi; \
+    SIGN_COMMAND="${SIGN_COMMAND}" VERIFY_COMMAND="${VERIFY_COMMAND}" GIT_COMMIT="${GIT_COMMIT}" \
+    GLIBC_MAX="${GLIBC_MAX}" sh build/agent-linux/finalize.sh /out Cargo.toml
 
 # Syntaxe de l'unité systemd, vérifiée par systemd lui-même (sans le lancer).
 FROM builder AS verify-unit

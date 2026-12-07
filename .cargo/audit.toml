@@ -1,6 +1,10 @@
 # Exceptions de l'audit des dépendances Rust (CDC S12), lues par cargo-audit
 # (tools/audit-dependances.sh, job `audit` de .seve/workflows/checks.yml).
 # Chaque exception est justifiée et datée ; doc : docs/exploitation/audit-dependances.md.
+# Format imposé (tools/exceptions.mjs, issue #41) : sur la ligne de l'avis, en commentaire, le crate en
+# cause (« crate <nom> ») et l'échéance (« réexamen avant le AAAA-MM-JJ », 366 jours au plus). Passé ce
+# jour, l'audit échoue. Le crate nommé doit rester hors du graphe compilé (garde « graphe » de
+# tools/audit-dependances.sh, job `rust-lint`) : sinon l'exception tombe d'elle-même.
 
 [advisories]
 ignore = [
@@ -11,7 +15,8 @@ ignore = [
   # ni compilés ni liés : sqlx n'active que PostgreSQL (crates/server-core/Cargo.toml).
   # Preuve : `cargo tree -i rsa --target all -e all` et `cargo tree -i libsqlite3-sys --target all
   # -e all` n'affichent rien (job Sève j_mwzo5kf8fwf8, 2026-11-28).
-  # Garde : tools/audit-dependances.sh échoue si un crate active sqlx avec sqlite, mysql ou any.
-  "RUSTSEC-2026-0459",
-  "RUSTSEC-2023-0071",
+  # Garde : tools/audit-dependances.sh graphe échoue si l'un de ces crates entre dans le graphe résolu
+  # (toutes cibles, toutes sortes de dépendances), quelle que soit la façon dont il y entre.
+  "RUSTSEC-2026-0459", # crate libsqlite3-sys ; réexamen avant le 2027-03-07
+  "RUSTSEC-2023-0071", # crate rsa ; réexamen avant le 2027-03-07
 ]

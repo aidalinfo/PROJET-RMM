@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 #
 # Caddy avec le module layer4 (github.com/mholt/caddy-l4) : il aiguille agents.<domaine> en passage TCP
 # (sans terminaison TLS) vers rmm-server, ce que le Caddy standard ne sait pas faire. Le binaire est
@@ -13,19 +13,22 @@
 # son comportement sur 127.0.0.1 (test-proxy.sh), et vérifie docker-compose.yml et sa surcharge locale
 # (`docker compose config`, sans démon Docker), et essaie les rôles PostgreSQL (postgres/test-roles.sh).
 
-ARG CADDY_VERSION=2.11.9
-ARG CADDY_L4_VERSION=v0.1.3
-
+# Versions de Caddy (2.11.9) et de caddy-l4 (v0.1.3), et de toutes leurs dépendances : caddy/build/go.mod
+# et go.sum, versionnés (issue #40 ; remplace `xcaddy build`, qui résolvait les dépendances à chaque
+# construction sans go.sum). `-mod=readonly` : un go.sum incomplet ou altéré fait échouer, rien n'est
+# résolu à la volée. GOTOOLCHAIN=auto : si l'image a un Go plus ancien que la directive `go` de go.mod,
+# Go télécharge EXACTEMENT cette version, vérifiée par la base de sommes de contrôle de Go (port 443).
+# Mise à jour (Go et réseau sur un job `seve run`, jamais en local) : dans caddy/build,
+#   go get github.com/caddyserver/caddy/v2@v<version> github.com/mholt/caddy-l4@v<version> && go mod tidy
+# puis rapatrier go.mod et go.sum, et monter les images `caddy:<version>-builder` et `caddy:<version>`
+# ci-dessous (empreintes) à la même version de Caddy.
 FROM --platform=$BUILDPLATFORM caddy:2.11.9-builder@sha256:cda07fe9d82728c7ac44d844306d435e98131423dc7b114f05a8a8ecfff94707 AS builder
-ARG CADDY_VERSION
-ARG CADDY_L4_VERSION
 ARG TARGETOS
 ARG TARGETARCH
-# GOTOOLCHAIN=auto : caddy-l4 peut demander un Go plus récent que celui de l'image (téléchargé en 443).
-RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} CGO_ENABLED=0 GOTOOLCHAIN=auto \
-    xcaddy build "v${CADDY_VERSION}" \
-      --with "github.com/mholt/caddy-l4@${CADDY_L4_VERSION}" \
-      --output /out/caddy \
+WORKDIR /src
+COPY caddy/build/ ./
+RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} CGO_ENABLED=0 GOTOOLCHAIN=auto GOFLAGS=-mod=readonly \
+    go build -trimpath -ldflags '-s -w' -o /out/caddy . \
  && ls -l /out/caddy
 
 FROM caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b AS runtime

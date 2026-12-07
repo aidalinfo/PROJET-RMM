@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 #
 # Agent Android (lot 13, ADR 0020) : bibliothèque Rust `rmm-agent-android` pour arm64-v8a et x86_64
 # (cargo-ndk), application Java assemblée SANS Gradle (android/build.sh : aapt2, javac, d8,

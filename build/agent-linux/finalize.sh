@@ -2,17 +2,28 @@
 # Dernière étape de la construction de l'agent Linux (Dockerfile) :
 #   1. contrôle de chaque binaire : en-tête ELF de sa cible (e_machine 0x3e x86_64, 0xb7 aarch64)
 #      et version de glibc requise au plus GLIBC_MAX (2.34, Rocky/AlmaLinux 9) ;
-#   2. signature des paquets, si SIGN_COMMAND est défini (désactivée par défaut : lot 8 reporté) ;
+#   2. signature, si SIGN_COMMAND est défini (lot 8 reporté : désactivée par défaut), de TOUS les fichiers
+#      distribués, binaires de mise à jour (bin/) ET paquets, puis vérification de chacun par
+#      VERIFY_COMMAND, obligatoire avec elle (issue #39) : tout signé et vérifié, ou rien, jamais un
+#      manifeste partiellement signé (l'ancienne étape ne signait que les paquets) ;
 #   3. manifeste manifest.json (nom, chemin, type, architecture, taille, SHA-256 ; version, commit),
 #      calculé APRÈS la signature.
-# Usage : SIGN_COMMAND=… GIT_COMMIT=… GLIBC_MAX=2.34 finalize.sh <sortie> <Cargo.toml du workspace>
+# Usage : SIGN_COMMAND=… VERIFY_COMMAND=… GIT_COMMIT=… GLIBC_MAX=2.34 finalize.sh <sortie> <Cargo.toml>
+# Les deux commandes reçoivent le chemin du fichier en dernier argument. Dans l'image, elles viennent du
+# secret BuildKit `signing`, jamais d'un argument de construction (Dockerfile).
 set -eu
 
 out=$1
 workspace_manifest=$2
 commit=${GIT_COMMIT:-unknown}
-sign_command=${SIGN_COMMAND:-}
 glibc_max=${GLIBC_MAX:-2.34}
+
+sign_command=${SIGN_COMMAND:-}
+verify_command=${VERIFY_COMMAND:-}
+if [ -n "$sign_command" ] && [ -z "$verify_command" ]; then
+  echo "SIGN_COMMAND sans VERIFY_COMMAND : une signature non vérifiée n'est jamais déclarée (issue #39)" >&2
+  exit 1
+fi
 
 version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$workspace_manifest" | head -n 1)
 [ -n "$version" ] || { echo "version introuvable dans $workspace_manifest" >&2; exit 1; }
@@ -27,13 +38,35 @@ version_le() {
   [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$2" ]
 }
 
+binaries=$(find "$out/bin" -name rmm-agent -type f | sort)
+[ -n "$binaries" ] || { echo "aucun binaire dans $out/bin" >&2; exit 1; }
+packages=$(find "$out/packages" -type f \( -name '*.deb' -o -name '*.rpm' \) | sort)
+[ -n "$packages" ] || { echo "aucun paquet dans $out/packages" >&2; exit 1; }
+
+signed=false
+if [ -z "$sign_command" ]; then
+  echo "signature DÉSACTIVÉE (lot 8 reporté) : binaires et paquets NON signés, SIGN_COMMAND vide"
+else
+  for file in $binaries $packages; do
+    before=$(sha256sum "$file" | cut -d' ' -f1)
+    echo "signature de $file"
+    sh -c "$sign_command \"\$1\"" sign "$file"
+    after=$(sha256sum "$file" | cut -d' ' -f1)
+    [ "$before" != "$after" ] || { echo "$file : SIGN_COMMAND n'a pas modifié le fichier" >&2; exit 1; }
+    echo "vérification de la signature de $file"
+    sh -c "$verify_command \"\$1\"" verify "$file" \
+      || { echo "$file : VERIFY_COMMAND a refusé la signature" >&2; exit 1; }
+  done
+  signed=true
+fi
+
 entries=""
 add_entry() {
   if [ -z "$entries" ]; then entries=$1; else entries="$entries,
 $1"; fi
 }
 
-for file in $(find "$out/bin" -name rmm-agent -type f | sort); do
+for file in $binaries; do
   target=$(basename "$(dirname "$file")")
   case "$target" in
     x86_64-*) expected=3e; arch=x86_64 ;;
@@ -50,25 +83,10 @@ for file in $(find "$out/bin" -name rmm-agent -type f | sort); do
   size=$(wc -c < "$file" | tr -d ' ')
   sha=$(sha256sum "$file" | cut -d' ' -f1)
   echo "bin/$target/rmm-agent : $size octets, sha256 $sha, e_machine 0x$machine, GLIBC_$glibc au plus"
-  add_entry "$(printf '    {"name": "rmm-agent", "path": "bin/%s/rmm-agent", "kind": "binary", "target": "%s", "arch": "%s", "size": %s, "sha256": "%s", "glibc_required": "%s", "signed": false}' \
-    "$target" "$target" "$arch" "$size" "$sha" "$glibc")"
+  add_entry "$(printf '    {"name": "rmm-agent", "path": "bin/%s/rmm-agent", "kind": "binary", "target": "%s", "arch": "%s", "size": %s, "sha256": "%s", "glibc_required": "%s", "signed": %s}' \
+    "$target" "$target" "$arch" "$size" "$sha" "$glibc" "$signed")"
 done
 
-packages=$(find "$out/packages" -type f \( -name '*.deb' -o -name '*.rpm' \) | sort)
-[ -n "$packages" ] || { echo "aucun paquet dans $out/packages" >&2; exit 1; }
-signed=false
-if [ -z "$sign_command" ]; then
-  echo "signature DÉSACTIVÉE (lot 8 reporté) : paquets NON signés, SIGN_COMMAND vide"
-else
-  signed=true
-  for file in $packages; do
-    before=$(sha256sum "$file" | cut -d' ' -f1)
-    echo "signature de $file"
-    sh -c "$sign_command \"\$1\"" sign "$file"
-    after=$(sha256sum "$file" | cut -d' ' -f1)
-    [ "$before" != "$after" ] || { echo "$file : SIGN_COMMAND n'a pas modifié le paquet" >&2; exit 1; }
-  done
-fi
 for file in $packages; do
   name=$(basename "$file")
   case "$name" in

@@ -49,5 +49,6 @@ scripts:
   preremove: build/agent-linux/scripts/preremove.sh
   postremove: build/agent-linux/scripts/postremove.sh
 # Signature GPG des paquets et d'un dépôt : PAS dans cette livraison (lot 8 reporté, aucun dépôt
-# publié). L'emplacement est l'étape SIGN_COMMAND de finalize.sh (désactivée par défaut) ; nfpm sait
-# aussi signer lui-même (deb.signature.key_file, rpm.signature.key_file), non utilisé ici.
+# publié). L'emplacement est l'étape SIGN_COMMAND de finalize.sh (désactivée par défaut), qui signe
+# binaires ET paquets, ou rien (issue #39) ; nfpm sait aussi signer lui-même (deb.signature.key_file,
+# rpm.signature.key_file), non utilisé ici.

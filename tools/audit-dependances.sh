@@ -3,6 +3,7 @@
 #
 #   sh tools/audit-dependances.sh rust   # Cargo.lock contre la base RustSec (cargo-audit)
 #   sh tools/audit-dependances.sh npm    # dépendances de production, vulnérabilités high et critical
+#   sh tools/audit-dependances.sh graphe # crates des exceptions hors du graphe compilé (cargo requis)
 #
 # Échoue sur toute vulnérabilité connue non couverte par une exception versionnée, et si la base
 # d'avis ou le registre est injoignable (jamais de vert par défaut). Exceptions : .cargo/audit.toml
@@ -11,6 +12,7 @@ set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
+. tools/telecharger.sh
 
 # Binaire précompilé (musl, statique) : pas de chaîne Rust ni de compilation dans la gate.
 # Mise à jour : nouvelle version et SHA-256 relevés sur la page de publication de rustsec/rustsec.
@@ -18,66 +20,74 @@ CARGO_AUDIT_VERSION=0.23.0
 CARGO_AUDIT_SHA256=4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811
 CARGO_AUDIT_URL="https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv$CARGO_AUDIT_VERSION/cargo-audit-x86_64-unknown-linux-musl-v$CARGO_AUDIT_VERSION.tgz"
 
-fetch() {
-  # Pas de curl sur les runners : téléchargement par node, empreinte vérifiée.
-  # shellcheck disable=SC2016 # code JavaScript, rien à développer
-  node -e '
-    const [url, out] = process.argv.slice(1);
-    (async () => {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(`${url} : HTTP ${r.status}`);
-      require("node:fs").writeFileSync(out, Buffer.from(await r.arrayBuffer()));
-    })().catch((e) => { console.error(e.message); process.exit(1); });
-  ' "$1" "$2"
-  echo "$3  $2" | sha256sum -c - > /dev/null || { echo "SHA-256 inattendu : $1" >&2; exit 1; }
+# Crate absent du graphe résolu de "$1" (manifeste de workspace) : toutes cibles, toutes sortes de
+# dépendances (normales, de construction, de développement), fonctionnalités telles qu'activées.
+# `cargo tree -i` n'écrit rien sur la sortie standard pour un crate inscrit au verrou mais non compilé
+# (« nothing to print »), et sort en 101 pour un crate absent du verrou : les deux cas sont « absent ».
+# Toute autre erreur (verrou périmé, registre injoignable) fait échouer : jamais de vert par défaut.
+crate_absent() {
+  manifest=$1 crate=$2
+  shift 2
+  err=$(mktemp)
+  if graph=$(cargo tree --manifest-path "$manifest" --target all -e all -i "$crate" --prefix none "$@" 2> "$err"); then
+    rm -f "$err"
+    [ -z "$graph" ] && return 0
+    echo "$crate est dans le graphe résolu :" >&2
+    printf '%s\n' "$graph" | head -n 20 >&2
+    return 1
+  fi
+  if grep -q 'did not match any packages' "$err"; then rm -f "$err"; return 0; fi
+  cat "$err" >&2
+  rm -f "$err"
+  echo "cargo tree a échoué pour $crate" >&2
+  exit 1
 }
 
-# Les exceptions de .cargo/audit.toml (avis sur sqlx-sqlite et sqlx-mysql) ne valent que tant que
-# sqlx n'active ni SQLite ni MySQL : ces crates sont alors inscrits dans Cargo.lock sans être compilés.
-# Si une fonctionnalité `sqlite`, `mysql` ou `any` apparaît, l'exception devient fausse : on échoue.
-# Code de sortie 1 et message si un manifeste de "$1"/crates/*/Cargo.toml active ces fonctionnalités.
-sqlx_features_ok() {
-  for manifest in "$1"/crates/*/Cargo.toml; do
-    # Déclaration `sqlx = …` jusqu'à la fermeture de ses crochets et accolades.
-    block=$(awk '
-      /^sqlx[[:space:]]*=/ { on = 1 }
-      on {
-        print
-        depth += gsub(/[[{]/, "&") - gsub(/[]}]/, "&")
-        if (depth <= 0) exit
-      }' "$manifest")
-    if printf '%s\n' "$block" | grep -Eq '"(sqlite|mysql|any)[^"]*"'; then
-      echo "$manifest active sqlx avec SQLite, MySQL ou any : les exceptions RUSTSEC-2026-0459 et" >&2
-      echo "RUSTSEC-2023-0071 de .cargo/audit.toml ne sont plus justifiées. Réexaminer ces avis." >&2
-      return 1
-    fi
-  done
-}
-
-# La garde est rejouée sur deux manifestes témoins avant d'être appliquée au dépôt : une garde qui ne
+# Garde des exceptions de .cargo/audit.toml (issue #41), fondée sur le graphe résolu par Cargo et non
+# sur le texte des manifestes : `[dependencies.sqlx]`, une dépendance directe à sqlx-sqlite, une
+# fonctionnalité activée par un autre crate… sont vues. Chaque avis ignoré nomme son crate ; il doit
+# rester hors du graphe compilé, sinon l'exception n'est plus justifiée. Lancée dans le job `rust-lint`
+# (Rust présent), pas dans le job `audit`.
+#
+# La garde est d'abord rejouée sur un workspace témoin (crates locaux, hors ligne) : sans la
+# fonctionnalité, le crate témoin est absent ; avec elle, il doit être détecté. Une garde qui ne
 # détecterait plus rien échoue ici au lieu de laisser passer une exception périmée.
-check_sqlx_exceptions() {
+audit_graph() {
   fixture=$(mktemp -d)
-  mkdir -p "$fixture/crates/a"
-  printf '%s\n' '[dependencies]' 'sqlx = { version = "0.8", features = [' \
-    '  "postgres",' '  "migrate",' '] }' > "$fixture/crates/a/Cargo.toml"
-  sqlx_features_ok "$fixture" || { echo "garde sqlx : faux positif sur le témoin postgres" >&2; exit 1; }
-  printf '%s\n' '[dependencies]' 'sqlx = { version = "0.8", features = [' \
-    '  "postgres",' '  "sqlite",' '] }' > "$fixture/crates/a/Cargo.toml"
-  if sqlx_features_ok "$fixture" 2> /dev/null; then
-    echo "garde sqlx : le témoin sqlite n'est pas détecté" >&2
+  # Le crate témoin est HORS du workspace (un chemin intérieur en ferait un membre) : il n'entre dans le
+  # graphe que par la fonctionnalité facultative de `top`.
+  mkdir -p "$fixture/ws/top/src" "$fixture/temoin/src"
+  printf '%s\n' '[workspace]' 'members = ["top"]' 'resolver = "2"' > "$fixture/ws/Cargo.toml"
+  printf '%s\n' '[package]' 'name = "top"' 'version = "0.1.0"' 'edition = "2021"' \
+    '[dependencies]' 'temoin = { path = "../../temoin", optional = true }' > "$fixture/ws/top/Cargo.toml"
+  printf '%s\n' '[package]' 'name = "temoin"' 'version = "0.1.0"' 'edition = "2021"' > "$fixture/temoin/Cargo.toml"
+  : > "$fixture/ws/top/src/lib.rs"
+  : > "$fixture/temoin/src/lib.rs"
+  crate_absent "$fixture/ws/Cargo.toml" temoin --offline \
+    || { echo "garde du graphe : faux positif sur le témoin sans fonctionnalité" >&2; exit 1; }
+  if crate_absent "$fixture/ws/Cargo.toml" temoin --offline --features top/temoin 2> /dev/null; then
+    echo "garde du graphe : le témoin activé n'est pas détecté" >&2
     exit 1
   fi
   rm -rf "$fixture"
-  sqlx_features_ok . || exit 1
-  echo "garde sqlx : PostgreSQL seul, exceptions de .cargo/audit.toml toujours justifiées"
+  crates=$(node tools/exceptions.mjs crates .cargo/audit.toml)
+  [ -n "$crates" ] || { echo "aucun crate lu dans .cargo/audit.toml" >&2; exit 1; }
+  for crate in $crates; do
+    crate_absent Cargo.toml "$crate" --locked || {
+      echo "$crate entre dans le graphe compilé : son exception de .cargo/audit.toml n'est plus justifiée." >&2
+      echo "Réexaminer l'avis (docs/exploitation/audit-dependances.md § 3)." >&2
+      exit 1
+    }
+    echo "garde du graphe : $crate hors du graphe compilé, exception toujours justifiée"
+  done
 }
 
 audit_rust() {
-  check_sqlx_exceptions
+  # Échéances des exceptions (« réexamen avant le … ») : passé ce jour, l'audit échoue.
+  node tools/exceptions.mjs audit .cargo/audit.toml pnpm-workspace.yaml
   tools=$(mktemp -d)
   trap 'rm -rf "$tools"' EXIT
-  fetch "$CARGO_AUDIT_URL" "$tools/cargo-audit.tgz" "$CARGO_AUDIT_SHA256"
+  telecharger "$CARGO_AUDIT_URL" "$tools/cargo-audit.tgz" "$CARGO_AUDIT_SHA256"
   tar -xzf "$tools/cargo-audit.tgz" -C "$tools"
   bin="$tools/cargo-audit-x86_64-unknown-linux-musl-v$CARGO_AUDIT_VERSION/cargo-audit"
   "$bin" audit --version
@@ -95,5 +105,6 @@ audit_npm() {
 case "${1:-}" in
   rust) audit_rust ;;
   npm) audit_npm ;;
-  *) echo "usage : sh tools/audit-dependances.sh rust|npm" >&2; exit 2 ;;
+  graphe) audit_graph ;;
+  *) echo "usage : sh tools/audit-dependances.sh rust|npm|graphe" >&2; exit 2 ;;
 esac

@@ -23,6 +23,10 @@
 //     débogage ne pourrait jamais être mis à jour par un APK de production). Publication en
 //     production décidée par le commanditaire le 2 décembre 2026 (ADR 0027, point 1).
 // Avant tout envoi : SHA-256 local de chaque fichier = celui du manifeste, une seule version pour tous.
+// Signature (issue #39) : pour Windows, Linux et macOS, chaque fichier publié déclare la même signature
+// que son manifeste (`signed`) : tout signé et vérifié, ou rien. Un manifeste partiellement signé, ou sans
+// `signed`, est refusé avant tout envoi. Les systèmes peuvent différer entre eux (macOS signé par le
+// certificat interne, Windows et Linux non signés : lot 8 reporté, ADR 0017).
 // Idempotent : un fichier déjà publié avec la même empreinte est sauté ; avec une autre, c'est une erreur
 // (le serveur refuse de remplacer une version publiée : monter la version).
 import { createHash } from 'node:crypto'
@@ -51,6 +55,15 @@ function checkAndroidPublishable (dir, manifest) {
   }
 }
 
+/** Même signature déclarée par le manifeste et par chacun de ses fichiers publiés (issue #39). */
+function checkSigning (dir, manifest, published) {
+  if (typeof manifest.signed !== 'boolean') throw new PublishError(`${dir} : manifeste sans champ « signed »`)
+  const mixed = published.filter((entry) => entry.signed !== manifest.signed)
+  if (mixed.length) {
+    throw new PublishError(`${dir} : signature partielle (manifeste signed: ${manifest.signed} ; ${mixed.map((e) => `${e.path} signed: ${e.signed}`).join(', ')}) : tout signé et vérifié, ou rien`)
+  }
+}
+
 /**
  * Plan de publication à partir des manifestes `{ windows?, linux?, macos?, android? }` (chacun `{ dir, manifest }`).
  * Rend `{ version, items: [{ os_family, arch, kind, file_name, path, sha256, size }] }`.
@@ -69,14 +82,18 @@ export function plan (sources) {
     if (!manifest?.version || !Array.isArray(manifest.files)) throw new PublishError(`${dir} : manifeste sans version ni fichiers`)
     if (os === 'android') checkAndroidPublishable(dir, manifest)
     versions.add(manifest.version)
+    const published = []
     for (const entry of manifest.files) {
       if (os === 'windows') {
+        published.push(entry)
         add(dir, entry, 'windows', String(entry.target ?? '').split('-')[0], 'binary')
       } else if (os === 'linux') {
         if (!['binary', 'deb', 'rpm'].includes(entry.kind)) continue
+        published.push(entry)
         add(dir, entry, 'linux', entry.arch, entry.kind)
       } else if (os === 'macos') {
         if (entry.kind !== 'binary' || entry.arch !== 'universal') continue
+        published.push(entry)
         add(dir, entry, 'macos', 'x86_64', 'binary')
         add(dir, entry, 'macos', 'aarch64', 'binary')
       } else if (os === 'android') {
@@ -90,6 +107,7 @@ export function plan (sources) {
         throw new PublishError(`système inconnu : ${os}`)
       }
     }
+    if (os !== 'android') checkSigning(dir, manifest, published)
   }
   if (versions.size !== 1) throw new PublishError(`une seule version attendue dans les manifestes, trouvé : ${[...versions].join(', ') || 'aucune'}`)
   if (!items.length) throw new PublishError('rien à publier')

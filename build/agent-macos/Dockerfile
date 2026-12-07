@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 #
 # Agent macOS (rmm-agent) : binaires x86_64 et arm64, binaire universel, archive .tar.gz avec
 # install.sh, manifeste. Signé par le certificat INTERNE quand les secrets de signature sont fournis
@@ -131,6 +131,12 @@ RUN set -eu; \
     if ! count=$(grep -c 'fr.aidalinfo.rmm-agent' "$work/sign.log"); then count=0; fi; \
     [ "$count" -ge 2 ] || { cat "$work/sign.log"; echo "essai de signature : identifiant absent d'une tranche" >&2; exit 1; }; \
     ! cmp -s /out/bin/universal-apple-darwin/rmm-agent "$work/rmm-agent" || { echo "essai de signature : binaire inchangé" >&2; exit 1; }; \
+    SIGNING_CERT_SHA1="$sha1" sh build/agent-macos/verify.sh "$work/rmm-agent" > "$work/verify.log" \
+      || { cat "$work/verify.log"; echo "essai de vérification : signature jetable refusée" >&2; exit 1; }; \
+    SIGNING_CERT_SHA1="0000000000000000000000000000000000000000" sh build/agent-macos/verify.sh "$work/rmm-agent" > /dev/null 2>&1 \
+      && { echo "essai de vérification : un autre certificat a été accepté" >&2; exit 1; }; \
+    SIGNING_CERT_SHA1="$sha1" sh build/agent-macos/verify.sh /out/bin/universal-apple-darwin/rmm-agent > /dev/null 2>&1 \
+      && { echo "essai de vérification : un binaire non signé a été accepté" >&2; exit 1; }; \
     SIGNING_SECRETS_DIR="$work/secrets" SIGNING_CERT_SHA1="0000000000000000000000000000000000000000" \
       sh build/agent-macos/sign.sh "$work/rmm-agent" > /dev/null 2>&1 \
       && { echo "essai de signature : un .p12 d'un autre certificat a été accepté" >&2; exit 1; }; \
@@ -141,24 +147,30 @@ RUN set -eu; \
 # macos_signing_password sont fournis (runs de livraison : agent-macos.yml) ; sinon binaire non signé
 # et construction verte. SIGNING_CERT_SHA1 (empreinte publique du certificat) entre dans la clé de cache
 # de cette étape : BuildKit ignore le contenu des secrets, et une construction signée ne doit jamais
-# réutiliser une étape construite sans eux. SIGN_COMMAND explicite (autre outil) : prioritaire.
+# réutiliser une étape construite sans eux. La signature est VÉRIFIÉE (verify.sh) avant d'être déclarée.
+# Autre outil : secret BuildKit `signing`, fragment shell qui définit SIGN_COMMAND et VERIFY_COMMAND
+# (obligatoire), prioritaire sur le certificat interne ; jamais un argument de construction, qui
+# resterait dans l'historique de l'image (issue #39).
 # NOTARIZE_COMMAND reste un point d'accroche désactivé (pas de Developer ID). Le manifeste est calculé
 # APRÈS la signature.
-ARG SIGN_COMMAND=""
 ARG NOTARIZE_COMMAND=""
 ARG SIGNING_CERT_SHA1=""
 ARG GIT_COMMIT=unknown
 RUN --mount=type=secret,id=macos_signing_p12 --mount=type=secret,id=macos_signing_password \
+    --mount=type=secret,id=signing \
     set -eu; \
-    sign="${SIGN_COMMAND}"; signing=none; \
-    if [ -n "$sign" ]; then \
+    SIGN_COMMAND=""; VERIFY_COMMAND=""; signing=none; \
+    if [ -s /run/secrets/signing ]; then \
+      [ -n "${SIGNING_CERT_SHA1}" ] || { echo "secret signing sans SIGNING_CERT_SHA1 : refusé (cache de BuildKit)" >&2; exit 1; }; \
+      . /run/secrets/signing; \
       signing=custom; \
     elif [ -s /run/secrets/macos_signing_p12 ] && [ -s /run/secrets/macos_signing_password ]; then \
-      sign="sh build/agent-macos/sign.sh"; signing=internal; \
+      SIGN_COMMAND="sh build/agent-macos/sign.sh"; VERIFY_COMMAND="sh build/agent-macos/verify.sh"; signing=internal; \
     else \
       echo "secrets de signature absents : binaire NON signé (signature ad hoc de l'éditeur de liens sur arm64)"; \
     fi; \
-    SIGN_COMMAND="$sign" SIGNING="$signing" SIGNING_CERT_SHA1="${SIGNING_CERT_SHA1}" \
+    SIGN_COMMAND="$SIGN_COMMAND" VERIFY_COMMAND="$VERIFY_COMMAND" SIGNING="$signing" \
+    SIGNING_CERT_SHA1="${SIGNING_CERT_SHA1}" \
     NOTARIZE_COMMAND="${NOTARIZE_COMMAND}" GIT_COMMIT="${GIT_COMMIT}" \
     DEPLOYMENT_TARGET="${DEPLOYMENT_TARGET}" \
     sh build/agent-macos/finalize.sh /out Cargo.toml build/agent-macos/install.sh

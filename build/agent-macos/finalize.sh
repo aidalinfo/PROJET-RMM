@@ -7,13 +7,15 @@
 #      (LC_CODE_SIGNATURE : sans elle, macOS sur Apple Silicon tue le binaire au lancement) ;
 #   2. contrôle du binaire universel : en-tête fat (cafebabe), deux architectures, x86_64 et arm64 ;
 #   3. signature si SIGN_COMMAND est défini (certificat interne : build/agent-macos/sign.sh, posé par le
-#      Dockerfile quand les secrets de signature sont fournis, ADR 0017) ; notarisation si
+#      Dockerfile quand les secrets de signature sont fournis, ADR 0017), puis vérification par
+#      VERIFY_COMMAND, obligatoire avec elle (verify.sh pour le certificat interne, issue #39) ; notarisation si
 #      NOTARIZE_COMMAND est défini (désactivée : pas de Developer ID) ;
 #   4. archive rmm-agent-macos-<version>.tar.gz (binaire universel + install.sh) ;
 #   5. manifeste manifest.json (chemin, type, architecture, taille, SHA-256 ; version, commit ;
 #      signature : `signed`, `signing` = internal | custom | none, empreinte du certificat interne),
 #      calculé APRÈS la signature.
-# Usage : SIGN_COMMAND=… SIGNING=… SIGNING_CERT_SHA1=… NOTARIZE_COMMAND=… GIT_COMMIT=… DEPLOYMENT_TARGET=13.0 \
+# Usage : SIGN_COMMAND=… VERIFY_COMMAND=… SIGNING=… SIGNING_CERT_SHA1=… NOTARIZE_COMMAND=… GIT_COMMIT=… \
+#         DEPLOYMENT_TARGET=13.0 \
 #         finalize.sh <sortie> <Cargo.toml du workspace> <install.sh>
 set -eu
 
@@ -22,6 +24,7 @@ workspace_manifest=$2
 install_script=$3
 commit=${GIT_COMMIT:-unknown}
 sign_command=${SIGN_COMMAND:-}
+verify_command=${VERIFY_COMMAND:-}
 notarize_command=${NOTARIZE_COMMAND:-}
 signing=${SIGNING:-none}
 signing_cert_sha1=${SIGNING_CERT_SHA1:-}
@@ -31,6 +34,10 @@ version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$wo
 [ -n "$version" ] || { echo "version introuvable dans $workspace_manifest" >&2; exit 1; }
 
 fail() { echo "$*" >&2; exit 1; }
+
+if [ -n "$sign_command" ] && [ -z "$verify_command" ]; then
+  fail "SIGN_COMMAND sans VERIFY_COMMAND : une signature non vérifiée n'est jamais déclarée (issue #39)"
+fi
 
 # Octets bruts en hexadécimal, sans espace : hex <fichier> <décalage> <longueur>.
 hex() { od -An -t x1 -j "$2" -N "$3" "$1" | tr -d ' \n'; }
@@ -118,6 +125,8 @@ else
   sh -c "$sign_command \"\$1\"" sign "$universal"
   after=$(sha256sum "$universal" | cut -d' ' -f1)
   [ "$before" != "$after" ] || fail "$universal : SIGN_COMMAND n'a pas modifié le binaire"
+  echo "vérification de la signature de $universal"
+  sh -c "$verify_command \"\$1\"" verify "$universal" || fail "$universal : VERIFY_COMMAND a refusé la signature"
   signed=true
 fi
 if [ -z "$notarize_command" ]; then
