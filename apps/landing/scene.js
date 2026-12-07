@@ -1650,6 +1650,8 @@
       });
     }
     paintFn(heroCanvas, 'bureau', null); fnNow = 'bureau'; heroTex.needsUpdate = true;
+    /* Une capture arrivée après coup (chargement en arrière-plan) : repeindre l'écran s'il l'affiche. */
+    window.Ecrans.onCapture(function (key) { if (key === fnNow && !fnPending) { paintFn(heroCanvas, key, liveT()); heroTex.needsUpdate = true; } });
     heroTexs.forEach(function (t) { t.onUpdate = function () { t.__ready = true; }; });
 
     /* ---------- États animés ---------- */

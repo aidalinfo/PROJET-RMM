@@ -77,9 +77,10 @@ test('PRODUCT_NAME vaut « Pulse RMM »', () => {
   assert.equal(m[1], 'Pulse RMM')
 })
 
-test('les huit images de repli référencées existent', () => {
+// Sept images fixes de la scène ; l'écran des fonctions du repli montre la capture du bureau.
+test('les sept images de repli référencées existent', () => {
   const stills = new Set([...html.matchAll(/src="(stills\/[^"]+\.webp)"/g)].map((m) => m[1]))
-  assert.equal(stills.size, 8, `images de repli référencées : ${[...stills].join(', ')}`)
+  assert.equal(stills.size, 7, `images de repli référencées : ${[...stills].join(', ')}`)
   for (const s of stills) assert.ok(existsSync(join(ROOT, s)), `${s} introuvable`)
 })
 
@@ -113,15 +114,28 @@ test("le serveur applique l'en-tête de cache demandé (image de production)", a
   await page.text()
 })
 
-// build/landing/Dockerfile ne copie dans l'image que index.html, les *.js et *.svg de la racine et
-// stills/ : une page qui référencerait un autre fichier serait cassée en production seulement.
+// build/landing/Dockerfile ne copie dans l'image que index.html, les *.js et *.svg de la racine,
+// stills/ et captures/ : une page qui référencerait un autre fichier serait cassée en production seulement.
 test("chaque fichier relatif référencé par la page est copié dans l'image de production", () => {
   const dockerfile = readFileSync(join(ROOT, '../../build/landing/Dockerfile'), 'utf8')
-  for (const copied of ['index.html', '*.js', '*.svg', 'stills']) {
+  for (const copied of ['index.html', '*.js', '*.svg', 'stills', 'captures']) {
     assert.ok(dockerfile.includes(`apps/landing/${copied}`), `le Dockerfile ne copie plus apps/landing/${copied}`)
   }
   const refs = [...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]).filter(isRelative)
   for (const ref of refs.map((r) => r.split(/[?#]/)[0].replace(/^\.\//, ''))) {
-    assert.match(ref, /^(?:index\.html|[^/]+\.(?:js|svg)|stills\/[^/]+)$/, `${ref} ne serait pas dans l'image`)
+    assert.match(ref, /^(?:index\.html|[^/]+\.(?:js|svg)|(?:stills|captures)\/[^/]+)$/, `${ref} ne serait pas dans l'image`)
+  }
+})
+
+test('chaque écran des fonctions a sa capture et ses zones animées', () => {
+  const ecrans = readFileSync(join(ROOT, 'ecrans.js'), 'utf8')
+  const order = JSON.parse(ecrans.match(/var ORDER = (\[[^\]]*\])/)[1].replace(/'/g, '"'))
+  const sandbox = {}
+  new Function('window', readFileSync(join(ROOT, 'captures/captures.js'), 'utf8'))(sandbox)
+  for (const key of order) {
+    assert.ok(existsSync(join(ROOT, 'captures', `${key}.webp`)), `captures/${key}.webp introuvable`)
+    const rects = sandbox.ECRANS_CAPTURES[key]
+    assert.ok(rects && Object.keys(rects).length > 0, `aucune zone animée pour ${key}`)
+    for (const r of Object.values(rects)) assert.ok(r.length === 4 && r.every((v) => v >= 0 && v <= 1600), `${key} : zone hors de l'écran`)
   }
 })

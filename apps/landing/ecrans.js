@@ -54,26 +54,6 @@
     ctx.strokeStyle = color; ctx.lineWidth = lw || 1; ctx.stroke();
   }
   function dot(ctx, x, y, r, color) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); }
-  function pill(ctx, s, x, y, kind, size) {
-    size = size || 15;
-    var map = { ok: [C.okSoft, C.ok], warn: [C.warnSoft, C.warn], err: [C.errSoft, C.err], info: [C.accentSoft, C.accent], mute: [C.surface2, C.text2] };
-    var c = map[kind] || map.mute;
-    ctx.font = '500 ' + size + 'px ' + SANS;
-    var w = ctx.measureText(s).width + size * 1.5 + 8;
-    fillRR(ctx, x, y - size * 1.05, w, size * 1.6, size * 0.8, c[0]);
-    dot(ctx, x + size * 0.75, y - size * 0.25, size * 0.24, c[1]);
-    t(ctx, s, x + size * 1.25, y + size * 0.1, size, c[1], { weight: 500 });
-    return w;
-  }
-  function button(ctx, s, x, y, h, primary, size) {
-    size = size || 16;
-    ctx.font = '500 ' + size + 'px ' + SANS;
-    var w = ctx.measureText(s).width + size * 1.8;
-    if (primary) fillRR(ctx, x, y, w, h, 7, C.accent);
-    else { fillRR(ctx, x, y, w, h, 7, C.surface); strokeRR(ctx, x + .5, y + .5, w - 1, h - 1, 7, C.border, 1.5); }
-    t(ctx, s, x + w / 2, y + h / 2 + 1, size, primary ? C.accentInk : C.text, { weight: 500, align: 'center', base: 'middle' });
-    return w;
-  }
 
   /* Pointeur du symbole, en coordonnées du symbole (0..512), pointe vers le haut gauche. */
   var POINTER = 'M213.491 200.053 L444.549 294.188 C448.613 295.844 451.183 299.891 450.954 304.273 C450.726 308.656 447.748 312.413 443.533 313.636 L342.863 342.863 L313.636 443.533 C312.413 447.748 308.656 450.726 304.273 450.954 C299.891 451.183 295.844 448.613 294.188 444.549 L200.053 213.491 C198.488 209.649 199.378 205.244 202.311 202.311 C205.244 199.378 209.649 198.488 213.491 200.053 Z';
@@ -104,83 +84,6 @@
     if (!framePath) return;
     ctx.save(); ctx.translate(x, y); var k = size / 512; ctx.scale(k, k);
     ctx.fillStyle = color; ctx.fill(framePath); ctx.fill(pointerPath); ctx.restore();
-  }
-
-  /* Gabarit de la console : barre latérale sombre, barre du haut avec fil d'Ariane. */
-  var NAV = ['Appareils', 'Événements', 'Scripts', 'Journaux Windows', 'Paquets', 'Déploiements',
-    'Fenêtres de maintenance', 'Mises à jour de l’agent', 'Actions des agents IA', 'Utilisateurs', 'Paramètres'];
-  function consoleChrome(ctx, W, H, active, crumbs, org) {
-    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
-    var sw = 280;
-    ctx.fillStyle = C.side; ctx.fillRect(0, 0, sw, H);
-    symbol(ctx, 26, 24, 34, C.accent);
-    t(ctx, window.PRODUCT_NAME || '', 70, 50, 22, C.sideText, { weight: 700, font: DISP });
-    fillRR(ctx, 20, 82, sw - 40, 46, 8, C.sideActive);
-    t(ctx, 'Organisation', 36, 101, 12, C.sideText2, { weight: 500 });
-    t(ctx, org || 'Cabinet comptable', 36, 120, 16, C.sideText, { weight: 600, max: sw - 80 });
-    t(ctx, '▾', sw - 44, 112, 14, C.sideText2);
-    var y = 168;
-    for (var i = 0; i < NAV.length; i++) {
-      var on = NAV[i] === active;
-      if (on) fillRR(ctx, 14, y - 26, sw - 28, 40, 8, C.sideActive);
-      if (on) fillRR(ctx, 14, y - 18, 4, 24, 2, C.accent);
-      // icône stylisée : petit carré arrondi
-      strokeRR(ctx, 34, y - 16, 16, 16, 4, on ? '#fff' : C.sideText2, 1.6);
-      t(ctx, NAV[i], 64, y - 2, 16, on ? '#fff' : C.sideText2, { weight: on ? 600 : 400 });
-      if (NAV[i] === 'Actions des agents IA') {
-        fillRR(ctx, sw - 56, y - 20, 28, 22, 11, C.accent);
-        t(ctx, '1', sw - 42, y - 3, 13, '#fff', { weight: 600, align: 'center' });
-      }
-      y += 46;
-    }
-    t(ctx, 'a.martin · technicien', 34, H - 30, 14, C.sideText2);
-    // barre du haut
-    ctx.fillStyle = C.surface; ctx.fillRect(sw, 0, W - sw, 68);
-    line(ctx, sw, 68.5, W, 68.5, C.border, 1);
-    var x = sw + 32;
-    for (var j = 0; j < crumbs.length; j++) {
-      var last = j === crumbs.length - 1;
-      x += t(ctx, crumbs[j], x, 41, 17, last ? C.text : C.text3, { weight: last ? 600 : 400 });
-      if (!last) { x += 12; x += t(ctx, '›', x, 41, 17, C.text3); x += 12; }
-    }
-    return { x: sw + 32, y: 100, w: W - sw - 64, h: H - 132, sw: sw };
-  }
-
-  function table(ctx, x, y, w, cols, rows, opt) {
-    opt = opt || {};
-    var rh = opt.rh || 52, size = opt.size || 16;
-    fillRR(ctx, x, y, w, rh * (rows.length + 1) + 2, 10, C.surface);
-    strokeRR(ctx, x + .5, y + .5, w - 1, rh * (rows.length + 1) + 1, 10, C.border, 1.5);
-    ctx.save(); rr(ctx, x, y, w, rh, 10); ctx.clip(); ctx.fillStyle = C.surface2; ctx.fillRect(x, y, w, rh); ctx.restore();
-    var cx = x + 20;
-    for (var c = 0; c < cols.length; c++) {
-      t(ctx, cols[c].label, cx, y + rh / 2 + 5, size - 2, C.text2, { weight: 600 });
-      cols[c].x = cx; cx += cols[c].w * (w - 40);
-    }
-    for (var r = 0; r < rows.length; r++) {
-      var ry = y + rh * (r + 1);
-      if (opt.hl === r) { ctx.save(); ctx.globalAlpha = opt.hlA == null ? .55 : opt.hlA; ctx.fillStyle = C.accentSoft; ctx.fillRect(x + 1, ry + 1, w - 2, rh - 1); ctx.restore(); }
-      line(ctx, x, ry + .5, x + w, ry + .5, C.border, 1);
-      for (var k = 0; k < cols.length; k++) {
-        var cell = rows[r][k];
-        var maxw = cols[k].w * (w - 40) - 16;
-        if (cell && typeof cell === 'object') {
-          if (cell.pill) pill(ctx, cell.pill, cols[k].x, ry + rh / 2 + 5, cell.kind, size - 2);
-          else if (cell.bar != null) {
-            fillRR(ctx, cols[k].x, ry + rh / 2 - 4, maxw, 8, 4, C.surface2);
-            fillRR(ctx, cols[k].x, ry + rh / 2 - 4, Math.max(8, maxw * cell.bar), 8, 4, cell.color || C.accent);
-          } else t(ctx, cell.text, cols[k].x, ry + rh / 2 + 6, size, cell.color || C.text, { weight: cell.weight || 400, font: cell.mono ? MONO : SANS, max: maxw });
-        } else if (cell != null) {
-          t(ctx, String(cell), cols[k].x, ry + rh / 2 + 6, size, k === 0 ? C.text : C.text2, { weight: k === 0 ? 500 : 400, font: cols[k].mono ? MONO : SANS, max: maxw });
-        }
-      }
-    }
-    return rh * (rows.length + 1);
-  }
-
-  function heading(ctx, x, y, title, sub) {
-    t(ctx, title, x, y, 30, C.text, { weight: 700, font: DISP });
-    if (sub) t(ctx, sub, x, y + 30, 16, C.text2);
   }
 
   /* Bureau d'un poste distant, générique (pas de marque) : fond, fenêtre, barre des tâches. */
@@ -228,250 +131,111 @@
     ctx.restore();
   }
 
-  /* ---------- Les huit écrans de fonctions (format 16:10) ---------- */
-  var F = {};
-  /* Temps d'animation (secondes) pendant le dessin ; null = image fixe, valeurs de référence. */
-  var TM = null;
-  function loop(period, a, b) { if (TM == null) return a; var f = (TM % period) / period; return a + (b - a) * f; }
-  function blink(period) { return TM == null ? true : (TM % period) < period / 2; }
-  function clock(base) {
-    if (TM == null) return base;
-    var p = base.split(':').map(Number), s = p[0] * 3600 + p[1] * 60 + p[2] + Math.floor(TM);
-    return [Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60].map(function (v) { return String(v).padStart(2, '0'); }).join(':');
-  }
-
-  F.bureau = function (ctx, W, H) {
-    var r = consoleChrome(ctx, W, H, 'Appareils', ['Appareils', 'PC-ACCUEIL-01', 'Bureau distant']);
-    // barre de session
-    pill(ctx, 'Session ouverte · ' + clock('00:04:12'), r.x, r.y + 20, 'ok', 16);
-    button(ctx, 'Terminer', r.x + r.w - 118, r.y - 4, 40, true, 16);
-    button(ctx, 'Raccourcis', r.x + r.w - 262, r.y - 4, 40, false, 16);
-    button(ctx, 'Écran 1', r.x + r.w - 380, r.y - 4, 40, false, 16);
-    var dy = r.y + 56, dh = r.h - 56;
-    remoteDesktop(ctx, r.x, dy, r.w, dh, {});
-    var cx = r.x + r.w * .43, cy = dy + dh * .3;
-    if (TM != null) { var ph = (TM % 6) / 6, e = .5 - .5 * Math.cos(ph * Math.PI * 2); cx += r.w * .06 * e; cy += dh * .1 * Math.sin(ph * Math.PI * 2) * .5 + dh * .1 * e; }
-    cursor(ctx, cx, cy, 46, '#fff');
-  };
-
-  F.paquets = function (ctx, W, H) {
-    var r = consoleChrome(ctx, W, H, 'Déploiements', ['Déploiements', 'Mozilla.Firefox', 'Groupe Comptabilité']);
-    heading(ctx, r.x, r.y + 20, 'Mozilla.Firefox', 'winget · portée machine · fenêtre de maintenance du groupe');
-    pill(ctx, 'En cours', r.x + r.w - 130, r.y + 14, 'info', 16);
-    // progression
-    var py = r.y + 84;
-    var pr = loop(7, .6, 1.0);
-    t(ctx, Math.min(5, Math.floor(pr * 5 + 1e-6)) + ' installés sur 5', r.x, py, 16, C.text, { weight: 600 });
-    fillRR(ctx, r.x + 170, py - 10, r.w - 170, 10, 5, C.surface2);
-    fillRR(ctx, r.x + 170, py - 10, (r.w - 170) * pr, 10, 5, C.ok);
-    table(ctx, r.x, py + 26, r.w, [
-      { label: 'Poste', w: .26 }, { label: 'État', w: .2 }, { label: 'Détail', w: .54 }
-    ], [
-      ['PC-COMPTA-01', { pill: 'Installé', kind: 'ok' }, 'winget, code de sortie 0'],
-      ['PC-COMPTA-02', { pill: 'Installé', kind: 'ok' }, 'winget, code de sortie 0'],
-      ['PC-COMPTA-03', { pill: 'Installé', kind: 'ok' }, 'winget, code de sortie 0'],
-      ['PC-COMPTA-04', { pill: 'Installation', kind: 'info' }, 'téléchargement, empreinte vérifiée'],
-      ['PC-DIRECTION', { pill: 'Planifié', kind: 'mute' }, 'fenêtre de maintenance, 22:00'],
-      ['PORTABLE-07', { pill: 'Hors ligne', kind: 'warn' }, 'reprise à la reconnexion']
-    ], { rh: 60, size: 17 });
-  };
-
-  F.powershell = function (ctx, W, H) {
-    var r = consoleChrome(ctx, W, H, 'Scripts', ['Scripts', 'Vider la file d’impression']);
-    heading(ctx, r.x, r.y + 20, 'Vider la file d’impression', 'PowerShell · bibliothèque de l’organisation');
-    button(ctx, 'Exécuter sur 4 postes', r.x + r.w - 236, r.y - 6, 44, true, 16);
-    var cy = r.y + 70, ch = 210;
-    fillRR(ctx, r.x, cy, r.w, ch, 10, C.term);
-    var code = [
-      ['Stop-Service', ' -Name Spooler -Force'],
-      ['Remove-Item', ' "$env:SystemRoot\\System32\\spool\\PRINTERS\\*" -Force'],
-      ['Start-Service', ' -Name Spooler'],
-      ['Get-Service', ' Spooler | Select-Object Status']
-    ];
-    for (var i = 0; i < code.length; i++) {
-      t(ctx, String(i + 1), r.x + 22, cy + 46 + i * 40, 16, '#5d6573', { font: MONO });
-      var w = t(ctx, code[i][0], r.x + 60, cy + 46 + i * 40, 18, '#7fb2ff', { font: MONO });
-      var w2 = t(ctx, code[i][1], r.x + 60 + w, cy + 46 + i * 40, 18, C.termText, { font: MONO });
-      if (i === code.length - 1 && blink(1.1)) fillRR(ctx, r.x + 64 + w + w2, cy + 30 + i * 40, 10, 20, 1, '#d7dce4');
-    }
-    table(ctx, r.x, cy + ch + 24, r.w, [
-      { label: 'Poste', w: .3 }, { label: 'Code', w: .14, mono: true }, { label: 'Sortie', w: .56, mono: true }
-    ], [
-      ['PC-COMPTA-01', { text: '0', mono: true, color: C.ok, weight: 600 }, { text: 'Running', mono: true }],
-      ['PC-COMPTA-02', { text: '0', mono: true, color: C.ok, weight: 600 }, { text: 'Running', mono: true }],
-      ['PC-COMPTA-03', { pill: 'en cours', kind: 'info' }, ''],
-      ['PC-COMPTA-04', { pill: 'en attente', kind: 'mute' }, { text: 'poste hors ligne, expire dans 2 h', color: C.text2 }]
-    ], { rh: 54, size: 17 });
-  };
-
-  F.journaux = function (ctx, W, H) {
-    var r = consoleChrome(ctx, W, H, 'Journaux Windows', ['Appareils', 'PC-COMPTA-02', 'Journaux Windows', 'System']);
-    var x = r.x;
-    var tabs = ['System', 'Application', 'Security'];
-    for (var i = 0; i < tabs.length; i++) {
-      var w = button(ctx, tabs[i], x, r.y - 6, 40, i === 0, 16);
-      x += w + 10;
-    }
-    pill(ctx, 'Erreur', r.x + r.w - 260, r.y + 20, 'err', 16);
-    pill(ctx, 'Avertissement', r.x + r.w - 160, r.y + 20, 'warn', 16);
-    table(ctx, r.x, r.y + 56, r.w, [
-      { label: 'Heure', w: .1, mono: true }, { label: 'Niveau', w: .15 }, { label: 'Source', w: .22 }, { label: 'ID', w: .07, mono: true }, { label: 'Message', w: .46 }
-    ], [
-      [{ text: '08:12:44', mono: true }, { pill: 'Erreur', kind: 'err' }, 'Service Control Manager', { text: '7034', mono: true }, 'Le service Spouleur d’impression s’est arrêté de façon inattendue.'],
-      [{ text: '08:12:41', mono: true }, { pill: 'Avert.', kind: 'warn' }, 'PrintService', { text: '372', mono: true }, 'Échec de l’impression du document.'],
-      [{ text: '07:58:02', mono: true }, { pill: 'Info', kind: 'info' }, 'WindowsUpdateClient', { text: '19', mono: true }, 'Installation réussie d’une mise à jour.'],
-      [{ text: '07:31:15', mono: true }, { pill: 'Avert.', kind: 'warn' }, 'Disk', { text: '153', mono: true }, 'Une nouvelle tentative a eu lieu sur le disque.'],
-      [{ text: '07:30:58', mono: true }, { pill: 'Info', kind: 'info' }, 'Kernel-General', { text: '12', mono: true }, 'Le système d’exploitation a démarré.'],
-      [{ text: '07:30:51', mono: true }, { pill: 'Info', kind: 'info' }, 'EventLog', { text: '6005', mono: true }, 'Le service Journal des événements a démarré.']
-    ], { rh: 64, size: 17, hl: 0, hlA: TM == null ? .55 : .35 + .3 * (.5 + .5 * Math.sin(TM * 2.4)) });
-    // détail sélectionné
-    var dy = r.y + 56 + 64 * 7 + 22;
-    fillRR(ctx, r.x, dy, r.w, r.y + r.h - dy, 10, C.surface);
-    strokeRR(ctx, r.x + .5, dy + .5, r.w - 1, r.y + r.h - dy - 1, 10, C.border, 1.5);
-    t(ctx, 'Événement 7034 · lu sans session interactive sur le poste', r.x + 20, dy + 36, 16, C.text2);
-  };
-
-  F.terminal = function (ctx, W, H) {
-    var r = consoleChrome(ctx, W, H, 'Appareils', ['Appareils', 'srv-fichiers', 'Terminal bash']);
-    pill(ctx, 'Enregistrement', r.x, r.y + 20, 'err', 16);
-    t(ctx, 'Le contenu de la session est conservé par le serveur', r.x + 170, r.y + 21, 16, C.text2);
-    button(ctx, 'Fermer', r.x + r.w - 100, r.y - 4, 40, false, 16);
-    var ty = r.y + 52, th = r.h - 52 - 90;
-    fillRR(ctx, r.x, ty, r.w, th, 10, C.term);
-    var L = [
-      ['p', 'root@srv-fichiers:~# ', 'systemctl is-active smbd'],
-      ['o', 'active'],
-      ['p', 'root@srv-fichiers:~# ', 'df -h /srv'],
-      ['o', 'Sys. de fichiers  Taille  Utilisé  Dispo  Uti%  Monté sur'],
-      ['o', '/dev/sdb1           916G     611G   259G   71%  /srv'],
-      ['p', 'root@srv-fichiers:~# ', 'journalctl -u smbd --since today | tail -n 2'],
-      ['o', 'déc. 02 08:01:12 srv-fichiers smbd[812]: daemon ready'],
-      ['o', 'déc. 02 08:01:12 srv-fichiers systemd[1]: Started smbd.service.'],
-      ['p', 'root@srv-fichiers:~# ', TM == null ? '' : 'systemctl reload smbd'.slice(0, Math.max(0, Math.floor((TM % 8) * 7 - 7)))]
-    ];
-    for (var i = 0; i < L.length; i++) {
-      var y = ty + 44 + i * 36;
-      if (L[i][0] === 'p') {
-        var w = t(ctx, L[i][1], r.x + 24, y, 18, '#7fd4a0', { font: MONO });
-        t(ctx, L[i][2], r.x + 24 + w, y, 18, '#ffffff', { font: MONO });
-        if (i === L.length - 1 && blink(1.0)) { ctx.font = '400 18px ' + MONO; fillRR(ctx, r.x + 26 + w + ctx.measureText(L[i][2]).width, y - 16, 11, 20, 1, '#d7dce4'); }
-      } else t(ctx, L[i][1], r.x + 24, y, 18, C.termText, { font: MONO });
-    }
-    // barre de relecture
-    var by = ty + th + 22;
-    fillRR(ctx, r.x, by, r.w, 64, 10, C.surface);
-    strokeRR(ctx, r.x + .5, by + .5, r.w - 1, 63, 10, C.border, 1.5);
-    t(ctx, 'Relecture', r.x + 20, by + 39, 16, C.text, { weight: 600 });
-    fillRR(ctx, r.x + 120, by + 28, r.w - 260, 8, 4, C.surface2);
-    var rp = loop(40, .62, .99);
-    fillRR(ctx, r.x + 120, by + 28, (r.w - 260) * rp, 8, 4, C.accent);
-    dot(ctx, r.x + 120 + (r.w - 260) * rp, by + 32, 9, C.accent);
-    var rs = Math.round(260 * rp);
-    t(ctx, '0' + Math.floor(rs / 60) + ':' + String(rs % 60).padStart(2, '0') + ' / 04:20', r.x + r.w - 20, by + 39, 16, C.text2, { align: 'right', font: MONO });
-  };
-
-  F.fichiers = function (ctx, W, H) {
-    var r = consoleChrome(ctx, W, H, 'Appareils', ['Appareils', 'PC-DIRECTION', 'Fichiers']);
-    fillRR(ctx, r.x, r.y - 6, r.w - 200, 44, 8, C.surface);
-    strokeRR(ctx, r.x + .5, r.y - 5.5, r.w - 201, 43, 8, C.border, 1.5);
-    t(ctx, 'C:\\Users\\Public\\Documents', r.x + 18, r.y + 22, 17, C.text, { font: MONO });
-    button(ctx, 'Déposer un fichier', r.x + r.w - 186, r.y - 6, 44, true, 16);
-    var h = table(ctx, r.x, r.y + 60, r.w, [
-      { label: 'Nom', w: .52 }, { label: 'Taille', w: .2 }, { label: 'Modifié', w: .28 }
-    ], [
-      ['Factures', 'dossier', 'hier'],
-      ['pilote-imprimante.zip', '48,2 Mo', 'ce matin'],
-      ['export-compta.csv', '2,4 Mo', 'hier'],
-      ['notes-installation.txt', '6 Ko', 'lundi'],
-      ['procedure-sauvegarde.pdf', '312 Ko', '14 nov.']
-    ], { rh: 60, size: 17 });
-    var y = r.y + 60 + h + 26;
-    fillRR(ctx, r.x, y, r.w, 112, 10, C.surface);
-    strokeRR(ctx, r.x + .5, y + .5, r.w - 1, 111, 10, C.border, 1.5);
-    t(ctx, 'Envoi de pilote-imprimante.zip', r.x + 22, y + 40, 17, C.text, { weight: 600 });
-    var fp = loop(6, .68, 1.0);
-    t(ctx, Math.round(fp * 100) + ' %', r.x + r.w - 22, y + 40, 17, C.text2, { align: 'right', font: MONO });
-    fillRR(ctx, r.x + 22, y + 58, r.w - 44, 10, 5, C.surface2);
-    fillRR(ctx, r.x + 22, y + 58, (r.w - 44) * fp, 10, 5, C.accent);
-    t(ctx, 'Écrit à part, placé à son emplacement une fois complet. Empreinte au journal d’audit.', r.x + 22, y + 94, 15, C.text2);
-  };
-
-  F.maj = function (ctx, W, H) {
-    var r = consoleChrome(ctx, W, H, 'Mises à jour de l’agent', ['Mises à jour de l’agent', 'Campagne 0.5.0']);
-    heading(ctx, r.x, r.y + 20, 'Campagne 0.5.0', 'Empreinte du binaire vérifiée sur chaque poste avant la bascule');
-    pill(ctx, 'En cours', r.x + r.w - 130, r.y + 14, 'info', 16);
-    fillRR(ctx, r.x + r.w - 130, r.y + 30, 110, 4, 2, C.surface2);
-    var mp = TM == null ? .3 : (TM % 1.6) / 1.6;
-    ctx.save(); rr(ctx, r.x + r.w - 130, r.y + 30, 110, 4, 2); ctx.clip(); fillRR(ctx, r.x + r.w - 130 - 40 + 150 * mp, r.y + 30, 40, 4, 2, C.accent); ctx.restore();
-    table(ctx, r.x, r.y + 70, r.w, [
-      { label: 'Poste', w: .3 }, { label: 'Version', w: .3, mono: true }, { label: 'État', w: .4 }
-    ], [
-      ['PC-ACCUEIL-01', { text: '0.4.1 → 0.5.0', mono: true }, { pill: 'Reconnecté', kind: 'ok' }],
-      ['PC-COMPTA-02', { text: '0.4.1 → 0.5.0', mono: true }, { pill: 'Reconnecté', kind: 'ok' }],
-      ['MAC-STUDIO', { text: '0.4.1 → 0.5.0', mono: true }, { pill: 'Bascule', kind: 'info' }],
-      ['srv-fichiers', { text: '0.4.1 → 0.5.0', mono: true }, { pill: 'Candidat lancé', kind: 'info' }],
-      ['PORTABLE-03', { text: '0.4.1', mono: true }, { pill: 'Retour arrière', kind: 'warn' }]
-    ], { rh: 60, size: 17 });
-    var y = r.y + 70 + 60 * 6 + 24;
-    fillRR(ctx, r.x, y, r.w, 70, 10, C.warnSoft);
-    t(ctx, 'PORTABLE-03 : la version 0.5.0 ne s’est pas reconnectée dans le délai.', r.x + 22, y + 30, 16, C.warn, { weight: 600 });
-    t(ctx, 'L’agent en place l’a arrêtée et supprimée, il est resté en 0.4.1.', r.x + 22, y + 54, 16, C.warn);
-  };
-
-  F.ia = function (ctx, W, H) {
-    var r = consoleChrome(ctx, W, H, 'Actions des agents IA', ['Actions des agents IA', '1 demande en attente']);
-    var cw = r.w;
-    fillRR(ctx, r.x, r.y - 6, cw, 380, 12, C.surface);
-    strokeRR(ctx, r.x + .5, r.y - 5.5, cw - 1, 379, 12, C.border, 1.5);
-    pill(ctx, 'Agent IA via le serveur MCP', r.x + 24, r.y + 32, 'info', 15);
-    t(ctx, 'Redémarrer le spouleur sur PC-COMPTA-02', r.x + 24, r.y + 92, 30, C.text, { weight: 700, font: DISP });
-    t(ctx, 'Motif : événement 7034 répété depuis 08:12 dans le journal System.', r.x + 24, r.y + 130, 17, C.text2);
-    fillRR(ctx, r.x + 24, r.y + 158, cw - 48, 70, 8, C.term);
-    var w = t(ctx, 'Restart-Service', r.x + 46, r.y + 202, 19, '#7fb2ff', { font: MONO });
-    t(ctx, ' -Name Spooler', r.x + 46 + w, r.y + 202, 19, C.termText, { font: MONO });
-    if (TM != null) { var gl = .5 + .5 * Math.sin(TM * 3); ctx.save(); ctx.globalAlpha = .18 + .22 * gl; fillRR(ctx, r.x + cw - 24 - 210 - 6 - 4 * gl, r.y + 264 - 4 * gl, 222 + 8 * gl, 58 + 8 * gl, 12, C.accent); ctx.restore(); }
-    button(ctx, 'Valider et exécuter', r.x + cw - 24 - 210, r.y + 270, 46, true, 17);
-    button(ctx, 'Refuser', r.x + cw - 24 - 210 - 120, r.y + 270, 46, false, 17);
-    t(ctx, 'Rien ne s’exécute sans la validation d’un technicien.', r.x + 24, r.y + 300, 16, C.text2);
-    var y = r.y + 410;
-    t(ctx, 'Outils exposés en lecture', r.x, y, 17, C.text, { weight: 600 });
-    var tools = ['machines_list', 'machine_event_log', 'machine_windows_updates', 'deployments_list', 'audit_list'];
-    var x = r.x;
-    for (var i = 0; i < tools.length; i++) {
-      ctx.font = '500 16px ' + MONO;
-      var tw = ctx.measureText(tools[i]).width + 28;
-      if (x + tw > r.x + r.w) { x = r.x; y += 48; }
-      fillRR(ctx, x, y + 18, tw, 36, 8, C.surface);
-      strokeRR(ctx, x + .5, y + 18.5, tw - 1, 35, 8, C.border, 1.5);
-      t(ctx, tools[i], x + 14, y + 42, 16, C.text, { font: MONO, weight: 500 });
-      x += tw + 10;
-    }
-    t(ctx, 'Chaque appel d’outil entre au journal d’audit (mcp.tool_call).', r.x, y + 96, 16, C.text2);
-  };
-
+  /* ---------- Les huit écrans de fonctions : captures de la vraie console ----------
+   *
+   * Chaque écran est une capture de la console (captures/<clé>.webp, 2048 x 1280, données fictives),
+   * produite par tools/landing-captures (workflow landing-captures.yml). Par-dessus, seule une petite
+   * animation est dessinée, dans les zones relevées à la capture (captures/captures.js, unités
+   * 1600 x 1000 comme le dessin) : curseur sur le bureau distant, frappe dans le terminal, halo sur
+   * l'élément clé des autres écrans.
+   */
   var ORDER = ['bureau', 'paquets', 'powershell', 'journaux', 'terminal', 'fichiers', 'maj', 'ia'];
+  var RECTS = window.ECRANS_CAPTURES || {};
+  var IMG = {};
+  var listeners = [];
+  var BASE = (function () {
+    var s = document.currentScript && document.currentScript.src;
+    return s ? s.replace(/[^/]*$/, '') + 'captures/' : 'captures/';
+  })();
+  /* Charge une capture ; `done` est appelé une fois, image chargée ou non. */
+  function loadCapture(key, done) {
+    if (IMG[key]) { if (done) done(); return; }
+    var img = new Image();
+    img.decoding = 'async';
+    img.onload = function () {
+      IMG[key] = img;
+      listeners.forEach(function (fn) { fn(key); });
+      if (done) done();
+    };
+    img.onerror = function () { if (done) done(); };
+    img.src = BASE + key + '.webp';
+  }
+  /* Appelé à chaque capture chargée (la scène et le repli repeignent l'écran affiché). */
+  function onCapture(fn) { listeners.push(fn); }
+
+  /* Temps d'animation (secondes) pendant le dessin ; null = image fixe. */
+  var TM = null;
+  function blink(period) { return TM == null ? true : (TM % period) < period / 2; }
+  function pad(r, p) { return [r[0] - p, r[1] - p, r[2] + 2 * p, r[3] + 2 * p]; }
+
+  /* Halo bleu qui respire autour d'un élément (ligne, bouton). */
+  function focus(ctx, r) {
+    if (!r) return;
+    var a = TM == null ? 0.6 : 0.35 + 0.35 * (0.5 + 0.5 * Math.sin(TM * 2.6));
+    ctx.save();
+    ctx.globalAlpha = a * 0.22; fillRR(ctx, r[0], r[1], r[2], r[3], 8, C.accent);
+    ctx.globalAlpha = a; strokeRR(ctx, r[0] + 1, r[1] + 1, r[2] - 2, r[3] - 2, 8, C.accent, 2.5);
+    ctx.restore();
+  }
+  /* Bureau distant : le pointeur va et vient sur l'image du poste. `cursorZone` borne sa course (seule
+     cette zone est renvoyée au GPU) : les deux restent ensemble. */
+  function cursorBase(r) { return [r[0] + r[2] * 0.42, r[1] + Math.min(r[3], 1000 - r[1]) * 0.3]; }
+  function cursorZone(r) { var b = cursorBase(r); return [b[0] - 12, b[1] - 40, r[2] * 0.08 + 70, 160]; }
+  function desktopCursor(ctx, r) {
+    if (!r) return;
+    var b = cursorBase(r), cx = b[0], cy = b[1];
+    if (TM != null) {
+      var ph = (TM % 6) / 6, e = 0.5 - 0.5 * Math.cos(ph * Math.PI * 2);
+      cx += r[2] * 0.08 * e; cy += 30 * Math.sin(ph * Math.PI * 2) + 70 * e;
+    }
+    cursor(ctx, cx, cy, 48, '#fff');
+  }
+  /* Terminal : une commande se tape après la dernière invite, puis s'efface et recommence. */
+  var TYPED = 'systemctl reload smbd';
+  function terminalTyping(ctx, r, term) {
+    if (!r || !term) return;
+    var h = r[3], size = Math.round(h * 0.62);
+    var n = TM == null ? 0 : Math.max(0, Math.min(TYPED.length, Math.floor((TM % 8) * 7 - 7)));
+    ctx.save();
+    ctx.fillStyle = C.term; ctx.fillRect(r[0], r[1], term[0] + term[2] - r[0] - 8, h);
+    ctx.font = '400 ' + size + 'px ' + MONO;
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#dadee5';
+    var txt = TYPED.slice(0, n);
+    ctx.fillText(txt, r[0], r[1] + h / 2 + 1);
+    if (blink(1)) { ctx.fillStyle = '#68d7a1'; ctx.fillRect(r[0] + ctx.measureText(txt).width, r[1], r[2], h); }
+    ctx.restore();
+  }
+  var OVERLAY = {
+    bureau: function (ctx, R) { desktopCursor(ctx, R.desktop); },
+    terminal: function (ctx, R) { terminalTyping(ctx, R.cursor, R.terminal); }
+  };
 
   /* Dessine la fonction `key` sur tout le canvas (W x H en unités de dessin 1600 x 1000). */
   function drawFunction(ctx, key, W, H, tm) {
     W = W || 1600; H = H || 1000;
+    if (!IMG[key]) loadCapture(key);
     TM = tm == null ? null : tm;
     ctx.save();
-    ctx.textBaseline = 'alphabetic';
-    (F[key] || F.bureau)(ctx, W, H);
+    ctx.scale(W / 1600, H / 1000);
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, 1600, 1000);
+    if (IMG[key]) {
+      ctx.drawImage(IMG[key], 0, 0, 1600, 1000);
+      var R = RECTS[key] || {};
+      (OVERLAY[key] || function () { focus(ctx, R.focus && pad(R.focus, 4)); })(ctx, R);
+    }
     ctx.restore();
     TM = null;
   }
   /* Zones animées de chaque écran (unités 1600 x 1000) : seules elles sont renvoyées au GPU. */
-  var LIVE = {
-    bureau: [[300, 95, 330, 44], [770, 300, 260, 330]],
-    paquets: [[300, 160, 1280, 40]],
-    powershell: [[300, 300, 1280, 50]],
-    journaux: [[300, 210, 1280, 76]],
-    terminal: [[300, 440, 1280, 64], [300, 895, 1280, 74]],
-    fichiers: [[300, 540, 1280, 124]],
-    maj: [[1420, 120, 160, 30]],
-    ia: [[1300, 350, 300, 100]]
-  };
+  var LIVE = {};
+  ORDER.forEach(function (key) {
+    var R = RECTS[key] || {}, z = [];
+    if (R.desktop) z.push(cursorZone(R.desktop));
+    if (R.cursor && R.terminal) z.push([R.cursor[0], R.cursor[1], R.terminal[0] + R.terminal[2] - R.cursor[0], R.cursor[3]]);
+    if (R.focus) z.push(pad(R.focus, 6));
+    LIVE[key] = z.map(function (r) { return r.map(Math.round); });
+  });
 
   /* ---------- Petits écrans du parc (atlas) ---------- */
   function smallWin(ctx, x, y, w, h, variant) {
@@ -533,7 +297,7 @@
   function smallConsole(ctx, x, y, w, h) {
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
     ctx.translate(x, y); ctx.scale(w / 1600, h / 1000);
-    F.bureau(ctx, 1600, 1000);
+    drawFunction(ctx, 'bureau', 1600, 1000);
     ctx.restore();
   }
   function smallPhone(ctx, x, y, w, h) {
@@ -573,18 +337,24 @@
     return cv;
   }
 
-  /* Attend les polices utilisées par les dessins (sans bloquer plus de 2,5 s). */
-  function fontsReady() {
-    if (!document.fonts || !document.fonts.load) return Promise.resolve();
-    var all = Promise.all([
+  /*
+   * Prêt à dessiner : polices des dessins et capture du bureau (premier écran des fonctions, et
+   * miniature de l'atlas), sans bloquer plus de 2,5 s. Les sept autres captures se chargent ensuite en
+   * arrière-plan ; `onCapture` prévient de chacune.
+   */
+  function ready() {
+    var fonts = !document.fonts || !document.fonts.load ? Promise.resolve() : Promise.all([
       document.fonts.load('400 16px "IBM Plex Sans"'), document.fonts.load('600 16px "IBM Plex Sans"'),
       document.fonts.load('400 16px "IBM Plex Mono"'), document.fonts.load('700 30px "Archivo"')
     ]);
-    return Promise.race([all, new Promise(function (r) { setTimeout(r, 2500); })]);
+    var first = new Promise(function (r) { loadCapture('bureau', r); });
+    return Promise.race([Promise.all([fonts, first]), new Promise(function (r) { setTimeout(r, 2500); })]).then(function () {
+      ORDER.forEach(function (key) { loadCapture(key); });
+    });
   }
 
   window.Ecrans = {
-    ORDER: ORDER, drawFunction: drawFunction, LIVE: LIVE, buildAtlas: buildAtlas, fontsReady: fontsReady,
+    ORDER: ORDER, drawFunction: drawFunction, LIVE: LIVE, buildAtlas: buildAtlas, ready: ready, onCapture: onCapture,
     remoteDesktop: remoteDesktop, cursor: cursor, symbol: symbol, colors: C
   };
 })();

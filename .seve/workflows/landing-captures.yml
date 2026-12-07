@@ -1,0 +1,30 @@
+# Captures de la vraie console pour la landing (apps/landing/captures/, tools/landing-captures/README.md) :
+# console construite sur une base amorcée, API Rust remplacée par des données fictives, Playwright.
+# À relancer quand l'interface de la console change, puis rapatrier l'artefact dans apps/landing/captures/ :
+#
+#   seve ci dispatch landing-captures.yml
+#   seve ci runs --workflow landing-captures.yml --limit 1
+#   seve ci download <run> -n landing-captures -D /tmp/captures
+#
+# Hors gate et hors `seve test` : rien ne le déclenche seul.
+name: landing-captures
+on:
+  workflow_call:
+  workflow_dispatch:
+concurrency:
+  group: landing-captures-${{ seve.ref }}
+  cancel-in-progress: true
+jobs:
+  captures:
+    runs-on: [linux, amd64]
+    timeout-minutes: 30
+    services: [postgres]
+    steps:
+      - name: Captures de la console
+        outputs-files: ['dist', 'apps/console/.nuxt', 'apps/console/.output']
+        run: sh tools/landing-captures/run.sh
+      - name: Publication en artefact
+        uses: seve/upload-artifact@v1
+        with:
+          name: landing-captures
+          path: dist/captures

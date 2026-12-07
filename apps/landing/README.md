@@ -24,6 +24,16 @@ fichiers publics et `serve.mjs` (compte 65532, port 8080, cache de 5 min). Elle 
 `docs/exploitation/release.md`) ; Flux la déploie. Une retouche de la landing part donc en production à
 la release suivante.
 
+## Écrans des fonctions
+
+Les huit écrans de la section « Fonctions » sont des **captures de la vraie console** avec des données
+fictives (`captures/*.webp`, 2048 × 1280, 650 Ko en tout), produites par `tools/landing-captures`
+(workflow `landing-captures.yml`, mode d'emploi dans son README). `ecrans.js` les peint sur l'écran de la
+scène et sur l'écran 2D du repli, puis anime par-dessus une petite zone relevée à la capture
+(`captures/captures.js`) : le pointeur sur le bureau distant, la frappe d'une commande dans le terminal,
+un halo sur l'élément clé des autres écrans. La capture du bureau est attendue au démarrage (2,5 s au
+plus, comme les polices) ; les sept autres se chargent ensuite.
+
 ## Direction
 
 L'énergie de Signal porte l'ouverture : le titre en Archivo condensé, le bleu `#156cdd`. Derrière,
@@ -124,9 +134,10 @@ Sur téléphone, les textes passent en cartes pleine largeur et prennent plus de
 - **Nom** : le produit s'appelle Pulse RMM. `PRODUCT_NAME = 'Pulse RMM'` en tête du `<head>`, injecté partout (page, titre, console
   dessinée dans les écrans).
 - **Liens** : `href="#"` avec `data-todo`.
-- **Fichiers** : `index.html` (page, styles, script de page), `scene.js` (scène), `ecrans.js` (interfaces
-  en canvas, servent aussi au repli), `stills/` (images fixes produites depuis la scène), copies du
-  symbole, logo de l'éditeur. Les deux scripts sont classiques (pas des modules) pour rester chargeables en `file://`.
+- **Fichiers** : `index.html` (page, styles, script de page), `scene.js` (scène), `ecrans.js` (écrans
+  des fonctions et petits écrans du parc en canvas, servent aussi au repli), `captures/` (captures de la
+  console), `stills/` (images fixes produites depuis la scène), copies du
+  symbole, logo de l'éditeur. Les scripts sont classiques (pas des modules) pour rester chargeables en `file://`.
 
 ## Niveaux de qualité
 
@@ -161,16 +172,16 @@ image la plus longue 12,5 ms, contre 104 ms avant la précompilation.
 Sans WebGL 2, avec `prefers-reduced-motion`, sans JavaScript, si jsDelivr ne répond pas, ou avec
 `?statique` dans l'adresse : la scène n'est pas chargée. Chaque passage affiche une image fixe de la
 scène (`stills/*.webp`, 1600 × 1000, rendues en double définition au niveau haut, 580 Ko en tout) et les fonctions
-s'affichent sur un écran 2D dessiné par `ecrans.js`, à côté des mêmes huit onglets. Rien ne bouge en mouvement réduit.
+s'affichent sur un écran 2D (les mêmes captures, peintes par `ecrans.js`), à côté des mêmes huit onglets. Rien ne bouge en mouvement réduit.
 
 Pour régénérer une image fixe : `index.html?still=<image clé>&w=1600&h=1000&dpr=2` (voir `KEYS` dans
 `scene.js`), puis capture de la fenêtre.
 
 ## Performances
 
-- **Poids** : page 70 Ko (19 Ko gzip), `scene.js` 112 Ko (33 Ko), `ecrans.js` 34 Ko (11 Ko) ;
-  three.js 690 Ko (172 Ko gzip) plus sept modules complémentaires ; polices Google Fonts. Aucune image
-  ni texture téléchargée par la scène. Les images fixes (580 Ko en tout) ne se chargent qu'en mode
+- **Poids** : page 70 Ko (19 Ko gzip), `scene.js` 112 Ko (33 Ko), `ecrans.js` 19 Ko ;
+  three.js 690 Ko (172 Ko gzip) plus sept modules complémentaires ; polices Google Fonts. La scène ne télécharge
+  que les huit captures de la console (650 Ko en tout, WebP). Les images fixes (580 Ko en tout) ne se chargent qu'en mode
   repli.
 - **Scène** : environ 100 appels de dessin et 370 000 triangles (vue d'ensemble, niveau haut), dont
   une bonne part pour les touches et les feuillages ; géométrie statique fusionnée par matériau.

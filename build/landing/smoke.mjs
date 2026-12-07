@@ -26,7 +26,7 @@ if (!page) fail('la landing ne répond pas')
 const body = await page.text()
 if (page.status !== 200 || !body.includes("var PRODUCT_NAME = 'Pulse RMM'")) fail(`page d'accueil : ${page.status}`)
 if (page.headers.get('cache-control') !== 'public, max-age=300') fail(`cache : ${page.headers.get('cache-control')}`)
-const expected = { '/scene.js': 'text/javascript', '/ecrans.js': 'text/javascript', '/stills/ouverture.webp': 'image/webp', '/symbole-bleu.svg': 'image/svg+xml' }
+const expected = { '/scene.js': 'text/javascript', '/ecrans.js': 'text/javascript', '/stills/ouverture.webp': 'image/webp', '/symbole-bleu.svg': 'image/svg+xml', '/captures/bureau.webp': 'image/webp', '/captures/captures.js': 'text/javascript' }
 for (const [path, type] of Object.entries(expected)) {
   const response = await fetch(base + path)
   await response.arrayBuffer()

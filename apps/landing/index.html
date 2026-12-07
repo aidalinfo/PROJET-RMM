@@ -578,12 +578,12 @@ html.is-still .top, html.is-still main, html.is-still .foot, html.is-still .scri
             <ul class="tags"><li>MCP</li><li>validation humaine</li></ul>
           </div>
           <div class="fn-bar" aria-hidden="true"><i id="fn-bar"></i></div>
-          <p class="note" style="margin-top:12px">Écrans dessinés pour la page, d'après la console. Noms de postes et de personnes : des exemples.</p>
+          <p class="note" style="margin-top:12px">Captures de la console, avec des données fictives : noms de postes, de personnes et de fichiers inventés.</p>
         </div>
         <figure class="fn-figure" aria-hidden="true">
-          <div class="monitor"><div class="monitor__screen"><img src="stills/fonction-bureau.webp" width="1600" height="1000" alt="" loading="lazy"><canvas id="fn-canvas"></canvas></div></div>
+          <div class="monitor"><div class="monitor__screen"><img src="captures/bureau.webp" width="1600" height="1000" alt="" loading="lazy"><canvas id="fn-canvas"></canvas></div></div>
           <div class="monitor__stand"></div>
-          <figcaption>Interface dessinée pour la page, d'après la console. <span id="fn-count">01 / 08</span></figcaption>
+          <figcaption>Captures de la console, données fictives. <span id="fn-count">01 / 08</span></figcaption>
         </figure>
       </div>
     </div>
@@ -788,6 +788,7 @@ html.is-still .top, html.is-still main, html.is-still .foot, html.is-still .scri
   </div>
 </footer>
 
+<script src="captures/captures.js"></script>
 <script src="ecrans.js"></script>
 <script src="scene.js"></script>
 <script>
@@ -834,6 +835,7 @@ html.is-still .top, html.is-still main, html.is-still .foot, html.is-still .scri
     Ecrans.drawFunction(g, currentFn, 1600, 1000);
     fnCanvas.previousElementSibling.style.visibility = 'hidden';
   }
+  if (window.Ecrans) Ecrans.onCapture(function (key) { if (key === currentFn) draw2d(); });
   function setFn(key) {
     if (key === currentFn) return;
     currentFn = key;
@@ -968,10 +970,10 @@ html.is-still .top, html.is-still main, html.is-still .foot, html.is-still .scri
     is3d = false;
     api = null;
     headerState();
-    if (window.Ecrans) Ecrans.fontsReady().then(draw2d);
+    if (window.Ecrans) Ecrans.ready().then(draw2d);
   }
   if (!is3d) {
-    if (window.Ecrans) Ecrans.fontsReady().then(draw2d);
+    if (window.Ecrans) Ecrans.ready().then(draw2d);
     var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(draw2d, 150); });
   }
 
@@ -987,7 +989,7 @@ html.is-still .top, html.is-still main, html.is-still .foot, html.is-still .scri
       stillOpts = { w: +q.get('w') || 1600, h: +q.get('h') || 1000 };
     }
     var lastOut = -1, lastScrim = -1;
-    return Ecrans.fontsReady().then(function () {
+    return Ecrans.ready().then(function () {
       api = PulseRmmScene.start(THREE, A, {
         canvas: document.getElementById('scene'),
         labels: document.getElementById('labels'),

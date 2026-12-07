@@ -7,7 +7,8 @@
 #
 #   docker buildx build -f build/landing/Dockerfile --platform linux/amd64 -t rmm-landing .
 #
-# Aucune construction : seuls les fichiers publics sont copiés (ni README, ni tests, ni package.json).
+# Aucune construction : seuls les fichiers publics sont copiés (ni README, ni tests, ni package.json) ;
+# captures/ : captures de la console (tools/landing-captures).
 # tests/landing.test.mjs vérifie que la page ne référence rien d'autre.
 
 FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS runtime
@@ -28,6 +29,7 @@ WORKDIR /app
 COPY apps/landing/serve.mjs /app/serve.mjs
 COPY apps/landing/index.html apps/landing/*.js apps/landing/*.svg /app/public/
 COPY apps/landing/stills /app/public/stills
+COPY apps/landing/captures /app/public/captures
 USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/nodejs/bin/node", "/app/serve.mjs"]
