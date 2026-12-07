@@ -126,6 +126,18 @@ pub(crate) fn ensure_private_dir(path: &Path) -> Result<(), SystemError> {
     Ok(())
 }
 
+/// Crée ou valide le répertoire d'installation des binaires `path` ([`sddl::INSTALL_DIR`], #16) :
+/// créé avec son descripteur s'il manque ; déjà présent, il doit être un vrai répertoire (pas un
+/// point d'analyse) appartenant à `SYSTEM` ou aux administrateurs, et **tout son contenu** suit la
+/// même règle ; puis la liste protégée est reposée sur le handle vérifié. Un répertoire préparé
+/// par un autre compte (volume `C:` de données inscriptible, par exemple) fait échouer
+/// l'installation : le binaire lancé en `SYSTEM` n'y est jamais copié.
+pub(crate) fn ensure_install_dir(path: &Path) -> Result<(), SystemError> {
+    let descriptor = SecurityDescriptor::from_sddl(sddl::INSTALL_DIR)?;
+    ensure_level(path, &descriptor)?;
+    check_private_tree(path)
+}
+
 /// Niveaux à sécuriser, du plus haut au plus profond.
 fn private_levels(path: &Path) -> Result<Vec<PathBuf>, SystemError> {
     let data_dir = Path::new(crate::DATA_DIR);

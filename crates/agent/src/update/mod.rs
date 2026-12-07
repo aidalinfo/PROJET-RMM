@@ -52,7 +52,7 @@ use crate::download::Downloader;
 pub use journal::{Journal, JournalError, JournalStore};
 pub use ops::{FsOps, RealFs};
 pub use probation::{ChildLauncher, ChildProcess};
-pub use switch::{BinarySwitch, CommitRecord};
+pub use switch::{BinarySwitch, CommitRecord, file_sha256, restore_verified};
 
 /// Variable d'environnement posée sur le candidat en période d'essai : chemin du fichier témoin
 /// où il écrit sa version après sa première poignée de main réussie.
@@ -376,7 +376,24 @@ impl Updater {
 
     fn commit(&self, prepared: &Prepared) -> ProbationEnd {
         let switch = &self.config.switch;
-        let record = switch.plan(&prepared.staged);
+        let mut record = switch.plan(&prepared.staged);
+        // Empreinte de l'ancien binaire, revérifiée avant tout retour arrière (#16).
+        let image = switch.rollback_image(&record);
+        record.previous_sha256 = match file_sha256(&image) {
+            Ok(digest) => Some(digest),
+            Err(error) => {
+                let reason = format!(
+                    "empreinte de l'ancien binaire {} illisible : {error}",
+                    image.display()
+                );
+                tracing::error!(%reason, "bascule refusée : l'ancien agent reste");
+                self.abandon(&prepared.staged, None);
+                return ProbationEnd::Failed(status(
+                    &prepared.version,
+                    UpdateState::Rejected { reason },
+                ));
+            }
+        };
         let journal = Journal::Committed {
             version: prepared.version.clone(),
             from_version: self.config.current_version.clone(),
@@ -401,7 +418,7 @@ impl Updater {
             }
             Err(reason) => {
                 tracing::error!(%reason, "bascule impossible : l'ancien agent reste");
-                if let Err(error) = switch.restore(&record) {
+                if let Err(error) = restore_verified(switch.as_ref(), &record) {
                     tracing::debug!(%error, "rien à défaire après la bascule manquée");
                 }
                 self.abandon(&prepared.staged, Some(&record));
@@ -514,7 +531,7 @@ impl Updater {
 
     /// Nouvel agent : délai dépassé sans poignée de main. Remet l'ancien binaire.
     pub fn restore_now(&self, record: &CommitRecord) -> Reconciled {
-        match self.config.switch.restore(record) {
+        match restore_verified(self.config.switch.as_ref(), record) {
             Ok(()) => {
                 tracing::error!("retour arrière : ancien binaire remis, redémarrage");
                 Reconciled::RestartNow

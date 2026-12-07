@@ -8,19 +8,21 @@ use zeroize::Zeroizing;
 
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_MORE_DATA, ERROR_SUCCESS};
 use windows::Win32::Storage::FileSystem::{MOVEFILE_DELAY_UNTIL_REBOOT, MoveFileExW};
+use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Registry::{
     HKEY, HKEY_LOCAL_MACHINE, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_MULTI_SZ, REG_VALUE_TYPE,
     RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
 };
+use windows::Win32::UI::Shell::{FOLDERID_ProgramFiles, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
 use windows::core::{HSTRING, Owned, PCWSTR};
 
 use super::pending_renames::{self, PENDING_VALUES};
 use super::{
     ConfigError, InstallOptions, ReadTokenError, TokenSource, Uninstalled, identity_kept,
-    read_token, removal_deferrable, render_agent_config, require_token,
+    install_dir_in, read_token, removal_deferrable, render_agent_config, require_token,
 };
 use crate::service::{self, ServiceError};
-use crate::{DATA_DIR, EXECUTABLE_NAME, INSTALL_DIR, SystemError, acl};
+use crate::{DATA_DIR, EXECUTABLE_NAME, SystemError, acl};
 
 /// Nom du fichier de configuration dans `C:\ProgramData\rmm`.
 pub const CONFIG_FILE: &str = "agent.toml";
@@ -80,11 +82,10 @@ pub fn install(options: &InstallOptions) -> Result<PathBuf, InstallError> {
     crate::keystore::write_atomic(&config_path, config.as_bytes())
         .map_err(io_error("écriture de la configuration", &config_path))?;
 
-    let install_dir = Path::new(INSTALL_DIR);
-    std::fs::create_dir_all(install_dir).map_err(io_error(
-        "création du répertoire d'installation",
-        install_dir,
-    ))?;
+    // `<Program Files>\rmm` du système (pas un `C:` supposé), créé avec sa liste protégée ou, déjà
+    // présent, vérifié (propriétaire, point d'analyse, contenu) avant toute copie (#16).
+    let install_dir = &resolve_install_dir()?;
+    acl::ensure_install_dir(install_dir)?;
     // Avant la copie, et même si elle est sautée (installation lancée depuis le binaire déjà en
     // place) : une suppression différée laissée par un `uninstall` antérieur effacerait sinon le
     // binaire et le dossier au prochain redémarrage.
@@ -122,7 +123,7 @@ pub fn uninstall(purge: bool) -> Result<Uninstalled, InstallError> {
             Err(error) => return Err(io_error("suppression de la configuration", &config)(error)),
         }
     }
-    let install_dir = Path::new(INSTALL_DIR);
+    let install_dir = &resolve_install_dir()?;
     let mut at_reboot = remove_binaries(install_dir)?;
     match std::fs::remove_dir(install_dir) {
         Ok(()) => {}
@@ -138,8 +139,30 @@ pub fn uninstall(purge: bool) -> Result<Uninstalled, InstallError> {
         }
     }
     Ok(Uninstalled {
+        install_dir: install_dir.clone(),
         service_removed,
         at_reboot,
+    })
+}
+
+/// Répertoire d'installation : `<Program Files>\rmm`, le dossier « Program Files » étant demandé au
+/// système (`FOLDERID_ProgramFiles`), sur le volume où Windows est installé.
+pub fn resolve_install_dir() -> Result<PathBuf, SystemError> {
+    // SAFETY : identifiant connu, sans jeton (compte courant : administrateur ou SYSTEM) ; la
+    // chaîne rendue est libérée par `CoTaskMemFree` après la copie.
+    let raw = unsafe { SHGetKnownFolderPath(&FOLDERID_ProgramFiles, KF_FLAG_DEFAULT, None) }
+        .map_err(|error| SystemError::from_windows("SHGetKnownFolderPath", &error))?;
+    // SAFETY : chaîne terminée par un zéro, valide jusqu'à sa libération ci-dessous.
+    let text = unsafe { raw.to_string() };
+    // SAFETY : chaîne allouée par le système pour l'appelant, libérée une seule fois.
+    unsafe { CoTaskMemFree(Some(raw.0.cast_const().cast())) };
+    let program_files =
+        text.map_err(|_| SystemError::other("SHGetKnownFolderPath", "chemin non UTF-16"))?;
+    install_dir_in(&program_files).ok_or_else(|| {
+        SystemError::other(
+            "SHGetKnownFolderPath",
+            format!("dossier Program Files inattendu : {program_files}"),
+        )
     })
 }
 

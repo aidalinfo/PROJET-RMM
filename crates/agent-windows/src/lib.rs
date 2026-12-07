@@ -56,7 +56,9 @@ pub use error::SystemError;
 /// Répertoire des données de l'agent (configuration, clés), réservé à `SYSTEM` et aux
 /// administrateurs.
 pub const DATA_DIR: &str = r"C:\ProgramData\rmm";
-/// Répertoire d'installation du binaire.
-pub const INSTALL_DIR: &str = r"C:\Program Files\rmm";
+/// Nom du répertoire d'installation du binaire, sous le dossier « Program Files » du système
+/// (résolu par `FOLDERID_ProgramFiles`, pas supposé sur `C:`, #16 : voir
+/// [`install::install_dir_in`]).
+pub const INSTALL_DIR_NAME: &str = "rmm";
 /// Nom du binaire installé.
 pub const EXECUTABLE_NAME: &str = "rmm-agent.exe";

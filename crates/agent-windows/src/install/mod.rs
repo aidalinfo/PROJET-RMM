@@ -359,9 +359,30 @@ pub fn render_agent_config(
     ))
 }
 
+/// Répertoire d'installation sous `program_files`, le dossier « Program Files » rendu par le
+/// système : refusé s'il n'est pas un chemin absolu à lettre de lecteur (`X:\…`), plutôt que
+/// d'installer un binaire lancé en `SYSTEM` à un endroit relatif ou inattendu.
+pub fn install_dir_in(program_files: &str) -> Option<PathBuf> {
+    let bytes = program_files.as_bytes();
+    let absolute =
+        bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && bytes[2] == b'\\';
+    let clean = !program_files
+        .split('\\')
+        .any(|part| part == ".." || part == ".");
+    (absolute && clean).then(|| {
+        PathBuf::from(format!(
+            "{}\\{}",
+            program_files.trim_end_matches('\\'),
+            crate::INSTALL_DIR_NAME
+        ))
+    })
+}
+
 /// Bilan d'une désinstallation.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Uninstalled {
+    /// Répertoire d'installation traité.
+    pub install_dir: PathBuf,
     /// Le service existait et a été supprimé.
     pub service_removed: bool,
     /// Fichiers et répertoire dont la suppression est programmée au prochain redémarrage.
@@ -378,7 +399,10 @@ impl Uninstalled {
             format!("service « {service} » absent")
         }];
         if self.at_reboot.is_empty() {
-            lines.push(format!("binaires supprimés ({})", crate::INSTALL_DIR));
+            lines.push(format!(
+                "binaires supprimés ({})",
+                self.install_dir.display()
+            ));
         } else {
             let paths: Vec<String> = self
                 .at_reboot
@@ -461,6 +485,7 @@ mod tests {
     #[test]
     fn le_bilan_de_la_desinstallation_dit_ce_qui_reste() {
         let deferred = Uninstalled {
+            install_dir: PathBuf::from(r"C:\Program Files\rmm"),
             service_removed: true,
             at_reboot: vec![
                 PathBuf::from(r"C:\Program Files\rmm\rmm-agent.exe"),
@@ -479,6 +504,35 @@ mod tests {
             purged[2].starts_with("identité et données supprimées"),
             "{purged:?}"
         );
+    }
+
+    #[test]
+    fn le_repertoire_d_installation_suit_le_program_files_du_systeme() {
+        // Windows sur `D:` : le binaire va sur `D:`, pas sur un `C:` de données inscriptible.
+        assert_eq!(
+            install_dir_in(r"D:\Program Files"),
+            Some(PathBuf::from(r"D:\Program Files\rmm"))
+        );
+        assert_eq!(
+            install_dir_in(r"C:\Program Files\"),
+            Some(PathBuf::from(r"C:\Program Files\rmm"))
+        );
+        let without_dir = Uninstalled {
+            install_dir: PathBuf::from(r"D:\Program Files\rmm"),
+            ..Uninstalled::default()
+        };
+        assert!(without_dir.report(false)[1].contains(r"D:\Program Files\rmm"));
+        for refused in [
+            "",
+            "Program Files",
+            r"\Program Files",
+            r"\\serveur\partage",
+            r"C:Program Files",
+            r"C:\Program Files\..\Users\Public",
+            r"C:\.\x",
+        ] {
+            assert_eq!(install_dir_in(refused), None, "{refused:?}");
+        }
     }
 
     const PIN: &str = "AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01";

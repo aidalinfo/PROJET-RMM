@@ -406,7 +406,7 @@ Les charges sont des **ordres de grandeur non engageants**, en semaines-personne
 **Critères d'acceptation :**
 1. Un script PowerShell de 50 lignes s'exécute sur 10 machines ; la console affiche, par machine, la sortie, le code de retour et la durée.
 2. Un terminal interactif permet de lancer une commande qui demande une saisie et d'y répondre.
-3. Un script qui ne se termine pas est interrompu depuis la console, et le processus distant est **effectivement** terminé (vérifié sur la machine cible).
+3. Un script qui ne se termine pas est interrompu depuis la console, et le processus distant est **effectivement** terminé (vérifié sur la machine cible). *(Windows : objet de travail, tous les descendants. Linux et macOS : l'interpréteur, son groupe et **tous ses descendants par filiation**, y compris ceux passés par `setsid` (#14) ; limite connue : un descendant déjà orphelin au moment de l'arrêt, par double `fork`, n'est plus rattaché à l'exécution et n'est pas terminé.)*
 4. Le contexte d'exécution est affiché et journalisé pour chaque exécution.
 5. Une commande lancée sur une machine hors ligne est signalée comme telle, et **pas** mise en file d'attente silencieusement.
 

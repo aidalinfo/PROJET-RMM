@@ -18,6 +18,12 @@ use std::path::Path;
 /// Répertoire réservé à `SYSTEM` et aux administrateurs (S4) : `C:\ProgramData\rmm`.
 pub const PRIVATE_DIR: &str = "O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
 
+/// Répertoire d'installation des binaires (`<Program Files>\rmm`, #16) : contrôle total pour
+/// `SYSTEM` et les administrateurs, **lecture et exécution seulement** pour les utilisateurs
+/// (l'icône des sessions est lancée sous leur compte depuis ce binaire). Liste protégée : rien
+/// n'est hérité du parent, quel que soit le volume.
+pub const INSTALL_DIR: &str = "O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)";
+
 /// SID de `SYSTEM` (compte du service).
 pub const SYSTEM_SID: &str = "S-1-5-18";
 /// SID du groupe local des administrateurs.
@@ -131,6 +137,20 @@ mod tests {
         assert!(PRIVATE_DIR.contains(";;;SY)"));
         assert!(PRIVATE_DIR.contains(";;;BA)"));
         assert_eq!(PRIVATE_DIR.matches("(A;").count(), 2);
+    }
+
+    #[test]
+    fn le_repertoire_d_installation_n_ouvre_aux_utilisateurs_que_lecture_et_execution() {
+        assert!(INSTALL_DIR.starts_with("O:BAD:P("), "liste protégée");
+        assert!(INSTALL_DIR.contains("(A;OICI;FA;;;SY)"));
+        assert!(INSTALL_DIR.contains("(A;OICI;FA;;;BA)"));
+        // FILE_GENERIC_READ | FILE_GENERIC_EXECUTE : ni écriture, ni ajout, ni WRITE_DAC.
+        assert!(INSTALL_DIR.contains("(A;OICI;0x1200a9;;;BU)"));
+        let rights: u32 = 0x0012_00a9;
+        for forbidden in [0x2_u32, 0x4, 0x10, 0x100, 0x4_0000, 0x8_0000, 0x1_0000] {
+            assert_eq!(rights & forbidden, 0, "{forbidden:#x}");
+        }
+        assert_eq!(INSTALL_DIR.matches("(A;").count(), 3);
     }
 
     #[test]

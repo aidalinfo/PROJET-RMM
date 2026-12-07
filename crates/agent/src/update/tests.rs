@@ -389,10 +389,12 @@ async fn un_journal_aux_chemins_alteres_est_traite_comme_illisible() {
         committed(CommitRecord {
             current: boot.clone(),
             previous: victim.clone(),
+            previous_sha256: None,
         }),
         committed(CommitRecord {
             current: victim.clone(),
             previous: boot.with_file_name("rmm-agent.previous"),
+            previous_sha256: None,
         }),
     ];
     for journal in tampered {
@@ -637,6 +639,7 @@ async fn le_gardien_ne_suit_pas_un_journal_altere() {
             record: CommitRecord {
                 current: machine.boot(),
                 previous: machine.dir.path().join("precieux"),
+                previous_sha256: None,
             },
             rollback_after_secs: 60,
             boots: 0,

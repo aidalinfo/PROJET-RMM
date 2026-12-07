@@ -187,6 +187,7 @@ mod tests {
             record: CommitRecord {
                 current: PathBuf::from("/usr/bin/rmm-agent"),
                 previous: PathBuf::from("/usr/bin/rmm-agent.previous"),
+                previous_sha256: None,
             },
             rollback_after_secs: 120,
             boots: 1,

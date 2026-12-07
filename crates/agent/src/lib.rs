@@ -53,6 +53,8 @@ pub mod macos_desktop;
 pub mod macos_menubar;
 pub mod platform;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
+pub mod proctree;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod pty;
 pub mod relay;
 pub mod tls;

@@ -284,7 +284,7 @@ async fn restore(
         previous = %record.previous.display(),
         "le nouvel agent ne donne aucun signe de vie : retour à l'ancien binaire"
     );
-    if let Err(error) = switch.restore(record) {
+    if let Err(error) = super::switch::restore_verified(switch, record) {
         let reason = format!("retour arrière impossible : {error}");
         tracing::error!(%reason, "gardien du retour arrière");
         return GuardEnd::Failed(reason);
@@ -326,6 +326,7 @@ mod tests {
         CommitRecord {
             current: PathBuf::from(r"C:\Program Files\rmm\rmm-agent-0.3.0.exe"),
             previous: PathBuf::from(r"C:\Program Files\rmm\rmm-agent.exe"),
+            previous_sha256: None,
         }
     }
 

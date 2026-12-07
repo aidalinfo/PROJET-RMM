@@ -293,6 +293,7 @@ async fn le_nouvel_agent_confirme_a_sa_premiere_connexion() {
     let record = CommitRecord {
         current: install.boot.clone(),
         previous: install.sibling(".previous"),
+        previous_sha256: None,
     };
     std::fs::create_dir_all(install.files.state_dir()).expect("état");
     install
@@ -346,6 +347,7 @@ async fn un_nouvel_agent_qui_boucle_remet_l_ancien_qui_le_rapporte() {
             record: CommitRecord {
                 current: install.boot.clone(),
                 previous: install.sibling(".previous"),
+                previous_sha256: None,
             },
             rollback_after_secs: 60,
             boots: MAX_BOOTS,

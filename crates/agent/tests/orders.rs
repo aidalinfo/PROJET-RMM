@@ -407,6 +407,47 @@ async fn l_annulation_termine_l_execution() {
     bench.stop().await;
 }
 
+/// Un descendant passé par `setsid` (hors du groupe et de la session du script) est terminé par
+/// l'annulation comme par le délai (#14).
+#[tokio::test]
+async fn un_descendant_qui_change_de_session_est_termine_aussi() {
+    let script = "setsid sh -c 'echo $$; exec sleep 300' &\nsleep 300\n";
+    let mut bench = Bench::start("").await;
+
+    // Délai dépassé.
+    let run = order(Shell::Sh, script, 2);
+    let job_id = run.job_id;
+    bench.conn.send(&ServerMessage::RunCommand(run)).await;
+    let (outputs, finished) = collect(&mut bench.conn, job_id).await;
+    assert_eq!(finished.status, CommandStatus::TimedOut);
+    let detached: u32 = text(&outputs, OutputStream::Stdout)
+        .trim()
+        .parse()
+        .expect("PID du descendant");
+    wait_until_gone(detached).await;
+
+    // Annulation.
+    let run = order(Shell::Sh, script, 300);
+    let job_id = run.job_id;
+    bench.conn.send(&ServerMessage::RunCommand(run)).await;
+    let detached: u32 = match bench.conn.recv().await {
+        AgentMessage::CommandOutput(output) => output.data.trim().parse().expect("PID"),
+        other => panic!("sortie attendue : {other:?}"),
+    };
+    assert!(
+        !process_is_gone(detached),
+        "le descendant doit tourner avant l'annulation"
+    );
+    bench
+        .conn
+        .send(&ServerMessage::CancelCommand { job_id })
+        .await;
+    let (_, finished) = collect(&mut bench.conn, job_id).await;
+    assert_eq!(finished.status, CommandStatus::Cancelled);
+    wait_until_gone(detached).await;
+    bench.stop().await;
+}
+
 #[tokio::test]
 async fn la_sortie_est_plafonnee_par_l_agent() {
     // Plafond de l'agent plus bas que celui demandé par le serveur.

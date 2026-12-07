@@ -41,7 +41,13 @@ impl BinarySwitch for WindowsSwitch {
         CommitRecord {
             current: swap.current,
             previous: swap.previous,
+            previous_sha256: None,
         }
+    }
+
+    /// L'ancien binaire est celui en cours : il reste à sa place après la bascule.
+    fn rollback_image(&self, record: &CommitRecord) -> PathBuf {
+        record.previous.clone()
     }
 
     /// Le nouvel agent tourne depuis le candidat : `plan` ne redonne pas la bascule écrite par

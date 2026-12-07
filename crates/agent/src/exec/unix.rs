@@ -324,11 +324,15 @@ async fn pump<R: AsyncRead + Unpin>(
     }
 }
 
-/// Termine tout le groupe de processus (l'interpréteur et ses descendants restés dans le groupe).
+/// Termine l'interpréteur et **tous ses descendants**, y compris ceux qui ont quitté son groupe ou
+/// sa session par `setsid` (filiation suivie par [`crate::proctree::kill_tree`], #14), puis le groupe
+/// de processus (ce qui y resterait). Limite : un descendant déjà orphelin (double `fork`) n'est
+/// plus rattaché à l'exécution (voir `crate::proctree`).
 fn kill_group(pid: Option<u32>) {
     let Some(raw) = pid.and_then(|pid| i32::try_from(pid).ok()) else {
         return;
     };
+    crate::proctree::kill_tree(raw);
     match killpg(Pid::from_raw(raw), Signal::SIGKILL) {
         Ok(()) | Err(Errno::ESRCH) => {}
         Err(error) => tracing::warn!(%error, pid = raw, "arrêt du groupe de processus impossible"),

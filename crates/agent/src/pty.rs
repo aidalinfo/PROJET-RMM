@@ -7,15 +7,23 @@
 //! l'identifiant de session est celui du shell, lus dans `/proc` sous Linux, par `proc_listallpids`
 //! et `getsid` sous macOS), enfants compris. Le maître est lu et écrit par deux fils dédiés : ses
 //! lectures sont bloquantes.
+//!
+//! Les deux bouts du terminal sont « fermés à l'exécution » **dès leur ouverture** ([`open_pty`],
+//! `O_CLOEXEC` atomique) : un processus lancé au même moment par un autre fil de l'agent (commande
+//! sous le compte de l'utilisateur, assistant de bureau…) ne peut pas hériter de l'esclave d'un
+//! terminal root (#13). Seul le shell le reçoit, sur ses descripteurs 0, 1 et 2.
 
-use std::fs::File;
+use std::ffi::{CStr, OsStr};
+use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::fd::{AsRawFd, OwnedFd};
-use std::path::Path;
+use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 use nix::errno::Errno;
-use nix::pty::{Winsize, openpty};
+use nix::pty::Winsize;
 use nix::sys::signal::{Signal, kill};
 use nix::unistd::Pid;
 use tokio::process::Command;
@@ -47,18 +55,69 @@ fn ioctl_request<T: Into<libc::c_ulong>>(request: T) -> libc::c_ulong {
     request.into()
 }
 
-/// Marque un descripteur « fermé à l'exécution » : le shell n'hérite pas du maître.
-fn set_cloexec(fd: &OwnedFd) -> io::Result<()> {
-    // SAFETY : `fd` est un descripteur ouvert, possédé, valable pendant l'appel.
-    let flags = unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_GETFD) };
-    if flags == -1 {
+/// Ouvre un pseudo-terminal de `cols` × `rows` : (maître, esclave). Les deux descripteurs sont
+/// « fermés à l'exécution » dès leur création : `std` ouvre toujours avec `O_CLOEXEC`, sans la
+/// fenêtre qu'`openpty` laissait entre l'ouverture et le marquage, pendant laquelle un `fork` d'un
+/// autre fil emportait l'esclave (#13). `O_NOCTTY` : l'agent ne prend pas le terminal pour lui.
+fn open_pty(cols: u16, rows: u16) -> io::Result<(OwnedFd, OwnedFd)> {
+    let open = |path: &Path| -> io::Result<OwnedFd> {
+        OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(libc::O_NOCTTY)
+            .open(path)
+            .map(OwnedFd::from)
+    };
+    let master = open(Path::new("/dev/ptmx"))?;
+    // SAFETY : `master` est le maître ouvert, valable pendant l'appel.
+    if unsafe { libc::grantpt(master.as_raw_fd()) } != 0 {
         return Err(io::Error::last_os_error());
     }
     // SAFETY : idem.
-    if unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_SETFD, flags | libc::FD_CLOEXEC) } == -1 {
+    if unsafe { libc::unlockpt(master.as_raw_fd()) } != 0 {
         return Err(io::Error::last_os_error());
     }
-    Ok(())
+    let slave = open(&slave_name(&master)?)?;
+    let size = winsize(cols, rows);
+    // SAFETY : `master` est ouvert ; `size` vit pendant l'appel.
+    if unsafe { libc::ioctl(master.as_raw_fd(), ioctl_request(libc::TIOCSWINSZ), &size) } == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok((master, slave))
+}
+
+/// Chemin de l'esclave du maître `master` (`/dev/pts/N`).
+#[cfg(target_os = "linux")]
+fn slave_name(master: &OwnedFd) -> io::Result<PathBuf> {
+    let mut buffer: [libc::c_char; 128] = [0; 128];
+    // SAFETY : `buffer` est un tampon de `buffer.len()` octets, valable pendant l'appel ; la
+    // fonction y écrit un nom terminé par NUL ou rend un code d'erreur.
+    let rc = unsafe { libc::ptsname_r(master.as_raw_fd(), buffer.as_mut_ptr(), buffer.len()) };
+    if rc != 0 {
+        return Err(io::Error::from_raw_os_error(rc));
+    }
+    // SAFETY : `ptsname_r` a réussi : `buffer` contient une chaîne terminée par NUL.
+    let name = unsafe { CStr::from_ptr(buffer.as_ptr()) };
+    Ok(PathBuf::from(OsStr::from_bytes(name.to_bytes())))
+}
+
+/// Chemin de l'esclave du maître `master` (`/dev/ttysNNN`). `ptsname` rend un tampon statique :
+/// les appels de l'agent sont sérialisés et le nom est copié sous le verrou.
+#[cfg(target_os = "macos")]
+fn slave_name(master: &OwnedFd) -> io::Result<PathBuf> {
+    static PTSNAME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _serialized = PTSNAME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    // SAFETY : `master` est le maître ouvert ; le tampon rendu reste valable jusqu'au prochain
+    // appel de `ptsname`, que le verrou empêche pendant la copie.
+    let name = unsafe { libc::ptsname(master.as_raw_fd()) };
+    if name.is_null() {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY : `ptsname` a réussi : `name` pointe une chaîne terminée par NUL.
+    let name = unsafe { CStr::from_ptr(name) };
+    Ok(PathBuf::from(OsStr::from_bytes(name.to_bytes())))
 }
 
 /// Lance `shell` dans un nouveau pseudo-terminal de `cols` × `rows`, avec l'environnement de
@@ -76,10 +135,7 @@ pub fn spawn_as(
     rows: u16,
     run_as: Option<&RunAs>,
 ) -> io::Result<TerminalProcess> {
-    let pty = openpty(Some(&winsize(cols, rows)), None).map_err(io::Error::from)?;
-    let master = pty.master;
-    let slave = pty.slave;
-    set_cloexec(&master)?;
+    let (master, slave) = open_pty(cols, rows)?;
     if let Some(run_as) = run_as {
         give_terminal(&slave, run_as.uid);
     }
@@ -137,6 +193,12 @@ pub fn spawn_as(
         let status = tokio::select! {
             status = child.wait() => status,
             () = token.cancelled() => {
+                // D'abord la filiation du shell, encore vivant (pas encore récolté : son pid ne
+                // peut pas avoir été réattribué) : un descendant passé par `setsid` n'est plus dans
+                // sa session (#14).
+                if let Some(pid) = pid {
+                    crate::proctree::kill_tree(pid);
+                }
                 kill_session(pid);
                 child.wait().await
             }
@@ -180,8 +242,7 @@ fn give_terminal(slave: &OwnedFd, uid: u32) {
     }
 }
 
-/// Tue tous les processus de la session `sid` (le shell en est le chef). Plusieurs passes : un
-/// processus peut en créer un autre pendant la lecture de `/proc`.
+/// Tue tous les processus de la session `sid` (le shell en est le chef). Plusieurs passes : un processus peut en créer un autre pendant la lecture de `/proc`.
 fn kill_session(sid: Option<i32>) {
     let Some(sid) = sid else { return };
     for _ in 0..5 {
@@ -354,6 +415,43 @@ mod tests {
             .send(TerminalInput::Data(text.as_bytes().to_vec()))
             .await
             .expect("entrée du terminal");
+    }
+
+    fn close_on_exec(fd: &OwnedFd) -> bool {
+        // SAFETY : `fd` est ouvert pendant l'appel.
+        let flags = unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_GETFD) };
+        assert_ne!(flags, -1, "{}", io::Error::last_os_error());
+        flags & libc::FD_CLOEXEC != 0
+    }
+
+    #[test]
+    fn les_deux_bouts_du_terminal_sont_fermes_a_l_execution_des_l_ouverture() {
+        let (master, slave) = open_pty(80, 24).expect("terminal");
+        assert!(close_on_exec(&master), "maître");
+        assert!(close_on_exec(&slave), "esclave");
+    }
+
+    /// Un processus lancé pendant qu'un terminal est ouvert (comme une commande sous le compte de
+    /// l'utilisateur lancée par un autre fil) ne reçoit aucun bout du terminal.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn un_processus_lance_a_cote_n_herite_pas_du_terminal() {
+        let (master, slave) = open_pty(80, 24).expect("terminal");
+        let slave_path = std::fs::read_link(format!("/proc/self/fd/{}", slave.as_raw_fd()))
+            .expect("chemin de l'esclave");
+        let output = std::process::Command::new("/bin/sh")
+            .args(["-c", "for fd in /proc/self/fd/*; do readlink \"$fd\"; done"])
+            .stdin(Stdio::null())
+            .output()
+            .expect("processus");
+        let seen = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            !seen
+                .lines()
+                .any(|line| Path::new(line) == slave_path || line.ends_with("ptmx")),
+            "{slave_path:?} hérité : {seen}"
+        );
+        drop((master, slave));
     }
 
     #[cfg(target_os = "linux")]
