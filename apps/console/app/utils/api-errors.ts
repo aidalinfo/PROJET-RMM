@@ -2,7 +2,7 @@
 // français renvoyé par le serveur n'est jamais affiché tel quel : la console parle la langue choisie.
 
 /** Codes stables de l'API (crates/server-api/src/error.rs). */
-export const API_ERROR_CODES = ['unauthenticated', 'forbidden', 'not_found', 'invalid', 'conflict', 'internal', 'ip_not_allowed', 'machine_offline', 'machine_disabled', 'agent_timeout', 'agent_disconnected', 'feature_disabled'] as const
+export const API_ERROR_CODES = ['unauthenticated', 'forbidden', 'not_found', 'invalid', 'conflict', 'internal', 'ip_not_allowed', 'machine_offline', 'machine_disabled', 'agent_timeout', 'agent_disconnected', 'feature_disabled', 'ai_session_open'] as const
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number]
 

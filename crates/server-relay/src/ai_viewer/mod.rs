@@ -314,8 +314,14 @@ impl AiViewer {
         lock(&self.shared.store).applied()
     }
 
-    /// Envoie des entrées (déjà traduites et numérotées) au poste, dans l'ordre.
-    pub async fn send(&self, controls: &[DesktopControl]) -> Result<(), AiViewerError> {
+    /// Envoie des entrées (déjà traduites et numérotées) au poste, dans l'ordre. `sent` compte les
+    /// entrées remises au relais : en cas d'erreur en cours de séquence, les précédentes sont
+    /// parties (issue #91, l'appelant l'écrit au journal).
+    pub async fn send(
+        &self,
+        controls: &[DesktopControl],
+        sent: &mut usize,
+    ) -> Result<(), AiViewerError> {
         self.check_open()?;
         for control in controls {
             // Défense en profondeur : jamais de Ctrl+Alt+Suppr ni de presse-papiers pour un agent IA.
@@ -332,10 +338,11 @@ impl AiViewer {
                 .map_err(|error| AiViewerError::Capture(error.to_string()))?;
             let frame = Bytes::from(RelayFrame::Control(json).encode());
             tokio::select! {
-                sent = self.to_relay.send(Incoming::Binary(frame)) => {
-                    if sent.is_err() {
+                delivered = self.to_relay.send(Incoming::Binary(frame)) => {
+                    if delivered.is_err() {
                         return Err(AiViewerError::Closed("jambe interne fermée".into()));
                     }
+                    *sent += 1;
                 }
                 () = self.shared.closed.cancelled() => {
                     self.check_open()?;

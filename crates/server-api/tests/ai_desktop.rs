@@ -543,6 +543,185 @@ async fn sur_android_texte_d_un_bloc_et_echap_devient_retour() {
     assert_eq!(typed_entry["text"], "restreint é");
 }
 
+/// Issue #49 : tant qu'un agent IA tient le clavier et la souris d'un poste pour une personne, la
+/// console de cette personne n'agit pas sur le parc (le poste piloté peut être celui où elle est
+/// ouverte) : ni validation d'une demande d'agent IA, ni exécution, ni terminal, ni fichiers, ni
+/// prise en main d'un autre poste. Regarder la session de l'agent reste permis ; une autre personne
+/// n'est pas gênée ; une fois la session arrêtée, tout revient.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn tant_qu_un_agent_ia_tient_un_poste_la_console_de_la_personne_n_agit_pas() {
+    let app = app().await;
+    let f = fleet(&app, "PC-TECH").await;
+    enable_desktop(&app, &f.org).await;
+    let other_machine = enroll(&app, &f.scope, &f.group, &["PC-AUTRE".to_owned()])
+        .await
+        .pop()
+        .expect("autre machine");
+    let user = random_user();
+    let (id, mcp, _agent, _session) = opened_session(&app, &f, &user).await;
+    let token = app.token(&f.org, &user, "technician");
+
+    // L'agent propose une exécution pendant la session : sa validation est refusée.
+    let proposed = app
+        .mcp_tool(
+            &mcp,
+            "execution_propose",
+            json!({ "machine_ids": [f.machine.id], "context": "system", "shell": "powershell",
+                    "script": "Get-Date", "timeout_secs": 60, "reason": "vérifier l'heure" }),
+        )
+        .await;
+    let request: Uuid = ok(&proposed)["request_id"]
+        .as_str()
+        .expect("demande")
+        .parse()
+        .expect("uuid");
+    let approve = app
+        .post(&format!("/ai-actions/{request}/approve"), &token, json!({}))
+        .await;
+    approve.expect(StatusCode::CONFLICT);
+    assert_eq!(approve.code(), "ai_session_open");
+    let read = app.get(&format!("/ai-actions/{request}"), &token).await;
+    assert_eq!(
+        read.json()["status"],
+        "pending",
+        "la demande reste en attente"
+    );
+
+    // Les écrans ordinaires de la console qui agissent sont refusés aussi.
+    let run = json!({ "machine_ids": [f.machine.id], "context": "logged_on_user",
+                      "shell": "powershell", "script": "Get-Date", "timeout_secs": 60 });
+    let refused_run = app.post("/executions", &token, run.clone()).await;
+    refused_run.expect(StatusCode::CONFLICT);
+    assert_eq!(refused_run.code(), "ai_session_open");
+    let terminal = app
+        .post(
+            &format!("/machines/{}/terminal-sessions", f.machine.id.0),
+            &token,
+            json!({ "shell": "powershell", "context": "system", "cols": 80, "rows": 24 }),
+        )
+        .await;
+    terminal.expect(StatusCode::CONFLICT);
+    assert_eq!(terminal.code(), "ai_session_open");
+    let mkdir = app
+        .post(
+            &format!("/machines/{}/files/directories", f.machine.id.0),
+            &token,
+            json!({ "path": "C:\\Temp\\agent" }),
+        )
+        .await;
+    mkdir.expect(StatusCode::CONFLICT);
+    assert_eq!(mkdir.code(), "ai_session_open");
+    let elsewhere = app
+        .post(
+            &format!("/machines/{}/desktop-sessions", other_machine.id.0),
+            &token,
+            json!({}),
+        )
+        .await;
+    elsewhere.expect(StatusCode::CONFLICT);
+    assert_eq!(elsewhere.code(), "ai_session_open");
+    // Regarder la session de l'agent, sur sa machine, reste permis.
+    let watch = app
+        .post(
+            &format!("/machines/{}/desktop-sessions", f.machine.id.0),
+            &token,
+            json!({}),
+        )
+        .await;
+    assert_ne!(watch.code(), "ai_session_open");
+
+    // Une autre personne de l'organisation n'est pas gênée.
+    let colleague = app.token(&f.org, &random_user(), "technician");
+    app.post("/executions", &colleague, run.clone())
+        .await
+        .expect(StatusCode::CREATED);
+
+    // Session arrêtée : la personne agit de nouveau.
+    app.post(&format!("/ai-actions/{id}/stop"), &token, json!({}))
+        .await
+        .expect(StatusCode::OK);
+    app.post("/executions", &token, run)
+        .await
+        .expect(StatusCode::CREATED);
+    app.post(&format!("/ai-actions/{request}/approve"), &token, json!({}))
+        .await
+        .expect(StatusCode::OK);
+}
+
+/// Issue #91 : une entrée qui part vers le poste a toujours son entrée d'audit. Un texte que le
+/// journal refuse (caractère NUL, interdit en `jsonb`) ne doit pas atteindre le poste sans trace :
+/// avant le correctif, les frappes partaient puis l'audit échouait.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_entree_partie_vers_le_poste_est_toujours_auditee() {
+    let app = app().await;
+    let f = fleet(&app, "TAB-B2").await;
+    let mut phone = inventory("TAB-B2", &[]);
+    phone.os.family = rmm_protocol::handshake::OsFamily::Android;
+    app.db
+        .store_inventory(&f.scope, f.machine.id, &phone)
+        .await
+        .expect("inventaire");
+    enable_desktop(&app, &f.org).await;
+    let user = random_user();
+    let (id, mcp, mut agent, _session) = opened_session(&app, &f, &user).await;
+    agent.keyframe(800, 1280, [240, 240, 240]);
+    ok(&app
+        .mcp_tool(&mcp, "desktop_screenshot", json!({ "id": id }))
+        .await);
+
+    let hostile = "mot\u{0}de passe";
+    let typed = app
+        .mcp_tool(&mcp, "desktop_type", json!({ "id": id, "text": hostile }))
+        .await;
+    // Ce qui a atteint le poste, s'il y a quelque chose (délai court : rien n'est attendu).
+    let delivered = tokio::time::timeout(Duration::from_secs(2), async {
+        loop {
+            let Some(Outgoing::Binary(bytes)) = agent.rx.recv().await else {
+                continue;
+            };
+            if let Ok(RelayFrame::Control(json)) = RelayFrame::decode(&bytes)
+                && let Ok(DesktopControl::TypeText { text, .. }) =
+                    serde_json::from_slice::<DesktopControl>(&json)
+            {
+                return text;
+            }
+        }
+    })
+    .await
+    .ok();
+    let journaled = audited(&app, &f.org, "desktop.ai_input")
+        .await
+        .into_iter()
+        .any(|d| d["action"] == "type" && d["request_id"] == id.to_string());
+    match delivered {
+        Some(text) => assert!(
+            journaled,
+            "texte remis au poste sans entrée desktop.ai_input : {text:?}"
+        ),
+        None => assert_eq!(typed["isError"], true, "{typed}"),
+    }
+
+    // Un texte ordinaire passe toujours, journalisé.
+    ok(&app
+        .mcp_tool(&mcp, "desktop_type", json!({ "id": id, "text": "bonjour" }))
+        .await);
+    let typed = agent
+        .next(|c| matches!(c, DesktopControl::TypeText { .. }))
+        .await;
+    assert!(
+        matches!(typed, DesktopControl::TypeText { ref text, .. } if text == "bonjour"),
+        "{typed:?}"
+    );
+    assert!(
+        audited(&app, &f.org, "desktop.ai_input")
+            .await
+            .iter()
+            .any(|d| d["text"] == "bonjour")
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
 async fn sans_validation_sans_portee_ou_sans_reglage_rien_ne_s_ouvre() {

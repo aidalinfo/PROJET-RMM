@@ -130,7 +130,9 @@ rebrancher).
 
 Outils d'action : `execution_propose`, `action_get`, `actions_list`, `action_cancel` (retire une demande
 en attente), `execution_cancel` (interrompt une exécution issue d'une de vos demandes validées). Refus
-propres : `ai_actions_disabled`, `insufficient_scope`, `too_many_pending`, `forbidden`, `not_found`.
+propres : `ai_actions_disabled`, `insufficient_scope`, `too_many_pending` (10 demandes en attente),
+`too_many_requests` (30 propositions par heure et par personne, retirées comprises), `forbidden`,
+`not_found`.
 
 Une demande appartient à la personne **et au client OAuth** (l'application) qui l'a proposée : un autre
 client de la même personne ne la lit, ne la liste, ne la retire ni n'en pilote la session de dépannage
@@ -163,6 +165,12 @@ coupées. Le couper ferme aussitôt les sessions ouvertes de l'organisation. Mê
 5. Sur la page de la demande, la visionneuse rejoint la **même** session : vous voyez ce que fait
    l'agent. **Arrêter la session de l'agent** (page ou liste) la coupe. Elle se ferme aussi à
    l'échéance ou par `desktop_session_end`.
+6. **Pendant la session, votre console n'agit pas sur le parc** (ADR 0022, révision du 7 décembre
+   2026) : validation d'une demande d'agent IA, exécution, déploiement, terminal, fichiers et prise en
+   main d'un autre appareil sont refusés (`409 ai_session_open`), dans toutes vos organisations. Le
+   poste piloté peut être celui où votre console est ouverte : l'agent ne doit pas pouvoir y valider
+   ses propres demandes. Lire, refuser une demande, regarder la session et l'arrêter restent permis.
+   Arrêtez la session, puis agissez.
 
 Le serveur décode lui-même le flux du poste (H.264 par OpenH264, ou tuiles JPEG) : aucune mise à jour
 des agents des postes. L'image n'est jamais conservée, seulement son empreinte.
@@ -187,7 +195,7 @@ l'identifiant du client OAuth ; la page Audit le filtre (« Agents IA ») :
 | `command.run` / `command.cancel` | exécution et interruption, avec `ai_action_request_id` ; `command.run` porte le texte intégral du script pour **toutes** les exécutions, console comprise |
 | `ai_access.update` | réglage changé (ancien et nouveau `enabled`, `actions_enabled`, `desktop_enabled`) |
 | `desktop.ai_session.open` / `close` / `stop` | session de dépannage : ouverture (machine, durée, consentement), fin (motif, durée, nombre d'actions), arrêt depuis la console |
-| `desktop.ai_input` | chaque action de l'agent : action, coordonnées (capture et image), touche, **texte tapé intégral**, empreinte de la capture de référence |
+| `desktop.ai_input` | chaque action de l'agent, écrite **avant** l'envoi au poste (journal indisponible : rien n'est envoyé) : action, coordonnées (capture et image), touche, **texte tapé intégral**, empreinte de la capture de référence ; un envoi interrompu en cours de séquence ajoute une entrée en échec avec le nombre d'entrées remises (`controls_sent`) |
 | `desktop.ai_screenshot` | chaque capture remise à l'agent : écran, dimensions, empreinte SHA-256 (jamais l'image) |
 | `ai_action.refused` (`interrupted`) | validation interrompue par un arrêt brutal du serveur, reprise par le planificateur au bout de 2 minutes |
 

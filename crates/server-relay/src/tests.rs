@@ -2541,10 +2541,10 @@ async fn le_spectateur_interne_rend_une_capture_et_envoie_les_entrees_de_l_agent
     let at = basis.to_frame(784, 220).expect("coordonnées");
     assert_eq!(at, (1601, 450));
     let mut counter = InputCounter::default();
-    viewer
-        .send(&counter.click(at, MouseButton::Left, false))
-        .await
-        .expect("clic");
+    let click = counter.click(at, MouseButton::Left, false);
+    let mut sent = 0;
+    viewer.send(&click, &mut sent).await.expect("clic");
+    assert_eq!(sent, click.len(), "chaque entrée remise est comptée");
     let moved = agent
         .next_desktop_control(|c| matches!(c, DesktopControl::PointerMove { .. }))
         .await;
@@ -2566,7 +2566,10 @@ async fn le_spectateur_interne_rend_une_capture_et_envoie_les_entrees_de_l_agent
         );
     }
     viewer
-        .send(&counter.keys(&key_combo("ctrl+c").expect("combinaison")))
+        .send(
+            &counter.keys(&key_combo("ctrl+c").expect("combinaison")),
+            &mut sent,
+        )
         .await
         .expect("touches");
     let key = agent
@@ -2580,7 +2583,9 @@ async fn le_spectateur_interne_rend_une_capture_et_envoie_les_entrees_de_l_agent
         DesktopControl::SecureAttention,
         DesktopControl::Clipboard { text: "x".into() },
     ] {
-        assert!(viewer.send(&[forbidden]).await.is_err());
+        let mut refused = 0;
+        assert!(viewer.send(&[forbidden], &mut refused).await.is_err());
+        assert_eq!(refused, 0, "rien n'est parti");
     }
 
     // Une capture « après l'action » attend l'image suivante.
@@ -2624,6 +2629,15 @@ async fn le_spectateur_interne_voit_la_fin_et_ne_traverse_pas_les_organisations(
         viewer.screenshot(1568, STEP).await,
         Err(AiViewerError::Closed(_))
     ));
+    // Session finie : aucune entrée ne part, et le compte le dit (issue #91).
+    let mut sent = 0;
+    assert!(matches!(
+        viewer
+            .send(&[DesktopControl::RequestKeyframe], &mut sent)
+            .await,
+        Err(AiViewerError::Closed(_))
+    ));
+    assert_eq!(sent, 0);
     fx.desktop_gone().await;
 }
 

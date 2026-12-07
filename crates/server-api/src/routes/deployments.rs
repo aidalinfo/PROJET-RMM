@@ -109,6 +109,8 @@ pub(crate) async fn create_deployment(
     state: State,
     ApiJson(body): ApiJson<NewDeploymentDto>,
 ) -> Result<(StatusCode, Json<DeploymentDto>), ApiError> {
+    // Issue #49 : pas d'action depuis la console pendant qu'un agent IA tient un poste.
+    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None)?;
     let request = NewDeployment {
         name: body.name,
         payload: DeploymentPayload::Package(PackageVersionId(body.package_version_id)),
@@ -146,6 +148,8 @@ pub(crate) async fn create_updates_deployment(
     state: State,
     ApiJson(body): ApiJson<NewUpdatesDeploymentDto>,
 ) -> Result<(StatusCode, Json<DeploymentDto>), ApiError> {
+    // Issue #49 : pas d'action depuis la console pendant qu'un agent IA tient un poste.
+    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None)?;
     let request = NewDeployment {
         name: body.name,
         payload: DeploymentPayload::WindowsUpdates(body.update_ids),

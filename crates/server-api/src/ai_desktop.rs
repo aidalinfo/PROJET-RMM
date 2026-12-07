@@ -32,6 +32,9 @@ use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use crate::auth::Ctx;
+use crate::dto_ai_actions::scope_user;
+use crate::error::ApiError;
 use crate::routes::desktop::{consent_for_agent, desktop_consent};
 use crate::routes::terminal::relay_error;
 use crate::state::ApiState;
@@ -57,6 +60,44 @@ impl OpenRefusal {
             message: message.into(),
         }
     }
+}
+
+/// Issue #49 : tant qu'un agent IA tient le clavier et la souris d'un poste pour une personne, la
+/// console de cette personne n'agit pas sur le parc. Le serveur ne sait pas reconnaître le poste
+/// d'où la console est utilisée : si c'est celui que pilote l'agent, il pourrait valider ses propres
+/// demandes ou lancer une exécution depuis l'écran. Refus `409 ai_session_open`, dans toutes les
+/// organisations de la personne ; elle arrête la session puis agit.
+///
+/// `watched` : la machine d'une prise en main demandée. Celle d'une session de l'agent reste
+/// permise (la personne y regarde ce que fait l'agent ; l'agent tient déjà ce poste).
+pub(crate) fn refuse_while_ai_session(
+    state: &ApiState,
+    ctx: &Ctx,
+    watched: Option<MachineId>,
+) -> Result<(), ApiError> {
+    let Some(user) = scope_user(&ctx.scope) else {
+        return Ok(());
+    };
+    let live = state
+        .ai_desktop()
+        .live_for_user(user, OffsetDateTime::now_utc());
+    if live.is_empty() {
+        return Ok(());
+    }
+    if let Some(machine) = watched
+        && live
+            .iter()
+            .any(|(org, on)| org == ctx.scope.org_id() && *on == machine)
+    {
+        return Ok(());
+    }
+    Err(ApiError::new(
+        axum::http::StatusCode::CONFLICT,
+        "ai_session_open",
+        "une session de dépannage visuel d'un agent IA est ouverte pour vous : arrêtez-la avant \
+         d'agir depuis la console (l'agent tient le clavier et la souris d'un poste, peut-être \
+         celui-ci)",
+    ))
 }
 
 /// Capture sur laquelle l'agent IA s'est fondé (traduction de ses coordonnées, audit).
@@ -144,6 +185,16 @@ impl AiDesktopSessions {
         lock(&self.sessions)
             .values()
             .any(|session| session.org == *org && session.machine == machine)
+    }
+
+    /// Sessions en cours pour la personne, **toutes organisations confondues** : son
+    /// organisation et sa machine. Une session échue n'en est plus une.
+    pub(crate) fn live_for_user(&self, user: &str, now: OffsetDateTime) -> Vec<(OrgId, MachineId)> {
+        lock(&self.sessions)
+            .values()
+            .filter(|session| session.requested_by == user && !session.expired(now))
+            .map(|session| (session.org.clone(), session.machine))
+            .collect()
     }
 
     /// Sessions ouvertes pour la personne dans l'organisation.

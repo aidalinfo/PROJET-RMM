@@ -109,6 +109,8 @@ function launchErrorKey(code: string | undefined): string {
       return 'executions.errors.notFound'
     case 'forbidden':
       return 'executions.errors.forbidden'
+    case 'ai_session_open':
+      return 'executions.errors.aiSessionOpen'
     default:
       return 'executions.errors.generic'
   }

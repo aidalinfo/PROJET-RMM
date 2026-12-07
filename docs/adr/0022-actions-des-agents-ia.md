@@ -348,3 +348,46 @@ tracés) ; `crates/server-api/tests/ai_desktop.rs`
 (`une_session_validee_n_est_pilotee_que_par_le_client_oauth_qui_l_a_proposee` : capture, clic,
 déplacement, molette, frappe, touche, écran et fin refusés à B, rien au journal des entrées, A garde la
 main).
+
+## Révision du 7 décembre 2026 : la console ne fait rien pendant que l'agent tient un poste (issue #49)
+
+**Contexte.** Une session de dépannage visuel donne à l'agent IA le clavier et la souris d'un poste
+pendant 5 à 30 minutes. Si la console de la personne est ouverte sur ce poste, l'agent peut ouvrir le
+lien de validation d'une demande qu'il vient de proposer et cliquer « Valider » : la connexion de moins
+de 15 minutes est déjà là, puisqu'elle vient de servir à valider la session. Il peut aussi lancer une
+exécution par l'écran ordinaire (`POST /executions`), sans demande ni validation. Le serveur ne sait pas
+reconnaître de façon fiable le poste d'où la console est utilisée.
+
+**Options.** (1) Refuser, tant qu'une session d'agent IA est ouverte pour la personne, la validation
+des demandes **et** les routes de la console qui agissent sur le parc ; (2) refuser la validation
+seulement, et avertir sur l'écran de validation de la session ; (3) exiger un code TOTP par demande
+(`auth_time` postérieur à la demande), ce qui revient sur la révision du 3 décembre ; (4) avertir
+seulement. Les options 2 et 3 laissent ouverte la variante `POST /executions`.
+
+**Décision (commanditaire, 7 décembre 2026) : option 1.** Tant qu'une session de dépannage visuel est
+en cours pour la personne, **dans n'importe laquelle de ses organisations**, rmm-server répond
+`409 ai_session_open` à :
+
+- la validation d'une demande d'agent IA (`POST /ai-actions/{id}/approve`), exécution ou nouvelle
+  session : la demande reste en attente ;
+- une exécution (`POST /executions`) ;
+- un déploiement de paquet ou de mises à jour Windows (`POST /deployments`,
+  `POST /windows-update-deployments`) ;
+- l'ouverture d'un terminal ou l'ajout d'un spectateur (`POST /machines/{id}/terminal-sessions`,
+  `POST /terminal-sessions/{id}/viewers`) ;
+- la création d'un dossier, la suppression d'un fichier, l'ouverture d'un transfert
+  (`/machines/{id}/files/directories`, `/files/delete`, `/file-transfers`) ;
+- la prise en main d'un **autre** poste (`POST /machines/{id}/desktop-sessions`,
+  `POST /desktop-sessions/{id}/viewers`). Rejoindre la session de l'agent sur sa machine reste permis :
+  la personne y regarde ce que fait l'agent, qui tient déjà ce poste.
+
+Restent permis : la lecture, le refus d'une demande, l'arrêt de la session de l'agent et l'annulation
+d'une exécution. Une autre personne n'est pas concernée. La personne arrête la session (ou attend son
+échéance), puis agit. Conséquence : la borne de trois sessions par personne ne s'atteint plus par la
+console, une seule pouvant être validée à la fois. Toute nouvelle route qui agit sur le parc appelle
+`ai_desktop::refuse_while_ai_session`.
+
+**Test réel.** `crates/server-api/tests/ai_desktop.rs`
+(`tant_qu_un_agent_ia_tient_un_poste_la_console_de_la_personne_n_agit_pas` : validation, exécution,
+terminal, dossier et prise en main d'un autre poste refusés, demande toujours en attente ; regarder la
+session de l'agent permis ; collègue non gêné ; tout revient après l'arrêt).

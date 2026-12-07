@@ -156,6 +156,8 @@ pub struct RetentionReport {
     pub audit_entries: u64,
     /// Enregistrements de sessions terminal supprimés, avec leurs lots (ADR 0024).
     pub terminal_recordings: u64,
+    /// Demandes d'action des agents IA closes supprimées (issue #89).
+    pub ai_action_requests: u64,
 }
 
 /// Le planificateur.
@@ -256,9 +258,11 @@ impl Scheduler {
         };
         let terminal_recordings = self.db.purge_terminal_recordings_older_than(days).await?;
         let audit_entries = self.db.purge_audit_older_than(days).await?;
+        let ai_action_requests = self.db.purge_ai_action_requests_older_than(days).await?;
         Ok(RetentionReport {
             audit_entries,
             terminal_recordings,
+            ai_action_requests,
         })
     }
 

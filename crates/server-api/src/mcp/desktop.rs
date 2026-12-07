@@ -542,7 +542,8 @@ fn current_basis(session: &AiDesktopSession) -> Result<ShotBasis, ToolFailure> {
     Ok(basis)
 }
 
-/// Une action d'entrée : traduite, envoyée, auditée, puis une capture ~500 ms après.
+/// Une action d'entrée : traduite, auditée, envoyée (un envoi interrompu est audité aussi), puis
+/// une capture ~500 ms après.
 async fn act(
     state: &ApiState,
     scope: &OrgScope,
@@ -677,24 +678,42 @@ async fn act(
             return Err(ToolFailure::invalid(format!("outil inconnu : {other}")));
         }
     };
-    let before = session.viewer.frames_applied();
-    session
-        .viewer
-        .send(&controls)
-        .await
-        .map_err(viewer_failure)?;
-    session.actions.fetch_add(1, Ordering::AcqRel);
     details.insert("request_id".to_owned(), json!(session.request_id));
     details.insert("machine_id".to_owned(), json!(session.machine));
     let action = Value::Object(details.clone());
+    // Journal **avant** l'envoi (issue #91) : une entrée qui part vers le poste a toujours son
+    // entrée d'audit. Un journal indisponible refuse l'action, rien n'est envoyé.
     let event = AuditEvent::new("desktop.ai_input")
         .target("machine", session.machine)
-        .details(Value::Object(details));
+        .details(Value::Object(details.clone()));
     state
         .db()
         .record_audit(scope, event)
         .await
         .map_err(ToolFailure::from)?;
+    let before = session.viewer.frames_applied();
+    let mut sent = 0;
+    if let Err(error) = session.viewer.send(&controls, &mut sent).await {
+        // Envoi interrompu (session fermée en cours de séquence) : le journal dit combien
+        // d'entrées sont parties.
+        details.insert("controls".to_owned(), json!(controls.len()));
+        details.insert("controls_sent".to_owned(), json!(sent));
+        details.insert("error".to_owned(), json!(error.to_string()));
+        let failed = AuditEvent::new("desktop.ai_input")
+            .outcome(Outcome::Failure)
+            .target("machine", session.machine)
+            .details(Value::Object(details));
+        if let Err(audit) = state.db().record_audit(scope, failed).await {
+            tracing::error!(
+                error = %audit,
+                request_id = %session.request_id,
+                controls_sent = sent,
+                "dépannage visuel : échec de la journalisation d'un envoi interrompu"
+            );
+        }
+        return Err(viewer_failure(error));
+    }
+    session.actions.fetch_add(1, Ordering::AcqRel);
     drop(counter);
     // La capture suivante montre l'effet de l'action.
     tokio::time::sleep(AFTER_ACTION).await;

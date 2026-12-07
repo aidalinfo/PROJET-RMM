@@ -43,6 +43,9 @@ pub const REQUEST_TTL: time::Duration = time::Duration::minutes(15);
 pub const MAX_MACHINES_PER_REQUEST: usize = 50;
 /// Demandes `pending` par personne et par organisation, au plus.
 pub const MAX_PENDING_PER_USER: i64 = 10;
+/// Propositions par personne et par organisation sur une heure glissante, **tous états
+/// confondus** (issue #89) : une boucle proposition / retrait ne fait pas grossir la base sans fin.
+pub const MAX_PROPOSALS_PER_HOUR: i64 = 30;
 /// Justification de l'agent, en caractères.
 pub const MAX_REASON_CHARS: usize = 2_000;
 /// Motif d'un refus, en caractères.
@@ -396,7 +399,8 @@ async fn resolve_machines(
 }
 
 /// Sérialise les propositions d'une même personne dans l'organisation (verrou consultatif de la
-/// transaction) et vérifie la borne des demandes en attente : elle tient sous la concurrence.
+/// transaction) et vérifie les bornes des demandes en attente et des propositions de la dernière
+/// heure : elles tiennent sous la concurrence.
 async fn check_pending_bound(
     conn: &mut PgConnection,
     scope: &OrgScope,
@@ -417,6 +421,25 @@ async fn check_pending_bound(
     .bind(requested_by)
     .fetch_one(&mut *conn)
     .await?;
+    // Retirées, expirées ou tranchées comptent aussi : la borne des demandes en attente seule
+    // laisse une boucle proposition / retrait insérer sans fin (issue #89).
+    let last_hour: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM rmm.ai_action_request WHERE organization_id = $1 \
+         AND requested_by = $2 AND created_at > now() - interval '1 hour'",
+    )
+    .bind(scope.org_id().as_str())
+    .bind(requested_by)
+    .fetch_one(&mut *conn)
+    .await?;
+    if last_hour >= MAX_PROPOSALS_PER_HOUR {
+        return Err(rejected(
+            "too_many_requests",
+            format!(
+                "{MAX_PROPOSALS_PER_HOUR} demandes proposées dans la dernière heure : attendez \
+                 avant d'en proposer d'autres"
+            ),
+        ));
+    }
     if pending >= MAX_PENDING_PER_USER {
         return Err(rejected(
             "too_many_pending",
@@ -433,7 +456,8 @@ impl Database {
     /// Enregistre la proposition d'un agent IA, au nom de la personne de la portée (audit
     /// `ai_action.proposed`, script intégral compris). Machines de l'organisation et non retirées
     /// (sinon [`Error::NotFound`]), 50 au plus ; script de 64 Kio au plus ; 10 demandes `pending`
-    /// par personne et par organisation (`too_many_pending`).
+    /// par personne et par organisation (`too_many_pending`), 30 propositions par heure
+    /// (`too_many_requests`).
     pub async fn create_ai_action_request(
         &self,
         scope: &OrgScope,
@@ -917,6 +941,30 @@ impl Database {
                 })
             })
             .collect()
+    }
+
+    /// Supprime, toutes organisations confondues, les demandes **closes** (validées, refusées,
+    /// expirées ou retirées) proposées avant la rétention (`RMM_AUDIT_RETENTION_DAYS`, la même que
+    /// le journal d'audit, qui garde la trace de chaque proposition) : la table reste bornée dans le
+    /// temps (issue #89). Une demande en attente ou en cours de validation n'est jamais supprimée.
+    /// Maintenance système : elle ne rend aucune donnée. Rend le nombre de demandes supprimées.
+    pub async fn purge_ai_action_requests_older_than(&self, retention_days: u32) -> Result<u64> {
+        let days = i32::try_from(retention_days).unwrap_or(i32::MAX);
+        let done = sqlx::query(
+            "DELETE FROM rmm.ai_action_request \
+             WHERE status IN ('approved', 'refused', 'expired', 'cancelled') \
+             AND created_at < now() - make_interval(days => $1)",
+        )
+        .bind(days)
+        .execute(self.pool())
+        .await?;
+        let deleted = done.rows_affected();
+        tracing::info!(
+            retention_days,
+            deleted,
+            "purge des demandes d'action des agents IA"
+        );
+        Ok(deleted)
     }
 
     /// Système (planificateur) : organisations qui ont des demandes `pending` échues à `now`.

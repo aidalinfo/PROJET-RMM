@@ -606,7 +606,8 @@
       "invalid": "The request was rejected: check the script, the shell and the timeout.",
       "notFound": "A device or the chosen script no longer exists.",
       "forbidden": "Your role does not allow this action.",
-      "generic": "The action did not complete. Try again."
+      "generic": "The action did not complete. Try again.",
+      "aiSessionOpen": "An AI agent’s visual troubleshooting session is open for you: stop it before acting from the console. The agent controls the keyboard and mouse of a device, possibly this one."
     }
   },
   "scripts": {
@@ -763,7 +764,8 @@
       "machine_disabled": "The device is disabled: no order is sent to it. Re-enable it first.",
       "agent_timeout": "The agent did not answer in time.",
       "agent_disconnected": "The agent disconnected before answering.",
-      "feature_disabled": "This feature is disabled for the organization. An owner or an administrator can turn it back on in Settings › Policies."
+      "feature_disabled": "This feature is disabled for the organization. An owner or an administrator can turn it back on in Settings › Policies.",
+      "ai_session_open": "An AI agent’s visual troubleshooting session is open for you: stop it before acting from the console. The agent controls the keyboard and mouse of a device, possibly this one."
     }
   },
   "devices": {
@@ -1448,7 +1450,8 @@
       "sessionGone": "This terminal session has ended or does not exist.",
       "busy": "Too many sessions open on the server: try again in a moment.",
       "invalid": "Request refused by the server (invalid terminal size or shell).",
-      "generic": "Could not open the terminal. Please try again."
+      "generic": "Could not open the terminal. Please try again.",
+      "aiSessionOpen": "An AI agent’s visual troubleshooting session is open for you: stop it before acting from the console. The agent controls the keyboard and mouse of a device, possibly this one."
     },
     "recorded": "Recorded session: what is displayed and what is typed (passwords included) is kept and can be replayed by the organization’s owners and administrators."
   },
@@ -1691,7 +1694,8 @@
       "sessionGone": "This session has ended or does not exist.",
       "busy": "Too many sessions open on the server: try again in a moment.",
       "invalid": "Request refused by the server.",
-      "generic": "Cannot open the remote desktop. Try again."
+      "generic": "Cannot open the remote desktop. Try again.",
+      "aiSessionOpen": "An AI agent’s visual troubleshooting session is open for you: stop it before acting from the console. The agent controls the keyboard and mouse of a device, possibly this one."
     },
     "viewOnly": {
       "label": "View only",
@@ -2527,7 +2531,8 @@
       "machine_not_found": "Device not found.",
       "relay_busy": "Relay saturated: try again later.",
       "interrupted": "Transfer interrupted repeatedly: try again.",
-      "generic": "The operation failed."
+      "generic": "The operation failed.",
+      "ai_session_open": "An AI agent’s visual troubleshooting session is open for you: stop it before acting from the console. The agent controls the keyboard and mouse of a device, possibly this one."
     }
   },
   "mcp": {
@@ -2723,7 +2728,8 @@
       "too_many_sessions": "Too many AI agent troubleshooting sessions are already open for you: stop one.",
       "ai_desktop_disabled": "Visual troubleshooting by AI agents was disabled for this organization: the request is refused.",
       "session_not_open": "No agent session is open for this request.",
-      "open_failed": "The session could not open: the request is refused."
+      "open_failed": "The session could not open: the request is refused.",
+      "ai_session_open": "An AI agent’s visual troubleshooting session is open for you: stop it before approving. Otherwise the agent could approve its own requests from the device’s screen. The request stays pending."
     },
     "stop": "Stop the session",
     "sessionLive": "Session in progress"

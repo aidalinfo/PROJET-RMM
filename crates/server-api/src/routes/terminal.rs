@@ -112,6 +112,8 @@ pub(crate) async fn open_terminal_session(
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(body): ApiJson<NewTerminalSessionDto>,
 ) -> Result<(StatusCode, Json<TerminalSessionDto>), ApiError> {
+    // Issue #49 : pas d'action depuis la console pendant qu'un agent IA tient un poste.
+    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None)?;
     let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
     require_enabled(&machine)?;
     for (name, value) in [("cols", body.cols), ("rows", body.rows)] {
@@ -163,6 +165,8 @@ pub(crate) async fn add_terminal_viewer(
     state: State,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<(StatusCode, Json<ViewerAccessDto>), ApiError> {
+    // Issue #49 : pas d'action depuis la console pendant qu'un agent IA tient un poste.
+    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None)?;
     require_session(&state, &ctx.scope, SessionId(id), ChannelKind::Terminal)?;
     let grant = state
         .relay()

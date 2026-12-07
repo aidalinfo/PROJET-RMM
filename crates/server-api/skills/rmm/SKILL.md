@@ -118,6 +118,7 @@ d'audit de l'organisation.
   absente ou d'une autre organisation), `forbidden` (rôle insuffisant), `machine_offline`,
   `agent_timeout`, `invalid` (argument mal formé), `org_required`, `org_not_allowed`,
   `ai_access_disabled`, `ai_actions_disabled`, `insufficient_scope`, `too_many_pending`,
+  `too_many_requests` (30 propositions par heure, retirées comprises),
   `already_decided`, `expired`, `ai_desktop_disabled`, `desktop_busy`, `too_many_sessions`,
   `session_not_open`, `session_closed`, `session_expired`, `screenshot_required`, `screen_changed`,
   `no_image`, `untypable`, `rate_limited` (120 appels d'outil par minute et par personne au plus :

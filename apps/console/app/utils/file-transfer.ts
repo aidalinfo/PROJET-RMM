@@ -60,6 +60,7 @@ export const FILES_ERROR_KEYS = [
   'machine_not_found',
   'relay_busy',
   'interrupted',
+  'ai_session_open',
   'generic',
 ] as const
 export type FilesErrorKey = (typeof FILES_ERROR_KEYS)[number]
@@ -74,6 +75,8 @@ export function agentErrorKey(code: string | undefined): FilesErrorKey {
 /** Réponse d'erreur de l'API du transfert → clé `files.errors.*` (nom distinct de `apiErrorKey` d'api-errors.ts : auto-imports). */
 export function filesErrorKey(status: number | undefined, code: string | undefined): FilesErrorKey {
   if (code === 'machine_disabled') return 'disabled'
+  // Session de dépannage d'un agent IA ouverte pour la personne (409, issue #49).
+  if (code === 'ai_session_open') return 'ai_session_open'
   if (code === 'machine_offline' || status === 409) return 'offline'
   if (code === 'invalid_path') return 'invalid_path'
   if (code === 'too_large' || status === 413) return 'too_large'

@@ -11,7 +11,7 @@ use rmm_protocol::command::{ExecContext, Shell};
 use rmm_server_core::repo::ai_access::AiAccessSettings;
 use rmm_server_core::repo::ai_actions::{
     AiActionFilter, AiActionKind, AiActionOutcome, AiActionStatus, AiActionTargets,
-    MAX_PENDING_PER_USER, NewAiActionRequest, NewAiDesktopRequest,
+    MAX_PENDING_PER_USER, MAX_PROPOSALS_PER_HOUR, NewAiActionRequest, NewAiDesktopRequest,
 };
 use rmm_server_core::repo::commands::NewCommandJob;
 use rmm_server_core::repo::scripts::NewScript;
@@ -792,4 +792,120 @@ async fn les_reglages_d_acces_sont_emboites_et_audites() {
         .await
         .expect("proposition");
     assert_eq!(request.script_id, Some(script.id));
+}
+
+async fn sqlx_pool() -> sqlx::PgPool {
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    sqlx::PgPool::connect(&url).await.expect("connexion")
+}
+
+/// Issue #89 : une boucle proposition / retrait ne libère pas de place indéfiniment. Au-delà de
+/// 30 propositions dans l'heure, tous états confondus, la suivante est refusée
+/// (`too_many_requests`), même sans aucune demande en attente.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_boucle_proposition_retrait_est_plafonnee_dans_l_heure() {
+    let db = database().await;
+    let org = random_org();
+    let admin = owner(&org);
+    let g = group(&db, &admin, "Siège").await;
+    let machine = enrolled_machine(&db, &admin, &g, "PC-01").await.machine.id;
+    let tech = user_scope(&org, OrgRole::Technician);
+    for _ in 0..MAX_PROPOSALS_PER_HOUR {
+        let request = db
+            .create_ai_action_request(&tech, proposal(AiActionTargets::Machines(vec![machine])))
+            .await
+            .expect("proposition");
+        db.cancel_ai_action_request(&tech, request.id, CLIENT)
+            .await
+            .expect("retrait");
+    }
+    assert_eq!(
+        code(
+            db.create_ai_action_request(&tech, proposal(AiActionTargets::Machines(vec![machine])))
+                .await
+        ),
+        "too_many_requests"
+    );
+    // Les sessions de dépannage visuel partagent la borne.
+    assert_eq!(
+        code(
+            db.create_ai_desktop_request(
+                &tech,
+                NewAiDesktopRequest {
+                    client_id: CLIENT.into(),
+                    reason: "Voir l'écran".into(),
+                    machine,
+                    duration_minutes: 15,
+                },
+            )
+            .await
+        ),
+        "too_many_requests"
+    );
+    // Une autre personne a sa propre borne.
+    let other = user_scope(&org, OrgRole::Technician);
+    db.create_ai_action_request(&other, proposal(AiActionTargets::Machines(vec![machine])))
+        .await
+        .expect("autre personne");
+    // Passée l'heure, la personne peut de nouveau proposer.
+    sqlx::query(
+        "UPDATE rmm.ai_action_request SET created_at = created_at - interval '61 minutes' \
+         WHERE organization_id = $1",
+    )
+    .bind(org.as_str())
+    .execute(&sqlx_pool().await)
+    .await
+    .expect("vieillissement");
+    db.create_ai_action_request(&tech, proposal(AiActionTargets::Machines(vec![machine])))
+        .await
+        .expect("une heure plus tard");
+}
+
+/// Issue #89 : la purge de rétention supprime les demandes closes plus vieilles que la rétention,
+/// jamais une demande en attente ni une demande récente.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn la_retention_purge_les_demandes_closes_anciennes() {
+    let db = database().await;
+    let org = random_org();
+    let admin = owner(&org);
+    let g = group(&db, &admin, "Siège").await;
+    let machine = enrolled_machine(&db, &admin, &g, "PC-01").await.machine.id;
+    let tech = user_scope(&org, OrgRole::Technician);
+    let new = || proposal(AiActionTargets::Machines(vec![machine]));
+    let old_closed = db.create_ai_action_request(&tech, new()).await.expect("1");
+    db.cancel_ai_action_request(&tech, old_closed.id, CLIENT)
+        .await
+        .expect("retrait");
+    let old_pending = db.create_ai_action_request(&tech, new()).await.expect("2");
+    let recent_closed = db.create_ai_action_request(&tech, new()).await.expect("3");
+    db.cancel_ai_action_request(&tech, recent_closed.id, CLIENT)
+        .await
+        .expect("retrait");
+    let pool = sqlx_pool().await;
+    sqlx::query(
+        "UPDATE rmm.ai_action_request SET created_at = now() - interval '400 days' \
+         WHERE id = ANY($1)",
+    )
+    .bind(vec![old_closed.id, old_pending.id])
+    .execute(&pool)
+    .await
+    .expect("vieillissement");
+
+    let deleted = db
+        .purge_ai_action_requests_older_than(365)
+        .await
+        .expect("purge");
+    assert!(deleted >= 1);
+    assert!(matches!(
+        db.get_ai_action_request(&tech, old_closed.id).await,
+        Err(Error::NotFound)
+    ));
+    db.get_ai_action_request(&tech, old_pending.id)
+        .await
+        .expect("une demande en attente reste");
+    db.get_ai_action_request(&tech, recent_closed.id)
+        .await
+        .expect("une demande récente reste");
 }

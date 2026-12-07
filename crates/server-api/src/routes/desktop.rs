@@ -86,6 +86,8 @@ pub(crate) async fn open_desktop_session(
     ApiPath(id): ApiPath<Uuid>,
     ApiQuery(query): ApiQuery<OpenDesktopQuery>,
 ) -> Result<(StatusCode, Json<DesktopSessionDto>), ApiError> {
+    // Issue #49 : pas d'action depuis la console pendant qu'un agent IA tient un poste.
+    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, Some(MachineId(id)))?;
     let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
     require_enabled(&machine)?;
     let group = state.db().get_group(&ctx.scope, machine.group_id).await?;
@@ -150,6 +152,8 @@ pub(crate) async fn add_desktop_viewer(
     state: State,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<(StatusCode, Json<ViewerAccessDto>), ApiError> {
+    // Issue #49 : pas d'action depuis la console pendant qu'un agent IA tient un poste.
+    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None)?;
     require_session(&state, &ctx.scope, SessionId(id), ChannelKind::Desktop)?;
     let grant = state
         .relay()

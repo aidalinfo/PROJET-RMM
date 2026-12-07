@@ -606,7 +606,8 @@
       "invalid": "La demande a été refusée : vérifiez le script, l'interpréteur et le délai.",
       "notFound": "Un appareil ou le script choisi n'existe plus.",
       "forbidden": "Votre rôle ne permet pas cette action.",
-      "generic": "L'action n'a pas abouti. Réessayez."
+      "generic": "L'action n'a pas abouti. Réessayez.",
+      "aiSessionOpen": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un poste, peut-être celui-ci."
     }
   },
   "scripts": {
@@ -763,7 +764,8 @@
       "machine_disabled": "L’appareil est désactivé : aucun ordre ne lui est envoyé. Réactivez-le d’abord.",
       "agent_timeout": "L’agent n’a pas répondu dans le délai.",
       "agent_disconnected": "L’agent s’est déconnecté avant de répondre.",
-      "feature_disabled": "Cette fonctionnalité est désactivée pour l’organisation. Un propriétaire ou un administrateur peut la réactiver dans Paramètres › Politiques."
+      "feature_disabled": "Cette fonctionnalité est désactivée pour l’organisation. Un propriétaire ou un administrateur peut la réactiver dans Paramètres › Politiques.",
+      "ai_session_open": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un poste, peut-être celui-ci."
     }
   },
   "devices": {
@@ -1448,7 +1450,8 @@
       "sessionGone": "Cette session de terminal est terminée ou n’existe pas.",
       "busy": "Trop de sessions ouvertes sur le serveur : réessayez dans un instant.",
       "invalid": "Demande refusée par le serveur (taille du terminal ou interpréteur invalide).",
-      "generic": "Impossible d’ouvrir le terminal. Réessayez."
+      "generic": "Impossible d’ouvrir le terminal. Réessayez.",
+      "aiSessionOpen": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un poste, peut-être celui-ci."
     },
     "recorded": "Session enregistrée : ce qui s’affiche et ce qui est tapé (mots de passe compris) est conservé et peut être relu par les propriétaires et administrateurs de l’organisation."
   },
@@ -1691,7 +1694,8 @@
       "sessionGone": "Cette session est terminée ou n’existe pas.",
       "busy": "Trop de sessions ouvertes sur le serveur : réessayez dans un instant.",
       "invalid": "Demande refusée par le serveur.",
-      "generic": "Impossible d’ouvrir le bureau distant. Réessayez."
+      "generic": "Impossible d’ouvrir le bureau distant. Réessayez.",
+      "aiSessionOpen": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un poste, peut-être celui-ci."
     },
     "viewOnly": {
       "label": "Voir seulement",
@@ -2527,7 +2531,8 @@
       "machine_not_found": "Appareil introuvable.",
       "relay_busy": "Relais saturé : réessayez plus tard.",
       "interrupted": "Transfert interrompu à plusieurs reprises : réessayez.",
-      "generic": "L’opération a échoué."
+      "generic": "L’opération a échoué.",
+      "ai_session_open": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un poste, peut-être celui-ci."
     }
   },
   "mcp": {
@@ -2723,7 +2728,8 @@
       "too_many_sessions": "Trop de sessions de dépannage d’agents IA sont déjà ouvertes pour vous : arrêtez-en une.",
       "ai_desktop_disabled": "Le dépannage visuel par les agents IA a été désactivé pour cette organisation : la demande est refusée.",
       "session_not_open": "Aucune session de l’agent n’est ouverte pour cette demande.",
-      "open_failed": "La session n’a pas pu s’ouvrir : la demande est refusée."
+      "open_failed": "La session n’a pas pu s’ouvrir : la demande est refusée.",
+      "ai_session_open": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant de valider. Sinon l’agent pourrait valider ses propres demandes depuis l’écran du poste. La demande reste en attente."
     },
     "stop": "Arrêter la session",
     "sessionLive": "Session en cours"

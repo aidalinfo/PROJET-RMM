@@ -236,6 +236,8 @@ describe('motifs et erreurs', () => {
     // Même statut 409, mais machine désactivée : message distinct.
     expect(openErrorKey(409, 'machine_disabled')).toBe('disabled')
     expect(openErrorKey(409, 'machine_disabled', true)).toBe('disabled')
+    // Issue #49 : une session d'agent IA ouverte n'est pas « hors ligne ».
+    expect(openErrorKey(409, 'ai_session_open')).toBe('aiSessionOpen')
     expect(openErrorKey(403, 'forbidden')).toBe('forbidden')
     expect(openErrorKey(403, 'ip_not_allowed')).toBe('ipNotAllowed')
     expect(openErrorKey(404, 'not_found')).toBe('notFound')

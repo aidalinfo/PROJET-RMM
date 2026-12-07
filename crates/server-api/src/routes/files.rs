@@ -180,6 +180,8 @@ pub(crate) async fn create_directory(
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(body): ApiJson<FilePathDto>,
 ) -> Result<Json<FilesResultDto>, ApiError> {
+    // Issue #49 : pas d'action depuis la console pendant qu'un agent IA tient un poste.
+    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None)?;
     let machine = machine_of(&state, &ctx, id).await?;
     let request = FilesRequest::CreateDirectory {
         path: body.path.clone(),
@@ -209,6 +211,8 @@ pub(crate) async fn delete_file(
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(body): ApiJson<FilePathDto>,
 ) -> Result<Json<FilesResultDto>, ApiError> {
+    // Issue #49 : pas d'action depuis la console pendant qu'un agent IA tient un poste.
+    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None)?;
     let machine = machine_of(&state, &ctx, id).await?;
     let request = FilesRequest::Delete {
         path: body.path.clone(),
@@ -252,6 +256,8 @@ pub(crate) async fn open_file_transfer(
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(body): ApiJson<NewFileTransferDto>,
 ) -> Result<(StatusCode, Json<FileTransferSessionDto>), ApiError> {
+    // Issue #49 : pas d'action depuis la console pendant qu'un agent IA tient un poste.
+    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None)?;
     let machine = machine_of(&state, &ctx, id).await?;
     check_path(&machine, &body.path)?;
     let max_bytes = state.config().max_file_transfer_bytes;
