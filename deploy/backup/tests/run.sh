@@ -81,6 +81,7 @@ RMM_DOMAIN=example.test
 RMM_SERVER_IMAGE=registre.example/rmm-server:1.4.2
 POSTGRES_SUPERUSER_PASSWORD=secret-superutilisateur-de-test-0001
 RMM_DB_PASSWORD=secret-base-de-test-0002
+RMM_DB_SERVER_PASSWORD=secret-serveur-de-test-0005
 BETTER_AUTH_SECRET=secret-better-auth-de-test-0003
 EOF
 export FAUX_ETAT="$work/etat-prod"
@@ -488,6 +489,20 @@ expect_code 0 "--sans-signature, images confirmées : sauvegarde non signée res
   unsigned --confirmer-images "$digest"
 expect_code 2 "--confirmer-images sans --sans-signature : usage" \
   restore "$work/forgee-pile" "$backup" --confirmer-images "$digest"
+
+# Issue #22 : configuration antérieure au rôle rmm_server, sans RMM_DB_SERVER_PASSWORD : ajouté.
+fresh ancienne-conf-pile
+rm -rf "$work/ancienne-conf"
+cp -R "$backup" "$work/ancienne-conf"
+grep -v '^RMM_DB_SERVER_PASSWORD=' "$work/prod/.env" \
+  | age --encrypt -R "$work/donnees.pub" -o "$work/ancienne-conf/configuration.env.age"
+reseal "$work/ancienne-conf" configuration.env.age
+expect_code 0 "configuration sans RMM_DB_SERVER_PASSWORD : restaurée" \
+  restore "$work/ancienne-conf-pile" "$work/ancienne-conf"
+grep -Eq '^RMM_DB_SERVER_PASSWORD=[0-9a-f]{64}$' "$work/ancienne-conf-pile/.env" \
+  || fail "RMM_DB_SERVER_PASSWORD non ajouté à la configuration restaurée"
+[ "$(grep -c '^RMM_DB_SERVER_PASSWORD=' "$work/ancienne-conf-pile/.env")" = 1 ] || fail "ajouté deux fois"
+ok "configuration antérieure au rôle rmm_server : mot de passe ajouté"
 
 # Issue #34 : une configuration qui définit COMPOSE_* est refusée, même signée.
 fresh compose-pile

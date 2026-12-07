@@ -1,7 +1,8 @@
 #!/bin/sh
-# Premier démarrage de PostgreSQL seulement (docker-entrypoint-initdb.d) : rôle applicatif `rmm`, NON
-# superutilisateur, propriétaire de la base `rmm`. rmm-server y crée son schéma `rmm` (migrations au
-# démarrage, E2) et la console ses tables Better Auth dans le schéma `auth` (db:migrate, ADR 0013).
+# Premier démarrage de PostgreSQL seulement (docker-entrypoint-initdb.d) : rôle `rmm` de la console, NON
+# superutilisateur, propriétaire de la base `rmm` ; la console y crée ses tables Better Auth dans le
+# schéma `auth` (db:migrate, ADR 0013). Les autres rôles (`rmm_server` de rmm-server, groupe `rmm_data`
+# propriétaire du schéma `rmm`) sont posés à chaque `up` par le service db-roles (roles.sql, ADR 0030).
 #
 # Le mot de passe est lu dans l'environnement par psql (\getenv), jamais passé en argument (S11).
 set -eu

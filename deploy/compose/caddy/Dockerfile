@@ -11,7 +11,7 @@
 #
 # La cible `check` valide le Caddyfile (`caddy validate`, réglages de production puis locaux), essaie
 # son comportement sur 127.0.0.1 (test-proxy.sh), et vérifie docker-compose.yml et sa surcharge locale
-# (`docker compose config`, sans démon Docker).
+# (`docker compose config`, sans démon Docker), et essaie les rôles PostgreSQL (postgres/test-roles.sh).
 
 ARG CADDY_VERSION=2.11.9
 ARG CADDY_L4_VERSION=v0.1.3
@@ -73,11 +73,11 @@ RUN mkdir -p /repo/build/server /repo/build/console \
 # Secrets vides des modèles remplacés par des valeurs factices (les `${…:?}` refusent une valeur vide).
 RUN set -eu; \
     docker compose version; \
-    fill() { sed -E 's/^(POSTGRES_SUPERUSER_PASSWORD|RMM_DB_PASSWORD|BETTER_AUTH_SECRET|RMM_SEED_PASSWORD)=$/\1=valeur-factice-de-verification-0000000000000000/' "$1" > .env; }; \
+    fill() { sed -E 's/^(POSTGRES_SUPERUSER_PASSWORD|RMM_DB_PASSWORD|RMM_DB_SERVER_PASSWORD|BETTER_AUTH_SECRET|RMM_SEED_PASSWORD)=$/\1=valeur-factice-de-verification-0000000000000000/' "$1" > .env; }; \
     fill .env.example; \
     docker compose -f docker-compose.yml config --quiet; \
     docker compose -f docker-compose.yml config --services | sort | tee /tmp/services; \
-    for service in caddy console console-migrate db rmm-server; do \
+    for service in caddy console console-migrate db db-roles rmm-server; do \
       grep -qx "$service" /tmp/services || { echo "service manquant : $service" >&2; exit 1; }; \
     done; \
     docker compose -f docker-compose.yml --profile admin config --services | grep -qx console-admin; \
@@ -87,6 +87,8 @@ RUN set -eu; \
       echo "console-admin : ./amorcage serait créé à root par Docker s'il manque" >&2; exit 1; \
     fi; \
     docker compose -f docker-compose.yml config | grep -q 'RMM_TRUSTED_PROXIES: 172.30.0.10/32'; \
+    docker compose -f docker-compose.yml config | grep -q 'DATABASE_URL: postgres://rmm_server:' \
+      || { echo "rmm-server doit se connecter avec le rôle rmm_server (issue #22)" >&2; exit 1; }; \
     if docker compose -f docker-compose.yml config | grep -q 'published: "8443"'; then \
       echo "la production ne doit publier que 80 et 443" >&2; exit 1; \
     fi; \
@@ -110,9 +112,15 @@ RUN set -eu; \
     rm .env; \
     echo ok > /compose-ok
 
+# Rôles PostgreSQL (issue #22) sur un vrai serveur, celui de l'image du compose : test-roles.sh.
+FROM postgres:17.12-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9 AS check-roles
+COPY postgres/ /roles/
+RUN sh /roles/test-roles.sh && echo ok > /roles-ok
+
 FROM scratch AS check
 COPY --from=check-caddy /caddy-ok /
 COPY --from=check-compose /compose-ok /
+COPY --from=check-roles /roles-ok /
 
 # Image par défaut (dernière étape) : Caddy avec layer4.
 FROM runtime

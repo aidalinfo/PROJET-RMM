@@ -247,7 +247,7 @@ trial_volume=""
 env_written=0
 # shellcheck disable=SC2329 # appelée par trap
 cleanup() {
-  rm -f "$status_file" "$compose_dir/.env.restauration"
+  rm -f "$status_file" "$compose_dir/.env.restauration" "$compose_dir/.env.restauration.n"
   if [ -n "$trial_volume" ]; then
     "$DOCKER" volume rm -f "$trial_volume" > /dev/null 2>&1 \
       || warn "volume d'essai $trial_volume à supprimer à la main (il contient des clés)"
@@ -349,6 +349,14 @@ if [ "$unsigned_ok" -eq 1 ]; then
 puis relancer la même commande avec --confirmer-images $digest. Rien n'a été écrit."
   fi
   log "  images confirmées par l'exploitant (empreinte $digest)"
+fi
+# Configuration antérieure au rôle rmm_server (issue #22) : son mot de passe est ajouté, sinon
+# docker compose refuserait de créer la pile. Le service db-roles crée le rôle au démarrage.
+if ! grep -q '^RMM_DB_SERVER_PASSWORD=.' .env.restauration; then
+  { grep -v '^RMM_DB_SERVER_PASSWORD=' .env.restauration || true; } > .env.restauration.n
+  printf 'RMM_DB_SERVER_PASSWORD=%s\n' "$(openssl rand -hex 32)" >> .env.restauration.n
+  mv .env.restauration.n .env.restauration
+  log "  RMM_DB_SERVER_PASSWORD absent (sauvegarde antérieure au rôle rmm_server) : généré"
 fi
 mv .env.restauration .env
 env_written=1

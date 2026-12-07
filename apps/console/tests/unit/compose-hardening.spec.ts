@@ -11,6 +11,8 @@ import { parse } from 'yaml'
 const file = (path: string) => fileURLToPath(new URL(`../../../../${path}`, import.meta.url))
 
 interface ComposeService {
+  environment?: Record<string, string>
+  depends_on?: Record<string, { condition: string }>
   cap_drop?: string[]
   cap_add?: string[]
   security_opt?: string[]
@@ -30,8 +32,8 @@ function services(): Record<string, ComposeService> {
 describe('docker-compose.yml : profil d’exécution (issue #36)', () => {
   const all = services()
 
-  it('couvre les six services', () => {
-    expect(Object.keys(all).sort()).toEqual(['caddy', 'console', 'console-admin', 'console-migrate', 'db', 'rmm-server'])
+  it('couvre les sept services', () => {
+    expect(Object.keys(all).sort()).toEqual(['caddy', 'console', 'console-admin', 'console-migrate', 'db', 'db-roles', 'rmm-server'])
   })
 
   it.each(Object.keys(all))('%s : aucune capacité par défaut, pas de gain de privilège, racine en lecture seule, bornes', (name) => {
@@ -41,16 +43,33 @@ describe('docker-compose.yml : profil d’exécution (issue #36)', () => {
     expect(svc.read_only).toBe(true)
     expect(svc.tmpfs).toContain('/tmp')
     expect(svc.pids_limit).toBeGreaterThan(0)
-    expect(svc.mem_limit).toMatch(/^\$\{RMM_[A-Z]+_MEM_LIMIT:-\d+[mg]\}$/)
+    expect(svc.mem_limit).toMatch(/^(\$\{RMM_[A-Z]+_MEM_LIMIT:-\d+[mg]\}|\d+[mg])$/)
   })
 
   it('ne rend que les capacités nécessaires', () => {
     expect(all.caddy?.cap_add).toEqual(['NET_BIND_SERVICE'])
     expect(all.db?.cap_add).toEqual(['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETGID', 'SETUID'])
     expect(all.db?.tmpfs).toContain('/var/run/postgresql')
-    for (const name of ['rmm-server', 'console', 'console-migrate', 'console-admin']) {
+    for (const name of ['rmm-server', 'console', 'console-migrate', 'console-admin', 'db-roles']) {
       expect(all[name]?.cap_add, name).toBeUndefined()
     }
+  })
+})
+
+describe('docker-compose.yml : rôles PostgreSQL (issue #22)', () => {
+  const all = services()
+  const user = (name: string) => /^postgres:\/\/([^:]+):/.exec(all[name]?.environment?.DATABASE_URL ?? '')?.[1]
+
+  it('rmm-server se connecte avec rmm_server, sans accès au schéma auth ; la console garde rmm', () => {
+    expect(user('rmm-server')).toBe('rmm_server')
+    for (const name of ['console', 'console-migrate', 'console-admin']) expect(user(name), name).toBe('rmm')
+  })
+
+  it('les rôles sont appliqués avant rmm-server et les migrations de la console', () => {
+    for (const name of ['rmm-server', 'console-migrate']) {
+      expect(all[name]?.depends_on?.['db-roles']?.condition, name).toBe('service_completed_successfully')
+    }
+    expect(all['db-roles']?.environment?.RMM_DB_SERVER_PASSWORD).toMatch(/^\$\{RMM_DB_SERVER_PASSWORD:\?/)
   })
 })
 

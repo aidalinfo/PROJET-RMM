@@ -25,7 +25,10 @@ x-hardening: &hardening
   tmpfs: [/tmp]
   pids_limit: 512
 
+# Deux rôles de connexion (issue #22, ADR 0030) : `rmm` pour la console (schéma auth, et tables du parc
+# par le groupe rmm_data), `rmm_server` pour rmm-server (schéma rmm seulement, AUCUN accès à auth).
 x-database-url: &database-url "postgres://rmm:${RMM_DB_PASSWORD:?RMM_DB_PASSWORD manquant (generate-secrets.sh)}@db:5432/rmm"
+x-server-database-url: &server-database-url "postgres://rmm_server:${RMM_DB_SERVER_PASSWORD:?RMM_DB_SERVER_PASSWORD manquant, lancer ./generate-secrets.sh}@db:5432/rmm"
 
 services:
   db:
@@ -55,6 +58,32 @@ services:
       rmm:
         ipv4_address: ${RMM_NETWORK_PREFIX:-172.30.0}.20
 
+  # Rôles PostgreSQL (issue #22) : postgres/roles.sql, en superutilisateur, à chaque `up`, avant
+  # rmm-server et la console. Idempotent : crée rmm_server et rmm_data s'ils manquent (installation
+  # existante), remet le schéma rmm à rmm_data après une restauration, ferme le schéma auth.
+  db-roles:
+    image: postgres:17.12-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    <<: *hardening
+    entrypoint: ["/bin/sh", "/roles/apply-roles.sh"]
+    restart: "no"
+    user: postgres
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGDATABASE: rmm
+      PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?POSTGRES_SUPERUSER_PASSWORD manquant (generate-secrets.sh)}
+      RMM_DB_PASSWORD: ${RMM_DB_PASSWORD:?RMM_DB_PASSWORD manquant}
+      RMM_DB_SERVER_PASSWORD: ${RMM_DB_SERVER_PASSWORD:?RMM_DB_SERVER_PASSWORD manquant, lancer ./generate-secrets.sh}
+    volumes:
+      - ./postgres/apply-roles.sh:/roles/apply-roles.sh:ro
+      - ./postgres/roles.sql:/roles/roles.sql:ro
+    mem_limit: 256m
+    networks:
+      - rmm
+
   rmm-server:
     image: ${RMM_SERVER_IMAGE:-rmm-server:local}
     build:
@@ -66,8 +95,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      db-roles:
+        condition: service_completed_successfully
     environment:
-      DATABASE_URL: *database-url
+      # Rôle rmm_server : schéma rmm seulement, aucun accès aux comptes de la console (issue #22).
+      DATABASE_URL: *server-database-url
       # Seul Caddy est un proxy de confiance : X-Forwarded-For n'est lu que venant de lui.
       RMM_TRUSTED_PROXIES: ${RMM_NETWORK_PREFIX:-172.30.0}.10/32
       # Noms inscrits dans le certificat GÉNÉRÉ de l'écouteur agents (informatifs : l'agent ne vérifie que
@@ -127,6 +159,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      db-roles:
+        condition: service_completed_successfully
     environment:
       DATABASE_URL: *database-url
     networks:
