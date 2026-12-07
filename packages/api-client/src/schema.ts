@@ -1350,6 +1350,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scheduled-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tâches planifiées de l'organisation, par nom. */
+        get: operations["list_scheduled_tasks"];
+        put?: never;
+        /** Crée une tâche planifiée (audité). Même droit que le lancement d'un script. */
+        post: operations["create_scheduled_task"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scheduled-tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'une tâche planifiée, avec son prochain passage. */
+        get: operations["get_scheduled_task"];
+        /** Remplace une tâche planifiée (audité) ; son prochain passage est recalculé. */
+        put: operations["update_scheduled_task"];
+        post?: never;
+        /** Supprime une tâche planifiée (audité). Ses exécutions passées restent dans l'historique. */
+        delete: operations["delete_scheduled_task"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scripts": {
         parameters: {
             query?: never;
@@ -2222,6 +2259,12 @@ export interface components {
             id: string;
             /** Format: int64 */
             max_output_bytes: number;
+            /**
+             * Format: uuid
+             * @description Tâche planifiée dont l'exécution est un passage (`GET /scheduled-tasks/{id}`) ; l'auteur
+             *     est alors `system:scheduled_task`.
+             */
+            scheduled_task_id?: string | null;
             script: string;
             /** Format: uuid */
             script_id?: string | null;
@@ -3130,7 +3173,7 @@ export interface components {
          */
         ReleaseKindDto: "binary" | "deb" | "rpm";
         /** @enum {string} */
-        ResultStatusDto: "pending" | "running" | "completed" | "timed_out" | "cancelled" | "failed" | "offline";
+        ResultStatusDto: "queued" | "pending" | "running" | "completed" | "timed_out" | "cancelled" | "failed" | "offline";
         /** @description Résultat d'une relance. */
         RetriedDeploymentDto: {
             deployment: components["schemas"]["DeploymentDto"];
@@ -3145,6 +3188,93 @@ export interface components {
          * @enum {string}
          */
         RoleDto: "owner" | "admin" | "technician" | "viewer";
+        /** @description Tâche planifiée : un script de la bibliothèque lancé à intervalle régulier. */
+        ScheduledTaskDto: {
+            /**
+             * Format: int32
+             * @description Une machine hors ligne au passage est servie si elle revient dans ce délai (0 à 10 080).
+             */
+            catchup_minutes: number;
+            context: components["schemas"]["ExecContextDto"];
+            /** Format: date-time */
+            created_at: string;
+            created_by: string;
+            /** @description Récurrence cron à cinq champs (`minute heure jour-du-mois mois jour-de-la-semaine`). */
+            cron: string;
+            enabled: boolean;
+            /**
+             * Format: uuid
+             * @description Groupe visé (ses machines **au moment de chaque passage**) ; absent si `machine_ids`.
+             */
+            group_id?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            last_run_at?: string | null;
+            /** @description Sélection de machines ; vide si `group_id`. */
+            machine_ids: string[];
+            /**
+             * Format: uuid
+             * @description Fenêtre de maintenance hors de laquelle rien n'est envoyé.
+             */
+            maintenance_window_id?: string | null;
+            name: string;
+            /**
+             * Format: date-time
+             * @description Prochain passage ; absent quand la tâche est suspendue.
+             */
+            next_run_at?: string | null;
+            /** Format: uuid */
+            script_id: string;
+            /** @description Nom actuel du script de la bibliothèque. */
+            script_name: string;
+            /**
+             * Format: int32
+             * @description Délai d'exécution sur chaque machine, compté depuis l'envoi.
+             */
+            timeout_secs: number;
+            /** @description Fuseau horaire IANA (`Europe/Paris`) dans lequel s'entend la récurrence. */
+            timezone: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description Tâche planifiée à créer, ou à remplacer (`PUT`) : tous les champs. */
+        ScheduledTaskInputDto: {
+            /** Format: int32 */
+            catchup_minutes: number;
+            /** @description Obligatoire : jamais de contexte implicite. */
+            context: components["schemas"]["ExecContextDto"];
+            /** @description Récurrence cron à cinq champs, au plus un passage toutes les 5 minutes. */
+            cron: string;
+            /** @description Vrai par défaut ; faux : la tâche est suspendue (aucun passage). */
+            enabled?: boolean;
+            /**
+             * Format: uuid
+             * @description Un groupe, **ou** `machine_ids` (exclusifs).
+             */
+            group_id?: string | null;
+            machine_ids?: string[];
+            /** Format: uuid */
+            maintenance_window_id?: string | null;
+            name: string;
+            /** Format: uuid */
+            script_id: string;
+            /**
+             * Format: int32
+             * @description Délai en secondes (1 à 86 400).
+             */
+            timeout_secs: number;
+            timezone: string;
+        };
+        /** @description Page de tâches planifiées. */
+        ScheduledTaskPageDto: {
+            items: components["schemas"]["ScheduledTaskDto"][];
+            /**
+             * Format: int64
+             * @description Décalage de la page suivante, absent sur la dernière page.
+             */
+            next_offset?: number | null;
+        };
         ScriptDto: {
             body: string;
             /** Format: date-time */
@@ -4854,6 +4984,8 @@ export interface operations {
             query?: {
                 /** @description Seulement les exécutions qui visent cette machine. */
                 machine_id?: string;
+                /** @description Seulement les passages de cette tâche planifiée. */
+                scheduled_task_id?: string;
                 /** @description 1 à 200, 50 par défaut. */
                 limit?: number;
                 offset?: number;
@@ -7091,6 +7223,189 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_scheduled_tasks: {
+        parameters: {
+            query?: {
+                /** @description 1 à 200, 50 par défaut. */
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledTaskPageDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_scheduled_task: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduledTaskInputDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledTaskDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_scheduled_task: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledTaskDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_scheduled_task: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduledTaskInputDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledTaskDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_scheduled_task: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

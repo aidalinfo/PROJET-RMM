@@ -26,6 +26,7 @@ pub mod dto_features;
 pub mod dto_files;
 pub mod dto_instance;
 pub mod dto_lot5;
+pub mod dto_scheduled_tasks;
 pub mod dto_terminal_recordings;
 pub mod error;
 pub mod mcp;
@@ -80,8 +81,8 @@ impl Modify for BearerAuth {
 fn api_router() -> OpenApiRouter<ApiState> {
     use routes::{
         agent_updates, ai_access, ai_actions, deployments, desktop, download_pages, features,
-        files, instance, maintenance, packages, scripts, software, terminal, terminal_recordings,
-        windows_updates,
+        files, instance, maintenance, packages, scheduled_tasks, scripts, software, terminal,
+        terminal_recordings, windows_updates,
     };
     use routes::{audit, enrollment, eventlogs, executions, groups, ip_allowlist, machines, me};
     OpenApiRouter::with_openapi(ApiDoc::openapi())
@@ -120,6 +121,16 @@ fn api_router() -> OpenApiRouter<ApiState> {
             scripts::get_script,
             scripts::update_script,
             scripts::delete_script
+        ))
+        // Tâches planifiées (issue #98).
+        .routes(routes!(
+            scheduled_tasks::list_scheduled_tasks,
+            scheduled_tasks::create_scheduled_task
+        ))
+        .routes(routes!(
+            scheduled_tasks::get_scheduled_task,
+            scheduled_tasks::update_scheduled_task,
+            scheduled_tasks::delete_scheduled_task
         ))
         .routes(routes!(terminal::open_terminal_session))
         .routes(routes!(terminal::add_terminal_viewer))

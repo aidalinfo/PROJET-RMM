@@ -46,6 +46,9 @@ use rmm_server_core::repo::maintenance::{
 use rmm_server_core::repo::packages::{
     NewPackage, NewPackageVersion, PackageKind, PackageUpdate, PackageVersionUpdate,
 };
+use rmm_server_core::repo::scheduled_tasks::{
+    FireOutcome, NewScheduledTask, ScheduledTargets, ScheduledTaskUpdate,
+};
 use rmm_server_core::repo::scripts::{NewScript, ScriptUpdate};
 use rmm_server_core::repo::terminal_recordings::{
     NewTerminalRecording, RecordingProgress, TerminalRecordingFilter,
@@ -59,7 +62,7 @@ use time::{Duration, OffsetDateTime};
 
 /// Tables couvertes par le test C3. Le méta-test exige que ce soit exactement les tables du schéma
 /// `rmm` qui portent `organization_id`.
-const C3_TABLES: [&str; 28] = [
+const C3_TABLES: [&str; 29] = [
     "agent_download_links",
     "agent_download_pages",
     "agent_update_campaigns",
@@ -85,6 +88,7 @@ const C3_TABLES: [&str; 28] = [
     "org_terminal_recording",
     "package_versions",
     "packages",
+    "scheduled_tasks",
     "scripts",
     "terminal_recording_chunks",
     "terminal_recordings",
@@ -1027,6 +1031,18 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
     );
     covered.insert("terminal_recordings");
     covered.insert("terminal_recording_chunks");
+
+    // --- Tâches planifiées (issue #98) et leurs passages en attente.
+    scheduled_tasks_a_reach_nothing_of_b(
+        &db,
+        (&a, &b),
+        (group_a.id, group_b.id),
+        (machine_a, machine_b),
+        script_b.id,
+        lot5_b.window,
+        &mut covered,
+    )
+    .await;
 
     // Un utilisateur de A, quel que soit son rôle, n'a pas plus d'accès : le cloisonnement ne dépend
     // pas des droits.
@@ -1992,4 +2008,192 @@ async fn agent_updates_a_reach_nothing_of_b(
         "release_grant (jeton inconnu)",
     );
     covered.insert("agent_update_targets");
+}
+
+/// Tâches planifiées (issue #98) : une tâche de B, et le passage en attente qu'elle a créé, sont
+/// introuvables pour A, qui ne peut pas non plus planifier avec le script, le groupe, la fenêtre ou
+/// une machine de B, ni déclencher, envoyer, clore ou annuler un passage de B.
+#[allow(clippy::too_many_arguments)]
+async fn scheduled_tasks_a_reach_nothing_of_b(
+    db: &Database,
+    (a, b): (&OrgScope, &OrgScope),
+    (group_a, group_b): (GroupId, GroupId),
+    (machine_a, machine_b): (MachineId, MachineId),
+    script_b: rmm_server_core::ScriptId,
+    window_b: MaintenanceWindowId,
+    covered: &mut BTreeSet<&'static str>,
+) {
+    let created = OffsetDateTime::now_utc();
+    let script_a = db
+        .create_script(
+            a,
+            NewScript {
+                name: "Contrôle A".into(),
+                description: String::new(),
+                shell: Shell::PowerShell,
+                body: "Get-Date".into(),
+            },
+        )
+        .await
+        .expect("script A");
+    let request = |script, targets, window| NewScheduledTask {
+        name: "Contrôle quotidien".into(),
+        script_id: script,
+        targets,
+        context: ExecContext::System,
+        cron: "0 3 * * *".into(),
+        timezone: "Europe/Paris".into(),
+        catchup_minutes: 7 * 24 * 60,
+        timeout_secs: 600,
+        maintenance_window_id: window,
+        enabled: true,
+    };
+    // Tâche de B sur la machine de B (hors ligne) : son passage reste en attente.
+    let task_b = db
+        .create_scheduled_task(
+            b,
+            request(script_b, ScheduledTargets::Machines(vec![machine_b]), None),
+            created,
+        )
+        .await
+        .expect("tâche B");
+    let occurrence = task_b.next_run_at.expect("prochain passage");
+    let system_b = OrgScope::system_for(b.org_id().clone(), "test");
+    let Some(FireOutcome::Fired { job_id: job_b, .. }) = db
+        .fire_scheduled_task(&system_b, task_b.id, occurrence)
+        .await
+        .expect("passage B")
+    else {
+        panic!("le passage de B devait créer une exécution");
+    };
+
+    // Lecture, liste, modification, suppression par A.
+    assert_not_found(
+        db.get_scheduled_task(a, task_b.id).await,
+        "get_scheduled_task",
+    );
+    assert!(
+        db.list_scheduled_tasks(a, page())
+            .await
+            .expect("tâches")
+            .items
+            .is_empty()
+    );
+    assert_not_found(
+        db.update_scheduled_task(
+            a,
+            task_b.id,
+            ScheduledTaskUpdate {
+                cron: Some("*/5 * * * *".into()),
+                ..ScheduledTaskUpdate::default()
+            },
+            created,
+        )
+        .await,
+        "update_scheduled_task",
+    );
+    assert_not_found(
+        db.delete_scheduled_task(a, task_b.id).await,
+        "delete_scheduled_task",
+    );
+    assert!(
+        db.list_command_jobs_filtered(a, None, Some(task_b.id), page())
+            .await
+            .expect("passages")
+            .items
+            .is_empty()
+    );
+
+    // Planifier avec une ressource de B.
+    let mine = ScheduledTargets::Machines(vec![machine_a]);
+    for (what, attempt) in [
+        ("script de B", request(script_b, mine.clone(), None)),
+        (
+            "groupe de B",
+            request(script_a.id, ScheduledTargets::Group(group_b), None),
+        ),
+        (
+            "machine de B",
+            request(
+                script_a.id,
+                ScheduledTargets::Machines(vec![machine_a, machine_b]),
+                None,
+            ),
+        ),
+        (
+            "fenêtre de B",
+            request(
+                script_a.id,
+                ScheduledTargets::Group(group_a),
+                Some(window_b),
+            ),
+        ),
+    ] {
+        assert_not_found(
+            db.create_scheduled_task(a, attempt, created).await,
+            &format!("create_scheduled_task avec un(e) {what}"),
+        );
+    }
+
+    // Le planificateur dans la portée de A ne touche rien de B.
+    let system_a = OrgScope::system_for(a.org_id().clone(), "test");
+    let later = occurrence + Duration::days(30);
+    assert_eq!(
+        db.fire_scheduled_task(&system_a, task_b.id, later)
+            .await
+            .expect("passage"),
+        None,
+        "fire_scheduled_task"
+    );
+    assert!(
+        db.queued_commands(&system_a, occurrence)
+            .await
+            .expect("attentes")
+            .iter()
+            .all(|q| q.job_id != job_b),
+        "queued_commands"
+    );
+    assert!(
+        !db.claim_queued_command(&system_a, job_b, machine_b, occurrence)
+            .await
+            .expect("réservation"),
+        "claim_queued_command"
+    );
+    db.requeue_command(&system_a, job_b, machine_b)
+        .await
+        .expect("remise en attente");
+    assert_eq!(
+        db.expire_queued_commands(&system_a, later)
+            .await
+            .expect("échéance"),
+        0,
+        "expire_queued_commands"
+    );
+    assert_eq!(
+        db.cancel_queued_commands(a, job_b)
+            .await
+            .expect("annulation"),
+        0,
+        "cancel_queued_commands"
+    );
+
+    // B est intact : la tâche, son prochain passage, son attente.
+    let task = db.get_scheduled_task(b, task_b.id).await.expect("tâche B");
+    assert_eq!(task.cron, "0 3 * * *");
+    assert!(task.next_run_at.is_some_and(|next| next > occurrence));
+    assert_eq!(
+        db.get_command_result(b, job_b, machine_b)
+            .await
+            .expect("attente B")
+            .status,
+        ResultStatus::Queued
+    );
+    assert!(
+        db.queued_commands(&system_b, occurrence)
+            .await
+            .expect("attentes B")
+            .iter()
+            .any(|q| q.job_id == job_b && q.machine_id == machine_b)
+    );
+    covered.insert("scheduled_tasks");
 }

@@ -5,11 +5,12 @@ import { useI18n } from 'vue-i18n'
 
 import RmmIcon from '~/components/RmmIcon.vue'
 
-defineProps<{ active: 'history' | 'library' }>()
+defineProps<{ active: 'history' | 'library' | 'scheduled' }>()
 const { t } = useI18n()
 const tabs = [
   { key: 'history', to: '/executions', icon: 'history' },
   { key: 'library', to: '/scripts', icon: 'library-books' },
+  { key: 'scheduled', to: '/scheduled-tasks', icon: 'event-repeat' },
 ] as const
 </script>
 

@@ -19,7 +19,8 @@
 //! point 1 ne rattrape plus que les résultats jamais reçus. Tout l'état est en base ; une cible
 //! réservée n'est jamais renvoyée, même après un redémarrage (pas de double installation).
 //!
-//! Chaque passage clôt aussi les exécutions de commandes (lot 2) restées `pending` ou `running`
+//! Chaque passage sert aussi les tâches planifiées ([`crate::scheduled`], issue #98) et clôt les
+//! exécutions de commandes (lot 2) restées `pending` ou `running`
 //! au-delà de leur délai et de [`COMMAND_RESULT_GRACE_SECS`] (agent muet, fin perdue).
 
 use std::collections::HashMap;
@@ -99,6 +100,14 @@ pub struct TickReport {
     pub campaigns_expired: u32,
     /// Demandes d'action d'agents IA passées `expired` à leur échéance (ADR 0022).
     pub ai_actions_expired: u32,
+    /// Passages de tâches planifiées déclenchés (issue #98).
+    pub scheduled_fired: u32,
+    /// Passages de tâches planifiées sautés (fonctionnalité coupée, passage manqué, aucune machine).
+    pub scheduled_skipped: u32,
+    /// Ordres de passages planifiés remis aux agents.
+    pub scheduled_dispatched: u32,
+    /// Passages planifiés clos hors ligne à la fin de leur délai de rattrapage.
+    pub scheduled_expired: u32,
 }
 
 /// Écart minimal entre deux passages déclenchés par des messages d'agents (#5) : une rafale de
@@ -277,6 +286,22 @@ impl Scheduler {
                 report.errors += 1;
             }
         }
+        // Tâches planifiées (issue #98) : avant l'échéance des commandes, pour qu'une attente
+        // envoyée dans ce tour compte son délai depuis maintenant.
+        match crate::scheduled::tick(&self.db, self.hub.as_ref(), now).await {
+            Ok(scheduled) => {
+                report.scheduled_fired = scheduled.fired;
+                report.scheduled_skipped = scheduled.skipped;
+                report.scheduled_dispatched = scheduled.dispatched;
+                report.scheduled_expired = scheduled.expired;
+                report.send_failed += scheduled.send_failed;
+                report.errors += scheduled.errors;
+            }
+            Err(error) => {
+                tracing::warn!(%error, "passage des tâches planifiées impossible");
+                report.errors += 1;
+            }
+        }
         self.expire_commands(now, &mut report).await;
         self.expire_ai_actions(now, &mut report).await;
         // Campagnes de mise à jour des agents (mécanisme 7) : même passage, même horloge.
@@ -309,6 +334,10 @@ impl Scheduler {
             || report.expired > 0
             || report.commands_expired > 0
             || report.ai_actions_expired > 0
+            || report.scheduled_fired > 0
+            || report.scheduled_skipped > 0
+            || report.scheduled_dispatched > 0
+            || report.scheduled_expired > 0
         {
             tracing::info!(?report, "passage du planificateur");
         }

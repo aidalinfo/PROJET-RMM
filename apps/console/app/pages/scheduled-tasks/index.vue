@@ -1,0 +1,129 @@
+<script setup lang="ts">
+// Tâches planifiées (issue #98) : scripts de la bibliothèque lancés à intervalle régulier. Chaque
+// ligne montre la récurrence dans son fuseau et le prochain passage ; le détail donne l'historique.
+import type { Schemas } from '@rmm/api-client'
+
+import { apiErrorKey } from '~/utils/api-errors'
+import { formatInZone, inUseErrorKey } from '~/utils/packages'
+
+type Task = Schemas['ScheduledTaskDto']
+
+const { t, locale } = useI18n()
+const api = useRmmClient()
+const toast = useToast()
+const { can, status: meStatus } = useRmmMe()
+
+useBreadcrumbs(['nav.executions', 'scheduledTasks.title'])
+useHead({ title: () => t('scheduledTasks.title') })
+
+const items = ref<Task[]>([])
+const state = ref<'pending' | 'success' | 'error'>('pending')
+const errorText = ref<string | null>(null)
+
+async function load() {
+  try {
+    const { data, error } = await api.GET('/scheduled-tasks', { params: { query: { limit: 200 } } })
+    if (error || !data) {
+      state.value = 'error'
+      errorText.value = t(apiErrorKey(error))
+      return
+    }
+    items.value = data.items
+    state.value = 'success'
+  } catch (e) {
+    state.value = 'error'
+    errorText.value = t(apiErrorKey(e))
+  }
+}
+onMounted(load)
+
+const deleting = ref<Task | null>(null)
+const deleteOpen = computed({ get: () => deleting.value !== null, set: (v) => { if (!v) deleting.value = null } })
+const deletePending = ref(false)
+const deleteError = ref<string | null>(null)
+function askDelete(task: Task) {
+  deleteError.value = null
+  deleting.value = task
+}
+async function remove() {
+  const task = deleting.value
+  if (!task || deletePending.value) return
+  deletePending.value = true
+  deleteError.value = null
+  try {
+    const { error } = await api.DELETE('/scheduled-tasks/{id}', { params: { path: { id: task.id } } })
+    if (error) {
+      deleteError.value = t(inUseErrorKey(error, 'parc.errors.conflict'))
+      return
+    }
+    toast.add({ title: t('scheduledTasks.deleted', { name: task.name }), icon: 'i-material-symbols-check-circle-outline-rounded' })
+    deleting.value = null
+    await load()
+  } catch (e) {
+    deleteError.value = t(apiErrorKey(e))
+  } finally {
+    deletePending.value = false
+  }
+}
+
+const cols = 'grid-cols-[minmax(180px,1.3fr)_minmax(160px,1fr)_minmax(150px,1fr)_minmax(200px,1.2fr)_120px_80px]'
+</script>
+
+<template>
+  <div class="flex flex-col gap-6">
+    <div class="flex items-end justify-between gap-6 flex-wrap">
+      <div class="flex flex-col gap-1.5">
+        <h1 class="rmm-h1">{{ $t('scheduledTasks.title') }}</h1>
+        <p class="m-0 text-(--text-2)">{{ $t('scheduledTasks.subtitle') }}</p>
+      </div>
+      <NuxtLink v-if="can('run_commands')" to="/scheduled-tasks/new" class="rmm-btn rmm-btn--primary no-underline hover:no-underline" data-test="new-task">
+        <RmmIcon name="add" :size="18" />{{ $t('scheduledTasks.new') }}
+      </NuxtLink>
+    </div>
+    <ExecutionsTabs active="scheduled" />
+
+    <div v-if="meStatus === 'success' && !can('view_machines')" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ $t('parc.forbidden') }}</div>
+    <div v-else class="rmm-card overflow-x-auto">
+      <div class="min-w-[960px]">
+        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)" :class="cols">
+          <span>{{ $t('scheduledTasks.columns.name') }}</span><span>{{ $t('scheduledTasks.columns.script') }}</span><span>{{ $t('scheduledTasks.columns.recurrence') }}</span><span>{{ $t('scheduledTasks.columns.next') }}</span><span>{{ $t('scheduledTasks.columns.state') }}</span><span />
+        </div>
+        <div v-if="state === 'error'" class="px-5 py-16 text-center text-(--text-2)" data-test="load-error">
+          {{ $t('scheduledTasks.loadError') }} <span class="text-(--text-3)">{{ errorText }}</span>
+          <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
+        </div>
+        <div v-else-if="state === 'pending'" class="px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
+        <div v-else-if="!items.length" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ $t('scheduledTasks.empty') }}</div>
+        <div v-for="task in items" :key="task.id" class="grid gap-4 items-center px-5 py-3.5 border-b border-(--border) text-[13px]" :class="cols" data-test="task-row">
+          <NuxtLink :to="`/scheduled-tasks/${task.id}`" class="font-medium truncate">{{ task.name }}</NuxtLink>
+          <span class="text-(--text-2) truncate">{{ task.script_name }}</span>
+          <span class="flex flex-col"><span class="font-mono">{{ task.cron }}</span><span class="text-xs text-(--text-3)">{{ task.timezone }}</span></span>
+          <span class="text-(--text-2)">{{ task.next_run_at ? formatInZone(task.next_run_at, task.timezone, locale) : '—' }}</span>
+          <span>
+            <span class="rmm-pill" :class="task.enabled ? 'bg-(--ok-soft) text-(--ok)' : 'bg-(--surface-2) text-(--text-2)'">{{ $t(task.enabled ? 'scheduledTasks.enabled' : 'scheduledTasks.paused') }}</span>
+          </span>
+          <span class="flex justify-end gap-1">
+            <template v-if="can('run_commands')">
+              <NuxtLink :to="`/scheduled-tasks/${task.id}`" class="size-8 grid place-items-center rounded-(--radius-sm) text-(--text-2) hover:bg-(--surface-2)" :title="$t('scheduledTasks.edit')"><RmmIcon name="edit" :size="18" /></NuxtLink>
+              <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('common.delete')" data-test="delete-task" @click="askDelete(task)"><RmmIcon name="delete" :size="18" /></button>
+            </template>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <RmmModal
+      v-model:open="deleteOpen"
+      icon="delete"
+      danger
+      width="480px"
+      :title="$t('scheduledTasks.deleteTitle', { name: deleting?.name ?? '' })"
+      :description="$t('scheduledTasks.deleteDescription')"
+      :primary-label="$t('common.delete')"
+      :primary-disabled="deletePending"
+      @primary="remove"
+    >
+      <FormError :message="deleteError" />
+    </RmmModal>
+  </div>
+</template>

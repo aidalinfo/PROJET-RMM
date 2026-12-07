@@ -438,6 +438,8 @@ pub struct PageQuery {
 pub struct ExecutionListQuery {
     /// Seulement les exécutions qui visent cette machine.
     pub machine_id: Option<Uuid>,
+    /// Seulement les passages de cette tâche planifiée.
+    pub scheduled_task_id: Option<Uuid>,
     /// 1 à 200, 50 par défaut.
     pub limit: Option<u32>,
     pub offset: Option<u64>,
@@ -959,6 +961,9 @@ pub struct ExecutionDto {
     /// Demande d'action d'un agent IA, validée par un humain, dont l'exécution est issue
     /// (`GET /ai-actions/{id}`) ; absente pour une exécution lancée depuis la console.
     pub ai_action_request_id: Option<Uuid>,
+    /// Tâche planifiée dont l'exécution est un passage (`GET /scheduled-tasks/{id}`) ; l'auteur
+    /// est alors `system:scheduled_task`.
+    pub scheduled_task_id: Option<Uuid>,
 }
 
 impl From<CommandJob> for ExecutionDto {
@@ -974,6 +979,7 @@ impl From<CommandJob> for ExecutionDto {
             max_output_bytes: j.max_output_bytes,
             created_at: j.created_at,
             ai_action_request_id: j.ai_action_request_id,
+            scheduled_task_id: j.scheduled_task_id.map(|t| t.0),
         }
     }
 }
@@ -992,19 +998,24 @@ pub struct CreatedExecutionDto {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ResultStatusDto {
+    /// Passage d'une tâche planifiée pas encore envoyé (machine hors ligne, fenêtre de maintenance
+    /// fermée) : envoyé au retour de la machine, dans le délai de rattrapage.
+    Queued,
     Pending,
     Running,
     Completed,
     TimedOut,
     Cancelled,
     Failed,
-    /// Hors ligne à la création de l'ordre : rien n'a été envoyé ni mis en file.
+    /// Hors ligne à la création de l'ordre (ou pendant tout le délai de rattrapage d'un passage
+    /// planifié) : rien n'a été envoyé.
     Offline,
 }
 
 impl From<ResultStatus> for ResultStatusDto {
     fn from(status: ResultStatus) -> Self {
         match status {
+            ResultStatus::Queued => Self::Queued,
             ResultStatus::Pending => Self::Pending,
             ResultStatus::Running => Self::Running,
             ResultStatus::Completed => Self::Completed,

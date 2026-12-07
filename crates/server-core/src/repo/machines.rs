@@ -431,7 +431,7 @@ impl Database {
         let commands = sqlx::query(
             "UPDATE rmm.command_results SET status = 'cancelled', failure_reason = $3, \
              finished_at = $4 \
-             WHERE organization_id = $1 AND machine_id = $2 AND status IN ('pending', 'running')",
+             WHERE organization_id = $1 AND machine_id = $2 AND status IN ('queued', 'pending', 'running')",
         )
         .bind(org)
         .bind(id.0)

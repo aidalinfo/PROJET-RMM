@@ -4,6 +4,7 @@
 import ExecutionHistory from '~/components/ExecutionHistory.vue'
 import ExecutionsTabs from '~/components/ExecutionsTabs.vue'
 import { useCapabilities } from '~/composables/useCapabilities'
+import { SCHEDULER_AUTHOR } from '~/utils/scheduled-tasks'
 
 const { t } = useI18n()
 const { user } = useConsole()
@@ -16,6 +17,7 @@ useHead({ title: () => t('executions.title') })
 const { data: members } = await useFetch<{ userId: string; name: string }[]>('/api/console/members', { key: 'console-members' })
 function authorName(id: string): string {
   if (id === user.value?.id) return t('executions.history.you')
+  if (id === SCHEDULER_AUTHOR) return t('scheduledTasks.author')
   return members.value?.find((m) => m.userId === id)?.name ?? id
 }
 </script>

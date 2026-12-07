@@ -39,6 +39,7 @@ use rmm_server_core::repo::enrollment::NewEnrollmentToken;
 use rmm_server_core::repo::ip_allowlist::NewIpEntry;
 use rmm_server_core::repo::maintenance::{NewMaintenanceWindow, WindowRule};
 use rmm_server_core::repo::packages::{NewPackage, NewPackageVersion, PackageKind};
+use rmm_server_core::repo::scheduled_tasks::{NewScheduledTask, ScheduledTargets};
 use rmm_server_core::repo::scripts::NewScript;
 use rmm_server_core::store::StoredFile;
 use rmm_server_core::{OrgFeatures, OrgScope, UpdateCampaignId};
@@ -178,6 +179,26 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
         .await
         .expect("exécution B")
         .job;
+    let task_b = app
+        .db
+        .create_scheduled_task(
+            &b.scope,
+            NewScheduledTask {
+                name: "Tâche Bravo".into(),
+                script_id: script_b.id,
+                targets: ScheduledTargets::Group(b.group.id),
+                context: ExecContext::System,
+                cron: "0 3 * * *".into(),
+                timezone: "Europe/Paris".into(),
+                catchup_minutes: 60,
+                timeout_secs: 600,
+                maintenance_window_id: None,
+                enabled: true,
+            },
+            OffsetDateTime::now_utc(),
+        )
+        .await
+        .expect("tâche planifiée B");
     let help_b = app
         .db
         .record_help_request(&b.scope, b.machine.id, HelpOrigin::Home, Some("Aide Bravo"))
@@ -204,6 +225,8 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
             "Logiciel Bravo".into(),
             "Aide Bravo".into(),
             help_b.id.to_string(),
+            task_b.id.to_string(),
+            "Tâche Bravo".into(),
         ],
         covered: HashSet::new(),
     };
@@ -469,15 +492,98 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
             None,
         )
         .await;
-    probe
+    let script_a = probe
         .hit(
             Method::POST,
             "/scripts",
             "/scripts",
             Some(json!({ "name": "Script A", "shell": "powershell", "body": "Get-Date" })),
         )
+        .await;
+    script_a.expect(StatusCode::CREATED);
+    let script_a = script_a.json()["id"].as_str().expect("script A").to_owned();
+
+    // --- Tâches planifiées (issue #98).
+    let tkb = task_b.id;
+    let task_body = |script: &str, group: &str| {
+        json!({
+            "name": "Tâche Alpha",
+            "script_id": script,
+            "group_id": group,
+            "context": "system",
+            "cron": "0 3 * * *",
+            "timezone": "Europe/Paris",
+            "catchup_minutes": 60,
+            "timeout_secs": 600
+        })
+    };
+    probe
+        .list("/scheduled-tasks", "/scheduled-tasks", &[])
+        .await;
+    probe
+        .not_found(
+            Method::GET,
+            "/scheduled-tasks/{id}",
+            &format!("/scheduled-tasks/{tkb}"),
+            None,
+        )
+        .await;
+    probe
+        .not_found(
+            Method::PUT,
+            "/scheduled-tasks/{id}",
+            &format!("/scheduled-tasks/{tkb}"),
+            Some(task_body(&script_a, &a.group.id.to_string())),
+        )
+        .await;
+    probe
+        .not_found(
+            Method::DELETE,
+            "/scheduled-tasks/{id}",
+            &format!("/scheduled-tasks/{tkb}"),
+            None,
+        )
+        .await;
+    probe
+        .not_found(
+            Method::POST,
+            "/scheduled-tasks",
+            "/scheduled-tasks",
+            Some(task_body(&sb.to_string(), &a.group.id.to_string())),
+        )
+        .await;
+    probe
+        .not_found(
+            Method::POST,
+            "/scheduled-tasks",
+            "/scheduled-tasks",
+            Some(task_body(&script_a, &gb.to_string())),
+        )
+        .await;
+    probe
+        .list(
+            "/executions",
+            &format!("/executions?scheduled_task_id={tkb}"),
+            &[],
+        )
+        .await;
+    probe
+        .hit(
+            Method::POST,
+            "/scheduled-tasks",
+            "/scheduled-tasks",
+            Some(task_body(&script_a, &a.group.id.to_string())),
+        )
         .await
         .expect(StatusCode::CREATED);
+    assert_eq!(
+        app.db
+            .get_scheduled_task(&b.scope, task_b.id)
+            .await
+            .expect("tâche B intacte")
+            .name,
+        "Tâche Bravo"
+    );
 
     // --- Exécutions.
     probe

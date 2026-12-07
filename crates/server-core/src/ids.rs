@@ -52,6 +52,10 @@ resource_id!(
     ScriptId
 );
 resource_id!(
+    /// Tâche planifiée : script de la bibliothèque lancé à intervalle régulier (issue #98).
+    ScheduledTaskId
+);
+resource_id!(
     /// Entrée d'une liste d'IP.
     IpEntryId
 );

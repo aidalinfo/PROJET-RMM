@@ -56,6 +56,7 @@ pub mod ip_allowlist;
 pub mod machines;
 pub mod maintenance;
 pub mod packages;
+pub mod scheduled_tasks;
 pub mod scripts;
 pub mod terminal_recordings;
 pub mod updates;

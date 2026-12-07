@@ -20,6 +20,7 @@ pub(crate) mod machines;
 pub(crate) mod maintenance;
 pub(crate) mod me;
 pub(crate) mod packages;
+pub(crate) mod scheduled_tasks;
 pub(crate) mod scripts;
 pub(crate) mod software;
 pub(crate) mod terminal;

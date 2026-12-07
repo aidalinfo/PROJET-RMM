@@ -189,6 +189,36 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
         Some(ManageScripts),
     ),
     (
+        "GET",
+        "/scheduled-tasks",
+        "/scheduled-tasks",
+        Some(ViewMachines),
+    ),
+    (
+        "POST",
+        "/scheduled-tasks",
+        "/scheduled-tasks",
+        Some(RunCommands),
+    ),
+    (
+        "GET",
+        "/scheduled-tasks/{id}",
+        "/scheduled-tasks/{id}",
+        Some(ViewMachines),
+    ),
+    (
+        "PUT",
+        "/scheduled-tasks/{id}",
+        "/scheduled-tasks/{id}",
+        Some(RunCommands),
+    ),
+    (
+        "DELETE",
+        "/scheduled-tasks/{id}",
+        "/scheduled-tasks/{id}",
+        Some(RunCommands),
+    ),
+    (
         "POST",
         "/machines/{id}/terminal-sessions",
         "/machines/{id}/terminal-sessions",
@@ -611,6 +641,16 @@ fn body_for(method: &str, template: &str) -> Option<Value> {
         })),
         ("POST", "/scripts") => Some(json!({ "name": unique, "shell": "bash", "body": "date" })),
         ("PATCH", "/scripts/{id}") => Some(json!({ "description": "maj" })),
+        ("POST", "/scheduled-tasks") | ("PUT", "/scheduled-tasks/{id}") => Some(json!({
+            "name": unique,
+            "script_id": Uuid::new_v4(),
+            "group_id": Uuid::new_v4(),
+            "context": "system",
+            "cron": "0 3 * * *",
+            "timezone": "Europe/Paris",
+            "catchup_minutes": 60,
+            "timeout_secs": 600
+        })),
         ("POST", "/machines/{id}/terminal-sessions") => Some(json!({
             "shell": "powershell",
             "context": "system",

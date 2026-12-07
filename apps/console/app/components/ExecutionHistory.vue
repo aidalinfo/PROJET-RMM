@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Historique des exécutions de l'organisation (`GET /executions`), de la plus récente à la plus
 // ancienne, 25 par page ; chaque ligne mène au détail (sortie, code de retour, durée par machine).
+// `scheduledTaskId` : seulement les passages de cette tâche planifiée.
 import type { Schemas } from '@rmm/api-client'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -8,7 +9,7 @@ import { useI18n } from 'vue-i18n'
 import RmmIcon from '~/components/RmmIcon.vue'
 import { useRmmClient } from '~/utils/rmm-client'
 
-const props = withDefaults(defineProps<{ pageSize?: number; authorName?: (id: string) => string }>(), { pageSize: 25, authorName: undefined })
+const props = withDefaults(defineProps<{ pageSize?: number; authorName?: (id: string) => string; scheduledTaskId?: string }>(), { pageSize: 25, authorName: undefined, scheduledTaskId: undefined })
 const { t, locale } = useI18n()
 const client = useRmmClient()
 
@@ -21,7 +22,7 @@ const failed = ref(false)
 async function load(at: number) {
   loading.value = true
   try {
-    const { data, error } = await client.GET('/executions', { params: { query: { limit: props.pageSize, offset: at || undefined } } })
+    const { data, error } = await client.GET('/executions', { params: { query: { limit: props.pageSize, offset: at || undefined, scheduled_task_id: props.scheduledTaskId } } })
     failed.value = !!error
     items.value = data?.items ?? []
     nextOffset.value = data?.next_offset ?? null

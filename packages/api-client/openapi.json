@@ -2170,6 +2170,16 @@
             }
           },
           {
+            "name": "scheduled_task_id",
+            "in": "query",
+            "description": "Seulement les passages de cette tâche planifiée.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "description": "1 à 200, 50 par défaut.",
@@ -5557,6 +5567,264 @@
         }
       }
     },
+    "/scheduled-tasks": {
+      "get": {
+        "tags": [
+          "exécutions"
+        ],
+        "summary": "Tâches planifiées de l'organisation, par nom.",
+        "operationId": "list_scheduled_tasks",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 à 200, 50 par défaut.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskPageDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "exécutions"
+        ],
+        "summary": "Crée une tâche planifiée (audité). Même droit que le lancement d'un script.",
+        "operationId": "create_scheduled_task",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduledTaskInputDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scheduled-tasks/{id}": {
+      "get": {
+        "tags": [
+          "exécutions"
+        ],
+        "summary": "Détail d'une tâche planifiée, avec son prochain passage.",
+        "operationId": "get_scheduled_task",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "exécutions"
+        ],
+        "summary": "Remplace une tâche planifiée (audité) ; son prochain passage est recalculé.",
+        "operationId": "update_scheduled_task",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduledTaskInputDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "exécutions"
+        ],
+        "summary": "Supprime une tâche planifiée (audité). Ses exécutions passées restent dans l'historique.",
+        "operationId": "delete_scheduled_task",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scripts": {
       "get": {
         "tags": [
@@ -8209,6 +8477,14 @@
             "format": "int64",
             "minimum": 0
           },
+          "scheduled_task_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Tâche planifiée dont l'exécution est un passage (`GET /scheduled-tasks/{id}`) ; l'auteur\nest alors `system:scheduled_task`."
+          },
           "script": {
             "type": "string"
           },
@@ -10837,6 +11113,7 @@
       "ResultStatusDto": {
         "type": "string",
         "enum": [
+          "queued",
           "pending",
           "running",
           "completed",
@@ -10874,6 +11151,213 @@
           "technician",
           "viewer"
         ]
+      },
+      "ScheduledTaskDto": {
+        "type": "object",
+        "description": "Tâche planifiée : un script de la bibliothèque lancé à intervalle régulier.",
+        "required": [
+          "id",
+          "name",
+          "script_id",
+          "script_name",
+          "machine_ids",
+          "context",
+          "cron",
+          "timezone",
+          "catchup_minutes",
+          "timeout_secs",
+          "enabled",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "catchup_minutes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Une machine hors ligne au passage est servie si elle revient dans ce délai (0 à 10 080).",
+            "minimum": 0
+          },
+          "context": {
+            "$ref": "#/components/schemas/ExecContextDto"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "cron": {
+            "type": "string",
+            "description": "Récurrence cron à cinq champs (`minute heure jour-du-mois mois jour-de-la-semaine`)."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Groupe visé (ses machines **au moment de chaque passage**) ; absent si `machine_ids`."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "last_run_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "machine_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Sélection de machines ; vide si `group_id`."
+          },
+          "maintenance_window_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Fenêtre de maintenance hors de laquelle rien n'est envoyé."
+          },
+          "name": {
+            "type": "string"
+          },
+          "next_run_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Prochain passage ; absent quand la tâche est suspendue."
+          },
+          "script_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "script_name": {
+            "type": "string",
+            "description": "Nom actuel du script de la bibliothèque."
+          },
+          "timeout_secs": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Délai d'exécution sur chaque machine, compté depuis l'envoi.",
+            "minimum": 0
+          },
+          "timezone": {
+            "type": "string",
+            "description": "Fuseau horaire IANA (`Europe/Paris`) dans lequel s'entend la récurrence."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ScheduledTaskInputDto": {
+        "type": "object",
+        "description": "Tâche planifiée à créer, ou à remplacer (`PUT`) : tous les champs.",
+        "required": [
+          "name",
+          "script_id",
+          "context",
+          "cron",
+          "timezone",
+          "catchup_minutes",
+          "timeout_secs"
+        ],
+        "properties": {
+          "catchup_minutes": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "context": {
+            "$ref": "#/components/schemas/ExecContextDto",
+            "description": "Obligatoire : jamais de contexte implicite."
+          },
+          "cron": {
+            "type": "string",
+            "description": "Récurrence cron à cinq champs, au plus un passage toutes les 5 minutes."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Vrai par défaut ; faux : la tâche est suspendue (aucun passage)."
+          },
+          "group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Un groupe, **ou** `machine_ids` (exclusifs)."
+          },
+          "machine_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "maintenance_window_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "script_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timeout_secs": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Délai en secondes (1 à 86 400).",
+            "minimum": 0
+          },
+          "timezone": {
+            "type": "string"
+          }
+        }
+      },
+      "ScheduledTaskPageDto": {
+        "type": "object",
+        "description": "Page de tâches planifiées.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduledTaskDto"
+            }
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Décalage de la page suivante, absent sur la dernière page.",
+            "minimum": 0
+          }
+        }
       },
       "ScriptDto": {
         "type": "object",

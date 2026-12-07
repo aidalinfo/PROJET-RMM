@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Pastille d'état d'une machine dans une exécution (pastilles de la maquette, boîte « Exécution en
-// cours »). « Hors ligne » est un état à part : jamais « en attente », jamais « en file ».
+// cours »). « Hors ligne » est un état à part : jamais « en attente », jamais « en file ». Seul un
+// passage de tâche planifiée attend le retour d'une machine (« En attente de rattrapage »).
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -18,6 +19,8 @@ const tone = computed(() => {
       return { cls: 'bg-(--accent-soft) text-(--accent)', icon: 'progress-activity' }
     case 'pending':
       return { cls: 'bg-(--surface-2) text-(--text-2)', icon: 'schedule' }
+    case 'queued':
+      return { cls: 'bg-(--surface-2) text-(--text-2)', icon: 'event-repeat' }
     case 'offline':
       return { cls: 'bg-(--warn-soft) text-(--warn)', icon: 'cloud-off' }
     case 'timed_out':

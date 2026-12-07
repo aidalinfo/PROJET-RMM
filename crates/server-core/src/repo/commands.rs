@@ -3,7 +3,9 @@
 //! Un ordre porte son auteur, son shell, son contexte d'exécution **explicite** et le script exécuté ;
 //! chaque machine visée a son résultat (statut, code de retour, durée, sortie bornée, troncature).
 //! Une machine hors ligne ou désactivée est marquée `Offline` à la création de l'ordre : elle n'est
-//! **pas** mise en file d'attente (lot 2 critère 5).
+//! **pas** mise en file d'attente (lot 2 critère 5). Seuls les passages d'une tâche planifiée
+//! attendent (`Queued`) le retour d'une machine, dans leur délai de rattrapage
+//! ([`crate::repo::scheduled_tasks`]).
 
 use rmm_protocol::command::{CommandFinished, CommandStatus, ExecContext, OutputStream, Shell};
 use rmm_protocol::ids::JobId;
@@ -14,7 +16,7 @@ use uuid::Uuid;
 use crate::audit::AuditEvent;
 use crate::db::Database;
 use crate::error::{Error, Result, unexpected};
-use crate::ids::{MachineId, ScriptId};
+use crate::ids::{MachineId, ScheduledTaskId, ScriptId};
 use crate::page::{Page, PageRequest};
 use crate::repo::scripts::{body_digest, check_script_body};
 use crate::repo::{agent_key, context_str, parse_context, parse_shell, shell_str};
@@ -35,6 +37,9 @@ pub const NO_RESULT_REASON: &str =
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResultStatus {
+    /// Passage d'une tâche planifiée pas encore envoyé : machine hors ligne ou fenêtre de
+    /// maintenance fermée, dans le délai de rattrapage.
+    Queued,
     Pending,
     Running,
     Completed,
@@ -48,6 +53,7 @@ pub enum ResultStatus {
 impl ResultStatus {
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::Queued => "queued",
             Self::Pending => "pending",
             Self::Running => "running",
             Self::Completed => "completed",
@@ -60,6 +66,7 @@ impl ResultStatus {
 
     fn parse(value: &str) -> Result<Self> {
         match value {
+            "queued" => Ok(Self::Queued),
             "pending" => Ok(Self::Pending),
             "running" => Ok(Self::Running),
             "completed" => Ok(Self::Completed),
@@ -98,6 +105,8 @@ pub struct CommandJob {
     pub created_at: OffsetDateTime,
     /// Demande d'action d'un agent IA, validée par un humain, dont l'ordre est issu (ADR 0022).
     pub ai_action_request_id: Option<Uuid>,
+    /// Tâche planifiée dont l'ordre est un passage (issue #98).
+    pub scheduled_task_id: Option<ScheduledTaskId>,
 }
 
 /// Ordre créé : les machines à qui l'envoyer, et celles signalées hors ligne.
@@ -139,6 +148,7 @@ struct JobRow {
     max_output_bytes: i64,
     created_at: OffsetDateTime,
     ai_action_request_id: Option<Uuid>,
+    scheduled_task_id: Option<Uuid>,
 }
 
 impl TryFrom<JobRow> for CommandJob {
@@ -156,6 +166,7 @@ impl TryFrom<JobRow> for CommandJob {
             max_output_bytes: u64::try_from(row.max_output_bytes).unwrap_or(0),
             created_at: row.created_at,
             ai_action_request_id: row.ai_action_request_id,
+            scheduled_task_id: row.scheduled_task_id.map(ScheduledTaskId),
         })
     }
 }
@@ -200,7 +211,7 @@ impl TryFrom<ResultRow> for CommandResult {
 }
 
 const JOB_COLUMNS: &str = "id, author, shell, context, script, script_id, timeout_secs, \
-     max_output_bytes, created_at, ai_action_request_id";
+     max_output_bytes, created_at, ai_action_request_id, scheduled_task_id";
 const RESULT_COLUMNS: &str = "job_id, machine_id, \
      (SELECT m.hostname FROM rmm.machines m \
       WHERE m.organization_id = command_results.organization_id \
@@ -379,17 +390,32 @@ impl Database {
         machine: Option<MachineId>,
         page: PageRequest,
     ) -> Result<Page<CommandJob>> {
+        self.list_command_jobs_filtered(scope, machine, None, page)
+            .await
+    }
+
+    /// [`Database::list_command_jobs_for`], avec en plus, si `scheduled_task` est donnée, seulement
+    /// les passages de cette tâche planifiée.
+    pub async fn list_command_jobs_filtered(
+        &self,
+        scope: &OrgScope,
+        machine: Option<MachineId>,
+        scheduled_task: Option<ScheduledTaskId>,
+        page: PageRequest,
+    ) -> Result<Page<CommandJob>> {
         let rows: Vec<JobRow> = sqlx::query_as(&format!(
             "SELECT {JOB_COLUMNS} FROM rmm.command_jobs j WHERE organization_id = $1 \
              AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM rmm.command_results r \
                   WHERE r.organization_id = j.organization_id AND r.job_id = j.id \
                   AND r.machine_id = $4)) \
+             AND ($5::uuid IS NULL OR j.scheduled_task_id = $5) \
              ORDER BY created_at DESC, id LIMIT $2 OFFSET $3"
         ))
         .bind(scope.org_id().as_str())
         .bind(page.sql_limit())
         .bind(page.sql_offset())
         .bind(machine.map(|m| m.0))
+        .bind(scheduled_task.map(|t| t.0))
         .fetch_all(self.pool())
         .await?;
         let jobs = rows
@@ -620,7 +646,8 @@ impl Database {
             "SELECT DISTINCT r.organization_id FROM rmm.command_results r \
              JOIN rmm.command_jobs j ON j.organization_id = r.organization_id AND j.id = r.job_id \
              WHERE r.status IN ('pending', 'running') \
-             AND j.created_at + make_interval(secs => (j.timeout_secs::bigint + $2)::float8) <= $1 \
+             AND coalesce(r.dispatched_at, j.created_at) \
+                 + make_interval(secs => (j.timeout_secs::bigint + $2)::float8) <= $1 \
              ORDER BY r.organization_id",
         )
         .bind(now)
@@ -630,7 +657,8 @@ impl Database {
         orgs.into_iter().map(OrgId::new).collect()
     }
 
-    /// Exécutions de l'organisation encore `pending` ou `running` alors que leur délai, augmenté
+    /// Exécutions de l'organisation encore `pending` ou `running` alors que leur délai (compté depuis
+    /// l'envoi pour un passage rattrapé, depuis la création sinon), augmenté
     /// de `grace_secs`, est dépassé à `now` (agent qui ne répond plus, fin perdue) : closes en
     /// échec ([`NO_RESULT_REASON`]). Rend leur nombre.
     pub async fn expire_overdue_commands(
@@ -645,7 +673,8 @@ impl Database {
              FROM rmm.command_jobs j \
              WHERE r.organization_id = $1 AND j.organization_id = r.organization_id \
              AND j.id = r.job_id AND r.status IN ('pending', 'running') \
-             AND j.created_at + make_interval(secs => (j.timeout_secs::bigint + $4)::float8) <= $2",
+             AND coalesce(r.dispatched_at, j.created_at) \
+                 + make_interval(secs => (j.timeout_secs::bigint + $4)::float8) <= $2",
         )
         .bind(scope.org_id().as_str())
         .bind(now)

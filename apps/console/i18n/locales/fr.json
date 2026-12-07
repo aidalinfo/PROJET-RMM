@@ -485,7 +485,8 @@
     "tabs": {
       "label": "Rubriques des scripts",
       "history": "Exécutions",
-      "library": "Bibliothèque"
+      "library": "Bibliothèque",
+      "scheduled": "Planifiées"
     },
     "shell": {
       "powershell": "PowerShell",
@@ -509,7 +510,8 @@
       "timed_out": "Délai dépassé",
       "cancelled": "Annulé",
       "failed": "Échec",
-      "offline": "Hors ligne"
+      "offline": "Hors ligne",
+      "queued": "En attente de rattrapage"
     },
     "machineStatus": {
       "online": "En ligne",
@@ -2901,6 +2903,79 @@
         "enroll": "Ouvrez l’application et scannez le QR code d’enrôlement que vous donne votre technicien."
       },
       "integrity": "L’empreinte SHA-256 permet à votre technicien de vérifier que le fichier est bien celui publié par votre serveur."
+    }
+  },
+  "scheduledTasks": {
+    "title": "Tâches planifiées",
+    "subtitle": "Scripts de la bibliothèque lancés à intervalle régulier. Une machine hors ligne au passage est servie à son retour, dans le délai de rattrapage.",
+    "new": "Nouvelle tâche planifiée",
+    "edit": "Modifier",
+    "enabled": "Active",
+    "paused": "Suspendue",
+    "next": "Prochain passage",
+    "last": "Dernier passage",
+    "settings": "Réglages",
+    "runs": "Passages",
+    "author": "Tâche planifiée",
+    "empty": "Aucune tâche planifiée pour l'instant.",
+    "loadError": "Impossible de charger les tâches planifiées.",
+    "created": "Tâche « {name} » créée",
+    "updated": "Tâche « {name} » enregistrée",
+    "deleted": "Tâche « {name} » supprimée",
+    "deleteTitle": "Supprimer « {name} » ?",
+    "deleteDescription": "Plus aucun passage ne sera lancé. Les exécutions passées restent dans l'historique ; les machines encore en attente de rattrapage ne recevront rien.",
+    "columns": {
+      "name": "Nom",
+      "script": "Script",
+      "recurrence": "Récurrence",
+      "next": "Prochain passage",
+      "state": "État"
+    },
+    "presets": {
+      "hourly": "Toutes les heures",
+      "daily": "Chaque jour à 3 h",
+      "weekdays": "En semaine à 8 h",
+      "weekly": "Chaque lundi à 6 h",
+      "monthly": "Le 1er du mois à 4 h"
+    },
+    "form": {
+      "subtitle": "Chaque passage crée une exécution ordinaire : sortie, code de retour et audit, comme un lancement à la main.",
+      "name": "Nom",
+      "script": "Script de la bibliothèque",
+      "chooseScript": "Choisir un script",
+      "target": "Machines visées",
+      "targetMachines": "Sélection",
+      "targetGroup": "Groupe",
+      "chooseGroup": "Choisir un groupe",
+      "groupHelp": "Les machines actives du groupe au moment de chaque passage : une machine ajoutée au groupe est servie au passage suivant.",
+      "recurrence": "Récurrence",
+      "cron": "Expression cron (minute heure jour mois jour-de-la-semaine)",
+      "timezone": "Fuseau horaire",
+      "cronHelp": "Heures du fuseau de la tâche, changements d'heure compris. Au plus un passage toutes les 5 minutes.",
+      "catchup": "Rattrapage des machines hors ligne",
+      "catchupHelp": "Une machine éteinte ou en veille au passage reçoit le script si elle revient dans ce délai.",
+      "catchupNone": "Aucun (machines en ligne au passage seulement)",
+      "catchupMinutes": "{n} min",
+      "catchupHours": "{n} h",
+      "catchupDays": "{n} j",
+      "window": "Fenêtre de maintenance",
+      "noWindow": "Aucune",
+      "windowHelp": "Facultative : rien n'est envoyé hors de la fenêtre, dans la limite du délai de rattrapage.",
+      "timeoutHelp": "De 1 à 86 400 secondes, compté depuis l'envoi à la machine.",
+      "state": "État",
+      "enabled": "Tâche active (décochée : suspendue, aucun passage)",
+      "create": "Créer la tâche",
+      "save": "Enregistrer",
+      "problems": {
+        "name": "Donnez un nom à la tâche.",
+        "script": "Choisissez un script de la bibliothèque.",
+        "target": "Choisissez au moins une machine, ou un groupe.",
+        "cron": "Cinq champs attendus, par exemple « 0 3 * * * ».",
+        "timezone": "Indiquez un fuseau horaire IANA, par exemple « Europe/Paris »."
+      },
+      "errors": {
+        "invalid": "Réglage refusé par le serveur : vérifiez la récurrence (au plus un passage toutes les 5 minutes), le fuseau horaire et les délais."
+      }
     }
   }
 }

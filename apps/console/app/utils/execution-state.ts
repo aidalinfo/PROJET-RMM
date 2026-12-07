@@ -38,7 +38,7 @@ export interface MachineRun {
 /** État par machine, dans l'ordre des résultats. */
 export type RunState = Record<string, MachineRun>
 
-export const RESULT_STATUSES: readonly ResultStatus[] = ['pending', 'running', 'completed', 'timed_out', 'cancelled', 'failed', 'offline']
+export const RESULT_STATUSES: readonly ResultStatus[] = ['queued', 'pending', 'running', 'completed', 'timed_out', 'cancelled', 'failed', 'offline']
 
 /** La machine n'a pas encore terminé. */
 export function isActive(status: ResultStatus): boolean {

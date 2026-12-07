@@ -485,7 +485,8 @@
     "tabs": {
       "label": "Script sections",
       "history": "Runs",
-      "library": "Library"
+      "library": "Library",
+      "scheduled": "Scheduled"
     },
     "shell": {
       "powershell": "PowerShell",
@@ -509,7 +510,8 @@
       "timed_out": "Timed out",
       "cancelled": "Cancelled",
       "failed": "Failed",
-      "offline": "Offline"
+      "offline": "Offline",
+      "queued": "Waiting for catch-up"
     },
     "machineStatus": {
       "online": "Online",
@@ -2901,6 +2903,79 @@
         "enroll": "Open the app and scan the enrollment QR code your technician gives you."
       },
       "integrity": "The SHA-256 fingerprint lets your technician check that the file is the one published by your server."
+    }
+  },
+  "scheduledTasks": {
+    "title": "Scheduled tasks",
+    "subtitle": "Library scripts run on a recurring schedule. A machine offline at run time is served when it comes back, within the catch-up delay.",
+    "new": "New scheduled task",
+    "edit": "Edit",
+    "enabled": "Active",
+    "paused": "Paused",
+    "next": "Next run",
+    "last": "Last run",
+    "settings": "Settings",
+    "runs": "Runs",
+    "author": "Scheduled task",
+    "empty": "No scheduled task yet.",
+    "loadError": "Unable to load scheduled tasks.",
+    "created": "Task “{name}” created",
+    "updated": "Task “{name}” saved",
+    "deleted": "Task “{name}” deleted",
+    "deleteTitle": "Delete “{name}”?",
+    "deleteDescription": "No further run will start. Past executions stay in the history; machines still waiting for catch-up will receive nothing.",
+    "columns": {
+      "name": "Name",
+      "script": "Script",
+      "recurrence": "Schedule",
+      "next": "Next run",
+      "state": "State"
+    },
+    "presets": {
+      "hourly": "Every hour",
+      "daily": "Every day at 3 AM",
+      "weekdays": "Weekdays at 8 AM",
+      "weekly": "Every Monday at 6 AM",
+      "monthly": "1st of the month at 4 AM"
+    },
+    "form": {
+      "subtitle": "Each run creates a regular execution: output, exit code and audit, just like a manual run.",
+      "name": "Name",
+      "script": "Library script",
+      "chooseScript": "Choose a script",
+      "target": "Target machines",
+      "targetMachines": "Selection",
+      "targetGroup": "Group",
+      "chooseGroup": "Choose a group",
+      "groupHelp": "The group's active machines at each run: a machine added to the group is served at the next run.",
+      "recurrence": "Schedule",
+      "cron": "Cron expression (minute hour day month day-of-week)",
+      "timezone": "Time zone",
+      "cronHelp": "Times are in the task's time zone, daylight saving changes included. At most one run every 5 minutes.",
+      "catchup": "Catch-up for offline machines",
+      "catchupHelp": "A machine switched off or asleep at run time receives the script if it comes back within this delay.",
+      "catchupNone": "None (machines online at run time only)",
+      "catchupMinutes": "{n} min",
+      "catchupHours": "{n} h",
+      "catchupDays": "{n} d",
+      "window": "Maintenance window",
+      "noWindow": "None",
+      "windowHelp": "Optional: nothing is sent outside the window, within the catch-up delay.",
+      "timeoutHelp": "From 1 to 86,400 seconds, counted from delivery to the machine.",
+      "state": "State",
+      "enabled": "Task active (unchecked: paused, no run)",
+      "create": "Create task",
+      "save": "Save",
+      "problems": {
+        "name": "Give the task a name.",
+        "script": "Choose a library script.",
+        "target": "Choose at least one machine, or a group.",
+        "cron": "Five fields expected, for example “0 3 * * *”.",
+        "timezone": "Enter an IANA time zone, for example “Europe/Paris”."
+      },
+      "errors": {
+        "invalid": "Settings refused by the server: check the schedule (at most one run every 5 minutes), the time zone and the delays."
+      }
     }
   }
 }

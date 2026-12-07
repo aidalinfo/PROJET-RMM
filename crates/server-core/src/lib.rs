@@ -17,6 +17,7 @@
 pub mod audit;
 pub mod authz;
 pub mod config;
+pub mod cron;
 pub mod db;
 pub mod error;
 pub mod features;
@@ -44,7 +45,7 @@ pub use features::{OrgFeature, OrgFeatures};
 pub use hub::{AgentEvent, AgentHub, DispatchError};
 pub use ids::{
     AgentDownloadLinkId, AgentReleaseId, EnrollmentTokenId, GroupId, IpEntryId, MachineId,
-    MaintenanceWindowId, PackageId, PackageVersionId, ScriptId, UpdateCampaignId,
+    MaintenanceWindowId, PackageId, PackageVersionId, ScheduledTaskId, ScriptId, UpdateCampaignId,
 };
 pub use page::{Page, PageRequest};
 pub use scope::{Actor, Channel, GlobalRole, OrgId, OrgRole, OrgScope, UserId};

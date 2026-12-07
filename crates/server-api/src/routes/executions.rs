@@ -20,7 +20,9 @@ use rmm_protocol::messages::{AgentMessage, ServerMessage};
 use rmm_server_core::repo::commands::{
     CommandResult, MAX_STORED_OUTPUT_BYTES, NewCommandJob, ResultStatus,
 };
-use rmm_server_core::{AgentEvent, AuditEvent, MachineId, OrgId, OrgScope, Outcome, ScriptId};
+use rmm_server_core::{
+    AgentEvent, AuditEvent, MachineId, OrgId, OrgScope, Outcome, ScheduledTaskId, ScriptId,
+};
 use serde_json::json;
 use tokio::sync::{broadcast, mpsc};
 use tokio_stream::wrappers::ReceiverStream;
@@ -52,9 +54,10 @@ pub(crate) async fn list_executions(
 ) -> Result<Json<ExecutionPageDto>, ApiError> {
     let page = state
         .db()
-        .list_command_jobs_for(
+        .list_command_jobs_filtered(
             &ctx.scope,
             query.machine_id.map(MachineId),
+            query.scheduled_task_id.map(ScheduledTaskId),
             page_request(query.limit, query.offset),
         )
         .await?;
@@ -225,6 +228,9 @@ pub(crate) async fn list_execution_results(
     Ok(Json(ExecutionResultPageDto::from_page(page)))
 }
 
+/// Plus rien à attendre de l'agent pour ce résultat. Un passage planifié en attente (`Queued`)
+/// n'a rien en cours chez l'agent : le suivi en direct ne l'attend pas (son envoi éventuel, des
+/// heures plus tard, se lit dans le détail de l'exécution).
 fn is_terminal(status: ResultStatus) -> bool {
     !matches!(status, ResultStatus::Pending | ResultStatus::Running)
 }
@@ -407,6 +413,11 @@ pub(crate) async fn cancel_execution(
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<(StatusCode, Json<CancelledExecutionDto>), ApiError> {
     let job = state.db().get_command_job(&ctx.scope, JobId(id)).await?;
+    // Passages planifiés pas encore envoyés : clos sans agent à prévenir.
+    let dequeued = state
+        .db()
+        .cancel_queued_commands(&ctx.scope, job.id)
+        .await?;
     let results = all_results(&state, &ctx.scope, job.id).await?;
     let mut notified = Vec::new();
     let mut unreachable = Vec::new();
@@ -433,6 +444,7 @@ pub(crate) async fn cancel_execution(
                 .details(json!({
                     "notified": notified,
                     "unreachable": unreachable,
+                    "dequeued": dequeued,
                     "ai_action_request_id": job.ai_action_request_id,
                 })),
         )

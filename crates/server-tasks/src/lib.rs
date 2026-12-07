@@ -11,6 +11,8 @@
 //!   est en base : un redémarrage reprend sans double envoi. Horloge injectable ([`Clock`]).
 //! - [`campaigns`] : déploiement progressif des mises à jour d'agent (mécanisme 7), dans le même
 //!   passage que les déploiements : lots, arrêt automatique sur taux d'échecs.
+//! - [`scheduled`] : tâches planifiées (issue #98), scripts de la bibliothèque lancés à intervalle
+//!   régulier, rattrapage des machines hors ligne, dans le même passage.
 //! - [`download`] : `GET /packages/{déploiement}/{machine}/{jeton}`, routeur servi par l'écouteur
 //!   agents (plan agent) ; jeton à durée courte lié à la cible, reprise (`Range`), débit global
 //!   limité ([`throttle::Throttle`]).
@@ -21,6 +23,7 @@
 
 pub mod campaigns;
 pub mod download;
+pub mod scheduled;
 pub mod scheduler;
 pub mod throttle;
 

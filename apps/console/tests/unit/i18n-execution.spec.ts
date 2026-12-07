@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 
 import { CONTEXTS, RESULT_STATUSES, SHELLS } from '../../app/utils/execution-state'
 import { EVENT_LEVELS, EVENT_LOG_ERROR_KEYS, EVENT_LOGS } from '../../app/utils/event-log-query'
+import { CRON_PRESETS } from '../../app/utils/scheduled-tasks'
 
 type Tree = { [key: string]: string | Tree }
 const load = (code: string): Tree => JSON.parse(readFileSync(new URL(`../../i18n/locales/${code}.json`, import.meta.url), 'utf8')) as Tree
@@ -27,7 +28,8 @@ const keys = [
   ...RESULT_STATUSES.map((s) => `executions.status.${s}`),
   ...['online', 'offline'].map((s) => `executions.machineStatus.${s}`),
   ...['inline', 'library'].map((s) => `executions.launch.sources.${s}`),
-  ...['history', 'library'].map((s) => `executions.tabs.${s}`),
+  ...['history', 'library', 'scheduled'].map((s) => `executions.tabs.${s}`),
+  ...CRON_PRESETS.map((p) => `scheduledTasks.presets.${p.key}`),
   ...['invalid', 'notFound', 'forbidden', 'generic'].map((s) => `executions.errors.${s}`),
   ...['conflict', 'invalid', 'forbidden', 'generic'].map((s) => `scripts.errors.${s}`),
   ...EVENT_LEVELS.map((l) => `events.levels.${l}`),
