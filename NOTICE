@@ -31,6 +31,12 @@ Ressources tierces distribuées
   Polices de la console, fichiers woff2 non modifiés tirés du paquet npm `geist` 1.9.2 et renommés
   `<Famille>-<graisse>.woff2` : apps/console/public/fonts/ (texte de la licence : OFL-Geist.txt).
 
+- three.js — https://github.com/mrdoob/three.js — MIT License
+  Copyright © 2010-2024 three.js authors.
+  Bibliothèque 3D de la landing, fichiers non modifiés tirés du paquet npm `three` 0.170.0
+  (`build/three.module.min.js` et les modules de `examples/jsm/` utilisés) : apps/landing/vendor/three/
+  (texte de la licence : LICENSE ; empreintes : integrity.json).
+
 - OpenH264 — https://github.com/cisco/openh264 — licence BSD à 2 clauses (BSD-2-Clause)
   Copyright (c) 2013, Cisco Systems. All rights reserved.
   Décodeur H.264 compilé depuis ses sources et lié au binaire rmm-server (crates `openh264` et

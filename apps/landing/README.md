@@ -75,7 +75,9 @@ Sur téléphone, les textes passent en cartes pleine largeur et prennent plus de
 
 ## Choix
 
-- **three.js 0.170.0**, épinglé sur jsDelivr (module ES et `importmap`) : `RoundedBoxGeometry`,
+- **three.js 0.170.0**, servi par la landing elle-même depuis `vendor/three/` (fichiers non modifiés du
+  paquet npm, empreintes dans `vendor/three/integrity.json`, vérifiées par les tests ; module ES et
+  `importmap` à chemins relatifs, aucun CDN) : `RoundedBoxGeometry`,
   `BufferGeometryUtils`, `EffectComposer`, `RenderPass`, `UnrealBloomPass`, `OutputPass`, `ShaderPass`.
   Aucun modèle 3D, aucune texture ni HDRI tiers : tout est construit dans `scene.js`.
 - **Modèles** : écrans avec dalle, menton, dos bombé, plaque VESA, charnière, bras et pied ; claviers
@@ -221,7 +223,11 @@ Pour régénérer une image fixe : `index.html?still=<image clé>&w=1600&h=1000&
 
 - Safari et Firefox non vérifiés (`importmap`, `position: sticky`, propriété CSS `translate`).
 - Aucun téléphone réel mesuré : la mise en page 390 px est vérifiée, pas la fluidité sur un GPU mobile.
-- La scène dépend de jsDelivr ; pour une page sans tiers, servir three.js depuis le même domaine.
+- Seules les polices viennent d'un tiers (Google Fonts). Le serveur (`serve.mjs`) pose une politique de
+  contenu (`script-src 'self'` plus les empreintes des scripts en ligne, calculées à chaque réponse) et
+  les en-têtes `X-Frame-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy`.
+  Un nouveau module de `three/addons` se copie dans `vendor/three/` avec ses dépendances, et son
+  empreinte s'ajoute à `integrity.json`.
 - Les textes dessinés dans les écrans 3D ne sont pas accessibles en eux-mêmes ; leur contenu est dit
   en HTML à côté, et la page signale que ce sont des dessins.
 - Le choix du niveau se fonde sur le nom du GPU ; un navigateur qui le masque reçoit le niveau

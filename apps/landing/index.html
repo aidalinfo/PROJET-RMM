@@ -9,7 +9,6 @@
 <link rel="icon" href="icone-petite.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <script>
   /* Nom de travail du produit (CDC §5) : le seul endroit où il est écrit. */
@@ -1041,12 +1040,12 @@ html.is-still .top, html.is-still main, html.is-still .foot, html.is-still .scri
 </script>
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  "three": "./vendor/three/build/three.module.min.js",
+  "three/addons/": "./vendor/three/examples/jsm/"
 } }
 </script>
 <script type="module">
-  /* three.js 0.170.0, épinglé. Si le chargement échoue, la page passe aux images fixes. */
+  /* three.js 0.170.0, servi depuis vendor/three (vendor/three/integrity.json). Si le chargement échoue, la page passe aux images fixes. */
   if (document.documentElement.classList.contains('is-3d')) {
     try {
       const [THREE, rb, bgu, sp, ec, rp, ub, op] = await Promise.all([

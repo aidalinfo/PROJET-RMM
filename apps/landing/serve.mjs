@@ -2,6 +2,7 @@
 // Développement : `pnpm --filter @rmm/landing dev` (port 3000 par défaut, `PORT` pour en changer).
 // Production : image build/landing/Dockerfile, qui sert le seul dossier public (`LANDING_ROOT`) avec un
 // cache court (`LANDING_CACHE_CONTROL`).
+import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize, resolve, sep } from 'node:path'
@@ -21,6 +22,45 @@ export const TYPES = {
   '.md': 'text/markdown; charset=utf-8'
 }
 
+/**
+ * Empreintes CSP (`'sha256-…'`) des scripts en ligne d'une page HTML, `importmap` compris : le navigateur
+ * hache le texte exact entre `<script …>` et `</script>`. Les scripts à `src` n'en ont pas besoin.
+ */
+export function inlineScriptHashes (html) {
+  return [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
+    .map((m) => `'sha256-${createHash('sha256').update(m[1], 'utf8').digest('base64')}'`)
+}
+
+/**
+ * Politique de contenu de la landing (issue #103) : seul le code servi par l'image s'exécute (three.js est
+ * dans vendor/three, plus de CDN), avec les empreintes des scripts en ligne de la page. Les polices
+ * restent chez Google Fonts (feuille de style et fichiers) ; les styles en ligne restent permis, la page
+ * en use (`style=`) et la scène écrit dans les styles.
+ */
+export function contentSecurityPolicy (html = '') {
+  return [
+    "default-src 'self'",
+    ["script-src 'self'", ...inlineScriptHashes(html)].join(' '),
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: blob:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'"
+  ].join('; ')
+}
+
+/** En-têtes de sécurité de toutes les réponses ; la CSP s'ajoute aux pages HTML. */
+export const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'DENY',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()'
+}
+
 /** Crée le serveur (sans l'écouter) qui sert le dossier `root`. */
 export function landingServer (root = ROOT, { cacheControl = 'no-store' } = {}) {
   const base = resolve(root)
@@ -30,20 +70,23 @@ export function landingServer (root = ROOT, { cacheControl = 'no-store' } = {}) 
       let file = normalize(join(base, path))
       // pas de sortie du dossier servi
       if (file !== base && !file.startsWith(base + sep)) {
-        res.writeHead(403).end('Interdit')
+        res.writeHead(403, SECURITY_HEADERS).end('Interdit')
         return
       }
       if ((await stat(file).catch(() => null))?.isDirectory()) file = join(file, 'index.html')
       const body = await readFile(file)
+      const type = TYPES[extname(file)] ?? 'application/octet-stream'
+      const csp = type.startsWith('text/html') ? { 'Content-Security-Policy': contentSecurityPolicy(body.toString('utf8')) } : {}
       res.writeHead(200, {
-        'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
+        'Content-Type': type,
         'Cache-Control': cacheControl,
-        'X-Content-Type-Options': 'nosniff'
+        ...SECURITY_HEADERS,
+        ...csp
       })
       res.end(req.method === 'HEAD' ? undefined : body)
     } catch (err) {
       const missing = err && (err.code === 'ENOENT' || err.code === 'EISDIR')
-      res.writeHead(missing ? 404 : 500, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.writeHead(missing ? 404 : 500, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS })
       res.end(missing ? 'Introuvable' : 'Erreur du serveur')
       if (!missing) console.error(err)
     }

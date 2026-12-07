@@ -26,7 +26,9 @@ if (!page) fail('la landing ne répond pas')
 const body = await page.text()
 if (page.status !== 200 || !body.includes("var PRODUCT_NAME = 'Pulse RMM'")) fail(`page d'accueil : ${page.status}`)
 if (page.headers.get('cache-control') !== 'public, max-age=300') fail(`cache : ${page.headers.get('cache-control')}`)
-const expected = { '/scene.js': 'text/javascript', '/ecrans.js': 'text/javascript', '/stills/ouverture.webp': 'image/webp', '/symbole-bleu.svg': 'image/svg+xml', '/captures/bureau.webp': 'image/webp', '/captures/captures.js': 'text/javascript' }
+// Issue #103 : politique de contenu posée, three.js servi par l'image elle-même.
+if (!/script-src 'self' 'sha256-/.test(page.headers.get('content-security-policy') ?? '')) fail(`CSP : ${page.headers.get('content-security-policy')}`)
+const expected = { '/vendor/three/build/three.module.min.js': 'text/javascript', '/vendor/three/examples/jsm/postprocessing/UnrealBloomPass.js': 'text/javascript', '/scene.js': 'text/javascript', '/ecrans.js': 'text/javascript', '/stills/ouverture.webp': 'image/webp', '/symbole-bleu.svg': 'image/svg+xml', '/captures/bureau.webp': 'image/webp', '/captures/captures.js': 'text/javascript' }
 for (const [path, type] of Object.entries(expected)) {
   const response = await fetch(base + path)
   await response.arrayBuffer()

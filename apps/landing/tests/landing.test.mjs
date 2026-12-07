@@ -1,19 +1,20 @@
 // Vérifications statiques de la landing et de son serveur de développement (node:test, sans dépendance).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, extname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { landingServer } from '../serve.mjs'
+import { contentSecurityPolicy, inlineScriptHashes, landingServer } from '../serve.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const html = readFileSync(join(ROOT, 'index.html'), 'utf8')
 
-/** Fichiers texte du paquet (html, js, mjs, md), hors node_modules. */
+/** Fichiers texte du paquet (html, js, mjs, md), hors node_modules et hors code tiers copié (vendor/). */
 function textFiles (dir = ROOT) {
   const out = []
   for (const name of readdirSync(dir)) {
-    if (name === 'node_modules') continue
+    if (name === 'node_modules' || (dir === ROOT && name === 'vendor')) continue
     const p = join(dir, name)
     if (statSync(p).isDirectory()) out.push(...textFiles(p))
     else if (['.html', '.js', '.mjs', '.md'].includes(extname(p))) out.push(p)
@@ -46,14 +47,59 @@ test('chaque import relatif des scripts pointe vers un fichier existant', () => 
   }
 })
 
-test("l'importmap épingle three.js à une version exacte", () => {
+// Issue #103 : la page n'exécute que du code servi par sa propre image, plus de CDN (jsDelivr).
+test("l'importmap ne pointe que vers des fichiers du dépôt (vendor/three)", () => {
   const m = html.match(/<script type="importmap">([\s\S]*?)<\/script>/)
   assert.ok(m, 'importmap absente')
   const { imports } = JSON.parse(m[1])
   assert.ok(imports.three, 'entrée « three » absente')
   for (const [name, url] of Object.entries(imports)) {
-    assert.match(url, /\/three@\d+\.\d+\.\d+\//, `${name} : version non épinglée (${url})`)
+    assert.match(url, /^\.\/vendor\/three\//, `${name} : ${url} n'est pas servi par la landing`)
   }
+  assert.ok(existsSync(join(ROOT, imports.three)), `${imports.three} introuvable`)
+  const addons = [...html.matchAll(/import\('three\/addons\/([^']+)'\)/g)].map((x) => x[1])
+  assert.ok(addons.length > 0, 'aucun module complémentaire importé')
+  for (const a of addons) assert.ok(existsSync(join(ROOT, imports['three/addons/'], a)), `three/addons/${a} introuvable`)
+})
+
+test('aucune ressource tierce hors des polices Google Fonts', () => {
+  for (const f of textFiles().filter((x) => /\.(html|m?js)$/.test(x) && !x.includes(`${join('tests', '')}`))) {
+    const code = readFileSync(f, 'utf8')
+    for (const [, url] of code.matchAll(/\b(?:src|href)\s*=\s*["'](https?:\/\/[^"']+)["']/g)) {
+      assert.match(url, /^https:\/\/fonts\.(?:googleapis|gstatic)\.com(?:\/|$)/, `${relative(ROOT, f)} charge ${url}`)
+    }
+    assert.ok(!/cdn\.jsdelivr\.net|unpkg\.com|cdnjs\./.test(code), `${relative(ROOT, f)} référence un CDN`)
+  }
+})
+
+test('les fichiers de vendor/three sont ceux du paquet npm déclaré (empreintes)', () => {
+  const dir = join(ROOT, 'vendor/three')
+  const manifest = JSON.parse(readFileSync(join(dir, 'integrity.json'), 'utf8'))
+  assert.equal(manifest.package, 'three')
+  assert.match(manifest.version, /^\d+\.\d+\.\d+$/)
+  const listed = Object.keys(manifest.files).sort()
+  const walk = (d) => readdirSync(d).flatMap((n) => statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [relative(dir, join(d, n))])
+  const present = walk(dir).filter((f) => f !== 'integrity.json').map((f) => f.split('\\').join('/')).sort()
+  assert.deepEqual(present, listed, 'fichiers de vendor/three différents de integrity.json')
+  for (const [file, sha] of Object.entries(manifest.files)) {
+    assert.equal(createHash('sha256').update(readFileSync(join(dir, file))).digest('hex'), sha, `${file} modifié`)
+  }
+})
+
+test('la politique de contenu autorise les seuls scripts du même domaine et les scripts en ligne de la page', () => {
+  const csp = contentSecurityPolicy(html)
+  const scriptSrc = csp.split('; ').find((d) => d.startsWith('script-src '))
+  const hashes = inlineScriptHashes(html)
+  // trois scripts classiques ou modules en ligne, plus l'importmap
+  assert.equal(hashes.length, 4, `scripts en ligne : ${hashes.length}`)
+  assert.equal(scriptSrc, ["script-src 'self'", ...hashes].join(' '))
+  assert.ok(!/unsafe-inline|unsafe-eval|https?:/.test(scriptSrc), scriptSrc)
+  for (const d of ["default-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"]) {
+    assert.ok(csp.split('; ').includes(d), `${d} absent`)
+  }
+  // empreinte telle que le navigateur la calcule : texte exact entre les balises
+  const importmap = html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]
+  assert.ok(hashes.includes(`'sha256-${createHash('sha256').update(importmap).digest('base64')}'`))
 })
 
 test('aucun tiret cadratin ni demi-cadratin dans les textes', () => {
@@ -114,11 +160,31 @@ test("le serveur applique l'en-tête de cache demandé (image de production)", a
   await page.text()
 })
 
+test('le serveur pose la politique de contenu et les en-têtes de sécurité (issue #103)', async (t) => {
+  const server = landingServer(ROOT)
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const base = `http://127.0.0.1:${server.address().port}`
+  const page = await fetch(`${base}/`)
+  assert.equal(page.headers.get('content-security-policy'), contentSecurityPolicy(await page.text()))
+  assert.equal(page.headers.get('x-frame-options'), 'DENY')
+  assert.equal(page.headers.get('referrer-policy'), 'strict-origin-when-cross-origin')
+  const three = await fetch(`${base}/vendor/three/build/three.module.min.js`)
+  assert.equal(three.status, 200)
+  assert.match(three.headers.get('content-type'), /^text\/javascript/)
+  assert.equal(three.headers.get('x-content-type-options'), 'nosniff')
+  await three.arrayBuffer()
+  const missing = await fetch(`${base}/absent.html`)
+  assert.equal(missing.status, 404)
+  assert.equal(missing.headers.get('x-frame-options'), 'DENY')
+  await missing.text()
+})
+
 // build/landing/Dockerfile ne copie dans l'image que index.html, les *.js et *.svg de la racine,
-// stills/ et captures/ : une page qui référencerait un autre fichier serait cassée en production seulement.
+// stills/, captures/ et vendor/ : une page qui référencerait un autre fichier serait cassée en production seulement.
 test("chaque fichier relatif référencé par la page est copié dans l'image de production", () => {
   const dockerfile = readFileSync(join(ROOT, '../../build/landing/Dockerfile'), 'utf8')
-  for (const copied of ['index.html', '*.js', '*.svg', 'stills', 'captures']) {
+  for (const copied of ['index.html', '*.js', '*.svg', 'stills', 'captures', 'vendor']) {
     assert.ok(dockerfile.includes(`apps/landing/${copied}`), `le Dockerfile ne copie plus apps/landing/${copied}`)
   }
   const refs = [...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]).filter(isRelative)
