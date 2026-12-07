@@ -1,4 +1,4 @@
-# ADR 0030 — Rôles PostgreSQL distincts pour la console et rmm-server
+# ADR 0031 — Rôles PostgreSQL distincts pour la console et rmm-server
 
 - **Statut :** acceptée
 - **Date :** 7 décembre 2026

@@ -25,7 +25,7 @@ x-hardening: &hardening
   tmpfs: [/tmp]
   pids_limit: 512
 
-# Deux rôles de connexion (issue #22, ADR 0030) : `rmm` pour la console (schéma auth, et tables du parc
+# Deux rôles de connexion (issue #22, ADR 0031) : `rmm` pour la console (schéma auth, et tables du parc
 # par le groupe rmm_data), `rmm_server` pour rmm-server (schéma rmm seulement, AUCUN accès à auth).
 x-database-url: &database-url "postgres://rmm:${RMM_DB_PASSWORD:?RMM_DB_PASSWORD manquant (generate-secrets.sh)}@db:5432/rmm"
 x-server-database-url: &server-database-url "postgres://rmm_server:${RMM_DB_SERVER_PASSWORD:?RMM_DB_SERVER_PASSWORD manquant, lancer ./generate-secrets.sh}@db:5432/rmm"

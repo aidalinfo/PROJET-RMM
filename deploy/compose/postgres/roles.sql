@@ -1,4 +1,4 @@
--- Rôles PostgreSQL de l'instance (issue #22, ADR 0030). Lancé en SUPERUTILISATEUR par le service
+-- Rôles PostgreSQL de l'instance (issue #22, ADR 0031). Lancé en SUPERUTILISATEUR par le service
 -- `db-roles` de docker-compose.yml à chaque `docker compose up`, avant rmm-server et la console :
 -- idempotent, il crée ce qui manque et remet les propriétés en ordre (installation existante, base
 -- restaurée par `pg_restore --no-owner --role=rmm`).
