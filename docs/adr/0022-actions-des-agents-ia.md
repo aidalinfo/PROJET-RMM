@@ -386,10 +386,39 @@ en cours pour la personne, **dans n'importe laquelle de ses organisations**, rmm
 Restent permis : la lecture, le refus d'une demande, l'arrêt de la session de l'agent et l'annulation
 d'une exécution. Une autre personne n'est pas concernée. La personne arrête la session (ou attend son
 échéance), puis agit. Conséquence : la borne de trois sessions par personne ne s'atteint plus par la
-console, une seule pouvant être validée à la fois. Toute nouvelle route qui agit sur le parc appelle
-`ai_desktop::refuse_while_ai_session`.
+console, une seule pouvant être validée à la fois. Garde par défaut depuis le complément ci-dessous :
+une nouvelle route est refusée sans rien ajouter.
 
 **Test réel.** `crates/server-api/tests/ai_desktop.rs`
 (`tant_qu_un_agent_ia_tient_un_poste_la_console_de_la_personne_n_agit_pas` : validation, exécution,
 terminal, dossier et prise en main d'un autre poste refusés, demande toujours en attente ; regarder la
 session de l'agent permis ; collègue non gêné ; tout revient après l'arrêt).
+
+### Complément du 7 décembre 2026 : garde par défaut (issue #49, contre-revue)
+
+**Contexte.** La garde ci-dessus était une liste de routes à refuser. La contre-revue (campagne
+`071226`) y a trouvé un trou : `PATCH /scripts/{id}` réécrit le corps d'un script qu'une tâche
+planifiée relit à chaque passage, ce qui redonne une exécution SYSTEM sans validation, après la fin de
+la session. Voisines : relance d'un déploiement, arguments d'une version de paquet, campagnes de mise à
+jour des agents, publication d'un binaire d'agent, machines, réglages de l'accès des agents IA.
+
+**Décision.** Même périmètre de décision (option 1, « refus large »), mise en œuvre inversée : pendant
+une session de la personne, **toute requête de sa console autre qu'une lecture (`GET`, `HEAD`) est
+refusée** (`409 ai_session_open`), sauf une liste courte de routes permises
+(`ai_desktop::PERMITTED_DURING_AI_SESSION`) : refus d'une demande, arrêt de la session, annulation d'une
+exécution, d'un déploiement ou d'une campagne ; et les deux routes qui appliquent la garde elles-mêmes
+(validation d'une demande, après sa lecture, pour qu'une demande d'une autre organisation reste en 404 ;
+prise en main, pour rejoindre la session de l'agent sur son poste). La garde est posée dans l'extracteur
+`Need` (`ai_desktop::refuse_console_write`), avant la capacité : une route nouvelle est refusée sans
+rien ajouter. Les outils MCP n'y passent pas. Les jambes spectateur en WebSocket (`GET`) gardent leur
+garde propre.
+
+**Limites hors de portée de rmm-server.** Les routes Better Auth de la console (invitation d'un membre,
+changement de rôle) ne passent pas par rmm-server. Un agent qui tient le clavier du poste de la personne
+peut aussi y laisser un programme qui agira après la fin de la session avec la session du navigateur :
+la garde ne ferme que le temps de la session.
+
+**Test réel.** `crates/server-api/tests/ai_desktop.rs`
+(`pendant_la_session_toute_ecriture_de_la_console_hors_liste_permise_est_refusee` : `PATCH /scripts/{id}`
+refusé, corps inchangé, puis chaque opération du contrat OpenAPI autre qu'une lecture et hors liste
+permise répond `409 ai_session_open`).

@@ -100,6 +100,52 @@ pub(crate) fn refuse_while_ai_session(
     ))
 }
 
+/// Routes de la console, autres que des lectures, qui restent permises pendant une session de
+/// dépannage visuel de la personne (issue #49, garde par défaut de [`refuse_console_write`]).
+/// Gabarits de chemin tels que les déclare le routeur, sans le préfixe `/api/v1`.
+const PERMITTED_DURING_AI_SESSION: &[(&str, &str)] = &[
+    // Arrêter, refuser, annuler : jamais empêché.
+    ("POST", "/ai-actions/{id}/refuse"),
+    ("POST", "/ai-actions/{id}/stop"),
+    ("POST", "/executions/{id}/cancel"),
+    ("POST", "/deployments/{id}/cancel"),
+    ("POST", "/agent-update-campaigns/{id}/cancel"),
+    // Le gestionnaire applique lui-même [`refuse_while_ai_session`] : après la lecture de la
+    // demande (une demande d'une autre organisation reste introuvable, C3), ou avec la machine
+    // regardée (la personne peut rejoindre la session de l'agent sur son poste).
+    ("POST", "/ai-actions/{id}/approve"),
+    ("POST", "/machines/{id}/desktop-sessions"),
+];
+
+/// Issue #49, garde par défaut : pendant une session de dépannage visuel d'un agent IA pour la
+/// personne, toute requête de sa console autre qu'une lecture (`GET`, `HEAD`) est refusée
+/// (`409 ai_session_open`), sauf les routes de [`PERMITTED_DURING_AI_SESSION`]. Appelée par
+/// l'extracteur [`crate::auth::Need`] : une route nouvelle est refusée sans rien ajouter. Les
+/// outils MCP n'y passent pas (ils obtiennent leur `Need` par `Need::checked`).
+pub(crate) fn refuse_console_write(
+    parts: &axum::http::request::Parts,
+    state: &ApiState,
+    ctx: &Ctx,
+) -> Result<(), ApiError> {
+    if parts.method.is_safe() {
+        return Ok(());
+    }
+    let method = parts.method.as_str();
+    let permitted = parts
+        .extensions
+        .get::<axum::extract::MatchedPath>()
+        .is_some_and(|matched| {
+            let template = matched.as_str();
+            PERMITTED_DURING_AI_SESSION
+                .iter()
+                .any(|(m, path)| *m == method && template.ends_with(path))
+        });
+    if permitted {
+        return Ok(());
+    }
+    refuse_while_ai_session(state, ctx, None)
+}
+
 /// Capture sur laquelle l'agent IA s'est fondé (traduction de ses coordonnées, audit).
 #[derive(Debug, Clone)]
 pub(crate) struct ShotBasis {

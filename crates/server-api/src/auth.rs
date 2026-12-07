@@ -8,7 +8,9 @@
 //! 3. organisation active exigée (C1, 403 sinon) et rôle connu ;
 //! 4. [`OrgScope::from_verified_claims`], avec l'IP source (journalisée par l'audit) ;
 //! 5. liste d'IP de l'organisation (S14, 403 `ip_not_allowed`, refus audité), puis interrupteurs des
-//!    fonctionnalités de l'organisation, posés sur la portée (ADR 0026) ;
+//!    fonctionnalités de l'organisation, posés sur la portée (ADR 0026) ; enfin, pendant une
+//!    session de dépannage visuel d'un agent IA pour la personne, toute requête autre qu'une
+//!    lecture est refusée (409 `ai_session_open`, issue #49), sauf arrêter, refuser, annuler ;
 //! 6. capacité exigée par la route ([`Need`], 403 `forbidden`, ou 403 `feature_disabled` si le rôle
 //!    la donne mais que l'organisation a coupé la fonctionnalité ; refus audité) — **avant** la
 //!    lecture du corps, pour qu'un rôle refusé reçoive 403 quel que soit ce qu'il envoie ;
@@ -257,6 +259,10 @@ impl<R: Requirement> FromRequestParts<ApiState> for Need<R> {
 
     async fn from_request_parts(parts: &mut Parts, state: &ApiState) -> Result<Self, ApiError> {
         let ctx = authenticate(parts, state).await?;
+        // Issue #49 : pendant une session de dépannage visuel d'un agent IA pour la personne, sa
+        // console ne fait que lire (sauf arrêter, refuser, annuler). Avant la capacité : la
+        // réponse ne dépend pas du rôle.
+        crate::ai_desktop::refuse_console_write(parts, state, &ctx)?;
         Self::checked(ctx, state).await
     }
 }

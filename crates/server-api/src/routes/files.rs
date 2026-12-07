@@ -127,16 +127,46 @@ pub(crate) async fn list_files(
         check_path(&machine, path)?;
     }
     let path = query.path.clone();
-    let result = ask(&state, &machine, FilesRequest::List { path: query.path }).await;
     // Le parcours d'un poste en contexte SYSTEM est tracé (#29), qu'il aboutisse ou non.
-    let entries = match &result {
-        Ok(FilesResponse::Listing(listing)) => Some(listing.entries.len()),
-        _ => None,
-    };
-    let mut event = files_event("file.list", &machine, path.as_deref(), &result);
-    event.details["entries"] = json!(entries);
-    state.db().record_audit(&ctx.scope, event).await?;
-    Ok(Json(result?.into()))
+    let request = FilesRequest::List { path: query.path };
+    let result = ask_audited(&state, &ctx, &machine, "file.list", path, request).await?;
+    Ok(Json(result.into()))
+}
+
+/// Envoie l'ordre à l'agent, attend sa réponse et écrit l'entrée d'audit de l'opération et de son
+/// issue, **dans une tâche détachée** (#7). Si le client ferme la connexion pendant l'attente, hyper
+/// abandonne le gestionnaire HTTP, pas cette tâche : l'ordre parti a toujours son entrée d'audit.
+/// L'échec de l'audit fait échouer la requête (pas d'action sans trace ; l'action est faite).
+async fn ask_audited(
+    state: &ApiState,
+    ctx: &Ctx,
+    machine: &Machine,
+    action: &'static str,
+    path: Option<String>,
+    request: FilesRequest,
+) -> Result<FilesResponse, ApiError> {
+    let state = state.clone();
+    let scope = ctx.scope.clone();
+    let machine = machine.clone();
+    let exchange = tokio::spawn(async move {
+        // Audité aussi quand l'échange échoue : l'ordre a pu partir et être exécuté sans que la
+        // réponse revienne (délai dépassé, connexion perdue).
+        let result = ask(&state, &machine, request).await;
+        let mut event = files_event(action, &machine, path.as_deref(), &result);
+        if action == "file.list" {
+            let entries = match &result {
+                Ok(FilesResponse::Listing(listing)) => Some(listing.entries.len()),
+                _ => None,
+            };
+            event.details["entries"] = json!(entries);
+        }
+        state.db().record_audit(&scope, event).await?;
+        result
+    });
+    exchange.await.map_err(|error| {
+        tracing::error!(%error, action, "échange de fichiers interrompu");
+        ApiError::internal()
+    })?
 }
 
 /// Entrée d'audit d'une opération de fichiers et de son issue : refus de l'agent (`error`), ou
@@ -175,13 +205,8 @@ async fn modify(
     request: FilesRequest,
 ) -> Result<FilesResultDto, ApiError> {
     check_path(machine, &path)?;
-    // Audité aussi quand l'échange échoue (#7) : l'ordre a pu partir et être exécuté sans que la
-    // réponse revienne (délai dépassé, connexion perdue).
-    let result = ask(state, machine, request).await;
-    let event = files_event(action, machine, Some(&path), &result);
-    // Pas d'action sans trace : l'échec de l'audit fait échouer la requête (l'action est faite).
-    state.db().record_audit(&ctx.scope, event).await?;
-    Ok(result?.into())
+    let result = ask_audited(state, ctx, machine, action, Some(path), request).await?;
+    Ok(result.into())
 }
 
 /// Crée un répertoire sur le poste (son parent doit exister).

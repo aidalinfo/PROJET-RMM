@@ -238,6 +238,18 @@ impl AgentHub for FakeHub {
                         updates: self.updates.lock().expect("verrou").clone(),
                     })
                 }
+                // L'agent agit, mais sa réponse tarde (le client peut abandonner entre-temps).
+                ServerMessage::FilesRequest {
+                    request_id,
+                    request,
+                    ..
+                } if slow_files_request(&request) => {
+                    tokio::time::sleep(SLOW_FILES_REPLY).await;
+                    Ok(AgentMessage::FilesResponse {
+                        request_id,
+                        response: fake_files_response(request),
+                    })
+                }
                 // L'agent agit peut-être, mais sa réponse n'arrive pas dans le délai.
                 ServerMessage::FilesRequest { request, .. } if mute_files_request(&request) => {
                     Err(DispatchError::Timeout)
@@ -263,6 +275,19 @@ impl AgentHub for FakeHub {
         self.disconnected.lock().expect("verrou").push(*agent);
         self.is_online(agent)
     }
+}
+
+/// Délai de réponse de l'agent simulé pour une opération sous `C:\\Lent`.
+pub const SLOW_FILES_REPLY: Duration = Duration::from_millis(1_500);
+
+/// Création ou suppression sous `C:\\Lent` : l'agent simulé répond après [`SLOW_FILES_REPLY`].
+fn slow_files_request(request: &rmm_protocol::files::FilesRequest) -> bool {
+    use rmm_protocol::files::FilesRequest;
+    matches!(
+        request,
+        FilesRequest::CreateDirectory { path } | FilesRequest::Delete { path }
+            if path.starts_with(r"C:\Lent")
+    )
 }
 
 /// Création ou suppression sous `C:\\Muet` : l'agent simulé ne répond pas dans le délai.

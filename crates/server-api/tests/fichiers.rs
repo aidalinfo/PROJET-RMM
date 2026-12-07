@@ -8,6 +8,8 @@
 
 mod common;
 
+use std::time::Duration;
+
 use axum::http::StatusCode;
 use common::*;
 use rmm_protocol::files::{FilesRequest, TransferDirection};
@@ -147,6 +149,73 @@ async fn parcours_et_modifications_sans_reponse_sont_audites() {
         let e = entry(action);
         assert_eq!(e.outcome, Outcome::Failure, "{action}");
         assert_eq!(e.details["reason"], "agent_timeout", "{action}");
+    }
+}
+
+/// Issue #7, contre-revue : le client ferme la connexion pendant que le serveur attend l'agent.
+/// Le gestionnaire HTTP est alors abandonné, mais l'ordre est parti et l'agent supprime le fichier :
+/// l'entrée `file.delete` (puis `file.mkdir`) doit être écrite quand même. Avant le correctif,
+/// l'audit suivait l'attente dans le gestionnaire et disparaissait avec lui.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_modification_abandonnee_par_le_client_reste_auditee() {
+    let app = app().await;
+    let fleet = fleet(&app, "PC-LENT").await;
+    let token = app.token(&fleet.org, &random_user(), "technician");
+    let base = format!("/machines/{}/files", fleet.machine.id);
+
+    for (action, uri, path) in [
+        ("file.delete", format!("{base}/delete"), r"C:\Lent\x.txt"),
+        (
+            "file.mkdir",
+            format!("{base}/directories"),
+            r"C:\Lent\Nouveau",
+        ),
+    ] {
+        let sent_before = app.hub.sent_to(&fleet.agent()).len();
+        let mut call = Box::pin(app.post(&uri, &token, json!({ "path": path })));
+        // Le client attend que l'ordre soit parti vers l'agent, puis ferme la connexion (la requête
+        // est abandonnée avant la réponse de l'agent).
+        let deadline = tokio::time::Instant::now() + SLOW_FILES_REPLY;
+        loop {
+            tokio::select! {
+                response = &mut call => panic!("{action} : réponse avant l'abandon ({})", response.text()),
+                () = tokio::time::sleep(Duration::from_millis(10)) => {}
+            }
+            if app.hub.sent_to(&fleet.agent()).len() > sent_before {
+                break;
+            }
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "{action} : ordre jamais parti"
+            );
+        }
+        // Abandon de la requête : le futur du gestionnaire est détruit, comme quand hyper perd le
+        // client.
+        drop(call);
+
+        // L'agent répond plus tard ; l'entrée d'audit arrive quand même.
+        let found = async {
+            loop {
+                let entries = app
+                    .db
+                    .list_audit(&fleet.scope, rmm_server_core::PageRequest::first(200))
+                    .await
+                    .expect("audit")
+                    .items;
+                if let Some(entry) = entries
+                    .into_iter()
+                    .find(|e| e.action == action && e.details["path"] == path)
+                {
+                    return entry;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        };
+        let entry = tokio::time::timeout(SLOW_FILES_REPLY * 4, found)
+            .await
+            .unwrap_or_else(|_| panic!("{action} : aucune entrée d'audit après l'abandon"));
+        assert_eq!(entry.outcome, Outcome::Success, "{action}");
     }
 }
 

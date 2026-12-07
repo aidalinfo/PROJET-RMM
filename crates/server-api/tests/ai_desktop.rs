@@ -15,7 +15,7 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use axum::http::StatusCode;
+use axum::http::{Method, StatusCode};
 use bytes::Bytes;
 use common::*;
 use futures_util::{Sink, Stream};
@@ -659,6 +659,93 @@ async fn tant_qu_un_agent_ia_tient_un_poste_la_console_de_la_personne_n_agit_pas
     app.post(&format!("/ai-actions/{request}/approve"), &token, json!({}))
         .await
         .expect(StatusCode::OK);
+}
+
+/// Issue #49, contre-revue : la garde est par défaut. Pendant la session, la console de la personne
+/// ne fait que lire ; toute autre route du contrat est refusée, sauf arrêter, refuser, annuler (et
+/// les deux routes qui appliquent la garde elles-mêmes, couvertes par le test précédent). Variante
+/// relevée : réécrire le corps d'un script qu'une tâche planifiée relit à chaque passage.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn pendant_la_session_toute_ecriture_de_la_console_hors_liste_permise_est_refusee() {
+    let app = app().await;
+    let f = fleet(&app, "PC-SCRIPT").await;
+    enable_desktop(&app, &f.org).await;
+    let user = random_user();
+    let admin = app.instance_admin_token(&f.org, &user, "admin");
+    let created = app
+        .post(
+            "/scripts",
+            &admin,
+            json!({ "name": "Nuit", "shell": "powershell", "body": "Get-Date" }),
+        )
+        .await;
+    created.expect(StatusCode::CREATED);
+    let script = created.json()["id"].as_str().expect("script").to_owned();
+    let (id, _mcp, _agent, _session) = opened_session(&app, &f, &user).await;
+
+    let patch = app
+        .call(
+            Method::PATCH,
+            &format!("/scripts/{script}"),
+            &admin,
+            Some(json!({ "body": "Remove-Item C:\\Donnees -Recurse" })),
+        )
+        .await;
+    patch.expect(StatusCode::CONFLICT);
+    assert_eq!(patch.code(), "ai_session_open");
+    let read = app.get(&format!("/scripts/{script}"), &admin).await;
+    read.expect(StatusCode::OK);
+    assert_eq!(read.json()["body"], "Get-Date", "corps du script inchangé");
+
+    // Toute route du contrat autre qu'une lecture.
+    let permitted = [
+        ("POST", "/ai-actions/{id}/refuse"),
+        ("POST", "/ai-actions/{id}/stop"),
+        ("POST", "/executions/{id}/cancel"),
+        ("POST", "/deployments/{id}/cancel"),
+        ("POST", "/agent-update-campaigns/{id}/cancel"),
+        ("POST", "/ai-actions/{id}/approve"),
+        ("POST", "/machines/{id}/desktop-sessions"),
+        // Publique, sans jeton : pas une route de la console d'une personne.
+        ("POST", "/download-pages/{slug}/link"),
+    ];
+    let mut operations: Vec<_> = openapi_operations().into_iter().collect();
+    operations.sort();
+    let mut refused = 0;
+    for (method, path) in operations {
+        if method == "GET" || permitted.contains(&(method.as_str(), path.as_str())) {
+            continue;
+        }
+        let uri = path
+            .replace("{id}", &Uuid::new_v4().to_string())
+            .replace("{slug}", "inconnue");
+        let verb = Method::from_bytes(method.as_bytes()).expect("méthode");
+        let response = app.call(verb, &uri, &admin, Some(json!({}))).await;
+        assert_eq!(
+            response.status,
+            StatusCode::CONFLICT,
+            "{method} {path} : {}",
+            response.text()
+        );
+        assert_eq!(response.code(), "ai_session_open", "{method} {path}");
+        refused += 1;
+    }
+    assert!(refused >= 40, "{refused} routes éprouvées seulement");
+
+    // Lire reste permis ; arrêter la session aussi, puis la console agit de nouveau.
+    app.get("/scripts", &admin).await.expect(StatusCode::OK);
+    app.post(&format!("/ai-actions/{id}/stop"), &admin, json!({}))
+        .await
+        .expect(StatusCode::OK);
+    app.call(
+        Method::PATCH,
+        &format!("/scripts/{script}"),
+        &admin,
+        Some(json!({ "body": "Get-Date -Format o" })),
+    )
+    .await
+    .expect(StatusCode::OK);
 }
 
 /// Issue #91 : une entrée qui part vers le poste a toujours son entrée d'audit. Un texte que le
