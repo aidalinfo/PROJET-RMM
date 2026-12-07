@@ -42,6 +42,16 @@ rejoué, expiré, d'une autre session ou d'un autre rôle est refusé (fermeture
 - Un spectateur qui envoie `Close` termine la session pour tous (le processus est tué, enfants
   compris) ; un spectateur qui ferme simplement son WebSocket s'en va seul.
 - Une session sans agent après 30 s, ou sans aucun spectateur pendant 60 s, est fermée.
+- Durée maximale et inactivité (#99) : toute session est fermée à sa durée maximale
+  (`RMM_RELAY_MAX_SESSION_MINUTES`, 8 h par défaut, provisoire), et une session terminal ou bureau
+  sans aucune saisie d'un spectateur (frappe ; clavier, souris, texte, presse-papiers) depuis
+  `RMM_RELAY_IDLE_MINUTES` (1 h par défaut, provisoire) est fermée. Motifs :
+  `durée maximale de session atteinte`, `session inactive : aucune saisie dans le délai`.
+- Autorisation du technicien (#99) : la jambe d'un navigateur expire avec le jeton présenté à
+  l'ouverture (`exp` + 10 s). Le navigateur la renouvelle sur la jambe (voir « Usage côté
+  navigateur », étape 4) ; sans jeton neuf à l'échéance, ou sur un refus, la jambe est fermée
+  (`autorisation du technicien expirée`, `autorisation du technicien retirée`) et un
+  `relay.denied` (`phase: renewal`) est journalisé au nom du technicien.
 - Journal d'audit : `terminal.open` (qui, machine, shell, contexte, taille, IP), `terminal.join`
   (chaque spectateur, en échec fermé : journal indisponible, la jambe est refusée),
   `terminal.leave` (chaque départ, avec sa durée `duration_ms`), `relay.denied` (jeton refusé),
@@ -110,6 +120,20 @@ La réponse d'ouverture et chaque accès spectateur portent `recorded` (bandeau 
 
    Le flux d'un spectateur commence à son arrivée : envoyer un `resize` à l'ouverture fait
    redessiner l'invite.
+
+4. Renouveler l'autorisation de la jambe (#99, `src/authority.rs`) : avant l'expiration du jeton
+   Better Auth présenté à l'ouverture, envoyer en **texte** un jeton neuf :
+
+   ```js
+   ws.send(JSON.stringify({ type: 'renew', token: nouveauJwt }))
+   ```
+
+   Le relais le fait revérifier par l'API, comme une requête : signature et dates, même organisation
+   active et même utilisateur, liste d'IP de l'organisation, interrupteurs et capacité de la route
+   (`OpenTerminal`, `RemoteControl` ou `TransferFiles`). Accepté, il repousse l'échéance à son `exp`
+   + 10 s ; refusé, la jambe est fermée. La console vérifie son jeton toutes les 20 s et envoie
+   chaque jeton nouveau (`apps/console/app/utils/viewer-renewal.ts`). Toute autre trame texte après
+   le `RelayHello` est une erreur de protocole.
 
 ## Bureau distant (lot 4)
 

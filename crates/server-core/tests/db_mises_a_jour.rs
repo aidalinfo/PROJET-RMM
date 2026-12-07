@@ -480,6 +480,54 @@ async fn une_version_retiree_n_est_plus_servie_meme_avec_un_jeton_valable() {
     );
 }
 
+/// #18 : une machine désactivée pendant une campagne ne télécharge plus le binaire, même avec un
+/// jeton encore valable ; réactivée, elle reprend la mise à jour en vol.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_machine_desactivee_ne_telecharge_plus_le_binaire_de_l_agent() {
+    let db = database().await;
+    let org = random_org();
+    let scope = owner(&org);
+    let system = OrgScope::system_for(org.clone(), "test");
+    let group = group(&db, &scope, "Postes").await;
+    let machine = enrolled_machine(&db, &scope, &group, "PC-1")
+        .await
+        .machine
+        .id;
+    let version = unique_version("9.4.1-desactivee");
+    publish(&db, &scope, &version, [0xe5; 32]).await;
+    let campaign = db
+        .create_agent_update_campaign(&scope, campaign_for(&version, machine, None))
+        .await
+        .expect("campagne");
+    let now = OffsetDateTime::now_utc();
+    claim(&db, &system, &campaign, machine, [0x07; 32], now).await;
+    assert!(
+        db.release_grant(campaign.id, machine, &[0x07; 32], now)
+            .await
+            .is_ok()
+    );
+
+    db.set_machine_disabled(&scope, machine, true)
+        .await
+        .expect("désactivation");
+    assert_not_found(
+        db.release_grant(campaign.id, machine, &[0x07; 32], now)
+            .await,
+        "machine désactivée",
+    );
+
+    db.set_machine_disabled(&scope, machine, false)
+        .await
+        .expect("réactivation");
+    assert!(
+        db.release_grant(campaign.id, machine, &[0x07; 32], now)
+            .await
+            .is_ok(),
+        "réactivée, la mise à jour en vol reprend"
+    );
+}
+
 /// Publie un fichier d'un type donné (ADR 0015 : paquets Linux à côté du binaire nu).
 async fn publish_kind(
     db: &Database,

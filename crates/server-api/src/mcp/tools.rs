@@ -769,6 +769,7 @@ async fn member_ctx(
         email: claims.email.clone(),
         client_ip: caller.ip,
         auth_time: None,
+        token_expires_at: None,
     })
 }
 

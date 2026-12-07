@@ -1716,7 +1716,8 @@ impl Database {
 
     /// Fichier à servir pour `(campagne, machine, jeton)` : le jeton (haché) doit être celui de la
     /// cible, encore valable, la mise à jour en vol et la version **non retirée** (un retrait
-    /// d'urgence coupe aussi les téléchargements déjà autorisés).
+    /// d'urgence coupe aussi les téléchargements déjà autorisés). La machine doit être active : une
+    /// machine désactivée ou retirée ne télécharge plus, même avec un jeton encore valable (#18).
     pub async fn release_grant(
         &self,
         campaign: UpdateCampaignId,
@@ -1728,8 +1729,8 @@ impl Database {
             "SELECT t.organization_id, r.sha256, r.size_bytes, r.file_name \
              FROM rmm.agent_update_targets t \
              JOIN rmm.agent_releases r ON r.id = t.release_id \
-             JOIN rmm.machines m ON m.organization_id = t.organization_id AND m.id = t.machine_id \
-               AND m.deleted_at IS NULL \
+             JOIN rmm.machines m ON m.organization_id = t.organization_id \
+               AND m.id = t.machine_id AND m.disabled_at IS NULL AND m.deleted_at IS NULL \
              WHERE t.download_token_hash = $3 AND t.campaign_id = $1 AND t.machine_id = $2 \
              AND t.status IN ('sent', 'downloading', 'verified', 'awaiting_user') \
              AND t.download_token_expires_at > $4 AND r.retired_at IS NULL \

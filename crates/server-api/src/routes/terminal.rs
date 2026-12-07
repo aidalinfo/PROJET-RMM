@@ -25,11 +25,12 @@ use rmm_server_core::MachineId;
 use rmm_server_relay::{Incoming, Outgoing, RelayError, VIEWER_SUBPROTOCOL, ViewerGrant};
 use uuid::Uuid;
 
-use crate::auth::{ApiJson, ApiPath, Need, need};
+use crate::auth::{ApiJson, ApiPath, Need, Requirement, need};
 use crate::dto::{NewTerminalSessionDto, TerminalSessionDto, ViewerAccessDto};
 use crate::error::{ApiError, ErrorBody};
 use crate::routes::machines::require_enabled;
 use crate::state::ApiState;
+use crate::viewer_lease::ApiViewerAuthority;
 
 type State = axum::extract::State<ApiState>;
 
@@ -193,23 +194,29 @@ pub(crate) async fn add_terminal_viewer(
     )
 )]
 pub(crate) async fn terminal_viewer(
-    Need(ctx, _): Need<need::OpenTerminal>,
+    need: Need<need::OpenTerminal>,
     state: State,
     ApiPath(id): ApiPath<Uuid>,
     upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> Result<Response, ApiError> {
     let session_id = SessionId(id);
-    require_session(&state, &ctx.scope, session_id, ChannelKind::Terminal)?;
-    serve_viewer(&state, ctx.scope, session_id, upgrade)
+    require_session(&state, &need.0.scope, session_id, ChannelKind::Terminal)?;
+    serve_viewer(&state, need, session_id, upgrade)
 }
 
-/// Ouvre la jambe spectateur d'une session déjà vérifiée (organisation, nature, capacité).
-pub(crate) fn serve_viewer(
+/// Ouvre la jambe spectateur d'une session déjà vérifiée (organisation, nature, capacité `R`).
+///
+/// La jambe porte une autorisation qui expire avec le jeton présenté ; le navigateur la renouvelle
+/// sur la jambe, et chaque jeton neuf repasse la chaîne de l'API avec la capacité `R`
+/// ([`crate::viewer_lease`], #99).
+pub(crate) fn serve_viewer<R: Requirement>(
     state: &ApiState,
-    scope: rmm_server_core::OrgScope,
+    Need(ctx, _): Need<R>,
     session_id: SessionId,
     upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> Result<Response, ApiError> {
+    let lease = ApiViewerAuthority::lease(state, &ctx, R::CAPABILITY);
+    let scope = ctx.scope;
     let relay = state.relay().clone();
     let upgrade = upgrade.map_err(|_| {
         ApiError::new(
@@ -224,7 +231,7 @@ pub(crate) fn serve_viewer(
         .max_frame_size(rmm_protocol::MAX_WEBSOCKET_MESSAGE_BYTES)
         .on_upgrade(move |socket| async move {
             relay
-                .serve_viewer_leg(scope, session_id, Box::pin(adapt(socket)))
+                .serve_authorized_viewer_leg(scope, session_id, Box::pin(adapt(socket)), lease)
                 .await;
         }))
 }

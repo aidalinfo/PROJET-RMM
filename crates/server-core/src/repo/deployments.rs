@@ -2153,7 +2153,8 @@ impl Database {
 
     /// Système (plan agent) : ce qu'autorise un jeton de téléchargement présenté pour la machine
     /// `machine` du déploiement `id`. Refusé ([`Error::NotFound`]) si le jeton est inconnu, expiré,
-    /// lié à une autre machine ou à un autre déploiement, ou si l'installation n'est plus en cours.
+    /// lié à une autre machine ou à un autre déploiement, si l'installation n'est plus en cours, ou si
+    /// la machine est désactivée, retirée ou n'est plus dans l'organisation de la cible (#18).
     pub async fn artifact_grant(
         &self,
         id: DeploymentId,
@@ -2168,8 +2169,8 @@ impl Database {
                AND d.id = t.deployment_id \
              JOIN rmm.package_versions v ON v.organization_id = d.organization_id \
                AND v.id = d.package_version_id \
-             JOIN rmm.machines m ON m.organization_id = t.organization_id AND m.id = t.machine_id \
-               AND m.deleted_at IS NULL \
+             JOIN rmm.machines m ON m.organization_id = t.organization_id \
+               AND m.id = t.machine_id AND m.disabled_at IS NULL AND m.deleted_at IS NULL \
              WHERE t.download_token_hash = $3 AND t.deployment_id = $1 AND t.machine_id = $2 \
              AND t.status = 'running' AND t.download_token_expires_at > $4 \
              AND v.sha256 IS NOT NULL AND v.sha256 = d.package_sha256",

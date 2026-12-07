@@ -8,6 +8,13 @@ pub const AGENT_LEG_PATH: &str = "/relay";
 /// Sous-protocole WebSocket de la jambe spectateur (navigateur).
 pub const VIEWER_SUBPROTOCOL: &str = "rmm.relay.v1";
 
+/// Durée maximale d'une session par défaut (#99), provisoire.
+pub const DEFAULT_MAX_SESSION_DURATION: Duration = Duration::from_secs(8 * 3600);
+/// Délai d'inactivité d'une session par défaut (#99), provisoire.
+pub const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(3600);
+/// Borne haute de la durée maximale d'une session.
+pub const MAX_SESSION_DURATION_LIMIT: Duration = Duration::from_secs(7 * 24 * 3600);
+
 /// Réglage invalide.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{name} invalide : {reason}")]
@@ -32,6 +39,14 @@ pub struct RelayConfig {
     pub agent_attach_timeout: Duration,
     /// Une session sans aucun spectateur depuis ce délai est fermée.
     pub viewer_grace: Duration,
+    /// Durée de vie maximale d'une session (terminal, bureau, fichiers), quoi qu'il s'y passe
+    /// (#99). Défaut provisoire : 8 h, à valider par le commanditaire.
+    pub max_session_duration: Duration,
+    /// Une session terminal ou bureau sans aucune saisie d'un spectateur depuis ce délai est fermée
+    /// (#99). Saisie : frappe au terminal ; clavier, souris, texte ou presse-papiers au bureau. Les
+    /// transferts de fichiers n'y sont pas soumis. Défaut provisoire : 1 h, à valider par le
+    /// commanditaire.
+    pub idle_timeout: Duration,
     /// Sessions ouvertes en même temps, toutes organisations confondues.
     pub max_sessions: usize,
     /// Sessions ouvertes en même temps par une même organisation (toutes natures confondues) : une
@@ -103,6 +118,8 @@ impl Default for RelayConfig {
             hello_timeout: Duration::from_secs(10),
             agent_attach_timeout: Duration::from_secs(30),
             viewer_grace: Duration::from_secs(60),
+            max_session_duration: DEFAULT_MAX_SESSION_DURATION,
+            idle_timeout: DEFAULT_IDLE_TIMEOUT,
             max_sessions: 256,
             max_sessions_per_org: 32,
             max_viewers: 8,
@@ -139,6 +156,20 @@ impl RelayConfig {
                     reason: "de 1 ms à 1 h",
                 });
             }
+        }
+        if self.max_session_duration.is_zero()
+            || self.max_session_duration > MAX_SESSION_DURATION_LIMIT
+        {
+            return Err(ConfigError {
+                name: "max_session_duration",
+                reason: "de 1 ms à 7 jours",
+            });
+        }
+        if self.idle_timeout.is_zero() || self.idle_timeout > self.max_session_duration {
+            return Err(ConfigError {
+                name: "idle_timeout",
+                reason: "de 1 ms à max_session_duration",
+            });
         }
         let counts = [
             ("max_sessions", self.max_sessions),
@@ -234,6 +265,23 @@ mod tests {
             },
             RelayConfig {
                 max_viewers: 0,
+                ..base.clone()
+            },
+            RelayConfig {
+                max_session_duration: Duration::ZERO,
+                ..base.clone()
+            },
+            RelayConfig {
+                max_session_duration: MAX_SESSION_DURATION_LIMIT + Duration::from_secs(1),
+                ..base.clone()
+            },
+            RelayConfig {
+                idle_timeout: Duration::ZERO,
+                ..base.clone()
+            },
+            RelayConfig {
+                max_session_duration: Duration::from_secs(60),
+                idle_timeout: Duration::from_secs(61),
                 ..base.clone()
             },
             RelayConfig {

@@ -213,6 +213,12 @@ describe('motifs et erreurs', () => {
     expect(reasonFromCloseFrame('aucun spectateur')).toBe('idle')
     expect(reasonFromCloseFrame('erreur de l\'agent : échec')).toBe('agentError')
     expect(reasonFromCloseFrame('arrêt du serveur')).toBe('serverClosed')
+    // Autorisation revérifiée pendant la session, durée maximale, inactivité (#99,
+    // crates/server-relay/src/authority.rs et lib.rs).
+    expect(reasonFromCloseFrame('autorisation du technicien expirée')).toBe('authExpired')
+    expect(reasonFromCloseFrame('autorisation du technicien retirée')).toBe('authRevoked')
+    expect(reasonFromCloseFrame('durée maximale de session atteinte')).toBe('maxDuration')
+    expect(reasonFromCloseFrame('session inactive : aucune saisie dans le délai')).toBe('inactive')
   })
 
   it('cause d’un refus display_unavailable : reconnue sous plusieurs formes, repli si inconnue, absente sinon', () => {

@@ -384,14 +384,14 @@ pub(crate) async fn open_file_transfer(
     )
 )]
 pub(crate) async fn file_transfer_viewer(
-    Need(ctx, _): Need<need::TransferFiles>,
+    need: Need<need::TransferFiles>,
     state: State,
     ApiPath(id): ApiPath<Uuid>,
     upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> Result<Response, ApiError> {
     let session_id = SessionId(id);
-    require_session(&state, &ctx.scope, session_id, ChannelKind::Files)?;
-    serve_viewer(&state, ctx.scope, session_id, upgrade)
+    require_session(&state, &need.0.scope, session_id, ChannelKind::Files)?;
+    serve_viewer(&state, need, session_id, upgrade)
 }
 
 #[cfg(test)]

@@ -47,6 +47,9 @@ pub struct Ctx {
     /// Connexion de la session de la console, secondes Unix (revendication `auth_time`). Toujours
     /// absente pour un appel du serveur MCP : un jeton MCP ne peut pas valider une action.
     pub auth_time: Option<i64>,
+    /// Expiration du jeton présenté, secondes Unix (`exp`) : échéance de l'autorisation d'une
+    /// jambe spectateur du relais (#99). Absente pour un appel du serveur MCP.
+    pub token_expires_at: Option<i64>,
 }
 
 impl Ctx {
@@ -331,7 +334,18 @@ async fn authenticate(parts: &Parts, state: &ApiState) -> Result<Ctx, ApiError> 
 
     // 2. Jeton.
     let token = bearer_token(parts).ok_or_else(ApiError::unauthenticated)?;
-    let claims = state.verifier().verify(&token).await.map_err(|error| {
+    authenticate_token(state, &token, ip).await
+}
+
+/// Étapes 2 à 5 de la chaîne pour un jeton déjà extrait et l'IP du client : vérification du jeton,
+/// organisation active, portée, liste d'IP, interrupteurs. Sert aussi à revérifier le technicien
+/// d'une jambe spectateur du relais avec le jeton neuf qu'il présente (#99).
+pub(crate) async fn authenticate_token(
+    state: &ApiState,
+    token: &str,
+    ip: IpAddr,
+) -> Result<Ctx, ApiError> {
+    let claims = state.verifier().verify(token).await.map_err(|error| {
         tracing::debug!(reason = error.kind(), "jeton refusé");
         ApiError::unauthenticated()
     })?;
@@ -371,6 +385,7 @@ async fn authenticate(parts: &Parts, state: &ApiState) -> Result<Ctx, ApiError> 
         email: claims.email,
         client_ip: ip,
         auth_time: claims.auth_time,
+        token_expires_at: Some(claims.expires_at),
     })
 }
 

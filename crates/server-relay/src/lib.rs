@@ -50,6 +50,7 @@
 #![cfg_attr(test, allow(clippy::expect_used))]
 
 pub mod ai_viewer;
+pub mod authority;
 mod config;
 mod files;
 mod leg;
@@ -86,7 +87,11 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 pub use ai_viewer::{AiViewer, AiViewerError, Screens};
-pub use config::{AGENT_LEG_PATH, ConfigError, RecordingLimits, RelayConfig, VIEWER_SUBPROTOCOL};
+pub use authority::{RenewalDenied, ViewerAuthority, ViewerLease};
+pub use config::{
+    AGENT_LEG_PATH, ConfigError, DEFAULT_IDLE_TIMEOUT, DEFAULT_MAX_SESSION_DURATION,
+    MAX_SESSION_DURATION_LIMIT, RecordingLimits, RelayConfig, VIEWER_SUBPROTOCOL,
+};
 pub use files::TransferSpec;
 pub use leg::{Incoming, Outgoing, close_code};
 pub use recording::RecordingStore;
@@ -99,6 +104,8 @@ use crate::numbering::{SessionSeq, ViewerSeq};
 use crate::recording::{Recorder, RecordingContext, Source};
 use crate::token::Grant;
 
+/// Étiquette d'une trame de données (premier octet d'une [`RelayFrame`] encodée).
+const DATA_TAG: u8 = 0;
 /// Étiquette d'une trame de contrôle (premier octet d'une [`RelayFrame`] encodée).
 const CONTROL_TAG: u8 = 1;
 /// Trames en attente vers l'agent (entrées fusionnées des spectateurs).
@@ -272,6 +279,8 @@ struct SessionState {
     viewers: usize,
     viewers_total: u32,
     no_viewer_since: Option<Instant>,
+    /// Dernière saisie d'un spectateur (ou ouverture) : délai d'inactivité (#99).
+    last_input: Instant,
     close_reason: Option<String>,
     /// Transfert dont la jambe agent s'est terminée **avant l'arrivée du spectateur** : motif de
     /// fin, appliqué quand le spectateur a reçu ce que l'agent lui a laissé (voir
@@ -381,6 +390,12 @@ impl Session {
         state.viewer_grants.retain(|grant| !grant.expired(now));
         if !state.agent_attached && now - self.started >= config.agent_attach_timeout {
             return Some("l'agent n'a pas rejoint la session dans le délai");
+        }
+        if now - self.started >= config.max_session_duration {
+            return Some(MAX_DURATION_REASON);
+        }
+        if self.transfer.is_none() && now - state.last_input >= config.idle_timeout {
+            return Some(IDLE_REASON);
         }
         match state.no_viewer_since {
             Some(since) if state.viewers == 0 && now - since >= config.viewer_grace => {
@@ -643,6 +658,7 @@ impl Relay {
                 viewers: 0,
                 viewers_total: 0,
                 no_viewer_since: Some(now),
+                last_input: now,
                 close_reason: None,
                 agent_ended: None,
             }),
@@ -1232,11 +1248,43 @@ impl Relay {
     ///
     /// La première trame doit être un `RelayHello` de rôle `viewer` pour la session `session_id`,
     /// avec un jeton spectateur valable de cette session.
-    pub async fn serve_viewer_leg<S, E>(
+    ///
+    /// Sans autorisation à échéance : réservé au spectateur interne ([`ai_viewer`]), dont l'accès
+    /// est gouverné par le serveur MCP. La jambe d'un navigateur passe par
+    /// [`Relay::serve_authorized_viewer_leg`].
+    pub async fn serve_viewer_leg<S, E>(&self, scope: OrgScope, session_id: SessionId, socket: S)
+    where
+        S: Stream<Item = Result<Incoming, E>> + Sink<Outgoing> + Unpin + Send,
+        E: Display,
+        <S as Sink<Outgoing>>::Error: Display,
+    {
+        self.run_viewer_leg(scope, session_id, socket, None).await;
+    }
+
+    /// Jambe spectateur d'un navigateur : comme [`Relay::serve_viewer_leg`], avec une autorisation
+    /// à échéance que le navigateur renouvelle sur la jambe ([`authority`], #99). Sans jeton neuf
+    /// valable à l'échéance, ou sur un refus, la jambe est fermée.
+    pub async fn serve_authorized_viewer_leg<S, E>(
+        &self,
+        scope: OrgScope,
+        session_id: SessionId,
+        socket: S,
+        lease: ViewerLease,
+    ) where
+        S: Stream<Item = Result<Incoming, E>> + Sink<Outgoing> + Unpin + Send,
+        E: Display,
+        <S as Sink<Outgoing>>::Error: Display,
+    {
+        self.run_viewer_leg(scope, session_id, socket, Some(lease))
+            .await;
+    }
+
+    async fn run_viewer_leg<S, E>(
         &self,
         scope: OrgScope,
         session_id: SessionId,
         mut socket: S,
+        lease: Option<ViewerLease>,
     ) where
         S: Stream<Item = Result<Incoming, E>> + Sink<Outgoing> + Unpin + Send,
         E: Display,
@@ -1323,8 +1371,16 @@ impl Relay {
         let viewer_user: Arc<str> = Arc::from(scope.actor().id());
         // Bureau : numéros de ce spectateur (voir `numbering`).
         let mut numbers = desktop.then(ViewerSeq::default);
+        // Échéance de l'autorisation du technicien (#99), repoussée par chaque jeton neuf accepté.
+        let mut authorized_until = lease.as_ref().map(|lease| lease.valid_until);
         loop {
             tokio::select! {
+                () = authority::expiry(authorized_until) => {
+                    tracing::warn!(session_id = %session.id, "autorisation du spectateur expirée : jambe fermée");
+                    self.audit_renewal(&scope, &session, "authorization_expired").await;
+                    leg::end(&mut socket, close_code::POLICY, authority::AUTHORIZATION_EXPIRED_REASON).await;
+                    break;
+                }
                 () = session.closed.cancelled() => {
                     // Ce qui était déjà diffusé (fin du processus…) passe avant la fin.
                     while let Some(frame) = stream.try_recv() {
@@ -1386,6 +1442,9 @@ impl Relay {
                                 tracing::debug!(session_id = %session.id, "entrée écartée : session en vue seule");
                             }
                             Ok(Verdict::Forward) => {
+                                if is_input(session.kind, &bytes) {
+                                    lock(&session.state).last_input = Instant::now();
+                                }
                                 metrics::RELAY_BYTES.add(
                                     &[kind_name(session.kind), "viewers_to_agent"],
                                     bytes.len() as u64,
@@ -1411,10 +1470,28 @@ impl Relay {
                         }
                     }
                     Some(Ok(Incoming::Other)) => {}
-                    Some(Ok(Incoming::Text(_))) => {
-                        let refusal = Refusal::protocol("trame texte inattendue");
-                        leg::end(&mut socket, refusal.code, refusal.reason).await;
-                        break;
+                    Some(Ok(Incoming::Text(text))) => {
+                        // Seule trame texte admise après le `RelayHello` : le renouvellement de
+                        // l'autorisation d'une jambe de navigateur (#99).
+                        frames_limit.acquire(1).await;
+                        bytes_limit.acquire(text.len() as u64).await;
+                        let token = lease.as_ref().zip(authority::renewal_token(&text));
+                        let Some((lease, token)) = token else {
+                            let refusal = Refusal::protocol("trame texte inattendue");
+                            leg::end(&mut socket, refusal.code, refusal.reason).await;
+                            break;
+                        };
+                        match lease.authority.renew(&token).await {
+                            Ok(until) => {
+                                authorized_until = authorized_until.max(Some(until));
+                            }
+                            Err(denied) => {
+                                tracing::warn!(session_id = %session.id, reason = denied.0, "renouvellement du spectateur refusé : jambe fermée");
+                                self.audit_renewal(&scope, &session, denied.0).await;
+                                leg::end(&mut socket, close_code::POLICY, authority::AUTHORIZATION_REVOKED_REASON).await;
+                                break;
+                            }
+                        }
                     }
                     Some(Ok(Incoming::Close)) | None | Some(Err(_)) => break,
                 },
@@ -1426,6 +1503,22 @@ impl Relay {
             // interrompu (il garde son fichier temporaire pour une reprise).
             session.close("spectateur parti");
         }
+    }
+
+    /// Fin d'une jambe spectateur dont l'autorisation a expiré ou dont le renouvellement est refusé
+    /// (#99) : journalisée au nom du technicien, au mieux (la jambe est fermée de toute façon).
+    async fn audit_renewal(&self, scope: &OrgScope, session: &Session, reason: &'static str) {
+        let event = AuditEvent::new("relay.denied")
+            .target("relay_session", session.id)
+            .outcome(Outcome::Denied)
+            .details(json!({
+                "role": "viewer",
+                "phase": "renewal",
+                "reason": reason,
+                "machine_id": session.machine,
+            }));
+        self.audit_logged(scope, event).await;
+        metrics::RELAY_LEGS_REFUSED.inc(&["viewer"]);
     }
 
     /// Départ d'un spectateur : compté, puis journalisé à son nom avec la durée de sa présence
@@ -1444,6 +1537,12 @@ impl Relay {
         tracing::info!(session_id = %session.id, duration_ms, "spectateur parti");
     }
 }
+
+/// Motif de fermeture d'une session qui a atteint sa durée maximale (#99).
+pub const MAX_DURATION_REASON: &str = "durée maximale de session atteinte";
+/// Motif de fermeture d'une session terminal ou bureau sans saisie depuis le délai d'inactivité
+/// (#99).
+pub const IDLE_REASON: &str = "session inactive : aucune saisie dans le délai";
 
 /// Motif de fermeture d'une session terminal dont les saisies enregistrées ont atteint leur plafond.
 const INPUT_LIMIT_REASON: &str = "plafond des saisies enregistrées atteint";
@@ -1524,6 +1623,17 @@ fn acts_on_machine(bytes: &[u8]) -> bool {
         | DesktopControl::Consent { .. }
         | DesktopControl::ControlPaused { .. }
         | DesktopControl::ControlAvailable { .. } => false,
+    }
+}
+
+/// Saisie d'un spectateur, pour le délai d'inactivité (#99) : données du terminal (frappes), ou
+/// entrée du bureau qui agit sur le poste ([`acts_on_machine`]). Un redimensionnement, un `ping` ou
+/// un changement de qualité ne gardent pas une session ouverte. Trame déjà admise.
+fn is_input(kind: ChannelKind, bytes: &[u8]) -> bool {
+    match kind {
+        ChannelKind::Terminal => bytes.first() == Some(&DATA_TAG),
+        ChannelKind::Desktop => acts_on_machine(bytes),
+        ChannelKind::Files => false,
     }
 }
 

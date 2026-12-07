@@ -154,6 +154,8 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
         RelayConfig {
             agent_leg_url: config.relay_public_url.clone(),
             max_sessions_per_org: config.relay_max_sessions_per_org,
+            max_session_duration: config.relay_max_session_duration,
+            idle_timeout: config.relay_idle_timeout,
             ..RelayConfig::default()
         },
     )?;

@@ -3158,3 +3158,228 @@ async fn le_bureau_distant_n_est_pas_enregistre() {
     assert!(!grant.recorded);
     assert!(lock(&fx.recordings.created).is_empty());
 }
+
+// ---------------------------------------------------------------- autorisation des spectateurs (#99)
+
+/// Revérification simulée : le jeton `accepted` prolonge l'autorisation de `extension`, tout autre
+/// jeton est refusé (membre retiré, rétrogradé, banni…). Les jetons présentés sont gardés.
+struct FakeAuthority {
+    accepted: &'static str,
+    extension: Duration,
+    seen: Mutex<Vec<String>>,
+}
+
+impl FakeAuthority {
+    fn new(accepted: &'static str, extension: Duration) -> Arc<Self> {
+        Arc::new(Self {
+            accepted,
+            extension,
+            seen: Mutex::new(Vec::new()),
+        })
+    }
+}
+
+impl ViewerAuthority for FakeAuthority {
+    fn renew<'a>(
+        &'a self,
+        token: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<Instant, RenewalDenied>> + Send + 'a>> {
+        lock(&self.seen).push(token.to_owned());
+        let result = if token == self.accepted {
+            Ok(Instant::now() + self.extension)
+        } else {
+            Err(RenewalDenied("member_removed"))
+        };
+        Box::pin(async move { result })
+    }
+}
+
+impl Fixture {
+    fn authorized_viewer_leg(
+        &self,
+        scope: &OrgScope,
+        session_id: SessionId,
+        lease: ViewerLease,
+    ) -> Peer {
+        let (socket, tx, rx) = socket();
+        let relay = self.relay.clone();
+        let scope = scope.clone();
+        let task = tokio::spawn(async move {
+            relay
+                .serve_authorized_viewer_leg(scope, session_id, socket, lease)
+                .await;
+        });
+        Peer { tx, rx, task }
+    }
+
+    /// Session ouverte, agent raccordé, spectateur de navigateur avec une autorisation de `valid_for`.
+    async fn connected_authorized(
+        &self,
+        authority: Arc<FakeAuthority>,
+        valid_for: Duration,
+    ) -> (SessionId, Peer, Peer) {
+        let grant = self.open().await;
+        let id = grant.session_id;
+        let order = self.hub.open_order(id);
+        let agent = self.agent_leg();
+        agent.hello(id, LegRole::Agent, &order.token);
+        let lease = ViewerLease {
+            valid_until: Instant::now() + valid_for,
+            authority,
+        };
+        let viewer = self.authorized_viewer_leg(&self.scope, id, lease);
+        viewer.hello(id, LegRole::Viewer, grant.token.expose());
+        self.wait(id, |s| s.agent_attached && s.viewers == 1).await;
+        (id, agent, viewer)
+    }
+}
+
+fn renewal(token: &str) -> String {
+    serde_json::json!({ "type": "renew", "token": token }).to_string()
+}
+
+/// Fin de jambe reçue par le navigateur : trame de fin du relais (motif), puis fermeture.
+async fn ended_with(viewer: &mut Peer, reason: &str) {
+    match viewer.frame().await {
+        RelayFrame::Close(got) => assert_eq!(got, reason),
+        other => panic!("trame de fin attendue, reçu {other:?}"),
+    }
+    let (code, got) = viewer.closed().await;
+    assert_eq!(code, close_code::POLICY);
+    assert_eq!(got, reason);
+}
+
+/// #99 : sans jeton neuf à l'échéance de son autorisation (technicien retiré, qui ne peut plus en
+/// obtenir), la jambe du navigateur est fermée et sa frappe n'atteint plus l'agent ; la fin est
+/// journalisée à son nom.
+#[tokio::test]
+async fn sans_jeton_neuf_a_l_echeance_la_jambe_du_navigateur_est_fermee() {
+    let fx = fixture();
+    let authority = FakeAuthority::new("jeton-neuf", Duration::from_secs(60));
+    let (id, mut agent, mut viewer) = fx
+        .connected_authorized(authority, Duration::from_millis(300))
+        .await;
+    viewer.send(RelayFrame::Data(b"whoami\r".to_vec()));
+    assert_eq!(data(agent.frame().await), b"whoami\r");
+
+    ended_with(&mut viewer, authority::AUTHORIZATION_EXPIRED_REASON).await;
+    viewer.ends().await;
+    let denied = fx.audited("relay.denied").await;
+    assert_eq!(denied.details["phase"], "renewal");
+    assert_eq!(denied.details["reason"], "authorization_expired");
+    // Plus aucun spectateur : la session se ferme après le délai de grâce, l'agent est prévenu.
+    fx.gone(id).await;
+    agent.ends().await;
+}
+
+/// #99 : un jeton neuf accepté repousse l'échéance ; la jambe reste ouverte au-delà de la première
+/// autorisation et relaie toujours.
+#[tokio::test]
+async fn un_jeton_neuf_accepte_prolonge_la_jambe() {
+    let fx = fixture();
+    let authority = FakeAuthority::new("jeton-neuf", Duration::from_secs(60));
+    let (_id, mut agent, mut viewer) = fx
+        .connected_authorized(authority.clone(), Duration::from_millis(400))
+        .await;
+    viewer.send_text(renewal("jeton-neuf"));
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    viewer.send(RelayFrame::Data(b"ls\r".to_vec()));
+    assert_eq!(data(agent.frame().await), b"ls\r");
+    agent.send(RelayFrame::Data(b"ok".to_vec()));
+    assert_eq!(data(viewer.frame().await), b"ok");
+    assert_eq!(*lock(&authority.seen), ["jeton-neuf"]);
+}
+
+/// #99 : un jeton neuf refusé (rôle relu : membre retiré, rétrogradé, banni) ferme la jambe aussitôt,
+/// sans attendre l'échéance.
+#[tokio::test]
+async fn un_jeton_neuf_refuse_ferme_la_jambe_aussitot() {
+    let fx = fixture();
+    let authority = FakeAuthority::new("jeton-neuf", Duration::from_secs(60));
+    let (_id, mut agent, mut viewer) = fx
+        .connected_authorized(authority, Duration::from_secs(60))
+        .await;
+    viewer.send_text(renewal("jeton-d-un-membre-retire"));
+    ended_with(&mut viewer, authority::AUTHORIZATION_REVOKED_REASON).await;
+    viewer.ends().await;
+    let denied = fx.audited("relay.denied").await;
+    assert_eq!(denied.details["reason"], "member_removed");
+    // Le jeton refusé ne part pas vers l'agent : le renouvellement reste au relais.
+    let next = tokio::time::timeout(Duration::from_millis(200), agent.rx.recv()).await;
+    assert!(
+        !matches!(next, Ok(Some(Outgoing::Binary(_)))),
+        "rien de plus vers l'agent"
+    );
+}
+
+/// Une trame texte qui n'est pas un renouvellement, ou un renouvellement sur une jambe sans
+/// autorisation à échéance, reste une erreur de protocole.
+#[tokio::test]
+async fn une_trame_texte_qui_n_est_pas_un_renouvellement_est_refusee() {
+    let fx = fixture();
+    let (_id, _agent, mut viewer) = fx.connected().await;
+    viewer.send_text(renewal("jeton"));
+    assert_eq!(viewer.closed().await.0, close_code::PROTOCOL);
+
+    let authority = FakeAuthority::new("jeton-neuf", Duration::from_secs(60));
+    let (_id, _agent, mut viewer) = fx
+        .connected_authorized(authority, Duration::from_secs(60))
+        .await;
+    viewer.send_text(r#"{"type":"sudo"}"#.to_owned());
+    assert_eq!(viewer.closed().await.0, close_code::PROTOCOL);
+}
+
+/// #99 : une session ne vit pas au-delà de sa durée maximale, même active.
+#[tokio::test]
+async fn une_session_est_fermee_a_sa_duree_maximale() {
+    let fx = fixture_with(RelayConfig {
+        max_session_duration: Duration::from_millis(600),
+        idle_timeout: Duration::from_millis(600),
+        ..config()
+    });
+    let (id, agent, mut viewer) = fx.connected().await;
+    for _ in 0..4 {
+        viewer.send(RelayFrame::Data(b"x".to_vec()));
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let reason = loop {
+        if let RelayFrame::Close(reason) = viewer.frame().await {
+            break reason;
+        }
+    };
+    assert_eq!(reason, MAX_DURATION_REASON);
+    fx.gone(id).await;
+    let close = fx.audited("terminal.close").await;
+    assert_eq!(close.details["reason"], MAX_DURATION_REASON);
+    agent.ends().await;
+    viewer.ends().await;
+}
+
+/// #99 : sans saisie depuis le délai d'inactivité, une session terminal est fermée ; une frappe le
+/// fait repartir, un redimensionnement non.
+#[tokio::test]
+async fn une_session_sans_saisie_est_fermee_au_delai_d_inactivite() {
+    let fx = fixture_with(RelayConfig {
+        idle_timeout: Duration::from_millis(800),
+        ..config()
+    });
+    let (id, mut agent, mut viewer) = fx.connected().await;
+    // Des frappes régulières gardent la session au-delà du délai.
+    for _ in 0..4 {
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        viewer.send(RelayFrame::Data(b"a".to_vec()));
+        assert_eq!(data(agent.frame().await), b"a");
+    }
+    assert!(fx.relay.status(fx.scope.org_id(), id).is_some());
+    // Seuls des redimensionnements : la session expire.
+    viewer.control(&TerminalControl::Resize { cols: 90, rows: 30 });
+    let reason = loop {
+        if let RelayFrame::Close(reason) = viewer.frame().await {
+            break reason;
+        }
+    };
+    assert_eq!(reason, IDLE_REASON);
+    fx.gone(id).await;
+    agent.ends().await;
+    viewer.ends().await;
+}

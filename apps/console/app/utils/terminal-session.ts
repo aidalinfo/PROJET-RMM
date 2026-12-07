@@ -11,6 +11,7 @@
 import type { Schemas } from '@rmm/api-client'
 
 import { clampDimension, decodeFrame, encodeClose, encodeData, encodeResize, type RelayFrame } from '~/utils/relay-frames'
+import { startRenewal, type LegRenewal } from '~/utils/viewer-renewal'
 
 export type ViewerAccess = Schemas['ViewerAccessDto']
 
@@ -66,6 +67,10 @@ export const END_REASONS = [
   'agentLost',
   'agentAbsent',
   'idle',
+  'authExpired',
+  'authRevoked',
+  'maxDuration',
+  'inactive',
   'slowViewer',
   'rejected',
   'tooLarge',
@@ -138,6 +143,11 @@ export function reasonFromCloseFrame(reason: string): EndReason {
   if (r.includes("n'a pas rejoint")) return 'agentAbsent'
   if (r.includes("connexion de l'agent")) return 'agentLost'
   if (r.includes('aucun spectateur')) return 'idle'
+  // Autorisation du technicien revérifiée pendant la session, durée maximale, inactivité (#99).
+  if (r.includes('autorisation du technicien expirée')) return 'authExpired'
+  if (r.includes('autorisation du technicien retirée')) return 'authRevoked'
+  if (r.includes('durée maximale de session')) return 'maxDuration'
+  if (r.includes('session inactive')) return 'inactive'
   // Fin du processus annoncée sans `exited` préalable (code de sortie inconnu).
   if (r.includes('fin côté agent') || r.includes('processus terminé')) return 'exited'
   return 'serverClosed'
@@ -174,6 +184,8 @@ export interface ConnectOptions {
   jwt: string
   /** Taille du terminal, renvoyée à l'ouverture pour faire redessiner l'invite. */
   size: { cols: number; rows: number }
+  /** Jeton à jour, renvoyé sur la jambe à chaque renouvellement (#99, utils/viewer-renewal.ts). */
+  getToken?: () => Promise<string>
   createSocket?: WebSocketFactory
   handlers: ViewerHandlers
 }
@@ -188,6 +200,7 @@ export class TerminalViewer {
   private exited = false
   private size: { cols: number; rows: number }
   private lastSent: string | null = null
+  private renewal: LegRenewal | null = null
 
   constructor(private readonly options: ConnectOptions) {
     const create = options.createSocket ?? browserWebSocket
@@ -235,6 +248,7 @@ export class TerminalViewer {
   leave(): void {
     if (this.state === 'ended') return
     this.state = 'ended'
+    this.renewal?.stop()
     this.socket.close(1000)
   }
 
@@ -250,6 +264,9 @@ export class TerminalViewer {
     if (this.state !== 'connecting') return
     this.socket.send(viewerHello(this.options.viewer))
     this.state = 'open'
+    if (this.options.getToken) {
+      this.renewal = startRenewal({ socket: this.socket, getToken: this.options.getToken, initialToken: this.options.jwt })
+    }
     this.sendSize(true)
     this.options.handlers.onOpen?.()
   }
@@ -296,6 +313,7 @@ export class TerminalViewer {
   private finish(reason: EndReason): void {
     if (this.state === 'ended') return
     this.state = 'ended'
+    this.renewal?.stop()
     this.options.handlers.onEnd({ reason, exitCode: this.exitCode, canRejoin: REJOINABLE.has(reason) })
   }
 }

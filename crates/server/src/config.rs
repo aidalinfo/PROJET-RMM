@@ -24,6 +24,8 @@
 //! | `RMM_MCP_ALLOWED_HOSTS` | hôte de `RMM_MCP_RESOURCE` | en-têtes `Host` admis sur `/mcp` (protection contre le rebinding DNS), séparés par des virgules |
 //! | `RMM_AGENT_PUBLIC_URL` | vide | URL du plan agent donnée à l'installation (ex. `wss://agents.exemple.fr`) |
 //! | `RMM_RELAY_PUBLIC_URL` | `/relay` | URL de la jambe agent du relais donnée aux agents. Par défaut le chemin `/relay`, que l'agent résout contre l'adresse de son canal de contrôle : la jambe agent passe par l'écouteur agents (`RMM_AGENT_LISTEN`), comme tout le plan agent. Une URL `wss://…` absolue ne sert que si le plan agent est publié sous un autre nom |
+//! | `RMM_RELAY_MAX_SESSION_MINUTES` | `480` | durée de vie maximale d'une session du relais (terminal, bureau, fichiers), en minutes (1 à 10080, 7 jours) : la session est fermée à cette échéance, quoi qu'il s'y passe (#99). Défaut provisoire |
+//! | `RMM_RELAY_IDLE_MINUTES` | `60` | une session terminal ou bureau sans aucune saisie d'un technicien depuis ce délai, en minutes, est fermée (1 à la durée maximale ; les transferts de fichiers n'y sont pas soumis, #99). Défaut provisoire |
 //! | `RMM_RELAY_MAX_SESSIONS_PER_ORG` | `32` | sessions du relais (terminal, bureau, fichiers) ouvertes en même temps par une organisation, au plus (1 à 256, plafond global du relais) : au-delà, `503 relay_busy` |
 //! | `RMM_PACKAGES_PUBLIC_URL` | vide | base des URL de téléchargement données aux agents. Vide : URL relative `/packages/…`, que l'agent résout contre l'adresse de son canal de contrôle (le dépôt est servi par l'écouteur agents). Une origine `https://…` ne sert que si le plan agent est publié sous un autre nom |
 //! | `RMM_PACKAGES_DIR` | `RMM_DATA_DIR/packages` | fichiers des paquets (hors base, adressés par SHA-256) |
@@ -71,6 +73,10 @@ pub struct AppConfig {
     pub relay_public_url: String,
     /// Sessions du relais ouvertes en même temps par une organisation, au plus.
     pub relay_max_sessions_per_org: usize,
+    /// Durée de vie maximale d'une session du relais (#99).
+    pub relay_max_session_duration: Duration,
+    /// Délai d'inactivité d'une session terminal ou bureau du relais (#99).
+    pub relay_idle_timeout: Duration,
     pub identity: IdentityFiles,
     pub gateway: GatewayConfig,
     /// Filtre des journaux (syntaxe `EnvFilter`).
@@ -341,6 +347,29 @@ impl AppConfig {
             name: "RMM_RELAY_MAX_SESSIONS_PER_ORG",
             reason: format!("de 1 à {} sessions", relay_defaults.max_sessions),
         })?;
+        let limit_minutes = rmm_server_relay::MAX_SESSION_DURATION_LIMIT.as_secs() / 60;
+        let max_session_minutes = number(
+            &lookup,
+            "RMM_RELAY_MAX_SESSION_MINUTES",
+            rmm_server_relay::DEFAULT_MAX_SESSION_DURATION.as_secs() / 60,
+        )?;
+        if !(1..=limit_minutes).contains(&max_session_minutes) {
+            return Err(AppConfigError::Invalid {
+                name: "RMM_RELAY_MAX_SESSION_MINUTES",
+                reason: format!("de 1 à {limit_minutes} minutes"),
+            });
+        }
+        let idle_minutes = number(
+            &lookup,
+            "RMM_RELAY_IDLE_MINUTES",
+            rmm_server_relay::DEFAULT_IDLE_TIMEOUT.as_secs() / 60,
+        )?;
+        if !(1..=max_session_minutes).contains(&idle_minutes) {
+            return Err(AppConfigError::Invalid {
+                name: "RMM_RELAY_IDLE_MINUTES",
+                reason: "de 1 minute à RMM_RELAY_MAX_SESSION_MINUTES".into(),
+            });
+        }
         let agent_listen = address(&lookup, "RMM_AGENT_LISTEN", "0.0.0.0:8443")?;
         let operator_listen = address(&lookup, "RMM_OPERATOR_LISTEN", "0.0.0.0:8080")?;
         let metrics_listen = match value(&lookup, "RMM_METRICS_LISTEN") {
@@ -363,6 +392,8 @@ impl AppConfig {
             metrics_listen,
             relay_public_url,
             relay_max_sessions_per_org,
+            relay_max_session_duration: Duration::from_secs(max_session_minutes * 60),
+            relay_idle_timeout: Duration::from_secs(idle_minutes * 60),
             identity,
             gateway,
             log: value(&lookup, "RMM_LOG").unwrap_or_else(|| "info".to_owned()),
@@ -692,6 +723,36 @@ mod tests {
             ])
             .is_err()
         );
+    }
+
+    #[test]
+    fn la_duree_maximale_et_l_inactivite_des_sessions_du_relais_se_reglent() {
+        let cfg = config(&[("DATABASE_URL", URL)]).expect("config");
+        assert_eq!(
+            cfg.relay_max_session_duration,
+            Duration::from_secs(8 * 3600)
+        );
+        assert_eq!(cfg.relay_idle_timeout, Duration::from_secs(3600));
+        let set = config(&[
+            ("DATABASE_URL", URL),
+            ("RMM_RELAY_MAX_SESSION_MINUTES", "120"),
+            ("RMM_RELAY_IDLE_MINUTES", "15"),
+        ])
+        .expect("config");
+        assert_eq!(set.relay_max_session_duration, Duration::from_secs(7200));
+        assert_eq!(set.relay_idle_timeout, Duration::from_secs(900));
+        for (name, bad) in [
+            ("RMM_RELAY_MAX_SESSION_MINUTES", "0"),
+            ("RMM_RELAY_MAX_SESSION_MINUTES", "10081"),
+            ("RMM_RELAY_IDLE_MINUTES", "0"),
+            ("RMM_RELAY_IDLE_MINUTES", "481"),
+            ("RMM_RELAY_IDLE_MINUTES", "jamais"),
+        ] {
+            assert!(
+                config(&[("DATABASE_URL", URL), (name, bad)]).is_err(),
+                "{name}={bad}"
+            );
+        }
     }
 
     #[test]

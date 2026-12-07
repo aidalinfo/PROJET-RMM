@@ -231,3 +231,40 @@ du jeton ne change pas (aucune revendication `impersonated_by`) : une action sur
 attribuée au membre usurpé. Dans la console, les actions faites sous usurpation sont auditées au nom de
 l'administrateur (`impersonatedUserId` en détail), et le début comme la fin de l'usurpation sont écrits
 au journal de chaque organisation du membre.
+
+## Révision du 7 décembre 2026 : sessions interactives du relais (#99)
+
+**Constat (audit `041226`).** La fenêtre de 5 min 10 s ne valait que pour les requêtes. La jambe
+spectateur d'une session du relais (terminal, bureau distant, transfert de fichiers) ne passait la
+chaîne de l'API qu'à l'ouverture du WebSocket, et aucune session n'avait de durée maximale : un
+technicien retiré, rétrogradé, banni, dont la session était révoquée ou dont l'adresse sortait de la
+liste d'IP, gardait le terminal ou la prise en main ouverts aussi longtemps que son WebSocket. Un jeton
+copié suffisait à ouvrir un accès qui survivait au jeton.
+
+**Options.** Revérifier la jambe à la cadence du jeton (le navigateur présente un jeton neuf sur la
+jambe) ; fermer les sessions d'un utilisateur sur événement (crochets Better Auth de retrait, de
+changement de rôle, de bannissement) ; borner seulement la durée des sessions. La fermeture sur
+événement laisse ouverte la session si l'événement se perd et ne couvre pas le jeton copié ; une durée
+maximale seule laisse des heures de fenêtre.
+
+**Décision (commanditaire, 7 décembre 2026) : revérification et durée maximale.**
+
+- La jambe d'un navigateur porte une autorisation qui expire avec le jeton présenté (`exp` + 10 s de
+  tolérance, celle du vérificateur). Le navigateur envoie sur la jambe, en texte, chaque jeton neuf
+  (`{"type":"renew","token":…}`, vérification toutes les 20 s, `apps/console/app/utils/viewer-renewal.ts`) ;
+  le relais le fait repasser par la chaîne de l'API (`crates/server-api/src/viewer_lease.rs`) : même
+  organisation active et même utilisateur, liste d'IP relue, interrupteurs, capacité de la route. Sans
+  jeton neuf à l'échéance, ou sur un refus, la jambe est fermée et `relay.denied` (`phase: renewal`)
+  journalisé. Testé dans `crates/server-relay/src/tests.rs` (échéance, prolongation, refus).
+- Toute session a une durée maximale (`RMM_RELAY_MAX_SESSION_MINUTES`, 8 h par défaut) et une session
+  terminal ou bureau sans saisie est fermée après `RMM_RELAY_IDLE_MINUTES` (1 h par défaut). Ces deux
+  valeurs par défaut sont **provisoires**, à valider par le commanditaire.
+
+**Fenêtre résiduelle d'une session interactive.** Après un retrait, une rétrogradation, un
+bannissement ou une révocation de session : comme pour les requêtes, **5 min 10 s au plus** (le jeton
+tenu au moment du changement, plus la tolérance), au lieu d'une durée sans limite. Un changement
+d'organisation active dans un autre onglet ferme aussi la jambe au renouvellement suivant (le jeton
+neuf porte l'autre organisation). Le spectateur interne d'un agent IA (ADR 0022) n'a pas d'autorisation
+à échéance : son accès est gouverné par le serveur MCP ; il reste soumis à la durée maximale et à
+l'inactivité de la session.
+

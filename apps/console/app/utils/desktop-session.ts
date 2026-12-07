@@ -44,6 +44,7 @@ import {
   type WebSocketFactory,
   type WebSocketLike,
 } from '~/utils/terminal-session'
+import { startRenewal, type LegRenewal } from '~/utils/viewer-renewal'
 
 export type DesktopEnd = TerminalEnd
 
@@ -67,6 +68,8 @@ export interface DesktopConnectOptions {
   apiBase: string
   viewer: ViewerAccess
   jwt: string
+  /** Jeton à jour, renvoyé sur la jambe à chaque renouvellement (#99, utils/viewer-renewal.ts). */
+  getToken?: () => Promise<string>
   createSocket?: WebSocketFactory
   handlers: DesktopHandlers
   /** Numéro de départ des entrées (la première porte le suivant) ; aléatoire par défaut (`randomSeq`). */
@@ -87,6 +90,7 @@ export class DesktopViewer {
   private pausedByUser = false
   /** Contrôle impossible sur le poste (`control_available` à `false` : accessibilité désactivée). */
   private controlMissing = false
+  private renewal: LegRenewal | null = null
   /** Entrées envoyées : numéro → instant (mesure de latence par l'appelant). */
   onInputSent: ((seq: number) => void) | null = null
 
@@ -210,6 +214,7 @@ export class DesktopViewer {
   leave(): void {
     if (this.state === 'ended') return
     this.state = 'ended'
+    this.renewal?.stop()
     this.socket.close(1000)
   }
 
@@ -217,6 +222,9 @@ export class DesktopViewer {
     if (this.state !== 'connecting') return
     this.socket.send(viewerHello(this.options.viewer))
     this.state = 'open'
+    if (this.options.getToken) {
+      this.renewal = startRenewal({ socket: this.socket, getToken: this.options.getToken, initialToken: this.options.jwt })
+    }
     this.options.handlers.onOpen?.()
   }
 
@@ -274,6 +282,7 @@ export class DesktopViewer {
   private finish(reason: EndReason, cause: DisplayCause | null = null): void {
     if (this.state === 'ended') return
     this.state = 'ended'
+    this.renewal?.stop()
     this.options.handlers.onEnd({ reason, exitCode: null, canRejoin: REJOINABLE.has(reason), ...(cause ? { cause } : {}) })
   }
 }

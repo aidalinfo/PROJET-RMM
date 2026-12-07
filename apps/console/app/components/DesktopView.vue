@@ -362,6 +362,7 @@ async function connect(access: ViewerAccess, viewOnlySession: boolean) {
     apiBase: props.apiBase,
     viewer: access,
     jwt,
+    getToken: props.getToken,
     createSocket: props.createSocket,
     viewOnly: viewOnlySession,
     handlers: {

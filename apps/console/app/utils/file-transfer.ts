@@ -15,6 +15,7 @@ import type { RmmApiClient, Schemas } from '@rmm/api-client'
 import { encodeData, FRAME_CLOSE, FRAME_CONTROL, FRAME_DATA } from '~/utils/relay-frames'
 import { Sha256 } from '~/utils/sha256'
 import { browserWebSocket, viewerHello, viewerSocketUrl, viewerSubprotocols, type ViewerAccess, type WebSocketFactory, type WebSocketLike } from '~/utils/terminal-session'
+import { startRenewal, type LegRenewal } from '~/utils/viewer-renewal'
 
 export type FileEntry = Schemas['FileEntryDto']
 export type FilesResult = Schemas['FilesResultDto']
@@ -137,6 +138,8 @@ export interface LegOptions {
   apiBase: string
   viewer: ViewerAccess
   jwt: string
+  /** Jeton à jour, renvoyé sur la jambe à chaque renouvellement (#99, utils/viewer-renewal.ts). */
+  getToken?: () => Promise<string>
   createSocket?: WebSocketFactory
   /** Envoi : le fichier à envoyer. */
   source?: Blob
@@ -161,10 +164,12 @@ export function runLeg(options: LegOptions): Promise<LegOutcome> {
     let ended = false
     let transferred = 0
     let size = 0
+    let renewal: LegRenewal | null = null
 
     const finish = (outcome: LegOutcome) => {
       if (ended) return
       ended = true
+      renewal?.stop()
       options.signal?.removeEventListener('abort', abort)
       if (socket.readyState === OPEN || socket.readyState === 0) socket.close(1000)
       resolve(outcome)
@@ -196,7 +201,11 @@ export function runLeg(options: LegOptions): Promise<LegOutcome> {
       }
     }
 
-    socket.onopen = () => socket.send(viewerHello(options.viewer))
+    socket.onopen = () => {
+      socket.send(viewerHello(options.viewer))
+      // Un long transfert dépasse la durée de vie du jeton : la jambe est renouvelée (#99).
+      if (options.getToken && !ended) renewal = startRenewal({ socket, getToken: options.getToken, initialToken: options.jwt })
+    }
     socket.onmessage = (event) => {
       if (ended) return
       const data = event.data
@@ -315,6 +324,7 @@ export async function uploadFile(
       apiBase: deps.apiBase,
       viewer: opened.session.viewer,
       jwt: await deps.getToken(),
+      getToken: deps.getToken,
       createSocket: deps.createSocket,
       source: request.file,
       sleep: deps.sleep,
@@ -351,6 +361,7 @@ export async function downloadFile(
       apiBase: deps.apiBase,
       viewer: opened.session.viewer,
       jwt: await deps.getToken(),
+      getToken: deps.getToken,
       createSocket: deps.createSocket,
       sleep: deps.sleep,
       signal: request.signal,

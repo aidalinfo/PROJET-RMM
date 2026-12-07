@@ -1385,6 +1385,50 @@ async fn le_jeton_de_telechargement_ne_sert_que_sa_machine_pendant_l_installatio
     assert_eq!(fetch(&router, &path0, None).await.0, StatusCode::FORBIDDEN);
 }
 
+/// #18 : désactiver une machine pendant une installation coupe son jeton de téléchargement, sans
+/// attendre l'échéance ; les autres machines du déploiement continuent d'être servies.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_machine_desactivee_ne_telecharge_plus_meme_avec_un_jeton_valable() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let fleet = fleet(&db, &hub, 2).await;
+    let bytes = content(10_000);
+    let version = msi_package(&db, &fleet.scope, &store, "Désactivée", &bytes).await;
+    db.create_deployment(
+        &fleet.scope,
+        new_deployment(version.id, DeploymentTargets::Group(fleet.group.id)),
+        clock.now_for_test(),
+    )
+    .await
+    .expect("déploiement");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 2);
+    let router = artifact_router(Arc::new(ArtifactService::new(
+        db.clone(),
+        store.clone(),
+        Arc::new(Throttle::new(0)),
+        clock.clone(),
+    )));
+    let path0 = artifact_path(&installs(&hub, &fleet.agent(0))[0]);
+    let path1 = artifact_path(&installs(&hub, &fleet.agent(1))[0]);
+    assert_eq!(fetch(&router, &path0, None).await.0, StatusCode::OK);
+
+    db.set_machine_disabled(&fleet.scope, fleet.machines[0].id, true)
+        .await
+        .expect("désactivation");
+    assert_eq!(
+        fetch(&router, &path0, None).await.0,
+        StatusCode::FORBIDDEN,
+        "machine désactivée, jeton encore dans son échéance"
+    );
+    let (status, body) = fetch(&router, &path1, None).await;
+    assert_eq!(status, StatusCode::OK, "l'autre machine reste servie");
+    assert_eq!(body, bytes);
+}
+
 // ------------------------------------------------------------------ boucle
 
 #[tokio::test(flavor = "multi_thread")]

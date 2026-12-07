@@ -33,6 +33,7 @@ pub mod error;
 pub mod mcp;
 mod routes;
 pub mod state;
+mod viewer_lease;
 
 use axum::Router;
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};

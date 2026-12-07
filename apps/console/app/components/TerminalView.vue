@@ -175,6 +175,7 @@ async function connect(access: ViewerAccess) {
     apiBase: props.apiBase,
     viewer: access,
     jwt,
+    getToken: props.getToken,
     size: currentSize(),
     createSocket: props.createSocket,
     handlers: {

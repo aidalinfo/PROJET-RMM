@@ -179,14 +179,14 @@ pub(crate) async fn add_desktop_viewer(
     )
 )]
 pub(crate) async fn desktop_viewer(
-    Need(ctx, _): Need<need::RemoteControl>,
+    need: Need<need::RemoteControl>,
     state: State,
     ApiPath(id): ApiPath<Uuid>,
     upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> Result<Response, ApiError> {
     let session_id = SessionId(id);
-    require_session(&state, &ctx.scope, session_id, ChannelKind::Desktop)?;
-    serve_viewer(&state, ctx.scope, session_id, upgrade)
+    require_session(&state, &need.0.scope, session_id, ChannelKind::Desktop)?;
+    serve_viewer(&state, need, session_id, upgrade)
 }
 
 #[cfg(test)]
