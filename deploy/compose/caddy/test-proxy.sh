@@ -18,7 +18,9 @@
 #      exactes près : /login, /api/v1/machines, /api/v1/download-page et les contournements restent 403 ;
 #   6. le journal d'accès ne contient ni le jeton (`Sec-WebSocket-Protocol: rmm.bearer.<jwt>`,
 #      `Authorization`), ni le cookie de session, ni les jetons portés par l'URI (réinitialisation,
-#      vérification d'adresse, invitation) ou par `Referer`, mais journalise bien la requête.
+#      vérification d'adresse, invitation, code OAuth, liens de la page de téléchargement Android) ou par
+#      `Referer`, ni l'en-tête de réponse `Location` (redirection de réinitialisation qui porte
+#      `?token=<jeton>`, issue #102), mais journalise bien la requête ;
 set -eu
 
 work=$(mktemp -d)
@@ -42,6 +44,9 @@ cat > "$work/backends" <<'EOF'
 	auto_https off
 }
 :3000 {
+	# Comme Better Auth : le lien du courriel redirige vers la page avec le jeton en requête (#102).
+	@reset path /api/auth/reset-password/*
+	redir @reset "/reset-password?token={http.request.uri.path.3}" 302
 	respond "console xff={http.request.header.X-Forwarded-For} path={http.request.uri.path}"
 }
 :8080 {
@@ -127,7 +132,9 @@ done
 # Jetons dans l'URI (réinitialisation, vérification d'adresse, invitation) et dans Referer.
 for path in "/api/auth/reset-password/$secret?callbackURL=%2Freset-password" \
   "/reset-password?token=$secret" "/api/auth/verify-email?token=$secret&callbackURL=%2F" \
-  "/invitation/$secret" "/api/auth/RESET%2Dpassword/$secret"; do
+  "/invitation/$secret" "/api/auth/RESET%2Dpassword/$secret" "/api/console/invitations/$secret?k=$secret" \
+  "/api/auth/oauth2/callback?code=$secret" "/d/$secret" "/api/v1/download-pages/$secret/link" \
+  "/api/v1/agent-downloads/rmm_apk_$secret"; do
   curl -sk --resolve console.rmm.localhost:443:127.0.0.1 -o /dev/null \
     -H "Referer: https://console.rmm.localhost/reset-password?token=$secret" \
     "https://console.rmm.localhost$path"
@@ -137,16 +144,23 @@ grep -q 'journal-sans-secret' "$work/proxy.log" || { cat "$work/proxy.log" >&2; 
 # Début de chaque URI journalisée (sans `&`, que l'encodeur JSON pourrait échapper).
 for masked in '"uri":"/api/auth/reset-password/REDACTED?callbackURL=%2Freset-password"' \
   '"uri":"/reset-password?token=REDACTED"' '"uri":"/api/auth/verify-email?token=REDACTED' \
-  '"uri":"/invitation/REDACTED"' '"uri":"/api/auth/RESET%2Dpassword/REDACTED"'; do
+  '"uri":"/invitation/REDACTED"' '"uri":"/api/auth/RESET%2Dpassword/REDACTED"' \
+  '"uri":"/api/console/invitations/REDACTED?k=REDACTED"' '"uri":"/api/auth/oauth2/callback?code=REDACTED"' \
+  '"uri":"/d/REDACTED"' '"uri":"/api/v1/download-pages/REDACTED/link"' \
+  '"uri":"/api/v1/agent-downloads/rmm_apk_REDACTED"'; do
   grep -qF "$masked" "$work/proxy.log" \
     || { cat "$work/proxy.log" >&2; fail "journal d'accès : URI masquée attendue $masked"; }
 done
+# La redirection de réinitialisation a bien eu lieu (sinon l'absence de Location ne prouverait rien).
+grep '"uri":"/api/auth/reset-password/REDACTED' "$work/proxy.log" | grep -q '"status":302' \
+  || { cat "$work/proxy.log" >&2; fail "journal d'accès : redirection de réinitialisation (302) absente"; }
 if grep -q "$secret" "$work/proxy.log"; then
   grep "$secret" "$work/proxy.log" >&2
   fail "journal d'accès : le jeton ou le cookie apparaît en clair"
 fi
 echo "6. journal d'accès : requêtes journalisées sans Sec-WebSocket-Protocol, Authorization, Cookie,"
-echo "   Referer ni jeton dans l'URI (réinitialisation, vérification d'adresse, invitation)"
+echo "   Referer, Location ni jeton dans l'URI (réinitialisation, vérification d'adresse, invitation,"
+echo "   code OAuth, liens de la page de téléchargement Android)"
 stop_proxy
 
 # --- Liste qui exclut le client (127.0.0.1) -------------------------------------------------------

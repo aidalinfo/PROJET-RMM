@@ -128,13 +128,18 @@
 	# `Cookie`. Ces en-têtes sont retirés de chaque ligne (noms canoniques Go, tels que Caddy les écrit).
 	# L'URI porte aussi des secrets : jeton de réinitialisation (`/reset-password/<jeton>`,
 	# `?token=…`), de vérification d'adresse (`?token=…`), identifiant et clé d'invitation
-	# (`/invitation/<id>?k=…`, `/api/console/invitations/<id>?k=…`) ; ils sont remplacés par REDACTED
-	# (même règle que `pathForLog` de la console). `Referer` est retiré : une page ouverte avec `?token=…` le recopierait.
+	# (`/invitation/<id>?k=…`, `/api/console/invitations/<id>?k=…`), code d'autorisation OAuth
+	# (`?code=…`), liens à capacité de la page de téléchargement Android (`/d/<id>`,
+	# `/api/v1/download-pages/<id>`, `/api/v1/agent-downloads/rmm_apk_<jeton>`) ; ils sont remplacés par
+	# REDACTED (même règle que `pathForLog` de la console). `Referer` est retiré : une page ouverte avec
+	# `?token=…` le recopierait. `Location` est retiré des en-têtes de réponse : la redirection de
+	# `/api/auth/reset-password/<jeton>` porte `?token=<jeton>`, celle de l'autorisation OAuth `?code=…`
+	# (issue #102). Toute entrée qui journalise (Traefik du cluster compris) doit appliquer la même règle.
 	log {
 		output stdout
 		format filter {
 			fields {
-				request>uri regexp "(?i)(/(?:reset(?:-|%2d)password|invitations?)/)[^/?#]+|([?&](?:token|k)=)[^&#]+" "${1}${2}REDACTED"
+				request>uri regexp "(?i)(/(?:reset(?:-|%2d)password|invitations?|d|download-pages)/)[^/?#]+|([?&](?:token|k|code)=)[^&#]+|(/rmm_apk_)[^/?#]+" "${1}${2}${3}REDACTED"
 				request>headers>Referer delete
 				request>headers>Authorization delete
 				request>headers>Cookie delete
@@ -142,6 +147,7 @@
 				request>headers>Proxy-Authorization delete
 				resp_headers>Set-Cookie delete
 				resp_headers>Sec-Websocket-Protocol delete
+				resp_headers>Location delete
 			}
 			wrap json
 		}

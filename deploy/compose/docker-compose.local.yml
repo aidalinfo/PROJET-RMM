@@ -32,6 +32,9 @@ services:
     profiles: ["seed"]
     command: ["db:seed"]
     restart: "no"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
     depends_on:
       db:
         condition: service_healthy

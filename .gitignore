@@ -1,6 +1,10 @@
 target/
 node_modules/
 .env
+# Copies de la configuration (secrets) : .env.avant-restauration (restaurer.sh), etc. Modèles gardés.
+.env.*
+!.env.example
+!.env.*.example
 .DS_Store
 dist/
 .nuxt/

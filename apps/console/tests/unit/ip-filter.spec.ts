@@ -113,6 +113,14 @@ describe('chemin journalisé (pathForLog)', () => {
     expect(pathForLog('/api/auth/Invitation/abc')).toBe('/api/auth/Invitation/REDACTED')
     expect(pathForLog('/api/auth/%E0%A4%A/invitation/x')).toBe('/api/auth/%E0%A4%A/invitation/REDACTED')
   })
+
+  it("masque l'identifiant d'invitation de l'API et les liens à capacité de la page Android (issue #20)", () => {
+    expect(pathForLog('/api/console/invitations/abc?k=x')).toBe('/api/console/invitations/REDACTED')
+    expect(pathForLog('/d/AbCdEfGhIjKlMnOpQrStUvWxYz012-_9')).toBe('/d/REDACTED')
+    expect(pathForLog('/api/v1/download-pages/AbCdEf/link')).toBe('/api/v1/download-pages/REDACTED/link')
+    expect(pathForLog('/api/v1/agent-downloads/rmm_apk_abc')).toBe('/api/v1/agent-downloads/REDACTED')
+    expect(pathForLog('/api/v1/download-page')).toBe('/api/v1/download-page')
+  })
 })
 
 describe('chemin de la requête (liste de l’organisation)', () => {

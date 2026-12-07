@@ -58,6 +58,7 @@ if [ "${1:-}" = compose ]; then
       ;;
     "exec -T db psql"*pg_tables*) echo "${FAUX_TABLES:-0}" ;;
     "exec -T db psql"*machines*) echo 3 ;;
+    "exec -T db psql"*"delete from auth.session"*) touch "$etat/sessions-purgees" ;;
     "exec -T db pg_restore"*)
       entete=$(dd bs=1 count=5 2>/dev/null)
       cat > /dev/null

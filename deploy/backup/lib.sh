@@ -306,9 +306,31 @@ env_images() {
   grep -E '^[A-Z0-9_]*IMAGE[A-Z0-9_]*=' "$1" || true
 }
 
-# Contrôle de la configuration chiffrée, sans en afficher une valeur.
+# Empreinte courte (16 caractères hexadécimaux) d'une liste d'images : à recopier par l'exploitant dans
+# `restaurer.sh --confirmer-images` (issue #34), preuve qu'il a lu CETTE liste.
+images_digest() {
+  printf '%s\n' "$1" | openssl dgst -sha256 -r | cut -c1-16
+}
+
+# Secondes depuis l'époque d'une date `AAAA-MM-JJTHH:MM:SSZ` (manifeste) ou `AAAAMMJJTHHMMSSZ` (nom
+# du répertoire) ; vide si illisible. Forme « AAAA-MM-JJ HH:MM:SS » : lue par date de GNU et de busybox.
+utc_epoch() {
+  _d=$(printf '%s' "$1" | sed -nE \
+    -e 's/^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})Z$/\1-\2-\3 \4:\5:\6/p' \
+    -e 's/^([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z$/\1-\2-\3 \4:\5:\6/p')
+  [ -n "$_d" ] || return 0
+  date -u -d "$_d" +%s 2>/dev/null || true
+}
+
+# Contrôle de la configuration chiffrée, sans en afficher une valeur. Refuse une variable `COMPOSE_*` :
+# docker compose la lit dans .env (fichier compose, nom du projet, profils…), ce qui ferait lancer
+# autre chose que docker-compose.yml (issue #34).
 check_env() {
   check_decrypts "$1" "$2"
+  if age_decrypt "$1" "$2" 2>/dev/null | grep -Eq '^[[:space:]]*(export[[:space:]]+)?COMPOSE_'; then
+    die "$EXIT_REFUSED" "${2##*/} définit une variable COMPOSE_* (fichier compose, projet…) : refusé, \
+docker compose la lirait et lancerait autre chose que docker-compose.yml"
+  fi
   for _var in RMM_DOMAIN RMM_DB_PASSWORD POSTGRES_SUPERUSER_PASSWORD BETTER_AUTH_SECRET; do
     age_decrypt "$1" "$2" 2>/dev/null | grep -q "^$_var=." \
       || die "$EXIT_INTEGRITY" "${2##*/} : $_var absente ou vide"

@@ -47,8 +47,24 @@ describe('Caddyfile : URI du journal d’accès', () => {
     expect(mask(`/login?redirect=%2Finvitation%2Fx&k=${secret}`)).toBe('/login?redirect=%2Finvitation%2Fx&k=REDACTED')
   })
 
+  it('masque les liens à capacité de la page de téléchargement Android (issue #20)', () => {
+    const slug = 'AbCdEfGhIjKlMnOpQrStUvWxYz012-_9'
+    const apk = 'rmm_apk_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-_Z'
+    expect(mask(`/d/${slug}`)).toBe('/d/REDACTED')
+    expect(mask(`/api/v1/download-pages/${slug}/link`)).toBe('/api/v1/download-pages/REDACTED/link')
+    expect(mask(`/api/v1/agent-downloads/${apk}`)).toBe('/api/v1/agent-downloads/rmm_apk_REDACTED')
+  })
+
+  it("masque le code d'autorisation OAuth de l'URI (issue #102)", () => {
+    expect(mask(`/api/auth/oauth2/callback?code=${secret}&state=s`)).toBe('/api/auth/oauth2/callback?code=REDACTED&state=s')
+  })
+
+  it('retire Location des en-têtes de réponse, qui porte le jeton de réinitialisation (issue #102)', () => {
+    expect(readFileSync(CADDYFILE, 'utf8')).toMatch(/^\s*resp_headers>Location delete$/m)
+  })
+
   it('laisse intactes les autres URI', () => {
-    for (const uri of ['/', '/api/v1/machines?page=2', '/reset-password', '/settings/billing?tokens=1', '/api/auth/get-session']) {
+    for (const uri of ['/', '/api/v1/machines?page=2', '/reset-password', '/settings/billing?tokens=1', '/api/auth/get-session', '/api/v1/download-page', '/dashboard/x', '/api/v1/machines?codes=1']) {
       expect(mask(uri)).toBe(uri)
     }
   })

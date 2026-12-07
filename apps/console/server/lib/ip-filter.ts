@@ -155,9 +155,11 @@ export function normalizeRequestPath(rawPath: string): string | null {
 
 /**
  * Segments suivis d'un secret dans le chemin : jeton de réinitialisation, identifiant d'invitation (page
- * et route `/api/console/invitations/<id>`). La requête (`?k=`, clé d'invitation) n'est jamais écrite.
+ * et route `/api/console/invitations/<id>`), liens à capacité de la page de téléchargement Android
+ * (`/d/<id>`, `/api/v1/download-pages/<id>`, `/api/v1/agent-downloads/rmm_apk_…`). La requête (`?k=`,
+ * clé d'invitation) n'est jamais écrite.
  */
-const SECRET_FOLLOWS = new Set(['reset-password', 'invitation', 'invitations'])
+const SECRET_FOLLOWS = new Set(['reset-password', 'invitation', 'invitations', 'd', 'download-pages', 'agent-downloads'])
 
 function safeDecode(segment: string): string {
   try {

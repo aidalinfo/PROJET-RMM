@@ -14,12 +14,29 @@
 
 name: rmm
 
+# Profil d'exécution de chaque service (issue #36, défense en profondeur) : aucune capacité Linux
+# (cap_drop ALL, sauf les ajouts nommés service par service), pas de gain de privilège (setuid),
+# système de fichiers racine en lecture seule (écritures dans les volumes et un /tmp en mémoire), nombre
+# de processus et mémoire bornés. Limites mémoire réglables dans .env (RMM_*_MEM_LIMIT).
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: [/tmp]
+  pids_limit: 512
+
 x-database-url: &database-url "postgres://rmm:${RMM_DB_PASSWORD:?RMM_DB_PASSWORD manquant (generate-secrets.sh)}@db:5432/rmm"
 
 services:
   db:
     image: postgres:17.12-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     restart: unless-stopped
+    <<: *hardening
+    # L'entrée de l'image démarre en root, prépare PGDATA (chown) puis passe au compte postgres (gosu) :
+    # ces seules capacités. Socket et fichiers temporaires en mémoire.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    tmpfs: [/tmp, /var/run/postgresql]
+    mem_limit: ${RMM_DB_MEM_LIMIT:-2g}
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?POSTGRES_SUPERUSER_PASSWORD manquant (generate-secrets.sh)}
@@ -44,6 +61,8 @@ services:
       context: ../..
       dockerfile: build/server/Dockerfile
     restart: unless-stopped
+    <<: *hardening
+    mem_limit: ${RMM_SERVER_MEM_LIMIT:-2g}
     depends_on:
       db:
         condition: service_healthy
@@ -103,6 +122,8 @@ services:
       dockerfile: build/console/Dockerfile
     command: ["db:migrate"]
     restart: "no"
+    <<: *hardening
+    mem_limit: ${RMM_CONSOLE_MEM_LIMIT:-1g}
     depends_on:
       db:
         condition: service_healthy
@@ -125,6 +146,8 @@ services:
     entrypoint: ["/nodejs/bin/node", "/app/rmm-console.mjs", "admin"]
     command: ["--help"]
     restart: "no"
+    <<: *hardening
+    mem_limit: ${RMM_CONSOLE_MEM_LIMIT:-1g}
     depends_on:
       db:
         condition: service_healthy
@@ -155,6 +178,8 @@ services:
     image: ${RMM_CONSOLE_IMAGE:-rmm-console:local}
     build: *console-build
     restart: unless-stopped
+    <<: *hardening
+    mem_limit: ${RMM_CONSOLE_MEM_LIMIT:-1g}
     depends_on:
       db:
         condition: service_healthy
@@ -206,6 +231,11 @@ services:
       context: .
       dockerfile: caddy/Dockerfile
     restart: unless-stopped
+    <<: *hardening
+    # Caddy écoute sur 80 et 443 : seule capacité gardée. Il tourne en root dans son image (volumes
+    # caddy-data et caddy-config existants à root), mais sans aucune autre capacité ni gain de privilège.
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: ${RMM_CADDY_MEM_LIMIT:-512m}
     depends_on:
       - rmm-server
       - console

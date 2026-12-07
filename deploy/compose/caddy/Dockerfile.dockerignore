@@ -1,7 +1,12 @@
-# Contexte deploy/compose : JAMAIS le .env réel (secrets) ni des sauvegardes.
+# Contexte deploy/compose : JAMAIS le .env réel (secrets), ses copies (.env.avant-restauration conseillé
+# par restaurer.sh, .env.restauration), l'amorçage (mots de passe générés, jetons d'enrôlement) ni des
+# sauvegardes (issue #37). Seuls les modèles .env*.example entrent.
 .env
+.env.*
 *.env
 !.env.example
+!.env.local.example
+amorcage/
 backups/
 *.dump
 *.tgz

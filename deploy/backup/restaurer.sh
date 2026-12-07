@@ -16,7 +16,14 @@
 #                                  manifeste est vérifiée avant tout (refus sinon)
 #   --sans-signature               accepte un manifeste non signé ou invérifiable (sauvegarde antérieure
 #                                  à la signature, clé publique perdue) : DANGEREUX, la provenance des
-#                                  fichiers n'est plus prouvée ; vérifier les images affichées
+#                                  fichiers n'est plus prouvée. La restauration s'arrête après
+#                                  l'affichage des images de la configuration : relancer avec
+#                                  --confirmer-images EMPREINTE une fois ces images vérifiées
+#   --confirmer-images EMPREINTE   avec --sans-signature : empreinte de la liste d'images affichée par
+#                                  le premier passage (preuve que c'est CETTE liste qui a été vérifiée)
+#   --age-max JOURS                âge maximal de la sauvegarde (date signée `cree_le`), défaut 30 :
+#                                  une sauvegarde plus ancienne ramènerait des membres retirés, des
+#                                  machines désactivées, des jetons révoqués ; refus au-delà
 #   --identite-materiel FICHIER    clé privée du matériel cryptographique, si elle est distincte
 #   --materiel-seul                ne restaure que le matériel cryptographique (ni base, ni .env, ni
 #                                  dépôt de paquets : le volume packages-data n'est pas touché)
@@ -32,9 +39,11 @@
 # empreintes, déchiffrement d'essai) ; .env (images qu'il désigne affichées) ; `docker compose create`
 # (volumes et conteneurs, rien ne démarre) ; matériel cryptographique dans le volume du serveur AVANT
 # tout démarrage de rmm-server (sinon il en créerait un nouveau et le parc ne se reconnecterait plus) ;
-# dépôt de paquets dans le volume packages-data (chaque fichier comparé à son empreinte) ; base ;
-# démarrage ; contrôle de l'empreinte du certificat agents servie par rmm-server contre le
-# manifeste.
+# dépôt de paquets dans le volume packages-data (chaque fichier comparé à son empreinte) ; base, puis
+# sessions de la console purgées (chacun se reconnecte) ; démarrage ; contrôle de l'empreinte du
+# certificat agents servie par rmm-server contre le manifeste.
+# Fraîcheur : la date signée `cree_le` doit correspondre au nom du répertoire (`rmm-<date>`) et ne pas
+# dépasser --age-max jours (restauration complète).
 # Codes de sortie : 0 succès, 1 échec d'une étape, 2 usage, 3 prérequis, 4 intégrité, 5 refus.
 set -eu
 
@@ -43,7 +52,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/lib.sh"
 
 usage() {
-  sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,47p' "$0" | sed 's/^# \{0,1\}//'
   exit "$EXIT_USAGE"
 }
 
@@ -51,6 +60,8 @@ identity=""
 keys_identity=""
 signing_pub=${RMM_BACKUP_SIGNING_PUBKEY:-}
 unsigned_ok=0
+confirmed_images=""
+max_age_days=30
 material_only=0
 trial=0
 server_image=${RMM_SERVER_IMAGE:-}
@@ -62,6 +73,8 @@ while [ $# -gt 0 ]; do
     --identite-materiel) [ $# -ge 2 ] || usage; keys_identity=$2; shift 2 ;;
     --cle-publique-signature) [ $# -ge 2 ] || usage; signing_pub=$2; shift 2 ;;
     --sans-signature) unsigned_ok=1; shift ;;
+    --confirmer-images) [ $# -ge 2 ] || usage; confirmed_images=$2; shift 2 ;;
+    --age-max) [ $# -ge 2 ] || usage; max_age_days=$2; shift 2 ;;
     --materiel-seul) material_only=1; shift ;;
     --essai) trial=1; shift ;;
     --image-serveur) [ $# -ge 2 ] || usage; server_image=$2; shift 2 ;;
@@ -72,6 +85,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$backup" ] || usage
+case $max_age_days in
+  '' | *[!0-9]*) die "$EXIT_USAGE" "--age-max attend un nombre de jours" ;;
+esac
+[ -z "$confirmed_images" ] || [ "$unsigned_ok" -eq 1 ] \
+  || die "$EXIT_USAGE" "--confirmer-images va avec --sans-signature"
 [ "$trial" -eq 0 ] || [ "$material_only" -eq 1 ] || die "$EXIT_USAGE" "--essai va avec --materiel-seul"
 [ -n "$keys_identity" ] || keys_identity=$identity
 [ -n "$keys_identity" ] || die "$EXIT_USAGE" "--identite manquant"
@@ -126,7 +144,31 @@ if [ "$material_only" -eq 0 ]; then
     check_packages_archive "$identity" "$backup/$PACKAGES_FILE" "$manifest"
   fi
 fi
-log "  sauvegarde du $(manifest_get "$manifest" cree_le) : déchiffrable et conforme"
+created=$(manifest_get "$manifest" cree_le)
+log "  sauvegarde du $created : déchiffrable et conforme"
+# Fraîcheur (issue #35). La signature prouve l'origine, pas que c'est la DERNIÈRE sauvegarde : une
+# ancienne, glissée dans un répertoire au nom récent, ramènerait un état révoqué depuis.
+created_epoch=$(utc_epoch "$created")
+[ -n "$created_epoch" ] || die "$EXIT_INTEGRITY" "manifeste : cree_le illisible (« $created »)"
+backup_name=${backup##*/}
+name_epoch=$(utc_epoch "${backup_name#rmm-}")
+if [ "$backup_name" != "rmm-${backup_name#rmm-}" ] || [ -z "$name_epoch" ]; then
+  warn "répertoire « $backup_name » renommé : sa date n'est pas comparable à celle du manifeste \
+($created). Vérifier que c'est bien la sauvegarde voulue."
+elif [ "$created_epoch" -lt "$name_epoch" ] || [ $((created_epoch - name_epoch)) -gt 86400 ]; then
+  # sauvegarder.sh nomme le répertoire au début, et date le manifeste à la fin (quelques minutes).
+  die "$EXIT_INTEGRITY" "le répertoire $backup_name ne correspond pas à la date signée du manifeste \
+($created) : sauvegarde déplacée ou substituée"
+fi
+if [ "$material_only" -eq 0 ]; then
+  now_epoch=$(date -u +%s)
+  age_days=$(( (now_epoch - created_epoch) / 86400 ))
+  if [ "$age_days" -gt "$max_age_days" ]; then
+    die "$EXIT_REFUSED" "sauvegarde vieille de $age_days jour(s) (du $created), au-delà de --age-max \
+$max_age_days : elle ramènerait les membres, machines et jetons révoqués depuis. Si c'est voulu \
+(aucune sauvegarde plus récente), relancer avec --age-max $age_days."
+  fi
+fi
 log "  empreinte attendue du certificat agents : $expected_fp"
 if [ "$cert_source" = fourni ]; then
   warn "certificat agents FOURNI (RMM_AGENT_TLS_CERT) : le remettre en place vous-même avant le démarrage"
@@ -290,15 +332,27 @@ log "2. configuration (.env)"
 age_decrypt "$identity" "$backup/$ENV_FILE" > .env.restauration \
   || die "$EXIT_ERROR" "déchiffrement de .env en échec"
 chmod 600 .env.restauration
-mv .env.restauration .env
-env_written=1
-log "  $compose_dir/.env restauré (0600). Images qu'il désigne (le reste vient de docker-compose.yml) :"
-images=$(env_images .env)
+log "  images que désigne la configuration (le reste vient de docker-compose.yml) :"
+images=$(env_images .env.restauration)
 if [ -n "$images" ]; then
   printf '%s\n' "$images" | sed 's/^/    /'
 else
   log "    (aucune variable *IMAGE* : images par défaut de docker-compose.yml)"
 fi
+# Sans signature, la configuration n'est pas authentifiée : rien ne démarre tant que l'exploitant n'a
+# pas vérifié CES images et recopié leur empreinte (issue #34). Rien n'est encore écrit : pile vierge.
+if [ "$unsigned_ok" -eq 1 ]; then
+  digest=$(images_digest "$images")
+  if [ "$confirmed_images" != "$digest" ]; then
+    [ -z "$confirmed_images" ] || warn "--confirmer-images $confirmed_images ne correspond pas à ces images"
+    die "$EXIT_REFUSED" "--sans-signature : vérifier les images ci-dessus (origine, version, empreinte), \
+puis relancer la même commande avec --confirmer-images $digest. Rien n'a été écrit."
+  fi
+  log "  images confirmées par l'exploitant (empreinte $digest)"
+fi
+mv .env.restauration .env
+env_written=1
+log "  $compose_dir/.env restauré (0600)"
 
 # 3. Aucun conteneur du projet ne doit exister : rmm-server n'a jamais démarré sur cette pile.
 log "3. pile vierge ? (projet $project)"
@@ -343,6 +397,12 @@ fi
 machines=$(dc exec -T db psql --username=postgres --dbname=rmm -Atc \
   "select count(*) from rmm.machines" | tr -d '\r') || machines="?"
 log "  base restaurée : $machines machine(s) inscrite(s)"
+# Sessions de la console purgées (issue #35) : une session volée avant la sauvegarde, ou ouverte depuis
+# par un membre retiré, ne doit pas revivre avec la base restaurée. Chacun se reconnecte.
+dc exec -T db psql --username=postgres --dbname=rmm -v ON_ERROR_STOP=1 -Atc \
+  "do \$\$ begin if to_regclass('auth.session') is not null then delete from auth.session; end if; end \$\$" \
+  > /dev/null || die "$EXIT_ERROR" "purge des sessions de la console en échec"
+log "  sessions de la console purgées : chacun se reconnecte"
 
 # 6. Démarrage de toute la pile, puis contrôle de l'empreinte servie.
 log "6. démarrage de la pile"

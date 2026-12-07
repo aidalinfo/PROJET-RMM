@@ -301,10 +301,18 @@ ok "rotation : les 2 plus récentes gardées, rien d'autre touché"
 backup=$(ls -d "$work/sauvegardes"/rmm-*Z | tail -n 1)
 
 # --- Restauration complète sur une pile vierge ----------------------------------------------------------
+# restore <pile> [<sauvegarde> [options…]]
 restore() {
-  sh "$backup_dir/restaurer.sh" --compose-dir "$1" --identite "$work/donnees.key" \
+  _pile=$1
+  shift
+  _sauvegarde=$backup
+  if [ $# -gt 0 ]; then
+    _sauvegarde=$1
+    shift
+  fi
+  sh "$backup_dir/restaurer.sh" --compose-dir "$_pile" --identite "$work/donnees.key" \
     --identite-materiel "$work/materiel.key" --cle-publique-signature "$work/signature.pub" \
-    "${2:-$backup}"
+    "$@" "$_sauvegarde"
 }
 new_compose "$work/vierge"
 export FAUX_ETAT="$work/etat-vierge"
@@ -332,6 +340,12 @@ done
 [ "$(line_of 'compose create')" -lt "$extract" ] || fail "journal : create après l'extraction"
 [ "$(line_of 'pg_restore')" -lt "$(line_of 'compose up -d$')" ] || fail "base restaurée après up"
 ok "ordre : create, matériel, base, démarrage, contrôle de l'empreinte"
+# Issue #35 : sessions de la console purgées après la base, avant le démarrage.
+[ -f "$FAUX_ETAT/sessions-purgees" ] || fail "sessions de la console non purgées"
+purge=$(line_of 'delete from auth.session')
+[ "$purge" -gt "$(line_of 'pg_restore')" ] && [ "$purge" -lt "$(line_of 'compose up -d$')" ] \
+  || fail "journal : purge des sessions hors de l'ordre (après la base, avant le démarrage)"
+ok "sessions de la console purgées après la base, avant le démarrage"
 vp="$FAUX_ETAT/volumes/rmm_packages-data"
 [ "$(cat "$vp/sha256/$pkg1")" = MSI-faux-premier-paquet ] || fail "paquet 1 non restauré"
 [ "$(cat "$vp/sha256/$pkg2")" = EXE-faux-second-paquet ] || fail "paquet 2 non restauré"
@@ -454,13 +468,62 @@ expect_code 4 "sauvegarde authentique mais non signée : refusée par défaut" \
 expect_code 2 "restauration sans clé publique de signature ni --sans-signature : usage" \
   sh "$backup_dir/restaurer.sh" --compose-dir "$work/forgee-pile" --identite "$work/donnees.key" \
   --identite-materiel "$work/materiel.key" "$backup"
-expect_code 0 "--sans-signature : sauvegarde non signée restaurée, avec avertissement" \
+unsigned() {
   sh "$backup_dir/restaurer.sh" --compose-dir "$work/forgee-pile" --identite "$work/donnees.key" \
-  --identite-materiel "$work/materiel.key" --sans-signature "$work/non-signee"
+    --identite-materiel "$work/materiel.key" --sans-signature "$@" "$work/non-signee"
+}
+# Issue #34 : sans signature, arrêt après l'affichage des images, rien d'écrit ni de lancé.
+expect_code 5 "--sans-signature : arrêt après l'affichage des images" unsigned
 grep -q 'provenance de la sauvegarde NON vérifiée' "$work/sortie" || fail "--sans-signature muet"
 grep -q '^    RMM_SERVER_IMAGE=registre.example/rmm-server:1.4.2$' "$work/sortie" \
   || fail "--sans-signature : images non affichées"
-ok "--sans-signature : avertissement et images affichées"
+[ ! -e "$work/forgee-pile/.env" ] || fail "--sans-signature non confirmé : .env écrit"
+! grep -q 'compose create' "$FAUX_ETAT/journal" 2>/dev/null || fail "--sans-signature non confirmé : pile créée"
+digest=$(sed -n 's/.*--confirmer-images \([0-9a-f]\{16\}\).*/\1/p' "$work/sortie" | head -n 1)
+[ -n "$digest" ] || fail "--sans-signature : empreinte des images non donnée"
+ok "--sans-signature : avertissement, images affichées, arrêt sans rien écrire"
+expect_code 5 "--sans-signature, empreinte d'autres images : refus" unsigned --confirmer-images 0123456789abcdef
+[ ! -e "$work/forgee-pile/.env" ] || fail "--sans-signature, mauvaise empreinte : .env écrit"
+expect_code 0 "--sans-signature, images confirmées : sauvegarde non signée restaurée" \
+  unsigned --confirmer-images "$digest"
+expect_code 2 "--confirmer-images sans --sans-signature : usage" \
+  restore "$work/forgee-pile" "$backup" --confirmer-images "$digest"
+
+# Issue #34 : une configuration qui définit COMPOSE_* est refusée, même signée.
+fresh compose-pile
+rm -rf "$work/compose-var"
+cp -R "$backup" "$work/compose-var"
+{ cat "$work/prod/.env"; echo 'COMPOSE_FILE=/tmp/autre-compose.yml'; } \
+  | age --encrypt -R "$work/donnees.pub" -o "$work/compose-var/configuration.env.age"
+reseal "$work/compose-var" configuration.env.age
+expect_code 5 "configuration signée avec COMPOSE_FILE : refusée" restore "$work/compose-pile" "$work/compose-var"
+[ ! -e "$work/compose-pile/.env" ] || fail "COMPOSE_* : .env écrit"
+ok "COMPOSE_* refusé avant toute écriture"
+
+# Issue #35 : fraîcheur. Répertoire au nom récent mais manifeste (signé) ancien : refus ; sauvegarde
+# ancienne sous son vrai nom : refus au-delà de --age-max, acceptée si l'exploitant le demande.
+resign() {
+  rm -f "$1/manifeste.txt.sig"
+  ssh-keygen -Y sign -f "$work/signature" -n rmm-sauvegarde "$1/manifeste.txt" 2>/dev/null
+}
+fresh vieille-pile
+rm -rf "$work/sauvegardes-test"
+mkdir -p "$work/sauvegardes-test"
+substituee="$work/sauvegardes-test/${backup##*/}"
+cp -R "$backup" "$substituee"
+sed -i 's/^cree_le=.*/cree_le=2020-01-01T00:00:05Z/' "$substituee/manifeste.txt"
+resign "$substituee"
+expect_code 4 "sauvegarde ancienne dans un répertoire au nom récent : refusée" \
+  restore "$work/vieille-pile" "$substituee"
+grep -q 'ne correspond pas à la date signée' "$work/sortie" || fail "substitution non signalée"
+vieille="$work/sauvegardes-test/rmm-20200101T000000Z"
+mv "$substituee" "$vieille"
+expect_code 5 "sauvegarde de plus de 30 jours : refusée par défaut" restore "$work/vieille-pile" "$vieille"
+grep -q 'au-delà de --age-max 30' "$work/sortie" || fail "âge non signalé"
+[ ! -e "$work/vieille-pile/.env" ] || fail "sauvegarde ancienne : .env écrit"
+expect_code 0 "sauvegarde ancienne avec --age-max explicite : restaurée" \
+  restore "$work/vieille-pile" "$vieille" --age-max 100000
+ok "fraîcheur : nom du répertoire et âge contrôlés contre la date signée"
 
 # --- Matériel seul (B2) ---------------------------------------------------------------------------------
 new_compose "$work/essai"
