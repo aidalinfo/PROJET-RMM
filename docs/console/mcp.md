@@ -166,8 +166,9 @@ coupées. Le couper ferme aussitôt les sessions ouvertes de l'organisation. Mê
    l'agent. **Arrêter la session de l'agent** (page ou liste) la coupe. Elle se ferme aussi à
    l'échéance ou par `desktop_session_end`.
 6. **Pendant la session, votre console n'agit pas sur le parc** (ADR 0022, révision du 7 décembre
-   2026) : validation d'une demande d'agent IA, exécution, déploiement, terminal, fichiers et prise en
-   main d'un autre appareil sont refusés (`409 ai_session_open`), dans toutes vos organisations. Le
+   2026) : validation d'une demande d'agent IA, exécution, tâche planifiée, déploiement, terminal,
+   fichiers et prise en main d'un autre appareil sont refusés (`409 ai_session_open`), dans toutes vos
+   organisations. Le
    poste piloté peut être celui où votre console est ouverte : l'agent ne doit pas pouvoir y valider
    ses propres demandes. Lire, refuser une demande, regarder la session et l'arrêter restent permis.
    Arrêtez la session, puis agissez.

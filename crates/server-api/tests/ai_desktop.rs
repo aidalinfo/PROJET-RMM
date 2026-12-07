@@ -612,6 +612,18 @@ async fn tant_qu_un_agent_ia_tient_un_poste_la_console_de_la_personne_n_agit_pas
         .await;
     mkdir.expect(StatusCode::CONFLICT);
     assert_eq!(mkdir.code(), "ai_session_open");
+    // Une tâche planifiée lancerait un script plus tard, sans la personne.
+    let scheduled = app
+        .post(
+            "/scheduled-tasks",
+            &token,
+            json!({ "name": "nuit", "script_id": Uuid::new_v4(), "group_id": f.group.id,
+                    "context": "system", "cron": "0 3 * * *", "timezone": "Europe/Paris",
+                    "catchup_minutes": 60, "timeout_secs": 600 }),
+        )
+        .await;
+    scheduled.expect(StatusCode::CONFLICT);
+    assert_eq!(scheduled.code(), "ai_session_open");
     let elsewhere = app
         .post(
             &format!("/machines/{}/desktop-sessions", other_machine.id.0),

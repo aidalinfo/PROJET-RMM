@@ -373,6 +373,8 @@ en cours pour la personne, **dans n'importe laquelle de ses organisations**, rmm
 - une exécution (`POST /executions`) ;
 - un déploiement de paquet ou de mises à jour Windows (`POST /deployments`,
   `POST /windows-update-deployments`) ;
+- la création ou la modification d'une tâche planifiée (`POST /scheduled-tasks`,
+  `PUT /scheduled-tasks/{id}`) ;
 - l'ouverture d'un terminal ou l'ajout d'un spectateur (`POST /machines/{id}/terminal-sessions`,
   `POST /terminal-sessions/{id}/viewers`) ;
 - la création d'un dossier, la suppression d'un fichier, l'ouverture d'un transfert
