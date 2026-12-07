@@ -29,9 +29,9 @@ use futures_util::{Stream, StreamExt};
 use rmm_protocol::handshake::OsFamily;
 use rmm_server_core::repo::agent_updates::AgentRelease;
 use rmm_server_core::repo::agent_updates::{CampaignTargets, NewAgentRelease, NewCampaign};
-use rmm_server_core::repo::download_links::MAX_LINK_VALIDITY;
+use rmm_server_core::repo::download_links::{DEFAULT_MAX_DOWNLOADS, MAX_LINK_VALIDITY};
 use rmm_server_core::store::{StoreError, sha256_hex};
-use rmm_server_core::{AgentReleaseId, GroupId, MachineId, UpdateCampaignId};
+use rmm_server_core::{AgentDownloadLinkId, AgentReleaseId, GroupId, MachineId, UpdateCampaignId};
 use rmm_server_core::{AuditEvent, OrgScope};
 use serde_json::json;
 use tokio::io::AsyncReadExt;
@@ -360,9 +360,10 @@ pub(crate) async fn create_download_link(
             "durée de validité du lien : de 1 s à 7 jours",
         ));
     }
+    let max_downloads = body.max_downloads.unwrap_or(DEFAULT_MAX_DOWNLOADS);
     let (link, secret) = state
         .db()
-        .create_agent_download_link(&ctx.scope, AgentReleaseId(id), valid_for)
+        .create_agent_download_link(&ctx.scope, AgentReleaseId(id), valid_for, max_downloads)
         .await?;
     Ok((
         StatusCode::CREATED,
@@ -371,15 +372,42 @@ pub(crate) async fn create_download_link(
             release_id: link.release_id.0,
             path: format!("/api/v1/agent-downloads/{}", secret.expose()),
             expires_at: link.expires_at,
+            max_downloads: link.max_downloads,
         }),
     ))
+}
+
+/// Révoque un lien de téléchargement sans compte de l'organisation (#59) : il ne sert plus rien,
+/// aussitôt. Réservé à qui peut enrôler des machines (`manage_enrollment`), audité
+/// (`agent_release.link_revoke`). `404` pour un lien inconnu ou d'une autre organisation.
+#[utoipa::path(
+    post,
+    path = "/agent-download-links/{id}/revoke",
+    tag = "agent-updates",
+    params(("id" = Uuid, Path)),
+    responses(
+        (status = 204),
+        (status = 403, body = ErrorBody),
+        (status = 404, body = ErrorBody)
+    )
+)]
+pub(crate) async fn revoke_download_link(
+    Need(ctx, _): Need<need::ManageEnrollment>,
+    state: State,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<StatusCode, ApiError> {
+    state
+        .db()
+        .revoke_agent_download_link(&ctx.scope, AgentDownloadLinkId(id))
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Télécharge l'APK par un lien **sans compte** (lot 13, ADR 0020) : pas de jeton de la console,
 /// pas de liste d'IP (le téléphone n'est pas sur le réseau des techniciens) ; le secret du lien est
 /// la seule autorisation. Audité dans l'organisation du lien (`agent_release.download`, avec
-/// `link_id` et l'adresse du téléphone). `404` si le lien est inconnu, expiré, ou sa version
-/// retirée, sans dire pourquoi.
+/// `link_id` et l'adresse du téléphone), au plus autant de fois que le plafond du lien. `404` si le
+/// lien est inconnu, expiré, révoqué, épuisé, ou sa version retirée, sans dire pourquoi.
 #[utoipa::path(
     get,
     path = "/agent-downloads/{token}",

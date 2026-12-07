@@ -262,6 +262,75 @@ async fn l_apk_android_se_telecharge_sans_compte_par_un_lien_limite() {
             .await
             .expect(StatusCode::NOT_FOUND);
     }
+    // #59 : un lien sert au plus `max_downloads` fois (l'audit est borné d'autant), puis 404 ; un
+    // lien révoqué ne sert plus rien. Le lecteur ne révoque pas.
+    let capped = app
+        .call(
+            Method::POST,
+            &links,
+            &technician,
+            Some(serde_json::json!({ "max_downloads": 2 })),
+        )
+        .await;
+    capped.expect(StatusCode::CREATED);
+    let capped = capped.json();
+    assert_eq!(capped["max_downloads"], 2);
+    let capped_uri = capped["path"]
+        .as_str()
+        .and_then(|p| p.strip_prefix("/api/v1"))
+        .expect("chemin")
+        .to_owned();
+    for _ in 0..2 {
+        app.call_from(phone, &[], Method::GET, &capped_uri, None, None)
+            .await
+            .expect(StatusCode::OK);
+    }
+    app.call_from(phone, &[], Method::GET, &capped_uri, None, None)
+        .await
+        .expect(StatusCode::NOT_FOUND);
+    let capped_id = capped["id"].as_str().expect("id");
+    let downloads = app
+        .db
+        .list_audit(
+            &OrgScope::system_for(org.clone(), "test"),
+            rmm_server_core::PageRequest::first(200),
+        )
+        .await
+        .expect("audit")
+        .items
+        .into_iter()
+        .filter(|e| e.action == "agent_release.download" && e.details["link_id"] == capped_id)
+        .count();
+    assert_eq!(downloads, 2, "audit borné par le plafond du lien");
+    app.call(
+        Method::POST,
+        &links,
+        &technician,
+        Some(serde_json::json!({ "max_downloads": 101 })),
+    )
+    .await
+    .expect(StatusCode::BAD_REQUEST);
+
+    let revoke = format!(
+        "/agent-download-links/{}/revoke",
+        created["id"].as_str().expect("id")
+    );
+    app.call(Method::POST, &revoke, &viewer, None)
+        .await
+        .expect(StatusCode::FORBIDDEN);
+    app.call(Method::POST, &revoke, &technician, None)
+        .await
+        .expect(StatusCode::NO_CONTENT);
+    app.call_from(phone, &[], Method::GET, &uri, None, None)
+        .await
+        .expect(StatusCode::NOT_FOUND);
+    assert!(
+        audit_actions(&app, &OrgScope::system_for(org.clone(), "test"))
+            .await
+            .iter()
+            .any(|(action, _, _)| action == "agent_release.link_revoke")
+    );
+
     // Version retirée : le lien ne sert plus rien.
     app.call(
         Method::DELETE,

@@ -408,6 +408,18 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         db.get_command_result(&a, job_b.id, machine_b).await,
         "get_command_result",
     );
+    assert!(
+        db.list_command_result_states(&a, job_b.id)
+            .await
+            .expect("états")
+            .is_empty()
+    );
+    assert!(
+        db.command_results_snapshot(&a, job_b.id)
+            .await
+            .expect("instantané")
+            .is_empty()
+    );
     let now = OffsetDateTime::now_utc();
     for scope in [&a, &agent_a.scope] {
         assert_not_found(
@@ -530,7 +542,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         .await
         .expect("APK publié");
     let (link_b, link_secret_b) = db
-        .create_agent_download_link(&b, apk_b.id, Duration::hours(1))
+        .create_agent_download_link(&b, apk_b.id, Duration::hours(1), 10)
         .await
         .expect("lien de B");
     assert!(
@@ -555,6 +567,25 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         .expect("lien de B présenté");
     assert_eq!(resolved.org, b.org_id().clone());
     assert_eq!(resolved.id, link_b.id);
+    // A ne révoque pas le lien de B (#59) : introuvable, et le lien sert toujours.
+    assert_not_found(
+        db.revoke_agent_download_link(&a, link_b.id).await,
+        "revoke_agent_download_link",
+    );
+    db.resolve_agent_download_link(link_secret_b.expose())
+        .await
+        .expect("lien de B toujours valable");
+    assert!(
+        db.revoke_agent_download_link(&b, link_b.id)
+            .await
+            .expect("révoqué par B")
+            .revoked_at
+            .is_some()
+    );
+    assert_not_found(
+        db.resolve_agent_download_link(link_secret_b.expose()).await,
+        "lien révoqué",
+    );
     covered.insert("agent_download_links");
     // La version Android ne doit pas survivre au test : `db_migrations` (même base, binaire suivant)
     // annule 0018, qui refuse une ligne `android`.
@@ -712,6 +743,20 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
     assert!(results.items[0].stdout.is_empty());
     assert_eq!(results.items[0].status, ResultStatus::Pending);
     assert!(results.items[0].failure_reason.is_none());
+    assert_eq!(
+        db.list_command_result_states(&b, job_b.id)
+            .await
+            .expect("états")
+            .len(),
+        1
+    );
+    assert_eq!(
+        db.command_results_snapshot(&b, job_b.id)
+            .await
+            .expect("instantané")
+            .len(),
+        1
+    );
 
     // --- org_ai_access : le réglage de B ne se lit ni ne s'écrit avec la portée de A.
     db.set_ai_access(&b, true).await.expect("accès IA de B");

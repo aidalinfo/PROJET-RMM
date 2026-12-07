@@ -316,6 +316,18 @@ impl OrgScope {
         }
     }
 
+    /// Capacité accordée par le **rôle seul**, sans l'interrupteur de l'organisation. Réservée à ce
+    /// qui arrête ou suit ce qui tourne déjà (annuler une exécution ou un déploiement, arrêter une
+    /// session d'agent IA) : couper une fonctionnalité empêche de lancer, jamais d'arrêter (#57,
+    /// ADR 0026). Système : oui ; agent : non.
+    pub fn can_by_role(&self, capability: Capability) -> bool {
+        match (&self.actor, self.role) {
+            (Actor::System(_), _) => true,
+            (Actor::User(_), Some(role)) => decide(role, capability) == Decision::Allow,
+            (Actor::User(_), None) | (Actor::Agent(_), _) => false,
+        }
+    }
+
     /// Fonctionnalité coupée par l'organisation qui retire cette capacité à l'utilisateur, alors
     /// que son rôle la lui donne : la couche API le dit dans son refus (`feature_disabled`).
     pub fn disabled_feature(&self, capability: Capability) -> Option<OrgFeature> {

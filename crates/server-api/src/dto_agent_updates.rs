@@ -356,6 +356,9 @@ pub struct NewCampaignDto {
 pub struct NewAgentDownloadLinkDto {
     /// Durée de validité, en secondes (de 1 s à 7 jours ; 24 heures par défaut).
     pub valid_for_secs: Option<u32>,
+    /// Téléchargements permis par ce lien (de 1 à 100 ; 10 par défaut). Au-delà, le lien ne sert
+    /// plus rien.
+    pub max_downloads: Option<u32>,
 }
 
 /// Lien créé. Le secret est dans `path` : il n'est rendu **qu'ici**, la base n'en garde que
@@ -368,4 +371,6 @@ pub struct AgentDownloadLinkDto {
     pub path: String,
     #[serde(with = "time::serde::rfc3339")]
     pub expires_at: OffsetDateTime,
+    /// Téléchargements permis par ce lien.
+    pub max_downloads: u32,
 }

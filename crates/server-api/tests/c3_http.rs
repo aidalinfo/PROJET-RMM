@@ -1796,6 +1796,16 @@ async fn agent_update_routes(
             Some(json!({})),
         )
         .await;
+    // Révocation d'un lien (#59) : un lien inconnu de A est introuvable (le lien réel de B est
+    // éprouvé par le test C3 de la couche d'accès aux données).
+    probe
+        .not_found(
+            Method::POST,
+            "/agent-download-links/{id}/revoke",
+            &format!("/agent-download-links/{}/revoke", uuid::Uuid::new_v4()),
+            None,
+        )
+        .await;
     probe
         .not_found(
             Method::GET,

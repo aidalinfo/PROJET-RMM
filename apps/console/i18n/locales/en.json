@@ -1142,10 +1142,15 @@
         "title": "1. Download the app",
         "help": "Scan this QR code with the phone’s camera: the browser downloads the app (no account needed).",
         "meta": "{file} · version {version} · {size}",
-        "expires": "Link valid until {date}.",
+        "expires": "Link valid until {date}, for at most {count} downloads.",
         "sideload": "During installation, Android asks to allow apps from this source; to then turn on the accessibility service, open the app info and choose “Allow restricted settings”.",
         "none": "No Android version is published on this server: the administrator must first publish the APK (Agent updates).",
-        "error": "Download link unavailable."
+        "error": "Download link unavailable.",
+        "createHelp": "The download link is created on request: it needs no account, is limited in time and number of downloads, and can be revoked at any time.",
+        "create": "Create the download link",
+        "revoke": "Revoke the link",
+        "revoked": "Link revoked: it can no longer be used to download the app.",
+        "revokeError": "Could not revoke the link."
       },
       "enroll": {
         "title": "2. Enroll the phone",

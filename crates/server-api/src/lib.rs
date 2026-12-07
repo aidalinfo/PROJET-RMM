@@ -18,6 +18,7 @@
 
 mod ai_desktop;
 pub mod auth;
+mod denials;
 pub mod dto;
 pub mod dto_agent_updates;
 pub mod dto_ai_actions;
@@ -220,6 +221,7 @@ fn api_router() -> OpenApiRouter<ApiState> {
         .routes(routes!(agent_updates::download_agent_release))
         // Lot 13 : lien de téléchargement sans compte de l'APK Android.
         .routes(routes!(agent_updates::create_download_link))
+        .routes(routes!(agent_updates::revoke_download_link))
         .routes(routes!(agent_updates::download_by_link))
         // Page publique de téléchargement de l'APK, une par organisation (ADR 0027).
         .routes(routes!(

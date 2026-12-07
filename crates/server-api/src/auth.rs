@@ -73,6 +73,27 @@ impl Ctx {
         })
     }
 
+    /// Exige une capacité **au rôle seul**, interrupteur de l'organisation ignoré
+    /// ([`OrgScope::can_by_role`]) : pour arrêter ce qui tourne déjà (#57). Un refus est audité.
+    pub async fn require_role(
+        &self,
+        state: &ApiState,
+        capability: Capability,
+    ) -> Result<(), ApiError> {
+        if self.scope.can_by_role(capability) {
+            return Ok(());
+        }
+        audit_denial(
+            state,
+            &self.scope,
+            AuditEvent::new("authz.denied")
+                .outcome(Outcome::Denied)
+                .details(json!({ "capability": crate::dto::CapabilityDto::from(capability) })),
+        )
+        .await;
+        Err(ApiError::forbidden())
+    }
+
     /// Exige l'administration de l'instance (ressources hors organisation : versions d'agent
     /// publiées) ; un refus est audité dans l'organisation active.
     pub async fn require_instance_admin(&self, state: &ApiState) -> Result<(), ApiError> {
@@ -92,7 +113,47 @@ impl Ctx {
 }
 
 /// Enregistre un refus. Un échec d'écriture est journalisé, et la requête reste refusée.
+///
+/// Écriture bornée par (organisation, acteur, action) et par fenêtre (#31,
+/// [`crate::denials`]) : au-delà de la limite, les refus sont comptés, pas écrits ; une entrée
+/// `audit.denials_throttled` l'annonce, puis en donne le compte à la fenêtre suivante.
 pub(crate) async fn audit_denial(state: &ApiState, scope: &OrgScope, event: AuditEvent) {
+    let action = event.action;
+    let decision = state.denials().check(
+        scope.org_id().as_str(),
+        &scope.actor().id(),
+        action,
+        std::time::Instant::now(),
+    );
+    let window = crate::denials::WINDOW.as_secs();
+    if decision.suppressed_before > 0 {
+        let summary = AuditEvent::new("audit.denials_throttled")
+            .outcome(Outcome::Denied)
+            .details(json!({
+                "phase": "summary",
+                "action": action,
+                "suppressed": decision.suppressed_before,
+                "window_secs": window,
+            }));
+        write_denial(state, scope, summary).await;
+    }
+    if decision.record {
+        write_denial(state, scope, event).await;
+    }
+    if decision.throttle_started {
+        let start = AuditEvent::new("audit.denials_throttled")
+            .outcome(Outcome::Denied)
+            .details(json!({
+                "phase": "start",
+                "action": action,
+                "limit": crate::denials::LIMIT,
+                "window_secs": window,
+            }));
+        write_denial(state, scope, start).await;
+    }
+}
+
+async fn write_denial(state: &ApiState, scope: &OrgScope, event: AuditEvent) {
     if let Err(error) = state.db().record_audit(scope, event).await {
         tracing::error!(?error, "refus non enregistré dans le journal d'audit");
     }
@@ -101,6 +162,8 @@ pub(crate) async fn audit_denial(state: &ApiState, scope: &OrgScope, event: Audi
 /// Ce qu'exige une route, en plus d'être authentifié.
 pub trait Requirement: Send + Sync + 'static {
     const CAPABILITY: Option<Capability>;
+    /// La capacité s'exige au rôle seul, sans l'interrupteur de l'organisation (#57).
+    const ROLE_ONLY: bool = false;
 }
 
 /// Marqueurs de [`Requirement`], un par capacité utilisée par l'API.
@@ -144,6 +207,17 @@ pub mod need {
         ManageDownloadPage => Some(Capability::ManageDownloadPage);
         ManageFeatures => Some(Capability::ManageFeatures);
     }
+
+    /// `RunCommands` au **rôle seul**, interrupteur `scripts` ignoré : suivre et arrêter ce qui
+    /// tourne déjà (annuler une exécution, lire et arrêter les demandes d'agents IA). Couper une
+    /// fonctionnalité n'empêche jamais d'arrêter (#57).
+    #[derive(Debug)]
+    pub struct StopCommands;
+
+    impl Requirement for StopCommands {
+        const CAPABILITY: Option<Capability> = Some(Capability::RunCommands);
+        const ROLE_ONLY: bool = true;
+    }
 }
 
 /// Extracteur : requête authentifiée qui a la capacité exigée par `R`.
@@ -162,10 +236,19 @@ impl<R: Requirement> Need<R> {
     /// Exige la capacité de `R` pour un contexte déjà établi (serveur MCP), puis rend le `Need` à
     /// passer au gestionnaire. Un refus est audité (`authz.denied`), comme dans l'extracteur.
     pub(crate) async fn checked(ctx: Ctx, state: &ApiState) -> Result<Self, ApiError> {
-        if let Some(capability) = R::CAPABILITY {
-            ctx.require(state, capability).await?;
+        match R::CAPABILITY {
+            Some(capability) if R::ROLE_ONLY => ctx.require_role(state, capability).await?,
+            Some(capability) => ctx.require(state, capability).await?,
+            None => {}
         }
         Ok(Self(ctx, Checked(PhantomData)))
+    }
+}
+
+impl Need<need::RunCommands> {
+    /// `RunCommands` exigé avec l'interrupteur vaut a fortiori au rôle seul.
+    pub(crate) fn into_stop(self) -> Need<need::StopCommands> {
+        Need(self.0, Checked(PhantomData))
     }
 }
 

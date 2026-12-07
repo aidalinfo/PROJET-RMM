@@ -292,10 +292,25 @@ pub(crate) async fn cancel_deployment(
     state: State,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<Json<DeploymentDto>, ApiError> {
-    require_any_deploy(&state, &ctx).await?;
+    // Au rôle seul : couper « Paquets et correctifs » n'empêche pas d'arrêter un déploiement
+    // programmé ou en cours (#57, ADR 0026).
+    if !(ctx.scope.can_by_role(Capability::ManagePackages)
+        || ctx.scope.can_by_role(Capability::InstallPatches))
+    {
+        audit_denial(
+            &state,
+            &ctx.scope,
+            AuditEvent::new("authz.denied")
+                .outcome(Outcome::Denied)
+                .details(json!({ "capability": "manage_packages|install_patches" })),
+        )
+        .await;
+        return Err(ApiError::forbidden());
+    }
     let id = DeploymentId(id);
     let deployment = state.db().get_deployment(&ctx.scope, id).await?;
-    ctx.require(&state, capability_for(deployment.kind)).await?;
+    ctx.require_role(&state, capability_for(deployment.kind))
+        .await?;
     state
         .db()
         .cancel_deployment(&ctx.scope, id, OffsetDateTime::now_utc())

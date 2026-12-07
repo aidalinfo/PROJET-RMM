@@ -238,6 +238,10 @@ impl AgentHub for FakeHub {
                         updates: self.updates.lock().expect("verrou").clone(),
                     })
                 }
+                // L'agent agit peut-être, mais sa réponse n'arrive pas dans le délai.
+                ServerMessage::FilesRequest { request, .. } if mute_files_request(&request) => {
+                    Err(DispatchError::Timeout)
+                }
                 ServerMessage::FilesRequest {
                     request_id,
                     request,
@@ -259,6 +263,16 @@ impl AgentHub for FakeHub {
         self.disconnected.lock().expect("verrou").push(*agent);
         self.is_online(agent)
     }
+}
+
+/// Création ou suppression sous `C:\\Muet` : l'agent simulé ne répond pas dans le délai.
+fn mute_files_request(request: &rmm_protocol::files::FilesRequest) -> bool {
+    use rmm_protocol::files::FilesRequest;
+    matches!(
+        request,
+        FilesRequest::CreateDirectory { path } | FilesRequest::Delete { path }
+            if path.starts_with(r"C:\Muet")
+    )
 }
 
 /// Réponse de l'agent simulé aux opérations de fichiers : un répertoire `C:\\Temp` avec un fichier,

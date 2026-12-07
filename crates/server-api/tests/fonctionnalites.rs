@@ -245,3 +245,67 @@ async fn le_serveur_mcp_applique_les_interrupteurs() {
         json!("feature_disabled")
     );
 }
+
+/// #57 : couper une fonctionnalité empêche de lancer, jamais d'arrêter. Après la coupure de
+/// `scripts` et `packages`, une exécution en cours s'annule, les demandes d'agents IA se lisent et
+/// s'arrêtent, un déploiement s'annule ; lancer reste refusé, et le rôle décide toujours.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn couper_une_fonctionnalite_laisse_arreter_ce_qui_tourne() {
+    let app = app().await;
+    let fleet = fleet(&app, "PC-ARRET").await;
+    let owner = app.token(&fleet.org, &random_user(), "owner");
+    let tech = app.token(&fleet.org, &random_user(), "technician");
+    let viewer = app.token(&fleet.org, &random_user(), "viewer");
+    let run = json!({
+        "machine_ids": [fleet.machine.id],
+        "context": "system",
+        "shell": "powershell",
+        "script": "Start-Sleep 600",
+        "timeout_secs": 900
+    });
+    let resp = app.post("/executions", &tech, run.clone()).await;
+    resp.expect(StatusCode::CREATED);
+    let job = resp.json()["execution"]["id"]
+        .as_str()
+        .expect("id")
+        .to_owned();
+
+    put_features(&app, &owner, with(&["scripts", "packages"]))
+        .await
+        .expect(StatusCode::OK);
+
+    // Lancer : refusé.
+    let resp = app.post("/executions", &tech, run).await;
+    resp.expect(StatusCode::FORBIDDEN);
+    assert_eq!(resp.code(), "feature_disabled");
+    // Arrêter : permis au rôle.
+    let resp = app
+        .post(&format!("/executions/{job}/cancel"), &tech, json!({}))
+        .await;
+    resp.expect(StatusCode::ACCEPTED);
+    assert_eq!(resp.json()["notified"], json!([fleet.machine.id]));
+    app.get("/ai-actions", &tech).await.expect(StatusCode::OK);
+    let unknown = uuid::Uuid::new_v4();
+    app.post(&format!("/ai-actions/{unknown}/stop"), &tech, json!({}))
+        .await
+        .expect(StatusCode::NOT_FOUND);
+    app.post(&format!("/deployments/{unknown}/cancel"), &owner, json!({}))
+        .await
+        .expect(StatusCode::NOT_FOUND);
+    // Le rôle décide toujours : l'observateur ne peut ni annuler ni arrêter.
+    let resp = app
+        .post(&format!("/executions/{job}/cancel"), &viewer, json!({}))
+        .await;
+    resp.expect(StatusCode::FORBIDDEN);
+    assert_eq!(resp.code(), "forbidden");
+    let resp = app
+        .post(
+            &format!("/deployments/{unknown}/cancel"),
+            &viewer,
+            json!({}),
+        )
+        .await;
+    resp.expect(StatusCode::FORBIDDEN);
+    assert_eq!(resp.code(), "forbidden");
+}

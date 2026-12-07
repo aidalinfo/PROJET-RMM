@@ -297,6 +297,14 @@ installeurs des autres systèmes restent téléchargés par la console. Le secre
 peut apparaître dans le journal d'un proxy inverse : c'est le prix d'un lien ouvert par l'appareil
 photo, borné par sa durée et par ce qu'il sert (un fichier public du produit).
 
+**Plafond et révocation du lien (#59, décision du commanditaire du 07/12/2026).** Un lien sert au plus
+`max_downloads` téléchargements (10 par défaut, 100 au plus, migration 0026) : au-delà, `404`, et
+l'audit `agent_release.download` est donc borné par lien. Il se révoque
+(`POST /api/v1/agent-download-links/{id}/revoke`, `manage_enrollment`, audit
+`agent_release.link_revoke`) et ne sert alors plus rien. La console ne crée le lien que sur demande
+(bouton « Créer le lien de téléchargement »), plus à chaque ouverture du panneau, et propose de le
+révoquer. Les liens expirés depuis plus que la rétention du journal sont purgés avec elle.
+
 ## Demande d'aide de l'utilisateur (réalisation, 01/12/2026)
 
 L'utilisateur du téléphone demande de l'aide depuis l'accueil (3b, texte facultatif) ou par « Pas

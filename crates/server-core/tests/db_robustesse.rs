@@ -12,12 +12,13 @@ mod common;
 use std::time::Duration as StdDuration;
 
 use common::*;
-use rmm_protocol::command::{ExecContext, Shell};
+use rmm_protocol::command::{ExecContext, OutputStream, Shell};
 use rmm_protocol::ids::{AgentId, DeploymentId};
 use rmm_protocol::messages::AgentMessage;
 use rmm_protocol::package::{InstallStatus, PackageResult};
 use rmm_server_core::repo::commands::{
-    NO_RESULT_REASON, NewCommandJob, ResultStatus, SESSION_LOST_REASON,
+    CommandResult, MAX_RESULTS_OUTPUT_BYTES, MAX_STORED_OUTPUT_BYTES, NO_RESULT_REASON,
+    NewCommandJob, ResultStatus, SESSION_LOST_REASON,
 };
 use rmm_server_core::repo::deployments::{
     DeploymentPayload, DeploymentStatus, DeploymentTargets, NewDeployment, TargetClaim,
@@ -457,6 +458,93 @@ async fn m3_les_executions_orphelines_sont_closes_en_echec() {
             .iter()
             .all(|r| r.status == ResultStatus::Pending)
     );
+}
+
+/// #93 : aucune lecture de résultats ne tient en mémoire plus que [`MAX_RESULTS_OUTPUT_BYTES`] de
+/// sortie. Une page s'arrête au volume (la suite reste lisible par `next_offset`), l'instantané du
+/// suivi vide les sorties au-delà, l'état servant à l'annulation n'en porte aucune.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn issue93_les_lectures_de_resultats_sont_bornees_en_volume() {
+    let db = database().await;
+    let org = random_org();
+    let scope = owner(&org);
+    let group = group(&db, &scope, "Postes").await;
+    let mut machines = Vec::new();
+    for i in 0..12 {
+        machines.push(enrolled_machine(&db, &scope, &group, &format!("PC-{i:02}")).await);
+    }
+    let created = db
+        .create_command_job(
+            &scope,
+            NewCommandJob {
+                shell: Shell::PowerShell,
+                context: ExecContext::System,
+                script: "Get-Content gros.log".into(),
+                script_id: None,
+                timeout_secs: 60,
+                max_output_bytes: MAX_STORED_OUTPUT_BYTES,
+                machines: machines.iter().map(|m| m.machine.id).collect(),
+            },
+        )
+        .await
+        .expect("ordre");
+    let chunk = "x".repeat(1_000_000);
+    for m in &machines {
+        db.append_command_output(
+            &m.scope,
+            created.job.id,
+            m.machine.id,
+            OutputStream::Stdout,
+            &chunk,
+        )
+        .await
+        .expect("sortie");
+    }
+    let budget = usize::try_from(MAX_RESULTS_OUTPUT_BYTES).expect("budget");
+    let volume = |items: &[CommandResult]| -> usize {
+        items.iter().map(|r| r.stdout.len() + r.stderr.len()).sum()
+    };
+
+    // Pages bornées : 8 sorties de 1 Mo tiennent, la 9e attend la page suivante.
+    let first = db
+        .list_command_results(&scope, created.job.id, page())
+        .await
+        .expect("page");
+    assert_eq!(first.items.len(), 8, "page coupée au volume");
+    assert!(volume(&first.items) <= budget);
+    assert_eq!(first.next_offset, Some(8));
+    let mut all = first.items;
+    let mut next = first.next_offset;
+    while let Some(offset) = next {
+        let p = db
+            .list_command_results(&scope, created.job.id, PageRequest::new(200, offset))
+            .await
+            .expect("page suivante");
+        assert!(volume(&p.items) <= budget);
+        all.extend(p.items);
+        next = p.next_offset;
+    }
+    assert_eq!(all.len(), 12, "rien de perdu d'une page à l'autre");
+    assert!(all.iter().all(|r| r.stdout.len() == 1_000_000));
+
+    // Instantané du suivi : tous les états, les sorties dans la limite du volume.
+    let snapshot = db
+        .command_results_snapshot(&scope, created.job.id)
+        .await
+        .expect("instantané");
+    assert_eq!(snapshot.len(), 12);
+    assert!(volume(&snapshot) <= budget);
+    assert_eq!(snapshot.iter().filter(|r| !r.stdout.is_empty()).count(), 8);
+
+    // État pour l'annulation : aucune sortie chargée.
+    let states = db
+        .list_command_result_states(&scope, created.job.id)
+        .await
+        .expect("états");
+    assert_eq!(states.len(), 12);
+    assert_eq!(volume(&states), 0);
+    assert!(states.iter().all(|r| r.status == ResultStatus::Pending));
 }
 
 // ---------------------------------------------------------------- M12 : verrou du contenu

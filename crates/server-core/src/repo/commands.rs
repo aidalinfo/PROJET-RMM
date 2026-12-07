@@ -26,6 +26,11 @@ use crate::scope::{OrgId, OrgScope};
 pub const MAX_STORED_OUTPUT_BYTES: u64 = 1024 * 1024;
 /// Nombre maximal de machines visées par un ordre.
 pub const MAX_MACHINES_PER_JOB: usize = 1_000;
+/// Volume de sortie (stdout + stderr) au-delà duquel une lecture de résultats s'arrête : une page de
+/// `GET /executions/{id}/results` ou l'instantané du suivi en direct ne tient jamais plus en mémoire
+/// (le premier résultat d'une page passe toujours, il est lui-même borné par
+/// [`MAX_STORED_OUTPUT_BYTES`]).
+pub const MAX_RESULTS_OUTPUT_BYTES: u64 = 8 * 1024 * 1024;
 /// Délai maximal d'une exécution.
 pub const MAX_TIMEOUT_SECS: u32 = 24 * 3600;
 /// Motif d'une exécution close parce que la session de l'agent s'est terminée avant sa fin.
@@ -221,6 +226,38 @@ const RESULT_COLUMNS: &str = "job_id, machine_id, \
       AND m.id = command_results.machine_id), false) AS machine_deleted, \
      status, exit_code, failure_reason, started_at, finished_at, duration_ms, stdout, stderr, \
      output_truncated";
+/// Colonnes d'un résultat sans sa sortie (rendue vide) : de quoi filtrer et annuler sans charger
+/// jusqu'à 1 Mio par machine.
+const RESULT_STATE_COLUMNS: &str = "job_id, machine_id, \
+     (SELECT m.hostname FROM rmm.machines m \
+      WHERE m.organization_id = command_results.organization_id \
+      AND m.id = command_results.machine_id) AS hostname, \
+     coalesce((SELECT m.deleted_at IS NOT NULL FROM rmm.machines m \
+      WHERE m.organization_id = command_results.organization_id \
+      AND m.id = command_results.machine_id), false) AS machine_deleted, \
+     status, exit_code, failure_reason, started_at, finished_at, duration_ms, \
+     '' AS stdout, '' AS stderr, output_truncated";
+
+/// Résultats de l'exécution `$2` de l'organisation `$1` (au plus `limit_clause`), chacun avec le
+/// volume cumulé de sortie depuis le premier (`acc`), son rang (`rn`) et le nombre de lignes lues
+/// (`fetched`). Le cumul se calcule dans PostgreSQL : seules les sorties retenues sortent de la base.
+fn results_with_volume(limit_clause: &str) -> String {
+    format!(
+        "SELECT p.*, sum(p.output_bytes) OVER (ORDER BY p.machine_id) AS acc, \
+         row_number() OVER (ORDER BY p.machine_id) AS rn, count(*) OVER () AS fetched FROM ( \
+         SELECT {RESULT_COLUMNS}, \
+         octet_length(stdout)::int8 + octet_length(stderr)::int8 AS output_bytes \
+         FROM rmm.command_results WHERE organization_id = $1 AND job_id = $2 \
+         ORDER BY machine_id {limit_clause}) p"
+    )
+}
+
+#[derive(sqlx::FromRow)]
+struct BoundedResultRow {
+    #[sqlx(flatten)]
+    row: ResultRow,
+    fetched: i64,
+}
 
 /// Condition SQL : le paramètre `$n` (clé de l'agent, ou NULL) désigne la machine du résultat `r`.
 /// Une machine retirée garde la clé de son agent : elle est exclue, sinon le même poste réenrôlé
@@ -425,28 +462,88 @@ impl Database {
         Ok(page.into_page(jobs))
     }
 
+    /// Une page de résultats, sorties comprises. La page s'arrête aussi au volume
+    /// [`MAX_RESULTS_OUTPUT_BYTES`] : elle peut porter moins de lignes que demandé, `next_offset`
+    /// reprend alors juste après la dernière rendue.
     pub async fn list_command_results(
         &self,
         scope: &OrgScope,
         job: JobId,
         page: PageRequest,
     ) -> Result<Page<CommandResult>> {
-        let rows: Vec<ResultRow> = sqlx::query_as(&format!(
-            "SELECT {RESULT_COLUMNS} FROM rmm.command_results \
-             WHERE organization_id = $1 AND job_id = $2 \
-             ORDER BY machine_id LIMIT $3 OFFSET $4"
+        let rows: Vec<BoundedResultRow> = sqlx::query_as(&format!(
+            "SELECT * FROM ({}) t WHERE t.acc <= $5 OR t.rn = 1 ORDER BY t.machine_id",
+            results_with_volume("LIMIT $3 OFFSET $4")
         ))
         .bind(scope.org_id().as_str())
         .bind(job.0)
         .bind(page.sql_limit())
         .bind(page.sql_offset())
+        .bind(i64::try_from(MAX_RESULTS_OUTPUT_BYTES).unwrap_or(i64::MAX))
         .fetch_all(self.pool())
         .await?;
-        let results = rows
+        let fetched = rows
+            .first()
+            .map_or(0, |r| usize::try_from(r.fetched).unwrap_or(usize::MAX));
+        let mut results = rows
             .into_iter()
-            .map(CommandResult::try_from)
+            .map(|r| CommandResult::try_from(r.row))
             .collect::<Result<Vec<_>>>()?;
+        if results.len() < fetched {
+            // Page coupée par le volume : la suite reprend après la dernière ligne rendue.
+            results.truncate(page.limit() as usize);
+            let next = page.offset() + results.len() as u64;
+            return Ok(Page {
+                items: results,
+                next_offset: Some(next),
+            });
+        }
         Ok(page.into_page(results))
+    }
+
+    /// État de chaque machine visée par l'exécution, **sans sa sortie** (rendue vide) : de quoi
+    /// filtrer un flux ou annuler. Au plus [`MAX_MACHINES_PER_JOB`] lignes, quelques centaines
+    /// d'octets chacune.
+    pub async fn list_command_result_states(
+        &self,
+        scope: &OrgScope,
+        job: JobId,
+    ) -> Result<Vec<CommandResult>> {
+        let rows: Vec<ResultRow> = sqlx::query_as(&format!(
+            "SELECT {RESULT_STATE_COLUMNS} FROM rmm.command_results \
+             WHERE organization_id = $1 AND job_id = $2 ORDER BY machine_id LIMIT $3"
+        ))
+        .bind(scope.org_id().as_str())
+        .bind(job.0)
+        .bind(i64::try_from(MAX_MACHINES_PER_JOB).unwrap_or(i64::MAX))
+        .fetch_all(self.pool())
+        .await?;
+        rows.into_iter().map(CommandResult::try_from).collect()
+    }
+
+    /// Instantané du suivi en direct : l'état de chaque machine, et sa sortie tant que le cumul
+    /// reste sous [`MAX_RESULTS_OUTPUT_BYTES`] ; au-delà, la sortie est rendue vide (le flux apporte
+    /// la suite, la relecture finale par pages la rend entière).
+    pub async fn command_results_snapshot(
+        &self,
+        scope: &OrgScope,
+        job: JobId,
+    ) -> Result<Vec<CommandResult>> {
+        let rows: Vec<ResultRow> = sqlx::query_as(&format!(
+            "SELECT t.job_id, t.machine_id, t.hostname, t.machine_deleted, t.status, t.exit_code, \
+             t.failure_reason, t.started_at, t.finished_at, t.duration_ms, \
+             CASE WHEN t.acc <= $4 OR t.rn = 1 THEN t.stdout ELSE '' END AS stdout, \
+             CASE WHEN t.acc <= $4 OR t.rn = 1 THEN t.stderr ELSE '' END AS stderr, \
+             t.output_truncated FROM ({}) t ORDER BY t.machine_id",
+            results_with_volume("LIMIT $3")
+        ))
+        .bind(scope.org_id().as_str())
+        .bind(job.0)
+        .bind(i64::try_from(MAX_MACHINES_PER_JOB).unwrap_or(i64::MAX))
+        .bind(i64::try_from(MAX_RESULTS_OUTPUT_BYTES).unwrap_or(i64::MAX))
+        .fetch_all(self.pool())
+        .await?;
+        rows.into_iter().map(CommandResult::try_from).collect()
     }
 
     pub async fn get_command_result(

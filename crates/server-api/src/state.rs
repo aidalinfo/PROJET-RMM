@@ -123,6 +123,8 @@ struct Inner {
     packages: Option<PackageRepository>,
     /// Sessions de dépannage visuel des agents IA ouvertes (ADR 0022).
     ai_desktop: Arc<crate::ai_desktop::AiDesktopSessions>,
+    /// Compteurs des refus audités, pour en borner l'écriture (#31).
+    denials: Arc<crate::denials::DenialThrottle>,
 }
 
 impl ApiState {
@@ -150,6 +152,7 @@ impl ApiState {
                 relay,
                 packages: None,
                 ai_desktop: Arc::default(),
+                denials: Arc::default(),
             }),
         }
     }
@@ -170,6 +173,11 @@ impl ApiState {
         Self {
             inner: Arc::new(inner),
         }
+    }
+
+    /// Compteurs des refus audités (#31).
+    pub(crate) fn denials(&self) -> &crate::denials::DenialThrottle {
+        &self.inner.denials
     }
 
     /// Dépôt de paquets, s'il est branché.

@@ -19,6 +19,7 @@ use axum::http::header::RETRY_AFTER;
 use axum::http::{Extensions, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use rmm_server_core::password::{Password, verify_password};
+use rmm_server_core::repo::download_links::DEFAULT_MAX_DOWNLOADS;
 use rmm_server_core::repo::download_pages::{Attempt, MAX_ATTEMPTS, PasswordChange, PasswordHash};
 use rmm_server_core::{AuditEvent, OrgScope, Outcome};
 use serde_json::json;
@@ -256,7 +257,7 @@ pub(crate) async fn create_public_download(
     }
     let (link, secret) = state
         .db()
-        .create_agent_download_link(&scope, release.id, LINK_VALIDITY)
+        .create_agent_download_link(&scope, release.id, LINK_VALIDITY, DEFAULT_MAX_DOWNLOADS)
         .await?;
     Ok((
         StatusCode::CREATED,

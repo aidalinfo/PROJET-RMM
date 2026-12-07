@@ -158,6 +158,8 @@ pub struct RetentionReport {
     pub terminal_recordings: u64,
     /// Demandes d'action des agents IA closes supprimées (issue #89).
     pub ai_action_requests: u64,
+    /// Liens de téléchargement de l'APK expirés depuis plus que la rétention (#59).
+    pub download_links: u64,
 }
 
 /// Le planificateur.
@@ -259,10 +261,15 @@ impl Scheduler {
         let terminal_recordings = self.db.purge_terminal_recordings_older_than(days).await?;
         let audit_entries = self.db.purge_audit_older_than(days).await?;
         let ai_action_requests = self.db.purge_ai_action_requests_older_than(days).await?;
+        let download_links = self
+            .db
+            .purge_agent_download_links_expired_before(days)
+            .await?;
         Ok(RetentionReport {
             audit_entries,
             terminal_recordings,
             ai_action_requests,
+            download_links,
         })
     }
 

@@ -1142,10 +1142,15 @@
         "title": "1. Télécharger l’application",
         "help": "Scannez ce QR code avec l’appareil photo du téléphone : le navigateur télécharge l’application (sans compte).",
         "meta": "{file} · version {version} · {size}",
-        "expires": "Lien valable jusqu’au {date}.",
+        "expires": "Lien valable jusqu’au {date}, pour {count} téléchargements au plus.",
         "sideload": "À l’installation, Android demande d’autoriser les applications de cette source ; pour activer ensuite le service d’accessibilité, ouvrez la fiche de l’application et choisissez « Autoriser les paramètres restreints ».",
         "none": "Aucune version Android n’est publiée sur ce serveur : l’administrateur doit d’abord publier l’APK (Mises à jour de l’agent).",
-        "error": "Lien de téléchargement indisponible."
+        "error": "Lien de téléchargement indisponible.",
+        "createHelp": "Le lien de téléchargement se crée à la demande : il est sans compte, limité dans le temps et en nombre de téléchargements, et se révoque à tout moment.",
+        "create": "Créer le lien de téléchargement",
+        "revoke": "Révoquer le lien",
+        "revoked": "Lien révoqué : il ne permet plus de télécharger l’application.",
+        "revokeError": "Révocation impossible."
       },
       "enroll": {
         "title": "2. Enrôler le téléphone",

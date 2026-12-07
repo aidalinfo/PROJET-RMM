@@ -541,6 +541,12 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
         Some(ManageEnrollment),
     ),
     (
+        "POST",
+        "/agent-download-links/{id}/revoke",
+        "/agent-download-links/{id}/revoke",
+        Some(ManageEnrollment),
+    ),
+    (
         "GET",
         "/agent-downloads/{token}",
         "/agent-downloads/rmm_apk_inconnu",
@@ -849,4 +855,37 @@ fn la_table_des_droits_couvre_exactement_le_contrat() {
         missing.is_empty() && unknown.is_empty(),
         "routes sans droit déclaré : {missing:?} ; routes inconnues du contrat : {unknown:?}"
     );
+}
+
+/// #31 : un membre qui boucle sur une route interdite ne noie pas le journal. Les refus restent des
+/// refus, mais au-delà de la limite de la fenêtre ils sont comptés sans être écrits ; un autre
+/// membre garde son propre compte.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn les_refus_en_rafale_sont_audites_dans_une_limite() {
+    let app = app().await;
+    let org = random_org();
+    let looping = random_user();
+    let token = app.token(&org, &looping, "viewer");
+    for _ in 0..200 {
+        app.get("/scripts", &token)
+            .await
+            .expect(StatusCode::FORBIDDEN);
+    }
+    let other = random_user();
+    app.get("/scripts", &app.token(&org, &other, "viewer"))
+        .await
+        .expect(StatusCode::FORBIDDEN);
+
+    let scope = rmm_server_core::OrgScope::system_for(org.clone(), "test");
+    let audit = audit_actions(&app, &scope).await;
+    let count = |action: &str, actor: &str| {
+        audit
+            .iter()
+            .filter(|(a, who, _)| a == action && who == actor)
+            .count()
+    };
+    assert_eq!(count("authz.denied", looping.as_str()), 10, "{audit:?}");
+    assert_eq!(count("audit.denials_throttled", looping.as_str()), 1);
+    assert_eq!(count("authz.denied", other.as_str()), 1);
 }

@@ -41,6 +41,12 @@ qui leur retire aussi le reste.
   donc les actions), `orgs_list` et les outils du serveur MCP, les deux décisions directes
   (`eventlogs`, `deployments`). La portée système (planificateur, CLI) n'est pas concernée : ce qui est
   déjà programmé (déploiement en cours) se termine, rien de nouveau ne peut être lancé.
+- **Arrêter reste permis (#57, décision du commanditaire du 07/12/2026).** Couper une fonctionnalité
+  empêche de lancer, jamais d'arrêter. Annuler une exécution (`POST /executions/{id}/cancel`) ou un
+  déploiement (`POST /deployments/{id}/cancel`), lire et arrêter les demandes d'agents IA
+  (`GET /ai-actions`, `GET /ai-actions/{id}`, `POST /ai-actions/{id}/stop`) se décident **sur le rôle
+  seul** (`OrgScope::can_by_role`, marqueur `need::StopCommands`), interrupteur ignoré. Rien n'est
+  annulé d'office à la coupure : un déploiement programmé reste annulable par qui en a le rôle.
 - **Refus distinct.** Un rôle qui aurait la capacité reçoit `403 feature_disabled`, et non `forbidden` :
   la console dit « désactivée pour l'organisation » plutôt que « votre rôle ne permet pas ». Le refus est
   audité (`authz.denied`, avec `feature`).

@@ -2,6 +2,27 @@
 // Régénérer : pnpm --filter @rmm/api-client generate
 
 export interface paths {
+    "/agent-download-links/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Révoque un lien de téléchargement sans compte de l'organisation (#59) : il ne sert plus rien,
+         *     aussitôt. Réservé à qui peut enrôler des machines (`manage_enrollment`), audité
+         *     (`agent_release.link_revoke`). `404` pour un lien inconnu ou d'une autre organisation.
+         */
+        post: operations["revoke_download_link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent-downloads/{token}": {
         parameters: {
             query?: never;
@@ -13,8 +34,8 @@ export interface paths {
          * Télécharge l'APK par un lien **sans compte** (lot 13, ADR 0020) : pas de jeton de la console,
          *     pas de liste d'IP (le téléphone n'est pas sur le réseau des techniciens) ; le secret du lien est
          *     la seule autorisation. Audité dans l'organisation du lien (`agent_release.download`, avec
-         *     `link_id` et l'adresse du téléphone). `404` si le lien est inconnu, expiré, ou sa version
-         *     retirée, sans dire pourquoi.
+         *     `link_id` et l'adresse du téléphone), au plus autant de fois que le plafond du lien. `404` si le
+         *     lien est inconnu, expiré, révoqué, épuisé, ou sa version retirée, sans dire pourquoi.
          */
         get: operations["download_by_link"];
         put?: never;
@@ -1616,6 +1637,11 @@ export interface components {
             expires_at: string;
             /** Format: uuid */
             id: string;
+            /**
+             * Format: int32
+             * @description Téléchargements permis par ce lien.
+             */
+            max_downloads: number;
             /** @description Chemin absolu du téléchargement (`/api/v1/agent-downloads/rmm_apk_…`), sans compte. */
             path: string;
             /** Format: uuid */
@@ -2747,6 +2773,12 @@ export interface components {
         NewAgentDownloadLinkDto: {
             /**
              * Format: int32
+             * @description Téléchargements permis par ce lien (de 1 à 100 ; 10 par défaut). Au-delà, le lien ne sert
+             *     plus rien.
+             */
+            max_downloads?: number | null;
+            /**
+             * Format: int32
              * @description Durée de validité, en secondes (de 1 s à 7 jours ; 24 heures par défaut).
              */
             valid_for_secs?: number | null;
@@ -3542,6 +3574,41 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    revoke_download_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     download_by_link: {
         parameters: {
             query?: never;

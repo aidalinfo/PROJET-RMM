@@ -13,6 +13,7 @@ use common::*;
 use rmm_protocol::files::{FilesRequest, TransferDirection};
 use rmm_protocol::messages::ServerMessage;
 use rmm_protocol::relay::ChannelKind;
+use rmm_server_core::Outcome;
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
@@ -93,6 +94,60 @@ async fn lister_creer_supprimer_passent_par_l_agent_et_sont_audites() {
     let resp = app.get(&base, &token).await;
     resp.expect(StatusCode::CONFLICT);
     assert_eq!(resp.code(), "machine_offline");
+}
+
+/// #7 et #29 : le parcours d'un poste est audité (`file.list`), et une création ou une suppression
+/// dont l'agent ne répond pas dans le délai l'est aussi, en échec avec la cause.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn parcours_et_modifications_sans_reponse_sont_audites() {
+    let app = app().await;
+    let fleet = fleet(&app, "PC-MUET").await;
+    let token = app.token(&fleet.org, &random_user(), "technician");
+    let base = format!("/machines/{}/files", fleet.machine.id);
+
+    app.get(&format!("{base}?path=C%3A%5CTemp"), &token)
+        .await
+        .expect(StatusCode::OK);
+    let resp = app
+        .post(
+            &format!("{base}/delete"),
+            &token,
+            json!({ "path": r"C:\Muet\x.txt" }),
+        )
+        .await;
+    resp.expect(StatusCode::GATEWAY_TIMEOUT);
+    assert_eq!(resp.code(), "agent_timeout");
+    let resp = app
+        .post(
+            &format!("{base}/directories"),
+            &token,
+            json!({ "path": r"C:\Muet\Nouveau" }),
+        )
+        .await;
+    resp.expect(StatusCode::GATEWAY_TIMEOUT);
+
+    let entries = app
+        .db
+        .list_audit(&fleet.scope, rmm_server_core::PageRequest::first(200))
+        .await
+        .expect("audit")
+        .items;
+    let entry = |action: &str| {
+        entries
+            .iter()
+            .find(|e| e.action == action)
+            .unwrap_or_else(|| panic!("entrée {action} absente"))
+    };
+    let list = entry("file.list");
+    assert_eq!(list.outcome, Outcome::Success);
+    assert_eq!(list.details["path"], r"C:\Temp");
+    assert_eq!(list.details["entries"], 1);
+    for action in ["file.delete", "file.mkdir"] {
+        let e = entry(action);
+        assert_eq!(e.outcome, Outcome::Failure, "{action}");
+        assert_eq!(e.details["reason"], "agent_timeout", "{action}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

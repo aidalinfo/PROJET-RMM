@@ -17,9 +17,7 @@ use axum::response::{IntoResponse, Response};
 use rmm_protocol::command::{CommandStatus, RunCommand, Shell};
 use rmm_protocol::ids::JobId;
 use rmm_protocol::messages::{AgentMessage, ServerMessage};
-use rmm_server_core::repo::commands::{
-    CommandResult, MAX_STORED_OUTPUT_BYTES, NewCommandJob, ResultStatus,
-};
+use rmm_server_core::repo::commands::{MAX_STORED_OUTPUT_BYTES, NewCommandJob, ResultStatus};
 use rmm_server_core::{
     AgentEvent, AuditEvent, MachineId, OrgId, OrgScope, Outcome, ScheduledTaskId, ScriptId,
 };
@@ -237,25 +235,6 @@ fn is_terminal(status: ResultStatus) -> bool {
     !matches!(status, ResultStatus::Pending | ResultStatus::Running)
 }
 
-async fn all_results(
-    state: &ApiState,
-    scope: &OrgScope,
-    job: JobId,
-) -> Result<Vec<CommandResult>, ApiError> {
-    let mut results = Vec::new();
-    let mut request = rmm_server_core::PageRequest::first(rmm_server_core::page::MAX_PAGE_SIZE);
-    loop {
-        let page = state.db().list_command_results(scope, job, request).await?;
-        results.extend(page.items);
-        match page.next_offset {
-            Some(offset) => {
-                request = rmm_server_core::PageRequest::new(request.limit(), offset);
-            }
-            None => return Ok(results),
-        }
-    }
-}
-
 /// Suivi en direct d'une exécution (Server-Sent Events). Événements `snapshot`, `output`,
 /// `finished`, `lagged`, puis `end` quand toutes les machines ont terminé.
 ///
@@ -280,7 +259,12 @@ pub(crate) async fn execution_events(
     // Abonné avant de lire l'état : rien ne se perd entre les deux (un doublon est possible, la
     // console garde le dernier état par machine).
     let events = state.hub().subscribe();
-    let results = all_results(&state, &ctx.scope, job.id).await?;
+    // Sorties bornées en volume (#93) : au-delà, le flux apporte la suite et la console relit les
+    // résultats par pages à la fin.
+    let results = state
+        .db()
+        .command_results_snapshot(&ctx.scope, job.id)
+        .await?;
     let filter = StreamFilter {
         org: ctx.scope.org_id().clone(),
         job: job.id,
@@ -410,7 +394,7 @@ async fn relay(
     responses((status = 202, body = CancelledExecutionDto), (status = 404, body = ErrorBody))
 )]
 pub(crate) async fn cancel_execution(
-    Need(ctx, _): Need<need::RunCommands>,
+    Need(ctx, _): Need<need::StopCommands>,
     state: State,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<(StatusCode, Json<CancelledExecutionDto>), ApiError> {
@@ -420,7 +404,11 @@ pub(crate) async fn cancel_execution(
         .db()
         .cancel_queued_commands(&ctx.scope, job.id)
         .await?;
-    let results = all_results(&state, &ctx.scope, job.id).await?;
+    // L'état suffit pour annuler : pas de sortie chargée (#93).
+    let results = state
+        .db()
+        .list_command_result_states(&ctx.scope, job.id)
+        .await?;
     let mut notified = Vec::new();
     let mut unreachable = Vec::new();
     for result in results.iter().filter(|r| !is_terminal(r.status)) {

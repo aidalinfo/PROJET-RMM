@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // « Ajouter un téléphone Android » (lot 13, ADR 0020), affiché après la création d'un jeton
 // d'enrôlement : deux QR codes à scanner depuis le téléphone.
-// 1. Télécharger l'application : lien **sans compte** et à durée limitée vers la dernière version
-//    Android publiée (`POST /agent-releases/{id}/download-links`), ouvert par l'appareil photo.
+// 1. Télécharger l'application : lien **sans compte**, à durée et à nombre de téléchargements limités,
+//    vers la dernière version Android publiée (`POST /agent-releases/{id}/download-links`), ouvert par
+//    l'appareil photo. Le lien n'est créé que sur demande (pas à chaque ouverture du panneau) et se
+//    révoque (`POST /agent-download-links/{id}/revoke`, #59).
 // 2. Enrôler : contenu `rmm-enroll:v1?url=…&fp=…&token=…` (utils/install-command.ts), lu par
 //    l'application. Le jeton n'est que dans ce QR code, montré une seule fois avec la boîte.
 // Les QR codes sont dessinés localement (uqr, SVG) : rien ne part vers un service tiers.
@@ -21,10 +23,13 @@ const api = useRmmClient()
 const apiBase = apiBaseUrl(String(useRuntimeConfig().public.rmmApiBase ?? ''), window.location.origin)
 
 const release = ref<PublishedFile | null>(null)
-const link = ref<{ url: string; expiresAt: string } | null>(null)
-const state = ref<'pending' | 'ready' | 'none' | 'error'>('pending')
+const link = ref<{ id: string; url: string; expiresAt: string; maxDownloads: number } | null>(null)
+// `idle` : APK trouvé, lien pas encore créé ; `revoked` : le lien montré a été révoqué.
+const state = ref<'pending' | 'idle' | 'creating' | 'ready' | 'revoked' | 'none' | 'error'>('pending')
 const errorText = ref<string | null>(null)
 const copied = ref(false)
+const revoking = ref(false)
+const revokeError = ref<string | null>(null)
 
 onMounted(async () => {
   try {
@@ -40,20 +45,52 @@ onMounted(async () => {
       return
     }
     release.value = apk
-    const created = await api.POST('/agent-releases/{id}/download-links', { params: { path: { id: apk.id } }, body: {} })
+    state.value = 'idle'
+  } catch (e) {
+    state.value = 'error'
+    errorText.value = t(apiErrorKey(e))
+  }
+})
+
+async function createLink() {
+  if (!release.value) return
+  state.value = 'creating'
+  copied.value = false
+  revokeError.value = null
+  try {
+    const created = await api.POST('/agent-releases/{id}/download-links', { params: { path: { id: release.value.id } }, body: {} })
     const url = created.data ? apkDownloadUrl(apiBase, created.data.path) : null
     if (created.error || !created.data || !url) {
       state.value = 'error'
       errorText.value = t(apiErrorKey(created.error))
       return
     }
-    link.value = { url, expiresAt: created.data.expires_at }
+    link.value = { id: created.data.id, url, expiresAt: created.data.expires_at, maxDownloads: created.data.max_downloads }
     state.value = 'ready'
   } catch (e) {
     state.value = 'error'
     errorText.value = t(apiErrorKey(e))
   }
-})
+}
+
+async function revokeLink() {
+  if (!link.value) return
+  revoking.value = true
+  revokeError.value = null
+  try {
+    const { error } = await api.POST('/agent-download-links/{id}/revoke', { params: { path: { id: link.value.id } } })
+    if (error) {
+      revokeError.value = t(apiErrorKey(error))
+      return
+    }
+    link.value = null
+    state.value = 'revoked'
+  } catch (e) {
+    revokeError.value = t(apiErrorKey(e))
+  } finally {
+    revoking.value = false
+  }
+}
 
 const enrollUri = computed(() => buildAndroidEnrollmentUri(props.install, props.secret))
 const fingerprint = computed(() => normalizeFingerprint(props.install.server_cert_fingerprint))
@@ -84,6 +121,14 @@ async function copyLink() {
         <RmmIcon name="error" :size="18" class="text-(--err)" />
         <span>{{ $t('enrollment.android.download.error') }} <span class="text-(--text-3)">{{ errorText }}</span></span>
       </div>
+      <div v-else-if="(state === 'idle' || state === 'creating' || state === 'revoked') && release" class="flex flex-col gap-2 text-[13px]">
+        <span v-if="state === 'revoked'" role="status" class="text-(--text-3)" data-test="android-link-revoked">{{ $t('enrollment.android.download.revoked') }}</span>
+        <span>{{ $t('enrollment.android.download.createHelp') }}</span>
+        <span class="text-xs text-(--text-3)" data-test="android-apk">{{ $t('enrollment.android.download.meta', { file: release.file_name, version: release.version, size: formatBytes(release.size_bytes, locale) }) }}</span>
+        <div>
+          <button type="button" class="rmm-btn" :disabled="state === 'creating'" data-test="android-create-link" @click="createLink">{{ $t('enrollment.android.download.create') }}</button>
+        </div>
+      </div>
       <div v-else-if="link && release" class="flex gap-4 items-start flex-wrap">
         <!-- eslint-disable-next-line vue/no-v-html -- SVG généré localement par uqr à partir du lien -->
         <div class="flex-none p-2 bg-white rounded-(--radius-sm) border border-(--border) size-[150px] [&_svg]:size-full" data-test="android-download-qr" v-html="downloadSvg" />
@@ -94,8 +139,12 @@ async function copyLink() {
             <code class="flex-1 min-w-0 px-2.5 py-1.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-[11.5px] break-all select-all" data-test="android-download-url">{{ link.url }}</code>
             <button type="button" class="rmm-btn" :title="$t('parc.copy')" data-test="android-copy-link" @click="copyLink"><RmmIcon :name="copied ? 'check' : 'content-copy'" :size="18" /></button>
           </div>
-          <span class="text-xs text-(--text-3)">{{ $t('enrollment.android.download.expires', { date: formatDateTime(link.expiresAt, locale) }) }}</span>
+          <span class="text-xs text-(--text-3)" data-test="android-link-limits">{{ $t('enrollment.android.download.expires', { date: formatDateTime(link.expiresAt, locale), count: link.maxDownloads }) }}</span>
           <span class="text-xs text-(--text-3)">{{ $t('enrollment.android.download.sideload') }}</span>
+          <div class="flex gap-2 items-center">
+            <button type="button" class="rmm-btn" :disabled="revoking" data-test="android-revoke-link" @click="revokeLink">{{ $t('enrollment.android.download.revoke') }}</button>
+            <span v-if="revokeError" role="alert" class="text-xs text-(--err)" data-test="android-revoke-error">{{ $t('enrollment.android.download.revokeError') }} {{ revokeError }}</span>
+          </div>
         </div>
       </div>
     </section>

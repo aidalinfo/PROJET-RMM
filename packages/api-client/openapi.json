@@ -15,12 +15,57 @@
     }
   ],
   "paths": {
+    "/agent-download-links/{id}/revoke": {
+      "post": {
+        "tags": [
+          "agent-updates"
+        ],
+        "summary": "Révoque un lien de téléchargement sans compte de l'organisation (#59) : il ne sert plus rien,\naussitôt. Réservé à qui peut enrôler des machines (`manage_enrollment`), audité\n(`agent_release.link_revoke`). `404` pour un lien inconnu ou d'une autre organisation.",
+        "operationId": "revoke_download_link",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agent-downloads/{token}": {
       "get": {
         "tags": [
           "agent-updates"
         ],
-        "summary": "Télécharge l'APK par un lien **sans compte** (lot 13, ADR 0020) : pas de jeton de la console,\npas de liste d'IP (le téléphone n'est pas sur le réseau des techniciens) ; le secret du lien est\nla seule autorisation. Audité dans l'organisation du lien (`agent_release.download`, avec\n`link_id` et l'adresse du téléphone). `404` si le lien est inconnu, expiré, ou sa version\nretirée, sans dire pourquoi.",
+        "summary": "Télécharge l'APK par un lien **sans compte** (lot 13, ADR 0020) : pas de jeton de la console,\npas de liste d'IP (le téléphone n'est pas sur le réseau des techniciens) ; le secret du lien est\nla seule autorisation. Audité dans l'organisation du lien (`agent_release.download`, avec\n`link_id` et l'adresse du téléphone), au plus autant de fois que le plafond du lien. `404` si le\nlien est inconnu, expiré, révoqué, épuisé, ou sa version retirée, sans dire pourquoi.",
         "operationId": "download_by_link",
         "parameters": [
           {
@@ -6648,7 +6693,8 @@
           "id",
           "release_id",
           "path",
-          "expires_at"
+          "expires_at",
+          "max_downloads"
         ],
         "properties": {
           "expires_at": {
@@ -6658,6 +6704,12 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "max_downloads": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Téléchargements permis par ce lien.",
+            "minimum": 0
           },
           "path": {
             "type": "string",
@@ -9995,6 +10047,15 @@
         "type": "object",
         "description": "Demande d'un lien de téléchargement sans compte de l'APK Android.",
         "properties": {
+          "max_downloads": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Téléchargements permis par ce lien (de 1 à 100 ; 10 par défaut). Au-delà, le lien ne sert\nplus rien.",
+            "minimum": 0
+          },
           "valid_for_secs": {
             "type": [
               "integer",

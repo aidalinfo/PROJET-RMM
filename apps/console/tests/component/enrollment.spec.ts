@@ -125,8 +125,13 @@ describe('Ajouter un téléphone Android (lot 13)', () => {
 
   function androidApi(install: { agent_url: string | null; server_cert_fingerprint: string | null }, releases: unknown[]) {
     const fake = api(install, releases)
-    fake.routes['POST /agent-releases/{id}/download-links'] = () => ok({ id: 'l1', release_id: APK.id, path: LINK_PATH, expires_at: '2026-12-02T10:00:00Z' }, 201)
+    fake.routes['POST /agent-releases/{id}/download-links'] = () => ok({ id: 'l1', release_id: APK.id, path: LINK_PATH, expires_at: '2026-12-02T10:00:00Z', max_downloads: 10 }, 201)
+    fake.routes['POST /agent-download-links/{id}/revoke'] = () => ok(undefined, 204)
     return fake
+  }
+
+  function clickTest(id: string) {
+    document.body.querySelector<HTMLButtonElement>(`[data-test="${id}"]`)!.click()
   }
 
   it('QR code de téléchargement (lien sans compte de la dernière version) et QR code d’enrôlement', async () => {
@@ -134,7 +139,12 @@ describe('Ajouter un téléphone Android (lot 13)', () => {
     h.client = fake.client
     const w = await mount(EnrollmentCreateModal, { props: { open: false, android: true } })
     await createToken(w)
+    // #59 : pas de lien tant que la personne ne le demande pas.
+    await waitFor(() => !!document.body.querySelector('[data-test="android-create-link"]'))
+    expect(fake.callsTo('POST', '/agent-releases/{id}/download-links')).toHaveLength(0)
+    clickTest('android-create-link')
     await waitFor(() => !!document.body.querySelector('[data-test="android-download-url"]'))
+    expect(text('android-link-limits')).toContain('10')
     // Lien créé pour la dernière version Android publiée.
     const link = fake.callsTo('POST', '/agent-releases/{id}/download-links')[0]
     expect((link?.options.params as { path: { id: string } }).path.id).toBe(APK.id)
@@ -148,6 +158,23 @@ describe('Ajouter un téléphone Android (lot 13)', () => {
     // Le secret disparaît à la fermeture, QR codes compris.
     await w.setProps({ open: false })
     await waitFor(() => !document.body.querySelector('[data-test="android-enroll-qr"]'))
+  })
+
+  it('#59 : le lien affiché se révoque, puis un nouveau peut être créé', async () => {
+    const fake = androidApi({ agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: PIN }, [...RELEASES, APK])
+    h.client = fake.client
+    const w = await mount(EnrollmentCreateModal, { props: { open: false, android: true } })
+    await createToken(w)
+    await waitFor(() => !!document.body.querySelector('[data-test="android-create-link"]'))
+    clickTest('android-create-link')
+    await waitFor(() => !!document.body.querySelector('[data-test="android-revoke-link"]'))
+    clickTest('android-revoke-link')
+    await waitFor(() => !!document.body.querySelector('[data-test="android-link-revoked"]'))
+    const revoke = fake.callsTo('POST', '/agent-download-links/{id}/revoke')[0]
+    expect((revoke?.options.params as { path: { id: string } }).path.id).toBe('l1')
+    // Le QR code du lien révoqué n'est plus montré ; on peut en créer un autre.
+    expect(document.body.querySelector('[data-test="android-download-qr"]')).toBeNull()
+    expect(document.body.querySelector('[data-test="android-create-link"]')).not.toBeNull()
   })
 
   it('sans APK publié, ou sans URL du plan agent : avertissements, pas de QR code trompeur', async () => {

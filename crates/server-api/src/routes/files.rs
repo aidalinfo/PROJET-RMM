@@ -126,8 +126,43 @@ pub(crate) async fn list_files(
     if let Some(path) = &query.path {
         check_path(&machine, path)?;
     }
-    let response = ask(&state, &machine, FilesRequest::List { path: query.path }).await?;
-    Ok(Json(response.into()))
+    let path = query.path.clone();
+    let result = ask(&state, &machine, FilesRequest::List { path: query.path }).await;
+    // Le parcours d'un poste en contexte SYSTEM est tracé (#29), qu'il aboutisse ou non.
+    let entries = match &result {
+        Ok(FilesResponse::Listing(listing)) => Some(listing.entries.len()),
+        _ => None,
+    };
+    let mut event = files_event("file.list", &machine, path.as_deref(), &result);
+    event.details["entries"] = json!(entries);
+    state.db().record_audit(&ctx.scope, event).await?;
+    Ok(Json(result?.into()))
+}
+
+/// Entrée d'audit d'une opération de fichiers et de son issue : refus de l'agent (`error`), ou
+/// échec de l'échange (`reason` : `agent_timeout`, `machine_offline`…) dont l'effet sur le poste
+/// est alors inconnu.
+fn files_event(
+    action: &'static str,
+    machine: &Machine,
+    path: Option<&str>,
+    result: &Result<FilesResponse, ApiError>,
+) -> AuditEvent {
+    let (outcome, error, reason) = match result {
+        Ok(FilesResponse::Failed(error)) => (Outcome::Failure, Some(error.message.clone()), None),
+        Ok(_) => (Outcome::Success, None, None),
+        Err(error) => (Outcome::Failure, None, Some(error.code())),
+    };
+    AuditEvent::new(action)
+        .target("machine", machine.id)
+        .outcome(outcome)
+        .details(json!({
+            "machine_id": machine.id,
+            "path": path,
+            "context": "system",
+            "error": error,
+            "reason": reason,
+        }))
 }
 
 /// Opération qui modifie le poste : envoyée à l'agent, auditée avec son issue.
@@ -140,23 +175,13 @@ async fn modify(
     request: FilesRequest,
 ) -> Result<FilesResultDto, ApiError> {
     check_path(machine, &path)?;
-    let response = ask(state, machine, request).await?;
-    let (outcome, error) = match &response {
-        FilesResponse::Failed(error) => (Outcome::Failure, Some(error.message.clone())),
-        _ => (Outcome::Success, None),
-    };
-    let event = AuditEvent::new(action)
-        .target("machine", machine.id)
-        .outcome(outcome)
-        .details(json!({
-            "machine_id": machine.id,
-            "path": path,
-            "context": "system",
-            "error": error,
-        }));
+    // Audité aussi quand l'échange échoue (#7) : l'ordre a pu partir et être exécuté sans que la
+    // réponse revienne (délai dépassé, connexion perdue).
+    let result = ask(state, machine, request).await;
+    let event = files_event(action, machine, Some(&path), &result);
     // Pas d'action sans trace : l'échec de l'audit fait échouer la requête (l'action est faite).
     state.db().record_audit(&ctx.scope, event).await?;
-    Ok(response.into())
+    Ok(result?.into())
 }
 
 /// Crée un répertoire sur le poste (son parent doit exister).

@@ -97,7 +97,7 @@ fn require_fresh_login(ctx: &Ctx) -> Result<(), ApiError> {
     responses((status = 200, body = AiActionPageDto), (status = 403, body = ErrorBody))
 )]
 pub(crate) async fn list_ai_actions(
-    Need(ctx, _): Need<need::RunCommands>,
+    Need(ctx, _): Need<need::StopCommands>,
     state: State,
     ApiQuery(query): ApiQuery<AiActionListQuery>,
 ) -> Result<Json<AiActionPageDto>, ApiError> {
@@ -133,7 +133,7 @@ pub(crate) async fn list_ai_actions(
     responses((status = 200, body = AiActionDto), (status = 404, body = ErrorBody))
 )]
 pub(crate) async fn get_ai_action(
-    Need(ctx, _): Need<need::RunCommands>,
+    Need(ctx, _): Need<need::StopCommands>,
     state: State,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<Json<AiActionDto>, ApiError> {
@@ -450,7 +450,7 @@ async fn approve_desktop(
     )
 )]
 pub(crate) async fn stop_ai_action(
-    Need(ctx, _): Need<need::RunCommands>,
+    Need(ctx, _): Need<need::StopCommands>,
     state: State,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<Json<AiActionDto>, ApiError> {

@@ -1175,7 +1175,7 @@ async fn call_action(
             targets.insert("execution_id".to_owned(), json!(id));
             targets.insert("request_id".to_owned(), json!(origin));
             let (_, Json(body)) = crate::routes::executions::cancel_execution(
-                checked,
+                checked.into_stop(),
                 State(state.clone()),
                 ApiPath(id),
             )
