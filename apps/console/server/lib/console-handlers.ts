@@ -5,11 +5,12 @@
 // Cloisonnement (CDC §7.5, C1/C2) : l'organisation n'est jamais lue dans la requête HTTP ; elle vient de
 // la session (organisation active) et l'appartenance est revérifiée dans la requête SQL.
 
-import { createError, defineEventHandler, getRequestHeaders, getRouterParam } from 'h3'
+import { createError, defineEventHandler, getQuery, getRequestHeaders, getRouterParam } from 'h3'
 import type { Pool } from 'pg'
 
 import type { Auth } from './auth'
 import { findPendingInvitation, listOrganizationMembers, NotAMemberError } from './console-queries'
+import { isInvitationKey } from './invitation-key'
 
 export interface ConsoleHandlerDeps {
   auth: () => Auth
@@ -33,14 +34,16 @@ export function createMembersHandler(deps: ConsoleHandlerDeps) {
 }
 
 /**
- * GET /api/console/invitations/:id : ce que la page d'acceptation affiche au destinataire, pas encore
- * connecté. Lien à capacité : l'identifiant (32 caractères aléatoires) n'est connu que du destinataire du
- * courriel ; une invitation inconnue, close ou expirée donne 404 sans distinguer ces cas.
+ * GET /api/console/invitations/:id?k=<clé> : ce que la page d'acceptation affiche au destinataire, pas
+ * encore connecté. Lien à capacité : l'identifiant est connu de celui qui invite, la clé (`k`,
+ * invitation-key.ts) n'est que dans le courriel. Clé absente ou fausse, invitation inconnue, close ou
+ * expirée : 404 sans distinguer ces cas.
  */
-export function createInvitationHandler(deps: Pick<ConsoleHandlerDeps, 'pool'>) {
+export function createInvitationHandler(deps: Pick<ConsoleHandlerDeps, 'pool'> & { secret: () => string }) {
   return defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id') ?? ''
-    const invitation = /^[A-Za-z0-9_-]{8,64}$/.test(id) ? await findPendingInvitation(deps.pool(), id) : null
+    const valid = /^[A-Za-z0-9_-]{8,64}$/.test(id) && isInvitationKey(deps.secret(), id, getQuery(event).k)
+    const invitation = valid ? await findPendingInvitation(deps.pool(), id) : null
     if (!invitation) throw createError({ statusCode: 404, statusMessage: 'Not Found', data: { code: 'INVITATION_NOT_FOUND' } })
     return invitation
   })

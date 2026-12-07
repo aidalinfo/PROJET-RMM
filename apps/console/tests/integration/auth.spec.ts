@@ -93,7 +93,7 @@ describe('connexion', () => {
     const c = new Client(auth, '203.0.113.9')
     const res = await c.post('/sign-in/email', { email: 'admin@rmm.test', password: 'mauvais-mot-de-passe' })
     expect(res.status).toBe(401)
-    expect(lastAudit('auth.sign-in')).toMatchObject({ result: 'failure', details: { email: 'admin@rmm.test' }, ip: '203.0.113.9' })
+    expect(lastAudit('auth.sign-in')).toMatchObject({ result: 'denied', details: { email: 'admin@rmm.test' }, ip: '203.0.113.9' })
   })
 
   it("pas d'inscription libre", async () => {
@@ -162,16 +162,16 @@ describe('droits des rôles (S10)', () => {
 
     const role = await tech.post('/organization/update-member-role', { memberId: viewerMember, role: 'admin', organizationId: orgs.interne })
     expect(role.status).toBe(403)
-    expect(lastAudit('member.role.update')).toMatchObject({ result: 'failure', actor: { email: 'tech@rmm.test' }, target: { type: 'member', id: viewerMember } })
+    expect(lastAudit('member.role.update')).toMatchObject({ result: 'denied', actor: { email: 'tech@rmm.test' }, target: { type: 'member', id: viewerMember } })
 
     const invite = await tech.post('/organization/invite-member', { email: 'x@exemple.test', role: 'viewer', organizationId: orgs.interne })
     expect(invite.status).toBe(403)
-    expect(lastAudit('member.invite')).toMatchObject({ result: 'failure', actor: { email: 'tech@rmm.test' } })
+    expect(lastAudit('member.invite')).toMatchObject({ result: 'denied', actor: { email: 'tech@rmm.test' } })
 
     const remove = await tech.post('/organization/remove-member', { memberIdOrEmail: viewerMember, organizationId: orgs.interne })
     // Better Auth répond 401 (« non autorisé à retirer ce membre ») sur ce chemin, 403 sur les autres.
     expect([401, 403]).toContain(remove.status)
-    expect(lastAudit('member.remove')).toMatchObject({ result: 'failure', actor: { email: 'tech@rmm.test' } })
+    expect(lastAudit('member.remove')).toMatchObject({ result: 'denied', actor: { email: 'tech@rmm.test' } })
     const still = await pool.query(`select 1 from "member" where "id" = $1`, [viewerMember])
     expect(still.rowCount).toBe(1)
   })
@@ -186,7 +186,7 @@ describe('droits des rôles (S10)', () => {
     const demote = await morelAdmin.post('/organization/update-member-role', { memberId: ownerMember, role: 'viewer', organizationId: orgs['cabinet-morel'] })
     expect(demote.status).toBe(403)
     // Refus du crochet `before` : audité lui aussi (Better Auth saute alors le crochet `after`).
-    expect(lastAudit('member.role.update')).toMatchObject({ result: 'failure', actor: { email: 'admin@cabinet-morel.test' }, details: { error: 'ONLY_OWNER_MANAGES_OWNERS' } })
+    expect(lastAudit('member.role.update')).toMatchObject({ result: 'denied', actor: { email: 'admin@cabinet-morel.test' }, details: { error: 'ONLY_OWNER_MANAGES_OWNERS' } })
   })
 
   it("un administrateur ne retire pas le propriétaire désigné par son ADRESSE ; référence introuvable refusée", async () => {
@@ -197,7 +197,7 @@ describe('droits des rôles (S10)', () => {
       const res = await morelAdmin.post('/organization/remove-member', { memberIdOrEmail: ref, organizationId: morel })
       expect([ref, res.status, res.json.code]).toEqual([ref, 403, 'ONLY_OWNER_MANAGES_OWNERS'])
     }
-    expect(lastAudit('member.remove')).toMatchObject({ result: 'failure', actor: { email: 'admin@cabinet-morel.test' }, organizationId: morel, details: { error: 'ONLY_OWNER_MANAGES_OWNERS' } })
+    expect(lastAudit('member.remove')).toMatchObject({ result: 'denied', actor: { email: 'admin@cabinet-morel.test' }, organizationId: morel, details: { error: 'ONLY_OWNER_MANAGES_OWNERS' } })
     expect((await pool.query(`select 1 from "member" where "id" = $1`, [await memberId(morel, 'admin@rmm.test')])).rowCount).toBe(1)
 
     const unknown = await morelAdmin.post('/organization/remove-member', { memberIdOrEmail: 'inconnu@exemple.test', organizationId: morel })
@@ -281,7 +281,7 @@ describe('cloisonnement entre organisations (S7, C3 pour les membres)', () => {
       await admin.post('/organization/delete', { organizationId: b }),
     ]
     for (const res of attempts) expect([res.status, res.json?.code]).toEqual([403, 'ORGANIZATION_NOT_ACTIVE'])
-    expect(lastAudit('member.invite')).toMatchObject({ result: 'failure', organizationId: b, details: { error: 'ORGANIZATION_NOT_ACTIVE' } })
+    expect(lastAudit('member.invite')).toMatchObject({ result: 'denied', organizationId: b, details: { error: 'ORGANIZATION_NOT_ACTIVE' } })
     const still = await pool.query(`select "name" from "organization" where "id" = $1`, [b])
     expect(still.rows[0]?.name).toBe('Cabinet Morel')
 
@@ -297,7 +297,7 @@ describe('cloisonnement entre organisations (S7, C3 pour les membres)', () => {
     const res = await morelAdmin.post('/organization/invite-member', { email: 'intrus@exemple.test', role: 'viewer', organizationId: orgs.interne })
     expect(res.status).toBe(403)
     expect(lastAudit('member.invite')).toMatchObject({
-      result: 'failure',
+      result: 'denied',
       actor: { email: 'admin@cabinet-morel.test' },
       organizationId: null,
       details: { requestedOrganizationId: orgs.interne, error: 'ORGANIZATION_NOT_ACTIVE' },
@@ -325,9 +325,48 @@ describe("se faire passer pour un utilisateur (plugin admin)", () => {
     expect(started.status).toBe(200)
     expect((await admin.get('/get-session')).json.user.email).toBe('lecture@rmm.test')
 
+    const adminId = await userId('admin@rmm.test')
     const res = await admin.post('/organization/invite-member', { email: 'via-imposture@exemple.test', role: 'viewer' })
     expect(res.status).toBeGreaterThanOrEqual(400)
-    expect(lastAudit('member.invite')).toMatchObject({ result: 'failure', actor: { userId: lectureId }, details: { impersonatedBy: await userId('admin@rmm.test') } })
+    // Issue #6 : l'ACTEUR est l'administrateur réel, le membre usurpé en détail.
+    expect(lastAudit('member.invite')).toMatchObject({ result: 'denied', actor: { userId: adminId, email: 'admin@rmm.test' }, details: { impersonatedBy: adminId, impersonatedUserId: lectureId } })
+    expect((await admin.post('/admin/stop-impersonating')).status).toBe(200)
+  })
+
+  it("issue #6 : sous usurpation, aucun jeton d'API (/token 403) ; l'en-tête de /get-session ne porte ni organisation ni rôle", async () => {
+    const admin = new Client(auth)
+    await admin.signIn('admin@rmm.test', PASSWORD)
+    expect((await admin.get('/token')).status).toBe(200)
+    const lectureId = await userId('lecture@rmm.test')
+    expect((await admin.post('/admin/impersonate-user', { userId: lectureId })).status).toBe(200)
+    const token = await admin.get('/token')
+    expect([token.status, token.json?.code]).toEqual([403, 'IMPERSONATION_FORBIDDEN'])
+    const session = await admin.get('/get-session')
+    const header = session.headers.get('set-auth-jwt')
+    expect(header).toBeTruthy()
+    expect(decodeJwt(header as string).payload).toMatchObject({ sub: lectureId, org_id: null, org_role: null, role: null, auth_time: null })
+    expect((await admin.post('/admin/stop-impersonating')).status).toBe(200)
+    expect((await admin.get('/token')).status).toBe(200)
+  })
+
+  it("issues #6 et #95 : début et fin de l'usurpation au journal de chaque organisation du membre, au nom de l'administrateur", async () => {
+    const admin = new Client(auth)
+    await admin.signIn('admin@rmm.test', PASSWORD)
+    const adminId = await userId('admin@rmm.test')
+    const techId = await userId('tech@rmm.test')
+    const techOrgs = (await pool.query<{ organizationId: string }>(`select "organizationId" from "member" where "userId" = $1`, [techId])).rows.map((r) => r.organizationId)
+    expect(techOrgs.length).toBeGreaterThan(0)
+    const before = audit.entries.length
+    expect((await admin.post('/admin/impersonate-user', { userId: techId })).status).toBe(200)
+    expect((await admin.post('/admin/stop-impersonating')).status).toBe(200)
+    const added = audit.entries.slice(before)
+    for (const action of ['admin.impersonate-user', 'admin.stop-impersonating']) {
+      const entries = added.filter((e) => e.action === action)
+      // L'entrée de l'action elle-même, plus une entrée au journal de CHAQUE organisation du membre usurpé.
+      expect(entries.length, action).toBe(techOrgs.length + 1)
+      for (const org of techOrgs) expect(entries.some((e) => e.organizationId === org), `${action} ${org}`).toBe(true)
+      for (const e of entries) expect(e, action).toMatchObject({ result: 'success', actor: { userId: adminId }, target: { type: 'user', id: techId } })
+    }
   })
 })
 
@@ -340,8 +379,12 @@ describe('invitation', () => {
     expect(lastAudit('member.invite')).toMatchObject({ result: 'success', organizationId: orgs['cabinet-morel'], details: { email: 'nouveau@cabinet-morel.test', role: 'technician' } })
 
     const mail = mailer.sent.find((m) => m.to === 'nouveau@cabinet-morel.test')
-    const link = mail?.text.match(/https?:\/\/\S+\/invitation\/(\S+)/)
+    const link = mail?.text.match(/https?:\/\/\S+\/invitation\/([^?\s]+)\?k=([A-Za-z0-9_-]+)/)
     expect(link?.[1]).toBe(invite.json.id)
+    const key = link?.[2] as string
+    // La clé n'est rendue à celui qui invite ni par la réponse, ni par la liste des invitations.
+    expect(JSON.stringify(invite.json)).not.toContain(key)
+    expect(JSON.stringify((await morelAdmin.get(`/organization/list-invitations?organizationId=${orgs['cabinet-morel']}`)).json)).not.toContain(key)
     const info = await findPendingInvitation(pool, invite.json.id)
     expect(info).toMatchObject({ email: 'nouveau@cabinet-morel.test', organizationName: 'Cabinet Morel', role: 'technician', accountExists: false })
 
@@ -349,15 +392,22 @@ describe('invitation', () => {
     const intruder = new Client(auth)
     const noId = await intruder.post('/sign-up/email', { email: 'nouveau@cabinet-morel.test', password: PASSWORD, name: 'Intrus' })
     expect([noId.status, noId.json.code]).toEqual([403, 'SIGN_UP_REQUIRES_INVITATION'])
-    expect(lastAudit('auth.sign-up')).toMatchObject({ result: 'failure', details: { email: 'nouveau@cabinet-morel.test', error: 'SIGN_UP_REQUIRES_INVITATION' } })
+    expect(lastAudit('auth.sign-up')).toMatchObject({ result: 'denied', details: { email: 'nouveau@cabinet-morel.test', error: 'SIGN_UP_REQUIRES_INVITATION' } })
     const other = await morelAdmin.post('/organization/invite-member', { email: 'autre@cabinet-morel.test', role: 'viewer', organizationId: orgs['cabinet-morel'] })
     expect(other.status).toBe(200)
     const wrongId = await intruder.post('/sign-up/email', { email: 'nouveau@cabinet-morel.test', password: PASSWORD, name: 'Intrus', invitationId: other.json.id })
     expect([wrongId.status, wrongId.json.code]).toEqual([403, 'SIGN_UP_REQUIRES_INVITATION'])
     expect((await pool.query(`select 1 from "user" where "email" = 'nouveau@cabinet-morel.test'`)).rowCount).toBe(0)
 
+    // Issue #8 : celui qui invite connaît l'identifiant, pas la clé du courriel : il ne crée pas le compte.
+    const inviterAttempt = await new Client(auth).post('/sign-up/email', { email: 'nouveau@cabinet-morel.test', password: PASSWORD, name: 'Faux', invitationId: invite.json.id })
+    expect([inviterAttempt.status, inviterAttempt.json.code]).toEqual([403, 'SIGN_UP_REQUIRES_INVITATION'])
+    const forgedKey = await new Client(auth).post('/sign-up/email', { email: 'nouveau@cabinet-morel.test', password: PASSWORD, name: 'Faux', invitationId: invite.json.id, invitationKey: `${key.slice(0, -2)}AA` })
+    expect([forgedKey.status, forgedKey.json.code]).toEqual([403, 'SIGN_UP_REQUIRES_INVITATION'])
+    expect((await pool.query(`select 1 from "user" where "email" = 'nouveau@cabinet-morel.test'`)).rowCount).toBe(0)
+
     const newcomer = new Client(auth)
-    const signUp = await newcomer.post('/sign-up/email', { email: 'nouveau@cabinet-morel.test', password: PASSWORD, name: 'Nouveau Venu', invitationId: invite.json.id })
+    const signUp = await newcomer.post('/sign-up/email', { email: 'nouveau@cabinet-morel.test', password: PASSWORD, name: 'Nouveau Venu', invitationId: invite.json.id, invitationKey: key })
     expect(signUp.status).toBe(200)
     const verified = await pool.query(`select "emailVerified" from "user" where "email" = 'nouveau@cabinet-morel.test'`)
     expect(verified.rows[0]?.emailVerified).toBe(true)

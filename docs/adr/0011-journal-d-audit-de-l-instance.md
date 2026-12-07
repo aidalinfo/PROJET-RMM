@@ -68,3 +68,18 @@ d'organisation, accès pour l'administrateur de l'instance.
 - Les actions de l'administrateur de l'instance qui ont **aussi** un effet dans les organisations
   (retrait d'une version d'agent) restent journalisées dans chaque organisation touchée, comme
   aujourd'hui.
+
+## Révision du 7 décembre 2026 : refus, couverture et échec d'écriture (issues #24, #32)
+
+- **`denied`** : tout refus d'autorisation de la console (statut 401 ou 403), quel que soit son code
+  métier (`ONLY_OWNER_MANAGES_OWNERS`, `ORGANIZATION_NOT_ACTIVE`…), est écrit `denied` ; `failure` reste
+  pour les autres échecs.
+- **Couverture** : chaque chemin modifiant de Better Auth est décrit par `describeAuthAction`
+  (`apps/console/server/lib/audit.ts`) ou déclaré sans audit avec sa raison (`UNAUDITED_MUTATING_PATHS`) ;
+  un test parcourt les endpoints de l'instance et échoue sur un chemin non classé.
+- **Échec d'écriture** (décision du commanditaire) : l'audit de la console est écrit après l'action de
+  Better Auth, hors de sa transaction, que la bibliothèque ne partage pas. Pour une action
+  d'administration de l'instance (`/admin/*`) réussie, un audit impossible rend une erreur 500
+  `AUDIT_WRITE_FAILED` et l'échec est journalisé ; **l'action reste appliquée**. Les autres actions restent
+  au mieux (journal du serveur). Les autres étapes du crochet (coupure des accès OAuth) s'exécutent
+  quand même.

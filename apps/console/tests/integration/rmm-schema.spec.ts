@@ -134,10 +134,13 @@ describe('schéma rmm présent', () => {
     const sink = createRmmAuditSink(pool, fallback)
     await sink.record(entry('org-audit'))
     await sink.record({ ...entry('org-audit'), result: 'failure', details: { error: 'FORBIDDEN' } })
+    // Issue #32 : un refus à code métier (403 ONLY_OWNER_MANAGES_OWNERS) est `denied`, pas `failure`.
+    await sink.record({ ...entry('org-audit'), result: 'denied', details: { error: 'ONLY_OWNER_MANAGES_OWNERS' } })
     const rows = await pool.query(`select actor_id, action, target_kind, target_id, outcome, host(source_ip) as ip, details from rmm.audit_log where organization_id = 'org-audit' order by id`)
     expect(rows.rows).toEqual([
       { actor_id: 'u1', action: 'member.role.update', target_kind: 'member', target_id: 'm1', outcome: 'success', ip: '192.0.2.10', details: { role: 'viewer', actorEmail: 'a@b.test' } },
       { actor_id: 'u1', action: 'member.role.update', target_kind: 'member', target_id: 'm1', outcome: 'denied', ip: '192.0.2.10', details: { error: 'FORBIDDEN', actorEmail: 'a@b.test' } },
+      { actor_id: 'u1', action: 'member.role.update', target_kind: 'member', target_id: 'm1', outcome: 'denied', ip: '192.0.2.10', details: { error: 'ONLY_OWNER_MANAGES_OWNERS', actorEmail: 'a@b.test' } },
     ])
     expect(fallback.entries).toHaveLength(0)
     const leaked = await pool.query(`select count(*)::int as n from rmm.instance_audit_log where details->>'actorEmail' = 'a@b.test' and target_id = 'm1'`)

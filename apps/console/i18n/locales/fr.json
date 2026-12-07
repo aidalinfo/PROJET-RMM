@@ -434,7 +434,7 @@
       "identityDescription": "Affichée dans la console et dans les e-mails d'invitation.",
       "dataTitle": "Données et propriété",
       "delete": "Supprimer l'organisation",
-      "deleteDescription": "Action irréversible : membres, invitations et réglages de l'organisation sont supprimés.",
+      "deleteDescription": "Action irréversible : membres, invitations et réglages de l'organisation sont supprimés. Son parc doit d'abord être vide : aucun appareil, déploiement ou campagne en cours, jeton d'enrôlement ni lien de téléchargement actif.",
       "deleteIrreversible": "Cette action est définitive.",
       "deleteWarning": "Les membres perdent immédiatement l'accès. Les comptes des utilisateurs ne sont pas supprimés.",
       "deleteConfirm": "Saisissez « {name} » pour confirmer",
@@ -472,7 +472,11 @@
     "YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER": "L'organisation doit garder au moins un propriétaire.",
     "INVITATION_NOT_FOUND": "Invitation introuvable ou expirée.",
     "YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION": "Cette invitation est destinée à une autre adresse.",
-    "MEMBER_NOT_FOUND": "Membre introuvable."
+    "MEMBER_NOT_FOUND": "Membre introuvable.",
+    "ORGANIZATION_NOT_EMPTY": "L'organisation a encore un parc : retirez ses appareils, arrêtez ses déploiements et campagnes en cours, révoquez ses jetons d'enrôlement et ses liens de téléchargement, puis recommencez.",
+    "AMBIGUOUS_MEMBER_REFERENCE": "Requête ambiguë : le membre est désigné deux fois.",
+    "IMPERSONATION_FORBIDDEN": "Indisponible pendant que vous agissez sous l'identité d'un autre compte.",
+    "AUDIT_WRITE_FAILED": "L'action a été appliquée mais n'a pas pu être inscrite au journal d'audit. Prévenez l'exploitant."
   },
   "executions": {
     "title": "Exécutions de scripts",

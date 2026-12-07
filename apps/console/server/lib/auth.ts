@@ -24,15 +24,16 @@ import { admin, jwt, organization, twoFactor } from 'better-auth/plugins'
 import type { Pool } from 'pg'
 
 import { ac, assignableRoles, CREATOR_ROLE, isInstanceAdmin, roles } from '../../shared/access'
-import { describeAuthAction, type AuditSink } from './audit'
+import { describeAuthAction, isAuditedAdminAction, type AuditResult, type AuditSink } from './audit'
 import { billingPlugins, billingSchemaPlugin, noteAuthLog, noteBillingFailure, runInWebhookScope, type BillingRuntime } from './billing'
 import { DEFAULT_MCP_REDIRECT_ORIGINS, mcpResourceUrl, type ConsoleConfig } from './config'
+import { invitationKey, isInvitationKey } from './invitation-key'
 import { CLIENT_IP_HEADER } from './ip-filter-handler'
 import { invitationMail, localeFromHeaders, resetPasswordMail, verifyEmailMail } from './mail-templates'
 import type { Mailer } from './mailer'
 import { revokeOAuthTokensOfUser } from './mcp-tokens'
 import { assertMcpRegistration, isOpenOAuthPath, MCP_ACCESS_TOKEN_TTL_SECONDS, MCP_OAUTH_SCOPES, MCP_RATE_LIMITS, MCP_REFRESH_TOKEN_TTL_SECONDS, normalizeMcpRegistration } from './mcp-oauth'
-import { createAiAccessReader, type AiAccessReader } from './rmm-schema'
+import { createAiAccessReader, createOrgRemnantsReader, type AiAccessReader, type OrgRemnantsReader } from './rmm-schema'
 
 export const APP_NAME = 'RMM'
 /** Durée de validité d'une invitation : 7 jours. */
@@ -61,10 +62,16 @@ export const API_TOKEN_TTL_SECONDS = 5 * 60
 export const RATE_LIMIT = { enabled: true, storage: 'memory', window: 10, max: 100 } as const
 
 export interface AuthDeps {
-  config: Pick<ConsoleConfig, 'baseUrl' | 'secret' | 'jwtIssuer' | 'jwtAudience' | 'production'> & Partial<Pick<ConsoleConfig, 'mcpRedirectOrigins'>>
+  /**
+   * `mcpEnabled` : serveur MCP servi (`RMM_MCP_RESOURCE` posée, ADR 0018). Absent ou faux : le serveur
+   * d'autorisation OAuth (`/oauth2/*`, documents `.well-known`) répond 404, inscription comprise.
+   */
+  config: Pick<ConsoleConfig, 'baseUrl' | 'secret' | 'jwtIssuer' | 'jwtAudience' | 'production'> & Partial<Pick<ConsoleConfig, 'mcpRedirectOrigins' | 'mcpEnabled'>>
   pool: Pool
   /** Réglage « Accès des agents IA » (`rmm.org_ai_access`) ; un autre schéma n'est donné que par les tests. */
   aiAccess?: AiAccessReader
+  /** Ce qui reste du parc d'une organisation (schéma `rmm`) ; un autre schéma n'est donné que par les tests. */
+  orgRemnants?: OrgRemnantsReader
   mailer: Mailer
   audit: AuditSink
   /** Facturation SaaS : absente (auto-hébergement) = aucune route ni écran de facturation. */
@@ -73,10 +80,12 @@ export interface AuthDeps {
 
 /**
  * L'invitation `invitationId` permet-elle de créer le compte `email` ? Elle doit exister, viser cette
- * adresse, être en attente et non expirée. L'identifiant (32 caractères aléatoires) n'est connu que du
- * destinataire du courriel : c'est lui, et non la seule adresse, qui prouve la possession de la boîte.
+ * adresse, être en attente et non expirée, et `key` doit être sa clé (`invitation-key.ts`). L'identifiant
+ * est connu de celui qui invite ; la clé n'est que dans le lien du courriel : c'est elle, et non
+ * l'identifiant ni l'adresse, qui prouve la possession de la boîte (issue #8).
  */
-export async function isValidSignUpInvitation(pool: Pool, invitationId: string, email: string): Promise<boolean> {
+export async function isValidSignUpInvitation(pool: Pool, secret: string, invitationId: string, key: unknown, email: string): Promise<boolean> {
+  if (!isInvitationKey(secret, invitationId, key)) return false
   const res = await pool.query(
     `select 1 from "invitation"
       where "id" = $1 and lower("email") = lower($2) and "status" = 'pending' and "expiresAt" > now() limit 1`,
@@ -118,6 +127,17 @@ async function organizationIdBySlug(pool: Pool, slug: string): Promise<string | 
 async function invitationOrganization(pool: Pool, invitationId: string): Promise<string | null> {
   const res = await pool.query<{ organizationId: string }>(`select "organizationId" from "invitation" where "id" = $1 limit 1`, [invitationId])
   return res.rows[0]?.organizationId ?? null
+}
+
+/** Organisations dont `userId` est membre (journal de chaque organisation d'un membre usurpé). */
+async function organizationsOf(pool: Pool, userId: string): Promise<string[]> {
+  const res = await pool.query<{ organizationId: string }>(`select "organizationId" from "member" where "userId" = $1 order by "organizationId"`, [userId])
+  return res.rows.map((r) => r.organizationId)
+}
+
+async function userEmail(pool: Pool, userId: string): Promise<string | null> {
+  const res = await pool.query<{ email: string }>(`select "email" from "user" where "id" = $1 limit 1`, [userId])
+  return res.rows[0]?.email ?? null
 }
 
 async function firstOrganization(pool: Pool, userId: string): Promise<string | null> {
@@ -193,15 +213,48 @@ export function isBanned(user: { banned?: unknown; banExpires?: unknown }): bool
 /**
  * Actions après lesquelles TOUS les accès OAuth (MCP) d'un compte sont coupés : un jeton de
  * rafraîchissement (`offline_access`) n'est pas lié à la session et survivrait sinon au changement de
- * mot de passe, au bannissement ou à la révocation des sessions. Valeur : où lire le compte visé.
+ * mot de passe, au bannissement ou à la révocation des sessions (issue #85). Valeur : où lire le compte
+ * visé. `session-if-others` : changement de mot de passe, seulement si la personne déconnecte aussi ses
+ * autres sessions (case de l'écran). `session-token` : compte de la session désignée, lu AVANT.
+ *
+ * `/sign-out` n'y est pas, par décision (ADR 0018, 2026-12-07) : un agent branché survit à la fermeture
+ * du navigateur, comme le prévoit OIDC Back-Channel Logout 1.0 §2.7 pour `offline_access`. La connexion
+ * reste visible et révocable dans « Mes connexions ».
  */
-const OAUTH_REVOKING_PATHS: Record<string, 'body.userId' | 'session' | 'reset-token'> = {
+const OAUTH_REVOKING_PATHS: Record<string, 'body.userId' | 'session' | 'session-if-others' | 'session-token' | 'reset-token'> = {
   '/reset-password': 'reset-token',
-  '/change-password': 'session',
+  '/change-password': 'session-if-others',
+  '/revoke-session': 'session',
+  '/revoke-sessions': 'session',
+  '/revoke-other-sessions': 'session',
   '/admin/ban-user': 'body.userId',
+  '/admin/revoke-user-session': 'session-token',
   '/admin/revoke-user-sessions': 'body.userId',
   '/admin/remove-user': 'body.userId',
   '/admin/set-user-password': 'body.userId',
+}
+
+/**
+ * Chemins refusés à une session d'usurpation (`impersonatedBy`, plugin admin ; issues #6 et #95) : elle
+ * ne crée aucun accès qui lui survive ni ne parle à l'API Rust au nom du membre. `/token` : jeton de la
+ * couture (ADR 0002), dont les services Rust ne savent pas qu'il est usurpé ; `/oauth2/*` : accès MCP
+ * de 14 jours, non lié à la session.
+ */
+const IMPERSONATION_FORBIDDEN_PATHS: ReadonlySet<string> = new Set(['/token', '/oauth2/authorize', '/oauth2/consent', '/oauth2/continue'])
+
+/** Session d'usurpation : l'administrateur réel (`impersonatedBy`), sinon `null`. */
+function impersonatorOf(session: { impersonatedBy?: unknown } | null | undefined): string | null {
+  return text(session?.impersonatedBy)
+}
+
+/** Chemins du serveur d'autorisation OAuth du MCP, fermés quand le MCP n'est pas servi (issue #56). */
+function isMcpAuthorizationPath(path: string): boolean {
+  return path.startsWith('/oauth2/') || path.startsWith('/admin/oauth2') || path.startsWith('/.well-known/')
+}
+
+/** Refus d'autorisation (401, 403) : `denied` dans l'audit, quel que soit le code métier (issue #32). */
+function isDenial(error: { status?: unknown; statusCode?: unknown }): boolean {
+  return error.statusCode === 401 || error.statusCode === 403 || error.status === 'UNAUTHORIZED' || error.status === 'FORBIDDEN'
 }
 
 export function buildAuthOptions(deps: AuthDeps) {
@@ -209,11 +262,20 @@ export function buildAuthOptions(deps: AuthDeps) {
   const mcpResource = mcpResourceUrl(config.baseUrl)
   const mcpRedirectOrigins = config.mcpRedirectOrigins ?? [...DEFAULT_MCP_REDIRECT_ORIGINS]
   const aiAccess = deps.aiAccess ?? createAiAccessReader(pool)
+  const orgRemnants = deps.orgRemnants ?? createOrgRemnantsReader(pool)
+  const mcpEnabled = config.mcpEnabled === true
   /**
    * Compte visé par une réinitialisation de mot de passe, lu AVANT (le jeton est consommé par l'endpoint),
    * par jeton : repris par le crochet `after` pour couper ses accès OAuth.
    */
   const resetTargets = new Map<string, string>()
+  /** Compte d'une session révoquée par l'administrateur (`/admin/revoke-user-session`), lu AVANT. */
+  const sessionTokenTargets = new Map<string, string>()
+  /**
+   * Fin d'une usurpation : membre usurpé et administrateur, lus AVANT (la session usurpée est supprimée
+   * par l'endpoint), par requête, pour l'audit du crochet `after`.
+   */
+  const stopImpersonations = new WeakMap<Request, { userId: string; impersonatedBy: string }>()
   // Le schéma de la facturation existe toujours (migration stable) ; ses routes, seulement si configurée.
   const billing = deps.billing
     ? billingPlugins({ billing: deps.billing, pool, audit, recordAudit: (ctx, returned) => recordAudit(ctx as HookCtx, returned) })
@@ -261,9 +323,29 @@ export function buildAuthOptions(deps: AuthDeps) {
       return undefined
     }
 
+    // Révocation d'une session par l'administrateur : le compte qu'elle porte, pour couper ses accès OAuth.
+    if (ctx.path === '/admin/revoke-user-session') {
+      const token = text(body.sessionToken)
+      const found = token ? await ctx.context.internalAdapter.findSession(token) : null
+      if (token && found) sessionTokenTargets.set(token, found.session.userId)
+    }
+
     // Fournisseur OAuth du MCP : seuls les points du protocole existent ; la gestion des clients
     // (création, changement des URL de retour, secrets, `/admin/oauth2/*`) n'existe pas (404).
     if (!isOpenOAuthPath(ctx.path ?? '')) throw new APIError('NOT_FOUND', { message: 'Not Found' })
+
+    // Session d'usurpation : ni jeton d'API, ni accès MCP (issues #6, #95).
+    if (IMPERSONATION_FORBIDDEN_PATHS.has(ctx.path ?? '')) {
+      const session = await sessionOf(ctx)
+      if (impersonatorOf(session?.session)) {
+        throw new APIError('FORBIDDEN', { code: 'IMPERSONATION_FORBIDDEN', message: 'Not available while impersonating a user' })
+      }
+    }
+    if (ctx.path === '/admin/stop-impersonating' && ctx.request) {
+      const session = await sessionOf(ctx)
+      const impersonatedBy = impersonatorOf(session?.session)
+      if (session && impersonatedBy) stopImpersonations.set(ctx.request, { userId: session.user.id, impersonatedBy })
+    }
     // Inscription dynamique publique, bornée : URL de retour en boucle locale ou origine déclarée.
     if (ctx.path === '/oauth2/register') {
       assertMcpRegistration(ctx.body, mcpRedirectOrigins)
@@ -272,11 +354,12 @@ export function buildAuthOptions(deps: AuthDeps) {
     }
 
     // Pas d'inscription libre : seulement avec l'identifiant d'une invitation en attente, non expirée,
-    // adressée à cette adresse (connaître l'adresse d'un invité ne suffit pas).
+    // adressée à cette adresse, et la clé du lien du courriel (connaître l'adresse d'un invité, ou
+    // l'identifiant de l'invitation comme celui qui invite, ne suffit pas).
     if (ctx.path === '/sign-up/email') {
       const email = text(body.email)
       const invitationId = text(body.invitationId)
-      if (!email || !invitationId || !(await isValidSignUpInvitation(pool, invitationId, email))) {
+      if (!email || !invitationId || !(await isValidSignUpInvitation(pool, config.secret, invitationId, body.invitationKey, email))) {
         throw new APIError('FORBIDDEN', { code: 'SIGN_UP_REQUIRES_INVITATION', message: 'Sign-up requires a pending invitation' })
       }
       return undefined
@@ -301,6 +384,21 @@ export function buildAuthOptions(deps: AuthDeps) {
       }
     }
 
+    // Supprimer une organisation : seulement une fois son parc vidé (issue #90, écart E25). Sinon ses
+    // machines resteraient admises, ses déploiements et campagnes s'exécuteraient et ses liens d'enrôlement
+    // resteraient valides, sans plus personne pour les arrêter. Contrôlé ici, AVANT l'endpoint : Better Auth
+    // retire l'organisation active de la session avant même son propre crochet de suppression.
+    if (ctx.path === '/organization/delete') {
+      const session = await sessionOf(ctx)
+      const organizationId = text(body.organizationId) ?? activeOrganizationOf(session)
+      if (session && organizationId) {
+        const remaining = await orgRemnants.remnants(organizationId)
+        if (remaining.length > 0) {
+          throw new APIError('CONFLICT', { code: 'ORGANIZATION_NOT_EMPTY', message: 'Empty the fleet of this organization before deleting it', remaining })
+        }
+      }
+    }
+
     // Seul un propriétaire nomme un propriétaire, et seul un propriétaire modifie ou retire un
     // propriétaire (Better Auth laisse un administrateur attribuer n'importe quel rôle).
     if (ctx.path === '/organization/invite-member' || ctx.path === '/organization/update-member-role' || ctx.path === '/organization/remove-member') {
@@ -309,7 +407,13 @@ export function buildAuthOptions(deps: AuthDeps) {
       let organizationId = text(body.organizationId) ?? activeOrganizationOf(session)
       let targetRole: string | null = null
       if (ctx.path !== '/organization/invite-member') {
-        const ref = text(body.memberId) ?? text(body.memberIdOrEmail)
+        // Le champ que Better Auth LIT : `memberIdOrEmail` pour le retrait, `memberId` pour le changement
+        // de rôle. L'autre champ présent : requête ambiguë, refusée (issue #21).
+        const removing = ctx.path === '/organization/remove-member'
+        if (body[removing ? 'memberId' : 'memberIdOrEmail'] !== undefined) {
+          throw new APIError('BAD_REQUEST', { code: 'AMBIGUOUS_MEMBER_REFERENCE', message: 'Use only memberIdOrEmail to remove a member, memberId to change a role' })
+        }
+        const ref = removing ? text(body.memberIdOrEmail) : text(body.memberId)
         if (ref) {
           // La cible se résout par identifiant OU par adresse (insensible à la casse) dans
           // l'organisation visée ; une référence fournie mais introuvable est refusée.
@@ -352,48 +456,72 @@ export function buildAuthOptions(deps: AuthDeps) {
       description.targetId = verified && oauthQuery ? new URLSearchParams(oauthQuery).get('client_id') : null
     }
     const failed = error !== null || returned === undefined
+    const result: AuditResult = !failed ? 'success' : error && isDenial(error) ? 'denied' : 'failure'
     const session = await sessionOf(ctx)
     const returnedUser = !failed && returned && typeof returned === 'object' ? (returned as { user?: { id?: string; email?: string } }).user : undefined
     const ip = ctx.headers?.get(CLIENT_IP_HEADER) || ctx.request?.headers.get(CLIENT_IP_HEADER) || null
-    const actorId = session?.user.id ?? returnedUser?.id ?? null
     const details: Record<string, string | null> = {
       ...description.details,
       ...(error ? { error: String((error.body as { code?: string } | undefined)?.code ?? error.status) } : {}),
     }
-    // Action faite en se faisant passer pour l'utilisateur (plugin admin) : l'administrateur réel.
-    const impersonatedBy = text(session?.session.impersonatedBy)
-    if (impersonatedBy) details.impersonatedBy = impersonatedBy
+    // Fin d'une usurpation : la session usurpée vient d'être supprimée, lue par la garde.
+    const stopped = ctx.path === '/admin/stop-impersonating' && ctx.request ? stopImpersonations.get(ctx.request) : undefined
+    if (stopped) description.targetId = stopped.userId
+    // Action faite en se faisant passer pour un membre (plugin admin) : l'ACTEUR est l'administrateur réel,
+    // le membre usurpé est en détail (issue #6). Le membre reste la personne dont l'appartenance compte.
+    const impersonatedBy = impersonatorOf(session?.session)
+    const memberId = session?.user.id ?? returnedUser?.id ?? null
+    let actorId = memberId
+    let actorEmail = session?.user.email ?? returnedUser?.email ?? null
     try {
+      if (impersonatedBy && session) {
+        actorId = impersonatedBy
+        actorEmail = await userEmail(pool, impersonatedBy)
+        details.impersonatedBy = impersonatedBy
+        details.impersonatedUserId = session.user.id
+      }
       let organizationId = description.organizationId ?? activeOrganizationOf(session)
-      // C5 : un ÉCHEC n'entre dans le journal d'une organisation que si l'acteur en est membre ; sinon
-      // il va au journal de l'instance (organisation nulle), l'organisation visée en détail. Une réussite
-      // vaut appartenance (ou vient de la quitter : `leave`, retrait de soi-même).
-      if (failed && organizationId && (!actorId || !(await memberRole(pool, actorId, organizationId)))) {
+      // C5 : un ÉCHEC n'entre dans le journal d'une organisation que si l'acteur (ou le membre usurpé)
+      // en est membre ; sinon il va au journal de l'instance (organisation nulle), l'organisation visée en
+      // détail. Une réussite vaut appartenance (ou vient de la quitter : `leave`, retrait de soi-même).
+      if (failed && organizationId && (!memberId || !(await memberRole(pool, memberId, organizationId)))) {
         details.requestedOrganizationId = organizationId
         organizationId = null
       }
-      await audit.record({
+      const entry = {
         occurredAt: new Date().toISOString(),
         action: description.action,
-        result: failed ? 'failure' : 'success',
-        actor: {
-          userId: actorId,
-          email: session?.user.email ?? returnedUser?.email ?? null,
-        },
+        result,
+        actor: { userId: actorId, email: actorEmail },
         organizationId,
         target: { type: description.targetType, id: description.targetId ?? session?.user.id ?? null },
         ip,
         details,
-      })
-    } catch (error) {
+      }
+      await audit.record(entry)
+      // Début et fin d'une usurpation réussie : aussi au journal de CHAQUE organisation du membre usurpé,
+      // que l'organisation lit (le journal de l'instance lui est fermé ; issues #6, #95).
+      const impersonated = result === 'success' ? (ctx.path === '/admin/impersonate-user' ? text(body?.userId) : stopped?.userId) : null
+      if (impersonated) {
+        for (const org of await organizationsOf(pool, impersonated)) {
+          await audit.record({ ...entry, organizationId: org, target: { type: 'user', id: impersonated }, details: { ...details, impersonatedUserId: impersonated } })
+        }
+      }
+    } catch (writeError) {
       // L'action a eu lieu : l'échec d'écriture de l'audit doit se voir dans le journal du serveur.
-      console.error('[audit] écriture impossible', description.action, error)
+      console.error('[audit] écriture impossible', description.action, writeError)
+      // Action d'administration de l'instance réussie sans trace : l'appelant reçoit une erreur (issue
+      // #24). L'action n'est pas annulée (Better Auth ne la met pas dans notre transaction, ADR 0011).
+      if (result === 'success' && isAuditedAdminAction(ctx.path ?? '')) {
+        throw new APIError('INTERNAL_SERVER_ERROR', { code: 'AUDIT_WRITE_FAILED', message: 'The action was applied but could not be audited' })
+      }
     }
   }
 
   /**
    * Coupe les accès OAuth du compte visé après une action RÉUSSIE de `OAUTH_REVOKING_PATHS`. Un changement
-   * de mot de passe ne coupe que si l'utilisateur déconnecte aussi ses autres sessions. Un échec de
+   * de mot de passe ne coupe que si l'utilisateur déconnecte aussi ses autres sessions : sans la case, la
+   * session volée elle-même survit, et les accès MCP avec elle (même règle). Un échec de
    * suppression est journalisé et remonte : l'action a eu lieu, mais l'appelant doit le voir.
    */
   async function revokeOAuthAfter(ctx: HookCtx, returned: unknown) {
@@ -403,11 +531,15 @@ export function buildAuthOptions(deps: AuthDeps) {
     const token = text(body.token) ?? text((ctx.query as Record<string, unknown> | undefined)?.token)
     const resetUser = where === 'reset-token' && token ? resetTargets.get(token) : undefined
     if (token) resetTargets.delete(token)
+    const sessionToken = where === 'session-token' ? text(body.sessionToken) : null
+    const sessionUser = sessionToken ? sessionTokenTargets.get(sessionToken) : undefined
+    if (sessionToken) sessionTokenTargets.delete(sessionToken)
     if (returned === undefined || isAPIError(returned)) return
     let userId: string | null = null
     if (where === 'body.userId') userId = text(body.userId)
     else if (where === 'reset-token') userId = resetUser ?? null
-    else if (body.revokeOtherSessions === true) userId = (await sessionOf(ctx))?.user.id ?? null
+    else if (where === 'session-token') userId = sessionUser ?? null
+    else if (where === 'session' || body.revokeOtherSessions === true) userId = (await sessionOf(ctx))?.user.id ?? null
     if (!userId) return
     try {
       await revokeOAuthTokensOfUser(pool, userId)
@@ -499,11 +631,12 @@ export function buildAuthOptions(deps: AuthDeps) {
     databaseHooks: {
       user: {
         create: {
-          // Un compte créé depuis une invitation : l'identifiant de l'invitation, reçu par courriel à
-          // cette adresse, vaut vérification de l'adresse (revérifié ici, pas seulement dans `before`).
+          // Un compte créé depuis une invitation : la clé du lien, reçue par courriel à cette adresse,
+          // vaut vérification de l'adresse (revérifiée ici, pas seulement dans la garde).
           before: async (user, ctx) => {
-            const invitationId = text((ctx?.body as Record<string, unknown> | undefined)?.invitationId)
-            if (ctx?.path === '/sign-up/email' && invitationId && (await isValidSignUpInvitation(pool, invitationId, user.email))) {
+            const input = (ctx?.body as Record<string, unknown> | undefined) ?? {}
+            const invitationId = text(input.invitationId)
+            if (ctx?.path === '/sign-up/email' && invitationId && (await isValidSignUpInvitation(pool, config.secret, invitationId, input.invitationKey, user.email))) {
               return { data: { ...user, emailVerified: true } }
             }
             return { data: user }
@@ -525,6 +658,10 @@ export function buildAuthOptions(deps: AuthDeps) {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // MCP coupé (ADR 0018, interrupteur unique `RMM_MCP_RESOURCE`) : le serveur d'autorisation n'existe
+        // pas, ni inscription anonyme, ni autorisation, ni découverte (issue #56). Hors audit : un anonyme
+        // ne remplit pas le journal de l'instance sur une installation qui n'a pas allumé le MCP.
+        if (!mcpEnabled && isMcpAuthorizationPath(ctx.path ?? '')) throw new APIError('NOT_FOUND', { message: 'Not Found' })
         try {
           // Corps d'inscription normalisé (client natif) : rendu au fournisseur par le contexte.
           return await guard(ctx)
@@ -538,9 +675,17 @@ export function buildAuthOptions(deps: AuthDeps) {
         // Erreur de Stripe relayée par le plugin : code de la console et journal (avant l'audit, qui
         // reprend ce code).
         noteBillingFailure(ctx.path, ctx.context.returned)
-        await recordAudit(ctx, ctx.context.returned)
-        await revokeOAuthAfter(ctx, ctx.context.returned)
-        await stepUpAfter(ctx, ctx.context.returned)
+        // Chaque étape s'exécute même si une précédente échoue (un audit impossible ne doit pas laisser
+        // les accès OAuth d'un compte banni) ; la première erreur remonte ensuite.
+        let firstError: unknown = null
+        for (const step of [recordAudit, revokeOAuthAfter, stepUpAfter]) {
+          try {
+            await step(ctx, ctx.context.returned)
+          } catch (error) {
+            firstError ??= error
+          }
+        }
+        if (firstError) throw firstError
       }),
     },
     plugins: [
@@ -554,7 +699,8 @@ export function buildAuthOptions(deps: AuthDeps) {
         invitationExpiresIn: INVITATION_TTL_SECONDS,
         cancelPendingInvitationsOnReInvite: true,
         sendInvitationEmail: async (data, request) => {
-          const url = `${config.baseUrl}/invitation/${data.id}`
+          // La clé n'est que dans ce lien : elle prouve la réception du courriel (invitation-key.ts).
+          const url = `${config.baseUrl}/invitation/${data.id}?k=${invitationKey(config.secret, data.id)}`
           await mailer.send(
             invitationMail(localeFromHeaders(request?.headers), data.email, data.inviter.user.name, data.organization.name, data.role, url),
           )
@@ -572,6 +718,12 @@ export function buildAuthOptions(deps: AuthDeps) {
           // `auth_time` (MCP v2, ajout compatible) : âge de la connexion, exigé par rmm-server pour
           // valider une action d'un agent IA.
           definePayload: async ({ user, session }) => {
+            // Session d'usurpation : `/token` est refusé (garde) ; l'en-tête `set-auth-jwt` de
+            // `/get-session` porte alors un jeton sans organisation ni rôle, que les services Rust refusent
+            // partout (issue #6).
+            if (impersonatorOf(session as { impersonatedBy?: unknown })) {
+              return { email: user.email, role: null, org_id: null, org_role: null, auth_time: null }
+            }
             const organizationId = (session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null
             return {
               email: user.email,

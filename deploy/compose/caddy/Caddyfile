@@ -115,14 +115,14 @@
 	# (`rmm.bearer.<jwt>`, terminal et bureau à distance) et dans `Authorization` ; la session dans
 	# `Cookie`. Ces en-têtes sont retirés de chaque ligne (noms canoniques Go, tels que Caddy les écrit).
 	# L'URI porte aussi des secrets : jeton de réinitialisation (`/reset-password/<jeton>`,
-	# `?token=…`), de vérification d'adresse (`?token=…`) et identifiant d'invitation
-	# (`/invitation/<id>`) ; ils sont remplacés par REDACTED (même règle que `pathForLog` de la
-	# console). `Referer` est retiré : une page ouverte avec `?token=…` le recopierait.
+	# `?token=…`), de vérification d'adresse (`?token=…`), identifiant et clé d'invitation
+	# (`/invitation/<id>?k=…`, `/api/console/invitations/<id>?k=…`) ; ils sont remplacés par REDACTED
+	# (même règle que `pathForLog` de la console). `Referer` est retiré : une page ouverte avec `?token=…` le recopierait.
 	log {
 		output stdout
 		format filter {
 			fields {
-				request>uri regexp "(?i)(/(?:reset(?:-|%2d)password|invitation)/)[^/?#]+|([?&]token=)[^&#]+" "${1}${2}REDACTED"
+				request>uri regexp "(?i)(/(?:reset(?:-|%2d)password|invitations?)/)[^/?#]+|([?&](?:token|k)=)[^&#]+" "${1}${2}REDACTED"
 				request>headers>Referer delete
 				request>headers>Authorization delete
 				request>headers>Cookie delete

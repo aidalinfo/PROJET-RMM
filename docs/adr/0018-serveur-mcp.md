@@ -161,3 +161,26 @@ de `rmcp` ne lit qu'un dossier (dépendances lourdes) : catalogue en mémoire av
 - Le réglage `org_ai_access` est une ressource d'organisation couverte par les deux tests C3.
 - Toute écriture (lancer un script, déployer…) reste hors du MCP : elle demandera une confirmation
   humaine et une décision du commanditaire.
+
+## Révision du 7 décembre 2026 : interrupteur, révocation, usurpation (issues #56, #85, #95)
+
+Décisions du commanditaire du 7 décembre 2026.
+
+- **Serveur d'autorisation coupé avec le MCP (#56).** `RMM_MCP_RESOURCE` vide : la console répond 404 à
+  tout `/api/auth/oauth2/*`, `/api/auth/.well-known/*` et aux documents de découverte servis à la racine
+  (`/.well-known/oauth-*`, `/.well-known/openid-configuration*`). Plus d'inscription anonyme de clients
+  sur une installation qui n'a pas allumé le MCP. `/api/auth/jwks` reste servi (ADR 0002).
+- **Révocation des sessions (#85).** Fermer une, plusieurs ou toutes ses sessions (`/revoke-session`,
+  `/revoke-sessions`, `/revoke-other-sessions`), ou qu'un administrateur ferme une session
+  (`/admin/revoke-user-session`), coupe tous les jetons OAuth de la personne (jetons d'accès et de
+  rafraîchissement, codes en attente ; les consentements restent). **`/sign-out` ne coupe pas** : un agent
+  branché survit à la fermeture du navigateur, comme le prévoit OIDC Back-Channel Logout 1.0 §2.7 pour un
+  jeton `offline_access` ; la connexion reste visible et révocable dans « Mes connexions ». Un changement
+  de mot de passe ne coupe que si la case « Déconnecter mes autres sessions » est cochée : sans elle, la
+  session volée elle-même survit.
+- **Usurpation (#95).** Une session d'usurpation (`impersonatedBy`, plugin admin) est refusée sur
+  `/oauth2/authorize`, `/oauth2/consent` et `/oauth2/continue` (403 `IMPERSONATION_FORBIDDEN`) : aucun
+  accès MCP de 14 jours n'est accordé au nom du membre par l'administrateur.
+
+Tests : `apps/console/tests/integration/console-securite.spec.ts` (MCP coupé : 404),
+`mcp-oauth.spec.ts` (révocations, `/sign-out`, usurpation).

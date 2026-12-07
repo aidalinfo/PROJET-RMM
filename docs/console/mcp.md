@@ -19,7 +19,8 @@ puis `docker compose up -d`. Cette seule variable sert `/mcp` (rmm-server) **et*
 d'IP de l'instance `/mcp` et les points OAuth appelés par les serveurs des clients MCP (Caddy :
 `RMM_MCP_PUBLIC_PATHS`, posée par le compose à partir de `RMM_MCP_RESOURCE`). Pour couper le MCP :
 retirer la ligne (ou `RMM_MCP_RESOURCE=`), puis `docker compose up -d` ; plus aucun de ces chemins
-n'échappe alors à la liste d'IP. Hors compose, poser ou vider vous-même `RMM_MCP_PUBLIC_PATHS` pour
+n'échappe alors à la liste d'IP, et la console ne sert plus le serveur d'autorisation OAuth (404 sur
+l'inscription de clients, l'autorisation, les jetons et la découverte). Hors compose, poser ou vider vous-même `RMM_MCP_PUBLIC_PATHS` pour
 Caddy en même temps que `RMM_MCP_RESOURCE` pour rmm-server.
 
 ## 2. Ouvrir l'organisation aux agents IA
@@ -58,8 +59,11 @@ reste valable au plus 5 minutes.
 
 Sont aussi coupés, pour toutes les applications de la personne (jetons, pas les consentements) : mot de
 passe réinitialisé, changé avec « Déconnecter mes autres sessions », mot de passe posé par un
-administrateur, compte banni, sessions révoquées ou compte supprimé par un administrateur. Un compte banni
-n'obtient plus aucun jeton.
+administrateur, compte banni, une ou plusieurs sessions fermées (par la personne ou par un
+administrateur), compte supprimé par un administrateur. Un compte banni n'obtient plus aucun jeton. Se
+déconnecter de la console (« Se déconnecter ») ne coupe **pas** les applications branchées : les retirer
+dans « Mes connexions ». Une application ne peut pas être autorisée pendant qu'un administrateur agit sous
+l'identité d'un membre.
 
 ### Jetons
 

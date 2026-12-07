@@ -3,4 +3,4 @@
 import { createProtectedResourceHandler } from '../../../lib/mcp-handlers'
 import { serverAuth, serverConfig } from '../../../utils/auth'
 
-export default createProtectedResourceHandler({ auth: serverAuth, resource: () => serverConfig().mcpResource, insertedPath: true })
+export default createProtectedResourceHandler({ auth: serverAuth, enabled: () => serverConfig().mcpEnabled, resource: () => serverConfig().mcpResource, insertedPath: true })

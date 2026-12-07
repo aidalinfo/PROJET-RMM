@@ -62,7 +62,7 @@ function auditColumns(entry: AuditEntry): unknown[] {
     entry.action,
     entry.target.type,
     entry.target.id,
-    entry.result === 'success' ? 'success' : entry.details.error === 'FORBIDDEN' || entry.details.error === 'UNAUTHORIZED' ? 'denied' : 'failure',
+    entry.result === 'success' || entry.result === 'denied' ? entry.result : entry.details.error === 'FORBIDDEN' || entry.details.error === 'UNAUTHORIZED' ? 'denied' : 'failure',
     entry.ip || null,
     JSON.stringify({ ...entry.details, actorEmail: entry.actor.email }),
   ]
@@ -176,3 +176,43 @@ export function createAiAccessReader(pool: Pool, schema = 'rmm') {
 }
 
 export type AiAccessReader = ReturnType<typeof createAiAccessReader>
+
+/**
+ * Ce qui reste du parc d'une organisation et la ferait survivre à sa suppression (issue #90, écart E25) :
+ * - `machines` : machines non retirées (un agent connu est admis sur sa seule clé) ;
+ * - `deployments` : déploiements planifiés ou en cours (le planificateur les exécute sans regarder
+ *   l'organisation) ; `agent_update_campaigns` : campagnes de mise à jour en cours ;
+ * - `enrollment_tokens` : jetons d'enrôlement utilisables ; `agent_download_links` : liens APK non échus ;
+ *   `agent_download_pages` : page publique de téléchargement activée.
+ * Une table absente (rmm-server pas encore migré) ne retient rien. Chaque requête filtre sur
+ * l'organisation demandée (C1) : figé par le test C3 de la console.
+ */
+const REMNANT_QUERIES: readonly [kind: string, table: string, where: string][] = [
+  ['machines', 'machines', 'deleted_at is null'],
+  ['deployments', 'deployments', `status in ('scheduled', 'running')`],
+  ['agent_update_campaigns', 'agent_update_campaigns', `status = 'running'`],
+  ['enrollment_tokens', 'enrollment_tokens', 'revoked_at is null and expires_at > now() and use_count < max_uses'],
+  ['agent_download_links', 'agent_download_links', 'expires_at > now()'],
+  ['agent_download_pages', 'agent_download_pages', 'enabled'],
+]
+
+export function createOrgRemnantsReader(pool: Pool, schema = 'rmm') {
+  const tables = REMNANT_QUERIES.map(([kind, table, where]) => {
+    const qualified = `${checkSchema(schema)}.${table}`
+    return { kind, sql: `select exists (select 1 from ${qualified} where organization_id = $1 and ${where}) as found`, present: presenceProbe(pool, qualified) }
+  })
+  return {
+    /** Sortes de ressources qui restent à `organizationId` (vide : l'organisation peut être supprimée). */
+    async remnants(organizationId: string): Promise<string[]> {
+      const found: string[] = []
+      for (const t of tables) {
+        if (!(await t.present())) continue
+        const res = await pool.query<{ found: boolean }>(t.sql, [organizationId])
+        if (res.rows[0]?.found) found.push(t.kind)
+      }
+      return found
+    },
+  }
+}
+
+export type OrgRemnantsReader = ReturnType<typeof createOrgRemnantsReader>

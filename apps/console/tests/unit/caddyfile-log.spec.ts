@@ -41,6 +41,12 @@ describe('Caddyfile : URI du journal d’accès', () => {
     expect(mask(`/api/auth/RESET%2Dpassword/${secret}`)).toBe('/api/auth/RESET%2Dpassword/REDACTED')
   })
 
+  it("masque l'identifiant et la clé d'une invitation (issue #8)", () => {
+    expect(mask(`/invitation/${secret}?k=${secret}`)).toBe('/invitation/REDACTED?k=REDACTED')
+    expect(mask(`/api/console/invitations/${secret}?k=${secret}`)).toBe('/api/console/invitations/REDACTED?k=REDACTED')
+    expect(mask(`/login?redirect=%2Finvitation%2Fx&k=${secret}`)).toBe('/login?redirect=%2Finvitation%2Fx&k=REDACTED')
+  })
+
   it('laisse intactes les autres URI', () => {
     for (const uri of ['/', '/api/v1/machines?page=2', '/reset-password', '/settings/billing?tokens=1', '/api/auth/get-session']) {
       expect(mask(uri)).toBe(uri)

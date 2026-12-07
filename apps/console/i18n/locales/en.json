@@ -434,7 +434,7 @@
       "identityDescription": "Shown in the console and in invitation emails.",
       "dataTitle": "Data and ownership",
       "delete": "Delete the organisation",
-      "deleteDescription": "Irreversible: members, invitations and settings of the organisation are deleted.",
+      "deleteDescription": "Irreversible: members, invitations and settings of the organisation are deleted. Its fleet must be empty first: no device, running deployment or campaign, active enrolment token or download link.",
       "deleteIrreversible": "This action is permanent.",
       "deleteWarning": "Members immediately lose access. User accounts are not deleted.",
       "deleteConfirm": "Type “{name}” to confirm",
@@ -472,7 +472,11 @@
     "YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER": "The organisation must keep at least one owner.",
     "INVITATION_NOT_FOUND": "Invitation not found or expired.",
     "YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION": "This invitation is meant for another address.",
-    "MEMBER_NOT_FOUND": "Member not found."
+    "MEMBER_NOT_FOUND": "Member not found.",
+    "ORGANIZATION_NOT_EMPTY": "The organisation still has a fleet: remove its devices, stop its running deployments and campaigns, revoke its enrolment tokens and download links, then try again.",
+    "AMBIGUOUS_MEMBER_REFERENCE": "Ambiguous request: the member is designated twice.",
+    "IMPERSONATION_FORBIDDEN": "Not available while you act as another account.",
+    "AUDIT_WRITE_FAILED": "The action was applied but could not be written to the audit log. Notify the operator."
   },
   "executions": {
     "title": "Script runs",

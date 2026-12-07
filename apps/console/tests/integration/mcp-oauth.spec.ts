@@ -62,7 +62,7 @@ beforeAll(async () => {
   )
   aiAccess = createAiAccessReader(pool, AI_SCHEMA)
   auth = createAuth({
-    config: { baseUrl: BASE_URL, secret: SECRET, jwtIssuer: BASE_URL, jwtAudience: 'rmm-server', production: false, mcpRedirectOrigins: ['https://claude.ai'] },
+    config: { baseUrl: BASE_URL, secret: SECRET, jwtIssuer: BASE_URL, jwtAudience: 'rmm-server', production: false, mcpRedirectOrigins: ['https://claude.ai'], mcpEnabled: true },
     pool,
     mailer: createMemoryMailer(),
     audit,
@@ -70,11 +70,11 @@ beforeAll(async () => {
   })
 
   const router = createRouter()
-  router.get('/.well-known/oauth-protected-resource', createProtectedResourceHandler({ auth: () => auth, resource: () => RESOURCE }))
-  router.get('/.well-known/oauth-protected-resource/**:path', createProtectedResourceHandler({ auth: () => auth, resource: () => RESOURCE, insertedPath: true }))
-  router.get('/.well-known/oauth-authorization-server', createIssuerMetadataHandler({ auth: () => auth, document: 'oauth-authorization-server' }))
-  router.get('/.well-known/oauth-authorization-server/**:path', createIssuerMetadataHandler({ auth: () => auth, document: 'oauth-authorization-server', insertedPath: true }))
-  router.get('/.well-known/openid-configuration', createIssuerMetadataHandler({ auth: () => auth, document: 'openid-configuration' }))
+  router.get('/.well-known/oauth-protected-resource', createProtectedResourceHandler({ auth: () => auth, enabled: () => true, resource: () => RESOURCE }))
+  router.get('/.well-known/oauth-protected-resource/**:path', createProtectedResourceHandler({ auth: () => auth, enabled: () => true, resource: () => RESOURCE, insertedPath: true }))
+  router.get('/.well-known/oauth-authorization-server', createIssuerMetadataHandler({ auth: () => auth, enabled: () => true, document: 'oauth-authorization-server' }))
+  router.get('/.well-known/oauth-authorization-server/**:path', createIssuerMetadataHandler({ auth: () => auth, enabled: () => true, document: 'oauth-authorization-server', insertedPath: true }))
+  router.get('/.well-known/openid-configuration', createIssuerMetadataHandler({ auth: () => auth, enabled: () => true, document: 'openid-configuration' }))
   router.get('/api/console/mcp-consent', createMcpConsentHandler({ auth: () => auth, aiAccess: () => aiAccess }))
   router.get('/api/console/mcp-clients', createMcpClientsListHandler({ auth: () => auth, pool: () => pool }))
   router.delete('/api/console/mcp-clients/:clientId', createMcpClientRevokeHandler({ auth: () => auth, pool: () => pool, audit: () => audit }))
@@ -84,7 +84,7 @@ beforeAll(async () => {
   server = (request) => (new URL(request.url).pathname.startsWith('/api/auth/') ? auth.handler(request) : web(request))
 
   const ctx = await auth.$context
-  for (const key of ['alice', 'bob', 'carol', 'dave', 'erin', 'frank', 'admin']) {
+  for (const key of ['alice', 'bob', 'carol', 'dave', 'erin', 'frank', 'gina', 'hugo', 'ines', 'jules', 'kim', 'admin']) {
     const created = await ctx.internalAdapter.createUser({ email: email(key), name: `${key} ${RUN}`, emailVerified: true, role: key === 'admin' ? 'admin' : 'user' }, { method: 'admin' })
     await ctx.internalAdapter.linkAccount({ userId: created.id, providerId: 'credential', accountId: created.id, password: await ctx.password.hash(PASSWORD) })
     users[key] = created.id
@@ -584,5 +584,72 @@ describe('revue : écran, codes en attente, mot de passe, bannissement, 2FA', ()
     const second = await client.post('/two-factor/verify-totp', { code: totp(secret), oauth_query: oauthQuery })
     expect(second.status, JSON.stringify(second.json)).toBe(200)
     expect(redirectOf(second).pathname).toBe('/consent')
+  })
+})
+
+describe('#85 : révocation des sessions par la personne', () => {
+  it('/revoke-sessions : rafraîchissement refusé', async () => {
+    const clientId = await registerClient()
+    const gina = await signedIn('gina')
+    const tokens = await authorizeAndExchange(gina, clientId)
+    expect((await gina.post('/revoke-sessions')).status).toBe(200)
+    expect((await refresh(clientId, tokens.refresh_token as string)).status).toBeGreaterThanOrEqual(400)
+  })
+
+  it('/revoke-other-sessions depuis une autre session : rafraîchissement refusé', async () => {
+    const clientId = await registerClient()
+    const stolen = await signedIn('hugo')
+    const tokens = await authorizeAndExchange(stolen, clientId)
+    const victim = await signedIn('hugo')
+    expect((await victim.post('/revoke-other-sessions')).status).toBe(200)
+    expect((await refresh(clientId, tokens.refresh_token as string)).status).toBeGreaterThanOrEqual(400)
+  })
+
+  it('/revoke-session (une session désignée) : rafraîchissement refusé', async () => {
+    const clientId = await registerClient()
+    const stolen = await signedIn('ines')
+    const tokens = await authorizeAndExchange(stolen, clientId)
+    const victim = await signedIn('ines')
+    const oldest = (await pool.query<{ token: string }>(`select "token" from "session" where "userId" = $1 order by "createdAt" asc limit 1`, [users.ines])).rows[0]?.token
+    expect(oldest).toBeTruthy()
+    expect((await victim.post('/revoke-session', { token: oldest })).status).toBe(200)
+    expect((await refresh(clientId, tokens.refresh_token as string)).status).toBeGreaterThanOrEqual(400)
+  })
+
+  it('/admin/revoke-user-session (une session désignée par l’administrateur) : rafraîchissement refusé', async () => {
+    const clientId = await registerClient()
+    const jules = await signedIn('jules')
+    const tokens = await authorizeAndExchange(jules, clientId)
+    const sessionToken = (await pool.query<{ token: string }>(`select "token" from "session" where "userId" = $1 order by "createdAt" desc limit 1`, [users.jules])).rows[0]?.token as string
+    expect(sessionToken).toBeTruthy()
+    const admin = await signedIn('admin')
+    expect((await admin.post('/admin/revoke-user-session', { sessionToken })).status).toBe(200)
+    expect((await refresh(clientId, tokens.refresh_token as string)).status).toBeGreaterThanOrEqual(400)
+  })
+
+  it('/sign-out : la connexion de l’agent survit (décision ADR 0018), révocable dans « Mes connexions »', async () => {
+    const clientId = await registerClient()
+    const kim = await signedIn('kim')
+    const tokens = await authorizeAndExchange(kim, clientId)
+    expect((await kim.post('/sign-out')).status).toBe(200)
+    const res = await refresh(clientId, tokens.refresh_token as string)
+    expect(res.status, JSON.stringify(res.json)).toBe(200)
+  })
+})
+
+describe('#95 : aucun accès MCP accordé pendant une usurpation', () => {
+  it('authorize et consent refusés (403 IMPERSONATION_FORBIDDEN) ; aucun consentement ni jeton pour le membre', async () => {
+    const clientId = await registerClient()
+    const admin = await signedIn('admin')
+    expect((await admin.post('/admin/impersonate-user', { userId: users.alice })).status).toBe(200)
+    const { challenge } = pkce()
+    const authorize = await admin.get(authorizePath(clientId, challenge))
+    expect([authorize.status, authorize.json?.code]).toEqual([403, 'IMPERSONATION_FORBIDDEN'])
+    const oauthQuery = await signQuery(new URLSearchParams({ response_type: 'code', client_id: clientId, redirect_uri: REDIRECT, scope: 'openid offline_access', resource: RESOURCE, code_challenge: challenge, code_challenge_method: 'S256' }))
+    const consent = await admin.post('/oauth2/consent', { accept: true, oauth_query: oauthQuery })
+    expect([consent.status, consent.json?.code]).toEqual([403, 'IMPERSONATION_FORBIDDEN'])
+    expect((await pool.query(`select 1 from "oauthConsent" where "clientId" = $1`, [clientId])).rowCount).toBe(0)
+    expect((await pool.query(`select 1 from "oauthRefreshToken" where "clientId" = $1`, [clientId])).rowCount).toBe(0)
+    expect((await admin.post('/admin/stop-impersonating')).status).toBe(200)
   })
 })

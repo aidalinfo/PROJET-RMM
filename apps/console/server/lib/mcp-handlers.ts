@@ -57,8 +57,9 @@ function notFound(code: string) {
  * `/.well-known/oauth-protected-resource[/mcp]` (RFC 9728) : le document que désigne le
  * `WWW-Authenticate` du 401 de rmm-server. `insertedPath` : forme à chemin inséré, seul `mcp` existe.
  */
-export function createProtectedResourceHandler(deps: Pick<McpHandlerDeps, 'auth'> & { resource: () => string; insertedPath?: boolean }) {
+export function createProtectedResourceHandler(deps: Pick<McpHandlerDeps, 'auth'> & { enabled: () => boolean; resource: () => string; insertedPath?: boolean }) {
   return defineEventHandler(async (event) => {
+    if (!deps.enabled()) throw notFound('MCP_DISABLED')
     if (deps.insertedPath && getRouterParam(event, 'path') !== 'mcp') throw notFound('NOT_A_RESOURCE')
     const body = protectedResourceDocument(deps.resource(), await issuerOf(deps.auth()))
     return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=300' } })
@@ -70,8 +71,10 @@ export function createProtectedResourceHandler(deps: Pick<McpHandlerDeps, 'auth'
  * racine, ou avec le chemin de l'émetteur inséré (RFC 8414 § 3.1). L'émetteur par défaut est à la
  * racine : la forme à chemin inséré n'existe alors pas (404).
  */
-export function createIssuerMetadataHandler(deps: Pick<McpHandlerDeps, 'auth'> & { document: 'oauth-authorization-server' | 'openid-configuration'; insertedPath?: boolean }) {
+export function createIssuerMetadataHandler(deps: Pick<McpHandlerDeps, 'auth'> & { enabled: () => boolean; document: 'oauth-authorization-server' | 'openid-configuration'; insertedPath?: boolean }) {
   return defineEventHandler(async (event) => {
+    // MCP coupé (ADR 0018) : pas de serveur d'autorisation, donc rien à découvrir (issue #56).
+    if (!deps.enabled()) throw notFound('MCP_DISABLED')
     const auth = deps.auth()
     if (deps.insertedPath) {
       const segment = issuerPathSegment(await issuerOf(auth))

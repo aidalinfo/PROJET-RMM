@@ -29,9 +29,10 @@ import { createInvitationHandler, createMembersHandler } from '../../server/lib/
 import { createInstanceInfoHandler } from '../../server/lib/instance-info'
 import { createMcpClientRevokeHandler, createMcpClientsListHandler, createMcpConsentHandler } from '../../server/lib/mcp-handlers'
 import { isOpenOAuthPath } from '../../server/lib/mcp-oauth'
-import { createAiAccessReader } from '../../server/lib/rmm-schema'
+import { invitationKey } from '../../server/lib/invitation-key'
+import { createAiAccessReader, createOrgRemnantsReader } from '../../server/lib/rmm-schema'
 import { createMemoryMailer } from '../../server/lib/mailer'
-import { createPool } from '../../server/lib/db'
+import { checkSchemaName, createPool } from '../../server/lib/db'
 import { migrate } from '../../server/scripts/migrate'
 import { createFakeStripe } from './fake-stripe'
 import { BASE_URL, Client, type WebHandler } from './helpers'
@@ -41,6 +42,7 @@ const PASSWORD = `C3-${randomBytes(9).toString('base64url')}!4`
 const RETURN = '/settings/billing'
 const PLANS: BillingPlan[] = [{ name: 'standard', label: 'Standard', priceId: 'test_price_standard' }]
 const API_DIR = fileURLToPath(new URL('../../server/api', import.meta.url))
+const SECRET = randomBytes(32).toString('base64url')
 
 let pool: pg.Pool
 let auth: Auth
@@ -126,13 +128,13 @@ beforeAll(async () => {
   // avec un autre secret, ferait échouer la signature.
   savedJwks = (await pool.query(`select * from "jwks"`)).rows
   await pool.query(`delete from "jwks"`)
-  const config = { baseUrl: BASE_URL, secret: randomBytes(32).toString('base64url'), jwtIssuer: BASE_URL, jwtAudience: 'rmm-server', production: false }
+  const config = { baseUrl: BASE_URL, secret: SECRET, jwtIssuer: BASE_URL, jwtAudience: 'rmm-server', production: false, mcpEnabled: true }
   auth = createAuth({ config, pool, mailer: createMemoryMailer(), audit: createMemoryAuditSink(), billing: { stripeClient: fake.client, webhookSecret: randomBytes(24).toString('hex'), plans: PLANS } })
 
   // Routes Nitro de la console, montées comme dans `server/api/console/**` (mêmes fabriques).
   const router = createRouter()
   router.get('/api/console/members', createMembersHandler({ auth: () => auth, pool: () => pool }))
-  router.get('/api/console/invitations/:id', createInvitationHandler({ pool: () => pool }))
+  router.get('/api/console/invitations/:id', createInvitationHandler({ pool: () => pool, secret: () => SECRET }))
   router.get('/api/console/mcp-clients', createMcpClientsListHandler({ auth: () => auth, pool: () => pool }))
   router.delete('/api/console/mcp-clients/:clientId', createMcpClientRevokeHandler({ auth: () => auth, pool: () => pool, audit: () => createMemoryAuditSink() }))
   router.get('/api/console/mcp-consent', createMcpConsentHandler({ auth: () => auth, aiAccess: () => createAiAccessReader(pool) }))
@@ -325,11 +327,18 @@ describe("C3 console : l'organisation A n'atteint aucune ressource de B", () => 
     expect((await probeRoute(anonymous, 'console/members.get.ts', '/api/console/members')).status).toBe(401)
 
     // Lien à capacité (destinataire non connecté) : une invitation de B annulée, inconnue ou mal formée
-    // est introuvable, sans distinguer ces cas. Une invitation EN ATTENTE est lisible par qui détient son
-    // identifiant (32 caractères aléatoires remis par courriel au seul destinataire) : voir ROUTES.
+    // est introuvable, sans distinguer ces cas. Une invitation EN ATTENTE n'est lisible qu'avec la clé du
+    // lien du courriel (`k`, invitation-key.ts) : l'identifiant seul, connu de celui qui invite, ne
+    // suffit pas (issue #8). Voir ROUTES.
     for (const id of [b.canceledInvitationId, `inconnue${RUN}${RUN}`, '..%2F..%2Fx', 'x']) {
-      const res = await probeRoute(alice, 'console/invitations/[id].get.ts', `/api/console/invitations/${id}`)
-      expect([res.status, res.json?.data?.code], id).toEqual([404, 'INVITATION_NOT_FOUND'])
+      for (const k of ['', invitationKey(SECRET, id)]) {
+        const res = await probeRoute(alice, 'console/invitations/[id].get.ts', `/api/console/invitations/${id}?k=${encodeURIComponent(k)}`)
+        expect([res.status, res.json?.data?.code], id).toEqual([404, 'INVITATION_NOT_FOUND'])
+      }
+    }
+    for (const k of ['', 'faux', invitationKey(SECRET, b.canceledInvitationId), invitationKey(`${SECRET}x`, b.invitationId)]) {
+      const res = await probeRoute(alice, 'console/invitations/[id].get.ts', `/api/console/invitations/${b.invitationId}?k=${encodeURIComponent(k)}`)
+      expect([res.status, res.json?.data?.code], k).toEqual([404, 'INVITATION_NOT_FOUND'])
     }
   })
 
@@ -389,6 +398,34 @@ describe("C3 console : l'organisation A n'atteint aucune ressource de B", () => 
       // 415 : point qui n'accepte qu'un corps de formulaire (`/oauth2/end-session/confirm`), refusé avant
       // même la garde ; tout autre point fermé répond 404 (garde `isOpenOAuthPath`).
       expect([404, 415], `${method} ${endpoint.path} : ${res.status}`).toContain(res.status)
+    }
+  })
+
+  it("parc restant (suppression d'organisation, issue #90) : celui de B ne compte ni ne se lit pour A", async () => {
+    // Le lecteur sert à refuser la suppression d'une organisation qui a encore un parc : chacune de ses
+    // requêtes filtre sur l'organisation visée. Parc de B dans un schéma propre à la suite.
+    const fleet = checkSchemaName(`c3_parc_${RUN}`)
+    await pool.query(`
+      create schema ${fleet};
+      create table ${fleet}.machines (organization_id text not null, deleted_at timestamptz);
+      create table ${fleet}.deployments (organization_id text not null, status text not null);
+      create table ${fleet}.agent_update_campaigns (organization_id text not null, status text not null);
+      create table ${fleet}.enrollment_tokens (organization_id text not null, expires_at timestamptz not null, max_uses int not null, use_count int not null default 0, revoked_at timestamptz);
+      create table ${fleet}.agent_download_links (organization_id text not null, expires_at timestamptz not null);
+      create table ${fleet}.agent_download_pages (organization_id text not null, enabled boolean not null);`)
+    try {
+      const B = orgs.b as string
+      await pool.query(`insert into ${fleet}.machines (organization_id) values ($1)`, [B])
+      await pool.query(`insert into ${fleet}.deployments (organization_id, status) values ($1, 'running')`, [B])
+      await pool.query(`insert into ${fleet}.agent_update_campaigns (organization_id, status) values ($1, 'running')`, [B])
+      await pool.query(`insert into ${fleet}.enrollment_tokens (organization_id, expires_at, max_uses) values ($1, now() + interval '1 day', 3)`, [B])
+      await pool.query(`insert into ${fleet}.agent_download_links (organization_id, expires_at) values ($1, now() + interval '1 day')`, [B])
+      await pool.query(`insert into ${fleet}.agent_download_pages (organization_id, enabled) values ($1, true)`, [B])
+      const reader = createOrgRemnantsReader(pool, fleet)
+      expect(await reader.remnants(orgs.a as string)).toEqual([])
+      expect(await reader.remnants(B)).toHaveLength(6)
+    } finally {
+      await pool.query(`drop schema if exists ${fleet} cascade`)
     }
   })
 

@@ -223,3 +223,11 @@ et de sa dernière confirmation par un code TOTP (`session.stepUpAt`, posée qua
 `/two-factor/verify-totp` réussit sur une session ouverte). Un jeton déjà en cache garde l'ancienne
 valeur : la console le renouvelle après la confirmation.
 
+*Révision du 7 décembre 2026 (issue #6, décision du commanditaire)* : **pas de jeton de la couture pour
+une session d'usurpation** (`session.impersonatedBy`, plugin admin). `/api/auth/token` y répond 403
+`IMPERSONATION_FORBIDDEN`, et le jeton de l'en-tête `set-auth-jwt` de `/get-session` n'y porte ni
+`org_id`, ni `org_role`, ni `role`, ni `auth_time` : les services Rust le refusent partout. Le contrat
+du jeton ne change pas (aucune revendication `impersonated_by`) : une action sur le parc n'est jamais
+attribuée au membre usurpé. Dans la console, les actions faites sous usurpation sont auditées au nom de
+l'administrateur (`impersonatedUserId` en détail), et le début comme la fin de l'usurpation sont écrits
+au journal de chaque organisation du membre.

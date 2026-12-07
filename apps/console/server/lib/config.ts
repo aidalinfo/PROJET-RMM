@@ -53,6 +53,11 @@ export interface ConsoleConfig {
    * boucle locale (`RMM_MCP_REDIRECT_ORIGINS`, séparées par des virgules).
    */
   mcpRedirectOrigins: string[]
+  /**
+   * Serveur MCP servi (`RMM_MCP_RESOURCE` posée, interrupteur unique de l'ADR 0018). Faux : le serveur
+   * d'autorisation OAuth de la console répond 404 lui aussi (inscription, autorisation, découverte).
+   */
+  mcpEnabled: boolean
   mailFrom: string
   smtp: SmtpConfig | null
   billing: BillingConfig | null
@@ -101,6 +106,7 @@ export function loadConfig(env: Env = process.env): ConsoleConfig {
     jwtAudience: env.RMM_JWT_AUDIENCE?.trim() || 'rmm-server',
     mcpResource: mcpResourceUrl(baseUrl),
     mcpRedirectOrigins: parseMcpRedirectOrigins(env.RMM_MCP_REDIRECT_ORIGINS),
+    mcpEnabled: !!env.RMM_MCP_RESOURCE?.trim(),
     mailFrom: env.SMTP_FROM?.trim() || `RMM <no-reply@${new URL(baseUrl).hostname}>`,
     smtp,
     billing: loadBillingConfig(env),

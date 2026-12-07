@@ -18,7 +18,9 @@ interface InvitationInfo {
 const { t } = useI18n()
 const route = useRoute()
 const id = computed(() => String(route.params.id ?? ''))
-const { data: invitation, status } = await useFetch<InvitationInfo>(() => `/api/console/invitations/${encodeURIComponent(id.value)}`)
+// Clé du lien du courriel : seule preuve de sa réception, exigée par le serveur (issue #8).
+const key = computed(() => (typeof route.query.k === 'string' ? route.query.k : ''))
+const { data: invitation, status } = await useFetch<InvitationInfo>(() => `/api/console/invitations/${encodeURIComponent(id.value)}`, { query: { k: key } })
 const session = authClient.useSession()
 
 const name = ref('')
@@ -67,9 +69,10 @@ async function createAccount() {
   pending.value = true
   try {
     const email = invitation.value.email
-    // L'identifiant de l'invitation (reçu par courriel) est exigé par le serveur pour créer le compte ;
-    // champ hors du type du client Better Auth (le corps de /sign-up/email accepte des champs en plus).
-    const body = { email, name: name.value.trim(), password: password.value, invitationId: id.value }
+    // L'identifiant de l'invitation et la clé du lien (reçu par courriel) sont exigés par le serveur pour
+    // créer le compte ; champs hors du type du client Better Auth (le corps de /sign-up/email accepte des
+    // champs en plus).
+    const body = { email, name: name.value.trim(), password: password.value, invitationId: id.value, invitationKey: key.value }
     const signUp = await authClient.signUp.email(body)
     if (signUp.error) {
       error.value = t(authErrorKey(signUp.error))

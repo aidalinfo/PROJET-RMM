@@ -153,8 +153,11 @@ export function normalizeRequestPath(rawPath: string): string | null {
   return `/${segments.join('/')}`
 }
 
-/** Segments suivis d'un secret dans le chemin : jeton de réinitialisation, identifiant d'invitation. */
-const SECRET_FOLLOWS = new Set(['reset-password', 'invitation'])
+/**
+ * Segments suivis d'un secret dans le chemin : jeton de réinitialisation, identifiant d'invitation (page
+ * et route `/api/console/invitations/<id>`). La requête (`?k=`, clé d'invitation) n'est jamais écrite.
+ */
+const SECRET_FOLLOWS = new Set(['reset-password', 'invitation', 'invitations'])
 
 function safeDecode(segment: string): string {
   try {

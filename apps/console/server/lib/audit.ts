@@ -5,7 +5,8 @@
 // qu'elle n'existe pas, la console écrit ses entrées par `AuditSink` dans le journal structuré du
 // serveur (une ligne JSON par entrée, clé `audit`). Brancher la table = fournir un autre `AuditSink`.
 
-export type AuditResult = 'success' | 'failure'
+/** `denied` : refus d'autorisation (401, 403), quel que soit le code métier ; `failure` : autre échec. */
+export type AuditResult = 'success' | 'failure' | 'denied'
 
 export interface AuditEntry {
   occurredAt: string
@@ -123,15 +124,88 @@ export function describeAuthAction(path: string, body: Body, returned: unknown):
       const accept = field(body, 'accept')
       return { action: 'mcp_client.consent', targetType: 'oauth_client', targetId: null, organizationId: null, details: { accepted: accept === true ? 'true' : accept === false ? 'false' : null } }
     }
+    case '/two-factor/generate-backup-codes':
+      return { action: 'user.two-factor.backup-codes', targetType: 'user', targetId: null, organizationId: null, details: {} }
+    // Sessions de la personne : en fermer une, toutes, ou toutes sauf la courante (coupe aussi ses accès
+    // MCP, auth.ts `OAUTH_REVOKING_PATHS`). Le jeton de session n'est jamais écrit.
+    case '/revoke-session':
+    case '/revoke-sessions':
+    case '/revoke-other-sessions':
+      return { action: `user.${path.slice(1)}`, targetType: 'user', targetId: null, organizationId: null, details: {} }
+    // Le destinataire décline : l'organisation de l'invitation, rendue par Better Auth.
+    case '/organization/reject-invitation':
+      return { action: 'invitation.reject', targetType: 'invitation', targetId: str(field(body, 'invitationId')), organizationId: str(field(field(returned, 'invitation'), 'organizationId')), details: {} }
     case '/admin/set-role':
     case '/admin/create-user':
+    case '/admin/update-user':
     case '/admin/ban-user':
     case '/admin/unban-user':
     case '/admin/remove-user':
     case '/admin/set-user-password':
     case '/admin/impersonate-user':
+    case '/admin/stop-impersonating':
+    case '/admin/revoke-user-sessions':
       return { action: `admin.${path.slice('/admin/'.length)}`, targetType: 'user', targetId: str(field(body, 'userId')), organizationId: null, details: { role: str(field(body, 'role')) } }
+    // Session désignée par son jeton (jamais écrit) : la cible est le compte, lu par auth.ts quand il le peut.
+    case '/admin/revoke-user-session':
+      return { action: 'admin.revoke-user-session', targetType: 'user', targetId: null, organizationId: null, details: {} }
     default:
       return null
   }
+}
+
+/**
+ * Chemins de Better Auth qui MODIFIENT un état et ne sont pas audités, avec la raison. Tout autre chemin
+ * modifiant (méthode POST) doit être décrit par `describeAuthAction` : figé par un test qui parcourt
+ * les endpoints de l'instance (issue #24).
+ */
+export const UNAUDITED_MUTATING_PATHS: Readonly<Record<string, string>> = {
+  '/sign-out': 'fin de la session de la personne, sans effet sur ses droits',
+  '/update-session': 'organisation active, aucune donnée modifiée',
+  '/update-user': 'nom et image de la personne',
+  '/organization/set-active': 'organisation active de la session',
+  '/organization/check-slug': 'lecture',
+  '/organization/get-invitation': 'lecture',
+  '/send-verification-email': 'envoi de courriel, limité en débit',
+  '/request-password-reset': 'envoi de courriel, limité en débit ; la réinitialisation est auditée',
+  '/verify-password': 'contrôle, aucune modification',
+  '/two-factor/get-totp-uri': 'lecture (mot de passe exigé)',
+  '/two-factor/send-otp': 'non utilisé (TOTP seulement)',
+  '/two-factor/verify-otp': 'non utilisé (TOTP seulement)',
+  '/admin/has-permission': 'lecture',
+  '/admin/list-users': 'lecture',
+  '/admin/list-user-sessions': 'lecture',
+  '/admin/get-user': 'lecture',
+  '/token': 'émission du jeton de la couture, à chaque appel de la console',
+  '/jwks': 'clés publiques',
+  '/stripe/webhook': 'audité par billing.ts (refus ici, événements acceptés là-bas)',
+  '/get-session': 'lecture',
+  '/organization/has-permission': 'lecture',
+  // Comptes sociaux et changement d'adresse ou suppression par la personne : non configurés, l'endpoint
+  // refuse (aucun fournisseur social, `changeEmail` et `deleteUser` désactivés).
+  '/sign-in/social': 'aucun fournisseur social configuré',
+  '/callback/:id': 'aucun fournisseur social configuré',
+  '/link-social': 'aucun fournisseur social configuré',
+  '/unlink-account': 'aucun fournisseur social configuré',
+  '/refresh-token': 'aucun fournisseur social configuré',
+  '/get-access-token': 'aucun fournisseur social configuré',
+  '/change-email': 'changement d’adresse désactivé',
+  '/delete-user': 'suppression par la personne désactivée',
+  // Points du protocole OAuth du MCP : la décision de la personne (`/oauth2/consent`) et l'inscription
+  // d'un client sont auditées ; le reste est le parcours ou l'usage des jetons par le client.
+  '/oauth2/authorize': 'parcours ; la décision est auditée (/oauth2/consent)',
+  '/oauth2/continue': 'parcours ; la décision est auditée (/oauth2/consent)',
+  '/oauth2/token': 'échange ou rafraîchissement par le client, après un consentement audité',
+  '/oauth2/introspect': 'lecture par le client',
+  '/oauth2/revoke': 'le client renonce à son propre jeton',
+  '/oauth2/userinfo': 'lecture',
+  '/oauth2/public-client-prelogin': 'lecture (nom et logo du client)',
+}
+
+/**
+ * Action d'administration de l'instance (plugin admin) : son audit est exigé. Une réussite qui ne peut
+ * être auditée répond par une erreur (auth.ts, issue #24).
+ */
+export function isAuditedAdminAction(path: string): boolean {
+  return path.startsWith('/admin/') && describeAuthAction(path, undefined, undefined) !== null
 }

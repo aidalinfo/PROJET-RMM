@@ -269,7 +269,7 @@ describe('droits et cloisonnement (C3)', () => {
     expect(fake.callsTo('billingPortal.sessions.create')).toHaveLength(portals)
     expect((await rows(orgs.a as string))[0]).toMatchObject({ plan: 'premium', status: 'active', cancelAtPeriodEnd: false })
     // C5 : l'échec d'un non-membre ne va pas au journal de A, mais à celui de l'instance (A en détail).
-    const refused = audit.entries.filter((e) => e.action === 'billing.subscription.upgrade' && e.result === 'failure' && e.actor.userId === users['owner-b'])
+    const refused = audit.entries.filter((e) => e.action === 'billing.subscription.upgrade' && e.result !== 'success' && e.actor.userId === users['owner-b'])
     expect(refused.some((e) => e.organizationId === null && e.details.requestedOrganizationId === orgs.a)).toBe(true)
     expect(refused.some((e) => e.organizationId === orgs.a)).toBe(false)
   })

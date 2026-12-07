@@ -29,6 +29,10 @@ export const KNOWN_ERROR_CODES = [
   'INVITATION_NOT_FOUND',
   'YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION',
   'MEMBER_NOT_FOUND',
+  'ORGANIZATION_NOT_EMPTY',
+  'AMBIGUOUS_MEMBER_REFERENCE',
+  'IMPERSONATION_FORBIDDEN',
+  'AUDIT_WRITE_FAILED',
 ] as const
 
 /** Clé de traduction du message d'une erreur Better Auth (`errors.<CODE>`, sinon `errors.generic`). */
