@@ -10,7 +10,7 @@ import type pg from 'pg'
 import { createLogAuditSink } from '../lib/audit'
 import { createAuth, type Auth } from '../lib/auth'
 import { loadConfig } from '../lib/config'
-import { createPool } from '../lib/db'
+import { createDataPool, createPool } from '../lib/db'
 import { createMailer } from '../lib/mailer'
 import type { OrgRole } from '../../shared/access'
 
@@ -93,12 +93,14 @@ if (isMain) {
   }
   const config = loadConfig()
   const pool = createPool(config.databaseUrl, 2)
-  const auth = createAuth({ config, pool, mailer: createMailer({ from: config.mailFrom, smtp: null, production: false }), audit: createLogAuditSink() })
+  // Tables du parc sous leur propre rôle (issue #22) : les gardes de Better Auth peuvent les lire.
+  const dataPool = createDataPool(config.dataDatabaseUrl, 2)
+  const auth = createAuth({ config, pool, dataPool, mailer: createMailer({ from: config.mailFrom, smtp: null, production: false }), audit: createLogAuditSink() })
   seed(auth, pool, password)
     .then(() => console.info(`db:seed : ${SEED_USERS.length} comptes et ${SEED_ORGANIZATIONS.length} organisations prêts`))
     .catch((error: unknown) => {
       console.error('db:seed : échec', error)
       process.exitCode = 1
     })
-    .finally(() => pool.end())
+    .finally(() => Promise.all([pool.end(), dataPool.end()]))
 }

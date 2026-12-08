@@ -45,6 +45,7 @@ services:
     environment:
       NODE_ENV: development
       DATABASE_URL: "postgres://rmm:${RMM_DB_PASSWORD:?RMM_DB_PASSWORD manquant}@db:5432/rmm"
+      RMM_DATA_DATABASE_URL: "postgres://rmm_console_data:${RMM_DB_CONSOLE_DATA_PASSWORD:?RMM_DB_CONSOLE_DATA_PASSWORD manquant}@db:5432/rmm"
       BETTER_AUTH_URL: https://console.${RMM_DOMAIN:-rmm.localhost}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET manquant}
       RMM_SEED_PASSWORD: ${RMM_SEED_PASSWORD:?RMM_SEED_PASSWORD manquant (mode local)}

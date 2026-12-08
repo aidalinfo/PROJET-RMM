@@ -45,7 +45,10 @@ export interface BillingConfig {
 }
 
 export interface ConsoleConfig {
+  /** Rôle `rmm` : schéma `auth` seulement. */
   databaseUrl: string
+  /** Rôle `rmm_console_data` : schéma `rmm` seulement (`RMM_DATA_DATABASE_URL`, issue #22). */
+  dataDatabaseUrl: string
   /** URL publique de la console (`BETTER_AUTH_URL`), origine des liens envoyés par courriel. */
   baseUrl: string
   secret: string
@@ -118,6 +121,8 @@ export function loadConfig(env: Env = process.env): ConsoleConfig {
 
   return {
     databaseUrl: required(env, 'DATABASE_URL'),
+    // Absente : DATABASE_URL (développement, tests) ; voir `dataDatabaseUrl` (db.ts).
+    dataDatabaseUrl: env.RMM_DATA_DATABASE_URL?.trim() || required(env, 'DATABASE_URL'),
     baseUrl,
     secret,
     jwtIssuer: env.RMM_JWT_ISSUER?.trim() || baseUrl,

@@ -58,11 +58,18 @@ describe('docker-compose.yml : profil d’exécution (issue #36)', () => {
 
 describe('docker-compose.yml : rôles PostgreSQL (issue #22)', () => {
   const all = services()
-  const user = (name: string) => /^postgres:\/\/([^:]+):/.exec(all[name]?.environment?.DATABASE_URL ?? '')?.[1]
+  const user = (name: string, variable = 'DATABASE_URL') => /^postgres:\/\/([^:]+):/.exec(all[name]?.environment?.[variable] ?? '')?.[1]
 
   it('rmm-server se connecte avec rmm_server, sans accès au schéma auth ; la console garde rmm', () => {
     expect(user('rmm-server')).toBe('rmm_server')
     for (const name of ['console', 'console-migrate', 'console-admin']) expect(user(name), name).toBe('rmm')
+  })
+
+  it('la console lit et écrit les tables du parc avec rmm_console_data, jamais avec rmm', () => {
+    for (const name of ['console', 'console-admin']) expect(user(name, 'RMM_DATA_DATABASE_URL'), name).toBe('rmm_console_data')
+    // console-migrate ne touche que le schéma auth : pas d'URL des tables du parc.
+    expect(all['console-migrate']?.environment?.RMM_DATA_DATABASE_URL).toBeUndefined()
+    expect(all['rmm-server']?.environment?.RMM_DATA_DATABASE_URL).toBeUndefined()
   })
 
   it('les rôles sont appliqués avant rmm-server et les migrations de la console', () => {
@@ -70,6 +77,7 @@ describe('docker-compose.yml : rôles PostgreSQL (issue #22)', () => {
       expect(all[name]?.depends_on?.['db-roles']?.condition, name).toBe('service_completed_successfully')
     }
     expect(all['db-roles']?.environment?.RMM_DB_SERVER_PASSWORD).toMatch(/^\$\{RMM_DB_SERVER_PASSWORD:\?/)
+    expect(all['db-roles']?.environment?.RMM_DB_CONSOLE_DATA_PASSWORD).toMatch(/^\$\{RMM_DB_CONSOLE_DATA_PASSWORD:\?/)
   })
 })
 

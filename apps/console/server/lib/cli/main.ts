@@ -16,7 +16,7 @@ import { createMemoryAuditSink } from '../audit'
 import { createAuth, type Auth } from '../auth'
 import { createBillingRuntime } from '../billing'
 import { ConfigError, loadConfig } from '../config'
-import { createPool } from '../db'
+import { createDataPool, createPool, dataDatabaseUrl } from '../db'
 import { createMemoryMailer } from '../mailer'
 import { CONSENT_MODES, ConfigFileError, loadBootstrapSpec, parseEmail, parseSlug, type ConsentMode, type UserSpec } from './bootstrap-config'
 import {
@@ -91,8 +91,8 @@ Source d'un mot de passe — JAMAIS en argument (S11 : la ligne de commande est 
   --password-file <fichier>      fichier en 0600 (refusé s'il est accessible au groupe ou aux autres)
   --generate-password <fichier>  généré, écrit dans ce NOUVEAU fichier en 0600, jamais affiché
 
-Toute écriture est auditée (acteur « system:cli », cause --reason). Variables : DATABASE_URL ;
-BETTER_AUTH_URL et BETTER_AUTH_SECRET pour les comptes et organisations.`
+Toute écriture est auditée (acteur « system:cli », cause --reason). Variables : DATABASE_URL (comptes),
+RMM_DATA_DATABASE_URL (tables du parc, DATABASE_URL à défaut) ; BETTER_AUTH_URL et BETTER_AUTH_SECRET pour les comptes et organisations.`
 
 const OPTIONS = {
   help: { type: 'boolean', short: 'h' },
@@ -198,6 +198,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
 
   const counters: Counters = { created: 0, existing: 0, warnings: 0 }
   let pool: pg.Pool | null = null
+  let dataPool: pg.Pool | null = null
   let auth: Auth | null = null
   try {
     const databaseUrl = io.env.DATABASE_URL?.trim()
@@ -205,16 +206,20 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     if (extra.length) throw new UsageError(`argument inattendu : ${extra.join(' ')}`)
     const activePool = createPool(databaseUrl, 2)
     pool = activePool
+    // Schéma rmm sous un autre rôle, sans droit sur auth (issue #22, ADR 0031).
+    const activeDataPool = createDataPool(dataDatabaseUrl(io.env, databaseUrl), 2)
+    dataPool = activeDataPool
 
     const ctx: CliContext = {
       pool: activePool,
+      dataPool: activeDataPool,
       auth() {
         if (!auth) {
           const config = loadConfig(io.env)
           // Les crochets d'audit de Better Auth ne voient pas d'acteur sans session : la CLI écrit ses
           // propres entrées (acteur system:cli). Aucun courriel n'est envoyé par la CLI.
           // Facturation configurée : les sièges suivent aussi les membres ajoutés par la CLI.
-          auth = createAuth({ config, pool: activePool, mailer: createMemoryMailer(), audit: createMemoryAuditSink(), billing: createBillingRuntime(config.billing) })
+          auth = createAuth({ config, pool: activePool, dataPool: activeDataPool, mailer: createMemoryMailer(), audit: createMemoryAuditSink(), billing: createBillingRuntime(config.billing) })
         }
         return auth
       },
@@ -248,6 +253,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     return EXIT_FAILURE
   } finally {
     await pool?.end()
+    await dataPool?.end()
   }
 }
 
@@ -256,19 +262,19 @@ async function dispatch(ctx: CliContext, command: string, action: string | undef
   switch (where) {
     case 'bootstrap': {
       const spec = loadBootstrapSpec(need(values, 'config', where))
-      await requireRmmSchema(ctx.pool)
+      await requireRmmSchema(ctx.dataPool)
       await bootstrap(ctx, spec)
       return
     }
 
     case 'admin create': {
-      await requireRmmSchema(ctx.pool)
+      await requireRmmSchema(ctx.dataPool)
       await ensureUser(ctx, userSpec(values, where, true), 'admin')
       return
     }
 
     case 'org create': {
-      await requireRmmSchema(ctx.pool)
+      await requireRmmSchema(ctx.dataPool)
       const slug = parseSlug(need(values, 'slug', where), '--slug')
       const ownerEmail = parseEmail(need(values, 'owner', where), '--owner')
       const owner = await findUser(ctx.pool, ownerEmail)
@@ -290,7 +296,7 @@ async function dispatch(ctx: CliContext, command: string, action: string | undef
     }
 
     case 'org add-member': {
-      await requireRmmSchema(ctx.pool)
+      await requireRmmSchema(ctx.dataPool)
       const org = await requireOrganization(ctx.pool, need(values, 'org', where))
       const role = need(values, 'role', where)
       if (!isOrgRole(role)) throw new UsageError('--role : owner, admin, technician ou viewer')
@@ -301,7 +307,7 @@ async function dispatch(ctx: CliContext, command: string, action: string | undef
     }
 
     case 'group create': {
-      await requireRmmSchema(ctx.pool)
+      await requireRmmSchema(ctx.dataPool)
       const org = await requireOrganization(ctx.pool, need(values, 'org', where))
       const consent = (values.consent ?? 'prompt') as ConsentMode
       if (!CONSENT_MODES.includes(consent)) throw new UsageError('--consent : prompt, notify ou none')
@@ -312,12 +318,12 @@ async function dispatch(ctx: CliContext, command: string, action: string | undef
     }
 
     case 'enrollment create': {
-      await requireRmmSchema(ctx.pool)
+      await requireRmmSchema(ctx.dataPool)
       const org = await requireOrganization(ctx.pool, need(values, 'org', where))
-      const group = await requireGroup(ctx.pool, org, need(values, 'group', where))
+      const group = await requireGroup(ctx.dataPool, org, need(values, 'group', where))
       const label = need(values, 'label', where)
       const spec = { label, validDays: intOption(values, 'valid-days', 7) ?? 7, maxUses: intOption(values, 'max-uses', 1) ?? 1 }
-      const existing = await findActiveToken(ctx.pool, org, group, label)
+      const existing = await findActiveToken(ctx.dataPool, org, group, label)
       if (existing) {
         ctx.report('existing', `jeton « ${label} » (${org.slug} / ${group.name}) actif jusqu'au ${existing.expires_at.toISOString()}, id ${existing.id} — son secret n'est plus affichable ; le révoquer (enrollment revoke) ou choisir un autre libellé`)
         return
@@ -335,10 +341,10 @@ async function dispatch(ctx: CliContext, command: string, action: string | undef
     }
 
     case 'enrollment list': {
-      await requireRmmSchema(ctx.pool)
+      await requireRmmSchema(ctx.dataPool)
       const org = await requireOrganization(ctx.pool, need(values, 'org', where))
       const now = Date.now()
-      for (const t of await listEnrollmentTokens(ctx.pool, org)) {
+      for (const t of await listEnrollmentTokens(ctx.dataPool, org)) {
         const state = t.revoked_at ? 'révoqué' : t.expires_at.getTime() <= now ? 'expiré' : t.use_count >= t.max_uses ? 'épuisé' : 'actif'
         io.stdout(`${t.id}\t${t.group_name}\t${t.label}\t${state}\t${t.use_count}/${t.max_uses}\texpire ${date(t.expires_at)}\tpar ${t.created_by}`)
       }
@@ -346,16 +352,16 @@ async function dispatch(ctx: CliContext, command: string, action: string | undef
     }
 
     case 'enrollment revoke': {
-      await requireRmmSchema(ctx.pool)
+      await requireRmmSchema(ctx.dataPool)
       const org = await requireOrganization(ctx.pool, need(values, 'org', where))
       await revokeEnrollmentToken(ctx, org, need(values, 'id', where))
       return
     }
 
     case 'ip-allowlist list': {
-      await requireRmmSchema(ctx.pool)
+      await requireRmmSchema(ctx.dataPool)
       const org = await requireOrganization(ctx.pool, need(values, 'org', where))
-      const entries = await listIpEntries(ctx.pool, org)
+      const entries = await listIpEntries(ctx.dataPool, org)
       if (!entries.length) io.stdout(`liste de ${org.slug} vide : organisation non restreinte`)
       for (const e of entries) {
         const expired = e.expires_at && e.expires_at.getTime() <= Date.now() ? ' (expirée)' : ''
@@ -366,7 +372,7 @@ async function dispatch(ctx: CliContext, command: string, action: string | undef
 
     case 'ip-allowlist add': {
       const reason = requireReason(values, where)
-      await requireRmmSchema(ctx.pool)
+      await requireRmmSchema(ctx.dataPool)
       const org = await requireOrganization(ctx.pool, need(values, 'org', where))
       await addIpEntry({ ...ctx, reason }, org, need(values, 'cidr', where), need(values, 'label', where), intOption(values, 'expires-days', null))
       return
@@ -374,7 +380,7 @@ async function dispatch(ctx: CliContext, command: string, action: string | undef
 
     case 'ip-allowlist remove': {
       const reason = requireReason(values, where)
-      await requireRmmSchema(ctx.pool)
+      await requireRmmSchema(ctx.dataPool)
       const org = await requireOrganization(ctx.pool, need(values, 'org', where))
       await removeIpEntry({ ...ctx, reason }, org, need(values, 'cidr', where))
       return
@@ -382,7 +388,7 @@ async function dispatch(ctx: CliContext, command: string, action: string | undef
 
     case 'ip-allowlist clear': {
       const reason = requireReason(values, where)
-      await requireRmmSchema(ctx.pool)
+      await requireRmmSchema(ctx.dataPool)
       const org = await requireOrganization(ctx.pool, need(values, 'org', where))
       await clearIpEntries({ ...ctx, reason }, org)
       return

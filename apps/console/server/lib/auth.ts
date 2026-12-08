@@ -67,7 +67,13 @@ export interface AuthDeps {
    * d'autorisation OAuth (`/oauth2/*`, documents `.well-known`) répond 404, inscription comprise.
    */
   config: Pick<ConsoleConfig, 'baseUrl' | 'secret' | 'jwtIssuer' | 'jwtAudience' | 'production'> & Partial<Pick<ConsoleConfig, 'mcpRedirectOrigins' | 'mcpEnabled'>>
+  /** Rôle `rmm` : schéma `auth` (Better Auth). Jamais utilisé pour le schéma `rmm` (issue #22). */
   pool: Pool
+  /**
+   * Rôle `rmm_console_data` : tables du parc (schéma `rmm`), sans droit sur `auth` (issue #22, ADR 0031).
+   * Absent : `pool` (tests, où un seul rôle tient les deux schémas).
+   */
+  dataPool?: Pool
   /** Réglage « Accès des agents IA » (`rmm.org_ai_access`) ; un autre schéma n'est donné que par les tests. */
   aiAccess?: AiAccessReader
   /** Ce qui reste du parc d'une organisation (schéma `rmm`) ; un autre schéma n'est donné que par les tests. */
@@ -310,9 +316,10 @@ export function buildAuthOptions(deps: AuthDeps) {
   const { config, pool, mailer, audit } = deps
   const mcpResource = mcpResourceUrl(config.baseUrl)
   const mcpRedirectOrigins = config.mcpRedirectOrigins ?? [...DEFAULT_MCP_REDIRECT_ORIGINS]
-  const aiAccess = deps.aiAccess ?? createAiAccessReader(pool)
-  const orgRemnants = deps.orgRemnants ?? createOrgRemnantsReader(pool)
-  const aiSessions = deps.aiSessions ?? createAiSessionReader(pool)
+  const dataPool = deps.dataPool ?? pool
+  const aiAccess = deps.aiAccess ?? createAiAccessReader(pool, 'rmm', dataPool)
+  const orgRemnants = deps.orgRemnants ?? createOrgRemnantsReader(dataPool)
+  const aiSessions = deps.aiSessions ?? createAiSessionReader(dataPool)
   const mcpEnabled = config.mcpEnabled === true
   /**
    * Compte visé par une réinitialisation de mot de passe, lu AVANT (le jeton est consommé par l'endpoint),

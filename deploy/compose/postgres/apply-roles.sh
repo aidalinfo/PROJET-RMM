@@ -3,11 +3,12 @@
 # `docker compose up`, avant rmm-server et la console (issue #22). Idempotent.
 #
 # Environnement : PGHOST, PGUSER, PGDATABASE, PGPASSWORD (superutilisateur), RMM_DB_PASSWORD,
-# RMM_DB_SERVER_PASSWORD. Rien n'est passé en argument (S11).
+# RMM_DB_SERVER_PASSWORD, RMM_DB_CONSOLE_DATA_PASSWORD. Rien n'est passé en argument (S11).
 set -eu
 : "${PGPASSWORD:?POSTGRES_SUPERUSER_PASSWORD manquant}"
 : "${RMM_DB_PASSWORD:?RMM_DB_PASSWORD manquant}"
 : "${RMM_DB_SERVER_PASSWORD:?RMM_DB_SERVER_PASSWORD manquant : lancer ./generate-secrets.sh, puis docker compose up -d}"
+: "${RMM_DB_CONSOLE_DATA_PASSWORD:?RMM_DB_CONSOLE_DATA_PASSWORD manquant : lancer ./generate-secrets.sh, puis docker compose up -d}"
 here=$(cd "$(dirname "$0")" && pwd)
 # Au tout premier démarrage, l'image de PostgreSQL passe ses scripts d'initialisation sur un serveur
 # provisoire joignable par la socket seulement (la sonde de santé peut déjà le dire prêt) : attendre

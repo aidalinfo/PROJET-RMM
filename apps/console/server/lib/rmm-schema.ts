@@ -2,6 +2,11 @@
 // (`rmm.audit_log` par organisation, `rmm.instance_audit_log` pour l'instance, ADR 0011) et listes d'IP
 // par organisation (`rmm.ip_allowlist_entries`).
 //
+// Rôle PostgreSQL (issue #22, ADR 0031) : chaque `pool` reçu ici est celui des tables du parc (rôle
+// `rmm_console_data`, `RMM_DATA_DATABASE_URL`), jamais celui du schéma `auth`. rmm-server est propriétaire
+// de ces tables ; un déclencheur, une règle ou une vue qu'il y poserait s'exécute avec les droits du rôle
+// qui écrit ou lit, et ce rôle-là n'a aucun droit sur les comptes.
+//
 // Les tables appartiennent aux migrations Rust. Tant qu'elles n'existent pas dans la base, la console
 // garde ses repli (journal structuré pour l'audit, aucune restriction par organisation) ; dès qu'elles
 // existent, elle les utilise.
@@ -19,9 +24,25 @@ import type { Pool } from 'pg'
 import type { AuditEntry, AuditSink } from './audit'
 import type { OrgIpAllowlist } from './ip-filter'
 
+/**
+ * La table existe-t-elle ? Un schéma présent mais inaccessible au rôle est une ERREUR, jamais une
+ * absence : prise pour « absente », elle ouvrirait la console (pas de liste d'IP, aucune session IA).
+ * C'est le cas du rôle `rmm` (schéma auth) à qui l'on donnerait par erreur les tables du parc
+ * (`RMM_DATA_DATABASE_URL` manquante, issue #22). PostgreSQL 17 refuse déjà `to_regclass` sans `USAGE`
+ * (test-roles.sh, étape 3) ; le contrôle explicite couvre un serveur qui rendrait NULL.
+ */
 async function tableExists(pool: Pool, qualified: string): Promise<boolean> {
-  const res = await pool.query<{ exists: boolean }>(`select to_regclass($1) is not null as "exists"`, [qualified])
-  return res.rows[0]?.exists === true
+  const schema = qualified.split('.')[0] ?? ''
+  const res = await pool.query<{ exists: boolean; usable: boolean }>(
+    `select to_regclass($1) is not null as "exists",
+            coalesce((select has_schema_privilege(n.oid, 'USAGE') from pg_catalog.pg_namespace n where n.nspname = $2), true) as "usable"`,
+    [qualified, schema],
+  )
+  const row = res.rows[0]
+  if (row?.usable === false) {
+    throw new Error(`schéma ${schema} inaccessible à ce rôle PostgreSQL : RMM_DATA_DATABASE_URL doit viser le rôle rmm_console_data (ADR 0031)`)
+  }
+  return row?.exists === true
 }
 
 function checkSchema(schema: string): string {
@@ -153,24 +174,32 @@ export interface AiAccessOrganization {
  * Rust : une ligne `enabled` = accès activé ; aucune ligne = désactivé (défaut). Tant que la table n'existe
  * pas (rmm-server pas encore migré), AUCUNE organisation n'est lisible. Une erreur de base remonte : le
  * jeton n'est alors pas émis (échec fermé). rmm-server revérifie l'accès à chaque appel d'outil.
+ *
+ * Deux requêtes, chacune sous son rôle : les adhésions dans `auth` (`authPool`, rôle `rmm`), le réglage
+ * dans `rmm` (`dataPool`, rôle `rmm_console_data`). Aucune jointure entre les deux schémas (issue #22).
  */
-export function createAiAccessReader(pool: Pool, schema = 'rmm') {
+export function createAiAccessReader(authPool: Pool, schema = 'rmm', dataPool: Pool = authPool) {
   const table = `${checkSchema(schema)}.org_ai_access`
-  const present = presenceProbe(pool, table)
+  const present = presenceProbe(dataPool, table)
   return {
     /** Organisations de `userId` dont l'accès des agents IA est activé, dans l'ordre d'adhésion. */
     async enabledOrganizations(userId: string): Promise<AiAccessOrganization[]> {
       if (!(await present())) return []
-      const res = await pool.query<AiAccessOrganization>(
+      const members = await authPool.query<AiAccessOrganization>(
         `select m."organizationId" as "id", o."name", m."role"
            from "member" m
            join "organization" o on o."id" = m."organizationId"
-           join ${table} a on a.org_id = m."organizationId" and a.enabled
           where m."userId" = $1
           order by m."createdAt" asc, m."organizationId" asc`,
         [userId],
       )
-      return res.rows
+      if (members.rows.length === 0) return []
+      const enabled = await dataPool.query<{ org_id: string }>(
+        `select org_id from ${table} where enabled and org_id = any($1::text[])`,
+        [members.rows.map((m) => m.id)],
+      )
+      const open = new Set(enabled.rows.map((r) => r.org_id))
+      return members.rows.filter((m) => open.has(m.id))
     },
   }
 }

@@ -77,7 +77,7 @@ RUN mkdir -p /repo/build/server /repo/build/console \
 # Secrets vides des modèles remplacés par des valeurs factices (les `${…:?}` refusent une valeur vide).
 RUN set -eu; \
     docker compose version; \
-    fill() { sed -E 's/^(POSTGRES_SUPERUSER_PASSWORD|RMM_DB_PASSWORD|RMM_DB_SERVER_PASSWORD|BETTER_AUTH_SECRET|RMM_SEED_PASSWORD)=$/\1=valeur-factice-de-verification-0000000000000000/' "$1" > .env; }; \
+    fill() { sed -E 's/^(POSTGRES_SUPERUSER_PASSWORD|RMM_DB_PASSWORD|RMM_DB_SERVER_PASSWORD|RMM_DB_CONSOLE_DATA_PASSWORD|BETTER_AUTH_SECRET|RMM_SEED_PASSWORD)=$/\1=valeur-factice-de-verification-0000000000000000/' "$1" > .env; }; \
     fill .env.example; \
     docker compose -f docker-compose.yml config --quiet; \
     docker compose -f docker-compose.yml config --services | sort | tee /tmp/services; \

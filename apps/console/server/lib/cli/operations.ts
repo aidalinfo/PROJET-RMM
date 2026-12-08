@@ -34,7 +34,13 @@ export class CliError extends Error {
 export type Outcome = 'created' | 'existing'
 
 export interface CliContext {
+  /** Rôle `rmm` : schéma `auth` (comptes, organisations, membres), jamais le schéma `rmm`. */
   pool: Pool
+  /**
+   * Rôle `rmm_console_data` : schéma `rmm` (groupes, jetons, listes d'IP, audit), sans aucun droit sur
+   * `auth` (issue #22, ADR 0031). Une écriture du parc et son audit restent dans une même transaction.
+   */
+  dataPool: Pool
   /** Instance Better Auth, construite à la demande (les commandes de liste d'IP n'en ont pas besoin). */
   auth(): Auth
   /** Cause des écritures, recopiée dans chaque entrée d'audit. */
@@ -150,7 +156,7 @@ export async function ensureUser(ctx: CliContext, spec: UserSpec, globalRole: 'a
     if (generatedFile) discardSecretFile(generatedFile)
     throw new CliError(`création du compte ${spec.email} impossible : ${describeError(error)}`)
   }
-  await accountAudit(ctx.pool, ctx.reason, {
+  await accountAudit(ctx.dataPool, ctx.reason, {
     action: 'admin.create-user',
     targetKind: 'user',
     targetId: created.user.id,
@@ -237,7 +243,7 @@ export async function ensureOrganization(
     throw new CliError(`création de l'organisation ${spec.slug} impossible : ${describeError(error)}`)
   }
   if (!created) throw new CliError(`création de l'organisation ${spec.slug} impossible`)
-  await audit(ctx.pool, ctx.reason, {
+  await audit(ctx.dataPool, ctx.reason, {
     organizationId: created.id,
     action: 'organization.create',
     targetKind: 'organization',
@@ -264,7 +270,7 @@ export async function ensureMember(ctx: CliContext, org: OrgRow, user: { id: str
   } catch (error) {
     throw new CliError(`ajout de ${user.email} à ${org.slug} impossible : ${describeError(error)}`)
   }
-  await audit(ctx.pool, ctx.reason, {
+  await audit(ctx.dataPool, ctx.reason, {
     organizationId: org.id,
     action: 'member.add',
     targetKind: 'user',
@@ -296,7 +302,7 @@ export async function requireGroup(pool: Pool, org: OrgRow, name: string): Promi
 }
 
 export async function ensureGroup(ctx: CliContext, org: OrgRow, name: string, consentMode: ConsentMode): Promise<{ group: GroupRow; outcome: Outcome }> {
-  const existing = await findGroup(ctx.pool, org, name)
+  const existing = await findGroup(ctx.dataPool, org, name)
   if (existing) {
     if (existing.consent_mode !== consentMode) {
       ctx.report('warning', `groupe « ${name} » de ${org.slug} : consentement « ${existing.consent_mode} », « ${consentMode} » demandé — inchangé`)
@@ -304,7 +310,7 @@ export async function ensureGroup(ctx: CliContext, org: OrgRow, name: string, co
     ctx.report('existing', `groupe « ${name} » dans ${org.slug}`)
     return { group: existing, outcome: 'existing' }
   }
-  const group = await inTransaction(ctx.pool, async (client) => {
+  const group = await inTransaction(ctx.dataPool, async (client) => {
     const res = await client.query<GroupRow>(
       `insert into rmm.machine_groups (id, organization_id, name, consent_mode) values ($1, $2, $3, $4) returning id, name, consent_mode`,
       [randomUUID(), org.id, name, consentMode],
@@ -386,7 +392,7 @@ export async function createEnrollmentToken(
   const token = generateEnrollmentToken()
   if (output) writeSecretFile(output, token)
   try {
-    const row = await inTransaction(ctx.pool, async (client) => {
+    const row = await inTransaction(ctx.dataPool, async (client) => {
       const res = await client.query<TokenRow>(
         `insert into rmm.enrollment_tokens (id, organization_id, group_id, token_hash, label, created_by, expires_at, max_uses)
          values ($1, $2, $3, $4, $5, $6, now() + make_interval(days => $7), $8)
@@ -412,7 +418,7 @@ export async function createEnrollmentToken(
 
 /** Jeton du fichier d'amorçage : identifié par (organisation, groupe, libellé) tant qu'il est actif. */
 export async function ensureEnrollmentToken(ctx: CliContext, org: OrgRow, group: GroupRow, spec: NewToken & { output: string }): Promise<Outcome> {
-  const existing = await findActiveToken(ctx.pool, org, group, spec.label)
+  const existing = await findActiveToken(ctx.dataPool, org, group, spec.label)
   if (existing) {
     ctx.report('existing', `jeton « ${spec.label} » (${org.slug} / ${group.name}), actif jusqu'au ${existing.expires_at.toISOString()} — son secret n'est plus affichable`)
     return 'existing'
@@ -437,7 +443,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** Révoque un jeton de l'organisation. Déjà révoqué : rien n'est écrit. */
 export async function revokeEnrollmentToken(ctx: CliContext, org: OrgRow, id: string): Promise<Outcome> {
   if (!UUID.test(id)) throw new CliError(`identifiant de jeton invalide « ${id} » (voir « enrollment list »)`)
-  return inTransaction(ctx.pool, async (client) => {
+  return inTransaction(ctx.dataPool, async (client) => {
     const before = await client.query<{ revoked: boolean; label: string }>(
       `select revoked_at is not null as revoked, label from rmm.enrollment_tokens where organization_id = $1 and id = $2 for update`,
       [org.id, id],
@@ -491,7 +497,7 @@ export async function addIpEntry(ctx: CliContext, org: OrgRow, cidrText: string,
   const cleanLabel = label.trim()
   if (!cleanLabel || [...cleanLabel].length > 200 || /\p{Cc}/u.test(cleanLabel)) throw new CliError("libellé de l'entrée : 1 à 200 caractères imprimables")
   if (expiresInDays !== null && (!Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > 3650)) throw new CliError('expiration : de 1 à 3650 jours')
-  return inTransaction(ctx.pool, async (client) => {
+  return inTransaction(ctx.dataPool, async (client) => {
     let existing
     try {
       existing = await client.query<{ id: string }>(`select id from rmm.ip_allowlist_entries where organization_id = $1 and cidr = $2::cidr`, [org.id, cidr])
@@ -528,7 +534,7 @@ export async function addIpEntry(ctx: CliContext, org: OrgRow, cidrText: string,
 
 export async function removeIpEntry(ctx: CliContext, org: OrgRow, cidrText: string): Promise<Outcome> {
   const cidr = normalizeCidr(cidrText)
-  return inTransaction(ctx.pool, async (client) => {
+  return inTransaction(ctx.dataPool, async (client) => {
     const res = await client.query<{ id: string; cidr: string }>(
       `delete from rmm.ip_allowlist_entries where organization_id = $1 and cidr = $2::cidr returning id, cidr::text as cidr`,
       [org.id, cidr],
@@ -546,7 +552,7 @@ export async function removeIpEntry(ctx: CliContext, org: OrgRow, cidrText: stri
 
 /** Vide la liste de l'organisation : elle redevient non restreinte (reprise E8). */
 export async function clearIpEntries(ctx: CliContext, org: OrgRow): Promise<number> {
-  return inTransaction(ctx.pool, async (client) => {
+  return inTransaction(ctx.dataPool, async (client) => {
     const res = await client.query<{ cidr: string }>(`delete from rmm.ip_allowlist_entries where organization_id = $1 returning cidr::text as cidr`, [org.id])
     if (res.rows.length === 0) {
       ctx.report('existing', `la liste de ${org.slug} est déjà vide (organisation non restreinte)`)

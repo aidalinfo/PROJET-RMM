@@ -25,9 +25,11 @@ x-hardening: &hardening
   tmpfs: [/tmp]
   pids_limit: 512
 
-# Deux rôles de connexion (issue #22, ADR 0031) : `rmm` pour la console (schéma auth, et tables du parc
-# par le groupe rmm_data), `rmm_server` pour rmm-server (schéma rmm seulement, AUCUN accès à auth).
+# Trois rôles de connexion (issue #22, ADR 0031) : `rmm` pour la console sur le schéma auth (jamais sur
+# rmm), `rmm_console_data` pour la console sur les tables du parc (AUCUN accès à auth), `rmm_server` pour
+# rmm-server (schéma rmm seulement, AUCUN accès à auth).
 x-database-url: &database-url "postgres://rmm:${RMM_DB_PASSWORD:?RMM_DB_PASSWORD manquant (generate-secrets.sh)}@db:5432/rmm"
+x-data-database-url: &data-database-url "postgres://rmm_console_data:${RMM_DB_CONSOLE_DATA_PASSWORD:?RMM_DB_CONSOLE_DATA_PASSWORD manquant, lancer ./generate-secrets.sh}@db:5432/rmm"
 x-server-database-url: &server-database-url "postgres://rmm_server:${RMM_DB_SERVER_PASSWORD:?RMM_DB_SERVER_PASSWORD manquant, lancer ./generate-secrets.sh}@db:5432/rmm"
 
 services:
@@ -59,8 +61,9 @@ services:
         ipv4_address: ${RMM_NETWORK_PREFIX:-172.30.0}.20
 
   # Rôles PostgreSQL (issue #22) : postgres/roles.sql, en superutilisateur, à chaque `up`, avant
-  # rmm-server et la console. Idempotent : crée rmm_server et rmm_data s'ils manquent (installation
-  # existante), remet le schéma rmm à rmm_data après une restauration, ferme le schéma auth.
+  # rmm-server et la console. Idempotent : crée rmm_server, rmm_console_data et rmm_data s'ils manquent
+  # (installation existante), remet le schéma rmm à rmm_data après une restauration, ferme le schéma auth
+  # à tout autre rôle que rmm, et le schéma rmm à rmm.
   db-roles:
     image: postgres:17.12-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     <<: *hardening
@@ -77,6 +80,7 @@ services:
       PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?POSTGRES_SUPERUSER_PASSWORD manquant (generate-secrets.sh)}
       RMM_DB_PASSWORD: ${RMM_DB_PASSWORD:?RMM_DB_PASSWORD manquant}
       RMM_DB_SERVER_PASSWORD: ${RMM_DB_SERVER_PASSWORD:?RMM_DB_SERVER_PASSWORD manquant, lancer ./generate-secrets.sh}
+      RMM_DB_CONSOLE_DATA_PASSWORD: ${RMM_DB_CONSOLE_DATA_PASSWORD:?RMM_DB_CONSOLE_DATA_PASSWORD manquant, lancer ./generate-secrets.sh}
     volumes:
       - ./postgres/apply-roles.sh:/roles/apply-roles.sh:ro
       - ./postgres/roles.sql:/roles/roles.sql:ro
@@ -190,6 +194,8 @@ services:
         condition: service_completed_successfully
     environment:
       DATABASE_URL: *database-url
+      # Tables du parc (audit, liste d'IP…) sous un rôle sans droit sur auth (issue #22).
+      RMM_DATA_DATABASE_URL: *data-database-url
       BETTER_AUTH_URL: ${RMM_CONSOLE_URL:-https://console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET manquant (generate-secrets.sh)}
       # Facturation configurée : les membres ajoutés par la CLI mettent aussi les sièges à jour.
@@ -222,6 +228,8 @@ services:
         condition: service_completed_successfully
     environment:
       DATABASE_URL: *database-url
+      # Tables du parc (audit, liste d'IP…) sous un rôle sans droit sur auth (issue #22).
+      RMM_DATA_DATABASE_URL: *data-database-url
       BETTER_AUTH_URL: ${RMM_CONSOLE_URL:-https://console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET manquant (generate-secrets.sh)}
       # S14, seconde application : même liste que le proxy, adresse lue à travers Caddy seulement.

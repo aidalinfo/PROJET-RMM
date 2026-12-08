@@ -302,18 +302,20 @@ jobs:
           trap 'rm -rf "$work"' EXIT
           cp deploy/compose/.env.example "$work/.env"
           sh deploy/compose/generate-secrets.sh "$work/.env"
-          for name in POSTGRES_SUPERUSER_PASSWORD RMM_DB_PASSWORD RMM_DB_SERVER_PASSWORD BETTER_AUTH_SECRET; do
+          for name in POSTGRES_SUPERUSER_PASSWORD RMM_DB_PASSWORD RMM_DB_SERVER_PASSWORD RMM_DB_CONSOLE_DATA_PASSWORD BETTER_AUTH_SECRET; do
             grep -Eq "^${name}=[0-9a-f]{64}$" "$work/.env" || { echo "$name non généré" >&2; exit 1; }
           done
           before=$(sha256sum "$work/.env")
           sh deploy/compose/generate-secrets.sh "$work/.env"
           [ "$before" = "$(sha256sum "$work/.env")" ] || { echo "valeur existante remplacée" >&2; exit 1; }
-          # Mise à jour d'une installation antérieure à l'issue #22 : RMM_DB_SERVER_PASSWORD ajouté.
-          grep -v '^RMM_DB_SERVER_PASSWORD=' "$work/.env" > "$work/ancien.env"
+          # Mise à jour d'une installation antérieure à l'issue #22 : mots de passe des nouveaux rôles ajoutés.
+          grep -v '^RMM_DB_SERVER_PASSWORD=\|^RMM_DB_CONSOLE_DATA_PASSWORD=' "$work/.env" > "$work/ancien.env"
           sh deploy/compose/generate-secrets.sh "$work/ancien.env"
-          grep -Eq '^RMM_DB_SERVER_PASSWORD=[0-9a-f]{64}$' "$work/ancien.env" \
-            || { echo "RMM_DB_SERVER_PASSWORD non ajouté à un .env antérieur" >&2; exit 1; }
-          [ "$(grep -c '^RMM_DB_SERVER_PASSWORD=' "$work/ancien.env")" = 1 ] || { echo "ajouté deux fois" >&2; exit 1; }
+          for name in RMM_DB_SERVER_PASSWORD RMM_DB_CONSOLE_DATA_PASSWORD; do
+            grep -Eq "^${name}=[0-9a-f]{64}$" "$work/ancien.env" \
+              || { echo "$name non ajouté à un .env antérieur" >&2; exit 1; }
+            [ "$(grep -c "^${name}=" "$work/ancien.env")" = 1 ] || { echo "$name ajouté deux fois" >&2; exit 1; }
+          done
           [ "$(stat -c %a "$work/.env")" = 600 ] || { echo ".env doit être en 0600" >&2; exit 1; }
           echo "generate-secrets.sh : OK"
 

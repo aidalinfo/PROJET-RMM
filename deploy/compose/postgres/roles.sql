@@ -3,19 +3,28 @@
 -- idempotent, il crée ce qui manque et remet les propriétés en ordre (installation existante, base
 -- restaurée par `pg_restore --no-owner --role=rmm`).
 --
---   rmm_data    NOLOGIN. Propriétaire du schéma `rmm` et de tout ce qu'il contient.
---   rmm         LOGIN, la console. Propriétaire de la base et du schéma `auth` (Better Auth, ADR 0013) ;
---               membre de rmm_data : elle lit et écrit les tables du parc (audit, liste d'IP…).
---   rmm_server  LOGIN, rmm-server. Membre de rmm_data seulement, et chaque session agit EN rmm_data
---               (`ALTER ROLE … SET role`) : ce que ses migrations créent appartient à rmm_data, donc
---               reste accessible à la console. AUCUN droit sur le schéma `auth` : un serveur compromis ne
---               lit ni empreintes de mot de passe, ni sessions, ni rôles des membres.
+--   rmm_data          NOLOGIN. Propriétaire du schéma `rmm` et de tout ce qu'il contient.
+--   rmm               LOGIN, la console (`DATABASE_URL`). Propriétaire de la base et du schéma `auth`
+--                     (Better Auth, ADR 0013). AUCUN droit sur le schéma `rmm`, et pas membre de rmm_data.
+--   rmm_console_data  LOGIN, la console pour les tables du parc (`RMM_DATA_DATABASE_URL` : audit, liste
+--                     d'IP, accès des agents IA…). Membre de rmm_data ; AUCUN droit sur le schéma `auth`.
+--   rmm_server        LOGIN, rmm-server. Membre de rmm_data seulement, et chaque session agit EN rmm_data
+--                     (`ALTER ROLE … SET role`) : ce que ses migrations créent appartient à rmm_data, donc
+--                     reste accessible à rmm_console_data. AUCUN droit sur le schéma `auth`.
+--
+-- Pourquoi deux rôles pour la console (contre-revue de l'issue #22) : rmm-server, propriétaire des tables
+-- du parc, peut y poser un déclencheur, une règle, une valeur par défaut, un index sur expression ou
+-- substituer une vue. Le code ainsi posé s'exécute avec les droits du rôle QUI écrit ou lit la table. Le
+-- rôle qui touche `auth` ne lit ni n'écrit donc jamais un objet de `rmm_data` ; celui qui touche `rmm` n'a
+-- rien de plus que rmm_data. Un rmm-server compromis ne lit ni empreintes de mot de passe, ni sessions,
+-- ni secrets TOTP, et n'écrit ni rôles ni sessions, même par la console (test-roles.sh, étape 6).
 --
 -- Mots de passe lus dans l'environnement par psql (\getenv), jamais en argument (S11) ; leur présence
 -- est vérifiée par apply-roles.sh, qui lance ce fichier.
 \set ON_ERROR_STOP on
 \getenv rmm_password RMM_DB_PASSWORD
 \getenv server_password RMM_DB_SERVER_PASSWORD
+\getenv console_data_password RMM_DB_CONSOLE_DATA_PASSWORD
 
 -- Rôle de la console : normalement créé au premier démarrage (10-rmm-role.sh). Son mot de passe n'est
 -- jamais réécrit ici (le changer : docs/exploitation/installation.md § 5).
@@ -31,18 +40,27 @@ SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rmm_server') AS missi
 \if :missing_server
   CREATE ROLE rmm_server LOGIN;
 \endif
+SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rmm_console_data') AS missing_console_data \gset
+\if :missing_console_data
+  CREATE ROLE rmm_console_data LOGIN;
+\endif
 
 BEGIN;
 -- Mot de passe de rmm-server : celui de .env (changer la valeur puis `docker compose up -d` suffit).
 ALTER ROLE rmm_server WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS
   PASSWORD :'server_password';
+ALTER ROLE rmm_console_data WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS
+  PASSWORD :'console_data_password';
 ALTER ROLE rmm_data WITH NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ALTER ROLE rmm_server SET role = 'rmm_data';
 GRANT rmm_data TO rmm_server;
-GRANT rmm_data TO rmm;
--- rmm-server ne doit jamais devenir la console : aucune appartenance dans ce sens.
+GRANT rmm_data TO rmm_console_data;
+-- Le rôle de `auth` ne doit plus agir en rmm_data (il l'était avant la contre-revue de l'issue #22).
+REVOKE rmm_data FROM rmm;
+-- Ni rmm-server ni les tables du parc ne doivent devenir le rôle de `auth` : aucune appartenance.
 REVOKE rmm FROM rmm_server;
 REVOKE rmm FROM rmm_data;
+REVOKE rmm FROM rmm_console_data;
 -- Base (quel que soit son nom) à la console ; `CREATE SCHEMA IF NOT EXISTS rmm` (migrations de
 -- rmm-server) exige le droit CREATE sur la base.
 DO $$
@@ -52,9 +70,50 @@ BEGIN
 END
 $$;
 
--- Schéma du parc : à rmm_data, avec tout son contenu (une installation antérieure ou une base restaurée
--- l'ont au nom de `rmm`). Les séquences d'une colonne suivent leur table ; les types de ligne des tables
--- et les tableaux de types ne se changent pas à part.
+-- Remet un schéma et tout son contenu à un rôle. Les séquences d'une colonne suivent leur table ; les
+-- types de ligne des tables et les tableaux de types ne se changent pas à part. Fonction temporaire de
+-- cette session (pg_temp), disparue à sa fin.
+CREATE FUNCTION pg_temp.give_schema(nsp text, new_owner text) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE
+  obj record;
+BEGIN
+  EXECUTE format('ALTER SCHEMA %I OWNER TO %I', nsp, new_owner);
+  FOR obj IN
+    SELECT c.relname, c.relkind FROM pg_class c
+    WHERE c.relnamespace = nsp::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S')
+      AND NOT (c.relkind = 'S' AND EXISTS (
+        SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid
+          AND d.deptype IN ('a', 'i')))
+      AND pg_get_userbyid(c.relowner) <> new_owner
+  LOOP
+    EXECUTE format('ALTER %s %I.%I OWNER TO %I',
+      CASE obj.relkind WHEN 'v' THEN 'VIEW' WHEN 'm' THEN 'MATERIALIZED VIEW'
+        WHEN 'f' THEN 'FOREIGN TABLE' WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END,
+      nsp, obj.relname, new_owner);
+  END LOOP;
+  FOR obj IN
+    SELECT p.oid::regprocedure AS signature FROM pg_proc p
+    WHERE p.pronamespace = nsp::regnamespace AND pg_get_userbyid(p.proowner) <> new_owner
+  LOOP
+    EXECUTE format('ALTER ROUTINE %s OWNER TO %I', obj.signature, new_owner);
+  END LOOP;
+  FOR obj IN
+    SELECT t.oid::regtype AS name FROM pg_type t
+    WHERE t.typnamespace = nsp::regnamespace AND t.typelem = 0
+      AND (t.typtype IN ('e', 'd', 'r')
+        OR (t.typtype = 'c' AND (SELECT c.relkind FROM pg_class c WHERE c.oid = t.typrelid) = 'c'))
+      AND pg_get_userbyid(t.typowner) <> new_owner
+  LOOP
+    EXECUTE format('ALTER TYPE %s OWNER TO %I', obj.name, new_owner);
+  END LOOP;
+END
+$$;
+
+-- Tables Better Auth restées dans `rmm` (installation antérieure au schéma `auth`, recette du
+-- 2026-11-28) : elles vont dans `auth` AVANT que le schéma rmm passe à rmm_data. Les remettre à
+-- rmm_data les ouvrirait à rmm-server, et `console-migrate`, qui les déplaçait, n'a plus accès à `rmm`.
+-- Reconnues à leurs colonnes en camelCase (`userId`, `expiresAt`…) : les migrations de rmm-server
+-- n'écrivent que des noms en minuscules. Une table présente dans les deux schémas arrête tout.
 DO $$
 DECLARE
   obj record;
@@ -62,50 +121,51 @@ BEGIN
   IF to_regnamespace('rmm') IS NULL THEN
     RETURN;
   END IF;
-  EXECUTE 'ALTER SCHEMA rmm OWNER TO rmm_data';
   FOR obj IN
-    SELECT c.relname, c.relkind FROM pg_class c
-    WHERE c.relnamespace = 'rmm'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S')
-      AND NOT (c.relkind = 'S' AND EXISTS (
-        SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid
-          AND d.deptype IN ('a', 'i')))
-      AND pg_get_userbyid(c.relowner) <> 'rmm_data'
+    SELECT c.relname FROM pg_class c
+    WHERE c.relnamespace = 'rmm'::regnamespace AND c.relkind IN ('r', 'p')
+      AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0
+        AND NOT a.attisdropped AND a.attname <> lower(a.attname))
   LOOP
-    EXECUTE format('ALTER %s rmm.%I OWNER TO rmm_data',
-      CASE obj.relkind WHEN 'v' THEN 'VIEW' WHEN 'm' THEN 'MATERIALIZED VIEW'
-        WHEN 'f' THEN 'FOREIGN TABLE' WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END,
-      obj.relname);
-  END LOOP;
-  FOR obj IN
-    SELECT p.oid::regprocedure AS signature FROM pg_proc p
-    WHERE p.pronamespace = 'rmm'::regnamespace AND pg_get_userbyid(p.proowner) <> 'rmm_data'
-  LOOP
-    EXECUTE format('ALTER ROUTINE %s OWNER TO rmm_data', obj.signature);
-  END LOOP;
-  FOR obj IN
-    SELECT t.oid::regtype AS name FROM pg_type t
-    WHERE t.typnamespace = 'rmm'::regnamespace AND t.typelem = 0
-      AND (t.typtype IN ('e', 'd', 'r')
-        OR (t.typtype = 'c' AND (SELECT c.relkind FROM pg_class c WHERE c.oid = t.typrelid) = 'c'))
-      AND pg_get_userbyid(t.typowner) <> 'rmm_data'
-  LOOP
-    EXECUTE format('ALTER TYPE %s OWNER TO rmm_data', obj.name);
+    IF to_regnamespace('auth') IS NULL THEN
+      EXECUTE 'CREATE SCHEMA auth AUTHORIZATION rmm';
+    END IF;
+    IF to_regclass(format('auth.%I', obj.relname)) IS NOT NULL THEN
+      RAISE EXCEPTION 'table Better Auth « % » présente dans les schémas rmm et auth : rien n''a été modifié (docs/exploitation/installation.md, schéma des tables Better Auth)', obj.relname;
+    END IF;
+    EXECUTE format('ALTER TABLE rmm.%I SET SCHEMA auth', obj.relname);
+    RAISE NOTICE 'table Better Auth « % » déplacée de rmm vers auth', obj.relname;
   END LOOP;
 END
 $$;
 
--- Schéma de la console : fermé à tout autre rôle que `rmm` (et aux superutilisateurs).
+-- Schéma du parc : à rmm_data, avec tout son contenu (une installation antérieure ou une base restaurée
+-- l'ont au nom de `rmm`). Le rôle `rmm` n'y garde aucun droit.
+DO $$
+BEGIN
+  IF to_regnamespace('rmm') IS NULL THEN
+    RETURN;
+  END IF;
+  PERFORM pg_temp.give_schema('rmm', 'rmm_data');
+  EXECUTE 'REVOKE ALL ON SCHEMA rmm FROM PUBLIC, rmm';
+  EXECUTE 'REVOKE ALL ON ALL TABLES IN SCHEMA rmm FROM PUBLIC, rmm';
+  EXECUTE 'REVOKE ALL ON ALL SEQUENCES IN SCHEMA rmm FROM PUBLIC, rmm';
+END
+$$;
+
+-- Schéma de la console : à `rmm` avec tout son contenu (une table déplacée de `rmm` par une version
+-- antérieure de ce fichier y était arrivée au nom de rmm_data), fermé à tout autre rôle.
 DO $$
 BEGIN
   IF to_regnamespace('auth') IS NOT NULL THEN
-    EXECUTE 'ALTER SCHEMA auth OWNER TO rmm';
-    EXECUTE 'REVOKE ALL ON SCHEMA auth FROM PUBLIC, rmm_data, rmm_server';
-    EXECUTE 'REVOKE ALL ON ALL TABLES IN SCHEMA auth FROM PUBLIC, rmm_data, rmm_server';
-    EXECUTE 'REVOKE ALL ON ALL SEQUENCES IN SCHEMA auth FROM PUBLIC, rmm_data, rmm_server';
+    PERFORM pg_temp.give_schema('auth', 'rmm');
+    EXECUTE 'REVOKE ALL ON SCHEMA auth FROM PUBLIC, rmm_data, rmm_server, rmm_console_data';
+    EXECUTE 'REVOKE ALL ON ALL TABLES IN SCHEMA auth FROM PUBLIC, rmm_data, rmm_server, rmm_console_data';
+    EXECUTE 'REVOKE ALL ON ALL SEQUENCES IN SCHEMA auth FROM PUBLIC, rmm_data, rmm_server, rmm_console_data';
   END IF;
 END
 $$;
 -- Schéma `public` : rien à y créer pour rmm-server.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 COMMIT;
-\echo 'rôles PostgreSQL : rmm (console), rmm_server (rmm-server, sans accès à auth), rmm_data (schéma rmm)'
+\echo 'rôles PostgreSQL : rmm (console, schéma auth), rmm_console_data (console, schéma rmm), rmm_server (rmm-server), rmm_data (propriétaire de rmm)'

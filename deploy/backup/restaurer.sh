@@ -350,14 +350,17 @@ puis relancer la même commande avec --confirmer-images $digest. Rien n'a été 
   fi
   log "  images confirmées par l'exploitant (empreinte $digest)"
 fi
-# Configuration antérieure au rôle rmm_server (issue #22) : son mot de passe est ajouté, sinon
-# docker compose refuserait de créer la pile. Le service db-roles crée le rôle au démarrage.
-if ! grep -q '^RMM_DB_SERVER_PASSWORD=.' .env.restauration; then
-  { grep -v '^RMM_DB_SERVER_PASSWORD=' .env.restauration || true; } > .env.restauration.n
-  printf 'RMM_DB_SERVER_PASSWORD=%s\n' "$(openssl rand -hex 32)" >> .env.restauration.n
-  mv .env.restauration.n .env.restauration
-  log "  RMM_DB_SERVER_PASSWORD absent (sauvegarde antérieure au rôle rmm_server) : généré"
-fi
+# Configuration antérieure aux rôles rmm_server et rmm_console_data (issue #22) : leur mot de passe est
+# ajouté, sinon docker compose refuserait de créer la pile. Le service db-roles crée les rôles au
+# démarrage.
+for name in RMM_DB_SERVER_PASSWORD RMM_DB_CONSOLE_DATA_PASSWORD; do
+  if ! grep -q "^$name=." .env.restauration; then
+    { grep -v "^$name=" .env.restauration || true; } > .env.restauration.n
+    printf '%s=%s\n' "$name" "$(openssl rand -hex 32)" >> .env.restauration.n
+    mv .env.restauration.n .env.restauration
+    log "  $name absent (sauvegarde antérieure à son rôle PostgreSQL) : généré"
+  fi
+done
 mv .env.restauration .env
 env_written=1
 log "  $compose_dir/.env restauré (0600)"

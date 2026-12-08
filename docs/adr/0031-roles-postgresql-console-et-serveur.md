@@ -1,7 +1,7 @@
 # ADR 0031 — Rôles PostgreSQL distincts pour la console et rmm-server
 
 - **Statut :** acceptée
-- **Date :** 7 décembre 2026
+- **Date :** 7 décembre 2026, révisée le 8 décembre 2026 (contre-revue `071226`, voir « Révision »)
 - **Points du CDC :** §7.5, S8, S11 ; issue #22 (audit `291126`) ; complète l'ADR 0013
 
 ## Contexte
@@ -31,15 +31,64 @@ liste d'IP, jetons d'enrôlement, groupes, accès des agents IA, facturation).
 Option 2, choisie par le commanditaire le 7 décembre 2026.
 
 - `rmm_data` (NOLOGIN) est propriétaire du schéma `rmm` et de son contenu.
-- `rmm` (console) reste propriétaire de la base et du schéma `auth`, et devient membre de `rmm_data`.
+- `rmm` (console) reste propriétaire de la base et du schéma `auth`. ~~Il devient membre de `rmm_data`.~~
+  Révisé le 8 décembre 2026 : `rmm` n'a plus aucun droit sur le schéma `rmm` (voir « Révision »).
 - `rmm_server` (rmm-server) est membre de `rmm_data` seulement, et chaque session agit en `rmm_data`
   (`ALTER ROLE rmm_server SET role = 'rmm_data'`) : les tables que créent ses migrations appartiennent à
-  `rmm_data`, donc restent accessibles à la console, sans rien changer au code Rust.
+  `rmm_data`, donc restent accessibles à la console (rôle `rmm_console_data`), sans rien changer au code
+  Rust.
 - `postgres/roles.sql`, idempotent, est appliqué en superutilisateur par le service `db-roles` à chaque
   `docker compose up`, avant rmm-server et `console-migrate`. Il traite aussi une installation existante
   (tout au nom de `rmm`) et une base restaurée (`pg_restore --no-owner --role=rmm`).
 - Nouveau secret `RMM_DB_SERVER_PASSWORD` : `generate-secrets.sh` l'ajoute à un `.env` existant,
   `restaurer.sh` à une configuration restaurée qui ne l'a pas.
+
+## Révision du 8 décembre 2026 : la console touche `rmm` sous un autre rôle
+
+La contre-revue `071226` (issue #22, rouverte) a montré que la première version se contournait.
+`rmm_server` agit en `rmm_data`, **propriétaire** des tables du schéma `rmm`. Or la console écrivait dans
+ces tables (`rmm.audit_log`, `rmm.instance_audit_log`, à chaque action auditée, connexion refusée
+comprise) avec le rôle `rmm`, propriétaire de `auth`. Une fonction de déclencheur `SECURITY INVOKER` (le
+défaut) s'exécute avec les droits du rôle qui écrit : un rmm-server compromis posait un déclencheur sur
+`rmm.audit_log`, provoquait une tentative de connexion, et sa fonction lisait `auth.account`,
+`auth.session`, `auth."twoFactor"` ou écrivait dans `auth`. Même effet par une règle, une valeur par
+défaut, un index sur expression, une politique de sécurité de ligne ou une vue substituée à une table
+lue par la console.
+
+Principe retenu : **le rôle qui touche `auth` ne lit ni n'écrit jamais un objet dont `rmm_data` est
+propriétaire**, et le rôle qui touche `rmm` n'a rien de plus que `rmm_data`.
+
+- Nouveau rôle `rmm_console_data` (LOGIN), membre de `rmm_data`, **aucun** droit sur `auth` ni
+  appartenance à `rmm`. La console l'utilise pour toutes ses requêtes sur le schéma `rmm` : audit,
+  listes d'IP, accès des agents IA, sessions de dépannage IA, reliquats d'une organisation, et dans la CLI
+  d'administration les groupes, jetons d'enrôlement, listes d'IP et leur audit. URL dans
+  `RMM_DATA_DATABASE_URL` ; nouveau secret `RMM_DB_CONSOLE_DATA_PASSWORD` (`generate-secrets.sh`,
+  `restaurer.sh`). Son pool a `search_path = pg_catalog` : aucun nom non qualifié ne se résout dans un
+  schéma que rmm-server peut écrire.
+- `rmm` perd son appartenance à `rmm_data` et tout droit sur le schéma `rmm` (`roles.sql`).
+- La seule requête qui joignait les deux schémas (organisations ouvertes aux agents IA,
+  `createAiAccessReader`) est coupée en deux : adhésions dans `auth` sous `rmm`, réglage dans `rmm` sous
+  `rmm_console_data`, recoupés en mémoire. Une écriture du parc et son entrée d'audit restent dans une même
+  transaction, toutes deux sous `rmm_console_data`. Une écriture dans `auth` (compte, organisation,
+  membre) et son audit sont désormais deux transactions, comme elles l'étaient déjà (Better Auth écrit
+  par son propre pool).
+- Appartenance à `rmm_data` plutôt que `GRANT` table par table (proposition de la contre-revue) : les
+  migrations de rmm-server créent des tables après `db-roles`, et un `GRANT` manquant casserait la console
+  en silence. Le code d'un déclencheur posé par rmm-server s'exécute alors avec les droits de `rmm_data`,
+  qu'il a déjà : rien n'est gagné.
+- `console-migrate` déplaçait de `rmm` vers `auth` les tables Better Auth d'une installation antérieure au
+  schéma `auth` ; il n'a plus accès à `rmm`. `roles.sql` les déplace lui-même, avant de remettre le schéma
+  à `rmm_data` (reconnues à leurs colonnes en camelCase, que les migrations de rmm-server n'utilisent
+  pas ; une table présente dans les deux schémas arrête tout sans rien modifier). La première version les
+  aurait remises à `rmm_data`, qui les gardait une fois déplacées : `roles.sql` rend maintenant à `rmm`
+  tout le contenu de `auth`.
+- Sans `RMM_DATA_DATABASE_URL` (développement, tests), la console reprend `DATABASE_URL`. Sur une
+  installation dont les rôles sont posés par `roles.sql`, cette URL n'ouvre plus le schéma `rmm` : audit au
+  journal structuré, liste d'IP par organisation en 503, accès des agents IA fermé (échec fermé).
+
+Option écartée : rendre `rmm_server` non propriétaire (option 1 de cet ADR, sans `TRIGGER`, `CREATE` ni
+DDL à l'exécution). rmm-server applique ses migrations à son démarrage : il faudrait un second rôle de
+migration tenu par le même processus, ou un service de migration à part, pour un résultat équivalent.
 
 ## Test réel
 
@@ -47,12 +96,22 @@ Option 2, choisie par le commanditaire le 7 décembre 2026.
 du Dockerfile de Caddy, workflow `deploiement.yml`) : installation existante remise en ordre (schéma,
 tables, séquences, fonction, type), refus de `rmm_server` sur `auth` (lecture, écriture, création,
 `SET ROLE rmm`, suppression du schéma), accès de `rmm_server` au schéma `rmm` (lecture, écriture,
-migration) et de la console aux tables qu'il crée, installation neuve, idempotence. Le PostgreSQL des
+migration) et de la console aux tables qu'il crée, installation neuve, idempotence. Depuis la révision :
+`rmm` refusé sur le schéma `rmm`, `rmm_console_data` refusé sur `auth`, tables Better Auth déplacées de
+`rmm` vers `auth` et rendues à `rmm`, et le scénario de la contre-revue (étape 6) : un déclencheur posé par
+`rmm_server` sur `rmm.audit_log`, déclenché par l'écriture d'audit de la console, tente de lire
+`auth."user"`, d'écrire une session, de changer un rôle et de s'accorder `auth` ; rien n'aboutit. Côté
+console, `rmm-schema.spec.ts` vérifie que chaque lecteur interroge le schéma `rmm` par le pool des tables
+du parc et `auth` par l'autre. Le PostgreSQL des
 jobs `seve test` ne permet pas de créer des rôles : ce test ne peut pas y tourner.
 
 ## Limites
 
-- Une console compromise garde l'accès complet au schéma `rmm` (option 1 non retenue), et `rmm_data`,
+- Une console compromise garde l'accès complet au schéma `rmm` (rôle `rmm_console_data`), et `rmm_data`,
   propriétaire des tables, peut toujours retirer le déclencheur d'ajout seul du journal d'audit.
 - Cluster Kubernetes (PostgreSQL managé) : rôles hors de ce dépôt ; appliquer `roles.sql` avec un
-  compte d'administration de la base, puis donner à rmm-server l'URL du rôle `rmm_server`.
+  compte d'administration de la base, puis donner à rmm-server l'URL du rôle `rmm_server` et à la console
+  celle de `rmm_console_data` (`RMM_DATA_DATABASE_URL`).
+- Les données du schéma `rmm` que la console lit restent écrites par rmm-server : un rmm-server
+  compromis peut toujours y mentir (accès des agents IA, sessions IA, liste d'IP). Hors du périmètre des
+  droits PostgreSQL.
