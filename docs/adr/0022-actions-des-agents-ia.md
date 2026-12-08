@@ -422,3 +422,36 @@ la garde ne ferme que le temps de la session.
 (`pendant_la_session_toute_ecriture_de_la_console_hors_liste_permise_est_refusee` : `PATCH /scripts/{id}`
 refusé, corps inchangé, puis chaque opération du contrat OpenAPI autre qu'une lecture et hors liste
 permise répond `409 ai_session_open`).
+
+### Complément du 8 décembre 2026 : la console Nuxt aussi (issue #105)
+
+**Contexte.** La garde de rmm-server ne voit pas les routes de Better Auth, servies par la console Nuxt.
+Un agent qui tient le poste où la console est ouverte pouvait y inviter un administrateur ou un
+propriétaire, changer un rôle, autoriser un autre client MCP (`/oauth2/consent`, ou
+`GET /oauth2/authorize` d'un client déjà autorisé, code reçu en boucle locale sur le poste piloté) ou,
+pour un administrateur de l'instance, créer un compte, poser un mot de passe, usurper un membre. Ces
+accès survivent à la session.
+
+**Décision.** Même règle, même inversion. Le crochet `before` de Better Auth (`refuseWhileAiSession`,
+`apps/console/server/lib/auth.ts`) refuse, pendant une session de la personne, toute requête HTTP autre
+qu'une lecture (`GET`, `HEAD`, `OPTIONS`) et tout `/oauth2/*`, avec `409 AI_SESSION_OPEN`, sauf
+`PERMITTED_DURING_AI_SESSION` : déconnexion, révocation de ses sessions, changement d'organisation active,
+refus d'une invitation, fin d'une usurpation, et deux lectures servies en `POST` (`has-permission`).
+La révocation d'un client MCP (`DELETE /api/console/mcp-clients/{id}`, route Nitro hors Better Auth)
+reste permise : elle retire un accès.
+
+**État des sessions.** Le registre des sessions est en mémoire de rmm-server ; la console lit
+`rmm.ai_action_request` (`createAiSessionReader`, `rmm-schema.ts`) : demande `desktop_session` en cours
+de validation (`approving`), ou validée, non close et non échue (validation + durée + 1 minute, la règle
+du planificateur). La lecture en base est plus prudente que le registre, jamais moins : après un
+redémarrage de rmm-server, la console reste gelée jusqu'à l'échéance de la demande. État illisible :
+`503 AI_SESSION_STATE_UNAVAILABLE` (échec fermé), sauf les chemins toujours permis.
+
+**Limite qui reste.** La garde ne ferme que le temps de la session (programme laissé sur le poste,
+session du navigateur réutilisée après). La preuve d'identité récente pour inviter un administrateur ou
+un propriétaire et pour `/admin/*`, proposée en complément dans #105, n'est pas faite ici.
+
+**Test réel.** `apps/console/tests/integration/console-securite.spec.ts` (bloc `#105`) : invitation,
+changement de rôle, retrait, création de compte et pose de mot de passe refusés, rien n'est écrit ; une
+demande en cours de validation compte ; une session close, échue, refusée ou d'une autre personne ne
+bloque pas ; état illisible refusé, déconnexion permise ; garde par défaut sur une route inconnue.

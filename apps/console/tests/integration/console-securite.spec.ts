@@ -3,7 +3,9 @@
 // - #90 : une organisation ne se supprime qu'une fois son parc vidé ;
 // - #21 : retrait ou changement de rôle d'un membre désigné par deux champs : refusé ;
 // - #24 : chaque chemin modifiant de Better Auth est audité ou déclaré sans audit ; une action
-//   d'administration de l'instance qui ne peut être auditée répond par une erreur.
+//   d'administration de l'instance qui ne peut être auditée répond par une erreur ;
+// - #105 (campagne 071226) : pendant une session de dépannage visuel d'un agent IA pour la personne, sa
+//   console ne modifie rien (refus par défaut, échec fermé).
 // Better Auth réel sur PostgreSQL ; le parc (schéma `rmm` des services Rust) est simulé dans un schéma
 // propre à la suite, avec les seules colonnes que lit la console.
 import { randomBytes } from 'node:crypto'
@@ -13,12 +15,12 @@ import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { createMemoryAuditSink, describeAuthAction, UNAUDITED_MUTATING_PATHS, type AuditEntry, type AuditSink } from '../../server/lib/audit'
-import { createAuth, type Auth } from '../../server/lib/auth'
+import { createAuth, isAiSessionGuarded, type Auth } from '../../server/lib/auth'
 import { checkSchemaName, createPool } from '../../server/lib/db'
 import { createMemoryMailer } from '../../server/lib/mailer'
 import { createIssuerMetadataHandler, createProtectedResourceHandler } from '../../server/lib/mcp-handlers'
 import { isOpenOAuthPath } from '../../server/lib/mcp-oauth'
-import { createOrgRemnantsReader } from '../../server/lib/rmm-schema'
+import { createAiSessionReader, createOrgRemnantsReader } from '../../server/lib/rmm-schema'
 import { migrate } from '../../server/scripts/migrate'
 import { BASE_URL, Client } from './helpers'
 
@@ -80,9 +82,11 @@ beforeAll(async () => {
     create table ${FLEET}.agent_update_campaigns (organization_id text not null, status text not null);
     create table ${FLEET}.enrollment_tokens (organization_id text not null, expires_at timestamptz not null, max_uses int not null, use_count int not null default 0, revoked_at timestamptz);
     create table ${FLEET}.agent_download_links (organization_id text not null, expires_at timestamptz not null);
-    create table ${FLEET}.agent_download_pages (organization_id text not null, enabled boolean not null);`)
+    create table ${FLEET}.agent_download_pages (organization_id text not null, enabled boolean not null);
+    create table ${FLEET}.ai_action_request (requested_by text not null, kind text not null, status text not null,
+      duration_minutes integer, session_closed_at timestamptz, decided_at timestamptz);`)
   // MCP coupé (config sans `mcpEnabled`) : défaut d'une installation qui n'a pas posé RMM_MCP_RESOURCE.
-  auth = createAuth({ config, pool, mailer: createMemoryMailer(), audit, orgRemnants: createOrgRemnantsReader(pool, FLEET) })
+  auth = createAuth({ config, pool, mailer: createMemoryMailer(), audit, orgRemnants: createOrgRemnantsReader(pool, FLEET), aiSessions: createAiSessionReader(pool, FLEET) })
   users.admin = await ensureUser('admin', 'admin')
   users.owner = await ensureUser('owner', 'user')
   users.manager = await ensureUser('manager', 'user')
@@ -269,5 +273,116 @@ describe('#24 : actions sensibles auditées', () => {
     } finally {
       auditBroken = false
     }
+  })
+})
+
+describe('#105 : session de dépannage visuel d’un agent IA, la console de la personne ne modifie rien', () => {
+  /** Demande `desktop_session` de la personne, dans l'état voulu ; rendue pour être retirée. */
+  async function aiSession(key: string, status: string, opts: { closed?: boolean; decidedMinutesAgo?: number } = {}) {
+    await pool.query(
+      `insert into ${FLEET}.ai_action_request (requested_by, kind, status, duration_minutes, session_closed_at, decided_at)
+       values ($1, 'desktop_session', $2, 10, $3, now() - make_interval(mins => $4))`,
+      [users[key], status, opts.closed ? new Date() : null, opts.decidedMinutesAgo ?? 1],
+    )
+  }
+  async function clearAiSessions() {
+    await pool.query(`delete from ${FLEET}.ai_action_request`)
+  }
+  async function invitationsTo(address: string): Promise<number> {
+    const res = await pool.query<{ n: number }>(`select count(*)::int as n from "invitation" where lower("email") = lower($1)`, [address])
+    return res.rows[0]?.n ?? 0
+  }
+
+  it('invitation d’un administrateur, changement de rôle et retrait refusés tant que la session est ouverte ; rien n’est créé', async () => {
+    await clearAiSessions()
+    const owner = await signedIn('owner')
+    expect((await owner.post('/organization/set-active', { organizationId: orgs.a })).status).toBe(200)
+    await aiSession('owner', 'approved')
+    const intruder = `intrus-${RUN}@exemple.test`
+    const before = audit.entries.length
+    const invite = await owner.post('/organization/invite-member', { email: intruder, role: 'admin', organizationId: orgs.a })
+    expect([invite.status, invite.json?.code]).toEqual([409, 'AI_SESSION_OPEN'])
+    expect(await invitationsTo(intruder)).toBe(0)
+    const promote = await owner.post('/organization/update-member-role', { memberId: await memberIdOf(orgs.a as string, 'viewer'), role: 'admin', organizationId: orgs.a })
+    expect([promote.status, promote.json?.code]).toEqual([409, 'AI_SESSION_OPEN'])
+    const remove = await owner.post('/organization/remove-member', { memberIdOrEmail: email('viewer'), organizationId: orgs.a })
+    expect([remove.status, remove.json?.code]).toEqual([409, 'AI_SESSION_OPEN'])
+    const roles = await pool.query<{ role: string }>(`select "role" from "member" where "organizationId" = $1 and "userId" = $2`, [orgs.a, users.viewer])
+    expect(roles.rows[0]?.role).toBe('viewer')
+    // Chaque refus est audité.
+    expect(audit.entries.slice(before).filter((e) => e.result !== 'success').length).toBeGreaterThanOrEqual(3)
+    // Lectures et chemins toujours permis : la personne voit sa console et peut changer d'organisation.
+    expect((await owner.get('/get-session')).status).toBe(200)
+    expect((await owner.get('/token')).status).toBe(200)
+    expect((await owner.post('/organization/set-active', { organizationId: orgs.a })).status).toBe(200)
+    await clearAiSessions()
+  })
+
+  it('administration de l’instance refusée pour un administrateur dont un agent IA tient un poste', async () => {
+    await clearAiSessions()
+    const admin = await signedIn('admin')
+    await aiSession('admin', 'approved')
+    const created = await admin.post('/admin/create-user', { email: `cree-${RUN}@exemple.test`, password: PASSWORD, name: 'créé', role: 'user' })
+    expect([created.status, created.json?.code]).toEqual([409, 'AI_SESSION_OPEN'])
+    const password = await admin.post('/admin/set-user-password', { userId: users.target, newPassword: PASSWORD })
+    expect([password.status, password.json?.code]).toEqual([409, 'AI_SESSION_OPEN'])
+    const exists = await pool.query(`select 1 from "user" where "email" = $1`, [`cree-${RUN}@exemple.test`])
+    expect(exists.rowCount).toBe(0)
+    await clearAiSessions()
+  })
+
+  it('une demande en cours de validation compte déjà ; une session close, échue ou d’une autre personne ne bloque pas', async () => {
+    const owner = await signedIn('owner')
+    expect((await owner.post('/organization/set-active', { organizationId: orgs.a })).status).toBe(200)
+    const invite = (address: string) => owner.post('/organization/invite-member', { email: address, role: 'viewer', organizationId: orgs.a })
+
+    await clearAiSessions()
+    await aiSession('owner', 'approving')
+    expect((await invite(`attente-${RUN}@exemple.test`)).json?.code).toBe('AI_SESSION_OPEN')
+
+    await clearAiSessions()
+    await aiSession('owner', 'approved', { closed: true })
+    await aiSession('owner', 'approved', { decidedMinutesAgo: 12 }) // 10 minutes + 1 de marge : échue
+    await aiSession('owner', 'refused')
+    await aiSession('manager', 'approved')
+    const allowed = await invite(`libre-${RUN}@exemple.test`)
+    expect(allowed.status, JSON.stringify(allowed.json)).toBe(200)
+    expect(await invitationsTo(`libre-${RUN}@exemple.test`)).toBe(1)
+    await clearAiSessions()
+  })
+
+  it('état des sessions illisible : refus (échec fermé), déconnexion toujours permise', async () => {
+    const broken = createAuth({
+      config,
+      pool,
+      mailer: createMemoryMailer(),
+      audit,
+      orgRemnants: createOrgRemnantsReader(pool, FLEET),
+      aiSessions: {
+        async openFor() {
+          throw new Error('base indisponible')
+        },
+      },
+    })
+    const client = new Client(broken)
+    await client.signIn(email('owner'), PASSWORD)
+    expect((await client.post('/organization/set-active', { organizationId: orgs.a })).status).toBe(200)
+    const invite = await client.post('/organization/invite-member', { email: `ferme-${RUN}@exemple.test`, role: 'viewer', organizationId: orgs.a })
+    expect([invite.status, invite.json?.code]).toEqual([503, 'AI_SESSION_STATE_UNAVAILABLE'])
+    expect(await invitationsTo(`ferme-${RUN}@exemple.test`)).toBe(0)
+    expect((await client.post('/sign-out')).status).toBe(200)
+  })
+
+  it('garde par défaut : toute écriture et tout le serveur d’autorisation OAuth, sauf la liste permise', () => {
+    expect(isAiSessionGuarded('POST', '/organization/invite-member')).toBe(true)
+    expect(isAiSessionGuarded('POST', '/une-route-ajoutee-plus-tard')).toBe(true)
+    expect(isAiSessionGuarded('DELETE', '/organization/delete')).toBe(true)
+    expect(isAiSessionGuarded('GET', '/oauth2/authorize')).toBe(true)
+    expect(isAiSessionGuarded('POST', '/oauth2/consent')).toBe(true)
+    expect(isAiSessionGuarded('GET', '/get-session')).toBe(false)
+    expect(isAiSessionGuarded('POST', '/sign-out')).toBe(false)
+    expect(isAiSessionGuarded('POST', '/revoke-other-sessions')).toBe(false)
+    // Appel interne (`auth.api.*`) : pas de requête HTTP, pas de navigateur.
+    expect(isAiSessionGuarded(undefined, '/organization/invite-member')).toBe(false)
   })
 })

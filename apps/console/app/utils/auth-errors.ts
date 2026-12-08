@@ -33,6 +33,8 @@ export const KNOWN_ERROR_CODES = [
   'AMBIGUOUS_MEMBER_REFERENCE',
   'IMPERSONATION_FORBIDDEN',
   'AUDIT_WRITE_FAILED',
+  'AI_SESSION_OPEN',
+  'AI_SESSION_STATE_UNAVAILABLE',
 ] as const
 
 /** Clé de traduction du message d'une erreur Better Auth (`errors.<CODE>`, sinon `errors.generic`). */

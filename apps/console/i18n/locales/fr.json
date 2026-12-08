@@ -476,7 +476,9 @@
     "ORGANIZATION_NOT_EMPTY": "L'organisation a encore un parc : retirez ses appareils, arrêtez ses déploiements et campagnes en cours, révoquez ses jetons d'enrôlement et ses liens de téléchargement, puis recommencez.",
     "AMBIGUOUS_MEMBER_REFERENCE": "Requête ambiguë : le membre est désigné deux fois.",
     "IMPERSONATION_FORBIDDEN": "Indisponible pendant que vous agissez sous l'identité d'un autre compte.",
-    "AUDIT_WRITE_FAILED": "L'action a été appliquée mais n'a pas pu être inscrite au journal d'audit. Prévenez l'exploitant."
+    "AUDIT_WRITE_FAILED": "L'action a été appliquée mais n'a pas pu être inscrite au journal d'audit. Prévenez l'exploitant.",
+    "AI_SESSION_OPEN": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant de modifier quoi que ce soit depuis la console. L’agent tient le clavier et la souris d’un poste, peut-être celui-ci.",
+    "AI_SESSION_STATE_UNAVAILABLE": "Impossible de vérifier si un agent IA tient un de vos postes : l’action est refusée par prudence. Réessayez dans un instant."
   },
   "executions": {
     "title": "Exécutions de scripts",

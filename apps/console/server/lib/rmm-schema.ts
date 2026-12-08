@@ -216,3 +216,42 @@ export function createOrgRemnantsReader(pool: Pool, schema = 'rmm') {
 }
 
 export type OrgRemnantsReader = ReturnType<typeof createOrgRemnantsReader>
+
+/**
+ * Sessions de dépannage visuel d'un agent IA (ADR 0022, issue #105), lues dans `rmm.ai_action_request`
+ * que tient rmm-server. Tant qu'un agent IA tient le clavier et la souris d'un poste pour une personne,
+ * la console de cette personne ne modifie rien (garde de `auth.ts`) : le poste piloté est peut-être
+ * celui où la console est ouverte. Même règle que `ai_desktop::refuse_while_ai_session` côté Rust, qui
+ * lit son registre en mémoire ; la console lit la base, ce qui la rend plus prudente, jamais moins :
+ * - une demande `desktop_session` en cours de validation (`approving`) compte déjà comme ouverte ;
+ * - une session validée compte jusqu'à sa fermeture (`session_closed_at`) ou, si rmm-server a été
+ *   redémarré sans la fermer, jusqu'à l'échéance que reprend son planificateur (`SWEPT`,
+ *   crates/server-core/src/repo/ai_actions.rs : validation + durée + 1 minute).
+ *
+ * Requête par personne dans TOUTES ses organisations, comme côté Rust : la personne est la même sur le
+ * poste piloté, quelle que soit l'organisation active de sa console. Table absente (rmm-server pas encore
+ * migré) : aucune session ne peut exister. Erreur de base : elle remonte, la garde refuse (échec fermé).
+ */
+export function createAiSessionReader(pool: Pool, schema = 'rmm') {
+  const table = `${checkSchema(schema)}.ai_action_request`
+  const present = presenceProbe(pool, table)
+  return {
+    /** Une session de dépannage visuel d'un agent IA est-elle ouverte (ou en ouverture) pour `userId` ? */
+    async openFor(userId: string): Promise<boolean> {
+      if (!(await present())) return false
+      const res = await pool.query<{ open: boolean }>(
+        `select exists (
+           select 1 from ${table}
+            where requested_by = $1 and kind = 'desktop_session'
+              and (status = 'approving'
+                   or (status = 'approved' and session_closed_at is null
+                       and decided_at + make_interval(mins => coalesce(duration_minutes, 30) + 1) > now()))
+         ) as "open"`,
+        [userId],
+      )
+      return res.rows[0]?.open === true
+    },
+  }
+}
+
+export type AiSessionReader = ReturnType<typeof createAiSessionReader>

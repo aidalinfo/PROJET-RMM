@@ -476,7 +476,9 @@
     "ORGANIZATION_NOT_EMPTY": "The organisation still has a fleet: remove its devices, stop its running deployments and campaigns, revoke its enrolment tokens and download links, then try again.",
     "AMBIGUOUS_MEMBER_REFERENCE": "Ambiguous request: the member is designated twice.",
     "IMPERSONATION_FORBIDDEN": "Not available while you act as another account.",
-    "AUDIT_WRITE_FAILED": "The action was applied but could not be written to the audit log. Notify the operator."
+    "AUDIT_WRITE_FAILED": "The action was applied but could not be written to the audit log. Notify the operator.",
+    "AI_SESSION_OPEN": "An AI agent’s visual troubleshooting session is open for you: stop it before changing anything from the console. The agent controls the keyboard and mouse of a device, possibly this one.",
+    "AI_SESSION_STATE_UNAVAILABLE": "Unable to check whether an AI agent controls one of your devices: the action is refused as a precaution. Try again in a moment."
   },
   "executions": {
     "title": "Script runs",

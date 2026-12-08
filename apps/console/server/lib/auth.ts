@@ -33,7 +33,7 @@ import { invitationMail, localeFromHeaders, resetPasswordMail, verifyEmailMail }
 import type { Mailer } from './mailer'
 import { revokeOAuthTokensOfUser } from './mcp-tokens'
 import { assertMcpRegistration, isOpenOAuthPath, MCP_ACCESS_TOKEN_TTL_SECONDS, MCP_OAUTH_SCOPES, MCP_RATE_LIMITS, MCP_REFRESH_TOKEN_TTL_SECONDS, normalizeMcpRegistration } from './mcp-oauth'
-import { createAiAccessReader, createOrgRemnantsReader, type AiAccessReader, type OrgRemnantsReader } from './rmm-schema'
+import { createAiAccessReader, createAiSessionReader, createOrgRemnantsReader, type AiAccessReader, type AiSessionReader, type OrgRemnantsReader } from './rmm-schema'
 
 export const APP_NAME = 'RMM'
 /** Durée de validité d'une invitation : 7 jours. */
@@ -72,6 +72,8 @@ export interface AuthDeps {
   aiAccess?: AiAccessReader
   /** Ce qui reste du parc d'une organisation (schéma `rmm`) ; un autre schéma n'est donné que par les tests. */
   orgRemnants?: OrgRemnantsReader
+  /** Sessions de dépannage visuel d'un agent IA (schéma `rmm`) ; un autre schéma n'est donné que par les tests. */
+  aiSessions?: AiSessionReader
   mailer: Mailer
   audit: AuditSink
   /** Facturation SaaS : absente (auto-hébergement) = aucune route ni écran de facturation. */
@@ -253,6 +255,40 @@ function impersonatorOf(session: { impersonatedBy?: unknown } | null | undefined
   return text(session?.impersonatedBy)
 }
 
+/**
+ * Chemins de Better Auth qui modifient un état et restent permis pendant une session de dépannage visuel
+ * d'un agent IA pour la personne (issue #105, garde par défaut de `refuseWhileAiSession`) : se
+ * déconnecter, couper ses sessions, changer d'organisation active (les services Rust refusent de leur côté
+ * toute écriture, dans toutes les organisations), refuser une invitation, finir une usurpation. Rien qui
+ * crée un accès, un compte, un rôle ou un secret.
+ */
+export const PERMITTED_DURING_AI_SESSION: ReadonlySet<string> = new Set([
+  '/sign-out',
+  '/revoke-session',
+  '/revoke-sessions',
+  '/revoke-other-sessions',
+  '/organization/set-active',
+  '/organization/reject-invitation',
+  '/admin/stop-impersonating',
+  // Lectures servies en POST par Better Auth.
+  '/organization/has-permission',
+  '/admin/has-permission',
+])
+
+/**
+ * La requête est-elle soumise à la garde des sessions d'agent IA ? Toute requête HTTP autre qu'une lecture
+ * (`GET`, `HEAD`, `OPTIONS`), et tout le serveur d'autorisation OAuth du MCP, lecture comprise : un
+ * `GET /oauth2/authorize` d'un client déjà autorisé délivre un code sans écran de consentement, et l'agent
+ * qui tient le poste peut le recevoir sur une URL de retour en boucle locale de ce poste. Un appel interne
+ * (`auth.api.*`, sans requête HTTP) n'y est pas soumis : il ne vient pas du navigateur.
+ */
+export function isAiSessionGuarded(method: string | undefined, path: string): boolean {
+  if (!method) return false
+  if (path.startsWith('/oauth2/')) return true
+  if (PERMITTED_DURING_AI_SESSION.has(path)) return false
+  return !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())
+}
+
 /** Chemins du serveur d'autorisation OAuth du MCP, fermés quand le MCP n'est pas servi (issue #56). */
 function isMcpAuthorizationPath(path: string): boolean {
   return path.startsWith('/oauth2/') || path.startsWith('/admin/oauth2') || path.startsWith('/.well-known/')
@@ -269,6 +305,7 @@ export function buildAuthOptions(deps: AuthDeps) {
   const mcpRedirectOrigins = config.mcpRedirectOrigins ?? [...DEFAULT_MCP_REDIRECT_ORIGINS]
   const aiAccess = deps.aiAccess ?? createAiAccessReader(pool)
   const orgRemnants = deps.orgRemnants ?? createOrgRemnantsReader(pool)
+  const aiSessions = deps.aiSessions ?? createAiSessionReader(pool)
   const mcpEnabled = config.mcpEnabled === true
   /**
    * Compte visé par une réinitialisation de mot de passe, lu AVANT (le jeton est consommé par l'endpoint),
@@ -318,9 +355,39 @@ export function buildAuthOptions(deps: AuthDeps) {
     return [...ids]
   }
 
+  /**
+   * Issue #105 (variante console de #49) : tant qu'un agent IA tient le clavier et la souris d'un poste
+   * pour la personne, sa console ne modifie rien. Le serveur ne sait pas d'où la console est utilisée : si
+   * c'est du poste piloté, l'agent pourrait inviter un administrateur, changer un rôle, autoriser un autre
+   * client MCP ou, pour un administrateur de l'instance, créer un compte ou poser un mot de passe, et ces
+   * accès lui survivraient. Refus par défaut (`isAiSessionGuarded`) : une route ajoutée plus tard est
+   * couverte sans rien écrire. État illisible : refus (échec fermé), sauf les chemins toujours permis.
+   */
+  async function refuseWhileAiSession(ctx: HookCtx): Promise<void> {
+    if (!isAiSessionGuarded(ctx.request?.method, ctx.path ?? '')) return
+    const session = await sessionOf(ctx)
+    if (!session) return
+    let open: boolean
+    try {
+      open = await aiSessions.openFor(session.user.id)
+    } catch (error) {
+      console.error('[auth] état des sessions d’agent IA illisible', ctx.path, error)
+      throw new APIError('SERVICE_UNAVAILABLE', { code: 'AI_SESSION_STATE_UNAVAILABLE', message: 'Cannot check for an open AI agent session; try again later' })
+    }
+    if (open) {
+      throw new APIError('CONFLICT', {
+        code: 'AI_SESSION_OPEN',
+        message: 'An AI agent visual troubleshooting session is open for you: stop it before acting from the console',
+      })
+    }
+  }
+
   async function guard(ctx: HookCtx): Promise<{ context: { body: Record<string, unknown> } } | undefined> {
     const body = (ctx.body && typeof ctx.body === 'object' ? ctx.body : {}) as Record<string, unknown>
     const query = (ctx.query && typeof ctx.query === 'object' ? ctx.query : {}) as Record<string, unknown>
+
+    // Avant tout le reste : une session d'agent IA ouverte pour la personne gèle sa console (issue #105).
+    await refuseWhileAiSession(ctx)
 
     // Réinitialisation du mot de passe : le compte visé, pour couper ses accès OAuth après (crochet `after`).
     if (ctx.path === '/reset-password') {
