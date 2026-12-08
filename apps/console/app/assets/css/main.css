@@ -381,3 +381,17 @@ body {
   text-transform: uppercase;
   color: var(--text-3);
 }
+
+/* Fondu sur le bord d'une barre qui défile (onglets, #125) : seulement du côté qui déborde
+   (utils/scroll-fade.ts pose `data-fade-start` et `data-fade-end`). */
+.rmm-scroll-fade[data-fade-start] {
+  mask-image: linear-gradient(to right, transparent, #000 32px);
+}
+
+.rmm-scroll-fade[data-fade-end] {
+  mask-image: linear-gradient(to left, transparent, #000 32px);
+}
+
+.rmm-scroll-fade[data-fade-start][data-fade-end] {
+  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}

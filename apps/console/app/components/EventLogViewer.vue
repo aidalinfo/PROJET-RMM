@@ -63,6 +63,15 @@ const selected = ref<EventRecord | null>(null)
 const exporting = ref<ExportFormat | null>(null)
 const exportError = ref<string | null>(null)
 
+// Au téléphone (#125, point 4) : seul le choix du journal reste visible ; niveaux, sources, identifiants et
+// dates passent dans le panneau « Filtres », « 24 h d'erreurs » et les exports dans « ⋯ ».
+const filtersOpen = ref(false)
+const moreOpen = ref(false)
+const activeFilterCount = computed(() => {
+  const a = applied.value
+  return [a.levels.length > 0, a.providers.trim(), a.eventIds.trim(), a.since, a.until].filter(Boolean).length
+})
+
 const logs = computed(() => EVENT_LOGS.filter((l) => l !== 'security' || has('read_security_log')))
 const page = computed(() => cursors.value.length)
 
@@ -199,17 +208,27 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
         <input v-model="draft.channel" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui font-mono" :placeholder="t('events.filters.channelPlaceholder')" :aria-label="t('events.filters.channel')" data-test="channel" @keydown.enter.prevent="apply()">
       </label>
       <span class="flex-1" />
-      <button type="button" class="rmm-btn" data-test="last-day" @click="lastDay">
-        <RmmIcon name="error" :size="18" />{{ t('events.filters.lastDayErrors') }}
-      </button>
-      <div class="flex gap-1">
-        <button v-for="f in (['csv', 'json'] as const)" :key="f" type="button" class="rmm-btn" :disabled="exporting !== null" :data-export="f" @click="exportLog(f)">
-          <RmmIcon name="download" :size="18" />{{ t(`events.export.${f}`) }}
+      <div class="sm:hidden flex gap-2">
+        <button type="button" class="rmm-btn" :aria-expanded="filtersOpen" aria-controls="event-filters" data-test="filters-toggle" @click="filtersOpen = !filtersOpen">
+          <RmmIcon name="tune" :size="18" />{{ activeFilterCount ? t('common.filtersCount', { n: activeFilterCount }) : t('common.filters') }}
         </button>
+        <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :aria-label="t('common.moreActions')" :title="t('common.moreActions')" :aria-expanded="moreOpen" aria-controls="event-actions" data-test="more-actions" @click="moreOpen = !moreOpen">
+          <RmmIcon name="more-horiz" :size="18" />
+        </button>
+      </div>
+      <div id="event-actions" class="flex gap-2.5 flex-wrap max-sm:w-full" :class="moreOpen ? '' : 'max-sm:hidden'" data-test="secondary-actions">
+        <button type="button" class="rmm-btn" data-test="last-day" @click="lastDay">
+          <RmmIcon name="error" :size="18" />{{ t('events.filters.lastDayErrors') }}
+        </button>
+        <div class="flex gap-1">
+          <button v-for="f in (['csv', 'json'] as const)" :key="f" type="button" class="rmm-btn" :disabled="exporting !== null" :data-export="f" @click="exportLog(f)">
+            <RmmIcon name="download" :size="18" />{{ t(`events.export.${f}`) }}
+          </button>
+        </div>
       </div>
     </div>
 
-    <div class="rmm-card p-4 flex flex-col gap-3">
+    <div id="event-filters" class="rmm-card p-4 flex flex-col gap-3" :class="filtersOpen ? '' : 'max-sm:hidden'" data-test="filters-panel">
       <div class="flex items-center gap-2 flex-wrap">
         <span class="rmm-label mr-1">{{ t('events.filters.level') }}</span>
         <button

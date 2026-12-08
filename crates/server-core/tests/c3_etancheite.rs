@@ -438,6 +438,13 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
             .expect("instantané")
             .is_empty()
     );
+    assert!(
+        db.command_result_counts(&a, &[job_b.id])
+            .await
+            .expect("bilan")
+            .is_empty(),
+        "command_result_counts"
+    );
     let now = OffsetDateTime::now_utc();
     for scope in [&a, &agent_a.scope] {
         assert_not_found(

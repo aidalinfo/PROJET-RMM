@@ -240,33 +240,35 @@ async function removeMember() {
           class="rmm-list__row grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 items-center px-5 py-3.5 border-b border-(--border) cursor-pointer hover:bg-(--surface-2)"
           @click="openMember(m)"
         >
-          <div class="flex items-center gap-3 min-w-0">
+          <div class="rmm-list__name flex items-center gap-3 min-w-0">
             <div class="rmm-avatar size-[38px] flex-none rounded-full grid place-items-center font-semibold text-ui" :style="avatarStyle(m.email)" data-test="member-avatar">{{ initials(m.name) }}</div>
             <div class="min-w-0">
               <div class="rmm-list__title font-semibold">{{ m.name }}<span v-if="m.userId === user?.id" class="ml-2 text-small font-normal text-(--text-3)">{{ $t('users.you') }}</span></div>
               <div class="text-ui text-(--text-2) truncate">{{ m.email }}</div>
             </div>
           </div>
-          <span :data-label="$t('users.columns.role')"><span class="rmm-pill" :class="rolePillClass(m.role)">{{ $t(`roles.${m.role.split(',')[0]}`) }}</span></span>
-          <span class="flex items-center gap-1.5 text-ui" :data-label="$t('users.columns.twoFactor')" :class="{ on: 'text-(--ok)', off: 'text-(--warn)', unknown: 'text-(--text-3)' }[twoFactorState(m.twoFactorEnabled)]" data-test="member-two-factor">
+          <span class="rmm-list__state" :data-label="$t('users.columns.role')"><span class="rmm-pill" :class="rolePillClass(m.role)">{{ $t(`roles.${m.role.split(',')[0]}`) }}</span></span>
+          <span class="rmm-list__desktop flex items-center gap-1.5 text-ui" :data-label="$t('users.columns.twoFactor')" :class="{ on: 'text-(--ok)', off: 'text-(--warn)', unknown: 'text-(--text-3)' }[twoFactorState(m.twoFactorEnabled)]" data-test="member-two-factor">
             <RmmIcon v-if="twoFactorState(m.twoFactorEnabled) !== 'unknown'" :name="m.twoFactorEnabled ? 'verified-user' : 'gpp-maybe'" :size="18" />{{ $t(twoFactorKey(m.twoFactorEnabled)) }}
           </span>
-          <span class="text-ui text-(--text-2)" :data-label="$t('users.columns.lastSignIn')">{{ fmt(m.lastSignInAt) }}</span>
+          <span class="rmm-list__desktop text-ui text-(--text-2)" :data-label="$t('users.columns.lastSignIn')">{{ fmt(m.lastSignInAt) }}</span>
+          <span class="rmm-list__meta sm:hidden" data-test="member-meta"><span :class="{ on: '', off: 'text-(--warn)', unknown: '' }[twoFactorState(m.twoFactorEnabled)]">{{ $t(twoFactorKey(m.twoFactorEnabled)) }}</span> · {{ fmt(m.lastSignInAt) }}</span>
           <button type="button" class="rmm-list__link rmm-list__link--cover size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface)" :title="$t('users.member.open')" :aria-label="$t('users.member.openNamed', { name: m.name })" data-test="member-open" @click.stop="openMember(m)">
             <RmmIcon name="more-horiz" />
           </button>
         </div>
         <div v-for="inv in invitations" :key="inv.id" class="rmm-list__row grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 items-center px-5 py-3.5 border-b border-(--border)">
-          <div class="flex items-center gap-3 min-w-0">
+          <div class="rmm-list__name flex items-center gap-3 min-w-0">
             <div class="size-[38px] flex-none rounded-full grid place-items-center border border-dashed border-(--text-3) text-(--text-2)"><RmmIcon name="mail" :size="18" /></div>
             <div class="min-w-0">
               <div class="rmm-list__title font-semibold truncate">{{ inv.email }}</div>
               <div class="text-ui text-(--text-2)">{{ $t('users.invite.expires', { date: fmt(inv.expiresAt) }) }}</div>
             </div>
           </div>
-          <span :data-label="$t('users.columns.role')"><span class="rmm-pill" :class="rolePillClass(inv.role)">{{ $t(`roles.${inv.role}`) }}</span></span>
-          <span class="flex items-center gap-1.5 text-ui text-(--text-2)" :data-label="$t('users.columns.twoFactor')"><RmmIcon name="schedule" :size="18" />{{ $t('users.twoFactor.pending') }}</span>
-          <span class="text-ui text-(--text-2)" :data-label="$t('users.columns.lastSignIn')">{{ $t('users.invite.sent') }}</span>
+          <span class="rmm-list__state" :data-label="$t('users.columns.role')"><span class="rmm-pill" :class="rolePillClass(inv.role)">{{ $t(`roles.${inv.role}`) }}</span></span>
+          <span class="rmm-list__desktop flex items-center gap-1.5 text-ui text-(--text-2)" :data-label="$t('users.columns.twoFactor')"><RmmIcon name="schedule" :size="18" />{{ $t('users.twoFactor.pending') }}</span>
+          <span class="rmm-list__desktop text-ui text-(--text-2)" :data-label="$t('users.columns.lastSignIn')">{{ $t('users.invite.sent') }}</span>
+          <span class="rmm-list__meta sm:hidden" data-test="invitation-meta">{{ $t('users.twoFactor.pending') }} · {{ $t('users.invite.sent') }}</span>
           <button v-if="canCancel" type="button" class="rmm-list__actions size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :title="$t('users.invite.cancel')" @click="cancelInvitation(inv)">
             <RmmIcon name="close" />
           </button>

@@ -266,12 +266,20 @@ function pickFiles(event: Event) {
   input.value = ''
 }
 
+// Au téléphone (#125, point 6) : Téléverser et Télécharger restent dans la barre en icônes de 44 px (nom
+// accessible porté par `aria-label`) ; Nouveau dossier et Supprimer passent derrière « ⋯ ».
 const actions = computed(() => [
-  { key: 'newFolder', icon: 'create-new-folder', enabled: !atRoots.value, run: () => (newFolderOpen.value = true) },
-  { key: 'upload', icon: 'upload', enabled: !atRoots.value, run: () => (uploadOpen.value = true) },
-  { key: 'download', icon: 'download', enabled: canDownload.value, run: download },
-  { key: 'delete', icon: 'delete', enabled: canDelete.value, run: () => (deleteOpen.value = true) },
+  { key: 'newFolder', icon: 'create-new-folder', enabled: !atRoots.value, phone: 'more', run: () => (newFolderOpen.value = true) },
+  { key: 'upload', icon: 'upload', enabled: !atRoots.value, phone: 'icon', run: () => (uploadOpen.value = true) },
+  { key: 'download', icon: 'download', enabled: canDownload.value, phone: 'icon', run: download },
+  { key: 'delete', icon: 'delete', enabled: canDelete.value, phone: 'more', run: () => (deleteOpen.value = true) },
 ])
+const moreOpen = ref(false)
+
+/** Niveaux du chemin repliés au téléphone : seuls les deux derniers restent, précédés de « … » (#125, point 6). */
+const PHONE_CRUMBS = 2
+const crumbsCollapsed = computed(() => crumbs.value.length > PHONE_CRUMBS + 1)
+const hiddenCrumb = computed(() => (crumbsCollapsed.value ? crumbs.value[crumbs.value.length - PHONE_CRUMBS - 1] : null))
 
 function entryIcon(entry: FileEntry): string {
   if (entry.kind === 'directory') return 'folder'
@@ -303,7 +311,7 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
       <div class="flex items-center gap-3 px-3.5 py-2.5 border-b border-(--border) flex-wrap">
         <button
           type="button"
-          class="size-[34px] grid place-items-center border border-(--border) rounded-(--radius-sm) bg-(--surface) cursor-pointer hover:bg-(--surface-2)"
+          class="size-[34px] max-sm:size-11 grid place-items-center border border-(--border) rounded-(--radius-sm) bg-(--surface) cursor-pointer hover:bg-(--surface-2)"
           :class="atRoots ? 'opacity-40' : ''"
           :title="t('files.parent')"
           :aria-label="t('files.parent')"
@@ -313,12 +321,29 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
         >
           <RmmIcon name="arrow-upward" :size="18" />
         </button>
-        <nav class="flex-1 min-w-[200px] flex items-center gap-0.5 h-[34px] px-1.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-ui overflow-hidden" :aria-label="t('files.breadcrumb')" data-test="files-crumbs">
-          <span v-for="(crumb, i) in crumbs" :key="`${i}:${crumb.path}`" class="flex items-center gap-0.5">
-            <RmmIcon v-if="i > 0" name="chevron-right" :size="16" class="text-(--text-3)" />
+        <nav class="flex-1 min-w-[200px] flex items-center gap-0.5 h-[34px] max-sm:h-11 px-1.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-ui overflow-hidden" :aria-label="t('files.breadcrumb')" data-test="files-crumbs">
+          <button
+            v-if="hiddenCrumb"
+            type="button"
+            class="sm:hidden px-1.5 py-0.5 border-0 rounded bg-transparent font-mono text-ui text-(--text-2) cursor-pointer hover:bg-(--surface)"
+            :title="t('files.pathCollapsed', { path: listing?.path ?? '' })"
+            :aria-label="t('files.pathCollapsed', { path: listing?.path ?? '' })"
+            data-test="files-crumbs-collapsed"
+            @click="load(hiddenCrumb.path)"
+          >
+            …
+          </button>
+          <span
+            v-for="(crumb, i) in crumbs"
+            :key="`${i}:${crumb.path}`"
+            class="flex items-center gap-0.5 min-w-0"
+            :class="crumbsCollapsed && i < crumbs.length - PHONE_CRUMBS ? 'max-sm:hidden' : ''"
+            data-test="files-crumb"
+          >
+            <RmmIcon v-if="i > 0" name="chevron-right" :size="16" class="text-(--text-3) shrink-0" />
             <button
               type="button"
-              class="px-1.5 py-0.5 border-0 rounded bg-transparent font-mono text-ui whitespace-nowrap cursor-pointer hover:bg-(--surface)"
+              class="px-1.5 py-0.5 border-0 rounded bg-transparent font-mono text-ui whitespace-nowrap cursor-pointer hover:bg-(--surface) max-sm:truncate max-sm:min-w-0"
               :class="i === crumbs.length - 1 ? 'text-(--text)' : 'text-(--text-2)'"
               @click="load(crumb.path)"
             >
@@ -326,19 +351,35 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
             </button>
           </span>
         </nav>
-        <div class="flex gap-1.5">
+        <div class="flex gap-1.5 flex-wrap max-sm:w-full" data-test="files-actions">
           <button
             v-for="action in actions"
             :key="action.key"
             type="button"
             class="inline-flex items-center gap-1.5 h-[34px] px-3 border border-(--border) rounded-(--radius-sm) bg-(--surface) text-ui font-medium cursor-pointer hover:bg-(--surface-2)"
-            :class="action.enabled ? '' : 'opacity-45 cursor-not-allowed'"
+            :class="[
+              action.enabled ? '' : 'opacity-45 cursor-not-allowed',
+              action.phone === 'icon' ? 'max-sm:size-11 max-sm:px-0 max-sm:justify-center' : moreOpen ? 'max-sm:h-11 max-sm:order-last' : 'max-sm:hidden',
+            ]"
             :title="t(`files.actions.${action.key}`)"
+            :aria-label="t(`files.actions.${action.key}`)"
             :disabled="!action.enabled"
             :data-test="`files-${action.key}`"
+            :data-phone="action.phone"
             @click="action.run()"
           >
-            <RmmIcon :name="action.icon" :size="18" />{{ t(`files.actions.${action.key}`) }}
+            <RmmIcon :name="action.icon" :size="18" /><span :class="action.phone === 'icon' ? 'max-sm:sr-only' : ''">{{ t(`files.actions.${action.key}`) }}</span>
+          </button>
+          <button
+            type="button"
+            class="sm:hidden size-11 grid place-items-center border border-(--border) rounded-(--radius-sm) bg-(--surface) text-(--text-2) cursor-pointer hover:bg-(--surface-2)"
+            :aria-label="t('common.moreActions')"
+            :title="t('common.moreActions')"
+            :aria-expanded="moreOpen"
+            data-test="files-more"
+            @click="moreOpen = !moreOpen"
+          >
+            <RmmIcon name="more-horiz" :size="18" />
           </button>
         </div>
       </div>

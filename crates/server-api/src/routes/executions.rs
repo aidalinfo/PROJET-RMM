@@ -62,7 +62,13 @@ pub(crate) async fn list_executions(
             page_request(query.limit, query.offset),
         )
         .await?;
-    Ok(Json(ExecutionPageDto::from_page(page)))
+    let ids: Vec<JobId> = page.items.iter().map(|j| j.id).collect();
+    let counts = state.db().command_result_counts(&ctx.scope, &ids).await?;
+    let mut dto = ExecutionPageDto::from_page(page);
+    for item in &mut dto.items {
+        item.results = counts.get(&JobId(item.id)).copied().map(Into::into);
+    }
+    Ok(Json(dto))
 }
 
 /// Lance un script sur une sélection de machines (audité : auteur, shell, contexte, empreinte du

@@ -14,7 +14,9 @@
     "moreActions": "More actions",
     "remove": "Remove",
     "retry": "Retry",
-    "save": "Save"
+    "save": "Save",
+    "filters": "Filters",
+    "filtersCount": "Filters ({n})"
   },
   "emails": {
     "greeting": "Hello {name},",
@@ -658,7 +660,11 @@
       "page": "Page {page}",
       "previous": "Previous page",
       "next": "Next page",
-      "you": "You"
+      "you": "You",
+      "result": "Result",
+      "resultCount": "{succeeded}/{total} succeeded | {succeeded}/{total} succeeded",
+      "resultEmpty": "No device",
+      "resultRunning": "Running"
     },
     "detail": {
       "crumb": "Details",
@@ -899,8 +905,9 @@
       "allOs": "All systems",
       "group": "Group",
       "allGroups": "All groups",
-      "version": "Agent version",
-      "includeDisabled": "Include disabled"
+      "version": "Version",
+      "includeDisabled": "Include disabled",
+      "versionLabel": "Agent version"
     },
     "view": {
       "list": "List",
@@ -1480,7 +1487,8 @@
       "journal": "Log",
       "terminalSessions": "Terminal sessions"
     },
-    "replay": "Replay the session"
+    "replay": "Replay the session",
+    "targetIdLabel": "Target identifier"
   },
   "terminal": {
     "forbidden": "Your role does not allow opening a terminal on this device.",
@@ -2650,7 +2658,8 @@
       "interrupted": "Transfer interrupted repeatedly: try again.",
       "generic": "The operation failed.",
       "ai_session_open": "An AI agent’s visual troubleshooting session is open for you: stop it before acting from the console. The agent controls the keyboard and mouse of a device, possibly this one."
-    }
+    },
+    "pathCollapsed": "Full path: {path}"
   },
   "mcp": {
     "consent": {

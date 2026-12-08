@@ -7,6 +7,8 @@
 //! attendent (`Queued`) le retour d'une machine, dans leur délai de rattrapage
 //! ([`crate::repo::scheduled_tasks`]).
 
+use std::collections::HashMap;
+
 use rmm_protocol::command::{
     CommandFinished, CommandStatus, ExecContext, OutputStream, ParameterValue, ScriptParameter,
     Shell, check_parameters,
@@ -130,6 +132,19 @@ pub struct JobParameter {
     pub value: Option<String>,
     #[serde(default)]
     pub secret: bool,
+}
+
+/// Bilan des machines d'un ordre ([`Database::command_result_counts`]). Une machine réussit si elle
+/// termine avec le code 0 ; `failed` compte les autres fins (code non nul, délai dépassé, annulée,
+/// échec), hors machines hors ligne ; `active` compte celles qui n'ont pas fini (en file, envoyée,
+/// en cours).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ResultCounts {
+    pub total: u32,
+    pub succeeded: u32,
+    pub failed: u32,
+    pub active: u32,
+    pub offline: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -561,6 +576,54 @@ impl Database {
             .map(CommandJob::try_from)
             .collect::<Result<Vec<_>>>()?;
         Ok(page.into_page(jobs))
+    }
+
+    /// Bilan des machines de chaque ordre donné (colonne « Résultat » de la liste des exécutions,
+    /// #125), par statut et sans sortie. Un ordre d'une autre organisation n'a pas de bilan : il est
+    /// absent du résultat.
+    pub async fn command_result_counts(
+        &self,
+        scope: &OrgScope,
+        jobs: &[JobId],
+    ) -> Result<HashMap<JobId, ResultCounts>> {
+        if jobs.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let ids: Vec<Uuid> = jobs.iter().map(|j| j.0).collect();
+        let rows: Vec<(Uuid, i64, i64, i64, i64)> = sqlx::query_as(
+            "SELECT job_id, COUNT(*), \
+             COUNT(*) FILTER (WHERE status = 'completed' AND exit_code = 0), \
+             COUNT(*) FILTER (WHERE status IN ('queued', 'pending', 'running')), \
+             COUNT(*) FILTER (WHERE status = 'offline') \
+             FROM rmm.command_results WHERE organization_id = $1 AND job_id = ANY($2) \
+             GROUP BY job_id",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(&ids)
+        .fetch_all(self.pool())
+        .await?;
+        let count = |n: i64| u32::try_from(n).unwrap_or(u32::MAX);
+        Ok(rows
+            .into_iter()
+            .map(|(job, total, succeeded, active, offline)| {
+                let (total, succeeded, active, offline) = (
+                    count(total),
+                    count(succeeded),
+                    count(active),
+                    count(offline),
+                );
+                (
+                    JobId(job),
+                    ResultCounts {
+                        total,
+                        succeeded,
+                        active,
+                        offline,
+                        failed: total.saturating_sub(succeeded + active + offline),
+                    },
+                )
+            })
+            .collect())
     }
 
     /// Une page de résultats, sorties comprises. La page s'arrête aussi au volume

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // Onglets de la rubrique « Paquets » (lot 5) : dépôt de paquets, déploiements, fenêtres de maintenance ;
 // et mises à jour de l'agent (mécanisme 7).
+import { vScrollFade } from '~/utils/scroll-fade'
+
 defineProps<{ active: 'packages' | 'deployments' | 'windows' | 'agentUpdates' }>()
 const tabs = [
   { key: 'packages', to: '/packages', icon: 'deployed-code' },
@@ -11,7 +13,7 @@ const tabs = [
 </script>
 
 <template>
-  <nav class="flex gap-1 border-b border-(--border) overflow-x-auto" :aria-label="$t('packages.tabs.label')">
+  <nav v-scroll-fade class="flex gap-1 border-b border-(--border) overflow-x-auto" :aria-label="$t('packages.tabs.label')">
     <NuxtLink
       v-for="tab in tabs"
       :key="tab.key"

@@ -9,7 +9,9 @@ use rmm_protocol::eventlog::{EventLevel, EventRecord};
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
 use rmm_protocol::help::HelpOrigin;
 use rmm_protocol::inventory::{DiskInfo, HardwareInfo, MobileInfo, NetworkInterface, OsInfo};
-use rmm_server_core::repo::commands::{CommandJob, CommandResult, JobParameter, ResultStatus};
+use rmm_server_core::repo::commands::{
+    CommandJob, CommandResult, JobParameter, ResultCounts, ResultStatus,
+};
 use rmm_server_core::repo::enrollment::EnrollmentToken;
 use rmm_server_core::repo::groups::{ConsentMode, MachineGroup};
 use rmm_server_core::repo::help_requests::HelpRequestRecord;
@@ -1057,6 +1059,32 @@ pub struct ExecutionDto {
     /// Tâche planifiée dont l'exécution est un passage (`GET /scheduled-tasks/{id}`) ; l'auteur
     /// est alors `system:scheduled_task`.
     pub scheduled_task_id: Option<Uuid>,
+    /// Bilan des machines visées, rendu par la liste (`GET /executions`) seulement (#125).
+    pub results: Option<ExecutionResultCountsDto>,
+}
+
+/// Bilan des machines d'une exécution. Une machine réussit si elle termine avec le code 0 ;
+/// `failed` compte les autres fins (code non nul, délai dépassé, annulée, échec), hors machines
+/// hors ligne ; `active` compte celles qui n'ont pas fini.
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+pub struct ExecutionResultCountsDto {
+    pub total: u32,
+    pub succeeded: u32,
+    pub failed: u32,
+    pub active: u32,
+    pub offline: u32,
+}
+
+impl From<ResultCounts> for ExecutionResultCountsDto {
+    fn from(c: ResultCounts) -> Self {
+        Self {
+            total: c.total,
+            succeeded: c.succeeded,
+            failed: c.failed,
+            active: c.active,
+            offline: c.offline,
+        }
+    }
 }
 
 impl From<CommandJob> for ExecutionDto {
@@ -1074,6 +1102,7 @@ impl From<CommandJob> for ExecutionDto {
             created_at: j.created_at,
             ai_action_request_id: j.ai_action_request_id,
             scheduled_task_id: j.scheduled_task_id.map(|t| t.0),
+            results: None,
         }
     }
 }

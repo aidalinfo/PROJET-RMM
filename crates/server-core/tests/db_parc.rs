@@ -11,7 +11,7 @@ use std::time::Instant;
 use common::*;
 use rmm_protocol::command::{CommandFinished, CommandStatus, ExecContext, OutputStream, Shell};
 use rmm_server_core::ip::IpDecision;
-use rmm_server_core::repo::commands::{NewCommandJob, ResultStatus};
+use rmm_server_core::repo::commands::{NewCommandJob, ResultCounts, ResultStatus};
 use rmm_server_core::repo::enrollment::NewEnrollmentToken;
 use rmm_server_core::repo::groups::ConsentMode;
 use rmm_server_core::repo::inventory::SoftwareNameMatch;
@@ -534,6 +534,22 @@ async fn lot2_ordre_hors_ligne_signale_sortie_bornee_et_resultat() {
         .await
         .expect("résultat hors ligne");
     assert_eq!(other.status, ResultStatus::Offline);
+
+    // Bilan de la liste des exécutions (#125) : code 3 = échec, la machine hors ligne à part.
+    let counts = db
+        .command_result_counts(&scope, &[job])
+        .await
+        .expect("bilan");
+    assert_eq!(
+        counts.get(&job).copied(),
+        Some(ResultCounts {
+            total: 2,
+            succeeded: 0,
+            failed: 1,
+            active: 0,
+            offline: 1,
+        })
+    );
 
     // Un résultat terminé ne se réécrit pas.
     assert!(matches!(

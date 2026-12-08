@@ -77,6 +77,36 @@ describe('Appareils', () => {
     expect(w.get('[data-test="status-offline"]').text()).toContain('15')
   })
 
+  it('au téléphone, seuls la recherche et le choix d’état restent visibles ; le reste est dans « Filtres » (#125)', async () => {
+    const api = serve(fleet(3))
+    h.client = api.client
+    const w = await mount(DevicesPage, { route: '/devices' })
+    await waitFor(() => w.findAll('[data-test="device-row"]').length === 3)
+    const panel = w.get('[data-test="filters-panel"]')
+    // Au bureau, le panneau s'efface et ses filtres reprennent leur place dans la rangée.
+    expect(panel.classes()).toEqual(expect.arrayContaining(['sm:contents', 'hidden']))
+    for (const test of ['filter-help', 'filter-os', 'filter-group', 'filter-version', 'filter-disabled', 'view-grid']) {
+      expect(panel.find(`[data-test="${test}"]`).exists(), test).toBe(true)
+    }
+    expect(panel.find('[data-test="search"]').exists()).toBe(false)
+    expect(panel.find('[data-test="status-online"]').exists()).toBe(false)
+    const toggle = w.get('[data-test="filters-toggle"]')
+    // `!` : `.rmm-btn` est hors couche et pose son `display`, un `sm:hidden` simple ne le masquerait pas au bureau.
+    expect(toggle.classes()).toContain('sm:hidden!')
+    expect(toggle.attributes('aria-controls')).toBe('device-filters')
+    expect(toggle.text()).toBe('Filtres')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(panel.classes()).not.toContain('hidden')
+    expect(panel.classes()).toContain('flex')
+    // Point 15 : le filtre de version s'intitule « Version » ; son nom accessible reste explicite.
+    expect(w.get('[data-test="filter-version"]').attributes('placeholder')).toBe('Version')
+    expect(w.get('[data-test="filter-version"]').attributes('aria-label')).toBe('Version de l’agent')
+    // Un filtre posé est compté sur le bouton.
+    await w.get('[data-test="filter-disabled"]').setValue(true)
+    await waitFor(() => w.get('[data-test="filters-toggle"]').text() === 'Filtres (1)')
+  })
+
   it('état vide filtré, et erreur avec « Réessayer »', async () => {
     const api = serve([])
     h.client = api.client

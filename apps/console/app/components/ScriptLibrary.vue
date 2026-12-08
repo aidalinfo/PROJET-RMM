@@ -219,8 +219,9 @@ defineExpose({ openNew, canManage })
             <span class="rmm-list__title font-semibold truncate">{{ s.name }}</span>
             <span class="text-ui text-(--text-2) truncate">{{ s.description }}</span>
           </div>
-          <span :data-label="t('scripts.columns.shell')"><span class="rmm-pill bg-(--surface-2) text-(--text)">{{ t(`executions.shell.${s.shell}`) }}</span></span>
-          <span class="text-ui text-(--text-2)" :data-label="t('scripts.columns.updated')">{{ dateFmt.format(new Date(s.updated_at)) }}</span>
+          <span class="rmm-list__desktop" :data-label="t('scripts.columns.shell')"><span class="rmm-pill bg-(--surface-2) text-(--text)">{{ t(`executions.shell.${s.shell}`) }}</span></span>
+          <span class="rmm-list__desktop text-ui text-(--text-2)" :data-label="t('scripts.columns.updated')">{{ dateFmt.format(new Date(s.updated_at)) }}</span>
+          <span class="rmm-list__meta sm:hidden" data-test="script-meta">{{ t(`executions.shell.${s.shell}`) }} · {{ dateFmt.format(new Date(s.updated_at)) }}</span>
           <div class="rmm-list__actions flex gap-1 justify-end">
             <button v-if="canRun" type="button" class="rmm-btn h-8!" data-test="run-script" @click="emit('run', s)">
               <RmmIcon name="play-arrow" :size="18" />{{ t('scripts.run') }}

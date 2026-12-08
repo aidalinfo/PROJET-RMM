@@ -76,12 +76,13 @@ const dot = (m: Machine) => (m.status === 'online' ? 'bg-(--ok)' : 'bg-(--text-3
         </button>
       </span>
     </div>
-    <div class="flex items-center gap-2">
-      <label class="flex-1 flex items-center gap-2 h-10 px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
+    <!-- Au téléphone (#125, point 19), la recherche prend toute la ligne : son texte n'est plus coupé. -->
+    <div class="flex items-center gap-2 max-sm:flex-wrap">
+      <label class="flex-1 max-sm:basis-full flex items-center gap-2 h-10 px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
         <RmmIcon name="search" :size="18" />
         <input v-model="query" type="search" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui" :placeholder="t('executions.machines.search')" :aria-label="t('executions.machines.search')">
       </label>
-      <button type="button" class="rmm-btn h-10!" :disabled="!results.length" @click="selectAllVisible">{{ t('executions.machines.selectVisible') }}</button>
+      <button type="button" class="rmm-btn h-10! max-sm:ml-auto" :disabled="!results.length" data-test="select-visible" @click="selectAllVisible">{{ t('executions.machines.selectVisible') }}</button>
     </div>
     <div class="flex flex-col border border-(--border) rounded-(--radius-sm) max-h-[260px] overflow-y-auto">
       <div v-if="failed" class="px-3 py-6 text-center text-ui text-(--text-2)">{{ t('executions.machines.loadError') }}</div>

@@ -117,7 +117,7 @@ describe('ExecutionLive', () => {
     expect(fake.calls('GET', /^\/machines\//)).toHaveLength(0)
   })
 
-  it('au téléphone, un code de sortie différent de 0 est en rouge d’erreur (#125)', async () => {
+  it('un code de sortie différent de 0 est en rouge d’erreur, au bureau comme au téléphone ; 0 reste neutre (#125, règle F)', async () => {
     const { s, fake } = setup()
     const w = mountWith(ExecutionLive, fake, { executionId: EXEC })
     await settle()
@@ -130,8 +130,11 @@ describe('ExecutionLive', () => {
     })
     await settle()
     expect(row(w, M2).find('[data-test=exit-code]').text()).toBe('code 2')
-    expect(row(w, M2).find('[data-test=exit-code]').classes()).toEqual(expect.arrayContaining(['max-sm:text-(--err)', 'max-sm:col-start-2']))
-    expect(row(w, M1).find('[data-test=exit-code]').classes()).not.toContain('max-sm:text-(--err)')
+    expect(row(w, M2).find('[data-test=exit-code]').classes()).toEqual(expect.arrayContaining(['text-(--err)!', 'max-sm:col-start-2']))
+    expect(row(w, M1).find('[data-test=exit-code]').classes()).not.toContain('text-(--err)!')
+    expect(row(w, M1).find('[data-test=exit-code]').classes().join(' ')).not.toMatch(/--ok/)
+    // La pastille d'état reste, seule la couleur du texte du code change.
+    expect(row(w, M2).find('.rmm-pill').exists()).toBe(true)
   })
 
   it('une exécution introuvable affiche un message clair', async () => {

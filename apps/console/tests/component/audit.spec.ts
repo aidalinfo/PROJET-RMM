@@ -35,17 +35,55 @@ afterEach(async () => {
 
 describe('Journal d’audit', () => {
   it('affiche action, acteur, cible et résultat', async () => {
-    h.client = createFakeClient({ 'GET /audit': () => ok({ items: ENTRIES, next_offset: null }) }).client
+    h.client = createFakeClient({
+      'GET /audit': () => ok({ items: ENTRIES, next_offset: null }),
+      'GET /machines/{id}': () => ok({ id: '0b6f2a52-6a0e-4c43-9a83-1f1a4d0c0002', hostname: 'PC-ACCUEIL-01' }),
+    }).client
     const w = await mount(AuditPage, { route: '/audit' })
     await waitFor(() => w.findAll('[data-test="audit-row"]').length === 2)
     const [first, second] = w.findAll('[data-test="audit-row"]')
     expect(first!.text()).toContain('Appareil désactivé')
     expect(first!.text()).toContain('Réussi')
-    expect(first!.find('a').attributes('href')).toBe('/devices/0b6f2a52-6a0e-4c43-9a83-1f1a4d0c0002')
+    // Recette du 8/12 (#125, point 8) : le nom du poste en lien, l'identifiant brut dans « Détails ».
+    await waitFor(() => first!.find('[data-test="audit-target"] a').exists())
+    expect(first!.get('[data-test="audit-target"] a').attributes('href')).toBe('/devices/0b6f2a52-6a0e-4c43-9a83-1f1a4d0c0002')
+    expect(first!.get('[data-test="audit-target"] a').text()).toBe('PC-ACCUEIL-01')
+    expect(first!.get('[data-test="audit-meta"]').text()).not.toContain('0b6f2a52')
+    expect(first!.get('[data-test="audit-target-id"]').text()).toContain('0b6f2a52-6a0e-4c43-9a83-1f1a4d0c0002')
+    expect(first!.get('[data-test="audit-target-id"]').element.closest('details')).not.toBeNull()
+    // Le « · » termine l'élément précédent : aucun élément de la ligne ne commence par « · ».
+    const parts = first!.get('[data-test="audit-meta"]').findAll(':scope > span').map((p) => p.text())
+    expect(parts.length).toBe(3)
+    expect(parts.some((p) => p.startsWith('·'))).toBe(false)
+    expect(parts[0]).toMatch(/·$/)
     await waitFor(() => first!.text().includes('Claire Morel'))
     expect(second!.text()).toContain('Entrée ajoutée à la liste d’IP')
     expect(second!.text()).toContain('Refusé')
     expect(second!.text()).toContain('user0000000000000000000000000002')
+  })
+
+  it('au téléphone, seul le choix du résultat reste visible ; le reste est dans « Filtres » (#125)', async () => {
+    h.client = createFakeClient({ 'GET /audit': () => ok({ items: [], next_offset: null }) }).client
+    const w = await mount(AuditPage, { route: '/audit' })
+    await waitFor(() => w.find('[data-test="empty"]').exists())
+    const panel = w.get('[data-test="filters-panel"]')
+    expect(panel.classes()).toContain('max-sm:hidden')
+    expect(panel.find('[data-test="family-all"]').exists()).toBe(true)
+    expect(panel.find('[data-test="via-mcp"]').exists()).toBe(true)
+    const outcome = w.get('[data-test="filter-outcome"]').element.closest('label')!
+    expect(outcome.classList.contains('max-sm:hidden')).toBe(false)
+    for (const test of ['filter-target-kind', 'filter-target-id', 'filter-actor', 'filter-since', 'filter-until']) {
+      expect(w.get(`[data-test="${test}"]`).element.closest('label')!.classList.contains('max-sm:hidden'), test).toBe(true)
+    }
+    const toggle = w.get('[data-test="filters-toggle"]')
+    expect(toggle.classes()).toContain('sm:hidden!')
+    expect(toggle.text()).toBe('Filtres')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(panel.classes()).not.toContain('max-sm:hidden')
+    expect(w.get('[data-test="filter-actor"]').element.closest('label')!.classList.contains('max-sm:hidden')).toBe(false)
+    await w.get('[data-test="family-ip_allowlist"]').trigger('click')
+    await waitFor(() => w.get('[data-test="filters-toggle"]').text() === 'Filtres (1)')
   })
 
   it('les filtres sont transmis à l’API', async () => {

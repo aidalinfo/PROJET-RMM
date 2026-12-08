@@ -236,9 +236,16 @@ function openDevice(m: Machine) {
 }
 
 const addOpen = ref(false)
+// Panneau des filtres au téléphone (#125, point 4) ; le bouton « Filtres » compte ceux qui sont posés.
+const filtersOpen = ref(false)
+const extraFilterCount = computed(() => [filters.value.help, filters.value.os, filters.value.group, filters.value.version, filters.value.disabled].filter(Boolean).length)
 const hasFilters = computed(() => !!(filters.value.q || filters.value.status !== 'all' || filters.value.os || filters.value.version || filters.value.help))
 const emptyText = computed(() => (currentGroup.value && !hasFilters.value ? t('devices.emptyGroup') : hasFilters.value ? t('devices.emptyFiltered') : t('devices.empty')))
-const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(160px,1.3fr)_110px_130px_minmax(130px,1fr)]'
+// Point 1 de #125 : la liste tient dans sa carte. Sous 1 360 px (carte de 952 px à 1 280 px), la colonne Agent
+// est masquée : 778 px de pistes, 5 gouttières, 2 retraits = 898 px. À partir de 1 360 px (carte de 1 032 px),
+// elle revient : 888 px de pistes, 6 gouttières, 2 retraits = 1 024 px.
+const columns = 'grid-cols-[28px_minmax(200px,2.2fr)_minmax(140px,1.3fr)_minmax(150px,1.3fr)_130px_minmax(130px,1fr)] min-[1360px]:grid-cols-[28px_minmax(200px,2.2fr)_minmax(140px,1.3fr)_minmax(150px,1.3fr)_110px_130px_minmax(130px,1fr)]'
+const agentColumn = 'hidden min-[1360px]:block'
 </script>
 
 <template>
@@ -266,8 +273,11 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
       </div>
     </div>
 
+    <!-- Au téléphone (#125, point 4), seuls la recherche et le choix d'état restent visibles ; les autres
+         filtres passent dans le panneau du bouton « Filtres ». Au bureau, le panneau s'efface (`sm:contents`)
+         et ses filtres reprennent leur place dans la rangée (`sm:order-*`). -->
     <div class="flex items-center gap-3 flex-wrap">
-      <div class="flex gap-0.5 p-[3px] rounded-[calc(var(--radius-sm)+3px)] bg-(--surface-2)" role="radiogroup" :aria-label="$t('devices.filters.status')">
+      <div class="flex gap-0.5 p-[3px] rounded-[calc(var(--radius-sm)+3px)] bg-(--surface-2) sm:order-1" role="radiogroup" :aria-label="$t('devices.filters.status')">
         <button
           v-for="o in statusOptions"
           :key="o.value"
@@ -283,42 +293,61 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
           <span v-if="o.count !== null" class="font-mono text-small text-(--text-3)">{{ o.count }}</span>
         </button>
       </div>
-      <button
-        type="button"
-        :aria-pressed="filters.help"
-        class="flex items-center gap-2 h-[38px] px-3 rounded-(--radius-sm) border font-medium cursor-pointer whitespace-nowrap"
-        :class="filters.help ? 'border-(--accent) bg-(--accent-soft) text-(--accent-strong)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
-        data-test="filter-help"
-        @click="update({ help: !filters.help })"
+      <div class="flex items-center gap-2 max-sm:w-full max-sm:order-first sm:contents">
+        <label class="flex items-center gap-2 w-[240px] max-sm:flex-1 max-sm:w-auto h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3) sm:order-4">
+          <RmmIcon name="filter-list" :size="18" />
+          <input v-model="search" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui" :placeholder="$t('devices.filters.search')" :aria-label="$t('devices.filters.search')" data-test="search">
+        </label>
+        <button
+          type="button"
+          class="sm:hidden! rmm-btn h-[38px]! shrink-0"
+          :aria-expanded="filtersOpen"
+          aria-controls="device-filters"
+          data-test="filters-toggle"
+          @click="filtersOpen = !filtersOpen"
+        >
+          <RmmIcon name="tune" :size="18" />{{ extraFilterCount ? $t('common.filtersCount', { n: extraFilterCount }) : $t('common.filters') }}
+        </button>
+      </div>
+      <div class="flex-1 max-sm:hidden sm:order-3" />
+      <div
+        id="device-filters"
+        class="sm:contents"
+        :class="filtersOpen ? 'flex flex-wrap items-center gap-3 w-full p-3 rounded-(--radius) border border-(--border) bg-(--surface)' : 'hidden'"
+        data-test="filters-panel"
       >
-        <RmmIcon name="help" :size="18" />{{ $t('devices.help.filter') }}
-        <span v-if="helpCount !== null" class="font-mono text-small" :class="helpCount > 0 ? 'text-(--accent-strong)' : 'text-(--text-3)'" data-test="help-count">{{ helpCount }}</span>
-      </button>
-      <div class="flex-1" />
-      <label class="flex items-center gap-2 w-[240px] h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
-        <RmmIcon name="filter-list" :size="18" />
-        <input v-model="search" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui" :placeholder="$t('devices.filters.search')" :aria-label="$t('devices.filters.search')" data-test="search">
-      </label>
-      <select class="rmm-input w-auto! h-[38px]! cursor-pointer" :value="filters.os" :aria-label="$t('devices.filters.os')" data-test="filter-os" @change="update({ os: ($event.target as HTMLSelectElement).value as DeviceFilters['os'] })">
-        <option value="">{{ $t('devices.filters.allOs') }}</option>
-        <option v-for="o in OS_FAMILIES" :key="o" :value="o">{{ $t(`devices.os.${o}`) }}</option>
-      </select>
-      <select class="rmm-input w-auto! h-[38px]! cursor-pointer max-w-[220px]" :value="filters.group" :aria-label="$t('devices.filters.group')" data-test="filter-group" @change="update({ group: ($event.target as HTMLSelectElement).value })">
-        <option value="">{{ $t('devices.filters.allGroups') }}</option>
-        <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
-      </select>
-      <label class="flex items-center gap-2 w-[150px] h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
-        <RmmIcon name="deployed-code" :size="18" />
-        <input v-model="versionInput" list="rmm-agent-versions" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui font-mono" :placeholder="$t('devices.filters.version')" :aria-label="$t('devices.filters.version')" data-test="filter-version">
-        <datalist id="rmm-agent-versions"><option v-for="v in seenVersions" :key="v" :value="v" /></datalist>
-      </label>
-      <label class="flex items-center gap-2 text-ui text-(--text-2) cursor-pointer">
-        <input type="checkbox" class="accent-(--accent)" :checked="filters.disabled" data-test="filter-disabled" @change="update({ disabled: ($event.target as HTMLInputElement).checked })">
-        {{ $t('devices.filters.includeDisabled') }}
-      </label>
-      <div class="flex gap-0.5 p-[3px] rounded-[calc(var(--radius-sm)+3px)] bg-(--surface-2)">
-        <button type="button" class="w-[34px] h-8 grid place-items-center rounded-(--radius-sm) cursor-pointer" :class="filters.view === 'list' ? 'bg-(--surface) text-(--text)' : 'bg-transparent text-(--text-2)'" :title="$t('devices.view.list')" @click="update({ view: 'list' }, false)"><RmmIcon name="view-list" :size="19" /></button>
-        <button type="button" class="w-[34px] h-8 grid place-items-center rounded-(--radius-sm) cursor-pointer" :class="filters.view === 'grid' ? 'bg-(--surface) text-(--text)' : 'bg-transparent text-(--text-2)'" :title="$t('devices.view.grid')" data-test="view-grid" @click="update({ view: 'grid' }, false)"><RmmIcon name="grid-view" :size="19" /></button>
+        <button
+          type="button"
+          :aria-pressed="filters.help"
+          class="flex items-center gap-2 h-[38px] px-3 rounded-(--radius-sm) border font-medium cursor-pointer whitespace-nowrap sm:order-2"
+          :class="filters.help ? 'border-(--accent) bg-(--accent-soft) text-(--accent-strong)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
+          data-test="filter-help"
+          @click="update({ help: !filters.help })"
+        >
+          <RmmIcon name="help" :size="18" />{{ $t('devices.help.filter') }}
+          <span v-if="helpCount !== null" class="font-mono text-small" :class="helpCount > 0 ? 'text-(--accent-strong)' : 'text-(--text-3)'" data-test="help-count">{{ helpCount }}</span>
+        </button>
+        <select class="rmm-input w-auto! max-sm:flex-1 h-[38px]! cursor-pointer sm:order-5" :value="filters.os" :aria-label="$t('devices.filters.os')" data-test="filter-os" @change="update({ os: ($event.target as HTMLSelectElement).value as DeviceFilters['os'] })">
+          <option value="">{{ $t('devices.filters.allOs') }}</option>
+          <option v-for="o in OS_FAMILIES" :key="o" :value="o">{{ $t(`devices.os.${o}`) }}</option>
+        </select>
+        <select class="rmm-input w-auto! max-sm:flex-1 h-[38px]! cursor-pointer max-w-[220px] max-sm:max-w-none sm:order-5" :value="filters.group" :aria-label="$t('devices.filters.group')" data-test="filter-group" @change="update({ group: ($event.target as HTMLSelectElement).value })">
+          <option value="">{{ $t('devices.filters.allGroups') }}</option>
+          <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+        </select>
+        <label class="flex items-center gap-2 w-[150px] max-sm:flex-1 h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3) sm:order-5">
+          <RmmIcon name="deployed-code" :size="18" />
+          <input v-model="versionInput" list="rmm-agent-versions" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui font-mono" :placeholder="$t('devices.filters.version')" :aria-label="$t('devices.filters.versionLabel')" data-test="filter-version">
+          <datalist id="rmm-agent-versions"><option v-for="v in seenVersions" :key="v" :value="v" /></datalist>
+        </label>
+        <label class="flex items-center gap-2 text-ui text-(--text-2) cursor-pointer sm:order-5">
+          <input type="checkbox" class="accent-(--accent)" :checked="filters.disabled" data-test="filter-disabled" @change="update({ disabled: ($event.target as HTMLInputElement).checked })">
+          {{ $t('devices.filters.includeDisabled') }}
+        </label>
+        <div class="flex gap-0.5 p-[3px] rounded-[calc(var(--radius-sm)+3px)] bg-(--surface-2) sm:order-5">
+          <button type="button" class="w-[34px] h-8 grid place-items-center rounded-(--radius-sm) cursor-pointer" :class="filters.view === 'list' ? 'bg-(--surface) text-(--text)' : 'bg-transparent text-(--text-2)'" :title="$t('devices.view.list')" :aria-label="$t('devices.view.list')" @click="update({ view: 'list' }, false)"><RmmIcon name="view-list" :size="19" /></button>
+          <button type="button" class="w-[34px] h-8 grid place-items-center rounded-(--radius-sm) cursor-pointer" :class="filters.view === 'grid' ? 'bg-(--surface) text-(--text)' : 'bg-transparent text-(--text-2)'" :title="$t('devices.view.grid')" :aria-label="$t('devices.view.grid')" data-test="view-grid" @click="update({ view: 'grid' }, false)"><RmmIcon name="grid-view" :size="19" /></button>
+        </div>
       </div>
     </div>
 
@@ -344,15 +373,15 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
     <ErrorState v-else-if="loadState === 'error'" card :title="$t('devices.loadError')" :detail="loadError" data-test="load-error" @retry="load" />
     <template v-else-if="filters.view === 'list'">
       <div class="rmm-card overflow-x-auto">
-        <div class="min-w-[1040px] rmm-list">
+        <div class="min-w-[898px] min-[1360px]:min-w-[1024px] rmm-list">
           <div class="rmm-list__head rmm-list__head--tools grid items-center gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="columns">
             <RmmCheckbox class="rmm-list__keep" :checked="allOnPage" :indeterminate="someOnPage" :label="$t('devices.selection.page')" data-test="select-page" @toggle="toggleAll" />
-            <span>{{ $t('devices.columns.device') }}</span><span>{{ $t('devices.columns.group') }}</span><span>{{ $t('devices.columns.os') }}</span><span>{{ $t('devices.columns.agent') }}</span><span>{{ $t('devices.columns.lastSeen') }}</span><span>{{ $t('devices.columns.status') }}</span>
+            <span>{{ $t('devices.columns.device') }}</span><span>{{ $t('devices.columns.group') }}</span><span>{{ $t('devices.columns.os') }}</span><span :class="agentColumn">{{ $t('devices.columns.agent') }}</span><span>{{ $t('devices.columns.lastSeen') }}</span><span>{{ $t('devices.columns.status') }}</span>
           </div>
           <template v-if="loadState === 'pending' && machines.length === 0">
             <div v-for="i in 6" :key="i" class="rmm-list__row rmm-list__row--dense grid items-center gap-4 px-5 border-b border-(--border)" :class="columns" data-test="skeleton">
               <span /><div class="flex items-center gap-3"><div class="size-[38px] rounded-(--radius-sm) bg-(--surface-2)" /><div class="h-3 w-36 rounded bg-(--surface-2)" /></div>
-              <div class="h-3 w-24 rounded bg-(--surface-2)" /><div class="h-3 w-28 rounded bg-(--surface-2)" /><div class="h-3 w-14 rounded bg-(--surface-2)" /><div class="h-3 w-20 rounded bg-(--surface-2)" /><div class="h-3 w-16 rounded bg-(--surface-2)" />
+              <div class="h-3 w-24 rounded bg-(--surface-2)" /><div class="h-3 w-28 rounded bg-(--surface-2)" /><div class="h-3 w-14 rounded bg-(--surface-2)" :class="agentColumn" /><div class="h-3 w-20 rounded bg-(--surface-2)" /><div class="h-3 w-16 rounded bg-(--surface-2)" />
             </div>
           </template>
           <div
@@ -375,10 +404,11 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
               </div>
             </div>
             <span class="rmm-list__desktop text-(--text-2) truncate" :data-label="$t('devices.columns.group')">{{ groupName(m.group_id) }}</span>
-            <span class="truncate" :data-label="$t('devices.columns.os')">{{ osLabel(m) }}</span>
-            <span class="rmm-list__desktop font-mono text-ui text-(--text-2) truncate" :data-label="$t('devices.columns.agent')">{{ m.agent_version }}</span>
-            <span class="text-(--text-2) whitespace-nowrap" :title="formatDateTime(m.last_seen_at, locale)" :data-label="$t('devices.columns.lastSeen')">{{ lastSeen(m) }}</span>
+            <span class="rmm-list__desktop truncate" :data-label="$t('devices.columns.os')">{{ osLabel(m) }}</span>
+            <span class="rmm-list__desktop font-mono text-ui text-(--text-2) truncate" :class="agentColumn" :data-label="$t('devices.columns.agent')">{{ m.agent_version }}</span>
+            <span class="rmm-list__desktop text-(--text-2) whitespace-nowrap" :title="formatDateTime(m.last_seen_at, locale)" :data-label="$t('devices.columns.lastSeen')">{{ lastSeen(m) }}</span>
             <span class="rmm-list__state" :data-label="$t('devices.columns.status')"><DeviceStatusPill :status="m.status" :disabled="!!m.disabled_at" /></span>
+            <span class="rmm-list__meta sm:hidden" data-test="device-meta">{{ osLabel(m) }} · {{ lastSeen(m) }}</span>
           </div>
           <div v-if="loadState === 'success' && machines.length === 0" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">
             {{ emptyText }}

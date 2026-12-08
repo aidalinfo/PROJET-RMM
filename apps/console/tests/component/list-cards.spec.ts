@@ -39,6 +39,7 @@ const denseCss = [
 const DEP = '6b6b6b6b-0000-4000-8000-000000000001'
 const TASK = '7c7c7c7c-0000-4000-8000-000000000001'
 const EXEC = '8d8d8d8d-0000-4000-8000-000000000001'
+const EXEC2 = '8d8d8d8d-0000-4000-8000-000000000002'
 
 const client = createFakeClient({
   'GET /groups': () => ok({ items: GROUPS, next_offset: null }),
@@ -67,7 +68,10 @@ const client = createFakeClient({
     }),
   'GET /executions': () =>
     ok({
-      items: [{ id: EXEC, script: 'Get-Date', shell: 'powershell', context: 'system', author: 'u1', created_at: '2026-12-01T09:00:00Z' }],
+      items: [
+        { id: EXEC, script: 'Get-Date', shell: 'powershell', context: 'system', author: 'u1', created_at: '2026-12-01T09:00:00Z', results: { total: 4, succeeded: 3, failed: 1, active: 0, offline: 0 } },
+        { id: EXEC2, script: 'Restart-Service -Name Spooler', shell: 'bash', context: 'logged_on_user', author: 'u1', created_at: '2026-12-01T10:00:00Z', results: { total: 2, succeeded: 2, failed: 0, active: 0, offline: 0 } },
+      ],
       next_offset: null,
     }),
 })
@@ -186,6 +190,20 @@ function expectCards(root: Element, rowSelector: string, labels: string[]) {
     const [title, ...values] = cells
     expect(title?.getAttribute('data-label')).toBeNull()
     expect(values.map((c) => c.getAttribute('data-label'))).toEqual(labels)
+  }
+}
+
+/** Fiche sans intitulés (recette du 8/12, #125, point 5) : aucune valeur visible au téléphone ne porte
+ *  d'intitulé de colonne ; un titre, éventuellement l'état, et une ligne 2 `rmm-list__meta`. */
+function expectPlainCards(root: Element, rowSelector: string) {
+  const rows = [...root.querySelectorAll(rowSelector)]
+  expect(rows.length).toBeGreaterThan(0)
+  for (const row of rows) {
+    expect(row.classList.contains('rmm-list__row')).toBe(true)
+    expect(row.querySelector(':scope > .rmm-list__name')).not.toBeNull()
+    expect(row.querySelector(':scope > .rmm-list__meta')).not.toBeNull()
+    const labelled = [...row.children].filter((c) => c.hasAttribute('data-label') && !c.classList.contains('rmm-list__desktop') && !c.classList.contains('rmm-list__state'))
+    expect(labelled.map((c) => c.getAttribute('data-label'))).toEqual([])
   }
 }
 
@@ -317,13 +335,15 @@ describe('écrans en fiches', () => {
   it('Appareils', async () => {
     const w = await mount(DevicesPage, { route: '/devices' })
     await waitFor(() => w.findAll('[data-test="device-row"]').length === 2)
-    // Fiche allégée (#125) : groupe et version de l'agent restent dans le détail, l'état tient sur la ligne du nom.
-    expectCards(w.element.parentElement!, '[data-test="device-row"]', ['Système', 'Dernière activité', 'État'])
+    // Recette du 8/12 (#125, point 5) : plus d'intitulés empilés ; le nom en titre, l'état à droite, puis
+    // une ligne 2 sans intitulé « Système · Dernière activité ».
+    expectPlainCards(w.element.parentElement!, '[data-test="device-row"]')
     expect(w.get('[data-test="select-page"]').classes()).toContain('rmm-list__keep')
     expect(w.find('.rmm-list__head--tools').exists()).toBe(true)
     const row = w.get('[data-test="device-row"]')
-    expect(row.findAll('.rmm-list__desktop[data-label]').map((c) => c.attributes('data-label'))).toEqual(['Groupe', 'Agent'])
+    expect(row.findAll('.rmm-list__desktop[data-label]').map((c) => c.attributes('data-label'))).toEqual(['Groupe', 'Système', 'Agent', 'Dernière activité'])
     expect(row.get('.rmm-list__state').attributes('data-label')).toBe('État')
+    expect(row.get('[data-test="device-meta"]').text()).toMatch(/^Windows 11 Pro 23H2 · .+/)
     expect(row.get('.rmm-list__name .rmm-list__link').classes()).toContain('rmm-list__title')
     expect(row.get('.rmm-list__link').text()).toBe('PC-0001')
     // La case n'ouvre pas la fiche : elle coche seulement.
@@ -333,10 +353,36 @@ describe('écrans en fiches', () => {
     expect(useRouter().currentRoute.value.path).toBe(path)
   })
 
-  it('Exécutions (historique)', async () => {
+  it('Exécutions (historique) : colonne Résultat, rouge d’erreur dès un échec ; fiche sans intitulés', async () => {
     const w = await mount(ExecutionHistory, { global: { provide: { [RMM_CLIENT_KEY as symbol]: client.client } } })
-    await waitFor(() => w.findAll('[data-execution]').length === 1)
-    expectCards(w.element.parentElement!, '[data-execution]', ['Script', 'Interpréteur', 'Contexte d’exécution', 'Auteur'])
+    await waitFor(() => w.findAll('[data-execution]').length === 2)
+    expectPlainCards(w.element.parentElement!, '[data-execution]')
+    expect(w.find('.rmm-list__head').text()).toContain('Résultat')
+    const [failed, passed] = w.findAll('[data-execution]')
+    // Titre : le script en police mono ; état en haut à droite : le résultat.
+    expect(failed!.get('.rmm-list__name').classes()).toEqual(expect.arrayContaining(['rmm-list__title', 'font-mono']))
+    expect(failed!.get('.rmm-list__name').text()).toBe('Get-Date')
+    expect(failed!.get('.rmm-list__state').text()).toBe('3/4 réussis')
+    expect(failed!.get('.rmm-list__state').classes()).toContain('text-(--err)')
+    expect(passed!.get('.rmm-list__state').text()).toBe('2/2 réussis')
+    expect(passed!.get('.rmm-list__state').classes()).not.toContain('text-(--err)')
+    // Une réussite reste neutre, jamais en vert (règle F).
+    expect(passed!.get('.rmm-list__state').classes().join(' ')).not.toMatch(/--ok/)
+    // Ligne 2 sans intitulé : interpréteur, contexte, heure.
+    expect(failed!.get('[data-test="execution-meta"]').text()).toMatch(/^PowerShell · SYSTEM · .+/)
+    expect(passed!.get('[data-test="execution-meta"]').text()).toMatch(/^Bash · Utilisateur connecté · .+/)
+  })
+
+  it('Bibliothèque de scripts et Utilisateurs : ligne 2 sans intitulé', () => {
+    // Montés ailleurs (script-library, users) : ici, la structure lue dans le gabarit.
+    const library = readFileSync(resolve(process.cwd(), 'app/components/ScriptLibrary.vue'), 'utf8')
+    expect(library).toContain('<span class="rmm-list__meta sm:hidden" data-test="script-meta">')
+    expect(library).toContain('<span class="rmm-list__desktop" :data-label="t(\'scripts.columns.shell\')">')
+    const users = readFileSync(resolve(process.cwd(), 'app/pages/users.vue'), 'utf8')
+    expect(users).toContain('data-test="member-meta"')
+    expect(users).toContain('data-test="invitation-meta"')
+    expect(users.match(/class="rmm-list__state" :data-label="\$t\('users.columns.role'\)"/g)).toHaveLength(2)
+    expect(users.match(/rmm-list__desktop[^"]*" :data-label="\$t\('users.columns.(twoFactor|lastSignIn)'\)"/g)).toHaveLength(4)
   })
 
   it('Déploiements', async () => {
@@ -397,7 +443,7 @@ describe('grilles compactes à 375 px (vérifiées par calcul)', () => {
   it('exécution en direct : code et durée sous le nom', () => {
     // Rangée d'un appareil (bouton dépliable) ; `auto` : la pastille d'état.
     expect(phoneRemainder(gridClasses('app/components/ExecutionLive.vue', '20px_minmax'), [110])).toBeGreaterThanOrEqual(120)
-    expect(readFileSync(resolve(process.cwd(), 'app/components/ExecutionLive.vue'), 'utf8')).toContain('max-sm:col-start-2" :class="run.exitCode !== null && run.exitCode !== 0 ? \'max-sm:text-(--err)\' : \'\'" data-test="exit-code"')
+    expect(readFileSync(resolve(process.cwd(), 'app/components/ExecutionLive.vue'), 'utf8')).toContain('max-sm:col-start-2" :class="exitCodeIsError(run.exitCode) ? \'text-(--err)!\' : \'\'" data-test="exit-code"')
   })
 
   it('Audit : la colonne centrale tient, et les identifiants insécables y passent à la ligne', () => {
@@ -409,5 +455,84 @@ describe('grilles compactes à 375 px (vérifiées par calcul)', () => {
     for (const marker of ['px-6 py-2 ', 'px-6 py-2.5']) {
       expect(phoneRemainder(gridClasses('app/pages/server/index.vue', `minmax(0,1fr)_90px_90px] gap-3 ${marker}`), [])).toBeGreaterThanOrEqual(80)
     }
+  })
+})
+
+describe('ligne 2 sans intitulé (`rmm-list__meta`, recette du 8/12, #125)', () => {
+  function sampleMeta(): HTMLElement {
+    const root = document.createElement('div')
+    root.innerHTML = `<div class="rmm-list"><a href="#" class="rmm-list__row grid"><span class="rmm-list__name rmm-list__title" data-test="title">PC-ACCUEIL-01</span><span class="rmm-list__desktop" data-label="Système" data-test="cell">Windows 11</span><span class="rmm-list__state" data-test="state">En ligne</span><span class="rmm-list__meta" data-test="meta">Windows 11 Pro 24H2 · Maintenant</span></a></div>`
+    document.body.appendChild(root)
+    return root
+  }
+
+  it('375 px : la ligne 2 suit le titre et l’état, sur une ligne, sans intitulé ; la cellule résumée est masquée', () => {
+    injectListCss()
+    setWidth(375)
+    const root = sampleMeta()
+    const q = (t: string) => getComputedStyle(root.querySelector<HTMLElement>(`[data-test="${t}"]`)!)
+    expect(q('meta').display).toBe('block')
+    expect(q('meta').order).toBe('2')
+    expect(q('meta').whiteSpace).toBe('nowrap')
+    expect(q('meta').textOverflow).toBe('ellipsis')
+    expect(q('title').order).toBe('0')
+    expect(q('state').order).toBe('1')
+    expect(q('cell').display).toBe('none')
+  })
+
+  it('1 280 px : la ligne 2 est masquée (`sm:hidden` sur chaque écran), les colonnes portent les valeurs', () => {
+    injectListCss()
+    setWidth(1280)
+    const root = sampleMeta()
+    expect(getComputedStyle(root.querySelector<HTMLElement>('[data-test="cell"]')!).display).not.toBe('none')
+    const app = resolve(process.cwd(), 'app')
+    const metas = vueFiles(app).flatMap((file) => [...readFileSync(file, 'utf8').matchAll(/class="(rmm-list__meta[^"]*)"/g)].map((m) => [relative(app, file), m[1]!]))
+    expect(metas.length).toBeGreaterThanOrEqual(5)
+    expect(metas.filter(([, cls]) => !cls!.split(' ').includes('sm:hidden'))).toEqual([])
+  })
+})
+
+/* Point 1 de la recette : une liste tient dans sa carte au bureau. Largeur de la carte = fenêtre − barre
+   latérale (248 px) − retraits de la page (2 × 40 px), bornée par `max-w-page` (1 360 px). On additionne les
+   minimums des pistes, les gouttières (`gap-4`) et les retraits (`px-5`) lus dans le gabarit. */
+function cardWidth(viewport: number): number {
+  return Math.min(viewport - 248 - 80, 1360)
+}
+
+function minTrackSum(template: string): { sum: number; count: number } {
+  const tracks = template.split('_')
+  const sum = tracks.reduce((total, track) => {
+    const px = /^(\d+)px$/.exec(track) ?? /^minmax\((\d+)px,/.exec(track)
+    return total + (px ? Number(px[1]) : 0)
+  }, 0)
+  return { sum, count: tracks.length }
+}
+
+function listWidth(template: string): number {
+  const { sum, count } = minTrackSum(template)
+  return sum + (count - 1) * 16 + 2 * 20
+}
+
+describe('listes qui tiennent dans leur carte au bureau (#125, point 1)', () => {
+  it('Appareils : colonne Agent masquée sous 1 360 px, la colonne État n’est plus coupée à 1 280 px', () => {
+    const source = readFileSync(resolve(process.cwd(), 'app/pages/devices/index.vue'), 'utf8')
+    const columns = /const columns = '([^']+)'/.exec(source)![1]!
+    const narrow = /^grid-cols-\[([^\]]+)\]/.exec(columns)![1]!
+    const wide = /min-\[1360px\]:grid-cols-\[([^\]]+)\]/.exec(columns)![1]!
+    expect(minTrackSum(narrow).count).toBe(6)
+    expect(minTrackSum(wide).count).toBe(7)
+    expect(listWidth(narrow)).toBeLessThanOrEqual(cardWidth(1280))
+    expect(listWidth(wide)).toBeLessThanOrEqual(cardWidth(1360))
+    expect(source).toContain(`min-w-[${listWidth(narrow)}px] min-[1360px]:min-w-[${listWidth(wide)}px] rmm-list`)
+    expect(source).toContain("const agentColumn = 'hidden min-[1360px]:block'")
+    // En-tête, ligne et squelette masquent la même colonne.
+    expect(source.match(/:class="agentColumn"/g)).toHaveLength(3)
+  })
+
+  it('Exécutions : la colonne Résultat tient dans la carte de 1 280 px', () => {
+    const source = readFileSync(resolve(process.cwd(), 'app/components/ExecutionHistory.vue'), 'utf8')
+    const cols = /const cols = 'grid-cols-\[([^\]]+)\]'/.exec(source)![1]!
+    expect(listWidth(cols)).toBeLessThanOrEqual(cardWidth(1280))
+    expect(source).toContain(`min-w-[${listWidth(cols)}px] rmm-list`)
   })
 })

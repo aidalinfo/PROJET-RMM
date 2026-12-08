@@ -135,6 +135,17 @@ async fn lot2_c5_une_machine_hors_ligne_est_signalee_et_rien_n_est_mis_en_file()
         assert_eq!(items.len(), expected, "{machine}");
         if expected == 1 {
             assert_eq!(items[0]["id"], job);
+            // Bilan de la colonne « Résultat » (#125) : la machine en ligne attend, les autres sont
+            // hors ligne ; aucune réussite ni aucun échec.
+            let counts = &items[0]["results"];
+            assert_eq!(counts["active"], 1, "{counts}");
+            assert_eq!(counts["succeeded"], 0, "{counts}");
+            assert_eq!(counts["failed"], 0, "{counts}");
+            assert_eq!(
+                counts["total"].as_u64(),
+                counts["offline"].as_u64().map(|n| n + 1),
+                "{counts}"
+            );
         }
     }
 

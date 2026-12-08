@@ -8565,6 +8565,17 @@
             },
             "description": "Paramètres de l'exécution ; ceux qui sont secrets sans leur valeur."
           },
+          "results": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExecutionResultCountsDto",
+                "description": "Bilan des machines visées, rendu par la liste (`GET /executions`) seulement (#125)."
+              }
+            ]
+          },
           "scheduled_task_id": {
             "type": [
               "string",
@@ -8777,6 +8788,44 @@
           },
           "value": {
             "type": "string"
+          }
+        }
+      },
+      "ExecutionResultCountsDto": {
+        "type": "object",
+        "description": "Bilan des machines d'une exécution. Une machine réussit si elle termine avec le code 0 ;\n`failed` compte les autres fins (code non nul, délai dépassé, annulée, échec), hors machines\nhors ligne ; `active` compte celles qui n'ont pas fini.",
+        "required": [
+          "total",
+          "succeeded",
+          "failed",
+          "active",
+          "offline"
+        ],
+        "properties": {
+          "active": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "offline": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "succeeded": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },

@@ -21,6 +21,9 @@
      cases passent au-dessus et n'ouvrent pas la fiche ; `rmm-list__link--cover` : bouton d'ouverture
      sans place propre (son icône est masquée, il ne reste que sa couverture) ;
    - `rmm-list__desktop` : élément masqué en fiche (chevron de fin de ligne, champ laissé au détail) ;
+   - `rmm-list__meta` : ligne 2 de la fiche, sans intitulé (« Windows 11 Pro 24H2 · Maintenant »), sur une
+     ligne terminée par « … » ; masquée au bureau par `sm:hidden` (à poser avec la classe), où les colonnes portent ces valeurs (recette du 8/12,
+     #125). Les cellules qu'elle résume passent en `rmm-list__desktop` : la fiche n'empile plus d'intitulés ;
    - `rmm-list__row--dense` (main.css, lignes de 40 px au bureau) : la fiche reprend l'espacement de 14 px.
 
    Une fiche « qui s'ouvre » est une ligne `<a>` ou `<button>`, ou une ligne qui porte un `rmm-list__link` :
@@ -218,6 +221,16 @@
 
   .rmm-list__desktop {
     display: none;
+  }
+
+  .rmm-list__row > .rmm-list__meta {
+    display: block;
+    margin-top: 2px;
+    font-size: var(--text-ui);
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   table.rmm-list,

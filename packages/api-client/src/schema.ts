@@ -2302,6 +2302,7 @@ export interface components {
             max_output_bytes: number;
             /** @description Paramètres de l'exécution ; ceux qui sont secrets sans leur valeur. */
             parameters: components["schemas"]["JobParameterDto"][];
+            results?: null | components["schemas"]["ExecutionResultCountsDto"];
             /**
              * Format: uuid
              * @description Tâche planifiée dont l'exécution est un passage (`GET /scheduled-tasks/{id}`) ; l'auteur
@@ -2367,6 +2368,23 @@ export interface components {
              */
             secret?: boolean;
             value: string;
+        };
+        /**
+         * @description Bilan des machines d'une exécution. Une machine réussit si elle termine avec le code 0 ;
+         *     `failed` compte les autres fins (code non nul, délai dépassé, annulée, échec), hors machines
+         *     hors ligne ; `active` compte celles qui n'ont pas fini.
+         */
+        ExecutionResultCountsDto: {
+            /** Format: int32 */
+            active: number;
+            /** Format: int32 */
+            failed: number;
+            /** Format: int32 */
+            offline: number;
+            /** Format: int32 */
+            succeeded: number;
+            /** Format: int32 */
+            total: number;
         };
         /** @description Résultat d'une exécution sur une machine. */
         ExecutionResultDto: {

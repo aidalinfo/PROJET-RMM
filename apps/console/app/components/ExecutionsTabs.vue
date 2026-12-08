@@ -4,6 +4,7 @@
 import { useI18n } from 'vue-i18n'
 
 import RmmIcon from '~/components/RmmIcon.vue'
+import { vScrollFade } from '~/utils/scroll-fade'
 
 defineProps<{ active: 'history' | 'library' | 'scheduled' }>()
 const { t } = useI18n()
@@ -15,7 +16,7 @@ const tabs = [
 </script>
 
 <template>
-  <nav class="flex gap-1 border-b border-(--border) overflow-x-auto" :aria-label="t('executions.tabs.label')">
+  <nav v-scroll-fade class="flex gap-1 border-b border-(--border) overflow-x-auto" :aria-label="t('executions.tabs.label')">
     <NuxtLink
       v-for="tab in tabs"
       :key="tab.key"

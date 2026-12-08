@@ -210,14 +210,15 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
     <template v-if="source === 'inline'">
       <div class="flex flex-col gap-2">
         <span class="rmm-label">{{ t('executions.launch.shell') }}</span>
-        <div class="flex gap-0.5 p-[3px] rounded-[calc(var(--radius-sm)+3px)] bg-(--surface-2) self-start flex-wrap" role="radiogroup">
+        <!-- Au téléphone (#125, point 19) : deux par ligne, « Bash » ne tombe plus seul sur une 2e ligne. -->
+        <div class="flex gap-0.5 p-[3px] rounded-[calc(var(--radius-sm)+3px)] bg-(--surface-2) self-start flex-wrap max-sm:grid max-sm:grid-cols-2 max-sm:self-stretch" role="radiogroup" data-test="shell-choice">
           <button
             v-for="s in SHELLS"
             :key="s"
             type="button"
             role="radio"
             :aria-checked="shell === s"
-            class="flex items-center gap-1.5 h-8 px-3.5 rounded-(--radius-sm) font-medium cursor-pointer"
+            class="flex items-center gap-1.5 h-8 px-3.5 rounded-(--radius-sm) font-medium cursor-pointer max-sm:justify-center"
             :class="shell === s ? 'bg-(--surface) text-(--text) shadow-[0_1px_2px_oklch(0_0_0/.08)]' : 'bg-transparent text-(--text-2)'"
             :data-shell="s"
             @click="shell = s"

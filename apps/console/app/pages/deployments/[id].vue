@@ -8,6 +8,7 @@ import type { Schemas } from '@rmm/api-client'
 
 import { apiErrorCode, apiErrorKey } from '~/utils/api-errors'
 import { describeDeploymentEvent, translateReason } from '~/utils/deployment-events'
+import { exitCodeIsError } from '~/utils/exit-code'
 import { formatDateTime } from '~/utils/parc-format'
 import { deploymentCapability, formatInZone, isActiveDeployment, retryableCount, retryErrorKey, succeededCount, TARGET_STAGES, windowDeleted } from '~/utils/packages'
 
@@ -249,7 +250,7 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_200px_90px_minmax(150px,1fr)_80px_m
               <button type="button" class="rmm-list__row w-full grid gap-4 items-center px-5 py-3 border-b border-(--border) bg-transparent text-left text-ui cursor-pointer hover:bg-(--surface-2)" :class="cols" :aria-expanded="expanded.has(tg.machine_id)" :data-target="tg.machine_id" @click="toggle(tg.machine_id)">
                 <span class="min-w-0 flex items-center gap-2"><span class="rmm-list__title font-medium truncate">{{ tg.hostname }}</span><DeletedMachinePill v-if="tg.machine_deleted" /></span>
                 <span :data-label="$t('deployments.targets.status')"><TargetStatusPill :status="tg.status" /></span>
-                <span class="font-mono" :data-label="$t('deployments.targets.exitCode')" data-test="exit-code">{{ tg.exit_code ?? '—' }}</span>
+                <span class="font-mono" :class="exitCodeIsError(tg.exit_code, tg.status === 'failed') && tg.exit_code !== null && tg.exit_code !== undefined ? 'text-(--err)' : ''" :data-label="$t('deployments.targets.exitCode')" data-test="exit-code">{{ tg.exit_code ?? '—' }}</span>
                 <span class="text-(--text-2)" :data-label="$t('deployments.targets.date')" data-test="target-date">{{ formatDateTime(targetDate(tg), locale) || '—' }}</span>
                 <span class="font-mono" :data-label="$t('deployments.targets.attempts')">{{ tg.attempts }}/{{ deployment.max_attempts }}</span>
                 <span class="text-(--text-2) truncate" :data-label="$t('deployments.targets.stage')">{{ stageText(tg.stage) }}</span>

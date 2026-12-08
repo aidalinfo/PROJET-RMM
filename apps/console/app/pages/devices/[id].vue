@@ -9,6 +9,7 @@ import { DEVICE_CONTEXT, type DeviceMachine as Machine } from '~/composables/use
 import { useMachineGroups } from '~/composables/useMachineGroups'
 import { apiErrorCode, apiErrorKey } from '~/utils/api-errors'
 import { agentLacksDesktop, DESKTOP_OS_FAMILIES } from '~/utils/desktop-session'
+import { vScrollFade } from '~/utils/scroll-fade'
 
 const { t } = useI18n()
 const api = useRmmClient()
@@ -296,7 +297,7 @@ async function remove() {
 
       <HelpRequestBanner v-if="!onDesktopTab" :machine="machine" :remote-blocker="remoteBlocker" @closed="load" />
 
-      <nav class="flex gap-1 border-b border-(--border) overflow-x-auto" :aria-label="$t('devices.detail.tabs')">
+      <nav v-scroll-fade class="flex gap-1 border-b border-(--border) overflow-x-auto" :aria-label="$t('devices.detail.tabs')">
         <template v-for="tab in tabs" :key="tab.key">
           <NuxtLink
             v-if="tab.enabled"

@@ -14,7 +14,9 @@
     "moreActions": "Plus d’actions",
     "remove": "Retirer",
     "retry": "Réessayer",
-    "save": "Enregistrer"
+    "save": "Enregistrer",
+    "filters": "Filtres",
+    "filtersCount": "Filtres ({n})"
   },
   "emails": {
     "greeting": "Bonjour {name},",
@@ -658,7 +660,11 @@
       "page": "Page {page}",
       "previous": "Page précédente",
       "next": "Page suivante",
-      "you": "Vous"
+      "you": "Vous",
+      "result": "Résultat",
+      "resultCount": "{succeeded}/{total} réussi | {succeeded}/{total} réussis",
+      "resultEmpty": "Aucun appareil",
+      "resultRunning": "En cours"
     },
     "detail": {
       "crumb": "Détail",
@@ -899,8 +905,9 @@
       "allOs": "Tous les systèmes",
       "group": "Groupe",
       "allGroups": "Tous les groupes",
-      "version": "Version d’agent",
-      "includeDisabled": "Inclure les désactivés"
+      "version": "Version",
+      "includeDisabled": "Inclure les désactivés",
+      "versionLabel": "Version de l’agent"
     },
     "view": {
       "list": "Liste",
@@ -1480,7 +1487,8 @@
       "journal": "Journal",
       "terminalSessions": "Sessions terminal"
     },
-    "replay": "Revoir la session"
+    "replay": "Revoir la session",
+    "targetIdLabel": "Identifiant de la cible"
   },
   "terminal": {
     "forbidden": "Votre rôle ne permet pas d’ouvrir un terminal sur cet appareil.",
@@ -2650,7 +2658,8 @@
       "interrupted": "Transfert interrompu à plusieurs reprises : réessayez.",
       "generic": "L’opération a échoué.",
       "ai_session_open": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un appareil, peut-être celui-ci."
-    }
+    },
+    "pathCollapsed": "Chemin complet : {path}"
   },
   "mcp": {
     "consent": {

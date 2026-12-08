@@ -35,6 +35,13 @@ function update(patch: Partial<AuditFilters>) {
   void router.replace({ path: route.path, query: toAuditRouteQuery(next) })
 }
 
+// Panneau des filtres au téléphone (#125, point 4) ; le bouton compte ceux qui sont posés, hors résultat.
+const filtersOpen = ref(false)
+const extraFilterCount = computed(() => {
+  const f = filters.value
+  return [f.family, f.via, f.targetKind, f.targetId, f.actor, f.since, f.until].filter(Boolean).length
+})
+
 // Champs texte : appliqués après une courte pause.
 const actor = ref(filters.value.actor)
 const targetId = ref(filters.value.targetId)
@@ -83,6 +90,35 @@ onMounted(async () => {
     members.value = {}
   }
 })
+
+// Noms des postes visés (#125, point 8) : lus une fois par machine (`GET /machines/{id}`) ; une machine
+// retirée du parc ou illisible garde le libellé « Appareil », sans lien. L'identifiant brut passe dans « Détails ».
+const machineNames = ref<Record<string, string | null>>({})
+async function resolveMachines(list: Entry[]) {
+  const wanted = [...new Set(list.filter((e) => e.target_kind === 'machine' && e.target_id).map((e) => e.target_id as string))].filter((id) => !(id in machineNames.value))
+  const found = await Promise.all(
+    wanted.map(async (id): Promise<[string, string | null]> => {
+      try {
+        const { data } = await api.GET('/machines/{id}', { params: { path: { id } } })
+        return [id, data?.hostname ?? null]
+      } catch {
+        return [id, null]
+      }
+    }),
+  )
+  if (found.length) machineNames.value = { ...machineNames.value, ...Object.fromEntries(found) }
+}
+watch(entries, (list) => void resolveMachines(list))
+
+/** Cible lisible : le nom du poste en lien, sinon le type de cible. */
+function targetOf(e: Entry): { label: string; to: string | null } {
+  if (e.target_kind === 'machine' && e.target_id) {
+    const name = machineNames.value[e.target_id]
+    return name ? { label: name, to: `/devices/${e.target_id}` } : { label: t('audit.targetKind.machine'), to: null }
+  }
+  const kind = e.target_kind ?? ''
+  return { label: te(`audit.targetKind.${kind}`) ? t(`audit.targetKind.${kind}`) : kind, to: null }
+}
 
 function actorLabel(e: Entry): string {
   if (e.actor_kind === 'user') return members.value[e.actor_id] ?? e.actor_id
@@ -148,7 +184,7 @@ function otherDetails(e: Entry): Record<string, unknown> | null {
 }
 
 function hasDetails(e: Entry): boolean {
-  return Object.keys(detailsOf(e)).length > 0
+  return Object.keys(detailsOf(e)).length > 0 || !!e.target_id
 }
 </script>
 
@@ -161,7 +197,9 @@ function hasDetails(e: Entry): boolean {
 
     <AuditTabs active="journal" />
 
-    <div class="flex items-center gap-2 flex-wrap">
+    <!-- Au téléphone (#125, point 4), seul le choix du résultat (l'état) reste visible au-dessus du journal ;
+         familles, Agents IA, cible, acteur et dates passent dans le panneau du bouton « Filtres ». -->
+    <div id="audit-filters" class="flex items-center gap-2 flex-wrap" :class="filtersOpen ? '' : 'max-sm:hidden'" data-test="filters-panel">
       <div class="contents" role="radiogroup" :aria-label="$t('audit.filters.family')">
         <button
           v-for="f in familyOptions"
@@ -199,26 +237,29 @@ function hasDetails(e: Entry): boolean {
           <option v-for="o in AUDIT_OUTCOMES" :key="o" :value="o">{{ $t(`audit.outcome.${o}`) }}</option>
         </select>
       </label>
-      <label class="flex flex-col gap-1.5">
+      <button type="button" class="sm:hidden! rmm-btn" :aria-expanded="filtersOpen" aria-controls="audit-filters" data-test="filters-toggle" @click="filtersOpen = !filtersOpen">
+        <RmmIcon name="tune" :size="18" />{{ extraFilterCount ? $t('common.filtersCount', { n: extraFilterCount }) : $t('common.filters') }}
+      </button>
+      <label :class="filtersOpen ? '' : 'max-sm:hidden'" class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('audit.filters.targetKind') }}</span>
         <select class="rmm-input w-auto! cursor-pointer" :value="filters.targetKind" data-test="filter-target-kind" @change="update({ targetKind: ($event.target as HTMLSelectElement).value })">
           <option value="">{{ $t('audit.filters.anyTarget') }}</option>
           <option v-for="k in AUDIT_TARGET_KINDS" :key="k" :value="k">{{ $t(`audit.targetKind.${k}`) }}</option>
         </select>
       </label>
-      <label class="flex flex-col gap-1.5 w-[220px]">
+      <label :class="filtersOpen ? '' : 'max-sm:hidden'" class="flex flex-col gap-1.5 w-[220px]">
         <span class="rmm-label">{{ $t('audit.filters.targetId') }}</span>
         <input v-model="targetId" class="rmm-input font-mono text-ui" :placeholder="$t('audit.filters.idPlaceholder')" data-test="filter-target-id">
       </label>
-      <label class="flex flex-col gap-1.5 w-[220px]">
+      <label :class="filtersOpen ? '' : 'max-sm:hidden'" class="flex flex-col gap-1.5 w-[220px]">
         <span class="rmm-label">{{ $t('audit.filters.actor') }}</span>
         <input v-model="actor" class="rmm-input font-mono text-ui" :placeholder="$t('audit.filters.idPlaceholder')" data-test="filter-actor">
       </label>
-      <label class="flex flex-col gap-1.5">
+      <label :class="filtersOpen ? '' : 'max-sm:hidden'" class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('audit.filters.since') }}</span>
         <input type="date" class="rmm-input w-auto!" :value="filters.since" data-test="filter-since" @change="update({ since: ($event.target as HTMLInputElement).value })">
       </label>
-      <label class="flex flex-col gap-1.5">
+      <label :class="filtersOpen ? '' : 'max-sm:hidden'" class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('audit.filters.until') }}</span>
         <input type="date" class="rmm-input w-auto!" :value="filters.until" data-test="filter-until" @change="update({ until: ($event.target as HTMLInputElement).value })">
       </label>
@@ -237,15 +278,13 @@ function hasDetails(e: Entry): boolean {
             <span class="size-8 grid place-items-center rounded-(--radius-sm)" :class="OUTCOME_TONE[e.outcome]"><RmmIcon :name="iconFor(e.action)" :size="18" /></span>
             <div class="min-w-0 flex flex-col gap-0.5 [overflow-wrap:anywhere]">
               <span>{{ actionLabel(e.action) }} <span class="font-mono text-small text-(--text-3)">{{ e.action }}</span></span>
-              <span class="flex gap-1.5 flex-wrap text-ui text-(--text-2)">
-                <span>{{ actorLabel(e) }}</span>
-                <template v-if="e.target_kind">
-                  <span>·</span>
-                  <NuxtLink v-if="e.target_kind === 'machine' && e.target_id" :to="`/devices/${e.target_id}`">{{ $t('audit.targetKind.machine') }}</NuxtLink>
-                  <span v-else>{{ te(`audit.targetKind.${e.target_kind}`) ? $t(`audit.targetKind.${e.target_kind}`) : e.target_kind }}</span>
-                  <span v-if="e.target_id" class="font-mono text-small truncate max-w-[280px]" :title="e.target_id">{{ e.target_id }}</span>
-                </template>
-                <template v-if="e.source_ip"><span>·</span><span class="font-mono text-small">{{ e.source_ip }}</span></template>
+              <!-- Le « · » termine l'élément qui le précède : au retour à la ligne, il ne commence jamais une ligne (#125). -->
+              <span class="flex gap-x-1.5 flex-wrap text-ui text-(--text-2)" data-test="audit-meta">
+                <span>{{ actorLabel(e) }}<span v-if="e.target_kind || e.source_ip" aria-hidden="true">&nbsp;·</span></span>
+                <span v-if="e.target_kind" data-test="audit-target">
+                  <NuxtLink v-if="targetOf(e).to" :to="targetOf(e).to!">{{ targetOf(e).label }}</NuxtLink><template v-else>{{ targetOf(e).label }}</template><span v-if="e.source_ip" aria-hidden="true">&nbsp;·</span>
+                </span>
+                <span v-if="e.source_ip" class="font-mono text-small">{{ e.source_ip }}</span>
               </span>
               <NuxtLink
                 v-if="auditRecordingId(e.action, e.details) && can('view_audit')"
@@ -257,6 +296,7 @@ function hasDetails(e: Entry): boolean {
               </NuxtLink>
               <details v-if="hasDetails(e)" class="text-small text-(--text-2)">
                 <summary class="cursor-pointer">{{ $t('audit.details') }}</summary>
+                <span v-if="e.target_id" class="flex gap-1.5 flex-wrap mt-1.5" data-test="audit-target-id"><span class="text-(--text-3)">{{ $t('audit.targetIdLabel') }}</span><span class="font-mono">{{ e.target_id }}</span></span>
                 <template v-if="scriptOf(e) !== null">
                   <span class="block mt-1.5 rmm-label">{{ $t('audit.script') }}</span>
                   <pre class="m-0 mt-1 max-h-[360px] overflow-auto px-3 py-2.5 rounded-(--radius-sm) bg-(--term-bg) text-[oklch(0.9_0.01_260)] font-mono text-small leading-[1.6] whitespace-pre" data-test="audit-script">{{ scriptOf(e) }}</pre>
