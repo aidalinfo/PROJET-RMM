@@ -57,6 +57,12 @@
   /* --fs-body: 14px;     texte courant */
   /* --fs-lead: 15px;     nom dans un en-tête de fiche */
 
+  /* DÉCIDÉ (v0.3.1, 8 déc. 2026, console 813776d7) : bouton-icône standard `.rmm-icon-btn`, carré de 38 px
+     au bureau, 44 px de zone tactile sous 960 px (barre latérale en tiroir). Déconnexion, thème, fermeture
+     de tiroir et de boîte de dialogue, pagination. */
+  --icon-btn: 38px;
+  --icon-btn-touch: 44px;
+
   /* PROPOSITION : trois largeurs de contenu */
   /* --w-form: 760px;  --w-read: 1080px;  --w-page: 1360px; */
 }
@@ -68,8 +74,10 @@
   --border: oklch(0.285 0.01 260);
   --text: oklch(0.95 0.005 260);
   --text-2: oklch(0.73 0.01 260);
-  --text-3: oklch(0.58 0.01 260);        /* #777a80 : 4,2:1 sur --surface, sous AA */
-  /* PROPOSITION : --text-3: oklch(0.62 0.01 260);  #83868c : 5,0:1 sur --surface */
+  /* DÉCIDÉ (v0.3.1, 8 déc. 2026, console 1d53187e) : un cran au-dessus de la proposition #83868c.
+     #86898f : 4,7:1 sur --surface-2, 5,2:1 sur --surface, 5,5:1 sur --bg. La proposition n'avait que
+     4,53:1 sur --surface-2, une marge trop juste : la conversion oklch → sRGB varie d'un navigateur à l'autre. */
+  --text-3: oklch(0.63 0.01 260);        /* #86898f */
   --accent: oklch(0.7 0.15 258);
   --accent-ink: oklch(0.16 0.02 258);
   --accent-soft: oklch(0.3 0.06 258);

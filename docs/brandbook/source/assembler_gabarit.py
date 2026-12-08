@@ -99,7 +99,7 @@ V03 = r"""
   --ok-c:#1d7d3e;--ok-soft:#dcf7e1;--warn-c:#975800;--warn-soft:#ffecc9;--err-c:#c2272d;--err-soft:#ffe7e4;
   --ink:var(--text);--ink-2:var(--text);--muted:var(--text-2);--line:var(--border);--line-2:var(--border-2);--soft:var(--surface-2);--paper:var(--surface);
   --nav:248px;--top:64px;color-scheme:light}
-:root[data-theme=dark]{--bg:#0c0e12;--surface:#14161a;--surface-2:#1c1f24;--border:#272a2f;--border-2:#33373d;--text:#eceff2;--text-2:#a4a8ae;--text-3:#83868c;
+:root[data-theme=dark]{--bg:#0c0e12;--surface:#14161a;--surface-2:#1c1f24;--border:#272a2f;--border-2:#33373d;--text:#eceff2;--text-2:#a4a8ae;--text-3:#86898f;
   --accent:#609efa;--accent-strong:#609efa;--accent-soft:#1a2e4c;--ok-c:#61cb7c;--ok-soft:#14361d;--warn-c:#f3b94c;--warn-soft:#432f07;--err-c:#fd736d;--err-soft:#512320;color-scheme:dark}
 html{scroll-padding-top:5rem}
 body{background:var(--bg);color:var(--text);font-size:16px;line-height:1.6}
@@ -221,7 +221,7 @@ table.t td:first-child{font-weight:600}
 }
 /* Un cadre qui montre un aperçu de la console n'est pas une planche : il suit le thème */
 :root[data-theme=dark] .frame:has(.rx){--ink:#eceff2;--muted:#a4a8ae;--line:#272a2f;--line-2:#33373d;--soft:#1c1f24;--paper:#14161a;
-  --bg:#0c0e12;--surface:#14161a;--surface-2:#1c1f24;--border:#272a2f;--text:#eceff2;--text-2:#a4a8ae;--text-3:#83868c;background:var(--surface);border-color:var(--border);color:var(--text)}
+  --bg:#0c0e12;--surface:#14161a;--surface-2:#1c1f24;--border:#272a2f;--text:#eceff2;--text-2:#a4a8ae;--text-3:#86898f;background:var(--surface);border-color:var(--border);color:var(--text)}
 :root[data-theme=dark] .frame.soft:has(.rx){background:var(--bg)}
 """
 head = head + V03
@@ -270,7 +270,7 @@ data = r"""const PAL={
 Object.entries(PAL).forEach(([id,list])=>{const el=document.getElementById(id);if(el)el.innerHTML=list.map(sw).join('')});
 const COMBOS=[['#FFFFFF','#156CDD','Blanc sur bleu'],['#171B20','#F5F7F9','Texte sur fond'],['#575B62','#F5F7F9','Texte 2 sur fond'],['#7D8086','#F5F7F9','Texte 3 sur fond'],['#7D8086','#EFF1F4','Texte 3 sur surface 2'],['#686C72','#EFF1F4','Texte 3 proposé'],['#156CDD','#FFFFFF','Bleu sur blanc'],['#156CDD','#E2F0FF','Bleu sur bleu doux'],['#005CCC','#E2F0FF','Bleu fort proposé'],['#9A9FA6','#13161C','Latéral 2 sur graphite'],['#1D7D3E','#DCF7E1','Succès sur fond'],['#C2272D','#FFE7E4','Erreur sur fond']];
 (document.querySelector('#combos')||{}).innerHTML=COMBOS.map(([f,b,l])=>{const r=ratio(f,b),a=aa(r);return `<div class="combo"><div class="c" style="background:${b};color:${f}"><b>Aa</b><span style="font-size:.85rem">${l}</span></div><div class="m"><span class="mono">${fr(r)}:1</span><span class="badge-aa ${a[1]}">${a[0]}</span></div></div>`}).join('');
-const ROLES=[['--text','#171B20','#ECEFF2','Titres, valeurs'],['--text-2','#575B62','#A4A8AE','Sous-titres, clés, aide'],['--text-3','#7D8086','#777A80','Indications, placeholders'],['--accent','#156CDD','#609EFA','Liens, élément actif'],['--ok','#1D7D3E','#61CB7C','En ligne, réussi'],['--warn','#975800','#F3B94C','Attention'],['--err','#C2272D','#FD736D','Erreur']];
+const ROLES=[['--text','#171B20','#ECEFF2','Titres, valeurs'],['--text-2','#575B62','#A4A8AE','Sous-titres, clés, aide'],['--text-3','#7D8086','#86898F','Indications, placeholders'],['--accent','#156CDD','#609EFA','Liens, élément actif'],['--ok','#1D7D3E','#61CB7C','En ligne, réussi'],['--warn','#975800','#F3B94C','Attention'],['--err','#C2272D','#FD736D','Erreur']];
 (document.querySelector('#textRoles tbody')||{}).innerHTML=ROLES.map(([k,h,d,u])=>{const r=ratio(h,'#F5F7F9'),q=ratio(d,'#0C0E12'),a=aa(Math.min(r,q));return `<tr><td><code>${k}</code></td><td><span style="display:inline-block;width:.8rem;height:.8rem;background:${h};vertical-align:-.1em;margin-right:.35rem"></span>${h}</td><td><span style="display:inline-block;width:.8rem;height:.8rem;background:${d};vertical-align:-.1em;margin-right:.35rem;outline:1px solid #ccc"></span>${d}</td><td><span class="badge-aa ${a[1]}">${fr(r)} · ${fr(q)}</span></td><td style="font-weight:400">${u}</td></tr>`}).join('');
 
 /* ---------- Gabarits ---------- */

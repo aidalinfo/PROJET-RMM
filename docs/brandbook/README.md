@@ -4,7 +4,7 @@ La marque et les règles d'interface de la console (nom de code RMM), en une seu
 ligne : principes, voix et glossaire, symbole, couleurs, typographie, jetons, composants, gabarits,
 accessibilité, règles d'ajout d'une fonctionnalité.
 
-**Version 0.3 (brouillon, 8 décembre 2026).** Chaque règle porte une étiquette : `existant` (relevé dans
+**Version 0.3.1 (brouillon, 8 décembre 2026).** Chaque règle porte une étiquette : `existant` (relevé dans
 le code ou la maquette), `décidé` (validé par le commanditaire) ou `proposition` (à valider). Une
 proposition ne devient une règle qu'après validation. La maquette (`maquette/`) reste la référence pour
 l'interface ; le brandbook ne la remplace pas.
@@ -57,6 +57,7 @@ runbook). Les livrables sont des pages générées : les mettre à jour avec le 
 
 | Version | Date | Ce qui change |
 |---|---|---|
+| 0.3.1 | 8 déc. 2026 | Arbitrages de design : gris d'indication sombre `--text-3` à #86898F (4,7:1 sur `--surface-2` ; la proposition #83868C n'avait que 4,53:1, marge trop juste d'un navigateur à l'autre), bouton-icône standard de 38 px au bureau et 44 px de zone tactile sous 960 px (`.rmm-icon-btn`). |
 | 0.3 | 8 déc. 2026 | Une seule interface : le brandbook prend la coque et les jetons de la console (barre latérale graphite, titres à 28 px, texte de lecture à 16 px, tableaux en cartes, thème sombre). Seules les planches d'exemple gardent leur mise en scène. |
 | 0.2 | 8 déc. 2026 | Racine de la console à 16 px décidée ; symbole présenté comme candidat. |
 | 0.1 | 8 déc. 2026 | Première version, 27 pages, à partir du code et de la maquette. |
