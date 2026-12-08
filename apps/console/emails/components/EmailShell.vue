@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Coque des courriels de la console : direction « graphite » de la maquette (fond gris bleuté, carte
 // blanche, accent #156cdd de la marque). Tables et couleurs littérales pour Gmail, Outlook et Apple Mail.
-// En-tête : le signe de la console (carré accent, icône « hub », AppLogo.vue), PNG hébergé par la landing
-// (jeton brandMarkUrl, server/lib/email/brand-mark.ts), texte alternatif « RMM » en blanc ; images
+// En-tête : le signe de la console (carré accent, icône « hub », AppLogo.vue), PNG servi par la console à son
+// URL de base (jeton brandMarkUrl, server/lib/email/brand-mark.ts), texte alternatif « RMM » en blanc ; images
 // bloquées, le carré bleu et le nom restent. Bandeau du haut : aplat #156cdd, sans dégradé.
 // Jetons communs, remplis par server/lib/mail-templates.ts : appName, brandMarkUrl, consoleUrl,
 // consoleHost, footer.

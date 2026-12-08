@@ -1,8 +1,12 @@
 // Configuration, courriels et description des entrées d'audit (S8).
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import { createMemoryAuditSink, describeAuthAction } from '../../server/lib/audit'
 import { ConfigError, loadConfig } from '../../server/lib/config'
+import { BRAND_MARK_PATH, brandMarkUrl } from '../../server/lib/email/brand-mark'
 import { invitationMail, localeFromHeaders, resetPasswordMail, verifyEmailMail } from '../../server/lib/mail-templates'
 import { createMailer } from '../../server/lib/mailer'
 
@@ -89,7 +93,7 @@ describe('gabarits de courriel', () => {
     expect(invitation.html).toContain('Join Cabinet Morel')
     expect(invitation.html).toContain('Administrator')
   })
-  it('marque du brandbook : bleu #156cdd en aplat, signe « hub » hébergé par la landing, pied lisible et traduit (#138)', () => {
+  it('marque du brandbook : bleu #156cdd en aplat, signe « hub » servi par la console, pied lisible et traduit (#138)', () => {
     const url = 'https://console.example.test/reset?token=a'
     for (const m of [
       resetPasswordMail('fr', 'a@b.test', 'Alice', url),
@@ -102,10 +106,10 @@ describe('gabarits de courriel', () => {
       // Bandeau : aplat, plus de dégradé (#138).
       expect(m.html).not.toMatch(/gradient|#5d9bec/i)
       expect(m.html).toMatch(/height="4" bgcolor="#156cdd" style="[^"]*background: ?#156cdd;/)
-      // Signe : PNG public de la landing (hors console, hors filtre d'IP), texte alternatif, carré bleu
-      // en fond si les images sont bloquées ; plus de pièce jointe ni de `cid:`.
-      expect(m.html).toContain('<img src="https://rmm.pulsemyit.fr/email/rmm-hub.png" width="20" height="20" alt="RMM"')
-      expect(m.html).toMatch(/bgcolor="#156cdd"[^>]*><img src="https:\/\/rmm\.pulsemyit\.fr\//)
+      // Signe : PNG de la console, texte alternatif, carré bleu en fond si les images sont bloquées ;
+      // plus de pièce jointe ni de `cid:`.
+      expect(m.html).toContain('<img src="https://console.example.test/email/rmm-hub.png" width="20" height="20" alt="RMM"')
+      expect(m.html).toMatch(/bgcolor="#156cdd"[^>]*><img src="https:\/\/console\.example\.test\/email\/rmm-hub\.png"/)
       expect(m.html).not.toContain('cid:')
       expect(m.html).not.toContain('[[')
       expect(m).not.toHaveProperty('attachments')
@@ -114,6 +118,33 @@ describe('gabarits de courriel', () => {
     expect(fr).toContain('Message automatique envoyé par la console RMM.')
     expect(fr).toMatch(/color:#5c6170;[^"]*">\s*Message automatique/)
     expect(verifyEmailMail('en', 'a@b.test', 'Alice', url).html).toContain('Automatic message sent by the RMM console.')
+  })
+  it("adresse du signe : l'URL de base de l'installation, jamais une adresse en dur (#138)", () => {
+    // Liens construits sur BETTER_AUTH_URL (auth.ts) : deux installations, dont une avec port et chemin.
+    for (const [base, mark] of [
+      ['https://rmm.client-a.test', 'https://rmm.client-a.test/email/rmm-hub.png'],
+      ['https://console.client-b.test:8443/sous/chemin', 'https://console.client-b.test:8443/email/rmm-hub.png'],
+    ] as const) {
+      expect(brandMarkUrl(base)).toBe(mark)
+      for (const locale of ['fr', 'en'] as const) {
+        for (const m of [
+          resetPasswordMail(locale, 'a@b.test', 'Alice', `${base}/reset-password/jeton?callbackURL=%2F`),
+          verifyEmailMail(locale, 'a@b.test', 'Alice', `${base}/api/auth/verify-email?token=t`),
+          invitationMail(locale, 'a@b.test', 'Julien', 'Cabinet Morel', 'admin', `${base}/invitation/abc?k=x`),
+        ]) {
+          expect(m.html).toContain(`<img src="${mark}" width="20" height="20" alt="RMM"`)
+          expect(m.html).toMatch(/bgcolor="#156cdd"[^>]*><img src=/)
+          expect(m.html).not.toMatch(/pulsemyit|aidalinfo/i)
+        }
+      }
+    }
+  })
+  it('fichier du signe : PNG servi par la console, au chemin exempté des listes d’IP (#138)', () => {
+    expect(BRAND_MARK_PATH).toBe('/email/rmm-hub.png')
+    const png = readFileSync(fileURLToPath(new URL(`../../public${BRAND_MARK_PATH}`, import.meta.url)))
+    expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+    // 60×60 (IHDR), affiché en 20×20.
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([60, 60])
   })
 })
 

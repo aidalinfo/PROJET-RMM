@@ -33,7 +33,8 @@ COPY apps/landing/index.html apps/landing/*.js apps/landing/*.svg /app/public/
 COPY apps/landing/stills /app/public/stills
 COPY apps/landing/captures /app/public/captures
 COPY apps/landing/vendor /app/public/vendor
-# Signe des courriels de la console (#138), cité par https://rmm.pulsemyit.fr/email/rmm-hub.png.
+# Signe des courriels de la console (#138), cité par https://rmm.pulsemyit.fr/email/rmm-hub.png dans les
+# courriels déjà envoyés ; la console le sert désormais elle-même, à son URL de base.
 COPY apps/landing/email /app/public/email
 USER 65532:65532
 EXPOSE 8080

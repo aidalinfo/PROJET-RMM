@@ -4,7 +4,7 @@
 
 import en from '../../i18n/locales/en.json'
 import fr from '../../i18n/locales/fr.json'
-import { BRAND_MARK_URL } from './email/brand-mark'
+import { brandMarkUrl } from './email/brand-mark'
 import { fillEmail } from './email/templates'
 import type { MailMessage } from './mailer'
 
@@ -34,14 +34,17 @@ function fmt(message: string, params: Record<string, string> = {}): string {
   return message.replace(/\{'([^']*)'\}|\{(\w+)\}/g, (_, literal: string | undefined, key: string | undefined) => literal ?? params[key ?? ''] ?? '')
 }
 
-/** Jetons communs à tous les courriels (marque, pied de page, lien en clair). La console est l'origine du lien. */
+/**
+ * Jetons communs à tous les courriels (marque, pied de page, lien en clair). Le lien est construit sur
+ * l'URL de base de l'installation (`BETTER_AUTH_URL`, auth.ts) : son origine sert aussi au signe.
+ */
 function commonVars(locale: MailLocale, url: string): Record<string, string> {
   const m = MESSAGES[locale]
   const origin = new URL(url).origin
   return {
     lang: locale,
     appName: m.app.name,
-    brandMarkUrl: BRAND_MARK_URL,
+    brandMarkUrl: brandMarkUrl(origin),
     fallback: m.emails.fallback,
     footer: fmt(m.emails.footer, { app: m.app.name }),
     consoleUrl: origin,

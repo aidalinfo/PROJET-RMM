@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
+import { BRAND_MARK_PATH } from '../../server/lib/email/brand-mark'
 import { DOWNLOAD_PAGE_IP_EXEMPT_PATHS, DOWNLOAD_PAGE_IP_EXEMPT_PATTERNS, DOWNLOAD_PAGE_IP_EXEMPT_PREFIXES } from '../../server/lib/download-page-exemptions'
 
 const CADDYFILE = fileURLToPath(new URL('../../../../deploy/compose/caddy/Caddyfile', import.meta.url))
@@ -47,5 +48,9 @@ describe('exemptions de la page de téléchargement : console et Caddyfile align
   it('fichiers de l’interface : mêmes préfixes et même icône', () => {
     const line = deniedLines().find((l) => l.startsWith('not path /favicon.svg'))
     expect(line?.split(/\s+/).slice(2).sort()).toEqual([...DOWNLOAD_PAGE_IP_EXEMPT_PATHS, ...DOWNLOAD_PAGE_IP_EXEMPT_PREFIXES.map((p) => `${p}/*`)].sort())
+  })
+
+  it('signe des courriels (#138) : même chemin exact, sur sa propre ligne', () => {
+    expect(deniedLines()).toContain(`not path ${BRAND_MARK_PATH}`)
   })
 })

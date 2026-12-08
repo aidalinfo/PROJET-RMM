@@ -281,8 +281,9 @@ test("chaque fichier relatif référencé par la page est copié dans l'image de
   }
 })
 
-// Signe des courriels de la console (#138) : cité par https://rmm.pulsemyit.fr/email/rmm-hub.png
-// (apps/console/server/lib/email/brand-mark.ts). Il doit rester servi en PNG, sans politique qui
+// Signe des courriels de la console (#138) : cité par https://rmm.pulsemyit.fr/email/rmm-hub.png dans les
+// courriels envoyés avant que la console ne le serve elle-même (apps/console/public/email/rmm-hub.png,
+// à son URL de base). Gardé pour ces courriels déjà reçus. Il doit rester servi en PNG, sans politique qui
 // empêcherait un webmail ou un proxy d'images de l'afficher depuis une autre origine.
 test('le signe des courriels de la console est servi en PNG, chargeable depuis une autre origine (#138)', async (t) => {
   const bytes = readFileSync(join(ROOT, 'email/rmm-hub.png'))

@@ -222,8 +222,9 @@ echo "       /login, /consent, authorize, consent et /api/v1 restent refusés"
 download_page_open() {
   # Page publique de téléchargement Android (ADR 0027) : page, appels publics (écouteur opérateur),
   # lien de 10 minutes et fichiers de l'interface atteignent leur service hors liste.
+  # Signe des courriels (#138) : le PNG exact, chargé par le proxy d'images du webmail.
   for path in "/d/$SLUG" /favicon.svg /_nuxt/entry.js /_nuxt/builds/latest.json /fonts/Geist-400.woff2 \
-    /api/_nuxt_icon/material-symbols.json; do
+    /api/_nuxt_icon/material-symbols.json /email/rmm-hub.png; do
     body=$(get "$path")
     case "$body" in "console xff=127.0.0.1 path=$path 200") ;; *) fail "$path hors liste : « $body »" ;; esac
   done
@@ -241,7 +242,8 @@ download_page_open() {
     "/d/$SLUG/x" "/D/$SLUG" "/d/x$SLUG" /d/ /api/auth/get-session /favicon.svgx /_nuxtx/a.js \
     "/d/$SLUG/../../login" "/d/$SLUG/..%2F..%2Fapi%2Fv1%2Fmachines" "/api/v1/download-pages/$SLUG/../../machines" \
     /_nuxt/../api/v1/machines /_nuxt/..%2Flogin /fonts/%2e%2e/api/v1/machines "//_nuxt/../login" \
-    "/api/v1/agent-downloads/$APK/../../machines"; do
+    "/api/v1/agent-downloads/$APK/../../machines" /email/ /email/autre.png /email/rmm-hub.pngx \
+    /email/rmm-hub.png/x /email/../login /email/%2e%2e/api/v1/machines; do
     code=$(curl -sk --path-as-is --resolve console.rmm.localhost:443:127.0.0.1 -o /dev/null -w '%{http_code}' \
       "https://console.rmm.localhost$path")
     [ "$code" = 403 ] || fail "hors liste, $path : code $code au lieu de 403 (exemption de la page de téléchargement trop large)"

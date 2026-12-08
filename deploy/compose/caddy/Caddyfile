@@ -76,7 +76,9 @@
 	#   (/api/v1/agent-downloads/rmm_apk_…) et les fichiers qu'elle charge (/_nuxt, /fonts, /favicon.svg,
 	#   icônes /api/_nuxt_icon). Formes exactes (identifiant de 32 caractères base64url, jeton de 43) ;
 	#   /api/v1/download-page et /download-page/regenerate (membres) restent filtrés. Même liste dans
-	#   apps/console/server/lib/download-page-exemptions.ts.
+	#   apps/console/server/lib/download-page-exemptions.ts ;
+	# - le signe des courriels (#138), PNG statique chargé par le proxy d'images du webmail du
+	#   destinataire : chemin exact /email/rmm-hub.png (BRAND_MARK_PATH, apps/console/server/lib/email/brand-mark.ts).
 	# Les matchers de chemin de Caddy testent le chemin décodé et nettoyé (`//`, `..`) : `/_nuxt/../login`
 	# n'est pas exempté (test-proxy.sh).
 	@denied {
@@ -84,6 +86,7 @@
 		not path /api/auth/stripe/webhook
 		not path /.rmm-mcp-coupe {$RMM_MCP_PUBLIC_PATHS}
 		not path /favicon.svg /_nuxt/* /fonts/* /api/_nuxt_icon/*
+		not path /email/rmm-hub.png
 		not path_regexp ^/(d/[A-Za-z0-9_-]{32}|api/v1/download-pages/[A-Za-z0-9_-]{32}(/link)?|api/v1/agent-downloads/rmm_apk_[A-Za-z0-9_-]{43})$
 	}
 	handle @denied {

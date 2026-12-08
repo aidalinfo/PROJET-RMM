@@ -3,6 +3,7 @@
 // de l'instance, vide = non restreint). Une plage invalide empêche le démarrage (échec fermé).
 import { getRequestHeaders } from 'h3'
 
+import { BRAND_MARK_PATH } from '../lib/email/brand-mark'
 import { DOWNLOAD_PAGE_IP_EXEMPT_PATHS, DOWNLOAD_PAGE_IP_EXEMPT_PATTERNS, DOWNLOAD_PAGE_IP_EXEMPT_PREFIXES } from '../lib/download-page-exemptions'
 import { createIpFilterHandler } from '../lib/ip-filter-handler'
 import { loadIpFilterConfig, organizationCheckApplies, type OrgIpAllowlist } from '../lib/ip-filter'
@@ -31,8 +32,13 @@ function lazyOrgAllowlist(): OrgIpAllowlist {
 // Page publique de téléchargement de l'agent Android (ADR 0027, décision du commanditaire du
 // 2026-12-02) : la page `/d/<identifiant>`, ses appels publics et ses fichiers statiques, hors listes de
 // l'instance et de l'organisation. Liste dans `download-page-exemptions.ts`, même exemption dans le Caddyfile.
+//
+// Signe des courriels (#138) : le PNG statique `/email/rmm-hub.png`, chargé par le proxy d'images du
+// webmail du destinataire (adresses de Google, Microsoft…). Chemin exact, fichier public sans donnée ;
+// même exemption dans le Caddyfile. Exemption demandée par la consigne de la tâche (#138), à confirmer
+// par le commanditaire.
 const MCP = mcpIpExemptions()
-const EXEMPT_PATHS = new Set(['/api/auth/stripe/webhook', ...MCP.paths, ...DOWNLOAD_PAGE_IP_EXEMPT_PATHS])
+const EXEMPT_PATHS = new Set(['/api/auth/stripe/webhook', BRAND_MARK_PATH, ...MCP.paths, ...DOWNLOAD_PAGE_IP_EXEMPT_PATHS])
 
 export default createIpFilterHandler({
   config: loadIpFilterConfig(),

@@ -30,6 +30,7 @@ import { createMemoryAuditSink } from '../../server/lib/audit'
 import { createRmmAuditSink, createRmmOrgIpAllowlist } from '../../server/lib/rmm-schema'
 import { CLIENT_IP_HEADER, createIpFilterHandler, isExemptPath } from '../../server/lib/ip-filter-handler'
 import { MCP_IP_EXEMPT_PATHS, MCP_IP_EXEMPT_PREFIXES } from '../../server/lib/mcp-oauth'
+import { BRAND_MARK_PATH } from '../../server/lib/email/brand-mark'
 import { DOWNLOAD_PAGE_IP_EXEMPT_PATHS, DOWNLOAD_PAGE_IP_EXEMPT_PATTERNS, DOWNLOAD_PAGE_IP_EXEMPT_PREFIXES } from '../../server/lib/download-page-exemptions'
 
 const cidrs = (...v: string[]) => v.map(parseCidr)
@@ -390,6 +391,20 @@ describe('middleware HTTP (h3)', () => {
     for (const path of filtered) expect((await get(port, {}, path)).status, path).toBe(403)
     expect((await get(port, {}, `/%64/${slug}`)).status).toBe(200)
     expect((await get(port, {}, '/%64/../login')).status).toBe(403)
+  })
+
+  it('signe des courriels (#138) : le PNG exact hors listes, ses voisins filtrés', async () => {
+    // Proxy d'images d'un webmail : ni dans la liste de l'instance, ni dans celle d'une organisation.
+    const port = await start(
+      { RMM_CONSOLE_ALLOWED_CIDRS: '10.0.0.0/8' },
+      { enabled: true, allowedCidrs: async () => ['192.0.2.0/24'] },
+      new Set(['/api/auth/stripe/webhook', BRAND_MARK_PATH]),
+    )
+    expect((await get(port, {}, BRAND_MARK_PATH)).status).toBe(200)
+    expect((await get(port, {}, `${BRAND_MARK_PATH}?v=1`)).status).toBe(200)
+    for (const path of ['/email', '/email/', '/email/autre.png', `${BRAND_MARK_PATH}x`, `${BRAND_MARK_PATH}/x`, '/email/../login', '/email/%2e%2e/api/v1/machines', `/${BRAND_MARK_PATH}`, '/EMAIL/rmm-hub.png']) {
+      expect((await get(port, {}, path)).status, path).toBe(403)
+    }
   })
 
   it('isExemptPath : motifs ancrés sur un chemin déjà normal', () => {
