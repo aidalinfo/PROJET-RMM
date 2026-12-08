@@ -10,11 +10,21 @@ import nodemailer from 'nodemailer'
 
 import type { SmtpConfig } from './config'
 
+/** Image jointe au message et citée dans le HTML par `cid:<cid>` (signe de la marque). */
+export interface InlineImage {
+  filename: string
+  content: Buffer
+  cid: string
+  contentType: string
+  contentDisposition: 'inline'
+}
+
 export interface MailMessage {
   to: string
   subject: string
   text: string
   html: string
+  attachments?: InlineImage[]
 }
 
 export interface Mailer {

@@ -89,6 +89,26 @@ describe('gabarits de courriel', () => {
     expect(invitation.html).toContain('Join Cabinet Morel')
     expect(invitation.html).toContain('Administrator')
   })
+  it('marque du brandbook : bleu #156cdd, signe « hub » joint en cid, pied lisible et traduit (#138)', () => {
+    const url = 'https://console.example.test/reset?token=a'
+    for (const m of [
+      resetPasswordMail('fr', 'a@b.test', 'Alice', url),
+      verifyEmailMail('en', 'a@b.test', 'Alice', url),
+      invitationMail('fr', 'a@b.test', 'Julien', 'Cabinet Morel', 'admin', url),
+    ]) {
+      expect(m.html).toContain('#156cdd')
+      // Ancien bleu, ancien gris de pied (3,2:1 sur blanc, 2,8:1 sur le fond) : plus aucun.
+      expect(m.html).not.toMatch(/#2f5bd8|#8a8f9c/i)
+      expect(m.html).toContain('src="cid:rmm-hub"')
+      const mark = m.attachments?.find((a) => a.cid === 'rmm-hub')
+      expect(mark?.contentDisposition).toBe('inline')
+      expect(mark?.content.subarray(0, 4).toString('hex')).toBe('89504e47')
+    }
+    const fr = resetPasswordMail('fr', 'a@b.test', 'Alice', url).html
+    expect(fr).toContain('Message automatique envoyé par la console RMM.')
+    expect(fr).toMatch(/color:#5c6170;[^"]*">\s*Message automatique/)
+    expect(verifyEmailMail('en', 'a@b.test', 'Alice', url).html).toContain('Automatic message sent by the RMM console.')
+  })
 })
 
 describe("description des actions d'audit (S8)", () => {

@@ -15,6 +15,40 @@
     "retry": "Réessayer",
     "save": "Enregistrer"
   },
+  "emails": {
+    "greeting": "Bonjour {name},",
+    "fallback": "Le bouton ne fonctionne pas ? Copiez ce lien dans votre navigateur :",
+    "footer": "Message automatique envoyé par la console {app}.",
+    "reset": {
+      "subject": "Réinitialisation de votre mot de passe",
+      "preheader": "Choisissez un nouveau mot de passe pour votre compte.",
+      "eyebrow": "Sécurité du compte",
+      "title": "Nouveau mot de passe",
+      "intro": "Une réinitialisation du mot de passe de votre compte a été demandée.",
+      "action": "Choisir un nouveau mot de passe",
+      "validity": "Ce lien est valable 30 minutes.",
+      "ignore": "Si vous n’êtes pas à l’origine de cette demande, ignorez ce message : votre mot de passe reste inchangé."
+    },
+    "verify": {
+      "subject": "Confirmez votre adresse e-mail",
+      "preheader": "Un clic pour activer votre compte.",
+      "eyebrow": "Bienvenue",
+      "title": "Confirmez votre adresse",
+      "intro": "Confirmez votre adresse e-mail pour activer votre compte.",
+      "action": "Confirmer l’adresse",
+      "ignore": "Si vous n’avez pas demandé de compte, ignorez ce message."
+    },
+    "invite": {
+      "subject": "Invitation à rejoindre {organization}",
+      "preheader": "Une équipe vous attend dans la console.",
+      "eyebrow": "Invitation",
+      "title": "Rejoignez {organization}",
+      "intro": "{inviter} vous invite à rejoindre son organisation dans la console.",
+      "organization": "Organisation",
+      "action": "Accepter l’invitation",
+      "validity": "Cette invitation est valable 7 jours."
+    }
+  },
   "languages": {
     "fr": "Français",
     "en": "English"
