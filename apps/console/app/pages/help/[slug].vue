@@ -53,7 +53,7 @@ useHead({ title: () => doc.value?.title ?? t('help.title') })
           :key="page.slug"
           :to="userDocPath(page.slug)"
           class="flex items-center gap-2.5 min-h-8 px-2.5 py-1.5 rounded-(--radius-sm) text-ui no-underline hover:no-underline"
-          :class="page.slug === slug ? 'bg-(--accent-soft) text-(--accent) font-semibold' : 'text-(--text-2) hover:text-(--text)'"
+          :class="page.slug === slug ? 'bg-(--accent-soft) text-(--accent-strong) font-semibold' : 'text-(--text-2) hover:text-(--text)'"
           :data-test="`help-nav-${page.slug}`"
         >
           <RmmIcon :name="USER_DOC_META[page.slug].icon" :size="18" />{{ page.title }}

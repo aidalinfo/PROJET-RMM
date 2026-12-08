@@ -27,7 +27,7 @@ const limit = computed(() => props.reachable ?? props.current)
       >
         <span
           class="size-8 grid place-items-center rounded-full text-ui font-semibold border transition-colors"
-          :class="i < current ? 'bg-(--accent) border-(--accent) text-white group-hover:opacity-85' : i === current ? 'bg-(--accent-soft) border-(--accent) text-(--accent)' : 'bg-(--surface) border-(--border) text-(--text-3)'"
+          :class="i < current ? 'bg-(--accent) border-(--accent) text-(--accent-ink) group-hover:opacity-85' : i === current ? 'bg-(--accent-soft) border-(--accent) text-(--accent-strong)' : 'bg-(--surface) border-(--border) text-(--text-3)'"
         >
           <RmmIcon v-if="i < current" name="check" filled :size="18" />
           <template v-else>{{ i + 1 }}</template>

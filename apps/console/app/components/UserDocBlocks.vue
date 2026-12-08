@@ -11,7 +11,7 @@ import UserDocInline from '~/components/UserDocInline.vue'
 defineProps<{ blocks: readonly Block[] }>()
 
 const calloutTone: Record<CalloutKind, { box: string; icon: string; iconClass: string }> = {
-  note: { box: 'bg-(--accent-soft)', icon: 'info', iconClass: 'text-(--accent)' },
+  note: { box: 'bg-(--accent-soft)', icon: 'info', iconClass: 'text-(--accent-strong)' },
   tip: { box: 'bg-(--ok-soft)', icon: 'check-circle', iconClass: 'text-(--ok)' },
   warning: { box: 'bg-(--warn-soft)', icon: 'warning', iconClass: 'text-(--warn)' },
 }

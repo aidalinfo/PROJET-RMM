@@ -248,7 +248,7 @@ const machineName = computed(() => recording.value?.machine_name ?? recording.va
           <span>{{ $t('terminalRecordings.replay.openedBy') }} : <strong data-test="replay-opened-by">{{ memberName(recording.opened_by) }}</strong></span>
           <span>{{ $t('terminalRecordings.replay.openedAt') }} : {{ formatDateTime(recording.opened_at, locale) }}</span>
           <span v-if="recording.closed_at">{{ $t('terminalRecordings.replay.closedAt') }} : {{ formatDateTime(recording.closed_at, locale) }}</span>
-          <span v-else class="rmm-pill bg-(--accent-soft) text-(--accent)">{{ $t('terminalRecordings.ongoing') }}</span>
+          <span v-else class="rmm-pill bg-(--accent-soft) text-(--accent-strong)">{{ $t('terminalRecordings.ongoing') }}</span>
           <span>{{ $t(`executions.shell.${recording.shell}`) }} · {{ $t('terminalRecordings.replay.context') }} : {{ $t(`executions.context.${recording.context}`) }}</span>
         </div>
         <p class="m-0 text-small text-(--text-3)" data-test="replay-audited">{{ $t('terminalRecordings.replay.audited') }}</p>

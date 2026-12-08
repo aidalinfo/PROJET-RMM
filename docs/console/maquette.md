@@ -36,8 +36,9 @@ sombre. Les deux autres directions sont relevées ci-dessous pour mémoire.
 | `--border` | `oklch(0.915 0.005 260)` | `oklch(0.285 0.01 260)` |
 | `--text` | `oklch(0.22 0.012 260)` | `oklch(0.95 0.005 260)` |
 | `--text-2` | `oklch(0.47 0.012 260)` | `oklch(0.73 0.01 260)` |
-| `--text-3` | `oklch(0.6 0.01 260)` | `oklch(0.58 0.01 260)` |
+| `--text-3` | `oklch(0.53 0.01 260)` | `oklch(0.63 0.01 260)` |
 | `--accent` | `oklch(0.55 0.19 258)` | `oklch(0.7 0.15 258)` |
+| `--accent-strong` | `oklch(0.5 0.19 258)` | `var(--accent)` |
 | `--accent-ink` | `#fff` | `oklch(0.16 0.02 258)` |
 | `--accent-soft` | `oklch(0.95 0.03 258)` | `oklch(0.3 0.06 258)` |
 | `--side-bg` | `oklch(0.2 0.012 260)` | `oklch(0.14 0.008 260)` |
@@ -49,10 +50,17 @@ sombre. Les deux autres directions sont relevées ci-dessous pour mémoire.
 | `--ok` / `--ok-soft` | `oklch(0.52 0.13 150)` / `oklch(0.95 0.04 150)` | `oklch(0.76 0.15 150)` / `oklch(0.3 0.06 150)` |
 | `--warn` / `--warn-soft` | `oklch(0.52 0.12 65)` / `oklch(0.95 0.05 80)` | `oklch(0.82 0.14 80)` / `oklch(0.32 0.06 80)` |
 | `--err` / `--err-soft` | `oklch(0.53 0.19 25)` / `oklch(0.95 0.03 25)` | `oklch(0.72 0.17 25)` / `oklch(0.32 0.07 25)` |
+| `--err-ink` | `#fff` | `oklch(0.16 0.02 258)` |
 | `--term-bg` | `oklch(0.18 0.01 260)` | `oklch(0.12 0.006 260)` |
 | `--shadow` | `0 1px 2px oklch(0 0 0 / .04), 0 4px 16px oklch(0 0 0 / .04)` | `none` |
 
 La barre latérale est **sombre dans les deux thèmes** (graphite).
+
+Écarts à la maquette pour le contraste WCAG AA (brandbook, issues #118, #119, #120, #126) : `--text-3` foncé
+en clair et éclairci en sombre (4,5:1 au moins sur `--surface-2`) ; `--accent-strong` pour tout texte bleu
+(`--accent` reste la couleur des fonds, bordures et anneaux, #156CDD) ; `--err-ink` pour le texte du bouton
+danger (foncé en sombre) ; anneau de focus clavier `2px solid var(--accent)` sur les boutons, liens et
+éléments focalisables. `tests/unit/theme-contrast.spec.ts` vérifie ces contrastes.
 
 Typographie et géométrie graphite : police `Geist` (400, 500, 600, 700) pour le texte et les titres,
 `Geist Mono` (400, 500) pour les valeurs techniques (IP, versions, compteurs, raccourcis) ; graisse des

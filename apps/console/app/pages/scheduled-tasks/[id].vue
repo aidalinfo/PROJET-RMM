@@ -57,7 +57,7 @@ function onSaved(saved: Task) {
     <div v-else-if="state === 'pending' || !task" class="px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
     <template v-else>
       <div class="flex items-start gap-3.5">
-        <span class="size-10 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent)"><RmmIcon name="event-repeat" :size="22" /></span>
+        <span class="size-10 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent-strong)"><RmmIcon name="event-repeat" :size="22" /></span>
         <div class="flex flex-col gap-1.5">
           <h1 class="rmm-h1">{{ task.name }}</h1>
           <p class="m-0 text-(--text-2) text-ui flex flex-wrap gap-x-4 gap-y-1">

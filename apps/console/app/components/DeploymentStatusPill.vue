@@ -9,7 +9,7 @@ const tone = computed(() => {
     case 'scheduled':
       return { cls: 'bg-(--surface-2) text-(--text-2)', icon: 'schedule' }
     case 'running':
-      return { cls: 'bg-(--accent-soft) text-(--accent)', icon: 'progress-activity' }
+      return { cls: 'bg-(--accent-soft) text-(--accent-strong)', icon: 'progress-activity' }
     case 'completed':
       return { cls: 'bg-(--ok-soft) text-(--ok)', icon: 'check-circle' }
     default:

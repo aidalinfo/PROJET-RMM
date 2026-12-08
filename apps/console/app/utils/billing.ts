@@ -51,7 +51,7 @@ export function statusTone(status: string): { cls: string; icon: string } {
     case 'active':
       return { cls: 'bg-(--ok-soft) text-(--ok)', icon: 'check-circle' }
     case 'trialing':
-      return { cls: 'bg-(--accent-soft) text-(--accent)', icon: 'schedule' }
+      return { cls: 'bg-(--accent-soft) text-(--accent-strong)', icon: 'schedule' }
     case 'past_due':
     case 'unpaid':
       return { cls: 'bg-(--err-soft) text-(--err)', icon: 'error' }

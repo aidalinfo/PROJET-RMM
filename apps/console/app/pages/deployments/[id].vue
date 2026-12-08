@@ -191,7 +191,7 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_200px_90px_minmax(150px,1fr)_80px_m
     <div v-else-if="!deployment" class="rmm-card px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
     <template v-else>
       <div class="flex items-start gap-4 flex-wrap">
-        <span class="size-12 shrink-0 grid place-items-center rounded-(--radius) bg-(--accent-soft) text-(--accent)"><RmmIcon :name="deployment.kind === 'package' ? 'deployed-code' : 'update'" :size="26" /></span>
+        <span class="size-12 shrink-0 grid place-items-center rounded-(--radius) bg-(--accent-soft) text-(--accent-strong)"><RmmIcon :name="deployment.kind === 'package' ? 'deployed-code' : 'update'" :size="26" /></span>
         <div class="flex-1 min-w-[260px] flex flex-col gap-1.5">
           <div class="flex items-center gap-3 flex-wrap">
             <h1 class="rmm-h1" data-test="deployment-name">{{ deployment.name }}</h1>

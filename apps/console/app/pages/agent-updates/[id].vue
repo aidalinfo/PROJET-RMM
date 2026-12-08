@@ -110,7 +110,7 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_110px_minmax(110px,0.8fr)_minmax(11
     <div v-else-if="!campaign" class="rmm-card px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
     <template v-else>
       <div class="flex items-start gap-4 flex-wrap">
-        <span class="size-12 shrink-0 grid place-items-center rounded-(--radius) bg-(--accent-soft) text-(--accent)"><RmmIcon name="update" :size="26" /></span>
+        <span class="size-12 shrink-0 grid place-items-center rounded-(--radius) bg-(--accent-soft) text-(--accent-strong)"><RmmIcon name="update" :size="26" /></span>
         <div class="flex-1 min-w-[260px] flex flex-col gap-1.5">
           <div class="flex items-center gap-3 flex-wrap">
             <h1 class="rmm-h1" data-test="campaign-name">{{ campaign.name }}</h1>
@@ -157,7 +157,7 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_110px_minmax(110px,0.8fr)_minmax(11
 
       <div class="flex gap-2 flex-wrap items-center" data-test="counts">
         <span v-show="campaign.counts.in_flight > 0" class="inline-flex items-center gap-1.5">
-          <span class="rmm-pill bg-(--accent-soft) text-(--accent)"><RmmIcon name="progress-activity" :size="14" class="animate-spin" />{{ $t('agentUpdates.detail.inFlight') }}</span><span class="font-mono text-ui" data-count="in_flight">{{ campaign.counts.in_flight }}</span>
+          <span class="rmm-pill bg-(--accent-soft) text-(--accent-strong)"><RmmIcon name="progress-activity" :size="14" class="animate-spin" />{{ $t('agentUpdates.detail.inFlight') }}</span><span class="font-mono text-ui" data-count="in_flight">{{ campaign.counts.in_flight }}</span>
         </span>
         <span v-for="k in COUNT_KEYS" v-show="countOf(k) > 0" :key="k" class="inline-flex items-center gap-1.5">
           <UpdateTargetStatusPill :status="k" /><span class="font-mono text-ui" :data-count="k">{{ countOf(k) }}</span>

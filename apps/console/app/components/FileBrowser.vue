@@ -363,7 +363,7 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
         >
           <RmmCheckbox :checked="selected.has(entry.path)" :label="t('files.select', { name: entry.name })" @toggle="toggle(entry)" />
           <span class="flex items-center gap-3 min-w-0">
-            <RmmIcon :name="entryIcon(entry)" :filled="entry.kind === 'directory'" :size="21" :class="entry.kind === 'directory' ? 'text-(--accent)' : 'text-(--text-3)'" />
+            <RmmIcon :name="entryIcon(entry)" :filled="entry.kind === 'directory'" :size="21" :class="entry.kind === 'directory' ? 'text-(--accent-strong)' : 'text-(--text-3)'" />
             <span class="whitespace-nowrap overflow-hidden text-ellipsis">{{ entry.name }}</span>
           </span>
           <span class="text-right font-mono text-small text-(--text-2)">{{ entry.kind === 'file' ? formatSize(entry.size, units) : '—' }}</span>

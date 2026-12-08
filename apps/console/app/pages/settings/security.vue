@@ -243,7 +243,7 @@ function downloadCodes() {
           <span v-for="c in tfCodes" :key="c">{{ c }}</span>
         </div>
         <div class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--accent-soft) text-ui">
-          <RmmIcon name="info" :size="18" class="text-(--accent)" /><span>{{ $t('settings.security.codes.keep') }}</span>
+          <RmmIcon name="info" :size="18" class="text-(--accent-strong)" /><span>{{ $t('settings.security.codes.keep') }}</span>
         </div>
         <button type="button" class="rmm-btn self-start" @click="downloadCodes">{{ $t('settings.security.codes.download') }}</button>
       </template>

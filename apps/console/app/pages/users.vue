@@ -66,7 +66,7 @@ function fmt(value: string | Date | null): string {
 }
 
 function rolePillClass(r: string): string {
-  if (hasRole(r, 'owner') || hasRole(r, 'admin')) return 'bg-(--accent-soft) text-(--accent)'
+  if (hasRole(r, 'owner') || hasRole(r, 'admin')) return 'bg-(--accent-soft) text-(--accent-strong)'
   if (hasRole(r, 'viewer')) return 'bg-(--surface-2) text-(--text-2)'
   return 'bg-(--surface-2) text-(--text)'
 }

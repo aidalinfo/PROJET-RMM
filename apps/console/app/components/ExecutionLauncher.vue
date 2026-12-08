@@ -314,7 +314,7 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
           :data-context="c"
           @click="context = c"
         >
-          <RmmIcon :name="contextIcon[c]" :size="20" :class="context === c ? 'text-(--accent)' : 'text-(--text-2)'" />
+          <RmmIcon :name="contextIcon[c]" :size="20" :class="context === c ? 'text-(--accent-strong)' : 'text-(--text-2)'" />
           <span class="flex flex-col gap-0.5">
             <span class="font-semibold text-ui">{{ t(`executions.context.${c}`) }}</span>
             <span class="text-small text-(--text-2)">{{ t(`executions.context.${c}Help`) }}</span>
@@ -330,7 +330,7 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
     </label>
 
     <div class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) text-ui" :class="context ? 'bg-(--accent-soft)' : 'bg-(--surface-2)'" role="note" data-test="context-notice">
-      <RmmIcon name="info" :size="18" :class="context ? 'text-(--accent)' : 'text-(--text-2)'" />
+      <RmmIcon name="info" :size="18" :class="context ? 'text-(--accent-strong)' : 'text-(--text-2)'" />
       <span>{{ contextNotice }}</span>
     </div>
 

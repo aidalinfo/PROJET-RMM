@@ -24,7 +24,9 @@
   --container-page: 1360px; /* listes, fiche d'appareil */
 }
 
-/* Jetons de la maquette, thème clair. */
+/* Jetons de la maquette, thème clair. Contrastes WCAG AA (4,5:1 pour le texte, 3:1 pour l'anneau de focus),
+   vérifiés par tests/unit/theme-contrast.spec.ts : `--accent` sert aux fonds, bordures et anneaux, `--accent-strong`
+   à tout texte bleu ; `--err-ink` est le texte posé sur un fond `--err`. */
 :root {
   --bg: oklch(0.975 0.003 260);
   --surface: #fff;
@@ -32,8 +34,9 @@
   --border: oklch(0.915 0.005 260);
   --text: oklch(0.22 0.012 260);
   --text-2: oklch(0.47 0.012 260);
-  --text-3: oklch(0.6 0.01 260);
+  --text-3: oklch(0.53 0.01 260);
   --accent: oklch(0.55 0.19 258);
+  --accent-strong: oklch(0.5 0.19 258);
   --accent-ink: #fff;
   --accent-soft: oklch(0.95 0.03 258);
   --side-bg: oklch(0.2 0.012 260);
@@ -48,6 +51,7 @@
   --warn-soft: oklch(0.95 0.05 80);
   --err: oklch(0.53 0.19 25);
   --err-soft: oklch(0.95 0.03 25);
+  --err-ink: #fff;
   --term-bg: oklch(0.18 0.01 260);
   --shadow: 0 1px 2px oklch(0 0 0 / .04), 0 4px 16px oklch(0 0 0 / .04);
   --radius: 12px;
@@ -64,8 +68,9 @@
   --border: oklch(0.285 0.01 260);
   --text: oklch(0.95 0.005 260);
   --text-2: oklch(0.73 0.01 260);
-  --text-3: oklch(0.58 0.01 260);
+  --text-3: oklch(0.63 0.01 260);
   --accent: oklch(0.7 0.15 258);
+  --accent-strong: var(--accent);
   --accent-ink: oklch(0.16 0.02 258);
   --accent-soft: oklch(0.3 0.06 258);
   --side-bg: oklch(0.14 0.008 260);
@@ -77,6 +82,7 @@
   --warn-soft: oklch(0.32 0.06 80);
   --err: oklch(0.72 0.17 25);
   --err-soft: oklch(0.32 0.07 25);
+  --err-ink: oklch(0.16 0.02 258);
   --term-bg: oklch(0.12 0.006 260);
   --shadow: none;
 }
@@ -123,7 +129,13 @@ body {
 
 @layer base {
   a {
-    color: var(--accent);
+    color: var(--accent-strong);
+  }
+
+  /* Focus clavier visible partout ; les champs gardent leur bordure et leur halo. */
+  :where(a, button, summary, [role="button"], [role="tab"], [role="menuitem"], [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 }
 
@@ -217,7 +229,7 @@ body {
 .rmm-btn--danger {
   border: none;
   background: var(--err);
-  color: #fff;
+  color: var(--err-ink);
 }
 
 .rmm-btn--danger:hover {

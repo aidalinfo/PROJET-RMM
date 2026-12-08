@@ -123,7 +123,7 @@ async function submit() {
   <div class="flex flex-col gap-6 max-w-form">
     <BackButton to="/agent-updates" />
     <div class="flex items-start gap-3.5">
-      <span class="size-10 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent)"><RmmIcon name="update" :size="22" /></span>
+      <span class="size-10 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent-strong)"><RmmIcon name="update" :size="22" /></span>
       <div class="flex flex-col gap-1.5">
         <h1 class="rmm-h1">{{ $t('agentUpdates.new') }}</h1>
         <p class="m-0 text-(--text-2)">{{ $t('agentUpdates.form.subtitle') }}</p>

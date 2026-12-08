@@ -367,11 +367,11 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
       <div class="rmm-card p-5 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
         <div class="flex flex-col gap-1">
           <span class="text-small text-(--text-2)">{{ $t('aiActions.detail.client') }}</span>
-          <span class="flex items-center gap-1.5 font-semibold min-w-0" data-test="client"><RmmIcon name="hub" :size="18" class="text-(--accent)" /><span class="truncate">{{ $t('aiActions.detail.clientAgent', { name: labels.client(action.client_id) }) }}</span></span>
+          <span class="flex items-center gap-1.5 font-semibold min-w-0" data-test="client"><RmmIcon name="hub" :size="18" class="text-(--accent-strong)" /><span class="truncate">{{ $t('aiActions.detail.clientAgent', { name: labels.client(action.client_id) }) }}</span></span>
         </div>
         <div class="flex flex-col gap-1">
           <span class="text-small text-(--text-2)">{{ $t('aiActions.detail.requester') }}</span>
-          <span class="flex items-center gap-1.5 font-semibold" data-test="requester"><RmmIcon name="person" :size="18" class="text-(--accent)" />{{ requesterName }}</span>
+          <span class="flex items-center gap-1.5 font-semibold" data-test="requester"><RmmIcon name="person" :size="18" class="text-(--accent-strong)" />{{ requesterName }}</span>
         </div>
         <div v-if="action.shell" class="flex flex-col gap-1">
           <span class="text-small text-(--text-2)">{{ $t('aiActions.detail.shell') }}</span>
@@ -396,7 +396,7 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
         :class="action.context === 'system' ? 'border-(--err) bg-(--err-soft)' : 'border-(--accent) bg-(--accent-soft)'"
         data-test="context"
       >
-        <RmmIcon :name="action.context === 'system' ? 'shield' : 'person'" :size="28" :class="action.context === 'system' ? 'text-(--err)' : 'text-(--accent)'" />
+        <RmmIcon :name="action.context === 'system' ? 'shield' : 'person'" :size="28" :class="action.context === 'system' ? 'text-(--err)' : 'text-(--accent-strong)'" />
         <div class="flex flex-col gap-0.5">
           <span class="text-small uppercase tracking-[0.06em] text-(--text-2)">{{ $t('aiActions.detail.context') }}</span>
           <span class="rmm-h2" data-test="context-value">{{ $t(`executions.context.${action.context}`) }}</span>
@@ -557,7 +557,7 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
         <input v-model="stepUpCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" autofocus :placeholder="$t('auth.twoFactor.codePlaceholder')" class="rmm-input font-mono" data-test="step-up-code">
       </label>
       <FormError :message="stepUpError" />
-      <button type="button" class="self-start bg-transparent border-0 p-0 text-ui text-(--accent) cursor-pointer hover:underline" data-test="step-up-reconnect" @click="reconnect">{{ $t('aiActions.detail.stepUp.reconnect') }}</button>
+      <button type="button" class="self-start bg-transparent border-0 p-0 text-ui text-(--accent-strong) cursor-pointer hover:underline" data-test="step-up-reconnect" @click="reconnect">{{ $t('aiActions.detail.stepUp.reconnect') }}</button>
     </RmmModal>
   </div>
 </template>

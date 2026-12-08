@@ -196,7 +196,7 @@ function durationOf(r: Recording): string | null {
             <td class="px-3 py-3 whitespace-nowrap">{{ $t(`executions.shell.${r.shell}`) }} · {{ $t(`executions.context.${r.context}`) }}</td>
             <td class="px-3 py-3 whitespace-nowrap font-mono">
               <span v-if="durationOf(r) !== null">{{ durationOf(r) }}</span>
-              <span v-else class="rmm-pill bg-(--accent-soft) text-(--accent)">{{ $t('terminalRecordings.ongoing') }}</span>
+              <span v-else class="rmm-pill bg-(--accent-soft) text-(--accent-strong)">{{ $t('terminalRecordings.ongoing') }}</span>
             </td>
             <td class="px-5 py-3 whitespace-nowrap">
               {{ $t('terminalRecordings.size', { shown: formatBytes(r.bytes_out, locale), typed: formatBytes(r.bytes_in, locale) }) }}

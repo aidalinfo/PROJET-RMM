@@ -13,7 +13,7 @@ const tone = computed(() => {
     case 'succeeded_reboot_required':
       return { cls: 'bg-(--ok-soft) text-(--ok)', icon: 'restart-alt' }
     case 'running':
-      return { cls: 'bg-(--accent-soft) text-(--accent)', icon: 'progress-activity' }
+      return { cls: 'bg-(--accent-soft) text-(--accent-strong)', icon: 'progress-activity' }
     case 'pending':
       return { cls: 'bg-(--surface-2) text-(--text-2)', icon: 'schedule' }
     case 'offline':

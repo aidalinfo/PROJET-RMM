@@ -16,7 +16,7 @@ const tone = computed(() => {
     case 'completed':
       return props.exitCode === 0 ? { cls: 'bg-(--ok-soft) text-(--ok)', icon: 'check-circle' } : { cls: 'bg-(--err-soft) text-(--err)', icon: 'error' }
     case 'running':
-      return { cls: 'bg-(--accent-soft) text-(--accent)', icon: 'progress-activity' }
+      return { cls: 'bg-(--accent-soft) text-(--accent-strong)', icon: 'progress-activity' }
     case 'pending':
       return { cls: 'bg-(--surface-2) text-(--text-2)', icon: 'schedule' }
     case 'queued':

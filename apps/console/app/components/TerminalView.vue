@@ -358,7 +358,7 @@ defineExpose({ open, join, terminate })
             :data-context="c"
             @click="context = c"
           >
-            <RmmIcon :name="contextIcon[c]" :size="20" :class="context === c ? 'text-(--accent)' : 'text-(--text-2)'" />
+            <RmmIcon :name="contextIcon[c]" :size="20" :class="context === c ? 'text-(--accent-strong)' : 'text-(--text-2)'" />
             <span class="flex flex-col gap-0.5">
               <span class="font-semibold text-ui">{{ t(`executions.context.${c}`) }}</span>
               <span class="text-small text-(--text-2)">{{ t(`executions.context.${c}Help`) }}</span>

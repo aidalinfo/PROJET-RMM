@@ -116,7 +116,7 @@ useHead({ titleTemplate: (title) => (title ? `${title} · ${t('app.name')}` : t(
       <SidebarGroups />
       <div class="mt-auto px-2 font-mono text-caption text-(--side-text-2)" data-test="app-version">{{ $t('app.version', { version }) }}</div>
       <div class="-mt-4 flex items-center gap-2.5 pt-3 pb-1 px-2 border-t border-(--side-border)">
-        <div class="size-[34px] flex-none rounded-full bg-(--accent-soft) text-(--accent) grid place-items-center font-semibold text-ui">{{ initials(user?.name) }}</div>
+        <div class="size-[34px] flex-none rounded-full bg-(--accent-soft) text-(--accent-strong) grid place-items-center font-semibold text-ui">{{ initials(user?.name) }}</div>
         <NuxtLink to="/settings/profile" class="flex-1 min-w-0 flex flex-col leading-[1.25] text-(--side-text) no-underline hover:no-underline" :title="$t('nav.profile')">
           <span class="font-semibold text-ui truncate">{{ user?.name }}</span>
           <span class="text-small text-(--side-text-2) truncate">{{ role ? $t(`roles.${role}`) : user?.email }}</span>

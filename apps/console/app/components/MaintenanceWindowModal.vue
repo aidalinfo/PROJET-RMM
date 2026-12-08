@@ -130,7 +130,7 @@ async function save() {
       <span class="text-small text-(--text-2)">{{ $t('maintenance.fields.timezoneHelp') }}</span>
     </label>
     <div v-if="valid" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--accent-soft) text-ui" role="note" data-test="window-summary">
-      <RmmIcon name="schedule" :size="18" class="text-(--accent)" />
+      <RmmIcon name="schedule" :size="18" class="text-(--accent-strong)" />
       <span>{{ $t(end.nextDay ? 'maintenance.summaryNextDay' : 'maintenance.summary', { start: startTime, end: end.time, zone: timezone }) }}</span>
     </div>
     <FormError :message="errorText" />

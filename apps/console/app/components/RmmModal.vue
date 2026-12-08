@@ -35,7 +35,7 @@ const contentClass = computed(() => `${WIDTHS[props.width]} rounded-(--radius) b
     <template #content>
       <div class="flex flex-col max-h-[calc(100vh-48px)]">
         <div class="flex items-start gap-3.5 px-6 pt-[22px] pb-1">
-          <span v-if="icon" class="size-10 shrink-0 grid place-items-center rounded-(--radius-sm)" :class="danger ? 'bg-(--err-soft) text-(--err)' : 'bg-(--accent-soft) text-(--accent)'">
+          <span v-if="icon" class="size-10 shrink-0 grid place-items-center rounded-(--radius-sm)" :class="danger ? 'bg-(--err-soft) text-(--err)' : 'bg-(--accent-soft) text-(--accent-strong)'">
             <RmmIcon :name="icon" :size="22" />
           </span>
           <div class="flex-1 min-w-0 flex flex-col gap-1">

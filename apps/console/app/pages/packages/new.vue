@@ -96,7 +96,7 @@ async function create() {
   <div class="flex flex-col gap-6 w-full max-w-form mx-auto">
     <BackButton to="/packages" />
     <div class="flex flex-col items-center gap-2 text-center">
-      <span class="size-11 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent)"><RmmIcon name="deployed-code" :size="24" /></span>
+      <span class="size-11 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent-strong)"><RmmIcon name="deployed-code" :size="24" /></span>
       <h1 class="rmm-h1">{{ $t('packages.new') }}</h1>
       <p class="m-0 text-(--text-2)">{{ $t('packages.newSubtitle') }}</p>
     </div>

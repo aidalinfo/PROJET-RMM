@@ -25,7 +25,7 @@ const tone = computed(() => {
   const cls = {
     ok: 'bg-(--ok-soft) text-(--ok)',
     err: 'bg-(--err-soft) text-(--err)',
-    active: 'bg-(--accent-soft) text-(--accent)',
+    active: 'bg-(--accent-soft) text-(--accent-strong)',
     neutral: 'bg-(--surface-2) text-(--text-2)',
   }[targetTone(props.status)]
   return { cls, icon: ICONS[props.status] }

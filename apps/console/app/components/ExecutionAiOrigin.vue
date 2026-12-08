@@ -28,7 +28,7 @@ const person = computed(() => labels.person(request.value?.decided_by ?? props.a
 
 <template>
   <div role="note" class="flex items-center gap-2.5 flex-wrap px-3.5 py-3 rounded-(--radius-sm) bg-(--accent-soft) text-ui" data-test="ai-origin">
-    <RmmIcon name="hub" :size="18" class="text-(--accent)" />
+    <RmmIcon name="hub" :size="18" class="text-(--accent-strong)" />
     <span class="flex-1 min-w-[200px]" data-test="ai-origin-text">{{ $t('executions.detail.aiOrigin', { client, person }) }}</span>
     <NuxtLink :to="`/ai-actions/${requestId}`" data-test="ai-origin-link">{{ $t('executions.detail.aiOriginLink') }}</NuxtLink>
   </div>

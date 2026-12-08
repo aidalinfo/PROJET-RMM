@@ -34,7 +34,7 @@ function set<K extends keyof VersionDraft>(key: K, value: VersionDraft[K]) {
           :data-kind="k"
           @click="set('kind', k)"
         >
-          <RmmIcon :name="kindIcon[k]" :size="20" :class="draft.kind === k ? 'text-(--accent)' : 'text-(--text-2)'" />
+          <RmmIcon :name="kindIcon[k]" :size="20" :class="draft.kind === k ? 'text-(--accent-strong)' : 'text-(--text-2)'" />
           <span class="flex flex-col gap-0.5">
             <span class="font-semibold text-ui">{{ $t(`packages.kinds.${k}`) }}</span>
             <span class="text-small text-(--text-2)">{{ $t(`packages.kindHelp.${k}`) }}</span>

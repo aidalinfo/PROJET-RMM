@@ -15,7 +15,7 @@ const cls = computed(() => {
     case 'warning':
       return 'bg-(--warn-soft) text-(--warn)'
     case 'information':
-      return 'bg-(--accent-soft) text-(--accent)'
+      return 'bg-(--accent-soft) text-(--accent-strong)'
     default:
       return 'bg-(--surface-2) text-(--text-2)'
   }

@@ -102,8 +102,8 @@ const icon = (slug: UserDocSlug) => USER_DOC_META[slug].icon
             :data-test="`help-page-${page.slug}`"
           >
             <span class="flex items-center justify-between">
-              <RmmIcon :name="icon(page.slug)" :size="24" class="text-(--accent)" />
-              <span class="text-caption font-semibold tracking-[.06em] uppercase text-(--accent)">{{ $t('help.step', { n: 1 }) }}</span>
+              <RmmIcon :name="icon(page.slug)" :size="24" class="text-(--accent-strong)" />
+              <span class="text-caption font-semibold tracking-[.06em] uppercase text-(--accent-strong)">{{ $t('help.step', { n: 1 }) }}</span>
             </span>
             <span class="flex flex-col gap-1">
               <span class="font-semibold text-lead">{{ page.title }}</span>

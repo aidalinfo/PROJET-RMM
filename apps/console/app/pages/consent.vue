@@ -94,7 +94,7 @@ async function decide(accept: boolean) {
     <div class="flex flex-col gap-2">
       <span class="rmm-label">{{ $t('mcp.consent.can') }}</span>
       <span v-for="k in abilities" :key="k" class="flex items-start gap-2 text-ui text-(--text-2)" :data-test="`consent-ability-${k}`">
-        <RmmIcon name="check-circle" :size="17" class="text-(--accent) mt-px" />{{ $t(`mcp.consent.abilities.${k}`) }}
+        <RmmIcon name="check-circle" :size="17" class="text-(--accent-strong) mt-px" />{{ $t(`mcp.consent.abilities.${k}`) }}
       </span>
     </div>
 

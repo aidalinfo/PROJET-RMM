@@ -133,7 +133,7 @@ const headline = computed(() => {
 <template>
   <section class="flex flex-col gap-3" :aria-label="t('executions.live.title')">
     <div class="flex items-center gap-3 flex-wrap">
-      <span class="size-10 grid place-items-center rounded-(--radius-sm)" :class="summary.active > 0 || phase === 'connecting' ? 'bg-(--accent-soft) text-(--accent)' : 'bg-(--ok-soft) text-(--ok)'">
+      <span class="size-10 grid place-items-center rounded-(--radius-sm)" :class="summary.active > 0 || phase === 'connecting' ? 'bg-(--accent-soft) text-(--accent-strong)' : 'bg-(--ok-soft) text-(--ok)'">
         <RmmIcon :name="summary.active > 0 || phase === 'connecting' ? 'progress-activity' : 'task-alt'" :size="22" :class="summary.active > 0 ? 'animate-spin' : ''" />
       </span>
       <div class="flex-1 min-w-0 flex flex-col">

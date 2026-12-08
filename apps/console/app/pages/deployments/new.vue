@@ -201,7 +201,7 @@ async function submit() {
   <div class="flex flex-col gap-6 max-w-form">
     <BackButton to="/deployments" />
     <div class="flex items-start gap-3.5">
-      <span class="size-10 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent)"><RmmIcon name="play-arrow" :size="22" /></span>
+      <span class="size-10 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent-strong)"><RmmIcon name="play-arrow" :size="22" /></span>
       <div class="flex flex-col gap-1.5">
         <h1 class="rmm-h1">{{ $t('deployments.new') }}</h1>
         <p class="m-0 text-(--text-2)">{{ $t('deployments.form.subtitle') }}</p>
@@ -239,7 +239,7 @@ async function submit() {
         </div>
       </template>
       <div v-else class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--accent-soft) text-ui" role="note" data-test="updates-note">
-        <RmmIcon name="info" :size="18" class="text-(--accent)" />
+        <RmmIcon name="info" :size="18" class="text-(--accent-strong)" />
         <span>{{ $t('deployments.form.updatesNote') }}</span>
       </div>
 

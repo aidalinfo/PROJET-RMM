@@ -274,12 +274,12 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
         type="button"
         :aria-pressed="filters.help"
         class="flex items-center gap-2 h-[38px] px-3 rounded-(--radius-sm) border font-medium cursor-pointer whitespace-nowrap"
-        :class="filters.help ? 'border-(--accent) bg-(--accent-soft) text-(--accent)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
+        :class="filters.help ? 'border-(--accent) bg-(--accent-soft) text-(--accent-strong)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
         data-test="filter-help"
         @click="update({ help: !filters.help })"
       >
         <RmmIcon name="help" :size="18" />{{ $t('devices.help.filter') }}
-        <span v-if="helpCount !== null" class="font-mono text-small" :class="helpCount > 0 ? 'text-(--accent)' : 'text-(--text-3)'" data-test="help-count">{{ helpCount }}</span>
+        <span v-if="helpCount !== null" class="font-mono text-small" :class="helpCount > 0 ? 'text-(--accent-strong)' : 'text-(--text-3)'" data-test="help-count">{{ helpCount }}</span>
       </button>
       <div class="flex-1" />
       <label class="flex items-center gap-2 w-[240px] h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">

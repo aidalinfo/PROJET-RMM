@@ -86,7 +86,7 @@ const cols = 'grid-cols-[minmax(200px,1.2fr)_minmax(200px,2fr)_140px_120px_24px]
           data-test="package-row"
         >
           <span class="flex items-center gap-2.5 min-w-0">
-            <span class="size-8 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent)"><RmmIcon name="deployed-code" :size="18" /></span>
+            <span class="size-8 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent-strong)"><RmmIcon name="deployed-code" :size="18" /></span>
             <span class="font-medium truncate">{{ p.name }}</span>
           </span>
           <span class="text-ui text-(--text-2) truncate">{{ p.description }}</span>

@@ -173,7 +173,7 @@ async function submit() {
           :data-context="c"
           @click="context = c"
         >
-          <RmmIcon :name="contextIcon[c]" :size="20" :class="context === c ? 'text-(--accent)' : 'text-(--text-2)'" />
+          <RmmIcon :name="contextIcon[c]" :size="20" :class="context === c ? 'text-(--accent-strong)' : 'text-(--text-2)'" />
           <span class="flex flex-col gap-0.5">
             <span class="font-semibold text-ui">{{ t(`executions.context.${c}`) }}</span>
             <span class="text-small text-(--text-2)">{{ t(`executions.context.${c}Help`) }}</span>
@@ -191,7 +191,7 @@ async function submit() {
           :key="p.key"
           type="button"
           class="rmm-btn h-8! text-ui"
-          :class="cron.trim() === p.cron ? 'border-(--accent)! text-(--accent)' : ''"
+          :class="cron.trim() === p.cron ? 'border-(--accent)! text-(--accent-strong)' : ''"
           :data-preset="p.key"
           @click="cron = p.cron"
         >

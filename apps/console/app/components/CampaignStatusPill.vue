@@ -8,7 +8,7 @@ const props = defineProps<{ status: CampaignStatus }>()
 const tone = computed(() => {
   switch (props.status) {
     case 'running':
-      return { cls: 'bg-(--accent-soft) text-(--accent)', icon: 'progress-activity' }
+      return { cls: 'bg-(--accent-soft) text-(--accent-strong)', icon: 'progress-activity' }
     case 'stopped':
       return { cls: 'bg-(--err-soft) text-(--err)', icon: 'pan-tool' }
     case 'completed':

@@ -148,11 +148,11 @@ const sections = computed(() => [
             :class="i > 0 ? 'border-t border-(--border)' : ''"
             data-test="ai-action-row"
           >
-            <span class="size-8 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent)"><RmmIcon :name="a.kind === 'execution' ? 'terminal' : 'desktop-windows'" :size="18" /></span>
+            <span class="size-8 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent-strong)"><RmmIcon :name="a.kind === 'execution' ? 'terminal' : 'desktop-windows'" :size="18" /></span>
             <span class="flex-1 min-w-0 flex flex-col gap-0.5">
               <span class="flex items-center gap-2 flex-wrap font-medium">
                 {{ $t(`aiActions.kind.${a.kind}`) }}
-                <span v-if="a.mine" class="rmm-pill bg-(--accent-soft) text-(--accent)" data-test="mine">{{ $t('aiActions.mine') }}</span>
+                <span v-if="a.mine" class="rmm-pill bg-(--accent-soft) text-(--accent-strong)" data-test="mine">{{ $t('aiActions.mine') }}</span>
               </span>
               <span class="text-ui text-(--text-2) truncate">{{ $t('aiActions.detail.clientAgent', { name: labels.client(a.client_id) }) }} · {{ labels.person(a.requested_by) }}</span>
               <span class="text-small text-(--text-3)">{{ $t('aiActions.summary', { machines: a.machines.length, when: formatRelative(a.created_at, locale) }) }}</span>

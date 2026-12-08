@@ -40,7 +40,7 @@ const { t } = useI18n()
           <span class="flex-1">{{ t(`nav.${item.key}`) }}</span>
           <span
             v-if="item.badge && item.badge.count > 0"
-            class="min-w-5 h-5 px-1.5 grid place-items-center rounded-full bg-(--accent) text-white text-caption font-semibold"
+            class="min-w-5 h-5 px-1.5 grid place-items-center rounded-full bg-(--accent) text-(--accent-ink) text-caption font-semibold"
             :title="item.badge.label"
             :aria-label="item.badge.label"
             :data-test="`nav-${item.key}-badge`"

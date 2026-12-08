@@ -199,7 +199,7 @@ async function retire() {
     <div v-else-if="!pkg" class="rmm-card px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
     <template v-else>
       <div class="flex items-start gap-4 flex-wrap">
-        <span class="size-12 shrink-0 grid place-items-center rounded-(--radius) bg-(--accent-soft) text-(--accent)"><RmmIcon name="deployed-code" :size="26" /></span>
+        <span class="size-12 shrink-0 grid place-items-center rounded-(--radius) bg-(--accent-soft) text-(--accent-strong)"><RmmIcon name="deployed-code" :size="26" /></span>
         <div class="flex-1 min-w-[240px] flex flex-col gap-1.5">
           <h1 class="rmm-h1" data-test="package-name">{{ pkg.name }}</h1>
           <p v-if="pkg.description" class="m-0 text-(--text-2)">{{ pkg.description }}</p>

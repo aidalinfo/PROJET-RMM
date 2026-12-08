@@ -155,7 +155,7 @@ const cols = 'grid-cols-[28px_minmax(260px,2fr)_120px_minmax(120px,1fr)_90px_min
       </div>
 
       <div v-if="refreshing" class="flex items-center gap-3 px-4 py-3.5 rounded-(--radius) bg-(--accent-soft) text-ui" role="status" aria-live="polite" data-test="refreshing">
-        <RmmIcon name="progress-activity" :size="20" class="text-(--accent) animate-spin" />
+        <RmmIcon name="progress-activity" :size="20" class="text-(--accent-strong) animate-spin" />
         <span class="flex-1">{{ $t('updates.refreshing') }}</span>
         <span class="font-mono text-(--text-2)" data-test="elapsed">{{ elapsedText }}</span>
       </div>
