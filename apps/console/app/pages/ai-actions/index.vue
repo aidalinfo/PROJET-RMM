@@ -130,10 +130,7 @@ const sections = computed(() => [
     </div>
 
     <div v-if="forbidden" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="forbidden">{{ $t('aiActions.forbidden') }}</div>
-    <div v-else-if="state === 'error'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="load-error">
-      {{ $t('aiActions.loadError') }} <span class="text-(--text-3)">{{ errorText }}</span>
-      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-else-if="state === 'error'" card :title="$t('aiActions.loadError')" :detail="errorText" data-test="load-error" @retry="load" />
     <div v-else-if="state === 'pending'" class="rmm-card px-5 py-16 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
     <template v-else>
       <section v-for="section in sections" :key="section.key" class="flex flex-col gap-2.5" :data-test="`section-${section.key}`">

@@ -292,7 +292,7 @@ const subtitle = computed(() => {
 
 <template>
   <div class="flex flex-col gap-6">
-    <div class="flex items-end justify-between gap-6 flex-wrap">
+    <div class="rmm-page-head" data-test="page-head">
       <div class="flex flex-col gap-1.5">
         <h1 class="rmm-h1">{{ $t('server.title') }}</h1>
         <p class="m-0 text-(--text-2)" data-test="server-subtitle">{{ subtitle || $t('server.subtitle') }}</p>
@@ -306,10 +306,7 @@ const subtitle = computed(() => {
     </div>
 
     <div v-if="!isInstanceAdmin" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="forbidden">{{ $t('server.forbidden') }}</div>
-    <div v-else-if="state === 'error'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="load-error">
-      {{ $t('server.loadError') }} <span class="text-(--text-3)">{{ errorText }}</span>
-      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-else-if="state === 'error'" card :title="$t('server.loadError')" :detail="errorText" data-test="load-error" @retry="load" />
     <div v-else-if="!status" class="rmm-card px-5 py-16 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
     <template v-else>
       <p v-if="consoleError" class="m-0 text-ui text-(--warn)" data-test="console-error">{{ $t('server.consoleError') }}</p>

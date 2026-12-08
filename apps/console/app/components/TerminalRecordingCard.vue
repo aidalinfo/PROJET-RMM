@@ -59,10 +59,7 @@ async function change(value: boolean) {
 
 <template>
   <SettingsCard :title="$t('terminalRecording.policy.title')" :description="$t('terminalRecording.policy.description')">
-    <div v-if="state === 'error'" class="py-6 text-center text-(--text-2)" data-test="terminal-recording-error">
-      {{ $t('terminalRecording.policy.loadError') }}
-      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-if="state === 'error'" compact :title="$t('terminalRecording.policy.loadError')" data-test="terminal-recording-error" @retry="load" />
     <div v-else-if="state === 'pending'" class="py-6 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
     <template v-else>
       <SettingsRow

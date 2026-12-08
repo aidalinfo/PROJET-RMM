@@ -103,10 +103,7 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_110px_minmax(110px,0.8fr)_minmax(11
     <BackButton to="/agent-updates" />
 
     <div v-if="state === 'notFound'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="not-found">{{ $t('agentUpdates.detail.notFound') }}</div>
-    <div v-else-if="state === 'error'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="load-error">
-      {{ $t('agentUpdates.loadError') }} <span class="text-(--text-3)">{{ errorText }}</span>
-      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-else-if="state === 'error'" card :title="$t('agentUpdates.loadError')" :detail="errorText" data-test="load-error" @retry="load" />
     <div v-else-if="!campaign" class="rmm-card px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
     <template v-else>
       <div class="flex items-start gap-4 flex-wrap">

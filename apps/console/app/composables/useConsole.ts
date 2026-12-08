@@ -48,20 +48,3 @@ export function useConsole() {
 
   return { session, user, isInstanceAdmin, organizations, activeOrganization, activeOrganizationId, role, refreshRole, allowed, switchOrganization, signOut }
 }
-
-/** Initiales d'un nom (avatars de la maquette). */
-export function initials(name: string | null | undefined): string {
-  return (name ?? '?')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? '')
-    .join('')
-}
-
-/** Couleur d'avatar stable dérivée du texte (teinte oklch, comme la maquette). */
-export function avatarStyle(seed: string): Record<string, string> {
-  let h = 0
-  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) % 360
-  return { background: `oklch(0.9 0.05 ${h})`, color: `oklch(0.38 0.1 ${h})` }
-}

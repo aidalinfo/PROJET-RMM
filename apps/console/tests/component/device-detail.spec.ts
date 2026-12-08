@@ -108,6 +108,8 @@ describe('Détail d’un appareil', () => {
     expect(remote.attributes('aria-disabled')).toBe('true')
     expect(remote.attributes('title')).toBe('Votre rôle ne permet pas de prendre la main sur cet appareil.')
     expect(remote.text()).toBe('Prendre la main')
+    // Motif lisible sans survol, sous le bouton (#125).
+    expect(w.get('[data-test="remote-reason"]').text()).toBe('Indisponible pour votre rôle')
   })
 
   it('onglets Terminal, Scripts et Événements actifs avec leur capacité ; Événements réservé à Windows', async () => {
@@ -147,6 +149,7 @@ describe('Détail d’un appareil', () => {
     expect(remote.attributes('href')).toBe(`/devices/${M.id}/desktop`)
     expect(remote.attributes('aria-disabled')).toBeUndefined()
     expect(remote.text()).toBe('Prendre la main')
+    expect(w.find('[data-test="remote-reason"]').exists()).toBe(false)
 
     // Linux (session X11, ou Wayland GNOME / KDE Plasma ; un autre bureau Wayland est refusé par l'agent) : onglet et raccourci.
     const linux = api()
@@ -205,6 +208,8 @@ describe('Détail d’un appareil', () => {
     const remote = w.get('[data-test="remote-control"]')
     expect(remote.element.tagName).toBe('SPAN')
     expect(remote.attributes('title')).toBe(reason)
+    // Cas de la recette du 8/12 (#125, capture 11) : le motif se lit sous le bouton, et ce n'est pas Linux.
+    expect(w.get('[data-test="remote-reason"]').text()).toBe('Indisponible : agent à mettre à jour')
 
     const tab = await mount(DesktopTab, { route: `/devices/${M.id}/desktop`, global: { provide: { [DEVICE_CONTEXT as symbol]: { machine: ref(old), reload: async () => {} } } } })
     await waitFor(() => tab.find('[data-test="desktop-agent-lacks"]').exists())

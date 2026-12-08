@@ -147,10 +147,7 @@ const agentRows = computed<Row[]>(() => {
         <div class="h-4 w-32 rounded bg-(--surface-2)" /><div class="h-3 w-full rounded bg-(--surface-2)" /><div class="h-3 w-2/3 rounded bg-(--surface-2)" />
       </div>
       <div v-else-if="state === 'missing'" class="rmm-card px-6 py-12 text-center text-(--text-2)" data-test="inventory-missing">{{ $t('devices.general.noInventory') }}</div>
-      <div v-else-if="state === 'error'" class="rmm-card px-6 py-12 text-center text-(--text-2)" data-test="inventory-error">
-        {{ $t('devices.general.inventoryError') }} <span class="text-(--text-3)">{{ errorText }}</span>
-        <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-      </div>
+      <ErrorState v-else-if="state === 'error'" card :title="$t('devices.general.inventoryError')" :detail="errorText" data-test="inventory-error" @retry="load" />
       <template v-else-if="inventory">
         <section v-if="android" class="rmm-card p-6 flex flex-col gap-5" data-test="mobile">
           <h2 class="rmm-h2">{{ $t('devices.mobile.title') }}</h2>

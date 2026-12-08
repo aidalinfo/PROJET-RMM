@@ -166,10 +166,7 @@ function durationOf(r: Recording): string | null {
     </div>
 
     <div v-if="!allowed" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="forbidden">{{ $t('parc.forbidden') }}</div>
-    <div v-else-if="state === 'error'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="load-error">
-      {{ $t('terminalRecordings.loadError') }} <span class="text-(--text-3)">{{ errorText }}</span>
-      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-else-if="state === 'error'" card :title="$t('terminalRecordings.loadError')" :detail="errorText" data-test="load-error" @retry="load" />
     <div v-else-if="state === 'pending' && items.length === 0" class="rmm-card px-5 py-16 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
     <div v-else-if="items.length === 0" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ $t('terminalRecordings.empty') }}</div>
     <div v-else class="rmm-card overflow-x-auto" :class="state === 'pending' ? 'opacity-60' : ''">

@@ -60,7 +60,8 @@ const TEXT: [string, string[]][] = [
   ['--accent-strong', ['--bg', '--surface', '--surface-2', '--accent-soft']],
   ['--accent-ink', ['--accent']],
   ['--err-ink', ['--err']],
-  ['--err', ['--surface', '--err-soft']],
+  // `--bg` : message d'erreur sous un champ de la connexion (`rmm-field-error`, #125).
+  ['--err', ['--bg', '--surface', '--err-soft']],
   ['--ok', ['--surface', '--ok-soft']],
   ['--warn', ['--surface', '--warn-soft']],
 ]
@@ -80,6 +81,24 @@ describe('jetons de thème', () => {
       })
     }
   }
+
+  // Avatars d'initiales colorés de la page Utilisateurs (#125) : chaque teinte, dans les deux thèmes, garde
+  // ses initiales lisibles, et le fond sombre reste sombre (version sombre, comme la barre latérale).
+  for (const [name, theme] of Object.entries(themes)) {
+    it(`${name} : initiales des avatars colorés à 4,5:1 au moins, quelle que soit la teinte`, () => {
+      for (let hue = 0; hue < 360; hue += 5) {
+        const bg = luminance(theme, `oklch(${theme['--avatar-bg-lc']} ${hue})`)
+        const ink = luminance(theme, `oklch(${theme['--avatar-ink-lc']} ${hue})`)
+        expect((Math.max(bg, ink) + 0.05) / (Math.min(bg, ink) + 0.05), `teinte ${hue}`).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+  }
+
+  it('les avatars colorés prennent une version sombre sous .dark', () => {
+    expect(block('.dark')['--avatar-bg-lc']).toBeDefined()
+    expect(luminance(themes.sombre!, `oklch(${themes.sombre!['--avatar-bg-lc']} 120)`)).toBeLessThan(0.1)
+    expect(css).toMatch(/\.rmm-avatar \{\s*background: oklch\(var\(--avatar-bg-lc\) var\(--avatar-hue, 258\)\);\s*color: oklch\(var\(--avatar-ink-lc\) var\(--avatar-hue, 258\)\);/)
+  })
 
   it('le bouton danger prend son texte dans --err-ink', () => {
     expect(css).toMatch(/\.rmm-btn--danger \{[^}]*color: var\(--err-ink\);/)

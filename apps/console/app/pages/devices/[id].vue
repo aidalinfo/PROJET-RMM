@@ -103,6 +103,18 @@ const remoteBlocker = computed<string | null>(() => {
   return null
 })
 
+// Motif court affiché sous le bouton désactivé (#125) : la raison se lit sans survoler l'infobulle.
+const REMOTE_REASON_SHORT: Record<string, string> = {
+  'desktop.forbidden': 'forbidden',
+  'desktop.unsupportedOs': 'unsupportedOs',
+  'desktop.agentLacksDesktop': 'agentLacksDesktop',
+  'desktop.errors.offline': 'offline',
+}
+const remoteReasonShort = computed(() => {
+  const key = remoteBlocker.value ? REMOTE_REASON_SHORT[remoteBlocker.value] : undefined
+  return key ? `devices.detail.remoteUnavailable.${key}` : null
+})
+
 // Demande d'aide de l'utilisateur (lot 13) : bandeau masqué sur l'onglet Bureau, où la prise en main la
 // clôt ; la fiche est relue en le quittant.
 const onDesktopTab = computed(() => route.path.startsWith(`/devices/${id.value}/desktop`))
@@ -221,10 +233,7 @@ async function remove() {
     <BackButton to="/devices" />
 
     <div v-if="state === 'notFound'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="not-found">{{ $t('devices.detail.notFound') }}</div>
-    <div v-else-if="state === 'error'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="load-error">
-      {{ $t('devices.detail.loadError') }} <span class="text-(--text-3)">{{ errorText }}</span>
-      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-else-if="state === 'error'" card :title="$t('devices.detail.loadError')" :detail="errorText" data-test="load-error" @retry="load" />
     <div v-else-if="!machine" class="flex items-center gap-5" data-test="skeleton">
       <div class="size-16 rounded-(--radius) bg-(--surface-2)" />
       <div class="flex flex-col gap-2"><div class="h-6 w-56 rounded bg-(--surface-2)" /><div class="h-3 w-80 rounded bg-(--surface-2)" /></div>
@@ -241,7 +250,7 @@ async function remove() {
             <span class="font-mono">{{ $t('devices.detail.agentVersion', { version: machine.agent_version }) }}</span>
           </div>
         </div>
-        <div class="flex gap-2.5 flex-wrap">
+        <div class="flex items-start gap-2.5 flex-wrap">
           <NuxtLink
             v-if="remoteBlocker === null"
             :to="`/devices/${id}/desktop`"
@@ -250,16 +259,18 @@ async function remove() {
           >
             <RmmIcon name="screen-share" :size="18" />{{ $t('devices.detail.remote') }}
           </NuxtLink>
-          <span
-            v-else
-            class="rmm-btn rmm-btn--primary opacity-45 cursor-not-allowed hover:filter-none"
-            :title="$t(remoteBlocker)"
-            :aria-label="`${$t('devices.detail.remote')} — ${$t(remoteBlocker)}`"
-            aria-disabled="true"
-            :data-reason="remoteBlocker"
-            data-test="remote-control"
-          >
-            <RmmIcon name="screen-share" :size="18" />{{ $t('devices.detail.remote') }}
+          <span v-else class="flex flex-col items-center gap-1">
+            <span
+              class="rmm-btn rmm-btn--primary opacity-45 cursor-not-allowed hover:filter-none"
+              :title="$t(remoteBlocker)"
+              :aria-label="`${$t('devices.detail.remote')} — ${$t(remoteBlocker)}`"
+              aria-disabled="true"
+              :data-reason="remoteBlocker"
+              data-test="remote-control"
+            >
+              <RmmIcon name="screen-share" :size="18" />{{ $t('devices.detail.remote') }}
+            </span>
+            <span v-if="remoteReasonShort" class="text-small text-(--text-3)" aria-hidden="true" data-test="remote-reason">{{ $t(remoteReasonShort) }}</span>
           </span>
           <UDropdownMenu :items="menuItems" :content="{ align: 'end' }">
             <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer hover:bg-(--surface-2)" :title="$t('devices.detail.more')" data-test="more-actions">

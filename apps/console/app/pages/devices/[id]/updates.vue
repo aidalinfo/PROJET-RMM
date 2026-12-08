@@ -172,10 +172,7 @@ const cols = 'grid-cols-[28px_minmax(260px,2fr)_120px_minmax(120px,1fr)_90px_min
             <span class="rmm-list__keep"><RmmCheckbox v-if="canInstall && updates.length" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" :label="$t('updates.selectAll')" @toggle="toggleAll" /></span>
             <span>{{ $t('updates.columns.title') }}</span><span>{{ $t('updates.columns.kb') }}</span><span>{{ $t('updates.columns.classification') }}</span><span>{{ $t('updates.columns.size') }}</span><span>{{ $t('updates.columns.flags') }}</span>
           </div>
-          <div v-if="state === 'error'" class="px-5 py-16 text-center text-(--text-2)" data-test="load-error">
-            {{ $t('updates.loadError') }} <span class="text-(--text-3)">{{ errorText }}</span>
-            <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-          </div>
+          <ErrorState v-if="state === 'error'" :title="$t('updates.loadError')" :detail="errorText" data-test="load-error" @retry="load" />
           <div v-else-if="state === 'pending'" class="px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
           <div v-else-if="!updates.length" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ pending?.collected_at ? $t('updates.empty') : $t('updates.emptyNever') }}</div>
           <div v-for="u in updates" :key="u.update_id" class="rmm-list__row grid gap-4 items-center px-5 py-3 border-b border-(--border) text-ui" :class="cols" :data-update="u.update_id">

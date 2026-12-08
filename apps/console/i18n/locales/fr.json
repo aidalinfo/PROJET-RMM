@@ -227,6 +227,7 @@
     "page": "Page de l’aide",
     "installTitle": "Installer un agent",
     "step": "Étape {n}",
+    "stepBySystem": "Étape {n} · selon le système",
     "onThisPage": "Sur cette page",
     "previous": "Précédent",
     "next": "Suivant",
@@ -276,7 +277,6 @@
       "email": "Adresse e-mail",
       "emailPlaceholder": "prenom.nom{'@'}entreprise.fr",
       "password": "Mot de passe",
-      "passwordPlaceholder": "••••••••••",
       "newPassword": "Nouveau mot de passe",
       "confirmPassword": "Confirmer le mot de passe",
       "passwordHint": "Au moins 12 caractères, avec majuscules, chiffres et symboles.",
@@ -287,7 +287,12 @@
       "title": "Connexion",
       "subtitle": "Accédez à votre parc d’appareils.",
       "forgot": "Mot de passe oublié ?",
-      "submit": "Continuer"
+      "submit": "Continuer",
+      "errors": {
+        "emailRequired": "Saisissez votre adresse e-mail.",
+        "emailInvalid": "Adresse e-mail incomplète : vérifiez-la (ex. prenom.nom{'@'}entreprise.fr).",
+        "passwordRequired": "Saisissez votre mot de passe."
+      }
     },
     "twoFactor": {
       "title": "Vérification en deux étapes",
@@ -480,6 +485,22 @@
       "deleted": "Organisation « {name} » supprimée"
     }
   },
+  "errorPage": {
+    "code": "Erreur {code}",
+    "home": "Retour à l’accueil",
+    "notFound": {
+      "title": "Page introuvable",
+      "text": "L’adresse {path} ne correspond à aucune page de la console. Elle a peut-être été déplacée ou mal saisie."
+    },
+    "forbidden": {
+      "title": "Accès refusé",
+      "text": "Votre rôle ne permet pas d’ouvrir cette page."
+    },
+    "generic": {
+      "title": "Une erreur est survenue",
+      "text": "La page n’a pas pu s’afficher. Réessayez, ou revenez à l’accueil."
+    }
+  },
   "errors": {
     "generic": "Une erreur est survenue. Réessayez.",
     "FORBIDDEN": "Vous n’avez pas le droit d’effectuer cette action.",
@@ -626,6 +647,7 @@
       "context": "Contexte d’exécution",
       "author": "Auteur",
       "empty": "Aucune exécution pour l’instant.",
+      "loadErrorOne": "Impossible de charger l’exécution.",
       "loadError": "Impossible de charger les exécutions.",
       "page": "Page {page}",
       "previous": "Page précédente",
@@ -809,7 +831,7 @@
       "agent": "L’agent n’a pas pu lire ce journal (canal inexistant ou inaccessible).",
       "notFound": "Cet appareil est introuvable.",
       "invalid": "Les filtres ont été refusés : vérifiez leur saisie.",
-      "generic": "La lecture du journal n’a pas abouti. Réessayez."
+      "generic": "La lecture du journal n’a pas abouti."
     }
   },
   "parc": {
@@ -937,6 +959,12 @@
       "loadError": "Impossible de charger l’appareil.",
       "agentVersion": "Agent {version}",
       "remote": "Prendre la main",
+      "remoteUnavailable": {
+        "forbidden": "Indisponible pour votre rôle",
+        "unsupportedOs": "Indisponible sur ce système",
+        "agentLacksDesktop": "Indisponible : agent à mettre à jour",
+        "offline": "Indisponible : appareil hors ligne"
+      },
       "more": "Plus d’actions",
       "move": "Changer de groupe",
       "moveDescription": "Le groupe de {name} détermine qui y accède et le mode de consentement.",
@@ -2735,7 +2763,7 @@
       "subtitle": "Proposée le {date}",
       "notFound": "Cette demande est introuvable dans l’organisation active : elle n’existe pas, ou elle appartient à une autre organisation.",
       "notMember": "Cette demande appartient à une organisation dont vous n’êtes pas membre : elle ne peut pas être affichée.",
-      "orgError": "Impossible de vérifier vos organisations. Réessayez.",
+      "orgError": "Impossible de vérifier vos organisations.",
       "client": "Application",
       "clientAgent": "{name} (agent IA)",
       "requester": "Pour le compte de",
@@ -2984,6 +3012,7 @@
       "noApk": "Aucune version de l’application n’est disponible pour l’instant. Prévenez votre technicien.",
       "notFound": "Cette page n’existe pas ou n’est plus active. Demandez un nouveau lien à votre technicien.",
       "error": "Le serveur ne répond pas. Réessayez dans un instant.",
+      "loadError": "Le serveur ne répond pas.",
       "stepsTitle": "Installer hors du Play Store",
       "steps": {
         "unknownApps": "Ouvrez le fichier téléchargé. Android demande d’autoriser l’installation d’applications depuis le navigateur : touchez « Paramètres », activez « Autoriser depuis cette source », puis revenez en arrière.",

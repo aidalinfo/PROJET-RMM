@@ -70,6 +70,10 @@
   /* Bouton-icône standard (`rmm-icon-btn`) : 38 px au bureau, 44 px de zone tactile sous 960 px. */
   --icon-btn: 38px;
   --icon-btn-touch: 44px;
+  /* Avatars d'initiales colorés (`rmm-avatar`, page Utilisateurs) : luminance et chroma du fond et du texte,
+     la teinte vient de chaque avatar (`--avatar-hue`). */
+  --avatar-bg-lc: 0.9 0.05;
+  --avatar-ink-lc: 0.38 0.1;
 }
 
 /* Thème sombre (classe posée par @nuxtjs/color-mode). */
@@ -97,6 +101,9 @@
   --err-ink: oklch(0.16 0.02 258);
   --term-bg: oklch(0.12 0.006 260);
   --shadow: none;
+  /* Avatars en sombre : fond foncé et texte clair, comme l'avatar de la barre latérale (#125). */
+  --avatar-bg-lc: 0.3 0.06;
+  --avatar-ink-lc: 0.84 0.09;
 }
 
 /* Correspondance avec les variables de Nuxt UI (sélecteurs doublés : priorité sur le style injecté). */
@@ -175,6 +182,46 @@ body {
   box-shadow: var(--shadow);
 }
 
+/* En-tête de page (titre, sous-titre, puis actions) : le bouton principal de la page est en haut à droite,
+   à côté du titre, sur toutes les pages (#125) ; le titre passe à la ligne plutôt que de pousser les
+   boutons dessous. Au téléphone (sous 640 px), les actions passent sous le titre. */
+.rmm-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.rmm-page-head > :first-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.rmm-page-head > :not(:first-child) {
+  flex: none;
+}
+
+@media (max-width: 639.98px) {
+  .rmm-page-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rmm-page-head > :first-child {
+    flex: none;
+  }
+
+  .rmm-page-head > :not(:first-child) {
+    align-self: flex-start;
+  }
+}
+
+/* Avatar d'initiales coloré : teinte propre à chaque personne (`avatarStyle`), couleurs du thème. */
+.rmm-avatar {
+  background: oklch(var(--avatar-bg-lc) var(--avatar-hue, 258));
+  color: oklch(var(--avatar-ink-lc) var(--avatar-hue, 258));
+}
+
 /* Champ de formulaire de la maquette (44 px sur la connexion, 40 px dans l'application). */
 .rmm-input {
   height: 40px;
@@ -199,6 +246,24 @@ body {
 
 .rmm-input::placeholder {
   color: var(--text-3);
+}
+
+/* Champ en erreur (validation de la console, pas la bulle du navigateur) et son message sous le champ. */
+.rmm-input[aria-invalid='true'] {
+  border-color: var(--err);
+}
+
+.rmm-input[aria-invalid='true']:focus {
+  box-shadow: 0 0 0 3px var(--err-soft);
+}
+
+.rmm-field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--err);
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height, 1.4);
 }
 
 /* Boutons de la maquette. */

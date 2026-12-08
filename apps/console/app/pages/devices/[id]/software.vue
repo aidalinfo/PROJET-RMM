@@ -72,10 +72,7 @@ function installDate(value: string | null | undefined): string {
         <input v-model="search" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui" :placeholder="$t('devices.software.search')" :aria-label="$t('devices.software.search')" data-test="software-search">
       </label>
     </div>
-    <div v-if="state === 'error'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="load-error">
-      {{ $t('devices.software.loadError') }} <span class="text-(--text-3)">{{ errorText }}</span>
-      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-if="state === 'error'" card :title="$t('devices.software.loadError')" :detail="errorText" data-test="load-error" @retry="load" />
     <div v-else class="rmm-card overflow-x-auto">
       <div class="min-w-[720px] rmm-list">
         <div class="rmm-list__head grid grid-cols-[minmax(220px,2fr)_minmax(160px,1.3fr)_140px_130px] gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)">

@@ -1,7 +1,27 @@
 <script setup lang="ts">
-await navigateTo('/settings/profile', { replace: true })
+// Paramètres : au bureau (960 px et plus), la page mène au profil, première section, avec le menu à gauche.
+// Au téléphone et sur tablette (#125), elle liste les sections ; chacune s'ouvre sur sa propre page.
+const { t } = useI18n()
+useBreadcrumbs(['nav.settings'])
+useHead({ title: () => t('settings.title') })
+
+/** Même seuil que la barre latérale fixe (`min-[960px]:`). */
+const DESKTOP_QUERY = '(min-width: 960px)'
+const desktop = import.meta.client && (window.matchMedia?.(DESKTOP_QUERY).matches ?? false)
+if (desktop) await navigateTo('/settings/profile', { replace: true })
+
+// Fenêtre élargie au-delà du seuil pendant que la liste est affichée : même règle qu'à l'ouverture.
+let query: MediaQueryList | null = null
+function onChange(event: MediaQueryListEvent) {
+  if (event.matches) void navigateTo('/settings/profile', { replace: true })
+}
+onMounted(() => {
+  query = window.matchMedia?.(DESKTOP_QUERY) ?? null
+  query?.addEventListener('change', onChange)
+})
+onBeforeUnmount(() => query?.removeEventListener('change', onChange))
 </script>
 
 <template>
-  <div />
+  <SettingsShell v-if="!desktop" list />
 </template>

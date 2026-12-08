@@ -135,10 +135,7 @@ async function copyLink() {
 
 <template>
   <SettingsCard v-if="canManage" :title="$t('downloadPage.settings.title')" :description="$t('downloadPage.settings.description')" data-test="download-page-card">
-    <div v-if="state === 'error'" class="py-6 text-center text-(--text-2)" data-test="download-page-error">
-      {{ $t('downloadPage.settings.loadError') }}
-      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-if="state === 'error'" compact :title="$t('downloadPage.settings.loadError')" data-test="download-page-error" @retry="load" />
     <div v-else-if="state === 'pending' || !page" class="py-6 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
     <template v-else>
       <SettingsRow

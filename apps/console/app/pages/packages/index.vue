@@ -49,7 +49,7 @@ const cols = 'grid-cols-[minmax(200px,1.2fr)_minmax(200px,2fr)_140px_120px_24px]
 
 <template>
   <div class="flex flex-col gap-6">
-    <div class="flex items-end justify-between gap-6 flex-wrap">
+    <div class="rmm-page-head" data-test="page-head">
       <div class="flex flex-col gap-1.5">
         <h1 class="rmm-h1">{{ $t('packages.title') }}</h1>
         <p class="m-0 text-(--text-2)">{{ $t('packages.subtitle') }}</p>
@@ -71,10 +71,7 @@ const cols = 'grid-cols-[minmax(200px,1.2fr)_minmax(200px,2fr)_140px_120px_24px]
         <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
           <span>{{ $t('packages.columns.name') }}</span><span>{{ $t('packages.columns.description') }}</span><span>{{ $t('packages.columns.created') }}</span><span>{{ $t('packages.columns.state') }}</span><span />
         </div>
-        <div v-if="state === 'error'" class="px-5 py-16 text-center text-(--text-2)" data-test="load-error">
-          {{ $t('packages.loadError') }} <span class="text-(--text-3)">{{ errorText }}</span>
-          <button type="button" class="rmm-btn ml-3" @click="load(offset)">{{ $t('common.retry') }}</button>
-        </div>
+        <ErrorState v-if="state === 'error'" :title="$t('packages.loadError')" :detail="errorText" data-test="load-error" @retry="load(offset)" />
         <div v-else-if="state === 'pending' && !items.length" class="px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
         <div v-else-if="!items.length" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ $t('packages.empty') }}</div>
         <NuxtLink

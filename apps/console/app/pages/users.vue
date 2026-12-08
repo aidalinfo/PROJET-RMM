@@ -211,7 +211,7 @@ async function removeMember() {
 
 <template>
   <div class="flex flex-col gap-6">
-    <div class="flex items-end justify-between gap-6 flex-wrap">
+    <div class="rmm-page-head" data-test="page-head">
       <div class="flex flex-col gap-1.5">
         <h1 class="rmm-h1">{{ $t('users.title') }}</h1>
         <p class="m-0 text-(--text-2)">{{ subtitle }}</p>
@@ -222,10 +222,7 @@ async function removeMember() {
     </div>
 
     <div v-if="!activeOrganizationId" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ $t('users.noOrganization') }}</div>
-    <div v-else-if="error" class="rmm-card px-5 py-16 text-center text-(--text-2)">
-      {{ $t('users.loadError') }}
-      <button type="button" class="rmm-btn ml-3" @click="reloadAll">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-else-if="error" card :title="$t('users.loadError')" @retry="reloadAll" />
     <div v-else class="rmm-card overflow-x-auto">
       <div class="min-w-[880px] rmm-list">
         <div class="rmm-list__head grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)">
@@ -244,7 +241,7 @@ async function removeMember() {
           @click="openMember(m)"
         >
           <div class="flex items-center gap-3 min-w-0">
-            <div class="size-[38px] flex-none rounded-full grid place-items-center font-semibold text-ui" :style="avatarStyle(m.email)">{{ initials(m.name) }}</div>
+            <div class="rmm-avatar size-[38px] flex-none rounded-full grid place-items-center font-semibold text-ui" :style="avatarStyle(m.email)" data-test="member-avatar">{{ initials(m.name) }}</div>
             <div class="min-w-0">
               <div class="rmm-list__title font-semibold">{{ m.name }}<span v-if="m.userId === user?.id" class="ml-2 text-small font-normal text-(--text-3)">{{ $t('users.you') }}</span></div>
               <div class="text-ui text-(--text-2) truncate">{{ m.email }}</div>
@@ -321,7 +318,7 @@ async function removeMember() {
       <template #content>
         <div v-if="selected" class="flex flex-col h-full">
           <div class="flex items-start gap-4 p-6 border-b border-(--border)">
-            <div class="size-14 flex-none rounded-full grid place-items-center font-semibold text-section" :style="avatarStyle(selected.email)">{{ initials(selected.name) }}</div>
+            <div class="rmm-avatar size-14 flex-none rounded-full grid place-items-center font-semibold text-section" :style="avatarStyle(selected.email)">{{ initials(selected.name) }}</div>
             <div class="flex-1 min-w-0 flex flex-col gap-1">
               <h2 class="rmm-h2 text-section!">{{ selected.name }}</h2>
               <span class="text-ui text-(--text-2)">{{ selected.email }}</span>

@@ -71,7 +71,7 @@ const cols = 'grid-cols-[minmax(180px,1.3fr)_minmax(160px,1fr)_minmax(150px,1fr)
 
 <template>
   <div class="flex flex-col gap-6">
-    <div class="flex items-end justify-between gap-6 flex-wrap">
+    <div class="rmm-page-head" data-test="page-head">
       <div class="flex flex-col gap-1.5">
         <h1 class="rmm-h1">{{ $t('scheduledTasks.title') }}</h1>
         <p class="m-0 text-(--text-2)">{{ $t('scheduledTasks.subtitle') }}</p>
@@ -88,10 +88,7 @@ const cols = 'grid-cols-[minmax(180px,1.3fr)_minmax(160px,1fr)_minmax(150px,1fr)
         <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
           <span>{{ $t('scheduledTasks.columns.name') }}</span><span>{{ $t('scheduledTasks.columns.script') }}</span><span>{{ $t('scheduledTasks.columns.recurrence') }}</span><span>{{ $t('scheduledTasks.columns.next') }}</span><span>{{ $t('scheduledTasks.columns.state') }}</span><span />
         </div>
-        <div v-if="state === 'error'" class="px-5 py-16 text-center text-(--text-2)" data-test="load-error">
-          {{ $t('scheduledTasks.loadError') }} <span class="text-(--text-3)">{{ errorText }}</span>
-          <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-        </div>
+        <ErrorState v-if="state === 'error'" :title="$t('scheduledTasks.loadError')" :detail="errorText" data-test="load-error" @retry="load" />
         <div v-else-if="state === 'pending'" class="px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
         <div v-else-if="!items.length" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ $t('scheduledTasks.empty') }}</div>
         <div v-for="task in items" :key="task.id" class="rmm-list__row rmm-list__row--dense grid gap-4 items-center px-5 border-b border-(--border) text-ui" :class="cols" data-test="task-row">

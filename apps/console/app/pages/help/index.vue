@@ -91,6 +91,8 @@ const icon = (slug: UserDocSlug) => USER_DOC_META[slug].icon
     </div>
 
     <template v-else>
+      <!-- Parcours d'installation : l'étape 1, puis l'étape 2 annoncée une seule fois au-dessus des guides
+           par système (#125), au lieu d'un « Étape 2 » sur chaque carte. -->
       <section class="flex flex-col gap-3.5">
         <h2 class="m-0 text-small font-semibold tracking-[.08em] uppercase text-(--text-3)">{{ $t('help.installTitle') }}</h2>
         <div class="grid gap-3 grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
@@ -110,6 +112,9 @@ const icon = (slug: UserDocSlug) => USER_DOC_META[slug].icon
               <span class="text-ui text-(--text-2) line-clamp-3">{{ page.summary }}</span>
             </span>
           </NuxtLink>
+        </div>
+        <span class="mt-2 text-caption font-semibold tracking-[.06em] uppercase text-(--text-3)" data-test="help-step-2">{{ $t('help.stepBySystem', { n: 2 }) }}</span>
+        <div class="grid gap-3 grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
           <NuxtLink
             v-for="page in install"
             :key="page.slug"
@@ -117,10 +122,7 @@ const icon = (slug: UserDocSlug) => USER_DOC_META[slug].icon
             class="rmm-card flex flex-col gap-3.5 p-5 text-(--text) no-underline hover:no-underline hover:border-(--accent)"
             :data-test="`help-page-${page.slug}`"
           >
-            <span class="flex items-center justify-between">
-              <RmmIcon :name="icon(page.slug)" :size="24" />
-              <span class="text-caption font-semibold tracking-[.06em] uppercase text-(--text-3)">{{ $t('help.step', { n: 2 }) }}</span>
-            </span>
+            <RmmIcon :name="icon(page.slug)" :size="24" />
             <span class="flex flex-col gap-1">
               <span class="font-semibold text-lead">{{ page.title }}</span>
               <span class="text-ui text-(--text-2) line-clamp-3">{{ page.summary }}</span>

@@ -6,6 +6,7 @@ import type { Schemas } from '@rmm/api-client'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import ErrorState from '~/components/ErrorState.vue'
 import FormError from '~/components/FormError.vue'
 import RmmIcon from '~/components/RmmIcon.vue'
 import RmmModal from '~/components/RmmModal.vue'
@@ -16,6 +17,9 @@ import { MAX_PARAMETERS, type ParameterSpec, declaredParameters, nameProblem, sa
 
 type Script = Schemas['ScriptDto']
 
+// `newInHeader` : la page place « Nouveau script » dans son en-tête (bouton principal en haut à droite de
+// chaque page, #125) et ouvre le formulaire par `openNew` ; la bibliothèque n'affiche alors pas le sien.
+const props = defineProps<{ newInHeader?: boolean }>()
 const emit = defineEmits<{ run: [script: Script] }>()
 const { t, locale } = useI18n()
 const client = useRmmClient()
@@ -186,6 +190,7 @@ async function confirmDelete() {
   }
 }
 const cols = 'grid-cols-[minmax(260px,2fr)_120px_140px_auto]'
+defineExpose({ openNew, canManage })
 </script>
 
 <template>
@@ -193,7 +198,7 @@ const cols = 'grid-cols-[minmax(260px,2fr)_120px_140px_auto]'
     <div class="flex items-center gap-3 flex-wrap">
       <span class="text-ui text-(--text-2)">{{ t('scripts.count', { count: scripts.length }) }}</span>
       <span class="flex-1" />
-      <button v-if="canManage" type="button" class="rmm-btn rmm-btn--primary" data-test="new-script" @click="openNew">
+      <button v-if="canManage && !props.newInHeader" type="button" class="rmm-btn rmm-btn--primary" data-test="new-script" @click="openNew">
         <RmmIcon name="add" :size="18" />{{ t('scripts.new') }}
       </button>
     </div>
@@ -206,10 +211,7 @@ const cols = 'grid-cols-[minmax(260px,2fr)_120px_140px_auto]'
         <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
           <span>{{ t('scripts.columns.name') }}</span><span>{{ t('scripts.columns.shell') }}</span><span>{{ t('scripts.columns.updated') }}</span><span />
         </div>
-        <div v-if="failed" class="px-5 py-16 text-center text-(--text-2)">
-          {{ t('scripts.loadError') }}
-          <button type="button" class="rmm-btn ml-3" @click="load">{{ t('common.retry') }}</button>
-        </div>
+        <ErrorState v-if="failed" :title="t('scripts.loadError')" @retry="load" />
         <div v-else-if="loading && !scripts.length" class="px-5 py-16 text-center text-(--text-2)">{{ t('common.loading') }}</div>
         <div v-else-if="!scripts.length" class="px-5 py-16 text-center text-(--text-2)">{{ t('scripts.empty') }}</div>
         <div v-for="s in scripts" :key="s.id" class="rmm-list__row grid gap-4 items-center px-5 py-3.5 border-b border-(--border)" :class="cols" :data-script="s.id">

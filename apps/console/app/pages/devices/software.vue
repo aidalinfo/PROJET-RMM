@@ -90,10 +90,7 @@ function submit() {
       <button type="submit" class="rmm-btn rmm-btn--primary mb-[22px]" :disabled="!name.trim()" data-test="software-submit"><RmmIcon name="search" :size="18" />{{ $t('software.search') }}</button>
     </form>
 
-    <div v-if="state === 'error'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="load-error">
-      {{ $t('software.loadError') }} <span class="text-(--text-3)">{{ errorText }}</span>
-      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-if="state === 'error'" card :title="$t('software.loadError')" :detail="errorText" data-test="load-error" @retry="load" />
     <div v-else-if="state !== 'idle'" class="rmm-card overflow-x-auto">
       <div class="min-w-[640px] rmm-list">
         <div class="rmm-list__head grid grid-cols-[minmax(200px,1.5fr)_minmax(200px,2fr)_160px] gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)">

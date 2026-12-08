@@ -146,10 +146,7 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
 <template>
   <SettingsShell>
     <div v-if="state === 'pending' || state === 'idle'" class="rmm-card px-5 py-16 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
-    <div v-else-if="state === 'error'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="billing-error">
-      {{ $t('billing.loadError') }}
-      <button type="button" class="rmm-btn ml-3" @click="reload">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-else-if="state === 'error'" card :title="$t('billing.loadError')" data-test="billing-error" @retry="reload" />
     <template v-else-if="state === 'available' && overview">
       <SettingsCard v-if="overview.internal" :title="$t('billing.title')" :description="$t('billing.description')">
         <SettingsRow first icon="verified" :label="$t('billing.internal.title')" :description="$t('billing.internal.description')" data-test="billing-internal" />

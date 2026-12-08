@@ -24,7 +24,7 @@ function authorName(id: string): string {
 
 <template>
   <div class="flex flex-col gap-6">
-    <div class="flex items-end justify-between gap-6 flex-wrap">
+    <div class="rmm-page-head" data-test="page-head">
       <div class="flex flex-col gap-1.5">
         <h1 class="rmm-h1">{{ $t('executions.title') }}</h1>
         <p class="m-0 text-(--text-2)">{{ $t('executions.subtitle') }}</p>

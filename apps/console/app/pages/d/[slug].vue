@@ -112,10 +112,7 @@ const steps = computed(() => [
       <div v-else-if="state === 'not_found'" role="alert" class="rmm-card px-5 py-10 text-center text-(--text-2)" data-test="download-not-found">
         {{ $t('downloadPage.public.notFound') }}
       </div>
-      <div v-else-if="state === 'error'" role="alert" class="rmm-card px-5 py-10 text-center text-(--text-2)" data-test="download-error">
-        {{ $t('downloadPage.public.error') }}
-        <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-      </div>
+      <ErrorState v-else-if="state === 'error'" card compact :title="$t('downloadPage.public.loadError')" data-test="download-error" @retry="load" />
       <template v-else>
         <section class="rmm-card px-5 py-5 flex flex-col gap-4">
           <div class="flex flex-col gap-1.5">

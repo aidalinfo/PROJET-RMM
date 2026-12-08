@@ -32,8 +32,6 @@ interface NavItem {
   to?: string
   /** Autres rubriques rattachées à l'entrée (ex. /scripts sous « Scripts »). */
   also?: string[]
-  /** Sous-entrées affichées sous l'entrée quand sa rubrique est ouverte (ex. « Paquets »). */
-  children?: { key: string; to: string }[]
   /** Réservée à l'administrateur de l'instance (absente pour les autres). */
   instanceAdmin?: boolean
 }
@@ -44,14 +42,13 @@ const nav: NavItem[] = [
   { key: 'executions', icon: 'code', to: '/executions', also: ['/scripts'] },
   { key: 'aiActions', icon: 'smart-toy', to: '/ai-actions' },
   { key: 'eventLogs', icon: 'receipt-long', to: '/event-logs' },
-  { key: 'packages', icon: 'deployed-code', to: '/packages', also: ['/deployments', '/maintenance-windows', '/agent-updates'], children: [
-    { key: 'deployments', to: '/deployments' },
-    { key: 'maintenance', to: '/maintenance-windows' },
-    { key: 'agentUpdates', to: '/agent-updates' },
-  ] },
+  // Déploiements, fenêtres de maintenance et mises à jour de l'agent : onglets de la rubrique (PackagesTabs),
+  // sans sous-menu dans la barre latérale qui les répéterait (#125).
+  { key: 'packages', icon: 'deployed-code', to: '/packages', also: ['/deployments', '/maintenance-windows', '/agent-updates'] },
   { key: 'users', icon: 'group', to: '/users' },
   { key: 'server', icon: 'dns', to: '/server', instanceAdmin: true },
-  { key: 'settings', icon: 'settings', to: '/settings/profile' },
+  // `/settings` : liste des sections au téléphone, profil au bureau (pages/settings/index.vue).
+  { key: 'settings', icon: 'settings', to: '/settings' },
   { key: 'help', icon: 'help', to: '/help' },
 ]
 
@@ -85,7 +82,6 @@ const navEntries = computed<SidebarNavEntry[]>(() =>
         to: item.to,
         active,
         badge,
-        children: item.children?.map((child) => ({ ...child, active: route.path.startsWith(child.to) })),
       }
     }),
 )

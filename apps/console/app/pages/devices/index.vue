@@ -212,6 +212,17 @@ async function exportCsv() {
   }
 }
 
+// En-tête (#125) : « Ajouter un appareil » reste le seul bouton principal ; logiciels, jetons d'enrôlement et
+// export passent dans le menu « ⋯ ».
+const moreItems = computed(() => {
+  const items: { label: string; icon: string; to?: string; disabled?: boolean; onSelect?: () => void }[] = [
+    { label: t('software.action'), icon: 'i-material-symbols-apps-outline-rounded', to: '/devices/software' },
+  ]
+  if (can('manage_enrollment')) items.push({ label: t('enrollment.tokensAction'), icon: 'i-material-symbols-key-outline-rounded', to: '/devices/enrollment' })
+  items.push({ label: t('devices.export'), icon: 'i-material-symbols-download-outline-rounded', disabled: exporting.value || total.value === 0, onSelect: () => void exportCsv() })
+  return items
+})
+
 function osLabel(m: Machine): string {
   return [m.os_name, m.os_version].filter(Boolean).join(' ') || (m.os_family ? t(`devices.os.${m.os_family}`) : t('devices.unknownOs'))
 }
@@ -232,7 +243,7 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
 
 <template>
   <div class="flex flex-col gap-6">
-    <div class="flex items-end justify-between gap-6 flex-wrap">
+    <div class="rmm-page-head" data-test="page-head">
       <div class="flex flex-col gap-1.5">
         <h1 class="rmm-h1 flex items-center gap-3">
           {{ currentGroup ? currentGroup.name : $t('devices.title') }}
@@ -245,11 +256,13 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
           <span v-if="currentGroup" class="ml-2 text-(--text-3)">· {{ $t(`groups.consent.short.${currentGroup.consent_mode}`) }}</span>
         </p>
       </div>
-      <div class="flex gap-2.5 flex-wrap">
-        <NuxtLink to="/devices/software" class="rmm-btn no-underline hover:no-underline"><RmmIcon name="apps" :size="18" />{{ $t('software.action') }}</NuxtLink>
-        <NuxtLink v-if="can('manage_enrollment')" to="/devices/enrollment" class="rmm-btn no-underline hover:no-underline"><RmmIcon name="key" :size="18" />{{ $t('enrollment.tokensAction') }}</NuxtLink>
-        <button type="button" class="rmm-btn" :disabled="exporting || total === 0" data-test="export" @click="exportCsv"><RmmIcon name="download" :size="18" />{{ $t('devices.export') }}</button>
+      <div class="flex gap-2.5">
         <button v-if="can('manage_enrollment')" type="button" class="rmm-btn rmm-btn--primary" data-test="add-device" @click="addOpen = true"><RmmIcon name="add" :size="18" />{{ $t('enrollment.addDevice') }}</button>
+        <UDropdownMenu :items="moreItems" :content="{ align: 'end' }">
+          <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer hover:bg-(--surface-2)" :title="$t('common.moreActions')" :aria-label="$t('common.moreActions')" data-test="more-actions">
+            <RmmIcon name="more-horiz" />
+          </button>
+        </UDropdownMenu>
       </div>
     </div>
 
@@ -328,10 +341,7 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
     </div>
 
     <div v-if="meStatus === 'success' && !can('view_machines')" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ $t('parc.forbidden') }}</div>
-    <div v-else-if="loadState === 'error'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="load-error">
-      {{ $t('devices.loadError') }} <span class="text-(--text-3)">{{ loadError }}</span>
-      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-else-if="loadState === 'error'" card :title="$t('devices.loadError')" :detail="loadError" data-test="load-error" @retry="load" />
     <template v-else-if="filters.view === 'list'">
       <div class="rmm-card overflow-x-auto">
         <div class="min-w-[1040px] rmm-list">

@@ -266,10 +266,7 @@ const warnings = computed(() => {
     <div v-if="meStatus === 'success' && !can('manage_ip_allowlist')" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="forbidden">{{ $t('parc.forbidden') }}</div>
     <template v-else>
       <SettingsCard :title="$t('ipAllowlist.title')" :description="$t('ipAllowlist.description')">
-        <div v-if="state === 'error'" class="py-10 text-center text-(--text-2)" data-test="load-error">
-          {{ $t('ipAllowlist.loadError') }} <span class="text-(--text-3)">{{ errorText }}</span>
-          <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-        </div>
+        <ErrorState v-if="state === 'error'" compact :title="$t('ipAllowlist.loadError')" :detail="errorText" data-test="load-error" @retry="load" />
         <div v-else-if="state === 'pending'" class="py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
         <template v-else>
           <div class="flex flex-col gap-3 py-4">

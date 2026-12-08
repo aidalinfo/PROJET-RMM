@@ -77,10 +77,7 @@ async function change(key: Feature, value: boolean) {
 
 <template>
   <SettingsCard :title="$t('features.title')" :description="$t('features.description')">
-    <div v-if="state === 'error'" class="py-6 text-center text-(--text-2)" data-test="features-error">
-      {{ $t('features.loadError') }}
-      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-if="state === 'error'" compact :title="$t('features.loadError')" data-test="features-error" @retry="load" />
     <div v-else-if="state === 'pending' || !features" class="py-6 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
     <template v-else>
       <SettingsRow

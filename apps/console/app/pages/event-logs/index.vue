@@ -59,7 +59,7 @@ watch(machineId, async (id) => {
 
 <template>
   <div class="flex flex-col gap-6">
-    <div class="flex items-end justify-between gap-6 flex-wrap">
+    <div class="rmm-page-head" data-test="page-head">
       <div class="flex flex-col gap-1.5">
         <h1 class="rmm-h1">{{ $t('events.title') }}</h1>
         <p class="m-0 text-(--text-2)">{{ $t('events.subtitle') }}</p>
@@ -76,10 +76,7 @@ watch(machineId, async (id) => {
         </select>
       </div>
     </div>
-    <div v-if="listError" class="rmm-card px-5 py-10 text-center text-(--text-2)">
-      {{ $t('events.machine.loadError') }}
-      <button type="button" class="rmm-btn ml-3" @click="search">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-if="listError" card compact :title="$t('events.machine.loadError')" @retry="search" />
     <div v-if="!machineId" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ machines.length || query ? $t('events.machine.none') : $t('events.machine.noWindows') }}</div>
     <template v-else>
       <div v-if="current && current.status !== 'online'" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" role="note">

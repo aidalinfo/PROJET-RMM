@@ -349,10 +349,7 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
     <div v-else-if="state === 'notMember' || state === 'notFound'" role="alert" class="rmm-card px-5 py-16 text-center text-(--text-2)" :data-test="state === 'notMember' ? 'not-member' : 'not-found'">
       {{ state === 'notMember' ? $t('aiActions.detail.notMember') : $t('aiActions.detail.notFound') }}
     </div>
-    <div v-else-if="state === 'orgError' || state === 'error' || !action" role="alert" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="load-error">
-      {{ state === 'orgError' ? $t('aiActions.detail.orgError') : $t('aiActions.loadError') }}
-      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-else-if="state === 'orgError' || state === 'error' || !action" card :title="state === 'orgError' ? $t('aiActions.detail.orgError') : $t('aiActions.loadError')" data-test="load-error" @retry="load" />
 
     <template v-else>
       <div class="flex items-start gap-4 flex-wrap">

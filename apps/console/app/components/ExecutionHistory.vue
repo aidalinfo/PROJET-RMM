@@ -6,6 +6,7 @@ import type { Schemas } from '@rmm/api-client'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import ErrorState from '~/components/ErrorState.vue'
 import RmmIcon from '~/components/RmmIcon.vue'
 import { useRmmClient } from '~/utils/rmm-client'
 
@@ -50,10 +51,7 @@ const cols = 'grid-cols-[150px_minmax(240px,2fr)_120px_170px_minmax(120px,1fr)_2
         <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
           <span>{{ t('executions.history.date') }}</span><span>{{ t('executions.history.script') }}</span><span>{{ t('executions.history.shell') }}</span><span>{{ t('executions.history.context') }}</span><span>{{ t('executions.history.author') }}</span><span />
         </div>
-        <div v-if="failed" class="px-5 py-16 text-center text-(--text-2)">
-          {{ t('executions.history.loadError') }}
-          <button type="button" class="rmm-btn ml-3" @click="load(offset)">{{ t('common.retry') }}</button>
-        </div>
+        <ErrorState v-if="failed" :title="t('executions.history.loadError')" @retry="load(offset)" />
         <template v-else-if="loading && !items.length">
           <div v-for="i in 4" :key="i" class="rmm-list__row rmm-list__row--dense grid gap-4 items-center px-5 border-b border-(--border)" :class="cols">
             <div class="h-3 w-24 rounded bg-(--surface-2)" /><div class="h-3 w-48 rounded bg-(--surface-2)" /><div class="h-3 w-16 rounded bg-(--surface-2)" /><div class="h-3 w-24 rounded bg-(--surface-2)" /><div class="h-3 w-20 rounded bg-(--surface-2)" /><span />

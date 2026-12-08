@@ -110,10 +110,7 @@ const actionsDescription = computed(() => {
 
 <template>
   <SettingsCard :title="$t('mcp.policy.title')" :description="$t('mcp.policy.description')">
-    <div v-if="state === 'error'" class="py-6 text-center text-(--text-2)" data-test="ai-access-error">
-      {{ $t('mcp.policy.loadError') }}
-      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-if="state === 'error'" compact :title="$t('mcp.policy.loadError')" data-test="ai-access-error" @retry="load" />
     <div v-else-if="state === 'pending'" class="py-6 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
     <template v-else>
       <SettingsRow first icon="hub" :label="$t('mcp.policy.label')" :description="enabled ? $t('mcp.policy.on') : $t('mcp.policy.off')">

@@ -91,7 +91,7 @@ const cols = 'grid-cols-[minmax(180px,1.2fr)_minmax(160px,1fr)_minmax(150px,1fr)
 
 <template>
   <div class="flex flex-col gap-6">
-    <div class="flex items-end justify-between gap-6 flex-wrap">
+    <div class="rmm-page-head" data-test="page-head">
       <div class="flex flex-col gap-1.5">
         <h1 class="rmm-h1">{{ $t('maintenance.title') }}</h1>
         <p class="m-0 text-(--text-2)">{{ $t('maintenance.subtitle') }}</p>
@@ -108,10 +108,7 @@ const cols = 'grid-cols-[minmax(180px,1.2fr)_minmax(160px,1fr)_minmax(150px,1fr)
         <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
           <span>{{ $t('maintenance.columns.name') }}</span><span>{{ $t('maintenance.columns.days') }}</span><span>{{ $t('maintenance.columns.hours') }}</span><span>{{ $t('maintenance.columns.timezone') }}</span><span>{{ $t('maintenance.columns.next') }}</span><span />
         </div>
-        <div v-if="state === 'error'" class="px-5 py-16 text-center text-(--text-2)" data-test="load-error">
-          {{ $t('maintenance.loadError') }} <span class="text-(--text-3)">{{ errorText }}</span>
-          <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-        </div>
+        <ErrorState v-if="state === 'error'" :title="$t('maintenance.loadError')" :detail="errorText" data-test="load-error" @retry="load" />
         <div v-else-if="state === 'pending'" class="px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
         <div v-else-if="!items.length" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ $t('maintenance.empty') }}</div>
         <div v-for="w in items" :key="w.id" class="rmm-list__row grid gap-4 items-center px-5 py-3.5 border-b border-(--border) text-ui" :class="cols" data-test="window-row">

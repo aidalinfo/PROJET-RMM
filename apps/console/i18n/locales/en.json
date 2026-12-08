@@ -227,6 +227,7 @@
     "page": "Help page",
     "installTitle": "Install an agent",
     "step": "Step {n}",
+    "stepBySystem": "Step {n} · by operating system",
     "onThisPage": "On this page",
     "previous": "Previous",
     "next": "Next",
@@ -276,7 +277,6 @@
       "email": "Email address",
       "emailPlaceholder": "first.last{'@'}company.com",
       "password": "Password",
-      "passwordPlaceholder": "••••••••••",
       "newPassword": "New password",
       "confirmPassword": "Confirm password",
       "passwordHint": "At least 12 characters, with upper case letters, digits and symbols.",
@@ -287,7 +287,12 @@
       "title": "Sign in",
       "subtitle": "Access your device fleet.",
       "forgot": "Forgot password?",
-      "submit": "Continue"
+      "submit": "Continue",
+      "errors": {
+        "emailRequired": "Enter your email address.",
+        "emailInvalid": "Incomplete email address: check it (e.g. first.last{'@'}company.com).",
+        "passwordRequired": "Enter your password."
+      }
     },
     "twoFactor": {
       "title": "Two-step verification",
@@ -480,6 +485,22 @@
       "deleted": "Organisation “{name}” deleted"
     }
   },
+  "errorPage": {
+    "code": "Error {code}",
+    "home": "Back to home",
+    "notFound": {
+      "title": "Page not found",
+      "text": "The address {path} does not match any page of the console. It may have moved or been mistyped."
+    },
+    "forbidden": {
+      "title": "Access denied",
+      "text": "Your role does not allow you to open this page."
+    },
+    "generic": {
+      "title": "Something went wrong",
+      "text": "The page could not be displayed. Try again, or go back to the home page."
+    }
+  },
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "FORBIDDEN": "You are not allowed to perform this action.",
@@ -626,6 +647,7 @@
       "context": "Execution context",
       "author": "Author",
       "empty": "No runs yet.",
+      "loadErrorOne": "Could not load the execution.",
       "loadError": "Unable to load runs.",
       "page": "Page {page}",
       "previous": "Previous page",
@@ -809,7 +831,7 @@
       "agent": "The agent could not read this log (missing or inaccessible channel).",
       "notFound": "This device cannot be found.",
       "invalid": "The filters were rejected: check what you entered.",
-      "generic": "Reading the log did not complete. Try again."
+      "generic": "Reading the log did not complete."
     }
   },
   "parc": {
@@ -937,6 +959,12 @@
       "loadError": "Could not load the device.",
       "agentVersion": "Agent {version}",
       "remote": "Remote control",
+      "remoteUnavailable": {
+        "forbidden": "Not available for your role",
+        "unsupportedOs": "Not available on this system",
+        "agentLacksDesktop": "Not available: agent update required",
+        "offline": "Not available: device offline"
+      },
       "more": "More actions",
       "move": "Change group",
       "moveDescription": "The group of {name} decides who can access it and its consent mode.",
@@ -2735,7 +2763,7 @@
       "subtitle": "Proposed on {date}",
       "notFound": "This request cannot be found in the active organization: it does not exist, or it belongs to another organization.",
       "notMember": "This request belongs to an organization you are not a member of: it cannot be shown.",
-      "orgError": "Could not check your organizations. Please try again.",
+      "orgError": "Could not check your organizations.",
       "client": "Application",
       "clientAgent": "{name} (AI agent)",
       "requester": "On behalf of",
@@ -2984,6 +3012,7 @@
       "noApk": "No version of the app is available yet. Let your technician know.",
       "notFound": "This page does not exist or is no longer active. Ask your technician for a new link.",
       "error": "The server is not responding. Try again in a moment.",
+      "loadError": "The server is not responding.",
       "stepsTitle": "Install outside the Play Store",
       "steps": {
         "unknownApps": "Open the downloaded file. Android asks you to allow installing apps from the browser: tap “Settings”, turn on “Allow from this source”, then go back.",

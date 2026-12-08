@@ -24,9 +24,9 @@ async function load() {
   try {
     const { data, error } = await client.GET('/executions/{id}', { params: { path: { id: id.value } } })
     execution.value = data ?? null
-    if (!data) loadError.value = errorCode(error) === 'not_found' ? t('executions.live.notFound') : t('executions.errors.generic')
+    if (!data) loadError.value = errorCode(error) === 'not_found' ? t('executions.live.notFound') : t('executions.history.loadErrorOne')
   } catch {
-    loadError.value = t('executions.errors.generic')
+    loadError.value = t('executions.history.loadErrorOne')
   }
 }
 await load()
@@ -45,10 +45,7 @@ const dateFmt = computed(() => new Intl.DateTimeFormat(locale.value === 'en' ? '
 <template>
   <div class="flex flex-col gap-6">
     <BackButton to="/executions" />
-    <div v-if="loadError" class="rmm-card px-5 py-16 text-center text-(--text-2)">
-      {{ loadError }}
-      <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
-    </div>
+    <ErrorState v-if="loadError" card :title="loadError" @retry="load" />
     <template v-else-if="execution">
       <div class="flex flex-col gap-1.5">
         <h1 class="rmm-h1">{{ $t('executions.detail.title') }}</h1>
