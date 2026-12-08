@@ -2,23 +2,25 @@
 // Gabarit des écrans de connexion (maquette « Connexion ») : formulaire à gauche, panneau sombre à droite
 // avec la scène 3D animée (AuthHero, three.js empaqueté avec la console, chargé seulement ici). La pastille
 // d'état ne donne aucun compte d'agents avant authentification (docs/console/maquette.md, E10 et E12).
+// Sous 840 px (version téléphone, #125, #129) : une seule colonne, le formulaire d'abord sur toute la hauteur
+// de l'écran, le panneau sombre en dessous ; marges réduites à 24 px.
 const host = import.meta.client ? window.location.host : ''
 const version = useRuntimeConfig().public.appVersion
 </script>
 
 <template>
-  <div class="min-h-screen grid grid-cols-[repeat(auto-fit,minmax(420px,1fr))] bg-(--bg) text-(--text)">
-    <div class="flex flex-col justify-between gap-12 px-14 py-10">
+  <div class="min-h-screen grid grid-cols-1 min-[840px]:grid-cols-2 bg-(--bg) text-(--text)">
+    <div class="min-w-0 min-h-svh min-[840px]:min-h-0 flex flex-col justify-between gap-10 px-6 py-8 min-[840px]:gap-12 min-[840px]:px-14 min-[840px]:py-10">
       <AppLogo />
       <div class="w-full max-w-[380px] self-center flex flex-col gap-7">
         <slot />
       </div>
-      <div class="flex justify-between text-small text-(--text-3)">
-        <span>{{ host }}</span>
-        <span>{{ $t('app.version', { version }) }}</span>
+      <div class="flex justify-between gap-4 text-small text-(--text-3)" data-test="auth-footer">
+        <span class="min-w-0 truncate">{{ host }}</span>
+        <span class="flex-none">{{ $t('app.version', { version }) }}</span>
       </div>
     </div>
-    <div class="relative overflow-hidden min-h-[460px] flex flex-col justify-between gap-4 px-14 pt-11 pb-14 bg-(--side-bg) text-(--side-text) border-l border-(--side-border)">
+    <div class="relative overflow-hidden min-h-[420px] min-[840px]:min-h-[460px] flex flex-col justify-between gap-4 px-6 pt-8 pb-10 min-[840px]:px-14 min-[840px]:pt-11 min-[840px]:pb-14 bg-(--side-bg) text-(--side-text) border-t min-[840px]:border-t-0 min-[840px]:border-l border-(--side-border)">
       <AuthHero />
       <div class="absolute inset-x-0 bottom-0 h-[52%] bg-linear-to-t from-(--side-bg) from-[38%] to-transparent pointer-events-none" />
       <div class="relative self-start flex items-center gap-2 h-[30px] px-3 rounded-full border border-(--side-text)/16 bg-(--side-bg)/75 text-small text-(--side-text-2) pointer-events-none" data-test="auth-hero-status">

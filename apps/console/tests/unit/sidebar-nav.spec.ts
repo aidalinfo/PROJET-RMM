@@ -75,7 +75,7 @@ describe('SidebarNav', () => {
 
   it('compteur : pastille avec son libellé si au moins une demande, rien à zéro', () => {
     const items = (count: number): SidebarNavEntry[] => [
-      { key: 'aiActions', icon: 'hub', to: '/ai-actions', active: false, badge: { count, label: `${count} demandes en attente de votre validation` } },
+      { key: 'aiActions', icon: 'smart-toy', to: '/ai-actions', active: false, badge: { count, label: `${count} demandes en attente de votre validation` } },
     ]
     const some = mountWith(SidebarNav, fakeApi([]), { items: items(3) })
     const badge = some.get('[data-test="nav-aiActions-badge"]')
@@ -84,6 +84,11 @@ describe('SidebarNav', () => {
     expect(some.get('[data-test="nav-aiActions"]').text()).toContain('Actions des agents IA')
     const none = mountWith(SidebarNav, fakeApi([]), { items: items(0) })
     expect(none.find('[data-test="nav-aiActions-badge"]').exists()).toBe(false)
+  })
+
+  it('« Bientôt » au minimum de l’échelle de texte, 11 px (#127)', () => {
+    const w = mountWith(SidebarNav, fakeApi([]), { items: entries(false) })
+    expect(w.get('[data-test="nav-soon"]').classes()).toContain('text-caption')
   })
 
   it('en anglais', () => {

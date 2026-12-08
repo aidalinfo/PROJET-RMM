@@ -41,6 +41,8 @@
     "soon": "Soon",
     "comingSoon": "Available with an upcoming release",
     "profile": "My profile",
+    "menu": "Menu",
+    "closeMenu": "Close menu",
     "signOut": "Sign out",
     "executions": "Scripts",
     "eventLogs": "Windows logs",

@@ -41,6 +41,8 @@
     "soon": "Bientôt",
     "comingSoon": "Disponible avec un prochain lot",
     "profile": "Mon profil",
+    "menu": "Menu",
+    "closeMenu": "Fermer le menu",
     "signOut": "Se déconnecter",
     "executions": "Scripts",
     "eventLogs": "Journaux Windows",
