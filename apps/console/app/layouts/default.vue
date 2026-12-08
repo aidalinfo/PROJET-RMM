@@ -127,7 +127,7 @@ useHead({ titleTemplate: (title) => (title ? `${title} · ${t('app.name')}` : t(
           <span class="font-semibold text-ui truncate">{{ user?.name }}</span>
           <span class="text-small text-(--side-text-2) truncate">{{ role ? $t(`roles.${role}`) : user?.email }}</span>
         </NuxtLink>
-        <button type="button" class="size-[44px] min-[960px]:size-[38px] flex-none grid place-items-center rounded-(--radius-sm) bg-transparent text-(--side-text-2) cursor-pointer hover:bg-(--side-active) hover:text-(--side-text)" :title="$t('nav.signOut')" :aria-label="$t('nav.signOut')" data-test="sign-out" @click="signOut">
+        <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) bg-transparent text-(--side-text-2) cursor-pointer hover:bg-(--side-active) hover:text-(--side-text)" :title="$t('nav.signOut')" :aria-label="$t('nav.signOut')" data-test="sign-out" @click="signOut">
           <RmmIcon name="logout" :size="19" />
         </button>
       </div>
@@ -160,7 +160,7 @@ useHead({ titleTemplate: (title) => (title ? `${title} · ${t('app.name')}` : t(
               <span class="font-mono text-small uppercase">{{ locale }}</span>
             </button>
           </UDropdownMenu>
-          <button type="button" class="size-[44px] min-[960px]:size-[38px] grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2) hover:text-(--text)" :title="$t('header.theme')" :aria-label="$t('header.theme')" @click="toggleTheme">
+          <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2) hover:text-(--text)" :title="$t('header.theme')" :aria-label="$t('header.theme')" @click="toggleTheme">
             <RmmIcon :name="isDark ? 'light-mode' : 'dark-mode'" />
           </button>
         </div>

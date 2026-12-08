@@ -12,7 +12,8 @@
    - `rmm-list__inline` : cellule qui reste à côté de la suivante (case à cocher devant le nom) ;
    - `rmm-list__actions` : boutons d'action de la ligne, sans intitulé, en pied de fiche ;
    - `rmm-list__corner` : indicateur gardé en fiche, dans le coin haut droit (déplier une ligne) ;
-   - `rmm-list__desktop` : cellule masquée en fiche (chevron de fin de ligne).
+   - `rmm-list__desktop` : cellule masquée en fiche (chevron de fin de ligne) ;
+   - `rmm-list__row--dense` (main.css, lignes de 40 px au bureau) : la fiche reprend l'espacement de 14 px.
 
    Un vrai `<table>` suit le même mécanisme : `rmm-list` sur la table, `rmm-list__head` sur le `<thead>`,
    `rmm-list__row` sur chaque `<tr>`. En fiche, la table et son corps deviennent des blocs, et le retrait
@@ -46,6 +47,13 @@
     align-items: center;
     column-gap: 12px;
     row-gap: 2px;
+  }
+
+  /* Sélecteur doublé : main.css, chargée après cette feuille, définit la ligne dense à poids simple. */
+  .rmm-list__row.rmm-list__row--dense {
+    min-height: 0;
+    padding-top: 14px;
+    padding-bottom: 14px;
   }
 
   .rmm-list__row > * {

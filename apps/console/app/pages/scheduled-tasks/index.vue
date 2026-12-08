@@ -94,7 +94,7 @@ const cols = 'grid-cols-[minmax(180px,1.3fr)_minmax(160px,1fr)_minmax(150px,1fr)
         </div>
         <div v-else-if="state === 'pending'" class="px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
         <div v-else-if="!items.length" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ $t('scheduledTasks.empty') }}</div>
-        <div v-for="task in items" :key="task.id" class="rmm-list__row grid gap-4 items-center px-5 py-3.5 border-b border-(--border) text-ui" :class="cols" data-test="task-row">
+        <div v-for="task in items" :key="task.id" class="rmm-list__row rmm-list__row--dense grid gap-4 items-center px-5 border-b border-(--border) text-ui" :class="cols" data-test="task-row">
           <NuxtLink :to="`/scheduled-tasks/${task.id}`" class="font-medium truncate">{{ task.name }}</NuxtLink>
           <span class="text-(--text-2) truncate" :data-label="$t('scheduledTasks.columns.script')">{{ task.script_name }}</span>
           <span class="flex flex-col" :data-label="$t('scheduledTasks.columns.recurrence')"><span class="font-mono">{{ task.cron }}</span><span class="text-small text-(--text-3)">{{ task.timezone }}</span></span>

@@ -236,7 +236,7 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
       <div class="flex flex-col gap-1.5">
         <h1 class="rmm-h1 flex items-center gap-3">
           {{ currentGroup ? currentGroup.name : $t('devices.title') }}
-          <button v-if="currentGroup && can('manage_machines')" type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('groups.editTitle')" data-test="edit-group" @click="groupEditor.edit(currentGroup)">
+          <button v-if="currentGroup && can('manage_machines')" type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('groups.editTitle')" data-test="edit-group" @click="groupEditor.edit(currentGroup)">
             <RmmIcon name="edit" :size="18" />
           </button>
         </h1>
@@ -340,7 +340,7 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
             <span>{{ $t('devices.columns.device') }}</span><span>{{ $t('devices.columns.group') }}</span><span>{{ $t('devices.columns.os') }}</span><span>{{ $t('devices.columns.agent') }}</span><span>{{ $t('devices.columns.lastSeen') }}</span><span>{{ $t('devices.columns.status') }}</span>
           </div>
           <template v-if="loadState === 'pending' && machines.length === 0">
-            <div v-for="i in 6" :key="i" class="rmm-list__row grid items-center gap-4 px-5 py-3.5 border-b border-(--border)" :class="columns" data-test="skeleton">
+            <div v-for="i in 6" :key="i" class="rmm-list__row rmm-list__row--dense grid items-center gap-4 px-5 border-b border-(--border)" :class="columns" data-test="skeleton">
               <span /><div class="flex items-center gap-3"><div class="size-[38px] rounded-(--radius-sm) bg-(--surface-2)" /><div class="h-3 w-36 rounded bg-(--surface-2)" /></div>
               <div class="h-3 w-24 rounded bg-(--surface-2)" /><div class="h-3 w-28 rounded bg-(--surface-2)" /><div class="h-3 w-14 rounded bg-(--surface-2)" /><div class="h-3 w-20 rounded bg-(--surface-2)" /><div class="h-3 w-16 rounded bg-(--surface-2)" />
             </div>
@@ -348,7 +348,7 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
           <div
             v-for="m in machines"
             :key="m.id"
-            class="rmm-list__row grid items-center gap-4 px-5 py-3.5 border-b border-(--border) cursor-pointer hover:bg-(--surface-2)"
+            class="rmm-list__row rmm-list__row--dense grid items-center gap-4 px-5 border-b border-(--border) cursor-pointer hover:bg-(--surface-2)"
             :class="[columns, selected.has(m.id) ? 'bg-(--accent-soft)/40' : '', loadState === 'pending' ? 'opacity-60' : '']"
             data-test="device-row"
             @click="openDevice(m)"
@@ -401,9 +401,9 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
     <div class="flex items-center justify-between gap-4 text-(--text-2) text-ui">
       <span data-test="page-label">{{ pageLabel }}</span>
       <div class="flex items-center gap-2">
-        <button type="button" class="size-[34px] grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed" :disabled="filters.page <= 1" :title="$t('devices.pagination.previous')" @click="update({ page: filters.page - 1 }, false)"><RmmIcon name="chevron-left" :size="18" /></button>
+        <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed" :disabled="filters.page <= 1" :title="$t('devices.pagination.previous')" @click="update({ page: filters.page - 1 }, false)"><RmmIcon name="chevron-left" :size="18" /></button>
         <span class="font-mono text-small min-w-14 text-center">{{ filters.page }} / {{ pageCount }}</span>
-        <button type="button" class="size-[34px] grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed" :disabled="filters.page >= pageCount" :title="$t('devices.pagination.next')" data-test="next-page" @click="update({ page: filters.page + 1 }, false)"><RmmIcon name="chevron-right" :size="18" /></button>
+        <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed" :disabled="filters.page >= pageCount" :title="$t('devices.pagination.next')" data-test="next-page" @click="update({ page: filters.page + 1 }, false)"><RmmIcon name="chevron-right" :size="18" /></button>
       </div>
     </div>
 

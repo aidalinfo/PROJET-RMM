@@ -18,6 +18,10 @@
   --text-read: 16px; /* texte de lecture longue (aide) */
   --text-read--line-height: 1.6;
   --text-section: 20px; /* section d'une page de lecture */
+  /* Affichage, hors échelle de lecture : accroche du panneau de connexion, réservée au bureau (le panneau
+     est masqué sous 840 px). Le test de l'échelle refuse `text-display` ailleurs que dans layouts/auth.vue. */
+  --text-display: 46px;
+  --text-display--line-height: 1.05;
 
   /* Largeurs de page du brandbook : `max-w-form`, `max-w-read`, `max-w-page`. */
   --container-form: 760px; /* formulaire, page de réglages, assistant */
@@ -59,6 +63,13 @@
   --radius-sm: 8px;
   --h1: 28px;
   --h2: 16px;
+  /* Densité des listes principales (Appareils, Exécutions, Déploiements, Tâches planifiées) : lignes de
+     40 px au bureau, classe `rmm-list__row--dense`. Une ligne sur deux niveaux de texte grandit d'autant. */
+  --row-dense: 40px;
+  --row-dense-pad: 6px;
+  /* Bouton-icône standard (`rmm-icon-btn`) : 38 px au bureau, 44 px de zone tactile sous 960 px. */
+  --icon-btn: 38px;
+  --icon-btn-touch: 44px;
 }
 
 /* Thème sombre (classe posée par @nuxtjs/color-mode). */
@@ -247,6 +258,31 @@ body {
 .rmm-btn--lg {
   height: 44px;
   font-weight: 600;
+}
+
+/* Bouton-icône standard (brandbook, #128) : carré de 38 px au bureau, 44 px de zone tactile au téléphone et
+   à la tablette (sous 960 px, quand la barre latérale passe en tiroir). La classe ne fixe que la taille :
+   affichage, centrage, couleurs et survol restent à l'appelant (hors couche, un `display` ici écraserait
+   ses `hidden`). Hors standard : retraits de pastille, actions dans les lignes de liste, barres sombres
+   des sessions à distance. */
+.rmm-icon-btn {
+  flex: none;
+  width: var(--icon-btn);
+  height: var(--icon-btn);
+}
+
+@media (max-width: 959.98px) {
+  .rmm-icon-btn {
+    width: var(--icon-btn-touch);
+    height: var(--icon-btn-touch);
+  }
+}
+
+/* Ligne dense d'une liste principale : 40 px au bureau. En fiche (sous 640 px), list.css rend l'espacement. */
+.rmm-list__row--dense {
+  min-height: var(--row-dense);
+  padding-top: var(--row-dense-pad);
+  padding-bottom: var(--row-dense-pad);
 }
 
 /* Pastille d'état ou de rôle. */

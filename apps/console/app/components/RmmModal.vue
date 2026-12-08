@@ -42,7 +42,7 @@ const contentClass = computed(() => `${WIDTHS[props.width]} rounded-(--radius) b
             <h2 class="rmm-h2 text-section! leading-[1.2]">{{ title }}</h2>
             <p v-if="description" class="m-0 text-ui text-(--text-2)">{{ description }}</p>
           </div>
-          <button type="button" class="size-8 shrink-0 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('common.close')" @click="open = false">
+          <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('common.close')" @click="open = false">
             <RmmIcon name="close" />
           </button>
         </div>

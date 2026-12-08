@@ -52,7 +52,7 @@ async function copyXml() {
           <span v-else>{{ dateFmt.format(new Date(record.time_created)) }}</span>
         </div>
       </div>
-      <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="t('common.close')" @click="emit('close')">
+      <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="t('common.close')" @click="emit('close')">
         <RmmIcon name="close" />
       </button>
     </div>

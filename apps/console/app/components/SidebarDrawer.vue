@@ -50,7 +50,7 @@ onBeforeUnmount(() => {
     <button
       ref="closeButton"
       type="button"
-      class="absolute top-3.5 right-2.5 size-[44px] grid place-items-center rounded-(--radius-sm) bg-transparent text-(--side-text-2) cursor-pointer hover:bg-(--side-active) hover:text-(--side-text) min-[960px]:hidden"
+      class="absolute top-3.5 right-2.5 rmm-icon-btn grid place-items-center rounded-(--radius-sm) bg-transparent text-(--side-text-2) cursor-pointer hover:bg-(--side-active) hover:text-(--side-text) min-[960px]:hidden"
       :title="t('nav.closeMenu')"
       :aria-label="t('nav.closeMenu')"
       data-test="drawer-close"

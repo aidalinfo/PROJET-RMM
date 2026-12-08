@@ -28,6 +28,12 @@ vi.mock('~/utils/auth-client', () => ({ authClient: { getSession: async () => ({
 
 // Lue sur le disque : dans l'environnement Nuxt, un import `?raw` d'une feuille revient vide.
 const listCss = readFileSync(resolve(process.cwd(), 'app/assets/css/list.css'), 'utf8')
+// Ligne dense (main.css, chargée après list.css) : jetons et règle, reprises telles quelles.
+const mainCss = readFileSync(resolve(process.cwd(), 'app/assets/css/main.css'), 'utf8')
+const denseCss = [
+  `:root { ${mainCss.match(/--row-dense: [^;]+;/)![0]} ${mainCss.match(/--row-dense-pad: [^;]+;/)![0]} }`,
+  mainCss.match(/\.rmm-list__row--dense \{[^}]*\}/)![0],
+].join('\n')
 
 const DEP = '6b6b6b6b-0000-4000-8000-000000000001'
 const TASK = '7c7c7c7c-0000-4000-8000-000000000001'
@@ -80,7 +86,7 @@ afterEach(async () => {
 function injectListCss() {
   const style = document.createElement('style')
   style.dataset.test = 'list-css'
-  style.textContent = `.grid { display: grid; } .min-w-1040 { min-width: 1040px; }\n${listCss}`
+  style.textContent = `.grid { display: grid; } .min-w-1040 { min-width: 1040px; }\n${listCss}\n${denseCss}`
   document.head.appendChild(style)
 }
 
@@ -94,7 +100,7 @@ function sampleList(): HTMLElement {
     <div class="rmm-list min-w-1040">
       <div class="rmm-list__head" data-test="head"><span>Nom</span><span>État</span></div>
       <div class="rmm-list__head rmm-list__head--tools" data-test="tools"><button class="rmm-list__keep" data-test="keep"></button><span data-test="tools-label">Nom</span></div>
-      <div class="rmm-list__row grid" data-test="row">
+      <div class="rmm-list__row rmm-list__row--dense grid" data-test="row">
         <button class="rmm-list__inline" data-test="inline"></button>
         <span data-test="title">PC-0001</span>
         <span data-label="État" data-test="cell">En ligne</span>
@@ -143,6 +149,9 @@ describe('mécanisme des fiches (app/assets/css/list.css)', () => {
     expect(getComputedStyle(q('cell')).flexBasis).toBe('100%')
     expect(getComputedStyle(q('inline')).flexBasis).toBe('auto')
     expect(getComputedStyle(q('title')).flexBasis).toBe('0px')
+    // La fiche reprend son espacement : la densité de 40 px ne vaut qu'au bureau.
+    expect(getComputedStyle(q('row')).paddingTop).toBe('14px')
+    expect(getComputedStyle(q('row')).minHeight).toBe('0')
   })
 
   it('1 280 px : la grille reste telle quelle', () => {
@@ -155,6 +164,9 @@ describe('mécanisme des fiches (app/assets/css/list.css)', () => {
     expect(getComputedStyle(root.querySelector('.rmm-list')!).minWidth).toBe('1040px')
     expect(getComputedStyle(q('head')).position).not.toBe('absolute')
     expect(getComputedStyle(q('chevron')).display).not.toBe('none')
+    // Ligne dense (#117) : 40 px au bureau.
+    expect(getComputedStyle(q('row')).minHeight).toBe('40px')
+    expect(getComputedStyle(q('row')).paddingTop).toBe('6px')
   })
 })
 
@@ -166,6 +178,9 @@ function expectCards(root: Element, rowSelector: string, labels: string[]) {
   expect(rows.length).toBeGreaterThan(0)
   for (const row of rows) {
     expect(row.classList.contains('rmm-list__row')).toBe(true)
+    // Listes principales denses (#117) : lignes de 40 px au bureau, sans espacement vertical propre.
+    expect(row.classList.contains('rmm-list__row--dense')).toBe(true)
+    expect([...row.classList].filter((c) => /^py-/.test(c))).toEqual([])
     const cells = [...row.children].filter((c) => !['rmm-list__inline', 'rmm-list__desktop', 'rmm-list__actions'].some((k) => c.classList.contains(k)))
     const [title, ...values] = cells
     expect(title?.getAttribute('data-label')).toBeNull()

@@ -262,7 +262,7 @@ async function remove() {
             <RmmIcon name="screen-share" :size="18" />{{ $t('devices.detail.remote') }}
           </span>
           <UDropdownMenu :items="menuItems" :content="{ align: 'end' }">
-            <button type="button" class="size-[38px] grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer hover:bg-(--surface-2)" :title="$t('devices.detail.more')" data-test="more-actions">
+            <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer hover:bg-(--surface-2)" :title="$t('devices.detail.more')" data-test="more-actions">
               <RmmIcon name="more-horiz" />
             </button>
           </UDropdownMenu>

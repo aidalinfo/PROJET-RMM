@@ -104,7 +104,7 @@ async function copy(kind: 'command' | 'verify') {
       <template v-if="command">
         <div class="relative rounded-(--radius-sm) bg-(--term-bg) text-[oklch(0.92_0.01_260)]">
           <pre class="m-0 px-3.5 py-3 pr-12 font-mono text-ui whitespace-pre-wrap break-all" data-test="install-command">{{ command }}</pre>
-          <button type="button" class="absolute top-2 right-2 size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-inherit cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="$t('parc.copy')" data-test="copy-command" @click="copy('command')">
+          <button type="button" class="absolute top-2 right-2 rmm-icon-btn grid place-items-center rounded-(--radius-sm) bg-transparent text-inherit cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="$t('parc.copy')" data-test="copy-command" @click="copy('command')">
             <RmmIcon :name="copied === 'command' ? 'check' : 'content-copy'" :size="18" />
           </button>
         </div>

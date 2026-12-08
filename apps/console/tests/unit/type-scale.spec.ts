@@ -21,13 +21,13 @@ const HANDWRITTEN_SIZE = /\btext-\[[\d.]+(?:px|rem)\]|\btext-(?:xs|sm|base|lg|xl
 // Largeur de page : 700 px et plus (les colonnes, champs et paragraphes plus étroits gardent la leur).
 const PAGE_WIDTH = /\bmax-w-\[(?:[7-9]\d\d|\d{4,})px\]/g
 
-// Planches hors de l'échelle, que le brandbook exempte (affichages, pas du texte de lecture).
-const SIZE_EXCEPTIONS: Record<string, string[]> = {
-  'app/layouts/auth.vue': ['text-[46px]'], // accroche du panneau de connexion
-  'app/pages/login/two-factor.vue': ['text-[28px]'], // saisie du code à six chiffres
-  'app/pages/settings/organization.vue': ['text-[26px]'], // initiale du logo de l'organisation
-  'app/pages/settings/profile.vue': ['text-[22px]'], // initiales de l'avatar
-}
+// Plus aucune exception (arbitrage du 8 décembre 2026, #121) : code 2FA au jeton `--h1`, initiales dans
+// le composant RmmAvatar (taille dérivée du diamètre), accroche de connexion au jeton `text-display`.
+const SIZE_EXCEPTIONS: Record<string, string[]> = {}
+
+// Jeton d'affichage réservé à l'accroche du panneau de connexion (bureau seulement).
+const DISPLAY = /\btext-display\b/g
+const DISPLAY_ALLOWED = 'app/layouts/auth.vue'
 
 export function findHandwritten(source: string, allowed: string[] = []): string[] {
   return [...source.matchAll(HANDWRITTEN_SIZE)].map((m) => m[0]).filter((c) => !allowed.includes(c))
@@ -40,9 +40,14 @@ describe('échelle de texte et largeurs du brandbook', () => {
     expect(findHandwritten('<p class="text-[13px] text-xs text-ui text-(--text-2) text-left">')).toEqual(['text-[13px]', 'text-xs'])
   })
 
+  it('le jeton `display` ne sert qu’à l’accroche de connexion', () => {
+    expect(readFileSync(join(root, DISPLAY_ALLOWED), 'utf8').match(DISPLAY)).toHaveLength(1)
+  })
+
   it.each(files.map((f) => [relative(root, f), f]))('%s', (name, file) => {
     const source = readFileSync(file, 'utf8')
     expect(findHandwritten(source, SIZE_EXCEPTIONS[name])).toEqual([])
+    if (name !== DISPLAY_ALLOWED) expect(source.match(DISPLAY) ?? []).toEqual([])
     // Largeur de page : pages et coque. Modales et panneau de connexion gardent leur largeur propre.
     if (name.startsWith('app/pages/') || name === 'app/layouts/default.vue' || name === 'app/components/SettingsShell.vue') {
       expect(source.match(PAGE_WIDTH) ?? []).toEqual([])

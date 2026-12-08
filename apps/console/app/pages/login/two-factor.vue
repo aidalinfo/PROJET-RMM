@@ -71,7 +71,7 @@ function toggleBackup() {
       required
       :placeholder="$t('auth.twoFactor.codePlaceholder')"
       :aria-label="$t('auth.twoFactor.codeLabel')"
-      class="rmm-input h-[60px]! text-center font-mono text-[28px] tracking-[0.5em]"
+      class="rmm-input h-[60px]! text-center font-mono text-(length:--h1) tracking-[0.5em]"
     >
     <input
       v-else

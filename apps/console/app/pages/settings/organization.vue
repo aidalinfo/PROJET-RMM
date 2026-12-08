@@ -80,7 +80,7 @@ async function deleteOrganization() {
       <SettingsCard :title="$t('settings.organization.identity')" :description="$t('settings.organization.identityDescription')">
         <div class="pt-3 pb-4 flex flex-col gap-5">
           <div class="flex items-center gap-4">
-            <div class="size-16 flex-none rounded-(--radius) border border-dashed border-(--text-3) bg-(--surface-2) grid place-items-center text-(--text-2) font-semibold text-[26px]">{{ initials(name).slice(0, 1) }}</div>
+            <RmmAvatar :size="64" class="rounded-(--radius) border border-dashed border-(--text-3) bg-(--surface-2) text-(--text-2)">{{ initials(name).slice(0, 1) }}</RmmAvatar>
           </div>
           <div class="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
             <label class="flex flex-col gap-1.5">

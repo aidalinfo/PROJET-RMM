@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // Lancement d'un script. Sélection reçue par `?machines=<id>,<id>` (liste des appareils) et script de
 // la bibliothèque par `?script=<id>` ; à l'envoi, le suivi en direct s'ouvre sur le détail.
+// Largeur `max-w-read` (1 080 px) et non `max-w-form` : le formulaire contient le tableau des postes
+// (MachinePicker), arbitrage du brandbook du 8 décembre 2026 (#122, #133).
 import type { Schemas } from '@rmm/api-client'
 
 import ExecutionLauncher from '~/components/ExecutionLauncher.vue'
@@ -27,7 +29,7 @@ async function onStarted(created: Schemas['CreatedExecutionDto']) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 max-w-form">
+  <div class="flex flex-col gap-6 max-w-read">
     <BackButton to="/executions" />
     <div class="flex items-start gap-3.5">
       <span class="size-10 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent-strong)"><RmmIcon name="code" :size="22" /></span>

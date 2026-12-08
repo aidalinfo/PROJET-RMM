@@ -80,7 +80,7 @@ const cols = 'grid-cols-[minmax(200px,1.4fr)_minmax(180px,1.2fr)_130px_minmax(20
           v-for="d in items"
           :key="d.id"
           :to="`/deployments/${d.id}`"
-          class="rmm-list__row grid gap-4 items-center px-5 py-3.5 border-b border-(--border) text-(--text) no-underline hover:no-underline hover:bg-(--surface-2)"
+          class="rmm-list__row rmm-list__row--dense grid gap-4 items-center px-5 border-b border-(--border) text-(--text) no-underline hover:no-underline hover:bg-(--surface-2)"
           :class="cols"
           data-test="deployment-row"
         >

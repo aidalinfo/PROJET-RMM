@@ -55,7 +55,7 @@ const cols = 'grid-cols-[150px_minmax(240px,2fr)_120px_170px_minmax(120px,1fr)_2
           <button type="button" class="rmm-btn ml-3" @click="load(offset)">{{ t('common.retry') }}</button>
         </div>
         <template v-else-if="loading && !items.length">
-          <div v-for="i in 4" :key="i" class="rmm-list__row grid gap-4 items-center px-5 py-4 border-b border-(--border)" :class="cols">
+          <div v-for="i in 4" :key="i" class="rmm-list__row rmm-list__row--dense grid gap-4 items-center px-5 border-b border-(--border)" :class="cols">
             <div class="h-3 w-24 rounded bg-(--surface-2)" /><div class="h-3 w-48 rounded bg-(--surface-2)" /><div class="h-3 w-16 rounded bg-(--surface-2)" /><div class="h-3 w-24 rounded bg-(--surface-2)" /><div class="h-3 w-20 rounded bg-(--surface-2)" /><span />
           </div>
         </template>
@@ -64,7 +64,7 @@ const cols = 'grid-cols-[150px_minmax(240px,2fr)_120px_170px_minmax(120px,1fr)_2
           v-for="e in items"
           :key="e.id"
           :to="`/executions/${e.id}`"
-          class="rmm-list__row grid gap-4 items-center px-5 py-3.5 border-b border-(--border) text-(--text) no-underline hover:no-underline hover:bg-(--surface-2)"
+          class="rmm-list__row rmm-list__row--dense grid gap-4 items-center px-5 border-b border-(--border) text-(--text) no-underline hover:no-underline hover:bg-(--surface-2)"
           :class="cols"
           :data-execution="e.id"
         >

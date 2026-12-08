@@ -327,7 +327,7 @@ async function removeMember() {
               <span class="text-ui text-(--text-2)">{{ selected.email }}</span>
               <span class="self-start mt-1 rmm-pill bg-(--ok-soft) text-(--ok)"><span class="size-1.5 rounded-full bg-current" />{{ $t('users.member.active') }}</span>
             </div>
-            <button type="button" class="size-[34px] grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('common.close')" @click="selected = null">
+            <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('common.close')" @click="selected = null">
               <RmmIcon name="close" />
             </button>
           </div>

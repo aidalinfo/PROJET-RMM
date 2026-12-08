@@ -40,7 +40,7 @@ describe('SidebarDrawer', () => {
     expect(aside.classes()).not.toContain('invisible')
     expect(w.find('[data-test="drawer-backdrop"]').exists()).toBe(true)
     const close = w.get('[data-test="drawer-close"]')
-    expect(close.classes()).toContain('size-[44px]')
+    expect(close.classes()).toContain('rmm-icon-btn')
     expect(close.attributes('aria-label')).toBe('Fermer le menu')
     expect(document.activeElement).toBe(close.element)
     expect(document.documentElement.style.overflow).toBe('hidden')
