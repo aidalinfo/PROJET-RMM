@@ -19,7 +19,7 @@ const current = ref<Schemas['CreatedExecutionDto'] | null>(null)
   <div class="flex flex-col gap-4">
     <template v-if="current">
       <div class="flex items-center gap-2 flex-wrap">
-        <NuxtLink :to="`/executions/${current.execution.id}`" class="text-[13px]">{{ t('executions.panel.openDetail') }}</NuxtLink>
+        <NuxtLink :to="`/executions/${current.execution.id}`" class="text-ui">{{ t('executions.panel.openDetail') }}</NuxtLink>
         <span class="flex-1" />
         <button type="button" class="rmm-btn" data-test="new-run" @click="current = null">
           <RmmIcon name="add" :size="18" />{{ t('executions.panel.newRun') }}

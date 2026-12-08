@@ -65,11 +65,11 @@ function installDate(value: string | null | undefined): string {
 <template>
   <div class="flex flex-col gap-4">
     <div class="flex items-center gap-3 flex-wrap">
-      <span class="text-(--text-2) text-[13px]" data-test="software-count">{{ state === 'success' ? $t('devices.software.count', { shown: filtered.length, total: items.length }) : '' }}</span>
+      <span class="text-(--text-2) text-ui" data-test="software-count">{{ state === 'success' ? $t('devices.software.count', { shown: filtered.length, total: items.length }) : '' }}</span>
       <div class="flex-1" />
       <label class="flex items-center gap-2 w-[280px] h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
         <RmmIcon name="filter-list" :size="18" />
-        <input v-model="search" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-[13px]" :placeholder="$t('devices.software.search')" :aria-label="$t('devices.software.search')" data-test="software-search">
+        <input v-model="search" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui" :placeholder="$t('devices.software.search')" :aria-label="$t('devices.software.search')" data-test="software-search">
       </label>
     </div>
     <div v-if="state === 'error'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="load-error">
@@ -78,7 +78,7 @@ function installDate(value: string | null | undefined): string {
     </div>
     <div v-else class="rmm-card overflow-x-auto">
       <div class="min-w-[720px]">
-        <div class="grid grid-cols-[minmax(220px,2fr)_minmax(160px,1.3fr)_140px_130px] gap-4 px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)">
+        <div class="grid grid-cols-[minmax(220px,2fr)_minmax(160px,1.3fr)_140px_130px] gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)">
           <span>{{ $t('devices.software.columns.name') }}</span><span>{{ $t('devices.software.columns.publisher') }}</span><span>{{ $t('devices.software.columns.version') }}</span><span>{{ $t('devices.software.columns.installed') }}</span>
         </div>
         <div v-if="state === 'pending'" class="px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
@@ -86,8 +86,8 @@ function installDate(value: string | null | undefined): string {
           <div v-for="(s, i) in filtered" :key="`${s.name}-${s.version}-${i}`" class="grid grid-cols-[minmax(220px,2fr)_minmax(160px,1.3fr)_140px_130px] gap-4 items-center px-5 py-3 border-b border-(--border)" data-test="software-row">
             <span class="font-medium truncate" :title="s.name">{{ s.name }}</span>
             <span class="text-(--text-2) truncate">{{ s.publisher }}</span>
-            <span class="font-mono text-[13px] text-(--text-2) truncate">{{ s.version }}</span>
-            <span class="text-[13px] text-(--text-2)">{{ installDate(s.install_date) }}</span>
+            <span class="font-mono text-ui text-(--text-2) truncate">{{ s.version }}</span>
+            <span class="text-ui text-(--text-2)">{{ installDate(s.install_date) }}</span>
           </div>
           <div v-if="filtered.length === 0" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ items.length ? $t('devices.software.noMatch') : $t('devices.software.empty') }}</div>
         </template>

@@ -47,7 +47,7 @@ const cols = 'grid-cols-[150px_minmax(240px,2fr)_120px_170px_minmax(120px,1fr)_2
   <div class="flex flex-col gap-3">
     <div class="rmm-card overflow-x-auto">
       <div class="min-w-[900px]">
-        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)" :class="cols">
+        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
           <span>{{ t('executions.history.date') }}</span><span>{{ t('executions.history.script') }}</span><span>{{ t('executions.history.shell') }}</span><span>{{ t('executions.history.context') }}</span><span>{{ t('executions.history.author') }}</span><span />
         </div>
         <div v-if="failed" class="px-5 py-16 text-center text-(--text-2)">
@@ -68,16 +68,16 @@ const cols = 'grid-cols-[150px_minmax(240px,2fr)_120px_170px_minmax(120px,1fr)_2
           :class="cols"
           :data-execution="e.id"
         >
-          <span class="text-[13px] text-(--text-2)">{{ dateFmt.format(new Date(e.created_at)) }}</span>
-          <span class="font-mono text-[13px] truncate">{{ firstLine(e.script) }}</span>
+          <span class="text-ui text-(--text-2)">{{ dateFmt.format(new Date(e.created_at)) }}</span>
+          <span class="font-mono text-ui truncate">{{ firstLine(e.script) }}</span>
           <span><span class="rmm-pill bg-(--surface-2) text-(--text)">{{ t(`executions.shell.${e.shell}`) }}</span></span>
-          <span class="flex items-center gap-1.5 text-[13px]"><RmmIcon :name="e.context === 'system' ? 'shield' : 'person'" :size="16" class="text-(--text-2)" />{{ t(`executions.context.${e.context}`) }}</span>
-          <span class="text-[13px] text-(--text-2) truncate">{{ authorName ? authorName(e.author) : e.author }}</span>
+          <span class="flex items-center gap-1.5 text-ui"><RmmIcon :name="e.context === 'system' ? 'shield' : 'person'" :size="16" class="text-(--text-2)" />{{ t(`executions.context.${e.context}`) }}</span>
+          <span class="text-ui text-(--text-2) truncate">{{ authorName ? authorName(e.author) : e.author }}</span>
           <RmmIcon name="chevron-right" :size="18" class="text-(--text-3)" />
         </NuxtLink>
       </div>
     </div>
-    <div class="flex items-center justify-end gap-2 text-[13px] text-(--text-2)">
+    <div class="flex items-center justify-end gap-2 text-ui text-(--text-2)">
       <span class="font-mono">{{ t('executions.history.page', { page }) }}</span>
       <button type="button" class="rmm-btn h-8! px-2.5!" :disabled="offset === 0 || loading" :title="t('executions.history.previous')" @click="load(Math.max(0, offset - pageSize))">
         <RmmIcon name="chevron-left" :size="18" />

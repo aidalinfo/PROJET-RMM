@@ -57,7 +57,7 @@ function toggleBackup() {
 <template>
   <BackButton to="/login" />
   <AuthHeading :title="$t('auth.twoFactor.title')" :subtitle="useBackup ? $t('auth.twoFactor.backupSubtitle') : $t('auth.twoFactor.subtitle')" />
-  <div v-if="oauthExpired" role="alert" class="flex flex-col gap-1.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="oauth-expired">
+  <div v-if="oauthExpired" role="alert" class="flex flex-col gap-1.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="oauth-expired">
     <span>{{ $t('mcp.login.expired') }}</span>
     <a href="/login" class="self-start" data-test="oauth-expired-login">{{ $t('mcp.login.withoutRequest') }}</a>
   </div>
@@ -82,13 +82,13 @@ function toggleBackup() {
       :aria-label="$t('auth.twoFactor.backupLabel')"
       class="rmm-input rmm-input--lg font-mono text-center"
     >
-    <label class="flex items-center gap-2.5 text-(--text-2) text-[13px] cursor-pointer">
+    <label class="flex items-center gap-2.5 text-(--text-2) text-ui cursor-pointer">
       <input v-model="trustDevice" type="checkbox" class="size-4 m-0 accent-(--accent)">{{ $t('auth.twoFactor.trust') }}
     </label>
     <FormError :message="error" />
     <div class="flex flex-col gap-3.5">
       <button type="submit" class="rmm-btn rmm-btn--primary rmm-btn--lg" :disabled="pending">{{ $t('auth.twoFactor.submit') }}</button>
-      <a href="#" class="self-center text-[13px]" @click.prevent="toggleBackup">{{ useBackup ? $t('auth.twoFactor.useApp') : $t('auth.twoFactor.useBackup') }}</a>
+      <a href="#" class="self-center text-ui" @click.prevent="toggleBackup">{{ useBackup ? $t('auth.twoFactor.useApp') : $t('auth.twoFactor.useBackup') }}</a>
     </div>
   </form>
 </template>

@@ -659,14 +659,14 @@ defineExpose({ open, terminate, leave })
     <div v-if="phase === 'setup' && !autoPending" class="rmm-card p-6 flex flex-col gap-5" data-test="desktop-setup">
       <div class="flex flex-col gap-1">
         <h2 class="rmm-h2">{{ t('desktop.setup.title') }}</h2>
-        <p class="m-0 text-(--text-2) text-[13px]">{{ t('desktop.setup.description', { name: machine.hostname }) }}</p>
+        <p class="m-0 text-(--text-2) text-ui">{{ t('desktop.setup.description', { name: machine.hostname }) }}</p>
       </div>
-      <div v-if="machine.status !== 'online'" role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="offline-hint">
+      <div v-if="machine.status !== 'online'" role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="offline-hint">
         <RmmIcon name="cloud-off" :size="18" class="text-(--warn)" />
         <span>{{ t('desktop.setup.offline', { name: machine.hostname }) }}</span>
       </div>
-      <p class="m-0 text-(--text-2) text-[13px]" data-test="setup-consent">{{ android ? t('desktop.android.setup.consent') : t('desktop.setup.consent') }}</p>
-      <label class="flex items-start gap-2.5 text-[13px] cursor-pointer">
+      <p class="m-0 text-(--text-2) text-ui" data-test="setup-consent">{{ android ? t('desktop.android.setup.consent') : t('desktop.setup.consent') }}</p>
+      <label class="flex items-start gap-2.5 text-ui cursor-pointer">
         <input v-model="viewOnlyChoice" type="checkbox" class="mt-0.5" data-test="view-only">
         <span class="flex flex-col gap-0.5">
           <span class="font-medium">{{ t('desktop.viewOnly.label') }}</span>
@@ -678,7 +678,7 @@ defineExpose({ open, terminate, leave })
         <button type="button" class="rmm-btn rmm-btn--primary" data-test="open-desktop" @click="open">
           <RmmIcon :name="android ? 'mobile-2' : 'desktop-windows'" :size="18" />{{ viewOnlyChoice ? t('desktop.viewOnly.open') : t('desktop.setup.open') }}
         </button>
-        <span class="text-xs text-(--text-3)">{{ t('desktop.setup.audited') }}</span>
+        <span class="text-small text-(--text-3)">{{ t('desktop.setup.audited') }}</span>
       </div>
     </div>
 
@@ -686,21 +686,21 @@ defineExpose({ open, terminate, leave })
       <div class="relative rounded-(--radius) overflow-hidden bg-(--term-bg) border border-(--border)">
         <!-- Barre d'outils sur une ligne à partir de 1280 px : le titre se tronque plutôt que de faire
              passer les actions à la ligne ; la télémétrie (encodeur, débit, latence) a sa propre bande. -->
-        <div class="flex items-center gap-2.5 flex-wrap xl:flex-nowrap pl-4 pr-2.5 py-2 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-[13px]" data-test="desktop-toolbar">
+        <div class="flex items-center gap-2.5 flex-wrap xl:flex-nowrap pl-4 pr-2.5 py-2 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-ui" data-test="desktop-toolbar">
           <RmmIcon :name="android ? 'mobile-2' : 'desktop-windows'" :size="18" />
           <span class="min-w-0 truncate" data-test="desktop-title">{{ t('desktop.title', { name: machine.hostname }) }}</span>
-          <span v-if="session?.joined" class="flex-none inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[oklch(1_0_0/.08)] text-xs whitespace-nowrap" data-test="desktop-joined">
+          <span v-if="session?.joined" class="flex-none inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[oklch(1_0_0/.08)] text-small whitespace-nowrap" data-test="desktop-joined">
             <RmmIcon name="group" :size="14" />{{ t('desktop.joined') }}
           </span>
-          <span v-if="viewOnly" class="flex-none inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[oklch(1_0_0/.08)] text-xs whitespace-nowrap" data-test="desktop-view-only">
+          <span v-if="viewOnly" class="flex-none inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[oklch(1_0_0/.08)] text-small whitespace-nowrap" data-test="desktop-view-only">
             <RmmIcon name="visibility" :size="14" />{{ t('desktop.viewOnly.badge') }}
           </span>
-          <span class="flex-none text-xs text-[oklch(0.62_0.01_260)] whitespace-nowrap" data-test="desktop-status">{{ statusText }}</span>
+          <span class="flex-none text-small text-[oklch(0.62_0.01_260)] whitespace-nowrap" data-test="desktop-status">{{ statusText }}</span>
           <div class="flex-1" />
           <div class="flex-none flex items-center gap-1.5">
             <select
               v-if="phase === 'live' && screens.length > 1"
-              class="h-[30px] rounded-(--radius-sm) bg-transparent text-xs text-[oklch(0.8_0.01_260)] border border-[oklch(1_0_0/.15)]"
+              class="h-[30px] rounded-(--radius-sm) bg-transparent text-small text-[oklch(0.8_0.01_260)] border border-[oklch(1_0_0/.15)]"
               :aria-label="t('desktop.screens.label')"
               :value="selectedScreen === null ? 'all' : String(selectedScreen)"
               data-test="screen-select"
@@ -711,7 +711,7 @@ defineExpose({ open, terminate, leave })
             </select>
             <select
               v-if="phase === 'live'"
-              class="h-[30px] rounded-(--radius-sm) bg-transparent text-xs text-[oklch(0.8_0.01_260)] border border-[oklch(1_0_0/.15)]"
+              class="h-[30px] rounded-(--radius-sm) bg-transparent text-small text-[oklch(0.8_0.01_260)] border border-[oklch(1_0_0/.15)]"
               :aria-label="t('desktop.quality.label')"
               :value="quality"
               data-test="quality-select"
@@ -737,11 +737,11 @@ defineExpose({ open, terminate, leave })
               <!-- Actions secondaires en icônes (maquette) : le libellé reste le nom accessible et l'infobulle. -->
               <template v-else>
                 <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="clipboardTitle" :aria-label="t('desktop.actions.sendClipboard')" :aria-disabled="linux || undefined" :disabled="inputSuspended" data-test="send-clipboard" @click="sendClipboard"><RmmIcon name="content-paste" :size="18" /></button>
-                <button type="button" class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="ctrlAltDelTitle" :aria-disabled="noSecureAttention || undefined" :disabled="inputSuspended" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
+                <button type="button" class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="ctrlAltDelTitle" :aria-disabled="noSecureAttention || undefined" :disabled="inputSuspended" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
                 <button
                   ref="keyboardToggle"
                   type="button"
-                  class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default"
+                  class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) text-[oklch(0.8_0.01_260)] text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default"
                   :class="keyboardOpen || held.length > 0 ? 'bg-[oklch(1_0_0/.12)]' : 'bg-transparent'"
                   :title="t('desktop.keyboard.open')"
                   aria-haspopup="dialog"
@@ -753,7 +753,7 @@ defineExpose({ open, terminate, leave })
               </template>
               <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.fullscreen')" :aria-label="t('desktop.actions.fullscreen')" data-test="fullscreen" @click="fullscreen"><RmmIcon name="fullscreen" :size="18" /></button>
               <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.leave')" :aria-label="t('desktop.actions.leave')" data-test="leave" @click="leave"><RmmIcon name="logout" :size="18" /></button>
-              <button type="button" class="h-[30px] px-2.5 ml-1 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-[oklch(0.72_0.16_25/.15)] text-[oklch(0.72_0.16_25)] text-xs font-medium cursor-pointer hover:bg-[oklch(0.72_0.16_25/.25)]" data-test="terminate" @click="terminate"><RmmIcon name="close" :size="16" />{{ t('desktop.actions.terminate') }}</button>
+              <button type="button" class="h-[30px] px-2.5 ml-1 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-[oklch(0.72_0.16_25/.15)] text-[oklch(0.72_0.16_25)] text-small font-medium cursor-pointer hover:bg-[oklch(0.72_0.16_25/.25)]" data-test="terminate" @click="terminate"><RmmIcon name="close" :size="16" />{{ t('desktop.actions.terminate') }}</button>
             </template>
           </div>
         </div>
@@ -762,22 +762,22 @@ defineExpose({ open, terminate, leave })
           ref="keyboardPanel"
           role="dialog"
           :aria-label="t('desktop.keyboard.title')"
-          class="absolute z-10 right-2.5 top-12 w-[min(560px,calc(100%-20px))] max-h-[calc(70vh-12px)] overflow-y-auto flex flex-col gap-4 p-4 rounded-(--radius-sm) bg-(--surface) text-(--text) border border-(--border) shadow-lg text-[13px]"
+          class="absolute z-10 right-2.5 top-12 w-[min(560px,calc(100%-20px))] max-h-[calc(70vh-12px)] overflow-y-auto flex flex-col gap-4 p-4 rounded-(--radius-sm) bg-(--surface) text-(--text) border border-(--border) shadow-lg text-ui"
           data-test="keyboard-panel"
           @keydown="onPanelKey"
         >
           <div class="flex items-center gap-3 flex-wrap">
             <span class="font-semibold flex-1">{{ t('desktop.keyboard.title') }}</span>
-            <label class="flex items-center gap-2 text-xs text-(--text-2)">
+            <label class="flex items-center gap-2 text-small text-(--text-2)">
               {{ t('desktop.keyboard.layout.label') }}
-              <select v-model="layout" class="rmm-input h-8! py-0! text-xs" data-test="keyboard-layout">
+              <select v-model="layout" class="rmm-input h-8! py-0! text-small" data-test="keyboard-layout">
                 <option v-for="l in KEYBOARD_LAYOUTS" :key="l" :value="l">{{ t(`desktop.keyboard.layout.${l}`) }}</option>
               </select>
             </label>
           </div>
 
           <section class="flex flex-col gap-1.5">
-            <h3 class="m-0 text-xs font-semibold uppercase tracking-wide text-(--text-3)">{{ t('desktop.keyboard.held.title') }}</h3>
+            <h3 class="m-0 text-small font-semibold uppercase tracking-wide text-(--text-3)">{{ t('desktop.keyboard.held.title') }}</h3>
             <div class="flex gap-1.5 flex-wrap">
               <button
                 v-for="m in MODIFIERS"
@@ -790,11 +790,11 @@ defineExpose({ open, terminate, leave })
                 @click="toggleHeld(m)"
               >{{ modifierLabel(m, kbOs, translate) }}</button>
             </div>
-            <span class="text-xs text-(--text-3)">{{ t('desktop.keyboard.held.hint') }}</span>
+            <span class="text-small text-(--text-3)">{{ t('desktop.keyboard.held.hint') }}</span>
           </section>
 
           <section v-for="g in shortcutGroups" :key="g.group" class="flex flex-col gap-1.5">
-            <h3 class="m-0 text-xs font-semibold uppercase tracking-wide text-(--text-3)">{{ t(`desktop.keyboard.groups.${g.group}`) }}</h3>
+            <h3 class="m-0 text-small font-semibold uppercase tracking-wide text-(--text-3)">{{ t(`desktop.keyboard.groups.${g.group}`) }}</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-1">
               <button
                 v-for="s in g.items"
@@ -805,13 +805,13 @@ defineExpose({ open, terminate, leave })
                 @click="sendShortcut(s.combo)"
               >
                 <span class="min-w-0 truncate">{{ t(`desktop.keyboard.shortcuts.${s.id}`) }}</span>
-                <kbd class="flex-none font-mono text-[11px] text-(--text-2) whitespace-nowrap">{{ s.label }}</kbd>
+                <kbd class="flex-none font-mono text-caption text-(--text-2) whitespace-nowrap">{{ s.label }}</kbd>
               </button>
             </div>
           </section>
 
           <form class="flex flex-col gap-1.5" data-test="keyboard-custom" @submit.prevent="sendCustom">
-            <h3 class="m-0 text-xs font-semibold uppercase tracking-wide text-(--text-3)">{{ t('desktop.keyboard.custom.title') }}</h3>
+            <h3 class="m-0 text-small font-semibold uppercase tracking-wide text-(--text-3)">{{ t('desktop.keyboard.custom.title') }}</h3>
             <div class="flex items-center gap-1.5 flex-wrap">
               <button
                 v-for="m in MODIFIERS"
@@ -830,12 +830,12 @@ defineExpose({ open, terminate, leave })
               </select>
               <button type="submit" class="rmm-btn rmm-btn--primary h-8!" :disabled="!customCombo" data-test="custom-send">{{ t('desktop.keyboard.custom.send') }}</button>
             </div>
-            <span class="text-xs text-(--text-3)" data-test="custom-preview">{{ customCombo ? t('desktop.keyboard.custom.preview', { combo: customLabel }) : t('desktop.keyboard.custom.hint') }}</span>
+            <span class="text-small text-(--text-3)" data-test="custom-preview">{{ customCombo ? t('desktop.keyboard.custom.preview', { combo: customLabel }) : t('desktop.keyboard.custom.hint') }}</span>
           </form>
         </div>
         <div
           v-if="encoderText || stats || latency !== null || rtt !== null"
-          class="flex items-center gap-x-4 gap-y-1 flex-wrap px-4 py-1.5 border-b border-[oklch(1_0_0/.08)] text-xs text-[oklch(0.62_0.01_260)]"
+          class="flex items-center gap-x-4 gap-y-1 flex-wrap px-4 py-1.5 border-b border-[oklch(1_0_0/.08)] text-small text-[oklch(0.62_0.01_260)]"
           data-test="desktop-telemetry"
         >
           <span v-if="encoderText" data-test="desktop-encoder" :data-codec="encoderInfo?.codec" :data-hardware="encoderInfo?.hardware">{{ encoderText }}</span>
@@ -843,18 +843,18 @@ defineExpose({ open, terminate, leave })
           <span v-if="latency !== null" data-test="desktop-latency">{{ t('desktop.latency', { ms: latency }) }}</span>
           <span v-if="rtt !== null" data-test="desktop-rtt">{{ t('desktop.rtt', { ms: rtt }) }}</span>
         </div>
-        <div v-if="secureDesktop" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="secure-desktop">{{ t('desktop.secureDesktop') }}</div>
-        <div v-if="consent === 'asking'" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-asking">{{ t('desktop.consent.asking') }}</div>
-        <div v-else-if="consent === 'granted'" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-granted">{{ t('desktop.consent.granted') }}</div>
-        <div v-else-if="consent === 'notified'" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-notified">{{ t('desktop.consent.notified') }}</div>
-        <div v-if="paused" role="status" class="px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="control-paused">{{ t('desktop.android.paused') }}</div>
+        <div v-if="secureDesktop" role="status" class="px-4 py-2 text-small bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="secure-desktop">{{ t('desktop.secureDesktop') }}</div>
+        <div v-if="consent === 'asking'" role="status" class="px-4 py-2 text-small bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-asking">{{ t('desktop.consent.asking') }}</div>
+        <div v-else-if="consent === 'granted'" role="status" class="px-4 py-2 text-small bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-granted">{{ t('desktop.consent.granted') }}</div>
+        <div v-else-if="consent === 'notified'" role="status" class="px-4 py-2 text-small bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-notified">{{ t('desktop.consent.notified') }}</div>
+        <div v-if="paused" role="status" class="px-4 py-2 text-small bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="control-paused">{{ t('desktop.android.paused') }}</div>
         <!-- Téléphone sans service d'accessibilité : le dire, et proposer de faire afficher l'écran d'activation. -->
-        <div v-if="controlUnavailable && !viewOnly && phase === 'live'" role="status" class="flex items-center gap-2.5 flex-wrap px-4 py-2 text-xs bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="control-unavailable">
+        <div v-if="controlUnavailable && !viewOnly && phase === 'live'" role="status" class="flex items-center gap-2.5 flex-wrap px-4 py-2 text-small bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="control-unavailable">
           <RmmIcon name="touch-app" :size="16" />
           <span class="flex-1 min-w-0">{{ t('desktop.android.accessibility.unavailable') }}</span>
-          <button type="button" class="h-7 px-2.5 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-[oklch(0.82_0.14_80/.25)] text-[oklch(0.9_0.1_80)] text-xs font-medium cursor-pointer hover:bg-[oklch(0.82_0.14_80/.35)]" data-test="request-accessibility" @click="requestAccessibility">{{ t('desktop.android.accessibility.request') }}</button>
+          <button type="button" class="h-7 px-2.5 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-[oklch(0.82_0.14_80/.25)] text-[oklch(0.9_0.1_80)] text-small font-medium cursor-pointer hover:bg-[oklch(0.82_0.14_80/.35)]" data-test="request-accessibility" @click="requestAccessibility">{{ t('desktop.android.accessibility.request') }}</button>
         </div>
-        <div v-if="unsupported" role="alert" class="px-4 py-2 text-xs bg-(--err-soft)" data-test="desktop-unsupported">{{ t('desktop.unsupported') }}</div>
+        <div v-if="unsupported" role="alert" class="px-4 py-2 text-small bg-(--err-soft)" data-test="desktop-unsupported">{{ t('desktop.unsupported') }}</div>
         <canvas
           ref="canvas"
           tabindex="0"
@@ -880,7 +880,7 @@ defineExpose({ open, terminate, leave })
             <input id="desktop-type-text" v-model="typedText" class="rmm-input flex-1 min-w-0" autocomplete="off" :disabled="inputSuspended" :placeholder="t('desktop.android.text.placeholder')" data-test="type-text">
             <button type="submit" class="rmm-btn" :disabled="!typedValid || inputSuspended" data-test="send-text"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.android.text.send') }}</button>
           </div>
-          <span class="text-xs" :class="typedBytes > MAX_TYPED_TEXT_BYTES ? 'text-(--err)' : 'text-(--text-3)'">{{ t('desktop.android.text.hint', { bytes: typedBytes, max: MAX_TYPED_TEXT_BYTES }) }}</span>
+          <span class="text-small" :class="typedBytes > MAX_TYPED_TEXT_BYTES ? 'text-(--err)' : 'text-(--text-3)'">{{ t('desktop.android.text.hint', { bytes: typedBytes, max: MAX_TYPED_TEXT_BYTES }) }}</span>
         </form>
         <form class="flex flex-col gap-1.5" data-test="message-form" @submit.prevent="sendOperatorMessage">
           <label class="rmm-label" for="desktop-operator-message">{{ t('desktop.android.message.label') }}</label>
@@ -888,22 +888,22 @@ defineExpose({ open, terminate, leave })
             <input id="desktop-operator-message" v-model="operatorText" class="rmm-input flex-1 min-w-0" autocomplete="off" :placeholder="t('desktop.android.message.placeholder')" data-test="operator-message">
             <button type="submit" class="rmm-btn" :disabled="!operatorValid" data-test="send-message"><RmmIcon name="chat" :size="18" />{{ t('desktop.android.message.send') }}</button>
           </div>
-          <span class="text-xs" :class="operatorBytes > MAX_OPERATOR_MESSAGE_BYTES ? 'text-(--err)' : 'text-(--text-3)'">{{ t('desktop.android.message.hint', { bytes: operatorBytes, max: MAX_OPERATOR_MESSAGE_BYTES }) }}</span>
+          <span class="text-small" :class="operatorBytes > MAX_OPERATOR_MESSAGE_BYTES ? 'text-(--err)' : 'text-(--text-3)'">{{ t('desktop.android.message.hint', { bytes: operatorBytes, max: MAX_OPERATOR_MESSAGE_BYTES }) }}</span>
         </form>
       </div>
 
-      <div v-if="remoteClipboard !== null" role="status" class="flex items-center gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--surface-2) text-[13px]" data-test="remote-clipboard">
+      <div v-if="remoteClipboard !== null" role="status" class="flex items-center gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--surface-2) text-ui" data-test="remote-clipboard">
         <RmmIcon name="content-paste" :size="18" class="text-(--text-2)" />
         <span class="flex-1">{{ t('desktop.clipboard.received', { chars: remoteClipboard.length }) }}</span>
         <button type="button" class="rmm-btn h-8!" data-test="copy-remote-clipboard" @click="copyRemoteClipboard">{{ t('desktop.clipboard.copy') }}</button>
       </div>
 
-      <div v-if="phase === 'ended' && end" role="status" class="flex items-center gap-2.5 flex-wrap px-3.5 py-3 rounded-(--radius-sm) text-[13px]" :class="endIsError ? 'bg-(--err-soft)' : 'bg-(--surface-2)'" data-test="desktop-end">
+      <div v-if="phase === 'ended' && end" role="status" class="flex items-center gap-2.5 flex-wrap px-3.5 py-3 rounded-(--radius-sm) text-ui" :class="endIsError ? 'bg-(--err-soft)' : 'bg-(--surface-2)'" data-test="desktop-end">
         <RmmIcon :name="endIsError ? 'error' : 'check-circle'" :size="18" :class="endIsError ? 'text-(--err)' : 'text-(--text-2)'" />
         <span class="flex-1" :data-reason="end.reason">{{ endText }}</span>
         <button type="button" class="rmm-btn h-8!" data-test="desktop-reopen" @click="open">{{ t('desktop.actions.reopen') }}</button>
       </div>
-      <p v-if="notice" class="m-0 text-(--text-3) text-[13px]" role="status" data-test="desktop-notice">{{ notice }}</p>
+      <p v-if="notice" class="m-0 text-(--text-3) text-ui" role="status" data-test="desktop-notice">{{ notice }}</p>
     </div>
   </div>
 </template>

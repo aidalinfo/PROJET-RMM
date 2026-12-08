@@ -198,7 +198,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 max-w-[860px]">
+  <div class="flex flex-col gap-6 max-w-form">
     <BackButton to="/deployments" />
     <div class="flex items-start gap-3.5">
       <span class="size-10 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent)"><RmmIcon name="play-arrow" :size="22" /></span>
@@ -232,13 +232,13 @@ async function submit() {
             </select>
           </label>
         </div>
-        <span v-if="packageId && versions.length && !readyVersions.length" class="text-xs text-(--warn)">{{ $t('deployments.form.noReadyVersion') }}</span>
-        <span v-if="showProblems && problems.includes('version')" class="text-xs text-(--err)">{{ $t('deployments.form.problems.version') }}</span>
-        <div v-if="selectedVersion?.sha256" class="text-xs text-(--text-2) flex flex-col gap-0.5">
+        <span v-if="packageId && versions.length && !readyVersions.length" class="text-small text-(--warn)">{{ $t('deployments.form.noReadyVersion') }}</span>
+        <span v-if="showProblems && problems.includes('version')" class="text-small text-(--err)">{{ $t('deployments.form.problems.version') }}</span>
+        <div v-if="selectedVersion?.sha256" class="text-small text-(--text-2) flex flex-col gap-0.5">
           {{ $t('packages.upload.sha256') }}<span class="font-mono break-all">{{ selectedVersion.sha256 }}</span>
         </div>
       </template>
-      <div v-else class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--accent-soft) text-[13px]" role="note" data-test="updates-note">
+      <div v-else class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--accent-soft) text-ui" role="note" data-test="updates-note">
         <RmmIcon name="info" :size="18" class="text-(--accent)" />
         <span>{{ $t('deployments.form.updatesNote') }}</span>
       </div>
@@ -246,18 +246,18 @@ async function submit() {
       <div class="flex flex-col gap-2">
         <span class="rmm-label">{{ $t('deployments.form.target') }}</span>
         <SegmentedControl v-model="targetMode" :options="targetOptions" class="self-start" />
-        <span v-if="requirementText" class="text-xs text-(--text-2)" data-test="requirement">{{ $t('deployments.form.onlyCompatible', { system: requirementText }) }}</span>
+        <span v-if="requirementText" class="text-small text-(--text-2)" data-test="requirement">{{ $t('deployments.form.onlyCompatible', { system: requirementText }) }}</span>
         <MachinePicker v-if="targetMode === 'machines'" v-model="selected" :os="requiredSystem" :accept="acceptMachine" />
         <select v-else v-model="groupId" class="rmm-input cursor-pointer" data-test="group">
           <option value="" disabled>{{ $t('deployments.form.chooseGroup') }}</option>
           <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
         </select>
-        <span v-if="targetMode === 'group' && requirementText" class="text-xs text-(--text-2)" data-test="group-note">{{ $t('deployments.form.groupNotApplicable') }}</span>
-        <div v-if="incompatible.length" class="flex flex-wrap items-center gap-2 text-xs text-(--warn)" data-test="incompatible">
+        <span v-if="targetMode === 'group' && requirementText" class="text-small text-(--text-2)" data-test="group-note">{{ $t('deployments.form.groupNotApplicable') }}</span>
+        <div v-if="incompatible.length" class="flex flex-wrap items-center gap-2 text-small text-(--warn)" data-test="incompatible">
           <span>{{ $t('deployments.form.incompatible', { n: incompatible.length, system: requirementText, names: incompatible.map((m) => m.hostname).join(', ') }) }}</span>
-          <button type="button" class="rmm-btn h-7! text-xs" data-test="remove-incompatible" @click="removeIncompatible">{{ $t('deployments.form.removeIncompatible') }}</button>
+          <button type="button" class="rmm-btn h-7! text-small" data-test="remove-incompatible" @click="removeIncompatible">{{ $t('deployments.form.removeIncompatible') }}</button>
         </div>
-        <span v-if="showProblems && problems.includes('target')" class="text-xs text-(--err)">{{ $t('deployments.form.problems.target') }}</span>
+        <span v-if="showProblems && problems.includes('target')" class="text-small text-(--err)">{{ $t('deployments.form.problems.target') }}</span>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -267,14 +267,14 @@ async function submit() {
             <option value="">{{ $t('deployments.form.noWindow') }}</option>
             <option v-for="w in windows" :key="w.id" :value="w.id">{{ w.name }} · {{ w.start_time }} · {{ w.timezone }}</option>
           </select>
-          <span class="text-xs text-(--text-2)">{{ selectedWindow ? $t('deployments.form.windowHelp', { zone: selectedWindow.timezone }) : $t('deployments.form.noWindowHelp') }}</span>
+          <span class="text-small text-(--text-2)">{{ selectedWindow ? $t('deployments.form.windowHelp', { zone: selectedWindow.timezone }) : $t('deployments.form.noWindowHelp') }}</span>
         </label>
         <div class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('deployments.form.start') }}</span>
           <SegmentedControl v-model="startMode" :options="startOptions" class="self-start" />
           <input v-if="startMode === 'later'" v-model="startLocal" type="datetime-local" class="rmm-input font-mono" data-test="start-at">
-          <span v-if="startMode === 'later'" class="text-xs text-(--text-2)">{{ $t('deployments.form.startZone', { zone }) }}</span>
-          <span v-if="showProblems && problems.includes('start')" class="text-xs text-(--err)">{{ $t('deployments.form.problems.start') }}</span>
+          <span v-if="startMode === 'later'" class="text-small text-(--text-2)">{{ $t('deployments.form.startZone', { zone }) }}</span>
+          <span v-if="showProblems && problems.includes('start')" class="text-small text-(--err)">{{ $t('deployments.form.problems.start') }}</span>
         </div>
       </div>
 
@@ -282,21 +282,21 @@ async function submit() {
         <label class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('deployments.form.concurrency') }}</span>
           <input v-model.number="concurrency" type="number" min="1" max="1000" class="rmm-input font-mono" data-test="concurrency">
-          <span class="text-xs text-(--text-2)">{{ $t('deployments.form.concurrencyHelp') }}</span>
-          <span v-if="showProblems && problems.includes('concurrency')" class="text-xs text-(--err)">{{ $t('deployments.form.problems.concurrency') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('deployments.form.concurrencyHelp') }}</span>
+          <span v-if="showProblems && problems.includes('concurrency')" class="text-small text-(--err)">{{ $t('deployments.form.problems.concurrency') }}</span>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('deployments.form.attempts') }}</span>
           <input v-model.number="attempts" type="number" min="1" max="10" class="rmm-input font-mono" data-test="attempts">
-          <span class="text-xs text-(--text-2)">{{ $t('deployments.form.attemptsHelp') }}</span>
-          <span v-if="showProblems && problems.includes('attempts')" class="text-xs text-(--err)">{{ $t('deployments.form.problems.attempts') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('deployments.form.attemptsHelp') }}</span>
+          <span v-if="showProblems && problems.includes('attempts')" class="text-small text-(--err)">{{ $t('deployments.form.problems.attempts') }}</span>
         </label>
       </div>
 
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('deployments.form.name') }}</span>
         <input v-model="name" class="rmm-input" autocomplete="off" data-test="name" @input="nameEdited = true">
-        <span v-if="showProblems && problems.includes('name')" class="text-xs text-(--err)">{{ $t('deployments.form.problems.name') }}</span>
+        <span v-if="showProblems && problems.includes('name')" class="text-small text-(--err)">{{ $t('deployments.form.problems.name') }}</span>
       </label>
 
       <FormError :message="errorText" />

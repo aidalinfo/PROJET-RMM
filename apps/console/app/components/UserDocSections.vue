@@ -37,14 +37,14 @@ watch(
   <div v-if="layout === 'steps'" class="flex flex-col">
     <section v-for="(section, i) in sections" :key="section.id" class="grid grid-cols-[32px_minmax(0,1fr)] gap-[18px]" data-test="doc-step">
       <div class="flex flex-col items-center">
-        <span class="size-[30px] flex-none grid place-items-center rounded-full border border-(--border) bg-(--surface) font-mono text-[13px] font-medium" data-test="doc-step-marker">
+        <span class="size-[30px] flex-none grid place-items-center rounded-full border border-(--border) bg-(--surface) font-mono text-ui font-medium" data-test="doc-step-marker">
           <template v-if="section.step !== null">{{ section.step }}</template>
           <span v-else class="size-1.5 rounded-full bg-(--text-3)" />
         </span>
         <span class="flex-1 w-px my-1.5" :class="i < sections.length - 1 ? 'bg-(--border)' : 'bg-transparent'" />
       </div>
       <div class="min-w-0 flex flex-col gap-3 pt-[3px] pb-9">
-        <h2 :id="section.id" class="m-0 text-[17px] font-semibold tracking-[-0.015em] scroll-mt-20" data-help-section><UserDocInline :nodes="section.title" /></h2>
+        <h2 :id="section.id" class="m-0 text-section font-semibold tracking-[-0.015em] scroll-mt-20" data-help-section><UserDocInline :nodes="section.title" /></h2>
         <UserDocBlocks :blocks="section.blocks" />
       </div>
     </section>
@@ -54,7 +54,7 @@ watch(
       <h2 :id="section.id" class="m-0 scroll-mt-20" data-help-section>
         <button
           type="button"
-          class="w-full flex items-center gap-3 px-5 py-4 border-none bg-transparent text-left text-(--text) text-[15px] font-semibold cursor-pointer hover:bg-(--surface-2)"
+          class="w-full flex items-center gap-3 px-5 py-4 border-none bg-transparent text-left text-(--text) text-lead font-semibold cursor-pointer hover:bg-(--surface-2)"
           :aria-expanded="open.has(section.id)"
           :aria-controls="`${section.id}-body`"
           data-test="doc-faq-toggle"

@@ -105,7 +105,7 @@ const columns = 'grid-cols-[minmax(200px,2fr)_minmax(140px,1.2fr)_110px_90px_170
     </div>
     <div v-else class="rmm-card overflow-x-auto">
       <div class="min-w-[860px]">
-        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)" :class="columns">
+        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="columns">
           <span>{{ $t('enrollment.columns.label') }}</span><span>{{ $t('enrollment.columns.group') }}</span><span>{{ $t('enrollment.columns.state') }}</span><span>{{ $t('enrollment.columns.uses') }}</span><span>{{ $t('enrollment.columns.expires') }}</span><span />
         </div>
         <template v-if="state === 'pending' && tokens.length === 0">
@@ -116,12 +116,12 @@ const columns = 'grid-cols-[minmax(200px,2fr)_minmax(140px,1.2fr)_110px_90px_170
         <div v-for="tok in tokens" :key="tok.id" class="grid items-center gap-4 px-5 py-3.5 border-b border-(--border)" :class="columns" data-test="token-row">
           <div class="min-w-0">
             <div class="font-semibold truncate">{{ tok.label }}</div>
-            <div class="text-[13px] text-(--text-2)">{{ $t('enrollment.createdAt', { date: formatDateTime(tok.created_at, locale) }) }}</div>
+            <div class="text-ui text-(--text-2)">{{ $t('enrollment.createdAt', { date: formatDateTime(tok.created_at, locale) }) }}</div>
           </div>
           <span class="text-(--text-2) truncate">{{ groupName(tok.group_id) }}</span>
           <span><span class="rmm-pill" :class="stateTone[tok.state]">{{ $t(`enrollment.state.${tok.state}`) }}</span></span>
-          <span class="font-mono text-[13px]">{{ tok.use_count }}/{{ tok.max_uses }}</span>
-          <span class="text-[13px] text-(--text-2)">{{ formatDateTime(tok.revoked_at ?? tok.expires_at, locale) }}</span>
+          <span class="font-mono text-ui">{{ tok.use_count }}/{{ tok.max_uses }}</span>
+          <span class="text-ui text-(--text-2)">{{ formatDateTime(tok.revoked_at ?? tok.expires_at, locale) }}</span>
           <button
             v-if="tok.state === 'active' && can('manage_enrollment')"
             type="button"

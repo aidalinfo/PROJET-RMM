@@ -82,7 +82,7 @@ async function revoke(c: McpConnection) {
         <div class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('mcp.agents.server.url') }}</span>
           <div class="flex gap-2">
-            <code class="flex-1 min-w-0 px-3 py-2 rounded-(--radius-sm) bg-(--surface-2) font-mono text-[12.5px] break-all select-all" data-test="mcp-url">{{ serverUrl }}</code>
+            <code class="flex-1 min-w-0 px-3 py-2 rounded-(--radius-sm) bg-(--surface-2) font-mono text-ui break-all select-all" data-test="mcp-url">{{ serverUrl }}</code>
             <button type="button" class="rmm-btn" :title="$t('parc.copy')" data-test="copy-url" @click="copy('url')"><RmmIcon :name="copied === 'url' ? 'check' : 'content-copy'" :size="18" /></button>
           </div>
         </div>
@@ -90,22 +90,22 @@ async function revoke(c: McpConnection) {
         <div class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('mcp.agents.claudeCode.title') }}</span>
           <div class="relative rounded-(--radius-sm) bg-(--term-bg) text-[oklch(0.92_0.01_260)]">
-            <pre class="m-0 px-3.5 py-3 pr-12 font-mono text-[12.5px] whitespace-pre-wrap break-all" data-test="mcp-command">{{ claudeCodeCommand }}</pre>
+            <pre class="m-0 px-3.5 py-3 pr-12 font-mono text-ui whitespace-pre-wrap break-all" data-test="mcp-command">{{ claudeCodeCommand }}</pre>
             <button type="button" class="absolute top-2 right-2 size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-inherit cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="$t('parc.copy')" data-test="copy-command" @click="copy('command')">
               <RmmIcon :name="copied === 'command' ? 'check' : 'content-copy'" :size="18" />
             </button>
           </div>
-          <span class="text-xs text-(--text-3)">{{ $t('mcp.agents.claudeCode.help') }}</span>
+          <span class="text-small text-(--text-3)">{{ $t('mcp.agents.claudeCode.help') }}</span>
         </div>
 
         <div class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('mcp.agents.claudeAi.title') }}</span>
-          <ol class="m-0 pl-5 flex flex-col gap-1 text-[13px] text-(--text-2)" data-test="mcp-claude-ai">
+          <ol class="m-0 pl-5 flex flex-col gap-1 text-ui text-(--text-2)" data-test="mcp-claude-ai">
             <li v-for="k in ['open', 'add', 'url', 'connect']" :key="k">{{ $t(`mcp.agents.claudeAi.steps.${k}`) }}</li>
           </ol>
         </div>
 
-        <div role="note" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--surface-2) text-[13px]" data-test="mcp-access-note">
+        <div role="note" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--surface-2) text-ui" data-test="mcp-access-note">
           <RmmIcon name="info" :size="18" class="text-(--text-2)" />
           <span class="flex flex-col gap-1">
             <span>{{ $t('mcp.agents.access.organizations') }}</span>
@@ -121,7 +121,7 @@ async function revoke(c: McpConnection) {
       <div v-else-if="state === 'error'" class="py-4">
         <FormError :message="$t('mcp.agents.connections.loadError')" />
       </div>
-      <p v-else-if="!connections.length" class="m-0 py-4 text-[13px] text-(--text-2)" data-test="mcp-no-connections">{{ $t('mcp.agents.connections.empty') }}</p>
+      <p v-else-if="!connections.length" class="m-0 py-4 text-ui text-(--text-2)" data-test="mcp-no-connections">{{ $t('mcp.agents.connections.empty') }}</p>
       <template v-else>
         <SettingsRow
           v-for="(c, i) in connections"

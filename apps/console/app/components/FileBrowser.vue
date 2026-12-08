@@ -292,11 +292,11 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
 
 <template>
   <div class="flex flex-col gap-4">
-    <div v-if="machine.status !== 'online'" role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="files-offline">
+    <div v-if="machine.status !== 'online'" role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="files-offline">
       <RmmIcon name="cloud-off" :size="18" class="text-(--warn)" />
       <span>{{ t('files.offline', { name: machine.hostname }) }}</span>
     </div>
-    <p class="m-0 flex items-center gap-1.5 text-xs text-(--text-2)" data-test="files-context">
+    <p class="m-0 flex items-center gap-1.5 text-small text-(--text-2)" data-test="files-context">
       <RmmIcon name="shield" :size="16" />{{ t('files.system') }}
     </p>
     <div class="rmm-card overflow-hidden" data-test="file-browser">
@@ -313,12 +313,12 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
         >
           <RmmIcon name="arrow-upward" :size="18" />
         </button>
-        <nav class="flex-1 min-w-[200px] flex items-center gap-0.5 h-[34px] px-1.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-[13px] overflow-hidden" :aria-label="t('files.breadcrumb')" data-test="files-crumbs">
+        <nav class="flex-1 min-w-[200px] flex items-center gap-0.5 h-[34px] px-1.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-ui overflow-hidden" :aria-label="t('files.breadcrumb')" data-test="files-crumbs">
           <span v-for="(crumb, i) in crumbs" :key="`${i}:${crumb.path}`" class="flex items-center gap-0.5">
             <RmmIcon v-if="i > 0" name="chevron-right" :size="16" class="text-(--text-3)" />
             <button
               type="button"
-              class="px-1.5 py-0.5 border-0 rounded bg-transparent font-mono text-[13px] whitespace-nowrap cursor-pointer hover:bg-(--surface)"
+              class="px-1.5 py-0.5 border-0 rounded bg-transparent font-mono text-ui whitespace-nowrap cursor-pointer hover:bg-(--surface)"
               :class="i === crumbs.length - 1 ? 'text-(--text)' : 'text-(--text-2)'"
               @click="load(crumb.path)"
             >
@@ -331,7 +331,7 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
             v-for="action in actions"
             :key="action.key"
             type="button"
-            class="inline-flex items-center gap-1.5 h-[34px] px-3 border border-(--border) rounded-(--radius-sm) bg-(--surface) text-[13px] font-medium cursor-pointer hover:bg-(--surface-2)"
+            class="inline-flex items-center gap-1.5 h-[34px] px-3 border border-(--border) rounded-(--radius-sm) bg-(--surface) text-ui font-medium cursor-pointer hover:bg-(--surface-2)"
             :class="action.enabled ? '' : 'opacity-45 cursor-not-allowed'"
             :title="t(`files.actions.${action.key}`)"
             :disabled="!action.enabled"
@@ -343,7 +343,7 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
         </div>
       </div>
 
-      <div class="grid grid-cols-[28px_minmax(0,1fr)_110px_160px] gap-4 px-5 py-2.5 border-b border-(--border) text-xs font-medium text-(--text-2)">
+      <div class="grid grid-cols-[28px_minmax(0,1fr)_110px_160px] gap-4 px-5 py-2.5 border-b border-(--border) text-small font-medium text-(--text-2)">
         <span />
         <span>{{ t('files.columns.name') }}</span>
         <span class="text-right">{{ t('files.columns.size') }}</span>
@@ -366,32 +366,32 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
             <RmmIcon :name="entryIcon(entry)" :filled="entry.kind === 'directory'" :size="21" :class="entry.kind === 'directory' ? 'text-(--accent)' : 'text-(--text-3)'" />
             <span class="whitespace-nowrap overflow-hidden text-ellipsis">{{ entry.name }}</span>
           </span>
-          <span class="text-right font-mono text-xs text-(--text-2)">{{ entry.kind === 'file' ? formatSize(entry.size, units) : '—' }}</span>
-          <span class="text-[13px] text-(--text-2)">{{ formatDate(entry.modified) }}</span>
+          <span class="text-right font-mono text-small text-(--text-2)">{{ entry.kind === 'file' ? formatSize(entry.size, units) : '—' }}</span>
+          <span class="text-ui text-(--text-2)">{{ formatDate(entry.modified) }}</span>
         </div>
         <div v-if="entries.length === 0" class="px-5 py-14 text-center text-(--text-2)" data-test="files-empty">{{ t('files.empty') }}</div>
       </template>
-      <div class="px-5 py-2.5 text-xs text-(--text-2)" data-test="files-footer">
+      <div class="px-5 py-2.5 text-small text-(--text-2)" data-test="files-footer">
         {{ footer }}<template v-if="listing?.truncated"> · {{ t('files.truncated') }}</template>
       </div>
     </div>
 
-    <p v-if="actionError" role="alert" class="m-0 text-[13px] text-(--err)" data-test="files-action-error">{{ actionError }}</p>
+    <p v-if="actionError" role="alert" class="m-0 text-ui text-(--err)" data-test="files-action-error">{{ actionError }}</p>
 
     <div v-if="transfers.length" class="rmm-card divide-y divide-(--border)" data-test="files-transfers">
       <div v-for="transfer in transfers" :key="transfer.id" class="flex items-center gap-3 px-5 py-3">
         <RmmIcon :name="transfer.direction === 'upload' ? 'upload' : 'download'" :size="20" class="text-(--text-2)" />
         <div class="flex-1 min-w-0 flex flex-col gap-1">
-          <span class="text-sm whitespace-nowrap overflow-hidden text-ellipsis">{{ transfer.name }}</span>
+          <span class="text-body whitespace-nowrap overflow-hidden text-ellipsis">{{ transfer.name }}</span>
           <div class="h-1.5 rounded-full bg-(--surface-2) overflow-hidden">
             <div class="h-full" :class="transfer.status === 'failed' ? 'bg-(--err)' : 'bg-(--accent)'" :style="{ width: `${percent(transfer)}%` }" />
           </div>
-          <span class="text-xs" :class="transfer.status === 'failed' ? 'text-(--err)' : 'text-(--text-2)'" data-test="files-transfer-status">{{ phaseText(transfer) }}</span>
+          <span class="text-small" :class="transfer.status === 'failed' ? 'text-(--err)' : 'text-(--text-2)'" data-test="files-transfer-status">{{ phaseText(transfer) }}</span>
         </div>
         <button
           v-if="transfer.status === 'running'"
           type="button"
-          class="h-8 px-3 border border-(--border) rounded-(--radius-sm) bg-(--surface) text-[13px] cursor-pointer hover:bg-(--surface-2)"
+          class="h-8 px-3 border border-(--border) rounded-(--radius-sm) bg-(--surface) text-ui cursor-pointer hover:bg-(--surface-2)"
           @click="cancel(transfer)"
         >
           {{ t('files.transfers.cancel') }}
@@ -428,16 +428,16 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
       <div class="flex flex-col gap-3">
         <label class="flex flex-col items-center gap-1.5 px-4 py-6 border border-dashed border-(--border) rounded-(--radius-sm) text-(--text-2) cursor-pointer">
           <RmmIcon name="upload-file" :size="34" />
-          <span class="text-sm text-(--text) font-medium">{{ t('files.upload.choose') }}</span>
+          <span class="text-body text-(--text) font-medium">{{ t('files.upload.choose') }}</span>
           <input type="file" multiple class="hidden" data-test="files-input" @change="pickFiles" />
         </label>
-        <ul v-if="uploadFiles.length" class="m-0 p-0 list-none flex flex-col gap-1 text-[13px]">
+        <ul v-if="uploadFiles.length" class="m-0 p-0 list-none flex flex-col gap-1 text-ui">
           <li v-for="file in uploadFiles" :key="file.name" class="flex justify-between gap-3">
             <span class="overflow-hidden text-ellipsis whitespace-nowrap">{{ file.name }}</span>
             <span class="font-mono text-(--text-2)">{{ formatSize(file.size, units) }}</span>
           </li>
         </ul>
-        <label class="flex items-center gap-2 text-[13px]">
+        <label class="flex items-center gap-2 text-ui">
           <input v-model="overwrite" type="checkbox" data-test="files-overwrite" />
           {{ t('files.upload.overwrite') }}
         </label>

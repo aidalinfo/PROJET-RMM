@@ -13,7 +13,7 @@ const version = useRuntimeConfig().public.appVersion
       <div class="w-full max-w-[380px] self-center flex flex-col gap-7">
         <slot />
       </div>
-      <div class="flex justify-between text-xs text-(--text-3)">
+      <div class="flex justify-between text-small text-(--text-3)">
         <span>{{ host }}</span>
         <span>{{ $t('app.version', { version }) }}</span>
       </div>
@@ -21,13 +21,13 @@ const version = useRuntimeConfig().public.appVersion
     <div class="relative overflow-hidden min-h-[460px] flex flex-col justify-between gap-4 px-14 pt-11 pb-14 bg-(--side-bg) text-(--side-text) border-l border-(--side-border)">
       <AuthHero />
       <div class="absolute inset-x-0 bottom-0 h-[52%] bg-linear-to-t from-(--side-bg) from-[38%] to-transparent pointer-events-none" />
-      <div class="relative self-start flex items-center gap-2 h-[30px] px-3 rounded-full border border-(--side-text)/16 bg-(--side-bg)/75 text-xs text-(--side-text-2) pointer-events-none" data-test="auth-hero-status">
+      <div class="relative self-start flex items-center gap-2 h-[30px] px-3 rounded-full border border-(--side-text)/16 bg-(--side-bg)/75 text-small text-(--side-text-2) pointer-events-none" data-test="auth-hero-status">
         <span class="size-[7px] rounded-full bg-(--ok)" />{{ $t('auth.hero.status', { host }) }}
       </div>
       <div class="relative flex flex-col gap-4 pointer-events-none">
         <p class="m-0 font-semibold tracking-[-0.025em] text-[46px] leading-[1.05] max-w-[520px] text-balance">{{ $t('auth.hero.title') }}</p>
-        <p class="m-0 text-(--side-text-2) max-w-[440px] text-[15px]">{{ $t('auth.hero.subtitle') }}</p>
-        <div class="flex gap-[18px] flex-wrap mt-1 text-xs text-(--side-text-2)">
+        <p class="m-0 text-(--side-text-2) max-w-[440px] text-lead">{{ $t('auth.hero.subtitle') }}</p>
+        <div class="flex gap-[18px] flex-wrap mt-1 text-small text-(--side-text-2)">
           <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-(--accent)" />{{ $t('auth.hero.online') }}</span>
           <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-(--warn)" />{{ $t('auth.hero.alert') }}</span>
           <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-(--side-text-2) opacity-60" />{{ $t('auth.hero.offline') }}</span>

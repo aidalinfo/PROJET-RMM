@@ -158,10 +158,10 @@ async function copyLink() {
 
       <div v-if="page.enabled && url" class="flex gap-4 items-start flex-wrap py-4 border-t border-(--border)">
         <div class="flex-none p-2 bg-white rounded-(--radius-sm) border border-(--border) size-[130px] [&_svg]:size-full" data-test="download-page-qr" v-html="qrSvg" />
-        <div class="flex-1 min-w-[240px] flex flex-col gap-2 text-[13px]">
+        <div class="flex-1 min-w-[240px] flex flex-col gap-2 text-ui">
           <span class="rmm-label">{{ $t('downloadPage.settings.link') }}</span>
           <div class="flex gap-2 items-center">
-            <code class="flex-1 min-w-0 px-2.5 py-1.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-[11.5px] break-all select-all" data-test="download-page-url">{{ url }}</code>
+            <code class="flex-1 min-w-0 px-2.5 py-1.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-small break-all select-all" data-test="download-page-url">{{ url }}</code>
             <button type="button" class="rmm-btn" :title="$t('parc.copy')" data-test="download-page-copy" @click="copyLink"><RmmIcon :name="copied ? 'check' : 'content-copy'" :size="18" /></button>
           </div>
           <span v-if="hasApk === false" class="text-(--warn)" data-test="download-page-no-apk">{{ $t('downloadPage.settings.noApk') }}</span>
@@ -171,7 +171,7 @@ async function copyLink() {
             </button>
             <button v-if="confirmRegenerate" type="button" class="rmm-btn" data-test="download-page-regenerate-cancel" @click="confirmRegenerate = false">{{ $t('common.cancel') }}</button>
           </div>
-          <span v-if="confirmRegenerate" class="text-xs text-(--text-3)">{{ $t('downloadPage.settings.regenerateHelp') }}</span>
+          <span v-if="confirmRegenerate" class="text-small text-(--text-3)">{{ $t('downloadPage.settings.regenerateHelp') }}</span>
         </div>
       </div>
 
@@ -202,7 +202,7 @@ async function copyLink() {
         </button>
       </form>
 
-      <div class="flex flex-col gap-2 pb-4 text-[13px] text-(--text-2)">
+      <div class="flex flex-col gap-2 pb-4 text-ui text-(--text-2)">
         <p class="m-0" data-test="download-page-scope">{{ $t('downloadPage.settings.scope') }}</p>
         <p class="m-0">{{ $t('downloadPage.settings.ipNote') }}</p>
       </div>

@@ -234,7 +234,7 @@ async function remove() {
         <DeviceIcon :os="machine.os_family" :online="machine.status === 'online'" :disabled="!!machine.disabled_at" size="lg" />
         <div class="flex-1 min-w-[260px] flex flex-col gap-2">
           <h1 class="rmm-h1" data-test="hostname">{{ machine.hostname }}</h1>
-          <div class="flex items-center gap-4 flex-wrap text-(--text-2) text-[13px]">
+          <div class="flex items-center gap-4 flex-wrap text-(--text-2) text-ui">
             <DeviceStatusPill :status="machine.status" :disabled="!!machine.disabled_at" />
             <span class="flex items-center gap-1.5"><RmmIcon name="folder" :size="16" />{{ groupName(machine.group_id) }}</span>
             <span>{{ osText }}</span>
@@ -269,7 +269,7 @@ async function remove() {
         </div>
       </div>
 
-      <div v-if="machine.disabled_at" role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="disabled-banner">
+      <div v-if="machine.disabled_at" role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="disabled-banner">
         <RmmIcon name="block" :size="18" class="text-(--warn)" />
         <span class="flex-1">{{ $t('devices.detail.disabledBanner') }}</span>
         <button v-if="can('manage_machines')" type="button" class="rmm-btn h-8!" :disabled="actionPending" data-test="enable" @click="enable">{{ $t('devices.detail.enable') }}</button>

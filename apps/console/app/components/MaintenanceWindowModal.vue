@@ -89,7 +89,7 @@ async function save() {
     <label class="flex flex-col gap-1.5">
       <span class="rmm-label">{{ $t('maintenance.fields.name') }}</span>
       <input v-model="name" class="rmm-input" autocomplete="off" :placeholder="$t('maintenance.fields.namePlaceholder')" data-test="window-name">
-      <span v-if="showProblems && problems.name" class="text-xs text-(--err)">{{ $t('maintenance.problems.name') }}</span>
+      <span v-if="showProblems && problems.name" class="text-small text-(--err)">{{ $t('maintenance.problems.name') }}</span>
     </label>
     <div class="flex flex-col gap-1.5">
       <span class="rmm-label">{{ $t('maintenance.fields.days') }}</span>
@@ -99,7 +99,7 @@ async function save() {
           :key="d"
           type="button"
           :aria-pressed="days.includes(d)"
-          class="h-9 min-w-12 px-2.5 rounded-(--radius-sm) border text-[13px] font-medium cursor-pointer"
+          class="h-9 min-w-12 px-2.5 rounded-(--radius-sm) border text-ui font-medium cursor-pointer"
           :class="days.includes(d) ? 'border-(--accent) bg-(--accent) text-(--accent-ink)' : 'border-(--border) bg-(--surface) text-(--text-2) hover:bg-(--surface-2)'"
           :title="$t(`maintenance.days.${d}`)"
           :data-day="d"
@@ -108,18 +108,18 @@ async function save() {
           {{ $t(`maintenance.daysShort.${d}`) }}
         </button>
       </div>
-      <span v-if="showProblems && problems.days" class="text-xs text-(--err)">{{ $t('maintenance.problems.days') }}</span>
+      <span v-if="showProblems && problems.days" class="text-small text-(--err)">{{ $t('maintenance.problems.days') }}</span>
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('maintenance.fields.start') }}</span>
         <input v-model="startTime" type="time" step="60" class="rmm-input font-mono" data-test="window-start">
-        <span v-if="showProblems && problems.start" class="text-xs text-(--err)">{{ $t('maintenance.problems.start') }}</span>
+        <span v-if="showProblems && problems.start" class="text-small text-(--err)">{{ $t('maintenance.problems.start') }}</span>
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('maintenance.fields.duration') }}</span>
         <input v-model.number="duration" type="number" min="1" max="1440" class="rmm-input font-mono" data-test="window-duration">
-        <span v-if="showProblems && problems.duration" class="text-xs text-(--err)">{{ $t('maintenance.problems.duration') }}</span>
+        <span v-if="showProblems && problems.duration" class="text-small text-(--err)">{{ $t('maintenance.problems.duration') }}</span>
       </label>
     </div>
     <label class="flex flex-col gap-1.5">
@@ -127,9 +127,9 @@ async function save() {
       <select v-model="timezone" class="rmm-input cursor-pointer font-mono" data-test="window-timezone">
         <option v-for="z in zoneOptions" :key="z" :value="z">{{ z }}</option>
       </select>
-      <span class="text-xs text-(--text-2)">{{ $t('maintenance.fields.timezoneHelp') }}</span>
+      <span class="text-small text-(--text-2)">{{ $t('maintenance.fields.timezoneHelp') }}</span>
     </label>
-    <div v-if="valid" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--accent-soft) text-[13px]" role="note" data-test="window-summary">
+    <div v-if="valid" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--accent-soft) text-ui" role="note" data-test="window-summary">
       <RmmIcon name="schedule" :size="18" class="text-(--accent)" />
       <span>{{ $t(end.nextDay ? 'maintenance.summaryNextDay' : 'maintenance.summary', { start: startTime, end: end.time, zone: timezone }) }}</span>
     </div>

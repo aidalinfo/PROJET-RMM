@@ -172,7 +172,7 @@ function downloadCodes() {
     <SettingsCard :title="$t('settings.security.twoFactor.title')" :description="$t('settings.security.twoFactor.description')">
       <SettingsRow first icon="phonelink-lock" :label="$t('settings.security.twoFactor.app')" :description="twoFactorEnabled ? $t('settings.security.twoFactor.appOn') : $t('settings.security.twoFactor.appOff')">
         <template #badge>
-          <span class="rmm-pill h-[22px]! px-2! text-[11px]! font-semibold!" :class="twoFactorEnabled ? 'bg-(--ok-soft) text-(--ok)' : 'bg-(--surface-2) text-(--text-2)'">
+          <span class="rmm-pill h-[22px]! px-2! text-caption! font-semibold!" :class="twoFactorEnabled ? 'bg-(--ok-soft) text-(--ok)' : 'bg-(--surface-2) text-(--text-2)'">
             {{ twoFactorEnabled ? $t('users.twoFactor.on') : $t('users.twoFactor.off') }}
           </span>
         </template>
@@ -192,14 +192,14 @@ function downloadCodes() {
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('auth.fields.newPassword') }}</span>
         <input v-model="pwd.next" type="password" autocomplete="new-password" class="rmm-input">
-        <span class="text-xs" :class="!pwd.next ? 'text-(--text-3)' : strength >= 3 ? 'text-(--ok)' : 'text-(--warn)'">
+        <span class="text-small" :class="!pwd.next ? 'text-(--text-3)' : strength >= 3 ? 'text-(--ok)' : 'text-(--warn)'">
           {{ !pwd.next ? $t('auth.fields.passwordHint') : $t('settings.security.password.strength', { level: $t(`settings.security.password.levels.${strength}`) }) }}
         </span>
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('auth.fields.confirmPassword') }}</span>
         <input v-model="pwd.confirm" type="password" autocomplete="new-password" class="rmm-input">
-        <span v-if="pwd.confirm && pwd.confirm !== pwd.next" class="text-xs text-(--err)">{{ $t('auth.reset.mismatch') }}</span>
+        <span v-if="pwd.confirm && pwd.confirm !== pwd.next" class="text-small text-(--err)">{{ $t('auth.reset.mismatch') }}</span>
       </label>
       <label class="flex items-center gap-4 cursor-pointer">
         <span class="flex-1 rmm-label">{{ $t('settings.security.password.revokeOthers') }}</span>
@@ -228,9 +228,9 @@ function downloadCodes() {
         <div class="flex gap-5 items-center flex-wrap">
           <!-- eslint-disable-next-line vue/no-v-html -- SVG généré localement par uqr à partir de l'URI TOTP -->
           <div class="p-2.5 bg-white rounded-(--radius-sm) border border-(--border) size-[150px] [&_svg]:size-full" v-html="qrSvg" />
-          <div class="flex-1 min-w-[180px] flex flex-col gap-2 text-[13px] text-(--text-2)">
+          <div class="flex-1 min-w-[180px] flex flex-col gap-2 text-ui text-(--text-2)">
             <span>{{ $t('settings.security.twoFactor.scan') }}</span>
-            <code class="font-mono text-sm text-(--text) tracking-[0.06em] break-all">{{ manualKey }}</code>
+            <code class="font-mono text-body text-(--text) tracking-[0.06em] break-all">{{ manualKey }}</code>
           </div>
         </div>
         <label class="flex flex-col gap-1.5">
@@ -239,10 +239,10 @@ function downloadCodes() {
         </label>
       </template>
       <template v-else>
-        <div class="grid grid-cols-2 gap-2.5 p-[18px] rounded-(--radius-sm) bg-(--surface-2) font-mono text-[15px] text-center">
+        <div class="grid grid-cols-2 gap-2.5 p-[18px] rounded-(--radius-sm) bg-(--surface-2) font-mono text-lead text-center">
           <span v-for="c in tfCodes" :key="c">{{ c }}</span>
         </div>
-        <div class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--accent-soft) text-[13px]">
+        <div class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--accent-soft) text-ui">
           <RmmIcon name="info" :size="18" class="text-(--accent)" /><span>{{ $t('settings.security.codes.keep') }}</span>
         </div>
         <button type="button" class="rmm-btn self-start" @click="downloadCodes">{{ $t('settings.security.codes.download') }}</button>

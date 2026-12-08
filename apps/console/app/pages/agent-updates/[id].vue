@@ -116,7 +116,7 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_110px_minmax(110px,0.8fr)_minmax(11
             <h1 class="rmm-h1" data-test="campaign-name">{{ campaign.name }}</h1>
             <CampaignStatusPill :status="campaign.status" data-test="campaign-status" />
           </div>
-          <span class="text-[13px] text-(--text-2)">{{ $t('agentUpdates.detail.target') }} <span class="font-mono">{{ campaign.version }}</span></span>
+          <span class="text-ui text-(--text-2)">{{ $t('agentUpdates.detail.target') }} <span class="font-mono">{{ campaign.version }}</span></span>
         </div>
         <div class="flex gap-2.5 flex-wrap">
           <button v-if="canCancel" type="button" class="rmm-btn" data-test="cancel" @click="openCancel"><RmmIcon name="stop-circle" :size="18" />{{ $t('agentUpdates.cancel.action') }}</button>
@@ -125,56 +125,56 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_110px_minmax(110px,0.8fr)_minmax(11
 
       <div v-if="campaign.status === 'stopped'" class="flex items-center gap-3 px-4 py-3.5 rounded-(--radius) bg-(--err-soft) flex-wrap" data-test="stop-reason">
         <RmmIcon name="warning" :size="20" class="text-(--err)" />
-        <span class="flex-1 min-w-[240px] text-[13px]">{{ $t('agentUpdates.detail.stopped', { reason: campaign.stop_reason ?? '' }) }}</span>
+        <span class="flex-1 min-w-[240px] text-ui">{{ $t('agentUpdates.detail.stopped', { reason: campaign.stop_reason ?? '' }) }}</span>
       </div>
       <div v-else-if="campaign.status === 'expired'" class="flex items-center gap-3 px-4 py-3.5 rounded-(--radius) bg-(--warn-soft) flex-wrap" data-test="expired-reason">
         <RmmIcon name="timer-off" :size="20" class="text-(--warn)" />
-        <span class="flex-1 min-w-[240px] text-[13px]">{{ $t('agentUpdates.detail.expired', { reason: campaign.stop_reason ?? '' }) }}</span>
+        <span class="flex-1 min-w-[240px] text-ui">{{ $t('agentUpdates.detail.expired', { reason: campaign.stop_reason ?? '' }) }}</span>
       </div>
 
       <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
         <div class="rmm-card p-4 flex flex-col gap-1">
-          <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.detail.created') }}</span>
-          <span class="text-[13px] font-medium">{{ formatDateTime(campaign.created_at, locale) }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('agentUpdates.detail.created') }}</span>
+          <span class="text-ui font-medium">{{ formatDateTime(campaign.created_at, locale) }}</span>
         </div>
         <div class="rmm-card p-4 flex flex-col gap-1">
-          <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.form.batchSize') }}</span>
-          <span class="text-[13px] font-medium font-mono">{{ campaign.batch_size }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('agentUpdates.form.batchSize') }}</span>
+          <span class="text-ui font-medium font-mono">{{ campaign.batch_size }}</span>
         </div>
         <div class="rmm-card p-4 flex flex-col gap-1">
-          <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.form.threshold') }}</span>
-          <span class="text-[13px] font-medium font-mono">{{ $t('agentUpdates.detail.percent', { n: campaign.failure_threshold_percent }) }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('agentUpdates.form.threshold') }}</span>
+          <span class="text-ui font-medium font-mono">{{ $t('agentUpdates.detail.percent', { n: campaign.failure_threshold_percent }) }}</span>
         </div>
         <div class="rmm-card p-4 flex flex-col gap-1">
-          <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.form.rollbackAfter') }}</span>
-          <span class="text-[13px] font-medium font-mono">{{ $t('agentUpdates.detail.seconds', { n: campaign.rollback_after_secs }) }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('agentUpdates.form.rollbackAfter') }}</span>
+          <span class="text-ui font-medium font-mono">{{ $t('agentUpdates.detail.seconds', { n: campaign.rollback_after_secs }) }}</span>
         </div>
         <div class="rmm-card p-4 flex flex-col gap-1">
-          <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.detail.deadline') }}</span>
-          <span class="text-[13px] font-medium" data-test="deadline">{{ formatDateTime(campaign.deadline_at, locale) }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('agentUpdates.detail.deadline') }}</span>
+          <span class="text-ui font-medium" data-test="deadline">{{ formatDateTime(campaign.deadline_at, locale) }}</span>
         </div>
       </div>
 
       <div class="flex gap-2 flex-wrap items-center" data-test="counts">
         <span v-show="campaign.counts.in_flight > 0" class="inline-flex items-center gap-1.5">
-          <span class="rmm-pill bg-(--accent-soft) text-(--accent)"><RmmIcon name="progress-activity" :size="14" class="animate-spin" />{{ $t('agentUpdates.detail.inFlight') }}</span><span class="font-mono text-[13px]" data-count="in_flight">{{ campaign.counts.in_flight }}</span>
+          <span class="rmm-pill bg-(--accent-soft) text-(--accent)"><RmmIcon name="progress-activity" :size="14" class="animate-spin" />{{ $t('agentUpdates.detail.inFlight') }}</span><span class="font-mono text-ui" data-count="in_flight">{{ campaign.counts.in_flight }}</span>
         </span>
         <span v-for="k in COUNT_KEYS" v-show="countOf(k) > 0" :key="k" class="inline-flex items-center gap-1.5">
-          <UpdateTargetStatusPill :status="k" /><span class="font-mono text-[13px]" :data-count="k">{{ countOf(k) }}</span>
+          <UpdateTargetStatusPill :status="k" /><span class="font-mono text-ui" :data-count="k">{{ countOf(k) }}</span>
         </span>
-        <span class="text-[13px] text-(--text-2) ml-auto">{{ $t('agentUpdates.detail.total', { n: campaign.counts.total }) }}</span>
+        <span class="text-ui text-(--text-2) ml-auto">{{ $t('agentUpdates.detail.total', { n: campaign.counts.total }) }}</span>
       </div>
 
       <section class="flex flex-col gap-3">
         <h2 class="rmm-h2">{{ $t('agentUpdates.detail.machines') }}</h2>
         <div class="rmm-card overflow-x-auto">
           <div class="min-w-[900px]">
-            <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)" :class="cols">
+            <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
               <span>{{ $t('agentUpdates.targets.machine') }}</span><span>{{ $t('agentUpdates.targets.os') }}</span><span>{{ $t('agentUpdates.targets.from') }}</span><span>{{ $t('agentUpdates.targets.current') }}</span><span>{{ $t('agentUpdates.targets.status') }}</span><span>{{ $t('agentUpdates.targets.date') }}</span>
             </div>
             <div v-if="!targets.length" class="px-5 py-10 text-center text-(--text-2)">{{ $t('agentUpdates.targets.empty') }}</div>
             <div v-for="tg in targets" :key="tg.machine_id" class="flex flex-col border-b border-(--border)" :data-target="tg.machine_id">
-              <div class="grid gap-4 items-center px-5 py-3 text-[13px]" :class="cols">
+              <div class="grid gap-4 items-center px-5 py-3 text-ui" :class="cols">
                 <span v-if="tg.machine_deleted" class="min-w-0 flex items-center gap-2"><span class="font-medium truncate">{{ tg.hostname }}</span><DeletedMachinePill /></span>
                 <NuxtLink v-else :to="`/devices/${tg.machine_id}`" class="font-medium truncate">{{ tg.hostname }}</NuxtLink>
                 <span class="text-(--text-2)">{{ tg.os_family ? $t(`agentUpdates.os.${tg.os_family}`) : '—' }}</span>
@@ -183,8 +183,8 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_110px_minmax(110px,0.8fr)_minmax(11
                 <span><UpdateTargetStatusPill :status="tg.status" /></span>
                 <span class="text-(--text-2)">{{ formatDateTime(targetDate(tg), locale) || '—' }}</span>
               </div>
-              <span v-if="tg.status === 'awaiting_user'" class="px-5 pb-3 -mt-1 text-xs text-(--text-2)" data-test="target-awaiting-user">{{ $t('agentUpdates.targetHelp.awaiting_user') }}</span>
-              <span v-if="tg.reason" class="px-5 pb-3 -mt-1 text-xs" :class="tg.status === 'rejected' || tg.status === 'rolled_back' || tg.status === 'failed' ? 'text-(--err)' : 'text-(--text-2)'" data-test="target-reason">{{ translateReason(tg.reason, t) }}</span>
+              <span v-if="tg.status === 'awaiting_user'" class="px-5 pb-3 -mt-1 text-small text-(--text-2)" data-test="target-awaiting-user">{{ $t('agentUpdates.targetHelp.awaiting_user') }}</span>
+              <span v-if="tg.reason" class="px-5 pb-3 -mt-1 text-small" :class="tg.status === 'rejected' || tg.status === 'rolled_back' || tg.status === 'failed' ? 'text-(--err)' : 'text-(--text-2)'" data-test="target-reason">{{ translateReason(tg.reason, t) }}</span>
             </div>
           </div>
         </div>

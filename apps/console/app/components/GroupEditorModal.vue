@@ -92,10 +92,10 @@ async function remove() {
     <div class="flex flex-col gap-1.5">
       <span class="rmm-label">{{ $t('groups.consent.label') }}</span>
       <SegmentedControl v-model="consent" :options="consentOptions" />
-      <span class="text-xs text-(--text-3)">{{ $t(`groups.consent.help.${consent}`) }}</span>
+      <span class="text-small text-(--text-3)">{{ $t(`groups.consent.help.${consent}`) }}</span>
     </div>
     <div v-if="editing" class="flex items-center justify-between gap-3 pt-1">
-      <span class="text-xs text-(--text-3)">{{ $t('groups.deleteHint') }}</span>
+      <span class="text-small text-(--text-3)">{{ $t('groups.deleteHint') }}</span>
       <button type="button" class="rmm-btn rmm-btn--ghost text-(--err)! hover:bg-(--err-soft)!" data-test="group-delete" @click="confirmDelete = true">
         <RmmIcon name="delete" :size="18" />{{ $t('groups.delete') }}
       </button>

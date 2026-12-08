@@ -138,23 +138,23 @@ const headline = computed(() => {
       </span>
       <div class="flex-1 min-w-0 flex flex-col">
         <h2 class="rmm-h2" data-test="headline">{{ headline }}</h2>
-        <span class="text-[13px] text-(--text-2)" data-test="summary">{{ t('executions.live.summary', { ok: summary.succeeded, failed: summary.failed, offline: summary.offline }) }}</span>
+        <span class="text-ui text-(--text-2)" data-test="summary">{{ t('executions.live.summary', { ok: summary.succeeded, failed: summary.failed, offline: summary.offline }) }}</span>
       </div>
       <button v-if="canCancel" type="button" class="rmm-btn rmm-btn--danger" :disabled="cancelling" data-test="cancel" @click="cancel">
         <RmmIcon name="stop-circle" :size="18" />{{ t('executions.live.cancel') }}
       </button>
     </div>
 
-    <div v-if="cancelNotice" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--surface-2) text-[13px]" role="status" data-test="cancel-notice">
+    <div v-if="cancelNotice" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--surface-2) text-ui" role="status" data-test="cancel-notice">
       <RmmIcon name="info" :size="18" class="text-(--text-2)" /><span>{{ cancelNotice }}</span>
     </div>
-    <div v-if="cancelError" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-[13px]" role="alert">
+    <div v-if="cancelError" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-ui" role="alert">
       <RmmIcon name="error" :size="18" class="text-(--err)" /><span>{{ cancelError }}</span>
     </div>
-    <div v-if="summary.offline" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" role="note" data-test="offline-notice">
+    <div v-if="summary.offline" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" role="note" data-test="offline-notice">
       <RmmIcon name="cloud-off" :size="18" class="text-(--warn)" /><span>{{ t('executions.live.offlineNotice', { count: summary.offline }) }}</span>
     </div>
-    <div v-if="phase === 'error'" class="flex items-center gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-[13px]" role="alert" data-test="stream-error">
+    <div v-if="phase === 'error'" class="flex items-center gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-ui" role="alert" data-test="stream-error">
       <RmmIcon name="error" :size="18" class="text-(--err)" /><span class="flex-1">{{ failure }}</span>
       <button type="button" class="rmm-btn h-8!" @click="start">{{ t('common.retry') }}</button>
     </div>
@@ -167,22 +167,22 @@ const headline = computed(() => {
           <RmmIcon name="chevron-right" :size="18" class="text-(--text-3) transition-transform" :class="expanded[run.machineId] ? 'rotate-90' : ''" />
           <span class="min-w-0 flex flex-col">
             <span class="min-w-0 flex items-center gap-2"><span class="font-semibold truncate" data-test="machine-name">{{ run.hostname ?? nameOf(run.machineId) }}</span><DeletedMachinePill v-if="run.machineDeleted" /></span>
-            <span v-if="run.status === 'offline'" class="text-xs text-(--warn)">{{ t('executions.live.offlineRow') }}</span>
-            <span v-else-if="run.failureReason" class="text-xs text-(--err) truncate">{{ translateReason(run.failureReason, t) }}</span>
+            <span v-if="run.status === 'offline'" class="text-small text-(--warn)">{{ t('executions.live.offlineRow') }}</span>
+            <span v-else-if="run.failureReason" class="text-small text-(--err) truncate">{{ translateReason(run.failureReason, t) }}</span>
           </span>
           <ExecutionStatusPill :status="run.status" :exit-code="run.exitCode" />
-          <span class="font-mono text-[13px] text-(--text-2)" data-test="exit-code">{{ run.exitCode === null ? '—' : t('executions.live.exitCode', { code: run.exitCode }) }}</span>
-          <span class="font-mono text-[13px] text-(--text-2) text-right" data-test="duration">{{ duration(run.durationMs) }}</span>
+          <span class="font-mono text-ui text-(--text-2)" data-test="exit-code">{{ run.exitCode === null ? '—' : t('executions.live.exitCode', { code: run.exitCode }) }}</span>
+          <span class="font-mono text-ui text-(--text-2) text-right" data-test="duration">{{ duration(run.durationMs) }}</span>
         </button>
         <div v-if="expanded[run.machineId]" class="px-5 pb-4">
           <div class="rounded-(--radius) overflow-hidden bg-(--term-bg) border border-(--border)">
-            <div class="flex items-center gap-2.5 py-1.5 pl-4 pr-2.5 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-[13px]">
+            <div class="flex items-center gap-2.5 py-1.5 pl-4 pr-2.5 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-ui">
               <RmmIcon name="terminal" :size="18" /><span>{{ t('executions.live.output') }}</span>
-              <span v-if="run.outputTruncated" class="text-xs text-[oklch(0.82_0.14_80)]">{{ t('executions.live.truncated') }}</span>
+              <span v-if="run.outputTruncated" class="text-small text-[oklch(0.82_0.14_80)]">{{ t('executions.live.truncated') }}</span>
               <span class="flex-1" />
-              <button type="button" class="h-[30px] px-2.5 rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" @click="copy(run)">{{ t('executions.live.copy') }}</button>
+              <button type="button" class="h-[30px] px-2.5 rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)]" @click="copy(run)">{{ t('executions.live.copy') }}</button>
             </div>
-            <div class="max-h-[360px] overflow-y-auto px-5 py-3 font-mono text-[13px] leading-[1.65] text-[oklch(0.9_0.01_260)]" data-test="output">
+            <div class="max-h-[360px] overflow-y-auto px-5 py-3 font-mono text-ui leading-[1.65] text-[oklch(0.9_0.01_260)]" data-test="output">
               <span v-if="!run.output.length" class="text-[oklch(0.65_0.01_260)]">{{ isActive(run.status) ? t('executions.live.waitingOutput') : t('executions.live.noOutput') }}</span>
               <span v-for="(chunk, j) in run.output" :key="j" class="whitespace-pre-wrap" :class="chunk.stream === 'stderr' ? 'text-[oklch(0.75_0.15_25)]' : ''" :data-stream="chunk.stream">{{ chunk.data }}</span>
             </div>

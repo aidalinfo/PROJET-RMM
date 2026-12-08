@@ -7,7 +7,7 @@ defineProps<{ title: string; description?: string }>()
     <div class="flex items-start justify-between gap-4 px-6 pt-[22px] pb-1">
       <div class="flex flex-col gap-1">
         <h2 class="rmm-h2">{{ title }}</h2>
-        <p v-if="description" class="m-0 text-[13px] text-(--text-2)">{{ description }}</p>
+        <p v-if="description" class="m-0 text-ui text-(--text-2)">{{ description }}</p>
       </div>
       <slot name="action" />
     </div>

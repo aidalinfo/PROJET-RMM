@@ -80,20 +80,20 @@ async function decide(accept: boolean) {
 
   <p v-if="state === 'pending'" class="m-0 text-(--text-2)">{{ $t('common.loading') }}</p>
 
-  <div v-else-if="state === 'invalid' || !info" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-[13px]" data-test="consent-invalid">
+  <div v-else-if="state === 'invalid' || !info" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-ui" data-test="consent-invalid">
     <RmmIcon name="error" :size="18" class="text-(--err)" />
     <span>{{ $t('mcp.consent.invalid') }}</span>
   </div>
 
   <div v-else class="flex flex-col gap-5" data-test="consent">
-    <div class="flex flex-col gap-1 px-3.5 py-3 rounded-(--radius-sm) bg-(--surface-2) font-mono text-[12.5px]">
+    <div class="flex flex-col gap-1 px-3.5 py-3 rounded-(--radius-sm) bg-(--surface-2) font-mono text-ui">
       <span data-test="consent-client">{{ $t('mcp.consent.client', { name: info.clientName }) }}</span>
       <span data-test="consent-host">{{ $t('mcp.consent.host', { host: info.redirectHost }) }}</span>
     </div>
 
     <div class="flex flex-col gap-2">
       <span class="rmm-label">{{ $t('mcp.consent.can') }}</span>
-      <span v-for="k in abilities" :key="k" class="flex items-start gap-2 text-[13px] text-(--text-2)" :data-test="`consent-ability-${k}`">
+      <span v-for="k in abilities" :key="k" class="flex items-start gap-2 text-ui text-(--text-2)" :data-test="`consent-ability-${k}`">
         <RmmIcon name="check-circle" :size="17" class="text-(--accent) mt-px" />{{ $t(`mcp.consent.abilities.${k}`) }}
       </span>
     </div>
@@ -101,18 +101,18 @@ async function decide(accept: boolean) {
     <div class="flex flex-col gap-2">
       <span class="rmm-label">{{ $t('mcp.consent.organizations') }}</span>
       <ul v-if="info.organizations.length" class="m-0 p-0 list-none flex flex-col gap-1" data-test="consent-orgs">
-        <li v-for="o in info.organizations" :key="o.id" class="flex items-center justify-between gap-3 h-9 px-3 rounded-(--radius-sm) border border-(--border) text-[13px]">
+        <li v-for="o in info.organizations" :key="o.id" class="flex items-center justify-between gap-3 h-9 px-3 rounded-(--radius-sm) border border-(--border) text-ui">
           <span class="font-medium truncate">{{ o.name }}</span>
           <span class="text-(--text-3)">{{ $te(`roles.${o.role}`) ? $t(`roles.${o.role}`) : o.role }}</span>
         </li>
       </ul>
-      <div v-else role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="consent-no-orgs">
+      <div v-else role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="consent-no-orgs">
         <RmmIcon name="warning" :size="18" class="text-(--warn)" />
         <span>{{ $t('mcp.consent.noOrganizations') }}</span>
       </div>
     </div>
 
-    <p class="m-0 text-[13px] text-(--text-3)">{{ $t('mcp.consent.revoke', { email: user?.email ?? '' }) }}</p>
+    <p class="m-0 text-ui text-(--text-3)">{{ $t('mcp.consent.revoke', { email: user?.email ?? '' }) }}</p>
     <FormError :message="failed ? $t('mcp.consent.failed') : null" />
 
     <div class="flex justify-end gap-2.5">

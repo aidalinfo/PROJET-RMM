@@ -132,7 +132,7 @@ async function submit() {
     <label class="flex flex-col gap-1.5">
       <span class="rmm-label">{{ t('scheduledTasks.form.name') }}</span>
       <input v-model="name" class="rmm-input" autocomplete="off" data-test="name">
-      <span v-if="showProblems && problems.includes('name')" class="text-xs text-(--err)">{{ t('scheduledTasks.form.problems.name') }}</span>
+      <span v-if="showProblems && problems.includes('name')" class="text-small text-(--err)">{{ t('scheduledTasks.form.problems.name') }}</span>
     </label>
 
     <label class="flex flex-col gap-1.5">
@@ -141,8 +141,8 @@ async function submit() {
         <option value="" disabled>{{ t('scheduledTasks.form.chooseScript') }}</option>
         <option v-for="s in scripts" :key="s.id" :value="s.id">{{ s.name }} · {{ t(`executions.shell.${s.shell}`) }}</option>
       </select>
-      <span v-if="!scripts.length" class="text-xs text-(--text-2)">{{ t('executions.launch.libraryEmpty') }}</span>
-      <span v-if="showProblems && problems.includes('script')" class="text-xs text-(--err)">{{ t('scheduledTasks.form.problems.script') }}</span>
+      <span v-if="!scripts.length" class="text-small text-(--text-2)">{{ t('executions.launch.libraryEmpty') }}</span>
+      <span v-if="showProblems && problems.includes('script')" class="text-small text-(--err)">{{ t('scheduledTasks.form.problems.script') }}</span>
     </label>
 
     <div class="flex flex-col gap-2">
@@ -154,9 +154,9 @@ async function submit() {
           <option value="" disabled>{{ t('scheduledTasks.form.chooseGroup') }}</option>
           <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
         </select>
-        <span class="text-xs text-(--text-2)">{{ t('scheduledTasks.form.groupHelp') }}</span>
+        <span class="text-small text-(--text-2)">{{ t('scheduledTasks.form.groupHelp') }}</span>
       </template>
-      <span v-if="showProblems && problems.includes('target')" class="text-xs text-(--err)">{{ t('scheduledTasks.form.problems.target') }}</span>
+      <span v-if="showProblems && problems.includes('target')" class="text-small text-(--err)">{{ t('scheduledTasks.form.problems.target') }}</span>
     </div>
 
     <div class="flex flex-col gap-2">
@@ -175,12 +175,12 @@ async function submit() {
         >
           <RmmIcon :name="contextIcon[c]" :size="20" :class="context === c ? 'text-(--accent)' : 'text-(--text-2)'" />
           <span class="flex flex-col gap-0.5">
-            <span class="font-semibold text-[13px]">{{ t(`executions.context.${c}`) }}</span>
-            <span class="text-xs text-(--text-2)">{{ t(`executions.context.${c}Help`) }}</span>
+            <span class="font-semibold text-ui">{{ t(`executions.context.${c}`) }}</span>
+            <span class="text-small text-(--text-2)">{{ t(`executions.context.${c}Help`) }}</span>
           </span>
         </button>
       </div>
-      <span v-if="showProblems && problems.includes('context')" class="text-xs text-(--err)">{{ t('executions.context.required') }}</span>
+      <span v-if="showProblems && problems.includes('context')" class="text-small text-(--err)">{{ t('executions.context.required') }}</span>
     </div>
 
     <div class="flex flex-col gap-2">
@@ -190,7 +190,7 @@ async function submit() {
           v-for="p in CRON_PRESETS"
           :key="p.key"
           type="button"
-          class="rmm-btn h-8! text-[13px]"
+          class="rmm-btn h-8! text-ui"
           :class="cron.trim() === p.cron ? 'border-(--accent)! text-(--accent)' : ''"
           :data-preset="p.key"
           @click="cron = p.cron"
@@ -200,17 +200,17 @@ async function submit() {
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <label class="flex flex-col gap-1.5">
-          <span class="text-xs text-(--text-2)">{{ t('scheduledTasks.form.cron') }}</span>
+          <span class="text-small text-(--text-2)">{{ t('scheduledTasks.form.cron') }}</span>
           <input v-model="cron" class="rmm-input font-mono" autocomplete="off" spellcheck="false" data-test="cron">
         </label>
         <label class="flex flex-col gap-1.5">
-          <span class="text-xs text-(--text-2)">{{ t('scheduledTasks.form.timezone') }}</span>
+          <span class="text-small text-(--text-2)">{{ t('scheduledTasks.form.timezone') }}</span>
           <input v-model="timezone" class="rmm-input font-mono" autocomplete="off" spellcheck="false" data-test="timezone">
         </label>
       </div>
-      <span class="text-xs text-(--text-2)">{{ t('scheduledTasks.form.cronHelp') }}</span>
-      <span v-if="showProblems && problems.includes('cron')" class="text-xs text-(--err)">{{ t('scheduledTasks.form.problems.cron') }}</span>
-      <span v-if="showProblems && problems.includes('timezone')" class="text-xs text-(--err)">{{ t('scheduledTasks.form.problems.timezone') }}</span>
+      <span class="text-small text-(--text-2)">{{ t('scheduledTasks.form.cronHelp') }}</span>
+      <span v-if="showProblems && problems.includes('cron')" class="text-small text-(--err)">{{ t('scheduledTasks.form.problems.cron') }}</span>
+      <span v-if="showProblems && problems.includes('timezone')" class="text-small text-(--err)">{{ t('scheduledTasks.form.problems.timezone') }}</span>
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -219,7 +219,7 @@ async function submit() {
         <select v-model.number="catchup" class="rmm-input cursor-pointer" data-test="catchup">
           <option v-for="m in catchupChoices" :key="m" :value="m">{{ catchupLabel(m) }}</option>
         </select>
-        <span class="text-xs text-(--text-2)">{{ t('scheduledTasks.form.catchupHelp') }}</span>
+        <span class="text-small text-(--text-2)">{{ t('scheduledTasks.form.catchupHelp') }}</span>
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ t('scheduledTasks.form.window') }}</span>
@@ -227,7 +227,7 @@ async function submit() {
           <option value="">{{ t('scheduledTasks.form.noWindow') }}</option>
           <option v-for="w in windows" :key="w.id" :value="w.id">{{ w.name }} · {{ w.start_time }} · {{ w.timezone }}</option>
         </select>
-        <span class="text-xs text-(--text-2)">{{ t('scheduledTasks.form.windowHelp') }}</span>
+        <span class="text-small text-(--text-2)">{{ t('scheduledTasks.form.windowHelp') }}</span>
       </label>
     </div>
 
@@ -235,13 +235,13 @@ async function submit() {
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ t('executions.launch.timeout') }}</span>
         <input v-model.number="timeoutSecs" type="number" min="1" :max="MAX_TIMEOUT_SECS" step="1" class="rmm-input font-mono" data-test="timeout">
-        <span class="text-xs" :class="showProblems && problems.includes('timeout') ? 'text-(--err)' : 'text-(--text-2)'">{{ t('scheduledTasks.form.timeoutHelp') }}</span>
+        <span class="text-small" :class="showProblems && problems.includes('timeout') ? 'text-(--err)' : 'text-(--text-2)'">{{ t('scheduledTasks.form.timeoutHelp') }}</span>
       </label>
       <div class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ t('scheduledTasks.form.state') }}</span>
         <div class="flex items-center gap-2.5 h-9">
           <RmmCheckbox :checked="enabled" :label="t('scheduledTasks.form.enabled')" data-test="enabled" @toggle="enabled = !enabled" />
-          <span class="text-[13px]">{{ t('scheduledTasks.form.enabled') }}</span>
+          <span class="text-ui">{{ t('scheduledTasks.form.enabled') }}</span>
         </div>
       </div>
     </div>

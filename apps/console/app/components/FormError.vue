@@ -4,7 +4,7 @@ defineProps<{ message: string | null }>()
 </script>
 
 <template>
-  <div v-if="message" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-[13px]">
+  <div v-if="message" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-ui">
     <RmmIcon name="error" :size="18" class="text-(--err)" />
     <span>{{ message }}</span>
   </div>

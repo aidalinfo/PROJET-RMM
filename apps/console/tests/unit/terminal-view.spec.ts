@@ -172,7 +172,7 @@ describe('TerminalView', () => {
     await settle(2)
     expect(JSON.parse(socket.texts()[0] as string)).toMatchObject({ role: 'viewer', token: LEG_TOKEN, session_id: SESSION })
     expect(socket.frames()).toEqual([[1, '{"type":"resize","cols":120,"rows":30}']])
-    expect(w.get('[data-test="terminal-title"]').text()).toBe('cmd — PC-COMPTA-01')
+    expect(w.get('[data-test="terminal-title"]').text()).toBe('cmd · PC-COMPTA-01')
     expect(w.get('[data-test="terminal-context"]').text()).toBe('Contexte : SYSTEM')
     expect(w.get('[data-test="terminal-status"]').text()).toBe('Connecté')
 
@@ -296,7 +296,7 @@ describe('TerminalView', () => {
     socket.open()
     await settle(2)
     expect(JSON.parse(socket.texts()[0] as string)).toMatchObject({ token: 'jeton-invite' })
-    expect(w.get('[data-test="terminal-title"]').text()).toBe('Session partagée — PC-COMPTA-01')
+    expect(w.get('[data-test="terminal-title"]').text()).toBe('Session partagée · PC-COMPTA-01')
     expect(w.get('[data-test="terminal-context"]').text()).toBe('Session d’un autre technicien')
   })
 

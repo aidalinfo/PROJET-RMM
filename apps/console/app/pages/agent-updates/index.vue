@@ -182,7 +182,7 @@ const releaseCols = 'grid-cols-[minmax(120px,1fr)_110px_100px_100px_minmax(140px
         <h2 class="rmm-h2">{{ $t('agentUpdates.campaigns') }}</h2>
         <div class="rmm-card overflow-x-auto">
           <div class="min-w-[900px]">
-            <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)" :class="cols">
+            <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
               <span>{{ $t('agentUpdates.columns.name') }}</span><span>{{ $t('agentUpdates.columns.version') }}</span><span>{{ $t('agentUpdates.columns.status') }}</span><span>{{ $t('agentUpdates.columns.progress') }}</span><span>{{ $t('agentUpdates.columns.created') }}</span><span />
             </div>
             <div v-if="state === 'error'" class="px-5 py-16 text-center text-(--text-2)" data-test="load-error">
@@ -200,16 +200,16 @@ const releaseCols = 'grid-cols-[minmax(120px,1fr)_110px_100px_100px_minmax(140px
               data-test="campaign-row"
             >
               <span class="font-medium truncate">{{ c.name }}</span>
-              <span class="text-[13px] font-mono truncate">{{ c.version }}</span>
+              <span class="text-ui font-mono truncate">{{ c.version }}</span>
               <span><CampaignStatusPill :status="c.status" /></span>
               <span class="flex flex-col gap-1">
                 <span class="h-1.5 rounded-full bg-(--surface-2) overflow-hidden flex">
                   <span class="h-full bg-(--ok)" :style="{ width: `${c.counts.total ? (done(c.counts) / c.counts.total) * 100 : 0}%` }" />
                   <span class="h-full bg-(--err)" :style="{ width: `${c.counts.total ? (failed(c.counts) / c.counts.total) * 100 : 0}%` }" />
                 </span>
-                <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.progressText', { done: done(c.counts), failed: failed(c.counts), total: c.counts.total }) }}</span>
+                <span class="text-small text-(--text-2)">{{ $t('agentUpdates.progressText', { done: done(c.counts), failed: failed(c.counts), total: c.counts.total }) }}</span>
               </span>
-              <span class="text-[13px] text-(--text-2)">{{ formatDateTime(c.created_at, locale) }}</span>
+              <span class="text-ui text-(--text-2)">{{ formatDateTime(c.created_at, locale) }}</span>
               <RmmIcon name="chevron-right" :size="18" class="text-(--text-3)" />
             </NuxtLink>
           </div>
@@ -224,7 +224,7 @@ const releaseCols = 'grid-cols-[minmax(120px,1fr)_110px_100px_100px_minmax(140px
         <div class="flex items-end justify-between gap-4 flex-wrap">
           <div class="flex flex-col gap-1">
             <h2 class="rmm-h2">{{ $t('agentUpdates.releases.title') }}</h2>
-            <p class="m-0 text-[13px] text-(--text-2)">{{ $t('agentUpdates.releases.subtitle') }}</p>
+            <p class="m-0 text-ui text-(--text-2)">{{ $t('agentUpdates.releases.subtitle') }}</p>
           </div>
           <button v-if="isInstanceAdmin" type="button" class="rmm-btn" data-test="publish" @click="openPublish">
             <RmmIcon name="upload" :size="18" />{{ $t('agentUpdates.publish.action') }}
@@ -232,13 +232,13 @@ const releaseCols = 'grid-cols-[minmax(120px,1fr)_110px_100px_100px_minmax(140px
         </div>
         <div class="rmm-card overflow-x-auto">
           <div class="min-w-[860px]">
-            <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)" :class="releaseCols">
+            <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="releaseCols">
               <span>{{ $t('agentUpdates.releases.version') }}</span><span>{{ $t('agentUpdates.releases.os') }}</span><span>{{ $t('agentUpdates.releases.arch') }}</span><span>{{ $t('agentUpdates.releases.size') }}</span><span>{{ $t('agentUpdates.releases.sha256') }}</span><span>{{ $t('agentUpdates.releases.published') }}</span><span />
             </div>
             <div v-if="releasesState === 'error'" class="px-5 py-10 text-center text-(--text-2)" data-test="releases-error">{{ $t('agentUpdates.releases.loadError') }}</div>
             <div v-else-if="releasesState === 'pending' && !releases.length" class="px-5 py-8 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
             <div v-else-if="!releases.length" class="px-5 py-10 text-center text-(--text-2)" data-test="releases-empty">{{ $t('agentUpdates.releases.empty') }}</div>
-            <div v-for="r in releases" :key="r.id" class="grid gap-4 items-center px-5 py-3 border-b border-(--border) text-[13px]" :class="releaseCols" data-test="release-row">
+            <div v-for="r in releases" :key="r.id" class="grid gap-4 items-center px-5 py-3 border-b border-(--border) text-ui" :class="releaseCols" data-test="release-row">
               <span class="font-mono font-medium truncate">{{ r.version }}</span>
               <span>{{ $t(`agentUpdates.os.${r.os_family}`) }}<span v-if="r.kind !== 'binary'" class="text-(--text-2)" data-test="release-kind"> · {{ $t(`agentUpdates.kind.${r.kind}`) }}</span></span>
               <span class="font-mono">{{ $t(`agentUpdates.arch.${r.arch}`) }}</span>
@@ -246,7 +246,7 @@ const releaseCols = 'grid-cols-[minmax(120px,1fr)_110px_100px_100px_minmax(140px
               <span class="font-mono text-(--text-2) truncate" :title="r.sha256">{{ shortSha(r.sha256) }}</span>
               <span class="text-(--text-2)">{{ formatDateTime(r.published_at, locale) }}</span>
               <span class="flex justify-end">
-                <button v-if="isInstanceAdmin" type="button" class="rmm-btn h-8! text-xs" data-test="retire" @click="askRetire(r)">{{ $t('agentUpdates.retire.action') }}</button>
+                <button v-if="isInstanceAdmin" type="button" class="rmm-btn h-8! text-small" data-test="retire" @click="askRetire(r)">{{ $t('agentUpdates.retire.action') }}</button>
               </span>
             </div>
           </div>
@@ -268,7 +268,7 @@ const releaseCols = 'grid-cols-[minmax(120px,1fr)_110px_100px_100px_minmax(140px
         <label class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('agentUpdates.publish.version') }}</span>
           <input v-model="form.version" class="rmm-input font-mono" autocomplete="off" data-test="publish-version">
-          <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.publish.versionHelp') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('agentUpdates.publish.versionHelp') }}</span>
         </label>
         <div class="grid grid-cols-3 gap-4">
           <label class="flex flex-col gap-1.5">
@@ -290,7 +290,7 @@ const releaseCols = 'grid-cols-[minmax(120px,1fr)_110px_100px_100px_minmax(140px
             </select>
           </label>
         </div>
-        <span class="text-xs text-(--text-2) -mt-2">{{ $t('agentUpdates.publish.kindHelp') }}</span>
+        <span class="text-small text-(--text-2) -mt-2">{{ $t('agentUpdates.publish.kindHelp') }}</span>
         <label class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('agentUpdates.publish.notes') }}</span>
           <textarea v-model="form.notes" rows="3" class="rmm-input py-2" data-test="publish-notes" />
@@ -299,8 +299,8 @@ const releaseCols = 'grid-cols-[minmax(120px,1fr)_110px_100px_100px_minmax(140px
           <RmmIcon name="folder" :size="18" />{{ file ? $t('agentUpdates.publish.change') : $t('agentUpdates.publish.choose') }}
           <input type="file" class="sr-only" :disabled="publishing" data-test="publish-file" @change="pick">
         </label>
-        <span v-if="file" class="text-xs text-(--text-2) font-mono">{{ file.name }} · {{ formatBytes(file.size, locale) }}</span>
-        <span v-if="publishing" class="text-xs text-(--text-2)">{{ $t('agentUpdates.publish.progress', { percent: progress }) }}</span>
+        <span v-if="file" class="text-small text-(--text-2) font-mono">{{ file.name }} · {{ formatBytes(file.size, locale) }}</span>
+        <span v-if="publishing" class="text-small text-(--text-2)">{{ $t('agentUpdates.publish.progress', { percent: progress }) }}</span>
         <FormError :message="publishError" />
       </div>
     </RmmModal>

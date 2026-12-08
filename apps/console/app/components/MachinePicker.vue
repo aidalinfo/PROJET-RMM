@@ -67,10 +67,10 @@ const dot = (m: Machine) => (m.status === 'online' ? 'bg-(--ok)' : 'bg-(--text-3
 <template>
   <div class="flex flex-col gap-2.5">
     <div v-if="selected.length" class="flex flex-wrap gap-1.5" data-test="selected-machines">
-      <span v-for="m in selected" :key="m.id" class="inline-flex items-center gap-1.5 h-7 pl-2.5 pr-1 rounded-full bg-(--surface-2) text-[13px]" :data-machine="m.id">
+      <span v-for="m in selected" :key="m.id" class="inline-flex items-center gap-1.5 h-7 pl-2.5 pr-1 rounded-full bg-(--surface-2) text-ui" :data-machine="m.id">
         <span class="size-1.5 rounded-full" :class="dot(m)" />
         <span class="font-medium">{{ m.hostname }}</span>
-        <span v-if="m.status !== 'online'" class="text-(--warn) text-xs">{{ t('executions.machines.offline') }}</span>
+        <span v-if="m.status !== 'online'" class="text-(--warn) text-small">{{ t('executions.machines.offline') }}</span>
         <button type="button" class="size-5 grid place-items-center rounded-full bg-transparent text-(--text-2) cursor-pointer hover:bg-(--border)" :title="t('executions.machines.remove')" @click="remove(m)">
           <RmmIcon name="close" :size="14" />
         </button>
@@ -79,13 +79,13 @@ const dot = (m: Machine) => (m.status === 'online' ? 'bg-(--ok)' : 'bg-(--text-3
     <div class="flex items-center gap-2">
       <label class="flex-1 flex items-center gap-2 h-10 px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
         <RmmIcon name="search" :size="18" />
-        <input v-model="query" type="search" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-[13px]" :placeholder="t('executions.machines.search')" :aria-label="t('executions.machines.search')">
+        <input v-model="query" type="search" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui" :placeholder="t('executions.machines.search')" :aria-label="t('executions.machines.search')">
       </label>
       <button type="button" class="rmm-btn h-10!" :disabled="!results.length" @click="selectAllVisible">{{ t('executions.machines.selectVisible') }}</button>
     </div>
     <div class="flex flex-col border border-(--border) rounded-(--radius-sm) max-h-[260px] overflow-y-auto">
-      <div v-if="failed" class="px-3 py-6 text-center text-[13px] text-(--text-2)">{{ t('executions.machines.loadError') }}</div>
-      <div v-else-if="!loading && !results.length" class="px-3 py-6 text-center text-[13px] text-(--text-2)">{{ t('executions.machines.none') }}</div>
+      <div v-if="failed" class="px-3 py-6 text-center text-ui text-(--text-2)">{{ t('executions.machines.loadError') }}</div>
+      <div v-else-if="!loading && !results.length" class="px-3 py-6 text-center text-ui text-(--text-2)">{{ t('executions.machines.none') }}</div>
       <label
         v-for="(m, i) in results"
         :key="m.id"
@@ -97,13 +97,13 @@ const dot = (m: Machine) => (m.status === 'online' ? 'bg-(--ok)' : 'bg-(--text-3
         <input type="checkbox" class="size-[18px] accent-(--accent)" :checked="isSelected(m)" :disabled="!accepted(m) && !isSelected(m)" @change="toggle(m)">
         <span class="size-2 rounded-full flex-none" :class="dot(m)" />
         <span class="flex-1 min-w-0 flex flex-col">
-          <span class="text-[13px] font-medium truncate">{{ m.hostname }}</span>
-          <span class="text-xs text-(--text-2) truncate">{{ m.os_name ?? m.os_family ?? '' }}</span>
+          <span class="text-ui font-medium truncate">{{ m.hostname }}</span>
+          <span class="text-small text-(--text-2) truncate">{{ m.os_name ?? m.os_family ?? '' }}</span>
         </span>
-        <span v-if="!accepted(m)" class="text-xs text-(--warn)">{{ t('deployments.form.incompatibleRow') }}</span>
-        <span class="text-xs" :class="m.status === 'online' ? 'text-(--ok)' : 'text-(--text-3)'">{{ t(`executions.machineStatus.${m.status}`) }}</span>
+        <span v-if="!accepted(m)" class="text-small text-(--warn)">{{ t('deployments.form.incompatibleRow') }}</span>
+        <span class="text-small" :class="m.status === 'online' ? 'text-(--ok)' : 'text-(--text-3)'">{{ t(`executions.machineStatus.${m.status}`) }}</span>
       </label>
     </div>
-    <span v-if="total > results.length" class="text-xs text-(--text-3)">{{ t('executions.machines.more', { shown: results.length, total }) }}</span>
+    <span v-if="total > results.length" class="text-small text-(--text-3)">{{ t('executions.machines.more', { shown: results.length, total }) }}</span>
   </div>
 </template>

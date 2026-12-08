@@ -26,13 +26,13 @@ const limit = computed(() => props.reachable ?? props.current)
         @click="emit('select', i)"
       >
         <span
-          class="size-8 grid place-items-center rounded-full text-[13px] font-semibold border transition-colors"
+          class="size-8 grid place-items-center rounded-full text-ui font-semibold border transition-colors"
           :class="i < current ? 'bg-(--accent) border-(--accent) text-white group-hover:opacity-85' : i === current ? 'bg-(--accent-soft) border-(--accent) text-(--accent)' : 'bg-(--surface) border-(--border) text-(--text-3)'"
         >
           <RmmIcon v-if="i < current" name="check" filled :size="18" />
           <template v-else>{{ i + 1 }}</template>
         </span>
-        <span class="text-xs text-center leading-tight" :class="i === current ? 'font-semibold text-(--text)' : i < current ? 'text-(--text)' : 'text-(--text-3)'">{{ label }}</span>
+        <span class="text-small text-center leading-tight" :class="i === current ? 'font-semibold text-(--text)' : i < current ? 'text-(--text)' : 'text-(--text-3)'">{{ label }}</span>
       </button>
       <span v-if="i < steps.length - 1" aria-hidden="true" class="flex-1 h-px mt-4 -mx-4" :class="i < current ? 'bg-(--accent)' : 'bg-(--border)'" />
     </li>

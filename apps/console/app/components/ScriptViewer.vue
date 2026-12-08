@@ -52,7 +52,7 @@ const shaMatches = computed(() => announced.value === null || announced.value ==
 <template>
   <div class="flex flex-col gap-2" data-test="script-viewer">
     <div class="rounded-(--radius-sm) bg-(--term-bg) text-[oklch(0.9_0.01_260)] overflow-y-auto max-h-[70vh]">
-      <table class="w-full border-collapse font-mono text-[12.5px] leading-[1.6]" :aria-label="t('scriptViewer.label')">
+      <table class="w-full border-collapse font-mono text-ui leading-[1.6]" :aria-label="t('scriptViewer.label')">
         <tbody>
           <tr v-for="(line, i) in lines" :key="i" :class="line.hidden ? 'bg-[oklch(0.45_0.12_25/.35)]' : ''" data-test="script-line">
             <td class="w-[1%] whitespace-nowrap align-top select-none text-right pl-3 pr-3 text-[oklch(0.62_0.01_260)] border-r border-[oklch(1_0_0/.08)]" data-test="script-line-number">{{ i + 1 }}</td>
@@ -61,20 +61,20 @@ const shaMatches = computed(() => announced.value === null || announced.value ==
         </tbody>
       </table>
     </div>
-    <div v-if="hasHidden" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-[13px]" data-test="script-hidden-chars">
+    <div v-if="hasHidden" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-ui" data-test="script-hidden-chars">
       <RmmIcon name="warning" :size="18" class="text-(--err)" />
       <span>{{ t('scriptViewer.hiddenChars') }}</span>
     </div>
-    <div class="flex items-center gap-2 flex-wrap text-xs text-(--text-2)">
+    <div class="flex items-center gap-2 flex-wrap text-small text-(--text-2)">
       <span>{{ t('scriptViewer.lines', { count: lines.length }) }}</span>
       <template v-if="announced">
         <span>·</span>
         <span>{{ t('scriptViewer.sha256') }}</span>
-        <code class="font-mono text-[11.5px] break-all text-(--text)" data-test="script-sha256">{{ announced }}</code>
+        <code class="font-mono text-small break-all text-(--text)" data-test="script-sha256">{{ announced }}</code>
         <span v-if="shaMatches" class="inline-flex items-center gap-1 text-(--ok)" data-test="script-sha256-ok"><RmmIcon name="check-circle" :size="14" />{{ t('scriptViewer.verified') }}</span>
       </template>
     </div>
-    <div v-if="!shaMatches" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-[13px]" data-test="script-sha256-mismatch">
+    <div v-if="!shaMatches" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-ui" data-test="script-sha256-mismatch">
       <RmmIcon name="error" :size="18" class="text-(--err)" />
       <span>{{ t('scriptViewer.mismatch') }}</span>
     </div>

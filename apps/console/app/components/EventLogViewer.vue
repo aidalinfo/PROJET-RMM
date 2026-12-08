@@ -195,7 +195,7 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
       </div>
       <label v-if="draft.log === 'channel'" class="flex items-center gap-2 w-[340px] h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
         <RmmIcon name="tune" :size="18" />
-        <input v-model="draft.channel" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-[13px] font-mono" :placeholder="t('events.filters.channelPlaceholder')" :aria-label="t('events.filters.channel')" data-test="channel" @keydown.enter.prevent="apply()">
+        <input v-model="draft.channel" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui font-mono" :placeholder="t('events.filters.channelPlaceholder')" :aria-label="t('events.filters.channel')" data-test="channel" @keydown.enter.prevent="apply()">
       </label>
       <span class="flex-1" />
       <button type="button" class="rmm-btn" data-test="last-day" @click="lastDay">
@@ -215,7 +215,7 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
           v-for="level in EVENT_LEVELS"
           :key="level"
           type="button"
-          class="inline-flex items-center gap-2 h-[30px] px-3 rounded-full border font-medium text-[13px] cursor-pointer whitespace-nowrap"
+          class="inline-flex items-center gap-2 h-[30px] px-3 rounded-full border font-medium text-ui cursor-pointer whitespace-nowrap"
           :class="draft.levels.includes(level) ? 'border-(--accent) bg-(--accent-soft) text-(--accent)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
           :aria-pressed="draft.levels.includes(level)"
           :data-level-filter="level"
@@ -250,14 +250,14 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
     </div>
 
     <FormError :message="exportError" />
-    <div v-if="loadError" class="flex items-center gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-[13px]" role="alert" data-test="load-error">
+    <div v-if="loadError" class="flex items-center gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-ui" role="alert" data-test="load-error">
       <RmmIcon name="error" :size="18" class="text-(--err)" /><span class="flex-1">{{ loadError }}</span>
       <button type="button" class="rmm-btn h-8!" @click="load">{{ t('common.retry') }}</button>
     </div>
 
     <div class="rmm-card overflow-x-auto">
       <div class="min-w-[900px]">
-        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)" :class="cols">
+        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
           <span>{{ t('events.columns.level') }}</span><span>{{ t('events.columns.time') }}</span><span>{{ t('events.columns.provider') }}</span><span>{{ t('events.columns.eventId') }}</span><span>{{ t('events.columns.message') }}</span>
         </div>
         <template v-if="loading && !records.length">
@@ -276,16 +276,16 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
           @click="selected = r"
         >
           <span><EventReducedPill v-if="r.reduced" /><EventLevelPill v-else :level="r.level" /></span>
-          <span v-if="r.time_unknown" class="text-[13px] text-(--text-3) italic" data-test="unknown-time">{{ t('events.unknownTime') }}</span>
-          <span v-else class="text-[13px] text-(--text-2) font-mono">{{ dateFmt.format(new Date(r.time_created)) }}</span>
-          <span class="text-[13px] truncate">{{ r.provider }}</span>
-          <span class="text-[13px] font-mono">{{ r.reduced ? '—' : r.event_id }}</span>
-          <span class="text-[13px] truncate">{{ firstLine(r.message) }}</span>
+          <span v-if="r.time_unknown" class="text-ui text-(--text-3) italic" data-test="unknown-time">{{ t('events.unknownTime') }}</span>
+          <span v-else class="text-ui text-(--text-2) font-mono">{{ dateFmt.format(new Date(r.time_created)) }}</span>
+          <span class="text-ui truncate">{{ r.provider }}</span>
+          <span class="text-ui font-mono">{{ r.reduced ? '—' : r.event_id }}</span>
+          <span class="text-ui truncate">{{ firstLine(r.message) }}</span>
         </button>
       </div>
     </div>
 
-    <div class="flex items-center justify-end gap-2 text-[13px] text-(--text-2)">
+    <div class="flex items-center justify-end gap-2 text-ui text-(--text-2)">
       <span class="font-mono" data-test="page-info">{{ t('events.pagination.page', { page, size: agentPageSize ?? pageSize }) }}</span>
       <button type="button" class="rmm-btn h-8! px-2.5!" :disabled="page <= 1 || loading" :title="t('events.pagination.newer')" data-test="previous" @click="previous">
         <RmmIcon name="chevron-left" :size="18" />

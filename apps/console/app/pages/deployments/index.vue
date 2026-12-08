@@ -67,7 +67,7 @@ const cols = 'grid-cols-[minmax(200px,1.4fr)_minmax(180px,1.2fr)_130px_minmax(20
     <div v-if="meStatus === 'success' && !can('view_machines')" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ $t('parc.forbidden') }}</div>
     <div v-else class="rmm-card overflow-x-auto">
       <div class="min-w-[980px]">
-        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)" :class="cols">
+        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
           <span>{{ $t('deployments.columns.name') }}</span><span>{{ $t('deployments.columns.what') }}</span><span>{{ $t('deployments.columns.status') }}</span><span>{{ $t('deployments.columns.progress') }}</span><span>{{ $t('deployments.columns.start') }}</span><span />
         </div>
         <div v-if="state === 'error'" class="px-5 py-16 text-center text-(--text-2)" data-test="load-error">
@@ -86,18 +86,18 @@ const cols = 'grid-cols-[minmax(200px,1.4fr)_minmax(180px,1.2fr)_130px_minmax(20
         >
           <span class="flex flex-col min-w-0">
             <span class="font-medium truncate">{{ d.name }}</span>
-            <span class="text-xs text-(--text-3)">{{ $t(`deployments.kinds.${d.kind}`) }}</span>
+            <span class="text-small text-(--text-3)">{{ $t(`deployments.kinds.${d.kind}`) }}</span>
           </span>
-          <span class="text-[13px] font-mono truncate">{{ what(d) }}</span>
+          <span class="text-ui font-mono truncate">{{ what(d) }}</span>
           <span><DeploymentStatusPill :status="d.status" /></span>
           <span class="flex flex-col gap-1">
             <span class="h-1.5 rounded-full bg-(--surface-2) overflow-hidden flex">
               <span class="h-full bg-(--ok)" :style="{ width: `${d.counts.total ? (succeededCount(d.counts) / d.counts.total) * 100 : 0}%` }" />
               <span class="h-full bg-(--err)" :style="{ width: `${d.counts.total ? (retryableCount(d.counts) / d.counts.total) * 100 : 0}%` }" />
             </span>
-            <span class="text-xs text-(--text-2)">{{ $t('deployments.progressText', { done: succeededCount(d.counts), failed: retryableCount(d.counts), total: d.counts.total }) }}</span>
+            <span class="text-small text-(--text-2)">{{ $t('deployments.progressText', { done: succeededCount(d.counts), failed: retryableCount(d.counts), total: d.counts.total }) }}</span>
           </span>
-          <span class="text-[13px] text-(--text-2)">{{ formatDateTime(d.start_at, locale) }}</span>
+          <span class="text-ui text-(--text-2)">{{ formatDateTime(d.start_at, locale) }}</span>
           <RmmIcon name="chevron-right" :size="18" class="text-(--text-3)" />
         </NuxtLink>
       </div>

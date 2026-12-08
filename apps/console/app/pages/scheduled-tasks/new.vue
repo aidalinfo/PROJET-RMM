@@ -16,7 +16,7 @@ async function onSaved(task: Schemas['ScheduledTaskDto']) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 max-w-[860px]">
+  <div class="flex flex-col gap-6 max-w-form">
     <BackButton to="/scheduled-tasks" />
     <div class="flex items-start gap-3.5">
       <span class="size-10 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent)"><RmmIcon name="event-repeat" :size="22" /></span>

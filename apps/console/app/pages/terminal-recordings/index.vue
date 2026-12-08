@@ -146,7 +146,7 @@ function durationOf(r: Recording): string | null {
     <div class="flex items-end gap-3 flex-wrap">
       <label class="flex flex-col gap-1.5 w-[300px]">
         <span class="rmm-label">{{ $t('terminalRecordings.filters.machine') }}</span>
-        <input v-model="machine" class="rmm-input font-mono text-[13px]" :placeholder="$t('audit.filters.idPlaceholder')" data-test="filter-machine">
+        <input v-model="machine" class="rmm-input font-mono text-ui" :placeholder="$t('audit.filters.idPlaceholder')" data-test="filter-machine">
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('terminalRecordings.filters.user') }}</span>
@@ -173,7 +173,7 @@ function durationOf(r: Recording): string | null {
     <div v-else-if="state === 'pending' && items.length === 0" class="rmm-card px-5 py-16 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
     <div v-else-if="items.length === 0" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ $t('terminalRecordings.empty') }}</div>
     <div v-else class="rmm-card overflow-x-auto" :class="state === 'pending' ? 'opacity-60' : ''">
-      <table class="w-full text-[13px] border-collapse">
+      <table class="w-full text-ui border-collapse">
         <thead>
           <tr class="text-left text-(--text-2)">
             <th class="px-5 py-3 font-medium">{{ $t('terminalRecordings.columns.openedAt') }}</th>

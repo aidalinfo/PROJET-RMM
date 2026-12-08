@@ -366,23 +366,23 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
       <!-- Qui demande, pour qui, jusqu'à quand. -->
       <div class="rmm-card p-5 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
         <div class="flex flex-col gap-1">
-          <span class="text-xs text-(--text-2)">{{ $t('aiActions.detail.client') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('aiActions.detail.client') }}</span>
           <span class="flex items-center gap-1.5 font-semibold min-w-0" data-test="client"><RmmIcon name="hub" :size="18" class="text-(--accent)" /><span class="truncate">{{ $t('aiActions.detail.clientAgent', { name: labels.client(action.client_id) }) }}</span></span>
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-xs text-(--text-2)">{{ $t('aiActions.detail.requester') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('aiActions.detail.requester') }}</span>
           <span class="flex items-center gap-1.5 font-semibold" data-test="requester"><RmmIcon name="person" :size="18" class="text-(--accent)" />{{ requesterName }}</span>
         </div>
         <div v-if="action.shell" class="flex flex-col gap-1">
-          <span class="text-xs text-(--text-2)">{{ $t('aiActions.detail.shell') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('aiActions.detail.shell') }}</span>
           <span class="font-semibold" data-test="shell">{{ $t(`executions.shell.${action.shell}`) }}</span>
         </div>
         <div v-if="action.kind === 'execution'" class="flex flex-col gap-1">
-          <span class="text-xs text-(--text-2)">{{ $t('aiActions.detail.timeout') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('aiActions.detail.timeout') }}</span>
           <span class="font-mono" data-test="timeout">{{ action.timeout_secs ? $t('aiActions.detail.timeoutValue', { n: action.timeout_secs }) : $t('aiActions.detail.timeoutDefault') }}</span>
         </div>
         <div v-if="action.status === 'pending'" class="flex flex-col gap-1">
-          <span class="text-xs text-(--text-2)">{{ $t('aiActions.detail.expiry') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('aiActions.detail.expiry') }}</span>
           <span class="flex items-center gap-1.5 font-mono font-semibold" :class="remainingSeconds < 120 ? 'text-(--err)' : ''" data-test="remaining">
             <RmmIcon :name="remainingSeconds > 0 ? 'schedule' : 'timer-off'" :size="18" />{{ remainingSeconds > 0 ? remainingText : $t('aiActions.detail.expiredShort') }}
           </span>
@@ -398,9 +398,9 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
       >
         <RmmIcon :name="action.context === 'system' ? 'shield' : 'person'" :size="28" :class="action.context === 'system' ? 'text-(--err)' : 'text-(--accent)'" />
         <div class="flex flex-col gap-0.5">
-          <span class="text-xs uppercase tracking-[0.06em] text-(--text-2)">{{ $t('aiActions.detail.context') }}</span>
-          <span class="text-[20px] font-bold" data-test="context-value">{{ $t(`executions.context.${action.context}`) }}</span>
-          <span class="text-[13px]">{{ action.context === 'system' ? $t('aiActions.detail.contextSystem') : $t('aiActions.detail.contextUser') }}</span>
+          <span class="text-small uppercase tracking-[0.06em] text-(--text-2)">{{ $t('aiActions.detail.context') }}</span>
+          <span class="rmm-h2" data-test="context-value">{{ $t(`executions.context.${action.context}`) }}</span>
+          <span class="text-ui">{{ action.context === 'system' ? $t('aiActions.detail.contextSystem') : $t('aiActions.detail.contextUser') }}</span>
         </div>
       </div>
 
@@ -408,11 +408,11 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
       <section class="flex flex-col gap-2 px-5 py-4 rounded-(--radius) border-2 border-dashed border-(--warn) bg-(--surface)" data-test="reason">
         <span class="flex items-center gap-1.5 rmm-label text-(--warn)" data-test="reason-label"><RmmIcon name="hub" :size="16" />{{ $t('aiActions.detail.reasonLabel') }}</span>
         <blockquote class="m-0 pl-3 border-l-2 border-(--border) italic whitespace-pre-wrap break-words" data-test="reason-text">{{ action.reason }}</blockquote>
-        <span class="text-xs text-(--text-2)">{{ $t('aiActions.detail.reasonHint') }}</span>
+        <span class="text-small text-(--text-2)">{{ $t('aiActions.detail.reasonHint') }}</span>
       </section>
 
       <!-- Session de dépannage visuel (lot B) : ce que l'agent pourra faire. -->
-      <div v-if="action.kind === 'desktop_session'" role="note" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="desktop-scope">
+      <div v-if="action.kind === 'desktop_session'" role="note" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="desktop-scope">
         <RmmIcon name="desktop-windows" :size="18" class="text-(--warn)" />
         <span class="flex flex-col gap-1">
           <span>{{ $t('aiActions.detail.desktop', { machine: machines[0]?.hostname ?? machines[0]?.id ?? '', minutes: action.duration_minutes ?? 0 }) }}</span>
@@ -427,8 +427,8 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
           <div v-for="(m, i) in shownMachines" :key="m.id" class="flex items-center gap-4 px-5 py-2.5" :class="i > 0 ? 'border-t border-(--border)' : ''" data-test="machine-row">
             <RmmIcon name="desktop-windows" :size="18" class="text-(--text-2)" />
             <span class="flex-1 min-w-0 flex flex-col">
-              <span class="font-medium truncate" :class="m.hostname ? '' : 'font-mono text-xs'">{{ m.hostname ?? m.id }}</span>
-              <span class="text-xs text-(--text-2)">{{ m.os_family ? $t(`devices.os.${m.os_family}`) : $t('devices.unknownOs') }}</span>
+              <span class="font-medium truncate" :class="m.hostname ? '' : 'font-mono text-small'">{{ m.hostname ?? m.id }}</span>
+              <span class="text-small text-(--text-2)">{{ m.os_family ? $t(`devices.os.${m.os_family}`) : $t('devices.unknownOs') }}</span>
             </span>
             <DeviceStatusPill v-if="m.available && m.status" :status="m.status" />
             <span v-else class="rmm-pill bg-(--warn-soft) text-(--warn)" data-test="machine-removed">{{ $t('aiActions.detail.machineRemoved') }}</span>
@@ -442,7 +442,7 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
       <!-- Script intégral, tel qu'il sera exécuté. -->
       <section v-if="action.script_body != null" class="flex flex-col gap-2.5">
         <span class="rmm-section-title">{{ $t('aiActions.detail.script') }}</span>
-        <p class="m-0 text-[13px] text-(--text-2)" data-test="script-origin">
+        <p class="m-0 text-ui text-(--text-2)" data-test="script-origin">
           {{ action.script_id ? $t('aiActions.detail.library', { name: scriptName ?? action.script_id }) : $t('aiActions.detail.inline') }}
         </p>
         <ScriptViewer :script="action.script_body" :sha256="action.script_sha256" />
@@ -451,7 +451,7 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
       <!-- Paramètres figés (variables d'environnement du script), jamais secrets. -->
       <section v-if="action.parameters?.length" class="flex flex-col gap-2.5" data-test="parameters">
         <span class="rmm-section-title">{{ $t('aiActions.detail.parameters') }}</span>
-        <dl class="m-0 grid grid-cols-[minmax(120px,auto)_1fr] gap-x-4 gap-y-1.5 text-[13px]">
+        <dl class="m-0 grid grid-cols-[minmax(120px,auto)_1fr] gap-x-4 gap-y-1.5 text-ui">
           <template v-for="p in action.parameters" :key="p.name">
             <dt class="font-mono font-semibold">{{ p.name }}</dt>
             <dd class="m-0 font-mono break-all">{{ p.secret ? $t('scripts.parameters.masked') : p.value }}</dd>
@@ -478,7 +478,7 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
         </template>
         <template v-else-if="action.status === 'refused'">
           <p class="m-0 flex items-center gap-2" data-test="refused"><RmmIcon name="block" :size="18" class="text-(--err)" />{{ $t('aiActions.detail.refused', { name: labels.person(action.decided_by), date: dateOf(action.decided_at) }) }}</p>
-          <p v-if="action.decision_note" class="m-0 text-[13px] text-(--text-2) whitespace-pre-wrap" data-test="refused-note">{{ $t('aiActions.detail.refusedNote', { note: action.decision_note }) }}</p>
+          <p v-if="action.decision_note" class="m-0 text-ui text-(--text-2) whitespace-pre-wrap" data-test="refused-note">{{ $t('aiActions.detail.refusedNote', { note: action.decision_note }) }}</p>
         </template>
         <p v-else-if="action.status === 'expired' || (action.status === 'pending' && remainingSeconds === 0)" class="m-0" data-test="expired">{{ $t('aiActions.detail.expired') }}</p>
         <p v-else-if="action.status === 'cancelled'" class="m-0" data-test="cancelled">{{ $t('aiActions.detail.cancelled') }}</p>
@@ -487,16 +487,16 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
           <p v-if="!action.mine" role="note" class="m-0 text-(--text-2)" data-test="not-mine">{{ $t('aiActions.detail.notMine', { name: labels.person(action.requested_by) }) }}</p>
           <p v-else-if="meStatus === 'success' && !canRun" role="note" class="m-0 text-(--text-2)" data-test="not-allowed">{{ isDesktop ? $t('aiActions.detail.notAllowedDesktop') : $t('aiActions.detail.notAllowed') }}</p>
           <template v-else>
-            <div v-if="onlineCount === 0" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-[13px]" data-test="none-online">
+            <div v-if="onlineCount === 0" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-ui" data-test="none-online">
               <RmmIcon name="cloud-off" :size="18" class="text-(--err)" />
               <span>{{ $t('aiActions.detail.noneOnline') }}</span>
             </div>
-            <div v-else-if="offlineCount > 0" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="offline-warning">
+            <div v-else-if="offlineCount > 0" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="offline-warning">
               <RmmIcon name="warning" :size="18" class="text-(--warn)" />
               <span>{{ $t('aiActions.detail.offlineWarning', { count: offlineCount }) }}</span>
             </div>
 
-            <div v-if="reauth" role="alert" class="flex items-center gap-3 flex-wrap px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="reauth">
+            <div v-if="reauth" role="alert" class="flex items-center gap-3 flex-wrap px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="reauth">
               <RmmIcon name="lock" :size="18" class="text-(--warn)" />
               <span class="flex-1 min-w-[200px]">{{ $t('aiActions.detail.reauth') }}</span>
               <button type="button" class="rmm-btn rmm-btn--primary" data-test="reauth-button" @click="reconnect"><RmmIcon name="logout" :size="18" />{{ $t('aiActions.detail.reauthButton') }}</button>
@@ -535,11 +535,11 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
       <!-- Session ouverte : la personne regarde la même session que l'agent, et peut l'arrêter. -->
       <section v-if="isDesktop && sessionOpen && desktopMachine && can('remote_control')" class="flex flex-col gap-2.5" data-test="session-viewer">
         <span class="rmm-section-title">{{ $t('aiActions.detail.watchTitle') }}</span>
-        <p class="m-0 text-[13px] text-(--text-2)">{{ $t('aiActions.detail.watchHint') }}</p>
+        <p class="m-0 text-ui text-(--text-2)">{{ $t('aiActions.detail.watchHint') }}</p>
         <DesktopView :key="desktopMachine.id" :machine="desktopMachine" :api-base="apiBase" :get-token="getRmmApiToken" auto-join />
       </section>
 
-      <NuxtLink :to="userDocPath('ai-actions')" class="self-start text-[13px]" data-test="help-link">{{ $t('aiActions.detail.help') }}</NuxtLink>
+      <NuxtLink :to="userDocPath('ai-actions')" class="self-start text-ui" data-test="help-link">{{ $t('aiActions.detail.help') }}</NuxtLink>
     </template>
 
     <RmmModal
@@ -557,7 +557,7 @@ const STATUS_TONE: Record<AiAction['status'], string> = {
         <input v-model="stepUpCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" autofocus :placeholder="$t('auth.twoFactor.codePlaceholder')" class="rmm-input font-mono" data-test="step-up-code">
       </label>
       <FormError :message="stepUpError" />
-      <button type="button" class="self-start bg-transparent border-0 p-0 text-[13px] text-(--accent) cursor-pointer hover:underline" data-test="step-up-reconnect" @click="reconnect">{{ $t('aiActions.detail.stepUp.reconnect') }}</button>
+      <button type="button" class="self-start bg-transparent border-0 p-0 text-ui text-(--accent) cursor-pointer hover:underline" data-test="step-up-reconnect" @click="reconnect">{{ $t('aiActions.detail.stepUp.reconnect') }}</button>
     </RmmModal>
   </div>
 </template>

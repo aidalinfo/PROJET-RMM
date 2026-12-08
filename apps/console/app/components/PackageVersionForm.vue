@@ -36,8 +36,8 @@ function set<K extends keyof VersionDraft>(key: K, value: VersionDraft[K]) {
         >
           <RmmIcon :name="kindIcon[k]" :size="20" :class="draft.kind === k ? 'text-(--accent)' : 'text-(--text-2)'" />
           <span class="flex flex-col gap-0.5">
-            <span class="font-semibold text-[13px]">{{ $t(`packages.kinds.${k}`) }}</span>
-            <span class="text-xs text-(--text-2)">{{ $t(`packages.kindHelp.${k}`) }}</span>
+            <span class="font-semibold text-ui">{{ $t(`packages.kinds.${k}`) }}</span>
+            <span class="text-small text-(--text-2)">{{ $t(`packages.kindHelp.${k}`) }}</span>
           </span>
         </button>
       </div>
@@ -47,15 +47,15 @@ function set<K extends keyof VersionDraft>(key: K, value: VersionDraft[K]) {
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('packages.version.version') }}</span>
         <input :value="draft.version" class="rmm-input font-mono" autocomplete="off" :placeholder="$t('packages.version.versionPlaceholder')" data-test="version" @input="set('version', ($event.target as HTMLInputElement).value)">
-        <span v-if="showProblems && problems.includes('version')" class="text-xs text-(--err)">{{ $t('packages.version.problems.version') }}</span>
+        <span v-if="showProblems && problems.includes('version')" class="text-small text-(--err)">{{ $t('packages.version.problems.version') }}</span>
       </label>
 
       <template v-if="draft.kind === 'winget'">
         <label class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('packages.version.wingetId') }}</span>
           <input :value="draft.wingetId" class="rmm-input font-mono" autocomplete="off" spellcheck="false" :placeholder="$t('packages.version.wingetIdPlaceholder')" data-test="winget-id" @input="set('wingetId', ($event.target as HTMLInputElement).value)">
-          <span class="text-xs text-(--text-2)">{{ $t('packages.version.wingetIdHelp') }}</span>
-          <span v-if="showProblems && problems.includes('wingetId')" class="text-xs text-(--err)">{{ $t('packages.version.problems.wingetId') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('packages.version.wingetIdHelp') }}</span>
+          <span v-if="showProblems && problems.includes('wingetId')" class="text-small text-(--err)">{{ $t('packages.version.problems.wingetId') }}</span>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('packages.version.wingetVersion') }}</span>
@@ -64,28 +64,28 @@ function set<K extends keyof VersionDraft>(key: K, value: VersionDraft[K]) {
         <label class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('packages.version.wingetSource') }}</span>
           <input :value="draft.wingetSource" class="rmm-input font-mono" autocomplete="off" spellcheck="false" :placeholder="$t('packages.version.wingetSourcePlaceholder')" data-test="winget-source" @input="set('wingetSource', ($event.target as HTMLInputElement).value)">
-          <span class="text-xs text-(--text-2)">{{ $t('packages.version.wingetSourceHelp') }}</span>
-          <span v-if="showProblems && problems.includes('wingetSource')" class="text-xs text-(--err)">{{ $t('packages.version.problems.wingetSource') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('packages.version.wingetSourceHelp') }}</span>
+          <span v-if="showProblems && problems.includes('wingetSource')" class="text-small text-(--err)">{{ $t('packages.version.problems.wingetSource') }}</span>
         </label>
     </template>
     <label v-else class="flex flex-col gap-1.5">
       <span class="rmm-label">{{ $t(`packages.version.args${argsKey}`) }}</span>
-      <textarea :value="draft.args" rows="3" class="rmm-input h-auto! py-2 font-mono text-[13px]" spellcheck="false" :placeholder="$t(`packages.version.args${argsKey}Placeholder`)" data-test="args" @input="set('args', ($event.target as HTMLTextAreaElement).value)" />
-      <span class="text-xs text-(--text-2)" data-test="args-help">{{ $t(`packages.version.args${argsKey}Help`) }}</span>
-      <span v-if="showProblems && problems.includes('args')" class="text-xs text-(--err)">{{ $t('packages.version.problems.args') }}</span>
+      <textarea :value="draft.args" rows="3" class="rmm-input h-auto! py-2 font-mono text-ui" spellcheck="false" :placeholder="$t(`packages.version.args${argsKey}Placeholder`)" data-test="args" @input="set('args', ($event.target as HTMLTextAreaElement).value)" />
+      <span class="text-small text-(--text-2)" data-test="args-help">{{ $t(`packages.version.args${argsKey}Help`) }}</span>
+      <span v-if="showProblems && problems.includes('args')" class="text-small text-(--err)">{{ $t('packages.version.problems.args') }}</span>
     </label>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('packages.version.exitCodes') }}</span>
         <input :value="draft.exitCodes" class="rmm-input font-mono" autocomplete="off" :placeholder="$t('packages.version.exitCodesPlaceholder')" data-test="exit-codes" @input="set('exitCodes', ($event.target as HTMLInputElement).value)">
-        <span class="text-xs text-(--text-2)">{{ $t('packages.version.exitCodesHelp') }}</span>
-        <span v-if="showProblems && problems.includes('exitCodes')" class="text-xs text-(--err)">{{ $t('packages.version.problems.exitCodes') }}</span>
+        <span class="text-small text-(--text-2)">{{ $t('packages.version.exitCodesHelp') }}</span>
+        <span v-if="showProblems && problems.includes('exitCodes')" class="text-small text-(--err)">{{ $t('packages.version.problems.exitCodes') }}</span>
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('packages.version.timeout') }}</span>
         <input :value="draft.timeoutSecs" type="number" min="1" max="86400" class="rmm-input font-mono" data-test="timeout" @input="set('timeoutSecs', Number(($event.target as HTMLInputElement).value))">
-        <span v-if="showProblems && problems.includes('timeout')" class="text-xs text-(--err)">{{ $t('packages.version.problems.timeout') }}</span>
+        <span v-if="showProblems && problems.includes('timeout')" class="text-small text-(--err)">{{ $t('packages.version.problems.timeout') }}</span>
       </label>
     </div>
     </template>

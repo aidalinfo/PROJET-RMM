@@ -139,7 +139,7 @@ const cols = 'grid-cols-[28px_minmax(260px,2fr)_120px_minmax(120px,1fr)_90px_min
       <div class="flex items-center gap-3 flex-wrap">
         <div class="flex-1 min-w-[240px] flex flex-col gap-0.5">
           <h2 class="rmm-h2">{{ $t('updates.title') }}</h2>
-          <span class="text-[13px] text-(--text-2)" data-test="collected">{{ pending?.collected_at ? $t('updates.collectedAt', { date: formatDateTime(pending.collected_at, locale) }) : $t('updates.neverCollected') }}</span>
+          <span class="text-ui text-(--text-2)" data-test="collected">{{ pending?.collected_at ? $t('updates.collectedAt', { date: formatDateTime(pending.collected_at, locale) }) : $t('updates.neverCollected') }}</span>
         </div>
         <template v-if="canInstall">
           <NuxtLink v-if="machine" :to="deploymentLink([machine.id], { kind: 'windows_updates' })" class="rmm-btn no-underline hover:no-underline" data-test="plan-updates">
@@ -154,13 +154,13 @@ const cols = 'grid-cols-[28px_minmax(260px,2fr)_120px_minmax(120px,1fr)_90px_min
         </template>
       </div>
 
-      <div v-if="refreshing" class="flex items-center gap-3 px-4 py-3.5 rounded-(--radius) bg-(--accent-soft) text-[13px]" role="status" aria-live="polite" data-test="refreshing">
+      <div v-if="refreshing" class="flex items-center gap-3 px-4 py-3.5 rounded-(--radius) bg-(--accent-soft) text-ui" role="status" aria-live="polite" data-test="refreshing">
         <RmmIcon name="progress-activity" :size="20" class="text-(--accent) animate-spin" />
         <span class="flex-1">{{ $t('updates.refreshing') }}</span>
         <span class="font-mono text-(--text-2)" data-test="elapsed">{{ elapsedText }}</span>
       </div>
       <FormError :message="refreshError" />
-      <div v-if="machine?.status === 'offline' && canInstall" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" role="note">
+      <div v-if="machine?.status === 'offline' && canInstall" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" role="note">
         <RmmIcon name="cloud-off" :size="18" class="text-(--warn)" />
         <span>{{ $t('updates.offlineHint') }}</span>
       </div>
@@ -168,7 +168,7 @@ const cols = 'grid-cols-[28px_minmax(260px,2fr)_120px_minmax(120px,1fr)_90px_min
       <div v-if="meStatus === 'success' && !can('view_machines')" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ $t('parc.forbidden') }}</div>
       <div v-else class="rmm-card overflow-x-auto">
         <div class="min-w-[860px]">
-          <div class="grid gap-4 items-center px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)" :class="cols">
+          <div class="grid gap-4 items-center px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
             <span><RmmCheckbox v-if="canInstall && updates.length" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" :label="$t('updates.selectAll')" @toggle="toggleAll" /></span>
             <span>{{ $t('updates.columns.title') }}</span><span>{{ $t('updates.columns.kb') }}</span><span>{{ $t('updates.columns.classification') }}</span><span>{{ $t('updates.columns.size') }}</span><span>{{ $t('updates.columns.flags') }}</span>
           </div>
@@ -178,11 +178,11 @@ const cols = 'grid-cols-[28px_minmax(260px,2fr)_120px_minmax(120px,1fr)_90px_min
           </div>
           <div v-else-if="state === 'pending'" class="px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
           <div v-else-if="!updates.length" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ pending?.collected_at ? $t('updates.empty') : $t('updates.emptyNever') }}</div>
-          <div v-for="u in updates" :key="u.update_id" class="grid gap-4 items-center px-5 py-3 border-b border-(--border) text-[13px]" :class="cols" :data-update="u.update_id">
+          <div v-for="u in updates" :key="u.update_id" class="grid gap-4 items-center px-5 py-3 border-b border-(--border) text-ui" :class="cols" :data-update="u.update_id">
             <span><RmmCheckbox v-if="canInstall" :checked="selected.has(u.update_id)" :label="$t('updates.selectOne', { title: u.title })" @toggle="toggle(u.update_id)" /></span>
             <span class="min-w-0 flex flex-col">
               <span class="font-medium">{{ u.title }}</span>
-              <span v-if="u.severity" class="text-xs text-(--text-2)">{{ u.severity }}</span>
+              <span v-if="u.severity" class="text-small text-(--text-2)">{{ u.severity }}</span>
             </span>
             <span class="font-mono text-(--text-2)">{{ u.kb_article_ids.map((kb) => `KB${kb}`).join(', ') || '—' }}</span>
             <span class="text-(--text-2) truncate">{{ u.classification ?? '—' }}</span>
@@ -206,7 +206,7 @@ const cols = 'grid-cols-[28px_minmax(260px,2fr)_120px_minmax(120px,1fr)_90px_min
       :primary-disabled="installPending"
       @primary="install"
     >
-      <div v-if="rebootSelected" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" role="note" data-test="reboot-note">
+      <div v-if="rebootSelected" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" role="note" data-test="reboot-note">
         <RmmIcon name="warning" :size="18" class="text-(--warn)" />
         <span>{{ $t('updates.rebootNote') }}</span>
       </div>

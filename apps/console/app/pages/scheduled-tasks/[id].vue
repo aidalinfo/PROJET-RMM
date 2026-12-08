@@ -49,7 +49,7 @@ function onSaved(saved: Task) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 max-w-[1100px]">
+  <div class="flex flex-col gap-6 max-w-read">
     <BackButton to="/scheduled-tasks" />
     <div v-if="state === 'error'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="load-error">
       {{ $t('scheduledTasks.loadError') }} <span class="text-(--text-3)">{{ errorText }}</span>
@@ -60,14 +60,14 @@ function onSaved(saved: Task) {
         <span class="size-10 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent)"><RmmIcon name="event-repeat" :size="22" /></span>
         <div class="flex flex-col gap-1.5">
           <h1 class="rmm-h1">{{ task.name }}</h1>
-          <p class="m-0 text-(--text-2) text-[13px] flex flex-wrap gap-x-4 gap-y-1">
+          <p class="m-0 text-(--text-2) text-ui flex flex-wrap gap-x-4 gap-y-1">
             <span data-test="next-run">{{ $t('scheduledTasks.next') }} : {{ task.next_run_at ? formatInZone(task.next_run_at, task.timezone, locale) : $t('scheduledTasks.paused') }}</span>
             <span v-if="task.last_run_at">{{ $t('scheduledTasks.last') }} : {{ formatInZone(task.last_run_at, task.timezone, locale) }}</span>
           </p>
         </div>
       </div>
 
-      <section v-if="can('run_commands')" class="flex flex-col gap-3 max-w-[860px]">
+      <section v-if="can('run_commands')" class="flex flex-col gap-3 max-w-form">
         <h2 class="rmm-h2">{{ $t('scheduledTasks.settings') }}</h2>
         <ScheduledTaskForm :key="formKey" :task="task" @saved="onSaved" />
       </section>

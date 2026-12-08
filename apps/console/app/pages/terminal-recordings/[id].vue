@@ -244,17 +244,17 @@ const machineName = computed(() => recording.value?.machine_name ?? recording.va
     <template v-else-if="recording">
       <div class="flex flex-col gap-1.5">
         <h1 class="rmm-h1" data-test="replay-title">{{ $t('terminalRecordings.replay.title', { name: machineName }) }}</h1>
-        <div class="flex gap-x-4 gap-y-1 flex-wrap text-[13px] text-(--text-2)">
+        <div class="flex gap-x-4 gap-y-1 flex-wrap text-ui text-(--text-2)">
           <span>{{ $t('terminalRecordings.replay.openedBy') }} : <strong data-test="replay-opened-by">{{ memberName(recording.opened_by) }}</strong></span>
           <span>{{ $t('terminalRecordings.replay.openedAt') }} : {{ formatDateTime(recording.opened_at, locale) }}</span>
           <span v-if="recording.closed_at">{{ $t('terminalRecordings.replay.closedAt') }} : {{ formatDateTime(recording.closed_at, locale) }}</span>
           <span v-else class="rmm-pill bg-(--accent-soft) text-(--accent)">{{ $t('terminalRecordings.ongoing') }}</span>
           <span>{{ $t(`executions.shell.${recording.shell}`) }} · {{ $t('terminalRecordings.replay.context') }} : {{ $t(`executions.context.${recording.context}`) }}</span>
         </div>
-        <p class="m-0 text-xs text-(--text-3)" data-test="replay-audited">{{ $t('terminalRecordings.replay.audited') }}</p>
+        <p class="m-0 text-small text-(--text-3)" data-test="replay-audited">{{ $t('terminalRecordings.replay.audited') }}</p>
       </div>
 
-      <div v-if="recording.truncated || header?.truncated || markers.length" role="status" class="flex flex-col gap-1 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="replay-truncated">
+      <div v-if="recording.truncated || header?.truncated || markers.length" role="status" class="flex flex-col gap-1 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="replay-truncated">
         <span class="flex items-center gap-2"><RmmIcon name="warning" :size="18" class="text-(--warn)" />{{ $t('terminalRecordings.replay.truncated') }}</span>
         <span v-for="(m, i) in markers" :key="i" class="pl-7" data-test="replay-marker">{{ markerText(m) }}</span>
       </div>
@@ -263,46 +263,46 @@ const machineName = computed(() => recording.value?.machine_name ?? recording.va
 
       <div v-show="tab === 'replay'" class="flex flex-col gap-2.5">
         <div class="rounded-(--radius) overflow-hidden bg-(--term-bg) border border-(--border)">
-          <div class="flex items-center gap-2 flex-wrap pl-3 pr-2.5 py-2 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-[13px]">
-            <button v-if="!playing" type="button" class="flex items-center gap-1 h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-inherit text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="replay-play" @click="play">
+          <div class="flex items-center gap-2 flex-wrap pl-3 pr-2.5 py-2 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-ui">
+            <button v-if="!playing" type="button" class="flex items-center gap-1 h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-inherit text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="replay-play" @click="play">
               <RmmIcon name="play-arrow" :size="18" />{{ $t('terminalRecordings.replay.play') }}
             </button>
-            <button v-else type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-inherit text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="replay-pause" @click="pause">
+            <button v-else type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-inherit text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="replay-pause" @click="pause">
               {{ $t('terminalRecordings.replay.pause') }}
             </button>
-            <button type="button" class="flex items-center gap-1 h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-inherit text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="replay-restart" @click="restart">
+            <button type="button" class="flex items-center gap-1 h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-inherit text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="replay-restart" @click="restart">
               <RmmIcon name="restart-alt" :size="18" />{{ $t('terminalRecordings.replay.restart') }}
             </button>
-            <button type="button" class="flex items-center gap-1 h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-inherit text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="replay-end" @click="toEnd">
+            <button type="button" class="flex items-center gap-1 h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-inherit text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="replay-end" @click="toEnd">
               {{ $t('terminalRecordings.replay.toEnd') }}<RmmIcon name="chevron-right" :size="18" />
             </button>
-            <span class="flex items-center gap-1 text-xs" role="radiogroup" :aria-label="$t('terminalRecordings.replay.speed')">
+            <span class="flex items-center gap-1 text-small" role="radiogroup" :aria-label="$t('terminalRecordings.replay.speed')">
               <button
                 v-for="s in SPEEDS"
                 :key="s"
                 type="button"
                 role="radio"
                 :aria-checked="speed === s"
-                class="h-[26px] px-2 border-none rounded-(--radius-sm) text-xs cursor-pointer font-mono"
+                class="h-[26px] px-2 border-none rounded-(--radius-sm) text-small cursor-pointer font-mono"
                 :class="speed === s ? 'bg-[oklch(1_0_0/.16)] text-[oklch(0.95_0.01_260)]' : 'bg-transparent text-inherit hover:bg-[oklch(1_0_0/.08)]'"
                 :data-test="`replay-speed-${s}`"
                 @click="setSpeed(s)"
               >{{ s }}×</button>
             </span>
             <div class="flex-1" />
-            <span class="font-mono text-xs" data-test="replay-position">{{ $t('terminalRecordings.replay.position', { current: formatClock(position), total: formatClock(duration) }) }}</span>
+            <span class="font-mono text-small" data-test="replay-position">{{ $t('terminalRecordings.replay.position', { current: formatClock(position), total: formatClock(duration) }) }}</span>
           </div>
           <div class="overflow-auto px-3 py-2.5">
             <div ref="host" class="fb-block min-h-[420px]" data-test="replay-host" />
           </div>
         </div>
-        <p v-if="exit && finished" class="m-0 text-(--text-3) text-[13px]" data-test="replay-exited">
+        <p v-if="exit && finished" class="m-0 text-(--text-3) text-ui" data-test="replay-exited">
           {{ exit.exitCode === null ? $t('terminalRecordings.replay.exitedNoCode') : $t('terminalRecordings.replay.exited', { code: exit.exitCode }) }}
         </p>
       </div>
 
       <div v-if="tab === 'inputs'" class="flex flex-col gap-3" data-test="replay-inputs">
-        <p class="m-0 text-[13px] text-(--text-2)">{{ $t('terminalRecordings.replay.inputs.note') }}</p>
+        <p class="m-0 text-ui text-(--text-2)">{{ $t('terminalRecordings.replay.inputs.note') }}</p>
         <label v-if="inputUsers.length > 1" class="flex flex-col gap-1.5 self-start">
           <span class="rmm-label">{{ $t('terminalRecordings.replay.inputs.user') }}</span>
           <select v-model="inputUser" class="rmm-input w-auto! cursor-pointer" data-test="inputs-user">
@@ -312,7 +312,7 @@ const machineName = computed(() => recording.value?.machine_name ?? recording.va
         </label>
         <div v-if="shownLines.length === 0" class="rmm-card px-5 py-10 text-center text-(--text-2)" data-test="inputs-empty">{{ $t('terminalRecordings.replay.inputs.empty') }}</div>
         <div v-else class="rmm-card overflow-x-auto">
-          <table class="w-full text-[13px] border-collapse">
+          <table class="w-full text-ui border-collapse">
             <thead>
               <tr class="text-left text-(--text-2)">
                 <th class="px-5 py-2.5 font-medium">{{ $t('terminalRecordings.replay.inputs.time') }}</th>

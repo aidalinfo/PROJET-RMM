@@ -56,7 +56,10 @@ La barre latérale est **sombre dans les deux thèmes** (graphite).
 
 Typographie et géométrie graphite : police `Geist` (400, 500, 600, 700) pour le texte et les titres,
 `Geist Mono` (400, 500) pour les valeurs techniques (IP, versions, compteurs, raccourcis) ; graisse des
-titres 600, interlettrage `-0.025em` ; `h1` 28 px, `h2` 16 px ; texte courant 14 px, interligne 1,5 ;
+titres 600, interlettrage `-0.025em` ; `h1` 28 px, `h2` 16 px ; texte courant 14 px, interligne 1,5, sur une
+racine à 16 px ; hors titres, tailles prises dans l'échelle du brandbook (`text-caption` 11, `text-small` 12,
+`text-ui` 13, `text-body` 14, `text-lead` 15, `text-read` 16, `text-section` 20 px) et largeurs de page dans
+`max-w-form` (760), `max-w-read` (1 080), `max-w-page` (1 360 px), jetons de `main.css` ;
 rayon 12 px (`--radius`, cartes, boîtes de dialogue), petit rayon 8 px (`--radius-sm`, champs, boutons).
 Icônes : **Material Symbols Rounded** (poids 400, tailles 16 à 20 px dans l'interface).
 

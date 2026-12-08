@@ -178,7 +178,7 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
 
 <template>
   <form class="flex flex-col gap-[18px]" @submit.prevent="submit">
-    <div v-if="capabilities && !canRun" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" role="note" data-test="no-capability">
+    <div v-if="capabilities && !canRun" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" role="note" data-test="no-capability">
       <RmmIcon name="lock" :size="18" class="text-(--warn)" />
       <span>{{ t('executions.launch.notAllowed') }}</span>
     </div>
@@ -231,7 +231,7 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
         <textarea
           v-model="body"
           spellcheck="false"
-          class="h-[170px] px-3 py-2.5 resize-y rounded-(--radius-sm) border border-(--border) bg-(--surface) outline-none font-mono text-[13px] leading-[1.55] focus:border-(--accent) focus:shadow-[0_0_0_3px_var(--accent-soft)]"
+          class="h-[170px] px-3 py-2.5 resize-y rounded-(--radius-sm) border border-(--border) bg-(--surface) outline-none font-mono text-ui leading-[1.55] focus:border-(--accent) focus:shadow-[0_0_0_3px_var(--accent-soft)]"
           :placeholder="t('executions.launch.scriptPlaceholder')"
           data-test="script-body"
         />
@@ -247,14 +247,14 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
           <div class="flex gap-2 items-center">
             <input v-model="row.name" class="rmm-input font-mono w-[180px] min-w-0" :placeholder="t('scripts.parameters.name')" :aria-label="t('scripts.parameters.name')" maxlength="64" data-test="inline-parameter-name">
             <input v-model="row.value" class="rmm-input flex-1 min-w-0" :type="row.secret ? 'password' : 'text'" autocomplete="new-password" :placeholder="t('scripts.parameters.value')" :aria-label="t('scripts.parameters.value')" data-test="inline-parameter-value">
-            <label class="flex items-center gap-1.5 text-[13px] whitespace-nowrap">
+            <label class="flex items-center gap-1.5 text-ui whitespace-nowrap">
               <input v-model="row.secret" type="checkbox" data-test="inline-parameter-secret">{{ t('scripts.parameters.secret') }}
             </label>
             <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :title="t('scripts.parameters.remove')" @click="inlineRows.splice(i, 1)">
               <RmmIcon name="delete" :size="16" />
             </button>
           </div>
-          <span v-if="row.name.trim() && inlineProblem(i)" class="text-xs text-(--err)">{{ inlineProblem(i) }}</span>
+          <span v-if="row.name.trim() && inlineProblem(i)" class="text-small text-(--err)">{{ inlineProblem(i) }}</span>
         </div>
       </div>
     </template>
@@ -267,24 +267,24 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
           <option v-for="s in scripts" :key="s.id" :value="s.id">{{ s.name }}</option>
         </select>
       </label>
-      <div v-if="!scripts.length" class="text-[13px] text-(--text-2)">{{ t('executions.launch.libraryEmpty') }}</div>
+      <div v-if="!scripts.length" class="text-ui text-(--text-2)">{{ t('executions.launch.libraryEmpty') }}</div>
       <div v-if="libraryScript" class="flex flex-col gap-2">
-        <div class="flex items-center gap-2 text-[13px] text-(--text-2)">
+        <div class="flex items-center gap-2 text-ui text-(--text-2)">
           <span class="rmm-pill bg-(--surface-2) text-(--text)">{{ t(`executions.shell.${libraryScript.shell}`) }}</span>
           <span class="flex-1 truncate">{{ libraryScript.description }}</span>
           <button type="button" class="rmm-btn rmm-btn--ghost h-8!" data-test="edit-copy" @click="editCopy">
             <RmmIcon name="edit" :size="16" />{{ t('executions.launch.editCopy') }}
           </button>
         </div>
-        <pre class="m-0 max-h-[170px] overflow-auto px-3 py-2.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-[13px] leading-[1.55] whitespace-pre-wrap">{{ libraryScript.body }}</pre>
+        <pre class="m-0 max-h-[170px] overflow-auto px-3 py-2.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-ui leading-[1.55] whitespace-pre-wrap">{{ libraryScript.body }}</pre>
       </div>
       <div v-if="libraryScript?.parameters?.length" class="flex flex-col gap-2.5" data-test="library-parameters">
         <span class="rmm-label">{{ t('scripts.parameters.title') }}</span>
         <label v-for="p in libraryScript.parameters" :key="p.name" class="flex flex-col gap-1" :data-parameter="p.name">
-          <span class="flex items-center gap-2 text-[13px]">
+          <span class="flex items-center gap-2 text-ui">
             <span class="font-mono font-semibold">{{ p.name }}</span>
             <span v-if="p.secret" class="rmm-pill bg-(--warn-soft) text-(--warn)">{{ t('scripts.parameters.secret') }}</span>
-            <span v-else-if="p.default == null" class="text-xs text-(--text-2)">{{ t('scripts.parameters.required') }}</span>
+            <span v-else-if="p.default == null" class="text-small text-(--text-2)">{{ t('scripts.parameters.required') }}</span>
             <span class="flex-1 truncate text-(--text-2)">{{ p.description }}</span>
           </span>
           <input
@@ -296,7 +296,7 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
             data-test="parameter-value"
           >
         </label>
-        <span v-if="libraryScript.parameters.some((p) => p.secret)" class="text-xs text-(--text-2)">{{ t('scripts.parameters.secretHelp') }}</span>
+        <span v-if="libraryScript.parameters.some((p) => p.secret)" class="text-small text-(--text-2)">{{ t('scripts.parameters.secretHelp') }}</span>
       </div>
     </template>
 
@@ -316,8 +316,8 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
         >
           <RmmIcon :name="contextIcon[c]" :size="20" :class="context === c ? 'text-(--accent)' : 'text-(--text-2)'" />
           <span class="flex flex-col gap-0.5">
-            <span class="font-semibold text-[13px]">{{ t(`executions.context.${c}`) }}</span>
-            <span class="text-xs text-(--text-2)">{{ t(`executions.context.${c}Help`) }}</span>
+            <span class="font-semibold text-ui">{{ t(`executions.context.${c}`) }}</span>
+            <span class="text-small text-(--text-2)">{{ t(`executions.context.${c}Help`) }}</span>
           </span>
         </button>
       </div>
@@ -326,15 +326,15 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
     <label class="flex flex-col gap-2 max-w-[260px]">
       <span class="rmm-label">{{ t('executions.launch.timeout') }}</span>
       <input v-model.number="timeoutSecs" type="number" min="1" :max="MAX_TIMEOUT" step="1" class="rmm-input font-mono" data-test="timeout">
-      <span class="text-xs" :class="timeoutValid ? 'text-(--text-3)' : 'text-(--err)'">{{ t('executions.launch.timeoutHelp') }}</span>
+      <span class="text-small" :class="timeoutValid ? 'text-(--text-3)' : 'text-(--err)'">{{ t('executions.launch.timeoutHelp') }}</span>
     </label>
 
-    <div class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) text-[13px]" :class="context ? 'bg-(--accent-soft)' : 'bg-(--surface-2)'" role="note" data-test="context-notice">
+    <div class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) text-ui" :class="context ? 'bg-(--accent-soft)' : 'bg-(--surface-2)'" role="note" data-test="context-notice">
       <RmmIcon name="info" :size="18" :class="context ? 'text-(--accent)' : 'text-(--text-2)'" />
       <span>{{ contextNotice }}</span>
     </div>
 
-    <div v-if="offlineSelected.length" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" role="alert" data-test="offline-warning">
+    <div v-if="offlineSelected.length" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" role="alert" data-test="offline-warning">
       <RmmIcon name="cloud-off" :size="18" class="text-(--warn)" />
       <span>{{ t('executions.launch.offlineWarning', { names: offlineSelected.map((m) => m.hostname).join(', '), count: offlineSelected.length }) }}</span>
     </div>

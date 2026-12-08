@@ -70,7 +70,7 @@ async function send() {
           <RmmIcon name="folder" :size="18" />{{ file ? $t('packages.upload.change') : $t('packages.upload.choose', { ext: accept }) }}
           <input type="file" class="sr-only" :accept="accept" :disabled="state === 'uploading'" data-test="file-input" @change="pick">
         </label>
-        <span v-if="file" class="text-[13px] flex items-center gap-2 min-w-0">
+        <span v-if="file" class="text-ui flex items-center gap-2 min-w-0">
           <span class="font-mono truncate" data-test="file-name">{{ file.name }}</span>
           <span class="text-(--text-2)">{{ formatBytes(file.size, locale) }}</span>
         </span>
@@ -82,16 +82,16 @@ async function send() {
         <div class="h-2 rounded-full bg-(--surface-2) overflow-hidden" role="progressbar" :aria-valuenow="Math.round(ratio * 100)" aria-valuemin="0" aria-valuemax="100" :aria-label="$t('packages.upload.progressLabel')">
           <div class="h-full bg-(--accent) transition-[width]" :style="{ width: `${ratio * 100}%` }" />
         </div>
-        <span class="text-xs text-(--text-2)" data-test="upload-percent">{{ $t('packages.upload.progress', { percent: formatPercent(ratio, locale), sent: formatBytes(loaded, locale), total: formatBytes(total, locale) }) }}</span>
-        <span v-if="ratio >= 1" class="text-xs text-(--text-2)">{{ $t('packages.upload.hashing') }}</span>
+        <span class="text-small text-(--text-2)" data-test="upload-percent">{{ $t('packages.upload.progress', { percent: formatPercent(ratio, locale), sent: formatBytes(loaded, locale), total: formatBytes(total, locale) }) }}</span>
+        <span v-if="ratio >= 1" class="text-small text-(--text-2)">{{ $t('packages.upload.hashing') }}</span>
       </div>
-      <p class="m-0 text-xs text-(--text-3)">{{ $t('packages.upload.help') }}</p>
+      <p class="m-0 text-small text-(--text-3)">{{ $t('packages.upload.help') }}</p>
       <FormError :message="errorText" />
     </template>
-    <div v-else-if="result" class="flex flex-col gap-2 px-3.5 py-3 rounded-(--radius-sm) bg-(--ok-soft) text-[13px]" role="status" data-test="upload-done">
+    <div v-else-if="result" class="flex flex-col gap-2 px-3.5 py-3 rounded-(--radius-sm) bg-(--ok-soft) text-ui" role="status" data-test="upload-done">
       <span class="flex items-center gap-2 font-semibold"><RmmIcon name="check-circle" :size="18" class="text-(--ok)" />{{ $t('packages.upload.done') }}</span>
       <span>{{ $t('packages.upload.size') }} <span class="font-mono" data-test="upload-size">{{ formatBytes(result.size_bytes ?? 0, locale) }}</span></span>
-      <span class="flex flex-col gap-0.5">{{ $t('packages.upload.sha256') }}<span class="font-mono text-xs break-all" data-test="upload-sha">{{ result.sha256 }}</span></span>
+      <span class="flex flex-col gap-0.5">{{ $t('packages.upload.sha256') }}<span class="font-mono text-small break-all" data-test="upload-sha">{{ result.sha256 }}</span></span>
     </div>
   </div>
 </template>

@@ -275,14 +275,14 @@ const warnings = computed(() => {
           <div class="flex flex-col gap-3 py-4">
             <div
               role="status"
-              class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) text-[13px]"
+              class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) text-ui"
               :class="access.kind === 'unrestricted' ? 'bg-(--warn-soft)' : access.kind === 'denied' ? 'bg-(--err-soft)' : 'bg-(--ok-soft)'"
               data-test="restriction-status"
             >
               <RmmIcon :name="access.kind === 'unrestricted' ? 'lock-open' : 'lock'" :size="18" :class="access.kind === 'unrestricted' ? 'text-(--warn)' : access.kind === 'denied' ? 'text-(--err)' : 'text-(--ok)'" />
               <span>{{ access.kind === 'unrestricted' ? $t('ipAllowlist.status.unrestricted') : $t('ipAllowlist.status.restricted', { n: entries.length }) }}</span>
             </div>
-            <div class="flex items-center gap-2 text-[13px] text-(--text-2)" data-test="client-ip">
+            <div class="flex items-center gap-2 text-ui text-(--text-2)" data-test="client-ip">
               <RmmIcon name="my-location" :size="16" />
               <span>{{ $t('ipAllowlist.yourIp') }}</span>
               <span class="font-mono text-(--text)">{{ clientIp }}</span>
@@ -294,14 +294,14 @@ const warnings = computed(() => {
 
           <div class="border-t border-(--border)">
             <div v-for="e in entries" :key="e.id" class="flex items-center gap-4 py-3.5 border-b border-(--border) last:border-b-0 flex-wrap" data-test="ip-entry">
-              <span class="font-mono text-[13px] w-[200px] truncate" :class="isExpired(e) ? 'text-(--text-3) line-through' : ''">{{ e.cidr }}</span>
+              <span class="font-mono text-ui w-[200px] truncate" :class="isExpired(e) ? 'text-(--text-3) line-through' : ''">{{ e.cidr }}</span>
               <div class="flex-1 min-w-[160px] flex flex-col">
                 <span class="font-medium truncate">{{ e.label }}</span>
-                <span class="text-xs text-(--text-3)">{{ $t('ipAllowlist.addedBy', { who: e.created_by, date: formatDateTime(e.created_at, locale) }) }}</span>
+                <span class="text-small text-(--text-3)">{{ $t('ipAllowlist.addedBy', { who: e.created_by, date: formatDateTime(e.created_at, locale) }) }}</span>
               </div>
               <span v-if="isExpired(e)" class="rmm-pill bg-(--surface-2) text-(--text-2)">{{ $t('ipAllowlist.expired') }}</span>
-              <span v-else-if="e.expires_at" class="text-[13px] text-(--text-2)">{{ $t('ipAllowlist.expiresOn', { date: formatDateTime(e.expires_at, locale) }) }}</span>
-              <span v-else class="text-[13px] text-(--text-3)">{{ $t('ipAllowlist.noExpiry') }}</span>
+              <span v-else-if="e.expires_at" class="text-ui text-(--text-2)">{{ $t('ipAllowlist.expiresOn', { date: formatDateTime(e.expires_at, locale) }) }}</span>
+              <span v-else class="text-ui text-(--text-3)">{{ $t('ipAllowlist.noExpiry') }}</span>
               <div class="flex gap-1">
                 <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('ipAllowlist.edit')" data-test="ip-edit" @click="openEdit(e)"><RmmIcon name="edit" :size="18" /></button>
                 <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :title="$t('ipAllowlist.delete')" data-test="ip-delete" @click="askDelete(e)"><RmmIcon name="delete" :size="18" /></button>
@@ -318,7 +318,7 @@ const warnings = computed(() => {
             <label class="flex flex-col gap-1.5">
               <span class="rmm-label">{{ $t('ipAllowlist.fields.cidr') }}</span>
               <input v-model="cidrInput" class="rmm-input font-mono" maxlength="64" :placeholder="$t('ipAllowlist.fields.cidrPlaceholder')" :aria-invalid="!!cidrError" data-test="ip-cidr">
-              <span class="text-xs" :class="cidrError ? 'text-(--err)' : 'text-(--text-3)'" data-test="ip-cidr-hint">{{ cidrError ?? (parsed.ok && parsed.value.cidr !== cidrInput.trim() ? $t('ipAllowlist.fields.normalized', { cidr: parsed.value.cidr }) : $t('ipAllowlist.fields.cidrHint')) }}</span>
+              <span class="text-small" :class="cidrError ? 'text-(--err)' : 'text-(--text-3)'" data-test="ip-cidr-hint">{{ cidrError ?? (parsed.ok && parsed.value.cidr !== cidrInput.trim() ? $t('ipAllowlist.fields.normalized', { cidr: parsed.value.cidr }) : $t('ipAllowlist.fields.cidrHint')) }}</span>
             </label>
             <label class="flex flex-col gap-1.5">
               <span class="rmm-label">{{ $t('ipAllowlist.fields.label') }}</span>
@@ -327,10 +327,10 @@ const warnings = computed(() => {
             <label class="flex flex-col gap-1.5">
               <span class="rmm-label">{{ $t('ipAllowlist.fields.expires') }}</span>
               <input v-model="expiresInput" type="datetime-local" class="rmm-input" data-test="ip-expires">
-              <span class="text-xs" :class="expiresInvalid ? 'text-(--err)' : 'text-(--text-3)'">{{ expiresInvalid ? $t('ipAllowlist.errors.pastExpiry') : $t('ipAllowlist.fields.expiresHint') }}</span>
+              <span class="text-small" :class="expiresInvalid ? 'text-(--err)' : 'text-(--text-3)'">{{ expiresInvalid ? $t('ipAllowlist.errors.pastExpiry') : $t('ipAllowlist.fields.expiresHint') }}</span>
             </label>
           </div>
-          <div v-if="parsed.ok && parsed.value.catchAll" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-[13px]" data-test="catch-all-warning">
+          <div v-if="parsed.ok && parsed.value.catchAll" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-ui" data-test="catch-all-warning">
             <RmmIcon name="warning" :size="18" class="text-(--err)" /><span>{{ $t('ipAllowlist.catchAllInline') }}</span>
           </div>
           <FormError :message="formError" />
@@ -341,7 +341,7 @@ const warnings = computed(() => {
       </SettingsCard>
 
       <SettingsCard :title="$t('ipAllowlist.recovery.title')">
-        <div class="flex flex-col gap-2 py-4 text-[13px] text-(--text-2)" data-test="recovery">
+        <div class="flex flex-col gap-2 py-4 text-ui text-(--text-2)" data-test="recovery">
           <p class="m-0">{{ $t('ipAllowlist.recovery.lockout') }}</p>
           <p class="m-0">{{ $t('ipAllowlist.recovery.procedure') }}</p>
           <p class="m-0">{{ $t('ipAllowlist.recovery.advice') }}</p>
@@ -365,7 +365,7 @@ const warnings = computed(() => {
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('ipAllowlist.fields.expires') }}</span>
         <input v-model="editExpires" type="datetime-local" class="rmm-input" data-test="edit-expires">
-        <span class="text-xs text-(--text-3)">{{ $t('ipAllowlist.fields.expiresHint') }}</span>
+        <span class="text-small text-(--text-3)">{{ $t('ipAllowlist.fields.expiresHint') }}</span>
       </label>
       <FormError :message="editError" />
     </RmmModal>
@@ -381,12 +381,12 @@ const warnings = computed(() => {
       :primary-disabled="!acknowledged || confirmPending"
       @primary="confirmChange"
     >
-      <div v-for="w in warnings" :key="w.key" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) text-[13px]" :class="w.tone === 'err' ? 'bg-(--err-soft)' : 'bg-(--warn-soft)'" :data-test="`warning-${w.key.split('.').pop()}`">
+      <div v-for="w in warnings" :key="w.key" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) text-ui" :class="w.tone === 'err' ? 'bg-(--err-soft)' : 'bg-(--warn-soft)'" :data-test="`warning-${w.key.split('.').pop()}`">
         <RmmIcon name="warning" :size="18" :class="w.tone === 'err' ? 'text-(--err)' : 'text-(--warn)'" />
         <span>{{ $t(w.key, w.params ?? {}) }}</span>
       </div>
-      <p class="m-0 text-[13px] text-(--text-2)">{{ $t('ipAllowlist.recovery.procedure') }}</p>
-      <label class="flex items-start gap-2.5 text-[13px] cursor-pointer">
+      <p class="m-0 text-ui text-(--text-2)">{{ $t('ipAllowlist.recovery.procedure') }}</p>
+      <label class="flex items-start gap-2.5 text-ui cursor-pointer">
         <input v-model="acknowledged" type="checkbox" class="mt-0.5 accent-(--err)" data-test="acknowledge">
         <span>{{ $t('ipAllowlist.confirm.acknowledge') }}</span>
       </label>

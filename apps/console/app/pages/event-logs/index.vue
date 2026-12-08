@@ -67,7 +67,7 @@ watch(machineId, async (id) => {
       <div class="flex items-center gap-2 flex-wrap">
         <label class="flex items-center gap-2 w-[220px] h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
           <RmmIcon name="search" :size="18" />
-          <input v-model="query" type="search" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-[13px]" :placeholder="$t('events.machine.search')" :aria-label="$t('events.machine.search')">
+          <input v-model="query" type="search" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui" :placeholder="$t('events.machine.search')" :aria-label="$t('events.machine.search')">
         </label>
         <select v-model="machineId" class="h-[38px] px-3 min-w-[240px] rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer outline-none" :aria-label="$t('events.machine.label')">
           <option :value="null" disabled>{{ $t('events.machine.choose') }}</option>
@@ -82,7 +82,7 @@ watch(machineId, async (id) => {
     </div>
     <div v-if="!machineId" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ machines.length || query ? $t('events.machine.none') : $t('events.machine.noWindows') }}</div>
     <template v-else>
-      <div v-if="current && current.status !== 'online'" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" role="note">
+      <div v-if="current && current.status !== 'online'" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" role="note">
         <RmmIcon name="cloud-off" :size="18" class="text-(--warn)" /><span>{{ $t('events.machine.offline', { name: current.hostname }) }}</span>
       </div>
       <EventLogViewer :machine-id="machineId" :machine-name="current?.hostname ?? null" />

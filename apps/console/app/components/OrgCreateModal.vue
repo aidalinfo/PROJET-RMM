@@ -76,7 +76,7 @@ async function submit() {
     <label class="flex flex-col gap-1.5">
       <span class="rmm-label">{{ $t('org.fields.slug') }}</span>
       <input v-model="slug" class="rmm-input font-mono" @input="slugTouched = true">
-      <span class="text-xs text-(--text-3)">{{ $t('org.fields.slugHint') }}</span>
+      <span class="text-small text-(--text-3)">{{ $t('org.fields.slugHint') }}</span>
     </label>
     <FormError :message="error" />
   </RmmModal>

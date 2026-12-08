@@ -27,7 +27,7 @@ async function onStarted(created: Schemas['CreatedExecutionDto']) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 max-w-[820px]">
+  <div class="flex flex-col gap-6 max-w-form">
     <BackButton to="/executions" />
     <div class="flex items-start gap-3.5">
       <span class="size-10 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent)"><RmmIcon name="code" :size="22" /></span>

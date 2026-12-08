@@ -38,7 +38,7 @@ function isActive(id: string): boolean {
 <template>
   <div class="flex flex-col gap-0.5">
     <div class="flex items-center justify-between pl-3 pr-1.5 pb-1.5">
-      <span class="text-[11px] font-semibold tracking-[0.06em] uppercase text-(--side-text-2)">{{ $t('groups.sidebarTitle') }}</span>
+      <span class="text-caption font-semibold tracking-[0.06em] uppercase text-(--side-text-2)">{{ $t('groups.sidebarTitle') }}</span>
       <button
         v-if="can('manage_machines')"
         type="button"
@@ -54,13 +54,13 @@ function isActive(id: string): boolean {
       v-for="g in groups"
       :key="g.id"
       :to="{ path: '/devices', query: { group: g.id } }"
-      class="flex items-center gap-2.5 min-h-[34px] px-3 py-1.5 rounded-(--radius-sm) text-[13px] no-underline hover:no-underline hover:text-(--side-text)"
+      class="flex items-center gap-2.5 min-h-[34px] px-3 py-1.5 rounded-(--radius-sm) text-ui no-underline hover:no-underline hover:text-(--side-text)"
       :class="isActive(g.id) ? 'bg-(--side-active) text-(--side-active-text) font-semibold' : 'text-(--side-text-2)'"
     >
       <span class="flex-1 min-w-0 truncate">{{ g.name }}</span>
-      <span v-if="counts[g.id]" class="font-mono text-[11px] opacity-75">{{ counts[g.id]?.online }}/{{ counts[g.id]?.total }}</span>
+      <span v-if="counts[g.id]" class="font-mono text-caption opacity-75">{{ counts[g.id]?.online }}/{{ counts[g.id]?.total }}</span>
     </NuxtLink>
-    <span v-if="status === 'success' && groups.length === 0" class="px-3 py-1.5 text-xs text-(--side-text-2)">{{ $t('groups.sidebarEmpty') }}</span>
+    <span v-if="status === 'success' && groups.length === 0" class="px-3 py-1.5 text-small text-(--side-text-2)">{{ $t('groups.sidebarEmpty') }}</span>
     <GroupEditorModal />
   </div>
 </template>

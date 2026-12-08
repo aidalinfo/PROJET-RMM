@@ -117,7 +117,7 @@ async function deleteOrganization() {
       :primary-disabled="deleteConfirm !== activeOrganization.data?.name || pending"
       @primary="deleteOrganization"
     >
-      <div class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-[13px]">
+      <div class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-ui">
         <RmmIcon name="warning" :size="18" class="text-(--err)" /><span>{{ $t('settings.organization.deleteWarning') }}</span>
       </div>
       <label class="flex flex-col gap-1.5">

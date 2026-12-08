@@ -200,7 +200,7 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
 
         <SettingsCard :title="$t('billing.plans.title')" :description="$t('billing.plans.description')" data-test="billing-plans">
           <template v-if="anyAnnual" #action>
-            <label class="flex items-center gap-2 text-[13px] text-(--text-2) whitespace-nowrap">
+            <label class="flex items-center gap-2 text-ui text-(--text-2) whitespace-nowrap">
               <RmmCheckbox :checked="annual" :label="$t('billing.plans.annual')" @toggle="annual = !annual" />{{ $t('billing.plans.annual') }}
             </label>
           </template>
@@ -228,7 +228,7 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
               <RmmIcon :name="live ? 'swap-horiz' : 'payments'" :size="16" />{{ live ? $t('billing.plans.switch') : $t('billing.plans.subscribe') }}
             </button>
           </SettingsRow>
-          <p class="m-0 pt-2 pb-3 text-[13px] text-(--text-2) flex gap-2"><RmmIcon name="info" :size="16" />{{ $t('billing.plans.allFeatures') }}</p>
+          <p class="m-0 pt-2 pb-3 text-ui text-(--text-2) flex gap-2"><RmmIcon name="info" :size="16" />{{ $t('billing.plans.allFeatures') }}</p>
         </SettingsCard>
       </template>
     </template>

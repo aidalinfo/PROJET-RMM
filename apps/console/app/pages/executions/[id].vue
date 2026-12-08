@@ -57,19 +57,19 @@ const dateFmt = computed(() => new Intl.DateTimeFormat(locale.value === 'en' ? '
       <ExecutionAiOrigin v-if="execution.ai_action_request_id" :request-id="execution.ai_action_request_id" :author="execution.author" />
       <div class="rmm-card p-5 grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
         <div class="flex flex-col gap-1">
-          <span class="text-xs text-(--text-2)">{{ $t('executions.history.context') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('executions.history.context') }}</span>
           <span class="flex items-center gap-1.5 font-semibold" data-test="context"><RmmIcon :name="execution.context === 'system' ? 'shield' : 'person'" :size="18" class="text-(--accent)" />{{ $t(`executions.context.${execution.context}`) }}</span>
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-xs text-(--text-2)">{{ $t('executions.history.shell') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('executions.history.shell') }}</span>
           <span class="font-semibold">{{ $t(`executions.shell.${execution.shell}`) }}</span>
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-xs text-(--text-2)">{{ $t('executions.launch.timeout') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('executions.launch.timeout') }}</span>
           <span class="font-mono">{{ $t('executions.detail.timeout', { n: execution.timeout_secs }) }}</span>
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-xs text-(--text-2)">{{ $t('executions.detail.source') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('executions.detail.source') }}</span>
           <span>{{ execution.script_id ? $t('executions.launch.sources.library') : $t('executions.launch.sources.inline') }}</span>
         </div>
       </div>

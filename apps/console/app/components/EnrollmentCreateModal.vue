@@ -127,7 +127,7 @@ async function copySecret() {
           <option value="" disabled>{{ $t('enrollment.fields.chooseGroup') }}</option>
           <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
         </select>
-        <span v-if="groups.length === 0" class="text-xs text-(--warn)">{{ $t('enrollment.fields.noGroup') }}</span>
+        <span v-if="groups.length === 0" class="text-small text-(--warn)">{{ $t('enrollment.fields.noGroup') }}</span>
       </label>
       <div class="grid grid-cols-2 gap-4">
         <label class="flex flex-col gap-1.5">
@@ -139,21 +139,21 @@ async function copySecret() {
         <label class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('enrollment.fields.maxUses') }}</span>
           <input v-model.number="maxUses" type="number" min="1" max="10000" step="1" class="rmm-input font-mono" data-test="token-uses">
-          <span class="text-xs" :class="usesValid ? 'text-(--text-3)' : 'text-(--err)'">{{ $t('enrollment.fields.maxUsesHint') }}</span>
+          <span class="text-small" :class="usesValid ? 'text-(--text-3)' : 'text-(--err)'">{{ $t('enrollment.fields.maxUsesHint') }}</span>
         </label>
       </div>
       <FormError :message="error" />
     </template>
 
     <template v-else>
-      <div role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="secret-once">
+      <div role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="secret-once">
         <RmmIcon name="warning" :size="18" class="text-(--warn)" />
         <span>{{ $t('enrollment.create.secretOnce') }}</span>
       </div>
       <div class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('enrollment.create.secret') }}</span>
         <div class="flex gap-2">
-          <code class="flex-1 min-w-0 px-3 py-2.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-[13px] break-all select-all" data-test="secret">{{ secret }}</code>
+          <code class="flex-1 min-w-0 px-3 py-2.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-ui break-all select-all" data-test="secret">{{ secret }}</code>
           <button type="button" class="rmm-btn" data-test="copy-secret" @click="copySecret"><RmmIcon :name="copied ? 'check' : 'content-copy'" :size="18" />{{ copied ? $t('parc.copied') : $t('parc.copy') }}</button>
         </div>
       </div>

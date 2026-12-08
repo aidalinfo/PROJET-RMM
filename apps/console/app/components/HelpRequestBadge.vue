@@ -9,7 +9,7 @@ const ago = computed(() => formatRelative(props.requestedAt, locale.value))
 
 <template>
   <span
-    class="inline-flex items-center gap-1 h-[22px] px-2 rounded-full bg-(--accent-soft) text-(--accent) text-xs font-semibold whitespace-nowrap"
+    class="inline-flex items-center gap-1 h-[22px] px-2 rounded-full bg-(--accent-soft) text-(--accent) text-small font-semibold whitespace-nowrap"
     :title="$t('devices.help.badgeTitle', { ago })"
     :aria-label="$t('devices.help.badgeTitle', { ago })"
     data-test="help-badge"

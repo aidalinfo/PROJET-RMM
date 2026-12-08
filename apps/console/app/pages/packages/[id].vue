@@ -203,7 +203,7 @@ async function retire() {
         <div class="flex-1 min-w-[240px] flex flex-col gap-1.5">
           <h1 class="rmm-h1" data-test="package-name">{{ pkg.name }}</h1>
           <p v-if="pkg.description" class="m-0 text-(--text-2)">{{ pkg.description }}</p>
-          <span class="text-xs text-(--text-3)">{{ $t('packages.detail.createdAt', { date: formatDateTime(pkg.created_at, locale) }) }}</span>
+          <span class="text-small text-(--text-3)">{{ $t('packages.detail.createdAt', { date: formatDateTime(pkg.created_at, locale) }) }}</span>
         </div>
         <div v-if="manage" class="flex gap-2.5 flex-wrap">
           <button type="button" class="rmm-btn" data-test="edit-package" @click="openPackageEdit"><RmmIcon name="edit" :size="18" />{{ $t('packages.edit.package') }}</button>
@@ -212,7 +212,7 @@ async function retire() {
         </div>
       </div>
 
-      <div v-if="pkg.retired_at" role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="retired-banner">
+      <div v-if="pkg.retired_at" role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="retired-banner">
         <RmmIcon name="info" :size="18" class="text-(--warn)" />
         <span>{{ $t('packages.detail.retiredBanner', { date: formatDateTime(pkg.retired_at, locale) }) }}</span>
       </div>
@@ -222,12 +222,12 @@ async function retire() {
         <div v-if="!versions.length" class="rmm-card px-5 py-10 text-center text-(--text-2)">{{ $t('packages.detail.noVersion') }}</div>
         <div v-for="v in versions" :key="v.id" class="rmm-card p-5 flex flex-col gap-3" :class="v.retired_at ? 'opacity-70' : ''" :data-version="v.id">
           <div class="flex items-center gap-3 flex-wrap">
-            <span class="font-mono font-semibold text-[15px]">{{ v.version }}</span>
+            <span class="font-mono font-semibold text-lead">{{ v.version }}</span>
             <span class="rmm-pill bg-(--surface-2) text-(--text)">{{ $t(`packages.kinds.${v.kind}`) }}</span>
             <span v-if="v.retired_at" class="rmm-pill bg-(--surface-2) text-(--text-2)">{{ $t('packages.retired') }}</span>
             <span v-else-if="v.ready" class="rmm-pill bg-(--ok-soft) text-(--ok)" data-test="ready">{{ $t('packages.detail.ready') }}</span>
             <span v-else class="rmm-pill bg-(--warn-soft) text-(--warn)" data-test="awaiting-file">{{ $t('packages.detail.awaitingFile') }}</span>
-            <span class="text-xs text-(--text-3)">{{ formatDateTime(v.created_at, locale) }}</span>
+            <span class="text-small text-(--text-3)">{{ formatDateTime(v.created_at, locale) }}</span>
             <div class="flex-1" />
             <NuxtLink v-if="v.ready && can('manage_packages')" :to="deploymentLink([], { versionId: v.id })" class="rmm-btn rmm-btn--primary h-8! no-underline hover:no-underline" data-test="deploy-version">
               <RmmIcon name="play-arrow" :size="18" />{{ $t('packages.detail.deploy') }}
@@ -235,7 +235,7 @@ async function retire() {
             <button v-if="manage && !v.retired_at" type="button" class="rmm-btn h-8!" data-test="edit-version" @click="openEdit(v)"><RmmIcon name="edit" :size="16" />{{ $t('packages.edit.version') }}</button>
             <button v-if="manage && !v.retired_at" type="button" class="rmm-btn h-8!" data-test="retire-version" @click="askRetire({ kind: 'version', version: v })">{{ $t('packages.retire.version') }}</button>
           </div>
-          <dl class="grid grid-cols-[160px_1fr] gap-x-4 gap-y-1.5 m-0 text-[13px]">
+          <dl class="grid grid-cols-[160px_1fr] gap-x-4 gap-y-1.5 m-0 text-ui">
             <template v-if="v.kind === 'winget'">
               <dt class="text-(--text-2)">{{ $t('packages.version.wingetId') }}</dt><dd class="m-0 font-mono">{{ v.winget_id }}</dd>
               <dt class="text-(--text-2)">{{ $t('packages.version.wingetVersion') }}</dt><dd class="m-0 font-mono">{{ v.winget_version || $t('packages.detail.latest') }}</dd>
@@ -247,7 +247,7 @@ async function retire() {
                 <dt class="text-(--text-2)">{{ $t('packages.upload.size') }}</dt><dd class="m-0 font-mono" data-test="version-size">{{ formatBytes(v.size_bytes, locale) }}</dd>
               </template>
               <template v-if="v.sha256">
-                <dt class="text-(--text-2)">{{ $t('packages.upload.sha256') }}</dt><dd class="m-0 font-mono text-xs break-all self-center" data-test="version-sha">{{ v.sha256 }}</dd>
+                <dt class="text-(--text-2)">{{ $t('packages.upload.sha256') }}</dt><dd class="m-0 font-mono text-small break-all self-center" data-test="version-sha">{{ v.sha256 }}</dd>
               </template>
               <dt class="text-(--text-2)">{{ $t('packages.detail.args') }}</dt><dd class="m-0 font-mono">{{ v.install_args.length ? v.install_args.join(' ') : '—' }}</dd>
             </template>
@@ -301,7 +301,7 @@ async function retire() {
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('packages.fields.name') }}</span>
         <input v-model="packageName" class="rmm-input" autocomplete="off" data-test="edit-package-name">
-        <span v-if="packageProblems && !packageName.trim()" class="text-xs text-(--err)">{{ $t('packages.fields.nameRequired') }}</span>
+        <span v-if="packageProblems && !packageName.trim()" class="text-small text-(--err)">{{ $t('packages.fields.nameRequired') }}</span>
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('packages.fields.description') }}</span>
@@ -321,7 +321,7 @@ async function retire() {
       :primary-disabled="retirePending"
       @primary="retire"
     >
-      <div class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--surface-2) text-[13px]" data-test="history-kept">
+      <div class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--surface-2) text-ui" data-test="history-kept">
         <RmmIcon name="history" :size="18" class="text-(--text-2)" />
         <span>{{ $t('packages.retire.historyKept') }}</span>
       </div>

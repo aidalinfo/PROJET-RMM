@@ -44,8 +44,8 @@ async function copyXml() {
   <aside class="fixed top-0 right-0 bottom-0 z-41 w-[560px] max-w-screen flex flex-col bg-(--surface) border-l border-(--border) shadow-[-20px_0_60px_oklch(0_0_0/.15)]" :aria-label="t('events.detail.title')" data-test="event-detail">
     <div class="flex items-start gap-3 px-6 pt-5 pb-4 border-b border-(--border)">
       <div class="flex-1 min-w-0 flex flex-col gap-1.5">
-        <h2 class="rmm-h2 text-[19px]!">{{ heading }}</h2>
-        <div class="flex items-center gap-2 text-[13px] text-(--text-2)">
+        <h2 class="rmm-h2 text-section!">{{ heading }}</h2>
+        <div class="flex items-center gap-2 text-ui text-(--text-2)">
           <EventReducedPill v-if="record.reduced" />
           <EventLevelPill v-else :level="record.level" />
           <span v-if="record.time_unknown" class="italic" data-test="detail-unknown-time">{{ t('events.unknownTime') }}</span>
@@ -57,14 +57,14 @@ async function copyXml() {
       </button>
     </div>
     <div class="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
-      <p v-if="record.reduced" class="m-0 flex items-start gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--surface-2) text-[13px] leading-[1.55]" role="note" data-test="event-reduced-note">
+      <p v-if="record.reduced" class="m-0 flex items-start gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--surface-2) text-ui leading-[1.55]" role="note" data-test="event-reduced-note">
         <RmmIcon name="info" :size="18" class="text-(--text-2)" /><span>{{ t('events.reduced.hint') }}</span>
       </p>
       <section class="flex flex-col gap-2">
         <span class="rmm-section-title">{{ t('events.detail.message') }}</span>
-        <p class="m-0 whitespace-pre-wrap text-[13px] leading-[1.55]" data-test="event-message">{{ record.message ?? t('events.detail.noMessage') }}</p>
+        <p class="m-0 whitespace-pre-wrap text-ui leading-[1.55]" data-test="event-message">{{ record.message ?? t('events.detail.noMessage') }}</p>
       </section>
-      <section class="grid grid-cols-[140px_minmax(0,1fr)] gap-x-4 gap-y-2 text-[13px]">
+      <section class="grid grid-cols-[140px_minmax(0,1fr)] gap-x-4 gap-y-2 text-ui">
         <template v-for="[key, value] in fields" :key="key">
           <span class="text-(--text-2)">{{ t(`events.detail.fields.${key}`) }}</span>
           <span class="font-mono break-all">{{ value }}</span>
@@ -75,7 +75,7 @@ async function copyXml() {
           <span class="rmm-section-title flex-1">{{ t('events.detail.xml') }}</span>
           <button type="button" class="rmm-btn rmm-btn--ghost h-8!" @click="copyXml"><RmmIcon name="content-copy" :size="16" />{{ t('events.detail.copyXml') }}</button>
         </div>
-        <pre class="m-0 max-h-[360px] overflow-auto px-4 py-3 rounded-(--radius-sm) bg-(--term-bg) text-[oklch(0.9_0.01_260)] font-mono text-xs leading-[1.6] whitespace-pre-wrap break-all" data-test="event-xml">{{ record.raw_xml }}</pre>
+        <pre class="m-0 max-h-[360px] overflow-auto px-4 py-3 rounded-(--radius-sm) bg-(--term-bg) text-[oklch(0.9_0.01_260)] font-mono text-small leading-[1.6] whitespace-pre-wrap break-all" data-test="event-xml">{{ record.raw_xml }}</pre>
       </section>
     </div>
   </aside>

@@ -44,15 +44,15 @@ useHead({ title: () => doc.value?.title ?? t('help.title') })
 </script>
 
 <template>
-  <div class="grid gap-8 xl:gap-12 items-start grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[200px_minmax(0,1fr)_180px] max-w-[1260px] mx-auto w-full">
+  <div class="grid gap-8 xl:gap-12 items-start grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[200px_minmax(0,1fr)_180px] max-w-read mx-auto w-full">
     <nav class="hidden md:flex sticky top-24 flex-col gap-[18px]" :aria-label="$t('help.pages')">
       <div v-for="g in groups" :key="g.group" class="flex flex-col gap-0.5">
-        <span class="px-2.5 pb-1.5 text-[11px] font-semibold tracking-[.08em] uppercase text-(--text-3)">{{ $t(`help.groups.${g.group}`) }}</span>
+        <span class="px-2.5 pb-1.5 text-caption font-semibold tracking-[.08em] uppercase text-(--text-3)">{{ $t(`help.groups.${g.group}`) }}</span>
         <NuxtLink
           v-for="page in g.pages"
           :key="page.slug"
           :to="userDocPath(page.slug)"
-          class="flex items-center gap-2.5 min-h-8 px-2.5 py-1.5 rounded-(--radius-sm) text-[13px] no-underline hover:no-underline"
+          class="flex items-center gap-2.5 min-h-8 px-2.5 py-1.5 rounded-(--radius-sm) text-ui no-underline hover:no-underline"
           :class="page.slug === slug ? 'bg-(--accent-soft) text-(--accent) font-semibold' : 'text-(--text-2) hover:text-(--text)'"
           :data-test="`help-nav-${page.slug}`"
         >
@@ -61,11 +61,11 @@ useHead({ title: () => doc.value?.title ?? t('help.title') })
       </div>
     </nav>
 
-    <article v-if="doc && meta" class="min-w-0 max-w-[760px] flex flex-col gap-8" data-test="help-article">
+    <article v-if="doc && meta" class="min-w-0 max-w-form flex flex-col gap-8 text-read" data-test="help-article">
       <div class="flex flex-col gap-2.5">
-        <h1 class="m-0 text-[30px] font-semibold tracking-[-0.025em] leading-tight">{{ doc.title }}</h1>
-        <p class="m-0 text-[15px] text-(--text-2)">{{ doc.summary }}</p>
-        <div class="flex flex-wrap gap-4 text-xs text-(--text-3)">
+        <h1 class="rmm-h1">{{ doc.title }}</h1>
+        <p class="m-0 text-lead text-(--text-2)">{{ doc.summary }}</p>
+        <div class="flex flex-wrap gap-4 text-small text-(--text-3)">
           <span class="flex items-center gap-1.5"><RmmIcon name="schedule" :size="16" />{{ $t('help.readTime', { n: readMinutes(doc) }) }}</span>
           <span class="flex items-center gap-1.5" data-test="help-version"><RmmIcon name="verified" :size="16" />{{ $t('help.verifiedFor', { version }) }}</span>
         </div>
@@ -77,12 +77,12 @@ useHead({ title: () => doc.value?.title ?? t('help.title') })
       <div class="grid grid-cols-2 gap-3 pt-2">
         <div>
           <NuxtLink v-if="prev" :to="userDocPath(prev.slug)" class="rmm-card flex flex-col items-start gap-0.5 px-4 py-3.5 text-(--text) no-underline hover:no-underline hover:border-(--accent)" data-test="help-prev">
-            <span class="text-xs text-(--text-3)">← {{ $t('help.previous') }}</span><span class="font-semibold">{{ prev.title }}</span>
+            <span class="text-small text-(--text-3)">← {{ $t('help.previous') }}</span><span class="font-semibold">{{ prev.title }}</span>
           </NuxtLink>
         </div>
         <div>
           <NuxtLink v-if="next" :to="userDocPath(next.slug)" class="rmm-card flex flex-col items-end gap-0.5 px-4 py-3.5 text-right text-(--text) no-underline hover:no-underline hover:border-(--accent)" data-test="help-next">
-            <span class="text-xs text-(--text-3)">{{ $t('help.next') }} →</span><span class="font-semibold">{{ next.title }}</span>
+            <span class="text-small text-(--text-3)">{{ $t('help.next') }} →</span><span class="font-semibold">{{ next.title }}</span>
           </NuxtLink>
         </div>
       </div>
@@ -93,12 +93,12 @@ useHead({ title: () => doc.value?.title ?? t('help.title') })
     </div>
 
     <aside v-if="doc && toc.length" class="hidden xl:flex sticky top-24 flex-col gap-1" data-test="help-toc">
-      <span class="pb-1.5 text-[11px] font-semibold tracking-[.08em] uppercase text-(--text-3)">{{ $t('help.onThisPage') }}</span>
+      <span class="pb-1.5 text-caption font-semibold tracking-[.08em] uppercase text-(--text-3)">{{ $t('help.onThisPage') }}</span>
       <NuxtLink
         v-for="item in toc"
         :key="item.id"
         :to="userDocPath(slug, item.id)"
-        class="py-1.5 pl-3 border-l-2 text-[13px] leading-snug no-underline hover:no-underline"
+        class="py-1.5 pl-3 border-l-2 text-ui leading-snug no-underline hover:no-underline"
         :class="(active ?? toc[0]?.id) === item.id ? 'border-(--accent) text-(--text)' : 'border-(--border) text-(--text-2) hover:text-(--text)'"
       >
         {{ item.title }}

@@ -228,7 +228,7 @@ async function removeMember() {
     </div>
     <div v-else class="rmm-card overflow-x-auto">
       <div class="min-w-[880px]">
-        <div class="grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)">
+        <div class="grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)">
           <span>{{ $t('users.columns.user') }}</span><span>{{ $t('users.columns.role') }}</span><span>{{ $t('users.columns.twoFactor') }}</span><span>{{ $t('users.columns.lastSignIn') }}</span><span />
         </div>
         <template v-if="status === 'pending' && !members">
@@ -244,17 +244,17 @@ async function removeMember() {
           @click="openMember(m)"
         >
           <div class="flex items-center gap-3 min-w-0">
-            <div class="size-[38px] flex-none rounded-full grid place-items-center font-semibold text-[13px]" :style="avatarStyle(m.email)">{{ initials(m.name) }}</div>
+            <div class="size-[38px] flex-none rounded-full grid place-items-center font-semibold text-ui" :style="avatarStyle(m.email)">{{ initials(m.name) }}</div>
             <div class="min-w-0">
-              <div class="font-semibold">{{ m.name }}<span v-if="m.userId === user?.id" class="ml-2 text-xs font-normal text-(--text-3)">{{ $t('users.you') }}</span></div>
-              <div class="text-[13px] text-(--text-2) truncate">{{ m.email }}</div>
+              <div class="font-semibold">{{ m.name }}<span v-if="m.userId === user?.id" class="ml-2 text-small font-normal text-(--text-3)">{{ $t('users.you') }}</span></div>
+              <div class="text-ui text-(--text-2) truncate">{{ m.email }}</div>
             </div>
           </div>
           <span><span class="rmm-pill" :class="rolePillClass(m.role)">{{ $t(`roles.${m.role.split(',')[0]}`) }}</span></span>
-          <span class="flex items-center gap-1.5 text-[13px]" :class="{ on: 'text-(--ok)', off: 'text-(--warn)', unknown: 'text-(--text-3)' }[twoFactorState(m.twoFactorEnabled)]" data-test="member-two-factor">
+          <span class="flex items-center gap-1.5 text-ui" :class="{ on: 'text-(--ok)', off: 'text-(--warn)', unknown: 'text-(--text-3)' }[twoFactorState(m.twoFactorEnabled)]" data-test="member-two-factor">
             <RmmIcon v-if="twoFactorState(m.twoFactorEnabled) !== 'unknown'" :name="m.twoFactorEnabled ? 'verified-user' : 'gpp-maybe'" :size="18" />{{ $t(twoFactorKey(m.twoFactorEnabled)) }}
           </span>
-          <span class="text-[13px] text-(--text-2)">{{ fmt(m.lastSignInAt) }}</span>
+          <span class="text-ui text-(--text-2)">{{ fmt(m.lastSignInAt) }}</span>
           <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface)" :title="$t('users.member.open')" @click.stop="openMember(m)">
             <RmmIcon name="more-horiz" />
           </button>
@@ -264,12 +264,12 @@ async function removeMember() {
             <div class="size-[38px] flex-none rounded-full grid place-items-center border border-dashed border-(--text-3) text-(--text-2)"><RmmIcon name="mail" :size="18" /></div>
             <div class="min-w-0">
               <div class="font-semibold truncate">{{ inv.email }}</div>
-              <div class="text-[13px] text-(--text-2)">{{ $t('users.invite.expires', { date: fmt(inv.expiresAt) }) }}</div>
+              <div class="text-ui text-(--text-2)">{{ $t('users.invite.expires', { date: fmt(inv.expiresAt) }) }}</div>
             </div>
           </div>
           <span><span class="rmm-pill" :class="rolePillClass(inv.role)">{{ $t(`roles.${inv.role}`) }}</span></span>
-          <span class="flex items-center gap-1.5 text-[13px] text-(--text-2)"><RmmIcon name="schedule" :size="18" />{{ $t('users.twoFactor.pending') }}</span>
-          <span class="text-[13px] text-(--text-2)">{{ $t('users.invite.sent') }}</span>
+          <span class="flex items-center gap-1.5 text-ui text-(--text-2)"><RmmIcon name="schedule" :size="18" />{{ $t('users.twoFactor.pending') }}</span>
+          <span class="text-ui text-(--text-2)">{{ $t('users.invite.sent') }}</span>
           <button v-if="canCancel" type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :title="$t('users.invite.cancel')" @click="cancelInvitation(inv)">
             <RmmIcon name="close" />
           </button>
@@ -292,27 +292,27 @@ async function removeMember() {
       <div class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('users.invite.emails') }}</span>
         <div class="flex flex-wrap items-center gap-1.5 min-h-11 px-2 py-1.5 rounded-(--radius-sm) border border-(--border) bg-(--surface)">
-          <span v-for="(e, i) in inviteEmails" :key="e" class="inline-flex items-center gap-0.5 h-7 pl-2.5 pr-1 rounded-full text-[13px]" :class="EMAIL_RE.test(e) ? 'bg-(--surface-2) text-(--text)' : 'bg-(--err-soft) text-(--err)'">
+          <span v-for="(e, i) in inviteEmails" :key="e" class="inline-flex items-center gap-0.5 h-7 pl-2.5 pr-1 rounded-full text-ui" :class="EMAIL_RE.test(e) ? 'bg-(--surface-2) text-(--text)' : 'bg-(--err-soft) text-(--err)'">
             {{ e }}
             <button type="button" class="size-[22px] grid place-items-center rounded-full bg-transparent text-inherit cursor-pointer" :title="$t('common.remove')" @click="inviteEmails.splice(i, 1)"><RmmIcon name="close" :size="14" /></button>
           </span>
           <input
             v-model="inviteDraft"
             type="email"
-            class="flex-1 min-w-[200px] h-[30px] px-1 border-none outline-none bg-transparent text-[13px]"
+            class="flex-1 min-w-[200px] h-[30px] px-1 border-none outline-none bg-transparent text-ui"
             :placeholder="inviteEmails.length ? $t('users.invite.addAnother') : $t('users.invite.placeholder')"
             @keydown="onDraftKey"
             @blur="addDraft"
           >
         </div>
-        <span class="text-xs" :class="inviteInvalid ? 'text-(--err)' : 'text-(--text-3)'">{{ inviteInvalid ? $t('users.invite.invalid') : $t('users.invite.hint') }}</span>
+        <span class="text-small" :class="inviteInvalid ? 'text-(--err)' : 'text-(--text-3)'">{{ inviteInvalid ? $t('users.invite.invalid') : $t('users.invite.hint') }}</span>
       </div>
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('users.columns.role') }}</span>
         <select v-model="inviteRole" class="rmm-input cursor-pointer">
           <option v-for="r in roleChoices" :key="r" :value="r">{{ $t(`roles.${r}`) }}</option>
         </select>
-        <span class="text-xs text-(--text-3)">{{ $t(`roleDescriptions.${inviteRole}`) }}</span>
+        <span class="text-small text-(--text-3)">{{ $t(`roleDescriptions.${inviteRole}`) }}</span>
       </label>
       <FormError :message="inviteError" />
     </RmmModal>
@@ -321,10 +321,10 @@ async function removeMember() {
       <template #content>
         <div v-if="selected" class="flex flex-col h-full">
           <div class="flex items-start gap-4 p-6 border-b border-(--border)">
-            <div class="size-14 flex-none rounded-full grid place-items-center font-semibold text-lg" :style="avatarStyle(selected.email)">{{ initials(selected.name) }}</div>
+            <div class="size-14 flex-none rounded-full grid place-items-center font-semibold text-section" :style="avatarStyle(selected.email)">{{ initials(selected.name) }}</div>
             <div class="flex-1 min-w-0 flex flex-col gap-1">
-              <h2 class="rmm-h2 text-xl!">{{ selected.name }}</h2>
-              <span class="text-[13px] text-(--text-2)">{{ selected.email }}</span>
+              <h2 class="rmm-h2 text-section!">{{ selected.name }}</h2>
+              <span class="text-ui text-(--text-2)">{{ selected.email }}</span>
               <span class="self-start mt-1 rmm-pill bg-(--ok-soft) text-(--ok)"><span class="size-1.5 rounded-full bg-current" />{{ $t('users.member.active') }}</span>
             </div>
             <button type="button" class="size-[34px] grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('common.close')" @click="selected = null">
@@ -340,7 +340,7 @@ async function removeMember() {
                   <option v-if="!roleChoices.includes(selected.role as never)" :value="selected.role">{{ $t(`roles.${selected.role.split(',')[0]}`) }}</option>
                   <option v-for="r in roleChoices" :key="r" :value="r">{{ $t(`roles.${r}`) }}</option>
                 </select>
-                <span class="text-xs text-(--text-3)">{{ canEditSelected ? $t(`roleDescriptions.${selectedRole.split(',')[0]}`) : isSelf ? $t('users.member.selfLocked') : $t('users.member.locked') }}</span>
+                <span class="text-small text-(--text-3)">{{ canEditSelected ? $t(`roleDescriptions.${selectedRole.split(',')[0]}`) : isSelf ? $t('users.member.selfLocked') : $t('users.member.locked') }}</span>
               </label>
             </div>
             <div class="flex flex-col gap-1.5">

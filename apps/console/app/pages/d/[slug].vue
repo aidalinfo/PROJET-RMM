@@ -123,15 +123,15 @@ const steps = computed(() => [
             <p class="m-0 text-(--text-2)">{{ $t('downloadPage.public.intro') }}</p>
           </div>
 
-          <dl v-if="apk" class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]" data-test="download-apk">
+          <dl v-if="apk" class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-ui" data-test="download-apk">
             <dt class="text-(--text-3)">{{ $t('downloadPage.public.version') }}</dt>
             <dd class="m-0" data-test="download-version">{{ apk.version }}</dd>
             <dt class="text-(--text-3)">{{ $t('downloadPage.public.size') }}</dt>
             <dd class="m-0">{{ formatBytes(apk.size_bytes, locale) }}</dd>
             <dt class="text-(--text-3)">{{ $t('downloadPage.public.sha256') }}</dt>
-            <dd class="m-0 font-mono text-[11.5px] break-all select-all" data-test="download-sha256">{{ apk.sha256 }}</dd>
+            <dd class="m-0 font-mono text-small break-all select-all" data-test="download-sha256">{{ apk.sha256 }}</dd>
           </dl>
-          <p v-else-if="!passwordRequired" role="status" class="m-0 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="download-no-apk">
+          <p v-else-if="!passwordRequired" role="status" class="m-0 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="download-no-apk">
             {{ $t('downloadPage.public.noApk') }}
           </p>
 
@@ -146,13 +146,13 @@ const steps = computed(() => [
                 class="rmm-input rmm-input--lg"
                 data-test="download-password"
               >
-              <span class="text-xs text-(--text-3)">{{ $t('downloadPage.public.passwordHelp') }}</span>
+              <span class="text-small text-(--text-3)">{{ $t('downloadPage.public.passwordHelp') }}</span>
             </label>
             <FormError :message="failure" />
             <button type="submit" class="rmm-btn rmm-btn--primary rmm-btn--lg" :disabled="submitting" data-test="download-submit">
               {{ submitting ? $t('common.loading') : $t('downloadPage.public.download') }}
             </button>
-            <p v-if="lastUrl" class="m-0 text-xs text-(--text-3)" data-test="download-started">
+            <p v-if="lastUrl" class="m-0 text-small text-(--text-3)" data-test="download-started">
               {{ $t('downloadPage.public.started') }}
               <a :href="lastUrl" rel="noreferrer" data-test="download-again">{{ $t('downloadPage.public.again') }}</a>
             </p>
@@ -160,11 +160,11 @@ const steps = computed(() => [
         </section>
 
         <section class="rmm-card px-5 py-5 flex flex-col gap-3" data-test="download-steps">
-          <h2 class="m-0 text-[15px] font-semibold">{{ $t('downloadPage.public.stepsTitle') }}</h2>
-          <ol class="m-0 pl-5 flex flex-col gap-2 text-[13px] text-(--text-2)">
+          <h2 class="m-0 text-lead font-semibold">{{ $t('downloadPage.public.stepsTitle') }}</h2>
+          <ol class="m-0 pl-5 flex flex-col gap-2 text-ui text-(--text-2)">
             <li v-for="(step, i) in steps" :key="i">{{ step }}</li>
           </ol>
-          <p class="m-0 text-xs text-(--text-3)">{{ $t('downloadPage.public.integrity') }}</p>
+          <p class="m-0 text-small text-(--text-3)">{{ $t('downloadPage.public.integrity') }}</p>
         </section>
       </template>
     </main>

@@ -208,11 +208,11 @@ function hasDetails(e: Entry): boolean {
       </label>
       <label class="flex flex-col gap-1.5 w-[220px]">
         <span class="rmm-label">{{ $t('audit.filters.targetId') }}</span>
-        <input v-model="targetId" class="rmm-input font-mono text-[13px]" :placeholder="$t('audit.filters.idPlaceholder')" data-test="filter-target-id">
+        <input v-model="targetId" class="rmm-input font-mono text-ui" :placeholder="$t('audit.filters.idPlaceholder')" data-test="filter-target-id">
       </label>
       <label class="flex flex-col gap-1.5 w-[220px]">
         <span class="rmm-label">{{ $t('audit.filters.actor') }}</span>
-        <input v-model="actor" class="rmm-input font-mono text-[13px]" :placeholder="$t('audit.filters.idPlaceholder')" data-test="filter-actor">
+        <input v-model="actor" class="rmm-input font-mono text-ui" :placeholder="$t('audit.filters.idPlaceholder')" data-test="filter-actor">
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('audit.filters.since') }}</span>
@@ -233,36 +233,36 @@ function hasDetails(e: Entry): boolean {
     <div v-else-if="entries.length === 0" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ $t('audit.empty') }}</div>
     <template v-else>
       <div v-for="d in days" :key="d.label" class="flex flex-col gap-2.5" :class="state === 'pending' ? 'opacity-60' : ''">
-        <div class="flex gap-2 text-[13px] font-semibold text-(--text-2)">{{ d.label }}<span class="font-normal text-(--text-3)">{{ d.items.length }}</span></div>
+        <div class="flex gap-2 text-ui font-semibold text-(--text-2)">{{ d.label }}<span class="font-normal text-(--text-3)">{{ d.items.length }}</span></div>
         <div class="rmm-card">
           <div v-for="(e, i) in d.items" :key="e.id" class="grid grid-cols-[56px_32px_minmax(0,1fr)_auto] items-start gap-4 px-5 py-3.5" :class="i > 0 ? 'border-t border-(--border)' : ''" data-test="audit-row">
-            <span class="font-mono text-[13px] text-(--text-2) pt-1.5">{{ formatTime(e.occurred_at, locale) }}</span>
+            <span class="font-mono text-ui text-(--text-2) pt-1.5">{{ formatTime(e.occurred_at, locale) }}</span>
             <span class="size-8 grid place-items-center rounded-(--radius-sm)" :class="OUTCOME_TONE[e.outcome]"><RmmIcon :name="iconFor(e.action)" :size="18" /></span>
             <div class="min-w-0 flex flex-col gap-0.5">
-              <span>{{ actionLabel(e.action) }} <span class="font-mono text-xs text-(--text-3)">{{ e.action }}</span></span>
-              <span class="flex gap-1.5 flex-wrap text-[13px] text-(--text-2)">
+              <span>{{ actionLabel(e.action) }} <span class="font-mono text-small text-(--text-3)">{{ e.action }}</span></span>
+              <span class="flex gap-1.5 flex-wrap text-ui text-(--text-2)">
                 <span>{{ actorLabel(e) }}</span>
                 <template v-if="e.target_kind">
                   <span>·</span>
                   <NuxtLink v-if="e.target_kind === 'machine' && e.target_id" :to="`/devices/${e.target_id}`">{{ $t('audit.targetKind.machine') }}</NuxtLink>
                   <span v-else>{{ te(`audit.targetKind.${e.target_kind}`) ? $t(`audit.targetKind.${e.target_kind}`) : e.target_kind }}</span>
-                  <span v-if="e.target_id" class="font-mono text-xs truncate max-w-[280px]" :title="e.target_id">{{ e.target_id }}</span>
+                  <span v-if="e.target_id" class="font-mono text-small truncate max-w-[280px]" :title="e.target_id">{{ e.target_id }}</span>
                 </template>
-                <template v-if="e.source_ip"><span>·</span><span class="font-mono text-xs">{{ e.source_ip }}</span></template>
+                <template v-if="e.source_ip"><span>·</span><span class="font-mono text-small">{{ e.source_ip }}</span></template>
               </span>
               <NuxtLink
                 v-if="auditRecordingId(e.action, e.details) && can('view_audit')"
                 :to="`/terminal-recordings/${auditRecordingId(e.action, e.details)}`"
-                class="self-start text-[13px]"
+                class="self-start text-ui"
                 data-test="audit-replay"
               >
                 {{ $t('audit.replay') }}
               </NuxtLink>
-              <details v-if="hasDetails(e)" class="text-xs text-(--text-2)">
+              <details v-if="hasDetails(e)" class="text-small text-(--text-2)">
                 <summary class="cursor-pointer">{{ $t('audit.details') }}</summary>
                 <template v-if="scriptOf(e) !== null">
                   <span class="block mt-1.5 rmm-label">{{ $t('audit.script') }}</span>
-                  <pre class="m-0 mt-1 max-h-[360px] overflow-auto px-3 py-2.5 rounded-(--radius-sm) bg-(--term-bg) text-[oklch(0.9_0.01_260)] font-mono text-xs leading-[1.6] whitespace-pre" data-test="audit-script">{{ scriptOf(e) }}</pre>
+                  <pre class="m-0 mt-1 max-h-[360px] overflow-auto px-3 py-2.5 rounded-(--radius-sm) bg-(--term-bg) text-[oklch(0.9_0.01_260)] font-mono text-small leading-[1.6] whitespace-pre" data-test="audit-script">{{ scriptOf(e) }}</pre>
                 </template>
                 <pre v-if="otherDetails(e)" class="m-0 mt-1.5 p-2.5 rounded-(--radius-sm) bg-(--surface-2) font-mono whitespace-pre-wrap break-all" data-test="audit-details">{{ JSON.stringify(otherDetails(e), null, 2) }}</pre>
               </details>

@@ -298,7 +298,7 @@ const subtitle = computed(() => {
         <p class="m-0 text-(--text-2)" data-test="server-subtitle">{{ subtitle || $t('server.subtitle') }}</p>
       </div>
       <div v-if="isInstanceAdmin" class="flex items-center gap-3">
-        <span v-if="status" class="text-[13px] text-(--text-3)">{{ $t('server.generatedAt', { date: formatDateTime(status.generated_at, locale) }) }}</span>
+        <span v-if="status" class="text-ui text-(--text-3)">{{ $t('server.generatedAt', { date: formatDateTime(status.generated_at, locale) }) }}</span>
         <button type="button" class="rmm-btn" :disabled="state === 'pending'" data-test="refresh" @click="load">
           <RmmIcon name="refresh" :size="18" />{{ $t('server.refresh') }}
         </button>
@@ -312,13 +312,13 @@ const subtitle = computed(() => {
     </div>
     <div v-else-if="!status" class="rmm-card px-5 py-16 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
     <template v-else>
-      <p v-if="consoleError" class="m-0 text-[13px] text-(--warn)" data-test="console-error">{{ $t('server.consoleError') }}</p>
+      <p v-if="consoleError" class="m-0 text-ui text-(--warn)" data-test="console-error">{{ $t('server.consoleError') }}</p>
 
       <div class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(210px,1fr))]">
         <div v-for="k in kpis" :key="k.key" class="rmm-card flex flex-col gap-1.5 px-[22px] py-5" :data-test="`kpi-${k.key}`">
-          <span class="text-[13px] text-(--text-2)">{{ k.label }}</span>
-          <span class="font-semibold text-[30px] leading-[1.15] tracking-tight">{{ k.value }}</span>
-          <span class="text-[13px] text-(--text-2)">{{ k.sub }}</span>
+          <span class="text-ui text-(--text-2)">{{ k.label }}</span>
+          <span class="rmm-h1">{{ k.value }}</span>
+          <span class="text-ui text-(--text-2)">{{ k.sub }}</span>
         </div>
       </div>
 
@@ -326,11 +326,11 @@ const subtitle = computed(() => {
         <section class="rmm-card flex-[2_1_520px] min-w-0 flex flex-col gap-5 p-6" data-test="fleet">
           <div class="flex flex-col gap-0.5">
             <h2 class="rmm-h2">{{ $t('server.fleet.title') }}</h2>
-            <span class="text-[13px] text-(--text-2)">{{ $t('server.fleet.subtitle') }}</span>
+            <span class="text-ui text-(--text-2)">{{ $t('server.fleet.subtitle') }}</span>
           </div>
           <div v-if="!status.machines_by_os.length" class="text-(--text-2)">{{ $t('server.fleet.empty') }}</div>
           <div v-for="row in status.machines_by_os" :key="row.os_family ?? 'unknown'" class="flex flex-col gap-2" data-test="os-row">
-            <div class="flex justify-between text-[13px]">
+            <div class="flex justify-between text-ui">
               <span>{{ osLabel(row.os_family) }}</span>
               <span class="text-(--text-2)">{{ $t('server.fleet.osValue', { online: num(row.online), total: num(row.total) }) }}</span>
             </div>
@@ -341,9 +341,9 @@ const subtitle = computed(() => {
           </div>
           <div class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(150px,1fr))] pt-2 border-t border-(--border)">
             <div v-for="f in facts" :key="f.key" class="flex flex-col gap-0.5 pt-3" :data-test="`fact-${f.key}`">
-              <span class="text-xs text-(--text-2)">{{ f.label }}</span>
-              <span class="font-semibold text-lg">{{ f.value }}</span>
-              <span class="text-xs text-(--text-3)">{{ f.sub }}</span>
+              <span class="text-small text-(--text-2)">{{ f.label }}</span>
+              <span class="font-semibold text-section">{{ f.value }}</span>
+              <span class="text-small text-(--text-3)">{{ f.sub }}</span>
             </div>
           </div>
         </section>
@@ -351,17 +351,17 @@ const subtitle = computed(() => {
         <section class="rmm-card flex-[1_1_300px] min-w-0 flex flex-col gap-[18px] p-6" data-test="resources">
           <h2 class="rmm-h2">{{ $t('server.resources.title') }}</h2>
           <div v-for="r in resources" :key="r.key" class="flex flex-col gap-2">
-            <div class="flex justify-between text-[13px]"><span>{{ r.label }}</span><span class="text-(--text-2)">{{ r.value }}</span></div>
+            <div class="flex justify-between text-ui"><span>{{ r.label }}</span><span class="text-(--text-2)">{{ r.value }}</span></div>
             <div class="h-1.5 rounded-full bg-(--surface-2) overflow-hidden">
               <div class="h-full bg-(--accent) rounded-full" :style="{ width: `${r.ratio * 100}%` }" />
             </div>
           </div>
-          <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px] pt-2 border-t border-(--border)">
+          <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-ui pt-2 border-t border-(--border)">
             <dt class="text-(--text-2) pt-3">{{ $t('server.resources.dbSize') }}</dt><dd class="m-0 pt-3 text-right">{{ bytes(status.database.size_bytes) }}</dd>
             <dt class="text-(--text-2)">{{ $t('server.resources.lastMigration') }}</dt>
             <dd class="m-0 text-right">{{ status.database.last_migration_version ?? '—' }} <span v-if="status.database.last_migration_at" class="text-(--text-3)">· {{ formatDate(status.database.last_migration_at, locale) }}</span></dd>
             <dt class="text-(--text-2)">{{ $t('server.resources.maxFile') }}</dt><dd class="m-0 text-right">{{ bytes(status.storage.max_file_bytes) }}</dd>
-            <dt class="text-(--text-2)">{{ $t('server.resources.agentUrl') }}</dt><dd class="m-0 text-right font-mono text-xs truncate" :title="status.agent_plane.url ?? ''">{{ status.agent_plane.url ?? '—' }}</dd>
+            <dt class="text-(--text-2)">{{ $t('server.resources.agentUrl') }}</dt><dd class="m-0 text-right font-mono text-small truncate" :title="status.agent_plane.url ?? ''">{{ status.agent_plane.url ?? '—' }}</dd>
           </dl>
         </section>
       </div>
@@ -373,7 +373,7 @@ const subtitle = computed(() => {
             <span class="size-[34px] rounded-(--radius-sm) bg-(--surface-2) text-(--text-2) grid place-items-center"><RmmIcon :name="s.icon" :size="18" /></span>
             <div class="min-w-0 flex flex-col">
               <span class="font-medium">{{ s.name }}</span>
-              <span class="text-[13px] text-(--text-2) truncate" :title="s.detail">{{ s.detail }}</span>
+              <span class="text-ui text-(--text-2) truncate" :title="s.detail">{{ s.detail }}</span>
             </div>
             <span class="rmm-pill whitespace-nowrap" :class="toneClass(s.tone)"><span class="size-1.5 rounded-full bg-current" />{{ s.status }}</span>
           </div>
@@ -382,24 +382,24 @@ const subtitle = computed(() => {
         <section class="rmm-card flex-[1_1_360px] min-w-0" data-test="agent-versions">
           <div class="px-6 pt-5 pb-3 flex flex-col gap-0.5">
             <h2 class="rmm-h2">{{ $t('server.versions.title') }}</h2>
-            <span class="text-[13px] text-(--text-2)">{{ $t('server.versions.subtitle') }}</span>
+            <span class="text-ui text-(--text-2)">{{ $t('server.versions.subtitle') }}</span>
           </div>
-          <div class="grid grid-cols-[minmax(0,1fr)_90px_90px] gap-3 px-6 py-2 border-t border-(--border) text-xs font-medium text-(--text-2)">
+          <div class="grid grid-cols-[minmax(0,1fr)_90px_90px] gap-3 px-6 py-2 border-t border-(--border) text-small font-medium text-(--text-2)">
             <span>{{ $t('server.versions.version') }}</span><span class="text-right">{{ $t('server.versions.machines') }}</span><span class="text-right">{{ $t('server.versions.online') }}</span>
           </div>
           <div v-if="!status.agent_versions.length" class="px-6 py-6 border-t border-(--border) text-(--text-2)">{{ $t('server.fleet.empty') }}</div>
-          <div v-for="v in status.agent_versions" :key="v.version" class="grid grid-cols-[minmax(0,1fr)_90px_90px] gap-3 px-6 py-2.5 border-t border-(--border) text-[13px]" data-test="version-row">
+          <div v-for="v in status.agent_versions" :key="v.version" class="grid grid-cols-[minmax(0,1fr)_90px_90px] gap-3 px-6 py-2.5 border-t border-(--border) text-ui" data-test="version-row">
             <span class="font-mono truncate">{{ v.version }}</span><span class="text-right">{{ num(v.total) }}</span><span class="text-right text-(--text-2)">{{ num(v.online) }}</span>
           </div>
-          <div class="px-6 pt-4 pb-2 border-t border-(--border) text-xs font-medium text-(--text-2)">{{ $t('server.versions.latest') }}</div>
-          <div v-if="!status.latest_agent_releases.length" class="px-6 pb-5 text-[13px] text-(--text-2)">{{ $t('server.services.noRelease') }}</div>
-          <div v-for="r in status.latest_agent_releases" :key="`${r.os_family}-${r.arch}`" class="flex justify-between gap-3 px-6 pb-2.5 text-[13px]" data-test="latest-row">
+          <div class="px-6 pt-4 pb-2 border-t border-(--border) text-small font-medium text-(--text-2)">{{ $t('server.versions.latest') }}</div>
+          <div v-if="!status.latest_agent_releases.length" class="px-6 pb-5 text-ui text-(--text-2)">{{ $t('server.services.noRelease') }}</div>
+          <div v-for="r in status.latest_agent_releases" :key="`${r.os_family}-${r.arch}`" class="flex justify-between gap-3 px-6 pb-2.5 text-ui" data-test="latest-row">
             <span>{{ osLabel(r.os_family) }} · {{ archLabel(r.arch) }}</span>
             <span><span class="font-mono">{{ r.version }}</span> <span class="text-(--text-3)">· {{ formatDate(r.published_at, locale) }}</span></span>
           </div>
         </section>
       </div>
-      <p class="m-0 text-xs text-(--text-3)">{{ $t('server.footnote') }}</p>
+      <p class="m-0 text-small text-(--text-3)">{{ $t('server.footnote') }}</p>
     </template>
   </div>
 </template>

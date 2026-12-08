@@ -93,7 +93,7 @@ async function create() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 w-full max-w-[760px] mx-auto">
+  <div class="flex flex-col gap-6 w-full max-w-form mx-auto">
     <BackButton to="/packages" />
     <div class="flex flex-col items-center gap-2 text-center">
       <span class="size-11 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent)"><RmmIcon name="deployed-code" :size="24" /></span>
@@ -109,7 +109,7 @@ async function create() {
       <div v-if="step === STEP.file && createdVersion && createdPackage" class="rmm-card p-6 flex flex-col gap-4" data-test="upload-step">
         <div class="flex flex-col gap-1">
           <h2 class="rmm-h2">{{ $t('packages.uploadStep.title', { name: createdPackage.name, version: createdVersion.version }) }}</h2>
-          <p class="m-0 text-[13px] text-(--text-2)">{{ $t('packages.uploadStep.description') }}</p>
+          <p class="m-0 text-ui text-(--text-2)">{{ $t('packages.uploadStep.description') }}</p>
         </div>
         <PackageFileUpload :version-id="createdVersion.id" :kind="createdVersion.kind" @uploaded="createdVersion = $event" />
         <div class="flex justify-end">
@@ -120,14 +120,14 @@ async function create() {
       <form v-else class="rmm-card p-6 flex flex-col gap-[18px]" :data-wizard-step="step" @submit.prevent="next">
         <div class="flex flex-col gap-1">
           <h2 class="rmm-h2">{{ steps[step] }}</h2>
-          <p class="m-0 text-[13px] text-(--text-2)">{{ $t(`packages.wizard.help.${['package', 'kind', 'settings'][step]}`) }}</p>
+          <p class="m-0 text-ui text-(--text-2)">{{ $t(`packages.wizard.help.${['package', 'kind', 'settings'][step]}`) }}</p>
         </div>
 
         <template v-if="step === STEP.package">
           <label class="flex flex-col gap-1.5">
             <span class="rmm-label">{{ $t('packages.fields.name') }}</span>
             <input v-model="name" class="rmm-input" autocomplete="off" :placeholder="$t('packages.fields.namePlaceholder')" :disabled="!!createdPackage" data-test="name">
-            <span v-if="showProblems && !name.trim()" class="text-xs text-(--err)">{{ $t('packages.fields.nameRequired') }}</span>
+            <span v-if="showProblems && !name.trim()" class="text-small text-(--err)">{{ $t('packages.fields.nameRequired') }}</span>
           </label>
           <label class="flex flex-col gap-1.5">
             <span class="rmm-label">{{ $t('packages.fields.description') }}</span>

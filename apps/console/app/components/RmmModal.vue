@@ -39,8 +39,8 @@ const contentClass = computed(() => `${WIDTHS[props.width]} rounded-(--radius) b
             <RmmIcon :name="icon" :size="22" />
           </span>
           <div class="flex-1 min-w-0 flex flex-col gap-1">
-            <h2 class="rmm-h2 text-[19px]! leading-[1.2]">{{ title }}</h2>
-            <p v-if="description" class="m-0 text-[13px] text-(--text-2)">{{ description }}</p>
+            <h2 class="rmm-h2 text-section! leading-[1.2]">{{ title }}</h2>
+            <p v-if="description" class="m-0 text-ui text-(--text-2)">{{ description }}</p>
           </div>
           <button type="button" class="size-8 shrink-0 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('common.close')" @click="open = false">
             <RmmIcon name="close" />
@@ -51,7 +51,7 @@ const contentClass = computed(() => `${WIDTHS[props.width]} rounded-(--radius) b
           <button type="submit" class="hidden" :disabled="primaryDisabled" />
         </form>
         <div class="flex justify-between items-center gap-3 px-6 py-4 border-t border-(--border) flex-wrap">
-          <span class="text-xs text-(--text-3)">{{ footNote }}</span>
+          <span class="text-small text-(--text-3)">{{ footNote }}</span>
           <div class="flex gap-2 ml-auto">
             <button v-if="!hideCancel" type="button" class="rmm-btn" @click="open = false">{{ $t('common.cancel') }}</button>
             <button type="button" class="rmm-btn" :class="danger ? 'rmm-btn--danger' : 'rmm-btn--primary'" :disabled="primaryDisabled" @click="emit('primary')">{{ primaryLabel }}</button>

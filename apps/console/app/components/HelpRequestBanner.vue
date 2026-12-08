@@ -52,7 +52,7 @@ async function close() {
 </script>
 
 <template>
-  <div v-if="request" role="status" class="flex items-start gap-3 flex-wrap px-3.5 py-3 rounded-(--radius-sm) bg-(--accent-soft) text-[13px]" data-test="help-banner">
+  <div v-if="request" role="status" class="flex items-start gap-3 flex-wrap px-3.5 py-3 rounded-(--radius-sm) bg-(--accent-soft) text-ui" data-test="help-banner">
     <RmmIcon name="help" :size="20" class="text-(--accent) mt-0.5" />
     <div class="flex-1 min-w-[220px] flex flex-col gap-1">
       <span class="font-semibold" :title="formatDateTime(request.requested_at, locale)" data-test="help-age">{{ $t('devices.help.banner', { ago }) }}</span>

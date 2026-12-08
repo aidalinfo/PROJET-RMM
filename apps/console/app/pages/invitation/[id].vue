@@ -127,7 +127,7 @@ async function createAccount() {
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('auth.fields.password') }}</span>
         <input v-model="password" type="password" required autocomplete="new-password" class="rmm-input rmm-input--lg">
-        <span class="text-xs text-(--text-3)">{{ $t('auth.fields.passwordHint') }}</span>
+        <span class="text-small text-(--text-3)">{{ $t('auth.fields.passwordHint') }}</span>
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('auth.fields.confirmPassword') }}</span>

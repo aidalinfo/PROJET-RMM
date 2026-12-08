@@ -114,12 +114,12 @@ useHead({ titleTemplate: (title) => (title ? `${title} · ${t('app.name')}` : t(
       <OrgSwitcher />
       <SidebarNav :items="navEntries" />
       <SidebarGroups />
-      <div class="mt-auto px-2 font-mono text-[11px] text-(--side-text-2)" data-test="app-version">{{ $t('app.version', { version }) }}</div>
+      <div class="mt-auto px-2 font-mono text-caption text-(--side-text-2)" data-test="app-version">{{ $t('app.version', { version }) }}</div>
       <div class="-mt-4 flex items-center gap-2.5 pt-3 pb-1 px-2 border-t border-(--side-border)">
-        <div class="size-[34px] flex-none rounded-full bg-(--accent-soft) text-(--accent) grid place-items-center font-semibold text-[13px]">{{ initials(user?.name) }}</div>
+        <div class="size-[34px] flex-none rounded-full bg-(--accent-soft) text-(--accent) grid place-items-center font-semibold text-ui">{{ initials(user?.name) }}</div>
         <NuxtLink to="/settings/profile" class="flex-1 min-w-0 flex flex-col leading-[1.25] text-(--side-text) no-underline hover:no-underline" :title="$t('nav.profile')">
-          <span class="font-semibold text-[13px] truncate">{{ user?.name }}</span>
-          <span class="text-xs text-(--side-text-2) truncate">{{ role ? $t(`roles.${role}`) : user?.email }}</span>
+          <span class="font-semibold text-ui truncate">{{ user?.name }}</span>
+          <span class="text-small text-(--side-text-2) truncate">{{ role ? $t(`roles.${role}`) : user?.email }}</span>
         </NuxtLink>
         <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--side-text-2) cursor-pointer hover:bg-(--side-active) hover:text-(--side-text)" :title="$t('nav.signOut')" @click="signOut">
           <RmmIcon name="logout" :size="19" />
@@ -139,7 +139,7 @@ useHead({ titleTemplate: (title) => (title ? `${title} · ${t('app.name')}` : t(
           <UDropdownMenu :items="languageItems">
             <button type="button" class="h-[38px] px-2.5 flex items-center gap-1.5 rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2) hover:text-(--text)" :title="$t('header.language')">
               <RmmIcon name="translate" />
-              <span class="font-mono text-xs uppercase">{{ locale }}</span>
+              <span class="font-mono text-small uppercase">{{ locale }}</span>
             </button>
           </UDropdownMenu>
           <button type="button" class="size-[38px] grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2) hover:text-(--text)" :title="$t('header.theme')" @click="toggleTheme">
@@ -147,7 +147,7 @@ useHead({ titleTemplate: (title) => (title ? `${title} · ${t('app.name')}` : t(
           </button>
         </div>
       </header>
-      <div class="w-full max-w-[1360px] mx-auto px-10 pt-8 pb-[72px]">
+      <div class="w-full max-w-page mx-auto px-10 pt-8 pb-[72px]">
         <slot />
       </div>
     </main>

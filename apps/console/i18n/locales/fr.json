@@ -1411,8 +1411,8 @@
   },
   "terminal": {
     "forbidden": "Votre rôle ne permet pas d’ouvrir un terminal sur cet appareil.",
-    "title": "{shell} — {name}",
-    "sharedTitle": "Session partagée — {name}",
+    "title": "{shell} · {name}",
+    "sharedTitle": "Session partagée · {name}",
     "contextBadge": "Contexte : {context}",
     "sharedBadge": "Session d’un autre technicien",
     "setup": {

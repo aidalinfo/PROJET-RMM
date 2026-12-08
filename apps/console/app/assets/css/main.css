@@ -2,9 +2,26 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
-@theme {
+@theme static {
   --font-sans: 'Geist', system-ui, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, monospace;
+
+  /* Échelle de texte du brandbook (§ Typographie) : seules tailles admises hors titres `rmm-h1` / `rmm-h2`.
+     Utilitaires `text-caption` … `text-section` ; tests/unit/type-scale.spec.ts refuse toute autre taille. */
+  --text-caption: 11px; /* capitales de section, minimum absolu */
+  --text-small: 12px; /* en-tête de tableau, pastille, aide */
+  --text-small--line-height: calc(1 / 0.75);
+  --text-ui: 13px; /* libellé, ligne de tableau */
+  --text-body: 14px; /* texte courant des écrans de données */
+  --text-lead: 15px; /* nom dans un en-tête */
+  --text-read: 16px; /* texte de lecture longue (aide) */
+  --text-read--line-height: 1.6;
+  --text-section: 20px; /* section d'une page de lecture */
+
+  /* Largeurs de page du brandbook : `max-w-form`, `max-w-read`, `max-w-page`. */
+  --container-form: 760px; /* formulaire, page de réglages, assistant */
+  --container-read: 1080px; /* aide, détail d'une exécution ou d'une tâche */
+  --container-page: 1360px; /* listes, fiche d'appareil */
 }
 
 /* Jetons de la maquette, thème clair. */
@@ -89,12 +106,17 @@
   --ui-radius: 0.25rem;
 }
 
+/* Racine à 16 px (brandbook) : les classes en `rem` rendent leur taille nominale ; le texte courant reste à 14 px. */
+html {
+  font-size: 16px;
+}
+
 html,
 body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -222,18 +244,18 @@ body {
   height: 24px;
   padding: 0 10px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: var(--text-small);
   font-weight: 500;
   white-space: nowrap;
 }
 
 .rmm-label {
   font-weight: 500;
-  font-size: 13px;
+  font-size: var(--text-ui);
 }
 
 .rmm-section-title {
-  font-size: 11px;
+  font-size: var(--text-caption);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;

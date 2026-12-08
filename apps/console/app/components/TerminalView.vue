@@ -317,10 +317,10 @@ defineExpose({ open, join, terminate })
     <div v-if="phase === 'setup'" class="rmm-card p-6 flex flex-col gap-5" data-test="terminal-setup">
       <div class="flex flex-col gap-1">
         <h2 class="rmm-h2">{{ t('terminal.setup.title') }}</h2>
-        <p class="m-0 text-(--text-2) text-[13px]">{{ t('terminal.setup.description', { name: machine.hostname }) }}</p>
+        <p class="m-0 text-(--text-2) text-ui">{{ t('terminal.setup.description', { name: machine.hostname }) }}</p>
       </div>
 
-      <div v-if="machine.status !== 'online'" role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="offline-hint">
+      <div v-if="machine.status !== 'online'" role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="offline-hint">
         <RmmIcon name="cloud-off" :size="18" class="text-(--warn)" />
         <span>{{ t('terminal.setup.offline', { name: machine.hostname }) }}</span>
       </div>
@@ -360,12 +360,12 @@ defineExpose({ open, join, terminate })
           >
             <RmmIcon :name="contextIcon[c]" :size="20" :class="context === c ? 'text-(--accent)' : 'text-(--text-2)'" />
             <span class="flex flex-col gap-0.5">
-              <span class="font-semibold text-[13px]">{{ t(`executions.context.${c}`) }}</span>
-              <span class="text-xs text-(--text-2)">{{ t(`executions.context.${c}Help`) }}</span>
+              <span class="font-semibold text-ui">{{ t(`executions.context.${c}`) }}</span>
+              <span class="text-small text-(--text-2)">{{ t(`executions.context.${c}Help`) }}</span>
             </span>
           </button>
         </div>
-        <span v-if="!context" class="text-xs text-(--text-3)" data-test="context-required">{{ t('terminal.setup.contextRequired') }}</span>
+        <span v-if="!context" class="text-small text-(--text-3)" data-test="context-required">{{ t('terminal.setup.contextRequired') }}</span>
       </div>
 
       <FormError :message="setupError" />
@@ -374,47 +374,47 @@ defineExpose({ open, join, terminate })
         <button type="button" class="rmm-btn rmm-btn--primary" :disabled="!context" data-test="open-terminal" @click="open">
           <RmmIcon name="terminal" :size="18" />{{ t('terminal.setup.open') }}
         </button>
-        <span class="text-xs text-(--text-3)">{{ t('terminal.setup.audited') }}</span>
+        <span class="text-small text-(--text-3)">{{ t('terminal.setup.audited') }}</span>
       </div>
     </div>
 
     <div v-show="phase !== 'setup'" class="flex flex-col gap-2.5">
-      <div v-if="recorded" role="status" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="terminal-recorded">
+      <div v-if="recorded" role="status" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="terminal-recorded">
         <RmmIcon name="info" :size="18" class="text-(--warn)" />
         <span>{{ t('terminal.recorded') }}</span>
       </div>
       <div class="rounded-(--radius) overflow-hidden bg-(--term-bg) border border-(--border)">
-        <div class="flex items-center gap-2.5 flex-wrap pl-4 pr-2.5 py-2 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-[13px]">
+        <div class="flex items-center gap-2.5 flex-wrap pl-4 pr-2.5 py-2 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-ui">
           <RmmIcon name="terminal" :size="18" />
           <span data-test="terminal-title">{{ title }}</span>
           <span
-            class="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[oklch(1_0_0/.08)] text-xs font-medium"
+            class="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[oklch(1_0_0/.08)] text-small font-medium"
             :class="shownContext === 'system' ? 'text-[oklch(0.82_0.14_80)]' : 'text-[oklch(0.8_0.01_260)]'"
             data-test="terminal-context"
           >
             <RmmIcon :name="shownContext ? contextIcon[shownContext] : 'group'" :size="14" />
             {{ shownContext ? t('terminal.contextBadge', { context: t(`executions.context.${shownContext}`) }) : t('terminal.sharedBadge') }}
           </span>
-          <span class="text-xs text-[oklch(0.62_0.01_260)]" data-test="terminal-status">{{ t(`terminal.status.${phase === 'setup' ? 'opening' : phase}`) }}</span>
+          <span class="text-small text-[oklch(0.62_0.01_260)]" data-test="terminal-status">{{ t(`terminal.status.${phase === 'setup' ? 'opening' : phase}`) }}</span>
           <div class="flex-1" />
-          <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="terminal-clear" @click="clear">{{ t('terminal.actions.clear') }}</button>
-          <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="terminal-copy" @click="copyOutput">{{ t('terminal.actions.copy') }}</button>
-          <button v-if="phase === 'live' && session" type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="terminal-invite" @click="inviteOpen = true">{{ t('terminal.actions.invite') }}</button>
-          <button v-if="phase === 'live'" type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.72_0.16_25)] text-xs cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="terminal-terminate" @click="confirmTerminate = true">{{ t('terminal.actions.terminate') }}</button>
+          <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="terminal-clear" @click="clear">{{ t('terminal.actions.clear') }}</button>
+          <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="terminal-copy" @click="copyOutput">{{ t('terminal.actions.copy') }}</button>
+          <button v-if="phase === 'live' && session" type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="terminal-invite" @click="inviteOpen = true">{{ t('terminal.actions.invite') }}</button>
+          <button v-if="phase === 'live'" type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.72_0.16_25)] text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="terminal-terminate" @click="confirmTerminate = true">{{ t('terminal.actions.terminate') }}</button>
         </div>
         <div ref="host" class="fb-block h-[460px] px-3 py-2.5" data-test="terminal-host" />
       </div>
 
-      <div v-if="phase === 'ended' && end" role="status" class="flex items-center gap-2.5 flex-wrap px-3.5 py-3 rounded-(--radius-sm) text-[13px]" :class="endIsError ? 'bg-(--err-soft)' : 'bg-(--surface-2)'" data-test="terminal-end">
+      <div v-if="phase === 'ended' && end" role="status" class="flex items-center gap-2.5 flex-wrap px-3.5 py-3 rounded-(--radius-sm) text-ui" :class="endIsError ? 'bg-(--err-soft)' : 'bg-(--surface-2)'" data-test="terminal-end">
         <RmmIcon :name="endIsError ? 'error' : 'check-circle'" :size="18" :class="endIsError ? 'text-(--err)' : 'text-(--text-2)'" />
         <span class="flex-1" :data-reason="end.reason">{{ endText }}</span>
         <button v-if="end.canRejoin && session" type="button" class="rmm-btn h-8!" data-test="terminal-rejoin" @click="join(session.id)">{{ t('terminal.actions.rejoin') }}</button>
         <button type="button" class="rmm-btn h-8!" data-test="terminal-new" @click="newSession">{{ t('terminal.actions.newSession') }}</button>
       </div>
-      <p v-else-if="exitCode !== undefined" class="m-0 text-(--text-3) text-[13px]" data-test="terminal-exited">
+      <p v-else-if="exitCode !== undefined" class="m-0 text-(--text-3) text-ui" data-test="terminal-exited">
         {{ exitCode === null ? t('terminal.end.exited') : t('terminal.end.exitedCode', { code: exitCode }) }}
       </p>
-      <p v-if="notice" class="m-0 text-(--text-3) text-[13px]" role="status" data-test="terminal-notice">{{ notice }}</p>
+      <p v-if="notice" class="m-0 text-(--text-3) text-ui" role="status" data-test="terminal-notice">{{ notice }}</p>
     </div>
 
     <RmmModal
@@ -428,7 +428,7 @@ defineExpose({ open, join, terminate })
     >
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ t('terminal.invite.link') }}</span>
-        <input :value="link" readonly class="rmm-input font-mono text-xs" data-test="invite-link" @focus="($event.target as HTMLInputElement).select()">
+        <input :value="link" readonly class="rmm-input font-mono text-small" data-test="invite-link" @focus="($event.target as HTMLInputElement).select()">
       </label>
     </RmmModal>
 

@@ -156,10 +156,10 @@ const agentRows = computed<Row[]>(() => {
           <h2 class="rmm-h2">{{ $t('devices.mobile.title') }}</h2>
           <div class="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
             <div v-for="tile in mobileTiles" :key="tile.key" class="flex flex-col gap-2 p-4 rounded-(--radius-sm) bg-(--surface-2)" :data-test="`mobile-${tile.key}`">
-              <div class="flex items-center gap-1.5 text-[13px] text-(--text-2)"><RmmIcon :name="tile.icon" :size="16" /><span class="truncate">{{ tile.label }}</span></div>
-              <div class="text-[15px] font-semibold break-words">{{ tile.value }}</div>
+              <div class="flex items-center gap-1.5 text-ui text-(--text-2)"><RmmIcon :name="tile.icon" :size="16" /><span class="truncate">{{ tile.label }}</span></div>
+              <div class="text-lead font-semibold break-words">{{ tile.value }}</div>
               <div v-if="tile.ratio !== undefined" class="h-1.5 rounded-[3px] bg-(--border) overflow-hidden"><div class="h-full rounded-[3px]" :class="tile.ratio <= 0.15 ? 'bg-(--err)' : tile.ratio <= 0.3 ? 'bg-(--warn)' : 'bg-(--ok)'" :style="{ width: `${Math.round(tile.ratio * 100)}%` }" /></div>
-              <div v-if="tile.sub" class="text-xs text-(--text-3) break-words">{{ tile.sub }}</div>
+              <div v-if="tile.sub" class="text-small text-(--text-3) break-words">{{ tile.sub }}</div>
             </div>
           </div>
         </section>
@@ -167,14 +167,14 @@ const agentRows = computed<Row[]>(() => {
           <h2 class="rmm-h2">{{ $t('devices.general.system') }}</h2>
           <div v-if="disks.length" class="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3" data-test="disks">
             <div v-for="d in disks" :key="d.name" class="flex flex-col gap-2 p-4 rounded-(--radius-sm) bg-(--surface-2)">
-              <div class="flex justify-between text-[13px] text-(--text-2)"><span class="truncate">{{ $t('devices.general.disk', { name: d.name }) }}</span><span class="font-mono">{{ d.pct }}</span></div>
-              <div class="text-[15px] font-semibold">{{ d.value }}</div>
+              <div class="flex justify-between text-ui text-(--text-2)"><span class="truncate">{{ $t('devices.general.disk', { name: d.name }) }}</span><span class="font-mono">{{ d.pct }}</span></div>
+              <div class="text-lead font-semibold">{{ d.value }}</div>
               <div class="h-1.5 rounded-[3px] bg-(--border) overflow-hidden"><div class="h-full rounded-[3px]" :class="d.tone" :style="{ width: d.width }" /></div>
             </div>
           </div>
           <div>
             <div v-for="r in systemRows" :key="r.k" class="grid grid-cols-[170px_minmax(0,1fr)] gap-4 py-[11px] border-t border-(--border)">
-              <span class="text-(--text-2)">{{ r.k }}</span><span :class="r.mono ? 'font-mono text-[13px]' : ''">{{ r.v }}</span>
+              <span class="text-(--text-2)">{{ r.k }}</span><span :class="r.mono ? 'font-mono text-ui' : ''">{{ r.v }}</span>
             </div>
           </div>
         </section>
@@ -183,7 +183,7 @@ const agentRows = computed<Row[]>(() => {
           <div v-if="inventory.network.length === 0" class="text-(--text-2)">{{ $t('devices.general.noNetwork') }}</div>
           <div v-for="n in inventory.network" :key="n.name" class="grid grid-cols-[170px_minmax(0,1fr)] gap-4 py-[11px] border-t border-(--border)">
             <span class="text-(--text-2) truncate" :title="n.name">{{ n.name }}</span>
-            <div class="flex flex-col gap-0.5 font-mono text-[13px] min-w-0">
+            <div class="flex flex-col gap-0.5 font-mono text-ui min-w-0">
               <span v-for="a in n.addresses" :key="a" class="break-all">{{ a }}</span>
               <span v-if="n.mac_address" class="text-(--text-3)">{{ $t('devices.general.mac', { mac: n.mac_address }) }}</span>
             </div>
@@ -196,11 +196,11 @@ const agentRows = computed<Row[]>(() => {
         <h2 class="rmm-h2">{{ $t('devices.general.agent') }}</h2>
         <div>
           <div v-for="r in agentRows" :key="r.k" class="flex justify-between gap-4 py-2.5 border-t border-(--border)">
-            <span class="text-(--text-2)">{{ r.k }}</span><span class="text-right" :class="r.mono ? 'font-mono text-[13px]' : ''">{{ r.v }}</span>
+            <span class="text-(--text-2)">{{ r.k }}</span><span class="text-right" :class="r.mono ? 'font-mono text-ui' : ''">{{ r.v }}</span>
           </div>
           <div class="flex flex-col gap-1 py-2.5 border-t border-(--border)">
             <span class="text-(--text-2)">{{ $t('devices.general.agentId') }}</span>
-            <span class="font-mono text-xs break-all text-(--text-2)">{{ machine?.agent_id }}</span>
+            <span class="font-mono text-small break-all text-(--text-2)">{{ machine?.agent_id }}</span>
           </div>
         </div>
       </section>

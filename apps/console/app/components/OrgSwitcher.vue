@@ -33,12 +33,12 @@ const items = computed(() => {
         class="w-full flex items-center gap-2.5 min-h-12 px-2.5 py-2 rounded-(--radius-sm) border border-(--side-active) bg-transparent text-left cursor-pointer text-(--side-text) hover:bg-(--side-active)"
         :aria-label="$t('org.switch')"
       >
-        <span class="size-8 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--side-active) text-(--side-text) font-semibold text-[13px]">
+        <span class="size-8 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--side-active) text-(--side-text) font-semibold text-ui">
           {{ initials(activeOrganization.data?.name) }}
         </span>
         <span class="flex-1 min-w-0 flex flex-col leading-[1.25]">
-          <span class="font-semibold text-[13px] truncate">{{ activeOrganization.data?.name ?? $t('org.none') }}</span>
-          <span class="text-xs text-(--side-text-2) truncate">{{ role ? $t(`roles.${role}`) : $t('org.noRole') }}</span>
+          <span class="font-semibold text-ui truncate">{{ activeOrganization.data?.name ?? $t('org.none') }}</span>
+          <span class="text-small text-(--side-text-2) truncate">{{ role ? $t(`roles.${role}`) : $t('org.noRole') }}</span>
         </span>
         <RmmIcon name="unfold-more" :size="18" class="text-(--side-text-2)" />
       </button>

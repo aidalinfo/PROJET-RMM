@@ -53,7 +53,7 @@ const groups = computed(() => [
           </template>
         </div>
       </nav>
-      <div class="flex-[1_1_560px] min-w-0 max-w-[860px] flex flex-col gap-5">
+      <div class="flex-[1_1_560px] min-w-0 max-w-form flex flex-col gap-5">
         <slot />
       </div>
     </div>

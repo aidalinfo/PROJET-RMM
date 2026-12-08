@@ -40,7 +40,7 @@ const { t } = useI18n()
           <span class="flex-1">{{ t(`nav.${item.key}`) }}</span>
           <span
             v-if="item.badge && item.badge.count > 0"
-            class="min-w-5 h-5 px-1.5 grid place-items-center rounded-full bg-(--accent) text-white text-[11px] font-semibold"
+            class="min-w-5 h-5 px-1.5 grid place-items-center rounded-full bg-(--accent) text-white text-caption font-semibold"
             :title="item.badge.label"
             :aria-label="item.badge.label"
             :data-test="`nav-${item.key}-badge`"
@@ -51,7 +51,7 @@ const { t } = useI18n()
             v-for="child in item.children"
             :key="child.key"
             :to="child.to"
-            class="flex items-center h-8 pl-11 pr-3 rounded-(--radius-sm) text-[13px] no-underline hover:no-underline hover:text-(--side-text)"
+            class="flex items-center h-8 pl-11 pr-3 rounded-(--radius-sm) text-ui no-underline hover:no-underline hover:text-(--side-text)"
             :class="child.active ? 'text-(--side-active-text) font-semibold' : 'text-(--side-text-2) font-medium'"
             :data-test="`nav-${child.key}`"
           >
@@ -68,7 +68,7 @@ const { t } = useI18n()
       >
         <RmmIcon :name="item.icon" />
         <span class="flex-1">{{ t(`nav.${item.key}`) }}</span>
-        <span class="text-[10px] uppercase tracking-[0.06em]" data-test="nav-soon">{{ t('nav.soon') }}</span>
+        <span class="text-caption uppercase tracking-[0.06em]" data-test="nav-soon">{{ t('nav.soon') }}</span>
       </span>
     </template>
   </nav>

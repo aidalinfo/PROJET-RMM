@@ -126,7 +126,7 @@ const sections = computed(() => [
     <div class="flex flex-col gap-1.5">
       <h1 class="rmm-h1">{{ $t('aiActions.title') }}</h1>
       <p class="m-0 text-(--text-2)">{{ $t('aiActions.subtitle') }}</p>
-      <p class="m-0 text-[13px] text-(--text-3)" data-test="one-by-one">{{ $t('aiActions.oneByOne') }}</p>
+      <p class="m-0 text-ui text-(--text-3)" data-test="one-by-one">{{ $t('aiActions.oneByOne') }}</p>
     </div>
 
     <div v-if="forbidden" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="forbidden">{{ $t('aiActions.forbidden') }}</div>
@@ -137,7 +137,7 @@ const sections = computed(() => [
     <div v-else-if="state === 'pending'" class="rmm-card px-5 py-16 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
     <template v-else>
       <section v-for="section in sections" :key="section.key" class="flex flex-col gap-2.5" :data-test="`section-${section.key}`">
-        <div class="flex gap-2 text-[13px] font-semibold text-(--text-2)">{{ section.title }}<span class="font-normal text-(--text-3)">{{ section.items.length }}</span></div>
+        <div class="flex gap-2 text-ui font-semibold text-(--text-2)">{{ section.title }}<span class="font-normal text-(--text-3)">{{ section.items.length }}</span></div>
         <div v-if="section.items.length === 0" class="rmm-card px-5 py-8 text-center text-(--text-2)" :data-test="`empty-${section.key}`">{{ section.empty }}</div>
         <div v-else class="rmm-card">
           <NuxtLink
@@ -154,8 +154,8 @@ const sections = computed(() => [
                 {{ $t(`aiActions.kind.${a.kind}`) }}
                 <span v-if="a.mine" class="rmm-pill bg-(--accent-soft) text-(--accent)" data-test="mine">{{ $t('aiActions.mine') }}</span>
               </span>
-              <span class="text-[13px] text-(--text-2) truncate">{{ $t('aiActions.detail.clientAgent', { name: labels.client(a.client_id) }) }} · {{ labels.person(a.requested_by) }}</span>
-              <span class="text-xs text-(--text-3)">{{ $t('aiActions.summary', { machines: a.machines.length, when: formatRelative(a.created_at, locale) }) }}</span>
+              <span class="text-ui text-(--text-2) truncate">{{ $t('aiActions.detail.clientAgent', { name: labels.client(a.client_id) }) }} · {{ labels.person(a.requested_by) }}</span>
+              <span class="text-small text-(--text-3)">{{ $t('aiActions.summary', { machines: a.machines.length, when: formatRelative(a.created_at, locale) }) }}</span>
             </span>
             <template v-if="a.session_open">
               <span class="rmm-pill bg-(--warn-soft) text-(--warn)" data-test="session-live">{{ $t('aiActions.sessionLive') }}</span>

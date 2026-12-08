@@ -80,12 +80,12 @@ function submit() {
       <label class="flex flex-col gap-1.5 flex-[2_1_260px]">
         <span class="rmm-label">{{ $t('software.name') }}</span>
         <input v-model="name" class="rmm-input" maxlength="300" :placeholder="$t('software.namePlaceholder')" data-test="software-name">
-        <span class="text-xs text-(--text-3)">{{ $t('software.exactHint') }}</span>
+        <span class="text-small text-(--text-3)">{{ $t('software.exactHint') }}</span>
       </label>
       <label class="flex flex-col gap-1.5 flex-[1_1_160px]">
         <span class="rmm-label">{{ $t('software.version') }}</span>
         <input v-model="version" class="rmm-input font-mono" maxlength="100" :placeholder="$t('software.versionPlaceholder')" data-test="software-version">
-        <span class="text-xs text-(--text-3)">{{ $t('software.versionHint') }}</span>
+        <span class="text-small text-(--text-3)">{{ $t('software.versionHint') }}</span>
       </label>
       <button type="submit" class="rmm-btn rmm-btn--primary mb-[22px]" :disabled="!name.trim()" data-test="software-submit"><RmmIcon name="search" :size="18" />{{ $t('software.search') }}</button>
     </form>
@@ -96,14 +96,14 @@ function submit() {
     </div>
     <div v-else-if="state !== 'idle'" class="rmm-card overflow-x-auto">
       <div class="min-w-[640px]">
-        <div class="grid grid-cols-[minmax(200px,1.5fr)_minmax(200px,2fr)_160px] gap-4 px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)">
+        <div class="grid grid-cols-[minmax(200px,1.5fr)_minmax(200px,2fr)_160px] gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)">
           <span>{{ $t('software.columns.device') }}</span><span>{{ $t('software.columns.software') }}</span><span>{{ $t('software.columns.version') }}</span>
         </div>
         <div v-if="state === 'pending' && results.length === 0" class="px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
         <div v-for="r in results" :key="`${r.machine_id}-${r.name}-${r.version}`" class="grid grid-cols-[minmax(200px,1.5fr)_minmax(200px,2fr)_160px] gap-4 items-center px-5 py-3.5 border-b border-(--border)" data-test="software-row">
           <NuxtLink :to="`/devices/${r.machine_id}/software`" class="font-semibold truncate">{{ r.hostname }}</NuxtLink>
           <span class="truncate">{{ r.name }}</span>
-          <span class="font-mono text-[13px] text-(--text-2)">{{ r.version ?? $t('software.noVersion') }}</span>
+          <span class="font-mono text-ui text-(--text-2)">{{ r.version ?? $t('software.noVersion') }}</span>
         </div>
         <div v-if="state === 'success' && results.length === 0" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ $t('software.empty') }}</div>
       </div>

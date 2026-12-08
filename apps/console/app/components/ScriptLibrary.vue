@@ -187,19 +187,19 @@ const cols = 'grid-cols-[minmax(260px,2fr)_120px_140px_auto]'
 <template>
   <div class="flex flex-col gap-4">
     <div class="flex items-center gap-3 flex-wrap">
-      <span class="text-[13px] text-(--text-2)">{{ t('scripts.count', { count: scripts.length }) }}</span>
+      <span class="text-ui text-(--text-2)">{{ t('scripts.count', { count: scripts.length }) }}</span>
       <span class="flex-1" />
       <button v-if="canManage" type="button" class="rmm-btn rmm-btn--primary" data-test="new-script" @click="openNew">
         <RmmIcon name="add" :size="18" />{{ t('scripts.new') }}
       </button>
     </div>
-    <div v-if="notice" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--ok-soft) text-[13px]" role="status">
+    <div v-if="notice" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--ok-soft) text-ui" role="status">
       <RmmIcon name="check-circle" :size="18" class="text-(--ok)" /><span>{{ notice }}</span>
     </div>
 
     <div class="rmm-card overflow-x-auto">
       <div class="min-w-[760px]">
-        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)" :class="cols">
+        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
           <span>{{ t('scripts.columns.name') }}</span><span>{{ t('scripts.columns.shell') }}</span><span>{{ t('scripts.columns.updated') }}</span><span />
         </div>
         <div v-if="failed" class="px-5 py-16 text-center text-(--text-2)">
@@ -211,10 +211,10 @@ const cols = 'grid-cols-[minmax(260px,2fr)_120px_140px_auto]'
         <div v-for="s in scripts" :key="s.id" class="grid gap-4 items-center px-5 py-3.5 border-b border-(--border)" :class="cols" :data-script="s.id">
           <div class="min-w-0 flex flex-col">
             <span class="font-semibold truncate">{{ s.name }}</span>
-            <span class="text-[13px] text-(--text-2) truncate">{{ s.description }}</span>
+            <span class="text-ui text-(--text-2) truncate">{{ s.description }}</span>
           </div>
           <span><span class="rmm-pill bg-(--surface-2) text-(--text)">{{ t(`executions.shell.${s.shell}`) }}</span></span>
-          <span class="text-[13px] text-(--text-2)">{{ dateFmt.format(new Date(s.updated_at)) }}</span>
+          <span class="text-ui text-(--text-2)">{{ dateFmt.format(new Date(s.updated_at)) }}</span>
           <div class="flex gap-1 justify-end">
             <button v-if="canRun" type="button" class="rmm-btn h-8!" data-test="run-script" @click="emit('run', s)">
               <RmmIcon name="play-arrow" :size="18" />{{ t('scripts.run') }}
@@ -259,7 +259,7 @@ const cols = 'grid-cols-[minmax(260px,2fr)_120px_140px_auto]'
           v-model="form.body"
           spellcheck="false"
           :readonly="!canManage"
-          class="h-[220px] px-3 py-2.5 resize-y rounded-(--radius-sm) border border-(--border) bg-(--surface) outline-none font-mono text-[13px] leading-[1.55] focus:border-(--accent) focus:shadow-[0_0_0_3px_var(--accent-soft)]"
+          class="h-[220px] px-3 py-2.5 resize-y rounded-(--radius-sm) border border-(--border) bg-(--surface) outline-none font-mono text-ui leading-[1.55] focus:border-(--accent) focus:shadow-[0_0_0_3px_var(--accent-soft)]"
           data-test="script-body"
         />
       </label>
@@ -270,18 +270,18 @@ const cols = 'grid-cols-[minmax(260px,2fr)_120px_140px_auto]'
             <RmmIcon name="add" :size="16" />{{ t('scripts.parameters.add') }}
           </button>
         </div>
-        <span class="text-xs text-(--text-2)">{{ t('scripts.parameters.help') }}</span>
+        <span class="text-small text-(--text-2)">{{ t('scripts.parameters.help') }}</span>
         <div v-for="(p, i) in form.parameters" :key="i" class="flex flex-col gap-1.5 p-2.5 rounded-(--radius-sm) border border-(--border)" :data-parameter="i">
           <div class="flex gap-2 items-center">
             <input v-model="p.name" class="rmm-input font-mono flex-1 min-w-0" :readonly="!canManage" :placeholder="t('scripts.parameters.name')" :aria-label="t('scripts.parameters.name')" maxlength="64" data-test="parameter-name">
-            <label class="flex items-center gap-1.5 text-[13px] whitespace-nowrap">
+            <label class="flex items-center gap-1.5 text-ui whitespace-nowrap">
               <input v-model="p.secret" type="checkbox" :disabled="!canManage" data-test="parameter-secret" @change="p.secret && (p.default = '')">{{ t('scripts.parameters.secret') }}
             </label>
             <button v-if="canManage" type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :title="t('scripts.parameters.remove')" data-test="remove-parameter" @click="form.parameters.splice(i, 1)">
               <RmmIcon name="delete" :size="16" />
             </button>
           </div>
-          <span v-if="p.name.trim() && rowProblem(i)" class="text-xs text-(--err)" data-test="parameter-problem">{{ rowProblem(i) }}</span>
+          <span v-if="p.name.trim() && rowProblem(i)" class="text-small text-(--err)" data-test="parameter-problem">{{ rowProblem(i) }}</span>
           <div class="flex gap-2">
             <input v-model="p.description" class="rmm-input flex-1 min-w-0" :readonly="!canManage" :placeholder="t('scripts.parameters.description')" :aria-label="t('scripts.parameters.description')" maxlength="500" data-test="parameter-description">
             <input v-model="p.default" class="rmm-input flex-1 min-w-0" :readonly="!canManage || p.secret" :disabled="p.secret" :placeholder="p.secret ? t('scripts.parameters.noSecretDefault') : t('scripts.parameters.default')" :aria-label="t('scripts.parameters.default')" data-test="parameter-default">

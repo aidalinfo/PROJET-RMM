@@ -120,7 +120,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 max-w-[860px]">
+  <div class="flex flex-col gap-6 max-w-form">
     <BackButton to="/agent-updates" />
     <div class="flex items-start gap-3.5">
       <span class="size-10 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent)"><RmmIcon name="update" :size="22" /></span>
@@ -138,9 +138,9 @@ async function submit() {
           <option value="" disabled>{{ $t('agentUpdates.form.chooseVersion') }}</option>
           <option v-for="v in versions" :key="v" :value="v">{{ v }}</option>
         </select>
-        <span v-if="!versions.length" class="text-xs text-(--warn)" data-test="no-release">{{ $t('agentUpdates.form.noRelease') }}</span>
-        <span v-else-if="coverage.length" class="text-xs text-(--text-2)" data-test="coverage">{{ $t('agentUpdates.form.coverage', { systems: coverage.join(', ') }) }}</span>
-        <span v-if="showProblems && problems.includes('version')" class="text-xs text-(--err)">{{ $t('agentUpdates.form.problems.version') }}</span>
+        <span v-if="!versions.length" class="text-small text-(--warn)" data-test="no-release">{{ $t('agentUpdates.form.noRelease') }}</span>
+        <span v-else-if="coverage.length" class="text-small text-(--text-2)" data-test="coverage">{{ $t('agentUpdates.form.coverage', { systems: coverage.join(', ') }) }}</span>
+        <span v-if="showProblems && problems.includes('version')" class="text-small text-(--err)">{{ $t('agentUpdates.form.problems.version') }}</span>
       </label>
 
       <div class="flex flex-col gap-2">
@@ -151,41 +151,41 @@ async function submit() {
           <option value="" disabled>{{ $t('deployments.form.chooseGroup') }}</option>
           <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
         </select>
-        <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.form.targetHelp') }}</span>
-        <span v-if="showProblems && problems.includes('target')" class="text-xs text-(--err)">{{ $t('deployments.form.problems.target') }}</span>
+        <span class="text-small text-(--text-2)">{{ $t('agentUpdates.form.targetHelp') }}</span>
+        <span v-if="showProblems && problems.includes('target')" class="text-small text-(--err)">{{ $t('deployments.form.problems.target') }}</span>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <label class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('agentUpdates.form.batchSize') }}</span>
           <input v-model.number="batchSize" type="number" min="1" max="1000" class="rmm-input font-mono" data-test="batch-size">
-          <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.form.batchSizeHelp') }}</span>
-          <span v-if="showProblems && problems.includes('batch')" class="text-xs text-(--err)">{{ $t('agentUpdates.form.problems.batch') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('agentUpdates.form.batchSizeHelp') }}</span>
+          <span v-if="showProblems && problems.includes('batch')" class="text-small text-(--err)">{{ $t('agentUpdates.form.problems.batch') }}</span>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('agentUpdates.form.threshold') }}</span>
           <input v-model.number="threshold" type="number" min="0" max="100" class="rmm-input font-mono" data-test="threshold">
-          <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.form.thresholdHelp') }}</span>
-          <span v-if="showProblems && problems.includes('threshold')" class="text-xs text-(--err)">{{ $t('agentUpdates.form.problems.threshold') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('agentUpdates.form.thresholdHelp') }}</span>
+          <span v-if="showProblems && problems.includes('threshold')" class="text-small text-(--err)">{{ $t('agentUpdates.form.problems.threshold') }}</span>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('agentUpdates.form.rollbackAfter') }}</span>
           <input v-model.number="rollbackAfter" type="number" min="30" max="3600" class="rmm-input font-mono" data-test="rollback-after">
-          <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.form.rollbackAfterHelp') }}</span>
-          <span v-if="showProblems && problems.includes('rollback')" class="text-xs text-(--err)">{{ $t('agentUpdates.form.problems.rollback') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('agentUpdates.form.rollbackAfterHelp') }}</span>
+          <span v-if="showProblems && problems.includes('rollback')" class="text-small text-(--err)">{{ $t('agentUpdates.form.problems.rollback') }}</span>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="rmm-label">{{ $t('agentUpdates.form.deadline') }}</span>
           <input v-model.number="deadlineHours" type="number" min="1" max="2160" class="rmm-input font-mono" data-test="deadline-hours">
-          <span class="text-xs text-(--text-2)">{{ $t('agentUpdates.form.deadlineHelp') }}</span>
-          <span v-if="showProblems && problems.includes('deadline')" class="text-xs text-(--err)">{{ $t('agentUpdates.form.problems.deadline') }}</span>
+          <span class="text-small text-(--text-2)">{{ $t('agentUpdates.form.deadlineHelp') }}</span>
+          <span v-if="showProblems && problems.includes('deadline')" class="text-small text-(--err)">{{ $t('agentUpdates.form.problems.deadline') }}</span>
         </label>
       </div>
 
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('agentUpdates.form.name') }}</span>
         <input v-model="name" class="rmm-input" autocomplete="off" data-test="name" @input="nameEdited = true">
-        <span v-if="showProblems && problems.includes('name')" class="text-xs text-(--err)">{{ $t('agentUpdates.form.problems.name') }}</span>
+        <span v-if="showProblems && problems.includes('name')" class="text-small text-(--err)">{{ $t('agentUpdates.form.problems.name') }}</span>
       </label>
 
       <FormError :message="errorText" />

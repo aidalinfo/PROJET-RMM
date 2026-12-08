@@ -100,7 +100,7 @@ async function change(key: Feature, value: boolean) {
           @update:model-value="(value: boolean) => change(feature.key, value)"
         />
       </SettingsRow>
-      <div class="flex flex-col gap-2 pb-4 text-[13px] text-(--text-2)">
+      <div class="flex flex-col gap-2 pb-4 text-ui text-(--text-2)">
         <p class="m-0" data-test="features-details">{{ $t('features.details') }}</p>
         <p v-if="!canManage" class="m-0" data-test="features-readonly">{{ $t('features.readOnly') }}</p>
       </div>

@@ -53,7 +53,7 @@ async function submit() {
 
 <template>
   <AuthHeading :title="$t('auth.login.title')" :subtitle="$t('auth.login.subtitle')" />
-  <div v-if="oauthExpired" role="alert" class="flex flex-col gap-1.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-[13px]" data-test="oauth-expired">
+  <div v-if="oauthExpired" role="alert" class="flex flex-col gap-1.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="oauth-expired">
     <span>{{ $t('mcp.login.expired') }}</span>
     <a href="/login" class="self-start" data-test="oauth-expired-login">{{ $t('mcp.login.withoutRequest') }}</a>
   </div>

@@ -267,7 +267,7 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
           @click="update({ status: o.value as DeviceFilters['status'] })"
         >
           <span class="size-[7px] rounded-full" :class="o.dot" />{{ $t(`devices.filters.${o.value}`) }}
-          <span v-if="o.count !== null" class="font-mono text-xs text-(--text-3)">{{ o.count }}</span>
+          <span v-if="o.count !== null" class="font-mono text-small text-(--text-3)">{{ o.count }}</span>
         </button>
       </div>
       <button
@@ -279,12 +279,12 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
         @click="update({ help: !filters.help })"
       >
         <RmmIcon name="help" :size="18" />{{ $t('devices.help.filter') }}
-        <span v-if="helpCount !== null" class="font-mono text-xs" :class="helpCount > 0 ? 'text-(--accent)' : 'text-(--text-3)'" data-test="help-count">{{ helpCount }}</span>
+        <span v-if="helpCount !== null" class="font-mono text-small" :class="helpCount > 0 ? 'text-(--accent)' : 'text-(--text-3)'" data-test="help-count">{{ helpCount }}</span>
       </button>
       <div class="flex-1" />
       <label class="flex items-center gap-2 w-[240px] h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
         <RmmIcon name="filter-list" :size="18" />
-        <input v-model="search" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-[13px]" :placeholder="$t('devices.filters.search')" :aria-label="$t('devices.filters.search')" data-test="search">
+        <input v-model="search" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui" :placeholder="$t('devices.filters.search')" :aria-label="$t('devices.filters.search')" data-test="search">
       </label>
       <select class="rmm-input w-auto! h-[38px]! cursor-pointer" :value="filters.os" :aria-label="$t('devices.filters.os')" data-test="filter-os" @change="update({ os: ($event.target as HTMLSelectElement).value as DeviceFilters['os'] })">
         <option value="">{{ $t('devices.filters.allOs') }}</option>
@@ -296,10 +296,10 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
       </select>
       <label class="flex items-center gap-2 w-[150px] h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
         <RmmIcon name="deployed-code" :size="18" />
-        <input v-model="versionInput" list="rmm-agent-versions" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-[13px] font-mono" :placeholder="$t('devices.filters.version')" :aria-label="$t('devices.filters.version')" data-test="filter-version">
+        <input v-model="versionInput" list="rmm-agent-versions" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui font-mono" :placeholder="$t('devices.filters.version')" :aria-label="$t('devices.filters.version')" data-test="filter-version">
         <datalist id="rmm-agent-versions"><option v-for="v in seenVersions" :key="v" :value="v" /></datalist>
       </label>
-      <label class="flex items-center gap-2 text-[13px] text-(--text-2) cursor-pointer">
+      <label class="flex items-center gap-2 text-ui text-(--text-2) cursor-pointer">
         <input type="checkbox" class="accent-(--accent)" :checked="filters.disabled" data-test="filter-disabled" @change="update({ disabled: ($event.target as HTMLInputElement).checked })">
         {{ $t('devices.filters.includeDisabled') }}
       </label>
@@ -335,7 +335,7 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
     <template v-else-if="filters.view === 'list'">
       <div class="rmm-card overflow-x-auto">
         <div class="min-w-[1040px]">
-          <div class="grid items-center gap-4 px-5 py-3 border-b border-(--border) text-xs font-medium text-(--text-2)" :class="columns">
+          <div class="grid items-center gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="columns">
             <RmmCheckbox :checked="allOnPage" :indeterminate="someOnPage" :label="$t('devices.selection.page')" data-test="select-page" @toggle="toggleAll" />
             <span>{{ $t('devices.columns.device') }}</span><span>{{ $t('devices.columns.group') }}</span><span>{{ $t('devices.columns.os') }}</span><span>{{ $t('devices.columns.agent') }}</span><span>{{ $t('devices.columns.lastSeen') }}</span><span>{{ $t('devices.columns.status') }}</span>
           </div>
@@ -361,12 +361,12 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
                   <NuxtLink :to="`/devices/${m.id}`" class="block font-semibold truncate text-(--text) no-underline hover:underline" @click.stop>{{ m.hostname }}</NuxtLink>
                   <HelpRequestBadge v-if="m.help_request" :requested-at="m.help_request.requested_at" />
                 </div>
-                <div class="text-[13px] text-(--text-2) truncate">{{ m.domain || $t('devices.noDomain') }}</div>
+                <div class="text-ui text-(--text-2) truncate">{{ m.domain || $t('devices.noDomain') }}</div>
               </div>
             </div>
             <span class="text-(--text-2) truncate">{{ groupName(m.group_id) }}</span>
             <span class="truncate">{{ osLabel(m) }}</span>
-            <span class="font-mono text-[13px] text-(--text-2) truncate">{{ m.agent_version }}</span>
+            <span class="font-mono text-ui text-(--text-2) truncate">{{ m.agent_version }}</span>
             <span class="text-(--text-2) whitespace-nowrap" :title="formatDateTime(m.last_seen_at, locale)">{{ lastSeen(m) }}</span>
             <span><DeviceStatusPill :status="m.status" :disabled="!!m.disabled_at" /></span>
           </div>
@@ -390,19 +390,19 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
             <DeviceIcon :os="m.os_family" :online="m.status === 'online'" :disabled="!!m.disabled_at" size="md" />
             <RmmCheckbox :checked="selected.has(m.id)" :label="$t('devices.selection.one', { name: m.hostname })" @toggle="toggle(m.id)" />
           </div>
-          <div class="min-w-0"><NuxtLink :to="`/devices/${m.id}`" class="block font-semibold truncate text-(--text) no-underline hover:underline" @click.stop>{{ m.hostname }}</NuxtLink><div class="text-[13px] text-(--text-2) truncate">{{ groupName(m.group_id) }}</div></div>
-          <div class="flex flex-col gap-1 text-[13px] text-(--text-2)"><span class="truncate">{{ osLabel(m) }}</span><span class="font-mono">{{ m.agent_version }}</span></div>
+          <div class="min-w-0"><NuxtLink :to="`/devices/${m.id}`" class="block font-semibold truncate text-(--text) no-underline hover:underline" @click.stop>{{ m.hostname }}</NuxtLink><div class="text-ui text-(--text-2) truncate">{{ groupName(m.group_id) }}</div></div>
+          <div class="flex flex-col gap-1 text-ui text-(--text-2)"><span class="truncate">{{ osLabel(m) }}</span><span class="font-mono">{{ m.agent_version }}</span></div>
           <span class="self-start flex items-center gap-2 flex-wrap"><DeviceStatusPill :status="m.status" :disabled="!!m.disabled_at" /><HelpRequestBadge v-if="m.help_request" :requested-at="m.help_request.requested_at" /></span>
         </div>
       </div>
       <div v-if="loadState === 'success' && machines.length === 0" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ emptyText }}</div>
     </template>
 
-    <div class="flex items-center justify-between gap-4 text-(--text-2) text-[13px]">
+    <div class="flex items-center justify-between gap-4 text-(--text-2) text-ui">
       <span data-test="page-label">{{ pageLabel }}</span>
       <div class="flex items-center gap-2">
         <button type="button" class="size-[34px] grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed" :disabled="filters.page <= 1" :title="$t('devices.pagination.previous')" @click="update({ page: filters.page - 1 }, false)"><RmmIcon name="chevron-left" :size="18" /></button>
-        <span class="font-mono text-xs min-w-14 text-center">{{ filters.page }} / {{ pageCount }}</span>
+        <span class="font-mono text-small min-w-14 text-center">{{ filters.page }} / {{ pageCount }}</span>
         <button type="button" class="size-[34px] grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed" :disabled="filters.page >= pageCount" :title="$t('devices.pagination.next')" data-test="next-page" @click="update({ page: filters.page + 1 }, false)"><RmmIcon name="chevron-right" :size="18" /></button>
       </div>
     </div>
