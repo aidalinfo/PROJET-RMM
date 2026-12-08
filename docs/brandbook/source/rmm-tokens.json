@@ -27,7 +27,7 @@
     },
     "text-3": {
       "light": "#7d8086",
-      "dark": "#777a80"
+      "dark": "#86898f"
     },
     "accent": {
       "light": "#156cdd",
@@ -109,12 +109,12 @@
     "content-max": "1360px",
     "button": "38px (44px connexion)",
     "input": "40px (44px connexion)",
-    "pill-height": "24px"
+    "pill-height": "24px",
+    "icon-button": "38px (44px sous 960 px, zone tactile)"
   },
   "proposition": {
     "color.text-3": {
-      "light": "#686c72 · oklch(0.53 0.01 260)",
-      "dark": "#83868c · oklch(0.62 0.01 260)"
+      "light": "#686c72 · oklch(0.53 0.01 260)"
     },
     "color.accent-strong": {
       "light": "#005ccc · oklch(0.5 0.19 258)"
@@ -140,6 +140,19 @@
     },
     "symbol_and_name": {
       "status": "à choisir",
+      "date": "2026-12-08"
+    },
+    "text-3-dark": {
+      "value": "#86898f · oklch(0.63 0.01 260)",
+      "was": "#777a80 · oklch(0.58 0.01 260) ; proposé #83868c · oklch(0.62 0.01 260)",
+      "note": "4,7:1 sur --surface-2 (#83868c : 4,53:1, marge trop juste selon le navigateur)",
+      "version": "0.3.1",
+      "date": "2026-12-08"
+    },
+    "icon-button": {
+      "value": "38px au bureau, 44px sous 960 px",
+      "class": ".rmm-icon-btn",
+      "version": "0.3.1",
       "date": "2026-12-08"
     }
   }
