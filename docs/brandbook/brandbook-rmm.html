@@ -858,7 +858,7 @@ table.t td:first-child{font-weight:600}
   </section>
   <section class="s" id="typographie-supports">
     <h2 class="st">Hors de la console</h2>
-    <p class="d">Les courriels utilisent la pile système (<code>-apple-system, Segoe UI, Roboto…</code>) : c'est voulu, une police web est peu fiable dans les messageries <span class="src">existant</span>. Documents et présentations : Geist, titres en 600, texte en 400 <span class="prop">proposition</span>.</p>
+    <p class="d">Les courriels sont en police système : <code>Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif</code>. Inter seulement si elle est installée sur le poste, jamais chargée depuis le réseau : un courriel ne signale pas son ouverture à un tiers (pas de Google Fonts). Outlook bureau reçoit Arial par un bloc <code>&lt;!--[if mso]&gt;</code> <span class="src dec">décidé</span>. Documents et présentations : Geist, titres en 600, texte en 400 <span class="prop">proposition</span>.</p>
   </section>
 </article>
 
@@ -1434,6 +1434,7 @@ table.t td:first-child{font-weight:600}
     </div></div>
     <ul class="list" style="margin-top:1rem">
       <li>Surtitre, titre, une phrase, un bouton, la durée de validité, le lien en clair si le bouton ne marche pas <span class="src">existant</span>.</li>
+      <li>Police système, Inter seulement si elle est installée sur le poste : aucune police ni aucune ressource chargée à l'ouverture hors de la console (pas de Google Fonts), Arial forcé sous Outlook bureau. Mêmes tailles et graisses <span class="src dec">décidé</span>.</li>
       <li>Le bleu des courriels est <b>#2F5BD8</b>, pas #156CDD : à aligner <span class="prop">proposition</span>.</li>
       <li>Pied en #8A8F9C : 3,2:1 sur blanc, à foncer en #5C6170 (6,2:1) <span class="prop">proposition</span>.</li>
       <li>« console RMM » dans le pied : à lire depuis le nom du produit, pas en dur <span class="prop">proposition</span>.</li>
