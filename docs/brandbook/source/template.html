@@ -381,7 +381,7 @@ h2.st{font-size:clamp(1.8rem,3.2vw,2.6rem)}
   --ok-c:#1d7d3e;--ok-soft:#dcf7e1;--warn-c:#975800;--warn-soft:#ffecc9;--err-c:#c2272d;--err-soft:#ffe7e4;
   --ink:var(--text);--ink-2:var(--text);--muted:var(--text-2);--line:var(--border);--line-2:var(--border-2);--soft:var(--surface-2);--paper:var(--surface);
   --nav:248px;--top:64px;color-scheme:light}
-:root[data-theme=dark]{--bg:#0c0e12;--surface:#14161a;--surface-2:#1c1f24;--border:#272a2f;--border-2:#33373d;--text:#eceff2;--text-2:#a4a8ae;--text-3:#83868c;
+:root[data-theme=dark]{--bg:#0c0e12;--surface:#14161a;--surface-2:#1c1f24;--border:#272a2f;--border-2:#33373d;--text:#eceff2;--text-2:#a4a8ae;--text-3:#86898f;
   --accent:#609efa;--accent-strong:#609efa;--accent-soft:#1a2e4c;--ok-c:#61cb7c;--ok-soft:#14361d;--warn-c:#f3b94c;--warn-soft:#432f07;--err-c:#fd736d;--err-soft:#512320;color-scheme:dark}
 html{scroll-padding-top:5rem}
 body{background:var(--bg);color:var(--text);font-size:16px;line-height:1.6}
@@ -503,7 +503,7 @@ table.t td:first-child{font-weight:600}
 }
 /* Un cadre qui montre un aperçu de la console n'est pas une planche : il suit le thème */
 :root[data-theme=dark] .frame:has(.rx){--ink:#eceff2;--muted:#a4a8ae;--line:#272a2f;--line-2:#33373d;--soft:#1c1f24;--paper:#14161a;
-  --bg:#0c0e12;--surface:#14161a;--surface-2:#1c1f24;--border:#272a2f;--text:#eceff2;--text-2:#a4a8ae;--text-3:#83868c;background:var(--surface);border-color:var(--border);color:var(--text)}
+  --bg:#0c0e12;--surface:#14161a;--surface-2:#1c1f24;--border:#272a2f;--text:#eceff2;--text-2:#a4a8ae;--text-3:#86898f;background:var(--surface);border-color:var(--border);color:var(--text)}
 :root[data-theme=dark] .frame.soft:has(.rx){background:var(--bg)}
 
 </style>
@@ -945,6 +945,7 @@ table.t td:first-child{font-weight:600}
       <tr><td>Marges du contenu</td><td>32 px / 40 px</td><td><code>pt-8 px-10</code> : <b>28 / 35 px</b></td></tr>
       <tr><td>Carré du logo</td><td>32 px</td><td><code>size-8</code> : <b>28 px</b></td></tr>
       <tr><td>Bouton</td><td>38 px (44 connexion)</td><td><code>.rmm-btn</code> 38 px, <code>--lg</code> 44 px <span class="src">existant</span></td></tr>
+      <tr><td>Bouton-icône</td><td>38 px</td><td><code>.rmm-icon-btn</code> 38 px au bureau, 44 px de zone tactile sous 960 px <span class="src dec">décidé</span></td></tr>
       <tr><td>Champ</td><td>40 px (44 connexion)</td><td><code>.rmm-input</code> 40 px, <code>--lg</code> 44 px <span class="src">existant</span></td></tr>
       <tr><td>Ligne de tableau</td><td>14 px × 20 px</td><td>selon l'écran</td></tr>
     </tbody></table>
@@ -970,7 +971,7 @@ table.t td:first-child{font-weight:600}
   </section>
   <section class="s" id="jetons-sombre">
     <h2 class="st">Mode sombre et densité</h2>
-    <p class="d">Thème sombre complet, réglé par la personne (bouton de l'en-tête, Préférences) <span class="src">existant</span>. La barre latérale reste sombre dans les deux thèmes. En sombre, <code>--text-3</code> est à 4,2:1 sur <code>--surface</code> : à foncer comme en clair <span class="prop">proposition</span>.</p>
+    <p class="d">Thème sombre complet, réglé par la personne (bouton de l'en-tête, Préférences) <span class="src">existant</span>. La barre latérale reste sombre dans les deux thèmes. En sombre, <code>--text-3</code> passe à #86898F : 4,7:1 sur <code>--surface-2</code>, 5,2:1 sur <code>--surface</code> <span class="src dec">décidé</span>. C'est un cran au-dessus de la proposition #83868C, qui n'avait que 4,53:1 sur <code>--surface-2</code> : une marge trop juste, la conversion oklch vers sRGB variant d'un navigateur à l'autre.</p>
     <p class="d">Ce brandbook suit les mêmes jetons : le bouton « Thème sombre » de l'en-tête bascule la page entière, aperçus de la console compris ; seules les planches d'exemple restent claires <span class="src dec">décidé</span>. La paire ci-dessous, elle, montre toujours les deux thèmes.</p>
     <div class="g2">
       <div class="rx lt" style="padding:18px;border-radius:12px;border:1px solid var(--border);background:var(--bg)"><p class="h2">Agent</p><p style="margin:8px 0 0;display:flex;justify-content:space-between"><span style="color:var(--text-2)">Version</span><span class="mono">1.2.3</span></p></div>
@@ -1274,7 +1275,7 @@ table.t td:first-child{font-weight:600}
     <table class="t"><thead><tr><th>Règle</th><th>Seuil</th><th>État dans la console</th></tr></thead><tbody>
       <tr><td>Contraste du texte</td><td>4,5:1 (3:1 au-delà de 18 px)</td><td><code>--text-3</code> à 3,7:1 sur le fond clair, 172 usages dans 62 fichiers</td></tr>
       <tr><td>Taille du texte</td><td>11 px au moins</td><td><code>text-xs</code> rend 10,5 px (262 usages), un <code>text-[10px]</code></td></tr>
-      <tr><td>Cible cliquable</td><td>24 px au moins, 44 px recommandés</td><td>Boutons 38 px, icônes d'en-tête 38 px, déconnexion 28 px</td></tr>
+      <tr><td>Cible cliquable</td><td>24 px au moins, 44 px recommandés</td><td>Boutons 38 px ; boutons-icônes (en-tête, déconnexion, fermeture) 38 px au bureau, 44 px sous 960 px <span class="src dec">décidé</span></td></tr>
       <tr><td>Focus visible</td><td>Anneau sur tout élément actif</td><td>Champs : anneau de 3 px <span class="src">existant</span> ; boutons : à vérifier à l'écran</td></tr>
       <tr><td>Nom accessible</td><td>Tout bouton icône</td><td><code>title</code> présent sur thème, langue, déconnexion <span class="src">existant</span></td></tr>
       <tr><td>Langue</td><td>FR et EN complets</td><td>2 356 clés dans chaque langue <span class="src">existant</span></td></tr>
@@ -1411,7 +1412,7 @@ table.t td:first-child{font-weight:600}
     <h2 class="st">Jetons en code</h2>
     <pre class="code" id="tokensPre"></pre>
   </section>
-  <p class="footer">Brandbook RMM (nom de code) · version 0.3 du 8 décembre 2026 · Sources : dépôt PROJET-RMM, commit 23860b3 (docs/CDC.md, docs/console/maquette.md, docs/identite, apps/console) et maquette « myIT Prototype ». Les éléments marqués « proposition » attendent validation.</p>
+  <p class="footer">Brandbook RMM (nom de code) · version 0.3.1 du 8 décembre 2026 · Sources : dépôt PROJET-RMM, commit 23860b3 (docs/CDC.md, docs/console/maquette.md, docs/identite, apps/console) et maquette « myIT Prototype ». Les éléments marqués « proposition » attendent validation.</p>
 </article>
 
     <div class="next" id="nextNav"></div>
@@ -1419,7 +1420,7 @@ table.t td:first-child{font-weight:600}
 </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<span class="madeby">Brandbook RMM · v0.3</span>
+<span class="madeby">Brandbook RMM · v0.3.1</span>
 
 <script type="application/json" id="assets">%%ASSETS_JSON%%</script>
 <script>
@@ -1533,7 +1534,7 @@ const PAL={
 Object.entries(PAL).forEach(([id,list])=>{const el=document.getElementById(id);if(el)el.innerHTML=list.map(sw).join('')});
 const COMBOS=[['#FFFFFF','#156CDD','Blanc sur bleu'],['#171B20','#F5F7F9','Texte sur fond'],['#575B62','#F5F7F9','Texte 2 sur fond'],['#7D8086','#F5F7F9','Texte 3 sur fond'],['#7D8086','#EFF1F4','Texte 3 sur surface 2'],['#686C72','#EFF1F4','Texte 3 proposé'],['#156CDD','#FFFFFF','Bleu sur blanc'],['#156CDD','#E2F0FF','Bleu sur bleu doux'],['#005CCC','#E2F0FF','Bleu fort proposé'],['#9A9FA6','#13161C','Latéral 2 sur graphite'],['#1D7D3E','#DCF7E1','Succès sur fond'],['#C2272D','#FFE7E4','Erreur sur fond']];
 (document.querySelector('#combos')||{}).innerHTML=COMBOS.map(([f,b,l])=>{const r=ratio(f,b),a=aa(r);return `<div class="combo"><div class="c" style="background:${b};color:${f}"><b>Aa</b><span style="font-size:.85rem">${l}</span></div><div class="m"><span class="mono">${fr(r)}:1</span><span class="badge-aa ${a[1]}">${a[0]}</span></div></div>`}).join('');
-const ROLES=[['--text','#171B20','#ECEFF2','Titres, valeurs'],['--text-2','#575B62','#A4A8AE','Sous-titres, clés, aide'],['--text-3','#7D8086','#777A80','Indications, placeholders'],['--accent','#156CDD','#609EFA','Liens, élément actif'],['--ok','#1D7D3E','#61CB7C','En ligne, réussi'],['--warn','#975800','#F3B94C','Attention'],['--err','#C2272D','#FD736D','Erreur']];
+const ROLES=[['--text','#171B20','#ECEFF2','Titres, valeurs'],['--text-2','#575B62','#A4A8AE','Sous-titres, clés, aide'],['--text-3','#7D8086','#86898F','Indications, placeholders'],['--accent','#156CDD','#609EFA','Liens, élément actif'],['--ok','#1D7D3E','#61CB7C','En ligne, réussi'],['--warn','#975800','#F3B94C','Attention'],['--err','#C2272D','#FD736D','Erreur']];
 (document.querySelector('#textRoles tbody')||{}).innerHTML=ROLES.map(([k,h,d,u])=>{const r=ratio(h,'#F5F7F9'),q=ratio(d,'#0C0E12'),a=aa(Math.min(r,q));return `<tr><td><code>${k}</code></td><td><span style="display:inline-block;width:.8rem;height:.8rem;background:${h};vertical-align:-.1em;margin-right:.35rem"></span>${h}</td><td><span style="display:inline-block;width:.8rem;height:.8rem;background:${d};vertical-align:-.1em;margin-right:.35rem;outline:1px solid #ccc"></span>${d}</td><td><span class="badge-aa ${a[1]}">${fr(r)} · ${fr(q)}</span></td><td style="font-weight:400">${u}</td></tr>`}).join('');
 
 /* ---------- Gabarits ---------- */
