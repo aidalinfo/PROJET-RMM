@@ -10,7 +10,8 @@
 //! 5. liste d'IP de l'organisation (S14, 403 `ip_not_allowed`, refus audité), puis interrupteurs des
 //!    fonctionnalités de l'organisation, posés sur la portée (ADR 0026) ; enfin, pendant une
 //!    session de dépannage visuel d'un agent IA pour la personne, toute requête autre qu'une
-//!    lecture est refusée (409 `ai_session_open`, issue #49), sauf arrêter, refuser, annuler ;
+//!    lecture est refusée (409 `ai_session_open`, issue #49, refus audité
+//!    `auth.ai_session.denied`), sauf arrêter, refuser, annuler ;
 //! 6. capacité exigée par la route ([`Need`], 403 `forbidden`, ou 403 `feature_disabled` si le rôle
 //!    la donne mais que l'organisation a coupé la fonctionnalité ; refus audité) — **avant** la
 //!    lecture du corps, pour qu'un rôle refusé reçoive 403 quel que soit ce qu'il envoie ;
@@ -50,6 +51,32 @@ pub struct Ctx {
     /// Expiration du jeton présenté, secondes Unix (`exp`) : échéance de l'autorisation d'une
     /// jambe spectateur du relais (#99). Absente pour un appel du serveur MCP.
     pub token_expires_at: Option<i64>,
+    /// Route HTTP de la requête, posée par l'extracteur [`Need`] : méthode et gabarit de chemin,
+    /// repris par l'audit d'un refus (`auth.ai_session.denied`, issue #49). Absente pour un appel
+    /// du serveur MCP, que `mcp.tool_call` inscrit déjà au journal.
+    pub route: Option<RequestRoute>,
+}
+
+/// Méthode et gabarit de chemin d'une requête HTTP, tels que les a reconnus le routeur
+/// (`/api/v1/scripts/{id}` en production) : jamais l'URI reçue, dont le texte vient du client.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RequestRoute {
+    pub method: String,
+    pub path: String,
+}
+
+impl RequestRoute {
+    /// Route de la requête. Hors d'une route reconnue (impossible derrière le routeur), le chemin
+    /// est vide plutôt que l'URI reçue.
+    pub(crate) fn of(parts: &Parts) -> Self {
+        Self {
+            method: parts.method.as_str().to_owned(),
+            path: parts
+                .extensions
+                .get::<axum::extract::MatchedPath>()
+                .map_or_else(String::new, |matched| matched.as_str().to_owned()),
+        }
+    }
 }
 
 impl Ctx {
@@ -261,11 +288,12 @@ impl<R: Requirement> FromRequestParts<ApiState> for Need<R> {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &ApiState) -> Result<Self, ApiError> {
-        let ctx = authenticate(parts, state).await?;
+        let mut ctx = authenticate(parts, state).await?;
+        ctx.route = Some(RequestRoute::of(parts));
         // Issue #49 : pendant une session de dépannage visuel d'un agent IA pour la personne, sa
         // console ne fait que lire (sauf arrêter, refuser, annuler). Avant la capacité : la
-        // réponse ne dépend pas du rôle.
-        crate::ai_desktop::refuse_console_write(parts, state, &ctx)?;
+        // réponse ne dépend pas du rôle, et le refus est audité seul (jamais `authz.denied` en plus).
+        crate::ai_desktop::refuse_console_write(parts, state, &ctx).await?;
         Self::checked(ctx, state).await
     }
 }
@@ -386,6 +414,7 @@ pub(crate) async fn authenticate_token(
         client_ip: ip,
         auth_time: claims.auth_time,
         token_expires_at: Some(claims.expires_at),
+        route: None,
     })
 }
 

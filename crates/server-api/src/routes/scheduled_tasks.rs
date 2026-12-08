@@ -57,7 +57,7 @@ pub(crate) async fn create_scheduled_task(
 ) -> Result<(StatusCode, Json<ScheduledTaskDto>), ApiError> {
     // Issue #49 : pas de tâche planifiée créée depuis la console pendant qu'un agent IA tient un
     // poste pour la personne.
-    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None)?;
+    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None).await?;
     let task = body.into_task()?;
     let created = state
         .db()
@@ -108,7 +108,7 @@ pub(crate) async fn update_scheduled_task(
 ) -> Result<Json<ScheduledTaskDto>, ApiError> {
     // Issue #49 : pas de tâche planifiée créée depuis la console pendant qu'un agent IA tient un
     // poste pour la personne.
-    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None)?;
+    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None).await?;
     let task = body.into_task()?;
     let update = ScheduledTaskUpdate {
         name: Some(task.name),

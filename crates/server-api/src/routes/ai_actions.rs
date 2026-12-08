@@ -263,7 +263,7 @@ pub(crate) async fn approve_ai_action(
     let current = state.db().get_ai_action_request(&ctx.scope, id).await?;
     // Issue #49 : pas de validation pendant qu'un agent IA tient un poste pour la personne. Après la
     // lecture : une demande d'une autre organisation reste introuvable (C3).
-    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None)?;
+    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None).await?;
     if current.kind == AiActionKind::DesktopSession {
         return approve_desktop(&state, &ctx, &current).await;
     }

@@ -25,7 +25,7 @@ use rmm_protocol::ids::SessionId;
 use rmm_protocol::relay::{ChannelKind, ChannelParams, DesktopParams};
 use rmm_server_core::repo::ai_actions::AiActionRequest;
 use rmm_server_core::repo::machines::Machine;
-use rmm_server_core::{AuditEvent, MachineId, OrgId, OrgScope};
+use rmm_server_core::{AuditEvent, MachineId, OrgId, OrgScope, Outcome};
 use rmm_server_relay::ai_viewer::input::{Basis, InputCounter};
 use rmm_server_relay::authority::CancellationToken;
 use rmm_server_relay::{AiViewer, Opened};
@@ -67,11 +67,12 @@ impl OpenRefusal {
 /// console de cette personne n'agit pas sur le parc. Le serveur ne sait pas reconnaître le poste
 /// d'où la console est utilisée : si c'est celui que pilote l'agent, il pourrait valider ses propres
 /// demandes ou lancer une exécution depuis l'écran. Refus `409 ai_session_open`, dans toutes les
-/// organisations de la personne ; elle arrête la session puis agit.
+/// organisations de la personne ; elle arrête la session puis agit. Chaque refus est audité
+/// ([`audit_refusal`]).
 ///
 /// `watched` : la machine d'une prise en main demandée. Celle d'une session de l'agent reste
 /// permise (la personne y regarde ce que fait l'agent ; l'agent tient déjà ce poste).
-pub(crate) fn refuse_while_ai_session(
+pub(crate) async fn refuse_while_ai_session(
     state: &ApiState,
     ctx: &Ctx,
     watched: Option<MachineId>,
@@ -92,6 +93,7 @@ pub(crate) fn refuse_while_ai_session(
     {
         return Ok(());
     }
+    audit_refusal(state, ctx, None).await;
     Err(ai_session_open())
 }
 
@@ -103,6 +105,37 @@ fn ai_session_open() -> ApiError {
          d'agir depuis la console (l'agent tient le clavier et la souris d'un poste, peut-être \
          celui-ci)",
     )
+}
+
+/// Action d'audit d'une requête de la console refusée pendant une session d'agent IA de la
+/// personne : la même que celle de la console Nuxt pour ses routes Better Auth ; `details.path`
+/// dit d'où vient le refus (`/api/v1/…` ici).
+const AI_SESSION_REFUSAL_ACTION: &str = "auth.ai_session.denied";
+
+/// Inscrit un refus `409 ai_session_open` (issue #49) au journal de l'organisation **de la
+/// requête** (C5) : acteur, adresse source, résultat `denied`, méthode et gabarit de chemin. Rien
+/// de la session de l'agent (organisation, machine) : elle peut être dans une autre organisation.
+///
+/// Une entrée par refus, sans la borne des refus d'autorisation (#31) : décision du commanditaire.
+/// Aucun autre audit ne suit le refus (il précède l'exigence de capacité et l'action). Sans route
+/// HTTP (appel du serveur MCP), rien : `mcp.tool_call` inscrit déjà le statut de l'appel. Un échec
+/// d'écriture est journalisé, et la requête reste refusée.
+async fn audit_refusal(state: &ApiState, ctx: &Ctx, session: Option<SessionId>) {
+    let Some(route) = &ctx.route else {
+        return;
+    };
+    let mut event = AuditEvent::new(AI_SESSION_REFUSAL_ACTION)
+        .outcome(Outcome::Denied)
+        .details(json!({ "method": route.method, "path": route.path }));
+    if let Some(session) = session {
+        event = event.target("relay_session", session);
+    }
+    if let Err(error) = state.db().record_audit(&ctx.scope, event).await {
+        tracing::error!(
+            ?error,
+            "refus ai_session_open non inscrit au journal d'audit"
+        );
+    }
 }
 
 /// Issue #49 (contre-revue `081226`) : une jambe de navigateur (terminal, bureau, fichiers) de la
@@ -123,13 +156,14 @@ pub(crate) fn leg_permitted(
                 .any(|(on_org, on)| on_org == org && *on == machine))
 }
 
-/// Ouverture d'une jambe de navigateur ([`crate::routes::terminal::serve_viewer`]) : refusée
-/// (`409 ai_session_open`) pendant une session d'agent IA de la personne, sauf [`leg_permitted`].
-/// Appelée **après** l'inscription de la jambe au registre : une session qui s'ouvre entre les deux
-/// la coupe ([`AiDesktopSessions::cut_legs`]).
-pub(crate) fn refuse_leg_while_ai_session(
+/// Ouverture d'une jambe de navigateur ([`crate::routes::terminal::serve_viewer`]) sur la session
+/// `session` du relais : refusée (`409 ai_session_open`, audité) pendant une session d'agent IA de
+/// la personne, sauf [`leg_permitted`]. Appelée **après** l'inscription de la jambe au registre :
+/// une session qui s'ouvre entre les deux la coupe ([`AiDesktopSessions::cut_legs`]).
+pub(crate) async fn refuse_leg_while_ai_session(
     state: &ApiState,
     ctx: &Ctx,
+    session: SessionId,
     kind: ChannelKind,
     machine: MachineId,
 ) -> Result<(), ApiError> {
@@ -140,10 +174,11 @@ pub(crate) fn refuse_leg_while_ai_session(
         .ai_desktop()
         .live_for_user(user, OffsetDateTime::now_utc());
     if leg_permitted(&live, ctx.scope.org_id(), kind, machine) {
-        Ok(())
-    } else {
-        Err(ai_session_open())
+        return Ok(());
     }
+    // La session du relais a été trouvée dans l'organisation de la requête : cible du refus.
+    audit_refusal(state, ctx, Some(session)).await;
+    Err(ai_session_open())
 }
 
 /// Jambe d'un navigateur en cours, que l'ouverture d'une session d'agent IA de la personne coupe.
@@ -177,7 +212,7 @@ const PERMITTED_DURING_AI_SESSION: &[(&str, &str)] = &[
 /// (`409 ai_session_open`), sauf les routes de [`PERMITTED_DURING_AI_SESSION`]. Appelée par
 /// l'extracteur [`crate::auth::Need`] : une route nouvelle est refusée sans rien ajouter. Les
 /// outils MCP n'y passent pas (ils obtiennent leur `Need` par `Need::checked`).
-pub(crate) fn refuse_console_write(
+pub(crate) async fn refuse_console_write(
     parts: &axum::http::request::Parts,
     state: &ApiState,
     ctx: &Ctx,
@@ -198,7 +233,7 @@ pub(crate) fn refuse_console_write(
     if permitted {
         return Ok(());
     }
-    refuse_while_ai_session(state, ctx, None)
+    refuse_while_ai_session(state, ctx, None).await
 }
 
 /// Capture sur laquelle l'agent IA s'est fondé (traduction de ses coordonnées, audit).

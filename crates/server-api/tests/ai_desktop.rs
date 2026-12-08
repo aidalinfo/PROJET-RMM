@@ -30,7 +30,7 @@ use rmm_protocol::relay::{
 };
 use rmm_server_api::relay::{Incoming, Outgoing};
 use rmm_server_core::repo::ai_access::AiAccessSettings;
-use rmm_server_core::{AgentEvent, OrgId, OrgScope};
+use rmm_server_core::{AgentEvent, OrgId, OrgScope, Outcome};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use uuid::Uuid;
@@ -240,6 +240,40 @@ async fn audited(app: &TestApp, org: &OrgId, action: &str) -> Vec<Value> {
         .filter(|entry| entry.action == action)
         .map(|entry| entry.details)
         .collect()
+}
+
+/// Refus d'une requête de la console pendant une session d'agent IA (issue #49) : méthode, chemin
+/// et cible d'une entrée `auth.ai_session.denied`.
+type Refusal = (String, String, Option<String>);
+
+fn refusal(method: &str, path: &str, target: Option<String>) -> Refusal {
+    (method.to_owned(), path.to_owned(), target)
+}
+
+/// Entrées `auth.ai_session.denied` du journal de l'organisation `org`, triées. Chacune est un
+/// refus (`denied`) de la personne `user`, inscrit dans cette organisation (C5).
+async fn ai_session_refusals(app: &TestApp, org: &OrgId, user: &str) -> Vec<Refusal> {
+    let mut refusals: Vec<Refusal> = app
+        .db
+        .list_audit(
+            &OrgScope::system_for(org.clone(), "test"),
+            rmm_server_core::PageRequest::first(200),
+        )
+        .await
+        .expect("audit")
+        .items
+        .into_iter()
+        .filter(|entry| entry.action == "auth.ai_session.denied")
+        .map(|entry| {
+            assert_eq!(entry.outcome, Outcome::Denied, "{entry:?}");
+            assert_eq!(entry.actor_id, user, "{entry:?}");
+            assert_eq!(&entry.organization_id, org, "{entry:?}");
+            let field = |name: &str| entry.details[name].as_str().expect(name).to_owned();
+            (field("method"), field("path"), entry.target_id.clone())
+        })
+        .collect();
+    refusals.sort();
+    refusals
 }
 
 /// Propose une session par l'outil MCP, la valide dans la console, raccorde l'agent du poste.
@@ -659,6 +693,20 @@ async fn tant_qu_un_agent_ia_tient_un_poste_la_console_de_la_personne_n_agit_pas
     app.post(&format!("/ai-actions/{request}/approve"), &token, json!({}))
         .await
         .expect(StatusCode::OK);
+
+    // Chaque refus est inscrit une fois au journal, y compris ceux que posent les gestionnaires
+    // (validation, prise en main d'un autre poste) ; regarder la session de l'agent, agir après
+    // l'arrêt ou le collègue n'en laissent pas.
+    let mut expected = vec![
+        refusal("POST", "/ai-actions/{id}/approve", None),
+        refusal("POST", "/executions", None),
+        refusal("POST", "/machines/{id}/terminal-sessions", None),
+        refusal("POST", "/machines/{id}/files/directories", None),
+        refusal("POST", "/scheduled-tasks", None),
+        refusal("POST", "/machines/{id}/desktop-sessions", None),
+    ];
+    expected.sort();
+    assert_eq!(ai_session_refusals(&app, &f.org, &user).await, expected);
 }
 
 /// Issue #49, contre-revue `081226` : une jambe de navigateur ouverte **avant** la session (terminal
@@ -727,6 +775,17 @@ async fn une_jambe_ouverte_avant_la_session_ne_reste_pas_sous_le_clavier_de_l_ag
         .get(&format!("/terminal-sessions/{terminal_id}/viewer"), &token)
         .await;
     assert_eq!(after.code(), "websocket_required");
+
+    // Le refus de la jambe est inscrit une fois, avec la session du relais visée ; la vue permise,
+    // le collègue et la jambe d'après l'arrêt n'en laissent pas.
+    assert_eq!(
+        ai_session_refusals(&app, &f.org, &user).await,
+        vec![refusal(
+            "GET",
+            "/terminal-sessions/{id}/viewer",
+            Some(terminal_id)
+        )]
+    );
 }
 
 /// Issue #49, contre-revue : la garde est par défaut. Pendant la session, la console de la personne
@@ -762,6 +821,7 @@ async fn pendant_la_session_toute_ecriture_de_la_console_hors_liste_permise_est_
         .await;
     patch.expect(StatusCode::CONFLICT);
     assert_eq!(patch.code(), "ai_session_open");
+    let mut expected = vec![refusal("PATCH", "/scripts/{id}", None)];
     let read = app.get(&format!("/scripts/{script}"), &admin).await;
     read.expect(StatusCode::OK);
     assert_eq!(read.json()["body"], "Get-Date", "corps du script inchangé");
@@ -797,9 +857,35 @@ async fn pendant_la_session_toute_ecriture_de_la_console_hors_liste_permise_est_
             response.text()
         );
         assert_eq!(response.code(), "ai_session_open", "{method} {path}");
+        expected.push(refusal(&method, &path, None));
         refused += 1;
     }
     assert!(refused >= 40, "{refused} routes éprouvées seulement");
+
+    // Le refus précède l'exigence de capacité : un rôle qui ne l'a pas reçoit le même 409, inscrit
+    // une fois, sans `authz.denied` en plus.
+    let viewer = app.token(&f.org, &user, "viewer");
+    let authz_denied = audited(&app, &f.org, "authz.denied").await.len();
+    let as_viewer = app.post("/executions", &viewer, json!({})).await;
+    as_viewer.expect(StatusCode::CONFLICT);
+    assert_eq!(as_viewer.code(), "ai_session_open");
+    assert_eq!(
+        audited(&app, &f.org, "authz.denied").await.len(),
+        authz_denied
+    );
+    expected.push(refusal("POST", "/executions", None));
+
+    // C5 : un refus dans une autre organisation de la personne est inscrit au journal de cette
+    // organisation-là, pas à celui de l'organisation de la session.
+    let other_org = random_org();
+    let elsewhere = app.token(&other_org, &user, "admin");
+    let refused_elsewhere = app.post("/executions", &elsewhere, json!({})).await;
+    refused_elsewhere.expect(StatusCode::CONFLICT);
+    assert_eq!(refused_elsewhere.code(), "ai_session_open");
+    assert_eq!(
+        ai_session_refusals(&app, &other_org, &user).await,
+        vec![refusal("POST", "/executions", None)]
+    );
 
     // Lire reste permis ; arrêter la session aussi, puis la console agit de nouveau.
     app.get("/scripts", &admin).await.expect(StatusCode::OK);
@@ -814,6 +900,11 @@ async fn pendant_la_session_toute_ecriture_de_la_console_hors_liste_permise_est_
     )
     .await
     .expect(StatusCode::OK);
+
+    // Une entrée par refus, à son nom et dans l'organisation de la requête : ni lecture, ni arrêt,
+    // ni écriture d'après l'arrêt, ni refus d'une autre organisation.
+    expected.sort();
+    assert_eq!(ai_session_refusals(&app, &f.org, &user).await, expected);
 }
 
 /// Issue #91 : une entrée qui part vers le poste a toujours son entrée d'audit. Un texte que le

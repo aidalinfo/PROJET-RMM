@@ -770,6 +770,7 @@ async fn member_ctx(
         client_ip: caller.ip,
         auth_time: None,
         token_expires_at: None,
+        route: None,
     })
 }
 

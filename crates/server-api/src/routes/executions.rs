@@ -85,7 +85,7 @@ pub(crate) async fn create_execution(
     ApiJson(body): ApiJson<NewExecutionDto>,
 ) -> Result<(StatusCode, Json<CreatedExecutionDto>), ApiError> {
     // Issue #49 : pas d'action depuis la console pendant qu'un agent IA tient un poste.
-    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None)?;
+    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None).await?;
     let resolved =
         resolve_script(&state, &ctx.scope, body.shell, body.script, body.script_id).await?;
     let parameters = resolve_parameters(&resolved, body.parameters)?;

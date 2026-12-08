@@ -114,7 +114,7 @@ pub(crate) async fn open_terminal_session(
     ApiJson(body): ApiJson<NewTerminalSessionDto>,
 ) -> Result<(StatusCode, Json<TerminalSessionDto>), ApiError> {
     // Issue #49 : pas d'action depuis la console pendant qu'un agent IA tient un poste.
-    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None)?;
+    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None).await?;
     let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
     require_enabled(&machine)?;
     for (name, value) in [("cols", body.cols), ("rows", body.rows)] {
@@ -167,7 +167,7 @@ pub(crate) async fn add_terminal_viewer(
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<(StatusCode, Json<ViewerAccessDto>), ApiError> {
     // Issue #49 : pas d'action depuis la console pendant qu'un agent IA tient un poste.
-    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None)?;
+    crate::ai_desktop::refuse_while_ai_session(&state, &ctx, None).await?;
     require_session(&state, &ctx.scope, SessionId(id), ChannelKind::Terminal)?;
     let grant = state
         .relay()
@@ -201,7 +201,7 @@ pub(crate) async fn terminal_viewer(
 ) -> Result<Response, ApiError> {
     let session_id = SessionId(id);
     require_session(&state, &need.0.scope, session_id, ChannelKind::Terminal)?;
-    serve_viewer(&state, need, session_id, upgrade)
+    serve_viewer(&state, need, session_id, upgrade).await
 }
 
 /// Ouvre la jambe spectateur d'une session déjà vérifiée (organisation, nature, capacité `R`).
@@ -209,7 +209,7 @@ pub(crate) async fn terminal_viewer(
 /// La jambe porte une autorisation qui expire avec le jeton présenté ; le navigateur la renouvelle
 /// sur la jambe, et chaque jeton neuf repasse la chaîne de l'API avec la capacité `R`
 /// ([`crate::viewer_lease`], #99).
-pub(crate) fn serve_viewer<R: Requirement>(
+pub(crate) async fn serve_viewer<R: Requirement>(
     state: &ApiState,
     Need(ctx, _): Need<R>,
     session_id: SessionId,
@@ -221,7 +221,14 @@ pub(crate) fn serve_viewer<R: Requirement>(
         .ok_or_else(ApiError::not_found)?;
     // Inscrite avant le contrôle : une session d'agent IA qui s'ouvre entre les deux la coupe.
     let lease = ApiViewerAuthority::lease(state, &ctx, R::CAPABILITY, status.kind, status.machine);
-    crate::ai_desktop::refuse_leg_while_ai_session(state, &ctx, status.kind, status.machine)?;
+    crate::ai_desktop::refuse_leg_while_ai_session(
+        state,
+        &ctx,
+        session_id,
+        status.kind,
+        status.machine,
+    )
+    .await?;
     let scope = ctx.scope;
     let relay = state.relay().clone();
     let upgrade = upgrade.map_err(|_| {

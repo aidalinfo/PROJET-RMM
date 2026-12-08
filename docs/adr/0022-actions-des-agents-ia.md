@@ -424,6 +424,48 @@ changement de rôle, ne passent pas par rmm-server : elles ont leur propre garde
 refusé, corps inchangé, puis chaque opération du contrat OpenAPI autre qu'une lecture et hors liste
 permise répond `409 ai_session_open`).
 
+### Complément du 8 décembre 2026 : refus de rmm-server audités (issue #49)
+
+**Contexte.** Les refus `409 ai_session_open` de rmm-server ne laissaient aucune trace au journal :
+seules les jambes coupées par le relais étaient auditées (`relay.denied`). Un agent qui tient le poste
+de la personne et tente de valider sa propre demande, de réécrire un script ou d'ouvrir un terminal
+n'apparaissait nulle part.
+
+**Options.** (1) Passer par `audit_denial`, comme `authz.denied` : 10 refus écrits par organisation,
+personne et minute, les suivants comptés (`audit.denials_throttled`, #31) ; (2) une entrée par refus,
+sans borne.
+
+**Décision (commanditaire, 8 décembre 2026) : option 2**, sous l'action de la console Nuxt pour ses
+routes Better Auth, `auth.ai_session.denied` (complément « refus de la console audités » ci-dessous),
+pour qu'un seul filtre du journal retrouve tous les blocages dus à une session d'agent IA.
+- Une entrée par refus d'une route HTTP de rmm-server, au journal de l'organisation **de la requête**
+  (C5), au nom de la personne et avec son adresse source, résultat `denied`. Détails : `method` et
+  `path`, le gabarit de la route reconnue par le routeur (`/api/v1/scripts/{id}`), jamais l'URI reçue.
+  Rien de la session de l'agent (organisation, machine) : elle peut être dans une autre organisation.
+  Une jambe refusée (`GET …/viewer`) a pour cible la session du relais (`relay_session`), trouvée dans
+  l'organisation de la requête.
+- Trois points de refus écrivent l'entrée : la garde par défaut de l'extracteur `Need`
+  (`refuse_console_write`), les deux routes qui appliquent la garde elles-mêmes (validation d'une
+  demande, prise en main ; `refuse_while_ai_session`) et l'ouverture d'une jambe
+  (`refuse_leg_while_ai_session`). La route vient de l'extracteur (`Ctx::route`).
+- Pas de doublon. Le refus précède l'exigence de capacité et l'action : un rôle qui n'a pas la
+  capacité reçoit le même 409, sans `authz.denied`. Le renouvellement d'une jambe reste audité par le
+  relais (`relay.denied`). Un appel MCP n'a pas de route : rien n'est écrit, `mcp.tool_call` inscrit
+  déjà le statut de l'appel (aucun outil n'atteint la garde aujourd'hui).
+- Sans la borne de #31 : un agent qui boucle sur une route refusée écrit une ligne par requête, le temps
+  de la session (30 minutes au plus, arrêtable par la personne). Un échec d'écriture est journalisé côté
+  serveur ; la requête reste refusée.
+
+**Test réel.** `crates/server-api/tests/ai_desktop.rs` :
+`pendant_la_session_toute_ecriture_de_la_console_hors_liste_permise_est_refusee` (exactement une
+entrée par opération refusée du contrat OpenAPI, méthode et gabarit, au nom de la personne ; un rôle
+sans la capacité : même refus, pas d'`authz.denied` ; une autre organisation de la personne : l'entrée
+va à son journal, pas à celui de la session ; lecture, arrêt et écriture d'après l'arrêt n'en laissent
+pas), `tant_qu_un_agent_ia_tient_un_poste_la_console_de_la_personne_n_agit_pas` (refus posés par les
+gestionnaires : validation, prise en main d'un autre poste) et
+`une_jambe_ouverte_avant_la_session_ne_reste_pas_sous_le_clavier_de_l_agent` (jambe refusée, cible
+`relay_session`).
+
 ### Complément du 8 décembre 2026 : la console Nuxt aussi (issue #105)
 
 **Contexte.** La garde de rmm-server ne voit pas les routes de Better Auth, servies par la console Nuxt.

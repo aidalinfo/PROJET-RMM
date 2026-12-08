@@ -186,8 +186,9 @@ coupées. Le couper ferme aussitôt les sessions ouvertes de l'organisation. Mê
      sessions, changer d'organisation active, refuser une invitation, révoquer un client MCP dans
      « Mes connexions ».
 
-   Chaque refus de la console est inscrit au journal d'audit (`auth.ai_session.denied` pour le compte
-   et l'organisation). Arrêtez la session, puis agissez.
+   Chaque refus de la console est inscrit au journal d'audit de l'organisation où vous agissiez
+   (`auth.ai_session.denied`, pour le parc comme pour le compte et l'organisation). Arrêtez la
+   session, puis agissez.
 
 Le serveur décode lui-même le flux du poste (H.264 par OpenH264, ou tuiles JPEG) : aucune mise à jour
 des agents des postes. L'image n'est jamais conservée, seulement son empreinte.
