@@ -63,12 +63,20 @@ jobs:
           target: smoke
           platforms: linux/amd64
 
-      # Informatif : le scan ne bloque pas la livraison.
-      - name: Trivy (non bloquant)
+      # Rapport complet informatif, puis CRITICAL bloquant avant toute publication (issue #41).
+      - name: Trivy (rapport)
         uses: seve/trivy@v1
         with:
           image: ${{ steps.build.outputs.image }}
           exit-code: '0'
+      # Issue #41 : une vulnérabilité CRITICAL bloque la publication au registre de production (les HIGH
+      # restent au rapport ci-dessus). tools/trivy-bloquant.test.mjs exige cette étape avant chaque push.
+      - name: Trivy (bloquant sur CRITICAL)
+        uses: seve/trivy@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          severity: CRITICAL
+          exit-code: '1'
 
       # `immutable: true` : un tag déjà publié fait échouer l'étape plutôt que d'écraser une image en
       # production. C'est voulu — il faut alors monter la version.
@@ -109,11 +117,19 @@ jobs:
           target: smoke
           platforms: linux/amd64
 
-      - name: Trivy (non bloquant)
+      - name: Trivy (rapport)
         uses: seve/trivy@v1
         with:
           image: ${{ steps.build.outputs.image }}
           exit-code: '0'
+      # Issue #41 : une vulnérabilité CRITICAL bloque la publication au registre de production (les HIGH
+      # restent au rapport ci-dessus). tools/trivy-bloquant.test.mjs exige cette étape avant chaque push.
+      - name: Trivy (bloquant sur CRITICAL)
+        uses: seve/trivy@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          severity: CRITICAL
+          exit-code: '1'
 
       - name: Publication
         uses: seve/docker-push@v1
@@ -154,11 +170,19 @@ jobs:
           target: smoke
           platforms: linux/amd64
 
-      - name: Trivy (non bloquant)
+      - name: Trivy (rapport)
         uses: seve/trivy@v1
         with:
           image: ${{ steps.build.outputs.image }}
           exit-code: '0'
+      # Issue #41 : une vulnérabilité CRITICAL bloque la publication au registre de production (les HIGH
+      # restent au rapport ci-dessus). tools/trivy-bloquant.test.mjs exige cette étape avant chaque push.
+      - name: Trivy (bloquant sur CRITICAL)
+        uses: seve/trivy@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          severity: CRITICAL
+          exit-code: '1'
 
       - name: Publication
         uses: seve/docker-push@v1

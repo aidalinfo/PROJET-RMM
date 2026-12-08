@@ -32,22 +32,87 @@ export function auditExceptions(text, file = '') {
   return out
 }
 
-// Exceptions de gitleaks : un bloc [[allowlists]] et sa `description`.
+// Exceptions de gitleaks : un bloc [[allowlists]] et sa `description`. Le contrôle est aussi structurel
+// (issue #38) : la configuration ne peut qu'étendre les règles par défaut et ajouter des exceptions
+// « fichier ET valeur ». Tout le reste est refusé, notamment ce qui rendrait l'analyse aveugle sans
+// passer par une exception datée : tables [[rules…]] (règle redéfinie ou munie de sa propre exception),
+// `disabledRules`, `path`/`url` de [extend] (configuration lue ailleurs), clés d'exception autres que
+// `description`, `condition`, `paths`, `regexes` et `targetRules` (`stopwords`, `commits`, `regexTarget`…).
+// Lecture ligne à ligne, en échec fermé : une ligne non reconnue est refusée.
+const GITLEAKS_TOP_KEYS = ['title']
+const GITLEAKS_EXTEND_KEYS = ['useDefault']
+const GITLEAKS_ALLOWLIST_KEYS = ['description', 'condition', 'paths', 'regexes', 'targetRules']
+const HEADER = /^\s*(\[\[?)\s*([^\]]*?)\s*(\]\]?)\s*(#.*)?$/
+const KEY = /^\s*(?:"([^"]*)"|'([^']*)'|([A-Za-z0-9_.-]+))\s*=\s*(.*)$/
+
 export function gitleaksExceptions(text, file = '') {
   const out = []
+  const refuse = (line, msg) => out.push({ file, line, id: 'structure', due: null, crate: null, error: msg })
+  let section = 'top'
   let current = null
-  text.split('\n').forEach((line, i) => {
-    if (/^\s*\[\[allowlists\]\]\s*$/.test(line)) {
-      current = { file, line: i + 1, id: `allowlist ligne ${i + 1}`, due: null, crate: null }
-      out.push(current)
-    } else if (/^\s*\[/.test(line)) {
-      current = null
-    } else if (current && /^\s*description\s*=/.test(line)) {
-      current.due = DUE.exec(line)?.[1] ?? null
+  let useDefault = false
+  const close = () => {
+    if (!current) return
+    const k = current.keys
+    if (k.condition !== 'AND') refuse(current.line, '[[allowlists]] sans `condition = "AND"`')
+    for (const name of ['paths', 'regexes']) {
+      if (k[name] === undefined) refuse(current.line, `[[allowlists]] sans \`${name}\` : une exception vise un fichier ET une valeur`)
+      else if (/^\[\s*\]/.test(k[name])) refuse(current.line, `[[allowlists]] : \`${name}\` vide`)
     }
+    current = null
+  }
+  text.split('\n').forEach((line, i) => {
+    const n = i + 1
+    if (/^\s*(#.*)?$/.test(line)) return
+    const header = HEADER.exec(line)
+    if (header && !/^\s*\[\s*['"]/.test(line)) {
+      close()
+      const [, open, name, end] = header
+      if (open === '[[' && end === ']]' && name === 'allowlists') {
+        section = 'allowlist'
+        current = { file, line: n, id: `allowlist ligne ${n}`, due: null, crate: null, keys: {} }
+        out.push(current)
+      } else if (open === '[' && end === ']' && name === 'extend') {
+        section = 'extend'
+      } else if (open === '[' && end === ']' && name === 'allowlist') {
+        section = 'legacy'
+        out.push({ file, line: 0, id: '[allowlist]', due: null, crate: null, legacy: true })
+      } else {
+        section = 'refused'
+        refuse(n, `table ${open}${name}${end} interdite (seules [extend] et [[allowlists]] sont admises)`)
+      }
+      return
+    }
+    const key = KEY.exec(line)
+    if (key) {
+      const name = key[1] ?? key[2] ?? key[3]
+      const value = key[4].trim()
+      if (section === 'top' && !GITLEAKS_TOP_KEYS.includes(name)) refuse(n, `clé \`${name}\` interdite hors de [extend] et [[allowlists]]`)
+      if (section === 'extend') {
+        if (!GITLEAKS_EXTEND_KEYS.includes(name)) refuse(n, `[extend] : clé \`${name}\` interdite (seul \`useDefault = true\` est admis)`)
+        else if (!/^true\s*(#.*)?$/.test(value)) refuse(n, '[extend] : `useDefault` doit valoir true')
+        else useDefault = true
+      }
+      if (section === 'allowlist') {
+        if (!GITLEAKS_ALLOWLIST_KEYS.includes(name)) refuse(n, `[[allowlists]] : clé \`${name}\` interdite`)
+        current.keys[name] = /^["']([^"']*)["']\s*(#.*)?$/.exec(value)?.[1] ?? value
+        // Tableau ouvert sur plusieurs lignes : vide tant qu'aucun élément ne suit.
+        current.open = /^\[\s*(#.*)?$/.test(value) ? name : null
+        if (current.open) current.keys[name] = '[]'
+        if (name === 'description') current.due = DUE.exec(value)?.[1] ?? null
+      }
+      return
+    }
+    // Suite d'un tableau sur plusieurs lignes : élément entre guillemets ou crochet fermant.
+    if (/^\s*(['"\]])/.test(line)) {
+      if (current?.open && /^\s*['"]/.test(line)) current.keys[current.open] = 'éléments'
+      if (current && /^\s*\]/.test(line)) current.open = null
+      return
+    }
+    refuse(n, `ligne non reconnue : ${line.trim().slice(0, 40)}`)
   })
-  // Ancienne syntaxe à table unique : refusée, elle échapperait au contrôle.
-  if (/^\s*\[allowlist\]\s*$/m.test(text)) out.push({ file, line: 0, id: '[allowlist]', due: null, crate: null, legacy: true })
+  close()
+  if (!useDefault) refuse(0, '`[extend] useDefault = true` absent : les règles par défaut de gitleaks sont exigées')
   return out
 }
 
@@ -64,6 +129,7 @@ export function check(exceptions, today, { requireCrate = false } = {}) {
   for (const e of exceptions) {
     const where = `${e.file}:${e.line} (${e.id})`
     if (e.legacy) { errors.push(`${e.file} : table [allowlist] unique interdite, utiliser [[allowlists]] avec une date de réexamen`); continue }
+    if (e.error) { errors.push(`${e.file}:${e.line} : ${e.error}`); continue }
     if (!e.due) errors.push(`${where} : « réexamen avant le AAAA-MM-JJ » absent`)
     else if (!isDate(e.due)) errors.push(`${where} : date de réexamen invalide (${e.due})`)
     else if (e.due < today) errors.push(`${where} : échéance dépassée (réexamen avant le ${e.due}) ; réexaminer l'exception`)
@@ -86,7 +152,7 @@ function main([mode, ...files]) {
     return
   }
   const errors = check(all, today, { requireCrate: mode === 'audit' })
-  for (const e of all) console.log(`${e.file}:${e.line} ${e.id}${e.crate ? ` (crate ${e.crate})` : ''} : réexamen avant le ${e.due ?? '?'}`)
+  for (const e of all.filter((x) => !x.error)) console.log(`${e.file}:${e.line} ${e.id}${e.crate ? ` (crate ${e.crate})` : ''} : réexamen avant le ${e.due ?? '?'}`)
   if (errors.length) {
     for (const m of errors) console.error(m)
     process.exit(1)

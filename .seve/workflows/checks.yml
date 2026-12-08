@@ -337,6 +337,10 @@ jobs:
       - name: Entrées de construction figées
         inputs: ['tools/**', 'build/**', 'deploy/**', 'package.json']
         run: node --test tools/entrees-figees.test.mjs
+      # Trivy bloquant sur CRITICAL avant chaque publication d'image de production (issue #41).
+      - name: Trivy bloquant avant publication
+        inputs: ['tools/trivy-bloquant.test.mjs', '.seve/workflows/main.yml']
+        run: node --test tools/trivy-bloquant.test.mjs
       - name: Audit des dépendances Rust (RustSec)
         cache: false
         run: sh tools/audit-dependances.sh rust

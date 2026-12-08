@@ -3,11 +3,16 @@
 #
 #   sh tools/analyse-secrets.sh
 #
-# 1. Échéances des exceptions de .gitleaks.toml (tools/exceptions.mjs) : passé leur date de réexamen,
-#    le job échoue.
-# 2. Témoin : un faux secret Stripe (`sk_live_…`, tiré au hasard à chaque run, jamais engagé) est
-#    écrit dans un dossier temporaire. gitleaks, avec la configuration du dépôt, doit le détecter SANS en
-#    afficher la valeur. Une configuration ou une exception qui rendrait l'analyse aveugle échoue ici.
+# 1. Échéances et forme des exceptions de .gitleaks.toml (tools/exceptions.mjs) : passé leur date de
+#    réexamen, ou configuration qui désactive ou redéfinit une règle, le job échoue.
+# 2. Témoins : un faux secret Stripe (`sk_live_…`) suivi d'un commentaire `gitleaks:allow`, et une fausse
+#    clé privée, tirés au hasard à chaque run et jamais engagés, sont écrits dans un dossier temporaire.
+#    gitleaks, avec la configuration du dépôt, doit détecter les deux SANS en afficher la valeur. Une
+#    configuration ou une exception qui rendrait l'analyse aveugle échoue ici.
+#    Les commentaires `gitleaks:allow` sont sans effet (`--ignore-gitleaks-allow`, prouvé par le témoin
+#    Stripe). Un `.gitleaksignore` à la racine est refusé : gitleaks 8.30.1 lit celui du dossier analysé
+#    même avec `--gitleaks-ignore-path` (essai du 2026-12-08) ; ce drapeau pointe en plus sur /dev/null
+#    pour qu'aucun autre fichier d'empreintes ne soit lu.
 # 3. Arbre du dépôt (fichiers suivis et non suivis, hors dossiers ignorés par défaut de gitleaks) : tout
 #    secret non couvert par une exception fait échouer le job. Valeurs masquées dans le journal.
 # Échec fermé : binaire injoignable ou d'empreinte inattendue, rapport illisible → échec.
@@ -43,30 +48,48 @@ findings() {
   ' "$1" "$2"
 }
 
-# --- Témoin ---------------------------------------------------------------------------------------
+# Options communes : règles du dépôt, valeurs masquées, ni `gitleaks:allow` ni fichier d'empreintes.
+options() {
+  printf '%s\n' --config .gitleaks.toml --no-banner --redact --ignore-gitleaks-allow \
+    --gitleaks-ignore-path /dev/null --report-format json --exit-code 3
+}
+
+if [ -e .gitleaksignore ]; then
+  echo ".gitleaksignore interdit : une exception s'écrit dans .gitleaks.toml, datée (docs/exploitation/analyse-secrets.md)" >&2
+  exit 1
+fi
+
+# --- Témoins --------------------------------------------------------------------------------------
 mkdir -p "$work/temoin"
 fake="sk_live_$(head -c 24 /dev/urandom | od -An -t x1 | tr -d ' \n' | cut -c1-32)"
-printf 'STRIPE_SECRET_KEY=%s\n' "$fake" > "$work/temoin/.env"
+printf 'STRIPE_SECRET_KEY=%s # gitleaks:allow\n' "$fake" > "$work/temoin/.env"
+# En-tête composé : ce script ne doit pas lui-même ressembler à une clé privée.
+kind="PRIVATE KEY"
+key=$(head -c 300 /dev/urandom | base64 | tr -d '\n' | fold -w 64)
+printf -- '-----BEGIN %s-----\n%s\n-----END %s-----\n' "$kind" "$key" "$kind" > "$work/temoin/cle.pem"
 set +e
-"$gitleaks" dir "$work/temoin" --config .gitleaks.toml --no-banner --redact \
-  --report-format json --report-path "$work/temoin.json" --exit-code 3 > "$work/temoin.log" 2>&1
+# shellcheck disable=SC2046 # options() : une option par ligne, sans espace
+"$gitleaks" dir "$work/temoin" $(options) --report-path "$work/temoin.json" > "$work/temoin.log" 2>&1
 code=$?
 set -e
-if [ "$code" -ne 3 ] || [ "$(findings "$work/temoin.json" stripe-access-token)" -lt 1 ]; then
-  cat "$work/temoin.log" >&2
-  echo "témoin : le faux secret Stripe n'est pas détecté (code $code) : analyse aveugle, refusée" >&2
+for rule in stripe-access-token private-key; do
+  if [ "$code" -ne 3 ] || [ "$(findings "$work/temoin.json" "$rule")" -lt 1 ]; then
+    cat "$work/temoin.log" >&2
+    echo "témoin : $rule n'est pas détecté (code $code) : analyse aveugle, refusée" >&2
+    exit 1
+  fi
+done
+first_line=$(printf '%s\n' "$key" | head -n 1)
+if grep -qF -e "$fake" -e "$first_line" "$work/temoin.log" "$work/temoin.json"; then
+  echo "témoin : la valeur d'un secret apparaît dans le journal ou le rapport (--redact inopérant)" >&2
   exit 1
 fi
-if grep -qF "$fake" "$work/temoin.log" "$work/temoin.json"; then
-  echo "témoin : la valeur du secret apparaît dans le journal ou le rapport (--redact inopérant)" >&2
-  exit 1
-fi
-echo "témoin : faux secret Stripe détecté, valeur masquée"
+echo "témoins : faux secret Stripe (malgré gitleaks:allow) et fausse clé privée détectés, valeurs masquées"
 
 # --- Dépôt ----------------------------------------------------------------------------------------
 set +e
-"$gitleaks" dir . --config .gitleaks.toml --no-banner --redact \
-  --report-format json --report-path "$work/depot.json" --exit-code 3 > "$work/depot.log" 2>&1
+# shellcheck disable=SC2046 # options() : une option par ligne, sans espace
+"$gitleaks" dir . $(options) --report-path "$work/depot.json" > "$work/depot.log" 2>&1
 code=$?
 set -e
 cat "$work/depot.log"

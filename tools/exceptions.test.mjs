@@ -37,16 +37,66 @@ test('audit : un avis RustSec sans crate est refusé, un GHSA npm non', () => {
   assert.deepEqual(check(npm, TODAY, { requireCrate: true }), [])
 })
 
+const HEAD = '[extend]\nuseDefault = true\n'
+const ALLOW = (description = 'x ; réexamen avant le 2027-06-01') =>
+  `[[allowlists]]\ndescription = "${description}"\ncondition = "AND"\npaths = ['''^a\\.ts$''']\nregexes = ['''^jeton-temoin$''']\n`
+const gitleaks = (text) => check(gitleaksExceptions(text, 'g'), TODAY)
+
 test('gitleaks : chaque [[allowlists]] porte une date de réexamen', () => {
-  const ok = '[[allowlists]]\ndescription = "x ; réexamen avant le 2027-06-01"\npaths = [\'\'\'a\'\'\']\n'
-  assert.deepEqual(check(gitleaksExceptions(ok, 'g'), TODAY), [])
-  const ko = '[extend]\nuseDefault = true\n[[allowlists]]\ndescription = "sans date"\n[[allowlists]]\nregexes = []\n'
-  const errors = check(gitleaksExceptions(ko, 'g'), TODAY)
+  assert.deepEqual(gitleaks(HEAD + ALLOW()), [])
+  const errors = gitleaks(HEAD + ALLOW('sans date') + ALLOW('x ; réexamen avant le 2026-01-01'))
   assert.equal(errors.length, 2)
 })
 
 test('gitleaks : la table [allowlist] unique (sans date possible) est refusée', () => {
-  assert.match(check(gitleaksExceptions('[allowlist]\npaths = []\n', 'g'), TODAY)[0], /interdite/)
+  assert.match(gitleaks(HEAD + '[allowlist]\npaths = []\n')[0], /interdite/)
+})
+
+test('gitleaks : `disabledRules` est refusé (issue #38)', () => {
+  const errors = gitleaks('[extend]\nuseDefault = true\ndisabledRules = ["generic-api-key"]\n' + ALLOW())
+  assert.equal(errors.length, 1)
+  assert.match(errors[0], /disabledRules/)
+  // Clé entre guillemets, ou table [extend] en ligne : refusées aussi.
+  assert.ok(gitleaks(HEAD + '"disabledRules" = ["private-key"]\n').length > 0)
+  assert.ok(gitleaks('extend = { useDefault = true, disabledRules = ["private-key"] }\n').length > 0)
+})
+
+test('gitleaks : [extend] sans useDefault, ou lu ailleurs (`path`, `url`), est refusé', () => {
+  assert.match(gitleaks(ALLOW())[0], /useDefault = true` absent/)
+  assert.match(gitleaks('[extend]\nuseDefault = false\n')[0], /doit valoir true/)
+  assert.match(gitleaks(HEAD + 'path = "autre.toml"\n')[0], /clé `path` interdite/)
+})
+
+test('gitleaks : toute table de règle est refusée', () => {
+  for (const table of ['[[rules]]', '[[rules.allowlists]]', '[rules.allowlist]', '[[allowlist]]', '[[ rules ]]']) {
+    const errors = gitleaks(`${HEAD}${table}\nid = "generic-api-key"\nregex = '''x'''\n`)
+    assert.equal(errors.length, 1, table)
+    assert.match(errors[0], /interdite/, table)
+  }
+})
+
+test('gitleaks : une exception sans fichier ET valeur (condition AND) est refusée', () => {
+  const sansAnd = HEAD + ALLOW().replace('condition = "AND"\n', '')
+  assert.match(gitleaks(sansAnd)[0], /condition = "AND"/)
+  const or = HEAD + ALLOW().replace('"AND"', '"OR"')
+  assert.match(gitleaks(or)[0], /condition = "AND"/)
+  const sansPaths = HEAD + ALLOW().replace(/paths = .*\n/, '')
+  assert.match(gitleaks(sansPaths)[0], /sans `paths`/)
+  const sansRegexes = HEAD + ALLOW().replace(/regexes = .*\n/, '')
+  assert.match(gitleaks(sansRegexes)[0], /sans `regexes`/)
+  const vide = HEAD + ALLOW().replace(/regexes = .*\n/, 'regexes = [ ]\n')
+  assert.match(gitleaks(vide)[0], /`regexes` vide/)
+  const videMultiligne = HEAD + ALLOW().replace(/regexes = .*\n/, 'regexes = [\n]\n')
+  assert.match(gitleaks(videMultiligne)[0], /`regexes` vide/)
+  const multiligne = HEAD + ALLOW().replace(/regexes = .*\n/, "regexes = [\n  '''^a$''',\n]\n")
+  assert.deepEqual(gitleaks(multiligne), [])
+})
+
+test('gitleaks : clés d’exception larges (stopwords, commits, regexTarget) et lignes inconnues refusées', () => {
+  for (const extra of ['stopwords = ["x"]\n', 'commits = ["abc"]\n', 'regexTarget = "line"\n']) {
+    assert.match(gitleaks(HEAD + ALLOW() + extra)[0], /interdite/, extra)
+  }
+  assert.match(gitleaks(HEAD + 'n importe quoi\n')[0], /non reconnue/)
 })
 
 test('fichiers du dépôt : exceptions lisibles, crates des avis Rust nommés', () => {
@@ -55,4 +105,5 @@ test('fichiers du dépôt : exceptions lisibles, crates des avis Rust nommés', 
   assert.ok(audit.every((e) => e.due))
   const leaks = gitleaksExceptions(readFileSync('.gitleaks.toml', 'utf8'), '.gitleaks.toml')
   assert.ok(leaks.length >= 1 && leaks.every((e) => e.due))
+  assert.deepEqual(check(leaks, TODAY), [])
 })
