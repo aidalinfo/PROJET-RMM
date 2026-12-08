@@ -1,0 +1,146 @@
+{
+  "$description": "Jetons de la console RMM, direction graphite. Valeurs hex calculées depuis les oklch de apps/console/app/assets/css/main.css (commit 23860b3). \"proposition\" = non appliqué.",
+  "color": {
+    "bg": {
+      "light": "#f5f7f9",
+      "dark": "#0c0e12"
+    },
+    "surface": {
+      "light": "#ffffff",
+      "dark": "#14161a"
+    },
+    "surface-2": {
+      "light": "#eff1f4",
+      "dark": "#1c1f24"
+    },
+    "border": {
+      "light": "#e1e3e6",
+      "dark": "#272a2f"
+    },
+    "text": {
+      "light": "#171b20",
+      "dark": "#eceff2"
+    },
+    "text-2": {
+      "light": "#575b62",
+      "dark": "#a4a8ae"
+    },
+    "text-3": {
+      "light": "#7d8086",
+      "dark": "#777a80"
+    },
+    "accent": {
+      "light": "#156cdd",
+      "dark": "#609efa"
+    },
+    "accent-ink": {
+      "light": "#ffffff",
+      "dark": "#080d16"
+    },
+    "accent-soft": {
+      "light": "#e2f0ff",
+      "dark": "#1a2e4c"
+    },
+    "side-bg": {
+      "light": "#13161c",
+      "dark": "#07090c"
+    },
+    "side-text": {
+      "light": "#f0f2f4",
+      "dark": "#f0f2f4"
+    },
+    "side-text-2": {
+      "light": "#9a9fa6",
+      "dark": "#9a9fa6"
+    },
+    "side-active": {
+      "light": "#252930",
+      "dark": "#181b1f"
+    },
+    "ok": {
+      "light": "#1d7d3e",
+      "dark": "#61cb7c"
+    },
+    "ok-soft": {
+      "light": "#dcf7e1",
+      "dark": "#14361d"
+    },
+    "warn": {
+      "light": "#975800",
+      "dark": "#f3b94c"
+    },
+    "warn-soft": {
+      "light": "#ffecc9",
+      "dark": "#432f07"
+    },
+    "err": {
+      "light": "#c2272d",
+      "dark": "#fd736d"
+    },
+    "err-soft": {
+      "light": "#ffe7e4",
+      "dark": "#512320"
+    },
+    "term-bg": {
+      "light": "#0f1216",
+      "dark": "#050608"
+    }
+  },
+  "font": {
+    "sans": "Geist (400, 500, 600, 700)",
+    "mono": "Geist Mono (400, 500)"
+  },
+  "size": {
+    "h1": "28px",
+    "h2": "16px",
+    "body": "14px",
+    "label": "13px",
+    "pill": "12px",
+    "section-title": "11px"
+  },
+  "radius": {
+    "radius": "12px",
+    "radius-sm": "8px",
+    "pill": "999px"
+  },
+  "layout": {
+    "sidebar": "248px",
+    "header": "64px (maquette)",
+    "content-max": "1360px",
+    "button": "38px (44px connexion)",
+    "input": "40px (44px connexion)",
+    "pill-height": "24px"
+  },
+  "proposition": {
+    "color.text-3": {
+      "light": "#686c72 · oklch(0.53 0.01 260)",
+      "dark": "#83868c · oklch(0.62 0.01 260)"
+    },
+    "color.accent-strong": {
+      "light": "#005ccc · oklch(0.5 0.19 258)"
+    },
+    "size": {
+      "caption": "11px",
+      "small": "12px",
+      "ui": "13px",
+      "body": "14px",
+      "lead": "15px"
+    },
+    "width": {
+      "form": "760px",
+      "read": "1080px",
+      "page": "1360px"
+    }
+  },
+  "decisions": {
+    "root": {
+      "value": "16px",
+      "was": "14px (apps/console/app/assets/css/main.css:97)",
+      "date": "2026-12-08"
+    },
+    "symbol_and_name": {
+      "status": "à choisir",
+      "date": "2026-12-08"
+    }
+  }
+}

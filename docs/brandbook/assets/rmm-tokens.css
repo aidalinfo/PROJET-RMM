@@ -1,0 +1,84 @@
+/* Jetons de la console RMM : direction « graphite » (docs/console/maquette.md §1.1).
+   Valeurs EXISTANTES reprises de apps/console/app/assets/css/main.css (commit 23860b3).
+   Les lignes marquées « PROPOSITION » attendent validation : elles ne sont pas dans la console. */
+
+@theme {
+  --font-sans: 'Geist', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+}
+
+:root {
+  /* Surfaces */
+  --bg: oklch(0.975 0.003 260);          /* #f5f7f9 */
+  --surface: #fff;
+  --surface-2: oklch(0.958 0.004 260);   /* #eff1f4 */
+  --border: oklch(0.915 0.005 260);      /* #e1e3e6 */
+
+  /* Textes */
+  --text: oklch(0.22 0.012 260);         /* #171b20 */
+  --text-2: oklch(0.47 0.012 260);       /* #575b62 */
+  --text-3: oklch(0.6 0.01 260);         /* #7d8086 : 3,7:1 sur --bg, sous AA */
+  /* PROPOSITION : --text-3: oklch(0.53 0.01 260);  #686c72 : 4,9:1 sur --bg, 4,7:1 sur --surface-2 */
+
+  /* Accent (bleu du symbole, #156cdd) */
+  --accent: oklch(0.55 0.19 258);        /* #156cdd */
+  --accent-ink: #fff;
+  --accent-soft: oklch(0.95 0.03 258);   /* #e2f0ff */
+  /* PROPOSITION : --accent-strong: oklch(0.5 0.19 258);  #005ccc : texte sur --accent-soft, 5,3:1 */
+
+  /* Barre latérale (sombre dans les deux thèmes) */
+  --side-bg: oklch(0.2 0.012 260);       /* #13161c */
+  --side-text: oklch(0.96 0.004 260);
+  --side-text-2: oklch(0.7 0.012 260);
+  --side-active: oklch(0.28 0.014 260);
+  --side-active-text: #fff;
+  --side-border: oklch(0.2 0.012 260);
+
+  /* États */
+  --ok: oklch(0.52 0.13 150);    --ok-soft: oklch(0.95 0.04 150);
+  --warn: oklch(0.52 0.12 65);   --warn-soft: oklch(0.95 0.05 80);
+  --err: oklch(0.53 0.19 25);    --err-soft: oklch(0.95 0.03 25);
+  --term-bg: oklch(0.18 0.01 260);
+
+  /* Formes */
+  --shadow: 0 1px 2px oklch(0 0 0 / .04), 0 4px 16px oklch(0 0 0 / .04);
+  --radius: 12px;      /* cartes, boîtes de dialogue */
+  --radius-sm: 8px;    /* champs, boutons */
+
+  /* Titres */
+  --h1: 28px;
+  --h2: 16px;
+
+  /* DÉCIDÉ (8 déc. 2026) : racine à 16 px au lieu de 14 px (main.css:97). */
+  /* PROPOSITION : échelle de texte en px */
+  /* --fs-caption: 11px;  titres de section en capitales, versions */
+  /* --fs-small: 12px;    pastilles, en-têtes de tableau, aide */
+  /* --fs-ui: 13px;       libellés, lignes de tableau, menus */
+  /* --fs-body: 14px;     texte courant */
+  /* --fs-lead: 15px;     nom dans un en-tête de fiche */
+
+  /* PROPOSITION : trois largeurs de contenu */
+  /* --w-form: 760px;  --w-read: 1080px;  --w-page: 1360px; */
+}
+
+.dark {
+  --bg: oklch(0.165 0.008 260);
+  --surface: oklch(0.2 0.009 260);
+  --surface-2: oklch(0.24 0.01 260);
+  --border: oklch(0.285 0.01 260);
+  --text: oklch(0.95 0.005 260);
+  --text-2: oklch(0.73 0.01 260);
+  --text-3: oklch(0.58 0.01 260);        /* #777a80 : 4,2:1 sur --surface, sous AA */
+  /* PROPOSITION : --text-3: oklch(0.62 0.01 260);  #83868c : 5,0:1 sur --surface */
+  --accent: oklch(0.7 0.15 258);
+  --accent-ink: oklch(0.16 0.02 258);
+  --accent-soft: oklch(0.3 0.06 258);
+  --side-bg: oklch(0.14 0.008 260);
+  --side-active: oklch(0.22 0.01 260);
+  --side-border: oklch(0.24 0.01 260);
+  --ok: oklch(0.76 0.15 150);    --ok-soft: oklch(0.3 0.06 150);
+  --warn: oklch(0.82 0.14 80);   --warn-soft: oklch(0.32 0.06 80);
+  --err: oklch(0.72 0.17 25);    --err-soft: oklch(0.32 0.07 25);
+  --term-bg: oklch(0.12 0.006 260);
+  --shadow: none;
+}

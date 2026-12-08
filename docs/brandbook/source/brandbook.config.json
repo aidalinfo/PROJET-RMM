@@ -1,0 +1,193 @@
+{
+  "template": "template.html",
+  "output": "../brandbook-rmm.html",
+  "fonts": [
+    {
+      "family": "Geist",
+      "file": "Geist-400.woff2",
+      "weight": "400"
+    },
+    {
+      "family": "Geist",
+      "file": "Geist-500.woff2",
+      "weight": "500"
+    },
+    {
+      "family": "Geist",
+      "file": "Geist-600.woff2",
+      "weight": "600"
+    },
+    {
+      "family": "Geist",
+      "file": "Geist-700.woff2",
+      "weight": "700"
+    },
+    {
+      "family": "Geist Mono",
+      "file": "GeistMono-400.woff2",
+      "weight": "400"
+    },
+    {
+      "family": "Geist Mono",
+      "file": "GeistMono-500.woff2",
+      "weight": "500"
+    }
+  ],
+  "logos": {
+    "clair": "../../identite/logo/symbole-bleu.svg",
+    "sombre": "../../identite/logo/symbole-blanc.svg",
+    "symbole": "../../identite/logo/icone.svg"
+  },
+  "icon_json": [
+    "../../../apps/console/node_modules/@iconify-json/material-symbols/icons.json"
+  ],
+  "icon_variants": [
+    "-outline-rounded",
+    "-rounded",
+    ""
+  ],
+  "icons": {
+    "alias": {
+      "arrow-right": "arrow-forward",
+      "arrow-left": "arrow-back",
+      "chevron-down": "keyboard-arrow-down",
+      "ellipsis": "more-horiz",
+      "user-round": "person",
+      "users": "group"
+    },
+    "hero": [
+      "devices",
+      "desktop-windows",
+      "terminal",
+      "deployed-code",
+      "receipt-long",
+      "screen-share"
+    ],
+    "meta": [
+      [
+        "devices",
+        "Appareils"
+      ],
+      [
+        "history",
+        "Événements"
+      ],
+      [
+        "code",
+        "Scripts"
+      ],
+      [
+        "smart-toy",
+        "Agents IA (proposé)"
+      ],
+      [
+        "receipt-long",
+        "Journaux Windows"
+      ],
+      [
+        "deployed-code",
+        "Paquets"
+      ],
+      [
+        "group",
+        "Utilisateurs"
+      ],
+      [
+        "dns",
+        "Serveur"
+      ],
+      [
+        "settings",
+        "Paramètres"
+      ],
+      [
+        "help",
+        "Aide"
+      ],
+      [
+        "hub",
+        "Logo (maquette)"
+      ],
+      [
+        "screen-share",
+        "Prendre la main"
+      ],
+      [
+        "terminal",
+        "Terminal"
+      ],
+      [
+        "folder",
+        "Fichiers"
+      ],
+      [
+        "restart-alt",
+        "Redémarrer"
+      ],
+      [
+        "download",
+        "Exporter"
+      ]
+    ],
+    "library": [
+      "chevron-right",
+      "error",
+      "warning",
+      "add",
+      "chevron-left",
+      "play-arrow",
+      "info",
+      "delete",
+      "cloud-off",
+      "close",
+      "edit",
+      "check-circle",
+      "terminal",
+      "block",
+      "update",
+      "stop-circle",
+      "deployed-code",
+      "search",
+      "schedule",
+      "help",
+      "download",
+      "screen-share",
+      "restart-alt",
+      "open-in-new",
+      "logout",
+      "folder",
+      "event-repeat",
+      "desktop-windows",
+      "arrow-forward",
+      "upload",
+      "person",
+      "more-horiz",
+      "lock",
+      "keyboard",
+      "filter-list",
+      "code"
+    ]
+  },
+  "assets": [
+    {
+      "name": "rmm-tokens.css",
+      "file": "rmm-tokens.css",
+      "type": "text/css"
+    },
+    {
+      "name": "rmm-tokens.json",
+      "file": "rmm-tokens.json",
+      "type": "application/json"
+    },
+    {
+      "name": "regles-ajout-feature.md",
+      "file": "regles-ajout-feature.md",
+      "type": "text/markdown"
+    },
+    {
+      "name": "OFL-Geist.txt",
+      "file": "OFL-Geist.txt",
+      "type": "text/plain"
+    }
+  ]
+}

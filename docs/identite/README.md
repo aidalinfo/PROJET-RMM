@@ -60,3 +60,8 @@ flatpak run --filesystem="$PWD" --filesystem="$TMPDIR" --command=vectorcraft-cli
 ```
 
 Un paramètre se surcharge en argument du générateur, par exemple `G=24 tip=0.42`.
+
+## Brandbook
+
+Les règles d'usage du symbole, des couleurs, de la typographie et des composants de la console sont
+rassemblées dans le [brandbook RMM](../brandbook/README.md).

@@ -36,6 +36,8 @@ Le produit est en développement actif (versions `0.x`, voir
 - [`docs/CDC.md`](docs/CDC.md) — cahier des charges complet
 - [`docs/CDC.pdf`](docs/CDC.pdf) — même contenu
 - [`maquette/`](maquette/) — maquette de la console, qui fait foi pour l'interface
+- [`docs/brandbook/`](docs/brandbook/README.md) — brandbook RMM (v0.3, brouillon) : marque, règles
+  d'interface et écarts de la console
 - [`apps/landing/`](apps/landing/) : page publique du produit, statique, scène 3D en three.js
   (`pnpm --filter @rmm/landing dev`)
 - [`docs/console/mcp.md`](docs/console/mcp.md) — brancher un agent IA (Claude, ChatGPT) sur le parc, en
