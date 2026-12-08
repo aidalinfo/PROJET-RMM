@@ -85,7 +85,7 @@ const cols = 'grid-cols-[minmax(200px,1.4fr)_minmax(180px,1.2fr)_130px_minmax(20
           data-test="deployment-row"
         >
           <span class="flex flex-col min-w-0">
-            <span class="font-medium truncate">{{ d.name }}</span>
+            <span class="rmm-list__title font-medium truncate">{{ d.name }}</span>
             <span class="text-small text-(--text-3)">{{ $t(`deployments.kinds.${d.kind}`) }}</span>
           </span>
           <span class="text-ui font-mono truncate" :data-label="$t('deployments.columns.what')">{{ what(d) }}</span>

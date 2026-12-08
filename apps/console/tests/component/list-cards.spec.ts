@@ -6,6 +6,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
+import { useRouter } from '#imports'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import ExecutionHistory from '~/components/ExecutionHistory.vue'
@@ -196,6 +197,65 @@ function vueFiles(dir: string): string[] {
   })
 }
 
+/** Fiche qui s'ouvre (ligne `<a>`), avec nom, état, titre, valeur et action (arbitrages de design, #125). */
+function sampleOpening(): HTMLElement {
+  const root = document.createElement('div')
+  root.innerHTML = `
+    <div class="rmm-list">
+      <a href="#" class="rmm-list__row grid" data-test="row">
+        <span class="rmm-list__name" data-test="name"><span class="rmm-list__title" data-test="title">PC-COMPTA-0001</span></span>
+        <span data-label="Système" data-test="value">Windows 11 Professionnel</span>
+        <span class="rmm-list__state" data-label="État" data-test="state">En ligne</span>
+        <span class="rmm-list__actions"><button data-test="action"></button></span>
+      </a>
+      <div class="rmm-list__row grid" data-test="plain"><span>Fenêtre</span><span data-label="Jours" data-test="plain-value">lundi, mardi</span></div>
+    </div>`
+  document.body.appendChild(root)
+  return root
+}
+
+describe('arbitrages de design des fiches (#125)', () => {
+  it('375 px : état sur la ligne du nom, titre sur 2 lignes, valeurs sur 1 ligne, actions de 44 px', () => {
+    injectListCss()
+    setWidth(375)
+    const root = sampleOpening()
+    const q = (t: string) => getComputedStyle(root.querySelector<HTMLElement>(`[data-test="${t}"]`)!)
+    expect(q('name').order).toBe('0')
+    expect(q('name').flexBasis).toBe('0px')
+    expect(q('state').order).toBe('1')
+    expect(q('state').flexBasis).toBe('auto')
+    expect(q('value').order).toBe('2')
+    // happy-dom ne restitue pas `-webkit-line-clamp` : la limite de 2 lignes se lit dans la feuille.
+    expect(listCss).toMatch(/\.rmm-list__title \{[^}]*-webkit-line-clamp: 2;/)
+    expect(q('title').whiteSpace).toBe('normal')
+    expect(q('title').overflow).toBe('hidden')
+    expect(q('value').whiteSpace).toBe('nowrap')
+    expect(q('value').textOverflow).toBe('ellipsis')
+    expect(q('action').minHeight).toBe('44px')
+    expect(q('action').minWidth).toBe('44px')
+    // Une fiche qui ne s'ouvre pas garde ses valeurs entières (pas de détail où les retrouver).
+    expect(q('plain-value').whiteSpace).not.toBe('nowrap')
+  })
+
+  it('1 280 px : rien ne change', () => {
+    injectListCss()
+    setWidth(1280)
+    const root = sampleOpening()
+    const q = (t: string) => getComputedStyle(root.querySelector<HTMLElement>(`[data-test="${t}"]`)!)
+    expect(q('state').order).not.toBe('1')
+    expect(q('value').whiteSpace).not.toBe('nowrap')
+    expect(q('action').minHeight).not.toBe('44px')
+  })
+
+  it('le coin n’accueille jamais une action', () => {
+    const app = resolve(process.cwd(), 'app')
+    const offenders = vueFiles(app).flatMap((file) =>
+      [...readFileSync(file, 'utf8').matchAll(/<(button|a|NuxtLink)\b[^>]*rmm-list__corner/g)].map(() => relative(app, file)),
+    )
+    expect(offenders).toEqual([])
+  })
+})
+
 describe('mécanisme des fiches sur un <table>', () => {
   function injectTableCss() {
     const style = document.createElement('style')
@@ -243,9 +303,20 @@ describe('écrans en fiches', () => {
   it('Appareils', async () => {
     const w = await mount(DevicesPage, { route: '/devices' })
     await waitFor(() => w.findAll('[data-test="device-row"]').length === 2)
-    expectCards(w.element.parentElement!, '[data-test="device-row"]', ['Groupe', 'Système', 'Agent', 'Dernière activité', 'État'])
+    // Fiche allégée (#125) : groupe et version de l'agent restent dans le détail, l'état tient sur la ligne du nom.
+    expectCards(w.element.parentElement!, '[data-test="device-row"]', ['Système', 'Dernière activité', 'État'])
     expect(w.get('[data-test="select-page"]').classes()).toContain('rmm-list__keep')
     expect(w.find('.rmm-list__head--tools').exists()).toBe(true)
+    const row = w.get('[data-test="device-row"]')
+    expect(row.findAll('.rmm-list__desktop[data-label]').map((c) => c.attributes('data-label'))).toEqual(['Groupe', 'Agent'])
+    expect(row.get('.rmm-list__state').attributes('data-label')).toBe('État')
+    expect(row.get('.rmm-list__name .rmm-list__link').classes()).toContain('rmm-list__title')
+    expect(row.get('.rmm-list__link').text()).toBe('PC-0001')
+    // La case n'ouvre pas la fiche : elle coche seulement.
+    const path = useRouter().currentRoute.value.path
+    await row.get('[role="checkbox"]').trigger('click')
+    await waitFor(() => row.get('[role="checkbox"]').attributes('aria-checked') === 'true')
+    expect(useRouter().currentRoute.value.path).toBe(path)
   })
 
   it('Exécutions (historique)', async () => {

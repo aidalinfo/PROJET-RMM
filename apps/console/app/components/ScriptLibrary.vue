@@ -54,6 +54,10 @@ onMounted(load)
 
 const canManage = computed(() => has('manage_scripts'))
 const canRun = computed(() => has('run_commands'))
+// Au téléphone, au-delà de 2 actions (exécuter, modifier, supprimer), modifier et supprimer passent derrière
+// « ⋯ » dans le pied de la fiche (#125) ; au bureau, les trois boutons restent affichés.
+const actionsOverflow = computed(() => canRun.value && canManage.value)
+const moreOpenFor = ref<string | null>(null)
 const dateFmt = computed(() => new Intl.DateTimeFormat(locale.value === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium' }))
 
 // Boîte d'ajout et de modification.
@@ -210,7 +214,7 @@ const cols = 'grid-cols-[minmax(260px,2fr)_120px_140px_auto]'
         <div v-else-if="!scripts.length" class="px-5 py-16 text-center text-(--text-2)">{{ t('scripts.empty') }}</div>
         <div v-for="s in scripts" :key="s.id" class="rmm-list__row grid gap-4 items-center px-5 py-3.5 border-b border-(--border)" :class="cols" :data-script="s.id">
           <div class="min-w-0 flex flex-col">
-            <span class="font-semibold truncate">{{ s.name }}</span>
+            <span class="rmm-list__title font-semibold truncate">{{ s.name }}</span>
             <span class="text-ui text-(--text-2) truncate">{{ s.description }}</span>
           </div>
           <span :data-label="t('scripts.columns.shell')"><span class="rmm-pill bg-(--surface-2) text-(--text)">{{ t(`executions.shell.${s.shell}`) }}</span></span>
@@ -219,10 +223,21 @@ const cols = 'grid-cols-[minmax(260px,2fr)_120px_140px_auto]'
             <button v-if="canRun" type="button" class="rmm-btn h-8!" data-test="run-script" @click="emit('run', s)">
               <RmmIcon name="play-arrow" :size="18" />{{ t('scripts.run') }}
             </button>
-            <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="canManage ? t('scripts.edit') : t('scripts.view')" data-test="edit-script" @click="openEdit(s)">
+            <button
+              v-if="actionsOverflow"
+              type="button"
+              class="sm:hidden size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)"
+              :aria-label="t('common.moreActions')"
+              :aria-expanded="moreOpenFor === s.id"
+              data-test="more-actions"
+              @click="moreOpenFor = moreOpenFor === s.id ? null : s.id"
+            >
+              <RmmIcon name="more-horiz" :size="18" />
+            </button>
+            <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :class="actionsOverflow && moreOpenFor !== s.id ? 'max-sm:hidden' : ''" :title="canManage ? t('scripts.edit') : t('scripts.view')" data-test="edit-script" @click="openEdit(s)">
               <RmmIcon :name="canManage ? 'edit' : 'visibility'" :size="18" />
             </button>
-            <button v-if="canManage" type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :title="t('scripts.delete')" data-test="delete-script" @click="toDelete = s; deleteError = null">
+            <button v-if="canManage" type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :class="actionsOverflow && moreOpenFor !== s.id ? 'max-sm:hidden' : ''" :title="t('scripts.delete')" data-test="delete-script" @click="toDelete = s; deleteError = null">
               <RmmIcon name="delete" :size="18" />
             </button>
           </div>

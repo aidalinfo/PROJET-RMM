@@ -106,6 +106,31 @@ describe('ScriptLibrary', () => {
     ])
   })
 
+  it('au téléphone, au-delà de 2 actions : modifier et supprimer derrière « ⋯ » (#125)', async () => {
+    const { fake } = setup(['manage_scripts', 'run_commands'])
+    const w = mountWith(ScriptLibrary, fake)
+    await settle()
+    const more = w.get('[data-test=more-actions]')
+    expect(more.classes()).toContain('sm:hidden')
+    expect(more.attributes('aria-label')).toBe('Plus d’actions')
+    expect(more.attributes('aria-expanded')).toBe('false')
+    expect(w.get('[data-test=edit-script]').classes()).toContain('max-sm:hidden')
+    expect(w.get('[data-test=delete-script]').classes()).toContain('max-sm:hidden')
+    expect(w.get('[data-test=run-script]').classes()).not.toContain('max-sm:hidden')
+    await more.trigger('click')
+    expect(more.attributes('aria-expanded')).toBe('true')
+    expect(w.get('[data-test=edit-script]').classes()).not.toContain('max-sm:hidden')
+    expect(w.get('[data-test=delete-script]').classes()).not.toContain('max-sm:hidden')
+  })
+
+  it('2 actions au plus : pas de « ⋯ »', async () => {
+    const { fake } = setup(['manage_scripts'])
+    const w = mountWith(ScriptLibrary, fake)
+    await settle()
+    expect(w.find('[data-test=more-actions]').exists()).toBe(false)
+    expect(w.get('[data-test=edit-script]').classes()).not.toContain('max-sm:hidden')
+  })
+
   it('lance un script et masque la gestion sans la capacité dédiée', async () => {
     const { fake } = setup(['run_commands'])
     const w = mountWith(ScriptLibrary, fake)

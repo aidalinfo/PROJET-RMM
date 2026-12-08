@@ -115,7 +115,7 @@ const columns = 'grid-cols-[minmax(200px,2fr)_minmax(140px,1.2fr)_110px_90px_170
         </template>
         <div v-for="tok in tokens" :key="tok.id" class="rmm-list__row grid items-center gap-4 px-5 py-3.5 border-b border-(--border)" :class="columns" data-test="token-row">
           <div class="min-w-0">
-            <div class="font-semibold truncate">{{ tok.label }}</div>
+            <div class="rmm-list__title font-semibold truncate">{{ tok.label }}</div>
             <div class="text-ui text-(--text-2)">{{ $t('enrollment.createdAt', { date: formatDateTime(tok.created_at, locale) }) }}</div>
           </div>
           <span class="text-(--text-2) truncate" :data-label="$t('enrollment.columns.group')">{{ groupName(tok.group_id) }}</span>
@@ -125,7 +125,7 @@ const columns = 'grid-cols-[minmax(200px,2fr)_minmax(140px,1.2fr)_110px_90px_170
           <button
             v-if="tok.state === 'active' && can('manage_enrollment')"
             type="button"
-            class="rmm-list__corner size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)"
+            class="rmm-list__actions size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)"
             :title="$t('enrollment.revoke')"
             data-test="revoke"
             @click="revoking = tok"

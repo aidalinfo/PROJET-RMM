@@ -10,10 +10,21 @@
    - `rmm-list__row` : une ligne de données (et ses squelettes), qui devient une fiche ;
    - `data-label` sur une cellule : l'intitulé de sa colonne, affiché au-dessus de la valeur ;
    - `rmm-list__inline` : cellule qui reste à côté de la suivante (case à cocher devant le nom) ;
-   - `rmm-list__actions` : boutons d'action de la ligne, sans intitulé, en pied de fiche ;
-   - `rmm-list__corner` : indicateur gardé en fiche, dans le coin haut droit (déplier une ligne) ;
-   - `rmm-list__desktop` : cellule masquée en fiche (chevron de fin de ligne) ;
+   - `rmm-list__actions` : boutons d'action de la ligne, sans intitulé, toujours en pied de fiche, cibles de
+     44 px ; posée sur un conteneur ou directement sur un bouton ;
+   - `rmm-list__corner` : indicateur d'état gardé dans le coin haut droit (ligne dépliée), jamais une action ;
+   - `rmm-list__name` + `rmm-list__state` : cellule du nom, et état (en ligne, statut) tenu sur la même
+     ligne qu'elle, à droite, sans intitulé ;
+   - `rmm-list__title` : texte du titre (nom, hôte), sur 2 lignes au plus dans une fiche qui s'ouvre ;
+   - `rmm-list__link` : lien du nom qui couvre toute la fiche (lien étiré) ; les autres liens, boutons et
+     cases passent au-dessus et n'ouvrent pas la fiche ; `rmm-list__link--cover` : bouton d'ouverture
+     sans place propre (son icône est masquée, il ne reste que sa couverture) ;
+   - `rmm-list__desktop` : élément masqué en fiche (chevron de fin de ligne, champ laissé au détail) ;
    - `rmm-list__row--dense` (main.css, lignes de 40 px au bureau) : la fiche reprend l'espacement de 14 px.
+
+   Une fiche « qui s'ouvre » est une ligne `<a>` ou `<button>`, ou une ligne qui porte un `rmm-list__link` :
+   elle répond à l'appui, son titre tient sur 2 lignes et ses valeurs sur 1 ligne, terminées par « … » ; la
+   valeur complète reste dans le détail (arbitrages de design de #125).
 
    Un vrai `<table>` suit le même mécanisme : `rmm-list` sur la table, `rmm-list__head` sur le `<thead>`,
    `rmm-list__row` sur chaque `<tr>`. En fiche, la table et son corps deviennent des blocs, et le retrait
@@ -86,8 +97,104 @@
     color: var(--text-3);
   }
 
+  .rmm-list__row > * {
+    order: 2;
+  }
+
+  .rmm-list__row > .rmm-list__inline,
+  .rmm-list__row > .rmm-list__name {
+    order: 0;
+  }
+
+  .rmm-list__row > .rmm-list__name {
+    flex: 1 1 0;
+  }
+
+  .rmm-list__row > .rmm-list__state {
+    order: 1;
+    flex: 0 0 auto;
+    align-self: flex-start;
+  }
+
+  .rmm-list__row > .rmm-list__state[data-label]::before {
+    content: none;
+  }
+
   .rmm-list__row > .rmm-list__actions {
     margin-top: 6px;
+  }
+
+  .rmm-list__actions:is(a, button),
+  .rmm-list__actions :is(a, button) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .rmm-list__row:is(a, button):active,
+  .rmm-list__row:has(.rmm-list__link:active) {
+    background-color: var(--surface-2);
+  }
+
+  .rmm-list__row:has(.rmm-list__link) {
+    position: relative;
+  }
+
+  .rmm-list__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .rmm-list__link:focus-visible {
+    outline: none;
+  }
+
+  .rmm-list__link:focus-visible::after {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .rmm-list__row:has(.rmm-list__link) :is(a, button):not(.rmm-list__link) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .rmm-list__row > .rmm-list__link--cover {
+    flex: 0 0 0;
+    width: 0;
+    height: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .rmm-list__link--cover > * {
+    display: none;
+  }
+
+  [role='checkbox'].rmm-list__inline,
+  .rmm-list__inline > [role='checkbox'] {
+    position: relative;
+  }
+
+  [role='checkbox'].rmm-list__inline::before,
+  .rmm-list__inline > [role='checkbox']::before {
+    content: '';
+    position: absolute;
+    inset: -13px;
+  }
+
+  :is(.rmm-list__row:is(a, button), .rmm-list__row:has(.rmm-list__link)) .rmm-list__title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    white-space: normal;
+  }
+
+  :is(.rmm-list__row:is(a, button), .rmm-list__row:has(.rmm-list__link)) > [data-label] {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .rmm-list__row:has(> .rmm-list__corner) {

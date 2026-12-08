@@ -11,6 +11,7 @@
     "continue": "Continuer",
     "delete": "Supprimer",
     "loading": "Chargement…",
+    "moreActions": "Plus d’actions",
     "remove": "Retirer",
     "retry": "Réessayer",
     "save": "Enregistrer"
@@ -375,6 +376,7 @@
     },
     "member": {
       "open": "Ouvrir la fiche",
+      "openNamed": "Ouvrir la fiche de {name}",
       "active": "Actif",
       "access": "Rôle et accès",
       "security": "Sécurité",

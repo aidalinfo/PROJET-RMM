@@ -11,6 +11,7 @@
     "continue": "Continue",
     "delete": "Delete",
     "loading": "Loading…",
+    "moreActions": "More actions",
     "remove": "Remove",
     "retry": "Retry",
     "save": "Save"
@@ -375,6 +376,7 @@
     },
     "member": {
       "open": "Open details",
+      "openNamed": "Open details for {name}",
       "active": "Active",
       "access": "Role and access",
       "security": "Security",

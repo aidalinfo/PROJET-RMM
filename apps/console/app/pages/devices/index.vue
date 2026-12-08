@@ -354,21 +354,21 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
             @click="openDevice(m)"
           >
             <RmmCheckbox class="rmm-list__inline" :checked="selected.has(m.id)" :label="$t('devices.selection.one', { name: m.hostname })" @toggle="toggle(m.id)" />
-            <div class="flex items-center gap-3 min-w-0">
+            <div class="rmm-list__name flex items-center gap-3 min-w-0">
               <DeviceIcon :os="m.os_family" :online="m.status === 'online'" :disabled="!!m.disabled_at" />
               <div class="min-w-0">
                 <div class="flex items-center gap-2 min-w-0">
-                  <NuxtLink :to="`/devices/${m.id}`" class="block font-semibold truncate text-(--text) no-underline hover:underline" @click.stop>{{ m.hostname }}</NuxtLink>
+                  <NuxtLink :to="`/devices/${m.id}`" class="rmm-list__link rmm-list__title block font-semibold truncate text-(--text) no-underline hover:underline" @click.stop>{{ m.hostname }}</NuxtLink>
                   <HelpRequestBadge v-if="m.help_request" :requested-at="m.help_request.requested_at" />
                 </div>
                 <div class="text-ui text-(--text-2) truncate">{{ m.domain || $t('devices.noDomain') }}</div>
               </div>
             </div>
-            <span class="text-(--text-2) truncate" :data-label="$t('devices.columns.group')">{{ groupName(m.group_id) }}</span>
+            <span class="rmm-list__desktop text-(--text-2) truncate" :data-label="$t('devices.columns.group')">{{ groupName(m.group_id) }}</span>
             <span class="truncate" :data-label="$t('devices.columns.os')">{{ osLabel(m) }}</span>
-            <span class="font-mono text-ui text-(--text-2) truncate" :data-label="$t('devices.columns.agent')">{{ m.agent_version }}</span>
+            <span class="rmm-list__desktop font-mono text-ui text-(--text-2) truncate" :data-label="$t('devices.columns.agent')">{{ m.agent_version }}</span>
             <span class="text-(--text-2) whitespace-nowrap" :title="formatDateTime(m.last_seen_at, locale)" :data-label="$t('devices.columns.lastSeen')">{{ lastSeen(m) }}</span>
-            <span :data-label="$t('devices.columns.status')"><DeviceStatusPill :status="m.status" :disabled="!!m.disabled_at" /></span>
+            <span class="rmm-list__state" :data-label="$t('devices.columns.status')"><DeviceStatusPill :status="m.status" :disabled="!!m.disabled_at" /></span>
           </div>
           <div v-if="loadState === 'success' && machines.length === 0" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">
             {{ emptyText }}

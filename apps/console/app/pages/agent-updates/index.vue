@@ -199,7 +199,7 @@ const releaseCols = 'grid-cols-[minmax(120px,1fr)_110px_100px_100px_minmax(140px
               :class="cols"
               data-test="campaign-row"
             >
-              <span class="font-medium truncate">{{ c.name }}</span>
+              <span class="rmm-list__title font-medium truncate">{{ c.name }}</span>
               <span class="text-ui font-mono truncate" :data-label="$t('agentUpdates.columns.version')">{{ c.version }}</span>
               <span :data-label="$t('agentUpdates.columns.status')"><CampaignStatusPill :status="c.status" /></span>
               <span class="flex flex-col gap-1" :data-label="$t('agentUpdates.columns.progress')">
