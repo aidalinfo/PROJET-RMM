@@ -168,14 +168,26 @@ coupées. Le couper ferme aussitôt les sessions ouvertes de l'organisation. Mê
 5. Sur la page de la demande, la visionneuse rejoint la **même** session : vous voyez ce que fait
    l'agent. **Arrêter la session de l'agent** (page ou liste) la coupe. Elle se ferme aussi à
    l'échéance ou par `desktop_session_end`.
-6. **Pendant la session, votre console n'agit pas sur le parc** (ADR 0022, révision du 7 décembre
-   2026) : toute action de la console est refusée (`409 ai_session_open`), dans toutes vos
-   organisations : validation d'une demande d'agent IA, exécution, script, tâche planifiée, paquet,
-   déploiement, terminal, fichiers, prise en main d'un autre appareil, réglages. Le
-   poste piloté peut être celui où votre console est ouverte : l'agent ne doit pas pouvoir y valider
-   ses propres demandes. Lire, refuser une demande, regarder la session et l'arrêter, annuler une
-   exécution, un déploiement ou une campagne restent permis.
-   Arrêtez la session, puis agissez.
+6. **Pendant la session, votre console ne modifie rien** (ADR 0022, compléments des 7 et 8 décembre
+   2026), dans toutes vos organisations. Le poste piloté peut être celui où votre console est
+   ouverte : l'agent ne doit pas pouvoir y valider ses propres demandes ni s'y donner des accès qui
+   survivraient à la session.
+   - **Parc** (`409 ai_session_open`) : validation d'une demande d'agent IA, exécution, script, tâche
+     planifiée, paquet, déploiement, terminal, fichiers, prise en main d'un autre appareil, réglages.
+     À l'ouverture de la session, vos terminaux et vos vues d'autres appareils déjà ouverts sont
+     fermés ; seule reste la vue de l'appareil que tient l'agent.
+   - **Compte et organisation** (`409 AI_SESSION_OPEN`) : invitation, retrait ou changement de rôle
+     d'un membre, réglages et suppression de l'organisation, profil, mot de passe, double
+     authentification (y compris la reconfirmation par un code), autorisation d'un client MCP,
+     administration de l'instance (comptes, rôles, usurpation). Si la console ne peut pas vérifier
+     l'état des sessions, elle refuse aussi, par prudence (`503 AI_SESSION_STATE_UNAVAILABLE`).
+   - **Restent permis** : lire, refuser une demande, regarder la session et l'arrêter, annuler une
+     exécution, un déploiement ou une campagne ; vous connecter et vous déconnecter, fermer vos
+     sessions, changer d'organisation active, refuser une invitation, révoquer un client MCP dans
+     « Mes connexions ».
+
+   Chaque refus de la console est inscrit au journal d'audit (`auth.ai_session.denied` pour le compte
+   et l'organisation). Arrêtez la session, puis agissez.
 
 Le serveur décode lui-même le flux du poste (H.264 par OpenH264, ou tuiles JPEG) : aucune mise à jour
 des agents des postes. L'image n'est jamais conservée, seulement son empreinte.

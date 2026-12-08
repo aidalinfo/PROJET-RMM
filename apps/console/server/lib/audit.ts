@@ -154,6 +154,28 @@ export function describeAuthAction(path: string, body: Body, returned: unknown):
   }
 }
 
+/** Codes des refus de la garde des sessions d'agent IA (auth.ts, `refuseWhileAiSession`). */
+export const AI_SESSION_REFUSAL_CODES: ReadonlySet<string> = new Set(['AI_SESSION_OPEN', 'AI_SESSION_STATE_UNAVAILABLE'])
+
+/** Action d'audit d'une requête refusée par la garde des sessions d'agent IA. */
+export const AI_SESSION_REFUSAL_ACTION = 'auth.ai_session.denied'
+
+/**
+ * Entrée d'audit d'une requête refusée par la garde des sessions d'agent IA (issue #49) : TOUJOURS une
+ * entrée, que le chemin soit décrit par `describeAuthAction` ou non (profil, URI du TOTP,
+ * `GET /oauth2/authorize`, route ajoutée plus tard). Une seule action pour tous ces refus, que le journal
+ * filtre d'un coup ; l'action demandée, sa cible et ses précisions sont reprises quand elles sont connues.
+ */
+export function describeAiSessionRefusal(path: string, method: string | null, described: AuditDescription | null): AuditDescription {
+  return {
+    action: AI_SESSION_REFUSAL_ACTION,
+    targetType: described?.targetType ?? 'user',
+    targetId: described?.targetId ?? null,
+    organizationId: described?.organizationId ?? null,
+    details: { ...(described?.details ?? {}), requestedAction: described?.action ?? null, path, method },
+  }
+}
+
 /**
  * Chemins de Better Auth qui MODIFIENT un état et ne sont pas audités, avec la raison. Tout autre chemin
  * modifiant (méthode POST) doit être décrit par `describeAuthAction` : figé par un test qui parcourt

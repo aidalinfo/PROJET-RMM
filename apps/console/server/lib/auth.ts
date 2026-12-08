@@ -24,7 +24,7 @@ import { admin, jwt, organization, twoFactor } from 'better-auth/plugins'
 import type { Pool } from 'pg'
 
 import { ac, assignableRoles, CREATOR_ROLE, isInstanceAdmin, roles } from '../../shared/access'
-import { describeAuthAction, isAuditedAdminAction, type AuditResult, type AuditSink } from './audit'
+import { AI_SESSION_REFUSAL_CODES, describeAiSessionRefusal, describeAuthAction, isAuditedAdminAction, type AuditResult, type AuditSink } from './audit'
 import { billingPlugins, billingReference, billingSchemaPlugin, isOrganizationBillingPath, noteAuthLog, noteBillingFailure, runInWebhookScope, sameRmmMarker, type BillingRuntime } from './billing'
 import { DEFAULT_MCP_REDIRECT_ORIGINS, mcpResourceUrl, type ConsoleConfig } from './config'
 import { invitationKey, isInvitationKey } from './invitation-key'
@@ -261,8 +261,15 @@ function impersonatorOf(session: { impersonatedBy?: unknown } | null | undefined
  * déconnecter, couper ses sessions, changer d'organisation active (les services Rust refusent de leur côté
  * toute écriture, dans toutes les organisations), refuser une invitation, finir une usurpation. Rien qui
  * crée un accès, un compte, un rôle ou un secret.
+ *
+ * Se connecter aussi (issue #49) : la connexion ne donne aucun droit que la personne n'a déjà, et sans
+ * cookie de session elle n'était déjà pas gardée (aucune session à lire) ; avec un cookie encore valide,
+ * la refuser empêcherait seulement de se reconnecter. La reconfirmation d'une session OUVERTE par un code
+ * TOTP (`/two-factor/verify-totp`, « mode sudo ») reste refusée : elle rajeunit `auth_time`. Le second
+ * facteur de la connexion n'est pas concerné : Better Auth retire alors le cookie de session.
  */
 export const PERMITTED_DURING_AI_SESSION: ReadonlySet<string> = new Set([
+  '/sign-in/email',
   '/sign-out',
   '/revoke-session',
   '/revoke-sessions',
@@ -537,7 +544,11 @@ export function buildAuthOptions(deps: AuthDeps) {
     // (`ctx.error(...)`, dont le plugin Stripe), classe parente de celle de Better Auth. Avec
     // `instanceof`, ces échecs (ex. refus de Stripe, 400) étaient audités comme des réussites.
     const error = isAPIError(returned) ? returned : null
-    const description = describeAuthAction(ctx.path ?? '', body, error ? undefined : returned)
+    // Refus de la garde des sessions d'agent IA : toujours audité, chemin décrit ou non (issue #49).
+    const errorCode = (error?.body as { code?: unknown } | undefined)?.code
+    const aiRefusal = typeof errorCode === 'string' && AI_SESSION_REFUSAL_CODES.has(errorCode) ? errorCode : null
+    const described = describeAuthAction(ctx.path ?? '', body, error ? undefined : returned)
+    const description = aiRefusal ? describeAiSessionRefusal(ctx.path ?? '', ctx.request?.method ?? null, described) : described
     if (!description) return
     // Consentement : le client n'est cru que d'une demande dont la signature est vérifiée.
     if (ctx.path === '/oauth2/consent') {
@@ -546,7 +557,8 @@ export function buildAuthOptions(deps: AuthDeps) {
       description.targetId = verified && oauthQuery ? new URLSearchParams(oauthQuery).get('client_id') : null
     }
     const failed = error !== null || returned === undefined
-    const result: AuditResult = !failed ? 'success' : error && isDenial(error) ? 'denied' : 'failure'
+    // Une session d'agent IA ouverte est un refus d'autorisation (409) ; un état illisible (503), un échec.
+    const result: AuditResult = !failed ? 'success' : error && (isDenial(error) || aiRefusal === 'AI_SESSION_OPEN') ? 'denied' : 'failure'
     const session = await sessionOf(ctx)
     const returnedUser = !failed && returned && typeof returned === 'object' ? (returned as { user?: { id?: string; email?: string } }).user : undefined
     const ip = ctx.headers?.get(CLIENT_IP_HEADER) || ctx.request?.headers.get(CLIENT_IP_HEADER) || null

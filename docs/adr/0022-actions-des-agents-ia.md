@@ -413,10 +413,11 @@ prise en main, pour rejoindre la session de l'agent sur son poste). La garde est
 rien ajouter. Les outils MCP n'y passent pas. Les jambes spectateur en WebSocket (`GET`) gardent leur
 garde propre.
 
-**Limites hors de portée de rmm-server.** Les routes Better Auth de la console (invitation d'un membre,
-changement de rôle) ne passent pas par rmm-server. Un agent qui tient le clavier du poste de la personne
-peut aussi y laisser un programme qui agira après la fin de la session avec la session du navigateur :
-la garde ne ferme que le temps de la session.
+**Limite hors de portée de rmm-server.** Un agent qui tient le clavier du poste de la personne peut y
+laisser un programme qui agira après la fin de la session avec la session du navigateur : la garde ne
+ferme que le temps de la session. (Les routes Better Auth de la console, invitation d'un membre ou
+changement de rôle, ne passent pas par rmm-server : elles ont leur propre garde depuis le complément
+« la console Nuxt aussi » ci-dessous.)
 
 **Test réel.** `crates/server-api/tests/ai_desktop.rs`
 (`pendant_la_session_toute_ecriture_de_la_console_hors_liste_permise_est_refusee` : `PATCH /scripts/{id}`
@@ -479,3 +480,29 @@ machine, donnerait un shell SYSTEM à l'agent.
 `crates/server-api/src/ai_desktop.rs` (tests du registre et de la règle) et
 `crates/server-api/tests/ai_desktop.rs`
 (`une_jambe_ouverte_avant_la_session_ne_reste_pas_sous_le_clavier_de_l_agent`).
+
+### Complément du 8 décembre 2026 : refus de la console audités, connexion permise (issue #49)
+
+**Contexte.** Suite de #49 côté console, après la garde de #105. Deux écarts avec la demande : un refus
+n'était audité que si le chemin figurait parmi les actions décrites (`describeAuthAction`) ; une
+mise à jour du profil, l'URI du TOTP, `GET /oauth2/authorize` ou une route ajoutée plus tard étaient
+refusés sans trace, et les refus audités sortaient en `failure` (409 n'est pas un refus d'autorisation
+pour `isDenial`). Et la connexion n'était permise que sans cookie de session : avec un cookie encore
+valide, se reconnecter répondait `409 AI_SESSION_OPEN`.
+
+**Décision.**
+- **Chaque refus de la garde est audité** (`recordAudit`, `describeAiSessionRefusal` dans
+  `apps/console/server/lib/audit.ts`) : une seule action, `auth.ai_session.denied`, résultat `denied`
+  pour une session ouverte, `failure` pour un état illisible (`AI_SESSION_STATE_UNAVAILABLE`), avec le
+  chemin et la méthode ; l'action demandée (`requestedAction`), sa cible et ses précisions sont reprises
+  quand le chemin est décrit. Journal de l'organisation active, ou de l'instance selon la règle C5.
+- **`/sign-in/email` rejoint la liste permise** : la connexion ne donne aucun droit que la personne n'a
+  déjà. La reconfirmation d'une session ouverte par un code TOTP (`/two-factor/verify-totp`, « mode
+  sudo ») reste refusée : elle rajeunit `auth_time`. Le second facteur de la connexion n'est pas
+  concerné (Better Auth retire alors le cookie de session).
+
+**Test réel.** `apps/console/tests/integration/console-securite.spec.ts` (bloc `#105`, cas `#49`) :
+chaque route modifiante de `auth.api` servie en HTTP, hors liste permise, répond `409 AI_SESSION_OPEN`
+pendant la session (serveur d'autorisation OAuth compris, MCP servi), avec exactement une entrée
+`auth.ai_session.denied` par refus ; connexion sans cookie, reconnexion avec cookie et déconnexion
+permises, invitation et reconfirmation TOTP toujours refusées et auditées.

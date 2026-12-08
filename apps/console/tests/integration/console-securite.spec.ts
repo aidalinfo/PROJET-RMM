@@ -5,7 +5,8 @@
 // - #24 : chaque chemin modifiant de Better Auth est audité ou déclaré sans audit ; une action
 //   d'administration de l'instance qui ne peut être auditée répond par une erreur ;
 // - #105 (campagne 071226) : pendant une session de dépannage visuel d'un agent IA pour la personne, sa
-//   console ne modifie rien (refus par défaut, échec fermé).
+//   console ne modifie rien (refus par défaut, échec fermé) ; #49 : chaque route modifiante hors liste
+//   permise est refusée et chaque refus audité, la connexion et la déconnexion restent possibles.
 // Better Auth réel sur PostgreSQL ; le parc (schéma `rmm` des services Rust) est simulé dans un schéma
 // propre à la suite, avec les seules colonnes que lit la console.
 import { randomBytes } from 'node:crypto'
@@ -14,7 +15,7 @@ import { createApp, createRouter, toWebHandler } from 'h3'
 import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { createMemoryAuditSink, describeAuthAction, UNAUDITED_MUTATING_PATHS, type AuditEntry, type AuditSink } from '../../server/lib/audit'
+import { AI_SESSION_REFUSAL_ACTION, createMemoryAuditSink, describeAuthAction, UNAUDITED_MUTATING_PATHS, type AuditEntry, type AuditSink } from '../../server/lib/audit'
 import { createAuth, isAiSessionGuarded, type Auth } from '../../server/lib/auth'
 import { checkSchemaName, createPool } from '../../server/lib/db'
 import { createMemoryMailer } from '../../server/lib/mailer'
@@ -384,5 +385,96 @@ describe('#105 : session de dépannage visuel d’un agent IA, la console de la 
     expect(isAiSessionGuarded('POST', '/revoke-other-sessions')).toBe(false)
     // Appel interne (`auth.api.*`) : pas de requête HTTP, pas de navigateur.
     expect(isAiSessionGuarded(undefined, '/organization/invite-member')).toBe(false)
+    // #49 : se connecter reste permis ; reconfirmer une session ouverte par un code TOTP, non.
+    expect(isAiSessionGuarded('POST', '/sign-in/email')).toBe(false)
+    expect(isAiSessionGuarded('POST', '/two-factor/verify-totp')).toBe(true)
+  })
+
+  it('#49 : chaque route modifiante de Better Auth hors liste permise est refusée et auditée pendant la session', async () => {
+    // MCP servi : le serveur d'autorisation OAuth existe, ses routes passent donc par la garde.
+    const served = createAuth({
+      config: { ...config, mcpEnabled: true },
+      pool,
+      mailer: createMemoryMailer(),
+      audit,
+      orgRemnants: createOrgRemnantsReader(pool, FLEET),
+      aiSessions: createAiSessionReader(pool, FLEET),
+    })
+    const owner = new Client(served)
+    await owner.signIn(email('owner'), PASSWORD)
+    expect((await owner.post('/organization/set-active', { organizationId: orgs.a })).status).toBe(200)
+    await clearAiSessions()
+    await aiSession('owner', 'approved')
+    const before = audit.entries.length
+
+    type Endpoint = { path?: unknown; options?: { method?: unknown; metadata?: Record<string, unknown> } }
+    const refused: { method: string; path: string }[] = []
+    const wrong: string[] = []
+    for (const endpoint of Object.values(served.api as Record<string, Endpoint>)) {
+      const path = endpoint?.path
+      if (typeof path !== 'string') continue
+      // Point réservé au serveur (`auth.api.*`), non servi en HTTP.
+      const metadata = endpoint.options?.metadata ?? {}
+      if (metadata.SERVER_ONLY === true || metadata.scope === 'server') continue
+      const declared = endpoint.options?.method
+      const methods = (Array.isArray(declared) ? declared : [declared]).map((m) => String(m).toUpperCase())
+      const write = methods.find((m) => !['GET', 'HEAD', 'OPTIONS'].includes(m))
+      const method = write === '*' ? 'POST' : (write ?? (path.startsWith('/oauth2/') ? 'GET' : null))
+      if (!method || !isAiSessionGuarded(method, path)) continue
+      const url = `/api/auth${path.replace(/:[^/]+/g, 'x')}`
+      // Point qui n'accepte que des formulaires (protocole OAuth) : corps vide encodé comme tel.
+      const types = metadata.allowedMediaTypes
+      const formOnly = Array.isArray(types) && !types.includes('application/json')
+      const handler = (request: Request) => {
+        if (!formOnly || method === 'GET') return served.handler(request)
+        const headers = new Headers(request.headers)
+        headers.set('content-type', 'application/x-www-form-urlencoded')
+        return served.handler(new Request(request.url, { method: request.method, headers, body: '' }))
+      }
+      const res = await owner.send(handler, method as 'GET' | 'POST' | 'DELETE' | 'PUT' | 'PATCH', url, method === 'GET' ? undefined : {})
+      if (res.status !== 409 || res.json?.code !== 'AI_SESSION_OPEN') wrong.push(`${method} ${path} : ${res.status} ${JSON.stringify(res.json)}`)
+      refused.push({ method, path })
+    }
+    expect(wrong).toEqual([])
+    expect(refused.length, 'routes éprouvées').toBeGreaterThanOrEqual(30)
+    for (const route of ['/organization/invite-member', '/organization/update-member-role', '/organization/remove-member', '/organization/update', '/admin/set-role', '/admin/impersonate-user', '/two-factor/disable', '/two-factor/get-totp-uri', '/update-user', '/oauth2/consent', '/oauth2/authorize']) {
+      expect(refused.map((r) => r.path), route).toContain(route)
+    }
+
+    // Une entrée d'audit par refus, chemin décrit ou non (profil, URI du TOTP, autorisation OAuth…).
+    const entries = audit.entries.slice(before).filter((e) => e.action === AI_SESSION_REFUSAL_ACTION)
+    const unaudited = refused.filter(({ method, path }) => entries.filter((e) => e.details.path === path && e.details.method === method).length !== 1)
+    expect(unaudited).toEqual([])
+    expect(entries.length).toBe(refused.length)
+    for (const entry of entries) {
+      expect(entry).toMatchObject({ result: 'denied', actor: { userId: users.owner }, details: { error: 'AI_SESSION_OPEN' } })
+    }
+    // L'action demandée est reprise quand elle est connue.
+    expect(entries.find((e) => e.details.path === '/organization/invite-member')?.details.requestedAction).toBe('member.invite')
+    expect(entries.find((e) => e.details.path === '/update-user')?.details.requestedAction).toBeNull()
+    await clearAiSessions()
+  })
+
+  it('#49 : se connecter, se reconnecter et se déconnecter restent possibles pendant la session', async () => {
+    await clearAiSessions()
+    await aiSession('owner', 'approved')
+    const before = audit.entries.length
+    const client = new Client(auth)
+    const credentials = { email: email('owner'), password: PASSWORD }
+    // Sans cookie, puis avec le cookie de session encore valide.
+    expect((await client.post('/sign-in/email', credentials)).status).toBe(200)
+    const again = await client.post('/sign-in/email', credentials)
+    expect(again.status, JSON.stringify(again.json)).toBe(200)
+    expect((await client.get('/get-session')).json?.user?.id).toBe(users.owner)
+    // La console reste gelée : pas d'invitation, pas de reconfirmation de la session par un code TOTP.
+    const invite = await client.post('/organization/invite-member', { email: `apres-connexion-${RUN}@exemple.test`, role: 'viewer', organizationId: orgs.a })
+    expect([invite.status, invite.json?.code]).toEqual([409, 'AI_SESSION_OPEN'])
+    const stepUp = await client.post('/two-factor/verify-totp', { code: '000000' })
+    expect([stepUp.status, stepUp.json?.code]).toEqual([409, 'AI_SESSION_OPEN'])
+    expect((await client.post('/sign-out')).status).toBe(200)
+    expect((await client.get('/get-session')).json).toBeNull()
+    const denied = audit.entries.slice(before).filter((e) => e.action === AI_SESSION_REFUSAL_ACTION).map((e) => e.details.path)
+    expect(denied).toEqual(['/organization/invite-member', '/two-factor/verify-totp'])
+    await clearAiSessions()
   })
 })
