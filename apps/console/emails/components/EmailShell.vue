@@ -8,11 +8,11 @@
 // consoleHost, footer.
 // Pied : #5c6170 sur #eef0f4 (5,4:1), lien #3d4250 (8,8:1).
 defineProps<{ preheader: string; eyebrow: string; title: string; icon: string }>()
-const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+const FONT = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 </script>
 
 <template>
-  <Layout>
+  <MailLayout>
     <Preheader>{{ preheader }}</Preheader>
 
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#eef0f4" style="background:#eef0f4;">
@@ -60,5 +60,5 @@ const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial
         </td>
       </tr>
     </table>
-  </Layout>
+  </MailLayout>
 </template>

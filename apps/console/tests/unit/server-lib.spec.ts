@@ -139,6 +139,31 @@ describe('gabarits de courriel', () => {
       }
     }
   })
+  it("police système : aucune requête vers un tiers à l'ouverture, Inter seulement si installée, Arial sous Outlook (#138)", () => {
+    const base = 'https://rmm.client-a.test'
+    const STACK = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+    for (const locale of ['fr', 'en'] as const) {
+      for (const m of [
+        resetPasswordMail(locale, 'a@b.test', 'Alice', `${base}/reset-password/jeton`),
+        verifyEmailMail(locale, 'a@b.test', 'Alice', `${base}/api/auth/verify-email?token=t`),
+        invitationMail(locale, 'a@b.test', 'Julien', 'Cabinet Morel', 'admin', `${base}/invitation/abc`),
+      ]) {
+        expect(m.html).toContain(`<html lang="${locale}"`)
+        // Plus de Google Fonts, ni d'aucune ressource chargée à l'ouverture hors de la console.
+        expect(m.html).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com|<link\b|@import|url\(/i)
+        const urls = [...m.html.matchAll(/https?:\/\/[^\s"'<>)]+/g)].map((u) => new URL(u[0]).origin)
+        expect(urls.length).toBeGreaterThan(0)
+        expect(new Set(urls)).toEqual(new Set([base]))
+        // Pile de polices de la marque sur chaque texte (hors lien en chasse fixe et bloc Outlook).
+        expect(m.html).toContain(`font-family:${STACK};`)
+        const families = [...m.html.matchAll(/font-family: ?([^;"]+)/g)].map((f) => f[1])
+        for (const family of families) {
+          expect([STACK, 'Arial, sans-serif !important', "'SFMono-Regular',Menlo,Consolas,monospace"]).toContain(family)
+        }
+        expect(m.html).toMatch(/<!--\[if mso\]>\s*<style>[^<]*font-family: Arial, sans-serif !important/)
+      }
+    }
+  })
   it('fichier du signe : PNG servi par la console, au chemin exempté des listes d’IP (#138)', () => {
     expect(BRAND_MARK_PATH).toBe('/email/rmm-hub.png')
     const png = readFileSync(fileURLToPath(new URL(`../../public${BRAND_MARK_PATH}`, import.meta.url)))

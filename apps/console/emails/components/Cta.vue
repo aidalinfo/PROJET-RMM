@@ -2,7 +2,7 @@
 // Bouton « bulletproof » (table + bgcolor) suivi du lien en clair, pour un client qui n'affiche pas le
 // bouton. `fallback` : la phrase qui introduit le lien. Blanc sur #156cdd : 5,0:1.
 defineProps<{ href: string; fallback: string }>()
-const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+const FONT = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 </script>
 
 <template>
