@@ -247,6 +247,20 @@ describe('arbitrages de design des fiches (#125)', () => {
     expect(q('action').minHeight).not.toBe('44px')
   })
 
+  it('375 px : `rmm-list__clamp` limite le titre à 2 lignes même hors fiche qui s’ouvre, sans toucher au blanc', () => {
+    injectListCss()
+    setWidth(375)
+    const root = document.createElement('div')
+    root.innerHTML = `<div class="rmm-list"><div class="rmm-list__row grid"><span class="rmm-list__state" data-test="time">10:00:05</span><span class="rmm-list__name rmm-list__title rmm-list__clamp" style="white-space: pre-wrap" data-test="text">Get-Process  |  Sort CPU</span></div></div>`
+    document.body.appendChild(root)
+    const q = (t: string) => getComputedStyle(root.querySelector<HTMLElement>(`[data-test="${t}"]`)!)
+    expect(q('text').overflow).toBe('hidden')
+    expect(q('text').whiteSpace).toBe('pre-wrap')
+    expect(q('text').order).toBe('0')
+    expect(q('time').order).toBe('1')
+    expect(listCss).toMatch(/\.rmm-list__title\.rmm-list__clamp \{[^}]*-webkit-line-clamp: 2;/)
+  })
+
   it('le coin n’accueille jamais une action', () => {
     const app = resolve(process.cwd(), 'app')
     const offenders = vueFiles(app).flatMap((file) =>
@@ -376,13 +390,14 @@ describe('grilles compactes à 375 px (vérifiées par calcul)', () => {
       const classes = gridClasses('app/components/FileBrowser.vue', marker)
       expect(phoneRemainder(classes, [80])).toBeGreaterThanOrEqual(150)
     }
-    expect(readFileSync(resolve(process.cwd(), 'app/components/FileBrowser.vue'), 'utf8')).toContain('max-sm:col-start-2">{{ formatDate(entry.modified) }}')
+    // Design (#125) : ligne 2, la date sous le nom, en petit texte gris ; pas de fiches, la liste reste dense.
+    expect(readFileSync(resolve(process.cwd(), 'app/components/FileBrowser.vue'), 'utf8')).toContain('text-(--text-2) max-sm:col-start-2 max-sm:text-small" data-test="files-modified"')
   })
 
   it('exécution en direct : code et durée sous le nom', () => {
     // Rangée d'un appareil (bouton dépliable) ; `auto` : la pastille d'état.
     expect(phoneRemainder(gridClasses('app/components/ExecutionLive.vue', '20px_minmax'), [110])).toBeGreaterThanOrEqual(120)
-    expect(readFileSync(resolve(process.cwd(), 'app/components/ExecutionLive.vue'), 'utf8')).toContain('max-sm:col-start-2" data-test="exit-code"')
+    expect(readFileSync(resolve(process.cwd(), 'app/components/ExecutionLive.vue'), 'utf8')).toContain('max-sm:col-start-2" :class="run.exitCode !== null && run.exitCode !== 0 ? \'max-sm:text-(--err)\' : \'\'" data-test="exit-code"')
   })
 
   it('Audit : la colonne centrale tient, et les identifiants insécables y passent à la ligne', () => {

@@ -117,6 +117,23 @@ describe('ExecutionLive', () => {
     expect(fake.calls('GET', /^\/machines\//)).toHaveLength(0)
   })
 
+  it('au téléphone, un code de sortie différent de 0 est en rouge d’erreur (#125)', async () => {
+    const { s, fake } = setup()
+    const w = mountWith(ExecutionLive, fake, { executionId: EXEC })
+    await settle()
+    s.send('snapshot', {
+      type: 'snapshot',
+      results: [
+        res(M1, 'completed', { exit_code: 0, duration_ms: 800, hostname: 'PC-COMPTA-01', machine_deleted: false }),
+        res(M2, 'failed', { exit_code: 2, duration_ms: 900, hostname: 'PC-ATELIER-07', machine_deleted: false }),
+      ],
+    })
+    await settle()
+    expect(row(w, M2).find('[data-test=exit-code]').text()).toBe('code 2')
+    expect(row(w, M2).find('[data-test=exit-code]').classes()).toEqual(expect.arrayContaining(['max-sm:text-(--err)', 'max-sm:col-start-2']))
+    expect(row(w, M1).find('[data-test=exit-code]').classes()).not.toContain('max-sm:text-(--err)')
+  })
+
   it('une exécution introuvable affiche un message clair', async () => {
     const fake = fakeApi([me(['view_machines']), route('GET', `/executions/${EXEC}/events`, () => json({ code: 'not_found', message: '' }, 404))])
     const w = mountWith(ExecutionLive, fake, { executionId: EXEC })

@@ -16,6 +16,7 @@
    - `rmm-list__name` + `rmm-list__state` : cellule du nom, et état (en ligne, statut) tenu sur la même
      ligne qu'elle, à droite, sans intitulé ;
    - `rmm-list__title` : texte du titre (nom, hôte), sur 2 lignes au plus dans une fiche qui s'ouvre ;
+     avec `rmm-list__clamp`, sur 2 lignes au plus partout, sans toucher à son blanc (saisies d'une session) ;
    - `rmm-list__link` : lien du nom qui couvre toute la fiche (lien étiré) ; les autres liens, boutons et
      cases passent au-dessus et n'ouvrent pas la fiche ; `rmm-list__link--cover` : bouton d'ouverture
      sans place propre (son icône est masquée, il ne reste que sa couverture) ;
@@ -189,6 +190,13 @@
     -webkit-line-clamp: 2;
     overflow: hidden;
     white-space: normal;
+  }
+
+  .rmm-list__title.rmm-list__clamp {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
   }
 
   :is(.rmm-list__row:is(a, button), .rmm-list__row:has(.rmm-list__link)) > [data-label] {

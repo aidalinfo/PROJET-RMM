@@ -218,11 +218,14 @@ describe('Relecture d’une session terminal', () => {
     await waitFor(() => w.get('[data-test="input-user"]').text() === 'Claire Morel')
     expect(w.findAll('[data-test="input-text"]').map((c) => c.text())).toEqual(['whoami', 'exit'])
     expect(w.findAll('[data-test="input-user"]').map((c) => c.text())).toEqual(['Claire Morel', 'Bruno Petit'])
-    // Fiche sous 640 px (#125) : l'heure en titre, membre et texte avec leur intitulé.
+    // Fiche sous 640 px (#125, design) : le texte tapé en titre (mono, 2 lignes au plus), l'heure en haut à
+    // droite, le membre avec son intitulé.
     expect(w.find('[data-test="replay-inputs"] table.rmm-list > thead.rmm-list__head').exists()).toBe(true)
     const line = w.get('[data-test="input-line"]')
     expect(line.classes()).toContain('rmm-list__row')
-    expect(line.findAll('td').map((c) => c.attributes('data-label') ?? null)).toEqual([null, 'Membre', 'Saisie'])
+    expect(line.findAll('td').map((c) => c.attributes('data-label') ?? null)).toEqual([null, 'Membre', null])
+    expect(line.get('[data-test="input-time"]').classes()).toContain('rmm-list__state')
+    expect(line.get('[data-test="input-text"]').classes()).toEqual(expect.arrayContaining(['rmm-list__name', 'rmm-list__title', 'rmm-list__clamp', 'font-mono']))
     await w.get('[data-test="inputs-user"]').setValue(BRUNO)
     await waitFor(() => w.findAll('[data-test="input-line"]').length === 1)
     expect(w.get('[data-test="input-text"]').text()).toBe('exit')

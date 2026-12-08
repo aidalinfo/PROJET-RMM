@@ -367,7 +367,7 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
             <span class="whitespace-nowrap overflow-hidden text-ellipsis">{{ entry.name }}</span>
           </span>
           <span class="text-right font-mono text-small text-(--text-2)">{{ entry.kind === 'file' ? formatSize(entry.size, units) : '—' }}</span>
-          <span class="text-ui text-(--text-2) max-sm:col-start-2">{{ formatDate(entry.modified) }}</span>
+          <span class="text-ui text-(--text-2) max-sm:col-start-2 max-sm:text-small" data-test="files-modified">{{ formatDate(entry.modified) }}</span>
         </div>
         <div v-if="entries.length === 0" class="px-5 py-14 text-center text-(--text-2)" data-test="files-empty">{{ t('files.empty') }}</div>
       </template>
