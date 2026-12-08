@@ -256,12 +256,12 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
     </div>
 
     <div class="rmm-card overflow-x-auto">
-      <div class="min-w-[900px]">
-        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
+      <div class="min-w-[900px] rmm-list">
+        <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
           <span>{{ t('events.columns.level') }}</span><span>{{ t('events.columns.time') }}</span><span>{{ t('events.columns.provider') }}</span><span>{{ t('events.columns.eventId') }}</span><span>{{ t('events.columns.message') }}</span>
         </div>
         <template v-if="loading && !records.length">
-          <div v-for="i in 5" :key="i" class="grid gap-4 items-center px-5 py-3.5 border-b border-(--border)" :class="cols">
+          <div v-for="i in 5" :key="i" class="rmm-list__row grid gap-4 items-center px-5 py-3.5 border-b border-(--border)" :class="cols">
             <div class="h-3 w-16 rounded bg-(--surface-2)" /><div class="h-3 w-28 rounded bg-(--surface-2)" /><div class="h-3 w-32 rounded bg-(--surface-2)" /><div class="h-3 w-10 rounded bg-(--surface-2)" /><div class="h-3 w-64 rounded bg-(--surface-2)" />
           </div>
         </template>
@@ -270,17 +270,17 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
           v-for="r in records"
           :key="`${r.log}-${r.record_id}`"
           type="button"
-          class="w-full grid gap-4 items-center px-5 py-3 border-b border-(--border) bg-transparent text-left cursor-pointer hover:bg-(--surface-2)"
+          class="rmm-list__row w-full grid gap-4 items-center px-5 py-3 border-b border-(--border) bg-transparent text-left cursor-pointer hover:bg-(--surface-2)"
           :class="[cols, loading ? 'opacity-60' : '']"
           :data-record="r.record_id"
           @click="selected = r"
         >
           <span><EventReducedPill v-if="r.reduced" /><EventLevelPill v-else :level="r.level" /></span>
-          <span v-if="r.time_unknown" class="text-ui text-(--text-3) italic" data-test="unknown-time">{{ t('events.unknownTime') }}</span>
-          <span v-else class="text-ui text-(--text-2) font-mono">{{ dateFmt.format(new Date(r.time_created)) }}</span>
-          <span class="text-ui truncate">{{ r.provider }}</span>
-          <span class="text-ui font-mono">{{ r.reduced ? '—' : r.event_id }}</span>
-          <span class="text-ui truncate">{{ firstLine(r.message) }}</span>
+          <span v-if="r.time_unknown" class="text-ui text-(--text-3) italic" :data-label="t('events.columns.time')" data-test="unknown-time">{{ t('events.unknownTime') }}</span>
+          <span v-else class="text-ui text-(--text-2) font-mono" :data-label="t('events.columns.time')">{{ dateFmt.format(new Date(r.time_created)) }}</span>
+          <span class="text-ui truncate" :data-label="t('events.columns.provider')">{{ r.provider }}</span>
+          <span class="text-ui font-mono" :data-label="t('events.columns.eventId')">{{ r.reduced ? '—' : r.event_id }}</span>
+          <span class="text-ui truncate" :data-label="t('events.columns.message')">{{ firstLine(r.message) }}</span>
         </button>
       </div>
     </div>

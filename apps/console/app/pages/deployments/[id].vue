@@ -243,20 +243,20 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_200px_90px_minmax(150px,1fr)_80px_m
       <section class="flex flex-col gap-3">
         <h2 class="rmm-h2">{{ $t('deployments.detail.machines') }}</h2>
         <div class="rmm-card overflow-x-auto">
-          <div class="min-w-[920px]">
-            <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
+          <div class="min-w-[920px] rmm-list">
+            <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
               <span>{{ $t('deployments.targets.machine') }}</span><span>{{ $t('deployments.targets.status') }}</span><span>{{ $t('deployments.targets.exitCode') }}</span><span>{{ $t('deployments.targets.date') }}</span><span>{{ $t('deployments.targets.attempts') }}</span><span>{{ $t('deployments.targets.stage') }}</span><span />
             </div>
             <div v-if="!targets.length" class="px-5 py-10 text-center text-(--text-2)">{{ $t('deployments.targets.empty') }}</div>
             <template v-for="tg in targets" :key="tg.machine_id">
-              <button type="button" class="w-full grid gap-4 items-center px-5 py-3 border-b border-(--border) bg-transparent text-left text-ui cursor-pointer hover:bg-(--surface-2)" :class="cols" :aria-expanded="expanded.has(tg.machine_id)" :data-target="tg.machine_id" @click="toggle(tg.machine_id)">
+              <button type="button" class="rmm-list__row w-full grid gap-4 items-center px-5 py-3 border-b border-(--border) bg-transparent text-left text-ui cursor-pointer hover:bg-(--surface-2)" :class="cols" :aria-expanded="expanded.has(tg.machine_id)" :data-target="tg.machine_id" @click="toggle(tg.machine_id)">
                 <span class="min-w-0 flex items-center gap-2"><span class="font-medium truncate">{{ tg.hostname }}</span><DeletedMachinePill v-if="tg.machine_deleted" /></span>
-                <span><TargetStatusPill :status="tg.status" /></span>
-                <span class="font-mono" data-test="exit-code">{{ tg.exit_code ?? '—' }}</span>
-                <span class="text-(--text-2)" data-test="target-date">{{ formatDateTime(targetDate(tg), locale) || '—' }}</span>
-                <span class="font-mono">{{ tg.attempts }}/{{ deployment.max_attempts }}</span>
-                <span class="text-(--text-2) truncate">{{ stageText(tg.stage) }}</span>
-                <RmmIcon :name="expanded.has(tg.machine_id) ? 'expand-less' : 'expand-more'" :size="18" class="text-(--text-3)" />
+                <span :data-label="$t('deployments.targets.status')"><TargetStatusPill :status="tg.status" /></span>
+                <span class="font-mono" :data-label="$t('deployments.targets.exitCode')" data-test="exit-code">{{ tg.exit_code ?? '—' }}</span>
+                <span class="text-(--text-2)" :data-label="$t('deployments.targets.date')" data-test="target-date">{{ formatDateTime(targetDate(tg), locale) || '—' }}</span>
+                <span class="font-mono" :data-label="$t('deployments.targets.attempts')">{{ tg.attempts }}/{{ deployment.max_attempts }}</span>
+                <span class="text-(--text-2) truncate" :data-label="$t('deployments.targets.stage')">{{ stageText(tg.stage) }}</span>
+                <RmmIcon :name="expanded.has(tg.machine_id) ? 'expand-less' : 'expand-more'" :size="18" class="rmm-list__corner text-(--text-3)" />
               </button>
               <div v-if="expanded.has(tg.machine_id)" class="px-5 py-3 border-b border-(--border) bg-(--surface-2) flex flex-col gap-2" data-test="target-log">
                 <span v-if="tg.failure_reason" class="text-ui" :class="tg.status === 'not_applicable' ? 'text-(--text-2)' : 'text-(--err)'">{{ translateReason(tg.failure_reason, t) }}</span>
@@ -272,7 +272,7 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_200px_90px_minmax(150px,1fr)_80px_m
         <h2 class="rmm-h2">{{ $t('deployments.detail.journal') }}</h2>
         <div class="rmm-card flex flex-col" data-test="journal">
           <div v-if="!events.length" class="px-5 py-8 text-center text-(--text-2)">{{ $t('deployments.detail.journalEmpty') }}</div>
-          <div v-for="(e, i) in journal" :key="e.id" class="flex items-start gap-3 px-5 py-2.5 text-ui" :class="i ? 'border-t border-(--border)' : ''" :data-event="e.kind">
+          <div v-for="(e, i) in journal" :key="e.id" class="rmm-list__row flex items-start gap-3 px-5 py-2.5 text-ui" :class="i ? 'border-t border-(--border)' : ''" :data-event="e.kind">
             <span class="w-[150px] shrink-0 text-(--text-2)">{{ formatDateTime(e.occurred_at, locale) }}</span>
             <span class="w-[170px] shrink-0 font-medium" data-test="event-label">{{ e.label }}</span>
             <span v-if="e.machine_id" class="w-[140px] shrink-0 font-mono truncate">{{ hostnames.get(e.machine_id) ?? e.machine_id.slice(0, 8) }}</span>

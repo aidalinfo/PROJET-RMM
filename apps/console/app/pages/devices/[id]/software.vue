@@ -77,17 +77,17 @@ function installDate(value: string | null | undefined): string {
       <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
     </div>
     <div v-else class="rmm-card overflow-x-auto">
-      <div class="min-w-[720px]">
-        <div class="grid grid-cols-[minmax(220px,2fr)_minmax(160px,1.3fr)_140px_130px] gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)">
+      <div class="min-w-[720px] rmm-list">
+        <div class="rmm-list__head grid grid-cols-[minmax(220px,2fr)_minmax(160px,1.3fr)_140px_130px] gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)">
           <span>{{ $t('devices.software.columns.name') }}</span><span>{{ $t('devices.software.columns.publisher') }}</span><span>{{ $t('devices.software.columns.version') }}</span><span>{{ $t('devices.software.columns.installed') }}</span>
         </div>
         <div v-if="state === 'pending'" class="px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
         <template v-else>
-          <div v-for="(s, i) in filtered" :key="`${s.name}-${s.version}-${i}`" class="grid grid-cols-[minmax(220px,2fr)_minmax(160px,1.3fr)_140px_130px] gap-4 items-center px-5 py-3 border-b border-(--border)" data-test="software-row">
+          <div v-for="(s, i) in filtered" :key="`${s.name}-${s.version}-${i}`" class="rmm-list__row grid grid-cols-[minmax(220px,2fr)_minmax(160px,1.3fr)_140px_130px] gap-4 items-center px-5 py-3 border-b border-(--border)" data-test="software-row">
             <span class="font-medium truncate" :title="s.name">{{ s.name }}</span>
-            <span class="text-(--text-2) truncate">{{ s.publisher }}</span>
-            <span class="font-mono text-ui text-(--text-2) truncate">{{ s.version }}</span>
-            <span class="text-ui text-(--text-2)">{{ installDate(s.install_date) }}</span>
+            <span class="text-(--text-2) truncate" :data-label="$t('devices.software.columns.publisher')">{{ s.publisher }}</span>
+            <span class="font-mono text-ui text-(--text-2) truncate" :data-label="$t('devices.software.columns.version')">{{ s.version }}</span>
+            <span class="text-ui text-(--text-2)" :data-label="$t('devices.software.columns.installed')">{{ installDate(s.install_date) }}</span>
           </div>
           <div v-if="filtered.length === 0" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ items.length ? $t('devices.software.noMatch') : $t('devices.software.empty') }}</div>
         </template>

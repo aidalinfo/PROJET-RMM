@@ -167,9 +167,9 @@ const cols = 'grid-cols-[28px_minmax(260px,2fr)_120px_minmax(120px,1fr)_90px_min
 
       <div v-if="meStatus === 'success' && !can('view_machines')" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ $t('parc.forbidden') }}</div>
       <div v-else class="rmm-card overflow-x-auto">
-        <div class="min-w-[860px]">
-          <div class="grid gap-4 items-center px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
-            <span><RmmCheckbox v-if="canInstall && updates.length" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" :label="$t('updates.selectAll')" @toggle="toggleAll" /></span>
+        <div class="min-w-[860px] rmm-list">
+          <div class="rmm-list__head grid gap-4 items-center px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="[cols, canInstall && updates.length ? 'rmm-list__head--tools' : '']">
+            <span class="rmm-list__keep"><RmmCheckbox v-if="canInstall && updates.length" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" :label="$t('updates.selectAll')" @toggle="toggleAll" /></span>
             <span>{{ $t('updates.columns.title') }}</span><span>{{ $t('updates.columns.kb') }}</span><span>{{ $t('updates.columns.classification') }}</span><span>{{ $t('updates.columns.size') }}</span><span>{{ $t('updates.columns.flags') }}</span>
           </div>
           <div v-if="state === 'error'" class="px-5 py-16 text-center text-(--text-2)" data-test="load-error">
@@ -178,16 +178,16 @@ const cols = 'grid-cols-[28px_minmax(260px,2fr)_120px_minmax(120px,1fr)_90px_min
           </div>
           <div v-else-if="state === 'pending'" class="px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
           <div v-else-if="!updates.length" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ pending?.collected_at ? $t('updates.empty') : $t('updates.emptyNever') }}</div>
-          <div v-for="u in updates" :key="u.update_id" class="grid gap-4 items-center px-5 py-3 border-b border-(--border) text-ui" :class="cols" :data-update="u.update_id">
-            <span><RmmCheckbox v-if="canInstall" :checked="selected.has(u.update_id)" :label="$t('updates.selectOne', { title: u.title })" @toggle="toggle(u.update_id)" /></span>
+          <div v-for="u in updates" :key="u.update_id" class="rmm-list__row grid gap-4 items-center px-5 py-3 border-b border-(--border) text-ui" :class="cols" :data-update="u.update_id">
+            <span class="rmm-list__inline"><RmmCheckbox v-if="canInstall" :checked="selected.has(u.update_id)" :label="$t('updates.selectOne', { title: u.title })" @toggle="toggle(u.update_id)" /></span>
             <span class="min-w-0 flex flex-col">
               <span class="font-medium">{{ u.title }}</span>
               <span v-if="u.severity" class="text-small text-(--text-2)">{{ u.severity }}</span>
             </span>
-            <span class="font-mono text-(--text-2)">{{ u.kb_article_ids.map((kb) => `KB${kb}`).join(', ') || '—' }}</span>
-            <span class="text-(--text-2) truncate">{{ u.classification ?? '—' }}</span>
-            <span class="font-mono text-(--text-2)">{{ u.size_bytes != null ? formatBytes(u.size_bytes, locale) : '—' }}</span>
-            <span class="flex gap-1.5 flex-wrap">
+            <span class="font-mono text-(--text-2)" :data-label="$t('updates.columns.kb')">{{ u.kb_article_ids.map((kb) => `KB${kb}`).join(', ') || '—' }}</span>
+            <span class="text-(--text-2) truncate" :data-label="$t('updates.columns.classification')">{{ u.classification ?? '—' }}</span>
+            <span class="font-mono text-(--text-2)" :data-label="$t('updates.columns.size')">{{ u.size_bytes != null ? formatBytes(u.size_bytes, locale) : '—' }}</span>
+            <span class="flex gap-1.5 flex-wrap" :data-label="$t('updates.columns.flags')">
               <span v-if="u.reboot_required" class="rmm-pill bg-(--warn-soft) text-(--warn)">{{ $t('updates.reboot') }}</span>
               <span v-if="u.is_downloaded" class="rmm-pill bg-(--surface-2) text-(--text-2)">{{ $t('updates.downloaded') }}</span>
             </span>

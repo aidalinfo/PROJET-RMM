@@ -46,8 +46,8 @@ const cols = 'grid-cols-[150px_minmax(240px,2fr)_120px_170px_minmax(120px,1fr)_2
 <template>
   <div class="flex flex-col gap-3">
     <div class="rmm-card overflow-x-auto">
-      <div class="min-w-[900px]">
-        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
+      <div class="min-w-[900px] rmm-list">
+        <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
           <span>{{ t('executions.history.date') }}</span><span>{{ t('executions.history.script') }}</span><span>{{ t('executions.history.shell') }}</span><span>{{ t('executions.history.context') }}</span><span>{{ t('executions.history.author') }}</span><span />
         </div>
         <div v-if="failed" class="px-5 py-16 text-center text-(--text-2)">
@@ -55,7 +55,7 @@ const cols = 'grid-cols-[150px_minmax(240px,2fr)_120px_170px_minmax(120px,1fr)_2
           <button type="button" class="rmm-btn ml-3" @click="load(offset)">{{ t('common.retry') }}</button>
         </div>
         <template v-else-if="loading && !items.length">
-          <div v-for="i in 4" :key="i" class="grid gap-4 items-center px-5 py-4 border-b border-(--border)" :class="cols">
+          <div v-for="i in 4" :key="i" class="rmm-list__row grid gap-4 items-center px-5 py-4 border-b border-(--border)" :class="cols">
             <div class="h-3 w-24 rounded bg-(--surface-2)" /><div class="h-3 w-48 rounded bg-(--surface-2)" /><div class="h-3 w-16 rounded bg-(--surface-2)" /><div class="h-3 w-24 rounded bg-(--surface-2)" /><div class="h-3 w-20 rounded bg-(--surface-2)" /><span />
           </div>
         </template>
@@ -64,16 +64,16 @@ const cols = 'grid-cols-[150px_minmax(240px,2fr)_120px_170px_minmax(120px,1fr)_2
           v-for="e in items"
           :key="e.id"
           :to="`/executions/${e.id}`"
-          class="grid gap-4 items-center px-5 py-3.5 border-b border-(--border) text-(--text) no-underline hover:no-underline hover:bg-(--surface-2)"
+          class="rmm-list__row grid gap-4 items-center px-5 py-3.5 border-b border-(--border) text-(--text) no-underline hover:no-underline hover:bg-(--surface-2)"
           :class="cols"
           :data-execution="e.id"
         >
           <span class="text-ui text-(--text-2)">{{ dateFmt.format(new Date(e.created_at)) }}</span>
-          <span class="font-mono text-ui truncate">{{ firstLine(e.script) }}</span>
-          <span><span class="rmm-pill bg-(--surface-2) text-(--text)">{{ t(`executions.shell.${e.shell}`) }}</span></span>
-          <span class="flex items-center gap-1.5 text-ui"><RmmIcon :name="e.context === 'system' ? 'shield' : 'person'" :size="16" class="text-(--text-2)" />{{ t(`executions.context.${e.context}`) }}</span>
-          <span class="text-ui text-(--text-2) truncate">{{ authorName ? authorName(e.author) : e.author }}</span>
-          <RmmIcon name="chevron-right" :size="18" class="text-(--text-3)" />
+          <span class="font-mono text-ui truncate" :data-label="t('executions.history.script')">{{ firstLine(e.script) }}</span>
+          <span :data-label="t('executions.history.shell')"><span class="rmm-pill bg-(--surface-2) text-(--text)">{{ t(`executions.shell.${e.shell}`) }}</span></span>
+          <span class="flex items-center gap-1.5 text-ui" :data-label="t('executions.history.context')"><RmmIcon :name="e.context === 'system' ? 'shield' : 'person'" :size="16" class="text-(--text-2)" />{{ t(`executions.context.${e.context}`) }}</span>
+          <span class="text-ui text-(--text-2) truncate" :data-label="t('executions.history.author')">{{ authorName ? authorName(e.author) : e.author }}</span>
+          <RmmIcon name="chevron-right" :size="18" class="rmm-list__desktop text-(--text-3)" />
         </NuxtLink>
       </div>
     </div>

@@ -104,35 +104,35 @@ const columns = 'grid-cols-[minmax(200px,2fr)_minmax(140px,1.2fr)_110px_90px_170
       <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
     </div>
     <div v-else class="rmm-card overflow-x-auto">
-      <div class="min-w-[860px]">
-        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="columns">
+      <div class="min-w-[860px] rmm-list">
+        <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="columns">
           <span>{{ $t('enrollment.columns.label') }}</span><span>{{ $t('enrollment.columns.group') }}</span><span>{{ $t('enrollment.columns.state') }}</span><span>{{ $t('enrollment.columns.uses') }}</span><span>{{ $t('enrollment.columns.expires') }}</span><span />
         </div>
         <template v-if="state === 'pending' && tokens.length === 0">
-          <div v-for="i in 3" :key="i" class="grid items-center gap-4 px-5 py-3.5 border-b border-(--border)" :class="columns">
+          <div v-for="i in 3" :key="i" class="rmm-list__row grid items-center gap-4 px-5 py-3.5 border-b border-(--border)" :class="columns">
             <div class="h-3 w-40 rounded bg-(--surface-2)" /><div class="h-3 w-24 rounded bg-(--surface-2)" /><div class="h-3 w-16 rounded bg-(--surface-2)" /><div class="h-3 w-10 rounded bg-(--surface-2)" /><div class="h-3 w-28 rounded bg-(--surface-2)" /><span />
           </div>
         </template>
-        <div v-for="tok in tokens" :key="tok.id" class="grid items-center gap-4 px-5 py-3.5 border-b border-(--border)" :class="columns" data-test="token-row">
+        <div v-for="tok in tokens" :key="tok.id" class="rmm-list__row grid items-center gap-4 px-5 py-3.5 border-b border-(--border)" :class="columns" data-test="token-row">
           <div class="min-w-0">
             <div class="font-semibold truncate">{{ tok.label }}</div>
             <div class="text-ui text-(--text-2)">{{ $t('enrollment.createdAt', { date: formatDateTime(tok.created_at, locale) }) }}</div>
           </div>
-          <span class="text-(--text-2) truncate">{{ groupName(tok.group_id) }}</span>
-          <span><span class="rmm-pill" :class="stateTone[tok.state]">{{ $t(`enrollment.state.${tok.state}`) }}</span></span>
-          <span class="font-mono text-ui">{{ tok.use_count }}/{{ tok.max_uses }}</span>
-          <span class="text-ui text-(--text-2)">{{ formatDateTime(tok.revoked_at ?? tok.expires_at, locale) }}</span>
+          <span class="text-(--text-2) truncate" :data-label="$t('enrollment.columns.group')">{{ groupName(tok.group_id) }}</span>
+          <span :data-label="$t('enrollment.columns.state')"><span class="rmm-pill" :class="stateTone[tok.state]">{{ $t(`enrollment.state.${tok.state}`) }}</span></span>
+          <span class="font-mono text-ui" :data-label="$t('enrollment.columns.uses')">{{ tok.use_count }}/{{ tok.max_uses }}</span>
+          <span class="text-ui text-(--text-2)" :data-label="$t('enrollment.columns.expires')">{{ formatDateTime(tok.revoked_at ?? tok.expires_at, locale) }}</span>
           <button
             v-if="tok.state === 'active' && can('manage_enrollment')"
             type="button"
-            class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)"
+            class="rmm-list__corner size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)"
             :title="$t('enrollment.revoke')"
             data-test="revoke"
             @click="revoking = tok"
           >
             <RmmIcon name="block" :size="18" />
           </button>
-          <span v-else />
+          <span v-else class="rmm-list__desktop" />
         </div>
         <div v-if="state === 'success' && tokens.length === 0" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ $t('enrollment.empty') }}</div>
       </div>

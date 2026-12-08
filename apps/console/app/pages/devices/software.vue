@@ -95,15 +95,15 @@ function submit() {
       <button type="button" class="rmm-btn ml-3" @click="load">{{ $t('common.retry') }}</button>
     </div>
     <div v-else-if="state !== 'idle'" class="rmm-card overflow-x-auto">
-      <div class="min-w-[640px]">
-        <div class="grid grid-cols-[minmax(200px,1.5fr)_minmax(200px,2fr)_160px] gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)">
+      <div class="min-w-[640px] rmm-list">
+        <div class="rmm-list__head grid grid-cols-[minmax(200px,1.5fr)_minmax(200px,2fr)_160px] gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)">
           <span>{{ $t('software.columns.device') }}</span><span>{{ $t('software.columns.software') }}</span><span>{{ $t('software.columns.version') }}</span>
         </div>
         <div v-if="state === 'pending' && results.length === 0" class="px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
-        <div v-for="r in results" :key="`${r.machine_id}-${r.name}-${r.version}`" class="grid grid-cols-[minmax(200px,1.5fr)_minmax(200px,2fr)_160px] gap-4 items-center px-5 py-3.5 border-b border-(--border)" data-test="software-row">
+        <div v-for="r in results" :key="`${r.machine_id}-${r.name}-${r.version}`" class="rmm-list__row grid grid-cols-[minmax(200px,1.5fr)_minmax(200px,2fr)_160px] gap-4 items-center px-5 py-3.5 border-b border-(--border)" data-test="software-row">
           <NuxtLink :to="`/devices/${r.machine_id}/software`" class="font-semibold truncate">{{ r.hostname }}</NuxtLink>
-          <span class="truncate">{{ r.name }}</span>
-          <span class="font-mono text-ui text-(--text-2)">{{ r.version ?? $t('software.noVersion') }}</span>
+          <span class="truncate" :data-label="$t('software.columns.software')">{{ r.name }}</span>
+          <span class="font-mono text-ui text-(--text-2)" :data-label="$t('software.columns.version')">{{ r.version ?? $t('software.noVersion') }}</span>
         </div>
         <div v-if="state === 'success' && results.length === 0" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ $t('software.empty') }}</div>
       </div>

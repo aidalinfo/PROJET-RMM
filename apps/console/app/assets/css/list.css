@@ -1,0 +1,95 @@
+/* Listes en fiches au téléphone (brandbook v0.3 « tableaux en cartes », issue #125).
+
+   Une liste de la console est une grille : un en-tête et des lignes qui partagent une constante de
+   colonnes (`grid-cols-[…]`), dans un bloc de largeur minimale (`min-w-[…]`) que la carte fait défiler.
+   Sous 640 px, ces classes la passent en fiches empilées, une par ligne, sans toucher au DOM :
+
+   - `rmm-list` : le bloc de largeur minimale (il reprend la largeur de l'écran) ;
+   - `rmm-list__head` : l'en-tête, masqué à l'écran mais lu par les lecteurs d'écran ;
+     `rmm-list__head--tools` le garde affiché pour ses `rmm-list__keep` (case « sélectionner la page ») ;
+   - `rmm-list__row` : une ligne de données (et ses squelettes), qui devient une fiche ;
+   - `data-label` sur une cellule : l'intitulé de sa colonne, affiché au-dessus de la valeur ;
+   - `rmm-list__inline` : cellule qui reste à côté de la suivante (case à cocher devant le nom) ;
+   - `rmm-list__actions` : boutons d'action de la ligne, sans intitulé, en pied de fiche ;
+   - `rmm-list__corner` : indicateur gardé en fiche, dans le coin haut droit (déplier une ligne) ;
+   - `rmm-list__desktop` : cellule masquée en fiche (chevron de fin de ligne).
+
+   Toutes les règles sont dans la requête 640 px : au-delà, le rendu est celui de la grille. Elles sont hors
+   de toute couche (`@layer`) pour l'emporter sur les utilitaires de Tailwind (`grid`, `min-w-[…]`, `gap-4`). */
+@media (max-width: 639.98px) {
+  .rmm-list {
+    min-width: 0;
+  }
+
+  .rmm-list__head:not(.rmm-list__head--tools),
+  .rmm-list__head--tools > :not(.rmm-list__keep) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .rmm-list__head--tools {
+    display: flex;
+    align-items: center;
+  }
+
+  .rmm-list__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 2px;
+  }
+
+  .rmm-list__row > * {
+    flex: 1 1 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .rmm-list__row > .rmm-list__inline {
+    flex: 0 0 auto;
+  }
+
+  .rmm-list__row > .rmm-list__inline + * {
+    flex-basis: 0;
+  }
+
+  .rmm-list__row > [data-label] {
+    flex-wrap: wrap;
+  }
+
+  .rmm-list__row > [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    flex: 0 0 100%;
+    margin-top: 6px;
+    font-size: var(--text-caption);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+
+  .rmm-list__row > .rmm-list__actions {
+    margin-top: 6px;
+  }
+
+  .rmm-list__row:has(> .rmm-list__corner) {
+    position: relative;
+    padding-right: 48px;
+  }
+
+  .rmm-list__row > .rmm-list__corner {
+    position: absolute;
+    top: 14px;
+    right: 20px;
+  }
+
+  .rmm-list__desktop {
+    display: none;
+  }
+}

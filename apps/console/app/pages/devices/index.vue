@@ -334,13 +334,13 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
     </div>
     <template v-else-if="filters.view === 'list'">
       <div class="rmm-card overflow-x-auto">
-        <div class="min-w-[1040px]">
-          <div class="grid items-center gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="columns">
-            <RmmCheckbox :checked="allOnPage" :indeterminate="someOnPage" :label="$t('devices.selection.page')" data-test="select-page" @toggle="toggleAll" />
+        <div class="min-w-[1040px] rmm-list">
+          <div class="rmm-list__head rmm-list__head--tools grid items-center gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="columns">
+            <RmmCheckbox class="rmm-list__keep" :checked="allOnPage" :indeterminate="someOnPage" :label="$t('devices.selection.page')" data-test="select-page" @toggle="toggleAll" />
             <span>{{ $t('devices.columns.device') }}</span><span>{{ $t('devices.columns.group') }}</span><span>{{ $t('devices.columns.os') }}</span><span>{{ $t('devices.columns.agent') }}</span><span>{{ $t('devices.columns.lastSeen') }}</span><span>{{ $t('devices.columns.status') }}</span>
           </div>
           <template v-if="loadState === 'pending' && machines.length === 0">
-            <div v-for="i in 6" :key="i" class="grid items-center gap-4 px-5 py-3.5 border-b border-(--border)" :class="columns" data-test="skeleton">
+            <div v-for="i in 6" :key="i" class="rmm-list__row grid items-center gap-4 px-5 py-3.5 border-b border-(--border)" :class="columns" data-test="skeleton">
               <span /><div class="flex items-center gap-3"><div class="size-[38px] rounded-(--radius-sm) bg-(--surface-2)" /><div class="h-3 w-36 rounded bg-(--surface-2)" /></div>
               <div class="h-3 w-24 rounded bg-(--surface-2)" /><div class="h-3 w-28 rounded bg-(--surface-2)" /><div class="h-3 w-14 rounded bg-(--surface-2)" /><div class="h-3 w-20 rounded bg-(--surface-2)" /><div class="h-3 w-16 rounded bg-(--surface-2)" />
             </div>
@@ -348,12 +348,12 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
           <div
             v-for="m in machines"
             :key="m.id"
-            class="grid items-center gap-4 px-5 py-3.5 border-b border-(--border) cursor-pointer hover:bg-(--surface-2)"
+            class="rmm-list__row grid items-center gap-4 px-5 py-3.5 border-b border-(--border) cursor-pointer hover:bg-(--surface-2)"
             :class="[columns, selected.has(m.id) ? 'bg-(--accent-soft)/40' : '', loadState === 'pending' ? 'opacity-60' : '']"
             data-test="device-row"
             @click="openDevice(m)"
           >
-            <RmmCheckbox :checked="selected.has(m.id)" :label="$t('devices.selection.one', { name: m.hostname })" @toggle="toggle(m.id)" />
+            <RmmCheckbox class="rmm-list__inline" :checked="selected.has(m.id)" :label="$t('devices.selection.one', { name: m.hostname })" @toggle="toggle(m.id)" />
             <div class="flex items-center gap-3 min-w-0">
               <DeviceIcon :os="m.os_family" :online="m.status === 'online'" :disabled="!!m.disabled_at" />
               <div class="min-w-0">
@@ -364,11 +364,11 @@ const columns = 'grid-cols-[28px_minmax(220px,2.2fr)_minmax(150px,1.3fr)_minmax(
                 <div class="text-ui text-(--text-2) truncate">{{ m.domain || $t('devices.noDomain') }}</div>
               </div>
             </div>
-            <span class="text-(--text-2) truncate">{{ groupName(m.group_id) }}</span>
-            <span class="truncate">{{ osLabel(m) }}</span>
-            <span class="font-mono text-ui text-(--text-2) truncate">{{ m.agent_version }}</span>
-            <span class="text-(--text-2) whitespace-nowrap" :title="formatDateTime(m.last_seen_at, locale)">{{ lastSeen(m) }}</span>
-            <span><DeviceStatusPill :status="m.status" :disabled="!!m.disabled_at" /></span>
+            <span class="text-(--text-2) truncate" :data-label="$t('devices.columns.group')">{{ groupName(m.group_id) }}</span>
+            <span class="truncate" :data-label="$t('devices.columns.os')">{{ osLabel(m) }}</span>
+            <span class="font-mono text-ui text-(--text-2) truncate" :data-label="$t('devices.columns.agent')">{{ m.agent_version }}</span>
+            <span class="text-(--text-2) whitespace-nowrap" :title="formatDateTime(m.last_seen_at, locale)" :data-label="$t('devices.columns.lastSeen')">{{ lastSeen(m) }}</span>
+            <span :data-label="$t('devices.columns.status')"><DeviceStatusPill :status="m.status" :disabled="!!m.disabled_at" /></span>
           </div>
           <div v-if="loadState === 'success' && machines.length === 0" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">
             {{ emptyText }}

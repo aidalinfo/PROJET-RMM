@@ -84,8 +84,8 @@ const cols = 'grid-cols-[minmax(180px,1.3fr)_minmax(160px,1fr)_minmax(150px,1fr)
 
     <div v-if="meStatus === 'success' && !can('view_machines')" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ $t('parc.forbidden') }}</div>
     <div v-else class="rmm-card overflow-x-auto">
-      <div class="min-w-[960px]">
-        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
+      <div class="min-w-[960px] rmm-list">
+        <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
           <span>{{ $t('scheduledTasks.columns.name') }}</span><span>{{ $t('scheduledTasks.columns.script') }}</span><span>{{ $t('scheduledTasks.columns.recurrence') }}</span><span>{{ $t('scheduledTasks.columns.next') }}</span><span>{{ $t('scheduledTasks.columns.state') }}</span><span />
         </div>
         <div v-if="state === 'error'" class="px-5 py-16 text-center text-(--text-2)" data-test="load-error">
@@ -94,15 +94,15 @@ const cols = 'grid-cols-[minmax(180px,1.3fr)_minmax(160px,1fr)_minmax(150px,1fr)
         </div>
         <div v-else-if="state === 'pending'" class="px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
         <div v-else-if="!items.length" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ $t('scheduledTasks.empty') }}</div>
-        <div v-for="task in items" :key="task.id" class="grid gap-4 items-center px-5 py-3.5 border-b border-(--border) text-ui" :class="cols" data-test="task-row">
+        <div v-for="task in items" :key="task.id" class="rmm-list__row grid gap-4 items-center px-5 py-3.5 border-b border-(--border) text-ui" :class="cols" data-test="task-row">
           <NuxtLink :to="`/scheduled-tasks/${task.id}`" class="font-medium truncate">{{ task.name }}</NuxtLink>
-          <span class="text-(--text-2) truncate">{{ task.script_name }}</span>
-          <span class="flex flex-col"><span class="font-mono">{{ task.cron }}</span><span class="text-small text-(--text-3)">{{ task.timezone }}</span></span>
-          <span class="text-(--text-2)">{{ task.next_run_at ? formatInZone(task.next_run_at, task.timezone, locale) : '—' }}</span>
-          <span>
+          <span class="text-(--text-2) truncate" :data-label="$t('scheduledTasks.columns.script')">{{ task.script_name }}</span>
+          <span class="flex flex-col" :data-label="$t('scheduledTasks.columns.recurrence')"><span class="font-mono">{{ task.cron }}</span><span class="text-small text-(--text-3)">{{ task.timezone }}</span></span>
+          <span class="text-(--text-2)" :data-label="$t('scheduledTasks.columns.next')">{{ task.next_run_at ? formatInZone(task.next_run_at, task.timezone, locale) : '—' }}</span>
+          <span :data-label="$t('scheduledTasks.columns.state')">
             <span class="rmm-pill" :class="task.enabled ? 'bg-(--ok-soft) text-(--ok)' : 'bg-(--surface-2) text-(--text-2)'">{{ $t(task.enabled ? 'scheduledTasks.enabled' : 'scheduledTasks.paused') }}</span>
           </span>
-          <span class="flex justify-end gap-1">
+          <span class="rmm-list__actions flex justify-end gap-1">
             <template v-if="can('run_commands')">
               <NuxtLink :to="`/scheduled-tasks/${task.id}`" class="size-8 grid place-items-center rounded-(--radius-sm) text-(--text-2) hover:bg-(--surface-2)" :title="$t('scheduledTasks.edit')"><RmmIcon name="edit" :size="18" /></NuxtLink>
               <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('common.delete')" data-test="delete-task" @click="askDelete(task)"><RmmIcon name="delete" :size="18" /></button>

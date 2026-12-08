@@ -181,8 +181,8 @@ const releaseCols = 'grid-cols-[minmax(120px,1fr)_110px_100px_100px_minmax(140px
       <section class="flex flex-col gap-3">
         <h2 class="rmm-h2">{{ $t('agentUpdates.campaigns') }}</h2>
         <div class="rmm-card overflow-x-auto">
-          <div class="min-w-[900px]">
-            <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
+          <div class="min-w-[900px] rmm-list">
+            <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
               <span>{{ $t('agentUpdates.columns.name') }}</span><span>{{ $t('agentUpdates.columns.version') }}</span><span>{{ $t('agentUpdates.columns.status') }}</span><span>{{ $t('agentUpdates.columns.progress') }}</span><span>{{ $t('agentUpdates.columns.created') }}</span><span />
             </div>
             <div v-if="state === 'error'" class="px-5 py-16 text-center text-(--text-2)" data-test="load-error">
@@ -195,22 +195,22 @@ const releaseCols = 'grid-cols-[minmax(120px,1fr)_110px_100px_100px_minmax(140px
               v-for="c in items"
               :key="c.id"
               :to="`/agent-updates/${c.id}`"
-              class="grid gap-4 items-center px-5 py-3.5 border-b border-(--border) text-(--text) no-underline hover:no-underline hover:bg-(--surface-2)"
+              class="rmm-list__row grid gap-4 items-center px-5 py-3.5 border-b border-(--border) text-(--text) no-underline hover:no-underline hover:bg-(--surface-2)"
               :class="cols"
               data-test="campaign-row"
             >
               <span class="font-medium truncate">{{ c.name }}</span>
-              <span class="text-ui font-mono truncate">{{ c.version }}</span>
-              <span><CampaignStatusPill :status="c.status" /></span>
-              <span class="flex flex-col gap-1">
+              <span class="text-ui font-mono truncate" :data-label="$t('agentUpdates.columns.version')">{{ c.version }}</span>
+              <span :data-label="$t('agentUpdates.columns.status')"><CampaignStatusPill :status="c.status" /></span>
+              <span class="flex flex-col gap-1" :data-label="$t('agentUpdates.columns.progress')">
                 <span class="h-1.5 rounded-full bg-(--surface-2) overflow-hidden flex">
                   <span class="h-full bg-(--ok)" :style="{ width: `${c.counts.total ? (done(c.counts) / c.counts.total) * 100 : 0}%` }" />
                   <span class="h-full bg-(--err)" :style="{ width: `${c.counts.total ? (failed(c.counts) / c.counts.total) * 100 : 0}%` }" />
                 </span>
                 <span class="text-small text-(--text-2)">{{ $t('agentUpdates.progressText', { done: done(c.counts), failed: failed(c.counts), total: c.counts.total }) }}</span>
               </span>
-              <span class="text-ui text-(--text-2)">{{ formatDateTime(c.created_at, locale) }}</span>
-              <RmmIcon name="chevron-right" :size="18" class="text-(--text-3)" />
+              <span class="text-ui text-(--text-2)" :data-label="$t('agentUpdates.columns.created')">{{ formatDateTime(c.created_at, locale) }}</span>
+              <RmmIcon name="chevron-right" :size="18" class="rmm-list__desktop text-(--text-3)" />
             </NuxtLink>
           </div>
         </div>
@@ -231,21 +231,21 @@ const releaseCols = 'grid-cols-[minmax(120px,1fr)_110px_100px_100px_minmax(140px
           </button>
         </div>
         <div class="rmm-card overflow-x-auto">
-          <div class="min-w-[860px]">
-            <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="releaseCols">
+          <div class="min-w-[860px] rmm-list">
+            <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="releaseCols">
               <span>{{ $t('agentUpdates.releases.version') }}</span><span>{{ $t('agentUpdates.releases.os') }}</span><span>{{ $t('agentUpdates.releases.arch') }}</span><span>{{ $t('agentUpdates.releases.size') }}</span><span>{{ $t('agentUpdates.releases.sha256') }}</span><span>{{ $t('agentUpdates.releases.published') }}</span><span />
             </div>
             <div v-if="releasesState === 'error'" class="px-5 py-10 text-center text-(--text-2)" data-test="releases-error">{{ $t('agentUpdates.releases.loadError') }}</div>
             <div v-else-if="releasesState === 'pending' && !releases.length" class="px-5 py-8 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
             <div v-else-if="!releases.length" class="px-5 py-10 text-center text-(--text-2)" data-test="releases-empty">{{ $t('agentUpdates.releases.empty') }}</div>
-            <div v-for="r in releases" :key="r.id" class="grid gap-4 items-center px-5 py-3 border-b border-(--border) text-ui" :class="releaseCols" data-test="release-row">
+            <div v-for="r in releases" :key="r.id" class="rmm-list__row grid gap-4 items-center px-5 py-3 border-b border-(--border) text-ui" :class="releaseCols" data-test="release-row">
               <span class="font-mono font-medium truncate">{{ r.version }}</span>
-              <span>{{ $t(`agentUpdates.os.${r.os_family}`) }}<span v-if="r.kind !== 'binary'" class="text-(--text-2)" data-test="release-kind"> · {{ $t(`agentUpdates.kind.${r.kind}`) }}</span></span>
-              <span class="font-mono">{{ $t(`agentUpdates.arch.${r.arch}`) }}</span>
-              <span>{{ formatBytes(r.size_bytes, locale) }}</span>
-              <span class="font-mono text-(--text-2) truncate" :title="r.sha256">{{ shortSha(r.sha256) }}</span>
-              <span class="text-(--text-2)">{{ formatDateTime(r.published_at, locale) }}</span>
-              <span class="flex justify-end">
+              <span :data-label="$t('agentUpdates.releases.os')">{{ $t(`agentUpdates.os.${r.os_family}`) }}<span v-if="r.kind !== 'binary'" class="text-(--text-2)" data-test="release-kind"> · {{ $t(`agentUpdates.kind.${r.kind}`) }}</span></span>
+              <span class="font-mono" :data-label="$t('agentUpdates.releases.arch')">{{ $t(`agentUpdates.arch.${r.arch}`) }}</span>
+              <span :data-label="$t('agentUpdates.releases.size')">{{ formatBytes(r.size_bytes, locale) }}</span>
+              <span class="font-mono text-(--text-2) truncate" :title="r.sha256" :data-label="$t('agentUpdates.releases.sha256')">{{ shortSha(r.sha256) }}</span>
+              <span class="text-(--text-2)" :data-label="$t('agentUpdates.releases.published')">{{ formatDateTime(r.published_at, locale) }}</span>
+              <span class="rmm-list__actions flex justify-end">
                 <button v-if="isInstanceAdmin" type="button" class="rmm-btn h-8! text-small" data-test="retire" @click="askRetire(r)">{{ $t('agentUpdates.retire.action') }}</button>
               </span>
             </div>

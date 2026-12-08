@@ -67,8 +67,8 @@ const cols = 'grid-cols-[minmax(200px,1.2fr)_minmax(200px,2fr)_140px_120px_24px]
 
     <div v-if="meStatus === 'success' && !can('view_machines')" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ $t('parc.forbidden') }}</div>
     <div v-else class="rmm-card overflow-x-auto">
-      <div class="min-w-[760px]">
-        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
+      <div class="min-w-[760px] rmm-list">
+        <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
           <span>{{ $t('packages.columns.name') }}</span><span>{{ $t('packages.columns.description') }}</span><span>{{ $t('packages.columns.created') }}</span><span>{{ $t('packages.columns.state') }}</span><span />
         </div>
         <div v-if="state === 'error'" class="px-5 py-16 text-center text-(--text-2)" data-test="load-error">
@@ -81,7 +81,7 @@ const cols = 'grid-cols-[minmax(200px,1.2fr)_minmax(200px,2fr)_140px_120px_24px]
           v-for="p in items"
           :key="p.id"
           :to="`/packages/${p.id}`"
-          class="grid gap-4 items-center px-5 py-3.5 border-b border-(--border) text-(--text) no-underline hover:no-underline hover:bg-(--surface-2)"
+          class="rmm-list__row grid gap-4 items-center px-5 py-3.5 border-b border-(--border) text-(--text) no-underline hover:no-underline hover:bg-(--surface-2)"
           :class="[cols, p.retired_at ? 'opacity-70' : '']"
           data-test="package-row"
         >
@@ -89,13 +89,13 @@ const cols = 'grid-cols-[minmax(200px,1.2fr)_minmax(200px,2fr)_140px_120px_24px]
             <span class="size-8 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent-strong)"><RmmIcon name="deployed-code" :size="18" /></span>
             <span class="font-medium truncate">{{ p.name }}</span>
           </span>
-          <span class="text-ui text-(--text-2) truncate">{{ p.description }}</span>
-          <span class="text-ui text-(--text-2)">{{ formatDate(p.created_at, locale) }}</span>
-          <span>
+          <span class="text-ui text-(--text-2) truncate" :data-label="$t('packages.columns.description')">{{ p.description }}</span>
+          <span class="text-ui text-(--text-2)" :data-label="$t('packages.columns.created')">{{ formatDate(p.created_at, locale) }}</span>
+          <span :data-label="$t('packages.columns.state')">
             <span v-if="p.retired_at" class="rmm-pill bg-(--surface-2) text-(--text-2)" data-test="retired">{{ $t('packages.retired') }}</span>
             <span v-else class="rmm-pill bg-(--ok-soft) text-(--ok)">{{ $t('packages.available') }}</span>
           </span>
-          <RmmIcon name="chevron-right" :size="18" class="text-(--text-3)" />
+          <RmmIcon name="chevron-right" :size="18" class="rmm-list__desktop text-(--text-3)" />
         </NuxtLink>
       </div>
     </div>

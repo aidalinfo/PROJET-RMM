@@ -1,6 +1,7 @@
 /* Thème de la console : jetons de la maquette, direction « graphite » (docs/console/maquette.md §1). */
 @import "tailwindcss";
 @import "@nuxt/ui";
+@import "./list.css";
 
 @theme static {
   --font-sans: 'Geist', system-ui, sans-serif;

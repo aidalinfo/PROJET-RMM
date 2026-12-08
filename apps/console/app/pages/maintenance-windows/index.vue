@@ -104,8 +104,8 @@ const cols = 'grid-cols-[minmax(180px,1.2fr)_minmax(160px,1fr)_minmax(150px,1fr)
 
     <div v-if="meStatus === 'success' && !can('view_machines')" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ $t('parc.forbidden') }}</div>
     <div v-else class="rmm-card overflow-x-auto">
-      <div class="min-w-[960px]">
-        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
+      <div class="min-w-[960px] rmm-list">
+        <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
           <span>{{ $t('maintenance.columns.name') }}</span><span>{{ $t('maintenance.columns.days') }}</span><span>{{ $t('maintenance.columns.hours') }}</span><span>{{ $t('maintenance.columns.timezone') }}</span><span>{{ $t('maintenance.columns.next') }}</span><span />
         </div>
         <div v-if="state === 'error'" class="px-5 py-16 text-center text-(--text-2)" data-test="load-error">
@@ -114,13 +114,13 @@ const cols = 'grid-cols-[minmax(180px,1.2fr)_minmax(160px,1fr)_minmax(150px,1fr)
         </div>
         <div v-else-if="state === 'pending'" class="px-5 py-10 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
         <div v-else-if="!items.length" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ $t('maintenance.empty') }}</div>
-        <div v-for="w in items" :key="w.id" class="grid gap-4 items-center px-5 py-3.5 border-b border-(--border) text-ui" :class="cols" data-test="window-row">
+        <div v-for="w in items" :key="w.id" class="rmm-list__row grid gap-4 items-center px-5 py-3.5 border-b border-(--border) text-ui" :class="cols" data-test="window-row">
           <span class="font-medium truncate">{{ w.name }}</span>
-          <span class="text-(--text-2)">{{ daysText(w) }}</span>
-          <span class="font-mono" data-test="window-hours">{{ hoursText(w) }}</span>
-          <span class="font-mono text-(--text-2)" data-test="window-timezone">{{ w.timezone }}</span>
-          <span class="text-(--text-2)">{{ w.next_opening_at ? formatInZone(w.next_opening_at, w.timezone, locale) : $t('maintenance.noNext') }}</span>
-          <span class="flex justify-end gap-1">
+          <span class="text-(--text-2)" :data-label="$t('maintenance.columns.days')">{{ daysText(w) }}</span>
+          <span class="font-mono" :data-label="$t('maintenance.columns.hours')" data-test="window-hours">{{ hoursText(w) }}</span>
+          <span class="font-mono text-(--text-2)" :data-label="$t('maintenance.columns.timezone')" data-test="window-timezone">{{ w.timezone }}</span>
+          <span class="text-(--text-2)" :data-label="$t('maintenance.columns.next')">{{ w.next_opening_at ? formatInZone(w.next_opening_at, w.timezone, locale) : $t('maintenance.noNext') }}</span>
+          <span class="rmm-list__actions flex justify-end gap-1">
             <template v-if="can('manage_packages')">
               <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('maintenance.edit')" data-test="edit-window" @click="openEditor(w)"><RmmIcon name="edit" :size="18" /></button>
               <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('common.delete')" data-test="delete-window" @click="askDelete(w)"><RmmIcon name="delete" :size="18" /></button>

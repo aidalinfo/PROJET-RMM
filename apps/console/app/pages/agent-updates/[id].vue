@@ -168,20 +168,20 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_110px_minmax(110px,0.8fr)_minmax(11
       <section class="flex flex-col gap-3">
         <h2 class="rmm-h2">{{ $t('agentUpdates.detail.machines') }}</h2>
         <div class="rmm-card overflow-x-auto">
-          <div class="min-w-[900px]">
-            <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
+          <div class="min-w-[900px] rmm-list">
+            <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
               <span>{{ $t('agentUpdates.targets.machine') }}</span><span>{{ $t('agentUpdates.targets.os') }}</span><span>{{ $t('agentUpdates.targets.from') }}</span><span>{{ $t('agentUpdates.targets.current') }}</span><span>{{ $t('agentUpdates.targets.status') }}</span><span>{{ $t('agentUpdates.targets.date') }}</span>
             </div>
             <div v-if="!targets.length" class="px-5 py-10 text-center text-(--text-2)">{{ $t('agentUpdates.targets.empty') }}</div>
             <div v-for="tg in targets" :key="tg.machine_id" class="flex flex-col border-b border-(--border)" :data-target="tg.machine_id">
-              <div class="grid gap-4 items-center px-5 py-3 text-ui" :class="cols">
+              <div class="rmm-list__row grid gap-4 items-center px-5 py-3 text-ui" :class="cols">
                 <span v-if="tg.machine_deleted" class="min-w-0 flex items-center gap-2"><span class="font-medium truncate">{{ tg.hostname }}</span><DeletedMachinePill /></span>
                 <NuxtLink v-else :to="`/devices/${tg.machine_id}`" class="font-medium truncate">{{ tg.hostname }}</NuxtLink>
-                <span class="text-(--text-2)">{{ tg.os_family ? $t(`agentUpdates.os.${tg.os_family}`) : '—' }}</span>
-                <span class="font-mono text-(--text-2) truncate">{{ tg.from_version ?? '—' }}</span>
-                <span class="font-mono truncate">{{ tg.current_version }}</span>
-                <span><UpdateTargetStatusPill :status="tg.status" /></span>
-                <span class="text-(--text-2)">{{ formatDateTime(targetDate(tg), locale) || '—' }}</span>
+                <span class="text-(--text-2)" :data-label="$t('agentUpdates.targets.os')">{{ tg.os_family ? $t(`agentUpdates.os.${tg.os_family}`) : '—' }}</span>
+                <span class="font-mono text-(--text-2) truncate" :data-label="$t('agentUpdates.targets.from')">{{ tg.from_version ?? '—' }}</span>
+                <span class="font-mono truncate" :data-label="$t('agentUpdates.targets.current')">{{ tg.current_version }}</span>
+                <span :data-label="$t('agentUpdates.targets.status')"><UpdateTargetStatusPill :status="tg.status" /></span>
+                <span class="text-(--text-2)" :data-label="$t('agentUpdates.targets.date')">{{ formatDateTime(targetDate(tg), locale) || '—' }}</span>
               </div>
               <span v-if="tg.status === 'awaiting_user'" class="px-5 pb-3 -mt-1 text-small text-(--text-2)" data-test="target-awaiting-user">{{ $t('agentUpdates.targetHelp.awaiting_user') }}</span>
               <span v-if="tg.reason" class="px-5 pb-3 -mt-1 text-small" :class="tg.status === 'rejected' || tg.status === 'rolled_back' || tg.status === 'failed' ? 'text-(--err)' : 'text-(--text-2)'" data-test="target-reason">{{ translateReason(tg.reason, t) }}</span>

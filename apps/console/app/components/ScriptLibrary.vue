@@ -198,8 +198,8 @@ const cols = 'grid-cols-[minmax(260px,2fr)_120px_140px_auto]'
     </div>
 
     <div class="rmm-card overflow-x-auto">
-      <div class="min-w-[760px]">
-        <div class="grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
+      <div class="min-w-[760px] rmm-list">
+        <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
           <span>{{ t('scripts.columns.name') }}</span><span>{{ t('scripts.columns.shell') }}</span><span>{{ t('scripts.columns.updated') }}</span><span />
         </div>
         <div v-if="failed" class="px-5 py-16 text-center text-(--text-2)">
@@ -208,14 +208,14 @@ const cols = 'grid-cols-[minmax(260px,2fr)_120px_140px_auto]'
         </div>
         <div v-else-if="loading && !scripts.length" class="px-5 py-16 text-center text-(--text-2)">{{ t('common.loading') }}</div>
         <div v-else-if="!scripts.length" class="px-5 py-16 text-center text-(--text-2)">{{ t('scripts.empty') }}</div>
-        <div v-for="s in scripts" :key="s.id" class="grid gap-4 items-center px-5 py-3.5 border-b border-(--border)" :class="cols" :data-script="s.id">
+        <div v-for="s in scripts" :key="s.id" class="rmm-list__row grid gap-4 items-center px-5 py-3.5 border-b border-(--border)" :class="cols" :data-script="s.id">
           <div class="min-w-0 flex flex-col">
             <span class="font-semibold truncate">{{ s.name }}</span>
             <span class="text-ui text-(--text-2) truncate">{{ s.description }}</span>
           </div>
-          <span><span class="rmm-pill bg-(--surface-2) text-(--text)">{{ t(`executions.shell.${s.shell}`) }}</span></span>
-          <span class="text-ui text-(--text-2)">{{ dateFmt.format(new Date(s.updated_at)) }}</span>
-          <div class="flex gap-1 justify-end">
+          <span :data-label="t('scripts.columns.shell')"><span class="rmm-pill bg-(--surface-2) text-(--text)">{{ t(`executions.shell.${s.shell}`) }}</span></span>
+          <span class="text-ui text-(--text-2)" :data-label="t('scripts.columns.updated')">{{ dateFmt.format(new Date(s.updated_at)) }}</span>
+          <div class="rmm-list__actions flex gap-1 justify-end">
             <button v-if="canRun" type="button" class="rmm-btn h-8!" data-test="run-script" @click="emit('run', s)">
               <RmmIcon name="play-arrow" :size="18" />{{ t('scripts.run') }}
             </button>

@@ -227,12 +227,12 @@ async function removeMember() {
       <button type="button" class="rmm-btn ml-3" @click="reloadAll">{{ $t('common.retry') }}</button>
     </div>
     <div v-else class="rmm-card overflow-x-auto">
-      <div class="min-w-[880px]">
-        <div class="grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)">
+      <div class="min-w-[880px] rmm-list">
+        <div class="rmm-list__head grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)">
           <span>{{ $t('users.columns.user') }}</span><span>{{ $t('users.columns.role') }}</span><span>{{ $t('users.columns.twoFactor') }}</span><span>{{ $t('users.columns.lastSignIn') }}</span><span />
         </div>
         <template v-if="status === 'pending' && !members">
-          <div v-for="i in 4" :key="i" class="grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 items-center px-5 py-3.5 border-b border-(--border)">
+          <div v-for="i in 4" :key="i" class="rmm-list__row grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 items-center px-5 py-3.5 border-b border-(--border)">
             <div class="flex items-center gap-3"><div class="size-[38px] rounded-full bg-(--surface-2)" /><div class="h-3 w-40 rounded bg-(--surface-2)" /></div>
             <div class="h-3 w-20 rounded bg-(--surface-2)" /><div class="h-3 w-24 rounded bg-(--surface-2)" /><div class="h-3 w-28 rounded bg-(--surface-2)" /><span />
           </div>
@@ -240,7 +240,7 @@ async function removeMember() {
         <div
           v-for="m in members ?? []"
           :key="m.memberId"
-          class="grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 items-center px-5 py-3.5 border-b border-(--border) cursor-pointer hover:bg-(--surface-2)"
+          class="rmm-list__row grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 items-center px-5 py-3.5 border-b border-(--border) cursor-pointer hover:bg-(--surface-2)"
           @click="openMember(m)"
         >
           <div class="flex items-center gap-3 min-w-0">
@@ -250,16 +250,16 @@ async function removeMember() {
               <div class="text-ui text-(--text-2) truncate">{{ m.email }}</div>
             </div>
           </div>
-          <span><span class="rmm-pill" :class="rolePillClass(m.role)">{{ $t(`roles.${m.role.split(',')[0]}`) }}</span></span>
-          <span class="flex items-center gap-1.5 text-ui" :class="{ on: 'text-(--ok)', off: 'text-(--warn)', unknown: 'text-(--text-3)' }[twoFactorState(m.twoFactorEnabled)]" data-test="member-two-factor">
+          <span :data-label="$t('users.columns.role')"><span class="rmm-pill" :class="rolePillClass(m.role)">{{ $t(`roles.${m.role.split(',')[0]}`) }}</span></span>
+          <span class="flex items-center gap-1.5 text-ui" :data-label="$t('users.columns.twoFactor')" :class="{ on: 'text-(--ok)', off: 'text-(--warn)', unknown: 'text-(--text-3)' }[twoFactorState(m.twoFactorEnabled)]" data-test="member-two-factor">
             <RmmIcon v-if="twoFactorState(m.twoFactorEnabled) !== 'unknown'" :name="m.twoFactorEnabled ? 'verified-user' : 'gpp-maybe'" :size="18" />{{ $t(twoFactorKey(m.twoFactorEnabled)) }}
           </span>
-          <span class="text-ui text-(--text-2)">{{ fmt(m.lastSignInAt) }}</span>
-          <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface)" :title="$t('users.member.open')" @click.stop="openMember(m)">
+          <span class="text-ui text-(--text-2)" :data-label="$t('users.columns.lastSignIn')">{{ fmt(m.lastSignInAt) }}</span>
+          <button type="button" class="rmm-list__corner size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface)" :title="$t('users.member.open')" @click.stop="openMember(m)">
             <RmmIcon name="more-horiz" />
           </button>
         </div>
-        <div v-for="inv in invitations" :key="inv.id" class="grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 items-center px-5 py-3.5 border-b border-(--border)">
+        <div v-for="inv in invitations" :key="inv.id" class="rmm-list__row grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 items-center px-5 py-3.5 border-b border-(--border)">
           <div class="flex items-center gap-3 min-w-0">
             <div class="size-[38px] flex-none rounded-full grid place-items-center border border-dashed border-(--text-3) text-(--text-2)"><RmmIcon name="mail" :size="18" /></div>
             <div class="min-w-0">
@@ -267,13 +267,13 @@ async function removeMember() {
               <div class="text-ui text-(--text-2)">{{ $t('users.invite.expires', { date: fmt(inv.expiresAt) }) }}</div>
             </div>
           </div>
-          <span><span class="rmm-pill" :class="rolePillClass(inv.role)">{{ $t(`roles.${inv.role}`) }}</span></span>
-          <span class="flex items-center gap-1.5 text-ui text-(--text-2)"><RmmIcon name="schedule" :size="18" />{{ $t('users.twoFactor.pending') }}</span>
-          <span class="text-ui text-(--text-2)">{{ $t('users.invite.sent') }}</span>
-          <button v-if="canCancel" type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :title="$t('users.invite.cancel')" @click="cancelInvitation(inv)">
+          <span :data-label="$t('users.columns.role')"><span class="rmm-pill" :class="rolePillClass(inv.role)">{{ $t(`roles.${inv.role}`) }}</span></span>
+          <span class="flex items-center gap-1.5 text-ui text-(--text-2)" :data-label="$t('users.columns.twoFactor')"><RmmIcon name="schedule" :size="18" />{{ $t('users.twoFactor.pending') }}</span>
+          <span class="text-ui text-(--text-2)" :data-label="$t('users.columns.lastSignIn')">{{ $t('users.invite.sent') }}</span>
+          <button v-if="canCancel" type="button" class="rmm-list__corner size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :title="$t('users.invite.cancel')" @click="cancelInvitation(inv)">
             <RmmIcon name="close" />
           </button>
-          <span v-else />
+          <span v-else class="rmm-list__desktop" />
         </div>
         <div v-if="status === 'success' && (members?.length ?? 0) === 0 && invitations.length === 0" class="px-5 py-16 text-center text-(--text-2)">{{ $t('users.empty') }}</div>
       </div>
