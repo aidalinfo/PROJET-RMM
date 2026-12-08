@@ -4,9 +4,9 @@
 
 import en from '../../i18n/locales/en.json'
 import fr from '../../i18n/locales/fr.json'
-import { BRAND_MARK_CID, BRAND_MARK_PNG_BASE64 } from './email/brand-mark'
+import { BRAND_MARK_URL } from './email/brand-mark'
 import { fillEmail } from './email/templates'
-import type { InlineImage, MailMessage } from './mailer'
+import type { MailMessage } from './mailer'
 
 export type MailLocale = 'fr' | 'en'
 
@@ -34,11 +34,6 @@ function fmt(message: string, params: Record<string, string> = {}): string {
   return message.replace(/\{'([^']*)'\}|\{(\w+)\}/g, (_, literal: string | undefined, key: string | undefined) => literal ?? params[key ?? ''] ?? '')
 }
 
-/** Signe de la marque, joint à chaque courriel (EmailShell.vue : `cid:rmm-hub`). */
-function brandMark(): InlineImage {
-  return { filename: 'rmm.png', content: Buffer.from(BRAND_MARK_PNG_BASE64, 'base64'), cid: BRAND_MARK_CID, contentType: 'image/png', contentDisposition: 'inline' }
-}
-
 /** Jetons communs à tous les courriels (marque, pied de page, lien en clair). La console est l'origine du lien. */
 function commonVars(locale: MailLocale, url: string): Record<string, string> {
   const m = MESSAGES[locale]
@@ -46,6 +41,7 @@ function commonVars(locale: MailLocale, url: string): Record<string, string> {
   return {
     lang: locale,
     appName: m.app.name,
+    brandMarkUrl: BRAND_MARK_URL,
     fallback: m.emails.fallback,
     footer: fmt(m.emails.footer, { app: m.app.name }),
     consoleUrl: origin,
@@ -67,7 +63,6 @@ export function resetPasswordMail(locale: MailLocale, to: string, name: string, 
     subject: r.subject,
     text: text([greeting, r.intro], { label: r.action, url }, [r.validity, r.ignore]),
     html: fillEmail('reset-password', { ...commonVars(locale, url), ...r, greeting }),
-    attachments: [brandMark()],
   }
 }
 
@@ -80,7 +75,6 @@ export function verifyEmailMail(locale: MailLocale, to: string, name: string, ur
     subject: v.subject,
     text: text([greeting, v.intro], { label: v.action, url }, [v.ignore]),
     html: fillEmail('verify-email', { ...commonVars(locale, url), ...v, greeting }),
-    attachments: [brandMark()],
   }
 }
 
@@ -105,6 +99,5 @@ export function invitationMail(locale: MailLocale, to: string, inviter: string, 
       action: i.action,
       validity: i.validity,
     }),
-    attachments: [brandMark()],
   }
 }

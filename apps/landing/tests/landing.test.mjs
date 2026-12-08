@@ -268,7 +268,7 @@ test('le serveur pose la politique de contenu et les en-têtes de sécurité (is
 // cassée en production seulement.
 test("chaque fichier relatif référencé par la page est copié dans l'image de production", () => {
   const dockerfile = readFileSync(join(ROOT, '../../build/landing/Dockerfile'), 'utf8')
-  for (const copied of ['index.html', '*.js', '*.svg', 'stills', 'captures', 'vendor']) {
+  for (const copied of ['index.html', '*.js', '*.svg', 'stills', 'captures', 'vendor', 'email']) {
     assert.ok(dockerfile.includes(`apps/landing/${copied}`), `le Dockerfile ne copie plus apps/landing/${copied}`)
   }
   const refs = [
@@ -279,6 +279,25 @@ test("chaque fichier relatif référencé par la page est copié dans l'image de
   for (const ref of refs.map((r) => r.split(/[?#]/)[0].replace(/^\.\//, ''))) {
     assert.match(ref, /^(?:index\.html|[^/]+\.(?:js|svg)|(?:stills|captures)\/[^/]+|vendor\/[^?#]+)$/, `${ref} ne serait pas dans l'image`)
   }
+})
+
+// Signe des courriels de la console (#138) : cité par https://rmm.pulsemyit.fr/email/rmm-hub.png
+// (apps/console/server/lib/email/brand-mark.ts). Il doit rester servi en PNG, sans politique qui
+// empêcherait un webmail ou un proxy d'images de l'afficher depuis une autre origine.
+test('le signe des courriels de la console est servi en PNG, chargeable depuis une autre origine (#138)', async (t) => {
+  const bytes = readFileSync(join(ROOT, 'email/rmm-hub.png'))
+  assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+  assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [60, 60])
+  const server = landingServer(ROOT, { cacheControl: 'public, max-age=300' })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const mark = await fetch(`http://127.0.0.1:${server.address().port}/email/rmm-hub.png`)
+  assert.equal(mark.status, 200)
+  assert.equal(mark.headers.get('content-type'), 'image/png')
+  assert.equal(mark.headers.get('cross-origin-resource-policy'), null)
+  assert.ok(Buffer.from(await mark.arrayBuffer()).equals(bytes))
+  const dockerfile = readFileSync(join(ROOT, '../../build/landing/Dockerfile'), 'utf8')
+  assert.ok(dockerfile.includes('COPY apps/landing/email /app/public/email'), "le Dockerfile ne copie plus le signe des courriels")
 })
 
 test('chaque écran des fonctions a sa capture et ses zones animées', () => {

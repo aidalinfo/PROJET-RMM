@@ -89,7 +89,7 @@ describe('gabarits de courriel', () => {
     expect(invitation.html).toContain('Join Cabinet Morel')
     expect(invitation.html).toContain('Administrator')
   })
-  it('marque du brandbook : bleu #156cdd, signe « hub » joint en cid, pied lisible et traduit (#138)', () => {
+  it('marque du brandbook : bleu #156cdd en aplat, signe « hub » hébergé par la landing, pied lisible et traduit (#138)', () => {
     const url = 'https://console.example.test/reset?token=a'
     for (const m of [
       resetPasswordMail('fr', 'a@b.test', 'Alice', url),
@@ -99,10 +99,16 @@ describe('gabarits de courriel', () => {
       expect(m.html).toContain('#156cdd')
       // Ancien bleu, ancien gris de pied (3,2:1 sur blanc, 2,8:1 sur le fond) : plus aucun.
       expect(m.html).not.toMatch(/#2f5bd8|#8a8f9c/i)
-      expect(m.html).toContain('src="cid:rmm-hub"')
-      const mark = m.attachments?.find((a) => a.cid === 'rmm-hub')
-      expect(mark?.contentDisposition).toBe('inline')
-      expect(mark?.content.subarray(0, 4).toString('hex')).toBe('89504e47')
+      // Bandeau : aplat, plus de dégradé (#138).
+      expect(m.html).not.toMatch(/gradient|#5d9bec/i)
+      expect(m.html).toMatch(/height="4" bgcolor="#156cdd" style="[^"]*background: ?#156cdd;/)
+      // Signe : PNG public de la landing (hors console, hors filtre d'IP), texte alternatif, carré bleu
+      // en fond si les images sont bloquées ; plus de pièce jointe ni de `cid:`.
+      expect(m.html).toContain('<img src="https://rmm.pulsemyit.fr/email/rmm-hub.png" width="20" height="20" alt="RMM"')
+      expect(m.html).toMatch(/bgcolor="#156cdd"[^>]*><img src="https:\/\/rmm\.pulsemyit\.fr\//)
+      expect(m.html).not.toContain('cid:')
+      expect(m.html).not.toContain('[[')
+      expect(m).not.toHaveProperty('attachments')
     }
     const fr = resetPasswordMail('fr', 'a@b.test', 'Alice', url).html
     expect(fr).toContain('Message automatique envoyé par la console RMM.')
