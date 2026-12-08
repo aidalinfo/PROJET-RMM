@@ -215,7 +215,13 @@ pub(crate) fn serve_viewer<R: Requirement>(
     session_id: SessionId,
     upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> Result<Response, ApiError> {
-    let lease = ApiViewerAuthority::lease(state, &ctx, R::CAPABILITY);
+    let status = state
+        .relay()
+        .status(ctx.scope.org_id(), session_id)
+        .ok_or_else(ApiError::not_found)?;
+    // Inscrite avant le contrôle : une session d'agent IA qui s'ouvre entre les deux la coupe.
+    let lease = ApiViewerAuthority::lease(state, &ctx, R::CAPABILITY, status.kind, status.machine);
+    crate::ai_desktop::refuse_leg_while_ai_session(state, &ctx, status.kind, status.machine)?;
     let scope = ctx.scope;
     let relay = state.relay().clone();
     let upgrade = upgrade.map_err(|_| {

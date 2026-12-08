@@ -1375,6 +1375,12 @@ impl Relay {
         let mut authorized_until = lease.as_ref().map(|lease| lease.valid_until);
         loop {
             tokio::select! {
+                () = authority::revocation(lease.as_ref()) => {
+                    tracing::warn!(session_id = %session.id, "jambe du spectateur coupée par le serveur");
+                    self.audit_renewal(&scope, &session, "ai_session_open").await;
+                    leg::end(&mut socket, close_code::POLICY, authority::AUTHORIZATION_SUSPENDED_REASON).await;
+                    break;
+                }
                 () = authority::expiry(authorized_until) => {
                     tracing::warn!(session_id = %session.id, "autorisation du spectateur expirée : jambe fermée");
                     self.audit_renewal(&scope, &session, "authorization_expired").await;

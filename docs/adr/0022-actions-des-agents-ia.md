@@ -455,3 +455,27 @@ un propriétaire et pour `/admin/*`, proposée en complément dans #105, n'est p
 changement de rôle, retrait, création de compte et pose de mot de passe refusés, rien n'est écrit ; une
 demande en cours de validation compte ; une session close, échue, refusée ou d'une autre personne ne
 bloque pas ; état illisible refusé, déconnexion permise ; garde par défaut sur une route inconnue.
+
+### Complément du 8 décembre 2026 : les jambes déjà ouvertes (issue #49, contre-revue `081226`)
+
+**Contexte.** La garde par défaut refuse l'**ouverture** d'une action, pas une jambe du relais déjà en
+cours. Les jambes spectateur sont des WebSocket ouverts en `GET`, et leur renouvellement (#99) ne
+regardait pas les sessions d'agent IA. Un terminal SYSTEM ouvert sur un autre poste avant la
+validation restait donc sous le clavier de l'agent pendant toute la session, et se renouvelait.
+
+**Décision.** Pendant une session de la personne, seule reste permise la **vue du bureau** d'une
+machine que tient l'un de ses agents (`ai_desktop::leg_permitted`) ; un terminal, même sur cette
+machine, donnerait un shell SYSTEM à l'agent.
+- Chaque jambe de navigateur est inscrite au registre des sessions d'agent IA avec un jeton de coupure
+  (`ViewerLease::revoked`), retirée à sa fin. L'ouverture d'une session coupe aussitôt les jambes de
+  la personne hors liste permise (`AiDesktopSessions::cut_legs`, compte `browser_legs_closed` dans
+  l'audit `desktop.ai_session.open`) ; le relais ferme la jambe avec un motif lisible et audite
+  `relay.denied` (`reason: ai_session_open`). Les jambes des collègues ne sont pas touchées.
+- L'ouverture d'une jambe (`GET …/viewer`) et son renouvellement sont refusés pendant la session
+  (`409 ai_session_open`, `RenewalDenied("ai_session_open")`). La jambe est inscrite **avant** ce
+  contrôle : une session qui s'ouvre entre les deux la coupe.
+
+**Test réel.** `crates/server-relay/src/tests.rs` (`une_jambe_coupee_par_le_serveur_se_ferme_aussitot`),
+`crates/server-api/src/ai_desktop.rs` (tests du registre et de la règle) et
+`crates/server-api/tests/ai_desktop.rs`
+(`une_jambe_ouverte_avant_la_session_ne_reste_pas_sous_le_clavier_de_l_agent`).

@@ -3218,6 +3218,17 @@ impl Fixture {
         authority: Arc<FakeAuthority>,
         valid_for: Duration,
     ) -> (SessionId, Peer, Peer) {
+        self.connected_revocable(authority, valid_for, CancellationToken::new())
+            .await
+    }
+
+    /// Comme [`Self::connected_authorized`], avec la coupure `revoked` de l'autorisation.
+    async fn connected_revocable(
+        &self,
+        authority: Arc<FakeAuthority>,
+        valid_for: Duration,
+        revoked: CancellationToken,
+    ) -> (SessionId, Peer, Peer) {
         let grant = self.open().await;
         let id = grant.session_id;
         let order = self.hub.open_order(id);
@@ -3226,6 +3237,7 @@ impl Fixture {
         let lease = ViewerLease {
             valid_until: Instant::now() + valid_for,
             authority,
+            revoked,
         };
         let viewer = self.authorized_viewer_leg(&self.scope, id, lease);
         viewer.hello(id, LegRole::Viewer, grant.token.expose());
@@ -3305,6 +3317,30 @@ async fn un_jeton_neuf_refuse_ferme_la_jambe_aussitot() {
     let denied = fx.audited("relay.denied").await;
     assert_eq!(denied.details["reason"], "member_removed");
     // Le jeton refusé ne part pas vers l'agent : le renouvellement reste au relais.
+    let next = tokio::time::timeout(Duration::from_millis(200), agent.rx.recv()).await;
+    assert!(
+        !matches!(next, Ok(Some(Outgoing::Binary(_)))),
+        "rien de plus vers l'agent"
+    );
+}
+
+/// #49 : le serveur coupe la jambe d'un navigateur sans attendre l'échéance de son autorisation
+/// (session de dépannage visuel d'un agent IA ouverte pour le technicien) ; la coupure est auditée
+/// et plus rien de ce spectateur ne part vers l'agent.
+#[tokio::test]
+async fn une_jambe_coupee_par_le_serveur_se_ferme_aussitot() {
+    let fx = fixture();
+    let authority = FakeAuthority::new("jeton-neuf", Duration::from_secs(60));
+    let revoked = CancellationToken::new();
+    let (_id, mut agent, mut viewer) = fx
+        .connected_revocable(authority, Duration::from_secs(60), revoked.clone())
+        .await;
+    revoked.cancel();
+    ended_with(&mut viewer, authority::AUTHORIZATION_SUSPENDED_REASON).await;
+    viewer.ends().await;
+    let denied = fx.audited("relay.denied").await;
+    assert_eq!(denied.details["reason"], "ai_session_open");
+    assert_eq!(denied.details["phase"], "renewal");
     let next = tokio::time::timeout(Duration::from_millis(200), agent.rx.recv()).await;
     assert!(
         !matches!(next, Ok(Some(Outgoing::Binary(_)))),

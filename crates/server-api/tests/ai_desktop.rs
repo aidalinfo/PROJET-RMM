@@ -661,6 +661,74 @@ async fn tant_qu_un_agent_ia_tient_un_poste_la_console_de_la_personne_n_agit_pas
         .expect(StatusCode::OK);
 }
 
+/// Issue #49, contre-revue `081226` : une jambe de navigateur ouverte **avant** la session (terminal
+/// SYSTEM sur un poste) ne se rejoint plus pendant la session, même sur la machine que tient l'agent ;
+/// seule la vue du bureau de cette machine reste permise. Les jambes déjà en cours sont coupées à
+/// l'ouverture (`browser_legs_closed` dans l'audit ; coupure éprouvée par `crates/server-relay`).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_jambe_ouverte_avant_la_session_ne_reste_pas_sous_le_clavier_de_l_agent() {
+    let app = app().await;
+    let f = fleet(&app, "PC-JAMBES").await;
+    enable_desktop(&app, &f.org).await;
+    let user = random_user();
+    let token = app.token(&f.org, &user, "technician");
+    let terminal = app
+        .post(
+            &format!("/machines/{}/terminal-sessions", f.machine.id.0),
+            &token,
+            json!({ "shell": "powershell", "context": "system", "cols": 80, "rows": 24 }),
+        )
+        .await;
+    terminal.expect(StatusCode::CREATED);
+    let terminal_id = terminal.json()["session_id"]
+        .as_str()
+        .expect("session")
+        .to_owned();
+    // Avant la session : la jambe se rejoint (seule l'ouverture de WebSocket manque ici).
+    let before = app
+        .get(&format!("/terminal-sessions/{terminal_id}/viewer"), &token)
+        .await;
+    assert_eq!(before.code(), "websocket_required");
+
+    let (id, _mcp, _agent, desktop) = opened_session(&app, &f, &user).await;
+    let opened = audited(&app, &f.org, "desktop.ai_session.open").await;
+    assert!(
+        opened
+            .iter()
+            .any(|details| details["browser_legs_closed"].is_u64()),
+        "jambes coupées comptées à l'ouverture : {opened:?}"
+    );
+
+    let during = app
+        .get(&format!("/terminal-sessions/{terminal_id}/viewer"), &token)
+        .await;
+    during.expect(StatusCode::CONFLICT);
+    assert_eq!(during.code(), "ai_session_open");
+    // La vue du bureau que tient l'agent reste permise.
+    let watch = app
+        .get(&format!("/desktop-sessions/{}/viewer", desktop.0), &token)
+        .await;
+    assert_eq!(watch.code(), "websocket_required");
+    // Un collègue rejoint toujours le terminal.
+    let colleague = app.token(&f.org, &random_user(), "technician");
+    let other = app
+        .get(
+            &format!("/terminal-sessions/{terminal_id}/viewer"),
+            &colleague,
+        )
+        .await;
+    assert_eq!(other.code(), "websocket_required");
+
+    app.post(&format!("/ai-actions/{id}/stop"), &token, json!({}))
+        .await
+        .expect(StatusCode::OK);
+    let after = app
+        .get(&format!("/terminal-sessions/{terminal_id}/viewer"), &token)
+        .await;
+    assert_eq!(after.code(), "websocket_required");
+}
+
 /// Issue #49, contre-revue : la garde est par défaut. Pendant la session, la console de la personne
 /// ne fait que lire ; toute autre route du contrat est refusée, sauf arrêter, refuser, annuler (et
 /// les deux routes qui appliquent la garde elles-mêmes, couvertes par le test précédent). Variante

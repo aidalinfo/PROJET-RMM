@@ -14,17 +14,27 @@
 //!
 //! Fenêtre résiduelle : celle de l'ADR 0002 (5 min 10 s au plus après un retrait), au lieu d'une
 //! durée sans limite.
+//!
+//! Issue #49 : la jambe est inscrite au registre des sessions d'agent IA tant qu'elle vit. Une
+//! session de dépannage visuel qui s'ouvre pour le technicien la coupe aussitôt
+//! ([`ViewerLease::revoked`]), et son renouvellement est refusé pendant la session, sauf la vue du
+//! bureau d'une machine que tient l'agent ([`crate::ai_desktop::leg_permitted`]).
 
 use std::future::Future;
 use std::net::IpAddr;
 use std::pin::Pin;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use rmm_server_core::{Capability, OrgId};
+use rmm_protocol::relay::ChannelKind;
+use rmm_server_core::{Capability, MachineId, OrgId};
+use rmm_server_relay::authority::CancellationToken;
 use rmm_server_relay::{RenewalDenied, ViewerAuthority, ViewerLease};
+use time::OffsetDateTime;
 use tokio::time::Instant;
 
+use crate::ai_desktop::leg_permitted;
 use crate::auth::{Ctx, authenticate_token};
+use crate::dto_ai_actions::scope_user;
 use crate::state::ApiState;
 
 /// Tolérance ajoutée à `exp` : celle du vérificateur de jetons (`VerifierConfig::leeway`, 10 s). Le
@@ -38,25 +48,53 @@ pub(crate) struct ApiViewerAuthority {
     user: String,
     ip: IpAddr,
     capability: Option<Capability>,
+    kind: ChannelKind,
+    machine: MachineId,
+    /// Numéro d'inscription au registre des jambes (issue #49), retiré à la fin de la jambe.
+    leg: u64,
+}
+
+impl Drop for ApiViewerAuthority {
+    fn drop(&mut self) {
+        self.state.ai_desktop().unregister_leg(self.leg);
+    }
 }
 
 impl ApiViewerAuthority {
-    /// Autorisation d'une jambe ouverte par `ctx`, qui a passé la capacité `capability`.
+    /// Autorisation d'une jambe ouverte par `ctx` sur une session `kind` de `machine`, qui a passé
+    /// la capacité `capability`. La jambe est inscrite au registre des sessions d'agent IA jusqu'à
+    /// sa fin (la dernière copie de l'autorité).
     pub(crate) fn lease(
         state: &ApiState,
         ctx: &Ctx,
         capability: Option<Capability>,
+        kind: ChannelKind,
+        machine: MachineId,
     ) -> ViewerLease {
+        let revoked = CancellationToken::new();
+        let user = ctx.scope.actor().id();
+        let org = ctx.scope.org_id().clone();
+        let leg = state.ai_desktop().register_leg(
+            user.clone(),
+            org.clone(),
+            kind,
+            machine,
+            revoked.clone(),
+        );
         let authority = Self {
             state: state.clone(),
-            org: ctx.scope.org_id().clone(),
-            user: ctx.scope.actor().id(),
+            org,
+            user,
             ip: ctx.client_ip,
             capability,
+            kind,
+            machine,
+            leg,
         };
         ViewerLease {
             valid_until: deadline(ctx.token_expires_at, unix_now()),
             authority: std::sync::Arc::new(authority),
+            revoked,
         }
     }
 
@@ -74,6 +112,16 @@ impl ApiViewerAuthority {
             ctx.require(&self.state, capability)
                 .await
                 .map_err(|error| RenewalDenied(error.code()))?;
+        }
+        // Issue #49 : pas de jambe sous le clavier d'un agent IA, hors vue du bureau qu'il tient.
+        if let Some(user) = scope_user(&ctx.scope) {
+            let live = self
+                .state
+                .ai_desktop()
+                .live_for_user(user, OffsetDateTime::now_utc());
+            if !leg_permitted(&live, &self.org, self.kind, self.machine) {
+                return Err(RenewalDenied("ai_session_open"));
+            }
         }
         Ok(deadline(ctx.token_expires_at, unix_now()))
     }

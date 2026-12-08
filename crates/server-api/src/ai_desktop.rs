@@ -16,17 +16,18 @@
 //! en cours sont perdues ; le planificateur clôt leur demande à l'échéance.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use rmm_protocol::handshake::OsFamily;
 use rmm_protocol::ids::SessionId;
-use rmm_protocol::relay::{ChannelParams, DesktopParams};
+use rmm_protocol::relay::{ChannelKind, ChannelParams, DesktopParams};
 use rmm_server_core::repo::ai_actions::AiActionRequest;
 use rmm_server_core::repo::machines::Machine;
 use rmm_server_core::{AuditEvent, MachineId, OrgId, OrgScope};
 use rmm_server_relay::ai_viewer::input::{Basis, InputCounter};
+use rmm_server_relay::authority::CancellationToken;
 use rmm_server_relay::{AiViewer, Opened};
 use serde_json::json;
 use time::OffsetDateTime;
@@ -91,13 +92,67 @@ pub(crate) fn refuse_while_ai_session(
     {
         return Ok(());
     }
-    Err(ApiError::new(
+    Err(ai_session_open())
+}
+
+fn ai_session_open() -> ApiError {
+    ApiError::new(
         axum::http::StatusCode::CONFLICT,
         "ai_session_open",
         "une session de dépannage visuel d'un agent IA est ouverte pour vous : arrêtez-la avant \
          d'agir depuis la console (l'agent tient le clavier et la souris d'un poste, peut-être \
          celui-ci)",
-    ))
+    )
+}
+
+/// Issue #49 (contre-revue `081226`) : une jambe de navigateur (terminal, bureau, fichiers) de la
+/// personne n'est permise pendant ses sessions d'agent IA que si c'est la **vue du bureau** d'une
+/// machine que tient l'un de ses agents (elle y regarde ce que fait l'agent). Un terminal, même
+/// sur cette machine, donnerait à l'agent un shell SYSTEM ; une jambe sur un autre poste, un poste
+/// de plus.
+pub(crate) fn leg_permitted(
+    live: &[(OrgId, MachineId)],
+    org: &OrgId,
+    kind: ChannelKind,
+    machine: MachineId,
+) -> bool {
+    live.is_empty()
+        || (kind == ChannelKind::Desktop
+            && live
+                .iter()
+                .any(|(on_org, on)| on_org == org && *on == machine))
+}
+
+/// Ouverture d'une jambe de navigateur ([`crate::routes::terminal::serve_viewer`]) : refusée
+/// (`409 ai_session_open`) pendant une session d'agent IA de la personne, sauf [`leg_permitted`].
+/// Appelée **après** l'inscription de la jambe au registre : une session qui s'ouvre entre les deux
+/// la coupe ([`AiDesktopSessions::cut_legs`]).
+pub(crate) fn refuse_leg_while_ai_session(
+    state: &ApiState,
+    ctx: &Ctx,
+    kind: ChannelKind,
+    machine: MachineId,
+) -> Result<(), ApiError> {
+    let Some(user) = scope_user(&ctx.scope) else {
+        return Ok(());
+    };
+    let live = state
+        .ai_desktop()
+        .live_for_user(user, OffsetDateTime::now_utc());
+    if leg_permitted(&live, ctx.scope.org_id(), kind, machine) {
+        Ok(())
+    } else {
+        Err(ai_session_open())
+    }
+}
+
+/// Jambe d'un navigateur en cours, que l'ouverture d'une session d'agent IA de la personne coupe.
+struct BrowserLeg {
+    user: String,
+    org: OrgId,
+    kind: ChannelKind,
+    machine: MachineId,
+    revoked: CancellationToken,
 }
 
 /// Routes de la console, autres que des lectures, qui restent permises pendant une session de
@@ -199,11 +254,64 @@ impl AiDesktopSession {
 #[derive(Default)]
 pub(crate) struct AiDesktopSessions {
     sessions: Mutex<HashMap<Uuid, Arc<AiDesktopSession>>>,
+    /// Jambes des navigateurs en cours (issue #49), clé : numéro d'inscription.
+    legs: Mutex<HashMap<u64, BrowserLeg>>,
+    next_leg: AtomicU64,
     /// Les ouvertures passent une à une : les bornes tiennent sous la concurrence.
     opening: tokio::sync::Mutex<()>,
 }
 
 impl AiDesktopSessions {
+    /// Inscrit la jambe d'un navigateur ; rend son numéro, à retirer à sa fin.
+    pub(crate) fn register_leg(
+        &self,
+        user: String,
+        org: OrgId,
+        kind: ChannelKind,
+        machine: MachineId,
+        revoked: CancellationToken,
+    ) -> u64 {
+        let id = self.next_leg.fetch_add(1, Ordering::Relaxed);
+        lock(&self.legs).insert(
+            id,
+            BrowserLeg {
+                user,
+                org,
+                kind,
+                machine,
+                revoked,
+            },
+        );
+        id
+    }
+
+    pub(crate) fn unregister_leg(&self, id: u64) {
+        lock(&self.legs).remove(&id);
+    }
+
+    /// Coupe les jambes de navigateur de `user` que ses sessions d'agent IA en cours ne permettent
+    /// pas ([`leg_permitted`]). Rend le nombre de jambes coupées.
+    pub(crate) fn cut_legs(&self, user: &str, now: OffsetDateTime) -> usize {
+        let live = self.live_for_user(user, now);
+        self.cut_legs_with(user, &live)
+    }
+
+    /// [`Self::cut_legs`] avec les sessions en cours `live` de la personne.
+    fn cut_legs_with(&self, user: &str, live: &[(OrgId, MachineId)]) -> usize {
+        let legs = lock(&self.legs);
+        let mut cut = 0;
+        for leg in legs.values() {
+            if leg.user == user
+                && !leg.revoked.is_cancelled()
+                && !leg_permitted(live, &leg.org, leg.kind, leg.machine)
+            {
+                leg.revoked.cancel();
+                cut += 1;
+            }
+        }
+        cut
+    }
+
     /// Session ouverte d'une demande de l'organisation `org`.
     pub(crate) fn get(&self, org: &OrgId, request: Uuid) -> Option<Arc<AiDesktopSession>> {
         lock(&self.sessions)
@@ -348,6 +456,9 @@ pub(crate) async fn open(
         finished: AtomicBool::new(false),
     });
     lock(&registry.sessions).insert(request.id, Arc::clone(&session));
+    // Issue #49 : ce que la personne avait ouvert avant (terminal, prise en main d'un autre poste,
+    // transfert) ne reste pas sous le clavier de l'agent.
+    let legs_closed = registry.cut_legs(&request.requested_by, OffsetDateTime::now_utc());
     let event = AuditEvent::new("desktop.ai_session.open")
         .target("machine", machine.id)
         .details(json!({
@@ -357,6 +468,7 @@ pub(crate) async fn open(
             "duration_minutes": minutes,
             "consent_mode": format!("{:?}", group.consent_mode).to_lowercase(),
             "joined": !new,
+            "browser_legs_closed": legs_closed,
         }));
     if let Err(error) = state.db().record_audit(&scope, event).await {
         // Pas d'action sans trace : la session est refermée tout de suite.
@@ -418,6 +530,63 @@ pub(crate) async fn close_org(state: &ApiState, org: &OrgId, reason: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn machine() -> MachineId {
+        MachineId(Uuid::new_v4())
+    }
+
+    /// Issue #49 : seule la vue du bureau d'une machine tenue par l'agent IA reste permise ; un
+    /// terminal sur cette machine, ou toute jambe sur un autre poste, ne l'est pas.
+    #[test]
+    fn pendant_une_session_seule_la_vue_du_bureau_de_l_agent_est_permise() {
+        let org = OrgId::new("org-a").expect("org");
+        let other_org = OrgId::new("org-b").expect("org");
+        let held = machine();
+        let elsewhere = machine();
+        let live = vec![(org.clone(), held)];
+        assert!(leg_permitted(&[], &org, ChannelKind::Terminal, elsewhere));
+        assert!(leg_permitted(&live, &org, ChannelKind::Desktop, held));
+        assert!(!leg_permitted(&live, &org, ChannelKind::Terminal, held));
+        assert!(!leg_permitted(&live, &org, ChannelKind::Files, held));
+        assert!(!leg_permitted(&live, &org, ChannelKind::Desktop, elsewhere));
+        assert!(!leg_permitted(
+            &live,
+            &other_org,
+            ChannelKind::Desktop,
+            held
+        ));
+    }
+
+    /// Issue #49 : l'ouverture d'une session coupe les jambes de la personne hors vue du bureau
+    /// tenu, pas celles d'un collègue ; une jambe terminée n'est plus inscrite.
+    #[test]
+    fn l_ouverture_d_une_session_coupe_les_jambes_de_la_personne() {
+        let registry = AiDesktopSessions::default();
+        let org = OrgId::new("org-a").expect("org");
+        let held = machine();
+        let elsewhere = machine();
+        let leg = |user: &str, kind, on| {
+            let token = CancellationToken::new();
+            let id = registry.register_leg(user.to_owned(), org.clone(), kind, on, token.clone());
+            (id, token)
+        };
+        let (_, terminal_elsewhere) = leg("alice", ChannelKind::Terminal, elsewhere);
+        let (_, terminal_held) = leg("alice", ChannelKind::Terminal, held);
+        let (_, desktop_held) = leg("alice", ChannelKind::Desktop, held);
+        let (ended, files_ended) = leg("alice", ChannelKind::Files, elsewhere);
+        let (_, colleague) = leg("bob", ChannelKind::Terminal, elsewhere);
+        registry.unregister_leg(ended);
+
+        let cut = registry.cut_legs_with("alice", &[(org.clone(), held)]);
+        assert_eq!(cut, 2);
+        assert!(terminal_elsewhere.is_cancelled());
+        assert!(terminal_held.is_cancelled());
+        assert!(!desktop_held.is_cancelled());
+        assert!(!files_ended.is_cancelled());
+        assert!(!colleague.is_cancelled());
+        // Déjà coupées : pas comptées deux fois.
+        assert_eq!(registry.cut_legs_with("alice", &[(org, held)]), 0);
+    }
 
     #[test]
     fn le_nom_affiche_au_poste_dit_qu_il_s_agit_d_un_agent_ia() {

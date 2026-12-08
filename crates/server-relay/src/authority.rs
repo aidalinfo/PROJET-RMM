@@ -17,6 +17,8 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use tokio::time::Instant;
+/// Coupure d'une jambe décidée par le serveur ([`ViewerLease::revoked`]).
+pub use tokio_util::sync::CancellationToken;
 
 /// Taille maximale d'une trame de renouvellement (un JWT de la console fait moins de 2 Kio).
 pub(crate) const MAX_RENEWAL_BYTES: usize = 8 * 1024;
@@ -26,6 +28,10 @@ pub const AUTHORIZATION_EXPIRED_REASON: &str = "autorisation du technicien expir
 /// Motif de fermeture d'une jambe dont le jeton neuf a été refusé (membre retiré, rétrogradé,
 /// banni, session révoquée, adresse IP sortie de la liste, fonctionnalité coupée).
 pub const AUTHORIZATION_REVOKED_REASON: &str = "autorisation du technicien retirée";
+/// Motif de fermeture d'une jambe coupée par le serveur ([`ViewerLease::revoked`]) : une session de
+/// dépannage visuel d'un agent IA s'est ouverte pour le technicien (issue #49).
+pub const AUTHORIZATION_SUSPENDED_REASON: &str =
+    "jambe coupée : une session de dépannage visuel d'un agent IA est ouverte pour vous";
 
 /// Refus d'un renouvellement ; le motif reste dans le journal du serveur et l'audit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,11 +48,13 @@ pub trait ViewerAuthority: Send + Sync {
 }
 
 /// Autorisation d'une jambe spectateur : valable jusqu'à `valid_until`, renouvelable par
-/// `authority`.
+/// `authority`, coupée sans attendre l'échéance quand le serveur annule `revoked` (issue #49 : une
+/// session de dépannage visuel d'un agent IA s'ouvre pour le technicien).
 #[derive(Clone)]
 pub struct ViewerLease {
     pub valid_until: Instant,
     pub authority: Arc<dyn ViewerAuthority>,
+    pub revoked: CancellationToken,
 }
 
 impl std::fmt::Debug for ViewerLease {
@@ -70,6 +78,14 @@ pub(crate) fn renewal_token(text: &str) -> Option<String> {
     }
     let token = object.get("token")?.as_str()?;
     (!token.is_empty()).then(|| token.to_owned())
+}
+
+/// Attend la coupure décidée par le serveur, ou jamais sans autorisation (spectateur interne).
+pub(crate) async fn revocation(lease: Option<&ViewerLease>) {
+    match lease {
+        Some(lease) => lease.revoked.cancelled().await,
+        None => std::future::pending().await,
+    }
 }
 
 /// Attend l'échéance, ou jamais sans autorisation à échéance (spectateur interne).
