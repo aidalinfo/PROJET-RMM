@@ -110,7 +110,7 @@ describe('ExecutionLive', () => {
     await settle()
     expect(row(w, M2).find('[data-test=machine-name]').text()).toBe('PC-RETIRE-09')
     expect(row(w, M2).find('[data-test=machine-deleted]').text()).toBe('Supprimé')
-    expect(row(w, M2).text()).toContain('machine retirée du parc')
+    expect(row(w, M2).text()).toContain('appareil retiré du parc')
     expect(row(w, M1).find('[data-test=machine-name]').text()).toBe('PC-COMPTA-01')
     expect(row(w, M1).find('[data-test=machine-deleted]').exists()).toBe(false)
     // Le nom vient du résultat : aucune lecture de `GET /machines/{id}` (404 pour une machine retirée).

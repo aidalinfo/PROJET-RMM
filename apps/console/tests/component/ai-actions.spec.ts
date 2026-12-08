@@ -240,7 +240,7 @@ describe('écran de validation', () => {
     h.client = api(action({ machines: [machine(1, 'online'), machine(2, 'offline'), machine(3, 'offline')] })).client
     const w = await mount(AiActionPage, { route: at() })
     await waitFor(() => w.find('[data-test="approve"]').exists())
-    expect(w.get('[data-test="offline-warning"]').text()).toContain('2 appareil(s) hors ligne ne recevront pas l’ordre')
+    expect(w.get('[data-test="offline-warning"]').text()).toContain('2 appareils hors ligne ne recevront pas l’ordre')
     expect(w.get('[data-test="approve"]').attributes('disabled')).toBeUndefined()
   })
 
@@ -556,7 +556,7 @@ describe('session de dépannage visuel (spec §10)', () => {
     h.client = api(desktop()).client
     const w = await mount(AiActionPage, { route: at() })
     await waitFor(() => w.find('[data-test="approve"]').exists())
-    expect(w.get('[data-test="desktop-scope"]').text()).toContain('L’agent verra l’écran de PC-COMPTA-01')
+    expect(w.get('[data-test="desktop-scope"]').text()).toContain('L’agent IA verra l’écran de PC-COMPTA-01')
     expect(w.get('[data-test="desktop-scope"]').text()).toContain('15 min')
     expect(w.get('[data-test="desktop-consent"]').text()).toContain('Agent IA')
     expect(w.get('[data-test="approve"]').text()).toBe('Valider et ouvrir la session')

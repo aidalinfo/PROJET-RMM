@@ -79,7 +79,7 @@ describe('écran de consentement', () => {
     at(`/consent?${SIGNED}`)
     const w = await mount(ConsentPage, { route: `/consent?${SIGNED}` })
     await waitFor(() => w.find('[data-test="consent"]').exists())
-    expect(w.text()).toContain('Claude Code demande l\'accès à votre compte')
+    expect(w.text()).toContain('Claude Code demande l’accès à votre compte')
     expect(w.get('[data-test="consent-host"]').text()).toContain('127.0.0.1:53682')
     expect(w.get('[data-test="consent-orgs"]').text()).toContain('Cabinet Morel')
     expect(w.get('[data-test="consent-orgs"]').text()).toContain('Propriétaire')
@@ -101,7 +101,7 @@ describe('écran de consentement', () => {
     at(`/consent?${SIGNED}`)
     const w = await mount(ConsentPage, { route: `/consent?${SIGNED}` })
     await waitFor(() => w.find('[data-test="consent"]').exists())
-    expect(w.get('[data-test="consent-ability-actions"]').text()).toBe('Proposer des actions sur les machines, dont des sessions où l\'agent voit l\'écran et utilise la souris et le clavier (chaque action et chaque session sera validée par vous dans la console).')
+    expect(w.get('[data-test="consent-ability-actions"]').text()).toBe('Proposer des actions sur les appareils, dont des sessions où l’agent IA voit l’écran et utilise la souris et le clavier (chaque action et chaque session sera validée par vous dans la console).')
     expect(w.get('[data-test="consent-ability-noDirectAction"]').text()).toContain('attend votre validation')
     expect(w.find('[data-test="consent-ability-readOnly"]').exists()).toBe(false)
     expect(w.text()).not.toContain('lecture seule')
@@ -115,7 +115,7 @@ describe('écran de consentement', () => {
     at(`/consent?${SIGNED}`)
     const w = await mount(ConsentPage, { route: `/consent?${SIGNED}` })
     await waitFor(() => w.find('[data-test="consent"]').exists())
-    expect(w.get('[data-test="consent-ability-actions"]').text()).toBe('Propose actions on machines, including sessions where the agent sees the screen and uses the mouse and keyboard (you will approve each action and each session in the console).')
+    expect(w.get('[data-test="consent-ability-actions"]').text()).toBe('Propose actions on devices, including sessions where the AI agent sees the screen and uses the mouse and keyboard (you will approve each action and each session in the console).')
   })
 
   it('« Autoriser » envoie la demande signée au fournisseur et suit l’URL rendue', async () => {
@@ -178,7 +178,7 @@ describe('écran « Agents IA »', () => {
     await waitFor(() => w.get('[data-test="mcp-url"]').text() === 'https://console.exemple.fr/mcp')
     expect(w.get('[data-test="mcp-command"]').text()).toBe('claude mcp add --transport http rmm https://console.exemple.fr/mcp')
     expect(w.get('[data-test="mcp-claude-ai"]').text()).toContain('Connecteurs')
-    expect(w.get('[data-test="mcp-access-note"]').text()).toContain('La liste d\'IP de l\'organisation ne s\'applique pas aux agents IA')
+    expect(w.get('[data-test="mcp-access-note"]').text()).toContain('La liste d’IP de l’organisation ne s’applique pas aux agents IA')
   })
 
   it('mes connexions : liste puis révocation', async () => {

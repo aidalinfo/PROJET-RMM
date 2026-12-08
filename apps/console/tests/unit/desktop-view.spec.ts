@@ -497,8 +497,8 @@ describe('DesktopView', () => {
     const clip = w.get('[data-test="send-clipboard"]')
     expect(cad.attributes('aria-disabled')).toBe('true')
     expect(clip.attributes('aria-disabled')).toBe('true')
-    expect(cad.attributes('title')).toBe('Ctrl+Alt+Suppr est sans effet sur un poste Linux : la combinaison n’est pas transmise.')
-    expect(clip.attributes('title')).toBe('Presse-papiers non disponible sur un poste Linux : il n’est pas encore relayé pour les sessions Linux.')
+    expect(cad.attributes('title')).toBe('Ctrl+Alt+Suppr est sans effet sur un appareil Linux : la combinaison n’est pas transmise.')
+    expect(clip.attributes('title')).toBe('Presse-papiers non disponible sur un appareil Linux : il n’est pas encore relayé pour les sessions Linux.')
     // Nom accessible inchangé : le bouton reste reconnaissable, l'infobulle explique.
     expect(cad.text()).toBe('Ctrl+Alt+Suppr')
     expect(clip.attributes('aria-label')).toBe('Envoyer le presse-papiers')

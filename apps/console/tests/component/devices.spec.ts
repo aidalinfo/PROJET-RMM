@@ -142,7 +142,7 @@ describe('Appareils', () => {
     await waitFor(() => w.find('[data-test="selection-bar"]').exists())
     const router = useRouter()
     expect(String(router.currentRoute.value.query.selected).split(',')).toHaveLength(3)
-    expect(w.get('[data-test="selection-bar"]').text()).toContain('3 appareil(s) sélectionné(s)')
+    expect(w.get('[data-test="selection-bar"]').text()).toContain('3 appareils sélectionnés')
     await w.get('[data-test="clear-selection"]').trigger('click')
     await waitFor(() => !w.find('[data-test="selection-bar"]').exists())
   })

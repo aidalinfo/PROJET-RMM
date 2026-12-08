@@ -155,7 +155,7 @@ const sections = computed(() => [
                 <span v-if="a.mine" class="rmm-pill bg-(--accent-soft) text-(--accent-strong)" data-test="mine">{{ $t('aiActions.mine') }}</span>
               </span>
               <span class="text-ui text-(--text-2) truncate">{{ $t('aiActions.detail.clientAgent', { name: labels.client(a.client_id) }) }} · {{ labels.person(a.requested_by) }}</span>
-              <span class="text-small text-(--text-3)">{{ $t('aiActions.summary', { machines: a.machines.length, when: formatRelative(a.created_at, locale) }) }}</span>
+              <span class="text-small text-(--text-3)">{{ $t('aiActions.summary', { count: a.machines.length, when: formatRelative(a.created_at, locale) }) }}</span>
             </span>
             <template v-if="a.session_open">
               <span class="rmm-pill bg-(--warn-soft) text-(--warn)" data-test="session-live">{{ $t('aiActions.sessionLive') }}</span>

@@ -126,7 +126,7 @@ describe('ExecutionLauncher', () => {
     await w.find('[data-test=script-body]').setValue('Get-Process')
     const run = w.find('[data-test=run]')
     expect(run.attributes('disabled')).toBeDefined()
-    expect(w.find('[data-test=context-notice]').text()).toContain('aucun contexte n’est appliqué par défaut'.replace('’', "'"))
+    expect(w.find('[data-test=context-notice]').text()).toContain('aucun contexte n’est appliqué par défaut')
 
     await w.find('[data-context=system]').trigger('click')
     expect(run.attributes('disabled')).toBeUndefined()

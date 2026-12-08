@@ -75,7 +75,7 @@ const kpis = computed(() => {
       key: 'agents',
       label: t('server.kpi.agents'),
       value: num(s.agent_plane.agents_connected),
-      sub: t('server.kpi.agentsSub', { total: num(s.machines.total) }),
+      sub: t('server.kpi.agentsSub', { total: num(s.machines.total) }, s.machines.total),
     },
     {
       key: 'sessions',
@@ -200,7 +200,7 @@ const services = computed<ServiceRow[]>(() => {
     key: 'outdated',
     icon: 'update',
     name: t('server.services.outdated'),
-    detail: s.latest_agent_releases.length ? t('server.services.outdatedDetail', { count: num(s.outdated_agents) }) : t('server.services.noRelease'),
+    detail: s.latest_agent_releases.length ? t('server.services.outdatedDetail', { count: num(s.outdated_agents) }, s.outdated_agents) : t('server.services.noRelease'),
     tone: s.outdated_agents > 0 ? 'warning' : 'ok',
     status: s.outdated_agents > 0 ? t('server.state.toUpdate', { count: num(s.outdated_agents) }) : t('server.state.upToDate'),
   })

@@ -26,10 +26,10 @@
     "viewer": "Lecture seule"
   },
   "roleDescriptions": {
-    "owner": "Tous les droits, y compris la suppression de l'organisation et la nomination des propriétaires.",
+    "owner": "Tous les droits, y compris la suppression de l’organisation et la nomination des propriétaires.",
     "admin": "Gère les membres, les invitations et les rôles (sauf les propriétaires).",
     "technician": "Intervient sur le parc. Ne modifie ni les membres ni les droits.",
-    "viewer": "Consulte l'organisation sans rien modifier."
+    "viewer": "Consulte l’organisation sans rien modifier."
   },
   "nav": {
     "label": "Navigation principale",
@@ -50,8 +50,8 @@
     "agentUpdates": "Mises à jour de l’agent",
     "help": "Aide",
     "aiActions": "Actions des agents IA",
-    "aiActionsBadge": "{count} demande(s) en attente de votre validation",
-    "devicesBadge": "{count} appareil(s) dont l’utilisateur demande de l’aide"
+    "aiActionsBadge": "{count} demande en attente de votre validation | {count} demandes en attente de votre validation",
+    "devicesBadge": "{count} appareil dont l’utilisateur demande de l’aide | {count} appareils dont les utilisateurs demandent de l’aide"
   },
   "server": {
     "title": "Serveur",
@@ -70,7 +70,7 @@
     },
     "kpi": {
       "agents": "Agents connectés",
-      "agentsSub": "sur {total} machines",
+      "agentsSub": "sur {total} appareil | sur {total} appareils",
       "sessions": "Sessions actives",
       "sessionsSub": "{terminal} terminal · {desktop} bureau · {files} fichiers",
       "uptime": "Disponibilité",
@@ -80,18 +80,18 @@
     },
     "fleet": {
       "title": "Parc",
-      "subtitle": "Machines par système, toutes organisations confondues",
-      "empty": "Aucune machine enrôlée.",
+      "subtitle": "Appareils par système, toutes organisations confondues",
+      "empty": "Aucun appareil enrôlé.",
       "osValue": "{online} en ligne / {total}"
     },
     "facts": {
       "organizations": "Organisations",
-      "organizationsSub": "{count} avec des machines",
+      "organizationsSub": "{count} avec des appareils",
       "users": "Comptes",
-      "usersSub": "{admins} admin. de l’instance · {banned} bloqués",
+      "usersSub": "Administrateurs de l’instance : {admins} · Bloqués : {banned}",
       "sessions": "Sessions de la console",
       "sessionsSub": "{count} connexions sur 24 h",
-      "machines": "Machines",
+      "machines": "Appareils",
       "machinesSub": "{disabled} désactivées · {enrolled} enrôlées et {seen} vues sur 24 h",
       "activity": "En cours",
       "activitySub": "{deployments} déploiements · {campaigns} campagnes · {executions} exécutions sur 24 h",
@@ -101,7 +101,7 @@
     },
     "resources": {
       "title": "Ressources",
-      "online": "Machines en ligne",
+      "online": "Appareils en ligne",
       "pool": "Connexions à la base utilisées",
       "twoFactor": "Comptes avec double authentification",
       "upToDate": "Agents à jour",
@@ -132,7 +132,7 @@
       "smtpOn": "Les courriels de la console sont envoyés",
       "smtpOff": "Les courriels (invitations, mots de passe) ne partent pas",
       "outdated": "Agents obsolètes",
-      "outdatedDetail": "{count} machines sur une autre version que la dernière publiée",
+      "outdatedDetail": "{count} appareil sur une autre version que la dernière publiée | {count} appareils sur une autre version que la dernière publiée",
       "noRelease": "Aucune version d’agent publiée",
       "metrics": "Métriques Prometheus",
       "metricsOn": "Servies sur l’écouteur interne",
@@ -168,7 +168,7 @@
       "title": "Versions de l’agent",
       "subtitle": "Les plus répandues dans le parc",
       "version": "Version",
-      "machines": "Machines",
+      "machines": "Appareils",
       "online": "En ligne",
       "latest": "Dernières versions publiées"
     }
@@ -185,7 +185,7 @@
     "search": "Rechercher dans l’aide",
     "searchPlaceholder": "Rechercher : jeton, empreinte, antivirus, PowerShell…",
     "clearSearch": "Effacer la recherche",
-    "results": "{n} résultat(s)",
+    "results": "{n} résultat | {n} résultats",
     "noResults": "Aucun résultat. Essayez « jeton », « empreinte » ou « antivirus ».",
     "page": "Page de l’aide",
     "installTitle": "Installer un agent",
@@ -208,12 +208,12 @@
     "theme": "Changer de thème"
   },
   "org": {
-    "switch": "Changer d'organisation",
+    "switch": "Changer d’organisation",
     "switched": "Organisation active : {name}",
     "none": "Aucune organisation",
     "noRole": "Aucun rôle",
     "fields": {
-      "name": "Nom de l'organisation",
+      "name": "Nom de l’organisation",
       "namePlaceholder": "Ex. Cabinet Morel",
       "slug": "Identifiant",
       "slugHint": "Lettres minuscules, chiffres et tirets. Utilisé dans les adresses et la ligne de commande."
@@ -222,7 +222,7 @@
       "action": "Nouvelle organisation",
       "title": "Nouvelle organisation",
       "description": "Une organisation par client : ses membres, ses appareils et son journal restent cloisonnés.",
-      "submit": "Créer l'organisation",
+      "submit": "Créer l’organisation",
       "done": "Organisation « {name} » créée"
     }
   },
@@ -248,14 +248,14 @@
     },
     "login": {
       "title": "Connexion",
-      "subtitle": "Accédez à votre parc d'appareils.",
+      "subtitle": "Accédez à votre parc d’appareils.",
       "forgot": "Mot de passe oublié ?",
       "submit": "Continuer"
     },
     "twoFactor": {
       "title": "Vérification en deux étapes",
-      "subtitle": "Saisissez le code à 6 chiffres affiché dans votre application d'authentification.",
-      "backupSubtitle": "Saisissez l'un de vos codes de secours. Chaque code n'est utilisable qu'une fois.",
+      "subtitle": "Saisissez le code à 6 chiffres affiché dans votre application d’authentification.",
+      "backupSubtitle": "Saisissez l’un de vos codes de secours. Chaque code n’est utilisable qu’une fois.",
       "codeLabel": "Code à 6 chiffres",
       "codePlaceholder": "000000",
       "backupLabel": "Code de secours",
@@ -263,7 +263,7 @@
       "trust": "Faire confiance à ce navigateur pendant 30 jours",
       "submit": "Vérifier",
       "useBackup": "Utiliser un code de secours",
-      "useApp": "Utiliser l'application d'authentification"
+      "useApp": "Utiliser l’application d’authentification"
     },
     "forgot": {
       "title": "Mot de passe oublié",
@@ -272,7 +272,7 @@
     },
     "sent": {
       "title": "Vérifiez votre boîte mail",
-      "subtitle": "Si un compte existe pour cette adresse, un lien de réinitialisation valable 30 minutes vient d'être envoyé.",
+      "subtitle": "Si un compte existe pour cette adresse, un lien de réinitialisation valable 30 minutes vient d’être envoyé.",
       "back": "Retour à la connexion"
     },
     "reset": {
@@ -284,20 +284,20 @@
       "doneTitle": "Mot de passe modifié",
       "doneSubtitle": "Vous pouvez vous connecter avec votre nouveau mot de passe. Vos autres sessions ont été fermées.",
       "invalidTitle": "Lien expiré ou invalide",
-      "invalidSubtitle": "Ce lien de réinitialisation n'est plus valable. Demandez-en un nouveau.",
+      "invalidSubtitle": "Ce lien de réinitialisation n’est plus valable. Demandez-en un nouveau.",
       "again": "Demander un nouveau lien"
     }
   },
   "invitation": {
-    "title": "Rejoindre l'organisation",
+    "title": "Rejoindre l’organisation",
     "subtitle": "{inviter} vous invite à rejoindre {organization} avec le rôle {role}.",
-    "join": "Rejoindre l'organisation",
+    "join": "Rejoindre l’organisation",
     "createAndJoin": "Créer mon compte et rejoindre",
-    "existingAccount": "Un compte existe déjà pour {email}. Connectez-vous pour accepter l'invitation.",
+    "existingAccount": "Un compte existe déjà pour {email}. Connectez-vous pour accepter l’invitation.",
     "signIn": "Se connecter",
-    "otherAccount": "Vous êtes connecté avec {email}, qui n'est pas l'adresse invitée. Déconnectez-vous pour accepter cette invitation.",
+    "otherAccount": "Vous êtes connecté avec {email}, qui n’est pas l’adresse invitée. Déconnectez-vous pour accepter cette invitation.",
     "invalidTitle": "Invitation introuvable",
-    "invalidSubtitle": "Cette invitation a expiré, a été annulée ou a déjà été acceptée. Demandez-en une nouvelle à l'administrateur de l'organisation."
+    "invalidSubtitle": "Cette invitation a expiré, a été annulée ou a déjà été acceptée. Demandez-en une nouvelle à l’administrateur de l’organisation."
   },
   "users": {
     "title": "Utilisateurs",
@@ -305,7 +305,7 @@
     "you": "(vous)",
     "never": "Jamais",
     "empty": "Aucun membre dans cette organisation.",
-    "noOrganization": "Vous n'êtes membre d'aucune organisation.",
+    "noOrganization": "Vous n’êtes membre d’aucune organisation.",
     "loadError": "Impossible de charger les membres.",
     "columns": {
       "user": "Utilisateur",
@@ -328,13 +328,13 @@
       "addAnother": "Ajouter une adresse",
       "hint": "Séparez les adresses par une virgule ou appuyez sur Entrée.",
       "invalid": "Une ou plusieurs adresses sont invalides.",
-      "submitOne": "Envoyer l'invitation",
+      "submitOne": "Envoyer l’invitation",
       "submitMany": "Envoyer {n} invitations",
       "sentOne": "Invitation envoyée à {email}",
       "sentMany": "{n} invitations envoyées",
       "sent": "Invitation envoyée",
       "expires": "Expire le {date}",
-      "cancel": "Annuler l'invitation",
+      "cancel": "Annuler l’invitation",
       "cancelled": "Invitation de {email} annulée"
     },
     "member": {
@@ -346,15 +346,15 @@
       "locked": "Votre rôle ne permet pas de modifier ce membre.",
       "selfLocked": "Vous ne pouvez pas modifier votre propre rôle.",
       "updated": "Rôle de {name} mis à jour",
-      "remove": "Retirer de l'organisation",
+      "remove": "Retirer de l’organisation",
       "removeTitle": "Retirer {name} ?",
-      "removeDescription": "Cette personne perd immédiatement l'accès à {organization}. Son compte n'est pas supprimé.",
-      "removed": "{name} a été retiré de l'organisation"
+      "removeDescription": "Cette personne perd immédiatement l’accès à {organization}. Son compte n’est pas supprimé.",
+      "removed": "{name} a été retiré de l’organisation"
     }
   },
   "settings": {
     "title": "Paramètres",
-    "subtitle": "Votre compte et la configuration de l'organisation",
+    "subtitle": "Votre compte et la configuration de l’organisation",
     "saved": "Modifications enregistrées",
     "saveChanges": "Enregistrer les modifications",
     "groups": {
@@ -372,15 +372,15 @@
     },
     "profile": {
       "title": "Profil",
-      "description": "Visible par les membres de l'organisation et dans les journaux d'audit."
+      "description": "Visible par les membres de l’organisation et dans les journaux d’audit."
     },
     "preferences": {
       "title": "Préférences",
-      "description": "Langue et apparence de l'interface.",
+      "description": "Langue et apparence de l’interface.",
       "language": "Langue",
-      "languageHint": "Langue de l'interface et des e-mails.",
+      "languageHint": "Langue de l’interface et des e-mails.",
       "theme": "Thème",
-      "themeHint": "Également accessible depuis l'en-tête.",
+      "themeHint": "Également accessible depuis l’en-tête.",
       "light": "Clair",
       "dark": "Sombre"
     },
@@ -406,12 +406,12 @@
       "twoFactor": {
         "title": "Double authentification",
         "description": "Protège votre compte même si votre mot de passe est compromis.",
-        "app": "Application d'authentification",
+        "app": "Application d’authentification",
         "appOn": "Un code à 6 chiffres est demandé à chaque connexion.",
         "appOff": "Configurez une application compatible TOTP (Microsoft Authenticator, FreeOTP…).",
         "enable": "Activer",
         "disable": "Désactiver",
-        "enableTitle": "Configurer l'application d'authentification",
+        "enableTitle": "Configurer l’application d’authentification",
         "disableTitle": "Désactiver la double authentification",
         "passwordPrompt": "Confirmez votre mot de passe",
         "scan": "Scannez ce code avec votre application, ou saisissez la clé manuellement :",
@@ -421,22 +421,22 @@
       },
       "codes": {
         "title": "Codes de secours",
-        "description": "À utiliser si vous n'avez plus accès à votre application.",
+        "description": "À utiliser si vous n’avez plus accès à votre application.",
         "regenerate": "Régénérer",
-        "modalDescription": "Chaque code n'est utilisable qu'une fois. Les anciens codes sont désactivés.",
+        "modalDescription": "Chaque code n’est utilisable qu’une fois. Les anciens codes sont désactivés.",
         "keep": "Conservez-les dans un gestionnaire de mots de passe.",
         "download": "Télécharger (.txt)",
-        "saved": "J'ai enregistré mes codes"
+        "saved": "J’ai enregistré mes codes"
       }
     },
     "organization": {
-      "identity": "Identité de l'organisation",
-      "identityDescription": "Affichée dans la console et dans les e-mails d'invitation.",
+      "identity": "Identité de l’organisation",
+      "identityDescription": "Affichée dans la console et dans les e-mails d’invitation.",
       "dataTitle": "Données et propriété",
-      "delete": "Supprimer l'organisation",
-      "deleteDescription": "Action irréversible : membres, invitations et réglages de l'organisation sont supprimés. Son parc doit d'abord être vide : aucun appareil, déploiement ou campagne en cours, jeton d'enrôlement ni lien de téléchargement actif.",
+      "delete": "Supprimer l’organisation",
+      "deleteDescription": "Action irréversible : membres, invitations et réglages de l’organisation sont supprimés. Son parc doit d’abord être vide : aucun appareil, déploiement ou campagne en cours, jeton d’enrôlement ni lien de téléchargement actif.",
       "deleteIrreversible": "Cette action est définitive.",
-      "deleteWarning": "Les membres perdent immédiatement l'accès. Les comptes des utilisateurs ne sont pas supprimés.",
+      "deleteWarning": "Les membres perdent immédiatement l’accès. Les comptes des utilisateurs ne sont pas supprimés.",
       "deleteConfirm": "Saisissez « {name} » pour confirmer",
       "deleteSubmit": "Supprimer définitivement",
       "deleted": "Organisation « {name} » supprimée"
@@ -444,14 +444,14 @@
   },
   "errors": {
     "generic": "Une erreur est survenue. Réessayez.",
-    "FORBIDDEN": "Vous n'avez pas le droit d'effectuer cette action.",
+    "FORBIDDEN": "Vous n’avez pas le droit d’effectuer cette action.",
     "TOO_MANY_REQUESTS": "Trop de tentatives. Patientez quelques instants.",
     "INVALID_EMAIL_OR_PASSWORD": "Adresse e-mail ou mot de passe incorrect.",
-    "EMAIL_NOT_VERIFIED": "Votre adresse e-mail n'est pas vérifiée. Un lien de confirmation vient de vous être envoyé.",
+    "EMAIL_NOT_VERIFIED": "Votre adresse e-mail n’est pas vérifiée. Un lien de confirmation vient de vous être envoyé.",
     "INVALID_PASSWORD": "Mot de passe incorrect.",
     "PASSWORD_TOO_SHORT": "Le mot de passe doit compter au moins 12 caractères.",
     "PASSWORD_TOO_LONG": "Le mot de passe est trop long.",
-    "INVALID_TOKEN": "Ce lien n'est plus valable.",
+    "INVALID_TOKEN": "Ce lien n’est plus valable.",
     "USER_ALREADY_EXISTS": "Un compte existe déjà pour cette adresse.",
     "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL": "Un compte existe déjà pour cette adresse.",
     "INVALID_CODE": "Code incorrect.",
@@ -462,23 +462,23 @@
     "ONLY_OWNER_MANAGES_OWNERS": "Seul un propriétaire peut nommer, modifier ou retirer un propriétaire.",
     "ORGANIZATION_ALREADY_EXISTS": "Une organisation utilise déjà cet identifiant.",
     "ORGANIZATION_SLUG_ALREADY_TAKEN": "Une organisation utilise déjà cet identifiant.",
-    "YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION": "Seul un administrateur de l'instance peut créer une organisation.",
-    "YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION": "Votre rôle ne permet pas d'inviter des utilisateurs.",
-    "USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION": "Cette personne est déjà membre de l'organisation.",
+    "YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION": "Seul un administrateur de l’instance peut créer une organisation.",
+    "YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION": "Votre rôle ne permet pas d’inviter des utilisateurs.",
+    "USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION": "Cette personne est déjà membre de l’organisation.",
     "USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION": "Cette personne a déjà une invitation en attente.",
     "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER": "Votre rôle ne permet pas de modifier ce membre.",
     "YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER": "Votre rôle ne permet pas de retirer ce membre.",
-    "YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER": "L'organisation doit garder au moins un propriétaire.",
-    "YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER": "L'organisation doit garder au moins un propriétaire.",
+    "YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER": "L’organisation doit garder au moins un propriétaire.",
+    "YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER": "L’organisation doit garder au moins un propriétaire.",
     "INVITATION_NOT_FOUND": "Invitation introuvable ou expirée.",
     "YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION": "Cette invitation est destinée à une autre adresse.",
     "MEMBER_NOT_FOUND": "Membre introuvable.",
-    "ORGANIZATION_NOT_EMPTY": "L'organisation a encore un parc : retirez ses appareils, arrêtez ses déploiements et campagnes en cours, révoquez ses jetons d'enrôlement et ses liens de téléchargement, puis recommencez.",
+    "ORGANIZATION_NOT_EMPTY": "L’organisation a encore un parc : retirez ses appareils, arrêtez ses déploiements et campagnes en cours, révoquez ses jetons d’enrôlement et ses liens de téléchargement, puis recommencez.",
     "AMBIGUOUS_MEMBER_REFERENCE": "Requête ambiguë : le membre est désigné deux fois.",
-    "IMPERSONATION_FORBIDDEN": "Indisponible pendant que vous agissez sous l'identité d'un autre compte.",
-    "AUDIT_WRITE_FAILED": "L'action a été appliquée mais n'a pas pu être inscrite au journal d'audit. Prévenez l'exploitant.",
-    "AI_SESSION_OPEN": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant de modifier quoi que ce soit depuis la console. L’agent tient le clavier et la souris d’un poste, peut-être celui-ci.",
-    "AI_SESSION_STATE_UNAVAILABLE": "Impossible de vérifier si un agent IA tient un de vos postes : l’action est refusée par prudence. Réessayez dans un instant."
+    "IMPERSONATION_FORBIDDEN": "Indisponible pendant que vous agissez sous l’identité d’un autre compte.",
+    "AUDIT_WRITE_FAILED": "L’action a été appliquée mais n’a pas pu être inscrite au journal d’audit. Prévenez l’exploitant.",
+    "AI_SESSION_OPEN": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant de modifier quoi que ce soit depuis la console. L’agent tient le clavier et la souris d’un appareil, peut-être celui-ci.",
+    "AI_SESSION_STATE_UNAVAILABLE": "Impossible de vérifier si un agent IA tient un de vos appareils : l’action est refusée par prudence. Réessayez dans un instant."
   },
   "executions": {
     "title": "Exécutions de scripts",
@@ -498,10 +498,10 @@
     },
     "context": {
       "system": "SYSTEM",
-      "systemHelp": "Compte système de la machine (root sous Linux et macOS) : tous les droits.",
+      "systemHelp": "Compte système de l’appareil (root sous Linux et macOS) : tous les droits.",
       "logged_on_user": "Utilisateur connecté",
-      "logged_on_userHelp": "Session de l'utilisateur ouverte sur la machine, avec ses droits.",
-      "required": "Choisissez le contexte d'exécution : aucun contexte n'est appliqué par défaut.",
+      "logged_on_userHelp": "Session de l’utilisateur ouverte sur l’appareil, avec ses droits.",
+      "required": "Choisissez le contexte d’exécution : aucun contexte n’est appliqué par défaut.",
       "noticeOne": "Le script sera exécuté en tant que {context}.",
       "noticeMany": "Le script sera exécuté en tant que {context} sur {count} appareils."
     },
@@ -530,7 +530,7 @@
     },
     "launch": {
       "title": "Exécuter un script",
-      "subtitle": "Choisissez les appareils, le script et le contexte d'exécution.",
+      "subtitle": "Choisissez les appareils, le script et le contexte d’exécution.",
       "machines": "Appareils",
       "source": "Script",
       "sources": {
@@ -544,26 +544,26 @@
       "chooseScript": "Choisir un script",
       "libraryEmpty": "La bibliothèque ne contient aucun script.",
       "editCopy": "Modifier une copie",
-      "context": "Contexte d'exécution",
+      "context": "Contexte d’exécution",
       "timeout": "Délai",
-      "timeoutHelp": "En secondes, de 1 à 86 400. Au-delà, l'agent interrompt le script.",
-      "offlineWarning": "Hors ligne : {names}. L'ordre ne leur sera pas envoyé et rien ne sera mis en file d'attente.",
+      "timeoutHelp": "En secondes, de 1 à 86 400. Au-delà, l’agent interrompt le script.",
+      "offlineWarning": "Hors ligne : {names}. L’ordre ne leur sera pas envoyé et rien ne sera mis en file d’attente.",
       "run": "Exécuter",
       "runMany": "Exécuter sur {count} appareils",
-      "notAllowed": "Votre rôle ne permet pas d'exécuter des scripts.",
+      "notAllowed": "Votre rôle ne permet pas d’exécuter des scripts.",
       "sent": "Script envoyé à {sent} appareils.",
-      "sentWithOffline": "Script envoyé à {sent} appareils ; {offline} hors ligne, non exécuté et rien en file d'attente."
+      "sentWithOffline": "Script envoyé à {sent} appareils ; {offline} hors ligne, non exécuté et rien en file d’attente."
     },
     "live": {
-      "title": "Suivi de l'exécution",
+      "title": "Suivi de l’exécution",
       "connecting": "Connexion au suivi en direct…",
       "running": "Exécution en cours… {done} / {total} appareils traités",
       "finished": "Exécution terminée · {done} / {total} appareils traités",
-      "summary": "{ok} réussi(s) · {failed} en échec · {offline} hors ligne",
+      "summary": "Réussites : {ok} · Échecs : {failed} · Hors ligne : {offline}",
       "cancel": "Interrompre",
-      "cancelSent": "Interruption demandée à {count} appareil(s) : l'agent termine le processus et ses enfants.",
-      "offlineNotice": "{count} appareil(s) hors ligne : le script ne leur a pas été envoyé et rien n'a été mis en file d'attente.",
-      "offlineRow": "Hors ligne au lancement : non exécuté, rien en file d'attente.",
+      "cancelSent": "Interruption demandée à {count} appareil : l’agent termine le processus et ses enfants. | Interruption demandée à {count} appareils : l’agent termine le processus et ses enfants.",
+      "offlineNotice": "{count} appareil hors ligne : le script ne lui a pas été envoyé et rien n’a été mis en file d’attente. | {count} appareils hors ligne : le script ne leur a pas été envoyé et rien n’a été mis en file d’attente.",
+      "offlineRow": "Hors ligne au lancement : non exécuté, rien en file d’attente.",
       "streamError": "Le suivi en direct a été interrompu.",
       "notFound": "Cette exécution est introuvable.",
       "noMachines": "Aucun appareil dans cette exécution.",
@@ -579,15 +579,15 @@
     },
     "panel": {
       "newRun": "Nouvelle exécution",
-      "openDetail": "Ouvrir le détail de l'exécution"
+      "openDetail": "Ouvrir le détail de l’exécution"
     },
     "history": {
       "date": "Date",
       "script": "Script",
       "shell": "Interpréteur",
-      "context": "Contexte d'exécution",
+      "context": "Contexte d’exécution",
       "author": "Auteur",
-      "empty": "Aucune exécution pour l'instant.",
+      "empty": "Aucune exécution pour l’instant.",
       "loadError": "Impossible de charger les exécutions.",
       "page": "Page {page}",
       "previous": "Page précédente",
@@ -605,17 +605,17 @@
       "aiOriginLink": "Voir la demande"
     },
     "errors": {
-      "invalid": "La demande a été refusée : vérifiez le script, l'interpréteur et le délai.",
-      "notFound": "Un appareil ou le script choisi n'existe plus.",
+      "invalid": "La demande a été refusée : vérifiez le script, l’interpréteur et le délai.",
+      "notFound": "Un appareil ou le script choisi n’existe plus.",
       "forbidden": "Votre rôle ne permet pas cette action.",
-      "generic": "L'action n'a pas abouti. Réessayez.",
-      "aiSessionOpen": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un poste, peut-être celui-ci."
+      "generic": "L’action n’a pas abouti. Réessayez.",
+      "aiSessionOpen": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un appareil, peut-être celui-ci."
     }
   },
   "scripts": {
     "title": "Bibliothèque de scripts",
-    "subtitle": "Scripts réutilisables de l'organisation, à lancer sur une sélection d'appareils.",
-    "count": "{count} script(s)",
+    "subtitle": "Scripts réutilisables de l’organisation, à lancer sur une sélection d’appareils.",
+    "count": "{count} script | {count} scripts",
     "new": "Nouveau script",
     "newTitle": "Nouveau script",
     "editTitle": "Modifier le script",
@@ -648,11 +648,11 @@
       "conflict": "Un script porte déjà ce nom.",
       "invalid": "Le script a été refusé : vérifiez son nom, son contenu et ses paramètres.",
       "forbidden": "Votre rôle ne permet pas de gérer la bibliothèque.",
-      "generic": "L'enregistrement n'a pas abouti. Réessayez."
+      "generic": "L’enregistrement n’a pas abouti. Réessayez."
     },
     "parameters": {
       "title": "Paramètres",
-      "help": "Variables d'environnement lues par le script ($NOM en sh/bash, $env:NOM en PowerShell, %NOM% en cmd). Jamais dans la ligne de commande.",
+      "help": "Variables d’environnement lues par le script ($NOM en sh/bash, $env:NOM en PowerShell, %NOM% en cmd). Jamais dans la ligne de commande.",
       "add": "Ajouter un paramètre",
       "remove": "Retirer le paramètre",
       "name": "NOM_DU_PARAMETRE",
@@ -663,18 +663,18 @@
       "value": "Valeur",
       "secret": "Secret",
       "required": "Obligatoire",
-      "secretHelp": "Une valeur secrète est envoyée à l'appareil puis oubliée : elle n'est ni conservée, ni journalisée, ni réaffichée.",
+      "secretHelp": "Une valeur secrète est envoyée à l’appareil puis oubliée : elle n’est ni conservée, ni journalisée, ni réaffichée.",
       "masked": "secret, non conservé",
       "problems": {
         "invalid": "Lettres, chiffres et _ seulement, sans chiffre en tête (64 caractères au plus).",
-        "reserved": "Nom réservé au système ou à l'interpréteur (PATH, LD_…).",
+        "reserved": "Nom réservé au système ou à l’interpréteur (PATH, LD_…).",
         "duplicate": "Nom déjà utilisé (la casse ne compte pas)."
       }
     }
   },
   "events": {
     "title": "Journaux Windows",
-    "subtitle": "Journaux d'événements lus à la demande sur l'appareil, page par page.",
+    "subtitle": "Journaux d’événements lus à la demande sur l’appareil, page par page.",
     "logs": {
       "application": "Application",
       "system": "System",
@@ -696,7 +696,7 @@
       "none": "Choisissez un appareil pour consulter ses journaux.",
       "noWindows": "Aucun appareil Windows dans cette organisation.",
       "loadError": "Impossible de charger les appareils.",
-      "offline": "{name} est hors ligne : ses journaux ne peuvent pas être lus tant que l'agent n'est pas connecté.",
+      "offline": "{name} est hors ligne : ses journaux ne peuvent pas être lus tant que l’agent n’est pas connecté.",
       "offlineOption": "{name} (hors ligne)"
     },
     "filters": {
@@ -709,7 +709,7 @@
       "eventIds": "Identifiant",
       "eventIdsPlaceholder": "7036, 41",
       "since": "Depuis",
-      "until": "Jusqu'à",
+      "until": "Jusqu’à",
       "apply": "Filtrer",
       "reset": "Effacer les filtres",
       "lastDayErrors": "Erreurs des dernières 24 h",
@@ -742,7 +742,7 @@
       "json": "Exporter en JSON"
     },
     "detail": {
-      "title": "Détail de l'événement",
+      "title": "Détail de l’événement",
       "heading": "Événement {id} · {provider}",
       "headingReduced": "Événement illisible · n° {recordId}",
       "message": "Message",
@@ -753,7 +753,7 @@
         "log": "Journal",
         "provider": "Source",
         "eventId": "Identifiant",
-        "recordId": "N° d'enregistrement",
+        "recordId": "N° d’enregistrement",
         "computer": "Ordinateur",
         "user": "Utilisateur (SID)",
         "task": "Tâche",
@@ -764,14 +764,14 @@
       "logUnavailable": "Ce journal est désactivé ou indisponible sur l’appareil.",
       "logUnavailableMessage": "Ce journal est désactivé ou indisponible sur l’appareil : {message}",
       "forbidden": "Lecture refusée : votre rôle ne permet pas de lire ce journal.",
-      "offline": "L'appareil est hors ligne : son journal ne peut pas être lu maintenant.",
-      "disabled": "L'appareil est désactivé : son journal ne peut pas être lu. Réactivez-le pour y accéder.",
-      "timeout": "L'agent n'a pas répondu à temps. Réessayez ou restreignez les filtres.",
-      "disconnected": "L'agent s'est déconnecté pendant la lecture.",
-      "agent": "L'agent n'a pas pu lire ce journal (canal inexistant ou inaccessible).",
+      "offline": "L’appareil est hors ligne : son journal ne peut pas être lu maintenant.",
+      "disabled": "L’appareil est désactivé : son journal ne peut pas être lu. Réactivez-le pour y accéder.",
+      "timeout": "L’agent n’a pas répondu à temps. Réessayez ou restreignez les filtres.",
+      "disconnected": "L’agent s’est déconnecté pendant la lecture.",
+      "agent": "L’agent n’a pas pu lire ce journal (canal inexistant ou inaccessible).",
       "notFound": "Cet appareil est introuvable.",
       "invalid": "Les filtres ont été refusés : vérifiez leur saisie.",
-      "generic": "La lecture du journal n'a pas abouti. Réessayez."
+      "generic": "La lecture du journal n’a pas abouti. Réessayez."
     }
   },
   "parc": {
@@ -789,12 +789,12 @@
       "conflict": "Conflit avec l’état actuel : rechargez la page.",
       "internal": "Erreur interne du serveur.",
       "ip_not_allowed": "Votre adresse IP n’est pas autorisée pour cette organisation.",
-      "machine_offline": "La machine est hors ligne : rien n’a été mis en file d’attente.",
+      "machine_offline": "L’appareil est hors ligne : rien n’a été mis en file d’attente.",
       "machine_disabled": "L’appareil est désactivé : aucun ordre ne lui est envoyé. Réactivez-le d’abord.",
       "agent_timeout": "L’agent n’a pas répondu dans le délai.",
       "agent_disconnected": "L’agent s’est déconnecté avant de répondre.",
       "feature_disabled": "Cette fonctionnalité est désactivée pour l’organisation. Un propriétaire ou un administrateur peut la réactiver dans Paramètres › Politiques.",
-      "ai_session_open": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un poste, peut-être celui-ci."
+      "ai_session_open": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un appareil, peut-être celui-ci."
     }
   },
   "devices": {
@@ -854,7 +854,7 @@
       "next": "Page suivante"
     },
     "selection": {
-      "count": "{n} appareil(s) sélectionné(s)",
+      "count": "{n} appareil sélectionné | {n} appareils sélectionnés",
       "page": "Sélectionner la page",
       "one": "Sélectionner {name}",
       "run": "Exécuter un script",
@@ -865,12 +865,12 @@
     },
     "move": {
       "title": "Déplacer vers un groupe",
-      "description": "{n} appareil(s) changeront de groupe, et donc de mode de consentement.",
+      "description": "{n} appareil changera de groupe, et donc de mode de consentement. | {n} appareils changeront de groupe, et donc de mode de consentement.",
       "target": "Groupe de destination",
       "choose": "Choisir un groupe",
       "submit": "Déplacer",
-      "done": "{n} appareil(s) déplacé(s) vers {group}",
-      "partial": "{failed} déplacement(s) sur {total} ont échoué."
+      "done": "{n} appareil déplacé vers {group} | {n} appareils déplacés vers {group}",
+      "partial": "Déplacements échoués : {failed} sur {total}."
     },
     "csv": {
       "filename": "appareils.csv",
@@ -1036,7 +1036,7 @@
     "editTitle": "Modifier le groupe",
     "description": "Un groupe rassemble des appareils qui partagent les mêmes accès et le même mode de consentement.",
     "name": "Nom du groupe",
-    "namePlaceholder": "Siège — Lyon",
+    "namePlaceholder": "Siège · Lyon",
     "create": "Créer le groupe",
     "created": "Groupe {name} créé",
     "updated": "Groupe {name} modifié",
@@ -1051,8 +1051,8 @@
       "notify": "Notifier",
       "none": "Aucun",
       "help": {
-        "prompt": "L’utilisateur du poste doit accepter chaque prise en main.",
-        "notify": "L’utilisateur du poste est prévenu, sans avoir à accepter.",
+        "prompt": "L’utilisateur de l’appareil doit accepter chaque prise en main.",
+        "notify": "L’utilisateur de l’appareil est prévenu, sans avoir à accepter.",
         "none": "Aucune demande ni notification : réservé aux serveurs et postes sans utilisateur."
       },
       "short": {
@@ -1109,8 +1109,8 @@
     },
     "create": {
       "title": "Ajouter un appareil",
-      "description": "Créez un jeton d’enrôlement, puis lancez la commande d’installation sur le poste Windows.",
-      "doneDescription": "Jeton créé. Copiez-le maintenant, puis lancez la commande sur le poste.",
+      "description": "Créez un jeton d’enrôlement, puis lancez la commande d’installation sur l’appareil Windows.",
+      "doneDescription": "Jeton créé. Copiez-le maintenant, puis lancez la commande sur l’appareil.",
       "submit": "Créer le jeton",
       "close": "J’ai copié le jeton",
       "secret": "Jeton d’enrôlement",
@@ -1118,7 +1118,7 @@
       "expires": "Valable jusqu’au {date}"
     },
     "install": {
-      "system": "Système du poste",
+      "system": "Système de l’appareil",
       "targets": {
         "windows-x64": "Windows 10/11, Windows Server (x64)",
         "windows-arm64": "Windows 11 (ARM64)",
@@ -1159,7 +1159,7 @@
         "macos": "Lancez la commande dans le dossier du fichier téléchargé : elle retire l’attribut de quarantaine (agent non signé), puis demande le jeton (saisie masquée) et le passe à l’agent par l’entrée standard. Autorisations à accorder ensuite : voir le guide d’installation macOS."
       },
       "guide": "Guide d’installation pas à pas",
-      "verify": "Vérifier l’empreinte sur le poste (doit afficher l’empreinte ci-dessus)",
+      "verify": "Vérifier l’empreinte sur l’appareil (doit afficher l’empreinte ci-dessus)",
       "missing": "Le serveur n’a pas d’adresse publique du plan agent ou d’empreinte de certificat (RMM_AGENT_PUBLIC_URL) : demandez-les à l’administrateur du serveur avant d’installer un agent."
     },
     "android": {
@@ -1194,7 +1194,7 @@
     "loadError": "Impossible de charger la liste d’IP.",
     "status": {
       "unrestricted": "Non restreinte : la console de cette organisation est accessible depuis n’importe quelle adresse IP.",
-      "restricted": "Restreinte : {n} entrée(s). Une liste dont toutes les entrées ont expiré ferme la console."
+      "restricted": "Restreinte : {n} entrée. Une liste dont toutes les entrées ont expiré ferme la console. | Restreinte : {n} entrées. Une liste dont toutes les entrées ont expiré ferme la console."
     },
     "yourIp": "Votre adresse IP vue par le serveur :",
     "access": {
@@ -1489,7 +1489,7 @@
       "busy": "Trop de sessions ouvertes sur le serveur : réessayez dans un instant.",
       "invalid": "Demande refusée par le serveur (taille du terminal ou interpréteur invalide).",
       "generic": "Impossible d’ouvrir le terminal. Réessayez.",
-      "aiSessionOpen": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un poste, peut-être celui-ci."
+      "aiSessionOpen": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un appareil, peut-être celui-ci."
     },
     "recorded": "Session enregistrée : ce qui s’affiche et ce qui est tapé (mots de passe compris) est conservé et peut être relu par les propriétaires et administrateurs de l’organisation."
   },
@@ -1497,7 +1497,7 @@
     "forbidden": "Votre rôle ne permet pas de prendre la main sur cet appareil.",
     "unsupportedOs": "Le bureau distant est disponible pour les appareils Windows, Linux (session X11, ou Wayland sous GNOME ou KDE Plasma), macOS et Android.",
     "agentLacksDesktop": "L’agent de cet appareil n’annonce pas le bureau distant : mettez-le à jour vers une version qui le prend en charge.",
-    "title": "Bureau — {name}",
+    "title": "Bureau · {name}",
     "joined": "Session partagée avec un autre technicien",
     "canvas": "Bureau de {name} : cliquez pour prendre le clavier et la souris",
     "setup": {
@@ -1565,7 +1565,7 @@
       "open": "Raccourcis et combinaisons clavier",
       "title": "Raccourcis clavier",
       "layout": {
-        "label": "Clavier du poste",
+        "label": "Clavier de l’appareil",
         "azerty": "AZERTY",
         "qwerty": "QWERTY",
         "qwertz": "QWERTZ"
@@ -1681,8 +1681,8 @@
       "ctrlAltDel": "Ctrl+Alt+Suppr est sans effet sur un Mac : la combinaison n’est pas transmise."
     },
     "linux": {
-      "ctrlAltDel": "Ctrl+Alt+Suppr est sans effet sur un poste Linux : la combinaison n’est pas transmise.",
-      "clipboard": "Presse-papiers non disponible sur un poste Linux : il n’est pas encore relayé pour les sessions Linux."
+      "ctrlAltDel": "Ctrl+Alt+Suppr est sans effet sur un appareil Linux : la combinaison n’est pas transmise.",
+      "clipboard": "Presse-papiers non disponible sur un appareil Linux : il n’est pas encore relayé pour les sessions Linux."
     },
     "displayCauses": {
       "display_invalid": "Cause : variable DISPLAY absente ou illisible dans la session de l’utilisateur.",
@@ -1690,10 +1690,10 @@
       "authorization_refused": "Cause : le serveur X a refusé l’autorisation (fichier XAUTHORITY absent ou périmé).",
       "unsupported_format": "Cause : format d’image du serveur X non pris en charge.",
       "helper_exited": "Cause : l’assistant de capture s’est arrêté sans répondre. Sur un Mac avec un agent 0.2.0 ou antérieur, voir Aide → Dépannage (« Prendre la main échoue sur un Mac »).",
-      "helper_launch_failed": "Cause : l’agent n’a pas pu lancer l’assistant de capture sous le compte de l’utilisateur du poste : le binaire rmm-agent, ou un répertoire au-dessus, ne lui est pas accessible. L’agent corrige ces droits à son démarrage : redémarrez le service de l’agent sur le poste ; voir Aide → Dépannage.",
-      "screen_recording_denied": "Cause : l’autorisation « Enregistrement de l’écran » n’est pas accordée à l’agent sur ce Mac. Sur le poste : Réglages Système → Confidentialité et sécurité → Enregistrement de l’écran et de l’audio du système → activer rmm-agent.",
-      "accessibility_denied": "Cause : l’autorisation « Accessibilité » (clavier et souris) n’est pas accordée à l’agent sur ce Mac. Sur le poste : Réglages Système → Confidentialité et sécurité → Accessibilité → activer rmm-agent.",
-      "compositor_refused": "Cause : le bureau Wayland du poste (GNOME ou KDE Plasma) a refusé l’accès à l’écran ou au clavier et à la souris. Sous KDE Plasma 5.27 à 6.7, vérifiez que l’autorisation de l’agent (paquet rmm-agent) est installée ; juste après la première installation, une nouvelle ouverture de session peut être nécessaire. Voir Aide → Dépannage.",
+      "helper_launch_failed": "Cause : l’agent n’a pas pu lancer l’assistant de capture sous le compte de l’utilisateur de l’appareil : le binaire rmm-agent, ou un répertoire au-dessus, ne lui est pas accessible. L’agent corrige ces droits à son démarrage : redémarrez le service de l’agent sur l’appareil ; voir Aide → Dépannage.",
+      "screen_recording_denied": "Cause : l’autorisation « Enregistrement de l’écran » n’est pas accordée à l’agent sur ce Mac. Sur l’appareil : Réglages Système → Confidentialité et sécurité → Enregistrement de l’écran et de l’audio du système → activer rmm-agent.",
+      "accessibility_denied": "Cause : l’autorisation « Accessibilité » (clavier et souris) n’est pas accordée à l’agent sur ce Mac. Sur l’appareil : Réglages Système → Confidentialité et sécurité → Accessibilité → activer rmm-agent.",
+      "compositor_refused": "Cause : le bureau Wayland de l’appareil (GNOME ou KDE Plasma) a refusé l’accès à l’écran ou au clavier et à la souris. Sous KDE Plasma 5.27 à 6.7, vérifiez que l’autorisation de l’agent (paquet rmm-agent) est installée ; juste après la première installation, une nouvelle ouverture de session peut être nécessaire. Voir Aide → Dépannage.",
       "pipewire_unavailable": "Cause : PipeWire, qui transmet l’image de l’écran sous Wayland, est absent ou injoignable dans la session de l’utilisateur.",
       "session_locked": "Cause : la session GNOME est verrouillée ; GNOME interdit le partage de l’écran tant qu’elle l’est. L’utilisateur doit déverrouiller sa session.",
       "other": "Cause non détaillée par cette version de la console."
@@ -1737,7 +1737,7 @@
       "busy": "Trop de sessions ouvertes sur le serveur : réessayez dans un instant.",
       "invalid": "Demande refusée par le serveur.",
       "generic": "Impossible d’ouvrir le bureau distant. Réessayez.",
-      "aiSessionOpen": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un poste, peut-être celui-ci."
+      "aiSessionOpen": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un appareil, peut-être celui-ci."
     },
     "viewOnly": {
       "label": "Voir seulement",
@@ -1784,26 +1784,26 @@
   },
   "billing": {
     "title": "Facturation",
-    "description": "Seul l'hébergement est facturé : toutes les fonctions sont incluses, quelle que soit l'offre.",
+    "description": "Seul l’hébergement est facturé : toutes les fonctions sont incluses, quelle que soit l’offre.",
     "loadError": "Impossible de charger la facturation.",
-    "changed": "Offre « {plan} » appliquée à l'abonnement",
-    "restored": "Résiliation annulée : l'abonnement continue",
-    "checkoutDone": "Paiement enregistré. L'abonnement apparaît dès sa confirmation par Stripe.",
+    "changed": "Offre « {plan} » appliquée à l’abonnement",
+    "restored": "Résiliation annulée : l’abonnement continue",
+    "checkoutDone": "Paiement enregistré. L’abonnement apparaît dès sa confirmation par Stripe.",
     "internal": {
       "title": "Organisation interne",
-      "description": "Cette organisation n'est jamais facturée."
+      "description": "Cette organisation n’est jamais facturée."
     },
     "subscription": {
       "title": "Abonnement",
       "plan": "Offre en cours",
       "seats": "Sièges : {n}",
-      "seatsSynced": "Suit le nombre de membres de l'organisation ({members} actuellement).",
+      "seatsSynced": "Suit le nombre de membres de l’organisation ({members} actuellement).",
       "seatsFlat": "Offre au forfait, indépendante du nombre de membres.",
       "none": "Aucun abonnement en cours",
       "noneDescription": "Choisissez une offre ci-dessous : le paiement se fait chez Stripe."
     },
     "milestone": {
-      "trialEnds": "Fin de l'essai le {date}",
+      "trialEnds": "Fin de l’essai le {date}",
       "cancels": "Résiliation effective le {date}",
       "renews": "Prochaine échéance le {date}"
     },
@@ -1818,32 +1818,32 @@
     },
     "restore": {
       "title": "Résiliation programmée",
-      "description": "L'abonnement reste actif jusqu'à l'échéance.",
+      "description": "L’abonnement reste actif jusqu’à l’échéance.",
       "action": "Annuler la résiliation"
     },
     "cancel": {
-      "title": "Résilier l'abonnement",
+      "title": "Résilier l’abonnement",
       "description": "Effective à la fin de la période en cours.",
       "action": "Résilier",
-      "confirmDescription": "Vous allez être redirigé vers Stripe pour confirmer. L'hébergement reste actif jusqu'à la fin de la période payée.",
+      "confirmDescription": "Vous allez être redirigé vers Stripe pour confirmer. L’hébergement reste actif jusqu’à la fin de la période payée.",
       "confirm": "Continuer vers Stripe"
     },
     "plans": {
       "title": "Offres",
-      "description": "Une organisation n'a qu'un abonnement : changer d'offre modifie l'abonnement en cours.",
+      "description": "Une organisation n’a qu’un abonnement : changer d’offre modifie l’abonnement en cours.",
       "annual": "Facturation annuelle",
-      "perSeat": "Prix par membre de l'organisation",
+      "perSeat": "Prix par membre de l’organisation",
       "flat": "Prix forfaitaire",
-      "trial": "{n} jours d'essai",
+      "trial": "{n} jours d’essai",
       "current": "Offre actuelle",
       "switch": "Passer à cette offre",
       "subscribe": "Souscrire",
-      "allFeatures": "Aucune fonction n'est réservée à une offre : le produit est le même partout."
+      "allFeatures": "Aucune fonction n’est réservée à une offre : le produit est le même partout."
     },
     "change": {
-      "title": "Passer à l'offre « {plan} »",
-      "description": "L'abonnement en cours est modifié, au prorata de la période. Aucun second abonnement n'est créé.",
-      "confirm": "Changer d'offre"
+      "title": "Passer à l’offre « {plan} »",
+      "description": "L’abonnement en cours est modifié, au prorata de la période. Aucun second abonnement n’est créé.",
+      "confirm": "Changer d’offre"
     },
     "status": {
       "active": "Actif",
@@ -1857,20 +1857,20 @@
       "unknown": "État inconnu"
     },
     "errors": {
-      "ALREADY_SUBSCRIBED_PLAN": "L'organisation est déjà abonnée à cette offre.",
-      "INTERNAL_ORGANIZATION_NOT_BILLABLE": "L'organisation interne n'est jamais facturée.",
-      "BILLING_FORBIDDEN": "Seul le propriétaire de l'organisation gère sa facturation.",
-      "UNAUTHORIZED": "Seul le propriétaire de l'organisation gère sa facturation.",
+      "ALREADY_SUBSCRIBED_PLAN": "L’organisation est déjà abonnée à cette offre.",
+      "INTERNAL_ORGANIZATION_NOT_BILLABLE": "L’organisation interne n’est jamais facturée.",
+      "BILLING_FORBIDDEN": "Seul le propriétaire de l’organisation gère sa facturation.",
+      "UNAUTHORIZED": "Seul le propriétaire de l’organisation gère sa facturation.",
       "SUBSCRIPTION_NOT_FOUND": "Abonnement introuvable.",
-      "SUBSCRIPTION_NOT_ACTIVE": "L'abonnement n'est pas actif.",
-      "SUBSCRIPTION_NOT_PENDING_CHANGE": "Aucune résiliation n'est programmée.",
+      "SUBSCRIPTION_NOT_ACTIVE": "L’abonnement n’est pas actif.",
+      "SUBSCRIPTION_NOT_PENDING_CHANGE": "Aucune résiliation n’est programmée.",
       "CUSTOMER_NOT_FOUND": "Aucun compte de facturation pour cette organisation.",
-      "UNABLE_TO_CREATE_CUSTOMER": "Stripe n'a pas pu créer le compte de facturation. Réessayez.",
+      "UNABLE_TO_CREATE_CUSTOMER": "Stripe n’a pas pu créer le compte de facturation. Réessayez.",
       "UNABLE_TO_CREATE_BILLING_PORTAL": "Le portail client Stripe est indisponible. Réessayez.",
-      "SUBSCRIPTION_PLAN_NOT_FOUND": "Cette offre n'existe plus.",
-      "SCHEDULED_PLAN_CHANGE_UNSUPPORTED": "Un changement vers ou depuis une offre au siège s'applique immédiatement.",
-      "SUBSCRIPTION_UPDATED_AT_STRIPE_NOT_RECORDED": "Le changement d'offre a été pris en compte par Stripe mais n'a pas pu être enregistré. Il apparaîtra ici après la prochaine synchronisation ; ne le relancez pas.",
-      "STRIPE_PORTAL_CONFIGURATION": "La configuration du portail client Stripe empêche cette opération. L'hébergeur doit l'ajuster (voir la documentation d'exploitation de la facturation)."
+      "SUBSCRIPTION_PLAN_NOT_FOUND": "Cette offre n’existe plus.",
+      "SCHEDULED_PLAN_CHANGE_UNSUPPORTED": "Un changement vers ou depuis une offre au siège s’applique immédiatement.",
+      "SUBSCRIPTION_UPDATED_AT_STRIPE_NOT_RECORDED": "Le changement d’offre a été pris en compte par Stripe mais n’a pas pu être enregistré. Il apparaîtra ici après la prochaine synchronisation ; ne le relancez pas.",
+      "STRIPE_PORTAL_CONFIGURATION": "La configuration du portail client Stripe empêche cette opération. L’hébergeur doit l’ajuster (voir la documentation d’exploitation de la facturation)."
     }
   },
   "packages": {
@@ -1888,7 +1888,7 @@
       },
       "help": {
         "package": "Le nom sous lequel le paquet apparaît dans le dépôt et les déploiements.",
-        "kind": "Comment le poste obtient et installe le logiciel.",
+        "kind": "Comment l’appareil obtient et installe le logiciel.",
         "settings": "Première version du paquet : libellé, arguments, codes de retour et délai. Tout se corrige ensuite depuis la page du paquet."
       },
       "previous": "Précédent",
@@ -1930,7 +1930,7 @@
     "kindHelp": {
       "msi": "Fichier .msi déposé sur le serveur, installé sans interface.",
       "exe": "Fichier .exe déposé sur le serveur, lancé avec ses arguments silencieux.",
-      "winget": "Téléchargé par le poste depuis la source winget, par identifiant exact.",
+      "winget": "Téléchargé par l’appareil depuis la source winget, par identifiant exact.",
       "deb": "Linux, famille Debian (Debian, Ubuntu) : fichier .deb déposé sur le serveur, installé par apt-get sans interaction.",
       "rpm": "Linux, famille RPM (Rocky Linux, AlmaLinux, Fedora) : fichier .rpm déposé sur le serveur, installé par dnf sans interaction."
     },
@@ -2039,13 +2039,13 @@
   },
   "deployments": {
     "title": "Déploiements",
-    "subtitle": "Installations de paquets et de correctifs Windows, suivies machine par machine.",
+    "subtitle": "Installations de paquets et de correctifs Windows, suivies appareil par appareil.",
     "new": "Nouveau déploiement",
     "loadError": "Impossible de charger les déploiements.",
     "empty": "Aucun déploiement pour l’instant.",
     "updatesAll": "Tous les correctifs en attente",
-    "updatesNamed": "{n} correctif(s) choisi(s)",
-    "progressText": "{done} réussi(s) · {failed} à reprendre · {total} au total",
+    "updatesNamed": "{n} correctif choisi | {n} correctifs choisis",
+    "progressText": "Réussites : {done} · À reprendre : {failed} · Total : {total}",
     "kinds": {
       "package": "Paquet",
       "windows_updates": "Correctifs Windows"
@@ -2086,20 +2086,20 @@
       "unknown": "Événement « {kind} »"
     },
     "eventText": {
-      "created": "{n} machine(s) visée(s)",
-      "createdNotApplicable": "{n} machine(s) visée(s), dont {k} non applicable(s) (système incompatible)",
+      "created": "{n} appareil visé | {n} appareils visés",
+      "createdNotApplicable": "{n} appareil visé · Non applicables (système incompatible) : {k} | {n} appareils visés · Non applicables (système incompatible) : {k}",
       "dispatched": "Ordre envoyé à l’agent (tentative {attempt})",
       "succeeded": "Installation réussie{exit}",
       "succeededReboot": "Installation réussie, redémarrage requis{exit}",
       "failed": "Installation en échec{exit} : {reason}",
       "failedRetry": "Installation en échec{exit} : {reason}. Nouvelle tentative ({attempt}/{max})",
       "sendFailed": "Ordre non remis à l’agent : {reason}",
-      "sendFailedClosed": "Ordre non remis à l’agent : {reason}. Le déploiement ayant été annulé, la machine est close.",
-      "expiredOffline": "Machine hors ligne jusqu’à l’échéance",
+      "sendFailedClosed": "Ordre non remis à l’agent : {reason}. Le déploiement ayant été annulé, l’installation sur cet appareil est close.",
+      "expiredOffline": "Appareil hors ligne jusqu’à l’échéance",
       "expiredNotStarted": "Échéance dépassée avant le démarrage",
-      "retried": "{n} machine(s) relancée(s)",
-      "cancelled": "{n} machine(s) en attente annulée(s)",
-      "cancelledMachineDeleted": "Machine retirée du parc : son installation est annulée",
+      "retried": "{n} appareil relancé | {n} appareils relancés",
+      "cancelled": "{n} appareil en attente annulé | {n} appareils en attente annulés",
+      "cancelledMachineDeleted": "Appareil retiré du parc : son installation est annulée",
       "completed": "Déploiement terminé",
       "windowDeleted": "Fenêtre de maintenance supprimée : le déploiement ne peut plus être relancé",
       "exitCode": "(code {code})"
@@ -2111,19 +2111,19 @@
       "noVersion": "déploiement sans version de paquet",
       "versionRetired": "version retirée du dépôt ou fichier absent",
       "repositoryUnreachable": "dépôt des binaires non joignable par les agents (RMM_PACKAGES_PUBLIC_URL non configurée sur le serveur)",
-      "offlineUntilDeadline": "machine hors ligne jusqu’à l’échéance du déploiement",
+      "offlineUntilDeadline": "appareil hors ligne jusqu’à l’échéance du déploiement",
       "deadlineBeforeStart": "échéance du déploiement dépassée avant le démarrage",
-      "offline": "machine hors ligne",
+      "offline": "appareil hors ligne",
       "agentTimeout": "pas de réponse de l’agent dans le délai",
       "agentDisconnected": "connexion de l’agent fermée avant la réponse",
-      "notWindowsUpdates": "correctifs Windows : la machine n’est pas sous Windows",
-      "notWindowsPackage": "paquet Windows : la machine n’est pas sous Windows",
-      "notLinuxPackage": "paquet Linux : la machine n’est pas sous Linux",
+      "notWindowsUpdates": "correctifs Windows : l’appareil n’est pas sous Windows",
+      "notWindowsPackage": "paquet Windows : l’appareil n’est pas sous Windows",
+      "notLinuxPackage": "paquet Linux : l’appareil n’est pas sous Linux",
       "debOnRpm": "paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux, Fedora)",
       "rpmOnDeb": "paquet .rpm : distribution de la famille Debian (Debian, Ubuntu)",
       "agentRefused": "refus de l’agent ({code}) : {message}",
-      "machineDeleted": "machine retirée du parc",
-      "parametersUnsupported": "agent trop ancien pour recevoir des paramètres : mettez-le à jour, le script n'a pas été lancé"
+      "machineDeleted": "appareil retiré du parc",
+      "parametersUnsupported": "agent trop ancien pour recevoir des paramètres : mettez-le à jour, le script n’a pas été lancé"
     },
     "agentErrors": {
       "Unsupported": "non pris en charge par cet agent",
@@ -2142,7 +2142,7 @@
       "start": "Départ"
     },
     "form": {
-      "subtitle": "Choisissez quoi installer, sur quelles machines, et quand.",
+      "subtitle": "Choisissez quoi installer, sur quels appareils, et quand.",
       "forbidden": "Votre rôle ne permet ni de déployer des paquets ni d’installer des correctifs.",
       "kind": "Contenu",
       "package": "Paquet",
@@ -2150,9 +2150,9 @@
       "version": "Version",
       "chooseVersion": "Choisir une version",
       "noReadyVersion": "Aucune version installable : déposez d’abord le fichier d’une version.",
-      "updatesNote": "Chaque machine installe les correctifs en attente au moment de l’installation. Pour choisir des correctifs précis, passez par l’onglet « Correctifs » d’un appareil.",
+      "updatesNote": "Chaque appareil installe les correctifs en attente au moment de l’installation. Pour choisir des correctifs précis, passez par l’onglet « Correctifs » d’un appareil.",
       "target": "Cible",
-      "targetMachines": "Machines",
+      "targetMachines": "Appareils",
       "targetGroup": "Groupe",
       "chooseGroup": "Choisir un groupe",
       "requirements": {
@@ -2160,10 +2160,10 @@
         "deb": "sous Linux de la famille Debian (Debian, Ubuntu)",
         "rpm": "sous Linux de la famille RPM (Rocky Linux, AlmaLinux, Fedora)"
       },
-      "onlyCompatible": "Seules les machines {system} peuvent recevoir ce contenu : les autres ne sont pas proposées.",
-      "groupNotApplicable": "Dans un groupe, les machines dont le système ne convient pas sont marquées « Non applicable » : rien ne leur est envoyé.",
-      "incompatible": "{n} machine(s) sélectionnée(s) ne sont pas {system} ({names}) : retirez-les pour lancer le déploiement.",
-      "removeIncompatible": "Retirer ces machines",
+      "onlyCompatible": "Seuls les appareils {system} peuvent recevoir ce contenu : les autres ne sont pas proposés.",
+      "groupNotApplicable": "Dans un groupe, les appareils dont le système ne convient pas sont marqués « Non applicable » : rien ne leur est envoyé.",
+      "incompatible": "{n} appareil sélectionné n’est pas {system} ({names}) : retirez-le pour lancer le déploiement. | {n} appareils sélectionnés ne sont pas {system} ({names}) : retirez-les pour lancer le déploiement.",
+      "removeIncompatible": "Retirer ces appareils",
       "incompatibleRow": "Incompatible",
       "window": "Fenêtre de maintenance",
       "noWindow": "Aucune : dès la date de départ",
@@ -2175,7 +2175,7 @@
       "startZone": "Date et heure de votre navigateur ({zone}).",
       "concurrency": "Installations simultanées",
       "concurrencyHelp": "Plafond d’installations en même temps (1 à 1000) : protège le serveur et la liaison.",
-      "attempts": "Tentatives par machine",
+      "attempts": "Tentatives par appareil",
       "attemptsHelp": "Nouvelles tentatives automatiques en cas d’échec (1 à 10).",
       "name": "Nom du déploiement",
       "suggestedUpdates": "Correctifs Windows",
@@ -2184,13 +2184,13 @@
       "problems": {
         "name": "Donnez un nom au déploiement.",
         "version": "Choisissez une version installable.",
-        "target": "Choisissez au moins une machine, ou un groupe.",
+        "target": "Choisissez au moins un appareil, ou un groupe.",
         "start": "Indiquez une date et une heure de départ.",
         "concurrency": "Entre 1 et 1000.",
         "attempts": "Entre 1 et 10."
       },
       "errors": {
-        "incompatible": "Le serveur a refusé des machines dont le système ne convient pas à ce contenu : retirez-les de la sélection."
+        "incompatible": "Le serveur a refusé des appareils dont le système ne convient pas à ce contenu : retirez-les de la sélection."
       }
     },
     "detail": {
@@ -2199,35 +2199,35 @@
       "start": "Départ",
       "window": "Fenêtre de maintenance",
       "nextOpening": "Prochaine ouverture : {date}",
-      "total": "{n} machine(s)",
-      "machines": "Machines",
+      "total": "{n} appareil | {n} appareils",
+      "machines": "Appareils",
       "journal": "Journal d’exécution",
       "journalEmpty": "Aucune entrée pour l’instant.",
       "windowDeleted": "Supprimée : ce déploiement ne peut plus être relancé"
     },
     "targets": {
-      "machine": "Machine",
+      "machine": "Appareil",
       "status": "État",
       "exitCode": "Code",
       "date": "Date",
       "attempts": "Tentatives",
       "stage": "Étape",
-      "empty": "Aucune machine dans ce déploiement.",
+      "empty": "Aucun appareil dans ce déploiement.",
       "logTail": "Fin du journal de l’installeur",
       "noLog": "Aucun journal reçu."
     },
     "retry": {
       "title": "Relancer le déploiement",
-      "action": "Relancer {n} machine(s)",
-      "explain": "Seules les {n} machine(s) en échec ou hors ligne repartent. Les {done} machine(s) déjà traitée(s) ne sont pas réinstallées.",
-      "done": "{n} machine(s) relancée(s).",
+      "action": "Relancer {n} appareil | Relancer {n} appareils",
+      "explain": "Seul l’appareil en échec ou hors ligne repart. Les appareils déjà traités ({done}) ne sont pas réinstallés. | Seuls les {n} appareils en échec ou hors ligne repartent. Les appareils déjà traités ({done}) ne sont pas réinstallés.",
+      "done": "{n} appareil relancé. | {n} appareils relancés.",
       "conflict": "Ce déploiement est annulé : créez-en un nouveau.",
       "windowDeleted": "La fenêtre de maintenance de ce déploiement a été supprimée : il ne peut plus être relancé. Créez-en un nouveau."
     },
     "cancel": {
       "action": "Annuler le déploiement",
       "title": "Annuler ce déploiement ?",
-      "description": "Les machines en attente ne recevront rien. Une installation déjà en cours sur un poste n’est pas interrompue.",
+      "description": "Les appareils en attente ne recevront rien. Une installation déjà en cours sur un appareil n’est pas interrompue.",
       "done": "Déploiement annulé."
     }
   },
@@ -2237,7 +2237,7 @@
     "new": "Nouvelle fenêtre",
     "newTitle": "Nouvelle fenêtre de maintenance",
     "editTitle": "Modifier la fenêtre",
-    "formDescription": "Les heures s’entendent dans le fuseau choisi, quel que soit le fuseau des postes ou du serveur.",
+    "formDescription": "Les heures s’entendent dans le fuseau choisi, quel que soit le fuseau des appareils ou du serveur.",
     "create": "Créer la fenêtre",
     "edit": "Modifier",
     "saved": "Fenêtre « {name} » enregistrée.",
@@ -2296,24 +2296,24 @@
   },
   "updates": {
     "title": "Correctifs Windows en attente",
-    "windowsOnly": "Les correctifs ne concernent que les machines Windows.",
+    "windowsOnly": "Les correctifs ne concernent que les appareils Windows.",
     "collectedAt": "Relevé du {date}",
     "neverCollected": "Jamais interrogée : rafraîchissez pour lister les correctifs.",
     "refresh": "Rafraîchir",
-    "refreshing": "Recherche Windows Update en cours sur le poste : cela peut prendre plusieurs minutes (5 au plus). Vous pouvez rester sur la page.",
-    "refreshed": "{n} correctif(s) en attente.",
-    "offlineHint": "La machine est hors ligne : le rafraîchissement sera refusé. Une installation programmée l’attendra jusqu’à son échéance.",
+    "refreshing": "Recherche Windows Update en cours sur l’appareil : cela peut prendre plusieurs minutes (5 au plus). Vous pouvez rester sur la page.",
+    "refreshed": "{n} correctif en attente. | {n} correctifs en attente.",
+    "offlineHint": "L’appareil est hors ligne : le rafraîchissement sera refusé. Une installation programmée l’attendra jusqu’à son échéance.",
     "plan": "Programmer",
     "install": "Installer ({n})",
-    "installTitle": "Installer {n} correctif(s) ?",
+    "installTitle": "Installer {n} correctif ? | Installer {n} correctifs ?",
     "installDescription": "L’installation démarre tout de suite sur {host} et se suit comme un déploiement.",
     "installConfirm": "Installer",
-    "installStarted": "Installation de {n} correctif(s) lancée.",
+    "installStarted": "Installation de {n} correctif lancée. | Installation de {n} correctifs lancée.",
     "deploymentName": "Correctifs Windows · {host} ({n})",
-    "rebootNote": "Certains correctifs choisis demandent un redémarrage : la machine ne redémarre pas d’elle-même.",
+    "rebootNote": "Certains correctifs choisis demandent un redémarrage : l’appareil ne redémarre pas de lui-même.",
     "loadError": "Impossible de charger les correctifs.",
     "empty": "Aucun correctif en attente au dernier relevé.",
-    "emptyNever": "Aucun relevé pour cette machine.",
+    "emptyNever": "Aucun relevé pour cet appareil.",
     "selectAll": "Tout sélectionner",
     "selectOne": "Sélectionner {title}",
     "reboot": "Redémarrage",
@@ -2326,7 +2326,7 @@
       "flags": "Indications"
     },
     "errors": {
-      "agent": "L’agent n’a pas pu interroger Windows Update sur ce poste."
+      "agent": "L’agent n’a pas pu interroger Windows Update sur cet appareil."
     }
   },
   "agentUpdates": {
@@ -2336,7 +2336,7 @@
     "campaigns": "Campagnes",
     "empty": "Aucune campagne de mise à jour pour l’instant.",
     "loadError": "Chargement impossible.",
-    "progressText": "{done} réussie(s), {failed} en échec sur {total}",
+    "progressText": "Réussites : {done} · Échecs : {failed} · Total : {total}",
     "columns": {
       "name": "Nom",
       "version": "Version",
@@ -2421,7 +2421,7 @@
     "retire": {
       "action": "Retirer",
       "title": "Retirer la version {version} ?",
-      "description": "Retrait immédiat, pour toutes les organisations : les machines qui attendent ou reçoivent cette version sont annulées et son téléchargement est refusé. Une machine déjà en essai peut encore basculer. Les campagnes passées gardent leur historique.",
+      "description": "Retrait immédiat, pour toutes les organisations : les appareils qui attendent ou reçoivent cette version sont annulés et son téléchargement est refusé. Un appareil déjà en essai peut encore basculer. Les campagnes passées gardent leur historique.",
       "done": "Version {version} retirée"
     },
     "form": {
@@ -2431,15 +2431,15 @@
       "chooseVersion": "Choisir une version",
       "noRelease": "Aucune version publiée : l’administrateur de l’instance doit d’abord en publier une.",
       "coverage": "Binaires publiés pour : {systems}",
-      "targetHelp": "Chaque machine reçoit le binaire de son système et de son architecture ; celles déjà à jour sont sautées.",
+      "targetHelp": "Chaque appareil reçoit le binaire de son système et de son architecture ; ceux déjà à jour sont sautés.",
       "batchSize": "Taille de lot",
-      "batchSizeHelp": "Machines mises à jour en même temps (1 à 1000).",
+      "batchSizeHelp": "Appareils mis à jour en même temps (1 à 1000).",
       "threshold": "Seuil d’échecs (%)",
       "thresholdHelp": "Au-delà, la campagne s’arrête (0 à 100).",
-      "rollbackAfter": "Délai de retour arrière (s)",
+      "rollbackAfter": "Délai de retour arrière (secondes)",
       "rollbackAfterHelp": "Temps laissé au nouvel agent pour se connecter (30 à 3600).",
       "deadline": "Échéance (heures)",
-      "deadlineHelp": "Au-delà, les machines non mises à jour (hors ligne…) sont abandonnées (1 à 2160 ; 168 = 7 jours).",
+      "deadlineHelp": "Au-delà, les appareils non mis à jour (hors ligne…) sont abandonnés (1 à 2160 ; 168 = 7 jours).",
       "name": "Nom de la campagne",
       "suggestedName": "Agent {version}",
       "submit": "Lancer la campagne",
@@ -2463,23 +2463,23 @@
       "created": "Créée le",
       "percent": "{n} %",
       "seconds": "{n} s",
-      "total": "{n} machine(s)",
-      "machines": "Machines",
+      "total": "{n} appareil | {n} appareils",
+      "machines": "Appareils",
       "inFlight": "En cours"
     },
     "targets": {
-      "machine": "Machine",
+      "machine": "Appareil",
       "os": "Système",
       "from": "Version de départ",
       "current": "Version actuelle",
       "status": "État",
       "date": "Dernier changement",
-      "empty": "Aucune machine."
+      "empty": "Aucun appareil."
     },
     "cancel": {
       "action": "Annuler la campagne",
       "title": "Annuler la campagne ?",
-      "description": "Les machines en attente ne seront pas mises à jour ; celles en cours iront à leur terme.",
+      "description": "Les appareils en attente ne seront pas mis à jour ; ceux en cours iront à leur terme.",
       "done": "Campagne annulée"
     },
     "targetHelp": {
@@ -2536,7 +2536,7 @@
     },
     "delete": {
       "title": "Supprimer l’élément",
-      "description": "Les fichiers et les dossiers vides sélectionnés sont supprimés du poste. Un dossier non vide n’est jamais supprimé.",
+      "description": "Les fichiers et les dossiers vides sélectionnés sont supprimés de l’appareil. Un dossier non vide n’est jamais supprimé.",
       "titleMany": "Supprimer {n} éléments"
     },
     "transfers": {
@@ -2547,13 +2547,13 @@
       "phase": {
         "hashing": "Calcul de l’empreinte",
         "transferring": "Transfert",
-        "verifying": "Vérification sur le poste"
+        "verifying": "Vérification sur l’appareil"
       }
     },
     "errors": {
       "invalid_path": "Chemin refusé.",
-      "not_found": "Introuvable sur le poste.",
-      "access_denied": "Accès refusé sur le poste.",
+      "not_found": "Introuvable sur l’appareil.",
+      "access_denied": "Accès refusé sur l’appareil.",
       "redirected": "Le chemin passe par un lien : utilisez le chemin réel.",
       "is_link": "La cible est un lien : opération refusée.",
       "already_exists": "Un élément porte déjà ce nom (cochez « Remplacer »).",
@@ -2567,7 +2567,7 @@
       "cancelled": "Transfert annulé.",
       "unsupported": "Fonction non prise en charge par cet agent.",
       "protocol": "Échange inattendu avec le relais.",
-      "io": "Erreur d’écriture ou de lecture sur le poste (disque plein ?).",
+      "io": "Erreur d’écriture ou de lecture sur l’appareil (disque plein ?).",
       "other": "Erreur inconnue de l’agent.",
       "offline": "L’appareil est hors ligne.",
       "disabled": "L’appareil est désactivé.",
@@ -2576,31 +2576,31 @@
       "relay_busy": "Relais saturé : réessayez plus tard.",
       "interrupted": "Transfert interrompu à plusieurs reprises : réessayez.",
       "generic": "L’opération a échoué.",
-      "ai_session_open": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un poste, peut-être celui-ci."
+      "ai_session_open": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un appareil, peut-être celui-ci."
     }
   },
   "mcp": {
     "consent": {
       "pageTitle": "Autoriser un agent IA",
-      "title": "{name} demande l'accès à votre compte",
+      "title": "{name} demande l’accès à votre compte",
       "subtitle": "Un agent IA veut lire le parc avec vos droits, par le serveur MCP de la console.",
       "client": "Application : {name}",
-      "host": "Renvoie l'accès vers : {host}",
-      "can": "Ce que l'agent pourra faire",
+      "host": "Renvoie l’accès vers : {host}",
+      "can": "Ce que l’agent pourra faire",
       "abilities": {
-        "read": "Lire le parc : machines, inventaire, logiciels, mises à jour, journaux d'événements, scripts, exécutions et déploiements.",
-        "readOnly": "Rien modifier : l'accès est en lecture seule.",
-        "role": "Agir en votre nom, avec votre rôle dans chaque organisation ; chaque refus reste dans le journal d'audit.",
-        "actions": "Proposer des actions sur les machines, dont des sessions où l'agent voit l'écran et utilise la souris et le clavier (chaque action et chaque session sera validée par vous dans la console).",
+        "read": "Lire le parc : appareils, inventaire, logiciels, mises à jour, journaux d’événements, scripts, exécutions et déploiements.",
+        "readOnly": "Rien modifier : l’accès est en lecture seule.",
+        "role": "Agir en votre nom, avec votre rôle dans chaque organisation ; chaque refus reste dans le journal d’audit.",
+        "actions": "Proposer des actions sur les appareils, dont des sessions où l’agent IA voit l’écran et utilise la souris et le clavier (chaque action et chaque session sera validée par vous dans la console).",
         "noDirectAction": "Rien exécuter sans vous : une action proposée attend votre validation dans la console."
       },
       "organizations": "Organisations lisibles",
-      "noOrganizations": "Aucune de vos organisations n'a activé l'accès des agents IA : l'agent ne pourra rien lire tant qu'un propriétaire ou un administrateur ne l'aura pas activé (Paramètres › Politiques de sécurité).",
+      "noOrganizations": "Aucune de vos organisations n’a activé l’accès des agents IA : l’agent ne pourra rien lire tant qu’un propriétaire ou un administrateur ne l’aura pas activé (Paramètres › Politiques de sécurité).",
       "revoke": "Vous pourrez retirer cet accès à tout moment dans Paramètres › Agents IA (compte {email}).",
       "approve": "Autoriser",
       "deny": "Refuser",
-      "invalid": "Demande d'autorisation invalide ou expirée. Relancez la connexion depuis votre agent IA.",
-      "failed": "La décision n'a pas pu être enregistrée. Réessayez."
+      "invalid": "Demande d’autorisation invalide ou expirée. Relancez la connexion depuis votre agent IA.",
+      "failed": "La décision n’a pas pu être enregistrée. Réessayez."
     },
     "agents": {
       "server": {
@@ -2610,21 +2610,21 @@
       },
       "claudeCode": {
         "title": "Claude Code",
-        "help": "Puis lancez /mcp dans Claude Code : la console s'ouvre pour la connexion et le consentement."
+        "help": "Puis lancez /mcp dans Claude Code : la console s’ouvre pour la connexion et le consentement."
       },
       "claudeAi": {
         "title": "claude.ai",
         "steps": {
           "open": "Ouvrez Paramètres › Connecteurs.",
           "add": "Choisissez « Ajouter un connecteur personnalisé ».",
-          "url": "Collez l'adresse du serveur MCP ci-dessus.",
-          "connect": "Cliquez sur « Connecter », puis connectez-vous à la console et autorisez l'accès."
+          "url": "Collez l’adresse du serveur MCP ci-dessus.",
+          "connect": "Cliquez sur « Connecter », puis connectez-vous à la console et autorisez l’accès."
         }
       },
       "access": {
-        "organizations": "Un agent ne lit que les organisations dont l'accès des agents IA est activé par un propriétaire ou un administrateur (Paramètres › Politiques de sécurité).",
-        "ipAllowlist": "La liste d'IP de l'organisation ne s'applique pas aux agents IA : ils appellent depuis les serveurs de leur éditeur.",
-        "readOnly": "L'agent lit le parc. Si l'organisation l'autorise, il peut aussi proposer des actions, que vous validez une à une dans la console (Actions des agents IA) ; il n'exécute rien seul. Chaque jeton expire après 5 minutes et se renouvelle tant que la connexion n'est pas révoquée."
+        "organizations": "Un agent ne lit que les organisations dont l’accès des agents IA est activé par un propriétaire ou un administrateur (Paramètres › Politiques de sécurité).",
+        "ipAllowlist": "La liste d’IP de l’organisation ne s’applique pas aux agents IA : ils appellent depuis les serveurs de leur éditeur.",
+        "readOnly": "L’agent lit le parc. Si l’organisation l’autorise, il peut aussi proposer des actions, que vous validez une à une dans la console (Actions des agents IA) ; il n’exécute rien seul. Chaque jeton expire après 5 minutes et se renouvelle tant que la connexion n’est pas révoquée."
       },
       "connections": {
         "title": "Mes connexions",
@@ -2638,7 +2638,7 @@
       "revokeFailed": "La révocation a échoué. Réessayez."
     },
     "login": {
-      "expired": "La demande de connexion de votre agent IA a expiré. Relancez-la depuis l'agent.",
+      "expired": "La demande de connexion de votre agent IA a expiré. Relancez-la depuis l’agent.",
       "withoutRequest": "Se connecter à la console sans cette demande"
     },
     "policy": {
@@ -2647,21 +2647,21 @@
       "label": "Accès des agents IA",
       "on": "Activé : les agents IA autorisés par les membres peuvent lire le parc.",
       "off": "Désactivé : aucun agent IA ne lit cette organisation, quel que soit son jeton.",
-      "readOnly": "Seuls un propriétaire ou un administrateur de l'organisation peuvent modifier ce réglage.",
+      "readOnly": "Seuls un propriétaire ou un administrateur de l’organisation peuvent modifier ce réglage.",
       "link": "Brancher un agent IA (Paramètres › Agents IA)",
-      "loadError": "Impossible de lire le réglage d'accès des agents IA.",
+      "loadError": "Impossible de lire le réglage d’accès des agents IA.",
       "enabledToast": "Accès des agents IA activé",
       "disabledToast": "Accès des agents IA désactivé",
       "actionsLabel": "Autoriser les agents à proposer des actions (validées par un humain)",
-      "actionsOn": "Activé : les agents peuvent proposer des exécutions ; chacune attend la validation, dans la console, de la personne pour qui l'agent agit.",
+      "actionsOn": "Activé : les agents peuvent proposer des exécutions ; chacune attend la validation, dans la console, de la personne pour qui l’agent agit.",
       "actionsOff": "Désactivé : les agents ne peuvent que lire.",
-      "actionsNeedsRead": "Activez d'abord l'accès des agents IA en lecture.",
-      "actionsEnabledToast": "Propositions d'actions des agents IA activées",
-      "actionsDisabledToast": "Propositions d'actions des agents IA désactivées",
-      "desktopLabel": "Dépannage visuel : voir l'écran et utiliser la souris et le clavier",
-      "desktopOn": "Activé : un agent peut proposer une session de dépannage sur un appareil ; elle s'ouvre seulement si la personne pour qui il agit la valide, puis selon le consentement du groupe. Chaque capture et chaque action sont journalisées.",
-      "desktopOff": "Désactivé : aucun agent IA ne voit l'écran des appareils. Désactiver ferme aussitôt les sessions ouvertes.",
-      "desktopNeedsActions": "Activez d'abord les propositions d'actions des agents IA.",
+      "actionsNeedsRead": "Activez d’abord l’accès des agents IA en lecture.",
+      "actionsEnabledToast": "Propositions d’actions des agents IA activées",
+      "actionsDisabledToast": "Propositions d’actions des agents IA désactivées",
+      "desktopLabel": "Dépannage visuel : voir l’écran et utiliser la souris et le clavier",
+      "desktopOn": "Activé : un agent peut proposer une session de dépannage sur un appareil ; elle s’ouvre seulement si la personne pour qui il agit la valide, puis selon le consentement du groupe. Chaque capture et chaque action sont journalisées.",
+      "desktopOff": "Désactivé : aucun agent IA ne voit l’écran des appareils. Désactiver ferme aussitôt les sessions ouvertes.",
+      "desktopNeedsActions": "Activez d’abord les propositions d’actions des agents IA.",
       "desktopEnabledToast": "Dépannage visuel par les agents IA activé",
       "desktopDisabledToast": "Dépannage visuel par les agents IA désactivé"
     }
@@ -2678,7 +2678,7 @@
     "mine": "Pour vous",
     "oneByOne": "Chaque demande se lit en entier et se tranche sur sa propre page : il n’y a pas de validation groupée.",
     "forbidden": "Votre rôle ne permet pas d’exécuter des scripts : les demandes des agents IA ne vous concernent pas.",
-    "summary": "{machines} appareil(s) · proposée {when}",
+    "summary": "{count} appareil · proposée {when} | {count} appareils · proposée {when}",
     "status": {
       "pending": "En attente",
       "approving": "Validation en cours",
@@ -2717,16 +2717,16 @@
       "machineRemoved": "Retiré de l’organisation",
       "showAll": "Afficher les {count} autres appareils",
       "showLess": "Replier la liste",
-      "offlineWarning": "{count} appareil(s) hors ligne ne recevront pas l’ordre : rien ne leur sera mis en file d’attente.",
+      "offlineWarning": "{count} appareil hors ligne ne recevra pas l’ordre : rien ne lui sera mis en file d’attente. | {count} appareils hors ligne ne recevront pas l’ordre : rien ne leur sera mis en file d’attente.",
       "noneOnline": "Aucun appareil n’est en ligne : la validation est impossible, rien ne serait exécuté.",
       "script": "Script intégral",
       "library": "Copie figée du script de la bibliothèque « {name} », prise au moment de la proposition : une modification ultérieure de la bibliothèque n’a aucun effet sur ce qui sera exécuté.",
       "inline": "Script écrit par l’agent (aucun script de la bibliothèque).",
-      "desktop": "L’agent verra l’écran de {machine} et pourra utiliser la souris et le clavier pendant {minutes} min.",
+      "desktop": "L’agent IA verra l’écran de {machine} et pourra utiliser la souris et le clavier pendant {minutes} min.",
       "approve": "Valider et exécuter",
       "refuse": "Refuser",
       "refuseNote": "Motif (facultatif, transmis à l’agent)",
-      "refuseNotePlaceholder": "Ex. : pas sur ce poste, voir d’abord avec l’utilisateur",
+      "refuseNotePlaceholder": "Ex. : pas sur cet appareil, voir d’abord avec l’utilisateur",
       "refuseConfirm": "Confirmer le refus",
       "notMine": "Seule la personne pour qui l’agent agit ({name}) peut valider ou refuser cette demande. Vous pouvez la lire, pas la trancher.",
       "notAllowed": "Votre rôle ne permet pas d’exécuter des scripts : vous ne pouvez pas valider cette demande.",
@@ -2774,14 +2774,14 @@
       "ai_desktop_disabled": "Le dépannage visuel par les agents IA a été désactivé pour cette organisation : la demande est refusée.",
       "session_not_open": "Aucune session de l’agent n’est ouverte pour cette demande.",
       "open_failed": "La session n’a pas pu s’ouvrir : la demande est refusée.",
-      "ai_session_open": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant de valider. Sinon l’agent pourrait valider ses propres demandes depuis l’écran du poste. La demande reste en attente."
+      "ai_session_open": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant de valider. Sinon l’agent pourrait valider ses propres demandes depuis l’écran de l’appareil. La demande reste en attente."
     },
     "stop": "Arrêter la session",
     "sessionLive": "Session en cours"
   },
   "scriptViewer": {
     "label": "Texte du script, ligne par ligne",
-    "lines": "{count} ligne(s)",
+    "lines": "{count} ligne | {count} lignes",
     "sha256": "Empreinte SHA-256",
     "verified": "Recalculée par votre navigateur sur le texte affiché : conforme.",
     "mismatch": "L’empreinte annoncée ne correspond pas au texte affiché : ne validez pas, prévenez l’administrateur.",
@@ -2958,7 +2958,7 @@
   },
   "scheduledTasks": {
     "title": "Tâches planifiées",
-    "subtitle": "Scripts de la bibliothèque lancés à intervalle régulier. Une machine hors ligne au passage est servie à son retour, dans le délai de rattrapage.",
+    "subtitle": "Scripts de la bibliothèque lancés à intervalle régulier. Un appareil hors ligne au passage est servi à son retour, dans le délai de rattrapage.",
     "new": "Nouvelle tâche planifiée",
     "edit": "Modifier",
     "enabled": "Active",
@@ -2968,13 +2968,13 @@
     "settings": "Réglages",
     "runs": "Passages",
     "author": "Tâche planifiée",
-    "empty": "Aucune tâche planifiée pour l'instant.",
+    "empty": "Aucune tâche planifiée pour l’instant.",
     "loadError": "Impossible de charger les tâches planifiées.",
     "created": "Tâche « {name} » créée",
     "updated": "Tâche « {name} » enregistrée",
     "deleted": "Tâche « {name} » supprimée",
     "deleteTitle": "Supprimer « {name} » ?",
-    "deleteDescription": "Plus aucun passage ne sera lancé. Les exécutions passées restent dans l'historique ; les machines encore en attente de rattrapage ne recevront rien.",
+    "deleteDescription": "Plus aucun passage ne sera lancé. Les exécutions passées restent dans l’historique ; les appareils encore en attente de rattrapage ne recevront rien.",
     "columns": {
       "name": "Nom",
       "script": "Script",
@@ -2994,25 +2994,25 @@
       "name": "Nom",
       "script": "Script de la bibliothèque",
       "chooseScript": "Choisir un script",
-      "target": "Machines visées",
+      "target": "Appareils visés",
       "targetMachines": "Sélection",
       "targetGroup": "Groupe",
       "chooseGroup": "Choisir un groupe",
-      "groupHelp": "Les machines actives du groupe au moment de chaque passage : une machine ajoutée au groupe est servie au passage suivant.",
+      "groupHelp": "Les appareils actifs du groupe au moment de chaque passage : un appareil ajouté au groupe est servi au passage suivant.",
       "recurrence": "Récurrence",
       "cron": "Expression cron (minute heure jour mois jour-de-la-semaine)",
       "timezone": "Fuseau horaire",
-      "cronHelp": "Heures du fuseau de la tâche, changements d'heure compris. Au plus un passage toutes les 5 minutes.",
-      "catchup": "Rattrapage des machines hors ligne",
-      "catchupHelp": "Une machine éteinte ou en veille au passage reçoit le script si elle revient dans ce délai.",
-      "catchupNone": "Aucun (machines en ligne au passage seulement)",
+      "cronHelp": "Heures du fuseau de la tâche, changements d’heure compris. Au plus un passage toutes les 5 minutes.",
+      "catchup": "Rattrapage des appareils hors ligne",
+      "catchupHelp": "Un appareil éteint ou en veille au passage reçoit le script s’il revient dans ce délai.",
+      "catchupNone": "Aucun (appareils en ligne au passage seulement)",
       "catchupMinutes": "{n} min",
       "catchupHours": "{n} h",
       "catchupDays": "{n} j",
       "window": "Fenêtre de maintenance",
       "noWindow": "Aucune",
-      "windowHelp": "Facultative : rien n'est envoyé hors de la fenêtre, dans la limite du délai de rattrapage.",
-      "timeoutHelp": "De 1 à 86 400 secondes, compté depuis l'envoi à la machine.",
+      "windowHelp": "Facultative : rien n’est envoyé hors de la fenêtre, dans la limite du délai de rattrapage.",
+      "timeoutHelp": "De 1 à 86 400 secondes, compté depuis l’envoi à l’appareil.",
       "state": "État",
       "enabled": "Tâche active (décochée : suspendue, aucun passage)",
       "create": "Créer la tâche",
@@ -3020,7 +3020,7 @@
       "problems": {
         "name": "Donnez un nom à la tâche.",
         "script": "Choisissez un script de la bibliothèque.",
-        "target": "Choisissez au moins une machine, ou un groupe.",
+        "target": "Choisissez au moins un appareil, ou un groupe.",
         "cron": "Cinq champs attendus, par exemple « 0 3 * * * ».",
         "timezone": "Indiquez un fuseau horaire IANA, par exemple « Europe/Paris »."
       },

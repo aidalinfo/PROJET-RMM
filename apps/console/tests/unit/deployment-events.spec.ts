@@ -33,8 +33,8 @@ const ev = (kind: string, message: string) => ({ kind, message })
 describe('journal d’un déploiement', () => {
   // Messages exacts produits par le serveur, et leur rendu attendu.
   const cases: [string, string, string, string][] = [
-    ['created', '4 machine(s) visée(s)', '4 machine(s) visée(s)', '4 machine(s) targeted'],
-    ['created', '5 machine(s) visée(s), dont 2 non applicable(s) (système incompatible)', '5 machine(s) visée(s), dont 2 non applicable(s) (système incompatible)', '5 machine(s) targeted, 2 of them not applicable (incompatible system)'],
+    ['created', '4 machine(s) visée(s)', '4 appareils visés', '4 devices targeted'],
+    ['created', '5 machine(s) visée(s), dont 2 non applicable(s) (système incompatible)', '5 appareils visés · Non applicables (système incompatible) : 2', '5 devices targeted · Not applicable (incompatible system): 2'],
     ['dispatched', 'ordre envoyé (tentative 2)', 'Ordre envoyé à l’agent (tentative 2)', 'Order sent to the agent (attempt 2)'],
     ['succeeded', 'installation réussie (code 0)', 'Installation réussie (code 0)', 'Installation succeeded (code 0)'],
     ['succeeded', 'installation réussie', 'Installation réussie', 'Installation succeeded'],
@@ -45,12 +45,12 @@ describe('journal d’un déploiement', () => {
     ['failed', "échec : refus de l'agent (Unsupported) : installation de paquets : non pris en charge par cet agent", 'Installation en échec : refus de l’agent (non pris en charge par cet agent) : installation de paquets : non pris en charge par cet agent', 'Installation failed: refused by the agent (not supported by this agent): installation de paquets : non pris en charge par cet agent'],
     ['failed', 'échec : dépôt des binaires non joignable par les agents (RMM_PACKAGES_PUBLIC_URL absente)', 'Installation en échec : dépôt des binaires non joignable par les agents (RMM_PACKAGES_PUBLIC_URL non configurée sur le serveur)', 'Installation failed: binary repository unreachable by agents (RMM_PACKAGES_PUBLIC_URL not set on the server)'],
     ['failed_retry', 'échec (code 1618) : une autre installation est en cours — nouvelle tentative (1/3)', 'Installation en échec (code 1618) : une autre installation est en cours. Nouvelle tentative (1/3)', 'Installation failed (code 1618): une autre installation est en cours. Retrying (1/3)'],
-    ['send_failed', 'machine hors ligne', 'Ordre non remis à l’agent : machine hors ligne', 'Order not delivered to the agent: machine offline'],
-    ['send_failed', 'machine hors ligne ; déploiement annulé : machine close', 'Ordre non remis à l’agent : machine hors ligne. Le déploiement ayant été annulé, la machine est close.', 'Order not delivered to the agent: machine offline. The deployment was cancelled, so the machine is closed.'],
-    ['expired', "machine hors ligne jusqu'à l'échéance", 'Machine hors ligne jusqu’à l’échéance', 'Machine offline until the deadline'],
+    ['send_failed', 'machine hors ligne', 'Ordre non remis à l’agent : appareil hors ligne', 'Order not delivered to the agent: device offline'],
+    ['send_failed', 'machine hors ligne ; déploiement annulé : machine close', 'Ordre non remis à l’agent : appareil hors ligne. Le déploiement ayant été annulé, l’installation sur cet appareil est close.', 'Order not delivered to the agent: device offline. The deployment was cancelled, so the installation on this device is closed.'],
+    ['expired', "machine hors ligne jusqu'à l'échéance", 'Appareil hors ligne jusqu’à l’échéance', 'Device offline until the deadline'],
     ['expired', 'échéance dépassée avant le démarrage', 'Échéance dépassée avant le démarrage', 'Deadline passed before the start'],
-    ['retried', '2 machine(s) relancée(s)', '2 machine(s) relancée(s)', '2 machine(s) retried'],
-    ['cancelled', '3 machine(s) en attente annulée(s)', '3 machine(s) en attente annulée(s)', '3 pending machine(s) cancelled'],
+    ['retried', '2 machine(s) relancée(s)', '2 appareils relancés', '2 devices retried'],
+    ['cancelled', '3 machine(s) en attente annulée(s)', '3 appareils en attente annulés', '3 pending devices cancelled'],
     ['completed', 'déploiement terminé', 'Déploiement terminé', 'Deployment completed'],
     ['window_deleted', 'fenêtre de maintenance supprimée : le déploiement ne peut plus être relancé', 'Fenêtre de maintenance supprimée : le déploiement ne peut plus être relancé', 'Maintenance window deleted: the deployment can no longer be retried'],
   ]
@@ -100,8 +100,8 @@ describe('journal d’un déploiement', () => {
 describe('motifs d’échec des machines', () => {
   it('motif fixe traduit (apostrophe typographique comprise), code d’erreur de l’agent traduit', () => {
     const { t, missing } = translator('en')
-    expect(translateReason('paquet Windows : la machine n’est pas sous Windows', t)).toBe('Windows package: the machine does not run Windows')
-    expect(translateReason("machine hors ligne jusqu'à l'échéance du déploiement", t)).toBe('machine offline until the deployment deadline')
+    expect(translateReason('paquet Windows : la machine n’est pas sous Windows', t)).toBe('Windows package: the device does not run Windows')
+    expect(translateReason("machine hors ligne jusqu'à l'échéance du déploiement", t)).toBe('device offline until the deployment deadline')
     expect(translateReason("refus de l'agent (Busy) : installation déjà en cours", t)).toBe('refused by the agent (agent busy): installation déjà en cours')
     expect(translateReason("refus de l'agent (Future) : inconnu", t)).toBe('refused by the agent (agent error): inconnu')
     expect(missing).toEqual([])

@@ -119,7 +119,7 @@ describe('écran Facturation', () => {
     const w = await mount(BillingPage, { route: '/settings/billing' })
     await waitFor(() => w.find('[data-test="billing-choose-standard"]').exists())
     await w.get('[data-test="billing-choose-standard"]').trigger('click')
-    await waitFor(() => w.text().includes("L'organisation interne n'est jamais facturée."))
+    await waitFor(() => w.text().includes('L’organisation interne n’est jamais facturée.'))
   })
 
   it('organisation interne : jamais facturée, aucune offre proposée', async () => {

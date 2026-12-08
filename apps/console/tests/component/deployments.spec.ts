@@ -206,7 +206,7 @@ describe('Nouveau déploiement', () => {
     const w = await mount(NewDeploymentPage, { route: `/deployments/new?version=${VERSION}`, ...provide(fake.client) })
     await waitFor(() => (w.get('[data-test="version"]').element as HTMLSelectElement).value === VERSION)
     await w.get('form').trigger('submit')
-    await waitFor(() => w.text().includes('Choisissez au moins une machine, ou un groupe.'))
+    await waitFor(() => w.text().includes('Choisissez au moins un appareil, ou un groupe.'))
     expect(fake.callsTo('POST', '/deployments')).toHaveLength(0)
 
     h.capabilities.value = ['view_machines']
@@ -290,7 +290,7 @@ describe('Nouveau déploiement : cohérence du système (lot 9)', () => {
     expect(w.get('[data-test="group-note"]').text()).toContain('Non applicable')
     await w.get('[data-test="group"]').setValue(GROUPS[1]?.id)
     await w.get('form').trigger('submit')
-    await waitFor(() => w.text().includes('Le serveur a refusé des machines dont le système ne convient pas'))
+    await waitFor(() => w.text().includes('Le serveur a refusé des appareils dont le système ne convient pas'))
   })
 })
 
@@ -328,7 +328,7 @@ describe('Suivi d’un déploiement', () => {
 
     // Journal traduit par code ; code inconnu lisible, texte du serveur gardé.
     const entry = (kind: string) => [w.get(`[data-event="${kind}"] [data-test="event-label"]`).text(), w.get(`[data-event="${kind}"] [data-test="event-text"]`).text()]
-    expect(entry('created')).toEqual(['Créé', '4 machine(s) visée(s)'])
+    expect(entry('created')).toEqual(['Créé', '4 appareils visés'])
     expect(entry('failed')).toEqual(['Échec', 'Installation en échec (code 1603) : aucun résultat de l’agent dans le délai'])
     expect(entry('paused')).toEqual(['Événement « paused »', 'suspendu par un administrateur'])
     expect(w.get('[data-test="journal"]').text()).not.toContain('deployments.')
@@ -339,12 +339,12 @@ describe('Suivi d’un déploiement', () => {
     h.client = fake.client
     const w = await mount(DeploymentPage, { route: `/deployments/${DEP}` })
     await waitFor(() => w.find('[data-test="retry-explain"]').exists())
-    expect(w.get('[data-test="retry-explain"]').text()).toBe('Seules les 2 machine(s) en échec ou hors ligne repartent. Les 2 machine(s) déjà traitée(s) ne sont pas réinstallées.')
+    expect(w.get('[data-test="retry-explain"]').text()).toBe('Seuls les 2 appareils en échec ou hors ligne repartent. Les appareils déjà traités (2) ne sont pas réinstallés.')
     await w.get('[data-test="retry"]').trigger('click')
     await waitFor(() => document.body.querySelectorAll('[role="dialog"]').length > 0)
     const dialog = openDialog()
-    expect(dialog.textContent).toContain('Seules les 2 machine(s) en échec ou hors ligne repartent.')
-    buttonIn(dialog, 'Relancer 2 machine(s)').click()
+    expect(dialog.textContent).toContain('Seuls les 2 appareils en échec ou hors ligne repartent.')
+    buttonIn(dialog, 'Relancer 2 appareils').click()
     await waitFor(() => fake.callsTo('POST', '/deployments/{id}/retry').length === 1)
     expect(fake.callsTo('POST', '/deployments/{id}/retry')[0]?.options.params?.path).toEqual({ id: DEP })
   })
@@ -390,8 +390,8 @@ describe('Suivi d’un déploiement', () => {
     expect(w.get(`[data-target="${M1.id}"]`).find('[data-test="machine-deleted"]').exists()).toBe(false)
     await gone.trigger('click')
     await waitFor(() => w.find('[data-test="target-log"]').exists())
-    expect(w.get('[data-test="target-log"]').text()).toContain('machine retirée du parc')
-    expect(w.get('[data-event="cancelled"] [data-test="event-text"]').text()).toBe('Machine retirée du parc : son installation est annulée')
+    expect(w.get('[data-test="target-log"]').text()).toContain('appareil retiré du parc')
+    expect(w.get('[data-event="cancelled"] [data-test="event-text"]').text()).toBe('Appareil retiré du parc : son installation est annulée')
     expect(w.get('[data-test="journal"]').text()).toContain(M2.hostname)
   })
 
@@ -570,7 +570,7 @@ describe('Suivi d’une campagne de mise à jour de l’agent', () => {
     expect(gone.text()).toContain(M2.hostname)
     expect(gone.get('[data-test="machine-deleted"]').text()).toBe('Supprimé')
     expect(gone.find(`a[href="/devices/${M2.id}"]`).exists()).toBe(false)
-    expect(gone.get('[data-test="target-reason"]').text()).toBe('machine retirée du parc')
+    expect(gone.get('[data-test="target-reason"]').text()).toBe('appareil retiré du parc')
     const kept = w.get(`[data-target="${M1.id}"]`)
     expect(kept.find(`a[href="/devices/${M1.id}"]`).exists()).toBe(true)
     expect(kept.find('[data-test="machine-deleted"]').exists()).toBe(false)

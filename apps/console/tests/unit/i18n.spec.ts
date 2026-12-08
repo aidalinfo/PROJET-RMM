@@ -50,8 +50,9 @@ describe('fichiers de langue', () => {
     expect(diff).toEqual([])
   })
 
+  // « | » n'est permis que comme séparateur des formes d'un pluriel (« un appareil | {n} appareils »), une fois.
   it('aucun « @ » ni « | » nu (syntaxe des messages vue-i18n)', () => {
-    const bad = [...fr, ...en].filter(([, v]) => /[@|]/.test(v.replace(/\{'@'\}/g, ''))).map(([k]) => k)
+    const bad = [...fr, ...en].filter(([, v]) => /[@|]/.test(v.replace(/\{'@'\}/g, '').replace(/^([^|]+) \| ([^|]+)$/, '$1$2'))).map(([k]) => k)
     expect(bad).toEqual([])
   })
 })

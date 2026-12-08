@@ -73,7 +73,7 @@ describe('Serveur', () => {
     const w = await mount(ServerPage, { route: '/server' })
     await waitFor(() => w.find('[data-test="kpi-agents"]').exists())
     expect(w.get('[data-test="kpi-agents"]').text()).toContain('41')
-    expect(w.get('[data-test="kpi-agents"]').text()).toContain('sur 57 machines')
+    expect(w.get('[data-test="kpi-agents"]').text()).toContain('sur 57 appareils')
     expect(w.get('[data-test="kpi-sessions"]').text()).toContain('3')
     expect(w.get('[data-test="kpi-uptime"]').text()).toContain('3 j 2 h')
     expect(w.get('[data-test="kpi-version"]').text()).toContain('0.2.2')
