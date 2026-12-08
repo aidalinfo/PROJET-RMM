@@ -83,6 +83,11 @@ async function revoke() {
 }
 
 const columns = 'grid-cols-[minmax(200px,2fr)_minmax(140px,1.2fr)_110px_90px_170px_44px]'
+
+// Menu « ⋯ » du téléphone : actions secondaires masquées sous 640 px.
+const moreItems = computed(() => [
+  { label: t('enrollment.android.add'), icon: 'i-material-symbols-mobile-2-outline-rounded', onSelect: () => { addAndroidOpen.value = true } },
+])
 </script>
 
 <template>
@@ -92,9 +97,16 @@ const columns = 'grid-cols-[minmax(200px,2fr)_minmax(140px,1.2fr)_110px_90px_170
         <h1 class="rmm-h1">{{ $t('enrollment.title') }}</h1>
         <p class="m-0 text-(--text-2)">{{ $t('enrollment.subtitle') }}</p>
       </div>
-      <div v-if="can('manage_enrollment')" class="flex gap-2.5 flex-wrap">
-        <button type="button" class="rmm-btn" data-test="add-android" @click="addAndroidOpen = true"><RmmIcon name="mobile-2" :size="18" />{{ $t('enrollment.android.add') }}</button>
+      <!-- Au bureau, « Ajouter un téléphone Android » à côté du bouton principal ; sous 640 px, il passe dans
+           « ⋯ » (un principal et au plus un secondaire visibles, arbitrage du 9/12). -->
+      <div v-if="can('manage_enrollment')" class="flex gap-2.5">
+        <button type="button" class="rmm-btn max-[639.98px]:hidden" data-test="add-android" @click="addAndroidOpen = true"><RmmIcon name="mobile-2" :size="18" />{{ $t('enrollment.android.add') }}</button>
         <button type="button" class="rmm-btn rmm-btn--primary" data-test="add-device" @click="addOpen = true"><RmmIcon name="add" :size="18" />{{ $t('enrollment.addDevice') }}</button>
+        <UDropdownMenu :items="moreItems" :content="{ align: 'end' }">
+          <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer hover:bg-(--surface-2) min-[640px]:hidden" :title="$t('common.moreActions')" :aria-label="$t('common.moreActions')" data-test="more-actions">
+            <RmmIcon name="more-horiz" />
+          </button>
+        </UDropdownMenu>
       </div>
     </div>
 

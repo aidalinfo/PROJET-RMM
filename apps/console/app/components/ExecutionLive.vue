@@ -7,6 +7,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import ErrorState from '~/components/ErrorState.vue'
 import ExecutionStatusPill from '~/components/ExecutionStatusPill.vue'
 import RmmIcon from '~/components/RmmIcon.vue'
 import { useCapabilities } from '~/composables/useCapabilities'
@@ -154,11 +155,6 @@ const headline = computed(() => {
     <div v-if="summary.offline" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" role="note" data-test="offline-notice">
       <RmmIcon name="cloud-off" :size="18" class="text-(--warn)" /><span>{{ t('executions.live.offlineNotice', { count: summary.offline }) }}</span>
     </div>
-    <div v-if="phase === 'error'" class="flex items-center gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-ui" role="alert" data-test="stream-error">
-      <RmmIcon name="error" :size="18" class="text-(--err)" /><span class="flex-1">{{ failure }}</span>
-      <button type="button" class="rmm-btn h-8!" @click="start">{{ t('common.retry') }}</button>
-    </div>
-
     <div class="rmm-card overflow-hidden">
       <div v-if="phase === 'connecting' && !runs.length" class="px-5 py-10 text-center text-(--text-2)">{{ t('executions.live.connecting') }}</div>
       <div v-else-if="!runs.length" class="px-5 py-10 text-center text-(--text-2)">{{ t('executions.live.noMachines') }}</div>
@@ -190,5 +186,16 @@ const headline = computed(() => {
         </div>
       </div>
     </div>
+    <!-- Suivi interrompu (#125, arbitrage du 9/12) : même modèle que les états d'erreur, à sa place sous la
+         sortie déjà reçue, qui reste affichée au-dessus ; « Reprendre » relance le suivi. -->
+    <ErrorState
+      v-if="phase === 'error'"
+      card
+      compact
+      :title="failure ?? t('executions.live.streamError')"
+      :retry-label="failure === t('executions.live.notFound') ? t('common.retry') : t('executions.live.resume')"
+      data-test="stream-error"
+      @retry="start"
+    />
   </section>
 </template>

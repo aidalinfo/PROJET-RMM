@@ -5,9 +5,10 @@
 // n'apparaît que si le serveur la propose : Stripe configuré ET droit `billing:manage`. « Agents IA »
 // (serveur MCP, absent de la maquette) : brancher un agent IA et retirer ses accès, propre au compte.
 //
-// Au téléphone et sur tablette (sous 960 px, comme le tiroir de la barre latérale, #125) : `/settings` est
-// une page qui liste les sections (`list`), et chaque section a sa page, avec un retour vers cette liste ;
-// le menu n'est plus affiché avant chaque formulaire. Au bureau, menu à gauche et section à droite.
+// Au téléphone (sous 640 px, seuil unique du téléphone, arbitrage du 9/12, #125) : `/settings` est une page
+// qui liste les sections (`list`), et chaque section a sa page, avec un retour vers cette liste ; le menu
+// n'est plus affiché avant chaque formulaire. À partir de 640 px, menu à gauche et section à droite, côte à
+// côte (sans retour à la ligne entre 640 et 960 px).
 defineProps<{ list?: boolean }>()
 const route = useRoute()
 const { state: billingState } = useBilling()
@@ -35,17 +36,17 @@ const groups = computed(() => [
 
 <template>
   <div class="flex flex-col gap-7">
-    <NuxtLink v-if="!list" to="/settings" class="self-start flex items-center gap-1.5 -mb-3 text-(--text-2) no-underline hover:no-underline min-[960px]:hidden" data-test="settings-back">
+    <NuxtLink v-if="!list" to="/settings" class="self-start flex items-center gap-1.5 -mb-3 text-(--text-2) no-underline hover:no-underline min-[640px]:hidden" data-test="settings-back">
       <RmmIcon name="arrow-back" :size="18" />{{ $t('settings.title') }}
     </NuxtLink>
-    <div class="flex flex-col gap-1.5" :class="list ? '' : 'max-[959.98px]:hidden'">
+    <div class="flex flex-col gap-1.5" :class="list ? '' : 'max-[639.98px]:hidden'">
       <h1 class="rmm-h1">{{ $t('settings.title') }}</h1>
       <p class="m-0 text-(--text-2)">{{ $t('settings.subtitle') }}</p>
     </div>
-    <div class="flex gap-10 items-start flex-wrap">
+    <div class="flex gap-6 min-[960px]:gap-10 items-start">
       <nav
         class="flex flex-col gap-6"
-        :class="list ? 'w-full' : 'w-[220px] flex-none sticky top-24 max-[959.98px]:hidden'"
+        :class="list ? 'w-full' : 'w-[200px] min-[960px]:w-[220px] flex-none sticky top-24 max-[639.98px]:hidden'"
         :aria-label="$t('settings.title')"
         data-test="settings-nav"
       >
@@ -76,7 +77,7 @@ const groups = computed(() => [
           </template>
         </div>
       </nav>
-      <div v-if="!list" class="flex-[1_1_560px] min-w-0 max-w-form flex flex-col gap-5">
+      <div v-if="!list" class="flex-1 min-w-0 max-w-form flex flex-col gap-5">
         <slot />
       </div>
     </div>

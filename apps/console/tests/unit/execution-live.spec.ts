@@ -140,4 +140,26 @@ describe('ExecutionLive', () => {
     await settle()
     expect(w.find('[data-test=stream-error]').text()).toContain('Cette exécution est introuvable.')
   })
+
+  it('suivi interrompu : bandeau dans le flux, sous la sortie déjà reçue, avec « Reprendre » (#125)', async () => {
+    const { s, fake } = setup()
+    const w = mountWith(ExecutionLive, fake, { executionId: EXEC, retryDelaysMs: [] })
+    await settle()
+    s.send('snapshot', { type: 'snapshot', results: [res(M1, 'running')] })
+    s.send('output', { type: 'output', machine_id: M1, seq: 0, stream: 'stdout', data: 'déjà reçu\n' })
+    await settle()
+    s.close()
+    await settle()
+    const banner = w.get('[data-test=stream-error]')
+    expect(banner.attributes('role')).toBe('alert')
+    expect(banner.find('[data-test=error-icon]').exists()).toBe(true)
+    expect(banner.get('[data-test=error-title]').text()).toBe('Le suivi en direct a été interrompu.')
+    // Même modèle que les états d'erreur : action sous le texte, « Reprendre » le suivi.
+    expect(banner.element.lastElementChild?.getAttribute('data-test')).toBe('error-retry')
+    expect(banner.get('[data-test=error-retry]').text()).toBe('Reprendre')
+    // La sortie reçue reste affichée, au-dessus du bandeau.
+    expect(row(w, M1).find('[data-test=output]').text()).toContain('déjà reçu')
+    const card = w.find('.rmm-card').element
+    expect(card.compareDocumentPosition(banner.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
 })

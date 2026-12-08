@@ -18,15 +18,25 @@ function vueFiles(dir: string): string[] {
 }
 
 describe('états d’erreur (point 10)', () => {
-  // Seuls ErrorState et deux bandeaux d'alerte en ligne (flux d'une exécution, lecture d'un journal, déjà
-  // sur fond d'erreur avec icône) portent « Réessayer ». La page d'erreur a le sien.
-  const ALLOWED = ['app/components/ErrorState.vue', 'app/components/ExecutionLive.vue', 'app/components/EventLogViewer.vue', 'app/error.vue']
+  // Seul ErrorState porte « Réessayer » ; le suivi d'une exécution choisit entre « Reprendre » et
+  // « Réessayer » qu'il passe à ErrorState. La page d'erreur a le sien.
+  const ALLOWED = ['app/components/ErrorState.vue', 'app/components/ExecutionLive.vue', 'app/error.vue']
 
   it('« Réessayer » ne sert que dans ErrorState (et les bandeaux en ligne)', () => {
     const offenders = vueFiles(join(root, 'app'))
       .map((f) => relative(root, f))
       .filter((f) => !ALLOWED.includes(f) && /common\.retry/.test(read(f)))
     expect(offenders).toEqual([])
+  })
+
+  it('les bandeaux dans le flux (exécution en direct, journal) suivent le modèle ErrorState (arbitrage du 9/12)', () => {
+    for (const [file, test] of [['app/components/ExecutionLive.vue', 'stream-error'], ['app/components/EventLogViewer.vue', 'load-error']]) {
+      const source = read(file)
+      expect(source).toMatch(new RegExp(`<ErrorState[^>]*data-test="${test}"`))
+      // À sa place, sous la sortie ou la liste déjà affichée.
+      expect(source.indexOf('class="rmm-card')).toBeLessThan(source.indexOf(`data-test="${test}"`))
+    }
+    expect(read('app/components/ExecutionLive.vue')).toContain("t('executions.live.resume')")
   })
 
   it('ErrorState : icône, titre, puis bouton en dessous', () => {
@@ -68,6 +78,23 @@ describe('bouton principal en haut à droite (point 12)', () => {
     expect(head).toContain('data-test="more-actions"')
     expect(head).not.toContain('to="/devices/software"')
     expect(source).toMatch(/moreItems[\s\S]*software\.action[\s\S]*enrollment\.tokensAction[\s\S]*devices\.export/)
+  })
+
+  it('Jetons : « Ajouter un téléphone Android » à côté du principal au bureau, dans « ⋯ » sous 640 px', () => {
+    const source = read('app/pages/devices/enrollment.vue')
+    expect(source).toMatch(/class="rmm-btn max-\[639\.98px\]:hidden" data-test="add-android"/)
+    expect(source).toMatch(/min-\[640px\]:hidden"[^>]*data-test="more-actions"/)
+    expect(source).toMatch(/moreItems = computed\(\(\) => \[\s*\{ label: t\('enrollment\.android\.add'\)/)
+  })
+
+  it('au téléphone : actions sous le titre, à gauche, bouton principal en premier, pas en pleine largeur', () => {
+    const css = read('app/assets/css/main.css')
+    const phone = css.slice(css.indexOf('@media (max-width: 639.98px)', css.indexOf('.rmm-page-head {')))
+    const block = phone.slice(0, phone.indexOf('\n}\n') + 2)
+    expect(block).toContain('flex-direction: column')
+    expect(block).toMatch(/\.rmm-page-head > :not\(:first-child\) \{\s*align-self: flex-start;/)
+    expect(block).toMatch(/\.rmm-page-head \.rmm-btn--primary \{\s*order: -1;/)
+    expect(block).not.toContain('width: 100%')
   })
 
   it('l’en-tête garde les actions en haut, sans les renvoyer sous le titre au bureau', () => {

@@ -109,7 +109,10 @@ describe('Détail d’un appareil', () => {
     expect(remote.attributes('title')).toBe('Votre rôle ne permet pas de prendre la main sur cet appareil.')
     expect(remote.text()).toBe('Prendre la main')
     // Motif lisible sans survol, sous le bouton (#125).
-    expect(w.get('[data-test="remote-reason"]').text()).toBe('Indisponible pour votre rôle')
+    expect(w.get('[data-test="remote-reason"]').text()).toBe('Indisponible : rôle sans prise en main')
+    // Raison complète au survol et pour les lecteurs d'écran ; atteignable au clavier.
+    expect(remote.attributes('aria-label')).toBe('Prendre la main · Votre rôle ne permet pas de prendre la main sur cet appareil.')
+    expect(remote.attributes('tabindex')).toBe('0')
   })
 
   it('onglets Terminal, Scripts et Événements actifs avec leur capacité ; Événements réservé à Windows', async () => {
@@ -209,7 +212,7 @@ describe('Détail d’un appareil', () => {
     expect(remote.element.tagName).toBe('SPAN')
     expect(remote.attributes('title')).toBe(reason)
     // Cas de la recette du 8/12 (#125, capture 11) : le motif se lit sous le bouton, et ce n'est pas Linux.
-    expect(w.get('[data-test="remote-reason"]').text()).toBe('Indisponible : agent à mettre à jour')
+    expect(w.get('[data-test="remote-reason"]').text()).toBe('Indisponible : agent Linux à mettre à jour')
 
     const tab = await mount(DesktopTab, { route: `/devices/${M.id}/desktop`, global: { provide: { [DEVICE_CONTEXT as symbol]: { machine: ref(old), reload: async () => {} } } } })
     await waitFor(() => tab.find('[data-test="desktop-agent-lacks"]').exists())

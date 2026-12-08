@@ -4,6 +4,7 @@
 // - Destinataire avec un compte : il se connecte (ou l'est déjà) et rejoint l'organisation.
 import { authClient } from '~/utils/auth-client'
 import { authErrorKey } from '~/utils/auth-errors'
+import { confirmProblem, focusFirstInvalid, personNameProblem, newPasswordProblem } from '~/utils/auth-validation'
 
 definePageMeta({ layout: 'auth' })
 
@@ -55,15 +56,24 @@ async function join() {
   }
 }
 
+// Erreurs de champ dans la charte, sous chaque champ, sans bulle du navigateur (#125).
+const form = ref<HTMLFormElement | null>(null)
+const nameError = ref<string | null>(null)
+const passwordError = ref<string | null>(null)
+const confirmError = ref<string | null>(null)
+const msg = (key: string | null) => (key ? t(key) : null)
+watch(name, () => { if (nameError.value) nameError.value = msg(personNameProblem(name.value)) })
+watch(password, () => { if (passwordError.value) passwordError.value = msg(newPasswordProblem(password.value)) })
+watch([password, confirm], () => { if (confirmError.value) confirmError.value = msg(confirmProblem(password.value, confirm.value)) })
+
 async function createAccount() {
   if (!invitation.value) return
   error.value = null
-  if (password.value.length < 12) {
-    error.value = t('auth.reset.tooShort')
-    return
-  }
-  if (password.value !== confirm.value) {
-    error.value = t('auth.reset.mismatch')
+  nameError.value = msg(personNameProblem(name.value))
+  passwordError.value = msg(newPasswordProblem(password.value))
+  confirmError.value = msg(confirmProblem(password.value, confirm.value))
+  if (nameError.value || passwordError.value || confirmError.value) {
+    await focusFirstInvalid(form.value)
     return
   }
   pending.value = true
@@ -115,23 +125,53 @@ async function createAccount() {
       <p class="m-0 text-(--text-2)">{{ $t('invitation.existingAccount', { email: invitation.email }) }}</p>
       <NuxtLink :to="{ path: '/login', query: { redirect: route.fullPath } }" class="rmm-btn rmm-btn--primary rmm-btn--lg no-underline hover:no-underline">{{ $t('invitation.signIn') }}</NuxtLink>
     </template>
-    <form v-else class="flex flex-col gap-4" @submit.prevent="createAccount">
+    <form v-else ref="form" class="flex flex-col gap-4" novalidate data-test="invitation-form" @submit.prevent="createAccount">
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('auth.fields.email') }}</span>
         <input :value="invitation.email" type="email" disabled class="rmm-input rmm-input--lg opacity-70">
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('auth.fields.name') }}</span>
-        <input v-model="name" required autocomplete="name" :placeholder="$t('auth.fields.namePlaceholder')" class="rmm-input rmm-input--lg">
+        <input
+          v-model="name"
+          required
+          autocomplete="name"
+          :placeholder="$t('auth.fields.namePlaceholder')"
+          class="rmm-input rmm-input--lg"
+          :aria-invalid="nameError ? 'true' : undefined"
+          :aria-describedby="nameError ? 'invitation-name-error' : undefined"
+          data-test="invitation-name"
+        >
+        <FieldError id="invitation-name-error" :message="nameError" />
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('auth.fields.password') }}</span>
-        <input v-model="password" type="password" required autocomplete="new-password" class="rmm-input rmm-input--lg">
-        <span class="text-small text-(--text-3)">{{ $t('auth.fields.passwordHint') }}</span>
+        <input
+          v-model="password"
+          type="password"
+          required
+          autocomplete="new-password"
+          class="rmm-input rmm-input--lg"
+          :aria-invalid="passwordError ? 'true' : undefined"
+          :aria-describedby="passwordError ? 'invitation-password-error' : 'invitation-password-hint'"
+          data-test="invitation-password"
+        >
+        <FieldError id="invitation-password-error" :message="passwordError" />
+        <span v-if="!passwordError" id="invitation-password-hint" class="text-small text-(--text-3)">{{ $t('auth.fields.passwordHint') }}</span>
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('auth.fields.confirmPassword') }}</span>
-        <input v-model="confirm" type="password" required autocomplete="new-password" class="rmm-input rmm-input--lg">
+        <input
+          v-model="confirm"
+          type="password"
+          required
+          autocomplete="new-password"
+          class="rmm-input rmm-input--lg"
+          :aria-invalid="confirmError ? 'true' : undefined"
+          :aria-describedby="confirmError ? 'invitation-confirm-error' : undefined"
+          data-test="invitation-confirm"
+        >
+        <FieldError id="invitation-confirm-error" :message="confirmError" />
       </label>
       <FormError :message="error" />
       <button type="submit" class="rmm-btn rmm-btn--primary rmm-btn--lg mt-1" :disabled="pending">{{ $t('invitation.createAndJoin') }}</button>

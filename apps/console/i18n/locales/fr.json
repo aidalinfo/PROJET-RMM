@@ -283,16 +283,21 @@
       "name": "Nom complet",
       "namePlaceholder": "Prénom Nom"
     },
+    "validation": {
+      "emailRequired": "Saisissez votre adresse e-mail.",
+      "emailInvalid": "Adresse e-mail incomplète : vérifiez-la (ex. prenom.nom{'@'}entreprise.fr).",
+      "passwordRequired": "Saisissez votre mot de passe.",
+      "confirmRequired": "Saisissez de nouveau le mot de passe.",
+      "nameRequired": "Saisissez votre nom.",
+      "codeRequired": "Saisissez le code à 6 chiffres.",
+      "codeFormat": "Le code compte 6 chiffres.",
+      "backupRequired": "Saisissez un code de secours."
+    },
     "login": {
       "title": "Connexion",
       "subtitle": "Accédez à votre parc d’appareils.",
       "forgot": "Mot de passe oublié ?",
-      "submit": "Continuer",
-      "errors": {
-        "emailRequired": "Saisissez votre adresse e-mail.",
-        "emailInvalid": "Adresse e-mail incomplète : vérifiez-la (ex. prenom.nom{'@'}entreprise.fr).",
-        "passwordRequired": "Saisissez votre mot de passe."
-      }
+      "submit": "Continuer"
     },
     "twoFactor": {
       "title": "Vérification en deux étapes",
@@ -624,6 +629,7 @@
       "offlineNotice": "{count} appareil hors ligne : le script ne lui a pas été envoyé et rien n’a été mis en file d’attente. | {count} appareils hors ligne : le script ne leur a pas été envoyé et rien n’a été mis en file d’attente.",
       "offlineRow": "Hors ligne au lancement : non exécuté, rien en file d’attente.",
       "streamError": "Le suivi en direct a été interrompu.",
+      "resume": "Reprendre",
       "notFound": "Cette exécution est introuvable.",
       "noMachines": "Aucun appareil dans cette exécution.",
       "output": "Sortie",
@@ -831,7 +837,8 @@
       "agent": "L’agent n’a pas pu lire ce journal (canal inexistant ou inaccessible).",
       "notFound": "Cet appareil est introuvable.",
       "invalid": "Les filtres ont été refusés : vérifiez leur saisie.",
-      "generic": "La lecture du journal n’a pas abouti."
+      "generic": "La lecture du journal n’a pas abouti.",
+      "title": "Impossible de lire le journal."
     }
   },
   "parc": {
@@ -960,9 +967,9 @@
       "agentVersion": "Agent {version}",
       "remote": "Prendre la main",
       "remoteUnavailable": {
-        "forbidden": "Indisponible pour votre rôle",
-        "unsupportedOs": "Indisponible sur ce système",
-        "agentLacksDesktop": "Indisponible : agent à mettre à jour",
+        "forbidden": "Indisponible : rôle sans prise en main",
+        "unsupportedOs": "Indisponible : système non pris en charge",
+        "agentLacksDesktop": "Indisponible : agent {os} à mettre à jour",
         "offline": "Indisponible : appareil hors ligne"
       },
       "more": "Plus d’actions",

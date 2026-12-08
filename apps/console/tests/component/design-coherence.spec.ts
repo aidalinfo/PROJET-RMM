@@ -9,7 +9,10 @@ import ErrorPage from '~/error.vue'
 import ErrorState from '~/components/ErrorState.vue'
 import SettingsShell from '~/components/SettingsShell.vue'
 import HelpPage from '~/pages/help/index.vue'
+import ForgotPage from '~/pages/forgot-password/index.vue'
 import LoginPage from '~/pages/login/index.vue'
+import TwoFactorPage from '~/pages/login/two-factor.vue'
+import ResetPage from '~/pages/reset-password.vue'
 import ScriptsPage from '~/pages/scripts/index.vue'
 import SettingsIndex from '~/pages/settings/index.vue'
 
@@ -21,6 +24,7 @@ const h = await vi.hoisted(async () => {
     navigations: [] as unknown[][],
     signIns: [] as unknown[],
     session: null as unknown,
+    sessionFails: false,
     billing: ref('unavailable'),
     client: null as unknown,
   }
@@ -33,7 +37,10 @@ mockNuxtImport('navigateTo', () => (...args: unknown[]) => {
 mockNuxtImport('useBilling', () => () => ({ state: h.billing }))
 vi.mock('~/utils/auth-client', () => ({
   authClient: {
-    getSession: async () => ({ data: h.session }),
+    getSession: async () => {
+      if (h.sessionFails) throw new Error('serveur injoignable')
+      return { data: h.session }
+    },
     signIn: { email: async (body: unknown) => {
       h.signIns.push(body)
       return { data: null, error: { code: 'INVALID_EMAIL_OR_PASSWORD', status: 401 } }
@@ -69,6 +76,7 @@ beforeEach(async () => {
   h.navigations.length = 0
   h.signIns.length = 0
   h.session = null
+  h.sessionFails = false
   await resetApp()
 })
 afterEach(async () => {
@@ -121,9 +129,33 @@ describe('page d’erreur (point 2)', () => {
     expect(alone.get('[data-layout]').attributes('data-layout')).toBe('auth')
   })
 
-  it('erreur autre que 403 ou 404 : gabarit de connexion même avec session (la coque peut être en cause)', async () => {
+  it('connecté : toute erreur (500 compris) s’affiche dans la coque, avec le menu (arbitrage du 9/12)', async () => {
     h.session = { user: { id: 'u1' }, session: {} }
     const w = await mount(ErrorPage, { props: { error: { statusCode: 500, message: 'x' } }, route: '/devices', global: withLayoutStub })
+    await waitFor(() => w.find('[data-test="error-page"]').exists())
+    expect(w.get('[data-layout]').attributes('data-layout')).toBe('default')
+  })
+
+  it('session illisible (serveur injoignable) : gabarit de connexion', async () => {
+    h.sessionFails = true
+    const w = await mount(ErrorPage, { props: { error: { statusCode: 500, message: 'x' } }, route: '/devices', global: withLayoutStub })
+    await waitFor(() => w.find('[data-test="error-page"]').exists())
+    expect(w.get('[data-layout]').attributes('data-layout')).toBe('auth')
+  })
+
+  it('la coque échoue à son montage : la page bascule sur le gabarit de connexion', async () => {
+    h.session = { user: { id: 'u1' }, session: {} }
+    const BrokenShell = defineComponent({
+      name: 'NuxtLayout',
+      props: { name: { type: String, default: 'default' } },
+      setup(props, { slots }) {
+        return () => {
+          if (props.name === 'default') throw new Error('coque cassée')
+          return hyper('div', { 'data-layout': props.name }, slots.default?.())
+        }
+      },
+    })
+    const w = await mount(ErrorPage, { props: { error: { statusCode: 500, message: 'x' } }, route: '/devices', global: { stubs: { NuxtLayout: BrokenShell } } })
     await waitFor(() => w.find('[data-test="error-page"]').exists())
     expect(w.get('[data-layout]').attributes('data-layout')).toBe('auth')
   })
@@ -172,6 +204,43 @@ describe('connexion (point 13)', () => {
   })
 })
 
+describe('validation sous les champs partout (point 13, arbitrage du 9/12)', () => {
+  it('mot de passe oublié : adresse vide signalée sous le champ, focus dessus, rien n’est envoyé', async () => {
+    const w = await mount(ForgotPage, { route: '/forgot-password', attachTo: document.body })
+    expect(w.get('[data-test="forgot-form"]').attributes('novalidate')).toBeDefined()
+    await w.get('[data-test="forgot-form"]').trigger('submit')
+    await settle()
+    expect(w.get('[data-test="forgot-email-error"]').text()).toBe('Saisissez votre adresse e-mail.')
+    expect(w.get('[data-test="forgot-email"]').attributes('aria-describedby')).toBe('forgot-email-error')
+    expect(document.activeElement).toBe(w.get('[data-test="forgot-email"]').element)
+    expect(h.navigations).toEqual([])
+  })
+
+  it('nouveau mot de passe : trop court et confirmation différente, chacun sous son champ', async () => {
+    const w = await mount(ResetPage, { route: '/reset-password?token=jeton-de-test', attachTo: document.body })
+    await w.get('[data-test="reset-password"]').setValue('court')
+    await w.get('[data-test="reset-confirm"]').setValue('autre')
+    await w.get('[data-test="reset-form"]').trigger('submit')
+    await settle()
+    expect(w.get('[data-test="reset-password-error"]').text()).toBe('Le mot de passe doit compter au moins 12 caractères.')
+    expect(w.get('[data-test="reset-confirm-error"]').text()).toBe('Les mots de passe ne correspondent pas.')
+    expect(document.activeElement).toBe(w.get('[data-test="reset-password"]').element)
+    await w.get('[data-test="reset-password"]').setValue('douze-caracteres')
+    await settle()
+    expect(w.find('[data-test="reset-password-error"]').exists()).toBe(false)
+  })
+
+  it('double authentification : message sous le champ du code', async () => {
+    const w = await mount(TwoFactorPage, { route: '/login/two-factor' })
+    expect(w.get('[data-test="two-factor-form"]').attributes('novalidate')).toBeDefined()
+    await w.get('[data-test="two-factor-code"]').setValue('123')
+    await w.get('[data-test="two-factor-form"]').trigger('submit')
+    await settle()
+    expect(w.get('[data-test="two-factor-code-error"]').text()).toBe('Le code compte 6 chiffres.')
+    expect(w.get('[data-test="two-factor-code"]').attributes('aria-invalid')).toBe('true')
+  })
+})
+
 describe('aide (point 14)', () => {
   it('« Étape 2 · selon le système » une seule fois, au lieu d’un « Étape 2 » par carte', async () => {
     const w = await mount(HelpPage, { route: '/help' })
@@ -206,12 +275,24 @@ describe('Paramètres au téléphone (point 17)', () => {
     expect(h.navigations[0]).toEqual(['/settings/profile', { replace: true }])
   })
 
-  it('page d’une section : retour vers la liste au téléphone, menu masqué sous 960 px', async () => {
+  it('800 px (entre 640 et 960) : /settings mène au profil, menu et contenu côte à côte', async () => {
+    setWidth(800)
+    await mount(SettingsIndex, { route: '/settings' })
+    await settle()
+    expect(h.navigations[0]).toEqual(['/settings/profile', { replace: true }])
+    const w = await mount(SettingsShell, { route: '/settings/profile' })
+    await settle()
+    const row = w.get('[data-test="settings-nav"]').element.parentElement as HTMLElement
+    expect(row.className).not.toContain('flex-wrap')
+    expect(w.get('[data-test="settings-nav"]').classes()).not.toContain('max-[959.98px]:hidden')
+  })
+
+  it('page d’une section : retour vers la liste au téléphone, menu masqué sous 640 px', async () => {
     const w = await mount(SettingsShell, { route: '/settings/profile' })
     await settle()
     expect(w.get('[data-test="settings-back"]').attributes('href')).toBe('/settings')
-    expect(w.get('[data-test="settings-back"]').classes()).toContain('min-[960px]:hidden')
-    expect(w.get('[data-test="settings-nav"]').classes()).toContain('max-[959.98px]:hidden')
+    expect(w.get('[data-test="settings-back"]').classes()).toContain('min-[640px]:hidden')
+    expect(w.get('[data-test="settings-nav"]').classes()).toContain('max-[639.98px]:hidden')
   })
 })
 

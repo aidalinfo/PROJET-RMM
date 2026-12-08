@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// Paramètres : au bureau (960 px et plus), la page mène au profil, première section, avec le menu à gauche.
-// Au téléphone et sur tablette (#125), elle liste les sections ; chacune s'ouvre sur sa propre page.
+// Paramètres : à partir de 640 px, la page mène au profil, première section, avec le menu à gauche. Au
+// téléphone (sous 640 px, #125), elle liste les sections ; chacune s'ouvre sur sa propre page.
 const { t } = useI18n()
 useBreadcrumbs(['nav.settings'])
 useHead({ title: () => t('settings.title') })
 
-/** Même seuil que la barre latérale fixe (`min-[960px]:`). */
-const DESKTOP_QUERY = '(min-width: 960px)'
+/** Seuil unique du téléphone (`min-[640px]:`, comme les listes en fiches). */
+const DESKTOP_QUERY = '(min-width: 640px)'
 const desktop = import.meta.client && (window.matchMedia?.(DESKTOP_QUERY).matches ?? false)
 if (desktop) await navigateTo('/settings/profile', { replace: true })
 

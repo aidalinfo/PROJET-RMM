@@ -184,7 +184,8 @@ body {
 
 /* En-tête de page (titre, sous-titre, puis actions) : le bouton principal de la page est en haut à droite,
    à côté du titre, sur toutes les pages (#125) ; le titre passe à la ligne plutôt que de pousser les
-   boutons dessous. Au téléphone (sous 640 px), les actions passent sous le titre. */
+   boutons dessous. Au téléphone (sous 640 px), les actions passent sous le titre, à gauche, le bouton
+   principal en premier ; un principal et au plus un secondaire restent visibles, le reste va dans « ⋯ ». */
 .rmm-page-head {
   display: flex;
   align-items: flex-start;
@@ -213,6 +214,11 @@ body {
 
   .rmm-page-head > :not(:first-child) {
     align-self: flex-start;
+  }
+
+  /* Bouton principal en premier, à gauche, à sa largeur (arbitrage du 9/12). */
+  .rmm-page-head .rmm-btn--primary {
+    order: -1;
   }
 }
 

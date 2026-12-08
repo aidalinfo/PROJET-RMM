@@ -110,9 +110,13 @@ const REMOTE_REASON_SHORT: Record<string, string> = {
   'desktop.agentLacksDesktop': 'agentLacksDesktop',
   'desktop.errors.offline': 'offline',
 }
+// « Indisponible : <raison> » (arbitrage du 9/12) ; le système nomme l'agent (« agent Linux à mettre à jour »).
 const remoteReasonShort = computed(() => {
   const key = remoteBlocker.value ? REMOTE_REASON_SHORT[remoteBlocker.value] : undefined
-  return key ? `devices.detail.remoteUnavailable.${key}` : null
+  if (!key) return null
+  const family = machine.value?.os_family ?? ''
+  const os = ['windows', 'linux', 'macos', 'android'].includes(family) ? t(`devices.os.${family}`) : family
+  return t(`devices.detail.remoteUnavailable.${key}`, { os })
 })
 
 // Demande d'aide de l'utilisateur (lot 13) : bandeau masqué sur l'onglet Bureau, où la prise en main la
@@ -260,17 +264,21 @@ async function remove() {
             <RmmIcon name="screen-share" :size="18" />{{ $t('devices.detail.remote') }}
           </NuxtLink>
           <span v-else class="flex flex-col items-center gap-1">
+            <!-- Visible mais désactivé : la raison complète au survol (title) et pour les lecteurs d'écran
+                 (nom accessible), le bouton reste atteignable au clavier ; la raison courte se lit dessous. -->
             <span
               class="rmm-btn rmm-btn--primary opacity-45 cursor-not-allowed hover:filter-none"
+              role="button"
+              tabindex="0"
               :title="$t(remoteBlocker)"
-              :aria-label="`${$t('devices.detail.remote')} — ${$t(remoteBlocker)}`"
+              :aria-label="`${$t('devices.detail.remote')} · ${$t(remoteBlocker)}`"
               aria-disabled="true"
               :data-reason="remoteBlocker"
               data-test="remote-control"
             >
               <RmmIcon name="screen-share" :size="18" />{{ $t('devices.detail.remote') }}
             </span>
-            <span v-if="remoteReasonShort" class="text-small text-(--text-3)" aria-hidden="true" data-test="remote-reason">{{ $t(remoteReasonShort) }}</span>
+            <span v-if="remoteReasonShort" class="text-small text-(--text-3)" :title="$t(remoteBlocker)" aria-hidden="true" data-test="remote-reason">{{ remoteReasonShort }}</span>
           </span>
           <UDropdownMenu :items="menuItems" :content="{ align: 'end' }">
             <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer hover:bg-(--surface-2)" :title="$t('devices.detail.more')" data-test="more-actions">

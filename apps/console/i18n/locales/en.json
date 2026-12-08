@@ -283,16 +283,21 @@
       "name": "Full name",
       "namePlaceholder": "First Last"
     },
+    "validation": {
+      "emailRequired": "Enter your email address.",
+      "emailInvalid": "Incomplete email address: check it (e.g. first.last{'@'}company.com).",
+      "passwordRequired": "Enter your password.",
+      "confirmRequired": "Enter the password again.",
+      "nameRequired": "Enter your name.",
+      "codeRequired": "Enter the 6-digit code.",
+      "codeFormat": "The code has 6 digits.",
+      "backupRequired": "Enter a backup code."
+    },
     "login": {
       "title": "Sign in",
       "subtitle": "Access your device fleet.",
       "forgot": "Forgot password?",
-      "submit": "Continue",
-      "errors": {
-        "emailRequired": "Enter your email address.",
-        "emailInvalid": "Incomplete email address: check it (e.g. first.last{'@'}company.com).",
-        "passwordRequired": "Enter your password."
-      }
+      "submit": "Continue"
     },
     "twoFactor": {
       "title": "Two-step verification",
@@ -624,6 +629,7 @@
       "offlineNotice": "{count} device offline: the script was not sent to it and nothing was queued. | {count} devices offline: the script was not sent to them and nothing was queued.",
       "offlineRow": "Offline at launch: not run, nothing queued.",
       "streamError": "Live progress was interrupted.",
+      "resume": "Resume",
       "notFound": "This run cannot be found.",
       "noMachines": "No device in this run.",
       "output": "Output",
@@ -831,7 +837,8 @@
       "agent": "The agent could not read this log (missing or inaccessible channel).",
       "notFound": "This device cannot be found.",
       "invalid": "The filters were rejected: check what you entered.",
-      "generic": "Reading the log did not complete."
+      "generic": "Reading the log did not complete.",
+      "title": "Could not read the log."
     }
   },
   "parc": {
@@ -960,9 +967,9 @@
       "agentVersion": "Agent {version}",
       "remote": "Remote control",
       "remoteUnavailable": {
-        "forbidden": "Not available for your role",
-        "unsupportedOs": "Not available on this system",
-        "agentLacksDesktop": "Not available: agent update required",
+        "forbidden": "Not available: role without remote control",
+        "unsupportedOs": "Not available: unsupported system",
+        "agentLacksDesktop": "Not available: {os} agent needs an update",
         "offline": "Not available: device offline"
       },
       "more": "More actions",

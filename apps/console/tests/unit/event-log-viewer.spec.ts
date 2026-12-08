@@ -115,6 +115,21 @@ describe('EventLogViewer', () => {
     expect(w.find('[data-test=load-error]').text()).toContain('hors ligne')
   })
 
+  it('lecture en échec : même modèle que les états d’erreur, sous la liste, « Réessayer » dessous (#125)', async () => {
+    const fake = fakeApi([me(['read_event_logs']), route('GET', LOGS, () => errorBody(409, 'machine_offline'))])
+    const w = mountWith(EventLogViewer, fake, { machineId: M, initialLog: 'system' })
+    await settle()
+    const banner = w.get('[data-test=load-error]')
+    expect(banner.attributes('role')).toBe('alert')
+    expect(banner.find('[data-test=error-icon]').exists()).toBe(true)
+    expect(banner.get('[data-test=error-title]').text()).toBe('Impossible de lire le journal.')
+    expect(banner.get('[data-test=error-detail]').text()).toContain('hors ligne')
+    expect(banner.element.lastElementChild?.getAttribute('data-test')).toBe('error-retry')
+    expect(banner.get('[data-test=error-retry]').text()).toBe('Réessayer')
+    const list = w.find('.rmm-list').element
+    expect(list.compareDocumentPosition(banner.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('journal désactivé sur le poste (log_unavailable) : le message de l’agent est affiché, sinon une phrase générale', async () => {
     let body: Record<string, unknown> = { code: 'log_unavailable', message: 'Le journal Microsoft-Windows-TaskScheduler/Operational est désactivé.' }
     const fake = fakeApi([me(['read_event_logs']), route('GET', LOGS, () => json(body, 422))])

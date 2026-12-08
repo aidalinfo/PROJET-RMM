@@ -2,6 +2,7 @@
 // Choix d'un nouveau mot de passe depuis le lien reçu (absent de la maquette : écart E5).
 import { authClient } from '~/utils/auth-client'
 import { authErrorKey } from '~/utils/auth-errors'
+import { confirmProblem, focusFirstInvalid, newPasswordProblem } from '~/utils/auth-validation'
 
 definePageMeta({ layout: 'auth' })
 
@@ -17,14 +18,20 @@ const error = ref<string | null>(null)
 
 useHead({ title: () => t('auth.reset.title') })
 
+// Erreurs de champ dans la charte, sous chaque champ, sans bulle du navigateur (#125).
+const form = ref<HTMLFormElement | null>(null)
+const passwordError = ref<string | null>(null)
+const confirmError = ref<string | null>(null)
+const msg = (key: string | null) => (key ? t(key) : null)
+watch(password, () => { if (passwordError.value) passwordError.value = msg(newPasswordProblem(password.value)) })
+watch([password, confirm], () => { if (confirmError.value) confirmError.value = msg(confirmProblem(password.value, confirm.value)) })
+
 async function submit() {
   error.value = null
-  if (password.value.length < 12) {
-    error.value = t('auth.reset.tooShort')
-    return
-  }
-  if (password.value !== confirm.value) {
-    error.value = t('auth.reset.mismatch')
+  passwordError.value = msg(newPasswordProblem(password.value))
+  confirmError.value = msg(confirmProblem(password.value, confirm.value))
+  if (passwordError.value || confirmError.value) {
+    await focusFirstInvalid(form.value)
     return
   }
   pending.value = true
@@ -55,15 +62,35 @@ async function submit() {
   <template v-else>
     <BackButton to="/login" />
     <AuthHeading :title="$t('auth.reset.title')" :subtitle="$t('auth.reset.subtitle')" />
-    <form class="flex flex-col gap-4" @submit.prevent="submit">
+    <form ref="form" class="flex flex-col gap-4" novalidate data-test="reset-form" @submit.prevent="submit">
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('auth.fields.newPassword') }}</span>
-        <input v-model="password" type="password" required autocomplete="new-password" class="rmm-input rmm-input--lg">
-        <span class="text-small text-(--text-3)">{{ $t('auth.fields.passwordHint') }}</span>
+        <input
+          v-model="password"
+          type="password"
+          required
+          autocomplete="new-password"
+          class="rmm-input rmm-input--lg"
+          :aria-invalid="passwordError ? 'true' : undefined"
+          :aria-describedby="passwordError ? 'reset-password-error' : 'reset-password-hint'"
+          data-test="reset-password"
+        >
+        <FieldError id="reset-password-error" :message="passwordError" />
+        <span v-if="!passwordError" id="reset-password-hint" class="text-small text-(--text-3)">{{ $t('auth.fields.passwordHint') }}</span>
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('auth.fields.confirmPassword') }}</span>
-        <input v-model="confirm" type="password" required autocomplete="new-password" class="rmm-input rmm-input--lg">
+        <input
+          v-model="confirm"
+          type="password"
+          required
+          autocomplete="new-password"
+          class="rmm-input rmm-input--lg"
+          :aria-invalid="confirmError ? 'true' : undefined"
+          :aria-describedby="confirmError ? 'reset-confirm-error' : undefined"
+          data-test="reset-confirm"
+        >
+        <FieldError id="reset-confirm-error" :message="confirmError" />
       </label>
       <FormError :message="error" />
       <button type="submit" class="rmm-btn rmm-btn--primary rmm-btn--lg mt-1" :disabled="pending">{{ $t('auth.reset.submit') }}</button>

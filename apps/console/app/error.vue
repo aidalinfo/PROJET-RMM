@@ -2,9 +2,10 @@
 // Page d'erreur de la console (#125, point 2) : en français ou en anglais selon la langue choisie, dans la
 // charte, à la place de la page Nuxt par défaut en anglais. Nuxt la rend hors de `app.vue` : elle repose
 // donc `UApp` et la langue de la page elle-même.
-// Gabarit : avec une session, une page introuvable (404) ou refusée (403) s'affiche dans la coque de la
-// console (barre latérale, en-tête) ; toute autre erreur, et toute erreur sans session, dans le gabarit de
-// connexion, qui n'appelle aucune API (une erreur venue de la coque elle-même ne boucle pas).
+// Gabarit (arbitrage du 9/12) : connecté, toute erreur s'affiche dans la coque de la console (barre
+// latérale, en-tête). Le gabarit de connexion, qui n'appelle aucune API, ne sert que si la coque ne peut
+// pas se charger : session illisible ou serveur injoignable, ou coque qui échoue elle-même à son montage
+// (erreur capturée ici, la page bascule alors sur le gabarit de connexion au lieu de boucler).
 import * as uiLocales from '@nuxt/ui/locale'
 import type { NuxtError } from '#app'
 
@@ -19,7 +20,12 @@ const status = computed(() => props.error?.statusCode ?? 500)
 const kind = computed(() => (status.value === 404 ? 'notFound' : status.value === 403 ? 'forbidden' : 'generic'))
 
 const session = await authClient.getSession().then((r) => r.data, () => null)
-const layout = session && kind.value !== 'generic' ? 'default' : 'auth'
+const layout = ref<'default' | 'auth'>(session ? 'default' : 'auth')
+onErrorCaptured(() => {
+  if (layout.value !== 'default') return
+  layout.value = 'auth'
+  return false
+})
 
 useBreadcrumbs([`errorPage.${kind.value}.title`])
 useHead({ htmlAttrs: { lang: locale }, title: () => t(`errorPage.${kind.value}.title`) })

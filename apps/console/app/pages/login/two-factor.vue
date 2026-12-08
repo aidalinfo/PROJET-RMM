@@ -3,6 +3,7 @@
 // (`?…&sig=…`) : le client Better Auth la joint à la vérification, et la page suit l'URL rendue.
 import { authClient, isOAuthSignatureError, oauthRedirectUrl, oauthRequestExpired } from '~/utils/auth-client'
 import { authErrorKey } from '~/utils/auth-errors'
+import { codeProblem, focusFirstInvalid } from '~/utils/auth-validation'
 
 definePageMeta({ layout: 'auth' })
 
@@ -19,8 +20,22 @@ const oauthExpired = ref(oauthRequestExpired())
 
 useHead({ title: () => t('auth.twoFactor.title') })
 
+// Erreur sous le champ du code, dans la charte, sans bulle du navigateur (#125).
+const form = ref<HTMLFormElement | null>(null)
+const codeError = ref<string | null>(null)
+function checkCode() {
+  const problem = codeProblem(code.value, useBackup.value)
+  codeError.value = problem ? t(problem) : null
+}
+watch(code, () => { if (codeError.value) checkCode() })
+
 async function submit() {
   error.value = null
+  checkCode()
+  if (codeError.value) {
+    await focusFirstInvalid(form.value)
+    return
+  }
   pending.value = true
   try {
     const value = code.value.trim()
@@ -51,6 +66,7 @@ function toggleBackup() {
   useBackup.value = !useBackup.value
   code.value = ''
   error.value = null
+  codeError.value = null
 }
 </script>
 
@@ -61,27 +77,36 @@ function toggleBackup() {
     <span>{{ $t('mcp.login.expired') }}</span>
     <a href="/login" class="self-start" data-test="oauth-expired-login">{{ $t('mcp.login.withoutRequest') }}</a>
   </div>
-  <form class="flex flex-col gap-7" @submit.prevent="submit">
-    <input
-      v-if="!useBackup"
-      v-model="code"
-      inputmode="numeric"
-      autocomplete="one-time-code"
-      maxlength="6"
-      required
-      :placeholder="$t('auth.twoFactor.codePlaceholder')"
-      :aria-label="$t('auth.twoFactor.codeLabel')"
-      class="rmm-input h-[60px]! text-center font-mono text-(length:--h1) tracking-[0.5em]"
-    >
-    <input
-      v-else
-      v-model="code"
-      autocomplete="one-time-code"
-      required
-      :placeholder="$t('auth.twoFactor.backupPlaceholder')"
-      :aria-label="$t('auth.twoFactor.backupLabel')"
-      class="rmm-input rmm-input--lg font-mono text-center"
-    >
+  <form ref="form" class="flex flex-col gap-7" novalidate data-test="two-factor-form" @submit.prevent="submit">
+    <div class="flex flex-col gap-1.5">
+      <input
+        v-if="!useBackup"
+        v-model="code"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        maxlength="6"
+        required
+        :placeholder="$t('auth.twoFactor.codePlaceholder')"
+        :aria-label="$t('auth.twoFactor.codeLabel')"
+        class="rmm-input h-[60px]! text-center font-mono text-(length:--h1) tracking-[0.5em]"
+        :aria-invalid="codeError ? 'true' : undefined"
+        :aria-describedby="codeError ? 'two-factor-code-error' : undefined"
+        data-test="two-factor-code"
+      >
+      <input
+        v-else
+        v-model="code"
+        autocomplete="one-time-code"
+        required
+        :placeholder="$t('auth.twoFactor.backupPlaceholder')"
+        :aria-label="$t('auth.twoFactor.backupLabel')"
+        class="rmm-input rmm-input--lg font-mono text-center"
+        :aria-invalid="codeError ? 'true' : undefined"
+        :aria-describedby="codeError ? 'two-factor-code-error' : undefined"
+        data-test="two-factor-code"
+      >
+      <FieldError id="two-factor-code-error" :message="codeError" />
+    </div>
     <label class="flex items-center gap-2.5 text-(--text-2) text-ui cursor-pointer">
       <input v-model="trustDevice" type="checkbox" class="size-4 m-0 accent-(--accent)">{{ $t('auth.twoFactor.trust') }}
     </label>

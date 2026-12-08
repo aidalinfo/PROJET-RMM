@@ -12,6 +12,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import ErrorState from '~/components/ErrorState.vue'
 import EventDetail from '~/components/EventDetail.vue'
 import EventLevelPill from '~/components/EventLevelPill.vue'
 import EventReducedPill from '~/components/EventReducedPill.vue'
@@ -250,11 +251,6 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
     </div>
 
     <FormError :message="exportError" />
-    <div v-if="loadError" class="flex items-center gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-ui" role="alert" data-test="load-error">
-      <RmmIcon name="error" :size="18" class="text-(--err)" /><span class="flex-1">{{ loadError }}</span>
-      <button type="button" class="rmm-btn h-8!" @click="load">{{ t('common.retry') }}</button>
-    </div>
-
     <div class="rmm-card overflow-x-auto">
       <div class="min-w-[900px] rmm-list">
         <div class="rmm-list__head grid gap-4 px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="cols">
@@ -284,6 +280,18 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
         </button>
       </div>
     </div>
+
+    <!-- Lecture en échec (#125, arbitrage du 9/12) : même modèle que les états d'erreur, à sa place sous la
+         liste, dont les lignes déjà reçues restent affichées au-dessus. -->
+    <ErrorState
+      v-if="loadError"
+      card
+      compact
+      :title="t('events.errors.title')"
+      :detail="loadError === t('events.errors.generic') ? null : loadError"
+      data-test="load-error"
+      @retry="load"
+    />
 
     <div class="flex items-center justify-end gap-2 text-ui text-(--text-2)">
       <span class="font-mono" data-test="page-info">{{ t('events.pagination.page', { page, size: agentPageSize ?? pageSize }) }}</span>
