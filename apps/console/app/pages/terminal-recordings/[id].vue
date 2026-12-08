@@ -312,8 +312,8 @@ const machineName = computed(() => recording.value?.machine_name ?? recording.va
         </label>
         <div v-if="shownLines.length === 0" class="rmm-card px-5 py-10 text-center text-(--text-2)" data-test="inputs-empty">{{ $t('terminalRecordings.replay.inputs.empty') }}</div>
         <div v-else class="rmm-card overflow-x-auto">
-          <table class="w-full text-ui border-collapse">
-            <thead>
+          <table class="rmm-list w-full text-ui border-collapse">
+            <thead class="rmm-list__head">
               <tr class="text-left text-(--text-2)">
                 <th class="px-5 py-2.5 font-medium">{{ $t('terminalRecordings.replay.inputs.time') }}</th>
                 <th class="px-3 py-2.5 font-medium">{{ $t('terminalRecordings.replay.inputs.user') }}</th>
@@ -321,10 +321,10 @@ const machineName = computed(() => recording.value?.machine_name ?? recording.va
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(l, i) in shownLines" :key="i" class="border-t border-(--border)" data-test="input-line">
+              <tr v-for="(l, i) in shownLines" :key="i" class="rmm-list__row border-t border-(--border)" data-test="input-line">
                 <td class="px-5 py-2 font-mono whitespace-nowrap text-(--text-2)">{{ lineTime(l.t) }}</td>
-                <td class="px-3 py-2 whitespace-nowrap" data-test="input-user">{{ memberName(l.user) }}</td>
-                <td class="px-5 py-2 font-mono whitespace-pre-wrap break-all" data-test="input-text">{{ l.text }}</td>
+                <td :data-label="$t('terminalRecordings.replay.inputs.user')" class="px-3 py-2 whitespace-nowrap" data-test="input-user">{{ memberName(l.user) }}</td>
+                <td :data-label="$t('terminalRecordings.replay.inputs.text')" class="px-5 py-2 font-mono whitespace-pre-wrap break-all" data-test="input-text">{{ l.text }}</td>
               </tr>
             </tbody>
           </table>

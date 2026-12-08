@@ -163,7 +163,7 @@ const headline = computed(() => {
       <div v-if="phase === 'connecting' && !runs.length" class="px-5 py-10 text-center text-(--text-2)">{{ t('executions.live.connecting') }}</div>
       <div v-else-if="!runs.length" class="px-5 py-10 text-center text-(--text-2)">{{ t('executions.live.noMachines') }}</div>
       <div v-for="(run, i) in runs" :key="run.machineId" :class="i ? 'border-t border-(--border)' : ''" :data-run="run.machineId">
-        <button type="button" class="w-full grid grid-cols-[20px_minmax(0,1fr)_auto_110px_90px] items-center gap-3 px-5 py-3 bg-transparent text-left cursor-pointer hover:bg-(--surface-2)" :aria-expanded="!!expanded[run.machineId]" @click="toggle(run.machineId)">
+        <button type="button" class="w-full grid grid-cols-[20px_minmax(0,1fr)_auto_110px_90px] max-sm:grid-cols-[20px_minmax(0,1fr)_auto] max-sm:gap-y-1 items-center gap-3 px-5 py-3 bg-transparent text-left cursor-pointer hover:bg-(--surface-2)" :aria-expanded="!!expanded[run.machineId]" @click="toggle(run.machineId)">
           <RmmIcon name="chevron-right" :size="18" class="text-(--text-3) transition-transform" :class="expanded[run.machineId] ? 'rotate-90' : ''" />
           <span class="min-w-0 flex flex-col">
             <span class="min-w-0 flex items-center gap-2"><span class="font-semibold truncate" data-test="machine-name">{{ run.hostname ?? nameOf(run.machineId) }}</span><DeletedMachinePill v-if="run.machineDeleted" /></span>
@@ -171,7 +171,7 @@ const headline = computed(() => {
             <span v-else-if="run.failureReason" class="text-small text-(--err) truncate">{{ translateReason(run.failureReason, t) }}</span>
           </span>
           <ExecutionStatusPill :status="run.status" :exit-code="run.exitCode" />
-          <span class="font-mono text-ui text-(--text-2)" data-test="exit-code">{{ run.exitCode === null ? '—' : t('executions.live.exitCode', { code: run.exitCode }) }}</span>
+          <span class="font-mono text-ui text-(--text-2) max-sm:col-start-2" data-test="exit-code">{{ run.exitCode === null ? '—' : t('executions.live.exitCode', { code: run.exitCode }) }}</span>
           <span class="font-mono text-ui text-(--text-2) text-right" data-test="duration">{{ duration(run.durationMs) }}</span>
         </button>
         <div v-if="expanded[run.machineId]" class="px-5 pb-4">

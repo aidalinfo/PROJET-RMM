@@ -238,7 +238,7 @@ function hasDetails(e: Entry): boolean {
           <div v-for="(e, i) in d.items" :key="e.id" class="grid grid-cols-[56px_32px_minmax(0,1fr)_auto] items-start gap-4 px-5 py-3.5" :class="i > 0 ? 'border-t border-(--border)' : ''" data-test="audit-row">
             <span class="font-mono text-ui text-(--text-2) pt-1.5">{{ formatTime(e.occurred_at, locale) }}</span>
             <span class="size-8 grid place-items-center rounded-(--radius-sm)" :class="OUTCOME_TONE[e.outcome]"><RmmIcon :name="iconFor(e.action)" :size="18" /></span>
-            <div class="min-w-0 flex flex-col gap-0.5">
+            <div class="min-w-0 flex flex-col gap-0.5 [overflow-wrap:anywhere]">
               <span>{{ actionLabel(e.action) }} <span class="font-mono text-small text-(--text-3)">{{ e.action }}</span></span>
               <span class="flex gap-1.5 flex-wrap text-ui text-(--text-2)">
                 <span>{{ actorLabel(e) }}</span>

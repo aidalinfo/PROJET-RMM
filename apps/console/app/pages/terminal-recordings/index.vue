@@ -173,8 +173,8 @@ function durationOf(r: Recording): string | null {
     <div v-else-if="state === 'pending' && items.length === 0" class="rmm-card px-5 py-16 text-center text-(--text-3)">{{ $t('common.loading') }}</div>
     <div v-else-if="items.length === 0" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ $t('terminalRecordings.empty') }}</div>
     <div v-else class="rmm-card overflow-x-auto" :class="state === 'pending' ? 'opacity-60' : ''">
-      <table class="w-full text-ui border-collapse">
-        <thead>
+      <table class="rmm-list w-full text-ui border-collapse">
+        <thead class="rmm-list__head">
           <tr class="text-left text-(--text-2)">
             <th class="px-5 py-3 font-medium">{{ $t('terminalRecordings.columns.openedAt') }}</th>
             <th class="px-3 py-3 font-medium">{{ $t('terminalRecordings.columns.machine') }}</th>
@@ -185,20 +185,20 @@ function durationOf(r: Recording): string | null {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="r in items" :key="r.id" class="border-t border-(--border)" data-test="recording-row">
+          <tr v-for="r in items" :key="r.id" class="rmm-list__row border-t border-(--border)" data-test="recording-row">
             <td class="px-5 py-3 whitespace-nowrap">
               <NuxtLink :to="`/terminal-recordings/${r.id}`" data-test="recording-link">{{ formatDateTime(r.opened_at, locale) }}</NuxtLink>
             </td>
-            <td class="px-3 py-3">
+            <td :data-label="$t('terminalRecordings.columns.machine')" class="px-3 py-3">
               <NuxtLink :to="`/devices/${r.machine_id}`">{{ r.machine_name ?? r.machine_id.slice(0, 8) }}</NuxtLink>
             </td>
-            <td class="px-3 py-3">{{ memberName(r.opened_by) }}</td>
-            <td class="px-3 py-3 whitespace-nowrap">{{ $t(`executions.shell.${r.shell}`) }} · {{ $t(`executions.context.${r.context}`) }}</td>
-            <td class="px-3 py-3 whitespace-nowrap font-mono">
+            <td :data-label="$t('terminalRecordings.columns.user')" class="px-3 py-3">{{ memberName(r.opened_by) }}</td>
+            <td :data-label="$t('terminalRecordings.columns.shell')" class="px-3 py-3 whitespace-nowrap">{{ $t(`executions.shell.${r.shell}`) }} · {{ $t(`executions.context.${r.context}`) }}</td>
+            <td :data-label="$t('terminalRecordings.columns.duration')" class="px-3 py-3 whitespace-nowrap font-mono">
               <span v-if="durationOf(r) !== null">{{ durationOf(r) }}</span>
               <span v-else class="rmm-pill bg-(--accent-soft) text-(--accent-strong)">{{ $t('terminalRecordings.ongoing') }}</span>
             </td>
-            <td class="px-5 py-3 whitespace-nowrap">
+            <td :data-label="$t('terminalRecordings.columns.size')" class="px-5 py-3 whitespace-nowrap">
               {{ $t('terminalRecordings.size', { shown: formatBytes(r.bytes_out, locale), typed: formatBytes(r.bytes_in, locale) }) }}
               <span v-if="r.truncated" class="rmm-pill bg-(--warn-soft) text-(--warn) ml-2" data-test="recording-truncated">{{ $t('terminalRecordings.truncated') }}</span>
             </td>

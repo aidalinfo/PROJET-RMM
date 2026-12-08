@@ -343,11 +343,11 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
         </div>
       </div>
 
-      <div class="grid grid-cols-[28px_minmax(0,1fr)_110px_160px] gap-4 px-5 py-2.5 border-b border-(--border) text-small font-medium text-(--text-2)">
+      <div class="grid grid-cols-[28px_minmax(0,1fr)_110px_160px] gap-4 max-sm:grid-cols-[28px_minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-0.5 px-5 py-2.5 border-b border-(--border) text-small font-medium text-(--text-2)">
         <span />
         <span>{{ t('files.columns.name') }}</span>
         <span class="text-right">{{ t('files.columns.size') }}</span>
-        <span>{{ t('files.columns.modified') }}</span>
+        <span class="max-sm:col-start-2">{{ t('files.columns.modified') }}</span>
       </div>
 
       <div v-if="loading && !listing" class="px-5 py-14 text-center text-(--text-3)">{{ t('common.loading') }}</div>
@@ -356,7 +356,7 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
         <div
           v-for="entry in entries"
           :key="entry.path"
-          class="grid grid-cols-[28px_minmax(0,1fr)_110px_160px] gap-4 items-center px-5 py-[11px] border-b border-(--border) cursor-pointer hover:bg-(--surface-2)"
+          class="grid grid-cols-[28px_minmax(0,1fr)_110px_160px] gap-4 max-sm:grid-cols-[28px_minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-0.5 items-center px-5 py-[11px] border-b border-(--border) cursor-pointer hover:bg-(--surface-2)"
           :class="selected.has(entry.path) ? 'bg-(--accent-soft)' : ''"
           data-test="files-row"
           @click="open(entry)"
@@ -367,7 +367,7 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
             <span class="whitespace-nowrap overflow-hidden text-ellipsis">{{ entry.name }}</span>
           </span>
           <span class="text-right font-mono text-small text-(--text-2)">{{ entry.kind === 'file' ? formatSize(entry.size, units) : '—' }}</span>
-          <span class="text-ui text-(--text-2)">{{ formatDate(entry.modified) }}</span>
+          <span class="text-ui text-(--text-2) max-sm:col-start-2">{{ formatDate(entry.modified) }}</span>
         </div>
         <div v-if="entries.length === 0" class="px-5 py-14 text-center text-(--text-2)" data-test="files-empty">{{ t('files.empty') }}</div>
       </template>

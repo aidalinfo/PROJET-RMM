@@ -150,6 +150,10 @@ describe('Événements › Sessions terminal', () => {
     expect(row.text()).toContain('5:30')
     expect(row.find('[data-test="recording-truncated"]').exists()).toBe(true)
     expect(row.get('[data-test="recording-link"]').attributes('href')).toBe(`/terminal-recordings/${REC}`)
+    // Fiche sous 640 px (#125, app/assets/css/list.css) : première cellule en titre, intitulé sur les autres.
+    expect(w.find('table.rmm-list > thead.rmm-list__head').exists()).toBe(true)
+    expect(row.classes()).toContain('rmm-list__row')
+    expect(row.findAll('td').map((c) => c.attributes('data-label') ?? null)).toEqual([null, 'Appareil', 'Ouverte par', 'Interpréteur', 'Durée', 'Contenu'])
     await waitFor(() => row.text().includes('Claire Morel'))
     expect(fake.callsTo('GET', '/terminal-recordings').at(-1)?.options.params?.query).toMatchObject({ machine_id: MACHINE, limit: 50, offset: 0 })
     expect(typeof fake.callsTo('GET', '/terminal-recordings').at(-1)?.options.params?.query?.since).toBe('string')
@@ -214,6 +218,11 @@ describe('Relecture d’une session terminal', () => {
     await waitFor(() => w.get('[data-test="input-user"]').text() === 'Claire Morel')
     expect(w.findAll('[data-test="input-text"]').map((c) => c.text())).toEqual(['whoami', 'exit'])
     expect(w.findAll('[data-test="input-user"]').map((c) => c.text())).toEqual(['Claire Morel', 'Bruno Petit'])
+    // Fiche sous 640 px (#125) : l'heure en titre, membre et texte avec leur intitulé.
+    expect(w.find('[data-test="replay-inputs"] table.rmm-list > thead.rmm-list__head').exists()).toBe(true)
+    const line = w.get('[data-test="input-line"]')
+    expect(line.classes()).toContain('rmm-list__row')
+    expect(line.findAll('td').map((c) => c.attributes('data-label') ?? null)).toEqual([null, 'Membre', 'Saisie'])
     await w.get('[data-test="inputs-user"]').setValue(BRUNO)
     await waitFor(() => w.findAll('[data-test="input-line"]').length === 1)
     expect(w.get('[data-test="input-text"]').text()).toBe('exit')

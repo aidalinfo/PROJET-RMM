@@ -105,6 +105,20 @@ function sampleList(): HTMLElement {
   return root
 }
 
+/** Un vrai `<table>` sur le mécanisme (enregistrements de terminal) : le retrait est porté par les cellules. */
+function sampleTable(): HTMLElement {
+  const root = document.createElement('div')
+  root.innerHTML = `
+    <table class="rmm-list" data-test="table">
+      <thead class="rmm-list__head" data-test="thead"><tr><th>Ouverte le</th><th>Appareil</th></tr></thead>
+      <tbody data-test="tbody">
+        <tr class="rmm-list__row" data-test="tr"><td class="px-5" data-test="td-title">30/11</td><td class="px-5" data-label="Appareil" data-test="td">PC-01</td></tr>
+      </tbody>
+    </table>`
+  document.body.appendChild(root)
+  return root
+}
+
 describe('mécanisme des fiches (app/assets/css/list.css)', () => {
   it('toutes les règles sont sous la requête de 640 px', () => {
     const outside = listCss.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media \(max-width: 639\.98px\) \{[\s\S]*\}\s*$/, '').trim()
@@ -167,6 +181,40 @@ function vueFiles(dir: string): string[] {
   })
 }
 
+describe('mécanisme des fiches sur un <table>', () => {
+  function injectTableCss() {
+    const style = document.createElement('style')
+    style.dataset.test = 'list-css'
+    style.textContent = `.px-5 { padding-left: 20px; padding-right: 20px; }\n${listCss}`
+    document.head.appendChild(style)
+  }
+
+  it('375 px : table et corps en blocs, ligne en fiche, retrait porté par la ligne', () => {
+    injectTableCss()
+    setWidth(375)
+    const root = sampleTable()
+    const q = (t: string) => root.querySelector<HTMLElement>(`[data-test="${t}"]`)!
+    expect(getComputedStyle(q('table')).display).toBe('block')
+    expect(getComputedStyle(q('tbody')).display).toBe('block')
+    expect(getComputedStyle(q('thead')).position).toBe('absolute')
+    expect(getComputedStyle(q('tr')).display).toBe('flex')
+    expect(getComputedStyle(q('tr')).paddingLeft).toBe('20px')
+    expect(getComputedStyle(q('td')).paddingLeft).toBe('0px')
+    expect(getComputedStyle(q('td')).flexBasis).toBe('100%')
+  })
+
+  it('1 280 px : le tableau reste un tableau', () => {
+    injectTableCss()
+    setWidth(1280)
+    const root = sampleTable()
+    const q = (t: string) => root.querySelector<HTMLElement>(`[data-test="${t}"]`)!
+    expect(getComputedStyle(q('table')).display).not.toBe('block')
+    expect(getComputedStyle(q('tr')).display).not.toBe('flex')
+    expect(getComputedStyle(q('thead')).position).not.toBe('absolute')
+    expect(getComputedStyle(q('td')).paddingLeft).toBe('20px')
+  })
+})
+
 describe('écrans en fiches', () => {
   it('aucune liste à largeur minimale hors du mécanisme', () => {
     // Bloc qu'une carte fait défiler : `<div class="min-w-[960px]">` sans `rmm-list` déborderait au téléphone.
@@ -201,5 +249,64 @@ describe('écrans en fiches', () => {
     const w = await mount(ScheduledTasksPage, { route: '/scheduled-tasks' })
     await waitFor(() => w.findAll('[data-test="task-row"]').length === 1)
     expectCards(w.element.parentElement!, '[data-test="task-row"]', ['Script', 'Récurrence', 'Prochain passage', 'État'])
+  })
+})
+
+/* Grilles compactes gardées en grille au téléphone (#125) : FileBrowser, exécution en direct, Audit,
+   versions d'agents de la page Serveur. happy-dom ne calcule pas la mise en page : on refait le compte
+   de la largeur à 375 px depuis le gabarit écrit dans le composant (pistes fixes, gouttières, retraits),
+   en retenant la variante `max-sm:` quand elle existe. Ce qui reste doit laisser de la place au nom. */
+const PHONE_CONTENT = 375 - 2 * 16 // marges de la coque sous 960 px (layouts/default.vue, px-4)
+
+function gridClasses(file: string, marker: string): string[] {
+  const source = readFileSync(resolve(process.cwd(), file), 'utf8')
+  const found = [...source.matchAll(/class="([^"]*grid-cols-\[[^"]*)"/g)].map((m) => m[1]!).find((c) => c.includes(marker))
+  expect(found, `${file} : ${marker}`).toBeDefined()
+  return found!.split(/\s+/)
+}
+
+/** Largeur laissée à la piste souple (`minmax(0,1fr)`) à 375 px ; `auto` vaut l'estimation donnée, dans l'ordre. */
+function phoneRemainder(classes: string[], autos: number[]): number {
+  const pick = (re: RegExp) => {
+    const phone = classes.find((c) => c.startsWith('max-sm:') && re.test(c.slice(7)))
+    return (phone ?? classes.find((c) => re.test(c)))?.replace(/^max-sm:/, '')
+  }
+  const tracks = /^grid-cols-\[(.+)\]$/.exec(pick(/^grid-cols-\[/) ?? '')![1]!.split('_')
+  const gap = pick(/^gap-x-/) ?? pick(/^gap-\d/) ?? 'gap-0'
+  const gapPx = Number(/(\d+(?:\.\d+)?)/.exec(gap)![1]) * 4
+  const padPx = Number(/^px-(\d+)$/.exec(pick(/^px-\d+$/) ?? 'px-0')![1]) * 4
+  let auto = 0
+  const fixed = tracks.reduce((sum, track) => {
+    if (track === 'auto') return sum + autos[auto++]!
+    const px = /^(\d+)px$/.exec(track)
+    return sum + (px ? Number(px[1]) : 0)
+  }, 0)
+  return PHONE_CONTENT - 2 * padPx - (tracks.length - 1) * gapPx - fixed
+}
+
+describe('grilles compactes à 375 px (vérifiées par calcul)', () => {
+  it('explorateur de fichiers : taille à droite, date sous le nom', () => {
+    for (const marker of ['text-small font-medium', 'cursor-pointer']) {
+      const classes = gridClasses('app/components/FileBrowser.vue', marker)
+      expect(phoneRemainder(classes, [80])).toBeGreaterThanOrEqual(150)
+    }
+    expect(readFileSync(resolve(process.cwd(), 'app/components/FileBrowser.vue'), 'utf8')).toContain('max-sm:col-start-2">{{ formatDate(entry.modified) }}')
+  })
+
+  it('exécution en direct : code et durée sous le nom', () => {
+    // Rangée d'un appareil (bouton dépliable) ; `auto` : la pastille d'état.
+    expect(phoneRemainder(gridClasses('app/components/ExecutionLive.vue', '20px_minmax'), [110])).toBeGreaterThanOrEqual(120)
+    expect(readFileSync(resolve(process.cwd(), 'app/components/ExecutionLive.vue'), 'utf8')).toContain('max-sm:col-start-2" data-test="exit-code"')
+  })
+
+  it('Audit : la colonne centrale tient, et les identifiants insécables y passent à la ligne', () => {
+    expect(phoneRemainder(gridClasses('app/pages/audit.vue', '56px_32px'), [90])).toBeGreaterThanOrEqual(70)
+    expect(readFileSync(resolve(process.cwd(), 'app/pages/audit.vue'), 'utf8')).toContain('min-w-0 flex flex-col gap-0.5 [overflow-wrap:anywhere]')
+  })
+
+  it('page Serveur, versions d’agents : tient sans changement', () => {
+    for (const marker of ['px-6 py-2 ', 'px-6 py-2.5']) {
+      expect(phoneRemainder(gridClasses('app/pages/server/index.vue', `minmax(0,1fr)_90px_90px] gap-3 ${marker}`), [])).toBeGreaterThanOrEqual(80)
+    }
   })
 })
