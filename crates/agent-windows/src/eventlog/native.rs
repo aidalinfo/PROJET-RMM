@@ -26,7 +26,7 @@ use windows::core::{HSTRING, Owned, PCWSTR};
 use super::error::win32;
 use super::{
     EventLogError, EventPage, EventRecord, PageLimits, PageRequest, RecordSource, build_query,
-    effective_page_size, explain_disabled, parse_event_xml, read_page_from,
+    decode_event, effective_page_size, explain_disabled, read_page_from,
 };
 
 // Les codes de la traduction portable (`error::win32`) sont ceux du système.
@@ -145,14 +145,17 @@ impl RecordSource for QuerySource {
             .map(|&h| unsafe { Owned::new(EVT_HANDLE(h)) })
             .collect();
 
+        // Un événement illisible ne fait jamais échouer la page (#104) : il est rendu dégradé ou
+        // ignoré (`decode_event`), et les autres suivent.
         let mut records = Vec::with_capacity(events.len());
         for event in &events {
-            let xml = render_xml(**event)?;
-            let mut record = parse_event_xml(&xml)?;
+            let Some(mut record) = decode_event(render_xml(**event)) else {
+                continue;
+            };
             if record.channel.is_empty() {
                 record.channel.clone_from(&self.channel);
             }
-            record.message = self.format_message(&record.provider, **event)?;
+            record.message = self.format_message(&record.provider, **event);
             records.push(record);
         }
         Ok(records)
@@ -161,19 +164,24 @@ impl RecordSource for QuerySource {
 
 impl QuerySource {
     /// Message formaté d'un événement ; `None` si le fournisseur n'a pas de métadonnées ou de
-    /// message sur ce poste.
-    fn format_message(
-        &mut self,
-        provider: &str,
-        event: EVT_HANDLE,
-    ) -> Result<Option<String>, EventLogError> {
+    /// message sur ce poste, ou si le message est illisible (l'événement reste dans la page, #104).
+    fn format_message(&mut self, provider: &str, event: EVT_HANDLE) -> Option<String> {
         if !self.publishers.contains_key(provider) {
-            let metadata = open_publisher(provider)?;
+            // Des métadonnées illisibles valent leur absence, pour toute la page.
+            let metadata = open_publisher(provider).unwrap_or_else(|error| {
+                tracing::warn!(provider, %error, "métadonnées du fournisseur illisibles");
+                None
+            });
             self.publishers.insert(provider.to_owned(), metadata);
         }
         match self.publishers.get(provider) {
-            Some(Some(metadata)) => format_event_message(**metadata, event),
-            _ => Ok(None),
+            Some(Some(metadata)) => {
+                format_event_message(**metadata, event).unwrap_or_else(|error| {
+                    tracing::warn!(provider, %error, "message de l'événement illisible");
+                    None
+                })
+            }
+            _ => None,
         }
     }
 }
@@ -235,7 +243,7 @@ fn render_xml(event: EVT_HANDLE) -> Result<String, EventLogError> {
     .map_err(|e| map_error("EvtRender", "", &e))?;
 
     let written = (used_bytes as usize / 2).min(buffer.len());
-    utf16_to_string(&buffer[..written], "EvtRender")
+    Ok(utf16_to_string(&buffer[..written]))
 }
 
 /// Formate le message d'un événement (`EvtFormatMessageEvent`).
@@ -289,7 +297,7 @@ fn format_event_message(
         }
     }
     let written = (used_chars as usize).min(buffer.len());
-    let message = utf16_to_string(&buffer[..written], "EvtFormatMessage")?;
+    let message = utf16_to_string(&buffer[..written]);
     let message = message.trim_end().to_owned();
     Ok((!message.is_empty()).then_some(message))
 }
@@ -308,10 +316,11 @@ fn message_absent(code: WIN32_ERROR) -> bool {
     )
 }
 
-/// Chaîne UTF-16 rendue par le système, sans ses zéros terminaux.
-fn utf16_to_string(units: &[u16], call: &'static str) -> Result<String, EventLogError> {
+/// Chaîne UTF-16 rendue par le système, sans ses zéros terminaux. Un demi-codet isolé (qu'une
+/// chaîne d'événement peut contenir) devient U+FFFD au lieu de rendre l'événement illisible (#104).
+fn utf16_to_string(units: &[u16]) -> String {
     let end = units.iter().rposition(|&u| u != 0).map_or(0, |i| i + 1);
-    String::from_utf16(&units[..end]).map_err(|_| EventLogError::InvalidUtf16(call))
+    String::from_utf16_lossy(&units[..end])
 }
 
 /// Traduit une erreur Win32 en erreur typée et portable ([`EventLogError::from_win32`]).

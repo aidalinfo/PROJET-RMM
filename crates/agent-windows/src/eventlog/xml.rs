@@ -4,6 +4,13 @@
 //! `System` ; le XML entier est gardé dans [`EventRecord::raw_xml`]. Les éléments sont reconnus
 //! par leur nom local, sans dépendre du préfixe de l'espace de noms. `roxmltree` refuse les DTD :
 //! aucune entité externe n'est résolue.
+//!
+//! Un événement illisible ne retire jamais les autres de la page (#104) : les caractères que XML 1.0
+//! interdit (que `EvtRender` rend tels quels ou en référence numérique quand une chaîne d'événement
+//! en contient) sont remplacés par U+FFFD avant l'analyse, et un événement que l'analyse refuse
+//! quand même devient un enregistrement dégradé ([`decode_event`]).
+
+use std::borrow::Cow;
 
 use chrono::{DateTime, Utc};
 use roxmltree::{Document, Node};
@@ -12,8 +19,13 @@ use super::{EventLogError, EventRecord, Level};
 
 /// Analyse le XML d'un événement. Le message formaté n'est pas dans ce XML : il est laissé à
 /// `None` et renseigné à part (`EvtFormatMessage`).
+///
+/// Les caractères interdits par XML 1.0 sont remplacés par U+FFFD pour l'analyse seulement :
+/// [`EventRecord::raw_xml`] garde le XML tel que rendu.
 pub fn parse_event_xml(xml: &str) -> Result<EventRecord, EventLogError> {
-    let document = Document::parse(xml).map_err(|e| EventLogError::InvalidXml(e.to_string()))?;
+    let sanitized = sanitize_xml(xml);
+    let document =
+        Document::parse(&sanitized).map_err(|e| EventLogError::InvalidXml(e.to_string()))?;
     let event = document.root_element();
     if event.tag_name().name() != "Event" {
         return Err(EventLogError::InvalidField("Event"));
@@ -79,6 +91,138 @@ pub fn parse_event_xml(xml: &str) -> Result<EventRecord, EventLogError> {
         message: None,
         raw_xml: xml.to_owned(),
     })
+}
+
+/// Enregistrement d'un événement rendu par `EvtRender`, sans jamais faire échouer la page.
+///
+/// - XML analysable : l'enregistrement complet ;
+/// - XML refusé, mais dont l'`EventRecordID` se lit dans le texte brut : un enregistrement dégradé
+///   (identifiant, fournisseur et date relevés quand ils se lisent, XML brut gardé), pour que la
+///   console le montre et que le curseur le dépasse ;
+/// - rendu impossible, ou identifiant illisible : `None`, l'événement est ignoré. La pagination
+///   ([`super::read_page_from`]) continue avec les suivants, et le curseur d'une page, pris sur un
+///   enregistrement rendu, dépasse les événements ignorés avant lui.
+pub fn decode_event(rendered: Result<String, EventLogError>) -> Option<EventRecord> {
+    let xml = match rendered {
+        Ok(xml) => xml,
+        Err(error) => {
+            tracing::warn!(%error, "événement du journal impossible à rendre : ignoré");
+            return None;
+        }
+    };
+    match parse_event_xml(&xml) {
+        Ok(record) => Some(record),
+        Err(error) => {
+            let degraded = degraded_record(xml);
+            match &degraded {
+                Some(record) => tracing::warn!(
+                    %error,
+                    record_id = record.record_id,
+                    "événement du journal illisible : rendu dégradé"
+                ),
+                None => {
+                    tracing::warn!(%error, "événement du journal illisible et sans identifiant : ignoré")
+                }
+            }
+            degraded
+        }
+    }
+}
+
+/// Enregistrement dégradé : identifiant relevé dans le texte brut (obligatoire), fournisseur et date
+/// s'ils se lisent (sinon vide et l'époque Unix), le reste aux valeurs par défaut.
+fn degraded_record(xml: String) -> Option<EventRecord> {
+    let record_id = element_text(&xml, "EventRecordID")?.trim().parse().ok()?;
+    let provider = attribute_after(&xml, "<Provider", "Name")
+        .or_else(|| attribute_after(&xml, ":Provider", "Name"))
+        .unwrap_or_default()
+        .to_owned();
+    let time_created = attribute_after(&xml, "TimeCreated", "SystemTime")
+        .and_then(|value| DateTime::parse_from_rfc3339(value).ok())
+        .map_or(DateTime::<Utc>::UNIX_EPOCH, |time| time.with_timezone(&Utc));
+    Some(EventRecord {
+        record_id,
+        channel: String::new(),
+        provider,
+        event_id: 0,
+        qualifiers: None,
+        level: Level::from_raw(0),
+        level_value: 0,
+        time_created,
+        computer: String::new(),
+        user_sid: None,
+        task: 0,
+        keywords: 0,
+        message: None,
+        raw_xml: xml,
+    })
+}
+
+/// Texte du premier élément `name` (`<name>texte</…`), lu sans analyseur. Un `<` ou un `>` d'une
+/// donnée d'événement est échappé par `EvtRender` : il ne peut pas imiter cette balise.
+fn element_text<'a>(xml: &'a str, name: &str) -> Option<&'a str> {
+    let start = xml.find(&format!("{name}>"))? + name.len() + 1;
+    let rest = &xml[start..];
+    Some(&rest[..rest.find('<')?])
+}
+
+/// Valeur de l'attribut `attribute` dans la première balise qui suit `marker`, lue sans analyseur.
+fn attribute_after<'a>(xml: &'a str, marker: &str, attribute: &str) -> Option<&'a str> {
+    let tag = &xml[xml.find(marker)?..];
+    let tag = &tag[..tag.find('>')?];
+    let after = &tag[tag.find(&format!(" {attribute}="))? + attribute.len() + 2..];
+    let quote = after.chars().next().filter(|c| matches!(c, '\'' | '"'))?;
+    let value = &after[1..];
+    Some(&value[..value.find(quote)?])
+}
+
+/// Caractère autorisé par XML 1.0 (production `Char`). Les demi-codets ne peuvent pas figurer
+/// dans une `str`.
+fn is_xml_char(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\r') || (c >= ' ' && c != '\u{FFFE}' && c != '\u{FFFF}')
+}
+
+/// Remplace par U+FFFD les caractères interdits par XML 1.0, bruts ou en référence numérique
+/// (`&#x1B;`, `&#27;`). Sans rien à remplacer, le XML est rendu tel quel, sans copie.
+pub fn sanitize_xml(xml: &str) -> Cow<'_, str> {
+    if xml.chars().all(is_xml_char) && !xml.contains("&#") {
+        return Cow::Borrowed(xml);
+    }
+    let mut out = String::with_capacity(xml.len());
+    let mut rest = xml;
+    while let Some(c) = rest.chars().next() {
+        if c == '&'
+            && let Some((reference, len)) = char_reference(rest)
+        {
+            match reference {
+                Some(c) if is_xml_char(c) => out.push_str(&rest[..len]),
+                _ => out.push('\u{FFFD}'),
+            }
+            rest = &rest[len..];
+            continue;
+        }
+        out.push(if is_xml_char(c) { c } else { '\u{FFFD}' });
+        rest = &rest[c.len_utf8()..];
+    }
+    Cow::Owned(out)
+}
+
+/// Référence numérique en tête de `text` (`&#…;` ou `&#x…;`) : le caractère désigné (`None` hors
+/// d'Unicode ou demi-codet) et la longueur de la référence. `None` si `text` ne commence pas par
+/// une référence numérique bien formée.
+fn char_reference(text: &str) -> Option<(Option<char>, usize)> {
+    let body = text.strip_prefix("&#")?;
+    let end = body.find(';')?;
+    let digits = &body[..end];
+    let (digits, radix) = match digits.strip_prefix('x') {
+        Some(hex) => (hex, 16),
+        None => (digits, 10),
+    };
+    if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
+        return None;
+    }
+    let value = u32::from_str_radix(digits, radix).ok();
+    Some((value.and_then(char::from_u32), end + 3))
 }
 
 fn child<'a, 'input>(node: Node<'a, 'input>, name: &str) -> Option<Node<'a, 'input>> {
@@ -283,6 +427,88 @@ mod tests {
             parse_event_xml(&bad_keywords),
             Err(EventLogError::InvalidField("Keywords"))
         );
+    }
+
+    /// #104 : une chaîne d'événement écrite par un compte standard (`ReportEventW` vers
+    /// `Application`) avec un caractère de contrôle, rendu brut ou en référence par `EvtRender`.
+    fn with_data(data: &str) -> String {
+        SYSTEM_7036.replace("Windows Update", data)
+    }
+
+    #[test]
+    fn un_caractere_de_controle_dans_une_donnee_ne_rend_pas_l_evenement_illisible() {
+        for data in [
+            "a&#x1B;[31mrouge",
+            "a&#27;b",
+            "a&#x1;b",
+            "a\u{1}b",
+            "a\u{1B}[0m",
+            "a&#xFFFE;b",
+            "a&#x110000;b",
+        ] {
+            let xml = with_data(data);
+            let record = parse_event_xml(&xml).unwrap_or_else(|e| panic!("{data:?} : {e}"));
+            assert_eq!(record.record_id, 48213, "{data:?}");
+            assert_eq!(record.event_id, 7036);
+            // Le XML brut reste tel que rendu.
+            assert_eq!(record.raw_xml, xml);
+        }
+    }
+
+    #[test]
+    fn l_assainissement_ne_touche_que_les_caracteres_interdits() {
+        assert!(matches!(sanitize_xml(SYSTEM_7036), Cow::Borrowed(_)));
+        assert_eq!(sanitize_xml("a&#x1B;b\u{2}c"), "a\u{FFFD}b\u{FFFD}c");
+        // Références autorisées, entités nommées et `&` isolés : inchangés.
+        let kept = "&#x41;&#9;&#10;&#13;&#xE9;&amp;&lt;&#;&#x;&#zz;";
+        assert_eq!(sanitize_xml(kept), kept);
+        assert_eq!(sanitize_xml("\t\n\r é"), "\t\n\r é");
+        assert_eq!(
+            sanitize_xml("&#0;&#xD800;&#99999999999;"),
+            "\u{FFFD}\u{FFFD}\u{FFFD}"
+        );
+    }
+
+    #[test]
+    fn un_evenement_refuse_devient_un_enregistrement_degrade() {
+        // `System` mal formé (date illisible) : l'analyse échoue, l'enregistrement reste.
+        let bad_time = SYSTEM_7036.replace("2026-11-26T08:15:42.1234567Z", "hier");
+        let record = decode_event(Ok(bad_time.clone())).expect("dégradé");
+        assert_eq!(record.record_id, 48213);
+        assert_eq!(record.provider, "Service Control Manager");
+        assert_eq!(record.time_created, DateTime::<Utc>::UNIX_EPOCH);
+        assert_eq!(record.raw_xml, bad_time);
+
+        // XML refusé par l'analyseur (balise non fermée) : identifiant, fournisseur et date relevés.
+        let broken = SYSTEM_ERROR.replace("</Event>", "");
+        let record = decode_event(Ok(broken)).expect("dégradé");
+        assert_eq!(record.record_id, 47001);
+        assert_eq!(record.provider, "disk");
+        assert_eq!(
+            record.time_created.to_rfc3339(),
+            "2026-11-25T23:01:02.500+00:00"
+        );
+
+        // Analysable : l'enregistrement complet.
+        assert_eq!(
+            decode_event(Ok(SYSTEM_7036.to_owned())),
+            parse_event_xml(SYSTEM_7036).ok()
+        );
+    }
+
+    #[test]
+    fn un_evenement_sans_identifiant_lisible_ou_non_rendu_est_ignore() {
+        assert_eq!(decode_event(Ok("<Event>".into())), None);
+        let no_id = SYSTEM_7036.replace("<EventRecordID>48213</EventRecordID>", "");
+        assert_eq!(decode_event(Ok(no_id)), None);
+        assert_eq!(
+            decode_event(Err(EventLogError::InvalidUtf16("EvtRender"))),
+            None
+        );
+        // Une donnée qui imite la balise est échappée par EvtRender : elle n'est pas relevée.
+        let fake = with_data("&lt;EventRecordID&gt;999999&lt;/EventRecordID&gt;")
+            .replace("<EventRecordID>48213</EventRecordID>", "");
+        assert_eq!(decode_event(Ok(fake)), None);
     }
 
     #[test]

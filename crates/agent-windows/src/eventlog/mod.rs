@@ -26,4 +26,4 @@ pub use types::{
     Channel, DEFAULT_MAX_PAGE_SIZE, EventFilter, EventPage, EventRecord, Level, PageLimits,
     PageRequest,
 };
-pub use xml::parse_event_xml;
+pub use xml::{decode_event, parse_event_xml};

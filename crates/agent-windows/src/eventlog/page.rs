@@ -336,6 +336,107 @@ mod tests {
         assert_eq!(page.next_cursor, Some(998));
     }
 
+    /// Journal simulé qui rend du XML, décodé comme le fait l'agent Windows (`decode_event`) : les
+    /// événements de `bad` sont illisibles (#104).
+    struct RenderedLog {
+        next: u64,
+        bad: Vec<(u64, Bad)>,
+    }
+
+    #[derive(Clone, Copy)]
+    enum Bad {
+        /// Caractère de contrôle brut dans une donnée (`ReportEventW` d'un compte standard).
+        Control,
+        /// Référence numérique interdite par XML 1.0.
+        Reference,
+        /// XML refusé par l'analyseur, identifiant lisible.
+        Broken,
+        /// Rendu impossible : rien à relire.
+        Unrendered,
+    }
+
+    impl RenderedLog {
+        fn new(newest: u64, cursor: Option<u64>, bad: Vec<(u64, Bad)>) -> Self {
+            let next = cursor.map_or(newest, |c| c.saturating_sub(1).min(newest));
+            Self { next, bad }
+        }
+    }
+
+    fn rendered(id: u64, bad: Option<Bad>) -> Result<String, EventLogError> {
+        let data = match bad {
+            Some(Bad::Control) => "a\u{1}b",
+            Some(Bad::Reference) => "a&#x1B;[31mb",
+            _ => "ok",
+        };
+        let xml = format!(
+            "<Event><System><Provider Name='Test'/><EventID>1</EventID>\
+             <TimeCreated SystemTime='2026-11-26T08:00:00Z'/><EventRecordID>{id}</EventRecordID>\
+             </System><EventData><Data>{data}</Data></EventData></Event>"
+        );
+        match bad {
+            Some(Bad::Broken) => Ok(xml.replace("</Event>", "")),
+            Some(Bad::Unrendered) => Err(EventLogError::InvalidUtf16("EvtRender")),
+            _ => Ok(xml),
+        }
+    }
+
+    impl RecordSource for RenderedLog {
+        fn next_batch(&mut self, max: usize) -> Result<Vec<EventRecord>, EventLogError> {
+            let mut batch = Vec::new();
+            let mut taken = 0;
+            while taken < max && self.next > 0 {
+                let id = self.next;
+                self.next -= 1;
+                taken += 1;
+                let bad = self
+                    .bad
+                    .iter()
+                    .find(|(b, _)| *b == id)
+                    .map(|(_, kind)| *kind);
+                batch.extend(crate::eventlog::decode_event(rendered(id, bad)));
+            }
+            Ok(batch)
+        }
+    }
+
+    #[test]
+    fn un_evenement_illisible_ne_retire_pas_les_autres_de_la_page() {
+        let bad = vec![
+            (9, Bad::Control),
+            (8, Bad::Reference),
+            (7, Bad::Broken),
+            (6, Bad::Unrendered),
+        ];
+        let mut log = RenderedLog::new(10, None, bad.clone());
+        let page = read_page_from(&mut log, 20).expect("page");
+        // Seul l'événement impossible à rendre manque ; les illisibles sont là, dégradés au besoin.
+        assert_eq!(ids(&page), vec![10, 9, 8, 7, 5, 4, 3, 2, 1]);
+        assert_eq!(page.next_cursor, None);
+
+        // Parcours par pages de 2 : le curseur dépasse chaque événement fautif, sans boucle.
+        let mut seen = Vec::new();
+        let mut cursor = None;
+        for _ in 0..10 {
+            let mut log = RenderedLog::new(10, cursor, bad.clone());
+            let page = read_page_from(&mut log, 2).expect("page");
+            seen.extend(ids(&page));
+            match page.next_cursor {
+                Some(next) => cursor = Some(next),
+                None => break,
+            }
+        }
+        assert_eq!(seen, vec![10, 9, 8, 7, 5, 4, 3, 2, 1]);
+    }
+
+    #[test]
+    fn un_journal_entierement_illisible_rend_une_page_vide() {
+        let bad = (1..=5).map(|id| (id, Bad::Unrendered)).collect();
+        let mut log = RenderedLog::new(5, None, bad);
+        let page = read_page_from(&mut log, 2).expect("page");
+        assert!(page.records.is_empty());
+        assert_eq!(page.next_cursor, None);
+    }
+
     struct Failing;
 
     impl RecordSource for Failing {
