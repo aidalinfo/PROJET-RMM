@@ -6,12 +6,15 @@
 // - Le journal Security n'est proposé qu'avec la capacité `read_security_log` (critère 5) ; une
 //   lecture refusée par le serveur affiche un message clair.
 // - Export CSV ou JSON (critère 4), avec les mêmes filtres, champs d'origine.
+// - Un événement que l'agent n'a pas su analyser arrive réduit (#104) : marqueur « Illisible » à la
+//   place du niveau, ID non lu, et « date illisible » quand sa date ne se lit pas (jamais 1970).
 // À brancher dans un onglet du détail d'appareil : `<EventLogViewer :machine-id="id" />`.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import EventDetail from '~/components/EventDetail.vue'
 import EventLevelPill from '~/components/EventLevelPill.vue'
+import EventReducedPill from '~/components/EventReducedPill.vue'
 import FormError from '~/components/FormError.vue'
 import RmmIcon from '~/components/RmmIcon.vue'
 import { useCapabilities } from '~/composables/useCapabilities'
@@ -272,10 +275,11 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
           :data-record="r.record_id"
           @click="selected = r"
         >
-          <span><EventLevelPill :level="r.level" /></span>
-          <span class="text-[13px] text-(--text-2) font-mono">{{ dateFmt.format(new Date(r.time_created)) }}</span>
+          <span><EventReducedPill v-if="r.reduced" /><EventLevelPill v-else :level="r.level" /></span>
+          <span v-if="r.time_unknown" class="text-[13px] text-(--text-3) italic" data-test="unknown-time">{{ t('events.unknownTime') }}</span>
+          <span v-else class="text-[13px] text-(--text-2) font-mono">{{ dateFmt.format(new Date(r.time_created)) }}</span>
           <span class="text-[13px] truncate">{{ r.provider }}</span>
-          <span class="text-[13px] font-mono">{{ r.event_id }}</span>
+          <span class="text-[13px] font-mono">{{ r.reduced ? '—' : r.event_id }}</span>
           <span class="text-[13px] truncate">{{ firstLine(r.message) }}</span>
         </button>
       </div>

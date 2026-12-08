@@ -126,6 +126,8 @@ pub fn event_page(page: EventPage, page_size: u32) -> Result<EventLogPage, Trans
 
 /// Enregistrement : les champs numériques de Windows (`Task`, `Keywords`) sont rendus en texte,
 /// comme dans le XML d'origine (`Keywords` en hexadécimal `0x…`). Le XML brut est gardé tel quel.
+/// Un événement réduit (#104) garde ses marqueurs : la date d'un événement dont elle est illisible
+/// (l'époque Unix) est signalée par `time_unknown`.
 pub fn event_record(record: EventRecord) -> Result<ProtocolRecord, TranslationError> {
     Ok(ProtocolRecord {
         record_id: record.record_id,
@@ -140,6 +142,8 @@ pub fn event_record(record: EventRecord) -> Result<ProtocolRecord, TranslationEr
         keywords: Some(format!("0x{:x}", record.keywords)),
         message: record.message,
         raw_xml: record.raw_xml,
+        reduced: record.reduced,
+        time_unknown: record.time_unknown,
     })
 }
 
@@ -276,6 +280,8 @@ mod tests {
             keywords: 0x8080_0000_0000_0000,
             message: Some("Le service Journal d'événements a démarré.".into()),
             raw_xml: "<Event/>".into(),
+            reduced: false,
+            time_unknown: false,
         };
         let page = EventPage {
             records: vec![record],
@@ -298,6 +304,28 @@ mod tests {
         assert_eq!(record.time_created.unix_timestamp(), 1_795_687_200);
         assert_eq!(record.time_created.nanosecond(), 123_456_789);
         assert_eq!(record.raw_xml, "<Event/>");
+        assert!(!record.reduced);
+        assert!(!record.time_unknown);
+    }
+
+    #[test]
+    fn un_evenement_reduit_garde_ses_marqueurs_dans_le_protocole() {
+        // Rendu comme sur le poste : XML refusé par l'analyseur, date illisible (#104).
+        let xml = "<Event><System><Provider Name='Test'/><TimeCreated SystemTime='hier'/>\
+                   <EventRecordID>12</EventRecordID></System>";
+        let record = crate::eventlog::decode_event(Ok(xml.to_owned())).expect("réduit");
+        let translated = event_record(record).expect("traduction");
+        assert_eq!(translated.record_id, 12);
+        assert_eq!(translated.provider, "Test");
+        assert!(translated.reduced);
+        assert!(translated.time_unknown);
+        assert_eq!(translated.time_created, OffsetDateTime::UNIX_EPOCH);
+        assert_eq!(translated.raw_xml, xml);
+
+        // Encodé pour le serveur : les deux marqueurs sont là.
+        let json = serde_json::to_value(&translated).expect("json");
+        assert_eq!(json["reduced"], true);
+        assert_eq!(json["time_unknown"], true);
     }
 
     #[test]

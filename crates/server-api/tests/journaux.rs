@@ -359,7 +359,7 @@ async fn l_export_csv_et_json_garde_les_champs_d_origine() {
     assert_eq!(
         lines.next(),
         Some(
-            "record_id,log,provider,event_id,level,time_created,computer,user_sid,task,keywords,message,raw_xml"
+            "record_id,log,provider,event_id,level,time_created,computer,user_sid,task,keywords,message,raw_xml,reduced"
         )
     );
     let row = lines.next().expect("ligne");
@@ -377,6 +377,77 @@ async fn l_export_csv_et_json_garde_les_champs_d_origine() {
             .filter(|(a, _, _)| a == "eventlog.export")
             .count(),
         2
+    );
+}
+
+/// #104 : un événement que l'agent n'a pas su analyser arrive réduit, date illisible. Le serveur
+/// relaie ses marqueurs à la console et à l'export, et un événement complet (ou d'un agent qui ne
+/// connaît pas ces marqueurs) reste marqué complet.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_evenement_reduit_est_relaye_avec_ses_marqueurs() {
+    let app = app().await;
+    let f = fleet(&app, "PC-01").await;
+    let complete = event_record(1, EventLevel::Information, "complet");
+    let reduced = rmm_protocol::eventlog::EventRecord {
+        provider: "Test".into(),
+        event_id: 0,
+        time_created: time::OffsetDateTime::UNIX_EPOCH,
+        message: None,
+        raw_xml: "<Event><System><EventRecordID>2</EventRecordID>".into(),
+        reduced: true,
+        time_unknown: true,
+        ..event_record(2, EventLevel::Information, "")
+    };
+    app.hub.set_event_records(vec![complete, reduced]);
+    // Technicien : lecture et export.
+    let token = app.token(&f.org, &random_user(), "technician");
+    let id = f.machine.id;
+
+    let page = app
+        .get(&format!("/machines/{id}/event-logs?log=system"), &token)
+        .await;
+    page.expect(StatusCode::OK);
+    let page = page.json();
+    let records = page["records"].as_array().expect("records");
+    assert_eq!(records.len(), 2);
+    assert_eq!(records[0]["record_id"], 2);
+    assert_eq!(records[0]["reduced"], true);
+    assert_eq!(records[0]["time_unknown"], true);
+    assert_eq!(records[0]["provider"], "Test");
+    assert_eq!(records[1]["record_id"], 1);
+    assert_eq!(records[1]["reduced"], false);
+    assert_eq!(records[1]["time_unknown"], false);
+
+    let csv = app
+        .get(
+            &format!("/machines/{id}/event-logs/export?format=csv&log=system"),
+            &token,
+        )
+        .await;
+    csv.expect(StatusCode::OK);
+    let text = csv.text();
+    let row = text.split("\r\n").nth(1).expect("ligne");
+    assert!(
+        row.starts_with("2,System,Test,0,information,,PC-01,"),
+        "{row}"
+    );
+    assert!(row.ends_with(",true"), "{row}");
+    assert!(!row.contains("1970"), "{row}");
+
+    let json = app
+        .get(
+            &format!("/machines/{id}/event-logs/export?format=json&log=system"),
+            &token,
+        )
+        .await;
+    json.expect(StatusCode::OK);
+    let exported: Vec<Value> = serde_json::from_slice(&json.body).expect("tableau JSON");
+    assert_eq!(exported[0]["reduced"], true);
+    assert_eq!(exported[0]["time_unknown"], true);
+    assert!(
+        exported[1].get("reduced").is_none(),
+        "complet : pas de marqueur"
     );
 }
 

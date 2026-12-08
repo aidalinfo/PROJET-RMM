@@ -352,6 +352,8 @@ pub fn event_record(record_id: u64, level: EventLevel, message: &str) -> EventRe
         raw_xml: format!(
             "<Event><System><EventRecordID>{record_id}</EventRecordID></System></Event>"
         ),
+        reduced: false,
+        time_unknown: false,
     }
 }
 

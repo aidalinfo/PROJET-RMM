@@ -2267,9 +2267,17 @@ export interface components {
             raw_xml: string;
             /** Format: int64 */
             record_id: number;
+            /**
+             * @description Événement que l'agent n'a pas su analyser, renvoyé en version réduite : seuls `record_id`,
+             *     `provider` et `time_created` (sauf `time_unknown`) sont relevés, le reste vaut sa valeur par
+             *     défaut ; `raw_xml` est complet. Faux pour un agent antérieur à ce marqueur.
+             */
+            reduced: boolean;
             task?: string | null;
             /** Format: date-time */
             time_created: string;
+            /** @description Date de l'événement illisible : `time_created` (l'époque Unix) ne signifie rien. */
+            time_unknown: boolean;
             user_sid?: string | null;
         };
         /**

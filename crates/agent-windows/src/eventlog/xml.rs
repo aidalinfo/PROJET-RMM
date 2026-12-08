@@ -90,6 +90,8 @@ pub fn parse_event_xml(xml: &str) -> Result<EventRecord, EventLogError> {
         keywords,
         message: None,
         raw_xml: xml.to_owned(),
+        reduced: false,
+        time_unknown: false,
     })
 }
 
@@ -129,8 +131,10 @@ pub fn decode_event(rendered: Result<String, EventLogError>) -> Option<EventReco
     }
 }
 
-/// Enregistrement dégradé : identifiant relevé dans le texte brut (obligatoire), fournisseur et date
-/// s'ils se lisent (sinon vide et l'époque Unix), le reste aux valeurs par défaut.
+/// Enregistrement dégradé, marqué [`EventRecord::reduced`] : identifiant relevé dans le texte brut
+/// (obligatoire), fournisseur et date s'ils se lisent, le reste aux valeurs par défaut. Un
+/// fournisseur illisible reste vide ; une date illisible vaut l'époque Unix et est marquée
+/// [`EventRecord::time_unknown`], pour que la console ne l'affiche pas comme une date.
 fn degraded_record(xml: String) -> Option<EventRecord> {
     let record_id = element_text(&xml, "EventRecordID")?.trim().parse().ok()?;
     let provider = attribute_after(&xml, "<Provider", "Name")
@@ -139,7 +143,7 @@ fn degraded_record(xml: String) -> Option<EventRecord> {
         .to_owned();
     let time_created = attribute_after(&xml, "TimeCreated", "SystemTime")
         .and_then(|value| DateTime::parse_from_rfc3339(value).ok())
-        .map_or(DateTime::<Utc>::UNIX_EPOCH, |time| time.with_timezone(&Utc));
+        .map(|time| time.with_timezone(&Utc));
     Some(EventRecord {
         record_id,
         channel: String::new(),
@@ -148,13 +152,15 @@ fn degraded_record(xml: String) -> Option<EventRecord> {
         qualifiers: None,
         level: Level::from_raw(0),
         level_value: 0,
-        time_created,
+        time_created: time_created.unwrap_or(DateTime::<Utc>::UNIX_EPOCH),
         computer: String::new(),
         user_sid: None,
         task: 0,
         keywords: 0,
         message: None,
         raw_xml: xml,
+        reduced: true,
+        time_unknown: time_created.is_none(),
     })
 }
 
@@ -478,6 +484,15 @@ mod tests {
         assert_eq!(record.provider, "Service Control Manager");
         assert_eq!(record.time_created, DateTime::<Utc>::UNIX_EPOCH);
         assert_eq!(record.raw_xml, bad_time);
+        // Marqué réduit, date inconnue : la console n'affiche pas l'époque Unix comme une date.
+        assert!(record.reduced);
+        assert!(record.time_unknown);
+
+        // Attribut de date absent : même chose.
+        let no_time = SYSTEM_7036.replace("SystemTime=", "Ignored=");
+        let record = decode_event(Ok(no_time)).expect("dégradé");
+        assert!(record.reduced);
+        assert!(record.time_unknown);
 
         // XML refusé par l'analyseur (balise non fermée) : identifiant, fournisseur et date relevés.
         let broken = SYSTEM_ERROR.replace("</Event>", "");
@@ -488,12 +503,15 @@ mod tests {
             record.time_created.to_rfc3339(),
             "2026-11-25T23:01:02.500+00:00"
         );
+        // Réduit, mais la date relevée est la vraie.
+        assert!(record.reduced);
+        assert!(!record.time_unknown);
 
-        // Analysable : l'enregistrement complet.
-        assert_eq!(
-            decode_event(Ok(SYSTEM_7036.to_owned())),
-            parse_event_xml(SYSTEM_7036).ok()
-        );
+        // Analysable : l'enregistrement complet, sans marqueur.
+        let complete = decode_event(Ok(SYSTEM_7036.to_owned())).expect("complet");
+        assert_eq!(Some(&complete), parse_event_xml(SYSTEM_7036).ok().as_ref());
+        assert!(!complete.reduced);
+        assert!(!complete.time_unknown);
     }
 
     #[test]

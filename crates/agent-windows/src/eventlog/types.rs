@@ -265,6 +265,14 @@ pub struct EventRecord {
     pub message: Option<String>,
     /// XML brut rendu par le système (champs d'origine, pour l'export).
     pub raw_xml: String,
+    /// Événement que l'analyse a refusé, rendu en version réduite (`decode_event`, #104) : seuls
+    /// l'identifiant, le fournisseur et la date sont relevés dans le XML brut.
+    #[serde(default)]
+    pub reduced: bool,
+    /// Date illisible sur un événement réduit : [`EventRecord::time_created`] vaut alors l'époque
+    /// Unix et ne signifie rien.
+    #[serde(default)]
+    pub time_unknown: bool,
 }
 
 #[cfg(test)]

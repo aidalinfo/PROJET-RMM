@@ -8441,7 +8441,9 @@
           "level",
           "time_created",
           "computer",
-          "raw_xml"
+          "raw_xml",
+          "reduced",
+          "time_unknown"
         ],
         "properties": {
           "computer": {
@@ -8481,6 +8483,10 @@
             "format": "int64",
             "minimum": 0
           },
+          "reduced": {
+            "type": "boolean",
+            "description": "Événement que l'agent n'a pas su analyser, renvoyé en version réduite : seuls `record_id`,\n`provider` et `time_created` (sauf `time_unknown`) sont relevés, le reste vaut sa valeur par\ndéfaut ; `raw_xml` est complet. Faux pour un agent antérieur à ce marqueur."
+          },
           "task": {
             "type": [
               "string",
@@ -8490,6 +8496,10 @@
           "time_created": {
             "type": "string",
             "format": "date-time"
+          },
+          "time_unknown": {
+            "type": "boolean",
+            "description": "Date de l'événement illisible : `time_created` (l'époque Unix) ne signifie rien."
           },
           "user_sid": {
             "type": [

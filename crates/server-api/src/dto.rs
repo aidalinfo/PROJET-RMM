@@ -1340,6 +1340,12 @@ pub struct EventRecordDto {
     pub keywords: Option<String>,
     pub message: Option<String>,
     pub raw_xml: String,
+    /// Événement que l'agent n'a pas su analyser, renvoyé en version réduite : seuls `record_id`,
+    /// `provider` et `time_created` (sauf `time_unknown`) sont relevés, le reste vaut sa valeur par
+    /// défaut ; `raw_xml` est complet. Faux pour un agent antérieur à ce marqueur.
+    pub reduced: bool,
+    /// Date de l'événement illisible : `time_created` (l'époque Unix) ne signifie rien.
+    pub time_unknown: bool,
 }
 
 impl From<EventRecord> for EventRecordDto {
@@ -1357,6 +1363,8 @@ impl From<EventRecord> for EventRecordDto {
             keywords: r.keywords,
             message: r.message,
             raw_xml: r.raw_xml,
+            reduced: r.reduced,
+            time_unknown: r.time_unknown,
         }
     }
 }

@@ -139,6 +139,16 @@ pub struct EventRecord {
     pub message: Option<String>,
     /// XML de l'événement tel que rendu par Windows.
     pub raw_xml: String,
+    /// Événement que l'agent n'a pas su analyser, renvoyé en version réduite (#104) : seuls
+    /// l'identifiant, le fournisseur et la date (si elle se lit) sont relevés dans le XML brut, les
+    /// autres champs valent leur valeur par défaut. Facultatif : absent (faux) chez un agent qui ne
+    /// le connaît pas, dont les événements sont tous complets.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reduced: bool,
+    /// Date illisible : `time_created` vaut alors l'époque Unix et ne signifie rien. Ne se pose que
+    /// sur un événement réduit. Facultatif, comme `reduced`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub time_unknown: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -204,6 +214,50 @@ mod tests {
         );
         assert_eq!(custom.channel(), "Microsoft-Windows-PowerShell/Operational");
         assert_eq!(EventLogName::Application.channel(), "Application");
+    }
+
+    fn record_json() -> serde_json::Value {
+        serde_json::json!({
+            "record_id": 7,
+            "log": "Application",
+            "provider": "Test",
+            "event_id": 0,
+            "level": "information",
+            "time_created": "1970-01-01T00:00:00Z",
+            "computer": "",
+            "raw_xml": "<Event>"
+        })
+    }
+
+    #[test]
+    fn un_evenement_sans_marqueur_d_un_agent_ancien_est_complet() {
+        let record: EventRecord = serde_json::from_value(record_json()).expect("lecture");
+        assert!(!record.reduced);
+        assert!(!record.time_unknown);
+        // Un événement complet s'encode comme avant : pas de marqueur, rien de nouveau à lire pour un
+        // serveur qui ne les connaît pas.
+        let json = serde_json::to_value(&record).expect("json");
+        assert_eq!(json, record_json());
+    }
+
+    #[test]
+    fn les_marqueurs_d_un_evenement_reduit_font_l_aller_retour() {
+        let mut json = record_json();
+        json["reduced"] = true.into();
+        json["time_unknown"] = true.into();
+        let record: EventRecord = serde_json::from_value(json.clone()).expect("lecture");
+        assert!(record.reduced);
+        assert!(record.time_unknown);
+        assert_eq!(serde_json::to_value(&record).expect("json"), json);
+
+        // Date relevée dans le XML brut : seul `reduced` est encodé.
+        let record = EventRecord {
+            time_unknown: false,
+            ..record
+        };
+        let json = serde_json::to_value(&record).expect("json");
+        assert_eq!(json["reduced"], true);
+        assert!(json.get("time_unknown").is_none());
     }
 
     #[test]

@@ -727,6 +727,11 @@
       "message": "Message"
     },
     "empty": "No event matches these filters.",
+    "unknownTime": "unreadable date",
+    "reduced": {
+      "badge": "Unreadable",
+      "hint": "The agent could not parse this event: only the record number, the source and the date, when readable, were extracted. The raw XML is complete."
+    },
     "pagination": {
       "page": "Page {page} · up to {size} events",
       "newer": "Newer",
@@ -739,6 +744,7 @@
     "detail": {
       "title": "Event details",
       "heading": "Event {id} · {provider}",
+      "headingReduced": "Unreadable event · record {recordId}",
       "message": "Message",
       "noMessage": "No message rendered by the source.",
       "xml": "Raw XML",

@@ -170,6 +170,74 @@ describe('EventLogViewer', () => {
     expect(clicked).toEqual(['pc-compta-01-system.csv'])
   })
 
+  // #104 : un événement que l'agent n'a pas su analyser arrive réduit, date illisible (l'époque Unix,
+  // sans signification). La console le signale et n'affiche jamais 1970.
+  const reduced = (record_id: number, time_unknown: boolean) => ({
+    ...record(record_id, 'information', ''),
+    provider: 'Test',
+    event_id: 0,
+    time_created: time_unknown ? '1970-01-01T00:00:00Z' : '2026-11-27T08:15:00Z',
+    message: undefined,
+    raw_xml: `<Event><System><EventRecordID>${record_id}</EventRecordID>`,
+    reduced: true,
+    time_unknown,
+  })
+  const mixed = () =>
+    route('GET', LOGS, () => json({ records: [reduced(1002, true), reduced(1001, false), record(1000, 'error', 'Le service Y s’est arrêté.')], next_cursor: null, page_size: 50 }))
+
+  it('signale un événement réduit et affiche « date illisible » au lieu de 1970', async () => {
+    const w = mountWith(EventLogViewer, fakeApi([me(['read_event_logs']), mixed()]), { machineId: M })
+    await settle()
+    const unknown = w.get('[data-record="1002"]')
+    expect(unknown.get('[data-test=unknown-time]').text()).toBe('date illisible')
+    expect(unknown.get('[data-test=event-reduced]').text()).toBe('Illisible')
+    expect(unknown.get('[data-test=event-reduced]').attributes('title')).toContain('n’a pas pu analyser')
+    // Niveau et ID non lus : ni pastille « Information » ni ID 0 inventés.
+    expect(unknown.find('[data-level]').exists()).toBe(false)
+    expect(unknown.text()).toContain('—')
+    expect(unknown.text()).not.toContain('1970')
+
+    // Réduit, date relevée : la date est affichée, le marqueur reste.
+    const dated = w.get('[data-record="1001"]')
+    expect(dated.find('[data-test=unknown-time]').exists()).toBe(false)
+    expect(dated.text()).toContain('2026')
+    expect(dated.find('[data-test=event-reduced]').exists()).toBe(true)
+
+    // Complet : niveau et date, aucun marqueur.
+    const complete = w.get('[data-record="1000"]')
+    expect(complete.find('[data-test=event-reduced]').exists()).toBe(false)
+    expect(complete.find('[data-test=unknown-time]').exists()).toBe(false)
+    expect(complete.get('[data-level]').attributes('data-level')).toBe('error')
+    expect(complete.text()).toContain('7036')
+
+    await unknown.trigger('click')
+    const detail = w.get('[data-test=event-detail]')
+    expect(detail.get('h2').text()).toBe('Événement illisible · n° 1002')
+    expect(detail.get('[data-test=detail-unknown-time]').text()).toBe('date illisible')
+    expect(detail.get('[data-test=event-reduced-note]').text()).toContain('Le XML brut est complet')
+    expect(detail.get('[data-test=event-xml]').text()).toContain('<EventRecordID>1002</EventRecordID>')
+    expect(detail.text()).not.toContain('1970')
+  })
+
+  it('en anglais : « unreadable date » et marqueur « Unreadable »', async () => {
+    const w = mountWith(EventLogViewer, fakeApi([me(['read_event_logs']), mixed()]), { machineId: M }, 'en')
+    await settle()
+    const unknown = w.get('[data-record="1002"]')
+    expect(unknown.get('[data-test=unknown-time]').text()).toBe('unreadable date')
+    expect(unknown.get('[data-test=event-reduced]').text()).toBe('Unreadable')
+    await unknown.trigger('click')
+    expect(w.get('[data-test=event-detail] h2').text()).toBe('Unreadable event · record 1002')
+  })
+
+  it('un événement sans marqueur (serveur ou agent antérieur) reste affiché comme complet', async () => {
+    const w = mountWith(EventLogViewer, fakeApi([me(['read_event_logs']), pages()]), { machineId: M })
+    await settle()
+    const row = w.get('[data-record="1000"]')
+    expect(row.find('[data-test=event-reduced]').exists()).toBe(false)
+    expect(row.find('[data-test=unknown-time]').exists()).toBe(false)
+    expect(row.get('[data-level]').attributes('data-level')).toBe('information')
+  })
+
   it('ouvre le détail d’un événement : message et XML brut', async () => {
     const w = mountWith(EventLogViewer, fakeApi([me(['read_event_logs']), pages()]), { machineId: M })
     await settle()

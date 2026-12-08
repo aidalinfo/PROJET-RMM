@@ -727,6 +727,11 @@
       "message": "Message"
     },
     "empty": "Aucun événement ne correspond à ces filtres.",
+    "unknownTime": "date illisible",
+    "reduced": {
+      "badge": "Illisible",
+      "hint": "L’agent n’a pas pu analyser cet événement : seuls le numéro d’enregistrement, la source et la date, quand elle se lit, ont été relevés. Le XML brut est complet."
+    },
     "pagination": {
       "page": "Page {page} · {size} événements au plus",
       "newer": "Plus récents",
@@ -739,6 +744,7 @@
     "detail": {
       "title": "Détail de l'événement",
       "heading": "Événement {id} · {provider}",
+      "headingReduced": "Événement illisible · n° {recordId}",
       "message": "Message",
       "noMessage": "Aucun message rendu par la source.",
       "xml": "XML brut",

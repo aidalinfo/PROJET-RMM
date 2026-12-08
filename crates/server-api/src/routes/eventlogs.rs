@@ -494,8 +494,9 @@ fn safe_file_part(text: &str) -> String {
     }
 }
 
-/// Colonnes de l'export CSV : tous les champs d'origine d'un événement.
-pub(crate) const CSV_COLUMNS: [&str; 12] = [
+/// Colonnes de l'export CSV : tous les champs d'origine d'un événement, puis le marqueur d'un
+/// événement réduit (#104), ajouté en dernier pour garder l'ordre des colonnes d'origine.
+pub(crate) const CSV_COLUMNS: [&str; 13] = [
     "record_id",
     "log",
     "provider",
@@ -508,6 +509,7 @@ pub(crate) const CSV_COLUMNS: [&str; 12] = [
     "keywords",
     "message",
     "raw_xml",
+    "reduced",
 ];
 
 /// Champ CSV (RFC 4180) : entre guillemets s'il contient un séparateur, un guillemet ou un saut de
@@ -528,8 +530,13 @@ fn csv_field(value: &str) -> String {
 }
 
 /// Date de création au format RFC 3339. Une date hors de ce format (année au-delà de 9999,
-/// décalage en secondes) est journalisée et écrite en secondes Unix plutôt qu'en cellule vide.
+/// décalage en secondes) est journalisée et écrite en secondes Unix plutôt qu'en cellule vide. Une
+/// date illisible sur le poste (`time_unknown`, événement réduit) donne une cellule vide : la valeur
+/// transmise (l'époque Unix) ne signifie rien.
 fn csv_time(record: &EventRecord) -> String {
+    if record.time_unknown {
+        return String::new();
+    }
     match record.time_created.format(&Rfc3339) {
         Ok(text) => text,
         Err(error) => {
@@ -564,6 +571,7 @@ pub(crate) fn to_csv(records: &[EventRecord]) -> String {
             r.keywords.clone().unwrap_or_default(),
             r.message.clone().unwrap_or_default(),
             r.raw_xml.clone(),
+            r.reduced.to_string(),
         ];
         let line: Vec<String> = fields.iter().map(|f| csv_field(f)).collect();
         out.push_str(&line.join(","));
@@ -593,6 +601,8 @@ mod tests {
             keywords: Some("0x8080000000000000".into()),
             message: Some("Le service \"X\" est entré dans l'état : arrêté,\nfin".into()),
             raw_xml: "<Event><System/></Event>".into(),
+            reduced: false,
+            time_unknown: false,
         }
     }
 
@@ -606,7 +616,39 @@ mod tests {
             "42,System,Service Control Manager,7036,error,2026-11-26T10:00:00Z,PC-01,,,"
         ));
         assert!(row.contains("\"Le service \"\"X\"\" est entré dans l'état : arrêté,\nfin\""));
-        assert!(row.ends_with(",<Event><System/></Event>"));
+        assert!(row.ends_with(",<Event><System/></Event>,false"));
+    }
+
+    #[test]
+    fn un_evenement_reduit_s_exporte_sans_fausse_date_et_marque() {
+        // Date illisible sur le poste (#104) : cellule vide, pas 1970-01-01.
+        let unknown = EventRecord {
+            event_id: 0,
+            level: EventLevel::Information,
+            time_created: time::OffsetDateTime::UNIX_EPOCH,
+            message: None,
+            raw_xml: "<Event><System><EventRecordID>42</EventRecordID>".into(),
+            reduced: true,
+            time_unknown: true,
+            ..record()
+        };
+        assert_eq!(csv_time(&unknown), "");
+        let csv = to_csv(&[unknown]);
+        let row = csv.split("\r\n").nth(1).expect("ligne");
+        assert!(
+            row.starts_with("42,System,Service Control Manager,0,information,,PC-01,"),
+            "{row}"
+        );
+        assert!(row.ends_with(",true"), "{row}");
+        assert!(!row.contains("1970"), "{row}");
+
+        // Réduit, date relevée : la date est exportée.
+        let dated = EventRecord {
+            reduced: true,
+            ..record()
+        };
+        assert_eq!(csv_time(&dated), "2026-11-26T10:00:00Z");
+        assert!(to_csv(&[dated]).trim_end().ends_with(",true"));
     }
 
     #[test]

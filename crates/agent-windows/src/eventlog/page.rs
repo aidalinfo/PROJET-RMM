@@ -110,6 +110,8 @@ mod tests {
             keywords: 0,
             message: None,
             raw_xml: String::new(),
+            reduced: false,
+            time_unknown: false,
         }
     }
 
