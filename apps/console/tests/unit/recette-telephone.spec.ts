@@ -15,6 +15,7 @@ import ExecutionLauncher from '../../app/components/ExecutionLauncher.vue'
 import FileBrowser from '../../app/components/FileBrowser.vue'
 import ExecutionStatusPill from '../../app/components/ExecutionStatusPill.vue'
 import RmmMoreMenu from '../../app/components/RmmMoreMenu.vue'
+import { summaryParts } from '../../app/utils/execution-state'
 import { resultSummary } from '../../app/utils/execution-result'
 import { exitCodeIsError, resultIsError } from '../../app/utils/exit-code'
 import { fadeEdges, vScrollFade } from '../../app/utils/scroll-fade'
@@ -195,6 +196,17 @@ describe('explorateur de fichiers au téléphone (#125, arbitrage 8)', () => {
     expect(notice.text()).toContain('Impossible de copier le chemin')
   })
 
+  it('au bureau : Rechercher, Envoyer des fichiers, Nouveau dossier visibles ; le même « ⋯ » qu’au téléphone (#125)', async () => {
+    const w = mountWith(FileBrowser, filesApi(), { machine: windowsMachine, apiBase: '', getToken: async () => 'x' })
+    await settle()
+    await load(w, 'C:\\Users\\Public')
+    const bar = w.get('[data-test=files-actions]')
+    expect(bar.findAll('button[data-test^="files-"]').map((b) => b.text()).slice(0, 3)).toEqual(['Rechercher', 'Envoyer des fichiers', 'Nouveau dossier'])
+    expect(w.find('[data-test=files-up]').exists()).toBe(true)
+    const items = bar.get('[data-test=files-desktop-more-menu]').findAll('[data-menu-item]').map((i) => i.attributes('data-menu-item'))
+    expect(items).toEqual(['Actualiser', 'Copier le chemin'])
+  })
+
   it('au bureau aussi, la recherche est dans la barre d’outils, avec son libellé', async () => {
     const w = mountWith(FileBrowser, filesApi(), { machine: windowsMachine, apiBase: '', getToken: async () => 'x' })
     await settle()
@@ -231,7 +243,7 @@ describe('journaux d’événements au téléphone (#125, arbitrages 5 et 6)', (
     expect(select.findAll('option')[0]!.text()).toBe('Tous les niveaux')
     const toggle = w.get('[data-test=filters-toggle]')
     expect(toggle.element.closest('.max-sm\\:hidden, .sm\\:hidden')).toBeNull()
-    expect(toggle.element.parentElement).toBe(select.element.parentElement)
+    expect(toggle.element.closest('[data-test=filters]')!.parentElement).toBe(select.element.parentElement)
     // Les autres filtres sont dans « Filtres », fermé par défaut à toutes les largeurs.
     const panel = w.get('[data-test=filters-panel]')
     expect(panel.classes()).toContain('hidden')
@@ -327,6 +339,13 @@ describe('menu « ⋯ » commun (#125, arbitrage 5)', () => {
 })
 
 describe('bilan d’une exécution dans la liste (#125, arbitrages 1 et 2)', () => {
+  it('même ordre que le résumé du détail : réussis, échecs, en cours, en attente, non exécutés, annulés', () => {
+    const all = { total: 12, succeeded: 2, failed: 2, active: 4, offline: 2, queued: 2, cancelled: 2 }
+    expect(resultSummary(all).segments.map((s) => s.kind)).toEqual(['succeeded', 'failed', 'running', 'waitingOffline', 'notRunOffline', 'cancelled'])
+    const detail = summaryParts({ total: 12, active: 4, queued: 2, done: 8, succeeded: 2, failed: 2, offline: 2, cancelled: 2 }).map((p) => p.kind)
+    expect(detail).toEqual(['succeeded', 'failed', 'running', 'waiting', 'notRun', 'cancelled'])
+  })
+
   it('annulée : hors des échecs, en gris ; tout annulé, le bilan dit « Annulée »', () => {
     expect(resultSummary({ total: 3, succeeded: 1, failed: 1, active: 0, offline: 0, queued: 0, cancelled: 1 }).segments.map((s) => [s.kind, s.count, s.tone])).toEqual([
       ['succeeded', 1, 'neutral'],
@@ -340,13 +359,13 @@ describe('bilan d’une exécution dans la liste (#125, arbitrages 1 et 2)', () 
 
   const kinds = (c: Parameters<typeof resultSummary>[0]) => resultSummary(c).segments.map((s) => [s.kind, s.count, s.tone])
 
-  it('pas terminée : pastille « En cours », « 2/4 réussis · 1 en cours · 1 échec » ; un compte à zéro ne s’affiche pas', () => {
+  it('pas terminée : pastille « En cours », « 2/4 réussis · 1 échec · 1 en cours » ; un compte à zéro ne s’affiche pas', () => {
     const summary = resultSummary({ total: 4, succeeded: 2, failed: 1, active: 1, offline: 0, queued: 0, cancelled: 0 })
     expect(summary.running).toBe(true)
     expect(kinds({ total: 4, succeeded: 2, failed: 1, active: 1, offline: 0, queued: 0, cancelled: 0 })).toEqual([
       ['succeeded', 2, 'neutral'],
-      ['running', 1, 'neutral'],
       ['failed', 1, 'err'],
+      ['running', 1, 'neutral'],
     ])
     expect(kinds({ total: 3, succeeded: 3, failed: 0, active: 0, offline: 0, queued: 0, cancelled: 0 })).toEqual([['succeeded', 3, 'neutral']])
     expect(resultSummary({ total: 3, succeeded: 3, failed: 0, active: 0, offline: 0, queued: 0, cancelled: 0 }).running).toBe(false)

@@ -163,22 +163,23 @@ describe('Événements › Sessions terminal', () => {
     expect(w.get('[data-test="audit-tab-journal"]').attributes('href')).toBe('/audit')
   })
 
-  it('au téléphone : l’utilisateur reste visible, appareil et dates dans « Filtres », en étiquettes retirables (#125)', async () => {
+  it('à toutes les largeurs : la recherche reste visible, utilisateur et dates dans « Filtres », en étiquettes retirables (#125)', async () => {
     h.client = createFakeClient({ 'GET /terminal-recordings': () => ok({ items: [], next_offset: null }) }).client
-    const w = await mount(RecordingsPage, { route: `/terminal-recordings?machine_id=${MACHINE}&since=2026-11-01` })
+    const w = await mount(RecordingsPage, { route: `/terminal-recordings?machine_id=${MACHINE}&since=2026-11-01&user_id=${BRUNO}` })
     await waitFor(() => w.findAll('[data-chip]').length === 2)
     expect(w.get('[data-test="filter-chips"]').classes()).not.toContain('sm:hidden')
-    expect(w.get('[data-test="filter-user"]').element.closest('label')!.classList.contains('max-sm:hidden')).toBe(false)
-    for (const test of ['filter-machine', 'filter-since', 'filter-until']) {
-      expect(w.get(`[data-test="${test}"]`).element.closest('label')!.classList.contains('max-sm:hidden'), test).toBe(true)
-    }
+    const panel = w.get('[data-test="filters-panel"]')
+    expect(panel.find('[data-test="filter-machine"]').exists()).toBe(false)
+    for (const test of ['filter-user', 'filter-since', 'filter-until']) expect(panel.find(`[data-test="${test}"]`).exists(), test).toBe(true)
     const toggle = w.get('[data-test="filters-toggle"]')
     expect(toggle.text()).toBe('Filtres (2)')
+    expect(panel.classes()).toContain('hidden')
     await toggle.trigger('click')
-    expect(w.get('[data-test="filter-since"]').element.closest('label')!.classList.contains('max-sm:hidden')).toBe(false)
+    expect(panel.classes()).not.toContain('hidden')
+    expect(w.findAll('[data-chip]').map((c) => c.attributes('data-chip'))).toEqual(['user', 'since'])
     await w.get('[data-chip="since"]').trigger('click')
     await waitFor(() => w.findAll('[data-chip]').length === 1)
-    expect(w.get('[data-chip]').attributes('data-chip')).toBe('machine')
+    expect(w.get('[data-chip]').attributes('data-chip')).toBe('user')
   })
 
   it('sans view_audit : écran refusé, rien demandé', async () => {

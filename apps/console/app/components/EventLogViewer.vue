@@ -17,6 +17,7 @@ import EventDetail from '~/components/EventDetail.vue'
 import EventLevelPill from '~/components/EventLevelPill.vue'
 import EventReducedPill from '~/components/EventReducedPill.vue'
 import FilterChips from '~/components/FilterChips.vue'
+import FilterPanel from '~/components/FilterPanel.vue'
 import FormError from '~/components/FormError.vue'
 import RmmIcon from '~/components/RmmIcon.vue'
 import RmmMoreMenu from '~/components/RmmMoreMenu.vue'
@@ -250,9 +251,46 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
           <option v-for="level in EVENT_LEVELS" :key="level" :value="level">{{ t(`events.levels.${level}`) }}</option>
           <option v-if="levelChoice === 'multi'" value="multi" disabled>{{ t('events.filters.levelsCount', { n: applied.levels.length }) }}</option>
         </select>
-        <button type="button" class="rmm-btn shrink-0" :aria-expanded="filtersOpen" aria-controls="event-filters" data-test="filters-toggle" @click="filtersOpen = !filtersOpen">
-          <RmmIcon name="tune" :size="18" />{{ activeFilterCount ? t('common.filtersCount', { n: activeFilterCount }) : t('common.filters') }}
-        </button>
+        <FilterPanel v-model:open="filtersOpen" :count="activeFilterCount">
+          <div class="flex items-center gap-2 flex-wrap" data-test="level-pills">
+            <span class="rmm-label mr-1">{{ t('events.filters.level') }}</span>
+            <button
+              v-for="level in EVENT_LEVELS"
+              :key="level"
+              type="button"
+              class="inline-flex items-center gap-2 h-[30px] px-3 rounded-full border font-medium text-ui cursor-pointer whitespace-nowrap"
+              :class="draft.levels.includes(level) ? 'border-(--accent) bg-(--accent-soft) text-(--accent-strong)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
+              :aria-pressed="draft.levels.includes(level)"
+              :data-level-filter="level"
+              @click="toggleLevel(level)"
+            >
+              {{ t(`events.levels.${level}`) }}
+            </button>
+          </div>
+          <form class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3 items-end" @submit.prevent="apply()">
+            <label class="flex flex-col gap-1.5">
+              <span class="rmm-label">{{ t('events.filters.providers') }}</span>
+              <input v-model="draft.providers" class="rmm-input" :placeholder="t('events.filters.providersPlaceholder')" data-test="providers">
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span class="rmm-label">{{ t('events.filters.eventIds') }}</span>
+              <input v-model="draft.eventIds" class="rmm-input font-mono" inputmode="numeric" :placeholder="t('events.filters.eventIdsPlaceholder')" data-test="event-ids">
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span class="rmm-label">{{ t('events.filters.since') }}</span>
+              <input v-model="draft.since" type="datetime-local" class="rmm-input" data-test="since">
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span class="rmm-label">{{ t('events.filters.until') }}</span>
+              <input v-model="draft.until" type="datetime-local" class="rmm-input" data-test="until">
+            </label>
+            <div class="flex gap-2">
+              <button type="submit" class="rmm-btn rmm-btn--primary flex-1" data-test="apply">{{ t('events.filters.apply') }}</button>
+              <button type="button" class="rmm-btn" :title="t('events.filters.reset')" @click="resetFilters"><RmmIcon name="filter-alt-off" :size="18" /></button>
+            </div>
+          </form>
+          <FormError :message="filterError" />
+        </FilterPanel>
         <RmmMoreMenu trigger-class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) text-(--text-2) cursor-pointer hover:bg-(--surface-2) sm:hidden!" :items="moreItems" />
       </div>
       <span class="flex-1 max-sm:hidden" />
@@ -269,46 +307,6 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
     </div>
     <FilterChips :chips="filterChips" @remove="removeFilter" />
 
-    <div id="event-filters" class="rmm-card p-4 flex flex-col gap-3" :class="filtersOpen ? '' : 'hidden'" data-test="filters-panel">
-      <div class="flex items-center gap-2 flex-wrap" data-test="level-pills">
-        <span class="rmm-label mr-1">{{ t('events.filters.level') }}</span>
-        <button
-          v-for="level in EVENT_LEVELS"
-          :key="level"
-          type="button"
-          class="inline-flex items-center gap-2 h-[30px] px-3 rounded-full border font-medium text-ui cursor-pointer whitespace-nowrap"
-          :class="draft.levels.includes(level) ? 'border-(--accent) bg-(--accent-soft) text-(--accent-strong)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
-          :aria-pressed="draft.levels.includes(level)"
-          :data-level-filter="level"
-          @click="toggleLevel(level)"
-        >
-          {{ t(`events.levels.${level}`) }}
-        </button>
-      </div>
-      <form class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3 items-end" @submit.prevent="apply()">
-        <label class="flex flex-col gap-1.5">
-          <span class="rmm-label">{{ t('events.filters.providers') }}</span>
-          <input v-model="draft.providers" class="rmm-input" :placeholder="t('events.filters.providersPlaceholder')" data-test="providers">
-        </label>
-        <label class="flex flex-col gap-1.5">
-          <span class="rmm-label">{{ t('events.filters.eventIds') }}</span>
-          <input v-model="draft.eventIds" class="rmm-input font-mono" inputmode="numeric" :placeholder="t('events.filters.eventIdsPlaceholder')" data-test="event-ids">
-        </label>
-        <label class="flex flex-col gap-1.5">
-          <span class="rmm-label">{{ t('events.filters.since') }}</span>
-          <input v-model="draft.since" type="datetime-local" class="rmm-input" data-test="since">
-        </label>
-        <label class="flex flex-col gap-1.5">
-          <span class="rmm-label">{{ t('events.filters.until') }}</span>
-          <input v-model="draft.until" type="datetime-local" class="rmm-input" data-test="until">
-        </label>
-        <div class="flex gap-2">
-          <button type="submit" class="rmm-btn rmm-btn--primary flex-1" data-test="apply">{{ t('events.filters.apply') }}</button>
-          <button type="button" class="rmm-btn" :title="t('events.filters.reset')" @click="resetFilters"><RmmIcon name="filter-alt-off" :size="18" /></button>
-        </div>
-      </form>
-      <FormError :message="filterError" />
-    </div>
 
     <FormError :message="exportError" />
     <div class="rmm-card overflow-x-auto">

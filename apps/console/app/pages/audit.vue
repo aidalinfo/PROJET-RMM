@@ -36,14 +36,14 @@ function update(patch: Partial<AuditFilters>) {
   void router.replace({ path: route.path, query: toAuditRouteQuery(next) })
 }
 
-// Panneau des filtres au téléphone (#125, point 4) ; le bouton compte ceux qui sont posés, hors résultat.
+// « Filtres » (#125) : le bouton compte les filtres posés, hors résultat (filtre visible).
 const filtersOpen = ref(false)
 const extraFilterCount = computed(() => {
   const f = filters.value
   return [f.family, f.via, f.targetKind, f.targetId, f.actor, f.since, f.until].filter(Boolean).length
 })
 
-// Filtres posés, en étiquettes retirables au téléphone (#125, arbitrage 6).
+// Filtres posés, en étiquettes retirables sous la barre (#125, arbitrage 6).
 const filterChips = computed<FilterChip[]>(() => {
   const f = filters.value
   const chips: FilterChip[] = []
@@ -216,72 +216,68 @@ function hasDetails(e: Entry): boolean {
 
     <AuditTabs active="journal" />
 
-    <!-- Au téléphone (#125, point 4), seul le choix du résultat (l'état) reste visible au-dessus du journal ;
-         familles, Agents IA, cible, acteur et dates passent dans le panneau du bouton « Filtres ». -->
-    <div id="audit-filters" class="flex items-center gap-2 flex-wrap" :class="filtersOpen ? '' : 'max-sm:hidden'" data-test="filters-panel">
-      <div class="contents" role="radiogroup" :aria-label="$t('audit.filters.family')">
+    <!-- Un seul modèle à toutes les largeurs (#125, arbitrages de la designeuse) : le résultat est le filtre
+         visible ; familles, Agents IA, cible, acteur et dates sont dans « Filtres » (panneau ancré au bureau,
+         feuille du bas au téléphone). -->
+    <div class="flex items-center gap-3 flex-wrap">
+      <select class="rmm-input w-auto! cursor-pointer" :value="filters.outcome" :aria-label="$t('audit.filters.outcome')" data-test="filter-outcome" @change="update({ outcome: ($event.target as HTMLSelectElement).value as AuditFilters['outcome'] })">
+        <option value="">{{ $t('audit.filters.anyOutcome') }}</option>
+        <option v-for="o in AUDIT_OUTCOMES" :key="o" :value="o">{{ $t(`audit.outcome.${o}`) }}</option>
+      </select>
+      <FilterPanel v-model:open="filtersOpen" :count="extraFilterCount">
+        <span class="rmm-label">{{ $t('audit.filters.family') }}</span>
+        <div class="flex gap-2 flex-wrap" role="radiogroup" :aria-label="$t('audit.filters.family')">
+          <button
+            v-for="f in familyOptions"
+            :key="f"
+            type="button"
+            role="radio"
+            :aria-checked="filters.family === f"
+            class="inline-flex items-center h-[34px] px-3.5 rounded-full border font-medium cursor-pointer whitespace-nowrap"
+            :class="filters.family === f ? 'border-(--text) bg-(--text) text-(--bg)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
+            :data-test="`family-${f || 'all'}`"
+            @click="update({ family: f })"
+          >
+            {{ $t(`audit.families.${f || 'all'}`) }}
+          </button>
+        </div>
         <button
-          v-for="f in familyOptions"
-          :key="f"
           type="button"
-          role="radio"
-          :aria-checked="filters.family === f"
-          class="inline-flex items-center h-[34px] px-3.5 rounded-full border font-medium cursor-pointer whitespace-nowrap"
-          :class="filters.family === f ? 'border-(--text) bg-(--text) text-(--bg)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
-          :data-test="`family-${f || 'all'}`"
-          @click="update({ family: f })"
+          :aria-pressed="filters.via === 'mcp'"
+          :title="$t('audit.filters.via')"
+          class="self-start inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-full border font-medium cursor-pointer whitespace-nowrap"
+          :class="filters.via === 'mcp' ? 'border-(--accent) bg-(--accent-soft) text-(--accent-strong)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
+          data-test="via-mcp"
+          @click="update({ via: filters.via === 'mcp' ? '' : 'mcp' })"
         >
-          {{ $t(`audit.families.${f || 'all'}`) }}
+          <RmmIcon name="hub" :size="16" />{{ $t('audit.via.mcp') }}
         </button>
-      </div>
-      <span class="w-px h-6 bg-(--border) mx-1" aria-hidden="true" />
-      <button
-        type="button"
-        :aria-pressed="filters.via === 'mcp'"
-        :title="$t('audit.filters.via')"
-        class="inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-full border font-medium cursor-pointer whitespace-nowrap"
-        :class="filters.via === 'mcp' ? 'border-(--accent) bg-(--accent-soft) text-(--accent-strong)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
-        data-test="via-mcp"
-        @click="update({ via: filters.via === 'mcp' ? '' : 'mcp' })"
-      >
-        <RmmIcon name="hub" :size="16" />{{ $t('audit.via.mcp') }}
-      </button>
-    </div>
-
-    <div class="flex items-end gap-3 flex-wrap">
-      <label class="flex flex-col gap-1.5">
-        <span class="rmm-label">{{ $t('audit.filters.outcome') }}</span>
-        <select class="rmm-input w-auto! cursor-pointer" :value="filters.outcome" data-test="filter-outcome" @change="update({ outcome: ($event.target as HTMLSelectElement).value as AuditFilters['outcome'] })">
-          <option value="">{{ $t('audit.filters.anyOutcome') }}</option>
-          <option v-for="o in AUDIT_OUTCOMES" :key="o" :value="o">{{ $t(`audit.outcome.${o}`) }}</option>
-        </select>
-      </label>
-      <button type="button" class="sm:hidden! rmm-btn" :aria-expanded="filtersOpen" aria-controls="audit-filters" data-test="filters-toggle" @click="filtersOpen = !filtersOpen">
-        <RmmIcon name="tune" :size="18" />{{ extraFilterCount ? $t('common.filtersCount', { n: extraFilterCount }) : $t('common.filters') }}
-      </button>
-      <label :class="filtersOpen ? '' : 'max-sm:hidden'" class="flex flex-col gap-1.5">
-        <span class="rmm-label">{{ $t('audit.filters.targetKind') }}</span>
-        <select class="rmm-input w-auto! cursor-pointer" :value="filters.targetKind" data-test="filter-target-kind" @change="update({ targetKind: ($event.target as HTMLSelectElement).value })">
-          <option value="">{{ $t('audit.filters.anyTarget') }}</option>
-          <option v-for="k in AUDIT_TARGET_KINDS" :key="k" :value="k">{{ $t(`audit.targetKind.${k}`) }}</option>
-        </select>
-      </label>
-      <label :class="filtersOpen ? '' : 'max-sm:hidden'" class="flex flex-col gap-1.5 w-[220px]">
-        <span class="rmm-label">{{ $t('audit.filters.targetId') }}</span>
-        <input v-model="targetId" class="rmm-input font-mono text-ui" :placeholder="$t('audit.filters.idPlaceholder')" data-test="filter-target-id">
-      </label>
-      <label :class="filtersOpen ? '' : 'max-sm:hidden'" class="flex flex-col gap-1.5 w-[220px]">
-        <span class="rmm-label">{{ $t('audit.filters.actor') }}</span>
-        <input v-model="actor" class="rmm-input font-mono text-ui" :placeholder="$t('audit.filters.idPlaceholder')" data-test="filter-actor">
-      </label>
-      <label :class="filtersOpen ? '' : 'max-sm:hidden'" class="flex flex-col gap-1.5">
-        <span class="rmm-label">{{ $t('audit.filters.since') }}</span>
-        <input type="date" class="rmm-input w-auto!" :value="filters.since" data-test="filter-since" @change="update({ since: ($event.target as HTMLInputElement).value })">
-      </label>
-      <label :class="filtersOpen ? '' : 'max-sm:hidden'" class="flex flex-col gap-1.5">
-        <span class="rmm-label">{{ $t('audit.filters.until') }}</span>
-        <input type="date" class="rmm-input w-auto!" :value="filters.until" data-test="filter-until" @change="update({ until: ($event.target as HTMLInputElement).value })">
-      </label>
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
+          <label class="flex flex-col gap-1.5">
+            <span class="rmm-label">{{ $t('audit.filters.targetKind') }}</span>
+            <select class="rmm-input cursor-pointer" :value="filters.targetKind" data-test="filter-target-kind" @change="update({ targetKind: ($event.target as HTMLSelectElement).value })">
+              <option value="">{{ $t('audit.filters.anyTarget') }}</option>
+              <option v-for="k in AUDIT_TARGET_KINDS" :key="k" :value="k">{{ $t(`audit.targetKind.${k}`) }}</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="rmm-label">{{ $t('audit.filters.targetId') }}</span>
+            <input v-model="targetId" class="rmm-input font-mono text-ui" :placeholder="$t('audit.filters.idPlaceholder')" data-test="filter-target-id">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="rmm-label">{{ $t('audit.filters.actor') }}</span>
+            <input v-model="actor" class="rmm-input font-mono text-ui" :placeholder="$t('audit.filters.idPlaceholder')" data-test="filter-actor">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="rmm-label">{{ $t('audit.filters.since') }}</span>
+            <input type="date" class="rmm-input" :value="filters.since" data-test="filter-since" @change="update({ since: ($event.target as HTMLInputElement).value })">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="rmm-label">{{ $t('audit.filters.until') }}</span>
+            <input type="date" class="rmm-input" :value="filters.until" data-test="filter-until" @change="update({ until: ($event.target as HTMLInputElement).value })">
+          </label>
+        </div>
+      </FilterPanel>
     </div>
 
     <FilterChips :chips="filterChips" @remove="removeFilter" />

@@ -71,16 +71,21 @@ const apiQuery = computed(() => {
   return q
 })
 
-// Au téléphone (#125, arbitrage 6) : seul l'utilisateur reste visible ; appareil et dates passent dans
-// « Filtres », qui compte ceux qui sont posés, et chacun s'affiche en étiquette retirable.
+// Un seul modèle à toutes les largeurs (#125, arbitrages de la designeuse) : la recherche (l'appareil)
+// reste visible ; utilisateur et dates sont dans « Filtres », qui compte ceux qui sont posés, et chacun
+// s'affiche en étiquette retirable sous la barre.
 const filtersOpen = ref(false)
-const SECONDARY = ['machine', 'since', 'until'] as const
+const SECONDARY = ['user', 'since', 'until'] as const
 const extraFilterCount = computed(() => SECONDARY.filter((k) => filters.value[k]).length)
+function chipValue(k: (typeof SECONDARY)[number]): string {
+  const value = filters.value[k]
+  if (k === 'user') return members.value.find((m) => m.userId === value)?.label ?? value
+  return value
+}
 const filterChips = computed<FilterChip[]>(() =>
-  SECONDARY.filter((k) => filters.value[k]).map((k) => ({ key: k, label: t('common.filterChip', { label: t(`terminalRecordings.filters.${k}`), value: filters.value[k] }) })),
+  SECONDARY.filter((k) => filters.value[k]).map((k) => ({ key: k, label: t('common.filterChip', { label: t(`terminalRecordings.filters.${k}`), value: chipValue(k) }) })),
 )
 function removeFilter(key: string) {
-  if (key === 'machine') machine.value = ''
   if ((SECONDARY as readonly string[]).includes(key)) update({ [key]: '' } as Partial<Filters>)
 }
 
@@ -157,29 +162,30 @@ function durationOf(r: Recording): string | null {
 
     <AuditTabs active="terminalSessions" />
 
-    <div class="flex items-end gap-3 flex-wrap">
-      <label :class="filtersOpen ? '' : 'max-sm:hidden'" class="flex flex-col gap-1.5 w-[300px] max-sm:w-full">
-        <span class="rmm-label">{{ $t('terminalRecordings.filters.machine') }}</span>
-        <input v-model="machine" class="rmm-input font-mono text-ui" :placeholder="$t('audit.filters.idPlaceholder')" data-test="filter-machine">
+    <div class="flex items-center gap-3 flex-wrap">
+      <label class="flex items-center gap-2 w-[300px] max-sm:w-full h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
+        <RmmIcon name="search" :size="18" />
+        <input v-model="machine" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui font-mono" :placeholder="$t('terminalRecordings.filters.machineSearch')" :aria-label="$t('terminalRecordings.filters.machine')" data-test="filter-machine">
       </label>
-      <label class="flex flex-col gap-1.5">
-        <span class="rmm-label">{{ $t('terminalRecordings.filters.user') }}</span>
-        <select class="rmm-input w-auto! cursor-pointer" :value="filters.user" data-test="filter-user" @change="update({ user: ($event.target as HTMLSelectElement).value })">
-          <option value="">{{ $t('terminalRecordings.filters.anyUser') }}</option>
-          <option v-for="m in members" :key="m.userId" :value="m.userId">{{ m.label }}</option>
-        </select>
-      </label>
-      <button type="button" class="sm:hidden! rmm-btn" :aria-expanded="filtersOpen" data-test="filters-toggle" @click="filtersOpen = !filtersOpen">
-        <RmmIcon name="tune" :size="18" />{{ extraFilterCount ? $t('common.filtersCount', { n: extraFilterCount }) : $t('common.filters') }}
-      </button>
-      <label :class="filtersOpen ? '' : 'max-sm:hidden'" class="flex flex-col gap-1.5">
-        <span class="rmm-label">{{ $t('terminalRecordings.filters.since') }}</span>
-        <input type="date" class="rmm-input w-auto!" :value="filters.since" data-test="filter-since" @change="update({ since: ($event.target as HTMLInputElement).value })">
-      </label>
-      <label :class="filtersOpen ? '' : 'max-sm:hidden'" class="flex flex-col gap-1.5">
-        <span class="rmm-label">{{ $t('terminalRecordings.filters.until') }}</span>
-        <input type="date" class="rmm-input w-auto!" :value="filters.until" data-test="filter-until" @change="update({ until: ($event.target as HTMLInputElement).value })">
-      </label>
+      <FilterPanel v-model:open="filtersOpen" :count="extraFilterCount">
+        <label class="flex flex-col gap-1.5">
+          <span class="rmm-label">{{ $t('terminalRecordings.filters.user') }}</span>
+          <select class="rmm-input cursor-pointer" :value="filters.user" data-test="filter-user" @change="update({ user: ($event.target as HTMLSelectElement).value })">
+            <option value="">{{ $t('terminalRecordings.filters.anyUser') }}</option>
+            <option v-for="m in members" :key="m.userId" :value="m.userId">{{ m.label }}</option>
+          </select>
+        </label>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="flex flex-col gap-1.5">
+            <span class="rmm-label">{{ $t('terminalRecordings.filters.since') }}</span>
+            <input type="date" class="rmm-input" :value="filters.since" data-test="filter-since" @change="update({ since: ($event.target as HTMLInputElement).value })">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="rmm-label">{{ $t('terminalRecordings.filters.until') }}</span>
+            <input type="date" class="rmm-input" :value="filters.until" data-test="filter-until" @change="update({ until: ($event.target as HTMLInputElement).value })">
+          </label>
+        </div>
+      </FilterPanel>
     </div>
 
     <FilterChips :chips="filterChips" @remove="removeFilter" />

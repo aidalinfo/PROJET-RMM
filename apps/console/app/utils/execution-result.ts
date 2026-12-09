@@ -1,6 +1,6 @@
 // Bilan d'une exécution dans la liste (colonne « Résultat », #125 arbitrages 1 et 2), d'après les compteurs
 // du serveur (`ExecutionResultCountsDto`) :
-// - toujours « x/y réussis » ; puis, seulement s'ils ne sont pas nuls, « n en cours », « n échec(s) » (rouge),
+// - toujours « x/y réussis » ; puis, seulement s'ils ne sont pas nuls, « n échec(s) » (rouge), « n en cours »,
 //   « n en attente : hors ligne » (part au retour de la machine) et « n non exécuté(s) : hors ligne »
 //   (couleur d'avertissement, jamais rouge) ;
 // - « n annulé(s) » en gris : une machine annulée n'est pas un échec ; tout annulé, le bilan dit « Annulée » ;
@@ -47,9 +47,11 @@ const TONES: Record<ResultSegmentKind, ResultTone> = {
 
 export function resultSummary(c: ResultCountsInput): ResultSummary {
   const queued = Math.min(c.queued ?? 0, c.active)
+  // Même ordre partout, liste et détail (#125, arbitrage de la designeuse) : réussis, échecs, en cours,
+  // en attente, non exécutés, annulés.
   const counts: [ResultSegmentKind, number][] = [
-    ['running', c.active - queued],
     ['failed', c.failed],
+    ['running', c.active - queued],
     ['waitingOffline', queued],
     ['notRunOffline', c.offline],
     ['cancelled', c.cancelled ?? 0],

@@ -796,7 +796,8 @@
       "noWindows": "No Windows device in this organization.",
       "loadError": "Unable to load devices.",
       "offline": "{name} is offline: its logs cannot be read until the agent is connected.",
-      "offlineOption": "{name} (offline)"
+      "offlineOption": "{name} (offline)",
+      "navLabel": "Device:"
     },
     "filters": {
       "log": "Log",
@@ -2970,7 +2971,8 @@
       "user": "Opened by",
       "anyUser": "All members",
       "since": "From",
-      "until": "To"
+      "until": "To",
+      "machineSearch": "Device ID"
     },
     "columns": {
       "openedAt": "Opened",

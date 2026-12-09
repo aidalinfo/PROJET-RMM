@@ -284,12 +284,13 @@ function pickFiles(event: Event) {
   input.value = ''
 }
 
-// Barre d'actions du bureau : boutons avec leur libellé ; Supprimer passe toujours par la confirmation.
-// La recherche y est aussi (#125 : mêmes fonctions à toutes les largeurs).
+// Barre d'actions du bureau (#125, arbitrages de la designeuse) : Dossier parent, Rechercher, Envoyer des
+// fichiers et Nouveau dossier visibles, avec leur libellé ; Télécharger et Supprimer (toujours confirmé)
+// agissent sur la sélection ; Actualiser et Copier le chemin sont dans le même « ⋯ » qu'au téléphone.
 const actions = computed(() => [
   { key: 'search', icon: 'search', enabled: true, run: toggleSearch },
-  { key: 'newFolder', icon: 'create-new-folder', enabled: !atRoots.value, run: () => (newFolderOpen.value = true) },
   { key: 'upload', icon: 'upload', enabled: !atRoots.value, run: () => (uploadOpen.value = true) },
+  { key: 'newFolder', icon: 'create-new-folder', enabled: !atRoots.value, run: () => (newFolderOpen.value = true) },
   { key: 'download', icon: 'download', enabled: canDownload.value, run: download },
   { key: 'delete', icon: 'delete', enabled: canDelete.value, run: () => (deleteOpen.value = true) },
 ])
@@ -301,6 +302,10 @@ const phoneMoreItems = computed<MoreMenuItem[]>(() => [
   { label: t('files.actions.newFolder'), icon: 'i-material-symbols-create-new-folder-outline-rounded', disabled: atRoots.value, test: 'files-more-newFolder', onSelect: () => (newFolderOpen.value = true) },
   { label: t('files.actions.refresh'), icon: 'i-material-symbols-refresh-rounded', test: 'files-more-refresh', onSelect: refresh },
   { label: t('files.actions.copyPath'), icon: 'i-material-symbols-content-copy-outline-rounded', disabled: atRoots.value, test: 'files-more-copyPath', onSelect: () => void copyPath() },
+])
+const desktopMoreItems = computed<MoreMenuItem[]>(() => [
+  { label: t('files.actions.refresh'), icon: 'i-material-symbols-refresh-rounded', test: 'files-desktop-refresh', onSelect: refresh },
+  { label: t('files.actions.copyPath'), icon: 'i-material-symbols-content-copy-outline-rounded', disabled: atRoots.value, test: 'files-desktop-copyPath', onSelect: () => void copyPath() },
 ])
 const selectionMoreItems = computed<MoreMenuItem[]>(() => [
   { label: t('files.actions.delete'), icon: 'i-material-symbols-delete-outline-rounded', danger: true, disabled: !canDelete.value, test: 'files-more-delete', onSelect: () => (deleteOpen.value = true) },
@@ -414,6 +419,7 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
           >
             <RmmIcon :name="action.icon" :size="18" />{{ t(`files.actions.${action.key}`) }}
           </button>
+          <RmmMoreMenu :items="desktopMoreItems" test="files-desktop-more" trigger-class="size-[34px] grid place-items-center border border-(--border) rounded-(--radius-sm) bg-(--surface) text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
         </div>
         <div class="sm:hidden flex items-center gap-1.5" data-test="files-phone-actions">
           <template v-if="selected.size === 0">

@@ -796,7 +796,8 @@
       "noWindows": "Aucun appareil Windows dans cette organisation.",
       "loadError": "Impossible de charger les appareils.",
       "offline": "{name} est hors ligne : ses journaux ne peuvent pas être lus tant que l’agent n’est pas connecté.",
-      "offlineOption": "{name} (hors ligne)"
+      "offlineOption": "{name} (hors ligne)",
+      "navLabel": "Appareil :"
     },
     "filters": {
       "log": "Journal",
@@ -2970,7 +2971,8 @@
       "user": "Ouverte par",
       "anyUser": "Tous les membres",
       "since": "Du",
-      "until": "Au"
+      "until": "Au",
+      "machineSearch": "Identifiant de l’appareil"
     },
     "columns": {
       "openedAt": "Ouverture",

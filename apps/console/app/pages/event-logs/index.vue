@@ -64,17 +64,23 @@ watch(machineId, async (id) => {
         <h1 class="rmm-h1">{{ $t('events.title') }}</h1>
         <p class="m-0 text-(--text-2)">{{ $t('events.subtitle') }}</p>
       </div>
-      <div class="flex items-center gap-2 flex-wrap max-sm:w-full">
-        <label class="flex items-center gap-2 w-[220px] max-sm:w-full h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
-          <RmmIcon name="search" :size="18" />
-          <input v-model="query" type="search" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui" :placeholder="$t('events.machine.search')" :aria-label="$t('events.machine.search')">
-        </label>
-        <select v-model="machineId" class="h-[38px] px-3 min-w-[240px] max-sm:min-w-0 max-sm:w-full rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer outline-none" :aria-label="$t('events.machine.label')">
+    </div>
+
+    <!-- L'appareil, comme le journal, est de la navigation et non un filtre (#125, arbitrages de la
+         designeuse) : « Appareil : PC-01 ▾ » en tête de page ; la recherche réduit la liste proposée. -->
+    <div class="flex items-center gap-3 flex-wrap" data-test="machine-nav">
+      <label class="flex items-center gap-2 min-w-0 max-sm:w-full">
+        <span class="rmm-h2 whitespace-nowrap">{{ $t('events.machine.navLabel') }}</span>
+        <select v-model="machineId" class="rmm-input w-auto! min-w-[220px] max-sm:min-w-0 max-sm:flex-1 font-semibold cursor-pointer" data-test="machine-select" :aria-label="$t('events.machine.label')">
           <option :value="null" disabled>{{ $t('events.machine.choose') }}</option>
           <option v-if="current && !machines.some((m) => m.id === current?.id)" :value="current.id">{{ current.hostname }}</option>
           <option v-for="m in machines" :key="m.id" :value="m.id">{{ m.status === 'online' ? m.hostname : $t('events.machine.offlineOption', { name: m.hostname }) }}</option>
         </select>
-      </div>
+      </label>
+      <label class="flex items-center gap-2 w-[220px] max-sm:w-full h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
+        <RmmIcon name="search" :size="18" />
+        <input v-model="query" type="search" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui" :placeholder="$t('events.machine.search')" :aria-label="$t('events.machine.search')">
+      </label>
     </div>
     <ErrorState v-if="listError" card compact :title="$t('events.machine.loadError')" @retry="search" />
     <div v-if="!machineId" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ machines.length || query ? $t('events.machine.none') : $t('events.machine.noWindows') }}</div>

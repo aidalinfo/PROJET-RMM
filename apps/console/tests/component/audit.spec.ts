@@ -62,31 +62,28 @@ describe('Journal d’audit', () => {
     expect(second!.text()).toContain('user0000000000000000000000000002')
   })
 
-  it('au téléphone, seul le choix du résultat reste visible ; le reste est dans « Filtres » (#125)', async () => {
+  it('à toutes les largeurs, seul le résultat reste visible ; le reste est dans « Filtres » (#125)', async () => {
     h.client = createFakeClient({ 'GET /audit': () => ok({ items: [], next_offset: null }) }).client
     const w = await mount(AuditPage, { route: '/audit' })
     await waitFor(() => w.find('[data-test="empty"]').exists())
     const panel = w.get('[data-test="filters-panel"]')
-    expect(panel.classes()).toContain('max-sm:hidden')
-    expect(panel.find('[data-test="family-all"]').exists()).toBe(true)
-    expect(panel.find('[data-test="via-mcp"]').exists()).toBe(true)
-    const outcome = w.get('[data-test="filter-outcome"]').element.closest('label')!
-    expect(outcome.classList.contains('max-sm:hidden')).toBe(false)
-    for (const test of ['filter-target-kind', 'filter-target-id', 'filter-actor', 'filter-since', 'filter-until']) {
-      expect(w.get(`[data-test="${test}"]`).element.closest('label')!.classList.contains('max-sm:hidden'), test).toBe(true)
+    expect(panel.classes()).toEqual(expect.arrayContaining(['hidden', 'sm:absolute', 'max-sm:fixed']))
+    for (const test of ['family-all', 'via-mcp', 'filter-target-kind', 'filter-target-id', 'filter-actor', 'filter-since', 'filter-until']) {
+      expect(panel.find(`[data-test="${test}"]`).exists(), test).toBe(true)
     }
+    expect(panel.find('[data-test="filter-outcome"]').exists()).toBe(false)
+    expect(w.get('[data-test="filter-outcome"]').attributes('aria-label')).toBe('Résultat')
     const toggle = w.get('[data-test="filters-toggle"]')
-    expect(toggle.classes()).toContain('sm:hidden!')
+    expect(toggle.classes().join(' ')).not.toMatch(/sm:hidden/)
     expect(toggle.text()).toBe('Filtres')
     await toggle.trigger('click')
     expect(toggle.attributes('aria-expanded')).toBe('true')
-    expect(panel.classes()).not.toContain('max-sm:hidden')
-    expect(w.get('[data-test="filter-actor"]').element.closest('label')!.classList.contains('max-sm:hidden')).toBe(false)
+    expect(panel.classes()).not.toContain('hidden')
     await w.get('[data-test="family-ip_allowlist"]').trigger('click')
     await waitFor(() => w.get('[data-test="filters-toggle"]').text() === 'Filtres (1)')
   })
 
-  it('au téléphone, chaque filtre posé devient une étiquette retirable d’un clic (#125, arbitrage 6)', async () => {
+  it('chaque filtre posé devient une étiquette retirable d’un clic (#125, arbitrage 6)', async () => {
     h.client = createFakeClient({ 'GET /audit': () => ok({ items: [], next_offset: null }) }).client
     const w = await mount(AuditPage, { route: '/audit?family=ip_allowlist&via=mcp&actor=u1' })
     await waitFor(() => w.findAll('[data-chip]').length === 3)
