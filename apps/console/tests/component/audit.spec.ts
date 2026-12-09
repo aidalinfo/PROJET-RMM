@@ -86,6 +86,18 @@ describe('Journal d’audit', () => {
     await waitFor(() => w.get('[data-test="filters-toggle"]').text() === 'Filtres (1)')
   })
 
+  it('au téléphone, chaque filtre posé devient une étiquette retirable d’un clic (#125, arbitrage 6)', async () => {
+    h.client = createFakeClient({ 'GET /audit': () => ok({ items: [], next_offset: null }) }).client
+    const w = await mount(AuditPage, { route: '/audit?family=ip_allowlist&via=mcp&actor=u1' })
+    await waitFor(() => w.findAll('[data-chip]').length === 3)
+    expect(w.get('[data-test="filter-chips"]').classes()).toContain('sm:hidden')
+    expect(w.findAll('[data-chip]').map((c) => c.attributes('data-chip'))).toEqual(['family', 'via', 'actor'])
+    expect(w.get('[data-chip="actor"]').text()).toBe('Identifiant de l’acteur : u1')
+    await w.get('[data-chip="via"]').trigger('click')
+    await waitFor(() => w.findAll('[data-chip]').length === 2)
+    expect(w.get('[data-test="filters-toggle"]').text()).toBe('Filtres (2)')
+  })
+
   it('les filtres sont transmis à l’API', async () => {
     const fake = createFakeClient({ 'GET /audit': () => ok({ items: [], next_offset: null }) })
     h.client = fake.client

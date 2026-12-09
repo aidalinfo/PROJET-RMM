@@ -9,6 +9,7 @@ import { DEVICE_CONTEXT, type DeviceMachine as Machine } from '~/composables/use
 import { useMachineGroups } from '~/composables/useMachineGroups'
 import { apiErrorCode, apiErrorKey } from '~/utils/api-errors'
 import { agentLacksDesktop, DESKTOP_OS_FAMILIES } from '~/utils/desktop-session'
+import type { MoreMenuItem } from '~/utils/more-menu'
 import { vScrollFade } from '~/utils/scroll-fade'
 
 const { t } = useI18n()
@@ -131,7 +132,7 @@ watch(onDesktopTab, (now, before) => {
 const menuItems = computed(() => {
   const m = machine.value
   if (!m) return []
-  const items: { label: string; icon: string; color?: 'error'; onSelect: () => void }[] = []
+  const items: MoreMenuItem[] = []
   if (can('manage_machines')) {
     items.push({ label: t('devices.detail.move'), icon: 'i-material-symbols-drive-file-move-outline-rounded', onSelect: openMove })
     items.push(
@@ -141,7 +142,7 @@ const menuItems = computed(() => {
     )
   }
   items.push({ label: t('devices.detail.copyId'), icon: 'i-material-symbols-content-copy-outline-rounded', onSelect: () => void copyId() })
-  if (can('manage_machines')) items.push({ label: t('devices.detail.delete'), icon: 'i-material-symbols-delete-outline-rounded', color: 'error', onSelect: () => openDelete() })
+  if (can('manage_machines')) items.push({ label: t('devices.detail.delete'), icon: 'i-material-symbols-delete-outline-rounded', danger: true, onSelect: () => openDelete() })
   return items
 })
 
@@ -281,11 +282,7 @@ async function remove() {
             </span>
             <span v-if="remoteReasonShort" class="text-small text-(--text-3)" :title="$t(remoteBlocker)" aria-hidden="true" data-test="remote-reason">{{ remoteReasonShort }}</span>
           </span>
-          <UDropdownMenu :items="menuItems" :content="{ align: 'end' }">
-            <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer hover:bg-(--surface-2)" :title="$t('devices.detail.more')" data-test="more-actions">
-              <RmmIcon name="more-horiz" />
-            </button>
-          </UDropdownMenu>
+          <RmmMoreMenu :items="menuItems" :label="$t('devices.detail.more')" />
         </div>
       </div>
 

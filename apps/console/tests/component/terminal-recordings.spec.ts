@@ -163,6 +163,23 @@ describe('Événements › Sessions terminal', () => {
     expect(w.get('[data-test="audit-tab-journal"]').attributes('href')).toBe('/audit')
   })
 
+  it('au téléphone : l’utilisateur reste visible, appareil et dates dans « Filtres », en étiquettes retirables (#125)', async () => {
+    h.client = createFakeClient({ 'GET /terminal-recordings': () => ok({ items: [], next_offset: null }) }).client
+    const w = await mount(RecordingsPage, { route: `/terminal-recordings?machine_id=${MACHINE}&since=2026-11-01` })
+    await waitFor(() => w.findAll('[data-chip]').length === 2)
+    expect(w.get('[data-test="filter-user"]').element.closest('label')!.classList.contains('max-sm:hidden')).toBe(false)
+    for (const test of ['filter-machine', 'filter-since', 'filter-until']) {
+      expect(w.get(`[data-test="${test}"]`).element.closest('label')!.classList.contains('max-sm:hidden'), test).toBe(true)
+    }
+    const toggle = w.get('[data-test="filters-toggle"]')
+    expect(toggle.text()).toBe('Filtres (2)')
+    await toggle.trigger('click')
+    expect(w.get('[data-test="filter-since"]').element.closest('label')!.classList.contains('max-sm:hidden')).toBe(false)
+    await w.get('[data-chip="since"]').trigger('click')
+    await waitFor(() => w.findAll('[data-chip]').length === 1)
+    expect(w.get('[data-chip]').attributes('data-chip')).toBe('machine')
+  })
+
   it('sans view_audit : écran refusé, rien demandé', async () => {
     h.capabilities.value = ['view_machines', 'open_terminal']
     const fake = createFakeClient({})

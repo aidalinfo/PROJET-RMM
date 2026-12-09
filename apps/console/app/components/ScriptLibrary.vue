@@ -10,8 +10,10 @@ import ErrorState from '~/components/ErrorState.vue'
 import FormError from '~/components/FormError.vue'
 import RmmIcon from '~/components/RmmIcon.vue'
 import RmmModal from '~/components/RmmModal.vue'
+import RmmMoreMenu from '~/components/RmmMoreMenu.vue'
 import { useCapabilities } from '~/composables/useCapabilities'
 import { SHELLS, type Shell } from '~/utils/execution-state'
+import type { MoreMenuItem } from '~/utils/more-menu'
 import { errorCode, useRmmClient } from '~/utils/rmm-client'
 import { MAX_PARAMETERS, type ParameterSpec, declaredParameters, nameProblem, sameParameters } from '~/utils/script-parameters'
 
@@ -59,9 +61,24 @@ onMounted(load)
 const canManage = computed(() => has('manage_scripts'))
 const canRun = computed(() => has('run_commands'))
 // Au téléphone, au-delà de 2 actions (exécuter, modifier, supprimer), modifier et supprimer passent derrière
-// « ⋯ » dans le pied de la fiche (#125) ; au bureau, les trois boutons restent affichés.
+// « ⋯ » dans le pied de la fiche (#125), menu commun (`RmmMoreMenu`, arbitrage 5) ; au bureau, les trois
+// boutons restent affichés.
 const actionsOverflow = computed(() => canRun.value && canManage.value)
-const moreOpenFor = ref<string | null>(null)
+function rowMenu(s: Script): MoreMenuItem[] {
+  return [
+    { label: t('scripts.edit'), icon: 'i-material-symbols-edit-outline-rounded', test: 'more-edit-script', onSelect: () => openEdit(s) },
+    {
+      label: t('scripts.delete'),
+      icon: 'i-material-symbols-delete-outline-rounded',
+      danger: true,
+      test: 'more-delete-script',
+      onSelect: () => {
+        toDelete.value = s
+        deleteError.value = null
+      },
+    },
+  ]
+}
 const dateFmt = computed(() => new Intl.DateTimeFormat(locale.value === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium' }))
 
 // Boîte d'ajout et de modification.
@@ -226,21 +243,15 @@ defineExpose({ openNew, canManage })
             <button v-if="canRun" type="button" class="rmm-btn h-8!" data-test="run-script" @click="emit('run', s)">
               <RmmIcon name="play-arrow" :size="18" />{{ t('scripts.run') }}
             </button>
-            <button
+            <RmmMoreMenu
               v-if="actionsOverflow"
-              type="button"
-              class="sm:hidden size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)"
-              :aria-label="t('common.moreActions')"
-              :aria-expanded="moreOpenFor === s.id"
-              data-test="more-actions"
-              @click="moreOpenFor = moreOpenFor === s.id ? null : s.id"
-            >
-              <RmmIcon name="more-horiz" :size="18" />
-            </button>
-            <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :class="actionsOverflow && moreOpenFor !== s.id ? 'max-sm:hidden' : ''" :title="canManage ? t('scripts.edit') : t('scripts.view')" data-test="edit-script" @click="openEdit(s)">
+              :items="rowMenu(s)"
+              trigger-class="sm:hidden size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)"
+            />
+            <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :class="actionsOverflow ? 'max-sm:hidden' : ''" :title="canManage ? t('scripts.edit') : t('scripts.view')" data-test="edit-script" @click="openEdit(s)">
               <RmmIcon :name="canManage ? 'edit' : 'visibility'" :size="18" />
             </button>
-            <button v-if="canManage" type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :class="actionsOverflow && moreOpenFor !== s.id ? 'max-sm:hidden' : ''" :title="t('scripts.delete')" data-test="delete-script" @click="toDelete = s; deleteError = null">
+            <button v-if="canManage" type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :class="actionsOverflow ? 'max-sm:hidden' : ''" :title="t('scripts.delete')" data-test="delete-script" @click="toDelete = s; deleteError = null">
               <RmmIcon name="delete" :size="18" />
             </button>
           </div>

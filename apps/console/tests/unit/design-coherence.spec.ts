@@ -75,7 +75,8 @@ describe('bouton principal en haut à droite (point 12)', () => {
     const start = source.indexOf('class="rmm-page-head"')
     const head = source.slice(start, source.indexOf('\n    </div>', start))
     expect(head.match(/rmm-btn/g)).toEqual(['rmm-btn', 'rmm-btn'])
-    expect(head).toContain('data-test="more-actions"')
+    // Menu « ⋯ » commun (#125, arbitrage 5) : `RmmMoreMenu`, son déclencheur porte `more-actions`.
+    expect(head).toContain('<RmmMoreMenu :items="moreItems" />')
     expect(head).not.toContain('to="/devices/software"')
     expect(source).toMatch(/moreItems[\s\S]*software\.action[\s\S]*enrollment\.tokensAction[\s\S]*devices\.export/)
   })
@@ -83,8 +84,8 @@ describe('bouton principal en haut à droite (point 12)', () => {
   it('Jetons : « Ajouter un téléphone Android » à côté du principal au bureau, dans « ⋯ » sous 640 px', () => {
     const source = read('app/pages/devices/enrollment.vue')
     expect(source).toMatch(/class="rmm-btn max-\[639\.98px\]:hidden" data-test="add-android"/)
-    expect(source).toMatch(/min-\[640px\]:hidden"[^>]*data-test="more-actions"/)
-    expect(source).toMatch(/moreItems = computed\(\(\) => \[\s*\{ label: t\('enrollment\.android\.add'\)/)
+    expect(source).toMatch(/<RmmMoreMenu :items="moreItems" trigger-class="[^"]*min-\[640px\]:hidden!"/)
+    expect(source).toMatch(/moreItems = computed<MoreMenuItem\[\]>\(\(\) => \[\s*\{ label: t\('enrollment\.android\.add'\)/)
   })
 
   it('au téléphone : actions sous le titre, à gauche, bouton principal en premier, pas en pleine largeur', () => {
@@ -116,5 +117,14 @@ describe('barre latérale (point 18)', () => {
 
   it('« Paramètres » mène à /settings (liste au téléphone, profil au bureau)', () => {
     expect(read('app/layouts/default.vue')).toContain("{ key: 'settings', icon: 'settings', to: '/settings' }")
+  })
+})
+
+describe('menu « ⋯ » (#125, arbitrage 5)', () => {
+  it('un seul modèle : aucun écran ne pose de « ⋯ » à la main, tous passent par RmmMoreMenu', () => {
+    const offenders = vueFiles(join(root, 'app'))
+      .map((f) => relative(root, f))
+      .filter((f) => f !== 'app/components/RmmMoreMenu.vue' && /more-horiz/.test(read(f)))
+    expect(offenders).toEqual([])
   })
 })

@@ -5,12 +5,13 @@
 // canoniques), transferts par le relais avec progression, reprise après coupure et contrôle d'empreinte
 // (utils/file-transfer.ts). Toute opération se fait en `SYSTEM` (seul contexte pris en charge).
 import type { Schemas } from '@rmm/api-client'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import RmmCheckbox from '~/components/RmmCheckbox.vue'
 import RmmIcon from '~/components/RmmIcon.vue'
 import RmmModal from '~/components/RmmModal.vue'
+import RmmMoreMenu from '~/components/RmmMoreMenu.vue'
 import {
   agentErrorKey,
   downloadFile,
@@ -24,6 +25,7 @@ import {
   uploadFile,
   validName,
 } from '~/utils/file-transfer'
+import type { MoreMenuItem } from '~/utils/more-menu'
 import { errorCode, useRmmClient } from '~/utils/rmm-client'
 import type { WebSocketFactory } from '~/utils/terminal-session'
 
@@ -76,7 +78,19 @@ const deps = computed<TransferDeps>(() => ({ client, apiBase: props.apiBase, get
 
 const errorText = (key: FilesErrorKey) => t(`files.errors.${key}`)
 
-const entries = computed<FileEntry[]>(() => listing.value?.entries ?? [])
+// Recherche dans le dossier affiché (#125, arbitrage 8) : filtre les noms de la liste déjà reçue, sans
+// requête à l'agent ; vidée à chaque changement de dossier.
+const searchOpen = ref(false)
+const search = ref('')
+// Une sélection masquée par la recherche laisserait des actions inertes : on la vide.
+watch(search, () => {
+  selected.value = new Set()
+})
+const entries = computed<FileEntry[]>(() => {
+  const all = listing.value?.entries ?? []
+  const q = search.value.trim().toLocaleLowerCase()
+  return q ? all.filter((e) => e.name.toLocaleLowerCase().includes(q)) : all
+})
 const atRoots = computed(() => !listing.value?.path)
 const crumbs = computed(() => {
   const path = listing.value?.path
@@ -124,6 +138,10 @@ async function load(path: string | null, followed = false): Promise<void> {
       return
     }
     if (data.result === 'listing') {
+      if (data.path !== listing.value?.path) {
+        search.value = ''
+        copyNotice.value = null
+      }
       listing.value = data
       selected.value = new Set()
     } else if (data.result === 'failed') {
@@ -266,18 +284,46 @@ function pickFiles(event: Event) {
   input.value = ''
 }
 
-// Au téléphone (#125, point 6) : Téléverser et Télécharger restent dans la barre en icônes de 44 px (nom
-// accessible porté par `aria-label`) ; Nouveau dossier et Supprimer passent derrière « ⋯ ».
+// Barre d'actions du bureau : boutons avec leur libellé ; Supprimer passe toujours par la confirmation.
 const actions = computed(() => [
-  { key: 'newFolder', icon: 'create-new-folder', enabled: !atRoots.value, phone: 'more', run: () => (newFolderOpen.value = true) },
-  { key: 'upload', icon: 'upload', enabled: !atRoots.value, phone: 'icon', run: () => (uploadOpen.value = true) },
-  { key: 'download', icon: 'download', enabled: canDownload.value, phone: 'icon', run: download },
-  { key: 'delete', icon: 'delete', enabled: canDelete.value, phone: 'more', run: () => (deleteOpen.value = true) },
+  { key: 'newFolder', icon: 'create-new-folder', enabled: !atRoots.value, run: () => (newFolderOpen.value = true) },
+  { key: 'upload', icon: 'upload', enabled: !atRoots.value, run: () => (uploadOpen.value = true) },
+  { key: 'download', icon: 'download', enabled: canDownload.value, run: download },
+  { key: 'delete', icon: 'delete', enabled: canDelete.value, run: () => (deleteOpen.value = true) },
 ])
-const moreOpen = ref(false)
 
-/** Niveaux du chemin repliés au téléphone : seuls les deux derniers restent, précédés de « … » (#125, point 6). */
-const PHONE_CRUMBS = 2
+// Au téléphone (#125, arbitrage 8) : trois icônes de 44 px (Dossier parent, Rechercher, Envoyer un
+// fichier), le reste dans « ⋯ ». Avec une sélection, la barre devient Télécharger + « ⋯ » (Supprimer,
+// jamais en icône seule, toujours confirmé).
+const phoneMoreItems = computed<MoreMenuItem[]>(() => [
+  { label: t('files.actions.newFolder'), icon: 'i-material-symbols-create-new-folder-outline-rounded', disabled: atRoots.value, test: 'files-more-newFolder', onSelect: () => (newFolderOpen.value = true) },
+  { label: t('files.actions.refresh'), icon: 'i-material-symbols-refresh-rounded', test: 'files-more-refresh', onSelect: refresh },
+  { label: t('files.actions.copyPath'), icon: 'i-material-symbols-content-copy-outline-rounded', disabled: atRoots.value, test: 'files-more-copyPath', onSelect: () => void copyPath() },
+])
+const selectionMoreItems = computed<MoreMenuItem[]>(() => [
+  { label: t('files.actions.delete'), icon: 'i-material-symbols-delete-outline-rounded', danger: true, disabled: !canDelete.value, test: 'files-more-delete', onSelect: () => (deleteOpen.value = true) },
+])
+
+function toggleSearch() {
+  searchOpen.value = !searchOpen.value
+  if (!searchOpen.value) search.value = ''
+}
+
+/** Message bref après « Copier le chemin » (réussite ou échec du presse-papiers). */
+const copyNotice = ref<{ ok: boolean; text: string } | null>(null)
+async function copyPath() {
+  const path = listing.value?.path
+  if (!path) return
+  try {
+    await navigator.clipboard.writeText(path)
+    copyNotice.value = { ok: true, text: t('files.copied') }
+  } catch {
+    copyNotice.value = { ok: false, text: t('files.errors.copy') }
+  }
+}
+
+/** Niveaux du chemin repliés au téléphone : seul le dossier courant reste, précédé de « … / » (#125, arbitrage 8). */
+const PHONE_CRUMBS = 1
 const crumbsCollapsed = computed(() => crumbs.value.length > PHONE_CRUMBS + 1)
 const hiddenCrumb = computed(() => (crumbsCollapsed.value ? crumbs.value[crumbs.value.length - PHONE_CRUMBS - 1] : null))
 
@@ -321,7 +367,7 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
         >
           <RmmIcon name="arrow-upward" :size="18" />
         </button>
-        <nav class="flex-1 min-w-[200px] flex items-center gap-0.5 h-[34px] max-sm:h-11 px-1.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-ui overflow-hidden" :aria-label="t('files.breadcrumb')" data-test="files-crumbs">
+        <nav class="flex-1 min-w-[200px] max-sm:order-last max-sm:basis-full max-sm:min-w-0 flex items-center gap-0.5 h-[34px] max-sm:h-11 px-1.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-ui overflow-hidden" :aria-label="t('files.breadcrumb')" data-test="files-crumbs">
           <button
             v-if="hiddenCrumb"
             type="button"
@@ -333,6 +379,7 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
           >
             …
           </button>
+          <span v-if="hiddenCrumb" class="sm:hidden text-(--text-3)" aria-hidden="true">/</span>
           <span
             v-for="(crumb, i) in crumbs"
             :key="`${i}:${crumb.path}`"
@@ -340,7 +387,7 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
             :class="crumbsCollapsed && i < crumbs.length - PHONE_CRUMBS ? 'max-sm:hidden' : ''"
             data-test="files-crumb"
           >
-            <RmmIcon v-if="i > 0" name="chevron-right" :size="16" class="text-(--text-3) shrink-0" />
+            <RmmIcon v-if="i > 0" name="chevron-right" :size="16" class="text-(--text-3) shrink-0" :class="crumbsCollapsed && i === crumbs.length - PHONE_CRUMBS ? 'max-sm:hidden' : ''" />
             <button
               type="button"
               class="px-1.5 py-0.5 border-0 rounded bg-transparent font-mono text-ui whitespace-nowrap cursor-pointer hover:bg-(--surface) max-sm:truncate max-sm:min-w-0"
@@ -351,38 +398,72 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
             </button>
           </span>
         </nav>
-        <div class="flex gap-1.5 flex-wrap max-sm:w-full" data-test="files-actions">
+        <div class="flex gap-1.5 flex-wrap max-sm:hidden" data-test="files-actions">
           <button
             v-for="action in actions"
             :key="action.key"
             type="button"
             class="inline-flex items-center gap-1.5 h-[34px] px-3 border border-(--border) rounded-(--radius-sm) bg-(--surface) text-ui font-medium cursor-pointer hover:bg-(--surface-2)"
-            :class="[
-              action.enabled ? '' : 'opacity-45 cursor-not-allowed',
-              action.phone === 'icon' ? 'max-sm:size-11 max-sm:px-0 max-sm:justify-center' : moreOpen ? 'max-sm:h-11 max-sm:order-last' : 'max-sm:hidden',
-            ]"
-            :title="t(`files.actions.${action.key}`)"
-            :aria-label="t(`files.actions.${action.key}`)"
+            :class="[action.enabled ? '' : 'opacity-45 cursor-not-allowed', action.key === 'search' && searchOpen ? 'border-(--accent) bg-(--accent-soft) text-(--accent-strong)' : '']"
+            :aria-pressed="action.key === 'search' ? searchOpen : undefined"
             :disabled="!action.enabled"
             :data-test="`files-${action.key}`"
-            :data-phone="action.phone"
             @click="action.run()"
           >
-            <RmmIcon :name="action.icon" :size="18" /><span :class="action.phone === 'icon' ? 'max-sm:sr-only' : ''">{{ t(`files.actions.${action.key}`) }}</span>
-          </button>
-          <button
-            type="button"
-            class="sm:hidden size-11 grid place-items-center border border-(--border) rounded-(--radius-sm) bg-(--surface) text-(--text-2) cursor-pointer hover:bg-(--surface-2)"
-            :aria-label="t('common.moreActions')"
-            :title="t('common.moreActions')"
-            :aria-expanded="moreOpen"
-            data-test="files-more"
-            @click="moreOpen = !moreOpen"
-          >
-            <RmmIcon name="more-horiz" :size="18" />
+            <RmmIcon :name="action.icon" :size="18" />{{ t(`files.actions.${action.key}`) }}
           </button>
         </div>
+        <div class="sm:hidden flex items-center gap-1.5" data-test="files-phone-actions">
+          <template v-if="selected.size === 0">
+            <button
+              type="button"
+              class="size-11 grid place-items-center border border-(--border) rounded-(--radius-sm) bg-(--surface) text-(--text-2) cursor-pointer hover:bg-(--surface-2)"
+              :class="searchOpen ? 'border-(--accent) bg-(--accent-soft) text-(--accent-strong)' : ''"
+              :aria-label="t('files.actions.search')"
+              :title="t('files.actions.search')"
+              :aria-pressed="searchOpen"
+              :disabled="!listing"
+              data-test="files-phone-search"
+              @click="toggleSearch"
+            >
+              <RmmIcon name="search" :size="20" />
+            </button>
+            <button
+              type="button"
+              class="size-11 grid place-items-center border border-(--border) rounded-(--radius-sm) bg-(--surface) text-(--text-2) cursor-pointer hover:bg-(--surface-2)"
+              :class="atRoots ? 'opacity-45 cursor-not-allowed' : ''"
+              :aria-label="t('files.actions.upload')"
+              :title="t('files.actions.upload')"
+              :disabled="atRoots"
+              data-test="files-phone-upload"
+              @click="uploadOpen = true"
+            >
+              <RmmIcon name="upload" :size="20" />
+            </button>
+            <RmmMoreMenu :items="phoneMoreItems" test="files-more" trigger-class="size-11 grid place-items-center border border-(--border) rounded-(--radius-sm) bg-(--surface) text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
+          </template>
+          <template v-else>
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 h-11 px-3 border border-(--border) rounded-(--radius-sm) bg-(--surface) text-ui font-medium cursor-pointer hover:bg-(--surface-2)"
+              :class="canDownload ? '' : 'opacity-45 cursor-not-allowed'"
+              :disabled="!canDownload"
+              data-test="files-phone-download"
+              @click="download"
+            >
+              <RmmIcon name="download" :size="18" />{{ t('files.actions.download') }}
+            </button>
+            <RmmMoreMenu :items="selectionMoreItems" test="files-selection-more" trigger-class="size-11 grid place-items-center border border-(--border) rounded-(--radius-sm) bg-(--surface) text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
+          </template>
+        </div>
       </div>
+      <div v-if="searchOpen" class="px-3.5 py-2.5 border-b border-(--border)">
+        <label class="flex items-center gap-2 h-[38px] max-sm:h-11 px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
+          <RmmIcon name="search" :size="18" />
+          <input v-model="search" type="search" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui" :placeholder="t('files.search.placeholder')" :aria-label="t('files.search.placeholder')" data-test="files-search-input">
+        </label>
+      </div>
+      <p v-if="copyNotice" :role="copyNotice.ok ? 'status' : 'alert'" class="m-0 px-3.5 py-2 border-b border-(--border) text-small" :class="copyNotice.ok ? 'text-(--text-2)' : 'text-(--err)'" data-test="files-copy-notice">{{ copyNotice.text }}</p>
 
       <div class="grid grid-cols-[28px_minmax(0,1fr)_110px_160px] gap-4 max-sm:grid-cols-[28px_minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-0.5 px-5 py-2.5 border-b border-(--border) text-small font-medium text-(--text-2)">
         <span />

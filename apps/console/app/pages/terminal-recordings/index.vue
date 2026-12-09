@@ -7,6 +7,7 @@ import type { Schemas } from '@rmm/api-client'
 
 import { apiErrorKey } from '~/utils/api-errors'
 import { startOfLocalDay } from '~/utils/audit-query'
+import type { FilterChip } from '~/utils/filter-chips'
 import { formatBytes, formatDateTime } from '~/utils/parc-format'
 import { formatClock } from '~/utils/terminal-recording'
 
@@ -69,6 +70,19 @@ const apiQuery = computed(() => {
   }
   return q
 })
+
+// Au téléphone (#125, arbitrage 6) : seul l'utilisateur reste visible ; appareil et dates passent dans
+// « Filtres », qui compte ceux qui sont posés, et chacun s'affiche en étiquette retirable.
+const filtersOpen = ref(false)
+const SECONDARY = ['machine', 'since', 'until'] as const
+const extraFilterCount = computed(() => SECONDARY.filter((k) => filters.value[k]).length)
+const filterChips = computed<FilterChip[]>(() =>
+  SECONDARY.filter((k) => filters.value[k]).map((k) => ({ key: k, label: t('common.filterChip', { label: t(`terminalRecordings.filters.${k}`), value: filters.value[k] }) })),
+)
+function removeFilter(key: string) {
+  if (key === 'machine') machine.value = ''
+  if ((SECONDARY as readonly string[]).includes(key)) update({ [key]: '' } as Partial<Filters>)
+}
 
 // Champ texte : appliqué après une courte pause.
 const machine = ref(filters.value.machine)
@@ -144,7 +158,7 @@ function durationOf(r: Recording): string | null {
     <AuditTabs active="terminalSessions" />
 
     <div class="flex items-end gap-3 flex-wrap">
-      <label class="flex flex-col gap-1.5 w-[300px]">
+      <label :class="filtersOpen ? '' : 'max-sm:hidden'" class="flex flex-col gap-1.5 w-[300px] max-sm:w-full">
         <span class="rmm-label">{{ $t('terminalRecordings.filters.machine') }}</span>
         <input v-model="machine" class="rmm-input font-mono text-ui" :placeholder="$t('audit.filters.idPlaceholder')" data-test="filter-machine">
       </label>
@@ -155,15 +169,20 @@ function durationOf(r: Recording): string | null {
           <option v-for="m in members" :key="m.userId" :value="m.userId">{{ m.label }}</option>
         </select>
       </label>
-      <label class="flex flex-col gap-1.5">
+      <button type="button" class="sm:hidden! rmm-btn" :aria-expanded="filtersOpen" data-test="filters-toggle" @click="filtersOpen = !filtersOpen">
+        <RmmIcon name="tune" :size="18" />{{ extraFilterCount ? $t('common.filtersCount', { n: extraFilterCount }) : $t('common.filters') }}
+      </button>
+      <label :class="filtersOpen ? '' : 'max-sm:hidden'" class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('terminalRecordings.filters.since') }}</span>
         <input type="date" class="rmm-input w-auto!" :value="filters.since" data-test="filter-since" @change="update({ since: ($event.target as HTMLInputElement).value })">
       </label>
-      <label class="flex flex-col gap-1.5">
+      <label :class="filtersOpen ? '' : 'max-sm:hidden'" class="flex flex-col gap-1.5">
         <span class="rmm-label">{{ $t('terminalRecordings.filters.until') }}</span>
         <input type="date" class="rmm-input w-auto!" :value="filters.until" data-test="filter-until" @change="update({ until: ($event.target as HTMLInputElement).value })">
       </label>
     </div>
+
+    <FilterChips class="sm:hidden" :chips="filterChips" @remove="removeFilter" />
 
     <div v-if="!allowed" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="forbidden">{{ $t('parc.forbidden') }}</div>
     <ErrorState v-else-if="state === 'error'" card :title="$t('terminalRecordings.loadError')" :detail="errorText" data-test="load-error" @retry="load" />

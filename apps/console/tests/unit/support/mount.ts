@@ -41,6 +41,25 @@ const RmmModalStub = defineComponent({
   },
 })
 
+/**
+ * Menu « ⋯ » (RmmMoreMenu) sans Nuxt UI : le déclencheur, puis les entrées en boutons toujours rendus
+ * (`data-test` de l'entrée), pour qu'un test les choisisse sans ouvrir de menu flottant.
+ */
+const RmmMoreMenuStub = defineComponent({
+  name: 'RmmMoreMenu',
+  props: { items: { type: Array, required: true }, label: String, test: { type: String, default: 'more-actions' }, triggerClass: String },
+  setup(props) {
+    type Item = { label: string; test?: string; disabled?: boolean; danger?: boolean; onSelect?: () => void }
+    return () =>
+      h('div', { 'data-test': `${props.test}-menu` }, [
+        h('button', { type: 'button', 'data-test': props.test, 'aria-label': props.label ?? 'Plus d’actions', class: props.triggerClass }),
+        ...(props.items as Item[]).map((i) =>
+          h('button', { type: 'button', 'data-test': i.test, 'data-menu-item': i.label, 'data-danger': i.danger ? 'true' : undefined, disabled: i.disabled, onClick: () => i.onSelect?.() }, i.label),
+        ),
+      ])
+  },
+})
+
 export function mountWith(component: Component, api: FakeApi, props: Record<string, unknown> = {}, locale: 'fr' | 'en' = 'fr') {
   const i18n = createI18n({
     legacy: false,
@@ -60,7 +79,7 @@ export function mountWith(component: Component, api: FakeApi, props: Record<stri
     global: {
       plugins: [i18n],
       provide: { [RMM_CLIENT_KEY as symbol]: api.client },
-      stubs: { RmmIcon: true, UIcon: true, NuxtLink: NuxtLinkStub, RmmModal: RmmModalStub },
+      stubs: { RmmIcon: true, UIcon: true, NuxtLink: NuxtLinkStub, RmmModal: RmmModalStub, RmmMoreMenu: RmmMoreMenuStub },
     },
   })
 }

@@ -258,6 +258,25 @@ describe('cloisonnement entre organisations (S7, C3 pour les membres)', () => {
     await expect(listOrganizationMembers(pool, await userId('admin@cabinet-morel.test'), interne)).rejects.toBeInstanceOf(NotAMemberError)
     const own = await listOrganizationMembers(pool, await userId('admin@cabinet-morel.test'), orgs['cabinet-morel'] as string)
     expect(own.map((m) => m.email).sort()).toEqual(['admin@cabinet-morel.test', 'admin@rmm.test', 'tech@rmm.test'])
+    expect(own.every((m) => m.disabled === false)).toBe(true)
+
+    // État du compte (#125, arbitrage 4) : « Désactivé » pour un compte banni, bannissement non échu. Dans
+    // une transaction annulée, pour ne pas couper le compte des autres fichiers de test qui tournent en
+    // parallèle.
+    const tx = await pool.connect()
+    try {
+      await tx.query('begin')
+      const tech = await userId('tech@rmm.test')
+      const admin = await userId('admin@rmm.test')
+      await tx.query(`update "user" set "banned" = true, "banExpires" = null where "id" = $1`, [tech])
+      await tx.query(`update "user" set "banned" = true, "banExpires" = now() - interval '1 day' where "id" = $1`, [admin])
+      const rows = await listOrganizationMembers(tx as unknown as typeof pool, await userId('admin@cabinet-morel.test'), orgs['cabinet-morel'] as string)
+      const disabled = Object.fromEntries(rows.map((m) => [m.email, m.disabled]))
+      expect(disabled).toEqual({ 'admin@cabinet-morel.test': false, 'admin@rmm.test': false, 'tech@rmm.test': true })
+    } finally {
+      await tx.query('rollback')
+      tx.release()
+    }
   })
 
   it("membre de A et de B (B restreinte par IP) : administrer B en gardant A active est refusé", async () => {

@@ -15,6 +15,7 @@ import type { Schemas } from '@rmm/api-client'
 
 import { apiErrorKey } from '~/utils/api-errors'
 import { AUDIT_FAMILIES, AUDIT_OUTCOMES, AUDIT_TARGET_KINDS, auditFamily, auditRecordingId, parseAuditQuery, toAuditApiQuery, toAuditRouteQuery, type AuditFilters } from '~/utils/audit-query'
+import type { FilterChip } from '~/utils/filter-chips'
 import { formatDate, formatTime } from '~/utils/parc-format'
 
 type Entry = Schemas['AuditEntryDto']
@@ -41,6 +42,24 @@ const extraFilterCount = computed(() => {
   const f = filters.value
   return [f.family, f.via, f.targetKind, f.targetId, f.actor, f.since, f.until].filter(Boolean).length
 })
+
+// Filtres posés, en étiquettes retirables au téléphone (#125, arbitrage 6).
+const filterChips = computed<FilterChip[]>(() => {
+  const f = filters.value
+  const chips: FilterChip[] = []
+  if (f.family) chips.push({ key: 'family', label: t(`audit.families.${f.family}`) })
+  if (f.via) chips.push({ key: 'via', label: t('audit.via.mcp') })
+  if (f.targetKind) chips.push({ key: 'targetKind', label: t('common.filterChip', { label: t('audit.filters.targetKind'), value: te(`audit.targetKind.${f.targetKind}`) ? t(`audit.targetKind.${f.targetKind}`) : f.targetKind }) })
+  for (const key of ['targetId', 'actor', 'since', 'until'] as const) {
+    if (f[key]) chips.push({ key, label: t('common.filterChip', { label: t(`audit.filters.${key}`), value: f[key] }) })
+  }
+  return chips
+})
+function removeFilter(key: string) {
+  if (key === 'actor') actor.value = ''
+  if (key === 'targetId') targetId.value = ''
+  update({ [key]: '' } as Partial<AuditFilters>)
+}
 
 // Champs texte : appliqués après une courte pause.
 const actor = ref(filters.value.actor)
@@ -264,6 +283,8 @@ function hasDetails(e: Entry): boolean {
         <input type="date" class="rmm-input w-auto!" :value="filters.until" data-test="filter-until" @change="update({ until: ($event.target as HTMLInputElement).value })">
       </label>
     </div>
+
+    <FilterChips class="sm:hidden" :chips="filterChips" @remove="removeFilter" />
 
     <div v-if="meStatus === 'success' && !can('view_audit')" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="forbidden">{{ $t('parc.forbidden') }}</div>
     <ErrorState v-else-if="state === 'error'" card :title="$t('audit.loadError')" :detail="errorText" data-test="load-error" @retry="load" />

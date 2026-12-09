@@ -5,6 +5,7 @@ import type { Schemas } from '@rmm/api-client'
 
 import { useMachineGroups } from '~/composables/useMachineGroups'
 import { apiErrorKey } from '~/utils/api-errors'
+import type { MoreMenuItem } from '~/utils/more-menu'
 import { formatDateTime } from '~/utils/parc-format'
 
 type Token = Schemas['EnrollmentTokenDto']
@@ -85,8 +86,8 @@ async function revoke() {
 const columns = 'grid-cols-[minmax(200px,2fr)_minmax(140px,1.2fr)_110px_90px_170px_44px]'
 
 // Menu « ⋯ » du téléphone : actions secondaires masquées sous 640 px.
-const moreItems = computed(() => [
-  { label: t('enrollment.android.add'), icon: 'i-material-symbols-mobile-2-outline-rounded', onSelect: () => { addAndroidOpen.value = true } },
+const moreItems = computed<MoreMenuItem[]>(() => [
+  { label: t('enrollment.android.add'), icon: 'i-material-symbols-mobile-2-outline-rounded', test: 'more-add-android', onSelect: () => { addAndroidOpen.value = true } },
 ])
 </script>
 
@@ -102,11 +103,7 @@ const moreItems = computed(() => [
       <div v-if="can('manage_enrollment')" class="flex gap-2.5">
         <button type="button" class="rmm-btn max-[639.98px]:hidden" data-test="add-android" @click="addAndroidOpen = true"><RmmIcon name="mobile-2" :size="18" />{{ $t('enrollment.android.add') }}</button>
         <button type="button" class="rmm-btn rmm-btn--primary" data-test="add-device" @click="addOpen = true"><RmmIcon name="add" :size="18" />{{ $t('enrollment.addDevice') }}</button>
-        <UDropdownMenu :items="moreItems" :content="{ align: 'end' }">
-          <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer hover:bg-(--surface-2) min-[640px]:hidden" :title="$t('common.moreActions')" :aria-label="$t('common.moreActions')" data-test="more-actions">
-            <RmmIcon name="more-horiz" />
-          </button>
-        </UDropdownMenu>
+        <RmmMoreMenu :items="moreItems" trigger-class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer hover:bg-(--surface-2) min-[640px]:hidden!" />
       </div>
     </div>
 

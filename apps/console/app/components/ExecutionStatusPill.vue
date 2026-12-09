@@ -1,17 +1,22 @@
 <script setup lang="ts">
 // Pastille d'état d'une machine dans une exécution (pastilles de la maquette, boîte « Exécution en
-// cours »). « Hors ligne » est un état à part : jamais « en attente », jamais « en file ». Seul un
-// passage de tâche planifiée attend le retour d'une machine (« En attente de rattrapage »).
+// cours »). Une machine hors ligne est signalée en couleur d'avertissement, jamais en rouge (#125,
+// arbitrage 2) : « En attente : hors ligne » quand l'ordre partira à son retour (passage planifié en
+// file), « Non exécuté : hors ligne » quand il ne partira pas (hors ligne au lancement, rattrapage échu).
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import RmmIcon from '~/components/RmmIcon.vue'
-import type { ResultStatus } from '~/utils/execution-state'
+import { machineState, type ResultStatus } from '~/utils/execution-state'
 
 const props = defineProps<{ status: ResultStatus; exitCode?: number | null }>()
 const { t } = useI18n()
 
 const tone = computed(() => {
+  // Hors ligne (en attente de son retour ou non exécuté) : avertissement, par la règle commune.
+  const state = machineState(props.status, props.exitCode)
+  if (state === 'waiting_offline') return { cls: 'bg-(--warn-soft) text-(--warn)', icon: 'event-repeat' }
+  if (state === 'not_run_offline') return { cls: 'bg-(--warn-soft) text-(--warn)', icon: 'cloud-off' }
   switch (props.status) {
     case 'completed':
       return props.exitCode === 0 ? { cls: 'bg-(--ok-soft) text-(--ok)', icon: 'check-circle' } : { cls: 'bg-(--err-soft) text-(--err)', icon: 'error' }
@@ -19,10 +24,6 @@ const tone = computed(() => {
       return { cls: 'bg-(--accent-soft) text-(--accent-strong)', icon: 'progress-activity' }
     case 'pending':
       return { cls: 'bg-(--surface-2) text-(--text-2)', icon: 'schedule' }
-    case 'queued':
-      return { cls: 'bg-(--surface-2) text-(--text-2)', icon: 'event-repeat' }
-    case 'offline':
-      return { cls: 'bg-(--warn-soft) text-(--warn)', icon: 'cloud-off' }
     case 'timed_out':
       return { cls: 'bg-(--warn-soft) text-(--warn)', icon: 'timer-off' }
     case 'cancelled':
@@ -34,7 +35,7 @@ const tone = computed(() => {
 </script>
 
 <template>
-  <span class="rmm-pill" :class="tone.cls" :data-status="status">
+  <span class="rmm-pill" :class="tone.cls" :data-status="status" :data-state="machineState(status, exitCode)">
     <RmmIcon :name="tone.icon" :size="14" :class="status === 'running' ? 'animate-spin' : ''" />{{ t(`executions.status.${status}`) }}
   </span>
 </template>

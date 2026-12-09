@@ -18,6 +18,8 @@ interface MemberRow {
   twoFactorEnabled: boolean | null
   joinedAt: string
   lastSignInAt: string | null
+  /** Compte désactivé (banni) ; absent d'une console plus ancienne que le serveur. */
+  disabled?: boolean
 }
 
 interface InvitationRow {
@@ -63,6 +65,17 @@ const roleChoices = computed(() => assignableRoles(role.value))
 const dateFmt = computed(() => new Intl.DateTimeFormat(locale.value === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeStyle: 'short' }))
 function fmt(value: string | Date | null): string {
   return value ? dateFmt.value.format(new Date(value)) : t('users.never')
+}
+
+// État du compte, en haut à droite de la fiche au téléphone (#125, arbitrage 4) : Actif, Invité, Désactivé.
+type AccountState = 'active' | 'invited' | 'disabled'
+const ACCOUNT_PILL: Record<AccountState, string> = {
+  active: 'bg-(--ok-soft) text-(--ok)',
+  invited: 'bg-(--surface-2) text-(--text-2)',
+  disabled: 'bg-(--warn-soft) text-(--warn)',
+}
+function roleLabel(r: string): string {
+  return t(`roles.${r.split(',')[0]}`)
 }
 
 function rolePillClass(r: string): string {
@@ -247,14 +260,15 @@ async function removeMember() {
               <div class="text-ui text-(--text-2) truncate">{{ m.email }}</div>
             </div>
           </div>
-          <span class="rmm-list__state" :data-label="$t('users.columns.role')"><span class="rmm-pill" :class="rolePillClass(m.role)">{{ $t(`roles.${m.role.split(',')[0]}`) }}</span></span>
+          <span class="rmm-list__state sm:hidden" data-test="member-account-state"><span class="rmm-pill" :class="ACCOUNT_PILL[m.disabled ? 'disabled' : 'active']">{{ $t(`users.account.${m.disabled ? 'disabled' : 'active'}`) }}</span></span>
+          <span class="rmm-list__desktop" :data-label="$t('users.columns.role')"><span class="rmm-pill" :class="rolePillClass(m.role)">{{ roleLabel(m.role) }}</span></span>
           <span class="rmm-list__desktop flex items-center gap-1.5 text-ui" :data-label="$t('users.columns.twoFactor')" :class="{ on: 'text-(--ok)', off: 'text-(--warn)', unknown: 'text-(--text-3)' }[twoFactorState(m.twoFactorEnabled)]" data-test="member-two-factor">
             <RmmIcon v-if="twoFactorState(m.twoFactorEnabled) !== 'unknown'" :name="m.twoFactorEnabled ? 'verified-user' : 'gpp-maybe'" :size="18" />{{ $t(twoFactorKey(m.twoFactorEnabled)) }}
           </span>
           <span class="rmm-list__desktop text-ui text-(--text-2)" :data-label="$t('users.columns.lastSignIn')">{{ fmt(m.lastSignInAt) }}</span>
-          <span class="rmm-list__meta sm:hidden" data-test="member-meta"><span :class="{ on: '', off: 'text-(--warn)', unknown: '' }[twoFactorState(m.twoFactorEnabled)]">{{ $t(twoFactorKey(m.twoFactorEnabled)) }}</span> · {{ fmt(m.lastSignInAt) }}</span>
+          <span class="rmm-list__meta sm:hidden" data-test="member-meta">{{ roleLabel(m.role) }}<template v-if="twoFactorState(m.twoFactorEnabled) !== 'unknown'"> · <span :class="twoFactorState(m.twoFactorEnabled) === 'off' ? 'text-(--warn)' : ''">{{ $t(twoFactorKey(m.twoFactorEnabled)) }}</span></template></span>
           <button type="button" class="rmm-list__link rmm-list__link--cover size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface)" :title="$t('users.member.open')" :aria-label="$t('users.member.openNamed', { name: m.name })" data-test="member-open" @click.stop="openMember(m)">
-            <RmmIcon name="more-horiz" />
+            <RmmIcon name="chevron-right" />
           </button>
         </div>
         <div v-for="inv in invitations" :key="inv.id" class="rmm-list__row grid grid-cols-[minmax(260px,2fr)_150px_190px_170px_36px] gap-4 items-center px-5 py-3.5 border-b border-(--border)">
@@ -265,10 +279,11 @@ async function removeMember() {
               <div class="text-ui text-(--text-2)">{{ $t('users.invite.expires', { date: fmt(inv.expiresAt) }) }}</div>
             </div>
           </div>
-          <span class="rmm-list__state" :data-label="$t('users.columns.role')"><span class="rmm-pill" :class="rolePillClass(inv.role)">{{ $t(`roles.${inv.role}`) }}</span></span>
+          <span class="rmm-list__state sm:hidden" data-test="invitation-account-state"><span class="rmm-pill" :class="ACCOUNT_PILL.invited">{{ $t('users.account.invited') }}</span></span>
+          <span class="rmm-list__desktop" :data-label="$t('users.columns.role')"><span class="rmm-pill" :class="rolePillClass(inv.role)">{{ roleLabel(inv.role) }}</span></span>
           <span class="rmm-list__desktop flex items-center gap-1.5 text-ui text-(--text-2)" :data-label="$t('users.columns.twoFactor')"><RmmIcon name="schedule" :size="18" />{{ $t('users.twoFactor.pending') }}</span>
           <span class="rmm-list__desktop text-ui text-(--text-2)" :data-label="$t('users.columns.lastSignIn')">{{ $t('users.invite.sent') }}</span>
-          <span class="rmm-list__meta sm:hidden" data-test="invitation-meta">{{ $t('users.twoFactor.pending') }} · {{ $t('users.invite.sent') }}</span>
+          <span class="rmm-list__meta sm:hidden" data-test="invitation-meta">{{ roleLabel(inv.role) }} · {{ $t('users.twoFactor.pending') }}</span>
           <button v-if="canCancel" type="button" class="rmm-list__actions size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :title="$t('users.invite.cancel')" @click="cancelInvitation(inv)">
             <RmmIcon name="close" />
           </button>

@@ -19,6 +19,8 @@ export interface MemberRow {
   twoFactorEnabled: boolean | null
   joinedAt: string
   lastSignInAt: string | null
+  /** Compte désactivé (banni par le plugin admin, bannissement non échu ; même règle que `isBanned`). */
+  disabled: boolean
 }
 
 export class NotAMemberError extends Error {
@@ -37,11 +39,13 @@ export async function listOrganizationMembers(pool: Pool, viewerUserId: string, 
     twoFactorEnabled: boolean | null
     joinedAt: Date
     lastSignInAt: Date | null
+    disabled: boolean
     viewerRole: string | null
   }>(
     `select m."id" as "memberId", u."id" as "userId", u."name", u."email", u."image", m."role",
             u."twoFactorEnabled", m."createdAt" as "joinedAt",
             (select max(s."createdAt") from "session" s where s."userId" = u."id") as "lastSignInAt",
+            (u."banned" is true and (u."banExpires" is null or u."banExpires" > now())) as "disabled",
             (select v."role" from "member" v where v."organizationId" = $1 and v."userId" = $2 limit 1) as "viewerRole"
        from "member" m
        join "user" u on u."id" = m."userId"
@@ -63,6 +67,7 @@ export async function listOrganizationMembers(pool: Pool, viewerUserId: string, 
     twoFactorEnabled: seesTwoFactor ? r.twoFactorEnabled === true : null,
     joinedAt: r.joinedAt.toISOString(),
     lastSignInAt: r.lastSignInAt ? r.lastSignInAt.toISOString() : null,
+    disabled: r.disabled === true,
   }))
 }
 

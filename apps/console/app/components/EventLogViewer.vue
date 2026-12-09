@@ -16,8 +16,10 @@ import ErrorState from '~/components/ErrorState.vue'
 import EventDetail from '~/components/EventDetail.vue'
 import EventLevelPill from '~/components/EventLevelPill.vue'
 import EventReducedPill from '~/components/EventReducedPill.vue'
+import FilterChips from '~/components/FilterChips.vue'
 import FormError from '~/components/FormError.vue'
 import RmmIcon from '~/components/RmmIcon.vue'
+import RmmMoreMenu from '~/components/RmmMoreMenu.vue'
 import { useCapabilities } from '~/composables/useCapabilities'
 import {
   DEFAULT_PAGE_SIZE,
@@ -37,6 +39,8 @@ import {
   saveBlob,
   validateFilters,
 } from '~/utils/event-log-query'
+import type { FilterChip } from '~/utils/filter-chips'
+import type { MoreMenuItem } from '~/utils/more-menu'
 import { useRmmClient } from '~/utils/rmm-client'
 
 const props = withDefaults(defineProps<{ machineId: string; machineName?: string | null; initialLog?: EventLogName; pageSize?: number }>(), {
@@ -63,14 +67,44 @@ const selected = ref<EventRecord | null>(null)
 const exporting = ref<ExportFormat | null>(null)
 const exportError = ref<string | null>(null)
 
-// Au téléphone (#125, point 4) : seul le choix du journal reste visible ; niveaux, sources, identifiants et
-// dates passent dans le panneau « Filtres », « 24 h d'erreurs » et les exports dans « ⋯ ».
+// Au téléphone (#125, arbitrages 5 et 6) : le choix du journal et le niveau (menu déroulant « Tous les
+// niveaux ») restent visibles ; sources, identifiants et dates passent dans « Filtres », qui compte ceux
+// qui sont posés, et chacun s'affiche en étiquette retirable. « 24 h d'erreurs » et les exports sont dans
+// le menu « ⋯ ».
 const filtersOpen = ref(false)
-const moreOpen = ref(false)
-const activeFilterCount = computed(() => {
-  const a = applied.value
-  return [a.levels.length > 0, a.providers.trim(), a.eventIds.trim(), a.since, a.until].filter(Boolean).length
+const SECONDARY_FILTERS = ['providers', 'eventIds', 'since', 'until'] as const
+type SecondaryFilter = (typeof SECONDARY_FILTERS)[number]
+const activeFilterCount = computed(() => SECONDARY_FILTERS.filter((k) => applied.value[k].trim()).length)
+const filterChips = computed<FilterChip[]>(() =>
+  SECONDARY_FILTERS.filter((k) => applied.value[k].trim()).map((k) => ({
+    key: k,
+    label: t('common.filterChip', { label: t(`events.filters.${k}`), value: k === 'since' || k === 'until' ? chipDate(applied.value[k]) : applied.value[k].trim() }),
+  })),
+)
+function chipDate(value: string): string {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : dateFmt.value.format(date)
+}
+function removeFilter(key: string) {
+  if (!(SECONDARY_FILTERS as readonly string[]).includes(key)) return
+  apply({ ...applied.value, levels: [...applied.value.levels], [key as SecondaryFilter]: '' })
+}
+
+/** Valeur du menu déroulant des niveaux : `''` (tous), un niveau, ou `multi` quand plusieurs sont posés. */
+const levelChoice = computed(() => {
+  const levels = applied.value.levels
+  if (levels.length === 0) return ''
+  return levels.length === 1 ? (levels[0] as string) : 'multi'
 })
+function chooseLevel(value: string) {
+  if (value === 'multi') return
+  apply({ ...draft.value, levels: value ? [value as EventLevel] : [] })
+}
+
+const moreItems = computed<MoreMenuItem[]>(() => [
+  { label: t('events.filters.lastDayErrors'), icon: 'i-material-symbols-error-outline-rounded', test: 'more-last-day', onSelect: lastDay },
+  ...(['csv', 'json'] as const).map((f) => ({ label: t(`events.export.${f}`), icon: 'i-material-symbols-download-outline-rounded', disabled: exporting.value !== null, test: `more-export-${f}`, onSelect: () => void exportLog(f) })),
+])
 
 const logs = computed(() => EVENT_LOGS.filter((l) => l !== 'security' || has('read_security_log')))
 const page = computed(() => cursors.value.length)
@@ -208,15 +242,24 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
         <input v-model="draft.channel" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui font-mono" :placeholder="t('events.filters.channelPlaceholder')" :aria-label="t('events.filters.channel')" data-test="channel" @keydown.enter.prevent="apply()">
       </label>
       <span class="flex-1" />
-      <div class="sm:hidden flex gap-2">
-        <button type="button" class="rmm-btn" :aria-expanded="filtersOpen" aria-controls="event-filters" data-test="filters-toggle" @click="filtersOpen = !filtersOpen">
+      <div class="sm:hidden flex gap-2 w-full">
+        <select
+          class="rmm-input flex-1 min-w-0 cursor-pointer"
+          :value="levelChoice"
+          :aria-label="t('events.filters.level')"
+          data-test="level-select"
+          @change="chooseLevel(($event.target as HTMLSelectElement).value)"
+        >
+          <option value="">{{ t('events.filters.allLevels') }}</option>
+          <option v-for="level in EVENT_LEVELS" :key="level" :value="level">{{ t(`events.levels.${level}`) }}</option>
+          <option v-if="levelChoice === 'multi'" value="multi" disabled>{{ t('events.filters.levelsCount', { n: applied.levels.length }) }}</option>
+        </select>
+        <button type="button" class="rmm-btn shrink-0" :aria-expanded="filtersOpen" aria-controls="event-filters" data-test="filters-toggle" @click="filtersOpen = !filtersOpen">
           <RmmIcon name="tune" :size="18" />{{ activeFilterCount ? t('common.filtersCount', { n: activeFilterCount }) : t('common.filters') }}
         </button>
-        <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :aria-label="t('common.moreActions')" :title="t('common.moreActions')" :aria-expanded="moreOpen" aria-controls="event-actions" data-test="more-actions" @click="moreOpen = !moreOpen">
-          <RmmIcon name="more-horiz" :size="18" />
-        </button>
+        <RmmMoreMenu :items="moreItems" />
       </div>
-      <div id="event-actions" class="flex gap-2.5 flex-wrap max-sm:w-full" :class="moreOpen ? '' : 'max-sm:hidden'" data-test="secondary-actions">
+      <div class="flex gap-2.5 flex-wrap max-sm:hidden" data-test="secondary-actions">
         <button type="button" class="rmm-btn" data-test="last-day" @click="lastDay">
           <RmmIcon name="error" :size="18" />{{ t('events.filters.lastDayErrors') }}
         </button>
@@ -227,9 +270,10 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
         </div>
       </div>
     </div>
+    <FilterChips class="sm:hidden" :chips="filterChips" @remove="removeFilter" />
 
     <div id="event-filters" class="rmm-card p-4 flex flex-col gap-3" :class="filtersOpen ? '' : 'max-sm:hidden'" data-test="filters-panel">
-      <div class="flex items-center gap-2 flex-wrap">
+      <div class="flex items-center gap-2 flex-wrap max-sm:hidden" data-test="level-pills">
         <span class="rmm-label mr-1">{{ t('events.filters.level') }}</span>
         <button
           v-for="level in EVENT_LEVELS"

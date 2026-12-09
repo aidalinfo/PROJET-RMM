@@ -6,10 +6,16 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, withDirectives } from 'vue'
 import { mount } from '@vue/test-utils'
+import { createI18n } from 'vue-i18n'
+
+import fr from '../../i18n/locales/fr.json'
 
 import EventLogViewer from '../../app/components/EventLogViewer.vue'
 import ExecutionLauncher from '../../app/components/ExecutionLauncher.vue'
 import FileBrowser from '../../app/components/FileBrowser.vue'
+import ExecutionStatusPill from '../../app/components/ExecutionStatusPill.vue'
+import RmmMoreMenu from '../../app/components/RmmMoreMenu.vue'
+import { resultSummary } from '../../app/utils/execution-result'
 import { exitCodeIsError, resultIsError } from '../../app/utils/exit-code'
 import { fadeEdges, vScrollFade } from '../../app/utils/scroll-fade'
 import { fakeApi, json, me, route } from './support/fake-api'
@@ -96,86 +102,149 @@ function filesApi() {
   ])
 }
 
-describe('explorateur de fichiers au téléphone (point 6)', () => {
-  it('le chemin est replié par le début : « … » puis les deux derniers niveaux', async () => {
+describe('explorateur de fichiers au téléphone (#125, arbitrage 8)', () => {
+  const load = async (w: ReturnType<typeof mountWith>, path: string) => {
+    await (w.vm as unknown as { load(path: string): Promise<void> }).load(path)
+    await settle()
+  }
+
+  it('fil d’Ariane raccourci en « … / dossier »', async () => {
     const w = mountWith(FileBrowser, filesApi(), { machine: windowsMachine, apiBase: '', getToken: async () => 'x' })
     await settle()
-    await (w.vm as unknown as { load(path: string): Promise<void> }).load('C:\\Users\\Public\\Documents')
-    await settle()
+    await load(w, 'C:\\Users\\Public\\Documents')
     const crumbs = w.findAll('[data-test=files-crumb]')
-    // Racines › C:\ › Users › Public › Documents
     expect(crumbs.map((c) => c.text())).toEqual(['Racines', 'C:', 'Users', 'Public', 'Documents'])
-    expect(crumbs.map((c) => c.classes().includes('max-sm:hidden'))).toEqual([true, true, true, false, false])
+    // Seul le dossier courant reste au téléphone, sans chevron devant lui : « … / Documents ».
+    expect(crumbs.map((c) => c.classes().includes('max-sm:hidden'))).toEqual([true, true, true, true, false])
     const collapsed = w.get('[data-test=files-crumbs-collapsed]')
     expect(collapsed.text()).toBe('…')
     expect(collapsed.classes()).toContain('sm:hidden')
     expect(collapsed.attributes('aria-label')).toBe('Chemin complet : C:\\Users\\Public\\Documents')
+    expect(collapsed.element.nextElementSibling?.textContent).toBe('/')
+    // Un clic sur « … » remonte au niveau masqué juste au-dessus.
+    await collapsed.trigger('click')
+    await settle()
+    expect(w.get('[data-test=files-crumbs]').text()).toContain('Public')
   })
 
   it('un chemin court n’est pas replié', async () => {
     const w = mountWith(FileBrowser, filesApi(), { machine: windowsMachine, apiBase: '', getToken: async () => 'x' })
     await settle()
-    await (w.vm as unknown as { load(path: string): Promise<void> }).load('C:\\')
-    await settle()
+    await load(w, 'C:\\')
     expect(w.find('[data-test=files-crumbs-collapsed]').exists()).toBe(false)
     expect(w.findAll('[data-test=files-crumb]').every((c) => !c.classes().includes('max-sm:hidden'))).toBe(true)
   })
 
-  it('barre d’actions : icônes de 44 px avec un nom accessible, le reste derrière « ⋯ »', async () => {
+  it('sans sélection : trois icônes de 44 px (Dossier parent, Rechercher, Envoyer un fichier), le reste dans « ⋯ »', async () => {
     const w = mountWith(FileBrowser, filesApi(), { machine: windowsMachine, apiBase: '', getToken: async () => 'x' })
     await settle()
-    for (const key of ['upload', 'download']) {
-      const button = w.get(`[data-test=files-${key}]`)
-      expect(button.attributes('data-phone')).toBe('icon')
-      expect(button.classes()).toEqual(expect.arrayContaining(['max-sm:size-11', 'max-sm:px-0']))
-      expect(button.attributes('aria-label')).toBeTruthy()
-      expect(button.get('span').classes()).toContain('max-sm:sr-only')
-    }
-    expect(w.get('[data-test=files-upload]').attributes('aria-label')).toBe('Téléverser')
-    for (const key of ['newFolder', 'delete']) expect(w.get(`[data-test=files-${key}]`).classes()).toContain('max-sm:hidden')
-    const more = w.get('[data-test=files-more]')
-    expect(more.classes()).toEqual(expect.arrayContaining(['sm:hidden', 'size-11']))
-    expect(more.attributes('aria-label')).toBe('Plus d’actions')
-    expect(more.attributes('aria-expanded')).toBe('false')
-    await more.trigger('click')
-    expect(more.attributes('aria-expanded')).toBe('true')
-    for (const key of ['newFolder', 'delete']) {
-      const button = w.get(`[data-test=files-${key}]`)
-      expect(button.classes()).not.toContain('max-sm:hidden')
-      expect(button.classes()).toContain('max-sm:h-11')
-    }
-    // Remonter d'un dossier : 44 px aussi.
+    await load(w, 'C:\\Users\\Public')
+    expect(w.get('[data-test=files-actions]').classes()).toContain('max-sm:hidden')
+    const bar = w.get('[data-test=files-phone-actions]')
+    expect(bar.classes()).toContain('sm:hidden')
     expect(w.get('[data-test=files-up]').classes()).toContain('max-sm:size-11')
+    for (const [test, name] of [['files-phone-search', 'Rechercher'], ['files-phone-upload', 'Envoyer un fichier']]) {
+      const button = bar.get(`[data-test=${test}]`)
+      expect(button.classes()).toContain('size-11')
+      expect(button.attributes('aria-label')).toBe(name)
+    }
+    const items = bar.findAll('[data-menu-item]').map((i) => i.attributes('data-menu-item'))
+    expect(items).toEqual(['Nouveau dossier', 'Actualiser', 'Copier le chemin'])
+    expect(bar.get('[data-test=files-more]').classes()).toContain('size-11')
+    // Ni Télécharger ni Supprimer sans sélection.
+    expect(bar.find('[data-test=files-phone-download]').exists()).toBe(false)
+    expect(bar.find('[data-test=files-more-delete]').exists()).toBe(false)
+  })
+
+  it('avec une sélection : Télécharger et « ⋯ » (Supprimer, confirmé avant tout appel)', async () => {
+    const fake = filesApi()
+    const w = mountWith(FileBrowser, fake, { machine: windowsMachine, apiBase: '', getToken: async () => 'x' })
+    await settle()
+    await load(w, 'C:\\Users\\Public')
+    await w.get('[data-test=files-row]').trigger('click')
+    const bar = w.get('[data-test=files-phone-actions]')
+    expect(bar.get('[data-test=files-phone-download]').text()).toBe('Télécharger')
+    expect(bar.find('[data-test=files-phone-search]').exists()).toBe(false)
+    const remove = bar.get('[data-test=files-more-delete]')
+    expect(remove.attributes('data-danger')).toBe('true')
+    await remove.trigger('click')
+    await settle()
+    // La confirmation s'ouvre ; rien n'est parti vers l'agent.
+    expect(w.get('[data-test=modal]').text()).toContain('Supprimer')
+    expect(fake.calls('POST', /\/files\/delete$/)).toHaveLength(0)
+  })
+
+  it('Rechercher filtre le dossier affiché ; Copier le chemin dit si le presse-papiers a refusé', async () => {
+    const w = mountWith(FileBrowser, filesApi(), { machine: windowsMachine, apiBase: '', getToken: async () => 'x' })
+    await settle()
+    await load(w, 'C:\\Users\\Public')
+    await w.get('[data-test=files-phone-search]').trigger('click')
+    await w.get('[data-test=files-search-input]').setValue('zzz')
+    expect(w.findAll('[data-test=files-row]')).toHaveLength(0)
+    await w.get('[data-test=files-search-input]').setValue('RAPP')
+    expect(w.findAll('[data-test=files-row]')).toHaveLength(1)
+
+    const writeText = async () => {
+      throw new Error('refusé')
+    }
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await w.get('[data-test=files-more-copyPath]').trigger('click')
+    await settle()
+    const notice = w.get('[data-test=files-copy-notice]')
+    expect(notice.attributes('role')).toBe('alert')
+    expect(notice.text()).toContain('Impossible de copier le chemin')
   })
 })
 
-describe('journaux d’événements au téléphone (point 4)', () => {
+describe('journaux d’événements au téléphone (#125, arbitrages 5 et 6)', () => {
   const LOGS = `/machines/${M}/event-logs`
   const api = () => fakeApi([me(['read_event_logs']), route('GET', LOGS, () => json({ records: [], next_cursor: null, page_size: 50 }))])
 
-  it('les filtres passent dans le panneau « Filtres », les actions secondaires dans « ⋯ »', async () => {
-    const w = mountWith(EventLogViewer, api(), { machineId: M })
+  it('le niveau reste visible en menu déroulant « Tous les niveaux » ; les autres filtres sont dans « Filtres »', async () => {
+    const fake = api()
+    const w = mountWith(EventLogViewer, fake, { machineId: M })
     await settle()
-    const panel = w.get('[data-test=filters-panel]')
-    const actions = w.get('[data-test=secondary-actions]')
-    expect(panel.classes()).toContain('max-sm:hidden')
-    expect(actions.classes()).toContain('max-sm:hidden')
+    const select = w.get<HTMLSelectElement>('[data-test=level-select]')
+    expect(select.element.closest('.max-sm\\:hidden')).toBeNull()
+    expect(select.findAll('option')[0]!.text()).toBe('Tous les niveaux')
+    expect(w.get('[data-test=level-pills]').classes()).toContain('max-sm:hidden')
     // Le choix du journal reste visible.
     expect(w.get('[data-log=system]').element.closest('.max-sm\\:hidden')).toBeNull()
+    const panel = w.get('[data-test=filters-panel]')
+    expect(panel.classes()).toContain('max-sm:hidden')
+    await select.setValue('error')
+    await settle()
+    expect(new URL(fake.calls('GET', LOGS).at(-1)!.url).searchParams.get('levels')).toBe('error')
+    // Le niveau est visible : il ne compte pas sur « Filtres ».
     const toggle = w.get('[data-test=filters-toggle]')
     expect(toggle.text()).toBe('Filtres')
     await toggle.trigger('click')
-    expect(toggle.attributes('aria-expanded')).toBe('true')
     expect(panel.classes()).not.toContain('max-sm:hidden')
-    // Un filtre posé est compté sur le bouton.
-    await w.get('[data-level-filter=error]').trigger('click')
+  })
+
+  it('chaque filtre posé devient une étiquette retirable d’un clic, comptée sur « Filtres »', async () => {
+    const w = mountWith(EventLogViewer, api(), { machineId: M })
     await settle()
-    expect(toggle.text()).toBe('Filtres (1)')
-    const more = w.get('[data-test=more-actions]')
-    expect(more.attributes('aria-label')).toBe('Plus d’actions')
-    await more.trigger('click')
-    expect(actions.classes()).not.toContain('max-sm:hidden')
-    expect(actions.find('[data-test=last-day]').exists()).toBe(true)
+    await w.get('[data-test=providers]').setValue('Service Control Manager')
+    await w.get('[data-test=event-ids]').setValue('7036')
+    await w.get('[data-test=apply]').trigger('click')
+    await settle()
+    expect(w.get('[data-test=filters-toggle]').text()).toBe('Filtres (2)')
+    const chips = w.findAll('[data-chip]')
+    expect(chips.map((c) => c.text())).toEqual(['Source : Service Control Manager', 'Identifiant : 7036'])
+    expect(chips[0]!.attributes('aria-label')).toBe('Retirer le filtre « Source : Service Control Manager »')
+    await chips[0]!.trigger('click')
+    await settle()
+    expect(w.findAll('[data-chip]').map((c) => c.attributes('data-chip'))).toEqual(['eventIds'])
+    expect(w.get('[data-test=filters-toggle]').text()).toBe('Filtres (1)')
+  })
+
+  it('« ⋯ » est le menu commun : 24 h d’erreurs et exports', async () => {
+    const w = mountWith(EventLogViewer, api(), { machineId: M })
+    await settle()
+    expect(w.get('[data-test=secondary-actions]').classes()).toContain('max-sm:hidden')
+    const items = w.get('[data-test=more-actions-menu]').findAll('[data-menu-item]').map((i) => i.attributes('data-menu-item'))
+    expect(items).toEqual(['Erreurs des dernières 24 h', 'Exporter en CSV', 'Exporter en JSON'])
   })
 })
 
@@ -190,5 +259,102 @@ describe('« Exécuter un script » au téléphone (point 19)', () => {
     const search = w.get('input[type=search]').element.closest('label')!
     expect(search.classList.contains('max-sm:basis-full')).toBe(true)
     expect(search.parentElement!.classList.contains('max-sm:flex-wrap')).toBe(true)
+  })
+})
+
+describe('menu « ⋯ » commun (#125, arbitrage 5)', () => {
+  const stubs = {
+    RmmIcon: true,
+    UIcon: true,
+    NuxtLink: defineComponent({ props: { to: String }, setup: (p, { slots }) => () => h('a', { href: p.to }, slots.default?.()) }),
+    UDrawer: defineComponent({ name: 'UDrawer', props: { direction: String, title: String, open: Boolean }, setup: (p, { slots }) => () => h('div', { 'data-drawer': p.direction }, [slots.default?.(), slots.body?.()]) }),
+    UDropdownMenu: defineComponent({ name: 'UDropdownMenu', props: { items: Array }, setup: (_p, { slots }) => () => h('div', { 'data-dropdown': '' }, slots.default?.()) }),
+  }
+  const items = [
+    { label: 'Renvoyer', test: 'item-a', onSelect: () => (chosen = 'a') },
+    { label: 'Supprimer', danger: true, test: 'item-b', onSelect: () => (chosen = 'b') },
+  ]
+  let chosen = ''
+  const mountMenu = (phone: boolean) => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (query: string) => ({ matches: phone && query === '(max-width: 639.98px)', media: query, addEventListener: () => {}, removeEventListener: () => {} }),
+    })
+    const i18n = createI18n({ legacy: false, locale: 'fr', messages: { fr } })
+    return mount(RmmMoreMenu, { props: { items }, global: { plugins: [i18n], stubs } })
+  }
+
+  it('au bureau, menu flottant ; sous 640 px, panneau depuis le bas', async () => {
+    const desktop = mountMenu(false)
+    await settle()
+    expect(desktop.find('[data-dropdown]').exists()).toBe(true)
+    expect(desktop.get('[data-test=more-actions]').attributes('data-menu')).toBe('dropdown')
+
+    const phone = mountMenu(true)
+    await settle()
+    expect(phone.get('[data-drawer]').attributes('data-drawer')).toBe('bottom')
+    expect(phone.get('[data-test=more-actions]').attributes('data-menu')).toBe('sheet')
+    const remove = phone.get('[data-test=item-b]')
+    expect(remove.classes()).toContain('text-(--err)')
+    await remove.trigger('click')
+    expect(chosen).toBe('b')
+  })
+
+})
+
+describe('bilan d’une exécution dans la liste (#125, arbitrages 1 et 2)', () => {
+  const kinds = (c: Parameters<typeof resultSummary>[0]) => resultSummary(c).segments.map((s) => [s.kind, s.count, s.tone])
+
+  it('pas terminée : pastille « En cours », « 2/4 réussis · 1 en cours · 1 échec » ; un compte à zéro ne s’affiche pas', () => {
+    const summary = resultSummary({ total: 4, succeeded: 2, failed: 1, active: 1, offline: 0, queued: 0 })
+    expect(summary.running).toBe(true)
+    expect(kinds({ total: 4, succeeded: 2, failed: 1, active: 1, offline: 0, queued: 0 })).toEqual([
+      ['succeeded', 2, 'neutral'],
+      ['running', 1, 'neutral'],
+      ['failed', 1, 'err'],
+    ])
+    expect(kinds({ total: 3, succeeded: 3, failed: 0, active: 0, offline: 0, queued: 0 })).toEqual([['succeeded', 3, 'neutral']])
+    expect(resultSummary({ total: 3, succeeded: 3, failed: 0, active: 0, offline: 0, queued: 0 }).running).toBe(false)
+  })
+
+  it('hors ligne : avertissement, jamais rouge ; « en attente » si elle partira au retour, « non exécuté » sinon', () => {
+    expect(kinds({ total: 5, succeeded: 1, failed: 0, active: 3, offline: 1, queued: 2 })).toEqual([
+      ['succeeded', 1, 'neutral'],
+      ['running', 1, 'neutral'],
+      ['waitingOffline', 2, 'warn'],
+      ['notRunOffline', 1, 'warn'],
+    ])
+    // En attente de son retour, l'exécution n'est pas finie.
+    expect(resultSummary({ total: 1, succeeded: 0, failed: 0, active: 1, offline: 0, queued: 1 }).running).toBe(true)
+  })
+
+  it('la somme des segments (réussies comprises) égale le total ; `queued` absent (API plus ancienne) : rien en attente', () => {
+    for (const c of [
+      { total: 9, succeeded: 2, failed: 3, active: 3, offline: 1, queued: 1 },
+      { total: 4, succeeded: 0, failed: 0, active: 0, offline: 4, queued: 0 },
+      { total: 2, succeeded: 1, failed: 0, active: 1, offline: 0 },
+    ]) {
+      expect(resultSummary(c).segments.reduce((n, s) => n + s.count, 0)).toBe(c.total)
+    }
+    expect(kinds({ total: 2, succeeded: 1, failed: 0, active: 1, offline: 0 })).toEqual([['succeeded', 1, 'neutral'], ['running', 1, 'neutral']])
+  })
+})
+
+describe('pastille d’une machine hors ligne (#125, arbitrage 2)', () => {
+  it('« En attente : hors ligne » et « Non exécuté : hors ligne » en avertissement, jamais en rouge', async () => {
+    for (const [status, label, state] of [
+      ['queued', 'En attente : hors ligne', 'waiting_offline'],
+      ['offline', 'Non exécuté : hors ligne', 'not_run_offline'],
+    ]) {
+      const w = mountWith(ExecutionStatusPill, fakeApi([]), { status, exitCode: null })
+      const pill = w.get('[data-status]')
+      expect(pill.text()).toBe(label)
+      expect(pill.attributes('data-state')).toBe(state)
+      expect(pill.classes()).toContain('text-(--warn)')
+      expect(pill.classes().join(' ')).not.toMatch(/--err/)
+    }
+    // Un échec reste rouge.
+    const failed = mountWith(ExecutionStatusPill, fakeApi([]), { status: 'completed', exitCode: 2 })
+    expect(failed.get('[data-status]').classes()).toContain('text-(--err)')
   })
 })

@@ -362,12 +362,15 @@ describe('écrans en fiches', () => {
     // Titre : le script en police mono ; état en haut à droite : le résultat.
     expect(failed!.get('.rmm-list__name').classes()).toEqual(expect.arrayContaining(['rmm-list__title', 'font-mono']))
     expect(failed!.get('.rmm-list__name').text()).toBe('Get-Date')
-    expect(failed!.get('.rmm-list__state').text()).toBe('3/4 réussis')
-    expect(failed!.get('.rmm-list__state').classes()).toContain('text-(--err)')
-    expect(passed!.get('.rmm-list__state').text()).toBe('2/2 réussis')
-    expect(passed!.get('.rmm-list__state').classes()).not.toContain('text-(--err)')
+    // Arbitrage 1 : « x/y réussis », puis les comptes non nuls ; seul « 1 échec » passe en rouge d'erreur.
+    const segments = (row: typeof failed) => row!.findAll('[data-segment]').map((seg) => [seg.attributes('data-segment'), seg.text().replace(/\s*·$/, '')])
+    expect(segments(failed)).toEqual([['succeeded', '3/4 réussis'], ['failed', '1 échec']])
+    expect(failed!.get('[data-segment="failed"]').classes()).toContain('text-(--err)')
+    expect(failed!.get('[data-segment="succeeded"]').classes()).not.toContain('text-(--err)')
+    expect(failed!.find('[data-test="result-running"]').exists()).toBe(false)
+    expect(segments(passed)).toEqual([['succeeded', '2/2 réussis']])
     // Une réussite reste neutre, jamais en vert (règle F).
-    expect(passed!.get('.rmm-list__state').classes().join(' ')).not.toMatch(/--ok/)
+    expect(passed!.get('.rmm-list__state').html()).not.toMatch(/--ok/)
     // Ligne 2 sans intitulé : interpréteur, contexte, heure.
     expect(failed!.get('[data-test="execution-meta"]').text()).toMatch(/^PowerShell · SYSTEM · .+/)
     expect(passed!.get('[data-test="execution-meta"]').text()).toMatch(/^Bash · Utilisateur connecté · .+/)
@@ -381,7 +384,13 @@ describe('écrans en fiches', () => {
     const users = readFileSync(resolve(process.cwd(), 'app/pages/users.vue'), 'utf8')
     expect(users).toContain('data-test="member-meta"')
     expect(users).toContain('data-test="invitation-meta"')
-    expect(users.match(/class="rmm-list__state" :data-label="\$t\('users.columns.role'\)"/g)).toHaveLength(2)
+    // Arbitrage 4 : en haut à droite l'état du compte (Actif, Désactivé ; Invité) ; le rôle passe en ligne 2
+    // avec la double authentification (orange si elle n'est pas activée), et reste une colonne au bureau.
+    expect(users).toContain('<span class="rmm-list__state sm:hidden" data-test="member-account-state">')
+    expect(users).toContain('<span class="rmm-list__state sm:hidden" data-test="invitation-account-state">')
+    expect(users.match(/class="rmm-list__desktop" :data-label="\$t\('users.columns.role'\)"/g)).toHaveLength(2)
+    expect(users).toMatch(/data-test="member-meta">\{\{ roleLabel\(m.role\) \}\}.*text-\(--warn\)/)
+    expect(users).toContain('data-test="invitation-meta">{{ roleLabel(inv.role) }} · ')
     expect(users.match(/rmm-list__desktop[^"]*" :data-label="\$t\('users.columns.(twoFactor|lastSignIn)'\)"/g)).toHaveLength(4)
   })
 

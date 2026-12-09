@@ -16,7 +16,10 @@
     "retry": "Retry",
     "save": "Save",
     "filters": "Filters",
-    "filtersCount": "Filters ({n})"
+    "filtersCount": "Filters ({n})",
+    "activeFilters": "Active filters",
+    "removeFilter": "Remove the “{filter}” filter",
+    "filterChip": "{label}: {value}"
   },
   "emails": {
     "greeting": "Hello {name},",
@@ -400,6 +403,11 @@
       "removeTitle": "Remove {name}?",
       "removeDescription": "This person immediately loses access to {organization}. Their account is not deleted.",
       "removed": "{name} was removed from the organisation"
+    },
+    "account": {
+      "active": "Active",
+      "invited": "Invited",
+      "disabled": "Disabled"
     }
   },
   "settings": {
@@ -578,8 +586,8 @@
       "timed_out": "Timed out",
       "cancelled": "Cancelled",
       "failed": "Failed",
-      "offline": "Offline",
-      "queued": "Waiting for catch-up"
+      "offline": "Not run: offline",
+      "queued": "Waiting: offline"
     },
     "machineStatus": {
       "online": "Online",
@@ -664,7 +672,13 @@
       "result": "Result",
       "resultCount": "{succeeded}/{total} succeeded | {succeeded}/{total} succeeded",
       "resultEmpty": "No device",
-      "resultRunning": "Running"
+      "resultRunning": "Running",
+      "segments": {
+        "running": "{n} running",
+        "failed": "{n} failure | {n} failures",
+        "waitingOffline": "{n} waiting: offline",
+        "notRunOffline": "{n} not run: offline | {n} not run: offline"
+      }
     },
     "detail": {
       "crumb": "Details",
@@ -789,7 +803,9 @@
         "channelRequired": "Enter the name of the channel to read.",
         "eventIdsInvalid": "Event IDs are numbers separated by commas.",
         "rangeInvalid": "The date range is invalid."
-      }
+      },
+      "allLevels": "All levels",
+      "levelsCount": "{n} levels"
     },
     "columns": {
       "level": "Level",
@@ -1085,7 +1101,8 @@
       "takeHint": "Opening a remote session closes the request.",
       "close": "Close",
       "closed": "Help request closed",
-      "alreadyClosed": "This help request was already closed."
+      "alreadyClosed": "This help request was already closed.",
+      "pending": "{n} help request | {n} help requests"
     }
   },
   "software": {
@@ -2584,9 +2601,12 @@
     },
     "actions": {
       "newFolder": "New folder",
-      "upload": "Upload",
+      "upload": "Upload a file",
       "download": "Download",
-      "delete": "Delete"
+      "delete": "Delete",
+      "search": "Search",
+      "refresh": "Refresh",
+      "copyPath": "Copy path"
     },
     "footer": {
       "itemsOne": "{n} item",
@@ -2657,9 +2677,14 @@
       "relay_busy": "Relay saturated: try again later.",
       "interrupted": "Transfer interrupted repeatedly: try again.",
       "generic": "The operation failed.",
-      "ai_session_open": "An AI agent’s visual troubleshooting session is open for you: stop it before acting from the console. The agent controls the keyboard and mouse of a device, possibly this one."
+      "ai_session_open": "An AI agent’s visual troubleshooting session is open for you: stop it before acting from the console. The agent controls the keyboard and mouse of a device, possibly this one.",
+      "copy": "Could not copy the path: the browser denied clipboard access."
     },
-    "pathCollapsed": "Full path: {path}"
+    "pathCollapsed": "Full path: {path}",
+    "search": {
+      "placeholder": "Search this folder"
+    },
+    "copied": "Path copied to the clipboard."
   },
   "mcp": {
     "consent": {

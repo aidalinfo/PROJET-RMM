@@ -18,6 +18,8 @@ import { useGroupEditor, useMachineGroups } from '~/composables/useMachineGroups
 import { apiErrorKey } from '~/utils/api-errors'
 import { DEVICE_PAGE_SIZE, MAX_SELECTION, OS_FAMILIES, parseDeviceQuery, toCsv, toDeviceQuery, toMachineQuery, type DeviceFilters } from '~/utils/device-query'
 import { executionLink } from '~/utils/execution-route'
+import type { FilterChip } from '~/utils/filter-chips'
+import type { MoreMenuItem } from '~/utils/more-menu'
 import { deploymentLink } from '~/utils/packages'
 import { formatDateTime, formatRelative } from '~/utils/parc-format'
 
@@ -214,12 +216,12 @@ async function exportCsv() {
 
 // En-tête (#125) : « Ajouter un appareil » reste le seul bouton principal ; logiciels, jetons d'enrôlement et
 // export passent dans le menu « ⋯ ».
-const moreItems = computed(() => {
-  const items: { label: string; icon: string; to?: string; disabled?: boolean; onSelect?: () => void }[] = [
-    { label: t('software.action'), icon: 'i-material-symbols-apps-outline-rounded', to: '/devices/software' },
+const moreItems = computed<MoreMenuItem[]>(() => {
+  const items: MoreMenuItem[] = [
+    { label: t('software.action'), icon: 'i-material-symbols-apps-outline-rounded', to: '/devices/software', test: 'more-software' },
   ]
-  if (can('manage_enrollment')) items.push({ label: t('enrollment.tokensAction'), icon: 'i-material-symbols-key-outline-rounded', to: '/devices/enrollment' })
-  items.push({ label: t('devices.export'), icon: 'i-material-symbols-download-outline-rounded', disabled: exporting.value || total.value === 0, onSelect: () => void exportCsv() })
+  if (can('manage_enrollment')) items.push({ label: t('enrollment.tokensAction'), icon: 'i-material-symbols-key-outline-rounded', to: '/devices/enrollment', test: 'more-enrollment' })
+  items.push({ label: t('devices.export'), icon: 'i-material-symbols-download-outline-rounded', disabled: exporting.value || total.value === 0, test: 'more-export', onSelect: () => void exportCsv() })
   return items
 })
 
@@ -239,6 +241,30 @@ const addOpen = ref(false)
 // Panneau des filtres au téléphone (#125, point 4) ; le bouton « Filtres » compte ceux qui sont posés.
 const filtersOpen = ref(false)
 const extraFilterCount = computed(() => [filters.value.help, filters.value.os, filters.value.group, filters.value.version, filters.value.disabled].filter(Boolean).length)
+// Filtres posés hors filtre principal, en étiquettes retirables au téléphone (#125, arbitrage 6).
+const filterChips = computed<FilterChip[]>(() => {
+  const f = filters.value
+  const chips: FilterChip[] = []
+  if (f.help) chips.push({ key: 'help', label: t('devices.help.filter') })
+  if (f.os) chips.push({ key: 'os', label: t(`devices.os.${f.os}`) })
+  if (f.group) chips.push({ key: 'group', label: groupName(f.group) })
+  if (f.version) chips.push({ key: 'version', label: t('common.filterChip', { label: t('devices.filters.version'), value: f.version }) })
+  if (f.disabled) chips.push({ key: 'disabled', label: t('devices.filters.includeDisabled') })
+  return chips
+})
+function removeFilter(key: string) {
+  if (key === 'help') update({ help: false })
+  else if (key === 'os') update({ os: '' })
+  else if (key === 'group') update({ group: '' })
+  else if (key === 'version') {
+    versionInput.value = ''
+    update({ version: '' })
+  } else if (key === 'disabled') update({ disabled: false })
+}
+// Demandes d'aide en attente (#125, arbitrage 7) : le filtre est dans « Filtres » au téléphone, mais un
+// bandeau « N demandes d'aide » reste visible tant qu'il y en a ; un clic applique le filtre.
+const helpBanner = computed(() => !filters.value.help && (helpCount.value ?? 0) > 0)
+
 const hasFilters = computed(() => !!(filters.value.q || filters.value.status !== 'all' || filters.value.os || filters.value.version || filters.value.help))
 const emptyText = computed(() => (currentGroup.value && !hasFilters.value ? t('devices.emptyGroup') : hasFilters.value ? t('devices.emptyFiltered') : t('devices.empty')))
 // Point 1 de #125 : la liste tient dans sa carte. Sous 1 360 px (carte de 952 px à 1 280 px), la colonne Agent
@@ -265,11 +291,7 @@ const agentColumn = 'hidden min-[1360px]:block'
       </div>
       <div class="flex gap-2.5">
         <button v-if="can('manage_enrollment')" type="button" class="rmm-btn rmm-btn--primary" data-test="add-device" @click="addOpen = true"><RmmIcon name="add" :size="18" />{{ $t('enrollment.addDevice') }}</button>
-        <UDropdownMenu :items="moreItems" :content="{ align: 'end' }">
-          <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer hover:bg-(--surface-2)" :title="$t('common.moreActions')" :aria-label="$t('common.moreActions')" data-test="more-actions">
-            <RmmIcon name="more-horiz" />
-          </button>
-        </UDropdownMenu>
+        <RmmMoreMenu :items="moreItems" />
       </div>
     </div>
 
@@ -350,6 +372,17 @@ const agentColumn = 'hidden min-[1360px]:block'
         </div>
       </div>
     </div>
+
+    <FilterChips class="sm:hidden" :chips="filterChips" @remove="removeFilter" />
+    <button
+      v-if="helpBanner"
+      type="button"
+      class="sm:hidden flex items-center gap-2.5 w-full px-3.5 py-3 rounded-(--radius-sm) border-0 bg-(--accent-soft) text-(--accent-strong) text-ui font-semibold text-left cursor-pointer"
+      data-test="help-banner"
+      @click="update({ help: true })"
+    >
+      <RmmIcon name="help" :size="20" /><span class="flex-1">{{ $t('devices.help.pending', { n: helpCount ?? 0 }, helpCount ?? 0) }}</span><RmmIcon name="chevron-right" :size="18" />
+    </button>
 
     <div v-if="filters.selected.length" class="flex items-center gap-1 py-2 pl-[18px] pr-2.5 rounded-(--radius) bg-(--accent-soft) flex-wrap" data-test="selection-bar">
       <span class="font-semibold mr-3">{{ $t('devices.selection.count', { n: filters.selected.length }) }}</span>

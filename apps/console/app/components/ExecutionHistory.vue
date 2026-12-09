@@ -12,7 +12,7 @@ import { useI18n } from 'vue-i18n'
 
 import ErrorState from '~/components/ErrorState.vue'
 import RmmIcon from '~/components/RmmIcon.vue'
-import { resultIsError } from '~/utils/exit-code'
+import { type ResultSegment, type ResultTone, resultSummary } from '~/utils/execution-result'
 import { formatTime, intlLocale } from '~/utils/parc-format'
 import { useRmmClient } from '~/utils/rmm-client'
 
@@ -48,17 +48,15 @@ const dateFmt = computed(() => new Intl.DateTimeFormat(locale.value === 'en' ? '
 const firstLine = (script: string) => script.split(/\r?\n/).find((l) => l.trim())?.trim() ?? ''
 const page = computed(() => Math.floor(offset.value / props.pageSize) + 1)
 // Tient dans la carte de 960 px de la console à 1 280 px (#125) : 804 px de pistes, 6 gouttières, 2 retraits.
-const cols = 'grid-cols-[130px_minmax(180px,2fr)_100px_150px_minmax(110px,1fr)_110px_24px]'
+const cols = 'grid-cols-[130px_minmax(180px,2fr)_100px_150px_minmax(110px,1fr)_minmax(110px,1.2fr)_24px]'
 
 type Execution = Schemas['ExecutionDto']
 
-/** Bilan de la colonne « Résultat » : « 3/4 réussis », « En cours », ou « — » sans bilan. */
-function resultText(e: Execution): string {
-  const r = e.results
-  if (!r) return '—'
-  if (r.total === 0) return t('executions.history.resultEmpty')
-  if (r.active > 0) return t('executions.history.resultRunning')
-  return t('executions.history.resultCount', { succeeded: r.succeeded, total: r.total }, r.succeeded)
+/** Bilan de la colonne « Résultat » (#125, arbitrages 1 et 2) : segments de `resultSummary`. */
+const TONE_CLASS: Record<ResultTone, string> = { neutral: 'text-(--text-2)', err: 'text-(--err) font-medium', warn: 'text-(--warn) font-medium' }
+function segmentText(seg: ResultSegment, total: number): string {
+  if (seg.kind === 'succeeded') return t('executions.history.resultCount', { succeeded: seg.count, total }, seg.count)
+  return t(`executions.history.segments.${seg.kind}`, { n: seg.count }, seg.count)
 }
 
 /** Heure seule le jour même, sinon jour, mois et heure : la ligne 2 de la fiche reste courte. */
@@ -101,7 +99,19 @@ function metaLine(e: Execution): string {
           <span class="rmm-list__desktop"><span class="rmm-pill bg-(--surface-2) text-(--text)">{{ t(`executions.shell.${e.shell}`) }}</span></span>
           <span class="rmm-list__desktop flex items-center gap-1.5 text-ui"><RmmIcon :name="e.context === 'system' ? 'shield' : 'person'" :size="16" class="text-(--text-2)" />{{ t(`executions.context.${e.context}`) }}</span>
           <span class="rmm-list__desktop text-ui text-(--text-2) truncate">{{ authorName ? authorName(e.author) : e.author }}</span>
-          <span class="rmm-list__state text-ui whitespace-nowrap" :class="resultIsError(e.results) ? 'text-(--err) font-medium' : 'text-(--text-2)'" data-test="execution-result">{{ resultText(e) }}</span>
+          <span class="rmm-list__state flex flex-wrap items-center justify-end sm:justify-start gap-x-1.5 gap-y-0.5 text-ui max-sm:max-w-[55%]" data-test="execution-result">
+            <template v-if="!e.results">—</template>
+            <template v-else-if="e.results.total === 0"><span class="text-(--text-2)">{{ t('executions.history.resultEmpty') }}</span></template>
+            <template v-else>
+              <span v-if="resultSummary(e.results).running" class="rmm-pill bg-(--accent-soft) text-(--accent-strong)" data-test="result-running">{{ t('executions.history.resultRunning') }}</span>
+              <span
+                v-for="(seg, i) in resultSummary(e.results).segments"
+                :key="seg.kind"
+                :class="TONE_CLASS[seg.tone]"
+                :data-segment="seg.kind"
+              >{{ segmentText(seg, e.results.total) }}<span v-if="i < resultSummary(e.results).segments.length - 1" class="text-(--text-3) font-normal" aria-hidden="true">&nbsp;·</span></span>
+            </template>
+          </span>
           <span class="rmm-list__meta sm:hidden" data-test="execution-meta">{{ metaLine(e) }}</span>
           <RmmIcon name="chevron-right" :size="18" class="rmm-list__desktop text-(--text-3)" />
         </NuxtLink>

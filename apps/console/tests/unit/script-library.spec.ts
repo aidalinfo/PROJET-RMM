@@ -106,21 +106,24 @@ describe('ScriptLibrary', () => {
     ])
   })
 
-  it('au téléphone, au-delà de 2 actions : modifier et supprimer derrière « ⋯ » (#125)', async () => {
+  it('au téléphone, au-delà de 2 actions : modifier et supprimer dans le menu « ⋯ » commun (#125)', async () => {
     const { fake } = setup(['manage_scripts', 'run_commands'])
     const w = mountWith(ScriptLibrary, fake)
     await settle()
     const more = w.get('[data-test=more-actions]')
     expect(more.classes()).toContain('sm:hidden')
     expect(more.attributes('aria-label')).toBe('Plus d’actions')
-    expect(more.attributes('aria-expanded')).toBe('false')
     expect(w.get('[data-test=edit-script]').classes()).toContain('max-sm:hidden')
     expect(w.get('[data-test=delete-script]').classes()).toContain('max-sm:hidden')
     expect(w.get('[data-test=run-script]').classes()).not.toContain('max-sm:hidden')
-    await more.trigger('click')
-    expect(more.attributes('aria-expanded')).toBe('true')
-    expect(w.get('[data-test=edit-script]').classes()).not.toContain('max-sm:hidden')
-    expect(w.get('[data-test=delete-script]').classes()).not.toContain('max-sm:hidden')
+    const remove = w.get('[data-test=more-delete-script]')
+    expect(w.get('[data-test=more-edit-script]').exists()).toBe(true)
+    expect(remove.attributes('data-danger')).toBe('true')
+    // Supprimer depuis le menu ouvre la confirmation, sans appel.
+    await remove.trigger('click')
+    await settle()
+    expect(w.find('[data-test=modal]').exists()).toBe(true)
+    expect(fake.calls('DELETE', /\/scripts\//)).toHaveLength(0)
   })
 
   it('2 actions au plus : pas de « ⋯ »', async () => {
