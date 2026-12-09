@@ -526,6 +526,32 @@ describe('DesktopView', () => {
     expect(w.get('[data-test="send-clipboard"]').attributes('title')).toBe('Send clipboard')
   })
 
+  it('poste Windows sans sas.dll (Server Core) : la réponse de l’agent désactive Ctrl+Alt+Suppr et le dit', async () => {
+    const api = fakeApi([openRoute('none')])
+    const w = mountView(api, 'fr')
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    const socket = FakeSocket.last()
+    socket.open()
+    socket.receive(encodeVideoFrame(header(), Uint8Array.from(SPS_IDR)))
+    await settle()
+    const unavailable = 'Ctrl+Alt+Suppr indisponible sur cet appareil : Windows sans sas.dll (Windows Server Core). La combinaison n’a pas été transmise.'
+
+    await w.get('[data-test="ctrl-alt-del"]').trigger('click')
+    await settle()
+    expect(sentControls(socket).filter((c) => c.type === 'secure_attention')).toHaveLength(1)
+    socket.receive(control({ type: 'secure_attention_unavailable' }))
+    await settle()
+    expect(w.get('[data-test="desktop-notice"]').text()).toBe(unavailable)
+    const cad = w.get('[data-test="ctrl-alt-del"]')
+    expect(cad.attributes('aria-disabled')).toBe('true')
+    expect(cad.attributes('title')).toBe(unavailable)
+    // Plus de nouvelle demande : le poste n'a pas de quoi l'envoyer.
+    await cad.trigger('click')
+    await settle()
+    expect(sentControls(socket).filter((c) => c.type === 'secure_attention')).toHaveLength(1)
+  })
+
   it('poste macOS : Ctrl+Alt+Suppr inactif avec la raison, presse-papiers actif', async () => {
     const mac = { ...machine, os_family: 'macos', os_name: 'macOS', agent_version: '0.2.0' }
     const w = mountView(fakeApi([openRoute('none')]), 'fr', mac)

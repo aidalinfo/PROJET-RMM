@@ -544,6 +544,10 @@ pub enum DesktopControl {
     ControlAvailable {
         available: bool,
     },
+    /// Ctrl+Alt+Suppr demandé (`secure_attention`) mais impossible sur ce poste : Windows sans
+    /// `sas.dll` (Server Core). Réponse à la demande, rien n'a été envoyé ; le navigateur le dit au
+    /// technicien. Un navigateur antérieur à ce message l'ignore.
+    SecureAttentionUnavailable,
 }
 
 /// Numérotation que porte un message du navigateur.
@@ -609,7 +613,8 @@ impl DesktopControl {
             | Self::Pong { .. }
             | Self::Consent { .. }
             | Self::ControlPaused { .. }
-            | Self::ControlAvailable { .. } => role == LegRole::Agent,
+            | Self::ControlAvailable { .. }
+            | Self::SecureAttentionUnavailable => role == LegRole::Agent,
         }
     }
 
@@ -1217,6 +1222,10 @@ mod tests {
                 DesktopControl::ControlAvailable { available: false },
                 serde_json::json!({"type": "control_available", "available": false}),
             ),
+            (
+                DesktopControl::SecureAttentionUnavailable,
+                serde_json::json!({"type": "secure_attention_unavailable"}),
+            ),
         ];
         for (control, json) in cases {
             assert_eq!(serde_json::to_value(&control).expect("json"), json);
@@ -1272,6 +1281,7 @@ mod tests {
         for control in [
             DesktopControl::ControlPaused { paused: false },
             DesktopControl::ControlAvailable { available: false },
+            DesktopControl::SecureAttentionUnavailable,
         ] {
             let json = control.to_json().expect("json");
             assert_eq!(

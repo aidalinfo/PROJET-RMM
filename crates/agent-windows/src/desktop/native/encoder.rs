@@ -8,12 +8,18 @@
 //! - s'il n'y a pas de Media Foundation (Windows N sans le Media Feature Pack, Server Core), la
 //!   liste est vide et la chaîne retombe sur les tuiles JPEG.
 //!
+//! `mfplat.dll` n'est **jamais** importée par le binaire (issue #44 : sans elle, le chargeur de
+//! Windows refuserait de lancer l'agent) : ses fonctions sont résolues à la demande ([`MfPlat`],
+//! [`crate::system_dll`]) ; les interfaces COM, elles, passent par leurs tables de méthodes.
+//!
 //! Réglages : profil de base (aucune image B, décodable par tous les navigateurs), mode faible
 //! latence, débit constant ajustable en cours de route (`CODECAPI_AVEncCommonMeanBitRate`), images
 //! clés à la demande (`CODECAPI_AVEncVideoForceKeyFrame`) et très espacées sinon. Les images sont
 //! fournies en mémoire système (NV12 converti par [`bgra_to_nv12`]).
 
+use std::ffi::c_void;
 use std::mem::ManuallyDrop;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use rmm_protocol::desktop::VideoCodec;
@@ -22,27 +28,27 @@ use windows::Win32::Media::MediaFoundation::{
     CODECAPI_AVEncCommonMeanBitRate, CODECAPI_AVEncCommonRateControlMode,
     CODECAPI_AVEncMPVDefaultBPictureCount, CODECAPI_AVEncMPVGOPSize,
     CODECAPI_AVEncVideoForceKeyFrame, CODECAPI_AVLowLatencyMode, ICodecAPI, IMFActivate,
-    IMFMediaEventGenerator, IMFMediaType, IMFSample, IMFTransform, METransformHaveOutput,
-    METransformNeedInput, MF_E_NO_EVENTS_AVAILABLE, MF_E_TRANSFORM_NEED_MORE_INPUT,
-    MF_E_TRANSFORM_STREAM_CHANGE, MF_EVENT_FLAG_NO_WAIT, MF_LOW_LATENCY, MF_MT_AVG_BITRATE,
-    MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE,
-    MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE, MF_TRANSFORM_ASYNC,
-    MF_TRANSFORM_ASYNC_UNLOCK, MF_VERSION, MFCreateMediaType, MFCreateMemoryBuffer, MFCreateSample,
-    MFMediaType_Video, MFSTARTUP_FULL, MFStartup, MFT_CATEGORY_VIDEO_ENCODER, MFT_ENUM_FLAG,
-    MFT_ENUM_FLAG_HARDWARE, MFT_ENUM_FLAG_SORTANDFILTER, MFT_ENUM_FLAG_SYNCMFT,
-    MFT_FRIENDLY_NAME_Attribute, MFT_MESSAGE_NOTIFY_BEGIN_STREAMING,
+    IMFMediaBuffer, IMFMediaEventGenerator, IMFMediaType, IMFSample, IMFTransform,
+    METransformHaveOutput, METransformNeedInput, MF_E_NO_EVENTS_AVAILABLE,
+    MF_E_TRANSFORM_NEED_MORE_INPUT, MF_E_TRANSFORM_STREAM_CHANGE, MF_EVENT_FLAG_NO_WAIT,
+    MF_LOW_LATENCY, MF_MT_AVG_BITRATE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE,
+    MF_MT_MAJOR_TYPE, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
+    MF_TRANSFORM_ASYNC, MF_TRANSFORM_ASYNC_UNLOCK, MF_VERSION, MFMediaType_Video, MFSTARTUP_FULL,
+    MFT_CATEGORY_VIDEO_ENCODER, MFT_ENUM_FLAG, MFT_ENUM_FLAG_HARDWARE, MFT_ENUM_FLAG_SORTANDFILTER,
+    MFT_ENUM_FLAG_SYNCMFT, MFT_FRIENDLY_NAME_Attribute, MFT_MESSAGE_NOTIFY_BEGIN_STREAMING,
     MFT_MESSAGE_NOTIFY_START_OF_STREAM, MFT_OUTPUT_DATA_BUFFER, MFT_OUTPUT_STREAM_PROVIDES_SAMPLES,
-    MFT_REGISTER_TYPE_INFO, MFTEnumEx, MFVideoFormat_H264, MFVideoFormat_NV12,
-    MFVideoInterlace_Progressive, eAVEncCommonRateControlMode_CBR, eAVEncH264VProfile_Base,
+    MFT_REGISTER_TYPE_INFO, MFVideoFormat_H264, MFVideoFormat_NV12, MFVideoInterlace_Progressive,
+    eAVEncCommonRateControlMode_CBR, eAVEncH264VProfile_Base,
 };
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Variant::{VARIANT, VT_BOOL, VT_UI4};
-use windows::core::{GUID, Interface, PWSTR};
+use windows::core::{GUID, HRESULT, Interface, PWSTR};
 
 use crate::SystemError;
 use crate::desktop::h264::contains_idr;
 use crate::desktop::pipeline::{Encoded, EncoderInfo, FrameEncoder};
 use crate::desktop::pixels::{Frame, bgra_to_nv12};
+use crate::system_dll::{MEDIA_FOUNDATION_DLL, RawProc, SystemLibrary};
 
 /// Attente maximale d'un événement d'une transformée asynchrone.
 const EVENT_WAIT: Duration = Duration::from_millis(200);
@@ -75,11 +81,120 @@ fn mf(call: &'static str) -> impl Fn(windows::core::Error) -> SystemError {
     move |error| SystemError::from_windows(call, &error)
 }
 
+type StartupFn = unsafe extern "system" fn(version: u32, flags: u32) -> HRESULT;
+type TEnumExFn = unsafe extern "system" fn(
+    category: GUID,
+    flags: u32,
+    input: *const MFT_REGISTER_TYPE_INFO,
+    output: *const MFT_REGISTER_TYPE_INFO,
+    activates: *mut *mut *mut c_void,
+    count: *mut u32,
+) -> HRESULT;
+type CreateFn = unsafe extern "system" fn(object: *mut *mut c_void) -> HRESULT;
+type CreateBufferFn =
+    unsafe extern "system" fn(max_length: u32, buffer: *mut *mut c_void) -> HRESULT;
+
+/// Fonctions de `mfplat.dll` utilisées par l'encodeur, résolues une fois pour le processus.
+/// Signatures recopiées de celles que le crate `windows` 0.62 déclare (`link!`) pour ces fonctions.
+struct MfPlat {
+    startup: StartupFn,
+    tenum_ex: TEnumExFn,
+    create_media_type: CreateFn,
+    create_memory_buffer: CreateBufferFn,
+    create_sample: CreateFn,
+}
+
+impl MfPlat {
+    /// Media Foundation chargée, ou la raison de son absence (Server Core, Windows N).
+    fn get() -> Result<&'static Self, SystemError> {
+        static MFPLAT: OnceLock<Result<MfPlat, SystemError>> = OnceLock::new();
+        MFPLAT
+            .get_or_init(Self::load)
+            .as_ref()
+            .map_err(Clone::clone)
+    }
+
+    fn load() -> Result<Self, SystemError> {
+        let library = SystemLibrary::load(MEDIA_FOUNDATION_DLL)?;
+        let symbol = |name| library.symbol(name);
+        // SAFETY : chaque adresse est celle de la fonction exportée du même nom par `mfplat.dll`,
+        // convertie vers sa signature documentée (identique à la déclaration du crate `windows`).
+        unsafe {
+            Ok(Self {
+                startup: std::mem::transmute::<RawProc, StartupFn>(symbol(c"MFStartup")?),
+                tenum_ex: std::mem::transmute::<RawProc, TEnumExFn>(symbol(c"MFTEnumEx")?),
+                create_media_type: std::mem::transmute::<RawProc, CreateFn>(symbol(
+                    c"MFCreateMediaType",
+                )?),
+                create_memory_buffer: std::mem::transmute::<RawProc, CreateBufferFn>(symbol(
+                    c"MFCreateMemoryBuffer",
+                )?),
+                create_sample: std::mem::transmute::<RawProc, CreateFn>(symbol(c"MFCreateSample")?),
+            })
+        }
+    }
+}
+
+/// Objet COM rendu par une fonction de création (`HRESULT` + pointeur de sortie).
+///
+/// # Safety
+///
+/// `create` doit écrire dans son argument un pointeur d'interface `T` dont l'appelant reçoit la
+/// référence (convention des fonctions `MFCreate*`).
+unsafe fn created<T: Interface>(
+    call: &'static str,
+    create: impl FnOnce(*mut *mut c_void) -> HRESULT,
+) -> Result<T, SystemError> {
+    let mut raw: *mut c_void = std::ptr::null_mut();
+    create(&mut raw).ok().map_err(mf(call))?;
+    if raw.is_null() {
+        return Err(SystemError::other(call, "pointeur nul"));
+    }
+    // SAFETY : pointeur non nul d'une interface `T` dont la référence nous est transmise.
+    Ok(unsafe { T::from_raw(raw) })
+}
+
+/// `MFCreateMediaType`.
+fn create_media_type() -> Result<IMFMediaType, SystemError> {
+    let api = MfPlat::get()?;
+    // SAFETY : `MFCreateMediaType` rend un `IMFMediaType` dont l'appelant reçoit la référence.
+    unsafe { created("MFCreateMediaType", |out| (api.create_media_type)(out)) }
+}
+
+/// `MFCreateMemoryBuffer`.
+fn create_memory_buffer(len: u32) -> Result<IMFMediaBuffer, SystemError> {
+    let api = MfPlat::get()?;
+    // SAFETY : `MFCreateMemoryBuffer` rend un `IMFMediaBuffer` dont l'appelant reçoit la référence.
+    unsafe {
+        created("MFCreateMemoryBuffer", |out| {
+            (api.create_memory_buffer)(len, out)
+        })
+    }
+}
+
+/// `MFCreateSample`.
+fn create_sample() -> Result<IMFSample, SystemError> {
+    let api = MfPlat::get()?;
+    // SAFETY : `MFCreateSample` rend un `IMFSample` dont l'appelant reçoit la référence.
+    unsafe { created("MFCreateSample", |out| (api.create_sample)(out)) }
+}
+
 /// Encodeurs H.264 disponibles : matériel d'abord, puis logiciel. Vide sans Media Foundation.
 pub(crate) fn h264_encoders() -> Vec<Box<dyn FrameEncoder<SystemError>>> {
+    let api = match MfPlat::get() {
+        Ok(api) => api,
+        Err(error) => {
+            tracing::warn!(
+                %error,
+                dll = MEDIA_FOUNDATION_DLL,
+                "Media Foundation absente (Server Core, Windows N) : repli JPEG"
+            );
+            return Vec::new();
+        }
+    };
     // SAFETY : initialisation de Media Foundation pour le processus (jamais arrêtée : l'assistant
     // vit le temps d'une session).
-    if let Err(error) = unsafe { MFStartup(MF_VERSION, MFSTARTUP_FULL) } {
+    if let Err(error) = unsafe { (api.startup)(MF_VERSION, MFSTARTUP_FULL) }.ok() {
         tracing::warn!(%error, "Media Foundation indisponible : repli JPEG");
         return Vec::new();
     }
@@ -88,7 +203,7 @@ pub(crate) fn h264_encoders() -> Vec<Box<dyn FrameEncoder<SystemError>>> {
         (MFT_ENUM_FLAG_HARDWARE | MFT_ENUM_FLAG_SORTANDFILTER, true),
         (MFT_ENUM_FLAG_SYNCMFT | MFT_ENUM_FLAG_SORTANDFILTER, false),
     ] {
-        match enumerate(flags) {
+        match enumerate(api, flags) {
             Ok(found) => {
                 if let Some(activate) = found.into_iter().next() {
                     let encoder = MfH264::new(activate, hardware);
@@ -102,7 +217,7 @@ pub(crate) fn h264_encoders() -> Vec<Box<dyn FrameEncoder<SystemError>>> {
     encoders
 }
 
-fn enumerate(flags: MFT_ENUM_FLAG) -> Result<Vec<IMFActivate>, SystemError> {
+fn enumerate(api: &MfPlat, flags: MFT_ENUM_FLAG) -> Result<Vec<IMFActivate>, SystemError> {
     let input = MFT_REGISTER_TYPE_INFO {
         guidMajorType: MFMediaType_Video,
         guidSubtype: MFVideoFormat_NV12,
@@ -116,14 +231,15 @@ fn enumerate(flags: MFT_ENUM_FLAG) -> Result<Vec<IMFActivate>, SystemError> {
     // SAFETY : types locaux ; le tableau rendu est parcouru puis libéré par `CoTaskMemFree`, chaque
     // élément étant repris (et donc libéré) une fois.
     unsafe {
-        MFTEnumEx(
+        (api.tenum_ex)(
             MFT_CATEGORY_VIDEO_ENCODER,
-            flags,
-            Some(&raw const input),
-            Some(&raw const output),
-            &mut array,
-            &mut count,
+            flags.0 as u32,
+            &raw const input,
+            &raw const output,
+            (&raw mut array).cast(),
+            &raw mut count,
         )
+        .ok()
         .map_err(mf("MFTEnumEx"))?;
         let mut found = Vec::new();
         if !array.is_null() {
@@ -256,7 +372,7 @@ impl MfH264 {
             let size = (u64::from(width) << 32) | u64::from(height);
             let rate = (u64::from(fps) << 32) | 1;
             let aspect = (1u64 << 32) | 1;
-            let output_type = MFCreateMediaType().map_err(mf("MFCreateMediaType"))?;
+            let output_type = create_media_type()?;
             output_type
                 .SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)
                 .map_err(mf("MF_MT_MAJOR_TYPE"))?;
@@ -285,7 +401,7 @@ impl MfH264 {
                 .SetOutputType(output_id, &output_type, 0)
                 .map_err(mf("SetOutputType"))?;
 
-            let input_type = MFCreateMediaType().map_err(mf("MFCreateMediaType"))?;
+            let input_type = create_media_type()?;
             input_type
                 .SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)
                 .map_err(mf("MF_MT_MAJOR_TYPE"))?;
@@ -385,7 +501,7 @@ impl MfH264 {
         let duration = 10_000_000 / i64::from(fps.max(1));
         // SAFETY : tampon de `len` octets, verrouillé le temps de la copie.
         unsafe {
-            let buffer = MFCreateMemoryBuffer(len).map_err(mf("MFCreateMemoryBuffer"))?;
+            let buffer = create_memory_buffer(len)?;
             let mut data: *mut u8 = std::ptr::null_mut();
             buffer
                 .Lock(&mut data, None, None)
@@ -395,7 +511,7 @@ impl MfH264 {
             buffer
                 .SetCurrentLength(len)
                 .map_err(mf("SetCurrentLength"))?;
-            let sample = MFCreateSample().map_err(mf("MFCreateSample"))?;
+            let sample = create_sample()?;
             sample.AddBuffer(&buffer).map_err(mf("AddBuffer"))?;
             sample
                 .SetSampleTime(self.frame_index * duration)
@@ -425,8 +541,8 @@ impl MfH264 {
                 None
             } else {
                 let size = info.cbSize.max(session.width * session.height * 3 / 2);
-                let buffer = MFCreateMemoryBuffer(size).map_err(mf("MFCreateMemoryBuffer"))?;
-                let sample = MFCreateSample().map_err(mf("MFCreateSample"))?;
+                let buffer = create_memory_buffer(size)?;
+                let sample = create_sample()?;
                 sample.AddBuffer(&buffer).map_err(mf("AddBuffer"))?;
                 Some(sample)
             };

@@ -382,6 +382,8 @@ async fn open_desktop(
     // La surveillance ne garde qu'une référence faible : la fin de l'assistant (tube des images
     // fermé) ferme toujours la file des trames, donc la session.
     let announcer = frames_tx.downgrade();
+    // Réponse au technicien d'un Ctrl+Alt+Suppr impossible (fil des contrôles), en référence faible.
+    let sas_announcer = frames_tx.downgrade();
     {
         let paused = Arc::clone(&paused);
         std::thread::Builder::new()
@@ -436,7 +438,14 @@ async fn open_desktop(
                         continue;
                     }
                     if control == DesktopControl::SecureAttention {
-                        sas.secure_attention();
+                        if !sas.secure_attention() {
+                            // `sas.dll` absente (Server Core) : le technicien le lit dans la console
+                            // au lieu d'un bouton sans effet (issue #44).
+                            announce_control(
+                                &sas_announcer,
+                                &DesktopControl::SecureAttentionUnavailable,
+                            );
+                        }
                         continue;
                     }
                     if let Err(error) = write_control(&mut pipe, &control) {
@@ -498,6 +507,23 @@ async fn open_desktop(
     match refused {
         Some(reason) => Err(reason),
         None => result,
+    }
+}
+
+/// Envoie un contrôle au technicien par la file des trames (sans effet si la session est finie).
+fn announce_control(frames: &mpsc::WeakSender<RelayFrame>, control: &DesktopControl) {
+    let json = match control.to_json() {
+        Ok(json) => json,
+        Err(error) => {
+            tracing::warn!(%error, "contrôle pour le technicien non encodé");
+            return;
+        }
+    };
+    let Some(frames) = frames.upgrade() else {
+        return;
+    };
+    if frames.blocking_send(RelayFrame::Control(json)).is_err() {
+        tracing::debug!("annonce au technicien non remise");
     }
 }
 

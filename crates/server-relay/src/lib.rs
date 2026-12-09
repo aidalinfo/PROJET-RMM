@@ -1628,7 +1628,8 @@ fn acts_on_machine(bytes: &[u8]) -> bool {
         | DesktopControl::Pong { .. }
         | DesktopControl::Consent { .. }
         | DesktopControl::ControlPaused { .. }
-        | DesktopControl::ControlAvailable { .. } => false,
+        | DesktopControl::ControlAvailable { .. }
+        | DesktopControl::SecureAttentionUnavailable => false,
     }
 }
 

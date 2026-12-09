@@ -156,9 +156,11 @@ const MOBILE_ICONS: Record<MobileAction, string> = { back: 'arrow-back', home: '
 const linux = computed(() => props.machine.os_family === 'linux')
 /** Poste macOS : pas de Ctrl+Alt+Suppr (sans objet sur un Mac) ; presse-papiers relayé (ADR 0019). */
 const macos = computed(() => props.machine.os_family === 'macos')
-const noSecureAttention = computed(() => linux.value || macos.value)
+/** Poste Windows sans `sas.dll` (Server Core) : appris à la première demande (`secure_attention_unavailable`). */
+const secureAttentionMissing = ref(false)
+const noSecureAttention = computed(() => linux.value || macos.value || secureAttentionMissing.value)
 const clipboardTitle = computed(() => (linux.value ? t('desktop.linux.clipboard') : t('desktop.actions.sendClipboard')))
-const ctrlAltDelTitle = computed(() => (linux.value ? t('desktop.linux.ctrlAltDel') : macos.value ? t('desktop.macos.ctrlAltDel') : t('desktop.actions.ctrlAltDel')))
+const ctrlAltDelTitle = computed(() => (linux.value ? t('desktop.linux.ctrlAltDel') : macos.value ? t('desktop.macos.ctrlAltDel') : secureAttentionMissing.value ? t('desktop.windows.ctrlAltDelUnavailable') : t('desktop.actions.ctrlAltDel')))
 const remoteClipboard = ref<string | null>(null)
 /** Menu « Clavier » : raccourcis du système du poste, combinaison libre, modificateurs maintenus. */
 const kbOs = computed(() => keyboardOs(props.machine.os_family))
@@ -302,6 +304,10 @@ function onControl(control: AgentControl) {
     case 'control_available':
       controlUnavailable.value = !control.available
       if (control.available && notice.value === t('desktop.android.accessibility.requested')) notice.value = null
+      break
+    case 'secure_attention_unavailable':
+      secureAttentionMissing.value = true
+      notice.value = t('desktop.windows.ctrlAltDelUnavailable')
       break
   }
 }

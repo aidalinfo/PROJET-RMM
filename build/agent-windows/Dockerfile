@@ -68,9 +68,12 @@ ARG TARGETS="x86_64-pc-windows-msvc aarch64-pc-windows-msvc"
 ARG CARGO_FEATURES=""
 # CRT liée statiquement : un Windows vierge n'a pas VCRUNTIME140.dll (le binaire sortait en
 # 0xC0000135 STATUS_DLL_NOT_FOUND). L'agent est un fichier unique, sans dépendance d'exécution
-# (CDC §4.1, §9.2). La boucle refuse ensuite tout binaire qui importerait encore la CRT.
+# (CDC §4.1, §9.2). La boucle refuse ensuite tout binaire qui importerait encore la CRT, ou une DLL
+# hors de la liste blanche des DLL présentes sur Windows Server Core et Windows N (check-imports.sh,
+# imports-autorisees.txt ; issue #44 : sas.dll et mfplat.dll importées, agent qui ne démarrait pas).
 ENV CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static" \
     CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static"
+COPY build/agent-windows/check-imports.sh build/agent-windows/imports-autorisees.txt /usr/local/share/rmm-imports/
 RUN set -eu; \
     for target in ${TARGETS}; do \
       start=$(date +%s); \
@@ -81,9 +84,8 @@ RUN set -eu; \
       exe="target/${target}/release/rmm-agent-windows.exe"; \
       llvm-readobj --coff-imports "${exe}" | sed -n 's/^ *Name: //p' | sort -u > "/tmp/imports-${target}"; \
       echo "DLL importées (${target}) :"; cat "/tmp/imports-${target}"; \
-      if grep -iqE '^(vcruntime|msvcp|ucrtbase|api-ms-win-crt-)' "/tmp/imports-${target}"; then \
-        echo "${exe} dépend encore de la CRT redistribuable : refusé" >&2; exit 1; \
-      fi; \
+      sh /usr/local/share/rmm-imports/check-imports.sh "/tmp/imports-${target}" \
+        /usr/local/share/rmm-imports/imports-autorisees.txt || { echo "${exe} refusé" >&2; exit 1; }; \
       mkdir -p "/out/${target}"; \
       cp "${exe}" "/out/${target}/rmm-agent.exe"; \
     done

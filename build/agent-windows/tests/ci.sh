@@ -1,6 +1,7 @@
 #!/bin/sh
 # Tests des scripts de construction de l'agent Windows (job agent-build-scripts de checks.yml) :
-# version de recette (recette-version.sh), contrôle des binaires extraits (check-dist.sh) et étape de
+# version de recette (recette-version.sh), contrôle des binaires extraits (check-dist.sh), liste blanche
+# des DLL importées (check-imports.sh, issue #44) et étape de
 # signature des finalize.sh Windows, Linux et macOS (issue #39), sur des
 # copies temporaires du Cargo.toml et du Cargo.lock du dépôt et de faux binaires.
 #
@@ -81,6 +82,61 @@ check "binaire de recette à la version livrée refusé" \
   '! sh "$scripts/check-dist.sh" recette "$work/livre-pollue" "$current" 2> /dev/null'
 rm "$work/recette/aarch64-pc-windows-msvc/rmm-agent.exe"
 check "cible manquante refusée" '! sh "$scripts/check-dist.sh" recette "$work/recette" "$expected" > /dev/null 2>&1'
+
+# --- check-imports.sh (issue #44) -------------------------------------------------------------
+# Imports réels de rmm-agent.exe v0.10.0 (x86_64, journal du run agent-windows du tag) : sas.dll et
+# mfplat.dll, absentes de Windows Server Core, empêchaient l'agent de démarrer.
+cat > "$work/imports-v0.10.0" <<'IMPORTS'
+KERNEL32.dll
+advapi32.dll
+api-ms-win-core-synch-l1-2-0.dll
+bcrypt.dll
+bcryptprimitives.dll
+combase.dll
+crypt32.dll
+d3d11.dll
+dwmapi.dll
+dxgi.dll
+gdi32.dll
+iphlpapi.dll
+mfplat.dll
+netapi32.dll
+ntdll.dll
+ole32.dll
+oleaut32.dll
+sas.dll
+shell32.dll
+user32.dll
+userenv.dll
+wevtapi.dll
+ws2_32.dll
+wtsapi32.dll
+IMPORTS
+check "imports de la v0.10.0 (sas.dll, mfplat.dll) refusés" \
+  '! sh "$scripts/check-imports.sh" "$work/imports-v0.10.0" 2> "$work/imports.err" && grep -q "sas.dll" "$work/imports.err" && grep -q "mfplat.dll" "$work/imports.err"'
+grep -vix -e sas.dll -e mfplat.dll "$work/imports-v0.10.0" > "$work/imports-corrige"
+check "les mêmes imports sans sas.dll ni mfplat.dll acceptés" \
+  'sh "$scripts/check-imports.sh" "$work/imports-corrige" > /dev/null'
+printf 'kernel32.DLL\r\nUSER32.dll\n\n' > "$work/imports-casse"
+check "casse et fins de ligne CRLF ignorées" 'sh "$scripts/check-imports.sh" "$work/imports-casse" > /dev/null'
+for dll in mf.dll mfreadwrite.dll evr.dll dcomp.dll; do
+  printf 'kernel32.dll\n%s\n' "$dll" > "$work/imports-$dll"
+  check "$dll (hors de Server Core ou Windows N) refusée" \
+    '! sh "$scripts/check-imports.sh" "$work/imports-$dll" 2> /dev/null'
+done
+printf 'kernel32.dll\nVCRUNTIME140.dll\n' > "$work/imports-crt"
+check "CRT redistribuable refusée avec son message" \
+  '! sh "$scripts/check-imports.sh" "$work/imports-crt" 2> "$work/crt.err" && grep -q "CRT redistribuable" "$work/crt.err"'
+: > "$work/imports-vide"
+check "liste d imports vide refusée (llvm-readobj muet)" \
+  '! sh "$scripts/check-imports.sh" "$work/imports-vide" 2> /dev/null'
+printf '# commentaire\n\n' > "$work/liste-vide"
+check "liste blanche vide refusée" \
+  '! sh "$scripts/check-imports.sh" "$work/imports-casse" "$work/liste-vide" 2> /dev/null'
+check "la liste blanche ne contient aucune DLL facultative (sas.dll, mfplat.dll, mf*.dll)" \
+  '! grep -iqE "^(sas|mf[a-z]*)\.dll" "$scripts/imports-autorisees.txt"'
+check "le Dockerfile passe chaque binaire au contrôle des imports" \
+  'grep -q "check-imports.sh \"/tmp/imports-\${target}\"" "$scripts/Dockerfile"'
 
 # --- Signature (issue #39) : finalize.sh des trois systèmes -------------------------------------
 # Faux binaire PE : en-tête MZ, e_lfanew = 64 (octet 0x3C), « PE\0\0 », Machine (u16 petit-boutiste).

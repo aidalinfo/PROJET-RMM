@@ -1814,6 +1814,9 @@
         "refresh": "Actualiser"
       }
     },
+    "windows": {
+      "ctrlAltDelUnavailable": "Ctrl+Alt+Suppr indisponible sur cet appareil : Windows sans sas.dll (Windows Server Core). La combinaison n’a pas été transmise."
+    },
     "macos": {
       "ctrlAltDel": "Ctrl+Alt+Suppr est sans effet sur un Mac : la combinaison n’est pas transmise."
     },

@@ -98,6 +98,7 @@ describe('contrôles', () => {
     expect(parseAgentControl(enc({ type: 'control_paused', paused: 'oui' }))).toBeNull()
     expect(parseAgentControl(enc({ type: 'control_available', available: false }))).toEqual({ type: 'control_available', available: false })
     expect(parseAgentControl(enc({ type: 'control_available' }))).toBeNull()
+    expect(parseAgentControl(enc({ type: 'secure_attention_unavailable' }))).toEqual({ type: 'secure_attention_unavailable' })
     expect(parseAgentControl(enc({ type: 'stats', fps: 30, kbps: 2500, frames_encoded: 10, cpu_permille: 85 }))).toEqual({ type: 'stats', fps: 30, kbps: 2500, frames_encoded: 10, cpu_permille: 85 })
     const screens = parseAgentControl(enc({ type: 'screens', screens: [{ index: 0, name: 'DISPLAY1', x: 0, y: 0, width: 1920, height: 1080, primary: true }, { bad: true }], selected: null }))
     expect(screens).toEqual({ type: 'screens', screens: [{ index: 0, name: 'DISPLAY1', x: 0, y: 0, width: 1920, height: 1080, primary: true }], selected: null })

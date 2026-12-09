@@ -1,0 +1,36 @@
+# DLL que rmm-agent.exe peut importer STATIQUEMENT (table d'imports), une par ligne, casse ignorée.
+# Contrôlée par check-imports.sh à chaque construction (Dockerfile) : toute autre DLL fait échouer la
+# construction.
+#
+# Règle : seulement des DLL présentes sur TOUTE édition de Windows visée, Windows Server Core et
+# Windows N compris. Une DLL absente d'une seule édition empêche l'agent de démarrer sur celle-ci
+# (STATUS_DLL_NOT_FOUND, 0xC0000135, avant même `main`) : issue #44, sas.dll et mfplat.dll.
+# Une DLL facultative se charge à la demande (crates/agent-windows/src/system_dll.rs), jamais ici.
+#
+# Preuve : cette liste est exactement celle des imports des v0.7.0 à v0.10.0 (x86_64 et aarch64),
+# moins sas.dll et mfplat.dll. Avec sas.dll en chargement différé et Media Foundation installée,
+# l'agent v0.7.0 s'installe, s'enrôle et se connecte sur Windows Server 2022 Core (issue #44) : toutes
+# les autres DLL de la liste y sont donc présentes. Ajouter une DLL ici exige la même preuve (recette
+# sur Server Core, docs/recette/lot-x86_64-windows.md).
+advapi32.dll
+api-ms-win-core-synch-l1-2-0.dll
+bcrypt.dll
+bcryptprimitives.dll
+combase.dll
+crypt32.dll
+d3d11.dll
+dwmapi.dll
+dxgi.dll
+gdi32.dll
+iphlpapi.dll
+kernel32.dll
+netapi32.dll
+ntdll.dll
+ole32.dll
+oleaut32.dll
+shell32.dll
+user32.dll
+userenv.dll
+wevtapi.dll
+ws2_32.dll
+wtsapi32.dll

@@ -8,6 +8,8 @@
 //!   encodage H.264 ou JPEG, injection, consentement) ;
 //! - [`exec`] : exécution PowerShell et `cmd` dans un objet de travail, en `SYSTEM` ou dans la
 //!   session de l'utilisateur connecté ;
+//! - [`system_dll`] : DLL système facultatives (`sas.dll`, `mfplat.dll`) chargées à la demande,
+//!   jamais importées (l'agent doit démarrer sur Windows Server Core, issue #44) ;
 //! - [`keystore`] : clé de l'agent protégée par DPAPI dans `C:\ProgramData\rmm` ;
 //! - [`service`] : service Windows `LocalSystem` (démarrage automatique, redémarrage sur échec),
 //!   installation et désinstallation ;
@@ -44,6 +46,7 @@ pub mod package;
 pub mod protocol;
 pub mod sddl;
 pub mod service;
+pub mod system_dll;
 pub mod tray;
 pub mod update;
 pub mod windows_update;

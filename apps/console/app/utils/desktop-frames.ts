@@ -199,6 +199,8 @@ export type AgentControl =
    * (la vue marche, les gestes non). Sans ce message, le contrôle est réputé disponible.
    */
   | { type: 'control_available'; available: boolean }
+  /** Ctrl+Alt+Suppr demandé mais impossible sur ce poste (Windows Server Core, sans `sas.dll`). */
+  | { type: 'secure_attention_unavailable' }
 
 /** Taille maximale du presse-papiers relayé (octets UTF-8), comme côté Rust. */
 export const MAX_CLIPBOARD_BYTES = 128 * 1024
@@ -270,6 +272,8 @@ export function parseAgentControl(payload: Uint8Array): AgentControl | null {
       return typeof v.paused === 'boolean' ? { type: 'control_paused', paused: v.paused } : null
     case 'control_available':
       return typeof v.available === 'boolean' ? { type: 'control_available', available: v.available } : null
+    case 'secure_attention_unavailable':
+      return { type: 'secure_attention_unavailable' }
     default:
       return null
   }

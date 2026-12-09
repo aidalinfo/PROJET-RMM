@@ -1814,6 +1814,9 @@
         "refresh": "Refresh"
       }
     },
+    "windows": {
+      "ctrlAltDelUnavailable": "Ctrl+Alt+Del is unavailable on this device: Windows without sas.dll (Windows Server Core). The key combination was not sent."
+    },
     "macos": {
       "ctrlAltDel": "Ctrl+Alt+Del has no effect on a Mac: the combination is not sent."
     },

@@ -37,7 +37,8 @@ zeroize = "1.9.2"
 # avec `Win32_System_Variant`), bureau d'entrée (`Win32_System_StationsAndDesktops`), injection
 # (`Win32_UI_Input_KeyboardAndMouse`), presse-papiers (`Win32_System_DataExchange`,
 # `Win32_System_Memory`, `Win32_System_Ole`), écrans et DPI (`Win32_UI_WindowsAndMessaging`,
-# `Win32_UI_HiDpi`), Ctrl+Alt+Suppr (`SendSAS`, `Win32_Security_Authentication_Identity`).
+# `Win32_UI_HiDpi`). Ni `SendSAS` (`sas.dll`) ni les fonctions de `mfplat.dll` ne passent par ce
+# crate : chargées à la demande (`src/system_dll.rs`), elles manquent sur Windows Server Core (#44).
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62.2", features = [
   "Win32_Foundation",
@@ -54,7 +55,6 @@ windows = { version = "0.62.2", features = [
   "Win32_NetworkManagement_NetManagement",
   "Win32_Networking_WinSock",
   "Win32_Security",
-  "Win32_Security_Authentication_Identity",
   "Win32_Security_Authorization",
   "Win32_Security_Cryptography",
   "Win32_Storage_FileSystem",

@@ -158,6 +158,26 @@ le spectateur attend-il ?).
 Les versions d'essai (0.1.1-recette à 0.1.7) ont été retirées du catalogue à la fin (`DELETE
 /api/v1/agent-releases/{id}`) ; la machine tourne en 0.1.0 (binaire livré).
 
+## Windows Server Core et Windows N (issue #44)
+
+L'agent jusqu'à la v0.10.0 ne démarrait pas sur Windows Server 2022 Core (`install`, `--help` et
+`--version` muets, code de sortie `-1073741515` = `0xC0000135`, `STATUS_DLL_NOT_FOUND`) : `sas.dll` et
+`mfplat.dll` étaient importées statiquement. Depuis la v0.10.1, elles sont chargées à la demande et la
+construction refuse toute DLL hors de `build/agent-windows/imports-autorisees.txt`. La CI ne lance jamais
+le binaire : ces cas se jouent sur de vraies VM, **avant** la publication des agents.
+
+| Cas | Attendu |
+|---|---|
+| Server 2022 Core (et 2019 Core) vierge, **sans** `Server-Media-Foundation` : `rmm-agent.exe --version` | la version s'affiche (code 0) |
+| même VM : installation avec un jeton d'enrôlement | service créé, machine en ligne dans la console, inventaire remonté |
+| même VM : prise en main à distance | image en **tuiles JPEG** (encodeur « JPEG » dans la console), journal de l'assistant : « Media Foundation absente (Server Core, Windows N) : repli JPEG » |
+| même VM : bouton Ctrl+Alt+Suppr | rien n'est envoyé ; la console affiche « Ctrl+Alt+Suppr indisponible sur cet appareil : Windows sans sas.dll (Windows Server Core) » et grise le bouton ; journal du service : « Ctrl+Alt+Suppr indisponible sur ce poste » |
+| même VM après `Install-WindowsFeature Server-Media-Foundation` (sans redémarrage), nouvelle session | H.264 logiciel |
+| Windows 10/11 **N** sans Media Feature Pack | agent installé, prise en main en JPEG, Ctrl+Alt+Suppr envoyé |
+| Windows 10/11 ordinaire (non-régression) | prise en main en **H.264** (matériel ou logiciel), Ctrl+Alt+Suppr ouvre l'écran de sécurité (stratégie `SoftwareSASGeneration` réglée) |
+
+Résultats : à reporter ici (date, build de Windows, version de l'agent).
+
 ## Défauts trouvés
 
 | Défaut | Constat | Suite |

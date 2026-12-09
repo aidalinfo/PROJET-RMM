@@ -14,13 +14,13 @@
 
 use std::fs::File;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use rmm_protocol::ids::SessionId;
 use rmm_protocol::messages::ChannelRefusal;
 use rmm_protocol::relay::DesktopParams;
 use windows::Win32::Foundation::{ERROR_PIPE_CONNECTED, HANDLE, WAIT_OBJECT_0};
-use windows::Win32::Security::Authentication::Identity::SendSAS;
 use windows::Win32::Security::{
     DuplicateTokenEx, SecurityIdentification, SetTokenInformation, TOKEN_ALL_ACCESS,
     TOKEN_DUPLICATE, TokenPrimary, TokenSessionId,
@@ -46,7 +46,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     MB_ICONINFORMATION, MB_ICONQUESTION, MB_OK, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO,
     MESSAGEBOX_RESULT,
 };
-use windows::core::{PCWSTR, PWSTR};
+use windows::core::{BOOL, PCWSTR, PWSTR};
 
 use crate::SystemError;
 use crate::acl::SecurityDescriptor;
@@ -54,6 +54,7 @@ use crate::desktop::HELPER_COMMAND;
 use crate::desktop::consent::{self, ConsentStep, Console, Presence};
 use crate::desktop::pipe::{control_pipe, image_pipe, pipe_name};
 use crate::exec::{Job, USER_DESKTOP};
+use crate::system_dll::{RawProc, SAS_DLL, SystemLibrary};
 use crate::wide::{from_wide, to_wide};
 
 /// Tubes réservés à `SYSTEM`.
@@ -94,11 +95,44 @@ impl DesktopHost {
     /// Ctrl+Alt+Suppr, envoyé par le service (`SendSAS`). Exige la stratégie « Désactiver ou
     /// activer la séquence d'attention sécurisée logicielle » (`SoftwareSASGeneration`) à
     /// « Services » ou « Services et applications d'accès facile » ; sinon Windows l'ignore.
-    pub fn secure_attention(&self) {
-        // SAFETY : aucun paramètre pointeur ; `false` : au nom du service.
-        unsafe { SendSAS(false) };
+    ///
+    /// Rend `false` si `sas.dll` manque (Windows Server Core) : rien n'est envoyé, le navigateur
+    /// doit le dire au technicien (`secure_attention_unavailable`).
+    pub fn secure_attention(&self) -> bool {
+        let send = match send_sas() {
+            Ok(send) => send,
+            Err(error) => {
+                tracing::warn!(
+                    %error,
+                    dll = SAS_DLL,
+                    "Ctrl+Alt+Suppr indisponible sur ce poste (Server Core ?) : ignoré"
+                );
+                return false;
+            }
+        };
+        // SAFETY : `SendSAS(BOOL)` sans pointeur ; `FALSE` : au nom du service.
+        unsafe { send(BOOL(0)) };
         tracing::info!("séquence d'attention sécurisée envoyée");
+        true
     }
+}
+
+/// Signature de `SendSAS` (`sas.dll`), identique à la déclaration du crate `windows` 0.62.
+type SendSasFn = unsafe extern "system" fn(as_user: BOOL);
+
+/// `SendSAS`, résolue une fois : `sas.dll` n'est jamais importée par le binaire (issue #44), elle
+/// manque sur Windows Server Core.
+fn send_sas() -> Result<SendSasFn, SystemError> {
+    static SEND_SAS: OnceLock<Result<SendSasFn, SystemError>> = OnceLock::new();
+    SEND_SAS
+        .get_or_init(|| {
+            let library = SystemLibrary::load(SAS_DLL)?;
+            let raw = library.symbol(c"SendSAS")?;
+            tracing::debug!(dll = library.name(), "SendSAS résolue");
+            // SAFETY : adresse de la fonction exportée `SendSAS`, convertie vers sa signature.
+            Ok(unsafe { std::mem::transmute::<RawProc, SendSasFn>(raw) })
+        })
+        .clone()
 }
 
 /// Présence d'un utilisateur sur la session `session`. Une question qui échoue (ou un tampon nul)
