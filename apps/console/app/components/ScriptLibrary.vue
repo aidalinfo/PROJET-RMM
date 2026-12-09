@@ -60,10 +60,9 @@ onMounted(load)
 
 const canManage = computed(() => has('manage_scripts'))
 const canRun = computed(() => has('run_commands'))
-// Au téléphone, au-delà de 2 actions (exécuter, modifier, supprimer), modifier et supprimer passent derrière
-// « ⋯ » dans le pied de la fiche (#125), menu commun (`RmmMoreMenu`, arbitrage 5) ; au bureau, les trois
-// boutons restent affichés.
-const actionsOverflow = computed(() => canRun.value && canManage.value)
+// Modifier et Supprimer sont dans le « ⋯ » de chaque ligne, à toutes les largeurs (#125, arbitrages de la
+// designeuse) : Supprimer n'est jamais une icône seule ; il est en dernier, en rouge, et la confirmation
+// nomme le script. Sans la gestion des scripts, une seule action : consulter.
 function rowMenu(s: Script): MoreMenuItem[] {
   return [
     { label: t('scripts.edit'), icon: 'i-material-symbols-edit-outline-rounded', test: 'more-edit-script', onSelect: () => openEdit(s) },
@@ -243,16 +242,9 @@ defineExpose({ openNew, canManage })
             <button v-if="canRun" type="button" class="rmm-btn h-8!" data-test="run-script" @click="emit('run', s)">
               <RmmIcon name="play-arrow" :size="18" />{{ t('scripts.run') }}
             </button>
-            <RmmMoreMenu
-              v-if="actionsOverflow"
-              :items="rowMenu(s)"
-              trigger-class="sm:hidden size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)"
-            />
-            <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :class="actionsOverflow ? 'max-sm:hidden' : ''" :title="canManage ? t('scripts.edit') : t('scripts.view')" data-test="edit-script" @click="openEdit(s)">
-              <RmmIcon :name="canManage ? 'edit' : 'visibility'" :size="18" />
-            </button>
-            <button v-if="canManage" type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :class="actionsOverflow ? 'max-sm:hidden' : ''" :title="t('scripts.delete')" data-test="delete-script" @click="toDelete = s; deleteError = null">
-              <RmmIcon name="delete" :size="18" />
+            <RmmMoreMenu v-if="canManage" :items="rowMenu(s)" :label="t('scripts.moreNamed', { name: s.name })" trigger-class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
+            <button v-else type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="t('scripts.view')" :aria-label="t('scripts.view')" data-test="view-script" @click="openEdit(s)">
+              <RmmIcon name="visibility" :size="18" />
             </button>
           </div>
         </div>
@@ -306,8 +298,8 @@ defineExpose({ openNew, canManage })
             <label class="flex items-center gap-1.5 text-ui whitespace-nowrap">
               <input v-model="p.secret" type="checkbox" :disabled="!canManage" data-test="parameter-secret" @change="p.secret && (p.default = '')">{{ t('scripts.parameters.secret') }}
             </label>
-            <button v-if="canManage" type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :title="t('scripts.parameters.remove')" data-test="remove-parameter" @click="form.parameters.splice(i, 1)">
-              <RmmIcon name="delete" :size="16" />
+            <button v-if="canManage" type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="t('scripts.parameters.remove')" :aria-label="t('scripts.parameters.remove')" data-test="remove-parameter" @click="form.parameters.splice(i, 1)">
+              <RmmIcon name="close" :size="16" />
             </button>
           </div>
           <span v-if="p.name.trim() && rowProblem(i)" class="text-small text-(--err)" data-test="parameter-problem">{{ rowProblem(i) }}</span>

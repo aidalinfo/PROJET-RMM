@@ -167,6 +167,7 @@ describe('Événements › Sessions terminal', () => {
     h.client = createFakeClient({ 'GET /terminal-recordings': () => ok({ items: [], next_offset: null }) }).client
     const w = await mount(RecordingsPage, { route: `/terminal-recordings?machine_id=${MACHINE}&since=2026-11-01` })
     await waitFor(() => w.findAll('[data-chip]').length === 2)
+    expect(w.get('[data-test="filter-chips"]').classes()).not.toContain('sm:hidden')
     expect(w.get('[data-test="filter-user"]').element.closest('label')!.classList.contains('max-sm:hidden')).toBe(false)
     for (const test of ['filter-machine', 'filter-since', 'filter-until']) {
       expect(w.get(`[data-test="${test}"]`).element.closest('label')!.classList.contains('max-sm:hidden'), test).toBe(true)

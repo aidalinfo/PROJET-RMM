@@ -135,7 +135,7 @@ describe('explorateur de fichiers au téléphone (#125, arbitrage 8)', () => {
     expect(w.findAll('[data-test=files-crumb]').every((c) => !c.classes().includes('max-sm:hidden'))).toBe(true)
   })
 
-  it('sans sélection : trois icônes de 44 px (Dossier parent, Rechercher, Envoyer un fichier), le reste dans « ⋯ »', async () => {
+  it('sans sélection : trois icônes de 44 px (Dossier parent, Rechercher, Envoyer des fichiers), le reste dans « ⋯ »', async () => {
     const w = mountWith(FileBrowser, filesApi(), { machine: windowsMachine, apiBase: '', getToken: async () => 'x' })
     await settle()
     await load(w, 'C:\\Users\\Public')
@@ -143,7 +143,7 @@ describe('explorateur de fichiers au téléphone (#125, arbitrage 8)', () => {
     const bar = w.get('[data-test=files-phone-actions]')
     expect(bar.classes()).toContain('sm:hidden')
     expect(w.get('[data-test=files-up]').classes()).toContain('max-sm:size-11')
-    for (const [test, name] of [['files-phone-search', 'Rechercher'], ['files-phone-upload', 'Envoyer un fichier']]) {
+    for (const [test, name] of [['files-phone-search', 'Rechercher'], ['files-phone-upload', 'Envoyer des fichiers']]) {
       const button = bar.get(`[data-test=${test}]`)
       expect(button.classes()).toContain('size-11')
       expect(button.attributes('aria-label')).toBe(name)
@@ -194,32 +194,54 @@ describe('explorateur de fichiers au téléphone (#125, arbitrage 8)', () => {
     expect(notice.attributes('role')).toBe('alert')
     expect(notice.text()).toContain('Impossible de copier le chemin')
   })
+
+  it('au bureau aussi, la recherche est dans la barre d’outils, avec son libellé', async () => {
+    const w = mountWith(FileBrowser, filesApi(), { machine: windowsMachine, apiBase: '', getToken: async () => 'x' })
+    await settle()
+    await load(w, 'C:\\Users\\Public')
+    const button = w.get('[data-test=files-actions] [data-test=files-search]')
+    expect(button.text()).toBe('Rechercher')
+    await button.trigger('click')
+    expect(button.attributes('aria-pressed')).toBe('true')
+    await w.get('[data-test=files-search-input]').setValue('RAPP')
+    expect(w.findAll('[data-test=files-row]')).toHaveLength(1)
+  })
 })
 
 describe('journaux d’événements au téléphone (#125, arbitrages 5 et 6)', () => {
   const LOGS = `/machines/${M}/event-logs`
   const api = () => fakeApi([me(['read_event_logs']), route('GET', LOGS, () => json({ records: [], next_cursor: null, page_size: 50 }))])
 
-  it('le niveau reste visible en menu déroulant « Tous les niveaux » ; les autres filtres sont dans « Filtres »', async () => {
+  it('« Journal : Système ▾ » en tête, comme navigation ; le niveau est le seul filtre visible, à toutes les largeurs', async () => {
     const fake = api()
     const w = mountWith(EventLogViewer, fake, { machineId: M })
     await settle()
+    // Le journal : navigation en tête, pas un filtre.
+    const nav = w.get('[data-test=log-nav]')
+    expect(nav.text()).toContain('Journal :')
+    const log = w.get<HTMLSelectElement>('[data-test=log-select]')
+    expect(log.element.value).toBe('system')
+    expect(log.element.closest('.max-sm\\:hidden, .sm\\:hidden')).toBeNull()
+    await log.setValue('application')
+    await settle()
+    expect(new URL(fake.calls('GET', LOGS).at(-1)!.url).searchParams.get('log')).toBe('application')
+    // Le niveau, à côté de « Filtres », visible au bureau comme au téléphone.
     const select = w.get<HTMLSelectElement>('[data-test=level-select]')
-    expect(select.element.closest('.max-sm\\:hidden')).toBeNull()
+    expect(select.element.closest('.max-sm\\:hidden, .sm\\:hidden')).toBeNull()
     expect(select.findAll('option')[0]!.text()).toBe('Tous les niveaux')
-    expect(w.get('[data-test=level-pills]').classes()).toContain('max-sm:hidden')
-    // Le choix du journal reste visible.
-    expect(w.get('[data-log=system]').element.closest('.max-sm\\:hidden')).toBeNull()
+    const toggle = w.get('[data-test=filters-toggle]')
+    expect(toggle.element.closest('.max-sm\\:hidden, .sm\\:hidden')).toBeNull()
+    expect(toggle.element.parentElement).toBe(select.element.parentElement)
+    // Les autres filtres sont dans « Filtres », fermé par défaut à toutes les largeurs.
     const panel = w.get('[data-test=filters-panel]')
-    expect(panel.classes()).toContain('max-sm:hidden')
+    expect(panel.classes()).toContain('hidden')
     await select.setValue('error')
     await settle()
     expect(new URL(fake.calls('GET', LOGS).at(-1)!.url).searchParams.get('levels')).toBe('error')
     // Le niveau est visible : il ne compte pas sur « Filtres ».
-    const toggle = w.get('[data-test=filters-toggle]')
     expect(toggle.text()).toBe('Filtres')
     await toggle.trigger('click')
-    expect(panel.classes()).not.toContain('max-sm:hidden')
+    expect(panel.classes()).not.toContain('hidden')
   })
 
   it('chaque filtre posé devient une étiquette retirable d’un clic, comptée sur « Filtres »', async () => {
@@ -230,6 +252,8 @@ describe('journaux d’événements au téléphone (#125, arbitrages 5 et 6)', (
     await w.get('[data-test=apply]').trigger('click')
     await settle()
     expect(w.get('[data-test=filters-toggle]').text()).toBe('Filtres (2)')
+    // Étiquettes à toutes les largeurs, sous la barre de filtres.
+    expect(w.get('[data-test=filter-chips]').element.closest('.sm\\:hidden')).toBeNull()
     const chips = w.findAll('[data-chip]')
     expect(chips.map((c) => c.text())).toEqual(['Source : Service Control Manager', 'Identifiant : 7036'])
     expect(chips[0]!.attributes('aria-label')).toBe('Retirer le filtre « Source : Service Control Manager »')

@@ -12,7 +12,9 @@
 // audite nominativement chaque modification ; il reste seul juge.
 import type { Schemas } from '@rmm/api-client'
 
+import RmmMoreMenu from '~/components/RmmMoreMenu.vue'
 import { apiErrorKey } from '~/utils/api-errors'
+import type { MoreMenuItem } from '~/utils/more-menu'
 import { accessFor, assessChange, needsConfirmation, parseCidr, type AllowEntry, type ChangeAssessment, type ParsedCidr } from '~/utils/ip-allowlist'
 import { formatDateTime } from '~/utils/parc-format'
 
@@ -116,8 +118,18 @@ async function guard(change: PendingChange) {
     pendingChange.value = change
     return
   }
+  // Une suppression est toujours confirmée, par une fenêtre qui nomme l'entrée (#125) ; sans risque pour
+  // l'accès, ni avertissement ni case à cocher.
+  if (change.kind === 'delete') {
+    acknowledged.value = true
+    pendingChange.value = change
+    return
+  }
   await change.run()
 }
+
+/** La modification en attente touche l'accès (avertissements, case à cocher) ; sinon, simple suppression. */
+const riskful = computed(() => !!pendingChange.value && needsConfirmation(pendingChange.value.assessment))
 
 async function confirmChange() {
   const change = pendingChange.value
@@ -162,6 +174,15 @@ function submitAdd() {
       }
     },
   })
+}
+
+// Modifier et Supprimer dans le « ⋯ » de l'entrée (#125) : Supprimer jamais en icône seule, en dernier,
+// en rouge.
+function rowMenu(entry: Entry): MoreMenuItem[] {
+  return [
+    { label: t('ipAllowlist.edit'), icon: 'i-material-symbols-edit-outline-rounded', test: 'ip-edit', onSelect: () => openEdit(entry) },
+    { label: t('ipAllowlist.delete'), icon: 'i-material-symbols-delete-outline-rounded', danger: true, test: 'ip-delete', onSelect: () => askDelete(entry) },
+  ]
 }
 
 function askDelete(entry: Entry) {
@@ -299,10 +320,7 @@ const warnings = computed(() => {
               <span v-if="isExpired(e)" class="rmm-pill bg-(--surface-2) text-(--text-2)">{{ $t('ipAllowlist.expired') }}</span>
               <span v-else-if="e.expires_at" class="text-ui text-(--text-2)">{{ $t('ipAllowlist.expiresOn', { date: formatDateTime(e.expires_at, locale) }) }}</span>
               <span v-else class="text-ui text-(--text-3)">{{ $t('ipAllowlist.noExpiry') }}</span>
-              <div class="flex gap-1">
-                <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('ipAllowlist.edit')" data-test="ip-edit" @click="openEdit(e)"><RmmIcon name="edit" :size="18" /></button>
-                <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :title="$t('ipAllowlist.delete')" data-test="ip-delete" @click="askDelete(e)"><RmmIcon name="delete" :size="18" /></button>
-              </div>
+              <RmmMoreMenu :items="rowMenu(e)" :label="t('common.moreNamed', { name: e.cidr })" test="ip-more" trigger-class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
             </div>
             <div v-if="entries.length === 0" class="py-8 text-center text-(--text-2)" data-test="empty">{{ $t('ipAllowlist.empty') }}</div>
           </div>
@@ -373,7 +391,7 @@ const warnings = computed(() => {
       danger
       width="520px"
       :title="$t(`ipAllowlist.confirm.title.${pendingChange?.kind ?? 'add'}`, { cidr: pendingChange?.cidr ?? '' })"
-      :description="$t('ipAllowlist.confirm.description')"
+      :description="riskful ? $t('ipAllowlist.confirm.description') : $t('ipAllowlist.confirm.plainDelete')"
       :primary-label="$t('ipAllowlist.confirm.submit')"
       :primary-disabled="!acknowledged || confirmPending"
       @primary="confirmChange"
@@ -382,8 +400,8 @@ const warnings = computed(() => {
         <RmmIcon name="warning" :size="18" :class="w.tone === 'err' ? 'text-(--err)' : 'text-(--warn)'" />
         <span>{{ $t(w.key, w.params ?? {}) }}</span>
       </div>
-      <p class="m-0 text-ui text-(--text-2)">{{ $t('ipAllowlist.recovery.procedure') }}</p>
-      <label class="flex items-start gap-2.5 text-ui cursor-pointer">
+      <p v-if="riskful" class="m-0 text-ui text-(--text-2)">{{ $t('ipAllowlist.recovery.procedure') }}</p>
+      <label v-if="riskful" class="flex items-start gap-2.5 text-ui cursor-pointer">
         <input v-model="acknowledged" type="checkbox" class="mt-0.5 accent-(--err)" data-test="acknowledge">
         <span>{{ $t('ipAllowlist.confirm.acknowledge') }}</span>
       </label>

@@ -19,7 +19,8 @@
     "filtersCount": "Filters ({n})",
     "activeFilters": "Active filters",
     "removeFilter": "Remove the “{filter}” filter",
-    "filterChip": "{label}: {value}"
+    "filterChip": "{label}: {value}",
+    "moreNamed": "More actions for “{name}”"
   },
   "emails": {
     "greeting": "Hello {name},",
@@ -767,7 +768,8 @@
         "reserved": "Name reserved for the system or the interpreter (PATH, LD_…).",
         "duplicate": "Name already used (case does not matter)."
       }
-    }
+    },
+    "moreNamed": "More actions for “{name}”"
   },
   "events": {
     "title": "Windows logs",
@@ -872,7 +874,8 @@
       "invalid": "The filters were rejected: check what you entered.",
       "generic": "Reading the log did not complete.",
       "title": "Could not read the log."
-    }
+    },
+    "logLabel": "Log:"
   },
   "parc": {
     "forbidden": "Your role does not give access to this screen.",
@@ -1353,7 +1356,8 @@
       "shortens": "Your address {ip} will no longer be allowed after {date}.",
       "lifts": "The list will be empty: the console will no longer be restricted by IP address.",
       "acknowledge": "I understand the consequences of this change.",
-      "submit": "Confirm"
+      "submit": "Confirm",
+      "plainDelete": "The entry will be removed from the allowed IP list."
     },
     "recovery": {
       "title": "If you get locked out",
@@ -2612,7 +2616,7 @@
     },
     "actions": {
       "newFolder": "New folder",
-      "upload": "Upload a file",
+      "upload": "Upload files",
       "download": "Download",
       "delete": "Delete",
       "search": "Search",

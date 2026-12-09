@@ -3,7 +3,9 @@
 // ligne montre la récurrence dans son fuseau et le prochain passage ; le détail donne l'historique.
 import type { Schemas } from '@rmm/api-client'
 
+import RmmMoreMenu from '~/components/RmmMoreMenu.vue'
 import { apiErrorKey } from '~/utils/api-errors'
+import type { MoreMenuItem } from '~/utils/more-menu'
 import { formatInZone, inUseErrorKey } from '~/utils/packages'
 
 type Task = Schemas['ScheduledTaskDto']
@@ -41,6 +43,15 @@ const deleting = ref<Task | null>(null)
 const deleteOpen = computed({ get: () => deleting.value !== null, set: (v) => { if (!v) deleting.value = null } })
 const deletePending = ref(false)
 const deleteError = ref<string | null>(null)
+// Modifier et Supprimer dans le « ⋯ » de la ligne (#125) : Supprimer jamais en icône seule, en dernier,
+// en rouge, confirmé par une fenêtre qui nomme la tâche.
+function rowMenu(task: Task): MoreMenuItem[] {
+  return [
+    { label: t('scheduledTasks.edit'), icon: 'i-material-symbols-edit-outline-rounded', to: `/scheduled-tasks/${task.id}`, test: 'edit-task' },
+    { label: t('common.delete'), icon: 'i-material-symbols-delete-outline-rounded', danger: true, test: 'delete-task', onSelect: () => askDelete(task) },
+  ]
+}
+
 function askDelete(task: Task) {
   deleteError.value = null
   deleting.value = task
@@ -100,10 +111,7 @@ const cols = 'grid-cols-[minmax(180px,1.3fr)_minmax(160px,1fr)_minmax(150px,1fr)
             <span class="rmm-pill" :class="task.enabled ? 'bg-(--ok-soft) text-(--ok)' : 'bg-(--surface-2) text-(--text-2)'">{{ $t(task.enabled ? 'scheduledTasks.enabled' : 'scheduledTasks.paused') }}</span>
           </span>
           <span class="rmm-list__actions flex justify-end gap-1">
-            <template v-if="can('run_commands')">
-              <NuxtLink :to="`/scheduled-tasks/${task.id}`" class="size-8 grid place-items-center rounded-(--radius-sm) text-(--text-2) hover:bg-(--surface-2)" :title="$t('scheduledTasks.edit')"><RmmIcon name="edit" :size="18" /></NuxtLink>
-              <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('common.delete')" data-test="delete-task" @click="askDelete(task)"><RmmIcon name="delete" :size="18" /></button>
-            </template>
+            <RmmMoreMenu v-if="can('run_commands')" :items="rowMenu(task)" :label="t('common.moreNamed', { name: task.name })" trigger-class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
           </span>
         </div>
       </div>

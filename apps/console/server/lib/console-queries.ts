@@ -19,7 +19,11 @@ export interface MemberRow {
   twoFactorEnabled: boolean | null
   joinedAt: string
   lastSignInAt: string | null
-  /** Compte désactivé (banni par le plugin admin, bannissement non échu ; même règle que `isBanned`). */
+  /**
+   * Compte désactivé (banni par le plugin admin, bannissement non échu ; même règle que `isBanned`).
+   * Seul qui gère les membres le voit (#125, arbitrage de la designeuse) : pour les autres, les comptes
+   * désactivés ne sont pas rendus et ce champ vaut toujours `false`.
+   */
   disabled: boolean
 }
 
@@ -57,7 +61,9 @@ export async function listOrganizationMembers(pool: Pool, viewerUserId: string, 
   if (res.rows.length === 0) throw new NotAMemberError('not a member of the active organisation')
   // L'état 2FA de chacun ne sert qu'à qui gère les membres (propriétaire, administrateur).
   const seesTwoFactor = can(res.rows[0]?.viewerRole ?? null, 'member', 'update')
-  return res.rows.map((r) => ({
+  // Les comptes désactivés aussi : un membre ne voit que les comptes actifs.
+  const visible = seesTwoFactor ? res.rows : res.rows.filter((r) => r.disabled !== true)
+  return visible.map((r) => ({
     memberId: r.memberId,
     userId: r.userId,
     name: r.name,

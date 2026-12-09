@@ -221,30 +221,26 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
 
 <template>
   <div class="flex flex-col gap-4">
-    <div class="flex items-center gap-3 flex-wrap">
-      <div class="flex gap-0.5 p-[3px] rounded-[calc(var(--radius-sm)+3px)] bg-(--surface-2) flex-wrap" role="radiogroup" :aria-label="t('events.filters.log')">
-        <button
-          v-for="l in logs"
-          :key="l"
-          type="button"
-          role="radio"
-          :aria-checked="draft.log === l"
-          class="flex items-center gap-1.5 h-8 px-3 rounded-(--radius-sm) font-medium cursor-pointer whitespace-nowrap"
-          :class="draft.log === l ? 'bg-(--surface) text-(--text) shadow-[0_1px_2px_oklch(0_0_0/.08)]' : 'bg-transparent text-(--text-2)'"
-          :data-log="l"
-          @click="selectLog(l)"
-        >
-          <RmmIcon v-if="l === 'security'" name="shield-lock" :size="16" />{{ t(`events.logs.${l}`) }}
-        </button>
-      </div>
-      <label v-if="draft.log === 'channel'" class="flex items-center gap-2 w-[340px] h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
+    <!-- Le journal n'est pas un filtre mais de la navigation (#125, arbitrage de la designeuse) : en tête,
+         « Journal : Système ▾ », sur la ligne du titre au téléphone. -->
+    <div class="flex items-center gap-3 flex-wrap" data-test="log-nav">
+      <label class="flex items-center gap-2 min-w-0">
+        <span class="rmm-h2 whitespace-nowrap">{{ t('events.logLabel') }}</span>
+        <select class="rmm-input w-auto! font-semibold cursor-pointer" :value="draft.log" :aria-label="t('events.filters.log')" data-test="log-select" @change="selectLog(($event.target as HTMLSelectElement).value as EventLogName)">
+          <option v-for="l in logs" :key="l" :value="l" :data-log="l">{{ t(`events.logs.${l}`) }}</option>
+        </select>
+      </label>
+      <label v-if="draft.log === 'channel'" class="flex items-center gap-2 w-[340px] max-sm:w-full h-[38px] px-3 rounded-(--radius-sm) bg-(--surface) border border-(--border) text-(--text-3)">
         <RmmIcon name="tune" :size="18" />
         <input v-model="draft.channel" class="flex-1 min-w-0 border-none bg-transparent outline-none text-(--text) text-ui font-mono" :placeholder="t('events.filters.channelPlaceholder')" :aria-label="t('events.filters.channel')" data-test="channel" @keydown.enter.prevent="apply()">
       </label>
-      <span class="flex-1" />
-      <div class="sm:hidden flex gap-2 w-full">
+    </div>
+    <!-- Barre de filtres, identique à toutes les largeurs : le niveau est le seul filtre visible, à côté
+         de « Filtres » ; sources, identifiants et dates sont dans « Filtres ». -->
+    <div class="flex items-center gap-3 flex-wrap">
+      <div class="flex gap-2 max-sm:w-full">
         <select
-          class="rmm-input flex-1 min-w-0 cursor-pointer"
+          class="rmm-input w-auto! max-sm:flex-1 min-w-0 cursor-pointer"
           :value="levelChoice"
           :aria-label="t('events.filters.level')"
           data-test="level-select"
@@ -257,8 +253,9 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
         <button type="button" class="rmm-btn shrink-0" :aria-expanded="filtersOpen" aria-controls="event-filters" data-test="filters-toggle" @click="filtersOpen = !filtersOpen">
           <RmmIcon name="tune" :size="18" />{{ activeFilterCount ? t('common.filtersCount', { n: activeFilterCount }) : t('common.filters') }}
         </button>
-        <RmmMoreMenu :items="moreItems" />
+        <RmmMoreMenu trigger-class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) text-(--text-2) cursor-pointer hover:bg-(--surface-2) sm:hidden!" :items="moreItems" />
       </div>
+      <span class="flex-1 max-sm:hidden" />
       <div class="flex gap-2.5 flex-wrap max-sm:hidden" data-test="secondary-actions">
         <button type="button" class="rmm-btn" data-test="last-day" @click="lastDay">
           <RmmIcon name="error" :size="18" />{{ t('events.filters.lastDayErrors') }}
@@ -270,10 +267,10 @@ const cols = 'grid-cols-[130px_170px_minmax(160px,1fr)_80px_minmax(240px,2.4fr)]
         </div>
       </div>
     </div>
-    <FilterChips class="sm:hidden" :chips="filterChips" @remove="removeFilter" />
+    <FilterChips :chips="filterChips" @remove="removeFilter" />
 
-    <div id="event-filters" class="rmm-card p-4 flex flex-col gap-3" :class="filtersOpen ? '' : 'max-sm:hidden'" data-test="filters-panel">
-      <div class="flex items-center gap-2 flex-wrap max-sm:hidden" data-test="level-pills">
+    <div id="event-filters" class="rmm-card p-4 flex flex-col gap-3" :class="filtersOpen ? '' : 'hidden'" data-test="filters-panel">
+      <div class="flex items-center gap-2 flex-wrap" data-test="level-pills">
         <span class="rmm-label mr-1">{{ t('events.filters.level') }}</span>
         <button
           v-for="level in EVENT_LEVELS"

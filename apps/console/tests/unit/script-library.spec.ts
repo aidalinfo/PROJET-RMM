@@ -55,13 +55,13 @@ describe('ScriptLibrary', () => {
     const { fake, bodies } = setup(['manage_scripts'])
     const w = mountWith(ScriptLibrary, fake)
     await settle()
-    await w.find('[data-test=edit-script]').trigger('click')
+    await w.find('[data-test=more-edit-script]').trigger('click')
     await w.find('[data-test=script-body]').setValue('Get-PSDrive -PSProvider FileSystem')
     await w.find('[data-test=modal-primary]').trigger('click')
     await settle()
     expect(bodies).toEqual([{ method: 'PATCH', body: { body: 'Get-PSDrive -PSProvider FileSystem' } }])
 
-    await w.find('[data-test=delete-script]').trigger('click')
+    await w.find('[data-test=more-delete-script]').trigger('click')
     expect(w.find('[data-test=modal]').text()).toContain('Espace disque')
     await w.find('[data-test=modal-primary]').trigger('click')
     await settle()
@@ -106,32 +106,32 @@ describe('ScriptLibrary', () => {
     ])
   })
 
-  it('au téléphone, au-delà de 2 actions : modifier et supprimer dans le menu « ⋯ » commun (#125)', async () => {
+  it('Modifier et Supprimer dans le « ⋯ » de chaque ligne, à toutes les largeurs ; jamais de corbeille seule (#125)', async () => {
     const { fake } = setup(['manage_scripts', 'run_commands'])
     const w = mountWith(ScriptLibrary, fake)
     await settle()
     const more = w.get('[data-test=more-actions]')
-    expect(more.classes()).toContain('sm:hidden')
-    expect(more.attributes('aria-label')).toBe('Plus d’actions')
-    expect(w.get('[data-test=edit-script]').classes()).toContain('max-sm:hidden')
-    expect(w.get('[data-test=delete-script]').classes()).toContain('max-sm:hidden')
-    expect(w.get('[data-test=run-script]').classes()).not.toContain('max-sm:hidden')
-    const remove = w.get('[data-test=more-delete-script]')
-    expect(w.get('[data-test=more-edit-script]').exists()).toBe(true)
-    expect(remove.attributes('data-danger')).toBe('true')
-    // Supprimer depuis le menu ouvre la confirmation, sans appel.
-    await remove.trigger('click')
+    expect(more.classes().join(' ')).not.toMatch(/sm:hidden/)
+    expect(more.attributes('aria-label')).toBe('Autres actions pour « Espace disque »')
+    expect(w.find('[data-test=delete-script]').exists()).toBe(false)
+    expect(w.find('[data-test=edit-script]').exists()).toBe(false)
+    // Supprimer en dernier, en rouge.
+    const items = w.get('[data-test=more-actions-menu]').findAll('[data-menu-item]')
+    expect(items.map((i) => i.attributes('data-menu-item'))).toEqual(['Modifier', 'Supprimer'])
+    expect(items.at(-1)!.attributes('data-danger')).toBe('true')
+    // Supprimer ouvre la confirmation, qui nomme le script, sans appel.
+    await items.at(-1)!.trigger('click')
     await settle()
-    expect(w.find('[data-test=modal]').exists()).toBe(true)
+    expect(w.get('[data-test=modal]').text()).toContain('« Espace disque »')
     expect(fake.calls('DELETE', /\/scripts\//)).toHaveLength(0)
   })
 
-  it('2 actions au plus : pas de « ⋯ »', async () => {
-    const { fake } = setup(['manage_scripts'])
+  it('sans la gestion des scripts : seulement Consulter, pas de « ⋯ »', async () => {
+    const { fake } = setup(['run_commands'])
     const w = mountWith(ScriptLibrary, fake)
     await settle()
     expect(w.find('[data-test=more-actions]').exists()).toBe(false)
-    expect(w.get('[data-test=edit-script]').classes()).not.toContain('max-sm:hidden')
+    expect(w.get('[data-test=view-script]').attributes('aria-label')).toBe('Consulter')
   })
 
   it('lance un script et masque la gestion sans la capacité dédiée', async () => {

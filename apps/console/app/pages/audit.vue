@@ -284,7 +284,7 @@ function hasDetails(e: Entry): boolean {
       </label>
     </div>
 
-    <FilterChips class="sm:hidden" :chips="filterChips" @remove="removeFilter" />
+    <FilterChips :chips="filterChips" @remove="removeFilter" />
 
     <div v-if="meStatus === 'success' && !can('view_audit')" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="forbidden">{{ $t('parc.forbidden') }}</div>
     <ErrorState v-else-if="state === 'error'" card :title="$t('audit.loadError')" :detail="errorText" data-test="load-error" @retry="load" />

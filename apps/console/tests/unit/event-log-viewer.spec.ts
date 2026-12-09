@@ -98,7 +98,7 @@ describe('EventLogViewer', () => {
     const fake = fakeApi([me(['read_event_logs', 'read_security_log']), pages()])
     const w = mountWith(EventLogViewer, fake, { machineId: M })
     await settle()
-    await w.find('[data-log=security]').trigger('click')
+    await w.get('[data-test=log-select]').setValue('security')
     await settle()
     expect(reads(fake).at(-1)?.get('log')).toBe('security')
   })

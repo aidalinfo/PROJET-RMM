@@ -209,7 +209,7 @@ vers un groupe, Copier l'adresse IP, Exporter l'inventaire, Supprimer l'appareil
   Presse-papiers, Écran 1, Qualité auto, Enregistrer, Plein écran, « Déconnecter ») ; état hors session
   « Bureau de X » / « X est hors ligne », texte de consentement, « Se connecter » / « Réveiller ».
 - **Terminal** (lot 2) : console PowerShell / bash, « Effacer », « Copier ».
-- **Fichiers** (lot 6) : dossier parent, chemin, « Nouveau dossier », « Téléverser », « Télécharger »,
+- **Fichiers** (lot 6) : dossier parent, chemin, « Nouveau dossier », « Envoyer des fichiers », « Télécharger »,
   « Supprimer », colonnes Nom / Taille / Modifié le, état vide « Ce dossier est vide. ».
 - **Événements** : journal d'audit de l'appareil (quand, catégorie, utilisateur). Ce n'est **pas** le
   journal d'événements Windows du lot 3.

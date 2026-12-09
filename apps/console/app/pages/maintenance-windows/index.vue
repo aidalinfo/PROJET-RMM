@@ -3,7 +3,9 @@
 // l'intérieur. Chaque fenêtre affiche ses heures **dans son fuseau**, et sa prochaine ouverture.
 import type { Schemas } from '@rmm/api-client'
 
+import RmmMoreMenu from '~/components/RmmMoreMenu.vue'
 import { apiErrorKey } from '~/utils/api-errors'
+import type { MoreMenuItem } from '~/utils/more-menu'
 import { formatInZone, inUseErrorKey, WEEKDAYS, windowEnd } from '~/utils/packages'
 
 type Window = Schemas['MaintenanceWindowDto']
@@ -61,6 +63,15 @@ const deleting = ref<Window | null>(null)
 const deleteOpen = computed({ get: () => deleting.value !== null, set: (v) => { if (!v) deleting.value = null } })
 const deletePending = ref(false)
 const deleteError = ref<string | null>(null)
+// Modifier et Supprimer dans le « ⋯ » de la ligne (#125) : Supprimer jamais en icône seule, en dernier,
+// en rouge, confirmé par une fenêtre qui nomme la fenêtre de maintenance.
+function rowMenu(w: Window): MoreMenuItem[] {
+  return [
+    { label: t('maintenance.edit'), icon: 'i-material-symbols-edit-outline-rounded', test: 'edit-window', onSelect: () => openEditor(w) },
+    { label: t('common.delete'), icon: 'i-material-symbols-delete-outline-rounded', danger: true, test: 'delete-window', onSelect: () => askDelete(w) },
+  ]
+}
+
 function askDelete(w: Window) {
   deleteError.value = null
   deleting.value = w
@@ -118,10 +129,7 @@ const cols = 'grid-cols-[minmax(180px,1.2fr)_minmax(160px,1fr)_minmax(150px,1fr)
           <span class="font-mono text-(--text-2)" :data-label="$t('maintenance.columns.timezone')" data-test="window-timezone">{{ w.timezone }}</span>
           <span class="text-(--text-2)" :data-label="$t('maintenance.columns.next')">{{ w.next_opening_at ? formatInZone(w.next_opening_at, w.timezone, locale) : $t('maintenance.noNext') }}</span>
           <span class="rmm-list__actions flex justify-end gap-1">
-            <template v-if="can('manage_packages')">
-              <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('maintenance.edit')" data-test="edit-window" @click="openEditor(w)"><RmmIcon name="edit" :size="18" /></button>
-              <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('common.delete')" data-test="delete-window" @click="askDelete(w)"><RmmIcon name="delete" :size="18" /></button>
-            </template>
+            <RmmMoreMenu v-if="can('manage_packages')" :items="rowMenu(w)" :label="t('common.moreNamed', { name: w.name })" trigger-class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
           </span>
         </div>
       </div>

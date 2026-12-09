@@ -90,7 +90,8 @@ describe('Journal d’audit', () => {
     h.client = createFakeClient({ 'GET /audit': () => ok({ items: [], next_offset: null }) }).client
     const w = await mount(AuditPage, { route: '/audit?family=ip_allowlist&via=mcp&actor=u1' })
     await waitFor(() => w.findAll('[data-chip]').length === 3)
-    expect(w.get('[data-test="filter-chips"]').classes()).toContain('sm:hidden')
+    // Étiquettes à toutes les largeurs, sous la barre de filtres.
+    expect(w.get('[data-test="filter-chips"]').classes()).not.toContain('sm:hidden')
     expect(w.findAll('[data-chip]').map((c) => c.attributes('data-chip'))).toEqual(['family', 'via', 'actor'])
     expect(w.get('[data-chip="actor"]').text()).toBe('Identifiant de l’acteur : u1')
     await w.get('[data-chip="via"]').trigger('click')

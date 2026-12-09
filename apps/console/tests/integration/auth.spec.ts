@@ -273,6 +273,15 @@ describe('cloisonnement entre organisations (S7, C3 pour les membres)', () => {
       const rows = await listOrganizationMembers(tx as unknown as typeof pool, await userId('admin@cabinet-morel.test'), orgs['cabinet-morel'] as string)
       const disabled = Object.fromEntries(rows.map((m) => [m.email, m.disabled]))
       expect(disabled).toEqual({ 'admin@cabinet-morel.test': false, 'admin@rmm.test': false, 'tech@rmm.test': true })
+
+      // « Désactivé » n'est visible que des administrateurs : un technicien ne reçoit que les comptes actifs.
+      await tx.query(`update "user" set "banned" = false where "id" = $1`, [tech])
+      await tx.query(`update "user" set "banned" = true, "banExpires" = null where "id" = $1`, [admin])
+      const asTech = await listOrganizationMembers(tx as unknown as typeof pool, tech, orgs['cabinet-morel'] as string)
+      expect(asTech.map((m) => m.email).sort()).toEqual(['admin@cabinet-morel.test', 'tech@rmm.test'])
+      expect(asTech.every((m) => m.disabled === false)).toBe(true)
+      const asAdmin = await listOrganizationMembers(tx as unknown as typeof pool, await userId('admin@cabinet-morel.test'), orgs['cabinet-morel'] as string)
+      expect(asAdmin.find((m) => m.email === 'admin@rmm.test')?.disabled).toBe(true)
     } finally {
       await tx.query('rollback')
       tx.release()

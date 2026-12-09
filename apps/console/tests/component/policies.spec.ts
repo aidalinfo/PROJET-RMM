@@ -36,8 +36,31 @@ beforeEach(async () => {
   await resetApp()
 })
 afterEach(async () => {
+  window.matchMedia = originalMatchMedia
   await resetApp()
 })
+
+// Le « ⋯ » d'une entrée est le menu commun (RmmMoreMenu) : au téléphone, un panneau dont les entrées sont
+// de simples boutons ; on le simule pour choisir une entrée sans piloter le menu flottant.
+const originalMatchMedia = window.matchMedia
+function asPhone() {
+  window.matchMedia = ((query: string) => ({
+    matches: query === '(max-width: 639.98px)',
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia
+}
+async function choose(w: Awaited<ReturnType<typeof mount>>, index: number, item: string) {
+  await waitFor(() => w.findAll('[data-test="ip-more"]')[index]?.attributes('data-menu') === 'sheet')
+  await w.findAll('[data-test="ip-more"]')[index]!.trigger('click')
+  await waitFor(() => !!document.body.querySelector(`[data-test="${item}"]`))
+  document.body.querySelector<HTMLButtonElement>(`[data-test="${item}"]`)!.click()
+}
 
 async function type(w: Awaited<ReturnType<typeof mount>>, cidr: string, label = 'Bureau') {
   await w.get('[data-test="ip-cidr"]').setValue(cidr)
@@ -114,13 +137,34 @@ describe('Liste d’IP de l’organisation', () => {
   })
 
   it('supprimer la seule entrée qui couvre l’IP courante : verrouillage annoncé', async () => {
+    asPhone()
     const fake = api([entry('a', '203.0.113.0/24'), entry('b', '198.51.100.0/24')])
     h.client = fake.client
     const w = await mount(PoliciesPage, { route: '/settings/policies' })
     await waitFor(() => w.findAll('[data-test="ip-entry"]').length === 2)
-    await w.findAll('[data-test="ip-delete"]')[0]!.trigger('click')
+    await choose(w, 0, 'ip-delete')
     await waitFor(() => !!document.body.querySelector('[data-test="warning-locksOut"]'))
     expect(fake.callsTo('DELETE', '/ip-allowlist/{id}')).toHaveLength(0)
+  })
+
+  it('supprimer une entrée sans risque : toujours confirmé, la fenêtre nomme l’entrée (#125)', async () => {
+    asPhone()
+    const fake = api([entry('a', '203.0.113.0/24'), entry('b', '198.51.100.0/24')])
+    h.client = fake.client
+    const w = await mount(PoliciesPage, { route: '/settings/policies' })
+    await waitFor(() => w.findAll('[data-test="ip-entry"]').length === 2)
+    // Pas de corbeille seule : Supprimer est la dernière entrée du « ⋯ », en rouge.
+    expect(w.find('[data-test="ip-delete"]').exists()).toBe(false)
+    await choose(w, 1, 'ip-delete')
+    expect(document.body.querySelector('[data-test="ip-delete"]')?.className).toContain('text-(--err)')
+    await waitFor(() => document.body.textContent?.includes('Retirer 198.51.100.0/24 ?') ?? false)
+    expect(document.body.querySelector('[data-test^="warning-"]')).toBeNull()
+    expect(document.body.querySelector('[data-test="acknowledge"]')).toBeNull()
+    expect(fake.callsTo('DELETE', '/ip-allowlist/{id}')).toHaveLength(0)
+    const confirm = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Confirmer')!
+    await waitFor(() => !confirm.disabled)
+    confirm.click()
+    await waitFor(() => fake.callsTo('DELETE', '/ip-allowlist/{id}').length === 1)
   })
 
   it('sans la capacité manage_ip_allowlist : écran refusé', async () => {

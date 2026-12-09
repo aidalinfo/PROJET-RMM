@@ -6,7 +6,7 @@ import { assignableRoles, hasRole } from '#shared/access'
 
 import { authClient } from '~/utils/auth-client'
 import { authErrorKey } from '~/utils/auth-errors'
-import { twoFactorKey, twoFactorState } from '~/utils/members'
+import { accountPill, type AccountState, twoFactorKey, twoFactorState } from '~/utils/members'
 
 interface MemberRow {
   memberId: string
@@ -67,8 +67,8 @@ function fmt(value: string | Date | null): string {
   return value ? dateFmt.value.format(new Date(value)) : t('users.never')
 }
 
-// État du compte, en haut à droite de la fiche au téléphone (#125, arbitrage 4) : Actif, Invité, Désactivé.
-type AccountState = 'active' | 'invited' | 'disabled'
+// État du compte (#125) : Actif, Invité, Désactivé, à côté du nom au bureau, en haut à droite de la fiche
+// au téléphone ; pour les administrateurs seulement (`accountPill`).
 const ACCOUNT_PILL: Record<AccountState, string> = {
   active: 'bg-(--ok-soft) text-(--ok)',
   invited: 'bg-(--surface-2) text-(--text-2)',
@@ -256,11 +256,11 @@ async function removeMember() {
           <div class="rmm-list__name flex items-center gap-3 min-w-0">
             <div class="rmm-avatar size-[38px] flex-none rounded-full grid place-items-center font-semibold text-ui" :style="avatarStyle(m.email)" data-test="member-avatar">{{ initials(m.name) }}</div>
             <div class="min-w-0">
-              <div class="rmm-list__title font-semibold">{{ m.name }}<span v-if="m.userId === user?.id" class="ml-2 text-small font-normal text-(--text-3)">{{ $t('users.you') }}</span></div>
+              <div class="rmm-list__title font-semibold">{{ m.name }}<span v-if="m.userId === user?.id" class="ml-2 text-small font-normal text-(--text-3)">{{ $t('users.you') }}</span><span v-if="accountPill(m.disabled ? 'disabled' : 'active', canManage)" class="max-sm:hidden ml-2 rmm-pill align-middle font-normal" :class="ACCOUNT_PILL[m.disabled ? 'disabled' : 'active']" data-test="member-account-pill">{{ $t(`users.account.${m.disabled ? 'disabled' : 'active'}`) }}</span></div>
               <div class="text-ui text-(--text-2) truncate">{{ m.email }}</div>
             </div>
           </div>
-          <span class="rmm-list__state sm:hidden" data-test="member-account-state"><span class="rmm-pill" :class="ACCOUNT_PILL[m.disabled ? 'disabled' : 'active']">{{ $t(`users.account.${m.disabled ? 'disabled' : 'active'}`) }}</span></span>
+          <span v-if="accountPill(m.disabled ? 'disabled' : 'active', canManage)" class="rmm-list__state sm:hidden" data-test="member-account-state"><span class="rmm-pill" :class="ACCOUNT_PILL[m.disabled ? 'disabled' : 'active']">{{ $t(`users.account.${m.disabled ? 'disabled' : 'active'}`) }}</span></span>
           <span class="rmm-list__desktop" :data-label="$t('users.columns.role')"><span class="rmm-pill" :class="rolePillClass(m.role)">{{ roleLabel(m.role) }}</span></span>
           <span class="rmm-list__desktop flex items-center gap-1.5 text-ui" :data-label="$t('users.columns.twoFactor')" :class="{ on: 'text-(--ok)', off: 'text-(--warn)', unknown: 'text-(--text-3)' }[twoFactorState(m.twoFactorEnabled)]" data-test="member-two-factor">
             <RmmIcon v-if="twoFactorState(m.twoFactorEnabled) !== 'unknown'" :name="m.twoFactorEnabled ? 'verified-user' : 'gpp-maybe'" :size="18" />{{ $t(twoFactorKey(m.twoFactorEnabled)) }}
@@ -275,11 +275,11 @@ async function removeMember() {
           <div class="rmm-list__name flex items-center gap-3 min-w-0">
             <div class="size-[38px] flex-none rounded-full grid place-items-center border border-dashed border-(--text-3) text-(--text-2)"><RmmIcon name="mail" :size="18" /></div>
             <div class="min-w-0">
-              <div class="rmm-list__title font-semibold truncate">{{ inv.email }}</div>
+              <div class="rmm-list__title font-semibold truncate">{{ inv.email }}<span v-if="accountPill('invited', canManage)" class="max-sm:hidden ml-2 rmm-pill align-middle font-normal" :class="ACCOUNT_PILL.invited" data-test="invitation-account-pill">{{ $t('users.account.invited') }}</span></div>
               <div class="text-ui text-(--text-2)">{{ $t('users.invite.expires', { date: fmt(inv.expiresAt) }) }}</div>
             </div>
           </div>
-          <span class="rmm-list__state sm:hidden" data-test="invitation-account-state"><span class="rmm-pill" :class="ACCOUNT_PILL.invited">{{ $t('users.account.invited') }}</span></span>
+          <span v-if="accountPill('invited', canManage)" class="rmm-list__state sm:hidden" data-test="invitation-account-state"><span class="rmm-pill" :class="ACCOUNT_PILL.invited">{{ $t('users.account.invited') }}</span></span>
           <span class="rmm-list__desktop" :data-label="$t('users.columns.role')"><span class="rmm-pill" :class="rolePillClass(inv.role)">{{ roleLabel(inv.role) }}</span></span>
           <span class="rmm-list__desktop flex items-center gap-1.5 text-ui text-(--text-2)" :data-label="$t('users.columns.twoFactor')"><RmmIcon name="schedule" :size="18" />{{ $t('users.twoFactor.pending') }}</span>
           <span class="rmm-list__desktop text-ui text-(--text-2)" :data-label="$t('users.columns.lastSignIn')">{{ $t('users.invite.sent') }}</span>

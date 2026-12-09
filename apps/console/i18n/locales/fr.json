@@ -19,7 +19,8 @@
     "filtersCount": "Filtres ({n})",
     "activeFilters": "Filtres actifs",
     "removeFilter": "Retirer le filtre « {filter} »",
-    "filterChip": "{label} : {value}"
+    "filterChip": "{label} : {value}",
+    "moreNamed": "Autres actions pour « {name} »"
   },
   "emails": {
     "greeting": "Bonjour {name},",
@@ -767,7 +768,8 @@
         "reserved": "Nom réservé au système ou à l’interpréteur (PATH, LD_…).",
         "duplicate": "Nom déjà utilisé (la casse ne compte pas)."
       }
-    }
+    },
+    "moreNamed": "Autres actions pour « {name} »"
   },
   "events": {
     "title": "Journaux Windows",
@@ -872,7 +874,8 @@
       "invalid": "Les filtres ont été refusés : vérifiez leur saisie.",
       "generic": "La lecture du journal n’a pas abouti.",
       "title": "Impossible de lire le journal."
-    }
+    },
+    "logLabel": "Journal :"
   },
   "parc": {
     "forbidden": "Votre rôle ne donne pas accès à cet écran.",
@@ -1353,7 +1356,8 @@
       "shortens": "Votre adresse {ip} ne sera plus autorisée après le {date}.",
       "lifts": "La liste sera vide : la console ne sera plus restreinte par adresse IP.",
       "acknowledge": "J’ai compris les conséquences de cette modification.",
-      "submit": "Confirmer"
+      "submit": "Confirmer",
+      "plainDelete": "L’entrée sera retirée de la liste d’adresses IP autorisées."
     },
     "recovery": {
       "title": "En cas de verrouillage",
@@ -2612,7 +2616,7 @@
     },
     "actions": {
       "newFolder": "Nouveau dossier",
-      "upload": "Envoyer un fichier",
+      "upload": "Envoyer des fichiers",
       "download": "Télécharger",
       "delete": "Supprimer",
       "search": "Rechercher",
@@ -2639,12 +2643,12 @@
       "create": "Créer"
     },
     "upload": {
-      "title": "Téléverser des fichiers",
+      "title": "Envoyer des fichiers",
       "description": "Vers {path}",
       "choose": "Choisir des fichiers",
       "overwrite": "Remplacer les fichiers existants",
-      "submit": "Téléverser",
-      "submitMany": "Téléverser {n} fichiers"
+      "submit": "Envoyer",
+      "submitMany": "Envoyer {n} fichiers"
     },
     "delete": {
       "title": "Supprimer l’élément",

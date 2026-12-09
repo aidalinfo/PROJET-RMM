@@ -251,8 +251,8 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
             <label class="flex items-center gap-1.5 text-ui whitespace-nowrap">
               <input v-model="row.secret" type="checkbox" data-test="inline-parameter-secret">{{ t('scripts.parameters.secret') }}
             </label>
-            <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :title="t('scripts.parameters.remove')" @click="inlineRows.splice(i, 1)">
-              <RmmIcon name="delete" :size="16" />
+            <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="t('scripts.parameters.remove')" :aria-label="t('scripts.parameters.remove')" data-test="remove-inline-parameter" @click="inlineRows.splice(i, 1)">
+              <RmmIcon name="close" :size="16" />
             </button>
           </div>
           <span v-if="row.name.trim() && inlineProblem(i)" class="text-small text-(--err)">{{ inlineProblem(i) }}</span>

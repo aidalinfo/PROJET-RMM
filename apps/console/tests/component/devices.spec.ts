@@ -107,19 +107,21 @@ describe('Appareils', () => {
     await waitFor(() => w.get('[data-test="filters-toggle"]').text() === 'Filtres (1)')
   })
 
-  it('au téléphone : chaque filtre posé en étiquette retirable, et bandeau des demandes d’aide en attente (#125)', async () => {
+  it('à toutes les largeurs : chaque filtre posé en étiquette retirable, et bandeau des demandes d’aide en attente (#125)', async () => {
     const all = fleet(3)
     all[1] = machine(2, { help_request: { id: 'h1', requested_at: new Date(Date.now() - 5 * 60_000).toISOString(), origin: 'home', message: null } })
     h.client = serve(all).client
     const w = await mount(DevicesPage, { route: '/devices?os=windows&disabled=1' })
     await waitFor(() => w.findAll('[data-chip]').length === 2)
     const chips = w.get('[data-test="filter-chips"]')
-    expect(chips.element.closest('.sm\\:hidden')).not.toBeNull()
+    expect(chips.classes()).not.toContain('sm:hidden')
+    expect(chips.element.closest('.sm\\:hidden')).toBeNull()
     expect(w.findAll('[data-chip]').map((c) => c.text())).toEqual(['Windows', 'Inclure les désactivés'])
     // Bandeau visible tant que le filtre n'est pas posé ; un clic l'applique.
     await waitFor(() => w.find('[data-test="help-banner"]').exists())
     const banner = w.get('[data-test="help-banner"]')
-    expect(banner.classes()).toContain('sm:hidden')
+    // Au bureau aussi (#125, arbitrage de la designeuse : mêmes fonctions à toutes les largeurs).
+    expect(banner.classes()).not.toContain('sm:hidden')
     expect(banner.text()).toContain('1 demande d’aide')
     await banner.trigger('click')
     await waitFor(() => useRouter().currentRoute.value.query.help === '1')

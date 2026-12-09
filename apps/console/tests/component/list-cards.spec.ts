@@ -386,8 +386,11 @@ describe('écrans en fiches', () => {
     expect(users).toContain('data-test="invitation-meta"')
     // Arbitrage 4 : en haut à droite l'état du compte (Actif, Désactivé ; Invité) ; le rôle passe en ligne 2
     // avec la double authentification (orange si elle n'est pas activée), et reste une colonne au bureau.
-    expect(users).toContain('<span class="rmm-list__state sm:hidden" data-test="member-account-state">')
-    expect(users).toContain('<span class="rmm-list__state sm:hidden" data-test="invitation-account-state">')
+    // État du compte au téléphone (coin haut droit) et au bureau (à côté du nom), pour les administrateurs.
+    expect(users).toContain('<span v-if="accountPill(m.disabled ? \'disabled\' : \'active\', canManage)" class="rmm-list__state sm:hidden" data-test="member-account-state">')
+    expect(users).toContain('<span v-if="accountPill(\'invited\', canManage)" class="rmm-list__state sm:hidden" data-test="invitation-account-state">')
+    expect(users).toMatch(/v-if="accountPill\(m\.disabled \? 'disabled' : 'active', canManage\)" class="max-sm:hidden [^"]*" [^>]*data-test="member-account-pill"/)
+    expect(users).toMatch(/v-if="accountPill\('invited', canManage\)" class="max-sm:hidden [^"]*" [^>]*data-test="invitation-account-pill"/)
     expect(users.match(/class="rmm-list__desktop" :data-label="\$t\('users.columns.role'\)"/g)).toHaveLength(2)
     expect(users).toMatch(/data-test="member-meta">\{\{ roleLabel\(m.role\) \}\}.*text-\(--warn\)/)
     expect(users).toContain('data-test="invitation-meta">{{ roleLabel(inv.role) }} · ')

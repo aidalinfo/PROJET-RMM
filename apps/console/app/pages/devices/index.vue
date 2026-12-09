@@ -373,11 +373,11 @@ const agentColumn = 'hidden min-[1360px]:block'
       </div>
     </div>
 
-    <FilterChips class="sm:hidden" :chips="filterChips" @remove="removeFilter" />
+    <FilterChips :chips="filterChips" @remove="removeFilter" />
     <button
       v-if="helpBanner"
       type="button"
-      class="sm:hidden flex items-center gap-2.5 w-full px-3.5 py-3 rounded-(--radius-sm) border-0 bg-(--accent-soft) text-(--accent-strong) text-ui font-semibold text-left cursor-pointer"
+      class="flex items-center gap-2.5 w-full px-3.5 py-3 rounded-(--radius-sm) border-0 bg-(--accent-soft) text-(--accent-strong) text-ui font-semibold text-left cursor-pointer"
       data-test="help-banner"
       @click="update({ help: true })"
     >

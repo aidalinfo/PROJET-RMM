@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { twoFactorKey, twoFactorState } from '../../app/utils/members'
+import { accountPill, twoFactorKey, twoFactorState } from '../../app/utils/members'
 
 type Tree = { [key: string]: string | Tree }
 const load = (code: string): Tree => JSON.parse(readFileSync(new URL(`../../i18n/locales/${code}.json`, import.meta.url), 'utf8')) as Tree
@@ -29,5 +29,15 @@ describe('double authentification d’un membre', () => {
     expect(lookup(tree, twoFactorKey(false))).toBe(lookup(tree, 'users.twoFactor.off'))
     expect(lookup(tree, twoFactorKey(true))).toBe(lookup(tree, 'users.twoFactor.on'))
     expect(lookup(tree, twoFactorKey(null))).not.toBe(lookup(tree, twoFactorKey(false)))
+  })
+})
+
+describe('état du compte (#125)', () => {
+  it('Actif, Invité, Désactivé pour qui gère les membres ; aucune pastille pour un membre', () => {
+    expect(accountPill('active', true)).toBe('active')
+    expect(accountPill('invited', true)).toBe('invited')
+    expect(accountPill('disabled', true)).toBe('disabled')
+    expect(accountPill('active', false)).toBeNull()
+    expect(accountPill('disabled', false)).toBeNull()
   })
 })

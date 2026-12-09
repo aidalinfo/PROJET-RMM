@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Onglet « Fichiers » du détail d'un appareil (lot 6 ; maquette : barre « dossier parent », fil
-// d'Ariane, actions Nouveau dossier / Téléverser / Télécharger / Supprimer, tableau Nom · Taille ·
+// d'Ariane, actions Nouveau dossier / Envoyer des fichiers / Télécharger / Supprimer, tableau Nom · Taille ·
 // Modifié le, pied « N éléments · M sélectionnés »). Navigation par la liste rendue par l'agent (chemins
 // canoniques), transferts par le relais avec progression, reprise après coupure et contrôle d'empreinte
 // (utils/file-transfer.ts). Toute opération se fait en `SYSTEM` (seul contexte pris en charge).
@@ -285,7 +285,9 @@ function pickFiles(event: Event) {
 }
 
 // Barre d'actions du bureau : boutons avec leur libellé ; Supprimer passe toujours par la confirmation.
+// La recherche y est aussi (#125 : mêmes fonctions à toutes les largeurs).
 const actions = computed(() => [
+  { key: 'search', icon: 'search', enabled: true, run: toggleSearch },
   { key: 'newFolder', icon: 'create-new-folder', enabled: !atRoots.value, run: () => (newFolderOpen.value = true) },
   { key: 'upload', icon: 'upload', enabled: !atRoots.value, run: () => (uploadOpen.value = true) },
   { key: 'download', icon: 'download', enabled: canDownload.value, run: download },

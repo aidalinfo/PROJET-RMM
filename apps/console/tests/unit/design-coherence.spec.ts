@@ -128,3 +128,17 @@ describe('menu « ⋯ » (#125, arbitrage 5)', () => {
     expect(offenders).toEqual([])
   })
 })
+
+// « Supprimer » jamais en icône seule (#125, arbitrage de la designeuse) : une corbeille porte toujours son
+// libellé, ou Supprimer est dans le « ⋯ » de la ligne. Seule exception, la croix « × » pour annuler sans
+// perte (retirer une étiquette, une ligne non enregistrée).
+describe('Supprimer jamais en icône seule', () => {
+  it('aucun bouton ne contient une corbeille sans libellé', () => {
+    const offenders: string[] = []
+    for (const file of vueFiles(join(root, 'app'))) {
+      const src = readFileSync(file, 'utf8')
+      if (/<RmmIcon name="delete"[^>]*\/>\s*<\/(button|NuxtLink)>/.test(src)) offenders.push(file)
+    }
+    expect(offenders).toEqual([])
+  })
+})
