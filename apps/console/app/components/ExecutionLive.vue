@@ -15,7 +15,7 @@ import { useMachines } from '~/composables/useMachines'
 import DeletedMachinePill from '~/components/DeletedMachinePill.vue'
 import { translateReason } from '~/utils/deployment-events'
 import { exitCodeIsError } from '~/utils/exit-code'
-import { applyEvent, fromResults, isActive, type MachineRun, outputText, resultOutcome, runPhase, type RunState, summarize, summaryParts } from '~/utils/execution-state'
+import { applyEvent, finishedOutcome, fromResults, isActive, type MachineRun, outputText, resultOutcome, runPhase, type RunState, summarize, summaryParts, waitingReasons } from '~/utils/execution-state'
 import { errorCode, useRmmClient } from '~/utils/rmm-client'
 import { followExecution } from '~/utils/sse'
 
@@ -40,17 +40,31 @@ const runs = computed<MachineRun[]>(() => Object.values(state.value))
 const summary = computed(() => summarize(state.value))
 const parts = computed(() => summaryParts(summary.value))
 // En-tête (#125, arbitrage de la designeuse) : seules restent des machines en attente de leur retour →
-// « En attente de rattrapage », horloge fixe en avertissement, plus de pastille « En cours » ;
-// tout annulé → « Exécution annulée », en gris.
-const headerPhase = computed(() => (phase.value === 'connecting' ? 'connecting' : runPhase(summary.value)))
+// « En attente de rattrapage » et le motif réel rendu par le serveur, horloge fixe en avertissement,
+// plus de pastille « En cours » ; tout annulé → « Exécution annulée », en gris. Terminée, l'icône et le
+// texte suivent le bilan (recette du 9/12, écart E) : rouge s'il y a un échec, avertissement s'il reste
+// une machine non exécutée, gris pour des annulées, coche verte seulement si tout a réussi.
+const headerPhase = computed(() => {
+  if (phase.value === 'connecting') return 'connecting'
+  const p = runPhase(summary.value)
+  return p === 'finished' ? finishedOutcome(summary.value) : p
+})
 const HEADER_ICON: Record<string, { cls: string; icon: string; spin: boolean }> = {
   connecting: { cls: 'bg-(--accent-soft) text-(--accent-strong)', icon: 'progress-activity', spin: false },
   running: { cls: 'bg-(--accent-soft) text-(--accent-strong)', icon: 'progress-activity', spin: true },
   waiting: { cls: 'bg-(--warn-soft) text-(--warn)', icon: 'schedule', spin: false },
   cancelled: { cls: 'bg-(--surface-2) text-(--text-2)', icon: 'block', spin: false },
-  finished: { cls: 'bg-(--ok-soft) text-(--ok)', icon: 'task-alt', spin: false },
+  failed: { cls: 'bg-(--err-soft) text-(--err)', icon: 'error', spin: false },
+  notRun: { cls: 'bg-(--warn-soft) text-(--warn)', icon: 'cloud-off', spin: false },
+  partial: { cls: 'bg-(--surface-2) text-(--text-2)', icon: 'block', spin: false },
+  succeeded: { cls: 'bg-(--ok-soft) text-(--ok)', icon: 'task-alt', spin: false },
 }
-const headerIcon = computed(() => HEADER_ICON[headerPhase.value] ?? HEADER_ICON.finished!)
+const headerIcon = computed(() => HEADER_ICON[headerPhase.value] ?? HEADER_ICON.succeeded!)
+// Sous-titre masqué quand il ne fait que répéter l'en-tête « En attente de rattrapage » (écart G).
+const showSummary = computed(() => !(headerPhase.value === 'waiting' && parts.value.every((p) => p.kind === 'waiting')))
+// Bandeau « rien n'a été mis en file » : seulement les machines hors ligne au lancement (sans motif du
+// serveur) ; un passage planifié non exécuté dit son motif sur sa ligne.
+const launchOffline = computed(() => runs.value.filter((r) => r.status === 'offline' && !r.failureReason).length)
 const canCancel = computed(() => has('run_commands') && phase.value !== 'done' && summary.value.active > 0)
 
 async function reconcile() {
@@ -80,7 +94,8 @@ async function start() {
         phase.value = 'live'
         // Une machine retirée du parc n'a plus de détail (404) : son nom vient du résultat.
         void resolve(event.results.filter((r) => !r.machine_deleted && !r.hostname).map((r) => r.machine_id))
-        if (event.results.length <= 3) for (const r of event.results) expanded.value[r.machine_id] ??= true
+        // Rien à lire pour une machine en attente ou non exécutée : sa ligne reste repliée.
+        if (event.results.length <= 3) for (const r of event.results) if (r.status !== 'queued' && r.status !== 'offline') expanded.value[r.machine_id] ??= true
       }
     },
     { signal: controller.signal, retryDelaysMs: props.retryDelaysMs },
@@ -145,11 +160,25 @@ async function copy(run: MachineRun) {
 
 const headline = computed(() => {
   if (phase.value === 'connecting') return t('executions.live.connecting')
-  const p = runPhase(summary.value)
-  if (p === 'waiting') return t('executions.live.waiting', { n: summary.value.queued }, summary.value.queued)
-  if (p === 'running') return t('executions.live.running', { done: summary.value.done, total: summary.value.total })
-  if (p === 'cancelled') return t('executions.live.cancelledRun')
-  return t('executions.live.finished', { done: summary.value.done, total: summary.value.total })
+  const s = summary.value
+  switch (headerPhase.value) {
+    case 'waiting': {
+      const reasons = waitingReasons(state.value).map((r) => t(`executions.live.waitingReasons.${r.reason}`, { n: r.count }, r.count))
+      return t('executions.live.waiting', { reasons: reasons.join(', ') })
+    }
+    case 'running':
+      return t('executions.live.running', { done: s.done, total: s.total })
+    case 'cancelled':
+      return t('executions.live.cancelledRun')
+    case 'failed':
+      return t('executions.live.finishedFailed', { n: s.failed, total: s.total })
+    case 'notRun':
+      return t('executions.live.finishedNotRun', { n: s.offline, total: s.total })
+    case 'partial':
+      return t('executions.live.finishedPartial', { n: s.succeeded, total: s.total })
+    default:
+      return t('executions.live.finishedSucceeded', { n: s.succeeded, total: s.total })
+  }
 })
 </script>
 
@@ -161,7 +190,7 @@ const headline = computed(() => {
       </span>
       <div class="flex-1 min-w-0 flex flex-col">
         <h2 class="rmm-h2" data-test="headline">{{ headline }}</h2>
-        <span class="text-ui text-(--text-2)" data-test="summary"><template v-for="(part, i) in parts" :key="part.kind"><span :data-part="part.kind">{{ t(`executions.live.parts.${part.kind}`, { n: part.count }) }}</span><span v-if="i < parts.length - 1" aria-hidden="true"> · </span></template></span>
+        <span v-if="showSummary" class="text-ui text-(--text-2)" data-test="summary"><template v-for="(part, i) in parts" :key="part.kind"><span :data-part="part.kind">{{ t(`executions.live.parts.${part.kind}`, { n: part.count }) }}</span><span v-if="i < parts.length - 1" aria-hidden="true"> · </span></template></span>
       </div>
       <button v-if="canCancel" type="button" class="rmm-btn rmm-btn--danger" :disabled="cancelling" data-test="cancel" @click="cancel">
         <RmmIcon name="stop-circle" :size="18" />{{ t('executions.live.cancel') }}
@@ -174,8 +203,8 @@ const headline = computed(() => {
     <div v-if="cancelError" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-ui" role="alert">
       <RmmIcon name="error" :size="18" class="text-(--err)" /><span>{{ cancelError }}</span>
     </div>
-    <div v-if="summary.offline" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" role="note" data-test="offline-notice">
-      <RmmIcon name="cloud-off" :size="18" class="text-(--warn)" /><span>{{ t('executions.live.offlineNotice', { count: summary.offline }) }}</span>
+    <div v-if="launchOffline" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" role="note" data-test="offline-notice">
+      <RmmIcon name="cloud-off" :size="18" class="text-(--warn)" /><span>{{ t('executions.live.offlineNotice', { count: launchOffline }) }}</span>
     </div>
     <div class="rmm-card overflow-hidden">
       <div v-if="phase === 'connecting' && !runs.length" class="px-5 py-10 text-center text-(--text-2)">{{ t('executions.live.connecting') }}</div>
@@ -185,14 +214,20 @@ const headline = computed(() => {
           <RmmIcon name="chevron-right" :size="18" class="text-(--text-3) transition-transform" :class="expanded[run.machineId] ? 'rotate-90' : ''" />
           <span class="min-w-0 flex flex-col">
             <span class="min-w-0 flex items-center gap-2"><span class="font-semibold truncate" data-test="machine-name">{{ run.hostname ?? nameOf(run.machineId) }}</span><DeletedMachinePill v-if="run.machineDeleted" /></span>
-            <span v-if="run.status === 'offline'" class="text-small text-(--warn)">{{ t('executions.live.offlineRow') }}</span>
+            <!-- Non exécutée : motif réel du serveur (rattrapage échu, machine désactivée…), traduit ;
+                 sans motif, la machine était hors ligne au lancement. -->
+            <span v-if="run.status === 'offline'" class="text-small text-(--warn)" data-test="offline-reason">{{ run.failureReason ? translateReason(run.failureReason, t) : t('executions.live.offlineRow') }}</span>
             <span v-else-if="run.failureReason" class="text-small text-(--err) truncate">{{ translateReason(run.failureReason, t) }}</span>
           </span>
-          <ExecutionStatusPill :status="run.status" :exit-code="run.exitCode" />
+          <ExecutionStatusPill :status="run.status" :exit-code="run.exitCode" :waiting-reason="run.waitingReason" />
           <span class="font-mono text-ui text-(--text-2) max-sm:col-start-2" :class="exitCodeIsRed(run) ? 'text-(--err)!' : ''" data-test="exit-code">{{ run.exitCode === null ? '—' : t('executions.live.exitCode', { code: run.exitCode }) }}</span>
           <span class="font-mono text-ui text-(--text-2) text-right" data-test="duration">{{ duration(run.durationMs) }}</span>
         </button>
-        <div v-if="expanded[run.machineId]" class="px-5 pb-4">
+        <!-- Pas encore envoyé, ou jamais : pas de sortie à montrer, une ligne le dit (écart G). -->
+        <p v-if="expanded[run.machineId] && (run.status === 'queued' || run.status === 'offline')" class="m-0 px-5 pb-4 pl-[52px] text-ui text-(--text-2)" data-test="no-output-yet">
+          {{ run.status === 'queued' ? t('executions.live.notSentYet') : t('executions.live.notSent') }}
+        </p>
+        <div v-else-if="expanded[run.machineId]" class="px-5 pb-4">
           <div class="rounded-(--radius) overflow-hidden bg-(--term-bg) border border-(--border)">
             <div class="flex items-center gap-2.5 py-1.5 pl-4 pr-2.5 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-ui">
               <RmmIcon name="terminal" :size="18" /><span>{{ t('executions.live.output') }}</span>

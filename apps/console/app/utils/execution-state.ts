@@ -12,6 +12,8 @@ export type ExecContext = Schemas['ExecContextDto']
 export const SHELLS: readonly Shell[] = ['powershell', 'cmd', 'sh', 'bash']
 export const CONTEXTS: readonly ExecContext[] = ['system', 'logged_on_user']
 export type OutputStream = Schemas['OutputStreamDto']
+/** Motif d'attente d'un passage planifié pas encore envoyé, rendu par le serveur (recette du 9/12). */
+export type WaitingReason = Schemas['WaitingReasonDto']
 
 export interface OutputChunk {
   stream: OutputStream
@@ -25,6 +27,8 @@ export interface MachineRun {
   /** La machine a été retirée du parc : la ligne reste son historique (ADR 0012). */
   machineDeleted: boolean
   status: ResultStatus
+  /** Pourquoi un passage `queued` attend (serveur) ; `null` sinon, ou serveur plus ancien. */
+  waitingReason: WaitingReason | null
   /** Sortie dans l'ordre d'arrivée (stdout et stderr entrelacés). */
   output: OutputChunk[]
   exitCode: number | null
@@ -84,6 +88,7 @@ function fromResult(result: Schemas['ExecutionResultDto']): MachineRun {
     hostname: result.hostname ?? null,
     machineDeleted: result.machine_deleted,
     status: result.status,
+    waitingReason: result.status === 'queued' ? (result.waiting_reason ?? null) : null,
     output,
     exitCode: result.exit_code ?? null,
     durationMs: result.duration_ms ?? null,
@@ -124,6 +129,7 @@ export function applyEvent(state: RunState, event: ExecutionEvent): RunState {
         [event.machine_id]: {
           ...current,
           status: event.status,
+          waitingReason: null,
           exitCode: event.exit_code ?? null,
           durationMs: event.duration_ms,
           failureReason: event.failure_reason ?? null,
@@ -213,6 +219,38 @@ export function runPhase(s: RunSummary): RunPhase {
   if (s.queued > 0) return 'waiting'
   if (s.total > 0 && s.cancelled === s.total) return 'cancelled'
   return 'finished'
+}
+
+/**
+ * Bilan d'une exécution terminée (recette du 9/12, écart E) : l'icône et le texte de l'en-tête suivent
+ * le bilan, jamais de coche verte s'il y a un échec ou une machine non exécutée.
+ * - `failed` : au moins un échec (rouge) ;
+ * - `notRun` : pas d'échec, au moins une machine non exécutée (avertissement) ;
+ * - `partial` : ni échec ni non exécutée, mais des annulées à côté de réussites (gris) ;
+ * - `succeeded` : toutes réussies (vert).
+ */
+export type FinishedOutcome = 'failed' | 'notRun' | 'partial' | 'succeeded'
+
+export function finishedOutcome(s: RunSummary): FinishedOutcome {
+  if (s.failed > 0) return 'failed'
+  if (s.offline > 0) return 'notRun'
+  if (s.succeeded < s.total) return 'partial'
+  return 'succeeded'
+}
+
+/** Ordre des motifs d'attente dans l'en-tête ; `unknown` : serveur qui ne rend pas le motif. */
+export const WAITING_REASONS = ['offline', 'maintenance_window', 'disabled', 'dispatching', 'unknown'] as const
+export type WaitingReasonKey = (typeof WAITING_REASONS)[number]
+
+/** Machines en attente de leur passage, par motif réel (serveur), sans les motifs à zéro. */
+export function waitingReasons(state: RunState): { reason: WaitingReasonKey; count: number }[] {
+  const counts = new Map<WaitingReasonKey, number>()
+  for (const run of Object.values(state)) {
+    if (run.status !== 'queued') continue
+    const key: WaitingReasonKey = run.waitingReason ?? 'unknown'
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  return WAITING_REASONS.filter((r) => counts.has(r)).map((reason) => ({ reason, count: counts.get(reason) ?? 0 }))
 }
 
 /** Sortie complète d'une machine, en texte brut (copie). */

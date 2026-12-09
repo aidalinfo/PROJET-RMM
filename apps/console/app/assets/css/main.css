@@ -131,7 +131,8 @@
   --ui-radius: 0.25rem;
 }
 
-/* Racine à 16 px (brandbook) : les classes en `rem` rendent leur taille nominale ; le texte courant reste à 14 px. */
+/* Racine à 16 px (brandbook, #117) : les classes en `rem` rendent leur taille nominale. Aucune autre règle ne
+   touche la taille de `html` (tests/unit/type-scale.spec.ts) ; le texte courant, à 14 px, est posé sur `body`. */
 html {
   font-size: 16px;
 }
@@ -141,9 +142,12 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: var(--text-body);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-size: var(--text-body);
 }
 
 @layer base {
@@ -184,8 +188,8 @@ body {
 
 /* En-tête de page (titre, sous-titre, puis actions) : le bouton principal de la page est en haut à droite,
    à côté du titre, sur toutes les pages (#125) ; le titre passe à la ligne plutôt que de pousser les
-   boutons dessous. Au téléphone (sous 640 px), les actions passent sous le titre, à gauche, le bouton
-   principal en premier ; un principal et au plus un secondaire restent visibles, le reste va dans « ⋯ ». */
+   boutons dessous. Au téléphone (sous 640 px), les actions passent sous le titre, à gauche ; un principal
+   et au plus un secondaire restent visibles, le reste va dans « ⋯ ». */
 .rmm-page-head {
   display: flex;
   align-items: flex-start;
@@ -212,13 +216,9 @@ body {
     flex: none;
   }
 
+  /* Actions sous le titre, à gauche, à leur largeur (recette du 9/12, écart P) : le titre reste en tête. */
   .rmm-page-head > :not(:first-child) {
     align-self: flex-start;
-  }
-
-  /* Bouton principal en premier, à gauche, à sa largeur (arbitrage du 9/12). */
-  .rmm-page-head .rmm-btn--primary {
-    order: -1;
   }
 }
 

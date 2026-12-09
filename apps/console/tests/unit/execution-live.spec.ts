@@ -64,7 +64,9 @@ describe('ExecutionLive', () => {
     expect(row(w, M1).find('[data-status]').attributes('data-status')).toBe('completed')
     expect(row(w, M1).find('[data-test=exit-code]').text()).toBe('code 0')
     expect(row(w, M1).find('[data-test=duration]').text()).toBe('1,5 s')
-    expect(w.find('[data-test=headline]').text()).toContain('Exécution terminée')
+    // Une machine non exécutée : pas de coche verte, l'en-tête le dit (recette du 9/12, écart E).
+    expect(w.find('[data-test=headline]').text()).toBe('Exécution incomplète · 1 / 2 appareils non exécutés')
+    expect(w.get('[data-test=header-icon]').attributes('data-phase')).toBe('notRun')
     expect(fake.calls('GET', `/executions/${EXEC}/results`)).toHaveLength(1)
     expect(w.emitted('settled')).toHaveLength(1)
     expect(w.find('[data-test=cancel]').exists()).toBe(false)
@@ -139,7 +141,7 @@ describe('ExecutionLive', () => {
 
   it('une machine en file (passage planifié pas encore envoyé) compte en cours, jamais en échec, et rien n’est en rouge (#125)', async () => {
     const s = sseStream()
-    const results = [res(M1, 'completed', { exit_code: 0, duration_ms: 900 }), res(M2, 'queued')]
+    const results = [res(M1, 'completed', { exit_code: 0, duration_ms: 900 }), res(M2, 'queued', { waiting_reason: 'offline' })]
     const fake = fakeApi([
       me(['view_machines', 'run_commands']),
       route('GET', /^\/machines\/[0-9a-f-]+$/, (_r, url) => {
@@ -216,5 +218,84 @@ describe('ExecutionLive', () => {
     expect(row(w, M1).find('[data-test=output]').text()).toContain('déjà reçu')
     const card = w.find('.rmm-card').element
     expect(card.compareDocumentPosition(banner.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe('ExecutionLive : en-tête selon le bilan et motifs du serveur (recette du 9/12)', () => {
+  function mountResults(results: Record<string, unknown>[]) {
+    const s = sseStream()
+    const fake = fakeApi([
+      me(['view_machines', 'run_commands']),
+      route('GET', /^\/machines\/[0-9a-f-]+$/, (_r, url) => {
+        const id = url.pathname.split('/').pop() as string
+        return json({ id, agent_id: 'x', group_id: M1, hostname: names[id], agent_version: '0.1.0', status: 'online', enrolled_at: '2026-11-01T10:00:00Z' })
+      }),
+      route('GET', `/executions/${EXEC}/events`, () => s.response()),
+      route('GET', `/executions/${EXEC}/results`, () => json({ items: results, next_offset: null })),
+    ])
+    const w = mountWith(ExecutionLive, fake, { executionId: EXEC })
+    return {
+      w,
+      async finish() {
+        await settle()
+        s.send('snapshot', { type: 'snapshot', results })
+        s.send('end', { type: 'end' })
+        await settle()
+      },
+    }
+  }
+
+  it('écart E : un échec met l’en-tête en rouge, jamais de coche verte', async () => {
+    const { w, finish } = mountResults([res(M1, 'timed_out', { duration_ms: 300000 }), res(M2, 'cancelled')])
+    await finish()
+    expect(w.get('[data-test=headline]').text()).toBe('Exécution terminée avec des échecs · 1 / 2 appareils en échec')
+    const icon = w.get('[data-test=header-icon]')
+    expect(icon.attributes('data-phase')).toBe('failed')
+    expect(icon.classes()).toContain('text-(--err)')
+    expect(icon.classes()).not.toContain('text-(--ok)')
+  })
+
+  it('écart E : la coche verte seulement quand tout a réussi', async () => {
+    const { w, finish } = mountResults([res(M1, 'completed', { exit_code: 0 }), res(M2, 'completed', { exit_code: 0 })])
+    await finish()
+    expect(w.get('[data-test=headline]').text()).toBe('Exécution réussie · 2 / 2 appareils')
+    expect(w.get('[data-test=header-icon]').classes()).toContain('text-(--ok)')
+  })
+
+  it('écart E : réussies et annulées, ni vert ni rouge', async () => {
+    const { w, finish } = mountResults([res(M1, 'completed', { exit_code: 0 }), res(M2, 'cancelled')])
+    await finish()
+    expect(w.get('[data-test=headline]').text()).toBe('Exécution terminée · 1 / 2 appareils réussis')
+    expect(w.get('[data-test=header-icon]').attributes('data-phase')).toBe('partial')
+  })
+
+  it('écart G : l’en-tête d’attente donne le motif réel du serveur, sans sous-titre redondant ni sortie vide', async () => {
+    const { w, finish } = mountResults([res(M1, 'queued', { waiting_reason: 'maintenance_window' }), res(M2, 'queued', { waiting_reason: 'offline' })])
+    await finish()
+    expect(w.get('[data-test=headline]').text()).toBe('En attente de rattrapage : 1 machine hors ligne, 1 machine hors de sa fenêtre de maintenance')
+    expect(w.find('[data-test=summary]').exists()).toBe(false)
+    expect(row(w, M1).find('[data-status]').text()).toBe('En attente : fenêtre fermée')
+    expect(row(w, M2).find('[data-status]').text()).toBe('En attente : hors ligne')
+    // Repliées : rien à lire ; dépliées, une phrase au lieu d'une console « Aucune sortie. ».
+    expect(row(w, M1).find('[data-test=output]').exists()).toBe(false)
+    await row(w, M1).get('button').trigger('click')
+    expect(row(w, M1).find('[data-test=output]').exists()).toBe(false)
+    expect(row(w, M1).get('[data-test=no-output-yet]').text()).toContain('pas encore envoyé')
+  })
+
+  it('écart G : plusieurs machines au même motif, au pluriel', async () => {
+    const { w, finish } = mountResults([res(M1, 'queued', { waiting_reason: 'offline' }), res(M2, 'queued', { waiting_reason: 'offline' })])
+    await finish()
+    expect(w.get('[data-test=headline]').text()).toBe('En attente de rattrapage : 2 machines hors ligne')
+  })
+
+  it('une machine non exécutée d’une tâche planifiée dit le motif du serveur, sans le bandeau « rien en file »', async () => {
+    const { w, finish } = mountResults([
+      res(M1, 'completed', { exit_code: 0 }),
+      res(M2, 'offline', { failure_reason: "machine hors ligne pendant tout le délai de rattrapage : rien n'a été envoyé" }),
+    ])
+    await finish()
+    expect(row(w, M2).get('[data-test=offline-reason]').text()).toBe('appareil hors ligne pendant tout le délai de rattrapage : rien n’a été envoyé')
+    expect(w.find('[data-test=offline-notice]').exists()).toBe(false)
   })
 })

@@ -1159,6 +1159,21 @@ impl From<ResultStatus> for ResultStatusDto {
     }
 }
 
+/// Pourquoi un passage planifié en attente (`queued`) n'est pas encore parti (recette du
+/// 9/12, #125) : la console le dit au technicien au lieu de supposer la machine hors ligne.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WaitingReasonDto {
+    /// L'agent n'est pas connecté : l'ordre partira à son retour.
+    Offline,
+    /// La machine est désactivée : rien ne lui est envoyé tant qu'elle l'est.
+    Disabled,
+    /// La fenêtre de maintenance de la tâche est fermée : l'ordre partira à son ouverture.
+    MaintenanceWindow,
+    /// Rien ne retient plus l'ordre : il part au prochain tour du planificateur.
+    Dispatching,
+}
+
 /// Résultat d'une exécution sur une machine.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct ExecutionResultDto {
@@ -1169,6 +1184,8 @@ pub struct ExecutionResultDto {
     /// La machine a été retirée du parc : la ligne reste son historique, sous son nom d'hôte.
     pub machine_deleted: bool,
     pub status: ResultStatusDto,
+    /// Motif de l'attente, pour un passage planifié pas encore envoyé (`queued`) ; absent sinon.
+    pub waiting_reason: Option<WaitingReasonDto>,
     pub exit_code: Option<i32>,
     pub failure_reason: Option<String>,
     #[serde(with = "time::serde::rfc3339::option")]
@@ -1188,6 +1205,7 @@ impl From<CommandResult> for ExecutionResultDto {
             hostname: r.hostname,
             machine_deleted: r.machine_deleted,
             status: r.status.into(),
+            waiting_reason: None,
             exit_code: r.exit_code,
             failure_reason: r.failure_reason,
             started_at: r.started_at,

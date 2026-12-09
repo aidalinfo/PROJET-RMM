@@ -13,6 +13,8 @@ import {
   formatSize,
   joinPath,
   parseFilesControl,
+  pathCrumbs,
+  pathShape,
   type TransferDeps,
   uploadFile,
   validName,
@@ -151,6 +153,9 @@ describe('contrôles et utilitaires', () => {
     expect(joinPath('C:\\Temp', 'a.txt', true)).toBe('C:\\Temp\\a.txt')
     expect(joinPath('/', 'tmp', false)).toBe('/tmp')
     expect(joinPath('/tmp', 'a', false)).toBe('/tmp/a')
+    // Séparateur de la forme du chemin, même si le poste annonce l'autre système (écart L).
+    expect(joinPath('C:\\Temp', 'a.txt', false)).toBe('C:\\Temp\\a.txt')
+    expect(joinPath('/srv', 'a', true)).toBe('/srv/a')
     expect(validName('rapport final.pdf', true)).toBe(true)
     expect(validName('a:b', true)).toBe(false)
     expect(validName('a.', true)).toBe(false)
@@ -261,5 +266,40 @@ describe('récupération depuis le poste', () => {
     socket.open()
     socket.receive(control({ type: 'failed', error: { code: 'redirected', message: 'lien', canonical: '/private/tmp/a' } }))
     expect(await result).toEqual({ ok: false, key: 'redirected', canonical: '/private/tmp/a' })
+  })
+})
+
+describe('fil d’Ariane de l’explorateur (recette du 9/12, écart L)', () => {
+  const crumbs = (path: string) => pathCrumbs(path).map((c) => [c.label, c.path])
+
+  it('reconnaît la forme du chemin', () => {
+    expect(pathShape('C:\\')).toBe('drive')
+    expect(pathShape('c:/Users')).toBe('drive')
+    expect(pathShape('\\\\srv\\partage')).toBe('unc')
+    expect(pathShape('/var/log')).toBe('posix')
+    expect(pathShape('relatif')).toBe('other')
+  })
+
+  it('découpe un chemin Windows par lecteur et dossiers, quel que soit le système du poste', () => {
+    expect(crumbs('C:\\')).toEqual([['C:', 'C:\\']])
+    expect(crumbs('C:\\Users\\Public\\Documents')).toEqual([
+      ['C:', 'C:\\'],
+      ['Users', 'C:\\Users'],
+      ['Public', 'C:\\Users\\Public'],
+      ['Documents', 'C:\\Users\\Public\\Documents'],
+    ])
+    expect(crumbs('D:\\a\\')).toEqual([['D:', 'D:\\'], ['a', 'D:\\a']])
+  })
+
+  it('garde un partage UNC comme racine', () => {
+    expect(crumbs('\\\\srv\\partage\\compta')).toEqual([
+      ['\\\\srv\\partage', '\\\\srv\\partage\\'],
+      ['compta', '\\\\srv\\partage\\compta'],
+    ])
+  })
+
+  it('découpe un chemin POSIX depuis « / »', () => {
+    expect(crumbs('/')).toEqual([['/', '/']])
+    expect(crumbs('/var/log')).toEqual([['/', '/'], ['var', '/var'], ['log', '/var/log']])
   })
 })

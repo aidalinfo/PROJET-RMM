@@ -7,6 +7,7 @@ import { assignableRoles, hasRole } from '#shared/access'
 import { authClient } from '~/utils/auth-client'
 import { authErrorKey } from '~/utils/auth-errors'
 import { accountPill, type AccountState, twoFactorKey, twoFactorState } from '~/utils/members'
+import type { MoreMenuItem } from '~/utils/more-menu'
 
 interface MemberRow {
   memberId: string
@@ -72,7 +73,8 @@ function fmt(value: string | Date | null): string {
 const ACCOUNT_PILL: Record<AccountState, string> = {
   active: 'bg-(--ok-soft) text-(--ok)',
   invited: 'bg-(--surface-2) text-(--text-2)',
-  disabled: 'bg-(--warn-soft) text-(--warn)',
+  // Gris, pas orange (recette du 9/12, écart K) : l'orange signale ce qui demande une action.
+  disabled: 'bg-(--surface-2) text-(--text-2)',
 }
 function roleLabel(r: string): string {
   return t(`roles.${r.split(',')[0]}`)
@@ -85,7 +87,12 @@ function rolePillClass(r: string): string {
 }
 
 const subtitle = computed(() =>
-  t('users.subtitle', { members: members.value?.length ?? 0, invitations: invitations.value.length, organization: activeOrganization.value.data?.name ?? '' }),
+  // Pluriels accordés (recette du 9/12, écart J) : « 1 invitation en attente », « 4 membres ».
+  t('users.subtitle', {
+    organization: activeOrganization.value.data?.name ?? '',
+    members: t('users.membersCount', { n: members.value?.length ?? 0 }, members.value?.length ?? 0),
+    invitations: t('users.invitationsCount', { n: invitations.value.length }, invitations.value.length),
+  }),
 )
 
 // Invitation (maquette « Inviter des utilisateurs »).
@@ -146,6 +153,11 @@ async function sendInvites() {
   } finally {
     invitePending.value = false
   }
+}
+
+// « Annuler l'invitation » dans le « ⋯ » de la ligne, en rouge, jamais en croix seule (écart A).
+function invitationMenu(inv: InvitationRow): MoreMenuItem[] {
+  return [{ label: t('users.invite.cancel'), icon: 'i-material-symbols-cancel-outline-rounded', danger: true, test: 'more-cancel-invitation', onSelect: () => void cancelInvitation(inv) }]
 }
 
 async function cancelInvitation(inv: InvitationRow) {
@@ -284,9 +296,7 @@ async function removeMember() {
           <span class="rmm-list__desktop flex items-center gap-1.5 text-ui text-(--text-2)" :data-label="$t('users.columns.twoFactor')"><RmmIcon name="schedule" :size="18" />{{ $t('users.twoFactor.pending') }}</span>
           <span class="rmm-list__desktop text-ui text-(--text-2)" :data-label="$t('users.columns.lastSignIn')">{{ $t('users.invite.sent') }}</span>
           <span class="rmm-list__meta sm:hidden" data-test="invitation-meta">{{ roleLabel(inv.role) }} · {{ $t('users.twoFactor.pending') }}</span>
-          <button v-if="canCancel" type="button" class="rmm-list__actions size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)" :title="$t('users.invite.cancel')" @click="cancelInvitation(inv)">
-            <RmmIcon name="close" />
-          </button>
+          <span v-if="canCancel" class="rmm-list__actions" data-test="invitation-actions"><RmmMoreMenu :items="invitationMenu(inv)" :label="$t('users.invite.moreNamed', { email: inv.email })" trigger-class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" /></span>
           <span v-else class="rmm-list__desktop" />
         </div>
         <div v-if="status === 'success' && (members?.length ?? 0) === 0 && invitations.length === 0" class="px-5 py-16 text-center text-(--text-2)">{{ $t('users.empty') }}</div>

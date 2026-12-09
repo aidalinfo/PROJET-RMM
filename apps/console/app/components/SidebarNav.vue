@@ -31,16 +31,18 @@ const { t } = useI18n()
       <template v-if="item.to">
         <NuxtLink
           :to="item.to"
-          class="flex items-center gap-3 h-10 px-3 rounded-(--radius-sm) no-underline hover:no-underline hover:text-(--side-text)"
+          class="flex items-center gap-2 h-10 px-2.5 rounded-(--radius-sm) no-underline hover:no-underline hover:text-(--side-text)"
           :class="item.active ? 'bg-(--side-active) text-(--side-active-text) font-semibold' : 'text-(--side-text-2) font-medium'"
           :aria-current="item.active ? 'page' : undefined"
           :data-test="`nav-${item.key}`"
         >
-          <RmmIcon :name="item.icon" />
-          <span class="flex-1">{{ t(`nav.${item.key}`) }}</span>
+          <RmmIcon :name="item.icon" class="shrink-0" />
+          <!-- Toujours sur une ligne (recette du 9/12, écart M) : « Actions des agents IA » tient en gras avec son
+               compteur dans les 248 px de la barre ; au-delà, le libellé s'abrège, en entier au survol. -->
+          <span class="flex-1 min-w-0 truncate whitespace-nowrap tracking-[-0.02em]" :title="t(`nav.${item.key}`)" data-test="nav-label">{{ t(`nav.${item.key}`) }}</span>
           <span
             v-if="item.badge && item.badge.count > 0"
-            class="min-w-5 h-5 px-1.5 grid place-items-center rounded-full bg-(--accent) text-(--accent-ink) text-caption font-semibold"
+            class="shrink-0 min-w-5 h-5 px-1.5 grid place-items-center rounded-full bg-(--accent) text-(--accent-ink) text-caption font-semibold"
             :title="item.badge.label"
             :aria-label="item.badge.label"
             :data-test="`nav-${item.key}-badge`"
@@ -51,23 +53,23 @@ const { t } = useI18n()
             v-for="child in item.children"
             :key="child.key"
             :to="child.to"
-            class="flex items-center h-8 pl-11 pr-3 rounded-(--radius-sm) text-ui no-underline hover:no-underline hover:text-(--side-text)"
+            class="flex items-center h-8 pl-[38px] pr-2.5 rounded-(--radius-sm) text-ui no-underline hover:no-underline hover:text-(--side-text)"
             :class="child.active ? 'text-(--side-active-text) font-semibold' : 'text-(--side-text-2) font-medium'"
             :data-test="`nav-${child.key}`"
           >
-            {{ t(`nav.${child.key}`) }}
+            <span class="min-w-0 truncate whitespace-nowrap" :title="t(`nav.${child.key}`)">{{ t(`nav.${child.key}`) }}</span>
           </NuxtLink>
         </template>
       </template>
       <span
         v-else
-        class="flex items-center gap-3 h-10 px-3 rounded-(--radius-sm) text-(--side-text-2) font-medium opacity-45 cursor-not-allowed"
+        class="flex items-center gap-2 h-10 px-2.5 rounded-(--radius-sm) text-(--side-text-2) font-medium opacity-45 cursor-not-allowed"
         :title="t('nav.comingSoon')"
         aria-disabled="true"
         :data-test="`nav-${item.key}`"
       >
-        <RmmIcon :name="item.icon" />
-        <span class="flex-1">{{ t(`nav.${item.key}`) }}</span>
+        <RmmIcon :name="item.icon" class="shrink-0" />
+        <span class="flex-1 min-w-0 truncate whitespace-nowrap" :title="t(`nav.${item.key}`)">{{ t(`nav.${item.key}`) }}</span>
         <span class="text-caption uppercase tracking-[0.06em]" data-test="nav-soon">{{ t('nav.soon') }}</span>
       </span>
     </template>

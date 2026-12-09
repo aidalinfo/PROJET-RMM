@@ -354,7 +354,7 @@
   },
   "users": {
     "title": "Users",
-    "subtitle": "{organization} · {members} members · {invitations} pending invitations",
+    "subtitle": "{organization} · {members} · {invitations}",
     "you": "(you)",
     "never": "Never",
     "empty": "No member in this organisation.",
@@ -388,7 +388,8 @@
       "sent": "Invitation sent",
       "expires": "Expires on {date}",
       "cancel": "Cancel the invitation",
-      "cancelled": "Invitation for {email} cancelled"
+      "cancelled": "Invitation for {email} cancelled",
+      "moreNamed": "Actions for the invitation of {email}"
     },
     "member": {
       "open": "Open details",
@@ -409,7 +410,9 @@
       "active": "Active",
       "invited": "Invited",
       "disabled": "Disabled"
-    }
+    },
+    "membersCount": "{n} member | {n} members",
+    "invitationsCount": "{n} pending invitation | {n} pending invitations"
   },
   "settings": {
     "title": "Settings",
@@ -633,7 +636,6 @@
       "title": "Run progress",
       "connecting": "Connecting to live progress…",
       "running": "Running… {done} / {total} devices processed",
-      "finished": "Run finished · {done} / {total} devices processed",
       "cancel": "Stop",
       "cancelSent": "Stop requested on {count} device: the agent ends the process and its children. | Stop requested on {count} devices: the agent ends the process and its children.",
       "offlineNotice": "{count} device offline: the script was not sent to it and nothing was queued. | {count} devices offline: the script was not sent to them and nothing was queued.",
@@ -651,7 +653,7 @@
       "ms": "{n} ms",
       "seconds": "{n} s",
       "minutes": "{m} min {s} s",
-      "waiting": "Waiting to catch up: {n} offline machine | Waiting to catch up: {n} offline machines",
+      "waiting": "Waiting to catch up: {reasons}",
       "cancelledRun": "Execution cancelled",
       "parts": {
         "succeeded": "Succeeded: {n}",
@@ -660,7 +662,20 @@
         "waiting": "Waiting: {n}",
         "notRun": "Not run: {n}",
         "cancelled": "Cancelled: {n}"
-      }
+      },
+      "waitingReasons": {
+        "offline": "{n} offline machine | {n} offline machines",
+        "maintenance_window": "{n} machine outside its maintenance window | {n} machines outside their maintenance window",
+        "disabled": "{n} disabled machine | {n} disabled machines",
+        "dispatching": "{n} machine about to receive the script | {n} machines about to receive the script",
+        "unknown": "{n} machine | {n} machines"
+      },
+      "finishedSucceeded": "Run succeeded · {n} / {total} devices",
+      "finishedFailed": "Run finished with failures · {n} / {total} devices failed",
+      "finishedNotRun": "Run incomplete · {n} / {total} devices not run",
+      "finishedPartial": "Run finished · {n} / {total} devices succeeded",
+      "notSentYet": "Script not sent to this device yet: its output will appear once it has run.",
+      "notSent": "Script not sent to this device: no output."
     },
     "panel": {
       "newRun": "New run",
@@ -700,7 +715,9 @@
       "source": "Script origin",
       "script": "Script run",
       "aiOrigin": "Proposed by {client} (AI agent), approved by {person}",
-      "aiOriginLink": "View the request"
+      "aiOriginLink": "View the request",
+      "subtitleScheduled": "Started on {date} by",
+      "scheduledTask": "a scheduled task"
     },
     "errors": {
       "invalid": "The request was rejected: check the script, the shell and the timeout.",
@@ -708,6 +725,12 @@
       "forbidden": "Your role does not allow this action.",
       "generic": "The action did not complete. Try again.",
       "aiSessionOpen": "An AI agent’s visual troubleshooting session is open for you: stop it before acting from the console. The agent controls the keyboard and mouse of a device, possibly this one."
+    },
+    "waitingPill": {
+      "offline": "Waiting: offline",
+      "maintenance_window": "Waiting: window closed",
+      "disabled": "Waiting: disabled",
+      "dispatching": "Waiting: about to be sent"
     }
   },
   "scripts": {
@@ -2237,7 +2260,11 @@
       "rpmOnDeb": ".rpm package: Debian-family distribution (Debian, Ubuntu)",
       "agentRefused": "refused by the agent ({code}): {message}",
       "machineDeleted": "device removed from the fleet",
-      "parametersUnsupported": "agent too old to receive parameters: update it, the script was not run"
+      "parametersUnsupported": "agent too old to receive parameters: update it, the script was not run",
+      "catchupExpired": "device offline for the whole catch-up period: nothing was sent",
+      "superseded": "next run of the scheduled task came before sending: nothing was sent",
+      "taskDeleted": "scheduled task deleted before sending",
+      "disabledAtRun": "device disabled when the scheduled task ran"
     },
     "agentErrors": {
       "Unsupported": "not supported by this agent",

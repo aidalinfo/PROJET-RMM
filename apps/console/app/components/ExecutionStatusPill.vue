@@ -4,14 +4,15 @@
 // arbitrage 2) : « En attente : hors ligne » quand l'ordre partira à son retour (passage planifié en
 // file), « Non exécuté : hors ligne » quand il ne partira pas (hors ligne au lancement, rattrapage échu).
 // L'orange est réservé à ces deux cas : un délai dépassé est un échec, en rouge (« Échec : délai
-// dépassé ») ; une machine annulée est en gris.
+// dépassé ») ; une machine annulée est en gris. En attente, la pastille dit le motif réel rendu par le
+// serveur (recette du 9/12) : hors ligne, fenêtre de maintenance fermée, machine désactivée, envoi imminent.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import RmmIcon from '~/components/RmmIcon.vue'
-import { machineState, type ResultStatus } from '~/utils/execution-state'
+import { machineState, type ResultStatus, type WaitingReason } from '~/utils/execution-state'
 
-const props = defineProps<{ status: ResultStatus; exitCode?: number | null }>()
+const props = defineProps<{ status: ResultStatus; exitCode?: number | null; waitingReason?: WaitingReason | null }>()
 const { t } = useI18n()
 
 const tone = computed(() => {
@@ -34,10 +35,11 @@ const tone = computed(() => {
       return { cls: 'bg-(--err-soft) text-(--err)', icon: 'error' }
   }
 })
+const label = computed(() => (props.status === 'queued' && props.waitingReason ? t(`executions.waitingPill.${props.waitingReason}`) : t(`executions.status.${props.status}`)))
 </script>
 
 <template>
   <span class="rmm-pill" :class="tone.cls" :data-status="status" :data-state="machineState(status, exitCode)">
-    <RmmIcon :name="tone.icon" :size="14" :class="status === 'running' ? 'animate-spin' : ''" />{{ t(`executions.status.${status}`) }}
+    <RmmIcon :name="tone.icon" :size="14" :class="status === 'running' ? 'animate-spin' : ''" />{{ label }}
   </span>
 </template>

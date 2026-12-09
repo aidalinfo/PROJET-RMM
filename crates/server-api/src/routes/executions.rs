@@ -7,7 +7,7 @@
 //! - Le suivi en direct est un flux SSE alimenté par [`rmm_server_core::AgentHub::subscribe`],
 //!   **filtré par organisation**, par exécution et par machine visée.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::convert::Infallible;
 
 use axum::Json;
@@ -22,9 +22,11 @@ use rmm_server_core::repo::commands::{
 };
 use rmm_server_core::repo::scripts::ParameterSpec;
 use rmm_server_core::{
-    AgentEvent, AuditEvent, MachineId, OrgId, OrgScope, Outcome, ScheduledTaskId, ScriptId,
+    AgentEvent, AuditEvent, MachineId, MaintenanceWindowId, OrgId, OrgScope, Outcome,
+    ScheduledTaskId, ScriptId,
 };
 use serde_json::json;
+use time::OffsetDateTime;
 use tokio::sync::{broadcast, mpsc};
 use tokio_stream::wrappers::ReceiverStream;
 use uuid::Uuid;
@@ -33,7 +35,8 @@ use crate::auth::{ApiJson, ApiPath, ApiQuery, Need, need};
 use crate::dto::{
     CancelledExecutionDto, CreatedExecutionDto, ExecutionDto, ExecutionEventDto,
     ExecutionListQuery, ExecutionPageDto, ExecutionParameterDto, ExecutionResultDto,
-    ExecutionResultPageDto, NewExecutionDto, PageQuery, ResultStatusDto, ShellDto, page_request,
+    ExecutionResultPageDto, NewExecutionDto, PageQuery, ResultStatusDto, ShellDto,
+    WaitingReasonDto, page_request,
 };
 use crate::error::{ApiError, ErrorBody};
 use crate::state::ApiState;
@@ -332,7 +335,62 @@ pub(crate) async fn list_execution_results(
         .db()
         .list_command_results(&ctx.scope, job.id, page_request(query.limit, query.offset))
         .await?;
-    Ok(Json(ExecutionResultPageDto::from_page(page)))
+    let mut page = ExecutionResultPageDto::from_page(page);
+    with_waiting_reasons(&state, &ctx.scope, job.id, &mut page.items).await?;
+    Ok(Json(page))
+}
+
+/// Renseigne le motif d'attente des passages planifiés pas encore envoyés (`queued`), par la règle
+/// du planificateur : machine désactivée, agent déconnecté, fenêtre de maintenance de la tâche
+/// fermée ; sinon l'ordre part au prochain tour. Une machine retirée du parc garde un motif vide.
+async fn with_waiting_reasons(
+    state: &ApiState,
+    scope: &OrgScope,
+    job: JobId,
+    results: &mut [ExecutionResultDto],
+) -> Result<(), ApiError> {
+    if !results.iter().any(|r| r.status == ResultStatusDto::Queued) {
+        return Ok(());
+    }
+    let now = OffsetDateTime::now_utc();
+    let mut windows: HashMap<MaintenanceWindowId, bool> = HashMap::new();
+    let mut reasons: HashMap<Uuid, WaitingReasonDto> = HashMap::new();
+    for queued in state.db().job_queued_commands(scope, job).await? {
+        let reason = if queued.disabled {
+            WaitingReasonDto::Disabled
+        } else if !state.hub().is_online(&queued.agent_id) {
+            WaitingReasonDto::Offline
+        } else if let Some(window) = queued.maintenance_window_id {
+            let open = match windows.get(&window) {
+                Some(open) => *open,
+                None => {
+                    let open = match state.db().get_maintenance_window(scope, window).await {
+                        Ok(found) => found.rule.open_at(now)?.is_some(),
+                        // Fenêtre retirée entre-temps : plus de contrainte.
+                        Err(rmm_server_core::Error::NotFound) => true,
+                        Err(error) => return Err(error.into()),
+                    };
+                    windows.insert(window, open);
+                    open
+                }
+            };
+            if open {
+                WaitingReasonDto::Dispatching
+            } else {
+                WaitingReasonDto::MaintenanceWindow
+            }
+        } else {
+            WaitingReasonDto::Dispatching
+        };
+        reasons.insert(queued.machine_id.0, reason);
+    }
+    for result in results
+        .iter_mut()
+        .filter(|r| r.status == ResultStatusDto::Queued)
+    {
+        result.waiting_reason = reasons.get(&result.machine_id).copied();
+    }
+    Ok(())
 }
 
 /// Plus rien à attendre de l'agent pour ce résultat. Un passage planifié en attente (`Queued`)
@@ -382,9 +440,10 @@ pub(crate) async fn execution_events(
             .map(|r| r.machine_id)
             .collect(),
     };
-    let snapshot = ExecutionEventDto::Snapshot {
-        results: results.into_iter().map(ExecutionResultDto::from).collect(),
-    };
+    let mut results: Vec<ExecutionResultDto> =
+        results.into_iter().map(ExecutionResultDto::from).collect();
+    with_waiting_reasons(&state, &ctx.scope, job.id, &mut results).await?;
+    let snapshot = ExecutionEventDto::Snapshot { results };
     let (tx, rx) = mpsc::channel(64);
     tokio::spawn(relay(events, filter, snapshot, tx));
     let stream = ReceiverStream::new(rx);

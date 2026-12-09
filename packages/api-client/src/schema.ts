@@ -2418,6 +2418,7 @@ export interface components {
             status: components["schemas"]["ResultStatusDto"];
             stderr: string;
             stdout: string;
+            waiting_reason?: null | components["schemas"]["WaitingReasonDto"];
         };
         ExecutionResultPageDto: {
             items: components["schemas"]["ExecutionResultDto"][];
@@ -3631,6 +3632,12 @@ export interface components {
             /** @description Jeton à usage unique de la jambe spectateur, lié à cette session. */
             token: string;
         };
+        /**
+         * @description Pourquoi un passage planifié en attente (`queued`) n'est pas encore parti (recette du
+         *     9/12, #125) : la console le dit au technicien au lieu de supposer la machine hors ligne.
+         * @enum {string}
+         */
+        WaitingReasonDto: "offline" | "disabled" | "maintenance_window" | "dispatching";
         /**
          * @description Jour de la semaine.
          * @enum {string}

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { applyEvent, fromResults, machineState, resultOutcome, type ResultStatus, runPhase, summarize, summaryParts } from '../../app/utils/execution-state'
+import { applyEvent, finishedOutcome, fromResults, machineState, resultOutcome, type ResultStatus, runPhase, summarize, summaryParts, waitingReasons } from '../../app/utils/execution-state'
 import { executionLink, parseIdList } from '../../app/utils/execution-route'
 import { emptyFilters, eventLogErrorKey, exportFileName, exportQuery, lastDayErrors, readQuery, toLocalInput, validateFilters } from '../../app/utils/event-log-query'
 import { apiBaseUrl } from '../../app/utils/rmm-client'
@@ -140,5 +140,25 @@ describe('filtres des journaux', () => {
   it('nom du fichier exporté : celui du serveur, sinon construit', () => {
     expect(exportFileName('attachment; filename="pc-01-system.csv"', 'x', 'csv')).toBe('pc-01-system.csv')
     expect(exportFileName(null, 'PC 01-system-2026-11-27', 'json')).toBe('PC_01-system-2026-11-27.json')
+  })
+})
+
+describe('bilan final et motifs d’attente (recette du 9/12)', () => {
+  const base = { total: 0, active: 0, queued: 0, done: 0, succeeded: 0, failed: 0, offline: 0, cancelled: 0 }
+  it('le bilan final suit la pire issue : échec, puis non exécuté, puis annulé', () => {
+    expect(finishedOutcome({ ...base, total: 3, failed: 1, offline: 1, succeeded: 1 })).toBe('failed')
+    expect(finishedOutcome({ ...base, total: 3, offline: 1, succeeded: 2 })).toBe('notRun')
+    expect(finishedOutcome({ ...base, total: 2, cancelled: 1, succeeded: 1 })).toBe('partial')
+    expect(finishedOutcome({ ...base, total: 2, succeeded: 2 })).toBe('succeeded')
+  })
+
+  it('les motifs d’attente viennent du serveur, dans un ordre fixe, sans motif à zéro', () => {
+    const r = (machine_id: string, status: ResultStatus, waiting_reason?: string) => ({ machine_id, status, waiting_reason, stdout: '', stderr: '', output_truncated: false, machine_deleted: false })
+    const state = fromResults([r('a', 'queued', 'maintenance_window'), r('b', 'queued', 'offline'), r('c', 'queued', 'offline'), r('d', 'queued'), r('e', 'completed')] as never)
+    expect(waitingReasons(state)).toEqual([
+      { reason: 'offline', count: 2 },
+      { reason: 'maintenance_window', count: 1 },
+      { reason: 'unknown', count: 1 },
+    ])
   })
 })

@@ -18,6 +18,9 @@ use rmm_protocol::ids::JobId;
 use rmm_protocol::messages::{AgentMessage, ServerMessage};
 use rmm_server_core::AgentEvent;
 use rmm_server_core::repo::machines::MachineStatus;
+use rmm_server_core::repo::maintenance::{NewMaintenanceWindow, WindowRule};
+use rmm_server_core::repo::scheduled_tasks::{FireOutcome, NewScheduledTask, ScheduledTargets};
+use rmm_server_core::repo::scripts::NewScript;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
@@ -697,4 +700,141 @@ async fn les_parametres_d_un_script_partent_en_variables_et_les_secrets_ne_sont_
     plain.expect(StatusCode::CREATED);
     assert_eq!(plain.json()["dispatched"], json!([old.id]));
     assert_eq!(plain.json()["unsupported"], json!([]));
+}
+
+/// Recette du 9/12 (#125) : un passage planifié en attente dit pourquoi il n'est pas parti, par la
+/// règle du planificateur (machine désactivée, agent déconnecté, fenêtre de maintenance fermée).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_passage_en_attente_porte_le_motif_de_son_attente() {
+    let app = app().await;
+    let f = fleet(&app, "PC-PRET").await;
+    let more = enroll(
+        &app,
+        &f.scope,
+        &f.group,
+        &["PC-ETEINT".to_owned(), "PC-DESACTIVE".to_owned()],
+    )
+    .await;
+    let (off, disabled) = (&more[0], &more[1]);
+    app.hub.set_online(f.agent(), true);
+    app.hub.set_online(disabled.agent_id, true);
+    app.hub.set_online(off.agent_id, false);
+    let script = app
+        .db
+        .create_script(
+            &f.scope,
+            NewScript {
+                name: "Contrôle".into(),
+                description: String::new(),
+                shell: Shell::PowerShell,
+                body: "Get-Date".into(),
+                parameters: Vec::new(),
+            },
+        )
+        .await
+        .expect("script");
+    // Fenêtre fermée maintenant : elle ouvre dans 12 h (UTC) pour 30 minutes.
+    let now = OffsetDateTime::now_utc();
+    let minute = (u32::from(now.hour()) * 60 + u32::from(now.minute()) + 12 * 60) % (24 * 60);
+    let window = app
+        .db
+        .create_maintenance_window(
+            &f.scope,
+            NewMaintenanceWindow {
+                name: "Nuit".into(),
+                rule: WindowRule {
+                    timezone: "UTC".into(),
+                    days_mask: 0x7f,
+                    start_minute: minute,
+                    duration_minutes: 30,
+                },
+            },
+        )
+        .await
+        .expect("fenêtre");
+    let fire = |targets: ScheduledTargets, window| {
+        let (app, f) = (&app, &f);
+        async move {
+            let task = app
+                .db
+                .create_scheduled_task(
+                    &f.scope,
+                    NewScheduledTask {
+                        name: format!("Tâche {}", uuid::Uuid::new_v4()),
+                        script_id: script.id,
+                        targets,
+                        context: ExecContext::System,
+                        cron: "0 3 * * *".into(),
+                        timezone: "Europe/Paris".into(),
+                        catchup_minutes: 60,
+                        timeout_secs: 600,
+                        maintenance_window_id: window,
+                        enabled: true,
+                    },
+                    now,
+                )
+                .await
+                .expect("tâche");
+            let occurrence = task.next_run_at.expect("prochain passage");
+            let Some(FireOutcome::Fired { job_id, .. }) = app
+                .db
+                .fire_scheduled_task(&f.scope, task.id, occurrence)
+                .await
+                .expect("passage")
+            else {
+                panic!("le passage devait créer une exécution");
+            };
+            job_id
+        }
+    };
+    let job = fire(ScheduledTargets::Group(f.group.id), None).await;
+    let in_window = fire(
+        ScheduledTargets::Machines(vec![f.machine.id]),
+        Some(window.id),
+    )
+    .await;
+    // Désactivée après le passage : son attente reste, sans envoi.
+    app.db
+        .set_machine_disabled(&f.scope, disabled.id, true)
+        .await
+        .expect("désactivation");
+
+    let token = app.token(&f.org, &random_user(), "technician");
+    let reasons = |body: Value| -> Vec<(String, Value)> {
+        let mut rows: Vec<(String, Value)> = body["items"]
+            .as_array()
+            .expect("résultats")
+            .iter()
+            .map(|r| {
+                assert_eq!(r["status"], "queued");
+                (
+                    r["machine_id"].as_str().expect("id").to_owned(),
+                    r["waiting_reason"].clone(),
+                )
+            })
+            .collect();
+        rows.sort_by(|a, b| a.0.cmp(&b.0));
+        rows
+    };
+    let resp = app
+        .get(&format!("/executions/{}/results", job.0), &token)
+        .await;
+    resp.expect(StatusCode::OK);
+    let mut expected = vec![
+        (f.machine.id.to_string(), json!("dispatching")),
+        (off.id.to_string(), json!("offline")),
+        (disabled.id.to_string(), json!("disabled")),
+    ];
+    expected.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(reasons(resp.json()), expected);
+
+    let resp = app
+        .get(&format!("/executions/{}/results", in_window.0), &token)
+        .await;
+    resp.expect(StatusCode::OK);
+    assert_eq!(
+        reasons(resp.json()),
+        vec![(f.machine.id.to_string(), json!("maintenance_window"))]
+    );
 }

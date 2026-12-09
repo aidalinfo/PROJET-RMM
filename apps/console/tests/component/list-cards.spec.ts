@@ -366,6 +366,8 @@ describe('écrans en fiches', () => {
     const segments = (row: typeof failed) => row!.findAll('[data-segment]').map((seg) => [seg.attributes('data-segment'), seg.text().replace(/\s*·$/, '')])
     expect(segments(failed)).toEqual([['succeeded', '3/4 réussis'], ['failed', '1 échec']])
     expect(failed!.get('[data-segment="failed"]').classes()).toContain('text-(--err)')
+    // Un segment ne se coupe jamais en son milieu (recette du 9/12, écart O).
+    expect(failed!.findAll('[data-segment]').every((seg) => seg.classes().includes('whitespace-nowrap'))).toBe(true)
     expect(failed!.get('[data-segment="succeeded"]').classes()).not.toContain('text-(--err)')
     expect(failed!.find('[data-test="result-running"]').exists()).toBe(false)
     expect(segments(passed)).toEqual([['succeeded', '2/2 réussis']])
@@ -381,6 +383,10 @@ describe('écrans en fiches', () => {
     const library = readFileSync(resolve(process.cwd(), 'app/components/ScriptLibrary.vue'), 'utf8')
     expect(library).toContain('<span class="rmm-list__meta sm:hidden" data-test="script-meta">')
     expect(library).toContain('<span class="rmm-list__desktop" :data-label="t(\'scripts.columns.shell\')">')
+    // En-têtes alignés sur les lignes : aucune colonne en `auto`, la colonne d'actions a sa largeur (écart H).
+    const libraryCols = /const cols = '(grid-cols-\[[^']+\])'/.exec(library)?.[1]
+    expect(libraryCols).toBeDefined()
+    expect(libraryCols).not.toMatch(/auto/)
     const users = readFileSync(resolve(process.cwd(), 'app/pages/users.vue'), 'utf8')
     expect(users).toContain('data-test="member-meta"')
     expect(users).toContain('data-test="invitation-meta"')
@@ -395,6 +401,11 @@ describe('écrans en fiches', () => {
     expect(users).toMatch(/data-test="member-meta">\{\{ roleLabel\(m.role\) \}\}.*text-\(--warn\)/)
     expect(users).toContain('data-test="invitation-meta">{{ roleLabel(inv.role) }} · ')
     expect(users.match(/rmm-list__desktop[^"]*" :data-label="\$t\('users.columns.(twoFactor|lastSignIn)'\)"/g)).toHaveLength(4)
+    // Recette du 9/12 : « Désactivé » en gris, pas en orange (écart K) ; « Annuler l'invitation » dans le
+    // « ⋯ » de la ligne, jamais en croix seule (écart A).
+    expect(users).toMatch(/disabled: 'bg-\(--surface-2\) text-\(--text-2\)'/)
+    expect(users).not.toContain('@click="cancelInvitation(inv)"')
+    expect(users).toMatch(/data-test="invitation-actions"><RmmMoreMenu :items="invitationMenu\(inv\)"/)
   })
 
   it('Déploiements', async () => {
@@ -520,9 +531,9 @@ function minTrackSum(template: string): { sum: number; count: number } {
   return { sum, count: tracks.length }
 }
 
-function listWidth(template: string): number {
+function listWidth(template: string, gap = 16): number {
   const { sum, count } = minTrackSum(template)
-  return sum + (count - 1) * 16 + 2 * 20
+  return sum + (count - 1) * gap + 2 * 20
 }
 
 describe('listes qui tiennent dans leur carte au bureau (#125, point 1)', () => {
@@ -544,7 +555,10 @@ describe('listes qui tiennent dans leur carte au bureau (#125, point 1)', () => 
   it('Exécutions : la colonne Résultat tient dans la carte de 1 280 px', () => {
     const source = readFileSync(resolve(process.cwd(), 'app/components/ExecutionHistory.vue'), 'utf8')
     const cols = /const cols = 'grid-cols-\[([^\]]+)\]'/.exec(source)![1]!
-    expect(listWidth(cols)).toBeLessThanOrEqual(cardWidth(1280))
-    expect(source).toContain(`min-w-[${listWidth(cols)}px] rmm-list`)
+    // Gouttières de 12 px (`gap-3`) : la colonne Résultat tient « 1 non exécuté : hors ligne » (écart O).
+    expect(source.match(/grid gap-3 /g)).toHaveLength(3)
+    expect(listWidth(cols, 12)).toBeLessThanOrEqual(cardWidth(1280))
+    expect(cols).toContain('minmax(165px,')
+    expect(source).toContain(`min-w-[${listWidth(cols, 12)}px] rmm-list`)
   })
 })

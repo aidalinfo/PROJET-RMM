@@ -36,6 +36,19 @@ export function findHandwritten(source: string, allowed: string[] = []): string[
 describe('échelle de texte et largeurs du brandbook', () => {
   const files = vueFiles(join(root, 'app'))
 
+  // #117, recette du 9/12 (écart F) : une règle `html, body { font-size: … }` plus bas dans la feuille
+  // annulait la racine à 16 px. Toute règle dont un sélecteur vise `html` ou `:root` ne fixe la taille qu'à 16 px.
+  it('la racine reste à 16 px : aucune autre règle ne réécrit la taille de `html` ou `:root`', () => {
+    const css = ['main.css', 'list.css'].map((f) => readFileSync(join(root, 'app/assets/css', f), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '')
+    const sizes: string[] = []
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const selectors = m[1]!.split(',').map((s) => s.trim())
+      if (!selectors.some((s) => /^(?:html|:root)(?![\w-])/.test(s))) continue
+      for (const d of m[2]!.matchAll(/(?:^|;)\s*font-size\s*:\s*([^;]+)/g)) sizes.push(d[1]!.trim())
+    }
+    expect(sizes).toEqual(['16px'])
+  })
+
   it('le détecteur signale les tailles à la main et celles de Tailwind', () => {
     expect(findHandwritten('<p class="text-[13px] text-xs text-ui text-(--text-2) text-left">')).toEqual(['text-[13px]', 'text-xs'])
   })

@@ -404,9 +404,52 @@ export function formatSize(bytes: number | null | undefined, units: readonly str
   return `${shown} ${units[unit]}`
 }
 
-/** Chemin d'un fichier à créer dans un répertoire listé (séparateur du système du poste). */
+/** Forme d'un chemin rendu par l'agent : lecteur Windows (`C:\…`), partage UNC (`\\serveur\partage\…`), POSIX. */
+export type PathShape = 'drive' | 'unc' | 'posix' | 'other'
+
+export function pathShape(path: string): PathShape {
+  if (/^[A-Za-z]:(?:[\\/]|$)/.test(path)) return 'drive'
+  if (/^\\\\[^\\]+\\[^\\]+/.test(path)) return 'unc'
+  if (path.startsWith('/')) return 'posix'
+  return 'other'
+}
+
+export interface PathCrumb {
+  label: string
+  path: string
+}
+
+/**
+ * Étapes du fil d'Ariane d'un chemin, découpé selon la forme du chemin et non selon le système du poste
+ * (recette du 9/12, écart L) : `C:\Users\Public` → `C:`, `Users`, `Public` ; `\\srv\partage\a` →
+ * `\\srv\partage`, `a` ; `/var/log` → `/`, `var`, `log`.
+ */
+export function pathCrumbs(path: string): PathCrumb[] {
+  const shape = pathShape(path)
+  if (shape === 'drive') {
+    const parts = path.split(/[\\/]/).filter((p, i) => i === 0 || p)
+    const root = `${parts[0]}\\`
+    return parts.map((part, i) => ({ label: part, path: i === 0 ? root : `${root}${parts.slice(1, i + 1).join('\\')}` }))
+  }
+  if (shape === 'unc') {
+    const [server, share, ...rest] = path.slice(2).split('\\').filter(Boolean)
+    const root = `\\\\${server}\\${share}`
+    return [{ label: root, path: `${root}\\` }, ...rest.map((part, i) => ({ label: part, path: `${root}\\${rest.slice(0, i + 1).join('\\')}` }))]
+  }
+  if (shape === 'posix') {
+    const parts = path.split('/').filter(Boolean)
+    return [{ label: '/', path: '/' }, ...parts.map((part, i) => ({ label: part, path: `/${parts.slice(0, i + 1).join('/')}` }))]
+  }
+  return [{ label: path, path }]
+}
+
+/**
+ * Chemin d'un fichier à créer dans un répertoire listé : séparateur de la forme du chemin, à défaut celui du
+ * système du poste.
+ */
 export function joinPath(directory: string, name: string, windows: boolean): string {
-  const sep = windows ? '\\' : '/'
+  const shape = pathShape(directory)
+  const sep = shape === 'drive' || shape === 'unc' ? '\\' : shape === 'posix' ? '/' : windows ? '\\' : '/'
   return directory.endsWith(sep) ? `${directory}${name}` : `${directory}${sep}${name}`
 }
 

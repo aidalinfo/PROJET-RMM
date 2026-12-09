@@ -93,6 +93,8 @@ describe('EventLogViewer', () => {
     await settle()
     expect(without.find('[data-log=security]').exists()).toBe(false)
     expect(without.find('[data-log=application]').exists()).toBe(true)
+    // Noms des journaux traduits (recette du 9/12, écart I) : « Système », pas « System ».
+    expect(without.get('[data-log=system]').text()).toBe('Système')
     without.unmount()
 
     const fake = fakeApi([me(['read_event_logs', 'read_security_log']), pages()])

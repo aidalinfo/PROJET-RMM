@@ -20,6 +20,7 @@ import {
   type FilesErrorKey,
   formatSize,
   joinPath,
+  pathCrumbs,
   type TransferDeps,
   type TransferProgress,
   uploadFile,
@@ -96,15 +97,8 @@ const crumbs = computed(() => {
   const path = listing.value?.path
   const out: { label: string; path: string | null }[] = [{ label: t('files.roots'), path: null }]
   if (!path) return out
-  if (windows.value) {
-    const parts = path.replace(/\\$/, '').split('\\')
-    parts.forEach((part, i) => out.push({ label: part, path: i === 0 ? `${part}\\` : parts.slice(0, i + 1).join('\\') }))
-  } else {
-    out.push({ label: '/', path: '/' })
-    const parts = path === '/' ? [] : path.slice(1).split('/')
-    parts.forEach((part, i) => out.push({ label: part, path: `/${parts.slice(0, i + 1).join('/')}` }))
-  }
-  return out
+  // Découpé selon la forme du chemin, pas selon le système du poste (recette du 9/12, écart L).
+  return [...out, ...pathCrumbs(path)]
 })
 const footer = computed(() => {
   const total = entries.value.length

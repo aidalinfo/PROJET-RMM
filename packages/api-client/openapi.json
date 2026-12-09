@@ -8915,6 +8915,17 @@
           },
           "stdout": {
             "type": "string"
+          },
+          "waiting_reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WaitingReasonDto",
+                "description": "Motif de l'attente, pour un passage planifié pas encore envoyé (`queued`) ; absent sinon."
+              }
+            ]
           }
         }
       },
@@ -12250,6 +12261,16 @@
             "description": "Jeton à usage unique de la jambe spectateur, lié à cette session."
           }
         }
+      },
+      "WaitingReasonDto": {
+        "type": "string",
+        "description": "Pourquoi un passage planifié en attente (`queued`) n'est pas encore parti (recette du\n9/12, #125) : la console le dit au technicien au lieu de supposer la machine hors ligne.",
+        "enum": [
+          "offline",
+          "disabled",
+          "maintenance_window",
+          "dispatching"
+        ]
       },
       "WeekdayDto": {
         "type": "string",

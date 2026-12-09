@@ -354,7 +354,7 @@
   },
   "users": {
     "title": "Utilisateurs",
-    "subtitle": "{organization} · {members} membres · {invitations} invitations en attente",
+    "subtitle": "{organization} · {members} · {invitations}",
     "you": "(vous)",
     "never": "Jamais",
     "empty": "Aucun membre dans cette organisation.",
@@ -388,7 +388,8 @@
       "sent": "Invitation envoyée",
       "expires": "Expire le {date}",
       "cancel": "Annuler l’invitation",
-      "cancelled": "Invitation de {email} annulée"
+      "cancelled": "Invitation de {email} annulée",
+      "moreNamed": "Actions sur l’invitation de {email}"
     },
     "member": {
       "open": "Ouvrir la fiche",
@@ -409,7 +410,9 @@
       "active": "Actif",
       "invited": "Invité",
       "disabled": "Désactivé"
-    }
+    },
+    "membersCount": "{n} membre | {n} membres",
+    "invitationsCount": "{n} invitation en attente | {n} invitations en attente"
   },
   "settings": {
     "title": "Paramètres",
@@ -633,7 +636,6 @@
       "title": "Suivi de l’exécution",
       "connecting": "Connexion au suivi en direct…",
       "running": "Exécution en cours… {done} / {total} appareils traités",
-      "finished": "Exécution terminée · {done} / {total} appareils traités",
       "cancel": "Interrompre",
       "cancelSent": "Interruption demandée à {count} appareil : l’agent termine le processus et ses enfants. | Interruption demandée à {count} appareils : l’agent termine le processus et ses enfants.",
       "offlineNotice": "{count} appareil hors ligne : le script ne lui a pas été envoyé et rien n’a été mis en file d’attente. | {count} appareils hors ligne : le script ne leur a pas été envoyé et rien n’a été mis en file d’attente.",
@@ -651,7 +653,7 @@
       "ms": "{n} ms",
       "seconds": "{n} s",
       "minutes": "{m} min {s} s",
-      "waiting": "En attente de rattrapage : {n} machine hors ligne | En attente de rattrapage : {n} machines hors ligne",
+      "waiting": "En attente de rattrapage : {reasons}",
       "cancelledRun": "Exécution annulée",
       "parts": {
         "succeeded": "Réussites : {n}",
@@ -660,7 +662,20 @@
         "waiting": "En attente : {n}",
         "notRun": "Non exécutés : {n}",
         "cancelled": "Annulés : {n}"
-      }
+      },
+      "waitingReasons": {
+        "offline": "{n} machine hors ligne | {n} machines hors ligne",
+        "maintenance_window": "{n} machine hors de sa fenêtre de maintenance | {n} machines hors de leur fenêtre de maintenance",
+        "disabled": "{n} machine désactivée | {n} machines désactivées",
+        "dispatching": "{n} machine sur le point de recevoir le script | {n} machines sur le point de recevoir le script",
+        "unknown": "{n} machine | {n} machines"
+      },
+      "finishedSucceeded": "Exécution réussie · {n} / {total} appareils",
+      "finishedFailed": "Exécution terminée avec des échecs · {n} / {total} appareils en échec",
+      "finishedNotRun": "Exécution incomplète · {n} / {total} appareils non exécutés",
+      "finishedPartial": "Exécution terminée · {n} / {total} appareils réussis",
+      "notSentYet": "Script pas encore envoyé à cet appareil : sa sortie s’affichera après son exécution.",
+      "notSent": "Script non envoyé à cet appareil : aucune sortie."
     },
     "panel": {
       "newRun": "Nouvelle exécution",
@@ -700,7 +715,9 @@
       "source": "Origine du script",
       "script": "Script exécuté",
       "aiOrigin": "Proposée par {client} (agent IA), validée par {person}",
-      "aiOriginLink": "Voir la demande"
+      "aiOriginLink": "Voir la demande",
+      "subtitleScheduled": "Lancée le {date} par",
+      "scheduledTask": "une tâche planifiée"
     },
     "errors": {
       "invalid": "La demande a été refusée : vérifiez le script, l’interpréteur et le délai.",
@@ -708,6 +725,12 @@
       "forbidden": "Votre rôle ne permet pas cette action.",
       "generic": "L’action n’a pas abouti. Réessayez.",
       "aiSessionOpen": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un appareil, peut-être celui-ci."
+    },
+    "waitingPill": {
+      "offline": "En attente : hors ligne",
+      "maintenance_window": "En attente : fenêtre fermée",
+      "disabled": "En attente : désactivée",
+      "dispatching": "En attente : envoi imminent"
     }
   },
   "scripts": {
@@ -776,9 +799,9 @@
     "subtitle": "Journaux d’événements lus à la demande sur l’appareil, page par page.",
     "logs": {
       "application": "Application",
-      "system": "System",
-      "security": "Security",
-      "setup": "Setup",
+      "system": "Système",
+      "security": "Sécurité",
+      "setup": "Installation",
       "channel": "Autre canal"
     },
     "levels": {
@@ -2237,7 +2260,11 @@
       "rpmOnDeb": "paquet .rpm : distribution de la famille Debian (Debian, Ubuntu)",
       "agentRefused": "refus de l’agent ({code}) : {message}",
       "machineDeleted": "appareil retiré du parc",
-      "parametersUnsupported": "agent trop ancien pour recevoir des paramètres : mettez-le à jour, le script n’a pas été lancé"
+      "parametersUnsupported": "agent trop ancien pour recevoir des paramètres : mettez-le à jour, le script n’a pas été lancé",
+      "catchupExpired": "appareil hors ligne pendant tout le délai de rattrapage : rien n’a été envoyé",
+      "superseded": "passage suivant de la tâche planifiée arrivé avant l’envoi : rien n’a été envoyé",
+      "taskDeleted": "tâche planifiée supprimée avant l’envoi",
+      "disabledAtRun": "appareil désactivé au passage de la tâche planifiée"
     },
     "agentErrors": {
       "Unsupported": "non pris en charge par cet agent",

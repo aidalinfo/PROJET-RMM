@@ -95,4 +95,11 @@ describe('SidebarNav', () => {
     const w = mountWith(SidebarNav, fakeApi([]), { items: entries(false) }, 'en')
     expect(w.get('[data-test="nav-soon"]').text()).toBe('Soon')
   })
+
+  it('un libellé tient sur une ligne, entier au survol (recette du 9/12, écart M)', () => {
+    const w = mountWith(SidebarNav, fakeApi([]), { items: [{ key: 'aiActions', icon: 'smart-toy', to: '/ai-actions', active: true, badge: { count: 1, label: '1 demande' } }] })
+    const label = w.get('[data-test=nav-label]')
+    expect(label.classes()).toEqual(expect.arrayContaining(['whitespace-nowrap', 'truncate', 'min-w-0']))
+    expect(label.attributes('title')).toBe('Actions des agents IA')
+  })
 })

@@ -58,6 +58,20 @@ describe('rendu des pluriels', () => {
     expect(t('devices.selection.count', { n })).toBe(expected)
   })
 
+  // Recette du 9/12, écart J : « 1 invitation en attente », pas « 1 invitations en attente ».
+  it.each([
+    ['fr', 1, 4, 'Aidalinfo · 4 membres · 1 invitation en attente'],
+    ['fr', 2, 1, 'Aidalinfo · 1 membre · 2 invitations en attente'],
+    ['en', 1, 4, 'Aidalinfo · 4 members · 1 pending invitation'],
+  ] as const)('sous-titre des Utilisateurs, %s, %i invitation(s), %i membre(s)', (locale, invitations, members, expected) => {
+    i18n.global.locale.value = locale
+    expect(t('users.subtitle', {
+      organization: 'Aidalinfo',
+      members: t('users.membersCount', { n: members }, members),
+      invitations: t('users.invitationsCount', { n: invitations }, invitations),
+    })).toBe(expected)
+  })
+
   it('nombre mis en forme à part : la forme suit le nombre passé en troisième argument', () => {
     i18n.global.locale.value = 'fr'
     expect(t('server.services.outdatedDetail', { count: '1' }, 1)).toBe('1 appareil sur une autre version que la dernière publiée')

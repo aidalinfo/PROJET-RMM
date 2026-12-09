@@ -134,6 +134,24 @@ pub struct QueuedCommand {
     pub supports_parameters: bool,
 }
 
+/// Passage en attente à partir de sa ligne en base.
+fn queued_command(
+    (job, machine, key, disabled_at, window, supports_parameters): QueuedRow,
+) -> Result<QueuedCommand> {
+    let key: [u8; 32] = key
+        .as_slice()
+        .try_into()
+        .map_err(|_| unexpected("machines.public_key", "longueur ≠ 32"))?;
+    Ok(QueuedCommand {
+        job_id: JobId(job),
+        machine_id: MachineId(machine),
+        agent_id: AgentId::from_public_key(&key),
+        disabled: disabled_at.is_some(),
+        maintenance_window_id: window.map(MaintenanceWindowId),
+        supports_parameters,
+    })
+}
+
 /// Passage en attente lu en base : exécution, machine, clé publique de l'agent, désactivation,
 /// fenêtre de la tâche, capacité `command_parameters` de l'agent.
 type QueuedRow = (
@@ -771,24 +789,36 @@ impl Database {
         .bind(now)
         .fetch_all(self.pool())
         .await?;
-        rows.into_iter()
-            .map(
-                |(job, machine, key, disabled_at, window, supports_parameters)| {
-                    let key: [u8; 32] = key
-                        .as_slice()
-                        .try_into()
-                        .map_err(|_| unexpected("machines.public_key", "longueur ≠ 32"))?;
-                    Ok(QueuedCommand {
-                        job_id: JobId(job),
-                        machine_id: MachineId(machine),
-                        agent_id: AgentId::from_public_key(&key),
-                        disabled: disabled_at.is_some(),
-                        maintenance_window_id: window.map(MaintenanceWindowId),
-                        supports_parameters,
-                    })
-                },
-            )
-            .collect()
+        rows.into_iter().map(queued_command).collect()
+    }
+
+    /// Passages encore en attente d'envoi d'une exécution, sur des machines encore au parc : de
+    /// quoi dire au technicien pourquoi chacun attend (machine hors ligne, désactivée, fenêtre de
+    /// maintenance fermée). Une exécution d'une autre organisation n'a aucun passage.
+    pub async fn job_queued_commands(
+        &self,
+        scope: &OrgScope,
+        job: JobId,
+    ) -> Result<Vec<QueuedCommand>> {
+        let rows: Vec<QueuedRow> = sqlx::query_as(
+            "SELECT r.job_id, r.machine_id, m.public_key, m.disabled_at, \
+                 t.maintenance_window_id, \
+                 'command_parameters' = ANY(coalesce(m.capabilities, '{}')) \
+                 FROM rmm.command_results r \
+                 JOIN rmm.command_jobs j ON j.organization_id = r.organization_id \
+                      AND j.id = r.job_id \
+                 JOIN rmm.machines m ON m.organization_id = r.organization_id \
+                      AND m.id = r.machine_id AND m.deleted_at IS NULL \
+                 LEFT JOIN rmm.scheduled_tasks t ON t.organization_id = j.organization_id \
+                      AND t.id = j.scheduled_task_id \
+                 WHERE r.organization_id = $1 AND r.job_id = $2 AND r.status = 'queued' \
+                 ORDER BY r.machine_id",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(job.0)
+        .fetch_all(self.pool())
+        .await?;
+        rows.into_iter().map(queued_command).collect()
     }
 
     /// Réserve un passage en attente pour l'envoyer : `queued` → `pending`, horodaté (le délai de

@@ -205,7 +205,9 @@ async function confirmDelete() {
     deleteError.value = t('scripts.errors.generic')
   }
 }
-const cols = 'grid-cols-[minmax(260px,2fr)_120px_140px_auto]'
+// Colonne d'actions à largeur fixe (« Lancer » et « ⋯ ») : en `auto`, elle prenait sa largeur ligne par
+// ligne et décalait les en-têtes (recette du 9/12, écart H).
+const cols = 'grid-cols-[minmax(260px,2fr)_120px_140px_136px]'
 defineExpose({ openNew, canManage })
 </script>
 

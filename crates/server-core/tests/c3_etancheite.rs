@@ -2657,6 +2657,13 @@ async fn scheduled_tasks_a_reach_nothing_of_b(
         "queued_commands"
     );
     assert!(
+        db.job_queued_commands(a, job_b)
+            .await
+            .expect("attentes de l'exécution")
+            .is_empty(),
+        "job_queued_commands"
+    );
+    assert!(
         !db.claim_queued_command(&system_a, job_b, machine_b, occurrence)
             .await
             .expect("réservation"),
@@ -2697,6 +2704,13 @@ async fn scheduled_tasks_a_reach_nothing_of_b(
             .expect("attentes B")
             .iter()
             .any(|q| q.job_id == job_b && q.machine_id == machine_b)
+    );
+    assert!(
+        db.job_queued_commands(b, job_b)
+            .await
+            .expect("attentes de l'exécution B")
+            .iter()
+            .any(|q| q.machine_id == machine_b)
     );
     covered.insert("scheduled_tasks");
 }

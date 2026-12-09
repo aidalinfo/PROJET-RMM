@@ -64,6 +64,12 @@ const FIXED_REASONS: Readonly<Record<string, string>> = {
   [MACHINE_DELETED_REASON]: 'machineDeleted',
   // Exécution paramétrée refusée à un agent qui ne sait pas recevoir de paramètres (#97).
   "agent trop ancien pour recevoir des paramètres : mettez-le à jour, le script n'a pas été lancé": 'parametersUnsupported',
+  // Passages planifiés clos sans envoi (crates/server-core/src/repo/scheduled_tasks.rs), lus sur la ligne
+  // d'une machine non exécutée (recette du 9/12).
+  "machine hors ligne pendant tout le délai de rattrapage : rien n'a été envoyé": 'catchupExpired',
+  "passage suivant de la tâche planifiée arrivé avant l'envoi : rien n'a été envoyé": 'superseded',
+  "tâche planifiée supprimée avant l'envoi": 'taskDeleted',
+  'machine désactivée au passage de la tâche planifiée': 'disabledAtRun',
 }
 
 /** Clés de traduction des motifs fixes (vérifiées dans les deux langues). */

@@ -88,13 +88,14 @@ describe('bouton principal en haut à droite (point 12)', () => {
     expect(source).toMatch(/moreItems = computed<MoreMenuItem\[\]>\(\(\) => \[\s*\{ label: t\('enrollment\.android\.add'\)/)
   })
 
-  it('au téléphone : actions sous le titre, à gauche, bouton principal en premier, pas en pleine largeur', () => {
+  it('au téléphone : actions sous le titre (le titre reste en tête, écart P), à gauche, pas en pleine largeur', () => {
     const css = read('app/assets/css/main.css')
     const phone = css.slice(css.indexOf('@media (max-width: 639.98px)', css.indexOf('.rmm-page-head {')))
     const block = phone.slice(0, phone.indexOf('\n}\n') + 2)
     expect(block).toContain('flex-direction: column')
     expect(block).toMatch(/\.rmm-page-head > :not\(:first-child\) \{\s*align-self: flex-start;/)
-    expect(block).toMatch(/\.rmm-page-head \.rmm-btn--primary \{\s*order: -1;/)
+    // Recette du 9/12, écart P : « Nouvelle exécution » sous le titre, jamais au-dessus.
+    expect(block).not.toMatch(/order:\s*-1/)
     expect(block).not.toContain('width: 100%')
   })
 
