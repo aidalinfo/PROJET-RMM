@@ -5,6 +5,8 @@
 // laquelle les machines non terminées (hors ligne, par exemple) sont closes. Le serveur retient
 // pour chaque machine le binaire de son système et de son architecture (sinon : « non pris en charge »)
 // et saute celles déjà à la version cible.
+// Largeur `max-w-read` (1 080 px) et non `max-w-form` : le formulaire contient le tableau des postes
+// (MachinePicker), arbitrage du brandbook (#122, #133).
 import type { Schemas } from '@rmm/api-client'
 
 import { type Machine, useMachines } from '~/composables/useMachines'
@@ -120,7 +122,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 max-w-form">
+  <div class="flex flex-col gap-6 max-w-read">
     <BackButton to="/agent-updates" />
     <div class="flex items-start gap-3.5">
       <span class="size-10 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent-strong)"><RmmIcon name="update" :size="22" /></span>

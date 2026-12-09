@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Détail d'une tâche planifiée (issue #98) : prochain et dernier passage, modification (droit de lancer
-// des scripts), et historique de ses passages, chacun une exécution ordinaire.
+// des scripts), et historique de ses passages, chacun une exécution ordinaire. Toute la page, réglages
+// compris, en `max-w-read` : le formulaire contient le tableau des postes (#122, #133).
 import type { Schemas } from '@rmm/api-client'
 
 import { apiErrorKey } from '~/utils/api-errors'
@@ -67,7 +68,7 @@ function onSaved(saved: Task) {
         </div>
       </div>
 
-      <section v-if="can('run_commands')" class="flex flex-col gap-3 max-w-form">
+      <section v-if="can('run_commands')" class="flex flex-col gap-3">
         <h2 class="rmm-h2">{{ $t('scheduledTasks.settings') }}</h2>
         <ScheduledTaskForm :key="formKey" :task="task" @saved="onSaved" />
       </section>

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 // Nouvelle tâche planifiée (issue #98) ; à l'enregistrement, le détail s'ouvre avec le prochain passage.
+// Largeur `max-w-read` (1 080 px) et non `max-w-form` : le formulaire contient le tableau des postes
+// (MachinePicker), arbitrage du brandbook (#122, #133).
 import type { Schemas } from '@rmm/api-client'
 
 const { t } = useI18n()
@@ -16,7 +18,7 @@ async function onSaved(task: Schemas['ScheduledTaskDto']) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 max-w-form">
+  <div class="flex flex-col gap-6 max-w-read">
     <BackButton to="/scheduled-tasks" />
     <div class="flex items-start gap-3.5">
       <span class="size-10 shrink-0 grid place-items-center rounded-(--radius-sm) bg-(--accent-soft) text-(--accent-strong)"><RmmIcon name="event-repeat" :size="22" /></span>

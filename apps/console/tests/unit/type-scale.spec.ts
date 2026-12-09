@@ -53,4 +53,39 @@ describe('échelle de texte et largeurs du brandbook', () => {
       expect(source.match(PAGE_WIDTH) ?? []).toEqual([])
     }
   })
+
+  // Règle des largeurs (#122, #133) : un formulaire qui contient le tableau des postes (MachinePicker,
+  // directement ou par un composant de formulaire qui l'affiche) prend la largeur de lecture
+  // `max-w-read` (1 080 px) ; un formulaire simple reste en `max-w-form` (760 px).
+  describe('un formulaire avec le tableau des postes prend la largeur de lecture', () => {
+    const uses = (source: string, tag: string) => new RegExp(`<${tag}[\\s/>]`).test(source)
+    const pickerForms = files
+      .filter((f) => f.includes('/app/components/') && uses(readFileSync(f, 'utf8'), 'MachinePicker'))
+      .map((f) => f.split('/').pop()!.replace(/\.vue$/, ''))
+    const pages = files
+      .filter((f) => f.includes('/app/pages/'))
+      .filter((f) => {
+        const source = readFileSync(f, 'utf8')
+        return ['MachinePicker', ...pickerForms].some((tag) => uses(source, tag))
+      })
+      .map((f) => [relative(root, f), f])
+
+    it('les formulaires concernés sont bien repérés', () => {
+      expect(pickerForms).toEqual(expect.arrayContaining(['ScheduledTaskForm', 'ExecutionLauncher']))
+      expect(pages.map(([name]) => name)).toEqual(expect.arrayContaining([
+        'app/pages/agent-updates/new.vue',
+        'app/pages/deployments/new.vue',
+        'app/pages/executions/new.vue',
+        'app/pages/scheduled-tasks/new.vue',
+        'app/pages/scheduled-tasks/[id].vue',
+      ]))
+    })
+
+    it.each(pages)('%s', (_name, file) => {
+      // Le gabarit seul : les commentaires du script citent `max-w-form` pour expliquer la règle.
+      const template = readFileSync(file, 'utf8').split('<template>').slice(1).join('<template>')
+      expect(template).toMatch(/\bmax-w-read\b/)
+      expect(template.match(/\bmax-w-form\b/g) ?? []).toEqual([])
+    })
+  })
 })

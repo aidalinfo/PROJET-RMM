@@ -67,7 +67,10 @@ Typographie et géométrie graphite : police `Geist` (400, 500, 600, 700) pour l
 titres 600, interlettrage `-0.025em` ; `h1` 28 px, `h2` 16 px ; texte courant 14 px, interligne 1,5, sur une
 racine à 16 px ; hors titres, tailles prises dans l'échelle du brandbook (`text-caption` 11, `text-small` 12,
 `text-ui` 13, `text-body` 14, `text-lead` 15, `text-read` 16, `text-section` 20 px) et largeurs de page dans
-`max-w-form` (760), `max-w-read` (1 080), `max-w-page` (1 360 px), jetons de `main.css` ;
+`max-w-form` (760), `max-w-read` (1 080), `max-w-page` (1 360 px), jetons de `main.css` (#122) ; un
+formulaire qui contient le tableau des postes (nouveau déploiement, lanceur d'exécution, tâche planifiée,
+mise à jour de l'agent) prend la largeur de lecture `max-w-read`, un formulaire simple reste en
+`max-w-form` (#133, vérifié par `tests/unit/type-scale.spec.ts`) ;
 rayon 12 px (`--radius`, cartes, boîtes de dialogue), petit rayon 8 px (`--radius-sm`, champs, boutons).
 Icônes : **Material Symbols Rounded** (poids 400, tailles 16 à 20 px dans l'interface).
 
