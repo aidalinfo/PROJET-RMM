@@ -137,6 +137,29 @@ describe('ExecutionLive', () => {
     expect(row(w, M2).find('.rmm-pill').exists()).toBe(true)
   })
 
+  it('une machine en file (passage planifié pas encore envoyé) compte en cours, jamais en échec, et rien n’est en rouge (#125)', async () => {
+    const s = sseStream()
+    const results = [res(M1, 'completed', { exit_code: 0, duration_ms: 900 }), res(M2, 'queued')]
+    const fake = fakeApi([
+      me(['view_machines', 'run_commands']),
+      route('GET', /^\/machines\/[0-9a-f-]+$/, (_r, url) => {
+        const id = url.pathname.split('/').pop() as string
+        return json({ id, agent_id: 'x', group_id: M1, hostname: names[id], agent_version: '0.1.0', status: id === M1 ? 'online' : 'offline', enrolled_at: '2026-11-01T10:00:00Z' })
+      }),
+      route('GET', `/executions/${EXEC}/events`, () => s.response()),
+      route('GET', `/executions/${EXEC}/results`, () => json({ items: results, next_offset: null })),
+    ])
+    const w = mountWith(ExecutionLive, fake, { executionId: EXEC })
+    await settle()
+    s.send('snapshot', { type: 'snapshot', results })
+    s.send('end', { type: 'end' })
+    await settle()
+    expect(row(w, M2).find('[data-status]').attributes('data-status')).toBe('queued')
+    expect(w.find('[data-test=summary]').text()).toBe('Réussites : 1 · Échecs : 0 · Hors ligne : 0')
+    expect(w.find('[data-test=headline]').text()).toContain('Exécution en cours')
+    expect(row(w, M2).html()).not.toContain('--err')
+  })
+
   it('une exécution introuvable affiche un message clair', async () => {
     const fake = fakeApi([me(['view_machines']), route('GET', `/executions/${EXEC}/events`, () => json({ code: 'not_found', message: '' }, 404))])
     const w = mountWith(ExecutionLive, fake, { executionId: EXEC })

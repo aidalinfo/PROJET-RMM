@@ -1,0 +1,16 @@
+{
+  "$comment": "Table de cas commune du calcul d'état d'une machine dans une exécution (#125) : lue par le test Rust de rmm_server_core::repo::commands::ResultStatus::outcome (bilan de GET /executions) et par le test vitest de resultOutcome (console, liste et détail). Les deux implémentations doivent rendre le même `outcome` pour chaque cas ; `state` (état affiché d'une machine : machineState) n'existe que dans la console.",
+  "cases": [
+    { "label": "réussi", "status": "completed", "exit_code": 0, "outcome": "succeeded", "state": "succeeded" },
+    { "label": "échec, code non nul", "status": "completed", "exit_code": 1, "outcome": "failed", "state": "failed" },
+    { "label": "échec, code 3010", "status": "completed", "exit_code": 3010, "outcome": "failed", "state": "failed" },
+    { "label": "échec signalé par l'agent", "status": "failed", "exit_code": null, "outcome": "failed", "state": "failed" },
+    { "label": "délai dépassé", "status": "timed_out", "exit_code": null, "outcome": "failed", "state": "failed" },
+    { "label": "annulé", "status": "cancelled", "exit_code": null, "outcome": "failed", "state": "failed" },
+    { "label": "en file : passage planifié pas encore envoyé", "status": "queued", "exit_code": null, "outcome": "active", "state": "waiting_offline" },
+    { "label": "planifié : envoyé, pas encore commencé", "status": "pending", "exit_code": null, "outcome": "active", "state": "running" },
+    { "label": "en cours", "status": "running", "exit_code": null, "outcome": "active", "state": "running" },
+    { "label": "hors ligne au lancement", "status": "offline", "exit_code": null, "outcome": "offline", "state": "not_run_offline" },
+    { "label": "rattrapage expiré : la machine n'est pas revenue à temps", "status": "offline", "exit_code": null, "outcome": "offline", "state": "not_run_offline" }
+  ]
+}

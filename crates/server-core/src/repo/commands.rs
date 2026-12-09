@@ -80,6 +80,24 @@ impl ResultStatus {
         }
     }
 
+    /// État d'une machine pour le bilan d'une exécution (#125), seule règle du serveur ; la console
+    /// applique la même (`resultOutcome`, `apps/console/app/utils/execution-state.ts`), et la table
+    /// `packages/shared/fixtures/result-outcomes.json` vérifie les deux.
+    ///
+    /// Une machine réussit si elle termine avec le code 0. Une machine en file (passage planifié pas
+    /// encore envoyé), envoyée ou en cours compte « en cours », jamais en échec. Hors ligne au
+    /// lancement est un état à part. Le reste (code non nul, délai dépassé, annulée, échec) échoue.
+    pub fn outcome(self, exit_code: Option<i32>) -> ResultOutcome {
+        match self {
+            Self::Completed if exit_code == Some(0) => ResultOutcome::Succeeded,
+            Self::Queued | Self::Pending | Self::Running => ResultOutcome::Active,
+            Self::Offline => ResultOutcome::Offline,
+            Self::Completed | Self::TimedOut | Self::Cancelled | Self::Failed => {
+                ResultOutcome::Failed
+            }
+        }
+    }
+
     fn parse(value: &str) -> Result<Self> {
         match value {
             "queued" => Ok(Self::Queued),
@@ -134,10 +152,21 @@ pub struct JobParameter {
     pub secret: bool,
 }
 
-/// Bilan des machines d'un ordre ([`Database::command_result_counts`]). Une machine réussit si elle
-/// termine avec le code 0 ; `failed` compte les autres fins (code non nul, délai dépassé, annulée,
-/// échec), hors machines hors ligne ; `active` compte celles qui n'ont pas fini (en file, envoyée,
-/// en cours).
+/// État d'une machine dans le bilan d'une exécution ([`ResultStatus::outcome`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResultOutcome {
+    Succeeded,
+    Failed,
+    /// En file, envoyée ou en cours : pas encore fini.
+    Active,
+    Offline,
+}
+
+/// Bilan des machines d'un ordre ([`Database::command_result_counts`]), compté par
+/// [`ResultStatus::outcome`]. Une machine réussit si elle termine avec le code 0 ; `failed` compte
+/// les autres fins (code non nul, délai dépassé, annulée, échec), hors machines hors ligne ; `active`
+/// compte celles qui n'ont pas fini (en file, envoyée, en cours) ; `queued`, inclus dans `active`,
+/// celles en file : passage planifié qui partira au retour de la machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ResultCounts {
     pub total: u32,
@@ -145,6 +174,24 @@ pub struct ResultCounts {
     pub failed: u32,
     pub active: u32,
     pub offline: u32,
+    pub queued: u32,
+}
+
+impl ResultCounts {
+    /// Ajoute `machines` machines au statut `status` (code de sortie `exit_code`).
+    pub fn add(&mut self, status: ResultStatus, exit_code: Option<i32>, machines: u32) {
+        self.total = self.total.saturating_add(machines);
+        if status == ResultStatus::Queued {
+            self.queued = self.queued.saturating_add(machines);
+        }
+        let slot = match status.outcome(exit_code) {
+            ResultOutcome::Succeeded => &mut self.succeeded,
+            ResultOutcome::Failed => &mut self.failed,
+            ResultOutcome::Active => &mut self.active,
+            ResultOutcome::Offline => &mut self.offline,
+        };
+        *slot = slot.saturating_add(machines);
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -590,40 +637,27 @@ impl Database {
             return Ok(HashMap::new());
         }
         let ids: Vec<Uuid> = jobs.iter().map(|j| j.0).collect();
-        let rows: Vec<(Uuid, i64, i64, i64, i64)> = sqlx::query_as(
-            "SELECT job_id, COUNT(*), \
-             COUNT(*) FILTER (WHERE status = 'completed' AND exit_code = 0), \
-             COUNT(*) FILTER (WHERE status IN ('queued', 'pending', 'running')), \
-             COUNT(*) FILTER (WHERE status = 'offline') \
+        // Groupé par statut et code de sortie (seul compte « 0 ou non ») : l'état se calcule ensuite
+        // par la règle unique, pas dans le SQL.
+        let rows: Vec<(Uuid, String, bool, i64)> = sqlx::query_as(
+            "SELECT job_id, status, COALESCE(exit_code = 0, false), COUNT(*) \
              FROM rmm.command_results WHERE organization_id = $1 AND job_id = ANY($2) \
-             GROUP BY job_id",
+             GROUP BY 1, 2, 3",
         )
         .bind(scope.org_id().as_str())
         .bind(&ids)
         .fetch_all(self.pool())
         .await?;
-        let count = |n: i64| u32::try_from(n).unwrap_or(u32::MAX);
-        Ok(rows
-            .into_iter()
-            .map(|(job, total, succeeded, active, offline)| {
-                let (total, succeeded, active, offline) = (
-                    count(total),
-                    count(succeeded),
-                    count(active),
-                    count(offline),
-                );
-                (
-                    JobId(job),
-                    ResultCounts {
-                        total,
-                        succeeded,
-                        active,
-                        offline,
-                        failed: total.saturating_sub(succeeded + active + offline),
-                    },
-                )
-            })
-            .collect())
+        let mut counts: HashMap<JobId, ResultCounts> = HashMap::new();
+        for (job, status, exit_zero, machines) in rows {
+            let status = ResultStatus::parse(&status)?;
+            counts.entry(JobId(job)).or_default().add(
+                status,
+                exit_zero.then_some(0),
+                u32::try_from(machines).unwrap_or(u32::MAX),
+            );
+        }
+        Ok(counts)
     }
 
     /// Une page de résultats, sorties comprises. La page s'arrête aussi au volume
@@ -950,6 +984,54 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Table de cas commune avec la console (`resultOutcome`), #125.
+    const OUTCOME_CASES: &str =
+        include_str!("../../../../packages/shared/fixtures/result-outcomes.json");
+
+    #[test]
+    fn l_etat_d_une_machine_suit_la_table_commune_avec_la_console() {
+        let table: serde_json::Value = serde_json::from_str(OUTCOME_CASES).expect("table");
+        let cases = table["cases"].as_array().expect("cases");
+        assert!(cases.len() >= 5);
+        for case in cases {
+            let label = case["label"].as_str().expect("label");
+            let status = ResultStatus::parse(case["status"].as_str().expect("status"))
+                .expect("statut connu");
+            let exit_code = case["exit_code"]
+                .as_i64()
+                .map(|c| i32::try_from(c).expect("code"));
+            let expected = match case["outcome"].as_str().expect("outcome") {
+                "succeeded" => ResultOutcome::Succeeded,
+                "failed" => ResultOutcome::Failed,
+                "active" => ResultOutcome::Active,
+                "offline" => ResultOutcome::Offline,
+                other => panic!("état inconnu : {other}"),
+            };
+            assert_eq!(status.outcome(exit_code), expected, "{label}");
+        }
+    }
+
+    #[test]
+    fn une_machine_en_file_ou_planifiee_compte_en_cours_jamais_en_echec() {
+        let mut counts = ResultCounts::default();
+        counts.add(ResultStatus::Completed, Some(0), 2);
+        counts.add(ResultStatus::Completed, Some(1), 1);
+        counts.add(ResultStatus::Queued, None, 3);
+        counts.add(ResultStatus::Pending, None, 1);
+        counts.add(ResultStatus::Offline, None, 1);
+        assert_eq!(
+            counts,
+            ResultCounts {
+                total: 8,
+                succeeded: 2,
+                failed: 1,
+                active: 4,
+                offline: 1,
+                queued: 3,
+            }
+        );
+    }
 
     #[test]
     fn un_parametre_secret_est_conserve_sans_sa_valeur() {

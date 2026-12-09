@@ -40,9 +40,36 @@ export type RunState = Record<string, MachineRun>
 
 export const RESULT_STATUSES: readonly ResultStatus[] = ['queued', 'pending', 'running', 'completed', 'timed_out', 'cancelled', 'failed', 'offline']
 
-/** La machine n'a pas encore terminé. */
+/** L'agent a l'ordre et n'a pas encore terminé : une sortie peut encore arriver. */
 export function isActive(status: ResultStatus): boolean {
   return status === 'pending' || status === 'running'
+}
+
+/** État d'une machine pour le bilan d'une exécution (#125). */
+export type ResultOutcome = 'succeeded' | 'failed' | 'active' | 'offline'
+
+/**
+ * Seule règle de la console pour le bilan d'une exécution (liste et détail), alignée sur
+ * `ResultStatus::outcome` du serveur, qui compte le bilan de `GET /executions` ; la table
+ * `packages/shared/fixtures/result-outcomes.json` vérifie les deux.
+ *
+ * Une machine réussit si elle termine avec le code 0. En file (passage planifié pas encore envoyé),
+ * envoyée ou en cours, elle compte « en cours », jamais en échec. Hors ligne au lancement est un état
+ * à part. Le reste (code non nul, délai dépassé, annulée, échec) échoue.
+ */
+export function resultOutcome(status: ResultStatus, exitCode: number | null | undefined): ResultOutcome {
+  switch (status) {
+    case 'completed':
+      return exitCode === 0 ? 'succeeded' : 'failed'
+    case 'queued':
+    case 'pending':
+    case 'running':
+      return 'active'
+    case 'offline':
+      return 'offline'
+    default:
+      return 'failed'
+  }
 }
 
 function fromResult(result: Schemas['ExecutionResultDto']): MachineRun {
@@ -116,20 +143,33 @@ export interface RunSummary {
   offline: number
 }
 
-/** Compteurs de l'en-tête du suivi. Une machine réussit si elle termine avec le code 0. */
+/**
+ * État affiché d'une machine (#125, arbitrage de la designeuse), dérivé de [`resultOutcome`] :
+ * - `waiting_offline` : en file, partira au retour de la machine (« En attente : hors ligne ») ;
+ *   compte « en cours » dans le bilan, jamais en échec ;
+ * - `not_run_offline` : hors ligne au lancement, ou rattrapage expiré (« Non exécuté : hors ligne ») ;
+ *   jamais un échec ;
+ * - `running` : envoyée ou en cours ; `succeeded` ; `failed` (seul état en rouge d'erreur).
+ */
+export type MachineState = 'succeeded' | 'failed' | 'running' | 'waiting_offline' | 'not_run_offline'
+
+export function machineState(status: ResultStatus, exitCode: number | null | undefined): MachineState {
+  if (status === 'queued') return 'waiting_offline'
+  const outcome = resultOutcome(status, exitCode)
+  if (outcome === 'active') return 'running'
+  if (outcome === 'offline') return 'not_run_offline'
+  return outcome
+}
+
+/** Compteurs de l'en-tête du suivi, par la règle du bilan ([`resultOutcome`]). */
 export function summarize(state: RunState): RunSummary {
-  const runs = Object.values(state)
-  const offline = runs.filter((r) => r.status === 'offline').length
-  const active = runs.filter((r) => isActive(r.status)).length
-  const succeeded = runs.filter((r) => r.status === 'completed' && r.exitCode === 0).length
-  return {
-    total: runs.length,
-    active,
-    done: runs.length - active,
-    succeeded,
-    failed: runs.length - active - succeeded - offline,
-    offline,
+  const summary: RunSummary = { total: 0, active: 0, done: 0, succeeded: 0, failed: 0, offline: 0 }
+  for (const run of Object.values(state)) {
+    summary.total += 1
+    summary[resultOutcome(run.status, run.exitCode)] += 1
   }
+  summary.done = summary.total - summary.active
+  return summary
 }
 
 /** Sortie complète d'une machine, en texte brut (copie). */

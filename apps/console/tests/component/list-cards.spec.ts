@@ -69,8 +69,8 @@ const client = createFakeClient({
   'GET /executions': () =>
     ok({
       items: [
-        { id: EXEC, script: 'Get-Date', shell: 'powershell', context: 'system', author: 'u1', created_at: '2026-12-01T09:00:00Z', results: { total: 4, succeeded: 3, failed: 1, active: 0, offline: 0 } },
-        { id: EXEC2, script: 'Restart-Service -Name Spooler', shell: 'bash', context: 'logged_on_user', author: 'u1', created_at: '2026-12-01T10:00:00Z', results: { total: 2, succeeded: 2, failed: 0, active: 0, offline: 0 } },
+        { id: EXEC, script: 'Get-Date', shell: 'powershell', context: 'system', author: 'u1', created_at: '2026-12-01T09:00:00Z', results: { total: 4, succeeded: 3, failed: 1, active: 0, offline: 0, queued: 0 } },
+        { id: EXEC2, script: 'Restart-Service -Name Spooler', shell: 'bash', context: 'logged_on_user', author: 'u1', created_at: '2026-12-01T10:00:00Z', results: { total: 2, succeeded: 2, failed: 0, active: 0, offline: 0, queued: 0 } },
       ],
       next_offset: null,
     }),
@@ -443,7 +443,7 @@ describe('grilles compactes à 375 px (vérifiées par calcul)', () => {
   it('exécution en direct : code et durée sous le nom', () => {
     // Rangée d'un appareil (bouton dépliable) ; `auto` : la pastille d'état.
     expect(phoneRemainder(gridClasses('app/components/ExecutionLive.vue', '20px_minmax'), [110])).toBeGreaterThanOrEqual(120)
-    expect(readFileSync(resolve(process.cwd(), 'app/components/ExecutionLive.vue'), 'utf8')).toContain('max-sm:col-start-2" :class="exitCodeIsError(run.exitCode) ? \'text-(--err)!\' : \'\'" data-test="exit-code"')
+    expect(readFileSync(resolve(process.cwd(), 'app/components/ExecutionLive.vue'), 'utf8')).toContain('max-sm:col-start-2" :class="exitCodeIsRed(run) ? \'text-(--err)!\' : \'\'" data-test="exit-code"')
   })
 
   it('Audit : la colonne centrale tient, et les identifiants insécables y passent à la ligne', () => {

@@ -36,8 +36,8 @@ describe('couleur du code de sortie (règle F)', () => {
   })
 
   it('colonne Résultat : rouge d’erreur dès qu’une machine a échoué', () => {
-    expect(resultIsError({ total: 4, succeeded: 3, failed: 1, active: 0, offline: 0 })).toBe(true)
-    expect(resultIsError({ total: 4, succeeded: 3, failed: 0, active: 0, offline: 1 })).toBe(false)
+    expect(resultIsError({ total: 4, succeeded: 3, failed: 1, active: 0, offline: 0, queued: 0 })).toBe(true)
+    expect(resultIsError({ total: 4, succeeded: 3, failed: 0, active: 0, offline: 1, queued: 0 })).toBe(false)
     expect(resultIsError(null)).toBe(false)
     expect(resultIsError(undefined)).toBe(false)
   })

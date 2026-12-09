@@ -21,7 +21,7 @@ use common::*;
 use rmm_protocol::command::{ExecContext, Shell};
 use rmm_protocol::ids::JobId;
 use rmm_protocol::messages::ServerMessage;
-use rmm_server_core::repo::commands::ResultStatus;
+use rmm_server_core::repo::commands::{ResultCounts, ResultStatus};
 use rmm_server_core::repo::enrollment::NewEnrollmentToken;
 use rmm_server_core::repo::maintenance::{NewMaintenanceWindow, WindowRule};
 use rmm_server_core::repo::scheduled_tasks::{
@@ -170,6 +170,22 @@ async fn une_machine_hors_ligne_est_rattrapee_a_son_retour() {
     let late = fleet.machines[1].id;
     assert_eq!(status(&db, &fleet, job, late).await, ResultStatus::Queued);
     assert!(run_orders(&hub, &fleet, 1).is_empty());
+    // Bilan de la liste des exécutions (#125) : la machine en file compte « en cours », pas en échec.
+    let counts = db
+        .command_result_counts(&fleet.scope, &[job])
+        .await
+        .expect("bilan");
+    assert_eq!(
+        counts.get(&job).copied(),
+        Some(ResultCounts {
+            total: 2,
+            succeeded: 0,
+            failed: 0,
+            active: 2,
+            offline: 0,
+            queued: 1,
+        })
+    );
 
     // Une heure plus tard, toujours hors ligne : en attente, rien n'est clos.
     let report = tick(&db, hub.as_ref(), OCCURRENCE + time::Duration::hours(1))

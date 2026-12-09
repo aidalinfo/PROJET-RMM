@@ -1,7 +1,9 @@
 // État en direct d'une exécution, paramètres d'URL des écrans d'exécution et filtres des journaux.
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
-import { applyEvent, fromResults, summarize } from '../../app/utils/execution-state'
+import { applyEvent, fromResults, machineState, resultOutcome, type ResultStatus, summarize } from '../../app/utils/execution-state'
 import { executionLink, parseIdList } from '../../app/utils/execution-route'
 import { emptyFilters, eventLogErrorKey, exportFileName, exportQuery, lastDayErrors, readQuery, toLocalInput, validateFilters } from '../../app/utils/event-log-query'
 import { apiBaseUrl } from '../../app/utils/rmm-client'
@@ -38,6 +40,27 @@ describe('état en direct', () => {
     expect(s[A]).toMatchObject({ status: 'completed', exitCode: 0, durationMs: 1530, outputTruncated: true })
     expect(summarize(s)).toEqual({ total: 2, active: 0, done: 2, succeeded: 1, failed: 0, offline: 1 })
     expect(applyEvent(s, { type: 'end' })).toBe(s)
+  })
+})
+
+// Table de cas commune avec le serveur (`ResultStatus::outcome`, bilan de `GET /executions`), #125.
+const OUTCOMES = JSON.parse(readFileSync(new URL('../../../../packages/shared/fixtures/result-outcomes.json', import.meta.url), 'utf8')) as {
+  cases: { label: string; status: ResultStatus; exit_code: number | null; outcome: string; state: string }[]
+}
+
+describe('état d’une machine dans le bilan (#125)', () => {
+  it.each(OUTCOMES.cases)('$label : $outcome, affiché $state', ({ status, exit_code, outcome, state }) => {
+    expect(resultOutcome(status, exit_code)).toBe(outcome)
+    expect(machineState(status, exit_code)).toBe(state)
+  })
+
+  it('réussi, échec, en file, planifié, hors ligne : la machine en file ou planifiée compte en cours, jamais en échec', () => {
+    const run = (machine_id: string, status: ResultStatus, exit_code?: number) => ({ machine_id, status, exit_code, stdout: '', stderr: '', output_truncated: false, machine_deleted: false })
+    const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    const D = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+    const E = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+    const s = fromResults([run(A, 'completed', 0), run(B, 'completed', 1), run(C, 'queued'), run(D, 'pending'), run(E, 'offline')])
+    expect(summarize(s)).toEqual({ total: 5, active: 2, done: 3, succeeded: 1, failed: 1, offline: 1 })
   })
 })
 

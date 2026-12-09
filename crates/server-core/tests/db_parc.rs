@@ -548,6 +548,7 @@ async fn lot2_ordre_hors_ligne_signale_sortie_bornee_et_resultat() {
             failed: 1,
             active: 0,
             offline: 1,
+            queued: 0,
         })
     );
 

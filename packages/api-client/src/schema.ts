@@ -2372,7 +2372,8 @@ export interface components {
         /**
          * @description Bilan des machines d'une exécution. Une machine réussit si elle termine avec le code 0 ;
          *     `failed` compte les autres fins (code non nul, délai dépassé, annulée, échec), hors machines
-         *     hors ligne ; `active` compte celles qui n'ont pas fini.
+         *     hors ligne ; `active` compte celles qui n'ont pas fini, dont `queued` celles en file (passage
+         *     planifié qui partira au retour de la machine). Une machine en file n'est jamais en échec.
          */
         ExecutionResultCountsDto: {
             /** Format: int32 */
@@ -2381,6 +2382,8 @@ export interface components {
             failed: number;
             /** Format: int32 */
             offline: number;
+            /** Format: int32 */
+            queued: number;
             /** Format: int32 */
             succeeded: number;
             /** Format: int32 */

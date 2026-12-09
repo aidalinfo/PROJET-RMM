@@ -8793,13 +8793,14 @@
       },
       "ExecutionResultCountsDto": {
         "type": "object",
-        "description": "Bilan des machines d'une exécution. Une machine réussit si elle termine avec le code 0 ;\n`failed` compte les autres fins (code non nul, délai dépassé, annulée, échec), hors machines\nhors ligne ; `active` compte celles qui n'ont pas fini.",
+        "description": "Bilan des machines d'une exécution. Une machine réussit si elle termine avec le code 0 ;\n`failed` compte les autres fins (code non nul, délai dépassé, annulée, échec), hors machines\nhors ligne ; `active` compte celles qui n'ont pas fini, dont `queued` celles en file (passage\nplanifié qui partira au retour de la machine). Une machine en file n'est jamais en échec.",
         "required": [
           "total",
           "succeeded",
           "failed",
           "active",
-          "offline"
+          "offline",
+          "queued"
         ],
         "properties": {
           "active": {
@@ -8813,6 +8814,11 @@
             "minimum": 0
           },
           "offline": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "queued": {
             "type": "integer",
             "format": "int32",
             "minimum": 0

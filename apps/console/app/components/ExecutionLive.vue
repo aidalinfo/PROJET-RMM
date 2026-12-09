@@ -15,7 +15,7 @@ import { useMachines } from '~/composables/useMachines'
 import DeletedMachinePill from '~/components/DeletedMachinePill.vue'
 import { translateReason } from '~/utils/deployment-events'
 import { exitCodeIsError } from '~/utils/exit-code'
-import { applyEvent, fromResults, isActive, type MachineRun, outputText, type RunState, summarize } from '~/utils/execution-state'
+import { applyEvent, fromResults, isActive, type MachineRun, outputText, resultOutcome, type RunState, summarize } from '~/utils/execution-state'
 import { errorCode, useRmmClient } from '~/utils/rmm-client'
 import { followExecution } from '~/utils/sse'
 
@@ -121,6 +121,11 @@ function duration(ms: number | null): string {
   return t('executions.live.minutes', { m: Math.floor(s / 60), s: Math.round(s % 60) })
 }
 
+/** Code de sortie en rouge d'erreur : seulement une machine en échec (état calculé, #125), jamais en file. */
+function exitCodeIsRed(run: MachineRun): boolean {
+  return exitCodeIsError(run.exitCode, run.exitCode !== null && resultOutcome(run.status, run.exitCode) === 'failed')
+}
+
 async function copy(run: MachineRun) {
   await navigator.clipboard?.writeText(outputText(run))
 }
@@ -168,7 +173,7 @@ const headline = computed(() => {
             <span v-else-if="run.failureReason" class="text-small text-(--err) truncate">{{ translateReason(run.failureReason, t) }}</span>
           </span>
           <ExecutionStatusPill :status="run.status" :exit-code="run.exitCode" />
-          <span class="font-mono text-ui text-(--text-2) max-sm:col-start-2" :class="exitCodeIsError(run.exitCode) ? 'text-(--err)!' : ''" data-test="exit-code">{{ run.exitCode === null ? '—' : t('executions.live.exitCode', { code: run.exitCode }) }}</span>
+          <span class="font-mono text-ui text-(--text-2) max-sm:col-start-2" :class="exitCodeIsRed(run) ? 'text-(--err)!' : ''" data-test="exit-code">{{ run.exitCode === null ? '—' : t('executions.live.exitCode', { code: run.exitCode }) }}</span>
           <span class="font-mono text-ui text-(--text-2) text-right" data-test="duration">{{ duration(run.durationMs) }}</span>
         </button>
         <div v-if="expanded[run.machineId]" class="px-5 pb-4">
