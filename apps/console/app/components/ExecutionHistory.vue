@@ -103,13 +103,16 @@ function metaLine(e: Execution): string {
             <template v-if="!e.results">—</template>
             <template v-else-if="e.results.total === 0"><span class="text-(--text-2)">{{ t('executions.history.resultEmpty') }}</span></template>
             <template v-else>
-              <span v-if="resultSummary(e.results).running" class="rmm-pill bg-(--accent-soft) text-(--accent-strong)" data-test="result-running">{{ t('executions.history.resultRunning') }}</span>
+              <span v-if="resultSummary(e.results).allCancelled" class="rmm-pill bg-(--surface-2) text-(--text-2)" data-test="result-cancelled">{{ t('executions.history.resultCancelled') }}</span>
+              <span v-else-if="resultSummary(e.results).running" class="rmm-pill bg-(--accent-soft) text-(--accent-strong)" data-test="result-running">{{ t('executions.history.resultRunning') }}</span>
+              <template v-if="!resultSummary(e.results).allCancelled">
               <span
                 v-for="(seg, i) in resultSummary(e.results).segments"
                 :key="seg.kind"
                 :class="TONE_CLASS[seg.tone]"
                 :data-segment="seg.kind"
               >{{ segmentText(seg, e.results.total) }}<span v-if="i < resultSummary(e.results).segments.length - 1" class="text-(--text-3) font-normal" aria-hidden="true">&nbsp;·</span></span>
+              </template>
             </template>
           </span>
           <span class="rmm-list__meta sm:hidden" data-test="execution-meta">{{ metaLine(e) }}</span>

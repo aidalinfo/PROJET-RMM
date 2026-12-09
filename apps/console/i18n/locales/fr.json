@@ -583,7 +583,7 @@
       "pending": "En attente",
       "running": "En cours",
       "completed": "Terminé",
-      "timed_out": "Délai dépassé",
+      "timed_out": "Échec : délai dépassé",
       "cancelled": "Annulé",
       "failed": "Échec",
       "offline": "Non exécuté : hors ligne",
@@ -633,7 +633,6 @@
       "connecting": "Connexion au suivi en direct…",
       "running": "Exécution en cours… {done} / {total} appareils traités",
       "finished": "Exécution terminée · {done} / {total} appareils traités",
-      "summary": "Réussites : {ok} · Échecs : {failed} · Hors ligne : {offline}",
       "cancel": "Interrompre",
       "cancelSent": "Interruption demandée à {count} appareil : l’agent termine le processus et ses enfants. | Interruption demandée à {count} appareils : l’agent termine le processus et ses enfants.",
       "offlineNotice": "{count} appareil hors ligne : le script ne lui a pas été envoyé et rien n’a été mis en file d’attente. | {count} appareils hors ligne : le script ne leur a pas été envoyé et rien n’a été mis en file d’attente.",
@@ -650,7 +649,17 @@
       "exitCode": "code {code}",
       "ms": "{n} ms",
       "seconds": "{n} s",
-      "minutes": "{m} min {s} s"
+      "minutes": "{m} min {s} s",
+      "waiting": "En attente de rattrapage : {n} machine hors ligne | En attente de rattrapage : {n} machines hors ligne",
+      "cancelledRun": "Exécution annulée",
+      "parts": {
+        "succeeded": "Réussites : {n}",
+        "failed": "Échecs : {n}",
+        "running": "En cours : {n}",
+        "waiting": "En attente : {n}",
+        "notRun": "Non exécutés : {n}",
+        "cancelled": "Annulés : {n}"
+      }
     },
     "panel": {
       "newRun": "Nouvelle exécution",
@@ -677,8 +686,10 @@
         "running": "{n} en cours",
         "failed": "{n} échec | {n} échecs",
         "waitingOffline": "{n} en attente : hors ligne",
-        "notRunOffline": "{n} non exécuté : hors ligne | {n} non exécutés : hors ligne"
-      }
+        "notRunOffline": "{n} non exécuté : hors ligne | {n} non exécutés : hors ligne",
+        "cancelled": "{n} annulé | {n} annulés"
+      },
+      "resultCancelled": "Annulée"
     },
     "detail": {
       "crumb": "Détail",

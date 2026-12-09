@@ -3,6 +3,8 @@
 // cours »). Une machine hors ligne est signalée en couleur d'avertissement, jamais en rouge (#125,
 // arbitrage 2) : « En attente : hors ligne » quand l'ordre partira à son retour (passage planifié en
 // file), « Non exécuté : hors ligne » quand il ne partira pas (hors ligne au lancement, rattrapage échu).
+// L'orange est réservé à ces deux cas : un délai dépassé est un échec, en rouge (« Échec : délai
+// dépassé ») ; une machine annulée est en gris.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -25,7 +27,7 @@ const tone = computed(() => {
     case 'pending':
       return { cls: 'bg-(--surface-2) text-(--text-2)', icon: 'schedule' }
     case 'timed_out':
-      return { cls: 'bg-(--warn-soft) text-(--warn)', icon: 'timer-off' }
+      return { cls: 'bg-(--err-soft) text-(--err)', icon: 'timer-off' }
     case 'cancelled':
       return { cls: 'bg-(--surface-2) text-(--text-2)', icon: 'block' }
     default:

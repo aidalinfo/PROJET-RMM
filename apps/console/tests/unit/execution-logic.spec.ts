@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { applyEvent, fromResults, machineState, resultOutcome, type ResultStatus, summarize } from '../../app/utils/execution-state'
+import { applyEvent, fromResults, machineState, resultOutcome, type ResultStatus, runPhase, summarize, summaryParts } from '../../app/utils/execution-state'
 import { executionLink, parseIdList } from '../../app/utils/execution-route'
 import { emptyFilters, eventLogErrorKey, exportFileName, exportQuery, lastDayErrors, readQuery, toLocalInput, validateFilters } from '../../app/utils/event-log-query'
 import { apiBaseUrl } from '../../app/utils/rmm-client'
@@ -38,7 +38,7 @@ describe('état en direct', () => {
     let s = fromResults([result(A, 'running'), result(B, 'offline')])
     s = applyEvent(s, { type: 'finished', machine_id: A, status: 'completed', exit_code: 0, duration_ms: 1530, output_truncated: true })
     expect(s[A]).toMatchObject({ status: 'completed', exitCode: 0, durationMs: 1530, outputTruncated: true })
-    expect(summarize(s)).toEqual({ total: 2, active: 0, done: 2, succeeded: 1, failed: 0, offline: 1 })
+    expect(summarize(s)).toEqual({ total: 2, active: 0, queued: 0, done: 2, succeeded: 1, failed: 0, offline: 1, cancelled: 0 })
     expect(applyEvent(s, { type: 'end' })).toBe(s)
   })
 })
@@ -60,7 +60,29 @@ describe('état d’une machine dans le bilan (#125)', () => {
     const D = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
     const E = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
     const s = fromResults([run(A, 'completed', 0), run(B, 'completed', 1), run(C, 'queued'), run(D, 'pending'), run(E, 'offline')])
-    expect(summarize(s)).toEqual({ total: 5, active: 2, done: 3, succeeded: 1, failed: 1, offline: 1 })
+    expect(summarize(s)).toEqual({ total: 5, active: 2, queued: 1, done: 3, succeeded: 1, failed: 1, offline: 1, cancelled: 0 })
+  })
+
+  it('résumé du détail : Réussites · Échecs · En cours · En attente · Non exécutés · Annulés, sans les zéros', () => {
+    const base = { total: 0, active: 0, queued: 0, done: 0, succeeded: 0, failed: 0, offline: 0, cancelled: 0 }
+    expect(summaryParts({ ...base, total: 9, active: 3, queued: 2, succeeded: 2, failed: 1, offline: 1, cancelled: 2 })).toEqual([
+      { kind: 'succeeded', count: 2 },
+      { kind: 'failed', count: 1 },
+      { kind: 'running', count: 1 },
+      { kind: 'waiting', count: 2 },
+      { kind: 'notRun', count: 1 },
+      { kind: 'cancelled', count: 2 },
+    ])
+    expect(summaryParts({ ...base, total: 2, failed: 2 })).toEqual([{ kind: 'failed', count: 2 }])
+  })
+
+  it('en-tête : en cours, en attente de rattrapage (seules restent des machines en attente), annulée, terminée', () => {
+    const base = { total: 3, active: 0, queued: 0, done: 3, succeeded: 0, failed: 0, offline: 0, cancelled: 0 }
+    expect(runPhase({ ...base, active: 2, queued: 1, succeeded: 1 })).toBe('running')
+    expect(runPhase({ ...base, active: 2, queued: 2, succeeded: 1 })).toBe('waiting')
+    expect(runPhase({ ...base, cancelled: 3 })).toBe('cancelled')
+    expect(runPhase({ ...base, cancelled: 2, failed: 1 })).toBe('finished')
+    expect(runPhase({ ...base, succeeded: 3 })).toBe('finished')
   })
 })
 

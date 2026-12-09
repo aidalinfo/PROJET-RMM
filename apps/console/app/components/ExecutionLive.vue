@@ -15,7 +15,7 @@ import { useMachines } from '~/composables/useMachines'
 import DeletedMachinePill from '~/components/DeletedMachinePill.vue'
 import { translateReason } from '~/utils/deployment-events'
 import { exitCodeIsError } from '~/utils/exit-code'
-import { applyEvent, fromResults, isActive, type MachineRun, outputText, resultOutcome, type RunState, summarize } from '~/utils/execution-state'
+import { applyEvent, fromResults, isActive, type MachineRun, outputText, resultOutcome, runPhase, type RunState, summarize, summaryParts } from '~/utils/execution-state'
 import { errorCode, useRmmClient } from '~/utils/rmm-client'
 import { followExecution } from '~/utils/sse'
 
@@ -38,6 +38,19 @@ let controller: AbortController | null = null
 
 const runs = computed<MachineRun[]>(() => Object.values(state.value))
 const summary = computed(() => summarize(state.value))
+const parts = computed(() => summaryParts(summary.value))
+// En-tête (#125, arbitrage de la designeuse) : seules restent des machines en attente de leur retour →
+// « En attente de rattrapage », horloge fixe en avertissement, plus de pastille « En cours » ;
+// tout annulé → « Exécution annulée », en gris.
+const headerPhase = computed(() => (phase.value === 'connecting' ? 'connecting' : runPhase(summary.value)))
+const HEADER_ICON: Record<string, { cls: string; icon: string; spin: boolean }> = {
+  connecting: { cls: 'bg-(--accent-soft) text-(--accent-strong)', icon: 'progress-activity', spin: false },
+  running: { cls: 'bg-(--accent-soft) text-(--accent-strong)', icon: 'progress-activity', spin: true },
+  waiting: { cls: 'bg-(--warn-soft) text-(--warn)', icon: 'schedule', spin: false },
+  cancelled: { cls: 'bg-(--surface-2) text-(--text-2)', icon: 'block', spin: false },
+  finished: { cls: 'bg-(--ok-soft) text-(--ok)', icon: 'task-alt', spin: false },
+}
+const headerIcon = computed(() => HEADER_ICON[headerPhase.value] ?? HEADER_ICON.finished!)
 const canCancel = computed(() => has('run_commands') && phase.value !== 'done' && summary.value.active > 0)
 
 async function reconcile() {
@@ -132,7 +145,10 @@ async function copy(run: MachineRun) {
 
 const headline = computed(() => {
   if (phase.value === 'connecting') return t('executions.live.connecting')
-  if (summary.value.active > 0) return t('executions.live.running', { done: summary.value.done, total: summary.value.total })
+  const p = runPhase(summary.value)
+  if (p === 'waiting') return t('executions.live.waiting', { n: summary.value.queued }, summary.value.queued)
+  if (p === 'running') return t('executions.live.running', { done: summary.value.done, total: summary.value.total })
+  if (p === 'cancelled') return t('executions.live.cancelledRun')
   return t('executions.live.finished', { done: summary.value.done, total: summary.value.total })
 })
 </script>
@@ -140,12 +156,12 @@ const headline = computed(() => {
 <template>
   <section class="flex flex-col gap-3" :aria-label="t('executions.live.title')">
     <div class="flex items-center gap-3 flex-wrap">
-      <span class="size-10 grid place-items-center rounded-(--radius-sm)" :class="summary.active > 0 || phase === 'connecting' ? 'bg-(--accent-soft) text-(--accent-strong)' : 'bg-(--ok-soft) text-(--ok)'">
-        <RmmIcon :name="summary.active > 0 || phase === 'connecting' ? 'progress-activity' : 'task-alt'" :size="22" :class="summary.active > 0 ? 'animate-spin' : ''" />
+      <span class="size-10 grid place-items-center rounded-(--radius-sm)" :class="headerIcon.cls" :data-phase="headerPhase" data-test="header-icon">
+        <RmmIcon :name="headerIcon.icon" :size="22" :class="headerIcon.spin ? 'animate-spin' : ''" />
       </span>
       <div class="flex-1 min-w-0 flex flex-col">
         <h2 class="rmm-h2" data-test="headline">{{ headline }}</h2>
-        <span class="text-ui text-(--text-2)" data-test="summary">{{ t('executions.live.summary', { ok: summary.succeeded, failed: summary.failed, offline: summary.offline }) }}</span>
+        <span class="text-ui text-(--text-2)" data-test="summary"><template v-for="(part, i) in parts" :key="part.kind"><span :data-part="part.kind">{{ t(`executions.live.parts.${part.kind}`, { n: part.count }) }}</span><span v-if="i < parts.length - 1" aria-hidden="true"> · </span></template></span>
       </div>
       <button v-if="canCancel" type="button" class="rmm-btn rmm-btn--danger" :disabled="cancelling" data-test="cancel" @click="cancel">
         <RmmIcon name="stop-circle" :size="18" />{{ t('executions.live.cancel') }}

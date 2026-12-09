@@ -1064,8 +1064,8 @@ pub struct ExecutionDto {
 }
 
 /// Bilan des machines d'une exécution. Une machine réussit si elle termine avec le code 0 ;
-/// `failed` compte les autres fins (code non nul, délai dépassé, annulée, échec), hors machines
-/// hors ligne ; `active` compte celles qui n'ont pas fini, dont `queued` celles en file (passage
+/// `failed` compte les autres fins (code non nul, délai dépassé, échec), hors machines hors ligne et
+/// annulées (`cancelled`) ; `active` compte celles qui n'ont pas fini, dont `queued` celles en file (passage
 /// planifié qui partira au retour de la machine). Une machine en file n'est jamais en échec.
 #[derive(Debug, Clone, Copy, Serialize, ToSchema)]
 pub struct ExecutionResultCountsDto {
@@ -1075,6 +1075,8 @@ pub struct ExecutionResultCountsDto {
     pub active: u32,
     pub offline: u32,
     pub queued: u32,
+    /// Machines annulées : ni réussies ni en échec.
+    pub cancelled: u32,
 }
 
 impl From<ResultCounts> for ExecutionResultCountsDto {
@@ -1086,6 +1088,7 @@ impl From<ResultCounts> for ExecutionResultCountsDto {
             active: c.active,
             offline: c.offline,
             queued: c.queued,
+            cancelled: c.cancelled,
         }
     }
 }

@@ -3,8 +3,10 @@
 // - toujours « x/y réussis » ; puis, seulement s'ils ne sont pas nuls, « n en cours », « n échec(s) » (rouge),
 //   « n en attente : hors ligne » (part au retour de la machine) et « n non exécuté(s) : hors ligne »
 //   (couleur d'avertissement, jamais rouge) ;
-// - pastille « En cours » tant qu'une machine n'a pas fini (y compris en attente de son retour).
-// `queued` (machines en file, sous-ensemble d'`active`) peut manquer : API plus ancienne ou fictive.
+// - « n annulé(s) » en gris : une machine annulée n'est pas un échec ; tout annulé, le bilan dit « Annulée » ;
+// - pastille « En cours » tant qu'une machine envoyée ou en cours n'a pas fini ; pas quand seules restent des
+//   machines en attente de leur retour (arbitrage de la designeuse : « en attente de rattrapage »).
+// `queued` et `cancelled` peuvent manquer : API plus ancienne ou fictive.
 
 export interface ResultCountsInput {
   total: number
@@ -13,9 +15,10 @@ export interface ResultCountsInput {
   active: number
   offline: number
   queued?: number
+  cancelled?: number
 }
 
-export type ResultSegmentKind = 'succeeded' | 'running' | 'failed' | 'waitingOffline' | 'notRunOffline'
+export type ResultSegmentKind = 'succeeded' | 'running' | 'failed' | 'waitingOffline' | 'notRunOffline' | 'cancelled'
 export type ResultTone = 'neutral' | 'err' | 'warn'
 
 export interface ResultSegment {
@@ -26,8 +29,10 @@ export interface ResultSegment {
 }
 
 export interface ResultSummary {
-  /** Au moins une machine n'a pas fini : pastille « En cours ». */
+  /** Au moins une machine envoyée ou en cours n'a pas fini : pastille « En cours ». */
   running: boolean
+  /** Toutes les machines sont annulées : le bilan dit « Annulée ». */
+  allCancelled: boolean
   segments: ResultSegment[]
 }
 
@@ -37,6 +42,7 @@ const TONES: Record<ResultSegmentKind, ResultTone> = {
   failed: 'err',
   waitingOffline: 'warn',
   notRunOffline: 'warn',
+  cancelled: 'neutral',
 }
 
 export function resultSummary(c: ResultCountsInput): ResultSummary {
@@ -46,9 +52,11 @@ export function resultSummary(c: ResultCountsInput): ResultSummary {
     ['failed', c.failed],
     ['waitingOffline', queued],
     ['notRunOffline', c.offline],
+    ['cancelled', c.cancelled ?? 0],
   ]
   return {
-    running: c.active > 0,
+    running: c.active - queued > 0,
+    allCancelled: c.total > 0 && (c.cancelled ?? 0) === c.total,
     segments: [
       { kind: 'succeeded', count: c.succeeded, tone: 'neutral' },
       ...counts.filter(([, n]) => n > 0).map(([kind, count]) => ({ kind, count, tone: TONES[kind] })),

@@ -201,6 +201,10 @@ async fn une_machine_retiree_sort_du_parc_et_garde_son_historique_lisible() {
         .await;
     by_machine.expect(StatusCode::OK);
     assert_eq!(by_machine.json()["items"][0]["id"], job.as_str());
+    // Annulée, la machine n'est pas un échec : elle est comptée à part (#125).
+    let counts = &by_machine.json()["items"][0]["results"];
+    assert_eq!(counts["cancelled"], 1, "{counts}");
+    assert_eq!(counts["failed"], 0, "{counts}");
 
     // Déploiement : la cible reste, sous son nom d'hôte, marquée retirée.
     let targets = app

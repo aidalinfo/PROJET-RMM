@@ -583,7 +583,7 @@
       "pending": "Pending",
       "running": "Running",
       "completed": "Completed",
-      "timed_out": "Timed out",
+      "timed_out": "Failed: timed out",
       "cancelled": "Cancelled",
       "failed": "Failed",
       "offline": "Not run: offline",
@@ -633,7 +633,6 @@
       "connecting": "Connecting to live progress…",
       "running": "Running… {done} / {total} devices processed",
       "finished": "Run finished · {done} / {total} devices processed",
-      "summary": "Succeeded: {ok} · Failed: {failed} · Offline: {offline}",
       "cancel": "Stop",
       "cancelSent": "Stop requested on {count} device: the agent ends the process and its children. | Stop requested on {count} devices: the agent ends the process and its children.",
       "offlineNotice": "{count} device offline: the script was not sent to it and nothing was queued. | {count} devices offline: the script was not sent to them and nothing was queued.",
@@ -650,7 +649,17 @@
       "exitCode": "code {code}",
       "ms": "{n} ms",
       "seconds": "{n} s",
-      "minutes": "{m} min {s} s"
+      "minutes": "{m} min {s} s",
+      "waiting": "Waiting to catch up: {n} offline machine | Waiting to catch up: {n} offline machines",
+      "cancelledRun": "Execution cancelled",
+      "parts": {
+        "succeeded": "Succeeded: {n}",
+        "failed": "Failed: {n}",
+        "running": "Running: {n}",
+        "waiting": "Waiting: {n}",
+        "notRun": "Not run: {n}",
+        "cancelled": "Cancelled: {n}"
+      }
     },
     "panel": {
       "newRun": "New run",
@@ -677,8 +686,10 @@
         "running": "{n} running",
         "failed": "{n} failure | {n} failures",
         "waitingOffline": "{n} waiting: offline",
-        "notRunOffline": "{n} not run: offline | {n} not run: offline"
-      }
+        "notRunOffline": "{n} not run: offline | {n} not run: offline",
+        "cancelled": "{n} cancelled | {n} cancelled"
+      },
+      "resultCancelled": "Cancelled"
     },
     "detail": {
       "crumb": "Details",

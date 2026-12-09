@@ -69,8 +69,8 @@ const client = createFakeClient({
   'GET /executions': () =>
     ok({
       items: [
-        { id: EXEC, script: 'Get-Date', shell: 'powershell', context: 'system', author: 'u1', created_at: '2026-12-01T09:00:00Z', results: { total: 4, succeeded: 3, failed: 1, active: 0, offline: 0, queued: 0 } },
-        { id: EXEC2, script: 'Restart-Service -Name Spooler', shell: 'bash', context: 'logged_on_user', author: 'u1', created_at: '2026-12-01T10:00:00Z', results: { total: 2, succeeded: 2, failed: 0, active: 0, offline: 0, queued: 0 } },
+        { id: EXEC, script: 'Get-Date', shell: 'powershell', context: 'system', author: 'u1', created_at: '2026-12-01T09:00:00Z', results: { total: 4, succeeded: 3, failed: 1, active: 0, offline: 0, queued: 0, cancelled: 0 } },
+        { id: EXEC2, script: 'Restart-Service -Name Spooler', shell: 'bash', context: 'logged_on_user', author: 'u1', created_at: '2026-12-01T10:00:00Z', results: { total: 2, succeeded: 2, failed: 0, active: 0, offline: 0, queued: 0, cancelled: 0 } },
       ],
       next_offset: null,
     }),

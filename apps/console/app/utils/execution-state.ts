@@ -46,7 +46,7 @@ export function isActive(status: ResultStatus): boolean {
 }
 
 /** État d'une machine pour le bilan d'une exécution (#125). */
-export type ResultOutcome = 'succeeded' | 'failed' | 'active' | 'offline'
+export type ResultOutcome = 'succeeded' | 'failed' | 'active' | 'offline' | 'cancelled'
 
 /**
  * Seule règle de la console pour le bilan d'une exécution (liste et détail), alignée sur
@@ -55,7 +55,8 @@ export type ResultOutcome = 'succeeded' | 'failed' | 'active' | 'offline'
  *
  * Une machine réussit si elle termine avec le code 0. En file (passage planifié pas encore envoyé),
  * envoyée ou en cours, elle compte « en cours », jamais en échec. Hors ligne au lancement est un état
- * à part. Le reste (code non nul, délai dépassé, annulée, échec) échoue.
+ * à part, comme l'annulation (ni réussie ni en échec, arbitrage de la designeuse). Le reste (code non
+ * nul, délai dépassé, échec) échoue.
  */
 export function resultOutcome(status: ResultStatus, exitCode: number | null | undefined): ResultOutcome {
   switch (status) {
@@ -67,6 +68,8 @@ export function resultOutcome(status: ResultStatus, exitCode: number | null | un
       return 'active'
     case 'offline':
       return 'offline'
+    case 'cancelled':
+      return 'cancelled'
     default:
       return 'failed'
   }
@@ -136,11 +139,15 @@ export function applyEvent(state: RunState, event: ExecutionEvent): RunState {
 
 export interface RunSummary {
   total: number
+  /** Pas encore finies : en file, envoyées ou en cours. */
   active: number
+  /** Parmi `active`, celles en file : partiront au retour de la machine. */
+  queued: number
   done: number
   succeeded: number
   failed: number
   offline: number
+  cancelled: number
 }
 
 /**
@@ -149,9 +156,11 @@ export interface RunSummary {
  *   compte « en cours » dans le bilan, jamais en échec ;
  * - `not_run_offline` : hors ligne au lancement, ou rattrapage expiré (« Non exécuté : hors ligne ») ;
  *   jamais un échec ;
- * - `running` : envoyée ou en cours ; `succeeded` ; `failed` (seul état en rouge d'erreur).
+ * - `cancelled` : annulée, en gris, ni réussie ni en échec ;
+ * - `running` : envoyée ou en cours ; `succeeded` ; `failed` (seul état en rouge d'erreur, délai
+ *   dépassé compris).
  */
-export type MachineState = 'succeeded' | 'failed' | 'running' | 'waiting_offline' | 'not_run_offline'
+export type MachineState = 'succeeded' | 'failed' | 'running' | 'waiting_offline' | 'not_run_offline' | 'cancelled'
 
 export function machineState(status: ResultStatus, exitCode: number | null | undefined): MachineState {
   if (status === 'queued') return 'waiting_offline'
@@ -163,13 +172,47 @@ export function machineState(status: ResultStatus, exitCode: number | null | und
 
 /** Compteurs de l'en-tête du suivi, par la règle du bilan ([`resultOutcome`]). */
 export function summarize(state: RunState): RunSummary {
-  const summary: RunSummary = { total: 0, active: 0, done: 0, succeeded: 0, failed: 0, offline: 0 }
+  const summary: RunSummary = { total: 0, active: 0, queued: 0, done: 0, succeeded: 0, failed: 0, offline: 0, cancelled: 0 }
   for (const run of Object.values(state)) {
     summary.total += 1
+    if (run.status === 'queued') summary.queued += 1
     summary[resultOutcome(run.status, run.exitCode)] += 1
   }
   summary.done = summary.total - summary.active
   return summary
+}
+
+export type SummaryPartKind = 'succeeded' | 'failed' | 'running' | 'waiting' | 'notRun' | 'cancelled'
+
+/**
+ * Résumé de l'en-tête du détail (#125, arbitrage de la designeuse) : « Réussites · Échecs · En cours ·
+ * En attente · Non exécutés · Annulés », dans cet ordre, sans les comptes à zéro. Mêmes catégories que
+ * le bilan de la liste (`resultSummary`).
+ */
+export function summaryParts(s: RunSummary): { kind: SummaryPartKind; count: number }[] {
+  const parts: [SummaryPartKind, number][] = [
+    ['succeeded', s.succeeded],
+    ['failed', s.failed],
+    ['running', s.active - s.queued],
+    ['waiting', s.queued],
+    ['notRun', s.offline],
+    ['cancelled', s.cancelled],
+  ]
+  return parts.filter(([, n]) => n > 0).map(([kind, count]) => ({ kind, count }))
+}
+
+/**
+ * État de l'en-tête du détail : `waiting` quand seules restent des machines en attente de leur retour
+ * (« En attente de rattrapage », horloge fixe, avertissement : plus de pastille « En cours ») ;
+ * `cancelled` quand toutes les machines sont annulées.
+ */
+export type RunPhase = 'running' | 'waiting' | 'cancelled' | 'finished'
+
+export function runPhase(s: RunSummary): RunPhase {
+  if (s.active > s.queued) return 'running'
+  if (s.queued > 0) return 'waiting'
+  if (s.total > 0 && s.cancelled === s.total) return 'cancelled'
+  return 'finished'
 }
 
 /** Sortie complète d'une machine, en texte brut (copie). */

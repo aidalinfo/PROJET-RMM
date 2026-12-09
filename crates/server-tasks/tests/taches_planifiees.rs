@@ -184,6 +184,7 @@ async fn une_machine_hors_ligne_est_rattrapee_a_son_retour() {
             active: 2,
             offline: 0,
             queued: 1,
+            cancelled: 0,
         })
     );
 

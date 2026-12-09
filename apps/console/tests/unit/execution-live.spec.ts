@@ -155,9 +155,38 @@ describe('ExecutionLive', () => {
     s.send('end', { type: 'end' })
     await settle()
     expect(row(w, M2).find('[data-status]').attributes('data-status')).toBe('queued')
-    expect(w.find('[data-test=summary]').text()).toBe('Réussites : 1 · Échecs : 0 · Hors ligne : 0')
-    expect(w.find('[data-test=headline]').text()).toContain('Exécution en cours')
+    expect(w.find('[data-test=summary]').text()).toBe('Réussites : 1 · En attente : 1')
+    // Seule reste une machine en attente de son retour : « En attente de rattrapage », horloge fixe en
+    // avertissement, plus d'indicateur « en cours » (arbitrage de la designeuse).
+    expect(w.find('[data-test=headline]').text()).toBe('En attente de rattrapage : 1 machine hors ligne')
+    const icon = w.get('[data-test=header-icon]')
+    expect(icon.attributes('data-phase')).toBe('waiting')
+    expect(icon.classes()).toContain('text-(--warn)')
+    expect(icon.html()).not.toContain('animate-spin')
     expect(row(w, M2).html()).not.toContain('--err')
+  })
+
+  it('tout annulé : « Exécution annulée », en gris ; les annulées ne comptent pas en échec (#125)', async () => {
+    const s = sseStream()
+    const results = [res(M1, 'cancelled'), res(M2, 'cancelled')]
+    const fake = fakeApi([
+      me(['view_machines', 'run_commands']),
+      route('GET', /^\/machines\/[0-9a-f-]+$/, (_r, url) => {
+        const id = url.pathname.split('/').pop() as string
+        return json({ id, agent_id: 'x', group_id: M1, hostname: names[id], agent_version: '0.1.0', status: 'online', enrolled_at: '2026-11-01T10:00:00Z' })
+      }),
+      route('GET', `/executions/${EXEC}/events`, () => s.response()),
+      route('GET', `/executions/${EXEC}/results`, () => json({ items: results, next_offset: null })),
+    ])
+    const w = mountWith(ExecutionLive, fake, { executionId: EXEC })
+    await settle()
+    s.send('snapshot', { type: 'snapshot', results })
+    s.send('end', { type: 'end' })
+    await settle()
+    expect(w.find('[data-test=headline]').text()).toBe('Exécution annulée')
+    expect(w.get('[data-test=header-icon]').attributes('data-phase')).toBe('cancelled')
+    expect(w.find('[data-test=summary]').text()).toBe('Annulés : 2')
+    expect(w.html()).not.toContain('--err')
   })
 
   it('une exécution introuvable affiche un message clair', async () => {

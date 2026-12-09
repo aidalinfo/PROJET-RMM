@@ -42,8 +42,8 @@ describe('couleur du code de sortie (règle F)', () => {
   })
 
   it('colonne Résultat : rouge d’erreur dès qu’une machine a échoué', () => {
-    expect(resultIsError({ total: 4, succeeded: 3, failed: 1, active: 0, offline: 0, queued: 0 })).toBe(true)
-    expect(resultIsError({ total: 4, succeeded: 3, failed: 0, active: 0, offline: 1, queued: 0 })).toBe(false)
+    expect(resultIsError({ total: 4, succeeded: 3, failed: 1, active: 0, offline: 0, queued: 0, cancelled: 0 })).toBe(true)
+    expect(resultIsError({ total: 4, succeeded: 3, failed: 0, active: 0, offline: 1, queued: 0, cancelled: 0 })).toBe(false)
     expect(resultIsError(null)).toBe(false)
     expect(resultIsError(undefined)).toBe(false)
   })
@@ -303,35 +303,47 @@ describe('menu « ⋯ » commun (#125, arbitrage 5)', () => {
 })
 
 describe('bilan d’une exécution dans la liste (#125, arbitrages 1 et 2)', () => {
+  it('annulée : hors des échecs, en gris ; tout annulé, le bilan dit « Annulée »', () => {
+    expect(resultSummary({ total: 3, succeeded: 1, failed: 1, active: 0, offline: 0, queued: 0, cancelled: 1 }).segments.map((s) => [s.kind, s.count, s.tone])).toEqual([
+      ['succeeded', 1, 'neutral'],
+      ['failed', 1, 'err'],
+      ['cancelled', 1, 'neutral'],
+    ])
+    expect(resultSummary({ total: 3, succeeded: 1, failed: 1, active: 0, offline: 0, queued: 0, cancelled: 1 }).allCancelled).toBe(false)
+    expect(resultSummary({ total: 2, succeeded: 0, failed: 0, active: 0, offline: 0, queued: 0, cancelled: 2 }).allCancelled).toBe(true)
+    expect(resultSummary({ total: 0, succeeded: 0, failed: 0, active: 0, offline: 0, queued: 0, cancelled: 0 }).allCancelled).toBe(false)
+  })
+
   const kinds = (c: Parameters<typeof resultSummary>[0]) => resultSummary(c).segments.map((s) => [s.kind, s.count, s.tone])
 
   it('pas terminée : pastille « En cours », « 2/4 réussis · 1 en cours · 1 échec » ; un compte à zéro ne s’affiche pas', () => {
-    const summary = resultSummary({ total: 4, succeeded: 2, failed: 1, active: 1, offline: 0, queued: 0 })
+    const summary = resultSummary({ total: 4, succeeded: 2, failed: 1, active: 1, offline: 0, queued: 0, cancelled: 0 })
     expect(summary.running).toBe(true)
-    expect(kinds({ total: 4, succeeded: 2, failed: 1, active: 1, offline: 0, queued: 0 })).toEqual([
+    expect(kinds({ total: 4, succeeded: 2, failed: 1, active: 1, offline: 0, queued: 0, cancelled: 0 })).toEqual([
       ['succeeded', 2, 'neutral'],
       ['running', 1, 'neutral'],
       ['failed', 1, 'err'],
     ])
-    expect(kinds({ total: 3, succeeded: 3, failed: 0, active: 0, offline: 0, queued: 0 })).toEqual([['succeeded', 3, 'neutral']])
-    expect(resultSummary({ total: 3, succeeded: 3, failed: 0, active: 0, offline: 0, queued: 0 }).running).toBe(false)
+    expect(kinds({ total: 3, succeeded: 3, failed: 0, active: 0, offline: 0, queued: 0, cancelled: 0 })).toEqual([['succeeded', 3, 'neutral']])
+    expect(resultSummary({ total: 3, succeeded: 3, failed: 0, active: 0, offline: 0, queued: 0, cancelled: 0 }).running).toBe(false)
   })
 
   it('hors ligne : avertissement, jamais rouge ; « en attente » si elle partira au retour, « non exécuté » sinon', () => {
-    expect(kinds({ total: 5, succeeded: 1, failed: 0, active: 3, offline: 1, queued: 2 })).toEqual([
+    expect(kinds({ total: 5, succeeded: 1, failed: 0, active: 3, offline: 1, queued: 2, cancelled: 0 })).toEqual([
       ['succeeded', 1, 'neutral'],
       ['running', 1, 'neutral'],
       ['waitingOffline', 2, 'warn'],
       ['notRunOffline', 1, 'warn'],
     ])
-    // En attente de son retour, l'exécution n'est pas finie.
-    expect(resultSummary({ total: 1, succeeded: 0, failed: 0, active: 1, offline: 0, queued: 1 }).running).toBe(true)
+    // Seules restent des machines en attente de leur retour : plus de pastille « En cours ».
+    expect(resultSummary({ total: 1, succeeded: 0, failed: 0, active: 1, offline: 0, queued: 1, cancelled: 0 }).running).toBe(false)
+    expect(resultSummary({ total: 2, succeeded: 0, failed: 0, active: 2, offline: 0, queued: 1, cancelled: 0 }).running).toBe(true)
   })
 
   it('la somme des segments (réussies comprises) égale le total ; `queued` absent (API plus ancienne) : rien en attente', () => {
     for (const c of [
-      { total: 9, succeeded: 2, failed: 3, active: 3, offline: 1, queued: 1 },
-      { total: 4, succeeded: 0, failed: 0, active: 0, offline: 4, queued: 0 },
+      { total: 9, succeeded: 2, failed: 3, active: 3, offline: 1, queued: 1, cancelled: 0 },
+      { total: 4, succeeded: 0, failed: 0, active: 0, offline: 4, queued: 0, cancelled: 0 },
       { total: 2, succeeded: 1, failed: 0, active: 1, offline: 0 },
     ]) {
       expect(resultSummary(c).segments.reduce((n, s) => n + s.count, 0)).toBe(c.total)
@@ -356,5 +368,15 @@ describe('pastille d’une machine hors ligne (#125, arbitrage 2)', () => {
     // Un échec reste rouge.
     const failed = mountWith(ExecutionStatusPill, fakeApi([]), { status: 'completed', exitCode: 2 })
     expect(failed.get('[data-status]').classes()).toContain('text-(--err)')
+    // Délai dépassé : un échec, en rouge ; l'orange est réservé aux machines hors ligne.
+    const timedOut = mountWith(ExecutionStatusPill, fakeApi([]), { status: 'timed_out', exitCode: null }).get('[data-status]')
+    expect(timedOut.text()).toBe('Échec : délai dépassé')
+    expect(timedOut.classes()).toContain('text-(--err)')
+    expect(timedOut.attributes('data-state')).toBe('failed')
+    // Annulé : gris, ni réussi ni en échec.
+    const cancelled = mountWith(ExecutionStatusPill, fakeApi([]), { status: 'cancelled', exitCode: null }).get('[data-status]')
+    expect(cancelled.text()).toBe('Annulé')
+    expect(cancelled.attributes('data-state')).toBe('cancelled')
+    expect(cancelled.classes().join(' ')).not.toMatch(/--err|--warn/)
   })
 })

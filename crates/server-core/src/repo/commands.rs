@@ -86,15 +86,15 @@ impl ResultStatus {
     ///
     /// Une machine réussit si elle termine avec le code 0. Une machine en file (passage planifié pas
     /// encore envoyé), envoyée ou en cours compte « en cours », jamais en échec. Hors ligne au
-    /// lancement est un état à part. Le reste (code non nul, délai dépassé, annulée, échec) échoue.
+    /// lancement est un état à part. Une machine annulée n'a pas échoué : elle est comptée à part
+    /// (arbitrage de la designeuse, #125). Le reste (code non nul, délai dépassé, échec) échoue.
     pub fn outcome(self, exit_code: Option<i32>) -> ResultOutcome {
         match self {
             Self::Completed if exit_code == Some(0) => ResultOutcome::Succeeded,
             Self::Queued | Self::Pending | Self::Running => ResultOutcome::Active,
             Self::Offline => ResultOutcome::Offline,
-            Self::Completed | Self::TimedOut | Self::Cancelled | Self::Failed => {
-                ResultOutcome::Failed
-            }
+            Self::Cancelled => ResultOutcome::Cancelled,
+            Self::Completed | Self::TimedOut | Self::Failed => ResultOutcome::Failed,
         }
     }
 
@@ -160,13 +160,15 @@ pub enum ResultOutcome {
     /// En file, envoyée ou en cours : pas encore fini.
     Active,
     Offline,
+    /// Annulée : ni réussie ni en échec.
+    Cancelled,
 }
 
 /// Bilan des machines d'un ordre ([`Database::command_result_counts`]), compté par
 /// [`ResultStatus::outcome`]. Une machine réussit si elle termine avec le code 0 ; `failed` compte
-/// les autres fins (code non nul, délai dépassé, annulée, échec), hors machines hors ligne ; `active`
-/// compte celles qui n'ont pas fini (en file, envoyée, en cours) ; `queued`, inclus dans `active`,
-/// celles en file : passage planifié qui partira au retour de la machine.
+/// les autres fins (code non nul, délai dépassé, échec), hors machines hors ligne et annulées
+/// (`cancelled`) ; `active` compte celles qui n'ont pas fini (en file, envoyée, en cours) ; `queued`,
+/// inclus dans `active`, celles en file : passage planifié qui partira au retour de la machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ResultCounts {
     pub total: u32,
@@ -175,6 +177,8 @@ pub struct ResultCounts {
     pub active: u32,
     pub offline: u32,
     pub queued: u32,
+    /// Machines annulées, hors échecs.
+    pub cancelled: u32,
 }
 
 impl ResultCounts {
@@ -189,6 +193,7 @@ impl ResultCounts {
             ResultOutcome::Failed => &mut self.failed,
             ResultOutcome::Active => &mut self.active,
             ResultOutcome::Offline => &mut self.offline,
+            ResultOutcome::Cancelled => &mut self.cancelled,
         };
         *slot = slot.saturating_add(machines);
     }
@@ -1006,6 +1011,7 @@ mod tests {
                 "failed" => ResultOutcome::Failed,
                 "active" => ResultOutcome::Active,
                 "offline" => ResultOutcome::Offline,
+                "cancelled" => ResultOutcome::Cancelled,
                 other => panic!("état inconnu : {other}"),
             };
             assert_eq!(status.outcome(exit_code), expected, "{label}");
@@ -1020,15 +1026,18 @@ mod tests {
         counts.add(ResultStatus::Queued, None, 3);
         counts.add(ResultStatus::Pending, None, 1);
         counts.add(ResultStatus::Offline, None, 1);
+        counts.add(ResultStatus::Cancelled, None, 2);
+        counts.add(ResultStatus::TimedOut, None, 1);
         assert_eq!(
             counts,
             ResultCounts {
-                total: 8,
+                total: 11,
                 succeeded: 2,
-                failed: 1,
+                failed: 2,
                 active: 4,
                 offline: 1,
                 queued: 3,
+                cancelled: 2,
             }
         );
     }
