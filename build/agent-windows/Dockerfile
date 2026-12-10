@@ -75,8 +75,13 @@ ARG CARGO_FEATURES=""
 # imports-autorisees.txt ; issue #44 : sas.dll et mfplat.dll importées, agent qui ne démarrait pas).
 ENV CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static" \
     CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static"
-COPY build/agent-windows/check-imports.sh build/agent-windows/imports-autorisees.txt /usr/local/share/rmm-imports/
+# Ressource VERSIONINFO (issue #154) : liée par le build.rs de rmm-agent-windows-host (llvm-rc de LLVM
+# ci-dessus), donc AVANT la signature ; check-versioninfo.sh la contrôle ici, à la version du workspace.
+COPY build/agent-windows/check-imports.sh build/agent-windows/imports-autorisees.txt \
+     build/agent-windows/check-versioninfo.sh /usr/local/share/rmm-imports/
 RUN set -eu; \
+    version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1); \
+    [ -n "${version}" ] || { echo "version introuvable dans Cargo.toml" >&2; exit 1; }; \
     for target in ${TARGETS}; do \
       start=$(date +%s); \
       if [ -n "${CARGO_FEATURES}" ]; then echo "ATTENTION : features ${CARGO_FEATURES} (binaire de recette, à ne pas livrer)"; fi; \
@@ -88,6 +93,8 @@ RUN set -eu; \
       echo "DLL importées (${target}) :"; cat "/tmp/imports-${target}"; \
       sh /usr/local/share/rmm-imports/check-imports.sh "/tmp/imports-${target}" \
         /usr/local/share/rmm-imports/imports-autorisees.txt || { echo "${exe} refusé" >&2; exit 1; }; \
+      sh /usr/local/share/rmm-imports/check-versioninfo.sh "${exe}" "${version}" \
+        || { echo "${exe} refusé" >&2; exit 1; }; \
       mkdir -p "/out/${target}"; \
       cp "${exe}" "/out/${target}/rmm-agent.exe"; \
     done
