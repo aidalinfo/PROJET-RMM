@@ -3183,5 +3183,13 @@
         "invalid": "Réglage refusé par le serveur : vérifiez la récurrence (au plus un passage toutes les 5 minutes), le fuseau horaire et les délais."
       }
     }
+  },
+  "legal": {
+    "label": "Informations juridiques",
+    "notice": "Mentions légales",
+    "noticeShort": "Mentions",
+    "privacy": "Confidentialité",
+    "terms": "CGU",
+    "sales": "CGV"
   }
 }

@@ -359,6 +359,8 @@ html:not(.is-3d) .fn-figure { display: block; margin: 0; }
 .foot a { text-decoration: none; color: var(--on-dark); font-size: 15px; }
 .foot a:hover { text-decoration: underline; }
 .foot p { font-size: 13.5px; margin: 16px 0 0; }
+.foot .foot-legal { margin-top: 14px; }
+.foot .foot-legal a { color: var(--on-dark-2); font-size: 14px; }
 
 /* ---------- Téléphone ---------- */
 @media (max-width: 820px) {
@@ -715,7 +717,7 @@ html.is-still .top, html.is-still main, html.is-still .foot, html.is-still .scri
             <tr><th scope="row">Android</th><td class="n" data-l="x86-64">non</td><td class="y" data-l="ARM64">oui</td><td>Assistance accompagnée : l'utilisateur accepte chaque session.</td></tr>
           </tbody>
         </table>
-        <p class="plat-note">Cible d'une instance : une centaine de postes, un serveur, une base PostgreSQL. L'agent macOS est signé par un certificat interne, sans notarisation ; les agents Windows et Linux ne sont pas signés à ce jour.</p>
+        <p class="plat-note">Cible d'une instance : une centaine de postes, un serveur, une base PostgreSQL. L'agent Windows est signé au nom de PULSE MyIT (Azure Artifact Signing, horodaté) ; l'agent macOS est signé par un certificat interne, sans notarisation ; l'agent Linux n'est pas signé à ce jour.</p>
       </div>
     </div>
   </section>
@@ -789,6 +791,14 @@ html.is-still .top, html.is-still main, html.is-still .foot, html.is-still .scri
         <li><a href="#" data-todo="Documentation d'exploitation">Documentation</a></li>
         <li><a href="#" data-todo="Texte de la licence AGPL-3.0 dans le dépôt">Licence AGPL-3.0</a></li>
         <li><a href="#" data-todo="Contact pour l'offre hébergée">Offre hébergée</a></li>
+      </ul>
+      <ul class="foot-legal" aria-label="Informations juridiques">
+        <li><a href="juridique/mentions-legales.html">Mentions légales</a></li>
+        <li><a href="juridique/confidentialite.html">Confidentialité</a></li>
+        <li><a href="juridique/cgu.html">CGU</a></li>
+        <li><a href="juridique/cgv.html">CGV</a></li>
+        <li><a href="juridique/annexe-rgpd.html">Annexe RGPD</a></li>
+        <li><a href="juridique/conditions.html">Conditions du site</a></li>
       </ul>
       <p>Les noms de postes, d'organisations et de personnes de cette page sont des exemples. Les écrans et la maquette du parc sont des dessins.</p>
     </div>

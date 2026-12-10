@@ -31,9 +31,12 @@ onBeforeUnmount(() => query?.removeEventListener('change', onChange))
       <div class="w-full max-w-[380px] self-center flex flex-col gap-7">
         <slot />
       </div>
-      <div class="flex justify-between gap-4 text-small text-(--text-3)" data-test="auth-footer">
-        <span class="min-w-0 truncate">{{ host }}</span>
-        <span class="flex-none">{{ $t('app.version', { version }) }}</span>
+      <div class="flex flex-col gap-2" data-test="auth-footer">
+        <LegalLinks />
+        <div class="flex justify-between gap-4 text-small text-(--text-3)">
+          <span class="min-w-0 truncate">{{ host }}</span>
+          <span class="flex-none">{{ $t('app.version', { version }) }}</span>
+        </div>
       </div>
     </div>
     <div class="hidden min-[840px]:flex relative overflow-hidden min-h-[460px] flex-col justify-between gap-4 px-14 pt-11 pb-14 bg-(--side-bg) text-(--side-text) border-l border-(--side-border)" data-test="auth-panel">

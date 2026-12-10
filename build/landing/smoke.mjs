@@ -42,7 +42,7 @@ for (const path of fonts) {
   if (response.status !== 200 || response.headers.get('content-type') !== 'font/woff2') fail(`${path} : ${response.status} ${response.headers.get('content-type')}`)
   if (bytes.subarray(0, 4).toString('latin1') !== 'wOF2') fail(`${path} : pas un fichier woff2`)
 }
-const expected = { '/vendor/three/build/three.module.min.js': 'text/javascript', '/vendor/three/examples/jsm/postprocessing/UnrealBloomPass.js': 'text/javascript', '/scene.js': 'text/javascript', '/ecrans.js': 'text/javascript', '/stills/ouverture.webp': 'image/webp', '/symbole-bleu.svg': 'image/svg+xml', '/captures/bureau.webp': 'image/webp', '/captures/captures.js': 'text/javascript', '/email/rmm-hub.png': 'image/png' }
+const expected = { '/vendor/three/build/three.module.min.js': 'text/javascript', '/vendor/three/examples/jsm/postprocessing/UnrealBloomPass.js': 'text/javascript', '/scene.js': 'text/javascript', '/ecrans.js': 'text/javascript', '/stills/ouverture.webp': 'image/webp', '/symbole-bleu.svg': 'image/svg+xml', '/captures/bureau.webp': 'image/webp', '/captures/captures.js': 'text/javascript', '/email/rmm-hub.png': 'image/png', '/juridique/cgu.html': 'text/html', '/juridique/juridique.css': 'text/css' }
 for (const [path, type] of Object.entries(expected)) {
   const response = await fetch(base + path)
   await response.arrayBuffer()

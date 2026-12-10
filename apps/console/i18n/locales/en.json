@@ -3183,5 +3183,13 @@
         "invalid": "Settings refused by the server: check the schedule (at most one run every 5 minutes), the time zone and the delays."
       }
     }
+  },
+  "legal": {
+    "label": "Legal information",
+    "notice": "Legal notice",
+    "noticeShort": "Legal",
+    "privacy": "Privacy",
+    "terms": "Terms of use",
+    "sales": "Terms of sale"
   }
 }
