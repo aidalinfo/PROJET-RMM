@@ -33,6 +33,8 @@ COPY apps/landing/index.html apps/landing/*.js apps/landing/*.svg /app/public/
 COPY apps/landing/stills /app/public/stills
 COPY apps/landing/captures /app/public/captures
 COPY apps/landing/vendor /app/public/vendor
+# Pages juridiques (issues #142 à #146), en projet tant qu'elles portent le bandeau « Projet, non en vigueur ».
+COPY apps/landing/juridique /app/public/juridique
 # Signe des courriels de la console (#138), cité par https://rmm.pulsemyit.fr/email/rmm-hub.png dans les
 # courriels déjà envoyés ; la console le sert désormais elle-même, à son URL de base.
 COPY apps/landing/email /app/public/email

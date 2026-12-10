@@ -65,7 +65,9 @@ test("l'importmap ne pointe que vers des fichiers du dépôt (vendor/three)", ()
 // Issue #103 : polices comprises, la page ne charge rien d'un tiers (plus de Google Fonts).
 test('aucune ressource tierce : ni URL absolue chargée, ni CDN, ni Google Fonts', () => {
   for (const f of textFiles().filter((x) => /\.(html|m?js)$/.test(x) && !x.includes(`${join('tests', '')}`))) {
-    const code = readFileSync(f, 'utf8')
+    // Un lien de navigation (`<a href>`, ex. la CNIL dans la page de confidentialité) ne charge rien :
+    // seuls `src`, `<link href>` et les feuilles de style comptent.
+    const code = readFileSync(f, 'utf8').replace(/<a\b[^>]*>/g, '<a>')
     for (const [, url] of code.matchAll(/\b(?:src|href)\s*=\s*["']((?:https?:)?\/\/[^"']+)["']/g)) {
       assert.fail(`${relative(ROOT, f)} charge ${url}`)
     }
@@ -268,7 +270,7 @@ test('le serveur pose la politique de contenu et les en-têtes de sécurité (is
 // cassée en production seulement.
 test("chaque fichier relatif référencé par la page est copié dans l'image de production", () => {
   const dockerfile = readFileSync(join(ROOT, '../../build/landing/Dockerfile'), 'utf8')
-  for (const copied of ['index.html', '*.js', '*.svg', 'stills', 'captures', 'vendor', 'email']) {
+  for (const copied of ['index.html', '*.js', '*.svg', 'stills', 'captures', 'vendor', 'email', 'juridique']) {
     assert.ok(dockerfile.includes(`apps/landing/${copied}`), `le Dockerfile ne copie plus apps/landing/${copied}`)
   }
   const refs = [
@@ -277,7 +279,7 @@ test("chaque fichier relatif référencé par la page est copié dans l'image de
   ].filter(isRelative)
   assert.ok(refs.some((r) => r.startsWith('vendor/fonts/')), 'aucune police de vendor/fonts référencée')
   for (const ref of refs.map((r) => r.split(/[?#]/)[0].replace(/^\.\//, ''))) {
-    assert.match(ref, /^(?:index\.html|[^/]+\.(?:js|svg)|(?:stills|captures)\/[^/]+|vendor\/[^?#]+)$/, `${ref} ne serait pas dans l'image`)
+    assert.match(ref, /^(?:index\.html|[^/]+\.(?:js|svg)|(?:stills|captures|juridique)\/[^/]+|vendor\/[^?#]+)$/, `${ref} ne serait pas dans l'image`)
   }
 })
 
@@ -311,5 +313,98 @@ test('chaque écran des fonctions a sa capture et ses zones animées', () => {
     const rects = sandbox.ECRANS_CAPTURES[key]
     assert.ok(rects && Object.keys(rects).length > 0, `aucune zone animée pour ${key}`)
     for (const r of Object.values(rects)) assert.ok(r.length === 4 && r.every((v) => v >= 0 && v <= 1600), `${key} : zone hors de l'écran`)
+  }
+})
+
+// Pages juridiques (issues #142 à #146), servies par la landing sous juridique/.
+const LEGAL_DIR = join(ROOT, 'juridique')
+const LEGAL_PAGES = ['mentions-legales', 'confidentialite', 'cgu', 'cgv', 'annexe-rgpd', 'conditions']
+const legalHtml = (slug) => readFileSync(join(LEGAL_DIR, `${slug}.html`), 'utf8')
+
+test('les six pages juridiques existent, et elles seules', () => {
+  const pages = readdirSync(LEGAL_DIR).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5)).sort()
+  assert.deepEqual(pages, [...LEGAL_PAGES].sort())
+})
+
+test('une page juridique en projet porte son bandeau et n’est pas indexée ; une page validée ne garde aucun repère [À VALIDER]', () => {
+  for (const slug of LEGAL_PAGES) {
+    const page = legalHtml(slug)
+    const draft = /<div class="draft" role="note" data-draft>/.test(page)
+    if (draft) {
+      assert.match(page, /<strong>Projet, non en vigueur\.<\/strong>/, `${slug} : texte du bandeau`)
+      assert.match(page, /<meta name="robots" content="noindex">/, `${slug} : un projet ne doit pas être indexé`)
+    } else {
+      assert.ok(!/À[\s\u00a0]VALIDER|class="todo"/.test(page), `${slug} : validé mais garde un repère [À VALIDER]`)
+      assert.ok(!/noindex/.test(page), `${slug} : une page en vigueur doit pouvoir être indexée`)
+      assert.match(page, /<p class="meta">En vigueur au \d{1,2}(er)? [a-zéû]+ \d{4}\./, `${slug} : date d’entrée en vigueur`)
+    }
+  }
+})
+
+test('les pages juridiques ne contiennent ni script ni adresse du site écrite en dur', () => {
+  for (const slug of LEGAL_PAGES) {
+    const page = legalHtml(slug)
+    assert.ok(!/<script\b/i.test(page), `${slug} : script`)
+    assert.ok(!/style="/.test(page), `${slug} : style en ligne`)
+    // URL de base : liens relatifs seulement vers le site lui-même (servi à l'adresse configurée).
+    assert.ok(!/rmm\.pulsemyit\.fr/.test(page), `${slug} : adresse du site écrite en dur`)
+    for (const [, url] of page.matchAll(/<a\b[^>]*\bhref="(https?:[^"]+)"/g)) {
+      assert.match(url, /^https:\/\//, `${slug} : lien non chiffré ${url}`)
+    }
+  }
+})
+
+test('chaque lien relatif des pages juridiques pointe vers un fichier existant, et chaque page est au sommaire', () => {
+  for (const slug of LEGAL_PAGES) {
+    const page = legalHtml(slug)
+    const refs = [...page.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]).filter(isRelative)
+    for (const ref of refs) {
+      const target = join(LEGAL_DIR, ref.split(/[?#]/)[0])
+      assert.ok(existsSync(target), `${slug} : ${ref} introuvable`)
+    }
+    const toc = page.match(/<nav class="toc"[\s\S]*?<\/nav>/)?.[0] ?? ''
+    for (const other of LEGAL_PAGES) assert.ok(toc.includes(`href="${other}.html"`), `${slug} : ${other} absent du sommaire`)
+    assert.ok(toc.includes(`href="${slug}.html" aria-current="page"`), `${slug} : page courante non signalée`)
+  }
+  // Polices de la feuille de style : celles de vendor/fonts.
+  const css = readFileSync(join(LEGAL_DIR, 'juridique.css'), 'utf8')
+  const fonts = [...css.matchAll(/url\("([^"]+)"\)/g)].map((m) => m[1])
+  assert.ok(fonts.length > 0, 'aucune police')
+  for (const url of fonts) assert.ok(existsSync(join(LEGAL_DIR, url)), `${url} introuvable`)
+})
+
+test('le pied de la landing mène aux pages juridiques', () => {
+  for (const slug of LEGAL_PAGES) {
+    assert.ok(html.includes(`href="juridique/${slug}.html"`), `${slug} absent du pied`)
+  }
+})
+
+test('le serveur sert les pages juridiques avec la politique de contenu', async (t) => {
+  const server = landingServer(ROOT)
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const base = `http://127.0.0.1:${server.address().port}`
+  const page = await fetch(`${base}/juridique/cgv.html`)
+  assert.equal(page.status, 200)
+  assert.match(page.headers.get('content-type'), /^text\/html/)
+  assert.equal(page.headers.get('content-security-policy'), contentSecurityPolicy(await page.text()))
+  const css = await fetch(`${base}/juridique/juridique.css`)
+  assert.equal(css.status, 200)
+  assert.match(css.headers.get('content-type'), /^text\/css/)
+  await css.text()
+})
+
+test('relecture design (#153) : repères insécables, sommaire des sections des CGV et de l’annexe', () => {
+  for (const slug of LEGAL_PAGES) {
+    const page = legalHtml(slug)
+    // « [À VALIDER : » ne se coupe jamais en fin de ligne.
+    assert.ok(!/\[À VALIDER|VALIDER :/.test(page), `${slug} : espace sécable dans un repère`)
+  }
+  for (const slug of ['cgv', 'annexe-rgpd']) {
+    const page = legalHtml(slug)
+    const targets = [...page.matchAll(/<a href="#(s\d+)">/g)].map((m) => m[1])
+    const ids = [...page.matchAll(/<h2 id="(s\d+)">/g)].map((m) => m[1])
+    assert.ok(targets.length >= 5, `${slug} : sommaire des sections absent`)
+    assert.deepEqual(targets, ids, `${slug} : sommaire et titres désaccordés`)
   }
 })

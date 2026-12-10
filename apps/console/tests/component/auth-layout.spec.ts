@@ -6,6 +6,8 @@ import { defineComponent, h } from 'vue'
 
 import AuthLayout from '~/layouts/auth.vue'
 
+import { useRuntimeConfig } from '#imports'
+
 import { mount, resetApp, settle } from './helpers'
 
 // Scène remplacée par une doublure : le test vérifie qu'elle est montée ou non, pas son dessin.
@@ -49,6 +51,33 @@ describe('gabarit de connexion', () => {
     const w = await mountLayout()
     expect(w.find('[data-test="hero-stub"]').exists()).toBe(true)
     expect(w.get('[data-test="auth-panel"]').find('.text-display').exists()).toBe(true)
+  })
+
+  // Pages juridiques (#142 à #146) : liens dans le pied seulement si l'URL de base est configurée.
+  it('pied : aucun lien juridique sans URL de base configurée', async () => {
+    const w = await mountLayout()
+    expect(w.find('[data-test="legal-links"]').exists()).toBe(false)
+  })
+
+  it('pied : liens juridiques construits depuis l’URL de base configurée', async () => {
+    const legal = useRuntimeConfig().public.legal as { baseUrl: string }
+    legal.baseUrl = 'https://pages.example.test'
+    try {
+      const w = await mountLayout()
+      const links = w.get('[data-test="auth-footer"]').findAll('[data-test="legal-links"] a')
+      expect(links.map((a) => [a.text(), a.attributes('href')])).toEqual([
+        ['Mentions légales', 'https://pages.example.test/juridique/mentions-legales.html'],
+        ['Confidentialité', 'https://pages.example.test/juridique/confidentialite.html'],
+        ['CGU', 'https://pages.example.test/juridique/cgu.html'],
+        ['CGV', 'https://pages.example.test/juridique/cgv.html'],
+      ])
+      expect(links.every((a) => a.attributes('target') === '_blank' && a.attributes('rel') === 'noopener')).toBe(true)
+      // Relecture design (#153) : une seule ligne, séparateurs « · » masqués aux lecteurs d’écran.
+      const separators = w.get('[data-test="legal-links"]').findAll('[aria-hidden="true"]')
+      expect(separators.map((s) => s.text())).toEqual(['·', '·', '·'])
+    } finally {
+      legal.baseUrl = ''
+    }
   })
 
   it('passage du bureau au téléphone : la scène est démontée', async () => {

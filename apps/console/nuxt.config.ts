@@ -46,6 +46,9 @@ export default defineNuxtConfig({
       // Feedback Hub, facultatif (app/utils/feedback.ts, docs/exploitation/feedback.md) : vide = désactivé.
       // NUXT_PUBLIC_FEEDBACK_ENDPOINT, _PROJECT_KEY, _SCRIPT_URL et _ACTIVATION (`query` par défaut).
       feedback: { endpoint: '', projectKey: '', scriptUrl: '', activation: '' },
+      // Pages juridiques du service hébergé (app/utils/legal.ts, docs/exploitation/pages-juridiques.md) :
+      // URL de base de la page publique qui les sert (NUXT_PUBLIC_LEGAL_BASE_URL). Vide = aucun lien.
+      legal: { baseUrl: '' },
     },
   },
   colorMode: {
