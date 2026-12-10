@@ -116,9 +116,13 @@ fn random_id(prefix: &str) -> String {
     format!("{prefix}{}", uuid::Uuid::new_v4().simple())
 }
 
-async fn free_port() -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("port");
-    listener.local_addr().expect("adresse").port()
+/// Écouteur sur un port de la boucle locale attribué par le système, gardé ouvert jusqu'au serveur
+/// (`rmm_server::run_with_listeners`) : un port seulement lu puis rendu pouvait être pris par un
+/// autre test, ou rendu deux fois, avant que le serveur ne l'ouvre (`AddrInUse`).
+fn loopback_listener() -> (std::net::TcpListener, u16) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("écouteur");
+    let port = listener.local_addr().expect("adresse").port();
+    (listener, port)
 }
 
 struct Server {
@@ -184,8 +188,14 @@ impl Server {
             }
         });
 
-        let (agent_port, operator_port, metrics_port) =
-            (free_port().await, free_port().await, free_port().await);
+        let (agent_listener, agent_port) = loopback_listener();
+        let (operator_listener, operator_port) = loopback_listener();
+        let (metrics_listener, metrics_port) = loopback_listener();
+        let listeners = rmm_server::Listeners {
+            agent: Some(agent_listener),
+            operator: Some(operator_listener),
+            metrics: Some(metrics_listener),
+        };
         let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
         let config = app_config(&[
             ("DATABASE_URL", url),
@@ -209,7 +219,7 @@ impl Server {
                 .build()
                 .expect("moteur du serveur");
             runtime
-                .block_on(rmm_server::run(config, token))
+                .block_on(rmm_server::run_with_listeners(config, listeners, token))
                 .expect("serveur");
         });
         let operator: SocketAddr = format!("127.0.0.1:{operator_port}")

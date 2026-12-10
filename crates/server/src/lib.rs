@@ -117,8 +117,31 @@ pub fn operator_router(probes: &Probes, api: Option<ApiState>, mcp: Option<Route
         .layer(axum::middleware::from_fn(telemetry::track_requests))
 }
 
+/// Écouteurs déjà ouverts, à la place des adresses de la configuration ([`run_with_listeners`]).
+/// Un écouteur absent est ouvert par l'instance sur l'adresse de la configuration, comme avec
+/// [`run`]. Celui des métriques n'est servi que si la configuration les active
+/// (`RMM_METRICS_LISTEN`) ; sinon il est fermé.
+#[derive(Debug, Default)]
+pub struct Listeners {
+    pub agent: Option<std::net::TcpListener>,
+    pub operator: Option<std::net::TcpListener>,
+    pub metrics: Option<std::net::TcpListener>,
+}
+
 /// Fait tourner l'instance jusqu'à l'annulation de `shutdown`.
 pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), RunError> {
+    run_with_listeners(config, Listeners::default(), shutdown).await
+}
+
+/// Comme [`run`], sur des écouteurs déjà ouverts. Les tests ouvrent les leurs sur un port attribué
+/// par le système et les gardent ouverts jusqu'à l'instance : un port seulement lu puis rendu
+/// pouvait être pris par un autre test (ou rendu deux fois) avant que l'instance ne l'ouvre
+/// (`AddrInUse`).
+pub async fn run_with_listeners(
+    config: AppConfig,
+    listeners: Listeners,
+    shutdown: CancellationToken,
+) -> Result<(), RunError> {
     telemetry::mark_started();
     config.core.log_summary();
     let db = Database::connect(&config.core.database).await?;
@@ -239,25 +262,12 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
         }
     };
 
-    let agent_listener = bind_listener(config.agent_listen).map_err(|source| RunError::Listen {
-        what: "agents",
-        addr: config.agent_listen,
-        source,
-    })?;
-    let operator_listener =
-        bind_listener(config.operator_listen).map_err(|source| RunError::Listen {
-            what: "opérateur",
-            addr: config.operator_listen,
-            source,
-        })?;
+    let agent_listener = listen("agents", config.agent_listen, listeners.agent)?;
+    let operator_listener = listen("opérateur", config.operator_listen, listeners.operator)?;
     tracing::info!(addr = %config.operator_listen, "écouteur opérateur ouvert");
     let metrics_listener = match config.metrics_listen {
         Some(addr) => {
-            let listener = bind_listener(addr).map_err(|source| RunError::Listen {
-                what: "métriques",
-                addr,
-                source,
-            })?;
+            let listener = listen("métriques", addr, listeners.metrics)?;
             tracing::info!(%addr, "écouteur des métriques ouvert");
             Some(listener)
         }
@@ -329,4 +339,19 @@ pub async fn run(config: AppConfig, shutdown: CancellationToken) -> Result<(), R
     }
     tracing::info!("serveur arrêté");
     Ok(())
+}
+
+/// Écouteur `what` : celui ouvert d'avance s'il y en a un, sinon un nouvel écouteur sur `addr`.
+fn listen(
+    what: &'static str,
+    addr: std::net::SocketAddr,
+    opened: Option<std::net::TcpListener>,
+) -> Result<tokio::net::TcpListener, RunError> {
+    let listener = match opened {
+        Some(listener) => listener
+            .set_nonblocking(true)
+            .and_then(|()| tokio::net::TcpListener::from_std(listener)),
+        None => bind_listener(addr),
+    };
+    listener.map_err(|source| RunError::Listen { what, addr, source })
 }

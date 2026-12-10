@@ -179,6 +179,15 @@ async fn un_agent_desactive_est_refuse_et_le_refus_est_audite() {
         .await
         .expect("enrôlement");
     drop(ws);
+    // La passerelle ne retire la première session du registre qu'après avoir lu la fin du flux et
+    // vidé ses écritures en base : sur un runner chargé, c'était parfois après le refus qui suit,
+    // et l'assertion finale voyait cette session-là et non la connexion refusée. On attend ce
+    // retrait avant de désactiver la machine.
+    let (hub, id) = (&gateway.hub, agent.agent_id());
+    eventually("première session fermée", move || async move {
+        !hub.is_online(&id)
+    })
+    .await;
     let machine = machine_of(&db, agent.agent_id()).await;
     db.set_machine_disabled(&scope, machine.id, true)
         .await
@@ -188,7 +197,10 @@ async fn un_agent_desactive_est_refuse_et_le_refus_est_audite() {
         .connect(&gateway.url(), gateway.fingerprint, None)
         .await;
     assert_eq!(refused(result), RejectReason::AgentDisabled);
-    assert!(!gateway.hub.is_online(&agent.agent_id()));
+    assert!(
+        !gateway.hub.is_online(&agent.agent_id()),
+        "la connexion refusée n'est pas inscrite au registre"
+    );
     let entries = audit(&db, &scope).await;
     let denied = entries
         .iter()
