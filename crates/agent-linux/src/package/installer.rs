@@ -516,11 +516,27 @@ mod tests {
             started.elapsed()
         );
         let pid = std::fs::read_to_string(&pid_file).expect("pid de l'enfant");
-        let alive = Path::new(&format!("/proc/{}", pid.trim())).exists()
-            && !std::fs::read_to_string(format!("/proc/{}/stat", pid.trim()))
-                .unwrap_or_default()
-                .contains(") Z ");
-        assert!(!alive, "le petit-enfant {pid} doit être terminé");
+        let pid = pid.trim();
+        // `run_installer` a envoyé SIGKILL au groupe, mais la mort du petit-enfant est asynchrone : ses
+        // tubes se ferment (fin de lecture, retour de `run_installer`) avant qu'il passe à l'état
+        // zombie. On attend donc sa fin ; l'échéance ne sert qu'à conclure s'il a survécu au SIGKILL.
+        let until = Instant::now() + Duration::from_secs(10);
+        while !ended(pid) && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(ended(pid), "le petit-enfant {pid} doit être terminé");
+    }
+
+    /// Le processus `pid` est fini : disparu, zombie (`Z`) ou en cours de libération (`X`).
+    fn ended(pid: &str) -> bool {
+        match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+            // L'état suit la parenthèse fermante du nom de la commande.
+            Ok(stat) => stat
+                .rsplit_once(')')
+                .and_then(|(_, rest)| rest.trim_start().chars().next())
+                .is_some_and(|state| matches!(state, 'Z' | 'X' | 'x')),
+            Err(_) => true,
+        }
     }
 
     #[test]

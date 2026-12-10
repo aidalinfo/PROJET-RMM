@@ -324,6 +324,11 @@ pub(crate) mod tests {
     pub(crate) enum Reply {
         /// Honore la plage et envoie au plus `limit` octets, puis coupe (erreur de lecture).
         Range { limit: Option<usize> },
+        /// Honore la plage, envoie `limit` octets, puis ne répond plus pendant `stall` à compter de la
+        /// demande avant de couper : connexion bloquée. Avec `stall` égal au délai de l'ordre, ce délai
+        /// est forcément échu à la coupure (il a commencé avant la demande), quelle que soit la
+        /// vitesse de la machine.
+        Stall { limit: usize, stall: Duration },
         /// Ignore la plage : tout le contenu depuis le début.
         Full,
         /// Refuse la demande.
@@ -361,6 +366,21 @@ pub(crate) mod tests {
         }
     }
 
+    /// Corps qui rend ses octets, puis bloque jusqu'à `until` avant de couper.
+    struct Stalled {
+        body: Cut,
+        until: Instant,
+    }
+
+    impl Read for Stalled {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            if self.body.0.position() >= self.body.0.get_ref().len() as u64 {
+                std::thread::sleep(self.until.saturating_duration_since(Instant::now()));
+            }
+            self.body.read(buffer)
+        }
+    }
+
     impl Transport for FakeTransport {
         fn open(&mut self, _url: &str, offset: u64) -> Result<Opened, String> {
             self.offsets.push(offset);
@@ -379,6 +399,16 @@ pub(crate) mod tests {
                     Ok(Opened {
                         start: offset,
                         body: Box::new(Cut(Cursor::new(self.content[offset_usize..end].to_vec()))),
+                    })
+                }
+                Reply::Stall { limit, stall } => {
+                    let end = (offset_usize + limit).min(self.content.len());
+                    Ok(Opened {
+                        start: offset,
+                        body: Box::new(Stalled {
+                            body: Cut(Cursor::new(self.content[offset_usize..end].to_vec())),
+                            until: Instant::now() + stall,
+                        }),
                     })
                 }
                 Reply::Full => Ok(Opened {

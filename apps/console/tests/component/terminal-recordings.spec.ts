@@ -223,7 +223,12 @@ describe('Relecture d’une session terminal', () => {
     expect(term.written).toEqual([])
     await w.get('[data-test="replay-speed-8"]').trigger('click')
     await w.get('[data-test="replay-play"]').trigger('click')
-    await waitFor(() => term.written.length === 2)
+    expect(w.find('[data-test="replay-exited"]').exists()).toBe(false)
+    // Fin de la relecture (dernier événement, la sortie du processus, appliqué) : la seconde écriture
+    // (60 ms) précède le redimensionnement (70 ms) d'à peine plus d'une milliseconde à 8×, attendre
+    // seulement les écritures laissait parfois le redimensionnement à venir.
+    await waitFor(() => w.find('[data-test="replay-exited"]').exists())
+    expect(term.written).toEqual(['PS C:\\> ', 'corp\\claire\r\n'])
     expect(term.sizes.at(-1)).toBe('132x50')
   })
 

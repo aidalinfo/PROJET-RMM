@@ -50,6 +50,12 @@ async fn unguarded_database() -> Database {
     Database::from_pool(pool)
 }
 
+/// La purge de rétention est globale (toutes organisations et journal de l'instance) : les tests qui
+/// insèrent une entrée ancienne puis purgent la prennent, sinon la purge d'un test voisin, lancé en
+/// parallèle, supprime l'entrée de l'autre avant sa propre purge (qui n'a alors plus rien à compter).
+static PURGE: std::sync::LazyLock<tokio::sync::Mutex<()>> =
+    std::sync::LazyLock::new(|| tokio::sync::Mutex::new(()));
+
 fn owner() -> OrgScope {
     OrgScope::from_verified_claims(
         OrgId::new(format!("org_{}", Uuid::new_v4().simple())).expect("org"),
@@ -90,6 +96,7 @@ async fn la_purge_respecte_la_retention() {
     db.record_audit(&scope, AuditEvent::new("test.recent"))
         .await
         .expect("audit");
+    let _purge = PURGE.lock().await;
     sqlx::query(
         "INSERT INTO rmm.audit_log (organization_id, occurred_at, actor_kind, actor_id, action, outcome) \
          VALUES ($1, now() - interval '400 days', 'system', 'system:test', 'test.ancien', 'success')",
@@ -188,6 +195,7 @@ async fn une_action_de_compte_va_au_journal_de_l_instance_et_dans_aucune_organis
     );
 
     // Rétention.
+    let _purge = PURGE.lock().await;
     sqlx::query(
         "INSERT INTO rmm.instance_audit_log (occurred_at, actor_kind, actor_id, action, outcome) \
          VALUES (now() - interval '400 days', 'user', $1, 'test.ancien', 'success')",

@@ -214,25 +214,51 @@ fn un_exe_en_echec_rend_son_code_et_sa_sortie() {
 
 #[test]
 fn un_telechargement_interrompu_garde_son_fichier_partiel_pour_la_reprise() {
-    let system = FakeSystem::new(Box::new(|_, _, _| panic!("rien ne doit être lancé")));
+    let system = FakeSystem::new(Box::new(|_, _, _| ProcessEnd::Exited(0)));
     let mut order = order(PackageSource::Msi {
         artifact: artifact(CONTENT),
     });
-    // Le délai de l'ordre interrompt l'attente qui suit le premier refus.
+    // Le serveur envoie 5 octets puis ne répond plus : le délai de l'ordre échoit pendant le
+    // téléchargement. Le blocage dure ce délai à compter de la demande, donc l'échéance est passée
+    // à la coupure, quelle que soit la vitesse de la machine (un délai d'une seconde couvrant aussi
+    // l'écriture et le `sync_all` du partiel dépassait parfois sur un runner chargé).
     order.timeout_secs = 1;
-    let replies = vec![Reply::Range { limit: Some(5) }, Reply::Refuse];
+    let stall = Duration::from_secs(u64::from(order.timeout_secs));
+    let replies = vec![Reply::Stall { limit: 5, stall }];
     let mut transport = FakeTransport::new(CONTENT, replies);
     let (result, stages) = run_order(&order, &system, &mut transport);
     let result = result.expect("ordre recevable");
     assert_eq!(result.status, InstallStatus::TimedOut);
     assert_eq!(stages, vec![PackageStage::Downloading]);
-    assert_eq!(transport.offsets, vec![0, 5]);
+    assert_eq!(transport.offsets, vec![0]);
     let partial = system.dir(&order).join("package.msi");
     assert_eq!(
         std::fs::read(partial).expect("partiel gardé"),
         &CONTENT[..5]
     );
     assert!(system.runs().is_empty());
+
+    // Le même ordre, relancé, reprend à l'octet 5 au lieu de tout retélécharger.
+    order.timeout_secs = 600;
+    let mut transport = FakeTransport::new(CONTENT, vec![]);
+    let (result, stages) = run_order(&order, &system, &mut transport);
+    let result = result.expect("ordre recevable");
+    assert_eq!(transport.offsets, vec![5]);
+    assert_eq!(
+        stages,
+        vec![
+            PackageStage::Downloading,
+            PackageStage::Verifying,
+            PackageStage::Installing
+        ]
+    );
+    assert_eq!(
+        result.status,
+        InstallStatus::Succeeded {
+            reboot_required: false
+        }
+    );
+    assert_eq!(system.runs().len(), 1);
 }
 
 #[test]

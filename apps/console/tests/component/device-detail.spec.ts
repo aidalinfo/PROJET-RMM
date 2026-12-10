@@ -4,6 +4,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
+import { useRouter } from '#imports'
 import { DEVICE_CONTEXT } from '~/composables/useDeviceContext'
 import DevicePage from '~/pages/devices/[id].vue'
 import DesktopTab from '~/pages/devices/[id]/desktop.vue'
@@ -420,9 +421,22 @@ describe('Détail d’un appareil', () => {
     input.dispatchEvent(new Event('input'))
     await waitFor(() => [...dialog.querySelectorAll<HTMLButtonElement>('button')].some((b) => b.textContent?.trim() === 'Supprimer l’appareil' && !b.disabled))
     const confirm = [...dialog.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Supprimer l’appareil')
+    // Retour au parc : `navigateTo('/devices')` charge d'abord la page du parc (import différé de la
+    // route, avec ses composants). Attendre la fin de la navigation garde ce chargement dans le test :
+    // laissé en vol, il pouvait se terminer après le démontage de l'environnement du fichier
+    // (EnvironmentTeardownError, « Cannot load … after the environment was torn down »).
+    const router = useRouter()
+    const navigated = new Promise<string>((resolve) => {
+      const stop = router.afterEach((to, _from, failure) => {
+        if (failure) return
+        stop()
+        resolve(to.path)
+      })
+    })
     confirm?.click()
     await waitFor(() => fake.callsTo('DELETE', '/machines/{id}').length === 1)
     expect(fake.callsTo('DELETE', '/machines/{id}')[0]?.options.params?.path).toEqual({ id: M.id })
+    expect(await navigated).toBe('/devices')
   })
 
   it('appareil introuvable (ou d’une autre organisation)', async () => {
