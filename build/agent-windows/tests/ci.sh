@@ -1,6 +1,7 @@
 #!/bin/sh
 # Tests des scripts de construction de l'agent Windows (job agent-build-scripts de checks.yml) :
-# version de recette (recette-version.sh), contrôle des binaires extraits (check-dist.sh), liste blanche
+# version de recette (recette-version.sh), contrôle des binaires extraits (check-dist.sh), ressource
+# VERSIONINFO (check-versioninfo.sh, issue #154), liste blanche
 # des DLL importées (check-imports.sh, issue #44), étape de
 # signature des finalize.sh Windows, Linux et macOS (issue #39) et signature Azure de l'agent Windows
 # (sign.sh, verify.sh, ADR 0032 : jsign et osslsigncode simulés), sur des
@@ -49,12 +50,26 @@ check "Cargo.lock sans paquet du workspace refusé" \
 check "la version de recette passe le contrôle de l agent (caractères, 64 au plus)" \
   'printf "%s" "$version" | grep -Eq "^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$"'
 
-# --- check-dist.sh ------------------------------------------------------------------------------
-fake_dist() { # <dossier> <version> <marqueur : 0|1>
+# --- check-dist.sh et check-versioninfo.sh (issue #154) ----------------------------------------
+# Chaîne en UTF-16LE (octet nul après chaque caractère ASCII), comme dans la ressource VERSIONINFO.
+utf16() { printf "$(printf '%s' "$1" | sed 's/./&\\000/g')"; }
+# VERSIONINFO simulée : clés et valeurs séparées par le terminateur et le bourrage (octets nuls).
+fake_versioninfo() { # <version> [éditeur]
+  utf16 VS_VERSION_INFO; printf '\000\000\275\004\357\376'; utf16 StringFileInfo; printf '\000\000'
+  for pair in "CompanyName=${2:-PULSE MyIT}" "FileDescription=Pulse RMM Agent" "FileVersion=$1" \
+    "OriginalFilename=rmm-agent.exe" "ProductName=Pulse RMM" "ProductVersion=$1"; do
+    printf '\000\000\064\000'; utf16 "${pair%%=*}"; printf '\000\000'; utf16 "${pair#*=}"; printf '\000\000'
+  done
+}
+fake_dist() { # <dossier> <version> <marqueur : 0|1> [VERSIONINFO : 1|0, défaut 1]
   for target in x86_64-pc-windows-msvc aarch64-pc-windows-msvc; do
     mkdir -p "$1/$target"
-    if [ "$3" = 1 ]; then printf 'MZ...RMM_RECETTE_SCM...' > "$1/$target/rmm-agent.exe"
-    else printf 'MZ...agent livré...' > "$1/$target/rmm-agent.exe"; fi
+    {
+      if [ "$3" = 1 ]; then printf 'MZ...RMM_RECETTE_SCM...'; else printf 'MZ...agent livré...'; fi
+      if [ "${4:-1}" = 1 ]; then fake_versioninfo "$2"; fi
+      # Certificat Authenticode : contient PULSE MyIT, ne vaut jamais une VERSIONINFO.
+      printf 'CN=PULSE MyIT'
+    } > "$1/$target/rmm-agent.exe"
   done
   cat > "$1/manifest.json" <<JSON
 {
@@ -81,6 +96,25 @@ check "binaire de recette sans le code de recette refusé" \
   '! sh "$scripts/check-dist.sh" recette "$work/recette-vide" "$expected" 2> /dev/null'
 check "binaire de recette à la version livrée refusé" \
   '! sh "$scripts/check-dist.sh" recette "$work/livre-pollue" "$current" 2> /dev/null'
+fake_dist "$work/livre-sans-vi" "$current" 0 0
+check "construction livrée sans VERSIONINFO refusée (le CN du certificat ne suffit pas)" \
+  '! sh "$scripts/check-dist.sh" livre "$work/livre-sans-vi" "$root/Cargo.toml" 2> /dev/null'
+fake_dist "$work/livre-vi-ancienne" "$current" 0
+fake_versioninfo 0.0.1 > "$work/livre-vi-ancienne/x86_64-pc-windows-msvc/rmm-agent.exe"
+check "construction livrée dont la VERSIONINFO porte une autre version refusée" \
+  '! sh "$scripts/check-dist.sh" livre "$work/livre-vi-ancienne" "$root/Cargo.toml" 2> /dev/null'
+check "check-versioninfo : ressource à la version attendue acceptée" \
+  'sh "$scripts/check-versioninfo.sh" "$work/livre/x86_64-pc-windows-msvc/rmm-agent.exe" "$current" > /dev/null'
+fake_versioninfo "$current" "Autre Editeur" > "$work/vi-editeur.exe"
+check "check-versioninfo : autre éditeur refusé" \
+  '! sh "$scripts/check-versioninfo.sh" "$work/vi-editeur.exe" "$current" 2> /dev/null'
+printf 'MZ...FileVersion%s...CompanyNamePULSE MyIT' "$current" > "$work/vi-ascii.exe"
+check "check-versioninfo : chaînes ASCII éparses sans ressource refusées" \
+  '! sh "$scripts/check-versioninfo.sh" "$work/vi-ascii.exe" "$current" 2> /dev/null'
+vi_line=$(grep -nF 'check-versioninfo.sh "${exe}" "${version}"' "$scripts/Dockerfile" | head -n 1 | cut -d: -f1)
+finalize_line=$(grep -nF 'finalize.sh /out' "$scripts/Dockerfile" | head -n 1 | cut -d: -f1)
+check "le Dockerfile contrôle la VERSIONINFO avant la signature (finalize.sh)" \
+  '[ -n "$vi_line" ] && [ -n "$finalize_line" ] && [ "$vi_line" -lt "$finalize_line" ]'
 rm "$work/recette/aarch64-pc-windows-msvc/rmm-agent.exe"
 check "cible manquante refusée" '! sh "$scripts/check-dist.sh" recette "$work/recette" "$expected" > /dev/null 2>&1'
 

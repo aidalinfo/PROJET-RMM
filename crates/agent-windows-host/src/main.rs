@@ -30,6 +30,9 @@ mod recovery;
 mod tray;
 #[cfg(windows)]
 mod update;
+// Ressource VERSIONINFO : compilée et liée par `build.rs` ; ici pour ses tests seulement (sous Linux).
+#[cfg(test)]
+mod versioninfo;
 
 #[cfg(windows)]
 fn main() -> std::process::ExitCode {

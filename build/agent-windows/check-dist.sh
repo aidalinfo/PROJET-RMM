@@ -6,6 +6,8 @@
 #              (suffixe -recette.), TOUS les binaires contiennent le code de recette.
 #   signe    : construction livrée au tag `v*` quand la signature est active (signature-azure.conf,
 #              ADR 0032) : manifeste `signing: "azure"`, `signed: true` pour lui et pour chaque binaire.
+# Dans les deux modes, chaque binaire porte sa ressource VERSIONINFO à la version attendue
+# (check-versioninfo.sh, issue #154).
 # Le code de recette se reconnaît au nom de sa variable, RMM_RECETTE_SCM, qui n'existe que dans
 # crates/agent-windows-host/src/recette.rs (feature « recette »).
 #
@@ -62,5 +64,6 @@ for target in x86_64-pc-windows-msvc aarch64-pc-windows-msvc; do
     livre) [ "$recette" = 0 ] || fail "$exe contient le code de recette" ;;
     recette) [ "$recette" = 1 ] || fail "$exe ne contient pas le code de recette" ;;
   esac
+  sh "$(dirname "$0")/check-versioninfo.sh" "$exe" "$version" || fail "$exe sans VERSIONINFO conforme"
   echo "$target : version $version, code de recette : $recette"
 done
