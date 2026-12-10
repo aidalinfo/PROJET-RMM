@@ -7,7 +7,9 @@
 #   docker build -f build/agent-windows/Dockerfile --build-arg GIT_COMMIT=$(git rev-parse HEAD) \
 #                --output type=local,dest=dist .
 #
-# Aucun secret n'est nécessaire. L'étape finale ne contient que les binaires et manifest.json.
+# Aucun secret n'est nécessaire (sans eux : binaires non signés). Signature Azure Artifact Signing :
+# secrets BuildKit azure_* (ADR 0032, agent-windows.yml). L'étape finale ne contient que les binaires et
+# manifest.json.
 
 # Rust de rust-toolchain.toml, image épinglée par empreinte (Debian trixie : clang/LLVM 19).
 FROM rust:1.99.1-slim-trixie@sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58dd858b09c39a47dd02d7 AS builder
@@ -90,27 +92,87 @@ RUN set -eu; \
       cp "${exe}" "/out/${target}/rmm-agent.exe"; \
     done
 
-# Signature (lot 8, reportée) : point d'accroche, DÉSACTIVÉ par défaut. Jamais par un argument de
-# construction (il resterait dans l'historique de l'image, issue #39) : le secret BuildKit `signing`,
-# monté le temps de cette seule étape, est un fragment shell qui définit SIGN_COMMAND et VERIFY_COMMAND
-# (et ce dont elles ont besoin). SIGN_COMMAND reçoit le chemin de chaque binaire en dernier argument et
-# doit REMPLACER toute signature existante (jsign --replace, ou osslsigncode remove-signature d'abord) ;
-# VERIFY_COMMAND, obligatoire avec elle, vérifie la signature posée. SIGNING_ID (public : empreinte du
-# certificat) est exigé avec le secret : il entre dans la clé de cache, car BuildKit ignore le contenu
-# des secrets et une construction signée ne doit jamais reprendre une étape construite sans eux.
-# Le manifeste est calculé APRÈS. Doc : docs/exploitation/binaires-agent.md § 3.
+# Outils de signature (ADR 0032), APRÈS la compilation : changer de version ne recompile pas l'agent.
+#   - jsign (Java) signe en Authenticode depuis Linux, y compris par Azure Artifact Signing
+#     (`--storetype TRUSTEDSIGNING`) ; JRE de Debian (dépôt signé, HTTPS) ;
+#   - osslsigncode vérifie la signature (chaîne, horodatage, signataire) : binaire officiel du projet,
+#     la 2.9 de Debian refuse les horodatages de timestamp.acs.microsoft.com.
+# Versions FIGÉES, archives vérifiées par SHA-256 (#40). Mise à jour : binaires-agent.md § 3.
+ARG JSIGN_VERSION=7.6
+ARG JSIGN_SHA256=6cf58aa080e7ff82656f320cff8d4a3bff30408df8766806dcba3740dd839fa5
+ARG OSSLSIGNCODE_VERSION=2.16
+ARG OSSLSIGNCODE_SHA256=109c711ac07fc2ce1e3756d6247d92bbf23e55c4aa809a4b34cca3c4f2913fc6
+RUN set -eu; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ca-certificates curl openjdk-21-jre-headless openssl; \
+    rm -rf /var/lib/apt/lists/*; \
+    mkdir -p /opt/jsign; \
+    curl -fsSL -o /opt/jsign/jsign.jar \
+      "https://github.com/ebourg/jsign/releases/download/${JSIGN_VERSION}/jsign-${JSIGN_VERSION}.jar"; \
+    echo "${JSIGN_SHA256}  /opt/jsign/jsign.jar" | sha256sum -c -; \
+    name="osslsigncode-${OSSLSIGNCODE_VERSION}-linux-amd64"; \
+    curl -fsSL -o /tmp/osslsigncode.tar.gz \
+      "https://github.com/mtrojnar/osslsigncode/releases/download/${OSSLSIGNCODE_VERSION}/${name}.tar.gz"; \
+    echo "${OSSLSIGNCODE_SHA256}  /tmp/osslsigncode.tar.gz" | sha256sum -c -; \
+    tar -xzf /tmp/osslsigncode.tar.gz -C /tmp; \
+    install -m 0755 "/tmp/${name}/osslsigncode" /usr/local/bin/osslsigncode; \
+    rm -rf /tmp/osslsigncode.tar.gz "/tmp/${name}"; \
+    java -jar /opt/jsign/jsign.jar --version; \
+    osslsigncode --version | head -n 2
+ENV JSIGN_JAR=/opt/jsign/jsign.jar
+
+# Scripts et données PUBLIQUES de la signature : profil, signataire attendu, racine Microsoft (son SHA-256
+# est contrôlé contre signature-azure.conf).
+COPY build/agent-windows/sign.sh build/agent-windows/verify.sh build/agent-windows/essai-signature.sh \
+     build/agent-windows/signature-azure.conf build/agent-windows/microsoft-identity-verification-root-2020.pem \
+     /usr/local/lib/rmm-sign/
+RUN set -eu; \
+    . /usr/local/lib/rmm-sign/signature-azure.conf; \
+    actual=$(openssl x509 -in /usr/local/lib/rmm-sign/microsoft-identity-verification-root-2020.pem -outform DER \
+      | sha256sum | cut -d' ' -f1 | tr 'abcdef' 'ABCDEF'); \
+    [ "$actual" = "$SIGNING_ROOT_SHA256" ] || { echo "racine Microsoft inattendue : $actual" >&2; exit 1; }
+
+# Essai de la chaîne de signature à CHAQUE construction, secrets ou non : autorité jetable, vrai serveur
+# d'horodatage, verify.sh qui accepte la bonne signature et refuse un autre signataire, un binaire non
+# signé, une signature sans horodatage (essai-signature.sh). Sur une COPIE : /out n'est pas touché.
+RUN sh /usr/local/lib/rmm-sign/essai-signature.sh /out/x86_64-pc-windows-msvc/rmm-agent.exe
+
+# Signature, puis manifeste (calculé APRÈS). Jamais par un argument de construction (il resterait dans
+# l'historique de l'image, issue #39) : des secrets BuildKit, montés le temps de cette seule étape.
+#   1. secret `signing` (fragment shell qui définit SIGN_COMMAND et VERIFY_COMMAND) : outil
+#      quelconque, prioritaire ; manifeste `signing: "custom"`. SIGN_COMMAND doit REMPLACER toute
+#      signature existante (jsign --replace) ; VERIFY_COMMAND, obligatoire avec elle, la vérifie ;
+#   2. secrets `azure_tenant_id`, `azure_client_id`, `azure_client_secret` (les trois, non vides) :
+#      Azure Artifact Signing, sign.sh puis verify.sh (ADR 0032) ; manifeste `signing: "azure"` ;
+#   3. aucun : binaires NON signés, construction verte ; manifeste `signing: "none"`.
+# SIGNING_ID (public) est exigé avec un secret : il entre dans la clé de cache, car BuildKit ignore le
+# contenu des secrets et une construction signée ne doit jamais reprendre une étape construite sans eux.
+# Doc : docs/exploitation/binaires-agent.md § 3.
 ARG SIGNING_ID=""
 ARG GIT_COMMIT=unknown
 COPY build/agent-windows/finalize.sh /usr/local/bin/finalize.sh
 RUN --mount=type=secret,id=signing \
+    --mount=type=secret,id=azure_tenant_id \
+    --mount=type=secret,id=azure_client_id \
+    --mount=type=secret,id=azure_client_secret \
     set -eu; \
-    SIGN_COMMAND=""; VERIFY_COMMAND=""; \
+    SIGN_COMMAND=""; VERIFY_COMMAND=""; signing=none; \
+    azure=0; for name in azure_tenant_id azure_client_id azure_client_secret; do \
+      if [ -s "/run/secrets/${name}" ]; then azure=$((azure + 1)); fi; \
+    done; \
     if [ -s /run/secrets/signing ]; then \
       [ -n "${SIGNING_ID}" ] || { echo "secret signing sans SIGNING_ID : refusé (cache de BuildKit)" >&2; exit 1; }; \
       . /run/secrets/signing; \
-      echo "signature activée (SIGNING_ID ${SIGNING_ID})"; \
+      signing=custom; \
+    elif [ "$azure" = 3 ]; then \
+      [ -n "${SIGNING_ID}" ] || { echo "secrets Azure sans SIGNING_ID : refusé (cache de BuildKit)" >&2; exit 1; }; \
+      SIGN_COMMAND="sh /usr/local/lib/rmm-sign/sign.sh"; VERIFY_COMMAND="sh /usr/local/lib/rmm-sign/verify.sh"; \
+      signing=azure; \
+    elif [ "$azure" != 0 ]; then \
+      echo "secrets Azure incomplets ($azure sur 3) : refusé" >&2; exit 1; \
     fi; \
-    SIGN_COMMAND="${SIGN_COMMAND}" VERIFY_COMMAND="${VERIFY_COMMAND}" GIT_COMMIT="${GIT_COMMIT}" \
+    echo "signature : ${signing} (SIGNING_ID ${SIGNING_ID:-aucun})"; \
+    SIGN_COMMAND="${SIGN_COMMAND}" VERIFY_COMMAND="${VERIFY_COMMAND}" SIGNING="${signing}" GIT_COMMIT="${GIT_COMMIT}" \
     sh /usr/local/bin/finalize.sh /out /src/Cargo.toml
 
 # Étape finale : les binaires et le manifeste, rien d'autre.

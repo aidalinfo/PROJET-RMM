@@ -10,6 +10,12 @@
 #   seve ci dispatch agent-windows.yml [--ref <branche>]
 #   seve ci download <run> -n agent-windows -D dist
 #
+# Signature Authenticode par Azure Artifact Signing (ADR 0032) quand le run reçoit les trois secrets de
+# livraison RMM_WINDOWS_SIGNING_* (tag, demande, nuit, push sur `main` : secrets réservés à aucun
+# environnement, ci.md § 5) ; sans eux, binaires NON signés et construction verte (manifeste
+# `signing: "none"`), SAUF au tag : la signature étant active (build/agent-windows/signature-azure.conf),
+# un tag dont les binaires ne sont pas signés échoue avant la release Sève.
+#
 # Doc : docs/exploitation/binaires-agent.md. Binaire de RECETTE (feature `recette`, version
 # supérieure) : agent-windows-recette.yml, à la demande seulement.
 name: agent-windows
@@ -37,21 +43,66 @@ jobs:
     runs-on: [linux, docker, amd64]
     timeout-minutes: 60
     steps:
-      - id: build
-        name: Construction (cargo-xwin, x86_64 et aarch64)
+      # Secrets de signature remis à ce run ? Aucune valeur n'est affichée. `seve/docker-build` refuse un
+      # secret vide : deux constructions exclusives.
+      - id: signing
+        name: Secrets de signature Windows présents ?
+        env:
+          TENANT: ${{ secrets.RMM_WINDOWS_SIGNING_TENANT_ID }}
+          CLIENT: ${{ secrets.RMM_WINDOWS_SIGNING_CLIENT_ID }}
+          SECRET: ${{ secrets.RMM_WINDOWS_SIGNING_CLIENT_SECRET }}
+        run: |
+          # Identifiant PUBLIC de la configuration de signature (empreinte de signature-azure.conf) : il
+          # entre dans la clé de cache de l'étape signée (BuildKit ignore le contenu des secrets). Seve
+          # interdit tout secret dans `build-args`.
+          echo "signing_id=azure-$(sha256sum build/agent-windows/signature-azure.conf | cut -c1-16)" >> "$SEVE_OUTPUT"
+          if [ -n "$TENANT" ] && [ -n "$CLIENT" ] && [ -n "$SECRET" ]; then
+            echo "available=true" >> "$SEVE_OUTPUT"
+            echo "signature par Azure Artifact Signing : secrets présents"
+          else
+            echo "available=false" >> "$SEVE_OUTPUT"
+            echo "secrets de signature absents : binaires NON signés (ADR 0032)"
+          fi
+      - id: signed
+        name: Construction signée (cargo-xwin, x86_64 et aarch64 ; Azure Artifact Signing)
+        if: ${{ steps.signing.outputs.available == 'true' }}
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-windows/Dockerfile
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+            SIGNING_ID=${{ steps.signing.outputs.signing_id }}
+          # Montages BuildKit : absents de l'image et de son historique.
+          secrets: |
+            azure_tenant_id=${{ secrets.RMM_WINDOWS_SIGNING_TENANT_ID }}
+            azure_client_id=${{ secrets.RMM_WINDOWS_SIGNING_CLIENT_ID }}
+            azure_client_secret=${{ secrets.RMM_WINDOWS_SIGNING_CLIENT_SECRET }}
+      - id: unsigned
+        name: Construction (cargo-xwin, x86_64 et aarch64 ; non signée)
+        if: ${{ steps.signing.outputs.available != 'true' }}
         uses: seve/docker-build@v1
         with:
           dockerfile: build/agent-windows/Dockerfile
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
       - name: Extraction des binaires de l'image
-        run: node build/agent-windows/extract-oci.mjs "${{ steps.build.outputs.image }}" dist
+        run: node build/agent-windows/extract-oci.mjs "${{ steps.signed.outputs.image }}${{ steps.unsigned.outputs.image }}" dist
       # Garde : la construction livrée n'a ni la feature `recette` ni une autre version que celle du
       # dépôt (le binaire de recette se construit par agent-windows-recette.yml, à la demande).
       - name: Garde (version du dépôt, aucun code de recette)
         run: sh build/agent-windows/check-dist.sh livre dist Cargo.toml
       - name: Manifeste
         run: cat dist/manifest.json
+      # Au tag, la signature est exigée (signature-azure.conf présent) : jamais de release Sève d'un
+      # rmm-agent.exe non signé. Ailleurs (nuit, push, demande), un binaire non signé reste vert.
+      - name: Garde de signature (tag)
+        if: ${{ startsWith(seve.ref, 'refs/tags/') }}
+        run: |
+          if [ -f build/agent-windows/signature-azure.conf ]; then
+            sh build/agent-windows/check-dist.sh signe dist
+          else
+            echo "signature Windows inactive (pas de signature-azure.conf) : binaires non signés acceptés"
+          fi
       # Artefact au tag et à la demande seulement : ni la nuit ni au push sur `main` (vérification seule).
       - name: Publication en artefact
         if: ${{ seve.event_name == 'workflow_dispatch' || startsWith(seve.ref, 'refs/tags/') }}

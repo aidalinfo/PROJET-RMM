@@ -26,11 +26,13 @@
 // Signature (issue #39) : pour Windows, Linux et macOS, chaque fichier publié déclare la même signature
 // que son manifeste (`signed`) : tout signé et vérifié, ou rien. Un manifeste partiellement signé, ou sans
 // `signed`, est refusé avant tout envoi. Les systèmes peuvent différer entre eux (macOS signé par le
-// certificat interne, Windows et Linux non signés : lot 8 reporté, ADR 0017).
+// certificat interne, ADR 0017 ; Linux non signé). Windows : tant que la signature Azure est active
+// (build/agent-windows/signature-azure.conf présent dans le dépôt, ADR 0032), un `rmm-agent.exe` ne se
+// publie que signé et vérifié par Azure Artifact Signing (manifeste `signed: true`, `signing: "azure"`).
 // Idempotent : un fichier déjà publié avec la même empreinte est sauté ; avec une autre, c'est une erreur
 // (le serveur refuse de remplacer une version publiée : monter la version).
 import { createHash } from 'node:crypto'
-import { createReadStream, openAsBlob, readFileSync } from 'node:fs'
+import { createReadStream, existsSync, openAsBlob, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -46,6 +48,16 @@ export function readManifest (dir) {
 }
 
 const ARCHES = new Set(['x86_64', 'aarch64'])
+
+/** Configuration publique qui active la signature Windows (ADR 0032) ; sa présence l'exige à la publication. */
+export const WINDOWS_SIGNING_CONF = new URL('../../build/agent-windows/signature-azure.conf', import.meta.url)
+
+/** Refuse un artefact Windows non signé par Azure Artifact Signing quand la signature est active. */
+function checkWindowsSigned (dir, manifest) {
+  if (manifest.signed !== true || manifest.signing !== 'azure') {
+    throw new PublishError(`${dir} : agent Windows non signé par Azure Artifact Signing (signed: ${manifest.signed}, signing: ${manifest.signing}) : la signature est active (build/agent-windows/signature-azure.conf), prendre l'artefact d'un run qui a reçu les secrets RMM_WINDOWS_SIGNING_*`)
+  }
+}
 
 /** Refuse un artefact Android qui n'est pas signé par la clé de production. */
 function checkAndroidPublishable (dir, manifest) {
@@ -66,9 +78,10 @@ function checkSigning (dir, manifest, published) {
 
 /**
  * Plan de publication à partir des manifestes `{ windows?, linux?, macos?, android? }` (chacun `{ dir, manifest }`).
+ * `windowsSigningRequired` : la signature Windows est active (ADR 0032), un exe non signé est refusé.
  * Rend `{ version, items: [{ os_family, arch, kind, file_name, path, sha256, size }] }`.
  */
-export function plan (sources) {
+export function plan (sources, { windowsSigningRequired = false } = {}) {
   const items = []
   const versions = new Set()
   const add = (dir, entry, os_family, arch, kind) => {
@@ -81,6 +94,7 @@ export function plan (sources) {
     const { dir, manifest } = source
     if (!manifest?.version || !Array.isArray(manifest.files)) throw new PublishError(`${dir} : manifeste sans version ni fichiers`)
     if (os === 'android') checkAndroidPublishable(dir, manifest)
+    if (os === 'windows' && windowsSigningRequired) checkWindowsSigned(dir, manifest)
     versions.add(manifest.version)
     const published = []
     for (const entry of manifest.files) {
@@ -191,7 +205,7 @@ async function main () {
     for (const os of ['windows', 'linux', 'macos', 'android']) {
       if (options[os]) sources[os] = { dir: options[os], manifest: readManifest(options[os]) }
     }
-    const result = await publish({ api: options.api, token: process.env.RMM_JWT, plan: plan(sources), dryRun: options.dryRun })
+    const result = await publish({ api: options.api, token: process.env.RMM_JWT, plan: plan(sources, { windowsSigningRequired: existsSync(WINDOWS_SIGNING_CONF) }), dryRun: options.dryRun })
     if (!options.dryRun) console.log(`${result.published} publié(s), ${result.skipped} déjà présent(s)`)
   } catch (error) {
     console.error(error instanceof PublishError ? error.message : error)

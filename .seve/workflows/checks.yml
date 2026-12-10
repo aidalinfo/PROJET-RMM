@@ -236,14 +236,15 @@ jobs:
         run: sh deploy/backup/tests/ci.sh
 
   # Scripts de construction de l'agent Windows : version du binaire de recette (recette-version.sh),
-  # garde des binaires extraits (check-dist.sh) et étape de signature des finalize.sh Windows, Linux et
-  # macOS (issue #39), sur des copies temporaires et de faux binaires.
+  # garde des binaires extraits (check-dist.sh), étape de signature des finalize.sh Windows, Linux et
+  # macOS (issue #39) et signature Azure de l'agent Windows (sign.sh, verify.sh, ADR 0032), sur des copies
+  # temporaires, de faux binaires et des outils simulés.
   agent-build-scripts:
     runs-on: [linux]
     timeout-minutes: 5
     steps:
       - name: Scripts de construction de l'agent Windows (tests)
-        inputs: ['build/agent-windows/**', 'build/agent-linux/finalize.sh', 'build/agent-linux/Dockerfile', 'build/agent-macos/finalize.sh', 'build/agent-macos/Dockerfile', 'Cargo.toml', 'Cargo.lock']
+        inputs: ['build/agent-windows/**', 'build/agent-linux/finalize.sh', 'build/agent-linux/Dockerfile', 'build/agent-macos/finalize.sh', 'build/agent-macos/Dockerfile', '.seve/workflows/agent-windows.yml', 'Cargo.toml', 'Cargo.lock']
         run: sh build/agent-windows/tests/ci.sh
 
   # Version du produit (docs/exploitation/release.md) : tests de tools/release/version.mjs, puis cohérence
@@ -255,7 +256,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Scripts de version et de publication des agents (tests)
-        inputs: ['tools/release/**', 'apps/*/package.json', 'packages/*/package.json', 'packages/api-client/openapi.json', 'Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml']
+        inputs: ['tools/release/**', 'build/agent-windows/signature-azure.conf', 'apps/*/package.json', 'packages/*/package.json', 'packages/api-client/openapi.json', 'Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml']
         run: node --test tools/release/version.test.mjs tools/release/publish-agents.test.mjs
       - name: Version cohérente partout
         inputs: ['tools/release/**', 'apps/*/package.json', 'packages/*/package.json', 'packages/api-client/openapi.json', 'Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml']
