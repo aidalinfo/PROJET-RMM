@@ -159,6 +159,21 @@ impl TestGateway {
         config: GatewayConfig,
         trusted_proxies: Option<TrustedProxies>,
     ) -> Self {
+        Self::start_full(data_dir, addr, config, trusted_proxies, None).await
+    }
+
+    /// Comme [`TestGateway::start`], avec `router` servi en HTTP simple sous `/packages/`.
+    pub async fn start_serving_packages(data_dir: &Path, router: axum::Router) -> Self {
+        Self::start_full(data_dir, None, test_config(), None, Some(router)).await
+    }
+
+    async fn start_full(
+        data_dir: &Path,
+        addr: Option<SocketAddr>,
+        config: GatewayConfig,
+        trusted_proxies: Option<TrustedProxies>,
+        packages: Option<axum::Router>,
+    ) -> Self {
         let db = database(GATEWAY_DB_CONNECTIONS).await;
         let identity = ServerIdentity::load_or_create(&IdentityFiles {
             data_dir: data_dir.to_owned(),
@@ -170,6 +185,11 @@ impl TestGateway {
         let gateway = Gateway::new(db, Arc::new(identity), config).expect("passerelle");
         if let Some(proxies) = trusted_proxies {
             gateway.trust_proxies(proxies).expect("proxys de confiance");
+        }
+        if let Some(router) = packages {
+            gateway
+                .attach_http("/packages/", router)
+                .expect("chemins HTTP");
         }
         let listener =
             bind_listener(addr.unwrap_or_else(|| "127.0.0.1:0".parse().expect("adresse")))

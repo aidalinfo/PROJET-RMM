@@ -4,7 +4,8 @@
 //! - `/relay` : WebSocket de la jambe agent du relais des sessions interactives, confiée à
 //!   `rmm-server-relay` si un relais est rattaché ([`Gateway::attach_relay`]) ;
 //! - un préfixe rattaché par [`Gateway::attach_http`] (`/packages/` : dépôt des binaires du lot 5) :
-//!   HTTP/1.1 simple, servi par le routeur donné.
+//!   HTTP/1.1 simple, servi par le routeur donné, **une requête par connexion** : la connexion se
+//!   ferme après la réponse, refus compris, et rend sa place (#115).
 //!
 //! Tout autre chemin reçoit `404` : en particulier, aucune route de la console.
 //!
@@ -67,7 +68,9 @@ pub const RELAY_PATH: &str = AGENT_LEG_PATH;
 const SPARE_RELAY_LEGS: usize = 64;
 /// Connexions HTTP simples (téléchargements) ouvertes en même temps.
 const MAX_HTTP_CONNECTIONS: usize = 512;
-/// Délai de lecture de l'en-tête des requêtes suivantes d'une connexion HTTP simple.
+/// Délai de lecture de l'en-tête d'une requête HTTP simple. Garde-fou seulement : l'en-tête de
+/// l'unique requête d'une connexion est déjà lu avant l'aiguillage, dans le délai d'une étape, et
+/// la connexion se ferme après sa réponse (#115).
 const HTTP_HEADER_READ_TIMEOUT: Duration = Duration::from_secs(30);
 /// Réponse à un chemin que l'écouteur agents ne sert pas.
 const NOT_FOUND_RESPONSE: &[u8] =
@@ -461,9 +464,14 @@ async fn http_connection(
         tracing::warn!(%peer, "trop de connexions HTTP sur l'écouteur agents : refusée");
         return;
     };
+    // Une requête par connexion, puis fermeture (`Connection: close`), quelle que soit la réponse
+    // (#115) : un pair anonyme refusé (`403`, `404`, `400`…) ne garde pas une des places communes
+    // à toutes les organisations en rejouant des requêtes sur une connexion tenue ouverte. L'agent
+    // ouvre déjà une connexion par téléchargement.
     let mut builder = hyper::server::conn::http1::Builder::new();
     builder
         .timer(TokioTimer::new())
+        .keep_alive(false)
         .header_read_timeout(HTTP_HEADER_READ_TIMEOUT);
     let connection = builder.serve_connection(
         TokioIo::new(stream),
