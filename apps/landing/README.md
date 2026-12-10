@@ -245,3 +245,5 @@ Pour régénérer une image fixe : `index.html?still=<image clé>&w=1600&h=1000&
 - `pulse-myit.svg` est le logo de l'éditeur, repris d'une maquette interne Pulse myIT (texte passé
   en clair pour le fond sombre) ; il n'est pas sous licence libre comme le reste de la page.
 - Cibles des liens (`data-todo`) et version anglaise à décider.
+- Pages juridiques (`juridique/`, issues #142 à #146) : en vigueur au 10 décembre 2026, en français
+  seulement ; statut et modification dans `docs/exploitation/pages-juridiques.md`.
