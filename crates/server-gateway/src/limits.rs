@@ -2,8 +2,9 @@
 //!
 //! - **Textes reçus d'un agent** ([`clean_agent_info`], [`clean_inventory`], [`clean_message`]) :
 //!   longueur bornée, caractères de contrôle retirés, listes plafonnées, avant toute écriture en
-//!   base, tout audit et toute diffusion (#4, #94). Une trame ne pèse pas plus de 4 Mio, mais un
-//!   nom d'hôte de 4 Mio recopié dans chaque liste de machines et chaque entrée d'audit, si.
+//!   base, tout audit et toute diffusion (#4, #94), pour toutes les variantes des messages (#116).
+//!   Une trame ne pèse pas plus de 4 Mio, mais un nom d'hôte de 4 Mio recopié dans chaque liste de
+//!   machines et chaque entrée d'audit, si.
 //! - **Débit** ([`TokenBucket`]) : seau à jetons des messages et octets d'une session, et des
 //!   entrées d'audit qu'elle provoque (#4, #5).
 //! - **Répétitions** ([`RecentKeys`]) : un refus déjà constaté dans la fenêtre n'est ni réaudité
@@ -21,10 +22,18 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
+use rmm_protocol::command::CommandStatus;
+use rmm_protocol::eventlog::{EventRecord, MAX_PAGE_SIZE};
+use rmm_protocol::files::path::MAX_PATH_BYTES;
+use rmm_protocol::files::{
+    FilesError, FilesErrorCode, FilesResponse, MAX_LISTING_ENTRIES, TransferStatus,
+};
 use rmm_protocol::handshake::AgentInfo;
 use rmm_protocol::inventory::Inventory;
-use rmm_protocol::messages::{AgentMessage, ChannelRefusal};
+use rmm_protocol::messages::{AgentMessage, ChannelRefusal, Correlation};
+use rmm_protocol::package::{InstallStatus, WindowsUpdate};
 use rmm_protocol::update::UpdateState;
+use rmm_server_core::repo::deployments::{MAX_LOG_TAIL_BYTES, MAX_UPDATE_IDS};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::time::Instant;
 
@@ -42,6 +51,10 @@ pub(crate) const MAX_MESSAGE_CHARS: usize = 1024;
 pub(crate) const MAX_INVENTORY_ITEMS: usize = 256;
 /// Adresses retenues par interface réseau.
 pub(crate) const MAX_ADDRESSES_PER_INTERFACE: usize = 64;
+/// Message formaté d'un événement de journal (plusieurs lignes).
+pub(crate) const MAX_EVENT_MESSAGE_CHARS: usize = 64 * 1024;
+/// Fin du journal d'un installeur : la base n'en garde que [`MAX_LOG_TAIL_BYTES`] octets.
+pub(crate) const MAX_LOG_TAIL_CHARS: usize = MAX_LOG_TAIL_BYTES;
 
 /// Octets qu'un pair peut faire lire au serveur avant d'être admis : TLS, en-tête HTTP, ouverture
 /// WebSocket, `AgentHello` et `AgentAuth` en tiennent quelques kilo-octets.
@@ -64,6 +77,125 @@ pub(crate) fn clean_text(text: &mut String, max_chars: usize) {
 fn clean_option(text: &mut Option<String>, max_chars: usize) {
     if let Some(text) = text {
         clean_text(text, max_chars);
+    }
+}
+
+/// Caractère de contrôle qu'un texte de plusieurs lignes ne garde pas (tout sauf `\n`, `\r`, `\t`).
+fn is_stray_control(c: char) -> bool {
+    c.is_control() && !matches!(c, '\n' | '\r' | '\t')
+}
+
+/// Texte de plusieurs lignes reçu d'un agent (journal, message d'événement) : sauts de ligne et
+/// tabulations gardés, autres caractères de contrôle retirés, au plus `max_chars` caractères.
+/// `keep_end` garde la fin (journal d'installeur : la cause d'un échec est à la fin), sinon le début.
+fn clean_multiline(text: &mut String, max_chars: usize, keep_end: bool) {
+    let stray = text.chars().any(is_stray_control);
+    let count = text.chars().count();
+    if !stray && count <= max_chars {
+        return;
+    }
+    let kept = text.chars().filter(|c| !is_stray_control(*c));
+    *text = if keep_end {
+        let kept: Vec<char> = kept.collect();
+        let start = kept.len().saturating_sub(max_chars);
+        kept[start..].iter().collect()
+    } else {
+        kept.take(max_chars).collect()
+    };
+}
+
+/// Identifiant ou chemin renvoyé tel quel au poste dans une demande suivante (chemin d'un fichier,
+/// `UpdateID` d'un correctif) : jamais réécrit, puisqu'un chemin raccourci ou amputé d'un caractère
+/// en désigne un autre. Rend `false` s'il est hors borne ; l'appelant l'écarte alors.
+fn acceptable_reference(text: &str, max_bytes: usize) -> bool {
+    text.len() <= max_bytes && !text.contains('\0')
+}
+
+fn clean_reason(status: &mut InstallStatus) {
+    match status {
+        InstallStatus::Failed { reason } => clean_text(reason, MAX_MESSAGE_CHARS),
+        InstallStatus::Succeeded { .. }
+        | InstallStatus::TimedOut
+        | InstallStatus::IntegrityError => {}
+    }
+}
+
+fn clean_event(record: &mut EventRecord) {
+    clean_text(&mut record.log, MAX_FIELD_CHARS);
+    clean_text(&mut record.provider, MAX_FIELD_CHARS);
+    clean_text(&mut record.computer, MAX_HOSTNAME_CHARS);
+    clean_option(&mut record.user_sid, MAX_FIELD_CHARS);
+    clean_option(&mut record.task, MAX_FIELD_CHARS);
+    clean_option(&mut record.keywords, MAX_FIELD_CHARS);
+    if let Some(message) = &mut record.message {
+        clean_multiline(message, MAX_EVENT_MESSAGE_CHARS, false);
+    }
+    // `raw_xml` reste tel quel : c'est le champ d'origine que garde l'export (lot 3, critère 4), et
+    // un XML coupé n'est plus du XML. Il n'est ni enregistré ni audité : la page va à la console qui
+    // l'a demandée, et sa taille est bornée par la trame (`MAX_CONTROL_FRAME_BYTES`).
+}
+
+/// Correctif annoncé : son `UpdateID` est renvoyé tel quel dans l'ordre d'installation.
+fn clean_windows_update(update: &mut WindowsUpdate) -> bool {
+    if !acceptable_reference(&update.update_id, MAX_FIELD_CHARS)
+        || update.update_id.chars().any(char::is_control)
+    {
+        return false;
+    }
+    clean_text(&mut update.title, MAX_SOFTWARE_FIELD_CHARS);
+    update.kb_article_ids.truncate(MAX_INVENTORY_ITEMS);
+    for kb in &mut update.kb_article_ids {
+        clean_text(kb, MAX_VERSION_CHARS);
+    }
+    clean_option(&mut update.classification, MAX_FIELD_CHARS);
+    clean_option(&mut update.severity, MAX_FIELD_CHARS);
+    true
+}
+
+/// Réponse hors bornes : un chemin qui ne peut pas être renvoyé tel quel au poste.
+fn out_of_bounds_files_response() -> FilesResponse {
+    FilesResponse::Failed(FilesError::new(
+        FilesErrorCode::Protocol,
+        "réponse de l'agent hors bornes",
+    ))
+}
+
+fn clean_files_response(response: &mut FilesResponse) {
+    let path_ok = |path: &str| acceptable_reference(path, MAX_PATH_BYTES);
+    match response {
+        FilesResponse::Listing(listing) => {
+            let header_ok = listing.path.as_deref().is_none_or(path_ok)
+                && listing.parent.as_deref().is_none_or(path_ok);
+            if !header_ok {
+                *response = out_of_bounds_files_response();
+                return;
+            }
+            let before = listing.entries.len();
+            listing
+                .entries
+                .retain(|entry| path_ok(&entry.name) && path_ok(&entry.path));
+            if listing.entries.len() > MAX_LISTING_ENTRIES {
+                listing.entries.truncate(MAX_LISTING_ENTRIES);
+            }
+            if listing.entries.len() < before {
+                listing.truncated = true;
+            }
+        }
+        FilesResponse::Created { path } | FilesResponse::Deleted { path } => {
+            if !path_ok(path) {
+                *response = out_of_bounds_files_response();
+            }
+        }
+        FilesResponse::Failed(error) => {
+            clean_text(&mut error.message, MAX_MESSAGE_CHARS);
+            if error
+                .canonical
+                .as_deref()
+                .is_some_and(|path| !path_ok(path))
+            {
+                error.canonical = None;
+            }
+        }
     }
 }
 
@@ -119,16 +251,44 @@ pub(crate) fn clean_inventory(inventory: &mut Inventory) {
     }
 }
 
-/// Message d'agent, avant enregistrement, audit et diffusion : textes libres bornés.
+/// Message d'agent, avant enregistrement, audit et diffusion : textes libres bornés (#4, #94, #116).
+///
+/// Le `match` est exhaustif, sans cas par défaut : une variante ajoutée au protocole ne compile pas
+/// tant qu'elle n'est pas traitée ici. Trois sortes de textes :
+/// - texte affiché, audité ou enregistré (motifs d'échec, messages d'erreur, champs descriptifs) :
+///   [`clean_text`], une ligne, borne fixe ;
+/// - journal ou message de plusieurs lignes : sauts de ligne gardés ([`clean_multiline`]) ;
+/// - chemin ou identifiant renvoyé au poste : jamais réécrit, écarté s'il est hors borne.
+///
+/// Ne passent pas ici : la sortie des commandes (`CommandOutput`), bornée à l'écriture par le
+/// plafond `max_output_bytes` de l'exécution, et le texte d'une demande d'aide (`HelpRequest`),
+/// validé par `clean_help_message` qui l'écarte au lieu de le couper.
 pub(crate) fn clean_message(message: &mut AgentMessage) {
     match message {
         AgentMessage::Inventory { inventory, .. } => clean_inventory(inventory),
-        AgentMessage::Error { error, .. } => clean_text(&mut error.message, MAX_MESSAGE_CHARS),
-        AgentMessage::ChannelRefused {
-            reason:
-                ChannelRefusal::DisplayUnavailable { detail, .. } | ChannelRefusal::Failed { detail },
-            ..
-        } => clean_text(detail, MAX_MESSAGE_CHARS),
+        AgentMessage::Error { correlation, error } => {
+            clean_text(&mut error.message, MAX_MESSAGE_CHARS);
+            match correlation {
+                Correlation::Update(version) => clean_text(version, MAX_VERSION_CHARS),
+                Correlation::Request(_)
+                | Correlation::Job(_)
+                | Correlation::Deployment(_)
+                | Correlation::Session(_)
+                | Correlation::Transfer(_)
+                | Correlation::None => {}
+            }
+        }
+        AgentMessage::ChannelRefused { reason, .. } => match reason {
+            ChannelRefusal::DisplayUnavailable { detail, .. }
+            | ChannelRefusal::Failed { detail } => {
+                clean_text(detail, MAX_MESSAGE_CHARS);
+            }
+            ChannelRefusal::ConsentDenied
+            | ChannelRefusal::ConsentTimeout
+            | ChannelRefusal::NoInteractiveSession
+            | ChannelRefusal::WaylandSession
+            | ChannelRefusal::Unsupported => {}
+        },
         AgentMessage::UpdateStatus(status) => {
             clean_text(&mut status.version, MAX_VERSION_CHARS);
             match &mut status.state {
@@ -140,10 +300,54 @@ pub(crate) fn clean_message(message: &mut AgentMessage) {
                     clean_text(failed_version, MAX_VERSION_CHARS);
                     clean_option(reason, MAX_MESSAGE_CHARS);
                 }
-                _ => {}
+                UpdateState::Downloading | UpdateState::Verified | UpdateState::AwaitingUser => {}
             }
         }
-        _ => {}
+        // Motif d'échec enregistré (`command_results.failure_reason`), relu par chaque liste
+        // d'exécutions et recopié dans le flux SSE.
+        AgentMessage::CommandFinished(finished) => match &mut finished.status {
+            CommandStatus::Failed { reason } => clean_text(reason, MAX_MESSAGE_CHARS),
+            CommandStatus::Completed { .. }
+            | CommandStatus::TimedOut
+            | CommandStatus::Cancelled => {}
+        },
+        AgentMessage::EventLogPage { page, .. } => {
+            page.records.truncate(MAX_PAGE_SIZE as usize);
+            for record in &mut page.records {
+                clean_event(record);
+            }
+        }
+        // Le nombre de correctifs est borné par la base (`MAX_UPDATES_PER_MACHINE`), qui refuse le
+        // relevé au-delà ; ici, chaque champ.
+        AgentMessage::WindowsUpdates { updates, .. } => updates.retain_mut(clean_windows_update),
+        AgentMessage::WindowsUpdatesInstalled(result) => {
+            result.results.retain(|update| {
+                acceptable_reference(&update.update_id, MAX_FIELD_CHARS)
+                    && !update.update_id.chars().any(char::is_control)
+            });
+            result.results.truncate(MAX_UPDATE_IDS);
+            for update in &mut result.results {
+                clean_reason(&mut update.status);
+            }
+        }
+        AgentMessage::PackageResult(result) => {
+            clean_reason(&mut result.status);
+            clean_multiline(&mut result.log_tail, MAX_LOG_TAIL_CHARS, true);
+        }
+        // Motif d'échec audité (`file.upload`, `file.download`).
+        AgentMessage::FileTransferResult(result) => match &mut result.status {
+            TransferStatus::Failed { reason, .. } => clean_text(reason, MAX_MESSAGE_CHARS),
+            TransferStatus::Completed { .. }
+            | TransferStatus::IntegrityError
+            | TransferStatus::Interrupted { .. } => {}
+        },
+        // Message d'échec audité (`file.list`, `file.mkdir`, `file.delete`).
+        AgentMessage::FilesResponse { response, .. } => clean_files_response(response),
+        AgentMessage::CommandOutput(_)
+        | AgentMessage::HelpRequest(_)
+        | AgentMessage::Pong { .. }
+        | AgentMessage::PackageProgress { .. }
+        | AgentMessage::Unknown => {}
     }
 }
 
@@ -350,9 +554,17 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for Metered<S> {
 
 #[cfg(test)]
 mod tests {
+    use rmm_protocol::command::{CommandFinished, CommandOutput, ExecContext, OutputStream};
+    use rmm_protocol::eventlog::{EventCursor, EventLevel, EventLogPage};
+    use rmm_protocol::files::{DirectoryListing, EntryKind, FileEntry, FileTransferResult};
     use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
+    use rmm_protocol::help::{HelpOrigin, HelpRequest};
+    use rmm_protocol::ids::{DeploymentId, JobId, RequestId, SessionId, TransferId};
     use rmm_protocol::inventory::{InstalledSoftware, OsInfo};
-    use rmm_protocol::messages::{AgentError, AgentErrorCode, Correlation};
+    use rmm_protocol::messages::{AgentError, AgentErrorCode, DisplayFailure, PackageStage};
+    use rmm_protocol::package::{InstallUpdatesResult, PackageResult, UpdateInstallResult};
+    use rmm_protocol::update::UpdateStatus;
+    use serde_json::Value;
     use time::OffsetDateTime;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -442,6 +654,498 @@ mod tests {
             panic!("erreur attendue");
         };
         assert_eq!(error.message.len(), MAX_MESSAGE_CHARS);
+    }
+
+    /// Texte démesuré, avec des caractères de contrôle (NUL, échappement ANSI, saut de ligne) :
+    /// au-delà de toutes les bornes, chemins compris.
+    fn huge() -> String {
+        format!("\u{0}\u{1b}[31m\nA{}Z", "é".repeat(70_000))
+    }
+
+    fn huge_listing() -> DirectoryListing {
+        DirectoryListing {
+            path: None,
+            parent: None,
+            entries: vec![FileEntry {
+                name: huge(),
+                path: huge(),
+                kind: EntryKind::File,
+                size: Some(1),
+                modified: None,
+            }],
+            truncated: false,
+            skipped: 0,
+        }
+    }
+
+    fn huge_inventory() -> Box<Inventory> {
+        Box::new(Inventory {
+            collected_at: OffsetDateTime::UNIX_EPOCH,
+            hostname: huge(),
+            domain: Some(huge()),
+            os: OsInfo {
+                family: OsFamily::Windows,
+                name: huge(),
+                version: huge(),
+                build: huge(),
+                arch: Arch::X86_64,
+            },
+            hardware: None,
+            disks: Vec::new(),
+            network: Vec::new(),
+            logged_on_users: vec![huge()],
+            boot_time: None,
+            software: vec![InstalledSoftware {
+                name: huge(),
+                version: Some(huge()),
+                publisher: Some(huge()),
+                install_date: Some(huge()),
+            }],
+            mobile: None,
+        })
+    }
+
+    fn huge_event() -> EventRecord {
+        EventRecord {
+            record_id: 1,
+            log: huge(),
+            provider: huge(),
+            event_id: 7,
+            level: EventLevel::Error,
+            time_created: OffsetDateTime::UNIX_EPOCH,
+            computer: huge(),
+            user_sid: Some(huge()),
+            task: Some(huge()),
+            keywords: Some(huge()),
+            message: Some(huge()),
+            raw_xml: huge(),
+            reduced: false,
+            time_unknown: false,
+        }
+    }
+
+    fn small_event() -> EventRecord {
+        EventRecord {
+            log: "System".into(),
+            provider: "p".into(),
+            computer: "PC".into(),
+            user_sid: None,
+            task: None,
+            keywords: None,
+            message: None,
+            raw_xml: "<Event/>".into(),
+            ..huge_event()
+        }
+    }
+
+    /// Rang de chaque variante. Le `match` est exhaustif : une variante ajoutée au protocole ne
+    /// compile pas tant qu'elle n'a pas de rang, puis le test échoue tant qu'elle n'a pas
+    /// d'échantillon dans [`oversized_messages`].
+    fn variant_rank(message: &AgentMessage) -> usize {
+        match message {
+            AgentMessage::Pong { .. } => 0,
+            AgentMessage::Inventory { .. } => 1,
+            AgentMessage::CommandOutput(_) => 2,
+            AgentMessage::CommandFinished(_) => 3,
+            AgentMessage::EventLogPage { .. } => 4,
+            AgentMessage::WindowsUpdates { .. } => 5,
+            AgentMessage::WindowsUpdatesInstalled(_) => 6,
+            AgentMessage::PackageProgress { .. } => 7,
+            AgentMessage::PackageResult(_) => 8,
+            AgentMessage::FileTransferResult(_) => 9,
+            AgentMessage::FilesResponse { .. } => 10,
+            AgentMessage::ChannelRefused { .. } => 11,
+            AgentMessage::UpdateStatus(_) => 12,
+            AgentMessage::HelpRequest(_) => 13,
+            AgentMessage::Error { .. } => 14,
+            AgentMessage::Unknown => 15,
+        }
+    }
+    const VARIANTS: usize = 16;
+
+    /// Pour chaque variante, au moins un message dont chaque texte libre est démesuré.
+    fn oversized_messages() -> Vec<AgentMessage> {
+        let now = OffsetDateTime::UNIX_EPOCH;
+        let failed_install = || InstallStatus::Failed { reason: huge() };
+        vec![
+            AgentMessage::Pong { seq: 1 },
+            AgentMessage::Inventory {
+                request_id: Some(RequestId::new_random()),
+                inventory: huge_inventory(),
+            },
+            AgentMessage::CommandOutput(CommandOutput {
+                job_id: JobId::new_random(),
+                seq: 0,
+                stream: OutputStream::Stdout,
+                data: huge(),
+            }),
+            AgentMessage::CommandFinished(CommandFinished {
+                job_id: JobId::new_random(),
+                status: CommandStatus::Failed { reason: huge() },
+                context: ExecContext::System,
+                started_at: now,
+                duration_ms: 1,
+                output_truncated: false,
+            }),
+            AgentMessage::EventLogPage {
+                request_id: RequestId::new_random(),
+                page: EventLogPage {
+                    records: std::iter::once(huge_event())
+                        .chain(std::iter::repeat_n(
+                            small_event(),
+                            MAX_PAGE_SIZE as usize + 4,
+                        ))
+                        .collect(),
+                    next_cursor: Some(EventCursor {
+                        before_record_id: 1,
+                    }),
+                    page_size: 1,
+                },
+            },
+            AgentMessage::WindowsUpdates {
+                request_id: RequestId::new_random(),
+                updates: vec![
+                    WindowsUpdate {
+                        update_id: huge(),
+                        revision: 1,
+                        title: huge(),
+                        kb_article_ids: vec![huge()],
+                        classification: Some(huge()),
+                        severity: Some(huge()),
+                        size_bytes: None,
+                        is_downloaded: false,
+                        reboot_required: false,
+                    },
+                    WindowsUpdate {
+                        update_id: "a1b2c3d4-0000-4000-8000-000000000001".into(),
+                        revision: 1,
+                        title: huge(),
+                        kb_article_ids: std::iter::once(huge())
+                            .chain(std::iter::repeat_n("KB1".to_owned(), MAX_INVENTORY_ITEMS))
+                            .collect(),
+                        classification: Some(huge()),
+                        severity: Some(huge()),
+                        size_bytes: Some(1),
+                        is_downloaded: true,
+                        reboot_required: true,
+                    },
+                ],
+            },
+            AgentMessage::WindowsUpdatesInstalled(InstallUpdatesResult {
+                deployment_id: DeploymentId::new_random(),
+                results: (0..MAX_UPDATE_IDS + 10)
+                    .map(|i| UpdateInstallResult {
+                        update_id: if i == 0 { huge() } else { format!("u{i}") },
+                        status: if i < 2 {
+                            failed_install()
+                        } else {
+                            InstallStatus::TimedOut
+                        },
+                        hresult: None,
+                    })
+                    .collect(),
+                reboot_required: false,
+                started_at: now,
+                duration_ms: 1,
+                attempt: Some(1),
+            }),
+            AgentMessage::PackageProgress {
+                deployment_id: DeploymentId::new_random(),
+                stage: PackageStage::Installing,
+            },
+            AgentMessage::PackageResult(PackageResult {
+                deployment_id: DeploymentId::new_random(),
+                status: failed_install(),
+                exit_code: Some(1),
+                started_at: now,
+                duration_ms: 1,
+                log_tail: huge(),
+                attempt: Some(1),
+            }),
+            AgentMessage::FileTransferResult(FileTransferResult {
+                transfer_id: TransferId::new_random(),
+                session_id: Some(SessionId::new_random()),
+                status: TransferStatus::Failed {
+                    reason: huge(),
+                    code: Some(FilesErrorCode::Io),
+                },
+            }),
+            AgentMessage::FilesResponse {
+                request_id: RequestId::new_random(),
+                response: FilesResponse::Failed(FilesError {
+                    code: FilesErrorCode::Redirected,
+                    message: huge(),
+                    canonical: Some(huge()),
+                }),
+            },
+            AgentMessage::FilesResponse {
+                request_id: RequestId::new_random(),
+                response: FilesResponse::Listing(huge_listing()),
+            },
+            AgentMessage::FilesResponse {
+                request_id: RequestId::new_random(),
+                response: FilesResponse::Listing(DirectoryListing {
+                    path: Some(huge()),
+                    ..huge_listing()
+                }),
+            },
+            AgentMessage::FilesResponse {
+                request_id: RequestId::new_random(),
+                response: FilesResponse::Created { path: huge() },
+            },
+            AgentMessage::FilesResponse {
+                request_id: RequestId::new_random(),
+                response: FilesResponse::Deleted { path: huge() },
+            },
+            AgentMessage::ChannelRefused {
+                session_id: SessionId::new_random(),
+                reason: ChannelRefusal::DisplayUnavailable {
+                    cause: DisplayFailure::Other,
+                    detail: huge(),
+                },
+            },
+            AgentMessage::ChannelRefused {
+                session_id: SessionId::new_random(),
+                reason: ChannelRefusal::Failed { detail: huge() },
+            },
+            AgentMessage::UpdateStatus(UpdateStatus {
+                version: huge(),
+                state: UpdateState::RolledBack {
+                    failed_version: huge(),
+                    reason: Some(huge()),
+                },
+            }),
+            AgentMessage::UpdateStatus(UpdateStatus {
+                version: huge(),
+                state: UpdateState::Rejected { reason: huge() },
+            }),
+            AgentMessage::HelpRequest(HelpRequest {
+                requested_at: now,
+                origin: HelpOrigin::Home,
+                message: Some(huge()),
+            }),
+            AgentMessage::Error {
+                correlation: Correlation::Update(huge()),
+                error: AgentError {
+                    code: AgentErrorCode::Internal,
+                    message: huge(),
+                },
+            },
+            AgentMessage::Unknown,
+        ]
+    }
+
+    /// Champs que [`clean_message`] laisse volontairement entiers (motif dans sa documentation).
+    const EXEMPT: [(&str, &str); 3] = [
+        ("command_output", "/data"),
+        ("help_request", "/message"),
+        ("event_log_page", "/page/records/[]/raw_xml"),
+    ];
+    /// Textes de plusieurs lignes et leur borne.
+    const MULTILINE: [(&str, &str, usize); 2] = [
+        ("package_result", "/log_tail", MAX_LOG_TAIL_CHARS),
+        (
+            "event_log_page",
+            "/page/records/[]/message",
+            MAX_EVENT_MESSAGE_CHARS,
+        ),
+    ];
+
+    fn check_bounds(kind: &str, path: &str, value: &Value) {
+        match value {
+            Value::String(text) => {
+                if EXEMPT.contains(&(kind, path)) {
+                    return;
+                }
+                let chars = text.chars().count();
+                if let Some(&(_, _, max)) =
+                    MULTILINE.iter().find(|(k, p, _)| *k == kind && *p == path)
+                {
+                    assert!(chars <= max, "{kind}{path} : {chars} caractères");
+                    assert!(
+                        !text.chars().any(is_stray_control),
+                        "{kind}{path} : caractère de contrôle"
+                    );
+                } else {
+                    assert!(
+                        chars <= MAX_MESSAGE_CHARS,
+                        "{kind}{path} : {chars} caractères"
+                    );
+                    assert!(
+                        !text.chars().any(char::is_control),
+                        "{kind}{path} : caractère de contrôle"
+                    );
+                }
+            }
+            Value::Array(items) => {
+                assert!(
+                    items.len() <= MAX_LISTING_ENTRIES,
+                    "{kind}{path} : {} éléments",
+                    items.len()
+                );
+                for item in items {
+                    check_bounds(kind, &format!("{path}/[]"), item);
+                }
+            }
+            Value::Object(fields) => {
+                for (key, field) in fields {
+                    check_bounds(kind, &format!("{path}/{key}"), field);
+                }
+            }
+            Value::Null | Value::Bool(_) | Value::Number(_) => {}
+        }
+    }
+
+    #[test]
+    fn chaque_variante_d_un_message_d_agent_est_bornee_apres_nettoyage() {
+        // Avant : seules quatre variantes étaient nettoyées, les autres passaient entières (#116).
+        let samples = oversized_messages();
+        let mut covered = [false; VARIANTS];
+        for mut message in samples {
+            let rank = variant_rank(&message);
+            assert!(rank < VARIANTS, "variante sans échantillon : rang {rank}");
+            covered[rank] = true;
+            clean_message(&mut message);
+            let value = serde_json::to_value(&message).expect("sérialisation");
+            let kind = value
+                .get("type")
+                .and_then(Value::as_str)
+                .unwrap_or("unknown")
+                .to_owned();
+            check_bounds(&kind, "", &value);
+        }
+        assert!(
+            covered.iter().all(|seen| *seen),
+            "variantes sans échantillon : {covered:?}"
+        );
+    }
+
+    #[test]
+    fn les_motifs_d_echec_audites_et_enregistres_sont_bornes() {
+        let mut finished = AgentMessage::CommandFinished(CommandFinished {
+            job_id: JobId::new_random(),
+            status: CommandStatus::Failed { reason: huge() },
+            context: ExecContext::System,
+            started_at: OffsetDateTime::UNIX_EPOCH,
+            duration_ms: 1,
+            output_truncated: false,
+        });
+        clean_message(&mut finished);
+        let AgentMessage::CommandFinished(CommandFinished {
+            status: CommandStatus::Failed { reason },
+            ..
+        }) = finished
+        else {
+            panic!("fin de commande attendue");
+        };
+        assert_eq!(reason.chars().count(), MAX_MESSAGE_CHARS);
+        assert!(reason.starts_with("[31mA"), "{reason:?}");
+
+        let mut files = AgentMessage::FilesResponse {
+            request_id: RequestId::new_random(),
+            response: FilesResponse::Failed(FilesError::new(FilesErrorCode::Io, huge())),
+        };
+        clean_message(&mut files);
+        let AgentMessage::FilesResponse {
+            response: FilesResponse::Failed(error),
+            ..
+        } = files
+        else {
+            panic!("échec attendu");
+        };
+        assert_eq!(error.message.chars().count(), MAX_MESSAGE_CHARS);
+    }
+
+    #[test]
+    fn la_fin_du_journal_d_installeur_garde_ses_lignes_et_sa_fin() {
+        let mut log = format!(
+            "{}\r\n\tligne\u{7}\nerreur 1603",
+            "x".repeat(MAX_LOG_TAIL_CHARS)
+        );
+        clean_multiline(&mut log, MAX_LOG_TAIL_CHARS, true);
+        assert_eq!(log.chars().count(), MAX_LOG_TAIL_CHARS);
+        assert!(
+            log.ends_with("\r\n\tligne\nerreur 1603"),
+            "{:?}",
+            &log[log.len() - 30..]
+        );
+
+        let mut short = "a\nb\tc".to_owned();
+        clean_multiline(&mut short, 10, true);
+        assert_eq!(short, "a\nb\tc");
+    }
+
+    #[test]
+    fn un_chemin_hors_borne_est_ecarte_jamais_reecrit() {
+        let ok = |name: &str| FileEntry {
+            name: name.into(),
+            path: format!("/srv/{name}"),
+            kind: EntryKind::File,
+            size: Some(1),
+            modified: None,
+        };
+        let long = "p".repeat(MAX_PATH_BYTES + 1);
+        let mut listing = AgentMessage::FilesResponse {
+            request_id: RequestId::new_random(),
+            response: FilesResponse::Listing(DirectoryListing {
+                path: Some("/srv".into()),
+                parent: Some("/".into()),
+                entries: vec![ok("a"), ok(&long), ok("b\u{1b}c")],
+                truncated: false,
+                skipped: 0,
+            }),
+        };
+        clean_message(&mut listing);
+        let AgentMessage::FilesResponse {
+            response: FilesResponse::Listing(listing),
+            ..
+        } = listing
+        else {
+            panic!("liste attendue");
+        };
+        // L'entrée hors borne est retirée ; un nom de fichier légitime avec un caractère de
+        // contrôle reste tel quel : il est renvoyé au poste pour désigner ce fichier.
+        let names: Vec<&str> = listing.entries.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["a", "b\u{1b}c"]);
+        assert!(listing.truncated);
+
+        let mut created = AgentMessage::FilesResponse {
+            request_id: RequestId::new_random(),
+            response: FilesResponse::Created { path: long },
+        };
+        clean_message(&mut created);
+        let AgentMessage::FilesResponse {
+            response: FilesResponse::Failed(error),
+            ..
+        } = created
+        else {
+            panic!("échec attendu");
+        };
+        assert_eq!(error.code, FilesErrorCode::Protocol);
+
+        let mut redirected = AgentMessage::FilesResponse {
+            request_id: RequestId::new_random(),
+            response: FilesResponse::Failed(FilesError::redirected("/srv/vrai".into())),
+        };
+        let expected = redirected.clone();
+        clean_message(&mut redirected);
+        assert_eq!(redirected, expected);
+    }
+
+    #[test]
+    fn un_correctif_a_l_identifiant_hors_borne_est_ecarte() {
+        let mut updates = oversized_messages()
+            .into_iter()
+            .find(|message| matches!(message, AgentMessage::WindowsUpdates { .. }))
+            .expect("échantillon");
+        clean_message(&mut updates);
+        let AgentMessage::WindowsUpdates { updates, .. } = updates else {
+            panic!("correctifs attendus");
+        };
+        assert_eq!(updates.len(), 1);
+        assert_eq!(updates[0].update_id, "a1b2c3d4-0000-4000-8000-000000000001");
+        assert_eq!(updates[0].title.chars().count(), MAX_SOFTWARE_FIELD_CHARS);
+        assert_eq!(updates[0].kb_article_ids.len(), MAX_INVENTORY_ITEMS);
     }
 
     #[test]
