@@ -1,8 +1,9 @@
 #!/bin/sh
 # Tests des scripts de construction de l'agent Windows (job agent-build-scripts de checks.yml) :
 # version de recette (recette-version.sh), contrôle des binaires extraits (check-dist.sh), liste blanche
-# des DLL importées (check-imports.sh, issue #44) et étape de
-# signature des finalize.sh Windows, Linux et macOS (issue #39), sur des
+# des DLL importées (check-imports.sh, issue #44), étape de
+# signature des finalize.sh Windows, Linux et macOS (issue #39) et signature Azure de l'agent Windows
+# (sign.sh, verify.sh, ADR 0032 : jsign et osslsigncode simulés), sur des
 # copies temporaires du Cargo.toml et du Cargo.lock du dépôt et de faux binaires.
 #
 #   sh build/agent-windows/tests/ci.sh
@@ -182,6 +183,146 @@ for dockerfile in agent-windows agent-linux agent-macos; do
   check "$dockerfile : aucune commande de signature en argument de construction" \
     '! grep -Eq "^ARG (SIGN|VERIFY)_COMMAND" "$root/build/$dockerfile/Dockerfile"'
 done
+
+# --- Signature Azure Artifact Signing (ADR 0032, issue #141) -----------------------------------
+win_dist "$work/win-azure"
+check "Windows sans signature : manifeste signing: none" \
+  'finalize_win "$work/win-nu" && [ "$(manifest_field "$work/win-nu" signing)" = none ]'
+check "Windows : signé par Azure, manifeste signing: azure" \
+  'SIGNING=azure SIGN_COMMAND="sh $work/sign.sh" VERIFY_COMMAND="sh $work/verify.sh" finalize_win "$work/win-azure" && [ "$(manifest_field "$work/win-azure" signing)" = azure ]'
+check "Windows : secret signing (outil quelconque), manifeste signing: custom" \
+  '[ "$(manifest_field "$work/win-signe" signing)" = custom ]'
+win_dist "$work/win-inconnu"
+check "Windows : SIGNING inconnu refusé" \
+  '! SIGNING=autre SIGN_COMMAND="sh $work/sign.sh" VERIFY_COMMAND="sh $work/verify.sh" finalize_win "$work/win-inconnu"'
+check "check-dist signe : binaires signés par Azure acceptés" 'sh "$scripts/check-dist.sh" signe "$work/win-azure" > /dev/null'
+check "check-dist signe : binaires non signés refusés" '! sh "$scripts/check-dist.sh" signe "$work/win-nu" 2> /dev/null'
+check "check-dist signe : signature custom refusée" '! sh "$scripts/check-dist.sh" signe "$work/win-signe" 2> /dev/null'
+sed 's/"signed": true}/"signed": false}/' "$work/win-azure/manifest.json" > "$work/partiel.json"
+mkdir -p "$work/win-partiel" && cp "$work/partiel.json" "$work/win-partiel/manifest.json"
+check "check-dist signe : binaires non signés sous un manifeste signing: azure refusés" \
+  '! sh "$scripts/check-dist.sh" signe "$work/win-partiel" 2> /dev/null'
+
+# Racine Microsoft versionnée = celle qu'annonce signature-azure.conf.
+. "$scripts/signature-azure.conf"
+root_sha=$(openssl x509 -in "$scripts/microsoft-identity-verification-root-2020.pem" -outform DER | sha256sum | cut -d' ' -f1 | tr 'abcdef' 'ABCDEF')
+check "racine Microsoft Identity Verification 2020 : SHA-256 attendu" '[ "$root_sha" = "$SIGNING_ROOT_SHA256" ]'
+check "signature-azure.conf : profil pulsemyit-signing/pulsemyit-public, signataire PULSE MyIT, horodatage" \
+  '[ "$SIGNING_ACCOUNT/$SIGNING_PROFILE" = pulsemyit-signing/pulsemyit-public ] && [ "$SIGNING_SUBJECT_CN" = "PULSE MyIT" ] && [ -n "$SIGNING_TSA_URL" ]'
+
+# verify.sh : osslsigncode simulé, qui rend une sortie relevée sur osslsigncode 2.16 (2026-12-10).
+mkdir -p "$work/bin"
+cat > "$work/bin/osslsigncode" <<'FAKE'
+#!/bin/sh
+printf '%s\n' "$@" > "$FAKE_DIR/ossl.args"
+cat "$FAKE_DIR/ossl.out"
+exit "${FAKE_OSSL_CODE:-0}"
+FAKE
+chmod +x "$work/bin/osslsigncode"
+cat > "$work/ossl-ok" <<'OUT'
+PE checksum   : 00104960
+
+Signature Index: 0  (Primary Signature)
+
+Message digest algorithm  : SHA256
+Current message digest    : F4166948F7ADAFA71E45C7CA5D30D97F78F382ECF1E3C8E4767B1EC1770CD52F 
+Calculated message digest : F4166948F7ADAFA71E45C7CA5D30D97F78F382ECF1E3C8E4767B1EC1770CD52F 
+
+Signer's certificate:
+	------------------
+	Signer #0:
+		Subject: CN=PULSE MyIT,O=PULSE MyIT,L=Clisson,C=FR
+		Issuer : CN=Microsoft ID Verified CS EOC CA 01,O=Microsoft Corporation,C=US
+
+Message digest algorithm: SHA256
+
+Countersignatures:
+	Timestamp time: Dec 10 11:05:40 2026 GMT
+	Signing time: N/A
+	Hash Algorithm: sha256
+
+Timestamp verified using:
+	------------------
+	Signer #0:
+		Subject: CN=Microsoft Public RSA Time Stamping Authority,OU=nShield TSS ESN:7B1A-05E0-D947,OU=Microsoft Ireland Operations Limited,O=Microsoft Corporation,L=Redmond,ST=Washington,C=US
+Timestamp Server Signature CRL verification: ok
+Timestamp serial number: 6B12C1630B15
+Timestamp Server Signature verification: ok
+Signature verification time: Dec 10 11:05:40 2026 GMT
+Signing certificate chain verified using:
+	------------------
+	Signer #0:
+		Subject: CN=PULSE MyIT,O=PULSE MyIT,L=Clisson,C=FR
+Signature verification: ok
+
+Number of verified signatures: 1
+Succeeded
+OUT
+fake_verify() { # <sortie simulée> [code] : verify.sh sur un binaire quelconque
+  cp "$1" "$work/ossl.out"
+  FAKE_DIR="$work" FAKE_OSSL_CODE="${2:-0}" PATH="$work/bin:$PATH" sh "$scripts/verify.sh" "$work/win-nu/x86_64-pc-windows-msvc/rmm-agent.exe" > "$work/verify.log" 2>&1
+}
+check "verify.sh : signature PULSE MyIT horodatée acceptée" 'fake_verify "$work/ossl-ok"'
+check "verify.sh : racine Microsoft passée à osslsigncode pour la chaîne et l horodatage" \
+  'grep -c "microsoft-identity-verification-root-2020.pem" "$work/ossl.args" | grep -qx 2'
+sed 's/CN=PULSE MyIT,O=PULSE MyIT,L=Clisson,C=FR/CN=Autre editeur,O=Autre,C=FR/' "$work/ossl-ok" > "$work/ossl-autre"
+check "verify.sh : autre signataire refusé" '! fake_verify "$work/ossl-autre" && grep -q "seul CN=PULSE MyIT" "$work/verify.log"'
+sed '0,/CN=PULSE MyIT,O=PULSE MyIT/s//CN=PULSE MyIT Bis,O=PULSE MyIT/' "$work/ossl-ok" > "$work/ossl-prefixe"
+check "verify.sh : CN qui commence par PULSE MyIT refusé" '! fake_verify "$work/ossl-prefixe"'
+sed '0,/CN=PULSE MyIT,O=PULSE MyIT/s//CN=Autre,CN=PULSE MyIT,O=PULSE MyIT/' "$work/ossl-ok" > "$work/ossl-deux-cn"
+check "verify.sh : deux CN refusés" '! fake_verify "$work/ossl-deux-cn"'
+grep -v -e '^Countersignatures' -e 'Timestamp' "$work/ossl-ok" | sed 's/^Signature verification: ok$/Timestamp is not available\nSignature verification: ok/' > "$work/ossl-sans-ts"
+check "verify.sh : signature sans horodatage refusée" '! fake_verify "$work/ossl-sans-ts"'
+sed 's/^Timestamp Server Signature verification: ok$/Timestamp Server Signature verification: failed/; s/^Succeeded$/Failed/' "$work/ossl-ok" > "$work/ossl-ts-ko"
+check "verify.sh : horodatage refusé, même avec un code de sortie 0 (osslsigncode#509)" '! fake_verify "$work/ossl-ts-ko" 0'
+sed 's/^Signature verification: ok$/Signature verification: failed/' "$work/ossl-ok" > "$work/ossl-chaine-ko"
+check "verify.sh : chaîne refusée, même avec un code de sortie 0" '! fake_verify "$work/ossl-chaine-ko" 0'
+{ sed '/^Succeeded$/d' "$work/ossl-ok"; echo "Signature Index: 1  (Unauthenticated Attribute)"; echo "Succeeded"; } > "$work/ossl-deux"
+check "verify.sh : deux signatures refusées" '! fake_verify "$work/ossl-deux"'
+check "verify.sh : code de sortie non nul refusé" '! fake_verify "$work/ossl-ok" 1'
+printf 'No signature found\nFailed\n' > "$work/ossl-nu"
+check "verify.sh : binaire non signé refusé" '! fake_verify "$work/ossl-nu" 1'
+check "verify.sh : sortie qui ne conclut pas Succeeded refusée" \
+  'sed "/^Succeeded$/d" "$work/ossl-ok" > "$work/ossl-sans-fin" && ! fake_verify "$work/ossl-sans-fin"'
+
+# sign.sh : jsign simulé (java) ; les trois valeurs arrivent par l'environnement, jamais en argument, et
+# sont masquées dans le journal, même quand jsign les cite.
+mkdir -p "$work/secrets"
+printf '%s\n' "tenant-0f1e2d3c" > "$work/secrets/azure_tenant_id"
+printf '%s\n' "client-4b5a6978" > "$work/secrets/azure_client_id"
+printf '%s' "s3cr3t~valeur.CLIENT" > "$work/secrets/azure_client_secret"
+cat > "$work/bin/java" <<'FAKE'
+#!/bin/sh
+printf '%s\n' "$@" > "$FAKE_DIR/java.args"
+printf '%s|%s|%s\n' "$AZURE_TENANT_ID" "$AZURE_CLIENT_ID" "$AZURE_CLIENT_SECRET" > "$FAKE_DIR/java.env"
+echo "AADSTS7000215: Invalid client secret for app $AZURE_CLIENT_ID in tenant $AZURE_TENANT_ID ($AZURE_CLIENT_SECRET)"
+for f do :; done
+[ "${FAKE_JAVA_CODE:-0}" = 0 ] && printf signe >> "$f"
+exit "${FAKE_JAVA_CODE:-0}"
+FAKE
+chmod +x "$work/bin/java"
+cp "$work/win-nu/x86_64-pc-windows-msvc/rmm-agent.exe" "$work/a-signer.exe"
+fake_sign() { FAKE_DIR="$work" FAKE_JAVA_CODE="${1:-0}" SIGNING_SECRETS_DIR="$work/secrets" PATH="$work/bin:$PATH" \
+  sh "$scripts/sign.sh" "$work/a-signer.exe" > "$work/sign.log" 2>&1; }
+check "sign.sh : jsign appelé, binaire modifié" 'fake_sign && [ "$(tail -c 5 "$work/a-signer.exe")" = signe ]'
+check "sign.sh : profil, horodatage RFC 3161 et --replace" \
+  'grep -qx "pulsemyit-signing/pulsemyit-public" "$work/java.args" && grep -qx TRUSTEDSIGNING "$work/java.args" && grep -qx RFC3161 "$work/java.args" && grep -qx -- --replace "$work/java.args" && grep -qx "http://timestamp.acs.microsoft.com" "$work/java.args"'
+check "sign.sh : identifiants par l environnement, sans fin de ligne" \
+  '[ "$(cat "$work/java.env")" = "tenant-0f1e2d3c|client-4b5a6978|s3cr3t~valeur.CLIENT" ]'
+check "sign.sh : aucune valeur secrète en argument" \
+  '! grep -q -e tenant-0f1e2d3c -e client-4b5a6978 -e "s3cr3t~valeur" "$work/java.args"'
+check "sign.sh : journal masqué" \
+  '! grep -q -e tenant-0f1e2d3c -e client-4b5a6978 -e "s3cr3t~valeur" "$work/sign.log" && grep -q "app \*\*\* in tenant \*\*\* (\*\*\*)" "$work/sign.log"'
+check "sign.sh : échec de jsign remonté, journal masqué" \
+  '! fake_sign 1 && grep -q "jsign a échoué" "$work/sign.log" && ! grep -q "s3cr3t~valeur" "$work/sign.log"'
+rm "$work/secrets/azure_client_secret"
+check "sign.sh : secret manquant refusé" '! fake_sign'
+check "Dockerfile Windows : secrets Azure montés par BuildKit, jamais en argument de construction" \
+  'grep -q "mount=type=secret,id=azure_client_secret" "$scripts/Dockerfile" && ! grep -Eqi "^ARG .*(AZURE|SECRET|TENANT|CLIENT)" "$scripts/Dockerfile"'
+check "Dockerfile Windows : jsign et osslsigncode vérifiés par SHA-256" \
+  '[ "$(grep -c "sha256sum -c -" "$scripts/Dockerfile")" -ge 2 ] && grep -q "^ARG JSIGN_SHA256=[0-9a-f]\{64\}$" "$scripts/Dockerfile" && grep -q "^ARG OSSLSIGNCODE_SHA256=[0-9a-f]\{64\}$" "$scripts/Dockerfile"'
+check "agent-windows.yml : aucun secret dans build-args, garde de signature au tag" \
+  '! awk "/build-args: [|]/ { b = 1; next } b && /^ +[A-Z_]+=/ { print; next } { b = 0 }" "$root/.seve/workflows/agent-windows.yml" | grep -q "secrets[.]" && grep -q "check-dist.sh signe dist" "$root/.seve/workflows/agent-windows.yml"'
 
 [ "$failures" = 0 ] || { echo "$failures échec(s)" >&2; exit 1; }
 echo "scripts de construction de l'agent Windows : tout est vert"

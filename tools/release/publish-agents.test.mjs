@@ -6,10 +6,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { PublishError, plan, publish } from './publish-agents.mjs'
+import { PublishError, WINDOWS_SIGNING_CONF, plan, publish } from './publish-agents.mjs'
 
 const sha = (text) => createHash('sha256').update(text).digest('hex')
 
@@ -78,6 +78,29 @@ test('plan : manifeste partiellement signé refusé avant tout envoi (issue #39)
   const windows = fixture(t)
   windows.windows.manifest.files[1].signed = true
   assert.throws(() => plan(windows), /signature partielle/)
+})
+
+test('plan : signature Windows active (ADR 0032), exe non signé refusé avant tout envoi', (t) => {
+  const sources = fixture(t)
+  assert.throws(() => plan(sources, { windowsSigningRequired: true }), /agent Windows non signé par Azure Artifact Signing \(signed: false/)
+  // Signé, mais par un autre moyen qu'Azure (secret BuildKit `signing`) : refusé aussi.
+  sources.windows.manifest.signed = true
+  sources.windows.manifest.signing = 'custom'
+  for (const entry of sources.windows.manifest.files) entry.signed = true
+  assert.throws(() => plan(sources, { windowsSigningRequired: true }), /signing: custom/)
+  sources.windows.manifest.signing = 'azure'
+  assert.equal(plan(sources, { windowsSigningRequired: true }).items.filter((i) => i.os_family === 'windows').length, 2)
+  // Signature active mais un seul exe signé : signature partielle refusée.
+  sources.windows.manifest.files[1].signed = false
+  assert.throws(() => plan(sources, { windowsSigningRequired: true }), /signature partielle/)
+})
+
+test('plan : signature Windows inactive, exe non signé accepté', (t) => {
+  assert.equal(plan(fixture(t)).items.filter((i) => i.os_family === 'windows').length, 2)
+})
+
+test('la configuration qui active la signature Windows existe dans le dépôt', () => {
+  assert.ok(existsSync(WINDOWS_SIGNING_CONF), 'build/agent-windows/signature-azure.conf : signature Windows active (ADR 0032)')
 })
 
 test('plan : manifeste sans champ « signed » refusé', (t) => {

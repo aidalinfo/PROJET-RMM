@@ -4,10 +4,11 @@
 #      binaire par VERIFY_COMMAND, obligatoire dès que SIGN_COMMAND l'est (issue #39) : `signed: true`
 #      n'est écrit qu'après une vérification réussie, jamais sur un simple changement d'empreinte ;
 #   2. contrôle de l'en-tête PE de chaque binaire (machine attendue pour sa cible) ;
-#   3. manifeste manifest.json (nom, cible, taille, SHA-256, machine PE ; version, commit),
-#      calculé APRÈS la signature (CDC §4.3 mécanisme 8).
+#   3. manifeste manifest.json (nom, cible, taille, SHA-256, machine PE ; version, commit ; `signed` et
+#      `signing` = azure | custom | none, ADR 0032), calculé APRÈS la signature (CDC §4.3 mécanisme 8).
 #
-# Usage : SIGN_COMMAND=… VERIFY_COMMAND=… GIT_COMMIT=… finalize.sh <sortie> <Cargo.toml du workspace>
+# Usage : SIGN_COMMAND=… VERIFY_COMMAND=… SIGNING=azure|custom GIT_COMMIT=… \
+#           finalize.sh <sortie> <Cargo.toml du workspace>
 # Les deux commandes reçoivent le chemin du binaire en dernier argument ; VERIFY_COMMAND sort en erreur si
 # la signature est absente, invalide ou d'un autre signataire. Dans l'image, elles viennent du secret
 # BuildKit `signing`, jamais d'un argument de construction (Dockerfile).
@@ -19,6 +20,9 @@ workspace_manifest=$2
 commit=${GIT_COMMIT:-unknown}
 sign_command=${SIGN_COMMAND:-}
 verify_command=${VERIFY_COMMAND:-}
+# Origine de la signature, recopiée dans le manifeste : azure (Azure Artifact Signing, sign.sh), custom
+# (secret BuildKit `signing`) ; toujours none sans SIGN_COMMAND.
+signing=${SIGNING:-custom}
 
 if [ -n "$sign_command" ] && [ -z "$verify_command" ]; then
   echo "SIGN_COMMAND sans VERIFY_COMMAND : une signature non vérifiée n'est jamais déclarée (issue #39)" >&2
@@ -52,8 +56,13 @@ files=$(find "$out" -name '*.exe' -type f | sort)
 
 signed=false
 if [ -z "$sign_command" ]; then
-  echo "signature DÉSACTIVÉE (lot 8 reporté) : binaires NON signés, SIGN_COMMAND vide"
+  signing=none
+  echo "signature DÉSACTIVÉE : binaires NON signés, SIGN_COMMAND vide (secrets de signature absents, ADR 0032)"
 else
+  case "$signing" in
+    azure|custom) ;;
+    *) echo "SIGNING inconnu : « $signing » (azure ou custom)" >&2; exit 1 ;;
+  esac
   for file in $files; do
     before=$(sha256sum "$file" | cut -d' ' -f1)
     echo "signature de $file"
@@ -91,6 +100,7 @@ cat > "$out/manifest.json" <<JSON
   "version": "$version",
   "commit": "$commit",
   "signed": $signed,
+  "signing": "$signing",
   "files": [
 $entries
   ]

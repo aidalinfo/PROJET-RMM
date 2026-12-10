@@ -21,9 +21,13 @@ Rust, console Nuxt 4. **La spécification est `docs/CDC.md` : elle fait foi.** L
 - **Tests obligatoires dans chaque lot** (CDC §6.1). Pas de `catch` vide : en Rust, pas de `let _ =` sur un
   `Result`, pas d'`unwrap()` hors tests (lints du workspace).
 - **Aucun secret dans le code ni en argument de ligne de commande** (S11).
-- **Lot 8 (signature de code)** : **Windows et Linux reportés**, agents non signés ; la chaîne de production
-  des binaires garde une étape de signature configurable, désactivée par défaut, documentée avec la chaîne de
-  construction des binaires. **macOS : signé par un certificat interne stable** (`rcodesign`, secrets de
+- **Lot 8 (signature de code)** : **Linux reporté**, agent non signé ; la chaîne de production des binaires
+  garde une étape de signature configurable, désactivée par défaut, documentée avec la chaîne de construction
+  des binaires. **Windows : signé par Azure Artifact Signing** (profil `pulsemyit-public`, éditeur
+  `CN=PULSE MyIT`, horodaté ; jsign et osslsigncode figés ; secrets de livraison `RMM_WINDOWS_SIGNING_*`,
+  ADR 0032) ; sans les secrets, construction verte et binaire non signé, **sauf au tag `v*`** (rouge), et
+  `publish-agents.mjs` refuse de publier un exe non signé tant que `build/agent-windows/signature-azure.conf`
+  existe. **macOS : signé par un certificat interne stable** (`rcodesign`, secrets de
   livraison `RMM_MACOS_SIGNING_*`, ADR 0017), **sans Developer ID ni notarisation** (Gatekeeper avertit) ;
   sans les secrets, la construction reste verte et le binaire non signé.
 
@@ -69,8 +73,8 @@ Noms de paquets Rust : `rmm-<dossier>` (nom de code tant que le nom du produit n
   l'agent utilise rustls avec un fournisseur cryptographique en Rust pur, ou la vérification Windows passe
   par l'image de construction.
 - Les `.exe` sont produits par la chaîne de construction des binaires (image Docker, `seve/docker-build`),
-  avec l'étape de signature désactivée. La validation fonctionnelle se fait sur une VM Windows pilotée
-  depuis le poste du développeur ; les mesures du lot 4 exigent une machine x86_64 réelle.
+  signés par Azure Artifact Signing quand le run reçoit les secrets (ADR 0032). La validation fonctionnelle
+  se fait sur une VM Windows pilotée depuis le poste du développeur ; les mesures du lot 4 exigent une machine x86_64 réelle.
 
 ## Conventions
 
