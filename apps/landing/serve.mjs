@@ -2,10 +2,12 @@
 // Développement : `pnpm --filter @rmm/landing dev` (port 3000 par défaut, `PORT` pour en changer).
 // Production : image build/landing/Dockerfile, qui sert le seul dossier public (`LANDING_ROOT`) avec un
 // cache court (`LANDING_CACHE_CONTROL`).
+// Adresse publique du site : `SITE_URL` ci-dessous, seule source des URL absolues des pages (canonical,
+// hreflang, og:url, og:image), surchargeable par `LANDING_SITE_URL` (préproduction, autre domaine).
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
-import { extname, join, normalize, resolve, sep } from 'node:path'
+import { extname, join, normalize, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url))
@@ -21,6 +23,28 @@ export const TYPES = {
   '.png': 'image/png',
   '.woff2': 'font/woff2',
   '.md': 'text/markdown; charset=utf-8'
+}
+
+/**
+ * Adresse publique de la landing, sans barre finale. Les pages HTML n'écrivent jamais le domaine : elles
+ * portent le jeton `{{SITE_URL}}`, remplacé à chaque réponse par `renderPage` (issue #167).
+ */
+export const SITE_URL = 'https://palmi-project.org'
+export const SITE_URL_TOKEN = '{{SITE_URL}}'
+
+/** Valide une adresse de site (https, sans chemin ni requête) et retire la barre finale. */
+export function siteUrl (value = SITE_URL) {
+  const url = new URL(value)
+  if (url.protocol !== 'https:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
+    throw new Error(`adresse du site non chiffrée : ${value}`)
+  }
+  if (url.pathname !== '/' || url.search || url.hash) throw new Error(`adresse du site avec un chemin : ${value}`)
+  return url.origin
+}
+
+/** Page HTML servie : le jeton `{{SITE_URL}}` remplacé par l'adresse du site. */
+export function renderPage (html, site = SITE_URL) {
+  return html.split(SITE_URL_TOKEN).join(siteUrl(site))
 }
 
 /**
@@ -63,8 +87,9 @@ export const SECURITY_HEADERS = {
 }
 
 /** Crée le serveur (sans l'écouter) qui sert le dossier `root`. */
-export function landingServer (root = ROOT, { cacheControl = 'no-store' } = {}) {
+export function landingServer (root = ROOT, { cacheControl = 'no-store', site = SITE_URL } = {}) {
   const base = resolve(root)
+  const origin = siteUrl(site)
   return createServer(async (req, res) => {
     try {
       const path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname)
@@ -74,10 +99,21 @@ export function landingServer (root = ROOT, { cacheControl = 'no-store' } = {}) 
         res.writeHead(403, SECURITY_HEADERS).end('Interdit')
         return
       }
-      if ((await stat(file).catch(() => null))?.isDirectory()) file = join(file, 'index.html')
-      const body = await readFile(file)
+      if ((await stat(file).catch(() => null))?.isDirectory()) {
+        // `/en` → `/en/` : les chemins relatifs de la page (`../vendor/…`) se résolvent depuis le dossier.
+        if (!path.endsWith('/')) {
+          // cible tirée du dossier résolu (jamais du chemin reçu : `//hôte/..` mènerait ailleurs)
+          const target = `/${relative(base, file).split(sep).map(encodeURIComponent).join('/')}/`.replace(/^\/+/, '/')
+          res.writeHead(301, { Location: target, ...SECURITY_HEADERS }).end()
+          return
+        }
+        file = join(file, 'index.html')
+      }
       const type = TYPES[extname(file)] ?? 'application/octet-stream'
-      const csp = type.startsWith('text/html') ? { 'Content-Security-Policy': contentSecurityPolicy(body.toString('utf8')) } : {}
+      const html = type.startsWith('text/html')
+      const raw = await readFile(file)
+      const body = html ? Buffer.from(renderPage(raw.toString('utf8'), origin), 'utf8') : raw
+      const csp = html ? { 'Content-Security-Policy': contentSecurityPolicy(body.toString('utf8')) } : {}
       res.writeHead(200, {
         'Content-Type': type,
         'Cache-Control': cacheControl,
@@ -98,7 +134,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const port = Number(process.env.PORT) || 3000
   const root = process.env.LANDING_ROOT || ROOT
   const cacheControl = process.env.LANDING_CACHE_CONTROL || 'no-store'
-  const server = landingServer(root, { cacheControl })
+  const site = process.env.LANDING_SITE_URL || SITE_URL
+  const server = landingServer(root, { cacheControl, site })
   server.listen(port, () => console.log(`Landing servie sur http://localhost:${port}/`))
   // Arrêt propre sous Kubernetes (SIGTERM) : Node, PID 1 du conteneur, n'a pas de gestionnaire par défaut.
   for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => server.close(() => process.exit(0)))
