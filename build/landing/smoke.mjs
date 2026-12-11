@@ -1,5 +1,5 @@
 // Essai de fumée de l'image de la landing (cible `smoke` du Dockerfile), lancé DANS l'image finale :
-// le point d'entrée démarre et sert la page, un script, une image et chaque police déclarée par la page
+// le point d'entrée démarre et sert la page, le favicon, une image et chaque police déclarée par la page
 // avec leur type ; les fichiers du paquet qui ne sont pas publics (serveur, README, tests) ne sont pas servis.
 import { spawn } from 'node:child_process'
 
@@ -24,17 +24,17 @@ for (let attempt = 0; attempt < 40 && !page; attempt += 1) {
 }
 if (!page) fail('la landing ne répond pas')
 const body = await page.text()
-if (page.status !== 200 || !body.includes("var PRODUCT_NAME = 'Pulse RMM'")) fail(`page d'accueil : ${page.status}`)
+if (page.status !== 200 || !body.includes('<title>PALMI')) fail(`page d'accueil : ${page.status}`)
 if (page.headers.get('cache-control') !== 'public, max-age=300') fail(`cache : ${page.headers.get('cache-control')}`)
-// Issue #103 : politique de contenu posée, three.js et les polices servis par l'image elle-même.
+// Issue #103 : politique de contenu posée, polices servies par l'image elle-même.
 const csp = page.headers.get('content-security-policy') ?? ''
 if (!/script-src 'self' 'sha256-/.test(csp)) fail(`CSP : ${csp}`)
 if (!csp.split('; ').includes("font-src 'self'") || /https?:/.test(csp)) fail(`CSP, origine tierce : ${csp}`)
 if (/fonts\.googleapis|fonts\.gstatic/.test(body)) fail('la page charge encore Google Fonts')
-// Polices : chaque fichier des @font-face de la page est dans l'image, en woff2, pour les trois familles.
+// Polices : chaque fichier des @font-face de la page est dans l'image, en woff2, pour les deux familles.
 const fonts = [...new Set([...body.matchAll(/url\("?(vendor\/fonts\/[^")]+\.woff2)"?\)/g)].map((m) => `/${m[1]}`))]
-for (const family of ['archivo', 'ibm-plex-sans', 'ibm-plex-mono']) {
-  if (!fonts.some((path) => path.startsWith(`/vendor/fonts/${family}/`))) fail(`police ${family} absente de la page`)
+for (const family of ['geist-sans/Geist-', 'geist-mono/GeistMono-']) {
+  if (!fonts.some((path) => path.includes(`/${family}`))) fail(`police ${family} absente de la page`)
 }
 for (const path of fonts) {
   const response = await fetch(base + path)
@@ -42,7 +42,7 @@ for (const path of fonts) {
   if (response.status !== 200 || response.headers.get('content-type') !== 'font/woff2') fail(`${path} : ${response.status} ${response.headers.get('content-type')}`)
   if (bytes.subarray(0, 4).toString('latin1') !== 'wOF2') fail(`${path} : pas un fichier woff2`)
 }
-const expected = { '/vendor/three/build/three.module.min.js': 'text/javascript', '/vendor/three/examples/jsm/postprocessing/UnrealBloomPass.js': 'text/javascript', '/scene.js': 'text/javascript', '/ecrans.js': 'text/javascript', '/stills/ouverture.webp': 'image/webp', '/symbole-bleu.svg': 'image/svg+xml', '/captures/bureau.webp': 'image/webp', '/captures/captures.js': 'text/javascript', '/email/rmm-hub.png': 'image/png', '/juridique/cgu.html': 'text/html', '/juridique/juridique.css': 'text/css' }
+const expected = { '/palmi-tuile.svg': 'image/svg+xml', '/ecrans/02-parc-sombre.webp': 'image/webp', '/ecrans/05-confirmation-clair.webp': 'image/webp', '/email/rmm-hub.png': 'image/png', '/juridique/cgu.html': 'text/html', '/juridique/juridique.css': 'text/css' }
 for (const [path, type] of Object.entries(expected)) {
   const response = await fetch(base + path)
   await response.arrayBuffer()

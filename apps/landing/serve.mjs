@@ -33,10 +33,10 @@ export function inlineScriptHashes (html) {
 }
 
 /**
- * Politique de contenu de la landing (issue #103) : seul le code servi par l'image s'exécute (three.js est
- * dans vendor/three, plus de CDN), avec les empreintes des scripts en ligne de la page. Polices et feuilles
- * de style viennent aussi de l'image (vendor/fonts, plus de Google Fonts) : aucune origine tierce. Les
- * styles en ligne restent permis, la page en use (`<style>`, `style=`) et la scène écrit dans les styles.
+ * Politique de contenu de la landing (issue #103) : seul le code servi par l'image s'exécute, avec les
+ * empreintes des scripts en ligne de la page. Polices et feuilles de style viennent aussi de l'image
+ * (vendor/fonts, plus de Google Fonts) : aucune origine tierce. Les styles en ligne restent permis, la page
+ * en use (`<style>`, `style=`, propriétés écrites par le script) ; `data:` sert au motif SVG de l'ouverture.
  */
 export function contentSecurityPolicy (html = '') {
   return [

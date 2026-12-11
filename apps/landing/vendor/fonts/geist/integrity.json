@@ -1,0 +1,16 @@
+{
+  "package": "geist",
+  "version": "1.9.2",
+  "source": "https://registry.npmjs.org/geist/-/geist-1.9.2.tgz",
+  "tarballIntegrity": "sha512-UU1x2q5Khob0+i4csFvXk1Ki4DePdu7xISuXyEcj1tzQMg64oN7Kbuy4e5z5QhcUWbbvOMJNs3ZxYQqpsEMV3w==",
+  "license": "OFL-1.1",
+  "note": "Fichiers non modifiés du paquet npm, chemins du paquet sans le dossier dist/ (ignoré par git) : dist/fonts/geist-sans/… → fonts/geist-sans/…. Geist 400, 500, 600 et Geist Mono 400, 500, mêmes fichiers que apps/console/public/fonts. Empreintes vérifiées par apps/landing/tests/landing.test.mjs.",
+  "files": {
+    "LICENSE.txt": "930853ee1daa68554d9e35c8a9175affb74f699fad9a5da6ee5ebe76379d9137",
+    "fonts/geist-mono/GeistMono-Medium.woff2": "247179b5a0a8baca5f46fd0e031bb7af475a5293ccbaeee21920ecab29806846",
+    "fonts/geist-mono/GeistMono-Regular.woff2": "9f1fb60a7c2b9320990c8703c347508e814e010a5958cc610be4b020d18bb0c8",
+    "fonts/geist-sans/Geist-Medium.woff2": "5f0af5c55a6853b550e5b70bac054fb70aca977a1d7a3195f5c6953b6b19d553",
+    "fonts/geist-sans/Geist-Regular.woff2": "9b2554b1bab7a16b7e592f24a2928776ee337c1038739f6d09be95e16afcd5aa",
+    "fonts/geist-sans/Geist-SemiBold.woff2": "adde6a779fb07a4fd4b52bc93d61cdcc8e3a466e6216de8ba7a84ff93fe02068"
+  }
+}

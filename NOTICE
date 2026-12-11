@@ -30,6 +30,8 @@ Ressources tierces distribuées
   Copyright (c) 2023 Vercel, in collaboration with basement.studio.
   Polices de la console, fichiers woff2 non modifiés tirés du paquet npm `geist` 1.9.2 et renommés
   `<Famille>-<graisse>.woff2` : apps/console/public/fonts/ (texte de la licence : OFL-Geist.txt).
+  Polices de la landing, mêmes fichiers aux chemins du paquet (Geist 400, 500, 600, Geist Mono 400, 500) :
+  apps/landing/vendor/fonts/geist/ (texte de la licence : LICENSE.txt ; empreintes : integrity.json).
 
 - Material Symbols — https://github.com/google/material-design-icons — Apache License 2.0
   Copyright 2022 Google LLC.
@@ -37,25 +39,9 @@ Ressources tierces distribuées
   blanc 60×60 pour le signe des courriels de la console, servi par la console : apps/console/public/email/rmm-hub.png
   (cité par apps/console/server/lib/email/brand-mark.ts). Copie identique publiée par la landing
   (apps/landing/email/rmm-hub.png), citée par les courriels envoyés avant le service par la console.
-
-- three.js — https://github.com/mrdoob/three.js — MIT License
-  Copyright © 2010-2024 three.js authors.
-  Bibliothèque 3D de la landing, fichiers non modifiés tirés du paquet npm `three` 0.170.0
-  (`build/three.module.min.js` et les modules de `examples/jsm/` utilisés) : apps/landing/vendor/three/
-  (texte de la licence : LICENSE ; empreintes : integrity.json).
-
-- Archivo — https://github.com/Omnibus-Type/Archivo — SIL Open Font License 1.1
-  Copyright 2020 The Archivo Project Authors.
-  Police de titre de la landing (variable, graisse et chasse), fichier woff2 non modifié tiré du paquet
-  npm `@fontsource-variable/archivo` 5.3.1 (sous-ensemble latin) : apps/landing/vendor/fonts/archivo/
-  (texte de la licence : LICENSE ; empreintes : integrity.json).
-
-- IBM Plex Sans et IBM Plex Mono — https://github.com/IBM/plex — SIL Open Font License 1.1
-  Copyright 2017, 2019 IBM Corp. All rights reserved.
-  Polices de texte et de code de la landing, fichiers woff2 non modifiés tirés des paquets npm
-  `@fontsource/ibm-plex-sans` 5.3.1 (graisses 400, 500, 600) et `@fontsource/ibm-plex-mono` 5.3.2
-  (graisses 400, 500), sous-ensemble latin : apps/landing/vendor/fonts/ibm-plex-sans/ et
-  apps/landing/vendor/fonts/ibm-plex-mono/ (texte de la licence : LICENSE ; empreintes : integrity.json).
+  Icônes de la landing (menu, flèche, coche, clé, historique, serveur, poste, inventaire, partage d'écran,
+  fusée, règle, terminal, mise à jour, journal, dossier, immeuble, synchronisation, téléchargement), tracés
+  Material Symbols arrondis incorporés en symboles SVG dans apps/landing/index.html.
 
 - OpenH264 — https://github.com/cisco/openh264 — licence BSD à 2 clauses (BSD-2-Clause)
   Copyright (c) 2013, Cisco Systems. All rights reserved.

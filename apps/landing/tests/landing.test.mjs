@@ -47,19 +47,12 @@ test('chaque import relatif des scripts pointe vers un fichier existant', () => 
   }
 })
 
-// Issue #103 : la page n'exécute que du code servi par sa propre image, plus de CDN (jsDelivr).
-test("l'importmap ne pointe que vers des fichiers du dépôt (vendor/three)", () => {
-  const m = html.match(/<script type="importmap">([\s\S]*?)<\/script>/)
-  assert.ok(m, 'importmap absente')
-  const { imports } = JSON.parse(m[1])
-  assert.ok(imports.three, 'entrée « three » absente')
-  for (const [name, url] of Object.entries(imports)) {
-    assert.match(url, /^\.\/vendor\/three\//, `${name} : ${url} n'est pas servi par la landing`)
-  }
-  assert.ok(existsSync(join(ROOT, imports.three)), `${imports.three} introuvable`)
-  const addons = [...html.matchAll(/import\('three\/addons\/([^']+)'\)/g)].map((x) => x[1])
-  assert.ok(addons.length > 0, 'aucun module complémentaire importé')
-  for (const a of addons) assert.ok(existsSync(join(ROOT, imports['three/addons/'], a)), `three/addons/${a} introuvable`)
+// La landing PALMI n'a plus de scène 3D : ni three.js, ni importmap, ni module, ni script externe.
+test('la page ne charge ni scène 3D ni script externe', () => {
+  assert.ok(!/<script type="importmap">/.test(html), 'importmap présente')
+  assert.ok(!/<script\b[^>]*\bsrc=/.test(html), 'script externe chargé')
+  assert.ok(!/\bthree\b|scene\.js|ecrans\.js|WebGL/i.test(html), 'trace de la scène 3D')
+  assert.ok(!existsSync(join(ROOT, 'vendor/three')), 'vendor/three encore présent')
 })
 
 // Issue #103 : polices comprises, la page ne charge rien d'un tiers (plus de Google Fonts).
@@ -85,12 +78,9 @@ function walk (dir, d = dir) {
   return readdirSync(d).flatMap((n) => statSync(join(d, n)).isDirectory() ? walk(dir, join(d, n)) : [relative(dir, join(d, n)).split('\\').join('/')])
 }
 
-// vendor/<paquet>/integrity.json décrit un paquet npm copié sans modification : three.js et les polices.
+// vendor/<paquet>/integrity.json décrit un paquet npm copié sans modification : les polices Geist.
 const VENDORED = {
-  three: 'three',
-  'fonts/archivo': '@fontsource-variable/archivo',
-  'fonts/ibm-plex-sans': '@fontsource/ibm-plex-sans',
-  'fonts/ibm-plex-mono': '@fontsource/ibm-plex-mono'
+  'fonts/geist': 'geist'
 }
 
 test('chaque fichier de vendor/ vient du paquet npm déclaré (empreintes)', () => {
@@ -106,7 +96,7 @@ test('chaque fichier de vendor/ vient du paquet npm déclaré (empreintes)', () 
     assert.equal(manifest.package, name)
     assert.match(manifest.version, /^\d+\.\d+\.\d+$/)
     assert.match(manifest.tarballIntegrity, /^sha512-/)
-    assert.ok(manifest.files.LICENSE, `vendor/${sub} : licence absente`)
+    assert.ok(Object.keys(manifest.files).some((f) => /^LICENSE(\.txt)?$/.test(f)), `vendor/${sub} : licence absente`)
     if (sub.startsWith('fonts/')) assert.equal(manifest.license, 'OFL-1.1', `vendor/${sub} : licence ${manifest.license}`)
     const present = walk(dir).filter((f) => f !== 'integrity.json').sort()
     assert.deepEqual(present, Object.keys(manifest.files).sort(), `fichiers de vendor/${sub} différents de integrity.json`)
@@ -128,32 +118,28 @@ function fontFaces () {
 
 test('les polices sont déclarées en local et servies depuis vendor/fonts', () => {
   const faces = fontFaces()
-  assert.deepEqual([...new Set(faces.map((f) => f.family))].sort(), ['Archivo', 'IBM Plex Mono', 'IBM Plex Sans'])
+  assert.deepEqual([...new Set(faces.map((f) => f.family))].sort(), ['Geist', 'Geist Mono'])
   const used = new Set()
   for (const face of faces) {
     assert.ok(face.weights, `${face.family} : graisse absente`)
     assert.equal(face.src.length, 1, `${face.family} : une seule source attendue`)
     const { url, format } = face.src[0]
     assert.equal(format, 'woff2')
-    assert.match(url, /^vendor\/fonts\/[^/]+\/files\/[^/]+\.woff2$/, `${face.family} : ${url}`)
+    assert.match(url, /^vendor\/fonts\/[^/]+\/[^?#]+\.woff2$/, `${face.family} : ${url}`)
     assert.ok(existsSync(join(ROOT, url)), `${url} introuvable`)
     assert.equal(readFileSync(join(ROOT, url)).subarray(0, 4).toString('latin1'), 'wOF2', `${url} n'est pas un woff2`)
     used.add(url)
   }
   const shipped = walk(join(ROOT, 'vendor/fonts')).filter((f) => f.endsWith('.woff2')).map((f) => `vendor/fonts/${f}`)
   assert.deepEqual(shipped.sort(), [...used].sort(), 'polices copiées et polices déclarées différentes')
-  // familles des variables CSS de la page, et graisses que les écrans dessinés attendent (ecrans.js)
-  for (const v of ['--f-display', '--f-text', '--f-mono']) {
+  // familles des variables CSS de la page
+  for (const v of ['--sans', '--mono']) {
     const family = html.match(new RegExp(`${v}:\\s*"([^"]+)"`))?.[1]
     assert.ok(faces.some((f) => f.family === family), `${v} : ${family} sans @font-face`)
   }
-  const ecrans = readFileSync(join(ROOT, 'ecrans.js'), 'utf8')
-  const loads = [...ecrans.matchAll(/document\.fonts\.load\('(\d+) \d+px "([^"]+)"'\)/g)]
-  assert.ok(loads.length > 0, 'ecrans.js ne charge plus de police')
-  for (const [, weight, family] of loads) {
-    const w = Number(weight)
-    assert.ok(faces.some((f) => f.family === family && f.weights[0] <= w && w <= f.weights[1]), `${family} ${w} : aucune règle @font-face`)
-  }
+  // pages juridiques : polices déclarées par la page d'accueil
+  const legalCss = readFileSync(join(ROOT, 'juridique/juridique.css'), 'utf8')
+  for (const [, url] of legalCss.matchAll(/url\("\.\.\/([^"]+)"\)/g)) assert.ok(used.has(url), `juridique.css : ${url} non déclarée par index.html`)
   // préchargements : des polices déclarées, avec crossorigin (sinon téléchargées deux fois)
   const preloads = [...html.matchAll(/<link rel="preload"[^>]*>/g)].map((m) => m[0])
   assert.ok(preloads.length > 0, 'aucune police préchargée')
@@ -167,8 +153,8 @@ test('la politique de contenu autorise les seuls scripts du même domaine et les
   const csp = contentSecurityPolicy(html)
   const scriptSrc = csp.split('; ').find((d) => d.startsWith('script-src '))
   const hashes = inlineScriptHashes(html)
-  // trois scripts classiques ou modules en ligne, plus l'importmap
-  assert.equal(hashes.length, 4, `scripts en ligne : ${hashes.length}`)
+  // deux scripts en ligne : la classe `js` posée dans l'en-tête, et le script de page
+  assert.equal(hashes.length, 2, `scripts en ligne : ${hashes.length}`)
   assert.equal(scriptSrc, ["script-src 'self'", ...hashes].join(' '))
   assert.ok(!/unsafe-inline|unsafe-eval|https?:/.test(scriptSrc), scriptSrc)
   for (const d of ["default-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"]) {
@@ -179,8 +165,8 @@ test('la politique de contenu autorise les seuls scripts du même domaine et les
   assert.ok(csp.split('; ').includes("style-src 'self' 'unsafe-inline'"), csp)
   assert.ok(!/https?:|googleapis|gstatic/.test(csp), csp)
   // empreinte telle que le navigateur la calcule : texte exact entre les balises
-  const importmap = html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]
-  assert.ok(hashes.includes(`'sha256-${createHash('sha256').update(importmap).digest('base64')}'`))
+  const first = html.match(/<script>([\s\S]*?)<\/script>/)[1]
+  assert.ok(hashes.includes(`'sha256-${createHash('sha256').update(first).digest('base64')}'`))
 })
 
 test('aucun tiret cadratin ni demi-cadratin dans les textes', () => {
@@ -198,17 +184,22 @@ test("aucune occurrence de l'ancien nom de travail", () => {
   }
 })
 
-test('PRODUCT_NAME vaut « Pulse RMM »', () => {
-  const m = html.match(/var PRODUCT_NAME = '([^']*)'/)
-  assert.ok(m, 'PRODUCT_NAME absent')
-  assert.equal(m[1], 'Pulse RMM')
+test('la page porte le nom PALMI et plus « Pulse RMM »', () => {
+  assert.match(html, /<title>PALMI · /)
+  assert.ok(!/Pulse RMM/.test(html), 'ancien nom « Pulse RMM » dans la page')
 })
 
-// Sept images fixes de la scène ; l'écran des fonctions du repli montre la capture du bureau.
-test('les sept images de repli référencées existent', () => {
-  const stills = new Set([...html.matchAll(/src="(stills\/[^"]+\.webp)"/g)].map((m) => m[1]))
-  assert.equal(stills.size, 7, `images de repli référencées : ${[...stills].join(', ')}`)
-  for (const s of stills) assert.ok(existsSync(join(ROOT, s)), `${s} introuvable`)
+// Écrans de la console (maquette, données fictives) : celui de l'ouverture et un par onglet des fonctions.
+test('chaque écran référencé existe, et chaque onglet des fonctions a le sien', () => {
+  const imgs = [...html.matchAll(/src="(ecrans\/[^"]+\.webp)"/g)].map((m) => m[1])
+  assert.ok(imgs.length >= 2, `écrans référencés : ${imgs.join(', ')}`)
+  for (const s of imgs) assert.ok(existsSync(join(ROOT, s)), `${s} introuvable`)
+  const tabs = [...html.matchAll(/data-scr="([^"]+)"/g)].map((m) => m[1])
+  assert.equal(tabs.length, 4, `onglets : ${tabs.join(', ')}`)
+  for (const k of tabs) assert.ok(existsSync(join(ROOT, 'ecrans', `${k}-clair.webp`)), `ecrans/${k}-clair.webp introuvable`)
+  for (const f of readdirSync(join(ROOT, 'ecrans'))) {
+    assert.equal(readFileSync(join(ROOT, 'ecrans', f)).subarray(8, 12).toString('latin1'), 'WEBP', `${f} n'est pas un WebP`)
+  }
 })
 
 test('le serveur de développement sert la page et les scripts avec le bon type', async (t) => {
@@ -219,13 +210,13 @@ test('le serveur de développement sert la page et les scripts avec le bon type'
   const page = await fetch(`${base}/`)
   assert.equal(page.status, 200)
   assert.match(page.headers.get('content-type'), /^text\/html/)
-  const scene = await fetch(`${base}/scene.js`)
-  assert.equal(scene.status, 200)
-  assert.match(scene.headers.get('content-type'), /^text\/javascript/)
-  const still = await fetch(`${base}/stills/ouverture.webp`)
-  assert.equal(still.status, 200)
-  assert.equal(still.headers.get('content-type'), 'image/webp')
-  await still.arrayBuffer(); await page.text(); await scene.text()
+  const icon = await fetch(`${base}/palmi-tuile.svg`)
+  assert.equal(icon.status, 200)
+  assert.equal(icon.headers.get('content-type'), 'image/svg+xml')
+  const screen = await fetch(`${base}/ecrans/02-parc-sombre.webp`)
+  assert.equal(screen.status, 200)
+  assert.equal(screen.headers.get('content-type'), 'image/webp')
+  await screen.arrayBuffer(); await page.text(); await icon.text()
   const outside = await fetch(`${base}/..%2F..%2Fpackage.json`)
   assert.notEqual(outside.status, 200)
   await outside.text()
@@ -250,14 +241,10 @@ test('le serveur pose la politique de contenu et les en-têtes de sécurité (is
   assert.equal(page.headers.get('content-security-policy'), contentSecurityPolicy(await page.text()))
   assert.equal(page.headers.get('x-frame-options'), 'DENY')
   assert.equal(page.headers.get('referrer-policy'), 'strict-origin-when-cross-origin')
-  const three = await fetch(`${base}/vendor/three/build/three.module.min.js`)
-  assert.equal(three.status, 200)
-  assert.match(three.headers.get('content-type'), /^text\/javascript/)
-  assert.equal(three.headers.get('x-content-type-options'), 'nosniff')
-  await three.arrayBuffer()
-  const font = await fetch(`${base}/vendor/fonts/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2`)
+  const font = await fetch(`${base}/vendor/fonts/geist/fonts/geist-sans/Geist-Regular.woff2`)
   assert.equal(font.status, 200)
   assert.equal(font.headers.get('content-type'), 'font/woff2')
+  assert.equal(font.headers.get('x-content-type-options'), 'nosniff')
   assert.equal(Buffer.from(await font.arrayBuffer()).subarray(0, 4).toString('latin1'), 'wOF2')
   const missing = await fetch(`${base}/absent.html`)
   assert.equal(missing.status, 404)
@@ -265,12 +252,12 @@ test('le serveur pose la politique de contenu et les en-têtes de sécurité (is
   await missing.text()
 })
 
-// build/landing/Dockerfile ne copie dans l'image que index.html, les *.js et *.svg de la racine,
-// stills/, captures/ et vendor/ (three.js et polices) : une page qui référencerait un autre fichier serait
-// cassée en production seulement.
+// build/landing/Dockerfile ne copie dans l'image que index.html, les *.svg de la racine, ecrans/, vendor/
+// (polices), juridique/ et email/ : une page qui référencerait un autre fichier serait cassée en production
+// seulement.
 test("chaque fichier relatif référencé par la page est copié dans l'image de production", () => {
   const dockerfile = readFileSync(join(ROOT, '../../build/landing/Dockerfile'), 'utf8')
-  for (const copied of ['index.html', '*.js', '*.svg', 'stills', 'captures', 'vendor', 'email', 'juridique']) {
+  for (const copied of ['index.html', '*.svg', 'ecrans', 'vendor', 'email', 'juridique']) {
     assert.ok(dockerfile.includes(`apps/landing/${copied}`), `le Dockerfile ne copie plus apps/landing/${copied}`)
   }
   const refs = [
@@ -279,7 +266,7 @@ test("chaque fichier relatif référencé par la page est copié dans l'image de
   ].filter(isRelative)
   assert.ok(refs.some((r) => r.startsWith('vendor/fonts/')), 'aucune police de vendor/fonts référencée')
   for (const ref of refs.map((r) => r.split(/[?#]/)[0].replace(/^\.\//, ''))) {
-    assert.match(ref, /^(?:index\.html|[^/]+\.(?:js|svg)|(?:stills|captures|juridique)\/[^/]+|vendor\/[^?#]+)$/, `${ref} ne serait pas dans l'image`)
+    assert.match(ref, /^(?:index\.html|[^/]+\.svg|(?:ecrans|juridique)\/[^/]+|vendor\/[^?#]+)$/, `${ref} ne serait pas dans l'image`)
   }
 })
 
@@ -301,19 +288,6 @@ test('le signe des courriels de la console est servi en PNG, chargeable depuis u
   assert.ok(Buffer.from(await mark.arrayBuffer()).equals(bytes))
   const dockerfile = readFileSync(join(ROOT, '../../build/landing/Dockerfile'), 'utf8')
   assert.ok(dockerfile.includes('COPY apps/landing/email /app/public/email'), "le Dockerfile ne copie plus le signe des courriels")
-})
-
-test('chaque écran des fonctions a sa capture et ses zones animées', () => {
-  const ecrans = readFileSync(join(ROOT, 'ecrans.js'), 'utf8')
-  const order = JSON.parse(ecrans.match(/var ORDER = (\[[^\]]*\])/)[1].replace(/'/g, '"'))
-  const sandbox = {}
-  new Function('window', readFileSync(join(ROOT, 'captures/captures.js'), 'utf8'))(sandbox)
-  for (const key of order) {
-    assert.ok(existsSync(join(ROOT, 'captures', `${key}.webp`)), `captures/${key}.webp introuvable`)
-    const rects = sandbox.ECRANS_CAPTURES[key]
-    assert.ok(rects && Object.keys(rects).length > 0, `aucune zone animée pour ${key}`)
-    for (const r of Object.values(rects)) assert.ok(r.length === 4 && r.every((v) => v >= 0 && v <= 1600), `${key} : zone hors de l'écran`)
-  }
 })
 
 // Pages juridiques (issues #142 à #146), servies par la landing sous juridique/.

@@ -2,10 +2,9 @@
    Reprend les jetons et les polices de index.html (servies par la landing, vendor/fonts) et l'échelle de
    lecture du brandbook v0.3.1 : texte à 16 px, interligne 1,6, sections à 20 px, titre de page à 28 px,
    une colonne de lecture, cibles de 44 px au téléphone. Aucune ressource tierce (CSP de serve.mjs). */
-@font-face { font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url("../vendor/fonts/archivo/files/archivo-latin-wdth-normal.woff2") format("woff2"); }
-@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("../vendor/fonts/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url("../vendor/fonts/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2") format("woff2"); }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("../vendor/fonts/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 400; font-display: swap; src: url("../vendor/fonts/geist/fonts/geist-sans/Geist-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 600; font-display: swap; src: url("../vendor/fonts/geist/fonts/geist-sans/Geist-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("../vendor/fonts/geist/fonts/geist-mono/GeistMono-Medium.woff2") format("woff2"); }
 
 :root {
   --blue: #156cdd;
@@ -24,9 +23,9 @@
   --warn-line: #e0a23a;
   --warn-text: #6b4300;
 
-  --f-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
-  --f-text: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --f-display: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-text: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   --gutter: clamp(16px, 4.2vw, 64px);
   --maxw: 1440px;
@@ -56,7 +55,7 @@ code { font-family: var(--f-mono); font-size: .9em; }
 /* En-tête sombre, comme celui de la landing une fois la page défilée. */
 .top { background: var(--night); color: #fff; border-bottom: 1px solid var(--line-dark); }
 .top .wrap { max-width: var(--maxw); margin: 0 auto; min-height: 64px; padding: 0 var(--gutter); display: flex; align-items: center; gap: 16px; }
-.brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-family: var(--f-display); font-weight: 800; font-size: 21px; letter-spacing: -0.01em; min-height: 44px; }
+.brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-family: var(--f-display); font-weight: 600; font-size: 21px; letter-spacing: -0.01em; min-height: 44px; }
 .brand svg { width: 30px; height: 30px; display: block; }
 .top .back { margin-left: auto; color: var(--on-dark); font-size: 15px; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
 .top .back:hover { text-decoration: underline; }
@@ -71,7 +70,7 @@ code { font-family: var(--f-mono); font-size: .9em; }
 
 main .wrap { max-width: var(--maxw); margin: 0 auto; padding: 48px var(--gutter) 72px; display: grid; grid-template-columns: minmax(0, 220px) minmax(0, var(--read)); gap: 56px; }
 .doc { min-width: 0; }
-.doc h1 { margin: 0 0 8px; font-family: var(--f-display); font-weight: 800; font-stretch: 78%; font-size: 28px; line-height: 1.2; letter-spacing: -0.01em; color: var(--ink); }
+.doc h1 { margin: 0 0 8px; font-family: var(--f-display); font-weight: 600; font-size: 28px; line-height: 1.2; letter-spacing: -0.02em; color: var(--ink); }
 .doc .meta { margin: 0 0 32px; color: var(--text-2); font-size: 14px; }
 .doc h2 { margin: 40px 0 12px; font-family: var(--f-text); font-weight: 600; font-size: 20px; line-height: 1.35; color: var(--ink); }
 .doc h3 { margin: 28px 0 8px; font-family: var(--f-text); font-weight: 600; font-size: 16px; line-height: 1.4; color: var(--ink); }

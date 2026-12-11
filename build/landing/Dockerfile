@@ -8,16 +8,16 @@
 #   docker buildx build -f build/landing/Dockerfile --platform linux/amd64 -t rmm-landing .
 #
 # Aucune construction : seuls les fichiers publics sont copiés (ni README, ni tests, ni package.json) ;
-# captures/ : captures de la console (tools/landing-captures) ; vendor/ : three.js (vendor/three) et les
-# polices woff2 (vendor/fonts : Archivo, IBM Plex Sans, IBM Plex Mono, licence OFL-1.1), servis par l'image
-# et non par un CDN ni par Google Fonts (issue #103, empreintes dans vendor/*/integrity.json).
+# ecrans/ : écrans de la console (maquette, données fictives) ; vendor/ : les polices woff2 (vendor/fonts/geist :
+# Geist et Geist Mono, licence OFL-1.1), servies par l'image et non par un CDN ni par Google Fonts (issue #103,
+# empreintes dans vendor/*/integrity.json).
 # tests/landing.test.mjs vérifie que la page ne référence rien d'autre.
 
 FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS runtime
 
 ARG GIT_COMMIT=unknown
 LABEL org.opencontainers.image.title="rmm-landing" \
-      org.opencontainers.image.description="Landing de Pulse RMM (fichiers statiques)" \
+      org.opencontainers.image.description="Landing de PALMI (fichiers statiques)" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.source="https://github.com/aidalinfo/PROJET-RMM" \
       org.opencontainers.image.revision="${GIT_COMMIT}"
@@ -29,9 +29,8 @@ ENV NODE_ENV=production \
 WORKDIR /app
 # Fichiers à root, en lecture seule pour le compte du service.
 COPY apps/landing/serve.mjs /app/serve.mjs
-COPY apps/landing/index.html apps/landing/*.js apps/landing/*.svg /app/public/
-COPY apps/landing/stills /app/public/stills
-COPY apps/landing/captures /app/public/captures
+COPY apps/landing/index.html apps/landing/*.svg /app/public/
+COPY apps/landing/ecrans /app/public/ecrans
 COPY apps/landing/vendor /app/public/vendor
 # Pages juridiques (issues #142 à #146), en projet tant qu'elles portent le bandeau « Projet, non en vigueur ».
 COPY apps/landing/juridique /app/public/juridique
@@ -43,7 +42,7 @@ EXPOSE 8080
 ENTRYPOINT ["/nodejs/bin/node", "/app/serve.mjs"]
 
 # Essai de fumée (cible `smoke`, construite par .seve/workflows/main.yml avant la publication) : la page,
-# un script, une image et chaque police de la page servis avec le bon type, et rien hors du dossier public.
+# le favicon, une image et chaque police de la page servis avec le bon type, et rien hors du dossier public.
 FROM runtime AS smoke
 COPY build/landing/smoke.mjs /tmp/smoke.mjs
 RUN ["/nodejs/bin/node", "/tmp/smoke.mjs"]
