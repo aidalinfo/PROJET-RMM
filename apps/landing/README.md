@@ -16,7 +16,7 @@ dans la CI (`.seve/workflows/checks.yml`).
 
 ## Déploiement
 
-Servie sur `https://rmm.pulsemyit.fr` par le cluster ecoprod (namespace `rmm`, dépôt
+Servie sur `https://palmi-project.org` (adresse publique, `SITE_URL` de `serve.mjs`) et `https://rmm.pulsemyit.fr` par le cluster ecoprod (namespace `rmm`, dépôt
 `infra-k8s-aidalinfo-ecoprod`, `clusters/INFRA-k8s-aidalinfo-ecoprod/rmm/landing.yml`). L'image
 `rg.fr-par.scw.cloud/aidalinfo-prod/rmm-landing:vX.Y.Z` (`build/landing/Dockerfile`) ne contient que les
 fichiers publics et `serve.mjs` (compte 65532, port 8080, cache de 5 min). Elle est publiée par
@@ -49,8 +49,24 @@ déploie. Une retouche de la landing part donc en production à la release suiva
 - `vendor/fonts/geist/` : Geist 400, 500, 600 et Geist Mono 400, 500, fichiers non modifiés du paquet npm
   `geist` 1.9.2 (licence SIL OFL 1.1, empreintes dans `integrity.json`, vérifiées par les tests), les mêmes
   que ceux de la console. Geist 400 et 500 sont préchargées.
+- `en/index.html` : version anglaise, servie à `/en/` (`/en` y redirige). Même page que `index.html`
+  (styles, symboles, script), textes traduits et chemins préfixés par `../` ; le pied prend le logo sans
+  signature (le slogan du logo à signature est en français) et mène aux pages juridiques, en français. Les
+  écrans restent ceux de la console en français. Toute retouche de `index.html` se reporte dans `en/` :
+  les tests comparent styles et symboles des deux pages.
+- `partage/palmi-fr.png`, `partage/palmi-en.png` : images Open Graph / Twitter (1200 × 630, < 300 Ko),
+  rendues par `node tools/landing-partage/rendre.mjs` (Chrome sans interface, logo et motif tirés de
+  `index.html`, police Geist, écran Parc sombre) ; à relancer si le titre change.
 - `juridique/` : pages juridiques (issues #142 à #146), en Geist elles aussi.
 - `email/rmm-hub.png` : signe des courriels déjà envoyés par la console (#138).
+
+## Partage et langues (issue #167)
+
+Chaque page porte `link rel=canonical`, `hreflang` (`fr`, `en`, `x-default` vers le français), les balises
+`og:*` (titre, description, URL, image et ses dimensions, `og:locale` et `og:locale:alternate`) et
+`twitter:*` (`summary_large_image`). Les adresses absolues ne sont écrites nulle part : les pages portent le
+jeton `{{SITE_URL}}`, que `serve.mjs` remplace à chaque réponse par `SITE_URL` (`https://palmi-project.org`,
+seule source), ou par `LANDING_SITE_URL` si elle est posée (autre domaine, préproduction).
 
 ## Choix
 
@@ -69,4 +85,4 @@ déploie. Une retouche de la landing part donc en production à la release suiva
 
 - Liens `#docs`, `#code`, `#contact` : cibles (dépôt public, documentation, contact) à décider.
 - Les pages juridiques nomment encore le service « Pulse RMM » : leur texte attend le nom arrêté.
-- Version anglaise à faire.
+- Pages juridiques en français seulement, liées depuis la version anglaise avec `hreflang="fr"`.
