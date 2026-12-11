@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Coque de l'application (maquette §2) : barre latérale sombre de 248 px, en-tête collant de 64 px.
+// Coque de l'application (maquette §2) : barre latérale aubergine de 240 px, en-tête collant de 64 px.
 // Sous 960 px (version téléphone, brandbook v0.3, #125) : la barre devient un tiroir (`SidebarDrawer`)
 // ouvert par le bouton « Menu » de l'en-tête, dont les boutons passent à 44 px ; marges réduites à 16 px.
 // « Événements » mène au journal d'audit (`/audit`, maquette §3.7) ; « Serveur » (`/server`, lot 11) n'est

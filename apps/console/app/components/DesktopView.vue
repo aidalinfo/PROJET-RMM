@@ -692,21 +692,21 @@ defineExpose({ open, terminate, leave })
       <div class="relative rounded-(--radius) overflow-hidden bg-(--term-bg) border border-(--border)">
         <!-- Barre d'outils sur une ligne à partir de 1280 px : le titre se tronque plutôt que de faire
              passer les actions à la ligne ; la télémétrie (encodeur, débit, latence) a sa propre bande. -->
-        <div class="flex items-center gap-2.5 flex-wrap xl:flex-nowrap pl-4 pr-2.5 py-2 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-ui" data-test="desktop-toolbar">
+        <div class="flex items-center gap-2.5 flex-wrap xl:flex-nowrap pl-4 pr-2.5 py-2 border-b border-(--term-border) text-(--term-text-2) text-ui" data-test="desktop-toolbar">
           <RmmIcon :name="android ? 'mobile-2' : 'desktop-windows'" :size="18" />
           <span class="min-w-0 truncate" data-test="desktop-title">{{ t('desktop.title', { name: machine.hostname }) }}</span>
-          <span v-if="session?.joined" class="flex-none inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[oklch(1_0_0/.08)] text-small whitespace-nowrap" data-test="desktop-joined">
+          <span v-if="session?.joined" class="flex-none inline-flex items-center gap-1 h-6 px-2 rounded-full bg-(--term-surface) text-small whitespace-nowrap" data-test="desktop-joined">
             <RmmIcon name="group" :size="14" />{{ t('desktop.joined') }}
           </span>
-          <span v-if="viewOnly" class="flex-none inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[oklch(1_0_0/.08)] text-small whitespace-nowrap" data-test="desktop-view-only">
+          <span v-if="viewOnly" class="flex-none inline-flex items-center gap-1 h-6 px-2 rounded-full bg-(--term-surface) text-small whitespace-nowrap" data-test="desktop-view-only">
             <RmmIcon name="visibility" :size="14" />{{ t('desktop.viewOnly.badge') }}
           </span>
-          <span class="flex-none text-small text-[oklch(0.62_0.01_260)] whitespace-nowrap" data-test="desktop-status">{{ statusText }}</span>
+          <span class="flex-none text-small text-(--term-text-3) whitespace-nowrap" data-test="desktop-status">{{ statusText }}</span>
           <div class="flex-1" />
           <div class="flex-none flex items-center gap-1.5">
             <select
               v-if="phase === 'live' && screens.length > 1"
-              class="h-[30px] rounded-(--radius-sm) bg-transparent text-small text-[oklch(0.8_0.01_260)] border border-[oklch(1_0_0/.15)]"
+              class="h-[30px] rounded-(--radius-sm) bg-transparent text-small text-(--term-text-2) border border-(--term-border)"
               :aria-label="t('desktop.screens.label')"
               :value="selectedScreen === null ? 'all' : String(selectedScreen)"
               data-test="screen-select"
@@ -717,7 +717,7 @@ defineExpose({ open, terminate, leave })
             </select>
             <select
               v-if="phase === 'live'"
-              class="h-[30px] rounded-(--radius-sm) bg-transparent text-small text-[oklch(0.8_0.01_260)] border border-[oklch(1_0_0/.15)]"
+              class="h-[30px] rounded-(--radius-sm) bg-transparent text-small text-(--term-text-2) border border-(--term-border)"
               :aria-label="t('desktop.quality.label')"
               :value="quality"
               data-test="quality-select"
@@ -732,7 +732,7 @@ defineExpose({ open, terminate, leave })
                   v-for="action in MOBILE_ACTIONS"
                   :key="action"
                   type="button"
-                  class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default"
+                  class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default"
                   :title="t(`desktop.android.actions.${action}`)"
                   :aria-label="t(`desktop.android.actions.${action}`)"
                   :disabled="inputSuspended"
@@ -742,24 +742,24 @@ defineExpose({ open, terminate, leave })
               </template>
               <!-- Actions secondaires en icônes (maquette) : le libellé reste le nom accessible et l'infobulle. -->
               <template v-else>
-                <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="clipboardTitle" :aria-label="t('desktop.actions.sendClipboard')" :aria-disabled="linux || undefined" :disabled="inputSuspended" data-test="send-clipboard" @click="sendClipboard"><RmmIcon name="content-paste" :size="18" /></button>
-                <button type="button" class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="ctrlAltDelTitle" :aria-disabled="noSecureAttention || undefined" :disabled="inputSuspended" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
+                <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="clipboardTitle" :aria-label="t('desktop.actions.sendClipboard')" :aria-disabled="linux || undefined" :disabled="inputSuspended" data-test="send-clipboard" @click="sendClipboard"><RmmIcon name="content-paste" :size="18" /></button>
+                <button type="button" class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="ctrlAltDelTitle" :aria-disabled="noSecureAttention || undefined" :disabled="inputSuspended" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
                 <button
                   ref="keyboardToggle"
                   type="button"
-                  class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) text-[oklch(0.8_0.01_260)] text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)] disabled:opacity-40 disabled:cursor-default"
-                  :class="keyboardOpen || held.length > 0 ? 'bg-[oklch(1_0_0/.12)]' : 'bg-transparent'"
+                  class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default"
+                  :class="keyboardOpen || held.length > 0 ? 'bg-(--term-surface-2)' : 'bg-transparent'"
                   :title="t('desktop.keyboard.open')"
                   aria-haspopup="dialog"
                   :aria-expanded="keyboardOpen"
                   :disabled="inputSuspended"
                   data-test="keyboard-toggle"
                   @click="keyboardOpen = !keyboardOpen"
-                ><RmmIcon name="keyboard-keys" :size="18" />{{ t('desktop.keyboard.button') }}<span v-if="held.length > 0" class="size-1.5 rounded-full bg-[oklch(0.82_0.14_80)]" data-test="keyboard-held-dot" /></button>
+                ><RmmIcon name="keyboard-keys" :size="18" />{{ t('desktop.keyboard.button') }}<span v-if="held.length > 0" class="size-1.5 rounded-full bg-(--term-warn)" data-test="keyboard-held-dot" /></button>
               </template>
-              <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.fullscreen')" :aria-label="t('desktop.actions.fullscreen')" data-test="fullscreen" @click="fullscreen"><RmmIcon name="fullscreen" :size="18" /></button>
-              <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] cursor-pointer hover:bg-[oklch(1_0_0/.08)]" :title="t('desktop.actions.leave')" :aria-label="t('desktop.actions.leave')" data-test="leave" @click="leave"><RmmIcon name="logout" :size="18" /></button>
-              <button type="button" class="h-[30px] px-2.5 ml-1 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-[oklch(0.72_0.16_25/.15)] text-[oklch(0.72_0.16_25)] text-small font-medium cursor-pointer hover:bg-[oklch(0.72_0.16_25/.25)]" data-test="terminate" @click="terminate"><RmmIcon name="close" :size="16" />{{ t('desktop.actions.terminate') }}</button>
+              <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface)" :title="t('desktop.actions.fullscreen')" :aria-label="t('desktop.actions.fullscreen')" data-test="fullscreen" @click="fullscreen"><RmmIcon name="fullscreen" :size="18" /></button>
+              <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface)" :title="t('desktop.actions.leave')" :aria-label="t('desktop.actions.leave')" data-test="leave" @click="leave"><RmmIcon name="logout" :size="18" /></button>
+              <button type="button" class="h-[30px] px-2.5 ml-1 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-(--term-err)/15 text-(--term-err) text-small font-medium cursor-pointer hover:bg-(--term-err)/25" data-test="terminate" @click="terminate"><RmmIcon name="close" :size="16" />{{ t('desktop.actions.terminate') }}</button>
             </template>
           </div>
         </div>
@@ -841,7 +841,7 @@ defineExpose({ open, terminate, leave })
         </div>
         <div
           v-if="encoderText || stats || latency !== null || rtt !== null"
-          class="flex items-center gap-x-4 gap-y-1 flex-wrap px-4 py-1.5 border-b border-[oklch(1_0_0/.08)] text-small text-[oklch(0.62_0.01_260)]"
+          class="flex items-center gap-x-4 gap-y-1 flex-wrap px-4 py-1.5 border-b border-(--term-border) text-small text-(--term-text-3)"
           data-test="desktop-telemetry"
         >
           <span v-if="encoderText" data-test="desktop-encoder" :data-codec="encoderInfo?.codec" :data-hardware="encoderInfo?.hardware">{{ encoderText }}</span>
@@ -849,16 +849,16 @@ defineExpose({ open, terminate, leave })
           <span v-if="latency !== null" data-test="desktop-latency">{{ t('desktop.latency', { ms: latency }) }}</span>
           <span v-if="rtt !== null" data-test="desktop-rtt">{{ t('desktop.rtt', { ms: rtt }) }}</span>
         </div>
-        <div v-if="secureDesktop" role="status" class="px-4 py-2 text-small bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="secure-desktop">{{ t('desktop.secureDesktop') }}</div>
-        <div v-if="consent === 'asking'" role="status" class="px-4 py-2 text-small bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-asking">{{ t('desktop.consent.asking') }}</div>
-        <div v-else-if="consent === 'granted'" role="status" class="px-4 py-2 text-small bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-granted">{{ t('desktop.consent.granted') }}</div>
-        <div v-else-if="consent === 'notified'" role="status" class="px-4 py-2 text-small bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="consent-notified">{{ t('desktop.consent.notified') }}</div>
-        <div v-if="paused" role="status" class="px-4 py-2 text-small bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="control-paused">{{ t('desktop.android.paused') }}</div>
+        <div v-if="secureDesktop" role="status" class="px-4 py-2 text-small bg-(--term-warn)/15 text-(--term-warn)" data-test="secure-desktop">{{ t('desktop.secureDesktop') }}</div>
+        <div v-if="consent === 'asking'" role="status" class="px-4 py-2 text-small bg-(--term-warn)/15 text-(--term-warn)" data-test="consent-asking">{{ t('desktop.consent.asking') }}</div>
+        <div v-else-if="consent === 'granted'" role="status" class="px-4 py-2 text-small bg-(--term-warn)/15 text-(--term-warn)" data-test="consent-granted">{{ t('desktop.consent.granted') }}</div>
+        <div v-else-if="consent === 'notified'" role="status" class="px-4 py-2 text-small bg-(--term-warn)/15 text-(--term-warn)" data-test="consent-notified">{{ t('desktop.consent.notified') }}</div>
+        <div v-if="paused" role="status" class="px-4 py-2 text-small bg-(--term-warn)/15 text-(--term-warn)" data-test="control-paused">{{ t('desktop.android.paused') }}</div>
         <!-- Téléphone sans service d'accessibilité : le dire, et proposer de faire afficher l'écran d'activation. -->
-        <div v-if="controlUnavailable && !viewOnly && phase === 'live'" role="status" class="flex items-center gap-2.5 flex-wrap px-4 py-2 text-small bg-[oklch(0.82_0.14_80/.15)] text-[oklch(0.82_0.14_80)]" data-test="control-unavailable">
+        <div v-if="controlUnavailable && !viewOnly && phase === 'live'" role="status" class="flex items-center gap-2.5 flex-wrap px-4 py-2 text-small bg-(--term-warn)/15 text-(--term-warn)" data-test="control-unavailable">
           <RmmIcon name="touch-app" :size="16" />
           <span class="flex-1 min-w-0">{{ t('desktop.android.accessibility.unavailable') }}</span>
-          <button type="button" class="h-7 px-2.5 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-[oklch(0.82_0.14_80/.25)] text-[oklch(0.9_0.1_80)] text-small font-medium cursor-pointer hover:bg-[oklch(0.82_0.14_80/.35)]" data-test="request-accessibility" @click="requestAccessibility">{{ t('desktop.android.accessibility.request') }}</button>
+          <button type="button" class="h-7 px-2.5 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-(--term-warn)/25 text-(--term-warn) text-small font-medium cursor-pointer hover:bg-(--term-warn)/35" data-test="request-accessibility" @click="requestAccessibility">{{ t('desktop.android.accessibility.request') }}</button>
         </div>
         <div v-if="unsupported" role="alert" class="px-4 py-2 text-small bg-(--err-soft)" data-test="desktop-unsupported">{{ t('desktop.unsupported') }}</div>
         <canvas

@@ -198,7 +198,7 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
           role="radio"
           :aria-checked="source === s"
           class="flex items-center gap-1.5 h-8 px-3.5 rounded-(--radius-sm) font-medium cursor-pointer"
-          :class="source === s ? 'bg-(--surface) text-(--text) shadow-[0_1px_2px_oklch(0_0_0/.08)]' : 'bg-transparent text-(--text-2)'"
+          :class="source === s ? 'bg-(--surface) text-(--text) shadow-(--shadow-sm)' : 'bg-transparent text-(--text-2)'"
           :data-source="s"
           @click="source = s"
         >
@@ -219,7 +219,7 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
             role="radio"
             :aria-checked="shell === s"
             class="flex items-center gap-1.5 h-8 px-3.5 rounded-(--radius-sm) font-medium cursor-pointer max-sm:justify-center"
-            :class="shell === s ? 'bg-(--surface) text-(--text) shadow-[0_1px_2px_oklch(0_0_0/.08)]' : 'bg-transparent text-(--text-2)'"
+            :class="shell === s ? 'bg-(--surface) text-(--text) shadow-(--shadow-sm)' : 'bg-transparent text-(--text-2)'"
             :data-shell="s"
             @click="shell = s"
           >

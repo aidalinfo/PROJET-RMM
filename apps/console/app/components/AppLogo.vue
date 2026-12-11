@@ -12,7 +12,7 @@ defineProps<{ size?: 'sm' | 'md'; inverted?: boolean }>()
       <RmmIcon name="hub" :size="size === 'sm' ? 19 : 20" />
     </div>
     <div class="flex flex-col leading-[1.15]">
-      <span class="font-bold tracking-[-0.01em]" :class="size === 'sm' ? 'text-lead' : 'text-read'">{{ $t('app.name') }}</span>
+      <span class="font-semibold tracking-[-0.01em]" :class="size === 'sm' ? 'text-lead' : 'text-read'">{{ $t('app.name') }}</span>
       <span :class="[size === 'sm' ? 'text-caption' : 'text-small', inverted ? 'text-(--side-text-2)' : 'text-(--text-2)']">{{ $t('app.tagline') }}</span>
     </div>
   </div>

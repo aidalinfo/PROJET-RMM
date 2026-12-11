@@ -22,6 +22,7 @@ import RmmIcon from '~/components/RmmIcon.vue'
 import RmmModal from '~/components/RmmModal.vue'
 import { CONTEXTS, type ExecContext, type Shell } from '~/utils/execution-state'
 import { errorCode, useRmmClient } from '~/utils/rmm-client'
+import { documentTerminalTheme } from '~/utils/terminal-theme'
 import {
   connectViewer,
   inviteLink,
@@ -108,19 +109,9 @@ async function ensureTerminal(): Promise<Terminal | null> {
     fontSize: 13,
     lineHeight: 1.25,
     scrollback: 5000,
-    // Couleurs de la maquette (oklch converties en sRGB) ; le fond est celui du bloc, `--term-bg`,
-    // qui suit le thème clair ou sombre.
-    theme: {
-      background: '#00000000',
-      foreground: '#dadee5',
-      cursor: '#68d7a1',
-      cursorAccent: '#0f1216',
-      selectionBackground: '#ffffff40',
-      red: '#f97770',
-      green: '#68d7a1',
-      brightBlack: '#83868c',
-      brightWhite: '#f3f5f9',
-    },
+    // Couleurs : jetons `--term-*` et `--ansi-*` (utils/terminal-theme.ts) ; le fond est celui du bloc,
+    // `--term-bg`, qui suit le thème clair ou sombre.
+    theme: documentTerminalTheme(),
   })
   fit = new Fit()
   instance.loadAddon(fit)
@@ -335,7 +326,7 @@ defineExpose({ open, join, terminate })
             role="radio"
             :aria-checked="shell === s"
             class="flex items-center gap-1.5 h-8 px-3.5 rounded-(--radius-sm) font-medium cursor-pointer"
-            :class="shell === s ? 'bg-(--surface) text-(--text) shadow-[0_1px_2px_oklch(0_0_0/.08)]' : 'bg-transparent text-(--text-2)'"
+            :class="shell === s ? 'bg-(--surface) text-(--text) shadow-(--shadow-sm)' : 'bg-transparent text-(--text-2)'"
             :data-shell="s"
             @click="shell = s"
           >
@@ -384,23 +375,23 @@ defineExpose({ open, join, terminate })
         <span>{{ t('terminal.recorded') }}</span>
       </div>
       <div class="rounded-(--radius) overflow-hidden bg-(--term-bg) border border-(--border)">
-        <div class="flex items-center gap-2.5 flex-wrap pl-4 pr-2.5 py-2 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-ui">
+        <div class="flex items-center gap-2.5 flex-wrap pl-4 pr-2.5 py-2 border-b border-(--term-border) text-(--term-text-2) text-ui">
           <RmmIcon name="terminal" :size="18" />
           <span data-test="terminal-title">{{ title }}</span>
           <span
-            class="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[oklch(1_0_0/.08)] text-small font-medium"
-            :class="shownContext === 'system' ? 'text-[oklch(0.82_0.14_80)]' : 'text-[oklch(0.8_0.01_260)]'"
+            class="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-(--term-surface) text-small font-medium"
+            :class="shownContext === 'system' ? 'text-(--term-warn)' : 'text-(--term-text-2)'"
             data-test="terminal-context"
           >
             <RmmIcon :name="shownContext ? contextIcon[shownContext] : 'group'" :size="14" />
             {{ shownContext ? t('terminal.contextBadge', { context: t(`executions.context.${shownContext}`) }) : t('terminal.sharedBadge') }}
           </span>
-          <span class="text-small text-[oklch(0.62_0.01_260)]" data-test="terminal-status">{{ t(`terminal.status.${phase === 'setup' ? 'opening' : phase}`) }}</span>
+          <span class="text-small text-(--term-text-3)" data-test="terminal-status">{{ t(`terminal.status.${phase === 'setup' ? 'opening' : phase}`) }}</span>
           <div class="flex-1" />
-          <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="terminal-clear" @click="clear">{{ t('terminal.actions.clear') }}</button>
-          <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="terminal-copy" @click="copyOutput">{{ t('terminal.actions.copy') }}</button>
-          <button v-if="phase === 'live' && session" type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="terminal-invite" @click="inviteOpen = true">{{ t('terminal.actions.invite') }}</button>
-          <button v-if="phase === 'live'" type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-[oklch(0.72_0.16_25)] text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)]" data-test="terminal-terminate" @click="confirmTerminate = true">{{ t('terminal.actions.terminate') }}</button>
+          <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-clear" @click="clear">{{ t('terminal.actions.clear') }}</button>
+          <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-copy" @click="copyOutput">{{ t('terminal.actions.copy') }}</button>
+          <button v-if="phase === 'live' && session" type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-invite" @click="inviteOpen = true">{{ t('terminal.actions.invite') }}</button>
+          <button v-if="phase === 'live'" type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-err) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-terminate" @click="confirmTerminate = true">{{ t('terminal.actions.terminate') }}</button>
         </div>
         <div ref="host" class="fb-block h-[460px] px-3 py-2.5" data-test="terminal-host" />
       </div>

@@ -51,7 +51,7 @@ const icon = (slug: UserDocSlug) => USER_DOC_META[slug].icon
           <span class="size-1.5 rounded-full bg-(--ok)" />{{ $t('help.forVersion') }} <span class="font-mono">{{ version }}</span>
         </span>
       </div>
-      <label class="flex items-center gap-2.5 h-12 px-4 rounded-(--radius) border border-(--border) bg-(--surface) shadow-(--shadow) focus-within:border-(--accent)">
+      <label class="flex items-center gap-2.5 h-12 px-4 rounded-(--radius) border border-(--border) bg-(--surface) shadow-(--shadow) dark:shadow-none focus-within:border-(--accent)">
         <RmmIcon name="search" :size="22" class="text-(--text-3)" />
         <input
           ref="search"

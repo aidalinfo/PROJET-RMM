@@ -1,0 +1,290 @@
+{
+  "template": "template.html",
+  "output": "../../brandbook-palmi.html",
+  "fonts": [
+    {
+      "family": "Geist",
+      "file": "Geist-400.woff2",
+      "weight": "400"
+    },
+    {
+      "family": "Geist",
+      "file": "Geist-500.woff2",
+      "weight": "500"
+    },
+    {
+      "family": "Geist",
+      "file": "Geist-600.woff2",
+      "weight": "600"
+    },
+    {
+      "family": "Geist",
+      "file": "Geist-700.woff2",
+      "weight": "700"
+    },
+    {
+      "family": "Geist Mono",
+      "file": "GeistMono-400.woff2",
+      "weight": "400"
+    },
+    {
+      "family": "Geist Mono",
+      "file": "GeistMono-500.woff2",
+      "weight": "500"
+    }
+  ],
+  "logos": {
+    "clair": "PALMI_logo_couleur.svg",
+    "sombre": "PALMI_logo_inverse.svg",
+    "symbole": "PALMI_tuile-petite_aubergine.svg"
+  },
+  "icon_json": [
+    "mso-icons.json"
+  ],
+  "icon_variants": [
+    "-outline-rounded",
+    "-rounded",
+    ""
+  ],
+  "icons": {
+    "alias": {
+      "arrow-right": "arrow-forward",
+      "arrow-left": "arrow-back",
+      "chevron-down": "keyboard-arrow-down",
+      "ellipsis": "more-horiz",
+      "user-round": "person",
+      "users": "group"
+    },
+    "hero": [
+      "computer",
+      "terminal",
+      "rocket-launch",
+      "receipt-long",
+      "screen-share",
+      "history"
+    ],
+    "meta": [
+      [
+        "computer",
+        "Appareil"
+      ],
+      [
+        "dns",
+        "Serveur"
+      ],
+      [
+        "apartment",
+        "Organisation"
+      ],
+      [
+        "workspaces",
+        "Groupe"
+      ],
+      [
+        "inventory-2",
+        "Inventaire"
+      ],
+      [
+        "apps",
+        "Logiciels"
+      ],
+      [
+        "screen-share",
+        "Bureau distant"
+      ],
+      [
+        "terminal",
+        "Terminal"
+      ],
+      [
+        "folder-open",
+        "Fichiers"
+      ],
+      [
+        "code",
+        "Script"
+      ],
+      [
+        "play-arrow",
+        "Exécuter"
+      ],
+      [
+        "replay",
+        "Relancer"
+      ],
+      [
+        "rocket-launch",
+        "Déployer"
+      ],
+      [
+        "system-update-alt",
+        "Correctifs"
+      ],
+      [
+        "schedule",
+        "Maintenance"
+      ],
+      [
+        "history",
+        "Journal d’audit"
+      ],
+      [
+        "receipt-long",
+        "Journaux Windows"
+      ],
+      [
+        "search",
+        "Rechercher"
+      ],
+      [
+        "filter-list",
+        "Filtrer"
+      ],
+      [
+        "download",
+        "Télécharger"
+      ],
+      [
+        "person",
+        "Utilisateur"
+      ],
+      [
+        "vpn-key",
+        "Jeton d’agent"
+      ],
+      [
+        "settings",
+        "Réglages"
+      ],
+      [
+        "notifications",
+        "Notifications"
+      ],
+      [
+        "check-circle",
+        "Succès"
+      ],
+      [
+        "warning",
+        "Attention"
+      ],
+      [
+        "error",
+        "Erreur"
+      ],
+      [
+        "info",
+        "Information"
+      ],
+      [
+        "pending",
+        "En cours"
+      ],
+      [
+        "cloud-off",
+        "Hors ligne"
+      ],
+      [
+        "block",
+        "Accès refusé"
+      ],
+      [
+        "delete",
+        "Supprimer"
+      ]
+    ],
+    "library": []
+  },
+  "assets": [
+    {
+      "name": "palmi.css",
+      "file": "palmi.css",
+      "type": "text/css"
+    },
+    {
+      "name": "palmi.tokens.json",
+      "file": "palmi.tokens.json",
+      "type": "application/json"
+    },
+    {
+      "name": "contrastes.md",
+      "file": "contrastes.md",
+      "type": "text/markdown"
+    },
+    {
+      "name": "regles-ajout-feature.md",
+      "file": "regles-ajout-feature.md",
+      "type": "text/markdown"
+    },
+    {
+      "name": "PALMI_logo_couleur.svg",
+      "file": "PALMI_logo_couleur.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "name": "PALMI_logo_inverse.svg",
+      "file": "PALMI_logo_inverse.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "name": "PALMI_logo-signature_couleur.svg",
+      "file": "PALMI_logo-signature_couleur.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "name": "PALMI_symbole_couleur.svg",
+      "file": "PALMI_symbole_couleur.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "name": "PALMI_tuile_aubergine.svg",
+      "file": "PALMI_tuile_aubergine.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "name": "favicon.svg",
+      "file": "favicon.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "name": "Geist-OFL.txt",
+      "file": "Geist-OFL.txt",
+      "type": "text/plain"
+    },
+    {
+      "name": "GeistMono-OFL.txt",
+      "file": "GeistMono-OFL.txt",
+      "type": "text/plain"
+    },
+    {
+      "name": "PALMI_logo_aubergine.svg",
+      "file": "kit-svg/PALMI_logo_aubergine.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "name": "PALMI_logo_noir.svg",
+      "file": "kit-svg/PALMI_logo_noir.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "name": "PALMI_logo_blanc.svg",
+      "file": "kit-svg/PALMI_logo_blanc.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "name": "PALMI_tuile_lavande.svg",
+      "file": "kit-svg/PALMI_tuile_lavande.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "name": "PALMI_symbole-petit_couleur.svg",
+      "file": "kit-svg/PALMI_symbole-petit_couleur.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "name": "PALMI_mot_aubergine.svg",
+      "file": "kit-svg/PALMI_mot_aubergine.svg",
+      "type": "image/svg+xml"
+    }
+  ]
+}

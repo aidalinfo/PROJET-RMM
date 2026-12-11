@@ -39,14 +39,14 @@ async function copy(i: number, text: string) {
       <li v-for="(item, j) in block.items" :key="j"><UserDocInline :nodes="item" /></li>
     </component>
     <div v-else-if="block.type === 'code'" class="rounded-(--radius-sm) bg-(--term-bg) overflow-hidden" data-test="doc-code">
-      <div class="flex items-center gap-2 h-9 pl-3.5 pr-1.5 border-b border-[oklch(1_0_0/.08)]">
-        <RmmIcon name="terminal" :size="16" class="text-[oklch(0.72_0.01_260)]" />
-        <span class="flex-1 text-small text-[oklch(0.8_0.01_260)]">{{ $t(block.lang === 'powershell' ? 'help.code.powershell' : 'help.code.shell') }}</span>
-        <button type="button" class="flex items-center gap-1.5 h-[26px] px-2.5 rounded-md border-none bg-[oklch(1_0_0/.08)] text-small cursor-pointer" :class="copied === i ? 'text-[oklch(0.8_0.15_150)]' : 'text-[oklch(0.85_0.01_260)]'" data-test="doc-copy" @click="copy(i, block.text)">
+      <div class="flex items-center gap-2 h-9 pl-3.5 pr-1.5 border-b border-(--term-border)">
+        <RmmIcon name="terminal" :size="16" class="text-(--term-text-3)" />
+        <span class="flex-1 text-small text-(--term-text-2)">{{ $t(block.lang === 'powershell' ? 'help.code.powershell' : 'help.code.shell') }}</span>
+        <button type="button" class="flex items-center gap-1.5 h-[26px] px-2.5 rounded-md border-none bg-(--term-surface) text-small cursor-pointer" :class="copied === i ? 'text-(--term-ok)' : 'text-(--term-text-2)'" data-test="doc-copy" @click="copy(i, block.text)">
           <RmmIcon :name="copied === i ? 'check' : 'content-copy'" :size="15" />{{ $t(copied === i ? 'parc.copied' : 'parc.copy') }}
         </button>
       </div>
-      <pre class="m-0 px-4 py-3.5 font-mono text-ui leading-relaxed text-[oklch(0.92_0.01_260)] whitespace-pre-wrap break-all">{{ block.text }}</pre>
+      <pre class="m-0 px-4 py-3.5 font-mono text-ui leading-relaxed text-(--term-text) whitespace-pre-wrap break-all">{{ block.text }}</pre>
     </div>
     <div v-else-if="block.type === 'callout'" role="note" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) text-body" :class="calloutTone[block.kind].box" :data-test="`doc-callout-${block.kind}`">
       <RmmIcon :name="calloutTone[block.kind].icon" :size="18" :class="calloutTone[block.kind].iconClass" />

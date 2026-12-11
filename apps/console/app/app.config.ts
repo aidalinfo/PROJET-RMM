@@ -1,4 +1,4 @@
-// Icônes par défaut des composants Nuxt UI (chevrons des sélecteurs, croix des modales, coches,
+// Réglages des composants Nuxt UI. Icônes par défaut des composants Nuxt UI (chevrons des sélecteurs, croix des modales, coches,
 // pagination, chargement…). Nuxt UI 4 les prend par défaut dans la collection `lucide`, qui n'est pas
 // installée : la console ne sert que `@iconify-json/material-symbols` (nuxt.config.ts, `icon`), sans
 // repli sur l'API Iconify. Chaque clé de `defaultIcons` de @nuxt/ui est donc surchargée par son
@@ -7,6 +7,15 @@
 // couvertes et que chaque icône existe dans la collection.
 export default defineAppConfig({
   ui: {
+    // Interrupteur (#157, brandbook PALMI v0.2.1) : piste éteinte en `--control-off` (3:1 au moins sur la
+    // surface, WCAG 1.4.11), bordure appuyée de 1,5 px ; l'état se lit à la position du curseur, sans libellé
+    // « Activé / Désactivé » (décision de relecture design, #166). `role="switch"` et `aria-checked` viennent
+    // de Reka UI. tests/unit/switch-style.spec.ts vérifie ces classes, tests/unit/theme-contrast.spec.ts les contrastes.
+    switch: {
+      slots: {
+        base: 'border-[1.5px] data-[state=unchecked]:bg-(--control-off) data-[state=unchecked]:border-(--control-off) data-[state=checked]:border-(--accent)',
+      },
+    },
     icons: {
       arrowDown: 'i-material-symbols-arrow-downward-rounded',
       arrowLeft: 'i-material-symbols-arrow-back-rounded',

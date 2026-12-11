@@ -316,7 +316,7 @@ function hasDetails(e: Entry): boolean {
                 <span v-if="e.target_id" class="flex gap-1.5 flex-wrap mt-1.5" data-test="audit-target-id"><span class="text-(--text-3)">{{ $t('audit.targetIdLabel') }}</span><span class="font-mono">{{ e.target_id }}</span></span>
                 <template v-if="scriptOf(e) !== null">
                   <span class="block mt-1.5 rmm-label">{{ $t('audit.script') }}</span>
-                  <pre class="m-0 mt-1 max-h-[360px] overflow-auto px-3 py-2.5 rounded-(--radius-sm) bg-(--term-bg) text-[oklch(0.9_0.01_260)] font-mono text-small leading-[1.6] whitespace-pre" data-test="audit-script">{{ scriptOf(e) }}</pre>
+                  <pre class="m-0 mt-1 max-h-[360px] overflow-auto px-3 py-2.5 rounded-(--radius-sm) bg-(--term-bg) text-(--term-text) font-mono text-small leading-[1.6] whitespace-pre" data-test="audit-script">{{ scriptOf(e) }}</pre>
                 </template>
                 <pre v-if="otherDetails(e)" class="m-0 mt-1.5 p-2.5 rounded-(--radius-sm) bg-(--surface-2) font-mono whitespace-pre-wrap break-all" data-test="audit-details">{{ JSON.stringify(otherDetails(e), null, 2) }}</pre>
               </details>

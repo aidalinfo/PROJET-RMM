@@ -40,8 +40,8 @@ async function copyXml() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-40 bg-[oklch(0_0_0/.25)]" @click="emit('close')" />
-  <aside class="fixed top-0 right-0 bottom-0 z-41 w-[560px] max-w-screen flex flex-col bg-(--surface) border-l border-(--border) shadow-[-20px_0_60px_oklch(0_0_0/.15)]" :aria-label="t('events.detail.title')" data-test="event-detail">
+  <div class="fixed inset-0 z-40 bg-(--term-bg)/40" @click="emit('close')" />
+  <aside class="fixed top-0 right-0 bottom-0 z-41 w-[560px] max-w-screen flex flex-col bg-(--surface) border-l border-(--border) shadow-(--shadow-lg)" :aria-label="t('events.detail.title')" data-test="event-detail">
     <div class="flex items-start gap-3 px-6 pt-5 pb-4 border-b border-(--border)">
       <div class="flex-1 min-w-0 flex flex-col gap-1.5">
         <h2 class="rmm-h2 text-section!">{{ heading }}</h2>
@@ -75,7 +75,7 @@ async function copyXml() {
           <span class="rmm-section-title flex-1">{{ t('events.detail.xml') }}</span>
           <button type="button" class="rmm-btn rmm-btn--ghost h-8!" @click="copyXml"><RmmIcon name="content-copy" :size="16" />{{ t('events.detail.copyXml') }}</button>
         </div>
-        <pre class="m-0 max-h-[360px] overflow-auto px-4 py-3 rounded-(--radius-sm) bg-(--term-bg) text-[oklch(0.9_0.01_260)] font-mono text-small leading-[1.6] whitespace-pre-wrap break-all" data-test="event-xml">{{ record.raw_xml }}</pre>
+        <pre class="m-0 max-h-[360px] overflow-auto px-4 py-3 rounded-(--radius-sm) bg-(--term-bg) text-(--term-text) font-mono text-small leading-[1.6] whitespace-pre-wrap break-all" data-test="event-xml">{{ record.raw_xml }}</pre>
       </section>
     </div>
   </aside>

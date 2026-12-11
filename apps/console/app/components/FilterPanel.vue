@@ -57,7 +57,7 @@ onBeforeUnmount(() => {
       role="dialog"
       :aria-label="t('common.filters')"
       :class="open ? '' : 'hidden'"
-      class="z-50 flex flex-col gap-3 p-4 bg-(--surface) border border-(--border) shadow-[0_8px_24px_oklch(0_0_0/.14)] overflow-y-auto sm:absolute sm:top-full sm:left-0 sm:mt-2 sm:w-[min(560px,calc(100vw-48px))] sm:max-h-[70vh] sm:rounded-(--radius) max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[85vh] max-sm:rounded-t-(--radius) max-sm:pb-6"
+      class="z-50 flex flex-col gap-3 p-4 bg-(--surface) border border-(--border) shadow-(--shadow-lg) overflow-y-auto sm:absolute sm:top-full sm:left-0 sm:mt-2 sm:w-[min(560px,calc(100vw-48px))] sm:max-h-[70vh] sm:rounded-(--radius) max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[85vh] max-sm:rounded-t-(--radius) max-sm:pb-6"
       data-test="filters-panel"
     >
       <div class="sm:hidden flex items-center justify-between">

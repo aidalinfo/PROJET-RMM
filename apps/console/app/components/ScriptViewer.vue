@@ -51,11 +51,11 @@ const shaMatches = computed(() => announced.value === null || announced.value ==
 
 <template>
   <div class="flex flex-col gap-2" data-test="script-viewer">
-    <div class="rounded-(--radius-sm) bg-(--term-bg) text-[oklch(0.9_0.01_260)] overflow-y-auto max-h-[70vh]">
+    <div class="rounded-(--radius-sm) bg-(--term-bg) text-(--term-text) overflow-y-auto max-h-[70vh]">
       <table class="w-full border-collapse font-mono text-ui leading-[1.6]" :aria-label="t('scriptViewer.label')">
         <tbody>
-          <tr v-for="(line, i) in lines" :key="i" :class="line.hidden ? 'bg-[oklch(0.45_0.12_25/.35)]' : ''" data-test="script-line">
-            <td class="w-[1%] whitespace-nowrap align-top select-none text-right pl-3 pr-3 text-[oklch(0.62_0.01_260)] border-r border-[oklch(1_0_0/.08)]" data-test="script-line-number">{{ i + 1 }}</td>
+          <tr v-for="(line, i) in lines" :key="i" :class="line.hidden ? 'bg-(--term-err)/35' : ''" data-test="script-line">
+            <td class="w-[1%] whitespace-nowrap align-top select-none text-right pl-3 pr-3 text-(--term-text-3) border-r border-(--term-border)" data-test="script-line-number">{{ i + 1 }}</td>
             <td class="align-top pl-3 pr-4 whitespace-pre-wrap break-all" data-test="script-line-text">{{ line.text }}</td>
           </tr>
         </tbody>

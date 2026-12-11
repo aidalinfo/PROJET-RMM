@@ -1,6 +1,6 @@
-// Contrastes WCAG AA des jetons de thème (app/assets/css/main.css), dans les deux thèmes : 4,5:1 pour le
-// texte, 3:1 pour l'anneau de focus (issues #118, #119, #120, #126). Bleu de la marque unique dans
-// l'onglet (#123 ; les courriels sont traités avec #138).
+// Contrastes WCAG AA des jetons de thème PALMI (app/assets/css/main.css), dans les deux thèmes : 4,5:1 pour
+// le texte, 3:1 pour l'anneau de focus, les contrôles et les repères (issues #118, #119, #120, #126, #157,
+// spec #166). Les paires interdites du brandbook sont vérifiées en échec.
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -58,13 +58,43 @@ const TEXT: [string, string[]][] = [
   ['--text-2', ['--bg', '--surface', '--surface-2']],
   ['--text-3', ['--bg', '--surface', '--surface-2']],
   ['--accent-strong', ['--bg', '--surface', '--surface-2', '--accent-soft']],
-  ['--accent-ink', ['--accent']],
+  ['--accent-ink', ['--accent', '--accent-strong']],
   ['--err-ink', ['--err']],
   // `--bg` : message d'erreur sous un champ de la connexion (`rmm-field-error`, #125).
   ['--err', ['--bg', '--surface', '--err-soft']],
   ['--ok', ['--surface', '--ok-soft']],
   ['--warn', ['--surface', '--warn-soft']],
+  ['--info', ['--surface', '--info-soft']],
+  ['--neutral', ['--surface', '--neutral-soft']],
+  // Barre latérale aubergine.
+  ['--side-text', ['--side-bg', '--side-active']],
+  ['--side-active-text', ['--side-active']],
+  ['--side-text-2', ['--side-bg']],
+  // Compteur de la barre latérale : texte aubergine sur le repère viseur clair.
+  ['--side-bg', ['--side-mark']],
+  // Barres sombres (terminal, bureau à distance, sortie d'exécution, blocs de code).
+  ['--term-text', ['--term-bg', '--term-surface', '--term-surface-2']],
+  ['--term-text-2', ['--term-bg', '--term-surface']],
+  ['--term-text-3', ['--term-bg', '--term-surface']],
+  ['--term-ok', ['--term-bg', '--term-surface']],
+  ['--term-warn', ['--term-bg', '--term-surface']],
+  ['--term-err', ['--term-bg', '--term-surface']],
+  ['--term-accent', ['--term-bg', '--term-surface']],
+  ['--term-accent-ink', ['--term-accent']],
 ]
+
+/** Éléments graphiques à 3:1 au moins (WCAG 1.4.11). */
+const GRAPHIC: [string, string[]][] = [
+  ['--focus', ['--bg', '--surface', '--surface-2']],
+  // Repère de la page active et anneau de focus dans la barre latérale (`.rmm-side`).
+  ['--side-mark', ['--side-bg', '--side-active']],
+  // Interrupteur (#157) : la piste éteinte se détache de la carte et du fond, le curseur (`--ui-bg`, soit
+  // `--bg`) se détache de la piste, éteinte comme allumée.
+  ['--control-off', ['--surface', '--bg', '--surface-2']],
+  ['--bg', ['--control-off', '--accent']],
+]
+
+const ANSI = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'].flatMap((c) => [`--ansi-${c}`, `--ansi-bright-${c}`])
 
 describe('jetons de thème', () => {
   for (const [name, theme] of Object.entries(themes)) {
@@ -75,12 +105,32 @@ describe('jetons de thème', () => {
         })
       }
     }
-    for (const bg of ['--bg', '--surface', '--surface-2', '--side-bg']) {
-      it(`${name} : anneau de focus --accent sur ${bg} à 3:1 au moins`, () => {
-        expect(contrast(theme, '--accent', bg)).toBeGreaterThanOrEqual(3)
-      })
+    for (const [fg, bgs] of GRAPHIC) {
+      for (const bg of bgs) {
+        it(`${name} : élément graphique ${fg} sur ${bg} à 3:1 au moins`, () => {
+          expect(contrast(theme, fg, bg)).toBeGreaterThanOrEqual(3)
+        })
+      }
     }
+    it(`${name} : les 16 couleurs ANSI du terminal à 4,5:1 au moins sur --term-bg`, () => {
+      for (const color of ANSI) {
+        expect(theme[color], color).toBeDefined()
+        expect(contrast(theme, color, '--term-bg'), color).toBeGreaterThanOrEqual(4.5)
+      }
+    })
   }
+
+  // Paires interdites du brandbook (Couleurs, Réglementation) : elles échouent, d'où le repère `--side-mark`
+  // et l'anneau `.rmm-side` sur l'aubergine.
+  it('clair : viseur sur aubergine reste sous 3:1 (paire interdite)', () => {
+    expect(contrast(themes.clair!, '--accent', '--side-bg')).toBeLessThan(3)
+  })
+  it('clair : viseur clair sur le fond clair reste sous 3:1 (paire interdite)', () => {
+    expect(contrast({ ...themes.clair!, '--x': '#ECEBFF' }, '--side-mark', '--x')).toBeLessThan(3)
+  })
+  it('la barre latérale passe l’anneau de focus en viseur clair', () => {
+    expect(css).toMatch(/\.rmm-side \{\s*--focus: var\(--side-mark\);/)
+  })
 
   // Avatars d'initiales colorés de la page Utilisateurs (#125) : chaque teinte, dans les deux thèmes, garde
   // ses initiales lisibles, et le fond sombre reste sombre (version sombre, comme la barre latérale).
@@ -105,7 +155,7 @@ describe('jetons de thème', () => {
   })
 
   it('les boutons, liens et éléments focalisables ont un focus clavier visible', () => {
-    expect(css).toMatch(/:where\(a, button,[^{]*\):focus-visible \{\s*outline: 2px solid var\(--accent\);/)
+    expect(css).toMatch(/:where\(a, button,[^{]*\):focus-visible \{\s*outline: 2px solid var\(--focus\);/)
   })
 })
 
@@ -124,9 +174,9 @@ describe('usage des jetons dans la console', () => {
     expect(offenders).toEqual([])
   })
 
-  it('le favicon porte le bleu de la marque #156CDD, et lui seul', () => {
-    const favicon = readFileSync(join(root, 'public/favicon.svg'), 'utf8')
-    expect(favicon).toContain('#156cdd')
-    expect(favicon).not.toMatch(/#2f5bd8/i)
+  it('la barre latérale ne pose pas le viseur sur l’aubergine (paire interdite)', () => {
+    for (const file of ['app/components/SidebarNav.vue', 'app/components/SidebarDrawer.vue']) {
+      expect(readFileSync(join(root, file), 'utf8'), file).not.toMatch(/(bg|text|border)-\(--accent\)/)
+    }
   })
 })
