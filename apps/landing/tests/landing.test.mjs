@@ -315,6 +315,29 @@ test('une page juridique en projet porte son bandeau et n’est pas indexée ; u
   }
 })
 
+test('les pages juridiques en vigueur portent la même date que docs/exploitation/pages-juridiques.md', () => {
+  const doc = readFileSync(join(ROOT, '../../docs/exploitation/pages-juridiques.md'), 'utf8')
+  const status = doc.match(/^## Statut : en vigueur au (\d{1,2}(?:er)? [a-zéû]+ \d{4})$/m)
+  assert.ok(status, 'pages-juridiques.md : statut « en vigueur au … » introuvable')
+  for (const slug of LEGAL_PAGES) {
+    const page = legalHtml(slug)
+    if (/data-draft/.test(page)) continue
+    assert.ok(page.includes(`<p class="meta">En vigueur au ${status[1]}.`), `${slug} : la date d’entrée en vigueur n’est pas « ${status[1]} »`)
+  }
+})
+
+test('les pages juridiques nomment le produit PALMI, édité par Pulse myIT', () => {
+  for (const slug of LEGAL_PAGES) {
+    const page = legalHtml(slug)
+    assert.ok(!/Pulse RMM/.test(page), `${slug} : ancien nom « Pulse RMM »`)
+    assert.match(page, /<title>[^<]* · PALMI<\/title>/, `${slug} : titre de l’onglet`)
+    assert.match(page, /<span>PALMI<\/span><\/a>/, `${slug} : nom dans l’en-tête`)
+    assert.ok(page.includes('<p>PALMI est un logiciel libre sous AGPL-3.0, édité par Pulse myIT.</p>'), `${slug} : pied de page`)
+    assert.ok(page.includes('PULSE MYIT, SAS'), `${slug} : éditeur`)
+  }
+  assert.ok(legalHtml('mentions-legales').includes('les marques de l’éditeur, dont PALMI,'), 'mentions légales : la marque PALMI')
+})
+
 test('les pages juridiques ne contiennent ni script ni adresse du site écrite en dur', () => {
   for (const slug of LEGAL_PAGES) {
     const page = legalHtml(slug)
