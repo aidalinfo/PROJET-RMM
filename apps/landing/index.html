@@ -6,6 +6,28 @@
 <title>PALMI · Vos infrastructures, en main.</title>
 <meta name="description" content="Console libre pour intervenir, déployer et tracer, organisation par organisation.">
 <meta name="theme-color" content="#2b0e34">
+<!-- Adresses absolues : jeton {{SITE_URL}}, remplacé par serve.mjs (SITE_URL, issue #167). -->
+<link rel="canonical" href="{{SITE_URL}}/">
+<link rel="alternate" hreflang="fr" href="{{SITE_URL}}/">
+<link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/">
+<link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PALMI">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:url" content="{{SITE_URL}}/">
+<meta property="og:title" content="PALMI · Vos infrastructures, en main.">
+<meta property="og:description" content="Console libre pour intervenir, déployer et tracer, organisation par organisation.">
+<meta property="og:image" content="{{SITE_URL}}/partage/palmi-fr.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PALMI · Vos infrastructures, en main.">
+<meta name="twitter:description" content="Console libre pour intervenir, déployer et tracer, organisation par organisation.">
+<meta name="twitter:image" content="{{SITE_URL}}/partage/palmi-fr.png">
+<meta name="twitter:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
 <link rel="icon" href="palmi-tuile.svg" type="image/svg+xml">
 <link rel="preload" href="vendor/fonts/geist/fonts/geist-sans/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="vendor/fonts/geist/fonts/geist-sans/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
@@ -64,6 +86,9 @@ img{max-width:100%;display:block}
 .nav ul a{display:block;padding:8px 12px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:500;color:rgba(236,235,255,.78)}
 .nav ul a:hover{color:#fff;background:rgba(236,235,255,.08)}
 .nav .act{margin-left:auto;display:flex;gap:8px}
+.nav .lang{margin-left:auto;display:inline-flex;align-items:center;height:36px;padding:0 10px;border-radius:8px;border:1px solid rgba(236,235,255,.2);font:500 13px/1 var(--mono);letter-spacing:.04em;text-decoration:none;color:rgba(236,235,255,.78)}
+.nav .lang:hover{color:#fff;border-color:rgba(236,235,255,.45)}
+.nav .lang+.act{margin-left:-16px}
 .nav.solid{background:rgba(43,14,52,.94);backdrop-filter:blur(12px);box-shadow:0 1px 0 rgba(236,235,255,.08)}
 .burger{display:none;margin-left:auto;background:none;border:1px solid rgba(236,235,255,.28);color:var(--lav);width:44px;height:44px;border-radius:8px;place-items:center;cursor:pointer}
 .drawer{display:none}
@@ -258,6 +283,8 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
 @media (max-width:1000px){
   .nav ul,.nav .act{display:none}
   .burger{display:grid}
+  .nav .lang{height:44px;padding:0 14px}
+  .nav .lang+.act+.burger{margin-left:-16px}
   .drawer.open{display:block;position:fixed;inset:72px 0 auto;background:var(--aub);padding:8px 24px 24px;z-index:49;border-top:1px solid rgba(236,235,255,.1)}
   .drawer a{display:flex;align-items:center;min-height:48px;color:var(--lav);text-decoration:none;font-weight:500;border-bottom:1px solid rgba(236,235,255,.08)}
   .drawer .btn{margin-top:16px;width:100%}
@@ -309,12 +336,13 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
       <li><a href="#hebergement">Hébergement</a></li>
       <li><a href="#docs">Documentation</a></li>
     </ul>
+    <a class="lang" href="en/" hreflang="en" lang="en" aria-label="EN, English version">EN</a>
     <div class="act"><a class="btn btn-s btn-sm" href="#code">Voir le code</a><a class="btn btn-p btn-sm" href="#hebergement">Installer PALMI</a></div>
     <button class="burger" id="burger" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="drawer"><svg class="ic"><use href="#i-menu"/></svg></button>
   </div>
 </header>
 <nav class="drawer" id="drawer" aria-label="Menu">
-  <a href="#fonctions">Fonctions</a><a href="#securite">Mise en route</a><a href="#code">Code source</a><a href="#hebergement">Hébergement</a><a href="#docs">Documentation</a>
+  <a href="#fonctions">Fonctions</a><a href="#securite">Mise en route</a><a href="#code">Code source</a><a href="#hebergement">Hébergement</a><a href="#docs">Documentation</a><a href="en/" hreflang="en" lang="en">English</a>
   <a class="btn btn-p" href="#hebergement" style="color:var(--aub);background:var(--vis-c);border:0">Installer PALMI</a>
 </nav>
 

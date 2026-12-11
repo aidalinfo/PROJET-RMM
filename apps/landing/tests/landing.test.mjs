@@ -5,10 +5,13 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, extname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { contentSecurityPolicy, inlineScriptHashes, landingServer } from '../serve.mjs'
+import { SITE_URL, contentSecurityPolicy, inlineScriptHashes, landingServer, renderPage, siteUrl } from '../serve.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const html = readFileSync(join(ROOT, 'index.html'), 'utf8')
+// Version anglaise (issue #167), servie à /en/.
+const htmlEn = readFileSync(join(ROOT, 'en/index.html'), 'utf8')
+const PAGES = { 'index.html': html, 'en/index.html': htmlEn }
 
 /** Fichiers texte du paquet (html, js, mjs, md), hors node_modules et hors code tiers copié (vendor/). */
 function textFiles (dir = ROOT) {
@@ -23,15 +26,23 @@ function textFiles (dir = ROOT) {
 }
 
 function isRelative (url) {
-  return !/^(?:[a-z][a-z0-9+.-]*:|\/\/|#|data:)/i.test(url) && url !== ''
+  // `{{SITE_URL}}/…` : adresse absolue, jeton remplacé par serve.mjs (issue #167).
+  return !/^(?:[a-z][a-z0-9+.-]*:|\/\/|#|data:|\{\{SITE_URL\}\})/i.test(url) && url !== ''
 }
 
-test('chaque src et href relatif de index.html pointe vers un fichier existant', () => {
-  const refs = [...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]).filter(isRelative)
-  assert.ok(refs.length > 0, 'aucune référence relative trouvée')
-  for (const ref of refs) {
-    const file = join(ROOT, ref.split(/[?#]/)[0])
-    assert.ok(existsSync(file), `${ref} introuvable`)
+test('chaque src, href et url() relatif des deux pages pointe vers un fichier existant', () => {
+  for (const [name, page] of Object.entries(PAGES)) {
+    const refs = [
+      ...[...page.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]),
+      ...[...page.matchAll(/\burl\("?([^")]+)"?\)/g)].map((m) => m[1])
+    ].filter(isRelative)
+    assert.ok(refs.length > 0, `${name} : aucune référence relative trouvée`)
+    // `en/`, `../` : un dossier, servi par son index.html
+    for (const ref of refs) {
+      const file = join(ROOT, dirname(name), ref.split(/[?#]/)[0])
+      assert.ok(existsSync(file), `${name} : ${ref} introuvable`)
+      assert.ok(!relative(ROOT, file).startsWith('..'), `${name} : ${ref} sort du dossier servi`)
+    }
   }
 })
 
@@ -49,9 +60,11 @@ test('chaque import relatif des scripts pointe vers un fichier existant', () => 
 
 // La landing PALMI n'a plus de scène 3D : ni three.js, ni importmap, ni module, ni script externe.
 test('la page ne charge ni scène 3D ni script externe', () => {
-  assert.ok(!/<script type="importmap">/.test(html), 'importmap présente')
-  assert.ok(!/<script\b[^>]*\bsrc=/.test(html), 'script externe chargé')
-  assert.ok(!/\bthree\b|scene\.js|ecrans\.js|WebGL/i.test(html), 'trace de la scène 3D')
+  for (const page of Object.values(PAGES)) {
+    assert.ok(!/<script type="importmap">/.test(page), 'importmap présente')
+    assert.ok(!/<script\b[^>]*\bsrc=/.test(page), 'script externe chargé')
+    assert.ok(!/\bthree\b|scene\.js|ecrans\.js|WebGL/i.test(page), 'trace de la scène 3D')
+  }
   assert.ok(!existsSync(join(ROOT, 'vendor/three')), 'vendor/three encore présent')
 })
 
@@ -150,6 +163,7 @@ test('les polices sont déclarées en local et servies depuis vendor/fonts', () 
 })
 
 test('la politique de contenu autorise les seuls scripts du même domaine et les scripts en ligne de la page', () => {
+  assert.equal(inlineScriptHashes(htmlEn).length, 2, 'en/index.html : scripts en ligne')
   const csp = contentSecurityPolicy(html)
   const scriptSrc = csp.split('; ').find((d) => d.startsWith('script-src '))
   const hashes = inlineScriptHashes(html)
@@ -185,8 +199,10 @@ test("aucune occurrence de l'ancien nom de travail", () => {
 })
 
 test('la page porte le nom PALMI et plus « Pulse RMM »', () => {
-  assert.match(html, /<title>PALMI · /)
-  assert.ok(!/Pulse RMM/.test(html), 'ancien nom « Pulse RMM » dans la page')
+  for (const page of Object.values(PAGES)) {
+    assert.match(page, /<title>PALMI · /)
+    assert.ok(!/Pulse RMM/.test(page), 'ancien nom « Pulse RMM » dans la page')
+  }
 })
 
 // Écrans de la console (maquette, données fictives) : celui de l'ouverture et un par onglet des fonctions.
@@ -260,13 +276,25 @@ test("chaque fichier relatif référencé par la page est copié dans l'image de
   for (const copied of ['index.html', '*.svg', 'ecrans', 'vendor', 'email', 'juridique']) {
     assert.ok(dockerfile.includes(`apps/landing/${copied}`), `le Dockerfile ne copie plus apps/landing/${copied}`)
   }
-  const refs = [
-    ...[...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]),
-    ...[...html.matchAll(/\burl\("?([^")]+)"?\)/g)].map((m) => m[1])
-  ].filter(isRelative)
-  assert.ok(refs.some((r) => r.startsWith('vendor/fonts/')), 'aucune police de vendor/fonts référencée')
-  for (const ref of refs.map((r) => r.split(/[?#]/)[0].replace(/^\.\//, ''))) {
-    assert.match(ref, /^(?:index\.html|[^/]+\.svg|(?:ecrans|juridique)\/[^/]+|vendor\/[^?#]+)$/, `${ref} ne serait pas dans l'image`)
+  for (const copied of ['en', 'partage']) {
+    assert.ok(dockerfile.includes(`COPY apps/landing/${copied} /app/public/${copied}`), `le Dockerfile ne copie pas apps/landing/${copied}`)
+  }
+  for (const [name, page] of Object.entries(PAGES)) {
+    const refs = [
+      ...[...page.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]),
+      ...[...page.matchAll(/\burl\("?([^")]+)"?\)/g)].map((m) => m[1])
+    ].filter(isRelative)
+    assert.ok(refs.some((r) => /^(?:\.\.\/)?vendor\/fonts\//.test(r)), `${name} : aucune police de vendor/fonts référencée`)
+    for (const ref of refs) {
+      // chemin depuis la racine publique, `en/` et `../` résolus ; un dossier est servi par son index.html
+      let path = relative(ROOT, join(ROOT, dirname(name), ref.split(/[?#]/)[0])).split('\\').join('/')
+      if (path === '' || path === 'en') path = `${path ? `${path}/` : ''}index.html`
+      assert.match(path, /^(?:index\.html|en\/index\.html|[^/]+\.svg|(?:ecrans|juridique|partage)\/[^/]+|vendor\/[^?#]+)$/, `${name} : ${ref} ne serait pas dans l'image`)
+    }
+  }
+  // images de partage : adresses absolues, chemins de partage/
+  for (const page of Object.values(PAGES)) {
+    for (const [, path] of page.matchAll(/content="\{\{SITE_URL\}\}\/([^"]+\.png)"/g)) assert.match(path, /^partage\/[^/]+\.png$/)
   }
 })
 
@@ -403,5 +431,159 @@ test('relecture design (#153) : repères insécables, sommaire des sections des 
     const ids = [...page.matchAll(/<h2 id="(s\d+)">/g)].map((m) => m[1])
     assert.ok(targets.length >= 5, `${slug} : sommaire des sections absent`)
     assert.deepEqual(targets, ids, `${slug} : sommaire et titres désaccordés`)
+  }
+})
+
+// Issue #167 : aperçus de partage (Open Graph, Twitter), version anglaise, adresse du site en un seul endroit.
+const SHARE = {
+  'index.html': {
+    lang: 'fr',
+    url: '/',
+    locale: 'fr_FR',
+    alternate: 'en_US',
+    title: 'PALMI · Vos infrastructures, en main.',
+    description: 'Console libre pour intervenir, déployer et tracer, organisation par organisation.',
+    image: '/partage/palmi-fr.png',
+    alt: 'PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.'
+  },
+  'en/index.html': {
+    lang: 'en',
+    url: '/en/',
+    locale: 'en_US',
+    alternate: 'fr_FR',
+    title: 'PALMI · Your infrastructure, in hand.',
+    description: 'Open-source console to take control, deploy and keep an audit trail, one organization at a time.',
+    image: '/partage/palmi-en.png',
+    alt: 'PALMI, Your infrastructure, in hand. Open-source software under AGPL-3.0.'
+  }
+}
+
+/** Valeur d'une balise `<meta property|name="…" content="…">` (une seule attendue). */
+function meta (page, key) {
+  const found = [...page.matchAll(/<meta (?:property|name)="([^"]+)" content="([^"]*)">/g)].filter((m) => m[1] === key)
+  assert.equal(found.length, 1, `${key} : ${found.length} balise(s)`)
+  return found[0][2]
+}
+
+const unescape = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"')
+
+for (const site of [SITE_URL, 'https://preprod.example.org/']) {
+  test(`balises de partage, canonical et hreflang des deux pages, adresse ${site}`, () => {
+    const origin = siteUrl(site)
+    for (const [name, want] of Object.entries(SHARE)) {
+      const page = renderPage(PAGES[name], site)
+      assert.ok(!page.includes('{{SITE_URL}}'), `${name} : jeton non remplacé`)
+      assert.match(page, new RegExp(`^<!doctype html>\\n<html lang="${want.lang}">`), `${name} : html lang`)
+      assert.equal(unescape(page.match(/<title>([^<]+)<\/title>/)[1]), want.title, `${name} : title`)
+      assert.equal(meta(page, 'description'), want.description, `${name} : meta description`)
+      const links = [...page.matchAll(/<link rel="(canonical|alternate)"(?: hreflang="([^"]+)")? href="([^"]+)">/g)].map((m) => [m[1], m[2] ?? '', m[3]])
+      assert.deepEqual(links, [
+        ['canonical', '', `${origin}${want.url}`],
+        ['alternate', 'fr', `${origin}/`],
+        ['alternate', 'en', `${origin}/en/`],
+        ['alternate', 'x-default', `${origin}/`]
+      ], `${name} : canonical et hreflang`)
+      const expected = {
+        'og:type': 'website',
+        'og:site_name': 'PALMI',
+        'og:locale': want.locale,
+        'og:locale:alternate': want.alternate,
+        'og:url': `${origin}${want.url}`,
+        'og:title': want.title,
+        'og:description': want.description,
+        'og:image': `${origin}${want.image}`,
+        'og:image:type': 'image/png',
+        'og:image:width': '1200',
+        'og:image:height': '630',
+        'og:image:alt': want.alt,
+        'twitter:card': 'summary_large_image',
+        'twitter:title': want.title,
+        'twitter:description': want.description,
+        'twitter:image': `${origin}${want.image}`,
+        'twitter:image:alt': want.alt
+      }
+      for (const [key, value] of Object.entries(expected)) assert.equal(meta(page, key), value, `${name} : ${key}`)
+    }
+  })
+}
+
+test("l'adresse du site n'est écrite qu'une fois : SITE_URL de serve.mjs", () => {
+  assert.equal(SITE_URL, 'https://palmi-project.org')
+  for (const f of textFiles().filter((x) => !x.includes(join('tests', '')))) {
+    if (relative(ROOT, f) === 'serve.mjs' || relative(ROOT, f) === 'README.md') continue
+    assert.ok(!/palmi-project\.org/.test(readFileSync(f, 'utf8')), `${relative(ROOT, f)} écrit l'adresse du site en dur`)
+  }
+  assert.throws(() => siteUrl('http://palmi-project.org'), /non chiffrée/)
+  assert.throws(() => siteUrl('https://palmi-project.org/fr/'), /chemin/)
+  assert.equal(siteUrl('https://palmi-project.org/'), 'https://palmi-project.org')
+})
+
+test('les images de partage existent : PNG 1200 × 630 de moins de 300 Ko, une par langue', () => {
+  const images = new Set(Object.values(SHARE).map((s) => s.image))
+  assert.equal(images.size, 2)
+  for (const image of images) {
+    const bytes = readFileSync(join(ROOT, image))
+    assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', `${image} n'est pas un PNG`)
+    assert.equal(bytes.subarray(12, 16).toString('latin1'), 'IHDR')
+    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1200, 630], `${image} : dimensions`)
+    assert.ok(bytes.length < 300 * 1024, `${image} : ${bytes.length} octets`)
+  }
+  assert.deepEqual(readdirSync(join(ROOT, 'partage')).sort(), ['palmi-en.png', 'palmi-fr.png'])
+})
+
+test('sélecteur de langue visible dans la barre et le menu mobile des deux pages', () => {
+  assert.ok(html.includes('<a class="lang" href="en/" hreflang="en" lang="en" aria-label="EN, English version">EN</a>'))
+  assert.ok(html.includes('<a href="en/" hreflang="en" lang="en">English</a>'))
+  assert.ok(htmlEn.includes('<a class="lang" href="../" hreflang="fr" lang="fr" aria-label="FR, version française">FR</a>'))
+  assert.ok(htmlEn.includes('<a href="../" hreflang="fr" lang="fr">Français</a>'))
+})
+
+test('la version anglaise reprend les styles et les symboles de la page française, et ses textes sont traduits', () => {
+  const style = (page) => page.match(/<style>([\s\S]*?)<\/style>/)[1]
+  assert.equal(style(htmlEn).replaceAll('url("../vendor/', 'url("vendor/'), style(html), 'styles de en/index.html différents de index.html')
+  const sprite = (page) => page.match(/<svg width="0" height="0"[^\n]*/)[0]
+  assert.equal(sprite(htmlEn), sprite(html), 'symboles de en/index.html différents de index.html')
+  const script = (page) => page.match(/<script>\n([\s\S]*?)<\/script>/)[1]
+  // même script de page, aux chaînes près (chemins des écrans, libellés du menu, textes de remplacement)
+  const shape = (code) => code.replace(/\/\*[^*]*\*\//g, '').replace(/'[^']*'/g, "''")
+  assert.equal(shape(script(htmlEn)), shape(script(html)), 'script de page de en/index.html différent de index.html')
+  assert.ok(script(htmlEn).includes("'../ecrans/'+k+'-clair.webp'"))
+  // texte visible de la page anglaise, hors noms propres des données fictives : aucun mot français courant
+  const visible = htmlEn.replace(/<style>[\s\S]*?<\/style>|<script>[\s\S]*?<\/script>|<svg[\s\S]*?<\/svg>|<!--[\s\S]*?-->/g, ' ')
+    .replace(/<[^>]*\blang="fr"[^>]*>[^<]*<\/a>/g, ' ')
+  const attrs = [...visible.matchAll(/\b(?:alt|aria-label)="([^"]*)"/g)].map((m) => m[1]).join(' ')
+  const text = `${visible.replace(/<[^>]+>/g, ' ')} ${attrs}`
+  for (const word of ['le', 'la', 'les', 'des', 'du', 'une', 'et', 'est', 'pour', 'avec', 'appareils', 'organisation', 'Fonctions', 'Hébergement']) {
+    assert.ok(!new RegExp(`(?:^|[\\s,.:;(])${word}(?=[\\s,.:;)])`).test(text), `en/index.html : mot français « ${word} »`)
+  }
+})
+
+test('le serveur sert les deux langues avec les adresses de SITE_URL, et /en redirige vers /en/', async (t) => {
+  const server = landingServer(ROOT, { site: 'https://preprod.example.org' })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const base = `http://127.0.0.1:${server.address().port}`
+  for (const [path, want] of [['/', SHARE['index.html']], ['/en/', SHARE['en/index.html']]]) {
+    const page = await fetch(base + path)
+    const body = await page.text()
+    assert.equal(page.status, 200, path)
+    assert.equal(meta(body, 'og:url'), `https://preprod.example.org${want.url}`)
+    assert.ok(!body.includes('{{SITE_URL}}'), `${path} : jeton non remplacé`)
+    // la CSP porte les empreintes de la page servie
+    assert.equal(page.headers.get('content-security-policy'), contentSecurityPolicy(body))
+    const image = await fetch(base + want.image)
+    assert.equal(image.status, 200, want.image)
+    assert.equal(image.headers.get('content-type'), 'image/png')
+    await image.arrayBuffer()
+  }
+  const redirect = await fetch(`${base}/en`, { redirect: 'manual' })
+  assert.equal(redirect.status, 301)
+  assert.equal(redirect.headers.get('location'), '/en/')
+  await redirect.text()
+  // redirection ouverte : un chemin qui se normalise vers en/ ne renvoie jamais vers un autre hôte
+  for (const path of ['/%2Fevil.example/..%2Fen', '//evil.example/../en', '/x/../en']) {
+    const r = await fetch(base + path, { redirect: 'manual' })
+    await r.text()
+    if (r.status === 301) assert.equal(r.headers.get('location'), '/en/', path)
   }
 })

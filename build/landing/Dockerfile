@@ -11,6 +11,8 @@
 # ecrans/ : écrans de la console (maquette, données fictives) ; vendor/ : les polices woff2 (vendor/fonts/geist :
 # Geist et Geist Mono, licence OFL-1.1), servies par l'image et non par un CDN ni par Google Fonts (issue #103,
 # empreintes dans vendor/*/integrity.json).
+# en/ : version anglaise ; partage/ : images Open Graph (issue #167). Adresse publique du site : SITE_URL de
+# serve.mjs (https://palmi-project.org), surchargeable par LANDING_SITE_URL.
 # tests/landing.test.mjs vérifie que la page ne référence rien d'autre.
 
 FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS runtime
@@ -32,6 +34,9 @@ COPY apps/landing/serve.mjs /app/serve.mjs
 COPY apps/landing/index.html apps/landing/*.svg /app/public/
 COPY apps/landing/ecrans /app/public/ecrans
 COPY apps/landing/vendor /app/public/vendor
+# Version anglaise (/en/) et images de partage Open Graph / Twitter (issue #167).
+COPY apps/landing/en /app/public/en
+COPY apps/landing/partage /app/public/partage
 # Pages juridiques (issues #142 à #146), en projet tant qu'elles portent le bandeau « Projet, non en vigueur ».
 COPY apps/landing/juridique /app/public/juridique
 # Signe des courriels de la console (#138), cité par https://rmm.pulsemyit.fr/email/rmm-hub.png dans les

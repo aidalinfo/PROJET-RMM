@@ -2,6 +2,7 @@
 // le point d'entrée démarre et sert la page, le favicon, une image et chaque police déclarée par la page
 // avec leur type ; les fichiers du paquet qui ne sont pas publics (serveur, README, tests) ne sont pas servis.
 import { spawn } from 'node:child_process'
+import { SITE_URL } from '/app/serve.mjs'
 
 const server = spawn(process.execPath, ['/app/serve.mjs'], {
   env: { ...process.env, PORT: '3999' },
@@ -42,7 +43,16 @@ for (const path of fonts) {
   if (response.status !== 200 || response.headers.get('content-type') !== 'font/woff2') fail(`${path} : ${response.status} ${response.headers.get('content-type')}`)
   if (bytes.subarray(0, 4).toString('latin1') !== 'wOF2') fail(`${path} : pas un fichier woff2`)
 }
-const expected = { '/palmi-tuile.svg': 'image/svg+xml', '/ecrans/02-parc-sombre.webp': 'image/webp', '/ecrans/05-confirmation-clair.webp': 'image/webp', '/email/rmm-hub.png': 'image/png', '/juridique/cgu.html': 'text/html', '/juridique/juridique.css': 'text/css' }
+// Issue #167 : adresses absolues remplacées (jeton absent), version anglaise et images de partage servies.
+if (body.includes('{{SITE_URL}}') || !body.includes(`<link rel="canonical" href="${SITE_URL}/">`)) fail('adresse du site non remplacée')
+if (!body.includes(`<meta property="og:image" content="${SITE_URL}/partage/palmi-fr.png">`)) fail('og:image absente')
+const en = await fetch(`${base}/en/`)
+const enBody = await en.text()
+if (en.status !== 200 || !enBody.includes('<html lang="en">') || !enBody.includes(`${SITE_URL}/partage/palmi-en.png`)) fail(`version anglaise : ${en.status}`)
+const enRedirect = await fetch(`${base}/en`, { redirect: 'manual' })
+await enRedirect.text()
+if (enRedirect.status !== 301 || enRedirect.headers.get('location') !== '/en/') fail(`/en : ${enRedirect.status}`)
+const expected = { '/partage/palmi-fr.png': 'image/png', '/partage/palmi-en.png': 'image/png', '/palmi-tuile.svg': 'image/svg+xml', '/ecrans/02-parc-sombre.webp': 'image/webp', '/ecrans/05-confirmation-clair.webp': 'image/webp', '/email/rmm-hub.png': 'image/png', '/juridique/cgu.html': 'text/html', '/juridique/juridique.css': 'text/css' }
 for (const [path, type] of Object.entries(expected)) {
   const response = await fetch(base + path)
   await response.arrayBuffer()
