@@ -1,0 +1,593 @@
+{
+  "$description": "Jetons PALMI v0.2, proposition de marque (mot cadré, palette Aubergine, viseur et lavande). Exploratoire : non appliqués au produit. Couleurs en sRGB.",
+  "couleur": {
+    "marque": {
+      "aubergine": {
+        "$value": "#2B0E34",
+        "$type": "color",
+        "$description": "Aubergine. Le mot palmi, le texte principal, les fonds sombres de marque."
+      },
+      "viseur": {
+        "$value": "#3B4FE0",
+        "$type": "color",
+        "$description": "Bleu viseur. Les coins du logo, actions principales, liens, sélection, focus."
+      },
+      "viseur-fort": {
+        "$value": "#2F3FC0",
+        "$type": "color",
+        "$description": "Bleu viseur appuyé : survol et appui des actions principales."
+      },
+      "viseur-clair": {
+        "$value": "#8C97FF",
+        "$type": "color",
+        "$description": "Bleu viseur clair : coins du logo et primaire sur fond sombre."
+      },
+      "lavande": {
+        "$value": "#ECEBFF",
+        "$type": "color",
+        "$description": "Lavande. Fond de marque clair, mot palmi sur fond sombre."
+      },
+      "brume": {
+        "$value": "#D6D3EA",
+        "$type": "color",
+        "$description": "Brume lilas. Neutre de marque : filets, aplats secondaires."
+      }
+    },
+    "neutre": {
+      "0": {
+        "$value": "#FFFFFF",
+        "$type": "color"
+      },
+      "50": {
+        "$value": "#F8F7FD",
+        "$type": "color"
+      },
+      "100": {
+        "$value": "#F0EFF8",
+        "$type": "color"
+      },
+      "200": {
+        "$value": "#E2E0F0",
+        "$type": "color"
+      },
+      "300": {
+        "$value": "#CCC9DD",
+        "$type": "color"
+      },
+      "400": {
+        "$value": "#A39EB5",
+        "$type": "color"
+      },
+      "500": {
+        "$value": "#685F78",
+        "$type": "color"
+      },
+      "600": {
+        "$value": "#574E68",
+        "$type": "color"
+      },
+      "700": {
+        "$value": "#43375A",
+        "$type": "color"
+      },
+      "800": {
+        "$value": "#35203F",
+        "$type": "color"
+      },
+      "900": {
+        "$value": "#2B0E34",
+        "$type": "color"
+      },
+      "950": {
+        "$value": "#1A0820",
+        "$type": "color"
+      }
+    }
+  },
+  "theme": {
+    "clair": {
+      "fond": {
+        "$value": "#F8F7FD",
+        "$type": "color"
+      },
+      "surface": {
+        "$value": "#FFFFFF",
+        "$type": "color"
+      },
+      "surface-2": {
+        "$value": "#F0EFF8",
+        "$type": "color"
+      },
+      "bordure": {
+        "$value": "#E2E0F0",
+        "$type": "color"
+      },
+      "bordure-forte": {
+        "$value": "#CCC9DD",
+        "$type": "color"
+      },
+      "texte": {
+        "$value": "#2B0E34",
+        "$type": "color"
+      },
+      "texte-2": {
+        "$value": "#574E68",
+        "$type": "color"
+      },
+      "texte-3": {
+        "$value": "#685F78",
+        "$type": "color"
+      },
+      "primaire": {
+        "$value": "#3B4FE0",
+        "$type": "color"
+      },
+      "primaire-fort": {
+        "$value": "#2F3FC0",
+        "$type": "color"
+      },
+      "sur-primaire": {
+        "$value": "#FFFFFF",
+        "$type": "color"
+      },
+      "primaire-doux": {
+        "$value": "#E4E6FC",
+        "$type": "color"
+      },
+      "focus": {
+        "$value": "#3B4FE0",
+        "$type": "color"
+      },
+      "lateral-fond": {
+        "$value": "#2B0E34",
+        "$type": "color"
+      },
+      "lateral-texte": {
+        "$value": "#ECEBFF",
+        "$type": "color"
+      },
+      "lateral-texte-2": {
+        "$value": "#BDB3CC",
+        "$type": "color"
+      },
+      "lateral-actif": {
+        "$value": "#45265A",
+        "$type": "color"
+      },
+      "lateral-repere": {
+        "$value": "#8C97FF",
+        "$type": "color"
+      },
+      "terminal-fond": {
+        "$value": "#1A0820",
+        "$type": "color"
+      },
+      "statut-succes": {
+        "$value": "#1E7547",
+        "$type": "color",
+        "$description": "Succès, en ligne, terminé."
+      },
+      "statut-succes-doux": {
+        "$value": "#E2F0E6",
+        "$type": "color"
+      },
+      "statut-attention": {
+        "$value": "#8F5300",
+        "$type": "color",
+        "$description": "Attention, correctifs en attente, à surveiller."
+      },
+      "statut-attention-doux": {
+        "$value": "#FAEDD5",
+        "$type": "color"
+      },
+      "statut-erreur": {
+        "$value": "#B0331D",
+        "$type": "color",
+        "$description": "Erreur, échec, action destructive."
+      },
+      "statut-erreur-doux": {
+        "$value": "#FBE5DF",
+        "$type": "color"
+      },
+      "statut-info": {
+        "$value": "#3B4FE0",
+        "$type": "color",
+        "$description": "Information, en cours."
+      },
+      "statut-info-doux": {
+        "$value": "#E4E6FC",
+        "$type": "color"
+      },
+      "statut-neutre": {
+        "$value": "#625A70",
+        "$type": "color",
+        "$description": "Neutre, hors ligne connu, inactif."
+      },
+      "statut-neutre-doux": {
+        "$value": "#EEEDF3",
+        "$type": "color"
+      },
+      "ombre": {
+        "1": {
+          "$value": "0 1px 2px rgba(43,14,52,.06)",
+          "$type": "shadow"
+        },
+        "2": {
+          "$value": "0 1px 2px rgba(43,14,52,.05), 0 6px 20px rgba(43,14,52,.07)",
+          "$type": "shadow"
+        },
+        "3": {
+          "$value": "0 12px 40px rgba(43,14,52,.16)",
+          "$type": "shadow"
+        }
+      }
+    },
+    "sombre": {
+      "fond": {
+        "$value": "#1A0820",
+        "$type": "color"
+      },
+      "surface": {
+        "$value": "#241030",
+        "$type": "color"
+      },
+      "surface-2": {
+        "$value": "#2E1A3B",
+        "$type": "color"
+      },
+      "bordure": {
+        "$value": "#3D2A4B",
+        "$type": "color"
+      },
+      "bordure-forte": {
+        "$value": "#4F3C5E",
+        "$type": "color"
+      },
+      "texte": {
+        "$value": "#F1EFF8",
+        "$type": "color"
+      },
+      "texte-2": {
+        "$value": "#C3BCD2",
+        "$type": "color"
+      },
+      "texte-3": {
+        "$value": "#A59DB6",
+        "$type": "color"
+      },
+      "primaire": {
+        "$value": "#8C97FF",
+        "$type": "color"
+      },
+      "primaire-fort": {
+        "$value": "#A9B1FF",
+        "$type": "color"
+      },
+      "sur-primaire": {
+        "$value": "#2B0E34",
+        "$type": "color"
+      },
+      "primaire-doux": {
+        "$value": "#2A2560",
+        "$type": "color"
+      },
+      "focus": {
+        "$value": "#8C97FF",
+        "$type": "color"
+      },
+      "lateral-fond": {
+        "$value": "#13061A",
+        "$type": "color"
+      },
+      "lateral-texte": {
+        "$value": "#ECEBFF",
+        "$type": "color"
+      },
+      "lateral-texte-2": {
+        "$value": "#A59DB6",
+        "$type": "color"
+      },
+      "lateral-actif": {
+        "$value": "#2C1D45",
+        "$type": "color"
+      },
+      "lateral-repere": {
+        "$value": "#8C97FF",
+        "$type": "color"
+      },
+      "terminal-fond": {
+        "$value": "#0E0413",
+        "$type": "color"
+      },
+      "statut-succes": {
+        "$value": "#6BD39A",
+        "$type": "color",
+        "$description": "Succès, en ligne, terminé."
+      },
+      "statut-succes-doux": {
+        "$value": "#173A2C",
+        "$type": "color"
+      },
+      "statut-attention": {
+        "$value": "#F2BC5A",
+        "$type": "color",
+        "$description": "Attention, correctifs en attente, à surveiller."
+      },
+      "statut-attention-doux": {
+        "$value": "#3A2E14",
+        "$type": "color"
+      },
+      "statut-erreur": {
+        "$value": "#FF8F7A",
+        "$type": "color",
+        "$description": "Erreur, échec, action destructive."
+      },
+      "statut-erreur-doux": {
+        "$value": "#43211C",
+        "$type": "color"
+      },
+      "statut-info": {
+        "$value": "#A9B1FF",
+        "$type": "color",
+        "$description": "Information, en cours."
+      },
+      "statut-info-doux": {
+        "$value": "#262A5C",
+        "$type": "color"
+      },
+      "statut-neutre": {
+        "$value": "#B3ACC2",
+        "$type": "color",
+        "$description": "Neutre, hors ligne connu, inactif."
+      },
+      "statut-neutre-doux": {
+        "$value": "#2E2238",
+        "$type": "color"
+      },
+      "ombre": {
+        "1": {
+          "$value": "none",
+          "$type": "shadow"
+        },
+        "2": {
+          "$value": "0 0 0 1px #3D2A4B",
+          "$type": "shadow"
+        },
+        "3": {
+          "$value": "0 12px 40px rgba(0,0,0,.5)",
+          "$type": "shadow"
+        }
+      }
+    }
+  },
+  "espace": {
+    "0": {
+      "$value": "0px",
+      "$type": "dimension"
+    },
+    "1": {
+      "$value": "4px",
+      "$type": "dimension"
+    },
+    "2": {
+      "$value": "8px",
+      "$type": "dimension"
+    },
+    "3": {
+      "$value": "12px",
+      "$type": "dimension"
+    },
+    "4": {
+      "$value": "16px",
+      "$type": "dimension"
+    },
+    "5": {
+      "$value": "20px",
+      "$type": "dimension"
+    },
+    "6": {
+      "$value": "24px",
+      "$type": "dimension"
+    },
+    "8": {
+      "$value": "32px",
+      "$type": "dimension"
+    },
+    "10": {
+      "$value": "40px",
+      "$type": "dimension"
+    },
+    "12": {
+      "$value": "48px",
+      "$type": "dimension"
+    },
+    "16": {
+      "$value": "64px",
+      "$type": "dimension"
+    },
+    "24": {
+      "$value": "96px",
+      "$type": "dimension"
+    }
+  },
+  "rayon": {
+    "xs": {
+      "$value": "4px",
+      "$type": "dimension"
+    },
+    "sm": {
+      "$value": "6px",
+      "$type": "dimension"
+    },
+    "md": {
+      "$value": "8px",
+      "$type": "dimension"
+    },
+    "lg": {
+      "$value": "12px",
+      "$type": "dimension"
+    },
+    "xl": {
+      "$value": "20px",
+      "$type": "dimension"
+    },
+    "pilule": {
+      "$value": "999px",
+      "$type": "dimension"
+    }
+  },
+  "bordure": {
+    "fine": {
+      "$value": "1px",
+      "$type": "dimension"
+    },
+    "appuyee": {
+      "$value": "1.5px",
+      "$type": "dimension"
+    },
+    "focus": {
+      "$value": "2px",
+      "$type": "dimension"
+    }
+  },
+  "typo": {
+    "famille": {
+      "sans": {
+        "$value": "'Geist', system-ui, sans-serif",
+        "$type": "fontFamily"
+      },
+      "mono": {
+        "$value": "'Geist Mono', ui-monospace, monospace",
+        "$type": "fontFamily"
+      }
+    },
+    "taille": {
+      "legende": {
+        "$value": "11px",
+        "$type": "dimension"
+      },
+      "petit": {
+        "$value": "12px",
+        "$type": "dimension"
+      },
+      "ui": {
+        "$value": "13px",
+        "$type": "dimension"
+      },
+      "corps": {
+        "$value": "14px",
+        "$type": "dimension"
+      },
+      "titre-ligne": {
+        "$value": "15px",
+        "$type": "dimension"
+      },
+      "lecture": {
+        "$value": "16px",
+        "$type": "dimension"
+      },
+      "section": {
+        "$value": "20px",
+        "$type": "dimension"
+      },
+      "page": {
+        "$value": "28px",
+        "$type": "dimension"
+      },
+      "affiche": {
+        "$value": "46px",
+        "$type": "dimension"
+      },
+      "marque": {
+        "$value": "64px",
+        "$type": "dimension"
+      }
+    },
+    "graisse": {
+      "normal": {
+        "$value": 400,
+        "$type": "fontWeight"
+      },
+      "medium": {
+        "$value": 500,
+        "$type": "fontWeight"
+      },
+      "semi": {
+        "$value": 600,
+        "$type": "fontWeight"
+      }
+    },
+    "interligne": {
+      "serre": {
+        "$value": 1.1,
+        "$type": "number"
+      },
+      "titre": {
+        "$value": 1.25,
+        "$type": "number"
+      },
+      "ui": {
+        "$value": 1.4,
+        "$type": "number"
+      },
+      "lecture": {
+        "$value": 1.6,
+        "$type": "number"
+      }
+    },
+    "approche": {
+      "capitales": {
+        "$value": "0.08em",
+        "$type": "dimension"
+      },
+      "marque": {
+        "$value": "-0.04em",
+        "$type": "dimension"
+      },
+      "normale": {
+        "$value": "0",
+        "$type": "dimension"
+      }
+    }
+  },
+  "mouvement": {
+    "rapide": {
+      "$value": "120ms",
+      "$type": "duration"
+    },
+    "base": {
+      "$value": "200ms",
+      "$type": "duration"
+    },
+    "lent": {
+      "$value": "320ms",
+      "$type": "duration"
+    },
+    "courbe": {
+      "$value": "cubic-bezier(.2,.0,.0,1)",
+      "$type": "cubicBezier"
+    }
+  },
+  "densite": {
+    "ligne-dense": {
+      "$value": "40px",
+      "$type": "dimension"
+    },
+    "ligne": {
+      "$value": "48px",
+      "$type": "dimension"
+    },
+    "bouton": {
+      "$value": "36px",
+      "$type": "dimension"
+    },
+    "bouton-tactile": {
+      "$value": "44px",
+      "$type": "dimension"
+    },
+    "champ": {
+      "$value": "36px",
+      "$type": "dimension"
+    }
+  }
+}

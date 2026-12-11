@@ -1,0 +1,38 @@
+/* Correspondance PALMI -> variables de apps/console/app/assets/css/main.css
+   À charger APRÈS palmi.css et main.css, seulement pour un essai sur une branche dédiée.
+   Ce fichier ne modifie rien par lui-même : il n'est importé nulle part dans le dépôt. */
+
+:root,
+.dark {
+  --font-sans: var(--palmi-police-sans);
+  --font-mono: var(--palmi-police-mono);
+  --bg: var(--palmi-fond);
+  --surface: var(--palmi-surface);
+  --surface-2: var(--palmi-surface-2);
+  --border: var(--palmi-bordure);
+  --text: var(--palmi-texte);
+  --text-2: var(--palmi-texte-2);
+  --text-3: var(--palmi-texte-3);
+  --accent: var(--palmi-primaire);
+  --accent-strong: var(--palmi-primaire-fort);
+  --accent-ink: var(--palmi-sur-primaire);
+  --accent-soft: var(--palmi-primaire-doux);
+  --side-bg: var(--palmi-lateral-fond);
+  --side-text: var(--palmi-lateral-texte);
+  --side-text-2: var(--palmi-lateral-texte-2);
+  --side-active: var(--palmi-lateral-actif);
+  --side-border: var(--palmi-lateral-fond);
+  --ok: var(--palmi-statut-succes);
+  --ok-soft: var(--palmi-statut-succes-doux);
+  --warn: var(--palmi-statut-attention);
+  --warn-soft: var(--palmi-statut-attention-doux);
+  --err: var(--palmi-statut-erreur);
+  --err-soft: var(--palmi-statut-erreur-doux);
+  --term-bg: var(--palmi-terminal-fond);
+  --shadow: var(--palmi-ombre-2);
+  --radius: var(--palmi-rayon-lg);
+  --radius-sm: var(--palmi-rayon-md);
+  --row-dense: var(--palmi-ligne-dense);
+  --err-ink: #fff;
+}
+.dark { --err-ink: var(--palmi-sur-primaire); }

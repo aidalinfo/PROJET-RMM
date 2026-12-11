@@ -1,0 +1,1113 @@
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+%%SYMBOLS%%
+{{SYMBOLS_PALMI}}
+</svg>
+
+<!-- ======================================================= ACCUEIL -->
+<div id="home">
+  <div class="splash">
+    [[KD:logo_couleur|logo_inverse|]]
+    <div class="tag">Vos infrastructures, en main. <em>Le parc se lit. Le code aussi.</em></div>
+    <div class="enter">
+      <a class="pill primary" href="#/socle/plateforme">Entrer dans le brandbook <svg class="ic"><use href="#i-arrow-right"/></svg></a>
+      <a class="pill" href="#/interface/principes">Interface de la console</a>
+      <a class="pill" href="#/ressources">Ressources</a>
+    </div>
+    <div class="scrollhint">Faire défiler <svg class="ic"><use href="#i-chevron-down"/></svg></div>
+  </div>
+  <div class="mosaic" aria-label="Accès rapide aux chapitres">
+    <a class="tile t2 on-lav" href="#/socle/logotype">[[K:logo_couleur||width:11rem]]<span class="lab">Logo</span></a>
+    <a class="tile" href="#/socle/couleurs" style="background:#2b0e34;color:#ecebff"><span style="font-size:1.4rem;font-weight:600">#2B0E34</span><span class="lab" style="color:#bdb3cc">Couleurs</span></a>
+    <a class="tile" href="#/socle/typographie"><span style="font-size:5rem;font-weight:500;line-height:1;letter-spacing:-.04em">Aa</span><span class="lab">Typographie</span></a>
+    <a class="tile" href="#/socle/iconographie"><svg class="ic" style="width:3rem;height:3rem"><use href="#i-computer"/></svg><span class="lab">Iconographie</span></a>
+    <a class="tile" href="#/socle/identite-verbale" style="background:#3b4fe0;color:#fff"><span style="font-size:3.6rem;font-weight:600">«»</span><span class="lab" style="color:#fff">Identité verbale</span></a>
+    <a class="tile" href="#/applications/icone" style="background:#fff">[[K:tuile_aubergine||width:5rem]]<span class="lab">Icône d’app</span></a>
+    <a class="tile t2" href="#/interface/composants" style="background:#f8f7fd"><span style="font-size:1.4rem;font-weight:600">Composants</span><span class="lab">Interface</span></a>
+    <a class="tile" href="#/interface/accessibilite" style="background:#fff"><span style="font-size:2.2rem;font-weight:600">AA</span><span class="lab">Accessibilité</span></a>
+  </div>
+</div>
+
+<!-- ======================================================= SHELL -->
+<div id="shell">
+<header class="top" id="top">
+  <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="side">Menu</button>
+  <a class="back" href="#/"><svg class="ic"><use href="#i-arrow-left"/></svg>Retour</a>
+  <a class="brand" href="#/" aria-label="Brandbook PALMI, accueil">[[KD:logo_couleur|logo_inverse|]]</a>
+  <div class="right"><a href="#/ressources">Ressources</a><a href="#/interface/regles">Règles dev</a></div>
+  <button type="button" class="theme-btn" id="themeBtn" aria-pressed="false"><svg class="ic ic-dark"><use href="#i-dark-mode"/></svg><svg class="ic ic-light"><use href="#i-light-mode"/></svg><span>Thème sombre</span></button>
+</header>
+<div class="layout">
+  <nav class="side" id="side" aria-label="Chapitres">
+    <a class="sbrand" href="#/" aria-label="Brandbook PALMI, accueil">[[K:logo_inverse||]]<small>Brandbook v0.2</small></a>
+    <div class="switch" id="switch">
+      <button type="button" aria-expanded="false" aria-haspopup="true"><span><span class="sq"></span><span id="partName">Socle de marque</span></span><svg class="ic"><use href="#i-chevron-down"/></svg></button>
+      <ul id="partList"></ul>
+    </div>
+    <div id="chapters"></div>
+  </nav>
+  <main id="contenu" tabindex="-1">
+
+<!-- =================================================================== SOCLE 0 -->
+<article class="page" data-page="socle/plateforme">
+  <div class="hero dark"><div style="text-align:center;padding:2rem">
+    <div style="font-size:clamp(2.4rem,6.5vw,5.4rem);font-weight:500;line-height:.98;letter-spacing:-.04em;color:#ecebff">Vos infrastructures,<br><span style="color:#8c97ff">en main.</span></div>
+  </div><span class="cap" style="color:#bdb3cc">Signature recommandée · proposition</span></div>
+  <p class="kicker">Socle · 0</p>
+  <h1 class="pt">Plateforme de marque</h1>
+  <p class="intro">PALMI est une console libre qui réunit prise en main à distance, scripts, déploiements et journaux Windows pour administrer les postes de plusieurs organisations, sans ouvrir de port chez le client. Ce brandbook est une <b>proposition de travail v0.2</b> du 10 décembre 2026 : rien n’est appliqué au produit, au site public ni au dépôt <span class="prop">proposition</span>.</p>
+
+  <section class="s" id="plateforme-mission">
+    <h2 class="st">Mission et positionnement</h2>
+    <p class="d">Un prestataire qui maintient les postes de plusieurs clients jongle avec des outils qui ne règlent qu’une partie du travail. L’agent tourne en SYSTEM sur chaque poste : un client a le droit de savoir ce que fait ce binaire.</p>
+    <table class="t"><thead><tr><th>Bénéfice</th><th>Ce qui le prouve dans le produit</th><th>Source dans le dépôt</th></tr></thead><tbody>
+      <tr><td>Intervenir sans ouvrir de port</td><td>L’agent n’écoute sur aucun port ; il se connecte en sortie, en TLS 1.3, certificat épinglé</td><td>CDC §7.1 <span class="src">existant</span></td></tr>
+      <tr><td>Agir sur un poste ou un groupe</td><td>Bureau distant, terminal, scripts avec sortie et code de retour par appareil, fichiers</td><td>pages devices, executions <span class="src">existant</span></td></tr>
+      <tr><td>Déployer et corriger</td><td>Paquets MSI, EXE, winget, .deb, .rpm ; correctifs Windows ; fenêtres de maintenance</td><td>packages, deployments <span class="src">existant</span></td></tr>
+      <tr><td>Connaître son parc</td><td>Logiciels installés, recherche par logiciel et par version</td><td>devices/software <span class="src">existant</span></td></tr>
+      <tr><td>Cloisonner les clients</td><td>Une organisation par client, test d’étanchéité à chaque intégration</td><td>CDC §7.5 <span class="src">existant</span></td></tr>
+      <tr><td>Savoir qui a fait quoi</td><td>Journal d’audit cloisonné, sessions terminal enregistrées</td><td>audit, terminal-recordings <span class="src">existant</span></td></tr>
+      <tr><td>Garder le choix</td><td>AGPL-3.0, aucune fonction réservée, auto-hébergement sans compte tiers</td><td>CDC §2.1 <span class="src">existant</span></td></tr>
+    </tbody></table>
+    <p class="d" style="margin-top:.8rem">Source : dépôt PROJET-RMM, branche main, commit 6038ae8, version 0.11.0. Les fonctions non livrées (supervision, alertes, ticketing, SSO d’entreprise, vidéo des sessions de bureau) ne sont pas promises.</p>
+    <h3 class="ss">Personnalité</h3>
+    <p class="d">Compétente, calme, claire, fiable, accessible, indépendante, contemporaine. La sécurité se montre dans le détail plutôt que par des symboles : statuts explicites, confirmations qui nomment la cible, traces lisibles. Pas de cadenas, de bouclier ni de badge.</p>
+    <table class="t"><thead><tr><th>PALMI est</th><th>PALMI n’est pas</th></tr></thead><tbody>
+      <tr><td>Précis : il nomme l’appareil, le groupe, l’organisation</td><td>Vague ou générique</td></tr>
+      <tr><td>Calme : un avertissement à la mesure du risque</td><td>Alarmiste</td></tr>
+      <tr><td>Direct : un verbe, un objet</td><td>Promotionnel</td></tr>
+      <tr><td>Ouvert : il montre son code et ses limites</td><td>Militant ou donneur de leçons</td></tr>
+      <tr><td>Sûr de lui sans promettre l’impossible</td><td>« 100 % sécurisé », « en un clic »</td></tr>
+    </tbody></table>
+  </section>
+
+  <section class="s" id="plateforme-publics">
+    <h2 class="st">Publics</h2>
+    <p class="d">Classés par ordre de priorité. Le premier public est celui qui voit la marque le plus souvent : dans la console, à chaque intervention.</p>
+    <div class="flow">
+      <div class="q"><span class="qn">1</span><div><b>Techniciens et administrateurs.</b> Ils utilisent la console tous les jours et jugent sur la vitesse, la lisibilité des tableaux et la clarté des statuts.</div></div>
+      <div class="q"><span class="qn">2</span><div><b>Prestataires et MSP.</b> Ils administrent plusieurs organisations clientes depuis une même instance et ont besoin d’un cloisonnement strict.</div></div>
+      <div class="q"><span class="qn">3</span><div><b>Décideurs et DSI.</b> Ils choisissent l’outil : licence, auto-hébergement, traçabilité et coût.</div></div>
+      <div class="q"><span class="qn">4</span><div><b>Entreprises.</b> Elles veulent maîtriser leurs outils : un code lisible et un hébergement qu’elles choisissent.</div></div>
+      <div class="q"><span class="qn">5</span><div><b>Contributeurs.</b> Développeurs Rust et TypeScript, testeurs, traducteurs : un public à part entière.</div></div>
+    </div>
+    <p class="d" style="margin-top:1rem">Ce qu’ils doivent ressentir : <b>« Je comprends mon parc, je garde la main et je peux agir avec confiance. »</b></p>
+  </section>
+
+  <section class="s" id="plateforme-architecture">
+    <h2 class="st">Architecture de marque</h2>
+    <p class="d">PALMI est une marque produit autonome. Pulse myIT porte le projet et reste en retrait : une mention discrète, jamais dans le logo <span class="prop">proposition</span>.</p>
+    <table class="t"><thead><tr><th>Élément</th><th>Règle</th></tr></thead><tbody>
+      <tr><td>Logo</td><td>Le logo Pulse myIT n’entre jamais dans le logo PALMI.</td></tr>
+      <tr><td>Mention</td><td>« Un projet porté par Pulse myIT » sur le site, la fiche produit, la documentation et la dernière diapositive. Corps courant, couleur texte-2.</td></tr>
+      <tr><td>Offres</td><td>Dans une offre d’hébergement ou de support, le logo Pulse myIT apparaît seul, dans une zone « Proposé par », à distance du logo PALMI.</td></tr>
+      <tr><td>Console</td><td>Dans une console auto-hébergée, aucune mention de Pulse myIT n’est imposée.</td></tr>
+      <tr><td>Couleurs</td><td>PALMI n’emprunte pas le vert de Pulse myIT. La distance perçue entre les deux marques reste à tester côte à côte.</td></tr>
+    </tbody></table>
+    <h3 class="ss">Exemple : pied de page du site</h3>
+    <div class="sitefoot">[[K:logo_inverse||]]<span>Un projet porté par Pulse myIT</span><span class="r">Code source · AGPL-3.0</span></div>
+    <div class="reg"><h4>Réglementation</h4><ul>
+      <li><span class="mark ok">✓</span>Écrire « Un projet porté par Pulse myIT », en texte, au pied.</li>
+      <li><span class="mark ko">✕</span>Jamais « PALMI by Pulse myIT », ni les deux logos dans un même bloc.</li>
+      <li><span class="mark ko">✕</span>Aucun nom ni domaine présenté comme acquis : les supports utilisent palmi.example et console.palmi.example.</li>
+    </ul></div>
+  </section>
+</article>
+
+<!-- SOCLE 1 · CONCEPT -->
+<article class="page" data-page="socle/concept">
+  <div class="hero on-lav">[[K:logo_couleur||width:min(22rem,64vw)]]<span class="cap">Le mot cadré · v0.2</span></div>
+  <p class="kicker">Socle · 1</p>
+  <h1 class="pt">Concept : le mot cadré <span class="prop">proposition</span></h1>
+  <p class="intro">Le mot palmi, cadré par deux coins de viseur. On fait la mise au point sur ce qui compte : le parc, la machine, l’action.</p>
+  <section class="s" id="concept-motifs">
+    <h2 class="st">Le mot cadré</h2>
+    <div class="g2">
+      <div><h4>Le nom d’abord</h4><p class="d">Le mot se lit avant le signe. En minuscules, Geist Medium : un ton calme, technique, sans majuscules qui crient.</p></div>
+      <div><h4>Le viseur</h4><p class="d">Deux coins, en haut à gauche et en bas à droite : un cadrage, une mise au point, une sélection. Ce que fait le technicien quand il choisit un poste.</p></div>
+      <div><h4>Le cadre d’écran</h4><p class="d">Les coins évoquent aussi un écran et une capture. Le lien reste discret avec le symbole actuel du dépôt, un cadre d’écran, qui n’est pas remplacé ici.</p></div>
+      <div><h4>Une règle, pas un effet</h4><p class="d">Épaisseur, écart et bras se déduisent du fût des lettres. Le logo garde son sens en une couleur, gravé ou brodé.</p></div>
+    </div>
+  </section>
+</article>
+
+<!-- SOCLE 2 · IDENTITÉ VERBALE -->
+<article class="page" data-page="socle/identite-verbale">
+  <p class="kicker" style="margin-top:1rem">Socle · 2</p>
+  <h1 class="pt">Identité verbale</h1>
+  <p class="intro">PALMI parle comme un bon collègue d’astreinte : précis, calme, direct. Il vouvoie, écrit au présent et nomme toujours la cible.</p>
+  <section class="s" id="identite-verbale-ton">
+    <h2 class="st">Ton et personnalité</h2>
+    <table class="t"><thead><tr><th>Nous sommes</th><th>Ce que cela donne</th><th>Nous évitons</th></tr></thead><tbody>
+      <tr><td>Précis</td><td>« 2 appareils sélectionnés : SRV-FICHIERS-01, PC-COMPTA-03 »</td><td>« Vos éléments »</td></tr>
+      <tr><td>Calmes</td><td>« Espace faible sur le disque D: »</td><td>« ALERTE CRITIQUE ! »</td></tr>
+      <tr><td>Directs</td><td>« Relancer les échecs »</td><td>« Cliquez ici pour relancer… »</td></tr>
+      <tr><td>Ouverts</td><td>« Ce que PALMI ne fait pas : supervision, ticketing. »</td><td>Taire les limites</td></tr>
+      <tr><td>Sûrs, sans excès</td><td>« Aucun port entrant chez le client. »</td><td>« 100 % sécurisé », « en un clic »</td></tr>
+    </tbody></table>
+    <div class="reg"><h4>Règles d’écriture</h4><ul>
+      <li><span class="mark ok">✓</span>Cible : toujours l’appareil, le groupe, l’organisation, le nombre exact.</li>
+      <li><span class="mark ok">✓</span>Risque : un avertissement à sa mesure. Le rouge et le mot « Échec » vont ensemble.</li>
+      <li><span class="mark ok">✓</span>Typographie : espace insécable avant « : ; ? ! », guillemets « », apostrophe ’, points de suspension en un caractère.</li>
+      <li><span class="mark ko">✕</span>Anglais : pas de traduction mot à mot.</li>
+    </ul></div>
+  </section>
+  <section class="s" id="identite-verbale-signatures">
+    <h2 class="st">Signatures</h2>
+    <div class="g3">
+      <div class="frame on-lav" style="min-height:9rem;flex-direction:column;gap:.4rem"><b style="font-size:1.3rem;font-weight:500;letter-spacing:-.02em;text-align:center">Vos infrastructures, en main.</b><span class="fl">Recommandée</span></div>
+      <div class="frame" style="min-height:9rem;flex-direction:column;gap:.4rem"><b style="font-size:1.3rem;font-weight:500;letter-spacing:-.02em;text-align:center">Le parc se lit. Le code aussi.</b><span class="fl">Communauté, documentation</span></div>
+      <div class="frame dark" style="min-height:9rem;flex-direction:column;gap:.4rem"><b style="font-size:1.3rem;font-weight:500;letter-spacing:-.02em;text-align:center;color:#ecebff">Administrer à livre ouvert.</b><span class="fl" style="color:#bdb3cc">Textes longs</span></div>
+    </div>
+    <p class="d" style="margin-top:.8rem">« Vos infrastructures, en main. » : courte, calme, vraie dès le premier écran. En anglais : <b>« Your infrastructure, in hand. »</b> <span class="prop">proposition</span></p>
+  </section>
+  <section class="s" id="identite-verbale-microcopie">
+    <h2 class="st">Microcopie</h2>
+    <table class="t"><thead><tr><th>On écrit</th><th>On n’écrit pas</th><th>Pourquoi</th></tr></thead><tbody>
+      <tr><td>« Aucun port entrant chez le client. »</td><td>« Inviolable », « zéro risque »</td><td>Promesse impossible.</td></tr>
+      <tr><td>« Le code de l’agent est public. »</td><td>« Souverain »</td><td>Aucun hébergement ni audit ne le démontre.</td></tr>
+      <tr><td>« Chaque action est tracée. »</td><td>« Certifié ANSSI », « CSPN »</td><td>Aucune certification n’est acquise.</td></tr>
+      <tr><td>« Les sessions terminal sont enregistrées. »</td><td>« Toutes les sessions sont filmées »</td><td>Le bureau à distance ne l’est pas.</td></tr>
+      <tr><td>« Un projet porté par Pulse myIT. »</td><td>« PALMI by Pulse myIT »</td><td>La marque reste autonome.</td></tr>
+    </tbody></table>
+    <h3 class="ss">Textes de référence</h3>
+    <table class="t"><thead><tr><th>Situation</th><th>Texte</th></tr></thead><tbody>
+      <tr><td>Confirmation, titre</td><td>Exécuter un script sur 2 appareils ?</td></tr>
+      <tr><td>Confirmation, corps</td><td>Le script sera lancé avec le compte SYSTEM, qui a tous les droits sur chaque appareil.</td></tr>
+      <tr><td>Confirmation, bouton</td><td>Exécuter sur 2 appareils (jamais « OK » ni « Confirmer » seul)</td></tr>
+      <tr><td>État vide</td><td>Aucun appareil pour l’instant. Utilisez « Ajouter un appareil » pour installer un agent.</td></tr>
+      <tr><td>Erreur</td><td>Impossible de charger les appareils. Le serveur n’a pas répondu. Vérifiez la connexion puis réessayez.</td></tr>
+      <tr><td>Accès refusé</td><td>Accès refusé. Votre rôle ne permet pas d’ouvrir cette page.</td></tr>
+    </tbody></table>
+  </section>
+  <section class="s" id="identite-verbale-nom">
+    <h2 class="st">Le nom</h2>
+    <p class="d">Dans le texte, PALMI s’écrit en capitales, sans point entre les lettres, et se prononce « palmi ». Le logo, lui, est en minuscules : c’est un dessin, pas une règle d’écriture.</p>
+    <div class="acr"><div><b>P</b><span>Plateforme</span></div><div><b>A</b><span>d’Administration</span></div><div><b>L</b><span>Libre</span></div><div><b>M</b><span>de Maintenance</span></div><div><b>I</b><span>des Infrastructures</span></div></div>
+    <div class="reg"><h4>Règles d’écriture</h4><ul>
+      <li><span class="mark ok">✓</span>Courant : « Plateforme d’administration libre de maintenance des infrastructures », une seule capitale. Les initiales en capitales sont réservées aux pages qui expliquent l’acronyme.</li>
+      <li><span class="mark ok">✓</span>Usage : « Installer l’agent PALMI », « Ouvrir la console PALMI ».</li>
+      <li><span class="mark ok">✓</span>Technique : en minuscules et en chasse fixe, <code>palmi</code>, <code>palmi-agent</code>, <code>palmi-console</code> (formes proposées).</li>
+      <li><span class="mark ko">✕</span>Jamais « Palmi » ni « palmi » dans une phrase.</li>
+    </ul></div>
+    <div class="note" style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--warn-soft);margin-top:1rem;max-width:46rem"><svg class="ic" style="color:var(--warn-c);flex:none;margin-top:3px"><use href="#i-warning"/></svg><span><b>Statut juridique : non vérifié.</b> Aucune recherche d’antériorité n’a été faite (INPI classes 9 et 42, EUIPO, crates.io, npm, GitHub, domaines). Aucun domaine n’est présenté comme acquis.</span></div>
+  </section>
+  <section class="s" id="identite-verbale-glossaire">
+    <h2 class="st">Glossaire</h2>
+    <p class="d">Un objet, un mot. Les mots viennent des maquettes et des textes de référence de la v0.2.</p>
+    <table class="t"><thead><tr><th>Mot</th><th>Définition</th><th>Ne pas dire</th></tr></thead><tbody>
+      <tr><td>Appareil</td><td>Tout ce qui porte un agent : poste, serveur, portable.</td><td>« machine », « élément »</td></tr>
+      <tr><td>Agent</td><td>Le logiciel installé sur l’appareil, qui se connecte en sortie.</td><td>« sonde », « client »</td></tr>
+      <tr><td>Organisation</td><td>L’unité de cloisonnement : une par client.</td><td>« tenant »</td></tr>
+      <tr><td>Groupe</td><td>Un rangement d’appareils dans une organisation (Serveurs, Comptabilité).</td><td>« dossier »</td></tr>
+      <tr><td>Bureau à distance</td><td>La prise en main de l’écran de l’appareil.</td><td>« remote », « contrôle »</td></tr>
+      <tr><td>Déploiement</td><td>L’envoi d’un paquet ou de correctifs Windows à des appareils.</td><td>« push »</td></tr>
+      <tr><td>Fenêtre de maintenance</td><td>La plage horaire où un déploiement planifié peut s’exécuter.</td><td>« créneau »</td></tr>
+      <tr><td>Journal d’audit</td><td>La trace de chaque action, avec son auteur.</td><td>À ne pas confondre avec les <b>Journaux Windows</b></td></tr>
+    </tbody></table>
+  </section>
+</article>
+
+<!-- SOCLE 3 · LOGO -->
+<article class="page" data-page="socle/logotype">
+  <div class="hero on-lav">[[K:logo_couleur||width:min(24rem,70vw)]]<span class="cap">Logo · composition principale</span></div>
+  <p class="kicker">Socle · 3</p>
+  <h1 class="pt">Logo <span class="prop">proposition</span></h1>
+  <p class="intro">Le mot palmi en Geist Medium vectorisée, entre deux coins de viseur. Utilisez toujours les fichiers du kit, sans les modifier : le logo ne se redessine pas.</p>
+  <section class="s" id="logotype-construction">
+    <h2 class="st">Construction</h2>
+    <p class="d">Tout se déduit du fût de Geist Medium (F = 110/1000 du corps). Module u = 3/4 F. Coins de 1 u, écart de 2,5 u sur les quatre côtés, bras de 5 u.</p>
+    <div class="figp">{{Z:fig-1||Grille de construction : coins de 1 u, écart de 2,5 u sur les quatre côtés, bras de 5 u, symbole et petit symbole.}}</div>
+    <table class="t"><thead><tr><th>Mesure</th><th>Logo et symbole</th><th>Petit symbole (16 à 31 px)</th></tr></thead><tbody>
+      <tr><td>Épaisseur des coins</td><td>1 u</td><td>1,5 u</td></tr>
+      <tr><td>Écart avec le mot</td><td>2,5 u, mesuré sur l’encre</td><td>1,5 u</td></tr>
+      <tr><td>Bras</td><td>5 u depuis l’angle extérieur</td><td>4,5 u</td></tr>
+      <tr><td>Approche des lettres</td><td colspan="2">−40/1000, pour que a, l, m et i ne se touchent jamais</td></tr>
+    </tbody></table>
+    <p class="d" style="margin-top:.8rem">Le jambage du p fixe le bas, le point du i fixe le haut. Master : <code>logos/source/PALMI_Logos_v0.2.vectorcraft</code>, texte vectorisé ; une copie garde le texte modifiable.</p>
+  </section>
+  <section class="s" id="logotype-compositions">
+    <h2 class="st">Compositions</h2>
+    <p class="d">Six compositions, toutes tirées du même master. La composition principale est le logo : le mot et ses deux coins.</p>
+    <div class="g3">
+      <div><div class="frame on-lav" style="min-height:10rem">[[K:logo_couleur||width:9rem]]</div><h4>Logo</h4><p class="d">Console, site, documents.</p></div>
+      <div><div class="frame on-lav" style="min-height:10rem">[[K:symbole_couleur||width:3.6rem]]</div><h4>Symbole</h4><p class="d">Supports de marque.</p></div>
+      <div><div class="frame" style="min-height:10rem">[[K:tuile_aubergine||width:5rem]]</div><h4>Tuile</h4><p class="d">Icône, avatar, filigrane. Coins arrondis à 23 % du côté.</p></div>
+      <div><div class="frame on-lav" style="min-height:10rem">[[K:logo-signature_couleur||width:9rem]]</div><h4>Logo avec signature</h4><p class="d">Application, réseaux. Geist Regular à la largeur du mot, 2 u sous le cadre.</p></div>
+      <div><div class="frame" style="min-height:10rem">[[K:mot_aubergine||width:8rem]]</div><h4>Mot seul</h4><p class="d">Mentions, pied de page. Jamais comme logo principal.</p></div>
+      <div><div class="frame on-lav" style="min-height:10rem">[[K:symbole-petit_couleur||width:2rem]]</div><h4>Petit symbole</h4><p class="d">Favicon, 16 à 31 px.</p></div>
+    </div>
+  </section>
+  <section class="s" id="logotype-protection">
+    <h2 class="st">Protection et tailles</h2>
+    <p class="d">Une marge égale à un bras de coin (5 u) entoure toujours le cadre : aucun texte, aucun bord ni aucune image n’y entre. Les coins font partie du logo.</p>
+    <div class="figp">{{Z:fig-2||Zone de protection : un bras de coin, 5 u, tout autour du cadre du logo et du symbole.}}</div>
+    <h3 class="ss">Tailles minimales, rendues à l’échelle</h3>
+    <div class="frame on-lav" style="min-height:auto;padding:1.5rem 1.5rem 1.2rem;justify-content:flex-start"><div class="sizes">
+      <figure>[[K:symbole-petit_couleur||width:16px]]<figcaption>16 px · petit symbole</figcaption></figure>
+      <figure>[[K:symbole-petit_couleur||width:24px]]<figcaption>24 px · petit symbole</figcaption></figure>
+      <figure>[[K:symbole_couleur||height:32px;width:auto]]<figcaption>32 px · symbole</figcaption></figure>
+      <figure>[[K:logo_couleur||height:28px;width:auto]]<figcaption>28 px de haut · logo</figcaption></figure>
+      <figure>[[K:logo-signature_couleur||height:96px;width:auto]]<figcaption>96 px · avec signature</figcaption></figure>
+    </div></div>
+    <table class="t"><thead><tr><th>Support</th><th>Minimum</th></tr></thead><tbody>
+      <tr><td>Écran, logo</td><td>28 px de haut ; 96 px avec la signature</td></tr>
+      <tr><td>Écran, symbole</td><td>32 px ; petit symbole de 16 à 31 px</td></tr>
+      <tr><td>Impression</td><td>Logo 10 mm de haut, symbole 7 mm, à confirmer par un essai</td></tr>
+    </tbody></table>
+  </section>
+  <section class="s" id="logotype-fonds">
+    <h2 class="st">Versions et fonds</h2>
+    <p class="d">Couleur (aubergine et viseur) sur les fonds clairs, inversé (lavande et viseur clair) sur aubergine. Noir ou blanc pour le marquage, la gravure et les niveaux de gris.</p>
+    <div class="g4">
+      <div class="frame on-lav" style="min-height:8rem">[[K:logo_couleur||width:8rem]]<span class="fl">Lavande · principal</span></div>
+      <div class="frame" style="min-height:8rem">[[K:logo_couleur||width:8rem]]<span class="fl">Couleur sur blanc</span></div>
+      <div class="frame dark" style="min-height:8rem">[[K:logo_inverse||width:8rem]]<span class="fl" style="color:#bdb3cc">Inversé sur aubergine</span></div>
+      <div class="frame" style="min-height:8rem;background:#3b4fe0;border-color:#3b4fe0">[[K:logo_blanc||width:8rem]]<span class="fl" style="color:#fff">Blanc sur viseur</span></div>
+      <div class="frame" style="min-height:8rem">[[K:logo_noir||width:8rem]]<span class="fl">Noir sur blanc</span></div>
+      <div class="frame" style="min-height:8rem;background:#000;border-color:#000">[[K:logo_blanc||width:8rem]]<span class="fl" style="color:#fff">Blanc sur noir</span></div>
+      <div class="frame" style="min-height:8rem;background:#8c97ff;border-color:#8c97ff">[[K:logo_aubergine||width:8rem]]<span class="fl">Viseur clair · rare</span></div>
+      <div class="frame" style="min-height:8rem;background:#d6d3ea;border-color:#d6d3ea">[[K:logo_couleur||width:8rem]]<span class="fl">Brume</span></div>
+    </div>
+    <ul class="list" style="margin-top:1rem">
+      <li>Photo : poser le logo sur une zone calme, contraste de 3:1 au moins pour les coins.</li>
+      <li>Fichiers : cinq versions par composition, couleur, inversé, aubergine, blanc, noir (dossier <code>logos/</code>).</li>
+    </ul>
+  </section>
+  <section class="s" id="logotype-interdits">
+    <h2 class="st">Interdits</h2>
+    <div class="figp">{{Z:fig-4||Six usages interdits : déformer, pivoter, recolorer les coins hors palette, fermer le cadre, coins viseur sur aubergine, changer la police du mot.}}</div>
+    <p class="d" style="margin-top:1rem">Autres interdits : changer l’écart ou la longueur des bras ; remplacer les coins par des crochets [ ] ; ajouter une ombre, un contour ou un effet ; dégradés ; deux bleus différents dans un même logo ; fond chargé ; associer le logo Pulse myIT dans un même bloc ; ajouter un badge de certification.</p>
+  </section>
+</article>
+
+<!-- SOCLE 4 · TYPOGRAPHIE -->
+<article class="page" data-page="socle/typographie">
+  <div class="hero"><div class="specimen" style="font-weight:500;letter-spacing:-.04em">Geist</div><span class="cap">Geist et Geist Mono · SIL Open Font License 1.1</span></div>
+  <p class="kicker">Socle · 4</p>
+  <h1 class="pt">Typographie</h1>
+  <p class="intro"><b>Geist</b> pour tout le texte, <b>Geist Mono</b> pour ce qui se compare caractère par caractère : noms de poste, versions, commandes, journaux. Trois graisses suffisent.</p>
+  <section class="s" id="typographie-familles">
+    <h2 class="st">Familles</h2>
+    <div class="weights">
+      <div style="font-weight:400"><small>Regular 400</small>Pour lire</div>
+      <div style="font-weight:500"><small>Medium 500</small>Libellés, mot du logo</div>
+      <div style="font-weight:600"><small>SemiBold 600</small>Titres</div>
+    </div>
+    <p class="glyphs" style="margin-top:1.5rem">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 àâçéèêëîïôûùüÿœæ « » ’ … – ·</p>
+    <div class="frame soft" style="min-height:auto;justify-content:flex-start;flex-wrap:wrap;gap:1.2rem"><code style="font-size:1.05rem">SRV-FICHIERS-01 · PC-COMPTA-03 · exit 0 · 2,4 s</code></div>
+    <table class="t"><thead><tr><th>Famille</th><th>Licence et origine</th><th>Repli si la police manque</th></tr></thead><tbody>
+      <tr><td>Geist</td><td>SIL Open Font License 1.1 · Vercel</td><td><code>system-ui, -apple-system, Segoe UI, Roboto, sans-serif</code></td></tr>
+      <tr><td>Geist Mono</td><td>SIL Open Font License 1.1 · Vercel</td><td><code>ui-monospace, Menlo, Consolas, monospace</code></td></tr>
+    </tbody></table>
+    <p class="d" style="margin-top:.8rem">L’OFL autorise l’usage, l’intégration et la redistribution, y compris commerciale ; elle interdit de vendre les polices seules. Cette page embarque les polices pour fonctionner hors ligne.</p>
+  </section>
+  <section class="s" id="typographie-echelle">
+    <h2 class="st">Échelle</h2>
+    <p class="d">Une échelle courte, pensée pour une console dense. Tailles en pixels écran, reprises par les jetons <code>typo.taille</code> <span class="prop">proposition</span>.</p>
+    <div>
+      <div class="scale-row"><span class="k">page · 28</span><span style="font-size:28px;font-weight:600;letter-spacing:-.025em;line-height:1.1">Parc de l’organisation</span><span class="v">28 px · 600 · titre de page</span></div>
+      <div class="scale-row"><span class="k">section · 20</span><span style="font-size:20px;font-weight:600;letter-spacing:-.02em">Déploiements en cours</span><span class="v">20 px · 600 · titre de section</span></div>
+      <div class="scale-row"><span class="k">lecture · 16</span><span style="font-size:16px;line-height:1.6">Le script sera lancé avec le compte SYSTEM.</span><span class="v">16 px · 400 · texte de lecture</span></div>
+      <div class="scale-row"><span class="k">corps · 14</span><span style="font-size:14px">48 appareils répartis dans 5 groupes</span><span class="v">14 px · 400 · texte courant</span></div>
+      <div class="scale-row"><span class="k">interface · 13</span><span style="font-size:13px;font-weight:500">Nouveau déploiement · Planifier</span><span class="v">13 px · 500 · boutons, libellés</span></div>
+      <div class="scale-row"><span class="k">petit · 12</span><span style="font-size:12px;color:var(--text-2)">Dernière activité il y a 12 s</span><span class="v">12 px · 400 · aide, pastille</span></div>
+      <div class="scale-row"><span class="k">légende · 11</span><span style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-2)">État · Système · Groupe</span><span class="v">11 px · 600 · en-tête de tableau</span></div>
+      <div class="scale-row"><span class="k">mono · 13</span><span style="font-family:var(--mono);font-size:13px">$ systemctl status palmi-agent</span><span class="v">Geist Mono · commandes, versions</span></div>
+    </div>
+    <div class="reg"><h4>Réglementation</h4><ul>
+      <li><span class="mark ok">✓</span>400 pour lire, 500 pour les libellés, 600 pour les titres.</li>
+      <li><span class="mark ok">✓</span>Noms d’appareil, versions et commandes en Geist Mono : les colonnes s’alignent.</li>
+      <li><span class="mark ko">✕</span>Pas de texte sous 11 px, pas de demi-tailles.</li>
+      <li><span class="mark ko">✕</span><code>palmi-agent</code> est un nom de service proposé, non appliqué au produit : ne pas le présenter comme réel.</li>
+    </ul></div>
+  </section>
+  <section class="s" id="typographie-supports">
+    <h2 class="st">Hors de la console</h2>
+    <p class="d">Documents, site et présentations : Geist, titres en 600, texte en 400, mot du logo jamais recomposé (fichiers vectorisés). Courriels : pile système, plus fiable dans les messageries <span class="prop">proposition</span>.</p>
+  </section>
+</article>
+
+<!-- SOCLE 5 · ICONOGRAPHIE -->
+<article class="page" data-page="socle/iconographie">
+  <div class="hero"><div style="display:grid;grid-template-columns:repeat(3,4rem);gap:2.5rem">%%HERO_ICONS%%</div><span class="cap">Material Symbols Rounded · Apache 2.0</span></div>
+  <p class="kicker">Socle · 5</p>
+  <h1 class="pt">Iconographie</h1>
+  <p class="intro">Une seule famille : <b>Material Symbols Rounded</b>, Apache License 2.0, tracés issus du paquet <code>@quasar/extras</code> 1.17.0. Ses angles arrondis restent discrets à côté des coins du logo.</p>
+  <section class="s" id="iconographie-systeme">
+    <h2 class="st">Système</h2>
+    <ul class="list">
+      <li><b>Tailles</b> : 20 px dans la console, 24 px dans les en-têtes, 16 px dans les badges (14 px dans les pastilles de statut).</li>
+      <li><b>Couleur</b> : celle du texte voisin ; la couleur de statut seulement à côté du mot.</li>
+      <li><b>Nom</b> : le nom technique sous chaque icône est celui de la bibliothèque.</li>
+    </ul>
+    <div class="reg"><h4>Réglementation</h4><ul>
+      <li><span class="mark ok">✓</span>Une icône garde un seul sens dans toute la console.</li>
+      <li><span class="mark ok">✓</span>Un bouton fait d’une seule icône a un nom accessible.</li>
+      <li><span class="mark ko">✕</span>Pas d’autre famille d’icônes, pas d’icône dessinée à la main, pas d’emoji.</li>
+      <li><span class="mark ko">✕</span>Pas de cadenas ni de bouclier pour dire « sécurité ».</li>
+    </ul></div>
+  </section>
+  <section class="s" id="iconographie-bibliotheque">
+    <h2 class="st">Bibliothèque</h2>
+    <p class="d">Les 32 icônes de référence de la v0.2, avec leur sens.</p>
+    <div class="icgrid">%%META_ICONS%%</div>
+  </section>
+</article>
+
+<!-- SOCLE 6 · COULEURS -->
+<article class="page" data-page="socle/couleurs">
+  <div class="hero dark"><div style="display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap;justify-content:center"><span style="font-size:clamp(3rem,9vw,7rem);font-weight:500;letter-spacing:-.04em;color:#ecebff">#2B0E34</span></div><span class="cap" style="color:#bdb3cc">Aubergine · viseur · lavande</span></div>
+  <p class="kicker">Socle · 6</p>
+  <h1 class="pt">Couleurs <span class="prop">proposition</span></h1>
+  <p class="intro">Une aubergine profonde pour le texte et les fonds sombres, un bleu viseur pour agir et cadrer, une lavande pour respirer. Valeurs écran en sRGB, en aplats, sans dégradé.</p>
+  <section class="s" id="couleurs-palette">
+    <h2 class="st">Palette de marque</h2>
+    <div class="g3" id="palMain"></div>
+    <h3 class="ss">Proportions indicatives</h3>
+    <div class="prop-bar"><div style="flex:40;background:#2b0e34;color:#ecebff">Aubergine 40 %</div><div style="flex:34;background:#ecebff">Lavande 34 %</div><div style="flex:16;background:#3b4fe0;color:#fff">Viseur 16 %</div><div style="flex:8;background:#d6d3ea">8 %</div><div style="flex:2;background:#8c97ff"></div></div>
+    <p class="d" style="margin-top:.6rem">Brume 8 %, viseur clair 2 %. Le viseur clair s’emploie uniquement sur fond sombre (6,57:1 sur aubergine) : jamais sur lavande ni sur blanc.</p>
+    <h3 class="ss">Neutres</h3>
+    <div class="g4" id="palNeutral"></div>
+  </section>
+  <section class="s" id="couleurs-interface">
+    <h2 class="st">Clair et sombre</h2>
+    <p class="d">Deux thèmes construits séparément, avec les mêmes rôles. Le sombre n’est pas une inversion du clair : chaque couleur y est réglée pour son fond.</p>
+    <div class="g2">
+      <div class="frame" style="min-height:auto;padding:1.2rem;display:block;background:#f8f7fd"><span class="fl" style="position:static;display:block;margin-bottom:.8rem">Mode clair</span><div class="tokgrid">
+        <div><i style="background:#f8f7fd"></i><span>fond<code>#F8F7FD</code></span></div><div><i style="background:#fff"></i><span>surface<code>#FFFFFF</code></span></div>
+        <div><i style="background:#f0eff8"></i><span>surface-2<code>#F0EFF8</code></span></div><div><i style="background:#e2e0f0"></i><span>bordure<code>#E2E0F0</code></span></div>
+        <div><i style="background:#2b0e34"></i><span>texte<code>#2B0E34</code></span></div><div><i style="background:#574e68"></i><span>texte-2<code>#574E68</code></span></div>
+        <div><i style="background:#685f78"></i><span>texte-3<code>#685F78</code></span></div><div><i style="background:#3b4fe0"></i><span>primaire · focus<code>#3B4FE0</code></span></div>
+        <div><i style="background:#2f3fc0"></i><span>primaire-fort<code>#2F3FC0</code></span></div><div><i style="background:#2b0e34"></i><span>latéral<code>#2B0E34</code></span></div>
+      </div></div>
+      <div class="frame dark" style="min-height:auto;padding:1.2rem;display:block;background:#1a0820;color:#f1eff8"><span class="fl" style="position:static;display:block;margin-bottom:.8rem;color:#c3bcd2">Mode sombre</span><div class="tokgrid">
+        <div><i style="background:#1a0820"></i><span>fond<code>#1A0820</code></span></div><div><i style="background:#241030"></i><span>surface<code>#241030</code></span></div>
+        <div><i style="background:#2e1a3b"></i><span>surface-2<code>#2E1A3B</code></span></div><div><i style="background:#3d2a4b"></i><span>bordure<code>#3D2A4B</code></span></div>
+        <div><i style="background:#f1eff8"></i><span>texte<code>#F1EFF8</code></span></div><div><i style="background:#c3bcd2"></i><span>texte-2<code>#C3BCD2</code></span></div>
+        <div><i style="background:#a59db6"></i><span>texte-3<code>#A59DB6</code></span></div><div><i style="background:#8c97ff"></i><span>primaire · focus<code>#8C97FF</code></span></div>
+        <div><i style="background:#a9b1ff"></i><span>primaire-fort<code>#A9B1FF</code></span></div><div><i style="background:#13061a"></i><span>latéral<code>#13061A</code></span></div>
+      </div></div>
+    </div>
+    <p class="d" style="margin-top:.8rem">Le PDF montre surface-2 en #ECEBFF ; le fichier de jetons <code>palmi.css</code> donne #F0EFF8. Ce brandbook suit le fichier de jetons.</p>
+  </section>
+  <section class="s" id="couleurs-combinaisons">
+    <h2 class="st">Combinaisons</h2>
+    <p class="d">Rapports WCAG 2.x calculés en direct sur les valeurs sRGB. Seuils : 4,5:1 pour le texte courant, 3:1 pour le grand texte, les éléments graphiques et les anneaux de focus.</p>
+    <div class="g4" id="combos"></div>
+    <div class="reg"><h4>Réglementation</h4><ul>
+      <li><span class="mark ok">✓</span>Sur fond clair : aubergine pour le texte, viseur pour l’action.</li>
+      <li><span class="mark ok">✓</span>Sur viseur clair : texte aubergine, jamais blanc.</li>
+      <li><span class="mark ko">✕</span>Viseur sur aubergine : 2,78:1, paire interdite.</li>
+      <li><span class="mark ko">✕</span>Viseur clair sur lavande : 2,24:1, paire interdite.</li>
+    </ul></div>
+  </section>
+  <section class="s" id="couleurs-textes">
+    <h2 class="st">Couleurs des textes</h2>
+    <p class="d">On n’écrit jamais une couleur en dur : on prend un rôle, qui a sa valeur en clair et en sombre. Contrastes mesurés sur le fond de chaque thème (#F8F7FD et #1A0820). Les 70 paires calculées sont dans <code>contrastes.md</code> (Ressources).</p>
+    <table class="t" id="textRoles"><thead><tr><th>Rôle</th><th>Clair</th><th>Sombre</th><th>Contraste</th><th>Usage</th></tr></thead><tbody></tbody></table>
+  </section>
+  <section class="s" id="couleurs-etats">
+    <h2 class="st">États</h2>
+    <p class="d">Chaque statut a une couleur, un fond doux, une icône et un mot. Une personne qui ne distingue pas le rouge du vert lit le même état.</p>
+    <div class="g3" id="palStates"></div>
+    <div class="reg"><h4>Réglementation</h4><ul>
+      <li><span class="mark ok">✓</span>Vert = en ligne, réussi. Orange = attention. Rouge = échec, danger. Bleu = information, en cours. Gris = hors ligne, annulé.</li>
+      <li><span class="mark ko">✕</span>Jamais la couleur seule : pastille + icône + mot.</li>
+    </ul></div>
+  </section>
+  <section class="s" id="couleurs-impression">
+    <h2 class="st">Impression</h2>
+    <p class="d">Valeurs CMJN de départ, calculées et non mesurées. Elles servent à préparer les fichiers ; seule une épreuve contractuelle de l’imprimeur les valide.</p>
+    <table class="t"><thead><tr><th>Couleur</th><th>Écran</th><th>CMJN (%)</th><th>Écart CIE76</th><th>Remarque</th></tr></thead><tbody>
+      <tr><td>Aubergine</td><td>#2B0E34</td><td>46 55 12 85</td><td>22,3</td><td>Hors gamut : aplat moins violet, ton direct conseillé. Texte fin : 100 % noir.</td></tr>
+      <tr><td>Viseur</td><td>#3B4FE0</td><td>79 63 0 0</td><td>43,6</td><td>Hors gamut CMJN couché : rendu plus terne, ton direct conseillé.</td></tr>
+      <tr><td>Viseur fort</td><td>#2F3FC0</td><td>89 74 0 0</td><td>32,7</td><td>Hors gamut CMJN couché, ton direct conseillé.</td></tr>
+      <tr><td>Viseur clair</td><td>#8C97FF</td><td>47 36 0 0</td><td>30,0</td><td>Hors gamut CMJN couché, ton direct conseillé.</td></tr>
+      <tr><td>Lavande</td><td>#ECEBFF</td><td>11 9 0 0</td><td>3,4</td><td>Sur papier non couché, préférer le blanc papier.</td></tr>
+      <tr><td>Brume</td><td>#D6D3EA</td><td>18 17 1 0</td><td>0,7</td><td>Stable.</td></tr>
+    </tbody></table>
+    <ul class="list" style="margin-top:1rem">
+      <li>Profil Coated FOGRA39 ; conversion depuis sRGB IEC61966-2.1, rendu colorimétrique relatif, compensation du point noir.</li>
+      <li>Aucune épreuve ni mesure spectrophotométrique. Aucune référence Pantone : à choisir avec l’imprimeur.</li>
+      <li>Valeurs pour papier couché ; un papier non couché demande une autre conversion.</li>
+    </ul>
+  </section>
+</article>
+
+<!-- SOCLE 7 · LANGAGE GRAPHIQUE -->
+<article class="page" data-page="socle/visuels">
+  <p class="kicker" style="margin-top:1rem">Socle · 7</p>
+  <h1 class="pt">Langage graphique <span class="prop">proposition</span></h1>
+  <p class="intro">Les repères de cadrage reprennent les coins du logo, par paires et en quinconce. Ils habillent les fonds de marque, sans jamais passer sous un texte courant.</p>
+  <section class="s" id="visuels-motifs">
+    <h2 class="st">Motifs</h2>
+    <div class="figp">{{Z:fig-9||Repères de cadrage sur fond aubergine, capture cadrée par deux coins, symbole en supergraphisme recadré.}}</div>
+    <div class="g3" style="margin-top:1rem">
+      <div><h4>Contraste</h4><p class="d">Les repères restent à moins de 1,5:1 de leur fond.</p></div>
+      <div><h4>Sens</h4><p class="d">Toujours haut gauche et bas droit, comme le logo.</p></div>
+      <div><h4>Recadrage</h4><p class="d">Le symbole en grand se coupe toujours par un bord.</p></div>
+    </div>
+  </section>
+  <section class="s" id="visuels-regles">
+    <h2 class="st">Illustrations et captures</h2>
+    <ul class="list">
+      <li><b>Illustrations</b> : aplats de la palette, angles droits, coins de cadrage.</li>
+      <li><b>Preuve</b> : préférer une vraie capture de la console, cadrée par deux coins selon la règle du logo.</li>
+      <li><b>Photographie</b> : aucune banque d’images dans cette version. Si des photos sont ajoutées : personnes au travail, lumière naturelle, sans mise en scène de « hacker » ni écrans couverts de code.</li>
+      <li><b>Données</b> : toujours fictives (Atelier Nord, SRV-FICHIERS-01, Camille Martin), avec la mention « Interface : maquette conceptuelle, données fictives. »</li>
+    </ul>
+    <div class="reg"><h4>Réglementation</h4><ul>
+      <li><span class="mark ko">✕</span>Pas de dégradé, pas de 3D, pas de personnage, pas de photo générique de serveurs.</li>
+      <li><span class="mark ko">✕</span>Pas de repère sous un texte courant.</li>
+    </ul></div>
+  </section>
+</article>
+
+<!-- SOCLE 8 · ÉCRAN DE CONNEXION -->
+<article class="page" data-page="socle/display">
+  <p class="kicker" style="margin-top:1rem">Socle · 8</p>
+  <h1 class="pt">Écran de connexion</h1>
+  <p class="intro">Le seul écran « de marque » de la console : panneau aubergine à gauche avec le logo et la promesse, formulaire à droite.</p>
+  <section class="s" id="display-carte">
+    <h2 class="st">Le panneau</h2>
+    {{Z:01-connexion_clair|shot|Écran de connexion PALMI : panneau aubergine avec le logo et « Vos infrastructures, en main. » à gauche, formulaire de connexion à droite.}}
+    <p class="d" style="margin-top:.8rem">Maquette 01 du kit, en SVG, données fictives <span class="prop">proposition</span>. Le panneau aubergine porte le logo inversé, la signature et le symbole recadré ; le formulaire reste sur le fond de la console. Version sombre : Interface › Écrans de référence.</p>
+  </section>
+  <section class="s" id="display-fonds">
+    <h2 class="st">Fonds</h2>
+    <p class="d">Trois fonds : lavande pour la marque claire, aubergine pour la marque sombre, fond de travail pour la console. Pas de dégradé ; repères de cadrage seulement sur les fonds de marque.</p>
+    <div class="g3">
+      <div class="frame on-lav" style="min-height:8rem">[[K:logo_couleur||width:7rem]]<span class="fl">Lavande #ECEBFF</span></div>
+      <div class="frame dark" style="min-height:8rem">[[K:logo_inverse||width:7rem]]<span class="fl" style="color:#bdb3cc">Aubergine #2B0E34</span></div>
+      <div class="frame" style="min-height:8rem;background:#f8f7fd"><span class="mono">#F8F7FD</span><span class="fl">Fond de la console</span></div>
+    </div>
+  </section>
+</article>
+
+<!-- =================================================================== INTERFACE 1 -->
+<article class="page" data-page="interface/principes">
+  <p class="kicker" style="margin-top:1rem">Interface · 1</p>
+  <h1 class="pt">Principes d’interface</h1>
+  <p class="intro">Ces principes disent comment décider quand une maquette ne dit rien.</p>
+  <section class="s" id="principes-six">
+    <h2 class="st">Six principes <span class="prop">proposition</span></h2>
+    <div class="g3">
+      <div><h4>1 · L’état d’abord</h4><p class="d">Un statut se lit par trois signes : la couleur, l’icône et le mot.</p></div>
+      <div><h4>2 · Un primaire par zone</h4><p class="d">Un seul bouton primaire par zone ; le reste en secondaire.</p></div>
+      <div><h4>3 · Nommer la cible</h4><p class="d">Toute action sur plusieurs appareils passe par un dialogue qui nomme la cible et le nombre.</p></div>
+      <div><h4>4 · Pas de promesse</h4><p class="d">Une fonction absente du dépôt n’apparaît pas à l’écran.</p></div>
+      <div><h4>5 · La trace</h4><p class="d">« Cette action est enregistrée dans le journal d’audit, avec votre nom. »</p></div>
+      <div><h4>6 · Jetons, pas valeurs</h4><p class="d">Composants construits sur <code>palmi.tokens.json</code>, aucune valeur en dur.</p></div>
+    </div>
+  </section>
+  <section class="s" id="principes-decisions">
+    <h2 class="st">Décisions à valider</h2>
+    <p class="d">Rien n’est décidé dans cette version. Six décisions attendent la personne qui porte le projet.</p>
+    <table class="t"><thead><tr><th>N°</th><th>Décision</th></tr></thead><tbody>
+      <tr><td>1</td><td>Adopter le mot cadré v0.2 et la palette aubergine, viseur, lavande.</td></tr>
+      <tr><td>2</td><td>Faire la recherche d’antériorité sur le nom et les domaines.</td></tr>
+      <tr><td>3</td><td>Choisir le titulaire de la marque et rédiger la politique d’usage.</td></tr>
+      <tr><td>4</td><td>Tester le logo et les favicons auprès de 5 à 8 administrateurs (un viseur, une capture, un cadre d’écran ?).</td></tr>
+      <tr><td>5</td><td>Valider les couleurs imprimées sur épreuve.</td></tr>
+      <tr><td>6</td><td>Décider d’un essai des jetons sur une branche dédiée de la console.</td></tr>
+    </tbody></table>
+  </section>
+</article>
+
+<!-- INTERFACE 2 · JETONS -->
+<article class="page" data-page="interface/jetons">
+  <p class="kicker" style="margin-top:1rem">Interface · 2</p>
+  <h1 class="pt">Jetons</h1>
+  <p class="intro">Toutes les valeurs existent en jetons : <code>palmi.tokens.json</code> au format des design tokens et <code>palmi.css</code>, des variables prêtes à charger. <code>palmi-console-correspondance.css</code> les relie aux variables de la console pour un essai ; il n’est importé nulle part.</p>
+  <section class="s" id="jetons-espacements">
+    <h2 class="st">Espacements</h2>
+    <p class="d">Base 4. 8 entre éléments liés, 16 entre groupes, 24 entre blocs, 48 entre sections. Valeurs les plus utilisées : 8, 16, 24, 48.</p>
+    <div class="frame soft" style="min-height:auto;padding:1.5rem;justify-content:flex-start;align-items:flex-end;gap:14px;flex-wrap:wrap">
+      <span style="display:grid;gap:6px;justify-items:center;font-size:12px"><i style="display:block;width:4px;height:4px;background:#3b4fe0"></i>4</span>
+      <span style="display:grid;gap:6px;justify-items:center;font-size:12px"><i style="display:block;width:8px;height:8px;background:#3b4fe0"></i>8</span>
+      <span style="display:grid;gap:6px;justify-items:center;font-size:12px"><i style="display:block;width:12px;height:12px;background:#8c97ff"></i>12</span>
+      <span style="display:grid;gap:6px;justify-items:center;font-size:12px"><i style="display:block;width:16px;height:16px;background:#3b4fe0"></i>16</span>
+      <span style="display:grid;gap:6px;justify-items:center;font-size:12px"><i style="display:block;width:20px;height:20px;background:#8c97ff"></i>20</span>
+      <span style="display:grid;gap:6px;justify-items:center;font-size:12px"><i style="display:block;width:24px;height:24px;background:#3b4fe0"></i>24</span>
+      <span style="display:grid;gap:6px;justify-items:center;font-size:12px"><i style="display:block;width:32px;height:32px;background:#8c97ff"></i>32</span>
+      <span style="display:grid;gap:6px;justify-items:center;font-size:12px"><i style="display:block;width:40px;height:40px;background:#8c97ff"></i>40</span>
+      <span style="display:grid;gap:6px;justify-items:center;font-size:12px"><i style="display:block;width:48px;height:48px;background:#3b4fe0"></i>48</span>
+      <span style="display:grid;gap:6px;justify-items:center;font-size:12px"><i style="display:block;width:64px;height:64px;background:#8c97ff"></i>64</span>
+      <span style="display:grid;gap:6px;justify-items:center;font-size:12px"><i style="display:block;width:96px;height:96px;background:#8c97ff"></i>96</span>
+    </div>
+    <p class="d" style="margin-top:.6rem">En viseur : les valeurs les plus utilisées.</p>
+  </section>
+  <section class="s" id="jetons-formes">
+    <h2 class="st">Rayons, bordures, ombres</h2>
+    <div class="g4">
+      <div class="frame soft" style="min-height:8rem"><div style="width:4.5rem;height:2rem;background:#fff;border:1px solid #ccc9dd;border-radius:4px"></div><span class="fl">xs 4 · sm 6 : badges, puces</span></div>
+      <div class="frame soft" style="min-height:8rem"><div style="width:6rem;height:2.25rem;background:#fff;border:1px solid #ccc9dd;border-radius:8px"></div><span class="fl">md 8 : boutons, champs, cartes</span></div>
+      <div class="frame soft" style="min-height:8rem"><div style="width:6rem;height:4rem;background:#fff;border:1px solid #ccc9dd;border-radius:12px"></div><span class="fl">lg 12 : panneaux, dialogues</span></div>
+      <div class="frame soft" style="min-height:8rem"><div style="width:4rem;height:4rem;background:#ecebff;border-radius:20px"></div><span class="fl">xl 20 : tuiles, supports</span></div>
+    </div>
+    <table class="t"><thead><tr><th>Bordure</th><th>Épaisseur</th><th>Usage</th></tr></thead><tbody>
+      <tr><td>Fine</td><td>1 px</td><td>Séparer</td></tr>
+      <tr><td>Appuyée</td><td>1,5 px</td><td>Contrôle appuyé (case à cocher)</td></tr>
+      <tr><td>Focus</td><td>2 px</td><td>Anneau de focus : viseur en clair, viseur clair en sombre</td></tr>
+    </tbody></table>
+    <p class="d" style="margin-top:.8rem">Pilule : badges de statut. Ombres très légères en clair, aucune en sombre <span class="prop">proposition</span>.</p>
+  </section>
+  <section class="s" id="jetons-largeurs">
+    <h2 class="st">Grille et largeurs</h2>
+    <div class="figp">{{Z:fig-7||Grille de 12 colonnes : brandbook A4 paysage, marges 40 pt, gouttière 16 pt ; console 1440 px, barre latérale 240, gouttière 24, lignes de 48.}}</div>
+    <table class="t"><thead><tr><th>Support</th><th>Grille</th></tr></thead><tbody>
+      <tr><td>Console</td><td>Barre latérale de 240 px, contenu sur 12 colonnes, gouttière de 24. Lignes de tableau de 48 px, 40 en mode dense.</td></tr>
+      <tr><td>Documents</td><td>A4 paysage, marges de 40 pt, gouttière de 16 pt. Titre sur la largeur, texte sur 5 à 7 colonnes, figure sur le reste.</td></tr>
+      <tr><td>Communication</td><td>Marge de la zone de protection : un bras de coin (5 u) au minimum autour du logo.</td></tr>
+    </tbody></table>
+  </section>
+  <section class="s" id="jetons-sombre">
+    <h2 class="st">Sombre et densité</h2>
+    <p class="d">Thème sombre par la classe <code>.dark</code> ou <code>data-theme="sombre"</code> <span class="prop">proposition</span>. Ce brandbook suit les mêmes jetons : le bouton « Thème sombre » de l’en-tête bascule la page entière, aperçus compris ; les planches de marque restent claires. La paire ci-dessous montre toujours les deux thèmes.</p>
+    <div class="g2">
+      <div class="rx lt" style="padding:18px;border-radius:12px;border:1px solid var(--border);background:var(--bg)"><p class="h2">Agent</p><p style="margin:8px 0 0;display:flex;justify-content:space-between"><span style="color:var(--text-2)">Version</span><span class="mono">0.11.0</span></p><p style="margin:12px 0 0"><span class="btn p">Déployer</span></p></div>
+      <div class="rx dk" style="padding:18px;border-radius:12px;border:1px solid var(--border);background:var(--bg)"><p class="h2">Agent</p><p style="margin:8px 0 0;display:flex;justify-content:space-between"><span style="color:var(--text-2)">Version</span><span class="mono">0.11.0</span></p><p style="margin:12px 0 0"><span class="btn p">Déployer</span></p></div>
+    </div>
+    <p class="d" style="margin-top:.8rem">Densité : lignes de 48 px, 40 en mode dense ; boutons et champs de 36 px, 44 au doigt.</p>
+  </section>
+</article>
+
+<!-- INTERFACE 3 · COMPOSANTS -->
+<article class="page" data-page="interface/composants">
+  <p class="kicker" style="margin-top:1rem">Interface · 3</p>
+  <h1 class="pt">Composants</h1>
+  <p class="intro">Les mêmes composants en clair et en sombre. Aperçus construits avec les jetons de <code>palmi.css</code> ; ils suivent le thème de la page.</p>
+  <section class="s" id="composants-boutons">
+    <h2 class="st">Boutons</h2>
+    <div class="frame soft" style="min-height:auto;padding:1.5rem"><div class="rx" style="display:flex;flex-wrap:wrap;gap:10px">
+      <span class="btn p"><svg class="ic"><use href="#i-rocket-launch"/></svg>Déployer</span>
+      <span class="btn"><svg class="ic"><use href="#i-schedule"/></svg>Planifier</span>
+      <span class="btn d"><svg class="ic"><use href="#i-delete"/></svg>Supprimer PC-COMPTA-03</span>
+      <span class="btn g">Annuler</span>
+      <span class="btn p" style="opacity:.45">Déployer</span>
+      <span class="btn" style="width:36px;padding:0;justify-content:center" title="Plus d’actions" aria-label="Plus d’actions"><svg class="ic"><use href="#i-more-horiz"/></svg></span>
+    </div></div>
+    <table class="t"><thead><tr><th>Bouton</th><th>Usage</th><th>Mesure</th></tr></thead><tbody>
+      <tr><td>Primaire</td><td>L’action principale, une par zone</td><td>36 px, 44 au doigt, rayon 8, fond primaire</td></tr>
+      <tr><td>Secondaire</td><td>Actions secondaires</td><td>Bordure, fond surface</td></tr>
+      <tr><td>Danger</td><td>Suppression ; le libellé nomme l’action et la cible</td><td>Fond erreur</td></tr>
+      <tr><td>Discret</td><td>« Annuler », actions de barre</td><td>Texte texte-2</td></tr>
+    </tbody></table>
+    <p class="d" style="margin-top:.8rem">En sombre, le texte des boutons primaire et danger est aubergine (#2B0E34 sur #8C97FF : 6,57:1), jamais blanc.</p>
+  </section>
+  <section class="s" id="composants-champs">
+    <h2 class="st">Champs</h2>
+    <div class="frame soft" style="min-height:auto;padding:1.5rem"><div class="rx g3" style="width:100%">
+      <div><span class="lab">Nom de l’appareil</span><div class="in">SRV-FICHIERS-01</div></div>
+      <div><span class="lab">Rechercher</span><div class="in f">Rechercher un appareil, un logiciel…</div></div>
+      <div><span class="lab">Adresse IP</span><div class="in" style="border-color:var(--err)">192.0.2.</div><span style="font-size:12px;color:var(--err)">Adresse incomplète.</span></div>
+    </div></div>
+    <p class="d" style="margin-top:.8rem">Libellé au-dessus en 13 px 500. Champ de 36 px, rayon 8. Focus : anneau de 2 px, toujours visible <span class="prop">proposition</span>.</p>
+  </section>
+  <section class="s" id="composants-cartes">
+    <h2 class="st">Cartes</h2>
+    <div class="frame soft" style="min-height:auto;padding:1.5rem"><div class="rx card" style="padding:20px;width:min(100%,24rem)">
+      <p class="h2">Système</p>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:10px 16px;margin-top:14px;font-size:13px"><span style="color:var(--text-2)">Système d’exploitation</span><span>Windows Server 2022</span><span style="color:var(--text-2)">Build</span><span class="mono">20348.3091</span><span style="color:var(--text-2)">Adresse</span><span class="mono">192.0.2.14/24</span><span style="color:var(--text-2)">Disque D:</span><span>86 Go libres sur 1,8 To</span></div>
+    </div></div>
+    <p class="d" style="margin-top:.8rem">Surface, bordure, rayon 8 à 12. Lignes clé / valeur : clé en texte-2, valeur technique en mono.</p>
+  </section>
+  <section class="s" id="composants-navigation">
+    <h2 class="st">Navigation interne</h2>
+    <div class="frame soft" style="min-height:auto;padding:1.5rem;flex-direction:column;align-items:flex-start;gap:1.2rem"><div class="rx" style="width:100%">
+      <div class="tabs"><span class="on"><svg class="ic"><use href="#i-info"/></svg>Général</span><span><svg class="ic"><use href="#i-screen-share"/></svg>Bureau</span><span><svg class="ic"><use href="#i-terminal"/></svg>Terminal</span><span class="hide-s"><svg class="ic"><use href="#i-apps"/></svg>Logiciels</span></div>
+      <div style="margin-top:16px"><span class="seg"><span class="on">Tous <span class="mono">48</span></span><span>En ligne <span class="mono">41</span></span><span>Hors ligne <span class="mono">7</span></span></span></div>
+    </div></div>
+    <p class="d" style="margin-top:.8rem"><b>Onglets</b> pour changer de vue sur un objet (fiche d’un appareil). <b>Segments</b> pour un filtre court avec compteur.</p>
+  </section>
+  <section class="s" id="composants-etats">
+    <h2 class="st">Statuts</h2>
+    <div class="frame soft" style="min-height:auto;padding:1.5rem"><div class="rx" style="display:flex;flex-wrap:wrap;gap:8px">
+      <span class="pill" style="background:var(--ok-soft);color:var(--ok)"><svg class="ic"><use href="#i-check-circle"/></svg>En ligne</span>
+      <span class="pill" style="background:var(--warn-soft);color:var(--warn)"><svg class="ic"><use href="#i-warning"/></svg>Correctifs en attente</span>
+      <span class="pill" style="background:var(--info-soft);color:var(--info)"><svg class="ic"><use href="#i-pending"/></svg>En cours</span>
+      <span class="pill" style="background:var(--surface-2);color:var(--text-2)"><svg class="ic"><use href="#i-cloud-off"/></svg>Hors ligne</span>
+      <span class="pill" style="background:var(--err-soft);color:var(--err)"><svg class="ic"><use href="#i-error"/></svg>Échec</span>
+    </div></div>
+    <p class="d" style="margin-top:.8rem">Badge pilule, fond doux, icône 14 px et mot.</p>
+  </section>
+  <section class="s" id="composants-dialogue">
+    <h2 class="st">Confirmation</h2>
+    <div class="frame soft" style="min-height:auto;padding:1.5rem"><div class="rx card" style="padding:22px;width:min(100%,28rem);display:flex;flex-direction:column;gap:12px">
+      <p class="h2" style="font-size:18px">Exécuter un script sur 2 appareils ?</p>
+      <p style="color:var(--text-2)">Le script sera lancé avec le compte SYSTEM, qui a tous les droits sur chaque appareil.</p>
+      <p class="mono" style="color:var(--text)">SRV-FICHIERS-01 · PC-COMPTA-03</p>
+      <div class="note" style="background:var(--surface-2);color:var(--text-2)"><svg class="ic"><use href="#i-history"/></svg><span>Cette action est enregistrée dans le journal d’audit, avec votre nom.</span></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap"><span class="btn g">Annuler</span><span class="btn p"><svg class="ic"><use href="#i-play-arrow"/></svg>Exécuter sur 2 appareils</span></div>
+    </div></div>
+    <p class="d" style="margin-top:.8rem">Toute action sur plusieurs appareils passe par ce dialogue : titre en question, cible nommée, risque dit simplement, bouton qui répète l’action et le nombre.</p>
+  </section>
+</article>
+
+<!-- INTERFACE 4 · GABARITS -->
+<article class="page" data-page="interface/gabarits">
+  <p class="kicker" style="margin-top:1rem">Interface · 4</p>
+  <h1 class="pt">Gabarits de page</h1>
+  <p class="intro">Chaque écran entre dans un des six gabarits. Un écran absent des maquettes prend le gabarit le plus proche <span class="prop">proposition</span>.</p>
+  <section class="s" id="gabarits-anatomie">
+    <h2 class="st">Anatomie commune</h2>
+    <div class="flow">
+      <div class="q"><span class="qn">1</span><div><b>Organisation</b> en tête de la barre latérale (« Atelier Nord »), rôle en pied (« Technicien »).</div></div>
+      <div class="q"><span class="qn">2</span><div><b>Titre</b> de 28 px et <b>sous-titre</b> d’une ligne en texte-2 (« 48 appareils répartis dans 5 groupes · 41 en ligne »).</div></div>
+      <div class="q"><span class="qn">3</span><div><b>Actions</b> à droite du titre : secondaires, puis le primaire.</div></div>
+      <div class="q"><span class="qn">4</span><div><b>Filtres</b>, puis <b>contenu</b> ou état, puis <b>pagination</b> (« 1 à 9 sur 48 appareils »).</div></div>
+    </div>
+  </section>
+  <section class="s" id="gabarits-six">
+    <h2 class="st">Les six gabarits</h2>
+    <div class="g2" id="tplGrid"></div>
+  </section>
+  <section class="s" id="gabarits-decoupage">
+    <h2 class="st">Quand découper</h2>
+    <div class="flow">
+      <div class="q"><span class="qn">1</span><div><b>Une tâche distincte ?</b> Une nouvelle page (« Nouveau déploiement »).</div></div>
+      <div class="q"><span class="qn">2</span><div><b>Plus de 5 champs ?</b> Une page plutôt qu’un dialogue.</div></div>
+      <div class="q"><span class="qn">3</span><div><b>Plusieurs vues d’un même objet ?</b> Des onglets, comme la fiche d’un appareil.</div></div>
+    </div>
+  </section>
+</article>
+
+<!-- INTERFACE 5 · NAVIGATION -->
+<article class="page" data-page="interface/navigation">
+  <p class="kicker" style="margin-top:1rem">Interface · 5</p>
+  <h1 class="pt">Navigation et structure</h1>
+  <p class="intro">Une coque fixe : barre latérale aubergine de 240 px, en-tête, contenu sur 12 colonnes.</p>
+  <section class="s" id="navigation-barre">
+    <h2 class="st">Barre latérale</h2>
+    <div class="rx shell">
+      <div class="side">
+        <div style="padding:0 6px 12px">[[K:logo_inverse||width:4.6rem]]</div>
+        <div style="padding:0 10px 8px;font-size:12px;color:var(--side-text-2)">Atelier Nord</div>
+        <a class="on" href="#/interface/navigation"><svg class="ic"><use href="#i-computer"/></svg>Appareils<span class="n">48</span></a>
+        <a href="#/interface/navigation"><svg class="ic"><use href="#i-rocket-launch"/></svg>Déploiements</a>
+        <a href="#/interface/navigation"><svg class="ic"><use href="#i-code"/></svg>Scripts</a>
+        <a href="#/interface/navigation"><svg class="ic"><use href="#i-receipt-long"/></svg>Journaux Windows</a>
+        <a href="#/interface/navigation"><svg class="ic"><use href="#i-history"/></svg>Journal d’audit</a>
+        <a href="#/interface/navigation"><svg class="ic"><use href="#i-settings"/></svg>Réglages</a>
+      </div>
+      <div class="main"><div class="hdr">Appareils</div><div class="body"><p class="h1">Parc de l’organisation</p><p style="margin:0;color:var(--text-2)">48 appareils répartis dans 5 groupes · 41 en ligne</p></div></div>
+    </div>
+    <p class="d" style="margin-top:.8rem">Aubergine en clair, plus sombre encore en sombre (#13061A). Le repère de la page active est viseur clair dans les deux modes <span class="prop">proposition</span>. Les entrées montrées ici sont un exemple : l’ordre réel suit la console.</p>
+  </section>
+  <section class="s" id="navigation-entete">
+    <h2 class="st">En-tête</h2>
+    <p class="d">Fil d’Ariane à gauche ; recherche « Rechercher un appareil, un logiciel… », thème et compte à droite. Aucune cloche tant que la supervision n’est pas livrée.</p>
+  </section>
+  <section class="s" id="navigation-mobile">
+    <h2 class="st">Petits écrans</h2>
+    <ul class="list">
+      <li>Sous 960 px : barre latérale en tiroir derrière « Menu », comme ce brandbook <span class="prop">proposition</span>.</li>
+      <li>Sous 640 px : chaque ligne de tableau devient une fiche <span class="prop">proposition</span>.</li>
+      <li>Cibles de 44 px au doigt <span class="prop">proposition</span>.</li>
+    </ul>
+  </section>
+</article>
+
+<!-- INTERFACE 6 · PRISE EN MAIN -->
+<article class="page" data-page="interface/session">
+  <p class="kicker" style="margin-top:1rem">Interface · 6</p>
+  <h1 class="pt">Prise en main et terminal</h1>
+  <p class="intro">Le technicien travaille sur la machine d’un autre : l’interface montre toujours l’état de la session, le compte utilisé et la trace laissée.</p>
+  <section class="s" id="session-bureau">
+    <h2 class="st">Bureau à distance</h2>
+    <ul class="list">
+      <li>Onglet « Bureau » de la fiche d’un appareil, action « Bureau à distance » (<code>screen_share</code>) <span class="src">existant</span>.</li>
+      <li>Barre de session : état, raccourcis, « Déconnecter » à droite.</li>
+      <li>Ne jamais dire que les sessions de bureau sont filmées : seules les sessions terminal sont enregistrées <span class="src">existant</span>.</li>
+    </ul>
+  </section>
+  <section class="s" id="session-terminal">
+    <h2 class="st">Terminal</h2>
+    <div class="rx term" style="background:var(--term-bg)">PS&gt; Get-Service -Name palmi-agent<br><br>Status   Name          DisplayName<br>------   ----          -----------<br><span style="color:#6bd39a">Running</span>  palmi-agent   PALMI Agent<br><br><span style="color:#a59db6">Camille Martin · PowerShell · SYSTEM · durée 14 min</span></div>
+    <p class="d" style="margin-top:.8rem">Fond terminal (#1A0820 en clair, #0E0413 en sombre), Geist Mono 12 à 13 px. Le compte d’exécution (SYSTEM, root) est toujours annoncé avant de lancer. <code>palmi-agent</code> est un nom de service proposé, non appliqué.</p>
+  </section>
+</article>
+
+<!-- INTERFACE 7 · TABLEAUX -->
+<article class="page" data-page="interface/tableaux">
+  <p class="kicker" style="margin-top:1rem">Interface · 7</p>
+  <h1 class="pt">Tableaux et listes</h1>
+  <p class="intro">Le parc se lit en tableau : lignes de 48 px, noms en chasse fixe, statut toujours en mot.</p>
+  <section class="s" id="tableaux-anatomie">
+    <h2 class="st">Anatomie</h2>
+    <div class="rx card" style="overflow-x:auto"><table style="min-width:40rem">
+      <thead><tr><th style="width:2rem"></th><th>Appareil</th><th>Groupe</th><th>Système</th><th>Agent</th><th>État</th></tr></thead>
+      <tbody>
+        <tr><td><span style="display:inline-block;width:18px;height:18px;border:1.5px solid var(--border);border-radius:5px"></span></td><td><div style="display:flex;gap:12px;align-items:center"><span class="ico"><svg class="ic"><use href="#i-dns"/></svg></span><b class="mono" style="font-weight:500;font-size:13px">SRV-FICHIERS-01</b></div></td><td>Serveurs</td><td>Windows Server 2022</td><td class="mono">0.9.4</td><td><span class="pill" style="background:var(--ok-soft);color:var(--ok)"><svg class="ic"><use href="#i-check-circle"/></svg>En ligne</span></td></tr>
+        <tr class="hv"><td><span style="display:inline-block;width:18px;height:18px;border:1.5px solid var(--border);border-radius:5px"></span></td><td><div style="display:flex;gap:12px;align-items:center"><span class="ico"><svg class="ic"><use href="#i-computer"/></svg></span><b class="mono" style="font-weight:500;font-size:13px">PC-COMPTA-03</b></div></td><td>Comptabilité</td><td>Windows 11 Pro</td><td class="mono">0.9.3</td><td><span class="pill" style="background:var(--warn-soft);color:var(--warn)"><svg class="ic"><use href="#i-warning"/></svg>3 correctifs</span></td></tr>
+        <tr><td><span style="display:inline-block;width:18px;height:18px;border:1.5px solid var(--border);border-radius:5px"></span></td><td><div style="display:flex;gap:12px;align-items:center"><span class="ico"><svg class="ic"><use href="#i-computer"/></svg></span><b class="mono" style="font-weight:500;font-size:13px">PORTABLE-DIRECTION</b></div></td><td>Portables</td><td>macOS 15</td><td class="mono">0.9.4</td><td><span class="pill" style="background:var(--surface-2);color:var(--text-2)"><svg class="ic"><use href="#i-cloud-off"/></svg>Hors ligne</span></td></tr>
+      </tbody></table></div>
+    <p class="d" style="margin-top:.8rem">Carte surface ; en-tête 11 à 12 px texte-2 ; lignes séparées par la bordure, survol surface-2 ; case à cocher 18 px, bordure appuyée de 1,5 px.</p>
+  </section>
+  <section class="s" id="tableaux-regles">
+    <h2 class="st">Règles</h2>
+    <ul class="list">
+      <li>Pagination : « 1 à 9 sur 48 appareils ».</li>
+      <li>Sélection : « 2 appareils sélectionnés : SRV-FICHIERS-01, PC-COMPTA-03 », avec les actions groupées.</li>
+      <li>Colonne d’état en dernier : pastille, icône et mot.</li>
+      <li>Noms, versions et adresses en mono ; dernières activités en clair (« il y a 12 s »).</li>
+      <li>Mode dense : lignes de 40 px.</li>
+    </ul>
+  </section>
+</article>
+
+<!-- INTERFACE 8 · RETOURS -->
+<article class="page" data-page="interface/retours">
+  <p class="kicker" style="margin-top:1rem">Interface · 8</p>
+  <h1 class="pt">Retours système</h1>
+  <p class="intro">Chaque état dit ce qui se passe et propose une suite. L’état ne repose jamais sur la couleur seule.</p>
+  <section class="s" id="retours-choisir">
+    <h2 class="st">Choisir le bon retour</h2>
+    <table class="t"><thead><tr><th>Situation</th><th>Retour</th><th>Exemple</th></tr></thead><tbody>
+      <tr><td>Action réussie</td><td>Toast court</td><td>« Déploiement planifié · fenêtre « Nuit semaine » »</td></tr>
+      <tr><td>Risque sur un appareil</td><td>Note dans la carte, ton calme</td><td>« Espace faible sur le disque D: »</td></tr>
+      <tr><td>Action sur plusieurs appareils</td><td>Dialogue qui nomme la cible</td><td>« Exécuter un script sur 2 appareils ? »</td></tr>
+      <tr><td>Données illisibles</td><td>État d’erreur dans la page</td><td>« Impossible de charger les appareils. »</td></tr>
+      <tr><td>Droit insuffisant</td><td>État de refus</td><td>« Accès refusé. Votre rôle ne permet pas d’ouvrir cette page. »</td></tr>
+    </tbody></table>
+  </section>
+  <section class="s" id="retours-bannieres">
+    <h2 class="st">Exemples</h2>
+    <div class="frame soft" style="min-height:auto;padding:1.5rem;flex-direction:column;align-items:flex-start;gap:12px"><div class="rx" style="display:flex;flex-direction:column;gap:12px;width:100%">
+      <span class="toast" style="align-self:flex-start"><svg class="ic" style="color:#6bd39a"><use href="#i-check-circle"/></svg>Déploiement planifié · fenêtre « Nuit semaine »</span>
+      <div class="note" style="background:var(--warn-soft);color:var(--text)"><svg class="ic" style="color:var(--warn)"><use href="#i-warning"/></svg><span>Espace faible sur le disque D: · 86 Go libres sur 1,8 To.</span></div>
+      <div class="note" style="background:var(--err-soft);color:var(--text)"><svg class="ic" style="color:var(--err)"><use href="#i-error"/></svg><span>Échec sur PC-COMPTA-03 · code retour 1603.</span></div>
+      <div class="note" style="background:var(--info-soft);color:var(--text)"><svg class="ic" style="color:var(--info)"><use href="#i-info"/></svg><span>Reprend au retour : 2 appareils hors ligne recevront le paquet à leur reconnexion.</span></div>
+    </div></div>
+  </section>
+  <section class="s" id="retours-etats">
+    <h2 class="st">Vide, erreur, refus</h2>
+    <div class="g3">
+      <div class="rx card" style="padding:20px;display:flex;flex-direction:column;gap:8px;align-items:flex-start"><svg class="ic" style="width:24px;height:24px;color:var(--text-2)"><use href="#i-computer"/></svg><b>Aucun appareil pour l’instant.</b><span style="color:var(--text-2)">Utilisez « Ajouter un appareil » pour installer un agent sur un premier poste.</span><span class="btn p" style="margin-top:6px">Ajouter un appareil</span></div>
+      <div class="rx card" style="padding:20px;display:flex;flex-direction:column;gap:8px;align-items:flex-start"><svg class="ic" style="width:24px;height:24px;color:var(--err)"><use href="#i-error"/></svg><b>Impossible de charger les appareils.</b><span style="color:var(--text-2)">Le serveur n’a pas répondu. Vérifiez la connexion puis réessayez.</span><span class="mono" style="color:var(--text-2)">Erreur 503 · identifiant de requête 7f2c-91aa</span><span class="btn" style="margin-top:6px"><svg class="ic"><use href="#i-replay"/></svg>Réessayer</span></div>
+      <div class="rx card" style="padding:20px;display:flex;flex-direction:column;gap:8px;align-items:flex-start"><svg class="ic" style="width:24px;height:24px;color:var(--text-2)"><use href="#i-block"/></svg><b>Accès refusé.</b><span style="color:var(--text-2)">Votre rôle ne permet pas d’ouvrir cette page. Rôle actuel : Lecture seule.</span></div>
+    </div>
+    <p class="d" style="margin-top:.8rem">Chaque nouvel écran prévoit chargement, vide, erreur et refus (maquette 06).</p>
+  </section>
+</article>
+
+<!-- INTERFACE 9 · DONNÉES -->
+<article class="page" data-page="interface/donnees">
+  <p class="kicker" style="margin-top:1rem">Interface · 9</p>
+  <h1 class="pt">Données et statuts</h1>
+  <p class="intro">Les mêmes mots, les mêmes icônes et les mêmes couleurs pour un même état, sur tous les écrans.</p>
+  <section class="s" id="donnees-etats">
+    <h2 class="st">États d’un appareil</h2>
+    <table class="t"><thead><tr><th>État</th><th>Couleur et icône</th><th>Quand</th></tr></thead><tbody>
+      <tr><td>En ligne</td><td>Succès · <code>check_circle</code></td><td>L’agent est connecté</td></tr>
+      <tr><td>Hors ligne</td><td>Neutre · <code>cloud_off</code></td><td>Pas de connexion ; la dernière activité donne l’heure</td></tr>
+      <tr><td>Correctifs en attente</td><td>Attention · <code>warning</code></td><td>Des correctifs Windows attendent une installation</td></tr>
+      <tr><td>Désactivé</td><td>Neutre</td><td>Masqué par défaut (« Inclure les désactivés »)</td></tr>
+    </tbody></table>
+  </section>
+  <section class="s" id="donnees-executions">
+    <h2 class="st">Déploiements</h2>
+    <p class="d">Installations de paquets et de correctifs Windows, suivies appareil par appareil.</p>
+    <div class="frame soft" style="min-height:auto;padding:1.5rem"><div class="rx" style="display:flex;flex-wrap:wrap;gap:8px">
+      <span class="pill" style="background:var(--surface-2);color:var(--text-2)"><svg class="ic"><use href="#i-schedule"/></svg>En attente</span>
+      <span class="pill" style="background:var(--info-soft);color:var(--info)"><svg class="ic"><use href="#i-pending"/></svg>En cours</span>
+      <span class="pill" style="background:var(--ok-soft);color:var(--ok)"><svg class="ic"><use href="#i-check-circle"/></svg>Réussi</span>
+      <span class="pill" style="background:var(--warn-soft);color:var(--warn)"><svg class="ic"><use href="#i-replay"/></svg>Réussi, redémarrage requis</span>
+      <span class="pill" style="background:var(--err-soft);color:var(--err)"><svg class="ic"><use href="#i-error"/></svg>Échec</span>
+      <span class="pill" style="background:var(--surface-2);color:var(--text-2)"><svg class="ic"><use href="#i-cloud-off"/></svg>Hors ligne</span>
+      <span class="pill" style="background:var(--surface-2);color:var(--text-2)"><svg class="ic"><use href="#i-block"/></svg>Annulé</span>
+    </div></div>
+    <p class="d" style="margin-top:.8rem">Sept statuts de référence : En attente · En cours · Réussi · Réussi, redémarrage requis · Échec · Hors ligne · Annulé. Ligne de déploiement : « Paquet · Atelier · 18 appareils », « lancé par Camille Martin le 10/12/2026 à 10:30 ».</p>
+  </section>
+  <section class="s" id="donnees-formats">
+    <h2 class="st">Dates et nombres</h2>
+    <ul class="list">
+      <li>Récent : « il y a 12 s », « il y a 2 h », « il y a 3 j ».</li>
+      <li>Proche : « Aujourd’hui, 09:12 », « Hier, 22:41 », « Lun. 07/12, 16:05 » ; plus ancien : « le 02/11/2026 ».</li>
+      <li>Espaces : « 412 Go libres sur 960 Go », « 86 Go libres sur 1,8 To », « Téléchargement · 62 % ».</li>
+      <li>Identifiants en mono, abrégés au milieu : <code>a7f3-21c9-…-9e04</code>.</li>
+    </ul>
+  </section>
+</article>
+
+<!-- INTERFACE 10 · ÉCRANS -->
+<article class="page" data-page="interface/ecrans">
+  <p class="kicker" style="margin-top:1rem">Interface · 10</p>
+  <h1 class="pt">Écrans de référence</h1>
+  <p class="intro">Six écrans de référence, chacun en clair et en sombre. Données fictives ; domaine console.palmi.example <span class="prop">proposition</span>.</p>
+  <section class="s" id="ecrans-maquettes">
+    <h2 class="st">Six écrans</h2>
+    <div class="viewer">
+      <div class="vbar">
+        <div class="vtabs" role="group" aria-label="Écran affiché">
+          <button type="button" data-scr="01-connexion">Connexion</button>
+          <button type="button" data-scr="02-parc">Parc</button>
+          <button type="button" data-scr="03-fiche-machine">Fiche</button>
+          <button type="button" data-scr="04-deploiements">Déploiements</button>
+          <button type="button" data-scr="05-confirmation">Confirmation</button>
+          <button type="button" data-scr="06-etats">États</button>
+        </div>
+        <div class="vmode" role="group" aria-label="Mode"><button type="button" data-scm="clair">Clair</button><button type="button" data-scm="sombre">Sombre</button></div>
+      </div>
+      <img id="scrImg" width="1440" height="936" alt="Maquette de la console PALMI.">
+      <div class="vcap" id="scrCap"></div>
+    </div>
+  </section>
+  <section class="s" id="ecrans-modes">
+    <h2 class="st">Clair et sombre</h2>
+    <p class="d">Le même écran dans les deux modes. Chaque thème a été vérifié séparément : contrastes, statuts, focus.</p>
+    <div class="g3">
+      <div><h4>Barre latérale</h4><p class="d">Aubergine en clair, plus sombre encore en sombre. Repère de la page active en viseur clair dans les deux modes.</p></div>
+      <div><h4>Primaire</h4><p class="d">Viseur en clair, viseur clair en sombre, avec un texte aubergine sur les boutons.</p></div>
+      <div><h4>Focus</h4><p class="d">Viseur en clair, viseur clair en sombre : visible sur tous les fonds.</p></div>
+    </div>
+  </section>
+</article>
+
+<!-- INTERFACE 11 · MOUVEMENT -->
+<article class="page" data-page="interface/mouvement">
+  <p class="kicker" style="margin-top:1rem">Interface · 11</p>
+  <h1 class="pt">Mouvement <span class="prop">proposition</span></h1>
+  <p class="intro">Le mouvement explique un changement d’état ; il ne décore pas. Trois durées, une seule courbe : <code>cubic-bezier(.2, 0, 0, 1)</code>.</p>
+  <section class="s" id="mouvement-durees">
+    <h2 class="st">Durées et courbe</h2>
+    <div class="dur" id="dur">
+      <div class="row"><span><b>120 ms</b> · survol, focus</span><div class="track"><i style="transition-duration:120ms"></i></div></div>
+      <div class="row"><span><b>200 ms</b> · menus, onglets</span><div class="track"><i style="transition-duration:200ms"></i></div></div>
+      <div class="row"><span><b>320 ms</b> · panneaux, dialogues</span><div class="track"><i style="transition-duration:320ms"></i></div></div>
+    </div>
+    <p style="margin-top:12px"><button type="button" class="pill" id="durBtn" aria-pressed="false"><svg class="ic"><use href="#i-play-arrow"/></svg>Comparer les durées</button></p>
+    <p class="d" style="margin-top:.8rem">Si le système demande moins d’animations, les durées passent à 0 et seuls les fondus restent.</p>
+  </section>
+  <section class="s" id="mouvement-logo">
+    <h2 class="st">Logo animé</h2>
+    <div class="anim-stage">{{ANIM_LOGO}}<button type="button" class="pill replay" id="replay"><svg class="ic"><use href="#i-replay"/></svg>Rejouer</button></div>
+    <p class="d" style="margin-top:.8rem">Une mise au point en 1 s : les coins arrivent de l’extérieur (0 à 0,4 s), se posent, puis le mot devient net (0,6 à 1 s). Le kit ne contient qu’un storyboard ; cette animation CSS en est une interprétation <span class="prop">proposition</span>.</p>
+    <h3 class="ss">Storyboard du kit</h3>
+    <div class="figp">{{Z:fig-11||Storyboard du logo animé en 1 s : coins écartés, coins en place, mise au point, logo net ; durées 120, 200 et 320 ms.}}</div>
+  </section>
+</article>
+
+<!-- INTERFACE 12 · ACCESSIBILITÉ -->
+<article class="page" data-page="interface/accessibilite">
+  <p class="kicker" style="margin-top:1rem">Interface · 12</p>
+  <h1 class="pt">Accessibilité</h1>
+  <p class="intro">Objectif WCAG 2.2 niveau AA. Les contrastes sont calculés sur les valeurs des jetons ; le rendu dans la console reste à vérifier sur une branche d’essai.</p>
+  <section class="s" id="accessibilite-regles">
+    <h2 class="st">Règles</h2>
+    <table class="t"><thead><tr><th>Règle</th><th>Seuil</th><th>Dans la v0.2</th></tr></thead><tbody>
+      <tr><td>Contraste du texte</td><td>4,5:1 (3:1 au-delà de 18 px)</td><td>Toutes les paires d’usage conformes ; texte-3 à 5,64:1 en clair</td></tr>
+      <tr><td>Éléments graphiques, focus</td><td>3:1</td><td>Anneau de 2 px, viseur ou viseur clair</td></tr>
+      <tr><td>Couleur seule</td><td>Jamais</td><td>Couleur, icône et mot pour chaque statut</td></tr>
+      <tr><td>Cible cliquable</td><td>24 px au moins, 44 recommandés</td><td>36 px, 44 au doigt</td></tr>
+      <tr><td>Taille du texte</td><td>11 px au moins</td><td>Échelle de 11 à 28 px</td></tr>
+      <tr><td>Mouvement</td><td>Respect de « réduire les animations »</td><td>Durées à 0, fondus seuls</td></tr>
+      <tr><td>Paires interdites</td><td>Échec attendu</td><td>Viseur / aubergine 2,78:1 ; viseur clair / lavande 2,24:1</td></tr>
+    </tbody></table>
+  </section>
+</article>
+
+<!-- INTERFACE 13 · RÈGLES -->
+<article class="page" data-page="interface/regles">
+  <p class="kicker" style="margin-top:1rem">Interface · 13</p>
+  <h1 class="pt">Règles d’ajout d’écran</h1>
+  <p class="intro">Le bloc à donner à l’agent de développement. Fichier complet dans Ressources : <code>regles-ajout-feature.md</code>.</p>
+  <section class="s" id="regles-checklist">
+    <h2 class="st">Avant de livrer</h2>
+    <ul class="list">
+      <li>Mini-spec : gabarit, action principale, états (chargement, vide, erreur, refus), cible des actions.</li>
+      <li>Aucune valeur en dur : variables <code>--palmi-*</code> de <code>palmi.css</code>.</li>
+      <li>Statut = couleur + icône + mot ; confirmation qui nomme la cible pour toute action sur plusieurs appareils.</li>
+      <li>Textes au vouvoiement, au présent, avec la cible et le nombre exact.</li>
+      <li>Captures en clair et en sombre, données fictives.</li>
+    </ul>
+  </section>
+  <section class="s" id="regles-interdits">
+    <h2 class="st">Interdits</h2>
+    <div class="reg" style="margin-top:0;border-top:0;padding-top:0"><ul>
+      <li><span class="mark ko">✕</span>Promettre une fonction absente du dépôt (supervision, alertes, ticketing, SSO d’entreprise).</li>
+      <li><span class="mark ko">✕</span>« 100 % sécurisé », « inviolable », « souverain », badge de certification.</li>
+      <li><span class="mark ko">✕</span>Un bouton « OK » ou « Confirmer » seul dans un dialogue.</li>
+      <li><span class="mark ko">✕</span>Viseur sur aubergine, viseur clair sur fond clair.</li>
+      <li><span class="mark ko">✕</span>Une vraie donnée client dans une capture.</li>
+    </ul></div>
+  </section>
+</article>
+
+<!-- =================================================================== APPLICATIONS 1 -->
+<article class="page" data-page="applications/icone">
+  <p class="kicker" style="margin-top:1rem">Applications · 1</p>
+  <h1 class="pt">Icône d’app et favicon</h1>
+  <p class="intro">Sous 32 px, le petit symbole prend le relais : coins épaissis à 1,5 u et écart resserré, pour que le cadre ne se dissolve pas. Les favicons utilisent la petite tuile aubergine : p lavande, coins viseur clair.</p>
+  <section class="s" id="icone-formats">
+    <h2 class="st">Formats</h2>
+    <div class="frame" style="min-height:auto;padding:1.5rem;justify-content:flex-start"><div class="favrow">
+      <figure>[[K:tuile-petite_aubergine||width:16px]]<figcaption>16</figcaption></figure>
+      <figure>[[K:tuile-petite_aubergine||width:32px]]<figcaption>32</figcaption></figure>
+      <figure>[[K:tuile-petite_aubergine||width:48px]]<figcaption>48</figcaption></figure>
+      <figure>[[K:tuile_aubergine||width:96px]]<figcaption>icon-192 à 50 %</figcaption></figure>
+    </div></div>
+    <table class="t"><thead><tr><th>Fichier</th><th>Usage</th></tr></thead><tbody>
+      <tr><td>favicon.svg</td><td>Navigateurs récents, s’adapte à toute taille</td></tr>
+      <tr><td>favicon.ico</td><td>16, 32 et 48 px, anciens navigateurs</td></tr>
+      <tr><td>apple-touch-icon.png</td><td>180 px, écran d’accueil iOS</td></tr>
+      <tr><td>icon-192.png, icon-512.png</td><td>Manifeste d’application web</td></tr>
+    </tbody></table>
+  </section>
+  <section class="s" id="icone-essais">
+    <h2 class="st">Petites tailles</h2>
+    <p class="d">Petit symbole et petite tuile à 16, 24, 32 et 64 px, sur lavande et sur aubergine. Le rendu dans de vrais onglets, en clair et en sombre, reste à tester.</p>
+    <div class="frame" style="min-height:auto;padding:1.2rem 1.5rem;justify-content:flex-start;background:#ecebff;border-color:#ecebff"><span class="fl" style="color:#574e68">Sur lavande</span><div class="favrow" style="margin-top:1.4rem;gap:1.4rem"><figure>[[K:symbole-petit_couleur||width:16px;height:16px]]<figcaption style="color:#574e68">16 px</figcaption></figure><figure>[[K:symbole-petit_couleur||width:24px;height:24px]]<figcaption style="color:#574e68">24 px</figcaption></figure><figure>[[K:symbole-petit_couleur||width:32px;height:32px]]<figcaption style="color:#574e68">32 px</figcaption></figure><figure>[[K:symbole-petit_couleur||width:64px;height:64px]]<figcaption style="color:#574e68">64 px</figcaption></figure><figure>[[K:tuile-petite_aubergine||width:16px;height:16px]]<figcaption style="color:#574e68">16 px</figcaption></figure><figure>[[K:tuile-petite_aubergine||width:24px;height:24px]]<figcaption style="color:#574e68">24 px</figcaption></figure><figure>[[K:tuile-petite_aubergine||width:32px;height:32px]]<figcaption style="color:#574e68">32 px</figcaption></figure><figure>[[K:tuile-petite_aubergine||width:64px;height:64px]]<figcaption style="color:#574e68">64 px</figcaption></figure></div></div>
+    <div class="frame dark" style="min-height:auto;padding:1.2rem 1.5rem;justify-content:flex-start;background:#2b0e34;border-color:#2b0e34"><span class="fl" style="color:#bdb3cc">Sur aubergine</span><div class="favrow" style="margin-top:1.4rem;gap:1.4rem"><figure>[[K:symbole-petit_inverse||width:16px;height:16px]]<figcaption style="color:#bdb3cc">16 px</figcaption></figure><figure>[[K:symbole-petit_inverse||width:24px;height:24px]]<figcaption style="color:#bdb3cc">24 px</figcaption></figure><figure>[[K:symbole-petit_inverse||width:32px;height:32px]]<figcaption style="color:#bdb3cc">32 px</figcaption></figure><figure>[[K:symbole-petit_inverse||width:64px;height:64px]]<figcaption style="color:#bdb3cc">64 px</figcaption></figure><figure>[[K:tuile-petite_lavande||width:16px;height:16px]]<figcaption style="color:#bdb3cc">16 px</figcaption></figure><figure>[[K:tuile-petite_lavande||width:24px;height:24px]]<figcaption style="color:#bdb3cc">24 px</figcaption></figure><figure>[[K:tuile-petite_lavande||width:32px;height:32px]]<figcaption style="color:#bdb3cc">32 px</figcaption></figure><figure>[[K:tuile-petite_lavande||width:64px;height:64px]]<figcaption style="color:#bdb3cc">64 px</figcaption></figure></div></div>
+    <p class="d" style="margin-top:.8rem">Rendus en direct à partir des SVG du kit (petit symbole et petite tuile), à leur taille réelle.</p>
+  </section>
+</article>
+
+<!-- APPLICATIONS 2 · SITE -->
+<article class="page" data-page="applications/site">
+  <p class="kicker" style="margin-top:1rem">Applications · 2</p>
+  <h1 class="pt">Site et réseaux</h1>
+  <p class="intro">La page d’accueil, l’image de partage, la couverture du dépôt et les visuels de lancement partagent la même construction : logo, une phrase, une preuve.</p>
+  <section class="s" id="site-regle">
+    <h2 class="st">Une construction</h2>
+    <div class="flow">
+      <div class="q"><span class="qn">1</span><div><b>Logo</b>, avec sa zone de protection.</div></div>
+      <div class="q"><span class="qn">2</span><div><b>Une phrase</b> : « Une console libre pour intervenir, déployer et tracer, organisation par organisation. »</div></div>
+      <div class="q"><span class="qn">3</span><div><b>Une preuve</b> : une capture cadrée, avec la mention « Interface : maquette conceptuelle, données fictives. »</div></div>
+    </div>
+    <p class="d" style="margin-top:1rem">Les affirmations reprennent uniquement les bénéfices étayés : aucun port entrant, code public, toutes les fonctions incluses.</p>
+  </section>
+  <section class="s" id="site-visuels">
+    <h2 class="st">Visuels</h2>
+    <div class="gal">
+      <figure class="w4">{{Z:app-site-bureau||Accueil du site PALMI sur ordinateur.}}<figcaption>Accueil du site, bureau (1440 × 900)</figcaption></figure>
+      <figure>{{Z:app-site-mobile||Accueil du site PALMI sur téléphone.}}<figcaption>Mobile (390 × 844)</figcaption></figure>
+      <figure class="w3">{{Z:app-open-graph||Image de partage PALMI.}}<figcaption>Image de partage (1200 × 630)</figcaption></figure>
+      <figure class="w3">{{Z:app-github||Couverture du dépôt GitHub PALMI.}}<figcaption>Couverture GitHub (1280 × 640)</figcaption></figure>
+      <figure>{{Z:app-lancement-carre||Visuel de lancement carré.}}<figcaption>Lancement, carré (1080 × 1080)</figcaption></figure>
+      <figure class="w4">{{Z:app-lancement-paysage||Visuel de lancement paysage.}}<figcaption>Lancement, paysage (1920 × 1080)</figcaption></figure>
+    </div>
+  </section>
+</article>
+
+<!-- APPLICATIONS 3 · DOCUMENTS -->
+<article class="page" data-page="applications/documents">
+  <p class="kicker" style="margin-top:1rem">Applications · 3</p>
+  <h1 class="pt">Documents imprimés</h1>
+  <p class="intro">Couverture aubergine, symbole recadré et repères de cadrage, contenu sur fond clair, données fictives.</p>
+  <section class="s" id="documents-fiche">
+    <h2 class="st">Fiche et documentation</h2>
+    <div class="gal">
+      <figure class="w3">{{Z:app-fiche-produit||Fiche produit PALMI au format A4.}}<figcaption>Fiche produit A4</figcaption></figure>
+      <figure class="w3">{{Z:app-doc-couverture||Couverture de la documentation PALMI au format A4.}}<figcaption>Documentation, couverture</figcaption></figure>
+    </div>
+  </section>
+  <section class="s" id="documents-autocollants">
+    <h2 class="st">Autocollants</h2>
+    {{Z:app-autocollants|shot|Planche d’autocollants PALMI avec traits de coupe.}}
+    <ul class="list" style="margin-top:1rem">
+      <li>Formats conseillés : tuile 50 × 50 mm, rond 60 mm, bandeau 90 × 22 mm. Le signe simplifié sert sous 20 mm.</li>
+      <li>Trait de coupe en pointillés, 3 mm de fond perdu ; planche à valider avec l’imprimeur.</li>
+    </ul>
+  </section>
+</article>
+
+<!-- APPLICATIONS 4 · PRÉSENTATION -->
+<article class="page" data-page="applications/presentation">
+  <p class="kicker" style="margin-top:1rem">Applications · 4</p>
+  <h1 class="pt">Présentation conjointe</h1>
+  <p class="intro">Une marque produit autonome, portée par un éditeur qui reste en retrait.</p>
+  <section class="s" id="presentation-regles">
+    <h2 class="st">PALMI et Pulse myIT</h2>
+    {{Z:app-presentation|shot|Diapositive de présentation conjointe PALMI et Pulse myIT.}}
+    <div class="reg"><h4>Réglementation</h4><ul>
+      <li><span class="mark ok">✓</span>Mention discrète : pied de page, fiche produit, dernière diapositive, documentation.</li>
+      <li><span class="mark ok">✓</span>Dans une offre, logo Pulse myIT seul, dans une zone « Proposé par », à distance du logo PALMI.</li>
+      <li><span class="mark ko">✕</span>Le logo Pulse myIT n’entre jamais dans le logo PALMI.</li>
+    </ul></div>
+  </section>
+</article>
+
+<!-- APPLICATIONS 5 · COURRIELS -->
+<article class="page" data-page="applications/emails">
+  <p class="kicker" style="margin-top:1rem">Applications · 5</p>
+  <h1 class="pt">Courriels <span class="prop">proposition</span></h1>
+  <p class="intro">Le kit v0.2 ne contient pas de gabarit de courriel. Cette structure applique la marque aux courriels de la console ; elle reste à valider.</p>
+  <section class="s" id="emails-structure">
+    <h2 class="st">Structure</h2>
+    <div class="frame soft" style="min-height:auto;padding:1.5rem"><div class="mail-p" style="background:#fff;border:1px solid #e2e0f0;border-radius:12px;padding:24px;max-width:28rem;width:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#2b0e34;font-size:14px">
+      [[K:logo_couleur||width:4.5rem]]
+      <div style="font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#574e68;margin-top:18px">Invitation</div>
+      <div style="font-size:22px;font-weight:600;margin:6px 0 12px">Rejoindre Atelier Nord</div>
+      <p style="margin:0 0 16px;color:#574e68">Camille Martin vous invite à rejoindre l’organisation Atelier Nord dans la console PALMI, avec le rôle Technicien.</p>
+      <span style="display:inline-block;background:#3b4fe0;color:#fff;border-radius:8px;padding:10px 16px;font-weight:500">Accepter l’invitation</span>
+      <p style="margin:16px 0 0;font-size:12px;color:#574e68">Cette invitation est valable 7 jours.</p>
+      <p style="margin:12px 0 0;font-size:12px;color:#685f78">Message automatique envoyé par console.palmi.example.</p>
+    </div></div>
+    <ul class="list" style="margin-top:1rem">
+      <li>Logo en tête, surtitre, titre, une phrase qui nomme l’organisation et le rôle, un bouton, la durée de validité.</li>
+      <li>Pile système pour le texte ; logo en image (SVG ou PNG @2x), jamais recomposé en texte.</li>
+      <li>Pied en texte-3 (#685F78, 5,64:1) ; aucune mention de Pulse myIT dans une console auto-hébergée.</li>
+    </ul>
+  </section>
+</article>
+
+<!-- APPLICATIONS 6 · CÔTÉ APPAREIL -->
+<article class="page" data-page="applications/poste">
+  <p class="kicker" style="margin-top:1rem">Applications · 6</p>
+  <h1 class="pt">Côté appareil <span class="prop">proposition</span></h1>
+  <p class="intro">Ce que voit la personne assise devant l’appareil : c’est aussi la marque, souvent la seule partie qu’elle voit.</p>
+  <section class="s" id="poste-regles">
+    <h2 class="st">Points de contact</h2>
+    <table class="t"><thead><tr><th>Point de contact</th><th>Règle</th></tr></thead><tbody>
+      <tr><td>Service de l’agent</td><td>Nom technique en minuscules (<code>palmi-agent</code>, forme proposée, non appliquée)</td></tr>
+      <tr><td>Prise en main</td><td>Nommer le prestataire et la personne qui intervient, pas seulement le produit</td></tr>
+      <tr><td>Installeur</td><td>Petite tuile pour l’icône, signature « Vos infrastructures, en main. » facultative</td></tr>
+    </tbody></table>
+    <ul class="list" style="margin-top:1rem">
+      <li>Ton calme : la personne n’a pas demandé à voir l’outil ; on dit ce qui se passe et qui agit.</li>
+      <li>Aucun cadenas, bouclier ni badge : la confiance vient de ce qui est affiché.</li>
+    </ul>
+  </section>
+</article>
+
+<!-- =================================================================== RESSOURCES -->
+<article class="page" data-page="ressources">
+  <p class="kicker" style="margin-top:1rem">Ressources</p>
+  <h1 class="pt">Télécharger</h1>
+  <p class="intro">Les fichiers de la marque et des jetons, embarqués dans cette page : tout se télécharge sans connexion. Les 28 SVG de logos sont dans <code>logos/svg/</code> du kit.</p>
+  <div class="dlgrid">
+    <div class="dlc"><div class="pv on-lav">[[K:logo_couleur||width:6rem]]</div><b>Logo couleur</b><p>SVG du kit, fonds clairs ; aubergine et noir pour une couleur.</p><div class="act"><button class="dl" data-download="PALMI_logo_couleur.svg">Couleur</button><button class="dl" data-download="PALMI_logo_aubergine.svg">Aubergine</button><button class="dl" data-download="PALMI_logo_noir.svg">Noir</button><button class="dl" data-download="PALMI_mot_aubergine.svg">Mot seul</button></div></div>
+    <div class="dlc"><div class="pv dk" style="background:#2b0e34">[[K:logo_inverse||width:6rem]]</div><b>Logo inversé</b><p>SVG du kit, fond aubergine ; blanc sur viseur ou photo.</p><div class="act"><button class="dl" data-download="PALMI_logo_inverse.svg">Inversé</button><button class="dl" data-download="PALMI_logo_blanc.svg">Blanc</button></div></div>
+    <div class="dlc"><div class="pv on-lav">[[K:logo-signature_couleur||width:6rem]]</div><b>Logo avec signature</b><p>SVG, à partir de 96 px.</p><div class="act"><button class="dl" data-download="PALMI_logo-signature_couleur.svg">SVG</button></div></div>
+    <div class="dlc"><div class="pv on-lav">[[K:symbole_couleur||width:2.6rem]]</div><b>Symbole</b><p>SVG, dès 32 px.</p><div class="act"><button class="dl" data-download="PALMI_symbole_couleur.svg">Symbole</button><button class="dl" data-download="PALMI_symbole-petit_couleur.svg">Petit</button></div></div>
+    <div class="dlc"><div class="pv">[[K:tuile_aubergine||width:3.4rem]]</div><b>Tuile et favicon</b><p>Icône d’app, favicon SVG.</p><div class="act"><button class="dl" data-download="PALMI_tuile_aubergine.svg">Tuile</button><button class="dl" data-download="PALMI_tuile_lavande.svg">Lavande</button><button class="dl" data-download="favicon.svg">Favicon</button></div></div>
+    <div class="dlc"><div class="pv" style="background:#1a0820;color:#ecebff;font-family:var(--mono);font-size:.8rem">:root { --palmi-… }</div><b>Jetons</b><p>Variables CSS et design tokens JSON.</p><div class="act"><button class="dl" data-download="palmi.css">CSS</button><button class="dl" data-download="palmi.tokens.json">JSON</button></div></div>
+    <div class="dlc"><div class="pv" style="font-family:var(--mono);font-size:.8rem">70 paires</div><b>Contrastes</b><p>Les 70 paires calculées.</p><div class="act"><button class="dl" data-download="contrastes.md">Markdown</button></div></div>
+    <div class="dlc"><div class="pv" style="font-family:var(--mono);font-size:.8rem">CLAUDE.md</div><b>Règles d’ajout d’écran</b><p>Checklist pour l’agent de développement.</p><div class="act"><button class="dl" data-download="regles-ajout-feature.md">Markdown</button></div></div>
+    <div class="dlc"><div class="pv" style="font-size:2.4rem;font-weight:500;letter-spacing:-.04em">Aa</div><b>Geist et Geist Mono</b><p>Police libre (OFL 1.1).</p><div class="act"><button class="dl" data-download="Geist-400.woff2">400</button><button class="dl" data-download="Geist-500.woff2">500</button><button class="dl" data-download="Geist-600.woff2">600</button><button class="dl" data-download="GeistMono-400.woff2">Mono</button><button class="dl" data-download="Geist-OFL.txt">Licence</button></div></div>
+  </div>
+  <section class="s" id="ressources-jetons">
+    <h2 class="st">Jetons en code</h2>
+    <pre class="code" id="tokensPre"></pre>
+  </section>
+  <section class="s" id="ressources-licences">
+    <h2 class="st">Licences et droits</h2>
+    <p class="d">Trois régimes distincts. La licence du logiciel ne s’applique pas à la marque.</p>
+    <table class="t"><thead><tr><th>Objet</th><th>Régime</th><th>Détail</th></tr></thead><tbody>
+      <tr><td>Le logiciel</td><td>AGPL-3.0</td><td>Le code de PALMI, agent compris. Couvre le code, pas le nom ni le logo.</td></tr>
+      <tr><td>Les ressources</td><td>OFL 1.1 · Apache 2.0</td><td>Geist et Geist Mono (Vercel) ; Material Symbols Rounded (Google), via @quasar/extras 1.17.0.</td></tr>
+      <tr><td>Les créations de marque</td><td>Droits à définir</td><td>Nom, logos, palette, gabarits : titularité, dépôt éventuel et politique d’usage restent à décider.</td></tr>
+    </tbody></table>
+  </section>
+  <p class="footer">Brandbook PALMI · version 0.2 du 10 décembre 2026 · proposition de travail, non appliquée au produit. Nom et domaines non vérifiés juridiquement ; palmi.example est un domaine d’exemple, non réservé. Affirmations produit : dépôt PROJET-RMM, commit 6038ae8, version 0.11.0. Un projet porté par Pulse myIT.</p>
+</article>
+
+    <div class="next" id="nextNav"></div>
+  </main>
+</div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<span class="madeby">Brandbook PALMI · v0.2</span>
