@@ -1,0 +1,11 @@
+/* Jetons de la marque PALMI : seule source des couleurs, des polices et des mesures communes de la landing
+   (index.html, en/index.html) et des pages juridiques (juridique/juridique.css), issue #169. Une valeur se
+   change ici, jamais dans une copie. Les @font-face restent dans les pages (préchargées, lues par les tests
+   et par l'essai de fumée de l'image). */
+:root{
+  --aub:#2b0e34;--aub-2:#3a1a46;--aub-deep:#1a0820;--vis:#3b4fe0;--vis-f:#2f3fc0;--vis-c:#8c97ff;--lav:#ecebff;--brume:#d6d3ea;
+  --fond:#f8f7fd;--surface:#fff;--bord:#e2e0f0;--t1:#2b0e34;--t2:#574e68;--t3:#685f78;
+  --ok:#1e7547;--ok-s:#e2f0e6;--warn:#8f5300;--warn-s:#faedd5;--err:#b0331d;--err-s:#fbe5df;
+  --ease:cubic-bezier(.2,0,0,1);--wrap:1200px;
+  --sans:"Geist",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:"Geist Mono",ui-monospace,Menlo,Consolas,monospace;
+}

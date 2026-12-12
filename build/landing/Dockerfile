@@ -31,7 +31,9 @@ ENV NODE_ENV=production \
 WORKDIR /app
 # Fichiers à root, en lecture seule pour le compte du service.
 COPY apps/landing/serve.mjs /app/serve.mjs
-COPY apps/landing/index.html apps/landing/*.svg /app/public/
+# palmi.css : jetons de la marque, partagés par la page et les pages juridiques ; palmi-logos.svg (dans *.svg) :
+# logos des pages juridiques (issue #169).
+COPY apps/landing/index.html apps/landing/palmi.css apps/landing/*.svg /app/public/
 COPY apps/landing/ecrans /app/public/ecrans
 COPY apps/landing/vendor /app/public/vendor
 # Version anglaise (/en/) et images de partage Open Graph / Twitter (issue #167).

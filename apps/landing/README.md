@@ -45,7 +45,13 @@ déploie. Une retouche de la landing part donc en production à la release suiva
   en tout), **données fictives**. Ce ne sont pas des captures de la vraie console : `tools/landing-captures`
   (qui produit des captures réelles) n'est plus branché sur la page et pourra les remplacer quand la console
   portera l'identité PALMI.
-- `palmi-tuile.svg` : favicon de la page. `icone-petite.svg` reste celui des pages juridiques.
+- `palmi.css` : jetons de la marque PALMI (couleurs, polices, mesures), **seule source** des valeurs, liée par
+  `index.html`, `en/index.html` et les pages juridiques (issue #169). Une couleur se change là, jamais dans
+  une copie : les tests refusent un jeton redéfini dans une page et toute couleur écrite dans
+  `juridique/juridique.css`. Les `@font-face` restent dans les pages (préchargées, lues par l'essai de fumée).
+- `palmi-tuile.svg` : favicon de la page et des pages juridiques.
+- `palmi-logos.svg` : logos inversés (avec et sans signature) des pages juridiques, symboles identiques à
+  ceux de `index.html` (vérifié par les tests) ; à reporter si le logo change.
 - `vendor/fonts/geist/` : Geist 400, 500, 600 et Geist Mono 400, 500, fichiers non modifiés du paquet npm
   `geist` 1.9.2 (licence SIL OFL 1.1, empreintes dans `integrity.json`, vérifiées par les tests), les mêmes
   que ceux de la console. Geist 400 et 500 sont préchargées.
@@ -57,7 +63,10 @@ déploie. Une retouche de la landing part donc en production à la release suiva
 - `partage/palmi-fr.png`, `partage/palmi-en.png` : images Open Graph / Twitter (1200 × 630, < 300 Ko),
   rendues par `node tools/landing-partage/rendre.mjs` (Chrome sans interface, logo et motif tirés de
   `index.html`, police Geist, écran Parc sombre) ; à relancer si le titre change.
-- `juridique/` : pages juridiques (issues #142 à #146), en Geist elles aussi.
+- `juridique/` : pages juridiques (issues #142 à #146), au thème de la page d'accueil (issue #169) : en-tête
+  aubergine au logo PALMI, pied de la landing, jetons de `palmi.css`, `theme-color` et favicon de la landing,
+  sans script. Lecture : 16 px, interligne 1,6, une colonne, cibles de 44 px au téléphone ; contrastes AA
+  calculés par les tests.
 - `email/rmm-hub.png` : signe des courriels déjà envoyés par la console (#138).
 
 ## Partage et langues (issue #167)
