@@ -1,6 +1,6 @@
 {
   "name": "@rmm/better-auth-fixture",
-  "version": "0.13.1",
+  "version": "0.13.2",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Instance Better Auth réelle (adaptateur mémoire) qui émet un jeton du plugin jwt et son JWKS, pour les tests de rmm-server-auth (ADR 0002)",
