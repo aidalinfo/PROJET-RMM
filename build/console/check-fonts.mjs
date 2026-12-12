@@ -1,4 +1,4 @@
-// Vérifie la sortie de `nuxt build` : les polices de la maquette (Geist 400/500/600/700, Geist Mono
+// Vérifie la sortie de `nuxt build` : les polices du brandbook PALMI (Geist 400/500/600, Geist Mono
 // 400/500) sont déclarées par des `@font-face` dont la source est un fichier PRÉSENT dans la sortie
 // (aucune URL externe). Une police que le fournisseur local de @nuxt/fonts n'aurait pas trouvée ne
 // fait qu'un avertissement au build : cette vérification en fait une erreur.
@@ -14,7 +14,9 @@ if (!output) {
 }
 const publicDir = join(output, 'public')
 
-const EXPECTED = { 'Geist': [400, 500, 600, 700], 'Geist Mono': [400, 500] }
+// Doit rester égal à `fonts.families` de apps/console/nuxt.config.ts (garde :
+// apps/console/tests/unit/offline-build.spec.ts).
+const EXPECTED = { 'Geist': [400, 500, 600], 'Geist Mono': [400, 500] }
 
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
