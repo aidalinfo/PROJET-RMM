@@ -24,6 +24,7 @@ import { admin, jwt, organization, twoFactor } from 'better-auth/plugins'
 import type { Pool } from 'pg'
 
 import { ac, assignableRoles, CREATOR_ROLE, isInstanceAdmin, roles } from '../../shared/access'
+import { PRODUCT_NAME } from '../../shared/brand'
 import { AI_SESSION_REFUSAL_CODES, describeAiSessionRefusal, describeAuthAction, isAuditedAdminAction, type AuditResult, type AuditSink } from './audit'
 import { billingPlugins, billingReference, billingSchemaPlugin, isOrganizationBillingPath, noteAuthLog, noteBillingFailure, runInWebhookScope, sameRmmMarker, type BillingRuntime } from './billing'
 import { DEFAULT_MCP_REDIRECT_ORIGINS, mcpResourceUrl, type ConsoleConfig } from './config'
@@ -35,7 +36,8 @@ import { revokeOAuthTokensOfUser } from './mcp-tokens'
 import { assertMcpRegistration, isOpenOAuthPath, MCP_ACCESS_TOKEN_TTL_SECONDS, MCP_OAUTH_SCOPES, MCP_RATE_LIMITS, MCP_REFRESH_TOKEN_TTL_SECONDS, normalizeMcpRegistration } from './mcp-oauth'
 import { createAiAccessReader, createAiSessionReader, createOrgRemnantsReader, type AiAccessReader, type AiSessionReader, type OrgRemnantsReader } from './rmm-schema'
 
-export const APP_NAME = 'RMM'
+/** Nom Better Auth, émetteur TOTP et nom de la ressource MCP (« PALMI MCP ») : le nom affiché du produit. */
+export const APP_NAME = PRODUCT_NAME
 /** Durée de validité d'une invitation : 7 jours. */
 export const INVITATION_TTL_SECONDS = 7 * 24 * 3600
 /** Durée de validité d'un lien de réinitialisation : 30 minutes (texte de la maquette). */

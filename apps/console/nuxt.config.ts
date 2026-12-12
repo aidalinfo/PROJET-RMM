@@ -34,7 +34,13 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'fr' },
-      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+      // Icônes d'onglet PALMI (spec #166, § 3) : le favicon SVG du kit, plus `favicon.ico` et
+      // `apple-touch-icon.png` produits par scripts/brand-icons.mjs. Pas de manifeste en v1.
+      link: [
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png', sizes: '180x180' },
+      ],
     },
   },
   runtimeConfig: {

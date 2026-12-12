@@ -105,14 +105,12 @@ const languageItems = computed(() =>
 
 // Version de la console (package.json), affichée sous le profil pour savoir d'un coup d'œil ce qui tourne.
 const version = useRuntimeConfig().public.appVersion
-
-useHead({ titleTemplate: (title) => (title ? `${title} · ${t('app.name')}` : t('app.name')) })
 </script>
 
 <template>
   <div class="flex min-h-screen bg-(--bg) text-(--text)">
     <SidebarDrawer v-model:open="menuOpen">
-      <div class="px-2 py-0.5"><AppLogo size="sm" inverted /></div>
+      <AppLogo inverted />
       <OrgSwitcher />
       <SidebarNav :items="navEntries" />
       <SidebarGroups />

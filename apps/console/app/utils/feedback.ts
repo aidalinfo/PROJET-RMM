@@ -2,6 +2,7 @@
 // `feedback.global.js` est chargé à l'exécution depuis l'URL configurée, seulement si la configuration
 // est complète. Sans elle, rien n'est chargé et rien ne sort de la console : la construction reste
 // hors ligne et l'instance démarre comme avant (docs/exploitation/feedback.md).
+import { PRODUCT_NAME } from '#shared/brand'
 
 /** `runtimeConfig.public.feedback` (variables `NUXT_PUBLIC_FEEDBACK_*`). */
 export interface FeedbackPublicConfig {
@@ -61,7 +62,7 @@ export function feedbackSetup(config: FeedbackPublicConfig | undefined, context:
     options: {
       endpoint: values.endpoint,
       projectKey: values.projectKey,
-      app: { name: 'Console RMM', ...(context.release ? { release: context.release } : {}), source: 'static' },
+      app: { name: PRODUCT_NAME, ...(context.release ? { release: context.release } : {}), source: 'static' },
       activation,
       locale: context.locale === 'en' ? 'en' : 'fr',
     },

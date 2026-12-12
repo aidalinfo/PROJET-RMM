@@ -1,5 +1,5 @@
 {
-  "$description": "Jetons PALMI v0.2, proposition de marque (mot cadré, palette Aubergine, viseur et lavande). Exploratoire : non appliqués au produit. Couleurs en sRGB.",
+  "$description": "Jetons PALMI v0.2.1, proposition de marque (mot cadré, palette Aubergine, viseur et lavande). Exploratoire : non appliqués au produit. Couleurs en sRGB.",
   "couleur": {
     "marque": {
       "aubergine": {
@@ -105,6 +105,11 @@
       "bordure-forte": {
         "$value": "#CCC9DD",
         "$type": "color"
+      },
+      "controle-eteint": {
+        "$value": "#8C86A0",
+        "$type": "color",
+        "$description": "v0.2.1 : piste d'un interrupteur éteint, 3,48:1 sur surface (WCAG 1.4.11). Validé en relecture design (#166)."
       },
       "texte": {
         "$value": "#2B0E34",
@@ -242,6 +247,11 @@
       "bordure-forte": {
         "$value": "#4F3C5E",
         "$type": "color"
+      },
+      "controle-eteint": {
+        "$value": "#7A6B8C",
+        "$type": "color",
+        "$description": "v0.2.1 : piste d'un interrupteur éteint, 3,62:1 sur surface. Validé en relecture design (#166)."
       },
       "texte": {
         "$value": "#F1EFF8",
@@ -588,6 +598,75 @@
     "champ": {
       "$value": "36px",
       "$type": "dimension"
+    }
+  },
+  "terminal": {
+    "$description": "v0.2.1 : les 16 couleurs ANSI du terminal, communes aux deux thèmes (le fond du terminal est sombre dans les deux). Chacune à 4,5:1 au moins sur terminal-fond clair (#1A0820) et sombre (#0E0413). Validé en relecture design (#166).",
+    "ansi": {
+      "noir": {
+        "$value": "#8E86A0",
+        "$type": "color"
+      },
+      "rouge": {
+        "$value": "#FF8F7A",
+        "$type": "color"
+      },
+      "vert": {
+        "$value": "#6BD39A",
+        "$type": "color"
+      },
+      "jaune": {
+        "$value": "#F2BC5A",
+        "$type": "color"
+      },
+      "bleu": {
+        "$value": "#8C97FF",
+        "$type": "color"
+      },
+      "magenta": {
+        "$value": "#D49BF0",
+        "$type": "color"
+      },
+      "cyan": {
+        "$value": "#6FCFDB",
+        "$type": "color"
+      },
+      "blanc": {
+        "$value": "#C3BCD2",
+        "$type": "color"
+      },
+      "noir-vif": {
+        "$value": "#A59DB6",
+        "$type": "color"
+      },
+      "rouge-vif": {
+        "$value": "#FFAA99",
+        "$type": "color"
+      },
+      "vert-vif": {
+        "$value": "#8FE3B4",
+        "$type": "color"
+      },
+      "jaune-vif": {
+        "$value": "#F7D58C",
+        "$type": "color"
+      },
+      "bleu-vif": {
+        "$value": "#A9B1FF",
+        "$type": "color"
+      },
+      "magenta-vif": {
+        "$value": "#E3B8F6",
+        "$type": "color"
+      },
+      "cyan-vif": {
+        "$value": "#9BE0E8",
+        "$type": "color"
+      },
+      "blanc-vif": {
+        "$value": "#F1EFF8",
+        "$type": "color"
+      }
     }
   }
 }
