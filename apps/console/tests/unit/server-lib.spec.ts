@@ -108,16 +108,16 @@ describe('gabarits de courriel', () => {
       expect(m.html).toMatch(/height="4" bgcolor="#156cdd" style="[^"]*background: ?#156cdd;/)
       // Signe : PNG de la console, texte alternatif, carré bleu en fond si les images sont bloquées ;
       // plus de pièce jointe ni de `cid:`.
-      expect(m.html).toContain('<img src="https://console.example.test/email/rmm-hub.png" width="20" height="20" alt="RMM"')
+      expect(m.html).toContain('<img src="https://console.example.test/email/rmm-hub.png" width="20" height="20" alt="PALMI"')
       expect(m.html).toMatch(/bgcolor="#156cdd"[^>]*><img src="https:\/\/console\.example\.test\/email\/rmm-hub\.png"/)
       expect(m.html).not.toContain('cid:')
       expect(m.html).not.toContain('[[')
       expect(m).not.toHaveProperty('attachments')
     }
     const fr = resetPasswordMail('fr', 'a@b.test', 'Alice', url).html
-    expect(fr).toContain('Message automatique envoyé par la console RMM.')
+    expect(fr).toContain('Message automatique envoyé par la console PALMI.')
     expect(fr).toMatch(/color:#5c6170;[^"]*">\s*Message automatique/)
-    expect(verifyEmailMail('en', 'a@b.test', 'Alice', url).html).toContain('Automatic message sent by the RMM console.')
+    expect(verifyEmailMail('en', 'a@b.test', 'Alice', url).html).toContain('Automatic message sent by the PALMI console.')
   })
   it("adresse du signe : l'URL de base de l'installation, jamais une adresse en dur (#138)", () => {
     // Liens construits sur BETTER_AUTH_URL (auth.ts) : deux installations, dont une avec port et chemin.
@@ -132,7 +132,7 @@ describe('gabarits de courriel', () => {
           verifyEmailMail(locale, 'a@b.test', 'Alice', `${base}/api/auth/verify-email?token=t`),
           invitationMail(locale, 'a@b.test', 'Julien', 'Cabinet Morel', 'admin', `${base}/invitation/abc?k=x`),
         ]) {
-          expect(m.html).toContain(`<img src="${mark}" width="20" height="20" alt="RMM"`)
+          expect(m.html).toContain(`<img src="${mark}" width="20" height="20" alt="PALMI"`)
           expect(m.html).toMatch(/bgcolor="#156cdd"[^>]*><img src=/)
           expect(m.html).not.toMatch(/pulsemyit|aidalinfo/i)
         }

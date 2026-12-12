@@ -6,8 +6,9 @@
 //
 // Exemptés, et eux seuls : la page `/d/<identifiant>`, ses deux appels à l'API Rust, le lien `rmm_apk_…`
 // et les fichiers que charge réellement la page (relevés sur le build de production : `/_nuxt/…`, dont
-// `builds/latest.json` et `builds/meta/…`, les polices `/fonts/…`, `/favicon.svg`, les icônes servies par
-// Nitro `/api/_nuxt_icon/…`). La console est une SPA : pas de `_payload.json`, et les messages i18n sont
+// `builds/latest.json` et `builds/meta/…`, les polices `/fonts/…`, les icônes servies par Nitro
+// `/api/_nuxt_icon/…`, et depuis la marque PALMI (#166, lot 2) le logo `/brand/…` et les icônes d'onglet
+// `/favicon.svg`, `/favicon.ico` et `/apple-touch-icon.png`). La console est une SPA : pas de `_payload.json`, et les messages i18n sont
 // dans le bundle. Restent filtrés `/api/v1/download-page` et `/download-page/regenerate` (membres),
 // `/api/auth/get-session` (la garde de navigation ne l'appelle pas sur `/d/`) et tout le reste.
 // Même liste dans le Caddyfile (`@denied`) ; à reporter à l'entrée Traefik du cluster.
@@ -24,6 +25,6 @@ export const DOWNLOAD_PAGE_IP_EXEMPT_PATTERNS: readonly RegExp[] = [
   new RegExp(`^/api/v1/agent-downloads/${APK_TOKEN}$`),
 ]
 
-/** Fichiers statiques de l'interface (aucune donnée) : préfixes, et l'icône de l'onglet. */
-export const DOWNLOAD_PAGE_IP_EXEMPT_PREFIXES: readonly string[] = ['/_nuxt', '/fonts', '/api/_nuxt_icon']
-export const DOWNLOAD_PAGE_IP_EXEMPT_PATHS: readonly string[] = ['/favicon.svg']
+/** Fichiers statiques de l'interface (aucune donnée) : préfixes (dont les logos `/brand/…`), et les icônes d'onglet. */
+export const DOWNLOAD_PAGE_IP_EXEMPT_PREFIXES: readonly string[] = ['/_nuxt', '/fonts', '/api/_nuxt_icon', '/brand']
+export const DOWNLOAD_PAGE_IP_EXEMPT_PATHS: readonly string[] = ['/favicon.svg', '/favicon.ico', '/apple-touch-icon.png']

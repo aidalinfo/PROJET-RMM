@@ -73,8 +73,8 @@
 	# - la page publique de téléchargement de l'agent Android (ADR 0027, décision du commanditaire du
 	#   2026-12-02), ouverte depuis un téléphone sur réseau mobile : la page /d/<identifiant>, ses deux
 	#   appels à l'API (/api/v1/download-pages/<identifiant>[/link]), le lien de 10 minutes
-	#   (/api/v1/agent-downloads/rmm_apk_…) et les fichiers qu'elle charge (/_nuxt, /fonts, /favicon.svg,
-	#   icônes /api/_nuxt_icon). Formes exactes (identifiant de 32 caractères base64url, jeton de 43) ;
+	#   (/api/v1/agent-downloads/rmm_apk_…) et les fichiers qu'elle charge (/_nuxt, /fonts, icônes
+	#   /api/_nuxt_icon, logo PALMI /brand, icônes d'onglet /favicon.svg, /favicon.ico, /apple-touch-icon.png). Formes exactes (identifiant de 32 caractères base64url, jeton de 43) ;
 	#   /api/v1/download-page et /download-page/regenerate (membres) restent filtrés. Même liste dans
 	#   apps/console/server/lib/download-page-exemptions.ts ;
 	# - le signe des courriels (#138), PNG statique chargé par le proxy d'images du webmail du
@@ -85,7 +85,7 @@
 		not remote_ip {$RMM_PROXY_ALLOWED_IPS}
 		not path /api/auth/stripe/webhook
 		not path /.rmm-mcp-coupe {$RMM_MCP_PUBLIC_PATHS}
-		not path /favicon.svg /_nuxt/* /fonts/* /api/_nuxt_icon/*
+		not path /favicon.svg /favicon.ico /apple-touch-icon.png /_nuxt/* /fonts/* /api/_nuxt_icon/* /brand/*
 		not path /email/rmm-hub.png
 		not path_regexp ^/(d/[A-Za-z0-9_-]{32}|api/v1/download-pages/[A-Za-z0-9_-]{32}(/link)?|api/v1/agent-downloads/rmm_apk_[A-Za-z0-9_-]{43})$
 	}
