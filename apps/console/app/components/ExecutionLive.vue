@@ -229,15 +229,15 @@ const headline = computed(() => {
         </p>
         <div v-else-if="expanded[run.machineId]" class="px-5 pb-4">
           <div class="rounded-(--radius) overflow-hidden bg-(--term-bg) border border-(--border)">
-            <div class="flex items-center gap-2.5 py-1.5 pl-4 pr-2.5 border-b border-[oklch(1_0_0/.08)] text-[oklch(0.8_0.01_260)] text-ui">
+            <div class="flex items-center gap-2.5 py-1.5 pl-4 pr-2.5 border-b border-(--term-border) text-(--term-text-2) text-ui">
               <RmmIcon name="terminal" :size="18" /><span>{{ t('executions.live.output') }}</span>
-              <span v-if="run.outputTruncated" class="text-small text-[oklch(0.82_0.14_80)]">{{ t('executions.live.truncated') }}</span>
+              <span v-if="run.outputTruncated" class="text-small text-(--term-warn)">{{ t('executions.live.truncated') }}</span>
               <span class="flex-1" />
-              <button type="button" class="h-[30px] px-2.5 rounded-(--radius-sm) bg-transparent text-[oklch(0.8_0.01_260)] text-small cursor-pointer hover:bg-[oklch(1_0_0/.08)]" @click="copy(run)">{{ t('executions.live.copy') }}</button>
+              <button type="button" class="h-[30px] px-2.5 rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" @click="copy(run)">{{ t('executions.live.copy') }}</button>
             </div>
-            <div class="max-h-[360px] overflow-y-auto px-5 py-3 font-mono text-ui leading-[1.65] text-[oklch(0.9_0.01_260)]" data-test="output">
-              <span v-if="!run.output.length" class="text-[oklch(0.65_0.01_260)]">{{ isActive(run.status) ? t('executions.live.waitingOutput') : t('executions.live.noOutput') }}</span>
-              <span v-for="(chunk, j) in run.output" :key="j" class="whitespace-pre-wrap" :class="chunk.stream === 'stderr' ? 'text-[oklch(0.75_0.15_25)]' : ''" :data-stream="chunk.stream">{{ chunk.data }}</span>
+            <div class="max-h-[360px] overflow-y-auto px-5 py-3 font-mono text-ui leading-[1.65] text-(--term-text)" data-test="output">
+              <span v-if="!run.output.length" class="text-(--term-text-3)">{{ isActive(run.status) ? t('executions.live.waitingOutput') : t('executions.live.noOutput') }}</span>
+              <span v-for="(chunk, j) in run.output" :key="j" class="whitespace-pre-wrap" :class="chunk.stream === 'stderr' ? 'text-(--term-err)' : ''" :data-stream="chunk.stream">{{ chunk.data }}</span>
             </div>
           </div>
         </div>

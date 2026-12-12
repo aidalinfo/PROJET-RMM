@@ -311,7 +311,7 @@ const agentColumn = 'hidden min-[1360px]:block'
           role="radio"
           :aria-checked="filters.status === o.value"
           class="flex items-center gap-2 h-8 px-3 rounded-(--radius-sm) font-medium cursor-pointer whitespace-nowrap"
-          :class="filters.status === o.value ? 'bg-(--surface) text-(--text) shadow-[0_1px_2px_oklch(0_0_0/.08)]' : 'bg-transparent text-(--text-2)'"
+          :class="filters.status === o.value ? 'bg-(--surface) text-(--text) shadow-(--shadow-sm)' : 'bg-transparent text-(--text-2)'"
           :data-test="`status-${o.value}`"
           @click="update({ status: o.value as DeviceFilters['status'] })"
         >

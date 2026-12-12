@@ -29,8 +29,9 @@ beforeAll(async () => {
   config = (await import('../../nuxt.config')).default as unknown as Config
 })
 
-// Graisses de la maquette (docs/console/maquette.md : Geist 400–700, Geist Mono 400 et 500).
-const EXPECTED: Record<string, number[]> = { 'Geist': [400, 500, 600, 700], 'Geist Mono': [400, 500] }
+// Graisses du brandbook PALMI (Typographie : trois graisses, 400 pour lire, 500 pour les libellés, 600 pour
+// les titres) ; Geist Mono en 400 et 500.
+const EXPECTED: Record<string, number[]> = { 'Geist': [400, 500, 600], 'Geist Mono': [400, 500] }
 
 describe('polices sans service tiers', () => {
   it('seul le fournisseur local est actif', () => {

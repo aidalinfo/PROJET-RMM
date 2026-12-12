@@ -1,4 +1,4 @@
-/* Thème de la console : jetons de la maquette, direction « graphite » (docs/console/maquette.md §1). */
+/* Thème de la console : jetons de la marque PALMI (brandbook v0.2.1, brand/palmi-v0.2/). */
 @import "tailwindcss";
 @import "@nuxt/ui";
 @import "./list.css";
@@ -29,40 +29,91 @@
   --container-page: 1360px; /* listes, fiche d'appareil */
 }
 
-/* Jetons de la maquette, thème clair. Contrastes WCAG AA (4,5:1 pour le texte, 3:1 pour l'anneau de focus),
-   vérifiés par tests/unit/theme-contrast.spec.ts : `--accent` sert aux fonds, bordures et anneaux, `--accent-strong`
-   à tout texte bleu ; `--err-ink` est le texte posé sur un fond `--err`. */
+/* Jetons PALMI (brandbook v0.2.1, `brand/palmi-v0.2/design-tokens/palmi.tokens.json`, seule source des valeurs) :
+   chaque rôle de la console porte la valeur du kit, tests/unit/palmi-tokens.spec.ts le vérifie, en clair et en
+   sombre. Contrastes WCAG AA (4,5:1 pour le texte, 3:1 pour le focus, les contrôles et les repères), vérifiés
+   par tests/unit/theme-contrast.spec.ts : `--accent` sert aux fonds, bordures et anneaux, `--accent-strong` à
+   tout texte bleu ; `--accent-ink` est le texte posé sur `--accent` (aubergine en sombre, jamais blanc) ;
+   `--err-ink` le texte posé sur `--err`. Viseur sur aubergine et viseur clair sur fond clair sont interdits. */
 :root {
-  --bg: oklch(0.975 0.003 260);
-  --surface: #fff;
-  --surface-2: oklch(0.958 0.004 260);
-  --border: oklch(0.915 0.005 260);
-  --text: oklch(0.22 0.012 260);
-  --text-2: oklch(0.47 0.012 260);
-  --text-3: oklch(0.53 0.01 260);
-  --accent: oklch(0.55 0.19 258);
-  --accent-strong: oklch(0.5 0.19 258);
-  --accent-ink: #fff;
-  --accent-soft: oklch(0.95 0.03 258);
-  --side-bg: oklch(0.2 0.012 260);
-  --side-text: oklch(0.96 0.004 260);
-  --side-text-2: oklch(0.7 0.012 260);
-  --side-active: oklch(0.28 0.014 260);
-  --side-active-text: #fff;
-  --side-border: oklch(0.2 0.012 260);
-  --ok: oklch(0.52 0.13 150);
-  --ok-soft: oklch(0.95 0.04 150);
-  --warn: oklch(0.52 0.12 65);
-  --warn-soft: oklch(0.95 0.05 80);
-  --err: oklch(0.53 0.19 25);
-  --err-soft: oklch(0.95 0.03 25);
-  --err-ink: #fff;
-  --term-bg: oklch(0.18 0.01 260);
-  --shadow: 0 1px 2px oklch(0 0 0 / .04), 0 4px 16px oklch(0 0 0 / .04);
-  --radius: 12px;
-  --radius-sm: 8px;
-  --h1: 28px;
-  --h2: 16px;
+  --bg: #F8F7FD; /* fond */
+  --surface: #FFFFFF; /* surface */
+  --surface-2: #F0EFF8; /* surface-2 */
+  --border: #E2E0F0; /* bordure */
+  --border-strong: #CCC9DD; /* bordure-forte */
+  --text: #2B0E34; /* texte */
+  --text-2: #574E68; /* texte-2 */
+  --text-3: #685F78; /* texte-3 */
+  --accent: #3B4FE0; /* primaire (viseur) */
+  --accent-strong: #2F3FC0; /* primaire-fort */
+  --accent-ink: #FFFFFF; /* sur-primaire */
+  --accent-soft: #E4E6FC; /* primaire-doux */
+  --focus: #3B4FE0; /* focus */
+  --control-off: #8C86A0; /* controle-eteint : piste d'un interrupteur éteint (#157) */
+  --side-bg: #2B0E34; /* lateral-fond */
+  --side-text: #ECEBFF; /* lateral-texte */
+  --side-text-2: #BDB3CC; /* lateral-texte-2 */
+  --side-active: #45265A; /* lateral-actif */
+  --side-active-text: #ECEBFF; /* lateral-texte */
+  --side-mark: #8C97FF; /* lateral-repere : repère de la page active */
+  --side-border: #2B0E34; /* lateral-fond */
+  --ok: #1E7547; /* statut-succes */
+  --ok-soft: #E2F0E6; /* statut-succes-doux */
+  --warn: #8F5300; /* statut-attention */
+  --warn-soft: #FAEDD5; /* statut-attention-doux */
+  --err: #B0331D; /* statut-erreur */
+  --err-soft: #FBE5DF; /* statut-erreur-doux */
+  --err-ink: #FFFFFF; /* sur-primaire */
+  --info: #3B4FE0; /* statut-info */
+  --info-soft: #E4E6FC; /* statut-info-doux */
+  --neutral: #625A70; /* statut-neutre */
+  --neutral-soft: #EEEDF3; /* statut-neutre-doux */
+  --shadow-sm: 0 1px 2px rgba(43,14,52,.06); /* ombre-1 */
+  --shadow: 0 1px 2px rgba(43,14,52,.05), 0 6px 20px rgba(43,14,52,.07); /* ombre-2 */
+  --shadow-lg: 0 12px 40px rgba(43,14,52,.16); /* ombre-3 */
+
+  /* Barres sombres (terminal, bureau à distance, sortie d'exécution, visionneuse de script, blocs de code) :
+     fond `terminal-fond` du thème, le reste en alias du thème sombre du kit, identique dans les deux thèmes. */
+  --term-bg: #1A0820; /* terminal-fond */
+  --term-surface: #241030; /* sombre · surface */
+  --term-surface-2: #2E1A3B; /* sombre · surface-2 */
+  --term-border: #3D2A4B; /* sombre · bordure */
+  --term-text: #F1EFF8; /* sombre · texte */
+  --term-text-2: #C3BCD2; /* sombre · texte-2 */
+  --term-text-3: #A59DB6; /* sombre · texte-3 */
+  --term-accent: #8C97FF; /* sombre · primaire */
+  --term-accent-ink: #2B0E34; /* sombre · sur-primaire */
+  --term-ok: #6BD39A; /* sombre · statut-succes */
+  --term-warn: #F2BC5A; /* sombre · statut-attention */
+  --term-err: #FF8F7A; /* sombre · statut-erreur */
+  /* 16 couleurs ANSI (terminal.ansi du kit) : 4,5:1 au moins sur `--term-bg` des deux thèmes. */
+  --ansi-black: #8E86A0;
+  --ansi-red: #FF8F7A;
+  --ansi-green: #6BD39A;
+  --ansi-yellow: #F2BC5A;
+  --ansi-blue: #8C97FF;
+  --ansi-magenta: #D49BF0;
+  --ansi-cyan: #6FCFDB;
+  --ansi-white: #C3BCD2;
+  --ansi-bright-black: #A59DB6;
+  --ansi-bright-red: #FFAA99;
+  --ansi-bright-green: #8FE3B4;
+  --ansi-bright-yellow: #F7D58C;
+  --ansi-bright-blue: #A9B1FF;
+  --ansi-bright-magenta: #E3B8F6;
+  --ansi-bright-cyan: #9BE0E8;
+  --ansi-bright-white: #F1EFF8;
+
+  /* Mouvement : trois durées, une courbe ; à 0 si le système demande moins d'animations (plus bas). */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --ease: cubic-bezier(.2, 0, 0, 1);
+
+  --radius: 12px; /* rayon lg : panneaux, cartes, dialogues */
+  --radius-sm: 8px; /* rayon md : boutons, champs */
+  --h1: 28px; /* titre de page */
+  --h2: 16px; /* titre de carte (600) ; les sections de page sont à 20 px (`text-section`) */
   /* Densité des listes principales (Appareils, Exécutions, Déploiements, Tâches planifiées) : lignes de
      40 px au bureau, classe `rmm-list__row--dense`. Une ligne sur deux niveaux de texte grandit d'autant. */
   --row-dense: 40px;
@@ -70,40 +121,63 @@
   /* Bouton-icône standard (`rmm-icon-btn`) : 38 px au bureau, 44 px de zone tactile sous 960 px. */
   --icon-btn: 38px;
   --icon-btn-touch: 44px;
+  /* Barre latérale (brandbook, Navigation) : 240 px. */
+  --sidebar: 240px;
   /* Avatars d'initiales colorés (`rmm-avatar`, page Utilisateurs) : luminance et chroma du fond et du texte,
      la teinte vient de chaque avatar (`--avatar-hue`). */
   --avatar-bg-lc: 0.9 0.05;
   --avatar-ink-lc: 0.38 0.1;
 }
 
-/* Thème sombre (classe posée par @nuxtjs/color-mode). */
+/* Thème sombre (classe posée par @nuxtjs/color-mode) : réglé pour son fond, pas une inversion du clair. */
 .dark {
-  --bg: oklch(0.165 0.008 260);
-  --surface: oklch(0.2 0.009 260);
-  --surface-2: oklch(0.24 0.01 260);
-  --border: oklch(0.285 0.01 260);
-  --text: oklch(0.95 0.005 260);
-  --text-2: oklch(0.73 0.01 260);
-  --text-3: oklch(0.63 0.01 260);
-  --accent: oklch(0.7 0.15 258);
-  --accent-strong: var(--accent);
-  --accent-ink: oklch(0.16 0.02 258);
-  --accent-soft: oklch(0.3 0.06 258);
-  --side-bg: oklch(0.14 0.008 260);
-  --side-active: oklch(0.22 0.01 260);
-  --side-border: oklch(0.24 0.01 260);
-  --ok: oklch(0.76 0.15 150);
-  --ok-soft: oklch(0.3 0.06 150);
-  --warn: oklch(0.82 0.14 80);
-  --warn-soft: oklch(0.32 0.06 80);
-  --err: oklch(0.72 0.17 25);
-  --err-soft: oklch(0.32 0.07 25);
-  --err-ink: oklch(0.16 0.02 258);
-  --term-bg: oklch(0.12 0.006 260);
-  --shadow: none;
+  --bg: #1A0820;
+  --surface: #241030;
+  --surface-2: #2E1A3B;
+  --border: #3D2A4B;
+  --border-strong: #4F3C5E;
+  --text: #F1EFF8;
+  --text-2: #C3BCD2;
+  --text-3: #A59DB6;
+  --accent: #8C97FF;
+  --accent-strong: #A9B1FF;
+  --accent-ink: #2B0E34;
+  --accent-soft: #2A2560;
+  --focus: #8C97FF;
+  --control-off: #7A6B8C;
+  --side-bg: #13061A;
+  --side-text: #ECEBFF;
+  --side-text-2: #A59DB6;
+  --side-active: #2C1D45;
+  --side-active-text: #ECEBFF;
+  --side-mark: #8C97FF;
+  --side-border: #13061A;
+  --ok: #6BD39A;
+  --ok-soft: #173A2C;
+  --warn: #F2BC5A;
+  --warn-soft: #3A2E14;
+  --err: #FF8F7A;
+  --err-soft: #43211C;
+  --err-ink: #2B0E34;
+  --info: #A9B1FF;
+  --info-soft: #262A5C;
+  --neutral: #B3ACC2;
+  --neutral-soft: #2E2238;
+  --shadow-sm: none;
+  --shadow: 0 0 0 1px #3D2A4B;
+  --shadow-lg: 0 12px 40px rgba(0,0,0,.5);
+  --term-bg: #0E0413;
   /* Avatars en sombre : fond foncé et texte clair, comme l'avatar de la barre latérale (#125). */
   --avatar-bg-lc: 0.3 0.06;
   --avatar-ink-lc: 0.84 0.09;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
 }
 
 /* Correspondance avec les variables de Nuxt UI (sélecteurs doublés : priorité sur le style injecté). */
@@ -157,9 +231,15 @@ body {
 
   /* Focus clavier visible partout ; les champs gardent leur bordure et leur halo. */
   :where(a, button, summary, [role="button"], [role="tab"], [role="menuitem"], [tabindex]:not([tabindex="-1"])):focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
+}
+
+/* Zones sur fond aubergine (barre latérale) : l'anneau de focus passe en viseur clair, le viseur y est
+   interdit (2,78:1). */
+.rmm-side {
+  --focus: var(--side-mark);
 }
 
 /* Titres de la maquette. */
@@ -178,12 +258,17 @@ body {
   font-size: var(--h2);
 }
 
-/* Carte de la maquette. */
+/* Carte : surface, bordure, rayon 12. Ombre très légère en clair, aucune en sombre (brandbook, Rayons,
+   bordures, ombres) : l'anneau `ombre-2` du thème sombre doublerait la bordure. */
 .rmm-card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+}
+
+.dark .rmm-card {
+  box-shadow: none;
 }
 
 /* En-tête de page (titre, sous-titre, puis actions) : le bouton principal de la page est en haut à droite,
@@ -241,7 +326,7 @@ body {
 }
 
 .rmm-input:focus {
-  border-color: var(--accent);
+  border-color: var(--focus);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
@@ -305,8 +390,7 @@ body {
 }
 
 .rmm-btn--primary:hover {
-  background: var(--accent);
-  filter: brightness(1.07);
+  background: var(--accent-strong);
 }
 
 .rmm-btn--danger {

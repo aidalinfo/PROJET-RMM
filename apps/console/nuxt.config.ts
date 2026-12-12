@@ -70,7 +70,7 @@ export default defineNuxtConfig({
     // (tests/unit/offline-build.spec.ts ; `RUN --network=none` dans build/console/Dockerfile).
     provider: 'local',
     families: [
-      { name: 'Geist', provider: 'local', weights: [400, 500, 600, 700], styles: ['normal'], subsets: ['latin'] },
+      { name: 'Geist', provider: 'local', weights: [400, 500, 600], styles: ['normal'], subsets: ['latin'] },
       { name: 'Geist Mono', provider: 'local', weights: [400, 500], styles: ['normal'], subsets: ['latin'] },
     ],
   },

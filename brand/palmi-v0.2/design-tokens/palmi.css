@@ -1,0 +1,170 @@
+/* PALMI v0.2.1 : variables CSS (proposition de marque, exploratoire, non appliquée au produit).
+   Source : palmi.tokens.json. Thème sombre : classe .dark (comme la console) ou attribut
+   data-theme="sombre". Polices : Geist et Geist Mono (SIL OFL 1.1). */
+
+:root {
+  --palmi-aubergine: #2B0E34;
+  --palmi-viseur: #3B4FE0;
+  --palmi-viseur-fort: #2F3FC0;
+  --palmi-viseur-clair: #8C97FF;
+  --palmi-lavande: #ECEBFF;
+  --palmi-brume: #D6D3EA;
+  --palmi-neutre-0: #FFFFFF;
+  --palmi-neutre-50: #F8F7FD;
+  --palmi-neutre-100: #F0EFF8;
+  --palmi-neutre-200: #E2E0F0;
+  --palmi-neutre-300: #CCC9DD;
+  --palmi-neutre-400: #A39EB5;
+  --palmi-neutre-500: #685F78;
+  --palmi-neutre-600: #574E68;
+  --palmi-neutre-700: #43375A;
+  --palmi-neutre-800: #35203F;
+  --palmi-neutre-900: #2B0E34;
+  --palmi-neutre-950: #1A0820;
+  --palmi-espace-0: 0px;
+  --palmi-espace-1: 4px;
+  --palmi-espace-2: 8px;
+  --palmi-espace-3: 12px;
+  --palmi-espace-4: 16px;
+  --palmi-espace-5: 20px;
+  --palmi-espace-6: 24px;
+  --palmi-espace-8: 32px;
+  --palmi-espace-10: 40px;
+  --palmi-espace-12: 48px;
+  --palmi-espace-16: 64px;
+  --palmi-espace-24: 96px;
+  --palmi-rayon-xs: 4px;
+  --palmi-rayon-sm: 6px;
+  --palmi-rayon-md: 8px;
+  --palmi-rayon-lg: 12px;
+  --palmi-rayon-xl: 20px;
+  --palmi-rayon-pilule: 999px;
+  --palmi-bordure-fine: 1px;
+  --palmi-bordure-appuyee: 1.5px;
+  --palmi-bordure-focus: 2px;
+  --palmi-police-sans: 'Geist', system-ui, sans-serif;
+  --palmi-police-mono: 'Geist Mono', ui-monospace, monospace;
+  --palmi-taille-legende: 11px;
+  --palmi-taille-petit: 12px;
+  --palmi-taille-ui: 13px;
+  --palmi-taille-corps: 14px;
+  --palmi-taille-titre-ligne: 15px;
+  --palmi-taille-lecture: 16px;
+  --palmi-taille-section: 20px;
+  --palmi-taille-page: 28px;
+  --palmi-taille-affiche: 46px;
+  --palmi-taille-marque: 64px;
+  --palmi-graisse-normal: 400;
+  --palmi-graisse-medium: 500;
+  --palmi-graisse-semi: 600;
+  --palmi-interligne-serre: 1.1;
+  --palmi-interligne-titre: 1.25;
+  --palmi-interligne-ui: 1.4;
+  --palmi-interligne-lecture: 1.6;
+  --palmi-approche-capitales: 0.08em;
+  --palmi-approche-marque: -0.04em;
+  --palmi-approche-normale: 0;
+  --palmi-duree-rapide: 120ms;
+  --palmi-duree-base: 200ms;
+  --palmi-duree-lent: 320ms;
+  --palmi-courbe: cubic-bezier(.2,.0,.0,1);
+  --palmi-ligne-dense: 40px;
+  --palmi-ligne: 48px;
+  --palmi-bouton: 36px;
+  --palmi-bouton-tactile: 44px;
+  --palmi-champ: 36px;
+
+  /* terminal : 16 couleurs ANSI, communes aux deux thèmes (v0.2.1) */
+  --palmi-ansi-noir: #8E86A0;
+  --palmi-ansi-rouge: #FF8F7A;
+  --palmi-ansi-vert: #6BD39A;
+  --palmi-ansi-jaune: #F2BC5A;
+  --palmi-ansi-bleu: #8C97FF;
+  --palmi-ansi-magenta: #D49BF0;
+  --palmi-ansi-cyan: #6FCFDB;
+  --palmi-ansi-blanc: #C3BCD2;
+  --palmi-ansi-noir-vif: #A59DB6;
+  --palmi-ansi-rouge-vif: #FFAA99;
+  --palmi-ansi-vert-vif: #8FE3B4;
+  --palmi-ansi-jaune-vif: #F7D58C;
+  --palmi-ansi-bleu-vif: #A9B1FF;
+  --palmi-ansi-magenta-vif: #E3B8F6;
+  --palmi-ansi-cyan-vif: #9BE0E8;
+  --palmi-ansi-blanc-vif: #F1EFF8;
+
+  /* thème clair (défaut) */
+  --palmi-fond: #F8F7FD;
+  --palmi-surface: #FFFFFF;
+  --palmi-surface-2: #F0EFF8;
+  --palmi-bordure: #E2E0F0;
+  --palmi-bordure-forte: #CCC9DD;
+  --palmi-controle-eteint: #8C86A0;
+  --palmi-texte: #2B0E34;
+  --palmi-texte-2: #574E68;
+  --palmi-texte-3: #685F78;
+  --palmi-primaire: #3B4FE0;
+  --palmi-primaire-fort: #2F3FC0;
+  --palmi-sur-primaire: #FFFFFF;
+  --palmi-primaire-doux: #E4E6FC;
+  --palmi-focus: #3B4FE0;
+  --palmi-lateral-fond: #2B0E34;
+  --palmi-lateral-texte: #ECEBFF;
+  --palmi-lateral-texte-2: #BDB3CC;
+  --palmi-lateral-actif: #45265A;
+  --palmi-lateral-repere: #8C97FF;
+  --palmi-terminal-fond: #1A0820;
+  --palmi-statut-succes: #1E7547;
+  --palmi-statut-succes-doux: #E2F0E6;
+  --palmi-statut-attention: #8F5300;
+  --palmi-statut-attention-doux: #FAEDD5;
+  --palmi-statut-erreur: #B0331D;
+  --palmi-statut-erreur-doux: #FBE5DF;
+  --palmi-statut-info: #3B4FE0;
+  --palmi-statut-info-doux: #E4E6FC;
+  --palmi-statut-neutre: #625A70;
+  --palmi-statut-neutre-doux: #EEEDF3;
+  --palmi-ombre-1: 0 1px 2px rgba(43,14,52,.06);
+  --palmi-ombre-2: 0 1px 2px rgba(43,14,52,.05), 0 6px 20px rgba(43,14,52,.07);
+  --palmi-ombre-3: 0 12px 40px rgba(43,14,52,.16);
+}
+
+.dark,
+[data-theme="sombre"] {
+  --palmi-fond: #1A0820;
+  --palmi-surface: #241030;
+  --palmi-surface-2: #2E1A3B;
+  --palmi-bordure: #3D2A4B;
+  --palmi-bordure-forte: #4F3C5E;
+  --palmi-controle-eteint: #7A6B8C;
+  --palmi-texte: #F1EFF8;
+  --palmi-texte-2: #C3BCD2;
+  --palmi-texte-3: #A59DB6;
+  --palmi-primaire: #8C97FF;
+  --palmi-primaire-fort: #A9B1FF;
+  --palmi-sur-primaire: #2B0E34;
+  --palmi-primaire-doux: #2A2560;
+  --palmi-focus: #8C97FF;
+  --palmi-lateral-fond: #13061A;
+  --palmi-lateral-texte: #ECEBFF;
+  --palmi-lateral-texte-2: #A59DB6;
+  --palmi-lateral-actif: #2C1D45;
+  --palmi-lateral-repere: #8C97FF;
+  --palmi-terminal-fond: #0E0413;
+  --palmi-statut-succes: #6BD39A;
+  --palmi-statut-succes-doux: #173A2C;
+  --palmi-statut-attention: #F2BC5A;
+  --palmi-statut-attention-doux: #3A2E14;
+  --palmi-statut-erreur: #FF8F7A;
+  --palmi-statut-erreur-doux: #43211C;
+  --palmi-statut-info: #A9B1FF;
+  --palmi-statut-info-doux: #262A5C;
+  --palmi-statut-neutre: #B3ACC2;
+  --palmi-statut-neutre-doux: #2E2238;
+  --palmi-ombre-1: none;
+  --palmi-ombre-2: 0 0 0 1px #3D2A4B;
+  --palmi-ombre-3: 0 12px 40px rgba(0,0,0,.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --palmi-duree-rapide: 0ms; --palmi-duree-base: 0ms; --palmi-duree-lent: 0ms; }
+}
