@@ -1,4 +1,4 @@
-/* PALMI v0.2 : variables CSS (proposition de marque, exploratoire, non appliquée au produit).
+/* PALMI v0.2.1 : variables CSS (proposition de marque, exploratoire, non appliquée au produit).
    Source : palmi.tokens.json. Thème sombre : classe .dark (comme la console) ou attribut
    data-theme="sombre". Polices : Geist et Geist Mono (SIL OFL 1.1). */
 
@@ -74,12 +74,31 @@
   --palmi-bouton-tactile: 44px;
   --palmi-champ: 36px;
 
+  /* terminal : 16 couleurs ANSI, communes aux deux thèmes (v0.2.1) */
+  --palmi-ansi-noir: #8E86A0;
+  --palmi-ansi-rouge: #FF8F7A;
+  --palmi-ansi-vert: #6BD39A;
+  --palmi-ansi-jaune: #F2BC5A;
+  --palmi-ansi-bleu: #8C97FF;
+  --palmi-ansi-magenta: #D49BF0;
+  --palmi-ansi-cyan: #6FCFDB;
+  --palmi-ansi-blanc: #C3BCD2;
+  --palmi-ansi-noir-vif: #A59DB6;
+  --palmi-ansi-rouge-vif: #FFAA99;
+  --palmi-ansi-vert-vif: #8FE3B4;
+  --palmi-ansi-jaune-vif: #F7D58C;
+  --palmi-ansi-bleu-vif: #A9B1FF;
+  --palmi-ansi-magenta-vif: #E3B8F6;
+  --palmi-ansi-cyan-vif: #9BE0E8;
+  --palmi-ansi-blanc-vif: #F1EFF8;
+
   /* thème clair (défaut) */
   --palmi-fond: #F8F7FD;
   --palmi-surface: #FFFFFF;
   --palmi-surface-2: #F0EFF8;
   --palmi-bordure: #E2E0F0;
   --palmi-bordure-forte: #CCC9DD;
+  --palmi-controle-eteint: #8C86A0;
   --palmi-texte: #2B0E34;
   --palmi-texte-2: #574E68;
   --palmi-texte-3: #685F78;
@@ -116,6 +135,7 @@
   --palmi-surface-2: #2E1A3B;
   --palmi-bordure: #3D2A4B;
   --palmi-bordure-forte: #4F3C5E;
+  --palmi-controle-eteint: #7A6B8C;
   --palmi-texte: #F1EFF8;
   --palmi-texte-2: #C3BCD2;
   --palmi-texte-3: #A59DB6;

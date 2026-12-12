@@ -29,6 +29,8 @@ onErrorCaptured(() => {
 
 useBreadcrumbs([`errorPage.${kind.value}.title`])
 useHead({ htmlAttrs: { lang: locale }, title: () => t(`errorPage.${kind.value}.title`) })
+// Rendue à la place de `app.vue` : même titre d'onglet « {titre} · PALMI » (utils/page-title.ts).
+useTitleTemplate()
 
 function home() {
   void clearError({ redirect: '/' })

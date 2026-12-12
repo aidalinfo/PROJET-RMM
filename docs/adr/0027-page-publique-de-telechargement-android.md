@@ -161,7 +161,8 @@ débogage ne pourrait jamais être mis à jour par un APK de production (ADR 002
      depuis la console, ADR 0020 : il s'ouvre lui aussi depuis un réseau mobile) ;
    - les fichiers que charge la page, relevés sur le build de production et non supposés : `/_nuxt/…`
      (dont `builds/latest.json` et `builds/meta/…`), `/fonts/…`, `/favicon.svg` et les icônes servies
-     par Nitro (`/api/_nuxt_icon/…`). La console est une SPA : pas de `_payload.json`, messages i18n
+     par Nitro (`/api/_nuxt_icon/…`) ; depuis la marque PALMI (#166, lot 2), le logo `/brand/…`, `/favicon.ico`
+     et `/apple-touch-icon.png`. La console est une SPA : pas de `_payload.json`, messages i18n
      dans le bundle. La garde de navigation n'appelle plus `/api/auth/get-session` sur `/d/…`.
 
    Restent filtrés : `/api/v1/download-page` et `/api/v1/download-page/regenerate` (réservés aux

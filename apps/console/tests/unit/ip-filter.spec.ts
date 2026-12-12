@@ -354,6 +354,9 @@ describe('middleware HTTP (h3)', () => {
       '/_nuxt/builds/meta/6fa1fe32-4ce9-4933-8c08-87131a009075.json',
       '/fonts/Geist-400.woff2',
       '/favicon.svg',
+      '/favicon.ico',
+      '/apple-touch-icon.png',
+      '/brand/PALMI_logo_couleur.svg',
       '/api/_nuxt_icon/material-symbols.json?icons=download',
     ]
     for (const path of open) expect((await get(port, {}, path)).status, path).toBe(200)
@@ -387,6 +390,10 @@ describe('middleware HTTP (h3)', () => {
       '/fonts/..%2flogin',
       '/_nuxtx/a.js',
       '/favicon.svg/x',
+      '/favicon.ico/x',
+      '/brandx/a.svg',
+      '/brand/../login',
+      '/brand/%2e%2e/login',
     ]
     for (const path of filtered) expect((await get(port, {}, path)).status, path).toBe(403)
     expect((await get(port, {}, `/%64/${slug}`)).status).toBe(200)

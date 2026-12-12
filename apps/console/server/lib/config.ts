@@ -1,5 +1,6 @@
 // Configuration du serveur de la console, lue dans l'environnement. Module sans dépendance à Nuxt :
 // il sert aussi aux scripts (migration, amorçage) et aux tests.
+import { PRODUCT_NAME } from '../../shared/brand'
 
 export class ConfigError extends Error {
   override name = 'ConfigError'
@@ -130,7 +131,7 @@ export function loadConfig(env: Env = process.env): ConsoleConfig {
     mcpResource: mcpResourceUrl(baseUrl),
     mcpRedirectOrigins: parseMcpRedirectOrigins(env.RMM_MCP_REDIRECT_ORIGINS),
     mcpEnabled: !!env.RMM_MCP_RESOURCE?.trim(),
-    mailFrom: env.SMTP_FROM?.trim() || `RMM <no-reply@${new URL(baseUrl).hostname}>`,
+    mailFrom: env.SMTP_FROM?.trim() || `${PRODUCT_NAME} <no-reply@${new URL(baseUrl).hostname}>`,
     smtp,
     billing: loadBillingConfig(env),
     production: env.NODE_ENV === 'production',

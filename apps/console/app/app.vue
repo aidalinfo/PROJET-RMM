@@ -5,6 +5,8 @@ const { locale } = useI18n()
 const uiLocale = computed(() => (locale.value === 'en' ? uiLocales.en : uiLocales.fr))
 
 useHead({ htmlAttrs: { lang: locale } })
+// Titre d'onglet « {titre} · PALMI » de toute la console (utils/page-title.ts).
+useTitleTemplate()
 </script>
 
 <template>

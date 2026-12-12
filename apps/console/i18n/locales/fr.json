@@ -1,7 +1,6 @@
 {
   "app": {
-    "name": "RMM",
-    "tagline": "Administration du parc",
+    "name": "PALMI",
     "version": "Version {version}"
   },
   "common": {
@@ -2758,7 +2757,7 @@
     "agents": {
       "server": {
         "title": "Serveur MCP",
-        "description": "Branchez Claude Code, claude.ai ou tout client MCP sur le RMM. La connexion passe par votre compte et un écran de consentement.",
+        "description": "Branchez Claude Code, claude.ai ou tout client MCP sur PALMI. La connexion passe par votre compte et un écran de consentement.",
         "url": "Adresse du serveur MCP"
       },
       "claudeCode": {

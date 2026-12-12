@@ -1,7 +1,6 @@
 {
   "app": {
-    "name": "RMM",
-    "tagline": "Fleet administration",
+    "name": "PALMI",
     "version": "Version {version}"
   },
   "common": {
@@ -2758,7 +2757,7 @@
     "agents": {
       "server": {
         "title": "MCP server",
-        "description": "Connect Claude Code, claude.ai or any MCP client to the RMM. The connection goes through your account and a consent screen.",
+        "description": "Connect Claude Code, claude.ai or any MCP client to PALMI. The connection goes through your account and a consent screen.",
         "url": "MCP server address"
       },
       "claudeCode": {

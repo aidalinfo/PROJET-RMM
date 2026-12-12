@@ -38,7 +38,7 @@ describe('configuration du Feedback Hub', () => {
       options: {
         endpoint: 'https://feedback.example.test',
         projectKey: 'pk_Factice000',
-        app: { name: 'Console RMM', release: '0.8.0', source: 'static' },
+        app: { name: 'PALMI', release: '0.8.0', source: 'static' },
         activation: 'query',
         locale: 'en',
       },
@@ -50,6 +50,6 @@ describe('configuration du Feedback Hub', () => {
 
   it('activation always et langue par défaut', () => {
     const setup = feedbackSetup({ ...complete, activation: 'always' }, {})
-    expect(setup.status === 'ready' && setup.options).toMatchObject({ activation: 'always', locale: 'fr', app: { name: 'Console RMM', source: 'static' } })
+    expect(setup.status === 'ready' && setup.options).toMatchObject({ activation: 'always', locale: 'fr', app: { name: 'PALMI', source: 'static' } })
   })
 })
