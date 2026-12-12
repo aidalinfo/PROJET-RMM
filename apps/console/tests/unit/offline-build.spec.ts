@@ -46,6 +46,15 @@ describe('polices sans service tiers', () => {
     expect(families).toEqual(EXPECTED)
   })
 
+  it('build/console/check-fonts.mjs attend les mêmes graisses que nuxt.config.ts', () => {
+    // Le script tourne dans l'image rmm-console (build/console/Dockerfile) : un décalage n'y serait vu
+    // qu'à la construction de l'image. On lit sa constante `EXPECTED` sans exécuter le script.
+    const script = readFileSync(`${root}../../build/console/check-fonts.mjs`, 'utf8')
+    const literal = script.match(/^const EXPECTED = (\{.*\})$/m)?.[1]
+    expect(literal, 'constante EXPECTED de check-fonts.mjs').toBeDefined()
+    expect(JSON.parse((literal ?? '').replaceAll("'", '"'))).toEqual(EXPECTED)
+  })
+
   it('chaque graisse a son fichier woff2 dans public/fonts', () => {
     for (const [name, weights] of Object.entries(EXPECTED)) {
       for (const weight of weights) {
