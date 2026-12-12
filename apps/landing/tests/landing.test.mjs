@@ -147,7 +147,7 @@ test('les polices sont déclarées en local et servies depuis vendor/fonts', () 
   assert.deepEqual(shipped.sort(), [...used].sort(), 'polices copiées et polices déclarées différentes')
   // familles des variables CSS de la page
   for (const v of ['--sans', '--mono']) {
-    const family = html.match(new RegExp(`${v}:\\s*"([^"]+)"`))?.[1]
+    const family = readFileSync(join(ROOT, 'palmi.css'), 'utf8').match(new RegExp(`${v}:\\s*"([^"]+)"`))?.[1]
     assert.ok(faces.some((f) => f.family === family), `${v} : ${family} sans @font-face`)
   }
   // pages juridiques : polices déclarées par la page d'accueil
@@ -273,7 +273,7 @@ test('le serveur pose la politique de contenu et les en-têtes de sécurité (is
 // seulement.
 test("chaque fichier relatif référencé par la page est copié dans l'image de production", () => {
   const dockerfile = readFileSync(join(ROOT, '../../build/landing/Dockerfile'), 'utf8')
-  for (const copied of ['index.html', '*.svg', 'ecrans', 'vendor', 'email', 'juridique']) {
+  for (const copied of ['index.html', 'palmi.css', '*.svg', 'ecrans', 'vendor', 'email', 'juridique']) {
     assert.ok(dockerfile.includes(`apps/landing/${copied}`), `le Dockerfile ne copie plus apps/landing/${copied}`)
   }
   for (const copied of ['en', 'partage']) {
@@ -289,7 +289,7 @@ test("chaque fichier relatif référencé par la page est copié dans l'image de
       // chemin depuis la racine publique, `en/` et `../` résolus ; un dossier est servi par son index.html
       let path = relative(ROOT, join(ROOT, dirname(name), ref.split(/[?#]/)[0])).split('\\').join('/')
       if (path === '' || path === 'en') path = `${path ? `${path}/` : ''}index.html`
-      assert.match(path, /^(?:index\.html|en\/index\.html|[^/]+\.svg|(?:ecrans|juridique|partage)\/[^/]+|vendor\/[^?#]+)$/, `${name} : ${ref} ne serait pas dans l'image`)
+      assert.match(path, /^(?:index\.html|en\/index\.html|palmi\.css|[^/]+\.svg|(?:ecrans|juridique|partage)\/[^/]+|vendor\/[^?#]+)$/, `${name} : ${ref} ne serait pas dans l'image`)
     }
   }
   // images de partage : adresses absolues, chemins de partage/
@@ -359,7 +359,7 @@ test('les pages juridiques nomment le produit PALMI, édité par Pulse myIT', ()
     const page = legalHtml(slug)
     assert.ok(!/Pulse RMM/.test(page), `${slug} : ancien nom « Pulse RMM »`)
     assert.match(page, /<title>[^<]* · PALMI<\/title>/, `${slug} : titre de l’onglet`)
-    assert.match(page, /<span>PALMI<\/span><\/a>/, `${slug} : nom dans l’en-tête`)
+    assert.ok(page.includes('<a class="brand" href="../" aria-label="PALMI, accueil"><svg viewBox="0 0 284.75 144.25" aria-hidden="true"><use href="../palmi-logos.svg#k-logo_inverse"/></svg></a>'), `${slug} : logo PALMI dans l’en-tête`)
     assert.ok(page.includes('<p>PALMI est un logiciel libre sous AGPL-3.0, édité par Pulse myIT.</p>'), `${slug} : pied de page`)
     assert.ok(page.includes('PULSE MYIT, SAS'), `${slug} : éditeur`)
   }
@@ -432,6 +432,67 @@ test('relecture design (#153) : repères insécables, sommaire des sections des 
     assert.ok(targets.length >= 5, `${slug} : sommaire des sections absent`)
     assert.deepEqual(targets, ids, `${slug} : sommaire et titres désaccordés`)
   }
+})
+
+// Issue #169 : pages juridiques au thème PALMI de la page d'accueil, jetons tirés d'une seule feuille.
+const palmiCss = readFileSync(join(ROOT, 'palmi.css'), 'utf8')
+/** Jetons `--nom: valeur` d'une feuille (bloc :root). */
+const tokens = (css) => Object.fromEntries([...css.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;}\n]+)/g)].map((m) => [m[1], m[2].trim()]))
+
+test('#169 : palmi.css est la seule source des jetons de la landing et des pages juridiques', () => {
+  const palmi = tokens(palmiCss)
+  for (const name of ['--aub', '--vis', '--fond', '--t1', '--t2', '--sans', '--mono']) assert.ok(palmi[name], `palmi.css : ${name} absent`)
+  for (const [name, page] of Object.entries(PAGES)) {
+    const href = name === 'index.html' ? 'palmi.css' : '../palmi.css'
+    assert.ok(page.includes(`<link rel="stylesheet" href="${href}">\n<style>`), `${name} : palmi.css non liée avant les styles de la page`)
+    for (const token of Object.keys(palmi)) assert.ok(!page.includes(`${token}:`), `${name} : ${token} redéfini dans la page`)
+  }
+  const legalCss = readFileSync(join(LEGAL_DIR, 'juridique.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  // aucune couleur écrite : ni hexadécimal, ni rgb()/hsl(), ni les anciens jetons (#156cdd, #0a0f17)
+  assert.ok(!/#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/i.test(legalCss), 'juridique.css écrit une couleur au lieu d’un jeton')
+  const own = tokens(legalCss)
+  for (const token of Object.keys(own)) assert.ok(!(token in palmi), `juridique.css redéfinit ${token}`)
+  for (const [, token] of legalCss.matchAll(/var\((--[a-z0-9-]+)\)/g)) {
+    assert.ok(token in palmi || token in own, `juridique.css : ${token} n’est défini ni dans palmi.css ni dans la feuille`)
+  }
+})
+
+test('#169 : les pages juridiques reprennent theme-color, favicon, feuilles et logos de la landing', () => {
+  const themeColor = html.match(/<meta name="theme-color" content="([^"]+)">/)[1]
+  const favicon = html.match(/<link rel="icon" href="([^"]+)" type="image\/svg\+xml">/)[1]
+  assert.equal(themeColor, tokens(palmiCss)['--aub'], 'theme-color de la landing différent de --aub')
+  for (const slug of LEGAL_PAGES) {
+    const page = legalHtml(slug)
+    assert.ok(page.includes(`<meta name="theme-color" content="${themeColor}">`), `${slug} : theme-color`)
+    assert.ok(page.includes(`<link rel="icon" href="../${favicon}" type="image/svg+xml">`), `${slug} : favicon`)
+    assert.ok(page.includes('<link rel="stylesheet" href="../palmi.css">\n<link rel="stylesheet" href="juridique.css">'), `${slug} : feuilles de style`)
+    assert.ok(!/#156cdd|#0a0f17|icone-petite/i.test(page), `${slug} : ancienne identité`)
+    assert.ok(page.includes('<use href="../palmi-logos.svg#k-logo-signature_inverse"/>'), `${slug} : logo du pied`)
+  }
+  // logos : symboles du sprite identiques à ceux de la page d'accueil
+  const sprite = readFileSync(join(ROOT, 'palmi-logos.svg'), 'utf8')
+  for (const id of ['k-logo_inverse', 'k-logo-signature_inverse']) {
+    const symbol = (text) => text.match(new RegExp(`<symbol id="${id}"[\\s\\S]*?</symbol>`))?.[0]
+    assert.ok(symbol(sprite), `palmi-logos.svg : ${id} absent`)
+    assert.equal(symbol(sprite), symbol(html), `palmi-logos.svg : ${id} différent de index.html`)
+  }
+})
+
+test('#169 : contrastes WCAG AA des couleurs des pages juridiques', () => {
+  const t = tokens(palmiCss)
+  const hex = (name) => {
+    const v = t[name].replace('#', '')
+    return (v.length === 3 ? [...v].map((c) => c + c).join('') : v).match(/../g).map((c) => parseInt(c, 16) / 255)
+  }
+  const lum = (name) => {
+    const [r, g, b] = hex(name).map((c) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+  // [texte, fond] : texte courant, liens, sommaire, repères, en-tête et pied
+  const pairs = [['--t1', '--fond'], ['--t2', '--fond'], ['--t2', '--surface'], ['--vis', '--fond'], ['--vis', '--surface'], ['--vis', '--lav'],
+    ['--t1', '--lav'], ['--warn', '--warn-s'], ['--lav', '--aub'], ['--brume', '--aub'], ['--vis-c', '--aub']]
+  for (const [fg, bg] of pairs) assert.ok(ratio(fg, bg) >= 4.5, `${fg} sur ${bg} : ${ratio(fg, bg).toFixed(2)} < 4,5`)
 })
 
 // Issue #167 : aperçus de partage (Open Graph, Twitter), version anglaise, adresse du site en un seul endroit.
