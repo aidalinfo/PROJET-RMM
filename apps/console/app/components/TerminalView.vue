@@ -388,10 +388,10 @@ defineExpose({ open, join, terminate })
           </span>
           <span class="text-small text-(--term-text-3)" data-test="terminal-status">{{ t(`terminal.status.${phase === 'setup' ? 'opening' : phase}`) }}</span>
           <div class="flex-1" />
-          <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-clear" @click="clear">{{ t('terminal.actions.clear') }}</button>
-          <button type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-copy" @click="copyOutput">{{ t('terminal.actions.copy') }}</button>
-          <button v-if="phase === 'live' && session" type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-invite" @click="inviteOpen = true">{{ t('terminal.actions.invite') }}</button>
-          <button v-if="phase === 'live'" type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-err) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-terminate" @click="confirmTerminate = true">{{ t('terminal.actions.terminate') }}</button>
+          <button type="button" class="h-11 min-[960px]:h-9 px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-clear" @click="clear">{{ t('terminal.actions.clear') }}</button>
+          <button type="button" class="h-11 min-[960px]:h-9 px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-copy" @click="copyOutput">{{ t('terminal.actions.copy') }}</button>
+          <button v-if="phase === 'live' && session" type="button" class="h-11 min-[960px]:h-9 px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-invite" @click="inviteOpen = true">{{ t('terminal.actions.invite') }}</button>
+          <button v-if="phase === 'live'" type="button" class="h-11 min-[960px]:h-9 px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-err) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-terminate" @click="confirmTerminate = true">{{ t('terminal.actions.terminate') }}</button>
         </div>
         <div ref="host" class="fb-block h-[460px] px-3 py-2.5" data-test="terminal-host" />
       </div>

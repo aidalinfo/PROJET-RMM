@@ -139,6 +139,7 @@ const cols = 'grid-cols-[28px_minmax(260px,2fr)_120px_minmax(120px,1fr)_90px_min
       <div class="flex items-center gap-3 flex-wrap">
         <div class="flex-1 min-w-[240px] flex flex-col gap-0.5">
           <h2 class="rmm-h2">{{ $t('updates.title') }}</h2>
+          <span v-if="updates.length" class="rmm-pill self-start bg-(--warn-soft) text-(--warn)" data-test="pending-updates-status"><RmmIcon name="warning" :size="14" />{{ $t('updates.pendingStatus', { n: updates.length }, updates.length) }}</span>
           <span class="text-ui text-(--text-2)" data-test="collected">{{ pending?.collected_at ? $t('updates.collectedAt', { date: formatDateTime(pending.collected_at, locale) }) : $t('updates.neverCollected') }}</span>
         </div>
         <template v-if="canInstall">

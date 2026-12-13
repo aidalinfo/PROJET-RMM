@@ -203,7 +203,7 @@ function downloadCodes() {
       </label>
       <label class="flex items-center gap-4 cursor-pointer">
         <span class="flex-1 rmm-label">{{ $t('settings.security.password.revokeOthers') }}</span>
-        <USwitch v-model="pwd.revokeOthers" />
+        <USwitch v-model="pwd.revokeOthers" :aria-label="$t('settings.security.password.revokeOthers')" />
       </label>
       <FormError :message="pwdError" />
     </RmmModal>

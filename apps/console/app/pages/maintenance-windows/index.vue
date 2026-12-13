@@ -68,7 +68,7 @@ const deleteError = ref<string | null>(null)
 function rowMenu(w: Window): MoreMenuItem[] {
   return [
     { label: t('maintenance.edit'), icon: 'i-material-symbols-edit-outline-rounded', test: 'edit-window', onSelect: () => openEditor(w) },
-    { label: t('common.delete'), icon: 'i-material-symbols-delete-outline-rounded', danger: true, test: 'delete-window', onSelect: () => askDelete(w) },
+    { label: t('maintenance.deleteAction'), icon: 'i-material-symbols-delete-outline-rounded', danger: true, test: 'delete-window', onSelect: () => askDelete(w) },
   ]
 }
 
@@ -144,7 +144,7 @@ const cols = 'grid-cols-[minmax(180px,1.2fr)_minmax(160px,1fr)_minmax(150px,1fr)
       width="480px"
       :title="$t('maintenance.deleteTitle', { name: deleting?.name ?? '' })"
       :description="$t('maintenance.deleteDescription')"
-      :primary-label="$t('common.delete')"
+      :primary-label="$t('maintenance.deleteAction')"
       :primary-disabled="deletePending"
       @primary="remove"
     >

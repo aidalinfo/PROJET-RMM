@@ -305,7 +305,7 @@ describe('Détail d’un paquet', () => {
     await w.get('[data-test="retire-package"]').trigger('click')
     await waitFor(() => !!document.body.querySelector('[data-test="history-kept"]'))
     expect(document.body.querySelector('[data-test="history-kept"]')?.textContent).toContain('L’historique est conservé')
-    buttonIn(dialogOf('[data-test="history-kept"]'), 'Retirer').click()
+    buttonIn(dialogOf('[data-test="history-kept"]'), 'Retirer le paquet').click()
     await waitFor(() => fake.callsTo('DELETE', '/packages/{id}').length === 1)
     await waitFor(() => !!dialogOf('[data-test="history-kept"]').querySelector('[role="alert"]'))
     expect(dialogOf('[data-test="history-kept"]').querySelector('[role="alert"]')?.textContent).toContain('Un déploiement actif utilise ce paquet')
