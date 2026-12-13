@@ -358,7 +358,7 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
       <div class="flex items-center gap-3 px-3.5 py-2.5 border-b border-(--border) flex-wrap">
         <button
           type="button"
-          class="size-[34px] max-sm:size-11 grid place-items-center border border-(--border) rounded-(--radius-sm) bg-(--surface) cursor-pointer hover:bg-(--surface-2)"
+          class="size-11 min-[960px]:size-[34px] grid place-items-center border border-(--border) rounded-(--radius-sm) bg-(--surface) cursor-pointer hover:bg-(--surface-2)"
           :class="atRoots ? 'opacity-40' : ''"
           :title="t('files.parent')"
           :aria-label="t('files.parent')"
@@ -404,7 +404,7 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
             v-for="action in actions"
             :key="action.key"
             type="button"
-            class="inline-flex items-center gap-1.5 h-[34px] px-3 border border-(--border) rounded-(--radius-sm) bg-(--surface) text-ui font-medium cursor-pointer hover:bg-(--surface-2)"
+            class="inline-flex items-center gap-1.5 h-11 min-[960px]:h-[34px] px-3 border border-(--border) rounded-(--radius-sm) bg-(--surface) text-ui font-medium cursor-pointer hover:bg-(--surface-2)"
             :class="[action.enabled ? '' : 'opacity-45 cursor-not-allowed', action.key === 'search' && searchOpen ? 'border-(--accent) bg-(--accent-soft) text-(--accent-strong)' : '']"
             :aria-pressed="action.key === 'search' ? searchOpen : undefined"
             :disabled="!action.enabled"
@@ -413,7 +413,7 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
           >
             <RmmIcon :name="action.icon" :size="18" />{{ t(`files.actions.${action.key}`) }}
           </button>
-          <RmmMoreMenu :items="desktopMoreItems" test="files-desktop-more" trigger-class="size-[34px] grid place-items-center border border-(--border) rounded-(--radius-sm) bg-(--surface) text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
+          <RmmMoreMenu :items="desktopMoreItems" test="files-desktop-more" trigger-class="size-11 min-[960px]:size-[34px] grid place-items-center border border-(--border) rounded-(--radius-sm) bg-(--surface) text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
         </div>
         <div class="sm:hidden flex items-center gap-1.5" data-test="files-phone-actions">
           <template v-if="selected.size === 0">
@@ -515,7 +515,7 @@ defineExpose({ load, upload, download, createFolder, remove, uploadFiles, overwr
         <button
           v-if="transfer.status === 'running'"
           type="button"
-          class="h-8 px-3 border border-(--border) rounded-(--radius-sm) bg-(--surface) text-ui cursor-pointer hover:bg-(--surface-2)"
+          class="h-11 min-[960px]:h-8 px-3 border border-(--border) rounded-(--radius-sm) bg-(--surface) text-ui cursor-pointer hover:bg-(--surface-2)"
           @click="cancel(transfer)"
         >
           {{ t('files.transfers.cancel') }}

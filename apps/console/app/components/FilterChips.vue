@@ -17,7 +17,7 @@ const { t } = useI18n()
     <li v-for="chip in chips" :key="chip.key">
       <button
         type="button"
-        class="inline-flex items-center gap-1 h-8 pl-3 pr-2 rounded-full border border-(--accent) bg-(--accent-soft) text-(--accent-strong) text-ui font-medium cursor-pointer max-w-[280px]"
+        class="inline-flex items-center gap-1 h-11 min-[960px]:h-8 pl-3 pr-2 rounded-full border border-(--accent) bg-(--accent-soft) text-(--accent-strong) text-ui font-medium cursor-pointer max-w-[280px]"
         :aria-label="t('common.removeFilter', { filter: chip.label })"
         :data-chip="chip.key"
         @click="emit('remove', chip.key)"

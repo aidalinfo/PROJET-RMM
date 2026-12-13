@@ -42,7 +42,7 @@ function isActive(id: string): boolean {
       <button
         v-if="can('manage_machines')"
         type="button"
-        class="size-6 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--side-text-2) cursor-pointer hover:bg-(--side-active) hover:text-(--side-text)"
+        class="rmm-touch size-6 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--side-text-2) cursor-pointer hover:bg-(--side-active) hover:text-(--side-text)"
         :title="$t('groups.new')"
         data-test="sidebar-new-group"
         @click="editor.create()"

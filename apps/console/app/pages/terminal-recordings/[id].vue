@@ -262,16 +262,16 @@ const machineName = computed(() => recording.value?.machine_name ?? recording.va
       <div v-show="tab === 'replay'" class="flex flex-col gap-2.5">
         <div class="rounded-(--radius) overflow-hidden bg-(--term-bg) border border-(--border)">
           <div class="flex items-center gap-2 flex-wrap pl-3 pr-2.5 py-2 border-b border-(--term-border) text-(--term-text-2) text-ui">
-            <button v-if="!playing" type="button" class="flex items-center gap-1 h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-inherit text-small cursor-pointer hover:bg-(--term-surface)" data-test="replay-play" @click="play">
+            <button v-if="!playing" type="button" class="flex items-center gap-1 h-11 min-[960px]:h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-inherit text-small cursor-pointer hover:bg-(--term-surface)" data-test="replay-play" @click="play">
               <RmmIcon name="play-arrow" :size="18" />{{ $t('terminalRecordings.replay.play') }}
             </button>
-            <button v-else type="button" class="h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-inherit text-small cursor-pointer hover:bg-(--term-surface)" data-test="replay-pause" @click="pause">
+            <button v-else type="button" class="h-11 min-[960px]:h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-inherit text-small cursor-pointer hover:bg-(--term-surface)" data-test="replay-pause" @click="pause">
               {{ $t('terminalRecordings.replay.pause') }}
             </button>
-            <button type="button" class="flex items-center gap-1 h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-inherit text-small cursor-pointer hover:bg-(--term-surface)" data-test="replay-restart" @click="restart">
+            <button type="button" class="flex items-center gap-1 h-11 min-[960px]:h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-inherit text-small cursor-pointer hover:bg-(--term-surface)" data-test="replay-restart" @click="restart">
               <RmmIcon name="restart-alt" :size="18" />{{ $t('terminalRecordings.replay.restart') }}
             </button>
-            <button type="button" class="flex items-center gap-1 h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-inherit text-small cursor-pointer hover:bg-(--term-surface)" data-test="replay-end" @click="toEnd">
+            <button type="button" class="flex items-center gap-1 h-11 min-[960px]:h-[30px] px-2.5 border-none rounded-(--radius-sm) bg-transparent text-inherit text-small cursor-pointer hover:bg-(--term-surface)" data-test="replay-end" @click="toEnd">
               {{ $t('terminalRecordings.replay.toEnd') }}<RmmIcon name="chevron-right" :size="18" />
             </button>
             <span class="flex items-center gap-1 text-small" role="radiogroup" :aria-label="$t('terminalRecordings.replay.speed')">
@@ -281,7 +281,7 @@ const machineName = computed(() => recording.value?.machine_name ?? recording.va
                 type="button"
                 role="radio"
                 :aria-checked="speed === s"
-                class="h-[26px] px-2 border-none rounded-(--radius-sm) text-small cursor-pointer font-mono"
+                class="h-11 min-[960px]:h-[26px] px-2 border-none rounded-(--radius-sm) text-small cursor-pointer font-mono"
                 :class="speed === s ? 'bg-(--term-surface-2) text-(--term-text)' : 'bg-transparent text-inherit hover:bg-(--term-surface)'"
                 :data-test="`replay-speed-${s}`"
                 @click="setSpeed(s)"

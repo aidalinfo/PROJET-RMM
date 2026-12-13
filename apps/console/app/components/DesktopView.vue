@@ -40,6 +40,7 @@ import { useI18n } from 'vue-i18n'
 
 import FormError from '~/components/FormError.vue'
 import RmmIcon from '~/components/RmmIcon.vue'
+import RmmMoreMenu from '~/components/RmmMoreMenu.vue'
 import {
   type AgentControl,
   type ConsentState,
@@ -90,6 +91,7 @@ import {
   DesktopRenderer,
   type DesktopViewer,
 } from '~/utils/desktop-session'
+import type { MoreMenuItem } from '~/utils/more-menu'
 import { errorCode, useRmmClient } from '~/utils/rmm-client'
 import { openErrorKey, type ViewerAccess, type WebSocketFactory } from '~/utils/terminal-session'
 
@@ -640,6 +642,22 @@ async function copyRemoteClipboard() {
   }
 }
 
+/**
+ * Actions secondaires de la barre, regroupées dans « ⋯ » au téléphone (#166 § 6) : la barre tient sur deux
+ * lignes en cibles de 44 px ; le clavier (ou les actions d'Android) et « Terminer » restent visibles. Une
+ * action indisponible garde son explication en libellé, comme l'infobulle du bureau.
+ */
+const secondaryActions = computed<MoreMenuItem[]>(() => [
+  ...(android.value
+    ? []
+    : [
+        { label: clipboardTitle.value, icon: 'i-material-symbols-content-paste-outline-rounded', disabled: inputSuspended.value || linux.value, test: 'desktop-more-clipboard', onSelect: () => void sendClipboard() },
+        { label: ctrlAltDelTitle.value, icon: 'i-material-symbols-keyboard-outline-rounded', disabled: inputSuspended.value || noSecureAttention.value, test: 'desktop-more-ctrl-alt-del', onSelect: secureAttention },
+      ]),
+  { label: t('desktop.actions.fullscreen'), icon: 'i-material-symbols-fullscreen-rounded', test: 'desktop-more-fullscreen', onSelect: () => void fullscreen() },
+  { label: t('desktop.actions.leave'), icon: 'i-material-symbols-logout-rounded', test: 'desktop-more-leave', onSelect: leave },
+])
+
 async function fullscreen() {
   try {
     await canvas.value?.requestFullscreen()
@@ -703,7 +721,7 @@ defineExpose({ open, terminate, leave })
           </span>
           <span class="flex-none text-small text-(--term-text-3) whitespace-nowrap" data-test="desktop-status">{{ statusText }}</span>
           <div class="flex-1" />
-          <div class="flex-none flex items-center gap-1.5">
+          <div class="flex-none max-sm:flex-auto max-sm:flex-wrap max-sm:justify-end flex items-center gap-1.5" data-test="desktop-actions">
             <select
               v-if="phase === 'live' && screens.length > 1"
               class="h-11 min-[960px]:h-9 rounded-(--radius-sm) bg-transparent text-small text-(--term-text-2) border border-(--term-border)"
@@ -742,12 +760,12 @@ defineExpose({ open, terminate, leave })
               </template>
               <!-- Actions secondaires en icônes (maquette) : le libellé reste le nom accessible et l'infobulle. -->
               <template v-else>
-                <button type="button" class="size-11 min-[960px]:size-9 grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="clipboardTitle" :aria-label="t('desktop.actions.sendClipboard')" :aria-disabled="linux || undefined" :disabled="inputSuspended" data-test="send-clipboard" @click="sendClipboard"><RmmIcon name="content-paste" :size="18" /></button>
-                <button type="button" class="h-11 min-[960px]:h-9 px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="ctrlAltDelTitle" :aria-disabled="noSecureAttention || undefined" :disabled="inputSuspended" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
+                <button type="button" class="max-sm:hidden size-11 min-[960px]:size-9 grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="clipboardTitle" :aria-label="t('desktop.actions.sendClipboard')" :aria-disabled="linux || undefined" :disabled="inputSuspended" data-test="send-clipboard" @click="sendClipboard"><RmmIcon name="content-paste" :size="18" /></button>
+                <button type="button" class="max-sm:hidden h-11 min-[960px]:h-9 px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="ctrlAltDelTitle" :aria-disabled="noSecureAttention || undefined" :disabled="inputSuspended" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
                 <button
                   ref="keyboardToggle"
                   type="button"
-                  class="h-11 min-[960px]:h-9 px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default"
+                  class="h-11 min-[960px]:h-9 px-2 max-sm:min-w-11 max-sm:justify-center inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default"
                   :class="keyboardOpen || held.length > 0 ? 'bg-(--term-surface-2)' : 'bg-transparent'"
                   :title="t('desktop.keyboard.open')"
                   aria-haspopup="dialog"
@@ -755,11 +773,16 @@ defineExpose({ open, terminate, leave })
                   :disabled="inputSuspended"
                   data-test="keyboard-toggle"
                   @click="keyboardOpen = !keyboardOpen"
-                ><RmmIcon name="keyboard-keys" :size="18" />{{ t('desktop.keyboard.button') }}<span v-if="held.length > 0" class="size-1.5 rounded-full bg-(--term-warn)" data-test="keyboard-held-dot" /></button>
+                ><RmmIcon name="keyboard-keys" :size="18" /><span class="max-sm:sr-only">{{ t('desktop.keyboard.button') }}</span><span v-if="held.length > 0" class="size-1.5 rounded-full bg-(--term-warn)" data-test="keyboard-held-dot" /></button>
               </template>
-              <button type="button" class="size-11 min-[960px]:size-9 grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface)" :title="t('desktop.actions.fullscreen')" :aria-label="t('desktop.actions.fullscreen')" data-test="fullscreen" @click="fullscreen"><RmmIcon name="fullscreen" :size="18" /></button>
-              <button type="button" class="size-11 min-[960px]:size-9 grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface)" :title="t('desktop.actions.leave')" :aria-label="t('desktop.actions.leave')" data-test="leave" @click="leave"><RmmIcon name="logout" :size="18" /></button>
-              <button type="button" class="h-11 min-[960px]:h-9 px-2.5 ml-1 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-(--term-err)/15 text-(--term-err) text-small font-medium cursor-pointer hover:bg-(--term-err)/25" data-test="terminate" @click="terminate"><RmmIcon name="close" :size="16" />{{ t('desktop.actions.terminate') }}</button>
+              <button type="button" class="max-sm:hidden size-11 min-[960px]:size-9 grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface)" :title="t('desktop.actions.fullscreen')" :aria-label="t('desktop.actions.fullscreen')" data-test="fullscreen" @click="fullscreen"><RmmIcon name="fullscreen" :size="18" /></button>
+              <button type="button" class="max-sm:hidden size-11 min-[960px]:size-9 grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface)" :title="t('desktop.actions.leave')" :aria-label="t('desktop.actions.leave')" data-test="leave" @click="leave"><RmmIcon name="logout" :size="18" /></button>
+              <RmmMoreMenu
+                :items="secondaryActions"
+                test="desktop-more"
+                trigger-class="sm:hidden! size-11 grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface)"
+              />
+              <button type="button" class="h-11 min-[960px]:h-9 px-2.5 sm:ml-1 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-(--term-err)/15 text-(--term-err) text-small font-medium cursor-pointer hover:bg-(--term-err)/25" data-test="terminate" @click="terminate"><RmmIcon name="close" :size="16" class="max-sm:hidden" />{{ t('desktop.actions.terminate') }}</button>
             </template>
           </div>
         </div>
@@ -858,7 +881,7 @@ defineExpose({ open, terminate, leave })
         <div v-if="controlUnavailable && !viewOnly && phase === 'live'" role="status" class="flex items-center gap-2.5 flex-wrap px-4 py-2 text-small bg-(--term-warn)/15 text-(--term-warn)" data-test="control-unavailable">
           <RmmIcon name="touch-app" :size="16" />
           <span class="flex-1 min-w-0">{{ t('desktop.android.accessibility.unavailable') }}</span>
-          <button type="button" class="h-7 px-2.5 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-(--term-warn)/25 text-(--term-warn) text-small font-medium cursor-pointer hover:bg-(--term-warn)/35" data-test="request-accessibility" @click="requestAccessibility">{{ t('desktop.android.accessibility.request') }}</button>
+          <button type="button" class="h-11 min-[960px]:h-7 px-2.5 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-(--term-warn)/25 text-(--term-warn) text-small font-medium cursor-pointer hover:bg-(--term-warn)/35" data-test="request-accessibility" @click="requestAccessibility">{{ t('desktop.android.accessibility.request') }}</button>
         </div>
         <div v-if="unsupported" role="alert" class="px-4 py-2 text-small bg-(--err-soft)" data-test="desktop-unsupported">{{ t('desktop.unsupported') }}</div>
         <canvas

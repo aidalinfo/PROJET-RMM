@@ -99,7 +99,7 @@ async function save() {
           :key="d"
           type="button"
           :aria-pressed="days.includes(d)"
-          class="h-9 min-w-12 px-2.5 rounded-(--radius-sm) border text-ui font-medium cursor-pointer"
+          class="h-11 min-[960px]:h-9 min-w-12 px-2.5 rounded-(--radius-sm) border text-ui font-medium cursor-pointer"
           :class="days.includes(d) ? 'border-(--accent) bg-(--accent) text-(--accent-ink)' : 'border-(--border) bg-(--surface) text-(--text-2) hover:bg-(--surface-2)'"
           :title="$t(`maintenance.days.${d}`)"
           :data-day="d"

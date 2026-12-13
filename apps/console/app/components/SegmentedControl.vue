@@ -12,7 +12,7 @@ defineProps<{ options: { value: string; label: string; icon?: string }[] }>()
       type="button"
       role="radio"
       :aria-checked="model === o.value"
-      class="flex items-center gap-1.5 h-8 px-3.5 rounded-(--radius-sm) font-medium cursor-pointer"
+      class="flex items-center gap-1.5 h-11 min-[960px]:h-8 px-3.5 rounded-(--radius-sm) font-medium cursor-pointer"
       :class="model === o.value ? 'bg-(--surface) text-(--text) shadow-(--shadow-sm)' : 'bg-transparent text-(--text-2)'"
       @click="model = o.value"
     >

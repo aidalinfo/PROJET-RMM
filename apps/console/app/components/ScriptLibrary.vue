@@ -206,8 +206,9 @@ async function confirmDelete() {
   }
 }
 // Colonne d'actions à largeur fixe (« Lancer » et « ⋯ ») : en `auto`, elle prenait sa largeur ligne par
-// ligne et décalait les en-têtes (recette du 9/12, écart H).
-const cols = 'grid-cols-[minmax(260px,2fr)_120px_140px_136px]'
+// ligne et décalait les en-têtes (recette du 9/12, écart H). Sous 960 px, « ⋯ » passe à 44 px (#166 § 6) :
+// la colonne s'élargit d'autant pour qu'il ne se tasse pas.
+const cols = 'grid-cols-[minmax(260px,2fr)_120px_140px_136px] max-[959.98px]:grid-cols-[minmax(260px,2fr)_120px_140px_148px]'
 defineExpose({ openNew, canManage })
 </script>
 
@@ -244,8 +245,8 @@ defineExpose({ openNew, canManage })
             <button v-if="canRun" type="button" class="rmm-btn h-8!" data-test="run-script" @click="emit('run', s)">
               <RmmIcon name="play-arrow" :size="18" />{{ t('scripts.run') }}
             </button>
-            <RmmMoreMenu v-if="canManage" :items="rowMenu(s)" :label="t('scripts.moreNamed', { name: s.name })" trigger-class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
-            <button v-else type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="t('scripts.view')" :aria-label="t('scripts.view')" data-test="view-script" @click="openEdit(s)">
+            <RmmMoreMenu v-if="canManage" :items="rowMenu(s)" :label="t('scripts.moreNamed', { name: s.name })" trigger-class="flex-none size-11 min-[960px]:size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
+            <button v-else type="button" class="size-11 min-[960px]:size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="t('scripts.view')" :aria-label="t('scripts.view')" data-test="view-script" @click="openEdit(s)">
               <RmmIcon name="visibility" :size="18" />
             </button>
           </div>
@@ -300,7 +301,7 @@ defineExpose({ openNew, canManage })
             <label class="flex items-center gap-1.5 text-ui whitespace-nowrap">
               <input v-model="p.secret" type="checkbox" :disabled="!canManage" data-test="parameter-secret" @change="p.secret && (p.default = '')">{{ t('scripts.parameters.secret') }}
             </label>
-            <button v-if="canManage" type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="t('scripts.parameters.remove')" :aria-label="t('scripts.parameters.remove')" data-test="remove-parameter" @click="form.parameters.splice(i, 1)">
+            <button v-if="canManage" type="button" class="size-11 min-[960px]:size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="t('scripts.parameters.remove')" :aria-label="t('scripts.parameters.remove')" data-test="remove-parameter" @click="form.parameters.splice(i, 1)">
               <RmmIcon name="close" :size="16" />
             </button>
           </div>

@@ -287,6 +287,29 @@ describe('TerminalView', () => {
     expect(link).not.toContain(JWT)
   })
 
+  it('téléphone : barre sur deux lignes, effacer, copier et inviter dans « ⋯ », « Terminer » visible (#166 § 6)', async () => {
+    const w = mountView(fakeApi([openRoute()]))
+    await settle()
+    await openSession(w)
+    FakeSocket.last().open()
+    await settle(2)
+    const toolbar = w.get('[data-test="terminal-toolbar"]')
+    // Au bureau, les actions en texte ; au téléphone, masquées au profit du menu « ⋯ ».
+    for (const action of ['terminal-clear', 'terminal-copy', 'terminal-invite']) {
+      expect(toolbar.get(`[data-test="${action}"]`).classes()).toEqual(expect.arrayContaining(['max-sm:hidden', 'h-11', 'min-[960px]:h-9']))
+    }
+    const trigger = toolbar.get('[data-test="terminal-more"]')
+    expect(trigger.classes()).toEqual(expect.arrayContaining(['sm:hidden!', 'size-11']))
+    const terminate = toolbar.get('[data-test="terminal-terminate"]')
+    expect(terminate.classes()).not.toContain('max-sm:hidden')
+    expect(terminate.classes()).toContain('h-11')
+    const items = toolbar.findAll('[data-menu-item]').map((b) => b.attributes('data-menu-item'))
+    expect(items).toEqual(['Effacer', 'Copier', 'Inviter un technicien'])
+    // L'entrée du menu fait la même chose que le bouton du bureau.
+    await toolbar.get('[data-test="terminal-more-invite"]').trigger('click')
+    expect((w.get('[data-test="invite-link"]').element as HTMLInputElement).value).toContain(`session=${SESSION}`)
+  })
+
   it('technicien invité : demande son propre jeton de spectateur et rejoint la session', async () => {
     const api = fakeApi([route('POST', `/terminal-sessions/${SESSION}/viewers`, () => json(viewerAccess('jeton-invite'), 201))])
     const w = mountView(api, { joinSessionId: SESSION })

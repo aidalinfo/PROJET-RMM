@@ -1,0 +1,271 @@
+connecté : admin@rmm.test, organisation Cabinet Morel
+connexion-1280-clair : ok
+appareils-1280-clair : ok
+appareil-1280-clair : ok
+  sans fixture : GET /machines/00000000-0000-4000-8000-000000000203/inventory
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+correctifs-1280-clair : ok
+terminal-1280-clair : ok
+bureau-1280-clair : ok
+maintenance-menu-1280-clair : ok
+taches-planifiees-menu-1280-clair : ok
+paquet-retrait-1280-clair : ok
+organisation-1280-clair : ok
+  [http 404] http://127.0.0.1:3001/api/auth/billing/overview?organizationId=JcZhbIxZSFDF0bGw5ldhMwzhOa5GxwEj
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+executions-1280-clair : ok
+scripts-1280-clair : ok
+deploiements-1280-clair : ok
+deploiement-1280-clair : ok
+paquets-1280-clair : ok
+taches-planifiees-1280-clair : ok
+maintenance-1280-clair : ok
+mises-a-jour-agent-1280-clair : ok
+audit-1280-clair : ok
+utilisateurs-1280-clair : ok
+enrolement-1280-clair : ok
+logiciels-1280-clair : ok
+enregistrements-1280-clair : ok
+actions-ia-1280-clair : ok
+terminal-ouverture-1280-clair : ok
+connexion-1280-sombre : ok
+appareils-1280-sombre : ok
+appareil-1280-sombre : ok
+  sans fixture : GET /machines/00000000-0000-4000-8000-000000000203/inventory
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+correctifs-1280-sombre : ok
+terminal-1280-sombre : ok
+bureau-1280-sombre : ok
+maintenance-menu-1280-sombre : ok
+taches-planifiees-menu-1280-sombre : ok
+paquet-retrait-1280-sombre : ok
+organisation-1280-sombre : ok
+  [http 404] http://127.0.0.1:3001/api/auth/billing/overview?organizationId=JcZhbIxZSFDF0bGw5ldhMwzhOa5GxwEj
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+executions-1280-sombre : ok
+scripts-1280-sombre : ok
+deploiements-1280-sombre : ok
+deploiement-1280-sombre : ok
+paquets-1280-sombre : ok
+taches-planifiees-1280-sombre : ok
+maintenance-1280-sombre : ok
+mises-a-jour-agent-1280-sombre : ok
+audit-1280-sombre : ok
+utilisateurs-1280-sombre : ok
+enrolement-1280-sombre : ok
+logiciels-1280-sombre : ok
+enregistrements-1280-sombre : ok
+actions-ia-1280-sombre : ok
+terminal-ouverture-1280-sombre : ok
+connexion-390-clair : ok
+appareils-390-clair : ok
+  cible sous 44 px : button « add-device » 185×38
+  cible sous 44 px : button « status-all » 92×32
+  cible sous 44 px : button « status-online » 107×32
+  cible sous 44 px : button « status-offline » 121×32
+  cible sous 44 px : button « filters-toggle » 102×38
+  cible sous 44 px : button « Liste » 34×32
+  cible sous 44 px : button « view-grid » 34×32
+  cible sous 44 px : button « select-page » 18×18
+appareil-390-clair : ok
+  cible sous 44 px : a « remote-control » 160×38
+  sans fixture : GET /machines/00000000-0000-4000-8000-000000000203/inventory
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+correctifs-390-clair : ok
+  cible sous 44 px : a « remote-control » 160×38
+  cible sous 44 px : a « plan-updates » 142×38
+  cible sous 44 px : button « refresh » 127×38
+  cible sous 44 px : button « install » 134×38
+  cible sous 44 px : button « Tout sélectionner » 18×18
+terminal-390-clair : ok
+  cible sous 44 px : span « remote-control » 160×38
+bureau-390-clair : ok
+  cible sous 44 px : a « remote-control » 160×38
+  commande rognée : button « keyboard-toggle » 79×44
+  commande rognée : button « fullscreen » 44×44
+  commande rognée : button « leave » 44×44
+  commande rognée : button « terminate » 151×44
+maintenance-menu-390-clair : ok
+taches-planifiees-menu-390-clair : ok
+paquet-retrait-390-clair : ok
+  cible sous 44 px : button « Annuler » 86×38
+  cible sous 44 px : button « Retirer la version » 146×38
+organisation-390-clair : ok
+  cible sous 44 px : button « Supprimer l’organisation » 198×36
+  cible sous 44 px : button « Annuler » 86×38
+  cible sous 44 px : button « Enregistrer les modifications » 224×38
+  [http 404] http://127.0.0.1:3001/api/auth/billing/overview?organizationId=JcZhbIxZSFDF0bGw5ldhMwzhOa5GxwEj
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+executions-390-clair : ok
+  cible sous 44 px : a « Nouvelle exécution » 184×38
+  cible sous 44 px : button « Page précédente » 40×32
+  cible sous 44 px : button « Page suivante » 40×32
+scripts-390-clair : ok
+  cible sous 44 px : button « new-script » 160×38
+deploiements-390-clair : ok
+  cible sous 44 px : a « new-deployment » 202×38
+deploiement-390-clair : ok
+  cible sous 44 px : button « cancel » 213×38
+  cible sous 44 px : button « retry » 159×38
+paquets-390-clair : ok
+  cible sous 44 px : a « new-package » 167×38
+taches-planifiees-390-clair : ok
+  cible sous 44 px : a « new-task » 217×38
+maintenance-390-clair : ok
+  cible sous 44 px : button « new-window » 167×38
+mises-a-jour-agent-390-clair : ok
+  cible sous 44 px : a « new-campaign » 189×38
+audit-390-clair : ok
+  cible sous 44 px : select « filter-outcome » 157×40
+  cible sous 44 px : button « filters-toggle » 102×38
+utilisateurs-390-clair : ok
+  cible sous 44 px : button « Inviter des utilisateurs » 208×38
+enrolement-390-clair : ok, défilement horizontal de 130 px
+  cible sous 44 px : button « add-android » 255×38
+  cible sous 44 px : button « add-device » 185×38
+  commande rognée : button « add-device » 185×38
+  commande rognée : button « more-actions » 44×44
+logiciels-390-clair : ok
+  cible sous 44 px : button « software-submit » 135×38
+enregistrements-390-clair : ok
+  cible sous 44 px : button « filters-toggle » 102×38
+actions-ia-390-clair : ok
+terminal-ouverture-390-clair : ok
+  cible sous 44 px : span « remote-control » 160×38
+  cible sous 44 px : button « Bash » 85×32
+  cible sous 44 px : button « sh » 67×32
+  cible sous 44 px : button « open-terminal » 174×38
+terminal-menu-390-clair : ÉCHEC page.click: Timeout 30000ms exceeded.
+bureau-menu-390-clair : ÉCHEC page.click: Timeout 30000ms exceeded.
+connexion-390-sombre : ok
+appareils-390-sombre : ok
+appareil-390-sombre : ok
+  sans fixture : GET /machines/00000000-0000-4000-8000-000000000203/inventory
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+correctifs-390-sombre : ok
+terminal-390-sombre : ok
+bureau-390-sombre : ok
+maintenance-menu-390-sombre : ok
+taches-planifiees-menu-390-sombre : ok
+paquet-retrait-390-sombre : ok
+organisation-390-sombre : ok
+  [http 404] http://127.0.0.1:3001/api/auth/billing/overview?organizationId=JcZhbIxZSFDF0bGw5ldhMwzhOa5GxwEj
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+executions-390-sombre : ok
+scripts-390-sombre : ok
+deploiements-390-sombre : ok
+deploiement-390-sombre : ok
+paquets-390-sombre : ok
+taches-planifiees-390-sombre : ok
+maintenance-390-sombre : ok
+mises-a-jour-agent-390-sombre : ok
+audit-390-sombre : ok
+utilisateurs-390-sombre : ok
+enrolement-390-sombre : ok, défilement horizontal de 130 px
+logiciels-390-sombre : ok
+enregistrements-390-sombre : ok
+actions-ia-390-sombre : ok
+terminal-ouverture-390-sombre : ok
+terminal-menu-390-sombre : ÉCHEC page.click: Timeout 30000ms exceeded.
+bureau-menu-390-sombre : ÉCHEC page.click: Timeout 30000ms exceeded.
+connexion-800-clair : ok
+appareils-800-clair : ok
+  cible sous 44 px : button « add-device » 185×38
+  cible sous 44 px : button « status-all » 92×32
+  cible sous 44 px : button « status-online » 107×32
+  cible sous 44 px : button « status-offline » 121×32
+  cible sous 44 px : button « filters-toggle » 102×38
+  cible sous 44 px : button « Liste » 34×32
+  cible sous 44 px : button « view-grid » 34×32
+  cible sous 44 px : button « select-page » 18×18
+  cible sous 44 px : button « Sélectionner PC-ACCUEIL-01 » 18×18
+  cible sous 44 px : button « Sélectionner PC-COMPTA-01 » 18×18
+  cible sous 44 px : button « Sélectionner PC-COMPTA-02 » 18×18
+  cible sous 44 px : button « Sélectionner PC-COMPTA-03 » 18×18
+  cible sous 44 px : button « Sélectionner PC-COMPTA-04 » 18×18
+  cible sous 44 px : button « Sélectionner PC-DIRECTION » 18×18
+  cible sous 44 px : button « Sélectionner PORTABLE-03 » 18×18
+  cible sous 44 px : button « Sélectionner PORTABLE-07 » 18×18
+  cible sous 44 px : button « Sélectionner MAC-STUDIO » 18×18
+  cible sous 44 px : button « Sélectionner srv-fichiers » 18×18
+  cible sous 44 px : button « Sélectionner TABLETTE-ACCUEIL » 18×18
+appareil-800-clair : ok
+  cible sous 44 px : a « remote-control » 160×38
+  sans fixture : GET /machines/00000000-0000-4000-8000-000000000203/inventory
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+correctifs-800-clair : ok
+  cible sous 44 px : a « remote-control » 160×38
+  cible sous 44 px : a « plan-updates » 142×38
+  cible sous 44 px : button « refresh » 127×38
+  cible sous 44 px : button « install » 134×38
+  cible sous 44 px : button « Tout sélectionner » 18×18
+  cible sous 44 px : button « Sélectionner 2026-12 Mise à jour cumulative pour Windows 11 Version 24H2 pour systèmes x64 (KB5048667) » 18×18
+  cible sous 44 px : button « Sélectionner Mise à jour de la plateforme antimalware Microsoft Defender (KB4052623) » 18×18
+  cible sous 44 px : button « Sélectionner 2026-12 Mise à jour cumulative de .NET Framework 3.5 et 4.8.1 (KB5048755) » 18×18
+terminal-800-clair : ok
+  cible sous 44 px : span « remote-control » 160×38
+bureau-800-clair : ok
+  cible sous 44 px : a « remote-control » 160×38
+maintenance-menu-800-clair : ok
+  cible sous 44 px : button « Modifier » 283×32
+  cible sous 44 px : button « Supprimer la fenêtre de mainte » 283×32
+taches-planifiees-menu-800-clair : ok
+  cible sous 44 px : a « Modifier » 225×32
+  cible sous 44 px : button « Supprimer la tâche planifiée » 225×32
+paquet-retrait-800-clair : ok
+  cible sous 44 px : button « Annuler » 86×38
+  cible sous 44 px : button « Retirer la version » 146×38
+organisation-800-clair : ok
+  cible sous 44 px : button « Supprimer l’organisation » 198×36
+  cible sous 44 px : button « Annuler » 86×38
+  cible sous 44 px : button « Enregistrer les modifications » 224×38
+  [http 404] http://127.0.0.1:3001/api/auth/billing/overview?organizationId=JcZhbIxZSFDF0bGw5ldhMwzhOa5GxwEj
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+executions-800-clair : ok
+  cible sous 44 px : a « Nouvelle exécution » 184×38
+  cible sous 44 px : button « Page précédente » 40×32
+  cible sous 44 px : button « Page suivante » 40×32
+scripts-800-clair : ok
+  cible sous 44 px : button « new-script » 160×38
+  cible sous 44 px : button « run-script » 106×32
+  cible sous 44 px : button « more-actions » 26×32
+  cible sous 44 px : button « run-script » 106×32
+  cible sous 44 px : button « more-actions » 26×32
+deploiements-800-clair : ok
+  cible sous 44 px : a « new-deployment » 202×38
+deploiement-800-clair : ok
+  cible sous 44 px : button « cancel » 213×38
+  cible sous 44 px : button « retry » 159×38
+paquets-800-clair : ok
+  cible sous 44 px : a « new-package » 167×38
+taches-planifiees-800-clair : ok
+  cible sous 44 px : a « new-task » 217×38
+  cible sous 44 px : button « more-actions » 32×32
+maintenance-800-clair : ok
+  cible sous 44 px : button « new-window » 167×38
+  cible sous 44 px : button « more-actions » 32×32
+  cible sous 44 px : button « more-actions » 32×32
+mises-a-jour-agent-800-clair : ok
+  cible sous 44 px : a « new-campaign » 189×38
+audit-800-clair : ok
+  cible sous 44 px : select « filter-outcome » 157×40
+  cible sous 44 px : button « filters-toggle » 102×38
+utilisateurs-800-clair : ok
+  cible sous 44 px : button « Inviter des utilisateurs » 208×38
+  cible sous 44 px : button « member-open » 32×32
+  cible sous 44 px : button « member-open » 32×32
+  cible sous 44 px : button « member-open » 32×32
+enrolement-800-clair : ok
+  cible sous 44 px : button « add-android » 255×38
+  cible sous 44 px : button « add-device » 185×38
+  cible sous 44 px : button « revoke » 32×32
+logiciels-800-clair : ok
+  cible sous 44 px : button « software-submit » 135×38
+enregistrements-800-clair : ok
+  cible sous 44 px : button « filters-toggle » 102×38
+actions-ia-800-clair : ok
+terminal-ouverture-800-clair : ok
+  cible sous 44 px : span « remote-control » 160×38
+  cible sous 44 px : button « Bash » 85×32
+  cible sous 44 px : button « sh » 67×32
+  cible sous 44 px : button « open-terminal » 174×38

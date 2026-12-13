@@ -20,7 +20,9 @@ import '@xterm/xterm/css/xterm.css'
 import FormError from '~/components/FormError.vue'
 import RmmIcon from '~/components/RmmIcon.vue'
 import RmmModal from '~/components/RmmModal.vue'
+import RmmMoreMenu from '~/components/RmmMoreMenu.vue'
 import { CONTEXTS, type ExecContext, type Shell } from '~/utils/execution-state'
+import type { MoreMenuItem } from '~/utils/more-menu'
 import { errorCode, useRmmClient } from '~/utils/rmm-client'
 import { documentTerminalTheme } from '~/utils/terminal-theme'
 import {
@@ -277,6 +279,15 @@ async function copyOutput() {
   }
 }
 
+/** Actions secondaires de la barre, regroupées dans « ⋯ » au téléphone (#166 § 6) : « Terminer » reste visible. */
+const secondaryActions = computed<MoreMenuItem[]>(() => [
+  { label: t('terminal.actions.clear'), icon: 'i-material-symbols-mop-outline-rounded', test: 'terminal-more-clear', onSelect: clear },
+  { label: t('terminal.actions.copy'), icon: 'i-material-symbols-content-copy-outline-rounded', test: 'terminal-more-copy', onSelect: () => void copyOutput() },
+  ...(phase.value === 'live' && session.value
+    ? [{ label: t('terminal.actions.invite'), icon: 'i-material-symbols-group-add-outline-rounded', test: 'terminal-more-invite', onSelect: () => { inviteOpen.value = true } }]
+    : []),
+])
+
 async function copyInvite() {
   try {
     await navigator.clipboard.writeText(link.value)
@@ -325,7 +336,7 @@ defineExpose({ open, join, terminate })
             type="button"
             role="radio"
             :aria-checked="shell === s"
-            class="flex items-center gap-1.5 h-8 px-3.5 rounded-(--radius-sm) font-medium cursor-pointer"
+            class="flex items-center gap-1.5 h-11 min-[960px]:h-8 px-3.5 rounded-(--radius-sm) font-medium cursor-pointer"
             :class="shell === s ? 'bg-(--surface) text-(--text) shadow-(--shadow-sm)' : 'bg-transparent text-(--text-2)'"
             :data-shell="s"
             @click="shell = s"
@@ -375,7 +386,9 @@ defineExpose({ open, join, terminate })
         <span>{{ t('terminal.recorded') }}</span>
       </div>
       <div class="rounded-(--radius) overflow-hidden bg-(--term-bg) border border-(--border)">
-        <div class="flex items-center gap-2.5 flex-wrap pl-4 pr-2.5 py-2 border-b border-(--term-border) text-(--term-text-2) text-ui">
+        <!-- Au téléphone, deux lignes : titre et contexte, puis état, « ⋯ » (effacer, copier, inviter) et
+             « Terminer », en cibles de 44 px (#166 § 6). -->
+        <div class="flex items-center gap-2.5 flex-wrap pl-4 pr-2.5 py-2 border-b border-(--term-border) text-(--term-text-2) text-ui" data-test="terminal-toolbar">
           <RmmIcon name="terminal" :size="18" />
           <span data-test="terminal-title">{{ title }}</span>
           <span
@@ -388,9 +401,14 @@ defineExpose({ open, join, terminate })
           </span>
           <span class="text-small text-(--term-text-3)" data-test="terminal-status">{{ t(`terminal.status.${phase === 'setup' ? 'opening' : phase}`) }}</span>
           <div class="flex-1" />
-          <button type="button" class="h-11 min-[960px]:h-9 px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-clear" @click="clear">{{ t('terminal.actions.clear') }}</button>
-          <button type="button" class="h-11 min-[960px]:h-9 px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-copy" @click="copyOutput">{{ t('terminal.actions.copy') }}</button>
-          <button v-if="phase === 'live' && session" type="button" class="h-11 min-[960px]:h-9 px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-invite" @click="inviteOpen = true">{{ t('terminal.actions.invite') }}</button>
+          <button type="button" class="max-sm:hidden h-11 min-[960px]:h-9 px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-clear" @click="clear">{{ t('terminal.actions.clear') }}</button>
+          <button type="button" class="max-sm:hidden h-11 min-[960px]:h-9 px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-copy" @click="copyOutput">{{ t('terminal.actions.copy') }}</button>
+          <button v-if="phase === 'live' && session" type="button" class="max-sm:hidden h-11 min-[960px]:h-9 px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-invite" @click="inviteOpen = true">{{ t('terminal.actions.invite') }}</button>
+          <RmmMoreMenu
+            :items="secondaryActions"
+            test="terminal-more"
+            trigger-class="sm:hidden! size-11 grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface)"
+          />
           <button v-if="phase === 'live'" type="button" class="h-11 min-[960px]:h-9 px-2.5 border-none rounded-(--radius-sm) bg-transparent text-(--term-err) text-small cursor-pointer hover:bg-(--term-surface)" data-test="terminal-terminate" @click="confirmTerminate = true">{{ t('terminal.actions.terminate') }}</button>
         </div>
         <div ref="host" class="fb-block h-[460px] px-3 py-2.5" data-test="terminal-host" />

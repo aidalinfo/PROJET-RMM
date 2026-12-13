@@ -320,7 +320,7 @@ const warnings = computed(() => {
               <span v-if="isExpired(e)" class="rmm-pill bg-(--surface-2) text-(--text-2)">{{ $t('ipAllowlist.expired') }}</span>
               <span v-else-if="e.expires_at" class="text-ui text-(--text-2)">{{ $t('ipAllowlist.expiresOn', { date: formatDateTime(e.expires_at, locale) }) }}</span>
               <span v-else class="text-ui text-(--text-3)">{{ $t('ipAllowlist.noExpiry') }}</span>
-              <RmmMoreMenu :items="rowMenu(e)" :label="t('common.moreNamed', { name: e.cidr })" test="ip-more" trigger-class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
+              <RmmMoreMenu :items="rowMenu(e)" :label="t('common.moreNamed', { name: e.cidr })" test="ip-more" trigger-class="size-11 min-[960px]:size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
             </div>
             <div v-if="entries.length === 0" class="py-8 text-center text-(--text-2)" data-test="empty">{{ $t('ipAllowlist.empty') }}</div>
           </div>

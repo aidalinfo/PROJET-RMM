@@ -6,7 +6,7 @@ aucun agent, aucune pile locale.
 
 | Fichier | Rôle |
 |---|---|
-| `capture.mjs` | Playwright : écrans à 1 280 et 390 px, clair et sombre, en JPEG ; `rapport.txt` (appels sans donnée fictive, erreurs de la page, défilement horizontal) |
+| `capture.mjs` | Playwright : écrans à 1 280 et 390 px, clair et sombre, en JPEG ; `rapport.txt` (appels sans donnée fictive, erreurs de la page, défilement horizontal, commandes sous 44 px ou rognées à 390 et 800 px) |
 | `run.sh` | de bout en bout dans un job à service `postgres` : base amorcée une fois, puis « après » (arbre du job) et « avant » (base de la tâche, worktree à part avec ses dépendances) |
 
 Les données fictives sont celles de la landing (`tools/landing-captures/fixtures.mjs`, Cabinet Morel),

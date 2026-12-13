@@ -71,7 +71,7 @@ const dot = (m: Machine) => (m.status === 'online' ? 'bg-(--ok)' : 'bg-(--text-3
         <span class="size-1.5 rounded-full" :class="dot(m)" />
         <span class="font-medium">{{ m.hostname }}</span>
         <span v-if="m.status !== 'online'" class="text-(--warn) text-small">{{ t('executions.machines.offline') }}</span>
-        <button type="button" class="size-5 grid place-items-center rounded-full bg-transparent text-(--text-2) cursor-pointer hover:bg-(--border)" :title="t('executions.machines.remove')" @click="remove(m)">
+        <button type="button" class="rmm-touch size-5 grid place-items-center rounded-full bg-transparent text-(--text-2) cursor-pointer hover:bg-(--border)" :title="t('executions.machines.remove')" @click="remove(m)">
           <RmmIcon name="close" :size="14" />
         </button>
       </span>

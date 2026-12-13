@@ -72,7 +72,8 @@ function choose(item: MoreMenuItem) {
       </ul>
     </template>
   </UDrawer>
-  <UDropdownMenu v-else :items="dropdownItems" :content="{ align: 'end' }">
+  <!-- Menu flottant de 640 à 959 px (tablette) : entrées de 44 px au doigt, comme les autres cibles. -->
+  <UDropdownMenu v-else :items="dropdownItems" :content="{ align: 'end' }" :ui="{ item: 'max-[959.98px]:min-h-11' }">
     <button type="button" :class="triggerClass" :title="name" :aria-label="name" :data-test="test" data-menu="dropdown">
       <RmmIcon name="more-horiz" :size="18" />
     </button>

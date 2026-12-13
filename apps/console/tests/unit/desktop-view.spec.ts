@@ -217,6 +217,55 @@ describe('DesktopView', () => {
     expect(w.find('[data-test="desktop-toolbar"] [data-test="leave"]').exists()).toBe(false)
   })
 
+  it('téléphone : actions secondaires dans « ⋯ », clavier en icône, « Terminer » visible, rien de rogné (#166 § 6)', async () => {
+    const api = fakeApi([openRoute('none', true)])
+    const w = mountView(api)
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    const socket = FakeSocket.last()
+    socket.open()
+    socket.receive(encodeVideoFrame(header(), Uint8Array.from(SPS_IDR)))
+    await settle()
+
+    const toolbar = w.get('[data-test="desktop-toolbar"]')
+    // Le groupe d'actions passe à la ligne au téléphone au lieu d'être coupé par la carte.
+    expect(w.get('[data-test="desktop-actions"]').classes()).toEqual(expect.arrayContaining(['max-sm:flex-wrap', 'max-sm:flex-auto']))
+    for (const action of ['send-clipboard', 'ctrl-alt-del', 'fullscreen', 'leave']) {
+      expect(toolbar.get(`[data-test="${action}"]`).classes()).toContain('max-sm:hidden')
+    }
+    for (const action of ['keyboard-toggle', 'terminate', 'quality-select']) {
+      expect(toolbar.get(`[data-test="${action}"]`).classes()).not.toContain('max-sm:hidden')
+    }
+    expect(toolbar.get('[data-test="desktop-more"]').classes()).toEqual(expect.arrayContaining(['sm:hidden!', 'size-11']))
+    // « Terminer la session » garde son libellé ; son icône s'efface au téléphone pour tenir sur la ligne.
+    expect(toolbar.get('[data-test="terminate"]').text()).toBe('Terminer la session')
+    expect(toolbar.get('[data-test="terminate"]').classes()).toContain('sm:ml-1')
+    // Clavier : icône seule au téléphone, libellé gardé pour les lecteurs d'écran, 44 px de large.
+    const keyboard = toolbar.get('[data-test="keyboard-toggle"]')
+    expect(keyboard.classes()).toEqual(expect.arrayContaining(['h-11', 'max-sm:min-w-11']))
+    expect(keyboard.get('.max-sm\\:sr-only').text()).toBe('Clavier')
+    expect(toolbar.findAll('[data-menu-item]').map((b) => b.attributes('data-menu-item'))).toEqual(['Envoyer le presse-papiers', 'Ctrl+Alt+Suppr', 'Plein écran', 'Quitter'])
+
+    // Les entrées agissent comme les boutons du bureau.
+    await toolbar.get('[data-test="desktop-more-ctrl-alt-del"]').trigger('click')
+    expect(sentControls(socket).at(-1)).toEqual({ type: 'secure_attention' })
+    await toolbar.get('[data-test="desktop-more-leave"]').trigger('click')
+    await settle()
+    expect(w.find('[data-test="desktop-toolbar"] [data-test="leave"]').exists()).toBe(false)
+  })
+
+  it('téléphone, Linux : l’entrée du presse-papiers est désactivée et dit pourquoi', async () => {
+    const api = fakeApi([openRoute('none', true)])
+    const w = mountView(api, 'fr', { ...machine, os_family: 'linux' })
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await settle()
+    FakeSocket.last().open()
+    await settle()
+    const entry = w.get('[data-test="desktop-more-clipboard"]')
+    expect(entry.attributes('disabled')).toBeDefined()
+    expect(entry.text()).toBe(w.get('[data-test="send-clipboard"]').attributes('title'))
+  })
+
   it('consentement redemandé en cours de session : bandeau, entrées retenues, puis « accepté » bref', async () => {
     const api = fakeApi([openRoute('prompt')])
     const w = mountView(api)

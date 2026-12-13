@@ -25,7 +25,7 @@ ROOT=$(pwd)
 OUT="$ROOT/dist/captures"
 mkdir -p "$OUT"
 
-# Le lot 3 ne touche pas au schéma : une seule base pour les deux versions.
+# Les lots de la refonte ne touchent pas au schéma : une seule base pour les deux versions.
 pnpm --filter @rmm/console db:migrate
 pnpm --filter @rmm/console db:seed
 

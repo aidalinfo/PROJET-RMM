@@ -101,7 +101,7 @@ const moreItems = computed<MoreMenuItem[]>(() => [
       <!-- Au bureau, « Ajouter un téléphone Android » à côté du bouton principal ; sous 640 px, il passe dans
            « ⋯ » (un principal et au plus un secondaire visibles, arbitrage du 9/12). -->
       <div v-if="can('manage_enrollment')" class="flex gap-2.5">
-        <button type="button" class="rmm-btn max-[639.98px]:hidden" data-test="add-android" @click="addAndroidOpen = true"><RmmIcon name="mobile-2" :size="18" />{{ $t('enrollment.android.add') }}</button>
+        <button type="button" class="rmm-btn max-sm:hidden!" data-test="add-android" @click="addAndroidOpen = true"><RmmIcon name="mobile-2" :size="18" />{{ $t('enrollment.android.add') }}</button>
         <button type="button" class="rmm-btn rmm-btn--primary" data-test="add-device" @click="addOpen = true"><RmmIcon name="add" :size="18" />{{ $t('enrollment.addDevice') }}</button>
         <RmmMoreMenu :items="moreItems" trigger-class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) border border-(--border) bg-(--surface) cursor-pointer hover:bg-(--surface-2) min-[640px]:hidden!" />
       </div>
@@ -131,7 +131,7 @@ const moreItems = computed<MoreMenuItem[]>(() => [
           <button
             v-if="tok.state === 'active' && can('manage_enrollment')"
             type="button"
-            class="rmm-list__actions size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)"
+            class="rmm-list__actions size-11 min-[960px]:size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--err-soft) hover:text-(--err)"
             :title="$t('enrollment.revoke')"
             data-test="revoke"
             @click="revoking = tok"

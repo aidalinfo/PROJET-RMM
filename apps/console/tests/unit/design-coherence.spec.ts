@@ -83,7 +83,8 @@ describe('bouton principal en haut à droite (point 12)', () => {
 
   it('Jetons : « Ajouter un téléphone Android » à côté du principal au bureau, dans « ⋯ » sous 640 px', () => {
     const source = read('app/pages/devices/enrollment.vue')
-    expect(source).toMatch(/class="rmm-btn max-\[639\.98px\]:hidden" data-test="add-android"/)
+    // `!` : `.rmm-btn` est hors couche et gagnait sur `hidden` (bouton resté visible à 390 px, lot 4).
+    expect(source).toMatch(/class="rmm-btn max-sm:hidden!" data-test="add-android"/)
     expect(source).toMatch(/<RmmMoreMenu :items="moreItems" trigger-class="[^"]*min-\[640px\]:hidden!"/)
     expect(source).toMatch(/moreItems = computed<MoreMenuItem\[\]>\(\(\) => \[\s*\{ label: t\('enrollment\.android\.add'\)/)
   })

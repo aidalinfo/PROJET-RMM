@@ -197,7 +197,7 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
           type="button"
           role="radio"
           :aria-checked="source === s"
-          class="flex items-center gap-1.5 h-8 px-3.5 rounded-(--radius-sm) font-medium cursor-pointer"
+          class="flex items-center gap-1.5 h-11 min-[960px]:h-8 px-3.5 rounded-(--radius-sm) font-medium cursor-pointer"
           :class="source === s ? 'bg-(--surface) text-(--text) shadow-(--shadow-sm)' : 'bg-transparent text-(--text-2)'"
           :data-source="s"
           @click="source = s"
@@ -218,7 +218,7 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
             type="button"
             role="radio"
             :aria-checked="shell === s"
-            class="flex items-center gap-1.5 h-8 px-3.5 rounded-(--radius-sm) font-medium cursor-pointer max-sm:justify-center"
+            class="flex items-center gap-1.5 h-11 min-[960px]:h-8 px-3.5 rounded-(--radius-sm) font-medium cursor-pointer max-sm:justify-center"
             :class="shell === s ? 'bg-(--surface) text-(--text) shadow-(--shadow-sm)' : 'bg-transparent text-(--text-2)'"
             :data-shell="s"
             @click="shell = s"
@@ -251,7 +251,7 @@ const contextIcon: Record<Context, string> = { system: 'shield', logged_on_user:
             <label class="flex items-center gap-1.5 text-ui whitespace-nowrap">
               <input v-model="row.secret" type="checkbox" data-test="inline-parameter-secret">{{ t('scripts.parameters.secret') }}
             </label>
-            <button type="button" class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="t('scripts.parameters.remove')" :aria-label="t('scripts.parameters.remove')" data-test="remove-inline-parameter" @click="inlineRows.splice(i, 1)">
+            <button type="button" class="size-11 min-[960px]:size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="t('scripts.parameters.remove')" :aria-label="t('scripts.parameters.remove')" data-test="remove-inline-parameter" @click="inlineRows.splice(i, 1)">
               <RmmIcon name="close" :size="16" />
             </button>
           </div>

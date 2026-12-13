@@ -82,3 +82,52 @@ en sombre. Aucun écran n'a de défilement horizontal à 390 px (`scrollWidth �
 Hors captures : l'interrupteur « Déconnecter les autres sessions » (Paramètres › Sécurité, modale du mot de
 passe) a maintenant un nom accessible (testé dans `palmi-screen-controls.spec.ts`). Le terminal garde le
 titre « {shell} · {nom} » (#131), déjà corrigé au lot 1.
+
+## Captures avant/après du lot 4 (`captures-avant-lot4/`, `captures-apres-lot4/`)
+
+Lot 4, version téléphone (#125) : prises le 13/12/2026 sur les runners Sève par `tools/console-captures/`,
+dans les mêmes conditions que le lot 3. Le « avant » est `main` après les lots 3 et 5 (`3442ed1f`).
+
+L'outil couvre maintenant toutes les listes. Données fictives ajoutées : exécutions, scripts, déploiements,
+paquets, audit, jetons d'enrôlement, recherche de logiciel, enregistrements de terminal et versions d'agent. Il
+capture aussi la carte d'ouverture du terminal et les menus « ⋯ » ouverts du terminal et du bureau (390 px).
+
+Il relève, dans `rapport.txt`, à 390 px et à 800 px (tablette, mesure sans capture) :
+
+- le défilement horizontal de la page (`scrollWidth − innerWidth`) ;
+- chaque commande (bouton, lien-bouton, liste déroulante, case, interrupteur) de moins de 44 px au doigt, zone
+  d'appui d'un `::before` comprise ;
+- chaque commande rognée par la fenêtre ou par un parent qui masque son débordement, sans pouvoir défiler.
+
+Un écran qui reçoit un 429 de Better Auth (100 requêtes par 10 s) est repris une fois, capture comprise.
+
+| Relevé (390 et 800 px) | Avant | Après |
+|---|---|---|
+| Défilement horizontal de la page | Enrôlement : 130 px | aucun |
+| Commandes rognées | barre du bureau à 390 px : clavier, plein écran, quitter, « ⋯ », « Terminer la session » ; « Ajouter un appareil » (Enrôlement) | aucune |
+| Commandes de moins de 44 px | 115 relevés : voir le détail sous le tableau | aucune |
+
+Détail des 115 relevés « avant » :
+
+- boutons à 38 px partout ;
+- cases de 18 px ;
+- filtres d'état et vue liste/grille d'Appareils à 32 px ;
+- pagination à 32 px ;
+- « ⋯ » et actions de ligne à 32 px ;
+- entrées du menu flottant à 32 px ;
+- liste déroulante à 40 px.
+
+Les menus « ⋯ » du terminal et du bureau n'ont pas de capture « avant » (`ÉCHEC` dans le rapport) : ils n'existent pas sur `main`.
+
+| Capture | Route | Ce qui change |
+|---|---|---|
+| terminal, terminal-menu | `/devices/<id>/terminal` | Au téléphone, la barre passe de trois à deux lignes : d'abord le titre et le contexte, puis l'état, « ⋯ » (effacer, copier, inviter) et « Terminer la session ». |
+| terminal-ouverture | idem, avant l'ouverture | Choix du shell à 44 px sous 960 px. |
+| bureau, bureau-menu | `/devices/<id>/desktop` | Au téléphone, quatre actions passent dans « ⋯ » : presse-papiers, Ctrl+Alt+Suppr, plein écran et quitter. Restent visibles, sur deux lignes : la qualité, le clavier (icône seule) et « Terminer la session ». Plus rien n'est coupé. |
+| enrolement | `/devices/enrollment` | « Ajouter un téléphone Android » passe bien dans « ⋯ » au téléphone : la classe `rmm-btn`, hors couche, l'emportait sur `hidden`. Plus de défilement horizontal. |
+| appareils | `/devices` | Filtres d'état, vue liste/grille, filtre d'aide et actions de sélection à 44 px sous 960 px. |
+| autres écrans | listes, réglages, détail | Sous 960 px, boutons (`rmm-btn`) et listes déroulantes d'au moins 44 px. Les cases à cocher et les petites croix (`rmm-touch`) gardent leur dessin, avec une zone d'appui de 44 px. « ⋯ », actions de ligne, puces de filtre, lecteur d'enregistrement et liens du tiroir de navigation passent à 44 px. |
+
+Les listes étaient déjà en fiches sous 640 px (`list.css`, recettes du 8 et du 9/12) : le lot ne change pas
+leur mise en page. Entre 640 et 959 px, elles restent en grille dans une carte qui défile horizontalement ; ce
+rendu est mesuré, pas capturé. La connexion n'est pas reprise : elle ne change pas.
