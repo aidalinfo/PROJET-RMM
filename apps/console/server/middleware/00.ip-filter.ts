@@ -36,7 +36,8 @@ function lazyOrgAllowlist(): OrgIpAllowlist {
 // Signe des courriels (#138) : le PNG statique `/email/rmm-hub.png`, chargé par le proxy d'images du
 // webmail du destinataire (adresses de Google, Microsoft…). Chemin exact, fichier public sans donnée ;
 // même exemption dans le Caddyfile. Exemption demandée par la consigne de la tâche (#138), à confirmer
-// par le commanditaire.
+// par le commanditaire. Le logo PALMI des courriels (lot 5, #166) est sous `/brand`, déjà exempté : l'ancien
+// signe reste servi pour les courriels déjà envoyés.
 const MCP = mcpIpExemptions()
 const EXEMPT_PATHS = new Set(['/api/auth/stripe/webhook', BRAND_MARK_PATH, ...MCP.paths, ...DOWNLOAD_PAGE_IP_EXEMPT_PATHS])
 

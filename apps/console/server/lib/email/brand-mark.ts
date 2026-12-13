@@ -1,18 +1,19 @@
-// Signe de la marque dans les courriels : l'icône « hub » de la console (AppLogo.vue), en blanc, posée
-// sur le carré accent #156cdd dessiné par EmailShell.vue. Ni SVG ni `data:` (Gmail et Outlook les
-// ignorent), ni pièce jointe (#138) : un PNG servi par la console elle-même
-// (apps/console/public/email/rmm-hub.png), à l'URL de base de l'installation (`BETTER_AUTH_URL`), jamais
-// à une adresse en dur (consigne de Killian, #138 : une console auto-hébergée ne charge rien depuis
-// notre domaine). Le proxy d'images d'un webmail (Gmail, Outlook) le récupère depuis ses propres
-// adresses : ce chemin exact est donc hors listes d'IP (00.ip-filter.ts, Caddyfile `@denied`).
-// PNG 60×60 (affiché en 20×20) rendu depuis le tracé `hub-outline` de Material Symbols (Apache-2.0,
-// voir NOTICE). Images bloquées ou console injoignable : le carré bleu, le texte alternatif et le nom
-// restent.
+// Logo des courriels : un PNG servi par la console elle-même, à l'URL de base de l'installation
+// (`BETTER_AUTH_URL`), jamais à une adresse en dur (#138 : une console auto-hébergée ne charge rien depuis
+// notre domaine). Ni SVG ni `data:` (Gmail et Outlook les ignorent), ni pièce jointe.
+//
+// Depuis le lot 5 de la marque PALMI (#166), le logo PALMI (`public/brand/palmi-logo-email.png`, 144 px de
+// large affiché en 72, fond opaque du courriel, produit par `emails/build-logo.sh`) est servi sous le
+// préfixe `/brand`, déjà hors listes d'IP depuis le lot 2 (download-page-exemptions.ts, Caddyfile) : le
+// proxy d'images d'un webmail le récupère depuis ses propres adresses. Aucune nouvelle exemption.
 
-/** Chemin du signe sur la console ; exempté tel quel, sans préfixe, des listes d'IP. */
+/** Ancien signe « hub » : toujours servi et exempté, pour les courriels déjà envoyés. */
 export const BRAND_MARK_PATH = '/email/rmm-hub.png'
 
-/** Adresse du signe pour une console servie à `baseUrl` (origine de `BETTER_AUTH_URL`). */
+/** Logo PALMI des courriels, sous le préfixe `/brand` exempté des listes d'IP. */
+export const EMAIL_LOGO_PATH = '/brand/palmi-logo-email.png'
+
+/** Adresse du logo pour une console servie à `baseUrl` (origine de `BETTER_AUTH_URL`). */
 export function brandMarkUrl(baseUrl: string): string {
-  return `${new URL(baseUrl).origin}${BRAND_MARK_PATH}`
+  return `${new URL(baseUrl).origin}${EMAIL_LOGO_PATH}`
 }
