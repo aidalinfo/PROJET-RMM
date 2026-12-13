@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fenêtres de maintenance pour déploiements et tâches · PALMI</title>
+<meta name="description" content="Définir les plages horaires (jours, heure, durée, fuseau) dans lesquelles les déploiements, les correctifs et les tâches planifiées ont le droit de démarrer.">
+<meta name="theme-color" content="#2b0e34">
+<!-- Page générée par site/generer.mjs (issue #178) : se modifie dans site/, jamais ici. -->
+<link rel="canonical" href="{{SITE_URL}}/fonctionnalites/fenetres-de-maintenance/">
+<link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/fenetres-de-maintenance/">
+<link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/maintenance-windows/">
+<link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/fenetres-de-maintenance/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PALMI">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:url" content="{{SITE_URL}}/fonctionnalites/fenetres-de-maintenance/">
+<meta property="og:title" content="Fenêtres de maintenance pour déploiements et tâches · PALMI">
+<meta property="og:description" content="Définir les plages horaires (jours, heure, durée, fuseau) dans lesquelles les déploiements, les correctifs et les tâches planifiées ont le droit de démarrer.">
+<meta property="og:image" content="{{SITE_URL}}/partage/palmi-fr.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fenêtres de maintenance pour déploiements et tâches · PALMI">
+<meta name="twitter:description" content="Définir les plages horaires (jours, heure, durée, fuseau) dans lesquelles les déploiements, les correctifs et les tâches planifiées ont le droit de démarrer.">
+<meta name="twitter:image" content="{{SITE_URL}}/partage/palmi-fr.png">
+<meta name="twitter:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
+<link rel="icon" href="/palmi-tuile.svg" type="image/svg+xml">
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/palmi.css">
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js" defer></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","email":"hello@pulsemyit.fr","address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.","applicationCategory":"BusinessApplication","applicationSubCategory":"Administration et prise en main à distance du parc","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"featureList":["Inventaire du parc","Agent et enrôlement","Bureau à distance","Terminal à distance","Transfert de fichiers","Scripts","Tâches planifiées","Déploiement de logiciels","Correctifs Windows","Fenêtres de maintenance","Journaux Windows","Journal d’audit","Agents IA"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":"WebPage","@id":"{{SITE_URL}}/fonctionnalites/fenetres-de-maintenance/","url":"{{SITE_URL}}/fonctionnalites/fenetres-de-maintenance/","name":"Fenêtres de maintenance pour déploiements et tâches · PALMI","description":"Définir les plages horaires (jours, heure, durée, fuseau) dans lesquelles les déploiements, les correctifs et les tâches planifiées ont le droit de démarrer.","inLanguage":"fr","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Accueil","item":"{{SITE_URL}}/"},{"@type":"ListItem","position":2,"name":"Fonctionnalités","item":"{{SITE_URL}}/fonctionnalites/"},{"@type":"ListItem","position":3,"name":"Fenêtres de maintenance","item":"{{SITE_URL}}/fonctionnalites/fenetres-de-maintenance/"}]}}]}</script>
+</head>
+<body class="inner">
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="nav on-dark solid" id="nav">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="PALMI, accueil"><svg viewBox="0 0 284.75 144.25" aria-hidden="true"><use href="/palmi-logos.svg#k-logo_inverse"/></svg></a>
+    <ul>
+      <li class="deroule"><button type="button" class="ouvre courant" aria-expanded="false" aria-controls="sous-menu">Fonctionnalités<span class="chev" aria-hidden="true"></span></button>
+        <div class="panneau" id="sous-menu" hidden><ul><li><a href="/fonctionnalites/inventaire/"><span class="n">Inventaire du parc</span><span class="d">Matériel, système et logiciels de chaque appareil, recherche par version.</span></a></li><li><a href="/fonctionnalites/agent/"><span class="n">Agent et enrôlement</span><span class="d">Systèmes pris en charge, enrôlement par jeton, mises à jour par campagne.</span></a></li><li><a href="/fonctionnalites/bureau-a-distance/"><span class="n">Bureau à distance</span><span class="d">Prendre la main sur l’écran depuis le navigateur, consentement par groupe.</span></a></li><li><a href="/fonctionnalites/terminal-a-distance/"><span class="n">Terminal à distance</span><span class="d">PowerShell, cmd, sh ou Bash dans la console, session enregistrée.</span></a></li><li><a href="/fonctionnalites/transfert-de-fichiers/"><span class="n">Transfert de fichiers</span><span class="d">Parcourir, envoyer et récupérer des fichiers, empreinte vérifiée.</span></a></li><li><a href="/fonctionnalites/scripts/"><span class="n">Scripts</span><span class="d">Bibliothèque de scripts, sortie et code de retour par appareil.</span></a></li><li><a href="/fonctionnalites/taches-planifiees/"><span class="n">Tâches planifiées</span><span class="d">Scripts relancés selon une récurrence cron, rattrapage des appareils hors ligne.</span></a></li><li><a href="/fonctionnalites/deploiement-logiciels/"><span class="n">Déploiement de logiciels</span><span class="d">MSI, EXE, winget, .deb et .rpm, suivis appareil par appareil.</span></a></li><li><a href="/fonctionnalites/correctifs-windows/"><span class="n">Correctifs Windows</span><span class="d">Correctifs en attente par poste, installés tout de suite ou planifiés.</span></a></li><li><a href="/fonctionnalites/fenetres-de-maintenance/" aria-current="page"><span class="n">Fenêtres de maintenance</span><span class="d">Plages horaires dans lesquelles déploiements et tâches démarrent.</span></a></li><li><a href="/fonctionnalites/journaux-windows/"><span class="n">Journaux Windows</span><span class="d">L’Observateur d’événements des postes, lu depuis la console.</span></a></li><li><a href="/fonctionnalites/journal-d-audit/"><span class="n">Journal d’audit</span><span class="d">Chaque action, réussite ou échec, avec auteur, cible et date.</span></a></li><li><a href="/fonctionnalites/agents-ia/"><span class="n">Agents IA</span><span class="d">Un assistant IA lit le parc et propose ; un humain valide.</span></a></li></ul><a class="tout" href="/fonctionnalites/" class="courant">Toutes les fonctionnalités<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></a></div></li>
+      <li><a href="/msp/">MSP</a></li>
+      <li><a href="/securite/">Sécurité</a></li>
+      <li><a href="/open-source/">Open source</a></li>
+      <li><a href="/hebergement/">Hébergement</a></li>
+      <li><a href="/faq/">FAQ</a></li>
+    </ul>
+    <a class="lang" href="/en/features/maintenance-windows/" hreflang="en" lang="en" aria-label="EN, English version">EN</a>
+    <div class="act"><a class="btn btn-p btn-sm" href="/hebergement/">Installer PALMI</a></div>
+    <button class="burger" id="burger" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="drawer" data-open="Ouvrir le menu" data-close="Fermer le menu"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-menu"/></svg></button>
+  </div>
+</header>
+<nav class="drawer" id="drawer" aria-label="Menu">
+  <button type="button" class="ouvre" aria-expanded="false" aria-controls="tiroir-fonctions">Fonctionnalités<span class="chev" aria-hidden="true"></span></button>
+  <div class="sous" id="tiroir-fonctions" hidden><a href="/fonctionnalites/">Toutes les fonctionnalités</a><a href="/fonctionnalites/inventaire/">Inventaire du parc</a><a href="/fonctionnalites/agent/">Agent et enrôlement</a><a href="/fonctionnalites/bureau-a-distance/">Bureau à distance</a><a href="/fonctionnalites/terminal-a-distance/">Terminal à distance</a><a href="/fonctionnalites/transfert-de-fichiers/">Transfert de fichiers</a><a href="/fonctionnalites/scripts/">Scripts</a><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a><a href="/fonctionnalites/fenetres-de-maintenance/">Fenêtres de maintenance</a><a href="/fonctionnalites/journaux-windows/">Journaux Windows</a><a href="/fonctionnalites/journal-d-audit/">Journal d’audit</a><a href="/fonctionnalites/agents-ia/">Agents IA</a></div>
+  <a href="/msp/">MSP</a>
+  <a href="/securite/">Sécurité</a>
+  <a href="/open-source/">Open source</a>
+  <a href="/hebergement/">Hébergement</a>
+  <a href="/faq/">FAQ</a>
+  <a href="/en/features/maintenance-windows/" hreflang="en" lang="en">English</a>
+  <a class="btn btn-p" href="/hebergement/">Installer PALMI</a>
+</nav>
+
+<main id="contenu">
+<section class="phead on-dark">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a><span class="sep" aria-hidden="true">›</span></li><li><a href="/fonctionnalites/">Fonctionnalités</a><span class="sep" aria-hidden="true">›</span></li><li><span aria-current="page">Fenêtres de maintenance</span></li></ol><a class="retour" href="/fonctionnalites/"><span aria-hidden="true">‹</span><span class="sr">Retour à </span>Fonctionnalités</a></nav>
+    <span class="kick">Planifier</span>
+    <h1>Fenêtres de maintenance : agir quand le client l’a prévu.</h1>
+    <p class="sub">Plages horaires dans lesquelles déploiements et tâches démarrent.</p>
+  </div>
+</section>
+<div class="wrap"><div class="bref"><span class="kick">En bref</span><p class="lede">Une fenêtre de maintenance PALMI est une plage horaire récurrente dans laquelle les déploiements et les tâches planifiées qui lui sont rattachés ont le droit de démarrer. Elle se définit par jours de la semaine, heure d’ouverture, durée et fuseau horaire.</p></div></div>
+
+<section class="s">
+  <div class="wrap">
+<div class="head"><div><h2>Comment une fenêtre est-elle définie ?</h2></div></div>
+<table class="tbl"><caption class="sr">Réglages d’une fenêtre de maintenance</caption>
+<thead><tr><th scope="col">Réglage</th><th scope="col">Détail</th></tr></thead>
+<tbody>
+<tr><th scope="row">Jours</th><td>Un ou plusieurs jours de la semaine</td></tr>
+<tr><th scope="row">Heure d’ouverture</th><td>L’heure à laquelle la fenêtre s’ouvre</td></tr>
+<tr><th scope="row">Durée</th><td>De 1 à 1 440 minutes</td></tr>
+<tr><th scope="row">Fuseau horaire</th><td>Obligatoire : la fenêtre suit l’heure locale du client</td></tr>
+</tbody></table>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><h2>À quoi s’applique-t-elle ?</h2></div></div>
+<div class="cards">
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-rocket-launch"/></svg><b><a href="/fonctionnalites/deploiement-logiciels/">Déploiements de logiciels</a></b><p>Un déploiement rattaché ne démarre que dans la fenêtre.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-system-update-alt"/></svg><b><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a></b><p>L’installation programmée des correctifs suit le même principe.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-sync"/></svg><b><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a></b><p>Les passages d’une tâche respectent la fenêtre choisie.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><span class="kick">Aller plus loin</span><h2>Autres fonctions</h2></div></div>
+<div class="cards">
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-system-update-alt"/></svg><b><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a></b><p>Correctifs en attente par poste, installés tout de suite ou planifiés.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-rocket-launch"/></svg><b><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a></b><p>MSI, EXE, winget, .deb et .rpm, suivis appareil par appareil.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-sync"/></svg><b><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a></b><p>Scripts relancés selon une récurrence cron, rattrapage des appareils hors ligne.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+</div>
+<p class="voir">À lire aussi : <a href="/msp/">Prestataires et MSP</a></p>
+  </div>
+</section>
+<section class="final">
+  <div class="wrap">
+    <div class="cadre bleu"><h2>Lisez le code avant de l’installer.</h2></div>
+    <p class="sub">Documentation, guide de contribution et code de conduite sont publics. Les vulnérabilités se signalent en privé.</p>
+    <div class="ctas"><a class="btn btn-p" href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Voir le code source</a><a class="btn btn-s" href="/hebergement/">Installer PALMI</a></div>
+  </div>
+</section>
+</main>
+
+<footer id="contact">
+  <div class="wrap">
+    <div class="fgrid">
+      <div><svg class="logo" viewBox="0 0 284.75 179.989" role="img" aria-label="PALMI, Vos infrastructures, en main."><use href="/palmi-logos.svg#k-logo-signature_inverse"/></svg><p>Console libre d’administration et de prise en main à distance du parc, sous licence AGPL-3.0.</p></div>
+      <nav aria-label="Produit"><h4>Produit</h4><ul><li><a href="/fonctionnalites/">Fonctionnalités</a></li><li><a href="/msp/">Prestataires et MSP</a></li><li><a href="/securite/">Sécurité</a></li><li><a href="/hebergement/">Hébergement</a></li><li><a href="/faq/">Questions fréquentes</a></li></ul></nav>
+      <nav aria-label="Fonctions"><h4>Fonctions</h4><ul><li><a href="/fonctionnalites/inventaire/">Inventaire du parc</a></li><li><a href="/fonctionnalites/agent/">Agent et enrôlement</a></li><li><a href="/fonctionnalites/bureau-a-distance/">Bureau à distance</a></li><li><a href="/fonctionnalites/terminal-a-distance/">Terminal à distance</a></li><li><a href="/fonctionnalites/transfert-de-fichiers/">Transfert de fichiers</a></li><li><a href="/fonctionnalites/scripts/">Scripts</a></li><li><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a></li><li><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a></li><li><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a></li><li><a href="/fonctionnalites/fenetres-de-maintenance/">Fenêtres de maintenance</a></li><li><a href="/fonctionnalites/journaux-windows/">Journaux Windows</a></li><li><a href="/fonctionnalites/journal-d-audit/">Journal d’audit</a></li><li><a href="/fonctionnalites/agents-ia/">Agents IA</a></li></ul></nav>
+      <nav aria-label="Communauté"><h4>Communauté</h4><ul><li><a href="/open-source/">Code ouvert</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Code source</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/tree/main/docs" rel="noopener">Documentation</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribuer</a></li></ul></nav>
+      <nav aria-label="Informations légales"><h4>Informations légales</h4><ul><li><a href="/juridique/mentions-legales.html">Mentions légales</a></li><li><a href="/juridique/confidentialite.html">Confidentialité</a></li><li><a href="/juridique/cgu.html">CGU</a></li><li><a href="/juridique/cgv.html">CGV</a></li><li><a href="/juridique/annexe-rgpd.html">Annexe RGPD</a></li><li><a href="/juridique/conditions.html">Conditions du site</a></li></ul></nav>
+    </div>
+    <div class="fbot"><span>Un projet porté par Pulse myIT</span><a href="/plan-du-site/">Plan du site</a><a href="/en/features/maintenance-windows/" hreflang="en" lang="en">English</a><span class="mono">Code source · AGPL-3.0</span></div>
+  </div>
+</footer>
+</body>
+</html>

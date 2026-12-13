@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "node serve.mjs",
+    "pages": "node site/generer.mjs",
     "test": "node --test"
   }
 }

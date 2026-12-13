@@ -34,6 +34,16 @@ COPY apps/landing/serve.mjs /app/serve.mjs
 # palmi.css : jetons de la marque, partagés par la page et les pages juridiques ; palmi-logos.svg (dans *.svg) :
 # logos des pages juridiques (issue #169).
 COPY apps/landing/index.html apps/landing/palmi.css apps/landing/*.svg /app/public/
+# Site multi-pages (issue #178) : pages produites par apps/landing/site/generer.mjs et engagées (aucune
+# construction ici), feuille et script des pages intérieures, 404, plan du site, robots.txt, llms.txt.
+COPY apps/landing/site.css apps/landing/site.js apps/landing/404.html apps/landing/sitemap.xml apps/landing/robots.txt apps/landing/llms.txt apps/landing/llms-full.txt /app/public/
+COPY apps/landing/fonctionnalites /app/public/fonctionnalites
+COPY apps/landing/msp /app/public/msp
+COPY apps/landing/securite /app/public/securite
+COPY apps/landing/open-source /app/public/open-source
+COPY apps/landing/hebergement /app/public/hebergement
+COPY apps/landing/faq /app/public/faq
+COPY apps/landing/plan-du-site /app/public/plan-du-site
 COPY apps/landing/ecrans /app/public/ecrans
 COPY apps/landing/vendor /app/public/vendor
 # Version anglaise (/en/) et images de partage Open Graph / Twitter (issue #167).

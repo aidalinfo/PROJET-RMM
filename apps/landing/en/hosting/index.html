@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hosting PALMI: on your server or hosted for you</title>
+<meta name="description" content="Install PALMI on your Linux server with Docker Compose, without third-party accounts, or let Pulse myIT host it: the same open-source software either way.">
+<meta name="theme-color" content="#2b0e34">
+<!-- Page générée par site/generer.mjs (issue #178) : se modifie dans site/, jamais ici. -->
+<link rel="canonical" href="{{SITE_URL}}/en/hosting/">
+<link rel="alternate" hreflang="fr" href="{{SITE_URL}}/hebergement/">
+<link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/hosting/">
+<link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/hebergement/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PALMI">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:url" content="{{SITE_URL}}/en/hosting/">
+<meta property="og:title" content="Hosting PALMI: on your server or hosted for you">
+<meta property="og:description" content="Install PALMI on your Linux server with Docker Compose, without third-party accounts, or let Pulse myIT host it: the same open-source software either way.">
+<meta property="og:image" content="{{SITE_URL}}/partage/palmi-en.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PALMI, Your infrastructure, in hand. Open-source software under AGPL-3.0.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Hosting PALMI: on your server or hosted for you">
+<meta name="twitter:description" content="Install PALMI on your Linux server with Docker Compose, without third-party accounts, or let Pulse myIT host it: the same open-source software either way.">
+<meta name="twitter:image" content="{{SITE_URL}}/partage/palmi-en.png">
+<meta name="twitter:image:alt" content="PALMI, Your infrastructure, in hand. Open-source software under AGPL-3.0.">
+<link rel="icon" href="/palmi-tuile.svg" type="image/svg+xml">
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/palmi.css">
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js" defer></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","email":"hello@pulsemyit.fr","address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Open-source (AGPL-3.0) console to manage and remotely control your fleet: remote desktop, terminal, scripts, deployments, Windows updates and event logs, audit log, one organization at a time.","applicationCategory":"BusinessApplication","applicationSubCategory":"Remote management and remote control of computers","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"featureList":["Fleet inventory","Agent and enrollment","Remote desktop","Remote terminal","File transfer","Scripts","Scheduled tasks","Software deployment","Windows updates","Maintenance windows","Windows event logs","Audit log","AI agents"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":"WebPage","@id":"{{SITE_URL}}/en/hosting/","url":"{{SITE_URL}}/en/hosting/","name":"Hosting PALMI: on your server or hosted for you","description":"Install PALMI on your Linux server with Docker Compose, without third-party accounts, or let Pulse myIT host it: the same open-source software either way.","inLanguage":"en","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"{{SITE_URL}}/en/"},{"@type":"ListItem","position":2,"name":"Hosting","item":"{{SITE_URL}}/en/hosting/"}]}}]}</script>
+</head>
+<body class="inner">
+<a class="skip" href="#contenu">Skip to content</a>
+<header class="nav on-dark solid" id="nav">
+  <div class="wrap">
+    <a class="logo" href="/en/" aria-label="PALMI, home"><svg viewBox="0 0 284.75 144.25" aria-hidden="true"><use href="/palmi-logos.svg#k-logo_inverse"/></svg></a>
+    <ul>
+      <li class="deroule"><button type="button" class="ouvre" aria-expanded="false" aria-controls="sous-menu">Features<span class="chev" aria-hidden="true"></span></button>
+        <div class="panneau" id="sous-menu" hidden><ul><li><a href="/en/features/inventory/"><span class="n">Fleet inventory</span><span class="d">Hardware, system and software of each device, search by version.</span></a></li><li><a href="/en/features/agent/"><span class="n">Agent and enrollment</span><span class="d">Supported systems, token enrollment, staged updates.</span></a></li><li><a href="/en/features/remote-desktop/"><span class="n">Remote desktop</span><span class="d">Take control of the screen from the browser, consent per group.</span></a></li><li><a href="/en/features/remote-terminal/"><span class="n">Remote terminal</span><span class="d">PowerShell, cmd, sh or Bash in the console, session recorded.</span></a></li><li><a href="/en/features/file-transfer/"><span class="n">File transfer</span><span class="d">Browse, upload and download files, hash checked.</span></a></li><li><a href="/en/features/scripts/"><span class="n">Scripts</span><span class="d">Script library, output and exit code per device.</span></a></li><li><a href="/en/features/scheduled-tasks/"><span class="n">Scheduled tasks</span><span class="d">Scripts run on a cron schedule, catch-up for offline devices.</span></a></li><li><a href="/en/features/software-deployment/"><span class="n">Software deployment</span><span class="d">MSI, EXE, winget, .deb and .rpm, tracked device by device.</span></a></li><li><a href="/en/features/windows-updates/"><span class="n">Windows updates</span><span class="d">Pending updates per computer, installed now or scheduled.</span></a></li><li><a href="/en/features/maintenance-windows/"><span class="n">Maintenance windows</span><span class="d">Time slots in which deployments and tasks start.</span></a></li><li><a href="/en/features/windows-event-logs/"><span class="n">Windows event logs</span><span class="d">The Event Viewer of your computers, read from the console.</span></a></li><li><a href="/en/features/audit-log/"><span class="n">Audit log</span><span class="d">Each action, success or failure, with author, target and date.</span></a></li><li><a href="/en/features/ai-agents/"><span class="n">AI agents</span><span class="d">An AI assistant reads the fleet and proposes; a person approves.</span></a></li></ul><a class="tout" href="/en/features/">All features<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></a></div></li>
+      <li><a href="/en/msp/">MSPs</a></li>
+      <li><a href="/en/security/">Security</a></li>
+      <li><a href="/en/open-source/">Open source</a></li>
+      <li><a href="/en/hosting/" aria-current="page">Hosting</a></li>
+      <li><a href="/en/faq/">FAQ</a></li>
+    </ul>
+    <a class="lang" href="/hebergement/" hreflang="fr" lang="fr" aria-label="FR, version française">FR</a>
+    <div class="act"><a class="btn btn-p btn-sm" href="/en/hosting/">Install PALMI</a></div>
+    <button class="burger" id="burger" aria-label="Open the menu" aria-expanded="false" aria-controls="drawer" data-open="Open the menu" data-close="Close the menu"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-menu"/></svg></button>
+  </div>
+</header>
+<nav class="drawer" id="drawer" aria-label="Menu">
+  <button type="button" class="ouvre" aria-expanded="false" aria-controls="tiroir-fonctions">Features<span class="chev" aria-hidden="true"></span></button>
+  <div class="sous" id="tiroir-fonctions" hidden><a href="/en/features/">All features</a><a href="/en/features/inventory/">Fleet inventory</a><a href="/en/features/agent/">Agent and enrollment</a><a href="/en/features/remote-desktop/">Remote desktop</a><a href="/en/features/remote-terminal/">Remote terminal</a><a href="/en/features/file-transfer/">File transfer</a><a href="/en/features/scripts/">Scripts</a><a href="/en/features/scheduled-tasks/">Scheduled tasks</a><a href="/en/features/software-deployment/">Software deployment</a><a href="/en/features/windows-updates/">Windows updates</a><a href="/en/features/maintenance-windows/">Maintenance windows</a><a href="/en/features/windows-event-logs/">Windows event logs</a><a href="/en/features/audit-log/">Audit log</a><a href="/en/features/ai-agents/">AI agents</a></div>
+  <a href="/en/msp/">MSPs</a>
+  <a href="/en/security/">Security</a>
+  <a href="/en/open-source/">Open source</a>
+  <a href="/en/hosting/">Hosting</a>
+  <a href="/en/faq/">FAQ</a>
+  <a href="/hebergement/" hreflang="fr" lang="fr">Français</a>
+  <a class="btn btn-p" href="/en/hosting/">Install PALMI</a>
+</nav>
+
+<main id="contenu">
+<section class="phead on-dark">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/en/">Home</a><span class="sep" aria-hidden="true">›</span></li><li><span aria-current="page">Hosting</span></li></ol><a class="retour" href="/en/"><span aria-hidden="true">‹</span><span class="sr">Back to </span>Home</a></nav>
+    <span class="kick">Hosting</span>
+    <h1>On your server, or hosted for you.</h1>
+    <p class="sub">Self-hosting with Docker Compose, or the offer hosted by Pulse myIT.</p>
+    <div class="ctas"><a class="btn btn-p btn-sm" href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">Installation guide</a><a class="btn btn-s btn-sm" href="#offre-hebergee">Hosted offer</a></div>
+  </div>
+</section>
+<div class="wrap"><div class="bref"><span class="kick">In brief</span><p class="lede">PALMI installs on your own Linux server with Docker Compose, without any third-party account, or can be used hosted by Pulse myIT. It is the same open-source software either way, with the same features.</p></div></div>
+
+<section class="s" id="auto-hebergement">
+  <div class="wrap">
+<div class="head"><div><h2>What do you need to host PALMI yourself?</h2></div></div>
+<table class="tbl"><caption class="sr">Self-hosting requirements</caption>
+<thead><tr><th scope="col">Item</th><th scope="col">Requirement</th></tr></thead>
+<tbody>
+<tr><th scope="row">Server</th><td>Linux, amd64 or arm64; 2 vCPUs and 4 GB of memory for about a hundred agents</td></tr>
+<tr><th scope="row">Software</th><td>Docker Engine 25 or later, Docker Compose v2</td></tr>
+<tr><th scope="row">Network</th><td>Only inbound ports 80 and 443; two DNS names, for the console and for the agents</td></tr>
+<tr><th scope="row">Certificates</th><td>Obtained automatically (ACME)</td></tr>
+<tr><th scope="row">Email</th><td>Optional SMTP server</td></tr>
+<tr><th scope="row">Services</th><td>PostgreSQL, the PALMI server, the console and the Caddy proxy, run by Docker Compose</td></tr>
+</tbody></table><div class="prose">
+<p>Installation is done on the command line, with no secret passed as an argument; backup and restore are documented. See the <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">installation and operations guide</a> (in French).</p>
+</div>
+  </div>
+</section>
+
+<section class="s alt" id="offre-hebergee">
+  <div class="wrap">
+<div class="head"><div><h2>What does the hosted offer include?</h2></div></div>
+<table class="tbl"><caption class="sr">Hosted offer</caption>
+<thead><tr><th scope="col">Point</th><th scope="col">Offer hosted by Pulse myIT</th></tr></thead>
+<tbody>
+<tr><th scope="row">Software</th><td>The same open-source software, with the same features</td></tr>
+<tr><th scope="row">Service</th><td>Hosting and updates; migration, agent installation, training and specific assistance only if the order includes them</td></tr>
+<tr><th scope="row">Hosting</th><td>Scaleway, Paris region</td></tr>
+<tr><th scope="row">Ordering</th><td>On quotation, for business customers; no online sign-up</td></tr>
+<tr><th scope="row">Contract</th><td>Monthly, renewed automatically, can be ended at each term</td></tr>
+<tr><th scope="row">Assistance</th><td>Business days, 9 am to 6 pm, with no guaranteed response time</td></tr>
+<tr><th scope="row">Terms</th><td>See the <a href="/juridique/cgv.html" hreflang="fr">terms of sale</a> (in French)</td></tr>
+</tbody></table><div class="prose">
+<p>For a quotation: <a href="mailto:hello@pulsemyit.fr">hello@pulsemyit.fr</a>.</p>
+</div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
+<div class="head"><div><h2>Can you switch from one to the other?</h2></div></div>
+<div class="prose">
+<p>It is the same software on both sides. At the end of a hosted contract, the terms of sale provide for handing over the data that can be exported in the existing formats: the device list as CSV, and Windows event logs as CSV or JSON, device by device. The audit log, terminal recordings and detailed inventory cannot be exported.</p>
+</div>
+  </div>
+</section>
+<section class="final">
+  <div class="wrap">
+    <div class="cadre bleu"><h2>Read the code before you install it.</h2></div>
+    <p class="sub">Documentation, contribution guide and code of conduct are public. Vulnerabilities are reported privately.</p>
+    <div class="ctas"><a class="btn btn-p" href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">View the source code</a><a class="btn btn-s" href="/en/hosting/">Install PALMI</a></div>
+  </div>
+</section>
+</main>
+
+<footer id="contact">
+  <div class="wrap">
+    <div class="fgrid">
+      <div><svg class="logo" viewBox="0 0 284.75 144.25" role="img" aria-label="PALMI"><use href="/palmi-logos.svg#k-logo_inverse"/></svg><p>Open-source console to manage and remotely control your fleet, under the AGPL-3.0 license.</p></div>
+      <nav aria-label="Product"><h4>Product</h4><ul><li><a href="/en/features/">Features</a></li><li><a href="/en/msp/">IT providers and MSPs</a></li><li><a href="/en/security/">Security</a></li><li><a href="/en/hosting/">Hosting</a></li><li><a href="/en/faq/">FAQ</a></li></ul></nav>
+      <nav aria-label="Features"><h4>Features</h4><ul><li><a href="/en/features/inventory/">Fleet inventory</a></li><li><a href="/en/features/agent/">Agent and enrollment</a></li><li><a href="/en/features/remote-desktop/">Remote desktop</a></li><li><a href="/en/features/remote-terminal/">Remote terminal</a></li><li><a href="/en/features/file-transfer/">File transfer</a></li><li><a href="/en/features/scripts/">Scripts</a></li><li><a href="/en/features/scheduled-tasks/">Scheduled tasks</a></li><li><a href="/en/features/software-deployment/">Software deployment</a></li><li><a href="/en/features/windows-updates/">Windows updates</a></li><li><a href="/en/features/maintenance-windows/">Maintenance windows</a></li><li><a href="/en/features/windows-event-logs/">Windows event logs</a></li><li><a href="/en/features/audit-log/">Audit log</a></li><li><a href="/en/features/ai-agents/">AI agents</a></li></ul></nav>
+      <nav aria-label="Community"><h4>Community</h4><ul><li><a href="/en/open-source/">Open source</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Source code</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/tree/main/docs" rel="noopener">Documentation</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a></li></ul></nav>
+      <nav aria-label="Legal (in French)"><h4>Legal (in French)</h4><ul><li><a href="/juridique/mentions-legales.html" hreflang="fr">Legal notice</a></li><li><a href="/juridique/confidentialite.html" hreflang="fr">Privacy</a></li><li><a href="/juridique/cgu.html" hreflang="fr">Terms of use</a></li><li><a href="/juridique/cgv.html" hreflang="fr">Terms of sale</a></li><li><a href="/juridique/annexe-rgpd.html" hreflang="fr">GDPR appendix</a></li><li><a href="/juridique/conditions.html" hreflang="fr">Site terms</a></li></ul></nav>
+    </div>
+    <div class="fbot"><span>A project backed by Pulse myIT</span><a href="/en/sitemap/">Site map</a><a href="/hebergement/" hreflang="fr" lang="fr">Français</a><span class="mono">Source code · AGPL-3.0</span></div>
+  </div>
+</footer>
+</body>
+</html>

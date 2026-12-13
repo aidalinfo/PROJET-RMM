@@ -22,8 +22,16 @@ export const TYPES = {
   '.webp': 'image/webp',
   '.png': 'image/png',
   '.woff2': 'font/woff2',
-  '.md': 'text/markdown; charset=utf-8'
+  '.md': 'text/markdown; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8'
 }
+
+/**
+ * Fichiers texte dont le jeton `{{SITE_URL}}` est remplacé à chaque réponse : pages, plan du site
+ * (`sitemap.xml`), `robots.txt` et `llms.txt` portent des adresses absolues (issue #178).
+ */
+const RENDERED = new Set(['.html', '.xml', '.txt'])
 
 /**
  * Adresse publique de la landing, sans barre finale. Les pages HTML n'écrivent jamais le domaine : elles
@@ -42,7 +50,7 @@ export function siteUrl (value = SITE_URL) {
   return url.origin
 }
 
-/** Page HTML servie : le jeton `{{SITE_URL}}` remplacé par l'adresse du site. */
+/** Page HTML (ou `sitemap.xml`, `robots.txt`, `llms.txt`) servie : le jeton `{{SITE_URL}}` remplacé par l'adresse du site. */
 export function renderPage (html, site = SITE_URL) {
   return html.split(SITE_URL_TOKEN).join(siteUrl(site))
 }
@@ -52,7 +60,9 @@ export function renderPage (html, site = SITE_URL) {
  * hache le texte exact entre `<script …>` et `</script>`. Les scripts à `src` n'en ont pas besoin.
  */
 export function inlineScriptHashes (html) {
-  return [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
+  // Données structurées (`application/ld+json`, issue #178) : un bloc de données que le navigateur
+  // n'exécute pas, hors de la politique `script-src`.
+  return [...html.matchAll(/<script\b(?![^>]*\bsrc=)(?![^>]*\btype="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/gi)]
     .map((m) => `'sha256-${createHash('sha256').update(m[1], 'utf8').digest('base64')}'`)
 }
 
@@ -90,6 +100,22 @@ export const SECURITY_HEADERS = {
 export function landingServer (root = ROOT, { cacheControl = 'no-store', site = SITE_URL } = {}) {
   const base = resolve(root)
   const origin = siteUrl(site)
+  /** Envoie un fichier : jeton `{{SITE_URL}}` remplacé dans les textes, CSP sur les pages HTML. */
+  async function send (res, req, file, status) {
+    const ext = extname(file)
+    const type = TYPES[ext] ?? 'application/octet-stream'
+    const html = type.startsWith('text/html')
+    const raw = await readFile(file)
+    const body = RENDERED.has(ext) ? Buffer.from(renderPage(raw.toString('utf8'), origin), 'utf8') : raw
+    const csp = html ? { 'Content-Security-Policy': contentSecurityPolicy(body.toString('utf8')) } : {}
+    res.writeHead(status, {
+      'Content-Type': type,
+      'Cache-Control': cacheControl,
+      ...SECURITY_HEADERS,
+      ...csp
+    })
+    res.end(req.method === 'HEAD' ? undefined : body)
+  }
   return createServer(async (req, res) => {
     try {
       const path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname)
@@ -109,23 +135,21 @@ export function landingServer (root = ROOT, { cacheControl = 'no-store', site = 
         }
         file = join(file, 'index.html')
       }
-      const type = TYPES[extname(file)] ?? 'application/octet-stream'
-      const html = type.startsWith('text/html')
-      const raw = await readFile(file)
-      const body = html ? Buffer.from(renderPage(raw.toString('utf8'), origin), 'utf8') : raw
-      const csp = html ? { 'Content-Security-Policy': contentSecurityPolicy(body.toString('utf8')) } : {}
-      res.writeHead(200, {
-        'Content-Type': type,
-        'Cache-Control': cacheControl,
-        ...SECURITY_HEADERS,
-        ...csp
-      })
-      res.end(req.method === 'HEAD' ? undefined : body)
+      await send(res, req, file, 200)
     } catch (err) {
-      const missing = err && (err.code === 'ENOENT' || err.code === 'EISDIR')
-      res.writeHead(missing ? 404 : 500, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS })
-      res.end(missing ? 'Introuvable' : 'Erreur du serveur')
-      if (!missing) console.error(err)
+      const missing = err && (err.code === 'ENOENT' || err.code === 'EISDIR' || err.code === 'ENOTDIR')
+      if (!missing) {
+        console.error(err)
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS }).end('Erreur du serveur')
+        return
+      }
+      // Vraie page 404 (issue #178), dans la langue du chemin demandé ; texte brut si elle manque.
+      const english = /^\/en(?:\/|$)/.test(new URL(req.url ?? '/', 'http://localhost').pathname)
+      try {
+        await send(res, req, join(base, english ? 'en/404.html' : '404.html'), 404)
+      } catch {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS }).end('Introuvable')
+      }
     }
   })
 }

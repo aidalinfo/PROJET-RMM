@@ -52,7 +52,24 @@ if (en.status !== 200 || !enBody.includes('<html lang="en">') || !enBody.include
 const enRedirect = await fetch(`${base}/en`, { redirect: 'manual' })
 await enRedirect.text()
 if (enRedirect.status !== 301 || enRedirect.headers.get('location') !== '/en/') fail(`/en : ${enRedirect.status}`)
-const expected = { '/partage/palmi-fr.png': 'image/png', '/partage/palmi-en.png': 'image/png', '/palmi-tuile.svg': 'image/svg+xml', '/ecrans/02-parc-sombre.webp': 'image/webp', '/ecrans/05-confirmation-clair.webp': 'image/webp', '/email/rmm-hub.png': 'image/png', '/juridique/cgu.html': 'text/html', '/juridique/juridique.css': 'text/css', '/palmi.css': 'text/css', '/palmi-logos.svg': 'image/svg+xml' }
+// Issue #178 : site multi-pages. Pages intérieures (fr, en), redirection sans barre finale, vraie 404 en
+// HTML, plan du site et robots.txt avec les adresses de SITE_URL.
+for (const path of ['/fonctionnalites/', '/fonctionnalites/bureau-a-distance/', '/msp/', '/securite/', '/open-source/', '/hebergement/', '/faq/', '/plan-du-site/', '/en/features/', '/en/msp/']) {
+  const response = await fetch(base + path)
+  const text = await response.text()
+  if (response.status !== 200 || !text.includes(`<link rel="canonical" href="${SITE_URL}${path}">`)) fail(`${path} : ${response.status}`)
+}
+const noSlash = await fetch(`${base}/msp`, { redirect: 'manual' })
+await noSlash.text()
+if (noSlash.status !== 301 || noSlash.headers.get('location') !== '/msp/') fail(`/msp : ${noSlash.status}`)
+const missing = await fetch(`${base}/page-absente/`)
+const missingBody = await missing.text()
+if (missing.status !== 404 || !missingBody.includes('<meta name="robots" content="noindex">')) fail(`404 : ${missing.status}`)
+const sitemap = await (await fetch(`${base}/sitemap.xml`)).text()
+if (!sitemap.includes(`<loc>${SITE_URL}/msp/</loc>`)) fail('sitemap.xml sans les pages du site')
+const robots = await (await fetch(`${base}/robots.txt`)).text()
+if (!robots.includes(`Sitemap: ${SITE_URL}/sitemap.xml`)) fail('robots.txt sans le plan du site')
+const expected = { '/partage/palmi-fr.png': 'image/png', '/partage/palmi-en.png': 'image/png', '/palmi-tuile.svg': 'image/svg+xml', '/ecrans/02-parc-sombre.webp': 'image/webp', '/ecrans/05-confirmation-clair.webp': 'image/webp', '/email/rmm-hub.png': 'image/png', '/juridique/cgu.html': 'text/html', '/juridique/juridique.css': 'text/css', '/palmi.css': 'text/css', '/palmi-logos.svg': 'image/svg+xml', '/site.css': 'text/css', '/site.js': 'text/javascript', '/icones.svg': 'image/svg+xml', '/llms.txt': 'text/plain', '/llms-full.txt': 'text/plain' }
 for (const [path, type] of Object.entries(expected)) {
   const response = await fetch(base + path)
   await response.arrayBuffer()

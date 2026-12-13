@@ -1,0 +1,67 @@
+# PALMI
+
+> Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation. Open-source (AGPL-3.0) console to manage and remotely control your fleet: remote desktop, terminal, scripts, deployments, Windows updates and event logs, audit log, one organization at a time.
+
+PALMI est un logiciel libre sous licence AGPL-3.0, agent compris, édité par Pulse myIT. Il s'installe sur votre propre serveur (Docker Compose) ou s'utilise hébergé par Pulse myIT. Un agent installé sur chaque appareil (Windows, Linux, macOS, Android) ouvre une connexion sortante chiffrée vers le serveur ; aucun port n'est ouvert chez le client. Le texte complet des pages est dans {{SITE_URL}}/llms-full.txt.
+
+## Pages
+
+- [Accueil]({{SITE_URL}}/): Console libre d’administration et de prise en main à distance du parc.
+- [Fonctionnalités]({{SITE_URL}}/fonctionnalites/): Toutes les fonctions de la console, appareil par appareil ou sur un groupe.
+- [Prestataires et MSP]({{SITE_URL}}/msp/): Une organisation cloisonnée par client, rôles et audit par organisation.
+- [Sécurité]({{SITE_URL}}/securite/): Connexion sortante, TLS épinglé, double authentification, audit.
+- [Code ouvert]({{SITE_URL}}/open-source/): AGPL-3.0, agent compris, aucune fonction réservée.
+- [Hébergement]({{SITE_URL}}/hebergement/): Auto-hébergement sous Docker Compose, ou offre hébergée par Pulse myIT.
+- [Questions fréquentes]({{SITE_URL}}/faq/): Réponses courtes : prix, réseau, systèmes, consentement, sécurité.
+- [Plan du site]({{SITE_URL}}/plan-du-site/): Toutes les pages du site.
+
+## Fonctionnalités
+
+- [Inventaire du parc]({{SITE_URL}}/fonctionnalites/inventaire/): Matériel, système et logiciels de chaque appareil, recherche par version.
+- [Agent et enrôlement]({{SITE_URL}}/fonctionnalites/agent/): Systèmes pris en charge, enrôlement par jeton, mises à jour par campagne.
+- [Bureau à distance]({{SITE_URL}}/fonctionnalites/bureau-a-distance/): Prendre la main sur l’écran depuis le navigateur, consentement par groupe.
+- [Terminal à distance]({{SITE_URL}}/fonctionnalites/terminal-a-distance/): PowerShell, cmd, sh ou Bash dans la console, session enregistrée.
+- [Transfert de fichiers]({{SITE_URL}}/fonctionnalites/transfert-de-fichiers/): Parcourir, envoyer et récupérer des fichiers, empreinte vérifiée.
+- [Scripts]({{SITE_URL}}/fonctionnalites/scripts/): Bibliothèque de scripts, sortie et code de retour par appareil.
+- [Tâches planifiées]({{SITE_URL}}/fonctionnalites/taches-planifiees/): Scripts relancés selon une récurrence cron, rattrapage des appareils hors ligne.
+- [Déploiement de logiciels]({{SITE_URL}}/fonctionnalites/deploiement-logiciels/): MSI, EXE, winget, .deb et .rpm, suivis appareil par appareil.
+- [Correctifs Windows]({{SITE_URL}}/fonctionnalites/correctifs-windows/): Correctifs en attente par poste, installés tout de suite ou planifiés.
+- [Fenêtres de maintenance]({{SITE_URL}}/fonctionnalites/fenetres-de-maintenance/): Plages horaires dans lesquelles déploiements et tâches démarrent.
+- [Journaux Windows]({{SITE_URL}}/fonctionnalites/journaux-windows/): L’Observateur d’événements des postes, lu depuis la console.
+- [Journal d’audit]({{SITE_URL}}/fonctionnalites/journal-d-audit/): Chaque action, réussite ou échec, avec auteur, cible et date.
+- [Agents IA]({{SITE_URL}}/fonctionnalites/agents-ia/): Un assistant IA lit le parc et propose ; un humain valide.
+
+## English
+
+- [Home]({{SITE_URL}}/en/): Open-source console to manage and remotely control your fleet.
+- [Features]({{SITE_URL}}/en/features/): Every console feature, on one device or on a group.
+- [IT providers and MSPs]({{SITE_URL}}/en/msp/): One isolated organization per customer, roles and audit per organization.
+- [Security]({{SITE_URL}}/en/security/): Outbound connection, pinned TLS, two-factor authentication, audit.
+- [Open source]({{SITE_URL}}/en/open-source/): AGPL-3.0, agent included, no feature held back.
+- [Hosting]({{SITE_URL}}/en/hosting/): Self-hosting with Docker Compose, or the offer hosted by Pulse myIT.
+- [FAQ]({{SITE_URL}}/en/faq/): Short answers: price, network, systems, consent, security.
+- [Site map]({{SITE_URL}}/en/sitemap/): Every page of the site.
+- [Fleet inventory]({{SITE_URL}}/en/features/inventory/): Hardware, system and software of each device, search by version.
+- [Agent and enrollment]({{SITE_URL}}/en/features/agent/): Supported systems, token enrollment, staged updates.
+- [Remote desktop]({{SITE_URL}}/en/features/remote-desktop/): Take control of the screen from the browser, consent per group.
+- [Remote terminal]({{SITE_URL}}/en/features/remote-terminal/): PowerShell, cmd, sh or Bash in the console, session recorded.
+- [File transfer]({{SITE_URL}}/en/features/file-transfer/): Browse, upload and download files, hash checked.
+- [Scripts]({{SITE_URL}}/en/features/scripts/): Script library, output and exit code per device.
+- [Scheduled tasks]({{SITE_URL}}/en/features/scheduled-tasks/): Scripts run on a cron schedule, catch-up for offline devices.
+- [Software deployment]({{SITE_URL}}/en/features/software-deployment/): MSI, EXE, winget, .deb and .rpm, tracked device by device.
+- [Windows updates]({{SITE_URL}}/en/features/windows-updates/): Pending updates per computer, installed now or scheduled.
+- [Maintenance windows]({{SITE_URL}}/en/features/maintenance-windows/): Time slots in which deployments and tasks start.
+- [Windows event logs]({{SITE_URL}}/en/features/windows-event-logs/): The Event Viewer of your computers, read from the console.
+- [Audit log]({{SITE_URL}}/en/features/audit-log/): Each action, success or failure, with author, target and date.
+- [AI agents]({{SITE_URL}}/en/features/ai-agents/): An AI assistant reads the fleet and proposes; a person approves.
+
+## Code et documentation
+
+- [Code source](https://github.com/aidalinfo/PROJET-RMM): dépôt public, licence AGPL-3.0
+- [Documentation](https://github.com/aidalinfo/PROJET-RMM/tree/main/docs): cahier des charges, exploitation, sécurité, décisions d'architecture
+- [Installation](https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md): installer et exploiter un serveur PALMI
+- [Politique de sécurité](https://github.com/aidalinfo/PROJET-RMM/blob/main/SECURITY.md): signaler une vulnérabilité
+
+## Optional
+
+- [Plan du site]({{SITE_URL}}/sitemap.xml): toutes les adresses du site

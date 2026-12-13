@@ -1,0 +1,375 @@
+// Gabarit des pages du site PALMI (issue #178) : en-tête, fil d'Ariane, en-tête de page, sections, pied,
+// balises de partage et données structurées. Fonctions pures : `generer.mjs` les appelle, les tests aussi.
+// Adresses absolues : jeton `{{SITE_URL}}`, remplacé par serve.mjs à chaque réponse (jamais de domaine écrit).
+import { cards, esc, ext, icon } from './composants.mjs'
+import { PAGES, page, pages } from './pages.mjs'
+import { LIENS, TEXTES } from './textes.mjs'
+
+export const TOKEN = '{{SITE_URL}}'
+
+// ---------- Pièces communes ----------
+
+/** Adresse publique d'une page (chemin `/…/`). */
+export const url = (path) => `${TOKEN}${path}`
+
+/** Libellé d'une page pour une langue (fil d'Ariane, menus, plan). */
+const label = (key, lang) => page(key)[lang].crumb
+/** Libellé court du menu principal (`menu`), à défaut celui du fil d'Ariane. */
+const menuLabel = (key, lang) => page(key)[lang].menu ?? label(key, lang)
+
+/** Chaîne des pages du fil d'Ariane, de l'accueil à la page. */
+export function trail (key) {
+  const chain = []
+  for (let p = page(key); p; p = p.parent ? page(p.parent) : null) chain.unshift(p)
+  return chain
+}
+
+/** Pages de fonction (sous-menu, pied, plan du site). */
+const features = () => pages().filter((q) => q.parent === 'fonctionnalites')
+
+/**
+ * En-tête (barre fixe) et menu mobile. `sprite` : préfixe des symboles (`''` pour l'accueil, en ligne).
+ * Accueil (`home`) : liens simples et bouton « Voir le code », comme validé au design (#167).
+ * Pages intérieures (gabarit de la designeuse, #178) : barre toujours foncée (`solid`), six entrées dont
+ * « Fonctionnalités » qui ouvre un sous-menu, la langue et le bouton principal ; tiroir mobile pleine
+ * hauteur avec les fonctions en accordéon. Comportement : site.js.
+ */
+export function header (key, lang, { sprite = '/icones.svg', logos = '/palmi-logos.svg' } = {}) {
+  const t = TEXTES[lang]
+  const other = lang === 'fr' ? 'en' : 'fr'
+  const home = page(key).home
+  const inTrail = new Set(trail(key).map((p) => p.key))
+  const mark = (k) => k === key ? ' aria-current="page"' : inTrail.has(k) ? ' class="courant"' : ''
+  const twin = page(key)[other].path
+  const logo = `<a class="logo" href="${page('accueil')[lang].path}" aria-label="${t.logoAccueil}"><svg viewBox="0 0 284.75 144.25" aria-hidden="true"><use href="${logos}#k-logo_inverse"/></svg></a>`
+  const langLink = `<a class="lang" href="${twin}" hreflang="${other}" lang="${other}" aria-label="${t.autreLangue.aria}">${t.autreLangue.court}</a>`
+  const burger = `<button class="burger" id="burger" aria-label="${t.menuOuvrir}" aria-expanded="false" aria-controls="drawer" data-open="${t.menuOuvrir}" data-close="${t.menuFermer}"><svg class="ic" aria-hidden="true"><use href="${sprite}#i-menu"/></svg></button>`
+  const install = (cls) => `<a class="${cls}" href="${page('hebergement')[lang].path}">${t.installer}</a>`
+  if (home) {
+    const items = LIENS.menu.map((k) => `      <li><a href="${page(k)[lang].path}"${mark(k)}>${menuLabel(k, lang)}</a></li>`).join('\n')
+    const drawer = LIENS.menu.map((k) => `<a href="${page(k)[lang].path}">${menuLabel(k, lang)}</a>`).join('')
+    return `<a class="skip" href="#contenu">${t.skip}</a>
+<header class="nav on-dark" id="nav">
+  <div class="wrap">
+    ${logo}
+    <ul>
+${items}
+    </ul>
+    ${langLink}
+    <div class="act">${ext(LIENS.code, t.voirCode, 'btn btn-s btn-sm')}${install('btn btn-p btn-sm')}</div>
+    ${burger}
+  </div>
+</header>
+<nav class="drawer" id="drawer" aria-label="${t.menu}">
+  ${drawer}<a href="${twin}" hreflang="${other}" lang="${other}">${t.autreLangue.long}</a>
+  ${install('btn btn-p')}
+</nav>`
+  }
+  const hub = page('fonctionnalites')[lang]
+  const panel = features().map((q) => `<li><a href="${q[lang].path}"${mark(q.key)}><span class="n">${q[lang].crumb}</span><span class="d">${q[lang].resume}</span></a></li>`).join('')
+  const items = LIENS.menu.map((k) => k === 'fonctionnalites'
+    ? `      <li class="deroule"><button type="button" class="ouvre${inTrail.has(k) ? ' courant' : ''}" aria-expanded="false" aria-controls="sous-menu">${menuLabel(k, lang)}<span class="chev" aria-hidden="true"></span></button>
+        <div class="panneau" id="sous-menu" hidden><ul>${panel}</ul><a class="tout" href="${hub.path}"${mark(k)}>${t.toutesFonctions}<svg class="ic" aria-hidden="true"><use href="${sprite}#i-arrow-forward"/></svg></a></div></li>`
+    : `      <li><a href="${page(k)[lang].path}"${mark(k)}>${menuLabel(k, lang)}</a></li>`).join('\n')
+  const drawer = LIENS.menu.map((k) => k === 'fonctionnalites'
+    ? `<button type="button" class="ouvre" aria-expanded="false" aria-controls="tiroir-fonctions">${menuLabel(k, lang)}<span class="chev" aria-hidden="true"></span></button>
+  <div class="sous" id="tiroir-fonctions" hidden><a href="${hub.path}">${t.toutesFonctions}</a>${features().map((q) => `<a href="${q[lang].path}">${q[lang].crumb}</a>`).join('')}</div>`
+    : `<a href="${page(k)[lang].path}">${menuLabel(k, lang)}</a>`).join('\n  ')
+  return `<a class="skip" href="#contenu">${t.skip}</a>
+<header class="nav on-dark solid" id="nav">
+  <div class="wrap">
+    ${logo}
+    <ul>
+${items}
+    </ul>
+    ${langLink}
+    <div class="act">${install('btn btn-p btn-sm')}</div>
+    ${burger}
+  </div>
+</header>
+<nav class="drawer" id="drawer" aria-label="${t.menu}">
+  ${drawer}
+  <a href="${twin}" hreflang="${other}" lang="${other}">${t.autreLangue.long}</a>
+  ${install('btn btn-p')}
+</nav>`
+}
+
+/** Pied : logo et phrase, Produit, Fonctions, Communauté, Informations légales ; plan du site en bas. */
+export function footer (key, lang, { logos = '/palmi-logos.svg' } = {}) {
+  const t = TEXTES[lang]
+  const li = (k) => `<li><a href="${page(k)[lang].path}">${label(k, lang)}</a></li>`
+  const legal = t.juridique.map(([slug, text]) => `<li><a href="/juridique/${slug}.html"${lang === 'fr' ? '' : ' hreflang="fr"'}>${text}</a></li>`).join('')
+  const other = lang === 'fr' ? 'en' : 'fr'
+  return `<footer id="contact">
+  <div class="wrap">
+    <div class="fgrid">
+      <div><svg class="logo" viewBox="${lang === 'fr' ? '0 0 284.75 179.989' : '0 0 284.75 144.25'}" role="img" aria-label="${t.logoSignature}"><use href="${logos}#${lang === 'fr' ? 'k-logo-signature_inverse' : 'k-logo_inverse'}"/></svg><p>${t.pied.phrase}</p></div>
+      <nav aria-label="${t.pied.produit}"><h4>${t.pied.produit}</h4><ul>${LIENS.piedProduit.map(li).join('')}</ul></nav>
+      <nav aria-label="${t.pied.fonctions}"><h4>${t.pied.fonctions}</h4><ul>${features().map((p) => li(p.key)).join('')}</ul></nav>
+      <nav aria-label="${t.pied.communaute}"><h4>${t.pied.communaute}</h4><ul>${li('open-source')}<li>${ext(LIENS.code, t.codeSource)}</li><li>${ext(LIENS.docs, t.documentation)}</li><li>${ext(LIENS.contribuer, t.contribuer)}</li></ul></nav>
+      <nav aria-label="${t.pied.legal}"><h4>${t.pied.legal}</h4><ul>${legal}</ul></nav>
+    </div>
+    <div class="fbot"><span>${t.porte}</span><a href="${page('plan')[lang].path}">${t.planDuSite}</a><a href="${page(key)[other].path}" hreflang="${other}" lang="${other}">${t.autreLangue.long}</a><span class="mono">${t.codeSource} · AGPL-3.0</span></div>
+  </div>
+</footer>`
+}
+
+/** Fil d'Ariane visible (pages intérieures), identique au BreadcrumbList ; au téléphone, un lien retour. */
+export function crumbs (key, lang) {
+  const chain = trail(key)
+  const parent = chain[chain.length - 2]
+  return `<nav class="crumbs" aria-label="${TEXTES[lang].filAriane}"><ol>${chain.map((p, i) => i === chain.length - 1
+    ? `<li><span aria-current="page">${p[lang].crumb}</span></li>`
+    : `<li><a href="${p[lang].path}">${p[lang].crumb}</a><span class="sep" aria-hidden="true">›</span></li>`).join('')}</ol><a class="retour" href="${parent[lang].path}"><span aria-hidden="true">‹</span><span class="sr">${TEXTES[lang].retour} </span>${parent[lang].crumb}</a></nav>`
+}
+
+// ---------- Données structurées (JSON-LD) ----------
+
+/** Nœuds communs : éditeur, site, logiciel. Faits tirés du dépôt (LICENSE, mentions légales, CDC). */
+export function graphBase (lang) {
+  const t = TEXTES[lang]
+  return [
+    {
+      '@type': 'Organization',
+      '@id': `${TOKEN}/#editeur`,
+      name: 'Pulse myIT',
+      legalName: 'PULSE MYIT',
+      email: LIENS.courriel,
+      address: { '@type': 'PostalAddress', streetAddress: '38 route de Saint-Hilaire', postalCode: '44190', addressLocality: 'Clisson', addressCountry: 'FR' }
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${TOKEN}/#site`,
+      url: `${TOKEN}/`,
+      name: 'PALMI',
+      inLanguage: ['fr', 'en'],
+      publisher: { '@id': `${TOKEN}/#editeur` }
+    },
+    {
+      '@type': 'SoftwareApplication',
+      '@id': `${TOKEN}/#palmi`,
+      name: 'PALMI',
+      url: `${TOKEN}/`,
+      description: t.logiciel.description,
+      applicationCategory: 'BusinessApplication',
+      applicationSubCategory: t.logiciel.categorie,
+      operatingSystem: t.logiciel.systemes,
+      license: 'https://www.gnu.org/licenses/agpl-3.0.html',
+      isAccessibleForFree: true,
+      featureList: pages().filter((p) => p.parent === 'fonctionnalites').map((p) => p[lang].crumb),
+      publisher: { '@id': `${TOKEN}/#editeur` },
+      sameAs: [LIENS.code]
+    }
+  ]
+}
+
+/** Graphe JSON-LD d'une page : nœuds communs, la page, son fil d'Ariane, ses questions (FAQPage). */
+export function jsonLd (key, lang) {
+  const p = page(key)
+  const c = p[lang]
+  const graph = graphBase(lang)
+  const isFaq = Boolean(c.faq)
+  const node = {
+    '@type': isFaq ? ['WebPage', 'FAQPage'] : 'WebPage',
+    '@id': url(c.path),
+    url: url(c.path),
+    name: c.title,
+    description: c.description,
+    inLanguage: lang,
+    isPartOf: { '@id': `${TOKEN}/#site` },
+    about: { '@id': `${TOKEN}/#palmi` }
+  }
+  if (p.parent) {
+    node.breadcrumb = {
+      '@type': 'BreadcrumbList',
+      itemListElement: trail(key).map((q, i) => ({ '@type': 'ListItem', position: i + 1, name: q[lang].crumb, item: url(q[lang].path) }))
+    }
+  }
+  if (isFaq) {
+    node.mainEntity = c.faq.flatMap((g) => g.questions).map((q) => ({
+      '@type': 'Question',
+      name: q.q,
+      acceptedAnswer: { '@type': 'Answer', text: texte(q.a) }
+    }))
+  }
+  graph.push(node)
+  // `<` échappé : le texte ne peut pas fermer la balise script.
+  return `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c')}</script>`
+}
+
+/** Texte brut d'un fragment HTML (réponses de la FAQ, llms-full.txt). */
+export function texte (html) {
+  return html.replace(/<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, '\u00a0').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim()
+}
+
+// ---------- En-tête HTML ----------
+
+/** Balises `<head>` de référencement et de partage d'une page. */
+export function seoHead (key, lang) {
+  const c = page(key)[lang]
+  const t = TEXTES[lang]
+  const p = page(key)
+  const og = `${TOKEN}/partage/palmi-${lang}.png`
+  const index = p.noindex ? '<meta name="robots" content="noindex">\n' : ''
+  const links = p.noindex
+    ? ''
+    : `<link rel="canonical" href="${url(c.path)}">
+<link rel="alternate" hreflang="fr" href="${url(p.fr.path)}">
+<link rel="alternate" hreflang="en" href="${url(p.en.path)}">
+<link rel="alternate" hreflang="x-default" href="${url(p.fr.path)}">
+`
+  return `${index}${links}<meta property="og:type" content="website">
+<meta property="og:site_name" content="PALMI">
+<meta property="og:locale" content="${t.locale}">
+<meta property="og:locale:alternate" content="${TEXTES[lang === 'fr' ? 'en' : 'fr'].locale}">
+${p.noindex ? '' : `<meta property="og:url" content="${url(c.path)}">\n`}<meta property="og:title" content="${esc(c.title)}">
+<meta property="og:description" content="${esc(c.description)}">
+<meta property="og:image" content="${og}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(t.ogAlt)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(c.title)}">
+<meta name="twitter:description" content="${esc(c.description)}">
+<meta name="twitter:image" content="${og}">
+<meta name="twitter:image:alt" content="${esc(t.ogAlt)}">`
+}
+
+// ---------- Page intérieure ----------
+
+/** Section de contenu : sur-titre, titre (souvent une question), introduction, corps. */
+function section (s) {
+  const head = s.title ? `<div class="head"><div>${s.kick ? `<span class="kick">${s.kick}</span>` : ''}<h2>${s.title}</h2></div>${s.intro ? `<p class="sub">${s.intro}</p>` : ''}</div>\n` : ''
+  return `<section class="s${s.alt ? ' alt' : ''}"${s.id ? ` id="${s.id}"` : ''}>
+  <div class="wrap">
+${head}${s.body}
+  </div>
+</section>`
+}
+
+/** « Autres fonctions » d'une page fonction : trois cartes, puis les pages liées (MSP, Sécurité). */
+function related (key, lang) {
+  const p = page(key)
+  if (!p.voisines) return null
+  const t = TEXTES[lang]
+  const items = p.voisines.map((k) => {
+    const q = page(k)
+    return { icon: q.icon, title: q[lang].crumb, text: q[lang].resume, href: q[lang].path }
+  })
+  const voir = (p.voir ?? []).map((k) => `<a href="${page(k)[lang].path}">${label(k, lang)}</a>`).join(', ')
+  return { kick: t.voisines.kick, title: t.voisines.titre, body: `${cards(items, lang)}${voir ? `\n<p class="voir">${t.voirAussi} ${voir}</p>` : ''}` }
+}
+
+/** Appel final : lire le code, installer. */
+function final (lang) {
+  const t = TEXTES[lang]
+  return `<section class="final">
+  <div class="wrap">
+    <div class="cadre bleu"><h2>${t.final.titre}</h2></div>
+    <p class="sub">${t.final.texte}</p>
+    <div class="ctas">${ext(LIENS.code, t.final.code, 'btn btn-p')}<a class="btn btn-s" href="${page('hebergement')[lang].path}">${t.installer}</a></div>
+  </div>
+</section>`
+}
+
+/** Questions de la FAQ : un groupe par section, une question par bloc dépliable (titre h3). */
+function faqSections (c) {
+  return c.faq.map((g, i) => ({
+    title: g.titre,
+    alt: i % 2 === 1,
+    body: `<div class="qa">\n${g.questions.map((q) => `<details><summary><h3>${q.q}</h3></summary><div>${q.a}</div></details>`).join('\n')}\n</div>`
+  }))
+}
+
+/** Plan du site (page HTML) : toutes les pages par rubrique, pages juridiques comprises. */
+function planSections (lang) {
+  const t = TEXTES[lang]
+  const li = (q) => `<li><a href="${q[lang].path}">${q[lang].crumb}</a></li>`
+  const top = pages().filter((q) => q.home || (q.parent === 'accueil'))
+  const feats = pages().filter((q) => q.parent === 'fonctionnalites')
+  const legal = t.juridique.map(([slug, text]) => `<li><a href="/juridique/${slug}.html"${lang === 'fr' ? '' : ' hreflang="fr"'}>${text}</a></li>`).join('')
+  return [{
+    body: `<div class="plan">
+<nav aria-label="${t.pied.produit}"><h2>${t.pied.produit}</h2><ul>${top.map(li).join('')}</ul></nav>
+<nav aria-label="${t.pied.fonctions}"><h2>${t.pied.fonctions}</h2><ul>${feats.map(li).join('')}</ul></nav>
+<nav aria-label="${t.pied.legal}"><h2>${t.pied.legal}</h2><ul>${legal}</ul></nav>
+</div>`
+  }]
+}
+
+/** Page 404 : trois liens (accueil, fonctionnalités, FAQ). */
+function notFoundSections (lang) {
+  const links = LIENS.introuvable.map((k) => `<li><a href="${page(k)[lang].path}">${label(k, lang)}<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></a></li>`).join('')
+  return [{ body: `<ul class="liens">${links}</ul>` }]
+}
+
+/** Sections construites depuis le manifeste (FAQ, plan du site, 404). */
+function special (key, lang) {
+  const c = page(key)[lang]
+  if (c.faq) return faqSections(c)
+  if (key === 'plan') return planSections(lang)
+  if (key === 'introuvable') return notFoundSections(lang)
+  return []
+}
+
+/** Page intérieure complète (fichier HTML). */
+export function renderPage (key, lang) {
+  const p = page(key)
+  const c = p[lang]
+  const t = TEXTES[lang]
+  // une ou deux actions, en petits boutons sur le bandeau
+  const ctas = (c.ctas ?? []).slice(0, 2).map((a) => a.href.startsWith('http')
+    ? ext(a.href, a.text, `btn ${a.primary ? 'btn-p' : 'btn-s'} btn-sm`)
+    : `<a class="btn ${a.primary ? 'btn-p' : 'btn-s'} btn-sm" href="${esc(a.href)}">${a.text}</a>`).join('')
+  const body = [...(c.body ?? []), ...special(key, lang), related(key, lang)].filter(Boolean)
+  // fonds alternés ; une section de cartes est toujours sur fond lavande (comme les fonctions de l'accueil)
+  let alt = true
+  const sections = body.map((s) => {
+    alt = s.body.includes('<div class="cards') || !alt
+    return section({ ...s, alt })
+  })
+  // réponse directe : bloc « En bref » sous l'en-tête, texte en clair (la 404 garde un simple sous-titre)
+  const sub = p.noindex ? c.lede : c.resume
+  const bref = p.noindex ? '' : `<div class="wrap"><div class="bref"><span class="kick">${t.enBref}</span><p class="lede">${c.lede}</p></div></div>\n`
+  return `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(c.title)}</title>
+<meta name="description" content="${esc(c.description)}">
+<meta name="theme-color" content="#2b0e34">
+<!-- Page générée par site/generer.mjs (issue #178) : se modifie dans site/, jamais ici. -->
+${seoHead(key, lang)}
+<link rel="icon" href="/palmi-tuile.svg" type="image/svg+xml">
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/palmi.css">
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js" defer></script>
+${jsonLd(key, lang)}
+</head>
+<body class="inner">
+${header(key, lang)}
+
+<main id="contenu">
+<section class="phead on-dark">
+  <div class="wrap">
+    ${p.parent ? crumbs(key, lang) : ''}
+    <span class="kick">${c.kick}</span>
+    <h1>${c.h1}</h1>
+${sub ? `    <p class="sub">${sub}</p>\n` : ''}${ctas ? `    <div class="ctas">${ctas}</div>\n` : ''}  </div>
+</section>
+${bref}
+${sections.join('\n\n')}
+${p.final === false || c.final === false ? '' : final(lang)}
+</main>
+
+${footer(key, lang)}
+</body>
+</html>
+`
+}
+
+export { PAGES, esc, section }
