@@ -1,0 +1,1441 @@
+# PALMI : texte complet du site
+
+> Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.
+
+# Tout ce qu’on fait sur un poste, depuis la console.
+URL: {{SITE_URL}}/fonctionnalites/
+
+PALMI est une console web libre qui réunit l’inventaire du parc, la prise en main à distance, les scripts, les déploiements de logiciels, les correctifs et les journaux Windows. Chaque action passe par l’agent installé sur l’appareil et laisse une trace dans le journal d’audit de l’organisation. Toutes les fonctions sont incluses, aucune n’est réservée.
+
+## Que sait la console de chaque appareil ?
+
+-
+
+- Inventaire du parc : Matériel, système, disques, réseau et logiciels installés de chaque appareil, rangé par groupe.
+
+- Agent et enrôlement : Un jeton d’enrôlement, une commande d’installation, et l’appareil apparaît dans la console.
+
+## Comment intervenir sur un appareil à distance ?
+
+-
+
+- Bureau à distance : Prendre la main sur l’écran depuis le navigateur, avec le consentement réglé par groupe.
+
+- Terminal à distance : PowerShell, cmd, sh ou Bash, en SYSTEM ou au nom de l’utilisateur connecté, session enregistrée.
+
+- Transfert de fichiers : Parcourir, envoyer et récupérer des fichiers, avec une empreinte vérifiée de bout en bout.
+
+## Comment agir sur plusieurs appareils à la fois ?
+
+-
+
+- Scripts : Une bibliothèque de scripts par organisation, lancés sur une sélection ou un groupe, résultat par appareil.
+
+- Tâches planifiées : Un script de la bibliothèque relancé selon une récurrence cron, avec rattrapage des appareils hors ligne.
+
+- Agents IA : Brancher un assistant IA en lecture ; il propose, un humain valide dans la console.
+
+## Comment installer des logiciels et des correctifs ?
+
+-
+
+- Déploiement de logiciels : MSI, EXE silencieux, winget, .deb et .rpm, suivis appareil par appareil.
+
+- Correctifs Windows : Les correctifs en attente de chaque poste, installés tout de suite ou à l’heure choisie.
+
+- Fenêtres de maintenance : Les plages horaires dans lesquelles déploiements et tâches ont le droit de démarrer.
+
+## Comment savoir ce qui s’est passé ?
+
+-
+
+- Journaux Windows : L’Observateur d’événements des postes, lu depuis la console sans ouvrir de session.
+
+- Journal d’audit : Qui a fait quoi, sur quel appareil, et quand : réussites et échecs, en ajout seul.
+
+## Quelles fonctions sur quel système ?
+
+- Bureau à distance : Oui : Oui (X11, ou Wayland sous GNOME ou KDE Plasma) : Oui : Oui, avec l’accord de l’utilisateur à chaque session
+
+- Terminal à distance : Oui (PowerShell, cmd) : Oui (sh, Bash) : Oui (sh, Bash) : Non
+
+- Transfert de fichiers : Oui : Oui : Oui : Non
+
+- Scripts et tâches planifiées : Oui (PowerShell, cmd) : Oui (sh, Bash) : Oui (sh, Bash) : Non
+
+- Déploiement de logiciels : Oui (MSI, EXE, winget) : Oui (.deb, .rpm) : Non : Non
+
+- Correctifs : Oui : Non : Non : Non
+
+- Journaux d’événements : Oui : Non : Non : Non
+
+Systèmes et versions de l’agent : voir l’agent PALMI.
+
+---
+
+# Inventaire du parc : chaque appareil, son matériel, ses logiciels.
+URL: {{SITE_URL}}/fonctionnalites/inventaire/
+
+PALMI tient l’inventaire de chaque appareil enrôlé : système, matériel, disques, réseau et logiciels installés, remontés par l’agent. La console retrouve en une recherche les appareils qui ont un logiciel donné, dans une version donnée.
+
+## Que contient la fiche d’un appareil ?
+
+- Système : Nom d’hôte, domaine, système d’exploitation (nom, version, build, architecture), heure de démarrage, utilisateurs connectés
+
+- Matériel : Fabricant, modèle, numéro de série, processeur, cœurs et threads, mémoire
+
+- Disques : Point de montage, système de fichiers, espace total et libre
+
+- Réseau : Interfaces, adresses MAC et adresses IP
+
+- Logiciels : Nom, version, éditeur et date d’installation de chaque logiciel installé
+
+- Téléphones et tablettes : Informations propres au mobile : batterie, niveau de correctif de sécurité, réseau
+
+## Comment retrouver un logiciel sur le parc ?
+
+- Recherche par logiciel et par version : Quels appareils ont tel logiciel, et dans quelle version : nom exact (casse indifférente), version facultative.
+
+- Logiciels d’un appareil : La liste des logiciels de chaque appareil, filtrable par nom, éditeur ou version.
+
+- Export CSV : La liste des appareils s’exporte en CSV.
+
+## Comment le parc est-il organisé ?
+
+- Une organisation par client : Chaque organisation ne voit que ses appareils. Voir la page Prestataires et MSP.
+
+- Groupes d’appareils : Les appareils se rangent par groupe ; un groupe sert de cible aux scripts, aux tâches planifiées et règle le consentement à la prise en main.
+
+- Un appareil retiré garde son historique : La suppression est logique : nom d’hôte et historique restent consultables.
+
+- Qui voit, qui gère : Tous les rôles voient les appareils ; seuls propriétaires et administrateurs gèrent appareils et groupes.
+
+---
+
+# L’agent PALMI : installé une fois, il rejoint seul la console.
+URL: {{SITE_URL}}/fonctionnalites/agent/
+
+L’agent est un service installé sur chaque appareil à administrer, écrit en Rust et publié sous AGPL-3.0 comme le reste de PALMI. Il ouvre lui-même une connexion sortante vers votre serveur et n’ouvre aucun port en écoute sur l’appareil. Un jeton d’enrôlement suffit pour qu’il apparaisse dans la console.
+
+## Sur quels systèmes l’agent fonctionne-t-il ?
+
+- Windows : Windows 10 et 11, Windows Server : x64 ; Windows 11 en ARM64
+
+- Linux : Debian 12 et 13, Ubuntu 24.04 et 26.04 (paquet .deb) ; Rocky Linux 9, AlmaLinux 9, Fedora 44 et 45 (paquet .rpm), avec systemd : x86_64, aarch64
+
+- macOS : Les deux dernières versions majeures : Apple Silicon et Intel
+
+- Android : Android 10 ou plus récent, en assistance accompagnée : Téléphones et tablettes
+
+Sur un autre système ou une autre version, l’agent peut démarrer, mais rien n’y est testé ni garanti. iOS et iPadOS ne sont pas pris en charge.
+
+## Comment enrôler un appareil ?
+
+- 1. Créer un jeton d’enrôlement : Libellé, groupe de destination, validité de 1 heure à 30 jours, nombre d’usages. Le jeton n’est affiché qu’une fois : le serveur n’en garde que l’empreinte.
+
+- 2. Lancer la commande d’installation : La console donne l’agent et la commande du système choisi, avec l’adresse du serveur et l’empreinte de son certificat.
+
+- 3. Saisir le jeton au clavier : Le jeton n’est jamais passé en argument : il est demandé au clavier et transmis par l’entrée standard, absent de l’historique et de la liste des processus.
+
+- 4. L’appareil apparaît dans la console : Dans le groupe choisi à la création du jeton. Sur Android, un QR code relie le téléphone.
+
+## Comment l’agent tourne-t-il sur l’appareil ?
+
+- Windows : Service Windows à démarrage automatique, compte SYSTEM
+
+- Linux : Service systemd, compte root
+
+- macOS : Service launchd, compte root ; la prise en main demande les autorisations Enregistrement de l’écran et Accessibilité
+
+- Android : Application (hors Play Store, installée depuis un fichier APK), sans terminal, fichiers ni scripts
+
+## Comment l’agent se met-il à jour ?
+
+- Par campagne, par lots : L’administrateur de l’instance publie une version ; une campagne la propose aux appareils par lots.
+
+- Retour arrière automatique : L’agent vérifie le fichier reçu, essaie la nouvelle version et revient seul à l’ancienne si elle ne se connecte pas au serveur.
+
+- Serveur d’abord : Le serveur se met à jour avant les agents : il refuse un agent plus récent que lui.
+
+- Désinstallation : La désinstallation garde l’identité de l’appareil, pour une réinstallation sans nouveau jeton ; une option efface tout.
+
+---
+
+# Bureau à distance : prendre la main depuis le navigateur.
+URL: {{SITE_URL}}/fonctionnalites/bureau-a-distance/
+
+Avec PALMI, un technicien prend la main sur l’écran d’un appareil Windows, Linux, macOS ou Android depuis le navigateur, sans logiciel à installer de son côté et sans port à ouvrir chez le client. Le consentement de l’utilisateur se règle par groupe d’appareils, et chaque session est consignée dans le journal d’audit.
+
+## L’utilisateur est-il prévenu ?
+
+- Demander : L’utilisateur de l’appareil doit accepter chaque prise en main ; refus ou absence de réponse : pas de session.
+
+- Notifier : L’utilisateur est prévenu, sans avoir à accepter.
+
+- Aucun : Ni demande ni notification : réservé aux serveurs et postes sans utilisateur.
+
+- Android : L’utilisateur accepte toujours le partage de son écran, à chaque session.
+
+Sous Windows, en mode Demander ou Notifier : si un utilisateur ouvre sa session pendant une prise en main commencée sur l’écran de connexion, l’image et les entrées sont suspendues et le consentement de ce mode lui est appliqué ; un refus ou une absence de réponse ferme la session.
+
+## Que permet une session ?
+
+- Un écran ou tous les écrans : Choix de l’écran affiché, qualité Économe, Équilibrée ou Haute ; vidéo H.264, avec un repli en images.
+
+- Bureau sécurisé de Windows : Le contrôle de compte d’utilisateur et l’écran de verrouillage restent affichés ; Ctrl+Alt+Suppr est envoyé sous Windows.
+
+- Presse-papiers : Copier-coller de texte entre le navigateur et l’appareil, jusqu’à 128 Kio.
+
+- Session partagée : Plusieurs techniciens peuvent suivre la même session.
+
+## Sur quels systèmes ?
+
+- Windows : Oui
+
+- Linux : Session X11, ou Wayland sous GNOME ou KDE Plasma ; les autres bureaux Wayland ne sont pas pris en charge
+
+- macOS : Session ouverte, avec les autorisations Enregistrement de l’écran et Accessibilité accordées à l’agent
+
+- Android : Assistance accompagnée, avec l’accord de l’utilisateur à chaque session
+
+## Qui peut prendre la main, et comment est-ce tracé ?
+
+- Rôles autorisés : Propriétaire, administrateur et technicien ; le rôle lecture seule ne prend pas la main.
+
+- Journal d’audit : Ouverture, techniciens connectés et durée de chaque session sont consignés.
+
+- Fonction désactivable : Un propriétaire ou un administrateur peut couper la prise en main pour toute l’organisation ; les sessions ouvertes se ferment aussitôt.
+
+---
+
+# Terminal à distance : PowerShell ou shell, sans prise en main.
+URL: {{SITE_URL}}/fonctionnalites/terminal-a-distance/
+
+PALMI ouvre un terminal PowerShell, cmd, sh ou Bash sur un appareil Windows, Linux ou macOS, directement dans la console. Le compte d’exécution est choisi à chaque fois, SYSTEM ou utilisateur connecté, et le contenu de la session est enregistré pour être relu.
+
+## Avec quels droits le terminal s’ouvre-t-il ?
+
+- SYSTEM : Compte système de l’appareil (root sous Linux et macOS) : tous les droits.
+
+- Utilisateur connecté : Le terminal s’ouvre au nom de la personne connectée à l’appareil.
+
+Le contexte est choisi explicitement, sans valeur par défaut. Interpréteurs proposés : PowerShell et cmd sous Windows, sh et Bash sous Linux et macOS. Le terminal n’est pas proposé sur Android.
+
+## Que garde-t-on d’une session terminal ?
+
+- Sortie et saisies enregistrées : Ce qui s’affiche, chaque touche tapée et par qui, les redimensionnements et la fin du processus ; un bandeau « Session enregistrée » l’indique.
+
+- Mots de passe compris : Les saisies sont enregistrées telles qu’elles sont tapées, même quand le terminal les masque : la console le rappelle.
+
+- Relecture réservée : Propriétaires et administrateurs relisent les sessions (vitesse 1× à 8×, vue des saisies) ; chaque relecture est elle-même consignée.
+
+- Activé par défaut, désactivable : Conservé aussi longtemps que le journal d’audit (365 jours par défaut, réglable par l’exploitant).
+
+## Quand une session se ferme-t-elle ?
+
+- Durée maximale et inactivité : Une session se ferme à sa durée maximale, ou après une longue période sans saisie.
+
+- Droits changés : Elle se ferme aussi, au plus tard au renouvellement de l’autorisation (quelques minutes), si les droits du technicien changent : rôle, organisation, ou adresse sortie de la liste d’IP.
+
+- À plusieurs : Un second technicien peut être invité dans la même session ; ses saisies portent son nom.
+
+---
+
+# Transfert de fichiers : envoyer et récupérer sans quitter la fiche.
+URL: {{SITE_URL}}/fonctionnalites/transfert-de-fichiers/
+
+Depuis la fiche d’un appareil Windows, Linux ou macOS, PALMI parcourt ses dossiers, envoie et récupère des fichiers. Chaque transfert est vérifié de bout en bout par une empreinte SHA-256.
+
+## Que peut-on faire dans l’explorateur de fichiers ?
+
+- Parcourir et rechercher : Navigation dans les dossiers de l’appareil, recherche, création de dossier.
+
+- Envoyer et télécharger : Dépôt d’un fichier sur l’appareil, récupération d’un fichier de l’appareil, suppression.
+
+- Compte du service : L’accès aux fichiers se fait avec le compte de l’agent : SYSTEM sous Windows, root sous Linux et macOS.
+
+## Quelles sont les limites ?
+
+- Taille maximale d’un transfert : 8 Gio
+
+- Contrôle d’intégrité : Empreinte SHA-256 vérifiée de bout en bout
+
+- Entrées listées par dossier : 5 000 au plus
+
+- Systèmes : Windows, Linux, macOS (pas Android)
+
+- Rôles autorisés : Propriétaire, administrateur, technicien
+
+---
+
+# Scripts : une commande, tout un groupe, un résultat par appareil.
+URL: {{SITE_URL}}/fonctionnalites/scripts/
+
+PALMI lance un script PowerShell, cmd, sh ou Bash sur un appareil, une sélection ou un groupe, et affiche pour chaque appareil sa sortie, son code de retour et sa durée. Les scripts sont rangés dans une bibliothèque propre à chaque organisation.
+
+## Comment se passe une exécution ?
+
+- Bibliothèque de l’organisation : Les scripts sont enregistrés une fois et réutilisés ; langages PowerShell, cmd, sh et Bash.
+
+- Confirmer avant d’agir : Le compte d’exécution (SYSTEM ou utilisateur connecté) est obligatoire et rappelé avec le nombre d’appareils visés avant de lancer.
+
+- Paramètres et paramètres secrets : Les paramètres d’un script sont passés en variables d’environnement ; un paramètre peut être déclaré secret.
+
+- Résultat par appareil : Sortie, code de retour et durée ; états « délai dépassé » et « hors ligne » quand l’appareil ne répond pas.
+
+## L’agent embarque-t-il un moteur de script ?
+
+Non. L’agent lance l’interpréteur du système (PowerShell, cmd, sh, Bash) : PALMI n’ajoute pas de langage de script à l’agent. Les scripts ne sont pas proposés sur Android.
+Pour relancer un script à intervalle régulier, voir les tâches planifiées ; pour une session interactive, le terminal à distance.
+
+---
+
+# Tâches planifiées : le même script, à intervalle régulier.
+URL: {{SITE_URL}}/fonctionnalites/taches-planifiees/
+
+Une tâche planifiée PALMI relance un script de la bibliothèque selon une récurrence cron, dans le fuseau horaire choisi, sur une sélection d’appareils ou un groupe. Un appareil hors ligne au passage reçoit le script à son retour, dans le délai de rattrapage choisi.
+
+## Comment une tâche planifiée est-elle définie ?
+
+- Script : Un script de la bibliothèque de l’organisation
+
+- Appareils visés : Une sélection d’appareils, ou un groupe évalué à chaque passage : un appareil ajouté au groupe est servi au passage suivant
+
+- Récurrence : Expression cron (minute, heure, jour, mois, jour de la semaine), au plus un passage toutes les 5 minutes
+
+- Fuseau horaire : Heures du fuseau de la tâche, changements d’heure compris
+
+- Rattrapage : Un appareil éteint ou en veille au passage reçoit le script s’il revient dans ce délai
+
+- Fenêtre de maintenance : Facultative : les passages respectent les plages autorisées
+
+## Que devient chaque passage ?
+
+Chaque passage est une exécution ordinaire : sortie, code de retour et durée par appareil, et une trace dans le journal d’audit.
+
+---
+
+# Déploiement de logiciels : publier un paquet, suivre chaque appareil.
+URL: {{SITE_URL}}/fonctionnalites/deploiement-logiciels/
+
+PALMI installe un logiciel sur un ensemble d’appareils Windows ou Linux et suit le résultat appareil par appareil. Les paquets MSI, EXE silencieux, winget, .deb et .rpm sont pris en charge, et un déploiement peut attendre une fenêtre de maintenance.
+
+## Quels types de paquets ?
+
+- MSI : Windows : Fichier .msi déposé sur le serveur, installé sans interface (msiexec /qn, sans redémarrage)
+
+- EXE silencieux : Windows : Fichier .exe déposé sur le serveur, lancé avec ses arguments silencieux
+
+- winget : Windows : Téléchargé par l’appareil depuis la source winget, par identifiant exact
+
+- .deb : Debian, Ubuntu : Fichier déposé sur le serveur, installé par apt-get sans interaction
+
+- .rpm : Rocky Linux, AlmaLinux, Fedora : Fichier déposé sur le serveur, installé par dnf sans interaction
+
+Codes de succès par défaut : 0, et 3010 (redémarrage requis). Les paquets macOS ne sont pas proposés par la console.
+
+## Comment suit-on un déploiement ?
+
+- Appareil par appareil : Chaque appareil a son état : en attente, en cours, réussi, réussi avec redémarrage requis, échec, hors ligne, annulé ou sans objet.
+
+- Reprendre les échecs : Les appareils à reprendre se relancent sans refaire les réussites.
+
+- Dans une fenêtre de maintenance : Un déploiement rattaché à une fenêtre ne démarre que dans ses plages horaires.
+
+- Rôles autorisés : Propriétaire, administrateur et technicien.
+
+---
+
+# Correctifs Windows : voir ce qui manque, installer à l’heure choisie.
+URL: {{SITE_URL}}/fonctionnalites/correctifs-windows/
+
+PALMI liste les correctifs Windows en attente sur chaque poste, avec leur numéro KB, leur classification et leur taille, puis les installe tout de suite ou à l’heure choisie. L’installation est suivie comme un déploiement, et l’appareil ne redémarre pas de lui-même.
+
+## Comment installer des correctifs ?
+
+- Rafraîchir la liste : L’agent interroge Windows Update sur le poste ; la recherche peut prendre jusqu’à 5 minutes.
+
+- Choisir les correctifs : Sélection par numéro KB, classification et taille.
+
+- Installer maintenant ou plus tard : Installation immédiate ou programmée, dans une fenêtre de maintenance si besoin.
+
+- Pas de redémarrage imposé : Certains correctifs demandent un redémarrage : la console l’indique, l’appareil ne redémarre pas de lui-même.
+
+## Sur quels systèmes ?
+
+Windows seulement. Sur Linux, les mises à jour passent par des paquets .deb ou .rpm ou par des scripts.
+
+---
+
+# Fenêtres de maintenance : agir quand le client l’a prévu.
+URL: {{SITE_URL}}/fonctionnalites/fenetres-de-maintenance/
+
+Une fenêtre de maintenance PALMI est une plage horaire récurrente dans laquelle les déploiements et les tâches planifiées qui lui sont rattachés ont le droit de démarrer. Elle se définit par jours de la semaine, heure d’ouverture, durée et fuseau horaire.
+
+## Comment une fenêtre est-elle définie ?
+
+- Jours : Un ou plusieurs jours de la semaine
+
+- Heure d’ouverture : L’heure à laquelle la fenêtre s’ouvre
+
+- Durée : De 1 à 1 440 minutes
+
+- Fuseau horaire : Obligatoire : la fenêtre suit l’heure locale du client
+
+## À quoi s’applique-t-elle ?
+
+-
+
+- Déploiements de logiciels : Un déploiement rattaché ne démarre que dans la fenêtre.
+
+- Correctifs Windows : L’installation programmée des correctifs suit le même principe.
+
+- Tâches planifiées : Les passages d’une tâche respectent la fenêtre choisie.
+
+---
+
+# Journaux Windows : l’Observateur d’événements, sans prise en main.
+URL: {{SITE_URL}}/fonctionnalites/journaux-windows/
+
+PALMI lit les journaux d’événements Windows d’un poste depuis la console, sans ouvrir de session interactive. Les journaux Application, System, Security, Setup et les canaux applicatifs sont lus à la demande et s’exportent en CSV ou en JSON.
+
+## Quels journaux peut-on lire ?
+
+- Application, System, Setup : Tous les rôles de l’organisation
+
+- Canaux applicatifs : Tous les rôles de l’organisation
+
+- Security : Droit distinct : propriétaire et administrateur seulement
+
+## Comment les journaux sont-ils lus ?
+
+- À la demande : Les événements sont lus sur le poste au moment de la consultation : l’appareil doit être en ligne.
+
+- Export : Les événements affichés s’exportent en CSV ou en JSON.
+
+- Windows seulement : Fonction propre à Windows ; elle n’est pas proposée sur Linux, macOS ni Android.
+
+---
+
+# Journal d’audit : qui a fait quoi, sur quel poste, et quand.
+URL: {{SITE_URL}}/fonctionnalites/journal-d-audit/
+
+PALMI inscrit chaque action dans un journal d’audit propre à l’organisation : son auteur, sa cible, son résultat et sa date, réussites comme échecs. L’entrée est écrite dans la même transaction que l’action, et le journal est en ajout seul.
+
+## Qu’est-ce qui rend ce journal fiable ?
+
+- Même transaction que l’action : Une action sans trace n’est pas validée : l’entrée d’audit s’écrit avec elle.
+
+- Ajout seul : Un déclencheur en base refuse toute modification ou suppression ; seule la purge de rétention supprime les entrées anciennes.
+
+- Deux journaux : Un journal par organisation, et un journal de l’instance pour les actions de l’exploitant.
+
+- Réussites et échecs : Une connexion refusée ou une action interdite est consignée au même titre qu’une action réussie.
+
+## Comment le consulter ?
+
+- Filtres : Famille d’action, acteur, cible, résultat, dates ; filtre dédié aux agents IA
+
+- Qui le lit : Propriétaire et administrateur de l’organisation
+
+- Sessions liées : Les sessions terminal enregistrées se relisent depuis le journal
+
+- Conservation : 365 jours par défaut, réglable par l’exploitant
+
+- Export : Pas d’export du journal d’audit à ce jour
+
+---
+
+# Agents IA : l’assistant propose, un humain valide.
+URL: {{SITE_URL}}/fonctionnalites/agents-ia/
+
+PALMI expose un serveur MCP qui permet à un assistant IA de lire le parc d’une organisation : appareils, inventaire, journaux, exécutions, déploiements, audit. Un agent IA peut proposer un script, mais rien ne s’exécute sans la validation d’un humain dans la console. La fonction est désactivée par défaut.
+
+## Comment l’accès est-il ouvert ?
+
+- Coupé par défaut, deux fois : Le serveur MCP est coupé par défaut côté exploitant, et l’accès IA est désactivé par défaut dans chaque organisation.
+
+- Connexion OAuth avec consentement : Le client MCP (par exemple Claude Code, claude.ai ou ChatGPT) se connecte par OAuth 2.1 après un écran de consentement.
+
+- Limité à l’organisation active : Les requêtes de l’agent IA ne portent que sur l’organisation choisie.
+
+## Que peut faire un agent IA ?
+
+- Lire le parc : Appareils, inventaire, logiciels, correctifs, journaux, scripts, exécutions, déploiements, fenêtres, paquets, audit
+
+- Proposer un script : Rien ne s’exécute sans validation humaine dans la console ; une proposition expire après 15 minutes ; valider demande une connexion récente ou un code à usage unique
+
+- Dépannage visuel : Session de 5 à 30 minutes, suivie en direct, arrêt immédiat ; sans Ctrl+Alt+Suppr ni presse-papiers
+
+- Traçabilité : Les actions des agents IA sont filtrables dans le journal d’audit
+
+---
+
+# Plusieurs clients, une seule console.
+URL: {{SITE_URL}}/msp/
+
+Avec PALMI, un prestataire informatique ou un MSP administre les parcs de tous ses clients depuis une seule console : une organisation par client, cloisonnée, avec ses membres, ses rôles, ses réglages et son journal d’audit. L’étanchéité entre organisations est vérifiée par un test à chaque intégration continue.
+
+## Comment les clients sont-ils séparés ?
+
+- Une organisation par client : Appareils, groupes, scripts, paquets, journaux et audit appartiennent à une organisation ; une organisation ne voit jamais sa voisine.
+
+- Filtrage dans la couche d’accès aux données : Chaque requête porte une organisation, et le filtre s’applique au plus près de la base, pas seulement dans l’interface.
+
+- Testé à chaque intégration : Un test d’étanchéité crée deux organisations et une ressource de chaque type : toute lecture ou écriture croisée doit échouer. Une table oubliée par le test le fait échouer.
+
+## Qui peut faire quoi dans une organisation ?
+
+- Propriétaire : Tout, facturation comprise
+
+- Administrateur : Tout sauf la facturation : membres, audit, liste d’IP, journal Security, réglages
+
+- Technicien : Voir le parc, terminal, bureau à distance, fichiers, scripts, paquets, correctifs, journaux (hors Security), jetons d’enrôlement
+
+- Lecture seule : Voir les appareils et lire les journaux (hors Security)
+
+Les membres sont invités par courriel (invitation valable 7 jours) ; il n’y a pas d’inscription libre. Un même compte peut appartenir à plusieurs organisations, avec un rôle dans chacune.
+
+## Que règle-t-on client par client ?
+
+-
+
+- Fonctionnalités : Couper la prise en main, le terminal, les scripts, les fichiers, les paquets et correctifs ou les journaux pour toute une organisation.
+
+- Liste d’IP : La console et son API ne répondent qu’aux adresses listées pour l’organisation.
+
+- Enregistrement du terminal : Activé par défaut, désactivable par organisation.
+
+- Consentement : Demander, notifier ou rien, par groupe d’appareils.
+
+- Page de téléchargement Android : Un lien permanent par organisation, protégé par mot de passe si besoin.
+
+- Accès des agents IA : Désactivé par défaut, ouvert organisation par organisation.
+
+## Comment démarrer un nouveau client ?
+
+L’administrateur de l’instance crée l’organisation et invite ses membres ; un jeton d’enrôlement et une commande d’installation suffisent ensuite pour chaque appareil, sans réglage réseau chez le client. Voir l’agent et l’enrôlement.
+
+---
+
+# Un agent qui tourne en SYSTEM doit pouvoir se lire.
+URL: {{SITE_URL}}/securite/
+
+L’agent PALMI ouvre lui-même une connexion chiffrée vers votre serveur : aucun port n’est ouvert chez le client. Il n’accepte que le certificat épinglé à l’installation, chaque action passe par un compte authentifié et laisse une trace dans le journal d’audit, et le code de l’agent est public.
+
+## Comment l’agent se connecte-t-il au serveur ?
+
+- Sens de la connexion : L’agent ouvre une connexion sortante vers le serveur (en général sur le port 443) ; il n’ouvre aucun port en écoute sur l’appareil
+
+- Chiffrement : TLS 1.3
+
+- Vérification du serveur : L’agent n’accepte que le certificat dont l’empreinte SHA-256 a été épinglée à l’installation, sans consulter d’autorité de certification ; un proxy qui réémet les certificats fait échouer la connexion
+
+- Identité de l’agent : Authentification par signature Ed25519 avec protection contre le rejeu ; la clé privée ne quitte jamais l’appareil
+
+- Jeton d’enrôlement : Affiché une seule fois, conservé par son empreinte, jamais passé en argument de commande
+
+Le relais du bureau et du terminal n’ajoute pas de chiffrement de bout en bout entre le navigateur et l’agent : chaque tronçon est chiffré, le serveur relaie.
+
+## Comment l’accès à la console est-il protégé ?
+
+- Double authentification : Application d’authentification (TOTP) et codes de secours.
+
+- Comptes sur invitation : Pas d’inscription libre ; mot de passe de 12 caractères au moins, adresse vérifiée, limitation des tentatives.
+
+- Liste d’IP par organisation : IPv4 et IPv6, plages CIDR, expiration facultative ; chaque modification est journalisée.
+
+- Rôles : Quatre rôles par organisation, décidés en un seul point du serveur.
+
+## Comment les actions sont-elles tracées ?
+
+-
+
+- Journal d’audit : En ajout seul, écrit dans la même transaction que l’action, réussites et échecs.
+
+- Sessions terminal enregistrées : Sortie et saisies, relues par les seuls propriétaires et administrateurs.
+
+- Consentement à la prise en main : Demander, notifier ou rien, réglé par groupe d’appareils.
+
+## Les binaires de l’agent sont-ils signés ?
+
+- Windows : Pas encore signé : la signature est prévue ; vérifiez l’empreinte du fichier avant l’installation
+
+- macOS : Signé par un certificat interne stable, sans Developer ID ni notarisation : Gatekeeper avertit à la première ouverture
+
+- Linux : Non signé à ce jour
+
+- Tous : La console affiche l’empreinte SHA-256 du binaire, à vérifier sur l’appareil
+
+## Comment signaler une vulnérabilité ?
+
+N’ouvrez pas d’issue publique. Utilisez le signalement privé de GitHub ou écrivez à hello@pulsemyit.fr. Accusé de réception sous 5 jours ouvrés ; l’avis de sécurité paraît avec la version corrigée. Seule la dernière version publiée reçoit les correctifs de sécurité. Détails : politique de sécurité.
+
+---
+
+# Le parc se lit. Le code aussi.
+URL: {{SITE_URL}}/open-source/
+
+PALMI est un logiciel libre publié sous licence GNU AGPL-3.0, agent compris. La version libre est la version complète : aucune fonction n’est réservée à une offre payante, et l’auto-hébergement ne demande aucun compte tiers.
+
+## Pourquoi un code ouvert ?
+
+L’agent tourne avec les droits SYSTEM (ou root) sur chaque appareil : c’est le composant le plus privilégié du parc. Que son code soit lisible est la seule façon de répondre à un client qui demande ce que fait exactement le binaire qu’on lui installe.
+
+## Que dit la licence ?
+
+- Licence : GNU Affero General Public License, version 3 seulement (AGPL-3.0-only)
+
+- Périmètre : Agent, services serveur, console et ce site
+
+- Fonctions réservées : Aucune : pas d’open-core, pas d’édition entreprise, pas de fonction payante
+
+- Ce qui est vendu : L’offre hébergée par Pulse myIT, et les prestations prévues par la commande (migration, installation des agents, formation…), pour qui le souhaite
+
+- Marques : Le nom PALMI et le logo ne sont pas concédés par la licence
+
+- Composants tiers : Listés dans le fichier NOTICE
+
+## Qu’est-ce que PALMI ne fait pas ?
+
+- Pas un RMM complet : Ni ticketing, ni CMDB, ni supervision ou alertes, ni sauvegarde ou antivirus managés.
+
+- Ni Intel AMT, ni agent iOS : Pas de gestion hors bande ; iOS et iPadOS ne sont pas pris en charge.
+
+- Pas d’application de bureau pour le technicien : Tout se fait dans la console web.
+
+- Pas de moteur de script dans l’agent : L’agent lance l’interpréteur du système.
+
+## Comment contribuer ?
+
+Le guide de contribution décrit la marche : une issue d’abord, des tests dans chaque contribution, des messages de commit au format Conventional Commits. Les contributions sont publiées sous AGPL-3.0. Les vulnérabilités se signalent en privé : voir la page Sécurité.
+
+---
+
+# Chez vous, ou hébergé pour vous.
+URL: {{SITE_URL}}/hebergement/
+
+PALMI s’installe sur votre propre serveur Linux avec Docker Compose, sans compte tiers, ou s’utilise hébergé par Pulse myIT. C’est le même logiciel libre dans les deux cas, avec les mêmes fonctions.
+
+## Que faut-il pour héberger PALMI soi-même ?
+
+- Serveur : Linux, amd64 ou arm64 ; 2 vCPU et 4 Go de mémoire pour une centaine d’agents
+
+- Logiciels : Docker Engine 25 ou plus récent, Docker Compose v2
+
+- Réseau : Seuls les ports 80 et 443 entrants ; deux noms DNS, pour la console et pour les agents
+
+- Certificats : Obtenus automatiquement (ACME)
+
+- Courriel : Serveur SMTP facultatif
+
+- Services : PostgreSQL, le serveur PALMI, la console et le proxy Caddy, lancés par Docker Compose
+
+L’installation se fait en ligne de commande, sans secret en argument ; sauvegarde et restauration sont documentées. Voir le guide d’installation et d’exploitation.
+
+## Que comprend l’offre hébergée ?
+
+- Logiciel : Le même logiciel libre, avec les mêmes fonctions
+
+- Service : Hébergement et mises à jour ; migration, installation des agents, formation et assistance particulière seulement si la commande les prévoit
+
+- Hébergement : Scaleway, région Paris
+
+- Commande : Sur devis, pour les clients professionnels ; pas de souscription en ligne
+
+- Contrat : Mensuel, tacitement reconductible, résiliable à chaque échéance
+
+- Assistance : Jours ouvrés, de 9 h à 18 h, sans délai d’intervention garanti
+
+- Conditions : Voir les conditions générales de vente
+
+Pour un devis : hello@pulsemyit.fr.
+
+## Peut-on passer de l’un à l’autre ?
+
+C’est le même logiciel des deux côtés. En fin de contrat hébergé, les conditions générales de vente prévoient la remise des données exportables aux formats existants : la liste des appareils en CSV, et les journaux d’événements Windows en CSV ou JSON, appareil par appareil. Le journal d’audit, les enregistrements de terminal et l’inventaire détaillé ne s’exportent pas.
+
+---
+
+# Questions fréquentes sur PALMI.
+URL: {{SITE_URL}}/faq/
+
+PALMI est une console libre (AGPL-3.0) d’administration et de prise en main à distance, pensée pour administrer les postes de plusieurs clients depuis un seul endroit. Voici les réponses courtes aux questions les plus fréquentes, avec un lien vers le détail.
+
+## Le produit
+
+### Qu’est-ce que PALMI ?
+
+PALMI est une console web libre d’administration et de prise en main à distance du parc : bureau et terminal à distance, scripts, déploiements de logiciels, correctifs et journaux Windows, journal d’audit. Un agent installé sur chaque appareil la relie au serveur. Toutes les fonctionnalités.
+
+### PALMI est-il gratuit ?
+
+Le logiciel est libre, sous AGPL-3.0, et s’héberge soi-même sans fonction payante ni compte tiers. L’hébergement par Pulse myIT et les prestations éventuelles (migration, installation, formation, support) sont payants, sur devis. Hébergement.
+
+### Qu’est-ce que PALMI ne fait pas ?
+
+Ni ticketing, ni CMDB, ni supervision ou alertes, ni sauvegarde ou antivirus managés, ni Intel AMT, ni application de bureau pour le technicien, ni agent iOS. Code ouvert.
+
+### Pour combien d’appareils ?
+
+PALMI est conçu pour une centaine d’agents par instance, et doit en tenir un millier sans réécriture. Un serveur de 2 vCPU et 4 Go de mémoire suffit pour une centaine d’agents.
+
+## Le réseau et les systèmes
+
+### Faut-il ouvrir un port chez le client ?
+
+Non. L’agent ouvre une connexion sortante vers le serveur, en général sur le port 443, et n’ouvre aucun port en écoute sur l’appareil. Sécurité.
+
+### Quels systèmes sont pris en charge ?
+
+Windows 10 et 11, Windows Server ; Debian, Ubuntu, Rocky Linux, AlmaLinux et Fedora ; les deux dernières versions de macOS ; Android 10 ou plus récent en assistance accompagnée. iOS et iPadOS ne sont pas pris en charge. L’agent.
+
+### Le bureau à distance fonctionne-t-il sous Linux ?
+
+Oui, en session X11, ou sous Wayland avec GNOME ou KDE Plasma. Bureau à distance.
+
+## La sécurité et la traçabilité
+
+### L’utilisateur est-il prévenu d’une prise en main ?
+
+Selon le réglage du groupe d’appareils : il doit accepter, il est seulement prévenu, ou rien (réservé aux serveurs et postes sans utilisateur). Sur Android, il accepte toujours. Bureau à distance.
+
+### Les actions sont-elles tracées ?
+
+Oui. Chaque action, réussie ou refusée, est inscrite dans le journal d’audit de l’organisation, en ajout seul, et les sessions terminal sont enregistrées par défaut. Journal d’audit.
+
+### Le trafic est-il chiffré ?
+
+Oui : TLS 1.3 entre l’agent et le serveur, avec un certificat épinglé à l’installation, et une identité de l’agent vérifiée par signature Ed25519. Le relais du bureau et du terminal ne chiffre pas de bout en bout entre le navigateur et l’agent. Sécurité.
+
+### La console a-t-elle une double authentification ?
+
+Oui : application d’authentification (TOTP) et codes de secours. Les clés d’accès (passkeys) ne sont pas encore proposées.
+
+### Peut-on limiter l’accès à la console par adresse IP ?
+
+Oui, par une liste d’IP propre à chaque organisation (IPv4, IPv6, plages CIDR). Prestataires et MSP.
+
+### Peut-on brancher un assistant IA ?
+
+Oui, par un serveur MCP désactivé par défaut. L’assistant lit le parc et peut proposer un script ; rien ne s’exécute sans la validation d’un humain dans la console. Agents IA.
+
+---
+
+# Everything you do on a computer, from the console.
+URL: {{SITE_URL}}/en/features/
+
+PALMI is an open-source web console that brings together fleet inventory, remote control, scripts, software deployment, Windows updates and Windows event logs. Every action goes through the agent installed on the device and leaves a trace in the organization’s audit log. Every feature is included; none is held back.
+
+## What does the console know about each device?
+
+-
+
+- Fleet inventory : Hardware, system, disks, network and installed software of each device, organized by group.
+
+- Agent and enrollment : One enrollment token, one install command, and the device shows up in the console.
+
+## How do you work on a device remotely?
+
+-
+
+- Remote desktop : Take control of the screen from the browser, with consent set per group.
+
+- Remote terminal : PowerShell, cmd, sh or Bash, as SYSTEM or as the signed-in user, with the session recorded.
+
+- File transfer : Browse, upload and download files, with a hash checked end to end.
+
+## How do you act on many devices at once?
+
+-
+
+- Scripts : A script library per organization, run on a selection or a group, with results per device.
+
+- Scheduled tasks : A library script run again on a cron schedule, with catch-up for offline devices.
+
+- AI agents : Connect an AI assistant with read access; it proposes, a person approves in the console.
+
+## How do you install software and updates?
+
+-
+
+- Software deployment : MSI, silent EXE, winget, .deb and .rpm, tracked device by device.
+
+- Windows updates : The pending updates of each computer, installed now or at the time you choose.
+
+- Maintenance windows : The time slots in which deployments and tasks are allowed to start.
+
+## How do you know what happened?
+
+-
+
+- Windows event logs : The Event Viewer of your computers, read from the console without opening a session.
+
+- Audit log : Who did what, on which device, and when: successes and failures, append-only.
+
+## Which features on which system?
+
+- Remote desktop : Yes : Yes (X11, or Wayland on GNOME or KDE Plasma) : Yes : Yes, with the user’s consent at each session
+
+- Remote terminal : Yes (PowerShell, cmd) : Yes (sh, Bash) : Yes (sh, Bash) : No
+
+- File transfer : Yes : Yes : Yes : No
+
+- Scripts and scheduled tasks : Yes (PowerShell, cmd) : Yes (sh, Bash) : Yes (sh, Bash) : No
+
+- Software deployment : Yes (MSI, EXE, winget) : Yes (.deb, .rpm) : No : No
+
+- Updates : Yes : No : No : No
+
+- Event logs : Yes : No : No : No
+
+Agent systems and versions: see the PALMI agent.
+
+---
+
+# Fleet inventory: each device, its hardware, its software.
+URL: {{SITE_URL}}/en/features/inventory/
+
+PALMI keeps the inventory of each enrolled device: system, hardware, disks, network and installed software, reported by the agent. The console finds, in one search, the devices that have a given program in a given version.
+
+## What does a device record contain?
+
+- System : Host name, domain, operating system (name, version, build, architecture), boot time, signed-in users
+
+- Hardware : Manufacturer, model, serial number, processor, cores and threads, memory
+
+- Disks : Mount point, file system, total and free space
+
+- Network : Interfaces, MAC addresses and IP addresses
+
+- Software : Name, version, publisher and install date of each installed program
+
+- Phones and tablets : Mobile-specific information: battery, security patch level, network
+
+## How do you find a program across the fleet?
+
+- Search by program and version : Which devices have a given program, and in which version: exact name (case-insensitive), optional version.
+
+- Software on a device : The program list of each device, filterable by name, publisher or version.
+
+- CSV export : The device list can be exported as CSV.
+
+## How is the fleet organized?
+
+- One organization per customer : Each organization sees only its own devices. See the MSP page.
+
+- Device groups : Devices are sorted into groups; a group is a target for scripts and scheduled tasks, and sets consent to remote control.
+
+- A removed device keeps its history : Removal is soft: host name and history stay available.
+
+- Who sees, who manages : Every role sees devices; only owners and administrators manage devices and groups.
+
+---
+
+# The PALMI agent: install it once, it joins the console on its own.
+URL: {{SITE_URL}}/en/features/agent/
+
+The agent is a service installed on each device you manage, written in Rust and published under AGPL-3.0 like the rest of PALMI. It opens an outbound connection to your server by itself and opens no listening port on the device. One enrollment token is enough for it to show up in the console.
+
+## Which systems does the agent run on?
+
+- Windows : Windows 10 and 11, Windows Server : x64; Windows 11 on ARM64
+
+- Linux : Debian 12 and 13, Ubuntu 24.04 and 26.04 (.deb package); Rocky Linux 9, AlmaLinux 9, Fedora 44 and 45 (.rpm package), with systemd : x86_64, aarch64
+
+- macOS : The two latest major versions : Apple Silicon and Intel
+
+- Android : Android 10 or later, for attended support : Phones and tablets
+
+On another system or version, the agent may start, but nothing there is tested or guaranteed. iOS and iPadOS are not supported.
+
+## How do you enroll a device?
+
+- 1. Create an enrollment token : Label, target group, validity from 1 hour to 30 days, number of uses. The token is shown only once: the server keeps only its hash.
+
+- 2. Run the install command : The console provides the agent and the command for the chosen system, with the server address and its certificate fingerprint.
+
+- 3. Type the token : The token is never passed as an argument: it is typed and sent through standard input, so it stays out of the shell history and the process list.
+
+- 4. The device shows up in the console : In the group chosen when the token was created. On Android, a QR code links the phone.
+
+## How does the agent run on the device?
+
+- Windows : Windows service with automatic start, SYSTEM account
+
+- Linux : systemd service, root account
+
+- macOS : launchd service, root account; remote control needs the Screen Recording and Accessibility permissions
+
+- Android : App (outside the Play Store, installed from an APK file), without terminal, files or scripts
+
+## How does the agent update itself?
+
+- Campaigns, in batches : The instance administrator publishes a version; a campaign offers it to devices in batches.
+
+- Automatic rollback : The agent checks the file it receives, tries the new version and goes back to the previous one on its own if it cannot connect to the server.
+
+- Server first : The server is updated before the agents: it refuses an agent newer than itself.
+
+- Uninstall : Uninstalling keeps the device identity, so a reinstall needs no new token; an option wipes everything.
+
+---
+
+# Remote desktop: take control from the browser.
+URL: {{SITE_URL}}/en/features/remote-desktop/
+
+With PALMI, a technician takes control of the screen of a Windows, Linux, macOS or Android device from the browser, with nothing to install on their side and no port to open at the customer site. User consent is set per device group, and each session is recorded in the audit log.
+
+## Is the user told?
+
+- Ask : The device user must accept each remote control session; refusal or no answer means no session.
+
+- Notify : The user is told, without having to accept.
+
+- None : No request and no notice: meant for servers and computers without a user.
+
+- Android : The user always accepts screen sharing, at each session.
+
+On Windows, in Ask or Notify mode: if a user signs in during a session started on the sign-in screen, image and input are paused and that mode’s consent applies to them; a refusal or no answer closes the session.
+
+## What can you do in a session?
+
+- One screen or all screens : Choice of displayed screen, Economy, Balanced or High quality; H.264 video, with an image fallback.
+
+- Windows secure desktop : User Account Control and the lock screen stay visible; Ctrl+Alt+Del is sent on Windows.
+
+- Clipboard : Text copy and paste between the browser and the device, up to 128 KiB.
+
+- Shared session : Several technicians can follow the same session.
+
+## On which systems?
+
+- Windows : Yes
+
+- Linux : X11 session, or Wayland on GNOME or KDE Plasma; other Wayland desktops are not supported
+
+- macOS : Signed-in session, with the Screen Recording and Accessibility permissions granted to the agent
+
+- Android : Attended support, with the user’s consent at each session
+
+## Who can take control, and how is it tracked?
+
+- Allowed roles : Owner, administrator and technician; the read-only role cannot take control.
+
+- Audit log : Opening, connected technicians and duration of each session are recorded.
+
+- Can be turned off : An owner or administrator can turn remote control off for the whole organization; open sessions close at once.
+
+---
+
+# Remote terminal: PowerShell or shell, without taking control.
+URL: {{SITE_URL}}/en/features/remote-terminal/
+
+PALMI opens a PowerShell, cmd, sh or Bash terminal on a Windows, Linux or macOS device, right in the console. The execution account is chosen every time, SYSTEM or the signed-in user, and the session content is recorded for replay.
+
+## With which rights does the terminal open?
+
+- SYSTEM : The device’s system account (root on Linux and macOS): full rights.
+
+- Signed-in user : The terminal opens as the person signed in to the device.
+
+The context is chosen explicitly, with no default. Shells offered: PowerShell and cmd on Windows, sh and Bash on Linux and macOS. The terminal is not offered on Android.
+
+## What is kept from a terminal session?
+
+- Output and keystrokes recorded : What is displayed, each key typed and by whom, resizes and process end; a “Session recorded” banner shows it.
+
+- Passwords included : Keystrokes are recorded as typed, even when the terminal hides them: the console says so.
+
+- Restricted replay : Owners and administrators replay sessions (1× to 8× speed, keystroke view); each replay is itself recorded.
+
+- On by default, can be turned off : Kept as long as the audit log (365 days by default, set by the operator).
+
+## When does a session close?
+
+- Maximum duration and inactivity : A session closes at its maximum duration, or after a long time without input.
+
+- Changed rights : It also closes, at the latest when its authorization is renewed (a few minutes), if the technician’s rights change: role, organization, or an address no longer on the IP list.
+
+- Together : A second technician can be invited into the same session; their keystrokes carry their name.
+
+---
+
+# File transfer: upload and download without leaving the device page.
+URL: {{SITE_URL}}/en/features/file-transfer/
+
+From the page of a Windows, Linux or macOS device, PALMI browses its folders, uploads and downloads files. Each transfer is checked end to end with a SHA-256 hash.
+
+## What can you do in the file browser?
+
+- Browse and search : Navigate the device’s folders, search, create a folder.
+
+- Upload and download : Put a file on the device, get a file from the device, delete.
+
+- Service account : Files are accessed with the agent’s account: SYSTEM on Windows, root on Linux and macOS.
+
+## What are the limits?
+
+- Maximum transfer size : 8 GiB
+
+- Integrity check : SHA-256 hash checked end to end
+
+- Entries listed per folder : 5,000 at most
+
+- Systems : Windows, Linux, macOS (not Android)
+
+- Allowed roles : Owner, administrator, technician
+
+---
+
+# Scripts: one command, a whole group, one result per device.
+URL: {{SITE_URL}}/en/features/scripts/
+
+PALMI runs a PowerShell, cmd, sh or Bash script on a device, a selection or a group, and shows the output, exit code and duration of each device. Scripts are kept in a library that belongs to each organization.
+
+## How does a run work?
+
+- Organization library : Scripts are saved once and reused; PowerShell, cmd, sh and Bash.
+
+- Confirm before acting : The execution account (SYSTEM or signed-in user) is required and shown with the number of target devices before launch.
+
+- Parameters and secret parameters : Script parameters are passed as environment variables; a parameter can be declared secret.
+
+- Result per device : Output, exit code and duration; “timed out” and “offline” states when a device does not answer.
+
+## Does the agent embed a script engine?
+
+No. The agent starts the system’s own interpreter (PowerShell, cmd, sh, Bash): PALMI adds no scripting language to the agent. Scripts are not offered on Android.
+To run a script on a schedule, see scheduled tasks; for an interactive session, the remote terminal.
+
+---
+
+# Scheduled tasks: the same script, at regular intervals.
+URL: {{SITE_URL}}/en/features/scheduled-tasks/
+
+A PALMI scheduled task runs a library script again on a cron schedule, in the chosen time zone, on a selection of devices or a group. A device that is offline at run time gets the script when it comes back, within the chosen catch-up delay.
+
+## How is a scheduled task defined?
+
+- Script : A script from the organization’s library
+
+- Target devices : A selection of devices, or a group evaluated at each run: a device added to the group is served at the next run
+
+- Schedule : Cron expression (minute, hour, day, month, day of week), at most one run every 5 minutes
+
+- Time zone : Hours of the task’s time zone, daylight saving changes included
+
+- Catch-up : A device that is off or asleep at run time gets the script if it comes back within this delay
+
+- Maintenance window : Optional: runs respect the allowed time slots
+
+## What becomes of each run?
+
+Each run is an ordinary execution: output, exit code and duration per device, and a trace in the audit log.
+
+---
+
+# Software deployment: publish a package, track every device.
+URL: {{SITE_URL}}/en/features/software-deployment/
+
+PALMI installs software on a set of Windows or Linux devices and tracks the result device by device. MSI, silent EXE, winget, .deb and .rpm packages are supported, and a deployment can wait for a maintenance window.
+
+## Which package types?
+
+- MSI : Windows : .msi file uploaded to the server, installed without UI (msiexec /qn, no restart)
+
+- Silent EXE : Windows : .exe file uploaded to the server, run with its silent arguments
+
+- winget : Windows : Downloaded by the device from the winget source, by exact identifier
+
+- .deb : Debian, Ubuntu : File uploaded to the server, installed by apt-get non-interactively
+
+- .rpm : Rocky Linux, AlmaLinux, Fedora : File uploaded to the server, installed by dnf non-interactively
+
+Default success codes: 0, and 3010 (restart required). macOS packages are not offered by the console.
+
+## How do you track a deployment?
+
+- Device by device : Each device has its state: pending, running, succeeded, succeeded with restart required, failed, offline, cancelled or not applicable.
+
+- Retry failures : Devices to retry are run again without redoing the successes.
+
+- Within a maintenance window : A deployment attached to a window starts only within its time slots.
+
+- Allowed roles : Owner, administrator and technician.
+
+---
+
+# Windows updates: see what is missing, install when you choose.
+URL: {{SITE_URL}}/en/features/windows-updates/
+
+PALMI lists the pending Windows updates of each computer, with their KB number, classification and size, then installs them now or at the time you choose. Installation is tracked like a deployment, and the device does not restart on its own.
+
+## How do you install updates?
+
+- Refresh the list : The agent queries Windows Update on the computer; the search can take up to 5 minutes.
+
+- Choose the updates : Select by KB number, classification and size.
+
+- Install now or later : Immediate or scheduled installation, within a maintenance window if needed.
+
+- No forced restart : Some updates need a restart: the console says so, the device does not restart on its own.
+
+## On which systems?
+
+Windows only. On Linux, updates go through .deb or .rpm packages or through scripts.
+
+---
+
+# Maintenance windows: act when the customer planned for it.
+URL: {{SITE_URL}}/en/features/maintenance-windows/
+
+A PALMI maintenance window is a recurring time slot in which the deployments and scheduled tasks attached to it are allowed to start. It is set by days of the week, opening time, duration and time zone.
+
+## How is a window defined?
+
+- Days : One or more days of the week
+
+- Opening time : The time at which the window opens
+
+- Duration : From 1 to 1,440 minutes
+
+- Time zone : Required: the window follows the customer’s local time
+
+## What does it apply to?
+
+-
+
+- Software deployments : An attached deployment starts only within the window.
+
+- Windows updates : Scheduled update installation follows the same rule.
+
+- Scheduled tasks : The runs of a task respect the chosen window.
+
+---
+
+# Windows event logs: the Event Viewer, without taking control.
+URL: {{SITE_URL}}/en/features/windows-event-logs/
+
+PALMI reads a computer’s Windows event logs from the console, without opening an interactive session. The Application, System, Security and Setup logs and application channels are read on demand and export to CSV or JSON.
+
+## Which logs can you read?
+
+- Application, System, Setup : Every role in the organization
+
+- Application channels : Every role in the organization
+
+- Security : Separate right: owner and administrator only
+
+## How are the logs read?
+
+- On demand : Events are read on the computer when you look at them: the device must be online.
+
+- Export : Displayed events export to CSV or JSON.
+
+- Windows only : A Windows-specific feature; it is not offered on Linux, macOS or Android.
+
+---
+
+# Audit log: who did what, on which device, and when.
+URL: {{SITE_URL}}/en/features/audit-log/
+
+PALMI writes each action to an audit log that belongs to the organization: its author, target, result and date, failures as well as successes. The entry is written in the same transaction as the action, and the log is append-only.
+
+## What makes this log reliable?
+
+- Same transaction as the action : An action without a trace is not committed: the audit entry is written with it.
+
+- Append-only : A database trigger refuses any change or deletion; only retention purging removes old entries.
+
+- Two logs : One log per organization, and an instance log for the operator’s actions.
+
+- Successes and failures : A refused sign-in or a forbidden action is recorded just like a successful one.
+
+## How do you read it?
+
+- Filters : Action family, actor, target, result, dates; a dedicated filter for AI agents
+
+- Who reads it : Owner and administrator of the organization
+
+- Linked sessions : Recorded terminal sessions can be replayed from the log
+
+- Retention : 365 days by default, set by the operator
+
+- Export : No audit log export at this time
+
+---
+
+# AI agents: the assistant proposes, a person approves.
+URL: {{SITE_URL}}/en/features/ai-agents/
+
+PALMI provides an MCP server that lets an AI assistant read an organization’s fleet: devices, inventory, logs, runs, deployments, audit. An AI agent can propose a script, but nothing runs until a person approves it in the console. The feature is off by default.
+
+## How is access opened?
+
+- Off by default, twice : The MCP server is off by default on the operator side, and AI access is off by default in each organization.
+
+- OAuth sign-in with consent : The MCP client (for example Claude Code, claude.ai or ChatGPT) connects with OAuth 2.1 after a consent screen.
+
+- Limited to the active organization : The AI agent’s requests only cover the chosen organization.
+
+## What can an AI agent do?
+
+- Read the fleet : Devices, inventory, software, updates, logs, scripts, runs, deployments, windows, packages, audit
+
+- Propose a script : Nothing runs without human approval in the console; a proposal expires after 15 minutes; approving needs a recent sign-in or a one-time code
+
+- Visual troubleshooting : Session of 5 to 30 minutes, watched live, stopped at once; no Ctrl+Alt+Del or clipboard
+
+- Traceability : AI agent actions can be filtered in the audit log
+
+---
+
+# Many customers, one console.
+URL: {{SITE_URL}}/en/msp/
+
+With PALMI, an IT provider or MSP manages all its customers’ fleets from one console: one isolated organization per customer, with its members, roles, settings and audit log. Isolation between organizations is checked by a test on every continuous integration run.
+
+## How are customers kept apart?
+
+- One organization per customer : Devices, groups, scripts, packages, logs and audit belong to an organization; an organization never sees its neighbor.
+
+- Filtering in the data access layer : Each request carries an organization, and the filter applies next to the database, not only in the interface.
+
+- Tested on every integration : An isolation test creates two organizations and one resource of each type: any cross read or write must fail. A table missing from the test makes it fail.
+
+## Who can do what in an organization?
+
+- Owner : Everything, billing included
+
+- Administrator : Everything except billing: members, audit, IP list, Security log, settings
+
+- Technician : See the fleet, terminal, remote desktop, files, scripts, packages, updates, logs (except Security), enrollment tokens
+
+- Read-only : See devices and read logs (except Security)
+
+Members are invited by email (invitation valid for 7 days); there is no open sign-up. One account can belong to several organizations, with a role in each.
+
+## What do you set customer by customer?
+
+-
+
+- Features : Turn off remote control, terminal, scripts, files, packages and updates, or logs for a whole organization.
+
+- IP list : The console and its API answer only the addresses listed for the organization.
+
+- Terminal recording : On by default, can be turned off per organization.
+
+- Consent : Ask, notify or nothing, per device group.
+
+- Android download page : One permanent link per organization, password-protected if needed.
+
+- AI agent access : Off by default, opened organization by organization.
+
+## How do you start a new customer?
+
+The instance administrator creates the organization and invites its members; an enrollment token and an install command are then enough for each device, with no network setup at the customer site. See the agent and enrollment.
+
+---
+
+# An agent that runs as SYSTEM should be readable.
+URL: {{SITE_URL}}/en/security/
+
+The PALMI agent opens an encrypted connection to your server by itself: no port is opened at the customer site. It accepts only the certificate pinned at install time, every action goes through an authenticated account and leaves a trace in the audit log, and the agent’s code is public.
+
+## How does the agent connect to the server?
+
+- Connection direction : The agent opens an outbound connection to the server (usually on port 443); it opens no listening port on the device
+
+- Encryption : TLS 1.3
+
+- Server check : The agent accepts only the certificate whose SHA-256 fingerprint was pinned at install time, without asking any certificate authority; a proxy that reissues certificates makes the connection fail
+
+- Agent identity : Ed25519 signature authentication with replay protection; the private key never leaves the device
+
+- Enrollment token : Shown only once, stored as a hash, never passed as a command argument
+
+The desktop and terminal relay adds no end-to-end encryption between the browser and the agent: each leg is encrypted, and the server relays.
+
+## How is console access protected?
+
+- Two-factor authentication : Authenticator app (TOTP) and backup codes.
+
+- Invitation-only accounts : No open sign-up; password of at least 12 characters, verified address, rate limiting.
+
+- IP list per organization : IPv4 and IPv6, CIDR ranges, optional expiry; each change is logged.
+
+- Roles : Four roles per organization, decided in a single place on the server.
+
+## How are actions tracked?
+
+-
+
+- Audit log : Append-only, written in the same transaction as the action, successes and failures.
+
+- Recorded terminal sessions : Output and keystrokes, replayed only by owners and administrators.
+
+- Consent to remote control : Ask, notify or nothing, set per device group.
+
+## Are the agent binaries signed?
+
+- Windows : Not signed yet: signing is planned; check the file’s fingerprint before installing
+
+- macOS : Signed with a stable internal certificate, without Developer ID or notarization: Gatekeeper warns on first launch
+
+- Linux : Not signed at this time
+
+- All : The console shows the binary’s SHA-256 hash, to check on the device
+
+## How do you report a vulnerability?
+
+Do not open a public issue. Use GitHub private reporting or write to hello@pulsemyit.fr. Acknowledgment within 5 business days; the security advisory is published with the fixed version. Only the latest published version receives security fixes. Details: security policy (in French).
+
+---
+
+# You can read the fleet. And the code.
+URL: {{SITE_URL}}/en/open-source/
+
+PALMI is open-source software published under the GNU AGPL-3.0 license, agent included. The open-source version is the complete version: no feature is held back for a paid offer, and self-hosting needs no third-party account.
+
+## Why open code?
+
+The agent runs with SYSTEM (or root) rights on each device: it is the most privileged component of the fleet. Readable code is the only way to answer a customer who asks exactly what the binary installed on their computers does.
+
+## What does the license say?
+
+- License : GNU Affero General Public License, version 3 only (AGPL-3.0-only)
+
+- Scope : Agent, server services, console and this site
+
+- Reserved features : None: no open core, no enterprise edition, no paid feature
+
+- What is sold : The hosted offer by Pulse myIT, and services set out in the order (migration, agent installation, training…), for those who want them
+
+- Trademarks : The PALMI name and logo are not granted by the license
+
+- Third-party components : Listed in the NOTICE file
+
+## What does PALMI not do?
+
+- Not a full RMM suite : No ticketing, no CMDB, no monitoring or alerting, no managed backup or antivirus.
+
+- No Intel AMT, no iOS agent : No out-of-band management; iOS and iPadOS are not supported.
+
+- No desktop app for technicians : Everything happens in the web console.
+
+- No script engine in the agent : The agent starts the system’s own interpreter.
+
+## How do you contribute?
+
+The contribution guide (in French) explains the process: an issue first, tests in every contribution, Conventional Commits messages. Contributions are published under AGPL-3.0. Vulnerabilities are reported privately: see the Security page.
+
+---
+
+# On your server, or hosted for you.
+URL: {{SITE_URL}}/en/hosting/
+
+PALMI installs on your own Linux server with Docker Compose, without any third-party account, or can be used hosted by Pulse myIT. It is the same open-source software either way, with the same features.
+
+## What do you need to host PALMI yourself?
+
+- Server : Linux, amd64 or arm64; 2 vCPUs and 4 GB of memory for about a hundred agents
+
+- Software : Docker Engine 25 or later, Docker Compose v2
+
+- Network : Only inbound ports 80 and 443; two DNS names, for the console and for the agents
+
+- Certificates : Obtained automatically (ACME)
+
+- Email : Optional SMTP server
+
+- Services : PostgreSQL, the PALMI server, the console and the Caddy proxy, run by Docker Compose
+
+Installation is done on the command line, with no secret passed as an argument; backup and restore are documented. See the installation and operations guide (in French).
+
+## What does the hosted offer include?
+
+- Software : The same open-source software, with the same features
+
+- Service : Hosting and updates; migration, agent installation, training and specific assistance only if the order includes them
+
+- Hosting : Scaleway, Paris region
+
+- Ordering : On quotation, for business customers; no online sign-up
+
+- Contract : Monthly, renewed automatically, can be ended at each term
+
+- Assistance : Business days, 9 am to 6 pm, with no guaranteed response time
+
+- Terms : See the terms of sale (in French)
+
+For a quotation: hello@pulsemyit.fr.
+
+## Can you switch from one to the other?
+
+It is the same software on both sides. At the end of a hosted contract, the terms of sale provide for handing over the data that can be exported in the existing formats: the device list as CSV, and Windows event logs as CSV or JSON, device by device. The audit log, terminal recordings and detailed inventory cannot be exported.
+
+---
+
+# Frequently asked questions about PALMI.
+URL: {{SITE_URL}}/en/faq/
+
+PALMI is an open-source (AGPL-3.0) console for device management and remote control, built to manage the computers of several customers from one place. Here are short answers to the most frequent questions, with a link to the details.
+
+## The product
+
+### What is PALMI?
+
+PALMI is an open-source web console for device management and remote control: remote desktop and terminal, scripts, software deployment, Windows updates and event logs, audit log. An agent installed on each device connects it to the server. All features.
+
+### Is PALMI free?
+
+The software is open source, under AGPL-3.0, and can be self-hosted with no paid feature and no third-party account. Hosting by Pulse myIT and any services (migration, installation, training, support) are paid, on quotation. Hosting.
+
+### What does PALMI not do?
+
+No ticketing, no CMDB, no monitoring or alerting, no managed backup or antivirus, no Intel AMT, no desktop app for technicians, no iOS agent. Open source.
+
+### How many devices?
+
+PALMI is designed for about a hundred agents per instance, and must handle a thousand without a rewrite. A server with 2 vCPUs and 4 GB of memory is enough for about a hundred agents.
+
+## Network and systems
+
+### Do you need to open a port at the customer site?
+
+No. The agent opens an outbound connection to the server, usually on port 443, and opens no listening port on the device. Security.
+
+### Which systems are supported?
+
+Windows 10 and 11, Windows Server; Debian, Ubuntu, Rocky Linux, AlmaLinux and Fedora; the two latest macOS versions; Android 10 or later for attended support. iOS and iPadOS are not supported. The agent.
+
+### Does remote desktop work on Linux?
+
+Yes, in an X11 session, or on Wayland with GNOME or KDE Plasma. Remote desktop.
+
+## Security and traceability
+
+### Is the user told about remote control?
+
+Depending on the device group setting: they must accept, they are only notified, or nothing (meant for servers and computers without a user). On Android, they always accept. Remote desktop.
+
+### Are actions tracked?
+
+Yes. Each action, successful or refused, is written to the organization’s append-only audit log, and terminal sessions are recorded by default. Audit log.
+
+### Is traffic encrypted?
+
+Yes: TLS 1.3 between the agent and the server, with a certificate pinned at install time, and an agent identity checked by Ed25519 signature. The desktop and terminal relay does not encrypt end to end between the browser and the agent. Security.
+
+### Does the console have two-factor authentication?
+
+Yes: authenticator app (TOTP) and backup codes. Passkeys are not offered yet.
+
+### Can you restrict console access by IP address?
+
+Yes, with an IP list for each organization (IPv4, IPv6, CIDR ranges). IT providers and MSPs.
+
+### Can you connect an AI assistant?
+
+Yes, through an MCP server that is off by default. The assistant reads the fleet and can propose a script; nothing runs until a person approves it in the console. AI agents.

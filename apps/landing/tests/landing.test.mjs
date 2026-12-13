@@ -13,16 +13,22 @@ const html = readFileSync(join(ROOT, 'index.html'), 'utf8')
 const htmlEn = readFileSync(join(ROOT, 'en/index.html'), 'utf8')
 const PAGES = { 'index.html': html, 'en/index.html': htmlEn }
 
-/** Fichiers texte du paquet (html, js, mjs, md), hors node_modules et hors code tiers copié (vendor/). */
+/** Fichiers texte du paquet (html, js, mjs, md, txt, xml, css), hors node_modules et hors code tiers copié (vendor/). */
 function textFiles (dir = ROOT) {
   const out = []
   for (const name of readdirSync(dir)) {
     if (name === 'node_modules' || (dir === ROOT && name === 'vendor')) continue
     const p = join(dir, name)
     if (statSync(p).isDirectory()) out.push(...textFiles(p))
-    else if (['.html', '.js', '.mjs', '.md'].includes(extname(p))) out.push(p)
+    else if (['.html', '.js', '.mjs', '.md', '.txt', '.xml', '.css'].includes(extname(p))) out.push(p)
   }
   return out
+}
+
+/** Fichier visé par une référence relative (ou absolue depuis la racine du site) lue dans la page `name`. */
+function refFile (name, ref) {
+  const path = ref.split(/[?#]/)[0]
+  return path.startsWith('/') ? join(ROOT, path) : join(ROOT, dirname(name), path)
 }
 
 function isRelative (url) {
@@ -37,9 +43,9 @@ test('chaque src, href et url() relatif des deux pages pointe vers un fichier ex
       ...[...page.matchAll(/\burl\("?([^")]+)"?\)/g)].map((m) => m[1])
     ].filter(isRelative)
     assert.ok(refs.length > 0, `${name} : aucune référence relative trouvée`)
-    // `en/`, `../` : un dossier, servi par son index.html
+    // `en/`, `../` : un dossier, servi par son index.html ; `/…` : depuis la racine du site (issue #178)
     for (const ref of refs) {
-      const file = join(ROOT, dirname(name), ref.split(/[?#]/)[0])
+      const file = refFile(name, ref)
       assert.ok(existsSync(file), `${name} : ${ref} introuvable`)
       assert.ok(!relative(ROOT, file).startsWith('..'), `${name} : ${ref} sort du dossier servi`)
     }
@@ -286,10 +292,12 @@ test("chaque fichier relatif référencé par la page est copié dans l'image de
     ].filter(isRelative)
     assert.ok(refs.some((r) => /^(?:\.\.\/)?vendor\/fonts\//.test(r)), `${name} : aucune police de vendor/fonts référencée`)
     for (const ref of refs) {
-      // chemin depuis la racine publique, `en/` et `../` résolus ; un dossier est servi par son index.html
-      let path = relative(ROOT, join(ROOT, dirname(name), ref.split(/[?#]/)[0])).split('\\').join('/')
-      if (path === '' || path === 'en') path = `${path ? `${path}/` : ''}index.html`
-      assert.match(path, /^(?:index\.html|en\/index\.html|palmi\.css|[^/]+\.svg|(?:ecrans|juridique|partage)\/[^/]+|vendor\/[^?#]+)$/, `${name} : ${ref} ne serait pas dans l'image`)
+      // chemin depuis la racine publique, `en/`, `../` et `/…` résolus : son premier segment doit être copié
+      // (un fichier de la racine, ou un dossier copié en entier ; issue #178 : pages du site multi-pages)
+      const path = relative(ROOT, refFile(name, ref)).split('\\').join('/')
+      const top = path.split('/')[0] || 'index.html'
+      const copied = dockerfile.includes(`apps/landing/${top} `) || dockerfile.includes(`apps/landing/${top}\n`) || (top.endsWith('.svg') && dockerfile.includes('apps/landing/*.svg'))
+      assert.ok(copied, `${name} : ${ref} ne serait pas dans l'image`)
     }
   }
   // images de partage : adresses absolues, chemins de partage/
@@ -400,7 +408,7 @@ test('chaque lien relatif des pages juridiques pointe vers un fichier existant, 
 
 test('le pied de la landing mène aux pages juridiques', () => {
   for (const slug of LEGAL_PAGES) {
-    assert.ok(html.includes(`href="juridique/${slug}.html"`), `${slug} absent du pied`)
+    assert.ok(html.includes(`href="/juridique/${slug}.html"`), `${slug} absent du pied`)
   }
 })
 
@@ -593,10 +601,10 @@ test('les images de partage existent : PNG 1200 × 630 de moins de 300 Ko, une p
 })
 
 test('sélecteur de langue visible dans la barre et le menu mobile des deux pages', () => {
-  assert.ok(html.includes('<a class="lang" href="en/" hreflang="en" lang="en" aria-label="EN, English version">EN</a>'))
-  assert.ok(html.includes('<a href="en/" hreflang="en" lang="en">English</a>'))
-  assert.ok(htmlEn.includes('<a class="lang" href="../" hreflang="fr" lang="fr" aria-label="FR, version française">FR</a>'))
-  assert.ok(htmlEn.includes('<a href="../" hreflang="fr" lang="fr">Français</a>'))
+  assert.ok(html.includes('<a class="lang" href="/en/" hreflang="en" lang="en" aria-label="EN, English version">EN</a>'))
+  assert.ok(html.includes('<a href="/en/" hreflang="en" lang="en">English</a>'))
+  assert.ok(htmlEn.includes('<a class="lang" href="/" hreflang="fr" lang="fr" aria-label="FR, version française">FR</a>'))
+  assert.ok(htmlEn.includes('<a href="/" hreflang="fr" lang="fr">Français</a>'))
 })
 
 test('la version anglaise reprend les styles et les symboles de la page française, et ses textes sont traduits', () => {

@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fonctionnalités de PALMI · Console libre de prise en main et d’administration</title>
+<meta name="description" content="Inventaire, bureau et terminal à distance, scripts, déploiements, correctifs et journaux Windows, journal d’audit : toutes les fonctions de PALMI.">
+<meta name="theme-color" content="#2b0e34">
+<!-- Page générée par site/generer.mjs (issue #178) : se modifie dans site/, jamais ici. -->
+<link rel="canonical" href="{{SITE_URL}}/fonctionnalites/">
+<link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/">
+<link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/">
+<link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PALMI">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:url" content="{{SITE_URL}}/fonctionnalites/">
+<meta property="og:title" content="Fonctionnalités de PALMI · Console libre de prise en main et d’administration">
+<meta property="og:description" content="Inventaire, bureau et terminal à distance, scripts, déploiements, correctifs et journaux Windows, journal d’audit : toutes les fonctions de PALMI.">
+<meta property="og:image" content="{{SITE_URL}}/partage/palmi-fr.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fonctionnalités de PALMI · Console libre de prise en main et d’administration">
+<meta name="twitter:description" content="Inventaire, bureau et terminal à distance, scripts, déploiements, correctifs et journaux Windows, journal d’audit : toutes les fonctions de PALMI.">
+<meta name="twitter:image" content="{{SITE_URL}}/partage/palmi-fr.png">
+<meta name="twitter:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
+<link rel="icon" href="/palmi-tuile.svg" type="image/svg+xml">
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/palmi.css">
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js" defer></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","email":"hello@pulsemyit.fr","address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.","applicationCategory":"BusinessApplication","applicationSubCategory":"Administration et prise en main à distance du parc","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"featureList":["Inventaire du parc","Agent et enrôlement","Bureau à distance","Terminal à distance","Transfert de fichiers","Scripts","Tâches planifiées","Déploiement de logiciels","Correctifs Windows","Fenêtres de maintenance","Journaux Windows","Journal d’audit","Agents IA"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":"WebPage","@id":"{{SITE_URL}}/fonctionnalites/","url":"{{SITE_URL}}/fonctionnalites/","name":"Fonctionnalités de PALMI · Console libre de prise en main et d’administration","description":"Inventaire, bureau et terminal à distance, scripts, déploiements, correctifs et journaux Windows, journal d’audit : toutes les fonctions de PALMI.","inLanguage":"fr","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Accueil","item":"{{SITE_URL}}/"},{"@type":"ListItem","position":2,"name":"Fonctionnalités","item":"{{SITE_URL}}/fonctionnalites/"}]}}]}</script>
+</head>
+<body class="inner">
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="nav on-dark solid" id="nav">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="PALMI, accueil"><svg viewBox="0 0 284.75 144.25" aria-hidden="true"><use href="/palmi-logos.svg#k-logo_inverse"/></svg></a>
+    <ul>
+      <li class="deroule"><button type="button" class="ouvre courant" aria-expanded="false" aria-controls="sous-menu">Fonctionnalités<span class="chev" aria-hidden="true"></span></button>
+        <div class="panneau" id="sous-menu" hidden><ul><li><a href="/fonctionnalites/inventaire/"><span class="n">Inventaire du parc</span><span class="d">Matériel, système et logiciels de chaque appareil, recherche par version.</span></a></li><li><a href="/fonctionnalites/agent/"><span class="n">Agent et enrôlement</span><span class="d">Systèmes pris en charge, enrôlement par jeton, mises à jour par campagne.</span></a></li><li><a href="/fonctionnalites/bureau-a-distance/"><span class="n">Bureau à distance</span><span class="d">Prendre la main sur l’écran depuis le navigateur, consentement par groupe.</span></a></li><li><a href="/fonctionnalites/terminal-a-distance/"><span class="n">Terminal à distance</span><span class="d">PowerShell, cmd, sh ou Bash dans la console, session enregistrée.</span></a></li><li><a href="/fonctionnalites/transfert-de-fichiers/"><span class="n">Transfert de fichiers</span><span class="d">Parcourir, envoyer et récupérer des fichiers, empreinte vérifiée.</span></a></li><li><a href="/fonctionnalites/scripts/"><span class="n">Scripts</span><span class="d">Bibliothèque de scripts, sortie et code de retour par appareil.</span></a></li><li><a href="/fonctionnalites/taches-planifiees/"><span class="n">Tâches planifiées</span><span class="d">Scripts relancés selon une récurrence cron, rattrapage des appareils hors ligne.</span></a></li><li><a href="/fonctionnalites/deploiement-logiciels/"><span class="n">Déploiement de logiciels</span><span class="d">MSI, EXE, winget, .deb et .rpm, suivis appareil par appareil.</span></a></li><li><a href="/fonctionnalites/correctifs-windows/"><span class="n">Correctifs Windows</span><span class="d">Correctifs en attente par poste, installés tout de suite ou planifiés.</span></a></li><li><a href="/fonctionnalites/fenetres-de-maintenance/"><span class="n">Fenêtres de maintenance</span><span class="d">Plages horaires dans lesquelles déploiements et tâches démarrent.</span></a></li><li><a href="/fonctionnalites/journaux-windows/"><span class="n">Journaux Windows</span><span class="d">L’Observateur d’événements des postes, lu depuis la console.</span></a></li><li><a href="/fonctionnalites/journal-d-audit/"><span class="n">Journal d’audit</span><span class="d">Chaque action, réussite ou échec, avec auteur, cible et date.</span></a></li><li><a href="/fonctionnalites/agents-ia/"><span class="n">Agents IA</span><span class="d">Un assistant IA lit le parc et propose ; un humain valide.</span></a></li></ul><a class="tout" href="/fonctionnalites/" aria-current="page">Toutes les fonctionnalités<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></a></div></li>
+      <li><a href="/msp/">MSP</a></li>
+      <li><a href="/securite/">Sécurité</a></li>
+      <li><a href="/open-source/">Open source</a></li>
+      <li><a href="/hebergement/">Hébergement</a></li>
+      <li><a href="/faq/">FAQ</a></li>
+    </ul>
+    <a class="lang" href="/en/features/" hreflang="en" lang="en" aria-label="EN, English version">EN</a>
+    <div class="act"><a class="btn btn-p btn-sm" href="/hebergement/">Installer PALMI</a></div>
+    <button class="burger" id="burger" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="drawer" data-open="Ouvrir le menu" data-close="Fermer le menu"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-menu"/></svg></button>
+  </div>
+</header>
+<nav class="drawer" id="drawer" aria-label="Menu">
+  <button type="button" class="ouvre" aria-expanded="false" aria-controls="tiroir-fonctions">Fonctionnalités<span class="chev" aria-hidden="true"></span></button>
+  <div class="sous" id="tiroir-fonctions" hidden><a href="/fonctionnalites/">Toutes les fonctionnalités</a><a href="/fonctionnalites/inventaire/">Inventaire du parc</a><a href="/fonctionnalites/agent/">Agent et enrôlement</a><a href="/fonctionnalites/bureau-a-distance/">Bureau à distance</a><a href="/fonctionnalites/terminal-a-distance/">Terminal à distance</a><a href="/fonctionnalites/transfert-de-fichiers/">Transfert de fichiers</a><a href="/fonctionnalites/scripts/">Scripts</a><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a><a href="/fonctionnalites/fenetres-de-maintenance/">Fenêtres de maintenance</a><a href="/fonctionnalites/journaux-windows/">Journaux Windows</a><a href="/fonctionnalites/journal-d-audit/">Journal d’audit</a><a href="/fonctionnalites/agents-ia/">Agents IA</a></div>
+  <a href="/msp/">MSP</a>
+  <a href="/securite/">Sécurité</a>
+  <a href="/open-source/">Open source</a>
+  <a href="/hebergement/">Hébergement</a>
+  <a href="/faq/">FAQ</a>
+  <a href="/en/features/" hreflang="en" lang="en">English</a>
+  <a class="btn btn-p" href="/hebergement/">Installer PALMI</a>
+</nav>
+
+<main id="contenu">
+<section class="phead on-dark">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a><span class="sep" aria-hidden="true">›</span></li><li><span aria-current="page">Fonctionnalités</span></li></ol><a class="retour" href="/"><span aria-hidden="true">‹</span><span class="sr">Retour à </span>Accueil</a></nav>
+    <span class="kick">Fonctionnalités</span>
+    <h1>Tout ce qu’on fait sur un poste, depuis la console.</h1>
+    <p class="sub">Toutes les fonctions de la console, appareil par appareil ou sur un groupe.</p>
+  </div>
+</section>
+<div class="wrap"><div class="bref"><span class="kick">En bref</span><p class="lede">PALMI est une console web libre qui réunit l’inventaire du parc, la prise en main à distance, les scripts, les déploiements de logiciels, les correctifs et les journaux Windows. Chaque action passe par l’agent installé sur l’appareil et laisse une trace dans le journal d’audit de l’organisation. Toutes les fonctions sont incluses, aucune n’est réservée.</p></div></div>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><span class="kick">Connaître le parc</span><h2>Que sait la console de chaque appareil ?</h2></div></div>
+<div class="cards two">
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-inventory-2"/></svg><b><a href="/fonctionnalites/inventaire/">Inventaire du parc</a></b><p>Matériel, système, disques, réseau et logiciels installés de chaque appareil, rangé par groupe.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-computer"/></svg><b><a href="/fonctionnalites/agent/">Agent et enrôlement</a></b><p>Un jeton d’enrôlement, une commande d’installation, et l’appareil apparaît dans la console.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><span class="kick">Intervenir</span><h2>Comment intervenir sur un appareil à distance ?</h2></div></div>
+<div class="cards">
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-screen-share"/></svg><b><a href="/fonctionnalites/bureau-a-distance/">Bureau à distance</a></b><p>Prendre la main sur l’écran depuis le navigateur, avec le consentement réglé par groupe.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-terminal"/></svg><b><a href="/fonctionnalites/terminal-a-distance/">Terminal à distance</a></b><p>PowerShell, cmd, sh ou Bash, en SYSTEM ou au nom de l’utilisateur connecté, session enregistrée.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-folder-open"/></svg><b><a href="/fonctionnalites/transfert-de-fichiers/">Transfert de fichiers</a></b><p>Parcourir, envoyer et récupérer des fichiers, avec une empreinte vérifiée de bout en bout.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><span class="kick">Automatiser</span><h2>Comment agir sur plusieurs appareils à la fois ?</h2></div></div>
+<div class="cards">
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-terminal"/></svg><b><a href="/fonctionnalites/scripts/">Scripts</a></b><p>Une bibliothèque de scripts par organisation, lancés sur une sélection ou un groupe, résultat par appareil.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-sync"/></svg><b><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a></b><p>Un script de la bibliothèque relancé selon une récurrence cron, avec rattrapage des appareils hors ligne.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-policy"/></svg><b><a href="/fonctionnalites/agents-ia/">Agents IA</a></b><p>Brancher un assistant IA en lecture ; il propose, un humain valide dans la console.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><span class="kick">Déployer et corriger</span><h2>Comment installer des logiciels et des correctifs ?</h2></div></div>
+<div class="cards">
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-rocket-launch"/></svg><b><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a></b><p>MSI, EXE silencieux, winget, .deb et .rpm, suivis appareil par appareil.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-system-update-alt"/></svg><b><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a></b><p>Les correctifs en attente de chaque poste, installés tout de suite ou à l’heure choisie.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-policy"/></svg><b><a href="/fonctionnalites/fenetres-de-maintenance/">Fenêtres de maintenance</a></b><p>Les plages horaires dans lesquelles déploiements et tâches ont le droit de démarrer.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><span class="kick">Tracer</span><h2>Comment savoir ce qui s’est passé ?</h2></div></div>
+<div class="cards two">
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-receipt-long"/></svg><b><a href="/fonctionnalites/journaux-windows/">Journaux Windows</a></b><p>L’Observateur d’événements des postes, lu depuis la console sans ouvrir de session.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-history"/></svg><b><a href="/fonctionnalites/journal-d-audit/">Journal d’audit</a></b><p>Qui a fait quoi, sur quel appareil, et quand : réussites et échecs, en ajout seul.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+</div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
+<div class="head"><div><span class="kick">Par système</span><h2>Quelles fonctions sur quel système ?</h2></div></div>
+<table class="tbl"><caption class="sr">Fonctions de PALMI par système d’exploitation</caption>
+<thead><tr><th scope="col">Fonction</th><th scope="col">Windows</th><th scope="col">Linux</th><th scope="col">macOS</th><th scope="col">Android</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="/fonctionnalites/bureau-a-distance/">Bureau à distance</a></th><td>Oui</td><td>Oui (X11, ou Wayland sous GNOME ou KDE Plasma)</td><td>Oui</td><td>Oui, avec l’accord de l’utilisateur à chaque session</td></tr>
+<tr><th scope="row"><a href="/fonctionnalites/terminal-a-distance/">Terminal à distance</a></th><td>Oui (PowerShell, cmd)</td><td>Oui (sh, Bash)</td><td>Oui (sh, Bash)</td><td>Non</td></tr>
+<tr><th scope="row"><a href="/fonctionnalites/transfert-de-fichiers/">Transfert de fichiers</a></th><td>Oui</td><td>Oui</td><td>Oui</td><td>Non</td></tr>
+<tr><th scope="row"><a href="/fonctionnalites/scripts/">Scripts et tâches planifiées</a></th><td>Oui (PowerShell, cmd)</td><td>Oui (sh, Bash)</td><td>Oui (sh, Bash)</td><td>Non</td></tr>
+<tr><th scope="row"><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a></th><td>Oui (MSI, EXE, winget)</td><td>Oui (.deb, .rpm)</td><td>Non</td><td>Non</td></tr>
+<tr><th scope="row"><a href="/fonctionnalites/correctifs-windows/">Correctifs</a></th><td>Oui</td><td>Non</td><td>Non</td><td>Non</td></tr>
+<tr><th scope="row"><a href="/fonctionnalites/journaux-windows/">Journaux d’événements</a></th><td>Oui</td><td>Non</td><td>Non</td><td>Non</td></tr>
+</tbody></table><div class="prose">
+<p>Systèmes et versions de l’agent : voir <a href="/fonctionnalites/agent/">l’agent PALMI</a>.</p>
+</div>
+  </div>
+</section>
+<section class="final">
+  <div class="wrap">
+    <div class="cadre bleu"><h2>Lisez le code avant de l’installer.</h2></div>
+    <p class="sub">Documentation, guide de contribution et code de conduite sont publics. Les vulnérabilités se signalent en privé.</p>
+    <div class="ctas"><a class="btn btn-p" href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Voir le code source</a><a class="btn btn-s" href="/hebergement/">Installer PALMI</a></div>
+  </div>
+</section>
+</main>
+
+<footer id="contact">
+  <div class="wrap">
+    <div class="fgrid">
+      <div><svg class="logo" viewBox="0 0 284.75 179.989" role="img" aria-label="PALMI, Vos infrastructures, en main."><use href="/palmi-logos.svg#k-logo-signature_inverse"/></svg><p>Console libre d’administration et de prise en main à distance du parc, sous licence AGPL-3.0.</p></div>
+      <nav aria-label="Produit"><h4>Produit</h4><ul><li><a href="/fonctionnalites/">Fonctionnalités</a></li><li><a href="/msp/">Prestataires et MSP</a></li><li><a href="/securite/">Sécurité</a></li><li><a href="/hebergement/">Hébergement</a></li><li><a href="/faq/">Questions fréquentes</a></li></ul></nav>
+      <nav aria-label="Fonctions"><h4>Fonctions</h4><ul><li><a href="/fonctionnalites/inventaire/">Inventaire du parc</a></li><li><a href="/fonctionnalites/agent/">Agent et enrôlement</a></li><li><a href="/fonctionnalites/bureau-a-distance/">Bureau à distance</a></li><li><a href="/fonctionnalites/terminal-a-distance/">Terminal à distance</a></li><li><a href="/fonctionnalites/transfert-de-fichiers/">Transfert de fichiers</a></li><li><a href="/fonctionnalites/scripts/">Scripts</a></li><li><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a></li><li><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a></li><li><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a></li><li><a href="/fonctionnalites/fenetres-de-maintenance/">Fenêtres de maintenance</a></li><li><a href="/fonctionnalites/journaux-windows/">Journaux Windows</a></li><li><a href="/fonctionnalites/journal-d-audit/">Journal d’audit</a></li><li><a href="/fonctionnalites/agents-ia/">Agents IA</a></li></ul></nav>
+      <nav aria-label="Communauté"><h4>Communauté</h4><ul><li><a href="/open-source/">Code ouvert</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Code source</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/tree/main/docs" rel="noopener">Documentation</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribuer</a></li></ul></nav>
+      <nav aria-label="Informations légales"><h4>Informations légales</h4><ul><li><a href="/juridique/mentions-legales.html">Mentions légales</a></li><li><a href="/juridique/confidentialite.html">Confidentialité</a></li><li><a href="/juridique/cgu.html">CGU</a></li><li><a href="/juridique/cgv.html">CGV</a></li><li><a href="/juridique/annexe-rgpd.html">Annexe RGPD</a></li><li><a href="/juridique/conditions.html">Conditions du site</a></li></ul></nav>
+    </div>
+    <div class="fbot"><span>Un projet porté par Pulse myIT</span><a href="/plan-du-site/">Plan du site</a><a href="/en/features/" hreflang="en" lang="en">English</a><span class="mono">Code source · AGPL-3.0</span></div>
+  </div>
+</footer>
+</body>
+</html>

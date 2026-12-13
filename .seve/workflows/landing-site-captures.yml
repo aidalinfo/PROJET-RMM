@@ -1,0 +1,29 @@
+# Captures avant/après du site de la landing (issue #178), ordinateur et téléphone, pleine page :
+# tools/landing-captures/site.sh (aucun service, aucune construction). Signale aussi tout débordement
+# horizontal ou toute erreur de console des nouvelles pages. Pour une PR de la landing :
+#
+#   seve ci dispatch landing-site-captures.yml
+#   seve ci runs --workflow landing-site-captures.yml --limit 1
+#   seve ci download <run> -n landing-site-captures -D /tmp/site-captures
+#
+# Hors gate et hors `seve test` : rien ne le déclenche seul.
+name: landing-site-captures
+on:
+  workflow_call:
+  workflow_dispatch:
+concurrency:
+  group: landing-site-captures-${{ seve.ref }}
+  cancel-in-progress: true
+jobs:
+  captures:
+    runs-on: [linux, amd64]
+    timeout-minutes: 20
+    steps:
+      - name: Captures du site
+        outputs-files: ['dist']
+        run: sh tools/landing-captures/site.sh
+      - name: Publication en artefact
+        uses: seve/upload-artifact@v1
+        with:
+          name: landing-site-captures
+          path: dist/site-captures

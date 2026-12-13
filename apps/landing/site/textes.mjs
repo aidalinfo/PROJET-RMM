@@ -1,0 +1,113 @@
+// Textes communs du site (menus, pied, appels) et liens sortants, en français et en anglais (issue #178).
+// Aucune adresse du site ici : les adresses absolues passent par le jeton {{SITE_URL}} (serve.mjs).
+
+/** Liens sortants : dépôt public, documentation, contribution, contact (SECURITY.md, mentions légales). */
+export const LIENS = {
+  code: 'https://github.com/aidalinfo/PROJET-RMM',
+  docs: 'https://github.com/aidalinfo/PROJET-RMM/tree/main/docs',
+  aide: 'https://github.com/aidalinfo/PROJET-RMM/tree/main/packages/user-docs/content',
+  installation: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md',
+  contribuer: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md',
+  securite: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/SECURITY.md',
+  signalement: 'https://github.com/aidalinfo/PROJET-RMM/security/advisories/new',
+  licence: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/LICENSE',
+  notice: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/NOTICE',
+  courriel: 'hello@pulsemyit.fr',
+  /** Pages du menu principal, dans l'ordre. */
+  menu: ['fonctionnalites', 'msp', 'securite', 'open-source', 'hebergement', 'faq'],
+  /** Colonne « Produit » du pied. */
+  piedProduit: ['fonctionnalites', 'msp', 'securite', 'hebergement', 'faq'],
+  /** Liens de la page 404. */
+  introuvable: ['accueil', 'fonctionnalites', 'faq']
+}
+
+const JURIDIQUE_FR = [
+  ['mentions-legales', 'Mentions légales'], ['confidentialite', 'Confidentialité'], ['cgu', 'CGU'],
+  ['cgv', 'CGV'], ['annexe-rgpd', 'Annexe RGPD'], ['conditions', 'Conditions du site']
+]
+
+export const TEXTES = {
+  fr: {
+    locale: 'fr_FR',
+    skip: 'Aller au contenu',
+    logoAccueil: 'PALMI, accueil',
+    logoSignature: 'PALMI, Vos infrastructures, en main.',
+    menu: 'Menu',
+    menuOuvrir: 'Ouvrir le menu',
+    menuFermer: 'Fermer le menu',
+    autreLangue: { court: 'EN', long: 'English', aria: 'EN, English version' },
+    voirCode: 'Voir le code',
+    installer: 'Installer PALMI',
+    codeSource: 'Code source',
+    documentation: 'Documentation',
+    contribuer: 'Contribuer',
+    offreHebergee: 'Offre hébergée',
+    vulnerabilite: 'Signaler une vulnérabilité',
+    porte: 'Un projet porté par Pulse myIT',
+    donneesFictives: 'Écrans de la console : données fictives',
+    filAriane: 'Fil d’Ariane',
+    enSavoirPlus: 'Découvrir',
+    enBref: 'En bref',
+    toutesFonctions: 'Toutes les fonctionnalités',
+    retour: 'Retour à',
+    voirAussi: 'À lire aussi :',
+    planDuSite: 'Plan du site',
+    pied: { fonctions: 'Fonctions', produit: 'Produit', communaute: 'Communauté', legal: 'Informations légales', phrase: 'Console libre d’administration et de prise en main à distance du parc, sous licence AGPL-3.0.' },
+    juridique: JURIDIQUE_FR,
+    voisines: { kick: 'Aller plus loin', titre: 'Autres fonctions' },
+    final: {
+      titre: 'Lisez le code avant de l’installer.',
+      texte: 'Documentation, guide de contribution et code de conduite sont publics. Les vulnérabilités se signalent en privé.',
+      code: 'Voir le code source'
+    },
+    ogAlt: 'PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.',
+    logiciel: {
+      description: 'Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.',
+      categorie: 'Administration et prise en main à distance du parc',
+      systemes: 'Windows, Linux, macOS, Android'
+    }
+  },
+  en: {
+    locale: 'en_US',
+    skip: 'Skip to content',
+    logoAccueil: 'PALMI, home',
+    logoSignature: 'PALMI',
+    menu: 'Menu',
+    menuOuvrir: 'Open the menu',
+    menuFermer: 'Close the menu',
+    autreLangue: { court: 'FR', long: 'Français', aria: 'FR, version française' },
+    voirCode: 'View the code',
+    installer: 'Install PALMI',
+    codeSource: 'Source code',
+    documentation: 'Documentation',
+    contribuer: 'Contribute',
+    offreHebergee: 'Hosted offer',
+    vulnerabilite: 'Report a vulnerability',
+    porte: 'A project backed by Pulse myIT',
+    donneesFictives: 'Console screens: sample data',
+    filAriane: 'Breadcrumb',
+    enSavoirPlus: 'Discover',
+    enBref: 'In brief',
+    toutesFonctions: 'All features',
+    retour: 'Back to',
+    voirAussi: 'See also:',
+    planDuSite: 'Site map',
+    pied: { fonctions: 'Features', produit: 'Product', communaute: 'Community', legal: 'Legal (in French)', phrase: 'Open-source console to manage and remotely control your fleet, under the AGPL-3.0 license.' },
+    juridique: [
+      ['mentions-legales', 'Legal notice'], ['confidentialite', 'Privacy'], ['cgu', 'Terms of use'],
+      ['cgv', 'Terms of sale'], ['annexe-rgpd', 'GDPR appendix'], ['conditions', 'Site terms']
+    ],
+    voisines: { kick: 'Go further', titre: 'Other features' },
+    final: {
+      titre: 'Read the code before you install it.',
+      texte: 'Documentation, contribution guide and code of conduct are public. Vulnerabilities are reported privately.',
+      code: 'View the source code'
+    },
+    ogAlt: 'PALMI, Your infrastructure, in hand. Open-source software under AGPL-3.0.',
+    logiciel: {
+      description: 'Open-source (AGPL-3.0) console to manage and remotely control your fleet: remote desktop, terminal, scripts, deployments, Windows updates and event logs, audit log, one organization at a time.',
+      categorie: 'Remote management and remote control of computers',
+      systemes: 'Windows, Linux, macOS, Android'
+    }
+  }
+}

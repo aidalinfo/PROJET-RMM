@@ -1,0 +1,427 @@
+// Site multi-pages (issue #178) : pages générées à jour, liens internes sans lien mort, une balise title,
+// une meta description, un h1 et une canonique uniques par page, hreflang en paires, sitemap = liste des
+// pages, JSON-LD valide, robots.txt et llms.txt, vraie 404, image de production. node:test, sans dépendance.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { SITE_URL, contentSecurityPolicy, landingServer, renderPage } from '../serve.mjs'
+import { AI_BOTS, generate, indexables, legalPages } from '../site/generer.mjs'
+import { fileOf, page, pages } from '../site/pages.mjs'
+import { LIENS, TEXTES } from '../site/textes.mjs'
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const LANGS = ['fr', 'en']
+const read = (file) => readFileSync(join(ROOT, file), 'utf8')
+
+/** Toutes les pages HTML publiques (hors vendor/, site/, tests/). */
+function htmlFiles (dir = ROOT) {
+  const out = []
+  for (const name of readdirSync(dir)) {
+    if (dir === ROOT && ['vendor', 'site', 'tests', 'node_modules'].includes(name)) continue
+    const p = join(dir, name)
+    if (statSync(p).isDirectory()) out.push(...htmlFiles(p))
+    else if (p.endsWith('.html')) out.push(relative(ROOT, p).split('\\').join('/'))
+  }
+  return out.sort()
+}
+
+/** Fichier servi pour un chemin de l'URL (`/x/` → x/index.html), ou null s'il n'existe pas. */
+function served (path) {
+  const file = join(ROOT, decodeURIComponent(path))
+  if (path.endsWith('/')) return existsSync(join(file, 'index.html')) ? join(file, 'index.html') : null
+  return existsSync(file) && statSync(file).isFile() ? file : null
+}
+
+/** Chemin absolu (depuis la racine du site) d'une référence lue dans `file`. */
+function resolveRef (file, ref) {
+  const clean = ref.split('#')[0].split('?')[0]
+  if (clean === '') return `/${file}`
+  if (clean.startsWith('/')) return clean
+  const abs = join('/', dirname(file), clean).split('\\').join('/')
+  return clean.endsWith('/') && !abs.endsWith('/') ? `${abs}/` : abs
+}
+
+const internal = (ref) => !/^(?:[a-z][a-z0-9+.-]*:|\/\/|\{\{SITE_URL\}\})/i.test(ref)
+
+test('les fichiers engagés sont à jour : relancer `pnpm --filter @rmm/landing pages` après une retouche de site/', () => {
+  for (const [file, content] of generate()) {
+    assert.ok(existsSync(join(ROOT, file)), `${file} absent : relancer le générateur`)
+    assert.equal(read(file), content, `${file} diffère de ce que produit site/generer.mjs`)
+  }
+})
+
+test('aucun lien interne mort : chaque href et src mène à un fichier, chaque ancre à un id', () => {
+  for (const file of htmlFiles()) {
+    const html = read(file)
+    const refs = [...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]).filter(internal)
+    for (const ref of refs) {
+      const path = resolveRef(file, ref)
+      const target = served(path)
+      assert.ok(target, `${file} : ${ref} ne mène à aucun fichier`)
+      const hash = ref.split('#')[1]
+      // ancre : un id de la page visée (les symboles d'un sprite comptent : `/icones.svg#i-menu`)
+      if (hash) assert.ok(readFileSync(target, 'utf8').includes(`id="${hash}"`), `${file} : ${ref}, ancre introuvable`)
+    }
+  }
+})
+
+test('chaque page a une balise title, une meta description et un h1, uniques sur le site', () => {
+  const seen = { title: new Map(), description: new Map(), h1: new Map() }
+  for (const p of indexables()) {
+    for (const l of LANGS) {
+      const file = fileOf(p.key, l) ?? null
+      const html = p.home ? read(l === 'fr' ? 'index.html' : 'en/index.html') : read(file)
+      const name = p.home ? `${l}:accueil` : file
+      const titles = [...html.matchAll(/<title>([^<]+)<\/title>/g)]
+      const descriptions = [...html.matchAll(/<meta name="description" content="([^"]+)">/g)]
+      const h1 = [...html.matchAll(/<h1>([\s\S]*?)<\/h1>/g)]
+      assert.equal(titles.length, 1, `${name} : ${titles.length} title`)
+      assert.equal(descriptions.length, 1, `${name} : ${descriptions.length} meta description`)
+      assert.equal(h1.length, 1, `${name} : ${h1.length} h1`)
+      assert.ok(descriptions[0][1].length <= 170, `${name} : meta description de ${descriptions[0][1].length} caractères`)
+      for (const [kind, value] of [['title', titles[0][1]], ['description', descriptions[0][1]], ['h1', h1[0][1]]]) {
+        assert.ok(!seen[kind].has(value), `${name} : ${kind} déjà utilisé par ${seen[kind].get(value)}`)
+        seen[kind].set(value, name)
+      }
+    }
+  }
+})
+
+/** Liens canonique et alternatifs d'une page, rendue pour `site`. */
+function links (html) {
+  return [...html.matchAll(/<link rel="(canonical|alternate)"(?: hreflang="([^"]+)")? href="([^"]+)">/g)].map((m) => [m[1], m[2] ?? '', m[3]])
+}
+
+for (const site of [SITE_URL, 'https://preprod.example.org']) {
+  test(`canonique, hreflang en paires et og:url de chaque page, adresse ${site}`, () => {
+    const canon = new Set()
+    for (const p of indexables()) {
+      for (const l of LANGS) {
+        const raw = p.home ? read(l === 'fr' ? 'index.html' : 'en/index.html') : read(fileOf(p.key, l))
+        const html = renderPage(raw, site)
+        assert.ok(!html.includes('{{SITE_URL}}'))
+        assert.match(html, new RegExp(`^<!doctype html>\\n<html lang="${l}">`), `${p.key}/${l} : html lang`)
+        const want = [
+          ['canonical', '', `${site}${p[l].path}`],
+          ['alternate', 'fr', `${site}${p.fr.path}`],
+          ['alternate', 'en', `${site}${p.en.path}`],
+          ['alternate', 'x-default', `${site}${p.fr.path}`]
+        ]
+        assert.deepEqual(links(html), want, `${p.key}/${l} : canonique et hreflang`)
+        assert.ok(!canon.has(want[0][2]), `${p.key}/${l} : canonique en double`)
+        canon.add(want[0][2])
+        assert.ok(html.includes(`<meta property="og:url" content="${site}${p[l].path}">`), `${p.key}/${l} : og:url`)
+        assert.ok(html.includes(`<meta property="og:image" content="${site}/partage/palmi-${l}.png">`), `${p.key}/${l} : og:image`)
+        // le sélecteur de langue mène à la page jumelle
+        const other = l === 'fr' ? 'en' : 'fr'
+        assert.ok(html.includes(`<a class="lang" href="${p[other].path}" hreflang="${other}" lang="${other}"`), `${p.key}/${l} : sélecteur de langue`)
+      }
+    }
+  })
+}
+
+test('les pages 404 ne sont ni indexées ni canoniques, et mènent aux rubriques', () => {
+  for (const file of ['404.html', 'en/404.html']) {
+    const html = read(file)
+    assert.match(html, /<meta name="robots" content="noindex">/)
+    assert.ok(!/rel="canonical"|hreflang="x-default"/.test(html), `${file} : canonique ou hreflang`)
+    for (const k of ['fonctionnalites', 'msp', 'securite', 'hebergement', 'faq']) {
+      assert.ok(html.includes(`href="${page(k)[file.startsWith('en/') ? 'en' : 'fr'].path}"`), `${file} : lien vers ${k}`)
+    }
+  }
+})
+
+test('sitemap.xml : exactement les pages indexables (deux langues) et les pages juridiques en vigueur', () => {
+  const xml = renderPage(read('sitemap.xml'), SITE_URL)
+  assert.match(xml, /^<\?xml version="1.0" encoding="UTF-8"\?>/)
+  const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].slice(SITE_URL.length))
+  const want = [...indexables().flatMap((p) => LANGS.map((l) => p[l].path)), ...legalPages()]
+  assert.deepEqual([...locs].sort(), [...want].sort())
+  assert.equal(new Set(locs).size, locs.length, 'adresse en double')
+  for (const path of locs) assert.ok(served(path), `${path} : aucun fichier`)
+  // chaque page bilingue porte ses trois alternatives
+  assert.equal([...xml.matchAll(/<xhtml:link rel="alternate" hreflang="(?:fr|en|x-default)"/g)].length, indexables().length * LANGS.length * 3)
+  // pages exclues : la 404, les projets juridiques non indexés
+  assert.ok(!/404/.test(locs.join(' ')))
+  for (const f of readdirSync(join(ROOT, 'juridique')).filter((x) => x.endsWith('.html'))) {
+    const draft = /noindex/.test(read(`juridique/${f}`))
+    assert.equal(locs.includes(`/juridique/${f}`), !draft, `juridique/${f}`)
+  }
+})
+
+/** Graphe JSON-LD d'une page (un seul bloc attendu, JSON valide). */
+function graph (html, name) {
+  const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+  assert.equal(blocks.length, 1, `${name} : ${blocks.length} bloc(s) JSON-LD`)
+  const data = JSON.parse(renderPage(blocks[0][1], SITE_URL))
+  assert.equal(data['@context'], 'https://schema.org')
+  return data['@graph']
+}
+
+test('JSON-LD valide : éditeur, site, logiciel sur chaque page ; fil d’Ariane des pages intérieures ; FAQPage', () => {
+  for (const p of indexables()) {
+    for (const l of LANGS) {
+      const name = `${p.key}/${l}`
+      const html = p.home ? read(l === 'fr' ? 'index.html' : 'en/index.html') : read(fileOf(p.key, l))
+      const nodes = graph(html, name)
+      const byType = (t) => nodes.filter((n) => [].concat(n['@type']).includes(t))
+      assert.equal(byType('Organization').length, 1, `${name} : Organization`)
+      assert.equal(byType('WebSite').length, 1, `${name} : WebSite`)
+      const app = byType('SoftwareApplication')[0]
+      assert.ok(app, `${name} : SoftwareApplication`)
+      assert.equal(app.license, 'https://www.gnu.org/licenses/agpl-3.0.html')
+      assert.equal(app.operatingSystem, 'Windows, Linux, macOS, Android')
+      // aucun prix ni note inventés
+      assert.ok(!('offers' in app) && !('aggregateRating' in app) && !('review' in app), `${name} : prix ou note`)
+      const web = byType('WebPage')[0]
+      assert.equal(web.url, `${SITE_URL}${p[l].path}`, `${name} : WebPage.url`)
+      assert.equal(web.inLanguage, l)
+      if (p.parent) {
+        const items = web.breadcrumb.itemListElement
+        assert.equal(web.breadcrumb['@type'], 'BreadcrumbList')
+        assert.equal(items[0].item, `${SITE_URL}${page('accueil')[l].path}`)
+        assert.equal(items.at(-1).item, `${SITE_URL}${p[l].path}`)
+        items.forEach((it, i) => assert.equal(it.position, i + 1))
+        // fil d'Ariane visible identique
+        const visible = [...html.match(/<nav class="crumbs"[\s\S]*?<\/nav>/)[0].matchAll(/<li>(?:<a [^>]*>|<span [^>]*>)([^<]+)</g)].map((m) => m[1])
+        assert.deepEqual(visible, items.map((it) => it.name), `${name} : fil d’Ariane`)
+      } else {
+        assert.ok(!web.breadcrumb, `${name} : fil d’Ariane sur l’accueil`)
+      }
+      if (p[l].faq) {
+        assert.deepEqual([].concat(web['@type']).sort(), ['FAQPage', 'WebPage'])
+        const questions = p[l].faq.flatMap((g) => g.questions)
+        assert.equal(web.mainEntity.length, questions.length)
+        assert.equal([...html.matchAll(/<details>/g)].length, questions.length, `${name} : questions visibles`)
+        for (const q of web.mainEntity) assert.ok(q.acceptedAnswer.text.length > 20 && !/</.test(q.acceptedAnswer.text))
+      }
+    }
+  }
+})
+
+test('chaque page intérieure a un fil d’Ariane, le menu principal et le pied complet', () => {
+  const pageFiles = pages().filter((p) => !p.home && !p.noindex)
+  for (const p of pages()) {
+    for (const l of LANGS) {
+      const html = p.home ? read(l === 'fr' ? 'index.html' : 'en/index.html') : read(fileOf(p.key, l))
+      const name = `${p.key}/${l}`
+      const foot = html.match(/<footer id="contact">[\s\S]*?<\/footer>/)?.[0]
+      assert.ok(foot, `${name} : pied`)
+      for (const q of pageFiles.filter((x) => x.key !== 'plan')) assert.ok(foot.includes(`href="${q[l].path}"`), `${name} : ${q.key} absent du pied`)
+      assert.ok(foot.includes(`href="${page('plan')[l].path}"`), `${name} : plan du site absent du pied`)
+      for (const slug of ['mentions-legales', 'confidentialite', 'cgu', 'cgv', 'annexe-rgpd', 'conditions']) {
+        assert.ok(foot.includes(`href="/juridique/${slug}.html"`), `${name} : ${slug} absent du pied`)
+      }
+      const nav = html.match(/<header class="nav on-dark(?: solid)?" id="nav">[\s\S]*?<\/header>/)?.[0]
+      for (const k of ['fonctionnalites', 'msp', 'securite', 'open-source', 'hebergement', 'faq']) assert.ok(nav.includes(`href="${page(k)[l].path}"`), `${name} : ${k} absent du menu`)
+      if (p.parent) assert.match(html, /<nav class="crumbs" aria-label="[^"]+"><ol>/, `${name} : fil d’Ariane`)
+    }
+  }
+})
+
+test('maillage : chaque page fonction finit par trois « Autres fonctions », mène à MSP ou Sécurité, et à un appel à l’action', () => {
+  const features = pages().filter((p) => p.parent === 'fonctionnalites')
+  assert.ok(features.length >= 10, `${features.length} pages fonction`)
+  for (const p of features) {
+    assert.equal(p.voisines.length, 3, `${p.key} : ${p.voisines.length} voisines`)
+    assert.ok(p.voir.some((k) => ['msp', 'securite'].includes(k)), `${p.key} : ni MSP ni Sécurité`)
+    for (const l of LANGS) {
+      const html = read(fileOf(p.key, l))
+      for (const k of p.voisines) assert.ok(html.includes(`<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#${page(k).icon}"/></svg><b><a href="${page(k)[l].path}">`), `${p.key}/${l} : carte vers ${k}`)
+      const voir = html.match(/<p class="voir">[\s\S]*?<\/p>/)?.[0] ?? ''
+      for (const k of p.voir) assert.ok(voir.includes(`href="${page(k)[l].path}"`), `${p.key}/${l} : lien vers ${k}`)
+      assert.match(html, /<section class="final">[\s\S]*class="btn btn-p"/, `${p.key}/${l} : appel final`)
+      // chaque page fonction est listée par le hub
+      assert.ok(read(fileOf('fonctionnalites', l)).includes(`href="${p[l].path}"`), `${p.key}/${l} : absente du hub`)
+    }
+  }
+})
+
+test('réponse directe « En bref » sous l’en-tête de chaque page : 3 phrases et 60 mots au plus, en clair', () => {
+  for (const p of indexables().filter((x) => !x.home)) {
+    for (const l of LANGS) {
+      const lede = p[l].lede.replace(/<[^>]+>/g, '')
+      const sentences = lede.split(/[.!?](?:\s|$)/).filter((s) => s.trim())
+      assert.ok(sentences.length >= 1 && sentences.length <= 3, `${p.key}/${l} : ${sentences.length} phrases`)
+      assert.ok(lede.split(/\s+/).length <= 60, `${p.key}/${l} : plus de 60 mots`)
+      assert.ok(lede.length >= 80, `${p.key}/${l} : réponse trop courte`)
+      const html = read(fileOf(p.key, l))
+      assert.ok(html.includes(`<div class="bref"><span class="kick">${TEXTES[l].enBref}</span><p class="lede">${p[l].lede}</p></div>`), `${p.key}/${l} : bloc « En bref »`)
+      assert.ok(html.indexOf('class="bref"') > html.indexOf('</h1>'), `${p.key}/${l} : « En bref » sous le h1`)
+    }
+  }
+})
+
+test('les pages anglaises sont traduites : aucun mot français courant dans le texte visible', () => {
+  for (const p of pages().filter((x) => !x.home)) {
+    const html = read(fileOf(p.key, 'en'))
+    const visible = html.replace(/<head>[\s\S]*?<\/head>|<script[\s\S]*?<\/script>|<svg[\s\S]*?<\/svg>|<!--[\s\S]*?-->/g, ' ')
+      .replace(/<[^>]*\blang="fr"[^>]*>[^<]*<\/a>/g, ' ')
+    const attrs = [...visible.matchAll(/\b(?:alt|aria-label)="([^"]*)"/g)].map((m) => m[1]).join(' ')
+    const text = `${visible.replace(/<[^>]+>/g, ' ')} ${attrs}`
+    for (const word of ['le', 'la', 'les', 'des', 'du', 'une', 'et', 'est', 'pour', 'avec', 'appareils', 'organisation', 'Fonctions', 'Hébergement']) {
+      assert.ok(!new RegExp(`(?:^|[\\s,.:;(])${word}(?=[\\s,.:;)])`).test(text), `${p.key}/en : mot français « ${word} »`)
+    }
+  }
+})
+
+test('robots.txt admet tout le site, les robots d’IA nommés, et indique le sitemap', () => {
+  const txt = renderPage(read('robots.txt'), SITE_URL)
+  assert.ok(!/^Disallow: \/\s*$/m.test(txt), 'Disallow: / interdit')
+  for (const bot of ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended']) assert.ok(AI_BOTS.includes(bot) && txt.includes(`User-agent: ${bot}\n`), bot)
+  assert.ok(txt.includes(`Sitemap: ${SITE_URL}/sitemap.xml\n`))
+})
+
+test('llms.txt (format llmstxt.org) mène à chaque page indexable ; llms-full.txt reprend leur texte', () => {
+  const txt = renderPage(read('llms.txt'), SITE_URL)
+  assert.match(txt, /^# PALMI\n\n> \S/)
+  for (const p of indexables()) for (const l of LANGS) assert.ok(txt.includes(`](${SITE_URL}${p[l].path})`), `${p.key}/${l} absente de llms.txt`)
+  const full = renderPage(read('llms-full.txt'), SITE_URL)
+  for (const p of indexables().filter((x) => !x.home && x.key !== 'plan')) {
+    for (const l of LANGS) assert.ok(full.includes(`URL: ${SITE_URL}${p[l].path}\n`), `${p.key}/${l} absente de llms-full.txt`)
+  }
+  assert.ok(!/<[a-z]/i.test(full.replace(/<[^>]*@[^>]*>/g, '')), 'balise HTML restée dans llms-full.txt')
+})
+
+test('le serveur sert les adresses propres, redirige sans barre finale, et renvoie une vraie 404', async (t) => {
+  const server = landingServer(ROOT, { site: 'https://preprod.example.org' })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const base = `http://127.0.0.1:${server.address().port}`
+  for (const p of pages().filter((x) => !x.noindex)) {
+    for (const l of LANGS) {
+      const r = await fetch(base + p[l].path)
+      const body = await r.text()
+      assert.equal(r.status, 200, p[l].path)
+      assert.equal(r.headers.get('content-security-policy'), contentSecurityPolicy(body))
+      assert.ok(!body.includes('{{SITE_URL}}'))
+    }
+  }
+  const redirect = await fetch(`${base}/fonctionnalites/scripts`, { redirect: 'manual' })
+  await redirect.text()
+  assert.equal(redirect.status, 301)
+  assert.equal(redirect.headers.get('location'), '/fonctionnalites/scripts/')
+  for (const [path, lang] of [['/absent/', 'fr'], ['/fonctionnalites/absente/', 'fr'], ['/en/missing', 'en']]) {
+    const r = await fetch(base + path)
+    const body = await r.text()
+    assert.equal(r.status, 404, path)
+    assert.match(r.headers.get('content-type'), /^text\/html/)
+    assert.match(body, new RegExp(`<html lang="${lang}">`), path)
+    assert.match(body, /<meta name="robots" content="noindex">/)
+    assert.equal(r.headers.get('content-security-policy'), contentSecurityPolicy(body))
+  }
+  for (const [path, type] of [['/sitemap.xml', 'application/xml'], ['/robots.txt', 'text/plain'], ['/llms.txt', 'text/plain'], ['/llms-full.txt', 'text/plain'], ['/site.css', 'text/css'], ['/site.js', 'text/javascript'], ['/icones.svg', 'image/svg+xml']]) {
+    const r = await fetch(base + path)
+    const body = await r.text()
+    assert.equal(r.status, 200, path)
+    assert.ok(r.headers.get('content-type').startsWith(type), `${path} : ${r.headers.get('content-type')}`)
+    assert.ok(!body.includes('{{SITE_URL}}'), `${path} : jeton non remplacé`)
+  }
+  assert.ok((await (await fetch(`${base}/sitemap.xml`)).text()).includes('<loc>https://preprod.example.org/msp/</loc>'))
+})
+
+test('site.css : jetons de palmi.css seulement, et partie « Commun » identique aux styles de index.html', () => {
+  const css = read('site.css')
+  const palmi = Object.keys(Object.fromEntries([...read('palmi.css').matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => [m[1], 1])))
+  for (const token of palmi) assert.ok(!css.includes(`${token}:`), `site.css redéfinit ${token}`)
+  for (const [, token] of css.matchAll(/var\((--[a-z0-9-]+)/g)) assert.ok(palmi.includes(token), `site.css : ${token} absent de palmi.css`)
+  const home = read('index.html').match(/<style>([\s\S]*?)<\/style>/)[1]
+  const common = css.slice(css.indexOf('/* ---------- Commun'), css.indexOf('/* ---------- Pages intérieures'))
+  const rules = [...common.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/[^{}\n]+\{[^{}]*\}/g)].map((m) => m[0].trim())
+  assert.ok(rules.length > 40, `${rules.length} règles communes`)
+  for (const rule of rules) assert.ok(home.includes(rule), `règle commune absente de index.html : ${rule}`)
+  // polices : mêmes fichiers que la page d'accueil
+  for (const [, url] of css.matchAll(/url\("(vendor\/[^"]+)"\)/g)) assert.ok(home.includes(`url("${url}")`), url)
+})
+
+test('icones.svg reprend les symboles de index.html ; site.js est le seul script des pages intérieures', () => {
+  const home = read('index.html')
+  const sprite = read('icones.svg')
+  for (const [symbol] of home.matchAll(/<symbol id="i-[^"]+"[\s\S]*?<\/symbol>/g)) assert.ok(sprite.includes(symbol))
+  for (const p of pages().filter((x) => !x.home)) {
+    for (const l of LANGS) {
+      const html = read(fileOf(p.key, l))
+      const scripts = [...html.matchAll(/<script\b([^>]*)>/g)].map((m) => m[1].trim())
+      assert.deepEqual(scripts, ['src="/site.js" defer', 'type="application/ld+json"'], `${p.key}/${l} : scripts`)
+    }
+  }
+})
+
+test("l'image de production copie chaque fichier et dossier public de la landing", () => {
+  const dockerfile = readFileSync(join(ROOT, '../../build/landing/Dockerfile'), 'utf8')
+  const copied = [...dockerfile.matchAll(/^COPY (apps\/landing\/[^\n]+) \/app\/public\/?[^\s]*$/gm)].flatMap((m) => m[1].split(' ')).map((s) => s.replace('apps/landing/', ''))
+  const PRIVATE = new Set(['README.md', 'package.json', 'serve.mjs', 'site', 'tests', 'node_modules'])
+  for (const name of readdirSync(ROOT).filter((n) => !PRIVATE.has(n) && !n.startsWith('.'))) {
+    const ok = copied.includes(name) || (name.endsWith('.svg') && copied.includes('*.svg'))
+    assert.ok(ok, `${name} n'est pas copié dans l'image (build/landing/Dockerfile)`)
+  }
+})
+
+test('gabarit des pages intérieures : barre foncée, sous-menu des fonctions, tiroir en accordéon, page en cours', () => {
+  const features = pages().filter((p) => p.parent === 'fonctionnalites')
+  for (const p of pages().filter((x) => !x.home)) {
+    for (const l of LANGS) {
+      const html = read(fileOf(p.key, l))
+      const name = `${p.key}/${l}`
+      const nav = html.match(/<header class="nav on-dark solid" id="nav">[\s\S]*?<\/header>/)?.[0]
+      assert.ok(nav, `${name} : barre toujours foncée`)
+      // six entrées, langue, un seul bouton (pas de « Voir le code »)
+      assert.equal(nav.match(/<div class="act">([\s\S]*?)<\/div>/)[1].match(/class="btn/g).length, 1, `${name} : bouton principal seul`)
+      const top = nav.match(/<div class="wrap">[\s\S]*?<ul>([\s\S]*)<\/ul>\s*<a class="lang"/)[1]
+      assert.equal(top.match(/^ {6}<li/gm).length, 6, `${name} : six entrées`)
+      assert.match(nav, /<button type="button" class="ouvre[^"]*" aria-expanded="false" aria-controls="sous-menu">/, `${name} : sous-menu`)
+      const panel = nav.match(/<div class="panneau" id="sous-menu" hidden>[\s\S]*?<\/div><\/li>/)?.[0] ?? ''
+      for (const f of features) assert.ok(panel.includes(`href="${f[l].path}"`), `${name} : ${f.key} absent du sous-menu`)
+      assert.ok(panel.includes(`<a class="tout" href="${page('fonctionnalites')[l].path}"`), `${name} : « Toutes les fonctionnalités »`)
+      // page en cours : aria-current sur son seul lien du menu
+      if (LIENS.menu.includes(p.key) && p.key !== 'fonctionnalites') assert.ok(top.includes(`<a href="${p[l].path}" aria-current="page">`), `${name} : page en cours`)
+      if (p.parent === 'fonctionnalites') assert.match(top, /class="ouvre courant"/, `${name} : rubrique en cours`)
+      const drawer = html.match(/<nav class="drawer" id="drawer"[\s\S]*?<\/nav>/)[0]
+      assert.match(drawer, /<button type="button" class="ouvre" aria-expanded="false" aria-controls="tiroir-fonctions">/, `${name} : accordéon`)
+      for (const f of features) assert.ok(drawer.includes(`href="${f[l].path}"`), `${name} : ${f.key} absent du tiroir`)
+      assert.match(drawer, /<a class="btn btn-p" href="[^"]+">[^<]+<\/a>\s*<\/nav>$/, `${name} : bouton principal en bas du tiroir`)
+      // fil d'Ariane : séparateurs décoratifs, lien retour vers le parent pour le téléphone
+      if (p.parent) {
+        const c = html.match(/<nav class="crumbs"[\s\S]*?<\/nav>/)[0]
+        assert.ok(!/<span class="sep"(?! aria-hidden="true")/.test(c), `${name} : séparateur lu`)
+        assert.ok(c.includes(`<a class="retour" href="${page(p.parent)[l].path}">`), `${name} : lien retour`)
+      }
+    }
+  }
+})
+
+test('404 : en-tête sans fil d’Ariane, h1 « Page introuvable », trois liens (accueil, fonctionnalités, FAQ)', () => {
+  for (const [file, l, h1] of [['404.html', 'fr', 'Page introuvable'], ['en/404.html', 'en', 'Page not found']]) {
+    const html = read(file)
+    assert.ok(html.includes(`<h1>${h1}</h1>`), `${file} : h1`)
+    assert.ok(!html.includes('class="crumbs"') && !html.includes('class="bref"'), `${file} : fil d’Ariane ou « En bref »`)
+    const links = [...html.match(/<ul class="liens">[\s\S]*?<\/ul>/)[0].matchAll(/<a href="([^"]+)"/g)].map((m) => m[1])
+    assert.deepEqual(links, ['accueil', 'fonctionnalites', 'faq'].map((k) => page(k)[l].path), `${file} : liens`)
+  }
+})
+
+test('pied : logo et phrase, Produit, Fonctions, Communauté, Informations légales ; plan du site en bas', () => {
+  for (const l of LANGS) {
+    for (const file of [l === 'fr' ? 'index.html' : 'en/index.html', fileOf('msp', l)]) {
+      const foot = read(file).match(/<footer id="contact">[\s\S]*?<\/footer>/)[0]
+      const heads = [...foot.matchAll(/<h4>([^<]+)<\/h4>/g)].map((m) => m[1])
+      const t = TEXTES[l].pied
+      assert.deepEqual(heads, [t.produit, t.fonctions, t.communaute, t.legal], `${file} : colonnes`)
+      assert.ok(foot.includes(`<p>${t.phrase}</p>`), `${file} : phrase`)
+      assert.match(foot, new RegExp(`<div class="fbot">[\\s\\S]*href="${page('plan')[l].path}"`), `${file} : plan du site en bas`)
+      assert.ok(!/<a [^>]*href="#/.test(foot), `${file} : ancre morte`)
+    }
+  }
+})
+
+test('chaque adresse du sitemap porte sa canonique absolue, pages juridiques comprises', () => {
+  const locs = [...read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
+  assert.ok(locs.length > 40, `${locs.length} adresses`)
+  for (const loc of locs) {
+    const path = loc.replace('{{SITE_URL}}', '')
+    const file = path.startsWith('/juridique/') ? path.slice(1) : `${path.slice(1)}index.html`
+    assert.ok(read(file).includes(`<link rel="canonical" href="${loc}">`), `${file} : canonique ${loc}`)
+  }
+})

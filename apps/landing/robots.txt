@@ -1,0 +1,22 @@
+# robots.txt de PALMI, généré par site/generer.mjs (issue #178).
+# Tout le site est ouvert aux moteurs de recherche et aux robots d'IA. Les pages 404 portent une balise
+# noindex et restent hors du sitemap, comme le ferait une page juridique repassée en projet.
+User-agent: *
+Allow: /
+
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
+User-agent: Meta-ExternalAgent
+User-agent: MistralAI-User
+Allow: /
+
+Sitemap: {{SITE_URL}}/sitemap.xml

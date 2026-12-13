@@ -8,7 +8,8 @@ de Pulse RMM (three.js, images fixes de la scène, captures animées), retirée 
 
 ```bash
 pnpm --filter @rmm/landing dev      # http://localhost:3000/ (PORT=4000 pour un autre port)
-pnpm --filter @rmm/landing test     # liens, polices, écrans, politique de contenu, serveur
+pnpm --filter @rmm/landing test     # liens, polices, écrans, politique de contenu, serveur, site
+pnpm --filter @rmm/landing pages    # régénère les pages du site après une retouche de site/
 ```
 
 `serve.mjs` est un serveur statique en Node pur (`node:http`). Les tests (`tests/`, `node:test`) tournent
@@ -69,6 +70,43 @@ déploie. Une retouche de la landing part donc en production à la release suiva
   calculés par les tests.
 - `email/rmm-hub.png` : signe des courriels déjà envoyés par la console (#138).
 
+## Site multi-pages (issue #178)
+
+Le site compte, en français puis en miroir anglais sous `/en/` (adresses traduites, `hreflang` en paires) :
+l'accueil, le hub `/fonctionnalites/` et une page par fonction réellement livrée dans la console (inventaire,
+agent et enrôlement, bureau et terminal à distance, transfert de fichiers, scripts, tâches planifiées,
+déploiement de logiciels, correctifs Windows, fenêtres de maintenance, journaux Windows, journal d'audit,
+agents IA), `/msp/`, `/securite/`, `/open-source/`, `/hebergement/`, `/faq/`, `/plan-du-site/` et une vraie 404.
+
+- **Source** : `site/` (hors image). `pages.mjs` est le manifeste, seule liste des pages et de leurs liens
+  (fil d'Ariane, fonctions voisines, pages liées) ; `contenu-fr.mjs` et `contenu-en.mjs` les textes ;
+  `gabarit.mjs` l'en-tête, le pied, le fil d'Ariane, les balises de partage et le JSON-LD ; `generer.mjs`
+  écrit les fichiers.
+- **Pas de construction au déploiement** : les pages produites sont engagées et servies telles quelles.
+  Après une retouche de `site/`, lancer `pnpm --filter @rmm/landing pages` (sur un runner :
+  `seve run -- 'pnpm --filter @rmm/landing pages'` puis rapatrier) ; `tests/site.test.mjs` refuse un fichier
+  qui diffère de ce que produit le générateur.
+- **Accueil** : `index.html` et `en/index.html` restent écrits à la main ; seules leurs zones balisées
+  `<!-- site:en-tete -->`, `<!-- site:pied -->` et `<!-- site:donnees -->` (JSON-LD) sont réécrites.
+- **Gabarit** (designeuse, 13/12/2026) : bandeau aubergine avec fil d'Ariane (lien retour seul au
+  téléphone), sur-titre, h1 et sous-titre ; bloc « En bref » (réponse directe, 60 mots au plus) ; cartes
+  entièrement cliquables par le lien du titre ; « Autres fonctions » (trois cartes) en fin de page fonction ;
+  barre toujours foncée, « Fonctionnalités » en sous-menu, tiroir mobile pleine hauteur dès 1100 px ; pied
+  à quatre colonnes (Produit, Fonctions, Communauté, Informations légales), plan du site en bas ; 404 à
+  trois liens. L'accueil garde son en-tête validé (#167) et partage le pied.
+- **Pages intérieures** : `site.css` (partie « Commun » identique aux styles de l'accueil, vérifiée par les
+  tests ; jetons de `palmi.css` seulement), `site.js` (sous-menu, tiroir mobile, focus piégé), `icones.svg`
+  (symboles tirés de `index.html`). Chemins absolus depuis la racine (`/msp/`), adresses absolues par
+  `{{SITE_URL}}`.
+- **SEO et GEO** : title, meta description, h1 et canonique uniques ; JSON-LD `Organization`, `WebSite`,
+  `SoftwareApplication` (sans prix ni note), `WebPage` + `BreadcrumbList`, `FAQPage` ; `sitemap.xml` (avec
+  alternatives hreflang), `robots.txt` (robots d'IA nommés), `llms.txt` et `llms-full.txt`, produits par le
+  générateur et servis avec `{{SITE_URL}}` remplacé. Chaque page s'ouvre sur une réponse directe.
+- **Serveur** : `/msp` redirige vers `/msp/` (301) ; une adresse inconnue reçoit `404.html` (ou
+  `en/404.html` sous `/en/`) avec le code 404.
+- **Captures** avant/après en 375, 768 et 1280 px, menus ouverts : `.seve/workflows/landing-site-captures.yml`
+  (`tools/landing-captures/site.sh`).
+
 ## Partage et langues (issue #167)
 
 Chaque page porte `link rel=canonical`, `hreflang` (`fr`, `en`, `x-default` vers le français), les balises
@@ -92,6 +130,7 @@ seule source), ou par `LANDING_SITE_URL` si elle est posée (autre domaine, pré
 
 ## Limites
 
-- Liens `#docs`, `#code`, `#contact` : cibles (dépôt public, documentation, contact) à décider.
+- Documentation : faute d'un site de documentation publié, les liens « Documentation » mènent au dossier
+  `docs/` du dépôt public, « Nous contacter » à la section offre hébergée et à hello@pulsemyit.fr (#178).
 - Les pages juridiques nomment encore le service « Pulse RMM » : leur texte attend le nom arrêté.
 - Pages juridiques en français seulement, liées depuis la version anglaise avec `hreflang="fr"`.

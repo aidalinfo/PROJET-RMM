@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PALMI features · Open-source remote control and device management</title>
+<meta name="description" content="Inventory, remote desktop and terminal, scripts, deployments, Windows updates and event logs, audit log: every feature of PALMI.">
+<meta name="theme-color" content="#2b0e34">
+<!-- Page générée par site/generer.mjs (issue #178) : se modifie dans site/, jamais ici. -->
+<link rel="canonical" href="{{SITE_URL}}/en/features/">
+<link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/">
+<link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/">
+<link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PALMI">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:url" content="{{SITE_URL}}/en/features/">
+<meta property="og:title" content="PALMI features · Open-source remote control and device management">
+<meta property="og:description" content="Inventory, remote desktop and terminal, scripts, deployments, Windows updates and event logs, audit log: every feature of PALMI.">
+<meta property="og:image" content="{{SITE_URL}}/partage/palmi-en.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PALMI, Your infrastructure, in hand. Open-source software under AGPL-3.0.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PALMI features · Open-source remote control and device management">
+<meta name="twitter:description" content="Inventory, remote desktop and terminal, scripts, deployments, Windows updates and event logs, audit log: every feature of PALMI.">
+<meta name="twitter:image" content="{{SITE_URL}}/partage/palmi-en.png">
+<meta name="twitter:image:alt" content="PALMI, Your infrastructure, in hand. Open-source software under AGPL-3.0.">
+<link rel="icon" href="/palmi-tuile.svg" type="image/svg+xml">
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/palmi.css">
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js" defer></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","email":"hello@pulsemyit.fr","address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Open-source (AGPL-3.0) console to manage and remotely control your fleet: remote desktop, terminal, scripts, deployments, Windows updates and event logs, audit log, one organization at a time.","applicationCategory":"BusinessApplication","applicationSubCategory":"Remote management and remote control of computers","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"featureList":["Fleet inventory","Agent and enrollment","Remote desktop","Remote terminal","File transfer","Scripts","Scheduled tasks","Software deployment","Windows updates","Maintenance windows","Windows event logs","Audit log","AI agents"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":"WebPage","@id":"{{SITE_URL}}/en/features/","url":"{{SITE_URL}}/en/features/","name":"PALMI features · Open-source remote control and device management","description":"Inventory, remote desktop and terminal, scripts, deployments, Windows updates and event logs, audit log: every feature of PALMI.","inLanguage":"en","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"{{SITE_URL}}/en/"},{"@type":"ListItem","position":2,"name":"Features","item":"{{SITE_URL}}/en/features/"}]}}]}</script>
+</head>
+<body class="inner">
+<a class="skip" href="#contenu">Skip to content</a>
+<header class="nav on-dark solid" id="nav">
+  <div class="wrap">
+    <a class="logo" href="/en/" aria-label="PALMI, home"><svg viewBox="0 0 284.75 144.25" aria-hidden="true"><use href="/palmi-logos.svg#k-logo_inverse"/></svg></a>
+    <ul>
+      <li class="deroule"><button type="button" class="ouvre courant" aria-expanded="false" aria-controls="sous-menu">Features<span class="chev" aria-hidden="true"></span></button>
+        <div class="panneau" id="sous-menu" hidden><ul><li><a href="/en/features/inventory/"><span class="n">Fleet inventory</span><span class="d">Hardware, system and software of each device, search by version.</span></a></li><li><a href="/en/features/agent/"><span class="n">Agent and enrollment</span><span class="d">Supported systems, token enrollment, staged updates.</span></a></li><li><a href="/en/features/remote-desktop/"><span class="n">Remote desktop</span><span class="d">Take control of the screen from the browser, consent per group.</span></a></li><li><a href="/en/features/remote-terminal/"><span class="n">Remote terminal</span><span class="d">PowerShell, cmd, sh or Bash in the console, session recorded.</span></a></li><li><a href="/en/features/file-transfer/"><span class="n">File transfer</span><span class="d">Browse, upload and download files, hash checked.</span></a></li><li><a href="/en/features/scripts/"><span class="n">Scripts</span><span class="d">Script library, output and exit code per device.</span></a></li><li><a href="/en/features/scheduled-tasks/"><span class="n">Scheduled tasks</span><span class="d">Scripts run on a cron schedule, catch-up for offline devices.</span></a></li><li><a href="/en/features/software-deployment/"><span class="n">Software deployment</span><span class="d">MSI, EXE, winget, .deb and .rpm, tracked device by device.</span></a></li><li><a href="/en/features/windows-updates/"><span class="n">Windows updates</span><span class="d">Pending updates per computer, installed now or scheduled.</span></a></li><li><a href="/en/features/maintenance-windows/"><span class="n">Maintenance windows</span><span class="d">Time slots in which deployments and tasks start.</span></a></li><li><a href="/en/features/windows-event-logs/"><span class="n">Windows event logs</span><span class="d">The Event Viewer of your computers, read from the console.</span></a></li><li><a href="/en/features/audit-log/"><span class="n">Audit log</span><span class="d">Each action, success or failure, with author, target and date.</span></a></li><li><a href="/en/features/ai-agents/"><span class="n">AI agents</span><span class="d">An AI assistant reads the fleet and proposes; a person approves.</span></a></li></ul><a class="tout" href="/en/features/" aria-current="page">All features<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></a></div></li>
+      <li><a href="/en/msp/">MSPs</a></li>
+      <li><a href="/en/security/">Security</a></li>
+      <li><a href="/en/open-source/">Open source</a></li>
+      <li><a href="/en/hosting/">Hosting</a></li>
+      <li><a href="/en/faq/">FAQ</a></li>
+    </ul>
+    <a class="lang" href="/fonctionnalites/" hreflang="fr" lang="fr" aria-label="FR, version française">FR</a>
+    <div class="act"><a class="btn btn-p btn-sm" href="/en/hosting/">Install PALMI</a></div>
+    <button class="burger" id="burger" aria-label="Open the menu" aria-expanded="false" aria-controls="drawer" data-open="Open the menu" data-close="Close the menu"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-menu"/></svg></button>
+  </div>
+</header>
+<nav class="drawer" id="drawer" aria-label="Menu">
+  <button type="button" class="ouvre" aria-expanded="false" aria-controls="tiroir-fonctions">Features<span class="chev" aria-hidden="true"></span></button>
+  <div class="sous" id="tiroir-fonctions" hidden><a href="/en/features/">All features</a><a href="/en/features/inventory/">Fleet inventory</a><a href="/en/features/agent/">Agent and enrollment</a><a href="/en/features/remote-desktop/">Remote desktop</a><a href="/en/features/remote-terminal/">Remote terminal</a><a href="/en/features/file-transfer/">File transfer</a><a href="/en/features/scripts/">Scripts</a><a href="/en/features/scheduled-tasks/">Scheduled tasks</a><a href="/en/features/software-deployment/">Software deployment</a><a href="/en/features/windows-updates/">Windows updates</a><a href="/en/features/maintenance-windows/">Maintenance windows</a><a href="/en/features/windows-event-logs/">Windows event logs</a><a href="/en/features/audit-log/">Audit log</a><a href="/en/features/ai-agents/">AI agents</a></div>
+  <a href="/en/msp/">MSPs</a>
+  <a href="/en/security/">Security</a>
+  <a href="/en/open-source/">Open source</a>
+  <a href="/en/hosting/">Hosting</a>
+  <a href="/en/faq/">FAQ</a>
+  <a href="/fonctionnalites/" hreflang="fr" lang="fr">Français</a>
+  <a class="btn btn-p" href="/en/hosting/">Install PALMI</a>
+</nav>
+
+<main id="contenu">
+<section class="phead on-dark">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/en/">Home</a><span class="sep" aria-hidden="true">›</span></li><li><span aria-current="page">Features</span></li></ol><a class="retour" href="/en/"><span aria-hidden="true">‹</span><span class="sr">Back to </span>Home</a></nav>
+    <span class="kick">Features</span>
+    <h1>Everything you do on a computer, from the console.</h1>
+    <p class="sub">Every console feature, on one device or on a group.</p>
+  </div>
+</section>
+<div class="wrap"><div class="bref"><span class="kick">In brief</span><p class="lede">PALMI is an open-source web console that brings together fleet inventory, remote control, scripts, software deployment, Windows updates and Windows event logs. Every action goes through the agent installed on the device and leaves a trace in the organization’s audit log. Every feature is included; none is held back.</p></div></div>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><span class="kick">Know your fleet</span><h2>What does the console know about each device?</h2></div></div>
+<div class="cards two">
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-inventory-2"/></svg><b><a href="/en/features/inventory/">Fleet inventory</a></b><p>Hardware, system, disks, network and installed software of each device, organized by group.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-computer"/></svg><b><a href="/en/features/agent/">Agent and enrollment</a></b><p>One enrollment token, one install command, and the device shows up in the console.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><span class="kick">Take action</span><h2>How do you work on a device remotely?</h2></div></div>
+<div class="cards">
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-screen-share"/></svg><b><a href="/en/features/remote-desktop/">Remote desktop</a></b><p>Take control of the screen from the browser, with consent set per group.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-terminal"/></svg><b><a href="/en/features/remote-terminal/">Remote terminal</a></b><p>PowerShell, cmd, sh or Bash, as SYSTEM or as the signed-in user, with the session recorded.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-folder-open"/></svg><b><a href="/en/features/file-transfer/">File transfer</a></b><p>Browse, upload and download files, with a hash checked end to end.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><span class="kick">Automate</span><h2>How do you act on many devices at once?</h2></div></div>
+<div class="cards">
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-terminal"/></svg><b><a href="/en/features/scripts/">Scripts</a></b><p>A script library per organization, run on a selection or a group, with results per device.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-sync"/></svg><b><a href="/en/features/scheduled-tasks/">Scheduled tasks</a></b><p>A library script run again on a cron schedule, with catch-up for offline devices.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-policy"/></svg><b><a href="/en/features/ai-agents/">AI agents</a></b><p>Connect an AI assistant with read access; it proposes, a person approves in the console.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><span class="kick">Deploy and patch</span><h2>How do you install software and updates?</h2></div></div>
+<div class="cards">
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-rocket-launch"/></svg><b><a href="/en/features/software-deployment/">Software deployment</a></b><p>MSI, silent EXE, winget, .deb and .rpm, tracked device by device.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-system-update-alt"/></svg><b><a href="/en/features/windows-updates/">Windows updates</a></b><p>The pending updates of each computer, installed now or at the time you choose.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-policy"/></svg><b><a href="/en/features/maintenance-windows/">Maintenance windows</a></b><p>The time slots in which deployments and tasks are allowed to start.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><span class="kick">Keep a trail</span><h2>How do you know what happened?</h2></div></div>
+<div class="cards two">
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-receipt-long"/></svg><b><a href="/en/features/windows-event-logs/">Windows event logs</a></b><p>The Event Viewer of your computers, read from the console without opening a session.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-history"/></svg><b><a href="/en/features/audit-log/">Audit log</a></b><p>Who did what, on which device, and when: successes and failures, append-only.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+</div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
+<div class="head"><div><span class="kick">By system</span><h2>Which features on which system?</h2></div></div>
+<table class="tbl"><caption class="sr">PALMI features by operating system</caption>
+<thead><tr><th scope="col">Feature</th><th scope="col">Windows</th><th scope="col">Linux</th><th scope="col">macOS</th><th scope="col">Android</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="/en/features/remote-desktop/">Remote desktop</a></th><td>Yes</td><td>Yes (X11, or Wayland on GNOME or KDE Plasma)</td><td>Yes</td><td>Yes, with the user’s consent at each session</td></tr>
+<tr><th scope="row"><a href="/en/features/remote-terminal/">Remote terminal</a></th><td>Yes (PowerShell, cmd)</td><td>Yes (sh, Bash)</td><td>Yes (sh, Bash)</td><td>No</td></tr>
+<tr><th scope="row"><a href="/en/features/file-transfer/">File transfer</a></th><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+<tr><th scope="row"><a href="/en/features/scripts/">Scripts and scheduled tasks</a></th><td>Yes (PowerShell, cmd)</td><td>Yes (sh, Bash)</td><td>Yes (sh, Bash)</td><td>No</td></tr>
+<tr><th scope="row"><a href="/en/features/software-deployment/">Software deployment</a></th><td>Yes (MSI, EXE, winget)</td><td>Yes (.deb, .rpm)</td><td>No</td><td>No</td></tr>
+<tr><th scope="row"><a href="/en/features/windows-updates/">Updates</a></th><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
+<tr><th scope="row"><a href="/en/features/windows-event-logs/">Event logs</a></th><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
+</tbody></table><div class="prose">
+<p>Agent systems and versions: see <a href="/en/features/agent/">the PALMI agent</a>.</p>
+</div>
+  </div>
+</section>
+<section class="final">
+  <div class="wrap">
+    <div class="cadre bleu"><h2>Read the code before you install it.</h2></div>
+    <p class="sub">Documentation, contribution guide and code of conduct are public. Vulnerabilities are reported privately.</p>
+    <div class="ctas"><a class="btn btn-p" href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">View the source code</a><a class="btn btn-s" href="/en/hosting/">Install PALMI</a></div>
+  </div>
+</section>
+</main>
+
+<footer id="contact">
+  <div class="wrap">
+    <div class="fgrid">
+      <div><svg class="logo" viewBox="0 0 284.75 144.25" role="img" aria-label="PALMI"><use href="/palmi-logos.svg#k-logo_inverse"/></svg><p>Open-source console to manage and remotely control your fleet, under the AGPL-3.0 license.</p></div>
+      <nav aria-label="Product"><h4>Product</h4><ul><li><a href="/en/features/">Features</a></li><li><a href="/en/msp/">IT providers and MSPs</a></li><li><a href="/en/security/">Security</a></li><li><a href="/en/hosting/">Hosting</a></li><li><a href="/en/faq/">FAQ</a></li></ul></nav>
+      <nav aria-label="Features"><h4>Features</h4><ul><li><a href="/en/features/inventory/">Fleet inventory</a></li><li><a href="/en/features/agent/">Agent and enrollment</a></li><li><a href="/en/features/remote-desktop/">Remote desktop</a></li><li><a href="/en/features/remote-terminal/">Remote terminal</a></li><li><a href="/en/features/file-transfer/">File transfer</a></li><li><a href="/en/features/scripts/">Scripts</a></li><li><a href="/en/features/scheduled-tasks/">Scheduled tasks</a></li><li><a href="/en/features/software-deployment/">Software deployment</a></li><li><a href="/en/features/windows-updates/">Windows updates</a></li><li><a href="/en/features/maintenance-windows/">Maintenance windows</a></li><li><a href="/en/features/windows-event-logs/">Windows event logs</a></li><li><a href="/en/features/audit-log/">Audit log</a></li><li><a href="/en/features/ai-agents/">AI agents</a></li></ul></nav>
+      <nav aria-label="Community"><h4>Community</h4><ul><li><a href="/en/open-source/">Open source</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Source code</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/tree/main/docs" rel="noopener">Documentation</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a></li></ul></nav>
+      <nav aria-label="Legal (in French)"><h4>Legal (in French)</h4><ul><li><a href="/juridique/mentions-legales.html" hreflang="fr">Legal notice</a></li><li><a href="/juridique/confidentialite.html" hreflang="fr">Privacy</a></li><li><a href="/juridique/cgu.html" hreflang="fr">Terms of use</a></li><li><a href="/juridique/cgv.html" hreflang="fr">Terms of sale</a></li><li><a href="/juridique/annexe-rgpd.html" hreflang="fr">GDPR appendix</a></li><li><a href="/juridique/conditions.html" hreflang="fr">Site terms</a></li></ul></nav>
+    </div>
+    <div class="fbot"><span>A project backed by Pulse myIT</span><a href="/en/sitemap/">Site map</a><a href="/fonctionnalites/" hreflang="fr" lang="fr">Français</a><span class="mono">Source code · AGPL-3.0</span></div>
+  </div>
+</footer>
+</body>
+</html>
