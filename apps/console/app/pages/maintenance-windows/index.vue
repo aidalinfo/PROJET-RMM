@@ -129,7 +129,7 @@ const cols = 'grid-cols-[minmax(180px,1.2fr)_minmax(160px,1fr)_minmax(150px,1fr)
           <span class="font-mono text-(--text-2)" :data-label="$t('maintenance.columns.timezone')" data-test="window-timezone">{{ w.timezone }}</span>
           <span class="text-(--text-2)" :data-label="$t('maintenance.columns.next')">{{ w.next_opening_at ? formatInZone(w.next_opening_at, w.timezone, locale) : $t('maintenance.noNext') }}</span>
           <span class="rmm-list__actions flex justify-end gap-1">
-            <RmmMoreMenu v-if="can('manage_packages')" :items="rowMenu(w)" :label="t('common.moreNamed', { name: w.name })" trigger-class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
+            <RmmMoreMenu v-if="can('manage_packages')" :items="rowMenu(w)" :label="t('common.moreNamed', { name: w.name })" trigger-class="size-11 min-[960px]:size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
           </span>
         </div>
       </div>

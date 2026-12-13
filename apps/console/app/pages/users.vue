@@ -279,7 +279,7 @@ async function removeMember() {
           </span>
           <span class="rmm-list__desktop text-ui text-(--text-2)" :data-label="$t('users.columns.lastSignIn')">{{ fmt(m.lastSignInAt) }}</span>
           <span class="rmm-list__meta sm:hidden" data-test="member-meta">{{ roleLabel(m.role) }}<template v-if="twoFactorState(m.twoFactorEnabled) !== 'unknown'"> · <span :class="twoFactorState(m.twoFactorEnabled) === 'off' ? 'text-(--warn)' : ''">{{ $t(twoFactorKey(m.twoFactorEnabled)) }}</span></template></span>
-          <button type="button" class="rmm-list__link rmm-list__link--cover size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface)" :title="$t('users.member.open')" :aria-label="$t('users.member.openNamed', { name: m.name })" data-test="member-open" @click.stop="openMember(m)">
+          <button type="button" class="rmm-list__link rmm-list__link--cover size-11 min-[960px]:size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface)" :title="$t('users.member.open')" :aria-label="$t('users.member.openNamed', { name: m.name })" data-test="member-open" @click.stop="openMember(m)">
             <RmmIcon name="chevron-right" />
           </button>
         </div>
@@ -296,7 +296,7 @@ async function removeMember() {
           <span class="rmm-list__desktop flex items-center gap-1.5 text-ui text-(--text-2)" :data-label="$t('users.columns.twoFactor')"><RmmIcon name="schedule" :size="18" />{{ $t('users.twoFactor.pending') }}</span>
           <span class="rmm-list__desktop text-ui text-(--text-2)" :data-label="$t('users.columns.lastSignIn')">{{ $t('users.invite.sent') }}</span>
           <span class="rmm-list__meta sm:hidden" data-test="invitation-meta">{{ roleLabel(inv.role) }} · {{ $t('users.twoFactor.pending') }}</span>
-          <span v-if="canCancel" class="rmm-list__actions" data-test="invitation-actions"><RmmMoreMenu :items="invitationMenu(inv)" :label="$t('users.invite.moreNamed', { email: inv.email })" trigger-class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" /></span>
+          <span v-if="canCancel" class="rmm-list__actions" data-test="invitation-actions"><RmmMoreMenu :items="invitationMenu(inv)" :label="$t('users.invite.moreNamed', { email: inv.email })" trigger-class="size-11 min-[960px]:size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" /></span>
           <span v-else class="rmm-list__desktop" />
         </div>
         <div v-if="status === 'success' && (members?.length ?? 0) === 0 && invitations.length === 0" class="px-5 py-16 text-center text-(--text-2)">{{ $t('users.empty') }}</div>
@@ -318,7 +318,7 @@ async function removeMember() {
         <div class="flex flex-wrap items-center gap-1.5 min-h-11 px-2 py-1.5 rounded-(--radius-sm) border border-(--border) bg-(--surface)">
           <span v-for="(e, i) in inviteEmails" :key="e" class="inline-flex items-center gap-0.5 h-7 pl-2.5 pr-1 rounded-full text-ui" :class="EMAIL_RE.test(e) ? 'bg-(--surface-2) text-(--text)' : 'bg-(--err-soft) text-(--err)'">
             {{ e }}
-            <button type="button" class="size-[22px] grid place-items-center rounded-full bg-transparent text-inherit cursor-pointer" :title="$t('common.remove')" @click="inviteEmails.splice(i, 1)"><RmmIcon name="close" :size="14" /></button>
+            <button type="button" class="rmm-touch size-[22px] grid place-items-center rounded-full bg-transparent text-inherit cursor-pointer" :title="$t('common.remove')" @click="inviteEmails.splice(i, 1)"><RmmIcon name="close" :size="14" /></button>
           </span>
           <input
             v-model="inviteDraft"

@@ -143,7 +143,7 @@ describe('explorateur de fichiers au téléphone (#125, arbitrage 8)', () => {
     expect(w.get('[data-test=files-actions]').classes()).toContain('max-sm:hidden')
     const bar = w.get('[data-test=files-phone-actions]')
     expect(bar.classes()).toContain('sm:hidden')
-    expect(w.get('[data-test=files-up]').classes()).toContain('max-sm:size-11')
+    expect(w.get('[data-test=files-up]').classes()).toEqual(expect.arrayContaining(['size-11', 'min-[960px]:size-[34px]']))
     for (const [test, name] of [['files-phone-search', 'Rechercher'], ['files-phone-upload', 'Envoyer des fichiers']]) {
       const button = bar.get(`[data-test=${test}]`)
       expect(button.classes()).toContain('size-11')

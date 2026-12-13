@@ -233,7 +233,7 @@ const headline = computed(() => {
               <RmmIcon name="terminal" :size="18" /><span>{{ t('executions.live.output') }}</span>
               <span v-if="run.outputTruncated" class="text-small text-(--term-warn)">{{ t('executions.live.truncated') }}</span>
               <span class="flex-1" />
-              <button type="button" class="h-[30px] px-2.5 rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" @click="copy(run)">{{ t('executions.live.copy') }}</button>
+              <button type="button" class="h-11 min-[960px]:h-[30px] px-2.5 rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface)" @click="copy(run)">{{ t('executions.live.copy') }}</button>
             </div>
             <div class="max-h-[360px] overflow-y-auto px-5 py-3 font-mono text-ui leading-[1.65] text-(--term-text)" data-test="output">
               <span v-if="!run.output.length" class="text-(--term-text-3)">{{ isActive(run.status) ? t('executions.live.waitingOutput') : t('executions.live.noOutput') }}</span>

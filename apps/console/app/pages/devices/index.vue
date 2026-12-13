@@ -310,7 +310,7 @@ const agentColumn = 'hidden min-[1360px]:block'
           type="button"
           role="radio"
           :aria-checked="filters.status === o.value"
-          class="flex items-center gap-2 h-8 px-3 rounded-(--radius-sm) font-medium cursor-pointer whitespace-nowrap"
+          class="flex items-center gap-2 h-11 min-[960px]:h-8 px-3 rounded-(--radius-sm) font-medium cursor-pointer whitespace-nowrap"
           :class="filters.status === o.value ? 'bg-(--surface) text-(--text) shadow-(--shadow-sm)' : 'bg-transparent text-(--text-2)'"
           :data-test="`status-${o.value}`"
           @click="update({ status: o.value as DeviceFilters['status'] })"
@@ -324,7 +324,7 @@ const agentColumn = 'hidden min-[1360px]:block'
         <button
           type="button"
           :aria-pressed="filters.help"
-          class="self-start flex items-center gap-2 h-[38px] px-3 rounded-(--radius-sm) border font-medium cursor-pointer whitespace-nowrap"
+          class="self-start flex items-center gap-2 h-11 min-[960px]:h-[38px] px-3 rounded-(--radius-sm) border font-medium cursor-pointer whitespace-nowrap"
           :class="filters.help ? 'border-(--accent) bg-(--accent-soft) text-(--accent-strong)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
           data-test="filter-help"
           @click="update({ help: !filters.help })"
@@ -353,8 +353,8 @@ const agentColumn = 'hidden min-[1360px]:block'
       </FilterPanel>
       <div class="flex-1 max-sm:hidden" />
         <div class="flex gap-0.5 p-[3px] rounded-[calc(var(--radius-sm)+3px)] bg-(--surface-2)">
-          <button type="button" class="w-[34px] h-8 grid place-items-center rounded-(--radius-sm) cursor-pointer" :class="filters.view === 'list' ? 'bg-(--surface) text-(--text)' : 'bg-transparent text-(--text-2)'" :title="$t('devices.view.list')" :aria-label="$t('devices.view.list')" @click="update({ view: 'list' }, false)"><RmmIcon name="view-list" :size="19" /></button>
-          <button type="button" class="w-[34px] h-8 grid place-items-center rounded-(--radius-sm) cursor-pointer" :class="filters.view === 'grid' ? 'bg-(--surface) text-(--text)' : 'bg-transparent text-(--text-2)'" :title="$t('devices.view.grid')" :aria-label="$t('devices.view.grid')" data-test="view-grid" @click="update({ view: 'grid' }, false)"><RmmIcon name="grid-view" :size="19" /></button>
+          <button type="button" class="size-11 min-[960px]:w-[34px] min-[960px]:h-8 grid place-items-center rounded-(--radius-sm) cursor-pointer" :class="filters.view === 'list' ? 'bg-(--surface) text-(--text)' : 'bg-transparent text-(--text-2)'" :title="$t('devices.view.list')" :aria-label="$t('devices.view.list')" @click="update({ view: 'list' }, false)"><RmmIcon name="view-list" :size="19" /></button>
+          <button type="button" class="size-11 min-[960px]:w-[34px] min-[960px]:h-8 grid place-items-center rounded-(--radius-sm) cursor-pointer" :class="filters.view === 'grid' ? 'bg-(--surface) text-(--text)' : 'bg-transparent text-(--text-2)'" :title="$t('devices.view.grid')" :aria-label="$t('devices.view.grid')" data-test="view-grid" @click="update({ view: 'grid' }, false)"><RmmIcon name="grid-view" :size="19" /></button>
         </div>
     </div>
 
@@ -371,20 +371,20 @@ const agentColumn = 'hidden min-[1360px]:block'
 
     <div v-if="filters.selected.length" class="flex items-center gap-1 py-2 pl-[18px] pr-2.5 rounded-(--radius) bg-(--accent-soft) flex-wrap" data-test="selection-bar">
       <span class="font-semibold mr-3">{{ $t('devices.selection.count', { n: filters.selected.length }) }}</span>
-      <NuxtLink v-if="can('run_commands')" :to="executionLink(filters.selected)" class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-(--radius-sm) text-(--text) font-medium no-underline hover:no-underline hover:bg-(--surface)" data-test="bulk-run">
+      <NuxtLink v-if="can('run_commands')" :to="executionLink(filters.selected)" class="inline-flex items-center gap-1.5 h-11 min-[960px]:h-[34px] px-3 rounded-(--radius-sm) text-(--text) font-medium no-underline hover:no-underline hover:bg-(--surface)" data-test="bulk-run">
         <RmmIcon name="code" :size="18" />{{ $t('devices.selection.run') }}
       </NuxtLink>
-      <NuxtLink v-if="can('manage_packages')" :to="deploymentLink(filters.selected)" class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-(--radius-sm) text-(--text) font-medium no-underline hover:no-underline hover:bg-(--surface)" data-test="bulk-deploy">
+      <NuxtLink v-if="can('manage_packages')" :to="deploymentLink(filters.selected)" class="inline-flex items-center gap-1.5 h-11 min-[960px]:h-[34px] px-3 rounded-(--radius-sm) text-(--text) font-medium no-underline hover:no-underline hover:bg-(--surface)" data-test="bulk-deploy">
         <RmmIcon name="deployed-code" :size="18" />{{ $t('devices.selection.deploy') }}
       </NuxtLink>
-      <NuxtLink v-if="can('install_patches')" :to="deploymentLink(filters.selected, { kind: 'windows_updates' })" class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-(--radius-sm) text-(--text) font-medium no-underline hover:no-underline hover:bg-(--surface)" data-test="bulk-updates">
+      <NuxtLink v-if="can('install_patches')" :to="deploymentLink(filters.selected, { kind: 'windows_updates' })" class="inline-flex items-center gap-1.5 h-11 min-[960px]:h-[34px] px-3 rounded-(--radius-sm) text-(--text) font-medium no-underline hover:no-underline hover:bg-(--surface)" data-test="bulk-updates">
         <RmmIcon name="update" :size="18" />{{ $t('devices.selection.updates') }}
       </NuxtLink>
-      <button v-if="can('manage_machines')" type="button" class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-(--radius-sm) bg-transparent text-(--text) font-medium cursor-pointer hover:bg-(--surface)" data-test="bulk-move" @click="openMove">
+      <button v-if="can('manage_machines')" type="button" class="inline-flex items-center gap-1.5 h-11 min-[960px]:h-[34px] px-3 rounded-(--radius-sm) bg-transparent text-(--text) font-medium cursor-pointer hover:bg-(--surface)" data-test="bulk-move" @click="openMove">
         <RmmIcon name="drive-file-move" :size="18" />{{ $t('devices.selection.move') }}
       </button>
       <div class="flex-1" />
-      <button type="button" class="h-[34px] px-3 rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface)" data-test="clear-selection" @click="setSelection([])">{{ $t('devices.selection.clear') }}</button>
+      <button type="button" class="h-11 min-[960px]:h-[34px] px-3 rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface)" data-test="clear-selection" @click="setSelection([])">{{ $t('devices.selection.clear') }}</button>
     </div>
 
     <div v-if="meStatus === 'success' && !can('view_machines')" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ $t('parc.forbidden') }}</div>

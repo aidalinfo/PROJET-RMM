@@ -42,7 +42,7 @@ async function copy(i: number, text: string) {
       <div class="flex items-center gap-2 h-9 pl-3.5 pr-1.5 border-b border-(--term-border)">
         <RmmIcon name="terminal" :size="16" class="text-(--term-text-3)" />
         <span class="flex-1 text-small text-(--term-text-2)">{{ $t(block.lang === 'powershell' ? 'help.code.powershell' : 'help.code.shell') }}</span>
-        <button type="button" class="flex items-center gap-1.5 h-[26px] px-2.5 rounded-md border-none bg-(--term-surface) text-small cursor-pointer" :class="copied === i ? 'text-(--term-ok)' : 'text-(--term-text-2)'" data-test="doc-copy" @click="copy(i, block.text)">
+        <button type="button" class="flex items-center gap-1.5 h-11 min-[960px]:h-[26px] px-2.5 rounded-md border-none bg-(--term-surface) text-small cursor-pointer" :class="copied === i ? 'text-(--term-ok)' : 'text-(--term-text-2)'" data-test="doc-copy" @click="copy(i, block.text)">
           <RmmIcon :name="copied === i ? 'check' : 'content-copy'" :size="15" />{{ $t(copied === i ? 'parc.copied' : 'parc.copy') }}
         </button>
       </div>

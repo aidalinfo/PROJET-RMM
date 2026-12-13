@@ -111,7 +111,7 @@ const cols = 'grid-cols-[minmax(180px,1.3fr)_minmax(160px,1fr)_minmax(150px,1fr)
             <span class="rmm-pill" :class="task.enabled ? 'bg-(--ok-soft) text-(--ok)' : 'bg-(--surface-2) text-(--text-2)'">{{ $t(task.enabled ? 'scheduledTasks.enabled' : 'scheduledTasks.paused') }}</span>
           </span>
           <span class="rmm-list__actions flex justify-end gap-1">
-            <RmmMoreMenu v-if="can('run_commands')" :items="rowMenu(task)" :label="t('common.moreNamed', { name: task.name })" trigger-class="size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
+            <RmmMoreMenu v-if="can('run_commands')" :items="rowMenu(task)" :label="t('common.moreNamed', { name: task.name })" trigger-class="size-11 min-[960px]:size-8 grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" />
           </span>
         </div>
       </div>

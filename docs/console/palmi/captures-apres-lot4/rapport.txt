@@ -1,0 +1,150 @@
+connecté : admin@rmm.test, organisation Cabinet Morel
+connexion-1280-clair : ok
+appareils-1280-clair : ok
+appareil-1280-clair : ok
+  sans fixture : GET /machines/00000000-0000-4000-8000-000000000203/inventory
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+correctifs-1280-clair : ok
+terminal-1280-clair : ok
+bureau-1280-clair : ok
+maintenance-menu-1280-clair : ok
+taches-planifiees-menu-1280-clair : ok
+paquet-retrait-1280-clair : ok
+organisation-1280-clair : ok
+  [http 404] http://127.0.0.1:3000/api/auth/billing/overview?organizationId=JcZhbIxZSFDF0bGw5ldhMwzhOa5GxwEj
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+executions-1280-clair : ok
+scripts-1280-clair : ok
+deploiements-1280-clair : ok
+deploiement-1280-clair : ok
+paquets-1280-clair : ok
+taches-planifiees-1280-clair : ok
+maintenance-1280-clair : ok
+mises-a-jour-agent-1280-clair : ok
+audit-1280-clair : ok
+utilisateurs-1280-clair : ok
+enrolement-1280-clair : ok
+logiciels-1280-clair : ok
+enregistrements-1280-clair : ok
+actions-ia-1280-clair : ok
+terminal-ouverture-1280-clair : ok
+connexion-1280-sombre : ok
+appareils-1280-sombre : ok
+appareil-1280-sombre : ok
+  sans fixture : GET /machines/00000000-0000-4000-8000-000000000203/inventory
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+correctifs-1280-sombre : ok
+terminal-1280-sombre : ok
+bureau-1280-sombre : ok
+maintenance-menu-1280-sombre : ok
+taches-planifiees-menu-1280-sombre : ok
+paquet-retrait-1280-sombre : ok
+organisation-1280-sombre : ok
+  [http 404] http://127.0.0.1:3000/api/auth/billing/overview?organizationId=JcZhbIxZSFDF0bGw5ldhMwzhOa5GxwEj
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+executions-1280-sombre : ok
+scripts-1280-sombre : ok
+deploiements-1280-sombre : ok
+deploiement-1280-sombre : ok
+paquets-1280-sombre : ok
+taches-planifiees-1280-sombre : ok
+maintenance-1280-sombre : ok
+mises-a-jour-agent-1280-sombre : ok
+audit-1280-sombre : ok
+utilisateurs-1280-sombre : ok
+enrolement-1280-sombre : ok
+logiciels-1280-sombre : ok
+enregistrements-1280-sombre : ok
+actions-ia-1280-sombre : ok
+terminal-ouverture-1280-sombre : ok
+connexion-390-clair : ok
+appareils-390-clair : ok
+appareil-390-clair : ok
+  sans fixture : GET /machines/00000000-0000-4000-8000-000000000203/inventory
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+correctifs-390-clair : ok
+terminal-390-clair : ok
+bureau-390-clair : ok
+maintenance-menu-390-clair : ok
+taches-planifiees-menu-390-clair : ok
+paquet-retrait-390-clair : ok
+organisation-390-clair : ok
+  [http 404] http://127.0.0.1:3000/api/auth/billing/overview?organizationId=JcZhbIxZSFDF0bGw5ldhMwzhOa5GxwEj
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+executions-390-clair : ok
+scripts-390-clair : ok
+deploiements-390-clair : ok
+deploiement-390-clair : ok
+paquets-390-clair : ok
+taches-planifiees-390-clair : ok
+maintenance-390-clair : ok
+mises-a-jour-agent-390-clair : ok
+audit-390-clair : ok
+utilisateurs-390-clair : ok
+enrolement-390-clair : ok
+logiciels-390-clair : ok
+enregistrements-390-clair : ok
+actions-ia-390-clair : ok
+terminal-ouverture-390-clair : ok
+terminal-menu-390-clair : ok
+bureau-menu-390-clair : ok
+connexion-390-sombre : ok
+appareils-390-sombre : ok
+appareil-390-sombre : ok
+  sans fixture : GET /machines/00000000-0000-4000-8000-000000000203/inventory
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+correctifs-390-sombre : ok
+terminal-390-sombre : ok
+bureau-390-sombre : ok
+maintenance-menu-390-sombre : ok
+taches-planifiees-menu-390-sombre : ok
+paquet-retrait-390-sombre : ok
+organisation-390-sombre : ok
+  [http 404] http://127.0.0.1:3000/api/auth/billing/overview?organizationId=JcZhbIxZSFDF0bGw5ldhMwzhOa5GxwEj
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+executions-390-sombre : ok
+scripts-390-sombre : ok
+deploiements-390-sombre : ok
+deploiement-390-sombre : ok
+paquets-390-sombre : ok
+taches-planifiees-390-sombre : ok
+maintenance-390-sombre : ok
+mises-a-jour-agent-390-sombre : ok
+audit-390-sombre : ok
+utilisateurs-390-sombre : ok
+enrolement-390-sombre : ok
+logiciels-390-sombre : ok
+enregistrements-390-sombre : ok
+actions-ia-390-sombre : ok
+terminal-ouverture-390-sombre : ok
+terminal-menu-390-sombre : ok
+bureau-menu-390-sombre : ok
+connexion-800-clair : ok
+appareils-800-clair : ok
+appareil-800-clair : ok
+  sans fixture : GET /machines/00000000-0000-4000-8000-000000000203/inventory
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+correctifs-800-clair : ok
+terminal-800-clair : ok
+bureau-800-clair : ok
+maintenance-menu-800-clair : ok
+taches-planifiees-menu-800-clair : ok
+paquet-retrait-800-clair : ok
+organisation-800-clair : ok
+  [http 404] http://127.0.0.1:3000/api/auth/billing/overview?organizationId=JcZhbIxZSFDF0bGw5ldhMwzhOa5GxwEj
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+executions-800-clair : ok
+scripts-800-clair : ok
+deploiements-800-clair : ok
+deploiement-800-clair : ok
+paquets-800-clair : ok
+taches-planifiees-800-clair : ok
+maintenance-800-clair : ok
+mises-a-jour-agent-800-clair : ok
+audit-800-clair : ok
+utilisateurs-800-clair : ok
+enrolement-800-clair : ok
+logiciels-800-clair : ok
+enregistrements-800-clair : ok
+actions-ia-800-clair : ok
+terminal-ouverture-800-clair : ok

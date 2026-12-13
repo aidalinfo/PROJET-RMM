@@ -31,7 +31,7 @@ const { t } = useI18n()
       <template v-if="item.to">
         <NuxtLink
           :to="item.to"
-          class="flex items-center gap-2 h-10 px-2.5 rounded-(--radius-sm) no-underline hover:no-underline hover:text-(--side-text)"
+          class="flex items-center gap-2 h-11 min-[960px]:h-10 px-2.5 rounded-(--radius-sm) no-underline hover:no-underline hover:text-(--side-text)"
           :class="item.active ? 'bg-(--side-active) text-(--side-active-text) font-semibold shadow-[inset_3px_0_0_var(--side-mark)]' : 'text-(--side-text-2) font-medium'"
           :aria-current="item.active ? 'page' : undefined"
           :data-test="`nav-${item.key}`"
@@ -53,7 +53,7 @@ const { t } = useI18n()
             v-for="child in item.children"
             :key="child.key"
             :to="child.to"
-            class="flex items-center h-8 pl-[38px] pr-2.5 rounded-(--radius-sm) text-ui no-underline hover:no-underline hover:text-(--side-text)"
+            class="flex items-center h-11 min-[960px]:h-8 pl-[38px] pr-2.5 rounded-(--radius-sm) text-ui no-underline hover:no-underline hover:text-(--side-text)"
             :class="child.active ? 'text-(--side-active-text) font-semibold' : 'text-(--side-text-2) font-medium'"
             :data-test="`nav-${child.key}`"
           >

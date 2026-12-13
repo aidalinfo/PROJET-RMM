@@ -415,6 +415,47 @@ body {
   font-weight: 600;
 }
 
+/* Cibles au doigt (brandbook : bouton de 36 px, 44 au doigt ; #166 § 6) : sous 960 px, quand la barre
+   latérale passe en tiroir, un bouton, une liste déroulante et une case à cocher offrent au moins 44 px. `min-height` l'emporte sur
+   la hauteur réduite d'un utilitaire (`h-8!`). La case garde son dessin de 18 px : sa zone d'appui déborde
+   de 13 px de chaque côté (même mesure que les fiches, list.css). */
+@media (max-width: 959.98px) {
+  .rmm-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  select.rmm-input {
+    min-height: 44px;
+  }
+
+  .rmm-checkbox {
+    position: relative;
+  }
+
+  .rmm-checkbox::before {
+    content: '';
+    position: absolute;
+    inset: -13px;
+  }
+
+  /* Petit bouton-icône dessiné sous 44 px (croix d'une puce, repli d'un groupe) : zone d'appui de 44 px
+     centrée sur lui, sans changer son dessin. */
+  .rmm-touch {
+    position: relative;
+  }
+
+  .rmm-touch::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+}
+
 /* Bouton-icône standard (brandbook, #128) : carré de 38 px au bureau, 44 px de zone tactile au téléphone et
    à la tablette (sous 960 px, quand la barre latérale passe en tiroir). La classe ne fixe que la taille :
    affichage, centrage, couleurs et survol restent à l'appelant (hors couche, un `display` ici écraserait
