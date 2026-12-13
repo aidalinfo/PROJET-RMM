@@ -1,6 +1,6 @@
 # Politique de sécurité
 
-PROJET-RMM donne un accès à distance aux machines d'un parc : son agent tourne avec les droits les plus
+PALMI donne un accès à distance aux machines d'un parc : son agent tourne avec les droits les plus
 élevés du système. Une vulnérabilité peut donc avoir des conséquences graves chez ceux qui l'exploitent.
 Merci de nous la signaler de façon responsable.
 

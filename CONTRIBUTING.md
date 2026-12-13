@@ -1,4 +1,4 @@
-# Contribuer à PROJET-RMM
+# Contribuer à PALMI
 
 Merci de l'intérêt que vous portez au projet. Ce document dit ce qu'on attend d'une contribution ; les
 conventions détaillées sont dans [`CLAUDE.md`](CLAUDE.md) et la spécification dans
