@@ -6,7 +6,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createMemoryAuditSink, describeAuthAction } from '../../server/lib/audit'
 import { ConfigError, loadConfig } from '../../server/lib/config'
-import { BRAND_MARK_PATH, brandMarkUrl } from '../../server/lib/email/brand-mark'
+import { BRAND_MARK_PATH, EMAIL_LOGO_PATH, brandMarkUrl } from '../../server/lib/email/brand-mark'
+import { DOWNLOAD_PAGE_IP_EXEMPT_PREFIXES } from '../../server/lib/download-page-exemptions'
+import { isExemptPath } from '../../server/lib/ip-filter-handler'
 import { invitationMail, localeFromHeaders, resetPasswordMail, verifyEmailMail } from '../../server/lib/mail-templates'
 import { createMailer } from '../../server/lib/mailer'
 
@@ -93,50 +95,50 @@ describe('gabarits de courriel', () => {
     expect(invitation.html).toContain('Join Cabinet Morel')
     expect(invitation.html).toContain('Administrator')
   })
-  it('marque du brandbook : bleu #156cdd en aplat, signe « hub » servi par la console, pied lisible et traduit (#138)', () => {
-    const url = 'https://console.example.test/reset?token=a'
-    for (const m of [
-      resetPasswordMail('fr', 'a@b.test', 'Alice', url),
-      verifyEmailMail('en', 'a@b.test', 'Alice', url),
-      invitationMail('fr', 'a@b.test', 'Julien', 'Cabinet Morel', 'admin', url),
-    ]) {
-      expect(m.html).toContain('#156cdd')
-      // Ancien bleu, ancien gris de pied (3,2:1 sur blanc, 2,8:1 sur le fond) : plus aucun.
-      expect(m.html).not.toMatch(/#2f5bd8|#8a8f9c/i)
-      // Bandeau : aplat, plus de dégradé (#138).
-      expect(m.html).not.toMatch(/gradient|#5d9bec/i)
-      expect(m.html).toMatch(/height="4" bgcolor="#156cdd" style="[^"]*background: ?#156cdd;/)
-      // Signe : PNG de la console, texte alternatif, carré bleu en fond si les images sont bloquées ;
-      // plus de pièce jointe ni de `cid:`.
-      expect(m.html).toContain('<img src="https://console.example.test/email/rmm-hub.png" width="20" height="20" alt="PALMI"')
-      expect(m.html).toMatch(/bgcolor="#156cdd"[^>]*><img src="https:\/\/console\.example\.test\/email\/rmm-hub\.png"/)
-      expect(m.html).not.toContain('cid:')
-      expect(m.html).not.toContain('[[')
-      expect(m).not.toHaveProperty('attachments')
+  it('palette PALMI, logo et pied traduits pour tous les courriels', () => {
+    for (const locale of ['fr', 'en'] as const) {
+      const url = 'https://console.example.test/reset?token=a'
+      for (const m of [resetPasswordMail(locale, 'a@b.test', 'Alice', url), verifyEmailMail(locale, 'a@b.test', 'Alice', url), invitationMail(locale, 'a@b.test', 'Julien', 'Cabinet Morel', 'technician', url)]) {
+        for (const color of ['#f8f7fd', '#ffffff', '#e2e0f0', '#2b0e34', '#574e68', '#3b4fe0', '#685f78']) expect(m.html.toLowerCase()).toContain(color)
+        expect(m.html).toContain('<img src="https://console.example.test/brand/palmi-logo-email.png" width="72" alt="PALMI"')
+        expect(m.html).toMatch(/height="4" bgcolor="#3b4fe0"/)
+        expect(m.html).toMatch(/font-size:12px;[^" ]*font-weight:700;[^" ]*text-transform:uppercase;color:#3b4fe0/)
+        expect(m.html).not.toMatch(/rmm-hub|cid:|11\.5px|👋|🔑|✉️|#156cdd/i)
+        expect(m).not.toHaveProperty('attachments')
+        expect(m.html).toContain(locale === 'fr' ? 'Message automatique envoyé par la console PALMI.' : 'Automatic message sent by the PALMI console.')
+      }
+      const invite = invitationMail(locale, 'a@b.test', 'Julien', 'Cabinet Morel', 'technician', url).html!
+      expect(invite).toMatch(/background:#e4e6fc;[^" ]*color:#3b4fe0/)
     }
-    const fr = resetPasswordMail('fr', 'a@b.test', 'Alice', url).html
-    expect(fr).toContain('Message automatique envoyé par la console PALMI.')
-    expect(fr).toMatch(/color:#5c6170;[^"]*">\s*Message automatique/)
-    expect(verifyEmailMail('en', 'a@b.test', 'Alice', url).html).toContain('Automatic message sent by the PALMI console.')
   })
-  it("adresse du signe : l'URL de base de l'installation, jamais une adresse en dur (#138)", () => {
-    // Liens construits sur BETTER_AUTH_URL (auth.ts) : deux installations, dont une avec port et chemin.
-    for (const [base, mark] of [
-      ['https://rmm.client-a.test', 'https://rmm.client-a.test/email/rmm-hub.png'],
-      ['https://console.client-b.test:8443/sous/chemin', 'https://console.client-b.test:8443/email/rmm-hub.png'],
-    ] as const) {
-      expect(brandMarkUrl(base)).toBe(mark)
+  it('logo dérivé de l’origine et accessible par les exemptions existantes', () => {
+    for (const [base, origin] of [['https://rmm.client-a.test', 'https://rmm.client-a.test'], ['https://console.client-b.test:8443/sous/chemin', 'https://console.client-b.test:8443']] as const) {
+      const logo = `${origin}/brand/palmi-logo-email.png`
+      expect(brandMarkUrl(base)).toBe(logo)
+      // Liens construits sur BETTER_AUTH_URL (auth.ts) : le logo suit l'installation, aucune adresse en dur.
       for (const locale of ['fr', 'en'] as const) {
         for (const m of [
           resetPasswordMail(locale, 'a@b.test', 'Alice', `${base}/reset-password/jeton?callbackURL=%2F`),
           verifyEmailMail(locale, 'a@b.test', 'Alice', `${base}/api/auth/verify-email?token=t`),
           invitationMail(locale, 'a@b.test', 'Julien', 'Cabinet Morel', 'admin', `${base}/invitation/abc?k=x`),
         ]) {
-          expect(m.html).toContain(`<img src="${mark}" width="20" height="20" alt="PALMI"`)
-          expect(m.html).toMatch(/bgcolor="#156cdd"[^>]*><img src=/)
+          expect(m.html).toContain(`<img src="${logo}" width="72" alt="PALMI"`)
           expect(m.html).not.toMatch(/pulsemyit|aidalinfo/i)
         }
       }
+    }
+    expect(isExemptPath(EMAIL_LOGO_PATH, new Set(), DOWNLOAD_PAGE_IP_EXEMPT_PREFIXES)).toBe(true)
+    expect(BRAND_MARK_PATH).toBe('/email/rmm-hub.png')
+    expect(readFileSync(fileURLToPath(new URL(`../../public${BRAND_MARK_PATH}`, import.meta.url))).subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+  })
+  it('contrastes AA de la palette des courriels', () => {
+    const luminance = (hex: string) => {
+      const channels = hex.match(/\w\w/g)!.map((part) => parseInt(part, 16) / 255).map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+      return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!
+    }
+    for (const [fg, bg] of [['2b0e34','ffffff'], ['574e68','ffffff'], ['574e68','f0eff8'], ['3b4fe0','ffffff'], ['ffffff','3b4fe0'], ['3b4fe0','e4e6fc'], ['685f78','f8f7fd'], ['574e68','f8f7fd']]) {
+      const values = [luminance(fg!), luminance(bg!)].sort((a,b) => a-b)
+      expect((values[1]! + 0.05) / (values[0]! + 0.05), `${fg} sur ${bg}`).toBeGreaterThanOrEqual(4.5)
     }
   })
   it("police système : aucune requête vers un tiers à l'ouverture, Inter seulement si installée, Arial sous Outlook (#138)", () => {
@@ -164,13 +166,13 @@ describe('gabarits de courriel', () => {
       }
     }
   })
-  it('fichier du signe : PNG servi par la console, au chemin exempté des listes d’IP (#138)', () => {
-    expect(BRAND_MARK_PATH).toBe('/email/rmm-hub.png')
-    const png = readFileSync(fileURLToPath(new URL(`../../public${BRAND_MARK_PATH}`, import.meta.url)))
+  it('logo PNG opaque exporté à 144 px de large', () => {
+    const png = readFileSync(fileURLToPath(new URL(`../../public${EMAIL_LOGO_PATH}`, import.meta.url)))
     expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
-    // 60×60 (IHDR), affiché en 20×20.
-    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([60, 60])
+    expect(png.readUInt32BE(16)).toBe(144)
+    expect(png[25]).toBe(2)
   })
+
 })
 
 describe("description des actions d'audit (S8)", () => {
