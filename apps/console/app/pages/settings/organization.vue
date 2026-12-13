@@ -97,7 +97,7 @@ async function deleteOrganization() {
       </SettingsCard>
       <SettingsCard v-if="canDelete" :title="$t('settings.organization.dataTitle')">
         <SettingsRow first :label="$t('settings.organization.delete')" :description="$t('settings.organization.deleteDescription')">
-          <button type="button" class="rmm-btn h-9! text-(--err)!" @click="openDelete">{{ $t('common.delete') }}</button>
+          <button type="button" class="rmm-btn h-9! text-(--err)!" @click="openDelete">{{ $t('settings.organization.delete') }}</button>
         </SettingsRow>
       </SettingsCard>
       <div v-if="canUpdate" class="flex justify-end gap-2.5">

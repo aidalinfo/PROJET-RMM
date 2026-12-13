@@ -117,7 +117,7 @@ describe('ScriptLibrary', () => {
     expect(w.find('[data-test=edit-script]').exists()).toBe(false)
     // Supprimer en dernier, en rouge.
     const items = w.get('[data-test=more-actions-menu]').findAll('[data-menu-item]')
-    expect(items.map((i) => i.attributes('data-menu-item'))).toEqual(['Modifier', 'Supprimer'])
+    expect(items.map((i) => i.attributes('data-menu-item'))).toEqual(['Modifier', 'Supprimer le script'])
     expect(items.at(-1)!.attributes('data-danger')).toBe('true')
     // Supprimer ouvre la confirmation, qui nomme le script, sans appel.
     await items.at(-1)!.trigger('click')

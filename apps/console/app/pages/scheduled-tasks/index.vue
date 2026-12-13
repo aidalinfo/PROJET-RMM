@@ -48,7 +48,7 @@ const deleteError = ref<string | null>(null)
 function rowMenu(task: Task): MoreMenuItem[] {
   return [
     { label: t('scheduledTasks.edit'), icon: 'i-material-symbols-edit-outline-rounded', to: `/scheduled-tasks/${task.id}`, test: 'edit-task' },
-    { label: t('common.delete'), icon: 'i-material-symbols-delete-outline-rounded', danger: true, test: 'delete-task', onSelect: () => askDelete(task) },
+    { label: t('scheduledTasks.deleteAction'), icon: 'i-material-symbols-delete-outline-rounded', danger: true, test: 'delete-task', onSelect: () => askDelete(task) },
   ]
 }
 
@@ -124,7 +124,7 @@ const cols = 'grid-cols-[minmax(180px,1.3fr)_minmax(160px,1fr)_minmax(150px,1fr)
       width="480px"
       :title="$t('scheduledTasks.deleteTitle', { name: deleting?.name ?? '' })"
       :description="$t('scheduledTasks.deleteDescription')"
-      :primary-label="$t('common.delete')"
+      :primary-label="$t('scheduledTasks.deleteAction')"
       :primary-disabled="deletePending"
       @primary="remove"
     >

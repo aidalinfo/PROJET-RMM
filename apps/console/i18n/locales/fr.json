@@ -271,12 +271,8 @@
   },
   "auth": {
     "hero": {
-      "status": "{host} · Console d’administration du parc",
-      "title": "Tous vos postes et serveurs, à distance.",
-      "subtitle": "Bureau à distance, terminal, transfert de fichiers et inventaire depuis votre navigateur.",
-      "online": "En ligne",
-      "alert": "Alerte",
-      "offline": "Hors ligne"
+      "signature": "Vos infrastructures, en main.",
+      "subtitle": "Votre parc accessible depuis votre navigateur."
     },
     "fields": {
       "email": "Adresse e-mail",
@@ -471,7 +467,7 @@
         "appOn": "Un code à 6 chiffres est demandé à chaque connexion.",
         "appOff": "Configurez une application compatible TOTP (Microsoft Authenticator, FreeOTP…).",
         "enable": "Activer",
-        "disable": "Désactiver",
+        "disable": "Désactiver la double authentification",
         "enableTitle": "Configurer l’application d’authentification",
         "disableTitle": "Désactiver la double authentification",
         "passwordPrompt": "Confirmez votre mot de passe",
@@ -744,7 +740,7 @@
     "edit": "Modifier",
     "view": "Consulter",
     "run": "Lancer",
-    "delete": "Supprimer",
+    "delete": "Supprimer le script",
     "deleteTitle": "Supprimer le script",
     "deleteText": "« {name} » sera retiré de la bibliothèque. Les exécutions passées restent consultables.",
     "created": "Script « {name} » ajouté.",
@@ -1036,7 +1032,7 @@
       "move": "Changer de groupe",
       "moveDescription": "Le groupe de {name} détermine qui y accède et le mode de consentement.",
       "moved": "{name} déplacé vers {group}",
-      "disable": "Désactiver",
+      "disable": "Désactiver l’appareil",
       "enable": "Réactiver",
       "disableTitle": "Désactiver {name} ?",
       "disableDescription": "L’agent sera refusé à sa prochaine connexion et l’appareil n’acceptera plus aucun ordre. Vous pourrez le réactiver.",
@@ -1208,7 +1204,7 @@
     "loadError": "Impossible de charger les jetons.",
     "empty": "Aucun jeton. Utilisez « Ajouter un appareil » pour en créer un.",
     "createdAt": "Créé le {date}",
-    "revoke": "Révoquer",
+    "revoke": "Révoquer le jeton",
     "revoked": "Jeton {label} révoqué",
     "revokeTitle": "Révoquer le jeton {label} ?",
     "revokeDescription": "Les agents qui ne sont pas encore enrôlés avec ce jeton seront refusés. Les appareils déjà enrôlés ne sont pas touchés.",
@@ -2163,8 +2159,8 @@
     },
     "retire": {
       "package": "Retirer le paquet",
-      "version": "Retirer",
-      "confirm": "Retirer",
+      "version": "Retirer la version",
+      "confirm": "Retirer le paquet",
       "packageTitle": "Retirer « {name} » du dépôt ?",
       "versionTitle": "Retirer la version {version} ?",
       "packageDescription": "Le paquet et toutes ses versions ne pourront plus être déployés.",
@@ -2376,6 +2372,7 @@
   },
   "maintenance": {
     "title": "Fenêtres de maintenance",
+    "deleteAction": "Supprimer la fenêtre de maintenance",
     "subtitle": "Plages horaires dans lesquelles les déploiements rattachés ont le droit de démarrer.",
     "new": "Nouvelle fenêtre",
     "newTitle": "Nouvelle fenêtre de maintenance",
@@ -2439,6 +2436,7 @@
   },
   "updates": {
     "title": "Correctifs Windows en attente",
+    "pendingStatus": "{n} correctif en attente | {n} correctifs en attente",
     "windowsOnly": "Les correctifs ne concernent que les appareils Windows.",
     "collectedAt": "Relevé du {date}",
     "neverCollected": "Jamais interrogée : rafraîchissez pour lister les correctifs.",
@@ -2562,7 +2560,7 @@
       "kindHelp": "Binaire : auto-mise à jour, et installeur Windows et macOS. Paquets .deb et .rpm (Linux) : installeurs proposés dans « Ajouter un appareil », jamais envoyés par une campagne."
     },
     "retire": {
-      "action": "Retirer",
+      "action": "Retirer la version",
       "title": "Retirer la version {version} ?",
       "description": "Retrait immédiat, pour toutes les organisations : les appareils qui attendent ou reçoivent cette version sont annulés et son téléchargement est refusé. Un appareil déjà en essai peut encore basculer. Les campagnes passées gardent leur historique.",
       "done": "Version {version} retirée"
@@ -2648,7 +2646,7 @@
       "newFolder": "Nouveau dossier",
       "upload": "Envoyer des fichiers",
       "download": "Télécharger",
-      "delete": "Supprimer",
+      "delete": "Supprimer les éléments",
       "search": "Rechercher",
       "refresh": "Actualiser",
       "copyPath": "Copier le chemin"
@@ -2783,7 +2781,7 @@
         "description": "Applications que vous avez autorisées à lire le parc en votre nom.",
         "empty": "Aucune application autorisée.",
         "meta": "{host} · autorisée le {date}",
-        "revoke": "Révoquer",
+        "revoke": "Révoquer la connexion",
         "loadError": "Impossible de charger vos connexions."
       },
       "revoked": "Accès de {name} révoqué",
@@ -3112,6 +3110,7 @@
   },
   "scheduledTasks": {
     "title": "Tâches planifiées",
+    "deleteAction": "Supprimer la tâche planifiée",
     "subtitle": "Scripts de la bibliothèque lancés à intervalle régulier. Un appareil hors ligne au passage est servi à son retour, dans le délai de rattrapage.",
     "new": "Nouvelle tâche planifiée",
     "edit": "Modifier",

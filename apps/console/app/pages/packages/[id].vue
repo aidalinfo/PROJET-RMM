@@ -314,7 +314,7 @@ async function retire() {
       width="520px"
       :title="retireTarget?.kind === 'version' ? $t('packages.retire.versionTitle', { version: retireTarget.version.version }) : $t('packages.retire.packageTitle', { name: pkg?.name ?? '' })"
       :description="retireTarget?.kind === 'version' ? $t('packages.retire.versionDescription') : $t('packages.retire.packageDescription')"
-      :primary-label="$t('packages.retire.confirm')"
+      :primary-label="$t(retireTarget?.kind === 'version' ? 'packages.retire.version' : 'packages.retire.confirm')"
       :primary-disabled="retirePending"
       @primary="retire"
     >

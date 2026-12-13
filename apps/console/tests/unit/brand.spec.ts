@@ -27,6 +27,7 @@ describe('logos et favicon du kit, copiés tels quels', () => {
   it.each([
     ['public/brand/PALMI_logo_couleur.svg', 'logos/svg/PALMI_logo_couleur.svg'],
     ['public/brand/PALMI_logo_inverse.svg', 'logos/svg/PALMI_logo_inverse.svg'],
+    ['public/brand/PALMI_symbole_aubergine.svg', 'logos/svg/PALMI_symbole_aubergine.svg'],
     ['public/favicon.svg', 'favicons/favicon.svg'],
   ])('%s = kit %s, octet pour octet', (copy, source) => {
     expect(bytes(copy).equals(readFileSync(join(kit, source)))).toBe(true)

@@ -1,0 +1,31 @@
+# Captures avant/après de la console pour la recette de la refonte PALMI (docs/console/palmi/,
+# tools/console-captures/README.md) : console construite sur une base amorcée, API Rust remplacée par des
+# données fictives, Playwright. « Avant » = base de la tâche (ou CAPTURES_AVANT), « après » = l'arbre du job.
+#
+#   seve ci dispatch console-captures.yml
+#   seve ci runs --workflow console-captures.yml --limit 1
+#   seve ci download <run> -n console-captures -D /tmp/captures
+#
+# Hors gate et hors `seve test` : rien ne le déclenche seul. Pendant une tâche, l'ajouter temporairement à
+# tache.yml (le dispatch ne vise que main).
+name: console-captures
+on:
+  workflow_call:
+  workflow_dispatch:
+concurrency:
+  group: console-captures-${{ seve.ref }}
+  cancel-in-progress: true
+jobs:
+  captures:
+    runs-on: [linux, amd64]
+    timeout-minutes: 60
+    services: [postgres]
+    steps:
+      - name: Captures avant/après de la console
+        outputs-files: ['dist']
+        run: sh tools/console-captures/run.sh
+      - name: Publication en artefact
+        uses: seve/upload-artifact@v1
+        with:
+          name: console-captures
+          path: dist/captures

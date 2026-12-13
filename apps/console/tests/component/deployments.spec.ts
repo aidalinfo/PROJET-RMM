@@ -431,6 +431,7 @@ describe('Correctifs Windows d’un appareil', () => {
 
     refresh.resolve(ok({ machine_id: M.id, collected_at: '2026-11-27T10:00:00Z', updates: UPDATES }))
     await waitFor(() => w.findAll('[data-update]').length === 2)
+    expect(w.get('[data-test="pending-updates-status"]').text()).toContain('2 correctifs en attente')
     expect(w.find('[data-test="refreshing"]').exists()).toBe(false)
     expect(w.get('[data-update="u-1"]').text()).toContain('KB5048667')
 

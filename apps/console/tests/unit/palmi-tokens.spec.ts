@@ -143,7 +143,7 @@ function files(dir: string): string[] {
 
 // Couleurs écrites en dur hors de main.css : seules exceptions, le panneau animé de la connexion, remplacé au
 // lot 3 de la spec #166 (panneau de marque sans animation), et le fond transparent du terminal xterm.
-const ALLOWED = ['app/components/AuthHero.client.vue', 'app/utils/auth-hero.ts']
+const ALLOWED: string[] = []
 
 describe('aucune couleur en dur dans la console', () => {
   it('ni oklch(), ni rgb(), ni code hexadécimal de couleur dans app/', () => {

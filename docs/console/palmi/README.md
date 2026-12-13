@@ -58,3 +58,27 @@ Titres d'onglet relevés (`document.title`), identiques en clair et en sombre, �
 | `/d/<identifiant>` | Télécharger l’application · PALMI |
 | `/devices` | Appareils · PALMI |
 | `/cette-page-n-existe-pas` (connecté) | Page introuvable · PALMI |
+
+## Captures avant/après du lot 3 (`captures-avant-lot3/`, `captures-apres-lot3/`)
+
+Lot 3, écrans (#129, #131, #157) : prises le 13/12/2026 sur les runners Sève par
+`tools/console-captures/` (workflow `console-captures.yml`). La vraie console est construite et servie sur
+une base amorcée, compte `admin@rmm.test`. L'API Rust est remplacée par des données fictives (parc « Cabinet
+Morel » de la landing, avec un poste désactivé, des correctifs, des fenêtres de maintenance, une tâche
+planifiée et un paquet). Le terminal et le bureau à distance passent par un relais simulé. Le « avant » est
+`main` au lot 2 (`d1f6149b`), construit dans le même job. Les captures sont à 1 280 et 390 px, en clair et
+en sombre. Aucun écran n'a de défilement horizontal à 390 px (`scrollWidth − innerWidth` = 0).
+
+| Capture | Route | Ce qui change |
+|---|---|---|
+| connexion | `/login` | panneau aubergine statique à gauche au bureau : logo inversé, signature « Vos infrastructures, en main. », symbole PALMI en filigrane, hôte réel. Plus de scène 3D (`three` retiré de la console) ni de pastille d'état. Au téléphone, une seule colonne : logo, formulaire, pied. |
+| appareils, appareil | `/devices`, `/devices/<id>` | pastilles d'état avec une icône (en ligne, hors ligne, désactivé) ; hors ligne en statut neutre |
+| correctifs | `/devices/<id>/updates` | pastille « N correctifs en attente » |
+| terminal, bureau | `/devices/<id>/terminal`, `/devices/<id>/desktop` | boutons des barres à 44 px sous 960 px, 36 px au-delà (30 px avant) |
+| maintenance-menu, taches-planifiees-menu | `/maintenance-windows`, `/scheduled-tasks`, menu « ⋯ » ouvert | l'action danger nomme son objet (« Supprimer la fenêtre de maintenance ») |
+| paquet-retrait | `/packages/<id>`, retrait d'une version | bouton de confirmation « Retirer la version » |
+| organisation | `/settings/organization` | bouton « Supprimer l'organisation » |
+
+Hors captures : l'interrupteur « Déconnecter les autres sessions » (Paramètres › Sécurité, modale du mot de
+passe) a maintenant un nom accessible (testé dans `palmi-screen-controls.spec.ts`). Le terminal garde le
+titre « {shell} · {nom} » (#131), déjà corrigé au lot 1.

@@ -706,7 +706,7 @@ defineExpose({ open, terminate, leave })
           <div class="flex-none flex items-center gap-1.5">
             <select
               v-if="phase === 'live' && screens.length > 1"
-              class="h-[30px] rounded-(--radius-sm) bg-transparent text-small text-(--term-text-2) border border-(--term-border)"
+              class="h-11 min-[960px]:h-9 rounded-(--radius-sm) bg-transparent text-small text-(--term-text-2) border border-(--term-border)"
               :aria-label="t('desktop.screens.label')"
               :value="selectedScreen === null ? 'all' : String(selectedScreen)"
               data-test="screen-select"
@@ -717,7 +717,7 @@ defineExpose({ open, terminate, leave })
             </select>
             <select
               v-if="phase === 'live'"
-              class="h-[30px] rounded-(--radius-sm) bg-transparent text-small text-(--term-text-2) border border-(--term-border)"
+              class="h-11 min-[960px]:h-9 rounded-(--radius-sm) bg-transparent text-small text-(--term-text-2) border border-(--term-border)"
               :aria-label="t('desktop.quality.label')"
               :value="quality"
               data-test="quality-select"
@@ -732,7 +732,7 @@ defineExpose({ open, terminate, leave })
                   v-for="action in MOBILE_ACTIONS"
                   :key="action"
                   type="button"
-                  class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default"
+                  class="size-11 min-[960px]:size-9 grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default"
                   :title="t(`desktop.android.actions.${action}`)"
                   :aria-label="t(`desktop.android.actions.${action}`)"
                   :disabled="inputSuspended"
@@ -742,12 +742,12 @@ defineExpose({ open, terminate, leave })
               </template>
               <!-- Actions secondaires en icônes (maquette) : le libellé reste le nom accessible et l'infobulle. -->
               <template v-else>
-                <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="clipboardTitle" :aria-label="t('desktop.actions.sendClipboard')" :aria-disabled="linux || undefined" :disabled="inputSuspended" data-test="send-clipboard" @click="sendClipboard"><RmmIcon name="content-paste" :size="18" /></button>
-                <button type="button" class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="ctrlAltDelTitle" :aria-disabled="noSecureAttention || undefined" :disabled="inputSuspended" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
+                <button type="button" class="size-11 min-[960px]:size-9 grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="clipboardTitle" :aria-label="t('desktop.actions.sendClipboard')" :aria-disabled="linux || undefined" :disabled="inputSuspended" data-test="send-clipboard" @click="sendClipboard"><RmmIcon name="content-paste" :size="18" /></button>
+                <button type="button" class="h-11 min-[960px]:h-9 px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default aria-disabled:opacity-40 aria-disabled:cursor-default aria-disabled:hover:bg-transparent" :title="ctrlAltDelTitle" :aria-disabled="noSecureAttention || undefined" :disabled="inputSuspended" data-test="ctrl-alt-del" @click="secureAttention"><RmmIcon name="keyboard" :size="18" />{{ t('desktop.actions.ctrlAltDel') }}</button>
                 <button
                   ref="keyboardToggle"
                   type="button"
-                  class="h-[30px] px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default"
+                  class="h-11 min-[960px]:h-9 px-2 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) text-(--term-text-2) text-small cursor-pointer hover:bg-(--term-surface) disabled:opacity-40 disabled:cursor-default"
                   :class="keyboardOpen || held.length > 0 ? 'bg-(--term-surface-2)' : 'bg-transparent'"
                   :title="t('desktop.keyboard.open')"
                   aria-haspopup="dialog"
@@ -757,9 +757,9 @@ defineExpose({ open, terminate, leave })
                   @click="keyboardOpen = !keyboardOpen"
                 ><RmmIcon name="keyboard-keys" :size="18" />{{ t('desktop.keyboard.button') }}<span v-if="held.length > 0" class="size-1.5 rounded-full bg-(--term-warn)" data-test="keyboard-held-dot" /></button>
               </template>
-              <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface)" :title="t('desktop.actions.fullscreen')" :aria-label="t('desktop.actions.fullscreen')" data-test="fullscreen" @click="fullscreen"><RmmIcon name="fullscreen" :size="18" /></button>
-              <button type="button" class="size-[30px] grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface)" :title="t('desktop.actions.leave')" :aria-label="t('desktop.actions.leave')" data-test="leave" @click="leave"><RmmIcon name="logout" :size="18" /></button>
-              <button type="button" class="h-[30px] px-2.5 ml-1 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-(--term-err)/15 text-(--term-err) text-small font-medium cursor-pointer hover:bg-(--term-err)/25" data-test="terminate" @click="terminate"><RmmIcon name="close" :size="16" />{{ t('desktop.actions.terminate') }}</button>
+              <button type="button" class="size-11 min-[960px]:size-9 grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface)" :title="t('desktop.actions.fullscreen')" :aria-label="t('desktop.actions.fullscreen')" data-test="fullscreen" @click="fullscreen"><RmmIcon name="fullscreen" :size="18" /></button>
+              <button type="button" class="size-11 min-[960px]:size-9 grid place-items-center border-none rounded-(--radius-sm) bg-transparent text-(--term-text-2) cursor-pointer hover:bg-(--term-surface)" :title="t('desktop.actions.leave')" :aria-label="t('desktop.actions.leave')" data-test="leave" @click="leave"><RmmIcon name="logout" :size="18" /></button>
+              <button type="button" class="h-11 min-[960px]:h-9 px-2.5 ml-1 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-(--term-err)/15 text-(--term-err) text-small font-medium cursor-pointer hover:bg-(--term-err)/25" data-test="terminate" @click="terminate"><RmmIcon name="close" :size="16" />{{ t('desktop.actions.terminate') }}</button>
             </template>
           </div>
         </div>
