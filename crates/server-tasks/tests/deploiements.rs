@@ -929,6 +929,61 @@ async fn critere_5_le_debit_de_telechargement_est_plafonne_et_mesure() {
     assert!(elapsed < Duration::from_secs(20), "{elapsed:?}");
 }
 
+/// #160 : un même jeton ne tient qu'un petit nombre de téléchargements simultanés ; au-delà, `503`
+/// avec `Retry-After`, et la place revient quand un flux se termine.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_meme_jeton_ne_tient_qu_un_petit_nombre_de_telechargements_simultanes() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let fleet = fleet(&db, &hub, 1).await;
+    let bytes = content(256 * 1024);
+    let version = msi_package(&db, &fleet.scope, &store, "Simultanéité", &bytes).await;
+    db.create_deployment(
+        &fleet.scope,
+        new_deployment(version.id, DeploymentTargets::Group(fleet.group.id)),
+        clock.now_for_test(),
+    )
+    .await
+    .expect("déploiement");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
+    let router = artifact_router(Arc::new(ArtifactService::new(
+        db.clone(),
+        store.clone(),
+        Arc::new(Throttle::new(1024)),
+        clock.clone(),
+    )));
+    let path = artifact_path(&installs(&hub, &fleet.agent(0))[0]);
+    let open = |router: axum::Router, path: String| async move {
+        router
+            .oneshot(
+                Request::builder()
+                    .uri(path)
+                    .body(Body::empty())
+                    .expect("requête"),
+            )
+            .await
+            .expect("réponse")
+    };
+    // Corps non lus : les flux restent ouverts et tiennent leur permis.
+    let mut held = Vec::new();
+    for _ in 0..rmm_server_tasks::MAX_DOWNLOADS_PER_TARGET {
+        let response = open(router.clone(), path.clone()).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        held.push(response);
+    }
+    let refused = open(router.clone(), path.clone()).await;
+    assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(refused.headers().contains_key("retry-after"));
+    // Un flux abandonné (client parti) rend sa place.
+    drop(held.pop());
+    let again = open(router.clone(), path.clone()).await;
+    assert_eq!(again.status(), StatusCode::OK);
+}
+
 // ------------------------------------------------------------------ critère 6
 
 #[tokio::test(flavor = "multi_thread")]

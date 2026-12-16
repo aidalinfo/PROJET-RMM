@@ -295,7 +295,10 @@ pub async fn run_with_listeners(
     let artifacts = rmm_server_tasks::artifact_router(Arc::new(ArtifactService::new(
         db.clone(),
         store,
-        Arc::new(Throttle::new(config.packages.download_rate)),
+        Arc::new(Throttle::with_max_per_org(
+            config.packages.download_rate,
+            config.packages.max_downloads_per_org,
+        )),
         clock,
     )));
     gateway.attach_http(PACKAGES_PATH_PREFIX, artifacts)?;
