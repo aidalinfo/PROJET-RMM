@@ -99,7 +99,7 @@ pub use token::{LegSecret, RandomUnavailable};
 
 use crate::files::{TransferOutcome, TransferState};
 use crate::leg::{Refusal, Verdict};
-use crate::limit::TokenBucket;
+use crate::limit::{EventBucket, TokenBucket};
 use crate::numbering::{SessionSeq, ViewerSeq};
 use crate::recording::{Recorder, RecordingContext, Source};
 use crate::token::Grant;
@@ -268,8 +268,60 @@ struct Session {
     recording: Option<Recorder>,
     /// Bureau ouvert en vue seule (ADR 0020) : les entrées des spectateurs ne partent pas.
     view_only: bool,
+    /// Bureau : dernier consentement rapporté par l'agent et seau d'audit `desktop.consent` (#113).
+    consent_audit: Mutex<ConsentAudit>,
     state: Mutex<SessionState>,
     closed: CancellationToken,
+}
+
+/// Rafale d'entrées `desktop.consent` qu'un agent peut faire écrire par session, puis débit rendu
+/// (une entrée par 10 s) : du même ordre que le seau d'audit de la passerelle (#4, #113).
+const CONSENT_AUDIT_BURST: f64 = 30.0;
+const CONSENT_AUDIT_RATE: f64 = 0.1;
+
+/// Motif de fermeture d'une session dont l'agent dépasse le seau d'audit des consentements.
+const CONSENT_FLOOD: &str = "trop de consentements de l'agent : session fermée";
+
+/// Ce que le relais fait d'un contrôle `consent` de la jambe agent (#113).
+#[derive(Debug, PartialEq, Eq)]
+enum ConsentVerdict {
+    /// Question (`asking`) ou répétition de l'état déjà rapporté : rien n'est journalisé.
+    Skip,
+    /// Transition vers `granted` ou `notified` : journalisée `desktop.consent`.
+    Audit,
+    /// Transition au-delà du seau d'audit de la session : la session est fermée.
+    Exceeded,
+}
+
+/// Consentements rapportés par l'agent pendant une session de bureau. Le nombre d'entrées
+/// d'audit qu'un agent fait écrire est borné par session : seule une **transition** d'état est
+/// journalisée, et dans la limite d'un seau.
+#[derive(Debug)]
+struct ConsentAudit {
+    /// Dernier état **vu** (`asking` compris) : une vraie re-demande (`asking` puis `granted`)
+    /// reste journalisée, une répétition non.
+    last: Option<ConsentState>,
+    bucket: EventBucket,
+}
+
+impl ConsentAudit {
+    fn new(now: Instant) -> Self {
+        Self {
+            last: None,
+            bucket: EventBucket::new(CONSENT_AUDIT_BURST, CONSENT_AUDIT_RATE, now),
+        }
+    }
+
+    fn admit(&mut self, state: ConsentState, now: Instant) -> ConsentVerdict {
+        let previous = self.last.replace(state);
+        if state == ConsentState::Asking || previous == Some(state) {
+            ConsentVerdict::Skip
+        } else if self.bucket.try_take(now) {
+            ConsentVerdict::Audit
+        } else {
+            ConsentVerdict::Exceeded
+        }
+    }
 }
 
 struct SessionState {
@@ -651,6 +703,7 @@ impl Relay {
             agent_inbox: Mutex::new(Some(agent_inbox)),
             recording: record.then(|| Recorder::new(&config.recording, now)),
             view_only,
+            consent_audit: Mutex::new(ConsentAudit::new(now)),
             state: Mutex::new(SessionState {
                 agent_grant: Some(agent_grant),
                 viewer_grants: vec![viewer_grant],
@@ -1186,9 +1239,25 @@ impl Relay {
                                     recorder.capture(Source::Agent, &bytes);
                                 }
                                 match agent_desktop_control(session.kind, &bytes) {
-                                    Some(DesktopControl::Consent {
-                                        state: state @ (ConsentState::Granted | ConsentState::Notified),
-                                    }) => self.audit_consent(&session, state).await,
+                                    Some(DesktopControl::Consent { state }) => {
+                                        // Verrou relâché avant l'écriture de l'audit.
+                                        let verdict = lock(&session.consent_audit).admit(state, Instant::now());
+                                        match verdict {
+                                            ConsentVerdict::Skip => {}
+                                            ConsentVerdict::Audit => self.audit_consent(&session, state).await,
+                                            ConsentVerdict::Exceeded => {
+                                                // Ni écrit ni diffusé : le technicien ne voit pas
+                                                // un consentement sans trace d'audit (#113).
+                                                tracing::warn!(
+                                                    session_id = %session.id,
+                                                    agent_id = %session.agent,
+                                                    "débit d'audit des consentements de l'agent dépassé : session fermée"
+                                                );
+                                                session.close(CONSENT_FLOOD);
+                                                continue;
+                                            }
+                                        }
+                                    }
                                     Some(DesktopControl::DesktopChanged { .. }) => {
                                         // Gardée **avant** la diffusion : un spectateur abonné
                                         // après la diffusion la trouve ici (voir

@@ -53,9 +53,66 @@ impl TokenBucket {
     }
 }
 
+/// Seau d'événements : `capacity` jetons au plus, `rate` jetons rendus par seconde. Contrairement à
+/// [`TokenBucket`], rien n'est pris à crédit : une prise sans jeton est refusée, et l'appelant
+/// écarte l'événement.
+#[derive(Debug)]
+pub(crate) struct EventBucket {
+    capacity: f64,
+    rate: f64,
+    tokens: f64,
+    last: Instant,
+}
+
+impl EventBucket {
+    pub(crate) fn new(capacity: f64, rate: f64, now: Instant) -> Self {
+        Self {
+            capacity,
+            rate,
+            tokens: capacity,
+            last: now,
+        }
+    }
+
+    /// Prend un jeton s'il en reste un ; sinon ne prend rien et rend `false`.
+    pub(crate) fn try_take(&mut self, now: Instant) -> bool {
+        let elapsed = now.saturating_duration_since(self.last).as_secs_f64();
+        self.tokens = (self.tokens + elapsed * self.rate).min(self.capacity);
+        self.last = now;
+        if self.tokens >= 1.0 {
+            self.tokens -= 1.0;
+            true
+        } else {
+            false
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn le_seau_d_evenements_refuse_au_dela_de_la_rafale_puis_se_recharge() {
+        let start = Instant::now();
+        let mut bucket = EventBucket::new(3.0, 0.1, start);
+        assert!((0..3).all(|_| bucket.try_take(start)), "rafale de 3");
+        assert!(!bucket.try_take(start), "rien à crédit");
+        assert!(
+            !bucket.try_take(start + Duration::from_secs(9)),
+            "0,9 jeton après 9 s"
+        );
+        assert!(
+            bucket.try_take(start + Duration::from_secs(10)),
+            "un jeton par 10 s"
+        );
+        assert!(!bucket.try_take(start + Duration::from_secs(10)));
+        assert!(
+            (0..3).all(|_| bucket.try_take(start + Duration::from_secs(3_600))),
+            "recharge plafonnée à la rafale"
+        );
+        assert!(!bucket.try_take(start + Duration::from_secs(3_600)));
+    }
 
     #[tokio::test(start_paused = true)]
     async fn le_seau_laisse_passer_la_rafale_puis_ralentit() {
