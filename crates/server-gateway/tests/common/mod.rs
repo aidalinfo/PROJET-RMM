@@ -26,8 +26,9 @@ use rmm_server_core::repo::enrollment::{AgentLookup, NewEnrollmentToken};
 use rmm_server_core::repo::groups::{ConsentMode, MachineGroup};
 use rmm_server_core::{Database, DatabaseConfig, EnrollmentTokenId, OrgId, OrgScope};
 use rmm_server_gateway::{
-    Gateway, GatewayConfig, Hub, IdentityFiles, ServerIdentity, bind_listener,
+    Gateway, GatewayConfig, Hub, IdentityFiles, RELAY_PATH, ServerIdentity, bind_listener,
 };
+use rmm_server_relay::{Relay, RelayConfig};
 use tokio::task::JoinHandle;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_util::sync::CancellationToken;
@@ -129,6 +130,8 @@ pub struct TestGateway {
     pub addr: SocketAddr,
     pub hub: Arc<Hub>,
     pub fingerprint: [u8; 32],
+    /// Relais rattaché ([`TestGateway::start_with_relay`]).
+    pub relay: Option<Relay>,
     shutdown: CancellationToken,
     handle: JoinHandle<()>,
 }
@@ -159,12 +162,22 @@ impl TestGateway {
         config: GatewayConfig,
         trusted_proxies: Option<TrustedProxies>,
     ) -> Self {
-        Self::start_full(data_dir, addr, config, trusted_proxies, None).await
+        Self::start_full(data_dir, addr, config, trusted_proxies, None, None).await
+    }
+
+    /// Comme [`TestGateway::start_with`], avec un relais rattaché (jambes agent sur `/relay`) ; il
+    /// écrit son audit et ses enregistrements dans la base de la passerelle.
+    pub async fn start_with_relay(
+        data_dir: &Path,
+        config: GatewayConfig,
+        relay: RelayConfig,
+    ) -> Self {
+        Self::start_full(data_dir, None, config, None, None, Some(relay)).await
     }
 
     /// Comme [`TestGateway::start`], avec `router` servi en HTTP simple sous `/packages/`.
     pub async fn start_serving_packages(data_dir: &Path, router: axum::Router) -> Self {
-        Self::start_full(data_dir, None, test_config(), None, Some(router)).await
+        Self::start_full(data_dir, None, test_config(), None, Some(router), None).await
     }
 
     async fn start_full(
@@ -173,6 +186,7 @@ impl TestGateway {
         config: GatewayConfig,
         trusted_proxies: Option<TrustedProxies>,
         packages: Option<axum::Router>,
+        relay_config: Option<RelayConfig>,
     ) -> Self {
         let db = database(GATEWAY_DB_CONNECTIONS).await;
         let identity = ServerIdentity::load_or_create(&IdentityFiles {
@@ -182,10 +196,23 @@ impl TestGateway {
         })
         .expect("matériel cryptographique");
         let fingerprint = identity.certificate_sha256();
-        let gateway = Gateway::new(db, Arc::new(identity), config).expect("passerelle");
+        let gateway = Gateway::new(db.clone(), Arc::new(identity), config).expect("passerelle");
         if let Some(proxies) = trusted_proxies {
             gateway.trust_proxies(proxies).expect("proxys de confiance");
         }
+        let relay = relay_config.map(|relay_config| {
+            let relay = Relay::new(
+                Arc::new(db.clone()),
+                Arc::new(db.clone()),
+                gateway.hub(),
+                relay_config,
+            )
+            .expect("relais");
+            gateway
+                .attach_relay(relay.clone())
+                .expect("relais rattaché");
+            relay
+        });
         if let Some(router) = packages {
             gateway
                 .attach_http("/packages/", router)
@@ -203,6 +230,7 @@ impl TestGateway {
             addr,
             hub,
             fingerprint,
+            relay,
             shutdown,
             handle,
         }
@@ -210,6 +238,11 @@ impl TestGateway {
 
     pub fn url(&self) -> String {
         format!("wss://{}/agent", self.addr)
+    }
+
+    /// URL de la jambe agent du relais.
+    pub fn relay_url(&self) -> String {
+        format!("wss://{}{RELAY_PATH}", self.addr)
     }
 
     /// Arrêt propre : les sessions sont fermées par une trame de fermeture.

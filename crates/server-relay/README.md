@@ -7,7 +7,7 @@ distant (lot 4) et les transferts (lot 6) : CDC §4.3 mécanismes 3, 5 et 6, §7
 
 | Jambe | Qui l'ouvre | Écouteur | Authentification |
 |---|---|---|---|
-| **agent** | l'agent, après l'ordre `OpenChannel` reçu sur son canal de contrôle | **plan agent** : l'**écouteur agents** de `rmm-server-gateway` (`RMM_AGENT_LISTEN`, ouvert à toute IP, TLS 1.3, certificat épinglé par l'agent), chemin `/relay` à côté de `/agent` ; la passerelle établit TLS et WebSocket puis confie la jambe à `Relay::serve_agent_leg` | jeton de jambe agent à usage unique (dans `RelayOpen`) |
+| **agent** | l'agent, après l'ordre `OpenChannel` reçu sur son canal de contrôle | **plan agent** : l'**écouteur agents** de `rmm-server-gateway` (`RMM_AGENT_LISTEN`, ouvert à toute IP, TLS 1.3, certificat épinglé par l'agent), chemin `/relay` à côté de `/agent` ; la passerelle établit TLS et WebSocket, lit le `RelayHello` sous les bornes d'un pair anonyme (`Relay::read_agent_hello`, #158), prend une place de jambe, puis apparie (`Relay::pair_agent_leg`) et confie la jambe au relais (`Relay::serve_paired_agent_leg`) | jeton de jambe agent à usage unique (dans `RelayOpen`) |
 | **spectateur** | le navigateur du technicien | **plan opérateur** (`RMM_OPERATOR_LISTEN`, derrière le proxy inverse), `GET /api/v1/terminal-sessions/{id}/viewer` | **même chaîne que l'API** : jeton Better Auth, organisation, liste d'IP de l'organisation (S14), capacité « ouvrir un terminal » ; puis jeton de jambe spectateur à usage unique |
 
 La jambe spectateur appartient au plan opérateur : elle n'est servie que par l'écouteur opérateur,
