@@ -1,5 +1,6 @@
 // Trivy bloquant avant publication (issue #41) : job `audit` de .seve/workflows/checks.yml. Contrôle
-// statique de .seve/workflows/main.yml : chaque étape `seve/docker-push` (registre de production) doit être
+// statique de .seve/workflows/main.yml : chaque étape `seve/docker-push` (registre de production ou registre
+// public pulsemyit-public, issue #173) doit être
 // précédée, dans le même job, d'une étape `seve/trivy` sur la même image, en `exit-code: '1'`, dont la
 // sévérité couvre CRITICAL, sans `if:` ni `continue-on-error`. Sans elle, une faille CRITICAL partirait en
 // production et seul le run du tag (images.yml) rougirait, après coup.
@@ -66,7 +67,9 @@ const TRIVY = (extra = '', exit = "'1'") => `      - name: Trivy\n${extra}      
 
 test('main.yml : chaque publication au registre est précédée de Trivy bloquant sur CRITICAL', () => {
   const { errors, pushes } = check(readFileSync('.seve/workflows/main.yml', 'utf8'))
-  assert.equal(pushes, 3, 'rmm-server, rmm-console et rmm-landing')
+  // Registre privé : rmm-server, rmm-console, rmm-landing ; registre public (issue #173) : rmm-server,
+  // rmm-console, rmm-caddy.
+  assert.equal(pushes, 6, 'privé : rmm-server, rmm-console, rmm-landing ; public : rmm-server, rmm-console, rmm-caddy')
   assert.deepEqual(errors, [])
 })
 
@@ -85,4 +88,26 @@ test('refusé : Trivy bloquant placé après le push, conditionné, ou sur une a
 
 test('admis : Trivy CRITICAL bloquant juste avant le push', () => {
   assert.deepEqual(check(job(TRIVY())), { errors: [], pushes: 1 })
+})
+
+// Issue #173 : rmm-server, rmm-console et rmm-caddy partent au registre public (pas rmm-landing),
+// server et console APRÈS leur publication privée (un échec public ne bloque pas le cluster), rmm-caddy
+// sans publication privée (le cluster ne s'en sert pas) ; immuables, avec la clé dédiée au projet public.
+test('main.yml : registre public pulsemyit-public pour rmm-server, rmm-console et rmm-caddy seulement', () => {
+  const text = readFileSync('.seve/workflows/main.yml', 'utf8')
+  const targets = [...text.matchAll(/^ {10}to: (\S+?)\/(rmm-[a-z-]+):\$\{\{ steps\.version\.outputs\.tag \}\}\s*$/gm)]
+    .map((m) => `${m[1]}/${m[2]}`)
+  const pub = targets.filter((t) => t.startsWith('rg.fr-par.scw.cloud/pulsemyit-public/'))
+  assert.deepEqual(pub, ['rg.fr-par.scw.cloud/pulsemyit-public/rmm-server', 'rg.fr-par.scw.cloud/pulsemyit-public/rmm-console', 'rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy'])
+  assert.ok(!targets.includes('rg.fr-par.scw.cloud/aidalinfo-prod/rmm-caddy'), 'rmm-caddy : registre public seulement')
+  for (const img of ['rmm-server', 'rmm-console']) {
+    const priv = targets.indexOf(`rg.fr-par.scw.cloud/aidalinfo-prod/${img}`)
+    assert.ok(priv >= 0 && priv < targets.indexOf(`rg.fr-par.scw.cloud/pulsemyit-public/${img}`), `${img} : public après privé`)
+  }
+  const blocks = text.split(/^ {6}- /m).filter((b) => b.includes('to: rg.fr-par.scw.cloud/pulsemyit-public/'))
+  assert.equal(blocks.length, 3)
+  for (const b of blocks) {
+    assert.match(b, /^ {10}immutable: true$/m)
+    assert.match(b, /^ {10}registry-password: \$\{\{ secrets\.SCW_PUBLIC_REGISTRY_PUSH_TK \}\}$/m)
+  }
 })

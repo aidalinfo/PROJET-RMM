@@ -6,6 +6,10 @@
 #   docker compose up -d
 #   docker compose run --rm --user "$(id -u):$(id -g)" console-admin bootstrap --config /amorcage/amorcage.yml
 #
+# Images : construites sur place (`docker compose build`), chargées par `docker load` (images.yml), ou
+# tirées du registre public (RMM_SERVER_IMAGE, RMM_CONSOLE_IMAGE et RMM_CADDY_IMAGE dans .env, cf.
+# .env.example).
+#
 # Doc pas à pas : docs/exploitation/installation.md. Mode local de test (Mac, *.localhost) :
 #   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
 #
