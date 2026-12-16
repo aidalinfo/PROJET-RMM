@@ -1,11 +1,15 @@
 # Livraison des images serveur au registre Scaleway de l'organisation, pour le cluster Kubernetes
-# (Traefik, PostgreSQL managé). Images pour l'auto-hébergement `docker compose` (artefacts + docker load,
-# sans registre) : voir images.yml. Procédure de release : docs/exploitation/release.md.
+# (Traefik, PostgreSQL managé), et de rmm-server, rmm-console et rmm-caddy au registre PUBLIC
+# rg.fr-par.scw.cloud/pulsemyit-public (issue #173 : auto-hébergement `docker compose` par `docker pull`,
+# sans compte ; projet Scaleway `registry-public`, clé de push sans droit sur aidalinfo-prod). Images
+# pour l'auto-hébergement sans registre (artefacts + docker load, arm64) : voir images.yml.
+# Procédure de release : docs/exploitation/release.md.
 #
 # Modèle maison (mypulse-journal-deplacements/.seve/workflows/main.yml), avec ces écarts :
-#   - trois images, rmm-server, rmm-console et rmm-landing (la landing, rmm.pulsemyit.fr, qui n'existe que
-#     sur le cluster) ; PAS de rmm-caddy : sur le cluster, l'entrée (TLS, routage)
-#     est faite par Traefik ; Caddy ne sert qu'à l'installation compose (images.yml) ;
+#   - trois images au registre privé, rmm-server, rmm-console et rmm-landing (la landing,
+#     rmm.pulsemyit.fr, qui n'existe que sur le cluster) ; rmm-caddy au registre PUBLIC seulement : sur le
+#     cluster, l'entrée (TLS, routage) est faite par Traefik ; Caddy ne sert qu'à l'installation compose
+#     (décision de Killian, 16/12/2026, issue #173) ;
 #   - linux/amd64 seulement : les nœuds du cluster sont des Scaleway GP1-XS (x86_64), cf.
 #     infra-k8s-aidalinfo-ecoprod (RIGHT-SIZING-7D-2026-10-02.md, `kubernetes.io/arch: amd64`) ;
 #   - la version vient de apps/console/package.json (source unique, tools/release/version.mjs) ; elle est
@@ -89,6 +93,19 @@ jobs:
           registry-username: nologin
           registry-password: ${{ secrets.SCW_SCRT_TK_PROD }}
 
+      # Issue #173 : même image, même tag, au registre public (téléchargement anonyme). APRÈS la
+      # publication privée : un échec ici ne bloque pas la livraison au cluster. Toujours derrière le Trivy
+      # bloquant ci-dessus (tools/trivy-bloquant.test.mjs). Immuable aussi : une version déjà publique ne
+      # s'écrase pas. Pas de rmm-landing (n'existe que sur le cluster) ; rmm-caddy : job dédié plus bas.
+      - name: Publication (registre public)
+        uses: seve/docker-push@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          to: rg.fr-par.scw.cloud/pulsemyit-public/rmm-server:${{ steps.version.outputs.tag }}
+          immutable: true
+          registry-username: nologin
+          registry-password: ${{ secrets.SCW_PUBLIC_REGISTRY_PUSH_TK }}
+
   rmm-console:
     if: ${{ seve.event_name == 'workflow_dispatch' || bumped('apps/console/package.json') }}
     runs-on: [linux, docker, amd64]
@@ -139,6 +156,66 @@ jobs:
           immutable: true
           registry-username: nologin
           registry-password: ${{ secrets.SCW_SCRT_TK_PROD }}
+
+      # Issue #173 : même image, même tag, au registre public (téléchargement anonyme). APRÈS la
+      # publication privée : un échec ici ne bloque pas la livraison au cluster. Toujours derrière le Trivy
+      # bloquant ci-dessus (tools/trivy-bloquant.test.mjs). Immuable aussi : une version déjà publique ne
+      # s'écrase pas. Pas de rmm-landing (n'existe que sur le cluster) ; rmm-caddy : job dédié plus bas.
+      - name: Publication (registre public)
+        uses: seve/docker-push@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          to: rg.fr-par.scw.cloud/pulsemyit-public/rmm-console:${{ steps.version.outputs.tag }}
+          immutable: true
+          registry-username: nologin
+          registry-password: ${{ secrets.SCW_PUBLIC_REGISTRY_PUSH_TK }}
+
+  # Issue #173 (décision de Killian, 16/12/2026) : rmm-caddy, l'entrée de l'installation compose (Caddy +
+  # caddy-l4), au registre public seulement. Le cluster n'en a pas l'usage (Traefik) : pas de publication
+  # privée. Même construction qu'images.yml (contexte deploy/compose) ; les vérifications de la cible
+  # `check` (Caddyfile, compose, rôles PostgreSQL) tournent dans deploiement.yml.
+  rmm-caddy:
+    if: ${{ seve.event_name == 'workflow_dispatch' || bumped('apps/console/package.json') }}
+    runs-on: [linux, docker, amd64]
+    environment: prod
+    timeout-minutes: 45
+    steps:
+      - id: version
+        name: Version
+        run: |
+          node tools/release/version.mjs --check
+          echo "tag=v$(node -p "require('./apps/console/package.json').version")" >> "$SEVE_OUTPUT"
+
+      - id: build
+        name: Construction de rmm-caddy
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: deploy/compose/caddy/Dockerfile
+          context: deploy/compose
+          platforms: linux/amd64
+
+      - name: Trivy (rapport)
+        uses: seve/trivy@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          exit-code: '0'
+      # Issue #41 : une vulnérabilité CRITICAL bloque la publication (les HIGH restent au rapport
+      # ci-dessus). tools/trivy-bloquant.test.mjs exige cette étape avant chaque push.
+      - name: Trivy (bloquant sur CRITICAL)
+        uses: seve/trivy@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          severity: CRITICAL
+          exit-code: '1'
+
+      - name: Publication (registre public)
+        uses: seve/docker-push@v1
+        with:
+          image: ${{ steps.build.outputs.image }}
+          to: rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy:${{ steps.version.outputs.tag }}
+          immutable: true
+          registry-username: nologin
+          registry-password: ${{ secrets.SCW_PUBLIC_REGISTRY_PUSH_TK }}
 
   # Landing de Pulse RMM (apps/landing, rmm.pulsemyit.fr) : même version et même déclencheur que les deux
   # images serveur ; apps/landing/package.json suit la version du produit (tools/release/version.mjs).

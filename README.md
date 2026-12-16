@@ -6,36 +6,117 @@
   </picture>
 </p>
 
-<p align="center"><strong>Vos infrastructures, en main.</strong></p>
+<h3 align="center">Vos infrastructures, en main.</h3>
 
-PALMI réunit prise en main à distance, scripts, déploiements et journaux Windows dans une console libre, pour administrer les postes de tous vos clients depuis un seul endroit.
+<p align="center">
+  Prise en main à distance, scripts, déploiements et journaux Windows dans une console libre,<br>
+  pour administrer les postes de tous vos clients depuis un seul endroit.
+</p>
 
-- Site : <https://palmi-project.org>
-- [Fonctionnalités](https://palmi-project.org/fonctionnalites/) ·
-  [Sécurité](https://palmi-project.org/securite/) ·
-  [Hébergement](https://palmi-project.org/hebergement/)
-- Licence : [GNU AGPL-3.0](LICENSE), agent compris
+<p align="center">
+  <a href="LICENSE"><img alt="Licence AGPL-3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-2B0E34?style=flat-square"></a>
+  <a href="docs/exploitation/release.md"><img alt="Version" src="https://img.shields.io/github/package-json/v/aidalinfo/PROJET-RMM?filename=apps%2Fconsole%2Fpackage.json&label=version&color=3B4FE0&style=flat-square"></a>
+  <a href="docs/exploitation/installation.md#4-récupérer-le-code-et-les-images"><img alt="Images sur le registre public pulsemyit-public" src="https://img.shields.io/badge/images-rg.fr--par.scw.cloud%2Fpulsemyit--public-ECEBFF?style=flat-square&labelColor=2B0E34"></a>
+  <img alt="Agents Windows, Linux, macOS, Android" src="https://img.shields.io/badge/agents-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-2B0E34?style=flat-square">
+</p>
+
+<p align="center">
+  <a href="https://palmi-project.org"><strong>palmi-project.org</strong></a> ·
+  <a href="https://palmi-project.org/fonctionnalites/">Fonctionnalités</a> ·
+  <a href="https://palmi-project.org/securite/">Sécurité</a> ·
+  <a href="https://palmi-project.org/hebergement/">Hébergement</a> ·
+  <a href="docs/exploitation/installation.md">Installation</a>
+</p>
+
+<p align="center">
+  <img src="docs/readme/console-appareils-1280-clair.webp" alt="Liste des appareils d'une organisation, avec leur groupe, leur système et leur état" width="860">
+</p>
+
+## Ce que fait PALMI
+
+- **Prise en main à distance** : bureau distant avec traversée NAT, aucun port entrant chez le client.
+- **Déploiement de paquets et de correctifs** Windows, prêts à installer ou à programmer.
+- **Exécution PowerShell distante** et terminal distant, avec enregistrement des sessions.
+- **Journaux d'événements Windows** consultés depuis la console.
+- **Multi-organisations** : chaque client est cloisonné dans son organisation.
+- **Agents** Windows, Linux, macOS et Android ; serveur et agent en Rust, console Nuxt.
+- **Auto-hébergé, sans compte tiers**, sous licence libre AGPL-3.0, agent compris.
+
+La spécification complète est le [cahier des charges](docs/CDC.md) ([PDF](docs/CDC.pdf)) : elle fait foi.
 
 ## Aperçu
 
 Captures de la console sur un parc de démonstration (données fictives).
 
-![Liste des appareils d'une organisation, avec leur groupe, leur système et leur état](docs/readme/console-appareils-1280-clair.webp)
+<table>
+  <tr>
+    <td><img src="docs/readme/console-bureau-1280-clair.webp" alt="Prise en main à distance du bureau d'un poste Windows depuis la console"></td>
+    <td><img src="docs/readme/console-terminal-1280-sombre.webp" alt="Terminal distant sur un serveur Linux, session enregistrée, en thème sombre"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Bureau distant d'un poste Windows</sub></td>
+    <td align="center"><sub>Terminal distant, session enregistrée</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/readme/console-correctifs-1280-clair.webp" alt="Correctifs Windows en attente sur un poste, prêts à installer ou à programmer"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>Correctifs Windows en attente, prêts à installer ou à programmer</sub></td>
+  </tr>
+</table>
 
-![Prise en main à distance du bureau d'un poste Windows depuis la console](docs/readme/console-bureau-1280-clair.webp)
+## Installation rapide
 
-![Terminal distant sur un serveur Linux, session enregistrée, en thème sombre](docs/readme/console-terminal-1280-sombre.webp)
+Sur un serveur Linux amd64 avec Docker et deux noms DNS (`console.<domaine>` et `agents.<domaine>`),
+à partir des images publiques de la release (téléchargement anonyme, sans `docker login`) :
 
-![Correctifs Windows en attente sur un poste, prêts à installer ou à programmer](docs/readme/console-correctifs-1280-clair.webp)
+```bash
+git clone --branch v<version> https://github.com/aidalinfo/PROJET-RMM.git && cd PROJET-RMM/deploy/compose
+cp .env.example .env && ./generate-secrets.sh   # puis RMM_DOMAIN et RMM_*_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-*:v<version> dans .env
+docker compose pull rmm-server console caddy && docker compose up -d --no-build
+```
 
-## Les quatre fonctions socle
+Créez ensuite le premier administrateur et vos organisations, puis enrôlez les agents :
+[`docs/exploitation/installation.md`](docs/exploitation/installation.md) décrit l'installation pas à pas
+(DNS, `.env`, amorçage, liste d'IP, sauvegarde, montée de version). Sans accès au registre, ou sur un
+hôte arm64, les images se construisent sur place ou se chargent depuis les artefacts de la CI
+(`docker load`). Les deux voies sont décrites dans
+[`docs/exploitation/release.md`](docs/exploitation/release.md#5-auto-hébergement--deux-voies-pour-obtenir-les-images-dune-release).
 
-1. Prise en main à distance (bureau distant, traversée NAT, aucun port entrant chez le client)
-2. Déploiement de paquets et de correctifs
-3. Exécution PowerShell distante
-4. Consultation des journaux d'événements Windows
+Le produit est en développement actif (versions `0.x`).
 
-La spécification complète est le [cahier des charges](docs/CDC.md) ([PDF](docs/CDC.pdf)) : elle fait foi.
+## Architecture
+
+```mermaid
+flowchart LR
+  ops(["Opérateurs<br>navigateur"])
+  agents(["Agents<br>Windows · Linux · macOS · Android"])
+
+  subgraph hote ["Serveur auto-hébergé · docker compose"]
+    caddy["rmm-caddy<br>Caddy + layer4<br>seuls ports publiés : 80, 443"]
+    console["console<br>Nuxt 4 · Better Auth"]
+    server["rmm-server<br>Rust<br>écouteur agents · écouteur opérateur"]
+    db[("PostgreSQL")]
+  end
+
+  ops -- "console.&lt;domaine&gt;<br>TLS terminé, liste d'IP" --> caddy
+  agents -- "agents.&lt;domaine&gt;<br>TLS de bout en bout, certificat épinglé" --> caddy
+  caddy -- "interface" --> console
+  caddy -- "/api/v1" --> server
+  caddy -- "passage TCP" --> server
+  console --> db
+  server --> db
+
+  classDef palmi fill:#2B0E34,stroke:#2B0E34,color:#ECEBFF
+  classDef accent fill:#ECEBFF,stroke:#3B4FE0,color:#2B0E34
+  class caddy,console,server palmi
+  class db,ops,agents accent
+```
+
+Deux noms d'hôte, deux écouteurs : le proxy ne termine pas le TLS des agents, et l'hôte de la console
+n'a aucune route vers l'écouteur agents. Le détail est dans
+[`installation.md` § 1](docs/exploitation/installation.md#1-architecture) et
+[`serveur.md`](docs/exploitation/serveur.md).
 
 ## Décisions structurantes
 
@@ -47,20 +128,6 @@ La spécification complète est le [cahier des charges](docs/CDC.md) ([PDF](docs
 | **Licence** | **AGPL-3.0** (`LICENSE`, `NOTICE`) — libre en auto-hébergé, on ne vend que l'hébergement |
 | **Références étudiées** | MeshCentral (Apache-2.0) pour l'administration de parc, RustDesk (AGPL-3.0) pour le bureau distant. **Études, pas des bases dont on dérive.** |
 | **Agents** | Windows, Linux, macOS et Android (`crates/agent-*`, `android/`) |
-
-## État
-
-Le produit est en développement actif (versions `0.x`, voir
-[`docs/exploitation/release.md`](docs/exploitation/release.md)).
-
-## Installation
-
-L'installation auto-hébergée se fait sur un serveur Linux avec `docker compose` (PostgreSQL, serveur,
-console, proxy inverse Caddy), sans compte tiers : suivre
-[`docs/exploitation/installation.md`](docs/exploitation/installation.md). Le serveur est décrit dans
-[`docs/exploitation/serveur.md`](docs/exploitation/serveur.md), les agents par système dans
-[`docs/exploitation/`](docs/exploitation/) (`agent-linux.md`, `agent-macos.md`, `agent-android.md`,
-`binaires-agent.md`).
 
 ## Développement
 
@@ -100,7 +167,11 @@ brand/              kit de marque PALMI
 - [`docs/console/mcp.md`](docs/console/mcp.md) — brancher un agent IA (Claude, ChatGPT) sur le parc, en
   lecture seule, par le serveur MCP (ADR 0018)
 
-## Préparation CSPN
+## Sécurité
+
+PALMI donne un accès à distance aux machines d'un parc : son agent tourne avec les droits les plus
+élevés du système. **Une vulnérabilité se signale en privé, jamais dans une issue publique** : voir
+[`SECURITY.md`](SECURITY.md) (signalement privé de GitHub, ou par courriel).
 
 Le [dossier préparatoire CSPN](docs/certification/cspn/README.md) rassemble la revue statique du
 4 décembre 2026, le projet de cible de sécurité, les guides, le plan de preuves et les issues de suivi.
@@ -110,8 +181,7 @@ Cette préparation ne constitue pas une certification ANSSI.
 ## Contribuer
 
 Les contributions sont les bienvenues : lisez [`CONTRIBUTING.md`](CONTRIBUTING.md) et le
-[code de conduite](CODE_OF_CONDUCT.md). Une vulnérabilité se signale en privé, jamais dans une issue
-publique : voir [`SECURITY.md`](SECURITY.md).
+[code de conduite](CODE_OF_CONDUCT.md).
 
 ## Licence
 
