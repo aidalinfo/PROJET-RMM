@@ -102,6 +102,13 @@ donc pas de note dans `docs/reference/`.
    machine, état) ; le refus et le silence le sont par `channel.refused`. La console affiche l'état
    du consentement dans la visionneuse.
 
+   Volume borné (#113) : le relais garde par session le dernier état rapporté par l'agent et ne
+   journalise qu'une **transition** vers `granted` ou `notified` ; une répétition du même état
+   n'écrit rien. Ces entrées passent par un seau par session (rafale de 30, puis une par 10 s,
+   comme le seau d'audit de la passerelle, #4). Au-delà, la session est fermée (motif « trop de
+   consentements de l'agent ») et le contrôle n'est pas diffusé : le technicien ne voit jamais un
+   consentement sans trace d'audit. Constantes du code, sans réglage d'exploitation.
+
 ### Décisions du commanditaire du 2026-11-27
 
 - **Presse-papiers « automatique, annoncé ».** Le presse-papiers texte reste relayé automatiquement

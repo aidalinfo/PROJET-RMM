@@ -294,6 +294,13 @@ impl Peer {
         self.tx.send(Incoming::Text(text)).expect("jambe ouverte");
     }
 
+    /// Envoie une trame si la jambe est encore ouverte ; `false` sinon.
+    fn try_send(&self, frame: RelayFrame) -> bool {
+        self.tx
+            .send(Incoming::Binary(Bytes::from(frame.encode())))
+            .is_ok()
+    }
+
     fn send(&self, frame: RelayFrame) {
         self.tx
             .send(Incoming::Binary(Bytes::from(frame.encode())))
@@ -945,6 +952,22 @@ impl Fixture {
         let viewer = self.viewer_leg(&self.scope, id);
         viewer.hello(id, LegRole::Viewer, token);
         viewer
+    }
+
+    /// Attend que la jambe agent de la session `id` ait traité un `desktop_changed` (donc toutes
+    /// les trames envoyées avant lui).
+    async fn agent_frames_handled(&self, id: SessionId) {
+        let waited = tokio::time::timeout(STEP, async {
+            loop {
+                let session = lock(&self.relay.inner.sessions).get(&id).cloned();
+                if session.is_some_and(|session| session.desktop_shown().is_some()) {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert!(waited.is_ok(), "trames de l'agent traitées");
     }
 
     async fn audited(&self, action: &str) -> AuditEvent {
@@ -2350,6 +2373,132 @@ async fn l_acceptation_d_un_consentement_redemande_est_journalisee() {
     let (org, actor, _) = &recorded[0];
     assert_eq!(org.as_str(), "org_a");
     assert!(actor.starts_with("Agent("), "au nom de l'agent : {actor}");
+}
+
+/// #113 : décision du relais sur un contrôle `consent` de l'agent. Une répétition n'écrit rien ;
+/// le mode `notify` seul et une vraie re-demande (`asking` puis `granted`) restent journalisés ;
+/// au-delà du seau de la session, la transition est refusée.
+#[test]
+fn seules_les_transitions_de_consentement_sont_journalisees_dans_la_limite_du_seau() {
+    use rmm_protocol::desktop::ConsentState::{Asking, Granted, Notified};
+
+    let now = Instant::now();
+    let mut notify = ConsentAudit::new(now);
+    assert_eq!(
+        notify.admit(Notified, now),
+        ConsentVerdict::Audit,
+        "notify seul"
+    );
+    assert_eq!(
+        notify.admit(Notified, now),
+        ConsentVerdict::Skip,
+        "répétition"
+    );
+
+    let mut ask = ConsentAudit::new(now);
+    for _ in 0..2 {
+        assert_eq!(ask.admit(Asking, now), ConsentVerdict::Skip, "question");
+        assert_eq!(
+            ask.admit(Granted, now),
+            ConsentVerdict::Audit,
+            "re-demande acceptée"
+        );
+        assert_eq!(ask.admit(Granted, now), ConsentVerdict::Skip, "répétition");
+    }
+
+    let mut flood = ConsentAudit::new(now);
+    let mut audited = 0;
+    let mut exceeded = 0;
+    for _ in 0..1_000 {
+        flood.admit(Asking, now);
+        match flood.admit(Granted, now) {
+            ConsentVerdict::Audit => audited += 1,
+            ConsentVerdict::Exceeded => exceeded += 1,
+            ConsentVerdict::Skip => panic!("une transition n'est pas une répétition"),
+        }
+    }
+    assert_eq!(audited, 30, "rafale du seau");
+    assert_eq!(exceeded, 970);
+    let later = now + Duration::from_secs(10);
+    flood.admit(Asking, later);
+    assert_eq!(
+        flood.admit(Granted, later),
+        ConsentVerdict::Audit,
+        "un jeton par 10 s"
+    );
+}
+
+/// #113 : un agent qui répète `consent` `granted` en boucle ne fait écrire qu'**une** entrée
+/// `desktop.consent` : seule une transition d'état est journalisée.
+#[tokio::test]
+async fn un_consentement_repete_par_l_agent_n_est_journalise_qu_une_fois() {
+    use rmm_protocol::desktop::{ConsentState, DesktopKind};
+
+    let fx = fixture();
+    let (id, grant, agent) = fx.desktop_with_agent().await;
+    let _viewer = fx.join(id, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 1).await;
+
+    for _ in 0..1_000 {
+        agent.desktop(&DesktopControl::Consent {
+            state: ConsentState::Granted,
+        });
+    }
+    // La jambe agent traite ses trames dans l'ordre : une fois ce changement de bureau retenu,
+    // toute la rafale qui le précède l'a été.
+    agent.desktop(&DesktopControl::DesktopChanged {
+        desktop: DesktopKind::Secure,
+    });
+    fx.agent_frames_handled(id).await;
+
+    assert_eq!(
+        fx.audit.find("desktop.consent").len(),
+        1,
+        "une répétition du même état n'écrit rien"
+    );
+    assert!(
+        fx.relay.status(fx.scope.org_id(), id).is_some(),
+        "session ouverte"
+    );
+}
+
+/// #113 : une alternance `asking` / `granted` en boucle passe le dédoublonnage (chaque `granted`
+/// est une transition) mais reste sous le seau d'audit de la session (rafale de 30, comme la
+/// passerelle depuis #4) ; au-delà, la session est fermée plutôt que de diffuser un consentement
+/// sans trace d'audit.
+#[tokio::test]
+async fn une_alternance_de_consentements_reste_sous_le_plafond_puis_ferme_la_session() {
+    use rmm_protocol::desktop::ConsentState;
+
+    let fx = fixture();
+    let (id, grant, agent) = fx.desktop_with_agent().await;
+    let _viewer = fx.join(id, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 1).await;
+
+    for _ in 0..1_000 {
+        for state in [ConsentState::Asking, ConsentState::Granted] {
+            let frame = RelayFrame::Control(
+                DesktopControl::Consent { state }
+                    .to_json()
+                    .expect("encodage"),
+            );
+            if !agent.try_send(frame) {
+                break;
+            }
+        }
+    }
+
+    let closed = fx.audited("desktop.close").await;
+    assert_eq!(
+        closed.details["reason"],
+        "trop de consentements de l'agent : session fermée"
+    );
+    let logged = fx.audit.find("desktop.consent").len();
+    // Rafale de 30 ; la recharge (0,1/s) ne rend pas un jeton pendant un test de quelques secondes.
+    assert!(
+        (30..=31).contains(&logged),
+        "entrées desktop.consent bornées par le seau : {logged}"
+    );
 }
 
 /// Format stable du motif d'un refus dans la trame de fin, lu par la console : l'étiquette, et pour
