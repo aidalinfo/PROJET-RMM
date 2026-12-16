@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 #
 # Play App Signing : clé de production Android chiffrée pour Google par PEPK (build/agent-android/pepk.sh,
-# docs/exploitation/agent-android.md § 8.3). Lancé à la main par .seve/workflows/play-signing-key.yml.
+# docs/exploitation/agent-android.md § 8.3). Lancé une seule fois (04/12/2026) par play-signing-key.yml,
+# retiré du dépôt après usage (issue #50) : à restaurer depuis l'historique git si Google redemande la clé.
 # Le magasin et son mot de passe sont des secrets BuildKit (absents de l'image et de son historique) ;
 # l'étape finale ne contient que la sortie chiffrée et son résumé.
 
