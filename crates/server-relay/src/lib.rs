@@ -52,6 +52,7 @@
 pub mod ai_viewer;
 pub mod authority;
 mod config;
+mod fanout;
 mod files;
 mod leg;
 mod limit;
@@ -97,6 +98,7 @@ pub use leg::{Incoming, Outgoing, close_code};
 pub use recording::RecordingStore;
 pub use token::{LegSecret, RandomUnavailable};
 
+use crate::fanout::{Fanout, Received, Subscription};
 use crate::files::{TransferOutcome, TransferState};
 use crate::leg::{Refusal, Verdict};
 use crate::limit::{EventBucket, TokenBucket};
@@ -247,8 +249,8 @@ struct Session {
     opener: OrgScope,
     opened_at: OffsetDateTime,
     started: Instant,
-    /// Flux unique de l'agent, diffusé aux spectateurs.
-    to_viewers: broadcast::Sender<Bytes>,
+    /// Flux unique de l'agent, déposé dans la file bornée de chaque spectateur ([`fanout`], #112).
+    to_viewers: Arc<Fanout>,
     /// Transfert de fichiers : flux de l'agent vers **le** spectateur, sans perte (file bornée),
     /// et l'extrémité de lecture que prend ce spectateur.
     to_single_viewer: Option<mpsc::Sender<Bytes>>,
@@ -347,7 +349,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// Flux de l'agent vu par un spectateur : diffusion (terminal, bureau) ou file sans perte
 /// (transfert).
 enum Feed {
-    Broadcast(broadcast::Receiver<Bytes>),
+    Broadcast(Subscription),
     Single(mpsc::Receiver<Bytes>),
 }
 
@@ -360,17 +362,17 @@ enum FeedError {
 impl Feed {
     async fn recv(&mut self) -> Result<Bytes, FeedError> {
         match self {
-            Self::Broadcast(receiver) => receiver.recv().await.map_err(|error| match error {
-                broadcast::error::RecvError::Lagged(_) => FeedError::Lagged,
-                broadcast::error::RecvError::Closed => FeedError::Closed,
-            }),
+            Self::Broadcast(subscription) => match subscription.recv().await {
+                Received::Frame(frame) => Ok(frame),
+                Received::Lagged => Err(FeedError::Lagged),
+            },
             Self::Single(receiver) => receiver.recv().await.ok_or(FeedError::Closed),
         }
     }
 
     fn try_recv(&mut self) -> Option<Bytes> {
         match self {
-            Self::Broadcast(receiver) => receiver.try_recv().ok(),
+            Self::Broadcast(subscription) => subscription.try_recv(),
             Self::Single(receiver) => receiver.try_recv().ok(),
         }
     }
@@ -663,7 +665,10 @@ impl Relay {
         let now = Instant::now();
         let (agent_grant, agent_secret) = Grant::issue(now + config.token_ttl)?;
         let (viewer_grant, viewer_secret) = Grant::issue(now + config.token_ttl)?;
-        let (to_viewers, _) = broadcast::channel(config.viewer_backlog);
+        let to_viewers = Arc::new(Fanout::new(
+            config.viewer_backlog,
+            config.viewer_backlog_bytes,
+        ));
         let inbox_size = match kind {
             ChannelKind::Files => files::FILES_AGENT_INBOX,
             ChannelKind::Terminal | ChannelKind::Desktop => AGENT_INBOX,
@@ -1200,7 +1205,7 @@ impl Relay {
             Err(refusal) => {
                 tracing::warn!(%peer, reason = refusal.reason, "jambe agent refusée");
                 metrics::RELAY_LEGS_REFUSED.inc(&["agent"]);
-                leg::close(&mut socket, refusal.code, refusal.reason).await;
+                close_within(&mut socket, refusal.code, refusal.reason).await;
                 return;
             }
         };
@@ -1215,14 +1220,24 @@ impl Relay {
             tokio::select! {
                 () = session.closed.cancelled() => {
                     let reason = session.close_reason();
-                    leg::end(&mut socket, close_code::NORMAL, &reason).await;
+                    end_within(&mut socket, close_code::NORMAL, &reason).await;
                     break;
                 }
                 frame = inbox.recv() => {
                     let Some(frame) = frame else { break };
-                    if let Err(error) = socket.send(Outgoing::Binary(frame)).await {
-                        tracing::debug!(session_id = %session.id, %error, "jambe agent perdue");
-                        session.close("connexion de l'agent perdue");
+                    match tokio::time::timeout(config.write_timeout, socket.send(Outgoing::Binary(frame))).await {
+                        Ok(Ok(())) => {}
+                        Ok(Err(error)) => {
+                            tracing::debug!(session_id = %session.id, %error, "jambe agent perdue");
+                            session.close("connexion de l'agent perdue");
+                        }
+                        Err(_) => {
+                            // L'agent ne lit plus : la jambe est coupée sans réutiliser sa connexion
+                            // (#112).
+                            tracing::warn!(session_id = %session.id, "jambe agent qui ne lit plus : coupée");
+                            session.close("connexion de l'agent perdue");
+                            break;
+                        }
                     }
                 }
                 message = socket.next() => match message {
@@ -1274,7 +1289,7 @@ impl Relay {
                                         },
                                         () = session.closed.cancelled() => {}
                                     }
-                                } else if session.to_viewers.send(bytes).is_err() {
+                                } else if !session.to_viewers.send(&bytes) {
                                     // Aucun spectateur en ce moment : la trame est perdue, comme
                                     // un écran que personne ne regarde.
                                     tracing::trace!(session_id = %session.id, "aucun spectateur");
@@ -1282,7 +1297,7 @@ impl Relay {
                             }
                             Ok(Verdict::Close(reason)) => {
                                 if !session.end_agent_leg(format!("fin côté agent : {reason}")) {
-                                    leg::end(&mut socket, close_code::NORMAL, "transfert terminé").await;
+                                    end_within(&mut socket, close_code::NORMAL, "transfert terminé").await;
                                     break;
                                 }
                             }
@@ -1376,7 +1391,7 @@ impl Relay {
                 self.audit_logged(&scope, event).await;
                 tracing::warn!(%session_id, reason = refusal.reason, "jambe spectateur refusée");
                 metrics::RELAY_LEGS_REFUSED.inc(&["viewer"]);
-                leg::close(&mut socket, refusal.code, refusal.reason).await;
+                close_within(&mut socket, refusal.code, refusal.reason).await;
                 return;
             }
         };
@@ -1387,8 +1402,9 @@ impl Relay {
         if let Err(error) = self.audit(&scope, join).await {
             tracing::error!(session_id = %session.id, ?error, "arrivée du spectateur non journalisée : jambe refusée");
             metrics::RELAY_LEGS_REFUSED.inc(&["viewer"]);
+            drop(stream);
             session.detach_viewer();
-            leg::close(
+            close_within(
                 &mut socket,
                 close_code::INTERNAL,
                 "journal d'audit indisponible",
@@ -1402,13 +1418,23 @@ impl Relay {
         if let Some(reason) = agent_ended {
             // Transfert que l'agent a fini avant cette arrivée : tout ce qu'il a envoyé est dans la
             // file (sa jambe ne s'arrête qu'après l'y avoir mis) ; le spectateur le reçoit, puis la
-            // fin.
-            while let Some(frame) = stream.try_recv() {
-                if socket.send(Outgoing::Binary(frame)).await.is_err() {
-                    break;
+            // fin. Sous une échéance globale : un navigateur qui ne lit plus ne retient pas la file
+            // (#112).
+            let drain = async {
+                while let Some(frame) = stream.try_recv() {
+                    if socket.send(Outgoing::Binary(frame)).await.is_err() {
+                        return false;
+                    }
                 }
+                true
+            };
+            if matches!(
+                tokio::time::timeout(config.write_timeout, drain).await,
+                Ok(true)
+            ) {
+                end_within(&mut socket, close_code::NORMAL, &reason).await;
             }
-            leg::end(&mut socket, close_code::NORMAL, &reason).await;
+            drop(stream);
             self.viewer_left(&scope, &session, joined).await;
             session.close(reason);
             return;
@@ -1422,8 +1448,15 @@ impl Relay {
             // Lu **après** l'abonnement au flux (`attach_viewer`) : une annonce postérieure arrive
             // par le flux, derrière celle-ci, et le dernier état reçu est toujours le bon.
             if let Some(frame) = session.desktop_shown()
-                && socket.send(Outgoing::Binary(frame)).await.is_err()
+                && let Delivery::Lost = deliver(
+                    &mut socket,
+                    frame,
+                    config.write_timeout,
+                    std::future::pending(),
+                )
+                .await
             {
+                drop(stream);
                 self.viewer_left(&scope, &session, joined).await;
                 return;
             }
@@ -1447,30 +1480,38 @@ impl Relay {
                 () = authority::revocation(lease.as_ref()) => {
                     tracing::warn!(session_id = %session.id, "jambe du spectateur coupée par le serveur");
                     self.audit_renewal(&scope, &session, "ai_session_open").await;
-                    leg::end(&mut socket, close_code::POLICY, authority::AUTHORIZATION_SUSPENDED_REASON).await;
+                    end_within(&mut socket, close_code::POLICY, authority::AUTHORIZATION_SUSPENDED_REASON).await;
                     break;
                 }
                 () = authority::expiry(authorized_until) => {
                     tracing::warn!(session_id = %session.id, "autorisation du spectateur expirée : jambe fermée");
                     self.audit_renewal(&scope, &session, "authorization_expired").await;
-                    leg::end(&mut socket, close_code::POLICY, authority::AUTHORIZATION_EXPIRED_REASON).await;
+                    end_within(&mut socket, close_code::POLICY, authority::AUTHORIZATION_EXPIRED_REASON).await;
                     break;
                 }
                 () = session.closed.cancelled() => {
-                    // Ce qui était déjà diffusé (fin du processus…) passe avant la fin.
-                    while let Some(frame) = stream.try_recv() {
-                        let Some(frame) = for_viewer(numbers.as_mut(), frame) else {
-                            continue;
-                        };
-                        if socket.send(Outgoing::Binary(frame)).await.is_err() {
-                            break;
+                    // Ce qui était déjà diffusé (fin du processus…) passe avant la fin, sous une
+                    // échéance globale : un navigateur qui ne lit plus ne retient pas la jambe (#112).
+                    let drain = async {
+                        while let Some(frame) = stream.try_recv() {
+                            let Some(frame) = for_viewer(numbers.as_mut(), frame) else {
+                                continue;
+                            };
+                            if socket.send(Outgoing::Binary(frame)).await.is_err() {
+                                return false;
+                            }
                         }
+                        true
+                    };
+                    if matches!(tokio::time::timeout(config.write_timeout, drain).await, Ok(true)) {
+                        let reason = session.close_reason();
+                        end_within(&mut socket, close_code::NORMAL, &reason).await;
                     }
-                    let reason = session.close_reason();
-                    leg::end(&mut socket, close_code::NORMAL, &reason).await;
                     break;
                 }
-                frame = stream.recv() => match frame {
+                // Une fin déjà acquise (session fermée, autorisation expirée ou retirée) passe avant
+                // les trames : sa branche est la seule encore prête avec la lecture du navigateur.
+                frame = stream.recv(), if live(&session, authorized_until, lease.as_ref()) => match frame {
                     Ok(frame) => {
                         let keyframe = peek_keyframe(&frame);
                         if awaiting_keyframe && keyframe == Some(true) {
@@ -1483,8 +1524,13 @@ impl Relay {
                         let Some(frame) = for_viewer(numbers.as_mut(), frame) else {
                             continue;
                         };
-                        if socket.send(Outgoing::Binary(frame)).await.is_err() {
-                            break;
+                        // Sous délai, et interrompue par la fin de l'autorisation (#112) : un
+                        // navigateur qui ne lit plus ne bloque pas la jambe dans une écriture sans
+                        // fin.
+                        let interrupt = ended(authorized_until, lease.as_ref());
+                        match deliver(&mut socket, frame, config.write_timeout, interrupt).await {
+                            Delivery::Sent | Delivery::Interrupted => {}
+                            Delivery::Lost => break,
                         }
                     }
                     Err(FeedError::Lagged) if desktop => {
@@ -1493,15 +1539,18 @@ impl Relay {
                         awaiting_keyframe = true;
                         // L'annonce du bureau affiché a pu faire partie des trames sautées : la
                         // dernière est rejouée, une plus récente suivra par le flux.
-                        if let Some(frame) = session.desktop_shown()
-                            && socket.send(Outgoing::Binary(frame)).await.is_err()
-                        {
-                            break;
+                        if let Some(frame) = session.desktop_shown() {
+                            let interrupt = ended(authorized_until, lease.as_ref());
+                            if let Delivery::Lost =
+                                deliver(&mut socket, frame, config.write_timeout, interrupt).await
+                            {
+                                break;
+                            }
                         }
                         request_keyframe(&session);
                     }
                     Err(FeedError::Lagged) => {
-                        leg::end(&mut socket, close_code::POLICY, "spectateur trop lent : reconnectez-vous").await;
+                        end_within(&mut socket, close_code::POLICY, SLOW_VIEWER_REASON).await;
                         break;
                     }
                     Err(FeedError::Closed) => break,
@@ -1539,7 +1588,7 @@ impl Relay {
                             }
                             Ok(Verdict::Close(_)) => session.close("fermée par un spectateur"),
                             Err(refusal) => {
-                                leg::end(&mut socket, refusal.code, refusal.reason).await;
+                                end_within(&mut socket, refusal.code, refusal.reason).await;
                                 break;
                             }
                         }
@@ -1553,7 +1602,7 @@ impl Relay {
                         let token = lease.as_ref().zip(authority::renewal_token(&text));
                         let Some((lease, token)) = token else {
                             let refusal = Refusal::protocol("trame texte inattendue");
-                            leg::end(&mut socket, refusal.code, refusal.reason).await;
+                            end_within(&mut socket, refusal.code, refusal.reason).await;
                             break;
                         };
                         match lease.authority.renew(&token).await {
@@ -1563,7 +1612,7 @@ impl Relay {
                             Err(denied) => {
                                 tracing::warn!(session_id = %session.id, reason = denied.0, "renouvellement du spectateur refusé : jambe fermée");
                                 self.audit_renewal(&scope, &session, denied.0).await;
-                                leg::end(&mut socket, close_code::POLICY, authority::AUTHORIZATION_REVOKED_REASON).await;
+                                end_within(&mut socket, close_code::POLICY, authority::AUTHORIZATION_REVOKED_REASON).await;
                                 break;
                             }
                         }
@@ -1572,6 +1621,8 @@ impl Relay {
                 },
             }
         }
+        // La file du spectateur est rendue avant l'audit de son départ (#112).
+        drop(stream);
         self.viewer_left(&scope, &session, joined).await;
         if transfer {
             // Sans son spectateur, un transfert n'a plus de destination ni de source : l'agent est
@@ -1621,6 +1672,94 @@ pub const IDLE_REASON: &str = "session inactive : aucune saisie dans le délai";
 
 /// Motif de fermeture d'une session terminal dont les saisies enregistrées ont atteint leur plafond.
 const INPUT_LIMIT_REASON: &str = "plafond des saisies enregistrées atteint";
+
+/// Motif de fin d'un spectateur de terminal en retard, dont la file a débordé.
+const SLOW_VIEWER_REASON: &str = "spectateur trop lent : reconnectez-vous";
+
+/// Délai accordé aux trames de fin d'une jambe (#112) : une jambe qui ne lit plus ne retient pas
+/// sa tâche.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Envoie la trame `Close` du relais puis la fermeture WebSocket, sous [`CLOSE_TIMEOUT`].
+async fn end_within<S>(socket: &mut S, code: u16, reason: &str)
+where
+    S: Sink<Outgoing> + Unpin,
+    S::Error: Display,
+{
+    if tokio::time::timeout(CLOSE_TIMEOUT, leg::end(socket, code, reason))
+        .await
+        .is_err()
+    {
+        tracing::debug!("trames de fin non remises dans le délai");
+    }
+}
+
+/// Envoie la fermeture WebSocket, sous [`CLOSE_TIMEOUT`].
+async fn close_within<S>(socket: &mut S, code: u16, reason: &str)
+where
+    S: Sink<Outgoing> + Unpin,
+    S::Error: Display,
+{
+    if tokio::time::timeout(CLOSE_TIMEOUT, leg::close(socket, code, reason))
+        .await
+        .is_err()
+    {
+        tracing::debug!("fermeture non remise dans le délai");
+    }
+}
+
+/// Issue d'une écriture vers un spectateur ([`deliver`]).
+enum Delivery {
+    Sent,
+    /// Connexion perdue, ou spectateur qui ne lit plus dans le délai : la jambe est coupée, sans
+    /// réutiliser sa connexion.
+    Lost,
+    /// L'autorisation a pris fin pendant l'écriture : la boucle de la jambe la traite.
+    Interrupted,
+}
+
+/// Écrit une trame vers un spectateur sous délai (#112), en course avec `interrupt`.
+async fn deliver<S>(
+    socket: &mut S,
+    frame: Bytes,
+    limit: Duration,
+    interrupt: impl Future<Output = ()>,
+) -> Delivery
+where
+    S: Sink<Outgoing> + Unpin,
+{
+    tokio::select! {
+        () = interrupt => Delivery::Interrupted,
+        sent = tokio::time::timeout(limit, socket.send(Outgoing::Binary(frame))) => match sent {
+            Ok(Ok(())) => Delivery::Sent,
+            Ok(Err(_)) => Delivery::Lost,
+            Err(_) => {
+                tracing::warn!("spectateur qui ne lit plus dans le délai : jambe coupée");
+                Delivery::Lost
+            }
+        },
+    }
+}
+
+/// Se termine quand l'autorisation de la jambe spectateur expire ou est retirée par le serveur :
+/// l'écriture en cours est abandonnée, la jambe est fermée.
+///
+/// La fermeture de la session n'interrompt pas une écriture : la trame en cours (sortie finale,
+/// `done` d'un transfert…) passe avant celles que vide la fin, dans l'ordre. L'écriture reste bornée
+/// par le délai d'écriture.
+async fn ended(until: Option<Instant>, lease: Option<&ViewerLease>) {
+    tokio::select! {
+        () = authority::expiry(until) => {}
+        () = authority::revocation(lease) => {}
+    }
+}
+
+/// Aucune fin n'est encore acquise ([`ended`]).
+fn live(session: &Session, until: Option<Instant>, lease: Option<&ViewerLease>) -> bool {
+    !session.closed.is_cancelled()
+        && until.is_none_or(|until| Instant::now() < until)
+        && lease.is_none_or(|lease| !lease.revoked.is_cancelled())
+}
 
 /// Met en file vers l'agent une trame admise d'un spectateur ; `false` si l'agent n'est plus là.
 ///

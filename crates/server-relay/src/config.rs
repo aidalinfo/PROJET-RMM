@@ -63,6 +63,16 @@ pub struct RelayConfig {
     /// Trames du flux de l'agent gardées pour un spectateur lent ; au-delà, ce spectateur est
     /// déconnecté (il peut revenir) plutôt que de ralentir les autres.
     pub viewer_backlog: usize,
+    /// Octets du flux de l'agent gardés pour un spectateur lent (#112), au moins une trame de taille
+    /// maximale ([`rmm_protocol::MAX_RELAY_FRAME_BYTES`]). Au-delà, la jambe agent vide la file de ce
+    /// spectateur : le bureau reprend à la prochaine image clé, le terminal est coupé. Une session
+    /// retient ainsi au plus ce plafond de trames en attente, plus la trame en cours d'écriture de
+    /// chaque spectateur. Réglage interne, sans variable d'environnement.
+    pub viewer_backlog_bytes: usize,
+    /// Délai maximal d'écriture d'une trame vers une jambe (spectateur ou agent) qui ne lit plus
+    /// (#112) : au-delà, la jambe est coupée et ce qu'elle retenait est rendu. Comme `SEND_TIMEOUT`
+    /// de la passerelle. Réglage interne, sans variable d'environnement.
+    pub write_timeout: Duration,
     /// Débit entrant d'un **transfert de fichiers** (jambe spectateur pour un envoi vers le poste,
     /// jambe agent pour une récupération), en octets par seconde : bien plus haut que celui d'un
     /// terminal, mais borné (ADR 0008).
@@ -127,6 +137,8 @@ impl Default for RelayConfig {
             viewer_frames_per_sec: 500,
             agent_bytes_per_sec: 8 * 1024 * 1024,
             viewer_backlog: 1024,
+            viewer_backlog_bytes: rmm_protocol::MAX_RELAY_FRAME_BYTES,
+            write_timeout: Duration::from_secs(30),
             transfer_bytes_per_sec: 64 * 1024 * 1024,
             recording: RecordingLimits::default(),
         }
@@ -148,6 +160,7 @@ impl RelayConfig {
             ("hello_timeout", self.hello_timeout),
             ("agent_attach_timeout", self.agent_attach_timeout),
             ("viewer_grace", self.viewer_grace),
+            ("write_timeout", self.write_timeout),
         ];
         for (name, value) in durations {
             if value.is_zero() || value > Duration::from_secs(3600) {
@@ -184,6 +197,14 @@ impl RelayConfig {
                     reason: "de 1 à 65536",
                 });
             }
+        }
+        if self.viewer_backlog_bytes < rmm_protocol::MAX_RELAY_FRAME_BYTES
+            || self.viewer_backlog_bytes > 1024 * 1024 * 1024
+        {
+            return Err(ConfigError {
+                name: "viewer_backlog_bytes",
+                reason: "d'une trame de taille maximale à 1 Gio",
+            });
         }
         if self.max_sessions_per_org > self.max_sessions {
             return Err(ConfigError {
@@ -282,6 +303,14 @@ mod tests {
             RelayConfig {
                 max_session_duration: Duration::from_secs(60),
                 idle_timeout: Duration::from_secs(61),
+                ..base.clone()
+            },
+            RelayConfig {
+                viewer_backlog_bytes: rmm_protocol::MAX_RELAY_FRAME_BYTES - 1,
+                ..base.clone()
+            },
+            RelayConfig {
+                write_timeout: Duration::ZERO,
                 ..base.clone()
             },
             RelayConfig {

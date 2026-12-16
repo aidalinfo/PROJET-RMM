@@ -8,7 +8,7 @@
 //! fermée proprement. Chaque session porte un numéro de génération ; une session remplacée qui se
 //! termine ne retire du registre, et ne marque hors ligne, que sa propre génération.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -22,6 +22,20 @@ use tokio_util::sync::CancellationToken;
 
 /// Capacité du flux diffusé aux abonnés ; un abonné en retard perd des messages (`Lagged`).
 const EVENT_CAPACITY: usize = 4096;
+
+/// Octets des messages diffusés encore retenus par le flux (pas encore lus par tous les abonnés),
+/// au-delà desquels un message de plus de [`SMALL_EVENT_BYTES`] n'est plus diffusé (#112). Le
+/// flux retient ainsi au plus `RETAINED_BYTES_BUDGET + EVENT_CAPACITY × SMALL_EVENT_BYTES`
+/// (192 Mio), quelle que soit la taille des messages envoyés par les agents (jusqu'à 4 Mio chacun).
+///
+/// Le message écarté n'est pas signalé aux abonnés : il est déjà enregistré par la passerelle
+/// (sortie, fin d'exécution, résultat de déploiement), le planificateur repasse à son intervalle,
+/// et la console relit les résultats à la fin d'une exécution.
+const RETAINED_BYTES_BUDGET: usize = 64 * 1024 * 1024;
+/// Message toujours diffusé, même budget atteint : fin d'exécution, refus de canal, issue d'un
+/// déploiement, et les morceaux de sortie d'un agent légitime (8 Kio lus, au plus 24 Kio décodés en
+/// UTF-8, un peu plus une fois encodés en JSON) : seul un agent modifié perd sa diffusion en direct.
+const SMALL_EVENT_BYTES: usize = 32 * 1024;
 
 /// Réponses attendues d'une session, par identifiant de requête. `None` quand la session est close :
 /// une requête arrivée trop tard échoue tout de suite au lieu d'attendre son délai.
@@ -50,8 +64,21 @@ type Queued = (SessionHandle, RequestId, oneshot::Receiver<AgentMessage>);
 pub struct Hub {
     sessions: Mutex<HashMap<AgentId, SessionHandle>>,
     events: broadcast::Sender<AgentEvent>,
+    /// Tailles des messages diffusés encore retenus par `events` (#112).
+    retention: Mutex<Retention>,
     next_generation: AtomicU64,
     queue: usize,
+}
+
+/// Octets retenus par le flux diffusé : la taille de chaque message encore en file, du plus ancien
+/// au plus récent. Le flux libère ses messages dans l'ordre (chaque abonné les lit dans l'ordre) :
+/// les `Sender::len` derniers sont ceux encore retenus.
+#[derive(Default)]
+struct Retention {
+    sizes: VecDeque<usize>,
+    bytes: usize,
+    /// Budget atteint : des messages ne sont plus diffusés (journalisé au changement d'état).
+    saturated: bool,
 }
 
 impl std::fmt::Debug for Hub {
@@ -82,6 +109,7 @@ impl Hub {
         Self {
             sessions: Mutex::new(HashMap::new()),
             events,
+            retention: Mutex::new(Retention::default()),
             next_generation: AtomicU64::new(1),
             queue,
         }
@@ -136,12 +164,51 @@ impl Hub {
         }
     }
 
-    /// Diffuse un message reçu d'un agent à tous les abonnés.
-    pub(crate) fn publish(&self, event: AgentEvent) {
-        // Aucun abonné : rien à faire, le message est déjà en base s'il doit survivre.
-        if self.events.send(event).is_err() {
-            tracing::trace!("aucun abonné aux messages des agents");
+    /// Diffuse un message reçu d'un agent à tous les abonnés. `size` : taille de la trame reçue,
+    /// qui borne la mémoire retenue par le flux tant que tous les abonnés ne l'ont pas lu (#112).
+    ///
+    /// Budget atteint (un abonné ne lit plus assez vite), un message de plus de
+    /// [`SMALL_EVENT_BYTES`] n'est pas diffusé : il est déjà enregistré en base s'il doit survivre,
+    /// et remis à la requête qui l'attend. Rend `true` s'il a été diffusé.
+    pub(crate) fn publish(&self, event: AgentEvent, size: usize) -> bool {
+        // Sous le verrou : la lecture de `len` et l'envoi ne s'entrelacent pas avec un autre.
+        let mut retention = lock(&self.retention);
+        let queued = self.events.len();
+        while retention.sizes.len() > queued {
+            let freed = retention.sizes.pop_front().unwrap_or(0);
+            retention.bytes = retention.bytes.saturating_sub(freed);
         }
+        if size > SMALL_EVENT_BYTES && retention.bytes.saturating_add(size) > RETAINED_BYTES_BUDGET
+        {
+            if !retention.saturated {
+                retention.saturated = true;
+                tracing::warn!(
+                    retained_bytes = retention.bytes,
+                    "messages d'agents retenus au-delà du budget : les plus gros ne sont plus diffusés"
+                );
+            }
+            return false;
+        }
+        if self.events.send(event).is_err() {
+            // Aucun abonné : rien n'est retenu, le message est déjà en base s'il doit survivre.
+            tracing::trace!("aucun abonné aux messages des agents");
+            retention.sizes.clear();
+            retention.bytes = 0;
+            return false;
+        }
+        retention.sizes.push_back(size);
+        retention.bytes = retention.bytes.saturating_add(size);
+        if retention.saturated && retention.bytes <= RETAINED_BYTES_BUDGET / 2 {
+            retention.saturated = false;
+            tracing::info!("messages d'agents de nouveau tous diffusés");
+        }
+        true
+    }
+
+    /// Octets des messages diffusés encore retenus par le flux (au dernier envoi).
+    #[cfg(test)]
+    fn retained_bytes(&self) -> usize {
+        lock(&self.retention).bytes
     }
 
     /// Organisation et machine de l'agent connecté.
@@ -314,6 +381,54 @@ mod tests {
         "6f0e2c4a-0d8b-4a63-9c2e-1d3f5b7a9c11"
             .parse()
             .expect("identifiant")
+    }
+
+    fn output(seq: u64, len: usize) -> AgentEvent {
+        AgentEvent {
+            org: org(),
+            machine: machine(),
+            agent: agent(1),
+            message: AgentMessage::CommandOutput(rmm_protocol::command::CommandOutput {
+                job_id: rmm_protocol::ids::JobId::new_random(),
+                seq,
+                stream: rmm_protocol::command::OutputStream::Stdout,
+                data: "x".repeat(len),
+            }),
+        }
+    }
+
+    /// #112 : un abonné qui ne lit plus ne fait pas retenir au flux plus que son budget en octets,
+    /// quelle que soit la taille des messages ; les petits messages passent toujours, et la diffusion
+    /// reprend dès que l'abonné a lu.
+    #[tokio::test]
+    async fn un_abonne_qui_ne_lit_plus_ne_retient_pas_plus_que_le_budget() {
+        const MIB: usize = 1024 * 1024;
+        let hub = Hub::new(8);
+        let mut stalled = hub.subscribe();
+        let mut diffused = 0usize;
+        // 200 messages de 1 Mio : 200 Mio sans borne en octets (la capacité est de 4 096 messages).
+        for seq in 0..200 {
+            if hub.publish(output(seq, 16), MIB) {
+                diffused += 1;
+            }
+            assert!(
+                hub.retained_bytes() <= RETAINED_BYTES_BUDGET,
+                "retenu : {} octets",
+                hub.retained_bytes()
+            );
+        }
+        assert_eq!(diffused, RETAINED_BYTES_BUDGET / MIB);
+        assert_eq!(stalled.len(), diffused);
+        // Budget atteint : un petit message (fin d'exécution…) passe encore.
+        assert!(hub.publish(output(1_000, 16), SMALL_EVENT_BYTES));
+        // L'abonné lit tout : la mémoire est rendue, les gros messages passent de nouveau.
+        while stalled.try_recv().is_ok() {}
+        assert!(hub.publish(output(2_000, 16), MIB));
+        assert!(hub.retained_bytes() <= MIB + SMALL_EVENT_BYTES);
+        // Sans abonné, rien n'est retenu.
+        drop(stalled);
+        assert!(!hub.publish(output(3_000, 16), MIB));
+        assert_eq!(hub.retained_bytes(), 0);
     }
 
     #[tokio::test]
