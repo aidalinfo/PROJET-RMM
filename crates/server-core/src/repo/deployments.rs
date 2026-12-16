@@ -19,7 +19,7 @@
 //! organisations et ne rendent que des identifiants avec leur organisation ; toute écriture se fait
 //! ensuite avec une portée de cette organisation (C1, C2).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -1668,6 +1668,8 @@ impl Database {
     }
 
     /// Système (planificateur) : installations en cours, toutes organisations (plafond global).
+    /// Le planificateur lit le détail par organisation
+    /// ([`Database::scheduler_running_targets_by_org`], #161).
     pub async fn scheduler_running_targets(&self) -> Result<u64> {
         let running: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM rmm.deployment_targets WHERE status = 'running'",
@@ -1675,6 +1677,20 @@ impl Database {
         .fetch_one(self.pool())
         .await?;
         Ok(u64::try_from(running).unwrap_or(0))
+    }
+
+    /// Système (planificateur) : installations en cours par organisation (quota par organisation,
+    /// #161). Une organisation sans installation en cours est absente.
+    pub async fn scheduler_running_targets_by_org(&self) -> Result<HashMap<OrgId, u64>> {
+        let rows: Vec<(String, i64)> = sqlx::query_as(
+            "SELECT organization_id, COUNT(*) FROM rmm.deployment_targets \
+             WHERE status = 'running' GROUP BY organization_id",
+        )
+        .fetch_all(self.pool())
+        .await?;
+        rows.into_iter()
+            .map(|(org, running)| Ok((OrgId::new(org)?, u64::try_from(running).unwrap_or(0))))
+            .collect()
     }
 
     /// Machines en attente d'un déploiement de l'organisation, avec leur identité d'agent.
