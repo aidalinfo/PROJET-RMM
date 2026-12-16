@@ -97,6 +97,7 @@ pub use files::TransferSpec;
 pub use leg::{Incoming, Outgoing, close_code};
 pub use recording::RecordingStore;
 pub use token::{LegSecret, RandomUnavailable};
+pub use transport::{AgentLegHello, AgentLegRefused, PairedAgentLeg};
 
 use crate::fanout::{Fanout, Received, Subscription};
 use crate::files::{TransferOutcome, TransferState};
@@ -503,6 +504,18 @@ fn audit_actions(kind: ChannelKind) -> AuditActions {
             close: "files.close",
         },
     }
+}
+
+/// Refuse une jambe agent : journal, compteur `rmm_relay_legs_refused_total`, puis fermeture avec
+/// le motif du refus.
+async fn refuse_agent_leg<S>(socket: &mut S, peer: IpAddr, refusal: Refusal)
+where
+    S: Sink<Outgoing> + Unpin,
+    S::Error: Display,
+{
+    tracing::warn!(%peer, reason = refusal.reason, "jambe agent refusée");
+    metrics::RELAY_LEGS_REFUSED.inc(&["agent"]);
+    close_within(socket, refusal.code, refusal.reason).await;
 }
 
 fn kind_name(kind: ChannelKind) -> &'static str {
@@ -1187,28 +1200,40 @@ impl Relay {
         self.run_agent_leg(socket, peer).await;
     }
 
-    /// Jambe agent, une fois le WebSocket établi.
+    /// Jambe agent, une fois le transport établi : `RelayHello`, appariement, puis vie de la jambe.
     async fn run_agent_leg<S, E>(&self, mut socket: S, peer: IpAddr)
     where
         S: Stream<Item = Result<Incoming, E>> + Sink<Outgoing> + Unpin + Send,
         E: Display,
         <S as Sink<Outgoing>>::Error: Display,
     {
-        let config = &self.inner.config;
-        let attached =
-            match leg::read_hello(&mut socket, config.hello_timeout, LegRole::Agent).await {
-                Ok(hello) => self.attach_agent(&hello),
-                Err(refusal) => Err(refusal),
-            };
-        let (session, mut inbox) = match attached {
-            Ok(attached) => attached,
-            Err(refusal) => {
-                tracing::warn!(%peer, reason = refusal.reason, "jambe agent refusée");
-                metrics::RELAY_LEGS_REFUSED.inc(&["agent"]);
-                close_within(&mut socket, refusal.code, refusal.reason).await;
-                return;
-            }
+        let timeout = self.inner.config.hello_timeout;
+        let attached = match leg::read_hello(&mut socket, timeout, LegRole::Agent).await {
+            Ok(hello) => self.attach_agent(&hello),
+            Err(refusal) => Err(refusal),
         };
+        match attached {
+            Ok((session, inbox)) => {
+                self.run_paired_agent_leg(socket, peer, session, inbox)
+                    .await
+            }
+            Err(refusal) => refuse_agent_leg(&mut socket, peer, refusal).await,
+        }
+    }
+
+    /// Vie d'une jambe agent appariée à sa session (jeton consommé), jusqu'à sa fin.
+    async fn run_paired_agent_leg<S, E>(
+        &self,
+        mut socket: S,
+        peer: IpAddr,
+        session: Arc<Session>,
+        mut inbox: mpsc::Receiver<Bytes>,
+    ) where
+        S: Stream<Item = Result<Incoming, E>> + Sink<Outgoing> + Unpin + Send,
+        E: Display,
+        <S as Sink<Outgoing>>::Error: Display,
+    {
+        let config = &self.inner.config;
         tracing::info!(session_id = %session.id, %peer, "jambe agent jointe");
         // Récupération de fichier : le débit d'un transfert, pas celui d'un terminal ou d'un écran.
         let mut limiter = TokenBucket::new(if session.transfer.is_some() {

@@ -19,6 +19,13 @@
 //! signature et l'admission en base : un pair muet n'en prend jamais, `/relay` et `/packages`
 //! non plus.
 //!
+//! Jambes du relais (#158) : une connexion sur `/relay` est un pair anonyme jusqu'à son
+//! `RelayHello`. Celui-ci est lu **sous les mêmes bornes** (place en attente d'admission, délai
+//! d'étape) et sous un budget de lecture réduit à [`RELAY_HELLO_READ_BUDGET`] ; seule une jambe au
+//! hello valable prend une place de jambe (`max_sessions` du relais + [`SPARE_RELAY_LEGS`]),
+//! **avant** la consommation de son jeton, et le budget n'est levé qu'une fois la jambe appariée.
+//! Une jambe muette ne prive donc plus de place une jambe légitime, toutes organisations confondues.
+//!
 //! Adresse source (#33, ADR 0030) : derrière un proxy en passage TCP (Caddy layer4, Traefik), le
 //! pair TCP est le proxy. Si ce pair est un proxy déclaré de confiance ([`Gateway::trust_proxies`],
 //! `RMM_TRUSTED_PROXIES`), la passerelle exige **avant le TLS** un en-tête PROXY v2 et retient
@@ -38,7 +45,7 @@ use hyper_util::service::TowerToHyperService;
 use rmm_protocol::handshake::RejectReason;
 use rmm_server_core::ip::TrustedProxies;
 use rmm_server_core::{Database, metrics};
-use rmm_server_relay::{AGENT_LEG_PATH, Relay};
+use rmm_server_relay::{AGENT_LEG_PATH, AgentLegHello, AgentLegRefused, Relay};
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
@@ -64,8 +71,22 @@ use crate::session::{self, SessionContext};
 pub const AGENT_PATH: &str = "/agent";
 /// Chemin de la jambe agent du relais sur l'écouteur agents.
 pub const RELAY_PATH: &str = AGENT_LEG_PATH;
-/// Jambes agent du relais en attente d'appariement ou ouvertes, en plus d'une par session.
+/// Jambes agent du relais en cours d'appariement ou ouvertes, en plus d'une par session.
 const SPARE_RELAY_LEGS: usize = 64;
+/// Octets qu'une jambe `/relay` peut encore faire lire, une fois le WebSocket ouvert, avant d'être
+/// appariée (#158). L'agent envoie sa première trame dans la foulée du hello : la lecture qui
+/// ramène le hello peut ramener avec lui un enregistrement TLS complet (16 Kio), la lecture
+/// anticipée de rustls (4 Kio) et ce que le WebSocket demande en une fois
+/// ([`RELAY_READ_CHUNK`]). Un premier message démesuré est coupé à la lecture, avant d'être reçu
+/// en entier.
+const RELAY_HELLO_READ_BUDGET: usize = 32 * 1024;
+/// Octets que le WebSocket d'une jambe `/relay` demande au flux TLS en une lecture. Le flux TLS du
+/// serveur remplit tout ce qu'on lui demande, enregistrement après enregistrement, et ne rend
+/// l'erreur du budget qu'à la lecture suivante : sans cette borne, une trame envoyée juste après le
+/// hello (128 Kio demandés par défaut) épuiserait le budget d'une jambe légitime, qui tomberait
+/// aussitôt appariée. Les grandes trames se lisent alors par morceaux de cette taille, comme
+/// rustls lit déjà le TCP par 4 Kio.
+const RELAY_READ_CHUNK: usize = 4 * 1024;
 /// Connexions HTTP simples (téléchargements) ouvertes en même temps.
 const MAX_HTTP_CONNECTIONS: usize = 512;
 /// Délai de lecture de l'en-tête d'une requête HTTP simple. Garde-fou seulement : l'en-tête de
@@ -143,8 +164,8 @@ struct HttpRoute {
 /// Relais rattaché : il reçoit les jambes agent arrivées sur [`RELAY_PATH`].
 struct RelayRoute {
     relay: Relay,
-    /// Jambes agent simultanées (une jambe sans jeton valable est fermée au bout du délai de
-    /// `RelayHello`).
+    /// Jambes agent appariées ou en cours d'appariement. Une place n'est prise qu'après un
+    /// `RelayHello` valable en forme, lu sous les bornes d'un pair anonyme (#158).
     legs: Arc<Semaphore>,
 }
 
@@ -156,14 +177,17 @@ enum Established {
     Http(Box<PlanStream>),
     /// Chemin non servi : `404` déjà répondu.
     NotFound,
+    /// Jambe du relais refusée avant son appariement (hello absent ou non valable), déjà fermée
+    /// et comptée par le relais.
+    RelayRefused,
 }
 
 /// Ce qu'un WebSocket établi va devenir.
 enum Leg {
     /// Canal de contrôle d'un agent admis.
     Control(Box<Admitted>),
-    /// Jambe agent du relais, pas encore appariée.
-    Relay,
+    /// Jambe agent du relais, `RelayHello` lu, pas encore appariée.
+    Relay(Box<AgentLegHello>),
 }
 
 /// La passerelle des agents.
@@ -355,8 +379,8 @@ async fn connection(
             metrics::AGENT_HANDSHAKES.inc(&["accepted", "none"]);
             (*ws, *admitted)
         }
-        Ok(Ok(Established::WebSocket(ws, Leg::Relay))) => {
-            relay_leg(&shared, *ws, peer, shutdown).await;
+        Ok(Ok(Established::WebSocket(ws, Leg::Relay(hello)))) => {
+            relay_leg(&shared, *ws, &hello, peer, &budget, shutdown).await;
             return;
         }
         Ok(Ok(Established::Http(stream))) => {
@@ -367,6 +391,7 @@ async fn connection(
             tracing::debug!(%peer, "chemin non servi par l'écouteur agents");
             return;
         }
+        Ok(Ok(Established::RelayRefused)) => return,
         Ok(Err(failure)) => {
             log_failure(peer, &failure);
             metrics::AGENT_HANDSHAKES.inc(&failure_labels(&failure));
@@ -423,11 +448,17 @@ async fn source_address(
     }
 }
 
-/// Fait vivre une jambe agent du relais jusqu'à sa fin ou à l'arrêt du serveur.
+/// Apparie une jambe agent du relais dont le `RelayHello` est lu, puis la fait vivre jusqu'à sa fin
+/// ou à l'arrêt du serveur. La place de jambe est prise **avant** la consommation du jeton : sans
+/// place, la jambe est refusée sans brûler le jeton. Entre la prise de la place, l'appariement et
+/// la levée du budget, aucune attente : rien ne peut interrompre une jambe au jeton consommé avant
+/// qu'elle vive.
 async fn relay_leg(
     shared: &Shared,
     mut ws: AgentStream,
+    hello: &AgentLegHello,
     peer: IpAddr,
+    budget: &ReadBudget,
     shutdown: CancellationToken,
 ) {
     // Le chemin n'est accepté que si un relais est rattaché.
@@ -442,11 +473,32 @@ async fn relay_leg(
         }
         return;
     };
+    let paired = match route.relay.pair_agent_leg(hello) {
+        Ok(paired) => paired,
+        Err(refused) => {
+            drop(slot);
+            refuse_relay_leg(refused, &mut ws, peer).await;
+            return;
+        }
+    };
+    // Appariée : la jambe est bornée par le relais (débit, taille des trames, durée).
+    budget.lift();
     tokio::select! {
         () = shutdown.cancelled() => {}
-        () = route.relay.serve_agent_leg(ws, peer) => {}
+        () = route.relay.serve_paired_agent_leg(ws, paired, peer) => {}
     }
     drop(slot);
+}
+
+/// Ferme une jambe du relais refusée (journal et compteur tenus par le relais), dans un délai
+/// borné : un pair qui ne lit pas ne retient pas la tâche.
+async fn refuse_relay_leg(refused: AgentLegRefused, ws: &mut AgentStream, peer: IpAddr) {
+    if tokio::time::timeout(REJECT_CLOSE_TIMEOUT, refused.close(ws, peer))
+        .await
+        .is_err()
+    {
+        tracing::debug!(%peer, "fermeture d'une jambe refusée incomplète");
+    }
 }
 
 /// Sert une connexion HTTP simple d'un chemin rattaché jusqu'à sa fin ou à l'arrêt du serveur.
@@ -497,9 +549,10 @@ enum Opened {
     NotFound,
 }
 
-/// Ouverture, dans le délai d'une étape, puis poignée de main applicative pour `/agent`. Le budget
-/// de lecture est levé dès que la connexion est admise ou confiée à un service qui a ses propres
-/// bornes (relais, téléchargements).
+/// Ouverture, dans le délai d'une étape, puis poignée de main applicative pour `/agent`, ou lecture
+/// du `RelayHello` pour `/relay`, dans le délai d'une étape et sous un budget réduit (#158). Le
+/// budget de lecture est levé dès que la connexion est admise ou confiée à un service qui a ses
+/// propres bornes (téléchargements) ; pour `/relay`, seulement une fois la jambe appariée.
 async fn establish(
     shared: &Shared,
     tcp: Metered<TcpStream>,
@@ -512,10 +565,21 @@ async fn establish(
         .map_err(|_| HandshakeFailure::TimedOut)??;
     let mut ws = match opened {
         Opened::Agent(ws) => *ws,
-        Opened::Relay(ws) => {
-            // Le relais authentifie la jambe lui-même (`RelayHello` et jeton à usage unique).
-            budget.lift();
-            return Ok(Established::WebSocket(ws, Leg::Relay));
+        Opened::Relay(mut ws) => {
+            // Le hello est lu ici, sous la place en attente d'admission : une jambe muette ne
+            // prend jamais une place de jambe (#158). Le relais vérifie ensuite le jeton.
+            budget.cap(RELAY_HELLO_READ_BUDGET);
+            let Some(route) = shared.relay.get() else {
+                // `open` ne rend `Relay` que si un relais est rattaché.
+                return Ok(Established::NotFound);
+            };
+            return match route.relay.read_agent_hello(&mut *ws, step).await {
+                Ok(hello) => Ok(Established::WebSocket(ws, Leg::Relay(Box::new(hello)))),
+                Err(refused) => {
+                    refuse_relay_leg(refused, &mut ws, peer).await;
+                    Ok(Established::RelayRefused)
+                }
+            };
         }
         Opened::Http(stream) => {
             budget.lift();
@@ -568,6 +632,7 @@ async fn open(
     let relay_attached = shared.relay.get().is_some();
     let path = rewind::request_path(&head).unwrap_or_default();
     let websocket = path == AGENT_PATH || (path == RELAY_PATH && relay_attached);
+    let relay_path = path == RELAY_PATH;
     let http = shared
         .http
         .get()
@@ -604,8 +669,12 @@ async fn open(
             Err(refusal)
         }
     };
-    let config = Some(websocket_config());
-    let ws = tokio_tungstenite::accept_hdr_async_with_config(tls, check_path, config)
+    let config = if relay_path {
+        relay_websocket_config()
+    } else {
+        websocket_config()
+    };
+    let ws = tokio_tungstenite::accept_hdr_async_with_config(tls, check_path, Some(config))
         .await
         .map_err(|error| HandshakeFailure::WebSocket(Box::new(error)))?;
     Ok(if to_relay {
@@ -657,4 +726,10 @@ fn websocket_config() -> WebSocketConfig {
     WebSocketConfig::default()
         .max_message_size(Some(rmm_protocol::MAX_WEBSOCKET_MESSAGE_BYTES))
         .max_frame_size(Some(rmm_protocol::MAX_WEBSOCKET_MESSAGE_BYTES))
+}
+
+/// Limites WebSocket d'une jambe `/relay` : celles du protocole, lues par morceaux de
+/// [`RELAY_READ_CHUNK`] (#158).
+fn relay_websocket_config() -> WebSocketConfig {
+    websocket_config().read_buffer_size(RELAY_READ_CHUNK)
 }

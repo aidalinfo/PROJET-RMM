@@ -476,6 +476,11 @@ impl ReadBudget {
     pub(crate) fn lift(&self) {
         self.0.store(UNLIMITED, Ordering::Relaxed);
     }
+
+    /// Réduit ce qui reste à lire à `bytes` au plus ; ne relève jamais le budget (#158).
+    pub(crate) fn cap(&self, bytes: usize) {
+        self.0.fetch_min(bytes, Ordering::Relaxed);
+    }
 }
 
 /// Flux dont les lectures sont décomptées d'un [`ReadBudget`] : une fois le budget dépassé, la
@@ -1209,5 +1214,37 @@ mod tests {
         client.write_all(&[7u8; 4096]).await.expect("écriture");
         let mut all = [0u8; 4096];
         metered.read_exact(&mut all).await.expect("budget levé");
+    }
+
+    /// Le plafonnement ne fait que réduire ce qui reste : il ne relève ni un budget entamé ni un
+    /// budget levé par erreur au-dessus de sa valeur (#158).
+    #[tokio::test]
+    async fn le_plafond_du_budget_ne_fait_que_le_reduire() {
+        let (mut client, server) = tokio::io::duplex(1 << 20);
+        let budget = ReadBudget::new(10);
+        let mut metered = Metered::new(server, budget.clone());
+        budget.cap(4);
+        client.write_all(b"0123").await.expect("écriture");
+        let mut first = [0u8; 4];
+        metered
+            .read_exact(&mut first)
+            .await
+            .expect("dans le plafond");
+        client.write_all(b"x").await.expect("écriture");
+        let mut more = [0u8; 1];
+        let refused = metered.read_exact(&mut more).await;
+        assert_eq!(
+            refused.map_err(|e| e.kind()).err(),
+            Some(io::ErrorKind::InvalidData)
+        );
+
+        // Un plafond plus haut que ce qui reste ne rend rien.
+        let (mut client, server) = tokio::io::duplex(1 << 20);
+        let budget = ReadBudget::new(3);
+        let mut metered = Metered::new(server, budget.clone());
+        budget.cap(1 << 20);
+        client.write_all(b"0123").await.expect("écriture");
+        let mut four = [0u8; 4];
+        assert!(metered.read_exact(&mut four).await.is_err());
     }
 }
