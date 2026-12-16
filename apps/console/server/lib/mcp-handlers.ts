@@ -20,7 +20,9 @@ import type { Pool } from 'pg'
 
 import type { AuditSink } from './audit'
 import type { Auth } from './auth'
+import type { OrgIpAllowlist } from './ip-filter'
 import { CLIENT_IP_HEADER } from './ip-filter-handler'
+import { organizationsRefusingAddress } from './mcp-consent-ip'
 import { issuerPathSegment, protectedResourceDocument, requestedScopes, sameRedirect } from './mcp-oauth'
 import { hostOf, listMcpConnections, revokeMcpConnection, stringList } from './mcp-tokens'
 import type { AiAccessOrganization, AiAccessReader } from './rmm-schema'
@@ -115,7 +117,7 @@ export interface ConsentDescription {
  * « Claude » vers un hôte rassurant), puis que l'URL de retour est INSCRITE pour ce client : c'est elle qui
  * recevra le code. Toute cause de refus rend le MÊME 404.
  */
-export function createMcpConsentHandler(deps: Pick<McpHandlerDeps, 'auth'> & { aiAccess: () => AiAccessReader }) {
+export function createMcpConsentHandler(deps: Pick<McpHandlerDeps, 'auth'> & { aiAccess: () => AiAccessReader; orgAllowlist: () => OrgIpAllowlist }) {
   return defineEventHandler(async (event): Promise<ConsentDescription> => {
     const auth = deps.auth()
     const session = await requireSession(auth, event)
@@ -131,6 +133,17 @@ export function createMcpConsentHandler(deps: Pick<McpHandlerDeps, 'auth'> & { a
     const registered = stringList(client?.redirectUris)
     const redirectHost = hostOf(redirectUri)
     if (!client || client.disabled || !redirectHost || !registered.some((r) => sameRedirect(r, redirectUri))) throw notFound('REQUEST_NOT_FOUND')
+    // Issue #150 : la liste d'IP de CHAQUE organisation que le jeton portera doit admettre l'adresse, pas
+    // seulement celle de l'organisation active (seule appliquée par le filtre). Même contrôle que la
+    // garde de `/oauth2/consent` (auth.ts) : l'écran ne propose pas un consentement qui serait refusé.
+    let refused: string[]
+    try {
+      refused = await organizationsRefusingAddress({ aiAccess: deps.aiAccess(), orgAllowlist: deps.orgAllowlist() }, session.user.id, getRequestHeaders(event)[CLIENT_IP_HEADER])
+    } catch (error) {
+      console.error('[mcp-consent] listes d’IP illisibles', error)
+      throw createError({ statusCode: 503, statusMessage: 'Service Unavailable', data: { code: 'IP_ALLOWLIST_UNAVAILABLE' } })
+    }
+    if (refused.length > 0) throw createError({ statusCode: 403, statusMessage: 'Forbidden', data: { code: 'IP_NOT_ALLOWED' } })
     return {
       clientName: client.name || clientId,
       redirectHost,

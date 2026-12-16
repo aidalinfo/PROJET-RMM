@@ -2750,7 +2750,8 @@
       "approve": "Autoriser",
       "deny": "Refuser",
       "invalid": "Demande d’autorisation invalide ou expirée. Relancez la connexion depuis votre agent IA.",
-      "failed": "La décision n’a pas pu être enregistrée. Réessayez."
+      "failed": "La décision n’a pas pu être enregistrée. Réessayez.",
+      "ipNotAllowed": "Votre adresse n’est pas admise par la liste d’IP d’une des organisations que cet agent pourrait lire. Autorisez-le depuis un réseau admis par chacune d’elles."
     },
     "agents": {
       "server": {

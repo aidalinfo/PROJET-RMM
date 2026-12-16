@@ -177,6 +177,21 @@ export function describeAiSessionRefusal(path: string, method: string | null, de
 }
 
 /**
+ * Entrée d'audit d'une autorisation MCP refusée parce que la liste d'IP d'une organisation que le jeton
+ * porterait refuse l'adresse (issue #150, `mcp-consent-ip.ts`) : `authorize`, `continue`, `consent`, ou
+ * une connexion qui aurait émis un code. Même forme que `describeAiSessionRefusal`.
+ */
+export function describeConsentIpRefusal(path: string, method: string | null, described: AuditDescription | null): AuditDescription {
+  return {
+    action: 'mcp_client.ip_denied',
+    targetType: described?.targetType ?? 'user',
+    targetId: described?.targetId ?? null,
+    organizationId: null,
+    details: { ...(described?.details ?? {}), requestedAction: described?.action ?? null, path, method },
+  }
+}
+
+/**
  * Chemins de Better Auth qui MODIFIENT un état et ne sont pas audités, avec la raison. Tout autre chemin
  * modifiant (méthode POST) doit être décrit par `describeAuthAction` : figé par un test qui parcourt
  * les endpoints de l'instance (issue #24).

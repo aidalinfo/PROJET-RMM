@@ -120,6 +120,32 @@ Compensations : jeton signé de 5 min, consentement explicite, réglage par orga
 désactivé par défaut et choisi par owner/admin, lecture seule, origine tracée dans l'audit, restriction
 possible par `RMM_MCP_ALLOWED_CIDRS`.
 
+**Consentement et listes de toutes les organisations du jeton (issue #150).** Le filtre IP de la console
+n'applique que la liste de l'organisation *active*, alors que le jeton porte (`orgs`) toutes les
+organisations de la personne à accès IA activé : basculer sur une organisation sans liste suffisait pour
+autoriser un client depuis une adresse que la liste d'une autre refuse. L'autorisation exige donc que
+l'adresse (`x-rmm-client-ip`) soit admise par la liste de **chacune** de ces organisations
+(`server/lib/mcp-consent-ip.ts`, même sémantique que le filtre : aucune entrée = libre, toutes expirées =
+refus, adresse inconnue = refus) :
+
+- garde de `auth.ts` sur `/oauth2/authorize`, `/oauth2/continue` et `/oauth2/consent` accepté, avant
+  l'endpoint (aucun consentement enregistré) ; refuser (`accept: false`) reste possible ;
+- écran de consentement (`/api/console/mcp-consent`), qui affiche un message dédié ;
+- filet : `databaseHooks.verification.create.before` refuse la création de tout code
+  `authorization_code`, quel que soit le chemin qui l'émet — dont le crochet `after` du fournisseur, qui
+  délivre un code sans passer par `authorize` après une connexion portant `oauth_query` quand un
+  consentement existe déjà.
+
+Refus : 403 `IP_NOT_ALLOWED`, audité `mcp_client.ip_denied` au journal de chaque organisation dont la
+liste refuse l'adresse ; liste ou réglage illisible : 503 `IP_ALLOWLIST_UNAVAILABLE`.
+
+*Limite connue* : `orgs` est relu à chaque émission, rafraîchissement compris (le point `token` est hors
+listes, appelé par les serveurs des clients). Une organisation qui active l'accès IA, que la personne
+rejoint ou qui pose une liste **après** le consentement entre dans les jetons suivants sans que l'adresse du
+consentement ait été confrontée à sa liste. La fermer suppose de retenir au consentement l'adresse (ou les
+organisations admises) et de filtrer à l'émission, et de décider du sort des consentements et jetons de
+rafraîchissement déjà émis : décision d'exploitation en attente (issue #150).
+
 ### Audit et journal
 
 Toute entrée d'audit écrite pendant un appel MCP (refus, lecture du journal *Security*…) porte dans ses

@@ -2,7 +2,7 @@
 // signée décrite par le serveur, organisations lisibles, décision envoyée au fournisseur puis suivie) et
 // écran « Agents IA » (adresse du serveur, commande Claude Code, connexions et révocation), en FR et EN.
 import { mockNuxtImport, registerEndpoint } from '@nuxt/test-utils/runtime'
-import { readBody } from 'h3'
+import { createError, readBody } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useNuxtApp } from '#imports'
@@ -20,6 +20,7 @@ const h = await vi.hoisted(async () => {
     decisions: [] as unknown[],
     deletions: [] as string[],
     consentInfo: null as unknown,
+    consentIpDenied: false,
     connections: [] as unknown[],
   }
 })
@@ -32,6 +33,7 @@ mockNuxtImport('navigateTo', () => (to: unknown, options?: unknown) => {
 vi.mock('~/utils/auth-client', () => ({ authClient: { getSession: async () => ({ data: { user: { id: 'u1' }, session: {} } }) } }))
 
 registerEndpoint('/api/console/mcp-consent', () => {
+  if (h.consentIpDenied) throw createError({ statusCode: 403, statusMessage: 'Forbidden', data: { code: 'IP_NOT_ALLOWED' } })
   if (!h.consentInfo) throw new Error('introuvable')
   return h.consentInfo
 })
@@ -157,6 +159,20 @@ describe('écran de consentement', () => {
     const refused = await mount(ConsentPage, { route: `/consent?${SIGNED}` })
     await waitFor(() => refused.find('[data-test="consent-invalid"]').exists())
     expect(refused.find('[data-test="consent-approve"]').exists()).toBe(false)
+  })
+
+  it('adresse refusée par la liste d’IP d’une organisation lisible (#150) : message dédié, aucun bouton', async () => {
+    h.consentInfo = { clientName: 'Claude Code', redirectHost: '127.0.0.1:53682', organizations: [] }
+    h.consentIpDenied = true
+    try {
+      at(`/consent?${SIGNED}`)
+      const w = await mount(ConsentPage, { route: `/consent?${SIGNED}` })
+      await waitFor(() => w.find('[data-test="consent-ip-denied"]').exists())
+      expect(w.get('[data-test="consent-ip-denied"]').text()).toContain('liste d’IP')
+      expect(w.find('[data-test="consent-approve"]').exists()).toBe(false)
+    } finally {
+      h.consentIpDenied = false
+    }
   })
 
   it('en anglais', async () => {

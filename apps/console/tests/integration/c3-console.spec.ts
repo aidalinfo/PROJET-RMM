@@ -30,7 +30,7 @@ import { createInstanceInfoHandler } from '../../server/lib/instance-info'
 import { createMcpClientRevokeHandler, createMcpClientsListHandler, createMcpConsentHandler } from '../../server/lib/mcp-handlers'
 import { isOpenOAuthPath } from '../../server/lib/mcp-oauth'
 import { invitationKey } from '../../server/lib/invitation-key'
-import { createAiAccessReader, createOrgRemnantsReader } from '../../server/lib/rmm-schema'
+import { createAiAccessReader, createOrgRemnantsReader, createRmmOrgIpAllowlist } from '../../server/lib/rmm-schema'
 import { createMemoryMailer } from '../../server/lib/mailer'
 import { checkSchemaName, createPool } from '../../server/lib/db'
 import { migrate } from '../../server/scripts/migrate'
@@ -137,7 +137,7 @@ beforeAll(async () => {
   router.get('/api/console/invitations/:id', createInvitationHandler({ pool: () => pool, secret: () => SECRET }))
   router.get('/api/console/mcp-clients', createMcpClientsListHandler({ auth: () => auth, pool: () => pool }))
   router.delete('/api/console/mcp-clients/:clientId', createMcpClientRevokeHandler({ auth: () => auth, pool: () => pool, audit: () => createMemoryAuditSink() }))
-  router.get('/api/console/mcp-consent', createMcpConsentHandler({ auth: () => auth, aiAccess: () => createAiAccessReader(pool) }))
+  router.get('/api/console/mcp-consent', createMcpConsentHandler({ auth: () => auth, aiAccess: () => createAiAccessReader(pool), orgAllowlist: () => createRmmOrgIpAllowlist(pool) }))
   router.get(
     '/api/console/instance',
     createInstanceInfoHandler({

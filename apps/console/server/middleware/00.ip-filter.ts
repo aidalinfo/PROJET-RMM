@@ -26,7 +26,9 @@ function lazyOrgAllowlist(): OrgIpAllowlist {
 // Serveur d'autorisation du MCP (spec MCP §4.4, décision du commanditaire du 2026-11-30) : les points
 // qu'appellent les SERVEURS des clients MCP (claude.ai, ChatGPT) — découverte, inscription, jeton,
 // révocation, JWKS — sont hors listes d'IP, de l'instance comme de l'organisation. Connexion,
-// consentement et `authorize` restent filtrés. Liste dans `mcp-oauth.ts`, même exemption dans le Caddyfile ;
+// consentement et `authorize` restent filtrés ; ce filtre n'y applique que la liste de l'organisation
+// active, mais le jeton porte toutes les organisations à accès IA activé : l'autorisation contrôle en plus
+// la liste de chacune d'elles (`mcp-consent-ip.ts`, garde de `auth.ts`, issue #150). Liste dans `mcp-oauth.ts`, même exemption dans le Caddyfile ;
 // seulement quand le MCP est servi (`RMM_MCP_RESOURCE`, comme `RMM_MCP_PUBLIC_PATHS` pour Caddy).
 //
 // Page publique de téléchargement de l'agent Android (ADR 0027, décision du commanditaire du
