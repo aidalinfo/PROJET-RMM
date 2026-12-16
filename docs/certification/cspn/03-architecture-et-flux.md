@@ -106,7 +106,7 @@ Ports du Compose de référence ; les valeurs reconfigurables doivent être repr
 
 Sources : [S2, S3, S4]. Le plan agent n'est pas le routeur API opérateur. Les sondes `/healthz` et `/readyz` se trouvent sur l'écouteur opérateur interne ; leur publication extérieure doit être vérifiée dans la configuration réellement livrée [S4].
 
-Dans le Compose courant, le réseau vaut par défaut `172.30.0.0/24` : Caddy `.10`, PostgreSQL `.20`, Rust `.30`, console `.40`. Seule `.10/32` est déclarée proxy de confiance. Les adresses effectives peuvent changer par configuration. Une liste d'IP globale vide équivaut à une absence de restriction ; le profil candidat doit fixer explicitement la valeur retenue [S2].
+Dans le Compose courant, le réseau est en double pile et vaut par défaut `172.30.0.0/24` et `fd72:6d6d:0:0::/64` (ULA) : Caddy `.10` et `::10`, PostgreSQL `.20` et `::20`, Rust `.30` et `::30`, console `.40` et `::40`. Seules les deux adresses de Caddy (`.10/32` et `::10/128`) sont déclarées proxys de confiance ; un client IPv6 arrive à Caddy avec son adresse réelle (NAT `ip6tables` de Docker, issue #9). Les adresses effectives peuvent changer par configuration. Une liste d'IP globale vide équivaut à une absence de restriction ; le profil candidat doit fixer explicitement la valeur retenue [S2].
 
 ## 5. Chemins d'authentification et d'autorisation
 

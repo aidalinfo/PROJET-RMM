@@ -279,6 +279,35 @@ mod tests {
         assert_eq!(got, Ok(ip("203.0.113.9")));
     }
 
+    /// Valeur de `RMM_TRUSTED_PROXIES` du déploiement Compose en double pile (issue #9) : les deux
+    /// adresses fixes de Caddy, et elles seules (docker-compose.yml, compose-hardening.spec.ts).
+    #[test]
+    fn proxys_du_compose_en_double_pile_caddy_seul_en_ipv4_et_en_ipv6() {
+        let trusted = proxies("172.30.0.10/32,fd72:6d6d:0:0::10/128");
+        for caddy in ["172.30.0.10", "fd72:6d6d::10", "::ffff:172.30.0.10"] {
+            assert!(trusted.contains(ip(caddy)), "{caddy}");
+            assert_eq!(
+                client_ip(ip(caddy), &["2001:db8::7"], &trusted),
+                Ok(ip("2001:db8::7")),
+                "{caddy}"
+            );
+        }
+        // Passerelles du pont (docker-proxy) et autres conteneurs : ni de confiance, ni lus.
+        for other in [
+            "fd72:6d6d::1",
+            "fd72:6d6d::30",
+            "172.30.0.1",
+            "fd72:6d6d::10:1",
+        ] {
+            assert!(!trusted.contains(ip(other)), "{other}");
+            assert_eq!(
+                client_ip(ip(other), &["2001:db8::7"], &trusted),
+                Ok(ip(other)),
+                "{other}"
+            );
+        }
+    }
+
     #[test]
     fn une_ipv4_vue_en_ipv6_mappee_est_ramenee_en_ipv4() {
         let trusted = proxies("10.0.0.10");

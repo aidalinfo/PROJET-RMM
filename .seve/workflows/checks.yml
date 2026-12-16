@@ -159,6 +159,9 @@ jobs:
             - 'apps/console/i18n/locales/**'
             - 'deploy/compose/caddy/Caddyfile'
             - 'deploy/compose/amorcage.example.yml'
+            # Lus par compose-hardening.spec.ts (issues #9, #22, #36, #37).
+            - 'deploy/compose/docker-compose.yml'
+            - 'deploy/compose/docker-compose.ipv4.yml'
             - 'apps/console/public/fonts/**'
             # Pages de l'aide, chargées par `import.meta.glob` (utils/user-docs.ts) : invisibles au suivi des imports.
             - 'packages/user-docs/**'
