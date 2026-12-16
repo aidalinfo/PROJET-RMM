@@ -34,6 +34,7 @@
 //! | `RMM_PACKAGES_DOWNLOAD_RATE` | `20971520` | débit global des téléchargements par les agents, en octets/s (`0` : sans limite) |
 //! | `RMM_SCHEDULER_TICK_SECS` | `10` | intervalle des passages du planificateur |
 //! | `RMM_DEPLOY_MAX_CONCURRENT` | `50` | installations en cours au plus, tous déploiements confondus |
+//! | `RMM_DEPLOY_MAX_CONCURRENT_PER_ORG` | `RMM_DEPLOY_MAX_CONCURRENT` moins une réserve de 20 % arrondie au-dessus, au moins 1 place (`40` pour `50`) | installations en cours au plus pour une même organisation, tous ses déploiements confondus, même seule sur l'instance (1 à `RMM_DEPLOY_MAX_CONCURRENT`, #161). Inférieur au plafond global, il laisse toujours des places aux autres organisations |
 //! | `RMM_DEPLOY_RESULT_GRACE_SECS` | `3600` | marge au-delà du délai d'installation avant de tenir une installation muette pour échouée |
 
 use std::net::SocketAddr;
@@ -493,12 +494,34 @@ fn scheduler_from_lookup(
             name: "RMM_DEPLOY_MAX_CONCURRENT",
             reason: "de 1 à 10000 installations".into(),
         })?;
+    // Part d'une organisation (#161) : par défaut le plafond global moins une réserve de 20 %
+    // (au moins une place), pour qu'une organisation ne tienne jamais toutes les places quand une
+    // autre arrive, sans trop réduire le débit d'une instance à une seule organisation.
+    let max_running_per_org = number(
+        lookup,
+        "RMM_DEPLOY_MAX_CONCURRENT_PER_ORG",
+        u64::from(default_max_running_per_org(max_running)),
+    )?;
+    let max_running_per_org = u32::try_from(max_running_per_org)
+        .ok()
+        .filter(|n| (1..=max_running).contains(n))
+        .ok_or_else(|| AppConfigError::Invalid {
+            name: "RMM_DEPLOY_MAX_CONCURRENT_PER_ORG",
+            reason: format!("de 1 à {max_running} installations (RMM_DEPLOY_MAX_CONCURRENT)"),
+        })?;
     Ok(SchedulerConfig {
         tick: Duration::from_secs(tick),
         max_running,
+        max_running_per_org,
         result_grace: Duration::from_secs(grace),
         artifact_base_url,
     })
+}
+
+/// Part par défaut d'une organisation dans le plafond global (#161) : le plafond moins une réserve
+/// de 20 % arrondie au-dessus (au moins une place), sans descendre sous une installation.
+fn default_max_running_per_org(max_running: u32) -> u32 {
+    max_running.saturating_sub(max_running.div_ceil(5)).max(1)
 }
 
 /// Valeur non vide d'une variable.
@@ -627,6 +650,7 @@ mod tests {
         );
         assert_eq!(cfg.packages.public_url, "", "URL relative /packages/…");
         assert_eq!(cfg.scheduler.max_running, 50);
+        assert_eq!(cfg.scheduler.max_running_per_org, 40, "réserve de 20 %");
         assert_eq!(cfg.scheduler.artifact_base_url.as_deref(), Some(""));
     }
 
@@ -673,6 +697,43 @@ mod tests {
         );
         assert_eq!(given.scheduler.tick, Duration::from_secs(5));
         assert_eq!(given.scheduler.max_running, 20);
+        assert_eq!(
+            given.scheduler.max_running_per_org, 16,
+            "suit le plafond global"
+        );
+        let odd =
+            config(&[("DATABASE_URL", URL), ("RMM_DEPLOY_MAX_CONCURRENT", "7")]).expect("config");
+        assert_eq!(
+            odd.scheduler.max_running_per_org, 5,
+            "réserve arrondie au-dessus"
+        );
+        let two =
+            config(&[("DATABASE_URL", URL), ("RMM_DEPLOY_MAX_CONCURRENT", "2")]).expect("config");
+        assert_eq!(
+            two.scheduler.max_running_per_org, 1,
+            "au moins une place réservée"
+        );
+        let single =
+            config(&[("DATABASE_URL", URL), ("RMM_DEPLOY_MAX_CONCURRENT", "1")]).expect("config");
+        assert_eq!(single.scheduler.max_running_per_org, 1);
+        let per_org = config(&[
+            ("DATABASE_URL", URL),
+            ("RMM_DEPLOY_MAX_CONCURRENT", "20"),
+            ("RMM_DEPLOY_MAX_CONCURRENT_PER_ORG", "20"),
+        ])
+        .expect("config");
+        assert_eq!(per_org.scheduler.max_running_per_org, 20);
+        for bad in ["0", "21", "beaucoup"] {
+            assert!(
+                config(&[
+                    ("DATABASE_URL", URL),
+                    ("RMM_DEPLOY_MAX_CONCURRENT", "20"),
+                    ("RMM_DEPLOY_MAX_CONCURRENT_PER_ORG", bad),
+                ])
+                .is_err(),
+                "{bad}"
+            );
+        }
         assert_eq!(given.scheduler.result_grace, Duration::from_secs(900));
 
         for (name, value) in [

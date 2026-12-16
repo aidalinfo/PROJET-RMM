@@ -711,6 +711,97 @@ async fn critere_5_un_deploiement_annule_rend_ses_places_a_l_echeance() {
     assert_eq!(next.counts.running, 2);
 }
 
+/// #161 : une organisation dont les machines ne rendent jamais de résultat ne prend pas toutes les
+/// places du plafond global. Avant : A, servie la première, prenait les 50 places ; le déploiement
+/// d'une machine créé ensuite par B attendait l'échéance (délai + marge), et A, plus ancienne,
+/// reprenait les places libérées.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_organisation_ne_tient_pas_toutes_les_places_quand_une_autre_attend() {
+    const GLOBAL: u32 = 50;
+    const PER_ORG: u32 = 40;
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    // Restes des tests précédents : échus à cette heure, ils sont clos avant la mesure.
+    scheduler(&db, &hub, &clock, config())
+        .tick()
+        .await
+        .expect("passage");
+    let already =
+        u32::try_from(db.scheduler_running_targets().await.expect("compte")).expect("compte");
+    let scheduler = scheduler(
+        &db,
+        &hub,
+        &clock,
+        SchedulerConfig {
+            max_running: already + GLOBAL,
+            max_running_per_org: PER_ORG,
+            ..config()
+        },
+    );
+    // A : 60 machines en ligne et muettes, simultanéité 60, plusieurs tentatives.
+    let a = fleet(&db, &hub, 60).await;
+    let version = msi_package(&db, &a.scope, &store, "Muet", &content(64)).await;
+    let first = db
+        .create_deployment(
+            &a.scope,
+            NewDeployment {
+                max_concurrency: Some(60),
+                max_attempts: Some(3),
+                ..new_deployment(version.id, DeploymentTargets::Group(a.group.id))
+            },
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    assert_eq!(
+        scheduler.tick().await.expect("passage").dispatched,
+        PER_ORG,
+        "A s'arrête à sa part, pas au plafond global"
+    );
+
+    // B crée ensuite un déploiement d'une machine : servi au passage suivant.
+    let b = fleet(&db, &hub, 1).await;
+    let version = msi_package(&db, &b.scope, &store, "Attend", &content(64)).await;
+    let second = db
+        .create_deployment(
+            &b.scope,
+            new_deployment(version.id, DeploymentTargets::Group(b.group.id)),
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
+    assert_eq!(installs(&hub, &b.agent(0)).len(), 1, "B est servi");
+    let running = |fleet: &Fleet, id| {
+        let db = db.clone();
+        let scope = fleet.scope.clone();
+        async move {
+            db.get_deployment(&scope, id)
+                .await
+                .expect("lecture")
+                .counts
+                .running
+        }
+    };
+    assert_eq!(running(&a, first.id).await, PER_ORG);
+    assert_eq!(running(&b, second.id).await, 1);
+
+    // Échéance passée (600 s + 600 s de marge) : les installations muettes de A sont closes et
+    // relancées, mais A ne reprend que sa part.
+    clock.set(AFTERNOON + time::Duration::minutes(30));
+    let report = scheduler.tick().await.expect("passage");
+    assert!(report.overdue >= PER_ORG, "{report:?}");
+    assert!(running(&a, first.id).await <= PER_ORG);
+    assert!(
+        u32::try_from(db.scheduler_running_targets().await.expect("compte")).expect("compte")
+            < already + GLOBAL,
+        "des places restent libres pour les autres organisations"
+    );
+}
+
 /// Une fenêtre de maintenance supprimée après la fin d'un déploiement : sa relance ne part jamais
 /// hors fenêtre, elle est refusée.
 #[tokio::test(flavor = "multi_thread")]

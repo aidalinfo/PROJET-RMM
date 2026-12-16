@@ -328,6 +328,7 @@ pub fn config() -> SchedulerConfig {
     SchedulerConfig {
         tick: Duration::from_secs(1),
         max_running: 1_000,
+        max_running_per_org: 1_000,
         result_grace: Duration::from_secs(600),
         artifact_base_url: Some(BASE_URL.into()),
     }

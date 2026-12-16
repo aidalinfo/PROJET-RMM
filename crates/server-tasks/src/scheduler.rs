@@ -8,8 +8,15 @@
 //!    elles n'ont pas été jointes) ;
 //! 3. avant le début programmé, ou fenêtre de maintenance fermée (fuseau de la fenêtre) : rien ;
 //! 4. sinon, réserve en base des machines **en ligne** dans la limite de la simultanéité du
-//!    déploiement et du plafond global, **puis** leur envoie l'ordre. Une machine hors ligne reste en
-//!    attente : elle sera servie si elle revient pendant une ouverture.
+//!    déploiement, du quota de son organisation et du plafond global, **puis** leur envoie l'ordre.
+//!    Une machine hors ligne reste en attente : elle sera servie si elle revient pendant une
+//!    ouverture.
+//!
+//! Partage entre organisations (#161, CDC §7.5) : une organisation ne tient jamais plus de
+//! [`SchedulerConfig::max_running_per_org`] installations en cours, même seule sur l'instance (une
+//! installation partie ne se reprend pas : seule une part toujours laissée libre garantit qu'une
+//! organisation arrivée ensuite est servie au passage suivant). Les déploiements actifs sont
+//! parcourus à tour de rôle entre organisations, les moins chargées d'abord ([`round_robin`]).
 //!
 //! Les résultats sont enregistrés par la passerelle **avant** d'être diffusés
 //! ([`Database::record_agent_deployment_message`]) : un abonné en retard (`Lagged`) ne perd donc
@@ -23,7 +30,7 @@
 //! exécutions de commandes (lot 2) restées `pending` ou `running`
 //! au-delà de leur délai et de [`COMMAND_RESULT_GRACE_SECS`] (agent muet, fin perdue).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -31,11 +38,11 @@ use rmm_protocol::ids::DeploymentId;
 use rmm_protocol::messages::{AgentMessage, Correlation, ServerMessage};
 use rmm_protocol::package::{Artifact, InstallUpdates, PackageInstall, PackageSource};
 use rmm_server_core::repo::deployments::{
-    Deployment, DeploymentKind, TargetCandidate, TargetClaim, TargetOutcome, TargetStatus,
-    is_deployment_result, new_download_token,
+    Deployment, DeploymentKind, SchedulerDeployment, TargetCandidate, TargetClaim, TargetOutcome,
+    TargetStatus, is_deployment_result, new_download_token,
 };
 use rmm_server_core::repo::packages::{PackageKind, PackageVersion};
-use rmm_server_core::{AgentEvent, AgentHub, Database, Error, MachineId, OrgScope, metrics};
+use rmm_server_core::{AgentEvent, AgentHub, Database, Error, MachineId, OrgId, OrgScope, metrics};
 use time::OffsetDateTime;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::Instant;
@@ -56,6 +63,10 @@ pub struct SchedulerConfig {
     pub tick: Duration,
     /// Plafond global d'installations en cours, tous déploiements confondus (P5).
     pub max_running: u32,
+    /// Installations en cours au plus pour une même organisation, tous ses déploiements confondus
+    /// (#161) : inférieur à [`Self::max_running`], il laisse toujours des places aux autres
+    /// organisations. Égal, une organisation peut de nouveau prendre toutes les places.
+    pub max_running_per_org: u32,
     /// Marge accordée au-delà du délai d'installation (téléchargement compris) avant de tenir une
     /// installation sans résultat pour échouée.
     pub result_grace: Duration,
@@ -71,6 +82,7 @@ impl Default for SchedulerConfig {
         Self {
             tick: Duration::from_secs(10),
             max_running: 50,
+            max_running_per_org: 40,
             result_grace: Duration::from_secs(3600),
             artifact_base_url: None,
         }
@@ -232,6 +244,84 @@ fn count_tick(report: &TickReport, active: usize, running: u64) {
     metrics::SCHEDULER_TICKS.inc(&[result]);
 }
 
+/// Installations en cours pendant un passage : le total (plafond global) et la part de chaque
+/// organisation (#161), tenus à jour ensemble.
+struct Running<'a> {
+    total: &'a mut u64,
+    by_org: &'a mut HashMap<OrgId, u64>,
+}
+
+impl Running<'_> {
+    fn of(&self, org: &OrgId) -> u64 {
+        self.by_org.get(org).copied().unwrap_or(0)
+    }
+
+    /// Installations closes (échéance) : leurs places sont rendues. Le total baisse d'autant que
+    /// la part de l'organisation, pour rester leur somme.
+    fn release(&mut self, org: &OrgId, count: u64) {
+        if let Some(held) = self.by_org.get_mut(org) {
+            let released = count.min(*held);
+            *held -= released;
+            *self.total = self.total.saturating_sub(released);
+        }
+    }
+
+    /// Ordre remis : une place prise.
+    fn take(&mut self, org: &OrgId) {
+        *self.total += 1;
+        *self.by_org.entry(org.clone()).or_insert(0) += 1;
+    }
+}
+
+/// Ordre de parcours d'un passage (#161). Les annulés d'abord, dans l'ordre reçu : ils ne font que
+/// clore leurs installations échues et rendent des places. Puis les actifs **à tour de rôle entre
+/// organisations** : un déploiement de chaque organisation par tour, organisations les moins
+/// chargées (installations en cours) d'abord, à égalité celle dont le déploiement est le plus
+/// ancien ; dans une organisation, du plus ancien au plus récent. Sans état entre deux passages :
+/// la charge de chaque organisation fait tourner l'ordre.
+fn round_robin(
+    deployments: Vec<SchedulerDeployment>,
+    running: &HashMap<OrgId, u64>,
+) -> Vec<SchedulerDeployment> {
+    let mut ordered = Vec::with_capacity(deployments.len());
+    let mut queues: Vec<VecDeque<SchedulerDeployment>> = Vec::new();
+    let mut index: HashMap<OrgId, usize> = HashMap::new();
+    for deployment in deployments {
+        if !deployment.active {
+            ordered.push(deployment);
+            continue;
+        }
+        match index
+            .get(&deployment.org)
+            .and_then(|&at| queues.get_mut(at))
+        {
+            Some(queue) => queue.push_back(deployment),
+            None => {
+                index.insert(deployment.org.clone(), queues.len());
+                queues.push(VecDeque::from([deployment]));
+            }
+        }
+    }
+    // Tri stable : à charge égale, l'ordre d'arrivée (le plus ancien déploiement) est gardé.
+    queues.sort_by_key(|queue| {
+        queue
+            .front()
+            .map_or(0, |d| running.get(&d.org).copied().unwrap_or(0))
+    });
+    loop {
+        let mut served = false;
+        for queue in &mut queues {
+            if let Some(deployment) = queue.pop_front() {
+                ordered.push(deployment);
+                served = true;
+            }
+        }
+        if !served {
+            return ordered;
+        }
+    }
+}
+
 fn to_time(duration: Duration) -> time::Duration {
     time::Duration::try_from(duration).unwrap_or(time::Duration::MAX)
 }
@@ -292,15 +382,20 @@ impl Scheduler {
     pub async fn tick(&self) -> Result<TickReport, Error> {
         let now = self.clock.now();
         let mut report = TickReport::default();
-        let deployments = self.db.scheduler_active_deployments().await?;
-        let mut running = self.db.scheduler_running_targets().await?;
+        let mut org_running = self.db.scheduler_running_targets_by_org().await?;
+        let mut running: u64 = org_running.values().sum();
+        let deployments = round_robin(self.db.scheduler_active_deployments().await?, &org_running);
         // Les annulés parcourus pour clore leurs installations restantes ne sont pas actifs.
         let active_count = deployments.iter().filter(|d| d.active).count();
         for deployment in deployments {
             let id = deployment.id;
             let scope = OrgScope::system_for(deployment.org, "scheduler");
+            let mut counts = Running {
+                total: &mut running,
+                by_org: &mut org_running,
+            };
             if let Err(error) = self
-                .tick_deployment(&scope, id, now, &mut running, &mut report)
+                .tick_deployment(&scope, id, now, &mut counts, &mut report)
                 .await
             {
                 tracing::warn!(deployment_id = %id, %error, "passage du planificateur en échec");
@@ -425,12 +520,13 @@ impl Scheduler {
         scope: &OrgScope,
         id: DeploymentId,
         now: OffsetDateTime,
-        running: &mut u64,
+        running: &mut Running<'_>,
         report: &mut TickReport,
     ) -> Result<(), Error> {
+        let org = scope.org_id();
         let overdue = self.db.expire_overdue_targets(scope, id, now).await?;
         report.overdue += overdue;
-        *running = running.saturating_sub(u64::from(overdue));
+        running.release(org, u64::from(overdue));
         let deployment = self.db.get_deployment(scope, id).await?;
         if !deployment.status.is_active() {
             return Ok(());
@@ -460,11 +556,13 @@ impl Scheduler {
                 return Ok(());
             }
         }
-        let global_room = u64::from(self.config.max_running).saturating_sub(*running);
+        let global_room = u64::from(self.config.max_running).saturating_sub(*running.total);
+        // Part de l'organisation (#161) : tous ses déploiements confondus, même seule.
+        let org_room = u64::from(self.config.max_running_per_org).saturating_sub(running.of(org));
         let own_room = deployment
             .max_concurrency
             .saturating_sub(deployment.counts.running);
-        let room = u32::try_from(global_room.min(u64::from(own_room))).unwrap_or(0);
+        let room = u32::try_from(global_room.min(org_room).min(u64::from(own_room))).unwrap_or(0);
         if room == 0 {
             return Ok(());
         }
@@ -518,7 +616,7 @@ impl Scheduler {
                 Prepared::Send(message) => match self.hub.send(&candidate.agent_id, message) {
                     Ok(()) => {
                         report.dispatched += 1;
-                        *running += 1;
+                        running.take(org);
                     }
                     Err(error) => {
                         tracing::info!(deployment_id = %id, machine_id = %machine, %error, "ordre de déploiement non remis");
@@ -711,6 +809,7 @@ impl Scheduler {
         tracing::info!(
             tick_secs = self.config.tick.as_secs(),
             max_running = self.config.max_running,
+            max_running_per_org = self.config.max_running_per_org,
             "planificateur des déploiements démarré"
         );
         loop {
@@ -767,6 +866,68 @@ mod tests {
     };
 
     use super::*;
+
+    fn deployment(org: &str, active: bool) -> SchedulerDeployment {
+        SchedulerDeployment {
+            org: OrgId::new(org).expect("organisation"),
+            id: DeploymentId::new_random(),
+            active,
+        }
+    }
+
+    #[test]
+    fn les_deploiements_sont_parcourus_a_tour_de_role_entre_organisations() {
+        // #161 : avant, du plus ancien au plus récent ; les trois déploiements de A passaient
+        // avant celui de B.
+        let a1 = deployment("org-a", true);
+        let a2 = deployment("org-a", true);
+        let b1 = deployment("org-b", true);
+        let a3 = deployment("org-a", true);
+        let c1 = deployment("org-c", true);
+        let cancelled = deployment("org-a", false);
+        let received = vec![
+            cancelled.clone(),
+            a1.clone(),
+            a2.clone(),
+            b1.clone(),
+            a3.clone(),
+            c1.clone(),
+        ];
+        let order = |running: &HashMap<OrgId, u64>| -> Vec<DeploymentId> {
+            round_robin(received.clone(), running)
+                .into_iter()
+                .map(|d| d.id)
+                .collect()
+        };
+        assert_eq!(
+            order(&HashMap::new()),
+            vec![cancelled.id, a1.id, b1.id, c1.id, a2.id, a3.id],
+            "annulés d'abord, puis un déploiement par organisation et par tour"
+        );
+        // L'organisation la plus chargée passe après les autres.
+        let loaded = HashMap::from([(a1.org.clone(), 25), (b1.org.clone(), 1)]);
+        assert_eq!(
+            order(&loaded),
+            vec![cancelled.id, c1.id, b1.id, a1.id, a2.id, a3.id]
+        );
+    }
+
+    #[test]
+    fn la_part_d_une_organisation_est_tenue_a_jour_pendant_le_passage() {
+        let a = OrgId::new("org-a").expect("organisation");
+        let b = OrgId::new("org-b").expect("organisation");
+        let mut total = 3;
+        let mut by_org = HashMap::from([(a.clone(), 3)]);
+        let mut running = Running {
+            total: &mut total,
+            by_org: &mut by_org,
+        };
+        running.take(&b);
+        running.release(&a, 2);
+        running.release(&b, 5);
+        assert_eq!((running.of(&a), running.of(&b)), (1, 0));
+        assert_eq!(total, 1);
+    }
 
     #[test]
     fn une_rafale_de_messages_ne_demande_qu_un_passage_par_ecart() {
