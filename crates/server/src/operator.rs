@@ -61,7 +61,8 @@ pub const LONG_ROUTES: &[(Option<Method>, &str)] = &[
     (None, "/api/v1/file-transfers/{id}/viewer"),
     // Flux SSE.
     (None, "/api/v1/executions/{id}/events"),
-    // Export (lecture complète d'un journal par l'agent, puis envoi).
+    // Export (lecture complète d'un journal par l'agent, puis envoi) : borné par son propre délai
+    // et son volume maximal (#114, `ApiConfig::export_timeout` et `export_max_bytes`).
     (None, "/api/v1/machines/{id}/event-logs/export"),
     // Téléversements en flux.
     (Some(Method::PUT), "/api/v1/package-versions/{id}/file"),

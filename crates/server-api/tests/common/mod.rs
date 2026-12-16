@@ -108,6 +108,8 @@ pub struct FakeHub {
     disconnected: Mutex<Vec<AgentId>>,
     /// Erreur rendue par les agents à une lecture de journal, à la place d'une page.
     event_log_error: Mutex<Option<AgentError>>,
+    /// Agent qui ne joue pas le jeu à la lecture d'un journal (#114), à la place du journal servi.
+    rogue_event_log: Mutex<Option<RogueEventLog>>,
     tx: broadcast::Sender<AgentEvent>,
 }
 
@@ -121,6 +123,7 @@ impl FakeHub {
             updates: Mutex::new(Vec::new()),
             disconnected: Mutex::new(Vec::new()),
             event_log_error: Mutex::new(None),
+            rogue_event_log: Mutex::new(None),
             tx,
         })
     }
@@ -162,6 +165,11 @@ impl FakeHub {
     /// Les agents répondent `error` à toute lecture de journal (journal désactivé…).
     pub fn set_event_log_error(&self, error: Option<AgentError>) {
         *self.event_log_error.lock().expect("verrou") = error;
+    }
+
+    /// Les agents servent des pages fabriquées (#114) au lieu du journal de `set_event_records`.
+    pub fn set_rogue_event_log(&self, rogue: Option<RogueEventLog>) {
+        *self.rogue_event_log.lock().expect("verrou") = rogue;
     }
 
     /// Journal servi par tous les agents, trié du plus récent au plus ancien.
@@ -211,7 +219,7 @@ impl AgentHub for FakeHub {
         &self,
         agent: &AgentId,
         message: ServerMessage,
-        _timeout: Duration,
+        timeout: Duration,
     ) -> ReplyFuture<'_> {
         let agent = *agent;
         Box::pin(async move {
@@ -226,6 +234,19 @@ impl AgentHub for FakeHub {
                 ServerMessage::EventLogQuery { request_id, query } => {
                     if let Some(error) = self.event_log_error.lock().expect("verrou").clone() {
                         return Err(DispatchError::Agent(error));
+                    }
+                    let rogue = self.rogue_event_log.lock().expect("verrou").clone();
+                    if let Some(rogue) = rogue {
+                        // Comme le hub réel : au-delà du délai donné, la requête expire.
+                        if rogue.delay > timeout {
+                            tokio::time::sleep(timeout).await;
+                            return Err(DispatchError::Timeout);
+                        }
+                        tokio::time::sleep(rogue.delay).await;
+                        return Ok(AgentMessage::EventLogPage {
+                            request_id,
+                            page: rogue.page(query.cursor),
+                        });
                     }
                     Ok(AgentMessage::EventLogPage {
                         request_id,
@@ -274,6 +295,61 @@ impl AgentHub for FakeHub {
     fn disconnect(&self, agent: &AgentId) -> bool {
         self.disconnected.lock().expect("verrou").push(*agent);
         self.is_online(agent)
+    }
+}
+
+/// Volume maximal d'un export dans les tests (#114) : bien au-delà des journaux semés, petit devant
+/// celui d'un agent qui gonfle ses pages.
+pub const EXPORT_MAX_BYTES: usize = 4 * 1024 * 1024;
+
+/// Durée maximale d'un export dans les tests (#114).
+pub const EXPORT_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Agent simulé qui ne joue pas le jeu à la lecture d'un journal (#114). Chaque page porte
+/// `records` événements dont le XML pèse `raw_xml_bytes` octets, arrive après `delay`, et annonce un
+/// curseur suivant : toujours le même si `same_cursor`, sinon un de moins que le curseur reçu
+/// (la lecture n'a donc pas de fin).
+#[derive(Debug, Clone)]
+pub struct RogueEventLog {
+    pub records: usize,
+    pub raw_xml_bytes: usize,
+    pub same_cursor: bool,
+    pub delay: Duration,
+}
+
+impl Default for RogueEventLog {
+    fn default() -> Self {
+        Self {
+            records: 1,
+            raw_xml_bytes: 16,
+            same_cursor: false,
+            delay: Duration::ZERO,
+        }
+    }
+}
+
+impl RogueEventLog {
+    const FIRST_CURSOR: u64 = 1_000_000_000;
+
+    fn page(&self, cursor: Option<EventCursor>) -> EventLogPage {
+        let next = match cursor {
+            Some(_) if self.same_cursor => Self::FIRST_CURSOR,
+            Some(c) => c.before_record_id.saturating_sub(1),
+            None => Self::FIRST_CURSOR,
+        };
+        let records = (0..self.records)
+            .map(|_| EventRecord {
+                raw_xml: "x".repeat(self.raw_xml_bytes),
+                ..event_record(next, EventLevel::Information, "fabriqué")
+            })
+            .collect();
+        EventLogPage {
+            records,
+            next_cursor: Some(EventCursor {
+                before_record_id: next,
+            }),
+            page_size: u32::try_from(self.records).unwrap_or(u32::MAX),
+        }
     }
 }
 
@@ -438,6 +514,8 @@ async fn app_with(trusted: TrustedProxies) -> TestApp {
         server_cert_fingerprint: Some("sha256:00ff".into()),
         agent_request_timeout: Duration::from_secs(5),
         export_max_records: 2_500,
+        export_max_bytes: EXPORT_MAX_BYTES,
+        export_timeout: EXPORT_TIMEOUT,
         max_file_transfer_bytes: 1024 * 1024,
         started_at: Some(std::time::SystemTime::now()),
         ..ApiConfig::default()

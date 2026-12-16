@@ -60,6 +60,13 @@ pub struct ApiConfig {
     pub agent_request_timeout: Duration,
     /// Nombre maximal d'événements d'un export (lot 3 critère 4).
     pub export_max_records: u32,
+    /// Volume maximal, en octets, des champs texte cumulés des événements d'un export (#114). Au-delà,
+    /// l'export échoue (`422 export_too_large`) : un agent ne fait pas grossir la mémoire du serveur
+    /// sans limite. Le pic réel vaut deux à trois fois ce volume (copie CSV ou JSON de la réponse).
+    pub export_max_bytes: usize,
+    /// Durée maximale d'un export, toutes pages comprises (#114). Au-delà, l'export échoue
+    /// (`504 export_timeout`) ; la route est exclue du délai de requête commun.
+    pub export_timeout: Duration,
     /// Taille maximale d'un fichier transféré (lot 6), en octets. L'agent a son propre plafond
     /// (`rmm_protocol::files::MAX_TRANSFER_BYTES`), plus haut.
     pub max_file_transfer_bytes: u64,
@@ -87,6 +94,8 @@ impl Default for ApiConfig {
             server_cert_fingerprint: None,
             agent_request_timeout: Duration::from_secs(30),
             export_max_records: 10_000,
+            export_max_bytes: 64 * 1024 * 1024,
+            export_timeout: Duration::from_secs(5 * 60),
             max_file_transfer_bytes: 2 * 1024 * 1024 * 1024,
             started_at: None,
             server_cert_validity: None,
@@ -125,6 +134,8 @@ struct Inner {
     ai_desktop: Arc<crate::ai_desktop::AiDesktopSessions>,
     /// Compteurs des refus audités, pour en borner l'écriture (#31).
     denials: Arc<crate::denials::DenialThrottle>,
+    /// Machines dont un journal est en cours d'export : un seul à la fois par machine (#114).
+    exports: Arc<crate::routes::eventlogs::ExportSlots>,
 }
 
 impl ApiState {
@@ -153,6 +164,7 @@ impl ApiState {
                 packages: None,
                 ai_desktop: Arc::default(),
                 denials: Arc::default(),
+                exports: Arc::default(),
             }),
         }
     }
@@ -173,6 +185,11 @@ impl ApiState {
         Self {
             inner: Arc::new(inner),
         }
+    }
+
+    /// Exports de journaux en cours, par machine (#114).
+    pub(crate) fn exports(&self) -> &crate::routes::eventlogs::ExportSlots {
+        &self.inner.exports
     }
 
     /// Compteurs des refus audités (#31).

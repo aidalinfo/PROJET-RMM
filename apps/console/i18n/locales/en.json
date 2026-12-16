@@ -891,6 +891,9 @@
       "agent": "The agent could not read this log (missing or inaccessible channel).",
       "notFound": "This device cannot be found.",
       "invalid": "The filters were rejected: check what you entered.",
+      "exportInProgress": "An export of this log is already running for this device. Try again once it has finished.",
+      "exportTooLarge": "The export is too large. Narrow the filters or the time range.",
+      "exportTimeout": "The export exceeded its maximum duration. Narrow the filters or the time range.",
       "generic": "Reading the log did not complete.",
       "title": "Could not read the log."
     },

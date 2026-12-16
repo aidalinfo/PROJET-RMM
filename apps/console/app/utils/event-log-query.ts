@@ -146,6 +146,12 @@ export function eventLogErrorKey(code: string | undefined, status: number | unde
       return 'events.errors.notFound'
     case 'invalid':
       return 'events.errors.invalid'
+    case 'export_in_progress':
+      return 'events.errors.exportInProgress'
+    case 'export_too_large':
+      return 'events.errors.exportTooLarge'
+    case 'export_timeout':
+      return 'events.errors.exportTimeout'
     default:
       if (status === 403) return 'events.errors.forbidden'
       if (status === 409) return 'events.errors.offline'
@@ -185,6 +191,9 @@ export const EVENT_LOG_ERROR_KEYS = [
   'events.errors.agent',
   'events.errors.notFound',
   'events.errors.invalid',
+  'events.errors.exportInProgress',
+  'events.errors.exportTooLarge',
+  'events.errors.exportTimeout',
   'events.errors.generic',
   'events.errors.logUnavailable',
   'events.errors.logUnavailableMessage',
