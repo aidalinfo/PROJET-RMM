@@ -7,7 +7,9 @@
 #     android_signing_password, les mêmes que pour l'APK ;
 #   - clé publique de chiffrement : build/agent-android/play-encryption-public-key.pem, téléchargée
 #     dans la Play Console (écran « Exporter et importer une clé depuis un keystore Java ») ;
-#   - contrôle : le certificat joint est celui de la clé attendue (SIGNING_CERT_SHA256).
+#   - contrôle : le certificat joint est celui de la clé attendue (SIGNING_CERT_SHA256), et la clé publique
+#     de Google est celle dont l'empreinte SHA-256 est épinglée (play-encryption-public-key.sha256, issue #50) :
+#     une clé publique étrangère, présente, est refusée avant toute lecture de la clé de production.
 #
 # Sans secrets ou sans clé de Google : ESSAI (clé jetable, clé de chiffrement jetable), sortie nommée
 # « ESSAI-NON-TELEVERSABLE » ; REQUIRE_RELEASE=1 refuse alors de continuer.
@@ -20,11 +22,22 @@ set -eu
 
 out=$1
 secrets=${SIGNING_SECRETS_DIR:-/run/secrets}
-google_key=build/agent-android/play-encryption-public-key.pem
+google_key=${PLAY_ENCRYPTION_KEY:-build/agent-android/play-encryption-public-key.pem}
+# Empreinte SHA-256 épinglée de la clé publique de Google (lignes non commentées du fichier versionné).
+google_pin=build/agent-android/play-encryption-public-key.sha256
 expected=$(printf '%s' "${SIGNING_CERT_SHA256:-}" | tr -d ': \n' | tr 'A-F' 'a-f')
 : "${PEPK_JAR:?}"
 
 fail() { echo "$*" >&2; exit 1; }
+
+# Clé publique de Google présente : son empreinte doit être celle épinglée, avant tout le reste.
+if [ -e "$google_key" ]; then
+  pinned=$(grep -v '^#' "$google_pin" 2>/dev/null | tr -d '[:space:]' | tr 'A-F' 'a-f') || pinned=""
+  [ -n "$pinned" ] || fail "aucune empreinte épinglée pour la clé publique de Google ($google_pin) : refus"
+  google_sha=$(sha256sum "$google_key" | cut -d' ' -f1)
+  [ "$google_sha" = "$pinned" ] \
+    || fail "clé publique de Google d'empreinte inattendue ($google_sha, attendu $pinned) : refus"
+fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

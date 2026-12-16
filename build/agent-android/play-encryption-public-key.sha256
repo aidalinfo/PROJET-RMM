@@ -1,0 +1,4 @@
+# Empreinte SHA-256 PUBLIQUE du fichier play-encryption-public-key.pem téléchargé dans la Play Console
+# (04/12/2026), épinglée pour pepk.sh (issue #50) : une autre clé publique enverrait la clé de production
+# Android à un autre que Google. La changer est une décision, pas un téléchargement.
+1df86068739bff3b5e95226214fe93c881aa368393033efa7552a83bf12c68e8
