@@ -101,8 +101,9 @@ enum Write {
     },
     /// État de la machine.
     Status(MachineStatus, Option<String>),
-    /// Message de l'agent : enregistré, remis à la requête qui l'attend, puis diffusé.
-    Message(AgentMessage),
+    /// Message de l'agent, avec la taille de sa trame : enregistré, remis à la requête qui
+    /// l'attend, puis diffusé.
+    Message(AgentMessage, usize),
 }
 
 /// Pourquoi une session s'est terminée.
@@ -546,7 +547,7 @@ impl Session<'_> {
                             }
                             Ok(message) => {
                                 if let Some(reserved) = slot.take() {
-                                    reserved.send(Write::Message(message));
+                                    reserved.send(Write::Message(message, text.len()));
                                 }
                             }
                             Err(error) => {
@@ -632,13 +633,13 @@ impl Session<'_> {
                     capabilities,
                 } => self.set_connected(&agent_version, &capabilities).await,
                 Write::Status(status, version) => self.set_status(status, version.as_deref()).await,
-                Write::Message(message) => self.on_message(message, pending).await,
+                Write::Message(message, size) => self.on_message(message, size, pending).await,
             }
         }
     }
 
     /// Enregistre ce qui doit survivre, remet une réponse attendue, puis diffuse.
-    async fn on_message(&self, mut message: AgentMessage, pending: &hub::PendingMap) {
+    async fn on_message(&self, mut message: AgentMessage, size: usize, pending: &hub::PendingMap) {
         limits::clean_message(&mut message);
         if let AgentMessage::Inventory { .. } = message {
             // Ni diffusé ni, s'il n'est pas attendu, enregistré plus d'une fois par intervalle.
@@ -653,12 +654,19 @@ impl Session<'_> {
         }
         self.persist(&message).await;
         hub::deliver_reply(pending, &message);
-        self.ctx.hub.publish(AgentEvent {
-            org: self.scope.org_id().clone(),
-            machine: self.machine,
-            agent: self.agent,
-            message,
-        });
+        // Taille de la trame reçue : borne la mémoire que retient la diffusion (#112).
+        let published = self.ctx.hub.publish(
+            AgentEvent {
+                org: self.scope.org_id().clone(),
+                machine: self.machine,
+                agent: self.agent,
+                message,
+            },
+            size,
+        );
+        if !published {
+            tracing::trace!(agent_id = %self.agent, size, "message de l'agent non diffusé");
+        }
     }
 
     /// Un inventaire non demandé peut-il être enregistré maintenant ? Le premier de la session

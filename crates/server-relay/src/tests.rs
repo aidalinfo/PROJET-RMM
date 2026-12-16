@@ -3568,3 +3568,175 @@ async fn une_session_sans_saisie_est_fermee_au_delai_d_inactivite() {
     agent.ends().await;
     viewer.ends().await;
 }
+
+// ---------------------------------------------------------------- files bornées en octets (#112)
+
+/// Propriétaire d'une trame de l'agent qui compte sa libération : le test vérifie que la mémoire
+/// est réellement rendue, pas un compteur du relais.
+struct Counted {
+    bytes: Vec<u8>,
+    released: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl AsRef<[u8]> for Counted {
+    fn as_ref(&self) -> &[u8] {
+        &self.bytes
+    }
+}
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        self.released
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// Image clé de `len` octets, dont la libération est comptée dans `released`.
+fn counted_keyframe(
+    stamp: u64,
+    len: usize,
+    released: &Arc<std::sync::atomic::AtomicUsize>,
+) -> Bytes {
+    use rmm_protocol::desktop::{VideoCodec, VideoFrame, VideoFrameHeader};
+    let frame = RelayFrame::Data(
+        VideoFrame {
+            header: VideoFrameHeader {
+                codec: VideoCodec::H264,
+                keyframe: true,
+                screen: 0,
+                width: 1920,
+                height: 1080,
+                timestamp_us: stamp,
+                input_seq: 0,
+            },
+            body: vec![0; len],
+        }
+        .encode(),
+    );
+    Bytes::from_owner(Counted {
+        bytes: frame.encode(),
+        released: Arc::clone(released),
+    })
+}
+
+impl Fixture {
+    /// Spectateur dont le navigateur ne lit jamais : chaque écriture vers lui reste en attente. La
+    /// jambe reste ouverte tant que l'extrémité rendue (envoi du navigateur) n'est pas lâchée.
+    fn stalled_viewer(&self, id: SessionId, token: &str) -> (tokio::task::JoinHandle<()>, Peer) {
+        let (socket, tx, rx) = socket();
+        let relay = self.relay.clone();
+        let scope = self.scope.clone();
+        let task = tokio::spawn(async move {
+            let socket = Gated {
+                inner: socket,
+                gate: Arc::new(Gate::default()),
+            };
+            relay.serve_viewer_leg(scope, id, socket).await;
+        });
+        let hello = RelayHello {
+            relay_protocol_version: RELAY_PROTOCOL_VERSION,
+            session_id: id,
+            role: LegRole::Viewer,
+            token: token.to_owned(),
+        };
+        tx.send(Incoming::Text(serde_json::to_string(&hello).expect("json")))
+            .expect("jambe");
+        // Tâche déjà rendue au test : la jambe du `Peer` est une tâche vide.
+        let peer = Peer {
+            tx,
+            rx,
+            task: tokio::spawn(async {}),
+        };
+        (task, peer)
+    }
+}
+
+/// #112 : un spectateur de bureau dont le navigateur ne lit plus ne fait pas retenir au relais le
+/// flux de l'agent au-delà du plafond en octets ; à la fermeture de la session, sa jambe se termine
+/// dans un délai borné et toutes les trames sont rendues.
+#[tokio::test]
+async fn un_spectateur_qui_ne_lit_plus_ne_retient_pas_le_flux_de_l_agent() {
+    let fx = fixture_with(RelayConfig {
+        agent_bytes_per_sec: u32::MAX,
+        // Assez long pour que la purge soit constatée avant que le délai ne coupe la jambe.
+        write_timeout: Duration::from_secs(2),
+        ..config()
+    });
+    let (id, grant, agent) = fx.desktop_with_agent().await;
+    let (stalled, _browser) = fx.stalled_viewer(id, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 1).await;
+
+    // 64 images de 1 Mio : 64 Mio, que l'anneau de 1 024 trames gardait toutes.
+    const FRAMES: usize = 64;
+    const FRAME_BYTES: usize = 1024 * 1024;
+    let released = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    for stamp in 0..FRAMES {
+        agent
+            .tx
+            .send(Incoming::Binary(counted_keyframe(
+                stamp as u64,
+                FRAME_BYTES,
+                &released,
+            )))
+            .expect("jambe agent ouverte");
+    }
+    // Au plus le plafond (8 Mio) en file, plus l'image en cours d'écriture.
+    let bound = fx.relay.config().viewer_backlog_bytes / FRAME_BYTES + 1;
+    let purged = tokio::time::timeout(STEP, async {
+        while released.load(std::sync::atomic::Ordering::SeqCst) < FRAMES - bound {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(
+        purged.is_ok(),
+        "trames encore retenues : {} sur {FRAMES}",
+        FRAMES - released.load(std::sync::atomic::Ordering::SeqCst)
+    );
+    // Toujours en ligne : la purge n'a pas coupé ce spectateur de bureau.
+    assert_eq!(
+        fx.relay.status(fx.scope.org_id(), id).map(|s| s.viewers),
+        Some(1)
+    );
+
+    // Fermeture : la jambe bloquée dans son écriture se termine et rend tout.
+    fx.relay.close_all("fin du test");
+    tokio::time::timeout(STEP, stalled)
+        .await
+        .expect("fin de la jambe bloquée dans un délai borné")
+        .expect("tâche");
+    let freed = tokio::time::timeout(STEP, async {
+        while released.load(std::sync::atomic::Ordering::SeqCst) < FRAMES {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(
+        freed.is_ok(),
+        "toutes les trames rendues après la fermeture"
+    );
+}
+
+/// #112 : un spectateur dont le navigateur ne lit plus est coupé après le délai d'écriture, sans
+/// attendre la fin de la session ; les autres spectateurs continuent.
+#[tokio::test]
+async fn un_spectateur_qui_ne_lit_plus_est_coupe_apres_le_delai_d_ecriture() {
+    let fx = fixture_with(RelayConfig {
+        write_timeout: Duration::from_millis(200),
+        ..config()
+    });
+    let (id, agent, mut fast) = fx.connected().await;
+    let grant = fx.relay.grant_viewer(&fx.scope, id).expect("jeton");
+    let (stalled, _browser) = fx.stalled_viewer(id, grant.token.expose());
+    fx.wait(id, |s| s.viewers == 2).await;
+
+    agent.send(RelayFrame::Data(b"sortie".to_vec()));
+    assert_eq!(data(fast.frame().await), b"sortie");
+    tokio::time::timeout(STEP, stalled)
+        .await
+        .expect("spectateur muet coupé dans le délai")
+        .expect("tâche");
+    fx.wait(id, |s| s.viewers == 1).await;
+    agent.send(RelayFrame::Data(b"toujours".to_vec()));
+    assert_eq!(data(fast.frame().await), b"toujours");
+}

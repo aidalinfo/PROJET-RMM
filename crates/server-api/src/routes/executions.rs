@@ -9,6 +9,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::convert::Infallible;
+use std::time::Duration;
 
 use axum::Json;
 use axum::http::StatusCode;
@@ -42,6 +43,18 @@ use crate::error::{ApiError, ErrorBody};
 use crate::state::ApiState;
 
 type State = axum::extract::State<ApiState>;
+
+/// Événements du suivi en direct en attente d'écriture vers le client, par flux.
+const SSE_QUEUE: usize = 64;
+/// Délai accordé au client pour lire un événement (#112) : au-delà, le flux est fermé (la console
+/// se reconnecte et reçoit un `snapshot`) et l'abonnement aux messages des agents est rendu, au lieu
+/// de retenir indéfiniment ce qu'ils diffusent.
+const SSE_SEND_TIMEOUT: Duration = Duration::from_secs(10);
+/// Morceau de sortie relayé en direct, au plus, en octets (#112). Les agents lisent la sortie par
+/// morceaux de 8 Kio (au plus 24 Kio une fois décodés en UTF-8) : seul un agent modifié dépasse
+/// cette borne. La sortie enregistrée n'est pas touchée ; un flux retient ainsi au plus
+/// `SSE_QUEUE × MAX_LIVE_OUTPUT_BYTES` (4 Mio).
+const MAX_LIVE_OUTPUT_BYTES: usize = 64 * 1024;
 
 /// Exécutions de l'organisation, de la plus récente à la plus ancienne.
 #[utoipa::path(
@@ -444,8 +457,8 @@ pub(crate) async fn execution_events(
         results.into_iter().map(ExecutionResultDto::from).collect();
     with_waiting_reasons(&state, &ctx.scope, job.id, &mut results).await?;
     let snapshot = ExecutionEventDto::Snapshot { results };
-    let (tx, rx) = mpsc::channel(64);
-    tokio::spawn(relay(events, filter, snapshot, tx));
+    let (tx, rx) = mpsc::channel(SSE_QUEUE);
+    tokio::spawn(relay(events, filter, snapshot, tx, SSE_SEND_TIMEOUT));
     let stream = ReceiverStream::new(rx);
     Ok(Sse::new(stream)
         .keep_alive(KeepAlive::default())
@@ -467,7 +480,8 @@ impl StreamFilter {
             return None;
         }
         match event.message {
-            AgentMessage::CommandOutput(output) if output.job_id == self.job => {
+            AgentMessage::CommandOutput(mut output) if output.job_id == self.job => {
+                truncate_live_output(&mut output.data);
                 Some(ExecutionEventDto::Output {
                     machine_id: event.machine.0,
                     seq: output.seq,
@@ -505,6 +519,19 @@ impl StreamFilter {
     }
 }
 
+/// Ramène un morceau de sortie relayé en direct à [`MAX_LIVE_OUTPUT_BYTES`], sur une frontière de
+/// caractère.
+fn truncate_live_output(data: &mut String) {
+    if data.len() <= MAX_LIVE_OUTPUT_BYTES {
+        return;
+    }
+    let mut end = MAX_LIVE_OUTPUT_BYTES;
+    while !data.is_char_boundary(end) {
+        end -= 1;
+    }
+    data.truncate(end);
+}
+
 fn sse_event(event: &ExecutionEventDto) -> Event {
     match Event::default().event(event.name()).json_data(event) {
         Ok(sse) => sse,
@@ -517,13 +544,22 @@ fn sse_event(event: &ExecutionEventDto) -> Event {
 
 /// Relaie les messages des agents vers le flux SSE jusqu'à la fin de l'exécution, la fermeture de
 /// la passerelle ou le départ du client.
+///
+/// Chaque événement est remis sous `send_timeout` (#112) : un client qui ne lit plus ferme le flux
+/// au lieu de bloquer cette tâche, dont l'abonnement retiendrait sinon tout ce que les agents
+/// diffusent.
 async fn relay(
     mut events: broadcast::Receiver<AgentEvent>,
     mut filter: StreamFilter,
     snapshot: ExecutionEventDto,
     tx: mpsc::Sender<Result<Event, Infallible>>,
+    send_timeout: Duration,
 ) {
-    if tx.send(Ok(sse_event(&snapshot))).await.is_err() {
+    if tx
+        .send_timeout(Ok(sse_event(&snapshot)), send_timeout)
+        .await
+        .is_err()
+    {
         return;
     }
     while !filter.done() {
@@ -537,12 +573,15 @@ async fn relay(
             }
             Err(broadcast::error::RecvError::Closed) => return,
         };
-        if tx.send(Ok(sse_event(&event))).await.is_err() {
+        if let Err(error) = tx.send_timeout(Ok(sse_event(&event)), send_timeout).await {
+            if matches!(error, mpsc::error::SendTimeoutError::Timeout(_)) {
+                tracing::debug!("client du suivi en direct qui ne lit plus : flux fermé");
+            }
             return;
         }
     }
     if tx
-        .send(Ok(sse_event(&ExecutionEventDto::End)))
+        .send_timeout(Ok(sse_event(&ExecutionEventDto::End)), send_timeout)
         .await
         .is_err()
     {
@@ -609,4 +648,92 @@ pub(crate) async fn cancel_execution(
         notified: notified.into_iter().map(|m| m.0).collect(),
     };
     Ok((StatusCode::ACCEPTED, Json(body)))
+}
+
+#[cfg(test)]
+mod tests {
+    use rmm_protocol::command::{CommandOutput, OutputStream};
+    use rmm_protocol::ids::AgentId;
+
+    use super::*;
+
+    fn machine() -> MachineId {
+        MachineId(
+            "6f0e2c4a-0d8b-4a63-9c2e-1d3f5b7a9c11"
+                .parse()
+                .expect("uuid"),
+        )
+    }
+
+    fn output(job: JobId, seq: u64, data: String) -> AgentEvent {
+        AgentEvent {
+            org: OrgId::new("org_a").expect("org"),
+            machine: machine(),
+            agent: AgentId::from_public_key(&[3; 32]),
+            message: AgentMessage::CommandOutput(CommandOutput {
+                job_id: job,
+                seq,
+                stream: OutputStream::Stdout,
+                data,
+            }),
+        }
+    }
+
+    fn filter(job: JobId) -> StreamFilter {
+        StreamFilter {
+            org: OrgId::new("org_a").expect("org"),
+            job,
+            targets: [machine()].into_iter().collect(),
+            remaining: [machine()].into_iter().collect(),
+        }
+    }
+
+    /// #112 : un client qui ne lit plus ferme son flux dans le délai ; son abonnement aux messages
+    /// des agents est rendu, il ne retient plus ce qu'ils diffusent.
+    #[tokio::test]
+    async fn un_client_qui_ne_lit_plus_ferme_son_flux_et_rend_son_abonnement() {
+        let job = JobId::new_random();
+        let (events, receiver) = broadcast::channel(16);
+        // File d'une place, jamais lue : le client ne lit plus.
+        let (tx, rx) = mpsc::channel(1);
+        let task = tokio::spawn(relay(
+            receiver,
+            filter(job),
+            ExecutionEventDto::Snapshot { results: vec![] },
+            tx,
+            Duration::from_millis(100),
+        ));
+        for seq in 0..3 {
+            events
+                .send(output(job, seq, "sortie".into()))
+                .expect("abonné");
+        }
+        tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .expect("flux fermé dans le délai")
+            .expect("tâche");
+        assert_eq!(events.receiver_count(), 0, "abonnement rendu");
+        drop(rx);
+    }
+
+    /// #112 : un morceau de sortie démesuré (agent modifié) est ramené à la borne du direct, sur une
+    /// frontière de caractère.
+    #[test]
+    fn un_morceau_de_sortie_demesure_est_borne_dans_le_direct() {
+        let job = JobId::new_random();
+        let huge = "é".repeat(MAX_LIVE_OUTPUT_BYTES);
+        let Some(ExecutionEventDto::Output { data, .. }) = filter(job).accept(output(job, 0, huge))
+        else {
+            panic!("sortie attendue");
+        };
+        assert!(data.len() <= MAX_LIVE_OUTPUT_BYTES);
+        assert!(data.len() > MAX_LIVE_OUTPUT_BYTES - 4);
+        assert!(data.chars().all(|c| c == 'é'));
+        let Some(ExecutionEventDto::Output { data, .. }) =
+            filter(job).accept(output(job, 1, "court".into()))
+        else {
+            panic!("sortie attendue");
+        };
+        assert_eq!(data, "court");
+    }
 }
