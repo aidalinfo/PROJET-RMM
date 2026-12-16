@@ -128,9 +128,14 @@ l'isolement de `auth`, et superutilisateur de l'instance).
   (`docs/exploitation/installation.md` § 5). Retirer la propriété de la base à `rmm` reste à décider.
 - Une console compromise garde l'accès complet au schéma `rmm` (rôle `rmm_console_data`), et `rmm_data`,
   propriétaire des tables, peut toujours retirer le déclencheur d'ajout seul du journal d'audit.
-- Cluster Kubernetes (PostgreSQL managé) : rôles hors de ce dépôt ; appliquer `roles.sql` avec un
+- ~~Cluster Kubernetes (PostgreSQL managé) : rôles hors de ce dépôt ; appliquer `roles.sql` avec un
   compte d'administration de la base, puis donner à rmm-server l'URL du rôle `rmm_server` et à la console
-  celle de `rmm_console_data` (`RMM_DATA_DATABASE_URL`).
+  celle de `rmm_console_data` (`RMM_DATA_DATABASE_URL`).~~ Corrigé le 16 décembre 2026 : `roles.sql` ne
+  s'applique pas à une base managée (pas de superutilisateur ; la production a un seul rôle pour
+  rmm-server et la console, que `roles.sql` priverait de ses droits). Cette décision n'y est donc **pas
+  appliquée** : rmm-server garde l'accès à `auth`. État, vérification en lecture seule et migration
+  proposée vers les rôles de cet ADR, à décider par le commanditaire :
+  `docs/exploitation/kubernetes-postgresql.md`.
 - Les données du schéma `rmm` que la console lit restent écrites par rmm-server : un rmm-server
   compromis peut toujours y mentir (accès des agents IA, sessions IA, liste d'IP). Hors du périmètre des
   droits PostgreSQL.
