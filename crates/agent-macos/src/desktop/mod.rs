@@ -30,6 +30,7 @@ pub mod helper;
 pub mod inject;
 pub mod input;
 pub mod keymap;
+pub mod peer;
 pub mod tcc;
 
 /// Sous-commande du binaire qui lance l'assistant de bureau.

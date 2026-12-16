@@ -15,8 +15,12 @@
 #
 # rcodesign (apple-codesign, épinglé par le Dockerfile) signe les deux tranches du binaire universel :
 # identifiant fixe fr.aidalinfo.rmm-agent, sans horodatage (inutile sans notarisation ; le serveur
-# d'Apple est en HTTP, fermé sur les runners), sans « hardened runtime » (exigé seulement pour la
-# notarisation). L'exigence désignée implicite est alors
+# d'Apple est en HTTP, fermé sur les runners), AVEC le « hardened runtime » (drapeau `runtime`,
+# issue #52, ADR 0033) : le binaire porte les autorisations TCC, le système doit donc refuser d'y
+# charger du code étranger (variables DYLD_*, bibliothèques non signées par Apple ou par nous). Il
+# ne charge que des frameworks de /System/Library/Frameworks, admis par la validation des
+# bibliothèques. verify.sh refuse un binaire dont une tranche n'a pas ce drapeau. Le drapeau
+# n'entre pas dans l'exigence désignée implicite, qui reste
 #   identifier "fr.aidalinfo.rmm-agent" and certificate leaf = H"<SHA-1 du certificat>"
 # stable d'une version à l'autre : TCC garde les autorisations après une mise à jour.
 #
@@ -57,6 +61,7 @@ rcodesign sign \
   --p12-file "$work/signing.p12" \
   --p12-password-file "$work/password" \
   --binary-identifier "$identifier" \
+  --code-signature-flags runtime \
   --timestamp-url none \
   "$binary"
 echo "signé par le certificat interne $actual"

@@ -6,6 +6,9 @@
 - **Lot** : 10, phase 2 (« bureau distant sur l'agent macOS ») ; reprend les exigences du lot 4
   (CDC §6.2 critères 2, 4, 5, 6, 7, 8 ; §4.3 mécanisme 5 ; §7.1 S8, S9) ; Windows : ADR 0006 ;
   X11 : ADR 0010 ; signature de l'agent macOS : ADR 0017.
+- **Révisé par** : ADR 0033 (issue #52, 16/12/2026) : l'assistant est relié au démon par une paire
+  de sockets Unix (plus par des tubes) et vérifie que le pair est root avant tout appel TCC ; le
+  binaire est signé avec le *hardened runtime*.
 
 ## Question
 
