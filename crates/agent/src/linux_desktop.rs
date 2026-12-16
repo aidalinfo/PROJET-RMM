@@ -170,7 +170,7 @@ pub async fn open_desktop(
     identity
         .apply(&mut command)
         .map_err(|error| failed("assistant de bureau", error))?;
-    let mut launched = desktop_helper::spawn(command)?;
+    let mut launched = desktop_helper::spawn(command, desktop_helper::Transport::Pipes)?;
     let images = match desktop_helper::await_startup(
         launched.images,
         &mut launched.child,

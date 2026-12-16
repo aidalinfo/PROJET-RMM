@@ -9,9 +9,11 @@
 //!    répertoire fermé au-dessus de lui donne `helper_launch_failed`
 //!    ([`rmm_agent_macos::session::launch_blocker`]), pas un assistant qui s'arrête sans rien dire.
 //!    Assistant `rmm-agent desktop-helper` lancé dans cette session et sous ce compte (`launchctl
-//!    asuser <uid> sudo -n -H -u <nom>`, comme les commandes `LoggedOnUser`), relié par ses tubes
-//!    standard ([`crate::desktop_helper`], commun avec Linux). Son compte rendu de démarrage dit si
-//!    une autorisation TCC manque (`screen_recording_denied`, `accessibility_denied`).
+//!    asuser <uid> sudo -n -H -u <nom>`, comme les commandes `LoggedOnUser`), relié par une paire
+//!    de sockets Unix en entrée et sortie standard ([`crate::desktop_helper`], commun avec Linux) :
+//!    l'assistant vérifie que le pair est root avant tout appel TCC (#52, ADR 0033). Son compte
+//!    rendu de démarrage dit si une autorisation TCC manque (`screen_recording_denied`,
+//!    `accessibility_denied`).
 //! 4. Tant que la session dure, la console est observée : si l'utilisateur de la console change
 //!    (déconnexion, changement rapide d'utilisateur), le bureau se ferme.
 //!
@@ -117,7 +119,7 @@ pub async fn open_desktop(
     apply_consent(&params, &user).await?;
 
     let command = user_command(&user, &program, &[std::ffi::OsString::from(HELPER_COMMAND)]);
-    let mut launched = desktop_helper::spawn(command)?;
+    let mut launched = desktop_helper::spawn(command, desktop_helper::Transport::SocketPair)?;
     let images =
         match desktop_helper::await_startup(launched.images, &mut launched.child, HELPER_STARTUP)
             .await

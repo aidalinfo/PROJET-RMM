@@ -5,7 +5,10 @@
 #   1. `rcodesign verify` : signature de chaque tranche cohérente avec son contenu (code directory,
 #      empreintes des pages, signature CMS) ;
 #   2. l'exigence désignée de CHAQUE tranche (au moins deux) nomme l'identifiant attendu et le
-#      certificat interne attendu par son empreinte SHA-1 (SIGNING_CERT_SHA1).
+#      certificat interne attendu par son empreinte SHA-1 (SIGNING_CERT_SHA1) ;
+#   3. CHAQUE répertoire de code (principal et alternatifs, de chaque tranche) porte le drapeau
+#      `runtime` (hardened runtime, issue #52, ADR 0033) : sans lui, une bibliothèque injectée
+#      par DYLD_INSERT_LIBRARIES emprunterait les autorisations TCC de l'agent.
 # Ne vérifie PAS la confiance de Gatekeeper (certificat interne, sans Developer ID : ADR 0017).
 #
 # Usage : SIGNING_CERT_SHA1=<empreinte> verify.sh <binaire>
@@ -32,4 +35,12 @@ if [ "$matching" -ne "$slices" ]; then
   echo "verify.sh : signataire ou identifiant différent du certificat interne $expected ($matching/$slices tranches)" >&2
   exit 1
 fi
-echo "signature vérifiée : certificat interne $expected, identifiant $identifier"
+# Drapeaux de chaque répertoire de code : `flags: CodeSignatureFlags(RUNTIME)` (rcodesign 0.29,
+# bitflags 2). `executable_segment_flags:` n'est pas un drapeau de signature : écarté par le motif.
+directories=$(printf '%s\n' "$info" | grep -Ec '^[[:space:]-]*flags:' || true)
+hardened=$(printf '%s\n' "$info" | grep -E '^[[:space:]-]*flags:' | grep -c 'RUNTIME' || true)
+if [ "$directories" -lt "$slices" ] || [ "$hardened" -ne "$directories" ]; then
+  echo "verify.sh : hardened runtime absent ($hardened/$directories répertoires de code avec le drapeau runtime)" >&2
+  exit 1
+fi
+echo "signature vérifiée : certificat interne $expected, identifiant $identifier, hardened runtime"

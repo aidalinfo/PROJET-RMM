@@ -1,7 +1,8 @@
 //! Côté service, l'assistant de bureau d'un poste Unix (Linux X11 : ADR 0010 ; macOS : ADR 0019) :
-//! processus lancé **sous le compte de l'utilisateur de la session**, relié au service par ses
-//! tubes standard (tubes anonymes créés ici, que personne d'autre ne tient), trames préfixées par
-//! leur longueur ([`rmm_desktop::framing`]).
+//! processus lancé **sous le compte de l'utilisateur de la session**, relié au service par son
+//! entrée et sa sortie standard (tubes anonymes sous Linux ; sous macOS, paire de sockets Unix dont
+//! l'assistant vérifie que le pair est root, #52 : [`Transport`]), créées ici et que personne
+//! d'autre ne tient, trames préfixées par leur longueur ([`rmm_desktop::framing`]).
 //!
 //! 1. [`spawn`] lance la commande préparée par la plateforme (`RunAs` sous Linux, `launchctl
 //!    asuser … sudo -u …` sous macOS) et récupère ses tubes ;
@@ -21,6 +22,7 @@
 
 use std::fs::File;
 use std::os::fd::{AsRawFd, OwnedFd};
+use std::os::unix::net::UnixStream;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -93,12 +95,39 @@ pub fn display_unavailable(cause: DisplayFailure, detail: impl Into<String>) -> 
     }
 }
 
+/// Liaison entre le service et l'entrée et la sortie standard de l'assistant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Transport {
+    /// Deux tubes anonymes (Linux X11 ; durcissement suivi par #60).
+    Pipes,
+    /// Une paire de sockets Unix : une extrémité devient l'entrée **et** la sortie standard de
+    /// l'assistant, qui lit les identifiants de son pair et refuse de démarrer si ce n'est pas
+    /// le service root (macOS, #52 : `rmm_agent_macos::desktop::peer`).
+    SocketPair,
+}
+
 /// Lance l'assistant : `command` est déjà préparé (programme, arguments, identité) ; ses tubes
-/// standard sont créés ici, il a son propre groupe de processus et meurt avec la session.
-pub fn spawn(mut command: Command) -> Result<Helper, ChannelRefusal> {
+/// standard (ou sa paire de sockets, selon `transport`) sont créés ici, il a son propre groupe de
+/// processus et meurt avec la session.
+pub fn spawn(mut command: Command, transport: Transport) -> Result<Helper, ChannelRefusal> {
+    let ours = match transport {
+        Transport::Pipes => {
+            command.stdin(Stdio::piped()).stdout(Stdio::piped());
+            None
+        }
+        Transport::SocketPair => {
+            let (ours, theirs) = UnixStream::pair()
+                .map_err(|error| failed("paire de sockets de l'assistant de bureau", error))?;
+            let theirs_in = theirs
+                .try_clone()
+                .map_err(|error| failed("paire de sockets de l'assistant de bureau", error))?;
+            command
+                .stdin(Stdio::from(OwnedFd::from(theirs_in)))
+                .stdout(Stdio::from(OwnedFd::from(theirs)));
+            Some(ours)
+        }
+    };
     command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true)
         .process_group(0);
@@ -113,10 +142,22 @@ pub fn spawn(mut command: Command) -> Result<Helper, ChannelRefusal> {
             tracing::info!(target: "desktop_helper", "assistant de bureau : {line}");
         }));
     }
+    // L'extrémité de l'assistant n'est plus tenue ici (la commande, qui la portait, est rendue
+    // avec la fin de cette fonction) : sa fermeture par l'assistant se voit comme une fin de flux.
+    drop(command);
     let to_file = |fd: std::io::Result<OwnedFd>| {
         fd.and_then(blocking_file)
             .map_err(|error| failed("tubes de l'assistant de bureau", error))
     };
+    if let Some(ours) = ours {
+        let images = to_file(ours.try_clone().map(OwnedFd::from))?;
+        let controls = to_file(Ok(OwnedFd::from(ours)))?;
+        return Ok(Helper {
+            child,
+            images,
+            controls,
+        });
+    }
     let images = match child.stdout.take() {
         Some(stdout) => to_file(stdout.into_owned_fd())?,
         None => return Err(failed("assistant de bureau", "sortie absente")),
@@ -233,6 +274,7 @@ pub async fn relay(
                     break;
                 }
             }
+            close_controls(&controls_pipe);
         })
         .map_err(|error| failed("fil des contrôles", error))?;
 
@@ -301,6 +343,20 @@ pub async fn relay(
     match refused {
         Some(reason) => Err(reason),
         None => result,
+    }
+}
+
+/// Signale la fin des contrôles à l'assistant. Avec une paire de sockets, la sortie (lue par un
+/// autre fil) tient la même socket ouverte : fermer ce descripteur ne suffit pas, il faut fermer
+/// le sens service → assistant (`shutdown`) pour qu'il lise une fin de flux, relâche les entrées et
+/// sorte. Sur un tube, `shutdown` échoue (`ENOTSOCK`) et la fermeture du descripteur suffit.
+pub fn close_controls(controls: &File) {
+    // SAFETY: `controls` est ouvert pendant l'appel.
+    if unsafe { libc::shutdown(controls.as_raw_fd(), libc::SHUT_WR) } == -1 {
+        let error = std::io::Error::last_os_error();
+        if error.raw_os_error() != Some(libc::ENOTSOCK) {
+            tracing::debug!(%error, "fin des contrôles de l'assistant");
+        }
     }
 }
 
@@ -562,9 +618,43 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn l_assistant_relie_par_une_paire_de_sockets_rend_compte_puis_sort_a_la_fin_des_controles()
+     {
+        // `cat` renvoie sur sa sortie (la même socket) ce qu'il lit sur son entrée.
+        let mut helper = spawn(Command::new("/bin/cat"), Transport::SocketPair).expect("lancement");
+        write_frame(
+            &mut helper.controls,
+            &HelperStartup::Ready.to_json().expect("encodage"),
+        )
+        .expect("écriture");
+        let mut images = await_startup(helper.images, &mut helper.child, Duration::from_secs(10))
+            .await
+            .expect("assistant prêt");
+        // L'entrée et la sortie de l'assistant sont des sockets, pas des tubes.
+        #[cfg(target_os = "linux")]
+        for fd in [0, 1] {
+            let pid = helper.child.id().expect("pid");
+            let link = std::fs::read_link(format!("/proc/{pid}/fd/{fd}")).expect("descripteur");
+            assert!(
+                link.to_string_lossy().starts_with("socket:"),
+                "{fd} : {link:?}"
+            );
+        }
+        // Fin des contrôles : l'assistant lit une fin de flux et sort, alors que la sortie est
+        // toujours ouverte de ce côté.
+        close_controls(&helper.controls);
+        let status = tokio::time::timeout(Duration::from_secs(10), helper.child.wait())
+            .await
+            .expect("assistant sorti à la fin des contrôles")
+            .expect("statut");
+        assert!(status.success(), "{status}");
+        assert_eq!(read_frame(&mut images).expect("lecture"), None);
+    }
+
+    #[tokio::test]
     async fn l_assistant_lance_a_ses_tubes_et_rend_compte() {
         // `cat` renvoie sur sa sortie ce qu'il lit : le compte rendu écrit sur son entrée revient.
-        let mut helper = spawn(Command::new("/bin/cat")).expect("lancement");
+        let mut helper = spawn(Command::new("/bin/cat"), Transport::Pipes).expect("lancement");
         write_frame(
             &mut helper.controls,
             &HelperStartup::Ready.to_json().expect("encodage"),

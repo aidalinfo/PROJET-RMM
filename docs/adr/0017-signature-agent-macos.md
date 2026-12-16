@@ -54,7 +54,9 @@ publié), comme zig.
    dossier 0700 effacé en sortie et appelle `rcodesign sign --binary-identifier
    fr.aidalinfo.rmm-agent --timestamp-url none` (pas d'horodatage : inutile sans notarisation, et le
    serveur d'Apple est en HTTP, fermé sur les runners ; pas de *hardened runtime*, exigé seulement
-   pour la notarisation).
+   pour la notarisation). **Révisé par l'ADR 0033 (issue #52, 16/12/2026)** : `sign.sh` pose
+   désormais le drapeau `runtime` (`--code-signature-flags runtime`) et `verify.sh` l'exige ; le
+   binaire porte les autorisations TCC, il ne doit pas charger de code étranger.
 4. **Le manifeste** garde `signed` (signature posée ou non) et `notarized` (toujours `false`), et
    gagne `signing` (`"internal"`, `"custom"` pour une `SIGN_COMMAND` explicite, `"none"`) et
    `signing_certificate_sha1`. Pour publier un agent macOS signé, prendre l'artefact d'un dispatch
