@@ -14,8 +14,8 @@
 //! - [`scheduled`] : tâches planifiées (issue #98), scripts de la bibliothèque lancés à intervalle
 //!   régulier, rattrapage des machines hors ligne, dans le même passage.
 //! - [`download`] : `GET /packages/{déploiement}/{machine}/{jeton}`, routeur servi par l'écouteur
-//!   agents (plan agent) ; jeton à durée courte lié à la cible, reprise (`Range`), débit global
-//!   limité ([`throttle::Throttle`]).
+//!   agents (plan agent) ; jeton à durée courte lié à la cible, reprise (`Range`), débit et
+//!   simultanéité limités par organisation et par cible ([`throttle::Throttle`], #160).
 
 // Les tests peuvent `expect` (lint `expect_used` du workspace). Dispense portée par chaque crate
 // (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
@@ -35,7 +35,9 @@ pub use download::{ArtifactService, artifact_router};
 pub use scheduler::{
     RETENTION_PURGE_PERIOD, RetentionReport, Scheduler, SchedulerConfig, TickReport,
 };
-pub use throttle::Throttle;
+pub use throttle::{
+    DEFAULT_MAX_DOWNLOADS_PER_ORG, MAX_DOWNLOADS_PER_ORG_LIMIT, MAX_DOWNLOADS_PER_TARGET, Throttle,
+};
 
 /// Horloge du planificateur : injectable, pour que les tests fixent « 14 h » ou « 22 h 30 ».
 pub trait Clock: Send + Sync + 'static {

@@ -31,7 +31,8 @@
 //! | `RMM_PACKAGES_DIR` | `RMM_DATA_DIR/packages` | fichiers des paquets (hors base, adressés par SHA-256) |
 //! | `RMM_PACKAGES_MAX_BYTES` | `4294967296` | taille maximale d'un fichier de paquet |
 //! | `RMM_PACKAGES_QUOTA_BYTES` | `53687091200` | quota du dépôt par organisation |
-//! | `RMM_PACKAGES_DOWNLOAD_RATE` | `20971520` | débit global des téléchargements par les agents, en octets/s (`0` : sans limite) |
+//! | `RMM_PACKAGES_DOWNLOAD_RATE` | `20971520` | débit global des téléchargements par les agents, en octets/s (`0` : sans limite) ; chaque organisation active en a une part égale (#160) |
+//! | `RMM_PACKAGES_MAX_DOWNLOADS_PER_ORG` | `128` | téléchargements simultanés au plus par organisation (1 à 512, les places de l'écouteur) : au-delà, `503` ; une même cible en tient au plus 2 (#160) |
 //! | `RMM_SCHEDULER_TICK_SECS` | `10` | intervalle des passages du planificateur |
 //! | `RMM_DEPLOY_MAX_CONCURRENT` | `50` | installations en cours au plus, tous déploiements confondus |
 //! | `RMM_DEPLOY_RESULT_GRACE_SECS` | `3600` | marge au-delà du délai d'installation avant de tenir une installation muette pour échouée |
@@ -98,8 +99,11 @@ pub struct PackagesSettings {
     pub public_url: String,
     pub max_file_bytes: u64,
     pub quota_bytes: u64,
-    /// Octets par seconde, tous téléchargements confondus ; `0` : sans limite.
+    /// Octets par seconde, tous téléchargements confondus ; `0` : sans limite. Chaque
+    /// organisation active en a une part égale.
     pub download_rate: u64,
+    /// Téléchargements simultanés au plus par organisation (#160).
+    pub max_downloads_per_org: usize,
 }
 
 /// Réglages de l'API de la console (`rmm-server-api`).
@@ -462,6 +466,20 @@ fn packages_from_lookup(
             reason: "taille maximale et quota strictement positifs".into(),
         });
     }
+    let max_downloads_per_org = usize::try_from(number(
+        lookup,
+        "RMM_PACKAGES_MAX_DOWNLOADS_PER_ORG",
+        u64::try_from(rmm_server_tasks::DEFAULT_MAX_DOWNLOADS_PER_ORG).unwrap_or(u64::MAX),
+    )?)
+    .ok()
+    .filter(|n| (1..=rmm_server_tasks::MAX_DOWNLOADS_PER_ORG_LIMIT).contains(n))
+    .ok_or_else(|| AppConfigError::Invalid {
+        name: "RMM_PACKAGES_MAX_DOWNLOADS_PER_ORG",
+        reason: format!(
+            "de 1 à {} téléchargements",
+            rmm_server_tasks::MAX_DOWNLOADS_PER_ORG_LIMIT
+        ),
+    })?;
     Ok(PackagesSettings {
         dir: value(lookup, "RMM_PACKAGES_DIR")
             .map(PathBuf::from)
@@ -470,6 +488,7 @@ fn packages_from_lookup(
         max_file_bytes,
         quota_bytes,
         download_rate: number(lookup, "RMM_PACKAGES_DOWNLOAD_RATE", 20 << 20)?,
+        max_downloads_per_org,
     })
 }
 
@@ -628,6 +647,8 @@ mod tests {
         assert_eq!(cfg.packages.public_url, "", "URL relative /packages/…");
         assert_eq!(cfg.scheduler.max_running, 50);
         assert_eq!(cfg.scheduler.artifact_base_url.as_deref(), Some(""));
+        assert_eq!(cfg.packages.download_rate, 20 << 20);
+        assert_eq!(cfg.packages.max_downloads_per_org, 128);
     }
 
     #[test]
@@ -656,6 +677,7 @@ mod tests {
             ("RMM_PACKAGES_MAX_BYTES", "1048576"),
             ("RMM_PACKAGES_QUOTA_BYTES", "10485760"),
             ("RMM_PACKAGES_DOWNLOAD_RATE", "0"),
+            ("RMM_PACKAGES_MAX_DOWNLOADS_PER_ORG", "16"),
             ("RMM_SCHEDULER_TICK_SECS", "5"),
             ("RMM_DEPLOY_MAX_CONCURRENT", "20"),
             ("RMM_DEPLOY_RESULT_GRACE_SECS", "900"),
@@ -669,6 +691,7 @@ mod tests {
                 max_file_bytes: 1_048_576,
                 quota_bytes: 10_485_760,
                 download_rate: 0,
+                max_downloads_per_org: 16,
             }
         );
         assert_eq!(given.scheduler.tick, Duration::from_secs(5));
@@ -678,6 +701,8 @@ mod tests {
         for (name, value) in [
             ("RMM_PACKAGES_PUBLIC_URL", "http://depot.example"),
             ("RMM_PACKAGES_MAX_BYTES", "0"),
+            ("RMM_PACKAGES_MAX_DOWNLOADS_PER_ORG", "0"),
+            ("RMM_PACKAGES_MAX_DOWNLOADS_PER_ORG", "513"),
             ("RMM_SCHEDULER_TICK_SECS", "0"),
             ("RMM_DEPLOY_MAX_CONCURRENT", "0"),
         ] {

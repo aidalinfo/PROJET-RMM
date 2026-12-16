@@ -469,7 +469,7 @@ pub static SCHEDULER_TICKS: Counter = Counter::new(
 );
 pub static PACKAGE_DOWNLOADS: Counter = Counter::new(
     "rmm_package_downloads_total",
-    "Telechargements de paquets par les agents, par resultat (served, refused, error).",
+    "Telechargements de paquets par les agents, par resultat (served, refused, busy, error).",
     &["result"],
 );
 pub static PACKAGE_DOWNLOAD_BYTES: Counter = Counter::new(

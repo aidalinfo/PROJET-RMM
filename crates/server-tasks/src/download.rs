@@ -9,8 +9,11 @@
 //! au plus jusqu'à son échéance. Pas d'accès anonyme au dépôt : sans jeton valable, `403`, sans dire
 //! pourquoi (inconnu, expiré, autre machine, installation finie).
 //!
-//! Reprise : en-tête `Range` (un intervalle ; `206 Partial Content`). Débit : un limiteur global
-//! partagé par tous les téléchargements ([`Throttle`], P5).
+//! Reprise : en-tête `Range` (un intervalle ; `206 Partial Content`). Débit et simultanéité :
+//! [`Throttle`] (P5, #160) ; un permis est pris après la vérification du jeton, au plus quelques flux
+//! par cible et un plafond par organisation (au-delà, `503` et `Retry-After`), et chaque
+//! organisation active a sa part du débit global. Le permis est tenu par le flux du corps et rendu
+//! à sa fin ou quand le client s'en va.
 //!
 //! Le routeur ([`artifact_router`]) est servi par l'écouteur agents (même certificat TLS, épinglé
 //! par les agents) : il n'ouvre pas d'écouteur à lui.
@@ -35,7 +38,7 @@ use rmm_server_core::{Database, MachineId, UpdateCampaignId, metrics};
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
 use crate::Clock;
-use crate::throttle::Throttle;
+use crate::throttle::{Admission, Busy, Throttle};
 
 /// Préfixe du seul chemin servi.
 pub const ARTIFACT_PATH_PREFIX: &str = "/packages";
@@ -90,6 +93,44 @@ fn refused() -> Response {
     (StatusCode::FORBIDDEN, "téléchargement refusé").into_response()
 }
 
+/// Attente conseillée à un agent refusé faute de place, en secondes.
+const BUSY_RETRY_AFTER_SECS: u64 = 5;
+
+/// Permis du flux, ou `None` (répondre [`busy`]) quand la cible ou l'organisation a déjà assez
+/// de flux.
+fn admit(service: &ArtifactService, org: &str, target: &str) -> Option<Admission> {
+    match service.throttle.admit(org, target) {
+        Ok(admission) => Some(admission),
+        Err(refusal) => {
+            let reason = match refusal {
+                Busy::Target => "target",
+                Busy::Organization => "organization",
+            };
+            tracing::warn!(
+                org,
+                reason,
+                "téléchargements simultanés trop nombreux : refusé"
+            );
+            metrics::PACKAGE_DOWNLOADS.inc(&["busy"]);
+            None
+        }
+    }
+}
+
+/// `503` avec `Retry-After` : l'agent réessaiera.
+fn busy() -> Response {
+    let mut response = (
+        StatusCode::SERVICE_UNAVAILABLE,
+        "téléchargements simultanés trop nombreux",
+    )
+        .into_response();
+    response.headers_mut().insert(
+        axum::http::header::RETRY_AFTER,
+        HeaderValue::from(BUSY_RETRY_AFTER_SECS),
+    );
+    response
+}
+
 /// Un jeton présenté : base64url sans remplissage, longueur bornée.
 fn plausible_token(token: &str) -> bool {
     !token.is_empty()
@@ -138,7 +179,11 @@ async fn download(
         machine_id = %grant.machine_id,
         "téléchargement d'un paquet"
     );
-    serve(&service, &grant.sha256, grant.size, &headers).await
+    let target = format!("deployment:{}:{}", grant.deployment_id, grant.machine_id);
+    let Some(admission) = admit(&service, grant.org.as_str(), &target) else {
+        return busy();
+    };
+    serve(&service, &grant.sha256, grant.size, &headers, admission).await
 }
 
 /// Binaire d'une mise à jour d'agent (mécanisme 7) : même discipline de jeton que les paquets,
@@ -184,15 +229,21 @@ async fn download_release(
         file = %grant.file_name,
         "téléchargement d'un binaire d'agent"
     );
-    serve(&service, &grant.sha256, grant.size, &headers).await
+    let target = format!("campaign:{campaign}:{machine}");
+    let Some(admission) = admit(&service, grant.org.as_str(), &target) else {
+        return busy();
+    };
+    serve(&service, &grant.sha256, grant.size, &headers, admission).await
 }
 
 /// Sert le fichier `sha256` (taille `size`) du dépôt, avec reprise (`Range`) et débit limité.
+/// `admission` est tenu par le flux du corps jusqu'à sa fin.
 async fn serve(
     service: &ArtifactService,
     sha256: &[u8; 32],
     size: u64,
     headers: &HeaderMap,
+    admission: Admission,
 ) -> Response {
     let path = service.store.path_of(sha256);
     let mut file = match tokio::fs::File::open(&path).await {
@@ -231,7 +282,7 @@ async fn serve(
     let length = end - start + 1;
     tracing::info!(start, length, "téléchargement servi");
     metrics::PACKAGE_DOWNLOADS.inc(&["served"]);
-    let body = Body::from_stream(file_stream(file, length, Arc::clone(&service.throttle)));
+    let body = Body::from_stream(file_stream(file, length, admission));
     let mut response = Response::new(body);
     *response.status_mut() = if range.is_some() {
         StatusCode::PARTIAL_CONTENT
@@ -314,11 +365,12 @@ pub fn parse_range(
     Ok(Some((start, end)))
 }
 
-/// Flux de `remaining` octets du fichier, morceau par morceau, au débit permis.
+/// Flux de `remaining` octets du fichier, morceau par morceau, au débit permis. Le permis vit
+/// autant que le flux : rendu à la fin, ou quand le client part et que le corps est abandonné.
 fn file_stream(
     file: tokio::fs::File,
     remaining: u64,
-    throttle: Arc<Throttle>,
+    throttle: Admission,
 ) -> impl futures_util::Stream<Item = Result<Bytes, io::Error>> + Send + 'static {
     futures_util::stream::unfold(
         (file, remaining, throttle),
