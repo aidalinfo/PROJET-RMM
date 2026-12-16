@@ -105,8 +105,27 @@ console, `rmm-schema.spec.ts` vérifie que chaque lecteur interroge le schéma `
 du parc et `auth` par l'autre. Le PostgreSQL des
 jobs `seve test` ne permet pas de créer des rôles : ce test ne peut pas y tourner.
 
-## Limites
+## Révision du 16 décembre 2026 (issue #149)
 
+`roles.sql` tournait en superutilisateur avec le `search_path` par défaut (`"$user", public`), et
+`rmm_data` avait le droit `CREATE` sur la base : rmm-server pouvait créer un schéma `postgres` et y poser
+une fonction `lower(name)`, appelée en superutilisateur par le bloc des tables Better Auth (contournement de
+l'isolement de `auth`, et superutilisateur de l'instance).
+
+- `roles.sql` fige `search_path = pg_catalog, pg_temp` en tête (fonctions, opérateurs et types), qualifie
+  ses appels `pg_catalog.` ; `apply-roles.sh` passe le même réglage en `PGOPTIONS`, comme `restaurer.sh`
+  pour ses `psql` et `pg_restore` superutilisateur.
+- `roles.sql` crée le schéma `rmm` au nom de `rmm_data` et retire à `rmm_data` le droit `CREATE` sur la
+  base. PostgreSQL vérifie ce droit avant `IF NOT EXISTS` : rmm-server (`db.rs`) ne lance donc
+  `CREATE SCHEMA` que si le schéma manque (base de développement, tests).
+- Test réel : `test-roles.sh`, étape 7 (fonctions piégées dans `postgres`, `public` et par
+  `ALTER DATABASE … SET search_path` ; aucune n'est appelée, `rmm_server` reste sans privilège et ne crée
+  aucun schéma). Sans le `search_path` figé, l'étape échoue : « postgres.lower par postgres ».
+
+- `rmm` (la console) reste propriétaire de la base : il peut créer un schéma, écrire dans `public` et poser
+  un `search_path` sur la base. Le `search_path` figé neutralise ces pièges pour `roles.sql` et la
+  restauration, et chaque `psql` manuel en superutilisateur doit le figer aussi
+  (`docs/exploitation/installation.md` § 5). Retirer la propriété de la base à `rmm` reste à décider.
 - Une console compromise garde l'accès complet au schéma `rmm` (rôle `rmm_console_data`), et `rmm_data`,
   propriétaire des tables, peut toujours retirer le déclencheur d'ajout seul du journal d'audit.
 - Cluster Kubernetes (PostgreSQL managé) : rôles hors de ce dépôt ; appliquer `roles.sql` avec un
