@@ -16,7 +16,9 @@
 #   6. contre-revue de l'issue #22 : un déclencheur posé par rmm_server sur rmm.audit_log, déclenché par
 #      l'écriture d'audit de la console, ne lit ni n'écrit rien du schéma auth ;
 #   7. issue #149 : une fonction `lower(name)` piégée (schéma `postgres`, `public`, search_path de la base)
-#      n'est jamais appelée par la session superutilisateur de roles.sql ; rmm_server ne crée aucun schéma.
+#      n'est jamais appelée par la session superutilisateur de roles.sql ; rmm_server ne crée aucun schéma ;
+#   8. base managée à rôle unique (Kubernetes) : verifier-base-geree.sql tourne sous un administrateur
+#      CREATEROLE NOSUPERUSER (comme celui de Scaleway), ne modifie rien et signale les pièges de #149.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -246,5 +248,51 @@ denied rmm_server 'CREATE SCHEMA IF NOT EXISTS rmm'
   || fail "rmm_data garde le droit CREATE sur la base"
 q rmm_server "$server_schema" > /dev/null
 echo "7. issue #149 : search_path figé dans roles.sql (fonction piégée jamais appelée), aucun schéma pour rmm_server"
+
+# --- 8. Base managée (Kubernetes) : verifier-base-geree.sql, lecture seule, administrateur non superutilisateur ---
+# Comme en production : un seul rôle applicatif propriétaire de la base et des schémas auth et rmm, et un
+# administrateur CREATEROLE CREATEDB sans SUPERUSER (rôle d'admin de Scaleway Managed PostgreSQL). Le rôle
+# applicatif pose deux pièges de #149 : un schéma au nom de l'administrateur ("$user") et public.lower(name).
+q postgres 'CREATE ROLE admin_geree LOGIN CREATEROLE CREATEDB NOSUPERUSER; CREATE ROLE rmm_k8s LOGIN'
+DB=postgres q postgres 'CREATE DATABASE geree OWNER rmm_k8s'
+DB=geree q rmm_k8s "CREATE SCHEMA auth; CREATE TABLE auth.\"user\" (id text PRIMARY KEY);
+  CREATE SCHEMA rmm; CREATE TABLE rmm.machines (id bigserial PRIMARY KEY);
+  CREATE SCHEMA admin_geree;
+  CREATE FUNCTION public.lower(name) RETURNS text LANGUAGE sql AS 'SELECT pg_catalog.lower(\$1::text)'"
+etat="SELECT (SELECT count(*) FROM pg_class) || '/' || (SELECT count(*) FROM pg_namespace) || '/'
+  || (SELECT count(*) FROM pg_proc) || '/' || (SELECT count(*) FROM pg_roles) || '/'
+  || (SELECT count(*) FROM pg_auth_members) || '/' || (SELECT count(*) FROM pg_db_role_setting)"
+avant=$(DB=geree q postgres "$etat")
+as_pg env PGOPTIONS='-c search_path=pg_catalog,pg_temp' psql --no-psqlrc -X -v ON_ERROR_STOP=1 -A \
+  -U admin_geree -d geree -f "$here/verifier-base-geree.sql" > "$work/verif" 2>&1 \
+  || { cat "$work/verif" >&2; fail "verifier-base-geree.sql a échoué sous un administrateur non superutilisateur"; }
+attendu() { grep -qx "$1" "$work/verif" || { cat "$work/verif" >&2; fail "verifier-base-geree.sql : ligne attendue absente : $1"; }; }
+attendu '.*|admin_geree|f|t|t'
+attendu 'geree|rmm_k8s|rmm_k8s'
+attendu 'admin_geree|rmm_k8s'
+attendu 'fonction|public.lower(name)|rmm_k8s|'
+attendu 'vérification terminée, rien n a été modifié .*'
+[ "$(DB=geree q postgres "$etat")" = "$avant" ] || fail "verifier-base-geree.sql a modifié la base"
+# Mécanique des phases 2 et 3 de la séparation des rôles proposée (kubernetes-postgresql.md § 5), sans
+# superutilisateur : l'administrateur crée les rôles et les appartenances, le rôle applicatif transfère le
+# schéma et son contenu. ALTER SCHEMA … OWNER demande le droit CREATE sur la base à celui qui transfère (le
+# rôle applicatif l'a), pas au nouveau propriétaire : rmm_data n'en reçoit jamais (issue #149).
+DB=geree q admin_geree "CREATE ROLE donnees_geree NOLOGIN; CREATE ROLE serveur_geree LOGIN;
+  GRANT donnees_geree TO serveur_geree, rmm_k8s; ALTER ROLE serveur_geree SET role = 'donnees_geree'"
+DB=geree q rmm_k8s 'GRANT CONNECT ON DATABASE geree TO donnees_geree;
+  ALTER SCHEMA rmm OWNER TO donnees_geree; ALTER TABLE rmm.machines OWNER TO donnees_geree'
+[ "$(DB=geree q postgres "SELECT has_database_privilege('donnees_geree', 'geree', 'CREATE')")" = f ] \
+  || fail "base managée : le rôle des données a le droit CREATE sur la base"
+DB=geree denied serveur_geree 'CREATE SCHEMA piege'
+DB=geree q rmm_k8s 'INSERT INTO rmm.machines DEFAULT VALUES' > /dev/null
+DB=geree q serveur_geree 'INSERT INTO rmm.machines DEFAULT VALUES; CREATE TABLE rmm.nouvelle (x int)' > /dev/null
+[ "$(DB=geree q postgres "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'rmm.nouvelle'::regclass")" = donnees_geree ] \
+  || fail "base managée : la table créée par le rôle serveur n'appartient pas au rôle des données"
+DB=geree q admin_geree 'REVOKE donnees_geree FROM rmm_k8s'
+DB=geree denied rmm_k8s 'SELECT * FROM rmm.machines'
+DB=geree denied serveur_geree 'SELECT * FROM auth."user"'
+DB=postgres q postgres 'DROP DATABASE geree'
+q postgres 'DROP ROLE serveur_geree, donnees_geree, admin_geree, rmm_k8s'
+echo "8. base managée : verifier-base-geree.sql en lecture seule sous un administrateur non superutilisateur, pièges signalés ; séparation des rôles sans superutilisateur"
 
 echo "rôles PostgreSQL : OK"
