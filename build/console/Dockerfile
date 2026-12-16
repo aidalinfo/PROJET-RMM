@@ -27,14 +27,15 @@ WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN corepack enable && pnpm --version
 # Dépendances téléchargées d'après le seul fichier de verrouillage (couche réutilisée tant qu'il ne change pas).
-RUN --mount=type=cache,id=rmm-pnpm-store,target=/pnpm/store \
-    pnpm fetch --frozen-lockfile --store-dir /pnpm/store
+# Le magasin pnpm vit dans les couches de l'étape `builder` (jamais livrée), PAS dans un montage de cache
+# BuildKit : un tel cache est un état mutable partagé entre constructions, qu'un autre run pourrait
+# réécrire et qui entrerait dans l'image livrée (issue #10, tools/entrees-figees.test.mjs le refuse).
+RUN pnpm fetch --frozen-lockfile --store-dir /pnpm/store
 
 COPY apps/console ./apps/console
 COPY packages ./packages
 COPY build/console ./build/console
-RUN --mount=type=cache,id=rmm-pnpm-store,target=/pnpm/store \
-    pnpm install --offline --frozen-lockfile --store-dir /pnpm/store
+RUN pnpm install --offline --frozen-lockfile --store-dir /pnpm/store
 
 # Construction SANS RÉSEAU (`--network=none`) : polices et icônes viennent du dépôt et des paquets
 # installés ; un module qui voudrait joindre un service tiers (Google Fonts, API Iconify…) fait échouer

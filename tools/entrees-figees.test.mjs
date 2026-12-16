@@ -1,7 +1,7 @@
 // Entrées de la chaîne de construction figées par version ET empreinte (issue #40, CDC S12) : job
 // `audit` de .seve/workflows/checks.yml. Contrôle statique du dépôt : un frontend Dockerfile sans
 // digest, un pnpm sans SHA-512, un outil téléchargé sans SHA-256, un SDK Windows flottant ou un retour à
-// `xcaddy build` font échouer.
+// `xcaddy build` font échouer, comme un montage de cache BuildKit dans un Dockerfile (issue #10).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
@@ -30,6 +30,24 @@ test('Dockerfile : frontend `# syntax=` épinglé par digest, images de base aus
       if (image === 'scratch' || !/[/:]/.test(image)) continue // étape locale (`FROM builder`)
       assert.match(image, /@sha256:[0-9a-f]{64}$/, `${file} : image de base sans digest (${image})`)
     }
+  }
+})
+
+// Issue #10 : une image livrée ne lit aucun état mutable partagé. Un montage BuildKit de type cache
+// (`RUN --mount=type=cache`) persiste hors du contenu de la construction et peut être réécrit par un autre
+// run du même constructeur (branche non relue, autre dépôt du pool) ; ce qu'il contient entrerait dans
+// l'image sans trace dans git ni dans le verrou. Le cache de couches de BuildKit, lui, est adressé par
+// contenu : c'est le seul cache admis.
+test('Dockerfile : aucun montage de cache BuildKit (état mutable partagé entre constructions)', () => {
+  const files = [...dockerfiles('build'), ...dockerfiles('deploy')]
+  for (const file of files) {
+    const lines = read(file).split('\n')
+    lines.forEach((line, i) => {
+      if (/^\s*#/.test(line)) return
+      for (const [, options] of line.matchAll(/--mount=(\S+)/g)) {
+        assert.doesNotMatch(options, /(^|,)type=cache(,|$)/, `${file}:${i + 1} : montage de cache BuildKit (${options})`)
+      }
+    })
   }
 })
 
