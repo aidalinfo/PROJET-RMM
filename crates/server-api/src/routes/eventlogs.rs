@@ -9,6 +9,10 @@
 //!   est soumis au même droit et au même audit.
 //! - L'export (CSV ou JSON) garde les champs d'origine (lot 3 critère 4).
 
+use std::collections::HashSet;
+use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
+
 use axum::Json;
 use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
 use axum::http::{HeaderValue, StatusCode};
@@ -24,6 +28,7 @@ use rmm_server_core::repo::machines::Machine;
 use rmm_server_core::{AuditEvent, Capability, DispatchError, MachineId, Outcome};
 use serde_json::json;
 use time::format_description::well_known::Rfc3339;
+use tokio::time::Instant;
 use uuid::Uuid;
 
 use crate::auth::{ApiPath, ApiQuery, Ctx, Need, audit_denial, need};
@@ -203,16 +208,22 @@ async fn authorize_log(
     Err(ApiError::forbidden())
 }
 
+/// Demande une page à l'agent et la vérifie avant de la rendre (#114) : une page plus longue que la
+/// taille demandée, ou dont le curseur suivant ne recule pas strictement, est refusée
+/// (`502 agent_unexpected_reply`). La passerelle tronque déjà toute page à [`MAX_PAGE_SIZE`] ; ce
+/// contrôle vaut aussi pour la taille demandée et garantit qu'un export avance.
 async fn fetch_page(
     state: &ApiState,
     agent: &AgentId,
     query: EventLogQuery,
+    timeout: Duration,
 ) -> Result<EventLogPage, ApiError> {
+    let requested = query.page_size;
+    let sent_cursor = query.cursor;
     let order = ServerMessage::EventLogQuery {
         request_id: RequestId::new_random(),
         query,
     };
-    let timeout = state.config().agent_request_timeout;
     let reply = state
         .hub()
         .request(agent, order, timeout)
@@ -220,13 +231,51 @@ async fn fetch_page(
         .and_then(into_reply)
         .map_err(log_error)?;
     match reply {
-        AgentMessage::EventLogPage { page, .. } => Ok(page),
-        _ => Err(ApiError::new(
-            StatusCode::BAD_GATEWAY,
-            "agent_unexpected_reply",
-            "réponse inattendue de l'agent",
-        )),
+        AgentMessage::EventLogPage { page, .. } => {
+            check_page(&page, requested, sent_cursor)?;
+            Ok(page)
+        }
+        _ => Err(unexpected_reply()),
     }
+}
+
+fn unexpected_reply() -> ApiError {
+    ApiError::new(
+        StatusCode::BAD_GATEWAY,
+        "agent_unexpected_reply",
+        "réponse inattendue de l'agent",
+    )
+}
+
+/// Une page de l'agent respecte-t-elle la requête ? Pas plus d'enregistrements que la taille
+/// demandée (ramenée à `1..=MAX_PAGE_SIZE`, comme le fait l'agent), et un curseur suivant
+/// strictement antérieur au curseur envoyé : l'agent lit `EventRecordID < curseur` et rend comme
+/// curseur l'identifiant du dernier enregistrement de la page.
+fn check_page(
+    page: &EventLogPage,
+    requested: u32,
+    sent_cursor: Option<EventCursor>,
+) -> Result<(), ApiError> {
+    let allowed = requested.clamp(1, MAX_PAGE_SIZE) as usize;
+    if page.records.len() > allowed {
+        tracing::warn!(
+            records = page.records.len(),
+            allowed,
+            "page de journal plus longue que demandé : refusée"
+        );
+        return Err(unexpected_reply());
+    }
+    if let (Some(next), Some(sent)) = (page.next_cursor, sent_cursor)
+        && next.before_record_id >= sent.before_record_id
+    {
+        tracing::warn!(
+            next = next.before_record_id,
+            sent = sent.before_record_id,
+            "curseur de journal qui ne recule pas : page refusée"
+        );
+        return Err(unexpected_reply());
+    }
+    Ok(())
 }
 
 /// Longueur maximale, en caractères, du message de l'agent repris dans `log_unavailable`.
@@ -329,7 +378,8 @@ pub(crate) async fn read_event_log(
             .cursor
             .map(|before_record_id| EventCursor { before_record_id }),
     };
-    let result = fetch_page(&state, &machine.agent_id, query).await;
+    let timeout = state.config().agent_request_timeout;
+    let result = fetch_page(&state, &machine.agent_id, query, timeout).await;
     if security_sensitive(&log) {
         let outcome = if result.is_ok() {
             Outcome::Success
@@ -362,7 +412,10 @@ pub(crate) async fn read_event_log(
         )),
         (status = 403, body = ErrorBody),
         (status = 404, body = ErrorBody),
-        (status = 409, body = ErrorBody)
+        (status = 409, body = ErrorBody),
+        (status = 422, body = ErrorBody),
+        (status = 502, body = ErrorBody),
+        (status = 504, body = ErrorBody)
     )
 )]
 pub(crate) async fn export_event_log(
@@ -391,33 +444,22 @@ pub(crate) async fn export_event_log(
         .clamp(1, state.config().export_max_records.max(1));
     let mut details = filter_summary(&log, &filter);
 
-    let mut records: Vec<EventRecord> = Vec::new();
-    let mut cursor = None;
-    let mut failure = None;
-    while records.len() < max_records as usize {
-        let remaining = max_records - u32::try_from(records.len()).unwrap_or(max_records);
-        let query = EventLogQuery {
-            log: log.clone(),
-            filter: filter.clone(),
-            page_size: remaining.min(MAX_PAGE_SIZE),
-            cursor,
-        };
-        match fetch_page(&state, &machine.agent_id, query).await {
-            Ok(page) => {
-                let empty = page.records.is_empty();
-                records.extend(page.records);
-                cursor = page.next_cursor;
-                if cursor.is_none() || empty {
-                    break;
-                }
-            }
-            Err(error) => {
-                failure = Some(error);
-                break;
-            }
-        }
-    }
-    records.truncate(max_records as usize);
+    // Un seul export à la fois par machine (#114), réponse construite comprise : le jeton se libère
+    // à la fin de la requête, abandon du client compris. Un refus passe par l'audit comme tout autre
+    // échec.
+    let slot = state.exports().try_acquire(machine.id);
+    let (records, failure) = if slot.is_some() {
+        collect_records(&state, &machine, &log, &filter, max_records).await
+    } else {
+        (
+            Vec::new(),
+            Some(ApiError::new(
+                StatusCode::CONFLICT,
+                "export_in_progress",
+                "un export de journal est déjà en cours pour cette machine",
+            )),
+        )
+    };
 
     let format = match params.format {
         ExportFormatDto::Csv => "csv",
@@ -430,6 +472,9 @@ pub(crate) async fn export_event_log(
     } else {
         Outcome::Success
     };
+    if let Some(error) = &failure {
+        details["error"] = json!(error.code());
+    }
     if security_sensitive(&log) {
         audit_security_read(&ctx, &state, &machine, outcome, details.clone()).await?;
     }
@@ -472,6 +517,136 @@ pub(crate) async fn export_event_log(
         body,
     )
         .into_response())
+}
+
+/// Lit le journal page après page pour un export, dans trois bornes (#114) : `max_records`
+/// événements, [`ApiConfig::export_max_bytes`](crate::ApiConfig) octets de champs texte cumulés et
+/// [`ApiConfig::export_timeout`](crate::ApiConfig) au total. Rend les événements lus et l'erreur
+/// qui a arrêté la lecture : l'appelant audite l'échec avant de le renvoyer.
+async fn collect_records(
+    state: &ApiState,
+    machine: &Machine,
+    log: &EventLogName,
+    filter: &EventLogFilter,
+    max_records: u32,
+) -> (Vec<EventRecord>, Option<ApiError>) {
+    let config = state.config();
+    let deadline = Instant::now() + config.export_timeout;
+    let mut records: Vec<EventRecord> = Vec::new();
+    let mut bytes = 0usize;
+    let mut cursor = None;
+    while records.len() < max_records as usize {
+        // Délai d'une page : celui d'un agent, sans dépasser l'échéance de l'export. Le hub
+        // retire lui-même sa requête en attente à l'expiration.
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return (records, Some(export_timeout()));
+        }
+        let left = max_records - u32::try_from(records.len()).unwrap_or(max_records);
+        let query = EventLogQuery {
+            log: log.clone(),
+            filter: filter.clone(),
+            page_size: left.min(MAX_PAGE_SIZE),
+            cursor,
+        };
+        let timeout = config.agent_request_timeout.min(remaining);
+        let page = match fetch_page(state, &machine.agent_id, query, timeout).await {
+            Ok(page) => page,
+            Err(_) if Instant::now() >= deadline => return (records, Some(export_timeout())),
+            Err(error) => return (records, Some(error)),
+        };
+        bytes = bytes.saturating_add(page.records.iter().map(record_bytes).sum::<usize>());
+        if bytes > config.export_max_bytes {
+            tracing::warn!(
+                machine = %machine.id,
+                bytes,
+                max = config.export_max_bytes,
+                "export de journal arrêté : volume maximal dépassé"
+            );
+            return (
+                records,
+                Some(ApiError::new(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "export_too_large",
+                    "export trop volumineux : réduire max_records ou restreindre les filtres",
+                )),
+            );
+        }
+        let empty = page.records.is_empty();
+        records.extend(page.records);
+        cursor = page.next_cursor;
+        if cursor.is_none() || empty {
+            break;
+        }
+    }
+    records.truncate(max_records as usize);
+    (records, None)
+}
+
+fn export_timeout() -> ApiError {
+    ApiError::new(
+        StatusCode::GATEWAY_TIMEOUT,
+        "export_timeout",
+        "l'export du journal a dépassé sa durée maximale : restreindre les filtres",
+    )
+}
+
+/// Volume compté d'un événement : ses champs texte, plus un forfait pour les autres champs.
+fn record_bytes(record: &EventRecord) -> usize {
+    const FIXED_FIELDS_BYTES: usize = 64;
+    let optional = |field: &Option<String>| field.as_ref().map_or(0, String::len);
+    FIXED_FIELDS_BYTES
+        + record.log.len()
+        + record.provider.len()
+        + record.computer.len()
+        + record.raw_xml.len()
+        + optional(&record.user_sid)
+        + optional(&record.task)
+        + optional(&record.keywords)
+        + optional(&record.message)
+}
+
+/// Machines dont un journal est en cours d'export (#114).
+#[derive(Debug, Default)]
+pub(crate) struct ExportSlots {
+    busy: Mutex<HashSet<MachineId>>,
+}
+
+impl ExportSlots {
+    /// Réserve la machine pour un export ; `None` si un export y est déjà en cours.
+    pub(crate) fn try_acquire(&self, machine: MachineId) -> Option<ExportSlot<'_>> {
+        let inserted = self
+            .busy
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(machine);
+        // Le jeton n'est construit qu'une fois la machine réservée et le verrou rendu : un jeton
+        // détruit aussitôt libérerait la machine d'un autre export (et reprendrait le verrou).
+        if inserted {
+            Some(ExportSlot {
+                slots: self,
+                machine,
+            })
+        } else {
+            None
+        }
+    }
+}
+
+/// Réservation d'une machine pour un export, rendue à sa destruction.
+pub(crate) struct ExportSlot<'a> {
+    slots: &'a ExportSlots,
+    machine: MachineId,
+}
+
+impl Drop for ExportSlot<'_> {
+    fn drop(&mut self) {
+        self.slots
+            .busy
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&self.machine);
+    }
 }
 
 /// Partie de nom de fichier sûre : lettres, chiffres, `.`, `-`, `_`.
@@ -604,6 +779,73 @@ mod tests {
             reduced: false,
             time_unknown: false,
         }
+    }
+
+    fn page(records: usize, next: Option<u64>) -> EventLogPage {
+        EventLogPage {
+            records: (0..records).map(|_| record()).collect(),
+            next_cursor: next.map(|before_record_id| EventCursor { before_record_id }),
+            page_size: 1,
+        }
+    }
+
+    fn cursor(before_record_id: u64) -> Option<EventCursor> {
+        Some(EventCursor { before_record_id })
+    }
+
+    #[test]
+    fn une_page_plus_longue_que_demande_est_refusee() {
+        assert!(check_page(&page(50, None), 50, None).is_ok());
+        let error = check_page(&page(51, None), 50, None).expect_err("51 > 50");
+        assert_eq!(error.code(), "agent_unexpected_reply");
+        // Taille demandée hors bornes : ramenée à 1..=MAX_PAGE_SIZE, comme chez l'agent.
+        let max = MAX_PAGE_SIZE as usize;
+        assert!(check_page(&page(max, None), 5_000, None).is_ok());
+        assert!(check_page(&page(max + 1, None), 5_000, None).is_err());
+        assert!(check_page(&page(1, None), 0, None).is_ok());
+        assert!(check_page(&page(2, None), 0, None).is_err());
+    }
+
+    #[test]
+    fn un_curseur_qui_ne_recule_pas_strictement_est_refuse() {
+        assert!(check_page(&page(1, Some(500)), 10, None).is_ok());
+        assert!(check_page(&page(1, Some(499)), 10, cursor(500)).is_ok());
+        assert!(check_page(&page(1, None), 10, cursor(500)).is_ok());
+        for next in [500, 501, u64::MAX] {
+            let error = check_page(&page(1, Some(next)), 10, cursor(500)).expect_err("refusé");
+            assert_eq!(error.code(), "agent_unexpected_reply", "{next}");
+        }
+    }
+
+    #[test]
+    fn le_volume_d_un_evenement_compte_tous_ses_champs_texte() {
+        let base = record_bytes(&record());
+        let bigger = EventRecord {
+            raw_xml: "x".repeat(1024 * 1024),
+            user_sid: Some("S-1-5-18".into()),
+            ..record()
+        };
+        assert_eq!(
+            record_bytes(&bigger),
+            base - record().raw_xml.len() + 1024 * 1024 + "S-1-5-18".len()
+        );
+    }
+
+    #[test]
+    fn une_machine_n_a_qu_un_export_a_la_fois_et_le_jeton_se_rend() {
+        let slots = ExportSlots::default();
+        let a = MachineId(Uuid::new_v4());
+        let b = MachineId(Uuid::new_v4());
+        let first = slots.try_acquire(a).expect("libre");
+        assert!(slots.try_acquire(a).is_none(), "déjà en cours");
+        // Un refus ne libère pas la machine de l'export en cours.
+        assert!(
+            slots.try_acquire(a).is_none(),
+            "toujours en cours après un refus"
+        );
+        assert!(slots.try_acquire(b).is_some(), "autre machine");
+        drop(first);
+        assert!(slots.try_acquire(a).is_some(), "rendu à la destruction");
     }
 
     #[test]

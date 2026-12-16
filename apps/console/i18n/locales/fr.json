@@ -891,6 +891,9 @@
       "agent": "L’agent n’a pas pu lire ce journal (canal inexistant ou inaccessible).",
       "notFound": "Cet appareil est introuvable.",
       "invalid": "Les filtres ont été refusés : vérifiez leur saisie.",
+      "exportInProgress": "Un export de ce journal est déjà en cours pour cet appareil. Réessayez quand il sera terminé.",
+      "exportTooLarge": "L’export est trop volumineux. Restreignez les filtres ou la période.",
+      "exportTimeout": "L’export a dépassé sa durée maximale. Restreignez les filtres ou la période.",
       "generic": "La lecture du journal n’a pas abouti.",
       "title": "Impossible de lire le journal."
     },

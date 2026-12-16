@@ -135,6 +135,10 @@ describe('filtres des journaux', () => {
     expect(eventLogErrorKey('agent_timeout', 504)).toBe('events.errors.timeout')
     expect(eventLogErrorKey(undefined, 403)).toBe('events.errors.forbidden')
     expect(eventLogErrorKey(undefined, 500)).toBe('events.errors.generic')
+    // #114 : export déjà en cours sur l'appareil (409), pas « hors ligne » ; volume et durée bornés.
+    expect(eventLogErrorKey('export_in_progress', 409)).toBe('events.errors.exportInProgress')
+    expect(eventLogErrorKey('export_too_large', 422)).toBe('events.errors.exportTooLarge')
+    expect(eventLogErrorKey('export_timeout', 504)).toBe('events.errors.exportTimeout')
   })
 
   it('nom du fichier exporté : celui du serveur, sinon construit', () => {

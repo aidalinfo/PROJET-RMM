@@ -648,3 +648,194 @@ async fn forwarded_events_exige_le_droit_de_security_et_sa_lecture_est_auditee()
     .await
     .expect(StatusCode::OK);
 }
+
+// ---------------------------------------------------------------- #114 : export borné
+
+/// Échecs d'export audités (`eventlog.export`, `failure`), avec le code d'erreur.
+async fn export_failures(app: &TestApp, f: &Fleet) -> Vec<String> {
+    app.db
+        .list_audit(&f.scope, rmm_server_core::PageRequest::first(200))
+        .await
+        .expect("audit")
+        .items
+        .into_iter()
+        .filter(|e| e.action == "eventlog.export" && e.outcome == rmm_server_core::Outcome::Failure)
+        .map(|e| e.details["error"].as_str().unwrap_or_default().to_owned())
+        .collect()
+}
+
+/// #114 : un agent qui gonfle chaque page (1 Mio de XML, curseurs qui reculent bien) n'accumule pas
+/// en mémoire au-delà du volume maximal ; l'export échoue, audité.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_export_s_arrete_au_volume_maximal_quel_que_soit_l_agent() {
+    let app = app().await;
+    let f = fleet(&app, "PC-01").await;
+    app.hub.set_rogue_event_log(Some(RogueEventLog {
+        raw_xml_bytes: 1024 * 1024,
+        ..RogueEventLog::default()
+    }));
+    let token = app.token(&f.org, &random_user(), "viewer");
+    let id = f.machine.id;
+
+    let resp = app
+        .get(
+            &format!("/machines/{id}/event-logs/export?format=json&log=system&max_records=50"),
+            &token,
+        )
+        .await;
+    resp.expect(StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(resp.json()["code"], "export_too_large");
+    let pages = queries(&app, &f).len();
+    let most = EXPORT_MAX_BYTES / (1024 * 1024) + 1;
+    assert!(pages <= most, "{pages} pages lues, {most} au plus");
+    assert_eq!(export_failures(&app, &f).await, vec!["export_too_large"]);
+}
+
+/// #114 (scénario de l'audit) : un agent qui rend toujours le même curseur ne fait pas tourner
+/// l'export : la page est refusée dès qu'elle ne recule pas.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_curseur_qui_ne_recule_pas_arrete_l_export() {
+    let app = app().await;
+    let f = fleet(&app, "PC-01").await;
+    app.hub.set_rogue_event_log(Some(RogueEventLog {
+        same_cursor: true,
+        ..RogueEventLog::default()
+    }));
+    let token = app.token(&f.org, &random_user(), "viewer");
+    let id = f.machine.id;
+
+    let resp = app
+        .get(
+            &format!("/machines/{id}/event-logs/export?format=csv&log=system&max_records=50"),
+            &token,
+        )
+        .await;
+    resp.expect(StatusCode::BAD_GATEWAY);
+    assert_eq!(resp.json()["code"], "agent_unexpected_reply");
+    assert_eq!(queries(&app, &f).len(), 2, "arrêt à la deuxième page");
+    assert_eq!(
+        export_failures(&app, &f).await,
+        vec!["agent_unexpected_reply"]
+    );
+}
+
+/// #114 : une page plus longue que la taille demandée (1 001 événements pour 1 000) est refusée, à
+/// l'export comme à la lecture.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_page_plus_longue_que_demande_est_refusee() {
+    let app = app().await;
+    let f = fleet(&app, "PC-01").await;
+    app.hub.set_rogue_event_log(Some(RogueEventLog {
+        records: 1_001,
+        ..RogueEventLog::default()
+    }));
+    let token = app.token(&f.org, &random_user(), "viewer");
+    let id = f.machine.id;
+
+    let resp = app
+        .get(
+            &format!("/machines/{id}/event-logs/export?format=json&log=system"),
+            &token,
+        )
+        .await;
+    resp.expect(StatusCode::BAD_GATEWAY);
+    assert_eq!(resp.json()["code"], "agent_unexpected_reply");
+    let sent = queries(&app, &f);
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].page_size, 1_000);
+    assert_eq!(
+        export_failures(&app, &f).await,
+        vec!["agent_unexpected_reply"]
+    );
+
+    app.hub.set_rogue_event_log(Some(RogueEventLog {
+        records: 11,
+        ..RogueEventLog::default()
+    }));
+    let read = app
+        .get(
+            &format!("/machines/{id}/event-logs?log=system&page_size=10"),
+            &token,
+        )
+        .await;
+    read.expect(StatusCode::BAD_GATEWAY);
+    assert_eq!(read.json()["code"], "agent_unexpected_reply");
+}
+
+/// #114 : un agent lent ne garde pas un export ouvert au-delà de sa durée maximale.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_export_s_arrete_a_sa_duree_maximale() {
+    let app = app().await;
+    let f = fleet(&app, "PC-01").await;
+    app.hub.set_rogue_event_log(Some(RogueEventLog {
+        delay: std::time::Duration::from_millis(400),
+        ..RogueEventLog::default()
+    }));
+    let token = app.token(&f.org, &random_user(), "viewer");
+    let id = f.machine.id;
+
+    let started = std::time::Instant::now();
+    let resp = app
+        .get(
+            &format!("/machines/{id}/event-logs/export?format=csv&log=system&max_records=20"),
+            &token,
+        )
+        .await;
+    let elapsed = started.elapsed();
+    resp.expect(StatusCode::GATEWAY_TIMEOUT);
+    assert_eq!(resp.json()["code"], "export_timeout");
+    assert!(
+        elapsed < EXPORT_TIMEOUT + std::time::Duration::from_secs(1),
+        "{elapsed:?}"
+    );
+    assert_eq!(export_failures(&app, &f).await, vec!["export_timeout"]);
+}
+
+/// #114 : un seul export à la fois par machine ; le second est refusé (audité), une autre machine
+/// n'est pas gênée, et la machine se libère à la fin du premier.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn deux_exports_simultanes_sur_une_machine_le_second_est_refuse() {
+    let app = app().await;
+    let f = fleet(&app, "PC-01").await;
+    let other = fleet(&app, "PC-02").await;
+    app.hub.set_rogue_event_log(Some(RogueEventLog {
+        delay: std::time::Duration::from_millis(300),
+        ..RogueEventLog::default()
+    }));
+    let token = app.token(&f.org, &random_user(), "viewer");
+    let other_token = app.token(&other.org, &random_user(), "viewer");
+    let uri = |id| format!("/machines/{id}/event-logs/export?format=csv&log=system&max_records=4");
+    let (id, other_id) = (f.machine.id, other.machine.id);
+    let (here, there) = (uri(id), uri(other_id));
+
+    let (first, second, elsewhere) = tokio::join!(
+        app.get(&here, &token),
+        async {
+            tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+            app.get(&here, &token).await
+        },
+        async {
+            tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+            app.get(&there, &other_token).await
+        },
+    );
+    first.expect(StatusCode::OK);
+    assert_eq!(
+        first.text().matches("\r\n").count(),
+        5,
+        "en-tête + 4 événements"
+    );
+    second.expect(StatusCode::CONFLICT);
+    assert_eq!(second.json()["code"], "export_in_progress");
+    elsewhere.expect(StatusCode::OK);
+    assert_eq!(export_failures(&app, &f).await, vec!["export_in_progress"]);
+
+    app.hub.set_rogue_event_log(None);
+    seed(&app, 3);
+    app.get(&here, &token).await.expect(StatusCode::OK);
+}
