@@ -228,6 +228,12 @@ jobs:
       - name: Scripts de construction de l'agent Windows (tests)
         inputs: ['build/agent-windows/**', 'build/agent-linux/finalize.sh', 'build/agent-linux/Dockerfile', 'build/agent-macos/finalize.sh', 'build/agent-macos/Dockerfile', '.seve/workflows/agent-windows.yml', 'Cargo.toml', 'Cargo.lock']
         run: sh build/agent-windows/tests/ci.sh
+      # Cache de compilation Rust partagé (sccache sur S3, docs/exploitation/ci-cache-rust.md) : le script
+      # sourcé par les étapes cargo des Dockerfiles Rust, et leur montage dans les Dockerfiles et les
+      # workflows. Aucun secret ici (workflow appelé) : faux sccache, aucun réseau.
+      - name: Cache de compilation Rust sccache (tests)
+        inputs: ['build/sccache/**', 'build/*/Dockerfile', 'build/*/Dockerfile.dockerignore', '.seve/workflows/**']
+        run: sh build/sccache/tests/sccache-env.test.sh
 
   # Version du produit (docs/exploitation/release.md) : tests de tools/release/version.mjs, puis cohérence
   # de la version dans tous les fichiers qui la portent (source apps/console/package.json, lue par

@@ -4,6 +4,7 @@
 !Cargo.lock
 !rust-toolchain.toml
 !crates/
+!build/sccache/sccache-env.sh
 !build/agent-macos/
 !tools/release/macos-signing-cert.sh
 crates/*/target

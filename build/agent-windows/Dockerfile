@@ -63,6 +63,17 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 RUN cargo fetch --locked
 
+# sccache (cache de compilation partagé sur S3, docs/exploitation/ci-cache-rust.md) : binaire officiel
+# musl, vérifié par son SHA-256 (même version dans les cinq Dockerfiles Rust), et le script qui ne
+# l'active que si le job passe les secrets BuildKit `sccache_ak` et `sccache_sk`. Après `cargo fetch` :
+# les couches au-dessus (outils, SDK) n'en dépendent pas.
+ADD --checksum=sha256:c9f6c5a3ae84d9da0956b28c357a365827bda33f3383647fc0b67484c74a5ea9 https://github.com/mozilla/sccache/releases/download/v0.20.1/sccache-v0.20.1-x86_64-unknown-linux-musl.tar.gz /tmp/sccache.tar.gz
+RUN tar -xzf /tmp/sccache.tar.gz -C /usr/local/bin --strip-components=1 \
+      sccache-v0.20.1-x86_64-unknown-linux-musl/sccache \
+ && rm /tmp/sccache.tar.gz \
+ && sccache --version
+COPY build/sccache/sccache-env.sh /usr/local/lib/rmm-sccache/sccache-env.sh
+
 ARG TARGETS="x86_64-pc-windows-msvc aarch64-pc-windows-msvc"
 # Features Cargo de rmm-agent-windows-host. VIDE pour tout binaire livré (agent-windows.yml ne la
 # passe pas). `recette` ne sert qu'à fabriquer un binaire de recette du retour arrière
@@ -79,7 +90,10 @@ ENV CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static
 # ci-dessus), donc AVANT la signature ; check-versioninfo.sh la contrôle ici, à la version du workspace.
 COPY build/agent-windows/check-imports.sh build/agent-windows/imports-autorisees.txt \
      build/agent-windows/check-versioninfo.sh /usr/local/share/rmm-imports/
-RUN set -eu; \
+# sccache : seulement avec les secrets `sccache_ak` et `sccache_sk` (voir plus haut).
+RUN --mount=type=secret,id=sccache_ak,required=false --mount=type=secret,id=sccache_sk,required=false \
+    set -eu; \
+    . /usr/local/lib/rmm-sccache/sccache-env.sh; \
     version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1); \
     [ -n "${version}" ] || { echo "version introuvable dans Cargo.toml" >&2; exit 1; }; \
     for target in ${TARGETS}; do \

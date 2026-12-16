@@ -4,6 +4,7 @@
 !Cargo.lock
 !rust-toolchain.toml
 !crates/
+!build/sccache/sccache-env.sh
 !android/
 !build/agent-android/
 crates/*/target

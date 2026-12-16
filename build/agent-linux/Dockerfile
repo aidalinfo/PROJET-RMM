@@ -62,10 +62,24 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 RUN cargo fetch --locked
 
+# sccache (cache de compilation partagé sur S3, docs/exploitation/ci-cache-rust.md) : binaire officiel
+# musl, vérifié par son SHA-256 (même version dans les cinq Dockerfiles Rust), et le script qui ne
+# l'active que si le job passe les secrets BuildKit `sccache_ak` et `sccache_sk`. Après `cargo fetch` :
+# les couches au-dessus (outils, SDK) n'en dépendent pas.
+ADD --checksum=sha256:c9f6c5a3ae84d9da0956b28c357a365827bda33f3383647fc0b67484c74a5ea9 https://github.com/mozilla/sccache/releases/download/v0.20.1/sccache-v0.20.1-x86_64-unknown-linux-musl.tar.gz /tmp/sccache.tar.gz
+RUN tar -xzf /tmp/sccache.tar.gz -C /usr/local/bin --strip-components=1 \
+      sccache-v0.20.1-x86_64-unknown-linux-musl/sccache \
+ && rm /tmp/sccache.tar.gz \
+ && sccache --version
+COPY build/sccache/sccache-env.sh /usr/local/lib/rmm-sccache/sccache-env.sh
+
 # glibc visée : celle de Rocky/AlmaLinux 9.
 ARG GLIBC_MAX=2.34
 ARG TARGETS="x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu"
-RUN set -eu; \
+# sccache : seulement avec les secrets `sccache_ak` et `sccache_sk` (voir plus haut).
+RUN --mount=type=secret,id=sccache_ak,required=false --mount=type=secret,id=sccache_sk,required=false \
+    set -eu; \
+    . /usr/local/lib/rmm-sccache/sccache-env.sh; \
     for target in ${TARGETS}; do \
       start=$(date +%s); \
       cargo zigbuild --release --locked -p rmm-agent --bin rmm-agent --target "${target}.${GLIBC_MAX}"; \
@@ -125,7 +139,10 @@ RUN set -eu; \
 # constructions simultanées sur le même runner se disputaient `:99` (« server already running »,
 # run r_bzjopkqlj3iuqwgp de v0.2.0). Xvfb prend le premier écran libre et écrit son numéro sur le
 # descripteur 3.
-RUN set -eu; \
+# sccache : seulement avec les secrets `sccache_ak` et `sccache_sk` (étape `builder`).
+RUN --mount=type=secret,id=sccache_ak,required=false --mount=type=secret,id=sccache_sk,required=false \
+    set -eu; \
+    . /usr/local/lib/rmm-sccache/sccache-env.sh; \
     Xvfb -displayfd 3 -screen 0 1280x800x24 -nolisten tcp 3>/tmp/xvfb.display >/tmp/xvfb.log 2>&1 & \
     for i in $(seq 300); do [ -s /tmp/xvfb.display ] && break; sleep 0.1; done; \
     [ -s /tmp/xvfb.display ] || { cat /tmp/xvfb.log; echo "Xvfb n'a pas démarré" >&2; exit 1; }; \
