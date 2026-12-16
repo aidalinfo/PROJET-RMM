@@ -1,13 +1,17 @@
 # Agent macOS : binaires x86_64 et arm64, binaire universel, archive .tar.gz avec install.sh et
 # manifest.json (image build/agent-macos/Dockerfile : compilation croisée par cargo-zigbuild, sans
 # SDK Apple), puis publication en artefact du run. Signé par le certificat INTERNE quand le run reçoit
-# les secrets de livraison RMM_MACOS_SIGNING_* (ADR 0017 : `seve ci dispatch agent-macos.yml` sur
-# `main`) ; sinon (tag `v*`, nuit, secrets absents) NON signé, construction verte quand même ; jamais
-# notarisé. Le manifeste le dit (`signed`, `signing`). Pas
-# d'essai d'installation : aucun runner macOS (la vérification sur un Mac réel est manuelle, voir la
-# doc). Hors gate du land (trop long).
+# les secrets de livraison RMM_MACOS_SIGNING_* : tag `v*` et `seve ci dispatch agent-macos.yml` sur un
+# commit de `main` (ADR 0017) ; sinon NON signé, construction verte quand même ; jamais notarisé. Le
+# manifeste le dit (`signed`, `signing`). Pas d'essai d'installation : aucun runner macOS (la
+# vérification sur un Mac réel est manuelle, voir la doc). Hors gate du land (trop long).
 # Quand (docs/exploitation/ci.md) : à la demande (recette), à la release (tag `v*`), et chaque nuit
-# en construction seule, SANS artefact (une étape inchangée depuis la veille est prouvée par le cache).
+# en construction seule, SANS artefact ni secret (une étape inchangée depuis la veille est prouvée par
+# le cache).
+#
+# Issue #50 : seuls les runs qui livrent (tag, demande) référencent les secrets de signature. La nuit
+# passe par le job `nightly`, qui n'en référence aucun : Sève ne remet un secret qu'au job qui le cite,
+# donc le .p12 n'est plus déchiffré chaque nuit sans besoin. tools/secrets-signature.test.mjs le vérifie.
 #
 #   seve ci dispatch agent-macos.yml [--ref <branche>]
 #   seve ci download <run> -n agent-macos -D dist
@@ -24,7 +28,9 @@ concurrency:
   group: agent-macos-${{ seve.ref }}
   cancel-in-progress: true
 jobs:
+  # Tag et demande seulement : seul job qui référence les secrets de signature (issue #50).
   binaries:
+    if: ${{ seve.event_name == 'workflow_dispatch' || startsWith(seve.ref, 'refs/tags/') }}
     runs-on: [linux, docker, amd64]
     timeout-minutes: 90
     steps:
@@ -72,9 +78,7 @@ jobs:
         run: node build/agent-windows/extract-oci.mjs "${{ steps.signed.outputs.image }}${{ steps.unsigned.outputs.image }}" dist
       - name: Manifeste
         run: cat dist/manifest.json
-      # Pas d'artefact pour la construction de nuit (vérification seule).
       - name: Publication en artefact
-        if: ${{ seve.event_name != 'schedule' }}
         uses: seve/upload-artifact@v1
         with:
           name: agent-macos
@@ -90,3 +94,21 @@ jobs:
             dist/archives/*.tar.gz
             dist/bin/universal-apple-darwin/rmm-agent
             dist/manifest.json
+
+  # Construction de nuit : vérification seule, NON signée, sans artefact, AUCUN secret référencé.
+  nightly:
+    if: ${{ seve.event_name == 'schedule' }}
+    runs-on: [linux, docker, amd64]
+    timeout-minutes: 90
+    steps:
+      - id: unsigned
+        name: Construction (cargo-zigbuild ; x86_64, arm64, universel ; clippy macOS ; non signée)
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-macos/Dockerfile
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+      - name: Extraction des binaires et de l'archive de l'image
+        run: node build/agent-windows/extract-oci.mjs "${{ steps.unsigned.outputs.image }}" dist
+      - name: Manifeste
+        run: cat dist/manifest.json

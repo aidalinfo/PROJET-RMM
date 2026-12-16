@@ -85,9 +85,10 @@ Sève), sans secret dans le dépôt, l'image ou les journaux ?
    Azure la renouvelle tous les quelques jours.
 6. **Workflow** `agent-windows.yml` : construction signée si les trois secrets sont remis au run, sinon
    non signée et **verte** (manifeste `"signing": "none"`), comme `agent-macos.yml`. Le run du tag reçoit
-   les secrets de livraison réservés à aucun environnement (ci.md § 5) ; la nuit et le push sur `main`
-   aussi, ce qui vérifie chaque jour que le secret client n'a pas expiré (deux signatures par run, loin
-   du quota). **Au tag**, une garde (`check-dist.sh signe`) **échoue** si les binaires ne sont pas signés
+   les secrets de livraison réservés à aucun environnement (ci.md § 5). *Correction du 2026-12-16
+   (issue #50)* : la nuit et le push sur `main` ne signent plus. Ils passent par le job `verification`,
+   qui ne cite aucun secret de signature (construction non signée, garde `check-dist.sh livre`) ; un
+   secret client expiré se voit au tag ou à la demande, plus le lendemain. **Au tag**, une garde (`check-dist.sh signe`) **échoue** si les binaires ne sont pas signés
    par Azure : jamais de release Sève (`agent-windows-x86_64`, `-aarch64`) d'un exe non signé.
 7. **Manifeste** : `signed` inchangé, plus `signing` = `"azure"` (sign.sh), `"custom"` (secret BuildKit
    `signing`, point d'accroche générique conservé et prioritaire) ou `"none"`. **Publication** :

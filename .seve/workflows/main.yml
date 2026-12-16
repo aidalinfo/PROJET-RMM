@@ -19,8 +19,9 @@
 #
 # Quand : sur push `main` (branche de livraison : seul ce run reçoit les secrets de livraison), si la
 # version de apps/console/package.json a changé (`bumped`) ; ou à la main (`seve ci dispatch main.yml`,
-# qui publie la version courante). Un tag `v*` poussé n'est pas une branche de livraison (run `untrusted`,
-# sans secret) : il ne publie jamais ici.
+# qui publie la version courante). Un tag `v*` ne déclenche pas ce workflow : il ne publie jamais ici. (Un
+# tag posé sur un commit de `main` donne un run `delivery`, hors de `main` un run `untrusted`, issue #50 ;
+# `SCW_SCRT_TK_PROD`, réservé à l'environnement `prod`, n'est cité que par les jobs de ce fichier.)
 #
 # Ce fichier ne porte AUCUN déclencheur `snapshot:` ni `land:` : il ne remplace ni la gate ni `seve test`.
 name: main

@@ -326,6 +326,11 @@ jobs:
       - name: Trivy bloquant avant publication
         inputs: ['tools/trivy-bloquant.test.mjs', '.seve/workflows/main.yml']
         run: node --test tools/trivy-bloquant.test.mjs
+      # Clés de signature des agents remises au seul tag et à la demande, clé publique de Google épinglée
+      # dans pepk.sh (issue #50).
+      - name: Clés de signature (tag et demande seulement, PEPK épinglé)
+        inputs: ['tools/secrets-signature.test.mjs', 'tools/pepk-empreinte.test.mjs', '.seve/workflows/*.yml', 'build/agent-android/pepk.sh', 'build/agent-android/play-encryption-public-key.*']
+        run: node --test tools/secrets-signature.test.mjs tools/pepk-empreinte.test.mjs
       - name: Audit des dépendances Rust (RustSec)
         cache: false
         run: sh tools/audit-dependances.sh rust
