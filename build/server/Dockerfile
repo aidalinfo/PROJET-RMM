@@ -55,9 +55,23 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 RUN cargo fetch --locked
 
+# sccache (cache de compilation partagé sur S3, docs/exploitation/ci-cache-rust.md) : binaire officiel
+# musl, vérifié par son SHA-256 (même version dans les cinq Dockerfiles Rust), et le script qui ne
+# l'active que si le job passe les secrets BuildKit `sccache_ak` et `sccache_sk`. Après `cargo fetch` :
+# les couches au-dessus (outils, SDK) n'en dépendent pas.
+ADD --checksum=sha256:c9f6c5a3ae84d9da0956b28c357a365827bda33f3383647fc0b67484c74a5ea9 https://github.com/mozilla/sccache/releases/download/v0.20.1/sccache-v0.20.1-x86_64-unknown-linux-musl.tar.gz /tmp/sccache.tar.gz
+RUN tar -xzf /tmp/sccache.tar.gz -C /usr/local/bin --strip-components=1 \
+      sccache-v0.20.1-x86_64-unknown-linux-musl/sccache \
+ && rm /tmp/sccache.tar.gz \
+ && sccache --version
+COPY build/sccache/sccache-env.sh /usr/local/lib/rmm-sccache/sccache-env.sh
+
 # Le répertoire du matériel cryptographique est créé ici en 0700 au compte du service : un volume nommé
 # monté dessus hérite de ce propriétaire et de ces droits à sa création. Le binaire reste à root.
-RUN set -eu; \
+# sccache : seulement avec les secrets `sccache_ak` et `sccache_sk` (voir plus haut).
+RUN --mount=type=secret,id=sccache_ak,required=false --mount=type=secret,id=sccache_sk,required=false \
+    set -eu; \
+    . /usr/local/lib/rmm-sccache/sccache-env.sh; \
     triple=$(cat /etc/rmm-target); \
     cc=$(cat /etc/rmm-cc); \
     cxx=$(cat /etc/rmm-cxx); \

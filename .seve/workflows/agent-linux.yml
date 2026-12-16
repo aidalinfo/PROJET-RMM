@@ -24,13 +24,22 @@ jobs:
     runs-on: [linux, docker, amd64]
     timeout-minutes: 90
     steps:
+      # Cache de compilation Rust partagé (sccache sur S3, docs/exploitation/ci-cache-rust.md) : une ligne
+      # par secret reçu, aucune sinon (seve/docker-build refuse une valeur vide ; le build est alors celui
+      # d'avant). Le résultat n'en dépend pas : `cache: true` garde l'étape prouvable par son empreinte (une
+      # étape de livraison qui lit un secret n'est sinon jamais sautée). Les étapes suivantes réutilisent les
+      # couches de `builder` construites ici, dans le même job ; test-x11 compile ses propres tests.
       - id: build
         name: Construction (cargo-zigbuild, nfpm ; x86_64 et aarch64)
         uses: seve/docker-build@v1
+        cache: true
         with:
           dockerfile: build/agent-linux/Dockerfile
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
+          secrets: |
+            ${{ secrets.SCCACHE_S3_ACCESS_KEY_ID && format('sccache_ak={0}', secrets.SCCACHE_S3_ACCESS_KEY_ID) }}
+            ${{ secrets.SCCACHE_S3_SECRET_ACCESS_KEY && format('sccache_sk={0}', secrets.SCCACHE_S3_SECRET_ACCESS_KEY) }}
       - name: Unité systemd (systemd-analyze verify)
         uses: seve/docker-build@v1
         with:
@@ -38,9 +47,13 @@ jobs:
           target: verify-unit
       - name: Bureau X11 sous Xvfb et changement de compte en root (lot 9)
         uses: seve/docker-build@v1
+        cache: true
         with:
           dockerfile: build/agent-linux/Dockerfile
           target: test-x11
+          secrets: |
+            ${{ secrets.SCCACHE_S3_ACCESS_KEY_ID && format('sccache_ak={0}', secrets.SCCACHE_S3_ACCESS_KEY_ID) }}
+            ${{ secrets.SCCACHE_S3_SECRET_ACCESS_KEY && format('sccache_sk={0}', secrets.SCCACHE_S3_SECRET_ACCESS_KEY) }}
       - name: Essai d'installation Debian 12
         uses: seve/docker-build@v1
         with:
