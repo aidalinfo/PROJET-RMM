@@ -90,7 +90,25 @@ RUN set -eu; \
       | grep -q 'create_host_path: true'; then \
       echo "console-admin : ./amorcage serait créé à root par Docker s'il manque" >&2; exit 1; \
     fi; \
-    docker compose -f docker-compose.yml config | grep -q 'RMM_TRUSTED_PROXIES: 172.30.0.10/32'; \
+    docker compose -f docker-compose.yml config | grep -q 'RMM_TRUSTED_PROXIES: 172.30.0.10/32,fd72:6d6d:0:0::10/128$'; \
+    docker compose -f docker-compose.yml config | grep -q 'enable_ipv6: true' \
+      && docker compose -f docker-compose.yml config | grep -q 'subnet: fd72:6d6d:0:0::/64$' \
+      && docker compose -f docker-compose.yml config | grep -q 'ipv6_address: fd72:6d6d:0:0::10$' \
+      || { echo "réseau rmm : double pile attendue, adresse IPv6 fixe de Caddy (issue #9)" >&2; exit 1; }; \
+    RMM_NETWORK_PREFIX_V6=fd12:3456:789a:1 docker compose -f docker-compose.yml config \
+      | grep -q 'RMM_TRUSTED_PROXIES: 172.30.0.10/32,fd12:3456:789a:1::10/128$'; \
+    RMM_HTTP_PORT=0.0.0.0:80 RMM_HTTPS_PORT=0.0.0.0:443 docker compose -f docker-compose.yml config \
+      | grep -c 'host_ip: 0.0.0.0$' | grep -qx 2 \
+      || { echo "repli IPv4 seul (RMM_HTTP_PORT=0.0.0.0:80) : publication sur 0.0.0.0 attendue" >&2; exit 1; }; \
+    docker compose -f docker-compose.yml -f docker-compose.ipv4.yml config > /tmp/ipv4.yml; \
+    if grep -nE 'enable_ipv6: true|ipv6_address|subnet: fd' /tmp/ipv4.yml >&2; then \
+      echo "repli réseau IPv4 seul (docker-compose.ipv4.yml) : il reste de l'IPv6 (lignes ci-dessus)" >&2; exit 1; \
+    fi; \
+    grep -c 'host_ip: 0.0.0.0$' /tmp/ipv4.yml | grep -qx 2 \
+      && grep -q 'subnet: 172.30.0.0/24$' /tmp/ipv4.yml \
+      && grep -q 'ipv4_address: 172.30.0.10$' /tmp/ipv4.yml \
+      || { echo "repli réseau IPv4 seul : publication 0.0.0.0 et réseau IPv4 attendus" >&2; exit 1; }; \
+    COMPOSE_FILE=docker-compose.yml:docker-compose.ipv4.yml docker compose config | grep -c 'host_ip: 0.0.0.0$' | grep -qx 2; \
     docker compose -f docker-compose.yml config | grep -q 'DATABASE_URL: postgres://rmm_server:' \
       || { echo "rmm-server doit se connecter avec le rôle rmm_server (issue #22)" >&2; exit 1; }; \
     if docker compose -f docker-compose.yml config | grep -q 'published: "8443"'; then \
@@ -107,7 +125,7 @@ RUN set -eu; \
     docker compose -f docker-compose.yml config | grep -q 'RMM_AGENT_PUBLIC_URL: wss://agents.example.com/agent'; \
     docker compose -f docker-compose.yml config | grep -q 'RMM_CONSOLE_ALLOWED_CIDRS: ""'; \
     RMM_CONSOLE_ALLOWED_CIDRS="203.0.113.0/24 2001:db8::/32" docker compose -f docker-compose.yml config \
-      | grep -q 'RMM_CONSOLE_ALLOWED_CIDRS: 203.0.113.0/24 2001:db8::/32 172.30.0.30/32'; \
+      | grep -q 'RMM_CONSOLE_ALLOWED_CIDRS: 203.0.113.0/24 2001:db8::/32 172.30.0.30/32 fd72:6d6d:0:0::30/128$'; \
     RMM_CONSOLE_ALLOWED_CIDRS="203.0.113.0/24 2001:db8::/32" docker compose -f docker-compose.yml config \
       | grep -q 'RMM_PROXY_ALLOWED_IPS: 203.0.113.0/24 2001:db8::/32$'; \
     fill .env.local.example; \

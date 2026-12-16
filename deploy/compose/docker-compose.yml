@@ -13,8 +13,10 @@
 # Doc pas à pas : docs/exploitation/installation.md. Mode local de test (Mac, *.localhost) :
 #   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
 #
-# Seul Caddy publie des ports (les métriques de rmm-server restent sur le réseau interne). Réseau interne à adresses fixes : l'adresse de Caddy est le SEUL proxy
-# déclaré de confiance par la console et par rmm-server (RMM_TRUSTED_PROXIES, S14 seconde application).
+# Seul Caddy publie des ports (les métriques de rmm-server restent sur le réseau interne). Réseau interne
+# en double pile à adresses fixes (IPv4 et IPv6, issue #9) : les deux adresses de Caddy sont les SEULS
+# proxys déclarés de confiance par la console et par rmm-server (RMM_TRUSTED_PROXIES, S14 seconde
+# application).
 
 name: rmm
 
@@ -63,6 +65,7 @@ services:
     networks:
       rmm:
         ipv4_address: ${RMM_NETWORK_PREFIX:-172.30.0}.20
+        ipv6_address: ${RMM_NETWORK_PREFIX_V6:-fd72:6d6d:0:0}::20
 
   # Rôles PostgreSQL (issue #22) : postgres/roles.sql, en superutilisateur, à chaque `up`, avant
   # rmm-server et la console. Idempotent : crée rmm_server, rmm_console_data et rmm_data s'ils manquent
@@ -110,7 +113,7 @@ services:
       DATABASE_URL: *server-database-url
       # Seul Caddy est un proxy de confiance : X-Forwarded-For n'est lu que venant de lui, et sur
       # l'écouteur agents l'en-tête PROXY v2 (adresse de l'agent) y est exigé de lui (#33, ADR 0030).
-      RMM_TRUSTED_PROXIES: ${RMM_NETWORK_PREFIX:-172.30.0}.10/32
+      RMM_TRUSTED_PROXIES: ${RMM_NETWORK_PREFIX:-172.30.0}.10/32,${RMM_NETWORK_PREFIX_V6:-fd72:6d6d:0:0}::10/128
       # Noms inscrits dans le certificat GÉNÉRÉ de l'écouteur agents (informatifs : l'agent ne vérifie que
       # l'empreinte du certificat, S3).
       RMM_AGENT_TLS_HOSTNAMES: ${RMM_AGENT_TLS_HOSTNAMES:-agents.${RMM_DOMAIN:?RMM_DOMAIN manquant}}
@@ -153,6 +156,7 @@ services:
     networks:
       rmm:
         ipv4_address: ${RMM_NETWORK_PREFIX:-172.30.0}.30
+        ipv6_address: ${RMM_NETWORK_PREFIX_V6:-fd72:6d6d:0:0}::30
 
   # Migration Better Auth (tables du schéma `auth`, fixé par la console) : commande explicite de l'image, lancée une fois
   # avant la console à chaque `docker compose up` (idempotente), jamais cachée dans son démarrage.
@@ -239,8 +243,8 @@ services:
       # S14, seconde application : même liste que le proxy, adresse lue à travers Caddy seulement.
       # Quand la liste est restreinte, l'adresse INTERNE de rmm-server y est ajoutée : il lit le JWKS de
       # la console en direct (son X-Forwarded-For n'est pas lu : il n'est pas un proxy de confiance).
-      RMM_TRUSTED_PROXIES: ${RMM_NETWORK_PREFIX:-172.30.0}.10/32
-      RMM_CONSOLE_ALLOWED_CIDRS: ${RMM_CONSOLE_ALLOWED_CIDRS:+${RMM_CONSOLE_ALLOWED_CIDRS} ${RMM_NETWORK_PREFIX:-172.30.0}.30/32}
+      RMM_TRUSTED_PROXIES: ${RMM_NETWORK_PREFIX:-172.30.0}.10/32,${RMM_NETWORK_PREFIX_V6:-fd72:6d6d:0:0}::10/128
+      RMM_CONSOLE_ALLOWED_CIDRS: ${RMM_CONSOLE_ALLOWED_CIDRS:+${RMM_CONSOLE_ALLOWED_CIDRS} ${RMM_NETWORK_PREFIX:-172.30.0}.30/32 ${RMM_NETWORK_PREFIX_V6:-fd72:6d6d:0:0}::30/128}
       # API Rust à la même origine : Caddy route console.<domaine>/api/v1 vers l'écouteur opérateur.
       NUXT_PUBLIC_RMM_API_BASE: ""
       # Écran « Serveur » : échéance du certificat public de la console, lue en ouvrant une poignée de main
@@ -273,6 +277,7 @@ services:
     networks:
       rmm:
         ipv4_address: ${RMM_NETWORK_PREFIX:-172.30.0}.40
+        ipv6_address: ${RMM_NETWORK_PREFIX_V6:-fd72:6d6d:0:0}::40
 
   caddy:
     image: ${RMM_CADDY_IMAGE:-rmm-caddy:local}
@@ -307,12 +312,23 @@ services:
     networks:
       rmm:
         ipv4_address: ${RMM_NETWORK_PREFIX:-172.30.0}.10
+        ipv6_address: ${RMM_NETWORK_PREFIX_V6:-fd72:6d6d:0:0}::10
 
 networks:
   rmm:
+    # Double pile (issue #9) : les ports publiés par Caddy arrivent en IPv4 ET en IPv6 sur une adresse
+    # du conteneur, par NAT (ip6tables de Docker, actif par défaut depuis Docker Engine 27), sans passer
+    # par docker-proxy. Un client IPv6 garde ainsi son adresse réelle jusqu'à Caddy (liste d'IP S14,
+    # X-Forwarded-For, en-tête PROXY v2 des agents, audit, limites de débit). Sur un réseau IPv4 seul,
+    # docker-proxy le ré-émettrait depuis la passerelle du pont : tous les clients IPv6 sous une seule
+    # adresse. Sous-réseau ULA (fc00::/7, jamais routé hors de l'hôte), réglable par
+    # RMM_NETWORK_PREFIX_V6 comme RMM_NETWORK_PREFIX. Hôte sans ip6tables : voir RMM_HTTPS_PORT dans
+    # .env.example (publication IPv4 seule) et docs/exploitation/installation.md.
+    enable_ipv6: true
     ipam:
       config:
         - subnet: ${RMM_NETWORK_PREFIX:-172.30.0}.0/24
+        - subnet: ${RMM_NETWORK_PREFIX_V6:-fd72:6d6d:0:0}::/64
 
 volumes:
   db-data:

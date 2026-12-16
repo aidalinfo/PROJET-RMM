@@ -1,0 +1,39 @@
+# Repli IPv4 seul (issue #9) : pour un hôte où le réseau en double pile de docker-compose.yml ne peut
+# pas être créé (IPv6 désactivé dans le noyau). Le réseau interne redevient IPv4 seul ET Caddy ne publie
+# plus qu'en IPv4 : sans la seconde partie, docker-proxy ferait voir chaque client IPv6 sous l'adresse
+# de la passerelle du pont (liste d'IP, audit, limites de débit). Pas d'enregistrement AAAA.
+#
+# Activation, dans .env (une seule variable, lue par toutes les commandes `docker compose`) :
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.ipv4.yml
+# puis `docker compose down && docker compose up -d` (le réseau est recréé). Ne pas combiner avec
+# RMM_HTTP_PORT=0.0.0.0:80 : l'adresse 0.0.0.0 est déjà posée ici. Doc : installation.md § 3.1.
+#
+# `!reset` et `!override` : Docker Compose 2.24 ou plus récent.
+
+services:
+  db:
+    networks:
+      rmm:
+        ipv6_address: !reset null
+  rmm-server:
+    networks:
+      rmm:
+        ipv6_address: !reset null
+  console:
+    networks:
+      rmm:
+        ipv6_address: !reset null
+  caddy:
+    ports: !override
+      - "0.0.0.0:${RMM_HTTP_PORT:-80}:80/tcp"
+      - "0.0.0.0:${RMM_HTTPS_PORT:-443}:443/tcp"
+    networks:
+      rmm:
+        ipv6_address: !reset null
+
+networks:
+  rmm:
+    enable_ipv6: false
+    ipam:
+      config: !override
+        - subnet: ${RMM_NETWORK_PREFIX:-172.30.0}.0/24
