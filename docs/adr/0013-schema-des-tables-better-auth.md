@@ -13,7 +13,8 @@ schéma `rmm`, alors que la documentation les annonçait dans `public`. Cause, c
   `pg.Pool` sans `search_path`. Better Auth (Kysely) nomme ses tables sans schéma : elles allaient dans le
   premier schéma existant du chemin de recherche par défaut, `"$user", public`.
 - Le rôle applicatif s'appelle `rmm` (`deploy/compose/postgres/10-rmm-role.sh`), et rmm-server crée au
-  démarrage le schéma `rmm` (`CREATE SCHEMA IF NOT EXISTS rmm`, `crates/server-core/src/db.rs`), dont le
+  démarrage le schéma `rmm` s'il manque (`crates/server-core/src/db.rs` ; sur une installation compose,
+  `roles.sql` le crée, issue #149), dont le
   rôle `rmm` est propriétaire. `"$user"` désigne donc ce schéma dès qu'il existe.
 - `rmm-server` et `console-migrate` ne dépendent que de `db` (`deploy/compose/docker-compose.yml`) et
   démarrent ensemble. Si rmm-server passe d'abord, les tables vont dans `rmm`, sinon dans `public`.

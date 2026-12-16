@@ -212,9 +212,21 @@ async fn unlock(conn: &mut PgConnection) -> Result<()> {
 }
 
 async fn migrate_locked(conn: &mut PgConnection) -> Result<()> {
-    sqlx::query("CREATE SCHEMA IF NOT EXISTS rmm")
-        .execute(&mut *conn)
-        .await?;
+    // Sur une installation compose, le schéma est créé par roles.sql et rmm-server n'a pas le droit
+    // CREATE sur la base (issue #149) : PostgreSQL vérifie ce droit AVANT `IF NOT EXISTS`, un
+    // `CREATE SCHEMA IF NOT EXISTS` serait refusé même schéma présent. Ne le créer que s'il manque
+    // (base de développement, tests). Séquence rejouée par deploy/compose/postgres/test-roles.sh.
+    let exists: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = $1)",
+    )
+    .bind(SCHEMA)
+    .fetch_one(&mut *conn)
+    .await?;
+    if !exists {
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS rmm")
+            .execute(&mut *conn)
+            .await?;
+    }
     let applied = applied_versions(conn).await?;
     let pending: Vec<_> = MIGRATOR
         .iter()

@@ -10,6 +10,7 @@
 # Variables : FAUX_PG_DUMP_ECHEC=1 (pg_dump échoue), FAUX_TABLES=<n> (tables déjà en base),
 # FAUX_IMAGES="<image> …" (seules images présentes pour `image inspect` ; absente : toutes présentes),
 # FAUX_RECORD_ECHEC=1 (`rmm-server record-backup` refusé).
+# Les psql et pg_restore superutilisateur ne sont reconnus qu'avec le search_path figé (issue #149).
 set -eu
 
 etat=${FAUX_ETAT:?FAUX_ETAT manquant}
@@ -56,10 +57,10 @@ if [ "${1:-}" = compose ]; then
       [ "${FAUX_PG_DUMP_ECHEC:-0}" = 0 ] || { echo "pg_dump: erreur simulée" >&2; exit 1; }
       printf 'PGDMP-faux-vidage-%s' "$(date +%s)"
       ;;
-    "exec -T db psql"*pg_tables*) echo "${FAUX_TABLES:-0}" ;;
-    "exec -T db psql"*machines*) echo 3 ;;
-    "exec -T db psql"*"delete from auth.session"*) touch "$etat/sessions-purgees" ;;
-    "exec -T db pg_restore"*)
+    "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db psql"*pg_tables*) echo "${FAUX_TABLES:-0}" ;;
+    "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db psql"*machines*) echo 3 ;;
+    "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db psql"*"delete from auth.session"*) touch "$etat/sessions-purgees" ;;
+    "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db pg_restore"*)
       entete=$(dd bs=1 count=5 2>/dev/null)
       cat > /dev/null
       [ "$entete" = PGDMP ] || { echo "pg_restore: entrée invalide" >&2; exit 1; }

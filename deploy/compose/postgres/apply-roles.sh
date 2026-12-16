@@ -19,4 +19,8 @@ until pg_isready --quiet; do
   [ "$tries" -le 60 ] || { echo "PostgreSQL ($PGHOST) injoignable en TCP" >&2; exit 1; }
   sleep 1
 done
+# Session superutilisateur : search_path figé dès la connexion (issue #149), en plus du `SET` en tête de
+# roles.sql. Aucun nom ne se résout dans un schéma qu'un rôle applicatif peut écrire.
+PGOPTIONS='-c search_path=pg_catalog,pg_temp'
+export PGOPTIONS
 exec psql --no-psqlrc -v ON_ERROR_STOP=1 --quiet -f "$here/roles.sql"

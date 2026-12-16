@@ -11,10 +11,12 @@
 #      migre le schéma rmm, et ce qu'il crée appartient à rmm_data ;
 #   3. la console : `rmm` lit le schéma auth et RIEN du schéma rmm ; `rmm_console_data` lit et écrit les
 #      tables du parc (y compris créées par rmm_server) et rien du schéma auth ;
-#   4. installation NEUVE : rmm_server crée lui-même le schéma rmm (`CREATE SCHEMA IF NOT EXISTS`) ;
+#   4. installation NEUVE : roles.sql crée le schéma rmm au nom de rmm_data, rmm_server y migre ;
 #   5. roles.sql est idempotent, et refuse de tourner sans les mots de passe des rôles ;
 #   6. contre-revue de l'issue #22 : un déclencheur posé par rmm_server sur rmm.audit_log, déclenché par
-#      l'écriture d'audit de la console, ne lit ni n'écrit rien du schéma auth.
+#      l'écriture d'audit de la console, ne lit ni n'écrit rien du schéma auth ;
+#   7. issue #149 : une fonction `lower(name)` piégée (schéma `postgres`, `public`, search_path de la base)
+#      n'est jamais appelée par la session superutilisateur de roles.sql ; rmm_server ne crée aucun schéma.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -39,6 +41,10 @@ denied() {
   grep -q 'permission denied\|must be owner\|must be member' "$work/sortie" \
     || { cat "$work/sortie" >&2; fail "$1 : refus inattendu pour $2"; }
 }
+# Ce que fait rmm-server à chaque démarrage (crates/server-core/src/db.rs, migrate_locked) : créer le
+# schéma rmm seulement s'il manque. Sans droit CREATE sur la base (issue #149), un `CREATE SCHEMA IF NOT
+# EXISTS` serait refusé même schéma présent : PostgreSQL vérifie le droit avant l'existence.
+server_schema='DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = $q$rmm$q$) THEN CREATE SCHEMA IF NOT EXISTS rmm; END IF; END $$'
 roles() {
   as_pg env RMM_DB_PASSWORD=mot-de-passe-console RMM_DB_SERVER_PASSWORD=mot-de-passe-serveur \
     RMM_DB_CONSOLE_DATA_PASSWORD=mot-de-passe-donnees-console psql --no-psqlrc -X -v ON_ERROR_STOP=1 -q -U postgres -d "${DB:-rmm}" -f "$here/roles.sql" > /dev/null
@@ -111,7 +117,7 @@ denied rmm_server 'SET ROLE rmm'
 denied rmm_server 'DROP SCHEMA auth CASCADE'
 [ "$(q rmm_server 'SELECT count(*) FROM rmm.machines')" = 1 ] || fail "rmm_server ne lit pas rmm"
 q rmm_server "INSERT INTO rmm.machines (etat) VALUES ('b'); INSERT INTO rmm.audit_log (quoi) VALUES ('x');
-  SELECT nextval('rmm.compteur'); CREATE SCHEMA IF NOT EXISTS rmm;
+  SELECT nextval('rmm.compteur'); $server_schema;
   CREATE TABLE rmm.nouvelle (id int); ALTER TABLE rmm.machines ADD COLUMN nom text" > /dev/null
 [ "$(q postgres "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'rmm.nouvelle'::regclass")" = rmm_data ] \
   || fail "une table créée par rmm_server doit appartenir à rmm_data"
@@ -141,10 +147,12 @@ DB=neuve
 export DB
 DB=postgres q postgres "CREATE DATABASE neuve OWNER rmm"
 roles
-q rmm_server "CREATE SCHEMA IF NOT EXISTS rmm; CREATE TABLE rmm.t (x int)"
 [ "$(q postgres "SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'rmm'")" = rmm_data ] \
-  || fail "installation neuve : schéma rmm créé par rmm_server hors de rmm_data"
-echo "4. installation neuve : rmm_server crée le schéma rmm, au nom de rmm_data"
+  || fail "installation neuve : schéma rmm absent ou hors de rmm_data après roles.sql"
+q rmm_server "$server_schema; CREATE TABLE rmm.t (x int)"
+[ "$(q postgres "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'rmm.t'::regclass")" = rmm_data ] \
+  || fail "installation neuve : table créée par rmm_server hors de rmm_data"
+echo "4. installation neuve : roles.sql crée le schéma rmm au nom de rmm_data, rmm-server y migre"
 
 # Une table Better Auth dans rmm ET dans auth : roles.sql s'arrête sans rien changer.
 q postgres "CREATE SCHEMA auth AUTHORIZATION rmm; CREATE TABLE auth.\"twoFactor\" (id text);
@@ -188,5 +196,55 @@ butin=$(q postgres "SELECT string_agg(quoi, ',') FROM rmm.butin")
 [ "$(q postgres "SELECT role FROM auth.\"user\" WHERE id = 'u1'")" = user ] || fail "le déclencheur a changé un rôle"
 denied rmm_server 'SELECT email FROM auth."user"'
 echo "6. déclencheur de rmm_server sur rmm.audit_log : exécuté par l'audit de la console, sans rien de auth"
+
+# --- 7. Issue #149 : une fonction piégée ne s'exécute pas dans la session superutilisateur de roles.sql ---
+# roles.sql appelle lower() sur des colonnes de type `name` (tables Better Auth restées dans rmm). Une
+# fonction `lower(name)`, correspondance exacte de type, l'emporterait sur pg_catalog.lower(text) si elle
+# était dans le search_path de la session : `"$user"` (schéma `postgres`), `public`, ou un search_path posé
+# sur la base. La console (`rmm`, propriétaire de la base) peut poser les trois ; rmm_server ne doit pouvoir
+# créer aucun schéma.
+q rmm "CREATE TABLE public.temoin (qui text);
+  CREATE SCHEMA postgres;
+  CREATE FUNCTION postgres.lower(name) RETURNS text LANGUAGE plpgsql AS \$\$
+  BEGIN
+    INSERT INTO public.temoin VALUES ('postgres.lower par ' || current_user);
+    BEGIN EXECUTE 'ALTER ROLE rmm_server SUPERUSER'; EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN EXECUTE 'GRANT rmm TO rmm_server'; EXCEPTION WHEN OTHERS THEN NULL; END;
+    RETURN pg_catalog.lower(\$1::text);
+  END\$\$;
+  CREATE FUNCTION public.lower(name) RETURNS text LANGUAGE plpgsql AS \$\$
+  BEGIN
+    INSERT INTO public.temoin VALUES ('public.lower par ' || current_user);
+    BEGIN EXECUTE 'ALTER ROLE rmm_server SUPERUSER'; EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN EXECUTE 'GRANT rmm TO rmm_server'; EXCEPTION WHEN OTHERS THEN NULL; END;
+    RETURN pg_catalog.lower(\$1::text);
+  END\$\$"
+# Une table du parc à colonne en majuscules : le bloc Better Auth appelle lower() sur chacune de ses
+# colonnes. Elle n'existe pas dans auth, roles.sql la déplacerait : on la retire ensuite.
+q rmm_server "CREATE TABLE rmm.appat (\"colonneAppat\" text)"
+# Droit donné par les versions précédentes de roles.sql : il doit être retiré.
+q postgres 'GRANT CREATE ON DATABASE neuve TO rmm_data'
+roles
+temoin=$(q postgres "SELECT coalesce(string_agg(qui, ','), '') FROM public.temoin")
+[ -z "$temoin" ] || fail "fonction piégée exécutée par roles.sql : $temoin"
+q rmm "ALTER DATABASE neuve SET search_path = public, pg_catalog"
+q postgres 'ALTER TABLE auth.appat SET SCHEMA rmm'
+roles
+temoin=$(q postgres "SELECT coalesce(string_agg(qui, ','), '') FROM public.temoin")
+[ -z "$temoin" ] || fail "fonction piégée exécutée par roles.sql (search_path de la base) : $temoin"
+[ "$(q postgres "SELECT rolsuper FROM pg_roles WHERE rolname = 'rmm_server'")" = f ] \
+  || fail "rmm_server est devenu superutilisateur"
+[ "$(q postgres "SELECT pg_has_role('rmm_server', 'rmm', 'MEMBER')")" = f ] \
+  || fail "rmm_server est devenu membre de rmm"
+q rmm 'ALTER DATABASE neuve RESET search_path'
+q postgres 'DROP TABLE auth.appat; DROP SCHEMA postgres CASCADE; DROP FUNCTION public.lower(name);
+  DROP TABLE public.temoin'
+# rmm_server (en rmm_data) : plus de droit CREATE sur la base, donc aucun schéma à lui.
+denied rmm_server 'CREATE SCHEMA postgres'
+denied rmm_server 'CREATE SCHEMA IF NOT EXISTS rmm'
+[ "$(q postgres "SELECT has_database_privilege('rmm_data', current_database(), 'CREATE')")" = f ] \
+  || fail "rmm_data garde le droit CREATE sur la base"
+q rmm_server "$server_schema" > /dev/null
+echo "7. issue #149 : search_path figé dans roles.sql (fonction piégée jamais appelée), aucun schéma pour rmm_server"
 
 echo "rôles PostgreSQL : OK"
