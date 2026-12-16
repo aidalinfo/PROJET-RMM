@@ -61,6 +61,8 @@ export function serverAuth(): Auth {
       mailer: createMailer({ from: config.mailFrom, smtp: config.smtp, production: config.production }),
       audit: serverAudit(),
       aiAccess: serverAiAccess(),
+      // Listes d'IP appliquées au consentement MCP à toutes les organisations du jeton (issue #150).
+      orgAllowlist: serverOrgIpAllowlist(),
     })
   }
   return auth

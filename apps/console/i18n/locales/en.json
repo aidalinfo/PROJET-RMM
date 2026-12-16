@@ -2750,7 +2750,8 @@
       "approve": "Authorize",
       "deny": "Deny",
       "invalid": "Invalid or expired authorization request. Start the connection again from your AI agent.",
-      "failed": "Your decision could not be saved. Please try again."
+      "failed": "Your decision could not be saved. Please try again.",
+      "ipNotAllowed": "Your address is not allowed by the IP allowlist of one of the organizations this agent could read. Authorize it from a network that each of them allows."
     },
     "agents": {
       "server": {

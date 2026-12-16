@@ -30,9 +30,14 @@ Désactivé par défaut. Un **owner** ou un **admin** l'active dans Paramètres 
 le changer) ; le changement est inscrit au journal d'audit (`ai_access.update`). Désactivé,
 l'organisation n'est plus lisible par aucun agent dès l'appel suivant.
 
-La liste d'IP de l'organisation **ne s'applique pas** aux agents IA : claude.ai et ChatGPT appellent depuis
-les serveurs de leur éditeur. L'exploitant peut restreindre `/mcp` à des plages connues
-(`RMM_MCP_ALLOWED_CIDRS`).
+La liste d'IP de l'organisation **ne s'applique pas** aux appels des agents IA (`/mcp`) : claude.ai et
+ChatGPT appellent depuis les serveurs de leur éditeur. L'exploitant peut restreindre `/mcp` à des plages
+connues (`RMM_MCP_ALLOWED_CIDRS`).
+
+Elle s'applique en revanche à l'**autorisation** : l'écran de consentement, `authorize` et le consentement
+sont refusés (403 `IP_NOT_ALLOWED`, audité `mcp_client.ip_denied` au journal de l'organisation) si l'adresse
+de la personne n'est pas admise par la liste de **chacune** des organisations que l'agent pourra lire, et
+pas seulement par celle de l'organisation active (issue #150). Une liste illisible donne 503.
 
 ## 3. Brancher le client
 

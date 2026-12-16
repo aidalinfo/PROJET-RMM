@@ -5,6 +5,8 @@
 // 3. Liste de l'organisation active, quand une source de listes par organisation est branchée. Les
 //    endpoints qui désignent une organisation explicitement n'acceptent que l'organisation active
 //    (crochet `before` de auth.ts) : la liste de l'organisation active est donc celle de la requête.
+//    Exception : l'autorisation d'un client MCP, dont le jeton porte TOUTES les organisations à accès IA
+//    activé de la personne ; leurs listes sont contrôlées par auth.ts (`mcp-consent-ip.ts`, issue #150).
 // Un `X-Forwarded-For` illisible venant d'un proxy de confiance est rejeté (400) ; une liste
 // d'organisation illisible (base en erreur) donne 503 : jamais d'ouverture par défaut.
 // L'adresse retenue est réécrite dans `x-rmm-client-ip` (toute valeur envoyée par le client est

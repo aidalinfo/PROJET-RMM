@@ -25,16 +25,18 @@ import type { Pool } from 'pg'
 
 import { ac, assignableRoles, CREATOR_ROLE, isInstanceAdmin, roles } from '../../shared/access'
 import { PRODUCT_NAME } from '../../shared/brand'
-import { AI_SESSION_REFUSAL_CODES, describeAiSessionRefusal, describeAuthAction, isAuditedAdminAction, type AuditResult, type AuditSink } from './audit'
+import { AI_SESSION_REFUSAL_CODES, describeAiSessionRefusal, describeAuthAction, describeConsentIpRefusal, isAuditedAdminAction, type AuditResult, type AuditSink } from './audit'
 import { billingPlugins, billingReference, billingSchemaPlugin, isOrganizationBillingPath, noteAuthLog, noteBillingFailure, runInWebhookScope, sameRmmMarker, type BillingRuntime } from './billing'
 import { DEFAULT_MCP_REDIRECT_ORIGINS, mcpResourceUrl, type ConsoleConfig } from './config'
 import { invitationKey, isInvitationKey } from './invitation-key'
+import type { OrgIpAllowlist } from './ip-filter'
 import { CLIENT_IP_HEADER } from './ip-filter-handler'
 import { invitationMail, localeFromHeaders, resetPasswordMail, verifyEmailMail } from './mail-templates'
 import type { Mailer } from './mailer'
+import { assertConsentAddressAllowed, authorizationCodeUser, MCP_CONSENT_IP_REFUSAL_CODES } from './mcp-consent-ip'
 import { revokeOAuthTokensOfUser } from './mcp-tokens'
 import { assertMcpRegistration, isOpenOAuthPath, MCP_ACCESS_TOKEN_TTL_SECONDS, MCP_OAUTH_SCOPES, MCP_RATE_LIMITS, MCP_REFRESH_TOKEN_TTL_SECONDS, normalizeMcpRegistration } from './mcp-oauth'
-import { createAiAccessReader, createAiSessionReader, createOrgRemnantsReader, type AiAccessReader, type AiSessionReader, type OrgRemnantsReader } from './rmm-schema'
+import { createAiAccessReader, createAiSessionReader, createOrgRemnantsReader, createRmmOrgIpAllowlist, type AiAccessReader, type AiSessionReader, type OrgRemnantsReader } from './rmm-schema'
 
 /** Nom Better Auth, émetteur TOTP et nom de la ressource MCP (« PALMI MCP ») : le nom affiché du produit. */
 export const APP_NAME = PRODUCT_NAME
@@ -78,6 +80,11 @@ export interface AuthDeps {
   dataPool?: Pool
   /** Réglage « Accès des agents IA » (`rmm.org_ai_access`) ; un autre schéma n'est donné que par les tests. */
   aiAccess?: AiAccessReader
+  /**
+   * Listes d'IP par organisation (`rmm.ip_allowlist_entries`), appliquées au consentement MCP à TOUTES les
+   * organisations que le jeton portera (issue #150) ; une autre source n'est donnée que par les tests.
+   */
+  orgAllowlist?: OrgIpAllowlist
   /** Ce qui reste du parc d'une organisation (schéma `rmm`) ; un autre schéma n'est donné que par les tests. */
   orgRemnants?: OrgRemnantsReader
   /** Sessions de dépannage visuel d'un agent IA (schéma `rmm`) ; un autre schéma n'est donné que par les tests. */
@@ -167,6 +174,21 @@ async function firstOrganization(pool: Pool, userId: string): Promise<string | n
 function text(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
 }
+
+function textList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string' && v.length > 0) : []
+}
+
+/** Adresse du client résolue par le filtre IP (`x-rmm-client-ip`), `null` si inconnue. */
+function clientIpOf(ctx: { headers?: Headers; request?: Request }): string | null {
+  return ctx.headers?.get(CLIENT_IP_HEADER) || ctx.request?.headers.get(CLIENT_IP_HEADER) || null
+}
+
+/**
+ * Points du protocole OAuth où la personne autorise un client MCP : la liste d'IP de chaque organisation
+ * que le jeton portera y est appliquée (issue #150, `mcp-consent-ip.ts`).
+ */
+const CONSENT_IP_CHECKED_PATHS: ReadonlySet<string> = new Set(['/oauth2/authorize', '/oauth2/continue', '/oauth2/consent'])
 
 /**
  * Chemins où une organisation autre que l'active peut être désignée : changer d'organisation, et les
@@ -322,6 +344,7 @@ export function buildAuthOptions(deps: AuthDeps) {
   const aiAccess = deps.aiAccess ?? createAiAccessReader(pool, 'rmm', dataPool)
   const orgRemnants = deps.orgRemnants ?? createOrgRemnantsReader(dataPool)
   const aiSessions = deps.aiSessions ?? createAiSessionReader(dataPool)
+  const consentIp = { aiAccess, orgAllowlist: deps.orgAllowlist ?? createRmmOrgIpAllowlist(dataPool) }
   const mcpEnabled = config.mcpEnabled === true
   /**
    * Compte visé par une réinitialisation de mot de passe, lu AVANT (le jeton est consommé par l'endpoint),
@@ -335,6 +358,8 @@ export function buildAuthOptions(deps: AuthDeps) {
    * par l'endpoint), par requête, pour l'audit du crochet `after`.
    */
   const stopImpersonations = new WeakMap<Request, { userId: string; impersonatedBy: string }>()
+  /** Refus déjà audités par le crochet de base `verification` (issue #150) : pas de seconde entrée. */
+  const auditedRefusals = new WeakSet<object>()
   // Le schéma de la facturation existe toujours (migration stable) ; ses routes, seulement si configurée.
   const billing = deps.billing
     ? billingPlugins({ billing: deps.billing, pool, audit, recordAudit: (ctx, returned) => recordAudit(ctx as HookCtx, returned) })
@@ -430,6 +455,14 @@ export function buildAuthOptions(deps: AuthDeps) {
       if (impersonatorOf(session?.session)) {
         throw new APIError('FORBIDDEN', { code: 'IMPERSONATION_FORBIDDEN', message: 'Not available while impersonating a user' })
       }
+    }
+    // Autorisation MCP : la liste d'IP de CHAQUE organisation que le jeton portera doit admettre l'adresse,
+    // pas seulement celle de l'organisation active (issue #150). Avant l'endpoint : aucun consentement
+    // n'est enregistré. Refuser (`accept: false`) n'accorde rien et reste possible. Les codes émis par un
+    // autre chemin (connexion avec `oauth_query`) sont contrôlés à leur création (`databaseHooks`).
+    if (CONSENT_IP_CHECKED_PATHS.has(ctx.path ?? '') && !(ctx.path === '/oauth2/consent' && body.accept === false)) {
+      const session = await sessionOf(ctx)
+      if (session) await assertConsentAddressAllowed(consentIp, session.user.id, clientIpOf(ctx))
     }
     if (ctx.path === '/admin/stop-impersonating' && ctx.request) {
       const session = await sessionOf(ctx)
@@ -553,11 +586,21 @@ export function buildAuthOptions(deps: AuthDeps) {
     // (`ctx.error(...)`, dont le plugin Stripe), classe parente de celle de Better Auth. Avec
     // `instanceof`, ces échecs (ex. refus de Stripe, 400) étaient audités comme des réussites.
     const error = isAPIError(returned) ? returned : null
+    if (error && auditedRefusals.has(error)) return
     // Refus de la garde des sessions d'agent IA : toujours audité, chemin décrit ou non (issue #49).
     const errorCode = (error?.body as { code?: unknown } | undefined)?.code
     const aiRefusal = typeof errorCode === 'string' && AI_SESSION_REFUSAL_CODES.has(errorCode) ? errorCode : null
+    // Refus du contrôle des listes d'IP au consentement MCP : toujours audité (issue #150), au journal de
+    // chaque organisation dont la liste refuse l'adresse.
+    const ipRefusal = typeof errorCode === 'string' && MCP_CONSENT_IP_REFUSAL_CODES.has(errorCode) ? errorCode : null
+    const refusedOrganizations = ipRefusal ? textList((error?.body as { refusedOrganizations?: unknown } | undefined)?.refusedOrganizations) : []
     const described = describeAuthAction(ctx.path ?? '', body, error ? undefined : returned)
-    const description = aiRefusal ? describeAiSessionRefusal(ctx.path ?? '', ctx.request?.method ?? null, described) : described
+    const method = ctx.request?.method ?? null
+    const description = aiRefusal
+      ? describeAiSessionRefusal(ctx.path ?? '', method, described)
+      : ipRefusal
+        ? describeConsentIpRefusal(ctx.path ?? '', method, described)
+        : described
     if (!description) return
     // Consentement : le client n'est cru que d'une demande dont la signature est vérifiée.
     if (ctx.path === '/oauth2/consent') {
@@ -609,7 +652,10 @@ export function buildAuthOptions(deps: AuthDeps) {
         ip,
         details,
       }
-      await audit.record(entry)
+      // Refus d'adresse au consentement MCP : une entrée au journal de chaque organisation qui refuse.
+      for (const org of refusedOrganizations.length > 0 ? refusedOrganizations : [organizationId]) {
+        await audit.record({ ...entry, organizationId: org })
+      }
       // Début et fin d'une usurpation réussie : aussi au journal de CHAQUE organisation du membre usurpé,
       // que l'organisation lit (le journal de l'instance lui est fermé ; issues #6, #95).
       const impersonated = result === 'success' ? (ctx.path === '/admin/impersonate-user' ? text(body?.userId) : stopped?.userId) : null
@@ -740,6 +786,33 @@ export function buildAuthOptions(deps: AuthDeps) {
       additionalFields: { stepUpAt: { type: 'date', required: false, input: false } },
     },
     databaseHooks: {
+      verification: {
+        create: {
+          // Filet de l'issue #150 : AUCUN code d'autorisation OAuth n'est émis si la liste d'IP d'une
+          // organisation que le jeton portera refuse l'adresse, quel que soit le chemin qui l'émet
+          // (`/oauth2/authorize`, `/oauth2/consent`, `/oauth2/continue`, ou le crochet du fournisseur après
+          // une connexion qui porte `oauth_query`). Une erreur (et non `false`) : le fournisseur
+          // redirigerait sinon vers le client avec un code inexistant.
+          before: async (verification, ctx) => {
+            const userId = authorizationCodeUser((verification as { value?: unknown }).value)
+            if (userId === null) return
+            if (!userId) throw new APIError('FORBIDDEN', { code: 'AUTHORIZATION_CODE_WITHOUT_USER', message: 'Authorization code without a user' })
+            // Sans requête (appel interne), adresse inconnue : refusée par toute organisation restreinte.
+            try {
+              await assertConsentAddressAllowed(consentIp, userId, ctx ? clientIpOf(ctx) : null)
+            } catch (error) {
+              // Audité ici : après une connexion, c'est le crochet `after` du FOURNISSEUR qui émet le code,
+              // après le nôtre. `auditedRefusals` évite une seconde entrée quand notre crochet `after` voit
+              // aussi l'erreur (endpoints du protocole).
+              if (ctx && isAPIError(error)) {
+                await recordAudit(ctx as unknown as HookCtx, error)
+                auditedRefusals.add(error)
+              }
+              throw error
+            }
+          },
+        },
+      },
       user: {
         create: {
           // Un compte créé depuis une invitation : la clé du lien, reçue par courriel à cette adresse,

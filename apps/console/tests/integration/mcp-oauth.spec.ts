@@ -23,7 +23,8 @@ import {
   createMcpConsentHandler,
   createProtectedResourceHandler,
 } from '../../server/lib/mcp-handlers'
-import { createAiAccessReader, type AiAccessReader } from '../../server/lib/rmm-schema'
+import type { OrgIpAllowlist } from '../../server/lib/ip-filter'
+import { createAiAccessReader, createRmmOrgIpAllowlist, type AiAccessReader } from '../../server/lib/rmm-schema'
 import { ensureMcpClientScopes } from '../../server/lib/mcp-oauth'
 import { migrate } from '../../server/scripts/migrate'
 import { BASE_URL, Client, totp, uniqueTestIp, type WebHandler } from './helpers'
@@ -40,6 +41,9 @@ const email = (key: string) => `${key}-${RUN}@mcp.example`
 let pool: pg.Pool
 let auth: Auth
 let aiAccess: AiAccessReader
+/** Listes d'IP par organisation (table du schéma de la suite) ; `allowlistBroken` simule une base en erreur. */
+let allowlistBroken = false
+let orgAllowlist: OrgIpAllowlist
 /** Requête web : `/api/auth/*` vers Better Auth, le reste vers les routes Nitro montées comme en production. */
 let server: WebHandler
 let savedJwks: unknown[] = []
@@ -61,12 +65,20 @@ beforeAll(async () => {
     `create table ${AI_SCHEMA}.org_ai_access (org_id text primary key, enabled boolean not null default false, updated_at timestamptz, updated_by text)`,
   )
   aiAccess = createAiAccessReader(pool, AI_SCHEMA)
+  // Même DDL utile que `rmm.ip_allowlist_entries` (migration 0004) : organisation, plage, échéance.
+  await pool.query(`create table ${AI_SCHEMA}.ip_allowlist_entries (organization_id text not null, cidr cidr not null, expires_at timestamptz)`)
+  const allowlist = createRmmOrgIpAllowlist(pool, AI_SCHEMA)
+  orgAllowlist = {
+    enabled: true,
+    allowedCidrs: (organizationId) => (allowlistBroken ? Promise.reject(new Error('base des listes en panne (test)')) : allowlist.allowedCidrs(organizationId)),
+  }
   auth = createAuth({
     config: { baseUrl: BASE_URL, secret: SECRET, jwtIssuer: BASE_URL, jwtAudience: 'rmm-server', production: false, mcpRedirectOrigins: ['https://claude.ai'], mcpEnabled: true },
     pool,
     mailer: createMemoryMailer(),
     audit,
     aiAccess,
+    orgAllowlist,
   })
 
   const router = createRouter()
@@ -75,7 +87,7 @@ beforeAll(async () => {
   router.get('/.well-known/oauth-authorization-server', createIssuerMetadataHandler({ auth: () => auth, enabled: () => true, document: 'oauth-authorization-server' }))
   router.get('/.well-known/oauth-authorization-server/**:path', createIssuerMetadataHandler({ auth: () => auth, enabled: () => true, document: 'oauth-authorization-server', insertedPath: true }))
   router.get('/.well-known/openid-configuration', createIssuerMetadataHandler({ auth: () => auth, enabled: () => true, document: 'openid-configuration' }))
-  router.get('/api/console/mcp-consent', createMcpConsentHandler({ auth: () => auth, aiAccess: () => aiAccess }))
+  router.get('/api/console/mcp-consent', createMcpConsentHandler({ auth: () => auth, aiAccess: () => aiAccess, orgAllowlist: () => orgAllowlist }))
   router.get('/api/console/mcp-clients', createMcpClientsListHandler({ auth: () => auth, pool: () => pool }))
   router.delete('/api/console/mcp-clients/:clientId', createMcpClientRevokeHandler({ auth: () => auth, pool: () => pool, audit: () => audit }))
   const app = createApp()
@@ -84,7 +96,7 @@ beforeAll(async () => {
   server = (request) => (new URL(request.url).pathname.startsWith('/api/auth/') ? auth.handler(request) : web(request))
 
   const ctx = await auth.$context
-  for (const key of ['alice', 'bob', 'carol', 'dave', 'erin', 'frank', 'gina', 'hugo', 'ines', 'jules', 'kim', 'admin']) {
+  for (const key of ['alice', 'bob', 'carol', 'dave', 'erin', 'frank', 'gina', 'hugo', 'ines', 'jules', 'kim', 'lena', 'admin']) {
     const created = await ctx.internalAdapter.createUser({ email: email(key), name: `${key} ${RUN}`, emailVerified: true, role: key === 'admin' ? 'admin' : 'user' }, { method: 'admin' })
     await ctx.internalAdapter.linkAccount({ userId: created.id, providerId: 'credential', accountId: created.id, password: await ctx.password.hash(PASSWORD) })
     users[key] = created.id
@@ -651,5 +663,143 @@ describe('#95 : aucun accès MCP accordé pendant une usurpation', () => {
     expect((await pool.query(`select 1 from "oauthConsent" where "clientId" = $1`, [clientId])).rowCount).toBe(0)
     expect((await pool.query(`select 1 from "oauthRefreshToken" where "clientId" = $1`, [clientId])).rowCount).toBe(0)
     expect((await admin.post('/admin/stop-impersonating')).status).toBe(200)
+  })
+})
+
+// Issue #150 : le jeton porte TOUTES les organisations à accès IA activé de la personne, le filtre IP
+// n'applique que la liste de l'organisation ACTIVE. Léna est propriétaire de R (liste fermée à 10.0.0.0/8,
+// accès IA activé) et de L (sans liste, accès IA activé) ; ses adresses de test (198.18.0.0/15) sont hors
+// de la liste de R. Aucune autorisation MCP ne doit aboutir depuis ces adresses, quelle que soit
+// l'organisation active, et aucun code ne doit être émis, même par la connexion qui porte `oauth_query`.
+describe('#150 : liste d’IP de chaque organisation du jeton au consentement MCP', () => {
+  let admittedCount = 0
+  /** Adresse admise par la liste de R, distincte à chaque connexion (limite de débit de la connexion). */
+  const admittedIp = () => `10.20.31.${++admittedCount}`
+
+  beforeAll(async () => {
+    const create = async (slug: string) => {
+      const org = await auth.api.createOrganization({ body: { name: `MCP ${slug} ${RUN}`, slug: `mcp-${slug}-${RUN}`, userId: users.lena, metadata: { rmm: { kind: 'client' } } } })
+      if (!org) throw new Error(`organisation ${slug} non créée`)
+      return org.id
+    }
+    orgs.r = await create('r')
+    orgs.l = await create('l')
+    await pool.query(`insert into ${AI_SCHEMA}.org_ai_access (org_id, enabled, updated_at) values ($1, true, now()), ($2, true, now())`, [orgs.r, orgs.l])
+    await pool.query(`insert into ${AI_SCHEMA}.ip_allowlist_entries (organization_id, cidr) values ($1, '10.0.0.0/8')`, [orgs.r])
+  })
+
+  /** Léna connectée depuis `ip`, organisation active `active` (`null` : aucune). */
+  async function lena(ip: string, active: string | null): Promise<Client> {
+    const client = new Client(auth, ip)
+    await client.signIn(email('lena'), PASSWORD)
+    if (active) expect((await client.post('/organization/set-active', { organizationId: active })).status).toBe(200)
+    else await pool.query(`update "session" set "activeOrganizationId" = null where "userId" = $1`, [users.lena])
+    return client
+  }
+
+  const consentRows = async (clientId: string) => (await pool.query(`select 1 from "oauthConsent" where "clientId" = $1 and "userId" = $2`, [clientId, users.lena])).rowCount
+  const ipDenials = (clientId: string | null) => audit.entries.filter((e) => e.action === 'mcp_client.ip_denied' && (clientId === null || e.target.id === clientId))
+
+  /** Demande signée obtenue depuis une adresse admise (écran /consent), puis la session passe à `refusedIp`. */
+  async function signedRequestThenMove(active: string | null) {
+    const clientId = await registerClient(`Claude (#150 ${active ?? 'sans'})`)
+    const client = await lena(admittedIp(), active)
+    const loc = redirectOf(await client.get(authorizePath(clientId, pkce().challenge)))
+    expect(loc.pathname).toBe('/consent')
+    client.ip = uniqueTestIp()
+    return { clientId, client, oauthQuery: loc.search.slice(1) }
+  }
+
+  for (const [label, activeKey] of [['L (sans liste) active', 'l'], ['aucune organisation active', null]] as const) {
+    it(`${label} : authorize, écran et consent refusés (403 IP_NOT_ALLOWED), aucun consentement ; audit au journal de R`, async () => {
+      const active = activeKey ? (orgs[activeKey] as string) : null
+      const { clientId, client, oauthQuery } = await signedRequestThenMove(active)
+
+      const authorize = await client.get(authorizePath(clientId, pkce().challenge))
+      expect([authorize.status, authorize.json?.code], JSON.stringify(authorize.json)).toEqual([403, 'IP_NOT_ALLOWED'])
+      const screen = await client.send(server, 'GET', `/api/console/mcp-consent?${new URLSearchParams({ oauth_query: oauthQuery })}`)
+      expect([screen.status, screen.json?.data?.code], JSON.stringify(screen.json)).toEqual([403, 'IP_NOT_ALLOWED'])
+      const consent = await client.post('/oauth2/consent', { accept: true, oauth_query: oauthQuery })
+      expect([consent.status, consent.json?.code], JSON.stringify(consent.json)).toEqual([403, 'IP_NOT_ALLOWED'])
+      expect(await consentRows(clientId)).toBe(0)
+
+      // Refuser reste possible : rien n'est accordé, le client reçoit access_denied.
+      const denied = await client.post('/oauth2/consent', { accept: false, oauth_query: oauthQuery })
+      expect(redirectOf(denied).searchParams.get('error')).toBe('access_denied')
+      expect(await consentRows(clientId)).toBe(0)
+
+      const entries = ipDenials(clientId)
+      expect(entries.length, JSON.stringify(entries)).toBeGreaterThanOrEqual(1)
+      expect(entries.every((e) => e.organizationId === orgs.r && e.result === 'denied' && e.actor.userId === users.lena)).toBe(true)
+      expect(entries.some((e) => e.details.requestedAction === 'mcp_client.consent')).toBe(true)
+    })
+  }
+
+  it('consentement existant : la connexion avec oauth_query depuis une adresse refusée n’émet aucun code', async () => {
+    const clientId = await registerClient('Claude (#150 connexion)')
+    // Consentement accordé depuis une adresse admise par R.
+    await authorizeAndExchange(await lena(admittedIp(), orgs.l as string), clientId)
+    expect(await consentRows(clientId)).toBe(1)
+
+    // Témoin : depuis une adresse admise, la connexion avec la demande signée rend directement le code.
+    const loginOk = redirectOf(await anonymous('GET', `/api/auth${authorizePath(clientId, pkce().challenge)}`))
+    const ok = await new Client(auth, admittedIp()).post('/sign-in/email', { email: email('lena'), password: PASSWORD, oauth_query: loginOk.search.slice(1) })
+    expect(ok.status, JSON.stringify(ok.json)).toBe(200)
+    expect(redirectOf(ok).searchParams.get('code')).toBeTruthy()
+
+    // Depuis une adresse refusée par R : la connexion ne délivre aucun code.
+    const deniedBefore = ipDenials(null).filter((e) => e.organizationId === orgs.r && e.actor.userId === users.lena).length
+    const login = redirectOf(await anonymous('GET', `/api/auth${authorizePath(clientId, pkce().challenge)}`))
+    const refused = await new Client(auth).post('/sign-in/email', { email: email('lena'), password: PASSWORD, oauth_query: login.search.slice(1) })
+    expect([refused.status, refused.json?.code], JSON.stringify(refused.json)).toEqual([403, 'IP_NOT_ALLOWED'])
+    expect(JSON.stringify(refused.json)).not.toContain('code=')
+    expect(refused.headers.get('location') ?? '').not.toContain('code=')
+    const deniedAfter = ipDenials(null).filter((e) => e.organizationId === orgs.r && e.actor.userId === users.lena)
+    console.info('[mesure] audit du refus à la connexion :', JSON.stringify(deniedAfter.at(-1)?.details))
+    expect(deniedAfter.length).toBe(deniedBefore + 1)
+  })
+
+  it('adresse admise par toutes les listes : parcours intact, le jeton porte R et L', async () => {
+    const clientId = await registerClient('Claude (#150 admis)')
+    const tokens = await authorizeAndExchange(await lena(admittedIp(), orgs.l as string), clientId)
+    const claims = decodeJwt(tokens.access_token).payload as { orgs: { id: string }[] }
+    expect(claims.orgs.map((o) => o.id).sort()).toEqual([orgs.r, orgs.l].sort())
+  })
+
+  it('liste de R entièrement expirée : refus, même depuis une adresse qu’elle listait', async () => {
+    const clientId = await registerClient('Claude (#150 expirée)')
+    const client = await lena(admittedIp(), orgs.l as string)
+    await pool.query(`update ${AI_SCHEMA}.ip_allowlist_entries set expires_at = now() - interval '1 hour' where organization_id = $1`, [orgs.r])
+    try {
+      const res = await client.get(authorizePath(clientId, pkce().challenge))
+      expect([res.status, res.json?.code], JSON.stringify(res.json)).toEqual([403, 'IP_NOT_ALLOWED'])
+    } finally {
+      await pool.query(`update ${AI_SCHEMA}.ip_allowlist_entries set expires_at = null where organization_id = $1`, [orgs.r])
+    }
+    expect(await consentRows(clientId)).toBe(0)
+  })
+
+  it('listes illisibles : 503 IP_ALLOWLIST_UNAVAILABLE, jamais d’ouverture', async () => {
+    const clientId = await registerClient('Claude (#150 panne)')
+    const client = await lena(admittedIp(), orgs.l as string)
+    allowlistBroken = true
+    try {
+      const res = await client.get(authorizePath(clientId, pkce().challenge))
+      expect([res.status, res.json?.code], JSON.stringify(res.json)).toEqual([503, 'IP_ALLOWLIST_UNAVAILABLE'])
+    } finally {
+      allowlistBroken = false
+    }
+  })
+
+  it('accès des agents IA désactivé pour R : sa liste ne bloque plus (R n’entre pas dans le jeton)', async () => {
+    const clientId = await registerClient('Claude (#150 sans IA)')
+    const client = await lena(uniqueTestIp(), orgs.l as string)
+    await pool.query(`update ${AI_SCHEMA}.org_ai_access set enabled = false where org_id = $1`, [orgs.r])
+    try {
+      const tokens = await authorizeAndExchange(client, clientId)
+      expect((decodeJwt(tokens.access_token).payload as { orgs: { id: string }[] }).orgs.map((o) => o.id)).toEqual([orgs.l])
+    } finally {
+      await pool.query(`update ${AI_SCHEMA}.org_ai_access set enabled = true where org_id = $1`, [orgs.r])
+    }
   })
 })

@@ -39,7 +39,8 @@ const oauthQuery = import.meta.client ? window.location.search.replace(/^\?/, ''
 const hasRequest = new URLSearchParams(oauthQuery).has('sig')
 
 const info = ref<ConsentInfo | null>(null)
-const state = ref<'pending' | 'ready' | 'invalid'>(hasRequest ? 'pending' : 'invalid')
+// `ipDenied` : la liste d'IP d'une organisation que l'agent pourrait lire refuse l'adresse (issue #150).
+const state = ref<'pending' | 'ready' | 'invalid' | 'ipDenied'>(hasRequest ? 'pending' : 'invalid')
 const busy = ref(false)
 const failed = ref(false)
 
@@ -54,8 +55,8 @@ async function load() {
   try {
     info.value = await $fetch<ConsentInfo>('/api/console/mcp-consent', { query: { oauth_query: oauthQuery } })
     state.value = 'ready'
-  } catch {
-    state.value = 'invalid'
+  } catch (error) {
+    state.value = (error as { data?: { data?: { code?: string } } })?.data?.data?.code === 'IP_NOT_ALLOWED' ? 'ipDenied' : 'invalid'
   }
 }
 void load()
@@ -79,6 +80,11 @@ async function decide(accept: boolean) {
   <AuthHeading :title="info ? $t('mcp.consent.title', { name: info.clientName }) : $t('mcp.consent.pageTitle')" :subtitle="$t('mcp.consent.subtitle')" />
 
   <p v-if="state === 'pending'" class="m-0 text-(--text-2)">{{ $t('common.loading') }}</p>
+
+  <div v-else-if="state === 'ipDenied'" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-ui" data-test="consent-ip-denied">
+    <RmmIcon name="error" :size="18" class="text-(--err)" />
+    <span>{{ $t('mcp.consent.ipNotAllowed') }}</span>
+  </div>
 
   <div v-else-if="state === 'invalid' || !info" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-ui" data-test="consent-invalid">
     <RmmIcon name="error" :size="18" class="text-(--err)" />
