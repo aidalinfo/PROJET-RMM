@@ -185,7 +185,7 @@ test('JSON-LD valide : éditeur, site, logiciel sur chaque page ; fil d’Ariane
       assert.equal(app.offers[1].priceSpecification.valueAddedTaxIncluded, false, `${name} : prix HT`)
       // SaaS pas encore ouvert : l'offre cloud n'est pas disponible aujourd'hui ; le libre l'est
       assert.equal(app.offers[0].availability, 'https://schema.org/InStock')
-      assert.equal(app.offers[1].availability, TARIFS.saasOuvert ? 'https://schema.org/InStock' : 'https://schema.org/PreOrder', `${name} : SaaS disponible`)
+      assert.equal(app.offers[1].availability, TARIFS.saasOuvert ? 'https://schema.org/InStock' : undefined, `${name} : SaaS disponible`)
       assert.equal(app.offers[1].priceSpecification.price, app.offers[1].price)
       assert.equal(app.softwareVersion, VERSION, `${name} : softwareVersion`)
       assert.match(VERSION, /^\d+\.\d+\.\d+$/)
@@ -550,4 +550,25 @@ test('le widget ALTCHA est servi par le site : script du paquet vendorisé, aucu
     const html = read(fileOf('accueil', l))
     assert.match(html, /<altcha-widget class="lead-altcha" name="altcha"/)
   }
+})
+
+// Correctif juridique #216 : l'offre hébergée n'est qu'annoncée (liste d'attente), sans fournisseur ni contrat prouvés.
+// Les pages juridiques (mentions légales, confidentialité) nomment l'hébergeur actuel du site : hors périmètre.
+test('offre hébergée : aucun fournisseur nommé, aucun PreOrder, libellés et ligne Contrat du correctif juridique', () => {
+  const publics = [...htmlFiles().filter((f) => !f.startsWith('juridique/')), 'llms.txt', 'llms-full.txt']
+  for (const f of publics) {
+    const t = read(f)
+    assert.ok(!/scaleway/i.test(t), `${f} : fournisseur nommé`)
+    assert.ok(!/PreOrder/.test(t), `${f} : PreOrder`)
+    assert.ok(!/h[ée]berg[ée]e? en France par|hosted in France by|Rejoindre la liste d’attente SaaS|Join the SaaS waitlist/.test(t), `${f} : ancienne formulation`)
+  }
+  const heb = { fr: read(fileOf('hebergement', 'fr')), en: read(fileOf('hebergement', 'en')) }
+  assert.ok(heb.fr.includes('Hébergement en France prévu ; le fournisseur et le périmètre des données seront confirmés avant l’ouverture.'))
+  assert.ok(heb.fr.includes('Conditions contractuelles et modalités de renouvellement communiquées avant l’ouverture'))
+  assert.ok(!heb.fr.includes('tacitement'))
+  assert.ok(heb.en.includes('Hosting in France is planned; the provider and data scope will be confirmed before launch.'))
+  assert.ok(heb.en.includes('Contract terms and renewal arrangements will be provided before launch'))
+  assert.ok(!heb.en.includes('renewed automatically'))
+  for (const f of [fileOf('accueil', 'fr'), fileOf('tarifs', 'fr'), fileOf('hebergement', 'fr')]) assert.ok(read(f).includes('Demander à rejoindre la liste d’attente SaaS'), f)
+  for (const f of [fileOf('accueil', 'en'), fileOf('tarifs', 'en'), fileOf('hebergement', 'en')]) assert.ok(read(f).includes('Request to join the SaaS waitlist'), f)
 })

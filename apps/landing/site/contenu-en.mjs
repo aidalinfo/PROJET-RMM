@@ -699,7 +699,7 @@ export const EN = {
     description: 'Install PALMI on your Linux server with Docker Compose, without third-party accounts, or let Pulse myIT host it: the same open-source software either way.',
     kick: 'Hosting',
     h1: 'On your server, or hosted for you.',
-    lede: 'PALMI installs right now on your own Linux server with Docker Compose, without any third-party account. The offer hosted in France by Pulse myIT is not open yet: a waitlist lets you hear when it opens. It is the same open-source software either way, with the same features.',
+    lede: 'PALMI installs right now on your own Linux server with Docker Compose, without any third-party account. The hosted offer, whose hosting in France by Pulse myIT is planned, is not open yet: a waitlist lets you hear when it opens. It is the same open-source software either way, with the same features.',
     resume: 'Self-hosting with Docker Compose now; the offer hosted by Pulse myIT soon.',
     ctas: [{ href: LIENS.installation, text: 'Installation guide', primary: true }, { href: '#offre-hebergee', text: 'Hosted offer' }],
     body: [
@@ -728,10 +728,10 @@ export const EN = {
         body: table(['Point', 'Offer hosted by Pulse myIT'], [
           ['Software', 'The same open-source software, with the same features'],
           ['Service', 'Hosting and updates; migration, agent installation, training and specific assistance only if the order includes them'],
-          ['Hosting', 'In France: Scaleway, Paris region'],
+          ['Hosting', 'Hosting in France is planned; the provider and data scope will be confirmed before launch.'],
           ['Availability', `Not open yet: waitlist; planned pricing from ${eur(T.cloud.mensuel, L)} per device per month excluding VAT (<a href="/en/pricing/">Pricing</a>)`],
           ['Ordering', 'On quotation, for business customers; no online sign-up'],
-          ['Contract', 'Monthly, renewed automatically, can be ended at each term'],
+          ['Contract', 'Contract terms and renewal arrangements will be provided before launch'],
           ['Assistance', 'Business days, 9 am to 6 pm, with no guaranteed response time'],
           ['Terms', 'See the <a href="/juridique/cgv.html" hreflang="fr">terms of sale</a> (in French)']
         ], 'Hosted offer') + prose(`<p>Join the waitlist to hear when it opens.</p>
@@ -752,9 +752,9 @@ export const EN = {
     description: `Self-hosted PALMI is free and unlimited right now. The SaaS, planned from ${eur(T.cloud.mensuel, L)} per device per month excluding VAT, opens via a waitlist.`,
     kick: 'Pricing',
     h1: 'Free on your server now, as SaaS soon.',
-    lede: `Self-hosted PALMI, under the AGPL-3.0 license, is available right now: free, unlimited, every feature included. The SaaS, hosted in France by Pulse myIT, is not open yet; its planned pricing starts at ${eur(T.cloud.mensuel, L)} per device per month excluding VAT. A waitlist is open.`,
+    lede: `Self-hosted PALMI, under the AGPL-3.0 license, is available right now: free, unlimited, every feature included. The SaaS, whose hosting in France by Pulse myIT is planned, is not open yet; its planned pricing starts at ${eur(T.cloud.mensuel, L)} per device per month excluding VAT. A waitlist is open.`,
     resume: `Free self-hosted open source now; SaaS planned from ${eur(T.cloud.mensuel, L)} per device per month excluding VAT.`,
-    ctas: [{ href: LIENS.installation, text: 'Self-host PALMI', primary: true }, { href: bouton('listeAttente', L), text: 'Join the SaaS waitlist' }],
+    ctas: [{ href: LIENS.installation, text: 'Self-host PALMI', primary: true }, { href: bouton('listeAttente', L), text: 'Request to join the SaaS waitlist' }],
     body: [
       {
         title: 'What is available now?',
@@ -780,7 +780,7 @@ export const EN = {
           { icon: 'i-apartment', title: 'Unlimited users', text: 'As many technicians as you need, with no per-user cost.' },
           { icon: 'i-check-circle', title: 'Every feature', text: 'No reserved feature, self-hosted or as SaaS.' },
           { icon: 'i-policy', title: 'Unlimited AI agents, your AI over MCP', text: 'Your own AI connects over MCP, at no extra cost.' },
-          { icon: 'i-dns', title: 'Hosted in France', text: 'The SaaS will run at Scaleway, Paris region.' }
+          { icon: 'i-dns', title: 'Hosting in France planned', text: 'The provider and data scope will be confirmed before launch.' }
         ])
       },
       {
@@ -811,7 +811,7 @@ export const EN = {
         titre: 'The product',
         questions: [
           { q: 'What is PALMI?', a: '<p>PALMI is an open-source web console for device management and remote control: remote desktop and terminal, scripts, software deployment, Windows updates and event logs, audit log. An agent installed on each device connects it to the server. <a href="/en/features/">All features</a>.</p>' },
-          { q: 'Is PALMI free?', a: `<p>The software is open source, under AGPL-3.0, and can be self-hosted for free, with no limit, no paid feature and no third-party account. The SaaS, hosted in France by Pulse myIT, is not open yet: its planned pricing starts at ${eur(T.cloud.mensuel, L)} per device per month excluding VAT, with a waitlist. Open-source support and services (migration, installation, training) are paid. <a href="/en/pricing/">Pricing</a>.</p>` },
+          { q: 'Is PALMI free?', a: `<p>The software is open source, under AGPL-3.0, and can be self-hosted for free, with no limit, no paid feature and no third-party account. The SaaS, whose hosting in France by Pulse myIT is planned, is not open yet: its planned pricing starts at ${eur(T.cloud.mensuel, L)} per device per month excluding VAT, with a waitlist. Open-source support and services (migration, installation, training) are paid. <a href="/en/pricing/">Pricing</a>.</p>` },
           { q: 'What does PALMI not do?', a: '<p>No ticketing, no CMDB, no monitoring or alerting, no managed backup or antivirus, no Intel AMT, no desktop app for technicians, no iOS agent. <a href="/en/open-source/">Open source</a>.</p>' },
           { q: 'How many devices?', a: '<p>PALMI is designed for about a hundred agents per instance, and must handle a thousand without a rewrite. A server with 2 vCPUs and 4 GB of memory is enough for about a hundred agents.</p>' }
         ]

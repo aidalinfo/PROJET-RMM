@@ -9,7 +9,7 @@ import { esc } from './composants.mjs'
 import { LIENS } from './textes.mjs'
 
 export const TARIFS = {
-  /** SaaS ouvert ? Tant que non : liste d'attente, offre cloud en `PreOrder` dans le JSON-LD, aucun essai promis. */
+  /** SaaS ouvert ? Tant que non : liste d'attente, offre cloud sans `availability` dans le JSON-LD (jamais `PreOrder` : ce n’est qu’une liste d’attente), aucun essai promis. */
   saasOuvert: false,
   devise: 'EUR',
   /** Tous les prix sont hors taxes (JSON-LD : `valueAddedTaxIncluded: false`). */
@@ -41,7 +41,7 @@ export const TARIFS = {
    */
   boutons: {
     // libellés (fr, en) repris par l'accueil, la page Hébergement et la page Tarifs
-    libelles: { listeAttente: { fr: 'Rejoindre la liste d’attente SaaS', en: 'Join the SaaS waitlist' }, contact: { fr: 'Nous contacter', en: 'Contact us' } },
+    libelles: { listeAttente: { fr: 'Demander à rejoindre la liste d’attente SaaS', en: 'Request to join the SaaS waitlist' }, contact: { fr: 'Nous contacter', en: 'Contact us' } },
     listeAttente: { formulaire: null, sujet: { fr: 'Liste d’attente SaaS PALMI', en: 'PALMI SaaS waitlist' } },
     contact: { formulaire: null, sujet: { fr: 'PALMI : contact', en: 'PALMI: contact' } }
   }
