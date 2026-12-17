@@ -1,5 +1,5 @@
 // Composants de contenu des pages (issue #178) : cartes, points, tableaux, blocs de texte.
-import { TEXTES } from './textes.mjs'
+import { LIENS, TEXTES } from './textes.mjs'
 
 /** Échappe un texte pour un attribut ou un nœud HTML. */
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -43,8 +43,10 @@ export const prose = (html) => `<div class="prose">\n${html}\n</div>`
  * vendor/altcha, chargé par site.js) protège l'envoi. Le champ piège `website` est
  * invisible, le consentement est obligatoire et renvoie à la politique de confidentialité. L'adresse du point
  * d'entrée n'est pas dans la page : le script la lit dans `/config.json` (CONSOLE_URL du serveur du site).
+ * `fallback` : courriel de repli (`mailto:` de l'adresse de contact, sujet prérempli) que le script propose, à la
+ * suite du message, quand la console manque ou ne répond pas (réseau, 5xx, délai dépassé).
  */
-export function formulaire (form, lang, { fields = [], button, title, id = form, offer } = {}) {
+export function formulaire (form, lang, { fields = [], button, title, id = form, offer, fallback } = {}) {
   const t = TEXTES[lang].lead
   const priv = `/juridique/confidentialite.html`
   const consent = lang === 'fr'
@@ -56,7 +58,7 @@ export function formulaire (form, lang, { fields = [], button, title, id = form,
     const control = f.rows ? `<textarea ${attrs} rows="${f.rows}" maxlength="2000"></textarea>` : `<input ${attrs} type="${f.type ?? 'text'}"${f.type === 'number' ? ' min="1" step="1"' : ''}>`
     return `<div class="lead-f"><label for="${fid}">${f.label}</label>${control}</div>`
   }
-  const data = `data-lead="${esc(form)}" data-ok="${esc(t.ok)}" data-error="${esc(t.erreur)}" data-invalid="${esc(t.invalide)}" data-consent="${esc(t.consentement)}" data-limit="${esc(t.limite)}" data-unavailable="${esc(t.indisponible)}" data-wait="${esc(t.attente)}" data-captcha="${esc(t.captcha)}"${offer ? ` data-offer="${esc(offer)}"` : ''}`
+  const data = `data-lead="${esc(form)}" data-ok="${esc(t.ok)}" data-error="${esc(t.erreur)}" data-invalid="${esc(t.invalide)}" data-consent="${esc(t.consentement)}" data-limit="${esc(t.limite)}" data-unavailable="${esc(t.indisponible)}" data-wait="${esc(t.attente)}" data-captcha="${esc(t.captcha)}"${offer ? ` data-offer="${esc(offer)}"` : ''}${fallback ? ` data-fallback="${esc(fallback)}" data-fallback-text="${esc(t.ecrire)}" data-fallback-label="${esc(LIENS.courriel)}"` : ''}`
   return `<form class="lead" ${data} novalidate${title ? ` aria-labelledby="lead-${id}-t"` : ''}>
 ${title ? `<h4 id="lead-${id}-t">${title}</h4>\n` : ''}<div class="lead-f"><label for="lead-${id}-email">${t.email}</label><input id="lead-${id}-email" name="email" type="email" required autocomplete="email" maxlength="254"></div>
 ${fields.map(field).join('\n')}

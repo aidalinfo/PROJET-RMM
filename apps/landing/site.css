@@ -269,3 +269,7 @@ body.verrou{overflow:hidden}
 .lead-s{margin:0;min-height:1.4em;font-size:14px}
 .lead-s.lead-ok{font-weight:600}
 .lead-altcha{display:block;min-height:70px;--altcha-max-width:100%}
+/* Formulaires des pages intérieures (page Tarifs), sur fond clair : champs bordés comme les cartes, repli courriel. */
+.lead-bloc{max-width:560px;margin-top:24px}
+.s .lead input[type=email],.s .lead input[type=text],.s .lead input[type=tel],.s .lead input[type=number],.s .lead textarea{border-color:var(--bord);background:var(--surface)}
+.lead-repli{margin:16px 0 0;font-size:14px;color:var(--t2)}

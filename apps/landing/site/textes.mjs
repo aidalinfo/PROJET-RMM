@@ -63,7 +63,9 @@ export const TEXTES = {
       limite: 'Trop d’envois depuis votre adresse, réessayez plus tard.', indisponible: 'Ce formulaire n’est pas disponible pour le moment.',
       attente: 'Envoi en cours…', captcha: 'Cochez « Je ne suis pas un robot » avant d’envoyer.',
       newsletter: { titre: 'Recevoir les nouvelles de PALMI', bouton: 'S’inscrire' },
-      listeAttente: { titre: 'Liste d’attente du SaaS', bouton: 'Demander à rejoindre la liste d’attente SaaS', societe: 'Société', appareils: 'Nombre d’appareils à gérer' }
+      listeAttente: { titre: 'Liste d’attente du SaaS', bouton: 'Demander à rejoindre la liste d’attente SaaS', societe: 'Société', appareils: 'Nombre d’appareils à gérer' },
+      contact: { bouton: 'Envoyer le message', prenom: 'Prénom', nom: 'Nom', societe: 'Société', message: 'Votre message' },
+      repli: 'Le formulaire ne s’envoie pas ? Écrivez-nous à', ecrire: 'Écrivez-nous à'
     },
     pied: { fonctions: 'Fonctions', produit: 'Produit', communaute: 'Communauté', legal: 'Informations légales', phrase: 'Console libre d’administration et de prise en main à distance du parc, sous licence AGPL-3.0.' },
     juridique: JURIDIQUE_FR,
@@ -114,7 +116,9 @@ export const TEXTES = {
       limite: 'Too many submissions from your address, try again later.', indisponible: 'This form is not available right now.',
       attente: 'Sending…', captcha: 'Tick “I’m not a robot” before sending.',
       newsletter: { titre: 'Get PALMI news', bouton: 'Subscribe' },
-      listeAttente: { titre: 'SaaS waitlist', bouton: 'Request to join the SaaS waitlist', societe: 'Company', appareils: 'Number of devices to manage' }
+      listeAttente: { titre: 'SaaS waitlist', bouton: 'Request to join the SaaS waitlist', societe: 'Company', appareils: 'Number of devices to manage' },
+      contact: { bouton: 'Send the message', prenom: 'First name', nom: 'Last name', societe: 'Company', message: 'Your message' },
+      repli: 'Form not sending? Write to us at', ecrire: 'Write to us at'
     },
     pied: { fonctions: 'Features', produit: 'Product', communaute: 'Community', legal: 'Legal (in French)', phrase: 'Open-source console to manage and remotely control your fleet, under the AGPL-3.0 license.' },
     juridique: [

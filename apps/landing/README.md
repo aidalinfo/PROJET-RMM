@@ -43,7 +43,12 @@ Les formulaires `form[data-lead]` (composant `formulaire` de `site/composants.mj
 par `site.js` : envoi en JSON à `POST /api/public/lead` de la console, qui les relaie à Brevo (clé, listes et
 origines côté console : `docs/exploitation/formulaires-site.md`). L'adresse de la console n'est écrite dans aucune page :
 `serve.mjs` la lit dans `CONSOLE_URL`, la publie dans `/config.json` et l'ajoute à `connect-src` de la CSP. Chaque formulaire porte le widget ALTCHA (`vendor/altcha`, chargé à l'approche du formulaire, aucun CDN). Sans
-`CONSOLE_URL`, le formulaire indique que l'envoi est indisponible.
+`CONSOLE_URL`, le formulaire indique que l'envoi est indisponible ; s'il porte `data-fallback` (formulaires de la page
+Tarifs), le message est suivi du courriel de contact au sujet prérempli, de même si la console ne répond pas (réseau,
+5xx, délai de 15 s dépassé, défi ALTCHA impossible). `tests/formulaires.test.mjs` exécute `site.js` sur ces cas.
+Les boutons « Rejoindre la liste d'attente SaaS » et « Nous contacter » (accueil, Hébergement, Tarifs) mènent aux
+sections `#liste-attente` et `#nous-contacter` de la page Tarifs, qui portent ces formulaires (`TARIFS.boutons` de
+`site/tarifs.mjs`) ; le courriel de contact reste affiché sous chacun, repli sans script ni console.
 
 ## Fichiers
 

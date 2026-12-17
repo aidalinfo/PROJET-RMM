@@ -4,13 +4,15 @@
    lisible et le pied mène à toutes les pages. Libellés du bouton lus dans data-open / data-close (une seule
    copie du script pour les deux langues).
    Formulaires `form[data-lead]` (issue #205) : envoi en JSON à la console, qui les relaie à Brevo. L'adresse du
-   point d'entrée vient de `/config.json` (CONSOLE_URL du serveur du site), jamais de la page. */
+   point d'entrée vient de `/config.json` (CONSOLE_URL du serveur du site), jamais de la page. Console absente ou
+   injoignable (réseau, 5xx, délai dépassé, défi ALTCHA impossible) : message et courriel de repli (`data-fallback`,
+   issue #217) ; succès : message de confirmation. */
 (function () {
   var configPromise
   /** Configuration publique du serveur du site (`/config.json`) : adresses du point d'entrée et du défi, ou `null`. */
   function siteConfig () {
     if (!configPromise) {
-      configPromise = fetch('/config.json', { cache: 'no-store' }).then(function (r) { return r.json() }).then(function (c) { return c }, function () { return {} })
+      configPromise = fetch('/config.json', { cache: 'no-store' }).then(function (r) { return r.json() }).then(function (c) { return c || {} }, function () { return {} })
     }
     return configPromise
   }
@@ -36,14 +38,38 @@
     body.altcha = altcha
     return body
   }
+  /** Délai d'envoi au-delà duquel la console est tenue pour injoignable (repli par courriel). */
+  var LEAD_TIMEOUT_MS = 15000
   document.querySelectorAll('form[data-lead]').forEach(function (form) {
     var status = form.querySelector('.lead-s')
     var button = form.querySelector('button[type=submit]')
     var widget = form.querySelector('altcha-widget')
     var payload = ''
-    function say (key, ok) { status.textContent = form.dataset[key]; status.classList.toggle('lead-ok', !!ok) }
+    // repli sans script (paragraphe sous le formulaire) : le script prend le relais, lien proposé en cas d'échec
+    var staticFallback = form.dataset.fallback && form.parentNode ? form.parentNode.querySelector('.lead-repli') : null
+    if (staticFallback) staticFallback.hidden = true
+    /** Message de l'attribut `data-<key>` ; `fallback` : suivi du courriel de repli (console absente ou injoignable). */
+    function say (key, ok, fallback) {
+      status.textContent = form.dataset[key]
+      status.classList.toggle('lead-ok', !!ok)
+      if (fallback && form.dataset.fallback) {
+        var a = document.createElement('a')
+        a.href = form.dataset.fallback
+        a.textContent = form.dataset.fallbackLabel
+        status.appendChild(document.createTextNode(' ' + form.dataset.fallbackText + ' '))
+        status.appendChild(a)
+        status.appendChild(document.createTextNode('.'))
+      }
+    }
     function resetWidget () { payload = ''; if (widget && widget.reset) widget.reset() }
-    if (widget) widget.addEventListener('statechange', function (e) { payload = e.detail && e.detail.state === 'verified' ? e.detail.payload || '' : '' })
+    if (widget) {
+      widget.addEventListener('statechange', function (e) {
+        var state = e.detail && e.detail.state
+        payload = state === 'verified' ? e.detail.payload || '' : ''
+        // défi impossible à obtenir : la console ne répond pas
+        if (state === 'error') say('unavailable', false, true)
+      })
+    }
     // Le widget n'est chargé (et le défi demandé) que lorsque le formulaire approche de l'écran.
     function start () {
       siteConfig().then(function (c) {
@@ -51,29 +77,47 @@
         if (!c.challengeUrl) { widget.hidden = true; return }
         widget.setAttribute('challengeurl', c.challengeUrl)
         return loadWidget()
-      }).catch(function () { say('error') })
+      }).catch(function () { say('error', false, true) })
     }
     if ('IntersectionObserver' in window) {
       var io = new IntersectionObserver(function (entries) { if (entries.some(function (en) { return en.isIntersecting })) { io.disconnect(); start() } }, { rootMargin: '300px' })
       io.observe(form)
     } else start()
+    /** POST JSON borné par LEAD_TIMEOUT_MS : au-delà, la promesse est rejetée (repli). */
+    function post (url, body) {
+      var ctrl = typeof AbortController === 'function' ? new AbortController() : null
+      var timer = setTimeout(function () { if (ctrl) ctrl.abort() }, LEAD_TIMEOUT_MS)
+      var sent = fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl ? ctrl.signal : undefined })
+      var late = new Promise(function (resolve, reject) { setTimeout(function () { reject(new Error('timeout')) }, LEAD_TIMEOUT_MS) })
+      return Promise.race([sent, late]).then(function (r) { clearTimeout(timer); return r }, function (e) { clearTimeout(timer); throw e })
+    }
     form.addEventListener('submit', function (e) {
       e.preventDefault()
       if (!form.elements.consent.checked) { say('consent'); form.elements.consent.focus(); return }
       if (!form.checkValidity()) { say('invalid'); form.reportValidity(); return }
-      if (!payload) { say('captcha'); return }
       button.disabled = true
-      say('wait')
       siteConfig().then(function (c) {
-        if (!c.leadUrl) { say('unavailable'); return }
-        return fetch(c.leadUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(leadBody(form, payload)) }).then(function (r) {
+        // console non configurée (CONSOLE_URL absente) : message clair et courriel de repli
+        if (!c.leadUrl) { say('unavailable', false, true); return }
+        if (!payload) { say('captcha'); return }
+        say('wait')
+        return post(c.leadUrl, leadBody(form, payload)).then(function (r) {
           // un défi ne sert qu'une fois : le widget repart vierge après chaque envoi
           resetWidget()
-          if (r.ok) { form.reset(); say('ok', true) } else if (r.status === 429) say('limit') else if (r.status === 503) say('unavailable') else if (r.status === 400) {
+          if (r.ok) {
+            form.reset()
+            say('ok', true)
+          } else if (r.status === 429) {
+            say('limit')
+          } else if (r.status === 400) {
             return r.json().then(function (j) { say(j && j.error === 'captcha_failed' ? 'captcha' : 'invalid') }, function () { say('invalid') })
-          } else say('error')
+          } else if (r.status >= 500) {
+            say('unavailable', false, true)
+          } else {
+            say('error', false, true)
+          }
         })
-      }).catch(function () { say('error') }).then(function () { button.disabled = false })
+      }).catch(function () { say('error', false, true) }).then(function () { button.disabled = false })
     })
   })
 

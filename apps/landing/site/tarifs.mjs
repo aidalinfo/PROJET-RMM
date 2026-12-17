@@ -5,8 +5,8 @@
 // Les CGV restent la règle de la commande : le service hébergé se commande sur devis, sans souscription en
 // ligne. Le SaaS (cloud en libre-service) n'est pas encore ouvert (décision du 17/12/2026) : sa grille est
 // affichée comme « tarifs prévus à l'ouverture », avec une liste d'attente ; le libre est disponible.
-import { esc } from './composants.mjs'
-import { LIENS } from './textes.mjs'
+import { esc, formulaire, formulaireListeAttente } from './composants.mjs'
+import { LIENS, TEXTES } from './textes.mjs'
 
 export const TARIFS = {
   /** SaaS ouvert ? Tant que non : liste d'attente, offre cloud sans `availability` dans le JSON-LD (jamais `PreOrder` : ce n’est qu’une liste d’attente), aucun essai promis. */
@@ -35,15 +35,19 @@ export const TARIFS = {
   /** Exemples de facture mensuelle du SaaS, en nombre d'appareils (paiement mensuel et annuel). */
   exemples: [5, 25, 100, 250],
   /**
-   * Boutons de la page Tarifs. `formulaire` : point d'injection d'un formulaire hébergé (liste Brevo, branchée
-   * par #205), une URL https ; tant qu'il est nul, le bouton mène à l'adresse de contact. Jamais de script,
-   * de clé ni d'identifiant de liste ici : la politique de contenu du site reste inchangée.
+   * Boutons « liste d'attente SaaS » et « nous contacter » (accueil, Hébergement, Tarifs). `formulaire` : id de la
+   * section de la page Tarifs (`page`) qui porte le formulaire relié à Brevo par la console (#205) ; le bouton
+   * y mène. Nul : le bouton mène à l'adresse de contact. Ce courriel (`sujet`) reste affiché sous chaque formulaire,
+   * repli quand la console est indisponible ou le script bloqué. Jamais de script, de clé ni d'identifiant de liste
+   * ici : la politique de contenu du site reste inchangée.
    */
   boutons: {
     // libellés (fr, en) repris par l'accueil, la page Hébergement et la page Tarifs
     libelles: { listeAttente: { fr: 'Demander à rejoindre la liste d’attente SaaS', en: 'Request to join the SaaS waitlist' }, contact: { fr: 'Nous contacter', en: 'Contact us' } },
-    listeAttente: { formulaire: null, sujet: { fr: 'Liste d’attente SaaS PALMI', en: 'PALMI SaaS waitlist' } },
-    contact: { formulaire: null, sujet: { fr: 'PALMI : contact', en: 'PALMI: contact' } }
+    /** Page des formulaires, par langue (chemin de la page `tarifs`, vérifié par tests/site.test.mjs). */
+    page: { fr: '/tarifs/', en: '/en/pricing/' },
+    listeAttente: { formulaire: 'liste-attente', sujet: { fr: 'Liste d’attente SaaS PALMI', en: 'PALMI SaaS waitlist' } },
+    contact: { formulaire: 'nous-contacter', sujet: { fr: 'PALMI : contact', en: 'PALMI: contact' } }
   }
 }
 
@@ -73,12 +77,43 @@ export function boutonsAttente (lang) {
   return `<a class="btn btn-p" href="${esc(bouton('listeAttente', lang))}">${l.listeAttente[lang]}</a><a class="btn btn-s" href="${esc(bouton('contact', lang))}">${l.contact[lang]}</a>`
 }
 
-/** Adresse d'un bouton : le formulaire configuré, sinon un courriel à l'adresse de contact. */
+/** Adresse d'un bouton : la section du formulaire sur la page Tarifs, sinon le courriel de repli. */
 export function bouton (cle, lang) {
   const b = TARIFS.boutons[cle]
   if (b.formulaire) {
-    if (!b.formulaire.startsWith('https://')) throw new Error(`formulaire ${cle} : adresse https attendue`)
-    return b.formulaire
+    if (!/^[a-z][a-z0-9-]*$/.test(b.formulaire)) throw new Error(`formulaire ${cle} : id de section attendu`)
+    return `${TARIFS.boutons.page[lang]}#${b.formulaire}`
   }
-  return `mailto:${LIENS.courriel}?subject=${encodeURIComponent(b.sujet[lang])}`
+  return repli(cle, lang)
+}
+
+/** Courriel de repli d'un bouton : l'adresse de contact, avec le sujet du bouton. */
+export function repli (cle, lang) {
+  return `mailto:${LIENS.courriel}?subject=${encodeURIComponent(TARIFS.boutons[cle].sujet[lang])}`
+}
+
+/**
+ * Formulaire d'une section de la page Tarifs (#205, #217) : liste d'attente SaaS ou contact (message obligatoire,
+ * comme le veut la console). Repli par courriel : le paragraphe `.lead-repli` sert sans script (le script le
+ * masque) ; avec le script, le lien suit le message d'erreur quand la console manque ou ne répond pas
+ * (`data-fallback`). Pas de titre : la section en a un.
+ */
+export function formulaireTarifs (cle, lang) {
+  const t = TEXTES[lang].lead
+  const form = cle === 'listeAttente'
+    ? formulaireListeAttente(lang, { title: undefined, fallback: repli(cle, lang) })
+    : formulaire('contact', lang, {
+      fallback: repli(cle, lang),
+      button: t.contact.bouton,
+      fields: [
+        { name: 'firstName', label: t.contact.prenom, autocomplete: 'given-name' },
+        { name: 'lastName', label: t.contact.nom, autocomplete: 'family-name' },
+        { name: 'company', label: t.contact.societe, autocomplete: 'organization' },
+        { name: 'message', label: t.contact.message, rows: 5, required: true }
+      ]
+    })
+  return `<div class="lead-bloc">
+${form}
+<p class="lead-repli">${t.repli} <a href="${esc(repli(cle, lang))}">${LIENS.courriel}</a>.</p>
+</div>`
 }
