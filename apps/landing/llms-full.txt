@@ -615,7 +615,7 @@ Le guide de contribution décrit la marche : une issue d’abord, des tests dans
 # Chez vous, ou hébergé pour vous.
 URL: {{SITE_URL}}/hebergement/
 
-PALMI s’installe dès maintenant sur votre propre serveur Linux avec Docker Compose, sans compte tiers. L’offre hébergée en France par Pulse myIT n’est pas encore ouverte : une liste d’attente permet d’être prévenu. C’est le même logiciel libre dans les deux cas, avec les mêmes fonctions.
+PALMI s’installe dès maintenant sur votre propre serveur Linux avec Docker Compose, sans compte tiers. L’offre hébergée, dont l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouverte : une liste d’attente permet d’être prévenu. C’est le même logiciel libre dans les deux cas, avec les mêmes fonctions.
 
 ## Que faut-il pour héberger PALMI soi-même ?
 
@@ -645,13 +645,13 @@ Les appareils reçoivent l’agent depuis la console : à l’enrôlement, elle 
 
 - Service : Hébergement et mises à jour ; migration, installation des agents, formation et assistance particulière seulement si la commande les prévoit
 
-- Hébergement : En France : Scaleway, région Paris
+- Hébergement : Hébergement en France prévu ; le fournisseur et le périmètre des données seront confirmés avant l’ouverture.
 
 - Disponibilité : Pas encore ouverte : liste d’attente ; tarifs prévus dès 1,50 € HT par appareil et par mois (Tarifs)
 
 - Commande : Sur devis, pour les clients professionnels ; pas de souscription en ligne
 
-- Contrat : Mensuel, tacitement reconductible, résiliable à chaque échéance
+- Contrat : Conditions contractuelles et modalités de renouvellement communiquées avant l’ouverture
 
 - Assistance : Jours ouvrés, de 9 h à 18 h, sans délai d’intervention garanti
 
@@ -659,7 +659,7 @@ Les appareils reçoivent l’agent depuis la console : à l’enrôlement, elle 
 
 Rejoignez la liste d’attente pour être prévenu de l’ouverture.
 
-Rejoindre la liste d’attente SaaSNous contacter
+Demander à rejoindre la liste d’attente SaaSNous contacter
 
 ## Peut-on passer de l’un à l’autre ?
 
@@ -670,7 +670,7 @@ C’est le même logiciel des deux côtés. En fin de contrat hébergé, les con
 # Gratuit chez vous dès maintenant, en SaaS bientôt.
 URL: {{SITE_URL}}/tarifs/
 
-PALMI auto-hébergé, sous licence AGPL-3.0, est disponible dès maintenant : gratuit, illimité, toutes les fonctions incluses. Le SaaS, hébergé en France par Pulse myIT, n’est pas encore ouvert ; ses tarifs prévus partent de 1,50 € HT par appareil et par mois. Une liste d’attente est ouverte.
+PALMI auto-hébergé, sous licence AGPL-3.0, est disponible dès maintenant : gratuit, illimité, toutes les fonctions incluses. Le SaaS, dont l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouvert ; ses tarifs prévus partent de 1,50 € HT par appareil et par mois. Une liste d’attente est ouverte.
 
 ## Qu’est-ce qui est disponible maintenant ?
 
@@ -702,7 +702,7 @@ Le SaaS n’est pas encore ouvert : ces prix sont ceux prévus à son ouverture,
 
 - Agents IA illimités, votre IA en MCP : Votre propre IA se branche par MCP, sans surcoût.
 
-- Hébergé en France : Le SaaS tournera chez Scaleway, région Paris.
+- Hébergement en France prévu : Le fournisseur et le périmètre des données seront confirmés avant l’ouverture.
 
 ## Combien pour mon parc, en SaaS ?
 
@@ -720,7 +720,7 @@ Calcul : les 100 premiers appareils à 1,50 € (1,25 € en annuel), chacun d
 
 Rejoignez la liste d’attente : nous vous écrirons à l’ouverture du SaaS. Pour le support du libre ou une prestation, écrivez-nous ; la commande se fait sur devis, sans souscription en ligne, selon les conditions générales de vente.
 
-Rejoindre la liste d’attente SaaSNous contacter
+Demander à rejoindre la liste d’attente SaaSNous contacter
 
 ---
 
@@ -737,7 +737,7 @@ PALMI est une console web libre d’administration et de prise en main à distan
 
 ### PALMI est-il gratuit ?
 
-Le logiciel est libre, sous AGPL-3.0, et s’héberge soi-même gratuitement, sans limite, sans fonction payante ni compte tiers. Le SaaS, hébergé en France par Pulse myIT, n’est pas encore ouvert : ses tarifs prévus partent de 1,50 € HT par appareil et par mois, avec une liste d’attente. Le support du libre et les prestations (migration, installation, formation) sont payants.
+Le logiciel est libre, sous AGPL-3.0, et s’héberge soi-même gratuitement, sans limite, sans fonction payante ni compte tiers. Le SaaS, dont l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouvert : ses tarifs prévus partent de 1,50 € HT par appareil et par mois, avec une liste d’attente. Le support du libre et les prestations (migration, installation, formation) sont payants.
 
 ### Qu’est-ce que PALMI ne fait pas ?
 
@@ -1402,7 +1402,7 @@ The contribution guide (in French) explains the process: an issue first, tests i
 # On your server, or hosted for you.
 URL: {{SITE_URL}}/en/hosting/
 
-PALMI installs right now on your own Linux server with Docker Compose, without any third-party account. The offer hosted in France by Pulse myIT is not open yet: a waitlist lets you hear when it opens. It is the same open-source software either way, with the same features.
+PALMI installs right now on your own Linux server with Docker Compose, without any third-party account. The hosted offer, whose hosting in France by Pulse myIT is planned, is not open yet: a waitlist lets you hear when it opens. It is the same open-source software either way, with the same features.
 
 ## What do you need to host PALMI yourself?
 
@@ -1432,13 +1432,13 @@ Devices get the agent from the console: at enrollment, it offers the file and in
 
 - Service : Hosting and updates; migration, agent installation, training and specific assistance only if the order includes them
 
-- Hosting : In France: Scaleway, Paris region
+- Hosting : Hosting in France is planned; the provider and data scope will be confirmed before launch.
 
 - Availability : Not open yet: waitlist; planned pricing from €1.50 per device per month excluding VAT (Pricing)
 
 - Ordering : On quotation, for business customers; no online sign-up
 
-- Contract : Monthly, renewed automatically, can be ended at each term
+- Contract : Contract terms and renewal arrangements will be provided before launch
 
 - Assistance : Business days, 9 am to 6 pm, with no guaranteed response time
 
@@ -1446,7 +1446,7 @@ Devices get the agent from the console: at enrollment, it offers the file and in
 
 Join the waitlist to hear when it opens.
 
-Join the SaaS waitlistContact us
+Request to join the SaaS waitlistContact us
 
 ## Can you switch from one to the other?
 
@@ -1457,7 +1457,7 @@ It is the same software on both sides. At the end of a hosted contract, the term
 # Free on your server now, as SaaS soon.
 URL: {{SITE_URL}}/en/pricing/
 
-Self-hosted PALMI, under the AGPL-3.0 license, is available right now: free, unlimited, every feature included. The SaaS, hosted in France by Pulse myIT, is not open yet; its planned pricing starts at €1.50 per device per month excluding VAT. A waitlist is open.
+Self-hosted PALMI, under the AGPL-3.0 license, is available right now: free, unlimited, every feature included. The SaaS, whose hosting in France by Pulse myIT is planned, is not open yet; its planned pricing starts at €1.50 per device per month excluding VAT. A waitlist is open.
 
 ## What is available now?
 
@@ -1489,7 +1489,7 @@ The SaaS is not open yet: these are the prices planned at launch, excluding VAT.
 
 - Unlimited AI agents, your AI over MCP : Your own AI connects over MCP, at no extra cost.
 
-- Hosted in France : The SaaS will run at Scaleway, Paris region.
+- Hosting in France planned : The provider and data scope will be confirmed before launch.
 
 ## How much for my fleet, as SaaS?
 
@@ -1507,7 +1507,7 @@ Calculation: the first 100 devices at €1.50 (€1.25 annually), each further d
 
 Join the waitlist: we will write to you when the SaaS opens. For open-source support or a service, write to us; orders are placed on quotation, with no online sign-up, under the terms of sale (in French).
 
-Join the SaaS waitlistContact us
+Request to join the SaaS waitlistContact us
 
 ---
 
@@ -1524,7 +1524,7 @@ PALMI is an open-source web console for device management and remote control: re
 
 ### Is PALMI free?
 
-The software is open source, under AGPL-3.0, and can be self-hosted for free, with no limit, no paid feature and no third-party account. The SaaS, hosted in France by Pulse myIT, is not open yet: its planned pricing starts at €1.50 per device per month excluding VAT, with a waitlist. Open-source support and services (migration, installation, training) are paid.
+The software is open source, under AGPL-3.0, and can be self-hosted for free, with no limit, no paid feature and no third-party account. The SaaS, whose hosting in France by Pulse myIT is planned, is not open yet: its planned pricing starts at €1.50 per device per month excluding VAT, with a waitlist. Open-source support and services (migration, installation, training) are paid.
 
 ### What does PALMI not do?
 

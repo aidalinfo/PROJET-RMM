@@ -186,8 +186,8 @@ export function offres (lang) {
       price: prix(TARIFS.cloud.mensuel),
       priceCurrency: TARIFS.devise,
       url: tarifs,
-      // SaaS pas encore ouvert : prix annoncé, pas d'offre disponible aujourd'hui
-      availability: TARIFS.saasOuvert ? 'https://schema.org/InStock' : 'https://schema.org/PreOrder',
+      // SaaS pas encore ouvert : prix annoncé, aucun `availability` (jamais PreOrder : ce n'est qu'une liste d'attente)
+      ...(TARIFS.saasOuvert ? { availability: 'https://schema.org/InStock' } : {}),
       priceSpecification: {
         '@type': 'UnitPriceSpecification',
         price: prix(TARIFS.cloud.mensuel),
