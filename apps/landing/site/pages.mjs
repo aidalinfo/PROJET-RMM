@@ -3,6 +3,9 @@
 // llms.txt, les tests et les captures. Contenus : contenu-fr.mjs, puis contenu-en.mjs (miroir sous /en/).
 import { FR } from './contenu-fr.mjs'
 import { EN } from './contenu-en.mjs'
+import { STRUCTURE_DOCS } from './docs-commun.mjs'
+import { DOCS_EN } from './docs-en.mjs'
+import { DOCS_FR } from './docs-fr.mjs'
 
 /**
  * Structure : clé, parent (fil d'Ariane), icône du sprite, trois fonctions voisines (« Autres fonctions ») et
@@ -35,13 +38,15 @@ const STRUCTURE = [
   { key: 'hebergement', parent: 'accueil', icon: 'i-dns', maj: '2026-12-17' },
   { key: 'tarifs', parent: 'accueil', icon: 'i-receipt-long', maj: '2026-12-17' },
   { key: 'faq', parent: 'accueil', icon: 'i-check-circle', maj: '2026-12-17' },
+  // documentation d'auto-hébergement (issue #211) : docs-commun.mjs, docs-fr.mjs, docs-en.mjs
+  ...STRUCTURE_DOCS,
   { key: 'plan', parent: 'accueil', icon: 'i-check-circle', maj: '2026-12-17' },
   { key: 'introuvable', noindex: true, final: false }
 ]
 
 export const PAGES = STRUCTURE.map((s) => {
-  const fr = FR[s.key]
-  const en = EN[s.key]
+  const fr = FR[s.key] ?? DOCS_FR[s.key]
+  const en = EN[s.key] ?? DOCS_EN[s.key]
   if (!fr || !en) throw new Error(`page ${s.key} : contenu ${fr ? 'anglais' : 'français'} absent`)
   return { ...s, fr, en }
 })

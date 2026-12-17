@@ -657,7 +657,7 @@ export const EN = {
     h1: 'You can read the fleet. And the code.',
     lede: 'PALMI is open-source software published under the GNU AGPL-3.0 license, agent included. The open-source version is the complete version: no feature is held back for a paid offer, and self-hosting needs no third-party account.',
     resume: 'AGPL-3.0, agent included, no feature held back.',
-    ctas: [{ href: LIENS.code, text: 'View the source code', primary: true }, { href: LIENS.docs, text: 'Read the documentation' }],
+    ctas: [{ href: LIENS.code, text: 'View the source code', primary: true }, { href: '/en/docs/', text: 'Install step by step' }],
     body: [
       {
         title: 'Why open code?',
@@ -687,7 +687,7 @@ export const EN = {
       {
         title: 'How do you contribute?',
         alt: true,
-        body: prose(`<p>The ${a(LIENS.contribuer, 'contribution guide')} (in French) explains the process: an issue first, tests in every contribution, Conventional Commits messages. Contributions are published under AGPL-3.0. Vulnerabilities are reported privately: see <a href="/en/security/#vulnerabilite">the Security page</a>.</p>`)
+        body: prose(`<p>The ${a(LIENS.contribuer, 'contribution guide')} (in French) explains the process: an issue first, tests in every contribution, Conventional Commits messages. Contributions are published under AGPL-3.0. To run the code yourself, follow the <a href="/en/docs/">self-hosting documentation</a>. Vulnerabilities are reported privately: see <a href="/en/security/#vulnerabilite">the Security page</a>.</p>`)
       }
     ]
   },
@@ -701,20 +701,20 @@ export const EN = {
     h1: 'On your server, or hosted for you.',
     lede: 'PALMI installs right now on your own Linux server with Docker Compose, without any third-party account. The hosted offer, whose hosting in France by Pulse myIT is planned, is not open yet: a waitlist lets you hear when it opens. It is the same open-source software either way, with the same features.',
     resume: 'Self-hosting with Docker Compose now; the offer hosted by Pulse myIT soon.',
-    ctas: [{ href: LIENS.installation, text: 'Installation guide', primary: true }, { href: '#offre-hebergee', text: 'Hosted offer' }],
+    ctas: [{ href: LIENS.installationEn, text: 'Installation guide', primary: true }, { href: '#offre-hebergee', text: 'Hosted offer' }],
     body: [
       {
         title: 'What do you need to host PALMI yourself?',
         id: 'auto-hebergement',
         body: table(['Item', 'Requirement'], [
           ['Server', 'Linux, amd64 or arm64; 2 vCPUs and 4 GB of memory for about a hundred agents'],
-          ['Software', 'Docker Engine 25 or later, Docker Compose v2'],
+          ['Software', 'Docker Engine 27 or later, Docker Compose v2'],
           ['Network', 'Only inbound ports 80 and 443; two DNS names, for the console and for the agents'],
           ['Certificates', 'Obtained automatically (ACME)'],
           ['Email', 'Optional SMTP server'],
           ['Services', 'PostgreSQL, the PALMI server, the console and the Caddy proxy, run by Docker Compose'],
           ['Images', 'Published for amd64 on a public registry, with no account; on an arm64 server, built on site']
-        ], 'Self-hosting requirements') + prose(`<p>Installation is done on the command line, with no secret passed as an argument; backup and restore are documented. See the ${a(LIENS.installation, 'installation and operations guide')} (in French).</p>`)
+        ], 'Self-hosting requirements') + prose(`<p>Installation is done on the command line, with no secret passed as an argument; backup and restore are documented. See the ${a('/en/docs/', 'step-by-step self-hosting documentation')}, and the ${a(LIENS.installationDepot, 'installation and operations guide')} of the repository (in French) for the detail.</p>`)
       },
       {
         title: 'How do you get the agent?',

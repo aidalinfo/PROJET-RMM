@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prérequis pour auto-héberger PALMI : serveur, Docker, DNS, ports</title>
+<meta name="description" content="Ce qu’il faut avant d’installer PALMI : serveur Linux, Docker Engine 27, deux noms DNS, ports 80 et 443, IPv6, accès sortant pour les certificats.">
+<meta name="theme-color" content="#2b0e34">
+<!-- Page générée par site/generer.mjs (issue #178) : se modifie dans site/, jamais ici. -->
+<link rel="canonical" href="{{SITE_URL}}/documentation/prerequis/">
+<link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/prerequis/">
+<link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/requirements/">
+<link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/prerequis/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PALMI">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:url" content="{{SITE_URL}}/documentation/prerequis/">
+<meta property="og:title" content="Prérequis pour auto-héberger PALMI : serveur, Docker, DNS, ports">
+<meta property="og:description" content="Ce qu’il faut avant d’installer PALMI : serveur Linux, Docker Engine 27, deux noms DNS, ports 80 et 443, IPv6, accès sortant pour les certificats.">
+<meta property="og:image" content="{{SITE_URL}}/partage/palmi-fr.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Prérequis pour auto-héberger PALMI : serveur, Docker, DNS, ports">
+<meta name="twitter:description" content="Ce qu’il faut avant d’installer PALMI : serveur Linux, Docker Engine 27, deux noms DNS, ports 80 et 443, IPv6, accès sortant pour les certificats.">
+<meta name="twitter:image" content="{{SITE_URL}}/partage/palmi-fr.png">
+<meta name="twitter:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
+<link rel="icon" href="/palmi-tuile.svg" type="image/svg+xml">
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/palmi.css">
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js" defer></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","url":"https://www.pulsemyit.fr","email":"hello@pulsemyit.fr","sameAs":["https://github.com/aidalinfo"],"address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.","applicationCategory":"BusinessApplication","applicationSubCategory":"Administration et prise en main à distance du parc","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"softwareVersion":"{{VERSION}}","offers":[{"@type":"Offer","name":"Libre (auto-hébergé)","price":"0.00","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","availability":"https://schema.org/InStock"},{"@type":"Offer","name":"SaaS (ouverture prévue)","price":"1.50","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","priceSpecification":{"@type":"UnitPriceSpecification","price":"1.50","priceCurrency":"EUR","valueAddedTaxIncluded":false,"unitText":"par appareil et par mois"}}],"featureList":["Inventaire du parc","Agent et enrôlement","Bureau à distance","Terminal à distance","Transfert de fichiers","Scripts","Tâches planifiées","Déploiement de logiciels","Correctifs Windows","Fenêtres de maintenance","Journaux Windows","Journal d’audit","Agents IA"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":"WebPage","@id":"{{SITE_URL}}/documentation/prerequis/","url":"{{SITE_URL}}/documentation/prerequis/","name":"Prérequis pour auto-héberger PALMI : serveur, Docker, DNS, ports","description":"Ce qu’il faut avant d’installer PALMI : serveur Linux, Docker Engine 27, deux noms DNS, ports 80 et 443, IPv6, accès sortant pour les certificats.","inLanguage":"fr","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Accueil","item":"{{SITE_URL}}/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"{{SITE_URL}}/documentation/"},{"@type":"ListItem","position":3,"name":"Prérequis","item":"{{SITE_URL}}/documentation/prerequis/"}]}},{"@type":"TechArticle","@id":"{{SITE_URL}}/documentation/prerequis/#article","headline":"Prérequis pour auto-héberger PALMI : serveur, Docker, DNS, ports","description":"Ce qu’il faut avant d’installer PALMI : serveur Linux, Docker Engine 27, deux noms DNS, ports 80 et 443, IPv6, accès sortant pour les certificats.","url":"{{SITE_URL}}/documentation/prerequis/","inLanguage":"fr","datePublished":"2026-12-17","dateModified":"2026-12-17","mainEntityOfPage":{"@id":"{{SITE_URL}}/documentation/prerequis/"},"isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"author":{"@id":"{{SITE_URL}}/#editeur"},"publisher":{"@id":"{{SITE_URL}}/#editeur"}}]}</script>
+</head>
+<body class="inner">
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="nav on-dark solid" id="nav">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="PALMI, accueil"><svg viewBox="0 0 284.75 144.25" aria-hidden="true"><use href="/palmi-logos.svg#k-logo_inverse"/></svg></a>
+    <ul>
+      <li class="deroule"><button type="button" class="ouvre" aria-expanded="false" aria-controls="sous-menu">Fonctionnalités<span class="chev" aria-hidden="true"></span></button>
+        <div class="panneau" id="sous-menu" hidden><ul><li><a href="/fonctionnalites/inventaire/"><span class="n">Inventaire du parc</span><span class="d">Matériel, système et logiciels de chaque appareil, recherche par version.</span></a></li><li><a href="/fonctionnalites/agent/"><span class="n">Agent et enrôlement</span><span class="d">Systèmes pris en charge, enrôlement par jeton, mises à jour par campagne.</span></a></li><li><a href="/fonctionnalites/bureau-a-distance/"><span class="n">Bureau à distance</span><span class="d">Prendre la main sur l’écran depuis le navigateur, consentement par groupe.</span></a></li><li><a href="/fonctionnalites/terminal-a-distance/"><span class="n">Terminal à distance</span><span class="d">PowerShell, cmd, sh ou Bash dans la console, session enregistrée.</span></a></li><li><a href="/fonctionnalites/transfert-de-fichiers/"><span class="n">Transfert de fichiers</span><span class="d">Parcourir, envoyer et récupérer des fichiers, empreinte vérifiée.</span></a></li><li><a href="/fonctionnalites/scripts/"><span class="n">Scripts</span><span class="d">Bibliothèque de scripts, sortie et code de retour par appareil.</span></a></li><li><a href="/fonctionnalites/taches-planifiees/"><span class="n">Tâches planifiées</span><span class="d">Scripts relancés selon une récurrence cron, rattrapage des appareils hors ligne.</span></a></li><li><a href="/fonctionnalites/deploiement-logiciels/"><span class="n">Déploiement de logiciels</span><span class="d">MSI, EXE, winget, .deb et .rpm, suivis appareil par appareil.</span></a></li><li><a href="/fonctionnalites/correctifs-windows/"><span class="n">Correctifs Windows</span><span class="d">Correctifs en attente par poste, installés tout de suite ou planifiés.</span></a></li><li><a href="/fonctionnalites/fenetres-de-maintenance/"><span class="n">Fenêtres de maintenance</span><span class="d">Plages horaires dans lesquelles déploiements et tâches démarrent.</span></a></li><li><a href="/fonctionnalites/journaux-windows/"><span class="n">Journaux Windows</span><span class="d">L’Observateur d’événements des postes, lu depuis la console.</span></a></li><li><a href="/fonctionnalites/journal-d-audit/"><span class="n">Journal d’audit</span><span class="d">Chaque action, réussite ou échec, avec auteur, cible et date.</span></a></li><li><a href="/fonctionnalites/agents-ia/"><span class="n">Agents IA</span><span class="d">Un assistant IA lit le parc et propose ; un humain valide.</span></a></li></ul><a class="tout" href="/fonctionnalites/">Toutes les fonctionnalités<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></a></div></li>
+      <li><a href="/msp/">MSP</a></li>
+      <li><a href="/securite/">Sécurité</a></li>
+      <li><a href="/open-source/">Open source</a></li>
+      <li><a href="/hebergement/">Hébergement</a></li>
+      <li><a href="/tarifs/">Tarifs</a></li>
+      <li><a href="/faq/">FAQ</a></li>
+    </ul>
+    <a class="lang" href="/en/docs/requirements/" hreflang="en" lang="en" aria-label="EN, English version">EN</a>
+    <div class="act"><a class="btn btn-p btn-sm" href="/hebergement/">Installer PALMI</a></div>
+    <button class="burger" id="burger" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="drawer" data-open="Ouvrir le menu" data-close="Fermer le menu"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-menu"/></svg></button>
+  </div>
+</header>
+<nav class="drawer" id="drawer" aria-label="Menu">
+  <button type="button" class="ouvre" aria-expanded="false" aria-controls="tiroir-fonctions">Fonctionnalités<span class="chev" aria-hidden="true"></span></button>
+  <div class="sous" id="tiroir-fonctions" hidden><a href="/fonctionnalites/">Toutes les fonctionnalités</a><a href="/fonctionnalites/inventaire/">Inventaire du parc</a><a href="/fonctionnalites/agent/">Agent et enrôlement</a><a href="/fonctionnalites/bureau-a-distance/">Bureau à distance</a><a href="/fonctionnalites/terminal-a-distance/">Terminal à distance</a><a href="/fonctionnalites/transfert-de-fichiers/">Transfert de fichiers</a><a href="/fonctionnalites/scripts/">Scripts</a><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a><a href="/fonctionnalites/fenetres-de-maintenance/">Fenêtres de maintenance</a><a href="/fonctionnalites/journaux-windows/">Journaux Windows</a><a href="/fonctionnalites/journal-d-audit/">Journal d’audit</a><a href="/fonctionnalites/agents-ia/">Agents IA</a></div>
+  <a href="/msp/">MSP</a>
+  <a href="/securite/">Sécurité</a>
+  <a href="/open-source/">Open source</a>
+  <a href="/hebergement/">Hébergement</a>
+  <a href="/tarifs/">Tarifs</a>
+  <a href="/faq/">FAQ</a>
+  <a href="/en/docs/requirements/" hreflang="en" lang="en">English</a>
+  <a class="btn btn-p" href="/hebergement/">Installer PALMI</a>
+</nav>
+
+<main id="contenu">
+<section class="phead on-dark">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a><span class="sep" aria-hidden="true">›</span></li><li><a href="/documentation/">Documentation</a><span class="sep" aria-hidden="true">›</span></li><li><span aria-current="page">Prérequis</span></li></ol><a class="retour" href="/documentation/"><span aria-hidden="true">‹</span><span class="sr">Retour à </span>Documentation</a></nav>
+    <span class="kick">Documentation · Étape 1</span>
+    <h1>Prérequis : ce qu’il faut avant d’installer.</h1>
+    <p class="sub">Serveur Linux, Docker, deux noms DNS, ports 80 et 443, IPv6.</p>
+  </div>
+</section>
+<div class="wrap"><div class="bref"><span class="kick">En bref</span><p class="lede">PALMI s’installe sur un serveur Linux amd64 (2 vCPU et 4 Go de mémoire pour une centaine d’agents) avec Docker Engine 27 ou plus récent et Docker Compose v2. Il faut deux noms DNS, les ports 80 et 443 en entrée et un accès HTTPS sortant.</p></div></div>
+
+<section class="s">
+  <div class="wrap">
+<div class="head"><div><h2>De quoi a-t-on besoin sur le serveur ?</h2></div></div>
+<table class="tbl"><caption class="sr">Prérequis du serveur</caption>
+<thead><tr><th scope="col">Élément</th><th scope="col">Prérequis</th></tr></thead>
+<tbody>
+<tr><th scope="row">Serveur</th><td>Linux, amd64 ou arm64 ; 2 vCPU et 4 Go de mémoire pour une centaine d’agents. Les images publiques sont en linux/amd64 seulement : sur arm64, il faut construire les images sur place (docker compose build, de 10 à 30 minutes).</td></tr>
+<tr><th scope="row">Logiciels</th><td>Docker Engine 27 ou plus récent avec le greffon Compose v2, <code>openssl</code>, <code>git</code> et <code>curl</code>. Sur Debian et Ubuntu, le paquet <code>docker.io</code> de la distribution est trop ancien : installez <code>docker-ce</code> et <code>docker-compose-plugin</code> depuis le dépôt apt de Docker.</td></tr>
+<tr><th scope="row">Compte</th><td>Un compte d’exploitation non root, membre du groupe <code>docker</code> (<code>sudo usermod -aG docker COMPTE</code>, effet à la session suivante).</td></tr>
+<tr><th scope="row">Ports</th><td>TCP 80 et 443 ouverts en entrée (443 : console et agents ; 80 : défi ACME et redirection vers HTTPS). Rien d’autre n’est publié.</td></tr>
+<tr><th scope="row">Accès sortant</th><td>HTTPS vers Let’s Encrypt ou ZeroSSL pour les certificats de la console, sans compte.</td></tr>
+<tr><th scope="row">Courriel</th><td>Un relais SMTP, facultatif : invitations et réinitialisations de mot de passe.</td></tr>
+<tr><th scope="row">Base de données</th><td>PostgreSQL 17, fourni par la pile Docker Compose (base dédiée). Ne pointez pas PALMI vers une base déjà utilisée par un autre logiciel.</td></tr>
+</tbody></table>
+  </div>
+</section>
+
+<section class="s alt" id="dns">
+  <div class="wrap">
+<div class="head"><div><h2>Quels noms DNS créer ?</h2></div><p class="sub">Deux noms vers l’adresse publique du serveur : un pour la console, un pour les agents.</p></div>
+<pre class="code"><code>console.example.com.   A      203.0.113.10
+console.example.com.   AAAA   2001:db8::10
+agents.example.com.    A      203.0.113.10
+agents.example.com.    AAAA   2001:db8::10</code></pre><div class="prose">
+<p>Dans le fichier <code>.env</code>, <code>RMM_DOMAIN=example.com</code> donne ces deux noms. Le certificat de <code>console.example.com</code> est obtenu automatiquement (ACME). <code>agents.example.com</code> n’a pas de certificat public : c’est le serveur PALMI qui présente le sien, que les agents épinglent par son empreinte. Les enregistrements AAAA ne sont à créer que si le serveur a une adresse IPv6 publique.</p>
+</div>
+  </div>
+</section>
+
+<section class="s" id="ipv6">
+  <div class="wrap">
+<div class="head"><div><h2>Que faut-il savoir sur l’IPv6 ?</h2></div></div>
+<div class="prose">
+<p>La pile est en double pile (IPv4 et IPv6). Pour que les clients IPv6 gardent leur adresse réelle (liste d’IP, journaux, audit), Docker doit gérer l’IPv6 par <code>ip6tables</code>, actif par défaut depuis Docker Engine 27. Pour une installation à la main sur Docker Engine 25 ou 26 (le script d’installation exige la version 27), activez <code>&quot;ip6tables&quot;: true</code> avec <code>&quot;experimental&quot;: true</code> dans <code>/etc/docker/daemon.json</code>, ou publiez en IPv4 seul : ne créez alors pas d’enregistrement AAAA et posez dans <code>.env</code> :</p>
+</div><pre class="code"><code>RMM_HTTP_PORT=0.0.0.0:80
+RMM_HTTPS_PORT=0.0.0.0:443</code></pre><div class="prose">
+<p>Sur un hôte où le réseau en double pile ne se crée pas (IPv6 désactivé dans le noyau), la surcharge <code>docker-compose.ipv4.yml</code> remet tout en IPv4 : <code>COMPOSE_FILE=docker-compose.yml:docker-compose.ipv4.yml</code> dans <code>.env</code>. Détails : <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">guide du dépôt, § 3.1</a>.</p>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><span class="kick">Étape suivante</span><h2>Pour continuer</h2></div></div>
+<div class="cards two">
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-rocket-launch"/></svg><b><a href="/documentation/installation/">Installation</a></b><p>Télécharger install.sh, le lancer avec votre domaine, noter l’empreinte, vérifier la santé.</p><span class="go" aria-hidden="true">Découvrir<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+</div>
+  </div>
+</section>
+<section class="final">
+  <div class="wrap">
+    <div class="cadre bleu"><h2>Lisez le code avant de l’installer.</h2></div>
+    <p class="sub">Documentation, guide de contribution et code de conduite sont publics. Les vulnérabilités se signalent en privé.</p>
+    <div class="ctas"><a class="btn btn-p" href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Voir le code source</a><a class="btn btn-s" href="/hebergement/">Installer PALMI</a></div>
+  </div>
+</section>
+</main>
+
+<footer id="contact">
+  <div class="wrap">
+    <div class="fgrid">
+      <div><svg class="logo" viewBox="0 0 284.75 179.989" role="img" aria-label="PALMI, Vos infrastructures, en main."><use href="/palmi-logos.svg#k-logo-signature_inverse"/></svg><p>Console libre d’administration et de prise en main à distance du parc, sous licence AGPL-3.0.</p></div>
+      <nav aria-label="Produit"><h4>Produit</h4><ul><li><a href="/fonctionnalites/">Fonctionnalités</a></li><li><a href="/msp/">Prestataires et MSP</a></li><li><a href="/securite/">Sécurité</a></li><li><a href="/hebergement/">Hébergement</a></li><li><a href="/tarifs/">Tarifs</a></li><li><a href="/faq/">Questions fréquentes</a></li></ul></nav>
+      <nav aria-label="Fonctions"><h4>Fonctions</h4><ul><li><a href="/fonctionnalites/inventaire/">Inventaire du parc</a></li><li><a href="/fonctionnalites/agent/">Agent et enrôlement</a></li><li><a href="/fonctionnalites/bureau-a-distance/">Bureau à distance</a></li><li><a href="/fonctionnalites/terminal-a-distance/">Terminal à distance</a></li><li><a href="/fonctionnalites/transfert-de-fichiers/">Transfert de fichiers</a></li><li><a href="/fonctionnalites/scripts/">Scripts</a></li><li><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a></li><li><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a></li><li><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a></li><li><a href="/fonctionnalites/fenetres-de-maintenance/">Fenêtres de maintenance</a></li><li><a href="/fonctionnalites/journaux-windows/">Journaux Windows</a></li><li><a href="/fonctionnalites/journal-d-audit/">Journal d’audit</a></li><li><a href="/fonctionnalites/agents-ia/">Agents IA</a></li></ul></nav>
+      <nav aria-label="Communauté"><h4>Communauté</h4><ul><li><a href="/open-source/">Code ouvert</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Code source</a></li><li><a href="/documentation/">Documentation</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribuer</a></li></ul></nav>
+      <nav aria-label="Informations légales"><h4>Informations légales</h4><ul><li><a href="/juridique/mentions-legales.html">Mentions légales</a></li><li><a href="/juridique/confidentialite.html">Confidentialité</a></li><li><a href="/juridique/cgu.html">CGU</a></li><li><a href="/juridique/cgv.html">CGV</a></li><li><a href="/juridique/annexe-rgpd.html">Annexe RGPD</a></li><li><a href="/juridique/conditions.html">Conditions du site</a></li></ul></nav>
+    </div>
+    <div class="fnews"><form class="lead" data-lead="newsletter" data-ok="Merci, c’est bien enregistré." data-error="L’envoi a échoué, réessayez dans un instant." data-invalid="Vérifiez l’adresse e-mail et les champs du formulaire." data-consent="Cochez la case pour accepter." data-limit="Trop d’envois depuis votre adresse, réessayez plus tard." data-unavailable="Ce formulaire n’est pas disponible pour le moment." data-wait="Envoi en cours…" data-captcha="Cochez « Je ne suis pas un robot » avant d’envoyer." novalidate aria-labelledby="lead-newsletter-t">
+<h4 id="lead-newsletter-t">Recevoir les nouvelles de PALMI</h4>
+<div class="lead-f"><label for="lead-newsletter-email">Adresse e-mail</label><input id="lead-newsletter-email" name="email" type="email" required autocomplete="email" maxlength="254"></div>
+
+<div class="lead-pot" aria-hidden="true"><label>Ne pas remplir<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+<altcha-widget class="lead-altcha" name="altcha" language="fr-fr" hidefooter></altcha-widget>
+<label class="lead-c"><input type="checkbox" name="consent" required> <span>J’accepte que mon adresse e-mail soit utilisée pour me répondre. <a href="/juridique/confidentialite.html">Politique de confidentialité</a>.</span></label>
+<button class="btn btn-p" type="submit">S’inscrire</button>
+<p class="lead-s" role="status" aria-live="polite"></p>
+</form></div>
+    <div class="fbot"><span>Un projet porté par Pulse myIT</span><a href="/plan-du-site/">Plan du site</a><a href="/en/docs/requirements/" hreflang="en" lang="en">English</a><span class="mono">Code source · AGPL-3.0</span></div>
+  </div>
+</footer>
+</body>
+</html>

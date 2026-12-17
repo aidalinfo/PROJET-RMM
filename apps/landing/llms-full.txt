@@ -608,7 +608,7 @@ L’agent tourne avec les droits SYSTEM (ou root) sur chaque appareil : c’est 
 
 ## Comment contribuer ?
 
-Le guide de contribution décrit la marche : une issue d’abord, des tests dans chaque contribution, des messages de commit au format Conventional Commits. Les contributions sont publiées sous AGPL-3.0. Les vulnérabilités se signalent en privé : voir la page Sécurité.
+Le guide de contribution décrit la marche : une issue d’abord, des tests dans chaque contribution, des messages de commit au format Conventional Commits. Les contributions sont publiées sous AGPL-3.0. Pour exécuter le code vous-même, suivez la documentation d’auto-hébergement. Les vulnérabilités se signalent en privé : voir la page Sécurité.
 
 ---
 
@@ -621,7 +621,7 @@ PALMI s’installe dès maintenant sur votre propre serveur Linux avec Docker Co
 
 - Serveur : Linux, amd64 ou arm64 ; 2 vCPU et 4 Go de mémoire pour une centaine d’agents
 
-- Logiciels : Docker Engine 25 ou plus récent, Docker Compose v2
+- Logiciels : Docker Engine 27 ou plus récent, Docker Compose v2
 
 - Réseau : Seuls les ports 80 et 443 entrants ; deux noms DNS, pour la console et pour les agents
 
@@ -633,7 +633,7 @@ PALMI s’installe dès maintenant sur votre propre serveur Linux avec Docker Co
 
 - Images : Publiées pour amd64 sur un registre public, sans compte ; sur un serveur arm64, construites sur place
 
-L’installation se fait en ligne de commande, sans secret en argument ; sauvegarde et restauration sont documentées. Voir le guide d’installation et d’exploitation.
+L’installation se fait en ligne de commande, sans secret en argument ; sauvegarde et restauration sont documentées. Voir la documentation d’auto-hébergement pas à pas, et le guide d’installation et d’exploitation du dépôt pour le détail.
 
 ## Comment obtenir l’agent ?
 
@@ -810,6 +810,972 @@ Oui, par une liste d’IP propre à chaque organisation (IPv4, IPv6, plages CIDR
 ### Peut-on brancher un assistant IA ?
 
 Oui, par un serveur MCP désactivé par défaut. L’assistant lit le parc et peut proposer un script ; rien ne s’exécute sans la validation d’un humain dans la console.
+
+---
+
+# Installer PALMI sur votre serveur, pas à pas.
+URL: {{SITE_URL}}/documentation/
+
+Cette documentation mène d’un serveur Linux vierge à un parc enrôlé : prérequis, installation avec Docker Compose, premier administrateur, agents, déploiement en masse, mises à jour et sauvegardes. Elle décrit la version 0.16.0, sans compte tiers.
+
+## Quelles sont les étapes pour auto-héberger PALMI ?
+
+-
+
+- 1. Prérequis : Serveur Linux, Docker, deux noms DNS, ports 80 et 443, IPv6.
+
+- 2. Installation : Une commande avec install.sh, ou à la main avec Docker Compose.
+
+- 3. Premier administrateur : Créer l’administrateur, les organisations, les groupes et les jetons d’enrôlement.
+
+- 4. Ajouter un appareil : Installer l’agent sur Windows, Linux, macOS ou Android.
+
+- 5. Déploiement en masse : Pousser l’agent sur un parc : GPO, Intune, Ansible, MDM macOS.
+
+- 6. Mises à jour : Monter la version de l’instance, puis celle des agents par campagne.
+
+- 7. Sauvegarde et restauration : Sauvegardes chiffrées et signées, restauration sur un serveur vierge.
+
+- 8. Dépannage : Les erreurs réelles : certificat, empreinte, liste d’IP, agent hors ligne.
+
+## Où télécharger la version 0.16.0 ?
+
+- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.16.0
+
+- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.16.0
+
+- Linux (.deb, .rpm) : Paquets .deb et .rpm, x86_64 et aarch64 : Release 0.16.0
+
+- Linux x86_64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.16.0
+
+- Linux aarch64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.16.0
+
+- macOS : Archive d’installation .tar.gz et binaire universel : Release 0.16.0
+
+- Android : APK universel : Release 0.16.0
+
+Chaque release contient un fichier SHA256SUMS : vérifiez l’empreinte de ce que vous téléchargez. Les images rmm-server, rmm-console et rmm-caddy se tirent du registre public, au tag v0.16.0 (voir Installation).
+
+## Et pour aller plus loin ?
+
+Ces pages guident l’installation. Le dépôt public garde la référence complète : installation et exploitation, sauvegarde et restauration, binaires des agents et toute la documentation. PALMI est un logiciel libre sous AGPL-3.0 : si vous préférez ne pas exploiter de serveur, voir l’offre hébergée. Le libre est gratuit et illimité : les offres sont sur la page Tarifs.
+
+## Pour continuer
+
+-
+
+- Prérequis : Serveur Linux, Docker, deux noms DNS, ports 80 et 443, IPv6.
+
+---
+
+# Prérequis : ce qu’il faut avant d’installer.
+URL: {{SITE_URL}}/documentation/prerequis/
+
+PALMI s’installe sur un serveur Linux amd64 (2 vCPU et 4 Go de mémoire pour une centaine d’agents) avec Docker Engine 27 ou plus récent et Docker Compose v2. Il faut deux noms DNS, les ports 80 et 443 en entrée et un accès HTTPS sortant.
+
+## De quoi a-t-on besoin sur le serveur ?
+
+- Serveur : Linux, amd64 ou arm64 ; 2 vCPU et 4 Go de mémoire pour une centaine d’agents. Les images publiques sont en linux/amd64 seulement : sur arm64, il faut construire les images sur place (docker compose build, de 10 à 30 minutes).
+
+- Logiciels : Docker Engine 27 ou plus récent avec le greffon Compose v2, openssl, git et curl. Sur Debian et Ubuntu, le paquet docker.io de la distribution est trop ancien : installez docker-ce et docker-compose-plugin depuis le dépôt apt de Docker.
+
+- Compte : Un compte d’exploitation non root, membre du groupe docker (sudo usermod -aG docker COMPTE, effet à la session suivante).
+
+- Ports : TCP 80 et 443 ouverts en entrée (443 : console et agents ; 80 : défi ACME et redirection vers HTTPS). Rien d’autre n’est publié.
+
+- Accès sortant : HTTPS vers Let’s Encrypt ou ZeroSSL pour les certificats de la console, sans compte.
+
+- Courriel : Un relais SMTP, facultatif : invitations et réinitialisations de mot de passe.
+
+- Base de données : PostgreSQL 17, fourni par la pile Docker Compose (base dédiée). Ne pointez pas PALMI vers une base déjà utilisée par un autre logiciel.
+
+## Quels noms DNS créer ?
+
+```
+console.example.com.   A      203.0.113.10
+console.example.com.   AAAA   2001:db8::10
+agents.example.com.    A      203.0.113.10
+agents.example.com.    AAAA   2001:db8::10
+```
+
+Dans le fichier .env, RMM_DOMAIN=example.com donne ces deux noms. Le certificat de console.example.com est obtenu automatiquement (ACME). agents.example.com n’a pas de certificat public : c’est le serveur PALMI qui présente le sien, que les agents épinglent par son empreinte. Les enregistrements AAAA ne sont à créer que si le serveur a une adresse IPv6 publique.
+
+## Que faut-il savoir sur l’IPv6 ?
+
+La pile est en double pile (IPv4 et IPv6). Pour que les clients IPv6 gardent leur adresse réelle (liste d’IP, journaux, audit), Docker doit gérer l’IPv6 par ip6tables, actif par défaut depuis Docker Engine 27. Pour une installation à la main sur Docker Engine 25 ou 26 (le script d’installation exige la version 27), activez "ip6tables": true avec "experimental": true dans /etc/docker/daemon.json, ou publiez en IPv4 seul : ne créez alors pas d’enregistrement AAAA et posez dans .env :
+
+```
+RMM_HTTP_PORT=0.0.0.0:80
+RMM_HTTPS_PORT=0.0.0.0:443
+```
+
+Sur un hôte où le réseau en double pile ne se crée pas (IPv6 désactivé dans le noyau), la surcharge docker-compose.ipv4.yml remet tout en IPv4 : COMPOSE_FILE=docker-compose.yml:docker-compose.ipv4.yml dans .env. Détails : guide du dépôt, § 3.1.
+
+## Pour continuer
+
+-
+
+- Installation : Télécharger install.sh, le lancer avec votre domaine, noter l’empreinte, vérifier la santé.
+
+---
+
+# Installer PALMI en une commande.
+URL: {{SITE_URL}}/documentation/installation/
+
+Le script install.sh tire les images publiques v0.16.0 de PALMI, démarre PostgreSQL, le serveur, la console et le proxy Caddy, puis crée le premier administrateur. Quatre étapes en ligne de commande, sans interface graphique et sans secret en argument.
+
+## Comment installer la pile ?
+
+Télécharger et lire le script
+Le script install.sh est dans le dépôt public. Lisez-le avant de le lancer avec les droits root.
+
+```
+curl -fsSLO https://raw.githubusercontent.com/aidalinfo/PROJET-RMM/main/deploy/install.sh
+less install.sh   # le lire avant de le lancer en root
+```
+
+Lancer l’installation
+```
+sudo sh install.sh --domain example.com --admin-email alice@example.com
+```
+
+Le script vérifie les prérequis (version de Docker, architecture, ports 80 et 443 libres, DNS des deux noms en simple avertissement), récupère les fichiers de déploiement au tag de la dernière version dans /opt/rmm, écrit .env en 0600 (secrets générés, jamais affichés, trois images publiques au tag choisi), tire les images et démarre la pile sans rien construire. Il crée ensuite le premier administrateur, l’organisation interne et un jeton d’enrôlement par la CLI d’amorçage. Le mot de passe de l’administrateur est saisi deux fois sans écho au terminal : jamais en argument.
+
+Noter l’adresse et l’empreinte
+À la fin, le script affiche l’adresse de la console, l’adresse du plan agent et l’empreinte à épingler (--pin) : notez-la, c’est la valeur --pin de tous les agents. Connectez-vous à la console avec l’adresse et le mot de passe de l’administrateur. Le jeton d’enrôlement de l’organisation interne est dans /opt/rmm/deploy/compose/amorcage/ (fichier jeton-interne-postes).
+
+Vérifier la santé de l’installation
+```
+sudo sh install.sh check
+```
+
+check contrôle les conteneurs, les images en service, le DNS des deux noms, le HTTPS de la console (200, redirection ou 403 hors liste d’IP), le passage TCP des agents jusqu’au serveur et l’échéance du certificat de la console. Il répond avec le code 1 si un point échoue : la page dépannage traite les cas courants.
+
+## Quelles options accepte le script ?
+
+- --domain DOMAINE : domaine de l’instance : noms console.DOMAINE et agents.DOMAINE
+
+- --console-host NOM --agents-host NOM : autres noms d’hôte (deux noms différents), par exemple rmm.example.com et rmm-agents.example.com
+
+- --admin-email ADRESSE : adresse du premier administrateur ; --admin-name et --organisation pour son nom et celui de l’organisation interne
+
+- --admin-password-file F : mot de passe dans un fichier en 0600 ; sans terminal ou avec --yes, il est généré dans amorcage/mot-de-passe-admin (à mettre en lieu sûr puis supprimer)
+
+- --version X.Y.Z : version à installer (par défaut : le dernier tag publié)
+
+- --dir DIR : dossier d’installation (défaut /opt/rmm)
+
+- --yes : aucune question : pour l’automatisation
+
+- --construire : construit les images sur place au lieu de tirer les images publiques, seul moyen sur un serveur arm64 (de 10 à 30 minutes)
+
+Le script est relançable : il ne refait que ce qui manque, et refuse de changer en silence un domaine déjà posé. sh install.sh --help liste tout.
+
+## Peut-on installer à la main ?
+
+Oui : le script automatise ces commandes, qui restent la référence pour un cas particulier ou un diagnostic. Récupérez le dépôt au tag de la version, créez le fichier .env, désignez les images publiques puis démarrez la pile. Ne lancez pas docker compose build dans cette configuration : il reconstruirait les images sur place sous le nom des images publiques.
+
+```
+sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/rmm
+git clone https://github.com/aidalinfo/PROJET-RMM.git /opt/rmm
+cd /opt/rmm
+git checkout v0.16.0
+cd deploy/compose
+```
+
+```
+cp .env.example .env
+./generate-secrets.sh
+$EDITOR .env
+```
+
+```
+RMM_DOMAIN=example.com
+RMM_SERVER_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-server:v0.16.0
+RMM_CONSOLE_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-console:v0.16.0
+RMM_CADDY_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy:v0.16.0
+```
+
+```
+docker compose pull rmm-server console caddy
+docker compose up -d --no-build
+docker compose ps
+```
+
+Laissez RMM_CONSOLE_ALLOWED_CIDRS vide tant que vous n’avez pas vérifié votre adresse publique (liste d’IP, voir dépannage) ; renseignez les variables SMTP_* pour envoyer des courriels. Les secrets ne vont que dans .env. Le premier administrateur se crée alors comme à l’étape suivante. Vérifications :
+
+```
+curl -sSI https://console.example.com/ | head -1
+docker compose exec caddy wget -qO- http://rmm-server:8080/readyz
+docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
+```
+
+La première commande doit répondre 200 (ou 403 hors liste d’IP), la deuxième 200. La troisième affiche l’empreinte du certificat des agents : la valeur --pin.
+
+## Quels services tournent ensuite ?
+
+- db : PostgreSQL 17, volume de données de la base
+
+- rmm-server : écouteurs des agents (TLS du serveur, épinglé) et de l’API de la console ; volumes du matériel cryptographique et du dépôt de paquets
+
+- console-migrate : migration des tables de la console, une fois avant la console, puis s’arrête
+
+- console : la console web
+
+- caddy : proxy inverse : 80 et 443 seuls publiés, certificat ACME de la console, passage TCP vers les agents
+
+- console-admin : CLI d’amorçage et d’administration, lancée à la demande avec docker compose run
+
+Cette page suit la procédure de la version 0.16.0. Le détail exhaustif (variables, cas particuliers, reprise après incident) est dans le guide d’installation du dépôt.
+
+## Pour continuer
+
+-
+
+- Premier administrateur : La commande console-admin bootstrap, idempotente, sans mot de passe en argument.
+
+---
+
+# Créer l’administrateur, les organisations et les jetons.
+URL: {{SITE_URL}}/documentation/premier-administrateur/
+
+Une instance neuve n’a aucun compte et pas d’inscription libre. Une seule commande, console-admin bootstrap, crée le premier administrateur, l’organisation interne, les organisations clientes, leurs groupes et les jetons d’enrôlement.
+
+## Comment créer le premier administrateur ?
+
+Vérifier que le serveur est prêt
+```
+cd /opt/rmm/deploy/compose
+docker compose exec caddy wget -qO- http://rmm-server:8080/readyz
+```
+
+La commande doit répondre. Sinon l’amorçage s’arrête sans rien écrire (« schéma rmm absent ou incomplet ») : attendez la fin des migrations de rmm-server.
+
+Préparer le dossier et le fichier d’amorçage
+Le dossier amorcage est monté dans le conteneur. Créez-le avant toute commande console-admin, sinon Docker refuse de démarrer le conteneur.
+
+```
+cd /opt/rmm/deploy/compose
+mkdir -m 700 amorcage
+cp amorcage.example.yml amorcage/amorcage.yml
+chmod 600 amorcage/amorcage.yml
+$EDITOR amorcage/amorcage.yml
+```
+
+Exemple minimal, à adapter (le slug : minuscules, chiffres et tirets). Le fichier ne contient aucun mot de passe, seulement sa source :
+
+```
+admin:
+  email: alice.martin@example.com
+  name: Alice Martin
+  password:
+    from: stdin
+organizations:
+  - slug: interne
+    name: Exemple Informatique (interne)
+    internal: true
+    groups:
+      - name: Postes internes
+    enrollmentTokens:
+      - group: Postes internes
+        label: Déploiement initial
+        output: /amorcage/jeton-interne-postes
+  - slug: cabinet-dupont
+    name: Cabinet Dupont
+    groups:
+      - name: Postes
+```
+
+Sources de mot de passe : from: stdin (une seule par exécution), from: file avec path (fichier existant en 0600) ou from: generate avec path (32 caractères écrits dans un nouveau fichier 0600). 12 caractères au moins.
+
+Lancer l’amorçage
+```
+cd /opt/rmm/deploy/compose
+read -rs MDP_ADMIN
+printf '%s' "$MDP_ADMIN" | docker compose run --rm -T --user "$(id -u):$(id -g)" \
+  console-admin bootstrap --config /amorcage/amorcage.yml 2>&1 | tee amorcage/amorcage-$(date +%F).log
+unset MDP_ADMIN
+```
+
+read -rs lit le mot de passe sans l’afficher, printf le transmet par l’entrée standard (jamais en argument), --user fait tourner la CLI sous votre compte pour qu’elle écrive ses fichiers à votre nom. Premier passage : une ligne créé par élément et « Amorçage terminé : 6 élément(s) créé(s) ». Relancée, elle affiche existait partout. Code de sortie 0 si tout est en place, 1 si une étape a échoué (relancer reprend où elle s’est arrêtée), 2 pour une commande mal formée.
+
+Se connecter et activer la double authentification
+Ouvrez https://console.example.com, connectez-vous avec l’adresse et le mot de passe de l’administrateur, puis activez la double authentification (Paramètres › Sécurité). Ajoutez les membres suivants par invitation depuis la console (SMTP requis) ou avec org add-member. Supprimez les fichiers de mots de passe générés une fois transmis : le dossier amorcage n’est pas sauvegardé.
+
+Récupérer ou créer un jeton d’enrôlement
+Les jetons demandés dans le fichier sont écrits dans amorcage/jeton-… (la base n’en garde que l’empreinte : un jeton perdu ne se relit pas). Pour en créer un autre, par exemple pour 50 postes pendant 7 jours :
+
+```
+CLI="docker compose run --rm --user $(id -u):$(id -g) console-admin"
+$CLI enrollment create --org cabinet-dupont --group "Postes" --label "Déploiement agence Paris" \
+  --valid-days 7 --max-uses 50 --output /amorcage/jeton-agence-paris
+```
+
+Sans --output, le jeton est affiché une seule fois sur la sortie standard. Durée de 1 à 30 jours, 1 à 10 000 usages (un usage par poste). Révocation : enrollment revoke --org cabinet-dupont --id IDENTIFIANT.
+
+## Quelles commandes console-admin sont disponibles ?
+
+- admin create --email … --name … --generate-password /amorcage/mdp-nom : un autre administrateur de l’instance
+
+- org create --slug … --name … --owner … : une organisation (le propriétaire est un compte existant)
+
+- org list : les organisations de l’instance
+
+- org add-member --org … --email … --role technician : ajoute un membre : owner, admin, technician ou viewer
+
+- group create --org … --name … --consent prompt|notify|none : un groupe de machines et son mode de consentement à la prise en main
+
+- enrollment create|list|revoke --org … : créer, lister ou révoquer des jetons d’enrôlement
+
+- ip-allowlist list|add|remove|clear --org … : liste d’IP d’une organisation
+
+Préfixe : docker compose run --rm --user "$(id -u):$(id -g)" console-admin. Ajoutez -T quand un secret arrive sur l’entrée standard. console-admin --help liste tout.
+
+## Pour continuer
+
+-
+
+- Ajouter un appareil : Adresse, empreinte et jeton, puis l’agent Windows, Linux, macOS ou Android.
+
+---
+
+# Ajouter un appareil à votre parc.
+URL: {{SITE_URL}}/documentation/ajouter-un-appareil/
+
+Installer l’agent PALMI demande trois choses : l’adresse des agents, l’empreinte du certificat du serveur et un jeton d’enrôlement. Une fois enrôlé, l’appareil apparaît dans la console, dans le groupe du jeton. Choisissez le système.
+
+## Quel système installer ?
+
+-
+
+- Windows : Windows 10 et 11, Windows Server (x64), Windows 11 ARM64 : service SYSTEM.
+
+- Linux : Paquets .deb (Debian, Ubuntu) et .rpm (Rocky, AlmaLinux, Fedora), x86_64 et aarch64.
+
+- macOS : Apple Silicon et Intel : binaire universel, démon launchd, autorisations à accorder.
+
+- Android : Application myIT Agent en assistance accompagnée, enrôlée par QR code.
+
+## Que faut-il préparer avant d’installer un agent ?
+
+- Adresse des agents : wss://agents.example.com/agent : agents. suivi de votre domaine. Aussi donnée par la console (API GET /api/v1/enrollment/install-info).
+
+- Empreinte du certificat : Sur le serveur : docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint (hexadécimal, minuscules). C’est la valeur --pin.
+
+- Jeton d’enrôlement : Console : Appareils › Ajouter un appareil (affiché une seule fois) ; ou console-admin enrollment create, voir l’étape 3. Un usage par poste.
+
+- Réseau du poste : Sortie TCP 443 vers l’adresse des agents. L’agent n’ouvre aucun port en écoute.
+
+- Droits sur le poste : Administrateur (Windows), sudo (Linux et macOS).
+
+## Où télécharger les agents ?
+
+- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.16.0
+
+- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.16.0
+
+- Linux (.deb, .rpm) : Paquets .deb et .rpm, x86_64 et aarch64 : Release 0.16.0
+
+- Linux x86_64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.16.0
+
+- Linux aarch64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.16.0
+
+- macOS : Archive d’installation .tar.gz et binaire universel : Release 0.16.0
+
+- Android : APK universel : Release 0.16.0
+
+La fenêtre Ajouter un appareil de la console propose aussi le téléchargement, à une condition : que le catalogue de l’instance contienne l’agent pour ce système. Sur une instance neuve il est vide, et l’administrateur de l’instance l’importe en une commande depuis les releases publiques (voir mises à jour) ; la console affiche cette commande tant que le catalogue est vide. Sinon, téléchargez depuis la release et installez avec les commandes des pages ci-dessus. Le jeton ne s’écrit jamais en argument d’une commande : il se lit au clavier ou dans un fichier.
+
+## Pour continuer
+
+-
+
+- Déploiement en masse : Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
+
+---
+
+# Installer l’agent sur Windows.
+URL: {{SITE_URL}}/documentation/ajouter-un-appareil/windows/
+
+L’agent Windows est un seul fichier, rmm-agent.exe, qui se copie dans C:\Program Files\rmm et s’enregistre comme service Windows à démarrage automatique. L’installation se lance dans PowerShell en administrateur, avec le jeton lu au clavier.
+
+## Comment installer l’agent sur un poste Windows ?
+
+Préparer l’adresse des agents, l’empreinte et un jeton
+Il faut trois choses pour enrôler un poste Windows : l’adresse des agents (ici wss://agents.example.com/agent), l’empreinte du certificat du serveur et un jeton d’enrôlement. L’empreinte s’obtient sur le serveur :
+
+```
+cd /opt/rmm/deploy/compose
+docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
+```
+
+Le jeton se crée dans la console (Appareils › Ajouter un appareil, il n’est affiché qu’une fois) ou en ligne de commande, comme à la page précédente.
+
+Télécharger l’agent et vérifier son empreinte
+Téléchargez rmm-agent.exe et SHA256SUMS depuis la release Windows x64 0.16.0 ou Windows ARM64 0.16.0. Dans PowerShell, dans le dossier du fichier, le résultat doit être identique à la ligne rmm-agent.exe de SHA256SUMS :
+
+```
+(Get-FileHash .\rmm-agent.exe -Algorithm SHA256).Hash.ToLower()
+Select-String rmm-agent.exe .\SHA256SUMS
+```
+
+S’il diffère, n’installez pas ce fichier.
+
+Installer dans PowerShell en administrateur
+Ouvrez PowerShell en administrateur, placez-vous dans le dossier du fichier, remplacez EMPREINTE et l’adresse par les vôtres, puis collez le jeton quand il est demandé :
+
+```
+$token = Read-Host -Prompt "Jeton d’enrôlement : "; $token | .\rmm-agent.exe install --server-url 'wss://agents.example.com/agent' --pin 'EMPREINTE' --enrollment-token-file -
+```
+
+Vérifier
+```
+Get-Service rmm-agent
+Get-Content C:\ProgramData\rmm\logs\agent.log -Tail 50
+```
+
+Le poste apparaît dans Appareils au bout de quelques secondes, dans le groupe du jeton.
+
+## Windows ou l’antivirus signale le fichier : que faire ?
+
+Un fichier téléchargé par un navigateur porte la marque d’origine Internet (Mark-of-the-Web) : SmartScreen peut afficher un avertissement. Après avoir vérifié l’empreinte (étape 2), vous pouvez lever la marque avec Unblock-File -Path .\rmm-agent.exe. Un agent de prise en main à distance est signalé par les moteurs heuristiques ; posez les exclusions de votre antivirus avant l’installation. Pour Microsoft Defender, dans PowerShell en administrateur :
+
+```
+Add-MpPreference -ExclusionPath 'C:\ProgramData\rmm','C:\Program Files\rmm'
+Add-MpPreference -ExclusionProcess 'C:\Program Files\rmm\*'
+```
+
+Sur un parc géré, ces exclusions se posent par GPO ou par Intune. Désinstaller : & 'C:\Program Files\rmm\rmm-agent.exe' uninstall (ajoutez --purge pour effacer aussi l’identité du poste).
+
+## Pour continuer
+
+-
+
+- Déploiement en masse : Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
+
+---
+
+# Installer l’agent sur Linux.
+URL: {{SITE_URL}}/documentation/ajouter-un-appareil/linux/
+
+L’agent Linux est un paquet .deb (Debian, Ubuntu) ou .rpm (Rocky Linux, AlmaLinux, Fedora), en x86_64 et aarch64, avec systemd. Le paquet pose le binaire et l’unité systemd ; rmm-agent install enregistre le serveur et le jeton, puis démarre le service.
+
+## Quelles distributions sont prises en charge ?
+
+- Debian : 12 et 13 : .deb
+
+- Ubuntu LTS : 24.04 et 26.04 : .deb
+
+- Rocky Linux, AlmaLinux : 9 : .rpm
+
+- Fedora : 44 et 45 : .rpm
+
+En x86_64 (amd64) et aarch64 (arm64), avec systemd. Ailleurs, l’agent peut démarrer mais rien n’est testé ni garanti.
+
+## Comment installer l’agent sur un poste Linux ?
+
+Préparer l’adresse des agents, l’empreinte et un jeton
+Il faut trois choses pour enrôler un poste Linux : l’adresse des agents (ici wss://agents.example.com/agent), l’empreinte du certificat du serveur et un jeton d’enrôlement. L’empreinte s’obtient sur le serveur :
+
+```
+cd /opt/rmm/deploy/compose
+docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
+```
+
+Le jeton se crée dans la console (Appareils › Ajouter un appareil, il n’est affiché qu’une fois) ou en ligne de commande, comme à la page précédente.
+
+Télécharger le paquet et vérifier son empreinte
+Depuis la release Linux 0.16.0, ne téléchargez que le paquet de votre architecture, plus SHA256SUMS, puis dans le même dossier :
+
+```
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+Installer le paquet
+```
+# Debian, Ubuntu
+sudo apt-get install -y ./rmm-agent_*.deb
+# Rocky, AlmaLinux, Fedora
+sudo dnf install -y ./rmm-agent-*.rpm
+```
+
+Le paquet installe /usr/bin/rmm-agent et l’unité rmm-agent.service sans l’activer : il manque encore le serveur, l’empreinte et le jeton.
+
+Enrôler le poste
+Remplacez EMPREINTE et l’adresse. Le jeton est lu sans écho puis transmis sur l’entrée standard :
+
+```
+IFS= read -rs -p 'Jeton d’enrôlement : ' RMM_TOKEN && echo
+printf '%s' "$RMM_TOKEN" | sudo rmm-agent install --server-url wss://agents.example.com/agent --pin EMPREINTE --enrollment-token-file -
+unset RMM_TOKEN
+```
+
+install écrit /etc/rmm-agent/agent.toml (0600, root), puis active et démarre le service. Au premier démarrage, l’agent génère sa clé sur le poste.
+
+Vérifier
+```
+systemctl status rmm-agent
+journalctl -u rmm-agent -f
+```
+
+Le poste apparaît dans Appareils au bout de quelques secondes. Désinstaller : sudo rmm-agent uninstall (ou sudo apt-get purge rmm-agent, sudo dnf remove rmm-agent).
+
+## Pour continuer
+
+-
+
+- Déploiement en masse : Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
+
+---
+
+# Installer l’agent sur macOS.
+URL: {{SITE_URL}}/documentation/ajouter-un-appareil/macos/
+
+L’agent macOS est un binaire universel pour Apple Silicon et Intel, livré dans une archive avec son script install.sh. Il se copie dans le système, se charge comme démon launchd, puis demande des autorisations de macOS, accordées à la main sur chaque Mac.
+
+## Comment installer l’agent sur un Mac ?
+
+Préparer l’adresse des agents, l’empreinte et un jeton
+Il faut trois choses pour enrôler un poste macOS : l’adresse des agents (ici wss://agents.example.com/agent), l’empreinte du certificat du serveur et un jeton d’enrôlement. L’empreinte s’obtient sur le serveur :
+
+```
+cd /opt/rmm/deploy/compose
+docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
+```
+
+Le jeton se crée dans la console (Appareils › Ajouter un appareil, il n’est affiché qu’une fois) ou en ligne de commande, comme à la page précédente.
+
+Télécharger l’archive et vérifier son empreinte
+Depuis la release macOS 0.16.0, téléchargez l’archive .tar.gz et SHA256SUMS. Dans le Terminal, le résultat doit être identique à la ligne de l’archive dans SHA256SUMS :
+
+```
+shasum -a 256 rmm-agent-macos-*.tar.gz
+grep tar.gz SHA256SUMS
+```
+
+Décompresser et installer
+install.sh retire l’attribut de quarantaine du binaire vérifié (macOS avertit à l’ouverture d’un fichier téléchargé : ne désactivez jamais Gatekeeper), puis lance rmm-agent install. Remplacez EMPREINTE et l’adresse :
+
+```
+tar -xzf rmm-agent-macos-*.tar.gz
+cd rmm-agent-macos-*/
+```
+
+```
+IFS= read -rs -p 'Jeton d’enrôlement : ' RMM_TOKEN && echo
+printf '%s' "$RMM_TOKEN" | sudo ./install.sh --server-url wss://agents.example.com/agent --pin EMPREINTE --enrollment-token-file -
+unset RMM_TOKEN
+```
+
+L’agent se copie dans /Library/Application Support/rmm-agent et démarre comme service du système.
+
+Accorder l’accès complet au disque
+Sans cette autorisation, les commandes et le terminal lancés depuis la console reçoivent « Operation not permitted » sur les dossiers protégés. Dans Réglages Système › Confidentialité et sécurité › Accès complet au disque, cliquez sur +, tapez ⇧⌘G, saisissez /Library/Application Support/rmm-agent/bin/rmm-agent, ajoutez le fichier et activez l’interrupteur.
+
+Vérifier
+```
+sudo launchctl print system/fr.aidalinfo.rmm-agent | head -20
+tail -f "/Library/Logs/rmm-agent/agent.log"
+```
+
+Le Mac apparaît dans Appareils au bout de quelques secondes.
+
+## Que faut-il autoriser pour la prise en main de l’écran ?
+
+« Prendre la main » demande une session ouverte sur le Mac et deux autorisations accordées au fichier /Library/Application Support/rmm-agent/bin/rmm-agent : Enregistrement de l’écran et de l’audio du système, puis Accessibilité. Chaque tentative depuis la console signale l’autorisation qui manque : comptez deux tentatives avant la première prise en main réussie. La lecture des journaux d’événements et les correctifs sont propres à Windows.
+
+## Pour continuer
+
+-
+
+- Déploiement en masse : Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
+
+---
+
+# Installer l’agent sur Android.
+URL: {{SITE_URL}}/documentation/ajouter-un-appareil/android/
+
+L’application myIT Agent s’installe depuis un fichier APK, hors du Play Store, sur Android 10 ou plus récent. Elle s’enrôle en scannant un QR code de la console et sert à l’assistance accompagnée : l’utilisateur accepte chaque prise en main.
+
+## Comment installer l’agent sur un téléphone ou une tablette ?
+
+Télécharger l’APK
+Téléchargez l’APK universel depuis la release Android 0.16.0 (avec SHA256SUMS pour contrôler le fichier), ou activez la page de téléchargement de l’organisation dans la console (Paramètres › Politiques de sécurité), un lien permanent à envoyer à l’utilisateur.
+
+Installer l’application
+Ouvrez le fichier sur le téléphone. Android demande d’autoriser l’installation depuis cette source (« Applications inconnues »), puis Play Protect peut afficher un avertissement : « Plus de détails » › « Installer quand même ». L’application s’appelle myIT Agent.
+
+Autoriser les paramètres restreints
+Une application installée depuis un fichier ne peut pas activer l’accessibilité tant que l’utilisateur ne l’a pas permis : Paramètres › Applications › myIT Agent › menu ⋮ › « Autoriser les paramètres restreints ». L’application affiche aussi un écran qui mène au bon réglage.
+
+Créer le jeton et afficher le QR code
+Dans la console : Appareils › Jetons d’enrôlement › Ajouter un téléphone Android. Choisissez le groupe, la durée et le nombre d’usages. Le QR code d’enrôlement contient le jeton et n’est affiché qu’une fois : ne le diffusez pas.
+
+Relier le téléphone
+Dans l’application, touchez Scanner le QR code (pas l’appareil photo du téléphone), cadrez le QR code, vérifiez le lien puis touchez Relier. Sans caméra : collez le lien d’enrôlement, ou utilisez la saisie détaillée (adresse du serveur wss://…, empreinte du certificat, jeton).
+
+Accorder les autorisations
+L’écran Autorisations liste ce qui reste à activer : notifications, demandes en plein écran et, pour que le technicien puisse toucher l’écran, le service d’accessibilité. Le téléphone apparaît dans Appareils avec son inventaire (modèle, version d’Android, batterie, réseau, stockage).
+
+## Pour continuer
+
+-
+
+- Déploiement en masse : Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
+
+---
+
+# Déployer l’agent sur tout un parc.
+URL: {{SITE_URL}}/documentation/deploiement-en-masse/
+
+Le déploiement en masse repose sur trois briques de l’agent : un jeton d’enrôlement à plusieurs usages, l’option --enrollment-token-file qui lit ce jeton dans un fichier, et une installation lancée en SYSTEM ou en root. Voici ce que cela donne avec une GPO, Intune ou Ansible.
+
+## Comment déployer l’agent sur plusieurs postes ?
+
+Créer un jeton pour le lot
+```
+CLI="docker compose run --rm --user $(id -u):$(id -g) console-admin"
+$CLI enrollment create --org cabinet-dupont --group "Postes" --label "Déploiement agence Paris" \
+  --valid-days 7 --max-uses 50 --output /amorcage/jeton-agence-paris
+```
+
+Un usage est consommé par poste enrôlé : fixez --max-uses au nombre de postes du lot et une durée courte (--valid-days, 30 jours au plus). Le jeton est un secret : la base n’en garde que l’empreinte.
+
+Héberger l’agent et le jeton
+Téléchargez l’agent depuis les releases publiques et vérifiez son empreinte (SHA256SUMS) ; l’administrateur peut aussi remplir le catalogue de l’instance par l’import des mises à jour, après quoi la console affiche une variante d’installation sans saisie (jeton dans un fichier), avec l’adresse et l’empreinte de votre instance. Référence détaillée : déploiement en masse. Placez le fichier de l’agent et celui du jeton là où les postes les lisent (partage, paquet Intune, serveur d’automatisation) avec des droits de lecture limités aux postes concernés : le jeton ne doit pas être lisible de tous.
+
+Lancer l’installation sur chaque poste
+La commande est celle des pages par système, avec --enrollment-token-file suivi du chemin du fichier au lieu de -. Elle doit tourner en SYSTEM (Windows) ou en root (Linux, macOS). Voir les sections ci-dessous.
+
+Contrôler puis révoquer le jeton
+```
+CLI="docker compose run --rm --user $(id -u):$(id -g) console-admin"
+$CLI enrollment list --org cabinet-dupont
+$CLI enrollment revoke --org cabinet-dupont --id IDENTIFIANT --reason "déploiement terminé"
+```
+
+Une fois le lot enrôlé, révoquez le jeton et supprimez ses copies.
+
+## Comment déployer par GPO sur Windows ?
+
+Une stratégie de groupe peut lancer un script PowerShell au démarrage de l’ordinateur, en compte SYSTEM (Configuration ordinateur › Stratégies › Paramètres Windows › Scripts › Démarrage). Le script ci-dessous est sans effet s’il est déjà installé, vérifie l’empreinte du fichier avant de l’exécuter et lit le jeton dans le partage : donnez la lecture du partage au groupe Ordinateurs du domaine seulement.
+
+```
+$serveur = 'wss://agents.example.com/agent'
+$pin     = 'EMPREINTE'
+$partage = '\\serveur-fichiers\palmi$'
+$attendu = 'SHA256-DU-FICHIER-RMM-AGENT-EXE'
+
+if (Get-Service rmm-agent -ErrorAction SilentlyContinue) { exit 0 }   # déjà installé
+
+$exe = Join-Path $env:TEMP 'rmm-agent.exe'
+Copy-Item "$partage\rmm-agent.exe" $exe -Force
+if ((Get-FileHash $exe -Algorithm SHA256).Hash.ToLower() -ne $attendu) { Remove-Item $exe -Force; exit 1 }
+
+& $exe install --server-url $serveur --pin $pin --enrollment-token-file "$partage\jeton.txt"
+$code = $LASTEXITCODE
+Remove-Item $exe -Force
+exit $code
+```
+
+Un agent poussé par script n’est pas concerné par la marque d’origine Internet. Posez les exclusions de l’antivirus par la même GPO (voir la page Windows).
+
+## Comment déployer avec Intune ?
+
+Le même script se déploie comme script PowerShell de la plateforme (contexte système) ou dans une application Win32, avec comme règle de détection le fichier C:\Program Files\rmm\rmm-agent.exe. Attention : un script Intune est lisible par les administrateurs du locataire, et le jeton ne doit pas y figurer en clair si vous pouvez l’éviter. Préférez un fichier de jeton livré avec l’application, un jeton à durée courte et à usages limités, révoqué dès la fin du lot.
+
+## Comment déployer avec Ansible sur Linux ?
+
+Playbook pour des postes Debian ou Ubuntu : il copie le paquet, l’installe, dépose le jeton lisible de root seul, enrôle le poste (une seule fois grâce à creates) puis supprime le fichier. Sur Rocky, AlmaLinux ou Fedora, remplacez ansible.builtin.apt par ansible.builtin.dnf avec name: suivi du chemin du paquet.
+
+```
+- hosts: postes_debian
+  become: true
+  vars:
+    palmi_serveur: wss://agents.example.com/agent
+    palmi_pin: EMPREINTE
+    # palmi_jeton : dans un fichier chiffré par ansible-vault, jamais en clair dans le dépôt
+  tasks:
+    - name: Copier le paquet de l'agent
+      ansible.builtin.copy:
+        src: files/rmm-agent.deb
+        dest: /tmp/rmm-agent.deb
+        mode: "0644"
+
+    - name: Installer le paquet
+      ansible.builtin.apt:
+        deb: /tmp/rmm-agent.deb
+
+    - name: Déposer le jeton d'enrôlement (lisible de root seul)
+      ansible.builtin.copy:
+        content: "{{ palmi_jeton }}"
+        dest: /root/palmi-jeton
+        mode: "0600"
+      no_log: true
+
+    - name: Enrôler le poste
+      ansible.builtin.command:
+        cmd: >-
+          rmm-agent install --server-url {{ palmi_serveur }} --pin {{ palmi_pin }}
+          --enrollment-token-file /root/palmi-jeton
+        creates: /etc/rmm-agent/agent.toml
+
+    - name: Supprimer le fichier du jeton
+      ansible.builtin.file:
+        path: /root/palmi-jeton
+        state: absent
+```
+
+## Peut-on déployer les Mac par MDM ?
+
+Pas de façon silencieuse aujourd’hui. L’agent macOS est signé par un certificat interne, sans Developer ID ni notarisation Apple, et un MDM n’installe de .pkg que signé Developer ID : PALMI ne livre pas de paquet .pkg. Ce qui est livré, c’est l’archive avec install.sh : un MDM capable d’exécuter un script en root peut la déployer, sans lever Gatekeeper. Les autorisations de macOS (accès complet au disque, enregistrement de l’écran, accessibilité) s’accordent à la main sur chaque Mac, car un profil PPPC ne peut pas les pré-accorder à cette signature. La procédure par poste est ici ; le détail est dans la documentation du dépôt.
+
+## Pour continuer
+
+-
+
+- Mises à jour : Sauvegarde, nouveau tag, docker compose up, puis campagne de mise à jour des agents.
+
+---
+
+# Mettre à jour l’instance, puis les agents.
+URL: {{SITE_URL}}/documentation/mises-a-jour/
+
+On met à jour le serveur d’abord, puis les agents : la passerelle refuse un agent plus récent qu’elle. Sauvegardez, changez le tag des images, relancez la pile, puis publiez la nouvelle version des agents et lancez une campagne depuis la console.
+
+## Comment mettre à jour l’instance ?
+
+Mettre à jour avec le script
+Faites une sauvegarde complète (page dédiée) avant toute montée. Le script install.sh (voir installation) refuse de mettre à jour sans sauvegarde de moins de 24 heures dans RMM_BACKUP_DIR, refuse une version antérieure, bascule les fichiers de déploiement au nouveau tag, met à jour les trois images, relance la pile, vérifie que l’empreinte du certificat des agents n’a pas changé puis lance check. Remplacez X.Y.Z par la version visée (par exemple 0.16.0).
+
+```
+sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm sh install.sh update --version X.Y.Z
+```
+
+À la main : remplacez NOUVEAU-TAG par le tag visé ; dans .env, les trois variables RMM_SERVER_IMAGE, RMM_CONSOLE_IMAGE et RMM_CADDY_IMAGE doivent porter ce même tag.
+
+```
+cd /opt/rmm/deploy/backup && sudo ./sauvegarder.sh --destination /srv/sauvegardes-rmm --destinataires /etc/rmm/rmm-sauvegarde.age.pub --destinataires-materiel /etc/rmm/rmm-materiel.age.pub --cle-signature /etc/rmm/rmm-sauvegarde-signature
+cd /opt/rmm
+git fetch --tags
+git checkout NOUVEAU-TAG
+cd deploy/compose
+$EDITOR .env
+docker compose pull rmm-server console caddy
+docker compose up -d --no-build
+docker compose logs console-migrate rmm-server
+```
+
+Contrôler le démarrage
+console-migrate rejoue la migration de la console, rmm-server applique ses migrations au démarrage : les journaux doivent le montrer sans erreur. Aucune migration descendante n’est fournie : le retour arrière se fait en restaurant la sauvegarde prise juste avant. Sur une instance antérieure aux rôles PostgreSQL séparés, lancez ./generate-secrets.sh avant docker compose up -d.
+
+## Comment mettre à jour les agents ?
+
+Importer la nouvelle version dans la console
+Depuis la version 0.16.0, les agents sont publics sur le serveur de releases : une commande les importe dans le catalogue de l’instance (Mises à jour de l’agent › Versions publiées). Elle se lance depuis une copie du dépôt, sur le poste de l’administrateur de l’instance : le serveur n’ouvre aucune connexion sortante. Le jeton API est celui d’un administrateur de l’instance, lu au clavier sans écho : jamais en argument.
+
+```
+# Depuis une copie du dépôt (Node 20 ou plus), sur le poste de l’administrateur de l’instance.
+printf '%s' 'Jeton API : ' && IFS= read -rs RMM_JWT && echo && export RMM_JWT
+node tools/release/publish-agents.mjs --from-public --api https://console.example.com/api/v1
+unset RMM_JWT
+```
+
+--version fige la version (par défaut la dernière release publique) et --dry-run télécharge et vérifie sans rien publier. Pour chaque système, le script vérifie le SHA-256 de chaque fichier contre la page publique et le manifeste avant le premier envoi : une empreinte qui ne correspond pas arrête l’import sans rien publier. Il est rejouable, et la console affiche la commande avec l’adresse de votre instance quand le catalogue est vide. Ce qu’il publie :
+
+- Windows : rmm-agent.exe, x64 et ARM64 (type Binaire : mise à jour et installeur)
+
+- Linux : le binaire nu, x86_64 et aarch64 : c’est lui que les campagnes envoient. Les paquets .deb et .rpm (type Paquet) servent seulement à installer depuis « Ajouter un appareil »
+
+- macOS : le binaire universel, pour Apple Silicon et Intel (type Binaire)
+
+- Android : l’APK universel
+
+Le serveur refuse de remplacer une version déjà publiée : une empreinte différente impose de monter la version. Détails : déploiement en masse et binaires des agents.
+
+Lancer la campagne
+Dans Mises à jour de l’agent, créez une campagne vers la version publiée : elle la propose aux postes par lots. Chaque agent vérifie le fichier reçu, essaie la nouvelle version et revient seul à l’ancienne si elle ne se connecte pas au serveur. Sur Android, l’utilisateur confirme l’installation sur le téléphone ; sur macOS, l’autorisation d’accès complet au disque reste acquise après la mise à jour.
+
+## Pour continuer
+
+-
+
+- Sauvegarde et restauration : sauvegarder.sh, verifier.sh et restaurer.sh : chiffrés avec age, manifeste signé.
+
+---
+
+# Sauvegarder, vérifier, restaurer.
+URL: {{SITE_URL}}/documentation/sauvegarde-restauration/
+
+Quatre éléments se sauvegardent séparément : la base PostgreSQL, le matériel cryptographique du serveur, le dépôt de paquets et la configuration. Les scripts du dépôt les chiffrent avec age et signent le manifeste. La perte du matériel cryptographique oblige à réinstaller tout le parc.
+
+## Comment sauvegarder une instance ?
+
+Créer les clés de chiffrement et de signature
+Le chiffrement utilise age (sudo apt install age sur Debian et Ubuntu). La clé privée ne va jamais sur le serveur : gardez-la hors ligne, en deux copies en deux lieux ; sa perte rend toutes les sauvegardes inutilisables. La clé de signature, elle, est sur le serveur, et sa clé publique est copiée hors du serveur.
+
+```
+# Sur votre poste, PAS sur le serveur :
+age-keygen -o rmm-sauvegarde.age.key
+age-keygen -y rmm-sauvegarde.age.key > rmm-sauvegarde.age.pub
+age-keygen -o rmm-materiel.age.key
+age-keygen -y rmm-materiel.age.key > rmm-materiel.age.pub
+# Sur le serveur : seulement les clés publiques (copiées par scp)
+sudo install -d -m 0755 /etc/rmm
+sudo install -m 0644 rmm-sauvegarde.age.pub rmm-materiel.age.pub /etc/rmm/
+sudo ssh-keygen -t ed25519 -N '' -C rmm-sauvegarde -f /etc/rmm/rmm-sauvegarde-signature
+```
+
+Lancer une sauvegarde
+```
+sudo /opt/rmm/deploy/backup/sauvegarder.sh \
+  --destination /srv/sauvegardes-rmm \
+  --destinataires /etc/rmm/rmm-sauvegarde.age.pub \
+  --destinataires-materiel /etc/rmm/rmm-materiel.age.pub \
+  --cle-signature /etc/rmm/rmm-sauvegarde-signature \
+  --conserver 14
+```
+
+Le script vide la base à chaud dans une seule transaction, chiffre au fil de l’eau (aucun vidage en clair sur le disque), archive le matériel cryptographique et le dépôt de paquets, chiffre .env, puis signe le manifeste. --conserver fixe le nombre de sauvegardes gardées (14 par défaut).
+
+Planifier et copier hors du serveur
+Une sauvegarde par jour au moins, par exemple à 2 h 30 dans /etc/cron.d, avec une alerte sur un code de sortie non nul :
+
+```
+30 2 * * * root /opt/rmm/deploy/backup/sauvegarder.sh --destination /srv/sauvegardes-rmm --destinataires /etc/rmm/rmm-sauvegarde.age.pub --destinataires-materiel /etc/rmm/rmm-materiel.age.pub --cle-signature /etc/rmm/rmm-sauvegarde-signature >> /var/log/rmm-sauvegarde.log 2>&1
+```
+
+Copiez chaque sauvegarde hors du serveur (autre machine, stockage objet, support hors ligne) : une sauvegarde restée sur un disque perdu ne sert à rien. Elle est chiffrée, sauf le manifeste signé qui ne contient aucun secret.
+
+Vérifier la sauvegarde sans la restaurer
+```
+/opt/rmm/deploy/backup/verifier.sh --cle-publique-signature rmm-sauvegarde-signature.pub \
+  --identite rmm-sauvegarde.age.key \
+  --identite-materiel rmm-materiel.age.key /srv/sauvegardes-rmm/rmm-20261127T023000Z
+```
+
+Avec les clés, le script déchiffre chaque fichier, contrôle la signature du manifeste (avec la copie de confiance de la clé publique) et l’empreinte du certificat des agents. Sans clé age, il vérifie le manifeste et l’empreinte SHA-256 de chaque fichier chiffré, ce qui peut se faire tous les jours sur le serveur.
+
+## Comment restaurer sur un serveur vierge ?
+
+Préparer le serveur vierge
+Suivez les prérequis et récupérez le dépôt et les images de la version sauvegardée (le manifeste les liste). Ne démarrez pas la pile : la restauration refuse une pile qui n’est pas vierge. N’ajoutez pas encore les enregistrements DNS.
+
+Lancer la restauration
+Sous le compte d’exploitation, avec la clé privée age le temps de la restauration et la copie de confiance de la clé publique de signature :
+
+```
+/opt/rmm/deploy/backup/restaurer.sh \
+  --identite /media/cle/rmm-sauvegarde.age.key \
+  --identite-materiel /media/cle/rmm-materiel.age.key \
+  --cle-publique-signature /media/cle/rmm-sauvegarde-signature.pub \
+  /srv/restauration/rmm-20261127T023000Z
+```
+
+Le script vérifie la signature, restaure la configuration, écrit le matériel cryptographique avant le premier démarrage du serveur (sinon il en générerait de nouveaux, que tous les agents refuseraient), restaure la base et les paquets, démarre la pile et compare l’empreinte servie à celle du manifeste. Une sauvegarde de plus de 30 jours est refusée sans l’option dédiée.
+
+Rediriger le DNS et reprendre les sauvegardes
+Pointez console.example.com et agents.example.com vers le nouveau serveur : le parc se reconnecte seul. Retirez la clé privée du serveur, générez une nouvelle clé de signature et reprenez les sauvegardes planifiées. Le dossier amorcage n’est pas dans la sauvegarde : au besoin, créez un administrateur avec console-admin admin create.
+
+## Où trouver le détail ?
+
+Restauration du seul matériel cryptographique, perte du matériel, retour arrière après une montée de version, codes de sortie et répétition sur un poste : guide de sauvegarde du dépôt.
+
+## Pour continuer
+
+-
+
+- Dépannage : Certificat ACME, empreinte, 403, liste d’IP, agent hors ligne, SmartScreen.
+
+---
+
+# Dépannage : les erreurs réelles et leurs solutions.
+URL: {{SITE_URL}}/documentation/depannage/
+
+Quand quelque chose ne démarre pas, commencez par les journaux : docker compose logs suivi du nom du service. Voici les erreurs rencontrées en pratique : certificat, empreinte de l’agent, console en 403, liste d’IP verrouillée, agent hors ligne, avertissements de Windows.
+
+## Par où commencer ?
+
+Les images du serveur et de la console n’ont ni shell ni outil : docker compose exec rmm-server sh échoue. Lancez d’abord sudo sh install.sh check (étape 4 de l’installation) : il contrôle conteneurs, DNS, HTTPS, passage des agents et certificat. On diagnostique ensuite depuis un autre conteneur du réseau, par exemple docker compose exec caddy wget -qO- http://rmm-server:8080/readyz (200 si la base et l’écouteur des agents sont prêts). Tout se fait dans /opt/rmm/deploy/compose.
+
+## Installation du serveur
+
+### Un service redémarre en boucle : que regarder ?
+
+Ses journaux : docker compose logs NOM-DU-SERVICE. Le serveur et la console nomment la variable invalide. Si console-migrate échoue, l’accès à la base ou le mot de passe du rôle rmm est en cause.
+
+### La console n’a pas de certificat (erreur ACME) : que faire ?
+
+Vérifiez que le nom console.example.com pointe vers le serveur, que le port 80 est ouvert (défi ACME) et lisez docker compose logs caddy. Le certificat est demandé à la première visite.
+
+### console-admin répond « bind source path does not exist » : pourquoi ?
+
+Le dossier deploy/compose/amorcage n’existe pas. Créez-le avant toute commande console-admin : mkdir -m 700 amorcage.
+
+### console-admin répond « illisible (EACCES) » ou « écriture impossible » ?
+
+La commande a été lancée sans --user "$(id -u):$(id -g)", ou le dossier amorcage appartient à un autre compte : sudo chown "$(id -u):$(id -g)" amorcage. Pour « accessible à d’autres comptes », chmod 600 sur le fichier de mot de passe.
+
+### console-admin répond « schéma rmm absent ou incomplet » ?
+
+Le serveur n’a pas fini ses migrations. Attendez que readyz réponde, voir docker compose logs rmm-server.
+
+### console-migrate échoue sur des tables Better Auth : que faire ?
+
+Le message nomme le schéma, la table et les colonnes en cause, et rien n’a été modifié. Cela arrive quand la base est partagée avec un autre logiciel : donnez à PALMI une base PostgreSQL dédiée. Procédure détaillée dans le guide du dépôt (section Diagnostic).
+
+## Console et accès
+
+### La console répond 403 Forbidden : la liste d’IP est-elle verrouillée ?
+
+C’est la liste d’IP de l’instance (variable RMM_CONSOLE_ALLOWED_CIDRS, appliquée par Caddy puis par la console) ou celle d’une organisation. Depuis une session SSH sur le serveur, vous reprenez la main sans passer par la console. Pour la liste de l’instance, videz la variable puis relancez Caddy et la console :
+
+```
+cd /opt/rmm/deploy/compose
+sed -i 's/^RMM_CONSOLE_ALLOWED_CIDRS=.*/RMM_CONSOLE_ALLOWED_CIDRS=/' .env
+docker compose up -d caddy console
+```
+Pour la liste d’une organisation, ajoutez votre adresse pour une durée limitée avec la CLI :
+
+```
+cd /opt/rmm/deploy/compose
+CLI="docker compose run --rm --user $(id -u):$(id -g) console-admin"
+$CLI org list
+$CLI ip-allowlist list --org cabinet-dupont
+$CLI ip-allowlist add --org cabinet-dupont --cidr 203.0.113.7 --label "reprise incident" \
+  --expires-days 2 --reason "console inaccessible depuis le nouveau VPN"
+```
+La cause (--reason) est obligatoire et inscrite à l’audit. Ensuite, préférez l’adresse de sortie stable d’un VPN à des adresses personnelles.
+
+### Un client IPv6 apparaît avec l’adresse de la passerelle Docker : pourquoi ?
+
+Docker n’utilise pas ip6tables ou le réseau n’a pas été recréé en double pile. Activez ip6tables (Docker 27 ou plus) ou publiez en IPv4 seul, voir la page Prérequis.
+
+## Agents
+
+### L’agent refuse le serveur avec « certificat différent » : que faire ?
+
+L’empreinte épinglée ne correspond plus : le matériel cryptographique du serveur a été perdu ou régénéré, ou l’empreinte donnée à l’installation est fausse. Comparez la valeur de --pin avec docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint. Une identité régénérée oblige à réinstaller les agents : c’est pourquoi le matériel se sauvegarde.
+
+### L’agent n’arrive pas à se connecter ou reste hors ligne : que vérifier ?
+
+Depuis le poste, la sortie TCP 443 vers agents.example.com doit être ouverte. Sur le serveur, openssl s_client -connect agents.example.com:443 -servername agents.example.com doit montrer le certificat du serveur PALMI. Côté poste, le service s’appelle rmm-agent (journaux : C:\ProgramData\rmm\logs\agent.log sous Windows, journalctl -u rmm-agent sous Linux). Vérifiez aussi que le jeton n’est ni expiré ni épuisé.
+
+### J’ai perdu un jeton d’enrôlement : comment le retrouver ?
+
+On ne le retrouve pas : la base n’en garde que l’empreinte. Créez-en un autre avec console-admin enrollment create ou dans la console, et révoquez l’ancien avec enrollment revoke.
+
+### Windows affiche SmartScreen ou l’antivirus bloque rmm-agent.exe : que faire ?
+
+Un fichier téléchargé par un navigateur porte la marque d’origine Internet : vérifiez son empreinte SHA-256 contre le fichier SHA256SUMS de la release, puis levez la marque avec Unblock-File -Path .\rmm-agent.exe. Un agent de prise en main à distance est signalé par les moteurs heuristiques : posez des exclusions dans l’antivirus (pour Microsoft Defender, Add-MpPreference -ExclusionPath sur C:\ProgramData\rmm et C:\Program Files\rmm), par GPO ou Intune sur un parc.
+
+### macOS refuse d’ouvrir l’agent ou « Operation not permitted » : que faire ?
+
+Le script install.sh retire l’attribut de quarantaine du binaire vérifié ; ne désactivez jamais Gatekeeper. « Operation not permitted » dans les commandes de la console signale l’accès complet au disque non accordé à /Library/Application Support/rmm-agent/bin/rmm-agent (Réglages Système › Confidentialité et sécurité).
+
+### Android : l’accessibilité est grisée, que faire ?
+
+Android bloque les services d’accessibilité des applications installées depuis un fichier : autorisez les paramètres restreints dans la fiche de l’application (menu ⋮), puis réessayez.
 
 ---
 
@@ -1419,7 +2385,7 @@ The agent runs with SYSTEM (or root) rights on each device: it is the most privi
 
 ## How do you contribute?
 
-The contribution guide (in French) explains the process: an issue first, tests in every contribution, Conventional Commits messages. Contributions are published under AGPL-3.0. Vulnerabilities are reported privately: see the Security page.
+The contribution guide (in French) explains the process: an issue first, tests in every contribution, Conventional Commits messages. Contributions are published under AGPL-3.0. To run the code yourself, follow the self-hosting documentation. Vulnerabilities are reported privately: see the Security page.
 
 ---
 
@@ -1432,7 +2398,7 @@ PALMI installs right now on your own Linux server with Docker Compose, without a
 
 - Server : Linux, amd64 or arm64; 2 vCPUs and 4 GB of memory for about a hundred agents
 
-- Software : Docker Engine 25 or later, Docker Compose v2
+- Software : Docker Engine 27 or later, Docker Compose v2
 
 - Network : Only inbound ports 80 and 443; two DNS names, for the console and for the agents
 
@@ -1444,7 +2410,7 @@ PALMI installs right now on your own Linux server with Docker Compose, without a
 
 - Images : Published for amd64 on a public registry, with no account; on an arm64 server, built on site
 
-Installation is done on the command line, with no secret passed as an argument; backup and restore are documented. See the installation and operations guide (in French).
+Installation is done on the command line, with no secret passed as an argument; backup and restore are documented. See the step-by-step self-hosting documentation, and the installation and operations guide of the repository (in French) for the detail.
 
 ## How do you get the agent?
 
@@ -1621,3 +2587,969 @@ Yes, with an IP list for each organization (IPv4, IPv6, CIDR ranges).
 ### Can you connect an AI assistant?
 
 Yes, through an MCP server that is off by default. The assistant reads the fleet and can propose a script; nothing runs until a person approves it in the console.
+
+---
+
+# Install PALMI on your server, step by step.
+URL: {{SITE_URL}}/en/docs/
+
+This documentation goes from a blank Linux server to an enrolled fleet: requirements, Docker Compose installation, first administrator, agents, bulk deployment, updates and backups. It describes version 0.16.0, with no third-party account.
+
+## What are the steps to self-host PALMI?
+
+-
+
+- 1. Requirements : Linux server, Docker, two DNS names, ports 80 and 443, IPv6.
+
+- 2. Installation : One command with install.sh, or by hand with Docker Compose.
+
+- 3. First administrator : Create the administrator, organizations, groups and enrollment tokens.
+
+- 4. Add a device : Install the agent on Windows, Linux, macOS or Android.
+
+- 5. Bulk deployment : Push the agent to a fleet: GPO, Intune, Ansible, macOS MDM.
+
+- 6. Updates : Upgrade the instance, then the agents by campaign.
+
+- 7. Backup and restore : Encrypted, signed backups and restore on a blank server.
+
+- 8. Troubleshooting : Real errors: certificate, fingerprint, IP list, offline agent.
+
+## Where do I download version 0.16.0?
+
+- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.16.0
+
+- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.16.0
+
+- Linux (.deb, .rpm) : .deb and .rpm packages, x86_64 and aarch64 : Release 0.16.0
+
+- Linux x86_64 (binary) : Bare rmm-agent binary (agent update) : Release 0.16.0
+
+- Linux aarch64 (binary) : Bare rmm-agent binary (agent update) : Release 0.16.0
+
+- macOS : Installation archive .tar.gz and universal binary : Release 0.16.0
+
+- Android : Universal APK : Release 0.16.0
+
+Every release contains a SHA256SUMS file: check the fingerprint of what you download. The rmm-server, rmm-console and rmm-caddy images are pulled from the public registry at tag v0.16.0 (see Installation).
+
+## Where to go from here?
+
+These pages guide the installation. The public repository keeps the full reference: installation and operations (in French), backup and restore (in French), agent binaries (in French) and all the documentation. PALMI is open-source software under AGPL-3.0: if you would rather not run a server, see the hosted offer. The open-source edition is free and unlimited; see the Pricing page.
+
+## Keep going
+
+-
+
+- Requirements : Linux server, Docker, two DNS names, ports 80 and 443, IPv6.
+
+---
+
+# Requirements: what you need before installing.
+URL: {{SITE_URL}}/en/docs/requirements/
+
+PALMI installs on a Linux amd64 server (2 vCPU and 4 GB of memory for about a hundred agents) with Docker Engine 27 or newer and Docker Compose v2. You need two DNS names, inbound ports 80 and 443 and outbound HTTPS access.
+
+## What does the server need?
+
+- Server : Linux, amd64 or arm64; 2 vCPU and 4 GB of memory for about a hundred agents. The public images are linux/amd64 only: on arm64, build the images on the host (docker compose build, 10 to 30 minutes).
+
+- Software : Docker Engine 27 or newer with the Compose v2 plugin, openssl, git and curl. On Debian and Ubuntu the distribution docker.io package is too old: install docker-ce and docker-compose-plugin from Docker's apt repository.
+
+- Account : A non-root operations account in the docker group (sudo usermod -aG docker ACCOUNT, effective at the next session).
+
+- Ports : TCP 80 and 443 open inbound (443: console and agents; 80: ACME challenge and redirect to HTTPS). Nothing else is published.
+
+- Outbound access : HTTPS to Let’s Encrypt or ZeroSSL for the console certificates, no account needed.
+
+- Email : An SMTP relay, optional: invitations and password resets.
+
+- Database : PostgreSQL 17, provided by the Docker Compose stack (dedicated database). Do not point PALMI at a database already used by other software.
+
+## Which DNS names do I create?
+
+```
+console.example.com.   A      203.0.113.10
+console.example.com.   AAAA   2001:db8::10
+agents.example.com.    A      203.0.113.10
+agents.example.com.    AAAA   2001:db8::10
+```
+
+In the .env file, RMM_DOMAIN=example.com gives these two names. The certificate for console.example.com is obtained automatically (ACME). agents.example.com has no public certificate: the PALMI server presents its own, which agents pin by fingerprint. Create AAAA records only if the server has a public IPv6 address.
+
+## What should I know about IPv6?
+
+The stack is dual-stack (IPv4 and IPv6). For IPv6 clients to keep their real address (IP list, logs, audit), Docker must handle IPv6 through ip6tables, enabled by default since Docker Engine 27. For a manual installation on Docker Engine 25 or 26 (the install script requires version 27), set "ip6tables": true with "experimental": true in /etc/docker/daemon.json, or publish on IPv4 only: do not create an AAAA record and set in .env:
+
+```
+RMM_HTTP_PORT=0.0.0.0:80
+RMM_HTTPS_PORT=0.0.0.0:443
+```
+
+On a host where the dual-stack network cannot be created (IPv6 disabled in the kernel), the docker-compose.ipv4.yml override switches everything to IPv4: COMPOSE_FILE=docker-compose.yml:docker-compose.ipv4.yml in .env. Details: repository guide, section 3.1 (in French).
+
+## Keep going
+
+-
+
+- Installation : Download install.sh, run it with your domain, note the fingerprint, check the health.
+
+---
+
+# Install PALMI with one command.
+URL: {{SITE_URL}}/en/docs/installation/
+
+The install.sh script pulls the public v0.16.0 images of PALMI, starts PostgreSQL, the server, the console and the Caddy proxy, then creates the first administrator. Four command-line steps, no graphical interface and no secret passed as an argument.
+
+## How do I install the stack?
+
+Download and read the script
+The install.sh script is in the public repository. Read it before running it with root rights.
+
+```
+curl -fsSLO https://raw.githubusercontent.com/aidalinfo/PROJET-RMM/main/deploy/install.sh
+less install.sh   # read it before running it as root
+```
+
+Run the installation
+```
+sudo sh install.sh --domain example.com --admin-email alice@example.com
+```
+
+The script checks the requirements (Docker version, architecture, free ports 80 and 443, DNS of both names as a simple warning), fetches the deployment files at the tag of the latest version into /opt/rmm, writes .env at 0600 (generated secrets, never printed, three public images at the chosen tag), pulls the images and starts the stack without building anything. It then creates the first administrator, the internal organization and an enrollment token through the bootstrap CLI. The administrator password is typed twice without echo at the terminal: never as an argument.
+
+Note the address and the fingerprint
+At the end, the script prints the console address, the agent plane address and the fingerprint to pin (--pin): write it down, it is the --pin value of every agent. Sign in to the console with the administrator address and password. The enrollment token of the internal organization is in /opt/rmm/deploy/compose/amorcage/ (file jeton-interne-postes).
+
+Check the health of the installation
+```
+sudo sh install.sh check
+```
+
+check verifies the containers, the images in service, the DNS of both names, the console HTTPS (200, redirect or 403 outside the IP list), the agents TCP passthrough to the server and the expiry of the console certificate. It exits with code 1 if a point fails: the troubleshooting page covers the common cases.
+
+## Which options does the script accept?
+
+- --domain DOMAIN : instance domain: names console.DOMAIN and agents.DOMAIN
+
+- --console-host NAME --agents-host NAME : other host names (two different names), for example rmm.example.com and rmm-agents.example.com
+
+- --admin-email ADDRESS : address of the first administrator; --admin-name and --organisation for their name and the internal organization name
+
+- --admin-password-file F : password in a 0600 file; without a terminal or with --yes, it is generated in amorcage/mot-de-passe-admin (store it safely, then delete it)
+
+- --version X.Y.Z : version to install (default: the latest published tag)
+
+- --dir DIR : installation folder (default /opt/rmm)
+
+- --yes : no questions: for automation
+
+- --construire : builds the images on the host instead of pulling the public images, the only way on an arm64 server (10 to 30 minutes)
+
+The script can be rerun: it only does what is missing, and refuses to silently change a domain already set. sh install.sh --help lists everything.
+
+## Can I install by hand?
+
+Yes: the script automates these commands, which remain the reference for a special case or a diagnosis. Fetch the repository at the version tag, create the .env file, point to the public images, then start the stack. Do not run docker compose build in this setup: it would rebuild the images locally under the names of the public images.
+
+```
+sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/rmm
+git clone https://github.com/aidalinfo/PROJET-RMM.git /opt/rmm
+cd /opt/rmm
+git checkout v0.16.0
+cd deploy/compose
+```
+
+```
+cp .env.example .env
+./generate-secrets.sh
+$EDITOR .env
+```
+
+```
+RMM_DOMAIN=example.com
+RMM_SERVER_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-server:v0.16.0
+RMM_CONSOLE_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-console:v0.16.0
+RMM_CADDY_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy:v0.16.0
+```
+
+```
+docker compose pull rmm-server console caddy
+docker compose up -d --no-build
+docker compose ps
+```
+
+Leave RMM_CONSOLE_ALLOWED_CIDRS empty until you have checked your public address (IP list, see troubleshooting); fill in the SMTP_* variables to send emails. Secrets live only in .env. The first administrator is then created as in the next step. Checks:
+
+```
+curl -sSI https://console.example.com/ | head -1
+docker compose exec caddy wget -qO- http://rmm-server:8080/readyz
+docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
+```
+
+The first command should answer 200 (or 403 outside the IP list), the second 200. The third prints the fingerprint of the agents certificate: the --pin value.
+
+## Which services run afterwards?
+
+- db : PostgreSQL 17, database data volume
+
+- rmm-server : agent listener (server TLS, pinned) and console API listener; volumes for the cryptographic material and the package repository
+
+- console-migrate : console table migration, once before the console, then exits
+
+- console : the web console
+
+- caddy : reverse proxy: only 80 and 443 published, ACME certificate for the console, TCP passthrough for agents
+
+- console-admin : bootstrap and administration CLI, run on demand with docker compose run
+
+This page follows the procedure for version 0.16.0. The exhaustive reference (variables, edge cases, incident recovery) is in the installation guide of the repository (in French).
+
+## Keep going
+
+-
+
+- First administrator : The console-admin bootstrap command, idempotent, no password as an argument.
+
+---
+
+# Create the administrator, organizations and tokens.
+URL: {{SITE_URL}}/en/docs/first-administrator/
+
+A new instance has no account and no open sign-up. One command, console-admin bootstrap, creates the first administrator, the internal organization, the customer organizations, their groups and the enrollment tokens.
+
+## How do I create the first administrator?
+
+Check that the server is ready
+```
+cd /opt/rmm/deploy/compose
+docker compose exec caddy wget -qO- http://rmm-server:8080/readyz
+```
+
+The command should answer. Otherwise bootstrap stops without writing anything (“schema rmm missing or incomplete”): wait for the rmm-server migrations to finish.
+
+Prepare the folder and the bootstrap file
+The amorcage folder is mounted into the container. Create it before any console-admin command, otherwise Docker refuses to start the container.
+
+```
+cd /opt/rmm/deploy/compose
+mkdir -m 700 amorcage
+cp amorcage.example.yml amorcage/amorcage.yml
+chmod 600 amorcage/amorcage.yml
+$EDITOR amorcage/amorcage.yml
+```
+
+Minimal example, to adapt (slug: lowercase letters, digits and hyphens). The file contains no password, only its source:
+
+```
+admin:
+  email: alice.martin@example.com
+  name: Alice Martin
+  password:
+    from: stdin
+organizations:
+  - slug: internal
+    name: Example IT (internal)
+    internal: true
+    groups:
+      - name: Internal workstations
+    enrollmentTokens:
+      - group: Internal workstations
+        label: Initial rollout
+        output: /amorcage/internal-workstations-token
+  - slug: dupont-firm
+    name: Dupont Firm
+    groups:
+      - name: Workstations
+```
+
+Password sources: from: stdin (one per run), from: file with path (existing 0600 file) or from: generate with path (32 characters written to a new 0600 file). At least 12 characters.
+
+Run the bootstrap
+```
+cd /opt/rmm/deploy/compose
+read -rs MDP_ADMIN
+printf '%s' "$MDP_ADMIN" | docker compose run --rm -T --user "$(id -u):$(id -g)" \
+  console-admin bootstrap --config /amorcage/amorcage.yml 2>&1 | tee amorcage/amorcage-$(date +%F).log
+unset MDP_ADMIN
+```
+
+read -rs reads the password without echoing it, printf passes it on standard input (never as an argument), --user runs the CLI under your account so it writes its files as you. The CLI output is in French. First run: one créé (created) line per item and a final summary. Rerun, it prints existait (already existed) everywhere. Exit code 0 if everything is in place, 1 if a step failed (rerunning resumes where it stopped), 2 for a malformed command.
+
+Sign in and enable two-factor authentication
+Open https://console.example.com, sign in with the administrator email and password, then enable two-factor authentication (Settings › Security). Add the next members by invitation from the console (SMTP required) or with org add-member. Delete the generated password files once handed over: the amorcage folder is not backed up.
+
+Get or create an enrollment token
+Tokens requested in the file are written to amorcage/jeton-… (the database keeps only their fingerprint: a lost token cannot be read back). To create another, for example for 50 devices over 7 days:
+
+```
+CLI="docker compose run --rm --user $(id -u):$(id -g) console-admin"
+$CLI enrollment create --org dupont-firm --group "Workstations" --label "Paris branch rollout" \
+  --valid-days 7 --max-uses 50 --output /amorcage/paris-branch-token
+```
+
+Without --output, the token is printed once on standard output. Validity from 1 to 30 days, 1 to 10,000 uses (one use per device). Revocation: enrollment revoke --org dupont-firm --id IDENTIFIER.
+
+## Which console-admin commands are available?
+
+- admin create --email … --name … --generate-password /amorcage/mdp-name : another instance administrator
+
+- org create --slug … --name … --owner … : an organization (the owner is an existing account)
+
+- org list : the instance organizations
+
+- org add-member --org … --email … --role technician : adds a member: owner, admin, technician or viewer
+
+- group create --org … --name … --consent prompt|notify|none : a device group and its consent mode for remote control
+
+- enrollment create|list|revoke --org … : create, list or revoke enrollment tokens
+
+- ip-allowlist list|add|remove|clear --org … : IP list of an organization
+
+Prefix: docker compose run --rm --user "$(id -u):$(id -g)" console-admin. Add -T when a secret arrives on standard input. console-admin --help lists everything.
+
+## Keep going
+
+-
+
+- Add a device : Address, fingerprint and token, then the Windows, Linux, macOS or Android agent.
+
+---
+
+# Add a device to your fleet.
+URL: {{SITE_URL}}/en/docs/add-a-device/
+
+Installing the PALMI agent takes three things: the agents address, the fingerprint of the server certificate and an enrollment token. Once enrolled, the device appears in the console, in the token group. Choose the system.
+
+## Which system do I install?
+
+-
+
+- Windows : Windows 10 and 11, Windows Server (x64), Windows 11 ARM64: SYSTEM service.
+
+- Linux : .deb packages (Debian, Ubuntu) and .rpm (Rocky, AlmaLinux, Fedora), x86_64 and aarch64.
+
+- macOS : Apple Silicon and Intel: universal binary, launchd daemon, permissions to grant.
+
+- Android : myIT Agent app for attended assistance, enrolled by QR code.
+
+## What should I prepare before installing an agent?
+
+- Agents address : wss://agents.example.com/agent: agents. followed by your domain. Also given by the console (API GET /api/v1/enrollment/install-info).
+
+- Certificate fingerprint : On the server: docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint (lowercase hexadecimal). It is the --pin value.
+
+- Enrollment token : Console: Devices › Add a device (shown only once); or console-admin enrollment create, see step 3. One use per device.
+
+- Device network : Outbound TCP 443 to the agents address. The agent opens no listening port.
+
+- Device rights : Administrator (Windows), sudo (Linux and macOS).
+
+## Where do I download the agents?
+
+- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.16.0
+
+- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.16.0
+
+- Linux (.deb, .rpm) : .deb and .rpm packages, x86_64 and aarch64 : Release 0.16.0
+
+- Linux x86_64 (binary) : Bare rmm-agent binary (agent update) : Release 0.16.0
+
+- Linux aarch64 (binary) : Bare rmm-agent binary (agent update) : Release 0.16.0
+
+- macOS : Installation archive .tar.gz and universal binary : Release 0.16.0
+
+- Android : Universal APK : Release 0.16.0
+
+The console Add a device window also offers the download, on one condition: the instance catalog must contain the agent for that system. On a new instance it is empty, and the instance administrator imports it with one command from the public releases (see updates); the console shows that command while the catalog is empty. Otherwise, download from the release and install with the commands of the pages above. The token is never written as a command argument: it is read from the keyboard or from a file.
+
+## Keep going
+
+-
+
+- Bulk deployment : Multi-use token, non-interactive install: GPO, Intune, Ansible; limits on macOS.
+
+---
+
+# Install the agent on Windows.
+URL: {{SITE_URL}}/en/docs/add-a-device/windows/
+
+The Windows agent is a single file, rmm-agent.exe, that copies itself to C:\Program Files\rmm and registers as an automatic-start Windows service. Installation runs in an elevated PowerShell, with the token read from the keyboard.
+
+## How do I install the agent on a Windows device?
+
+Prepare the agent address, the fingerprint and a token
+Enrolling a Windows device takes three things: the agents address (here wss://agents.example.com/agent), the fingerprint of the server certificate and an enrollment token. The fingerprint comes from the server:
+
+```
+cd /opt/rmm/deploy/compose
+docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
+```
+
+Create the token in the console (Devices › Add a device, shown only once) or on the command line, as on the previous page.
+
+Download the agent and check its fingerprint
+Download rmm-agent.exe and SHA256SUMS from the Windows x64 0.16.0 or Windows ARM64 0.16.0 release. In PowerShell, in the file folder, the result must match the rmm-agent.exe line of SHA256SUMS:
+
+```
+(Get-FileHash .\rmm-agent.exe -Algorithm SHA256).Hash.ToLower()
+Select-String rmm-agent.exe .\SHA256SUMS
+```
+
+If it differs, do not install this file.
+
+Install in an elevated PowerShell
+Open PowerShell as administrator, go to the file folder, replace FINGERPRINT and the address with yours, then paste the token when prompted:
+
+```
+$token = Read-Host -Prompt "Enrollment token: "; $token | .\rmm-agent.exe install --server-url 'wss://agents.example.com/agent' --pin 'FINGERPRINT' --enrollment-token-file -
+```
+
+Check
+```
+Get-Service rmm-agent
+Get-Content C:\ProgramData\rmm\logs\agent.log -Tail 50
+```
+
+The device appears in Devices within a few seconds, in the token group.
+
+## Windows or the antivirus flags the file: what now?
+
+A file downloaded by a browser carries the Internet origin mark (Mark-of-the-Web): SmartScreen may show a warning. After checking the fingerprint (step 2), you can clear the mark with Unblock-File -Path .\rmm-agent.exe. A remote-control agent is flagged by heuristic engines; set your antivirus exclusions before installing. For Microsoft Defender, in an elevated PowerShell:
+
+```
+Add-MpPreference -ExclusionPath 'C:\ProgramData\rmm','C:\Program Files\rmm'
+Add-MpPreference -ExclusionProcess 'C:\Program Files\rmm\*'
+```
+
+On a managed fleet, set these exclusions through GPO or Intune. Uninstall: & 'C:\Program Files\rmm\rmm-agent.exe' uninstall (add --purge to erase the device identity too).
+
+## Keep going
+
+-
+
+- Bulk deployment : Multi-use token, non-interactive install: GPO, Intune, Ansible; limits on macOS.
+
+---
+
+# Install the agent on Linux.
+URL: {{SITE_URL}}/en/docs/add-a-device/linux/
+
+The Linux agent is a .deb (Debian, Ubuntu) or .rpm (Rocky Linux, AlmaLinux, Fedora) package, for x86_64 and aarch64, with systemd. The package ships the binary and the systemd unit; rmm-agent install records the server and the token, then starts the service.
+
+## Which distributions are supported?
+
+- Debian : 12 and 13 : .deb
+
+- Ubuntu LTS : 24.04 and 26.04 : .deb
+
+- Rocky Linux, AlmaLinux : 9 : .rpm
+
+- Fedora : 44 and 45 : .rpm
+
+On x86_64 (amd64) and aarch64 (arm64), with systemd. Elsewhere the agent may start but nothing is tested or guaranteed.
+
+## How do I install the agent on a Linux device?
+
+Prepare the agent address, the fingerprint and a token
+Enrolling a Linux device takes three things: the agents address (here wss://agents.example.com/agent), the fingerprint of the server certificate and an enrollment token. The fingerprint comes from the server:
+
+```
+cd /opt/rmm/deploy/compose
+docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
+```
+
+Create the token in the console (Devices › Add a device, shown only once) or on the command line, as on the previous page.
+
+Download the package and check its fingerprint
+From the Linux 0.16.0 release, download only the package for your architecture, plus SHA256SUMS, then in the same folder:
+
+```
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+Install the package
+```
+# Debian, Ubuntu
+sudo apt-get install -y ./rmm-agent_*.deb
+# Rocky, AlmaLinux, Fedora
+sudo dnf install -y ./rmm-agent-*.rpm
+```
+
+The package installs /usr/bin/rmm-agent and the rmm-agent.service unit without enabling it: the server, the fingerprint and the token are still missing.
+
+Enroll the device
+Replace FINGERPRINT and the address. The token is read without echo, then passed on standard input:
+
+```
+IFS= read -rs -p 'Enrollment token: ' RMM_TOKEN && echo
+printf '%s' "$RMM_TOKEN" | sudo rmm-agent install --server-url wss://agents.example.com/agent --pin FINGERPRINT --enrollment-token-file -
+unset RMM_TOKEN
+```
+
+install writes /etc/rmm-agent/agent.toml (0600, root), then enables and starts the service. On first start the agent generates its key on the device.
+
+Check
+```
+systemctl status rmm-agent
+journalctl -u rmm-agent -f
+```
+
+The device appears in Devices within a few seconds. Uninstall: sudo rmm-agent uninstall (or sudo apt-get purge rmm-agent, sudo dnf remove rmm-agent).
+
+## Keep going
+
+-
+
+- Bulk deployment : Multi-use token, non-interactive install: GPO, Intune, Ansible; limits on macOS.
+
+---
+
+# Install the agent on macOS.
+URL: {{SITE_URL}}/en/docs/add-a-device/macos/
+
+The macOS agent is a universal binary for Apple Silicon and Intel, shipped in an archive with its install.sh script. It copies itself into the system, loads as a launchd daemon, then needs macOS permissions that you grant by hand on each Mac.
+
+## How do I install the agent on a Mac?
+
+Prepare the agent address, the fingerprint and a token
+Enrolling a macOS device takes three things: the agents address (here wss://agents.example.com/agent), the fingerprint of the server certificate and an enrollment token. The fingerprint comes from the server:
+
+```
+cd /opt/rmm/deploy/compose
+docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
+```
+
+Create the token in the console (Devices › Add a device, shown only once) or on the command line, as on the previous page.
+
+Download the archive and check its fingerprint
+From the macOS 0.16.0 release, download the .tar.gz archive and SHA256SUMS. In Terminal, the result must match the archive line in SHA256SUMS:
+
+```
+shasum -a 256 rmm-agent-macos-*.tar.gz
+grep tar.gz SHA256SUMS
+```
+
+Extract and install
+install.sh removes the quarantine attribute from the verified binary (macOS warns when opening a downloaded file: never disable Gatekeeper), then runs rmm-agent install. Replace FINGERPRINT and the address:
+
+```
+tar -xzf rmm-agent-macos-*.tar.gz
+cd rmm-agent-macos-*/
+```
+
+```
+IFS= read -rs -p 'Enrollment token: ' RMM_TOKEN && echo
+printf '%s' "$RMM_TOKEN" | sudo ./install.sh --server-url wss://agents.example.com/agent --pin FINGERPRINT --enrollment-token-file -
+unset RMM_TOKEN
+```
+
+The agent copies itself to /Library/Application Support/rmm-agent and starts as a system service.
+
+Grant full disk access
+Without this permission, commands and the terminal launched from the console get “Operation not permitted” on protected folders. In System Settings › Privacy & Security › Full Disk Access, click +, type ⇧⌘G, enter /Library/Application Support/rmm-agent/bin/rmm-agent, add the file and turn the switch on.
+
+Check
+```
+sudo launchctl print system/fr.aidalinfo.rmm-agent | head -20
+tail -f "/Library/Logs/rmm-agent/agent.log"
+```
+
+The Mac appears in Devices within a few seconds.
+
+## What must be allowed for screen control?
+
+“Take control” needs a logged-in session on the Mac and two permissions granted to the file /Library/Application Support/rmm-agent/bin/rmm-agent: Screen & System Audio Recording, then Accessibility. Each attempt from the console reports the missing permission: expect two attempts before the first successful session. Windows event logs and updates are Windows-only.
+
+## Keep going
+
+-
+
+- Bulk deployment : Multi-use token, non-interactive install: GPO, Intune, Ansible; limits on macOS.
+
+---
+
+# Install the agent on Android.
+URL: {{SITE_URL}}/en/docs/add-a-device/android/
+
+The myIT Agent app installs from an APK file, outside the Play Store, on Android 10 or newer. It enrolls by scanning a QR code from the console and is used for attended assistance: the user accepts each remote-control session.
+
+## How do I install the agent on a phone or tablet?
+
+Download the APK
+Download the universal APK from the Android 0.16.0 release (with SHA256SUMS to check the file), or enable the organization download page in the console (Settings › Security policies), a permanent link to send to the user.
+
+Install the app
+Open the file on the phone. Android asks to allow installing from this source (“Unknown apps”), then Play Protect may show a warning: “More details” › “Install anyway”. The app is called myIT Agent.
+
+Allow restricted settings
+An app installed from a file cannot enable accessibility until the user allows it: Settings › Apps › myIT Agent › ⋮ menu › “Allow restricted settings”. The app also shows a screen that leads to the right setting.
+
+Create the token and show the QR code
+In the console: Devices › Enrollment tokens › Add an Android phone. Choose the group, the validity and the number of uses. The enrollment QR code contains the token and is shown only once: do not share it.
+
+Link the phone
+In the app, tap Scan the QR code (not the phone camera), frame the QR code, check the link, then tap Link. Without a camera: paste the enrollment link, or use detailed entry (server address wss://…, certificate fingerprint, token).
+
+Grant the permissions
+The Permissions screen lists what is left to enable: notifications, full-screen requests and, so the technician can touch the screen, the accessibility service. The phone appears in Devices with its inventory (model, Android version, battery, network, storage).
+
+## Keep going
+
+-
+
+- Bulk deployment : Multi-use token, non-interactive install: GPO, Intune, Ansible; limits on macOS.
+
+---
+
+# Deploy the agent across a whole fleet.
+URL: {{SITE_URL}}/en/docs/bulk-deployment/
+
+Bulk deployment relies on three agent building blocks: an enrollment token with several uses, the --enrollment-token-file option that reads this token from a file, and an installation run as SYSTEM or root. Here is what that looks like with a GPO, Intune or Ansible.
+
+## How do I deploy the agent to several devices?
+
+Create a token for the batch
+```
+CLI="docker compose run --rm --user $(id -u):$(id -g) console-admin"
+$CLI enrollment create --org dupont-firm --group "Workstations" --label "Paris branch rollout" \
+  --valid-days 7 --max-uses 50 --output /amorcage/paris-branch-token
+```
+
+One use is consumed per enrolled device: set --max-uses to the number of devices in the batch and a short validity (--valid-days, 30 days at most). The token is a secret: the database keeps only its fingerprint.
+
+Host the agent and the token
+Download the agent from the public releases and check its fingerprint (SHA256SUMS); the administrator can also fill the instance catalog with the import described in updates, after which the console shows an install variant without prompts (token in a file), with the address and fingerprint of your instance. Detailed reference: bulk deployment (in French). Put the agent file and the token file where devices read them (share, Intune package, automation server) with read rights limited to the devices concerned: the token must not be readable by everyone.
+
+Run the installation on each device
+The command is the one from the per-system pages, with --enrollment-token-file followed by the file path instead of -. It must run as SYSTEM (Windows) or root (Linux, macOS). See the sections below.
+
+Check, then revoke the token
+```
+CLI="docker compose run --rm --user $(id -u):$(id -g) console-admin"
+$CLI enrollment list --org dupont-firm
+$CLI enrollment revoke --org dupont-firm --id IDENTIFIER --reason "rollout finished"
+```
+
+Once the batch is enrolled, revoke the token and delete its copies.
+
+## How do I deploy with a GPO on Windows?
+
+A group policy can run a PowerShell script at computer startup, as SYSTEM (Computer Configuration › Policies › Windows Settings › Scripts › Startup). The script below does nothing if the agent is already installed, checks the file fingerprint before running it and reads the token from the share: grant read access on the share to the Domain Computers group only.
+
+```
+$server = 'wss://agents.example.com/agent'
+$pin     = 'FINGERPRINT'
+$share = '\\file-server\palmi$'
+$expected = 'SHA256-OF-RMM-AGENT-EXE'
+
+if (Get-Service rmm-agent -ErrorAction SilentlyContinue) { exit 0 }   # already installed
+
+$exe = Join-Path $env:TEMP 'rmm-agent.exe'
+Copy-Item "$share\rmm-agent.exe" $exe -Force
+if ((Get-FileHash $exe -Algorithm SHA256).Hash.ToLower() -ne $expected) { Remove-Item $exe -Force; exit 1 }
+
+& $exe install --server-url $server --pin $pin --enrollment-token-file "$share\token.txt"
+$rc = $LASTEXITCODE
+Remove-Item $exe -Force
+exit $rc
+```
+
+An agent pushed by script is not subject to the Internet origin mark. Set the antivirus exclusions through the same GPO (see the Windows page).
+
+## How do I deploy with Intune?
+
+The same script deploys as a platform PowerShell script (system context) or inside a Win32 app, with the file C:\Program Files\rmm\rmm-agent.exe as detection rule. Beware: an Intune script is readable by tenant administrators, and the token should not appear in it in clear text if you can avoid it. Prefer a token file shipped with the app, a short-lived token with limited uses, revoked as soon as the batch is done.
+
+## How do I deploy with Ansible on Linux?
+
+Playbook for Debian or Ubuntu devices: it copies the package, installs it, drops the token readable by root only, enrolls the device (only once thanks to creates) then deletes the file. On Rocky, AlmaLinux or Fedora, replace ansible.builtin.apt with ansible.builtin.dnf and name: set to the package path.
+
+```
+- hosts: debian_workstations
+  become: true
+  vars:
+    palmi_server: wss://agents.example.com/agent
+    palmi_pin: FINGERPRINT
+    # palmi_token : in an ansible-vault encrypted file, never in clear text in the repository
+  tasks:
+    - name: Copy the agent package
+      ansible.builtin.copy:
+        src: files/rmm-agent.deb
+        dest: /tmp/rmm-agent.deb
+        mode: "0644"
+
+    - name: Install the package
+      ansible.builtin.apt:
+        deb: /tmp/rmm-agent.deb
+
+    - name: Drop the enrollment token (readable by root only)
+      ansible.builtin.copy:
+        content: "{{ palmi_token }}"
+        dest: /root/palmi-token
+        mode: "0600"
+      no_log: true
+
+    - name: Enroll the device
+      ansible.builtin.command:
+        cmd: >-
+          rmm-agent install --server-url {{ palmi_server }} --pin {{ palmi_pin }}
+          --enrollment-token-file /root/palmi-token
+        creates: /etc/rmm-agent/agent.toml
+
+    - name: Delete the token file
+      ansible.builtin.file:
+        path: /root/palmi-token
+        state: absent
+```
+
+## Can Macs be deployed through MDM?
+
+Not silently today. The macOS agent is signed with an internal certificate, without Developer ID or Apple notarization, and an MDM only installs a .pkg signed with a Developer ID: PALMI does not ship a .pkg package. What ships is the archive with install.sh: an MDM able to run a script as root can deploy it, without lifting Gatekeeper. The macOS permissions (full disk access, screen recording, accessibility) are granted by hand on each Mac, because a PPPC profile cannot pre-grant them to this signature. The per-device procedure is here; the detail is in the repository documentation (in French).
+
+## Keep going
+
+-
+
+- Updates : Backup, new tag, docker compose up, then agent update campaign.
+
+---
+
+# Update the instance, then the agents.
+URL: {{SITE_URL}}/en/docs/updates/
+
+Update the server first, then the agents: the gateway refuses an agent newer than itself. Back up, change the image tag, restart the stack, then publish the new agent version and start a campaign from the console.
+
+## How do I update the instance?
+
+Update with the script
+Make a full backup (dedicated page) before any upgrade. The install.sh script (see installation) refuses to update without a backup under 24 hours old in RMM_BACKUP_DIR, refuses an older version, switches the deployment files to the new tag, updates the three images, restarts the stack, checks that the agents certificate fingerprint has not changed, then runs check. Replace X.Y.Z with the target version (for example 0.16.0).
+
+```
+sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm sh install.sh update --version X.Y.Z
+```
+
+By hand: replace NEW-TAG with the target tag; in .env, the three variables RMM_SERVER_IMAGE, RMM_CONSOLE_IMAGE and RMM_CADDY_IMAGE must carry that same tag.
+
+```
+cd /opt/rmm/deploy/backup && sudo ./sauvegarder.sh --destination /srv/sauvegardes-rmm --destinataires /etc/rmm/rmm-sauvegarde.age.pub --destinataires-materiel /etc/rmm/rmm-materiel.age.pub --cle-signature /etc/rmm/rmm-sauvegarde-signature
+cd /opt/rmm
+git fetch --tags
+git checkout NEW-TAG
+cd deploy/compose
+$EDITOR .env
+docker compose pull rmm-server console caddy
+docker compose up -d --no-build
+docker compose logs console-migrate rmm-server
+```
+
+Check the startup
+console-migrate replays the console migration, rmm-server applies its migrations at startup: the logs should show both without errors. No downgrade migration is provided: rollback means restoring the backup taken just before. On an instance older than the split PostgreSQL roles, run ./generate-secrets.sh before docker compose up -d.
+
+## How do I update the agents?
+
+Import the new version into the console
+Since version 0.16.0, the agents are public on the release server: one command imports them into the instance catalog (Agent updates › Published versions). It runs from a copy of the repository, on the instance administrator workstation: the server opens no outbound connection. The API token is the one of an instance administrator, read from the keyboard without echo: never as an argument.
+
+```
+# From a copy of the repository (Node 20 or later), on the instance administrator workstation.
+printf '%s' 'API token: ' && IFS= read -rs RMM_JWT && echo && export RMM_JWT
+node tools/release/publish-agents.mjs --from-public --api https://console.example.com/api/v1
+unset RMM_JWT
+```
+
+--version pins the version (default: the latest public release) and --dry-run downloads and checks without publishing anything. For each system, the script checks the SHA-256 of every file against the public page and the manifest before the first upload: a mismatching fingerprint stops the import without publishing anything. It can be rerun, and the console shows the command with your instance address while the catalog is empty. What it publishes:
+
+- Windows : rmm-agent.exe, x64 and ARM64 (Binary type: update and installer)
+
+- Linux : the bare binary, x86_64 and aarch64: it is what campaigns send. The .deb and .rpm packages (Package type) only serve to install from “Add a device”
+
+- macOS : the universal binary, for Apple Silicon and Intel (Binary type)
+
+- Android : the universal APK
+
+The server refuses to replace an already published version: a different fingerprint requires bumping the version. Details: bulk deployment (in French) and agent binaries (in French).
+
+Start the campaign
+In Agent updates, create a campaign to the published version: it offers it to devices in batches. Each agent checks the received file, tries the new version and falls back to the old one if it fails to connect to the server. On Android, the user confirms the installation on the phone; on macOS, the full disk access permission stays granted after the update.
+
+## Keep going
+
+-
+
+- Backup and restore : sauvegarder.sh, verifier.sh and restaurer.sh: age encryption, signed manifest.
+
+---
+
+# Back up, verify, restore.
+URL: {{SITE_URL}}/en/docs/backup-restore/
+
+Four elements are backed up separately: the PostgreSQL database, the server cryptographic material, the package repository and the configuration. The repository scripts encrypt them with age and sign the manifest. Losing the cryptographic material forces a reinstall of the whole fleet.
+
+## How do I back up an instance?
+
+Create the encryption and signing keys
+Encryption uses age (sudo apt install age on Debian and Ubuntu). The private key never goes on the server: keep it offline, in two copies in two places; losing it makes every backup unusable. The signing key lives on the server, and its public key is copied off the server.
+
+```
+# On your workstation, NOT on the server:
+age-keygen -o rmm-sauvegarde.age.key
+age-keygen -y rmm-sauvegarde.age.key > rmm-sauvegarde.age.pub
+age-keygen -o rmm-materiel.age.key
+age-keygen -y rmm-materiel.age.key > rmm-materiel.age.pub
+# On the server: public keys only (copied with scp)
+sudo install -d -m 0755 /etc/rmm
+sudo install -m 0644 rmm-sauvegarde.age.pub rmm-materiel.age.pub /etc/rmm/
+sudo ssh-keygen -t ed25519 -N '' -C rmm-sauvegarde -f /etc/rmm/rmm-sauvegarde-signature
+```
+
+Run a backup
+```
+sudo /opt/rmm/deploy/backup/sauvegarder.sh \
+  --destination /srv/sauvegardes-rmm \
+  --destinataires /etc/rmm/rmm-sauvegarde.age.pub \
+  --destinataires-materiel /etc/rmm/rmm-materiel.age.pub \
+  --cle-signature /etc/rmm/rmm-sauvegarde-signature \
+  --conserver 14
+```
+
+The script dumps the database hot in a single transaction, encrypts on the fly (no clear dump on disk), archives the cryptographic material and the package repository, encrypts .env, then signs the manifest. --conserver sets how many backups are kept (14 by default).
+
+Schedule it and copy it off the server
+At least one backup a day, for example at 2:30 am in /etc/cron.d, with an alert on a non-zero exit code:
+
+```
+30 2 * * * root /opt/rmm/deploy/backup/sauvegarder.sh --destination /srv/sauvegardes-rmm --destinataires /etc/rmm/rmm-sauvegarde.age.pub --destinataires-materiel /etc/rmm/rmm-materiel.age.pub --cle-signature /etc/rmm/rmm-sauvegarde-signature >> /var/log/rmm-sauvegarde.log 2>&1
+```
+
+Copy every backup off the server (another machine, object storage, offline media): a backup left on a lost disk is useless. It is encrypted, except the signed manifest, which holds no secret.
+
+Verify the backup without restoring it
+```
+/opt/rmm/deploy/backup/verifier.sh --cle-publique-signature rmm-sauvegarde-signature.pub \
+  --identite rmm-sauvegarde.age.key \
+  --identite-materiel rmm-materiel.age.key /srv/sauvegardes-rmm/rmm-20261127T023000Z
+```
+
+With the keys, the script decrypts every file, checks the manifest signature (with the trusted copy of the public key) and the agents certificate fingerprint. Without an age key, it checks the manifest and the SHA-256 of every encrypted file, which can be done daily on the server.
+
+## How do I restore on a blank server?
+
+Prepare the blank server
+Follow the requirements and fetch the repository and the images of the backed-up version (the manifest lists them). Do not start the stack: the restore refuses a stack that is not blank. Do not add the DNS records yet.
+
+Run the restore
+Under the operations account, with the age private key for the time of the restore and the trusted copy of the signing public key:
+
+```
+/opt/rmm/deploy/backup/restaurer.sh \
+  --identite /media/cle/rmm-sauvegarde.age.key \
+  --identite-materiel /media/cle/rmm-materiel.age.key \
+  --cle-publique-signature /media/cle/rmm-sauvegarde-signature.pub \
+  /srv/restauration/rmm-20261127T023000Z
+```
+
+The script verifies the signature, restores the configuration, writes the cryptographic material before the server first starts (otherwise it would generate new ones, which every agent would refuse), restores the database and the packages, starts the stack and compares the served fingerprint with the manifest one. A backup older than 30 days is refused without the dedicated option.
+
+Switch the DNS and resume backups
+Point console.example.com and agents.example.com to the new server: the fleet reconnects on its own. Remove the private key from the server, generate a new signing key and resume scheduled backups. The amorcage folder is not in the backup: if needed, create an administrator with console-admin admin create.
+
+## Where is the detail?
+
+Restoring only the cryptographic material, losing the material, rollback after an upgrade, exit codes and rehearsal on a workstation: repository backup guide (in French).
+
+## Keep going
+
+-
+
+- Troubleshooting : ACME certificate, fingerprint, 403, IP list, offline agent, SmartScreen.
+
+---
+
+# Troubleshooting: real errors and their fixes.
+URL: {{SITE_URL}}/en/docs/troubleshooting/
+
+When something does not start, begin with the logs: docker compose logs followed by the service name. Here are the errors met in practice: certificate, agent fingerprint, console 403, locked IP list, offline agent, Windows warnings.
+
+## Where do I start?
+
+The server and console images have no shell or tool: docker compose exec rmm-server sh fails. Start with sudo sh install.sh check (step 4 of the installation): it verifies containers, DNS, HTTPS, agent passthrough and certificate. Then diagnose from another container of the network, for example docker compose exec caddy wget -qO- http://rmm-server:8080/readyz (200 when the database and the agent listener are ready). Everything runs in /opt/rmm/deploy/compose.
+
+## Server installation
+
+### A service restarts in a loop: what should I check?
+
+Its logs: docker compose logs SERVICE-NAME. The server and the console name the invalid variable. If console-migrate fails, database access or the password of the rmm role is at fault.
+
+### The console has no certificate (ACME error): what can I do?
+
+Check that the name console.example.com points to the server, that port 80 is open (ACME challenge) and read docker compose logs caddy. The certificate is requested on the first visit.
+
+### console-admin says “bind source path does not exist”: why?
+
+The deploy/compose/amorcage folder does not exist. Create it before any console-admin command: mkdir -m 700 amorcage.
+
+### console-admin says “unreadable (EACCES)” or “cannot write”?
+
+The command was run without --user "$(id -u):$(id -g)", or the amorcage folder belongs to another account: sudo chown "$(id -u):$(id -g)" amorcage. For “accessible to other accounts”, run chmod 600 on the password file.
+
+### console-admin says the rmm schema is missing or incomplete?
+
+The server has not finished its migrations. Wait for readyz to answer, see docker compose logs rmm-server.
+
+### console-migrate fails on Better Auth tables: what can I do?
+
+The message names the schema, the table and the columns involved, and nothing was changed. It happens when the database is shared with other software: give PALMI a dedicated PostgreSQL database. Detailed procedure in the repository guide (Diagnostic section, in French).
+
+## Console and access
+
+### The console answers 403 Forbidden: is the IP list locked?
+
+It is the instance IP list (variable RMM_CONSOLE_ALLOWED_CIDRS, applied by Caddy then by the console) or an organization list. From an SSH session on the server you regain control without going through the console. For the instance list, empty the variable and restart Caddy and the console:
+
+```
+cd /opt/rmm/deploy/compose
+sed -i 's/^RMM_CONSOLE_ALLOWED_CIDRS=.*/RMM_CONSOLE_ALLOWED_CIDRS=/' .env
+docker compose up -d caddy console
+```
+For an organization list, add your address for a limited time with the CLI:
+
+```
+cd /opt/rmm/deploy/compose
+CLI="docker compose run --rm --user $(id -u):$(id -g) console-admin"
+$CLI org list
+$CLI ip-allowlist list --org dupont-firm
+$CLI ip-allowlist add --org dupont-firm --cidr 203.0.113.7 --label "incident recovery" \
+  --expires-days 2 --reason "console unreachable from the new VPN"
+```
+The reason (--reason) is mandatory and recorded in the audit log. Afterwards, prefer the stable egress address of a VPN over personal addresses.
+
+### An IPv6 client shows the Docker gateway address: why?
+
+Docker is not using ip6tables or the network was not recreated dual-stack. Enable ip6tables (Docker 27 or newer) or publish on IPv4 only, see the Requirements page.
+
+## Agents
+
+### The agent rejects the server with “different certificate”: what can I do?
+
+The pinned fingerprint no longer matches: the server cryptographic material was lost or regenerated, or the fingerprint given at install time is wrong. Compare the --pin value with docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint. A regenerated identity forces agents to be reinstalled: that is why the material is backed up.
+
+### The agent cannot connect or stays offline: what should I check?
+
+From the device, outbound TCP 443 to agents.example.com must be open. On the server, openssl s_client -connect agents.example.com:443 -servername agents.example.com must show the PALMI server certificate. On the device, the service is called rmm-agent (logs: C:\ProgramData\rmm\logs\agent.log on Windows, journalctl -u rmm-agent on Linux). Also check that the token is neither expired nor used up.
+
+### I lost an enrollment token: how do I get it back?
+
+You cannot: the database keeps only its fingerprint. Create another with console-admin enrollment create or in the console, and revoke the old one with enrollment revoke.
+
+### Windows shows SmartScreen or the antivirus blocks rmm-agent.exe: what now?
+
+A file downloaded by a browser carries the Internet origin mark: check its SHA-256 against the release SHA256SUMS file, then clear the mark with Unblock-File -Path .\rmm-agent.exe. A remote-control agent is flagged by heuristic engines: set antivirus exclusions (for Microsoft Defender, Add-MpPreference -ExclusionPath on C:\ProgramData\rmm and C:\Program Files\rmm), through GPO or Intune on a fleet.
+
+### macOS refuses to open the agent or “Operation not permitted”: what now?
+
+The install.sh script removes the quarantine attribute from the verified binary; never disable Gatekeeper. “Operation not permitted” in console commands means full disk access was not granted to /Library/Application Support/rmm-agent/bin/rmm-agent (System Settings › Privacy & Security).
+
+### Android: accessibility is greyed out, what can I do?
+
+Android blocks accessibility services for apps installed from a file: allow restricted settings in the app page (⋮ menu), then try again.

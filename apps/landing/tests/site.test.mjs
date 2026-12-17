@@ -226,7 +226,7 @@ test('chaque page intérieure a un fil d’Ariane, le menu principal et le pied 
       const name = `${p.key}/${l}`
       const foot = html.match(/<footer id="contact">[\s\S]*?<\/footer>/)?.[0]
       assert.ok(foot, `${name} : pied`)
-      for (const q of pageFiles.filter((x) => x.key !== 'plan')) assert.ok(foot.includes(`href="${q[l].path}"`), `${name} : ${q.key} absent du pied`)
+      for (const q of pageFiles.filter((x) => x.key !== 'plan' && (!x.doc || x.key === 'doc'))) assert.ok(foot.includes(`href="${q[l].path}"`), `${name} : ${q.key} absent du pied`)
       assert.ok(foot.includes(`href="${page('plan')[l].path}"`), `${name} : plan du site absent du pied`)
       for (const slug of ['mentions-legales', 'confidentialite', 'cgu', 'cgv', 'annexe-rgpd', 'conditions']) {
         assert.ok(foot.includes(`href="/juridique/${slug}.html"`), `${name} : ${slug} absent du pied`)

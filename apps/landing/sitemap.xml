@@ -296,6 +296,188 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/faq/"/>
   </url>
   <url>
+    <loc>{{SITE_URL}}/documentation/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/docs/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/documentation/prerequis/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/prerequis/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/requirements/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/prerequis/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/docs/requirements/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/prerequis/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/requirements/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/prerequis/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/documentation/installation/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/installation/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/installation/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/installation/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/docs/installation/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/installation/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/installation/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/installation/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/documentation/premier-administrateur/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/premier-administrateur/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/first-administrator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/premier-administrateur/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/docs/first-administrator/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/premier-administrateur/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/first-administrator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/premier-administrateur/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/documentation/ajouter-un-appareil/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/ajouter-un-appareil/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/add-a-device/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/ajouter-un-appareil/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/docs/add-a-device/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/ajouter-un-appareil/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/add-a-device/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/ajouter-un-appareil/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/documentation/ajouter-un-appareil/windows/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/ajouter-un-appareil/windows/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/add-a-device/windows/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/ajouter-un-appareil/windows/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/docs/add-a-device/windows/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/ajouter-un-appareil/windows/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/add-a-device/windows/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/ajouter-un-appareil/windows/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/documentation/ajouter-un-appareil/linux/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/ajouter-un-appareil/linux/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/add-a-device/linux/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/ajouter-un-appareil/linux/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/docs/add-a-device/linux/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/ajouter-un-appareil/linux/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/add-a-device/linux/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/ajouter-un-appareil/linux/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/documentation/ajouter-un-appareil/macos/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/ajouter-un-appareil/macos/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/add-a-device/macos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/ajouter-un-appareil/macos/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/docs/add-a-device/macos/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/ajouter-un-appareil/macos/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/add-a-device/macos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/ajouter-un-appareil/macos/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/documentation/ajouter-un-appareil/android/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/ajouter-un-appareil/android/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/add-a-device/android/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/ajouter-un-appareil/android/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/docs/add-a-device/android/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/ajouter-un-appareil/android/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/add-a-device/android/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/ajouter-un-appareil/android/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/documentation/deploiement-en-masse/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/deploiement-en-masse/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/bulk-deployment/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/deploiement-en-masse/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/docs/bulk-deployment/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/deploiement-en-masse/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/bulk-deployment/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/deploiement-en-masse/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/documentation/mises-a-jour/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/mises-a-jour/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/updates/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/mises-a-jour/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/docs/updates/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/mises-a-jour/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/updates/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/mises-a-jour/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/documentation/sauvegarde-restauration/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/sauvegarde-restauration/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/backup-restore/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/sauvegarde-restauration/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/docs/backup-restore/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/sauvegarde-restauration/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/backup-restore/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/sauvegarde-restauration/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/documentation/depannage/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/depannage/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/troubleshooting/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/depannage/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/docs/troubleshooting/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/depannage/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/troubleshooting/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/depannage/"/>
+  </url>
+  <url>
     <loc>{{SITE_URL}}/plan-du-site/</loc>
     <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/plan-du-site/"/>

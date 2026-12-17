@@ -42,6 +42,22 @@ PALMI est un RMM open source : une console web d'administration et de prise en m
 - [Journal d’audit]({{SITE_URL}}/fonctionnalites/journal-d-audit/): Chaque action, réussite ou échec, avec auteur, cible et date.
 - [Agents IA]({{SITE_URL}}/fonctionnalites/agents-ia/): Un assistant IA lit le parc et propose ; un humain valide.
 
+## Documentation d'auto-hébergement
+
+- [Documentation]({{SITE_URL}}/documentation/): Du serveur vierge au parc enrôlé : prérequis, installation, agents, mises à jour, sauvegardes.
+- [Prérequis]({{SITE_URL}}/documentation/prerequis/): Serveur Linux, Docker, deux noms DNS, ports 80 et 443, IPv6.
+- [Installation]({{SITE_URL}}/documentation/installation/): Télécharger install.sh, le lancer avec votre domaine, noter l’empreinte, vérifier la santé.
+- [Premier administrateur]({{SITE_URL}}/documentation/premier-administrateur/): La commande console-admin bootstrap, idempotente, sans mot de passe en argument.
+- [Ajouter un appareil]({{SITE_URL}}/documentation/ajouter-un-appareil/): Adresse, empreinte et jeton, puis l’agent Windows, Linux, macOS ou Android.
+- [Windows]({{SITE_URL}}/documentation/ajouter-un-appareil/windows/): rmm-agent.exe install dans PowerShell en administrateur, jeton lu au clavier.
+- [Linux]({{SITE_URL}}/documentation/ajouter-un-appareil/linux/): Paquet .deb ou .rpm, puis sudo rmm-agent install avec le jeton sur l’entrée standard.
+- [macOS]({{SITE_URL}}/documentation/ajouter-un-appareil/macos/): Archive et install.sh, démon launchd, autorisations macOS à accorder sur chaque Mac.
+- [Android]({{SITE_URL}}/documentation/ajouter-un-appareil/android/): APK universel, enrôlement par QR code, assistance accompagnée.
+- [Déploiement en masse]({{SITE_URL}}/documentation/deploiement-en-masse/): Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
+- [Mises à jour]({{SITE_URL}}/documentation/mises-a-jour/): Sauvegarde, nouveau tag, docker compose up, puis campagne de mise à jour des agents.
+- [Sauvegarde et restauration]({{SITE_URL}}/documentation/sauvegarde-restauration/): sauvegarder.sh, verifier.sh et restaurer.sh : chiffrés avec age, manifeste signé.
+- [Dépannage]({{SITE_URL}}/documentation/depannage/): Certificat ACME, empreinte, 403, liste d’IP, agent hors ligne, SmartScreen.
+
 ## English
 
 - [Home]({{SITE_URL}}/en/): Open-source console to manage and remotely control your fleet.
@@ -66,12 +82,26 @@ PALMI est un RMM open source : une console web d'administration et de prise en m
 - [Windows event logs]({{SITE_URL}}/en/features/windows-event-logs/): The Event Viewer of your computers, read from the console.
 - [Audit log]({{SITE_URL}}/en/features/audit-log/): Each action, success or failure, with author, target and date.
 - [AI agents]({{SITE_URL}}/en/features/ai-agents/): An AI assistant reads the fleet and proposes; a person approves.
+- [Documentation]({{SITE_URL}}/en/docs/): From a blank server to an enrolled fleet: requirements, installation, agents, updates, backups.
+- [Requirements]({{SITE_URL}}/en/docs/requirements/): Linux server, Docker, two DNS names, ports 80 and 443, IPv6.
+- [Installation]({{SITE_URL}}/en/docs/installation/): Download install.sh, run it with your domain, note the fingerprint, check the health.
+- [First administrator]({{SITE_URL}}/en/docs/first-administrator/): The console-admin bootstrap command, idempotent, no password as an argument.
+- [Add a device]({{SITE_URL}}/en/docs/add-a-device/): Address, fingerprint and token, then the Windows, Linux, macOS or Android agent.
+- [Windows]({{SITE_URL}}/en/docs/add-a-device/windows/): rmm-agent.exe install in an elevated PowerShell, token read from the keyboard.
+- [Linux]({{SITE_URL}}/en/docs/add-a-device/linux/): .deb or .rpm package, then sudo rmm-agent install with the token on standard input.
+- [macOS]({{SITE_URL}}/en/docs/add-a-device/macos/): Archive and install.sh, launchd daemon, macOS permissions to grant on each Mac.
+- [Android]({{SITE_URL}}/en/docs/add-a-device/android/): Universal APK, QR code enrollment, attended assistance.
+- [Bulk deployment]({{SITE_URL}}/en/docs/bulk-deployment/): Multi-use token, non-interactive install: GPO, Intune, Ansible; limits on macOS.
+- [Updates]({{SITE_URL}}/en/docs/updates/): Backup, new tag, docker compose up, then agent update campaign.
+- [Backup and restore]({{SITE_URL}}/en/docs/backup-restore/): sauvegarder.sh, verifier.sh and restaurer.sh: age encryption, signed manifest.
+- [Troubleshooting]({{SITE_URL}}/en/docs/troubleshooting/): ACME certificate, fingerprint, 403, IP list, offline agent, SmartScreen.
 
 ## Code et documentation
 
 - [Code source](https://github.com/aidalinfo/PROJET-RMM): dépôt public, licence AGPL-3.0
 - [Documentation](https://github.com/aidalinfo/PROJET-RMM/tree/main/docs): cahier des charges, exploitation, sécurité, décisions d'architecture
-- [Installation](https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md): installer et exploiter un serveur PALMI
+- [Installation pas à pas]({{SITE_URL}}/documentation/installation/): installer PALMI sur votre serveur avec Docker Compose
+- [Guide d'installation du dépôt](https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md): référence détaillée de l'installation et de l'exploitation
 - [Politique de sécurité](https://github.com/aidalinfo/PROJET-RMM/blob/main/SECURITY.md): signaler une vulnérabilité
 
 ## Optional

@@ -76,7 +76,7 @@
     <span class="kick">Hosting</span>
     <h1>On your server, or hosted for you.</h1>
     <p class="sub">Self-hosting with Docker Compose now; the offer hosted by Pulse myIT soon.</p>
-    <div class="ctas"><a class="btn btn-p btn-sm" href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">Installation guide</a><a class="btn btn-s btn-sm" href="#offre-hebergee">Hosted offer</a></div>
+    <div class="ctas"><a class="btn btn-p btn-sm" href="/en/docs/installation/">Installation guide</a><a class="btn btn-s btn-sm" href="#offre-hebergee">Hosted offer</a></div>
   </div>
 </section>
 <div class="wrap"><div class="bref"><span class="kick">In brief</span><p class="lede">PALMI installs right now on your own Linux server with Docker Compose, without any third-party account. The hosted offer, whose hosting in France by Pulse myIT is planned, is not open yet: a waitlist lets you hear when it opens. It is the same open-source software either way, with the same features.</p></div></div>
@@ -88,14 +88,14 @@
 <thead><tr><th scope="col">Item</th><th scope="col">Requirement</th></tr></thead>
 <tbody>
 <tr><th scope="row">Server</th><td>Linux, amd64 or arm64; 2 vCPUs and 4 GB of memory for about a hundred agents</td></tr>
-<tr><th scope="row">Software</th><td>Docker Engine 25 or later, Docker Compose v2</td></tr>
+<tr><th scope="row">Software</th><td>Docker Engine 27 or later, Docker Compose v2</td></tr>
 <tr><th scope="row">Network</th><td>Only inbound ports 80 and 443; two DNS names, for the console and for the agents</td></tr>
 <tr><th scope="row">Certificates</th><td>Obtained automatically (ACME)</td></tr>
 <tr><th scope="row">Email</th><td>Optional SMTP server</td></tr>
 <tr><th scope="row">Services</th><td>PostgreSQL, the PALMI server, the console and the Caddy proxy, run by Docker Compose</td></tr>
 <tr><th scope="row">Images</th><td>Published for amd64 on a public registry, with no account; on an arm64 server, built on site</td></tr>
 </tbody></table><div class="prose">
-<p>Installation is done on the command line, with no secret passed as an argument; backup and restore are documented. See the <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">installation and operations guide</a> (in French).</p>
+<p>Installation is done on the command line, with no secret passed as an argument; backup and restore are documented. See the <a href="/en/docs/">step-by-step self-hosting documentation</a>, and the <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">installation and operations guide</a> of the repository (in French) for the detail.</p>
 </div>
   </div>
 </section>
@@ -104,7 +104,7 @@
   <div class="wrap">
 <div class="head"><div><h2>How do you get the agent?</h2></div></div>
 <div class="prose">
-<p>Devices get the agent from the console: at enrollment, it offers the file and install command for the chosen system, from the versions the instance administrator has published there. For a self-hosted instance, the binaries of each version (since 0.16.0) are published openly, with no account, with their SHA-256 fingerprints, on Pulse myIT’s delivery platform; the administrator then publishes them in their console. Their address is in the <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">installation guide</a> (in French), or on request at <a href="mailto:hello@pulsemyit.fr">hello@pulsemyit.fr</a>. See <a href="/en/features/agent/">the agent and enrollment</a>.</p>
+<p>Devices get the agent from the console: at enrollment, it offers the file and install command for the chosen system, from the versions the instance administrator has published there. For a self-hosted instance, the binaries of each version (since 0.16.0) are published openly, with no account, with their SHA-256 fingerprints, on Pulse myIT’s delivery platform; the administrator then publishes them in their console. Their address is in the <a href="/documentation/installation/">installation guide</a> (in French), or on request at <a href="mailto:hello@pulsemyit.fr">hello@pulsemyit.fr</a>. See <a href="/en/features/agent/">the agent and enrollment</a>.</p>
 </div>
   </div>
 </section>
@@ -153,7 +153,7 @@
       <div><svg class="logo" viewBox="0 0 284.75 144.25" role="img" aria-label="PALMI"><use href="/palmi-logos.svg#k-logo_inverse"/></svg><p>Open-source console to manage and remotely control your fleet, under the AGPL-3.0 license.</p></div>
       <nav aria-label="Product"><h4>Product</h4><ul><li><a href="/en/features/">Features</a></li><li><a href="/en/msp/">IT providers and MSPs</a></li><li><a href="/en/security/">Security</a></li><li><a href="/en/hosting/">Hosting</a></li><li><a href="/en/pricing/">Pricing</a></li><li><a href="/en/faq/">FAQ</a></li></ul></nav>
       <nav aria-label="Features"><h4>Features</h4><ul><li><a href="/en/features/inventory/">Fleet inventory</a></li><li><a href="/en/features/agent/">Agent and enrollment</a></li><li><a href="/en/features/remote-desktop/">Remote desktop</a></li><li><a href="/en/features/remote-terminal/">Remote terminal</a></li><li><a href="/en/features/file-transfer/">File transfer</a></li><li><a href="/en/features/scripts/">Scripts</a></li><li><a href="/en/features/scheduled-tasks/">Scheduled tasks</a></li><li><a href="/en/features/software-deployment/">Software deployment</a></li><li><a href="/en/features/windows-updates/">Windows updates</a></li><li><a href="/en/features/maintenance-windows/">Maintenance windows</a></li><li><a href="/en/features/windows-event-logs/">Windows event logs</a></li><li><a href="/en/features/audit-log/">Audit log</a></li><li><a href="/en/features/ai-agents/">AI agents</a></li></ul></nav>
-      <nav aria-label="Community"><h4>Community</h4><ul><li><a href="/en/open-source/">Open source</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Source code</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/tree/main/docs" rel="noopener">Documentation</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a></li></ul></nav>
+      <nav aria-label="Community"><h4>Community</h4><ul><li><a href="/en/open-source/">Open source</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Source code</a></li><li><a href="/en/docs/">Documentation</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a></li></ul></nav>
       <nav aria-label="Legal (in French)"><h4>Legal (in French)</h4><ul><li><a href="/juridique/mentions-legales.html" hreflang="fr">Legal notice</a></li><li><a href="/juridique/confidentialite.html" hreflang="fr">Privacy</a></li><li><a href="/juridique/cgu.html" hreflang="fr">Terms of use</a></li><li><a href="/juridique/cgv.html" hreflang="fr">Terms of sale</a></li><li><a href="/juridique/annexe-rgpd.html" hreflang="fr">GDPR appendix</a></li><li><a href="/juridique/conditions.html" hreflang="fr">Site terms</a></li></ul></nav>
     </div>
     <div class="fnews"><form class="lead" data-lead="newsletter" data-ok="Thank you, you are on the list." data-error="Sending failed, please try again in a moment." data-invalid="Check the email address and the form fields." data-consent="Tick the box to agree." data-limit="Too many submissions from your address, try again later." data-unavailable="This form is not available right now." data-wait="Sending…" data-captcha="Tick “I’m not a robot” before sending." novalidate aria-labelledby="lead-newsletter-t">

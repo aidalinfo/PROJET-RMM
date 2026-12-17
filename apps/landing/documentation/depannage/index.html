@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dépannage PALMI : certificat, empreinte, liste d’IP, agent hors ligne</title>
+<meta name="description" content="Les erreurs de l’auto-hébergement PALMI et leur solution : certificat ACME, empreinte refusée, console en 403, liste d’IP verrouillée, agent hors ligne, SmartScreen.">
+<meta name="theme-color" content="#2b0e34">
+<!-- Page générée par site/generer.mjs (issue #178) : se modifie dans site/, jamais ici. -->
+<link rel="canonical" href="{{SITE_URL}}/documentation/depannage/">
+<link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/depannage/">
+<link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/troubleshooting/">
+<link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/depannage/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PALMI">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:url" content="{{SITE_URL}}/documentation/depannage/">
+<meta property="og:title" content="Dépannage PALMI : certificat, empreinte, liste d’IP, agent hors ligne">
+<meta property="og:description" content="Les erreurs de l’auto-hébergement PALMI et leur solution : certificat ACME, empreinte refusée, console en 403, liste d’IP verrouillée, agent hors ligne, SmartScreen.">
+<meta property="og:image" content="{{SITE_URL}}/partage/palmi-fr.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Dépannage PALMI : certificat, empreinte, liste d’IP, agent hors ligne">
+<meta name="twitter:description" content="Les erreurs de l’auto-hébergement PALMI et leur solution : certificat ACME, empreinte refusée, console en 403, liste d’IP verrouillée, agent hors ligne, SmartScreen.">
+<meta name="twitter:image" content="{{SITE_URL}}/partage/palmi-fr.png">
+<meta name="twitter:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
+<link rel="icon" href="/palmi-tuile.svg" type="image/svg+xml">
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/palmi.css">
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js" defer></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","url":"https://www.pulsemyit.fr","email":"hello@pulsemyit.fr","sameAs":["https://github.com/aidalinfo"],"address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.","applicationCategory":"BusinessApplication","applicationSubCategory":"Administration et prise en main à distance du parc","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"softwareVersion":"{{VERSION}}","offers":[{"@type":"Offer","name":"Libre (auto-hébergé)","price":"0.00","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","availability":"https://schema.org/InStock"},{"@type":"Offer","name":"SaaS (ouverture prévue)","price":"1.50","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","priceSpecification":{"@type":"UnitPriceSpecification","price":"1.50","priceCurrency":"EUR","valueAddedTaxIncluded":false,"unitText":"par appareil et par mois"}}],"featureList":["Inventaire du parc","Agent et enrôlement","Bureau à distance","Terminal à distance","Transfert de fichiers","Scripts","Tâches planifiées","Déploiement de logiciels","Correctifs Windows","Fenêtres de maintenance","Journaux Windows","Journal d’audit","Agents IA"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":["WebPage","FAQPage"],"@id":"{{SITE_URL}}/documentation/depannage/","url":"{{SITE_URL}}/documentation/depannage/","name":"Dépannage PALMI : certificat, empreinte, liste d’IP, agent hors ligne","description":"Les erreurs de l’auto-hébergement PALMI et leur solution : certificat ACME, empreinte refusée, console en 403, liste d’IP verrouillée, agent hors ligne, SmartScreen.","inLanguage":"fr","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Accueil","item":"{{SITE_URL}}/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"{{SITE_URL}}/documentation/"},{"@type":"ListItem","position":3,"name":"Dépannage","item":"{{SITE_URL}}/documentation/depannage/"}]},"mainEntity":[{"@type":"Question","name":"Un service redémarre en boucle : que regarder ?","acceptedAnswer":{"@type":"Answer","text":"Ses journaux : docker compose logs NOM-DU-SERVICE. Le serveur et la console nomment la variable invalide. Si console-migrate échoue, l’accès à la base ou le mot de passe du rôle rmm est en cause."}},{"@type":"Question","name":"La console n’a pas de certificat (erreur ACME) : que faire ?","acceptedAnswer":{"@type":"Answer","text":"Vérifiez que le nom console.example.com pointe vers le serveur, que le port 80 est ouvert (défi ACME) et lisez docker compose logs caddy. Le certificat est demandé à la première visite."}},{"@type":"Question","name":"console-admin répond « bind source path does not exist » : pourquoi ?","acceptedAnswer":{"@type":"Answer","text":"Le dossier deploy/compose/amorcage n’existe pas. Créez-le avant toute commande console-admin : mkdir -m 700 amorcage."}},{"@type":"Question","name":"console-admin répond « illisible (EACCES) » ou « écriture impossible » ?","acceptedAnswer":{"@type":"Answer","text":"La commande a été lancée sans --user \"$(id -u):$(id -g)\", ou le dossier amorcage appartient à un autre compte : sudo chown \"$(id -u):$(id -g)\" amorcage. Pour « accessible à d’autres comptes », chmod 600 sur le fichier de mot de passe."}},{"@type":"Question","name":"console-admin répond « schéma rmm absent ou incomplet » ?","acceptedAnswer":{"@type":"Answer","text":"Le serveur n’a pas fini ses migrations. Attendez que readyz réponde, voir docker compose logs rmm-server."}},{"@type":"Question","name":"console-migrate échoue sur des tables Better Auth : que faire ?","acceptedAnswer":{"@type":"Answer","text":"Le message nomme le schéma, la table et les colonnes en cause, et rien n’a été modifié. Cela arrive quand la base est partagée avec un autre logiciel : donnez à PALMI une base PostgreSQL dédiée. Procédure détaillée dans le guide du dépôt (section Diagnostic)."}},{"@type":"Question","name":"La console répond 403 Forbidden : la liste d’IP est-elle verrouillée ?","acceptedAnswer":{"@type":"Answer","text":"C’est la liste d’IP de l’instance (variable RMM_CONSOLE_ALLOWED_CIDRS, appliquée par Caddy puis par la console) ou celle d’une organisation. Depuis une session SSH sur le serveur, vous reprenez la main sans passer par la console. Pour la liste de l’instance, videz la variable puis relancez Caddy et la console :cd /opt/rmm/deploy/compose sed -i 's/^RMM_CONSOLE_ALLOWED_CIDRS=.*/RMM_CONSOLE_ALLOWED_CIDRS=/' .env docker compose up -d caddy consolePour la liste d’une organisation, ajoutez votre adresse pour une durée limitée avec la CLI :cd /opt/rmm/deploy/compose CLI=\"docker compose run --rm --user $(id -u):$(id -g) console-admin\" $CLI org list $CLI ip-allowlist list --org cabinet-dupont $CLI ip-allowlist add --org cabinet-dupont --cidr 203.0.113.7 --label \"reprise incident\" \\ --expires-days 2 --reason \"console inaccessible depuis le nouveau VPN\"La cause (--reason) est obligatoire et inscrite à l’audit. Ensuite, préférez l’adresse de sortie stable d’un VPN à des adresses personnelles."}},{"@type":"Question","name":"Un client IPv6 apparaît avec l’adresse de la passerelle Docker : pourquoi ?","acceptedAnswer":{"@type":"Answer","text":"Docker n’utilise pas ip6tables ou le réseau n’a pas été recréé en double pile. Activez ip6tables (Docker 27 ou plus) ou publiez en IPv4 seul, voir la page Prérequis."}},{"@type":"Question","name":"L’agent refuse le serveur avec « certificat différent » : que faire ?","acceptedAnswer":{"@type":"Answer","text":"L’empreinte épinglée ne correspond plus : le matériel cryptographique du serveur a été perdu ou régénéré, ou l’empreinte donnée à l’installation est fausse. Comparez la valeur de --pin avec docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint. Une identité régénérée oblige à réinstaller les agents : c’est pourquoi le matériel se sauvegarde."}},{"@type":"Question","name":"L’agent n’arrive pas à se connecter ou reste hors ligne : que vérifier ?","acceptedAnswer":{"@type":"Answer","text":"Depuis le poste, la sortie TCP 443 vers agents.example.com doit être ouverte. Sur le serveur, openssl s_client -connect agents.example.com:443 -servername agents.example.com doit montrer le certificat du serveur PALMI. Côté poste, le service s’appelle rmm-agent (journaux : C:\\ProgramData\\rmm\\logs\\agent.log sous Windows, journalctl -u rmm-agent sous Linux). Vérifiez aussi que le jeton n’est ni expiré ni épuisé."}},{"@type":"Question","name":"J’ai perdu un jeton d’enrôlement : comment le retrouver ?","acceptedAnswer":{"@type":"Answer","text":"On ne le retrouve pas : la base n’en garde que l’empreinte. Créez-en un autre avec console-admin enrollment create ou dans la console, et révoquez l’ancien avec enrollment revoke."}},{"@type":"Question","name":"Windows affiche SmartScreen ou l’antivirus bloque rmm-agent.exe : que faire ?","acceptedAnswer":{"@type":"Answer","text":"Un fichier téléchargé par un navigateur porte la marque d’origine Internet : vérifiez son empreinte SHA-256 contre le fichier SHA256SUMS de la release, puis levez la marque avec Unblock-File -Path .\\rmm-agent.exe. Un agent de prise en main à distance est signalé par les moteurs heuristiques : posez des exclusions dans l’antivirus (pour Microsoft Defender, Add-MpPreference -ExclusionPath sur C:\\ProgramData\\rmm et C:\\Program Files\\rmm), par GPO ou Intune sur un parc."}},{"@type":"Question","name":"macOS refuse d’ouvrir l’agent ou « Operation not permitted » : que faire ?","acceptedAnswer":{"@type":"Answer","text":"Le script install.sh retire l’attribut de quarantaine du binaire vérifié ; ne désactivez jamais Gatekeeper. « Operation not permitted » dans les commandes de la console signale l’accès complet au disque non accordé à /Library/Application Support/rmm-agent/bin/rmm-agent (Réglages Système › Confidentialité et sécurité)."}},{"@type":"Question","name":"Android : l’accessibilité est grisée, que faire ?","acceptedAnswer":{"@type":"Answer","text":"Android bloque les services d’accessibilité des applications installées depuis un fichier : autorisez les paramètres restreints dans la fiche de l’application (menu ⋮), puis réessayez."}}]},{"@type":"TechArticle","@id":"{{SITE_URL}}/documentation/depannage/#article","headline":"Dépannage PALMI : certificat, empreinte, liste d’IP, agent hors ligne","description":"Les erreurs de l’auto-hébergement PALMI et leur solution : certificat ACME, empreinte refusée, console en 403, liste d’IP verrouillée, agent hors ligne, SmartScreen.","url":"{{SITE_URL}}/documentation/depannage/","inLanguage":"fr","datePublished":"2026-12-17","dateModified":"2026-12-17","mainEntityOfPage":{"@id":"{{SITE_URL}}/documentation/depannage/"},"isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"author":{"@id":"{{SITE_URL}}/#editeur"},"publisher":{"@id":"{{SITE_URL}}/#editeur"}}]}</script>
+</head>
+<body class="inner">
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="nav on-dark solid" id="nav">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="PALMI, accueil"><svg viewBox="0 0 284.75 144.25" aria-hidden="true"><use href="/palmi-logos.svg#k-logo_inverse"/></svg></a>
+    <ul>
+      <li class="deroule"><button type="button" class="ouvre" aria-expanded="false" aria-controls="sous-menu">Fonctionnalités<span class="chev" aria-hidden="true"></span></button>
+        <div class="panneau" id="sous-menu" hidden><ul><li><a href="/fonctionnalites/inventaire/"><span class="n">Inventaire du parc</span><span class="d">Matériel, système et logiciels de chaque appareil, recherche par version.</span></a></li><li><a href="/fonctionnalites/agent/"><span class="n">Agent et enrôlement</span><span class="d">Systèmes pris en charge, enrôlement par jeton, mises à jour par campagne.</span></a></li><li><a href="/fonctionnalites/bureau-a-distance/"><span class="n">Bureau à distance</span><span class="d">Prendre la main sur l’écran depuis le navigateur, consentement par groupe.</span></a></li><li><a href="/fonctionnalites/terminal-a-distance/"><span class="n">Terminal à distance</span><span class="d">PowerShell, cmd, sh ou Bash dans la console, session enregistrée.</span></a></li><li><a href="/fonctionnalites/transfert-de-fichiers/"><span class="n">Transfert de fichiers</span><span class="d">Parcourir, envoyer et récupérer des fichiers, empreinte vérifiée.</span></a></li><li><a href="/fonctionnalites/scripts/"><span class="n">Scripts</span><span class="d">Bibliothèque de scripts, sortie et code de retour par appareil.</span></a></li><li><a href="/fonctionnalites/taches-planifiees/"><span class="n">Tâches planifiées</span><span class="d">Scripts relancés selon une récurrence cron, rattrapage des appareils hors ligne.</span></a></li><li><a href="/fonctionnalites/deploiement-logiciels/"><span class="n">Déploiement de logiciels</span><span class="d">MSI, EXE, winget, .deb et .rpm, suivis appareil par appareil.</span></a></li><li><a href="/fonctionnalites/correctifs-windows/"><span class="n">Correctifs Windows</span><span class="d">Correctifs en attente par poste, installés tout de suite ou planifiés.</span></a></li><li><a href="/fonctionnalites/fenetres-de-maintenance/"><span class="n">Fenêtres de maintenance</span><span class="d">Plages horaires dans lesquelles déploiements et tâches démarrent.</span></a></li><li><a href="/fonctionnalites/journaux-windows/"><span class="n">Journaux Windows</span><span class="d">L’Observateur d’événements des postes, lu depuis la console.</span></a></li><li><a href="/fonctionnalites/journal-d-audit/"><span class="n">Journal d’audit</span><span class="d">Chaque action, réussite ou échec, avec auteur, cible et date.</span></a></li><li><a href="/fonctionnalites/agents-ia/"><span class="n">Agents IA</span><span class="d">Un assistant IA lit le parc et propose ; un humain valide.</span></a></li></ul><a class="tout" href="/fonctionnalites/">Toutes les fonctionnalités<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></a></div></li>
+      <li><a href="/msp/">MSP</a></li>
+      <li><a href="/securite/">Sécurité</a></li>
+      <li><a href="/open-source/">Open source</a></li>
+      <li><a href="/hebergement/">Hébergement</a></li>
+      <li><a href="/tarifs/">Tarifs</a></li>
+      <li><a href="/faq/">FAQ</a></li>
+    </ul>
+    <a class="lang" href="/en/docs/troubleshooting/" hreflang="en" lang="en" aria-label="EN, English version">EN</a>
+    <div class="act"><a class="btn btn-p btn-sm" href="/hebergement/">Installer PALMI</a></div>
+    <button class="burger" id="burger" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="drawer" data-open="Ouvrir le menu" data-close="Fermer le menu"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-menu"/></svg></button>
+  </div>
+</header>
+<nav class="drawer" id="drawer" aria-label="Menu">
+  <button type="button" class="ouvre" aria-expanded="false" aria-controls="tiroir-fonctions">Fonctionnalités<span class="chev" aria-hidden="true"></span></button>
+  <div class="sous" id="tiroir-fonctions" hidden><a href="/fonctionnalites/">Toutes les fonctionnalités</a><a href="/fonctionnalites/inventaire/">Inventaire du parc</a><a href="/fonctionnalites/agent/">Agent et enrôlement</a><a href="/fonctionnalites/bureau-a-distance/">Bureau à distance</a><a href="/fonctionnalites/terminal-a-distance/">Terminal à distance</a><a href="/fonctionnalites/transfert-de-fichiers/">Transfert de fichiers</a><a href="/fonctionnalites/scripts/">Scripts</a><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a><a href="/fonctionnalites/fenetres-de-maintenance/">Fenêtres de maintenance</a><a href="/fonctionnalites/journaux-windows/">Journaux Windows</a><a href="/fonctionnalites/journal-d-audit/">Journal d’audit</a><a href="/fonctionnalites/agents-ia/">Agents IA</a></div>
+  <a href="/msp/">MSP</a>
+  <a href="/securite/">Sécurité</a>
+  <a href="/open-source/">Open source</a>
+  <a href="/hebergement/">Hébergement</a>
+  <a href="/tarifs/">Tarifs</a>
+  <a href="/faq/">FAQ</a>
+  <a href="/en/docs/troubleshooting/" hreflang="en" lang="en">English</a>
+  <a class="btn btn-p" href="/hebergement/">Installer PALMI</a>
+</nav>
+
+<main id="contenu">
+<section class="phead on-dark">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a><span class="sep" aria-hidden="true">›</span></li><li><a href="/documentation/">Documentation</a><span class="sep" aria-hidden="true">›</span></li><li><span aria-current="page">Dépannage</span></li></ol><a class="retour" href="/documentation/"><span aria-hidden="true">‹</span><span class="sr">Retour à </span>Documentation</a></nav>
+    <span class="kick">Documentation · Dépannage</span>
+    <h1>Dépannage : les erreurs réelles et leurs solutions.</h1>
+    <p class="sub">Certificat ACME, empreinte, 403, liste d’IP, agent hors ligne, SmartScreen.</p>
+  </div>
+</section>
+<div class="wrap"><div class="bref"><span class="kick">En bref</span><p class="lede">Quand quelque chose ne démarre pas, commencez par les journaux : docker compose logs suivi du nom du service. Voici les erreurs rencontrées en pratique : certificat, empreinte de l’agent, console en 403, liste d’IP verrouillée, agent hors ligne, avertissements de Windows.</p></div></div>
+
+<section class="s">
+  <div class="wrap">
+<div class="head"><div><h2>Par où commencer ?</h2></div></div>
+<div class="prose">
+<p>Les images du serveur et de la console n’ont ni shell ni outil : <code>docker compose exec rmm-server sh</code> échoue. Lancez d’abord <code>sudo sh install.sh check</code> (étape 4 de l’installation) : il contrôle conteneurs, DNS, HTTPS, passage des agents et certificat. On diagnostique ensuite depuis un autre conteneur du réseau, par exemple <code>docker compose exec caddy wget -qO- http://rmm-server:8080/readyz</code> (200 si la base et l’écouteur des agents sont prêts). Tout se fait dans <code>/opt/rmm/deploy/compose</code>.</p>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><h2>Installation du serveur</h2></div></div>
+<div class="qa">
+<details><summary><h3>Un service redémarre en boucle : que regarder ?</h3></summary><div><p>Ses journaux : <code>docker compose logs NOM-DU-SERVICE</code>. Le serveur et la console nomment la variable invalide. Si <code>console-migrate</code> échoue, l’accès à la base ou le mot de passe du rôle <code>rmm</code> est en cause.</p></div></details>
+<details><summary><h3>La console n’a pas de certificat (erreur ACME) : que faire ?</h3></summary><div><p>Vérifiez que le nom <code>console.example.com</code> pointe vers le serveur, que le port 80 est ouvert (défi ACME) et lisez <code>docker compose logs caddy</code>. Le certificat est demandé à la première visite.</p></div></details>
+<details><summary><h3>console-admin répond « bind source path does not exist » : pourquoi ?</h3></summary><div><p>Le dossier <code>deploy/compose/amorcage</code> n’existe pas. Créez-le avant toute commande console-admin : <code>mkdir -m 700 amorcage</code>.</p></div></details>
+<details><summary><h3>console-admin répond « illisible (EACCES) » ou « écriture impossible » ?</h3></summary><div><p>La commande a été lancée sans <code>--user "$(id -u):$(id -g)"</code>, ou le dossier amorcage appartient à un autre compte : <code>sudo chown "$(id -u):$(id -g)" amorcage</code>. Pour « accessible à d’autres comptes », <code>chmod 600</code> sur le fichier de mot de passe.</p></div></details>
+<details><summary><h3>console-admin répond « schéma rmm absent ou incomplet » ?</h3></summary><div><p>Le serveur n’a pas fini ses migrations. Attendez que <code>readyz</code> réponde, voir <code>docker compose logs rmm-server</code>.</p></div></details>
+<details><summary><h3>console-migrate échoue sur des tables Better Auth : que faire ?</h3></summary><div><p>Le message nomme le schéma, la table et les colonnes en cause, et rien n’a été modifié. Cela arrive quand la base est partagée avec un autre logiciel : donnez à PALMI une base PostgreSQL dédiée. Procédure détaillée dans le guide du dépôt (section Diagnostic).</p></div></details>
+</div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
+<div class="head"><div><h2>Console et accès</h2></div></div>
+<div class="qa">
+<details><summary><h3>La console répond 403 Forbidden : la liste d’IP est-elle verrouillée ?</h3></summary><div><p>C’est la liste d’IP de l’instance (variable <code>RMM_CONSOLE_ALLOWED_CIDRS</code>, appliquée par Caddy puis par la console) ou celle d’une organisation. Depuis une session SSH sur le serveur, vous reprenez la main sans passer par la console. Pour la liste de l’instance, videz la variable puis relancez Caddy et la console :</p><pre class="code"><code>cd /opt/rmm/deploy/compose
+sed -i 's/^RMM_CONSOLE_ALLOWED_CIDRS=.*/RMM_CONSOLE_ALLOWED_CIDRS=/' .env
+docker compose up -d caddy console</code></pre><p>Pour la liste d’une organisation, ajoutez votre adresse pour une durée limitée avec la CLI :</p><pre class="code"><code>cd /opt/rmm/deploy/compose
+CLI=&quot;docker compose run --rm --user $(id -u):$(id -g) console-admin&quot;
+$CLI org list
+$CLI ip-allowlist list --org cabinet-dupont
+$CLI ip-allowlist add --org cabinet-dupont --cidr 203.0.113.7 --label &quot;reprise incident&quot; \
+  --expires-days 2 --reason &quot;console inaccessible depuis le nouveau VPN&quot;</code></pre><p>La cause (<code>--reason</code>) est obligatoire et inscrite à l’audit. Ensuite, préférez l’adresse de sortie stable d’un VPN à des adresses personnelles.</p></div></details>
+<details><summary><h3>Un client IPv6 apparaît avec l’adresse de la passerelle Docker : pourquoi ?</h3></summary><div><p>Docker n’utilise pas <code>ip6tables</code> ou le réseau n’a pas été recréé en double pile. Activez <code>ip6tables</code> (Docker 27 ou plus) ou publiez en IPv4 seul, voir la page Prérequis.</p></div></details>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><h2>Agents</h2></div></div>
+<div class="qa">
+<details><summary><h3>L’agent refuse le serveur avec « certificat différent » : que faire ?</h3></summary><div><p>L’empreinte épinglée ne correspond plus : le matériel cryptographique du serveur a été perdu ou régénéré, ou l’empreinte donnée à l’installation est fausse. Comparez la valeur de <code>--pin</code> avec <code>docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint</code>. Une identité régénérée oblige à réinstaller les agents : c’est pourquoi le matériel se sauvegarde.</p></div></details>
+<details><summary><h3>L’agent n’arrive pas à se connecter ou reste hors ligne : que vérifier ?</h3></summary><div><p>Depuis le poste, la sortie TCP 443 vers <code>agents.example.com</code> doit être ouverte. Sur le serveur, <code>openssl s_client -connect agents.example.com:443 -servername agents.example.com</code> doit montrer le certificat du serveur PALMI. Côté poste, le service s’appelle <code>rmm-agent</code> (journaux : <code>C:\ProgramData\rmm\logs\agent.log</code> sous Windows, <code>journalctl -u rmm-agent</code> sous Linux). Vérifiez aussi que le jeton n’est ni expiré ni épuisé.</p></div></details>
+<details><summary><h3>J’ai perdu un jeton d’enrôlement : comment le retrouver ?</h3></summary><div><p>On ne le retrouve pas : la base n’en garde que l’empreinte. Créez-en un autre avec <code>console-admin enrollment create</code> ou dans la console, et révoquez l’ancien avec <code>enrollment revoke</code>.</p></div></details>
+<details><summary><h3>Windows affiche SmartScreen ou l’antivirus bloque rmm-agent.exe : que faire ?</h3></summary><div><p>Un fichier téléchargé par un navigateur porte la marque d’origine Internet : vérifiez son empreinte SHA-256 contre le fichier SHA256SUMS de la release, puis levez la marque avec <code>Unblock-File -Path .\rmm-agent.exe</code>. Un agent de prise en main à distance est signalé par les moteurs heuristiques : posez des exclusions dans l’antivirus (pour Microsoft Defender, <code>Add-MpPreference -ExclusionPath</code> sur <code>C:\ProgramData\rmm</code> et <code>C:\Program Files\rmm</code>), par GPO ou Intune sur un parc.</p></div></details>
+<details><summary><h3>macOS refuse d’ouvrir l’agent ou « Operation not permitted » : que faire ?</h3></summary><div><p>Le script install.sh retire l’attribut de quarantaine du binaire vérifié ; ne désactivez jamais Gatekeeper. « Operation not permitted » dans les commandes de la console signale l’accès complet au disque non accordé à <code>/Library/Application Support/rmm-agent/bin/rmm-agent</code> (Réglages Système › Confidentialité et sécurité).</p></div></details>
+<details><summary><h3>Android : l’accessibilité est grisée, que faire ?</h3></summary><div><p>Android bloque les services d’accessibilité des applications installées depuis un fichier : autorisez les paramètres restreints dans la fiche de l’application (menu ⋮), puis réessayez.</p></div></details>
+</div>
+  </div>
+</section>
+<section class="final">
+  <div class="wrap">
+    <div class="cadre bleu"><h2>Lisez le code avant de l’installer.</h2></div>
+    <p class="sub">Documentation, guide de contribution et code de conduite sont publics. Les vulnérabilités se signalent en privé.</p>
+    <div class="ctas"><a class="btn btn-p" href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Voir le code source</a><a class="btn btn-s" href="/hebergement/">Installer PALMI</a></div>
+  </div>
+</section>
+</main>
+
+<footer id="contact">
+  <div class="wrap">
+    <div class="fgrid">
+      <div><svg class="logo" viewBox="0 0 284.75 179.989" role="img" aria-label="PALMI, Vos infrastructures, en main."><use href="/palmi-logos.svg#k-logo-signature_inverse"/></svg><p>Console libre d’administration et de prise en main à distance du parc, sous licence AGPL-3.0.</p></div>
+      <nav aria-label="Produit"><h4>Produit</h4><ul><li><a href="/fonctionnalites/">Fonctionnalités</a></li><li><a href="/msp/">Prestataires et MSP</a></li><li><a href="/securite/">Sécurité</a></li><li><a href="/hebergement/">Hébergement</a></li><li><a href="/tarifs/">Tarifs</a></li><li><a href="/faq/">Questions fréquentes</a></li></ul></nav>
+      <nav aria-label="Fonctions"><h4>Fonctions</h4><ul><li><a href="/fonctionnalites/inventaire/">Inventaire du parc</a></li><li><a href="/fonctionnalites/agent/">Agent et enrôlement</a></li><li><a href="/fonctionnalites/bureau-a-distance/">Bureau à distance</a></li><li><a href="/fonctionnalites/terminal-a-distance/">Terminal à distance</a></li><li><a href="/fonctionnalites/transfert-de-fichiers/">Transfert de fichiers</a></li><li><a href="/fonctionnalites/scripts/">Scripts</a></li><li><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a></li><li><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a></li><li><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a></li><li><a href="/fonctionnalites/fenetres-de-maintenance/">Fenêtres de maintenance</a></li><li><a href="/fonctionnalites/journaux-windows/">Journaux Windows</a></li><li><a href="/fonctionnalites/journal-d-audit/">Journal d’audit</a></li><li><a href="/fonctionnalites/agents-ia/">Agents IA</a></li></ul></nav>
+      <nav aria-label="Communauté"><h4>Communauté</h4><ul><li><a href="/open-source/">Code ouvert</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Code source</a></li><li><a href="/documentation/">Documentation</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribuer</a></li></ul></nav>
+      <nav aria-label="Informations légales"><h4>Informations légales</h4><ul><li><a href="/juridique/mentions-legales.html">Mentions légales</a></li><li><a href="/juridique/confidentialite.html">Confidentialité</a></li><li><a href="/juridique/cgu.html">CGU</a></li><li><a href="/juridique/cgv.html">CGV</a></li><li><a href="/juridique/annexe-rgpd.html">Annexe RGPD</a></li><li><a href="/juridique/conditions.html">Conditions du site</a></li></ul></nav>
+    </div>
+    <div class="fnews"><form class="lead" data-lead="newsletter" data-ok="Merci, c’est bien enregistré." data-error="L’envoi a échoué, réessayez dans un instant." data-invalid="Vérifiez l’adresse e-mail et les champs du formulaire." data-consent="Cochez la case pour accepter." data-limit="Trop d’envois depuis votre adresse, réessayez plus tard." data-unavailable="Ce formulaire n’est pas disponible pour le moment." data-wait="Envoi en cours…" data-captcha="Cochez « Je ne suis pas un robot » avant d’envoyer." novalidate aria-labelledby="lead-newsletter-t">
+<h4 id="lead-newsletter-t">Recevoir les nouvelles de PALMI</h4>
+<div class="lead-f"><label for="lead-newsletter-email">Adresse e-mail</label><input id="lead-newsletter-email" name="email" type="email" required autocomplete="email" maxlength="254"></div>
+
+<div class="lead-pot" aria-hidden="true"><label>Ne pas remplir<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+<altcha-widget class="lead-altcha" name="altcha" language="fr-fr" hidefooter></altcha-widget>
+<label class="lead-c"><input type="checkbox" name="consent" required> <span>J’accepte que mon adresse e-mail soit utilisée pour me répondre. <a href="/juridique/confidentialite.html">Politique de confidentialité</a>.</span></label>
+<button class="btn btn-p" type="submit">S’inscrire</button>
+<p class="lead-s" role="status" aria-live="polite"></p>
+</form></div>
+    <div class="fbot"><span>Un projet porté par Pulse myIT</span><a href="/plan-du-site/">Plan du site</a><a href="/en/docs/troubleshooting/" hreflang="en" lang="en">English</a><span class="mono">Code source · AGPL-3.0</span></div>
+  </div>
+</footer>
+</body>
+</html>

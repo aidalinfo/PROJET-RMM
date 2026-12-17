@@ -143,9 +143,27 @@ seule source), ou par `LANDING_SITE_URL` si elle est posée (autre domaine, pré
   les embarquait compressés en base64 et les décompressait dans le navigateur ; servis en fichiers, ils se
   mettent en cache et l'écran d'ouverture se charge en priorité.
 
+## Documentation d'auto-hébergement (#211)
+
+Treize pages en français sous `/documentation/` et leur miroir anglais sous `/en/docs/` : prérequis,
+installation, premier administrateur, ajout d'un appareil (Windows, Linux, macOS, Android), déploiement
+en masse, mises à jour, sauvegarde et restauration, dépannage. Elles sont générées comme les autres pages :
+le contenu vit dans `site/docs-fr.mjs`, `site/docs-en.mjs` et `site/docs-commun.mjs` (commandes partagées),
+le manifeste dans `site/pages.mjs` ; on ne retouche jamais le HTML.
+
+- **Téléchargements des agents** : l'adresse du serveur de releases publiques, la version et les identifiants
+  de canaux sont dans **un seul fichier**, `site/telechargements.mjs`. Pour publier une nouvelle version,
+  changer `RELEASES.version` (et le tag) puis `pnpm --filter @rmm/landing pages` ; un test refuse ces
+  valeurs écrites ailleurs dans `site/`.
+- **Étapes** : chaque page procédurale numérote ses étapes (`<li id="etape-N">`) ; le même tableau alimente
+  le JSON-LD `HowTo`. Les dates de mise à jour (`MAJ_DOCS`) sont constantes, pas lues sur l'horloge.
+- **Tests** : `tests/docs.test.mjs` (sitemap, JSON-LD, adresses, `llms.txt`, et recoupement des commandes
+  avec la CLI `console-admin`, `deploy/compose`, `deploy/backup` et `rmm-agent install`).
+
 ## Limites
 
-- Documentation : faute d'un site de documentation publié, les liens « Documentation » mènent au dossier
-  `docs/` du dépôt public, « Nous contacter » à la section offre hébergée et à hello@pulsemyit.fr (#178).
+- Documentation : l'auto-hébergement a sa documentation pas à pas sur le site (`/documentation/`, `/en/docs/`,
+  voir ci-dessus) ; les autres liens « Documentation » mènent au dossier `docs/` du dépôt public. « Nous
+  contacter » mène à la section offre hébergée et à hello@pulsemyit.fr (#178).
 - Les pages juridiques nomment encore le service « Pulse RMM » : leur texte attend le nom arrêté.
 - Pages juridiques en français seulement, liées depuis la version anglaise avec `hreflang="fr"`.

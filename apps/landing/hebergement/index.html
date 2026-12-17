@@ -76,7 +76,7 @@
     <span class="kick">Hébergement</span>
     <h1>Chez vous, ou hébergé pour vous.</h1>
     <p class="sub">Auto-hébergement sous Docker Compose dès maintenant ; offre hébergée par Pulse myIT bientôt.</p>
-    <div class="ctas"><a class="btn btn-p btn-sm" href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">Guide d’installation</a><a class="btn btn-s btn-sm" href="#offre-hebergee">Offre hébergée</a></div>
+    <div class="ctas"><a class="btn btn-p btn-sm" href="/documentation/installation/">Guide d’installation</a><a class="btn btn-s btn-sm" href="#offre-hebergee">Offre hébergée</a></div>
   </div>
 </section>
 <div class="wrap"><div class="bref"><span class="kick">En bref</span><p class="lede">PALMI s’installe dès maintenant sur votre propre serveur Linux avec Docker Compose, sans compte tiers. L’offre hébergée, dont l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouverte : une liste d’attente permet d’être prévenu. C’est le même logiciel libre dans les deux cas, avec les mêmes fonctions.</p></div></div>
@@ -88,14 +88,14 @@
 <thead><tr><th scope="col">Élément</th><th scope="col">Prérequis</th></tr></thead>
 <tbody>
 <tr><th scope="row">Serveur</th><td>Linux, amd64 ou arm64 ; 2 vCPU et 4 Go de mémoire pour une centaine d’agents</td></tr>
-<tr><th scope="row">Logiciels</th><td>Docker Engine 25 ou plus récent, Docker Compose v2</td></tr>
+<tr><th scope="row">Logiciels</th><td>Docker Engine 27 ou plus récent, Docker Compose v2</td></tr>
 <tr><th scope="row">Réseau</th><td>Seuls les ports 80 et 443 entrants ; deux noms DNS, pour la console et pour les agents</td></tr>
 <tr><th scope="row">Certificats</th><td>Obtenus automatiquement (ACME)</td></tr>
 <tr><th scope="row">Courriel</th><td>Serveur SMTP facultatif</td></tr>
 <tr><th scope="row">Services</th><td>PostgreSQL, le serveur PALMI, la console et le proxy Caddy, lancés par Docker Compose</td></tr>
 <tr><th scope="row">Images</th><td>Publiées pour amd64 sur un registre public, sans compte ; sur un serveur arm64, construites sur place</td></tr>
 </tbody></table><div class="prose">
-<p>L’installation se fait en ligne de commande, sans secret en argument ; sauvegarde et restauration sont documentées. Voir le <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">guide d’installation et d’exploitation</a>.</p>
+<p>L’installation se fait en ligne de commande, sans secret en argument ; sauvegarde et restauration sont documentées. Voir la <a href="/documentation/">documentation d’auto-hébergement pas à pas</a>, et <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">le guide d’installation et d’exploitation</a> du dépôt pour le détail.</p>
 </div>
   </div>
 </section>
@@ -104,7 +104,7 @@
   <div class="wrap">
 <div class="head"><div><h2>Comment obtenir l’agent ?</h2></div></div>
 <div class="prose">
-<p>Les appareils reçoivent l’agent depuis la console : à l’enrôlement, elle propose le fichier et la commande d’installation du système choisi, parmi les versions que l’administrateur de l’instance y a publiées. Pour une instance auto-hébergée, les binaires de chaque version (depuis la 0.16.0) sont publiés en accès libre, sans compte, avec leurs empreintes SHA-256, sur la plateforme de livraison de Pulse myIT ; l’administrateur les publie ensuite dans sa console. Leur adresse est dans le <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">guide d’installation</a>, ou sur demande à <a href="mailto:hello@pulsemyit.fr">hello@pulsemyit.fr</a>. Voir <a href="/fonctionnalites/agent/">l’agent et l’enrôlement</a>.</p>
+<p>Les appareils reçoivent l’agent depuis la console : à l’enrôlement, elle propose le fichier et la commande d’installation du système choisi, parmi les versions que l’administrateur de l’instance y a publiées. Pour une instance auto-hébergée, les binaires de chaque version (depuis la 0.16.0) sont publiés en accès libre, sans compte, avec leurs empreintes SHA-256, sur la plateforme de livraison de Pulse myIT ; l’administrateur les publie ensuite dans sa console. Leur adresse est dans le <a href="/documentation/installation/">guide d’installation</a>, ou sur demande à <a href="mailto:hello@pulsemyit.fr">hello@pulsemyit.fr</a>. Voir <a href="/fonctionnalites/agent/">l’agent et l’enrôlement</a>.</p>
 </div>
   </div>
 </section>
@@ -153,7 +153,7 @@
       <div><svg class="logo" viewBox="0 0 284.75 179.989" role="img" aria-label="PALMI, Vos infrastructures, en main."><use href="/palmi-logos.svg#k-logo-signature_inverse"/></svg><p>Console libre d’administration et de prise en main à distance du parc, sous licence AGPL-3.0.</p></div>
       <nav aria-label="Produit"><h4>Produit</h4><ul><li><a href="/fonctionnalites/">Fonctionnalités</a></li><li><a href="/msp/">Prestataires et MSP</a></li><li><a href="/securite/">Sécurité</a></li><li><a href="/hebergement/">Hébergement</a></li><li><a href="/tarifs/">Tarifs</a></li><li><a href="/faq/">Questions fréquentes</a></li></ul></nav>
       <nav aria-label="Fonctions"><h4>Fonctions</h4><ul><li><a href="/fonctionnalites/inventaire/">Inventaire du parc</a></li><li><a href="/fonctionnalites/agent/">Agent et enrôlement</a></li><li><a href="/fonctionnalites/bureau-a-distance/">Bureau à distance</a></li><li><a href="/fonctionnalites/terminal-a-distance/">Terminal à distance</a></li><li><a href="/fonctionnalites/transfert-de-fichiers/">Transfert de fichiers</a></li><li><a href="/fonctionnalites/scripts/">Scripts</a></li><li><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a></li><li><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a></li><li><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a></li><li><a href="/fonctionnalites/fenetres-de-maintenance/">Fenêtres de maintenance</a></li><li><a href="/fonctionnalites/journaux-windows/">Journaux Windows</a></li><li><a href="/fonctionnalites/journal-d-audit/">Journal d’audit</a></li><li><a href="/fonctionnalites/agents-ia/">Agents IA</a></li></ul></nav>
-      <nav aria-label="Communauté"><h4>Communauté</h4><ul><li><a href="/open-source/">Code ouvert</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Code source</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/tree/main/docs" rel="noopener">Documentation</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribuer</a></li></ul></nav>
+      <nav aria-label="Communauté"><h4>Communauté</h4><ul><li><a href="/open-source/">Code ouvert</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Code source</a></li><li><a href="/documentation/">Documentation</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribuer</a></li></ul></nav>
       <nav aria-label="Informations légales"><h4>Informations légales</h4><ul><li><a href="/juridique/mentions-legales.html">Mentions légales</a></li><li><a href="/juridique/confidentialite.html">Confidentialité</a></li><li><a href="/juridique/cgu.html">CGU</a></li><li><a href="/juridique/cgv.html">CGV</a></li><li><a href="/juridique/annexe-rgpd.html">Annexe RGPD</a></li><li><a href="/juridique/conditions.html">Conditions du site</a></li></ul></nav>
     </div>
     <div class="fnews"><form class="lead" data-lead="newsletter" data-ok="Merci, c’est bien enregistré." data-error="L’envoi a échoué, réessayez dans un instant." data-invalid="Vérifiez l’adresse e-mail et les champs du formulaire." data-consent="Cochez la case pour accepter." data-limit="Trop d’envois depuis votre adresse, réessayez plus tard." data-unavailable="Ce formulaire n’est pas disponible pour le moment." data-wait="Envoi en cours…" data-captcha="Cochez « Je ne suis pas un robot » avant d’envoyer." novalidate aria-labelledby="lead-newsletter-t">
