@@ -92,6 +92,10 @@ Sitemap: ${TOKEN}/sitemap.xml
 
 /** Fragment HTML vers du texte Markdown simple (llms-full.txt). */
 export function markdown (html) {
+  // blocs de code (`<pre><code>`) : mis de côté puis rendus en blocs clôturés, indentation conservée
+  const blocs = []
+  const decode = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+  html = html.replace(/<pre[^>]*><code>([\s\S]*?)<\/code><\/pre>/g, (_, code) => `\n@@BLOC${blocs.push(decode(code)) - 1}@@\n`)
   return html
     .replace(/<tr>([\s\S]*?)<\/tr>/g, (_, row) => `\n- ${[...row.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((m) => m[1]).join(' : ')}`)
     .replace(/<thead>[\s\S]*?<\/thead>|<caption[\s\S]*?<\/caption>/g, '')
@@ -104,6 +108,7 @@ export function markdown (html) {
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
     .split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim()).filter((l, i, all) => l || (all[i - 1] ?? '') !== '')
     .join('\n').trim()
+    .replace(/@@BLOC(\d+)@@/g, (_, i) => `\`\`\`\n${blocs[Number(i)]}\n\`\`\``)
 }
 
 /** llms.txt (format llmstxt.org) : résumé du produit et liens vers les pages clés, dans les deux langues. */
@@ -111,6 +116,7 @@ function llms () {
   const line = (p, l) => `- [${p[l].crumb}](${url(p[l].path)}): ${p[l].resume}`
   const group = (l, filter) => indexables().filter(filter).map((p) => line(p, l)).join('\n')
   const isFeature = (p) => p.parent === 'fonctionnalites'
+  const isDoc = (p) => Boolean(p.doc)
   return `# PALMI
 
 > ${TEXTES.fr.logiciel.description} ${TEXTES.en.logiciel.description}
@@ -129,22 +135,28 @@ PALMI est un RMM open source : une console web d'administration et de prise en m
 
 ## Pages
 
-${group('fr', (p) => !isFeature(p))}
+${group('fr', (p) => !isFeature(p) && !isDoc(p))}
 
 ## Fonctionnalités
 
 ${group('fr', isFeature)}
 
+## Documentation d'auto-hébergement
+
+${group('fr', isDoc)}
+
 ## English
 
-${group('en', (p) => !isFeature(p))}
+${group('en', (p) => !isFeature(p) && !isDoc(p))}
 ${group('en', isFeature)}
+${group('en', isDoc)}
 
 ## Code et documentation
 
 - [Code source](${LIENS.code}): dépôt public, licence AGPL-3.0
 - [Documentation](${LIENS.docs}): cahier des charges, exploitation, sécurité, décisions d'architecture
-- [Installation](${LIENS.installation}): installer et exploiter un serveur PALMI
+- [Installation pas à pas](${url(LIENS.installation)}): installer PALMI sur votre serveur avec Docker Compose
+- [Guide d'installation du dépôt](${LIENS.installationDepot}): référence détaillée de l'installation et de l'exploitation
 - [Politique de sécurité](${LIENS.securite}): signaler une vulnérabilité
 
 ## Optional

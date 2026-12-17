@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PALMI self-hosting documentation: install step by step</title>
+<meta name="description" content="Install PALMI on your own server with Docker Compose: requirements, installation, first administrator, Windows, Linux, macOS and Android agents, updates and backups.">
+<meta name="theme-color" content="#2b0e34">
+<!-- Page générée par site/generer.mjs (issue #178) : se modifie dans site/, jamais ici. -->
+<link rel="canonical" href="{{SITE_URL}}/en/docs/">
+<link rel="alternate" hreflang="fr" href="{{SITE_URL}}/documentation/">
+<link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/docs/">
+<link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PALMI">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:url" content="{{SITE_URL}}/en/docs/">
+<meta property="og:title" content="PALMI self-hosting documentation: install step by step">
+<meta property="og:description" content="Install PALMI on your own server with Docker Compose: requirements, installation, first administrator, Windows, Linux, macOS and Android agents, updates and backups.">
+<meta property="og:image" content="{{SITE_URL}}/partage/palmi-en.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PALMI, Your infrastructure, in hand. Open-source software under AGPL-3.0.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PALMI self-hosting documentation: install step by step">
+<meta name="twitter:description" content="Install PALMI on your own server with Docker Compose: requirements, installation, first administrator, Windows, Linux, macOS and Android agents, updates and backups.">
+<meta name="twitter:image" content="{{SITE_URL}}/partage/palmi-en.png">
+<meta name="twitter:image:alt" content="PALMI, Your infrastructure, in hand. Open-source software under AGPL-3.0.">
+<link rel="icon" href="/palmi-tuile.svg" type="image/svg+xml">
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/palmi.css">
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js" defer></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","url":"https://www.pulsemyit.fr","email":"hello@pulsemyit.fr","sameAs":["https://github.com/aidalinfo"],"address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Open-source (AGPL-3.0) console to manage and remotely control your fleet: remote desktop, terminal, scripts, deployments, Windows updates and event logs, audit log, one organization at a time.","applicationCategory":"BusinessApplication","applicationSubCategory":"Remote management and remote control of computers","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"softwareVersion":"{{VERSION}}","offers":[{"@type":"Offer","name":"Open source (self-hosted)","price":"0.00","priceCurrency":"EUR","url":"{{SITE_URL}}/en/pricing/","availability":"https://schema.org/InStock"},{"@type":"Offer","name":"SaaS (planned)","price":"1.50","priceCurrency":"EUR","url":"{{SITE_URL}}/en/pricing/","priceSpecification":{"@type":"UnitPriceSpecification","price":"1.50","priceCurrency":"EUR","valueAddedTaxIncluded":false,"unitText":"per device per month"}}],"featureList":["Fleet inventory","Agent and enrollment","Remote desktop","Remote terminal","File transfer","Scripts","Scheduled tasks","Software deployment","Windows updates","Maintenance windows","Windows event logs","Audit log","AI agents"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":"WebPage","@id":"{{SITE_URL}}/en/docs/","url":"{{SITE_URL}}/en/docs/","name":"PALMI self-hosting documentation: install step by step","description":"Install PALMI on your own server with Docker Compose: requirements, installation, first administrator, Windows, Linux, macOS and Android agents, updates and backups.","inLanguage":"en","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"{{SITE_URL}}/en/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"{{SITE_URL}}/en/docs/"}]}},{"@type":"TechArticle","@id":"{{SITE_URL}}/en/docs/#article","headline":"PALMI self-hosting documentation: install step by step","description":"Install PALMI on your own server with Docker Compose: requirements, installation, first administrator, Windows, Linux, macOS and Android agents, updates and backups.","url":"{{SITE_URL}}/en/docs/","inLanguage":"en","datePublished":"2026-12-17","dateModified":"2026-12-17","mainEntityOfPage":{"@id":"{{SITE_URL}}/en/docs/"},"isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"author":{"@id":"{{SITE_URL}}/#editeur"},"publisher":{"@id":"{{SITE_URL}}/#editeur"}}]}</script>
+</head>
+<body class="inner">
+<a class="skip" href="#contenu">Skip to content</a>
+<header class="nav on-dark solid" id="nav">
+  <div class="wrap">
+    <a class="logo" href="/en/" aria-label="PALMI, home"><svg viewBox="0 0 284.75 144.25" aria-hidden="true"><use href="/palmi-logos.svg#k-logo_inverse"/></svg></a>
+    <ul>
+      <li class="deroule"><button type="button" class="ouvre" aria-expanded="false" aria-controls="sous-menu">Features<span class="chev" aria-hidden="true"></span></button>
+        <div class="panneau" id="sous-menu" hidden><ul><li><a href="/en/features/inventory/"><span class="n">Fleet inventory</span><span class="d">Hardware, system and software of each device, search by version.</span></a></li><li><a href="/en/features/agent/"><span class="n">Agent and enrollment</span><span class="d">Supported systems, token enrollment, staged updates.</span></a></li><li><a href="/en/features/remote-desktop/"><span class="n">Remote desktop</span><span class="d">Take control of the screen from the browser, consent per group.</span></a></li><li><a href="/en/features/remote-terminal/"><span class="n">Remote terminal</span><span class="d">PowerShell, cmd, sh or Bash in the console, session recorded.</span></a></li><li><a href="/en/features/file-transfer/"><span class="n">File transfer</span><span class="d">Browse, upload and download files, hash checked.</span></a></li><li><a href="/en/features/scripts/"><span class="n">Scripts</span><span class="d">Script library, output and exit code per device.</span></a></li><li><a href="/en/features/scheduled-tasks/"><span class="n">Scheduled tasks</span><span class="d">Scripts run on a cron schedule, catch-up for offline devices.</span></a></li><li><a href="/en/features/software-deployment/"><span class="n">Software deployment</span><span class="d">MSI, EXE, winget, .deb and .rpm, tracked device by device.</span></a></li><li><a href="/en/features/windows-updates/"><span class="n">Windows updates</span><span class="d">Pending updates per computer, installed now or scheduled.</span></a></li><li><a href="/en/features/maintenance-windows/"><span class="n">Maintenance windows</span><span class="d">Time slots in which deployments and tasks start.</span></a></li><li><a href="/en/features/windows-event-logs/"><span class="n">Windows event logs</span><span class="d">The Event Viewer of your computers, read from the console.</span></a></li><li><a href="/en/features/audit-log/"><span class="n">Audit log</span><span class="d">Each action, success or failure, with author, target and date.</span></a></li><li><a href="/en/features/ai-agents/"><span class="n">AI agents</span><span class="d">An AI assistant reads the fleet and proposes; a person approves.</span></a></li></ul><a class="tout" href="/en/features/">All features<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></a></div></li>
+      <li><a href="/en/msp/">MSPs</a></li>
+      <li><a href="/en/security/">Security</a></li>
+      <li><a href="/en/open-source/">Open source</a></li>
+      <li><a href="/en/hosting/">Hosting</a></li>
+      <li><a href="/en/pricing/">Pricing</a></li>
+      <li><a href="/en/faq/">FAQ</a></li>
+    </ul>
+    <a class="lang" href="/documentation/" hreflang="fr" lang="fr" aria-label="FR, version française">FR</a>
+    <div class="act"><a class="btn btn-p btn-sm" href="/en/hosting/">Install PALMI</a></div>
+    <button class="burger" id="burger" aria-label="Open the menu" aria-expanded="false" aria-controls="drawer" data-open="Open the menu" data-close="Close the menu"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-menu"/></svg></button>
+  </div>
+</header>
+<nav class="drawer" id="drawer" aria-label="Menu">
+  <button type="button" class="ouvre" aria-expanded="false" aria-controls="tiroir-fonctions">Features<span class="chev" aria-hidden="true"></span></button>
+  <div class="sous" id="tiroir-fonctions" hidden><a href="/en/features/">All features</a><a href="/en/features/inventory/">Fleet inventory</a><a href="/en/features/agent/">Agent and enrollment</a><a href="/en/features/remote-desktop/">Remote desktop</a><a href="/en/features/remote-terminal/">Remote terminal</a><a href="/en/features/file-transfer/">File transfer</a><a href="/en/features/scripts/">Scripts</a><a href="/en/features/scheduled-tasks/">Scheduled tasks</a><a href="/en/features/software-deployment/">Software deployment</a><a href="/en/features/windows-updates/">Windows updates</a><a href="/en/features/maintenance-windows/">Maintenance windows</a><a href="/en/features/windows-event-logs/">Windows event logs</a><a href="/en/features/audit-log/">Audit log</a><a href="/en/features/ai-agents/">AI agents</a></div>
+  <a href="/en/msp/">MSPs</a>
+  <a href="/en/security/">Security</a>
+  <a href="/en/open-source/">Open source</a>
+  <a href="/en/hosting/">Hosting</a>
+  <a href="/en/pricing/">Pricing</a>
+  <a href="/en/faq/">FAQ</a>
+  <a href="/documentation/" hreflang="fr" lang="fr">Français</a>
+  <a class="btn btn-p" href="/en/hosting/">Install PALMI</a>
+</nav>
+
+<main id="contenu">
+<section class="phead on-dark">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/en/">Home</a><span class="sep" aria-hidden="true">›</span></li><li><span aria-current="page">Documentation</span></li></ol><a class="retour" href="/en/"><span aria-hidden="true">‹</span><span class="sr">Back to </span>Home</a></nav>
+    <span class="kick">Documentation</span>
+    <h1>Install PALMI on your server, step by step.</h1>
+    <p class="sub">From a blank server to an enrolled fleet: requirements, installation, agents, updates, backups.</p>
+    <div class="ctas"><a class="btn btn-p btn-sm" href="/en/docs/requirements/">Start with the requirements</a><a class="btn btn-s btn-sm" href="https://github.com/aidalinfo/PROJET-RMM/tree/main/docs" rel="noopener">Repository documentation (French)</a></div>
+  </div>
+</section>
+<div class="wrap"><div class="bref"><span class="kick">In brief</span><p class="lede">This documentation goes from a blank Linux server to an enrolled fleet: requirements, Docker Compose installation, first administrator, agents, bulk deployment, updates and backups. It describes version 0.16.0, with no third-party account.</p></div></div>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><span class="kick">The path</span><h2>What are the steps to self-host PALMI?</h2></div></div>
+<div class="cards">
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-dns"/></svg><b><a href="/en/docs/requirements/">1. Requirements</a></b><p>Linux server, Docker, two DNS names, ports 80 and 443, IPv6.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-rocket-launch"/></svg><b><a href="/en/docs/installation/">2. Installation</a></b><p>One command with install.sh, or by hand with Docker Compose.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-vpn-key"/></svg><b><a href="/en/docs/first-administrator/">3. First administrator</a></b><p>Create the administrator, organizations, groups and enrollment tokens.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-computer"/></svg><b><a href="/en/docs/add-a-device/">4. Add a device</a></b><p>Install the agent on Windows, Linux, macOS or Android.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-rocket-launch"/></svg><b><a href="/en/docs/bulk-deployment/">5. Bulk deployment</a></b><p>Push the agent to a fleet: GPO, Intune, Ansible, macOS MDM.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-sync"/></svg><b><a href="/en/docs/updates/">6. Updates</a></b><p>Upgrade the instance, then the agents by campaign.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-history"/></svg><b><a href="/en/docs/backup-restore/">7. Backup and restore</a></b><p>Encrypted, signed backups and restore on a blank server.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-policy"/></svg><b><a href="/en/docs/troubleshooting/">8. Troubleshooting</a></b><p>Real errors: certificate, fingerprint, IP list, offline agent.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+</div>
+  </div>
+</section>
+
+<section class="s" id="telechargements">
+  <div class="wrap">
+<div class="head"><div><h2>Where do I download version 0.16.0?</h2></div><p class="sub">The server images are public; the agents are published as public releases, readable without an account.</p></div>
+<table class="tbl"><caption class="sr">Public agent releases</caption>
+<thead><tr><th scope="col">System</th><th scope="col">What the release contains</th><th scope="col">Download page</th></tr></thead>
+<tbody>
+<tr><th scope="row">Windows x64</th><td><code>rmm-agent.exe</code>, <code>SHA256SUMS</code></td><td><a href="https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.16.0" rel="noopener">Release 0.16.0</a></td></tr>
+<tr><th scope="row">Windows ARM64</th><td><code>rmm-agent.exe</code>, <code>SHA256SUMS</code></td><td><a href="https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.16.0" rel="noopener">Release 0.16.0</a></td></tr>
+<tr><th scope="row">Linux (.deb, .rpm)</th><td><code>.deb</code> and <code>.rpm</code> packages, x86_64 and aarch64</td><td><a href="https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.16.0" rel="noopener">Release 0.16.0</a></td></tr>
+<tr><th scope="row">Linux x86_64 (binary)</th><td>Bare <code>rmm-agent</code> binary (agent update)</td><td><a href="https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.16.0" rel="noopener">Release 0.16.0</a></td></tr>
+<tr><th scope="row">Linux aarch64 (binary)</th><td>Bare <code>rmm-agent</code> binary (agent update)</td><td><a href="https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.16.0" rel="noopener">Release 0.16.0</a></td></tr>
+<tr><th scope="row">macOS</th><td>Installation archive <code>.tar.gz</code> and universal binary</td><td><a href="https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.16.0" rel="noopener">Release 0.16.0</a></td></tr>
+<tr><th scope="row">Android</th><td>Universal APK</td><td><a href="https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.16.0" rel="noopener">Release 0.16.0</a></td></tr>
+</tbody></table><div class="prose">
+<p>Every release contains a <code>SHA256SUMS</code> file: check the fingerprint of what you download. The <code>rmm-server</code>, <code>rmm-console</code> and <code>rmm-caddy</code> images are pulled from the public registry at tag <code>v0.16.0</code> (see <a href="/en/docs/installation/">Installation</a>).</p>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><h2>Where to go from here?</h2></div></div>
+<div class="prose">
+<p>These pages guide the installation. The public repository keeps the full reference: <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">installation and operations (in French)</a>, <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/sauvegarde.md" rel="noopener">backup and restore (in French)</a>, <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/binaires-agent.md" rel="noopener">agent binaries (in French)</a> and <a href="https://github.com/aidalinfo/PROJET-RMM/tree/main/docs" rel="noopener">all the documentation</a>. PALMI is open-source software under AGPL-3.0: if you would rather not run a server, see the <a href="/en/hosting/">hosted offer</a>. The open-source edition is free and unlimited; see the <a href="/en/pricing/">Pricing</a> page.</p>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><span class="kick">Next step</span><h2>Keep going</h2></div></div>
+<div class="cards two">
+<div class="card lien"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-dns"/></svg><b><a href="/en/docs/requirements/">Requirements</a></b><p>Linux server, Docker, two DNS names, ports 80 and 443, IPv6.</p><span class="go" aria-hidden="true">Discover<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></span></div>
+</div>
+  </div>
+</section>
+<section class="final">
+  <div class="wrap">
+    <div class="cadre bleu"><h2>Read the code before you install it.</h2></div>
+    <p class="sub">Documentation, contribution guide and code of conduct are public. Vulnerabilities are reported privately.</p>
+    <div class="ctas"><a class="btn btn-p" href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">View the source code</a><a class="btn btn-s" href="/en/hosting/">Install PALMI</a></div>
+  </div>
+</section>
+</main>
+
+<footer id="contact">
+  <div class="wrap">
+    <div class="fgrid">
+      <div><svg class="logo" viewBox="0 0 284.75 144.25" role="img" aria-label="PALMI"><use href="/palmi-logos.svg#k-logo_inverse"/></svg><p>Open-source console to manage and remotely control your fleet, under the AGPL-3.0 license.</p></div>
+      <nav aria-label="Product"><h4>Product</h4><ul><li><a href="/en/features/">Features</a></li><li><a href="/en/msp/">IT providers and MSPs</a></li><li><a href="/en/security/">Security</a></li><li><a href="/en/hosting/">Hosting</a></li><li><a href="/en/pricing/">Pricing</a></li><li><a href="/en/faq/">FAQ</a></li></ul></nav>
+      <nav aria-label="Features"><h4>Features</h4><ul><li><a href="/en/features/inventory/">Fleet inventory</a></li><li><a href="/en/features/agent/">Agent and enrollment</a></li><li><a href="/en/features/remote-desktop/">Remote desktop</a></li><li><a href="/en/features/remote-terminal/">Remote terminal</a></li><li><a href="/en/features/file-transfer/">File transfer</a></li><li><a href="/en/features/scripts/">Scripts</a></li><li><a href="/en/features/scheduled-tasks/">Scheduled tasks</a></li><li><a href="/en/features/software-deployment/">Software deployment</a></li><li><a href="/en/features/windows-updates/">Windows updates</a></li><li><a href="/en/features/maintenance-windows/">Maintenance windows</a></li><li><a href="/en/features/windows-event-logs/">Windows event logs</a></li><li><a href="/en/features/audit-log/">Audit log</a></li><li><a href="/en/features/ai-agents/">AI agents</a></li></ul></nav>
+      <nav aria-label="Community"><h4>Community</h4><ul><li><a href="/en/open-source/">Open source</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Source code</a></li><li><a href="/en/docs/">Documentation</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a></li></ul></nav>
+      <nav aria-label="Legal (in French)"><h4>Legal (in French)</h4><ul><li><a href="/juridique/mentions-legales.html" hreflang="fr">Legal notice</a></li><li><a href="/juridique/confidentialite.html" hreflang="fr">Privacy</a></li><li><a href="/juridique/cgu.html" hreflang="fr">Terms of use</a></li><li><a href="/juridique/cgv.html" hreflang="fr">Terms of sale</a></li><li><a href="/juridique/annexe-rgpd.html" hreflang="fr">GDPR appendix</a></li><li><a href="/juridique/conditions.html" hreflang="fr">Site terms</a></li></ul></nav>
+    </div>
+    <div class="fnews"><form class="lead" data-lead="newsletter" data-ok="Thank you, you are on the list." data-error="Sending failed, please try again in a moment." data-invalid="Check the email address and the form fields." data-consent="Tick the box to agree." data-limit="Too many submissions from your address, try again later." data-unavailable="This form is not available right now." data-wait="Sending…" data-captcha="Tick “I’m not a robot” before sending." novalidate aria-labelledby="lead-newsletter-t">
+<h4 id="lead-newsletter-t">Get PALMI news</h4>
+<div class="lead-f"><label for="lead-newsletter-email">Email address</label><input id="lead-newsletter-email" name="email" type="email" required autocomplete="email" maxlength="254"></div>
+
+<div class="lead-pot" aria-hidden="true"><label>Leave empty<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+<altcha-widget class="lead-altcha" name="altcha" hidefooter></altcha-widget>
+<label class="lead-c"><input type="checkbox" name="consent" required> <span>I agree that my email address may be used to reply to me. <a href="/juridique/confidentialite.html" hreflang="fr">Privacy policy (in French)</a>.</span></label>
+<button class="btn btn-p" type="submit">Subscribe</button>
+<p class="lead-s" role="status" aria-live="polite"></p>
+</form></div>
+    <div class="fbot"><span>A project backed by Pulse myIT</span><a href="/en/sitemap/">Site map</a><a href="/documentation/" hreflang="fr" lang="fr">Français</a><span class="mono">Source code · AGPL-3.0</span></div>
+  </div>
+</footer>
+</body>
+</html>

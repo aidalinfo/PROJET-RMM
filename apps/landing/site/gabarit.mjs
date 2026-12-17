@@ -2,6 +2,7 @@
 // balises de partage et données structurées. Fonctions pures : `generer.mjs` les appelle, les tests aussi.
 // Adresses absolues : jeton `{{SITE_URL}}`, remplacé par serve.mjs à chaque réponse (jamais de domaine écrit).
 import { cards, esc, ext, formulaire, icon } from './composants.mjs'
+import { MAJ_DOCS } from './docs-commun.mjs'
 import { PAGES, page, pages } from './pages.mjs'
 import { LIENS, TEXTES } from './textes.mjs'
 import { TARIFS } from './tarifs.mjs'
@@ -109,7 +110,7 @@ export function footer (key, lang, { logos = '/palmi-logos.svg' } = {}) {
       <div><svg class="logo" viewBox="${lang === 'fr' ? '0 0 284.75 179.989' : '0 0 284.75 144.25'}" role="img" aria-label="${t.logoSignature}"><use href="${logos}#${lang === 'fr' ? 'k-logo-signature_inverse' : 'k-logo_inverse'}"/></svg><p>${t.pied.phrase}</p></div>
       <nav aria-label="${t.pied.produit}"><h4>${t.pied.produit}</h4><ul>${LIENS.piedProduit.map(li).join('')}</ul></nav>
       <nav aria-label="${t.pied.fonctions}"><h4>${t.pied.fonctions}</h4><ul>${features().map((p) => li(p.key)).join('')}</ul></nav>
-      <nav aria-label="${t.pied.communaute}"><h4>${t.pied.communaute}</h4><ul>${li('open-source')}<li>${ext(LIENS.code, t.codeSource)}</li><li>${ext(LIENS.docs, t.documentation)}</li><li>${ext(LIENS.contribuer, t.contribuer)}</li></ul></nav>
+      <nav aria-label="${t.pied.communaute}"><h4>${t.pied.communaute}</h4><ul>${li('open-source')}<li>${ext(LIENS.code, t.codeSource)}</li>${li('doc')}<li>${ext(LIENS.contribuer, t.contribuer)}</li></ul></nav>
       <nav aria-label="${t.pied.legal}"><h4>${t.pied.legal}</h4><ul>${legal}</ul></nav>
     </div>
     <div class="fnews">${formulaire('newsletter', lang, { title: t.lead.newsletter.titre, button: t.lead.newsletter.bouton })}</div>
@@ -229,6 +230,7 @@ export function jsonLd (key, lang) {
     }))
   }
   graph.push(node)
+  if (p.doc) graph.push(...docNodes(p, lang))
   // `<` échappé : le texte ne peut pas fermer la balise script.
   return `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c')}</script>`
 }
@@ -239,6 +241,44 @@ export function jsonLd (key, lang) {
  */
 export function sansLienFinal (html) {
   return html.replace(/([.!?])\s*<a [^>]*>[^<]*<\/a>\.(<\/p>)\s*$/, '$1$2')
+}
+
+/** Étapes d'une page de documentation : les mêmes que la liste numérotée visible (docs-commun.mjs). */
+export const etapesDoc = (c) => (c.body ?? []).flatMap((s) => s.steps ?? [])
+
+/**
+ * Données structurées de la documentation d'auto-hébergement (issue #211) : `TechArticle` pour chaque page,
+ * `HowTo` pour les pages procédurales, dont les étapes sont celles de la liste visible. Les dates sont
+ * celles de MAJ_DOCS (jamais l'horloge : le générateur reste reproductible).
+ */
+export function docNodes (p, lang) {
+  const c = p[lang]
+  const nodes = [{
+    '@type': 'TechArticle',
+    '@id': `${url(c.path)}#article`,
+    headline: c.title,
+    description: c.description,
+    url: url(c.path),
+    inLanguage: lang,
+    datePublished: MAJ_DOCS,
+    dateModified: MAJ_DOCS,
+    mainEntityOfPage: { '@id': url(c.path) },
+    isPartOf: { '@id': `${TOKEN}/#site` },
+    about: { '@id': `${TOKEN}/#palmi` },
+    author: { '@id': `${TOKEN}/#editeur` },
+    publisher: { '@id': `${TOKEN}/#editeur` }
+  }]
+  if (p.howto) {
+    nodes.push({
+      '@type': 'HowTo',
+      '@id': `${url(c.path)}#procedure`,
+      name: texte(c.h1),
+      description: c.description,
+      inLanguage: lang,
+      step: etapesDoc(c).map((s, i) => ({ '@type': 'HowToStep', position: i + 1, name: texte(s.t), text: texte(s.h), url: `${url(c.path)}#etape-${i + 1}` }))
+    })
+  }
+  return nodes
 }
 
 /** Texte brut d'un fragment HTML (réponses de la FAQ, llms-full.txt). */
@@ -332,11 +372,13 @@ function planSections (lang) {
   const li = (q) => `<li><a href="${q[lang].path}">${q[lang].crumb}</a></li>`
   const top = pages().filter((q) => q.home || (q.parent === 'accueil'))
   const feats = pages().filter((q) => q.parent === 'fonctionnalites')
+  const docs = pages().filter((q) => q.doc)
   const legal = t.juridique.map(([slug, text]) => `<li><a href="/juridique/${slug}.html"${lang === 'fr' ? '' : ' hreflang="fr"'}>${text}</a></li>`).join('')
   return [{
     body: `<div class="plan">
 <nav aria-label="${t.pied.produit}"><h2>${t.pied.produit}</h2><ul>${top.map(li).join('')}</ul></nav>
 <nav aria-label="${t.pied.fonctions}"><h2>${t.pied.fonctions}</h2><ul>${feats.map(li).join('')}</ul></nav>
+<nav aria-label="${page('doc')[lang].crumb}"><h2>${page('doc')[lang].crumb}</h2><ul>${docs.map(li).join('')}</ul></nav>
 <nav aria-label="${t.pied.legal}"><h2>${t.pied.legal}</h2><ul>${legal}</ul></nav>
 </div>`
   }]

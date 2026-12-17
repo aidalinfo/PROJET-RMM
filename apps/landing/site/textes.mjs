@@ -6,7 +6,11 @@ export const LIENS = {
   code: 'https://github.com/aidalinfo/PROJET-RMM',
   docs: 'https://github.com/aidalinfo/PROJET-RMM/tree/main/docs',
   aide: 'https://github.com/aidalinfo/PROJET-RMM/tree/main/packages/user-docs/content',
-  installation: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md',
+  /** Documentation d'auto-hébergement du site (issue #211) : page d'installation, en français puis en anglais. */
+  installation: '/documentation/installation/',
+  installationEn: '/en/docs/installation/',
+  /** Guide d'installation du dépôt : la référence détaillée. */
+  installationDepot: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md',
   contribuer: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md',
   securite: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/SECURITY.md',
   signalement: 'https://github.com/aidalinfo/PROJET-RMM/security/advisories/new',

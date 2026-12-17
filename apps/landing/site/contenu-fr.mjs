@@ -661,7 +661,7 @@ export const FR = {
     h1: 'Le parc se lit. Le code aussi.',
     lede: 'PALMI est un logiciel libre publié sous licence GNU AGPL-3.0, agent compris. La version libre est la version complète : aucune fonction n’est réservée à une offre payante, et l’auto-hébergement ne demande aucun compte tiers.',
     resume: 'AGPL-3.0, agent compris, aucune fonction réservée.',
-    ctas: [{ href: LIENS.code, text: 'Voir le code source', primary: true }, { href: LIENS.docs, text: 'Lire la documentation' }],
+    ctas: [{ href: LIENS.code, text: 'Voir le code source', primary: true }, { href: '/documentation/', text: 'Installer pas à pas' }],
     body: [
       {
         title: 'Pourquoi un code ouvert ?',
@@ -691,7 +691,7 @@ export const FR = {
       {
         title: 'Comment contribuer ?',
         alt: true,
-        body: prose(`<p>Le ${a(LIENS.contribuer, 'guide de contribution')} décrit la marche : une issue d’abord, des tests dans chaque contribution, des messages de commit au format Conventional Commits. Les contributions sont publiées sous AGPL-3.0. Les vulnérabilités se signalent en privé : voir <a href="/securite/#vulnerabilite">la page Sécurité</a>.</p>`)
+        body: prose(`<p>Le ${a(LIENS.contribuer, 'guide de contribution')} décrit la marche : une issue d’abord, des tests dans chaque contribution, des messages de commit au format Conventional Commits. Les contributions sont publiées sous AGPL-3.0. Pour exécuter le code vous-même, suivez la <a href="/documentation/">documentation d’auto-hébergement</a>. Les vulnérabilités se signalent en privé : voir <a href="/securite/#vulnerabilite">la page Sécurité</a>.</p>`)
       }
     ]
   },
@@ -712,13 +712,13 @@ export const FR = {
         id: 'auto-hebergement',
         body: table(['Élément', 'Prérequis'], [
           ['Serveur', 'Linux, amd64 ou arm64 ; 2 vCPU et 4 Go de mémoire pour une centaine d’agents'],
-          ['Logiciels', 'Docker Engine 25 ou plus récent, Docker Compose v2'],
+          ['Logiciels', 'Docker Engine 27 ou plus récent, Docker Compose v2'],
           ['Réseau', 'Seuls les ports 80 et 443 entrants ; deux noms DNS, pour la console et pour les agents'],
           ['Certificats', 'Obtenus automatiquement (ACME)'],
           ['Courriel', 'Serveur SMTP facultatif'],
           ['Services', 'PostgreSQL, le serveur PALMI, la console et le proxy Caddy, lancés par Docker Compose'],
           ['Images', 'Publiées pour amd64 sur un registre public, sans compte ; sur un serveur arm64, construites sur place']
-        ], 'Prérequis de l’auto-hébergement') + prose(`<p>L’installation se fait en ligne de commande, sans secret en argument ; sauvegarde et restauration sont documentées. Voir le ${a(LIENS.installation, 'guide d’installation et d’exploitation')}.</p>`)
+        ], 'Prérequis de l’auto-hébergement') + prose(`<p>L’installation se fait en ligne de commande, sans secret en argument ; sauvegarde et restauration sont documentées. Voir la ${a('/documentation/', 'documentation d’auto-hébergement pas à pas')}, et ${a(LIENS.installationDepot, 'le guide d’installation et d’exploitation')} du dépôt pour le détail.</p>`)
       },
       {
         title: 'Comment obtenir l’agent ?',
