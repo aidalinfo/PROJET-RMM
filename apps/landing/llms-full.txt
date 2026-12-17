@@ -816,7 +816,7 @@ Oui, par un serveur MCP désactivé par défaut. L’assistant lit le parc et pe
 # Installer PALMI sur votre serveur, pas à pas.
 URL: {{SITE_URL}}/documentation/
 
-Cette documentation mène d’un serveur Linux vierge à un parc enrôlé : prérequis, installation avec Docker Compose, premier administrateur, agents, déploiement en masse, mises à jour et sauvegardes. Elle décrit la version 0.16.0, sans compte tiers.
+Cette documentation mène d’un serveur Linux vierge à un parc enrôlé : prérequis, installation avec Docker Compose, premier administrateur, agents, déploiement en masse, mises à jour et sauvegardes. Elle décrit la version 0.17.0, sans compte tiers.
 
 ## Quelles sont les étapes pour auto-héberger PALMI ?
 
@@ -838,23 +838,23 @@ Cette documentation mène d’un serveur Linux vierge à un parc enrôlé : pré
 
 - 8. Dépannage : Les erreurs réelles : certificat, empreinte, liste d’IP, agent hors ligne.
 
-## Où télécharger la version 0.16.0 ?
+## Où télécharger la version 0.17.0 ?
 
-- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.16.0
+- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
 
-- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.16.0
+- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
 
-- Linux (.deb, .rpm) : Paquets .deb et .rpm, x86_64 et aarch64 : Release 0.16.0
+- Linux (.deb, .rpm) : Paquets .deb et .rpm, x86_64 et aarch64 : Release 0.17.0
 
-- Linux x86_64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.16.0
+- Linux x86_64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.0
 
-- Linux aarch64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.16.0
+- Linux aarch64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.0
 
-- macOS : Archive d’installation .tar.gz et binaire universel : Release 0.16.0
+- macOS : Archive d’installation .tar.gz et binaire universel : Release 0.17.0
 
-- Android : APK universel : Release 0.16.0
+- Android : APK universel : Release 0.17.0
 
-Chaque release contient un fichier SHA256SUMS : vérifiez l’empreinte de ce que vous téléchargez. Les images rmm-server, rmm-console et rmm-caddy se tirent du registre public, au tag v0.16.0 (voir Installation).
+Chaque release contient un fichier SHA256SUMS : vérifiez l’empreinte de ce que vous téléchargez. Les images rmm-server, rmm-console et rmm-caddy se tirent du registre public, au tag v0.17.0 (voir Installation).
 
 ## Et pour aller plus loin ?
 
@@ -922,7 +922,7 @@ Sur un hôte où le réseau en double pile ne se crée pas (IPv6 désactivé dan
 # Installer PALMI en une commande.
 URL: {{SITE_URL}}/documentation/installation/
 
-Le script install.sh tire les images publiques v0.16.0 de PALMI, démarre PostgreSQL, le serveur, la console et le proxy Caddy, puis crée le premier administrateur. Quatre étapes en ligne de commande, sans interface graphique et sans secret en argument.
+Le script install.sh tire les images publiques v0.17.0 de PALMI, démarre PostgreSQL, le serveur, la console et le proxy Caddy, puis crée le premier administrateur. Quatre étapes en ligne de commande, sans interface graphique et sans secret en argument.
 
 ## Comment installer la pile ?
 
@@ -979,7 +979,7 @@ Oui : le script automatise ces commandes, qui restent la référence pour un cas
 sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/rmm
 git clone https://github.com/aidalinfo/PROJET-RMM.git /opt/rmm
 cd /opt/rmm
-git checkout v0.16.0
+git checkout v0.17.0
 cd deploy/compose
 ```
 
@@ -991,9 +991,9 @@ $EDITOR .env
 
 ```
 RMM_DOMAIN=example.com
-RMM_SERVER_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-server:v0.16.0
-RMM_CONSOLE_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-console:v0.16.0
-RMM_CADDY_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy:v0.16.0
+RMM_SERVER_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-server:v0.17.0
+RMM_CONSOLE_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-console:v0.17.0
+RMM_CADDY_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy:v0.17.0
 ```
 
 ```
@@ -1026,7 +1026,7 @@ La première commande doit répondre 200 (ou 403 hors liste d’IP), la deuxièm
 
 - console-admin : CLI d’amorçage et d’administration, lancée à la demande avec docker compose run
 
-Cette page suit la procédure de la version 0.16.0. Le détail exhaustif (variables, cas particuliers, reprise après incident) est dans le guide d’installation du dépôt.
+Cette page suit la procédure de la version 0.17.0. Le détail exhaustif (variables, cas particuliers, reprise après incident) est dans le guide d’installation du dépôt.
 
 ## Pour continuer
 
@@ -1170,19 +1170,19 @@ Installer l’agent PALMI demande trois choses : l’adresse des agents, l’emp
 
 ## Où télécharger les agents ?
 
-- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.16.0
+- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
 
-- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.16.0
+- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
 
-- Linux (.deb, .rpm) : Paquets .deb et .rpm, x86_64 et aarch64 : Release 0.16.0
+- Linux (.deb, .rpm) : Paquets .deb et .rpm, x86_64 et aarch64 : Release 0.17.0
 
-- Linux x86_64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.16.0
+- Linux x86_64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.0
 
-- Linux aarch64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.16.0
+- Linux aarch64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.0
 
-- macOS : Archive d’installation .tar.gz et binaire universel : Release 0.16.0
+- macOS : Archive d’installation .tar.gz et binaire universel : Release 0.17.0
 
-- Android : APK universel : Release 0.16.0
+- Android : APK universel : Release 0.17.0
 
 La fenêtre Ajouter un appareil de la console propose aussi le téléchargement, à une condition : que le catalogue de l’instance contienne l’agent pour ce système. Sur une instance neuve il est vide, et l’administrateur de l’instance l’importe en une commande depuis les releases publiques (voir mises à jour) ; la console affiche cette commande tant que le catalogue est vide. Sinon, téléchargez depuis la release et installez avec les commandes des pages ci-dessus. Le jeton ne s’écrit jamais en argument d’une commande : il se lit au clavier ou dans un fichier.
 
@@ -1212,7 +1212,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
 Le jeton se crée dans la console (Appareils › Ajouter un appareil, il n’est affiché qu’une fois) ou en ligne de commande, comme à la page précédente.
 
 Télécharger l’agent et vérifier son empreinte
-Téléchargez rmm-agent.exe et SHA256SUMS depuis la release Windows x64 0.16.0 ou Windows ARM64 0.16.0. Dans PowerShell, dans le dossier du fichier, le résultat doit être identique à la ligne rmm-agent.exe de SHA256SUMS :
+Téléchargez rmm-agent.exe et SHA256SUMS depuis la release Windows x64 0.17.0 ou Windows ARM64 0.17.0. Dans PowerShell, dans le dossier du fichier, le résultat doit être identique à la ligne rmm-agent.exe de SHA256SUMS :
 
 ```
 (Get-FileHash .\rmm-agent.exe -Algorithm SHA256).Hash.ToLower()
@@ -1285,7 +1285,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
 Le jeton se crée dans la console (Appareils › Ajouter un appareil, il n’est affiché qu’une fois) ou en ligne de commande, comme à la page précédente.
 
 Télécharger le paquet et vérifier son empreinte
-Depuis la release Linux 0.16.0, ne téléchargez que le paquet de votre architecture, plus SHA256SUMS, puis dans le même dossier :
+Depuis la release Linux 0.17.0, ne téléchargez que le paquet de votre architecture, plus SHA256SUMS, puis dans le même dossier :
 
 ```
 sha256sum --ignore-missing -c SHA256SUMS
@@ -1346,7 +1346,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
 Le jeton se crée dans la console (Appareils › Ajouter un appareil, il n’est affiché qu’une fois) ou en ligne de commande, comme à la page précédente.
 
 Télécharger l’archive et vérifier son empreinte
-Depuis la release macOS 0.16.0, téléchargez l’archive .tar.gz et SHA256SUMS. Dans le Terminal, le résultat doit être identique à la ligne de l’archive dans SHA256SUMS :
+Depuis la release macOS 0.17.0, téléchargez l’archive .tar.gz et SHA256SUMS. Dans le Terminal, le résultat doit être identique à la ligne de l’archive dans SHA256SUMS :
 
 ```
 shasum -a 256 rmm-agent-macos-*.tar.gz
@@ -1400,7 +1400,7 @@ L’application myIT Agent s’installe depuis un fichier APK, hors du Play Stor
 ## Comment installer l’agent sur un téléphone ou une tablette ?
 
 Télécharger l’APK
-Téléchargez l’APK universel depuis la release Android 0.16.0 (avec SHA256SUMS pour contrôler le fichier), ou activez la page de téléchargement de l’organisation dans la console (Paramètres › Politiques de sécurité), un lien permanent à envoyer à l’utilisateur.
+Téléchargez l’APK universel depuis la release Android 0.17.0 (avec SHA256SUMS pour contrôler le fichier), ou activez la page de téléchargement de l’organisation dans la console (Paramètres › Politiques de sécurité), un lien permanent à envoyer à l’utilisateur.
 
 Installer l’application
 Ouvrez le fichier sur le téléphone. Android demande d’autoriser l’installation depuis cette source (« Applications inconnues »), puis Play Protect peut afficher un avertissement : « Plus de détails » › « Installer quand même ». L’application s’appelle myIT Agent.
@@ -1546,7 +1546,7 @@ On met à jour le serveur d’abord, puis les agents : la passerelle refuse un a
 ## Comment mettre à jour l’instance ?
 
 Mettre à jour avec le script
-Faites une sauvegarde complète (page dédiée) avant toute montée. Le script install.sh (voir installation) refuse de mettre à jour sans sauvegarde de moins de 24 heures dans RMM_BACKUP_DIR, refuse une version antérieure, bascule les fichiers de déploiement au nouveau tag, met à jour les trois images, relance la pile, vérifie que l’empreinte du certificat des agents n’a pas changé puis lance check. Remplacez X.Y.Z par la version visée (par exemple 0.16.0).
+Faites une sauvegarde complète (page dédiée) avant toute montée. Le script install.sh (voir installation) refuse de mettre à jour sans sauvegarde de moins de 24 heures dans RMM_BACKUP_DIR, refuse une version antérieure, bascule les fichiers de déploiement au nouveau tag, met à jour les trois images, relance la pile, vérifie que l’empreinte du certificat des agents n’a pas changé puis lance check. Remplacez X.Y.Z par la version visée (par exemple 0.17.0).
 
 ```
 sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm sh install.sh update --version X.Y.Z
@@ -1572,7 +1572,7 @@ console-migrate rejoue la migration de la console, rmm-server applique ses migra
 ## Comment mettre à jour les agents ?
 
 Importer la nouvelle version dans la console
-Depuis la version 0.16.0, les agents sont publics sur le serveur de releases : une commande les importe dans le catalogue de l’instance (Mises à jour de l’agent › Versions publiées). Elle se lance depuis une copie du dépôt, sur le poste de l’administrateur de l’instance : le serveur n’ouvre aucune connexion sortante. Le jeton API est celui d’un administrateur de l’instance, lu au clavier sans écho : jamais en argument.
+Depuis la version 0.17.0, les agents sont publics sur le serveur de releases : une commande les importe dans le catalogue de l’instance (Mises à jour de l’agent › Versions publiées). Elle se lance depuis une copie du dépôt, sur le poste de l’administrateur de l’instance : le serveur n’ouvre aucune connexion sortante. Le jeton API est celui d’un administrateur de l’instance, lu au clavier sans écho : jamais en argument.
 
 ```
 # Depuis une copie du dépôt (Node 20 ou plus), sur le poste de l’administrateur de l’instance.
@@ -2593,7 +2593,7 @@ Yes, through an MCP server that is off by default. The assistant reads the fleet
 # Install PALMI on your server, step by step.
 URL: {{SITE_URL}}/en/docs/
 
-This documentation goes from a blank Linux server to an enrolled fleet: requirements, Docker Compose installation, first administrator, agents, bulk deployment, updates and backups. It describes version 0.16.0, with no third-party account.
+This documentation goes from a blank Linux server to an enrolled fleet: requirements, Docker Compose installation, first administrator, agents, bulk deployment, updates and backups. It describes version 0.17.0, with no third-party account.
 
 ## What are the steps to self-host PALMI?
 
@@ -2615,23 +2615,23 @@ This documentation goes from a blank Linux server to an enrolled fleet: requirem
 
 - 8. Troubleshooting : Real errors: certificate, fingerprint, IP list, offline agent.
 
-## Where do I download version 0.16.0?
+## Where do I download version 0.17.0?
 
-- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.16.0
+- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
 
-- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.16.0
+- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
 
-- Linux (.deb, .rpm) : .deb and .rpm packages, x86_64 and aarch64 : Release 0.16.0
+- Linux (.deb, .rpm) : .deb and .rpm packages, x86_64 and aarch64 : Release 0.17.0
 
-- Linux x86_64 (binary) : Bare rmm-agent binary (agent update) : Release 0.16.0
+- Linux x86_64 (binary) : Bare rmm-agent binary (agent update) : Release 0.17.0
 
-- Linux aarch64 (binary) : Bare rmm-agent binary (agent update) : Release 0.16.0
+- Linux aarch64 (binary) : Bare rmm-agent binary (agent update) : Release 0.17.0
 
-- macOS : Installation archive .tar.gz and universal binary : Release 0.16.0
+- macOS : Installation archive .tar.gz and universal binary : Release 0.17.0
 
-- Android : Universal APK : Release 0.16.0
+- Android : Universal APK : Release 0.17.0
 
-Every release contains a SHA256SUMS file: check the fingerprint of what you download. The rmm-server, rmm-console and rmm-caddy images are pulled from the public registry at tag v0.16.0 (see Installation).
+Every release contains a SHA256SUMS file: check the fingerprint of what you download. The rmm-server, rmm-console and rmm-caddy images are pulled from the public registry at tag v0.17.0 (see Installation).
 
 ## Where to go from here?
 
@@ -2699,7 +2699,7 @@ On a host where the dual-stack network cannot be created (IPv6 disabled in the k
 # Install PALMI with one command.
 URL: {{SITE_URL}}/en/docs/installation/
 
-The install.sh script pulls the public v0.16.0 images of PALMI, starts PostgreSQL, the server, the console and the Caddy proxy, then creates the first administrator. Four command-line steps, no graphical interface and no secret passed as an argument.
+The install.sh script pulls the public v0.17.0 images of PALMI, starts PostgreSQL, the server, the console and the Caddy proxy, then creates the first administrator. Four command-line steps, no graphical interface and no secret passed as an argument.
 
 ## How do I install the stack?
 
@@ -2756,7 +2756,7 @@ Yes: the script automates these commands, which remain the reference for a speci
 sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/rmm
 git clone https://github.com/aidalinfo/PROJET-RMM.git /opt/rmm
 cd /opt/rmm
-git checkout v0.16.0
+git checkout v0.17.0
 cd deploy/compose
 ```
 
@@ -2768,9 +2768,9 @@ $EDITOR .env
 
 ```
 RMM_DOMAIN=example.com
-RMM_SERVER_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-server:v0.16.0
-RMM_CONSOLE_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-console:v0.16.0
-RMM_CADDY_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy:v0.16.0
+RMM_SERVER_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-server:v0.17.0
+RMM_CONSOLE_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-console:v0.17.0
+RMM_CADDY_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy:v0.17.0
 ```
 
 ```
@@ -2803,7 +2803,7 @@ The first command should answer 200 (or 403 outside the IP list), the second 200
 
 - console-admin : bootstrap and administration CLI, run on demand with docker compose run
 
-This page follows the procedure for version 0.16.0. The exhaustive reference (variables, edge cases, incident recovery) is in the installation guide of the repository (in French).
+This page follows the procedure for version 0.17.0. The exhaustive reference (variables, edge cases, incident recovery) is in the installation guide of the repository (in French).
 
 ## Keep going
 
@@ -2947,19 +2947,19 @@ Installing the PALMI agent takes three things: the agents address, the fingerpri
 
 ## Where do I download the agents?
 
-- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.16.0
+- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
 
-- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.16.0
+- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
 
-- Linux (.deb, .rpm) : .deb and .rpm packages, x86_64 and aarch64 : Release 0.16.0
+- Linux (.deb, .rpm) : .deb and .rpm packages, x86_64 and aarch64 : Release 0.17.0
 
-- Linux x86_64 (binary) : Bare rmm-agent binary (agent update) : Release 0.16.0
+- Linux x86_64 (binary) : Bare rmm-agent binary (agent update) : Release 0.17.0
 
-- Linux aarch64 (binary) : Bare rmm-agent binary (agent update) : Release 0.16.0
+- Linux aarch64 (binary) : Bare rmm-agent binary (agent update) : Release 0.17.0
 
-- macOS : Installation archive .tar.gz and universal binary : Release 0.16.0
+- macOS : Installation archive .tar.gz and universal binary : Release 0.17.0
 
-- Android : Universal APK : Release 0.16.0
+- Android : Universal APK : Release 0.17.0
 
 The console Add a device window also offers the download, on one condition: the instance catalog must contain the agent for that system. On a new instance it is empty, and the instance administrator imports it with one command from the public releases (see updates); the console shows that command while the catalog is empty. Otherwise, download from the release and install with the commands of the pages above. The token is never written as a command argument: it is read from the keyboard or from a file.
 
@@ -2989,7 +2989,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
 Create the token in the console (Devices › Add a device, shown only once) or on the command line, as on the previous page.
 
 Download the agent and check its fingerprint
-Download rmm-agent.exe and SHA256SUMS from the Windows x64 0.16.0 or Windows ARM64 0.16.0 release. In PowerShell, in the file folder, the result must match the rmm-agent.exe line of SHA256SUMS:
+Download rmm-agent.exe and SHA256SUMS from the Windows x64 0.17.0 or Windows ARM64 0.17.0 release. In PowerShell, in the file folder, the result must match the rmm-agent.exe line of SHA256SUMS:
 
 ```
 (Get-FileHash .\rmm-agent.exe -Algorithm SHA256).Hash.ToLower()
@@ -3062,7 +3062,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
 Create the token in the console (Devices › Add a device, shown only once) or on the command line, as on the previous page.
 
 Download the package and check its fingerprint
-From the Linux 0.16.0 release, download only the package for your architecture, plus SHA256SUMS, then in the same folder:
+From the Linux 0.17.0 release, download only the package for your architecture, plus SHA256SUMS, then in the same folder:
 
 ```
 sha256sum --ignore-missing -c SHA256SUMS
@@ -3123,7 +3123,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
 Create the token in the console (Devices › Add a device, shown only once) or on the command line, as on the previous page.
 
 Download the archive and check its fingerprint
-From the macOS 0.16.0 release, download the .tar.gz archive and SHA256SUMS. In Terminal, the result must match the archive line in SHA256SUMS:
+From the macOS 0.17.0 release, download the .tar.gz archive and SHA256SUMS. In Terminal, the result must match the archive line in SHA256SUMS:
 
 ```
 shasum -a 256 rmm-agent-macos-*.tar.gz
@@ -3177,7 +3177,7 @@ The myIT Agent app installs from an APK file, outside the Play Store, on Android
 ## How do I install the agent on a phone or tablet?
 
 Download the APK
-Download the universal APK from the Android 0.16.0 release (with SHA256SUMS to check the file), or enable the organization download page in the console (Settings › Security policies), a permanent link to send to the user.
+Download the universal APK from the Android 0.17.0 release (with SHA256SUMS to check the file), or enable the organization download page in the console (Settings › Security policies), a permanent link to send to the user.
 
 Install the app
 Open the file on the phone. Android asks to allow installing from this source (“Unknown apps”), then Play Protect may show a warning: “More details” › “Install anyway”. The app is called myIT Agent.
@@ -3323,7 +3323,7 @@ Update the server first, then the agents: the gateway refuses an agent newer tha
 ## How do I update the instance?
 
 Update with the script
-Make a full backup (dedicated page) before any upgrade. The install.sh script (see installation) refuses to update without a backup under 24 hours old in RMM_BACKUP_DIR, refuses an older version, switches the deployment files to the new tag, updates the three images, restarts the stack, checks that the agents certificate fingerprint has not changed, then runs check. Replace X.Y.Z with the target version (for example 0.16.0).
+Make a full backup (dedicated page) before any upgrade. The install.sh script (see installation) refuses to update without a backup under 24 hours old in RMM_BACKUP_DIR, refuses an older version, switches the deployment files to the new tag, updates the three images, restarts the stack, checks that the agents certificate fingerprint has not changed, then runs check. Replace X.Y.Z with the target version (for example 0.17.0).
 
 ```
 sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm sh install.sh update --version X.Y.Z
@@ -3349,7 +3349,7 @@ console-migrate replays the console migration, rmm-server applies its migrations
 ## How do I update the agents?
 
 Import the new version into the console
-Since version 0.16.0, the agents are public on the release server: one command imports them into the instance catalog (Agent updates › Published versions). It runs from a copy of the repository, on the instance administrator workstation: the server opens no outbound connection. The API token is the one of an instance administrator, read from the keyboard without echo: never as an argument.
+Since version 0.17.0, the agents are public on the release server: one command imports them into the instance catalog (Agent updates › Published versions). It runs from a copy of the repository, on the instance administrator workstation: the server opens no outbound connection. The API token is the one of an instance administrator, read from the keyboard without echo: never as an argument.
 
 ```
 # From a copy of the repository (Node 20 or later), on the instance administrator workstation.
