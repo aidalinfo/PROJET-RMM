@@ -220,6 +220,18 @@ jobs:
         inputs: ['deploy/**']
         run: sh deploy/backup/tests/ci.sh
 
+  # Installation en une commande (deploy/install.sh, issue #209) : shellcheck, puis installation, relance,
+  # vérification de santé et mise à jour avec un faux docker, le vrai git et le VRAI `docker compose config`
+  # (binaire figé par SHA-256) avec les noms d'hôte par défaut ET libres. L'installation réelle sur un hôte
+  # vierge se joue à la main (docs/recette/installation-une-commande.md).
+  install-script:
+    runs-on: [linux, amd64]
+    timeout-minutes: 10
+    steps:
+      - name: Installation en une commande (shellcheck, tests, docker compose config)
+        inputs: ['deploy/**', 'build/server/Dockerfile', 'build/console/Dockerfile']
+        run: sh deploy/tests/ci.sh
+
   # Scripts de construction de l'agent Windows : version du binaire de recette (recette-version.sh),
   # garde des binaires extraits (check-dist.sh), étape de signature des finalize.sh Windows, Linux et
   # macOS (issue #39) et signature Azure de l'agent Windows (sign.sh, verify.sh, ADR 0032), sur des copies
