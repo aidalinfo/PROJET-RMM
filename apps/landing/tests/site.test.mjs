@@ -10,7 +10,7 @@ import { SITE_URL, VERSION, contentSecurityPolicy, landingServer, renderPage } f
 import { AI_BOTS, generate, indexables, legalPages } from '../site/generer.mjs'
 import { MAJ_SITE, fileOf, page, pages } from '../site/pages.mjs'
 import { LIENS, TEXTES } from '../site/textes.mjs'
-import { TARIFS, bouton, eur, mensuelCloud } from '../site/tarifs.mjs'
+import { TARIFS, bouton, eur, mensuelCloud, repli } from '../site/tarifs.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const LANGS = ['fr', 'en']
@@ -340,20 +340,52 @@ test('tarifs : une seule source, exemples justes, boutons configurables (#201)',
     const html = read(fileOf('tarifs', l))
     for (const n of TARIFS.exemples) assert.ok(html.includes(`<td>${eur(mensuelCloud(n), l)}</td><td>${eur(mensuelCloud(n, true), l)}</td>`), `tarifs/${l} : exemple ${n}`)
     assert.ok(html.includes(eur(TARIFS.fondateur.prix, l)) && html.includes(eur(TARIFS.support[1], l)), `tarifs/${l} : grille`)
-    // boutons : adresse de contact tant qu'aucun formulaire n'est configuré, jamais de script tiers
-    assert.ok(html.includes(`href="${bouton('listeAttente', l)}"`) && html.includes(`href="${bouton('contact', l)}"`), `tarifs/${l} : boutons`)
+    // boutons : vers les sections des formulaires (#205), jamais de script tiers
+    assert.ok(html.includes(`href="${bouton('listeAttente', l)}"`), `tarifs/${l} : bouton liste d’attente`)
     assert.ok(html.includes(`href="${LIENS.installation}"`), `tarifs/${l} : installer chez soi`)
     assert.ok(!/<script\b[^>]*\bsrc="https?:/.test(html))
   }
-  assert.match(bouton('listeAttente', 'fr'), new RegExp(`^mailto:${LIENS.courriel}\\?subject=`))
+  assert.match(repli('listeAttente', 'fr'), new RegExp(`^mailto:${LIENS.courriel}\\?subject=`))
   const essai = TARIFS.boutons.listeAttente.formulaire
   try {
-    TARIFS.boutons.listeAttente.formulaire = 'https://formulaires.example.org/attente'
-    assert.equal(bouton('listeAttente', 'fr'), 'https://formulaires.example.org/attente')
+    TARIFS.boutons.listeAttente.formulaire = null
+    assert.equal(bouton('listeAttente', 'fr'), repli('listeAttente', 'fr'))
     TARIFS.boutons.listeAttente.formulaire = 'javascript:alert(1)'
-    assert.throws(() => bouton('listeAttente', 'fr'), /https/)
+    assert.throws(() => bouton('listeAttente', 'fr'), /id de section/)
+    TARIFS.boutons.listeAttente.formulaire = 'https://formulaires.example.org/attente'
+    assert.throws(() => bouton('listeAttente', 'fr'), /id de section/)
   } finally {
     TARIFS.boutons.listeAttente.formulaire = essai
+  }
+})
+
+test('boutons liste d’attente et contact : formulaires Brevo de la page Tarifs, courriel en repli (#205)', () => {
+  for (const l of LANGS) {
+    assert.equal(TARIFS.boutons.page[l], page('tarifs')[l].path, `${l} : page des formulaires`)
+    const html = read(fileOf('tarifs', l))
+    for (const [cle, form] of [['listeAttente', 'waitlist'], ['contact', 'contact']]) {
+      const id = TARIFS.boutons[cle].formulaire
+      assert.equal(bouton(cle, l), `${page('tarifs')[l].path}#${id}`, `${l} : ${cle}`)
+      // la section visée porte le formulaire, suivi du courriel de repli (sans script ni console, il reste)
+      const section = html.match(new RegExp(`<section class="s[^"]*" id="${id}">([\\s\\S]*?)</section>`))?.[1]
+      assert.ok(section, `tarifs/${l} : section ${id}`)
+      assert.equal(section.match(/<form\b/g)?.length, 1, `tarifs/${l} : un formulaire dans ${id}`)
+      assert.ok(section.includes(`data-lead="${form}"`), `tarifs/${l} : formulaire ${form}`)
+      assert.ok(section.includes(`<a href="${repli(cle, l).replace(/&/g, '&amp;')}">${LIENS.courriel}</a>`), `tarifs/${l} : repli ${cle}`)
+      assert.ok(section.indexOf('</form>') < section.indexOf('class="lead-repli"'), `tarifs/${l} : repli sous le formulaire`)
+    }
+    // la console refuse un contact sans message : le champ est obligatoire dans la page
+    assert.match(html, /<textarea id="lead-contact-message" name="message" required rows="5" maxlength="2000"><\/textarea>/)
+    // aucun formulaire dans un paragraphe (le navigateur le fermerait) ; ids uniques
+    assert.ok(!/<p\b[^>]*>(?:(?!<\/p>)[\s\S])*<form\b/.test(html), `tarifs/${l} : formulaire dans un paragraphe`)
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
+    assert.equal(new Set(ids).size, ids.length, `tarifs/${l} : id en double`)
+  }
+  // plus aucun bouton de l'offre hébergée vers un courriel : accueil, Hébergement, Tarifs
+  for (const l of LANGS) {
+    for (const file of [l === 'fr' ? 'index.html' : 'en/index.html', fileOf('hebergement', l), fileOf('tarifs', l)]) {
+      assert.ok(!/<a class="btn[^"]*" href="mailto:/.test(read(file)), `${file} : bouton vers un courriel`)
+    }
   }
 })
 

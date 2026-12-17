@@ -718,9 +718,33 @@ Calcul : les 100 premiers appareils à 1,50 € (1,25 € en annuel), chacun d
 
 ## Comment être prévenu de l’ouverture ?
 
-Rejoignez la liste d’attente : nous vous écrirons à l’ouverture du SaaS. Pour le support du libre ou une prestation, écrivez-nous ; la commande se fait sur devis, sans souscription en ligne, selon les conditions générales de vente.
+Rejoignez la liste d’attente : nous vous écrirons à l’ouverture du SaaS.
 
-Demander à rejoindre la liste d’attente SaaSNous contacter
+Adresse e-mail
+Société
+Nombre d’appareils à gérer
+Ne pas remplir
+
+J’accepte que mon adresse e-mail soit utilisée pour me répondre. Politique de confidentialité.
+Demander à rejoindre la liste d’attente SaaS
+
+Le formulaire ne s’envoie pas ? Écrivez-nous à hello@pulsemyit.fr.
+
+## Une question, un devis ?
+
+Pour le support du libre ou une prestation, écrivez-nous ; la commande se fait sur devis, sans souscription en ligne, selon les conditions générales de vente.
+
+Adresse e-mail
+Prénom
+Nom
+Société
+Votre message
+Ne pas remplir
+
+J’accepte que mon adresse e-mail soit utilisée pour me répondre. Politique de confidentialité.
+Envoyer le message
+
+Le formulaire ne s’envoie pas ? Écrivez-nous à hello@pulsemyit.fr.
 
 ---
 
@@ -1505,9 +1529,33 @@ Calculation: the first 100 devices at €1.50 (€1.25 annually), each further d
 
 ## How do you hear when it opens?
 
-Join the waitlist: we will write to you when the SaaS opens. For open-source support or a service, write to us; orders are placed on quotation, with no online sign-up, under the terms of sale (in French).
+Join the waitlist: we will write to you when the SaaS opens.
 
-Request to join the SaaS waitlistContact us
+Email address
+Company
+Number of devices to manage
+Leave empty
+
+I agree that my email address may be used to reply to me. Privacy policy (in French).
+Request to join the SaaS waitlist
+
+Form not sending? Write to us at hello@pulsemyit.fr.
+
+## A question, a quotation?
+
+For open-source support or a service, write to us; orders are placed on quotation, with no online sign-up, under the terms of sale (in French).
+
+Email address
+First name
+Last name
+Company
+Your message
+Leave empty
+
+I agree that my email address may be used to reply to me. Privacy policy (in French).
+Send the message
+
+Form not sending? Write to us at hello@pulsemyit.fr.
 
 ---
 

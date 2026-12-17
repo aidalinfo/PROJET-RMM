@@ -76,7 +76,7 @@
     <span class="kick">Tarifs</span>
     <h1>Gratuit chez vous dès maintenant, en SaaS bientôt.</h1>
     <p class="sub">Libre auto-hébergé gratuit dès maintenant ; SaaS prévu dès 1,50 € HT par appareil et par mois.</p>
-    <div class="ctas"><a class="btn btn-p btn-sm" href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">Installer PALMI chez soi</a><a class="btn btn-s btn-sm" href="mailto:hello@pulsemyit.fr?subject=Liste%20d%E2%80%99attente%20SaaS%20PALMI">Demander à rejoindre la liste d’attente SaaS</a></div>
+    <div class="ctas"><a class="btn btn-p btn-sm" href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">Installer PALMI chez soi</a><a class="btn btn-s btn-sm" href="/tarifs/#liste-attente">Demander à rejoindre la liste d’attente SaaS</a></div>
   </div>
 </section>
 <div class="wrap"><div class="bref"><span class="kick">En bref</span><p class="lede">PALMI auto-hébergé, sous licence AGPL-3.0, est disponible dès maintenant : gratuit, illimité, toutes les fonctions incluses. Le SaaS, dont l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouvert ; ses tarifs prévus partent de 1,50 € HT par appareil et par mois. Une liste d’attente est ouverte.</p></div></div>
@@ -144,8 +144,42 @@
   <div class="wrap">
 <div class="head"><div><h2>Comment être prévenu de l’ouverture ?</h2></div></div>
 <div class="prose">
-<p>Rejoignez la liste d’attente : nous vous écrirons à l’ouverture du SaaS. Pour le support du libre ou une prestation, écrivez-nous ; la commande se fait sur devis, sans souscription en ligne, selon les <a href="/juridique/cgv.html">conditions générales de vente</a>.</p>
-<p class="ctas"><a class="btn btn-p" href="mailto:hello@pulsemyit.fr?subject=Liste%20d%E2%80%99attente%20SaaS%20PALMI">Demander à rejoindre la liste d’attente SaaS</a><a class="btn btn-s" href="mailto:hello@pulsemyit.fr?subject=PALMI%20%3A%20contact">Nous contacter</a></p>
+<p>Rejoignez la liste d’attente : nous vous écrirons à l’ouverture du SaaS.</p>
+</div><div class="lead-bloc">
+<form class="lead" data-lead="waitlist" data-ok="Merci, c’est bien enregistré." data-error="L’envoi a échoué, réessayez dans un instant." data-invalid="Vérifiez l’adresse e-mail et les champs du formulaire." data-consent="Cochez la case pour accepter." data-limit="Trop d’envois depuis votre adresse, réessayez plus tard." data-unavailable="Ce formulaire n’est pas disponible pour le moment." data-wait="Envoi en cours…" data-captcha="Cochez « Je ne suis pas un robot » avant d’envoyer." data-fallback="mailto:hello@pulsemyit.fr?subject=Liste%20d%E2%80%99attente%20SaaS%20PALMI" data-fallback-text="Écrivez-nous à" data-fallback-label="hello@pulsemyit.fr" novalidate>
+<div class="lead-f"><label for="lead-waitlist-email">Adresse e-mail</label><input id="lead-waitlist-email" name="email" type="email" required autocomplete="email" maxlength="254"></div>
+<div class="lead-f"><label for="lead-waitlist-company">Société</label><input id="lead-waitlist-company" name="company" autocomplete="organization" type="text"></div>
+<div class="lead-f"><label for="lead-waitlist-devices">Nombre d’appareils à gérer</label><input id="lead-waitlist-devices" name="devices" type="number" min="1" step="1"></div>
+<div class="lead-pot" aria-hidden="true"><label>Ne pas remplir<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+<altcha-widget class="lead-altcha" name="altcha" language="fr-fr" hidefooter></altcha-widget>
+<label class="lead-c"><input type="checkbox" name="consent" required> <span>J’accepte que mon adresse e-mail soit utilisée pour me répondre. <a href="/juridique/confidentialite.html">Politique de confidentialité</a>.</span></label>
+<button class="btn btn-p" type="submit">Demander à rejoindre la liste d’attente SaaS</button>
+<p class="lead-s" role="status" aria-live="polite"></p>
+</form>
+<p class="lead-repli">Le formulaire ne s’envoie pas ? Écrivez-nous à <a href="mailto:hello@pulsemyit.fr?subject=Liste%20d%E2%80%99attente%20SaaS%20PALMI">hello@pulsemyit.fr</a>.</p>
+</div>
+  </div>
+</section>
+
+<section class="s alt" id="nous-contacter">
+  <div class="wrap">
+<div class="head"><div><h2>Une question, un devis ?</h2></div></div>
+<div class="prose">
+<p>Pour le support du libre ou une prestation, écrivez-nous ; la commande se fait sur devis, sans souscription en ligne, selon les <a href="/juridique/cgv.html">conditions générales de vente</a>.</p>
+</div><div class="lead-bloc">
+<form class="lead" data-lead="contact" data-ok="Merci, c’est bien enregistré." data-error="L’envoi a échoué, réessayez dans un instant." data-invalid="Vérifiez l’adresse e-mail et les champs du formulaire." data-consent="Cochez la case pour accepter." data-limit="Trop d’envois depuis votre adresse, réessayez plus tard." data-unavailable="Ce formulaire n’est pas disponible pour le moment." data-wait="Envoi en cours…" data-captcha="Cochez « Je ne suis pas un robot » avant d’envoyer." data-fallback="mailto:hello@pulsemyit.fr?subject=PALMI%20%3A%20contact" data-fallback-text="Écrivez-nous à" data-fallback-label="hello@pulsemyit.fr" novalidate>
+<div class="lead-f"><label for="lead-contact-email">Adresse e-mail</label><input id="lead-contact-email" name="email" type="email" required autocomplete="email" maxlength="254"></div>
+<div class="lead-f"><label for="lead-contact-firstName">Prénom</label><input id="lead-contact-firstName" name="firstName" autocomplete="given-name" type="text"></div>
+<div class="lead-f"><label for="lead-contact-lastName">Nom</label><input id="lead-contact-lastName" name="lastName" autocomplete="family-name" type="text"></div>
+<div class="lead-f"><label for="lead-contact-company">Société</label><input id="lead-contact-company" name="company" autocomplete="organization" type="text"></div>
+<div class="lead-f"><label for="lead-contact-message">Votre message</label><textarea id="lead-contact-message" name="message" required rows="5" maxlength="2000"></textarea></div>
+<div class="lead-pot" aria-hidden="true"><label>Ne pas remplir<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+<altcha-widget class="lead-altcha" name="altcha" language="fr-fr" hidefooter></altcha-widget>
+<label class="lead-c"><input type="checkbox" name="consent" required> <span>J’accepte que mon adresse e-mail soit utilisée pour me répondre. <a href="/juridique/confidentialite.html">Politique de confidentialité</a>.</span></label>
+<button class="btn btn-p" type="submit">Envoyer le message</button>
+<p class="lead-s" role="status" aria-live="polite"></p>
+</form>
+<p class="lead-repli">Le formulaire ne s’envoie pas ? Écrivez-nous à <a href="mailto:hello@pulsemyit.fr?subject=PALMI%20%3A%20contact">hello@pulsemyit.fr</a>.</p>
 </div>
   </div>
 </section>

@@ -4,7 +4,7 @@
 // Chaque page s'ouvre sur une réponse directe (lede), puis le détail en listes et tableaux.
 import { cards, esc, points, prose, table } from './composants.mjs'
 import { LIENS } from './textes.mjs'
-import { TARIFS as T, bouton, boutonsAttente, eur, mensuelCloud } from './tarifs.mjs'
+import { TARIFS as T, bouton, boutonsAttente, eur, formulaireTarifs, mensuelCloud } from './tarifs.mjs'
 
 const L = 'fr'
 const a = (href, text) => href.startsWith('http') ? `<a href="${href}" rel="noopener">${text}</a>` : `<a href="${href}">${text}</a>`
@@ -794,8 +794,12 @@ export const FR = {
       {
         title: 'Comment être prévenu de l’ouverture ?',
         id: 'liste-attente',
-        body: prose(`<p>Rejoignez la liste d’attente : nous vous écrirons à l’ouverture du SaaS. Pour le support du libre ou une prestation, écrivez-nous ; la commande se fait sur devis, sans souscription en ligne, selon les <a href="/juridique/cgv.html">conditions générales de vente</a>.</p>
-<p class="ctas">${boutonsAttente(L)}</p>`)
+        body: prose('<p>Rejoignez la liste d’attente : nous vous écrirons à l’ouverture du SaaS.</p>') + formulaireTarifs('listeAttente', L)
+      },
+      {
+        title: 'Une question, un devis ?',
+        id: 'nous-contacter',
+        body: prose('<p>Pour le support du libre ou une prestation, écrivez-nous ; la commande se fait sur devis, sans souscription en ligne, selon les <a href="/juridique/cgv.html">conditions générales de vente</a>.</p>') + formulaireTarifs('contact', L)
       }
     ]
   },

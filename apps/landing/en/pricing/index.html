@@ -76,7 +76,7 @@
     <span class="kick">Pricing</span>
     <h1>Free on your server now, as SaaS soon.</h1>
     <p class="sub">Free self-hosted open source now; SaaS planned from €1.50 per device per month excluding VAT.</p>
-    <div class="ctas"><a class="btn btn-p btn-sm" href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">Self-host PALMI</a><a class="btn btn-s btn-sm" href="mailto:hello@pulsemyit.fr?subject=PALMI%20SaaS%20waitlist">Request to join the SaaS waitlist</a></div>
+    <div class="ctas"><a class="btn btn-p btn-sm" href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">Self-host PALMI</a><a class="btn btn-s btn-sm" href="/en/pricing/#liste-attente">Request to join the SaaS waitlist</a></div>
   </div>
 </section>
 <div class="wrap"><div class="bref"><span class="kick">In brief</span><p class="lede">Self-hosted PALMI, under the AGPL-3.0 license, is available right now: free, unlimited, every feature included. The SaaS, whose hosting in France by Pulse myIT is planned, is not open yet; its planned pricing starts at €1.50 per device per month excluding VAT. A waitlist is open.</p></div></div>
@@ -144,8 +144,42 @@
   <div class="wrap">
 <div class="head"><div><h2>How do you hear when it opens?</h2></div></div>
 <div class="prose">
-<p>Join the waitlist: we will write to you when the SaaS opens. For open-source support or a service, write to us; orders are placed on quotation, with no online sign-up, under the <a href="/juridique/cgv.html" hreflang="fr">terms of sale</a> (in French).</p>
-<p class="ctas"><a class="btn btn-p" href="mailto:hello@pulsemyit.fr?subject=PALMI%20SaaS%20waitlist">Request to join the SaaS waitlist</a><a class="btn btn-s" href="mailto:hello@pulsemyit.fr?subject=PALMI%3A%20contact">Contact us</a></p>
+<p>Join the waitlist: we will write to you when the SaaS opens.</p>
+</div><div class="lead-bloc">
+<form class="lead" data-lead="waitlist" data-ok="Thank you, you are on the list." data-error="Sending failed, please try again in a moment." data-invalid="Check the email address and the form fields." data-consent="Tick the box to agree." data-limit="Too many submissions from your address, try again later." data-unavailable="This form is not available right now." data-wait="Sending…" data-captcha="Tick “I’m not a robot” before sending." data-fallback="mailto:hello@pulsemyit.fr?subject=PALMI%20SaaS%20waitlist" data-fallback-text="Write to us at" data-fallback-label="hello@pulsemyit.fr" novalidate>
+<div class="lead-f"><label for="lead-waitlist-email">Email address</label><input id="lead-waitlist-email" name="email" type="email" required autocomplete="email" maxlength="254"></div>
+<div class="lead-f"><label for="lead-waitlist-company">Company</label><input id="lead-waitlist-company" name="company" autocomplete="organization" type="text"></div>
+<div class="lead-f"><label for="lead-waitlist-devices">Number of devices to manage</label><input id="lead-waitlist-devices" name="devices" type="number" min="1" step="1"></div>
+<div class="lead-pot" aria-hidden="true"><label>Leave empty<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+<altcha-widget class="lead-altcha" name="altcha" hidefooter></altcha-widget>
+<label class="lead-c"><input type="checkbox" name="consent" required> <span>I agree that my email address may be used to reply to me. <a href="/juridique/confidentialite.html" hreflang="fr">Privacy policy (in French)</a>.</span></label>
+<button class="btn btn-p" type="submit">Request to join the SaaS waitlist</button>
+<p class="lead-s" role="status" aria-live="polite"></p>
+</form>
+<p class="lead-repli">Form not sending? Write to us at <a href="mailto:hello@pulsemyit.fr?subject=PALMI%20SaaS%20waitlist">hello@pulsemyit.fr</a>.</p>
+</div>
+  </div>
+</section>
+
+<section class="s alt" id="nous-contacter">
+  <div class="wrap">
+<div class="head"><div><h2>A question, a quotation?</h2></div></div>
+<div class="prose">
+<p>For open-source support or a service, write to us; orders are placed on quotation, with no online sign-up, under the <a href="/juridique/cgv.html" hreflang="fr">terms of sale</a> (in French).</p>
+</div><div class="lead-bloc">
+<form class="lead" data-lead="contact" data-ok="Thank you, you are on the list." data-error="Sending failed, please try again in a moment." data-invalid="Check the email address and the form fields." data-consent="Tick the box to agree." data-limit="Too many submissions from your address, try again later." data-unavailable="This form is not available right now." data-wait="Sending…" data-captcha="Tick “I’m not a robot” before sending." data-fallback="mailto:hello@pulsemyit.fr?subject=PALMI%3A%20contact" data-fallback-text="Write to us at" data-fallback-label="hello@pulsemyit.fr" novalidate>
+<div class="lead-f"><label for="lead-contact-email">Email address</label><input id="lead-contact-email" name="email" type="email" required autocomplete="email" maxlength="254"></div>
+<div class="lead-f"><label for="lead-contact-firstName">First name</label><input id="lead-contact-firstName" name="firstName" autocomplete="given-name" type="text"></div>
+<div class="lead-f"><label for="lead-contact-lastName">Last name</label><input id="lead-contact-lastName" name="lastName" autocomplete="family-name" type="text"></div>
+<div class="lead-f"><label for="lead-contact-company">Company</label><input id="lead-contact-company" name="company" autocomplete="organization" type="text"></div>
+<div class="lead-f"><label for="lead-contact-message">Your message</label><textarea id="lead-contact-message" name="message" required rows="5" maxlength="2000"></textarea></div>
+<div class="lead-pot" aria-hidden="true"><label>Leave empty<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+<altcha-widget class="lead-altcha" name="altcha" hidefooter></altcha-widget>
+<label class="lead-c"><input type="checkbox" name="consent" required> <span>I agree that my email address may be used to reply to me. <a href="/juridique/confidentialite.html" hreflang="fr">Privacy policy (in French)</a>.</span></label>
+<button class="btn btn-p" type="submit">Send the message</button>
+<p class="lead-s" role="status" aria-live="polite"></p>
+</form>
+<p class="lead-repli">Form not sending? Write to us at <a href="mailto:hello@pulsemyit.fr?subject=PALMI%3A%20contact">hello@pulsemyit.fr</a>.</p>
 </div>
   </div>
 </section>

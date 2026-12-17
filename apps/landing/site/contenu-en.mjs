@@ -2,7 +2,7 @@
 // Same rule: no invented fact. Paths are translated; each page pairs with its French twin through hreflang.
 import { cards, esc, points, prose, table } from './composants.mjs'
 import { LIENS } from './textes.mjs'
-import { TARIFS as T, bouton, boutonsAttente, eur, mensuelCloud } from './tarifs.mjs'
+import { TARIFS as T, bouton, boutonsAttente, eur, formulaireTarifs, mensuelCloud } from './tarifs.mjs'
 
 const L = 'en'
 const a = (href, text) => href.startsWith('http') ? `<a href="${href}" rel="noopener">${text}</a>` : `<a href="${href}">${text}</a>`
@@ -790,8 +790,12 @@ export const EN = {
       {
         title: 'How do you hear when it opens?',
         id: 'liste-attente',
-        body: prose(`<p>Join the waitlist: we will write to you when the SaaS opens. For open-source support or a service, write to us; orders are placed on quotation, with no online sign-up, under the <a href="/juridique/cgv.html" hreflang="fr">terms of sale</a> (in French).</p>
-<p class="ctas">${boutonsAttente(L)}</p>`)
+        body: prose('<p>Join the waitlist: we will write to you when the SaaS opens.</p>') + formulaireTarifs('listeAttente', L)
+      },
+      {
+        title: 'A question, a quotation?',
+        id: 'nous-contacter',
+        body: prose('<p>For open-source support or a service, write to us; orders are placed on quotation, with no online sign-up, under the <a href="/juridique/cgv.html" hreflang="fr">terms of sale</a> (in French).</p>') + formulaireTarifs('contact', L)
       }
     ]
   },
