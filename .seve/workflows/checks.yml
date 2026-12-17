@@ -337,6 +337,11 @@ jobs:
       - name: Clés de signature (tag et demande seulement, PEPK épinglé)
         inputs: ['tools/secrets-signature.test.mjs', 'tools/pepk-empreinte.test.mjs', '.seve/workflows/*.yml', 'build/agent-android/pepk.sh', 'build/agent-android/play-encryption-public-key.*']
         run: node --test tools/secrets-signature.test.mjs tools/pepk-empreinte.test.mjs
+      # Releases Sève des agents publiques à chaque version, avec SHA256SUMS et adresses publiques dérivées de
+      # `public_url` ; scripts d'empreintes et d'adresses exécutés sur des fichiers témoins (issue #203).
+      - name: Releases d'agents publiques (SHA256SUMS, adresses publiques)
+        inputs: ['tools/releases-publiques.test.mjs', 'tools/release/sha256sums.sh', 'tools/release/adresses-publiques.sh', '.seve/workflows/agent-*.yml']
+        run: node --test tools/releases-publiques.test.mjs
       - name: Audit des dépendances Rust (RustSec)
         cache: false
         run: sh tools/audit-dependances.sh rust

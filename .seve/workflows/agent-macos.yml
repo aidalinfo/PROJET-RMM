@@ -83,17 +83,38 @@ jobs:
         with:
           name: agent-macos
           path: dist
-      # Release Sève (canal « agent-macos », sans expiration) : au tag v* seulement, version = tag sans « v ».
-      - name: Release Sève (agent-macos)
+      # Releases Sève PUBLIQUES (issue #203) : au tag v* seulement, version = tag sans « v », sans
+      # expiration. Page et fichiers lisibles sans compte sous l'identifiant opaque du canal
+      # (`<serveur Sève>/public/r/<id>`), avec le SHA256SUMS des fichiers publiés ; journaux et artefacts du
+      # run restent privés. Rendre privée une version : docs/exploitation/release.md.
+      - name: Empreintes (agent-macos)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        cache: false
+        run: sh tools/release/sha256sums.sh release-sums/agent-macos/SHA256SUMS dist/archives/*.tar.gz dist/bin/universal-apple-darwin/rmm-agent dist/manifest.json
+      - id: release_macos
+        name: Release Sève (agent-macos)
         if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
         uses: seve/release@v1
         with:
           channel: agent-macos
           version: ${{ seve.ref_name }}
+          public: true
+          notes: |
+            Agent RMM pour macOS : archive d'installation et binaire universel, signés par le certificat interne (sans notarisation Apple). Ce qui change et comment mettre à jour :
+            docs/exploitation/notes-de-version.md du dépôt. Vérifier les fichiers reçus : sha256sum -c SHA256SUMS.
           files: |
             dist/archives/*.tar.gz
             dist/bin/universal-apple-darwin/rmm-agent
             dist/manifest.json
+            release-sums/agent-macos/SHA256SUMS
+      # Adresses PUBLIQUES (aucun secret) dérivées de `public_url` : échec si la release est restée privée.
+      - name: Adresses publiques (agent-macos)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        cache: false
+        env:
+          PUBLIC_URL: ${{ steps.release_macos.outputs.public_url }}
+          VERSION: ${{ seve.ref_name }}
+        run: sh tools/release/adresses-publiques.sh agent-macos "$VERSION"
 
   # Construction de nuit : vérification seule, NON signée, sans artefact, AUCUN secret référencé.
   nightly:

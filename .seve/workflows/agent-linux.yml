@@ -92,34 +92,86 @@ jobs:
         with:
           name: agent-linux
           path: dist
-      # Release Sève (canal « agent-linux », sans expiration) : au tag v* seulement, version = tag sans « v ».
-      - name: Release Sève (agent-linux)
+      # Releases Sève PUBLIQUES (issue #203) : au tag v* seulement, version = tag sans « v », sans
+      # expiration. Page et fichiers lisibles sans compte sous l'identifiant opaque du canal
+      # (`<serveur Sève>/public/r/<id>`), avec le SHA256SUMS des fichiers publiés ; journaux et artefacts du
+      # run restent privés. Toutes les releases du job d'abord, puis leurs adresses : un canal resté privé
+      # n'empêche pas la publication des suivants. Rendre privée une version : docs/exploitation/release.md.
+      - name: Empreintes (agent-linux, agent-linux-bin-x86_64, agent-linux-bin-aarch64)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        cache: false
+        run: |
+          set -eu
+          sh tools/release/sha256sums.sh release-sums/agent-linux/SHA256SUMS dist/packages/*.deb dist/packages/*.rpm dist/manifest.json
+          sh tools/release/sha256sums.sh release-sums/agent-linux-bin-x86_64/SHA256SUMS dist/bin/x86_64-unknown-linux-gnu/rmm-agent dist/manifest.json
+          sh tools/release/sha256sums.sh release-sums/agent-linux-bin-aarch64/SHA256SUMS dist/bin/aarch64-unknown-linux-gnu/rmm-agent dist/manifest.json
+      - id: release_linux
+        name: Release Sève (agent-linux)
         if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
         uses: seve/release@v1
         with:
           channel: agent-linux
           version: ${{ seve.ref_name }}
+          public: true
+          notes: |
+            Agent RMM pour Linux : paquets .deb et .rpm (x86_64, aarch64). Ce qui change et comment mettre à jour :
+            docs/exploitation/notes-de-version.md du dépôt. Vérifier les fichiers reçus : sha256sum -c SHA256SUMS.
           files: |
             dist/packages/*.deb
             dist/packages/*.rpm
             dist/manifest.json
+            release-sums/agent-linux/SHA256SUMS
       # Binaire nu (auto-mise à jour) : un canal par architecture, les deux fichiers portent le même nom.
-      - name: Release Sève (agent-linux-bin-x86_64)
+      - id: release_linux_bin_x86_64
+        name: Release Sève (agent-linux-bin-x86_64)
         if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
         uses: seve/release@v1
         with:
           channel: agent-linux-bin-x86_64
           version: ${{ seve.ref_name }}
+          public: true
+          notes: |
+            Agent RMM pour Linux x86_64 : binaire nu (auto-mise à jour). Ce qui change et comment mettre à jour :
+            docs/exploitation/notes-de-version.md du dépôt. Vérifier les fichiers reçus : sha256sum -c SHA256SUMS.
           files: |
             dist/bin/x86_64-unknown-linux-gnu/rmm-agent
             dist/manifest.json
+            release-sums/agent-linux-bin-x86_64/SHA256SUMS
       # Binaire nu (auto-mise à jour) : un canal par architecture, les deux fichiers portent le même nom.
-      - name: Release Sève (agent-linux-bin-aarch64)
+      - id: release_linux_bin_aarch64
+        name: Release Sève (agent-linux-bin-aarch64)
         if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
         uses: seve/release@v1
         with:
           channel: agent-linux-bin-aarch64
           version: ${{ seve.ref_name }}
+          public: true
+          notes: |
+            Agent RMM pour Linux aarch64 : binaire nu (auto-mise à jour). Ce qui change et comment mettre à jour :
+            docs/exploitation/notes-de-version.md du dépôt. Vérifier les fichiers reçus : sha256sum -c SHA256SUMS.
           files: |
             dist/bin/aarch64-unknown-linux-gnu/rmm-agent
             dist/manifest.json
+            release-sums/agent-linux-bin-aarch64/SHA256SUMS
+      # Adresses PUBLIQUES (aucun secret) dérivées de `public_url` : échec si la release est restée privée.
+      - name: Adresses publiques (agent-linux)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        cache: false
+        env:
+          PUBLIC_URL: ${{ steps.release_linux.outputs.public_url }}
+          VERSION: ${{ seve.ref_name }}
+        run: sh tools/release/adresses-publiques.sh agent-linux "$VERSION"
+      - name: Adresses publiques (agent-linux-bin-x86_64)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        cache: false
+        env:
+          PUBLIC_URL: ${{ steps.release_linux_bin_x86_64.outputs.public_url }}
+          VERSION: ${{ seve.ref_name }}
+        run: sh tools/release/adresses-publiques.sh agent-linux-bin-x86_64 "$VERSION"
+      - name: Adresses publiques (agent-linux-bin-aarch64)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        cache: false
+        env:
+          PUBLIC_URL: ${{ steps.release_linux_bin_aarch64.outputs.public_url }}
+          VERSION: ${{ seve.ref_name }}
+        run: sh tools/release/adresses-publiques.sh agent-linux-bin-aarch64 "$VERSION"

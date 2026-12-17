@@ -83,14 +83,35 @@ jobs:
         with:
           name: agent-android
           path: dist
-      # Release Sève (canal « agent-android », sans expiration) : au tag v* seulement, version = tag sans
-      # « v ». Toujours l'APK de production : le run du tag échoue plus haut sans les secrets.
-      - name: Release Sève (agent-android)
+      # Release Sève PUBLIQUE (issue #203, canal « agent-android », sans expiration) : au tag v* seulement,
+      # version = tag sans « v ». Toujours l'APK de production : le run du tag échoue plus haut sans les
+      # secrets. L'APK seul, jamais l'AAB (téléversé à la main dans la Play Console). Page et fichiers
+      # lisibles sans compte sous l'identifiant opaque du canal (`<serveur Sève>/public/r/<id>`), avec le
+      # SHA256SUMS des fichiers publiés. Rendre privée une version : docs/exploitation/release.md.
+      - name: Empreintes (agent-android)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        cache: false
+        run: sh tools/release/sha256sums.sh release-sums/agent-android/SHA256SUMS dist/apk/*.apk dist/manifest.json
+      - id: release_android
+        name: Release Sève (agent-android)
         if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
         uses: seve/release@v1
         with:
           channel: agent-android
           version: ${{ seve.ref_name }}
+          public: true
+          notes: |
+            Agent RMM pour Android : APK universel (arm64-v8a, x86_64) signé par la clé de production. Ce qui change et comment mettre à jour :
+            docs/exploitation/notes-de-version.md du dépôt. Vérifier les fichiers reçus : sha256sum -c SHA256SUMS.
           files: |
             dist/apk/*.apk
             dist/manifest.json
+            release-sums/agent-android/SHA256SUMS
+      # Adresses PUBLIQUES (aucun secret) dérivées de `public_url` : échec si la release est restée privée.
+      - name: Adresses publiques (agent-android)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        cache: false
+        env:
+          PUBLIC_URL: ${{ steps.release_android.outputs.public_url }}
+          VERSION: ${{ seve.ref_name }}
+        run: sh tools/release/adresses-publiques.sh agent-android "$VERSION"

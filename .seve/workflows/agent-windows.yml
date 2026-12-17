@@ -115,26 +115,64 @@ jobs:
         with:
           name: agent-windows
           path: dist
-      # Release Sève (canal « agent-windows-x86_64 », sans expiration) : au tag v* seulement, version = tag sans « v ».
-      - name: Release Sève (agent-windows-x86_64)
+      # Releases Sève PUBLIQUES (issue #203) : au tag v* seulement, version = tag sans « v », sans
+      # expiration, après la « Garde de signature (tag) » (jamais d'exe non signé). Page et fichiers lisibles
+      # sans compte sous l'identifiant opaque du canal (`<serveur Sève>/public/r/<id>`), avec le SHA256SUMS
+      # des fichiers publiés ; journaux et artefacts du run restent privés. Les deux releases d'abord, puis
+      # leurs adresses : un canal resté privé n'empêche pas la publication de l'autre. Rendre privée une
+      # version : docs/exploitation/release.md.
+      - name: Empreintes (agent-windows-x86_64, agent-windows-aarch64)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        cache: false
+        run: |
+          set -eu
+          sh tools/release/sha256sums.sh release-sums/agent-windows-x86_64/SHA256SUMS dist/x86_64-pc-windows-msvc/rmm-agent.exe dist/manifest.json
+          sh tools/release/sha256sums.sh release-sums/agent-windows-aarch64/SHA256SUMS dist/aarch64-pc-windows-msvc/rmm-agent.exe dist/manifest.json
+      - id: release_windows_x86_64
+        name: Release Sève (agent-windows-x86_64)
         if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
         uses: seve/release@v1
         with:
           channel: agent-windows-x86_64
           version: ${{ seve.ref_name }}
+          public: true
+          notes: |
+            Agent RMM pour Windows x86_64, signé (Authenticode, Azure Artifact Signing). Ce qui change et comment mettre à jour :
+            docs/exploitation/notes-de-version.md du dépôt. Vérifier les fichiers reçus : sha256sum -c SHA256SUMS.
           files: |
             dist/x86_64-pc-windows-msvc/rmm-agent.exe
             dist/manifest.json
-      # Release Sève (canal « agent-windows-aarch64 », sans expiration) : au tag v* seulement, version = tag sans « v ».
-      - name: Release Sève (agent-windows-aarch64)
+            release-sums/agent-windows-x86_64/SHA256SUMS
+      - id: release_windows_aarch64
+        name: Release Sève (agent-windows-aarch64)
         if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
         uses: seve/release@v1
         with:
           channel: agent-windows-aarch64
           version: ${{ seve.ref_name }}
+          public: true
+          notes: |
+            Agent RMM pour Windows aarch64, signé (Authenticode, Azure Artifact Signing). Ce qui change et comment mettre à jour :
+            docs/exploitation/notes-de-version.md du dépôt. Vérifier les fichiers reçus : sha256sum -c SHA256SUMS.
           files: |
             dist/aarch64-pc-windows-msvc/rmm-agent.exe
             dist/manifest.json
+            release-sums/agent-windows-aarch64/SHA256SUMS
+      # Adresses PUBLIQUES (aucun secret) dérivées de `public_url` : échec si la release est restée privée.
+      - name: Adresses publiques (agent-windows-x86_64)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        cache: false
+        env:
+          PUBLIC_URL: ${{ steps.release_windows_x86_64.outputs.public_url }}
+          VERSION: ${{ seve.ref_name }}
+        run: sh tools/release/adresses-publiques.sh agent-windows-x86_64 "$VERSION"
+      - name: Adresses publiques (agent-windows-aarch64)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        cache: false
+        env:
+          PUBLIC_URL: ${{ steps.release_windows_aarch64.outputs.public_url }}
+          VERSION: ${{ seve.ref_name }}
+        run: sh tools/release/adresses-publiques.sh agent-windows-aarch64 "$VERSION"
 
   # Nuit et push sur `main` : construction NON signée et garde, sans artefact, AUCUN secret référencé.
   verification:
