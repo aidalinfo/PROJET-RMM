@@ -10,7 +10,6 @@ import { useMachineGroups } from '~/composables/useMachineGroups'
 import { apiErrorCode, apiErrorKey } from '~/utils/api-errors'
 import { agentLacksDesktop, DESKTOP_OS_FAMILIES } from '~/utils/desktop-session'
 import type { MoreMenuItem } from '~/utils/more-menu'
-import { vScrollFade } from '~/utils/scroll-fade'
 
 const { t } = useI18n()
 const api = useRmmClient()
@@ -49,8 +48,11 @@ watch(id, () => {
 provide(DEVICE_CONTEXT, { machine, reload: load })
 
 const crumbs = useBreadcrumbs()
+// « <organisation> › Appareils › <appareil> » (#202) : l'organisation est ajoutée par la coque ; « Appareils »
+// ramène à la liste (au téléphone, c'est le retour affiché devant le nom), y compris pendant le chargement et
+// sur une fiche introuvable, qui n'ont plus de lien « Retour ».
 watchEffect(() => {
-  crumbs.value = ['nav.devices']
+  crumbs.value = [{ key: 'nav.devices', to: '/devices' }, machine.value ? { text: machine.value.hostname } : { key: 'devices.detail.title' }]
 })
 useHead({ title: () => machine.value?.hostname ?? t('devices.detail.title') })
 
@@ -63,21 +65,22 @@ const osText = computed(() => {
 // Onglets : une page enfant par onglet ; un onglet sans page est affiché désactivé. Un onglet que le rôle
 // ne permet pas (capacité absente) ou qui ne vaut pas pour le système de la machine est masqué.
 type Capability = Parameters<typeof can>[0]
+// Ordre par usage (#202) : Général, Bureau, Terminal, Fichiers, Scripts, Logiciels, Correctifs, Journaux.
 // `notOn` : systèmes où l'onglet n'a pas d'objet (téléphone Android : ni terminal, ni fichiers, ni
 // scripts, ADR 0020).
 const TABS: readonly { key: string; icon: string; sub: string; capability?: Capability; osFamilies?: readonly string[]; notOn?: readonly string[] }[] = [
   { key: 'general', icon: 'info', sub: '' },
-  { key: 'software', icon: 'apps', sub: 'software' },
   // Bureau distant (lots 4 et 9) : Windows, et Linux en session X11 (une session Wayland est refusée par
   // l'agent avec un motif dédié) ; capacité « prise en main ».
   { key: 'desktop', icon: 'desktop-windows', sub: 'desktop', capability: 'remote_control', osFamilies: DESKTOP_OS_FAMILIES },
   { key: 'terminal', icon: 'terminal', sub: 'terminal', capability: 'open_terminal', notOn: ['android'] },
   { key: 'files', icon: 'folder', sub: 'files', capability: 'transfer_files', notOn: ['android'] },
   { key: 'scripts', icon: 'code', sub: 'scripts', capability: 'run_commands', notOn: ['android'] },
-  { key: 'events', icon: 'receipt-long', sub: 'events', capability: 'read_event_logs', osFamilies: ['windows'] },
+  { key: 'software', icon: 'apps', sub: 'software' },
   // Correctifs Windows (lot 5) : la liste ne demande que la consultation du parc ; rafraîchir et
   // installer exigent `install_patches` (masqués dans l'onglet).
   { key: 'updates', icon: 'update', sub: 'updates', osFamilies: ['windows'] },
+  { key: 'events', icon: 'receipt-long', sub: 'events', capability: 'read_event_logs', osFamilies: ['windows'] },
 ]
 
 const tabs = computed(() =>
@@ -236,8 +239,6 @@ async function remove() {
 
 <template>
   <div class="flex flex-col gap-7">
-    <BackButton to="/devices" />
-
     <div v-if="state === 'notFound'" class="rmm-card px-5 py-16 text-center text-(--text-2)" data-test="not-found">{{ $t('devices.detail.notFound') }}</div>
     <ErrorState v-else-if="state === 'error'" card :title="$t('devices.detail.loadError')" :detail="errorText" data-test="load-error" @retry="load" />
     <div v-else-if="!machine" class="flex items-center gap-5" data-test="skeleton">
@@ -294,13 +295,14 @@ async function remove() {
 
       <HelpRequestBanner v-if="!onDesktopTab" :machine="machine" :remote-blocker="remoteBlocker" @closed="load" />
 
-      <nav v-scroll-fade class="flex gap-1 border-b border-(--border) overflow-x-auto" :aria-label="$t('devices.detail.tabs')">
+      <ScrollTabs :label="$t('devices.detail.tabs')">
         <template v-for="tab in tabs" :key="tab.key">
           <NuxtLink
             v-if="tab.enabled"
             :to="tab.to"
             class="flex items-center gap-2 h-11 px-3.5 -mb-px border-b-2 whitespace-nowrap no-underline hover:no-underline hover:text-(--text)"
             :class="tab.active ? 'border-(--accent) text-(--text) font-semibold' : 'border-transparent text-(--text-2) font-medium'"
+            :aria-current="tab.active ? 'page' : undefined"
             :data-test="`tab-${tab.key}`"
           >
             <RmmIcon :name="tab.icon" :size="18" />{{ $t(`devices.tabs.${tab.key}`) }}
@@ -315,7 +317,7 @@ async function remove() {
             <RmmIcon :name="tab.icon" :size="18" />{{ $t(`devices.tabs.${tab.key}`) }}
           </span>
         </template>
-      </nav>
+      </ScrollTabs>
 
       <NuxtPage />
     </template>

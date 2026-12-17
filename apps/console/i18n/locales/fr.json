@@ -5,6 +5,8 @@
   },
   "common": {
     "back": "Retour",
+    "scrollPrev": "Faire défiler vers la gauche",
+    "scrollNext": "Faire défiler vers la droite",
     "cancel": "Annuler",
     "close": "Fermer",
     "continue": "Continuer",
@@ -93,7 +95,7 @@
     "help": "Aide",
     "aiActions": "Actions des agents IA",
     "aiActionsBadge": "{count} demande en attente de votre validation | {count} demandes en attente de votre validation",
-    "devicesBadge": "{count} appareil dont l’utilisateur demande de l’aide | {count} appareils dont les utilisateurs demandent de l’aide"
+    "devicesBadge": "{count} demande d’aide en attente | {count} demandes d’aide en attente"
   },
   "server": {
     "title": "Serveur",
@@ -248,7 +250,9 @@
   },
   "header": {
     "language": "Changer de langue",
-    "theme": "Changer de thème"
+    "theme": "Changer de thème",
+    "breadcrumb": "Fil d’Ariane",
+    "backTo": "Retour à {label}"
   },
   "org": {
     "switch": "Changer d’organisation",
@@ -1014,7 +1018,7 @@
       "desktop": "Bureau",
       "terminal": "Terminal",
       "files": "Fichiers",
-      "events": "Journaux Windows",
+      "events": "Journaux",
       "scripts": "Scripts",
       "updates": "Correctifs"
     },
@@ -2462,6 +2466,27 @@
     "selectOne": "Sélectionner {title}",
     "reboot": "Redémarrage",
     "downloaded": "Téléchargé",
+    "installHint": "Cochez des correctifs à installer.",
+    "selectSecurity": "Tout cocher : sécurité ({n})",
+    "classification": {
+      "security": "Mises à jour de sécurité",
+      "critical": "Mises à jour critiques",
+      "definition": "Définitions",
+      "updates": "Mises à jour",
+      "rollups": "Correctifs cumulatifs",
+      "drivers": "Pilotes",
+      "servicePacks": "Service packs",
+      "featurePacks": "Packs de fonctionnalités",
+      "tools": "Outils",
+      "upgrades": "Mises à niveau"
+    },
+    "severity": {
+      "label": "Gravité Microsoft",
+      "critical": "Critique",
+      "important": "Important",
+      "moderate": "Modéré",
+      "low": "Faible"
+    },
     "columns": {
       "title": "Correctif",
       "kb": "KB",

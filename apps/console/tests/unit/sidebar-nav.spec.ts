@@ -86,6 +86,22 @@ describe('SidebarNav', () => {
     expect(none.find('[data-test="nav-aiActions-badge"]').exists()).toBe(false)
   })
 
+  it('demandes d’aide : pastille « attention » avec l’icône d’aide, pas un nombre d’appareils (#202)', () => {
+    const w = mountWith(SidebarNav, fakeApi([]), {
+      items: [{ key: 'devices', icon: 'devices', to: '/devices', active: false, badge: { count: 11, label: '11 demandes d’aide en attente', tone: 'warn', icon: 'help' } }],
+    })
+    const badge = w.get('[data-test="nav-devices-badge"]')
+    expect(badge.text()).toBe('11')
+    expect(badge.attributes('data-tone')).toBe('warn')
+    expect(badge.classes()).toEqual(expect.arrayContaining(['bg-(--warn-soft)', 'text-(--warn)']))
+    expect(badge.attributes('title')).toBe('11 demandes d’aide en attente')
+    expect(badge.find('rmm-icon-stub').attributes('name')).toBe('help')
+    // La pastille des actions IA garde sa couleur de repère.
+    const ai = mountWith(SidebarNav, fakeApi([]), { items: [{ key: 'aiActions', icon: 'smart-toy', to: '/ai-actions', active: false, badge: { count: 2, label: '2 demandes' } }] })
+    expect(ai.get('[data-test="nav-aiActions-badge"]').classes()).toContain('bg-(--side-mark)')
+    expect(ai.find('[data-test="nav-aiActions-badge"] rmm-icon-stub').exists()).toBe(false)
+  })
+
   it('« Bientôt » au minimum de l’échelle de texte, 11 px (#127)', () => {
     const w = mountWith(SidebarNav, fakeApi([]), { items: entries(false) })
     expect(w.get('[data-test="nav-soon"]').classes()).toContain('text-caption')

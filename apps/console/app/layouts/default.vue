@@ -8,14 +8,16 @@
 // « Actions des agents IA » (MCP v2) : visible avec la capacité `run_commands`, avec le compteur des
 // demandes en attente de la personne dans l'organisation active.
 // « Appareils » : compteur des appareils dont l'utilisateur demande de l'aide (lot 13).
+import type { HeaderCrumb } from '~/components/HeaderCrumbs.vue'
 import type { SidebarNavEntry } from '~/components/SidebarNav.vue'
+import { headerCrumbs as buildCrumbs } from '~/utils/breadcrumbs'
 import { ACTIVE_ORGANIZATION } from '~/composables/useCapabilities'
 
 const { t, locale, locales, setLocale } = useI18n()
 const colorMode = useColorMode()
 const route = useRoute()
 const crumbs = useBreadcrumbs()
-const { user, role, refreshRole, activeOrganizationId, isInstanceAdmin, signOut } = useConsole()
+const { user, role, refreshRole, activeOrganization, activeOrganizationId, isInstanceAdmin, signOut } = useConsole()
 // Capacités des composants (`useCapabilities`) rechargées quand l'organisation active devient connue ou change.
 provide(ACTIVE_ORGANIZATION, activeOrganizationId)
 
@@ -71,10 +73,12 @@ const navEntries = computed<SidebarNavEntry[]>(() =>
       const active = isActive(item)
       const count = pendingAiActions.count.value
       const asking = helpRequests.count.value
+      // « Appareils » : pastille « attention » avec l'icône d'aide (#202), pour ne pas se lire comme un
+      // nombre d'appareils.
       const badge = item.key === 'aiActions'
         ? { count, label: t('nav.aiActionsBadge', count) }
         : item.key === 'devices'
-          ? { count: asking, label: t('nav.devicesBadge', asking) }
+          ? { count: asking, label: t('nav.devicesBadge', asking), tone: 'warn' as const, icon: 'help' }
           : undefined
       return {
         key: item.key,
@@ -85,6 +89,10 @@ const navEntries = computed<SidebarNavEntry[]>(() =>
       }
     }),
 )
+
+// Fil d'Ariane (#202) : sur les rubriques d'une organisation, son nom en tête (« Cabinet Morel › Appareils ›
+// PC-COMPTA-02 ») pour savoir chez quel client on est (utils/breadcrumbs.ts).
+const headerCrumbs = computed<HeaderCrumb[]>(() => buildCrumbs(crumbs.value, route.path, activeOrganization.value.data?.name, t))
 
 // Tiroir de la version téléphone, refermé à chaque changement de page.
 const menuOpen = ref(false)
@@ -143,13 +151,7 @@ const version = useRuntimeConfig().public.appVersion
           <RmmIcon name="menu" />
           <span>{{ $t('nav.menu') }}</span>
         </button>
-        <div class="flex items-center gap-1.5 flex-1 min-w-0">
-          <span v-for="(c, i) in crumbs" :key="i" class="flex items-center gap-1.5 min-w-0" :class="i < crumbs.length - 1 ? 'max-[639px]:hidden' : ''">
-            <!-- Au téléphone, seul le dernier niveau du fil d'Ariane reste affiché. -->
-            <RmmIcon v-if="i > 0" name="chevron-right" :size="16" class="text-(--text-3) max-[639px]:hidden" />
-            <span class="truncate" :class="i === crumbs.length - 1 ? 'text-(--text) font-semibold' : 'text-(--text-2)'">{{ $t(c) }}</span>
-          </span>
-        </div>
+        <HeaderCrumbs :items="headerCrumbs" />
         <div class="flex-none flex gap-1">
           <UDropdownMenu :items="languageItems">
             <button type="button" class="h-[44px] min-[960px]:h-[38px] px-2.5 flex items-center gap-1.5 rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2) hover:text-(--text)" :title="$t('header.language')">

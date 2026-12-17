@@ -5,6 +5,8 @@
   },
   "common": {
     "back": "Back",
+    "scrollPrev": "Scroll left",
+    "scrollNext": "Scroll right",
     "cancel": "Cancel",
     "close": "Close",
     "continue": "Continue",
@@ -93,7 +95,7 @@
     "help": "Help",
     "aiActions": "AI agent actions",
     "aiActionsBadge": "{count} request awaiting your approval | {count} requests awaiting your approval",
-    "devicesBadge": "{count} device whose user is asking for help | {count} devices whose users are asking for help"
+    "devicesBadge": "{count} pending help request | {count} pending help requests"
   },
   "server": {
     "title": "Server",
@@ -248,7 +250,9 @@
   },
   "header": {
     "language": "Change language",
-    "theme": "Change theme"
+    "theme": "Change theme",
+    "breadcrumb": "Breadcrumb",
+    "backTo": "Back to {label}"
   },
   "org": {
     "switch": "Switch organisation",
@@ -1014,7 +1018,7 @@
       "desktop": "Desktop",
       "terminal": "Terminal",
       "files": "Files",
-      "events": "Windows logs",
+      "events": "Event logs",
       "scripts": "Scripts",
       "updates": "Updates"
     },
@@ -2462,6 +2466,27 @@
     "selectOne": "Select {title}",
     "reboot": "Reboot",
     "downloaded": "Downloaded",
+    "installHint": "Tick the updates to install.",
+    "selectSecurity": "Tick all: security ({n})",
+    "classification": {
+      "security": "Security updates",
+      "critical": "Critical updates",
+      "definition": "Definitions",
+      "updates": "Updates",
+      "rollups": "Update rollups",
+      "drivers": "Drivers",
+      "servicePacks": "Service packs",
+      "featurePacks": "Feature packs",
+      "tools": "Tools",
+      "upgrades": "Upgrades"
+    },
+    "severity": {
+      "label": "Microsoft severity",
+      "critical": "Critical",
+      "important": "Important",
+      "moderate": "Moderate",
+      "low": "Low"
+    },
     "columns": {
       "title": "Update",
       "kb": "KB",
