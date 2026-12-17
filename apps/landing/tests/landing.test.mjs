@@ -68,7 +68,8 @@ test('chaque import relatif des scripts pointe vers un fichier existant', () => 
 test('la page ne charge ni scène 3D ni script externe', () => {
   for (const page of Object.values(PAGES)) {
     assert.ok(!/<script type="importmap">/.test(page), 'importmap présente')
-    assert.ok(!/<script\b[^>]*\bsrc=/.test(page), 'script externe chargé')
+    // Seul `/site.js` (même origine, formulaires du pied, issue #205) est chargé par `src`.
+    assert.deepEqual([...page.matchAll(/<script\b[^>]*\bsrc="([^"]*)"/g)].map((m) => m[1]), ['/site.js'], 'script externe chargé')
     assert.ok(!/\bthree\b|scene\.js|ecrans\.js|WebGL/i.test(page), 'trace de la scène 3D')
   }
   assert.ok(!existsSync(join(ROOT, 'vendor/three')), 'vendor/three encore présent')
@@ -97,9 +98,11 @@ function walk (dir, d = dir) {
   return readdirSync(d).flatMap((n) => statSync(join(d, n)).isDirectory() ? walk(dir, join(d, n)) : [relative(dir, join(d, n)).split('\\').join('/')])
 }
 
-// vendor/<paquet>/integrity.json décrit un paquet npm copié sans modification : les polices Geist.
+// vendor/<paquet>/integrity.json décrit un paquet npm copié sans modification : les polices Geist et le widget ALTCHA.
 const VENDORED = {
-  'fonts/geist': 'geist'
+  'fonts/geist': 'geist',
+  // Widget ALTCHA (issue #205), MIT, servi par le site : aucun CDN.
+  altcha: 'altcha'
 }
 
 test('chaque fichier de vendor/ vient du paquet npm déclaré (empreintes)', () => {

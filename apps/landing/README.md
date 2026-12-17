@@ -37,6 +37,14 @@ déploie. Une retouche de la landing part donc en production à la release suiva
 | Hébergement | Auto-hébergement ou offre hébergée (proposée par Pulse myIT). |
 | Appel final et pied | Documentation, code source, pages juridiques. |
 
+## Formulaires (issue #205)
+
+Les formulaires `form[data-lead]` (composant `formulaire` de `site/composants.mjs`, pied de page compris) sont activés
+par `site.js` : envoi en JSON à `POST /api/public/lead` de la console, qui les relaie à Brevo (clé, listes et
+origines côté console : `docs/exploitation/formulaires-site.md`). L'adresse de la console n'est écrite dans aucune page :
+`serve.mjs` la lit dans `CONSOLE_URL`, la publie dans `/config.json` et l'ajoute à `connect-src` de la CSP. Chaque formulaire porte le widget ALTCHA (`vendor/altcha`, chargé à l'approche du formulaire, aucun CDN). Sans
+`CONSOLE_URL`, le formulaire indique que l'envoi est indisponible.
+
 ## Fichiers
 
 - `index.html` : page, styles et script de page (barre qui se fonce au défilement, menu mobile, onglets,

@@ -1,0 +1,13 @@
+{
+  "package": "altcha",
+  "version": "2.3.0",
+  "source": "https://registry.npmjs.org/altcha/-/altcha-2.3.0.tgz",
+  "tarballIntegrity": "sha512-vl8I0dQvSQB7/Mx09XuWZ1+LdSP7vEda6OLbg9kUQ2ZO2LT7MzgUyLK7Iips+GAV6c0ntVcS1XWOqhEPpwbDhQ==",
+  "license": "MIT",
+  "note": "Widget ALTCHA (preuve de travail auto-hébergée, issue #205), fichiers non modifiés du paquet npm : dist/altcha.js → altcha.js, dist_i18n/fr-fr.js → fr-fr.js. Serveur : apps/console/server/lib/altcha.ts. Empreintes vérifiées par apps/landing/tests/landing.test.mjs.",
+  "files": {
+    "LICENSE.txt": "74aa56cabe930086caec41910278796acea0f4b0582af3a83ff3d3271674c702",
+    "altcha.js": "7baf50cdd57bd393582341ccb47bd82bc08a47cef8713d42362f1737a3bf2e66",
+    "fr-fr.js": "d5b45abe88d9b01d0578173e28e2d59997698cda28eef9d8f04a3bef7b351567"
+  }
+}

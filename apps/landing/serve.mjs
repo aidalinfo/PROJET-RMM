@@ -38,6 +38,10 @@ const RENDERED = new Set(['.html', '.xml', '.txt'])
  * portent le jeton `{{SITE_URL}}`, remplacé à chaque réponse par `renderPage` (issue #167).
  */
 export const SITE_URL = 'https://palmi-project.org'
+/** Chemin, sur la console, du point d'entrée des formulaires (apps/console/server/api/public/lead.ts). */
+export const LEAD_PATH = '/api/public/lead'
+/** Défi de preuve de travail ALTCHA (apps/console/server/api/public/altcha-challenge.ts). */
+export const CHALLENGE_PATH = '/api/public/altcha-challenge'
 export const SITE_URL_TOKEN = '{{SITE_URL}}'
 
 /** Valide une adresse de site (https, sans chemin ni requête) et retire la barre finale. */
@@ -72,14 +76,17 @@ export function inlineScriptHashes (html) {
  * (vendor/fonts, plus de Google Fonts) : aucune origine tierce. Les styles en ligne restent permis, la page
  * en use (`<style>`, `style=`, propriétés écrites par le script) ; `data:` sert au motif SVG de l'ouverture.
  */
-export function contentSecurityPolicy (html = '') {
+export function contentSecurityPolicy (html = '', { consoleOrigin = '' } = {}) {
   return [
     "default-src 'self'",
     ["script-src 'self'", ...inlineScriptHashes(html)].join(' '),
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     "img-src 'self' data: blob:",
-    "connect-src 'self'",
+    // Formulaires (issue #205) : appel à la console, dont l'origine vient de la configuration (CONSOLE_URL).
+    ["connect-src 'self'", consoleOrigin].filter(Boolean).join(' '),
+    // Widget ALTCHA (issue #205) : sa preuve de travail tourne dans un Worker créé depuis un blob.
+    "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
@@ -97,9 +104,13 @@ export const SECURITY_HEADERS = {
 }
 
 /** Crée le serveur (sans l'écouter) qui sert le dossier `root`. */
-export function landingServer (root = ROOT, { cacheControl = 'no-store', site = SITE_URL } = {}) {
+export function landingServer (root = ROOT, { cacheControl = 'no-store', site = SITE_URL, consoleUrl = '' } = {}) {
   const base = resolve(root)
   const origin = siteUrl(site)
+  // Console qui reçoit les formulaires (issue #205) : URL de base configurée, jamais écrite dans les pages.
+  const consoleOrigin = consoleUrl ? siteUrl(consoleUrl) : ''
+  const leadUrl = consoleOrigin ? `${consoleOrigin}${LEAD_PATH}` : null
+  const challengeUrl = consoleOrigin ? `${consoleOrigin}${CHALLENGE_PATH}` : null
   /** Envoie un fichier : jeton `{{SITE_URL}}` remplacé dans les textes, CSP sur les pages HTML. */
   async function send (res, req, file, status) {
     const ext = extname(file)
@@ -107,7 +118,7 @@ export function landingServer (root = ROOT, { cacheControl = 'no-store', site = 
     const html = type.startsWith('text/html')
     const raw = await readFile(file)
     const body = RENDERED.has(ext) ? Buffer.from(renderPage(raw.toString('utf8'), origin), 'utf8') : raw
-    const csp = html ? { 'Content-Security-Policy': contentSecurityPolicy(body.toString('utf8')) } : {}
+    const csp = html ? { 'Content-Security-Policy': contentSecurityPolicy(body.toString('utf8'), { consoleOrigin }) } : {}
     res.writeHead(status, {
       'Content-Type': type,
       'Cache-Control': cacheControl,
@@ -119,6 +130,12 @@ export function landingServer (root = ROOT, { cacheControl = 'no-store', site = 
   return createServer(async (req, res) => {
     try {
       const path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname)
+      // Configuration publique lue par le script des formulaires : adresse du point d'entrée, ou `null`.
+      if (path === '/config.json') {
+        res.writeHead(200, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store', ...SECURITY_HEADERS })
+        res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ leadUrl, challengeUrl }))
+        return
+      }
       let file = normalize(join(base, path))
       // pas de sortie du dossier servi
       if (file !== base && !file.startsWith(base + sep)) {
@@ -159,7 +176,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const root = process.env.LANDING_ROOT || ROOT
   const cacheControl = process.env.LANDING_CACHE_CONTROL || 'no-store'
   const site = process.env.LANDING_SITE_URL || SITE_URL
-  const server = landingServer(root, { cacheControl, site })
+  // CONSOLE_URL : URL de base de la console (https://app.palmi-project.org) ; absente, les formulaires restent inertes.
+  const server = landingServer(root, { cacheControl, site, consoleUrl: process.env.CONSOLE_URL || '' })
   server.listen(port, () => console.log(`Landing servie sur http://localhost:${port}/`))
   // Arrêt propre sous Kubernetes (SIGTERM) : Node, PID 1 du conteneur, n'a pas de gestionnaire par défaut.
   for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => server.close(() => process.exit(0)))

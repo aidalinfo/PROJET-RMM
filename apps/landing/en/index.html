@@ -321,6 +321,22 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
   .final{padding:96px 0}.final .cadre{padding:20px 16px}
   .fgrid{grid-template-columns:1fr}
 }
+/* Formulaires reliés à Brevo (issue #205) : pied de page et pages qui les utilisent. */
+.fnews{border-top:1px solid rgba(236,235,255,.1);margin-top:40px;padding-top:28px;max-width:560px}
+.lead{display:grid;gap:12px}
+.lead h4{margin:0}
+.lead-f{display:grid;gap:4px}
+.lead label{font-size:13px}
+.lead input[type=email],.lead input[type=text],.lead input[type=tel],.lead input[type=number],.lead textarea{font:inherit;font-size:15px;padding:10px 12px;border-radius:8px;border:1px solid rgba(236,235,255,.3);background:rgba(255,255,255,.06);color:inherit;width:100%;box-sizing:border-box}
+.lead input:focus-visible,.lead textarea:focus-visible,.lead button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.lead-c{display:flex;gap:8px;align-items:flex-start;font-size:13px}
+.lead-c input{margin-top:3px}
+.lead-pot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+.lead button{justify-self:start;cursor:pointer}
+.lead button:disabled{opacity:.6;cursor:progress}
+.lead-s{margin:0;min-height:1.4em;font-size:14px}
+.lead-s.lead-ok{font-weight:600}
+.lead-altcha{display:block;min-height:70px;--altcha-max-width:100%}
 </style>
 <!-- site:donnees -->
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","email":"hello@pulsemyit.fr","address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Open-source (AGPL-3.0) console to manage and remotely control your fleet: remote desktop, terminal, scripts, deployments, Windows updates and event logs, audit log, one organization at a time.","applicationCategory":"BusinessApplication","applicationSubCategory":"Remote management and remote control of computers","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"featureList":["Fleet inventory","Agent and enrollment","Remote desktop","Remote terminal","File transfer","Scripts","Scheduled tasks","Software deployment","Windows updates","Maintenance windows","Windows event logs","Audit log","AI agents"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":"WebPage","@id":"{{SITE_URL}}/en/","url":"{{SITE_URL}}/en/","name":"PALMI · Your infrastructure, in hand.","description":"Open-source console to take control, deploy and keep an audit trail, one organization at a time.","inLanguage":"en","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"}}]}</script>
@@ -556,6 +572,16 @@ Status   Name          DisplayName
       <nav aria-label="Community"><h4>Community</h4><ul><li><a href="/en/open-source/">Open source</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Source code</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/tree/main/docs" rel="noopener">Documentation</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a></li></ul></nav>
       <nav aria-label="Legal (in French)"><h4>Legal (in French)</h4><ul><li><a href="/juridique/mentions-legales.html" hreflang="fr">Legal notice</a></li><li><a href="/juridique/confidentialite.html" hreflang="fr">Privacy</a></li><li><a href="/juridique/cgu.html" hreflang="fr">Terms of use</a></li><li><a href="/juridique/cgv.html" hreflang="fr">Terms of sale</a></li><li><a href="/juridique/annexe-rgpd.html" hreflang="fr">GDPR appendix</a></li><li><a href="/juridique/conditions.html" hreflang="fr">Site terms</a></li></ul></nav>
     </div>
+    <div class="fnews"><form class="lead" data-lead="newsletter" data-ok="Thank you, you are on the list." data-error="Sending failed, please try again in a moment." data-invalid="Check the email address and the form fields." data-consent="Tick the box to agree." data-limit="Too many submissions from your address, try again later." data-unavailable="This form is not available right now." data-wait="Sending…" data-captcha="Tick “I’m not a robot” before sending." novalidate aria-labelledby="lead-newsletter-t">
+<h4 id="lead-newsletter-t">Get PALMI news</h4>
+<div class="lead-f"><label for="lead-newsletter-email">Email address</label><input id="lead-newsletter-email" name="email" type="email" required autocomplete="email" maxlength="254"></div>
+
+<div class="lead-pot" aria-hidden="true"><label>Leave empty<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+<altcha-widget class="lead-altcha" name="altcha" hidefooter></altcha-widget>
+<label class="lead-c"><input type="checkbox" name="consent" required> <span>I agree that my email address may be used to reply to me. <a href="/juridique/confidentialite.html" hreflang="fr">Privacy policy (in French)</a>.</span></label>
+<button class="btn btn-p" type="submit">Subscribe</button>
+<p class="lead-s" role="status" aria-live="polite"></p>
+</form></div>
     <div class="fbot"><span>A project backed by Pulse myIT</span><a href="/en/sitemap/">Site map</a><a href="/" hreflang="fr" lang="fr">Français</a><span class="mono">Source code · AGPL-3.0</span></div>
   </div>
 </footer>
@@ -586,5 +612,6 @@ else{var io=new IntersectionObserver(function(es){es.forEach(function(x){if(x.is
 tabs.forEach(function(t,i){t.tabIndex=i?-1:0;t.addEventListener('click',function(){sel(t)});t.addEventListener('keydown',function(e){var d=e.key==='ArrowDown'||e.key==='ArrowRight'?1:e.key==='ArrowUp'||e.key==='ArrowLeft'?-1:0;if(d){e.preventDefault();sel(tabs[(i+d+tabs.length)%tabs.length],true)}})});
 })();
 </script>
+<script src="/site.js" defer></script>
 </body>
 </html>

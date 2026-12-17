@@ -425,3 +425,36 @@ test('chaque adresse du sitemap porte sa canonique absolue, pages juridiques com
     assert.ok(read(file).includes(`<link rel="canonical" href="${loc}">`), `${file} : canonique ${loc}`)
   }
 })
+
+// Formulaires reliés à Brevo (issue #205) : adresse du point d'entrée tirée de la configuration du serveur.
+test('/config.json publie le point d’entrée des formulaires dérivé de CONSOLE_URL, et la CSP l’autorise', async (t) => {
+  for (const [consoleUrl, leadUrl, challengeUrl, connect] of [['', null, null, "connect-src 'self'"], ['https://console.exemple.test', 'https://console.exemple.test/api/public/lead', 'https://console.exemple.test/api/public/altcha-challenge', "connect-src 'self' https://console.exemple.test"]]) {
+    const server = landingServer(ROOT, { consoleUrl })
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+    t.after(() => server.close())
+    const base = `http://127.0.0.1:${server.address().port}`
+    const cfg = await fetch(`${base}/config.json`)
+    assert.equal(cfg.status, 200)
+    assert.deepEqual(await cfg.json(), { leadUrl, challengeUrl })
+    const csp = (await fetch(`${base}/`)).headers.get('content-security-policy')
+    assert.ok(csp.includes(`${connect};`), csp)
+    assert.ok(csp.includes("worker-src 'self' blob:"), csp)
+  }
+})
+
+test('aucune adresse de console ni clé Brevo écrite dans les pages ou les scripts', () => {
+  for (const file of ['site.js', 'index.html', 'en/index.html', 'fonctionnalites/index.html']) {
+    const text = read(file)
+    assert.ok(!/api\.brevo\.com|BREVO_API|xkeysib|palmi-project\.org\/api|app\.palmi/.test(text), `${file} : adresse ou clé en dur`)
+  }
+})
+
+test('le widget ALTCHA est servi par le site : script du paquet vendorisé, aucun CDN', () => {
+  const js = read('site.js')
+  assert.ok(js.includes("import('/vendor/altcha/altcha.js')"))
+  assert.ok(!/https?:\/\/(?:cdn|unpkg|cdnjs)/i.test(js))
+  for (const l of LANGS) {
+    const html = read(fileOf('accueil', l))
+    assert.match(html, /<altcha-widget class="lead-altcha" name="altcha"/)
+  }
+})

@@ -28,3 +28,14 @@ export const DOWNLOAD_PAGE_IP_EXEMPT_PATTERNS: readonly RegExp[] = [
 /** Fichiers statiques de l'interface (aucune donnée) : préfixes (dont les logos `/brand/…`), et les icônes d'onglet. */
 export const DOWNLOAD_PAGE_IP_EXEMPT_PREFIXES: readonly string[] = ['/_nuxt', '/fonts', '/api/_nuxt_icon', '/brand']
 export const DOWNLOAD_PAGE_IP_EXEMPT_PATHS: readonly string[] = ['/favicon.svg', '/favicon.ico', '/apple-touch-icon.png']
+
+/**
+ * Formulaires du site public (issue #205) : `POST /api/public/lead`, appelé depuis le navigateur de
+ * visiteurs inconnus, donc hors liste d'IP de l'instance. Protégé par l'origine, le champ piège, la limite
+ * de débit et la validation (server/lib/lead.ts) ; sans `BREVO_API_KEY`, il répond 503. Chemin exact, aussi
+ * dans le Caddyfile (`@denied`).
+ */
+export const LEAD_IP_EXEMPT_PATH = '/api/public/lead'
+/** Défi ALTCHA du même formulaire (server/lib/altcha.ts) : même exemption, même Caddyfile. */
+export const ALTCHA_IP_EXEMPT_PATH = '/api/public/altcha-challenge'
+export const LEAD_IP_EXEMPT_PATHS: readonly string[] = [LEAD_IP_EXEMPT_PATH, ALTCHA_IP_EXEMPT_PATH]

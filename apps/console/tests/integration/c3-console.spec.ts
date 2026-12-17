@@ -497,6 +497,9 @@ const ROUTES: Record<string, { probed: true } | { withoutOrgResource: string }> 
   'console/mcp-consent.get.ts': { probed: true },
   // État de l'instance (écran « Serveur ») : administrateur de l'instance seulement, agrégats sans nom.
   'console/instance.get.ts': { probed: true },
+  // Formulaires du site public (#205) : écrit un contact Brevo, ne lit ni n'écrit aucune donnée d'organisation.
+  'public/lead.ts': { withoutOrgResource: 'point public sans session : relaie un contact à Brevo, aucune ressource d’organisation (apps/console/server/lib/lead.ts)' },
+  'public/altcha-challenge.ts': { withoutOrgResource: 'point public sans session : émet un défi de preuve de travail signé, ne lit aucune donnée (apps/console/server/lib/altcha.ts)' },
 }
 
 function routeFiles(dir: string): string[] {
