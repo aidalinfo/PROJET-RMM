@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { dirname, extname, join, relative } from 'node:path'
+import { dirname, extname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SITE_URL, contentSecurityPolicy, inlineScriptHashes, landingServer, renderPage, siteUrl } from '../serve.mjs'
 
@@ -192,8 +192,12 @@ test('la politique de contenu autorise les seuls scripts du même domaine et les
   assert.ok(hashes.includes(`'sha256-${createHash('sha256').update(first).digest('base64')}'`))
 })
 
+// Exception : mentions légales et confidentialité (issue #221), texte juridique repris tel quel du projet du
+// 17/12/2026, qui emploie le cadratin (avant « après activation seulement ») et le demi-cadratin (entre UE et États-Unis).
+const TIRETS_JURIDIQUES = ['juridique/mentions-legales.html', 'juridique/confidentialite.html', 'en/legal/legal-notice.html', 'en/legal/privacy.html', 'site/juridique.mjs', 'tests/juridique.test.mjs']
+
 test('aucun tiret cadratin ni demi-cadratin dans les textes', () => {
-  for (const f of textFiles()) {
+  for (const f of textFiles().filter((x) => !TIRETS_JURIDIQUES.includes(relative(ROOT, x).split(sep).join('/')))) {
     const lines = readFileSync(f, 'utf8').split('\n')
     lines.forEach((line, i) => {
       assert.ok(!/[\u2013\u2014]/.test(line), `${relative(ROOT, f)}:${i + 1} contient un tiret long`)
@@ -372,9 +376,9 @@ test('les pages juridiques nomment le produit PALMI, édité par Pulse myIT', ()
     assert.match(page, /<title>[^<]* · PALMI<\/title>/, `${slug} : titre de l’onglet`)
     assert.ok(page.includes('<a class="brand" href="../" aria-label="PALMI, accueil"><svg viewBox="0 0 284.75 144.25" aria-hidden="true"><use href="../palmi-logos.svg#k-logo_inverse"/></svg></a>'), `${slug} : logo PALMI dans l’en-tête`)
     assert.ok(page.includes('<p>PALMI est un logiciel libre sous AGPL-3.0, édité par Pulse myIT.</p>'), `${slug} : pied de page`)
-    assert.ok(page.includes('PULSE MYIT, SAS'), `${slug} : éditeur`)
+    assert.ok(/PULSE MYIT, (SAS|société par actions simplifiée)/.test(page), `${slug} : éditeur`)
   }
-  assert.ok(legalHtml('mentions-legales').includes('les marques de l’éditeur, dont PALMI,'), 'mentions légales : la marque PALMI')
+  assert.ok(legalHtml('mentions-legales').includes('Les marques et logos appartiennent à leurs titulaires'), 'mentions légales : les marques')
 })
 
 test('les pages juridiques ne contiennent ni script ni adresse du site écrite en dur', () => {

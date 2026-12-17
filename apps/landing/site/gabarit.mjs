@@ -102,7 +102,7 @@ ${items}
 export function footer (key, lang, { logos = '/palmi-logos.svg' } = {}) {
   const t = TEXTES[lang]
   const li = (k) => `<li><a href="${page(k)[lang].path}">${label(k, lang)}</a></li>`
-  const legal = t.juridique.map(([slug, text]) => `<li><a href="/juridique/${slug}.html"${lang === 'fr' ? '' : ' hreflang="fr"'}>${text}</a></li>`).join('')
+  const legal = t.juridique.map(([slug, text, href]) => `<li><a href="${href ?? `/juridique/${slug}.html`}"${lang === 'fr' || href ? '' : ' hreflang="fr"'}>${text}</a></li>`).join('')
   const other = lang === 'fr' ? 'en' : 'fr'
   return `<footer id="contact">
   <div class="wrap">
@@ -373,7 +373,7 @@ function planSections (lang) {
   const top = pages().filter((q) => q.home || (q.parent === 'accueil'))
   const feats = pages().filter((q) => q.parent === 'fonctionnalites')
   const docs = pages().filter((q) => q.doc)
-  const legal = t.juridique.map(([slug, text]) => `<li><a href="/juridique/${slug}.html"${lang === 'fr' ? '' : ' hreflang="fr"'}>${text}</a></li>`).join('')
+  const legal = t.juridique.map(([slug, text, href]) => `<li><a href="${href ?? `/juridique/${slug}.html`}"${lang === 'fr' || href ? '' : ' hreflang="fr"'}>${text}</a></li>`).join('')
   return [{
     body: `<div class="plan">
 <nav aria-label="${t.pied.produit}"><h2>${t.pied.produit}</h2><ul>${top.map(li).join('')}</ul></nav>

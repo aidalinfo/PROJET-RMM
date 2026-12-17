@@ -81,6 +81,13 @@ sections `#liste-attente` et `#nous-contacter` de la page Tarifs, qui portent ce
   aubergine au logo PALMI, pied de la landing, jetons de `palmi.css`, `theme-color` et favicon de la landing,
   sans script. Lecture : 16 px, interligne 1,6, une colonne, cibles de 44 px au téléphone ; contrastes AA
   calculés par les tests.
+- **Mentions légales et confidentialité, FR et EN (issue #221)** : ces deux pages ne s'écrivent plus à la main, elles sont
+  produites par `site/juridique.mjs` (`juridique/mentions-legales.html`, `juridique/confidentialite.html`, `en/legal/legal-notice.html`,
+  `en/legal/privacy.html`, `hreflang` en paires, pied et plan du site anglais renvoyant aux versions anglaises ; CGU, CGV,
+  annexe RGPD et conditions restent en français). Adresses : `LIENS` de `textes.mjs` (`courriel`, `donneesPersonnelles`,
+  `scalewayContact`, `cnil`). Trois passages (ligne « Liste d'attente et formulaires », puce Brevo, paragraphe ALTCHA des
+  cookies) ne s'affichent que si `FORMULAIRES_ACTIFS` (`site/activation.mjs`, seul drapeau) vaut `true`. Tant que `PROJET` vaut
+  `true` (`site/juridique.mjs`), les pages portent le bandeau « Projet, non en vigueur » et `noindex`.
 - `email/rmm-hub.png` : signe des courriels déjà envoyés par la console (#138).
 
 ## Site multi-pages (issue #178)

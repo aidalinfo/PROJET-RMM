@@ -503,10 +503,4 @@
   <url>
     <loc>{{SITE_URL}}/juridique/conditions.html</loc>
   </url>
-  <url>
-    <loc>{{SITE_URL}}/juridique/confidentialite.html</loc>
-  </url>
-  <url>
-    <loc>{{SITE_URL}}/juridique/mentions-legales.html</loc>
-  </url>
 </urlset>

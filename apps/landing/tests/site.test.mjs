@@ -14,6 +14,7 @@ import { TARIFS, bouton, eur, mensuelCloud, repli } from '../site/tarifs.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const LANGS = ['fr', 'en']
+const EN_LEGAL = { 'mentions-legales': '/en/legal/legal-notice.html', confidentialite: '/en/legal/privacy.html' }
 const read = (file) => readFileSync(join(ROOT, file), 'utf8')
 
 /** Toutes les pages HTML publiques (hors vendor/, site/, tests/). */
@@ -229,7 +230,9 @@ test('chaque page intérieure a un fil d’Ariane, le menu principal et le pied 
       for (const q of pageFiles.filter((x) => x.key !== 'plan' && (!x.doc || x.key === 'doc'))) assert.ok(foot.includes(`href="${q[l].path}"`), `${name} : ${q.key} absent du pied`)
       assert.ok(foot.includes(`href="${page('plan')[l].path}"`), `${name} : plan du site absent du pied`)
       for (const slug of ['mentions-legales', 'confidentialite', 'cgu', 'cgv', 'annexe-rgpd', 'conditions']) {
-        assert.ok(foot.includes(`href="/juridique/${slug}.html"`), `${name} : ${slug} absent du pied`)
+        // en anglais, mentions légales et confidentialité ont leur version (issue #221) ; le reste reste en français
+        const target = l === 'en' && EN_LEGAL[slug] ? EN_LEGAL[slug] : `/juridique/${slug}.html`
+        assert.ok(foot.includes(`href="${target}"`), `${name} : ${slug} absent du pied`)
       }
       const nav = html.match(/<header class="nav on-dark(?: solid)?" id="nav">[\s\S]*?<\/header>/)?.[0]
       for (const k of LIENS.menu) assert.ok(nav.includes(`href="${page(k)[l].path}"`), `${name} : ${k} absent du menu`)
@@ -332,8 +335,8 @@ test('tarifs : une seule source, exemples justes, boutons configurables (#201)',
   assert.equal(mensuelCloud(101), 100 * 150 + 100)
   assert.throws(() => mensuelCloud(501), /devis/)
   assert.equal(eur(TARIFS.cloud.mensuel, 'en'), '€1.50')
-  // aucun montant écrit ailleurs que dans tarifs.mjs
-  for (const f of readdirSync(join(ROOT, 'site')).filter((x) => x.endsWith('.mjs') && x !== 'tarifs.mjs')) {
+  // aucun montant écrit ailleurs que dans tarifs.mjs (juridique.mjs : capital social des mentions légales, pas un prix)
+  for (const f of readdirSync(join(ROOT, 'site')).filter((x) => x.endsWith('.mjs') && x !== 'tarifs.mjs' && x !== 'juridique.mjs')) {
     assert.ok(!/\d\s*€|€\s*\d|\bEUR\b/.test(read(`site/${f}`)), `site/${f} écrit un prix`)
   }
   for (const l of LANGS) {
@@ -546,7 +549,7 @@ test('chaque adresse du sitemap porte sa canonique absolue, pages juridiques com
   assert.ok(locs.length > 40, `${locs.length} adresses`)
   for (const loc of locs) {
     const path = loc.replace('{{SITE_URL}}', '')
-    const file = path.startsWith('/juridique/') ? path.slice(1) : `${path.slice(1)}index.html`
+    const file = /^\/(juridique|en\/legal)\//.test(path) ? path.slice(1) : `${path.slice(1)}index.html`
     assert.ok(read(file).includes(`<link rel="canonical" href="${loc}">`), `${file} : canonique ${loc}`)
   }
 })
@@ -587,7 +590,7 @@ test('le widget ALTCHA est servi par le site : script du paquet vendorisé, aucu
 // Correctif juridique #216 : l'offre hébergée n'est qu'annoncée (liste d'attente), sans fournisseur ni contrat prouvés.
 // Les pages juridiques (mentions légales, confidentialité) nomment l'hébergeur actuel du site : hors périmètre.
 test('offre hébergée : aucun fournisseur nommé, aucun PreOrder, libellés et ligne Contrat du correctif juridique', () => {
-  const publics = [...htmlFiles().filter((f) => !f.startsWith('juridique/')), 'llms.txt', 'llms-full.txt']
+  const publics = [...htmlFiles().filter((f) => !f.startsWith('juridique/') && !f.startsWith('en/legal/')), 'llms.txt', 'llms-full.txt']
   for (const f of publics) {
     const t = read(f)
     assert.ok(!/scaleway/i.test(t), `${f} : fournisseur nommé`)

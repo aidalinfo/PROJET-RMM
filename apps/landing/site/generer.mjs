@@ -7,12 +7,14 @@
 //
 // Produit : les pages intérieures (fr, puis en/), les pages 404, icones.svg (symboles de index.html),
 // sitemap.xml, robots.txt, llms.txt, llms-full.txt ; et réécrit, dans index.html et en/index.html, les
-// seules zones balisées <!-- site:… --> (en-tête, pied, données structurées).
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+// seules zones balisées <!-- site:… --> (en-tête, pied, données structurées). Produit aussi les mentions légales
+// et la confidentialité, français et anglais (site/juridique.mjs, issue #221).
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { footer, header, jsonLd, renderPage, sansLienFinal, TOKEN, url } from './gabarit.mjs'
 import { fileOf, MAJ_SITE, page, pages } from './pages.mjs'
+import { pagesJuridiques } from './juridique.mjs'
 import { LIENS, TEXTES } from './textes.mjs'
 import { TARIFS, boutonsAttente, eur } from './tarifs.mjs'
 
@@ -22,11 +24,11 @@ const LANGS = ['fr', 'en']
 /** Pages indexables (sitemap, llms.txt) : toutes sauf la 404. */
 export const indexables = () => pages().filter((p) => !p.noindex)
 
-/** Pages juridiques en vigueur (sans `noindex`) : au sitemap, en français seulement. */
+/** Pages juridiques en vigueur (sans `noindex`), au sitemap : `juridique/` (français) et `en/legal/` (anglais). */
 export function legalPages (root = ROOT) {
-  return readdirSync(join(root, 'juridique')).filter((f) => f.endsWith('.html')).sort()
-    .filter((f) => !/<meta name="robots" content="noindex">/.test(readFileSync(join(root, 'juridique', f), 'utf8')))
-    .map((f) => `/juridique/${f}`)
+  return ['juridique', 'en/legal'].flatMap((dir) => (existsSync(join(root, dir)) ? readdirSync(join(root, dir)) : []).filter((f) => f.endsWith('.html')).sort()
+    .filter((f) => !/<meta name="robots" content="noindex">/.test(readFileSync(join(root, dir, f), 'utf8')))
+    .map((f) => `/${dir}/${f}`))
 }
 
 /** Remplace le contenu d'une zone `<!-- site:nom -->…<!-- /site:nom -->` (erreur si elle manque). */
@@ -194,6 +196,7 @@ export function generate (root = ROOT) {
     const [file, html] = home(l, root)
     out.set(file, html)
   }
+  for (const [file, html] of pagesJuridiques()) out.set(file, html)
   out.set('icones.svg', icons(root))
   out.set('sitemap.xml', sitemap(root))
   out.set('robots.txt', robots())

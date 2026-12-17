@@ -70,6 +70,12 @@ main .wrap { padding-top: 56px; padding-bottom: 88px; display: grid; grid-templa
 .doc dd { margin: 0 0 12px; }
 .doc a { overflow-wrap: anywhere; }
 
+/* Tableau de confidentialité (issue #221) : défile à l'horizontale plutôt que de déborder au téléphone. */
+.table-wrap { margin: 0 0 16px; overflow-x: auto; }
+.doc table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 14px; line-height: 1.5; }
+.doc th, .doc td { text-align: left; vertical-align: top; padding: 10px 12px; border: 1px solid var(--bord); }
+.doc th { background: var(--lav); color: var(--t1); font-weight: 600; }
+
 /* Repère d'une valeur à confirmer : visible et lisible à l'écran comme à l'impression. */
 .todo { background: var(--warn-s); color: var(--warn); border: 1px solid var(--warn); border-radius: 4px; padding: 0 4px; font-weight: 600; font-size: .94em; white-space: normal; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 

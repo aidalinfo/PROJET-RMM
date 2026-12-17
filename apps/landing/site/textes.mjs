@@ -17,6 +17,14 @@ export const LIENS = {
   licence: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/LICENSE',
   notice: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/NOTICE',
   courriel: 'hello@pulsemyit.fr',
+  /** Contact données personnelles (pages juridiques). */
+  donneesPersonnelles: 'donnees.personnelles@pulsemyit.fr',
+  /** Contact de l'hébergeur (Scaleway), mentions légales, par langue. */
+  scalewayContact: { fr: 'https://www.scaleway.com/fr/contact/', en: 'https://www.scaleway.com/en/contact/' },
+  /** Avenant de protection des données de Microsoft (politique de confidentialité). */
+  microsoftDpa: 'https://www.microsoft.com/licensing/docs/view/Microsoft-Products-and-Services-Data-Protection-Addendum-DPA',
+  /** Réclamation auprès de l'autorité de contrôle (CNIL), politique de confidentialité. */
+  cnil: 'https://www.cnil.fr/fr/plaintes',
   /** Site de l'éditeur et son organisation GitHub (« Pulse myIT - aidalinfo »), pour le JSON-LD Organization. */
   editeur: 'https://www.pulsemyit.fr',
   editeurGithub: 'https://github.com/aidalinfo',
@@ -28,6 +36,7 @@ export const LIENS = {
   introuvable: ['accueil', 'fonctionnalites', 'faq']
 }
 
+/** Pages juridiques : [slug, libellé, adresse]. Sans adresse : `/juridique/<slug>.html` (français). */
 const JURIDIQUE_FR = [
   ['mentions-legales', 'Mentions légales'], ['confidentialite', 'Confidentialité'], ['cgu', 'CGU'],
   ['cgv', 'CGV'], ['annexe-rgpd', 'Annexe RGPD'], ['conditions', 'Conditions du site']
@@ -124,9 +133,9 @@ export const TEXTES = {
       contact: { bouton: 'Send the message', prenom: 'First name', nom: 'Last name', societe: 'Company', message: 'Your message' },
       repli: 'Form not sending? Write to us at', ecrire: 'Write to us at'
     },
-    pied: { fonctions: 'Features', produit: 'Product', communaute: 'Community', legal: 'Legal (in French)', phrase: 'Open-source console to manage and remotely control your fleet, under the AGPL-3.0 license.' },
+    pied: { fonctions: 'Features', produit: 'Product', communaute: 'Community', legal: 'Legal (some in French)', phrase: 'Open-source console to manage and remotely control your fleet, under the AGPL-3.0 license.' },
     juridique: [
-      ['mentions-legales', 'Legal notice'], ['confidentialite', 'Privacy'], ['cgu', 'Terms of use'],
+      ['mentions-legales', 'Legal notice', '/en/legal/legal-notice.html'], ['confidentialite', 'Privacy', '/en/legal/privacy.html'], ['cgu', 'Terms of use'],
       ['cgv', 'Terms of sale'], ['annexe-rgpd', 'GDPR appendix'], ['conditions', 'Site terms']
     ],
     voisines: { kick: 'Go further', titre: 'Other features' },
